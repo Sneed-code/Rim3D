@@ -64,9 +64,32 @@ def cast(ob, want, paint=None):
     return row
 
 
+def shade(row):
+    """Works out how much of the body closes it in (under the chin, between arm and side, folds of the lap): one number per corner, no cost."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    import weather
+    v = [Vector(row["v"][i:i + 3]) for i in range(0, len(row["v"]), 3)]
+    tree = BVHTree.FromPolygons(v, row["f"])
+    total, count = [0.0] * len(v), [0] * len(v)
+    for f in row["f"]:
+        n = (v[f[1]] - v[f[0]]).cross(v[f[2]] - v[f[0]])
+        if n.length < 1e-9:
+            continue
+        n.normalize()
+        p = (v[f[0]] + v[f[1]] + v[f[2]]) / 3 + n * .004
+        shut = sum(1.0 - h[3] / .35 for h in (tree.ray_cast(p, d, .35) for d in weather.rays(n)) if h[0] is not None) / 6
+        for i in f:
+            total[i] += 1.0 - .75 * min(1.0, shut * 1.3)
+            count[i] += 1
+    row["k"] = [round(t / max(1, c), 2) for t, c in zip(total, count)]
+    return row
+
+
 def fans(folder):
     import json
-    names = sorted(n for k in ("cheersit", "clapsit", "sit") for n in glob.glob(os.path.join(folder, "P_%s_*.blend" % k)))
+    kinds = [sorted(glob.glob(os.path.join(folder, "P_%s_*.blend" % k))) for k in ("sit", "clapsit", "cheersit")]
+    names = [k[i] for i in range(4) for k in kinds if i < len(k)]  # as many quiet and clapping ones as ones with their arms up
     out = {}
     for i in range(FANS):
         path = names[i % len(names)]
@@ -80,9 +103,9 @@ def fans(folder):
 
         def paint(n, top=top, low=low, skin=skin, hair=hair, i=i):
             return (skin if "SKIN" in n else hair if "HAIR" in n else low if "Pants" in n else (.1, .07, .05) if "SANDAL" in n or "LEATHER" in n
-                    else (.24, .17, .09) if "Hat" in n or "Cap" in n else (.5, .5, .5) if "EYE" in n else DYES[(i + 4) % len(DYES)] if "WRAP" in n else top)
+                    else (.24, .17, .09) if "Hat" in n or "Cap" in n else (.09, .07, .06) if "EYE" in n else DYES[(i + 4) % len(DYES)] if "WRAP" in n else top)
         ob.vertex_groups.clear()
-        out["VN_Fan%d" % i] = cast(ob, 2200, paint)
+        out["VN_Fan%d" % i] = shade(cast(ob, 2200, paint))
         print("FAN", i, os.path.basename(path), len(out["VN_Fan%d" % i]["f"]), flush=True)
     # The champion of the forecourt: one fighter's pose as a solid cast, no colours.
     bpy.ops.wm.read_factory_settings(use_empty=True)

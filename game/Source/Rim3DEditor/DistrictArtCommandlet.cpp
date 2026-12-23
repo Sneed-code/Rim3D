@@ -1,5 +1,7 @@
 #include "DistrictArtCommandlet.h"
 
+#include "DistrictShared.h"
+
 #include "AssetImportTask.h"
 #include "AssetToolsModule.h"
 #include "Dom/JsonObject.h"
@@ -8,11 +10,13 @@
 #include "Engine/Texture2D.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
+#include "Factories/MaterialParameterCollectionFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
@@ -24,6 +28,7 @@
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialInstanceConstant.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "MeshDescription.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -201,7 +206,7 @@ namespace
 				Part.Positions.Emplace(DistrictArtNumber(File, Position, I, 0), DistrictArtNumber(File, Position, I, 1), DistrictArtNumber(File, Position, I, 2));
 				Part.Normals.Emplace(DistrictArtNumber(File, Normal, I, 0), DistrictArtNumber(File, Normal, I, 1), DistrictArtNumber(File, Normal, I, 2));
 				Part.UVs.Add(bUV ? FVector2f(DistrictArtNumber(File, UV, I, 0), DistrictArtNumber(File, UV, I, 1)) : FVector2f::ZeroVector);
-				Part.Colours.Add(bColour ? FVector4f(DistrictArtNumber(File, Colour, I, 0), DistrictArtNumber(File, Colour, I, 1), DistrictArtNumber(File, Colour, I, 2), 1.0f)
+				Part.Colours.Add(bColour ? FVector4f(DistrictArtNumber(File, Colour, I, 0), DistrictArtNumber(File, Colour, I, 1), DistrictArtNumber(File, Colour, I, 2), Colour.Width > 3 ? DistrictArtNumber(File, Colour, I, 3) : 1.0f)
 										 : FVector4f(1.0f, 1.0f, 1.0f, 1.0f));
 			}
 			Part.Indices.Reserve(Index.Count);
@@ -267,6 +272,31 @@ namespace
 	}
 
 	/** A Custom node under construction: inputs by name, one after the other. */
+	/** MPC_District with its one number, made once. */
+	UMaterialParameterCollection* DistrictArtCollection()
+	{
+		UMaterialParameterCollection* Collection = LoadObject<UMaterialParameterCollection>(nullptr, DistrictShared::NightPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Collection)
+		{
+			IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+			Collection = Cast<UMaterialParameterCollection>(Tools.CreateAsset(DistrictShared::NightName, DistrictShared::NightFolder, UMaterialParameterCollection::StaticClass(), NewObject<UMaterialParameterCollectionFactoryNew>()));
+		}
+		if (!Collection)
+		{
+			UE_LOG(LogDistrictArt, Error, TEXT("Could not make %s"), DistrictShared::NightPath);
+			return nullptr;
+		}
+		if (!Collection->GetParameterId(DistrictShared::NightParam).IsValid())
+		{
+			FCollectionScalarParameter& Parameter = Collection->ScalarParameters.AddDefaulted_GetRef();
+			Parameter.ParameterName = DistrictShared::NightParam;
+			Parameter.DefaultValue = 1.0f;
+			Collection->PostEditChange();
+			DistrictArtSave(Collection);
+		}
+		return Collection;
+	}
+
 	struct FDistrictArtCode
 	{
 		UMaterial* Material = nullptr;
@@ -296,6 +326,18 @@ namespace
 			Param->ParameterName = Name;
 			Param->DefaultValue = Default;
 			Add(Name, Param);
+		}
+		/** 1 after dark, 0 by day: the game turns every glow of the city with the sun through the collection DistrictShared names. */
+		void Night()
+		{
+			auto* Param = DistrictArtNode<UMaterialExpressionCollectionParameter>(Material, -1000, Row);
+			if (UMaterialParameterCollection* const Collection = DistrictArtCollection())
+			{
+				Param->Collection = Collection;
+				Param->ParameterName = DistrictShared::NightParam;
+				Param->ParameterId = Collection->GetParameterId(DistrictShared::NightParam);
+			}
+			Add(TEXT("Night"), Param);
 		}
 		void Vector(const TCHAR* Name, const FLinearColor& Default)
 		{
@@ -456,6 +498,30 @@ namespace
 		"  float3 px = ddx(p); float3 py = ddy(p); float3 rx = cross(py, n); float3 ry = cross(n, px); float det = dot(px, rx);\n"
 		"  bent = normalize(abs(det) * bent - sign(det) * (ddx(height) * rx + ddy(height) * ry) * 0.8 + n * 1e-9);\n"
 		"}\n"
+		// The weather by the piece's own shape (detail.py, wear): under 0.65 a wall with something dripping on it from above,
+		// about 0.8 an edge rubbed bare. Nothing at 1, which is also what a piece without the number has.
+		"float drop = (Age - 0.1) * 6.0;\n"
+		"float run = step(0.05, Age) * step(Age, 0.65) * (1.0 - smoothstep(0.1, 2.6, drop));\n"
+		"if (run > 0.0) {\n"
+		"  float soot = min(0.85, run * (smoothstep(0.43, 0.62, Noise.Rough(p * float3(9.0, 9.0, 0.2))) * 0.62 + smoothstep(0.4, 0.62, Noise.Rough(p * float3(2.2, 2.2, 0.3) + 13.0)) * 0.4));\n"
+		"  c = lerp(c, float3(0.05, 0.043, 0.034), soot);\n"
+		"  c = lerp(c, float3(0.05, 0.066, 0.022), run * run * 0.55 * smoothstep(0.52, 0.66, Noise.Rough(p * 2.4)));\n"
+		"}\n"
+		"float edge_ = step(0.74, Age) * step(Age, 0.86);\n"
+		"if (edge_ > 0.0) {\n"
+		"  float bare = lerp(1.9, 2.6, step(0.3, Metal));\n"
+		"  c = lerp(c, lerp(c, float3(0.4, 0.37, 0.32), 0.35) * bare * float3(1.0, 0.95, 0.85), 0.4 * smoothstep(0.53, 0.62, Noise.Rough(p * 9.0)));\n"
+		"}\n"
+		// Render that is coming off: a pale broken rim round each bare patch, hair cracks near it, and the step between the two.
+		"if (Spall > 0.0) {\n"
+		"  float skin = Noise.Rough(p * 0.55 * Fine);\n"
+		"  c = lerp(c, float3(0.75, 0.7, 0.6), 0.3 * smoothstep(0.53, 0.555, skin) * (1.0 - worn) * Spall);\n"
+		"  float hair = (1.0 - smoothstep(0.0, 0.0035, abs(Noise.Rough(p * 0.8 + 41.0) - 0.5))) * smoothstep(0.52, 0.6, Noise.Value(p * 0.35 + 5.0)) * upright;\n"
+		"  c = lerp(c, float3(0.05, 0.042, 0.035), hair * 0.8);\n"
+		"  float step_ = -worn * 0.012;\n"
+		"  float3 sx = ddx(p); float3 sy = ddy(p); float3 ax = cross(sy, n); float3 ay = cross(n, sx); float area_ = dot(sx, ax);\n"
+		"  bent = normalize(abs(area_) * bent - sign(area_) * (ddx(step_) * ax + ddy(step_) * ay) + n * 1e-9);\n"
+		"}\n"
 		"float flat_ = smoothstep(0.7, 0.95, n.z);\n"
 		"float wet = Wet * flat_;\n"
 		// Between flagstones the pools are small and many; each stone lies a degree or two off level, so a lamp's streak jumps from one to the next.
@@ -483,7 +549,7 @@ namespace
 		"  float2 lamp = d - float2((frac(h * 53.1) - 0.5) * 1.1, 0.38); float r2 = frac(h * 87.7);\n"
 		"  float drawn = step(frac(r2 * 3.1) * 1.3 - 0.5, d.x * (r2 > 0.5 ? 1.0 : -1.0)) * (0.45 + 0.15 * sin(d.x * 38.0));\n"
 		"  float room = min(0.5 / (0.2 + dot(lamp * lamp, float2(1.6, 1.0))), 1.9) * (1.0 - 0.7 * drawn) * (0.55 + 0.45 * smoothstep(-0.75, 0.1, d.y)) * (1.0 - 0.94 * bars) * shadow;\n"
-		"  OutGlow = lerp(float3(1.0, 0.36, 0.1), float3(1.0, 0.68, 0.38), frac(h * 31.7)) * room * open * step(h, 0.1 + 0.55 * Lit) * Glow;\n"
+		"  OutGlow = lerp(float3(1.0, 0.36, 0.1), float3(1.0, 0.68, 0.38), frac(h * 31.7)) * room * open * step(h, 0.03 + 0.28 * Lit) * Glow * Night;\n"
 		"  r = lerp(r, 0.15, open); bent = lerp(bent, n, open);\n"
 		"}\n"
 		"#endif\n"
@@ -509,6 +575,7 @@ namespace
 		Code.Add(TEXT("Vertex"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
 		Code.Texture(TEXT("Diff"), Diff, SAMPLERTYPE_Color);
 		Code.Texture(TEXT("Diff2"), Diff, SAMPLERTYPE_Color);
+		Code.Add(TEXT("Age"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row), 4); // its alpha
 		Code.Texture(TEXT("Rgh"), Rough, SAMPLERTYPE_Masks);
 		Code.Texture(TEXT("Nor"), Normal, SAMPLERTYPE_Normal);
 		Code.Vector(TEXT("Tint"), FLinearColor::White);
@@ -537,6 +604,7 @@ namespace
 		Code.Data(TEXT("Style"), 1, 0.0f);
 		Code.Data(TEXT("Lit"), 2, 1.0f);
 		Code.Scalar(TEXT("Glow"), 1.0f);
+		Code.Night();
 		Code.Output(TEXT("OutRough"), CMOT_Float1);
 		Code.Output(TEXT("OutMetal"), CMOT_Float1);
 		Code.Output(TEXT("OutNormal"), CMOT_Float3);
@@ -568,6 +636,7 @@ namespace
 		"float3 hue = lerp(Colour.rgb, paints[pickAt], Painted);\n"
 		"float3 base = float3(0.6, 0.5, 0.35);\n"
 		"float bright = lerp(1.0, Lit, UseLit);\n"
+		"float film = 0.0;\n"
 		// A tower's panes: soft corners, a bar, each room brightest under its own lamp.
 		"if (Cells > 0.5) {\n"
 		"  float2 cell = floor(at); float2 f = frac(at) - float2(0.5, 0.275);\n"
@@ -576,7 +645,7 @@ namespace
 		"  float2 q = max(abs(f) - float2(0.29, 0.165), 0.0);\n"
 		"  float hole = 1.0 - smoothstep(-0.02, 0.02, length(q) - 0.1);\n"
 		"  float2 lamp = f - float2((frac(h * 53.1) - 0.5) * 0.6, 0.14);\n"
-		"  on = step(h, lerp(0.06, 0.62, storey)) * hole * (1.0 - 0.8 * step(abs(f.x), 0.02));\n"
+		"  on = step(h, lerp(0.03, 0.36, storey)) * hole * (1.0 - 0.8 * step(abs(f.x), 0.02));\n"
 		"  shade = min(0.32 / (0.18 + dot(lamp * lamp, float2(2.2, 3.0))), 1.6);\n"
 		"  base = float3(0.03, 0.035, 0.04);\n"
 		"}\n"
@@ -594,6 +663,9 @@ namespace
 		// A room behind the glass, from where one looks through it: walls, floor, ceiling, a lamp and its pool of light, a cupboard,
 		// a picture, then curtains or a slatted blind a hand behind the pane. at is metres: from the middle of the room, up from its floor.
 		"else if (Paper > 4.5) {\n"
+		// A big piece with many windows: room k has its UVs 8 k metres to the side, its own look, and one in four its own lamp.
+		"  float many = floor((at.x + 4.0) / 8.0); at.x -= 8.0 * many;\n"
+		"  if (many > 0.5) { Seed = frac(Seed + 0.381966 * many); bright *= step(frac(Seed * 23.3), 0.25) * (0.35 + 0.4 * frac(Seed * 57.1)); }\n"
 		"  float a[6]; a[0] = frac(Seed * 9.1 + 0.13); a[1] = frac(Seed * 5.3 + 0.13); a[2] = frac(Seed * 17.7 + 0.13); a[3] = frac(Seed * 31.3 + 0.13); a[4] = frac(Seed * 47.9 + 0.13); a[5] = frac(Seed * 71.7 + 0.13);\n"
 		"  float3 look = -normalize(View);\n"
 		"  float3 d = float3(dot(look, cross(face, float3(0, 0, 1))) + 1e-5, look.z + 1e-5, abs(dot(look, face)) + 0.02);\n"
@@ -611,7 +683,7 @@ namespace
 		"  } else if (tx < tz) { inside_ = 0.85 * wall * lerp(0.65, 1.0, saturate((room.z - hit.z) / 0.35)); }\n"
 		"  else if (d.y < 0.0) { inside_ = 0.2 + 0.07 * step(frac(hit.x * 9.0), 0.08); }\n"
 		"  float near = length(from + d * dot(lamp - from, d) - lamp);\n"
-		"  float seen = inside_ * light + 3.6 * (1.0 - smoothstep(0.085, 0.11, near)) + 0.012 / (0.02 + near * near);\n"
+		"  float seen = inside_ * light + 2.2 * (1.0 - smoothstep(0.085, 0.11, near)) + 0.008 / (0.02 + near * near);\n"
 		"  float side = at.x + d.x * 0.12 / d.z;\n"
 		"  float gap = 0.1 + (a[5] > 0.22 ? 1.15 * a[2] : 0.0) - 0.035 * sin(at.y * 3.1 + Seed * 30.0) - 0.1 * a[4] * saturate(1.0 - abs(at.y - 1.1));\n"
 		"  float cloth = smoothstep(0.0, 0.03, abs(side - (a[4] - 0.5) * 0.9) - gap);\n"
@@ -628,9 +700,15 @@ namespace
 		"  float3 walls[5] = {float3(1.0, 0.92, 0.78), float3(0.86, 0.92, 0.74), float3(1.0, 0.78, 0.66), float3(0.9, 0.86, 0.84), float3(1.0, 0.9, 0.62)};\n"
 		"  float curtain = blind ? 0.0 : cloth;\n"
 		"  hue = lerp(warm * walls[(int)(a[5] * 4.99)], warm * lerp(1.0, dyes[(int)(a[4] * 5.99)], 0.75), curtain);\n"
-		"  shade *= (0.55 + 0.75 * a[3]) * lerp(1.0, 0.62, smoothstep(0.35, 0.72, Noise.Rough(p * 5.0)));\n"
-		"  bright = max(bright, 0.0) + 0.012;\n"
-		"  base = lerp(float3(0.012, 0.014, 0.016), float3(0.13, 0.1, 0.08), max(curtain, blind && down ? 1.0 : 0.0));\n"
+		"  shade *= (0.55 + 0.6 * a[3]) * lerp(1.0, 0.62, smoothstep(0.35, 0.72, Noise.Rough(p * 5.0)));\n"
+		"  bright = max(bright, 0.0);\n"
+		// Unlit, which is most of them and all of them by day: the same room as plain surfaces, darker the deeper it lies, under
+		// whatever light the street has, behind a film of dust and rain marks.
+		"  base = walls[(int)(a[5] * 4.99)] * inside_ * 0.34 / (1.0 + 1.5 * hit.z * hit.z);\n"
+		"  base = lerp(base, lerp(float3(0.8, 0.76, 0.68), dyes[(int)(a[4] * 5.99)], 0.55) * (0.08 + 0.26 * folds), curtain);\n"
+		"  if (blind && down) { base = float3(0.62, 0.58, 0.5) * (0.1 + 0.3 * (1.0 - slits)); }\n"
+		"  film = smoothstep(0.42, 0.75, Noise.Rough(p * float3(7.0, 7.0, 0.8))) * (0.3 + 0.7 * saturate(1.0 - at.y / 2.4));\n"
+		"  base = lerp(base, float3(0.17, 0.16, 0.14), film * 0.34);\n"
 		"}\n"
 		// A display: smoky dark glass with a few thin ribbons of light bending up it.
 		"else if (Paper > 3.5) { float bend = UV.x + sin(at.y * 5.2 + Seed * 9.0) * 0.26; float total = 0.0;\n"
@@ -654,7 +732,8 @@ namespace
 		// Paper lanterns: brightest round the bulb, dark ribs.
 		"else if (Paper > 0.5) { shade = lerp(1.25, 0.35, saturate(abs(UV.y - 0.48) / 0.55)) * lerp(0.45, 1.0, saturate(abs(sin(UV.y * 40.8)) / 0.35)); }\n"
 		"OutBase = base;\n"
-		"return hue * Vertex.rgb * Strength * on * shade * bright;\n");
+		"OutRough = Paper > 4.5 && Paper < 5.5 ? 0.05 + 0.3 * film : 0.25;\n"
+		"return hue * Vertex.rgb * Strength * on * shade * bright * Night;\n");
 
 	UMaterial* DistrictArtGlowMaster()
 	{
@@ -686,14 +765,13 @@ namespace
 		Code.Scalar(TEXT("UseLit"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
 		Code.Data(TEXT("Lit"), 2, 1.0f);
+		Code.Night();
 		Code.Output(TEXT("OutBase"), CMOT_Float3);
+		Code.Output(TEXT("OutRough"), CMOT_Float1);
 		Code.Finish();
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutBase"), MP_BaseColor);
 		DistrictArtGlow(Material, Code.Node, TEXT("return"));
-		auto* Rough = DistrictArtNode<UMaterialExpressionScalarParameter>(Material, -400, 300);
-		Rough->ParameterName = TEXT("Roughness");
-		Rough->DefaultValue = 0.25f;
-		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
 		return Material;
 	}
 
@@ -778,7 +856,7 @@ namespace
 		"OutRough = lerp(Rough, o.g, HasOrm);\n"
 		"OutMetal = lerp(0.0, o.b, HasMetal);\n"
 		"OutMask = d.a;\n"
-		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * Lit;\n"
+		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * Lit * Night;\n"
 		"return lerp(Colour.rgb, d.rgb, HasDiff) * Vertex.rgb * (0.88 + 0.24 * frac(Seed * 7.31));\n");
 
 	UMaterial* DistrictArtPhotoMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal, bool bMasked)
@@ -803,6 +881,7 @@ namespace
 		Code.Scalar(TEXT("HasMetal"), 0.0f);
 		Code.Scalar(TEXT("Rough"), 0.7f);
 		Code.Scalar(TEXT("NormalGreen"), -1.0f);  // the pictures have green up, Unreal wants it down
+		Code.Night();
 		Code.Scalar(TEXT("Glow"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
 		Code.Data(TEXT("Lit"), 2, 1.0f);

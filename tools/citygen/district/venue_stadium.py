@@ -976,14 +976,15 @@ def figure(m, name, mat, move=lambda x, y, z: (x, y, z), smooth=True):
     for i, f in enumerate(d["f"]):
         m.f.append(tuple(b + q for q in f))
         m.m.append(k)
-        m.c.append(tuple(d["colours"][d["c"][i]]) if "c" in d else (1, 1, 1))
+        c = tuple(d["colours"][d["c"][i]]) if "c" in d else (1, 1, 1)
+        m.c.append([tuple(round(q * d["k"][j], 3) for q in c) for j in f] if "k" in d else c)
         m.uv.append([(0, 0)] * len(f))
         m.smooth.append(smooth)
     return m
 
 
 def fan(i):
-    return figure(Mesh(), "VN_Fan%d" % i, "GOODS")
+    return figure(Mesh(), "VN_Fan%d" % i, "VN_FAN")
 
 
 def champion():

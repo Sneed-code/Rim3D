@@ -135,6 +135,28 @@ TEST_CASE("the view down the market stays open and ends in spires") {
     CHECK(close == 2);
 }
 
+TEST_CASE("most windows are dark, a few rooms are softly lit, and old walls show their years") {
+    int rooms = 0;
+    int lit = 0;
+    int years = 0;
+    for (const auto& [mesh, list] : built().pieces) {
+        const bool room = mesh.rfind("DX_Window", 0) == 0 || mesh.rfind("DX_Loggia", 0) == 0 || mesh.rfind("DX_DoorWall", 0) == 0;
+        const bool year = mesh.rfind("DX_BrickPatch", 0) == 0 || mesh.rfind("DX_WallVent", 0) == 0;
+        years += year ? static_cast<int>(list.size()) : 0;
+        for (const Instance& i : list) {
+            if (room) {
+                ++rooms;
+                lit += i.lit > 0.0f ? 1 : 0;
+                CHECK(i.lit <= 0.71f);
+            }
+        }
+    }
+    CHECK(rooms > 300);
+    CHECK(lit > rooms / 10);
+    CHECK(lit < rooms * 3 / 10);
+    CHECK(years > 40);
+}
+
 TEST_CASE("stalls leave the promised walkway clear") {
     int stalls = 0;
     for (const Instance& s : built().pieces.at("DX_StallFrame")) {
@@ -283,7 +305,7 @@ TEST_CASE("a lower graphics setting only takes filling away") {
         CHECK(n >= before);
         before = n;
         for (const auto& [mesh, list] : built().pieces) {
-            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall", 0) == 0 || mesh == "DX_StallFrame") {
+            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall3", 0) == 0 || mesh == "DX_StallFrame") {
                 CHECK(o.pieces.at(mesh).size() == list.size());
             }
         }

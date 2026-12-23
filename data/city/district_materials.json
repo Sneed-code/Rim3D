@@ -842,13 +842,13 @@
   "kind": "lit_window",
   "kit_pane": true,
   "name": "LITPANE",
-  "strength": 3.3
+  "strength": 1.1
  },
  "LITWIN": {
   "kind": "lit_window",
   "kit_pane": false,
   "name": "LITWIN",
-  "strength": 3.3
+  "strength": 1.1
  },
  "LOUVRE": {
   "base": false,
@@ -1517,7 +1517,7 @@
  },
  "VN_BONE": {
   "base": true,
-  "grime": 0.8,
+  "grime": 0.38,
   "kind": "scan_mat",
   "metal": 0.0,
   "name": "VN_BONE",
@@ -1568,6 +1568,16 @@
    0.43,
    0.47
   ]
+ },
+ "VN_FAN": {
+  "colour": [
+   0.45,
+   0.45,
+   0.45
+  ],
+  "kind": "simple",
+  "metal": 0.0,
+  "rough": 0.72
  },
  "VN_FLAG": {
   "kind": "cloth",
@@ -1632,7 +1642,7 @@
  },
  "VN_GREY": {
   "base": false,
-  "grime": 0.35,
+  "grime": 0.25,
   "kind": "scan_mat",
   "metal": 0.25,
   "name": "VN_GREY",
@@ -1869,7 +1879,7 @@
  },
  "VN_TREAD": {
   "base": false,
-  "grime": 0.6,
+  "grime": 0.4,
   "kind": "scan_mat",
   "metal": 0.0,
   "name": "VN_TREAD",
@@ -1887,7 +1897,7 @@
  },
  "VN_WHITE": {
   "base": false,
-  "grime": 0.5,
+  "grime": 0.22,
   "kind": "scan_mat",
   "metal": 0.15,
   "name": "VN_WHITE",

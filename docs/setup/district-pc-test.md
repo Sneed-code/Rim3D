@@ -23,14 +23,14 @@ the library not counted (upper limits; Nanite draws less). Pieces include the pl
 
 | Setting | Pieces round you | Triangles, all round | Draws | Real lamps |
 |---|---|---|---|---|
-| Low | 151,500 | 16.9 M | 1,550 | 16 |
-| Medium | 160,200 | 23.7 M | 1,690 | 48 |
-| High | 191,300 | 43.4 M | 1,730 | 128 |
-| Ultra | 224,500 | 62.3 M | 1,740 | 320 |
+| Low | 151,500 | 17.1 M | 1,560 | 16 |
+| Medium | 160,200 | 23.8 M | 1,710 | 48 |
+| High | 191,300 | 43.7 M | 1,760 | 128 |
+| Ultra | 224,500 | 62.6 M | 1,760 | 320 |
 
 The dearest things far off were roof tanks and roof huts, not the towers. Now no far version has more than 800 triangles
 (4,800 for what is over 60 m), and pieces nobody on the map can get near enough to see are left out.
-If a setting is too slow, first look at: the 1,550 to 1,740 draws (kinds times materials; the finer windows, lamps and the slave market added about 290), then shadows, then `UR_Tank` and the palms.
+If a setting is too slow, first look at: the 1,560 to 1,760 draws (kinds times materials; the finer windows, lamps and the slave market added about 290), then shadows, then `UR_Tank` and the palms.
 
 **The pack on the PC (12-23) is older than this:** it lacks the finer windows, lamps and clock and the slave market. `Rim3D_Codex/CityDistrict/kit` has to be
 exported and packed again (`export_kit.py`, `pack.py`) before the PC test, or the art step stops at the first missing model.

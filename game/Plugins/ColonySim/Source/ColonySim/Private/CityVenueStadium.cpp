@@ -51,6 +51,7 @@ std::vector<StadiumBay> stadiumBays() {
 
 void stadiumCrowd(Emit& bay, const StadiumBay& b, Rng& rng) {
     const double full = 0.45 + 0.4 * rng.unit();  // some blocks are packed, some are not
+    int who = 0;
     for (int row = 0; row < kRows; ++row) {
         const double r = kPit + 0.62 + kRowDeep * row;
         if (b.gate != 0 && row < 9) {
@@ -61,7 +62,8 @@ void stadiumCrowd(Emit& bay, const StadiumBay& b, Rng& rng) {
             if (!chance(rng, full * (row < 14 ? 1.0 : 0.75))) {
                 continue;
             }
-            Instance& p = bay.piece("VN_Fan" + std::to_string(pick(rng, 12)), x, -r, kFirstRow + kRowRise * row, rng, 180.0 + 16.0 * (rng.unit() - 0.5));
+            who = (who + 1 + pick(rng, 11)) % 12;  // never the same figure twice side by side
+            Instance& p = bay.piece("VN_Fan" + std::to_string(who), x, -r, kFirstRow + kRowRise * row, rng, 180.0 + 16.0 * (rng.unit() - 0.5));
             p.sx = p.sy = p.sz = 0.94f + 0.12f * rng.unit();
         }
     }

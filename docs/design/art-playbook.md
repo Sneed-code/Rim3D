@@ -122,12 +122,16 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 
 ## 4d. Windows, lamps, clocks and other small lit things
 
+- Most windows are dark: about one in five softly lit at night, none by day (sneed 2026-12-23). An unlit window still shows its room, as plain
+  surfaces under the street's light behind a dusty pane.
 - A lit window is never a glowing square. Draw a room behind the glass by view angle (lamp, wall, curtain, blind, a cupboard), moulded frame, bars with
   bevelled sides, sill with a drip edge. Three kinds of small window picked by bay and storey are enough to break up a wall.
 - A lamp needs glass with a bright core and a dimmer edge, ribs, a guard, a cap and something it hangs on. The glow comes from the core.
 - Turned and swept profiles (`detail.turned`, `detail.sweep`) give round edges for few triangles; a lamp post is 3,400, a window 700 to 1,800.
 - Build each detail level anew from the same code with fewer steps (`detail.LOD`) instead of thinning the fine one: frames stay straight and
   the count far off is the same as for the old flat piece.
+- Age by shape: `detail.wear()` finds sills, slabs and thin edges when a piece is built and stores runoff and rubbed edges in the vertex colours'
+  alpha. One rule ages every piece, for no texture and no draw.
 - A sign's letters stand off the board on pins and have a lamp over them. Boards of figures: single flaps, one letter each.
 
 ## 5. Placing by rules
@@ -207,7 +211,7 @@ Lessons from the stadium and garrison (branch 380k98):
 - Weather for nothing: `weather.py` bakes dirt, water marks, moss and chips into vertex colours when a piece is made.
 - Old plus spacer: keep the old shape whole (arches, orders, attic), break one side, and let clean steel hold up the break. The contrast reads at once.
 - Put variety in the one function every wall uses (`plates()`: patch, number, open panel); forty pieces gain from one edit.
-- A white wall under strong lamps loses all its detail: about 1,300 per lamp is enough at blue hour, not 2,500 to 4,000.
+- A white wall under strong lamps loses all its detail: 20 to 35 watts a lamp is enough at blue hour, not 40 to 70.
 
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).

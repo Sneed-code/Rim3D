@@ -52,6 +52,23 @@ def key(m):
     return h.hexdigest()
 
 
+def kept(m, work):
+    """detail.wear() of a piece, from the folder RIM3D_WEATHER when it has been worked out before."""
+    store = os.environ.get("RIM3D_WEATHER")
+    if not store:
+        return work(m.v, m.f, m.m, m.mats, m.smooth)
+    import inspect
+    h = hashlib.sha1(inspect.getsource(work).encode())
+    h.update(pickle.dumps((m.v, m.f, m.m, m.mats, m.smooth), 4))
+    path = os.path.join(store, "wear_%s.pkl" % h.hexdigest())
+    if os.path.exists(path):
+        return pickle.load(open(path, "rb"))
+    out = work(m.v, m.f, m.m, m.mats, m.smooth)
+    os.makedirs(store, exist_ok=True)
+    pickle.dump(out, open(path, "wb"), 4)
+    return out
+
+
 def age(m, base=0.0, amount=1.0):
     """Changes the mesh's colours to one per corner (a list where there was one per face). base: height of the piece's foot over the street."""
     store = os.environ.get("RIM3D_WEATHER")
@@ -114,4 +131,41 @@ def age(m, base=0.0, amount=1.0):
     if path:
         os.makedirs(store, exist_ok=True)
         pickle.dump(done, open(path, "wb"), 4)
+    return m
+
+
+# What a small part may borrow its surface from, and how much darker or browner it is there.
+KIN = {"DARK": ("VN_DARKM", (.22, .22, .22)), "IRON": ("VN_STEEL", (.5, .5, .5)), "PIPE": ("VN_STEEL", (.8, .78, .75)), "CABLE": ("VN_DARKM", (.55, .55, .55)),
+       "RUST": ("VN_STEEL", (.75, .5, .36)), "RAILBRASS": ("VN_GOLD", (1, 1, 1)), "VN_MAT": ("VN_DARKM", (.6, .6, .6)), "SHUTTERBOX": ("SHUTTER", (1, 1, 1)),
+       "VN_TREAD": ("VN_GREY", (1, .98, .94)), "VN_BONE": ("VN_WHITE", (.92, .88, .8)), "ROPE": ("WICKER", (1, 1, 1)), "BRONZE": ("VN_GOLD", (.6, .5, .4))}
+
+
+def fewer(m, share=.05):
+    """Surfaces that cover less than a twentieth of a piece take the nearest kin the piece has already, tinted by the corner colours:
+    nobody sees it on bolts and wires, and every surface saved is one draw less for each of the piece's detail levels."""
+    size = [0.0] * len(m.mats)
+    for f, k in zip(m.f, m.m):
+        a, n = Vector(m.v[f[0]]), Vector((0, 0, 0))
+        for i in range(1, len(f) - 1):
+            n += (Vector(m.v[f[i]]) - a).cross(Vector(m.v[f[i + 1]]) - a)
+        size[k] += n.length / 2
+    whole = sum(size) or 1.0
+    to = {}
+    for k, name in enumerate(m.mats):
+        kin = KIN.get(name)
+        if kin and size[k] < share * whole and kin[0] in m.mats:
+            to[k] = m.mats.index(kin[0]), kin[1]
+    if not to:
+        return m
+    old = {}
+    faces, colours = [], []
+    for k, c in zip(m.m, m.c):
+        if k in to:
+            k, t = to[k]
+            tint = lambda q: tuple(round(a * b, 3) for a, b in zip(q, t))
+            c = [tint(q) for q in c] if isinstance(c[0], (tuple, list)) else tint(c)
+        faces.append(old.setdefault(k, len(old)))
+        colours.append(c)
+    m.m, m.c = faces, colours
+    m.mats = [m.mats[k] for k in old]
     return m

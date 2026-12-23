@@ -146,6 +146,21 @@ def window(m, x0, x1, z0, z1, y, panes=2, rise=0.0, r=.05, frame="FRAME", glass=
                     m.tube([(q, y - .018, z), (q, y - .018, z + .07)], .008, "STEEL", 6)
 
 
+def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
+    """A box with its vertical and top edges broken, so light catches them."""
+    if LOD >= 2 or min(x1 - x0, y1 - y0, z1 - z0) < 2.2 * b:
+        m.box(x0, x1, y0, y1, z0, z1, mat)
+        return
+    p = lambda o, z: [(x0 + o, y0, z), (x1 - o, y0, z), (x1, y0 + o, z), (x1, y1 - o, z), (x1 - o, y1, z), (x0 + o, y1, z), (x0, y1 - o, z), (x0, y0 + o, z)]
+    lo, hi = p(b, z0), p(b, z1 - b)
+    q = [(x + (b if x < (x0 + x1) / 2 else -b), y + (b if y < (y0 + y1) / 2 else -b), z1) for x, y, _ in hi]
+    for a, c in ((lo, hi), (hi, q)):
+        for k in range(8):
+            m.face([a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k]], mat)
+    m.face(q, mat)
+    m.face([(x0 + b, y0, z0), (x0, y0 + b, z0), (x0, y1 - b, z0), (x0 + b, y1, z0), (x1 - b, y1, z0), (x1, y1 - b, z0), (x1, y0 + b, z0), (x1 - b, y0, z0)], mat)
+
+
 def sill(m, x0, x1, z, y, out=.1, mat="CONC", brackets=0):
     """Sloping sill with a rounded nose and a drip edge under it; z is its top at the glass."""
     if LOD >= 2:
@@ -191,6 +206,62 @@ def architrave(m, x0, x1, z0, z1, y, mat="CONC", w=.1, rise=0.0, r=.05, proud=1.
     """Moulded surround outside an opening x0..x1, z0..z1: its inner edge is exactly the opening's outline."""
     pts = outline(x0, x1, z0, z1, r, rise)
     sweep(m, pts, [(-a * w / .1, o * proud) for a, o in ARCHITRAVE[LOD][::-1]], y, mat)
+
+
+# ---- weather ----------------------------------------------------------------------------------------------------------
+
+NEVER_OLD = {"LITWIN", "LITPANE", "PANE", "GOODS", "LEAF", "FISH", "CLOTH", "TARP", "AWNING", "DARK", "INTERIOR", "FAR"}
+RUNOFF, WORN, NOTHING = (.1, .6, 3.0), .8, 1.0
+
+
+def wear(v, faces, mats, names, smooth):
+    """How the weather gets at a shape, one number for every corner of every face, kept in the vertex colours' alpha:
+    1 nothing; .8 a broken edge that hands and carts rub bare; .1 to .6 a wall below something that drips, 0 to 3 m under it.
+    Found from the shape alone, so every piece ages the same way: streaks start under its own sills, slabs and copings."""
+    import numpy as np
+    out = [[NOTHING] * len(f) for f in faces]
+    v = np.array(v, dtype=float)
+    ledges, walls = [], []
+    for i, f in enumerate(faces):
+        if names[mats[i]] in NEVER_OLD or len(f) < 3:
+            continue
+        p = v[list(f)]
+        n = np.zeros(3)
+        for a, b in zip(p, np.roll(p, -1, 0)):
+            n += np.cross(a - p[0], b - p[0])
+        area = np.linalg.norm(n) / 2
+        if area < 1e-6:
+            continue
+        n /= 2 * area
+        side = max(np.linalg.norm(np.roll(p, -1, 0) - p, axis=1))
+        if not smooth[i] and side > .06 and .002 < area / side < .024:
+            out[i] = [WORN] * len(f)
+        elif abs(n[2]) < .2 and np.ptp(p[:, 2]) > .15 and area > .03 and not smooth[i]:
+            walls.append((i, p, n))
+        if n[2] < -.7 and side > .15:
+            ledges.append(p)
+    low, high, span = RUNOFF
+    if ledges:  # all as one block of numbers, short faces filled up with their last corner, so each wall looks at all at once
+        most = max(len(q) for q in ledges)
+        block = np.array([np.concatenate([q, np.repeat(q[-1:], most - len(q), 0)]) for q in ledges])
+        tops = block[:, :, 2].max(1)
+    for i, p, n in walls:
+        along = np.array([-n[1], n[0], 0])
+        a0, a1 = min(p @ along), max(p @ along)
+        top, best = max(p[:, 2]), None
+        if ledges:
+            some = np.nonzero((tops <= top + .6) & (tops >= top - .2))[0]
+            if len(some):
+                q = block[some]
+                far, to = (q - p[0]) @ n, q @ along
+                over = (far.max(1) >= .03) & (far.min(1) <= .04) & (np.minimum(a1, to.max(1)) - np.maximum(a0, to.min(1)) > .5 * (a1 - a0))
+                best = tops[some][over].min() if over.any() else None
+        if best is None:
+            if top < 2.6 or names[mats[i]] != "FINISH":
+                continue
+            best = top + .7  # the floor above drips too, but less
+        out[i] = [low + (high - low) * min(max(best - z, 0.0), span) / span for z in p[:, 2]]
+    return out
 
 
 # ---- lamps ------------------------------------------------------------------------------------------------------------

@@ -189,6 +189,7 @@ def material_table():
     table["LANTERN"] = {"kind": "glow", "colour": [1, .3, .07], "palette": materials.LANTERNS, "paper": 1, "strength": 1.35}
     table["SIGNGLOW"] = {"kind": "glow", "colour": [1, .5, .2], "palette": materials.SIGNS, "strength": .95}
     table["GOODS"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .55, "metal": 0.0}  # the colour is in the model
+    table["VN_FAN"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .72, "metal": 0.0}  # the same: skin and cotton per corner
     table["ICE"] = {"kind": "simple", "colour": [.6, .66, .7], "rough": .14, "metal": 0.0}
     table["finishes"] = [list(f) if isinstance(f, tuple) else f for f in materials.FINISHES]
     return table

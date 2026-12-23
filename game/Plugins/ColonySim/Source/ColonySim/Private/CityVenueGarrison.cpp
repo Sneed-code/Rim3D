@@ -35,8 +35,8 @@ void dressGarrison(VenueSite& s) {
     for (const int k : {-1, 1}) {
         s.e.piece("VN_GA_Panel", 4.85 * k, -w - 1.05, 3.9, rng);
         s.e.piece("VN_GA_Bollard", 3.6 * k, -w + 5.4, 0.0, rng).lit = 1.0f;
-        s.e.light("lantern", 4.85 * k, -w - 1.9, 3.2, 1400, 60);
-        s.e.light("lamp", 1.75 * k, -w - 2.1, 7.6, 1700, 70);
+        s.e.light("lantern", 4.85 * k, -w - 1.9, 3.2, 2400, 32);
+        s.e.light("lamp", 1.75 * k, -w - 2.1, 7.6, 3000, 38);
         s.e.person("guard", 3.3 * k, -w - 1.5, 0.0, 0.0, rng);
     }
     s.e.light("tube", 0.0, -w + 1.0, 5.2, 3000, 60);
@@ -74,9 +74,9 @@ void dressGarrison(VenueSite& s) {
     for (const int k : {-1, 1}) {
         s.e.piece("VN_GA_Panel", 5.6 * k, hall - 1.55, 5.4, bars);
         s.e.piece("VN_GA_Bollard", 3.4 * k, hall - 4.4, 0.0, bars).lit = 1.0f;
-        s.e.light("lantern", 3.4 * k, hall - 4.9, 1.2, 1300, 30);
-        s.e.light("lamp", 9.0 * k, hall - 1.4, 3.6, 1300, 40);
-        s.e.light("lamp", 15.0 * k, hall - 1.4, 3.6, 1300, 40);
+        s.e.light("lantern", 3.4 * k, hall - 4.9, 1.2, 2400, 16);
+        s.e.light("lamp", 9.0 * k, hall - 1.4, 3.6, 2500, 20);
+        s.e.light("lamp", 15.0 * k, hall - 1.4, 3.6, 2500, 20);
         s.e.piece("VN_GA_Roof", 13.0 * k, back - 4.9, 11.6, bars, 90.0 + 90.0 * k);
         s.e.person("guard", 2.6 * k, hall - 3.2, 0.0, 0.0, bars);
     }
@@ -98,7 +98,7 @@ void dressGarrison(VenueSite& s) {
         }
         for (int i = 0; i < 4; ++i) {
             s.e.piece(i % 2 == 0 ? "VN_GA_WingGearA" : "VN_GA_WingGearB", side * (wing + 3.6 + 1.2 * wings.unit()), -16.5 + 7.0 * i, 4.82, wings, wings.unit() < 0.5 ? 90.0 : -90.0);
-            s.e.light("lamp", side * (wing + 2.4), -16.5 + 7.0 * i, 3.7, 1700, 46);
+            s.e.light("lamp", side * (wing + 2.4), -16.5 + 7.0 * i, 3.7, 2800, 34);
         }
     }
 
@@ -112,8 +112,8 @@ void dressGarrison(VenueSite& s) {
         s.e.piece("VN_GA_Sandbags", 5.6 * k, -20.6, 0.0, yard, 180.0 - 14.0 * k);
         s.e.piece("VN_GA_Flood", 9.2 * k, -22.4, 0.0, yard, 180.0 + 24.0 * k).lit = 1.0f;
         s.e.piece("VN_GA_Flood", 11.6 * k, 10.0, 0.0, yard, -28.0 * k).lit = 1.0f;
-        s.e.light("lamp", 9.0 * k, -21.4, 7.0, 2000, 60);
-        s.e.light("lamp", 11.4 * k, 9.0, 7.0, 2000, 60);
+        s.e.light("lamp", 9.0 * k, -21.4, 7.0, 3800, 26);
+        s.e.light("lamp", 11.4 * k, 9.0, 7.0, 3800, 26);
         for (int i = 0; i < 7; ++i) {
             s.e.piece("VN_GA_Drain", 13.5 * k, -18.0 + 4.0 * i, 0.0, yard);
         }
@@ -138,7 +138,7 @@ void dressGarrison(VenueSite& s) {
     for (const int k : {-1, 1}) {
         for (const double y : {-20.5, -11.0, -1.5, 6.5}) {
             s.e.piece("VN_GA_Bollard", 14.4 * k, y, 0.0, yard).lit = 1.0f;
-            s.e.light("lantern", 14.0 * k, y, 1.1, 1300, 16);
+            s.e.light("lantern", 14.0 * k, y, 1.1, 2400, 9);
         }
         s.e.piece("VN_GA_Banner", 9.6 * k, 9.4, 0.0, yard);
     }

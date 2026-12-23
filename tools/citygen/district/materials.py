@@ -79,6 +79,27 @@ class Nodes:
         self.set(n.inputs[7], b)
         return n.outputs[2]
 
+    def age(self):
+        """What detail.wear() found out about this spot: (how strongly something above drips on it, whether it is a rubbed edge)."""
+        a = X(self, self.new("ShaderNodeVertexColor", layer_name="Col").outputs[1])
+        drop = (a - .1) * 6.0
+        run = (a > .05) * (a < .65) * (1.0 - drop.step(.1, 2.6))
+        return run, (a > .74) * (a < .86)
+
+    def weathered(self, col, bare=1.9):
+        """Runoff under sills, slabs and copings, and edges rubbed bare. Returns the colour and how wet-dark it is."""
+        run, edge = self.age()
+        p = self.pos()
+        thin = X(self, self.ramp(self.noise(p, 1.0, 5, .62, (9.0, 9.0, .2)), .43, .62))
+        wide = X(self, self.ramp(self.noise(p, 1.0, 4, .6, (2.2, 2.2, .3)), .4, .62))
+        soot = (run * (thin * .62 + wide * .4)).min(.85)
+        col = self.mix(soot.s, col, (.05, .043, .034))
+        green = run * run * X(self, self.ramp(self.noise(p, 2.4, 5, .7), .52, .66)) * .55
+        col = self.mix(green.s, col, (.05, .066, .022))
+        chip = edge * X(self, self.ramp(self.noise(p, 9.0, 5, .65), .53, .62))
+        col = self.mix((chip * .4).s, col, self.mix(1.0, self.mix(.35, col, (.4, .37, .32)), (bare, bare * .95, bare * .85), "MULTIPLY"))
+        return col, soot
+
     def pos(self):
         """World position turned into the piece's own axes: joins between modules never show."""
         if self._pos is None:
@@ -247,11 +268,17 @@ def plaster(name, i, far=False, glow=1.0):
         cb, _ = n.scan(b, 3.4, p, rough=False)
         mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
         col = n.mix(mask, ca, cb)
+        near_rim = X(n, n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .535, .56)) * (1.0 - X(n, mask))
+        crack = (1.0 - (X(n, n.noise(p, .32, 7, .56)) - .5).abs().step(.0, .0022)) * X(n, n.ramp(n.noise(p, .35, 3), .53, .6))
+        col = n.mix((near_rim * .3).s, col, (.75, .7, .6))
+        col = n.mix((crack * .8).s, col, (.05, .042, .035))
     col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
     col = n.grime(col, 1.0 + .15 * (i % 3))
     if not far:
-        n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03), spec=.35)
+        relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8, .02)
+        col, _ = n.weathered(col)
+        n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
         return
     # Distant shells: a window grid drawn by rule, some rooms lit.
     g = n.new("ShaderNodeNewGeometry")
@@ -280,7 +307,7 @@ def plaster(name, i, far=False, glow=1.0):
     n.link(n.math("FLOOR", cz), cv.inputs[1])
     n.link(n.math("MULTIPLY", n.attr("seed"), 97.0), cv.inputs[2])
     n.link(cv.outputs[0], wn.inputs["Vector"])
-    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("ADD", .1, n.math("MULTIPLY", n.attr("lit"), .55))), win)
+    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("ADD", .03, n.math("MULTIPLY", n.attr("lit"), .28))), win)
     col = n.mix(.82, n.mix(1.0, col, (2.8, 2.9, 3.0), "MULTIPLY"), n.mix(1.0, n.math("MULTIPLY", lum(n, col), 3.2), (1.0, .98, .9), "MULTIPLY"))  # the damp air between brightens what is far
     col = n.mix(slab, col, (.2, .18, .16))
     col = n.mix(n.math("MULTIPLY", lip, .45), col, (.62, .6, .55))
@@ -292,7 +319,7 @@ def plaster(name, i, far=False, glow=1.0):
     pool = X(n, n.math("DIVIDE", .5, (.2 + (dx - lx) * (dx - lx) * 1.6 + (dz - lz) * (dz - lz)).s))
     drawn = ((dx * ((r2 > .5) * 2.0 - 1.0)) > (r2 * 3.1).fract() * 1.3 - .5) * (.45 + .15 * (dx * 38.0).sin()) + 0.0
     room = pool.min(1.9) * (1.0 - drawn * .7) * (.55 + .45 * dz.step(-.75, .1)) * (1.0 - bars * .94) * shade_
-    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=(X(n, on) * room * 2.6 * glow).s)
+    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=(X(n, on) * room * 1.5 * glow).s)
     n.mat.cycles.emission_sampling = "NONE"
 
 
@@ -308,6 +335,7 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     col = n.hue(n.mix(1.0, col, tint, "MULTIPLY"), .015, .2)
     if grime:
         col = n.grime(col, grime, base)
+        col, _ = n.weathered(col, 2.6 if metal else 1.9)
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
@@ -574,6 +602,12 @@ def lit_window(name, strength, kit_pane=False):
         n.link(uv.outputs[0], s.inputs[0])
         u, v = X(n, s.outputs[0]), X(n, s.outputs[1])
     seed, lit = X(n, n.attr("seed")), X(n, n.attr("lit"))
+    if not kit_pane:  # a big piece with many windows: room k has its UVs 8 k metres to the side, its own look and its own lamp
+        k = ((u + 4.0) / 8.0).floor()
+        u = u - k * 8.0
+        many = k > .5
+        seed = (seed + k * .381966).fract()
+        lit = many.mix(lit, lit * ((seed * 23.3).fract() < .25) * (.35 + .4 * (seed * 57.1).fract()))
     h = [(seed * k + .13).fract() for k in (9.1, 5.3, 17.7, 31.3, 47.9, 71.7)]
     # The look, in the room's own frame: right, up, in.
     g = n.new("ShaderNodeNewGeometry")
@@ -613,7 +647,7 @@ def lit_window(name, strength, kit_pane=False):
     to = (lx - u) * dx + (ly - v) * dz + lw * dw
     px, py, pw = u + dx * to - lx, v + dz * to - ly, dw * to - lw
     near = (px * px + py * py + pw * pw).pow(.5)
-    lamp = (1.0 - near.step(.085, .11)) * 3.6 + X(n, n.math("DIVIDE", .012, (.02 + near * near).s))
+    lamp = (1.0 - near.step(.085, .11)) * 2.2 + X(n, n.math("DIVIDE", .008, (.02 + near * near).s))
     room = room + lamp
     # Curtains hang a hand behind the pane, parted by chance; a blind instead in one room of four.
     cu, cv_ = u + dx * X(n, n.math("DIVIDE", .12, dw.s)), v
@@ -637,9 +671,18 @@ def lit_window(name, strength, kit_pane=False):
     paint = n.palette_at(h[5].s, [(1, .92, .78), (.86, .92, .74), (1, .78, .66), (.9, .86, .84), (1, .9, .62)])
     col = pick((cloth * (1.0 - blind)), n.mix(1.0, warm, paint, "MULTIPLY"), n.mix(.75, warm, dyes, "MULTIPLY"))
     dirty = X(n, n.ramp(n.noise(n.pos(), 5.0, 5), .35, .72, 1.0, .62))
-    level_ = (.55 + .75 * h[3]) * strength
-    base = pick((cloth.max(blind * drop)), (.012, .014, .016), (.13, .1, .08))
-    glass = n.bsdf(base, .07, normal=n.bump(n.noise(n.pos(), 3.2, 2), .05, .02), emit=col, strength=(out * dirty * level_ * (lit.max(.0) + .012)).s, spec=.6)
+    level_ = (.55 + .6 * h[3]) * strength
+    # Unlit, which is most of them and all of them by day: the same room as plain surfaces, darker the deeper it lies, so that
+    # whatever light the street has falls on curtains, sashes and the sill of the room. No glow at all.
+    deep = X(n, n.math("DIVIDE", .34, (1.0 + w * w * 1.5).s)) * shade_
+    inside = n.mix(1.0, paint, (deep * 1.0).s, "MULTIPLY")
+    drape = n.mix(1.0, n.mix(.55, (.8, .76, .68), dyes), (.08 + .26 * folds).s, "MULTIPLY")
+    slat_ = n.mix(1.0, (.62, .58, .5), (.1 + .3 * (1.0 - slits)).s, "MULTIPLY")
+    base = pick(blind * drop, pick(cloth * (1.0 - blind), inside, drape), slat_)
+    # Dust and rain marks on the pane, thicker towards its foot.
+    film = X(n, n.ramp(n.noise(n.pos(), 1.0, 5, .65, (7.0, 7.0, .8)), .42, .75)) * (.3 + .7 * (1.0 - v / 2.4).sat())
+    base = pick(film * .34, base, (.17, .16, .14))
+    glass = n.bsdf(base, (.05 + film * .3).s, normal=n.bump(n.noise(n.pos(), 3.2, 2), .05, .02), emit=col, strength=(out * dirty * level_ * lit.max(.0)).s, spec=.75)
     n.mat.cycles.emission_sampling = "NONE"
     return glass
 
@@ -713,7 +756,7 @@ def tower_glass(name, strength):
     n.link(cv.outputs[0], wn.inputs["Vector"])
     floor = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="1D")
     n.link(n.math("FLOOR", n.math("DIVIDE", s.outputs[1], 2.0)), floor.inputs["W"])
-    on = n.math("LESS_THAN", wn.outputs["Value"], n.ramp(floor.outputs["Value"], .2, 1.0, .06, .62))
+    on = n.math("LESS_THAN", wn.outputs["Value"], n.ramp(floor.outputs["Value"], .2, 1.0, .03, .36))
     fu, fv = n.math("FRACT", s.outputs[0]), n.math("FRACT", s.outputs[1])
     pane = n.math("MULTIPLY", n.math("MULTIPLY", n.math("GREATER_THAN", fu, .1), n.math("LESS_THAN", fu, .9)), n.math("LESS_THAN", fv, .55))
     warm = n.mix(n.math("FRACT", n.math("MULTIPLY", wn.outputs["Value"], 41.0)), (1, .42, .13), (1, .66, .34))
@@ -945,6 +988,7 @@ def stained_concrete(name, sid, second, tile, tint, fine=1.0):
     col = n.mix(n.math("MULTIPLY", rust, .8), col, (.34, .125, .035))
     low = n.ramp(n.math("ADD", n.z(), n.math("MULTIPLY", n.noise(p, 1.2 * fine, 5, .7), 5.0 / fine)), 2.2 / fine, 6.0 / fine, 1, 0)
     col = n.mix(n.math("MULTIPLY", low, .75), col, (.055, .068, .03))
+    col, _ = n.weathered(col)
     n.bsdf(col, n.math("MULTIPLY", r, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", drip, .4))), 0.0, n.bump(height, .8, .03, n.bump(joint, -.6, .02)), .45)
 
 
@@ -1102,8 +1146,8 @@ def build_all(night=1.0, wet=.6):
     cloth("CLOTH", CLOTHS)
     cloth("TARP", TARPS, .45, tarp=True)
     cloth("AWNING", [(1, 1, 1)], .3)
-    lit_window("LITWIN", 3.3 * e)
-    lit_window("LITPANE", 3.3 * e, kit_pane=True)
+    lit_window("LITWIN", 1.1 * e)
+    lit_window("LITPANE", 1.1 * e, kit_pane=True)
     leaf("LEAF")
     leaf("CANOPY", canopy=True)
     tower_glass("TOWERGLASS", 1.7 * e)
@@ -1149,6 +1193,11 @@ def build_all(night=1.0, wet=.6):
     c = n.mix(n.ramp(n.noise(p, 34, 6, .7), .5, .74, 0, .8), c, n.mix(1.0, c, (.3, .22, .16), "MULTIPLY"))
     c = n.mix(n.ramp(n.noise(p, 210, 3, .6), .62, .7, 0, .7), c, n.mix(1.0, c, (.28, .18, .1), "MULTIPLY"))
     n.bsdf(c, n.ramp(n.noise(p, 26, 5, .65), .3, .75, .3, .62), 0.0, n.bump(n.noise(p, 90, 6, .7), .35, .004), .45)
+    n = Nodes("VN_FAN")  # the crowd in the stands: skin and cotton, only the colour kept per corner
+    vc = n.new("ShaderNodeVertexColor", layer_name="Col")
+    p = n.pos()
+    c = n.mix(n.ramp(n.noise(p, 9, 4, .6), .4, .7, 0, .35), vc.outputs[0], n.mix(1.0, vc.outputs[0], (.62, .6, .58), "MULTIPLY"))
+    n.bsdf(c, .72, 0.0, n.bump(n.noise(p, 240, 3, .6), .2, .002), .3)
     n = Nodes("ICE")
     n.bsdf((.78, .86, .9), .14, spec=.9)
     n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .45

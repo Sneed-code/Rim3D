@@ -118,11 +118,14 @@ class Mesh:
         me.polygons.foreach_set("use_smooth", self.smooth)
         uv = me.uv_layers.new(name="UVMap")
         co, cu = [], []
-        for f, c, u in zip(self.f, self.c, self.uv):
+        import weather
+        # The venues (VN_*) bake their own weather into their colours; twice would be too much.
+        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith("VN_") else weather.kept(self, detail.wear)
+        for f, c, u, w in zip(self.f, self.c, self.uv, aged):
             each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
                 q = c[i] if each else c
-                co += (q[0], q[1], q[2], 1.0)
+                co += (q[0], q[1], q[2], w[i])
                 cu += u[i] if i < len(u) else (0, 0)
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
@@ -410,8 +413,12 @@ def rail_concrete():
     m.box(-.5, .5, -.05, .05, 0, .3, "CONC")
     m.box(-.5, .5, -.05, .05, .78, .95, "CONC")
     for i in range(5):
-        m.box(-.5 + .2 * i + .05, -.5 + .2 * i + .15, -.03, .03, .3, .78, "CONC")
-    m.box(-.5, .5, -.075, .075, .95, 1.0, "CONC")
+        x = -.4 + .2 * i
+        if detail.LOD < 2:  # turned balusters
+            detail.turned(m, x, 0, .3, [(.045, 0), (.045, .03), (.026, .05), (.05, .15), (.054, .2), (.03, .33), (.022, .4), (.042, .44), (.042, .48)], "CONC", 10)
+        else:
+            m.box(x - .045, x + .045, -.03, .03, .3, .78, "CONC")
+    detail.bevel_box(m, -.5, .5, -.085, .085, .95, 1.02, "CONC", .016)
     return m
 
 
@@ -426,8 +433,13 @@ def rail_side():
 
 def balcony():
     m = Mesh()
-    m.box(-1.5, 1.5, -1.15, .02, -.15, 0, "CONC")
-    m.box(-1.5, 1.5, -1.17, -1.13, -.2, .03, "CONC")
+    m.box(-1.5, 1.5, -1.13, .02, -.15, 0, "CONC")
+    detail.bevel_box(m, -1.5, 1.5, -1.2, -1.12, -.2, .04, "CONC", .014)
+    if detail.LOD < 2:
+        m.box(-1.5, 1.5, -1.1, -1.06, -.165, -.15, "CONCDARK")  # drip bead
+        m.tube([(-1.1, -1.08, -.02), (-1.1, -1.3, -.05)], .022, "RUST", 8)  # spout that wets the front below
+        m.box(-1.5, 1.5, -.04, .0, 0, .09, "CONC")
+        detail.bevel_box(m, -1.5, 1.5, -.07, .02, -.62, -.52, "CONC", .012)
     for x in (-1.3, 0, 1.3):
         m.face([(x - .06, 0, -.15), (x - .06, -.9, -.15), (x - .06, 0, -.5)], "CONC")
         m.face([(x + .06, 0, -.5), (x + .06, -.9, -.15), (x + .06, 0, -.15)], "CONC")
@@ -512,6 +524,112 @@ def window_small(kind=0):
                 tip = (x + l * .8 * math.cos(g), -.2 + l * .5 * math.sin(g), 1.18 + l * r.uniform(.4, 1.2))
                 m.face([(x, -.2, 1.17), (x + .4 * l * math.cos(g) - .03 * math.sin(g), -.2 + .3 * l * math.sin(g) + .03 * math.cos(g), 1.2 + l * .5), tip,
                         (x + .4 * l * math.cos(g) + .03 * math.sin(g), -.2 + .3 * l * math.sin(g) - .03 * math.cos(g), 1.2 + l * .5)], "LEAF", (r.uniform(.7, 1.2),) * 3)
+    return m
+
+
+# ---- what fifty years leave on a wall: small pieces laid over any front by rule ------------------------------------------
+
+def brick_patch(kind):
+    """Render fallen off: a hollow ragged at its rim, the bricks behind it each set a little differently, some gone."""
+    r = random.Random(40 + kind)
+    m = Mesh()
+    m.hulls = []  # flat on the wall, or over everybody's head
+    W, H = ((.95, .7), (.6, 1.05), (1.25, .5))[kind]
+    lobes = [(r.uniform(.05, .13), r.uniform(0, 6.3)) for _ in range(5)]
+    n = {0: 34, 1: 20, 2: 12, 3: 8}[detail.LOD]
+
+    def rim(a, k):
+        s = 1 + sum(h * math.sin((q + 2) * a + g) for q, (h, g) in enumerate(lobes)) + (.05 * math.sin(a * 13 + kind) if detail.LOD < 2 else 0)
+        return W / 2 * s * k * math.cos(a), H / 2 * s * k * math.sin(a)
+    ring = [2 * math.pi * i / n for i in range(n)]
+    steps = [(1.07, 0.0), (1.03, -.009), (1.0, -.014), (.985, -.003)] if detail.LOD < 2 else [(1.1, 0), (1.0, -.018)]
+    for (ka, ya), (kb, yb) in zip(steps, steps[1:]):  # curled lip of old render
+        for a, b in zip(ring, ring[1:] + ring[:1]):
+            (ax, az), (bx, bz), (cx, cz), (dx, dz) = rim(a, ka), rim(b, ka), rim(b, kb), rim(a, kb)
+            m.face([(ax, ya, az), (bx, ya, bz), (cx, yb, cz), (dx, yb, dz)], "CONC")
+    m.face([(x, -.002, z) for x, z in (rim(a, .99) for a in ring)], "CONCDARK")  # mortar bed
+    if detail.LOD < 3:
+        z, row = -H * .75, 0
+        while z < H * .75:
+            x = -W * .8 + (.11 if row % 2 else 0)
+            while x < W * .8:
+                a = math.atan2((z + .032) / H, (x + .1) / W)
+                ex, ez = rim(a, .93)
+                if math.hypot(x + .1, z + .032) < math.hypot(ex, ez) - .05 and r.random() > .08:
+                    o, t = r.uniform(.004, .013), r.uniform(-.003, .003)
+                    detail.bevel_box(m, x, x + .205, -o, .01, z + t, z + .062 + t, "BRICK", .005) if detail.LOD == 0 else m.box(x, x + .205, -o, .01, z, z + .062, "BRICK", skip="+y")
+                x += .22
+            z += .075
+            row += 1
+    return m
+
+
+def wall_vent():
+    m = Mesh()
+    m.hulls = []  # flat on the wall, or over everybody's head
+    detail.bevel_box(m, -.17, .17, -.025, .01, -.12, .12, "CONC", .008)
+    if detail.LOD < 2:
+        for i in range(6):
+            z = -.09 + .031 * i
+            m.face([(-.14, -.03, z), (.14, -.03, z), (.14, -.045, z - .004), (-.14, -.045, z - .004)][::-1], "RUST")
+            m.face([(-.14, -.045, z - .004), (.14, -.045, z - .004), (.14, -.027, z + .022), (-.14, -.027, z + .022)], "RUST")
+    m.box(-.145, .145, -.0265, -.024, -.1, .1, "DARK")
+    detail.bevel_box(m, -.19, .19, -.075, .01, .12, .145, "CONC", .008)
+    return m
+
+
+def tie_plate():
+    """End of an iron rod that holds the old walls together: a cast star with a boss and a nut."""
+    m = Mesh()
+    m.hulls = []  # flat on the wall, or over everybody's head
+    k = 5
+    pts = [((.17 if i % 2 == 0 else .07) * math.sin(math.pi * i / k), (.17 if i % 2 == 0 else .07) * math.cos(math.pi * i / k)) for i in range(2 * k)]
+    for i in range(2 * k):
+        (ax, az), (bx, bz) = pts[i], pts[(i + 1) % (2 * k)]
+        m.face([(0, -.04, 0), (bx, -.016, bz), (ax, -.016, az)][::-1], "RUST")
+        m.face([(ax, -.016, az), (bx, -.016, bz), (bx, 0, bz), (ax, 0, az)][::-1], "RUST")
+    if detail.LOD < 2:
+        detail.turned(m, 0, -.03, 0, [(.045, 0), (.04, .02), (.03, .026)], "IRON", 14, "y")
+        detail.turned(m, 0, -.05, 0, [(.024, 0), (.024, .022), (0, .024)], "RUST", 6, "y")
+        m.tube([(0, -.06, 0), (0, -.1, 0)], .01, "RUST", 7)
+    return m
+
+
+def conduit():
+    """Three metres of wiring in two thin pipes with clips, a bend and a box whose lid hangs by one screw."""
+    m = Mesh()
+    m.hulls = []  # flat on the wall, or over everybody's head
+    for x, r_ in ((-.05, .013), (.0, .017)):
+        m.tube([(x, -.03, 0), (x, -.03, 1.2), (x + .0, -.03, 2.35), (x + .02, -.03, 2.45), (x + .1, -.03, 2.52), (x + .5, -.03, 2.53 + x * .6)], r_, "PIPE", 8)
+    if detail.LOD < 2:
+        for z in (.25, .95, 1.75, 2.25):
+            m.box(-.085, .035, -.052, -.046, z, z + .022, "RUST")
+            for x in (-.085, .029):
+                m.box(x, x + .006, -.052, 0, z, z + .022, "RUST")
+    detail.bevel_box(m, -.13, .09, -.095, .0, 1.32, 1.62, "FRAME", .008)
+    detail.bevel_box(m, -.14, .1, -.108, -.094, 1.31, 1.63, "FRAME", .006)
+    if detail.LOD == 0:
+        for x, z in ((-.12, 1.33), (.08, 1.33), (-.12, 1.61), (.08, 1.61)):
+            m.ball(x, -.109, z, .007, .004, .007, "STEEL", 7, 4)
+        m.tube([(-.03, -.05, 1.32), (-.06, -.07, 1.1), (-.12, -.05, .98), (-.2, -.035, 1.02)], .006, "CABLE", 5)
+    return m
+
+
+def rain_head():
+    """Hopper at the top of a downpipe: folded tin, beads, straps, a lip where it has spilled over for years."""
+    m = Mesh()
+    m.hulls = []  # flat on the wall, or over everybody's head
+    a, b = [(-.17, -.24), (.17, -.24), (.17, -.0), (-.17, -.0)], [(-.07, -.18), (.07, -.18), (.07, -.06), (-.07, -.06)]
+    for (z0, p), (z1, q) in zip([(0, b), (.16, a), (.34, a)], [(.16, a), (.34, a), (.36, [(x * 1.06, y * 1.04) for x, y in a])]):
+        for i in range(4):
+            j = (i + 1) % 4
+            m.face([(*p[i], z0), (*p[j], z0), (*q[j], z1), (*q[i], z1)], "PIPE")
+    m.face([(x, y, .3) for x, y in a], "DARK")
+    if detail.LOD < 2:
+        for z in (.16, .345):
+            m.tube([(-.17, 0, z), (-.17, -.24, z), (.17, -.24, z), (.17, 0, z)], .009, "PIPE", 6)
+        m.box(-.24, .24, -.012, 0, .2, .235, "RUST")
+    detail.turned(m, 0, -.12, -.12, [(.055, 0), (.055, .1), (.075, .11), (.075, .135)], "PIPE", 12)
     return m
 
 
@@ -1105,6 +1223,8 @@ def all_pieces():
         return f
     p["DX_Sheet3"] = lambda: (lambda m: (sheet(m, -1.46, 1.46, 0, 2.78, -.03, "SHEET"), m.box(-1.5, 1.5, .02, .1, 0, 2.78, "DARK"), m)[-1])(Mesh())
     p["DX_Column"] = simple((-.18, .18, -.11, .3, 0, 3, "FINISH"))
+    p.update({"DX_BrickPatch%d" % i: lambda i=i: brick_patch(i) for i in range(3)})
+    p.update({"DX_WallVent": wall_vent, "DX_TiePlate": tie_plate, "DX_Conduit3": conduit, "DX_RainHead": rain_head})
     p["DX_Beam"] = simple((-.5, .5, -.15, .25, -.22, .02, "CONC"))
     p["DX_Strip"] = simple((-.5, .5, 0, .3, 0, 1, "FINISH"))
     p["DX_Roof"] = simple((-.5, .5, -.5, .5, -.1, .05, "ROOF"))
@@ -1122,7 +1242,7 @@ def all_pieces():
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison):
         for name, make in place.PIECES.items():
-            p[name] = make if name.startswith("VN_Fan") else lambda make=make, name=name: weather.age(make(), place_foot(name))
+            p[name] = make if name.startswith("VN_Fan") else lambda make=make, name=name: weather.fewer(weather.age(make(), place_foot(name)))
     for i in range(5):
         p["DX_Tarp%d" % i] = lambda i=i: tarp(i + 3)
     for i in range(3):
@@ -1138,4 +1258,5 @@ def place_foot(name):
 
 
 # Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
-LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3"}
+LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3", "DX_BalconySlab3", "DX_RailConcrete",
+            "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"}

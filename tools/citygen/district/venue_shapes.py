@@ -261,15 +261,22 @@ def text_wide(text, h):
     return sum(h / 6 * (5.5 if ch != " " else 3.5) for ch in text) - 1.5 * h / 6
 
 
-def pane(m, fr, x0, x1, z0, z1, d=0.0, mat="LITWIN"):
-    """Window glass with a room behind it; LITWIN wants metres from the middle and from the floor."""
-    c = (x0 + x1) / 2
+def next_room(m):
+    """Number of the next room behind this piece's windows, 1 to 7: each has its own look, and one in four is softly lit (materials.lit_window)."""
+    m.rooms = getattr(m, "rooms", 0) + 1
+    return (m.rooms - 1) % 7 + 1
+
+
+def pane(m, fr, x0, x1, z0, z1, d=0.0, mat="LITWIN", room=None):
+    """Window glass with a room behind it; LITWIN wants metres from the middle and from the floor, and the room's number times eight added.
+    Panes of one window share a room: pass its number."""
+    c = (x0 + x1) / 2 - 8 * ((next_room(m) if room is None else room) if mat == "LITWIN" else 0)
     m.face([at(fr, x0, z0, d), at(fr, x1, z0, d), at(fr, x1, z1, d), at(fr, x0, z1, d)], mat, uv=[(x0 - c, .7), (x1 - c, .7), (x1 - c, .7 + z1 - z0), (x0 - c, .7 + z1 - z0)])
 
 
 def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
     """Double door set in a deep casing with cut upper corners: three panes a leaf, kick plates, handles, a lamp slot above."""
-    a = w / 2
+    a, room = w / 2, next_room(m)
     path = [(-a, 0), (-a, h - cut), (-a + cut, h), (a - cut, h), (a, h - cut), (a, 0)]
     out = [(-a - .2, 0), (-a - .2, h - cut + .08), (-a + cut - .08, h + .2), (a - cut + .08, h + .2), (a + .2, h - cut + .08), (a + .2, 0)]
     for i in range(5):
@@ -283,7 +290,7 @@ def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
         pw = x1 - x0
         for k, (z0, z1) in enumerate(((.95, 1.5), (1.56, 2.1), (2.16, top - .1))):
             if z1 - z0 > .15:
-                pane(m, fr, x0 + pw * .16, x1 - pw * .16, z0, z1, d + .054)
+                pane(m, fr, x0 + pw * .16, x1 - pw * .16, z0, z1, d + .054, room=room)
                 for q in (rect(x0 + pw * .1, x0 + pw * .16, z0 - .03, z1 + .03), rect(x1 - pw * .16, x1 - pw * .1, z0 - .03, z1 + .03), rect(x0 + pw * .1, x1 - pw * .1, z0 - .05, z0), rect(x0 + pw * .1, x1 - pw * .1, z1, z1 + .05)):
                     slab(m, fr, q, .035, "VN_STEEL", .008, d + .05)
         slab(m, fr, rect(x0 + .05, x1 - .05, .08, .38), .014, "VN_STEEL", .004, d + .05)

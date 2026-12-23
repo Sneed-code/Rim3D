@@ -511,7 +511,7 @@ def command():
     slab(m, fr, rect(-2.5, 2.5, 13.1, 14.9, .25), .16, "VN_GREY", .04)
     for i in range(6):  # the bridge: a band of screens and lit glass
         x = -2.05 + .82 * i
-        pane(m, fr, x - .34, x + .34, 13.3, 14.7, .165)
+        pane(m, fr, x - .34, x + .34, 13.3, 14.7, .165, room=1 + i // 2)
         slab(m, fr, rect(x + .36, x + .46, 13.2, 14.8), .12, "VN_WHITE", .02, .16) if i < 5 else None
         slab(m, fr, rect(x - .34, x + .34, 13.98, 14.01), .02, "VN_STEEL", .004, .165)
     slab(m, fr, rect(-2.7, 2.7, 15.0, 15.14), .5, "VN_WHITE", .04)
