@@ -10,6 +10,7 @@
 #include "ColonySim/HairStrands.h"
 
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/BodyBuild.h"
 #include "ColonySim/Looks.h"
 
 #include "MakeHumanAnimInstance.generated.h"
@@ -364,6 +365,9 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	float LegLength = 1.0f;
 	float ShinLength = 1.0f;  // the shins again, on top (a harpy's)
 	float ArmLength = 1.0f;
+	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
+	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
+	colony::BodyPose Build;
 	bool HasLengths() const { return LegLength != 1.0f || ShinLength != 1.0f || ArmLength != 1.0f; }
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
@@ -574,6 +578,9 @@ public:
 		ShinLength = FMath::Clamp(Shin, 0.8f, 1.35f);
 		ArmLength = FMath::Clamp(Arm, 0.8f, 1.25f);
 	}
+	/** The build's joints, hands and feet (FMakeHumanSuitNode). */
+	void SetBodyPose(const colony::BodyPose& InPose) { BodyPose = InPose; }
+	colony::BodyPose BodyPose;
 	float LegLength = 1.0f;
 	float ShinLength = 1.0f;
 	float ArmLength = 1.0f;

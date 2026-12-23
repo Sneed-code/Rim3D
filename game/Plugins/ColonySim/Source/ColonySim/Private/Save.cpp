@@ -2239,6 +2239,9 @@ void saveLooks(Ar& ar, PawnLooks& l) {
         if (ar.sectionVersion() >= 4) {  // the character creator's look (docs/design/new-game.md)
             ar.text("creator", l.creator);
         }
+        if (ar.sectionVersion() >= 5) {  // the whole range of builds (docs/design/body-builds.md)
+            ar.value("builds", l.builds);
+        }
         ar.require(l.faceShape >= 0.0f && l.faceShape <= 1.0f && l.brow >= 0.0f && l.brow <= 1.0f && l.nose >= 0.0f &&
                        l.nose <= 1.0f && l.jaw >= 0.0f && l.jaw <= 1.0f && l.bodyHair >= 0.0f && l.bodyHair <= 1.0f &&
                        l.naturalBodyHair >= 0.0f && l.naturalBodyHair <= 1.0f,
@@ -2502,6 +2505,11 @@ void saveNeedsPart(Ar& ar, Needs& n) {
     ar.value("rest", n.rest);
     ar.value("malnutrition", n.malnutrition);
     ar.value("foodSearchAfter", n.foodSearchAfter);
+    if (ar.sectionVersion() >= 2) {  // a colonist's physique (docs/design/body-builds.md)
+        ar.value("fat", n.fat);
+        ar.value("muscle", n.muscle);
+        ar.require(n.fat >= -1.0f && n.fat <= 1.0f && n.muscle >= -1.0f && n.muscle <= 1.0f, "the save file has an impossible physique");
+    }
     ar.require(n.food >= 0.0f && n.food <= 1000.0f && n.rest >= 0.0f && n.rest <= 1000.0f &&
                    n.malnutrition >= 0.0f && n.malnutrition <= 1000.0f,
                "the save file has an impossible need level");
@@ -4598,7 +4606,7 @@ void saveSections(Ar& ar, SaveData& d) {
             }
         }
     });
-    ar.section("needs", 1, [&] {
+    ar.section("needs", 2, [&] {
         saveParts(ar, "needs", e, &SaveEntity::needs, [&](Needs& n) { saveNeedsPart(ar, n); });
         saveParts(ar, "schedule", e, &SaveEntity::schedule, [&](Schedule& s) { saveSchedulePart(ar, s); });
         saveParts(ar, "bed", e, &SaveEntity::bed, [&](Bed& b) { saveBedPart(ar, b); });
@@ -4644,7 +4652,7 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "suicide", e, &SaveEntity::suicide, [&](Suicide& s) { saveSuicidePart(ar, s); });
         }
     });
-    ar.section("looks", 4, [&] {
+    ar.section("looks", 5, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
     ar.section("paths", 3, [&] { savePaths(ar, d.paths); });

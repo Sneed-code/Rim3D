@@ -192,6 +192,9 @@ try:
             # "{mhrig}/raw_jawOpen": one control or corrective of MetaHuman's whole face rig (mh_facerig.py, in Git).
             elif name.startswith("{mhrig}/"):
                 path = os.path.join(repo, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
+            # "{builds}/m_massive": a body build MakeHuman has no slider for (mh_builds.py, in Git).
+            elif name.startswith("{builds}/"):
+                path = os.path.join(repo, "assets", "mh_builds", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -393,6 +396,9 @@ try:
         thigh = rig.data.bones.get("thigh_l")
         left_sign = 1.0 if thigh is None or thigh.head_local.x >= 0 else -1.0
         add_morphs([o for o in export if o != rig], cfg["morphs"], left_sign=left_sign, log=log)
+        if cfg.get("builds"):
+            from mh_build_keys import joints_carry
+            joints_carry(rig, [o for o in export if o != rig], cfg["builds"], left_sign=left_sign, log=log)
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
@@ -400,12 +406,19 @@ try:
             from mh_limbs import add_own_keys
             add_own_keys(limbs, log=log)
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
+        if cfg.get("builds"):
+            from mh_build_keys import lift_off_skin
+            lift_off_skin(body, garments, log=log)
         # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
         # them from the pawn's joints, GarmentBends.h).
-        if cfg.get("bend_shapes", True) and garments:
+        if cfg.get("bend_shapes", True) and garments and not (cfg.get("dump_fit") and os.environ.get("BUILD_CHECK_QUICK")):
             from mh_bend_shapes import add_bend_shapes
             add_bend_shapes(rig, body, garments, log=log)
         bake_garment_cover(body, garments, os.path.join(garments_out, "cover.png"), rig=rig, limbs=bool(limbs), log=log)
+        if cfg.get("dump_fit"):   # build_check.py measures the fit instead of exporting it
+            from mh_build_keys import dump_fit
+            dump_fit(rig, body, garments, os.path.join(garments_out, "cover.png"), cfg["dump_fit"], log=log)
+            sys.exit(0)
         prepare_for_unreal(rig, garments + limbs)
         export_garments(rig, garments + limbs, garments_out, log=log)
         if limbs:
@@ -413,6 +426,14 @@ try:
             for limb in limbs:
                 write_limb_materials(limb, os.path.join(garments_out, limb["rim3d_garment"]), log=log)
         sys.exit(0)
+    # The builds (docs/design/body-builds.md): the body's own shapes for the suits of armour, and the muscles' fine lines for
+    # the skin (muscle_normal.png, picked up by the MakeHumanArt import).
+    if cfg.get("builds") and cfg.get("morphs"):
+        from mh_build_keys import BODY_FILE, dump_body
+        from mh_muscle_map import bake_muscles
+        os.makedirs(os.path.dirname(cfg["out"]), exist_ok=True)
+        dump_body(rig, body, os.path.join(os.path.dirname(cfg["out"]), BODY_FILE), log=log)
+        bake_muscles(basemesh, body, os.path.join(os.path.dirname(cfg["out"]), "muscle_normal.png"), log=log)
     # Where markings go on this body (areas.json, for the creator).
     if cfg.get("body_areas"):
         os.makedirs(os.path.dirname(cfg["out"]), exist_ok=True)
@@ -478,6 +499,20 @@ try:
                              mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="COPY", embed_textures=False,
                              axis_forward="-Y", axis_up="Z")
     log("done", cfg["out"])
+    # The same body with a rounder outline for near the camera ("smooth_outline", mh_smooth.py): written beside this one.
+    if cfg.get("smooth_outline") and cfg.get("morphs"):
+        from mh_smooth import smooth_body
+        whole = body.data
+        body.data = whole.copy()
+        smooth_body(body, log=log)
+        out_smooth = os.path.splitext(cfg["out"])[0] + "_Smooth.fbx"
+        bpy.ops.export_scene.fbx(filepath=out_smooth, use_selection=True, object_types={"ARMATURE", "MESH"},
+                                 apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
+                                 mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="STRIP", embed_textures=False,
+                                 axis_forward="-Y", axis_up="Z")
+        done, body.data = body.data, whole
+        bpy.data.meshes.remove(done)
+        log("done", out_smooth)
     if garments:
         export_garments(rig, garments, cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments"), log=log)
     # The same character with a real MetaHuman head mesh welded on at the neck ("mh_head_topology": the prepared head,

@@ -173,7 +173,26 @@
             "taper": 0.3
           }
         },
-        "hair_bones": true
+        "hair_bones": true,
+        "builds": {
+          "Obese": [
+            0.0279,
+            0.0242
+          ],
+          "Massive": [
+            0.0372,
+            0.013
+          ],
+          "Petite": [
+            -0.0112,
+            -0.0056
+          ],
+          "BigBoned": [
+            0.0149,
+            0.0074
+          ]
+        },
+        "smooth_outline": true
       },
       "morphs": {
         "Masculine": {
@@ -5121,6 +5140,62 @@
             "{mhrig}/cross_eyeLookUpR_eyeLookLeftR": 1.0
           },
           "linear": true
+        },
+        "Obese": {
+          "macro": {
+            "weight": 1.0
+          },
+          "targets": {
+            "{builds}/f_obese": 1.0
+          }
+        },
+        "FatBelly": {
+          "targets": {
+            "{builds}/f_fat_belly": 1.0
+          }
+        },
+        "FatHips": {
+          "targets": {
+            "{builds}/f_fat_hips": 1.0
+          }
+        },
+        "FatUpper": {
+          "targets": {
+            "{builds}/f_fat_upper": 1.0
+          }
+        },
+        "Massive": {
+          "macro": {
+            "muscle": 1.0
+          },
+          "targets": {
+            "{builds}/f_massive": 1.0
+          }
+        },
+        "MuscleTorso": {
+          "targets": {
+            "{builds}/f_muscle_torso": 1.0
+          }
+        },
+        "MuscleArms": {
+          "targets": {
+            "{builds}/f_muscle_arms": 1.0
+          }
+        },
+        "MuscleLegs": {
+          "targets": {
+            "{builds}/f_muscle_legs": 1.0
+          }
+        },
+        "Petite": {
+          "targets": {
+            "{builds}/f_petite": 1.0
+          }
+        },
+        "BigBoned": {
+          "targets": {
+            "{builds}/f_bigboned": 1.0
+          }
         }
       }
     },
@@ -5292,7 +5367,26 @@
             "taper": 0.3
           }
         },
-        "hair_bones": true
+        "hair_bones": true,
+        "builds": {
+          "Obese": [
+            0.03,
+            0.026
+          ],
+          "Massive": [
+            0.04,
+            0.014
+          ],
+          "Petite": [
+            -0.012,
+            -0.006
+          ],
+          "BigBoned": [
+            0.016,
+            0.008
+          ]
+        },
+        "smooth_outline": true
       },
       "morphs": {
         "Feminine": {
@@ -10224,6 +10318,62 @@
             "{mhrig}/cross_eyeLookUpR_eyeLookLeftR": 1.0
           },
           "linear": true
+        },
+        "Obese": {
+          "macro": {
+            "weight": 1.0
+          },
+          "targets": {
+            "{builds}/m_obese": 1.0
+          }
+        },
+        "FatBelly": {
+          "targets": {
+            "{builds}/m_fat_belly": 1.0
+          }
+        },
+        "FatHips": {
+          "targets": {
+            "{builds}/m_fat_hips": 1.0
+          }
+        },
+        "FatUpper": {
+          "targets": {
+            "{builds}/m_fat_upper": 1.0
+          }
+        },
+        "Massive": {
+          "macro": {
+            "muscle": 1.0
+          },
+          "targets": {
+            "{builds}/m_massive": 1.0
+          }
+        },
+        "MuscleTorso": {
+          "targets": {
+            "{builds}/m_muscle_torso": 1.0
+          }
+        },
+        "MuscleArms": {
+          "targets": {
+            "{builds}/m_muscle_arms": 1.0
+          }
+        },
+        "MuscleLegs": {
+          "targets": {
+            "{builds}/m_muscle_legs": 1.0
+          }
+        },
+        "Petite": {
+          "targets": {
+            "{builds}/m_petite": 1.0
+          }
+        },
+        "BigBoned": {
+          "targets": {
+            "{builds}/m_bigboned": 1.0
+          }
         }
       }
     }

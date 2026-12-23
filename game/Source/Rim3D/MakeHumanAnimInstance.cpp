@@ -640,11 +640,27 @@ namespace
 		Scale[Local.X >= Local.Y && Local.X >= Local.Z ? 0 : (Local.Y >= Local.Z ? 1 : 2)] *= Times;
 		Bone.SetScale3D(Scale);
 	}
+
+	/** The turn that keeps a limb hanging from a joint at least `ClearDegrees` out from the body: all of it for one hanging
+	 *  straight down, none for one held out level or raised. */
+	FQuat MakeHumanKeepClear(const FVector& Limb, const FVector& Outward, const FVector& Down, float ClearDegrees)
+	{
+		const FVector Along = Limb.GetSafeNormal();
+		const double Hanging = FVector::DotProduct(Along, Down);
+		if (ClearDegrees <= 0.0f || Hanging <= 0.0 || Along.IsNearlyZero())
+		{
+			return FQuat::Identity;
+		}
+		const double Now = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(Along, Outward), -1.0, 1.0)));
+		const double Turn = ClearDegrees * FMath::SmoothStep(0.0, 0.7, Hanging) - Now;
+		const FVector Axis = FVector::CrossProduct(Along, Outward).GetSafeNormal();
+		return Turn <= 0.0 || Axis.IsNearlyZero() ? FQuat::Identity : FQuat(Axis, FMath::DegreesToRadians(FMath::Min(Turn, 45.0)));
+	}
 }
 
 bool FMakeHumanSuitNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	if ((!Suit.changes() && !HasLengths()) || !Root.IsValidToEvaluate(RequiredBones))
+	if ((!Suit.changes() && !HasLengths() && !Build.changes()) || !Root.IsValidToEvaluate(RequiredBones))
 	{
 		return false;
 	}
@@ -692,8 +708,12 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	RootT.AddToTranslation(Lift);
 	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
 	// Outward is the line from the right joint to the left one, so it turns with the chest and the hips in any pose.
-	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * Suit.arm);
-	const FVector HipsOut = (Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation()).GetSafeNormal() * (100.0 * Suit.leg);
+	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * (Suit.arm + Build.arm));
+	const FVector HipsOut = (Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation()).GetSafeNormal() * (100.0 * (Suit.leg + Build.leg));
+	const FVector BodyDown = ((Pose(Thigh[0]).GetLocation() + Pose(Thigh[1]).GetLocation()) - (Pose(Upper[0]).GetLocation() + Pose(Upper[1]).GetLocation())).GetSafeNormal();
+	const FVector ArmsApart = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal();
+	const FVector LegsApart = (Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation()).GetSafeNormal();
+	const bool bLegs = HasLengths() || Build.changes();
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const double Sign = Side == 0 ? 1.0 : -1.0;
@@ -711,20 +731,50 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			MakeHumanStretchAlong(UpperT, UpperAlong, ArmLength);
 			MakeHumanStretchAlong(LowerT, LowerAlong, ArmLength);
 		}
-		HandT.SetScale3D(HandT.GetScale3D() * Suit.hand);
+		HandT.SetScale3D(HandT.GetScale3D() * (Suit.hand * Build.hand));
+		// A wide flank pushes a hanging arm out; the forearm comes most of the way back, so the hand stays near the hip. (A hand
+		// that holds something is put back on its grip by the arm solver after this.)
+		const FQuat ArmTurn = MakeHumanKeepClear(LowerT.GetLocation() - UpperT.GetLocation(), ArmsApart * Sign, BodyDown, Build.armClear);
+		if (!ArmTurn.IsIdentity())
+		{
+			const FQuat Forearm = FQuat::Slerp(FQuat::Identity, ArmTurn, 0.35);
+			const FVector Reach = HandT.GetLocation() - LowerT.GetLocation();
+			LowerT.SetLocation(UpperT.GetLocation() + ArmTurn.RotateVector(LowerT.GetLocation() - UpperT.GetLocation()));
+			HandT.SetLocation(LowerT.GetLocation() + Forearm.RotateVector(Reach));
+			UpperT.SetRotation((ArmTurn * UpperT.GetRotation()).GetNormalized());
+			LowerT.SetRotation((Forearm * LowerT.GetRotation()).GetNormalized());
+			HandT.SetRotation((Forearm * HandT.GetRotation()).GetNormalized());
+		}
 		FTransform ThighT = HasLengths() ? LegT[Side][0] : Pose(Thigh[Side]);
 		ThighT.AddToTranslation(Lift + HipsOut * Sign);
 		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), UpperT));
 		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), LowerT));
 		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), HandT));
-		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
-		if (HasLengths())
+		if (bLegs)
 		{
+			if (!HasLengths())
+			{
+				LegT[Side][1] = Pose(Calf[Side]);
+				LegT[Side][2] = Pose(Foot[Side]);
+			}
 			LegT[Side][1].AddToTranslation(Lift + HipsOut * Sign);
 			LegT[Side][2].AddToTranslation(Lift + HipsOut * Sign);
+			LegT[Side][2].SetScale3D(LegT[Side][2].GetScale3D() * Build.foot);
+			// Thick thighs stand a little apart: the whole leg turns out from the hip, the foot stays flat.
+			const FQuat LegTurn = MakeHumanKeepClear(LegT[Side][1].GetLocation() - ThighT.GetLocation(), LegsApart * Sign, BodyDown, Build.legClear);
+			if (!LegTurn.IsIdentity())
+			{
+				for (int32 Part = 1; Part < 3; ++Part)
+				{
+					LegT[Side][Part].SetLocation(ThighT.GetLocation() + LegTurn.RotateVector(LegT[Side][Part].GetLocation() - ThighT.GetLocation()));
+				}
+				LegT[Side][1].SetRotation((LegTurn * LegT[Side][1].GetRotation()).GetNormalized());
+				ThighT.SetRotation((LegTurn * ThighT.GetRotation()).GetNormalized());
+			}
 			OutBoneTransforms.Add(FBoneTransform(Calf[Side].GetCompactPoseIndex(Container), LegT[Side][1]));
 			OutBoneTransforms.Add(FBoneTransform(Foot[Side].GetCompactPoseIndex(Container), LegT[Side][2]));
 		}
+		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
@@ -2296,6 +2346,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
 		Suit.Suit = MakeHuman->GetSuitBody();
+		Suit.Build = MakeHuman->BodyPose;
 		Suit.LegLength = MakeHuman->LegLength;
 		Suit.ShinLength = MakeHuman->ShinLength;
 		Suit.ArmLength = MakeHuman->ArmLength;

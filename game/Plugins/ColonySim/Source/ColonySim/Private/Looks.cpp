@@ -260,6 +260,7 @@ bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const st
                    std::string& error) {
     const std::string lineage = !female && looksWomenOnly(defs.find("Lineages", wanted)) ? "Baseline" : wanted;
     out = PawnLooks{};
+    out.builds = 1;
     out.female = female;
     out.lineage = lineage;
     out.naturalHair = LooksColor{0.2f, 0.14f, 0.1f};

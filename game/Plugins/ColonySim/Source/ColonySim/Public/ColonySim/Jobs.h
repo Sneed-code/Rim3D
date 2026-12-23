@@ -1182,6 +1182,7 @@ private:
         float autoPickUpRadius = 0.0f;
         int autoPickUpEvery = 10;
     } carry_;
+    PhysiqueRules physique_;
     void loadCarryRules();
     // Per def id, from the Things defs (NeedJobs.cpp): food tiers (-1 not food), nutrition and how
     // long a sitting takes; the kinds of building.

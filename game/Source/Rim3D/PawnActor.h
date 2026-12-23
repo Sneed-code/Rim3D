@@ -313,6 +313,14 @@ public:
 	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
 	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
 	void SetHarpy(const FHarpyLook& Look);
+	/** The body's build as other systems need it (ColonySim/BodyBuild.h): how far it stands out in front (bodyGirth) and how
+	 *  much deeper its clothes fold (clothBend). */
+	void SetBodyBuild(float Girth, float ClothBend)
+	{
+		BodyGirth = Girth;
+		ClothBendScale = ClothBend;
+	}
+	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
 	const FHarpyLook& GetHarpy() const { return Harpy; }
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
@@ -561,6 +569,8 @@ private:
 	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
+	TOptional<float> BodyGirth;
+	float ClothBendScale = 1.0f;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
 	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
 	TArray<int32> GarmentBendBones;
@@ -624,6 +634,8 @@ private:
 	FString AppliedMakeHuman;
 	/** The character screen's look text put on the MakeHuman body (ApplyCreatorLook); cleared when the body is remade. */
 	FString AppliedCreatorLook;
+	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
+	bool bAppliedBuilds = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -829,6 +841,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	/** Draws the body with its rounder outline (its second level of detail) near the camera, when it has one. */
+	void UpdateSmoothOutline();
 	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
 	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;

@@ -27,7 +27,7 @@ from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
 # Settings that only matter for the body's own export (and cost time).
-BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "skin_normal_strength", "save_blend")
+BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "smooth_outline", "skin_normal_strength", "save_blend")
 
 
 def garments_for(base, spec):

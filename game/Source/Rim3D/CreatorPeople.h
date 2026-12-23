@@ -54,6 +54,10 @@ namespace CreatorPeople
 	FSimPawnLooks LooksFor(const FLook& Look, const FSimPawnLooks& From);
 	/** Puts the look on the pawn's MakeHuman body; false if its creator base is not on yet (call again next frame). */
 	bool Apply(const FLook& Look, ASimPawnActor& Pawn);
+	/** The tick box "new body builds" (console variable Pawns.BodyBuilds, kept with the graphics options; sneed 2026-12-23: "so I
+	 *  can see before after"): off draws everyone with the old body shapes, clothes fit and skeleton, live. */
+	bool BuildsOn();
+	void SetBuildsOn(bool bOn);
 	/** Face shape sliders (face variety, sneed 2026-11-25): the look's value Key (-1 .. 1, 0 the base's face) and the label
 	 *  to show. Every random person has a face of their own; RandomFace gives the look a new random one. */
 	int32 FaceShapeCount();
