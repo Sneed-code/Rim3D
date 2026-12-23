@@ -2331,7 +2331,7 @@ void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::Suit
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
 	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
-	Target.sole = Harpy.bOn ? 0.01f * HarpyAnkleRaiseCm * Harpy.Ankle : Target.sole;
+	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
