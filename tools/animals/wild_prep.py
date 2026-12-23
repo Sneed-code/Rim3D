@@ -318,7 +318,8 @@ def act(rig, frames, rules, parts, rate):
     beneath (else it stands in its first frame). What: "drop" metres the body sinks onto its folding legs, "fore" metres it leans forward over its feet, "neck" degrees
     it bows (below 0 up), "turn" degrees the head goes to its left, "jaw" degrees it opens, "tail" degrees the tail droops,
     "curl" degrees it bends to its left, "roll" degrees the body falls onto its right side, "lift" metres up after all that,
-    "shake" degrees the head and jaw tremble, "arms" degrees both arms swing forward and up (`rig` "arms")."""
+    "shake" degrees the head and jaw tremble, "arms" degrees both arms swing forward and up (`rig` "arms"), "nod" degrees the head alone bows (below 0 up), "tilt" degrees it
+    lies over on its left cheek (about its own muzzle, spread along the neck): how jaws close on someone who stands."""
     count = int(round(float(rules["seconds"]) * rate))
     keys = rules["keys"]
     neck = [rig.bone(n) for n in parts["neck"]]
@@ -339,6 +340,15 @@ def act(rig, frames, rules, parts, rate):
             here = pose[n].translation.copy()
             turned(pose, rig.under[n], here, "X", share[k] * (at.get("neck", 0.0) + 0.5 * shake * math.sin(2.0 * math.pi * 7.0 * t)))
             turned(pose, rig.under[n], here, "Z", share[k] * (at.get("turn", 0.0) + shake * math.sin(2.0 * math.pi * 4.6 * t)))
+        if at.get("nod", 0.0):
+            turned(pose, rig.under[neck[-1]], pose[neck[-1]].translation.copy(), "X", at["nod"])
+        if at.get("tilt", 0.0):
+            head = neck[-1]
+            stood = frames[0][head].to_3x3().normalized()
+            muzzle = (pose[head].to_3x3().normalized() @ stood.inverted()) @ Vector((0.0, -1.0, 0.0))
+            each = 1.0 / sum(k + 1 for k in range(len(neck)))
+            for k, n in enumerate(neck):  # most of it near the head
+                turned(pose, rig.under[n], pose[n].translation.copy(), muzzle, (k + 1) * each * at["tilt"])
         for n in tail:
             here = pose[n].translation.copy()
             turned(pose, rig.under[n], here, "X", -at.get("tail", 0.0) / len(tail))

@@ -86,3 +86,9 @@ Only Unreal can prove, most likely to go wrong first:
 - the change from ragdoll to the get-up clip, on grass and on a slope
 - dust, thuds and camera shake: strength
 - a crowd run down at once: frame cost of many live ragdolls
+
+**The bite without clipping, with wounds** (2026-12-23, later): the T-rex tips its head to bite, the body lies across the drawn
+mouth, the jaws open to its size; the bite is a melee blow (45, was 16); a kill or early end drops the body instead of throwing
+it. Fixed on the way: the sim held the body on the other side of the head than the clip has it. No save change. `AttackGrab` changed, so
+`animal-wild-prep` must run again. In Unreal look at: the poseable copy (`Eased`) taking over without a flicker, its eyes and coat
+colour; the easing after a kill; limbs against the head (the shared no-clipping rule isn't in this branch).

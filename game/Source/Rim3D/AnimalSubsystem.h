@@ -96,6 +96,10 @@ struct FSimAnimalModel
 	 *  ahead, y right, z up from between its feet: the seat, a foot and a hand on the right side (the left mirrored), and
 	 *  the bone of its back the seat moves with. Unset: a seat at the def's `riding.seatHeight` that doesn't bob. */
 	bool bRideSeat = false;
+	/** Its head and lower jaw (`mouth` in the art table), for one that takes people in its jaws (docs/design/thrown-bodies.md
+	 *  "The grab"): the held body lies across them as they are drawn, and they open to its size. */
+	FName MouthHead;
+	FName MouthJaw;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;

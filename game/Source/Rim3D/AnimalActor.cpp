@@ -18,11 +18,14 @@
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Engine/SkeletalMesh.h"
+#include "ReferenceSkeleton.h"
 #include "Engine/World.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
 #include "AnimalSubsystem.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "RideDraw.h"
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
@@ -58,6 +61,12 @@ namespace
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
 	constexpr float MachineJoltDamping = 11.0f;
+	/** A grab (docs/design/thrown-bodies.md "The grab"), all ours: */
+	constexpr float GrabClipJumpSeconds = 0.25f;        // its clip this far off the sim's step is set there, not hurried there
+	constexpr float GrabEaseSeconds = 0.45f;            // out of a grab, however it ended, into what it does next
+	constexpr float GrabGapeDeg = 30.0f;                // its jaws part this far to let someone drop
+	constexpr int32 GrabFitFromStep = 20;               // its jaws are at the body from here: they fit themselves to it
+	constexpr float GrabReachCm = 140.0f;               // hinge to bite, a grown T-rex 12 m long
 	// A wreck's ragdoll (StartWreckRagdoll): the unseen slab it falls on (a 1 m engine cube scaled), as wide as this
 	// many times the machine, this thick (m), lifted this far (cm) over the ground so its plates rest on it, not in it.
 	constexpr float WreckFloorWidths = 3.0f;
@@ -472,6 +481,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	// A dead animal goes limp on its physics bodies, as heavy as it is (UpdateCarcass).
 	// Real time, not game time: physics runs while the game is paused, so it settles and freezes then too.
+	if (Now.dead || Now.downed)
+	{
+		HideEased();  // it falls from its clip's own pose
+	}
 	if (Now.lifeStage >= 0 && InsectState != 1 && UpdateCarcass(Bridge, Now, DeltaTime, bTeleported))
 	{
 		return;
@@ -636,9 +649,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	// Its grab (docs/design/thrown-bodies.md): the sim counts the steps, and the clip keeps to them to the frame, so the
 	// drawn jaws are where the sim holds the body.
+	UAnimSequence* GrabClip = ExtraClip(TEXT("AttackGrab"));
+	if (!Now.dead && !Now.downed && GrabClip)
+	{
+		DrawGrab(Bridge, Now, Now.grabStep > 0, bTeleported ? 1.0f : DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
 	if (!Now.dead && !Now.downed && Now.grabStep > 0)
 	{
-		if (UAnimSequence* GrabClip = ExtraClip(TEXT("AttackGrab")))
+		if (GrabClip)
 		{
 			if (!bGrabbing)
 			{
@@ -650,7 +668,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			if (Single)
 			{
 				const float Want = (static_cast<float>(Now.grabStep - 1) + Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
-				Single->SetPlayRate(FMath::Clamp(1.0f + (Want - Single->GetCurrentTime()) * 6.0f, 0.0f, 4.0f));
+				const float Off = Want - Single->GetCurrentTime();
+				if (FMath::Abs(Off) > GrabClipJumpSeconds)
+				{
+					Single->SetPosition(Want, false);  // a game loaded with someone in its jaws: straight to where it is in it
+				}
+				Single->SetPlayRate(FMath::Abs(Off) > GrabClipJumpSeconds ? 1.0f : FMath::Clamp(1.0f + Off * 6.0f, 0.0f, 4.0f));
 			}
 			return;
 		}
@@ -866,6 +889,171 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
 	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+bool ASimAnimalActor::GetMouth(FVector& OutHinge, FVector& OutRight) const
+{
+	const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	const int32 Head = Mesh && !Model.MouthHead.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.MouthHead) : INDEX_NONE;
+	if (Head == INDEX_NONE || Mesh->GetRefSkeleton().FindBoneIndex(Model.MouthJaw) == INDEX_NONE)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+	FQuat Rest = FQuat::Identity;
+	for (int32 I = Head; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+	{
+		Rest = Ref.GetRefBonePose()[I].GetRotation() * Rest;
+	}
+	const bool bEased = Eased && Eased->IsVisible();
+	const FTransform HeadNow = bEased ? Eased->GetBoneTransformByName(Model.MouthHead, EBoneSpaces::WorldSpace) : Body->GetSocketTransform(Model.MouthHead);
+	OutHinge = bEased ? Eased->GetBoneLocationByName(Model.MouthJaw, EBoneSpaces::WorldSpace) : Body->GetSocketLocation(Model.MouthJaw);
+	// What was to its right in its rest pose, turned as its head has turned since.
+	const FVector RestRight = FRotator(0.0, Model.YawOffset, 0.0).Quaternion().UnrotateVector(FVector::RightVector);
+	OutRight = (HeadNow.GetRotation() * Rest.Inverse()).RotateVector(RestRight).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+	return true;
+}
+
+void ASimAnimalActor::HideEased()
+{
+	EaseLeft = 0.0f;
+	GapeAge = -1.0f;
+	bPreyInJaws = false;
+	if (!Eased || !Eased->IsVisible())
+	{
+		return;
+	}
+	Eased->SetVisibility(false);
+	Body->SetVisibility(true);
+	Body->VisibilityBasedAnimTickOption = GetDefault<USkeletalMeshComponent>()->VisibilityBasedAnimTickOption;
+	for (USceneComponent* Child : Body->GetAttachChildren())
+	{
+		USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(Child);
+		if (Part && Part->LeaderPoseComponent.Get() == Eased.Get())
+		{
+			Part->SetLeaderPoseComponent(Body, true);
+		}
+	}
+}
+
+void ASimAnimalActor::DrawGrab(const USimSubsystem& Bridge, const colony::ThingView& Now, bool bGrabNow, float GameDelta)
+{
+	const bool bEnded = !bGrabNow && bGrabbing;
+	if (Body->bNoSkeletonUpdate || Model.MouthJaw.IsNone() || Body->GetBoneIndex(Model.MouthJaw) == INDEX_NONE || GameDelta >= 1.0f ||
+		!(bGrabNow || bEnded || EaseLeft > 0.0f))
+	{
+		HideEased();
+		return;
+	}
+	if (!Eased)
+	{
+		Eased = NewObject<UPoseableMeshComponent>(this, TEXT("Eased"));
+		Eased->SetupAttachment(Root);
+		Eased->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Eased->SetGenerateOverlapEvents(false);
+		Eased->SetCanEverAffectNavigation(false);
+		Eased->bReceivesDecals = true;
+		Eased->SetSkinnedAssetAndUpdate(Model.Mesh);
+		Eased->RegisterComponent();
+		Eased->SetVisibility(false);
+	}
+	const int32 Bones = Eased->GetNumBones();
+	if (!Eased->IsVisible())
+	{
+		for (int32 Slot = 0; Slot < Body->GetNumMaterials(); ++Slot)
+		{
+			Eased->SetMaterial(Slot, Body->GetMaterial(Slot));
+		}
+		Eased->SetBoundsScale(Body->BoundsScale);
+		Eased->CopyPoseFromSkeletalComponent(Body);
+		Eased->SetVisibility(true);
+		// The body keeps running its clips unseen, and what is drawn on its pose (its eyes) follows the copy.
+		Body->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+		Body->SetVisibility(false);
+		for (USceneComponent* Child : Body->GetAttachChildren())
+		{
+			USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(Child);
+			if (Part && Part->LeaderPoseComponent.Get() == Body.Get())
+			{
+				Part->SetLeaderPoseComponent(Eased, true);
+			}
+		}
+	}
+	if (bEnded)
+	{
+		// From the pose it is in, whatever that is.
+		EaseFrom.SetNum(Bones);
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			EaseFrom[B] = Eased->GetBoneTransformByName(Eased->GetBoneName(B), EBoneSpaces::ComponentSpace);
+		}
+		EaseLeft = GrabEaseSeconds;
+		GapeAge = bPreyInJaws ? 0.0f : -1.0f;
+		bPreyInJaws = false;
+		JawFitDeg = 0.0f;
+	}
+	else if (bGrabNow)
+	{
+		EaseLeft = 0.0f;
+		GapeAge = -1.0f;
+	}
+	EaseLeft = FMath::Max(0.0f, EaseLeft - (bEnded ? 0.0f : GameDelta));
+	Eased->SetRelativeTransform(Body->GetRelativeTransform());
+	Eased->CopyPoseFromSkeletalComponent(Body);
+	if (EaseLeft > 0.0f && EaseFrom.Num() == Bones)
+	{
+		const float Old = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - EaseLeft / GrabEaseSeconds, 2.0f);
+		TArray<FTransform> Mixed;
+		Mixed.SetNum(Bones);
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Mixed[B].Blend(Eased->GetBoneTransformByName(Eased->GetBoneName(B), EBoneSpaces::ComponentSpace), EaseFrom[B], Old);
+		}
+		for (int32 B = 0; B < Bones; ++B)
+		{
+			Eased->SetBoneTransformByName(Eased->GetBoneName(B), Mixed[B], EBoneSpaces::ComponentSpace);
+		}
+	}
+
+	// The jaws: as wide as the body between them is thick, and wide open for a moment when they let go of one early.
+	float WantFit = 0.0f;
+	if (bGrabNow)
+	{
+		const colony::ThingView* Prey = Bridge.GetCurrentSnapshot().find(Now.grabPrey);
+		bPreyInJaws = Prey && Prey->heldBy == Thing;
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Pawn = Pawns && Prey && (bPreyInJaws || Now.grabStep > GrabFitFromStep) && !Prey->thrown ? Pawns->FindPawn(Now.grabPrey) : nullptr;
+		if (Pawn)
+		{
+			// Front to back at the waist, measured on five of our bodies: 25 cm at average height and weight, 3.5 cm either way
+			// for the heaviest and the thinnest. The clip closes on 24.5 cm.
+			const float Weight = Pawn->HasLooks() ? FMath::Clamp(Pawn->GetLooks().Weight, -1.0f, 1.0f) : 0.0f;
+			const float ThickCm = Pawn->GetBodyScale() * (25.0f + 3.5f * Weight);
+			WantFit = FMath::Clamp(FMath::RadiansToDegrees((ThickCm - 24.5f) * 1.25f / (GrabReachCm * FMath::Max(DrawScale / FMath::Max(ArtScale, 0.001f), 0.1f))), -3.0f, 12.0f);
+		}
+	}
+	JawFitDeg = FMath::FInterpTo(JawFitDeg, WantFit, GameDelta, 14.0f);
+	float Open = JawFitDeg;
+	if (GapeAge >= 0.0f)
+	{
+		GapeAge += GameDelta;
+		Open += GrabGapeDeg * FMath::SmoothStep(0.0f, 0.14f, GapeAge) * (1.0f - FMath::SmoothStep(0.35f, 0.75f, GapeAge));
+		if (GapeAge > 0.75f)
+		{
+			GapeAge = -1.0f;
+		}
+		EaseLeft = FMath::Max(EaseLeft, GapeAge >= 0.0f ? 0.001f : 0.0f);  // drawn until the mouth is shut
+	}
+	FVector Hinge;
+	FVector Right;
+	if (FMath::Abs(Open) > 0.05f && GetMouth(Hinge, Right))
+	{
+		// Turned about the hinge: about the way to its right, its front goes down, away from the snout.
+		const FTransform Jaw = Eased->GetBoneTransformByName(Model.MouthJaw, EBoneSpaces::WorldSpace);
+		FTransform Turned = Jaw;
+		Turned.SetRotation((FQuat(Right, FMath::DegreesToRadians(Open)) * Jaw.GetRotation()).GetNormalized());
+		Eased->SetBoneTransformByName(Model.MouthJaw, Turned, EBoneSpaces::WorldSpace);
+	}
 }
 
 void ASimAnimalActor::WearTack(TObjectPtr<USkeletalMeshComponent>& Part, const TCHAR* PartName, USkeletalMesh* Piece)

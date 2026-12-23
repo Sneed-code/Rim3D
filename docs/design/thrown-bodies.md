@@ -50,20 +50,39 @@ and are the clip's own moments (30 a second).
 | steps (T-rex) | what happens |
 | --- | --- |
 | 0 to 14 | aims: turns with the prey, steps up to them |
-| 14 to 26 | committed: the head comes down. Rolling or walking away now makes it close on air |
-| 26 | `closeStep`: whoever is within `catchRadius` of the jaws is held and bitten (`bite`) |
-| 26 to 110 | lifts them to about 5 m; `shakes` hurt at each jerk of the head |
+| 14 to 28 | committed: the head comes down on its side, jaws to either side of the body. Rolling or walking away now makes it close on air |
+| 28 | `closeStep`: whoever is within `catchRadius` of the jaws is held and bitten (`bite`) |
+| 28 to 110 | lifts them to about 5 m; the teeth go in again at each jerk of the head (`shakes`, `shakeDamage`) |
 | 110 | `flingStep`: opens, and throws at `flingSpeed`, `flingUp`, `flingLeft` degrees (for a body of `catchKg`; heavier flies slower), plus the head's own swing |
 | 137 | done; `cooldown` before the next |
 
-Hurt it by `letGo` while it holds someone and it drops them. The held pawn's place is `track`, so what the sim hits and what is
+**The bite is a melee blow** (sneed 2026-12-23), not a rule of its own: as strong as its teeth are in a fight (45, on the
+trunk), the shakes 6 each on the trunk, an arm or a leg, all through armour (`penetration`: 45 times RimWorld's 0.015) and
+`HealthSystem::applyHit`, with a `MeleeHit` event. So wounds, bleeding, blood, sound, worn armour and torn-off limbs come from
+the rules every blow has.
+
+**Killed or torn apart in the jaws, nobody is thrown.** What is left falls with at most 3 m/s of the jaws' own swing; a body
+burst into pieces leaves nothing to drop. The grip ends the same way when the beast is killed, stunned, knocked down or hurt by
+`letGo`, or the prey is gone. The beast is then free at once for whatever it does next.
+
+`track` is in the beast's own ahead, left and up. The map's y runs to the RIGHT of its x (Unreal draws it so), so left of the way it
+faces is `(facingY, -facingX)`. The held pawn's place is `track`, so what the sim hits and what is
 drawn are the same place. Nothing over `maxKg`, nobody riding. The grab is saved half way (section `thrown`).
 
-Measured: held 84 steps, up to 4.9 m, thrown 12 m, about 50 damage in all in the open.
+Measured: held 82 steps, up to 4.9 m, thrown 12 m, about 80 damage in all in the open to someone without armour.
 
 ## On screen
 
 - `ASimAnimalActor` plays `AttackGrab` locked to the sim's steps, so the jaws shut on the step the sim says.
+- **No body through the snout** (sneed 2026-12-23), three rules for any holder with a `mouth` (its head and jaw bones) in
+  `assets/animal_art.json`:
+  1. The clip tips the head on its side for the bite (`tilt`, `nod` in `act`), so a standing person fits between the jaws.
+     Biting from above puts the chest inside the snout whatever else is done.
+  2. The hips and chest lie across the mouth as it is DRAWN (`GetMouth`, `JawsAcross`), so the body turns with the head.
+  3. The jaw opens by how thick the body is, from its height and weight (`DrawGrab`).
+- **Out of a grab, on time or cut short**, the beast eases for 0.45 s from the pose it is in into its next clip, and its jaws part
+  for a moment if it drops someone. This and the jaw are drawn on a poseable copy of the body (`Eased`), only while needed. A
+  save loaded in mid-grab starts at the right moment of the clip.
 - `ASimPawnActor`: a held or thrown pawn is a live ragdoll (`bTossed`). The hips follow the sim's path; the limbs are Unreal's own physics
   with muscle, and struggle while held. When it lies still the get-up clip is picked by how it really lies (front or back)
   and blended in from that pose.
@@ -80,8 +99,11 @@ The method, in order. Only steps 1 to 3 are work; the rest is data.
 3. **The track**: `tools/animals/grip_track.py` plays the clip in Blender and prints it. Check the lowest point is about a body's middle
    (0.8 to 1 m) when the jaws shut.
 4. **The def**: a `grab` block with that `track`, the clip's moments and the throw.
-5. **Look at it** with a real physics ragdoll before Unreal: the preview tools (MuJoCo, Blender) are in the project files,
-   `7n9xzd/grab-film-tools/`. They use the same rule but another physics engine, so limbs move a little differently in the game.
+5. **`mouth`** in `assets/animal_art.json`: the names of its head and jaw bones.
+6. **Check and look at it** with a real physics ragdoll before Unreal: the preview tools (MuJoCo, Blender) are in the project files,
+   `7n9xzd/grab-film-tools/`. They use the same rule but another physics engine, so limbs move a little differently in the game. `check.py` there
+   measures how deep the person's skin goes into the animal's, through the hold, for four body sizes. T-rex: 10 to 15 cm at worst,
+   at the teeth and gums.
 
 An animal that rams instead (a bull, a rhino) needs none of this: weight and speed already do it.
 
@@ -93,6 +115,8 @@ only while it has one of them.
 ## Not done
 
 - Nothing here has been compiled or seen in Unreal. What to look at first: [the status note](../status/7n9xzd.md).
+- Arms and legs of a held body are kept out of the head only by the joints of the ragdoll; the shared no-clipping rule (branch
+  uqvyde) is to push them out.
 - There are no trains in the game. One would need only its weight and speed.
 - Vehicles are still not stopped by trees.
 - Only people and animals on the ground level are thrown, not those upstairs or on a roof.

@@ -44,6 +44,8 @@
 #include "PawnSubsystem.h"
 #include "RideDraw.h"
 #include "AircraftSubsystem.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -6435,12 +6437,7 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 			// Bitten across the middle: its head to whichever side of the jaws it is on already.
 			bTossedInJaws = true;
 			const FVector Along = (Body->GetSocketLocation(TEXT("spine_03")) - Body->GetSocketLocation(TEXT("pelvis"))).GetSafeNormal();
-			FVector Beast;
-			if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
-			{
-				const FVector Ahead = (Middle - Beast).GetSafeNormal2D();
-				TossSide = FVector::DotProduct(FVector(-Ahead.Y, Ahead.X, 0.0), Along) >= 0.0 ? 1.0f : -1.0f;
-			}
+			TossSide = FVector::DotProduct(JawsAcross(Bridge, Now, Middle), Along) >= 0.0 ? 1.0f : -1.0f;
 		}
 		else if (!bHeld && (bTossedInJaws || TossSeconds <= DeltaTime * 1.5f))
 		{
@@ -6499,6 +6496,25 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	++TossRecoveries;
 }
 
+FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const
+{
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const ASimAnimalActor* Holder = Animals ? Animals->FindAnimal(Now.heldBy) : nullptr;
+	FVector Hinge;
+	FVector Right;
+	if (Holder && Holder->GetMouth(Hinge, Right))
+	{
+		return Right;
+	}
+	FVector Beast;
+	if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
+	{
+		const FVector Ahead = (Middle - Beast).GetSafeNormal2D();
+		return FVector(-Ahead.Y, Ahead.X, 0.0);
+	}
+	return FVector::RightVector;
+}
+
 void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed)
 {
 	if (DeltaTime < UE_SMALL_NUMBER || !Body->IsSimulatingPhysics())
@@ -6530,13 +6546,9 @@ void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::Thing
 	if (bHeld)
 	{
 		// Between the jaws: hips and chest held to either side of the bite, across it; the rest hangs, swings and whips.
-		FVector Beast;
-		FVector Across(0.0, 1.0, 0.0);
-		if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
-		{
-			const FVector Ahead = (Middle - Beast).GetSafeNormal2D();
-			Across = FVector(-Ahead.Y, Ahead.X, 0.0) * TossSide;
-		}
+		// The way across turns with its head, so a bite with the head on its side takes a standing body between the teeth and
+		// lifts it lying.
+		const FVector Across = JawsAcross(Bridge, Now, Middle) * TossSide;
 		const float Size = GetBodyScale();
 		Lead(*Hips, Middle - Across * (16.0f * Size), 22.0f);
 		if (Chest && Chest->IsInstanceSimulatingPhysics())

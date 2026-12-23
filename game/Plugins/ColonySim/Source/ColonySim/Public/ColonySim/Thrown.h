@@ -106,20 +106,21 @@ struct GrabSpec {
     float maxRange = 7.5f;
     float maxKg = 200.0f;
     int aimSteps = 14;      // it follows its prey this long; then it can be dodged
-    int closeStep = 26;
+    int closeStep = 28;
     int flingStep = 110;
     int endStep = 138;
     float catchRadius = 1.5f;
     float stepUp = 1.6f;    // metres it steps to reach them
-    float bite = 16.0f;
+    float bite = 45.0f;     // its teeth, as when it bites in a fight
     std::vector<int> shakes;
     float shakeDamage = 6.0f;
+    float penetration = 0.67f;  // of armour, by its teeth: their power times RimWorld's 0.015
     float letGo = 60.0f;    // damage it takes that makes it drop them
     float flingSpeed = 9.0f;
     float flingUp = 5.0f;
     float flingLeft = 50.0f;  // degrees to its left
     struct Key {
-        float step = 0.0f, ahead = 0.0f, left = 0.0f, up = 0.0f;
+        float step = 0.0f, ahead = 0.0f, left = 0.0f, up = 0.0f;  // left: the beast's own, as the clip has it
     };
     std::vector<Key> track;  // where the jaws are, metres from its feet, by step
 };
@@ -160,7 +161,9 @@ public:
 
 private:
     void grabStep(Entity beast, Rng& rng);
-    void letGoOf(Entity prey, bool drop, Entity by);
+    void letGoOf(Entity prey);
+    void dropPrey(Entity beast, const GrabSpec& s, const Grab& g);
+    void bite(Entity beast, Entity prey, const GrabSpec& s, float power, int nth, float z, Rng& rng);
     void vehicleStep(Rng& rng);
     // Something heavy on the move: a vehicle, or a beast, mount or mech at a run.
     struct Ram {

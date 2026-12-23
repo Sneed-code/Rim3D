@@ -634,6 +634,9 @@ private:
 	bool bTossedInJaws = false;
 	float TossSeconds = 0.0f;
 	float TossSide = 1.0f;           // which way across the jaws its head hangs
+	/** Across the jaws it is in, to the beast's right (world): as its mouth is drawn, tipped with its head; level across its way
+	 *  for a beast whose mouth isn't known. */
+	FVector JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const;
 	float TossSpin = 0.0f;           // radians a second it still has to be given
 	FVector TossLed = FVector::ZeroVector;  // where the sim had its middle last frame
 	bool bGetUpFromFront = false;    // the get-up drawn after a throw: from its front, or its back

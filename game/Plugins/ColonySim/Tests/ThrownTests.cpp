@@ -233,6 +233,204 @@ TEST_CASE("thrown: hurt enough, the T-rex drops whom it holds") {
     CHECK((dropped == 1 || sim.health().incapacitated(s.rex)));
 }
 
+namespace {
+
+// How the grip ended for the prey: flung (fast), dropped (slowly), and what the beast is at.
+struct GripEnd {
+    int dropped = 0;
+    int bites = 0;       // MeleeHit events by the beast on the prey while it had them
+    float fastest = 0.0f;  // sideways, metres a second, once out of the jaws
+    int heldFor = 0;
+};
+
+GripEnd throwTestFollow(GrabScene& s, int steps) {
+    GripEnd out;
+    const entt::registry& reg = s.sim->things().registry();
+    for (int i = 0; i < steps; ++i) {
+        s.sim->step();
+        out.dropped += throwTestCount(*s.sim, EventType::BodyImpact, s.pawn, "dropped");
+        if (!reg.valid(s.pawn)) {
+            continue;
+        }
+        out.heldFor += s.sim->thrown().held(s.pawn) ? 1 : 0;
+        if (const Thrown* t = reg.try_get<Thrown>(s.pawn)) {
+            out.fastest = std::max(out.fastest, std::sqrt(t->vx * t->vx + t->vy * t->vy) * 30.0f);
+        }
+    }
+    return out;
+}
+
+}  // namespace
+
+TEST_CASE("thrown: the bite is a melee blow: a bite wound on the trunk, blood, and armour counts") {
+    float amount[2] = {0.0f, 0.0f};
+    constexpr int kSeeds = 5;
+    for (int run = 0; run < 2 * kSeeds; ++run) {
+        const int armoured = run % 2;
+        GrabScene s = throwTestScene(static_cast<uint64_t>(7 + run / 2));
+        Sim& sim = *s.sim;
+        entt::registry& reg = sim.things().registry();
+        if (armoured == 1) {
+            const Entity vest = throwTestSpawn(sim, "Apparel_CataphractArmor", 48, 44);
+            THROW_REQUIRE(vest != kNoEntity);
+            THROW_REQUIRE(sim.combat().equip(s.pawn, vest));
+        }
+        const DefId bite = sim.health().damageTypeId("Bite");
+        THROW_REQUIRE(bite.valid());
+        int blows = 0;
+        for (int i = 0; i < 400 && blows == 0; ++i) {
+            sim.step();
+            for (const Event& e : sim.events()) {
+                if (e.type == EventType::MeleeHit && e.thing == s.rex && e.target == s.pawn) {
+                    ++blows;
+                    amount[armoured] += e.amount;
+                    CHECK(e.def == reg.get<Thing>(s.rex).def);
+                    CHECK(e.z > 0.5f);
+                    CHECK((e.message == "hit" || e.message == "deflected"));
+                }
+            }
+        }
+        CHECK(blows == 1);
+        CHECK(sim.thrown().held(s.pawn));
+        if (armoured == 0) {
+            bool bleeds = false;
+            for (const Injury& w : reg.get<Health>(s.pawn).injuries) {
+                bleeds = bleeds || w.severity > 0.0f;
+            }
+            CHECK(bleeds);
+            sim.health().refresh(s.pawn);
+            CHECK(reg.get<Health>(s.pawn).bleedPerDay > 0.0f);
+        }
+    }
+    MESSAGE("bare ", amount[0], ", in power armour ", amount[1]);
+    CHECK(amount[0] == doctest::Approx(45.0f * kSeeds));
+    CHECK(amount[1] < amount[0]);
+}
+
+TEST_CASE("thrown: killed in the jaws, nobody is flung: the body falls and the beast goes on") {
+    for (const bool byTeeth : {true, false}) {
+        CAPTURE(byTeeth);
+        GrabScene s = throwTestScene();
+        Sim& sim = *s.sim;
+        entt::registry& reg = sim.things().registry();
+        THROW_REQUIRE(throwTestUntilHeld(s));
+        const GrabSpec& spec = *sim.thrown().grabSpec(s.rex);
+        if (byTeeth) {
+            // Nearly dead already: the next shake does it.
+            while (reg.get<Grab>(s.rex).step < spec.shakes.front() - 1) {
+                sim.step();
+            }
+            Rng rng(5);
+            const int torso = sim.combat().hitboxPart(s.pawn, "torso");
+            for (int i = 0; i < 200 && !reg.get<Health>(s.pawn).dead && sim.health().partHitPoints(s.pawn, torso) > 1.0f; ++i) {
+                sim.health().applyDamage(s.pawn, sim.health().damageTypeId("Blunt"), 1.0f, torso, rng);
+            }
+            THROW_REQUIRE(!reg.get<Health>(s.pawn).dead);
+        } else {
+            sim.stepMany(15);
+            sim.health().kill(s.pawn, DeathCause::VitalPartLost);
+        }
+        THROW_REQUIRE(sim.thrown().held(s.pawn));
+        int left = spec.flingStep;
+        while (left-- > 0 && sim.thrown().held(s.pawn)) {
+            sim.step();
+        }
+        CHECK(reg.get<Health>(s.pawn).dead);
+        CHECK_FALSE(sim.thrown().held(s.pawn));
+        CHECK_FALSE(sim.thrown().grabbing(s.rex));
+        const GripEnd end = throwTestFollow(s, 150);
+        CHECK(end.fastest <= 3.01f);  // it fell, it wasn't thrown
+        CHECK(end.heldFor == 0);
+        CHECK_FALSE(sim.thrown().flying(s.pawn));  // and lies there
+        CHECK(reg.valid(s.rex));
+        CHECK_FALSE(sim.health().incapacitated(s.rex));
+        CHECK_FALSE(reg.all_of<Stunned>(s.rex));
+    }
+}
+
+TEST_CASE("thrown: a body burst in the jaws leaves nothing to fling or drop") {
+    GrabScene s = throwTestScene();
+    Sim& sim = *s.sim;
+    entt::registry& reg = sim.things().registry();
+    THROW_REQUIRE(throwTestUntilHeld(s));
+    sim.stepMany(10);
+    const int torso = sim.combat().hitboxPart(s.pawn, "torso");
+    const DefId bite = sim.health().damageTypeId("Bite");
+    sim.health().kill(s.pawn, DeathCause::VitalPartLost);
+    for (int i = 0; i < 60 && !sim.health().gibbed(s.pawn); ++i) {
+        sim.health().applyHit(s.pawn, bite, 60.0f, torso);
+    }
+    THROW_REQUIRE(sim.health().gibbed(s.pawn));
+    const GripEnd end = throwTestFollow(s, 60);
+    CHECK(end.dropped == 0);
+    CHECK(end.fastest == 0.0f);
+    CHECK_FALSE(sim.thrown().held(s.pawn));
+    CHECK_FALSE(sim.thrown().grabbing(s.rex));
+    CHECK(reg.valid(s.rex));
+}
+
+TEST_CASE("thrown: the beast killed, stunned, or its prey gone: the grip ends there") {
+    for (int how = 0; how < 3; ++how) {
+        CAPTURE(how);
+        GrabScene s = throwTestScene();
+        Sim& sim = *s.sim;
+        entt::registry& reg = sim.things().registry();
+        THROW_REQUIRE(throwTestUntilHeld(s));
+        sim.stepMany(12);
+        THROW_REQUIRE(sim.thrown().held(s.pawn));
+        if (how == 0) {
+            sim.health().kill(s.rex, DeathCause::VitalPartLost);
+        } else if (how == 1) {
+            Stunned stun;
+            stun.stepsLeft = 200;
+            reg.emplace_or_replace<Stunned>(s.rex, stun);
+        } else {
+            sim.things().destroy(s.pawn);
+        }
+        const GripEnd end = throwTestFollow(s, 90);
+        CHECK_FALSE(sim.thrown().grabbing(s.rex));
+        if (how < 2) {
+            CHECK(end.dropped == 1);
+            CHECK(end.heldFor == 0);
+            CHECK(end.fastest <= 3.01f);
+            CHECK_FALSE(reg.all_of<Held>(s.pawn));
+        } else {
+            CHECK_FALSE(reg.valid(s.pawn));
+        }
+    }
+}
+
+TEST_CASE("thrown: the jaws are on the side the clip has them, and it flings to its own left") {
+    GrabScene s = throwTestScene();
+    Sim& sim = *s.sim;
+    entt::registry& reg = sim.things().registry();
+    THROW_REQUIRE(throwTestUntilHeld(s));
+    const GrabSpec& spec = *sim.thrown().grabSpec(s.rex);
+    bool seen = false;
+    for (int i = 0; i < 120 && !sim.thrown().flying(s.pawn); ++i) {
+        reg.replace<Health>(s.pawn, Health{});
+        sim.health().refresh(s.pawn);
+        sim.step();
+        const int step = reg.get<Grab>(s.rex).step - 1;
+        for (const GrabSpec::Key& k : spec.track) {
+            if (static_cast<int>(k.step) != step || std::fabs(k.left) < 1.5f || !sim.thrown().held(s.pawn)) {
+                continue;
+            }
+            const Position& a = reg.get<Position>(s.rex);
+            const Position& b = reg.get<Position>(s.pawn);
+            const Posture& f = reg.get<Posture>(s.rex);
+            // The map's y is to the right of its x (Unreal draws it so): left of the way it faces is (fy, -fx).
+            CHECK((b.x - a.x) * f.facingY - (b.y - a.y) * f.facingX == doctest::Approx(k.left).epsilon(0.05));
+            seen = true;
+        }
+    }
+    CHECK(seen);
+    THROW_REQUIRE(sim.thrown().flying(s.pawn));
+    const Thrown& t = reg.get<Thrown>(s.pawn);
+    const Posture& f = reg.get<Posture>(s.rex);
+    CHECK(t.vx * f.facingY - t.vy * f.facingX > 0.0f);
+}
+
 TEST_CASE("thrown: a save with someone in the jaws, and one with them in the air, go on the same") {
     GrabScene s = throwTestScene();
     Sim& sim = *s.sim;
