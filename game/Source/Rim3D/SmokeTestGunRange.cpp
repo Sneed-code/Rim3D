@@ -1327,18 +1327,19 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				if (State->StepTime > 2.0f)
 				{
 					Body->SetScriptedAim(false);
-					Notes.Add(FString::Printf(TEXT("gunrange: gun %d fired %d shots in 2 s (no reloads: bursts and a cooldown)"), State->Gun + 1,
+					Notes.Add(FString::Printf(TEXT("gunrange: gun %d fired %d shots in 2 s"), State->Gun + 1,
 						G->GetShotsSeen() - State->Shots));
 					Next(3);
 				}
 				break;
-			case 3:  // the cooldown: the thin yellow refill bar under the gun's name (no reloads, sneed 2026-11-17)
-				if (State->StepTime > 0.4f && State->Shots >= 0)
+			case 3:  // the reload: its parts and hands moving, the count and the bar under the gun's name (reloading.md)
+				Fight->Reload();
+				if (State->StepTime > 1.2f && State->Shots >= 0)
 				{
-					Picture(*FString::Printf(TEXT("gun%d_cooldown"), State->Gun + 1));
+					Picture(*FString::Printf(TEXT("gun%d_reload"), State->Gun + 1));
 					State->Shots = -1;
 				}
-				if (State->StepTime > 1.5f)
+				if (State->StepTime > 2.0f)
 				{
 					++State->Gun;
 					Next(State->Gun < GunCount ? 0 : 4);
@@ -2391,7 +2392,17 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 		if (UGunRangeSubsystem* G = Range())
 		{
 			PhaseNumbers.Add(TEXT("shots"), G->GetShotsSeen());
-			PhaseNumbers.Add(TEXT("reloads"), G->GetReloadsSeen());
+			if (const UWeaponDrawSubsystem* Drawn = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>())
+			{
+				PhaseNumbers.Add(TEXT("reloads"), Drawn->GetReloadsDrawn());
+				PhaseNumbers.Add(TEXT("reloads_in_parts"), Drawn->GetReloadsInParts());
+				PhaseNumbers.Add(TEXT("reload_sounds"), Drawn->GetReloadSoundsPlayed());
+				PhaseNumbers.Add(TEXT("magazines_dropped"), Drawn->GetMagazinesDropped());
+				if (Drawn->GetReloadsDrawn() <= 0)
+				{
+					Fail(TEXT("gunrange: no reload was drawn"));
+				}
+			}
 			for (int32 i = 0; i < G->GetGuns().Num(); ++i)
 			{
 				Notes.Add(FString::Printf(TEXT("gunrange: %s: %s"), *G->GetGuns()[i].Label, G->HasModel(i) ? TEXT("model") : TEXT("no model (box)")));

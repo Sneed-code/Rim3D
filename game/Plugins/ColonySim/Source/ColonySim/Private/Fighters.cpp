@@ -147,6 +147,8 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     num("hurtMoving", r.hurtMoving);
     whole("stepBackBelow", r.stepBackBelow);
     num("reloadBelow", r.reloadBelow);
+    num("reloadDry", r.reloadDry);
+    num("reloadCoverRadius", r.reloadCoverRadius);
     num("dodgeRadius", r.dodgeRadius);
     num("dodgeClearance", r.dodgeClearance);
     whole("dodgeHoldSteps", r.dodgeHoldSteps);
@@ -1190,7 +1192,7 @@ bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target
 // the target for the spread. The eyes see from higher up than the muzzle and to the target's eyes, so over a crest
 // between the two the eyes see and the shots go into the ground (the year run's fights on hillsides,
 // docs/design/colony-scenario.md). Buildings are left to cover: a target behind sandbags is shot at all the same.
-bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const {
+bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool* headOnly) const {
     float muzzle = 0.0f;
     float aim = 0.0f;
     float targetMuzzle = 0.0f;
@@ -1209,6 +1211,9 @@ bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, S
     }
     // The shot's aim goes up over a crest to what shows of the target, at most to just under the top of its body
     // (CombatSystem::shoot): the shot is there if that line still clears the ground by the spread's margin.
+    if (headOnly != nullptr) {
+        *headOnly = true;
+    }
     const float top = bodyHeight(target.stance) - kFightAimTopMargin;
     return top - kFightShotClearance > targetAim - kFightShotClearance && clears(top - kFightShotClearance);
 }
@@ -1407,6 +1412,8 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
         if (fightDist(fightCentre(options[i].x), fightCentre(options[i].y), tx, ty) > range - rules_.rangeMargin) {
             continue;
         }
+        // From a crouch only its head shows over the ground: on its feet it may see more of it to shoot at.
+        bool crouchedAtHead = false;
         for (const Stance stance : {Stance::Crouching, Stance::Standing}) {
             // Where the target shows itself: standing up to shoot or move. A target crouched behind
             // sandbags is shot at all the same; the sandbags take the hits until it stands.
@@ -1418,14 +1425,25 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
             // a rifle colonist's 64 shots at a raider crouched behind a rise), so the ground is judged by how it stands now.
             PawnInfo shot = seen;
             shot.stance = target.stance;
+            bool headOnly = false;
             if (seesFrom(options[i], stance, seen) &&
-                shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot) &&
+                shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot, &headOnly) &&
                 !friendInLine(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, seen)) {
+                if (stance == Stance::Crouching && headOnly) {
+                    crouchedAtHead = true;
+                    continue;
+                }
                 c.fireCell = options[i];
-                c.fireStance = stance;
+                c.fireStance = headOnly && crouchedAtHead ? Stance::Crouching : stance;
                 c.canFire = true;
                 return true;
             }
+        }
+        if (crouchedAtHead) {
+            c.fireCell = options[i];
+            c.fireStance = Stance::Crouching;
+            c.canFire = true;
+            return true;
         }
     }
     return false;
@@ -2153,6 +2171,11 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
 
     const PawnInfo* target = info(f.target);
     const bool canShoot = target != nullptr && f.canFire && !panicked(pawn, f);
+    if (canShoot && phase == ShotPhase::Reloading &&
+        static_cast<float>(combat_.roundsLeft(pawn)) >= rules_.reloadBelow * static_cast<float>(combat_.magazineSize(pawn)) &&
+        combat_.stopReload(pawn)) {
+        return;  // shells loaded one at a time: enough of them in, and there is something to shoot at
+    }
     if (canShoot && phase == ShotPhase::Ready && now() >= f.reactUntil) {
         if (here != f.fireCell) {
             stepTo(pawn, f.fireCell);  // lean out round the corner
@@ -2188,7 +2211,7 @@ void FighterSystem::act(Entity pawn, Fighter& f) {
     // Crouched behind cover with a gun; a blade (or bare hands) waits on its feet, its guard and stance up (PC 2026-11-28:
     // a drafted swordsman between blows crouched like a rifleman, and the drawn guard and ready stance went with it).
     combat_.setStance(pawn, f.known.empty() || weaponRange(pawn) <= 0.0f ? Stance::Standing : Stance::Crouching);
-    if (phase == ShotPhase::Ready) {
+    if (phase == ShotPhase::Ready || phase == ShotPhase::Cooling) {
         tacticalReload(pawn, f, canShoot);
     }
 }
@@ -2620,17 +2643,41 @@ void FighterSystem::shieldAct(Entity pawn, Fighter& f) {
     }
 }
 
-// In cover with nothing to shoot just now: top the magazine up rather than run dry mid-fight.
+// Crouched behind its cover between shots (docs/design/reloading.md): it tops the magazine up rather than run dry in
+// the open. With enemies about and no shot to take, below `reloadBelow` of a magazine; with a shot to take, only when
+// what is left is less than a volley. Friends close by don't all reload at once: while one of them does, the others
+// wait unless they are as good as dry.
 void FighterSystem::tacticalReload(Entity pawn, const Fighter& f, bool canShoot) {
     const int size = combat_.magazineSize(pawn);
-    if (size <= 0 || canShoot) {
+    if (size <= 1) {
         return;
     }
     const int rounds = combat_.roundsLeft(pawn);
-    const float below = f.known.empty() ? 1.0f : rules_.reloadBelow;
-    if (static_cast<float>(rounds) < below * static_cast<float>(size)) {
-        combat_.reload(pawn);
+    if (rounds >= size) {
+        return;
     }
+    const float share = static_cast<float>(rounds) / static_cast<float>(size);
+    if (!f.known.empty() && share >= (canShoot ? rules_.reloadDry : rules_.reloadBelow)) {
+        return;
+    }
+    if (!f.known.empty() && share >= rules_.reloadDry && friendReloading(pawn)) {
+        return;
+    }
+    combat_.reload(pawn);
+}
+
+bool FighterSystem::friendReloading(Entity pawn) const {
+    const PawnInfo* self = info(pawn);
+    if (self == nullptr) {
+        return false;
+    }
+    for (const PawnInfo& p : pawns_) {
+        if (p.pawn != pawn && p.faction == self->faction && p.able && !p.turret && p.level == self->level &&
+            fightDist(p.x, p.y, self->x, self->y) <= rules_.reloadCoverRadius && combat_.reloading(p.pawn)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // A slow projectile coming at the pawn, noticed in time (its reaction time after it was fired) and

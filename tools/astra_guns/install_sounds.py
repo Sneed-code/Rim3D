@@ -6,7 +6,8 @@ Astra's three sound jobs (<codex>/_backlog/Guns_Sounds_A, _B and _Shared, finish
 cue, <Cue>/<Cue>_01.wav ... (48 kHz 16-bit PCM). Every cue goes to
 game/Content/ThirdParty/Sounds/astra/AG_<Cue>/<n>.wav (not in Git), where SoundSubsystem reads a cue's files. The
 game plays the ones data/defs/SoundCues/GunsAstra.json names (the shot, its distant version and its outdoor tail);
-the rest (actions, magazines, casings by surface, dry fire) wait there for the reload work. The "AG_" prefix keeps
+GunsAstraActions.json names the reloads' (gun_reloads.py writes it, docs/design/reloading.md); the rest (casings by
+surface, dry fire) wait there. The "AG_" prefix keeps
 them apart from the old cues of the same name, whose files would otherwise mix in.
 """
 import shutil

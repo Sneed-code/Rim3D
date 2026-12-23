@@ -3163,7 +3163,11 @@ bool UFightSubsystem::FindDrawnMuzzle(colony::Entity Shooter, FVector& InOutMuzz
 
 void UFightSubsystem::DrawShotStore(const colony::ThingView& View, float Scale) const
 {
-	if (View.shotStoreSize <= 0)
+	// A gun with a magazine shows its rounds (docs/design/reloading.md), one without its store of shots.
+	const bool bMagazine = View.magazineSize > 0;
+	const int32 HoldsMost = bMagazine ? View.magazineSize : View.shotStoreSize;
+	const int32 HoldsNow = bMagazine ? View.rounds : View.shotStore;
+	if (HoldsMost <= 0)
 	{
 		return;
 	}
@@ -3173,29 +3177,32 @@ void UFightSubsystem::DrawShotStore(const colony::ThingView& View, float Scale) 
 	const float BarHeight = 4.0f * Scale;
 	const float PipHeight = 3.0f * Scale;
 	const float Gap = 2.0f * Scale;
-	const bool bPips = View.shotStoreSize > 1;
+	const bool bPips = HoldsMost > 1;
 	const ImU32 Back = IM_COL32(25, 22, 10, 200);
 	const ImU32 Yellow = IM_COL32(255, 214, 40, 245);
 	const ImU32 Dim = IM_COL32(120, 100, 20, 230);
 	// The bar: full while the gun is full; after the first shot it empties and fills again over the hidden cooldown,
-	// like a stamina bar.
-	const float Filled = View.refillSteps > 0 ? FMath::Clamp(1.0f - static_cast<float>(View.refillLeft) / static_cast<float>(View.refillSteps), 0.0f, 1.0f) : 1.0f;
+	// like a stamina bar. With a magazine it fills over the reload.
+	const bool bFilling = bMagazine ? View.reloading : View.refillSteps > 0;
+	const float Filled = bMagazine ? (View.reloading ? FMath::Clamp(1.0f - static_cast<float>(View.reloadLeft) / static_cast<float>(FMath::Max(View.reloadTotal, 1)), 0.0f, 1.0f)
+										: static_cast<float>(HoldsNow) / static_cast<float>(HoldsMost))
+		: View.refillSteps > 0 ? FMath::Clamp(1.0f - static_cast<float>(View.refillLeft) / static_cast<float>(View.refillSteps), 0.0f, 1.0f) : 1.0f;
 	Draw->AddRectFilled(At, ImVec2(At.x + Width, At.y + BarHeight), Back, BarHeight * 0.5f);
 	if (Filled > 0.0f)
 	{
-		Draw->AddRectFilled(At, ImVec2(At.x + Width * Filled, At.y + BarHeight), View.refillSteps > 0 ? Dim : Yellow, BarHeight * 0.5f);
+		Draw->AddRectFilled(At, ImVec2(At.x + Width * Filled, At.y + BarHeight), bFilling ? Dim : Yellow, BarHeight * 0.5f);
 	}
 	// The shots left in the store, one pip each, under it (a one-shot gun has the bar alone).
 	if (bPips)
 	{
-		const int32 Count = View.shotStoreSize;
+		const int32 Count = HoldsMost;
 		const float PipGap = Count > 24 ? 1.0f * Scale : 2.0f * Scale;
 		const float PipWidth = FMath::Max(1.0f, (Width - PipGap * static_cast<float>(Count - 1)) / static_cast<float>(Count));
 		const float Top = At.y + BarHeight + Gap;
 		for (int32 I = 0; I < Count; ++I)
 		{
 			const float X = At.x + static_cast<float>(I) * (PipWidth + PipGap);
-			Draw->AddRectFilled(ImVec2(X, Top), ImVec2(X + PipWidth, Top + PipHeight), I < View.shotStore ? Yellow : Back);
+			Draw->AddRectFilled(ImVec2(X, Top), ImVec2(X + PipWidth, Top + PipHeight), I < HoldsNow ? Yellow : Back);
 		}
 	}
 	ImGui::Dummy(ImVec2(Width, BarHeight + (bPips ? Gap + PipHeight : 0.0f) + Gap));
@@ -4086,11 +4093,11 @@ void UFightSubsystem::UpdatePlayerInput()
 			bTurnShotPending = false;  // could not shoot after all (the gun not ready, no aim)
 		}
 	}
-	// Over a downed friend, R (Rescue's default, sneed 2026-12-07) carries them off and does nothing else.
+	// Over a downed friend the rescue key carries them off and does nothing else, should it be bound to the reload's.
 	const UHandsOnSubsystem* RescueHands = GetWorld()->GetSubsystem<UHandsOnSubsystem>();
 	const bool bRescueKey = RescueHands && RescueHands->GetDownedOver() != colony::kNoEntity && RescueHands->IsDownedOverFriend() &&
 		WasPressed(PC, ERim3DAction::Rescue);
-	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::Reload))
+	if (!bBuilding && !bRescueKey && !bAimingGrenade && WasPressed(PC, ERim3DAction::Reload))
 	{
 		Reload();
 	}
@@ -4151,9 +4158,10 @@ void UFightSubsystem::UpdatePlayerInput()
 		Roll(FVector2D((IsDown(PC, ERim3DAction::MoveRight) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0 : 0.0),
 			(IsDown(PC, ERim3DAction::MoveForward) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0 : 0.0)));
 	}
-	// Grenades (sneed 2026-11-19): R picks the kind. G in third person while locked on throws at the target at once;
+	// Grenades (sneed 2026-11-19): G in third person while locked on throws at the target at once;
 	// otherwise G held shows the arc and letting go throws where the crosshair is.
-	if (!bBuilding && !bRescueKey && WasPressed(PC, ERim3DAction::NextGrenade))
+	// R reloads (sneed 2026-12-15); it picks the kind only while a grenade is held to throw.
+	if (!bBuilding && bAimingGrenade && WasPressed(PC, ERim3DAction::NextGrenade))
 	{
 		NextGrenade();
 	}
@@ -4574,7 +4582,8 @@ void UFightSubsystem::DrawHud()
 				if (View->magazineSize > 0)
 				{
 					FightText(FString::Printf(TEXT("%s   %d / %d%s"), *Label, View->rounds, View->magazineSize, View->reloading ? TEXT("   reloading") : TEXT("")));
-					ImGui::TextUnformatted("Left mouse fire   R reload   C crouch   Z lie down");
+					DrawShotStore(*View, Scale);
+					ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Left mouse fire   %s reload   C crouch   Z lie down"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Reload))));
 				}
 				else
 				{
@@ -4623,7 +4632,7 @@ void UFightSubsystem::DrawHud()
 					const bool bKinds = Sim.explosives().stacks(Pawn).size() > 1;
 					const FString Line = FString::Printf(TEXT("%s x%d   %s throw (hold to aim)%s%s"), UTF8_TO_TCHAR(Bridge->GetDefs()->get(Item).label().c_str()), Count,
 						*Rim3DKeys::GetKeyLabel(ERim3DAction::Grenade), bKinds ? TEXT("   ") : TEXT(""),
-						bKinds ? *FString::Printf(TEXT("%s next kind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NextGrenade)) : TEXT(""));
+						bKinds ? *FString::Printf(TEXT("hold and %s next kind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NextGrenade)) : TEXT(""));
 					if (View->throwReadyIn > 0)
 					{
 						ImGui::TextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), "%s", TCHAR_TO_UTF8(*Line));

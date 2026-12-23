@@ -56,7 +56,8 @@ All the protagonist keys can be changed in **Settings > Controls (change keys)**
 | Overseer | Esc | clear the selection |
 | Protagonist | W A S D | walk (Ctrl: slow walk; Left Shift turns sprint on and off) |
 | Protagonist | mouse | look; right mouse aims, left mouse fires |
-| Protagonist | R | reload; Space jumps; T rolls (third person) or dashes (first person); G throws a grenade |
+| Protagonist | R | reload (while holding a grenade: the next kind); Space jumps; T rolls (third person) or dashes (first person); G throws a grenade |
+| Protagonist | Y | standing over someone down: rescue a friend, capture an enemy |
 | Protagonist | E | pick up the nearest gun; Q switches weapon; C crouch, Z prone |
 | Protagonist | V | first / third person; Y takes over the colonist you look at |
 | Protagonist | B | build mode (left click places, R turns, Q changes the material, right click or Esc cancels) |

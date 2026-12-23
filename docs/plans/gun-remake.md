@@ -6,6 +6,8 @@ and empty reloads) instead of the hidden cooldown (`docs/design/aiming.md` "Cool
 and the numbers. **sneed approved it 2026-12-15; the nine jobs started that evening** (`tools/astra_backlog/guns_launch.py`:
 three at a time beside the PC queue, the rest handed to the queue's side lane at bedtime).
 
+**Built 2026-12-23:** the reloads themselves, [docs/design/reloading.md](../design/reloading.md).
+
 ## How it fits together
 
 1. **Job 1 (Astra, this plan): the guns themselves.** Each gun is a rigged model whose moving parts (slide, bolt,

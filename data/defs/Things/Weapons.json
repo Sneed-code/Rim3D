@@ -12,7 +12,7 @@
     "verbs": [ { "range": 25.9, "warmupTime": 9, "burstShotCount": 1, "defaultProjectile": "Bullet_Revolver" } ],
     "recoilPerShot": 0.015,
     "recoilKicks": [{"up": 2.8, "side": 0.3}],
-    "magazineSize": 6, "reloadTime": 120
+    "magazineSize": 6, "reloadTime": 120, "reloadTactical": 120, "reloadFamily": "Revolver"
   },
   {
     "defName": "Gun_Autopistol", "hold": {"style": "Hold_Pistol"}, "researchPrerequisite": "BlowbackOperation", "visual": {"sound": {"shot": "AG_Shot_Autopistol"}}, "parent": "GunBase", "label": "autopistol", "weaponSlot": "Sidearm",
@@ -20,7 +20,7 @@
     "verbs": [ { "range": 25.9, "warmupTime": 9, "burstShotCount": 1, "defaultProjectile": "Bullet_Autopistol" } ],
     "recoilPerShot": 0.012,
     "recoilKicks": [{"up": 1.2, "side": 0.1}],
-    "magazineSize": 15, "reloadTime": 60
+    "magazineSize": 15, "reloadTime": 66, "reloadTactical": 54, "reloadFamily": "Pistol"
   },
   {
     "defName": "Gun_BoltActionRifle", "keepBurst": true, "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-2.7, -2.2, -5], "turn": [0, 1.6, -0.5]}, "ready": {"anchor": "Underarm", "at": [22, 1, -27], "under": [-7, 2.7, -15], "turn": [0, 0, -0.7]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "AG_Shot_BoltActionRifle"}}, "parent": "GunBase", "label": "bolt-action rifle",
@@ -28,7 +28,7 @@
     "verbs": [ { "range": 36.9, "warmupTime": 51, "burstShotCount": 1, "defaultProjectile": "Bullet_BoltActionRifle" } ],
     "recoilPerShot": 0.02,
     "recoilKicks": [{"up": 3.0, "side": 0.2}],
-    "magazineSize": 5, "reloadTime": 105
+    "magazineSize": 5, "reloadTime": 105, "reloadTactical": 18, "reloadPerRound": 18, "reloadClip": true, "reloadFamily": "BoltClip"
   },
   {
     "defName": "Gun_PumpShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1, -3, -2], "turn": [0, 0, 0]}, "ready": {"anchor": "Underarm", "at": [22.3, 1, -27], "under": [-7, 3.9, -15.9], "turn": [0, 0, 0.6]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "AG_Shot_PumpShotgun", "pump": "Gun_Pump"}}, "parent": "GunBase", "label": "pump shotgun",
@@ -37,7 +37,7 @@
     "recoilPerShot": 0.03,
     "recoilKicks": [{"up": 4.0, "side": 0.3}],
     "recoilRecoveryFactor": 0.35,
-    "magazineSize": 6, "reloadTime": 150
+    "magazineSize": 6, "reloadTime": 150, "reloadTactical": 21, "reloadPerRound": 21, "reloadFamily": "ShotgunTube"
   },
   {
     "defName": "Gun_AssaultRifle", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0]}, "twoHanded": true, "researchPrerequisite": "PrecisionRifling", "visual": {"sound": {"shot": "AG_Shot_AssaultRifle"}}, "parent": "GunBase", "label": "assault rifle",
@@ -45,7 +45,7 @@
     "verbs": [ { "range": 30.9, "warmupTime": 30, "burstShotCount": 3, "secondsBetweenBurstShots": 5, "defaultProjectile": "Bullet_AssaultRifle" } ],
     "recoilPerShot": 0.01,
     "recoilKicks": [{"up": 0.7, "side": 0.05}, {"up": 0.8, "side": -0.15}, {"up": 0.9, "side": 0.2}, {"up": 0.9, "side": 0.25}, {"up": 0.8, "side": -0.1}, {"up": 0.8, "side": -0.25}],
-    "magazineSize": 30, "reloadTime": 75,
+    "magazineSize": 30, "reloadTime": 84, "reloadTactical": 66, "reloadFamily": "RifleMag",
     "spreadFactor": 0.4,
     "ours": ["spreadFactor: times the gun's whole spray (accuracy cone and recoil spread), sneed 2026-11-24: a tighter spray, 60% less", "recoilPerShot", "recoilKicks", "magazineSize", "reloadTime"]
   }

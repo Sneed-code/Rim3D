@@ -223,6 +223,8 @@ struct FighterRules {
     int stepBackBelow = 20;         // steps of cooldown left under which it stays out instead of stepping back
     // F5 (docs/design/aiming.md).
     float reloadBelow = 0.5f;       // with enemies about but no shot, reloads in cover below this share of a magazine
+    float reloadDry = 0.15f;       // below this share it reloads even with a shot to take, and with a friend reloading beside it
+    float reloadCoverRadius = 8.0f;  // metres: friends this close cover each other: one reloads at a time
     float dodgeRadius = 0.6f;       // a projectile passing closer than this to the pawn's centre would hit it
     float dodgeClearance = 0.9f;    // how far from the projectile's line a sidestep has to take it
     int dodgeHoldSteps = 3;         // steps it stays out of the way after the projectile has passed
@@ -506,13 +508,14 @@ private:
     bool dive(Entity pawn, Fighter& f);
     bool considerThrow(Entity pawn, const Fighter& f);
     void tacticalReload(Entity pawn, const Fighter& f, bool canShoot);
+    bool friendReloading(Entity pawn) const;
     void act(Entity pawn, Fighter& f);
     void chooseWeapon(Entity pawn, const Fighter& f);
     void see(Entity pawn, Fighter& f, const PawnInfo& self);
     Entity chooseTarget(Entity pawn, const Fighter& f, const PawnInfo& self) const;
     bool fireOption(Entity pawn, CellPos cell, const PawnInfo& target, float range, float tx, float ty, Candidate& c);
     bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target);
-    bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const;
+    bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool* headOnly = nullptr) const;
     bool fireAt(Entity pawn, const PawnInfo& target);
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
     // Whether the fighter takes on turrets: only one with a gun that isn't set on melee.

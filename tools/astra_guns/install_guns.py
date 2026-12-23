@@ -10,6 +10,9 @@ so for each gun this script:
     needs it, like a jammed casing, collapses and is left out) and bakes the mesh in that pose;
   - splits the mesh into one object per bone, named after the bone (codex_prep keeps the moving ones guns.json names
     and joins the rest into Body);
+  - for a gun that reloads (assets/gun_reloads.json, docs/design/reloading.md) also writes RL_Core, the body without the
+    parts a reload moves, and one RL_<Part>_P for each of those (a clip that is only there in a reload is baked in the
+    pose the file names): the game draws these in place of Body while the gun is being reloaded;
   - turns the S_ and G_ points (bones or empties) into empties, which codex_prep records as sockets;
   - drops the loose spawn models (spare magazine, round, casing) and the rig, and writes
     <codex>/<Gun>/<Gun>.glb (textures embedded). The model there before is kept once as <codex>/<Gun>/_pre_astra/.
@@ -39,6 +42,7 @@ GROUPS = {
     "Gun_PumpShotgun": {"Pump": ["Pump"]},
     "Gun_Minigun": {"Barrels": ["BarrelCluster"]},
 }
+RELOADS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "gun_reloads.json")
 TINY = 0.0005  # metres: a part this small in every direction is shrunk away in the ready pose
 
 
@@ -77,10 +81,48 @@ def pose_ready(arm):
     return "Fire"
 
 
-def split_by_bone(obj, bones):
+def pose_at(arm, clip, seconds):
+    """The rig `seconds` into a clip."""
+    action = next(a for a in bpy.data.actions if base(a.name) == clip)
+    arm.animation_data.action = action
+    try:
+        if action.slots:
+            arm.animation_data.action_slot = action.slots[0]
+    except AttributeError:
+        pass
+    fps = bpy.context.scene.render.fps / bpy.context.scene.render.fps_base
+    frame = action.frame_range[0] + seconds * fps
+    bpy.context.scene.frame_set(int(frame), subframe=frame - int(frame))
+    bpy.context.view_layer.update()
+
+
+def in_part(bones, name):
+    return any(name == b or (b.endswith("_") and name.startswith(b)) for b in bones)
+
+
+def copy_joined(objs, name):
+    """Copies of the objects as one object of that name."""
+    made = []
+    for o in objs:
+        c = o.copy()
+        c.data = o.data.copy()
+        bpy.context.scene.collection.objects.link(c)
+        made.append(c)
+    if len(made) > 1:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in made:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = made[0]
+        bpy.ops.object.join()
+    made[0].name = name
+    made[0].data.name = name
+    return made[0]
+
+
+def split_by_bone(obj, bones, groups_from=None):
     """One new object per bone that owns faces (each face goes to its first vertex's strongest group)."""
     import bmesh
-    groups = {g.index: g.name for g in obj.vertex_groups}
+    groups = {g.index: g.name for g in (groups_from or obj).vertex_groups}
     owner = []
     for v in obj.data.vertices:
         best, w = None, -1.0
@@ -130,9 +172,12 @@ def install(codex, gun):
     dst_dir = os.path.join(codex, gun)
     dst = os.path.join(dst_dir, f"{gun}.glb")
     note = os.path.join(dst_dir, "astra_install.json")
+    with open(RELOADS, encoding="utf-8") as f:
+        reload_parts = json.load(f)["guns"].get(gun, {})
     if os.path.exists(note) and os.path.exists(dst):
         with open(note) as f:
-            if json.load(f).get("from_mtime") == int(os.path.getmtime(glb)):
+            had = json.load(f)
+            if had.get("from_mtime") == int(os.path.getmtime(glb)) and had.get("reload_parts", {}) == reload_parts.get("parts", {}):
                 print(f"ASTRAGUNS {gun}: up to date")
                 return True
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -158,6 +203,26 @@ def install(codex, gun):
     if not skinned and not rigid:
         print(f"ASTRAGUNS {gun}: no mesh on the rig; old model kept")
         return False
+    # The parts that are not there in the ready pose, baked where a clip shows them.
+    posed = {}
+    for part, at in reload_parts.get("pose", {}).items():
+        pose_at(arm, at["clip"], at["at"])
+        deps = bpy.context.evaluated_depsgraph_get()
+        for o in skinned:
+            baked = bpy.data.meshes.new_from_object(o.evaluated_get(deps), preserve_all_data_layers=True, depsgraph=deps)
+            whole = bpy.data.objects.new("posed", baked)
+            whole.matrix_world = o.matrix_world.copy()
+            for piece in split_by_bone(whole, {b.name for b in arm.data.bones}, o):
+                if in_part(reload_parts["parts"][part], base(piece.name)):
+                    piece.data.transform(piece.matrix_world)
+                    piece.matrix_world = mathutils.Matrix.Identity(4)
+                    posed.setdefault(part, []).append(piece)
+                else:
+                    bpy.data.objects.remove(piece, do_unlink=True)
+            bpy.data.objects.remove(whole, do_unlink=True)
+    if posed:
+        pose_ready(arm)
+    held = {o for objs in posed.values() for o in objs}
     parts = []
     deps = bpy.context.evaluated_depsgraph_get()
     for o in skinned:
@@ -177,7 +242,7 @@ def install(codex, gun):
         o.name = name
         parts.append(o)
     for o in list(bpy.context.scene.objects):
-        if o not in parts:
+        if o not in parts and o not in held:
             bpy.data.objects.remove(o, do_unlink=True)
     kept, gone = [], []
     for o in parts:
@@ -194,11 +259,33 @@ def install(codex, gun):
             bpy.data.objects.remove(o, do_unlink=True)
         else:
             kept.append(o)
+    # The reload's own models: the core and each part it moves.
+    final, reload_info = [], {}
+    if reload_parts:
+        moving = {}
+        for o in kept:
+            part = next((p for p, bones in reload_parts["parts"].items() if in_part(bones, base(o.name))), None)
+            if part:
+                moving[base(o.name)] = part
+        by_part = dict(posed)
+        for o in kept:
+            if base(o.name) in moving and moving[base(o.name)] not in posed:
+                by_part.setdefault(moving[base(o.name)], []).append(o)
+        still = [o for o in kept if base(o.name) not in moving and group_of(gun, base(o.name)) == "Body"]
+        for part, objs in [("RL_Core", still)] + [(f"RL_{p}_P", o) for p, o in by_part.items()]:
+            made = copy_joined(objs, part)
+            final.append(made)
+            reload_info[part] = sum(len(p.vertices) - 2 for p in made.data.polygons)
+        for part in set(reload_parts["parts"]) - set(by_part):
+            print(f"ASTRAGUNS {gun}: no mesh for the reload's {part}")
+            return False
+        for o in held:
+            bpy.data.objects.remove(o, do_unlink=True)
     # One object per game part (Body, Trigger and the gun's GROUPS), each bone's mesh joined into its part.
     names = {}
     for o in kept:
         names.setdefault(group_of(gun, base(o.name)), []).append(o)
-    final, part_info = [], {}
+    part_info = {}
     for n, objs in names.items():
         lead = {"Trigger": ["Trigger"], **GROUPS.get(gun, {})}.get(n, ["Root"])[0]
         bones = sorted(base(o.name) for o in objs)
@@ -228,7 +315,7 @@ def install(codex, gun):
                               export_apply=True)
     info = {
         "from": os.path.relpath(glb, codex), "from_mtime": int(os.path.getmtime(glb)), "pose": clip,
-        "parts": part_info,
+        "parts": part_info, "reload_parts": reload_parts.get("parts", {}), "reload_tris": reload_info,
         "shrunk": sorted(set(gone)), "points": {n: unreal_cm(p) for n, p in sorted(points.items())},
     }
     with open(note, "w") as f:
