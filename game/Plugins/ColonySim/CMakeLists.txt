@@ -81,7 +81,8 @@ add_test(NAME simrun_needs COMMAND simrun --seed 42 --size 128 --days 3 --start 
 # people are downed only below a quarter of a leg, docs/design/body-health.md).
 add_test(NAME simrun_raid COMMAND simrun --seed 2 --size 256 --days 0.4 --start Crashlanded --raid 300 --armed --check)
 # Medics, firefighters and rescue under fire (F10): the same raid with a Medic and a Firefighter; it still ends.
-add_test(NAME simrun_medics COMMAND simrun --seed 2 --size 256 --days 0.3 --start Crashlanded --raid 300 --armed --medics --check)
+# (0.6 days: a colony that loses waits until the raiders give up.)
+add_test(NAME simrun_medics COMMAND simrun --seed 2 --size 256 --days 0.6 --start Crashlanded --raid 300 --armed --medics --check)
 # Orrin's first big threat, a raid, comes between day 11 and 15.6 of a new colony (T1, docs/design/narrator.md).
 # Save round trips in a busy game (docs/design/saves.md): every 3 game hours simrun saves, loads a copy, checks the
 # hash and the file, and runs both 600 steps on; the copy must never go its own way.
