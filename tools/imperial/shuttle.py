@@ -1138,3 +1138,26 @@ def layout(fit="Lander", ramp=1.0, hover=1.0, gear=1.0, chin=(0, 0), vanes=0.0):
     if fit == "Lander":
         out += [("ChinYaw", T(*CHIN) @ R(0, 0, chin[0])), ("ChinPitch", T(*CHIN) @ R(0, 0, chin[0]) @ T(0, 0, -.26) @ R(-chin[1], 0, 0))]
     return out
+
+
+def wreck(fit="Lander"):
+    """The same list for one that was shot down: belly in the ground, an engine torn off, the roof sprung. None: the piece is gone."""
+    base = T(.12, 0, -.84) @ R(1.8, 4.0, 0)
+    n, out = {}, []
+    for name, m in layout(fit, ramp=.52, hover=.82, gear=0):
+        i = n[name] = n.get(name, -1) + 1
+        w = base @ m
+        if name == "Glass":
+            w = None
+        elif name == "Roof":
+            w = base @ T(0, 5.5, 3.6) @ R(1.7, -1.6, .8) @ T(0, -5.5, -3.52)
+        elif name == "Pod" and i == 1:
+            w = T(-3.35, 4.9, .52) @ R(5, 24, 31) @ S(-1, 1, 1)
+        elif name == "Vane":
+            w = [base @ m @ R(38, 0, 0), T(3.75, -4.9, .05) @ R(6, 3, 35), base @ m @ R(-52, 0, 0), T(-3.3, -5.6, .05) @ R(-5, 4, 110)][i]
+        elif name == "Leg":
+            w = [w, T(-3.2, -3.6, .12) @ R(84, 0, 62), w, w][i]
+        elif name in ("ChinYaw", "ChinPitch"):
+            w = T(2.35, -6.7, .22) @ R(20, 65, 130) @ (R(-14, 0, 0) @ T(0, 0, -.26) if name == "ChinPitch" else T())
+        out.append((name, w))
+    return out

@@ -16,6 +16,7 @@
 #include "Materials/MaterialExpressionDDX.h"
 #include "Materials/MaterialExpressionDDY.h"
 #include "Materials/MaterialExpressionEyeAdaptationInverse.h"
+#include "Materials/MaterialExpressionFresnel.h"
 #include "Materials/MaterialExpressionLocalPosition.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -441,12 +442,18 @@ namespace
 		"float band = Painted > 1.5 ? 1.0 : step(0.5, frac((p.x + p.y) * 0.9));\n"
 		"c = lerp(c, float3(0.72, 0.46, 0.07), band * saturate(Noise.Rough(p * 3.0) * 5.0 - 1.9) * saturate(Painted));\n"
 		"c *= tone * 1.5 + 0.25;\n"
+		// The close-up sheet (make_micro.py): bumps, rougher or smoother, lighter or darker. .5 changes nothing, and so do far mips.
+		"float4 closeUp = Texture2DSampleGrad(Micro, MicroSampler, UV * MicroRepeat, UVx * MicroRepeat, UVy * MicroRepeat) * 2.0 - 1.0;\n"
+		"c *= 1.0 + closeUp.a * MicroTone;\n"
+		"bump += closeUp.rg * MicroBump * 0.8;\n"
+		// Indoors things are kept clean; the kit says so by a height below zero.
+		"float soil = Soil * (Size.y < 0.0 ? 0.3 : 1.0);\n"
 		"float isp = step(0.3, Size.x);\n"
-		"float pu = Plate.x; float pv = Plate.y; float pw = Size.x; float ph = Size.y;\n"
+		"float pu = Plate.x; float pv = Plate.y; float pw = Size.x; float ph = abs(Size.y);\n"
 		"float rnd = frac(abs(sin(floor(pw * 100.0 + 0.5) * 0.1298 + floor(ph * 100.0 + 0.5) * 0.782 + tone * 41.3)) * 437.585);\n"
 		"float rnd2 = frac(rnd * 61.7);\n"
 		// The detail picture has 4 x 4 cells of 4 m, each read from the plate's nearest corner, so corners and rims always fit.
-		"float2 q = Plate + step(Size * 0.5, Plate) * (4.0 - Size);\n"
+		"float2 q = Plate + step(float2(pw, ph) * 0.5, Plate) * (4.0 - float2(pw, ph));\n"
 		"q = clamp(q, 0.02, 3.98);\n"
 		"float cell = floor(rnd * 15.999); float2 cel = float2(fmod(cell, 4.0), floor(cell / 4.0));\n"
 		"float2 duv = float2(cel.x * 4.0 + q.x, cel.y * 4.0 + 4.0 - q.y) / 16.0;\n"
@@ -463,20 +470,23 @@ namespace
 		"float run = wm.r * exp2(-0.75 * down) * isp * age;\n"
 		"run *= lerp(1.0, 0.62 * (1.0 - Up.z * Up.z), SmallCraft);\n"  // small craft: fewer runs, and none on what lies flat
 		"float rust = saturate(blot * 5.0 - 3.0) * isp;\n"
-		"c = lerp(c, c * float3(0.30, 0.25, 0.20), rim * 0.55);\n"
-		"c = lerp(c, c * float3(0.36, 0.27, 0.19), saturate(run * 0.95));\n"
+		"c = lerp(c, c * float3(0.30, 0.25, 0.20), rim * 0.55 * soil);\n"
+		"c = lerp(c, c * float3(0.36, 0.27, 0.19), saturate(run * 0.95) * soil);\n"
 		"float rs = saturate(run * rust * 0.9 + dm.b * isp * saturate(blot * 1.2 - 0.1));\n"
 		"rs = saturate(rs + rim * rim * rust * 0.7);\n"
-		"c = lerp(c, float3(0.17, 0.082, 0.040), rs * 0.62);\n"
+		"c = lerp(c, float3(0.17, 0.082, 0.040), rs * 0.62 * soil);\n"
 		"c = lerp(c, float3(0.03, 0.027, 0.024), dm.r * isp * 0.82);\n"
 		"float chip = saturate((dm.g * 0.7 + wm.b * 0.55) * isp);\n"
 		"c = lerp(c, float3(0.36, 0.34, 0.32), chip);\n"
 		"float slow = Noise.Rough(p * float3(1.0, 1.0, 0.35) * 0.4 + Seed * 17.0);\n"
-		"c = lerp(c, c * float3(0.42, 0.38, 0.33), saturate(slow * 2.2 - 1.28));\n"
+		"c = lerp(c, c * float3(0.42, 0.38, 0.33), saturate(slow * 2.2 - 1.28) * soil);\n"
 		"float runs = saturate(Noise.Rough(p * float3(1.0, 1.0, 0.07) * 5.0) * 5.0 - 2.75) * saturate(slow * 3.5 - 1.35);\n"
-		"c = lerp(c, c * float3(0.40, 0.30, 0.22), runs * 0.75 * (1.0 - isp));\n"
+		"c = lerp(c, c * float3(0.40, 0.30, 0.22), runs * 0.75 * (1.0 - isp) * soil);\n"
 		"float w = edge * saturate(Noise.Rough(p * 4.5) * 4.0 - 1.5);\n"
-		"c = lerp(c, EdgeColour.rgb, w * 0.75);\n"
+		"c = lerp(c, EdgeColour.rgb * (1.0 + closeUp.a * 1.2), w * 0.75);\n"
+		"float grease = Vertex.b * saturate(Noise.Rough(p * 4.5) * 2.0 - 0.3);\n"
+		"c = lerp(c, c * float3(0.30, 0.235, 0.17), grease * 0.85);\n"
+		"c += c * float3(1.0, 0.45, 0.40) * Sheen * Slant;\n"
 		"bump += db * isp;\n"
 		// Grain so fine that it only shows from close (SS_Fine: red and green bumps, blue how light, alpha how rough).
 		"float4 fine = Texture2DSampleGrad(Fine, FineSampler, UV * 3.37, UVx * 3.37, UVy * 3.37);\n"
@@ -484,10 +494,21 @@ namespace
 		"bump += (fine.rg * 2.0 - 1.0) * 0.45 * FineOn;\n"
 		"bump.y = -bump.y;\n"  // both pictures have green up, Unreal wants it down
 		"OutNormal = normalize(float3(bump, 1.0));\n"
-		"OutRough = saturate(orm.g + (fine.a - 0.5) * 0.6 * FineOn);\n"
+		"OutRough = saturate(orm.g + (fine.a - 0.5) * 0.6 * FineOn + closeUp.b * MicroRough);\n"
 		"OutMetal = saturate(max(orm.b, max(w * 0.7, chip * 0.8)));\n"
 		"float heat = 1.0 - Heat;\n"
 		"OutGlow = float3(1.0, 0.13, 0.015) * heat * heat * heat * saturate(slow * 4.0 - 1.2) * HotGlow;\n"
+		// A wreck: soot in big patches, bare steel gone rusty and pale ash where it burnt hottest.
+		"float big = Noise.Rough(p * 1.1); float small = Noise.Rough(p * 6.2);\n"
+		"float soot = saturate((big + small * 0.35) * 5.0 - 2.35) * Burnt;\n"
+		"float bare = soot * saturate((Noise.Rough(p * 2.6 + 9.0) + small * 0.8) * 7.0 - 6.6);\n"
+		"float ash = bare * saturate(Noise.Rough(p * 14.0) * 6.0 - 3.2);\n"
+		"c *= lerp(float3(1.0, 1.0, 1.0), float3(0.62, 0.57, 0.52), Burnt);\n"
+		"c = lerp(c, float3(0.014, 0.012, 0.011), soot * 0.93);\n"
+		"c = lerp(c, float3(0.115, 0.058, 0.034), bare * 0.8);\n"
+		"c = lerp(c, float3(0.30, 0.285, 0.265), ash * 0.55);\n"
+		"OutRough = max(OutRough, soot * 0.88);\n"
+		"OutMetal *= 1.0 - soot;\n"
 		"return saturate(c);\n");
 
 	/** A texture coordinate set and how fast it changes on screen, by the engine's own nodes (they also work in Nanite's shading). */
@@ -529,6 +550,11 @@ namespace
 		int32 Failures = 0;
 
 		/** A sheet of make_sheets.py (jpg) or make_detail.py (png) by its name. */
+		bool Has(const FString& Name) const
+		{
+			return IFileManager::Get().FileExists(*(Sheets / Name + TEXT(".png"))) || IFileManager::Get().FileExists(*(Sheets / Name + TEXT(".jpg")));
+		}
+
 		UTexture2D* Sheet(const FString& Name, bool bNormal, bool bMask)
 		{
 			const FString Jpg = Sheets / Name + TEXT(".jpg");
@@ -608,9 +634,23 @@ namespace
 		Code.Texture(TEXT("Wear"), Look.Sheet(Look.Wear, false, true), SAMPLERTYPE_Masks);
 		Code.Texture(TEXT("Fine"), Look.Sheet(Look.Fine.IsEmpty() ? Look.Wear : Look.Fine, false, true), SAMPLERTYPE_Masks);
 		Code.Scalar(TEXT("FineOn"), Look.Fine.IsEmpty() ? 0.0f : 1.0f);
+		const bool bMicro = Look.Has(TEXT("IS_Micro_Paint"));  // a kit packed before the close-up sheets goes without
+		Code.Texture(TEXT("Micro"), Look.Sheet(bMicro ? FString(TEXT("IS_Micro_Paint")) : Look.Wear, false, true), SAMPLERTYPE_Masks);
+		Code.Scalar(TEXT("MicroRepeat"), 9.0f);
+		Code.Scalar(TEXT("MicroBump"), bMicro ? 1.0f : 0.0f);
+		Code.Scalar(TEXT("MicroTone"), bMicro ? 1.0f : 0.0f);
+		Code.Scalar(TEXT("MicroRough"), bMicro ? 1.0f : 0.0f);
+		Code.Scalar(TEXT("Soil"), 1.0f);   // how much of the weather's dirt it takes
+		Code.Scalar(TEXT("Sheen"), 0.0f);  // cloth: a soft shine at a slant
+		auto* Slant = ImperialArtNode<UMaterialExpressionFresnel>(Material, -1000, Code.Row);
+		Slant->Exponent = 3.0f;
+		Slant->BaseReflectFraction = 0.0f;
+		Slant->Normal.Connect(0, ImperialArtNode<UMaterialExpressionVertexNormalWS>(Material, -1300, Code.Row));  // the pixel's own normal comes out of this very code
+		Code.Add(TEXT("Slant"), Slant);
 		Code.Vector(TEXT("EdgeColour"), FLinearColor(0.42f, 0.42f, 0.42f));
 		Code.Add(TEXT("Up"), ImperialArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
 		Code.Scalar(TEXT("SmallCraft"), 0.0f);
+		Code.Scalar(TEXT("Burnt"), 0.0f);  // 1: shot down and burnt out (set while the game runs)
 		Code.Scalar(TEXT("Painted"), 0.0f);  // 1 yellow bars (IS_Hazard), 2 yellow lines (IS_Mark)
 		Code.Scalar(TEXT("HotGlow"), 1.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
@@ -849,6 +889,47 @@ namespace
 		UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, TEXT("Nor"), Nor);
 		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("Painted"), bHazard ? 1.0f : (bMark ? 2.0f : 0.0f));
 		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("SmallCraft"), Slot.StartsWith(TEXT("CS_")) ? 1.0f : 0.0f);
+		struct FMicro
+		{
+			const TCHAR* Slot;
+			const TCHAR* Sheet;
+			float Repeat;
+			float Bump;
+			float Tone;
+			float Rough;
+			float Soil;
+			float Sheen;
+		};
+		// tools/imperial/scene.py, MICRO: the close-up sheet of every slot. The last one is for all others (painted plate).
+		static const FMicro Micros[] = {
+			{TEXT("IS_Steel"), TEXT("Cast"), 14.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f},
+			{TEXT("IS_Dark"), TEXT("Cast"), 12.0f, 0.6f, 0.7f, 0.7f, 1.0f, 0.0f},
+			{TEXT("IS_Deck"), TEXT("Cast"), 9.0f, 0.7f, 0.7f, 0.7f, 1.0f, 0.0f},
+			{TEXT("IS_Bronze"), TEXT("Cast"), 14.0f, 0.7f, 0.8f, 0.8f, 1.0f, 0.0f},
+			{TEXT("IS_Gold"), TEXT("Brushed"), 12.0f, 0.8f, 0.7f, 0.9f, 1.0f, 0.0f},
+			{TEXT("IS_Cloth"), TEXT("Weave"), 5.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.2f},
+			{TEXT("IS_ClothGold"), TEXT("Weave"), 6.0f, 1.0f, 1.2f, 1.0f, 0.0f, 0.0f},
+			{TEXT("IS_Leather"), TEXT("Leather"), 3.0f, 1.0f, 1.0f, 1.0f, 0.3f, 0.0f},
+			{TEXT("IS_LeatherRed"), TEXT("Leather"), 3.0f, 1.0f, 1.0f, 1.0f, 0.3f, 0.0f},
+			{TEXT("IS_EmblemCloth"), TEXT("Weave"), 4.0f, 0.8f, 0.8f, 1.0f, 0.0f, 0.6f},
+			{TEXT(""), TEXT("Paint"), 9.0f, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f},
+		};
+		const FMicro* Micro = Micros;
+		while (*Micro->Slot && Sheet != Micro->Slot)
+		{
+			++Micro;
+		}
+		const FString NearName = FString(TEXT("IS_Micro_")) + Micro->Sheet;
+		if (UTexture2D* const Near = Look.Has(NearName) ? Look.Sheet(NearName, false, true) : nullptr)
+		{
+			UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, TEXT("Micro"), Near);
+			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("MicroRepeat"), Micro->Repeat);
+			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("MicroBump"), Micro->Bump);
+			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("MicroTone"), Micro->Tone);
+			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("MicroRough"), Micro->Rough);
+		}
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("Soil"), Micro->Soil);
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("Sheen"), Micro->Sheen);
 		const FLinearColor Edge = Slot == TEXT("IS_White") || Slot == TEXT("CS_White") ? FLinearColor(0.33f, 0.30f, 0.27f)
 			: Slot == TEXT("IS_Gold")                      ? FLinearColor(0.80f, 0.63f, 0.33f)
 			: Slot == TEXT("IS_Bronze")                    ? FLinearColor(0.70f, 0.50f, 0.24f)

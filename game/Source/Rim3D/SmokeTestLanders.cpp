@@ -1,5 +1,5 @@
 // Smoke test `landers` (docs/design/concord-shuttle.md): an envoy and a trader of the Concord each come in their own shuttle, then its
-// troops come down in landers, the ramps drop and they storm out. It steps the sim itself, so no frame rate matters.
+// troops come down in landers, the ramps drop and they storm out; a lander fires its nose gun, and is shot to a wreck. It steps the sim itself, so no frame rate matters.
 #include "SmokeTest.h"
 
 #include "HAL/IConsoleManager.h"
@@ -10,9 +10,14 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Events.h"
+#include "ColonySim/Grid.h"
+#include "ColonySim/Jobs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 
 namespace
@@ -171,6 +176,70 @@ void USmokeTestSubsystem::BuildLandersPhases()
 		if (Out == 0)
 		{
 			Fail(TEXT("landers_down: nobody stepped out"));
+		}
+	});
+
+	// A colonist 16 m in front of a lander's nose: the gun turns to them and fires.
+	AddPhase(TEXT("landers_gun"), [=, this]()
+	{
+		USimSubsystem* const B = Bridge();
+		const colony::ShuttleView View = B->GetCurrentSnapshot().shuttles.back();
+		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetColonySim());
+		const int32 AheadX = View.rot == 1 ? 1 : View.rot == 3 ? -1 : 0;
+		const int32 AheadY = View.rot == 0 ? 1 : View.rot == 2 ? -1 : 0;
+		const colony::CellPos Cell{FMath::FloorToInt32(View.x) + AheadX * 24 + AheadY * 4, FMath::FloorToInt32(View.y) + AheadY * 24 - AheadX * 4, 0};
+		if (View.phase != 1 || !Sim->map().inBounds(Cell))
+		{
+			Fail(TEXT("landers_gun: no lander stands with room in front of it"));
+			return;
+		}
+		Sim->jobs().addWorker(Sim->things().spawn("Human", Cell));
+		const TSharedRef<int32> Shots = MakeShared<int32>(0);
+		const FDelegateHandle Heard = B->OnSimEvent.AddLambda([Shots, Craft = View.building](const colony::Event& Event)
+		{
+			*Shots += Event.type == colony::EventType::ShotFired && Event.thing == Craft ? 1 : 0;
+		});
+		for (int32 I = 0; I < 200 && *Shots < 3; ++I)
+		{
+			B->StepOnce();
+		}
+		B->OnSimEvent.Remove(Heard);
+		if (*Shots < 3)
+		{
+			Fail(FString::Printf(TEXT("landers_gun: %d shots in 200 steps"), *Shots));
+		}
+		Notes.Add(FString::Printf(TEXT("landers_gun: %d shots"), *Shots));
+		Aim(2.0f);
+	}, [=, this]()
+	{
+		const colony::Snapshot& Snapshot = Bridge()->GetCurrentSnapshot();
+		if (Snapshot.shuttles.empty() || FMath::Abs(Shuttle()->GetGunYaw(Snapshot.shuttles.back().id)) < 2.0f)
+		{
+			Fail(TEXT("landers_gun: the drawn gun never turned to its target"));
+		}
+	});
+
+	// Shot to pieces where it stands: a blast, and a burnt-out wreck of all its pieces.
+	AddPhase(TEXT("landers_wreck"), [=, this]()
+	{
+		USimSubsystem* const B = Bridge();
+		const colony::ShuttleView View = B->GetCurrentSnapshot().shuttles.back();
+		const_cast<colony::Sim*>(B->GetColonySim())->things().destroy(View.building);
+		B->StepOnce();
+		B->StepOnce();
+		if (!LandersStepTo(*B, 4, 0.0f, 120))
+		{
+			Fail(TEXT("landers_wreck: it left no wreck"));
+		}
+		Aim(2.0f);
+	}, [=, this]()
+	{
+		const colony::Snapshot& Snapshot = Bridge()->GetCurrentSnapshot();
+		int32 Missing = 0;
+		if (Snapshot.shuttles.empty() || Snapshot.shuttles.back().phase != 4 || !Shuttle()->IsWreck(Snapshot.shuttles.back().id) ||
+			Shuttle()->GetCraftPieces(Snapshot.shuttles.back().id, Missing) == 0)
+		{
+			Fail(TEXT("landers_wreck: the wreck is not drawn"));
 		}
 	});
 }

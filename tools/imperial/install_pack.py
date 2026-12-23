@@ -3,9 +3,9 @@
 python tools/imperial/install_pack.py <pack folder>             checks the pack and lays it out under assets/raw
 python tools/imperial/install_pack.py <pack folder> --sums      writes the pack's SHA256SUMS.txt (cloud, after a model changes)
 
-The pack: models/<piece>/ (the painted models: one GLB with its paint, the damaged paint beside it, parts.json) and
+The pack: micro/ (close-up sheets of make_micro.py), models/<piece>/ (the painted models: one GLB with its paint, the damaged paint beside it, parts.json) and
 suits/<name>/ (the same suits on the game's skeleton, tools/imperial/rig.py). Out of it come
-  assets/raw/suits/<name>/           <name>.fbx, _LOD1, _LOD2 and T_<name>_*.png, for the SuitArt commandlet
+  assets/raw/suits/<name>/           <name>.fbx, _LOD1, _LOD2 and T_<name>_*.png, for the SuitArt commandlet; the IS_Micro_*.png beside them
   assets/raw/concord/<def>/          <def>.glb and its damaged and burnt paint, for tools/codex_prep.py
 """
 import hashlib
@@ -28,7 +28,7 @@ def sha(path):
 
 
 def files(pack):
-    for top in ("models", "suits"):
+    for top in ("micro", "models", "suits"):
         for d, dirs, names in os.walk(os.path.join(pack, top)):
             dirs.sort()
             for n in sorted(names):
@@ -102,6 +102,8 @@ def install(pack):
         pictures(whole_glb(piece), to)
         extra_paint(piece, to)
         made += 1
+    for n in sorted(os.listdir(os.path.join(pack, "micro"))):                           # the close-up sheets all suits share (make_micro.py)
+        shutil.copyfile(os.path.join(pack, "micro", n), os.path.join(ROOT, "assets", "raw", "suits", n))
     with open(os.path.join(ROOT, "assets", "concord_art.json"), encoding="utf-8") as f:
         table = json.load(f)["from"]
     for name, piece in table.items():

@@ -752,7 +752,7 @@ struct VisitView {
     std::vector<StockView> stock;
 };
 
-// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending) and `progress` runs 0 to
+// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
 // as. Unreal draws the flight path, the thrusters, the flames and the dust from these.
@@ -819,7 +819,7 @@ struct ShuttleView {
     std::string faction;  // whose it is, or empty
     uint8_t purpose = 0;  // 0 a visit, 1 a raid or allies, 2 a quest
     int aboard = 0;       // people still inside
-    float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to starboard and up positive
+    float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to port and up positive
     float gunPitch = 0.0f;
     bool gunBusy = false;  // it has a target
 };

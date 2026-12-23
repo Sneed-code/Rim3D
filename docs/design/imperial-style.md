@@ -22,14 +22,14 @@ and measured from the finished kit in `tools/imperial/`. Names: `naming.md`.
 | `IS_Gold` | .84 .72 .47 | under 8 % | edges, emblems, caps of ribs |
 | `IS_Bronze` | .54 .43 .27 | 4 % | feet, rails, frames, older gold |
 | `IS_Steel` | .43 .42 .405 | rest | barrels, pipes, anything that moves |
-| `IS_Cloth` | .34 .035 .04 | accent | crimson cloth: stretched panels in rooms, tabards, sashes; second armour paint for some ranks |
+| `IS_Cloth` | .38 .026 .033 | accent | crimson cloth: stretched panels in rooms, tabards, sashes; second armour paint for some ranks |
 | navy | about .05 .07 .14 | accent | under-suits and cloth beneath the armour only |
 
 - Lamps are warm (1.0 .62 .25). Screens and engine throats are blue (.25 .75 1.0). No third light colour.
 - Yellow and black stripes only where machines move (hangar floor, cranes). Never on the hull or on people.
 - Indoors use less gold than you think: under warm lamps bronze already reads as gold.
 
-- Crimson never goes on the ship's outside (sneed's ship picture has none). Cloth on people is always worn: folds, torn hem, gold edge, soot.
+- Crimson never goes on the ship's outside (sneed's ship picture has none). Cloth is clean by default (see Close up); a worn-out suit shows its dirt.
 - Crimson and navy come from sneed's armour pictures (2026-12-22).
 
 ## No crowns, no kings (sneed, 2026-12-22)
@@ -60,6 +60,19 @@ does in space, then make it look expensive.
 The empire is old and looks after itself. Streaks run down from every edge and bolt; rust sits low and in joints; white paint
 is chipped to dark steel on corners; gold is bright where it sticks out and brown in the corners. No surface is one flat
 colour, and no two neighbouring plates have the same tone.
+
+## Close up: every part has real material (sneed, 2026-12-23)
+Rule for everything, from hulls to bolts: **grain, small bumps and a slightly different tone on every part; nothing is one plain colour.** And **clean or
+dirty is chosen, not automatic**: indoor and imperial things are clean but rich; dirt has a cause you could name (weather, jungle floor, engine, wear).
+- Why small parts looked grey: a bolt covers a few pixels of a sheet meant for metres. So every slot also gets a close-up sheet that repeats every
+  10 to 50 cm (`make_micro.py`, table `MICRO` in `scene.py` and `Micros` in `ImperialArtCommandlet.cpp`): cast for steel and bronze, brushed for gold, paint
+  for plate, weave for cloth, leather for leather. It only leans bumps, shine and tone, and fades by itself far away.
+- Suits have one painted sheet each, so their material reads what a spot is made of off the paint and adds threads, cast metal or paint grain in real
+  size (`SuitArtCommandlet.cpp`, "SuitCloseUp"; the same for preview pictures: `close_up.py`).
+- Bolts (`Kit.bolt`) sit on a washer with grease round the foot, each turned and toned differently. Bare worn edges show grain too.
+- Cloth: even deep dye, threads about 1.7 mm, folded hem with a row of stitches, gold bands of thread (`IS_ClothGold`), a soft shine at a slant. No soot
+  or bleaching in the sheet. Suits: `clean_cloth.py` took the soil off the crimson and sewed the trims on; only the damaged sheets are dirty.
+- Rooms are kept clean: a kit with `fine` above 1 marks its faces as indoors, and the material shows only 30 % of the runs, rust and grime there.
 
 ## Sizes that must stay the same
 Door 1.7 x 2.35 m. Corridor 3 m wide, 3.1 m high. Rail 1.05 m. Desk 1.1 m. Rivets every 25 to 40 cm on a hull, 3 to 5 cm

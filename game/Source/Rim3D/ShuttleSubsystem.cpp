@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialParameterCollection.h"
 #include "Materials/MaterialParameterCollectionInstance.h"
@@ -226,6 +227,26 @@ void UShuttleSubsystem::ReadCrafts(const FJsonObject& Shuttle)
 		Out.RampShut = Ramp->GetNumberField(TEXT("shut"));
 		Out.RampOpen = Ramp->GetNumberField(TEXT("open"));
 		Out.LegUp = Ship->GetNumberField(TEXT("legUp"));
+		const TSharedPtr<FJsonObject>* Wrecks = nullptr;
+		const TArray<TSharedPtr<FJsonValue>>* Lying = nullptr;
+		if (Ship->TryGetObjectField(TEXT("wreck"), Wrecks) && (*Wrecks)->TryGetArrayField(Fit, Lying))
+		{
+			for (const TSharedPtr<FJsonValue>& Value : *Lying)
+			{
+				TOptional<colony::ShipFrame>& Place = Out.Wreck.AddDefaulted_GetRef();
+				const TArray<TSharedPtr<FJsonValue>>* Numbers = nullptr;
+				if (Value->TryGetArray(Numbers) && Numbers->Num() == 12)
+				{
+					colony::ShipFrame Frame;
+					Frame.at = ShipDraw::Point(*Numbers);
+					for (int32 I = 0; I < 9; ++I)
+					{
+						Frame.turn[I / 3][I % 3] = (*Numbers)[3 + I]->AsNumber();
+					}
+					Place = Frame;
+				}
+			}
+		}
 		for (const TSharedPtr<FJsonValue>& Value : Ship->GetArrayField(TEXT("fire")))
 		{
 			const TSharedPtr<FJsonObject> Item = Value->AsObject();
@@ -292,10 +313,10 @@ void UShuttleSubsystem::PoseCraft(FShuttle& S, bool bHideRoof)
 	}
 	const FShuttlePose& Pose = S.Pose;
 	const float Burning = Pose.Lift > 0.05f ? 1.0f : 0.0f;
-	// The nose gun looks round while the shuttle stands, and forward in flight.
-	const float Look = Pose.Door * (1.0f - Burning);
-	const double GunYaw = 38.0 * Look * FMath::Sin(S.HoverSeconds * 0.31f + S.FlickerSeed);
-	const double GunPitch = 6.0 * Look * FMath::Sin(S.HoverSeconds * 0.47f + S.FlickerSeed * 2.0f);
+	// The nose gun points where the sim aims it. With no target it looks round while the shuttle stands, and forward in flight.
+	const float Look = S.bGunBusy ? 0.0f : Pose.Door * (1.0f - Burning);
+	const double GunYaw = S.GunYaw + 38.0 * Look * FMath::Sin(S.HoverSeconds * 0.31f + S.FlickerSeed);
+	const double GunPitch = S.GunPitch + 6.0 * Look * FMath::Sin(S.HoverSeconds * 0.47f + S.FlickerSeed * 2.0f);
 	for (int32 I = 0; I < S.Pieces.Num() && I < Craft->Parts.Num(); ++I)
 	{
 		const FCraftPart& Part = Craft->Parts[I];
@@ -337,7 +358,7 @@ void UShuttleSubsystem::PoseCraft(FShuttle& S, bool bHideRoof)
 		else if (Part.Moves == TEXT("chinPitch"))
 		{
 			TurnZ = GunYaw;
-			TurnX = GunPitch;
+			TurnX = -GunPitch;  // the models face -y: turned back about x is up
 		}
 		S.PiecePlaces[I] = ShipDraw::Place(ShuttleFrame(At, TurnX, TurnZ, Part.bMirror));
 		S.Pieces[I]->SetRelativeTransform(S.PiecePlaces[I]);
@@ -346,6 +367,52 @@ void UShuttleSubsystem::PoseCraft(FShuttle& S, bool bHideRoof)
 	{
 		S.HoldLight->SetIntensity(9.0f * Pose.Door);
 	}
+}
+
+/** Shot down: every piece goes where it came to lie, the paint burns off and the lamps go out. It stays so. */
+void UShuttleSubsystem::BurnCraft(FShuttle& S, const FCraft& Craft)
+{
+	S.bBurnt = true;
+	for (int32 I = 0; I < S.Pieces.Num(); ++I)
+	{
+		UStaticMeshComponent* const Piece = S.Pieces[I];
+		if (!Piece)
+		{
+			continue;
+		}
+		if (!Craft.Wreck.IsValidIndex(I) || !Craft.Wreck[I].IsSet())
+		{
+			Piece->SetVisibility(false);
+			continue;
+		}
+		S.PiecePlaces[I] = ShipDraw::Place(Craft.Wreck[I].GetValue());
+		Piece->SetRelativeTransform(S.PiecePlaces[I]);
+		Piece->SetVisibility(true);
+		for (int32 Slot = 0; Slot < Piece->GetNumMaterials(); ++Slot)
+		{
+			if (UMaterialInstanceDynamic* const Burnt = Piece->CreateDynamicMaterialInstance(Slot))
+			{
+				Burnt->SetScalarParameterValue(TEXT("Burnt"), 1.0f);
+				Burnt->SetScalarParameterValue(TEXT("Strength"), 0.0f);  // the lamps' own material
+			}
+		}
+	}
+	if (S.HoldLight)
+	{
+		S.HoldLight->SetIntensity(0.0f);
+	}
+}
+
+bool UShuttleSubsystem::IsWreck(uint32 Id) const
+{
+	const FShuttle* const S = Shuttles.Find(Id);
+	return S && S->bBurnt;
+}
+
+float UShuttleSubsystem::GetGunYaw(uint32 Id) const
+{
+	const FShuttle* const S = Shuttles.Find(Id);
+	return S ? S->GunYaw : 0.0f;
 }
 
 void UShuttleSubsystem::DrawCraftFire(float RealTime)
@@ -846,12 +913,40 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 	{
 		// A shuttle first seen already down (a loaded game) does not play its landing again.
 		S.LandedSeconds = S.Phase < 0 && View.phase == 1 ? 1000.0f : 0.0f;
+		if (View.phase == 3)
+		{
+			S.HitPose = S.Phase < 0 ? PoseAt(0, 0.6f, 0.0f, 0.0f) : S.Pose;
+		}
 		S.Phase = View.phase;
 	}
 	S.LandedSeconds += GameDelta;
 	S.HoverSeconds += GameDelta;
-	S.Pose = PoseAt(S.Phase, Progress, S.LandedSeconds, S.HoverSeconds);
-	if (!S.Pieces.IsEmpty() && S.Phase != 2)
+	S.GunYaw = View.gunYaw;
+	S.GunPitch = View.gunPitch;
+	S.bGunBusy = View.gunBusy;
+	if (S.Phase == 3)
+	{
+		// Shot down: it falls from where it was hit, rolling over to one side, one engine still coughing.
+		const float P = FMath::Clamp(Progress, 0.0f, 1.0f);
+		const float Side = S.FlickerSeed - FMath::Floor(S.FlickerSeed) < 0.35f ? -1.0f : 1.0f;
+		S.Pose = S.HitPose;
+		S.Pose.BackM = S.HitPose.BackM * (1.0f - P);
+		S.Pose.UpM = S.HitPose.UpM * (1.0f - P * P);
+		S.Pose.PitchDeg = FMath::Lerp(S.HitPose.PitchDeg, -9.0f, ShuttleSmooth(P * 1.4f));
+		S.Pose.RollDeg = FMath::Lerp(S.HitPose.RollDeg, 17.0f * Side, ShuttleSmooth(P)) + 5.0f * (1.0f - P) * FMath::Sin(S.HoverSeconds * 5.3f);
+		S.Pose.Lift = 0.0f;
+		S.Pose.Rear = FMath::Sin(S.HoverSeconds * 19.0f) * FMath::Sin(S.HoverSeconds * 7.0f) > 0.1f ? 0.7f : 0.1f;
+	}
+	else if (S.Phase == 4)
+	{
+		S.Pose = FShuttlePose();  // still, on the ground: BurnCraft lays the pieces out
+		S.Pose.Gear = 0.0f;
+	}
+	else
+	{
+		S.Pose = PoseAt(S.Phase, Progress, S.LandedSeconds, S.HoverSeconds);
+	}
+	if (!S.Pieces.IsEmpty() && S.Phase < 2)
 	{
 		// A ramp comes down before the wheels touch: the first troops are off it as it lands.
 		S.Pose.Door = S.Phase == 1 ? 1.0f : ShuttleSpan(Progress, 0.86f, 0.13f);
@@ -868,7 +963,14 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 	// The moving parts.
 	UTerrainSubsystem* Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
 	const bool bHideRoof = S.Phase == 1 && Terrain && !Terrain->AreRoofsShown();
-	PoseCraft(S, bHideRoof);
+	if (S.Phase != 4)
+	{
+		PoseCraft(S, bHideRoof);
+	}
+	else if (const FCraft* const Craft = Crafts.Find(S.Craft); Craft && !S.bBurnt)
+	{
+		BurnCraft(S, *Craft);
+	}
 	for (FPart& Part : S.Parts)
 	{
 		if (!Part.Pivot)

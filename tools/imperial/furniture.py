@@ -6,7 +6,7 @@ standing on z = 0, facing -y. Screens take their picture from the shared sheet o
 import math
 
 import ornaments as orn
-from islib import R, S, T, basis
+from islib import TILE, R, S, T, basis
 from make_screens import CELLS, place
 from mathutils import Vector
 
@@ -141,7 +141,16 @@ def loft(k, rows, mat, tone=None, close=False, caps=False):
     F = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rows) - 1) for i in range(m)]
     if caps:
         F += [tuple(range(n))[::-1], tuple((len(rows) - 1) * n + i for i in range(n))]
-    k.add(V, F, mat, tone, None, True)
+    # the sheet runs on over the whole skin, so its weave or grain has no jumps from face to face: measured along the middle row and edge
+    s, a, b = k.fine / TILE.get(mat, 6.0), [0.0], [0.0]
+    mid = rows[len(rows) // 2]
+    for i in range(m):
+        a.append(a[-1] + (Vector(mid[(i + 1) % n]) - Vector(mid[i])).length * s)
+    for q, r in zip(rows, rows[1:]):
+        b.append(b[-1] + max((Vector(q[i]) - Vector(r[i])).length for i in (0, n // 2, n - 1)) * s)
+    ou, ov = k.own.random(), k.own.random()
+    uvs = [[(ou + a[i], ov + b[j]), (ou + a[i + 1], ov + b[j]), (ou + a[i + 1], ov + b[j + 1]), (ou + a[i], ov + b[j + 1])] for j in range(len(rows) - 1) for i in range(m)]
+    k.add(V, F, mat, tone, None, True, uvs=uvs + [None] * (len(F) - len(uvs)))
 
 
 def pad(k, at, u0, u1, v0, v1, mat, puff=.045, nu=6, nv=12, tone=None, seam=.006):
@@ -678,11 +687,11 @@ def column(k, h=3.5, face=0.0):
 def cloth_panel(k, w=1.0, h=2.2, star=True):
     """Crimson cloth stretched between two metal rails, the star woven in; hung from y = 0 down to -h, on z = 0. Not a flag: it takes
     the echo out of steel rooms."""
-    nx, ny, ph = 18, 26, k.rng.uniform(0, 6)
+    nx, ny, ph = 34, 26, k.rng.uniform(0, 6)
 
     def at(u, v, o=0.0):
         a = math.sin(math.pi * v)
-        z = .050 - .012 * math.sin(math.pi * u) * a + a * (.0040 * math.sin(u * 19 + ph + 2 * v) + .0028 * math.sin(u * 37 + v * 5 + ph))
+        z = .050 - .012 * math.sin(math.pi * u) * a + a * (.0040 * math.sin(u * 19 + ph + 2 * v) + .0028 * math.sin(u * 37 + v * 5 + ph) + .0011 * math.sin(u * 71 - v * 9 + ph))
         return Vector(((u - .5) * w * (1 - .030 * a), -.05 - v * (h - .10), z + o))
 
     def sheet(u0, u1, v0, v1, mat, o, tone):
@@ -691,9 +700,30 @@ def cloth_panel(k, w=1.0, h=2.2, star=True):
 
     sheet(0, 1, 0, 1, "IS_Cloth", 0, .5)
     for u in (.07, .905):
-        sheet(u, u + .025, 0, 1, "IS_Gold", .0025, .42)
+        sheet(u, u + .025, 0, 1, "IS_ClothGold", .0025, .5)
     for v in (.80, .825, .85):
-        sheet(.12, .88, v, v + .010, "IS_Gold", .0025, .42)
+        sheet(.12, .88, v, v + .010, "IS_ClothGold", .0025, .5)
+    e, was = .022 / w, k.rng.getstate()
+    for u in (0, 1 - e):                                                                # the edges folded over ...
+        sheet(u, u + e, 0, 1, "IS_Cloth", .0016, .44)
+
+    def seam(u, mat, tone, off=.0022):
+        """... and sewn: one short raised thread after the other, each a little out of line."""
+        n, V, F = round((h - .1) / .0085), [], []
+        for i in range(n):
+            a, b = (i + .14) / n, (i + .86) / n
+            du = k.rng.uniform(-.0003, .0003) / w
+            t = .0009 / w
+            m, j = (a + b) / 2, len(V)
+            V += [at(u + du, a, off - .001), at(u + du + t, m, off - .0004), at(u + du, b, off - .001), at(u + du - t, m, off - .0004), at(u + du, m, off + .0012)]
+            F += [(j + q, j + (q + 1) % 4, j + 4) for q in range(4)]
+        k.add(V, F, mat, tone, None, True)
+    for u in (e * .82, 1 - e * .82):
+        seam(u, "IS_Cloth", .72)
+    for u in (.07, .905):                                                               # the gold bands are sewn on along both edges
+        seam(u + .0025, "IS_ClothGold", .78, .0034)
+        seam(u + .0225, "IS_ClothGold", .78, .0034)
+    k.rng.setstate(was)
     for y in (0, -h):                                                                   # the rails, with clamps and brackets to the wall
         k.box((0, y, .045), (w + .12, .10, .055), "IS_Dark", .012)
         k.box((0, y, .076), (w + .10, .034, .010), "IS_Bronze", .004)

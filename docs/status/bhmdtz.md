@@ -22,3 +22,9 @@ Built in the cloud by Claude; design in `docs/design/imperial-ship.md`, style fo
   (same names, fresh checksums), ship kit packed again, ready pieces for other places in `bhmdtz/emblem/`. Not seen in Unreal: the Nanite pieces grew by
   up to 115,000 triangles a room, the far ship did not.
 - `ShipPart` in ShipGuns.h is now `ShipHullPart` (it clashed with the enum in Ship.h in Unreal's joined files; same name as on mks6fz-empire).
+- **Real material on every small part, clean cloth (2026-12-23, sneed: "these lugs are clearly just simple grey", cloth "can and should be clean ... with great
+  detail"):** close-up sheets over every ship and suit material, new bolts, sewn banners, clean crimson on the suits; rules in `imperial-style.md`, "Close up".
+  Kit packed again (rooms and `tex/`), `v4wpke/` has a new folder `micro/`, new sums: **copy both packs to the PC again.** Weapons and the Warden get the same
+  through `M_GunPBR` (branch g39irc). Not compiled or seen in Unreal; the suit material now reads 10 pictures instead of 7.
+- **Sashes (2026-12-23):** waist and shoulder sashes of guard, gunner and breaker had blocks and teeth; now even dye and soft shading (`smooth_sash.py`). Three torsos and
+  their skinned suits changed in `v4wpke/`, sums rewritten.

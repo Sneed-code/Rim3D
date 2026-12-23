@@ -1,7 +1,7 @@
 """Preview pictures of the Concord's shuttle.
 
     python3 tools/imperial/shuttle_scene.py <sheets> <out.jpg> [--fit Lander|Envoy|Cargo] [--view quarter|...] [--ramp 1] [--hover 1] [--gear 1] [--up 0]
-        [--w 1200] [--spp 16] [--clay] [--only Piece] [--site <folder of get_site.py>] [--suits <v4wpke models/concord>] [--fire]
+        [--w 1200] [--spp 16] [--clay] [--only Piece] [--site <folder of get_site.py>] [--suits <v4wpke models/concord>] [--fire] [--wreck]
 """
 import argparse
 import math
@@ -21,7 +21,7 @@ imp.LIT["IS_Lit"] = ((1.0, .60, .27), 4.0)
 VIEWS = {  # eye, target, lens angle across
     "quarter": ((11.5, -14.5, 2.1), (0, -.4, 2.15), 52), "person": ((6.2, -11.0, 1.65), (.2, -3.4, 2.25), 62), "side": ((19, -.2, 2.2), (0, -.2, 2.3), 48), "rear": ((9.0, 14.5, 2.0), (0, 1.5, 2.0), 55),
     "ramp": ((1.9, 11.2, 1.7), (0, 2.5, 1.95), 55), "top": ((10, -10, 13), (0, 0, 2), 50), "front": ((0, -15, 1.7), (0, 0, 2.4), 40), "glass": ((3.6, -8.6, 2.5), (.2, -4.7, 2.9), 48), "cabin": ((.55, 4.6, 2.55), (-.1, -2.0, 1.95), 78),
-    "cockpit": ((0, -2.75, 2.75), (0, -6, 2.05), 84), "pod": ((8.3, -.6, 1.75), (3.1, 2.5, 2.7), 46), "air": ((13.5, -17, 1.7), (0, 0, 6.6), 52), "under": ((6, -8, .5), (0, -1, 1.6), 60), "hullside": ((5.2, -3.9, 1.75), (2.0, -1.2, 2.35), 58)}
+    "cockpit": ((0, -2.75, 2.75), (0, -6, 2.05), 84), "pod": ((8.3, -.6, 1.75), (3.1, 2.5, 2.7), 46), "wreck": ((-10.5, -12.5, 2.3), (-.4, -.6, 1.3), 60), "wreck2": ((-7.6, 1.2, 1.7), (-3.0, 4.6, .8), 50), "air": ((13.5, -17, 1.7), (0, 0, 6.6), 52), "under": ((6, -8, .5), (0, -1, 1.6), 60), "hullside": ((5.2, -3.9, 1.75), (2.0, -1.2, 2.35), 58)}
 
 
 def mats(tex):
@@ -104,6 +104,12 @@ def craft(at, fit, **pose):
         imp.put(piece(n)[0], at @ m, "CS_" + n)
 
 
+def wrecked(fit):
+    for n, m in shuttle.wreck(fit):
+        if m:
+            imp.put(piece(n)[0], m, "CS_" + n)
+
+
 def lamps(at, watts=26):
     """The cabin's and cockpit's own lamps."""
     for p, w, s, col in [((x, shuttle.FRONT + .75 + i * 1.32, shuttle.CEIL - .07), watts, (.1, .7), (1, .78, .52)) for x in (-1.12, 1.12) for i in (0, 1, 2, 3, 4)] + [((0, .8, 1.75), 5, (1.2, 3.6), (1, .80, .56)), ((0, -5.0, 2.55), 9, (1.4, .2), (.45, .75, 1)), ((0, -3.6, 3.75), 10, (.5, .3), (1, .75, .5))]:
@@ -125,6 +131,7 @@ def main():
     a.add_argument("--spp", type=int, default=16)
     for n, v in (("ramp", 1), ("hover", 1), ("gear", 1), ("up", 0)):
         a.add_argument("--" + n, type=float, default=v)
+    a.add_argument("--wreck", action="store_true", help="shot down and burnt out")
     a.add_argument("--fire", action="store_true")
     a.add_argument("--clay", action="store_true")
     a.add_argument("--only")
@@ -137,6 +144,9 @@ def main():
     at = T(0, 0, a.up)
     if a.only:
         imp.put(piece(a.only)[0], T())
+    elif a.wreck:
+        imp.BURNT = True
+        wrecked(a.fit)
     else:
         craft(at, a.fit, ramp=a.ramp, hover=a.hover, gear=a.gear)
         lamps(at)

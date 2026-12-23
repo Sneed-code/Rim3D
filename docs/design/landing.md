@@ -4,7 +4,7 @@ sneed (2026-11-17): shuttles (and caravans, traders and visitors) have a zone th
 come down at a clear random spot, flattening small plants such as grass and bushes; only hard things stop them.
 
 Code: `ColonySim/Landing.h`, `Private/Landing.cpp` (`LandingSystem`). Tests: `Tests/LandingTests.cpp`. Data:
-`Rules/LandingRules`, Things `Shuttle_VTOL`. Save section `landing` 1. All numbers are ours (RimWorld's shuttle is a
+`Rules/LandingRules`, Things `Shuttle_VTOL`. Save section `landing` 3. All numbers are ours (RimWorld's shuttle is a
 different, smaller thing).
 
 ## The shuttle

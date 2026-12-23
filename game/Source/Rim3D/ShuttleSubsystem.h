@@ -83,6 +83,10 @@ public:
 	bool HasArt() const { return bHasArt; }
 	/** How many pieces of a faction's craft are drawn (0: it stands in as boxes, or is the common shuttle), and how many are missing. */
 	int32 GetCraftPieces(uint32 Id, int32& OutMissing) const;
+	/** Whether it is drawn as a burnt-out wreck. */
+	bool IsWreck(uint32 Id) const;
+	/** Where its nose gun points now (degrees to port), for a craft that has one. */
+	float GetGunYaw(uint32 Id) const;
 	int32 GetFlamesDrawn() const { return FlamesDrawn; }
 	int32 GetDustDrawn() const { return Dust.Num(); }
 	/** The strongest grass push written this frame (0 to 1). */
@@ -123,6 +127,7 @@ private:
 		FString Folder;
 		TArray<FCraftPart> Parts;
 		TArray<FCraftFire> Fires;
+		TArray<TOptional<colony::ShipFrame>> Wreck;  // where every part lies once it is shot down; unset: gone
 		double RampShut = 60.0;
 		double RampOpen = -20.0;
 		double LegUp = 0.6;
@@ -143,6 +148,11 @@ private:
 		float HoverSeconds = 0.0f;
 		float FlickerSeed = 0.0f;
 		FShuttlePose Pose;
+		FShuttlePose HitPose;     // as it flew when it was shot down
+		float GunYaw = 0.0f;      // the nose gun (Snapshot), degrees
+		float GunPitch = 0.0f;
+		bool bGunBusy = false;
+		bool bBurnt = false;      // it lies there as a wreck
 		bool bSeen = false;
 	};
 
@@ -191,6 +201,7 @@ private:
 	void ReadCrafts(const FJsonObject& Shuttle);
 	bool MakeCraft(FShuttle& S);
 	void PoseCraft(FShuttle& S, bool bHideRoof);
+	void BurnCraft(FShuttle& S, const FCraft& Craft);
 	void DrawCraftFire(float RealTime);
 	void EmitDust(const FShuttle& S, const USimSubsystem& Bridge, float GameDelta, float Strength);
 	void DrawEffects(float GameDelta, float RealTime);

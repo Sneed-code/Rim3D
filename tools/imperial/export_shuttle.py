@@ -50,6 +50,8 @@ def main():
     fire = [dict(on=n, at=[0, 2.2, 0], radius=.475) for n in ("PodPort", "PodStarboard")]
     fire += [dict(on="", at=p((q[0], q[1], q[2] - .14)), radius=.30) for q in S.LIFTS]
     doc = dict(models=models, still=["CS_" + n for n in S.SHARED], fits={k: ["CS_" + n for n in v] for k, v in S.FIT.items()}, parts=parts, armed={"Lander": chin},
+               # one frame a piece in the order still, fits, parts, armed: x, y, z, then the turn row by row; null: gone
+               wreck={k: [w and [round(w[r][3], 3) for r in range(3)] + [round(w[r][c], 4) for r in range(3) for c in range(3)] for _, w in S.wreck(k)] for k in S.FIT},
                ramp=dict(shut=round(S.SHUT, 2), open=round(-S.OPEN, 2)), legUp=.6, fire=fire)
     path = os.path.join(HERE, "..", "..", "data", "ships", "concord_shuttle.json")
     with open(path, "w", newline="\n") as f:

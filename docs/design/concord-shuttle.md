@@ -45,3 +45,17 @@ walked while it stands: in the air they are shut, and whoever is still inside at
 - In the game: art step `concord-shuttle-art`, then `UShuttleSubsystem` poses ramp, engines, steering slats, legs and the nose gun from
   the same flight as every shuttle. The fire is the ships' simulated fire. Its roof hides with the other roofs.
 - Smoke `landers`; Debug scene "Concord landers".
+
+## Gun and wreck
+
+- **Nose gun.** `shuttle.guns` in the shuttle's def names a `Ships` def (`ConcordLander`), and `LandingSystem::stepGuns` runs it with the
+  ships' own rules (`ShipBattery`, `ShipGuns.h`): turning, warm-up, burst, cooldown and range are those of RimWorld's autocannon turret.
+  It shoots only while it stands on the ground and brought fighters (`squad`), at enemies it can see; envoys and traders carry none.
+  Its state is saved (section `landing` 3). The rocket boxes stay quiet: their blast would hit its own troops.
+- **Wreck.** A def with `shuttle.wreck` leaves that building behind. Hit in the air it falls for `crashSteps` (phase Crashing), hit on
+  the ground it goes up at once; both end in `shuttle.crashBlast`, a few fires, and `Wreck_ConcordShuttle` on the same cells (phase
+  Wreck), which gives part of its steel, plasteel and components back when taken apart. If somebody built there meanwhile, nothing stays.
+  Anyone still aboard is lost. The common shuttle names no wreck and is gone as before.
+- **Looks.** `wreck()` in `tools/imperial/shuttle.py` says where every piece comes to lie; the export writes it to
+  `data/ships/concord_shuttle.json` and `UShuttleSubsystem::BurnCraft` lays them out. The burnt paint is the scalar `Burnt` in the
+  ships' surface material, so it needs no textures of its own. Preview: `shuttle_scene.py ... --wreck --view wreck`.
