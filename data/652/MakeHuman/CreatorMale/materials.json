@@ -1,0 +1,380 @@
+{
+ "MH00_CatClaw": {
+  "blender": "CatClaw",
+  "tint": [
+   0.88,
+   0.84,
+   0.76
+  ]
+ },
+ "MH01_CatFur": {
+  "blender": "CatFur",
+  "tint": [
+   1.0,
+   1.0,
+   1.0
+  ],
+  "color": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\fur.png",
+  "normal": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\fur_normal.png"
+ },
+ "MH02_CatEarInner": {
+  "blender": "CatEarInner",
+  "tint": [
+   0.85,
+   0.6,
+   0.55
+  ]
+ },
+ "MH03_Horn": {
+  "blender": "Horn",
+  "tint": [
+   0.06,
+   0.045,
+   0.04
+  ]
+ },
+ "MH04_Human_body": {
+  "blender": "Human.body",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\skins\\young_caucasian_male\\young_lightskinned_male_diffuse.png",
+  "skin": true,
+  "normal": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\skin_normal.png",
+  "pigment": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\pigment.png",
+  "wrinkles": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\wrinkles.png"
+ },
+ "MH05_Human_afro01": {
+  "blender": "Human.afro01",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\afro01\\afro_diffuse.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH06_Human_cortu_short_messy_hair": {
+  "blender": "Human.cortu_short_messy_hair",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\cortu_short_messy_hair\\short_messy_diff.png",
+  "normal": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\cortu_short_messy_hair\\short_messy_objnorm.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH07_Human_eyebrow002": {
+  "blender": "Human.eyebrow002",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\eyebrows\\eyebrow002\\eyebrow002.png",
+  "alpha": true,
+  "tint": [
+   0.1,
+   0.08,
+   0.06
+  ]
+ },
+ "MH08_Human_eyelashes01": {
+  "blender": "Human.eyelashes01",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\eyelashes\\eyelashes01\\eyelashes01.png",
+  "alpha": true
+ },
+ "MH09_Human_high_poly": {
+  "blender": "Human.high-poly",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\eyes\\materials\\brown_eye.png",
+  "alpha": true
+ },
+ "MH10_Human_long01": {
+  "blender": "Human.long01",
+  "color": "C:\\Dev\\Rim3D-pr652\\game/Saved/MakeHuman/CreatorMale\\long01_diffuse_ends.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH11_Human_ponytail01": {
+  "blender": "Human.ponytail01",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\ponytail01\\ponytail01_diffuse.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH12_Human_short02": {
+  "blender": "Human.short02",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\short02\\short02_diffuse.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH13_Human_short04": {
+  "blender": "Human.short04",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\hair\\short04\\short04_diffuse.png",
+  "alpha": true,
+  "tint": [
+   0.06,
+   0.045,
+   0.035
+  ]
+ },
+ "MH14_Human_teeth_base": {
+  "blender": "Human.teeth_base",
+  "color": "C:\\Users\\thill\\AppData\\Roaming\\Blender Foundation\\Blender\\5.2\\extensions\\.user\\user_default\\mpfb\\data\\teeth\\teeth_base\\teeth.png"
+ },
+ "MH15_Jewel_Collar": {
+  "blender": "Jewel_Collar",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH16_Jewel_CuffL": {
+  "blender": "Jewel_CuffL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH17_Jewel_CuffR": {
+  "blender": "Jewel_CuffR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH18_Jewel_EarDangleL": {
+  "blender": "Jewel_EarDangleL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH19_Jewel_EarDangleR": {
+  "blender": "Jewel_EarDangleR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH20_Jewel_EarringL": {
+  "blender": "Jewel_EarringL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH21_Jewel_EarringR": {
+  "blender": "Jewel_EarringR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH22_Jewel_EarStudL": {
+  "blender": "Jewel_EarStudL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH23_Jewel_EarStudR": {
+  "blender": "Jewel_EarStudR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH24_Jewel_Genital": {
+  "blender": "Jewel_Genital",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH25_Jewel_HelixL": {
+  "blender": "Jewel_HelixL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH26_Jewel_HelixR": {
+  "blender": "Jewel_HelixR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH27_Jewel_IndustrialL": {
+  "blender": "Jewel_IndustrialL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH28_Jewel_IndustrialR": {
+  "blender": "Jewel_IndustrialR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH29_Jewel_Navel": {
+  "blender": "Jewel_Navel",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH30_Jewel_NavelDangle": {
+  "blender": "Jewel_NavelDangle",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH31_Jewel_NavelGem": {
+  "blender": "Jewel_NavelGem",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH32_Jewel_Necklace": {
+  "blender": "Jewel_Necklace",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH33_Jewel_NippleL": {
+  "blender": "Jewel_NippleL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH34_Jewel_NippleR": {
+  "blender": "Jewel_NippleR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH35_Jewel_NoseRing": {
+  "blender": "Jewel_NoseRing",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH36_Jewel_Ring": {
+  "blender": "Jewel_Ring",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH37_Jewel_ShackleL": {
+  "blender": "Jewel_ShackleL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH38_Jewel_ShackleR": {
+  "blender": "Jewel_ShackleR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH39_Jewel_TragusL": {
+  "blender": "Jewel_TragusL",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH40_Jewel_TragusR": {
+  "blender": "Jewel_TragusR",
+  "tint": [
+   0.8,
+   0.7,
+   0.45
+  ],
+  "metal": true
+ },
+ "MH41_PubicHair": {
+  "blender": "PubicHair",
+  "tint": [
+   0.05,
+   0.04,
+   0.03
+  ],
+  "pubic": true
+ },
+ "MH42_Tusk": {
+  "blender": "Tusk",
+  "tint": [
+   0.78,
+   0.72,
+   0.58
+  ]
+ }
+}
