@@ -1,0 +1,453 @@
+#include "ColonySim/BodyLife.h"
+
+#include "ColonySim/Events.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Temperature.h"
+#include "ColonySim/Weather.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace colony {
+
+namespace {
+
+constexpr float kLifePi = 3.14159265f;
+constexpr float kLifeDeg = 180.0f / kLifePi;
+
+float lifeClamp01(float v) { return std::clamp(v, 0.0f, 1.0f); }
+float lifeEase(float v) {
+    const float t = lifeClamp01(v);
+    return t * t * (3.0f - 2.0f * t);
+}
+// The share of the way to go in `seconds` with this time constant, the same at any frame rate.
+float lifeFollow(float seconds, float constant) { return 1.0f - std::exp(-seconds / std::max(constant, 0.01f)); }
+float lifeWrapDeg(float d) {
+    d = std::fmod(d + 180.0f, 360.0f);
+    return d < 0.0f ? d + 180.0f : d - 180.0f;
+}
+
+// A critically damped spring, exact for a target that stands still over the step, with a cap on how fast it turns.
+void lifeSpring(float& at, float& rate, float want, float omega, float rateMax, float seconds) {
+    const float off = at - want;
+    const float decay = std::exp(-omega * seconds);
+    const float b = rate + omega * off;
+    float next = want + (off + b * seconds) * decay;
+    float nextRate = (rate - omega * b * seconds) * decay;
+    const float most = rateMax * seconds;
+    if (std::fabs(next - at) > most) {
+        next = at + std::copysign(most, next - at);
+        nextRate = std::copysign(rateMax, next - at);
+    }
+    at = next;
+    rate = nextRate;
+}
+
+const BodyLifeBody* lifeBody(const std::vector<BodyLifeBody>& bodies, Entity id) {
+    for (const BodyLifeBody& b : bodies) {
+        if (b.id == id) return &b;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+const char* lookWhyName(LookWhy why) {
+    static constexpr const char* kNames[] = {"ahead", "view", "bang", "threat", "talk", "suspect", "body", "passer", "glance"};
+    static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(LookWhy::Count));
+    return why < LookWhy::Count ? kNames[static_cast<size_t>(why)] : "?";
+}
+
+BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
+    BodyLifeRules r;
+    const Def* def = defs.find("Rules", "BodyLife");
+    if (def == nullptr) return r;
+    const auto num = [&](const char* key, float& value) { value = static_cast<float>(def->number(key, value)); };
+    num("look.yawMax", r.headYawMax);
+    num("look.upMax", r.headUpMax);
+    num("look.downMax", r.headDownMax);
+    num("look.loseBehind", r.loseBehind);
+    num("look.spring", r.headSpring);
+    num("look.bangSpring", r.bangSpring);
+    num("look.rateMax", r.headRateMax);
+    num("look.thinkEvery", r.thinkEvery);
+    num("look.passerM", r.passerM);
+    num("look.passerBigM", r.passerBigM);
+    num("look.passerAgain", r.passerAgain);
+    num("look.bodyM", r.bodyM);
+    num("look.threatM", r.threatM);
+    num("look.talkAway", r.talkAway);
+    r.glanceStandMin = static_cast<float>(def->numberAt("look.glanceStanding", 0, r.glanceStandMin));
+    r.glanceStandMax = static_cast<float>(def->numberAt("look.glanceStanding", 1, r.glanceStandMax));
+    r.glanceWalkMin = static_cast<float>(def->numberAt("look.glanceWalking", 0, r.glanceWalkMin));
+    r.glanceWalkMax = static_cast<float>(def->numberAt("look.glanceWalking", 1, r.glanceWalkMax));
+    num("bang.shotReachM", r.shotReachM);
+    num("bang.blastReachM", r.blastReachM);
+    num("bang.blastReachPerM", r.blastReachPerM);
+    num("bang.crashReachM", r.crashReachM);
+    num("bang.duck", r.duckDegrees);
+    num("bang.duckHead", r.duckHead);
+    num("bang.duckShoulders", r.duckShoulders);
+    num("bang.fighter", r.duckFighter);
+    num("bang.mine", r.duckMine);
+    num("bang.nerveLoss", r.nerveLoss);
+    num("bang.nerveSeconds", r.nerveSeconds);
+    num("breath.up", r.effortUp);
+    num("breath.down", r.effortDown);
+    num("breath.rest", r.breathRest);
+    num("breath.hard", r.breathHard);
+    num("breath.degrees", r.breathDegrees);
+    num("breath.shoulders", r.breathShoulders);
+    num("breath.stoop", r.spentStoop);
+    num("lean.slopeUp", r.slopeUp);
+    num("lean.slopeDown", r.slopeDown);
+    num("lean.slopeMost", r.slopeMost);
+    num("lean.windFrom", r.windFrom);
+    num("lean.windDegrees", r.windDegrees);
+    num("lean.windMost", r.windMost);
+    num("lean.loadFrom", r.loadFrom);
+    num("lean.loadDegrees", r.loadDegrees);
+    num("lean.seconds", r.leanSeconds);
+    num("lean.aiming", r.aimShare);
+    num("cold.shiver", r.shiverDegrees);
+    num("cold.mostAtC", r.shiverAtC);
+    r.thinkEvery = std::max(0.05f, r.thinkEvery);
+    r.headSpring = std::max(0.5f, r.headSpring);
+    r.bangSpring = std::max(0.5f, r.bangSpring);
+    r.nerveSeconds = std::max(0.1f, r.nerveSeconds);
+    r.shiverAtC = std::max(0.1f, r.shiverAtC);
+    return r;
+}
+
+void BodyLife::clear() {
+    states_.clear();
+    bangs_.clear();
+}
+
+void BodyLife::bang(float x, float y, float z, float reachM, float strength, Entity by) {
+    if (reachM > 0.0f && strength > 0.0f && bangs_.size() < 64) {
+        bangs_.push_back(Bang{x, y, z, reachM, strength, by, 0.0f});
+    }
+}
+
+void BodyLife::hear(const Event& event, const Snapshot& snap) {
+    switch (event.type) {
+        case EventType::ShotFired:
+            bang(event.x, event.y, event.z, rules_.shotReachM, 0.7f, event.thing);
+            break;
+        case EventType::Explosion:
+            bang(event.x, event.y, event.z, rules_.blastReachM + rules_.blastReachPerM * event.amount, 1.0f);
+            break;
+        case EventType::LightningStrike:
+            bang(event.x, event.y, event.z, rules_.blastReachM + rules_.blastReachPerM * 2.0f, 1.0f);
+            break;
+        case EventType::BuildingWrecked: {
+            const ThingView* view = snap.find(event.thing);
+            bang(static_cast<float>(event.cell.x) + 0.5f, static_cast<float>(event.cell.y) + 0.5f, view != nullptr ? view->z + 1.0f : event.z, rules_.crashReachM, 0.6f);
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+const BodyLifePose* BodyLife::poseOf(Entity id) const {
+    const auto it = states_.find(id);
+    return it != states_.end() ? &it->second.pose : nullptr;
+}
+
+LookWhy BodyLife::whyOf(Entity id) const {
+    const auto it = states_.find(id);
+    return it != states_.end() ? it->second.why : LookWhy::Ahead;
+}
+
+float BodyLife::effortOf(Entity id) const {
+    const auto it = states_.find(id);
+    return it != states_.end() ? it->second.effort : 0.0f;
+}
+
+float BodyLife::duckOf(Entity id) const {
+    const auto it = states_.find(id);
+    return it != states_.end() ? it->second.duck : 0.0f;
+}
+
+void BodyLife::choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies) {
+    // A bang keeps the head until its time is up; anything stronger than what it looks at now takes it.
+    if (s.why == LookWhy::Bang && s.hold > 0.0f) return;
+    if (s.why == LookWhy::Glance && s.at == kNoEntity && s.hold > 0.0f && view.talkWith != kNoEntity) return;
+    LookWhy best = LookWhy::Count;
+    Entity who = kNoEntity;
+    float nearest = 1e9f;
+    const auto offYaw = [&](float x, float y) { return std::fabs(lifeWrapDeg((std::atan2(y - me.y, x - me.x) - me.yaw) * kLifeDeg)); };
+    const auto offer = [&](LookWhy why, Entity id, float distance) {
+        if (why < best || (why == best && distance < nearest)) {
+            best = why;
+            who = id;
+            nearest = distance;
+        }
+    };
+    const float speed = std::hypot(me.vx, me.vy);
+    for (const BodyLifeBody& other : bodies) {
+        if (other.id == me.id) continue;
+        const float d = std::hypot(other.x - me.x, other.y - me.y);
+        if (d > std::max(rules_.threatM, rules_.passerBigM) || std::fabs(other.z - me.z) > 6.0f) continue;
+        const ThingView* them = snap.find(other.id);
+        if (them == nullptr || them->mount == me.id || view.mount == other.id) continue;
+        if (offYaw(other.x, other.y) > rules_.loseBehind) continue;
+        if (them->faction != view.faction && !them->ally && !them->dead && !them->downed && (them->fighting || them->id == view.fightTarget) && d < rules_.threatM) {
+            offer(LookWhy::Threat, other.id, d);
+            continue;
+        }
+        if (view.talkWith == other.id) {
+            // Nobody stares through a whole talk: now and then the eyes go elsewhere.
+            if (s.hold > 0.0f) {
+                if (s.why == LookWhy::Talk || s.why > LookWhy::Suspect || s.why == LookWhy::Ahead) offer(LookWhy::Talk, other.id, d);
+            } else if (s.why != LookWhy::Talk || s.rng.unit() >= rules_.talkAway) {
+                offer(LookWhy::Talk, other.id, d);
+            } else {
+                s.glanceIn = 0.0f;
+            }
+            continue;
+        }
+        const bool seenLately = std::any_of(s.seen.begin(), s.seen.end(), [&](const Seen& e) { return e.who == other.id; });
+        if (seenLately && (s.at != other.id || s.hold <= 0.0f)) continue;
+        if ((them->dead || them->downed) && them->lifeStage < 0 && d < rules_.bodyM) {
+            offer(LookWhy::Body, other.id, d);
+            continue;
+        }
+        const bool big = them->bodySize > 1.6f || them->mount != kNoEntity || them->riding != 0;
+        const float closing = std::hypot(other.vx - me.vx, other.vy - me.vy);
+        if (!them->dead && !them->downed && closing > 0.6f && d < (big ? rules_.passerBigM : rules_.passerM)) offer(LookWhy::Passer, other.id, d);
+    }
+    if (view.hasSuspect && best > LookWhy::Suspect) {
+        best = LookWhy::Suspect;
+        who = kNoEntity;
+    }
+    const bool letGo = s.hold <= 0.0f;
+    if (best != LookWhy::Count && (letGo || best < s.why || s.why == LookWhy::Ahead)) {
+        s.why = best;
+        s.at = who;
+        s.hold = best == LookWhy::Passer || best == LookWhy::Body ? s.rng.range(1.1f, 2.6f) : s.rng.range(1.5f, 4.5f);
+        if (best == LookWhy::Suspect) {
+            s.px = view.suspectX;
+            s.py = view.suspectY;
+            s.pz = me.z + 1.0f;
+        }
+        if (best == LookWhy::Passer || best == LookWhy::Body) s.seen.push_back(Seen{who, s.hold + rules_.passerAgain * (best == LookWhy::Body ? 2.0f : 1.0f)});
+        return;
+    }
+    if (!letGo) return;
+    s.why = LookWhy::Ahead;
+    s.at = kNoEntity;
+    if (s.glanceIn <= 0.0f) {
+        const bool walking = speed > 0.4f;
+        s.why = LookWhy::Glance;
+        s.gYaw = s.rng.range(12.0f, walking ? 32.0f : 48.0f) * (s.rng.unit() < 0.5 ? -1.0f : 1.0f);
+        s.gPitch = s.rng.range(-9.0f, 7.0f);
+        s.hold = s.rng.range(0.8f, walking ? 1.6f : 2.8f);
+        s.glanceIn = s.hold + (walking ? s.rng.range(rules_.glanceWalkMin, rules_.glanceWalkMax) : s.rng.range(rules_.glanceStandMin, rules_.glanceStandMax));
+    }
+}
+
+void BodyLife::turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds) {
+    float yaw = 0.0f;
+    float pitch = 0.0f;
+    float omega = rules_.headSpring;
+    const auto aimAt = [&](float x, float y, float z) {
+        const float dx = x - me.x;
+        const float dy = y - me.y;
+        const float flat = std::max(0.3f, std::hypot(dx, dy));
+        yaw = lifeWrapDeg((std::atan2(dy, dx) - me.yaw) * kLifeDeg);
+        pitch = std::atan2(z - (me.z + me.eyeM), flat) * kLifeDeg;
+    };
+    if (me.aiming) {
+        s.why = LookWhy::Ahead;  // the head is down on the sights: the animation has it
+        s.hold = 0.0f;
+    } else if (me.hasView) {
+        s.why = LookWhy::View;
+        s.hold = 0.0f;
+        yaw = lifeWrapDeg((me.viewYaw - me.yaw) * kLifeDeg);
+        pitch = me.viewPitch * kLifeDeg;
+        // Looking back past its own shoulder it gives up and faces ahead, easing over the last stretch, so the head never
+        // whips from one side to the other as the view goes round behind it.
+        const float back = lifeEase((std::fabs(yaw) - rules_.loseBehind) / 30.0f);
+        yaw *= 1.0f - back;
+        pitch *= 1.0f - back;
+    } else {
+        switch (s.why) {
+            case LookWhy::Glance:
+                yaw = s.gYaw;
+                pitch = s.gPitch;
+                break;
+            case LookWhy::Bang:
+                omega = rules_.bangSpring;
+                aimAt(s.px, s.py, s.pz);
+                break;
+            case LookWhy::Suspect:
+                aimAt(s.px, s.py, s.pz);
+                break;
+            case LookWhy::Threat:
+            case LookWhy::Talk:
+            case LookWhy::Body:
+            case LookWhy::Passer: {
+                const BodyLifeBody* them = lifeBody(bodies, s.at);
+                if (them == nullptr) {
+                    s.hold = 0.0f;
+                    break;
+                }
+                aimAt(them->x, them->y, them->z + (s.why == LookWhy::Body ? 0.2f : them->eyeM));
+                if (std::fabs(yaw) > rules_.loseBehind + 8.0f) {
+                    s.hold = 0.0f;
+                    yaw = 0.0f;
+                    pitch = 0.0f;
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+    // Soft at the ends, so a target going round doesn't stop the head dead.
+    const float most = rules_.headYawMax;
+    yaw = most * std::tanh(yaw / most * 1.05f);
+    pitch = std::clamp(pitch, -rules_.headDownMax, rules_.headUpMax);
+    lifeSpring(s.pose.headYaw, s.yawRate, yaw * s.on, omega, rules_.headRateMax, seconds);
+    lifeSpring(s.pose.headPitch, s.pitchRate, pitch * s.on, omega, rules_.headRateMax, seconds);
+}
+
+void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds) {
+    if (!(seconds > 0.0f)) return;
+    seconds = std::min(seconds, 0.5f);
+    for (auto it = states_.begin(); it != states_.end();) {
+        it->second.unseen += seconds;
+        it = it->second.unseen > 4.0f ? states_.erase(it) : std::next(it);
+    }
+    const Weather& weather = sim.weather();
+    const WindDirection windTo = weather.windDirection();
+    const float blowX = static_cast<float>(windTo.x);
+    const float blowY = static_cast<float>(windTo.y);
+    const float windMps = 6.0f * static_cast<float>(weather.windStrength());  // 6 m/s at strength 1, as it is drawn (weather.md)
+    for (const BodyLifeBody& me : bodies) {
+        const ThingView* found = snap.find(me.id);
+        if (found == nullptr) continue;
+        const ThingView& view = *found;
+        auto [it, isNew] = states_.try_emplace(me.id);
+        State& s = it->second;
+        if (isNew) {
+            s.rng = Rng(static_cast<uint64_t>(me.id) * 2654435761u + 17u, 77);
+            s.think = s.rng.range(0.0f, rules_.thinkEvery);
+            s.glanceIn = s.rng.range(0.5f, rules_.glanceStandMax);
+            s.breathPhase = s.rng.range(0.0f, 1.0f);
+        }
+        s.unseen = 0.0f;
+        const bool out = me.off || view.dead || view.downed || view.asleep;
+        s.on += ((out ? 0.0f : 1.0f) - s.on) * lifeFollow(seconds, out ? 0.08f : 0.35f);
+        const float speed = std::hypot(me.vx, me.vy);
+
+        // Bangs heard since the last frame.
+        s.nerve += (1.0f - s.nerve) * lifeFollow(seconds, rules_.nerveSeconds);
+        for (const Bang& b : bangs_) {
+            if (b.age > 0.0f || b.by == me.id) continue;
+            const float d = std::sqrt((b.x - me.x) * (b.x - me.x) + (b.y - me.y) * (b.y - me.y) + (b.z - me.z) * (b.z - me.z));
+            const float share = b.strength * (1.0f - d / b.reach);
+            if (share <= 0.03f || out) continue;
+            const float jump = share * s.nerve * (me.mine ? rules_.duckMine : view.fighting || view.drafted ? rules_.duckFighter : 1.0f);
+            if (jump > s.duckWant) {
+                s.duckWant = jump;
+                s.duckHold = 0.12f + 0.4f * jump;
+            }
+            // Used to the noise they stop looking too; a fighter keeps its eyes on its own fight.
+            if (!view.fighting && s.rng.unit() < 0.25 + s.nerve) {
+                s.why = LookWhy::Bang;
+                s.at = kNoEntity;
+                s.px = b.x;
+                s.py = b.y;
+                s.pz = b.z;
+                s.hold = s.rng.range(1.0f, 2.4f);
+            }
+            s.nerve *= 1.0f - rules_.nerveLoss;
+        }
+        s.duckHold -= seconds;
+        if (s.duckHold <= 0.0f) s.duckWant = 0.0f;
+        s.duck += (s.duckWant - s.duck) * lifeFollow(seconds, s.duckWant > s.duck ? 0.06f : 0.32f);
+
+        // Looking.
+        s.hold -= seconds;
+        s.glanceIn -= seconds;
+        for (Seen& e : s.seen) e.left -= seconds;
+        s.seen.erase(std::remove_if(s.seen.begin(), s.seen.end(), [](const Seen& e) { return e.left <= 0.0f; }), s.seen.end());
+        s.think -= seconds;
+        if (s.think <= 0.0f && !out && !me.aiming && !me.hasView) {
+            s.think = rules_.thinkEvery * s.rng.range(0.8f, 1.2f);
+            choose(s, me, view, snap, bodies);
+        }
+        turnHead(s, me, bodies, seconds);
+
+        // Out of breath: hard running and work build it up, blood loss and pain keep it there.
+        float want = view.sprinting ? 1.0f : speed > 2.6f ? 0.5f : speed > 0.3f ? 0.12f : view.atWork ? 0.3f : 0.0f;
+        want = std::max({want, view.breathing ? 0.95f : 0.0f, view.stamina < 1.0f ? (1.0f - view.stamina) * 0.9f : 0.0f, view.pain * 0.55f, view.bloodLoss * 0.8f});
+        want = lifeClamp01(want);
+        s.effort += (want - s.effort) * lifeFollow(seconds, want > s.effort ? rules_.effortUp : rules_.effortDown);
+        const float hard = lifeEase((s.effort - 0.15f) / 0.75f);
+        s.breathPhase = std::fmod(s.breathPhase + seconds * (rules_.breathRest + (rules_.breathHard - rules_.breathRest) * s.effort), 1.0f);
+        // In for the first two fifths, out for the rest.
+        const float p = s.breathPhase;
+        const float chest = p < 0.4f ? lifeEase(p / 0.4f) : 1.0f - lifeEase((p - 0.4f) / 0.6f);
+
+        // Leaning.
+        const float fx = std::cos(me.yaw);
+        const float fy = std::sin(me.yaw);
+        const float ease = lifeFollow(seconds, rules_.leanSeconds);
+        float slopeWant = 0.0f;
+        const Map& map = sim.map();
+        const CellPos cell{static_cast<int>(std::floor(me.x)), static_cast<int>(std::floor(me.y)), view.level};
+        const bool onMap = map.inBounds(cell);
+        if (speed > 0.3f && onMap && view.level == 0 && !view.outside) {
+            const float ux = me.vx / speed;
+            const float uy = me.vy / speed;
+            const auto inside = [&](float x, float y) { return map.inBounds(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}); };
+            if (inside(me.x + ux * 0.6f, me.y + uy * 0.6f) && inside(me.x - ux * 0.6f, me.y - uy * 0.6f)) {
+                const float rise = map.heightAt(me.x + ux * 0.6f, me.y + uy * 0.6f) - map.heightAt(me.x - ux * 0.6f, me.y - uy * 0.6f);
+                const float grade = std::atan2(rise, 1.2f) * kLifeDeg;
+                const float facing = ux * fx + uy * fy;  // walking backwards up a slope leans the other way
+                slopeWant = std::clamp(grade * (grade > 0.0f ? rules_.slopeUp : rules_.slopeDown), -rules_.slopeMost * 0.5f, rules_.slopeMost) * facing * lifeClamp01(speed / 1.4f);
+            }
+        }
+        s.slope += (slopeWant - s.slope) * ease;
+        const bool open = onMap ? weather.outdoors(cell) : true;
+        const float push = open ? std::min(std::max(0.0f, windMps - rules_.windFrom) * rules_.windDegrees, rules_.windMost) : 0.0f;
+        const float head = -(blowX * fx + blowY * fy);    // 1: straight in its face
+        const float across = -(blowX * -fy + blowY * fx);  // 1: from its right
+        s.wind += (push * (head > 0.0f ? head : head * 0.4f) - s.wind) * ease;
+        s.windSide += (push * 0.5f * across - s.windSide) * ease;
+        const float loadShare = view.capacityKg > 0.0f ? view.loadKg / view.capacityKg : 0.0f;
+        s.load += (rules_.loadDegrees * lifeClamp01((loadShare - rules_.loadFrom) / std::max(0.05f, 1.0f - rules_.loadFrom)) - s.load) * ease;
+
+        // Cold: under its comfort outdoors.
+        float coldWant = 0.0f;
+        float low = 0.0f;
+        float high = 0.0f;
+        if (open && view.lifeStage < 0 && sim.temperature().comfortRange(me.id, low, high)) coldWant = lifeClamp01((low - snap.outdoorTemperature) / rules_.shiverAtC);
+        s.cold += (coldWant - s.cold) * lifeFollow(seconds, 3.0f);
+        s.shiverPhase = std::fmod(s.shiverPhase + seconds, 1000.0f);
+        // It comes in fits: a second or two of shaking, then a pause.
+        const float fit = lifeEase(std::sin(s.shiverPhase * 1.7f) * 0.9f + 0.35f);
+
+        const float body = s.on * (me.aiming ? rules_.aimShare : 1.0f);
+        const float standing = 1.0f - lifeClamp01(speed / 1.0f);
+        const float duckShow = s.duck * s.on;
+        s.pose.breath = rules_.breathDegrees * hard * chest * body;
+        s.pose.shoulders = (rules_.breathShoulders * hard * chest + 4.0f * s.cold) * body + rules_.duckShoulders * duckShow;
+        s.pose.lean = (s.slope + s.wind + s.load + 4.0f * s.cold + (me.mine ? 0.5f : 1.0f) * rules_.spentStoop * lifeEase((s.effort - 0.55f) / 0.4f) * standing) * body +
+            rules_.duckDegrees * duckShow;
+        s.pose.duck = rules_.duckDegrees * duckShow;
+        s.pose.leanSide = s.windSide * body;
+        s.pose.shiver = rules_.shiverDegrees * s.cold * fit * std::sin(s.shiverPhase * 2.0f * kLifePi * 9.0f) * body;
+    }
+    for (Bang& b : bangs_) b.age += seconds;
+    bangs_.erase(std::remove_if(bangs_.begin(), bangs_.end(), [](const Bang& b) { return b.age > 0.0f; }), bangs_.end());
+}
+
+}  // namespace colony

@@ -1003,6 +1003,7 @@ void USoundSubsystem::UpdateWorkBeats(const colony::Snapshot& Snap)
 		if (Now >= Beat.NextAt)
 		{
 			AddSound(*Beat.Cue, At, false, View->id, 0);
+			OnWorkBeat.Broadcast(View->id);
 			Beat.NextAt = Now + Beat.Cue->RepeatS * Random.FRandRange(0.85f, 1.15f);
 		}
 	}

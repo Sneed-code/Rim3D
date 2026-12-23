@@ -3,6 +3,8 @@
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
 
+#include "ColonySim/BodyLife.h"
+
 #include "PawnAnimInstance.generated.h"
 
 class UAnimSequence;
@@ -90,6 +92,8 @@ struct FSimPawnAnimInputs
 	 *  weight, 1 to 0, so the body moves from where it landed back into the crawl with no snap. */
 	float RecoverBlend = 0.0f;
 	TArray<FTransform> RecoverPose;
+	/** The look, the breath and the lean laid over it all (docs/design/body-life.md), from UBodyLifeSubsystem. */
+	colony::BodyLifePose Life;
 };
 
 /** What the animation did, copied back after each update. Read by the smoke test. */

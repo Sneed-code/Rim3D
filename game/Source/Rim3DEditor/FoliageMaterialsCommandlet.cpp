@@ -101,6 +101,50 @@ namespace
 		"}\n"
 		"return acc * Amount;\n");
 
+	// Plants give way (docs/design/plant-touch.md): UGroundTouchSubsystem writes up to 16 touches into MPC_Wind, TouchN.x how
+	// many. TouchA = (x, y, z, radius) in world cm; TouchB = (push, height in cm, shake x, shake y). With a height it is a
+	// body: leaves within reach of it part round it, short plants whole and tall ones by their branches only. Without one,
+	// whole plants inside the radius are flung out from the middle (push: a blast, below 0 swinging back) or swung along the
+	// shake (a tree under the axe). P, O, Up, H, Flex, Branch, Hang and Amount as in the wind.
+	constexpr int32 FolTouches = 16;  // colony::PlantTouch::kSlots
+	const TCHAR* const FolTouchCode = TEXT(
+		"int count = min((int)(N.x + 0.5), 16);\n"
+		"if (count < 1 || Amount <= 0.0) return float3(0, 0, 0);\n"
+		"float4 TA[16] = { A0, A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14, A15 };\n"
+		"float4 TB[16] = { B0, B1, B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15 };\n"
+		"float Hc = max(H * max(length(Up), 0.01), 10.0);\n"
+		"float h = max((P.z - O.z) * (1.0 - 2.0 * Hang), 0.0);\n"
+		"float hn = saturate(h / Hc);\n"
+		"float rn = saturate(length(P.xy - O.xy) / (0.35 * Hc));\n"
+		"float soft = lerp(1.0, saturate(Branch) * rn * 0.7, saturate((Hc - 130.0) / 130.0));\n"
+		"float2 lean = 0;\n"
+		"[loop] for (int i = 0; i < count; ++i) {\n"
+		"  float4 a = TA[i];\n"
+		"  float4 b = TB[i];\n"
+		"  if (a.w < 1.0) continue;\n"
+		"  if (b.y > 0.0) {\n"
+		"    float2 d = P.xy - a.xy;\n"
+		"    float r = length(d);\n"
+		"    float f = saturate(1.0 - r / a.w);\n"
+		"    float z = P.z - a.z;\n"
+		"    float within = saturate(1.25 - z / b.y) * saturate((z + 80.0) / 40.0);\n"
+		"    float2 dir = d / max(r, 1.0);\n"
+		"    lean += dir * (b.x * f * a.w * 0.65 * saturate(h / 35.0) * within * soft);\n"
+		"  } else {\n"
+		"    float2 d = O.xy - a.xy;\n"
+		"    float r = length(d);\n"
+		"    float level = saturate(4.0 - abs(O.z - a.z) / 100.0);\n"
+		"    float f = saturate(1.0 - r / a.w);\n"
+		"    float bend = Hc * hn * hn * level;\n"
+		"    lean += d / max(r, 1.0) * (b.x * f * min(Flex * 2.5, 0.6) * bend);\n"
+		"    lean += b.zw * (step(r, a.w) * Flex * 0.6 * bend);\n"
+		"  }\n"
+		"}\n"
+		"float l = length(lean);\n"
+		"float most = 0.85 * h;\n"
+		"if (l > most) { lean *= most / max(l, 0.001); l = most; }\n"
+		"return float3(lean, (2.0 * Hang - 1.0) * l * l / max(2.0 * h, 1.0)) * Amount;\n");
+
 	bool FolSave(UObject* Object)
 	{
 		UPackage* Package = Object->GetOutermost();
@@ -178,7 +222,8 @@ namespace
 		return FolCollection(TEXT("MPC_Downwash"), {TEXT("Wash0"), TEXT("Wash1")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 
-	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. */
+	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. The
+	 *  touches live in it too, as the plants read three collections already. */
 	UMaterialParameterCollection* FolWindCollection()
 	{
 		return FolCollection(TEXT("MPC_Wind"), {TEXT("WindA"), TEXT("WindB")}, FLinearColor(0.0f, 1.0f, 0.6f, 0.0f));
@@ -225,6 +270,63 @@ namespace
 		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
 		FolInput(Wind, TEXT("Hang"), FolScalar(Material, TEXT("Hang"), 0.0f, Y + 660));
 		return Wind;
+	}
+
+	/** Another vector of a collection that is there already, zero until the game writes it. */
+	void FolAddVector(UMaterialParameterCollection* Collection, const FString& Name)
+	{
+		if (!Collection->GetParameterId(FName(*Name)).IsValid())
+		{
+			FCollectionVectorParameter& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
+			Parameter.ParameterName = FName(*Name);
+			Parameter.DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+		}
+	}
+
+	/** `Offset` with the touches' own added (FolTouchCode), or as it was without the collection. */
+	UMaterialExpression* FolWithTouch(UMaterial* Material, UMaterialExpression* Offset, int32 Y)
+	{
+		UMaterialParameterCollection* Collection = Offset ? FolWindCollection() : nullptr;
+		if (!Collection)
+		{
+			return Offset;
+		}
+		if (!Collection->GetParameterId(TEXT("TouchN")).IsValid())
+		{
+			FolAddVector(Collection, TEXT("TouchN"));
+			for (int32 I = 0; I < FolTouches; ++I)
+			{
+				FolAddVector(Collection, FString::Printf(TEXT("TouchA%d"), I));
+				FolAddVector(Collection, FString::Printf(TEXT("TouchB%d"), I));
+			}
+			Collection->PostEditChange();
+			FolSave(Collection);
+		}
+		auto* Touch = FolCustom(Material, TEXT("FoliageTouch"), CMOT_Float3, FolTouchCode, Y);
+		FolInput(Touch, TEXT("P"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionWorldPosition::StaticClass(), -1200, Y));
+		FolInput(Touch, TEXT("O"), UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionObjectPositionWS::StaticClass(), -1200, Y + 60));
+		auto* UpConst = Cast<UMaterialExpressionConstant3Vector>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionConstant3Vector::StaticClass(), -1400, Y + 120));
+		UpConst->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
+		auto* Up = Cast<UMaterialExpressionTransform>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTransform::StaticClass(), -1200, Y + 120));
+		Up->TransformSourceType = TRANSFORMSOURCE_Local;
+		Up->TransformType = TRANSFORM_World;
+		Up->Input.Connect(0, UpConst);
+		FolInput(Touch, TEXT("Up"), Up);
+		FolInput(Touch, TEXT("H"), FolScalar(Material, TEXT("Plant Height"), 100.0f, Y + 180));
+		FolInput(Touch, TEXT("Flex"), FolScalar(Material, TEXT("Flex"), 0.15f, Y + 240));
+		FolInput(Touch, TEXT("Branch"), FolScalar(Material, TEXT("Branch"), 0.0f, Y + 300));
+		FolInput(Touch, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 360));
+		FolInput(Touch, TEXT("Hang"), FolScalar(Material, TEXT("Hang"), 0.0f, Y + 420));
+		FolInput(Touch, TEXT("N"), FolCollectionParam(Material, Collection, TEXT("TouchN"), Y + 480));
+		for (int32 I = 0; I < FolTouches; ++I)
+		{
+			FolInput(Touch, *FString::Printf(TEXT("A%d"), I), FolCollectionParam(Material, Collection, *FString::Printf(TEXT("TouchA%d"), I), Y + 540 + I * 60));
+			FolInput(Touch, *FString::Printf(TEXT("B%d"), I), FolCollectionParam(Material, Collection, *FString::Printf(TEXT("TouchB%d"), I), Y + 1500 + I * 60));
+		}
+		auto* Sum = Cast<UMaterialExpressionAdd>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionAdd::StaticClass(), -50, Y));
+		Sum->A.Connect(0, Offset);
+		Sum->B.Connect(0, Touch);
+		return Sum;
 	}
 
 	/** The master. Its texture parameters start with one plant's virtual textures (every Megascans texture is one). */
@@ -320,6 +422,7 @@ namespace
 			Sum->B.Connect(0, Wash);
 			Offset = Sum;
 		}
+		Offset = FolWithTouch(Material, Offset, 2400);
 		if (Offset)
 		{
 			UMaterialEditingLibrary::ConnectMaterialProperty(Offset, TEXT(""), MP_WorldPositionOffset);
@@ -417,7 +520,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 		auto* Rough = FolScalar(Material, TEXT("Roughness"), 0.85f, 100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		if (UMaterialExpression* Wind = FolWindOffset(Material, 300))
+		if (UMaterialExpression* Wind = FolWithTouch(Material, FolWindOffset(Material, 300), 1200))
 		{
 			UMaterialEditingLibrary::ConnectMaterialProperty(Wind, TEXT(""), MP_WorldPositionOffset);
 		}

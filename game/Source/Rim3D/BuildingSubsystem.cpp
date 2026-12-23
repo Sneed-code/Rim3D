@@ -733,6 +733,57 @@ UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
 	return Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
 }
 
+void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out)
+{
+	Out.Reset();
+	const FDefLook* DefLook = bBuilt ? LookOfDef(View.def) : nullptr;
+	const bool bItem = View.category == colony::ThingCategory::Item;
+	if (!DefLook || HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))))
+	{
+		return;
+	}
+	if (bItem ? View.storeOn != colony::kNoEntity
+			  : (View.stage != colony::ConstructionStage::Built || View.toppled || BldTakingDown(View) || DefLook->bLink || DefLook->bDoor || DefLook->bDeck ||
+					DefLook->bFloorPlan || DefLook->bCable || DefLook->bWallFitting || DefLook->bDrawnElsewhere || DefLook->RotorMesh || !DefLook->MovingParts.IsEmpty()))
+	{
+		return;
+	}
+	const int32 ChunkX = BldChunkOf(View.x);
+	const int32 ChunkY = BldChunkOf(View.y);
+	const int32 LookId = GetLook(View.def, bItem ? colony::DefId() : View.stuff, -1, 0);
+	if (LookId < 0 || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY || !Chunks.IsValidIndex(ChunkIndex(View.level, ChunkX, ChunkY)))
+	{
+		return;
+	}
+	const FChunk& Chunk = Chunks[ChunkIndex(View.level, ChunkX, ChunkY)];
+	// Where it is drawn: its own place, or its model's (visual.meshAt, turned with it). An item's pieces lie round its place.
+	const FVector2D Place(View.x * 100.0, View.y * 100.0);
+	const FVector Moved = FRotator(0.0, BldYawOf(View.rotation), 0.0).RotateVector(DefLook->ArtAtCm);
+	const FVector2D ArtPlace = Place + FVector2D(Moved.X, Moved.Y);
+	const double Within = FMath::Square(bItem ? 40.0 : 3.0);
+	for (const int32 Variant : {BldFixed, BldGlass})
+	{
+		UInstancedStaticMeshComponent* const* Found = Chunk.Components.Find(LookId * BldVariants + Variant);
+		if (!Found || !*Found)
+		{
+			continue;
+		}
+		for (int32 Index = 0; Index < (*Found)->GetInstanceCount(); ++Index)
+		{
+			FTransform At;
+			if (!(*Found)->GetInstanceTransform(Index, At, false))
+			{
+				continue;
+			}
+			const FVector2D Here(At.GetLocation().X, At.GetLocation().Y);
+			if (FVector2D::DistSquared(Here, Place) <= Within || FVector2D::DistSquared(Here, ArtPlace) <= Within)
+			{
+				Out.Emplace(*Found, Index);
+			}
+		}
+	}
+}
+
 FTransform UBuildingSubsystem::GetArtOffset(colony::DefId Def) const
 {
 	const FDefLook* Look = bBuilt ? LookOfDef(Def) : nullptr;

@@ -16,6 +16,8 @@
 
 #include "SoundSubsystem.generated.h"
 
+DECLARE_MULTICAST_DELEGATE_OneParam(FSoundWorkBeatSignature, colony::Entity);
+
 class UAudioComponent;
 class USimSubsystem;
 class USoundAttenuation;
@@ -111,6 +113,9 @@ public:
 	virtual void Deinitialize() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
+
+	/** A blow of steady work is heard (an axe on a tree, a hammer): whose. What shows the blow (UGroundTouchSubsystem) goes by it. */
+	FSoundWorkBeatSignature OnWorkBeat;
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
