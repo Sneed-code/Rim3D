@@ -64,6 +64,8 @@ private:
 		TWeakObjectPtr<AActor> Actor;
 		FVector Ground = FVector::ZeroVector;
 		double Start = 0.0;
+		uint32 Seed = 0;
+		int32 EntryHandle = 0;
 		bool bLanded = false;
 	};
 	TArray<FFallingPod> Pods;

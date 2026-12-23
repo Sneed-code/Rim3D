@@ -401,6 +401,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildAlliesPhases();
 	}
+	else if (TestName == TEXT("clusters"))
+	{
+		BuildClustersPhases();
+	}
 	else if (TestName == TEXT("outland"))
 	{
 		BuildOutlandPhases();

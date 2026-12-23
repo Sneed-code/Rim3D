@@ -166,6 +166,7 @@ private:
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
+	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp

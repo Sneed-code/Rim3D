@@ -67,6 +67,8 @@ struct FFightTracer
 	/** A beam weapon's shot (defs `visual.beam`, the charge lance): drawn as one line from the muzzle to the head, this
 	 *  wide (cm), and left glowing a moment after it lands (seconds left, counted once it has landed). */
 	bool bBeam = false;
+	/** A beam that burns (visual.beam.hot): orange red instead of blue. */
+	bool bHotBeam = false;
 	/** A charge or pulse weapon's bolt (the weapon's visual.plasma, or a Charge projectile): a plasma flash where it lands. */
 	bool bPlasma = false;
 	/** Fired by the player's side (or a friend): a laser is green, red from anyone else (sneed 2026-12-07). */
@@ -504,6 +506,9 @@ private:
 	TObjectPtr<UInstancedStaticMeshComponent> TracerInstances;
 	TObjectPtr<UInstancedStaticMeshComponent> BeamInstances;
 	TObjectPtr<UInstancedStaticMeshComponent> BeamCoreInstances;
+	/** The sheath of a burning beam (defs `visual.beam.hot`: the searer, the gazer). */
+	UPROPERTY()
+	TObjectPtr<UInstancedStaticMeshComponent> HotBeamInstances;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UInstancedStaticMeshComponent>> ParticleInstances;

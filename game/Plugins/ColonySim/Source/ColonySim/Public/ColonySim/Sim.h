@@ -15,6 +15,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/MechClusters.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/DangerMap.h"
@@ -32,6 +34,9 @@
 #include <vector>
 
 namespace colony {
+
+class ClusterSystem;
+struct Fighter;
 
 class TerrainDress;
 class Procgen;
@@ -776,6 +781,14 @@ public:
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
     const SiteSystem& sites() const { return *sites_; }
+    // Energy domes (MechWarfare.h): whether one stops a shot (`shell`: one coming down from the sky) on its way between two points
+    // before `maxT` of it, and where. And an EMP pulse: every machine, turret and dome in `radius` (not `sourceFaction`'s, unless
+    // `source` is none); returns how many.
+    bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
+                     float& t, bool shell = false);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    ClusterSystem& clusters() { return *clusters_; }
+    const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
     // is made. Asking again with the same key changes nothing and succeeds. Works from the start of the game on.
     bool askSite(const SiteAsk& ask, std::string& error);
@@ -846,12 +859,27 @@ private:
     void podStep();
     // War machines' domes, EMP and hacking (SimMechWarfare.cpp, docs/design/mech-warfare.md).
     void mechWarfareStep();
-    bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
-                     float& t);
     void empFromBlast(const Explosion& ex);
-    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
     void collapseShield(Entity pawn);
     void mechWarfareView(Entity entity, ThingView& view) const;
+    // The war machines' own moves (SimMechMoves.cpp, docs/design/mech-moves.md).
+    void mechMovesStep(size_t eventsFrom);
+    const MechMoveSet& mechMovesOf(DefId def) const;
+    float moveGap(Entity a, Entity b) const;
+    std::vector<Entity> moveFoes(Entity machine, const Fighter& f, float reach, float arcCos, float dirX, float dirY) const;
+    void moveBlow(Entity machine, const MechMoveSpec& m, Entity victim, float dirX, float dirY, float push);
+    void startMechMove(Entity machine, MechMove& move, const MechMoveSet& set, int index, Entity target);
+    void endMechMove(Entity machine, MechMove& move);
+    void noteMechMove(Entity machine, const MechMoveSpec& m, float x, float y, float amount);
+    void strikeMechMove(Entity machine, const MechMoveSpec& m, size_t blow);
+    int raiseCost(DefId machine) const;
+    std::vector<Entity> raisableWrecks(FactionId side, float x, float y, int level, float reach) const;
+    void raiseWrecks(Entity machine, const MechMoveSpec& m, int index, float x, float y, const Fighter& f);
+    bool mechMoveFits(Entity machine, const MechMove& move, const MechMoveSet& set, size_t index, const Fighter& f, Entity& target) const;
+    int mechDrone() const;  // the strongest psychic drone an enemy machine gives off, -1 none
+    void mechMoveView(Entity entity, ThingView& view) const;
+    void hashMechMove(Entity e, StateHasher& h) const;
+    mutable std::vector<MechMoveSet> moveSets_;  // by Things def, read once; never saved
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();
@@ -876,6 +904,7 @@ private:
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     void stepTowns();
     // SimTowns.cpp: a resident's pawn takes real jobs; the town's items counted on the map; the brain's stores put back on
@@ -1166,6 +1195,7 @@ private:
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
+    std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;

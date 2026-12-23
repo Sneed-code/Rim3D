@@ -1,5 +1,6 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
@@ -679,7 +680,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     if (allied) {
         for (const auto [pawn, faction2, pos] : reg.view<const Faction, const Position>().each()) {
             if (!fighters_.alliedWithPlayer(faction2.id) && faction2.id != kWildFaction && !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) &&
-                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn)) {
+                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn) && !clusterAsleep(reg, pawn)) {
                 consider(pos);
             }
         }
@@ -1038,7 +1039,7 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     const entt::registry& reg = things_.registry();
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
         if (!fighters_.alliedWithPlayer(faction.id) && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
-            !health_.incapacitated(pawn)) {
+            !health_.incapacitated(pawn) && !clusterAsleep(reg, pawn)) {
             state_.suppressed = true;
             break;
         }
@@ -2311,7 +2312,7 @@ void RaidSystem::thinkAlarm() {
         // animals, until one goes mad.
         const Animal* wild = reg.try_get<Animal>(pawn);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
-            reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn)) {
+            reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn) || clusterAsleep(reg, pawn)) {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);
@@ -2463,7 +2464,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
-            p.level != at->level || health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
+            p.level != at->level || health_.incapacitated(other) || clusterAsleep(reg, other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }
         if (const Fighter* theirs = reg.try_get<Fighter>(other); theirs != nullptr && theirs->mode == FightMode::Flee) {
@@ -2717,7 +2718,7 @@ std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
-            health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
+            health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other) || clusterAsleep(reg, other)) {
             continue;
         }
         danger.emplace_back(p.x, p.y);

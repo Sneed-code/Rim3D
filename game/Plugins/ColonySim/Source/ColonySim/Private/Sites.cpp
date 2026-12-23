@@ -23,6 +23,7 @@
 #include "ColonySim/Lights.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Monsters.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Plants.h"
@@ -1015,7 +1016,7 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
         }
     } else {
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
-        carry(defs.get(reg.get<Thing>(pawn).def).text("race.weapon"), std::string());
+        carry(machineWeapon(defs.get(reg.get<Thing>(pawn).def), pawn), std::string());
     }
     // At its post and at ease until it sees or hears something (stealth.md), like a settlement's guard.
     Fighter& f = sim_.fighters_->enlist(pawn, "defending");

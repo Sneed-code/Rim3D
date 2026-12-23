@@ -548,6 +548,7 @@ TEST_CASE("Disasters: a prison break needs prisoners, an infestation needs a roo
     sim->step();
     CHECK(sim->narrator().hasWorker("Infestation"));
     CHECK(sim->narrator().hasWorker("RemnantCluster"));
+    CHECK(sim->narrator().hasWorker("RemnantRaid"));
 }
 
 TEST_CASE("Disasters: the narrator's infestation comes only from under overhead mountain") {

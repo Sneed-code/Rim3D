@@ -32,7 +32,8 @@ namespace
 	// Every remnant drawn on its own model.
 	const TCHAR* const MechSmokeDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Tunneler"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Militor"),
 		TEXT("Mech_Centipede"), TEXT("Mech_Termite"), TEXT("Mech_Scorcher"), TEXT("Mech_HunterDrone"),
-		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion"), TEXT("Mech_Disruptor")};
+		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion"), TEXT("Mech_Disruptor"),
+		TEXT("Mech_Searer"), TEXT("Mech_Gazer"), TEXT("Mech_Spiker"), TEXT("Mech_Regent"), TEXT("Mech_Furnace"), TEXT("Mech_Matriarch")};
 	constexpr int32 MechSmokeSpacing = 7;
 	constexpr int32 MechSmokeMaxFrames = 80;
 
@@ -299,10 +300,13 @@ void USmokeTestSubsystem::BuildMechsPhases()
 		colony::Sim* Sim = SimOf();
 		const colony::CellPos M = Middle();
 		// 12 machines 7 cells apart from x = 10 to 87 (from M.x - 28 the 12th landed past the 96-cell map's edge).
+		// The rest stand in a second row behind them.
+		constexpr int32 PerRow = 12;
 		int32 I = 0;
 		for (const TCHAR* Def : MechSmokeDefs)
 		{
-			const colony::Entity E = Sim->things().spawn(TCHAR_TO_UTF8(Def), colony::CellPos{M.x - 38 + I++ * MechSmokeSpacing, M.y, 0});
+			const colony::Entity E = Sim->things().spawn(TCHAR_TO_UTF8(Def), colony::CellPos{M.x - 38 + (I % PerRow) * MechSmokeSpacing, M.y + (I / PerRow) * 12, 0});
+			++I;
 			if (E == colony::kNoEntity)
 			{
 				Fail(FString::Printf(TEXT("mech_deaths: could not spawn %s"), Def));

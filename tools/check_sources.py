@@ -165,7 +165,7 @@ def grow(kinds, found):
             give((thing.get("facility") or {}).get("makes"))
             give([made for made in (thing.get("facility") or {}).get("cycles") or {} if made in things])  # the growth vat
             race = thing.get("race") or {}
-            give([race.get(k) for k in ("meatDef", "leatherDef", "core") if race.get(k)])
+            give([race.get(k) for k in ("meatDef", "leatherDef", "core", "drops") if race.get(k)])
             for product in ("milk", "wool"):
                 give((race.get(product) or {}).get("thing"))
             for egg in ("unfertilizedThing", "fertilizedThing"):

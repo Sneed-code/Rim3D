@@ -2,6 +2,7 @@
 
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
@@ -25,6 +26,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Movement.h"
@@ -258,6 +260,11 @@ int64_t FighterSystem::now() const {
 FactionId FighterSystem::factionOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Faction* f = reg.valid(pawn) ? reg.try_get<Faction>(pawn) : nullptr;
+    if (f == nullptr && reg.valid(pawn)) {
+        if (const Rigged* rig = reg.try_get<Rigged>(pawn)) {
+            return rig->side;  // a turret or trap of some other side (Defense.h)
+        }
+    }
     return f != nullptr ? f->id : kPlayerFaction;
 }
 
@@ -631,7 +638,7 @@ void FighterSystem::step() {
         // A hunting, manhunting or avenging animal is an enemy (N5); a prisoner is nobody's target (C22).
         // Visitors and traders (C23) are nobody's target either.
         p.animal = (wildLife != nullptr && wildLife->temper == AnimalTemper::Calm) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e) ||
-                   reg.all_of<NobodysTarget>(e) || peace_;
+                   reg.all_of<NobodysTarget>(e) || clusterAsleep(reg, e) || peace_;
         if (wildLife != nullptr && wildLife->temper != AnimalTemper::Calm) {
             // A mad animal is nobody's friend: the colony's own squirrel gone mad bit a colonist in bed to death while the
             // others, its side, never saw it as an enemy (seed 42 of the year run).
@@ -660,8 +667,8 @@ void FighterSystem::step() {
             continue;
         }
         const Rigged* rig = reg.try_get<Rigged>(e);
-        if (rig != nullptr && rig->source == kNoEntity) {
-            continue;  // a gun of someone else's that is dead or silent (an old place's, a town's at peace)
+        if (rig != nullptr && (rig->source == kNoEntity || !things_.spawned(rig->source))) {
+            continue;  // a gun of someone else's that is dead or silent (an old place's, a town's at peace, a sleeping cluster's)
         }
         PawnInfo p;
         p.pawn = e;
@@ -3196,9 +3203,25 @@ bool FighterSystem::afterLoad(std::string& error) {
 
 // ---- Pounce (sneed 2026-12-01: "a fast deadly predator robot") -------------------------------------------------------
 
+void FighterSystem::holdStill(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->walk != 0) {
+        stop(pawn, *f);
+        f->hasSpot = false;
+    }
+    if (Mover* mover = reg.try_get<Mover>(pawn)) {
+        mover->path.clear();
+        mover->next = 0;
+        mover->vx = 0.0f;
+        mover->vy = 0.0f;
+    }
+    combat_.setStance(pawn, Stance::Standing);
+}
+
 bool FighterSystem::pouncing(Entity pawn) const {
     const Pounce* p = things_.registry().try_get<Pounce>(pawn);
-    return p != nullptr && p->stepsLeft > 0;
+    const MechMove* move = things_.registry().try_get<MechMove>(pawn);
+    return (p != nullptr && p->stepsLeft > 0) || (move != nullptr && move->move >= 0);
 }
 
 // A machine whose def has `pounce` springs at its melee target from between minRange and maxRange metres, on a clear

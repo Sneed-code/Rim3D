@@ -34,6 +34,7 @@
     {"paths": ["game/Source/Rim3D/*ImperialDeck*", "game/Source/Rim3D/*Aboard*", "game/Plugins/ColonySim/Source/*ShipDeck*", "data/ships/imperial_deck.json", "data/defs/PlaceKinds/*"], "smokes": ["aboard"]},
     {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Source/Rim3D/*District*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
     {"paths": ["game/Source/Rim3D/*Allies*", "game/Plugins/ColonySim/Source/*Allies*"], "smokes": ["allies"]},
+    {"paths": ["game/Source/Rim3D/*SkyFall*", "game/Source/Rim3D/*SmokeTestClusters*", "game/Plugins/ColonySim/Source/*MechCluster*", "game/Plugins/ColonySim/Source/*SkyFallPath*"], "smokes": ["clusters"]},
     {"paths": ["game/Source/Rim3D/*TravelPanel*", "game/Source/Rim3D/*DefensePanel*", "game/Source/Rim3D/*WorldScreen*", "game/Source/Rim3D/*SmokeTestScreens*"], "smokes": ["screens"]},
     {"paths": ["game/Source/Rim3D/*Water*", "game/Source/Rim3D/*Flood*", "game/Plugins/ColonySim/Source/*Flood*", "game/Plugins/ColonySim/Source/*RiverKit*"], "smokes": ["water", "flood"]},
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},

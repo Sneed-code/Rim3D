@@ -441,7 +441,10 @@ public:
     // `events` from `from` on, including deaths its own blast causes) goes off where it fell. Runs after pounceStep.
     void suicideStep(const std::vector<Event>& events, size_t from);
     // True while the pawn is in the air of a pounce.
+    // Or in one of its own moves (MechMoves.h): either way its plan and its ordinary blows wait.
     bool pouncing(Entity pawn) const;
+    // Drops its walk where it stands (a machine beginning a move).
+    void holdStill(Entity pawn);
 
     // Call before a thing is destroyed: drops its path request.
     void forget(Entity thing);

@@ -17,9 +17,11 @@
 
 #include "ColonySim/Binders.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -713,6 +715,24 @@ void UPowersPanelSubsystem::DrawMachines(USimSubsystem& Bridge, colony::Entity P
 	if (!bBinder)
 	{
 		return;
+	}
+	// The Remnant's commanders answer a binder's call (docs/design/mech-moves.md "Calling a commander"): they come down
+	// with their escort to fight the colony, and leave the chip the next vats need.
+	for (const auto& [BossDef, BossHelp] : {std::pair<const char*, const TCHAR*>{"Mech_Furnace", TEXT("Calls a remnant furnace down on the colony, with an escort that grows each time. Beat it for its signal chip")},
+			 std::pair<const char*, const TCHAR*>{"Mech_Matriarch", TEXT("Calls a remnant matriarch down on the colony, with an escort that grows each time. Beat it for its powerfocus chip")},
+			 std::pair<const char*, const TCHAR*>{"Mech_Regent", TEXT("Calls the remnant regent down on the colony, with an escort that grows each time. Beat it for its nano structuring chip")}})
+	{
+		const colony::DefId BossId = Sim.defs().idOf("Things", BossDef);
+		if (!BossId.valid())
+		{
+			continue;
+		}
+		std::string Why;
+		Sim.clusters().canCallBoss(BossDef, Why);
+		if (PowersButton(FString::Printf(TEXT("Call a %s##CallBoss%u"), *PowersText(Sim.defs().get(BossId).label()), BossId.value), Why, BossHelp))
+		{
+			Bridge.Submit(colony::StartThreatCommand{std::string("CallBoss:") + BossDef, 0.0f, -1});
+		}
 	}
 	const colony::ThingView* Me = Snapshot.find(Pawn);
 	TArray<TPair<float, const colony::ThingView*>> Wrecks;

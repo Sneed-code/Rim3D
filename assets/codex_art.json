@@ -10406,6 +10406,107 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
+  },
+  "Mech_Searer": {
+   "kind": "creature"
+  },
+  "Mech_Gazer": {
+   "kind": "creature"
+  },
+  "Mech_Furnace": {
+   "kind": "creature"
+  },
+  "Mech_Matriarch": {
+   "kind": "creature"
+  },
+  "Mech_Spiker": {
+   "kind": "creature"
+  },
+  "Mech_Regent": {
+   "kind": "creature"
+  },
+  "ToxicSpewer": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "ResonanceSuppressor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "ClimateAdjuster": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures",
+   "parts": [
+    "ClimateAdjuster_Fan"
+   ],
+   "animSubframes": 4
+  },
+  "Defoliator": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantCapsule": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantBeacon": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantProximitySensor": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures",
+   "parts": [
+    "RemnantProximitySensor_Head"
+   ],
+   "animSubframes": 4
+  },
+  "RemnantCountdown": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantLowShield": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantHighShield": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "RemnantNode": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "UnstablePowerCell": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "Turret_RemnantMortar": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "Turret_RemnantInferno": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
+  },
+  "Turret_RemnantSlugger": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "RC_Textures"
   }
  },
  "buildings": [
@@ -29861,6 +29962,209 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ToxicSpewer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ToxicSpewer",
+    "fbx": "assets/raw/codex/ToxicSpewer/ToxicSpewer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ResonanceSuppressor",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ResonanceSuppressor",
+    "fbx": "assets/raw/codex/ResonanceSuppressor/ResonanceSuppressor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ClimateAdjuster",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "ClimateAdjuster",
+    "fbx": "assets/raw/codex/ClimateAdjuster/ClimateAdjuster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/ClimateAdjuster/ClimateAdjuster_Fan_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "Defoliator",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Defoliator",
+    "fbx": "assets/raw/codex/Defoliator/Defoliator_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantCapsule",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantCapsule",
+    "fbx": "assets/raw/codex/RemnantCapsule/RemnantCapsule_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantBeacon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantBeacon",
+    "fbx": "assets/raw/codex/RemnantBeacon/RemnantBeacon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantProximitySensor",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantProximitySensor",
+    "fbx": "assets/raw/codex/RemnantProximitySensor/RemnantProximitySensor_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/RemnantProximitySensor/RemnantProximitySensor_Head_Game.fbx"
+    ],
+    "partBoxCollision": true
+   }
+  },
+  {
+   "def": "RemnantCountdown",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantCountdown",
+    "fbx": "assets/raw/codex/RemnantCountdown/RemnantCountdown_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantLowShield",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantLowShield",
+    "fbx": "assets/raw/codex/RemnantLowShield/RemnantLowShield_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantHighShield",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantHighShield",
+    "fbx": "assets/raw/codex/RemnantHighShield/RemnantHighShield_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "RemnantNode",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "RemnantNode",
+    "fbx": "assets/raw/codex/RemnantNode/RemnantNode_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "UnstablePowerCell",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "UnstablePowerCell",
+    "fbx": "assets/raw/codex/UnstablePowerCell/UnstablePowerCell_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Turret_RemnantMortar",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Turret_RemnantMortar",
+    "fbx": "assets/raw/codex/Turret_RemnantMortar/Turret_RemnantMortar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Turret_RemnantInferno",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Turret_RemnantInferno",
+    "fbx": "assets/raw/codex/Turret_RemnantInferno/Turret_RemnantInferno_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Turret_RemnantSlugger",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Turret_RemnantSlugger",
+    "fbx": "assets/raw/codex/Turret_RemnantSlugger/Turret_RemnantSlugger_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/RC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

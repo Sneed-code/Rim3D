@@ -1,4 +1,5 @@
 #include "ColonySim/Sim.h"
+#include "ColonySim/MechClusters.h"
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Procgen.h"
@@ -776,6 +777,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (allies_) {
             allies_->hurt(victim, attacker);
         }
+        if (clusters_) {
+            clusters_->hurt(victim);
+        }
+        if (MechMove* move = things_->registry().valid(victim) ? things_->registry().try_get<MechMove>(victim) : nullptr) {
+            move->struck = 90;  // three seconds of "under attack" for a move that answers one
+        }
     });
     jobs_->setHusbandry(husbandry_.get());
     jobs_->setCombat(combat_.get());
@@ -859,8 +866,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (dev_.peace || !reg.valid(pawn) || !reg.all_of<Position, Health>(pawn) || health_->incapacitated(pawn)) {
             return false;
         }
-        if (reg.any_of<Visitor, Prisoner>(pawn)) {
-            return false;
+        if (reg.any_of<Visitor, Prisoner>(pawn) || clusterAsleep(reg, pawn)) {
+            return false;  // a cluster still asleep is left asleep: one shot wakes all of it
         }
         if (const Animal* animal = reg.try_get<Animal>(pawn)) {
             return animal->temper != AnimalTemper::Calm && faction == kPlayerFaction;
@@ -1116,6 +1123,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         raids_->forget(thing);
         trade_->forget(thing);
         defense_->onDestroy(thing);
+        clusters_->wrecked(thing);
         fire_->onDestroy(thing);
         mentalBreaks_->forget(thing);
         caravans_->forget(thing);
@@ -1287,8 +1295,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
-    raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
-    jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell); });
+    clusters_ = std::make_unique<ClusterSystem>(*this, splitMix64(settings.seed ^ 0x636C7573746572ULL));
+    raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
+    jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
     jobs_->setFarDanger([this](float x, float y) { return raids_->farFromHomeInDanger(x, y, fieldCare_->rules().rescueEnemyRadius); });
     jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
     errands_ = std::make_unique<ErrandSystem>(*this);
@@ -1296,6 +1305,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
+    disasters_->setCauses([this](DisasterKind kind) { return clusters_->causes(kind); }, [this](bool female) { return std::max(clusters_->droneOn(female), mechDrone()); });
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
@@ -1317,8 +1327,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         dressForCold(pawn);
         return pawn;
     });
-    weather_->setConditions([this](int64_t seconds) { return nature_->temperatureOffset(seconds); },
-                            [this]() { return nature_->skyFactor(); });
+    weather_->setConditions([this](int64_t seconds) { return nature_->temperatureOffset(seconds) + clusters_->temperatureOffset(); },
+                            [this]() { return nature_->skyFactor() * clusters_->skyFactor(); });
     lights_->setSkyFloor([this]() { return nature_->skyFloor(); });
     // Trouble that other systems carry out (T3): diseases (H2), chitinid infestations and remnant clusters (monsters),
     // and prison breaks (C22). The narrator picks them by their Incidents defs.
@@ -1398,10 +1408,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setWorker("RemnantCluster", [this](IncidentFiring& f) {
-        if (!monsters_->remnantCluster(f.points, -1, f.error)) {
+        if (!clusters_->drop(f.points, f.error)) {
             return false;
         }
-        f.text = "Remnant cluster: mechanoids are coming for the colony.";
+        f.hasCell = true;
+        f.cell = clusters_->clusters().back().centre;
+        f.text = "Remnant cluster: a fortress of the Remnant is falling out of the sky. It comes down asleep. Anything that touches it wakes all of it.";
+        return true;
+    });
+    // The Remnant without a fortress: out of the sky close by, or walking in from the map's edge (half and half).
+    narrator_->setWorker("RemnantRaid", [this, seed = settings.seed](IncidentFiring& f) {
+        Rng rng(splitMix64(seed ^ static_cast<uint64_t>(time_.steps) ^ 0x72656D72616964ULL));
+        const bool sky = rng.below(2) == 0 && clusters_->raidFromSky(f.points, f.error);
+        if (!sky && !monsters_->remnantCluster(f.points, -1, f.error)) {
+            return false;
+        }
+        f.text = sky ? "Remnant raid: war machines are dropping out of the sky, close to the colony." : "Remnant raid: war machines are walking on the colony.";
         return true;
     });
     // Traders and visitors (C23): trade caravans, orbital traders and visitor groups. The incident def names the way
@@ -1522,6 +1544,17 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setPauseGate([this](Entity pawn) { return things_->registry().any_of<Stunned, Casting, Patching, InPod>(pawn); });
     combat_->setShieldTest([this](float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT,
                                   float damage, float& t) { return shieldStops(x0, y0, z0, x1, y1, z1, launcher, maxT, damage, t); });
+    artillery_->setSkyShield([this](const std::array<float, 3>& a, const std::array<float, 3>& b, Entity launcher, DefId shell, float& t) {
+        const bool emp = defs_->get(shell).flag("explosion.emp");
+        const size_t before = events_.size();
+        if (!shieldStops(a[0], a[1], a[2], b[0], b[1], b[2], launcher, 1.0f, 0.0f, t, true)) {
+            return false;
+        }
+        if (emp && before < events_.size()) {
+            collapseShield(events_[before].thing);  // the pulse takes the whole field down
+        }
+        return true;
+    });
     combat_->setBurstHook([this](const Explosion& ex) { empFromBlast(ex); });
     combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
                                   float y, float z, bool player) {
@@ -3699,7 +3732,11 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     } else if (const auto* threat = std::get_if<StartThreatCommand>(&command)) {
         const bool ok = threat->kind == "Infestation"      ? monsters_->infest(threat->points, error)
-                        : threat->kind == "RemnantCluster" ? monsters_->remnantCluster(threat->points, threat->edge, error)
+                        : threat->kind == "RemnantCluster" ? clusters_->drop(threat->points, error)
+                        : threat->kind == "RemnantRaid"    ? monsters_->remnantCluster(threat->points, threat->edge, error)
+                        : threat->kind == "RemnantSkyRaid" ? clusters_->raidFromSky(threat->points, error)
+                        : threat->kind.rfind("CallBoss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(9), true, error)
+                        : threat->kind.rfind("Boss:", 0) == 0 ? clusters_->callBoss(threat->kind.substr(5), false, error)
                                                            : (error = "no such threat '" + threat->kind + "'", false);
         if (!ok) {
             commandFailed(id, error);
@@ -4275,6 +4312,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "combat"); combat_->step(rng_); melee_->faceFocus(); }
     { SimLap lap(profile_, "magnet"); magnetStep(); podStep(); }  // flung things land, pods let colonists out
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
+    { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
@@ -4294,6 +4332,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             hp->current = std::max(1, static_cast<int>(std::lround(static_cast<float>(hp->max) * dropped.hpShare)));
         }
     }
+    { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
     { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
@@ -5052,6 +5091,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.uprightMarked = reg.all_of<UprightMarked>(entity);
             }
             view.unowned = reg.all_of<Unowned>(entity);
+            if (reg.all_of<ClusterPart>(entity)) {
+                mechWarfareView(entity, view);  // a Remnant cluster's: its field, and what it is doing
+            }
             if (const MovePlan* plan = reg.try_get<MovePlan>(entity)) {
                 view.moving = true;
                 view.moveTo = plan->to;
@@ -5609,6 +5651,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.suicideArmed = !suicide->fired;
         }
         view.magField = thing.category == ThingCategory::Pawn && magFieldUp(entity);
+        mechMoveView(entity, view);
         mechWarfareView(entity, view);
         if (const Melee* melee = reg.try_get<Melee>(entity)) {
             view.meleePhase = melee->phase;
@@ -5943,6 +5986,30 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
+    out.skyFalls.clear();
+    for (const SkyFall& f : clusters_->falls()) {
+        SkyFallView view;
+        view.id = f.id;
+        view.def = f.def;
+        view.stuff = f.stuff;
+        view.machine = f.role == ClusterRole::None;
+        view.rides = f.rides;
+        view.rot = f.rot;
+        view.startsAt = f.startsAt;
+        view.landsAt = f.landsAt;
+        view.cluster = f.cluster;
+        const Def& def = defs_->get(f.def);
+        const CellRect r = view.machine ? CellRect{f.cell.x, f.cell.y, 1, 1, 0}
+                                        : footprintRect(f.cell, static_cast<int>(def.number("size.0", 1.0)), static_cast<int>(def.number("size.1", 1.0)), f.rot);
+        view.x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f;
+        view.y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f;
+        view.z = map_.heightAt(view.x, view.y, 0);
+        out.skyFalls.push_back(view);
+    }
+    out.clusters.clear();
+    for (const MechCluster& c : clusters_->clusters()) {
+        out.clusters.push_back(ClusterView{c.id, static_cast<uint8_t>(c.phase), static_cast<float>(c.centre.x) + 0.5f, static_cast<float>(c.centre.y) + 0.5f, c.radius});
+    }
     out.sites.clear();
     for (const Site& site : sites_->sites()) {
         if (!site.stocked) {
@@ -6209,6 +6276,7 @@ uint64_t Sim::stateHash() const {
     outland_->hashState(h);
     pods_->hashState(h);
     sites_->hashState(h);
+    clusters_->hashState(h);
     hashOtherMaps(h);
     hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
@@ -6507,6 +6575,8 @@ uint64_t Sim::stateHash() const {
             h.add(guest->quest);
             h.add(guest->leaving);
         }
+        clusters_->hashPart(e, h);
+        hashMechMove(e, h);
         if (reg.any_of<SiteStock, SitePost>(e)) {
             h.add(static_cast<uint64_t>(0x5369746553746bULL));
         }

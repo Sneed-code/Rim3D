@@ -227,6 +227,8 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    MechMoveStruck,  // `thing`'s own move struck (docs/design/mech-moves.md): `message` its clip, `count` its MechMoveKind, (x, y, z)
+                     // where, `amount` its reach in metres (a brood: how many came out)
     // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
     FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
     // The main story (docs/design/story.md).
@@ -263,6 +265,13 @@ enum class EventType : uint8_t {
                   // air (`thing` the beast); `amount` metres a second (jaws, shake: the damage); (x, y, z) where
     PersonTraded,    // `thing` was bought by the colony or sold by it (`message` "bought" or "sold") for `amount` silver; `squad` the visit
                      // (docs/design/slave-market.md); none for `thing` when it was sold away from home
+    // Remnant clusters (docs/design/mech-clusters.md). SkyFallLanded: `thing` (a `def`; none if it broke up) struck the ground at
+    // (x, y, z), `amount` metres from its middle to its edge, `count` 1 if it rode down on another piece. ClusterNoticed: the
+    // sensor `thing` saw `target`; ClusterWoke: at `cell`, `message` why; ClusterBeaten. `count` is the cluster's id in those three.
+    SkyFallLanded,
+    ClusterNoticed,
+    ClusterWoke,
+    ClusterBeaten,
 };
 
 // What stopped a projectile (ProjectileHit).

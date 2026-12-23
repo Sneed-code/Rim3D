@@ -1,5 +1,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Magnet.h"
+#include "ColonySim/MechClusters.h"
+#include "ColonySim/MechMoves.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Procgen.h"
 
@@ -596,6 +598,7 @@ struct SaveEntity {
     std::optional<SiteStock> siteStock;          // section "sites": loot of a place to explore, not taken yet
     std::optional<SaveMark> sitePost;            // section "sites": one of its guards
     std::optional<Rigged> rigged;                // section "sites": its traps and turrets
+    std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
@@ -605,6 +608,8 @@ struct SaveEntity {
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
     std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
     std::optional<Biocode> biocode;              // section "biocode": the one pawn a locked weapon answers to
+    std::optional<MechMove> mechMove;    // section "mechMoves": a war machine's own moves (mech-moves.md)
+    std::optional<MechWreck> mechWreck;  // section "mechMoves": when a dead machine fell
     std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
 };
 
@@ -835,6 +840,8 @@ struct SaveData {
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
+    std::vector<std::pair<std::string, std::string>> fallDefs;  // of clusters.falls: the def and stuff names
+    ClusterState clusters;             // section "clusters": Remnant clusters (docs/design/mech-clusters.md)
     SiteState sites;                   // section "sites": places to explore (docs/design/explore-sites.md)
     AssaultState assault;              // section "assault" (assault.md)
     AllyState allies;                  // section "allies" (allies.md)
@@ -4073,6 +4080,49 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
     }
 }
 
+// Remnant clusters (docs/design/mech-clusters.md): those on the map and what is still falling.
+template <typename Ar>
+void saveClusters(Ar& ar, ClusterState& state, std::vector<std::pair<std::string, std::string>>& fallDefs) {
+    const auto role = [&](ClusterRole& r) {
+        ar.value("role", r);
+        ar.require(static_cast<int>(r) <= static_cast<int>(ClusterRole::Cover), "the save file has a bad cluster piece");
+    };
+    ar.value("rngState", state.rngState);
+    ar.value("rngIncrement", state.rngIncrement);
+    ar.value("nextId", state.nextId);
+    ar.list("clusters", state.clusters, [&](MechCluster& c) {
+        ar.value("id", c.id);
+        ar.value("phase", c.phase);
+        ar.require(static_cast<int>(c.phase) <= static_cast<int>(ClusterPhase::Beaten), "the save file has a bad cluster");
+        ar.group("centre", [&] { saveCell(ar, c.centre); });
+        ar.value("radius", c.radius);
+        ar.value("points", c.points);
+        ar.value("bornAt", c.bornAt);
+        ar.value("wakesAt", c.wakesAt);
+        ar.value("noticed", c.noticed);
+        ar.value("landed", c.landed);
+        ar.text("weather", c.weather);
+        ar.value("female", c.female);
+        ar.value("killed", c.killed);
+    });
+    ar.list("falls", state.falls, [&](SkyFall& f) {
+        ar.value("id", f.id);
+        ar.value("cluster", f.cluster);
+        role(f.role);
+        ar.group("cell", [&] { saveCell(ar, f.cell); });
+        ar.value("rot", f.rot);
+        ar.require(static_cast<int>(f.rot) <= static_cast<int>(Rot4::West), "the save file has a bad rotation");
+        ar.value("rides", f.rides);
+        ar.value("startsAt", f.startsAt);
+        ar.value("landsAt", f.landsAt);
+    });
+    ar.list("fallDefs", fallDefs, [&](std::pair<std::string, std::string>& names) {
+        ar.text("def", names.first);
+        ar.text("stuff", names.second);
+    });
+    ar.require(fallDefs.size() == state.falls.size(), "the save file has bad falling pieces");
+}
+
 // Places to explore (docs/design/explore-sites.md): those on the map, and what quests asked for on any.
 template <typename Ar>
 void saveSites(Ar& ar, SiteState& state) {
@@ -5857,6 +5907,20 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("clusters", 1, [&] {  // Remnant clusters (docs/design/mech-clusters.md)
+        saveClusters(ar, d.clusters, d.fallDefs);
+        saveParts(ar, "clusterPart", e, &SaveEntity::clusterPart, [&](ClusterPart& p) {
+            ar.value("cluster", p.cluster);
+            ar.value("role", p.role);
+            ar.require(static_cast<int>(p.role) <= static_cast<int>(ClusterRole::Cover), "the save file has a bad cluster piece");
+            ar.value("asleep", p.asleep);
+            ar.group("home", [&] { saveCell(ar, p.home); });
+            ar.value("dueAt", p.dueAt);
+            ar.value("made", p.made);
+            ar.value("lastHp", p.lastHp);
+            ar.value("on", p.on);
+        });
+    });
     ar.section("marks", 1, [&] {  // the player's forbid and haul marks on things (sneed 2026-12-06)
         saveParts(ar, "forbidden", e, &SaveEntity::forbidden, [&](SaveMark&) {});
         saveParts(ar, "haulMarked", e, &SaveEntity::haulMarked, [&](SaveMark&) {});
@@ -5921,6 +5985,36 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "mechAbilities", e, &SaveEntity::mechAbilities, [&](MechAbilityWait& w) {
             ar.value("pulseLeft", w.pulseLeft);
             ar.value("hackLeft", w.hackLeft);
+        });
+    });
+    ar.section("mechMoves", 1, [&] {  // war machines' own moves and the commanders called so far (mech-moves.md)
+        saveParts(ar, "moves", e, &SaveEntity::mechMove, [&](MechMove& m) {
+            ar.value("move", m.move);
+            ar.require(m.move >= -1 && m.move < static_cast<int>(kMostMechMoves), "the save file has a bad machine move");
+            ar.value("step", m.step);
+            ar.value("serial", m.serial);
+            ar.value("other", m.other);
+            ar.value("dirX", m.dirX);
+            ar.value("dirY", m.dirY);
+            ar.value("aimX", m.aimX);
+            ar.value("aimY", m.aimY);
+            ar.value("aimZ", m.aimZ);
+            ar.value("target", m.target);
+            ar.value("rest", m.rest);
+            ar.value("age", m.age);
+            ar.value("struck", m.struck);
+            for (int& w : m.wait) {
+                ar.value("wait", w);
+            }
+            for (int& c : m.charges) {
+                ar.value("charges", c);
+            }
+        });
+        saveParts(ar, "wrecks", e, &SaveEntity::mechWreck, [&](MechWreck& w) { ar.value("fellAt", w.fellAt); });
+        ar.list("bosses", d.clusters.bosses, [&](ClusterState::Boss& b) {
+            ar.text("def", b.def);
+            ar.value("called", b.called);
+            ar.value("fallen", b.fallen);
         });
     });
     ar.section("squads", 2, [&] {  // the RTS command layer (docs/design/squads.md)
@@ -6264,6 +6358,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Rigged* rig = reg.try_get<Rigged>(e)) {
         out.rigged = *rig;
     }
+    if (const ClusterPart* part = reg.try_get<ClusterPart>(e)) {
+        out.clusterPart = *part;
+    }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
     }
@@ -6288,6 +6385,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Biocode* lock = reg.try_get<Biocode>(e)) {
         out.biocode = Biocode{reg.valid(lock->owner) ? lock->owner : kNoEntity};
+    }
+    if (const MechMove* move = reg.try_get<MechMove>(e)) {
+        out.mechMove = *move;
+    }
+    if (const MechWreck* wreck = reg.try_get<MechWreck>(e)) {
+        out.mechWreck = *wreck;
     }
     if (const MechAbilityWait* wait = reg.try_get<MechAbilityWait>(e)) {
         out.mechAbilities = *wait;
@@ -6871,6 +6974,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.rigged) {
         reg.emplace<Rigged>(entity, *e.rigged);
     }
+    if (e.clusterPart) {
+        reg.emplace<ClusterPart>(entity, *e.clusterPart);
+    }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);
     }
@@ -6897,6 +7003,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.biocode) {
         reg.emplace<Biocode>(entity, *e.biocode);
+    }
+    if (e.mechMove) {
+        reg.emplace<MechMove>(entity, *e.mechMove);
+    }
+    if (e.mechWreck) {
+        reg.emplace<MechWreck>(entity, *e.mechWreck);
     }
     if (e.mechAbilities) {
         reg.emplace<MechAbilityWait>(entity, *e.mechAbilities);
@@ -7969,6 +8081,10 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.commander = sim.commander_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();
+    d.clusters = sim.clusters_->state();
+    for (const SkyFall& f : d.clusters.falls) {
+        d.fallDefs.emplace_back(sim.defs_->get(f.def).defName(), f.stuff.valid() ? sim.defs_->get(f.stuff).defName() : std::string());
+    }
     d.spoilageState = sim.spoilage_->state();
     d.craftingState = sim.crafting_->state();
     d.trade = sim.trade_->state();
@@ -8475,6 +8591,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
+    for (size_t i = 0; i < d.clusters.falls.size() && i < d.fallDefs.size(); ++i) {
+        d.clusters.falls[i].def = sim.defs_->idOf("Things", d.fallDefs[i].first);
+        d.clusters.falls[i].stuff = sim.defs_->idOf("Things", d.fallDefs[i].second);
+    }
+    d.clusters.falls.erase(std::remove_if(d.clusters.falls.begin(), d.clusters.falls.end(), [](const SkyFall& f) { return !f.def.valid(); }),
+                           d.clusters.falls.end());  // of a def that is gone
+    sim.clusters_->restore(d.clusters);
     sim.disasters_->applyConditions();
     sim.towns_.reset();
     if (!d.towns.empty()) {
