@@ -1,4 +1,5 @@
 // The imperial ship's inside as ground one can walk on and fight through (docs/design/imperial-ship.md "Aboard", ShipDeck.h).
+#include "ColonySim/Apparel.h"
 #include "ColonySim/ShipDeck.h"
 
 #include "ColonySim/CityGround.h"
@@ -228,7 +229,7 @@ TEST_CASE("ship deck: aboard by developer travel, roofed and lit, and the same a
     CHECK(deckHero(colony) != kNoEntity);
 }
 
-// A dozen riflemen go from the hangar to the bridge the way a player would send them: the next room only once the last is quiet.
+// The crew are the Concord's best (docs/design/factions.md), so nobody goes in a shirt: a dozen riflemen in marine armour go from the hangar to the bridge the way a player would send them: the next room only once the last is quiet.
 TEST_CASE("ship deck: a squad fights its way from the hangar to the bridge, and the ship is then theirs to walk") {
     Sim colony(deckColony(42), deckDefs());
     Sim* map = deckAboard(colony, false);
@@ -250,7 +251,13 @@ TEST_CASE("ship deck: a squad fights its way from the hangar to the bridge, and 
                 k.level = k.def == "Shooting" ? 14 : k.level;
             }
             map->things().registry().emplace_or_replace<Colonist>(p, std::move(who));
-            map->combat().equip(p, map->things().make(map->defs().idOf("Things", "Gun_AssaultRifle")));
+            map->combat().equip(p, map->things().make(map->defs().idOf("Things", "Gun_ChargeRifle")));
+            for (const char* const armour : {"Apparel_MarineArmor", "Apparel_MarineHelmet"}) {
+                const DefId def = map->defs().idOf("Things", armour);
+                const Entity item = map->apparel().make(def, map->defs().get(def).flag("stuffRequired") ? map->defs().idOf("Things", "Steel") : DefId{}, 2, c);
+                std::string why;
+                CHECK(map->apparel().putOn(p, item, why));
+            }
             map->submit(DraftCommand{p, true});
             squad.push_back(p);
         }
