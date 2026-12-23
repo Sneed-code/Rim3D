@@ -989,7 +989,8 @@ namespace
 		{
 			const FString Name = Asset.PackageName.ToString();
 			const MicroSurface::FRule* Rule = Micro.Leaves(Name) ? nullptr : Micro.RuleFor(Name);
-			if (!Rule)
+			const MicroSurface::FRule* Age = Micro.AgeFor(Name);
+			if (!Rule && !Age)
 			{
 				continue;
 			}
@@ -1004,7 +1005,19 @@ namespace
 				continue;
 			}
 			bool bChanged = false;
-			const TPair<FName, float> Wanted[] = {{MicroSurface::BodyParam, Rule->Body}, {MicroSurface::BareParam, Rule->Bare}, {MicroSurface::AmountParam, Rule->Amount}};
+			TArray<TPair<FName, float>, TInlineAllocator<6>> Wanted;
+			if (Rule)
+			{
+				Wanted.Emplace(MicroSurface::BodyParam, Rule->Body);
+				Wanted.Emplace(MicroSurface::BareParam, Rule->Bare);
+				Wanted.Emplace(MicroSurface::AmountParam, Rule->Amount);
+			}
+			if (Age)
+			{
+				Wanted.Emplace(MicroSurface::WearParam, Age->Wear);
+				Wanted.Emplace(MicroSurface::DirtParam, Age->Dirt);
+				Wanted.Emplace(MicroSurface::RustParam, Age->Rust);
+			}
 			for (const TPair<FName, float>& Want : Wanted)
 			{
 				float Now = 0.0f;

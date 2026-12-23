@@ -17,7 +17,10 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 GLB = os.environ.get("RIM_GLB", "/work/codexsrc")
 WEAR = os.environ.get("RIM_WEAR", "/work/pd")
-AMOUNT = float(os.environ.get("RIM_WEAR_AMOUNT", "0.75"))  # WearAmount in the game's materials
+# WearAmount and DirtAmount in the game's materials. These pictures show old places, so both stand where assets/micro_surfaces.json
+# puts old things; 0.4 and 0.12 are what everything else starts with.
+AMOUNT = float(os.environ.get("RIM_WEAR_AMOUNT", "0.75"))
+DIRT = float(os.environ.get("RIM_DIRT_AMOUNT", "0.75"))
 _models = {}
 
 
@@ -165,22 +168,25 @@ def solid(mat, cut):
     up = n.math("GREATER_THAN", sep.outputs[2], 0.0)
     bend = n.smooth(0.52, 0.6, n.point)
     dirt = n.add(n.mul(n.sat(n.mul(n.inv(n.ao), 2.2)), n.add(0.45, n.mul(w[2], 0.55))), n.mul(w[2], w[2], 0.3), n.mul(n.inv(wall), up, n.add(0.18, n.mul(g[3], 0.3))), n.mul(wall, g[2], 0.22))
-    dirt = n.sat(n.mul(dirt, amount))
+    dirt = n.sat(n.mul(dirt, DIRT))
     chip = n.mul(n.smooth(0.62, 0.72, n.add(n.mul(w[3], 0.62), n.mul(bend, 0.5), n.mul(g[3], 0.12))), min(1, amount * 1.6), n.sat(n.add(n.mul(metal, 1.4), 0.25)))
-    rust = n.mul(chip, n.smooth(0.35, 0.65, g[3]), n.sat(n.mul(metal, 1.4)))
+    rust = n.mul(chip, n.smooth(0.35, 0.65, g[3]), n.sat(n.mul(metal, 1.4)), min(1, DIRT * 1.6))
     cut_ = n.mul(w[0], min(1, amount * 1.5))
     grease = n.mul(n.smooth(0.25, 0.9, n.hand), n.smooth(0.2, 0.7, w[2]), wall, amount)
-    c = n.mix(n.mul(cut_, 0.3, n.add(0.4, n.mul(metal, 0.6))), n.base, (0.33, 0.33, 0.32))
+    patchy = n.math("MINIMUM", n.math("MAXIMUM", n.add(n.mul(n.add(w[2], -0.28), 1.2), g[3], -0.5), -0.6), 0.6)
+    tone = n.mix(n.math("MAXIMUM", n.mul(patchy, -0.16), 0.0), n.mix(n.math("MAXIMUM", n.mul(patchy, 0.16), 0.0), n.base, n.mix(1.0, n.base, n.base, "ADD")), (0, 0, 0))
+    c = n.mix(n.mul(cut_, 0.3, n.add(0.4, n.mul(metal, 0.6))), tone, (0.33, 0.33, 0.32))
     c = n.mix(n.mul(chip, 0.8), c, n.mix(g[3], (0.29, 0.28, 0.268), (0.43, 0.42, 0.40)))
     c = n.mix(n.mul(rust, 0.85), c, n.mix(g[3], (0.13, 0.045, 0.016), (0.30, 0.115, 0.038)))
     c = n.mix(n.mul(dirt, 0.62), c, n.mix(g[3], (0.064, 0.0525, 0.039), (0.106, 0.0875, 0.065)))
     c = n.mix(n.mul(grease, 0.14), c, (0, 0, 0))
-    r = n.lerp(n.rough, 0.34, n.mul(cut_, 0.35, metal))
+    r = n.lerp(n.add(n.rough, n.mul(patchy, 0.12)), 0.34, n.mul(cut_, 0.35, metal))
     r = n.lerp(r, 0.36, n.mul(chip, 0.6))
     r = n.lerp(r, 0.88, n.math("MAXIMUM", rust, n.mul(dirt, 0.85)))
     side = n.add(n.mul(n.math("LESS_THAN", r, 0.5), 1.8), -0.8)
     r = n.math("MAXIMUM", n.sat(n.add(r, n.mul(n.add(n.mul(grease, 0.24), n.mul(w[2], -0.06)), side))), 0.06)
     m = n.mul(n.lerp(n.metal, 0.9, n.mul(chip, n.math("GREATER_THAN", metal, 0.25))), n.inv(n.mul(rust, 0.85)), n.inv(n.mul(dirt, 0.6)))
+    # (OldRust, for machines kept clean, is left out here: these places are old.)
     # The lean of the normal: along the two axes of the face, as the sheet lies.
     s = [n.mul(n.add(n.mul(g[k], 2.0), -1.0), 0.55 * amount) for k in (0, 1)]
     ax = n.new("ShaderNodeSeparateXYZ")
@@ -218,9 +224,9 @@ def glass(mat):
     rim = n.math("POWER", lw.outputs["Facing"], 3.0)
     smear = n.mul(n.smooth(0.2, 0.9, n.hand), n.add(0.35, n.mul(n.smooth(0.3, 0.7, w[2]), 0.65)))
     film = n.sat(n.add(n.mul(w[2], 0.7), n.mul(g[3], 0.25), -0.14))
-    dirt = n.sat(n.mul(n.add(n.mul(smear, 0.3), n.mul(film, 0.4), n.mul(g[2], 0.4), n.mul(w[0], 0.4)), AMOUNT * 1.6))
+    dirt = n.sat(n.add(n.mul(n.add(n.mul(smear, 0.3), n.mul(w[0], 0.4)), AMOUNT * 1.6), n.mul(n.add(film, g[2]), 0.4 * DIRT * 1.6)))
     o = n.sat(n.add(n.math("MAXIMUM", n.mul(n.alpha, 0.45) if not isinstance(n.alpha, float) else n.alpha * 0.45, 0.05), n.mul(dirt, 0.55), n.mul(rim, 0.45)))
-    r = n.sat(n.add(0.04, n.mul(smear, 0.3), n.mul(film, 0.35), n.mul(w[0], 0.2)))
+    r = n.sat(n.add(0.04, n.mul(n.add(n.mul(smear, 0.3), n.mul(w[0], 0.2)), min(1, AMOUNT * 1.3)), n.mul(film, 0.35 * min(1, DIRT * 1.3))))
     n.through(n.shader(n.mix(dirt, n.base, (0.42, 0.43, 0.39)), r, 0.0, n.normal).outputs[0], o)
 
 

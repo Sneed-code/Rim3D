@@ -32,6 +32,14 @@
       "run": [{"python": ["tools/wear_textures.py"]}]
     },
     {
+      "name": "micro-surfaces",
+      "what": "Download the close-up grain every model shares: metal, paint, rubber, cloth, wood, stone (ambientCG, CC0)",
+      "inputs": ["tools/micro_surfaces.py", "tools/wear_textures.py", "assets/micro_surfaces.json"],
+      "needs": ["internet"],
+      "makes": ["game/Content/ThirdParty/MicroSurfaces/micro.bin"],
+      "run": [{"python": ["tools/micro_surfaces.py"]}]
+    },
+    {
       "name": "prop-detail",
       "what": "Download the scratches, grime, chips and rust every machine and piece of furniture shares (ambientCG, CC0)",
       "inputs": ["tools/prop_detail.py"],
@@ -796,8 +804,9 @@
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
-                "wear-textures"],
-      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json"],
+                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
+      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
+                 "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
     },

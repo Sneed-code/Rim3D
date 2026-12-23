@@ -2,7 +2,7 @@
  "comment": "The close-up grain every model shares (docs/design/micro-surfaces.md). surfaces: one layer each of the texture array TA_Micro, in this order; the shader knows them by number. metres: how much one repeat covers. bump, tone: ambientCG scans (CC0). bumpFrom: normal (the scan's own bumps) or colour (made from its light and dark, where its bumps are nearly flat). slope: how steep the bumps are on average. toneDepth, roughDepth: how far light and dark, and the gloss, move. rules: for each material (its package name, * is anything) the first rule that fits says what its parts that are not metal (body) and its bare metal (bare) are made of, and amount how strong (1 when left out). What no rule names is worked out per pixel: smooth metal is machined, rough metal cast, black and dull is rubber, the rest is paint. left: materials that take no grain, with the reason; wornOnly: people's materials under MakeHuman that do.",
  "size": 1024,
  "surfaces": [
-  {"name": "cast", "metres": 0.17, "bump": "Rubber004", "bumpFrom": "normal", "tone": "Metal046B", "slope": 0.085, "toneDepth": 0.55, "roughDepth": 0.5},
+  {"name": "cast", "metres": 0.17, "bump": "Rubber004", "bumpFrom": "normal", "tone": "Metal046B", "slope": 0.085, "toneDepth": 0.396, "roughDepth": 0.5},
   {"name": "machined", "metres": 0.2, "bump": "Metal009", "bumpFrom": "colour", "tone": "Metal009", "slope": 0.06, "toneDepth": 0.45, "roughDepth": 0.55},
   {"name": "forged", "metres": 0.4, "bump": "Leather014", "bumpFrom": "normal", "tone": "Metal003", "slope": 0.11, "toneDepth": 0.6, "roughDepth": 0.6},
   {"name": "sheet", "metres": 0.45, "bump": "Metal046A", "bumpFrom": "normal", "tone": "Metal011", "slope": 0.045, "toneDepth": 0.5, "roughDepth": 0.6},
@@ -39,6 +39,12 @@
   {"match": ["*/DeskComputer*", "*/FlatscreenTelevision*", "*/MegascreenTelevision*", "*/TubeTelevision*", "*/Loudspeaker*", "*/SideTableRadio*", "*/ServerRack*", "*/CommsConsole*", "*/RF_P_Console*", "*/RF_P_Chair*", "*/SP_P_Chair*", "*/SP_P_Console*", "*/MedicineIndustrial*", "*/Neurotrainer*"], "body": "plastic"},
   {"match": ["*/Campfire*", "*/FueledSmithy*", "*/Sword*", "*/MeleeGladius*", "*/MeleeAxe*", "*/MeleeMace*", "*/MeleeWarhammer*", "*/Darktorch*", "*/WallTorchLamp*", "*/TorchLamp*", "*/TrapSpike*"], "bare": "forged"}
  ],
+ "age": [
+  {"match": ["*/SX_*", "*/ST_*", "*/RF_P_Pallet*", "*/RD_F_Trash_Bags*", "*/Wastepack*", "*/Darktorch*", "*/GibbetCage*", "*/Skullspike*"], "wear": 0.75, "dirt": 0.75, "why": "old, thrown away or left outside"},
+  {"match": ["*/Campfire*", "*/FueledSmithy*", "*/FueledStove*", "*/Brazier*", "*/WoodFiredGenerator*", "*/ButcherTable*", "*/StonecutterTable*", "*/ElectricSmelter*", "*/Crematorium*", "*/RD_*", "*/BuildSite_*", "*/Sandbags*", "*/DeepDrill*"], "wear": 0.65, "dirt": 0.45, "why": "soot, stone dust, mud or oil belong to their work"},
+  {"match": ["*/HospitalBed*", "*/VitalsMonitor*", "*/BiosculpterPod*", "*/GrowthVat*", "*/Gene*", "*/Subcore*", "*/MechSerum*", "*/HiTech*", "*/MultiAnalyzer*", "*/Cryptosleep*", "*/Medicine*", "*/Neuro*", "*/DrugLab*", "*/SerumCentrifuge*", "*/OxygenPump*", "*/VacBarrier*", "*/CommsConsole*", "*/ServerRack*"], "wear": 0.22, "dirt": 0.03, "rust": 0, "why": "clinics, laboratories and electronics are kept clean"},
+  {"match": ["*/RoyalBed*", "*/GrandThrone*", "*/Piano*", "*/GrandfatherClock*", "*/Drape*", "*/PaintingFancy*"], "wear": 0.2, "dirt": 0.03, "why": "best rooms are kept clean"}
+ ],
  "left": [
   {"match": ["*/Trees/*", "*/Foliage/*", "*/Plants/*", "*/Animals/*", "*/Pawns/*"], "why": "living things have their own scans"},
   {"match": ["*/Terrain/*", "*/Water/*", "*/Sky/*", "*/Blood/*", "*/Fights/*", "*/Weather/*"], "why": "ground, water and effects"},
@@ -47,5 +53,11 @@
   {"match": ["*/District/*"], "why": "photo scans laid at real size"},
   {"match": ["*/Imperial/*", "*M_SuitPlate*"], "why": "the imperial ship and the suits lay the same grain on in their own materials"}
  ],
- "wornOnly": ["M_MH_Garment", "M_MH_Limb", "M_MH_Metal"]
+ "known": [
+  {"model": "ST_CeilConcrete_*", "why": "bare concrete; the old-place wear (age) lays its stains and streaks over it"},
+  {"model": "RF_P_Solar", "why": "smooth dark glass over the cells, as real ones are"},
+  {"model": "SX_VatDry", "why": "borrows the growth vat's own pictures, which lie in Rim3D_Codex"}
+ ],
+ "wornOnly": ["M_MH_Garment", "M_MH_Limb", "M_MH_Metal"],
+ "people": ["M_MH_Eye", "M_MH_Lit", "M_MH_Masked", "M_MH_MaskedA", "M_MH_PubicHair", "M_MH_Skin", "M_MH_SkinDetail"]
 }

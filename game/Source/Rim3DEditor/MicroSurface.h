@@ -43,6 +43,10 @@ namespace MicroSurface
 	inline const FName BodyParam(TEXT("MicroBody"));
 	inline const FName BareParam(TEXT("MicroBare"));
 	inline const FName AmountParam(TEXT("MicroAmount"));
+	/** Furniture's and machines' own wear and dirt (PropMaterials.h), set by the list's "age". */
+	inline const FName WearParam(TEXT("WearAmount"));
+	inline const FName DirtParam(TEXT("DirtAmount"));
+	inline const FName RustParam(TEXT("OldRust"));
 
 	struct FRule
 	{
@@ -50,6 +54,9 @@ namespace MicroSurface
 		float Body = -1.0f;
 		float Bare = -1.0f;
 		float Amount = 1.0f;
+		float Wear = 0.0f;
+		float Dirt = 0.0f;
+		float Rust = 1.0f;
 
 		bool Fits(const FString& PackageName) const
 		{
@@ -63,6 +70,7 @@ namespace MicroSurface
 		FString Code;
 		TArray<FRule> Rules;
 		TArray<FRule> Left;
+		TArray<FRule> Age;
 		TArray<FString> WornOnly;
 
 		bool IsReady() const { return Layers && !Code.IsEmpty(); }
@@ -73,6 +81,10 @@ namespace MicroSurface
 		const FRule* RuleFor(const FString& PackageName) const
 		{
 			return Rules.FindByPredicate([&PackageName](const FRule& Rule) { return Rule.Fits(PackageName); });
+		}
+		const FRule* AgeFor(const FString& PackageName) const
+		{
+			return Age.FindByPredicate([&PackageName](const FRule& Rule) { return Rule.Fits(PackageName); });
 		}
 		/** The node's code for one material: the same but for the space its normal is in. */
 		FString CodeFor(const UMaterial* Material) const
@@ -175,10 +187,14 @@ namespace MicroSurface
 				double Amount = 1.0;
 				Object->TryGetNumberField(TEXT("amount"), Amount);
 				Rule.Amount = static_cast<float>(Amount);
+				Object->TryGetNumberField(TEXT("wear"), Rule.Wear);
+				Object->TryGetNumberField(TEXT("dirt"), Rule.Dirt);
+				Object->TryGetNumberField(TEXT("rust"), Rule.Rust);
 			}
 		};
 		Read(TEXT("rules"), Library.Rules);
 		Read(TEXT("left"), Library.Left);
+		Read(TEXT("age"), Library.Age);
 		Library.WornOnly = Words(Root, TEXT("wornOnly"));
 		double Size = 0.0;
 		Root->TryGetNumberField(TEXT("size"), Size);
