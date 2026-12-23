@@ -2491,6 +2491,23 @@ void HealthSystem::destroyPart(Entity pawn, Health& health, int part, float amou
     emit(EventType::PawnPartLost, pawn, model_->missingHediff, part, amount, body.parts[static_cast<size_t>(part)].def.c_str());
 }
 
+bool HealthSystem::patchUp(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (healthKindOf(*model_, reg, pawn) == nullptr) {
+        return false;
+    }
+    Health& health = reg.get<Health>(pawn);
+    if (health.dead) {
+        return false;
+    }
+    std::erase_if(health.injuries, [&](const Injury& injury) { return !model_->hediffs[injury.hediff.value].permanent; });
+    health.bloodLoss = 0.0f;
+    health.zoneHurtAt.clear();
+    health.zoneOverkill.clear();
+    recompute(pawn, health, true);
+    return true;
+}
+
 int HealthSystem::tendAll(Entity pawn, float quality) {
     entt::registry& reg = things_.registry();
     if (healthKindOf(*model_, reg, pawn) == nullptr) {

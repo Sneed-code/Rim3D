@@ -112,6 +112,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
 class Burials;
@@ -654,6 +655,9 @@ public:
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
+    // The big city's pit (docs/design/arena.md); without one its state stays empty.
+    ArenaSystem& arena() { return *arena_; }
+    const ArenaSystem& arena() const { return *arena_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
@@ -1145,6 +1149,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
+    std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_

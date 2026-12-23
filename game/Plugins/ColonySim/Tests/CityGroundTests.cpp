@@ -158,6 +158,9 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     CHECK(open > 384 * 384 / 2);
 
     // The slave market: a dealer, four guards and ten stalls, each on ground of its own that one can walk to.
+    CITY_NEED(city.arena.present());  // the stadium's bouts (docs/design/arena.md)
+    CHECK(city.arena.waiting.size() == 4);
+    CHECK(regions.canReach(city.arrival, city.arena.centre));
     CITY_NEED(city.hasMarket);
     CHECK(city.market.guards.size() == 4);
     CHECK(city.market.stalls.size() == 10);

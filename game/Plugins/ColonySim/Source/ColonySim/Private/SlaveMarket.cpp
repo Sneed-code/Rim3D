@@ -370,4 +370,76 @@ bool TradeSystem::startSlaveMarket(const std::string& faction, uint32_t& id, std
     return true;
 }
 
+// ---- The arena's people (docs/design/arena.md) -------------------------------------------------------------------------------
+
+bool TradeSystem::startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id,
+                             std::vector<Entity>& made, std::string& error) {
+    // Whose it is: the town's, whose people came with the map.
+    const auto town = std::find_if(state_.visits.begin(), state_.visits.end(), [](const Visit& v) { return v.kind == VisitKind::Settlement; });
+    if (town == state_.visits.end() || kinds.size() != cells.size()) {
+        error = "there is no town to run the arena";
+        return false;
+    }
+    if (town->phase != VisitPhase::Staying || hostile(town->faction)) {
+        return false;
+    }
+    Visit visit;
+    visit.kind = VisitKind::Settlement;
+    visit.phase = VisitPhase::Staying;
+    visit.faction = town->faction;
+    visit.side = town->side;
+    visit.arrivedAt = now();
+    visit.leaveAt = now();
+    visit.nextWander = now();
+    visit.entry = centre;
+    visit.spot = centre;
+    visit.range = -1;  // nobody of theirs walks about, and it is not the market's (range 0)
+    visit.id = state_.nextVisit;
+    for (size_t i = 0; i < kinds.size(); ++i) {
+        KindInfo info;
+        const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+        if (!readKind(kinds[i], info, error)) {
+            break;
+        }
+        if (!map_.walkable(cells[i]) || !spawnPawn(visit, info, VisitorRole::Arena, cells[i], base)) {
+            error = "the arena's fighters couldn't be made";
+            break;
+        }
+        things_.registry().get<Fighter>(visit.members.back()).goal = cells[i];
+        fighters_.replan(visit.members.back());
+        made.push_back(visit.members.back());
+    }
+    if (!error.empty()) {
+        for (const Entity m : made) {
+            raids_.leaveMap(m);
+        }
+        made.clear();
+        return false;
+    }
+    std::sort(visit.members.begin(), visit.members.end());
+    visit.started = static_cast<int>(visit.members.size());
+    ++state_.nextVisit;
+    id = visit.id;
+    state_.visits.push_back(std::move(visit));
+    return true;
+}
+
+Entity TradeSystem::arenaStandIn(uint32_t id, const std::string& kind, CellPos cell, std::string& error) {
+    const auto found = std::find_if(state_.visits.begin(), state_.visits.end(), [&](const Visit& v) { return v.id == id; });
+    KindInfo info;
+    if (found == state_.visits.end() || !readKind(kind, info, error)) {
+        return kNoEntity;
+    }
+    const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
+    if (!map_.walkable(cell) || !spawnPawn(*found, info, VisitorRole::Arena, cell, base)) {
+        error = "the arena's fighter couldn't be made";
+        return kNoEntity;
+    }
+    const Entity pawn = found->members.back();
+    things_.registry().get<Fighter>(pawn).goal = cell;
+    fighters_.replan(pawn);
+    std::sort(found->members.begin(), found->members.end());
+    return pawn;
+}
+
 }  // namespace colony

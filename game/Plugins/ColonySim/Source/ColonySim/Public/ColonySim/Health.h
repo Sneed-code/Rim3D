@@ -344,6 +344,9 @@ public:
     // Tends every untended injury and lost part with this quality (0 is a rag, 1 is good
     // medicine), so they stop bleeding and heal faster. Returns how many it tended.
     int tendAll(Entity pawn, float quality);
+    // The arena's ring doctor (docs/design/arena.md): every fresh wound closed, lost blood back, on its feet; what was already
+    // cut off or scarred stays. False for the dead.
+    bool patchUp(Entity pawn);
     // What doctors and patients ask (task H1, docs/design/medicine.md). `needsTending`: an injury that
     // can be tended (its Hediffs def's `tendable`, not a scar) and isn't, or a lost part that isn't.
     // `needsRest`: a tended injury still healing, or any bleeding: the pawn belongs in a bed.
