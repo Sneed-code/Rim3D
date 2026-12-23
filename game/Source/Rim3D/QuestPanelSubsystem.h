@@ -77,8 +77,6 @@ public:
 	/** Opening the window marks every offer as seen. */
 	void SetOpen(bool bInOpen);
 	void SetTuning(bool bInTuning) { bTuning = bInTuning; }
-	/** Opens the window on the page "Difficulty and tuning" (Developer options has a button for it). */
-	void OpenTuning();
 
 	// ---- What a click does (the window calls these; the smoke test calls them too) --------------
 	/** Sends QuestCommand "accept" / "decline". False (nothing sent) if the quest is not an offer waiting for an answer. */

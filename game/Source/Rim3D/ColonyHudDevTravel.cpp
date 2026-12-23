@@ -146,6 +146,11 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		ToggleDevOption(false);
 	}
 	ColonyHud::Tip(TEXT("No raids, no attacks, no angry animals, and enemy towns receive you like friends. Off puts it all back as it was"));
+	if (DevRow(TEXT("How often events come..."), Width))
+	{
+		OpenSettingsPage(TEXT("Difficulty"));
+	}
+	ColonyHud::Tip(TEXT("How often raids and friendly events come, how likely each kind is, and how hard the game gets"));
 	if (DevRow(TEXT("Travel anywhere"), Width))
 	{
 		DevTravelWhyNot.Reset();

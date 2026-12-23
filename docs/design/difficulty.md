@@ -41,7 +41,8 @@ A Quests def gives `effort: [least, most]`. `QuestSystem::questPointsFor(effort)
 ## Changing it in the game
 
 Settings > **Difficulty**, or the quest window's "Difficulty and tuning": five presets (Peaceful, Easy, Normal, Hard, Brutal), and sliders for the base,
-the level, the day, both shares, attackers a person, raid size, enemies and XP of every step. They work at once in a running game and
+the level, the day, both shares, attackers a person, raid size, enemies and XP of every step, how often events come and how likely each kind is
+(narrator.md, "When things happen"). F10 > Developer options has a button for it too. They work at once in a running game and
 are kept for every game (`Saved/QuestTuning.txt`). Presets and sliders are data: `data/defs/Rules/QuestTuning.json`. The "Right now" line shows
 the sum with today's numbers. Same machinery as [world-quests.md](world-quests.md), "The tuning menu".
 

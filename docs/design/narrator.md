@@ -16,31 +16,48 @@ The narrator is **off** until a `SetNarratorCommand{narrator, difficulty}` picks
 off again; an empty difficulty keeps the current one, Strive to survive by default). U20 sends it from
 the new-game screen; `simrun --narrator Orrin [--difficulty LosingIsFun]` sends it at the first step.
 Being off by default keeps every test, scenario and old save free of raids they never asked for.
-Changing narrator throws away the old one's planned threats; the new one plans its own at its next check.
+Changing narrator throws away the old one's waits; the new one draws its own at its next check.
 
 ## When things happen
 
-The narrator **checks every 24 game minutes** (RimWorld's 1,000 ticks; `NarratorRules.checkSeconds`
-if it is ever set). At each check:
+sneed 2026-12-23: **a hostile event about every two days, a friendly one daily, and never two things at once.** Numbers: `pace` in
+`Rules/NarratorRules.json`. (Until then the narrators followed RimWorld's mean times and threat cycles.)
 
-1. **Threat cycle** (Orrin and Maren, `threatCycle`): big threats come in cycles of `onDays` with
-   threats, then `offDays` of calm. At the start of a cycle the narrator picks `incidentsPerCycle`
-   moments at random within the "on" days. The first cycle starts on `firstThreatDay` (Orrin day 11,
-   Maren day 13), or when the narrator is picked if that is later. Orrin's 4.6 + 6.0 days give one or
-   two big threats every 10.6 days; Maren's 8 + 8, one every 16. Two threats of one cycle are always at least
-   `minSpacingDays` apart (Orrin's 1.9, RimWorld's Cassandra): the moments are drawn in the "on" days less the gaps,
-   sorted, and pushed apart by one gap each. Until 2026-11-14 the spacing was in the data but not read, and the year
-   run's seed 7 met two raids minutes apart that killed six colonists.
-2. **By chance**, per category: each category the narrator has a `mtbDays` for (mean days between)
-   rolls once: it happens with chance (check length / mean days), RimWorld's own MTB roll. Jinx rolls
-   big threats this way too; Orrin and Maren leave them to the cycle. Diseases are rolled with the
-   mean days divided by the difficulty's `diseaseFrequency` (Peaceful's 0.33: three times rarer).
-   Their mean days are the **biome's** (`Biomes.diseaseMtbDays`: 30 in a tropical swamp to 90 in the desert), and which one comes
-   goes by the biome's `diseases` (the wiki's table, percent; no malaria in the tundra). The kinds the game doesn't have yet
-   (mechanites, organ decay, animal flu and plague) keep their share of the outbreaks, which then don't come. Until 2026-12-22
-   the narrators' own 8 to 12 days were used, four to ten times too often. A biome without `diseases` still uses those.
+Two clocks run, one for hostile events (raids, packs, mad animals, diseases, incidents with a negative letter) and one for friendly ones (the
+rest: traders, visitors, wanderers, quest offers, nature). The narrator looks at them every 24 game minutes. When one runs out, one event of that
+side comes and a new wait is drawn: `hostileDays` 2 or `friendlyDays` 1, times the narrator's own `pace` (Orrin steady, +-25%; Maren
+hostile ones half as rare again, +-40%; Jinx no rhythm, +-90%). If nothing of that side can happen, it looks again 6 hours later.
 
-When a category comes up, one **incident** of it is picked by weight among those that can happen now:
+**Which event**: by weight. How the categories weigh against each other is still RimWorld's: a category's rate is 1 / `mtbDays` (big threats of Orrin
+and Maren: what their `threatCycle` comes to), diseases by the **biome's** `diseaseMtbDays` and the difficulty's `diseaseFrequency`, and
+which disease by the biome's `diseases`. No big threat before `firstThreatDay` (Orrin 11, Maren 13); the first raid has its own days (difficulty.md).
+
+### One thing at a time
+
+Both clocks stand still while (`Sim::eventsHeld`):
+
+- enemies are on the colony's map, or an event began less than 4 hours ago (friendly: 1);
+- the main character is away: on another map, in a caravan or flying;
+- a quest is under way at its place, or a quest's own raid is due within 6 hours.
+
+**A quest begins at its place**: accepting it holds nothing. It is under way once somebody of the colony is within 15 m of the place (or on its
+map), until an hour after they left. **"Start now"** (`QuestCommand "start"`) puts it under way from anywhere; a quest whose raid comes to the
+colony sends it at once. Refused while the colony is under attack or another quest is under way. However it began, a quest holds events for 36
+hours at most, and can do so again a day later, so nobody hides from raids by camping at a wreck.
+
+**A quest place reached during an attack on the colony** stays asleep (no guards wake) until the attack is over, unless somebody walks right in. A
+quest's raids (refugees, defend, the traveller's two raiders, what errands leave behind) wait while anything is under way, and their deadline with them.
+
+**What was held off builds up**: the clocks then tick faster, up to `overhang` 50% after 2 days held, until the lost time is caught up. After
+whatever held them, nothing hostile starts for `breatherHours` 8.
+
+**Sliders** (Settings > Difficulty, "When things happen" and "How likely each event is"): `events.hostileRate`, `events.friendlyRate`
+(1 = the above, 0 = none), `events.overhang`, `events.breatherHours`, and `incident.<defName>` for every incident with a `baseChance`.
+
+An event made by hand (`FireIncidentCommand`, the developer menu) skips all of this. The Events window (L) shows when the next ones are due or
+what holds them.
+
+One **incident** is picked by weight among those that can happen now:
 
 - the day is at least its `earliestDay`, and `cooldownDays` have passed since it last happened;
 - the colony has at least `minColonists` living colonists;
@@ -51,7 +68,7 @@ Its weight is `baseChance`, times the **population factor** for incidents marked
 five, 0.4 at nine, below 0 from twelve), faded in over the first ten days from a neutral 1
 (`populationIntentByDay`; our reading of "fades in"), never below `minIncidentChanceFactor` (0.05;
 Jinx 0.2). A worker that says it can't after all (no hostile faction, no way in) is dropped and
-another drawn. A big threat on the cycle with nothing that can happen is missed, not saved up.
+another drawn. With none left the clock looks again later.
 
 ## Threat points
 
@@ -112,7 +129,7 @@ points as of the last check, and the incidents so far.
 sneed (2026-12-01): `ULettersSubsystem` shows each letter as a banner across the top for 6 s in its colour, then as a tab
 in a stack at the right edge (newest on top, 8 shown; hover for the text, right-click to put it away). **L** (rebindable,
 "EventsWindow") opens the **Events** window: the narrator and difficulty, the colony wealth and threat points (what the
-next threat is scaled to), RaidSystem's adaptation days, when the next big threat is due, the spells in force, the last 10
+next threat is scaled to), RaidSystem's adaptation days, when the next events are due or what holds them, the spells in force, the last 10
 letters, and a button per Incidents def that fires it now (`FireIncidentCommand`, points 0 = the colony's own). The
 letters list is not saved: a load starts it empty.
 
@@ -122,14 +139,14 @@ machine cluster buys its members by `combatPower` with those points (see "Threat
 
 ## Saved
 
-Section `narrator` (version 1, [saves.md](saves.md)): the narrator and difficulty by name, its random
-stream, the current cycle's start and the threats still planned in it, the last time each incident
+Section `narrator` (version 2, [saves.md](saves.md)): the narrator and difficulty by name, its random
+stream, the two clocks, the time held off and the breather, the last time each incident
 happened (for cooldowns), the count, and the last wealth and points. A save from before T1 loads with
 the narrator off. It is all in `Sim::stateHash`.
 
 ## Not yet
 
-RimWorld's spacing rules between big threats beyond the cycle's `minSpacingDays`; Peaceful turning big
+Peaceful turning big
 threats off (the data has only its 0.1 threat scale); the difficulty's `infestationRate` (for T3's
 infestation); goodwill-hostile factions (C23); letters kept in a list after loading (the events are
 the letters for now). The chances, days and cooldowns are D10's recalled numbers: tune them with

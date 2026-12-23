@@ -407,12 +407,6 @@ bool UQuestPanelSubsystem::Start(uint32 Quest)
 	return true;
 }
 
-void UQuestPanelSubsystem::OpenTuning()
-{
-	SetOpen(true);
-	SetTuning(true);
-}
-
 void UQuestPanelSubsystem::DrawStart(const colony::QuestView& Quest)
 {
 	if (Quest.started)
