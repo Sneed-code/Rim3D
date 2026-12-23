@@ -603,3 +603,23 @@ TEST_CASE("Everyday motions: the angler faces the water, the rod in its hands an
         }
     }
 }
+
+TEST_CASE("Everyday motions: those who hold each other stand nearer, heavy ones further apart, and their hands are told") {
+    const WorkMotion* hug = motionNamed("Hug");
+    MOTION_REQUIRE(hug != nullptr);
+    CHECK(hug->closer > 0.0f);
+    int backs = 0;
+    for (const pairfit::Touch& t : hug->touches) {
+        backs += t.on == pairfit::Spot::UpperBack ? 1 : 0;
+        CHECK(t.to > t.from);
+    }
+    CHECK(backs == 4);
+    const PairPlace thin = placePair(*hug, 10.0f, 10.0f, 10.0f, 12.0f, 1.0f, 0.75f);
+    const PairPlace heavy = placePair(*hug, 10.0f, 10.0f, 10.0f, 12.0f, 1.0f, 0.75f, 0.036f);
+    MOTION_REQUIRE(thin.ok && heavy.ok);
+    CHECK(thin.partnerY - thin.leadY == doctest::Approx(hug->apart - hug->closer));
+    CHECK(heavy.partnerY - heavy.leadY == doctest::Approx(hug->apart - hug->closer + 0.036f));
+    const WorkMotion* tend = motionNamed("TendOnGround");
+    MOTION_REQUIRE(tend != nullptr);
+    CHECK_FALSE(tend->touches.empty());
+}

@@ -677,6 +677,36 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
 
+void FMakeHumanNeckNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	Neck.Initialize(RequiredBones);
+	Head.Initialize(RequiredBones);
+}
+
+bool FMakeHumanNeckNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	return FMath::Abs(Nod) + FMath::Abs(Aside) > 0.05f && Neck.IsValidToEvaluate(RequiredBones) && Head.IsValidToEvaluate(RequiredBones);
+}
+
+void FMakeHumanNeckNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const FCompactPoseBoneIndex NeckAt = Neck.GetCompactPoseIndex(Container);
+	const FCompactPoseBoneIndex HeadAt = Head.GetCompactPoseIndex(Container);
+	const FTransform N = Output.Pose.GetComponentSpaceTransform(NeckAt);
+	const FTransform H = Output.Pose.GetComponentSpaceTransform(HeadAt);
+	// From up towards ahead, and from up towards the right: a turn about the two's cross product, whichever hand they are of.
+	const FQuat Half = FQuat(FVector::CrossProduct(Up, Right).GetSafeNormal(), FMath::DegreesToRadians(Aside * 0.5f)) *
+		FQuat(FVector::CrossProduct(Up, Forward).GetSafeNormal(), FMath::DegreesToRadians(Nod * 0.5f));
+	FTransform NewNeck = N;
+	NewNeck.SetRotation((Half * N.GetRotation()).GetNormalized());
+	FTransform NewHead = H;
+	NewHead.SetLocation(N.GetLocation() + Half.RotateVector(H.GetLocation() - N.GetLocation()));
+	NewHead.SetRotation((Half * Half * H.GetRotation()).GetNormalized());
+	OutBoneTransforms.Add(FBoneTransform(NeckAt, NewNeck));
+	OutBoneTransforms.Add(FBoneTransform(HeadAt, NewHead));
+}
+
 bool FMakeHumanLimpArmNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
 	return Alpha[0] > 0.0f || Alpha[1] > 0.0f;
@@ -1892,6 +1922,36 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
+void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow)
+{
+	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
+	Goal = FMakeHumanHandGoal();
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (Alpha <= 0.0f || !Mesh || Fingers.IsNearlyZero() || Palm.IsNearlyZero())
+	{
+		return;
+	}
+	// How the hand bone lies to its own knuckles never changes: as drawn now, turned to the way asked for.
+	const TCHAR* S = bRight ? TEXT("r") : TEXT("l");
+	const FName HandBone(*FString::Printf(TEXT("hand_%s"), S));
+	const auto Loc = [Mesh, S](const TCHAR* Finger) { return Mesh->GetBoneLocation(FName(*FString::Printf(TEXT("%s_01_%s"), Finger, S))); };
+	FVector FingersNow, PalmNow;
+	if (Mesh->GetBoneIndex(HandBone) == INDEX_NONE ||
+		!MhHandFrame(Mesh->GetBoneLocation(HandBone), Loc(TEXT("index")), Loc(TEXT("pinky")), Loc(TEXT("middle")), nullptr, bRight, FingersNow, PalmNow))
+	{
+		return;
+	}
+	const FQuat From = FRotationMatrix::MakeFromXY(FingersNow, PalmNow).ToQuat();
+	const FQuat To = FRotationMatrix::MakeFromXY(Fingers, Palm).ToQuat();
+	const FTransform& C = Mesh->GetComponentTransform();
+	const FQuat Hand = (To * From.Inverse()) * Mesh->GetBoneQuaternion(HandBone);
+	Goal.Alpha = FMath::Clamp(Alpha, 0.0f, 1.0f);
+	Goal.Space = EMakeHumanGoalSpace::Component;
+	Goal.Target = FTransform(C.InverseTransformRotation(Hand).GetNormalized(), C.InverseTransformPosition(Wrist));
+	Goal.bRotation = true;
+	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
+}
+
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
 {
 	FMakeHumanHandGoal Goal;
@@ -2106,6 +2166,14 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		Seat.HipAboveCm = static_cast<float>(FMath::Clamp((HipZ - Ankle) * 0.11, 5.0, 14.0));
 		Seat.Alpha = 1.0f;
 	}
+	// The head's tip towards a partner (FMakeHumanNeckNode): off until one is near.
+	const bool bNeckBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) != INDEX_NONE && Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) != INDEX_NONE;
+	if (bNeckBones)
+	{
+		NeckTip.Neck.BoneName = TEXT("neck_01");
+		NeckTip.Head.BoneName = TEXT("head");
+		NeckTip.Alpha = 1.0f;
+	}
 	// Always through component space: the sever node at the end must be in the graph before anything is cut off (the
 	// engine keeps the root node it is given here).
 	bPhysics = true;
@@ -2122,6 +2190,11 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		{
 			Seat.ComponentPose.SetLinkNode(Previous);
 			Previous = &Seat;
+		}
+		if (bNeckBones)
+		{
+			NeckTip.ComponentPose.SetLinkNode(Previous);
+			Previous = &NeckTip;
 		}
 		if (bHandIK)
 		{
@@ -2174,6 +2247,10 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
+			if (MakeHuman->PairHandGoals[Side].Alpha > 0.0f)
+			{
+				ArmsIK.Goals[Side] = MakeHuman->PairHandGoals[Side];
+			}
 			if (MakeHuman->FreeHandGoals[Side].Alpha > 0.0f)
 			{
 				ArmsIK.Goals[Side] = MakeHuman->FreeHandGoals[Side];
@@ -2209,6 +2286,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		}
 		ArmsIK.bLimits = GMakeHumanArmLimits.GetValueOnGameThread() != 0;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
+		NeckTip.Nod = MakeHuman->HeadNod;
+		NeckTip.Aside = MakeHuman->HeadAside;
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).
 		if (const USkeletalMeshComponent* Body = MakeHuman->GetSkelMeshComponent())
 		{
@@ -2222,6 +2301,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				ArmsIK.Up = C.InverseTransformVectorNoScale(WUp).GetSafeNormal();
 				ArmsIK.Forward = C.InverseTransformVectorNoScale(WForward).GetSafeNormal();
 				ArmsIK.Right = C.InverseTransformVectorNoScale(WRight).GetSafeNormal();
+				NeckTip.Up = ArmsIK.Up;
+				NeckTip.Forward = ArmsIK.Forward;
+				NeckTip.Right = ArmsIK.Right;
 			}
 		}
 		// Hits and blasts since the last update; the node uses them on its next evaluation.

@@ -12,6 +12,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/PairFit.h"
 #include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
@@ -336,6 +337,10 @@ public:
 	double DistanceToDrawnBodyCm(const FVector& Point) const;
 	/** The drawn head's middle this frame (world); false without the bones. For tests that aim at heads. */
 	bool GetDrawnHeadCentre(FVector& Out) const;
+	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
+	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The last pair fit (smoke tests, notes). */
+	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
 	 *  follows; no collision needed). False if it misses. */
 	bool TraceDrawnBody(const FVector& From, const FVector& To, FVector& OutHit);
@@ -390,9 +395,10 @@ public:
 	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
 	bool IsSuitDrawn() const { return bSuitDrawn; }
 	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
-	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
+	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend; }
+	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -788,6 +794,11 @@ private:
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
+	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
+	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	colony::pairfit::Follow PairFollow;
+	bool bPairFitOn = false;
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;

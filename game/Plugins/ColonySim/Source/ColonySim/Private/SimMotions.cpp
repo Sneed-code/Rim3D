@@ -72,6 +72,13 @@ void motionAlong(const Footprint& f, float sign, float& outX, float& outY) {
     outY = by - ay;
 }
 
+// How much further apart than their height says two people stand for their build, metres.
+float motionGirth(const PawnLooks* a, const PawnLooks* b) {
+    return a != nullptr && b != nullptr ? static_cast<float>(pairfit::pairApart(0.0, static_cast<double>(a->height), static_cast<double>(b->height),
+                                                                                static_cast<double>(a->weight), static_cast<double>(b->weight)))
+                                        : 0.0f;
+}
+
 }  // namespace
 
 void Sim::addMotions(Snapshot& out) const {
@@ -150,7 +157,8 @@ void Sim::addMotions(Snapshot& out) const {
                 const WorkMotion* pair = lead.talkOk ? motionBook_.pair(lead.talkDef) : nullptr;
                 const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
                 const PairPlace place = pair != nullptr
-                                            ? placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep)
+                                            ? placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
+                                                        motionGirth(looksOf(lead.id), looksOf(partner.id)))
                                             : PairPlace{};
                 if (place.ok) {
                     a.def = b.def = pair->def;
@@ -206,14 +214,15 @@ void Sim::addMotions(Snapshot& out) const {
                     float fy = 0.0f;
                     motionAlong(*f, 1.0f, fx, fy);
                     const float height = (bodyHeightM(v->id) + bodyHeightM(o->id)) * 0.5f / motionBook_.bodyHeightM;
+                    const float girth = motionGirth(looksOf(v->id), looksOf(o->id));
                     // Whichever way round the clip's two look out from the couch.
                     ThingView* lead = v;
                     ThingView* partner = o;
-                    PairPlace place = placePair(*couple, vx, vy, ox, oy, height, kMotionPairStep);
+                    PairPlace place = placePair(*couple, vx, vy, ox, oy, height, kMotionPairStep, girth);
                     if (place.leadFaceX * fx + place.leadFaceY * fy < 0.0f) {
                         lead = o;
                         partner = v;
-                        place = placePair(*couple, ox, oy, vx, vy, height, kMotionPairStep);
+                        place = placePair(*couple, ox, oy, vx, vy, height, kMotionPairStep, girth);
                     }
                     if (place.ok) {
                         MotionView a;
@@ -406,6 +415,9 @@ void Sim::addMotions(Snapshot& out) const {
         }
         if (motion != nullptr) {
             m.def = motion->def;
+            if (patient && !motion->touches.empty() && target != kNoEntity && looksOf(target) != nullptr) {
+                m.with = target;  // its hands go to this body, wherever and however big it lies
+            }
             if (motion->anchor == MotionAnchor::Feet && m.placed && motion->forward != 0.0f && (m.faceX != 0.0f || m.faceY != 0.0f)) {
                 float go = motion->forward;
                 if (target != kNoEntity && reg.all_of<Footprint>(target)) {
