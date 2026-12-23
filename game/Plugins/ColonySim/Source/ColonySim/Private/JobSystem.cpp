@@ -2522,6 +2522,19 @@ JobSystem::StepResult JobSystem::deliver(Entity pawn, Job& job, std::string& why
 JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     if (job.handsOn == 0 && cellOf(reg.get<Position>(pawn)) != job.cell) {
+        // Shoved off its place (a body pushing past, a frame rising where it stood): it goes back, or to another
+        // side of the frame if its place can't be stood on now, a few times at most.
+        if (job.repaths < maxRepaths_) {
+            const ConstructionSite* site = reg.valid(job.thing) ? reg.try_get<ConstructionSite>(job.thing) : nullptr;
+            CellPos stand;
+            if (site != nullptr && construction_.workCell(site->rect(), cellOf(reg.get<Position>(pawn)), stand)) {
+                release(pawn, job);
+                job.cell = stand;
+                reserve(pawn, job);
+                ++job.repaths;
+                return StepResult::Repeat;
+            }
+        }
         why = "the pawn left its place beside the frame";
         return StepResult::Failed;
     }

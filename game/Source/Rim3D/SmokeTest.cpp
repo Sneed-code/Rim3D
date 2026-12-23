@@ -257,6 +257,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHorizonPhases();
 	}
+	else if (TestName == TEXT("mountains"))
+	{
+		BuildMountainPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();

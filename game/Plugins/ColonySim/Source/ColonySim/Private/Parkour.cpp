@@ -323,7 +323,7 @@ float ParkourSystem::topSurface(CellPos c) const {
     const CellPos below{c.x, c.y, c.level - 1};
     const float base = map_.groundHeight(below);
     if (below.level == 0 && map_.terrain(below) == Terrain::Rock) {
-        return base + rules_.rockTopM;
+        return base + std::max(rules_.rockTopM, map_.rockHeight(below));  // a mountain's rock stands taller
     }
     const Entity building = map_.buildingAt(below);
     if (building != kNoEntity && !parkourClimbBuilding(things_, building) &&
@@ -333,7 +333,7 @@ float ParkourSystem::topSurface(CellPos c) const {
     }
     const Roof roof = map_.roof(below);
     if (roof == Roof::Thick && below.level == 0) {
-        return base + rules_.rockTopM;
+        return base + std::max(rules_.rockTopM, map_.rockHeight(below));  // a mountain's rock stands taller
     }
     if (roof == Roof::Thin) {
         return base + Map::kLevelHeightM;

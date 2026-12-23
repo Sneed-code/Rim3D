@@ -206,7 +206,7 @@
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],
-      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset"],
+      "makes": ["game/Content/Rim3D/Generated/Water/M_WaterWaveStep.uasset", "game/Content/Rim3D/Generated/Water/M_Waterfall.uasset", "game/Content/Rim3D/Generated/Water/M_WaterfallMist.uasset"],
       "run": [{"commandlet": "WaterArt", "args": ["-AllowCommandletRendering"]}]
     },
     {

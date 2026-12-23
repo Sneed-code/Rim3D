@@ -12,7 +12,8 @@
  */
 namespace TerrainDraw
 {
-	/** Metres a rock cell stands above the ground height. The mountain's roof is at this height. */
+	/** Metres a lone rock cell stands above the ground height, and the height of a tunnel's ceiling under the mountain.
+	 *  A mountain range's rock stands taller: Map::rockHeight (docs/design/mountains.md). */
 	constexpr float RockHeightM = 4.0f;
 
 	/** Metres above the ground at which a built (thin) roof is drawn. */
@@ -24,10 +25,17 @@ namespace TerrainDraw
 	/** Cells along one side of a terrain chunk (one mesh, one set of plant instances). */
 	constexpr int32 ChunkCells = 32;
 
-	/** Centimetres the drawn surface at a point (metres) stands above the sim's ground height there: the rock block. */
+	/** Centimetres the drawn surface at a point (metres) stands above the sim's ground height there: the rock. */
 	inline double SurfaceBonusCm(const colony::Map& Map, double XMetres, double YMetres)
 	{
 		const colony::CellPos Cell{FMath::FloorToInt32(XMetres), FMath::FloorToInt32(YMetres), 0};
-		return Map.inBounds(Cell) && Map.terrain(Cell) == colony::Terrain::Rock ? RockHeightM * 100.0 : 0.0;
+		return Map.inBounds(Cell) && Map.terrain(Cell) == colony::Terrain::Rock ? Map.rockHeight(Cell) * 100.0 : 0.0;
+	}
+
+	/** Centimetres the mountain stands over a cell's ground: its rock, or the mountain over a mined-out tunnel; 0 else. */
+	inline double MountainTopCm(const colony::Map& Map, const colony::CellPos& Cell)
+	{
+		return Map.inBounds(Cell) && (Map.terrain(Cell) == colony::Terrain::Rock || Map.roof(Cell) == colony::Roof::Thick)
+			? Map.rockHeight(Cell) * 100.0 : 0.0;
 	}
 }

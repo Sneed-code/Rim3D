@@ -276,7 +276,7 @@ void AOverseerPawn::PlaceBody()
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
 			// Rock stands as a block on the ground, and a mined-out tunnel keeps the mountain's roof over it.
 			const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
-			const double Block = Map.roof(Cell) == colony::Roof::Thick ? TerrainDraw::RockHeightM * 100.0 : 0.0;
+			const double Block = TerrainDraw::MountainTopCm(Map, Cell);
 			Location.Z = FMath::Max(Location.Z, GroundZ + Block + 150.0);
 		}
 	}
