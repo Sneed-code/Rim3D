@@ -424,10 +424,11 @@ namespace
 			}
 		}
 		// The mouth of the insect lair (docs/design/insect-lair.md): past its line the floor, the walls and the roof are the
-		// lair's own (UInsectLairSubsystem), so the ground stops there.
+		// lair's own (UInsectLairSubsystem), and so is the earth over it, so the ground stops there.
 		const auto LairInner = [&Map](int32 X, int32 Y)
 		{
-			return Map.hasDeepLevel() && Map.lair().onSeam(X, Y) && Map.lair().pastSeam(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f) > 0.0f;
+			return Map.hasDeepLevel() && (Map.lair().mouthRock(X, Y)
+				|| (Map.lair().onSeam(X, Y) && Map.lair().pastSeam(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f) > 0.0f));
 		};
 		for (int32 Y = 0; Y < Ny; ++Y)
 		{
@@ -496,6 +497,10 @@ namespace
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
+				if (LairInner(X, Y))
+				{
+					continue;
+				}
 				const bool bRock = IsRock(X, Y);
 				const bool bHollow = !bRock && Map.roof(colony::CellPos{X, Y, 0}) == colony::Roof::Thick;
 				if (!bRock && !bHollow)
@@ -550,17 +555,7 @@ namespace
 						return;
 					}
 					const bool bOpen = !IsMass(NX, NY);
-					if (bRock && LairInner(NX, NY))
-					{
-						// Over the lair's mouth: only what stands over the tunnel's roof.
-						const auto Roofed = [&](const FVector& Low, const FVector& High)
-						{
-							const float Roof = Map.lair().ceilingAt(static_cast<float>(Low.X) * 0.01f, static_cast<float>(Low.Y) * 0.01f);
-							return FVector(Low.X, Low.Y, FMath::Min(High.Z, FMath::Max(Low.Z, Roof * 100.0 - 20.0)));
-						};
-						Ground.AddFlatQuad(Roofed(LowA, TopA), Roofed(LowB, TopB), TopB, TopA, Out, SideColor);
-					}
-					else if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
+					if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
 					{
 						// The skin already comes down to the ground here (it may stand a hand over it).
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);

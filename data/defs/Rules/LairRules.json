@@ -7,9 +7,9 @@
    "spread": {"halfM": 60, "gapM": 5, "brood": 4, "larder": 3, "den": 3, "midden": 2, "nursery": 2, "pocket": 9, "queenRadiusM": 14, "queenHighM": 11, "loops": 0.35},
    "tunnels": {"halfMinM": 1.7, "halfMaxM": 2.3, "mainHalfMinM": 2.5, "mainHalfMaxM": 3.1, "shallowM": 7, "deepM": 24, "slopeMost": 0.34},
    "mounds": {"queen": 5, "brood": 3, "den": 2, "gate": 1, "larder": 1},
-   "dress": {"eggsPer100M2": 9, "glowPer100M2": 2.6, "ribEveryM": 5, "strandPer100M2": 3, "huskPer100M2": 2},
+   "dress": {"eggsPer100M2": 15, "glowPer100M2": 2.6, "ribEveryM": 5, "strandPer100M2": 5, "huskPer100M2": 2},
    "life": {"foundM": 32, "wakeM": 45, "points": 3600, "insectsMin": 26, "insectsMost": 64, "noticeM": 15, "feelM": 6, "callM": 12, "outsideM": 40,
-    "hatchSeconds": 40, "regrowDays": 0.2, "queenLeashM": 3, "queenReachM": 8.5, "queen": "Chitinid_Queen", "loot": "AncientDanger", "deadLoot": "RuinStash",
+    "hatchSeconds": 40, "regrowDays": 0.2, "queenLeashM": 3, "queenBodyM": 7, "queenReachM": 8.5, "queen": "Chitinid_Queen", "loot": "AncientDanger", "deadLoot": "RuinStash",
     "guards": ["Spelopede", "Megaspider", "Chitinid_Ravager"], "tenders": ["Megascarab", "Megascarab", "Megascarab", "Spelopede"], "sleepers": ["Megaspider", "Chitinid_Ravager", "Megaspider"]}
   }
 ]

@@ -369,7 +369,10 @@ void Map::digLair(const MapSettings& settings) {
             }
         }
     }
-    // The boulders over the mouth lie on the tunnel's roof: nothing of it stands out of the ground.
+    // The earth and the boulders over the mouth (lairMouthLid, lairMouthRocks): a low heap, not a 4 m block of rock.
+    if (rockHeight_.empty()) {
+        rockHeight_.assign(groundHeight_.size(), kRockBlockM);
+    }
     for (int y = std::max(0, hole.y - reach); y <= std::min(height_ - 1, hole.y + reach); ++y) {
         for (int x = std::max(0, hole.x - reach); x <= std::min(width_ - 1, hole.x + reach); ++x) {
             if (!lair.mouthRock(x, y)) {
@@ -379,8 +382,8 @@ void Map::digLair(const MapSettings& settings) {
             for (int k = 0; k < 9; ++k) {
                 roof = std::max(roof, lair.ceilingAt(static_cast<float>(x) + 0.5f * static_cast<float>(k % 3), static_cast<float>(y) + 0.5f * static_cast<float>(k / 3)));
             }
-            const CellPos c{x, y, 0};
-            setRockHeight(c, roof + 1.0f - groundHeight(c));
+            const size_t i = static_cast<size_t>(y * width_ + x);
+            rockHeight_[i] = std::max(roof + 1.8f - groundHeight_[i], 1.2f);
         }
     }
     levels_ = std::max(levels_, kDeepLevel + 1);

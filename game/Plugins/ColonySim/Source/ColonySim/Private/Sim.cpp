@@ -689,6 +689,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
+    movement_->setBigBodies([this](std::vector<MovementSystem::BodyPost>& posts) {
+        const Entity queen = lair_ != nullptr ? lair_->queen() : kNoEntity;
+        const entt::registry& reg = things_->registry();
+        if (queen == kNoEntity || !things_->spawned(queen)) {
+            return;
+        }
+        // Her front, and the sac behind her (tools/insects/queen.py).
+        const Position& pos = reg.get<Position>(queen);
+        const Posture* posture = reg.try_get<Posture>(queen);
+        const float fx = posture != nullptr ? posture->facingX : 1.0f;
+        const float fy = posture != nullptr ? posture->facingY : 0.0f;
+        static constexpr float kBody[3][2] = {{0.0f, 0.9f}, {-2.6f, 1.2f}, {-4.4f, 1.1f}};
+        for (const auto& b : kBody) {
+            posts.push_back({queen, pos.x + fx * b[0], pos.y + fy * b[0], b[1], pos.level});
+        }
+    });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;

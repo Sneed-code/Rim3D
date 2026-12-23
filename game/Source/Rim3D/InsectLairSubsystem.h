@@ -65,7 +65,7 @@ protected:
 private:
 	void Reset();
 	void Upload(const FLairBlockBuild& Build);
-	void PlacePieces(const colony::InsectLair& Lair);
+	void PlacePieces(const colony::Map& Map);
 	void UpdateLights(float DeltaTime);
 	void UpdateGroundHidden();
 	UInstancedStaticMeshComponent* NewPieces(UStaticMesh* Mesh, bool bShadow, float CullCm);

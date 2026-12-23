@@ -106,6 +106,7 @@ struct COLONY_API LairRules {
     double hatchSeconds = 40.0; // the queen's brood, one at a time, while somebody is down there
     double regrowDays = 0.2;    // one more this often while nobody is, up to what it was
     float queenLeashM = 3.0f;   // how far from the middle of her hall she goes: she is too heavy to walk about
+    float queenBodyM = 7.0f;    // her sac reaches this far behind her: no other insect hatches nearer
     float queenReachM = 8.5f;   // somebody this near the middle she strikes at herself; for the rest she calls
     std::vector<std::string> guards, tenders, sleepers;  // Things defs, more of one kind by naming it more than once
     std::string queen = "Chitinid_Queen";

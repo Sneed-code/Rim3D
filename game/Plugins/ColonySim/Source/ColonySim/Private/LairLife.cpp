@@ -2,6 +2,7 @@
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
@@ -146,9 +147,9 @@ std::vector<LairSystem::Person> LairSystem::people() const {
 Entity LairSystem::hatch(DefId kind, const LairRoom& room) {
     const auto clearOfBodies = [this](CellPos c) {
         for (const auto [e, mover, pos] : things_.registry().view<const Mover, const Position>().each()) {
-            (void)e;
             (void)mover;
-            if (pos.level == c.level && std::hypot(pos.x - static_cast<float>(c.x) - 0.5f, pos.y - static_cast<float>(c.y) - 0.5f) < 2.0f) {
+            const float space = e == state_.queen ? rules_.queenBodyM : 2.0f;
+            if (pos.level == c.level && std::hypot(pos.x - static_cast<float>(c.x) - 0.5f, pos.y - static_cast<float>(c.y) - 0.5f) < space) {
                 return false;
             }
         }
@@ -176,6 +177,30 @@ Entity LairSystem::hatch(DefId kind, const LairRoom& room) {
         if (e != kNoEntity) {
             if (Animal* a = things_.registry().try_get<Animal>(e)) {
                 a->staysUntil = time_.seconds + kSecondsPerDay;
+            }
+            // Each looks its own way; the queen lies along her hall, her face to the way in.
+            if (Posture* posture = things_.registry().try_get<Posture>(e)) {
+                float fx = rng_.range(-1.0f, 1.0f);
+                float fy = rng_.range(-1.0f, 1.0f);
+                if (kind == queenDef_) {
+                    fx = room.ux;
+                    fy = room.uy;
+                    for (const LairTunnel& t : map_.lair().tunnels()) {
+                        if (t.main && !t.path.empty()) {
+                            const auto& end = t.path.back();
+                            const float side = (end[0] - room.x) * room.ux + (end[1] - room.y) * room.uy;
+                            if (std::hypot(end[0] - room.x, end[1] - room.y) < room.rx + 4.0f) {
+                                fx = side < 0.0f ? -room.ux : room.ux;
+                                fy = side < 0.0f ? -room.uy : room.uy;
+                            }
+                        }
+                    }
+                }
+                const float len = std::hypot(fx, fy);
+                if (len > 0.01f) {
+                    posture->facingX = fx / len;
+                    posture->facingY = fy / len;
+                }
             }
         }
         return e;

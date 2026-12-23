@@ -52,10 +52,9 @@ namespace
 
 	// The lair's skin in the terrain material's own terms (as USkyRocksSubsystem): dug earth and stone on the walls, trodden soil
 	// underfoot; darker where it is damp, and long resin stains down the walls.
-	TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> InsectLairSkin(const colony::InsectLair& Lair, const colony::CellRect& Block)
+	TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> InsectLairSkin(const colony::LairMesh& Mesh)
 	{
 		TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> Out = MakeShared<FLairBlockBuild, ESPMode::ThreadSafe>();
-		const colony::LairMesh Mesh = colony::lairMesh(Lair, Block, InsectLairVoxel);
 		const int32 Num = static_cast<int32>(Mesh.position.size());
 		Out->Positions.Reserve(Num);
 		Out->Normals.Reserve(Num);
@@ -188,10 +187,11 @@ void UInsectLairSubsystem::RebuildAll()
 	const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> Lair = MakeShared<const colony::InsectLair, ESPMode::ThreadSafe>(Sim.map().lair());
 	for (const colony::CellRect& Block : colony::lairBlocks(*Lair))
 	{
-		Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairSkin(*Lair, Block); }));
+		Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairSkin(colony::lairMesh(*Lair, Block, InsectLairVoxel)); }));
 	}
-	Stats.BlocksWanted = Pending.Num();
-	PlacePieces(*Lair);
+	Stats.BlocksWanted = Pending.Num() + 1;
+	Upload(*InsectLairSkin(colony::lairMouthLid(Sim.map())));  // the earth over the way in
+	PlacePieces(Sim.map());
 }
 
 void UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
@@ -232,8 +232,9 @@ UInstancedStaticMeshComponent* UInsectLairSubsystem::NewPieces(UStaticMesh* Mesh
 	return Component;
 }
 
-void UInsectLairSubsystem::PlacePieces(const colony::InsectLair& Lair)
+void UInsectLairSubsystem::PlacePieces(const colony::Map& Map)
 {
+	const colony::InsectLair& Lair = Map.lair();
 	// The kit came through the FBX import with its front turned to +Y (TerrainDress.FlipY).
 	constexpr double FlipY = -1.0;
 	TMap<FString, UInstancedStaticMeshComponent*> ByName;
@@ -276,7 +277,7 @@ void UInsectLairSubsystem::PlacePieces(const colony::InsectLair& Lair)
 		// As UTerrainDressSubsystem's pieces (M_RockPBR): moss, wet, the rock's colour, how far to pull to it, the water's height.
 		static constexpr float Look[7] = {0.35f, 0.15f, 0.2f, 0.17f, 0.13f, 0.35f, -1.0e6f};
 		Boulders->SetNumCustomDataFloats(7);
-		for (const colony::LairPiece& Rock : colony::lairMouthRocks(Lair))
+		for (const colony::LairPiece& Rock : colony::lairMouthRocks(Map))
 		{
 			// Its foot is its origin; the sim gives the middle.
 			const FVector At(Rock.x * 100.0, Rock.y * 100.0, Rock.z * 100.0 - Size.Z * 0.5 * Fit * Rock.scaleUp);

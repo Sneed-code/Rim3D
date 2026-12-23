@@ -185,6 +185,7 @@ LairRules LairRules::read(const DefDatabase& defs) {
     r.regrowDays = std::max(0.01, d->number("life.regrowDays", r.regrowDays));
     r.queenLeashM = num("life.queenLeashM", r.queenLeashM);
     r.queenReachM = num("life.queenReachM", r.queenReachM);
+    r.queenBodyM = num("life.queenBodyM", r.queenBodyM);
     const auto names = [&](const char* path, std::vector<std::string>& out) {
         for (size_t i = 0; i < d->count(path); ++i) {
             out.push_back(d->textAt(path, i));
@@ -913,6 +914,9 @@ void InsectLair::dress(const LairRules& rules, uint64_t seed) {
             const float across = rng.range(-1.0f, 1.0f) * (r.ry + 1.0f);
             x = r.x + r.ux * along - r.uy * across;
             y = r.y + r.uy * along + r.ux * across;
+            if (r.kind == LairRoomKind::Queen && lairDist(x, y, r.x, r.y) < rules.queenBodyM + 0.4f) {
+                continue;  // she lies there, and turns there
+            }
             const float deep = in(x, y);
             if (deep < from || deep > to || !floorCell(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y))) || !clearOf(x, y, clear)) {
                 continue;
@@ -957,12 +961,12 @@ void InsectLair::dress(const LairRules& rules, uint64_t seed) {
         const float larder = r.kind == LairRoomKind::Larder ? 1.0f : 0.0f;
         const float midden = r.kind == LairRoomKind::Midden ? 1.0f : 0.0f;
         const Lay lays[] = {
-            {LairPropKind::Comb, r.kind == LairRoomKind::Pocket || midden > 0.0f ? 0.8f : 3.2f + 3.0f * larder, 0.3f, 0.9f, 0.9f, 0.8f, 1.3f, true},
+            {LairPropKind::Comb, r.kind == LairRoomKind::Pocket || midden > 0.0f ? 1.2f : 5.0f + 2.5f * larder, 0.3f, 0.9f, 0.9f, 0.8f, 1.3f, true},
             {LairPropKind::Eggs, egg, 0.6f, 3.2f, 0.75f, 0.7f, 1.3f, false},
             {LairPropKind::Cocoon, 0.5f + 7.0f * larder, 0.42f, 0.62f, 0.8f, 0.85f, 1.2f, true},
             {LairPropKind::Bones, 0.6f + 9.0f * midden + 1.5f * larder, 0.6f, 5.0f, 0.6f, 0.7f, 1.3f, false},
             {LairPropKind::Husks, rules.huskPer100M2 * (1.0f + 2.0f * midden), 0.5f, 6.0f, 0.5f, 0.7f, 1.3f, false},
-            {LairPropKind::Resin, 3.0f, 0.3f, 0.8f, 0.8f, 0.8f, 1.4f, true},
+            {LairPropKind::Resin, 4.0f, 0.3f, 0.8f, 0.8f, 0.8f, 1.4f, true},
             {LairPropKind::Glow, rules.glowPer100M2, 0.3f, 1.2f, 0.35f, 0.8f, 1.3f, true},
             {LairPropKind::Strand, rules.strandPer100M2, 1.0f, 9.0f, 0.0f, 0.7f, 1.4f, false},
         };

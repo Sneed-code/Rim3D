@@ -37,9 +37,9 @@ def ring_at(t):
 
 def middle(t):
     """Half the width, and the height of the axis, before the sac is pressed on the ground."""
-    grow = 0.40 + 1.02 * ease(0.05, 0.40, t)
+    grow = 0.40 + 1.02 * ease(0.10, 0.44, t)
     wide = grow * (1.0 - 0.86 * ease(0.62, 1.03, t) ** 1.5)
-    high = 1.62 * (1 - ease(0.0, 0.36, t)) + 1.10 * ease(0.0, 0.36, t)
+    high = 1.62 * (1 - ease(0.02, 0.42, t)) + 1.10 * ease(0.02, 0.42, t)
     return wide, high * (1 - 0.62 * ease(0.70, 1.0, t))
 
 
@@ -226,7 +226,7 @@ def build(mesh, names):
     return o
 
 
-def move(arm, actions):
+def move(arm, actions, sac):
     """In each clip the sac keeps hold of the ground and gives to the front's movement; a slow squeeze runs down it."""
     scene = bpy.context.scene
     pose = arm.pose.bones
@@ -252,20 +252,34 @@ def move(arm, actions):
             bone.rotation_mode = "QUATERNION"
         for i, f in enumerate(range(a, b + 1)):
             scene.frame_set(f)
-            turn = (CONTACT - rest.translation).rotation_difference(CONTACT - heads[i])
-            first.matrix = Matrix.Translation(heads[i]) @ turn.to_matrix().to_4x4() @ rest.to_3x3().to_4x4()
-            bpy.context.view_layer.update()
-            # Bones two and three lie on the ground and stay there.
-            for bone in (second, third):
-                want = bone.bone.matrix_local.copy()
-                bone.matrix = Matrix.Translation(Vector((heads[i].x * 0.0, want.translation.y, want.translation.z))) @ want.to_3x3().to_4x4()
-                bpy.context.view_layer.update()
             share = (f - a) / max(1, b - a)
             fade = 1 - ease(0.0, 0.8, share) if dead else 1.0
             sink = 0.10 * ease(0.35, 1.0, share) if dead else 0.0
             wave = [0.020 * fade * math.sin(2 * math.pi * (loops * share - lag)) for lag in (0.0, 0.33)]
-            for bone, s in ((second, wave[0]), (third, wave[1] - wave[0])):
-                bone.scale = (1 + s + (0.03 if dead else 0) * ease(0.35, 1, share) * (bone == second), 1.0, 1 + s - (sink if bone == second else 0))
+            squeeze = [(bone, (1 + s + (0.03 if dead else 0) * ease(0.35, 1, share) * (bone == second), 1.0, 1 + s - (sink if bone == second else 0)))
+                       for bone, s in ((second, wave[0]), (third, wave[1] - wave[0]))]
+            # Pressed down in front it rolls onto its new lowest point: the front lifts, the tail stays, nothing goes under.
+            lift = 0.0
+            for _ in range(8):
+                hold = CONTACT + Vector((0, 0, lift))
+                turn = (CONTACT - rest.translation).rotation_difference(hold - heads[i])
+                first.matrix = Matrix.Translation(heads[i]) @ turn.to_matrix().to_4x4() @ rest.to_3x3().to_4x4()
+                bpy.context.view_layer.update()
+                pitch = math.atan2(lift, BONES[3][0] - BONES[1][0])
+                lean = Matrix.Translation(hold) @ Matrix.Rotation(-pitch, 4, "X") @ Matrix.Translation(-CONTACT)
+                for bone in (second, third):
+                    bone.matrix = lean @ bone.bone.matrix_local
+                    bpy.context.view_layer.update()
+                for bone, s in squeeze:
+                    bone.scale = s
+                bpy.context.view_layer.update()
+                shown = sac.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+                co = np.empty(len(shown.vertices) * 3, np.float32)
+                shown.vertices.foreach_get("co", co)
+                low = float(co[2::3].min())
+                if low > -0.004:
+                    break
+                lift += 0.01 - low
             for bone in (first, second, third):
                 for path in ("rotation_quaternion", "location", "scale"):
                     bone.keyframe_insert(path, frame=f)
@@ -342,7 +356,7 @@ def main():
     lash.object = arm
     mesh.name = mesh.data.name = "Chitinid_Queen"
     arm.data.pose_position = "POSE"
-    move(arm, actions)
+    move(arm, actions, o)
     bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_animation_mode="ACTIONS", export_yup=True, export_apply=False)
     print("QUEEN", os.path.getsize(OUT) // 1024, "KB", sum(len(p.vertices) - 2 for m in (mesh, o) for p in m.data.polygons), "tris")
 

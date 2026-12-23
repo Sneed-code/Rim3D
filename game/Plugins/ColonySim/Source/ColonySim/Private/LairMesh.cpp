@@ -1,5 +1,6 @@
 // The drawn shape of the insect lair, and what stands in it (docs/design/insect-lair.md "The drawn lair").
 #include "ColonySim/LairMesh.h"
+#include "ColonySim/Map.h"
 
 #include <algorithm>
 #include <cmath>
@@ -60,7 +61,8 @@ float lairMeshField(const LairColumn& c, float x, float y, float z) {
     const float up = std::clamp((z - c.floor) * 0.8f, 0.0f, 1.0f);
     const float scoop = lairMeshNoise(x, y, z * 1.25f, 1.7f);
     const float claw = lairMeshNoise(x * 1.0f, y * 1.0f, z * 0.45f, 0.62f);
-    const float out = up * (0.42f * scoop * scoop + 0.13f * claw);
+    const float bite = std::clamp((scoop - 0.32f) * 2.6f, 0.0f, 1.0f);  // scoops with an edge between them, not waves
+    const float out = up * (0.40f * bite * bite * (3.0f - 2.0f * bite) + 0.15f * claw);
     // Above the floor's edge the wall is a face, not a line where floor and ceiling touch: that is what `deep` is for.
     const float wall = -(c.deep + out);
     const float roof = z - (c.ceiling + out);
@@ -260,8 +262,88 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     return out;
 }
 
-std::vector<LairPiece> lairMouthRocks(const InsectLair& lair) {
+namespace {
+
+// A ground cell with the lair's tunnel, or the rock round its mouth, under it.
+bool lairMouthCovered(const InsectLair& lair, int x, int y) {
+    return lair.mouthRock(x, y) || (lair.onSeam(x, y) && lair.pastSeam(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) > 0.0f);
+}
+
+// How high the earth over the mouth stands at a cell corner.
+float lairLidAt(const Map& map, int x, int y) {
+    const InsectLair& lair = map.lair();
+    float roof = -1.0e9f;
+    for (int k = 0; k < 9; ++k) {
+        roof = std::max(roof, lair.ceilingAt(static_cast<float>(x) + 0.5f * static_cast<float>(k % 3 - 1), static_cast<float>(y) + 0.5f * static_cast<float>(k / 3 - 1)));
+    }
+    const bool inside = lairMouthCovered(lair, x, y) && lairMouthCovered(lair, x - 1, y) && lairMouthCovered(lair, x, y - 1) && lairMouthCovered(lair, x - 1, y - 1);
+    return std::max(map.groundHeight(x, y), roof + 0.6f) + (inside ? 0.45f * lairMeshHash(x, y, 74) : 0.0f);
+}
+
+}  // namespace
+
+LairMesh lairMouthLid(const Map& map) {
+    LairMesh out;
+    if (!map.hasDeepLevel()) {
+        return out;
+    }
+    const InsectLair& lair = map.lair();
+    const CellPos hole = lair.entrance();
+    const int reach = static_cast<int>(lair.holeRadius()) + 8;
+    const auto normalAt = [&](int x, int y) {
+        const auto h = [&](int cx, int cy) {
+            const bool on = lairMouthCovered(lair, cx, cy) || lairMouthCovered(lair, cx - 1, cy) || lairMouthCovered(lair, cx, cy - 1) || lairMouthCovered(lair, cx - 1, cy - 1);
+            return on ? lairLidAt(map, cx, cy) : lairLidAt(map, x, y);  // it ends here: as if it went on level
+        };
+        const float nx = 0.5f * (h(x - 1, y) - h(x + 1, y));
+        const float ny = 0.5f * (h(x, y - 1) - h(x, y + 1));
+        const float len = std::sqrt(nx * nx + ny * ny + 1.0f);
+        return std::array<float, 3>{nx / len, ny / len, 1.0f / len};
+    };
+    const auto quad = [&](const std::array<std::array<float, 3>, 4>& p, const std::array<std::array<float, 3>, 4>& n) {
+        const uint32_t first = static_cast<uint32_t>(out.position.size());
+        out.position.insert(out.position.end(), p.begin(), p.end());
+        out.normal.insert(out.normal.end(), n.begin(), n.end());
+        for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u}) {
+            out.index.push_back(first + k);
+        }
+    };
+    for (int y = hole.y - reach; y <= hole.y + reach; ++y) {
+        for (int x = hole.x - reach; x <= hole.x + reach; ++x) {
+            if (!map.inBounds(CellPos{x, y, 0}) || !lairMouthCovered(lair, x, y)) {
+                continue;
+            }
+            const auto corner = [&](int cx, int cy) { return std::array<float, 3>{static_cast<float>(cx), static_cast<float>(cy), lairLidAt(map, cx, cy)}; };
+            quad({corner(x, y), corner(x + 1, y), corner(x + 1, y + 1), corner(x, y + 1)}, {normalAt(x, y), normalAt(x + 1, y), normalAt(x + 1, y + 1), normalAt(x, y + 1)});
+            // Its sides: down to the ground, or to the tunnel's roof where the way goes in under it.
+            const bool under = !lair.mouthRock(x, y);
+            const auto foot = [&](int cx, int cy) {
+                const float roof = under ? lair.ceilingAt(static_cast<float>(cx), static_cast<float>(cy)) - 0.2f : -1.0e9f;
+                return std::array<float, 3>{static_cast<float>(cx), static_cast<float>(cy), std::min(lairLidAt(map, cx, cy), std::max(map.groundHeight(cx, cy), roof))};
+            };
+            const int sides[4][6] = {{0, -1, 0, 0, 1, 0}, {1, 0, 1, 0, 1, 1}, {0, 1, 1, 1, 0, 1}, {-1, 0, 0, 1, 0, 0}};
+            for (const auto& s : sides) {
+                if (lairMouthCovered(lair, x + s[0], y + s[1])) {
+                    continue;
+                }
+                const auto a = foot(x + s[2], y + s[3]);
+                const auto b = foot(x + s[4], y + s[5]);
+                const auto topA = corner(x + s[2], y + s[3]);
+                const auto topB = corner(x + s[4], y + s[5]);
+                if (topA[2] - a[2] < 0.02f && topB[2] - b[2] < 0.02f) {
+                    continue;
+                }
+                const std::array<float, 3> n{static_cast<float>(s[0]), static_cast<float>(s[1]), 0.0f};
+                quad({a, b, topB, topA}, {n, n, n, n});
+            }
+        }
+    }
+    return out;
+}
+
+std::vector<LairPiece> lairMouthRocks(const Map& map) {
     std::vector<LairPiece> out;
+    const InsectLair& lair = map.lair();
     if (lair.empty() || lair.seam().empty()) {
         return out;
     }
@@ -303,6 +385,50 @@ std::vector<LairPiece> lairMouthRocks(const InsectLair& lair) {
         q.scaleUp = size * (0.8f + 0.3f * b);
         out.push_back(std::move(q));
         ++n;
+    }
+    // And a heap of them on the earth over it, where nobody walks, and up its bare sides.
+    const auto add = [&](float x, float y, float z, int key, int layer) {
+        LairPiece q;
+        q.kind = LairPropKind::Column;
+        q.name = "boulder";
+        q.x = x;
+        q.y = y;
+        q.scale = 1.2f + 1.1f * lairMeshHash(key, layer, 77);
+        q.scaleUp = q.scale * (0.75f + 0.35f * lairMeshHash(key, layer, 78));
+        q.z = z + 0.2f * q.scaleUp;
+        q.yawDeg = 360.0f * lairMeshHash(key, layer, 79);
+        const bool room = std::none_of(out.begin(), out.end(), [&](const LairPiece& o) {
+            const float dz = 0.8f * (o.z - q.z);
+            const float gap = 0.36f * (o.scale + q.scale);
+            return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) + dz * dz < gap * gap;
+        });
+        if (room) {
+            out.push_back(std::move(q));
+        }
+    };
+    const int reach = static_cast<int>(lair.holeRadius()) + 8;
+    for (int y = lair.entrance().y - reach; y <= lair.entrance().y + reach; ++y) {
+        for (int x = lair.entrance().x - reach; x <= lair.entrance().x + reach; ++x) {
+            if (!lairMouthCovered(lair, x, y)) {
+                continue;
+            }
+            const int key = x * 4099 + y;
+            const float cx = static_cast<float>(x) + 0.5f;
+            const float cy = static_cast<float>(y) + 0.5f;
+            const float top = std::min(lairLidAt(map, x, y), lairLidAt(map, x + 1, y + 1));
+            for (const auto& s : {std::array<int, 2>{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                if (lairMouthCovered(lair, x + s[0], y + s[1]) || !lair.mouthRock(x, y)) {
+                    continue;
+                }
+                const float fx = cx + 0.25f * static_cast<float>(s[0]);
+                const float fy = cy + 0.25f * static_cast<float>(s[1]);
+                int layer = 1;
+                for (float z = map.groundHeight(x + s[0], y + s[1]); z < top - 0.5f; z += 0.85f) {
+                    add(fx, fy, z, key, layer++);
+                }
+            }
+            add(cx - 0.25f + 0.5f * lairMeshHash(x, y, 75), cy - 0.25f + 0.5f * lairMeshHash(x, y, 76), top, key, 0);
+        }
     }
     return out;
 }

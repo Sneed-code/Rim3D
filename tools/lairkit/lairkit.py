@@ -248,8 +248,15 @@ def rib(k, stems, arch):
         foot = (a * 0.55 + k.rng.uniform(-0.05, 0.05), k.rng.uniform(-0.16, 0.10), -0.05)
         r = k.rng.uniform(0.055, 0.085)
         sway = k.rng.uniform(-0.07, 0.07)
-        pts = [foot, (foot[0] * 0.62 + sway, 0.10, 0.55), (foot[0] * 0.34 - sway, 0.17, 1.15), (foot[0] * 0.45, 0.10, 1.75), (foot[0] * 0.9, -0.10 * arch, 2.20), (foot[0] * 1.6, -0.42 * arch, 2.52)]
-        tube(k, pts, [r * 1.9, r * 1.05, r * 0.85, r * 0.95, r * 1.2, r * 2.0], "resin", 16, 0.35, 0.05)
+        pts = [foot, (foot[0] * 0.62 + sway, 0.10, 0.55), (foot[0] * 0.34 - sway, 0.17, 1.15), (foot[0] * 0.45, 0.10, 1.75), (foot[0] * 0.9, -0.06 * arch, 2.20), (foot[0] * 1.5, -0.20 * arch, 2.50)]
+        tube(k, pts, [r * 1.9, r * 1.05, r * 0.85, r * 0.95, r * 0.8, r * 0.30], "resin", 16, 0.35, 0.05)
+        for _ in range(4):  # it frays into the earth: strings fanning out over wall and ceiling, no sawn-off end
+            z = k.rng.uniform(1.75, 2.15)
+            x = foot[0] * (0.45 + 0.45 * (z - 1.75) / 0.45)
+            y = 0.10 - 0.16 * arch * (z - 1.75) / 0.45
+            wide = x + k.rng.uniform(-0.42, 0.42)
+            back = k.rng.uniform(-0.40 * arch, 0.22)
+            tube(k, [(x, y, z - 0.10), (x * 0.6 + wide * 0.4, y * 0.6 + back * 0.4, z + 0.28), (wide, back, k.rng.uniform(2.45, 2.72))], [r * 0.75, r * 0.42, r * 0.10], "resin", 10, 0.4, 0.05)
     for i in range(stems + 1):  # cross strands
         z = k.rng.uniform(0.25, 2.2)
         s = k.rng.uniform(0.10, 0.24)

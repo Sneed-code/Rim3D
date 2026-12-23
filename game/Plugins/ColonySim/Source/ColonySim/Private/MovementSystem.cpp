@@ -288,6 +288,10 @@ void MovementSystem::requestDoorsAhead(Entity pawn, const Mover& mover, float x,
 void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     heldUp_ = 0;
     agents_.clear();
+    bodyPosts_.clear();
+    if (bigBodies_) {
+        bigBodies_(bodyPosts_);
+    }
     for (const auto [entity, pos, mover] : reg.view<const Position, const Mover>().each()) {
         if (reg.all_of<Mount>(entity)) {
             continue;  // under a rider, who is the one that moves (riding.md)
@@ -611,6 +615,15 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         constexpr int kMoveMaxWrecks = 8;
         MoveTrunk wrecks[kMoveMaxWrecks];
         int wreckCount = 0;
+        for (const BodyPost& post : bodyPosts_) {
+            const float px = post.x - a.x;
+            const float py = post.y - a.y;
+            const float d2 = px * px + py * py;
+            const float postReach = kTrunkBodyRadius + post.radius;
+            if (post.level == a.level && post.owner != a.entity && wreckCount < kMoveMaxWrecks && d2 >= postReach * postReach && d2 < (postReach + 3.0f) * (postReach + 3.0f)) {
+                wrecks[wreckCount++] = MoveTrunk{px, py, post.radius};
+            }
+        }
         const int bx = a.bucket % bucketsX;
         const int by = a.bucket / bucketsX;
         for (int cy = std::max(by - 1, 0); cy <= std::min(by + 1, bucketsY - 1); ++cy) {
