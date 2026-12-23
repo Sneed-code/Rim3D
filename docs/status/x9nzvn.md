@@ -9,11 +9,12 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
   somebody is within 45 m, raid, and may carry off grown men, who can be fetched back from the nest. Spears, clubs, bows, stones.
 - **New: flight for any creature** whose def or gene has a `flight` block with wings (`glideSpeed`): take-off, climb, glide, circle,
   hover, land, perch, tiredness, weight carried; round the floating rocks and trees; shot down they fall by the thrown-body rule.
-  Attacks: talon dive, spear or club pass, grab and drop, stones. A def with only `flight.height` (the hunter drone) just hovers.
+  Attacks: talon dive, spear or club pass (beside the target by `passBeside`, never through them), grab and drop, stones. A def with only `flight.height` (the hunter drone) just hovers.
 - **New: scraps** (hide, cloth, bone, feather) made on any body by one rule, `tools/harpy/scraps.py`; ordinary clothes fit too.
 - **New in the game's drawing:** `PawnFlightNode` (body and wings in the air), men held in the talons, `NestSubsystem`. Smoke `flight`.
 - **Checked in the cloud:** the full sim build and all 2,856 tests, on top of empire 61a048b6 and the floating mountains 8d98c70e, `check_defs`, `uecheck`,
   all sim files compiled as one, the nest through `codex_prep.py` and `check_surfaces.py`, the scraps on bodies of several builds.
+- **Film from the sim's own numbers:** `x9nzvn/harpy5_flight.mp4` in the project files.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
   art steps creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art, harpy-nest, harpy-nest-art and suit-art.
