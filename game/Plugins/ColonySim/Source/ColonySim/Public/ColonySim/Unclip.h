@@ -88,6 +88,12 @@ struct Tuning {
     double shift = 0.20;      // the most a whole body steps back, level, when its trunk is in somebody else's (0: seated, held)
     double gripped = 0.0;     // held round the middle by jaws: the legs leave them within this (a cosine) of `lane`
     V3 lane;                  // the way between those jaws, from side to side; zero for the way the body lies
+    // Where the lips let a leg out: `gap` is a point half way between the lips in the middle of the mouth, `open` the way
+    // from the lower jaw to the upper and `lips` the distance from the middle out to them. A thigh then slopes to the gap
+    // instead of going straight out through the snout. With `lips` 0 it only goes straight along `lane`.
+    V3 gap;
+    V3 open;
+    double lips = 0.0;
     V3 up{0.0, 0.0, 1.0};
     unsigned fixed = 0;       // one bit a limb: its end must stay where it is (a hand on a rifle's grip), only the joints between give way
     int rounds = 18;

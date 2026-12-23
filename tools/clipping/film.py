@@ -6,7 +6,7 @@ from pairs import Two,MOT,clip
 import rend as R, bpy
 OUT=WORK+'/clipfilm'; RATE=15
 # name, what, bodies, from second, seconds, camera from and to (beside the body), lens
-SEG=[('trex','jaw','man',.1,2.6,(-3.3,-2.2,.3),(.1,.45,0),64),('ride','ride','man',0.,2.2,(-2.3,-1.7,.6),(0,-.25,-.02),70),('argue','Argue','bigman+smallwoman',1.2,1.8,(-.3,-3.6,.35),(0,0,.0),62),
+SEG=[('trex','jaw','man',.1,1.8,(-3.3,-2.2,.3),(.1,.45,0),64),('ride','ride','man',0.,2.2,(-2.3,-1.7,.6),(0,-.25,-.02),70),('argue','Argue','bigman+smallwoman',1.2,1.8,(-.3,-3.6,.35),(0,0,.0),62),
      ('hug','Hug','man+woman',1.,2.8,(-.5,-3.3,.3),(0,0,.12),76),('sit','CampfireSit','bigman',1.,2.2,(-1.3,-2.4,.9),(-.05,-.15,-.05),78)]
 def run(what,bodies):
     if what=='jaw': a,_,_,_,k=jaw(bodies); return [who(bodies)],[([p],[q]) for _,p,q in k]
@@ -29,11 +29,12 @@ if __name__=='__main__':
         if what=='jaw': beast(MODELS+'/TRex.glb','AttackGrab'); at0=float(np.load(WORK+'/../rex/fly.npz')['t0'])
         if what=='ride': long=beast(MODELS+'/AkhalTekeCoat.glb','Trot')
         fps=bpy.context.scene.render.fps; mid=None
-        for i in([int(secs*RATE)//2] if still else range(int(secs*RATE))):
+        for i in([int(x) for x in os.environ.get('AT',str(int(secs*RATE)//2)).split(',')] if still else range(int(secs*RATE))):
             k=int((t0+i/RATE)*FPS)
             if k>=len(K): break
             if what in('jaw','ride'): f=(at0+k/FPS)*fps if what=='jaw' else (k/FPS*fps)%long; bpy.context.scene.frame_set(int(f),subframe=f-int(f))
             c=np.mean([p[I['spine_01'],:3] for p in K[k][0]],0); mid=c if mid is None or what=='jaw' else mid*.8+c*.2; R.cam(tuple(mid+eye),tuple(mid+to),lens)
             for side,poses in enumerate(K[k]):
+                if str(side) not in os.environ.get('SIDES','01'): continue  # (before stays as it was when only the rule changed)
                 for g,p in zip(F,poses): g.set(*Solid.back(p))
                 R.shot(f'{OUT}/{"st_" if still else ""}{name}_{i:03d}_{side}.jpg')

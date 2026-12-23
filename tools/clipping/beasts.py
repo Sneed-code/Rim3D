@@ -16,6 +16,7 @@ def seated(b,s,n,f,hip,feet,ahead,up):
         T=least((X[c]-X[t])/U,(knee-X[t])/U); C=least(T@(X[o]-X[c])/W,(end-knee)/W); D_[t]=T@D_[t]; D_[c]=C@T@D_[c]
     return s.pose(D_,fk(b,D_,X[I['pelvis']]))
 _r={}
+GAP,LIPS=(0.,1.8,float(os.environ.get('GAPZ',-.42))),.42  # the T-rex's lips, in its head bone's axes: across, along the snout, up
 def ride(k,clip,secs=2.,rows=None):
     d=json.load(open(MODELS+'/seat.json'))['horse_art'][0]; r=d['rider']; a=Model(MODELS+'/AkhalTekeCoat.glb',('Hair','Eye','Tongue')); s=solid(k); s.reset(); b=who(k); j=a.names.index(r['bone']); R0,X0=a.rest; V=lambda v:np.array([v[1],-v[0],v[2]],float)
     body=a.solid; B=[];A=[];W=[];keep=[]
@@ -26,13 +27,13 @@ def ride(k,clip,secs=2.,rows=None):
     return a,B,A,W,keep
 def jaw(k,fly=WORK+'/../rex/fly.npz'):
     """Held, from the ragdoll of the thrown-body preview (7n9xzd/grab-film-tools/run.py), 30 a second while the jaws are shut."""
-    Z=np.load(fly); F=Z['F']; ix={str(n):i for i,n in enumerate(Z['seg'])}; t0=float(Z['t0']); a=Model(MODELS+'/TRex.glb'); head=a.names.index('DEF-head'); side=int(np.abs(a.rest[0][head][0]).argmax()); s=solid(k); s.reset(); b=who(k); B=[];A=[];W=[];keep=[]
+    Z=np.load(fly); F=Z['F']; ix={str(n):i for i,n in enumerate(Z['seg'])}; t0=float(Z['t0']); a=Model(MODELS+'/TRex.glb'); head=a.names.index('DEF-head'); s=solid(k); s.reset(); b=who(k); B=[];A=[];W=[];keep=[]
     mix=lambda p,q: (lambda u:u[0]@u[2])(np.linalg.svd(p+q))
     for i in range(int((110/30-t0)*FPS)):
         q=F[i*60//FPS]; g=lambda n:q[ix[n]]; D_=[]
         for j,n in enumerate(BONES): z=n.rpartition('_')[0]; D_.append(g(n) if n in ix else np.eye(3) if n=='Root' else mix(g('spine_01'),g('spine_03')) if n=='spine_02' else mix(g('spine_03'),g('head')) if n=='neck_01' else g('spine_03') if z=='clavicle' else D_[PAR[j]])
         D_=np.array(D_); P=s.pose(D_,fk(b,D_,q[-1].diagonal())); H=a.at('AttackGrab',t0+i/FPS); T=a.solid.tubes(H); mid=P[:,:3].mean(0); near=np.linalg.norm((T[:,:3]+T[:,3:6])/2-mid,axis=1)<1.8+T[:,6]; own=np.nonzero(near)[0]; T=T[near]
-        c=s.clip(P,T); Q,o=s.step(P,T,1.,trunk=[0]*len(T),jaws=H[head,3:].reshape(3,3)[side]); e=s.clip(Q,T); n=lambda q:(BONES[s.bone[q[1]]]+' in '+(BONES[s.bone[q[2]]] if q[2]<len(s.bone) else a.name(own[q[2]-len(s.bone)]))) if q[1]>=0 else ''
+        h=H[head,3:].reshape(3,3); c=s.clip(P,T); Q,o=s.step(P,T,1.,trunk=[0]*len(T),jaws=np.concatenate([h[0],H[head,:3]+np.array(GAP)@h,h[2],[LIPS]])); e=s.clip(Q,T); n=lambda q:(BONES[s.bone[q[1]]]+' in '+(BONES[s.bone[q[2]]] if q[2]<len(s.bone) else a.name(own[q[2]-len(s.bone)]))) if q[1]>=0 else ''
         B.append((c[0],s.clip(P,T,limbs=True)[0]));A.append((e[0],s.clip(Q,T,limbs=True)[0]));W.append((n(c),n(e)));keep.append((H,P,Q))
     return a,B,A,W,keep
 if __name__=='__main__':

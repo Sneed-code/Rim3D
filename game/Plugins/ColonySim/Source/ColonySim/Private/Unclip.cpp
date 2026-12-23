@@ -864,6 +864,13 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     };
     // Held round the middle by jaws, a leg leaves them along the gap between them and is free beyond them: its first bone keeps
     // within a cone about that way, and the rest hangs from there as it did.
+    const auto thick = [&](size_t l) {
+        double r = 0.0;
+        for (const Piece& p : pieces) {
+            r = p.limb == static_cast<int>(l) && p.link == 0 ? std::max(r, p.at.rb) : r;
+        }
+        return r;
+    };
     const auto leadOut = [&] {
         for (size_t l = 0; tuning.gripped > 0.0 && columns[0].on && l < limbs.size(); ++l) {
             const size_t from = static_cast<size_t>(first[l]);
@@ -872,7 +879,25 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 continue;
             }
             const V3 lane = dot(tuning.lane, tuning.lane) > 0.5 ? tuning.lane : columns[0].way;
-            const V3 out = mul(lane, dot(sub(at[from], columns[0].mid), lane) >= 0.0 ? 1.0 : -1.0);
+            V3 out = mul(lane, dot(sub(at[from], columns[0].mid), lane) >= 0.0 ? 1.0 : -1.0);
+            if (tuning.lips > 0.0) {
+                const V3 to = sub(tuning.gap, now[from]);
+                const double wide = std::max(dot(to, out) + tuning.lips, 0.3 * tuning.lips);
+                V3 aim = add(mul(out, wide), mul(tuning.open, dot(to, tuning.open)));
+                // Two legs out of the same side lie next to each other in the gap, never one on top of the other.
+                const V3 fore = cross(lane, tuning.open);
+                for (size_t m = 0; m < limbs.size(); ++m) {
+                    const size_t root = static_cast<size_t>(first[m]);
+                    if (m == l || !limbs[m].folds || limbs[m].turns || dot(sub(at[root], columns[0].mid), lane) * dot(sub(at[from], columns[0].mid), lane) < 0.0) {
+                        continue;
+                    }
+                    const double apart = dot(sub(now[from], now[root]), fore);
+                    const double knees = dot(sub(at[from + 1], at[root + 1]), fore) + apart;
+                    const double half = std::max(0.5 * (thick(l) + thick(m)), 0.5 * std::abs(apart));
+                    aim = add(aim, mul(fore, (knees > 0.0 || (knees == 0.0 && l < m) ? half : -half) - 0.5 * apart));
+                }
+                out = normal(aim);
+            }
             const V3 has = normal(sub(now[from + 1], now[from]));
             const double c = dot(has, out);
             if (c >= tuning.gripped) {
@@ -985,6 +1010,8 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         const std::vector<int>& b = limbs[l].bones;
         const int up = parent[static_cast<size_t>(b[0])];
         const Frame root = up >= 0 ? pose[static_cast<size_t>(up)] : Frame{};
+        // (A leg in jaws may move faster: it hangs from a cone that goes smoothly with the head, and the flung body does not.)
+        const double quick = tuning.gripped > 0.0 && limbs[l].folds && !limbs[l].turns ? 5.0 * step : step;
         for (size_t k = 1; k < b.size(); ++k) {
             const size_t j = static_cast<size_t>(first[l]) + k;
             V3 want = sub(now[j], at[j]);
@@ -992,8 +1019,8 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             const V3 last = add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z)));
             const V3 change = sub(want, last);
             const double by = length(change);
-            if (by > step) {
-                want = add(last, mul(change, step / by));
+            if (by > quick) {
+                want = add(last, mul(change, quick / by));
             }
             const double far = length(want);
             const double most = tuning.farthest * reach[l];

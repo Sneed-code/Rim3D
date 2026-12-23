@@ -66,11 +66,15 @@ int uc_tubes(const Body* b, int* bone, int* limb, double* tubes) {
     return n;
 }
 void uc_reset(Body* b) { b->solver.reset(); }
+// jaws: 1 when held by some; lane: their way across, the gap, the way they open (3 each), the lips' distance.
 // pose: bones x 12, changed in place. others: n x 8. floor: 1 for the ground at z 0. out: before, after, moved, tests.
 void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws, const double* lane) {
     Tuning tuning;
-    tuning.gripped = jaws ? 0.96 : 0.0;
+    tuning.gripped = jaws ? (lane[9] > 0.0 ? 0.985 : 0.96) : 0.0;
     tuning.lane = {lane[0], lane[1], lane[2]};
+    tuning.gap = {lane[3], lane[4], lane[5]};
+    tuning.open = {lane[6], lane[7], lane[8]};
+    tuning.lips = lane[9];
     std::vector<Frame> p;
     for (size_t i = 0; i < b->parent.size(); ++i) {
         p.push_back(frameOf(pose + 12 * i));

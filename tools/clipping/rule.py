@@ -24,7 +24,7 @@ class Solid:
     def back(P): return np.transpose(P[:,3:].reshape(-1,3,3),(0,2,1)).copy(),P[:,:3].copy()
     def tubes(s,P): t=np.zeros((len(s.bone),8)); L.uc_place(s.p,P,t); return t
     def step(s,P,others=NONE,share=1.,floor=False,dt=1/30,trunk=None,jaws=None):
-        P=P.copy(); o=np.zeros(4); L.uc_step(s.p,P,np.ascontiguousarray(others,'f8'),trunk and bytes(bytearray(trunk)),len(others),share,floor,dt,o,jaws is not None,np.zeros(3) if jaws is None else np.ascontiguousarray(jaws,'f8')); return P,o
+        P=P.copy(); o=np.zeros(4); L.uc_step(s.p,P,np.ascontiguousarray(others,'f8'),trunk and bytes(bytearray(trunk)),len(others),share,floor,dt,o,jaws is not None,np.zeros(10) if jaws is None else np.ascontiguousarray(jaws,'f8')); return P,o
     def clip(s,P,others=NONE,floor=False,limbs=False):
         w=np.full(2,-1,'i4'); d=L.uc_clip(s.p,s.tubes(P),np.ascontiguousarray(others,'f8'),len(others),floor,w,limbs); return d,int(w[0]),int(w[1])
 def person(b):
