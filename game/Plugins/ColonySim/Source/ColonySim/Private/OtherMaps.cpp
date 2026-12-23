@@ -10,9 +10,11 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
@@ -24,6 +26,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Zones.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -132,6 +135,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
         sim->allies_->setOwner(allies_.get());
+        sim->shareStarshipDeck(*this);
         sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
@@ -154,6 +158,15 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
     return map;
 }
 
+// The starship is the colony's wherever it stands, and its inside thinks with the colony: one tree of research, worked on at
+// either end of the ramp.
+void Sim::shareStarshipDeck(Sim& home) {
+    starshipHome_ = &home;
+    if (shipDeck_ != nullptr && shipDeck_->rules == kStarshipDeck) {
+        research_->setOwner(home.research_.get());
+    }
+}
+
 // Once, when the ship's map is made: its doors, and the people and stores aboard. All saved with the map from then on.
 void Sim::furnishShipDeck() {
     if (shipDeck_ == nullptr) {
@@ -171,6 +184,29 @@ void Sim::furnishShipDeck() {
                 reg.emplace_or_replace<HitPoints>(door, HitPoints{hp, hp});
             }
             reg.emplace_or_replace<Unowned>(door);
+        }
+    }
+    std::vector<CellPos> larder;
+    for (const ShipDeckThing& f : shipDeck_->furniture) {  // the colony's from the start
+        const DefId def = defs_->idOf("Things", f.def);
+        const Entity thing = def.valid() ? things_->spawn(def, f.cell, 1, f.face) : kNoEntity;
+        if (thing == kNoEntity) {
+            continue;
+        }
+        if (const int hp = construction_->maxHitPoints(def, DefId{}); hp > 0) {
+            reg.emplace_or_replace<HitPoints>(thing, HitPoints{hp, hp});
+        }
+        if (defs_->get(def).flag("building.hopper")) {
+            larder.push_back(f.cell);
+        }
+    }
+    if (!larder.empty()) {  // raw food goes to the paste machine's larder by itself
+        const ZoneId zone = zones_->createStockpile(larder, StoragePriority::Important);
+        for (const DefId id : defs_->idsOfKind("Things")) {
+            const Def& def = defs_->get(id);
+            if (zone != kNoZone && def.text("category") == "Item" && !jobs_->pasteTakes(id)) {
+                zones_->setAllowed(zone, id, false);
+            }
         }
     }
     if (const Def* kind = SiteSystem::kindDef(*defs_, rules.kind); kind != nullptr) {

@@ -32,13 +32,30 @@ std::vector<CellPos> pasteSideCells(const CellRect& rect) {
 
 }  // namespace
 
+// The cells whose hoppers feed it: beside it, or (`building.hopperReach`, the starship's) as many cells off through a duct.
+std::vector<CellPos> JobSystem::pasteHopperCells(Entity dispenser) const {
+    const entt::registry& reg = things_.registry();
+    const CellRect rect = reg.get<Footprint>(dispenser).rect();
+    const int reach = static_cast<int>(defs_.get(reg.get<Thing>(dispenser).def).integer("building.hopperReach", 0));
+    if (reach <= 0) {
+        return pasteSideCells(rect);
+    }
+    std::vector<CellPos> cells;
+    for (int y = rect.minY - reach; y < rect.minY + rect.sizeY + reach; ++y) {
+        for (int x = rect.minX - reach; x < rect.minX + rect.sizeX + reach; ++x) {
+            cells.push_back(CellPos{x, y, rect.level});
+        }
+    }
+    return cells;
+}
+
 float JobSystem::pasteStock(Entity dispenser) const {
     const entt::registry& reg = things_.registry();
     if (!things_.spawned(dispenser) || reg.all_of<ConstructionSite>(dispenser) || !reg.all_of<Footprint>(dispenser)) {
         return 0.0f;
     }
     float stock = 0.0f;
-    for (const CellPos& cell : pasteSideCells(reg.get<Footprint>(dispenser).rect())) {
+    for (const CellPos& cell : pasteHopperCells(dispenser)) {
         const Entity hopper = map_.inBounds(cell) ? map_.buildingAt(cell) : kNoEntity;
         if (hopper == kNoEntity || isHopper_[reg.get<Thing>(hopper).def.value] == 0 || reg.all_of<ConstructionSite>(hopper) || reg.all_of<Toppled>(hopper)) {
             continue;
@@ -79,7 +96,7 @@ Entity JobSystem::dispensePaste(Entity dispenser, CellPos cell) {
     const DefId dispenserDef = reg.get<Thing>(dispenser).def;
     float needed = pasteCost_[dispenserDef.value];
     // Hoppers in row order, each stack as far as it is needed: whole items, so a little may go to waste (RimWorld's).
-    for (const CellPos& side : pasteSideCells(reg.get<Footprint>(dispenser).rect())) {
+    for (const CellPos& side : pasteHopperCells(dispenser)) {
         const Entity hopper = map_.inBounds(side) ? map_.buildingAt(side) : kNoEntity;
         if (needed <= 0.0f || hopper == kNoEntity || isHopper_[reg.get<Thing>(hopper).def.value] == 0 ||
             reg.all_of<ConstructionSite>(hopper) || reg.all_of<Toppled>(hopper)) {

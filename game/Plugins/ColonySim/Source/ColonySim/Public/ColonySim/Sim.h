@@ -61,6 +61,7 @@ struct GeneEffects;
 class Designations;
 class ExplosiveSystem;
 class FighterSystem;
+struct FighterMachine;
 class Areas;
 class DepartmentSystem;
 class StockKeeper;
@@ -916,6 +917,7 @@ private:
     bool starshipCommand(const StarshipCommand& command, std::string& error);
     bool boardStarship(Entity pawn, std::string& error);
     bool leaveStarship(Entity pawn, std::string& error);
+    bool moveStarshipStores(bool up, std::string& error);
     bool starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error);
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
@@ -948,6 +950,12 @@ private:
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
     void furnishShipDeck();
+    void shareStarshipDeck(Sim& home);
+    // The sim whose starship may stand on this map: the colony's own.
+    Sim& starshipOwner() { return starshipHome_ != nullptr ? *starshipHome_ : *this; }
+    void starshipStruck(Sim& at, const AirHit& hit);
+    void starshipBlast(Sim& at, const Explosion& ex);
+    bool starshipInReach(Sim& at, FactionId side, float x, float y, float range, FighterMachine& out);
     void relaySiteEvents(const Sim& map);
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
@@ -1109,6 +1117,7 @@ private:
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<StarshipSystem> starship_;   // after the raids and the star ports
+    Sim* starshipHome_ = nullptr;  // on another map: the colony's sim, which keeps the ship
     uint64_t starshipVolleys_ = 0;
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system
     std::unique_ptr<TransportPodSystem> pods_;   // after the job system

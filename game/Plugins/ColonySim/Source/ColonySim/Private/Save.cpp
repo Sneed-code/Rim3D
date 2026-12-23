@@ -3718,6 +3718,9 @@ void saveStarship(Ar& ar, StarshipState& s) {
             ar.value("recoil", b.recoil);
         });
     });
+    ar.list("parts", s.parts, [&](double& health) { ar.value(nullptr, health); });
+    ar.value("refit", s.refit);
+    ar.require(std::isfinite(s.refit) && s.refit >= 0.0f, "the save file has a bad starship refit");
 }
 
 template <typename Ar>
@@ -7742,7 +7745,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.designations.cells.push_back(static_cast<uint32_t>(cell));
         d.designations.kinds.push_back(static_cast<uint8_t>(kind));
     }
-    d.research = sim.research_->state();
+    d.research = sim.research_->ownState();
     d.ship = sim.ship_->state();
     d.starship = sim.starship_->saved();
     d.caravans = sim.caravans_->caravans();
@@ -8269,6 +8272,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->shareStarshipDeck(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});

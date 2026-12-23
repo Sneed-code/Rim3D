@@ -67,7 +67,8 @@ class Flat:
         v = np.array([(m @ p)[:] for p in k.v])
         v[:, 2] -= zs(v[:, 1])
         v[:, :2] += SHIFT
-        self.v, self.f = [Vector(p) for p in v], k.f
+        own = [u["own"] for u in rooms.USED if u["own"] and u["kit"] == k.name]          # beds and seats have a shape of their own
+        self.v, self.f = [Vector(p) for p in v], [f for f in k.f if not any(a <= f[0] < b for a, b in own)]
 
 
 SHIFT = 20.0                                                                            # the measuring grid starts at 0 and has no room for negative x
@@ -97,6 +98,7 @@ D.place, D.places, D.floors, D.heights, D.boxes, D.passage_walls, D.DOORS = plac
 
 def pieces():
     out = {}
+    rooms.USED.clear()
     for n, f in rooms.ROOMS.items():
         roomkit.LAMPS.clear()
         k = f()
@@ -114,6 +116,10 @@ def plan(got):
     # the two doors on the middle line are one cell wide: the cells beside it are mostly frame
     d["doors"] = [q for q in d["doors"] if q["along"] == "y" or q["cell"][0] == int(D.OX)]
     d["door"] = dict(sill="SS_InDoorSill", leaf="SS_InDoorLeaf")
+    # what one uses like the same thing in a base: its lowest cell, and the way it faces on the map
+    d["furniture"] = [{"def": u["name"], "cell": [round(D.OX - u["at"][0] - u["size"][0] / 2), round(u["at"][1] + D.OY - u["size"][1] / 2)], "face": u["face"]} for u in rooms.USED]
+    for u, q in zip(rooms.USED, d["furniture"]):
+        assert abs(D.OX - u["at"][0] - u["size"][0] / 2 - q["cell"][0]) < .01 and abs(u["at"][1] + D.OY - u["size"][1] / 2 - q["cell"][1]) < .01, u
     # rows of cells along the ship: from y to y (map), the deck's height at the first and the last
     d["heights"] = [[1 + D.OY, 11 + D.OY, rooms.BRIDGE, rooms.BRIDGE], [11 + D.OY, 13 + D.OY, rooms.BRIDGE, rooms.CREW], [13 + D.OY, 33 + D.OY, rooms.CREW, rooms.CREW],
                     [33 + D.OY, 38 + D.OY, rooms.CREW, 0.0]]

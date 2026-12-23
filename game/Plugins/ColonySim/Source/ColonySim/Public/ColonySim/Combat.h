@@ -234,6 +234,16 @@ struct Stunned {
 
 // An explosion (CombatSystem::explode): a blast of `damage` that falls off to `edgeFactor` of it at
 // `radius`, is stopped by walls and cover, and reaches pawns as 2 to 4 fragments each.
+// A shot that met a flying machine (setAirTargets): where, which way it flew, and whether it bursts there.
+struct AirHit {
+    uint32_t id = 0;
+    float amount = 0.0f;
+    Entity by = kNoEntity;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+    bool blast = false;
+};
+
 struct Explosion {
     float x = 0.0f;  // metres; z above sea level
     float y = 0.0f;
@@ -576,7 +586,7 @@ public:
         fieldDeflect_ = std::move(deflect);
     }
     void setAirTargets(std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> test,
-                       std::function<void(uint32_t, float, Entity)> hit) {
+                       std::function<void(const AirHit&)> hit) {
         airTest_ = std::move(test);
         airHit_ = std::move(hit);
     }
@@ -799,7 +809,7 @@ private:
     std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
-    std::function<void(uint32_t, float, Entity)> airHit_;
+    std::function<void(const AirHit&)> airHit_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;

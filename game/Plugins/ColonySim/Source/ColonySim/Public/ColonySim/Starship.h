@@ -71,6 +71,9 @@ struct StarshipRules {
     float limp = 0.1f;               // in the air it sets down by itself with less
     float patchPerHour = 0.02f;      // its crew patches the hull up to `grounded` wherever it stands
     float gunRange = 220.0f;
+    float blindRange = 0.5f;         // share of it with every mast shot off
+    float refitHours = 12.0f;        // its crew puts a lost engine back on, away from the dock too
+    float refitHealth = 0.25f;       // ... as good as this
     static StarshipRules read(const DefDatabase& defs);
 };
 
@@ -94,6 +97,8 @@ struct StarshipState {
     int escaped = 0;
     int64_t jumpedAt = 0;
     std::vector<ShipGunState> guns;
+    std::vector<double> parts;       // health of what can be shot off, in the battery's order (only in a save)
+    float refit = 0.0f;              // game seconds its crew has worked at putting a lost engine back on
 };
 
 class COLONY_API StarshipSystem {
@@ -129,6 +134,15 @@ public:
 
     // Why it can't take off now, in plain words; empty when it can.
     std::string groundedWhy(float hullShare) const;
+
+    // ---- What was shot off (ShipBattery's parts) ----
+    bool isEngine(size_t part) const;
+    int lostEngines() const;
+    float sight() const;                 // how far its own guns look for targets, metres
+    void partLost(size_t part);          // tells the player; with an engine goes the gun that stands on it
+    bool partsWhole() const;
+    void refitStep(float gameSeconds);   // while it stands: engines first
+
     bool useFuel(float amount);  // false, and nothing used, when there is less
     void announce(const char* what, float amount = 0.0f) const;
 

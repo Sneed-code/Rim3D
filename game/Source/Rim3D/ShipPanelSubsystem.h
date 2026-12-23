@@ -10,6 +10,7 @@
 #include "ShipPanelSubsystem.generated.h"
 
 class USimSubsystem;
+namespace colony { class Sim; struct StarshipView; }
 
 /** What the ship window and the ending screen drew and did (smoke test `ship`). */
 struct FShipPanelStats
@@ -24,6 +25,7 @@ struct FShipPanelStats
 	int32 CommandsSent = 0;
 	/** Rows of the starship's sections drawn in the last frame its window was open. */
 	int32 SectionRows = 0;
+	int32 PartRows = 0;  // guns, masts and engines of the starship that are hurt or gone
 	/** Frames the pilot's strip was drawn. */
 	int32 PilotFrames = 0;
 };
@@ -106,6 +108,7 @@ private:
 	void DrawStarship(USimSubsystem& Bridge);
 	void DrawPilot(USimSubsystem& Bridge);
 	/** The buttons up the ramp and down again, for whoever the player steers. */
+	void DrawParts(const colony::Sim& Colony, const colony::StarshipView& Ship);
 	void DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft);
 
 	bool bOpen = false;

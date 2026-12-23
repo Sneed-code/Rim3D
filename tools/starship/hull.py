@@ -230,7 +230,9 @@ def nose():
             k.lathe([(.22 + .06 * math.cos(q), .06 * math.sin(q)) for q in [math.tau * i / 8 for i in range(9)]], STEEL, 14, None, .5, False)
     for x in (-1.9, 1.9):                                                                 # landing lamps under the cheeks
         k.box((x, .2, 4.55), (.62, .5, .42), DARK, .05)
-        k.box((x, -.07, 4.55), (.48, .06, .3), "IS_Lit", .01, .95)
+        for q in (-.14, .14):
+            with k.at(T(x + q, -.04, 4.55) @ R(90, 0, 0)):
+                parts.headlamp(k, .115)
         k.tube([(x, .4, 4.72), (x * .95, .7, 4.85), (x * .8, 1.1, 4.8)], .022, "SS_Rubber", 6)
     k.mark_on("scuffs", (0, -.95, 4.65), (0, -1, 0), (2.6, .5), 1.0, depth=.4)
     return k
@@ -347,8 +349,10 @@ def bridge():
             k.cyl((0, 1.2, 0), (0, 1.2, .4), .06, STEEL, 10)
             k.cyl((0, 1.2, 0), (0, 1.2, .04), .24, RAW, 14)
     for x in (-1.7, 1.7):
-        k.box((x, 9.0, ZT - .03), (.24, 3.6, .08), DARK, .02)
-        k.box((x, 9.0, ZT - .08), (.12, 3.3, .04), "IS_Lit", 0, .6)
+        for y in (7.75, 9.0, 10.25):
+            with k.at(T(x, y, ZT) @ R(180, 0, 90)):
+                parts.tube_lamp(k, 1.15, .6)
+        k.cyl((x + .05, 7.2, ZT - .03), (x + .05, 10.8, ZT - .03), .014, "SS_Rubber", 7, ch=0)
     for i in range(5):                                                                    # cable runs under the ceiling
         k.cyl((-.5 + i * .25, 5.8, ZT - .06), (-.5 + i * .25, 12.2, ZT - .06), k.rng.uniform(.02, .045), k.rng.choice((STEEL, CU, "SS_Rubber")), 7, ch=0)
     # the window band
@@ -407,13 +411,15 @@ def bridge():
     k.box((-1.4, 9.6, ZT + .95), (1.3, 1.6, .4), PALE, .06)
     k.cyl((1.2, 8.6, ZT + .7), (1.2, 8.6, ZT + 1.02), .5, STEEL, 16)                      # escape hatch with a wheel
     k.cyl((1.2, 8.6, ZT + 1.02), (1.2, 8.6, ZT + 1.1), .36, P, 16)
-    for x, y, h in ((2.6, 10.8, 2.6), (2.75, 11.5, 1.7), (-2.7, 11.3, 3.2)):              # whip aerials
-        k.cyl((x, y, ZT + .5), (x, y, ZT + 1.0), .07, DARK, 8)
-        k.tube([(x, y, ZT + 1), (x, y + .1, ZT + 1 + h * .5), (x, y + .35, ZT + 1 + h)], [.022, .016, .01], STEEL, 5)
     for s in (1, -1):                                                                     # lamp bar on the brow
         k.box((s * 1.7, 5.2, ZT + .45), (.8, .3, .3), DARK, .04)
         for j in (-.2, .2):
-            k.cyl((s * 1.7 + j, 5.1, ZT + .45), (s * 1.7 + j, 4.98, ZT + .45), .12, "IS_Lit", 12, tone=.95)
+            with k.at(T(s * 1.7 + j, 5.06, ZT + .45) @ R(90, 0, 0)):
+                parts.headlamp(k, .15)
+        k.tube([(s * 1.7, 5.3, ZT + .58), (s * 1.7, 5.5, ZT + .72), (s * 1.6, 5.9, ZT + .70)], .02, "SS_Rubber", 6)
+        for q in (-.44, .44):                                                             # held by a bracket at each end
+            k.box((s * 1.7 + q, 5.28, ZT + .36), (.05, .34, .5), STEEL, .01)
+            k.cyl((s * 1.7 + q * 1.04, 5.2, ZT + .45), (s * 1.7 + q * 1.14, 5.2, ZT + .45), .045, RAW, 6, ch=.006)
     # fairing back into the hull
     k.armour([(s * x, y, z) for s in (1, -1) for x, y, z in ((4.8, 12.3, 7), (3.7, 12.3, ZT + .6), (4.9, 12.3, 8.4), (6.6, 17, 8.6), (4.6, 17, 11.2), (6.6, 17, 7))], H, (1.6, 3.2), t=(.05, .13), mats=MIX,
              skip=lambda n_, c_: abs(n_.y) > .98)
@@ -545,7 +551,8 @@ def hold():
         k.box((1.5, 0, .95), (.14, .1, .22), STEEL, .03)
         for yy in (-3.3, 3.3):
             k.box((.34, yy, 1.4), (.3, .34, .3), DARK, .04)
-            k.box((.5, yy, 1.4), (.06, .24, .2), "IS_Lit", .01, .9)
+            with k.at(T(.46, yy, 1.4) @ R(0, 90, 0)):
+                parts.headlamp(k, .11)
             k.tube([(.34, yy, 1.25), (.36, yy * 1.01, .6), (.36, yy * .99, -.2), (.2, yy, -.5)], .02, "SS_Rubber", 6)
         side = (1, 0, 0)
         k.mark_on("corners", (.36, 0, 0), side, (5.3, 3.1), .8, depth=.5)
@@ -700,7 +707,8 @@ def tail():
             k.box((3.32, 64.05, 5.7), (.55, .4, 5.1), RAW, .06)
             k.cyl((3.75, 64.2, 4.2), (3.75, 64.2, 7.4), .1, STEEL, 10)
             k.box((3.4, 64.3, 7.9), (.45, .3, .45), DARK, .04)
-            k.box((3.4, 64.47, 7.9), (.32, .05, .3), "IS_Lit", .01, .95)
+            with k.at(T(3.4, 64.42, 7.9) @ R(-90, 0, 0)):
+                parts.headlamp(k, .15)
     k.armour([(s * x, y, z) for s in (1, -1) for x, y, z in ((3.6, 57, 8.1), (4.4, 57, 11), (3.6, 64, 8.1), (3.5, 64, 10.4), (5, 57, 9), (4.6, 64, 8.9))], H, (1.5, 3), t=(.05, .13), mats=AFT, skip=lambda n, c: n.y < -.9)
     k.plates([(3.35, 64, 3.42), (3.35, 57, 3.42), (-3.35, 57, 3.42), (-3.35, 64, 3.42)][::-1], DECK, (1.5, 3), t=(.03, .06), detail=0)
     k.add([(-3.4, 57.2, 3.4), (3.4, 57.2, 3.4), (3.4, 57.2, 8.1), (-3.4, 57.2, 8.1)], [(0, 1, 2, 3)], DARK, .3)
@@ -708,7 +716,8 @@ def tail():
     for y in (58.6, 60.6, 62.6):
         k.box((0, y, 8.02), (6.4, .3, .3), STEEL, .04)
         for x in (-1.8, 1.8):
-            k.box((x, y + .5, 7.98), (1.2, .2, .1), "IS_Lit", .01, .9)
+            with k.at(T(x, y + .5, 8.05) @ R(180, 0, 0)):
+                parts.tube_lamp(k, 1.2, .9, True)
     for x, y, a_, b_, c_, m in ((-2.2, 59, 1.4, 1.4, 1.3, P), (-2.3, 60.7, 1.2, 1.2, 1.0, H), (2.3, 59.2, 1.3, 1.8, 1.6, TEAL)):                # cargo in the hold
         k.box((x, y, 3.5 + c_ / 2), (a_, b_, c_), m, .06)
         for q in (-.4, .4):
@@ -854,6 +863,114 @@ def nacelle():
     # box on top for the close defence gun, lamp on the outside
     k.armour([(X + a, y, z) for a, z in ((-1.3, 10.3), (1.3, 10.3), (-1.0, 11.0), (1.0, 11.0)) for y in (43.8, 47.0)], RAW, (1, 2), t=(.04, .08))
     k.cyl((X + 3.2, 45.2, Z), (X + 3.45, 45.2, Z), .16, "IS_Red", 12, tone=.8)
+    return k
+
+
+def mast():
+    """An aerial mast on the bridge's roof: footplate, braced pole with a step bolt every hand's breadth, search dish, whips. 4 m."""
+    k = Kit("SS_Mast")
+    k.fine = 1.6
+    k.box((0, 0, .03), (.62, .62, .06), RAW, .012)
+    for x in (-.24, .24):
+        for y in (-.24, .24):
+            k.cyl((x, y, .06), (x, y, .10), .032, STEEL, 6, ch=.005)
+            k.bar((x, y, .06), (x * .18, y * .18, .92), .045, .045, STEEL, .008)          # braces
+    k.cyl((0, 0, .06), (0, 0, 1.9), .075, STEEL, 14, ch=.006)
+    k.cyl((0, 0, 1.9), (0, 0, 3.0), .048, RAW, 12, ch=.005)
+    for z, r in ((.95, .115), (1.88, .10), (2.45, .075)):                                 # clamped joints
+        k.cyl((0, 0, z - .05), (0, 0, z + .05), r, DARK, 14, ch=.008)
+        for i in range(4):
+            a = math.tau * i / 4 + .4
+            k.cyl((r * math.cos(a), r * math.sin(a), z), ((r + .025) * math.cos(a), (r + .025) * math.sin(a), z), .014, STEEL, 6, ch=.002)
+    for i in range(5):
+        s = 1 if i % 2 else -1
+        k.cyl((s * .07, 0, 1.08 + i * .16), (s * .20, 0, 1.08 + i * .16), .011, STEEL, 6, ch=.002)
+    with k.at(T(0, -.16, 2.05) @ R(72, 0, 14)):                                            # the dish: ribbed bowl, feed horn on three struts
+        k.lathe([(.02, .02), (.16, .035), (.30, .085), (.40, .155), (.41, .165), (.395, .17), (.29, .105), (.15, .055), (.001, .045)], PALE, 28, None, .55, False)
+        k.lathe([(.395, .150), (.425, .155), (.425, .175), (.395, .178)], STEEL, 28, None, .5, False)
+        for i in range(8):
+            a = math.tau * i / 8
+            k.bar((.05 * math.cos(a), .05 * math.sin(a), -.005), (.38 * math.cos(a), .38 * math.sin(a), .125), .014, .03, RAW, .003)
+        for i in range(3):
+            a = math.tau * i / 3 + .3
+            k.cyl((.36 * math.cos(a), .36 * math.sin(a), .15), (.02 * math.cos(a), .02 * math.sin(a), .42), .008, STEEL, 6, ch=0)
+        k.cyl((0, 0, .36), (0, 0, .46), .035, DARK, 12, ch=.005)
+        k.box((0, 0, -.06), (.16, .20, .14), DARK, .02)
+    k.box((0, .12, 1.35), (.22, .14, .34), H, .02)                                       # amplifier box with its cooling ribs
+    for i in range(6):
+        k.box((0, .195, 1.23 + i * .045), (.18, .02, .014), DARK, .002)
+    k.bar((-.55, 0, 2.62), (.55, 0, 2.62), .035, .05, RAW, .006)                         # cross arm with three whips and two blades
+    for x, h in ((-.52, 1.25), (.0, 1.35), (.52, .95)):
+        z = 2.64 if x else 3.0
+        k.cyl((x, 0, z), (x, 0, z + .16), .022, DARK, 10, ch=.003)
+        k.tube([(x, 0, z + .15), (x, .02, z + .15 + h * .5), (x, .09, z + .15 + h)], [.010, .008, .005], STEEL, 6)
+    for x in (-.28, .28):
+        k.solid([(x + a, b, z) for a in (-.010, .010) for b, z in ((-.07, 2.65), (.07, 2.65), (.03, 2.90), (-.03, 2.90))], PALE, .003)
+    for a, b in (((.09, .05, .12), (.10, .16, 1.2)), ((-.06, .08, .12), (-.05, .15, 1.2))):     # its cables
+        k.tube([a, ((a[0] + b[0]) / 2 + .03, .14, .65), b], .014, "SS_Rubber", 7)
+    k.tube([(.05, .10, 1.52), (.07, .06, 1.9), (.05, -.05, 2.1)], .010, "SS_Rubber", 6)
+    return k
+
+
+def torn():
+    """What is left where something was shot off, 2 m across, looking along +z: plate edges bent open, ribs snapped, pipes and cables hanging."""
+    k = Kit("SS_Torn")
+    k.fine = 1.3
+    g = k.rng
+    k.lathe([(1.06, 0), (1.0, .015), (.86, -.16), (.001, -.20)][::-1], DARK, 40, None, .3, False)      # the dark inside
+    for i in range(7):                                                                   # decking and stringers broken through
+        t = g.uniform(0, 180)
+        with k.at(T(g.uniform(-.4, .4), g.uniform(-.4, .4), -.12 + i * .012) @ R(g.uniform(-9, 9), g.uniform(-9, 9), t)):
+            k.box((0, 0, 0), (g.uniform(.5, .95), g.uniform(.07, .24), .03), (STEEL, RAW, DARK)[i % 3], .006)
+    # the plates round it, bent open and torn into tongues, each with its own ragged end
+    cuts, t = [], g.uniform(0, .4)
+    while t < math.tau - .25:
+        cuts.append(t)
+        t += g.uniform(.42, 1.05)
+    cuts.append(cuts[0] + math.tau)
+    for i, (a0, a1) in enumerate(zip(cuts, cuts[1:])):
+        long_, curl, lean, twist, n = g.uniform(.22, .62), g.uniform(20, 120), g.uniform(5, 45), g.uniform(-.25, .25), max(4, round((a1 - a0) / .09))
+        ragged = [g.uniform(.72, 1.0) if 0 < j < n else g.uniform(.45, .8) for j in range(n + 1)]
+        G = []
+        for j in range(n + 1):
+            a, row, r_, z = a0 + (a1 - a0) * j / n, [], 1.04, .0
+            across = 1 - .35 * (2 * j / n - 1) ** 2                                        # a tongue bends most along its middle
+            for q in range(7):
+                row.append(Vector((r_ * math.cos(a + twist * q / 6 * z), r_ * .95 * math.sin(a + twist * q / 6 * z), z)))
+                bend = math.radians((lean + curl * q / 5) * across)
+                step = long_ * ragged[j] / 6
+                r_, z = r_ - step * math.cos(bend), z + step * math.sin(bend)
+            G.append(row)
+        m, w = (H, RAW, P, H, SC)[i % 5], .5 + g.uniform(-.08, .08)
+        for face, off in ((m, .007), (DARK, -.007)):                                     # painted outside, scorched inside
+            V = [p + Vector((p.x, p.y, 0)).normalized() * off + Vector((0, 0, off)) for row in G for p in row]
+            F = [(j * 7 + q, j * 7 + q + 1, (j + 1) * 7 + q + 1, (j + 1) * 7 + q) for j in range(n) for q in range(6)]
+            uv = [[(i * .37 + q_ * long_ / 6 / 2.2, j_ * (a1 - a0) / n / 2.2) for j_, q_ in ((j, q), (j, q + 1), (j + 1, q + 1), (j + 1, q))] for j in range(n) for q in range(6)]
+            k.add(V, F if off < 0 else [f[::-1] for f in F], face, w, smooth=True, uvs=uv if off < 0 else [u[::-1] for u in uv])
+        for j in range(n):                                                                # the torn edge: bright metal
+            p, q = G[j][6], G[j + 1][6]
+            o = Vector((0, 0, .012))
+            k.add([p - o, q - o, q + o, p + o], [(0, 1, 2, 3), (3, 2, 1, 0)], STEEL, .8)
+        for j in range(1, n, 2):                                                          # rivets still in it
+            p = G[j][1]
+            k.cyl(p + Vector((0, 0, .012)), p + Vector((0, 0, .028)), .016, STEEL, 7, ch=.003)
+    for x, y, h, t in ((-.45, -.25, .55, 9), (.12, .35, .42, -14), (.48, -.12, .60, 6), (-.10, -.45, .30, 20)):        # snapped ribs
+        with k.at(T(x, y, -.12) @ R(t, t * .6, t * 3)):
+            for q in (-.05, .05):
+                k.box((0, q, h / 2), (.14, .018, h), STEEL, .004)
+            k.box((0, 0, h * .45), (.02, .09, h * .9), STEEL, .003)
+            k.solid([(-.07, -.05, h), (.07, -.05, h), (.07, .05, h), (-.07, .05, h), (.05, .03, h + .13), (-.02, -.03, h + .08)], RAW, .004)
+    for x, y, r, h in ((-.62, .28, .075, .34), (.36, .40, .055, .28), (.62, .22, .06, .40), (-.25, .10, .09, .22)):      # pipes, broken open
+        k.lathe([(r, 0), (r, h - .03), (r * 1.18, h), (r * 1.02, h + .012), (r * .8, h - .02), (r * .8, .05), (.001, .05)], CU if r < .07 else STEEL, 16, T(x, y, -.1) @ R(g.uniform(-14, 14), g.uniform(-14, 14), 0), None, False)
+    for i in range(11):                                                                  # cables, bare copper at the ends
+        a, r = g.uniform(0, math.tau), g.uniform(.15, .65)
+        o = Vector((r * math.cos(a), r * math.sin(a), -.08))
+        d = Vector((g.uniform(-.35, .35), g.uniform(-.35, .35), g.uniform(.25, .55)))
+        e = o + d + Vector((0, -.18, -.12))
+        k.tube([o, o + d * .6 + Vector((0, .03, .08)), o + d, e], g.uniform(.011, .022), ("SS_Rubber", DARK)[i % 2], 7)
+        k.tube([e, e + Vector((.01, -.05, -.03))], .007, CU, 5)
+    k.mark("soot", (0, 0), (2.6, 2.4), 1.0, depth=.9)
+    k.mark("burn", (.1, .1), (1.9, 1.8), 1.0, depth=.9)
     return k
 
 
@@ -1048,7 +1165,7 @@ def frame():
     return k
 
 
-PIECES = {"SS_Nose": nose, "SS_Bridge": bridge, "SS_Hold": hold, "SS_Shoulder": shoulder, "SS_Drive": drive, "SS_Tail": tail, "SS_Ramp": ramp, "SS_Engine": nacelle, "SS_Leg": leg, "SS_Keel": keel,
+PIECES = {"SS_Nose": nose, "SS_Bridge": bridge, "SS_Hold": hold, "SS_Shoulder": shoulder, "SS_Drive": drive, "SS_Tail": tail, "SS_Ramp": ramp, "SS_Engine": nacelle, "SS_Leg": leg, "SS_Mast": mast, "SS_Torn": torn, "SS_Keel": keel,
           "SS_Frame": frame}
 GUNS = {"SS_GunHeavy": gun_heavy, "SS_GunAuto": gun_auto, "SS_GunPoint": gun_point, "SS_GunMissile": missiles}
 
@@ -1058,6 +1175,7 @@ def layout():
     M = S(-1, 1, 1)
     p = [("SS_Nose", T(), "plating"), ("SS_Bridge", T(), "computer"), ("SS_Hold", T(), "plating"), ("SS_Drive", T(), "drive"), ("SS_Tail", T(), "reactor"), ("SS_Ramp", T(), "plating")]
     for m in (T(), M):
+        p.append(("SS_Mast", m @ T(2.45, 10.9, 10.87), "computer"))
         p += [("SS_Shoulder", m, "engines"), ("SS_Engine", m, "engines")]
         for x, y, h in ((3.6, 12.6, 3.45), (5.6, 34.6, 3.0), (4.6, 54.4, 3.2)):
             p.append(("SS_Leg", m @ T(x, y, 0) @ T(0, 0, h) @ S(1, 1, h / 3.0), "frame"))
@@ -1067,6 +1185,15 @@ def layout():
     for m, s in ((T(), "Port"), (M, "Starboard")):
         g += [("SS_GunAuto", m @ T(9.0, 17.9, 8.0) @ R(0, 0, 0), (-30, 150), (-10, 60), "Shoulder" + s), ("SS_GunPoint", m @ T(10.55, 45.4, 11.0), (-180, 180), (-10, 80), "Point" + s)]
     return p, g
+
+
+def stumps():
+    """[(what came off: a gun's name, or a piece and its side, where the torn place lies)]"""
+    out = [(t, m @ S(q, q, q)) for t, m, q in (("Roof", T(0, 21.8, 11.40) @ R(-1.5, 0, 0), 1.15), ("Missiles", T(0, 60.2, 10.70) @ R(2, 0, 0), .8), ("Chin", T(0, 6.6, 3.80) @ R(0, 180, 0), .6))]
+    for m, s in ((T(), "Port"), (S(-1, 1, 1), "Starboard")):
+        out += [("Shoulder" + s, m @ T(9.0, 17.9, 7.95) @ S(.6, .6, .6)), ("SS_Mast" + s, m @ T(2.45, 10.9, 10.87) @ S(.30, .30, .30))]
+        out += [("SS_Engine" + s, m @ T(5.9, y, 7.7) @ R(0, 90, 0) @ S(.95, 1.35, .8)) for y in (52.5, 58.5)]
+    return out
 
 
 def fires():
