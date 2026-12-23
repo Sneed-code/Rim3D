@@ -515,6 +515,11 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
         order.useZone = false;
         order.minM = rules.raidMinM;
         order.maxM = rules.raidMaxM;
+        if (wish_ != nullptr && wish_->hasCell) {
+            order.nearX = raidCentre(wish_->cell.x);
+            order.nearY = raidCentre(wish_->cell.y);
+            order.nearest = true;
+        }
         order.mustReach = true;
         order.reach = squad.target;
         order.stayS = rules.raidStayS;
@@ -525,7 +530,11 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
         uint32_t id = 0;
         std::string why;
         if (!landing_->land(order, id, why)) {
-            break;
+            // Asked for from the developer menu: look over the whole map before giving up.
+            order.nearest = wish_ != nullptr && !order.nearest;
+            if (!order.nearest || !landing_->land(order, id, why)) {
+                break;
+            }
         }
         if (sent == 0) {
             entry = landing_->door(*landing_->find(id));
@@ -596,6 +605,10 @@ void RaidSystem::disembark(const Shuttle& lander) {
         squad.nextThink = now();
         return;
     }
+}
+
+void RaidSystem::dropSquads(const std::vector<uint32_t>& ids) {
+    std::erase_if(state_.squads, [&](const Squad& s) { return std::find(ids.begin(), ids.end(), s.id) != ids.end(); });
 }
 
 void RaidSystem::landerLost(const Shuttle& lander) {
@@ -710,7 +723,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         }
     }
     // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
-    const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault &&
+    const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault && (edge == kRaidByLander || wish_ == nullptr || !wish_->hasCell) &&
                           (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
     if (!found && !byLander) {
         error = "no way in from that edge to the colony";
@@ -817,14 +830,16 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     // Cells for them: round the target for drop pods, else around the entry, a metre apart (every other cell).
     std::vector<CellPos> cells;
     if (strategy == RaidStrategy::DropPods) {
-        const float tx = raidCentre(target.x);
-        const float ty = raidCentre(target.y);
+        const bool there = wish_ != nullptr && wish_->hasCell;  // right where the player pointed
+        const float tx = raidCentre(there ? wish_->cell.x : target.x);
+        const float ty = raidCentre(there ? wish_->cell.y : target.y);
+        const float nearest = there ? 0.0f : rules_.dropMinDistance;
         for (size_t i = 0; i < chosen.size(); ++i) {
             for (int attempt = 0; attempt < 120; ++attempt) {
                 const float dx = (rng_.unit() * 2.0f - 1.0f) * rules_.dropMaxDistance;
                 const float dy = (rng_.unit() * 2.0f - 1.0f) * rules_.dropMaxDistance;
                 const float d = std::sqrt(dx * dx + dy * dy);
-                if (d < rules_.dropMinDistance || d > rules_.dropMaxDistance) {
+                if (d < nearest || d > rules_.dropMaxDistance) {
                     continue;
                 }
                 const CellPos c{static_cast<int>(std::floor(tx + dx)), static_cast<int>(std::floor(ty + dy)), 0};
@@ -999,6 +1014,12 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
 bool RaidSystem::pickEntry(int edge, CellPos target, bool needReach, CellPos& entry) {
     const int w = map_.width();
     const int h = map_.height();
+    if (wish_ != nullptr && wish_->hasCell) {
+        return nearestFree(raidCentre(wish_->cell.x), raidCentre(wish_->cell.y), 0, needReach ? target : CellPos{-1, -1, 0}, 20, entry);
+    }
+    if (wish_ != nullptr && wish_->edge >= 0 && edge < 0) {
+        edge = wish_->edge;
+    }
     const int firstSide = edge >= 0 ? edge : static_cast<int>(rng_.below(4));
     Regions& regions = map_.regions();
     for (int attempt = 0; attempt < (edge >= 0 ? 40 : 160); ++attempt) {

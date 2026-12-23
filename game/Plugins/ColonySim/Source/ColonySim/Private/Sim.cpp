@@ -1379,10 +1379,16 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         });
     }
     narrator_->setWorker("Infestation", [this](IncidentFiring& f) {
-        if (!monsters_->infest(f.points, f.error, true)) {  // RimWorld's: only under overhead mountain
-            return false;
+        const SpawnWish* wish = raids_->wish();
+        bool mountain = wish == nullptr || !wish->hasCell;
+        if (!monsters_->infest(f.points, f.error, mountain)) {  // RimWorld's: only under overhead mountain
+            // The developer menu's come up anywhere when there is no mountain, so it can be tried on any map.
+            mountain = false;
+            if (wish == nullptr || wish->hasCell || !monsters_->infest(f.points, f.error, false)) {
+                return false;
+            }
         }
-        f.text = "Infestation: chitinids are tunnelling up from under the mountain.";
+        f.text = mountain ? "Infestation: chitinids are tunnelling up from under the mountain." : "Infestation: chitinids are tunnelling up out of the ground.";
         return true;
     });
     narrator_->setWorker("CruiseMissileStrike", [this](IncidentFiring& f) {
@@ -1408,7 +1414,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         std::sort(targets.begin(), targets.end());  // the view has no fixed order: another one after a load
         Rng rng = loot_->rngFor(0x6D69737369ULL, time_.seconds);
-        const Position aim = reg.get<Position>(targets[rng.below(static_cast<uint32_t>(targets.size()))]);
+        Position aim = reg.get<Position>(targets[rng.below(static_cast<uint32_t>(targets.size()))]);
+        if (const SpawnWish* wish = raids_->wish(); wish != nullptr && wish->hasCell) {
+            aim.x = static_cast<float>(wish->cell.x) + 0.5f;
+            aim.y = static_cast<float>(wish->cell.y) + 0.5f;
+        }
         const float bearing = rng.unit() * 6.2831853f;
         const float fromM = incident != nullptr ? static_cast<float>(incident->number("fromM", 6000.0)) : 6000.0f;
         if (artillery_->launchFromAfar(missile, aim.x, aim.y, bearing, fromM, rng) == kNoEntity) {
@@ -1423,7 +1433,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     narrator_->setWorker("RemnantCluster", [this](IncidentFiring& f) {
-        if (!clusters_->drop(f.points, f.error)) {
+        const SpawnWish* wish = raids_->wish();
+        if (!clusters_->drop(f.points, f.error, wish != nullptr && wish->hasCell ? &wish->cell : nullptr)) {
             return false;
         }
         f.hasCell = true;
@@ -1434,7 +1445,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     // The Remnant without a fortress: out of the sky close by, or walking in from the map's edge (half and half).
     narrator_->setWorker("RemnantRaid", [this, seed = settings.seed](IncidentFiring& f) {
         Rng rng(splitMix64(seed ^ static_cast<uint64_t>(time_.steps) ^ 0x72656D72616964ULL));
-        const bool sky = rng.below(2) == 0 && clusters_->raidFromSky(f.points, f.error);
+        const SpawnWish* wish = raids_->wish();
+        const bool walk = wish != nullptr && (wish->way == "OnFoot" || (wish->way.empty() && wish->edge >= 0));
+        const bool fall = wish != nullptr && (wish->way == "Sky" || (wish->way.empty() && wish->hasCell));
+        const bool sky = !walk && (rng.below(2) == 0 || fall) && clusters_->raidFromSky(f.points, f.error);
+        if (!sky && fall) {
+            return false;
+        }
         if (!sky && !monsters_->remnantCluster(f.points, -1, f.error)) {
             return false;
         }
@@ -1465,11 +1482,16 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             for (size_t i = factions.size(); i > 1; --i) {
                 std::swap(factions[i - 1], factions[rng.below(static_cast<uint32_t>(i))]);
             }
+            const SpawnWish* wish = raids_->wish();
+            const int edge = wish == nullptr ? -1 : wish->way == "Shuttle" ? kShuttleEdge : wish->edge;
+            if (wish != nullptr && !wish->faction.empty()) {
+                factions.assign(1, wish->faction);
+            }
             std::string lastError = "no faction can send them";
             for (const std::string& faction : factions) {
                 uint32_t visit = 0;
                 std::string error;
-                if (!trade_->startVisit(faction, kind, "", -1, visit, error)) {
+                if (!trade_->startVisit(faction, kind, "", kind == VisitKind::Orbital ? -1 : edge, visit, error)) {
                     lastError = error;
                     continue;
                 }
@@ -2469,6 +2491,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (const auto* god = std::get_if<GodModeCommand>(&command)) {
         applyGodModeCommand(*god, id);
+        return;
+    }
+    if (const auto* devEvent = std::get_if<DevEventCommand>(&command)) {
+        applyDevEventCommand(*devEvent, id);
         return;
     }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&command)) {
@@ -4226,6 +4252,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     tameRunners_.clear();
     stepDevOptions();
+    stepDevEvents();
     stepGodMode();  // god mode's plans build themselves (docs/design/god-mode.md)
     // A chunk's haul mark goes once it lies in a stockpile (RimWorld's "haul things" is done).
     {
@@ -6264,6 +6291,27 @@ uint64_t Sim::stateHash() const {
             h.add(m.tile);
             h.add(m.leftAt);
         }
+    }
+    if (devEvents_.next != 1) {  // likewise
+        h.add(devEvents_.next);
+        for (const DevEventRecord& r : devEvents_.records) {
+            h.add(r.id);
+            h.add(r.at);
+            for (const auto* ids : {&r.squads, &r.visits, &r.quests, &r.clusters, &r.falls}) {
+                h.add(static_cast<uint64_t>(ids->size()));
+                for (const uint32_t each : *ids) {
+                    h.add(each);
+                }
+            }
+            h.add(static_cast<uint64_t>(r.disasters.size() + r.weather.size()));
+            h.add(static_cast<uint64_t>(r.mad.size() + r.ill.size()));
+            h.add(static_cast<uint64_t>(r.blighted.size() + r.plants.size()));
+        }
+        uint64_t tagged = 0;
+        for (const auto [e, spawned] : things_->registry().view<const DevSpawned>().each()) {
+            tagged += splitMix64((static_cast<uint64_t>(entt::to_integral(e)) << 32) ^ spawned.event);  // in any order
+        }
+        h.add(tagged);
     }
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);

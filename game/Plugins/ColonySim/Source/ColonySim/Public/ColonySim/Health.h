@@ -479,6 +479,8 @@ public:
     // An outbreak (the hook for T3's events): gives the disease to up to `victims` of the candidates that could
     // catch it, picked with `rng`. Returns who caught it, in the order picked.
     std::vector<Entity> outbreak(DefId disease, std::vector<Entity> candidates, int victims, Rng& rng);
+    // The pawn is over the disease at once (dev tools). False if it hasn't got it.
+    bool cure(Entity pawn, DefId disease);
     DefId diseaseId(const std::string& name) const;   // a Hediffs def of class Disease; invalid otherwise
     bool isDisease(DefId hediff) const;
     // The disease's severity on the pawn (the worst one if it is an infection in several wounds), 0 if it has none.

@@ -165,6 +165,21 @@ public:
 	// Developer travel (docs/design/dev-travel.md, ColonyHudDevTravel.cpp): the main character to a world tile at once, under 0
 	// home; closes the menu, the world map and the build screen when it worked. Why not is kept for the travel page.
 	bool DevTravelTo(int32 Tile);
+	// Spawn an event (docs/design/dev-events.md, ColonyHudDevEvents.cpp): the page, the event picked on it (a DevEventInfo key),
+	// that one now with what is chosen (false: GetDevEventSaid says why not), and away with one (its id, the top bit set for the
+	// colony's own) or with all of them (0), or with every enemy on the viewed map.
+	void OpenDevEvents();
+	void PickDevEvent(const FString& Key);
+	bool FireDevEvent();
+	void ClearDevEvents(uint32 Only);
+	void ClearDevEnemies();
+	const FString& GetDevEventSaid() const { return DevEventSaid; }
+	void SetDevEventChoicesForTest(const FString& Faction, const FString& Way, int32 Place)
+	{
+		DevEventFaction = Faction;
+		DevEventWay = Way;
+		DevEventPlace = Place;
+	}
 	/** "Can't be hurt" (true) or "Nobody turns hostile" (false), switched over. */
 	void ToggleDevOption(bool bSafe);
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
@@ -282,6 +297,20 @@ private:
 	void DrawDevSwitches(float Width);
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	FString DevTravelWhyNot;
+	/** The events page, and what can be chosen for the event picked on it (ColonyHudDevEvents.cpp). */
+	void DrawDevEventsPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	void DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width);
+	/** The map cell in the middle of the view. False: off the map. */
+	bool DevEventLookCell(int32& OutX, int32& OutY) const;
+	char DevEventSearch[64] = {};
+	FString DevEventPicked;
+	FString DevEventFaction;   // empty: anyone
+	FString DevEventWay;       // empty: as the game would
+	int32 DevEventPlace = 0;   // 0 anywhere, 1 to 4 north, east, south, west, 5 where the player looks
+	float DevEventSize = 1.0f; // times the usual
+	bool bDevEventStart = true;
+	FString DevEventSaid;      // what came of the last one
+	bool bDevEventFailed = false;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
 	void DrawInfoWindow(USimSubsystem& Bridge, float Scale);
 	void DrawSettings(USimSubsystem& Bridge, float Scale);
@@ -412,7 +441,7 @@ private:
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
-	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel), the speed to put back. */
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel, 4 spawn an event), the speed to put back. */
 	bool bGameMenuOpen = false;
 	int32 GameMenuPage = 0;
 	int32 GameMenuSpeedBefore = 1;

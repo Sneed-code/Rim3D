@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/DevEvents.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -710,6 +711,11 @@ public:
     const GodModeState& godModeState() const { return godMode_; }
     // Developer options for looking round the world (docs/design/dev-travel.md).
     const DevOptions& devOptions() const { return dev_; }
+    // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
+    // not over yet, and what is left of one of those in plain words.
+    std::vector<DevEventInfo> devEventList() const;
+    const std::vector<DevEventRecord>& devEventRecords() const { return devEvents_.records; }
+    std::string devEventLeft(const DevEventRecord& record) const;
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -1024,6 +1030,20 @@ private:
     // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
     Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
+    // Developer events (DevEvents.cpp).
+    void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
+    bool fireDevEvent(const DevEventCommand& command, std::string& error);
+    bool makeDevEvent(const DevEventCommand& command, std::string& label, std::string& error);
+    bool clearDevEvent(uint32_t id, std::string& error);
+    void clearDevEnemies();
+    void devRemoveSquads(const std::vector<uint32_t>& ids);
+    bool devRemovePawn(Entity pawn);
+    void devRemoveThing(Entity thing);
+    bool devTaken(Entity thing) const;
+    void tagDevSpawned(Entity thing, uint32_t event);
+    void devFallLanded(uint32_t fall, Entity made);  // from ClusterSystem
+    void followDevEvents();
+    void stepDevEvents();
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();
@@ -1217,6 +1237,7 @@ private:
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
     DevOptions dev_;
+    DevEventState devEvents_;  // docs/design/dev-events.md
 };
 
 }  // namespace colony

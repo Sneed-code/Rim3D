@@ -2932,6 +2932,22 @@ void HealthSystem::updateDiseases(Entity pawn, Health& health, int64_t now) {
     }
 }
 
+bool HealthSystem::cure(Entity pawn, DefId disease) {
+    entt::registry& reg = things_.registry();
+    Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    if (health == nullptr || health->dead) {
+        return false;
+    }
+    bool had = false;
+    for (size_t i = health->diseases.size(); i-- > 0;) {
+        if (health->diseases[i].def == disease) {
+            cureDisease(pawn, *health, i);
+            had = true;
+        }
+    }
+    return had;
+}
+
 void HealthSystem::cureDisease(Entity pawn, Health& health, size_t index) {
     const DefId cured = health.diseases[index].def;
     const int part = health.diseases[index].part;
