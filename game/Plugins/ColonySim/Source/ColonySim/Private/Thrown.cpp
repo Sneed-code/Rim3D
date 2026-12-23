@@ -806,6 +806,39 @@ void ThrowSystem::near(const Ram& ram, float reach, Entity skip) {
     std::sort(near_.begin(), near_.end());
 }
 
+void ThrowSystem::trainStep(const std::vector<TrainRam>& cars, Rng& rng) {
+    if (cars.empty()) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    bodies_.clear();
+    for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
+        (void)posture;
+        if (pos.level == 0 && things_.spawned(e)) {
+            bodies_.push_back(e);
+        }
+    }
+    for (const TrainRam& car : cars) {
+        Ram ram;
+        ram.x = car.x;
+        ram.y = car.y;
+        ram.vx = car.dirX * car.speed;
+        ram.vy = car.dirY * car.speed;
+        ram.dirX = car.dirX;
+        ram.dirY = car.dirY;
+        ram.half = car.half;
+        ram.wide = car.wide;
+        ram.kg = car.kg;
+        near(ram, ram.half + 1.5f, kNoEntity);
+        const std::vector<Entity> met = near_;
+        for (const Entity e : met) {
+            if (reg.valid(e)) {
+                strike(ram, e, rng);
+            }
+        }
+    }
+}
+
 void ThrowSystem::vehicleStep(Rng& rng) {
     entt::registry& reg = things_.registry();
     std::vector<uint32_t> rolling;

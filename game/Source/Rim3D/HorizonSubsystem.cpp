@@ -19,6 +19,7 @@
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
+#include "ColonySim/Areas.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
@@ -38,7 +39,7 @@ namespace
 	TAutoConsoleVariable<float> GHorizonCurvature(
 		TEXT("Horizon.Curvature"), 1.0f, TEXT("The planet's curvature as drawn: 1 real, more for a small-planet look. Read when the horizon is built."), ECVF_Default);
 	TAutoConsoleVariable<float> GHorizonTileSpan(
-		TEXT("Horizon.TileSpanKm"), 60.0f, TEXT("Kilometres between the middles of neighbouring world tiles as drawn. Read when the horizon is built."), ECVF_Default);
+		TEXT("Horizon.TileSpanKm"), 0.0f, TEXT("Kilometres between the middles of neighbouring world tiles as drawn; 0 as the sim has it (60, nearer round the home tile). Read when the horizon is built."), ECVF_Default);
 	TAutoConsoleVariable<int32> GHorizonEdgeLine(
 		TEXT("Horizon.EdgeLine"), -1, TEXT("The map's edge line: -1 in the overseer view only, 0 never, 1 always."), ECVF_Default);
 
@@ -425,6 +426,8 @@ void UHorizonSubsystem::Deinitialize()
 {
 	HorizonActor = nullptr;
 	EdgeLine = nullptr;
+	WorkLine = nullptr;
+	WorkLineHalf = 0;
 	Tiles.Reset();
 	Blocks.Reset();
 	PendingTiles.Reset();
@@ -440,6 +443,8 @@ void UHorizonSubsystem::Teardown()
 	}
 	HorizonActor = nullptr;
 	EdgeLine = nullptr;
+	WorkLine = nullptr;
+	WorkLineHalf = 0;
 	Tiles.Reset();
 	Blocks.Reset();
 	PendingTiles.Reset();
@@ -466,10 +471,13 @@ void UHorizonSubsystem::Setup()
 	BuiltGeneration = Sim->GetSimGeneration();
 	BuiltOrigin = Sim->GetWorldOrigin();
 
-	colony::OuterLandSettings Settings;
-	Settings.curvatureScale = FMath::Max(GHorizonCurvature.GetValueOnGameThread(), 0.0f);
-	Settings.tileSpanM = FMath::Max(GHorizonTileSpan.GetValueOnGameThread(), 1.0f) * 1000.0;
 	const int32 Tile = Core.site() ? Core.site()->tile : -1;
+	colony::OuterLandSettings Settings = colony::outerLandSettingsFor(Core.world(), Tile, Core.defs());
+	Settings.curvatureScale = FMath::Max(GHorizonCurvature.GetValueOnGameThread(), 0.0f);
+	if (GHorizonTileSpan.GetValueOnGameThread() > 0.0f)
+	{
+		Settings.tileSpanM = FMath::Max(GHorizonTileSpan.GetValueOnGameThread(), 1.0f) * 1000.0;
+	}
 	TSharedPtr<colony::OuterLand, ESPMode::ThreadSafe> NewLand = MakeShared<colony::OuterLand, ESPMode::ThreadSafe>();
 	NewLand->setup(Core.map(), &Core.plants(), Core.world(), Tile, Core.site() ? Core.site()->mapSeed : Core.seed(), Settings);
 	Land = NewLand;
@@ -963,6 +971,83 @@ void UHorizonSubsystem::BuildEdgeLine()
 	UpdateEdgeLine();
 }
 
+void UHorizonSubsystem::BuildWorkLine()
+{
+	const USimSubsystem* Sim = Bridge.Get();
+	if (!Sim || !Sim->GetSim() || !HorizonActor || !LineMaterial)
+	{
+		return;
+	}
+	const colony::Map& Map = Sim->GetSim()->map();
+	const int32 Half = Sim->GetSim()->areas().workHalf();
+	if (Half == WorkLineHalf)
+	{
+		return;
+	}
+	WorkLineHalf = Half;
+	if (WorkLine)
+	{
+		WorkLine->DestroyComponent();
+		WorkLine = nullptr;
+	}
+	if (Half <= 0)
+	{
+		return;
+	}
+	// Dashes of a warm grey, 3 m on and 2 m off and 25 cm wide, over the ground or the rock's top.
+	TArray<FVector> Positions;
+	TArray<int32> Triangles;
+	TArray<FVector> Normals;
+	TArray<FColor> Colors;
+	const FColor Color = FLinearColor(0.5f, 0.36f, 0.14f).ToFColor(false);
+	const auto Add = [&](double X, double Y, double AcrossX, double AcrossY)
+	{
+		const float PX = static_cast<float>(FMath::Clamp(X, 0.5, Map.width() - 0.5));
+		const float PY = static_cast<float>(FMath::Clamp(Y, 0.5, Map.height() - 0.5));
+		const colony::CellPos Cell{static_cast<int>(PX), static_cast<int>(PY), 0};
+		double Z = Map.heightAt(PX, PY);
+		Z = Map.terrain(Cell) == colony::Terrain::Rock ? Z + Map.rockHeight(Cell) : Z;
+		const float Water = Map.waterSurface(Cell);
+		Z = (FMath::Max(Z, Water == Water ? static_cast<double>(Water) : Z) + 0.12) * 100.0;
+		for (const double Side : {-0.125, 0.125})
+		{
+			Positions.Add(FVector((X + AcrossX * Side) * 100.0, (Y + AcrossY * Side) * 100.0, Z));
+			Normals.Add(FVector::UpVector);
+			Colors.Add(Color);
+		}
+		return Positions.Num() - 2;
+	};
+	const double X0 = Map.width() / 2 - Half;
+	const double Y0 = Map.height() / 2 - Half;
+	const auto Side = [&](double XA, double YA, double DX, double DY)
+	{
+		for (int32 K = 0; K < Half * 2; ++K)
+		{
+			if (K % 5 >= 3)
+			{
+				continue;
+			}
+			const int32 A = Add(XA + DX * K, YA + DY * K, DY, DX);
+			const int32 B = Add(XA + DX * (K + 1), YA + DY * (K + 1), DY, DX);
+			Triangles.Append({A, B, A + 1, A + 1, B, B + 1});
+			Triangles.Append({A, A + 1, B, A + 1, B + 1, B});
+		}
+	};
+	Side(X0, Y0, 1.0, 0.0);
+	Side(X0, Y0 + Half * 2, 1.0, 0.0);
+	Side(X0, Y0, 0.0, 1.0);
+	Side(X0 + Half * 2, Y0, 0.0, 1.0);
+	WorkLine = NewObject<UProceduralMeshComponent>(HorizonActor);
+	WorkLine->SetupAttachment(HorizonActor->GetRootComponent());
+	WorkLine->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WorkLine->SetCanEverAffectNavigation(false);
+	WorkLine->SetCastShadow(false);
+	WorkLine->RegisterComponent();
+	WorkLine->CreateMeshSection(0, Positions, Triangles, Normals, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+	WorkLine->SetMaterial(0, LineMaterial);
+	WorkLine->SetVisibility(bEdgeLineShown);
+}
+
 bool UHorizonSubsystem::IsEdgeLineShown() const
 {
 	return EdgeLine && bEdgeLineShown;
@@ -974,6 +1059,7 @@ void UHorizonSubsystem::UpdateEdgeLine()
 	{
 		return;
 	}
+	BuildWorkLine();
 	const int32 Mode = GHorizonEdgeLine.GetValueOnGameThread();
 	bool bWant = Mode > 0;
 	if (Mode < 0)
@@ -990,6 +1076,10 @@ void UHorizonSubsystem::UpdateEdgeLine()
 	{
 		bEdgeLineShown = bWant;
 		EdgeLine->SetVisibility(bWant);
+		if (WorkLine)
+		{
+			WorkLine->SetVisibility(bWant);
+		}
 	}
 }
 

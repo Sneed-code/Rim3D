@@ -149,6 +149,8 @@ private:
 	void RemoveTile(uint64 Key);
 	void RemoveBlock(uint64 Key);
 	void BuildEdgeLine();
+	/** The work square's line on the ground (docs/design/areas.md), made again when the player moves it. */
+	void BuildWorkLine();
 	void UpdateEdgeLine();
 	FVector TileOrigin(uint64 Key) const;
 
@@ -162,6 +164,8 @@ private:
 	TObjectPtr<UMaterialInterface> LineMaterial;
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> EdgeLine;
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> WorkLine;
 
 	bool bHasFocus = false;
 	FVector FocusWorld = FVector::ZeroVector;
@@ -185,5 +189,6 @@ private:
 	bool bTextured = false;
 	bool bWantRefresh = false;
 	bool bEdgeLineShown = false;
+	int32 WorkLineHalf = 0;
 	FHorizonStats Stats;
 };

@@ -1903,7 +1903,8 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
                                                                  : c.target.cell;
         // Rock can't be walked into: the pawn works from a cell next to it.
-        if (areas_ != nullptr && !areas_->allows(pawn, targetCell)) {
+        // The player's own order may lie outside the work square, not outside the pawn's area.
+        if (areas_ != nullptr && !(ordered ? areas_->allows(pawn, targetCell) : areas_->allowsWork(pawn, targetCell))) {
             continue;
         }
         CellPos stand;

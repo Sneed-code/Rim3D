@@ -228,7 +228,8 @@ public:
 		}
 	}
 	/** Starts a new colony with the main menu's choices (scenario, narrator, difficulty, seed); the site is the scenario
-	 *  biome's unless bPickSite, which opens the world map to pick one. True if the sim started. */
+	 *  biome's unless bPickSite, which opens the world map to pick one. Always on the one home world at its fixed start
+	 *  (docs/design/start-location.md) unless "A random world" is ticked. True if the sim started. */
 	bool StartNewColony(bool bPickSite);
 
 	// ---- Pinned resources ---------------------------------------------------------------------
@@ -514,7 +515,9 @@ private:
 	FVector2D PeopleLastCursor = FVector2D::ZeroVector;
 	float PickPeopleView(colony::Entity Pawn) const;
 	int32 NewSeed = 42;
-	int32 NewMapSize = 500;  // 500 m by 500 m (sneed 2026-12-01; was 512)
+	int32 NewMapSize = 1000;  // 1 km by 1 km (sneed 2026-12-23; was 500)
+	bool bNewRandomWorld = false;  // a world made from the seed, with a site to choose, instead of the home world
+	int32 WorkSquareDrag = -1;  // the work square being dragged on the areas window, metres across; -1 when not
 	bool bNarratorPending = false;
 	int32 NarratorGeneration = -1;
 	TArray<FString> SaveSlots;

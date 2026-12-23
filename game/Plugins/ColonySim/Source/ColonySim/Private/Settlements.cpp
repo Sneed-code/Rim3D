@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -99,7 +100,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const CellPos c{x, y, 0};
-            const int here = map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
+            const int here = map_.onRailway(c) ? -4 : map_.groundWalkable(c) && !mineables_->has(c) && map_.buildingAt(c) == kNoEntity ? 1 : 0;
             open[static_cast<size_t>((y + 1) * (w + 1) + x + 1)] = here + open[static_cast<size_t>(y * (w + 1) + x + 1)] +
                                                                     open[static_cast<size_t>((y + 1) * (w + 1) + x)] -
                                                                     open[static_cast<size_t>(y * (w + 1) + x)];
@@ -111,7 +112,7 @@ CellPos Sim::openSquare(int sizeX, int sizeY, int margin) const {
     };
     int bx = (w - sizeX) / 2;
     int by = (h - sizeY) / 2;
-    int bestOpen = -1;
+    int bestOpen = std::numeric_limits<int>::min();
     int64_t bestDist = 0;
     for (int y0 = margin; y0 + sizeY <= h - margin; y0 += 2) {
         for (int x0 = margin; x0 + sizeX <= w - margin; x0 += 2) {
@@ -162,7 +163,7 @@ bool Sim::buildSettlement(std::string& error) {
             if (lx > 0 && ly > 0 && lx + 2 * edge <= map_.width() && ly + 2 * edge <= map_.height()) {
                 uint32_t town = 0;
                 const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-                return stampTown(layout->json(), home.faction, openSquare(lx, ly, edge), townSeed, town, error);
+                return stampTown(layout->json(), home.faction, townSquare(lx, ly, edge), townSeed, town, error);
             }
         }
         // A map too small for the town: the faction's ordinary base.
@@ -171,7 +172,7 @@ bool Sim::buildSettlement(std::string& error) {
     if (const TownPlan plan = townPlanOf(world_->tile(tile).settlement); plan.size > 0) {
         uint32_t town = 0;
         const uint64_t townSeed = splitMix64(settings_.world.seed ^ 0x746F776E5F6D6170ULL ^ (static_cast<uint64_t>(tile) << 20));
-        return stampTown(plan.layout, home.faction, openSquare(plan.size, plan.size, 8), townSeed, town, error);
+        return stampTown(plan.layout, home.faction, townSquare(plan.size, plan.size, 8), townSeed, town, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.
@@ -188,7 +189,7 @@ bool Sim::buildSettlement(std::string& error) {
         error = "the map is too small for a settlement";
         return false;
     }
-    const CellPos corner = openSquare(size, size, margin);
+    const CellPos corner = townSquare(size, size, margin);
     const int bx = corner.x;
     const int by = corner.y;
     for (int y = by; y < by + size; ++y) {

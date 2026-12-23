@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MapPlan.h"
 
 #include <array>
 #include <algorithm>
@@ -50,6 +51,12 @@ enum class Roof : uint8_t { None, Thin, Thick };
 // from `low`, the cell in front of its foot on the building's own level, and steps off at `high`,
 // the cell beyond its head one level up; the two are side by side seen from above. Things keeps
 // these in step with the buildings, and regions link the regions of the two cells.
+struct MapRailExit {
+    float x = 0.0f, y = 0.0f;        // on the map's edge
+    float dirX = 0.0f, dirY = 0.0f;  // outwards
+    float ground = 0.0f;             // the top of the ballast there
+};
+
 struct LevelLink {
     CellPos low;
     CellPos high;
@@ -105,6 +112,7 @@ struct MapSettings {
     // wading shelf, then the slope down to the sea.
     bool coastReefs = true;
     MapWorldRiver worldRiver{};
+    std::shared_ptr<const MapPlan> plan{};  // the hand-planned map, for the one start location; null on every other map
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -200,6 +208,7 @@ private:
     float width_ = 0.0f;
     float height_ = 0.0f;
     MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -359,6 +368,13 @@ public:
 
     // The land past the map's edge (docs/design/outland.md): the Sim attaches its OuterLand on maps of 192 m or more, with
     // how far past the edge people may go. Null (and nothing outside) on smaller maps.
+    // Where the railway leaves the map (Railway.cpp), so that the land outside carries it on.
+    void setRailExits(std::vector<MapRailExit> exits) { railExits_ = std::move(exits); }
+    const std::vector<MapRailExit>& railExits() const { return railExits_; }
+    // The railway's own ground, by cell: its bed, platforms and the strip beside them (RailGround in Railway.h, 0 for none).
+    // Whoever puts something on a new map keeps off it.
+    void setRailGround(std::vector<uint8_t> ground) { railGround_ = std::move(ground); }
+    bool onRailway(CellPos c) const { return c.level == 0 && !railGround_.empty() && railGround_[static_cast<size_t>(index(c))] != 0; }
     void setOuterLand(const OuterLand* outer, float reachM) {
         outer_ = outer;
         outerReach_ = reachM;
@@ -488,6 +504,9 @@ public:
     // river (a heavy bridge), `anyWater` any deep water (the old bridges map generation lays).
     bool bridgeable(CellPos c, bool deepRiver, bool anyWater) const;
     void setDeck(CellPos c);
+    // The height a bridge laid here later gets, if it is above its usual one: a railway bridge lies as high as its line does
+    // (Railway.cpp). Set again when a game loads, before its bridges are.
+    void setDeckHeight(CellPos c, float metres);
     void clearDeck(CellPos c);
     // Ground cells (by index) whose deck went since the last call, in order; the sim drops what stood on them.
     std::vector<uint32_t> takeLostDecks();
@@ -614,6 +633,8 @@ public:
     MapGenField genField() const;
     // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
     const MapCoast& coast() const { return coast_; }
+    // The hand-drawn plan the map was made with (docs/design/start-location.md), null on every other map.
+    const MapPlan* plan() const { return plan_.get(); }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -737,6 +758,9 @@ private:
     uint64_t rockChanges_ = 0;
     std::vector<float> deck_;       // per ground cell: the bridge deck's height, NaN where none; empty until the first
     std::vector<uint32_t> deckLost_;
+    std::vector<float> deckWant_;   // per ground cell: setDeckHeight; empty until the first
+    std::vector<MapRailExit> railExits_;
+    std::vector<uint8_t> railGround_;
     size_t deckCount_ = 0;
     std::vector<uint8_t> geyser_;  // 1 where a steam geyser vents
     std::vector<uint8_t> flowing_;  // 1 where the water moves (a river)
@@ -782,6 +806,7 @@ private:
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
     MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
     const FireLayer* fireLayer_ = nullptr;
 };
 

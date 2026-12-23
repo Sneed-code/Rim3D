@@ -34,6 +34,7 @@ struct AreasSaved {
     AreaId nextId = 1;
     std::vector<Area> areas;
     std::vector<std::pair<Entity, AreaId>> assigned;  // by pawn id
+    int workHalf = 0;
 };
 
 class COLONY_API Areas {
@@ -55,6 +56,15 @@ public:
     // True if the pawn may work at the cell: it has no area, or the cell is in it.
     bool allows(Entity pawn, CellPos cell) const;
     bool contains(AreaId id, CellPos cell) const;
+    // The work square (sneed 2026-12-23): people on foot take work and stroll only within `workHalf` metres of the map's
+    // middle each way, so nobody walks across a 1 km map for a berry. 0: the whole map. A pawn given an area painted by
+    // the player goes by that area alone, wherever it lies. Vehicles and rail can later ask with a longer reach.
+    void setMapSize(int width, int height);
+    void setWorkHalf(int half);
+    int workHalf() const { return workHalf_; }
+    bool inWorkSquare(CellPos cell) const;
+    // allows, and the work square: what a pawn choosing its own work or stroll goes by.
+    bool allowsWork(Entity pawn, CellPos cell) const;
     // The Home area's cells: `cells` is width * height, nonzero inside (by y, then x, any level).
     void setHomeRange(std::vector<uint8_t> cells, int width, int height);
     bool inHome(CellPos cell) const;
@@ -86,6 +96,9 @@ private:
     int homeHeight_ = 0;
     size_t homeCount_ = 0;
     bool homeStale_ = true;
+    int workHalf_ = 0;
+    int mapWidth_ = 0;
+    int mapHeight_ = 0;
 };
 
 }  // namespace colony

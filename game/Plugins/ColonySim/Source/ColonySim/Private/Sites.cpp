@@ -196,7 +196,9 @@ void SiteSystem::placeOwn() {
         return;
     }
     const bool visit = sim_.settings_.world.visit;
-    const uint64_t seed = splitMix64(sim_.settings_.seed ^ 0x6578706C6F7265ULL);
+    // The one start map has the same place on it in every game (docs/design/start-location.md).
+    const uint64_t land = sim_.site_ && sim_.site_->home && !visit ? sim_.site_->mapSeed : sim_.settings_.seed;
+    const uint64_t seed = splitMix64(land ^ 0x6578706C6F7265ULL);
     Rng rng(seed);
     if (!visit && std::min(map.width(), map.height()) < r.homeMinMap) {
         return;
@@ -406,7 +408,8 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
             const CellPos c{x, y, 0};
             uint8_t& k = g.kind[static_cast<size_t>(y * g.w + x)];
             if (map.buildingAt(c) != kNoEntity || map.hasDeck(c) || sim_.floors_->at(c).valid() || sim_.farming_->zoneAt(c) != kNoGrowingZone ||
-                sim_.zones_->zoneAt(c) != kNoZone) {
+                sim_.zones_->zoneAt(c) != kNoZone ||
+                (map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(x), static_cast<float>(y)))) {
                 continue;
             }
             switch (map.terrain(c)) {

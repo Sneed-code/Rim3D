@@ -62,7 +62,7 @@ bool mapFeatBlockClear(const Map& map, int x0, int y0, int w, int h, float maxRi
 bool mapFeatFarEnough(const Map& map, const std::vector<MapFeatSpot>& placed, float x, float y) {
     const float cx = static_cast<float>(map.width()) * 0.5f;
     const float cy = static_cast<float>(map.height()) * 0.5f;
-    if (std::hypot(x - cx, y - cy) < kMapFeatCentreClear) {
+    if (std::hypot(x - cx, y - cy) < kMapFeatCentreClear || (map.plan() != nullptr && map.plan()->keepClear(x, y))) {
         return false;
     }
     for (const MapFeatSpot& s : placed) {
