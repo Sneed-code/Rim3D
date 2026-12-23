@@ -303,6 +303,10 @@ try:
     # The Beast-Strain's head: no human ears (the creator's CatHead morph).
     if cfg.get("flatten_ears"):
         flatten_human_ears(rig, body, log=log)
+    # The harpy's: the person's own ears drawn out into long points (the creator's HarpyEars morph).
+    if cfg.get("long_ears"):
+        from mh_long_ears import draw_out_ears
+        draw_out_ears(rig, body, log=log, **cfg["long_ears"])
     # Soft tissue bones for jiggle (buttocks; the skeleton has the breast bones) and natural pubic hair.
     if cfg.get("soft_bones", True):
         add_soft_bones(rig, body, log=log)
@@ -392,6 +396,9 @@ try:
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
+        if limbs:
+            from mh_limbs import add_own_keys
+            add_own_keys(limbs, log=log)
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
         # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
         # them from the pawn's joints, GarmentBends.h).

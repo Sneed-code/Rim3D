@@ -358,6 +358,13 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	FBoneReference Root;
 	FBoneReference Upper[2], Lower[2], Hand[2], Thigh[2];  // 0 left, 1 right
 	colony::SuitBody Suit;
+	// The body's own proportions (the creator's sliders), times its base's: the legs and arms stretched along their bones, the
+	// feet and hands kept their size and the hips raised by as much as the lower foot went down.
+	FBoneReference Calf[2], Foot[2];
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;  // the shins again, on top (a harpy's)
+	float ArmLength = 1.0f;
+	bool HasLengths() const { return LegLength != 1.0f || ShinLength != 1.0f || ArmLength != 1.0f; }
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -560,6 +567,16 @@ public:
 	void SetSuitBody(const colony::SuitBody& InSuit) { SuitBody = InSuit; }
 	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
 	colony::SuitBody SuitBody;
+	/** The body's own leg, shin and arm lengths (FMakeHumanSuitNode), times its base's. */
+	void SetLimbLengths(float Leg, float Shin, float Arm)
+	{
+		LegLength = FMath::Clamp(Leg, 0.8f, 1.35f);
+		ShinLength = FMath::Clamp(Shin, 0.8f, 1.35f);
+		ArmLength = FMath::Clamp(Arm, 0.8f, 1.25f);
+	}
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;
+	float ArmLength = 1.0f;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,

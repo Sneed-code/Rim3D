@@ -1,0 +1,355 @@
+// The harpy drawn on a pawn (docs/design/harpies.md): ASimPawnActor::SetHarpy and UpdateHarpy. The pawn stays the pawn; this
+// only hangs legs and wings on its body and tells the skin and everything worn where the scales start.
+#include "PawnActor.h"
+
+#include "Animation/AnimSequence.h"
+#include "AnimationRuntime.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Materials/MaterialInterface.h"
+
+#include "HarpyArt.h"
+#include "MakeHumanAnimInstance.h"
+#include "MakeHumanArt.h"
+#include "PawnSubsystem.h"
+
+#include "ColonySim/Health.h"
+#include "ColonySim/Snapshot.h"
+
+namespace
+{
+	/** Seconds the wings take from one fold to the next. */
+	constexpr float PawnHarpyFoldSeconds = 0.7f;
+	/** How far a foot comes off the ground (cm) until its toes have closed, how far they close, and how quickly (per second). */
+	constexpr float PawnHarpyLiftCm = 14.0f;
+	constexpr float PawnHarpyLiftedToes = 0.85f;
+	constexpr float PawnHarpySlackToes = 0.4f;  // sitting, lying or down
+	constexpr float PawnHarpyToeSpeed = 12.0f;
+
+	/** The toes from flat and spread (-1) through as built (0) to closed (1): two steps to closed, so they bend round a curve. */
+	void PawnHarpySetToes(USkeletalMeshComponent& Leg, float Toes)
+	{
+		Leg.SetMorphTarget(TEXT("HarpyToesOpen"), FMath::Clamp(-Toes, 0.0f, 1.0f), false);
+		Leg.SetMorphTarget(TEXT("HarpyToesGrip"), FMath::Max(1.0f - FMath::Abs(Toes * 2.0f - 1.0f), 0.0f), false);
+		Leg.SetMorphTarget(TEXT("HarpyToesCurl"), FMath::Clamp(Toes * 2.0f - 1.0f, 0.0f, 1.0f), false);
+	}
+
+	float PawnHarpyToes(const USkeletalMeshComponent& Leg)
+	{
+		return 0.5f * Leg.GetMorphTarget(TEXT("HarpyToesGrip")) + Leg.GetMorphTarget(TEXT("HarpyToesCurl")) - Leg.GetMorphTarget(TEXT("HarpyToesOpen"));
+	}
+
+	struct FPawnHarpyColours
+	{
+		FLinearColor Main, Tip, Mark, Scales, Talons;
+		float Bands, Spots, Fade, Gloss;
+	};
+	// Natural colourings (sRGB): red, hawk, raven, owl, teal, dove, kestrel.
+	const FPawnHarpyColours PawnHarpySets[] = {
+		{{0.79f, 0.37f, 0.42f}, {0.92f, 0.62f, 0.62f}, {0.38f, 0.13f, 0.15f}, {0.37f, 0.25f, 0.20f}, {0.14f, 0.12f, 0.11f}, 0.0f, 0.0f, 0.0f, 0.35f},
+		{{0.48f, 0.35f, 0.25f}, {0.68f, 0.55f, 0.40f}, {0.24f, 0.15f, 0.10f}, {0.60f, 0.48f, 0.25f}, {0.10f, 0.09f, 0.08f}, 7.0f, 0.0f, 0.0f, 0.20f},
+		{{0.11f, 0.12f, 0.18f}, {0.19f, 0.21f, 0.29f}, {0.05f, 0.05f, 0.09f}, {0.24f, 0.24f, 0.25f}, {0.08f, 0.08f, 0.08f}, 0.0f, 0.0f, 0.0f, 0.95f},
+		{{0.81f, 0.77f, 0.71f}, {0.91f, 0.89f, 0.85f}, {0.44f, 0.37f, 0.29f}, {0.58f, 0.55f, 0.50f}, {0.25f, 0.23f, 0.22f}, 0.0f, 9.0f, 0.0f, 0.10f},
+		{{0.19f, 0.40f, 0.45f}, {0.35f, 0.60f, 0.62f}, {0.15f, 0.15f, 0.22f}, {0.33f, 0.35f, 0.32f}, {0.19f, 0.19f, 0.19f}, 0.0f, 0.0f, 0.9f, 0.70f},
+		{{0.63f, 0.65f, 0.69f}, {0.80f, 0.81f, 0.84f}, {0.25f, 0.26f, 0.30f}, {0.66f, 0.38f, 0.36f}, {0.16f, 0.14f, 0.14f}, 0.0f, 0.0f, 0.6f, 0.40f},
+		{{0.62f, 0.38f, 0.24f}, {0.80f, 0.62f, 0.45f}, {0.18f, 0.14f, 0.13f}, {0.68f, 0.55f, 0.24f}, {0.10f, 0.09f, 0.09f}, 5.0f, 0.0f, 0.3f, 0.25f},
+	};
+
+	FVector PawnHarpyLinear(const FLinearColor& Seen)
+	{
+		const FLinearColor C = FLinearColor::FromSRGBColor(Seen.ToFColor(false));
+		return FVector(C.R, C.G, C.B);
+	}
+
+	/** Where the scales start on this mesh's own skeleton at rest, cm up. Each mesh has its own: a suit is made on the man. */
+	float PawnHarpyLineCm(const USkeletalMesh* Mesh, float ScaleLine)
+	{
+		if (!Mesh)
+		{
+			return 0.0f;
+		}
+		const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+		const int32 Foot = Ref.FindBoneIndex(TEXT("foot_l"));
+		const int32 Calf = Ref.FindBoneIndex(TEXT("calf_l"));
+		if (Foot == INDEX_NONE || Calf == INDEX_NONE)
+		{
+			return 0.0f;
+		}
+		const double Ankle = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Foot).GetLocation().Z;
+		const double Knee = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Calf).GetLocation().Z;
+		return static_cast<float>(FMath::Lerp(Ankle, Knee, static_cast<double>(FMath::Clamp(ScaleLine, 0.1f, 0.92f))));
+	}
+
+	template <typename T>
+	T* PawnHarpyAsset(const TCHAR* Name)
+	{
+		return LoadObject<T>(nullptr, *MakeHumanAssetPath(HarpyFolder, Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
+}
+
+FHarpyLook HarpyRandomLook(int32 Seed)
+{
+	FRandomStream R(static_cast<int32>(HashCombine(GetTypeHash(Seed), 0x4a7au)));
+	const FPawnHarpyColours& Set = PawnHarpySets[R.RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(PawnHarpySets)) - 1)];
+	FHarpyLook Look;
+	const float Shade = R.FRandRange(0.85f, 1.12f);
+	const auto Vary = [&R](const FLinearColor& C, float Times)
+	{
+		return FLinearColor(FMath::Clamp(C.R * Times * R.FRandRange(0.96f, 1.04f), 0.0f, 1.0f), FMath::Clamp(C.G * Times * R.FRandRange(0.96f, 1.04f), 0.0f, 1.0f),
+			FMath::Clamp(C.B * Times * R.FRandRange(0.96f, 1.04f), 0.0f, 1.0f));
+	};
+	Look.Main = Vary(Set.Main, Shade);
+	Look.Tip = Vary(Set.Tip, Shade);
+	Look.Mark = Vary(Set.Mark, Shade);
+	Look.Scales = Vary(Set.Scales, R.FRandRange(0.85f, 1.15f));
+	Look.Talons = Vary(Set.Talons, 1.0f);
+	Look.Bands = Set.Bands;
+	Look.Spots = Set.Spots;
+	Look.Fade = Set.Fade;
+	Look.Gloss = Set.Gloss;
+	Look.ScaleLine = R.FRandRange(0.50f, 0.75f);
+	Look.Shin = R.FRandRange(1.06f, 1.18f);
+	Look.Foot = R.FRandRange(-0.4f, 0.4f);
+	Look.Ankle = R.FRand() < 0.5f ? 0.0f : R.FRandRange(0.7f, 1.0f);  // two kinds of foot, as common as each other
+	Look.Talon = R.FRandRange(-0.4f, 0.6f);
+	Look.WingSize = R.FRandRange(0.94f, 1.06f);
+	Look.FeatherLength = R.FRandRange(-0.3f, 0.5f);
+	Look.FeatherWidth = R.FRandRange(-0.3f, 0.4f);
+	Look.Ragged = R.FRandRange(0.12f, 0.35f);
+	Look.Ears = R.FRandRange(0.75f, 1.0f);
+	return Look;
+}
+
+void ASimPawnActor::SetHarpyLine(UMeshComponent* Mesh) const
+{
+	const USkeletalMeshComponent* Skinned = Cast<USkeletalMeshComponent>(Mesh);
+	if (Skinned)
+	{
+		Mesh->SetCustomPrimitiveDataFloat(HarpyWornLineIndex, Harpy.bOn ? PawnHarpyLineCm(Skinned->GetSkeletalMeshAsset(), Harpy.ScaleLine) : 0.0f);
+	}
+}
+
+void ASimPawnActor::DestroyHarpy()
+{
+	for (TObjectPtr<USkeletalMeshComponent>& Leg : HarpyLegs)
+	{
+		if (Leg)
+		{
+			Leg->DestroyComponent();
+		}
+	}
+	HarpyLegs.Reset();
+	if (HarpyWings)
+	{
+		HarpyWings->DestroyComponent();
+		HarpyWings = nullptr;
+	}
+	HarpyWingFold = -1.0f;
+}
+
+void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
+{
+	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	if (!BodyMesh)
+	{
+		return;
+	}
+	if (Harpy == Look && HarpyBody.Get() == BodyMesh)
+	{
+		SeatHarpyWings();  // the pawn's own sliders may have moved its back
+		return;
+	}
+	const bool bRemake = Look.bOn != Harpy.bOn || HarpyBody.Get() != BodyMesh;
+	Harpy = Look;
+	HarpyBody = BodyMesh;
+	if (bRemake)
+	{
+		DestroyHarpy();
+	}
+	if (Harpy.bOn && bRemake)
+	{
+		USimPawnSubsystem* Pawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		UMaterialInterface* Scale = PawnHarpyAsset<UMaterialInterface>(HarpyScaleName);
+		UMaterialInterface* Talon = PawnHarpyAsset<UMaterialInterface>(HarpyTalonName);
+		const auto Hang = [this](USkeletalMesh* Mesh)
+		{
+			USkeletalMeshComponent* Component = NewObject<USkeletalMeshComponent>(this);
+			Component->SetSkeletalMeshAsset(Mesh);
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Component->SetCanEverAffectNavigation(false);
+			Component->bReceivesDecals = false;
+			return Component;
+		};
+		for (const TCHAR* Side : {TEXT("L"), TEXT("R")})
+		{
+			USkeletalMesh* Mesh = Pawns && !Looks.MakeHuman.IsEmpty() ? Pawns->GetGarmentMesh(Looks.MakeHuman, FString(HarpyLegGarment) + Side) : nullptr;
+			if (!Mesh || !Scale || !Talon)
+			{
+				UE_LOG(LogTemp, Warning, TEXT("Harpy: %s has no leg %s (the makehuman-garments and harpy-art steps)"), *GetName(), Side);
+				continue;
+			}
+			USkeletalMeshComponent* Leg = Hang(Mesh);
+			Leg->SetupAttachment(MakeHumanMesh);
+			Leg->RegisterComponent();
+			Leg->SetLeaderPoseComponent(MakeHumanMesh);
+			const TArray<FName> Slots = Leg->GetMaterialSlotNames();
+			for (int32 I = 0; I < Slots.Num(); ++I)
+			{
+				Leg->SetMaterial(I, Slots[I].ToString().Contains(TEXT("Talon")) ? Talon : Scale);
+			}
+			HarpyLegs.Add(Leg);
+		}
+		if (USkeletalMesh* Mesh = PawnHarpyAsset<USkeletalMesh>(HarpyWingsName))
+		{
+			HarpyWings = Hang(Mesh);
+			HarpyWings->SetupAttachment(MakeHumanMesh, HarpyWingBone);
+			// The fold only changes when the pawn sits or stands, so nothing is worked out in between.
+			HarpyWings->PrimaryComponentTick.bStartWithTickEnabled = false;
+			HarpyWings->RegisterComponent();
+			HarpyWings->SetAnimationMode(EAnimationMode::AnimationSingleNode);
+			HarpyWings->SetAnimation(PawnHarpyAsset<UAnimSequence>(HarpyFoldName));
+			HarpyWings->Stop();
+		}
+	}
+	// Where the scales start: the skin below it goes, and so does everything worn.
+	MakeHumanMesh->SetCustomPrimitiveDataFloat(HarpyBodyLineIndex, Harpy.bOn ? PawnHarpyLineCm(BodyMesh, Harpy.ScaleLine) : 0.0f);
+	MakeHumanMesh->SetCustomPrimitiveDataVector3(HarpyBodyColourIndex, PawnHarpyLinear(Harpy.Scales));
+	for (UMeshComponent* Worn : WornMeshes)
+	{
+		if (Worn)
+		{
+			SetHarpyLine(Worn);
+		}
+	}
+	// The leg's own sliders are morphs the body doesn't have: set on the body, whatever follows its shape copies them.
+	const auto Both = [](USkeletalMeshComponent* Mesh, const TCHAR* More, const TCHAR* Less, float Value)
+	{
+		Mesh->SetMorphTarget(More, FMath::Max(Value, 0.0f), false);
+		Mesh->SetMorphTarget(Less, FMath::Max(-Value, 0.0f), false);
+	};
+	Both(MakeHumanMesh, TEXT("HarpyTalonLong"), TEXT("HarpyTalonShort"), Harpy.bOn ? Harpy.Talon : 0.0f);
+	Both(MakeHumanMesh, TEXT("HarpyFootBig"), TEXT("HarpyFootSmall"), Harpy.bOn ? Harpy.Foot : 0.0f);
+	MakeHumanMesh->SetMorphTarget(TEXT("HarpyAnkleRaised"), Harpy.bOn ? Harpy.Ankle : 0.0f, false);
+	// The height that goes with it at once: a portrait's double has no sim to bring it along (UpdateSuitBody).
+	SuitBody.sole = Harpy.bOn ? 0.01f * HarpyAnkleRaiseCm * Harpy.Ankle : (bSuitDrawn ? SuitTarget.sole : 0.0f);
+	if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()))
+	{
+		Anim->SetSuitBody(SuitBody);
+	}
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		SetHarpyLine(Leg);
+		Leg->SetCustomPrimitiveDataVector3(HarpyLegScaleIndex, PawnHarpyLinear(Harpy.Scales));
+		Leg->SetCustomPrimitiveDataVector3(HarpyLegTalonIndex, PawnHarpyLinear(Harpy.Talons));
+	}
+	if (HarpyWings)
+	{
+		Both(HarpyWings, TEXT("HarpyFeathersLong"), TEXT("HarpyFeathersShort"), Harpy.FeatherLength);
+		Both(HarpyWings, TEXT("HarpyFeathersFull"), TEXT("HarpyFeathersSlim"), Harpy.FeatherWidth);
+		HarpyWings->SetCustomPrimitiveDataVector3(HarpyWingMainIndex, PawnHarpyLinear(Harpy.Main));
+		HarpyWings->SetCustomPrimitiveDataVector3(HarpyWingTipIndex, PawnHarpyLinear(Harpy.Tip));
+		HarpyWings->SetCustomPrimitiveDataVector3(HarpyWingMarkIndex, PawnHarpyLinear(Harpy.Mark));
+		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingBandsIndex, FMath::RoundToFloat(Harpy.Bands));
+		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingSpotsIndex, FMath::RoundToFloat(Harpy.Spots));
+		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingFadeIndex, Harpy.Fade);
+		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingGlossIndex, Harpy.Gloss);
+		HarpyWings->SetCustomPrimitiveDataFloat(HarpyWingRaggedIndex, Harpy.Ragged);
+	}
+	GarmentMorphHash = 0;  // the new legs take the body's build
+	SyncGarmentMorphs();
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		PawnHarpySetToes(*Leg, Harpy.Toes);
+	}
+	SeatHarpyWings();
+	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+}
+
+void ASimPawnActor::PoseHarpyWings(float Fold)
+{
+	if (!HarpyWings)
+	{
+		return;
+	}
+	HarpyWingFold = Fold;
+	HarpyWings->SetPosition(Fold, false);
+	HarpyWings->TickAnimation(0.0f, false);
+	HarpyWings->RefreshBoneTransforms();
+	HarpyWings->MarkRenderDynamicDataDirty();
+}
+
+void ASimPawnActor::SeatHarpyWings()
+{
+	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	USkeletalMesh* WingMesh = HarpyWings ? HarpyWings->GetSkeletalMeshAsset() : nullptr;
+	const UHarpyWingSeats* Seats = WingMesh ? WingMesh->GetAssetUserData<UHarpyWingSeats>() : nullptr;
+	const int32 Bone = BodyMesh ? BodyMesh->GetRefSkeleton().FindBoneIndex(HarpyWingBone) : INDEX_NONE;
+	const FHarpyWingSeat* Seat = Seats && BodyMesh ? Seats->Seats.FindByPredicate([BodyMesh](const FHarpyWingSeat& S) { return S.Body == BodyMesh->GetFName(); }) : nullptr;
+	if (!Seat || Bone == INDEX_NONE)
+	{
+		return;
+	}
+	// The back moves with the pawn's build, age and weight; the wings go with the skin there.
+	FVector Back = Seat->Root;
+	const TMap<FName, float>& Curves = MakeHumanMesh->GetMorphTargetCurves();
+	for (int32 I = 0; I < Seat->Sliders.Num() && I < Seat->Moves.Num(); ++I)
+	{
+		if (const float* Value = Curves.Find(Seat->Sliders[I]))
+		{
+			Back += Seat->Moves[I] * *Value;
+		}
+	}
+	const FTransform InBody(FQuat::Identity, Back, FVector(Harpy.WingSize));
+	HarpyWings->SetRelativeTransform(InBody.GetRelativeTransform(FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone)));
+}
+
+void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, float DeltaTime)
+{
+	if (!Harpy.bOn)
+	{
+		return;
+	}
+	// An artificial leg replaces the bird's as it does anyone's.
+	for (int32 Side = 0; Side < HarpyLegs.Num(); ++Side)
+	{
+		const bool bShow = Now.limbTiers[colony::kLimbLeftLeg + Side] == 0;
+		if (HarpyLegs[Side] && HarpyLegs[Side]->IsVisible() != bShow)
+		{
+			HarpyLegs[Side]->SetVisibility(bShow);
+		}
+	}
+	const bool bTight = bSeated || bRagdoll || Now.downed || Now.dead || Now.posture == colony::PawnPosture::Lie;
+	// The toes close as a foot comes off the ground and open as it lands, whatever clip moves the leg.
+	const USkeletalMesh* BodyMesh = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	for (int32 Side = 0; BodyMesh && Side < HarpyLegs.Num(); ++Side)
+	{
+		if (!HarpyLegs[Side] || !HarpyLegs[Side]->IsVisible())
+		{
+			continue;
+		}
+		const FName Foot = Side == 0 ? TEXT("foot_l") : TEXT("foot_r");
+		const int32 Bone = BodyMesh->GetRefSkeleton().FindBoneIndex(Foot);
+		float Target = PawnHarpySlackToes;
+		if (!bTight && Bone != INDEX_NONE)
+		{
+			const double Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone).GetLocation().Z;
+			const double Lift = MakeHumanMesh->GetSocketTransform(Foot, RTS_Component).GetLocation().Z - Rest - HarpyAnkleRaiseCm * Harpy.Ankle;
+			Target = FMath::Lerp(Harpy.Toes, FMath::Max(PawnHarpyLiftedToes, Harpy.Toes), FMath::Clamp(static_cast<float>(Lift) / PawnHarpyLiftCm, 0.0f, 1.0f));
+		}
+		const float Toes = PawnHarpyToes(*HarpyLegs[Side]);
+		if (FMath::Abs(Toes - Target) > 0.01f)
+		{
+			PawnHarpySetToes(*HarpyLegs[Side], FMath::FInterpTo(Toes, Target, DeltaTime, PawnHarpyToeSpeed));
+		}
+	}
+	if (!HarpyWings)
+	{
+		return;
+	}
+	const float Target = bTight ? HarpyWingsTight : HarpyWingsFolded;
+	if (HarpyWingFold != Target)
+	{
+		PoseHarpyWings(FMath::FInterpConstantTo(HarpyWingFold, Target, DeltaTime, 1.0f / PawnHarpyFoldSeconds));
+	}
+}

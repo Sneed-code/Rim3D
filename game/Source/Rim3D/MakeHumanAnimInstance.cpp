@@ -625,19 +625,33 @@ void FMakeHumanSuitNode::InitializeBoneReferences(const FBoneContainer& Required
 		Lower[Side].Initialize(RequiredBones);
 		Hand[Side].Initialize(RequiredBones);
 		Thigh[Side].Initialize(RequiredBones);
+		Calf[Side].Initialize(RequiredBones);
+		Foot[Side].Initialize(RequiredBones);
+	}
+}
+
+namespace
+{
+	/** A bone made longer along `Along` (component space), which is one of its own axes, its thickness kept. */
+	void MakeHumanStretchAlong(FTransform& Bone, const FVector& Along, double Times)
+	{
+		const FVector Local = Bone.GetRotation().UnrotateVector(Along).GetAbs();
+		FVector Scale = Bone.GetScale3D();
+		Scale[Local.X >= Local.Y && Local.X >= Local.Z ? 0 : (Local.Y >= Local.Z ? 1 : 2)] *= Times;
+		Bone.SetScale3D(Scale);
 	}
 }
 
 bool FMakeHumanSuitNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	if (!Suit.changes() || !Root.IsValidToEvaluate(RequiredBones))
+	if ((!Suit.changes() && !HasLengths()) || !Root.IsValidToEvaluate(RequiredBones))
 	{
 		return false;
 	}
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		if (!Upper[Side].IsValidToEvaluate(RequiredBones) || !Lower[Side].IsValidToEvaluate(RequiredBones) || !Hand[Side].IsValidToEvaluate(RequiredBones) ||
-			!Thigh[Side].IsValidToEvaluate(RequiredBones))
+			!Thigh[Side].IsValidToEvaluate(RequiredBones) || !Calf[Side].IsValidToEvaluate(RequiredBones) || !Foot[Side].IsValidToEvaluate(RequiredBones))
 		{
 			return false;
 		}
@@ -649,7 +663,31 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 {
 	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
 	const auto Pose = [&Output, &Container](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Container)); };
-	const FVector Lift(0.0, 0.0, 100.0 * Suit.sole);
+	FVector Lift(0.0, 0.0, 100.0 * Suit.sole);
+	// Longer legs: each joint further along its bone, in whatever pose; the hips then go up until the lower foot is back at
+	// its height (nothing for legs that lie flat).
+	FTransform LegT[2][3];
+	if (HasLengths())
+	{
+		double Before = TNumericLimits<double>::Max();
+		double After = TNumericLimits<double>::Max();
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const FTransform T = Pose(Thigh[Side]);
+			const FTransform C = Pose(Calf[Side]);
+			const FTransform F = Pose(Foot[Side]);
+			LegT[Side][0] = T;
+			LegT[Side][1] = C;
+			LegT[Side][2] = F;
+			LegT[Side][1].SetLocation(T.GetLocation() + (C.GetLocation() - T.GetLocation()) * LegLength);
+			LegT[Side][2].SetLocation(LegT[Side][1].GetLocation() + (F.GetLocation() - C.GetLocation()) * (LegLength * ShinLength));
+			MakeHumanStretchAlong(LegT[Side][0], C.GetLocation() - T.GetLocation(), LegLength);
+			MakeHumanStretchAlong(LegT[Side][1], F.GetLocation() - C.GetLocation(), LegLength * ShinLength);
+			Before = FMath::Min(Before, F.GetLocation().Z);
+			After = FMath::Min(After, LegT[Side][2].GetLocation().Z);
+		}
+		Lift.Z += Before - After;
+	}
 	FTransform RootT = Pose(Root);
 	RootT.AddToTranslation(Lift);
 	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
@@ -663,16 +701,30 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		FTransform UpperT = UpperNow;
 		UpperT.AddToTranslation(Lift + ShouldersOut * Sign);
 		FTransform LowerT = Pose(Lower[Side]);
-		LowerT.SetLocation(UpperT.GetLocation() + (LowerT.GetLocation() - UpperNow.GetLocation()) * Suit.armLength);
+		const FVector UpperAlong = LowerT.GetLocation() - UpperNow.GetLocation();
+		const FVector LowerAlong = Pose(Hand[Side]).GetLocation() - LowerT.GetLocation();
+		LowerT.SetLocation(UpperT.GetLocation() + (LowerT.GetLocation() - UpperNow.GetLocation()) * (Suit.armLength * ArmLength));
 		FTransform HandT = Pose(Hand[Side]);
-		HandT.SetLocation(UpperT.GetLocation() + (HandT.GetLocation() - UpperNow.GetLocation()) * Suit.armLength);
+		HandT.SetLocation(UpperT.GetLocation() + (HandT.GetLocation() - UpperNow.GetLocation()) * (Suit.armLength * ArmLength));
+		if (ArmLength != 1.0f)
+		{
+			MakeHumanStretchAlong(UpperT, UpperAlong, ArmLength);
+			MakeHumanStretchAlong(LowerT, LowerAlong, ArmLength);
+		}
 		HandT.SetScale3D(HandT.GetScale3D() * Suit.hand);
-		FTransform ThighT = Pose(Thigh[Side]);
+		FTransform ThighT = HasLengths() ? LegT[Side][0] : Pose(Thigh[Side]);
 		ThighT.AddToTranslation(Lift + HipsOut * Sign);
 		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), UpperT));
 		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), LowerT));
 		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), HandT));
 		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
+		if (HasLengths())
+		{
+			LegT[Side][1].AddToTranslation(Lift + HipsOut * Sign);
+			LegT[Side][2].AddToTranslation(Lift + HipsOut * Sign);
+			OutBoneTransforms.Add(FBoneTransform(Calf[Side].GetCompactPoseIndex(Container), LegT[Side][1]));
+			OutBoneTransforms.Add(FBoneTransform(Foot[Side].GetCompactPoseIndex(Container), LegT[Side][2]));
+		}
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
@@ -2117,6 +2169,8 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			Suit.Lower[Side].BoneName = FName(*FString::Printf(TEXT("lowerarm_%s"), S));
 			Suit.Hand[Side].BoneName = FName(*FString::Printf(TEXT("hand_%s"), S));
 			Suit.Thigh[Side].BoneName = FName(*FString::Printf(TEXT("thigh_%s"), S));
+			Suit.Calf[Side].BoneName = FName(*FString::Printf(TEXT("calf_%s"), S));
+			Suit.Foot[Side].BoneName = FName(*FString::Printf(TEXT("foot_%s"), S));
 		}
 		Suit.Alpha = 1.0f;
 	}
@@ -2242,6 +2296,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
 		Suit.Suit = MakeHuman->GetSuitBody();
+		Suit.LegLength = MakeHuman->LegLength;
+		Suit.ShinLength = MakeHuman->ShinLength;
+		Suit.ArmLength = MakeHuman->ArmLength;
 		Seat.SoleCm = 100.0f * Suit.Suit.sole;
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];

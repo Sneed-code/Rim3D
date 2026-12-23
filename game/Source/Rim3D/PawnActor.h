@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 
 #include "DrawnHit.h"
+#include "HarpyArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -309,6 +310,12 @@ public:
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
 	 *  wooden, prosthetic or mechanical one (cover bits 27-30), and a broken one hanging limp. */
 	void ApplyLimbs(const colony::ThingView& Now);
+	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
+	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
+	void SetHarpy(const FHarpyLook& Look);
+	const FHarpyLook& GetHarpy() const { return Harpy; }
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
+	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -576,6 +583,18 @@ private:
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
 	uint32 LimbCoverBits = 0;
+	FHarpyLook Harpy;
+	TWeakObjectPtr<const USkeletalMesh> HarpyBody;  // the body mesh the parts were hung on
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	float HarpyWingFold = -1.0f;  // seconds into the wings' clip (HarpyArt.h); -1 not posed yet
+	void DestroyHarpy();
+	void SeatHarpyWings();
+	void PoseHarpyWings(float Fold);
+	void SetHarpyLine(UMeshComponent* Mesh) const;
+	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, float DeltaTime);
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
