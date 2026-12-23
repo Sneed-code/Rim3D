@@ -11,10 +11,16 @@ On top of `claude/project-thread-mks6fz-empire`. Cloud only, NO PR until the coo
 - Cave kit, smooth cave walls, rough ceilings and floors (`docs/design/cave-kit.md`). Fixed: cave pieces were drawn several
   times too big in the game, and the floor pieces lay under the ground.
 
-Unproven: no Unreal code here has been compiled. New art steps `insect-shells`, `cave-kit-models`, `cave-kit-art` never ran on
+- The great insect lair with its queen, under the home map (`docs/design/insect-lair.md`). The start map (bn7uf0) and the floating
+  rocks (7hxvjo) are merged in here. Quest hook `lair.home`; branch favtxw owns the quest.
+
+Unproven: no Unreal code here has been compiled. New art steps `insect-shells`, `cave-kit-models`, `cave-kit-art`, `lair-kit-models`, `lair-kit-art` never ran on
 the PC (no compiler needed: the stalker's movements are in `tools/insects/stalker_clips.npz`). They need the raw tarantula at
 `assets/raw/sketchfab/goliath-birdeater/` (it is on the PC). Finished insects: project files `ud3xgp/insects/`.
 Smokes: `animals` and a map smoke with a cave. Check on the PC: insects' and machines' feet up close on slopes, a ravager's hit on a person, frame rate in a cave, cave walls facing the right way.
 
 The raid-with-medics check now runs seed 5: on seed 2 the slower steps on rough ground turn a won raid into a lost one, and the raiders
 then stay to loot longer than the check waits (they do leave).
+
+PC checks for the lair: walk down the hole and up again; the earth and boulders over the mouth leave no gap; the tunnel's skin meets the
+crater's floor; Page Down view; frame rate in the queen's hall; `insect-shells` now also makes the queen.

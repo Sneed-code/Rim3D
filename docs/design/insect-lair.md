@@ -1,0 +1,50 @@
+# The great insect lair
+
+sneed, 2026-12-23: a large pre-built cave complex under the home map, entered by a hole in the ground that goes down into an ant
+colony's spread, full of hives and insects, with a queen; a walk from where one lands; a quest. One per game, on the home map only
+(`MapSettings::lairRules`, simrun `--lair`, `-SimLair`; new games have it on).
+
+## Shape (sim: `InsectLair`, numbers in `data/defs/Rules/LairRules.json`)
+
+- A crater 5.5 m deep with a raised lip, its tunnel mouth in one side. The start map names the place (area `lair`, (345, 350), 216 m
+  from the landing); other maps look for dry open ground 170 to 230 m away.
+- Below: about 25 chambers over 120 x 120 m, winding tunnels between them, always deeper to the queen's hall (32 x 24 m, 11 m high).
+  Kinds: gate, brood, nursery, den, larder, midden, pocket, queen. The same seed gives the same lair.
+- It is a map level of its own, `Map::kDeepLevel` (5). Ground and lair meet at the seam in the mouth: one walks in, no loading.
+  Its floor height is its own. Shots and sight pass through the mouth only.
+
+## Life (sim: `LairSystem`)
+
+- Filled when somebody first comes within 45 m: 26 to 64 insects by points (`setPoints`, else 3600) and the queen. Gate and hall have
+  guards, dens sleepers, brood chambers tenders. Everyone keeps to their own chamber until they see, hear or feel somebody.
+- Nobody hatches in another's body: each kind has a reach (`reachOf`), the queen 7 m, and no eggs or shells lie within it. Big ones
+  standing still, and the queen always, are solid: others slide round them (`MovementSystem::setBigBodies`).
+- The queen stays within 3 m of the middle of her hall, strikes who comes within 8.5 m, and calls the nest. While she lives and people
+  are inside, one more hatches every 40 s up to the first number. When she is dead the nest is cleared.
+- Quest hook: `Sim::siteByKey("lair.home")` (found, entered, cleared). Quest text, XP and difficulty belong to the quest system.
+
+## The drawn lair
+
+- `lairMesh` (24 m blocks, 0.4 m voxels): scooped walls; it only ever digs outwards from what one walks in.
+- `lairMouthLid`: the earth over the mouth. `lairMouthRocks`: about 30 boulders round and over it, and up every steep bare side.
+- `lairPieces`: eggs, cocoons, comb, resin ribs, glow pods, shells, bones, strings, roots from the lair kit
+  (`tools/lairkit/lairkit.py`, 27 pieces, art steps `lair-kit-models`, `lair-kit-art`). Hives are the game's own Hive building.
+- Unreal: `UInsectLairSubsystem`. Lamps only in the nearest pods (5 to 18 by quality). Console `InsectLair.Enable`, `InsectLair.Lights`.
+  Overseer: Page Down from the ground shows the nest once somebody has been in.
+
+## The queen
+
+`tools/insects/queen.py`: our ravager's front 1.9 times larger, and a 5 m brood sac made by rule. The sac keeps hold of the ground in
+every clip and rolls onto its new lowest point when the front drops (checked frame by frame: never under the ground).
+`tools/insects/surface.py` paints it.
+
+## Previews
+
+`simrun --home --size 1000 --lair-json FILE`, then `tools/lairkit/lair_scene.py` in Blender: what is drawn is what the game draws.
+These pictures found faults no test had: guards inside the queen, a square block over the mouth, ribs ending in mid-air.
+
+## Not done
+
+- Never compiled in Unreal. No smoke test yet, no sound of her call, no rain running into the crater.
+- Walls can't be dug. The mounds are the ordinary Hive model.
+- In a fight insects that move may still overlap one another.
