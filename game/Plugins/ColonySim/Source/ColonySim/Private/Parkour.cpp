@@ -14,6 +14,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/PawnCarry.h"
@@ -344,6 +345,15 @@ float ParkourSystem::topSurface(CellPos c) const {
 
 ParkourColumn ParkourSystem::column(int x, int y, int level) const {
     ParkourColumn out;
+    if (level == Map::kSkyLevel) {
+        // A floating top: walk on it, and no hopping off its edge.
+        const CellPos c{x, y, level};
+        out.kind = map_.walkable(c) ? ParkourColumn::Kind::Surface : ParkourColumn::Kind::Blocked;
+        out.level = level;
+        out.z = map_.heightAt(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, level);
+        out.floor = true;
+        return out;
+    }
     for (int lv = level; lv < Map::kLevels; ++lv) {
         const CellPos c{x, y, lv};
         if (!map_.inBounds(c)) {
@@ -394,6 +404,20 @@ ParkourColumn ParkourSystem::column(int x, int y, int level) const {
 bool ParkourSystem::surfaceBelow(float x, float y, float fromZ, int& level, float& z, bool& floor) const {
     const int cx = static_cast<int>(std::floor(x));
     const int cy = static_cast<int>(std::floor(y));
+    if (map_.hasSkyLevel()) {
+        const CellPos c{cx, cy, Map::kSkyLevel};
+        const float rock = map_.skyRocks().topAt(x, y, fromZ + 0.2f);
+        if (rock == rock) {
+            if (rock > fromZ + 0.2f) {
+                return false;  // inside it
+            }
+            const float walk = map_.inBounds(c) && map_.walkable(c) ? map_.heightAt(x, y, Map::kSkyLevel) : rock;
+            level = Map::kSkyLevel;
+            floor = map_.inBounds(c) && map_.walkable(c) && std::fabs(walk - rock) < 2.0f;
+            z = floor ? walk : rock;
+            return true;
+        }
+    }
     for (int lv = Map::kLevels - 1; lv >= 0; --lv) {
         const CellPos c{cx, cy, lv};
         if (!map_.inBounds(c)) {

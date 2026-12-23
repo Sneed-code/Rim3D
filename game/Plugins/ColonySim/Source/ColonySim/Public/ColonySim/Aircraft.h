@@ -261,7 +261,10 @@ public:
     AircraftSystem(Things& things, CombatSystem& combat, const DefDatabase& defs, Rng& rng);
 
     // The highest thing to stand on at (x, y): the ground, a roof, a wall's top, a rock top (metres).
-    void setGround(std::function<float(float, float)> ground) { ground_ = std::move(ground); }
+    // The surface under a point, for something at height fromZ (floating rocks count only from beside or above them).
+    void setGround(std::function<float(float, float, float)> ground) { ground_ = std::move(ground); }
+    // Rock hung in the air that a ridden craft can't fly through; unset on maps without any.
+    void setSolid(std::function<bool(float, float, float)> solid) { solid_ = std::move(solid); }
     // The map's size (m): a ground vehicle stops at its edge as at a wall.
     void setBounds(float width, float height) {
         boundW_ = width;
@@ -274,7 +277,7 @@ public:
     // Whether a pawn can get on or keep riding (alive, awake, on the map).
     void setCanRide(std::function<bool(Entity pawn)> canRide) { canRide_ = std::move(canRide); }
     // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
-    void setDropRider(std::function<void(Entity pawn, float x, float y)> dropRider) { dropRider_ = std::move(dropRider); }
+    void setDropRider(std::function<void(Entity pawn, float x, float y, float fromZ)> dropRider) { dropRider_ = std::move(dropRider); }
     // Whether a machine with a `landLength` has room to stand there (metres, radians). Unset: always.
     void setRoomToLand(std::function<bool(float x, float y, float yaw, float length, float width)> room) { room_ = std::move(room); }
     // Throws a rider off (a ground vehicle tipping over or crashing): put down at (x, y), knocked down away from
@@ -398,7 +401,10 @@ private:
     CombatSystem& combat_;
     const DefDatabase& defs_;
     Rng& rng_;
-    std::function<float(float, float)> ground_;
+    std::function<float(float, float, float)> ground_;
+    std::function<bool(float, float, float)> solid_;
+    float seenFrom_ = 0.0f;  // how high the craft being looked after is; 0: the land itself
+    void keepOutOfRock(Aircraft& a, float x, float y, float z);
     float boundW_ = 0.0f;  // 0: no edge
     float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
@@ -409,7 +415,7 @@ private:
     std::vector<EnemyList> enemyLists_;
     Map* map_ = nullptr;
     std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
-    std::function<void(Entity, float, float)> dropRider_;
+    std::function<void(Entity, float, float, float)> dropRider_;
     std::function<void(Entity, float, float, float, float, float, float)> throwRider_;
     uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;

@@ -2960,7 +2960,7 @@ void saveTraversePart(Ar& ar, Traverse& t) {
         ar.value("freeHang", t.freeHang);
     }
     ar.require(t.steps > 0 && t.done >= 0 && t.done <= t.steps && t.catchSteps >= 0 && t.loopSteps >= 0 && t.level1 >= 0 &&
-                   t.level1 < Map::kLevels && std::isfinite(t.x1) && std::isfinite(t.y1) && std::isfinite(t.z1),
+                   t.level1 < Map::kAllLevels && std::isfinite(t.x1) && std::isfinite(t.y1) && std::isfinite(t.z1),
                "the save file has a bad parkour move");
 }
 
@@ -5871,7 +5871,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("awaySteps", c.awaySteps);
             ar.value("slide", c.slide);
             ar.value("slid", c.slid);
-            ar.require(std::abs(c.nx) + std::abs(c.ny) == 1 && c.level >= 0 && c.level < Map::kLevels &&
+            ar.require(std::abs(c.nx) + std::abs(c.ny) == 1 && c.level >= 0 && c.level < Map::kAllLevels &&
                            static_cast<int>(c.before) <= static_cast<int>(Stance::Prone) && c.peek >= -1 && c.peek <= 1 &&
                            c.enterLeft >= 0 && c.peekSteps >= 0 && std::isfinite(c.homeX) && std::isfinite(c.homeY),
                        "the save file has a bad cover");

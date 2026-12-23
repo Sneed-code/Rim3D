@@ -183,6 +183,7 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildSkyRocksPhases();     // SmokeTestSkyRocks.cpp (floating rocks over the tropics, docs/design/sky-rocks.md)
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)

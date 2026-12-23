@@ -890,7 +890,7 @@ private:
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();
     Entity wornJumpPack(Entity pawn) const;
-    void putRiderDown(Entity pawn, float x, float y);
+    void putRiderDown(Entity pawn, float x, float y, float fromZ = 0.0f);  // fromZ: over a floating rock's top it is that
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
     // flung on at the speed it had (docs/design/thrown-bodies.md).
     void throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy);

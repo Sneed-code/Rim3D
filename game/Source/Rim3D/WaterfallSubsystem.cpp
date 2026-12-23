@@ -13,6 +13,7 @@
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWaterfall, Log, All);
 
@@ -25,11 +26,9 @@ namespace
 	const TCHAR* const WaterfallMistPath = TEXT("/Game/Rim3D/Generated/Water/M_WaterfallMist.M_WaterfallMist");
 
 	constexpr double WaterfallGravity = 9.81;    // m/s^2
-	constexpr double WaterfallLipSpeed = 1.3;    // m/s the water leaves the lip at, outwards (ours, by eye)
 	constexpr double WaterfallClearM = 0.12;     // the sheet starts this far out from the face
 	constexpr int32 WaterfallRows = 28;
 	constexpr int32 WaterfallColumns = 6;
-	constexpr double WaterfallStreamWidthM = 1.3;
 	constexpr double WaterfallSoundRangeM = 160.0;
 
 	struct FFallMesh
@@ -145,23 +144,44 @@ void UWaterfallSubsystem::RebuildAll()
 	UMaterialInterface* MistMat = LoadObject<UMaterialInterface>(nullptr, WaterfallMistPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	for (int32 I = 0; I < static_cast<int32>(Falls.size()); ++I)
 	{
-		BuildFall(Falls[static_cast<size_t>(I)], I, WaterMat, SheetMat, MistMat);
+		BuildFall(Falls[static_cast<size_t>(I)], I, FWaterfallShape(), WaterMat, SheetMat, MistMat);
 	}
 	Stats.Falls = static_cast<int32>(Falls.size());
-	UE_LOG(LogWaterfall, Log, TEXT("Waterfalls: %d (sheets %d, streams %d, mists %d, %lld triangles)%s"), Stats.Falls, Stats.Sheets, Stats.Streams, Stats.Mists,
+	// Off the floating rocks: thrown clear of the rock under the lip, and blown away before the ground.
+	for (const colony::SkyWater& Water : Sim.map().skyRocks().falls())
+	{
+		colony::Waterfall Fall;
+		Fall.x = Water.x;
+		Fall.y = Water.y;
+		Fall.nx = Water.nx;
+		Fall.ny = Water.ny;
+		Fall.topM = Water.z;
+		Fall.bottomM = Water.z - Water.dropM;
+		Fall.widthM = Water.widthM;
+		Fall.path = Water.path;
+		FWaterfallShape Shape;
+		Shape.bToMist = true;
+		Shape.StreamWidthM = Water.widthM * 1.1;
+		// Fast enough to be past whatever stands out under the lip a third of the way down.
+		Shape.LipSpeed = FMath::Max(1.6, 1.25 * Water.outM / FMath::Sqrt(2.0 * FMath::Max(4.0, Water.dropM * 0.35) / WaterfallGravity));
+		BuildFall(Fall, Stats.Falls + Stats.SkyFalls, Shape, WaterMat, SheetMat, MistMat);
+		++Stats.SkyFalls;
+	}
+	UE_LOG(LogWaterfall, Log, TEXT("Waterfalls: %d and %d off floating rocks (sheets %d, streams %d, mists %d, %lld triangles)%s"), Stats.Falls, Stats.SkyFalls, Stats.Sheets, Stats.Streams, Stats.Mists,
 		Stats.Triangles, SheetMat ? TEXT("") : TEXT(" - M_Waterfall missing, run the WaterArt commandlet"));
 }
 
-void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, UMaterialInterface* WaterMat, UMaterialInterface* SheetMat, UMaterialInterface* MistMat)
+void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, const FWaterfallShape& Shape, UMaterialInterface* WaterMat, UMaterialInterface* SheetMat, UMaterialInterface* MistMat)
 {
 	const FVector Out(Fall.nx, Fall.ny, 0.0);
 	const FVector Across(-Fall.ny, Fall.nx, 0.0);
 	const double Drop = FMath::Max(1.0, static_cast<double>(Fall.topM - Fall.bottomM));
 	const double FallTime = FMath::Sqrt(2.0 * Drop / WaterfallGravity);
 	const FVector Lip(Fall.x * 100.0, Fall.y * 100.0, Fall.topM * 100.0);
-	const double Reach = WaterfallClearM + WaterfallLipSpeed * FallTime;  // metres out at the bottom
+	const double Reach = WaterfallClearM + Shape.LipSpeed * FallTime;  // metres out at the bottom
 	const FVector Foot = FVector(Fall.x * 100.0, Fall.y * 100.0, Fall.bottomM * 100.0) + Out * (Reach * 100.0);
-	Feet.Add(Foot);
+	// Heard where it pours: at the foot, or at the lip of one that never lands.
+	Feet.Add(Shape.bToMist ? Lip : Foot);
 
 	// The stream over the rock: a ribbon along the path, a little over the rock, flowing down it.
 	if (WaterMat && Fall.path.size() >= 2)
@@ -181,7 +201,7 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 			for (int32 S = 0; S <= 1; ++S)
 			{
 				const double U = S == 0 ? -0.5 : 0.5;
-				const FVector Pos = Middle + Side * (U * WaterfallStreamWidthM * 100.0);
+				const FVector Pos = Middle + Side * (U * Shape.StreamWidthM * 100.0);
 				Stream.Add(Pos, FVector::UpVector, FVector2D(Pos.X * 0.01, Pos.Y * 0.01), Flow, FVector2D(0.25, 0.0), FColor::White);
 			}
 		}
@@ -208,18 +228,19 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 				// Rows closer together at the top, where the curve bends.
 				const double S = static_cast<double>(R) / WaterfallRows;
 				const double T = FallTime * S;
-				const double OutM = WaterfallClearM + Lift + WaterfallLipSpeed * T;
+				const double OutM = WaterfallClearM + Lift + Shape.LipSpeed * T;
 				const double DownM = 0.5 * WaterfallGravity * T * T;
 				const FVector Centre = Lip + Out * (OutM * 100.0) - FVector(0.0, 0.0, DownM * 100.0);
 				Along += (Centre - Prev).Size() * 0.01;
 				Prev = Centre;
-				const double Width = Fall.widthM * Spread * (1.0 + 0.35 * S);
+				const double Width = Fall.widthM * Spread * (1.0 + (Shape.bToMist ? 1.6 * S * S : 0.35 * S));
 				// Facing out and a little up: the curve's normal.
-				const FVector Tangent = (Out * WaterfallLipSpeed - FVector(0.0, 0.0, WaterfallGravity * T)).GetSafeNormal();
+				const FVector Tangent = (Out * Shape.LipSpeed - FVector(0.0, 0.0, WaterfallGravity * T)).GetSafeNormal();
 				const FVector Normal = FVector::CrossProduct(Across, Tangent).GetSafeNormal();
-				const double Speed = FMath::Sqrt(WaterfallLipSpeed * WaterfallLipSpeed + FMath::Square(WaterfallGravity * T));
+				const double Speed = FMath::Sqrt(Shape.LipSpeed * Shape.LipSpeed + FMath::Square(WaterfallGravity * T));
 				// Fades in at the lip's edges, out where it meets the pool.
-				const double Bottom = FMath::Clamp((1.0 - S) / 0.06, 0.0, 1.0);
+				// Into the air: thinner from halfway down, gone at the end.
+				const double Bottom = Shape.bToMist ? 1.0 - FMath::SmoothStep(0.55, 1.0, S) : FMath::Clamp((1.0 - S) / 0.06, 0.0, 1.0);
 				for (int32 C = 0; C <= WaterfallColumns; ++C)
 				{
 					const double U = static_cast<double>(C) / WaterfallColumns;
@@ -241,8 +262,8 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 	if (MistMat)
 	{
 		FFallMesh Mist;
-		const double Radius = (2.0 + Fall.widthM * 0.6 + Drop * 0.05) * 100.0;
-		const double Height = (2.5 + Drop * 0.12) * 100.0;
+		const double Radius = (2.0 + Fall.widthM * (Shape.bToMist ? 1.6 : 0.6) + Drop * 0.05) * 100.0;
+		const double Height = (2.5 + Drop * (Shape.bToMist ? 0.5 : 0.12)) * 100.0;
 		for (int32 Q = 0; Q < 4; ++Q)
 		{
 			const double Angle = Q * PI / 4.0;
@@ -259,8 +280,9 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 			}
 			Mist.Grid(First, 1, 1);
 		}
+		// The one lying on the pool, where there is one.
 		const int32 First = Mist.Positions.Num();
-		for (int32 Row = 0; Row <= 1; ++Row)
+		for (int32 Row = 0; Row <= 1 && !Shape.bToMist; ++Row)
 		{
 			for (int32 C = 0; C <= 1; ++C)
 			{
@@ -268,7 +290,10 @@ void UWaterfallSubsystem::BuildFall(const colony::Waterfall& Fall, int32 Index, 
 				Mist.Add(Pos, FVector::UpVector, FVector2D(C, Row), FVector2D(4.0, 0.0), FVector2D(1.0, Drop), FColor::White);
 			}
 		}
-		Mist.Grid(First, 1, 1);
+		if (!Shape.bToMist)
+		{
+			Mist.Grid(First, 1, 1);
+		}
 		Mist.Upload(NewMesh(FString::Printf(TEXT("WaterfallMist%d"), Index)), MistMat);
 		Stats.Mists += 1;
 		Stats.Triangles += Mist.Triangles.Num() / 3;

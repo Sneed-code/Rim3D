@@ -841,7 +841,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 }
                 const CellPos c{static_cast<int>(std::floor(tx + dx)), static_cast<int>(std::floor(ty + dy)), 0};
                 if (map_.onGround(c) && map_.walkable(c) && map_.obstacleDm(c) == 0 && map_.buildingAt(c) == kNoEntity &&
-                    std::find(cells.begin(), cells.end(), c) == cells.end()) {
+                    map_.openToSky(tx + dx, ty + dy) && std::find(cells.begin(), cells.end(), c) == cells.end()) {
                     cells.push_back(c);
                     break;
                 }

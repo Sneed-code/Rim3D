@@ -3,11 +3,13 @@
 #include "BuildingSubsystem.h"
 #include "Engine/World.h"
 #include "LevelsSubsystem.h"
+#include "SkyRocksSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 
 namespace
 {
@@ -137,12 +139,40 @@ namespace SimPicking
 		{
 			return false;
 		}
+		// A floating rock in the way (docs/design/sky-rocks.md), unless one floor is asked for by its level or the rocks are
+		// out of the overseer's sight.
+		double RockT = SimPickMaxDistance;
+		const colony::Map& RockMap = Bridge.GetSim()->map();
+		if (Level < 0 && RockMap.hasSkyLevel() && USkyRocksSubsystem::AreShown(Bridge.GetWorld()))
+		{
+			const FVector From = (Origin - Bridge.GetWorldOrigin()) / 100.0;
+			const FVector To = From + Direction * (SimPickMaxDistance / 100.0);
+			float Share = 1.0f;
+			if (RockMap.skyRocks().hit(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(From.Z), static_cast<float>(To.X),
+					static_cast<float>(To.Y), static_cast<float>(To.Z), &Share))
+			{
+				RockT = SimPickMaxDistance * Share;
+			}
+		}
+		const auto HitRock = [&]()
+		{
+			OutDistance = RockT;
+			if (OutLevel)
+			{
+				*OutLevel = colony::Map::kSkyLevel;
+			}
+			return true;
+		};
 		double PreviousT = 0.0;
 		double PreviousAbove = 0.0;
 		bool bHavePrevious = false;
 		int32 HitLevel = 0;
 		for (double T = 0.0; T <= SimPickMaxDistance;)
 		{
+			if (T >= RockT)
+			{
+				return HitRock();
+			}
 			double Above = 0.0;
 			if (SimPickHeightAbove(Bridge, Origin + Direction * T, Above, Level, TopLevel, HitLevel))
 			{
@@ -219,7 +249,7 @@ namespace SimPicking
 		{
 			FBox Box;
 			double T = 0.0;
-			if (View.level <= TopLevel && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T < BestThingT)
+			if (ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T < BestThingT)
 			{
 				BestThingT = T;
 				Result.Kind = ESimPickKind::Thing;
@@ -287,7 +317,7 @@ namespace SimPicking
 		{
 			FBox Box;
 			double T = 0.0;
-			if (View.level <= TopLevel && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T <= Limit)
+			if (ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) && SimPicking::ThingBox(Bridge, View, Box) && SimPickRayBox(Origin, Direction, Box, T) && T <= Limit)
 			{
 				Hits.Add({T, View.id});
 			}
