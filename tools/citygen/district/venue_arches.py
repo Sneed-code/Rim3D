@@ -8,7 +8,7 @@ import math
 import random
 
 from kit import Mesh
-from venue_shapes import (TAU, Z, at, between, block, bulkhead_lamp, cross, front, lathe, oblong_hull, pipe_run, plates, prism, rect, slab, star, stud, studs, sweep, tube_text)
+from venue_shapes import (TAU, emblem, Z, at, between, block, bulkhead_lamp, cross, front, lathe, oblong_hull, pipe_run, plates, prism, rect, slab, star, stud, studs, sweep, tube_text)
 
 BAY, OUT, THICK = 8.6, 41.07, 1.1
 W = BAY / 2
@@ -242,7 +242,7 @@ def attic(m, r, z0, kind):
             k0 = len(m.v)
             lathe(m, 0, 0, 0, [(.92, 0), (.92, .12), (.84, .17), (.78, .12), (.5, .2), (.2, .26), (.0, .27)], "VN_GOLD", 28)
             between(m, k0, lambda px, py, pz, cx=cx: (cx + px, y - .06 - pz, z0 + 1.3 + py))
-            star(m, front(y - .27), cx, z0 + 1.3, .5, .04, "VN_GOLD", 0, ring=False)
+            emblem(m, front(y - .23), cx, z0 + 1.3, .36, 0, "medal")
             for i in range(12):
                 g = TAU * i / 12
                 stud(m, front(y - .06), cx + .88 * math.cos(g), z0 + 1.3 + .88 * math.sin(g), .15, .03)

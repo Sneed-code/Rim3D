@@ -3,7 +3,9 @@
 Everything draws into a kit.Mesh. A "face frame" (o, u, w) says where a flat drawing lies: point (a, b) of the drawing is
 o + a*u + b*w and the plate grows along u x w, towards whoever looks at it.
 """
+import json
 import math
+import os
 import random
 
 from kit import Mesh  # noqa: F401  (the place files take it from here)
@@ -205,22 +207,38 @@ def sweep(m, path, size, mat, x=0.0, chamfer=.3, joints=0):
 STAR = [(0, 1.30), (-.15, .15), (-.66, 0), (-.15, -.15), (0, -1.55), (.15, -.15), (.66, 0), (.15, .15)]
 
 
+_emblem = {}
+
+
+def emblem(m, fr, x, z, R, d=0.0, kind="free"):
+    """The Concord's emblem, tools/imperial/emblem.py's one drawing (imperial-style.md, "Emblems"); R: the ring's outer radius. The star reaches 1.3 R up
+    and 1.55 R down. kind: "free" cut out, "medal" on an engraved disc 1.72 R wide, "cloth" woven. Its fine work is in the picture (emblem.json has the shape)."""
+    if not _emblem:
+        _emblem.update(json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emblem.json"))))
+    shape = _emblem["small" if kind == "free" and R < .3 else kind]
+    v, b, k = shape["v"], len(m.v), m.mat({"free": "VN_EMBLEM", "medal": "VN_MEDAL", "cloth": "VN_EMBLEMCLOTH"}[kind])
+    places = []
+    for i in range(0, len(v), 3):
+        m.v.append(at(fr, x + R * v[i], z + R * v[i + 1], d + R * max(0.0, v[i + 2])))
+        places.append((v[i] / 3.6 + .5, v[i + 1] / 3.6 + .5))
+    for f in shape["f"]:
+        m.f.append(tuple(b + q for q in f))
+        m.m.append(k)
+        m.c.append((1, 1, 1))
+        m.uv.append([places[q] for q in f])
+        m.smooth.append(True)
+
+
+_put_emblem = emblem  # cloth_panel has a switch of the same name
+
+
 def star(m, fr, x, z, s, t=.03, mat="VN_GOLD", d=0.0, ring=True):
-    """The Concord's orbit star: four long points, a ring open at the bottom, a small moon on it."""
-    slab(m, fr, [(x + s * a, z + s * b) for a, b in STAR], t, mat, t * .7, d, fan=True)
-    if not ring:
+    """The emblem where a star of half height s fits. Too small to read it, a round gold boss stands there instead."""
+    if s < .16:
+        n = 10
+        slab(m, fr, [(x + .62 * s * math.cos(TAU * k / n), z + .62 * s * math.sin(TAU * k / n)) for k in range(n)], t, mat, t * .5, d)
         return
-    a0, a1, n = math.radians(-90 + 32), math.radians(270 - 32), 40
-    for i in range(n):
-        g, h = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
-        q = [(x + s * k * math.cos(e), z + s * k * math.sin(e)) for k, e in ((.84, g), (1.0, g), (1.0, h), (.84, h))]
-        slab(m, fr, q, t * .7, mat, .001, d)
-    g = math.radians(50)
-    if s > 1.5:  # let into a floor: a disc
-        slab(m, fr, [(x + .92 * s * math.cos(g) + .17 * s * math.cos(TAU * k / 24), z + .92 * s * math.sin(g) + .17 * s * math.sin(TAU * k / 24)) for k in range(24)], t, mat, .008, d)
-        return
-    c = at(fr, x + .92 * s * math.cos(g), z + .92 * s * math.sin(g), d + t * .6)
-    m.ball(*c, .15 * s, .15 * s, .15 * s, mat, 12, 8)
+    emblem(m, fr, x, z + .1 * s, .78 * s, d, "cloth" if mat == "VN_CRIMSON" else "free")
 
 
 # Letters as signmakers bend them: tubes along strokes, on a grid 4 wide and 6 high.
@@ -364,7 +382,7 @@ def cloth_panel(m, fr, x0, x1, z0, z1, mat="VN_CRIMSON", emblem=True, d=.1, sag=
             m.tube([at(fr, x, e, d), at(fr, x + .02, z + (.04 if z < z0 else -.04), d + .035)], .006, "ROPE", 4)
     if emblem:
         s = min(w * .52, h * .22)
-        star(m, fr, (x0 + x1) / 2, (z0 + z1) / 2 + .1 * s, s, .012, "VN_GOLD", d + sag * .75)
+        _put_emblem(m, fr, (x0 + x1) / 2, (z0 + z1) / 2 + .16 * s, .86 * s, d + sag * .75, "cloth")
 
 
 def crate(m, r, x, y, z, w, d, h, mat="VN_GREY"):

@@ -9,6 +9,7 @@ import os
 import bpy
 import numpy as np
 
+EMBLEM = os.environ.get("RIM3D_EMBLEM", "/work/emblem")   # the emblem's pictures: project files bhmdtz/emblem
 SCANS = os.environ.get("RIM3D_SCANS", "/work/ph")
 
 FINISHES = [("concrete_wall_005", "concrete_wall_007", (1.05, 1.0, .9)), ("worn_mossy_plasterwall", "concrete_layers_02", (.95, .95, .85)),
@@ -333,10 +334,32 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
         painted = n.mix(.55, painted, paint)
         col = n.mix(wear, painted, col)
     col = n.hue(n.mix(1.0, col, tint, "MULTIPLY"), .015, .2)
+    col = n.mix(1.0, col, n.new("ShaderNodeVertexColor", layer_name="Col").outputs[0], "MULTIPLY")  # as the game's surface does: tints and weather.py's ageing
     if grime:
         col = n.grime(col, grime, base)
         col, _ = n.weathered(col, 2.6 if metal else 1.9)
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
+
+
+def picture_mat(name, diff, orm, nor, metal=True):
+    """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem). ORM: shade, roughness, metal."""
+    n = Nodes(name)
+    uv = n.new("ShaderNodeUVMap")
+
+    def picture(f, plain):
+        i = n.new("ShaderNodeTexImage")
+        path = os.path.join(EMBLEM, f)
+        if os.path.exists(path):
+            i.image = bpy.data.images.load(path, check_existing=True)
+            if plain:
+                i.image.colorspace_settings.name = "Non-Color"
+        n.link(uv.outputs[0], i.inputs[0])
+        return i.outputs[0]
+    s = n.new("ShaderNodeSeparateColor")
+    n.link(picture(orm, True), s.inputs[0])
+    bump = n.new("ShaderNodeNormalMap")
+    n.link(picture(nor, True), bump.inputs["Color"])
+    n.bsdf(n.mix(1.0, picture(diff, False), s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0])
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
@@ -1200,6 +1223,8 @@ def build_all(night=1.0, wet=.6):
     p = n.pos()
     c = n.mix(n.ramp(n.noise(p, 9, 4, .6), .4, .7, 0, .35), vc.outputs[0], n.mix(1.0, vc.outputs[0], (.62, .6, .58), "MULTIPLY"))
     n.bsdf(c, .72, 0.0, n.bump(n.noise(p, 240, 3, .6), .2, .002), .3)
+    for slot, picture in (("VN_EMBLEM", "IS_Emblem"), ("VN_MEDAL", "IS_Medal"), ("VN_EMBLEMCLOTH", "IS_EmblemCloth")):
+        picture_mat(slot, picture + "_col.jpg", picture + "_orm.jpg", picture + "_nor.jpg")
     n = Nodes("ICE")
     n.bsdf((.78, .86, .9), .14, spec=.9)
     n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .45

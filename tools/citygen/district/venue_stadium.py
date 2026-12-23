@@ -10,8 +10,7 @@ import random
 
 from kit import Mesh
 from venue_arches import FREE, HALF, SPRING, STOREY, THICK, arch_ring, attic, hoarding, inner_face, openings, pylon, ragged, storey
-from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, cloth_panel, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pipe_run, plates, prism, rect, right, slab, star,
-                          stud, studs, sweep, text_wide, tube_text, turn_about)
+from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, cloth_panel, conduits, downpipe, emblem, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pipe_run, plates, prism, rect, right, slab, star, stud, studs, sweep, text_wide, tube_text, turn_about)
 
 BAY, OUT, PIT = 8.6, 41.07, 18.0
 ROWS, DEEP, RISE, FIRST = 20, .88, .46, 2.05
@@ -185,7 +184,48 @@ def pit():
             if e < 4:
                 h += k * math.exp(-e * 1.5)
         return x, y, max(.055, h)
-    m.grid(p, 200, 46, "VN_SAND")
+    k0 = len(m.f)
+    m.grid(p, 300, 72, "VN_SAND")
+    # What a night's work leaves on it, painted into the corners' colours: worn paths from the four gates, damp and old blood where they fell, raked bands.
+    marks = [(r.uniform(-33, 33), r.uniform(-14, 14), r.uniform(.35, 1.5), r.uniform(.3, 1.8), r.uniform(0, 3), r.random() < .3) for _ in range(75)]
+
+    def tone(x, y):
+        d = math.hypot(x, y)
+        path = max(math.exp(-(y / 1.7) ** 2) if d > 5 else 0, math.exp(-(x / 1.9) ** 2) if d > 5 else 0, math.exp(-((d - 6.4) / 1.3) ** 2))
+        wave = .5 + .5 * math.sin(d * 5.2 + math.sin(math.atan2(y, x) * 3))
+        c = [(1 - .20 * wave) * (1 - .40 * path) * (1 + .05 * math.sin(x * .7 + 1) * math.sin(y * .9))] * 3
+        for a, b, w, l, g, red in marks:
+            u, v = (x - a) * math.cos(g) + (y - b) * math.sin(g), (y - b) * math.cos(g) - (x - a) * math.sin(g)
+            e = (u / (w * (1 + l))) ** 2 + (v / w) ** 2
+            e += .55 * math.sin(3 * u + g) * math.sin(4 * v + a)
+            if e < 1:
+                k = (.85 if red else .7) * (1 - max(0, e)) ** .55
+                c = [q * (1 - k * t) for q, t in zip(c, (.62, .84, .88) if red else (.5, .55, .6))]
+        edge = max(0, 1 - (17.8 - abs(y)) / 2.2) if abs(x) < st else max(0, 1 - (17.8 - math.hypot(abs(x) - st, y)) / 2.2)
+        return tuple(round(q * (1 - .5 * edge), 3) for q in c)
+    known = {}
+    for i in range(k0, len(m.f)):
+        for q in m.f[i]:
+            if q not in known:
+                known[q] = tone(m.v[q][0], m.v[q][1])
+        m.c[i] = [known[q] for q in m.f[i]]
+    for side in (-1, 1):  # ruts of the sand cart, from the end gates to the ring and round it
+        for off in (-.62, .62):
+            def rut(u, v, side=side, off=off):
+                t = 38 - 31 * u
+                y = off + .5 * math.sin(t * .21 + side) + .12 * math.sin(t * .9)
+                return side * t, side * (y + .16 * (v - .5)), .082 + .02 * math.cos(TAU * v) * (.6 + .4 * math.sin(t * 5.1)) + .012
+            m.grid(rut, 90, 6, "VN_SAND", (.62, .58, .54))
+    for i in range(26):  # lines of footprints
+        x, y, g = r.uniform(-32, 32), r.uniform(-13, 13), r.uniform(0, TAU)
+        for k in range(r.randrange(8, 22)):
+            g += r.uniform(-.09, .09)
+            x, y = x + .68 * math.cos(g), y + .68 * math.sin(g)
+            e = .11 if k % 2 else -.11
+            if 5.6 < math.hypot(x, y) and abs(y) < 14.5 and abs(x) < 34:
+                a, b = x - e * math.sin(g), y + e * math.cos(g)
+                c, q = math.cos(g), math.sin(g)
+                m.face([(a + c * u - q * v, b + q * u + c * v, .1) for u, v in ((-.13, -.035), (-.02, -.045), (.1, -.055), (.15, 0), (.1, .055), (-.02, .04), (-.13, .035))], "VN_SAND", (.5, .47, .44))
     for i in range(120):  # the drain round it
         a, b = i / 120, (i + 1) / 120
         q0 = [oblong(a, 17.72, st), oblong(b, 17.72, st), oblong(b, 18.0, st), oblong(a, 18.0, st)]
@@ -641,6 +681,17 @@ def low(kind, rnd, shelter=True):
         else:
             plates(m, r, front(q + .45), cx - h + .02, cx + h - .02, .05, 2.2, [("SHUTTER", 2), ("VN_SEAT", 2), ("RUST", 2)], 1.0, deep=(.02, .06), rivets=.8)
     plates(m, r, front(q), -.85, .85, .05, 2.4, WALL, 1.0)
+    back = inner_face(q + .5)  # the side the whole bowl looks at
+    for cx, h, s in arches:
+        arch_ring(m, r, back, -cx, s, h, .32, 9, (.03, .08), key=False)
+        for a in (cx - h - .17, cx + h + .17):
+            slab(m, back, rect(-a - .15, -a + .15, .02, s - .02), r.uniform(.04, .08), "VN_BONE", .02)
+            slab(m, back, rect(-a - .2, -a + .2, s - .16, s), .13, "VN_WHITE", .02)
+    plates(m, r, back, -.5, .5, .05, 3.0, WALL, .9, deep=(.02, .05))
+    for e in (-1, 1):
+        plates(m, r, back, *sorted((e * 3.78, e * (w - .01))), .05, 3.9, WALL, .9, deep=(.02, .05))
+    conduits(m, r, back, -w, w, 4.0, .02, 3, 2.9)
+    downpipe(m, back, .62, .05, 4.25, .02)
     for z0, z1, o, mat in ((4.3, 4.5, .1, "VN_GREY"), (4.5, 4.9, .2, "VN_BONE"), (4.9, 5.0, .28, "VN_WHITE")):
         block(m, -w, w, q - o, q + .8, z0, z1, mat, .03)
     pipe_run(m, r, front(q), -w, w, 4.0, .12, .06)
@@ -1079,9 +1130,22 @@ def cover(kind):
             if k % 4 == 0:
                 m.tube([at(fr, .1 * math.cos(TAU * i / 12), 1.02 + .1 * math.sin(TAU * i / 12) - .06, .09) for i in range(13)], .016, "VN_STEEL", 6)
             between(m, k0, turn_about(45 * k + 22.5))
-        for i in range(9):  # broken crown of the stump
-            g = TAU * i / 9
-            block(m, .36 * math.cos(g) - .14, .36 * math.cos(g) + .14, .36 * math.sin(g) - .14, .36 * math.sin(g) + .14, 1.86, 1.95 + r.uniform(0, .32), "VN_BONE", .05)
+        rim, tops = o(.57), [r.uniform(2.0, 2.75) for _ in range(8)]  # where the column broke off: an uneven crown, a core of rods
+        rim = [(x * (1 - .06 * i % 2), y) for i, (x, y) in enumerate(rim)]
+        mid = (.08, -.05, 2.08)
+        for k in range(8):
+            j = (k + 1) % 8
+            a, b = rim[k], rim[j]
+            half_way = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (tops[k] + tops[j]) / 2 + r.uniform(-.16, .2))
+            low_ = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 1.88)
+            for q in ([(*a, 1.88), low_, half_way, (*a, tops[k])], [low_, (*b, 1.88), (*b, tops[j]), half_way]):
+                m.face(q, "VN_BONE")
+            m.face([(*a, tops[k]), half_way, mid], "VN_BONE", (.72, .7, .66))
+            m.face([half_way, (*b, tops[j]), mid], "VN_BONE", (.8, .78, .74))
+        for k in range(5):
+            g = TAU * k / 5 + .4
+            x, y = .26 * math.cos(g), .26 * math.sin(g)
+            m.tube([(x, y, 2.0), (x * 1.05, y * 1.05, 2.6), (x * r.uniform(1.1, 2.2), y * r.uniform(1.1, 2.0), 2.75 + r.uniform(0, .4))], .017, "RUST", 5)
         hull(m, o(.9), 0, 1.95)
     else:
         k0 = len(m.v)
@@ -1093,6 +1157,57 @@ def cover(kind):
             m.tube([(x, .3, 1.05), (x, 1.0, .05)], .05, "VN_STEEL", 7)
             block(m, x - .16, x + .16, .85, 1.15, 0, .06, "VN_STEEL", .012)
         oblong_hull(m, -1.35, 1.35, -.2, 1.0, 0, 1.2)
+    return m
+
+
+def litter(kind):
+    """What lies about on the sand between bouts. A: a buckler, a snapped blade, a helmet; B: a tether block with its chain; C: a heap of fresh sand, shovel, rake, pails."""
+    r = random.Random(ord(kind) + 70)
+    m = Mesh()
+    if kind == "A":
+        k0 = len(m.v)
+        lathe(m, 0, 0, 0, [(.0, .1), (.09, .09), (.11, .05), (.3, .03), (.33, .0), (.35, .0), (.35, .025), (.31, .05), (.12, .075)], "VN_STEEL", 24)
+        for k in range(10):
+            m.ball(.32 * math.cos(TAU * k / 10), .32 * math.sin(TAU * k / 10), .03, .014, .014, .014, "VN_GOLD", 6, 4)
+        between(m, k0, lambda x, y, z: (x * .95 - z * .3, y, .12 + z * .95 + x * .3))
+        block(m, .55, 1.25, .28, .33, .085, .1, "VN_STEEL", .006)
+        m.face([(1.25, .28, .1), (1.42, .3, .092), (1.25, .33, .1)], "VN_STEEL")
+        m.tube([(.55, .305, .1), (.33, .31, .1)], .018, "WICKER", 7)
+        m.tube([(.55, .2, .1), (.55, .42, .1)], .016, "VN_GOLD", 7)
+        k0 = len(m.v)
+        lathe(m, 0, 0, 0, [(.12, 0), (.135, .04), (.14, .13), (.11, .22), (.05, .26), (.0, .265)], "VN_SEAT", 18)
+        block(m, -.09, .09, -.16, -.1, .06, .1, "VN_DARKM", .008)
+        block(m, -.012, .012, -.15, .13, .2, .3, "VN_STEEL", .005)
+        between(m, k0, lambda x, y, z: (-.5 + x, .5 + y * .5 - z * .86, .2 + z * .5 + y * .86))
+    elif kind == "B":
+        prism(m, [(.42 * math.cos(TAU * (k + .5) / 6), .42 * math.sin(TAU * (k + .5) / 6)) for k in range(6)], 0, .3, "VN_BONE", .05)
+        m.tube([(.12 * math.cos(TAU * k / 14), 0, .34 + .12 * math.sin(TAU * k / 14)) for k in range(15)], .022, "VN_STEEL", 7)
+        x, y, g = .1, 0, .2
+        for k in range(34):  # the chain, link by link
+            g += r.uniform(-.38, .4)
+            x, y = x + .085 * math.cos(g), y + .085 * math.sin(g)
+            z = max(.1, .42 - .07 * k)
+            c, s = math.cos(g), math.sin(g)
+            up = k % 2
+            m.tube([(x + c * .058 * math.cos(TAU * q / 8) - s * .03 * math.sin(TAU * q / 8) * (1 - up), y + s * .058 * math.cos(TAU * q / 8) + c * .03 * math.sin(TAU * q / 8) * (1 - up),
+                     z + .03 * math.sin(TAU * q / 8) * up) for q in range(9)], .011, "VN_STEEL", 5)
+        m.tube([(x + .13 * math.cos(TAU * q / 14), y + .13 * math.sin(TAU * q / 14), .1) for q in range(15)], .024, "VN_STEEL", 7)
+    else:
+        m.grid(lambda u, v: (1.1 * v * math.cos(TAU * u) * (1 + .12 * math.sin(TAU * 3 * u)), .8 * v * math.sin(TAU * u) * (1 + .1 * math.sin(TAU * 2 * u + 1)),
+                             .07 + .52 * (1 - v) ** 1.25 + .02 * math.sin(23 * u + 9 * v)), 28, 10, "VN_SAND", (.86, .82, .76))
+        m.tube([(.2, .1, .35), (.62, -.2, 1.55)], .02, "WOODPOLE", 7)
+        k0 = len(m.v)
+        m.grid(lambda u, v: (.13 * (2 * u - 1) * (1 - .4 * v * v), .03 * (2 * u - 1) ** 2, -.3 * v), 8, 6, "VN_STEEL")
+        between(m, k0, lambda x, y, z: (.2 + x + .1 * z, .1 + y - .1 * z, .37 + z))
+        m.tube([(-1.5, -.7, .1), (.25, -1.05, .11)], .018, "WOODPOLE", 7)
+        m.tube([(-1.57, -1.0, .11), (-1.43, -.4, .11)], .02, "WOODPOLE", 7)
+        for k in range(9):
+            y = -.98 + .07 * k
+            m.tube([(-1.56 + .017 * k, y, .11), (-1.6 + .017 * k, y, .05)], .008, "VN_STEEL", 4)
+        for x, y in ((1.35, .4), (1.6, .05)):
+            lathe(m, x, y, .05, [(.12, 0), (.155, .28), (.165, .29), (.16, .3), (.145, .28), (.115, .03), (.0, .03)], "VN_STEEL", 18)
+            m.tube([(x - .155, y, .33), (x - .1, y + .05, .47), (x + .1, y + .05, .47), (x + .155, y, .33)], .007, "IRON", 5)
+    hull(m, [], 0, 0) if kind == "A" else oblong_hull(m, *((-.4, .4, -.4, .4, 0, .3) if kind == "B" else (-.7, .7, -.5, .5, 0, .5)))
     return m
 
 
@@ -1147,7 +1262,7 @@ def box():
 
 
 PIECES = {"VN_ST_Pit": pit, "VN_ST_Ring": ring, "VN_ST_Rib": rib, "VN_ST_Lamps": lamps, "VN_ST_Screen": screen, "VN_ST_Banner": banner, "VN_ST_Booth": booth,
-          "VN_ST_Turnstile": turnstile, "VN_ST_Champion": champion, "VN_ST_Box": box, "VN_ST_Pylon": pylon, "VN_ST_Hoarding": hoarding, "VN_ST_TrapA": lambda: trap("A"), "VN_ST_TrapB": lambda: trap("B"),
+          "VN_ST_Turnstile": turnstile, "VN_ST_Champion": champion, "VN_ST_Box": box, "VN_ST_LitterA": lambda: litter("A"), "VN_ST_LitterB": lambda: litter("B"), "VN_ST_LitterC": lambda: litter("C"), "VN_ST_Pylon": pylon, "VN_ST_Hoarding": hoarding, "VN_ST_TrapA": lambda: trap("A"), "VN_ST_TrapB": lambda: trap("B"),
           "VN_ST_CoverA": lambda: cover("A"), "VN_ST_CoverB": lambda: cover("B")}
 for _s, _r in (("_S", 0), ("_R", 1)):
     PIECES["VN_ST_Stand" + _s] = lambda r=_r: stand(r, 0)

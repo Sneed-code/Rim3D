@@ -211,6 +211,10 @@ Lessons from the stadium and garrison (branch 380k98):
 - Weather for nothing: `weather.py` bakes dirt, water marks, moss and chips into vertex colours when a piece is made.
 - Old plus spacer: keep the old shape whole (arches, orders, attic), break one side, and let clean steel hold up the break. The contrast reads at once.
 - Put variety in the one function every wall uses (`plates()`: patch, number, open panel); forty pieces gain from one edit.
+- Check that the preview draws what the game draws: the preview's `scan_mat` ignored vertex colours for a day, so baked weather and stains were invisible
+  in every picture while the game would have shown them.
+- A big empty floor (sand, yard) needs its own use drawn on it: paths from every way in, cart ruts, footprints, stains where things happen, a few lost things.
+- The Concord's emblem comes from one place: `venue_shapes.emblem()` (free, medal, cloth). On floors and gates use the medal, it reads from afar.
 - A white wall under strong lamps loses all its detail: 20 to 35 watts a lamp is enough at blue hour, not 40 to 70.
 
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on

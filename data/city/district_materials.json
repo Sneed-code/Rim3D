@@ -1574,6 +1574,22 @@
    0.47
   ]
  },
+ "VN_EMBLEM": {
+  "diff": "IS_Emblem_col.jpg",
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_EMBLEM",
+  "nor": "IS_Emblem_nor.jpg",
+  "orm": "IS_Emblem_orm.jpg"
+ },
+ "VN_EMBLEMCLOTH": {
+  "diff": "IS_EmblemCloth_col.jpg",
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_EMBLEMCLOTH",
+  "nor": "IS_EmblemCloth_nor.jpg",
+  "orm": "IS_EmblemCloth_orm.jpg"
+ },
  "VN_FAN": {
   "colour": [
    0.45,
@@ -1696,6 +1712,14 @@
    2.3,
    2.0
   ]
+ },
+ "VN_MEDAL": {
+  "diff": "IS_Medal_col.jpg",
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_MEDAL",
+  "nor": "IS_Medal_nor.jpg",
+  "orm": "IS_Medal_orm.jpg"
  },
  "VN_NAVY": {
   "base": false,

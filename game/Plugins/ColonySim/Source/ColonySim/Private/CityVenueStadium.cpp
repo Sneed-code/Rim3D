@@ -193,7 +193,7 @@ void dressStadium(VenueSite& s) {
         }
         if (b.gate == 1) {
             bay.piece("VN_ST_Hoarding", 0.0, 0.0, 0.0, rng).lit = 1.0f;
-            bay.light("tube", 0.0, -kOuter - 2.0, 17.2, 9000, 60);
+            bay.light("tube", 0.0, -kOuter - 2.0, 17.2, 9000, 16);
         }
         if (n % 2 == 0) {  // a lamp in the ground washes the wall
             const Vec2 foot = across(kOuter + 2.4);
@@ -266,6 +266,11 @@ void dressStadium(VenueSite& s) {
             s.e.piece("VN_ST_CoverB", 20.0 * sx + sand.unit(), kBowlY + 10.8 * sy, 0.0, sand, 90.0 * sx + 50.0 * (sand.unit() - 0.5));
         }
         s.e.piece("VN_ST_CoverB", 8.6 * sx, kBowlY + 12.4 * sx, 0.0, sand, 30.0 * (sand.unit() - 0.5));
+        const char* const litter[] = {"VN_ST_LitterA", "VN_ST_LitterB", "VN_ST_LitterA", "VN_ST_LitterC", "VN_ST_LitterB"};
+        for (int i = 0; i < 5; ++i) {  // between the hatches and off the paths from the gates
+            const double y = (3.0 + 1.0 * sand.unit()) * (i % 2 == 0 ? 1.0 : -1.0);
+            s.e.piece(litter[i], (11.0 + 5.0 * i + 1.5 * sand.unit()) * sx, kBowlY + y, 0.05, sand, 360.0 * sand.unit());
+        }
     }
     // Tonight's bout: two fighters in the ring, a judge, seconds in the corners.
     Rng bout = s.stream("bout");

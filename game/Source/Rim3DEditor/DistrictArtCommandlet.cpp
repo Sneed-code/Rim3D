@@ -1310,7 +1310,11 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 		const FString Slot(Pair.Key);
 		if (Slot != TEXT("finishes"))
 		{
-			Made.Add(Slot, DistrictArtSlot(Look, Slot, *Pair.Value->AsObject(), *Slots));
+			const TSharedPtr<FJsonObject> Row = Pair.Value->AsObject();
+			FString SlotKind;
+			Row->TryGetStringField(TEXT("kind"), SlotKind);
+			// Slots with pictures of their own (the Concord's emblem): the pictures lie with the ready-made pieces' ones.
+			Made.Add(Slot, SlotKind == TEXT("picture_mat") ? DistrictArtPhotoSlot(Look, Slot, *Row, Borrowed) : DistrictArtSlot(Look, Slot, *Row, *Slots));
 		}
 	}
 

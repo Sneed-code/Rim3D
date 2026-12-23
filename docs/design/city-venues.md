@@ -54,6 +54,9 @@ In the yard: a parked six-wheeled carrier, lighting masts, slot drains, sandbags
 - `weather.fewer()` then lets surfaces that cover under 5 % of a piece borrow a kin's, tinted, so a piece costs fewer draws.
 - Windows are plain glass: `pane()` numbers the rooms behind a piece's windows, so each looks different and about one in four has a soft lamp on at
   night, none by day. Leave `lit` at 1 for venue pieces; the room decides. A light's last two numbers are colour (kelvin) and watts, in that order.
+- The Concord's emblem: `emblem(m, frame, x, z, R, d, kind)`, never a star drawn by hand. Its pictures (`IS_Emblem_*`, `IS_Medal_*`, `IS_EmblemCloth_*`, project files
+  `bhmdtz/emblem/`) are a `picture_mat` slot: copy them into the borrowed pieces' `textures` folder before `pack.py`; the preview reads them from `RIM3D_EMBLEM`.
+- The sand's worn paths, stains and raked rings are vertex colours of `VN_ST_Pit`; ruts and prints lie on top; `VN_ST_Litter*` are the lost things.
 
 ## Look
 

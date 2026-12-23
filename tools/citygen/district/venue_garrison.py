@@ -6,7 +6,7 @@ import math
 import random
 
 from kit import Mesh
-from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, camera, cloth_panel, conduits, crate, downpipe, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pane, pipe_run, plates, prism, rect, right,
+from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, camera, cloth_panel, conduits, crate, downpipe, emblem, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pane, pipe_run, plates, prism, rect, right,
                           slab, star, stud, studs, sweep, tube_text, turn_about)
 
 SKIN = [("VN_WHITE", 6), ("VN_GREY", 2)]
@@ -288,7 +288,7 @@ def gatehouse():
     fr = front(y0 - .75)
     slab(m, fr, rect(-1.35, 1.35, 6.85, 9.75, .5), .16, "VN_NAVY", .05, edge="VN_GOLD")
     slab(m, fr, rect(-1.2, 1.2, 7.0, 9.6, .45), .04, "VN_NAVY", .02, .16)
-    star(m, fr, 0, 8.34, .82, .09, "VN_GOLD", .2)
+    emblem(m, fr, 0, 8.3, .62, .2, "medal")
     for s in (-1, 1):
         block(m, s * 1.1 - .12, s * 1.1 + .12, y0 - .76, y0 + .6, 8.3, 8.55, "VN_STEEL", .03)
         lathe_front(m, (s * 1.75, y0 - .5, 7.9), [(.16, -.3), (.18, 0), (.18, .06), (.15, .06), (.0, .03)], "VN_FLOOD")
@@ -364,7 +364,7 @@ def yard_banner():
     m.tube([(-.98, 0, 1.02), (.98, 0, 1.02)], .035, "VN_GOLD", 8)
     m.tube([(-.98, 0, 4.72), (.98, 0, 4.72)], .035, "VN_GOLD", 8)
     cloth_panel(m, front(.0), -.74, .74, 1.12, 4.62, d=.0, seed=9)
-    star(m, ((0, .02, 0), (-1, 0, 0), Z), 0, 2.9, .77, .012, "VN_GOLD", .02)
+    emblem(m, ((0, .02, 0), (-1, 0, 0), Z), 0, 2.95, .66, .02, "cloth")
     oblong_hull(m, -1.1, 1.1, -.14, .14, 0, 4.8)
     return m
 
@@ -488,7 +488,7 @@ def command():
     slab(m, fr, rect(-2.3, 2.3, 0, 4.8, .7, "cd"), .22, "VN_WHITE", .06)
     slab(m, fr, rect(-1.95, 1.95, 0, 4.45, .6, "cd"), .05, "VN_NAVY", .02, .22, edge="VN_GOLD")
     lit_door(m, fr, 0, 2.6, 3.3, .24, cut=.5)
-    star(m, fr, 0, 5.75, .72, .09, "VN_GOLD", .12)
+    emblem(m, fr, 0, 5.8, .56, .1, "medal")
     for s in (-1, 1):
         rib_strip(m, fr, s * 2.75, .4, 6.8, .3, 0, .5)
         rib_strip(m, fr, s * 5.35, .4, 6.8, .2, 0, .3)
@@ -826,7 +826,7 @@ def floor_star():
         for k in range(8):
             j = (k + 1) % 8
             slab(m, flat(.0), [b[k], a[k], a[j], b[j]], .058, mat, .008)
-    star(m, flat(.0), 0, .25, 2.6, .066, "VN_GOLD")
+    emblem(m, flat(.0), 0, 0, 2.33, .046, "medal")
     for k in range(8):
         g = TAU * (k + .5) / 8
         fr = ((0, 0, 0), (math.cos(g), math.sin(g), 0), (-math.sin(g), math.cos(g), 0))
