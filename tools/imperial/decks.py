@@ -8,22 +8,16 @@ import furniture as fur
 import ornaments as orn
 from islib import R, S, T, Kit, basis
 from mathutils import Vector
-from roomkit import ceiling, crate, door, floor, lamp, wall
+from roomkit import ceiling, crate, floor, lamp, wall
 
 
 def shellroom(k, w, d, h, mat="IS_Grey", deck="IS_Floor", ribs=2.2, exits=("near",), mix=None):
-    """Four lined walls, deck and ceiling of a plain room w wide, d deep; doors in the near and far wall as asked."""
+    """Four lined walls, deck and ceiling of a plain room w wide, d deep; doorways in the near and far wall as asked."""
     P = [(-w / 2, 0), (w / 2, 0), (w / 2, d), (-w / 2, d)]
     floor(k, P, deck, (1.2, 2.2), mix or [("IS_Deck", .14), ("IS_Dark", .14)])
     ceiling(k, P, h)
-    for a, b in ((P[3], P[0]), (P[2], P[3]), (P[1], P[2]), (P[0], P[1])):
-        wall(k, b, a, h, mat, .9, ribs=ribs if abs(a[0] - b[0]) < .1 else 0)
-    if "near" in exits:
-        with k.at(basis((0, .10, 0), (0, 1, 0))):
-            door(k)
-    if "far" in exits:
-        with k.at(basis((0, d - .10, 0), (0, -1, 0))):
-            door(k)
+    for a, b, way in ((P[3], P[0], ""), (P[2], P[3], "far"), (P[1], P[2], ""), (P[0], P[1], "near")):
+        wall(k, b, a, h, mat, .9, ribs=ribs if abs(a[0] - b[0]) < .1 else 0, doors=(w / 2,) if way in exits else ())
 
 
 def beams(k, w, d, h, step=2.2, n=5):
@@ -97,7 +91,7 @@ def engine():
     floor(k, P, "IS_Deck", (1.4, 2.6), [("IS_Dark", .3), ("IS_Floor", .2)])
     ceiling(k, P, H, "IS_Dark")
     for a, b in ((P[0], P[3]), (P[3], P[2]), (P[2], P[1]), (P[1], P[0])):
-        wall(k, a, b, H, "IS_Grey", 1.1, size=(1.6, 3.0))
+        wall(k, a, b, H, "IS_Grey", 1.1, size=(1.6, 3.0), doors=(W / 2,) if a[1] == b[1] == 0 else ())
     c = Vector((0, 7.4))
     # the reactor: foot, glass with the burning gas in it, magnet rings, a head that hangs from the ceiling
     with k.at(T(c.x, c.y, 0)):
@@ -203,8 +197,6 @@ def engine():
             y = 1.95 + i * .245
             z = G - i * G / (n + .3)
             k.bar((3.65 + s * .62, y, max(0, z - .1)), (3.65 + s * .62, y, z + 1.0), .04, .04, "IS_Bronze", .006)
-    with k.at(basis((0, .10, 0), (0, 1, 0))):
-        door(k, 2.0, 2.5)
     # overhead: beams, a crane, cable looms to the head of the reactor
     for y in (1.4, 4.2, 10.6, 13.4):
         k.bar((-W / 2, y, H - .2), (W / 2, y, H - .2), .34, .42, "IS_Dark", .04)
@@ -444,7 +436,7 @@ def mess():
     floor(k, P, "IS_Floor", (1.2, 2.2), [("IS_Dark", .2)])
     ceiling(k, P, H)
     for a, b in ((P[3], P[2]), (P[2], P[1]), (P[1], P[0])):
-        wall(k, a, b, H, ribs=3.2 if a[1] == b[1] == 0 else 0)
+        wall(k, a, b, H, ribs=3.2 if a[1] == b[1] == 0 else 0, doors=(W / 2,) if a[1] == b[1] == 0 else ())
     beams(k, W, D, H, 2.2, 4)
     # outer side: sill, posts, open panes to the sky, bench along it
     f = basis((-W / 2, 0, 0), (1, 0, 0))
@@ -538,17 +530,13 @@ def mess():
         lamp(k, (0, -.2, 2.5), 2.6, .1, (0, .3, -1), 34)
     with k.at(basis((0, D - .13, 0), (0, -1, 0))):
         with k.at(T(0, 1.95, .02)):
-            k.cyl((0, 0, 0), (0, 0, .05), .98, "IS_Dark", 48, ch=.02)
-            with k.at(T(0, .07, .05)):
-                orn.orbit_star(k, .66, .14)
+            orn.orbit_star(k, .62, .15, "medal", 14000)
         lamp(k, (0, 2.95, .7), 1.2, .1, (0, -.8, -1), 26)
         for s in (-1, 1):
             with k.at(T(s * 2.0, 2.75, .02)):
                 fur.cloth_panel(k, .9, 1.75)
             with k.at(T(s * 3.6, 1.55, .02)):
                 fur.locker(k) if s < 0 else fur.display(k, 1.3, .95, "orbit")
-    with k.at(basis((0, .10, 0), (0, 1, 0))):
-        door(k)
     return k
 
 

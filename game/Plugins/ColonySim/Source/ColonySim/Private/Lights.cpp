@@ -255,7 +255,7 @@ bool Lights::underOpenSky(CellPos c) const {
 }
 
 float Lights::lampLightAt(CellPos c) const {
-    return map_.onGround(c) ? lamp_[static_cast<size_t>(map_.index(c))] : 0.0f;
+    return map_.onGround(c) ? std::max(lamp_[static_cast<size_t>(map_.index(c))], map_.roof(c) == Roof::None ? 0.0f : houseGlow_) : 0.0f;
 }
 
 float Lights::windowShareAt(CellPos c) const {
@@ -267,10 +267,11 @@ float Lights::lightAt(CellPos c) const {
         return 0.0f;
     }
     const size_t i = static_cast<size_t>(map_.index(c));
-    const float lamp = lamp_[i];
+    float lamp = lamp_[i];
     if (map_.roof(c) == Roof::None) {
         return std::max(lamp, std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f));
     }
+    lamp = std::max(lamp, houseGlow_);
     const float share = std::max(window_[i], skyThrough_ ? skyThrough_(i) : 0.0f);
     return share > 0.0f ? std::max(lamp, share * std::max(skyGlow(), skyFloor_ ? skyFloor_() : 0.0f)) : lamp;
 }

@@ -44,6 +44,7 @@ class Flood;
 class ApparelSystem;
 class Construction;
 struct CityGround;
+struct ShipDeck;
 class DefDatabase;
 class ArtillerySystem;
 class DefenseSystem;
@@ -769,6 +770,8 @@ public:
     const ErrandSystem& errands() const { return *errands_; }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
+    // The imperial ship's deck this map is (ShipDeck.h); null on every other map.
+    const ShipDeck* shipDeck() const { return shipDeck_.get(); }
 
     // Hauling test: the middle of its stockpile zone (empty if no cell is walkable) and its pawns.
     const std::optional<CellPos>& stockpileCell() const { return stockpileCell_; }
@@ -926,6 +929,7 @@ private:
     void takeCaravanFrom(OtherMap& map, int caravan);
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
+    void furnishShipDeck();
     void relaySiteEvents(const Sim& map);
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
@@ -1124,6 +1128,7 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats

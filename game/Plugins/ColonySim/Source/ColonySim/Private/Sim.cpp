@@ -9,6 +9,7 @@
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
 #include "ColonySim/Caravans.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/TransportPods.h"
@@ -236,7 +237,10 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
         }
     }
     if (w.visit) {
-        world->chooseVisitTile(w.startTile);  // another map (W5): any land a caravan can stand on
+        // Another map (W5): any land a caravan can stand on, or the water the imperial ship floats over (ShipDeck.h).
+        if (!world->chooseVisitTile(w.startTile) && w.startTile >= 0 && w.startTile == shipDeckTile(*world, defs)) {
+            world->boardTile(w.startTile);
+        }
     } else if (w.startTile >= 0) {
         world->chooseStartTile(w.startTile);  // refused (the tile stays -1) if a colony can't start there
     }
@@ -471,6 +475,17 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             plants_->remove(map_.cellAt(i));
         }
     }
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckTile(*world_, *defs_) == site_->tile) {
+        shipDeck_ = std::make_unique<ShipDeck>();  // the imperial ship's inside (ShipDeck.h)
+        std::string why;
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why)) {
+            shipDeck_.reset();
+            setupErrors_.push_back("ship: " + why);
+        }
+        for (int i = 0; i < map_.width() * map_.height(); ++i) {
+            plants_->remove(map_.cellAt(i));
+        }
+    }
     things_->setEventLog(&events_);
     health_->setEventLog(&events_);
     // Wall climbing (docs/design/climbing.md): the outside face of a full-height wall under an upper floor.
@@ -515,6 +530,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     pathfinder_.setDanger(&dangerMaps_);
     pathfinder_.setDangerCost(static_cast<float>(Pathfinder::kDefaultDangerCost * defs_->tuning("dangerPathCost")));
     rooms_ = std::make_unique<Rooms>(map_, *things_, *defs_);
+    rooms_->setHull(shipDeck_ != nullptr);
     mood_->setRooms(rooms_.get());
     floors_ = std::make_unique<Floors>(map_, *defs_);
     roads_ = std::make_unique<Roads>(map_, *defs_);
@@ -527,6 +543,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->setRoomStats(roomStats_.get());
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
+    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_).glow : 0.0f);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
     // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
     glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);
@@ -4537,7 +4554,7 @@ void Sim::writePlaces(std::vector<KnownPlaceView>& out) const {
                 continue;
             }
             KnownPlaceView v;
-            const Def* kind = defs_->find("SiteKinds", s.kind);
+            const Def* kind = SiteSystem::kindDef(*defs_, s.kind);
             v.name = kind != nullptr ? kind->label() : s.kind;
             v.kind = s.kind;
             v.tile = tile;
@@ -5845,14 +5862,14 @@ void Sim::writeSnapshot(Snapshot& out) const {
         SiteView view;
         view.key = site.key;
         view.kind = site.kind;
-        const Def* siteDef = defs_->find("SiteKinds", site.kind);
+        const Def* siteDef = SiteSystem::kindDef(*defs_, site.kind);
         view.label = siteDef != nullptr ? siteDef->label() : site.kind;
         view.rect = site.rect;
         view.entrance = site.entrance;
         view.entered = site.entered;
         view.cleared = site.cleared;
         view.claimed = site.claimed;
-        view.canClaim = SiteSystem::whyNotClaim(site).empty();
+        view.canClaim = SiteSystem::whyNotClaim(site).empty() && (siteDef == nullptr || !siteDef->flag("noClaim"));
         view.clues = static_cast<int>(site.clues.size());
         for (const SiteClue& clue : site.clues) {
             if (clue.read) {

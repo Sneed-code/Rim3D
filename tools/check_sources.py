@@ -16,8 +16,10 @@ QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
 NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
 CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
+SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
+    "IS_DeckDoor": SHIPS_OWN,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
     "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
     "LiftCore": LIFT_SHIP, "LiftPanel": LIFT_SHIP, "BlocksVoidstone": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,

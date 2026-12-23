@@ -43,6 +43,8 @@ public:
 	virtual TStatId GetStatId() const override;
 
 	bool IsBuilt() const { return Holder != nullptr; }
+	/** What it is drawn with (hidden aboard the imperial ship); null before the first build. */
+	AActor* GetHolder() const { return Holder; }
 	const FTerrainDressStats& GetStats() const { return Stats; }
 	/** Builds every region again from the sim now. */
 	void RebuildAll();

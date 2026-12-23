@@ -529,6 +529,24 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
     return true;
 }
 
+const Def* SiteSystem::kindDef(const DefDatabase& defs, const std::string& kind) {
+    const Def* found = defs.find("SiteKinds", kind);
+    return found != nullptr ? found : defs.find("PlaceKinds", kind);
+}
+
+void SiteSystem::settle(const SitePlan& plan, const SiteAsk& ask, uint64_t seed) {
+    Site site;
+    site.key = ask.key;
+    site.kind = ask.kind;
+    site.seed = seed;
+    site.points = ask.points;
+    site.guards = ask.guards.empty() ? std::string(kSitesNobody) : ask.guards;
+    site.captiveSide = ask.captiveSide;
+    site.leader = ask.leader;
+    state_.sites.push_back(std::move(site));
+    tell(state_.sites.back(), ask, plan, CellPos{0, 0, 0}, seed);
+}
+
 // ---- Building it ------------------------------------------------------------------------------------------------------
 
 void SiteSystem::raise(const SitePlan& plan, CellPos at, const std::vector<CellPos>& tunnel, const Def& kind, uint64_t seed) {
@@ -800,7 +818,8 @@ void SiteSystem::say(const char* what, const Site& site, const std::string& id, 
     Event e;
     const std::string name = what;
     e.type = name == "entered" ? EventType::SiteEntered : name == "clue" ? EventType::SiteClueRead : name == "item" ? EventType::SiteItemTaken : name == "claimed" ? EventType::SiteClaimed : EventType::SiteCleared;
-    e.def = sim_.defs_->idOf("SiteKinds", site.kind);
+    const Def* kind = kindDef(*sim_.defs_, site.kind);
+    e.def = kind != nullptr ? sim_.defs_->idOf(kind->kind(), site.kind) : DefId{};
     e.cell = cell;
     e.message = id.empty() ? site.key : site.key + "/" + id;
     sim_.events_.push_back(std::move(e));
@@ -871,7 +890,7 @@ void SiteSystem::stock(Site& site) {
         }
     }
     sim_.lights_->markDirty();
-    if (const Def* kind = sim_.defs_->find("SiteKinds", site.kind); kind != nullptr && !kind->text("found").empty()) {
+    if (const Def* kind = kindDef(*sim_.defs_, site.kind); kind != nullptr && !kind->text("found").empty()) {
         letter(kind->text("found"), site.entrance, static_cast<int>(LetterKind::NeutralEvent));
     }
 }
@@ -899,9 +918,13 @@ void SiteSystem::man(Site& site) {
             }
         }
     } else {
-        const std::string list = "people." + site.guards;
-        for (size_t i = 0; i < r.def->count(list.c_str()); ++i) {
-            const Def* d = defs.find("PawnKinds", r.def->textAt(list.c_str(), i));
+        // The place's own garrison if its kind names one, else whoever that side sends to such places.
+        const Def* place = kindDef(defs, site.kind);
+        const bool own = place != nullptr && place->count("garrison") > 0;
+        const Def& from = own ? *place : *r.def;
+        const std::string list = own ? "garrison" : "people." + site.guards;
+        for (size_t i = 0; i < from.count(list.c_str()); ++i) {
+            const Def* d = defs.find("PawnKinds", from.textAt(list.c_str(), i));
             if (d != nullptr) {
                 choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("combatPower", 50.0)))});
             }
@@ -1321,7 +1344,8 @@ bool SiteSystem::claim(CellPos cell, std::string& error) {
         return false;
     }
     Site& site = *it;
-    error = whyNotClaim(site);
+    const Def* what = kindDef(*sim_.defs_, site.kind);
+    error = what != nullptr && what->flag("noClaim") ? "that is not a place to settle in" : whyNotClaim(site);
     if (!error.empty()) {
         return false;
     }
@@ -1408,7 +1432,7 @@ bool SiteSystem::restoreGround(const SiteState& state, std::string& error) {
 bool SiteSystem::restore(SiteState state, std::string& error) {
     const Map& map = sim_.map_;
     for (const Site& s : state.sites) {
-        if (sim_.defs_->find("SiteKinds", s.kind) == nullptr || s.rooms.empty()) {
+        if (kindDef(*sim_.defs_, s.kind) == nullptr || s.rooms.empty()) {
             error = "the save file has a place to explore of an unknown kind";
             return false;
         }

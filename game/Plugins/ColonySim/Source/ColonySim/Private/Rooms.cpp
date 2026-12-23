@@ -317,7 +317,7 @@ bool Rooms::roofSupported(CellPos c) const {
     if (!map_.inBounds(c)) {
         return false;
     }
-    if (roofHolderAt(c)) {
+    if (hull_ || roofHolderAt(c)) {
         return true;
     }
     for (const auto& [dx, dy] : supportOffsets_) {
