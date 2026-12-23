@@ -679,11 +679,27 @@ namespace
 		Scale[Local.X >= Local.Y && Local.X >= Local.Z ? 0 : (Local.Y >= Local.Z ? 1 : 2)] *= Times;
 		Bone.SetScale3D(Scale);
 	}
+
+	/** The turn that keeps a limb hanging from a joint at least `ClearDegrees` out from the body: all of it for one hanging
+	 *  straight down, none for one held out level or raised. */
+	FQuat MakeHumanKeepClear(const FVector& Limb, const FVector& Outward, const FVector& Down, float ClearDegrees)
+	{
+		const FVector Along = Limb.GetSafeNormal();
+		const double Hanging = FVector::DotProduct(Along, Down);
+		if (ClearDegrees <= 0.0f || Hanging <= 0.0 || Along.IsNearlyZero())
+		{
+			return FQuat::Identity;
+		}
+		const double Now = FMath::RadiansToDegrees(FMath::Asin(FMath::Clamp(FVector::DotProduct(Along, Outward), -1.0, 1.0)));
+		const double Turn = ClearDegrees * FMath::SmoothStep(0.0, 0.7, Hanging) - Now;
+		const FVector Axis = FVector::CrossProduct(Along, Outward).GetSafeNormal();
+		return Turn <= 0.0 || Axis.IsNearlyZero() ? FQuat::Identity : FQuat(Axis, FMath::DegreesToRadians(FMath::Min(Turn, 45.0)));
+	}
 }
 
 bool FMakeHumanSuitNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
 {
-	if ((!Suit.changes() && !HasLengths() && !bHarpyFeet) || !Root.IsValidToEvaluate(RequiredBones))
+	if ((!Suit.changes() && !HasLengths() && !Build.changes() && !bHarpyFeet) || !Root.IsValidToEvaluate(RequiredBones))
 	{
 		return false;
 	}
@@ -794,13 +810,13 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	const auto Pose = [&Output, &Container](const FBoneReference& Bone) { return Output.Pose.GetComponentSpaceTransform(Bone.GetCompactPoseIndex(Container)); };
 	FVector Lift(0.0, 0.0, 100.0 * Suit.sole);
 	const FVector HipsApart = Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation();
-	const FVector HipsOut = HipsApart.GetSafeNormal() * (100.0 * Suit.leg);
+	const FVector HipsOut = HipsApart.GetSafeNormal() * (100.0 * (Suit.leg + Build.leg));
 	// Longer legs: each joint further along its bone, in whatever pose; the hips then go up until the lower foot is back at
 	// its height (nothing for legs that lie flat).
 	FTransform LegT[2][3];
 	FTransform BallT[2];
-	const bool bLegs = FitsLegs();
-	const bool bBalls = bLegs && bRest && Ball[0].IsValidToEvaluate(Container) && Ball[1].IsValidToEvaluate(Container);
+	const bool bLegs = FitsLegs() || Build.changes();
+	const bool bBalls = FitsLegs() && bRest && Ball[0].IsValidToEvaluate(Container) && Ball[1].IsValidToEvaluate(Container);
 	if (bLegs)
 	{
 		double Before = TNumericLimits<double>::Max();
@@ -830,7 +846,10 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	RootT.AddToTranslation(Lift);
 	OutBoneTransforms.Add(FBoneTransform(Root.GetCompactPoseIndex(Container), RootT));
 	// Outward is the line from the right joint to the left one, so it turns with the chest and the hips in any pose.
-	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * Suit.arm);
+	const FVector ShouldersOut = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal() * (100.0 * (Suit.arm + Build.arm));
+	const FVector BodyDown = ((Pose(Thigh[0]).GetLocation() + Pose(Thigh[1]).GetLocation()) - (Pose(Upper[0]).GetLocation() + Pose(Upper[1]).GetLocation())).GetSafeNormal();
+	const FVector ArmsApart = (Pose(Upper[0]).GetLocation() - Pose(Upper[1]).GetLocation()).GetSafeNormal();
+	const FVector LegsApart = (Pose(Thigh[0]).GetLocation() - Pose(Thigh[1]).GetLocation()).GetSafeNormal();
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const double Sign = Side == 0 ? 1.0 : -1.0;
@@ -848,27 +867,85 @@ void FMakeHumanSuitNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			MakeHumanStretchAlong(UpperT, UpperAlong, ArmLength);
 			MakeHumanStretchAlong(LowerT, LowerAlong, ArmLength);
 		}
-		HandT.SetScale3D(HandT.GetScale3D() * Suit.hand);
+		HandT.SetScale3D(HandT.GetScale3D() * (Suit.hand * Build.hand));
+		// A wide flank pushes a hanging arm out; the forearm comes most of the way back, so the hand stays near the hip. (A hand
+		// that holds something is put back on its grip by the arm solver after this.)
+		const FQuat ArmTurn = MakeHumanKeepClear(LowerT.GetLocation() - UpperT.GetLocation(), ArmsApart * Sign, BodyDown, Build.armClear);
+		if (!ArmTurn.IsIdentity())
+		{
+			const FQuat Forearm = FQuat::Slerp(FQuat::Identity, ArmTurn, 0.35);
+			const FVector Reach = HandT.GetLocation() - LowerT.GetLocation();
+			LowerT.SetLocation(UpperT.GetLocation() + ArmTurn.RotateVector(LowerT.GetLocation() - UpperT.GetLocation()));
+			HandT.SetLocation(LowerT.GetLocation() + Forearm.RotateVector(Reach));
+			UpperT.SetRotation((ArmTurn * UpperT.GetRotation()).GetNormalized());
+			LowerT.SetRotation((Forearm * LowerT.GetRotation()).GetNormalized());
+			HandT.SetRotation((Forearm * HandT.GetRotation()).GetNormalized());
+		}
 		FTransform ThighT = bLegs ? LegT[Side][0] : Pose(Thigh[Side]);
 		ThighT.AddToTranslation(Lift + HipsOut * Sign);
 		OutBoneTransforms.Add(FBoneTransform(Upper[Side].GetCompactPoseIndex(Container), UpperT));
 		OutBoneTransforms.Add(FBoneTransform(Lower[Side].GetCompactPoseIndex(Container), LowerT));
 		OutBoneTransforms.Add(FBoneTransform(Hand[Side].GetCompactPoseIndex(Container), HandT));
-		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
 		if (bLegs)
 		{
 			LegT[Side][1].AddToTranslation(Lift + HipsOut * Sign);
 			LegT[Side][2].AddToTranslation(Lift + HipsOut * Sign);
+			const FVector ToBall = BallT[Side].GetLocation() + Lift + HipsOut * Sign - LegT[Side][2].GetLocation();
+			LegT[Side][2].SetScale3D(LegT[Side][2].GetScale3D() * Build.foot);
+			// Thick thighs stand a little apart: the whole leg turns out from the hip, the foot stays flat.
+			const FQuat LegTurn = MakeHumanKeepClear(LegT[Side][1].GetLocation() - ThighT.GetLocation(), LegsApart * Sign, BodyDown, Build.legClear);
+			if (!LegTurn.IsIdentity())
+			{
+				for (int32 Part = 1; Part < 3; ++Part)
+				{
+					LegT[Side][Part].SetLocation(ThighT.GetLocation() + LegTurn.RotateVector(LegT[Side][Part].GetLocation() - ThighT.GetLocation()));
+				}
+				LegT[Side][1].SetRotation((LegTurn * LegT[Side][1].GetRotation()).GetNormalized());
+				ThighT.SetRotation((LegTurn * ThighT.GetRotation()).GetNormalized());
+			}
 			OutBoneTransforms.Add(FBoneTransform(Calf[Side].GetCompactPoseIndex(Container), LegT[Side][1]));
 			OutBoneTransforms.Add(FBoneTransform(Foot[Side].GetCompactPoseIndex(Container), LegT[Side][2]));
 			if (bBalls)
 			{
-				BallT[Side].AddToTranslation(Lift + HipsOut * Sign);
+				// The toes stay on their foot, wherever the hip's turn took it and whatever its size.
+				BallT[Side].SetLocation(LegT[Side][2].GetLocation() + ToBall * static_cast<double>(Build.foot));
+				BallT[Side].SetScale3D(BallT[Side].GetScale3D() * Build.foot);
 				OutBoneTransforms.Add(FBoneTransform(Ball[Side].GetCompactPoseIndex(Container), BallT[Side]));
 			}
 		}
+		OutBoneTransforms.Add(FBoneTransform(Thigh[Side].GetCompactPoseIndex(Container), ThighT));
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
+void FMakeHumanNeckNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	Neck.Initialize(RequiredBones);
+	Head.Initialize(RequiredBones);
+}
+
+bool FMakeHumanNeckNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	return FMath::Abs(Nod) + FMath::Abs(Aside) > 0.05f && Neck.IsValidToEvaluate(RequiredBones) && Head.IsValidToEvaluate(RequiredBones);
+}
+
+void FMakeHumanNeckNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const FCompactPoseBoneIndex NeckAt = Neck.GetCompactPoseIndex(Container);
+	const FCompactPoseBoneIndex HeadAt = Head.GetCompactPoseIndex(Container);
+	const FTransform N = Output.Pose.GetComponentSpaceTransform(NeckAt);
+	const FTransform H = Output.Pose.GetComponentSpaceTransform(HeadAt);
+	// From up towards ahead, and from up towards the right: a turn about the two's cross product, whichever hand they are of.
+	const FQuat Half = FQuat(FVector::CrossProduct(Up, Right).GetSafeNormal(), FMath::DegreesToRadians(Aside * 0.5f)) *
+		FQuat(FVector::CrossProduct(Up, Forward).GetSafeNormal(), FMath::DegreesToRadians(Nod * 0.5f));
+	FTransform NewNeck = N;
+	NewNeck.SetRotation((Half * N.GetRotation()).GetNormalized());
+	FTransform NewHead = H;
+	NewHead.SetLocation(N.GetLocation() + Half.RotateVector(H.GetLocation() - N.GetLocation()));
+	NewHead.SetRotation((Half * Half * H.GetRotation()).GetNormalized());
+	OutBoneTransforms.Add(FBoneTransform(NeckAt, NewNeck));
+	OutBoneTransforms.Add(FBoneTransform(HeadAt, NewHead));
 }
 
 bool FMakeHumanLimpArmNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
@@ -2086,6 +2163,36 @@ void UMakeHumanAnimInstance::SetRightHandReach(float Alpha, const FVector& InTar
 	HandGoals[1] = Goal;
 }
 
+void UMakeHumanAnimInstance::SetPairHand(bool bRight, float Alpha, const FVector& Wrist, const FVector& Fingers, const FVector& Palm, const FVector& Elbow)
+{
+	FMakeHumanHandGoal& Goal = PairHandGoals[bRight ? 1 : 0];
+	Goal = FMakeHumanHandGoal();
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	if (Alpha <= 0.0f || !Mesh || Fingers.IsNearlyZero() || Palm.IsNearlyZero())
+	{
+		return;
+	}
+	// How the hand bone lies to its own knuckles never changes: as drawn now, turned to the way asked for.
+	const TCHAR* S = bRight ? TEXT("r") : TEXT("l");
+	const FName HandBone(*FString::Printf(TEXT("hand_%s"), S));
+	const auto Loc = [Mesh, S](const TCHAR* Finger) { return Mesh->GetBoneLocation(FName(*FString::Printf(TEXT("%s_01_%s"), Finger, S))); };
+	FVector FingersNow, PalmNow;
+	if (Mesh->GetBoneIndex(HandBone) == INDEX_NONE ||
+		!MhHandFrame(Mesh->GetBoneLocation(HandBone), Loc(TEXT("index")), Loc(TEXT("pinky")), Loc(TEXT("middle")), nullptr, bRight, FingersNow, PalmNow))
+	{
+		return;
+	}
+	const FQuat From = FRotationMatrix::MakeFromXY(FingersNow, PalmNow).ToQuat();
+	const FQuat To = FRotationMatrix::MakeFromXY(Fingers, Palm).ToQuat();
+	const FTransform& C = Mesh->GetComponentTransform();
+	const FQuat Hand = (To * From.Inverse()) * Mesh->GetBoneQuaternion(HandBone);
+	Goal.Alpha = FMath::Clamp(Alpha, 0.0f, 1.0f);
+	Goal.Space = EMakeHumanGoalSpace::Component;
+	Goal.Target = FTransform(C.InverseTransformRotation(Hand).GetNormalized(), C.InverseTransformPosition(Wrist));
+	Goal.bRotation = true;
+	Goal.Pole = C.InverseTransformVectorNoScale(Elbow).GetSafeNormal();
+}
+
 void UMakeHumanAnimInstance::SetRightHandClear(float Alpha)
 {
 	FMakeHumanHandGoal Goal;
@@ -2304,6 +2411,14 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		Seat.HipAboveCm = static_cast<float>(FMath::Clamp((HipZ - Ankle) * 0.11, 5.0, 14.0));
 		Seat.Alpha = 1.0f;
 	}
+	// The head's tip towards a partner (FMakeHumanNeckNode): off until one is near.
+	const bool bNeckBones = Asset && Asset->GetRefSkeleton().FindBoneIndex(TEXT("neck_01")) != INDEX_NONE && Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) != INDEX_NONE;
+	if (bNeckBones)
+	{
+		NeckTip.Neck.BoneName = TEXT("neck_01");
+		NeckTip.Head.BoneName = TEXT("head");
+		NeckTip.Alpha = 1.0f;
+	}
 	// Always through component space: the sever node at the end must be in the graph before anything is cut off (the
 	// engine keeps the root node it is given here).
 	bPhysics = true;
@@ -2320,6 +2435,11 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		{
 			Seat.ComponentPose.SetLinkNode(Previous);
 			Previous = &Seat;
+		}
+		if (bNeckBones)
+		{
+			NeckTip.ComponentPose.SetLinkNode(Previous);
+			Previous = &NeckTip;
 		}
 		if (bHandIK)
 		{
@@ -2367,6 +2487,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
 		Suit.Suit = MakeHuman->GetSuitBody();
+		Suit.Build = MakeHuman->BodyPose;
 		Suit.LegLength = MakeHuman->LegLength;
 		Suit.ShinLength = MakeHuman->ShinLength;
 		Suit.ArmLength = MakeHuman->ArmLength;
@@ -2378,6 +2499,10 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
+			if (MakeHuman->PairHandGoals[Side].Alpha > 0.0f)
+			{
+				ArmsIK.Goals[Side] = MakeHuman->PairHandGoals[Side];
+			}
 			if (MakeHuman->FreeHandGoals[Side].Alpha > 0.0f)
 			{
 				ArmsIK.Goals[Side] = MakeHuman->FreeHandGoals[Side];
@@ -2413,6 +2538,8 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		}
 		ArmsIK.bLimits = GMakeHumanArmLimits.GetValueOnGameThread() != 0;
 		ArmsIK.BreastMass = MakeHuman->GetBreastMass();
+		NeckTip.Nod = MakeHuman->HeadNod;
+		NeckTip.Aside = MakeHuman->HeadAside;
 		// The body's axes in component space: the owner actor's (or the override's, the first-person arms' view).
 		if (const USkeletalMeshComponent* Body = MakeHuman->GetSkelMeshComponent())
 		{
@@ -2426,6 +2553,9 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 				ArmsIK.Up = C.InverseTransformVectorNoScale(WUp).GetSafeNormal();
 				ArmsIK.Forward = C.InverseTransformVectorNoScale(WForward).GetSafeNormal();
 				ArmsIK.Right = C.InverseTransformVectorNoScale(WRight).GetSafeNormal();
+				NeckTip.Up = ArmsIK.Up;
+				NeckTip.Forward = ArmsIK.Forward;
+				NeckTip.Right = ArmsIK.Right;
 			}
 		}
 		// Hits and blasts since the last update; the node uses them on its next evaluation.

@@ -7,6 +7,7 @@
 #include <entt/entity/fwd.hpp>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -42,6 +43,38 @@ struct Needs {
     float malnutrition = 0.0f;
     // The game second before which the pawn doesn't look for food again after finding none.
     int64_t foodSearchAfter = 0;
+    // A colonist's physique (docs/design/body-builds.md): how much fatter and stronger food and work have made them than
+    // they came, -1 to 1 each. 0 for everyone else.
+    float fat = 0.0f;
+    float muscle = 0.0f;
+};
+
+// How food and hard work change a colonist's body, and what the body then does for them (Rules/NeedRules `physique`; ours,
+// RimWorld has none). Each day fat and muscle go `ratePerDay` of the way to where this day's food and work would settle.
+struct PhysiqueRules {
+    bool present = false;
+    float fatPerDay = 0.0f;
+    float musclePerDay = 0.0f;
+    float fatFed = 0.0f;           // where fat settles by hunger band
+    float fatHungry = 0.0f;
+    float fatStarving = 0.0f;
+    float fatHardWork = 0.0f;      // added while at hard work
+    float muscleHardWork = 0.0f;
+    float muscleRest = 0.0f;
+    float muscleStarving = 0.0f;
+    float most = 0.0f;             // neither goes further than this from 0
+    float meleePerMuscle = 0.0f;   // shares added at 1
+    float meleePerFat = 0.0f;
+    float carryPerMuscle = 0.0f;
+    float hungerPerMuscle = 0.0f;
+    float hungerPerFat = 0.0f;
+    COLONY_API static PhysiqueRules read(const DefDatabase& defs);
+
+    // What shows and counts: steps of a twentieth, so a few hours' drift is nothing at all.
+    static float shown(float v) { return std::round(v * 20.0f) / 20.0f; }
+    float melee(const Needs* n) const { return n ? 1.0f + meleePerMuscle * shown(n->muscle) + meleePerFat * shown(n->fat) : 1.0f; }
+    float carry(const Needs* n) const { return n ? 1.0f + carryPerMuscle * shown(n->muscle) : 1.0f; }
+    float hunger(const Needs* n) const { return n ? 1.0f + hungerPerMuscle * shown(n->muscle) + hungerPerFat * shown(n->fat) : 1.0f; }
 };
 
 // One entry per hour of the day, 0 to 23.
@@ -165,6 +198,7 @@ private:
     HealthSystem& health_;
     const DefDatabase& defs_;
     NeedRules rules_;
+    PhysiqueRules physique_;
     std::function<float(Entity)> restFallFactor_;
 };
 

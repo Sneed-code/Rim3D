@@ -1676,6 +1676,19 @@ void HealthSystem::refreshAll() {
     restoring_ = false;
 }
 
+void HealthSystem::settlePending() {
+    restoring_ = true;
+    for (const auto [entity, health] : things_.registry().view<Health>().each()) {
+        if (health.dirty) {
+            const bool downed = health.downed;
+            recompute(entity, health, false);
+            health.downed = downed;
+            health.dirty = true;
+        }
+    }
+    restoring_ = false;
+}
+
 // ---- Damage ---------------------------------------------------------------------------------------
 
 namespace {
@@ -1857,6 +1870,10 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     }
     if (talents_ != nullptr) {
         amount *= static_cast<float>(talents_->statFactor(pawn, "damageTaken"));
+        amount = talents_->absorb(pawn, amount);
+        if (amount <= 0.0f) {
+            return false;  // the barrier swallowed it whole
+        }
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
@@ -2667,6 +2684,26 @@ void HealthSystem::makeWell(Entity pawn) {
     std::erase_if(health.environment, [&](const EnvironmentHediff& e) { return environmentLethalSeverity(e.def) > 0.0f; });
     health.diseases.clear();
     std::fill(health.zoneOverkill.begin(), health.zoneOverkill.end(), 0.0f);
+    recompute(pawn, health, true);
+}
+
+void HealthSystem::mend(Entity pawn, float share) {
+    entt::registry& reg = things_.registry();
+    if (share <= 0.0f || !tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead) {
+        return;
+    }
+    Health& health = reg.get<Health>(pawn);
+    const float keep = 1.0f - std::min(1.0f, share);
+    std::erase_if(health.injuries, [&](Injury& injury) {
+        const bool artificial = std::any_of(health.added.begin(), health.added.end(), [&](const AddedPart& a) { return a.part == injury.part; });
+        if (artificial || model_->hediffs[injury.hediff.value].permanent) {
+            return false;
+        }
+        injury.peak = std::max(injury.peak, injury.severity);
+        injury.severity *= keep;
+        return injury.severity < model_->healGoneBelow;
+    });
+    health.bloodLoss *= keep;
     recompute(pawn, health, true);
 }
 

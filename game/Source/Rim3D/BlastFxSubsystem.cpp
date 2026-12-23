@@ -1883,6 +1883,60 @@ bool UBlastFxSubsystem::AddSurfaceImpact(const FVector& At, const FVector& Norma
 	return true;
 }
 
+void UBlastFxSubsystem::AddFootSpray(const FVector& Ground, const FVector& Going, float Strength, EImpactDust Dust)
+{
+	// Leaves plenty of room for blasts and fire: a crowd's feet never crowd them out.
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() / 2)
+	{
+		return;
+	}
+	const FImpactDustLook Look = BlastImpactLook(Dust);
+	const float S = FMath::Clamp(Strength, 0.1f, 3.0f);
+	const FVector Behind = -Going.GetSafeNormal2D();
+	// Heavy stuff (mud, drops, snow) flies as clumps; dry stuff hangs as a puff.
+	const bool bClumps = Dust == EImpactDust::Mud || Dust == EImpactDust::Water || Dust == EImpactDust::Snow;
+	const int32 Clumps = bClumps ? FMath::Clamp(FMath::RoundToInt32(2.0f + 3.0f * S), 2, 9) : FMath::RoundToInt32(1.5f * S);
+	for (int32 I = 0; I < Clumps; ++I)
+	{
+		FSprite& Grit = Add(EKind::Smoke);
+		const FVector Dir = (FVector::UpVector * 0.9f + Behind * 0.6f + Random.VRand() * 0.6f).GetSafeNormal();
+		Grit.Position = Ground + FVector(Random.FRandRange(-6.0f, 6.0f), Random.FRandRange(-6.0f, 6.0f), 2.0f);
+		Grit.Velocity = Dir * Random.FRandRange(90.0f, 210.0f) * FMath::Sqrt(S) * Look.Speed;
+		Grit.Drag = 0.8f;
+		Grit.Gravity = 980.0f;
+		Grit.Wind = 0.0f;
+		Grit.StartCm = Random.FRandRange(1.5f, 3.0f) * FMath::Sqrt(S);
+		Grit.EndCm = Grit.StartCm * 1.8f;
+		Grit.Life = Random.FRandRange(0.2f, 0.4f);
+		Grit.FadeIn = 0.0f;
+		Grit.Opacity = 0.9f;
+		Grit.FrameFrom = 3.0f;
+		Grit.FrameTo = 18.0f;
+		Grit.Roll = Random.FRandRange(0.0f, 360.0f);
+		Grit.Tint = Look.Grit * Random.FRandRange(0.85f, 1.1f);
+	}
+	if (Dust == EImpactDust::Mud || (Dust == EImpactDust::Water && S < 0.6f))
+	{
+		return;
+	}
+	FSprite& Puff = Add(EKind::Smoke);
+	Puff.Position = Ground + FVector(0.0, 0.0, 5.0);
+	Puff.Velocity = Behind * 35.0f * S + FVector(0.0, 0.0, 22.0) + Random.VRand() * 10.0f;
+	Puff.Drag = 2.2f;
+	Puff.Gravity = 6.0f;
+	Puff.Wind = 0.6f;
+	Puff.StartCm = 8.0f + 6.0f * S;
+	Puff.EndCm = 26.0f + 34.0f * S;
+	Puff.Life = Random.FRandRange(0.6f, 0.9f) + 0.35f * S;
+	Puff.FadeIn = 0.08f;
+	Puff.Opacity = FMath::Clamp(0.16f + 0.22f * S, 0.0f, 0.6f) * Look.Opacity;
+	Puff.FrameFrom = 6.0f;
+	Puff.FrameTo = 50.0f;
+	Puff.Roll = Random.FRandRange(0.0f, 360.0f);
+	Puff.Spin = Random.FRandRange(-25.0f, 25.0f);
+	Puff.Tint = Look.Dust * Random.FRandRange(0.9f, 1.05f);
+}
+
 bool UBlastFxSubsystem::AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust)
 {
 	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 120)

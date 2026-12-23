@@ -174,6 +174,10 @@ private:
 	void PlayOneShot(UAnimSequence* Clip, ESimAnimalPose As);
 	/** A living animal's own moments: lying down and getting up, its roar, a sniff or a call as it stands about. */
 	void UpdateAnimalMoments(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float GameDelta);
+	/** How fast the leap's clip plays so that it comes down as the sim's spring does. */
+	float PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const;
+	float PounceRate = 1.0f;
+	FString LastStrikeRole;
 	/** Seconds until it next sniffs about or calls. */
 	float LookIn = 0.0f;
 	/** The Astra machines (docs/design/mech-warfare.md): a clip by role (null when the model has none), playing one

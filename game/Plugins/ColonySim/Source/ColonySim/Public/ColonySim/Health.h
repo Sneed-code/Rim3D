@@ -366,6 +366,9 @@ public:
     // loading a save.
     void refresh(Entity pawn);
     void refreshAll();
+    // The end of a step: works out what a change since the health pass (toxic buildup going up a stage) does to pace and
+    // senses, as refreshAll does for a loaded save; going down, dying and their messages still wait for the next step.
+    void settlePending();
 
     bool incapacitated(Entity pawn) const;
     // Body zones (docs/design/body-health.md). The zones of the pawn's body ("Head", "Torso", "Arm", "Leg"... one per
@@ -405,11 +408,14 @@ public:
     // Whether the pawn sleeps (its zones heal twice as fast).
     void setAsleep(std::function<bool(Entity pawn)> asleep) { asleep_ = std::move(asleep); }
     // The protagonist's talents: "damageTaken" on every hit, "healSpeed" on the healing of body zones.
-    void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    // and the barrier of a talent move, which swallows hits.
+    void setTalents(TalentSystem* talents) { talents_ = talents; }
     // Developer option "Can't be hurt" (docs/design/dev-travel.md): which pawns take no damage, sickness, blood loss or death.
     void setSafe(std::function<bool(Entity pawn)> safe) { safe_ = std::move(safe); }
     // Takes away a living pawn's wounds, blood loss, sicknesses and deadly conditions. Scars and lost or fitted parts stay.
     void makeWell(Entity pawn);
+    // Mends a share (0 to 1) of every wound that can heal, and of the blood lost, at once (a talent move). No scars.
+    void mend(Entity pawn, float share);
     // Patching (part B): a zone's bleeding (0 none, 1 light, 2 moderate, 3 heavy), the zone that bleeds worst (-1 for
     // none), and patching it: tends its untended bleeding wounds and lost parts at `quality`, returns how many.
     int zoneBleedLevel(Entity pawn, int zone) const;
@@ -560,7 +566,7 @@ private:
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
     std::function<bool(Entity)> paused_;
-    const TalentSystem* talents_ = nullptr;
+    TalentSystem* talents_ = nullptr;
     std::function<bool(Entity)> safe_;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step

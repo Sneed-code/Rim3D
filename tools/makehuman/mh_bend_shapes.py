@@ -172,10 +172,11 @@ def _rotate_bone(rig, bone, axis_world, radians):
     bpy.context.view_layer.update()
 
 
-def pose_example(rig, kind, side, value):
-    """Poses the rig (from rest) into one example: kind "arm"/"leg" with a (side, forward, up) direction, or
-    "elbow"/"knee" with a bend angle."""
-    reset_pose(rig)
+def pose_example(rig, kind, side, value, reset=True):
+    """Poses the rig (from rest; `reset` False: on top of the pose it is in) into one example: kind "arm"/"leg" with a
+    (side, forward, up) direction, or "elbow"/"knee" with a bend angle."""
+    if reset:
+        reset_pose(rig)
     pos, _, _ = joint_positions(rig)
     fs, ff, fu = rest_frame(pos)
     sign = 1.0 if side == "l" else -1.0

@@ -80,7 +80,7 @@ struct ShipShot {
 };
 
 // Something on the outside that can be shot off: first every gun, in the guns' order, then the loose pieces.
-struct ShipPart {
+struct ShipHullPart {
     std::string piece;  // the model's piece, or the gun kind
     bool gun = false;   // then its number is the gun's
     ShipPoint at;
@@ -140,7 +140,7 @@ public:
     void ceaseFire(size_t gun);
 
     size_t partCount() const { return parts_.size(); }
-    const ShipPart& part(size_t index) const { return parts_[index]; }
+    const ShipHullPart& part(size_t index) const { return parts_[index]; }
     // Where the part's own model stands (a gun's: its Base), and the middle of the part.
     ShipFrame partFrame(size_t index) const;
     ShipPoint partMiddle(size_t index) const;
@@ -171,7 +171,7 @@ private:
     std::vector<ShipGunState> states_;
     std::vector<Box> blocks_;
     std::vector<ShipShot> shots_;
-    std::vector<ShipPart> parts_;
+    std::vector<ShipHullPart> parts_;
 };
 
 }  // namespace colony

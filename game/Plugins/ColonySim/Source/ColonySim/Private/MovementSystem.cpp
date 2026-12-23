@@ -71,7 +71,11 @@ constexpr float kMoveLeftExtra = 0.03f;           // and a little more for turni
 constexpr float kMoveSeparationSpeed = 0.5f;      // of the pawn's speed, pushing out of a pile
 constexpr float kMoveHeldBackShare = 0.3f;        // under this share of the wanted speed counts as held back
 constexpr int kMoveGhostAfter = 45;               // steps held back before walking through the others
-constexpr int kMoveGhostSteps = 30;               // and for how many steps
+constexpr int kMoveGhostSteps = 30;               // and for how many steps, at least
+// At a crawl (up a stream's bank) as many as it takes to get this far, up to the most: 30 steps were 3 cm there, and somebody
+// stood behind a resting horse for hours on the way to dinner (soak, 256 seed 21 day 7).
+constexpr float kMoveGhostMetres = 1.0f;
+constexpr int kMoveGhostMost = 600;
 constexpr int kMoveStuckAfter = 300;              // steps (10 s at 1x) wanting to walk without getting a metre: stuck
 constexpr int kMovePinchedAfter = 60;             // the same with no step left to take between a tree's trunk and a wall: 2 s
 constexpr int kMovePhaseSteps = 90;               // then this many (3 s) walking straight through walls and pawns
@@ -83,6 +87,7 @@ constexpr int kMoveShoreRadius = 24;             // metres a swimmer looks for t
 // Flow is in metres per real second at 1x; a pawn moves in metres per step, 30 steps to that second.
 constexpr float kMoveFlowPerStep = 1.0f / static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kMoveCurrentFloor = 0.25f;        // against the current a wader keeps at least this share of its pace (ours)
+constexpr float kMoveCurrentLeast = 0.06f;        // nor does the current alone take it below this share of its pace on dry level ground (ours)
 constexpr float kMoveDoorLookAhead = 8.0f;        // steps ahead the pawn the player walks asks a door to open
 constexpr float kMoveTrunkHorizon = 10.0f;        // steps ahead a meeting with a tree trunk is looked for
 constexpr float kMoveTrunkWeight = 0.6f;
@@ -546,7 +551,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 // any storey a flood runs over (flood.md).
                 const WaterContact water = waterContactAt(map, a.x, a.y, a.level, bodyHeight);
                 if (water.carry > 0.0f) {
-                    speed = std::max(speed * kMoveCurrentFloor, speed + (water.flowX * ux + water.flowY * uy) * water.carry * kMoveFlowPerStep);
+                    const float least = std::max(speed * kMoveCurrentFloor, std::min(speed, base * kMoveCurrentLeast));
+                    speed = std::max(least, speed + (water.flowX * ux + water.flowY * uy) * water.carry * kMoveFlowPerStep);
                 }
             }
             if (mover.next + 1 == mover.path.size()) {
@@ -999,7 +1005,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
                 ++mover.heldSteps;
             }
             if (mover.blockedSteps >= kMoveGhostAfter) {
-                mover.ghostSteps = kMoveGhostSteps;
+                mover.ghostSteps = static_cast<uint16_t>(
+                    std::clamp(static_cast<int>(std::min(kMoveGhostMetres / wantLen, static_cast<float>(kMoveGhostMost))), kMoveGhostSteps, kMoveGhostMost));
                 mover.blockedSteps = 0;
             }
             // A wall built across the way since the path was made (a storeroom going up round a hauler): give up now. Two pawns

@@ -219,7 +219,7 @@ TEST_CASE("ship guns: masts, domes and panels come off, the hull stops shots and
     ShipGunsWorld w;
     size_t loose = 0;
     for (size_t i = w.battery.gunCount(); i < w.battery.partCount(); ++i) {
-        const ShipPart& p = w.battery.part(i);
+        const ShipHullPart& p = w.battery.part(i);
         CHECK_FALSE(p.gun);
         CHECK(p.maxHealth > 0.0);
         ++loose;

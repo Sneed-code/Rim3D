@@ -74,6 +74,9 @@ struct PawnLooks {
     // "key=value;" text that only Unreal reads (MakeHuman body, face, hair, skin), or empty for a
     // pawn the creator never touched. Set by EditColonistCommand before the game starts.
     std::string creator;
+    // Which roll of builds this pawn was made with (docs/design/body-builds.md): 0 for one from before there were any, who
+    // stays exactly as drawn then; 1 the whole range from petite to huge. Drawing only.
+    uint8_t builds = 0;
 };
 
 // Makes the looks of a pawn of this gender and lineage from `seed` alone, with its own random

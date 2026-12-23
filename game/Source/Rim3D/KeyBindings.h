@@ -64,6 +64,10 @@ enum class ERim3DAction : uint8
 	UsePower,        // Left Alt: the chosen power, at the crosshair
 	NextPower,       // , (comma): choose the next power
 	CharacterProfile, // P (sneed 2026-12-22): your own character's full-screen profile, the game paused (character-profile.md)
+	TalentMove1,     // 1 to 4 on foot: the talent moves, one a tree (talents.md); the speed keys until one is learned
+	TalentMove2,
+	TalentMove3,
+	TalentMove4,
 	Count
 };
 

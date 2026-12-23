@@ -1,0 +1,24 @@
+{
+  "about": "Background birds (docs/design/birds.md). tools/animals/bird_prep.py makes each kind's poses out of one free model, commandlet BirdArt imports them, UBirdSubsystem draws them. A new bird is one more entry. The rules are the same for all.",
+  "birds": [
+    {
+      "name": "Crow",
+      "file": "assets/raw/sketchfab/rim3d-animals-3/game_ready_crow.glb",
+      "credit": "Game ready crow by Charlie catling, free on Fab, https://www.fab.com/listings/21cd62fa-246d-41e6-a94f-55b8a8d962c7",
+      "licence": "Fab Standard License",
+      "shareable": true,
+      "mesh": "0",
+      "lengthM": 0.47,
+      "tris": 3000,
+      "back": "DEF-spine.003",
+      "head": "DEF-head",
+      "wingbeat": [23, 51],
+      "flyPoses": 14,
+      "sitFrames": [240, 205, 160],
+      "glidePose": 4,
+      "beatSeconds": 0.34,
+      "cruise": 11,
+      "share": 1
+    }
+  ]
+}

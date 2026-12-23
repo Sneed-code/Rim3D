@@ -965,6 +965,10 @@ struct PawnLooksView {
     std::vector<LooksMark> tattoos;
     std::vector<LooksMark> scars;
     std::string creator;  // the character creator's look text (PawnLooks::creator), or empty
+    uint8_t builds = 0;    // PawnLooks::builds
+    // What food and work have made of a colonist (Needs::fat, muscle), in steps of a twentieth: no redress every second.
+    float fatNow = 0.0f;
+    float muscleNow = 0.0f;
     // Every field, so the drawing can keep what it worked out from a look until any of it changes.
     bool operator==(const PawnLooksView&) const = default;
 };
@@ -1233,6 +1237,16 @@ struct TalentRankView {
     int rank = 0;
 };
 
+// A talent move the protagonist has learned, for the bar and its keys. Real seconds at 1x.
+struct TalentMoveView {
+    DefId talent;  // a Talents def with a `move`
+    int rank = 0;
+    float activeLeft = 0.0f;    // 0 when it isn't working now
+    float activeFor = 0.0f;
+    float cooldownLeft = 0.0f;  // 0 when it is ready
+    float cooldownFor = 0.0f;   // what cooldownLeft started at
+};
+
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.
 struct TalentView {
     Entity pawn = kNoEntity;
@@ -1244,6 +1258,10 @@ struct TalentView {
     int64_t xpForThisLevel = 0;  // total XP at which this level began
     std::vector<TalentRankView> ranks;  // in Talents def order
     std::vector<DefId> storyLocked;     // talents that wait for a chapter of the story
+    std::vector<TalentMoveView> moves;  // the moves she has learned, in Talents def order
+    float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
+    float barrierFull = 0.0f;
+    bool killStreak = false;            // the moment after a kill in which some talents count
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.

@@ -66,6 +66,7 @@ enum class EventType : uint8_t {
     WeatherChanged,  // the weather began to change into another kind (docs/design/weather.md)
     SeasonChanged,   // a new season began
     TalentPoint,     // the protagonist earned a talent point (docs/design/talents.md)
+    TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
     EggLaid,         // a hen laid an egg

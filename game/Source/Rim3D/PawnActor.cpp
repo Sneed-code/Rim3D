@@ -62,7 +62,9 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/PairFit.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
 
 namespace
 {
@@ -82,6 +84,9 @@ namespace
 		return Now.motion >= 0 && static_cast<size_t>(Now.motion) < Motions.size() ? &Motions[static_cast<size_t>(Now.motion)] : nullptr;
 	}
 
+	colony::arm::V3 PawnFitV(const FVector& V) { return colony::arm::V3{V.X, V.Y, V.Z}; }
+	FVector PawnFitF(const colony::arm::V3& V) { return FVector(V.x, V.y, V.z); }
+
 	/** True while the sim shows this pawn kissing its partner (the Kiss interaction, docs/design/lovin.md "Kisses"). */
 	bool PawnIsKissing(const USimSubsystem& Bridge, const colony::ThingView& Now)
 	{
@@ -96,6 +101,8 @@ namespace
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnLiveFaceMetres(TEXT("Pawns.LiveFaceMetres"), 15.0f,
 		TEXT("How near the camera (metres) a face plays its facial capture."), ECVF_Default);
+	TAutoConsoleVariable<float> GPawnSmoothOutlineMetres(TEXT("Pawns.SmoothOutlineMetres"), 7.0f,
+		TEXT("How near the camera (metres) a body is drawn with its rounder outline (docs/design/body-builds.md); 0 never."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnLipSync(TEXT("Pawns.LipSync"), 1,
 		TEXT("1 moves a pawn's mouth with whatever voice clip it plays (docs/design/faces-mocap.md \"Lip sync\"), 0 off."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnSkin4K(TEXT("Pawns.Skin4K"), 1,
@@ -681,7 +688,9 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
+	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
+	UpdateSmoothOutline();
 	if (bRagdoll)
 	{
 		// Downed and dead alike (sneed 2026-11-28: a blow at a corpse came down where its feet had been): the body lies
@@ -1438,7 +1447,8 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 
 void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
-	if (Text == AppliedCreatorLook)
+	const bool bBuilds = CreatorPeople::BuildsOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds)
 	{
 		return;
 	}
@@ -1450,6 +1460,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	}
 	if (CreatorPeople::Apply(Look, *this))
 	{
+		bAppliedBuilds = bBuilds;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -2833,6 +2844,10 @@ void ASimPawnActor::UpdateGarmentBends()
 	{
 		return;
 	}
+	for (float& Weight : Weights)
+	{
+		Weight *= ClothBendScale;  // a big body's cloth folds deeper (colony::clothBend)
+	}
 	// Set only what changed by more than a hair (each change re-uploads the garment's morphs).
 	bool bChanged = GarmentBendWeights.Num() != colony::bends::kMorphCount;
 	for (int32 I = 0; !bChanged && I < colony::bends::kMorphCount; ++I)
@@ -3023,6 +3038,43 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	if (!bLiveFaceActive && (PainFace != OldPain || AngryFace != OldAngry || (FaceBaseMesh.Get() != MakeHumanMesh.Get() && (PainFace > 0.0f || AngryFace > 0.0f))))
 	{
 		ApplyFightFace();
+	}
+}
+
+void ASimPawnActor::UpdateSmoothOutline()
+{
+	// The body's second level of detail is the same body with a rounder outline (tools/makehuman/mh_smooth.py): near the
+	// camera only, and only with the new bodies switched on (docs/design/body-builds.md).
+	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Asset || Asset->GetLODNum() < 2)
+	{
+		return;
+	}
+	bool bNear = false;
+	const float Metres = GPawnSmoothOutlineMetres.GetValueOnGameThread();
+	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Metres > 0.0f && Controller && Controller->PlayerCameraManager && CreatorPeople::BuildsOn())
+	{
+		const double Reach = Metres * 100.0 * (Mesh->GetForcedLOD() == 2 ? 1.15 : 1.0);
+		bNear = FVector::DistSquared(Controller->PlayerCameraManager->GetCameraLocation(), Mesh->GetComponentLocation()) < Reach * Reach;
+	}
+	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
+	if (bNear)
+	{
+		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level.
+		for (int32 Slot = 0; Slot < Asset->GetMaterials().Num(); ++Slot)
+		{
+			const bool bShown = Mesh->IsMaterialSectionShown(Slot, 0);
+			if (Mesh->IsMaterialSectionShown(Slot, 1) != bShown)
+			{
+				Mesh->ShowMaterialSection(Slot, 0, bShown, 1);
+			}
+		}
+	}
+	if (Mesh->GetForcedLOD() != Wanted)
+	{
+		Mesh->SetForcedLOD(Wanted);
 	}
 }
 
@@ -6893,6 +6945,93 @@ double ASimPawnActor::DistanceToDrawnBodyCm(const FVector& Point) const
 // theirs); both close the forward gap. A lean of t degrees moves the head forward r cos t and down r sin t per radian,
 // r the measured spine-to-head length, so the step is the least-squares answer for both errors at once, damped so the
 // heads ease together over about half a second and never overshoot through each other.
+bool ASimPawnActor::GetFitBody(colony::pairfit::Body& Out) const
+{
+	const USkeletalMeshComponent* Mesh = GetDecalMesh();
+	static const FName PairBones[] = {TEXT("pelvis"), TEXT("spine_03"), TEXT("neck_01"), TEXT("head"), TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"),
+		TEXT("lowerarm_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("middle_01_l"), TEXT("middle_01_r"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"), TEXT("calf_r")};
+	colony::arm::V3* const PairJoints[] = {&Out.pelvis, &Out.chest, &Out.neck, &Out.head, &Out.shoulder[0], &Out.shoulder[1], &Out.elbow[0], &Out.elbow[1],
+		&Out.wrist[0], &Out.wrist[1], &Out.knuckle[0], &Out.knuckle[1], &Out.hip[0], &Out.hip[1], &Out.knee[0], &Out.knee[1]};
+	static_assert(UE_ARRAY_COUNT(PairBones) == UE_ARRAY_COUNT(PairJoints), "one joint for each bone");
+	if (!Mesh)
+	{
+		return false;
+	}
+	for (int32 I = 0; I < UE_ARRAY_COUNT(PairBones); ++I)
+	{
+		if (Mesh->GetBoneIndex(PairBones[I]) == INDEX_NONE)
+		{
+			return false;
+		}
+		*PairJoints[I] = PawnFitV(Mesh->GetBoneLocation(PairBones[I]));
+	}
+	// Ahead = right x up, both along the body itself (it may lie or hang).
+	Out.front = colony::arm::normal(colony::arm::cross(colony::arm::sub(Out.shoulder[1], Out.shoulder[0]), colony::arm::sub(Out.neck, Out.pelvis)));
+	Out.size = 100.0 * GetBodyScale();
+	Out.girth = GetBodyGirth();
+	return true;
+}
+
+void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	const colony::MotionView* View = PawnMotionView(Bridge, Now);
+	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
+	const bool bAtIt = View && View->with != colony::kNoEntity && MotionTrack.atMain() && Frame.take >= 0;
+	if (!Anim || (!bAtIt && !bPairFitOn))
+	{
+		return;
+	}
+	if (bRagdoll)
+	{
+		PairFollow.reset();
+	}
+	USimPawnSubsystem* Pawns = bAtIt && !bRagdoll && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(View->with) : nullptr;
+	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
+	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
+	colony::pairfit::Body Mine;
+	colony::pairfit::Body Theirs;
+	if (Partner && Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && GetFitBody(Mine) && Partner->GetFitBody(Theirs))
+	{
+		// The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths.
+		if (Body && Body->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
+				const auto Along = [this, S](const TCHAR* From, const TCHAR* To)
+				{
+					const FVector A = Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), From, S)));
+					return PawnFitV((Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), To, S))) - A).GetSafeNormal());
+				};
+				using namespace colony::arm;
+				const double Upper = length(sub(Mine.elbow[Side], Mine.shoulder[Side]));
+				const double Lower = length(sub(Mine.wrist[Side], Mine.elbow[Side]));
+				const double Palm = length(sub(Mine.knuckle[Side], Mine.wrist[Side]));
+				Mine.elbow[Side] = add(Mine.shoulder[Side], mul(Along(TEXT("upperarm"), TEXT("lowerarm")), Upper));
+				Mine.wrist[Side] = add(Mine.elbow[Side], mul(Along(TEXT("lowerarm"), TEXT("hand")), Lower));
+				Mine.knuckle[Side] = add(Mine.wrist[Side], mul(Along(TEXT("hand"), TEXT("middle_01")), Palm));
+			}
+		}
+		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
+		PairFollow.step(Mine, Theirs, View->side == static_cast<uint8>(colony::MotionSide::Partner) ? 1 : 0, Motion->touches, Frame.time, Take.seconds, Take.loop,
+			colony::arm::V3{0.0, 0.0, 1.0}, 1.0, GameDelta);
+	}
+	else
+	{
+		PairFollow.release(GameDelta);
+	}
+	const colony::pairfit::Fit& Fit = PairFollow.now();
+	bPairFitOn = bAtIt || !PairFollow.idle();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const colony::pairfit::HandGoal& Hand = Fit.hand[Side];
+		Anim->SetPairHand(Side == 1, static_cast<float>(Hand.weight), PawnFitF(Hand.wrist), PawnFitF(Hand.frame.fingers), PawnFitF(Hand.frame.palm), PawnFitF(PairFollow.pole(Side)));
+	}
+	Anim->SetHeadTip(static_cast<float>(Fit.nod), static_cast<float>(Fit.aside));
+}
+
 void ASimPawnActor::UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta)
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();

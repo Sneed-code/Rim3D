@@ -126,6 +126,10 @@ public:
 	/** Moving parts drawn (visual.moving), and how many of them are away from their rest pose right now. */
 	int32 GetMovingParts() const { return MovingSlots.Num(); }
 	int32 GetMovingPartsAnimated() const { return MovingAnimated; }
+	/** The instances a standing building or a lying item is drawn with now (docs/design/thing-jolt.md), for UThingJoltSubsystem
+	 *  to shake; their places are in the draw actor's frame. Empty for what must not be moved by hand: joined and wall-mounted
+	 *  things, doors, bridges, floors, cables, what has moving parts, what is knocked over or not finished. */
+	void FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out);
 	/** Knocked-over buildings still falling (solids.md); 0 once they all lie still. */
 	int32 GetFalling() const { return FallSlots.Num(); }
 

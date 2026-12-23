@@ -11,6 +11,7 @@
 #include "Engine/SCS_Node.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/SkinnedAssetCommon.h"
 #include "PhysicsEngine/PhysicsAsset.h"
 #include "Animation/Skeleton.h"
 #include "Engine/Texture2D.h"
@@ -59,6 +60,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "RetargetEditor/IKRetargetBatchOperation.h"
 #include "UObject/Package.h"
+#include "SkeletalMeshEditorSubsystem.h"
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 
@@ -2184,6 +2186,29 @@ namespace
 		return Failures;
 	}
 
+	// The body with a rounder outline (tools/makehuman/mh_smooth.py, <name>_Smooth.fbx) as its second level of detail. Never
+	// picked by size: the pawn asks for it near the camera (ASimPawnActor::UpdateSmoothOutline). The first level stays the body
+	// it was, so without the file, or with the new bodies switched off, nothing changes.
+	void MhAddSmoothOutline(USkeletalMesh* Mesh, const FString& Fbx)
+	{
+		const FString Smooth = FPaths::ConvertRelativePathToFull(FPaths::GetBaseFilename(Fbx, false) + TEXT("_Smooth.fbx"));
+		if (!FPaths::FileExists(Smooth))
+		{
+			return;
+		}
+		const int32 Morphs = Mesh->GetMorphTargets().Num();
+		if (Mesh->GetLODNum() != 1 || USkeletalMeshEditorSubsystem::ImportLOD(Mesh, 1, Smooth) != 1)
+		{
+			UE_LOG(LogMakeHumanArt, Warning, TEXT("%s: its smooth outline did not import; the body is drawn as before"), *Mesh->GetName());
+			return;
+		}
+		if (FSkeletalMeshLODInfo* Info = Mesh->GetLODInfo(1))
+		{
+			Info->ScreenSize.Default = 0.0f;
+		}
+		UE_LOG(LogMakeHumanArt, Display, TEXT("%s: smooth outline added, %d morphs (%d before)"), *Mesh->GetName(), Mesh->GetMorphTargets().Num(), Morphs);
+	}
+
 	// A second body of a base ("variantOf": the creator base with a MetaHuman head mesh, tools/makehuman/mh_headtopo.py):
 	// imported onto the base's own skeleton, each material slot taking the base's material of the same slot name, so the
 	// game swaps one for the other with nothing else changing (the base's retargeter, garments, skin materials).
@@ -2234,6 +2259,7 @@ namespace
 		{
 			return 1;
 		}
+		MhAddSmoothOutline(Mesh, Files.Fbx);
 		UE_LOG(LogMakeHumanArt, Display, TEXT("%s: %d bones, %d LODs, %d material slots, %d morphs"), *Mesh->GetName(), Mesh->GetRefSkeleton().GetNum(),
 			Mesh->GetLODNum(), Mesh->GetMaterials().Num(), Mesh->GetMorphTargets().Num());
 

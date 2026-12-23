@@ -21,6 +21,7 @@
 #include "DebugScenes.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "TalentMovesSubsystem.h"
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
@@ -1128,6 +1129,12 @@ static bool SimBridgeWallStoreys(UWorld* World, int32 Storeys)
 
 bool USimSubsystem::HandleKey(const FKey& Key)
 {
+	// On foot a learned talent move has its number key (talents.md); without one the key sets the speed as ever.
+	const UTalentMovesSubsystem* Moves = GetWorld() ? GetWorld()->GetSubsystem<UTalentMovesSubsystem>() : nullptr;
+	if (Moves && Moves->TakesKey(Key))
+	{
+		return false;
+	}
 	// F2 pauses everywhere; Space pauses in the overseer view, but in direct control it is the body's jump (ProtagonistPawn).
 	if (Key == EKeys::F2)
 	{

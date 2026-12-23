@@ -174,8 +174,16 @@
     },
     "restNote": "sneed 2026-11-16 (replaces RimWorld's rest bands): a 16-hour waking day uses 40% rest (0.6 a day awake) and a regular 8-hour sleep in a bed gives back 50% (1.5 a day lying down; 40% on the ground), so a pawn catches up. No effect until rest reaches 0 (the Exhausted band, under 0.001): then the Exhausted mood and 25% slower work, aiming, cooldowns, reloads and swings and 25% less shooting accuracy. Pawns go to bed every night (fallAsleepBelow 0.85: after any normal day they are under it) and get up once full (sleepThroughNight false: staying in bed till 6:00 cost the year colony about half its survivors, too few work hours); outside them they nap below 10% (Work hours only at 0) and wake at 50%. The protagonist has no rest need; their sleep passes the night from nightFromHour to nightToHour (SleepCommand).",
     "schedule": { "sleepFromHour": 22, "sleepToHour": 5 },
+    "physique": {
+      "ratePerDay": { "fat": 0.05, "muscle": 0.04 },
+      "fat": { "Fed": 0.12, "Hungry": -0.3, "Starving": -1.6, "hardWork": -0.6 },
+      "muscle": { "hardWork": 1.6, "otherwise": -0.18, "Starving": -1.2 },
+      "most": 0.8,
+      "effects": { "meleePerMuscle": 0.15, "meleePerFat": 0.04, "carryPerMuscle": 0.2, "hungerPerMuscle": 0.08, "hungerPerFat": 0.05 }
+    },
+    "physiqueNote": "sneed 2026-12-23 (body builds): a colonist's own body changes with what they eat and do, on top of how they look when they come. Fat and muscle move each day this share of the way to where the moment's food and work would settle, so weeks show and days don't; everyone starts at 0, where nothing changes. Muscle hits harder and carries more but eats more.",
     "unverified": ["food.ingestSeconds", "food.maxNumToIngestAtOnce", "schedule"],
-    "ours": ["food.eatSpotRadius", "food.ingestSeconds", "food.nutritionFactor", "food.starvingSpeedFactor", "rest"]
+    "ours": ["food.eatSpotRadius", "food.ingestSeconds", "food.nutritionFactor", "food.starvingSpeedFactor", "rest", "physique"]
   },
   {
     "defName": "MoodRules", "source": "RimWorld wiki",

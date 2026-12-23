@@ -41,6 +41,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/BodyBuild.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -613,6 +614,19 @@ namespace
 		FKinLook Kin;                  // an animal's head, paws, coat and tail on this same person
 		float LegLength = 1.0f;        // times the body's own, thigh and shin alike
 		float ArmLength = 1.0f;
+		// The build past thin/heavy and soft/muscular (docs/design/body-builds.md): where fat and muscle sit, how cut the
+		// muscles show, small-boned to big-boned. Weight and Muscle go on to 2 (obese, a giant of muscle).
+		float FatBelly = 0.0f;
+		float FatHips = 0.0f;
+		float FatUpper = 0.0f;
+		float MuscleTorso = 0.0f;
+		float MuscleArms = 0.0f;
+		float MuscleLegs = 0.0f;
+		float Definition = 0.0f;
+		float Frame = 0.0f;
+		// What food and work have made of a colonist since (colony::Needs fat and muscle): added when drawn.
+		float FatNow = 0.0f;
+		float MuscleNow = 0.0f;
 		float DrowTone = 0.35f;        // along CreatorDrowSkins, light .. obsidian
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
@@ -884,6 +898,70 @@ namespace
 		}
 	}
 
+	/** The build sliders beside weight and muscle: their look keys (docs/design/body-builds.md), -1 .. 1, 0 for everyone made
+	 *  before they came in. */
+	struct FCreatorBuildSlider
+	{
+		const TCHAR* Key;
+		const char* Label;
+		float FCreatorPerson::*Value;
+		float colony::BodySliders::*Sim;
+	};
+	const FCreatorBuildSlider CreatorBuildSliders[] = {
+		{TEXT("fatBelly"), "Fat: belly", &FCreatorPerson::FatBelly, &colony::BodySliders::fatBelly},
+		{TEXT("fatHips"), "Fat: hips and legs", &FCreatorPerson::FatHips, &colony::BodySliders::fatHips},
+		{TEXT("fatUpper"), "Fat: chest and arms", &FCreatorPerson::FatUpper, &colony::BodySliders::fatUpper},
+		{TEXT("muscleTorso"), "Muscle: chest and back", &FCreatorPerson::MuscleTorso, &colony::BodySliders::muscleTorso},
+		{TEXT("muscleArms"), "Muscle: arms", &FCreatorPerson::MuscleArms, &colony::BodySliders::muscleArms},
+		{TEXT("muscleLegs"), "Muscle: legs", &FCreatorPerson::MuscleLegs, &colony::BodySliders::muscleLegs},
+		{TEXT("definition"), "Muscle: smooth / cut", &FCreatorPerson::Definition, &colony::BodySliders::definition},
+		{TEXT("frame"), "Petite / big-boned", &FCreatorPerson::Frame, &colony::BodySliders::frame},
+	};
+
+	colony::BodySliders CreatorBodySliders(const FCreatorPerson& P)
+	{
+		colony::BodySliders Out;
+		Out.female = P.bFemale;
+		Out.weight = P.Weight;
+		Out.muscle = P.Muscle;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			Out.*Slider.Sim = P.*Slider.Value;
+		}
+		return Out;
+	}
+
+	TAutoConsoleVariable<int32> GCreatorBodyBuilds(
+		TEXT("Pawns.BodyBuilds"), 1, TEXT("1 draws the new body builds (petite to obese to giant, docs/design/body-builds.md), 0 the old bodies."), ECVF_Default);
+
+	/** The body to draw: with what food and work have made of them, or the old one when the new builds are switched off. */
+	colony::BodySliders CreatorDrawnBody(const FCreatorPerson& P)
+	{
+		colony::BodySliders Out = CreatorBodySliders(P);
+		if (GCreatorBodyBuilds.GetValueOnGameThread() == 0)
+		{
+			return colony::withoutBuilds(Out);
+		}
+		Out.weight = FMath::Clamp(Out.weight + P.FatNow, -1.0f, 2.0f);
+		Out.muscle = FMath::Clamp(Out.muscle + P.MuscleNow, -1.0f, 2.0f);
+		return Out;
+	}
+
+	/** The rarer builds and where a person's fat and muscle sit, from the seed's own second stream: only looks made since
+	 *  they came in ask for it (key "builds"), so everyone older stays who they were. */
+	void CreatorRollBuild(FCreatorPerson& P, int32 Seed)
+	{
+		FRandomStream R(Seed ^ 0x2B1D5EED);
+		colony::BodySliders Body = CreatorBodySliders(P);
+		colony::rollBuild(Body, [&R]() { return R.FRand(); });
+		P.Weight = Body.weight;
+		P.Muscle = Body.muscle;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = Body.*Slider.Sim;
+		}
+	}
+
 	void CreatorSetSkin(FCreatorPerson& P, float R, float G, float B)
 	{
 		P.Skin[0] = R;
@@ -913,6 +991,10 @@ namespace
 			P.HairStyle = Animal > 0 ? 0 : -1;  // the coat is its hair; the styles can still be picked
 		}
 		P.LegLength = P.ArmLength = 1.0f;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = 0.0f;
+		}
 		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = P.LabiaThick = 0.0f;
 		P.Pigment = 0.5f;
 		P.ImpEars = P.ImpFace = P.OrcFace = P.OrcBody = P.Horns = P.Tusks = P.Tail = P.ElfEars = 0.0f;
@@ -1084,6 +1166,10 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("Specular"), FMath::Lerp(0.35f, 0.5f, Deep));
 					Dynamic->SetScalarParameterValue(TEXT("Roughness"), FMath::Clamp(FMath::Lerp(0.55f, 0.47f, Deep) - 0.06f * Oily, 0.38f, 0.62f));
 					Dynamic->SetScalarParameterValue(TEXT("MicroStrength"), 0.4f + 0.3f * FMath::Clamp(P.Older, 0.0f, 1.0f));
+					// The muscles' own lines (muscle_normal.png, tools/makehuman/mh_muscle_map.py) and veins, by the build.
+					const colony::BodySliders Body = CreatorDrawnBody(P);
+					Dynamic->SetScalarParameterValue(TEXT("MuscleDefinition"), colony::muscleDefinition(Body));
+					Dynamic->SetScalarParameterValue(TEXT("SkinVeins"), colony::veins(Body));
 				}
 				for (int32 m = 0; m < 4; ++m)
 				{
@@ -1115,10 +1201,14 @@ namespace
 		// ...and a MetaHuman body type's form below it (mh_bodyform.py: f_med_nrw on women, m_med_nrw on men), on our
 		// own skeleton and anatomy.
 		Set(TEXT("MetaHumanBody"), bMhMesh ? 1.0f : 0.0f);
-		Set(TEXT("Heavy"), P.Weight);
-		Set(TEXT("Thin"), -P.Weight);
-		Set(TEXT("Muscular"), P.Muscle);
-		Set(TEXT("Soft"), -P.Muscle);
+		// Thin to obese, soft to a giant, where it sits, petite to big-boned (ColonySim/BodyBuild.h). "Less of it here" is a
+		// negative weight, so these are not clamped.
+		const colony::BodySliders Build = CreatorDrawnBody(P);
+		for (const colony::BodyMorph& Morph : colony::bodyMorphs(Build))
+		{
+			Mesh->SetMorphTarget(FName(UTF8_TO_TCHAR(Morph.name)), Morph.weight, false);
+		}
+		Pawn.SetBodyBuild(colony::bodyGirth(Build), colony::clothBend(Build));
 		Set(TEXT("BreastsLarge"), P.bFemale ? P.Breasts : 0.0f);
 		Set(TEXT("BreastsSmall"), P.bFemale ? -P.Breasts : 0.0f);
 		// Headgear that covers the ears tucks pointed ears in: fully covered, back to a human ear's size (nothing pokes out
@@ -1159,11 +1249,12 @@ namespace
 		{
 			Anim->SetSoftTissueEnabled(P.bJiggle);
 			Anim->SetBreastJiggle(P.BreastJiggle);
-			Anim->SetBreastSize(P.bFemale ? P.Breasts : -1.0f, P.Weight);
+			Anim->SetBreastSize(P.bFemale ? P.Breasts : -1.0f, Build.weight);
 			Anim->SetButtSize(P.FaceShape[CreatorShapeIndex(TEXT("bodyButt"))]);
-			Anim->SetBodySoftness(P.Weight, P.Muscle, P.Older);
+			Anim->SetBodySoftness(Build.weight, Build.muscle, P.Older);
 			// The tail bones swing only under a tail on show (the imp's, or the Beast-Strain's furred one on the same bones).
 			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast || bKin ? 1.0f : P.Tail);
+			Anim->SetBodyPose(colony::bodyPose(Build));
 			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength);
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
@@ -2555,8 +2646,17 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					ImGui::SliderFloat("Leg length", &P.LegLength, 0.9f, 1.15f, "%.2f");
 					ImGui::SliderFloat("Arm length", &P.ArmLength, 0.9f, 1.12f, "%.2f");
 					ImGui::SliderFloat("Older", &P.Older, 0.0f, 1.0f, "%.2f");
-					ImGui::SliderFloat("Thin / heavy", &P.Weight, -1.0f, 1.0f, "%.2f");
-					ImGui::SliderFloat("Soft / muscular", &P.Muscle, -1.0f, 1.0f, "%.2f");
+					bool bBuilds = CreatorPeople::BuildsOn();
+					if (ImGui::Checkbox("New body builds (untick for the old bodies)", &bBuilds))
+					{
+						CreatorPeople::SetBuildsOn(bBuilds);
+					}
+					ImGui::SliderFloat("Thin / heavy / obese", &P.Weight, -1.0f, 2.0f, "%.2f");
+					ImGui::SliderFloat("Soft / muscular / giant", &P.Muscle, -1.0f, 2.0f, "%.2f");
+					for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+					{
+						ImGui::SliderFloat(Slider.Label, &(P.*Slider.Value), -1.0f, 1.0f, "%.2f");
+					}
 					if (P.bFemale)
 					{
 						ImGui::SliderFloat("Breasts", &P.Breasts, -1.0f, 1.0f, "%.2f");
@@ -2624,6 +2724,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					{
 						FRandomStream R(FPlatformTime::Cycles());
 						CreatorRandomize(P, R);
+						CreatorRollBuild(P, R.GetCurrentSeed());
 					}
 					ImGui::SameLine();
 					if (ImGui::Button("Random body"))
@@ -2635,6 +2736,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						P.Weight = R.FRandRange(-0.8f, 0.8f);
 						P.Muscle = R.FRandRange(-0.6f, 0.8f);
 						P.Breasts = R.FRandRange(-0.8f, 0.8f);
+						CreatorRollBuild(P, R.GetCurrentSeed());
 					}
 					ImGui::EndTabItem();
 				}
@@ -3023,6 +3125,16 @@ namespace
 	}
 }
 
+bool CreatorPeople::BuildsOn()
+{
+	return GCreatorBodyBuilds.GetValueOnGameThread() != 0;
+}
+
+void CreatorPeople::SetBuildsOn(bool bOn)
+{
+	GCreatorBodyBuilds.AsVariable()->Set(bOn ? 1 : 0, ECVF_SetByCode);
+}
+
 bool CreatorPeople::ApplyDefault(bool bFemale, ASimPawnActor& Pawn)
 {
 	FCreatorPerson Person;
@@ -3058,11 +3170,21 @@ namespace
 	FCreatorPerson CreatorLookPerson(const CreatorPeople::FLook& Look)
 	{
 		FCreatorPerson P = CreatorPeopleMake(Look.Seed, Look.bFemale);
+		if (Look.Seed >= 0 && Look.Get(TEXT("builds"), 0.0f) > 0.5f)
+		{
+			CreatorRollBuild(P, Look.Seed);
+		}
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.*Slider.Value), -1.0f, 1.0f);
+		}
 		P.Height = Look.Get(TEXT("height"), P.Height);
 		P.Sex = Look.Get(TEXT("sex"), P.Sex);
 		P.Older = Look.Get(TEXT("older"), P.Older);
 		P.Weight = Look.Get(TEXT("weight"), P.Weight);
 		P.Muscle = Look.Get(TEXT("muscle"), P.Muscle);
+		P.FatNow = Look.Get(TEXT("fatNow"), 0.0f);
+		P.MuscleNow = Look.Get(TEXT("muscleNow"), 0.0f);
 		P.Breasts = P.bFemale ? Look.Get(TEXT("breasts"), P.Breasts) : 0.0f;
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
@@ -3286,6 +3408,10 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("older"), P.Older);
 	Keep(TEXT("weight"), P.Weight);
 	Keep(TEXT("muscle"), P.Muscle);
+	for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+	{
+		Keep(Slider.Key, P.*Slider.Value);
+	}
 	Keep(TEXT("breasts"), P.Breasts);
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{
@@ -3519,6 +3645,18 @@ void CreatorPeople::RandomBuild(FLook& Look)
 {
 	FCreatorPerson P = CreatorLookPerson(Look);
 	CreatorRandomFace(P, []() { return FMath::FRand(); }, false, true);
+	// Fat, muscle and frame too, the rare builds included.
+	FRandomStream R(FMath::RandRange(1, 0x7ffffff));
+	const auto Spread = [&R]() { return (R.FRand() + R.FRand() + R.FRand() - 1.5f) * 2.0f; };
+	P.Weight = FMath::Clamp((P.bFemale ? -0.15f : 0.0f) + 0.32f * Spread(), -0.8f, 0.9f);
+	P.Muscle = FMath::Clamp(0.3f * Spread(), -0.7f, 0.8f);
+	CreatorRollBuild(P, R.GetCurrentSeed());
+	Look.Values.Add(TEXT("weight"), P.Weight);
+	Look.Values.Add(TEXT("muscle"), P.Muscle);
+	for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+	{
+		Look.Values.Add(Slider.Key, P.*Slider.Value);
+	}
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{
 		if (CreatorFaceShapes[f].bBody)

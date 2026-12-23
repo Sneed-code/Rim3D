@@ -155,6 +155,9 @@ public:
 	 * for a rifle round. False without the blast art (nothing is drawn: never the old boxes).
 	 */
 	bool AddSurfaceImpact(const FVector& At, const FVector& Normal, const FVector& Back, float Strength, EImpactDust Dust, const FLinearColor* Tint = nullptr);
+	/** What a foot throws up as it comes down (docs/design/footfall.md): a few small sprites low over the ground, kicked back the
+	 *  way it came. `Strength` 1 for a grown body running. */
+	void AddFootSpray(const FVector& Ground, const FVector& Going, float Strength, EImpactDust Dust);
 	/** A heavy blow driven into the ground (the zeushammer's slam): a ring of dust racing out low along the ground, a
 	 *  column thrown up the middle, grit flung wide and haze left hanging. */
 	bool AddSlamImpact(const FVector& Ground, const FVector& Direction, float Strength, EImpactDust Dust);

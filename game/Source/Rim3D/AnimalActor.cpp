@@ -664,6 +664,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		{
 			StrikeAtClip = -1.0f;
 			PlayOneShot(Model.Charge, ESimAnimalPose::Attack);
+			PounceRate = Now.lifeStage >= 0 ? PounceClipRate(Bridge, Now) : 1.0f;
 		}
 		else if (bStrike)
 		{
@@ -671,9 +672,12 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			UAnimSequence* Clip = PickStrike(Now, StrikeAt);
 			// A blow at a body on the ground (sneed 2026-12-15: "the large one bipedal stomps a pawn as a melee attack if
 			// downed and the quad too"): the machine's stomp, crush or execution clip, timed the same way.
-			for (const TCHAR* Low : {TEXT("Stomp_Downed"), TEXT("Crush_Downed"), TEXT("Execute_Downed")})
+			// An animal tears at one that lies there, downed or knocked off its feet.
+			const colony::ThingView* Prey = Now.lifeStage >= 0 ? Bridge.GetCurrentSnapshot().find(Now.meleeTarget) : nullptr;
+			const bool bLow = Now.meleeLow || (Prey && (Prey->downed || Prey->knockedDown));
+			for (const TCHAR* Low : {TEXT("Stomp_Downed"), TEXT("Crush_Downed"), TEXT("Execute_Downed"), TEXT("Maul_Downed")})
 			{
-				if (!Now.meleeLow)
+				if (!bLow)
 				{
 					break;
 				}
@@ -744,7 +748,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 		else
 		{
-			Single->SetPlayRate(1.0f);
+			// A leap lasts as long as the sim carries it; the rest of the clip, its landing, goes at its own pace.
+			Single->SetPlayRate(Playing && Playing == Model.Charge && Now.pouncing ? PounceRate : 1.0f);
 		}
 		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
 		{
@@ -959,6 +964,21 @@ bool ASimAnimalActor::GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsyste
 	return true;
 }
 
+float ASimAnimalActor::PounceClipRate(const USimSubsystem& Bridge, const colony::ThingView& Now) const
+{
+	const float* Lands = Model.StrikeAt.Find(TEXT("Charge"));
+	const colony::DefDatabase* Defs = Bridge.GetDefs().get();
+	FVector Prey;
+	if (!Lands || !Defs || Now.meleeTarget == colony::kNoEntity || !Bridge.GetBlendedLocation(Now.meleeTarget, Prey))
+	{
+		return 1.0f;
+	}
+	const colony::Def& Def = Defs->get(Now.def);
+	const double Way = FVector::Dist2D(Prey, GetActorLocation()) / 100.0 - Def.number("pounce.landAt", 1.2);
+	const double Seconds = FMath::Max(Way / FMath::Max(Def.number("pounce.speed", 12.0), 1.0), 0.1);
+	return FMath::Clamp(static_cast<float>(*Lands / Seconds), 0.7f, 2.2f);
+}
+
 UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& OutStrikeAt)
 {
 	const auto ByRole = [this](const FString& StrikeRole) -> UAnimSequence*
@@ -968,15 +988,27 @@ UAnimSequence* ASimAnimalActor::PickStrike(const colony::ThingView& Now, float& 
 			return Model.Attack;
 		}
 		const int32 Index = Model.AttackAltRoles.IndexOfByKey(StrikeRole);
-		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : nullptr;
+		return Model.AttackAlts.IsValidIndex(Index) ? Model.AttackAlts[Index].Get() : ExtraClip(*StrikeRole);
 	};
 	FString StrikeRole = TEXT("Attack");
 	UAnimSequence* Clip = Model.Attack;
-	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool) && ByRole(Model.StrikeByTool[Now.meleeTool]))
+	// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both. "Attack|AttackSnap":
+	// several clips for one tool, any of them but never the same twice running (cosmetic; the sim's blow is the same).
+	TArray<FString> ToolRoles;
+	if (Model.StrikeByTool.IsValidIndex(Now.meleeTool))
 	{
-		// The blade the sim swings with: the reaper's left blade slashes with its left arm, its stab with both.
-		StrikeRole = Model.StrikeByTool[Now.meleeTool];
+		Model.StrikeByTool[Now.meleeTool].ParseIntoArray(ToolRoles, TEXT("|"));
+	}
+	ToolRoles.RemoveAll([&ByRole](const FString& One) { return ByRole(One) == nullptr; });
+	if (ToolRoles.Num() > 1)
+	{
+		ToolRoles.Remove(LastStrikeRole);
+	}
+	if (ToolRoles.Num() > 0)
+	{
+		StrikeRole = ToolRoles[FMath::RandRange(0, ToolRoles.Num() - 1)];
 		Clip = ByRole(StrikeRole);
+		LastStrikeRole = StrikeRole;
 	}
 	else if (Model.AttackAlts.Num() > 0)
 	{

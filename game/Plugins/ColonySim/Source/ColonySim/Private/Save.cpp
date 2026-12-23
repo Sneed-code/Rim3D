@@ -735,6 +735,19 @@ struct SaveData {
     std::vector<int64_t> talentXp;
     std::vector<std::vector<std::string>> talentNames;
     std::vector<std::vector<int32_t>> talentRanks;
+    struct TalentMoment {  // section 2: moves in use, the barrier and the moments talents count at
+        std::vector<std::string> moves;
+        std::vector<int32_t> active;
+        std::vector<int32_t> cooldown;
+        std::vector<int32_t> cooldownFrom;
+        float barrier = 0.0f;
+        int32_t killLeft = 0;
+        int32_t stillFor = 0;
+        float lastX = 0.0f;
+        float lastY = 0.0f;
+        bool hurt = false;
+    };
+    std::vector<TalentMoment> talentMoments;
     // Section "roomstats" (C17): floors, filth, what pawns carry on their shoes, beauty needs.
     bool hasRoomStats = false;
     std::vector<uint32_t> driedCells;  // section "terrain": water cells a moisture pump dried, in order
@@ -1389,6 +1402,9 @@ void saveCommandTail(Ar& ar, Type& c) {
         ar.text("weather", setWeather->weather);
         ar.value("hours", setWeather->hours);
     } else if constexpr (std::is_same_v<Type, SpendTalentPointCommand>) {
+        ar.value("pawn", c.pawn);
+        ar.text("talent", c.talent);
+    } else if constexpr (std::is_same_v<Type, UseTalentMoveCommand>) {
         ar.value("pawn", c.pawn);
         ar.text("talent", c.talent);
     } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
@@ -2223,6 +2239,9 @@ void saveLooks(Ar& ar, PawnLooks& l) {
         if (ar.sectionVersion() >= 4) {  // the character creator's look (docs/design/new-game.md)
             ar.text("creator", l.creator);
         }
+        if (ar.sectionVersion() >= 5) {  // the whole range of builds (docs/design/body-builds.md)
+            ar.value("builds", l.builds);
+        }
         ar.require(l.faceShape >= 0.0f && l.faceShape <= 1.0f && l.brow >= 0.0f && l.brow <= 1.0f && l.nose >= 0.0f &&
                        l.nose <= 1.0f && l.jaw >= 0.0f && l.jaw <= 1.0f && l.bodyHair >= 0.0f && l.bodyHair <= 1.0f &&
                        l.naturalBodyHair >= 0.0f && l.naturalBodyHair <= 1.0f,
@@ -2486,6 +2505,11 @@ void saveNeedsPart(Ar& ar, Needs& n) {
     ar.value("rest", n.rest);
     ar.value("malnutrition", n.malnutrition);
     ar.value("foodSearchAfter", n.foodSearchAfter);
+    if (ar.sectionVersion() >= 2) {  // a colonist's physique (docs/design/body-builds.md)
+        ar.value("fat", n.fat);
+        ar.value("muscle", n.muscle);
+        ar.require(n.fat >= -1.0f && n.fat <= 1.0f && n.muscle >= -1.0f && n.muscle <= 1.0f, "the save file has an impossible physique");
+    }
     ar.require(n.food >= 0.0f && n.food <= 1000.0f && n.rest >= 0.0f && n.rest <= 1000.0f &&
                    n.malnutrition >= 0.0f && n.malnutrition <= 1000.0f,
                "the save file has an impossible need level");
@@ -3789,6 +3813,25 @@ void saveTalents(Ar& ar, SaveData& d) {
     for (size_t i = 0; i < d.talentPawns.size(); ++i) {
         ar.require(d.talentNames[i].size() == d.talentRanks[i].size(), "the save file's talent lists don't match");
     }
+    if (ar.sectionVersion() >= 2) {
+        ar.list("moments", d.talentMoments, [&](SaveData::TalentMoment& m) {
+            const auto steps = [&](const char* key, std::vector<int32_t>& list) {
+                ar.list(key, list, [&](int32_t& value) { ar.value(nullptr, value); });
+                ar.require(list.size() == m.moves.size(), "the save file's talent moves don't match");
+            };
+            ar.list("moves", m.moves, [&](std::string& name) { ar.text(nullptr, name); });
+            steps("active", m.active);
+            steps("cooldown", m.cooldown);
+            steps("cooldownFrom", m.cooldownFrom);
+            ar.value("barrier", m.barrier);
+            ar.value("killLeft", m.killLeft);
+            ar.value("stillFor", m.stillFor);
+            ar.value("lastX", m.lastX);
+            ar.value("lastY", m.lastY);
+            ar.value("hurt", m.hurt);
+        });
+        ar.require(d.talentMoments.size() == d.talentPawns.size(), "the save file's talent lists don't match");
+    }
 }
 
 template <typename Ar>
@@ -4563,7 +4606,7 @@ void saveSections(Ar& ar, SaveData& d) {
             }
         }
     });
-    ar.section("needs", 1, [&] {
+    ar.section("needs", 2, [&] {
         saveParts(ar, "needs", e, &SaveEntity::needs, [&](Needs& n) { saveNeedsPart(ar, n); });
         saveParts(ar, "schedule", e, &SaveEntity::schedule, [&](Schedule& s) { saveSchedulePart(ar, s); });
         saveParts(ar, "bed", e, &SaveEntity::bed, [&](Bed& b) { saveBedPart(ar, b); });
@@ -4609,7 +4652,7 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "suicide", e, &SaveEntity::suicide, [&](Suicide& s) { saveSuicidePart(ar, s); });
         }
     });
-    ar.section("looks", 4, [&] {
+    ar.section("looks", 5, [&] {
         saveParts(ar, "looks", e, &SaveEntity::looks, [&](PawnLooks& l) { saveLooksPart(ar, l); });
     });
     ar.section("paths", 3, [&] { savePaths(ar, d.paths); });
@@ -4648,7 +4691,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("talents", 1, [&] { saveTalents(ar, d); });
+    ar.section("talents", 2, [&] { saveTalents(ar, d); });
     ar.section("drugs", 2, [&] { saveDrugs(ar, d); });
     ar.section("roomstats", 3, [&] { saveRoomStatsSection(ar, d); });
     ar.section("terrain", 3, [&] {
@@ -7683,6 +7726,19 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
             d.talentNames.back().push_back(name);
             d.talentRanks.back().push_back(rank);
         }
+        SaveData::TalentMoment& moment = d.talentMoments.emplace_back();
+        for (const auto& [name, m] : s.moves) {
+            moment.moves.push_back(name);
+            moment.active.push_back(m.active);
+            moment.cooldown.push_back(m.cooldown);
+            moment.cooldownFrom.push_back(m.cooldownFrom);
+        }
+        moment.barrier = s.barrier;
+        moment.killLeft = s.killLeft;
+        moment.stillFor = s.stillFor;
+        moment.lastX = s.lastX;
+        moment.lastY = s.lastY;
+        moment.hurt = s.hurt;
     }
     d.driedCells = sim.map_.dried();
     d.levelled = sim.map_.levelState();
@@ -8127,7 +8183,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.commander_->restore(std::move(d.commander), error)) {
         return false;
     }
-    for (const Visit& visit : d.trade.visits) {
+    for (Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
             const bool fighting = visit.kind == VisitKind::Settlement && visit.phase == VisitPhase::Defending;
@@ -8137,8 +8193,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             }
         }
         if (visit.trader != kNoEntity && !reg.valid(visit.trader)) {
-            error = "the save has a trader that isn't there";
-            return false;
+            visit.trader = kNoEntity;  // walked off the map just before the save: games up to 2026-12-22 kept the name a while
         }
     }
     if (!sim.trade_->restore(std::move(d.trade), error)) {
@@ -8256,6 +8311,21 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 if (talent != nullptr && d.talentRanks[i][k] > 0) {
                     state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
                 }
+            }
+            if (i < d.talentMoments.size()) {
+                const SaveData::TalentMoment& moment = d.talentMoments[i];
+                for (size_t k = 0; k < moment.moves.size(); ++k) {
+                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
+                    if (talent != nullptr && talent->isMove) {
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                    }
+                }
+                state.barrier = moment.barrier;
+                state.killLeft = moment.killLeft;
+                state.stillFor = moment.stillFor;
+                state.lastX = moment.lastX;
+                state.lastY = moment.lastY;
+                state.hurt = moment.hurt;
             }
             sim.talents_->states()[d.talentPawns[i]] = std::move(state);
         }

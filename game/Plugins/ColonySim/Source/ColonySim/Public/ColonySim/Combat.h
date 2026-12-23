@@ -5,6 +5,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/WeaponSlot.h"
 
@@ -385,6 +386,7 @@ public:
     const Plants* plants() const { return plants_; }
     // The protagonist's talents make the spread of its shots smaller (docs/design/talents.md).
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     // A shooting frenzy narrows the spread and shortens the cooldown (docs/design/inspirations.md).
     void setInspirations(const InspirationSystem* inspirations) { inspirations_ = inspirations; }
     // Careful shooters aim better and slower, trigger-happy ones the opposite (docs/design/traits.md).
@@ -808,7 +810,7 @@ private:
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
     const TraitBook* traits_ = nullptr;
-    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
+    PhysiqueRules physique_;
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
     std::function<void(Entity)> beforeDestroy_;

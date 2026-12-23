@@ -14,6 +14,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/PairFit.h"
 #include "ColonySim/WorkMotions.h"
 
 #include "PawnActor.generated.h"
@@ -313,6 +314,14 @@ public:
 	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
 	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
 	void SetHarpy(const FHarpyLook& Look);
+	/** The body's build as other systems need it (ColonySim/BodyBuild.h): how far it stands out in front (bodyGirth) and how
+	 *  much deeper its clothes fold (clothBend). */
+	void SetBodyBuild(float Girth, float ClothBend)
+	{
+		BodyGirth = Girth;
+		ClothBendScale = ClothBend;
+	}
+	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
 	const FHarpyLook& GetHarpy() const { return Harpy; }
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
@@ -351,6 +360,10 @@ public:
 	double DistanceToDrawnBodyCm(const FVector& Point) const;
 	/** The drawn head's middle this frame (world); false without the bones. For tests that aim at heads. */
 	bool GetDrawnHeadCentre(FVector& Out) const;
+	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
+	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The last pair fit (smoke tests, notes). */
+	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
 	 *  follows; no collision needed). False if it misses. */
 	bool TraceDrawnBody(const FVector& From, const FVector& To, FVector& OutHit);
@@ -405,9 +418,10 @@ public:
 	/** Whether a suit with its own body (`visual.suit.body`) is drawn, and how far it stands out behind the back (cm). */
 	bool IsSuitDrawn() const { return bSuitDrawn; }
 	float GetSuitBackCm() const { return bSuitDrawn ? SuitBackCm * SuitBody.scale : 0.0f; }
-	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses"); WeaponDraw adds it to
+	/** Degrees the upper body leans forward to meet a partner's lips (docs/design/lovin.md "Kisses") or a shorter one's
+	 *  shoulders in a motion for two (docs/design/pair-motions.md); WeaponDraw adds it to
 	 *  the spine bend. */
-	float GetKissBend() const { return KissBend; }
+	float GetKissBend() const { return KissBend + static_cast<float>(PairFollow.now().lean); }
 	/** Centimetres the body is drawn above the ground at its feet while it swims (WaterDraw.h). */
 	float GetSwimLiftCm() const { return SwimLiftCm; }
 	/** Where the held melee weapon is now, in this actor's space (cm, degrees): the swing or the block,
@@ -563,6 +577,8 @@ private:
 	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
+	TOptional<float> BodyGirth;
+	float ClothBendScale = 1.0f;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
 	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
 	TArray<int32> GarmentBendBones;
@@ -636,6 +652,8 @@ private:
 	FString AppliedMakeHuman;
 	/** The character screen's look text put on the MakeHuman body (ApplyCreatorLook); cleared when the body is remade. */
 	FString AppliedCreatorLook;
+	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
+	bool bAppliedBuilds = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -825,6 +843,11 @@ private:
 	void UpdateFightFace(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	/** Kissing: leans the upper body so the two heads meet whatever the heights (docs/design/lovin.md "Kisses"). */
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
+	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
+	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
+	colony::pairfit::Follow PairFollow;
+	bool bPairFitOn = false;
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -836,6 +859,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	/** Draws the body with its rounder outline (its second level of detail) near the camera, when it has one. */
+	void UpdateSmoothOutline();
 	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
 	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;

@@ -109,7 +109,7 @@ double shipGunEnter(const ShipPoint& from, const ShipPoint& direction, double le
 }
 
 // A point or a way (`spot` false) from the ship's frame into a part's own.
-ShipPoint shipGunIntoPart(const ShipPart& p, const ShipPoint& point, bool spot) {
+ShipPoint shipGunIntoPart(const ShipHullPart& p, const ShipPoint& point, bool spot) {
     const ShipPoint d = spot ? shipGunSub(point, p.at) : point;
     ShipPoint out{(p.turn[0][0] * d.x + p.turn[1][0] * d.y + p.turn[2][0] * d.z) / p.size,
                   (p.turn[0][1] * d.x + p.turn[1][1] * d.y + p.turn[2][1] * d.z) / p.size,
@@ -193,7 +193,7 @@ bool ShipBattery::load(const DefDatabase& defs, const std::string& shipName, std
         s.pitch = std::clamp(0.0, m.pitchMin, m.pitchMax);
         s.yaw = std::clamp(0.0, m.yawMin, m.yawMax);
         const Def& gunDef = *defs.find("ShipGuns", gunName);
-        ShipPart part;
+        ShipHullPart part;
         part.piece = gunName;
         part.gun = true;
         part.at = m.at;
@@ -212,7 +212,7 @@ bool ShipBattery::load(const DefDatabase& defs, const std::string& shipName, std
     }
     for (size_t kind = 0; kind < ship->count("loose"); ++kind) {
         const std::string of = "loose." + std::to_string(kind) + ".";
-        ShipPart model;
+        ShipHullPart model;
         model.piece = ship->text((of + "piece").c_str());
         model.lo = shipGunRead(*ship, of + "box");
         const std::string box = of + "box";
@@ -227,7 +227,7 @@ bool ShipBattery::load(const DefDatabase& defs, const std::string& shipName, std
             if (ship->text((row + "piece").c_str()) != model.piece) {
                 continue;
             }
-            ShipPart part = model;
+            ShipHullPart part = model;
             part.at = shipGunRead(*ship, row + "at");
             shipGunSetTurn(part, shipGunRead(*ship, row + "turn"));
             part.size = ship->number((row + "size").c_str(), 1.0);
@@ -294,7 +294,7 @@ ShipFrame ShipBattery::frameOf(size_t gun, ShipGunPiece piece, size_t barrel) co
 }
 
 ShipFrame ShipBattery::partFrame(size_t index) const {
-    const ShipPart& p = parts_[index];
+    const ShipHullPart& p = parts_[index];
     ShipFrame out;
     out.at = p.at;
     for (int row = 0; row < 3; ++row) {
@@ -371,7 +371,7 @@ ShipHit ShipBattery::shootAt(const ShipPoint& from, const ShipPoint& direction, 
 std::vector<size_t> ShipBattery::blast(const ShipPoint& at, double radius, double damage) {
     std::vector<size_t> off;
     for (size_t i = 0; i < parts_.size(); ++i) {
-        const ShipPart& p = parts_[i];
+        const ShipHullPart& p = parts_[i];
         if (p.broken()) {
             continue;
         }
@@ -389,7 +389,7 @@ std::vector<size_t> ShipBattery::blast(const ShipPoint& at, double radius, doubl
 }
 
 void ShipBattery::setHealth(size_t part, double health) {
-    ShipPart& p = parts_[part];
+    ShipHullPart& p = parts_[part];
     p.health = std::clamp(health, 0.0, p.maxHealth);
     if (p.gun && p.broken()) {
         states_[part].hasTarget = states_[part].turning = states_[part].onTarget = false;

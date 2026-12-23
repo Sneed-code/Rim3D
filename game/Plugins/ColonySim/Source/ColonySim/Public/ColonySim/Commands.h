@@ -742,6 +742,12 @@ struct SpendTalentPointCommand {
     std::string talent;
 };
 
+// Uses a talent move (docs/design/talents.md): `talent` the Talents def of one of her trees' moves. Fails with the reason when
+// it isn't learned, isn't back yet, or she can't act.
+struct UseTalentMoveCommand {
+    Entity pawn = kNoEntity;
+    std::string talent;
+};
 // Dev command: adds talent XP to the protagonist.
 struct AddTalentXpCommand {
     Entity pawn = kNoEntity;
@@ -1600,7 +1606,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              StripCommand, SetWeatherCommand, MarkAnimalCommand, SetTrainingCommand,
                              MarkAnimalsInAreaCommand, SetAnimalNameCommand,
                              CreateAnimalZoneCommand, RemoveAnimalZoneCellsCommand, AssignAnimalZoneCommand, SetBreedingCommand,
-                             SpendTalentPointCommand, AddTalentXpCommand, RearmTrapCommand,
+                             SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
                              SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
