@@ -429,6 +429,29 @@ TEST_CASE("Animals: a corpse lies where it fell and then rots away") {
     (void)where;
 }
 
+TEST_CASE("Animals: an animal that ended up inside a building walks out of it") {
+    // No walk of its own started in there: a camel stood in a reliquary for days (soak, 512 seed 54 day 4).
+    Sim sim(animalFlat(), animalTestDefs());
+    animalClearPlants(sim);
+    animalGoToHour(sim, 9);
+    const Entity box = sim.things().spawn("Reliquary", CellPos{24, 24, 0});
+    ANIMAL_REQUIRE(box != kNoEntity);
+    const Entity deer = sim.things().spawn("Deer", CellPos{30, 24, 0});
+    ANIMAL_REQUIRE(deer != kNoEntity);
+    sim.stepMany(5);
+    Position& pos = sim.things().registry().get<Position>(deer);
+    const CellRect rect = sim.things().registry().get<Footprint>(box).rect();
+    const CellPos inside{rect.minX + 1, rect.minY, 0};
+    ANIMAL_REQUIRE(!sim.map().walkable(inside));
+    Mover& mover = sim.things().registry().get<Mover>(deer);
+    mover.path.clear();
+    mover.next = 0;
+    pos.x = static_cast<float>(inside.x) + 0.5f;
+    pos.y = static_cast<float>(inside.y) + 0.5f;
+    sim.stepMany(static_cast<int>(kSecondsPerHour));
+    CHECK(sim.map().walkable(cellOf(sim.things().registry().get<Position>(deer))));
+}
+
 TEST_CASE("Animals: hostile fighters take no animal for an enemy") {
     Sim sim(animalFlat(), animalTestDefs());
     animalClearPlants(sim);
