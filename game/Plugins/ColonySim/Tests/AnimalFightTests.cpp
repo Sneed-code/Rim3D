@@ -374,6 +374,72 @@ TEST_CASE("Animal fights: riflemen shoot a manhunting wolf and the colony alarm 
     CHECK(fightOut(*sim, wolf));  // shot down
 }
 
+<<<<<<< ours
+=======
+TEST_CASE("Animal fights: an angry animal far off calls up the people near it, not the whole colony") {
+    // One colonist at a brood 180 m away kept a colony at its posts for hours, and its prisoners starved (soak, 384 seed 5 day 9).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs, 18, 7, 192);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity near = fightColonist(*sim, 60, 40, "Gun_AssaultRifle");
+    const Entity home = fightColonist(*sim, 170, 150, "Gun_AssaultRifle");
+    FIGHT_REQUIRE((wolf != kNoEntity && near != kNoEntity && home != kNoEntity));
+    entt::registry& reg = sim->things().registry();
+    for (const Entity pawn : {near, home}) {
+        (void)reg.get_or_emplace<Colonist>(pawn);
+        sim->jobs().addWorker(pawn, {});
+    }
+    fightSettle(*sim);
+    const bool enraged = sim->animals().enrage(wolf, AnimalTemper::Manhunter, near);
+    FIGHT_REQUIRE(enraged);
+    bool nearCalled = false;
+    bool homeCalled = false;
+    for (int i = 0; i < 900 && !fightOut(*sim, wolf); ++i) {
+        sim->step();
+        nearCalled = nearCalled || (reg.valid(near) && reg.all_of<Fighter>(near));
+        homeCalled = homeCalled || (reg.valid(home) && reg.all_of<Fighter>(home));
+    }
+    CHECK(nearCalled);
+    CHECK_FALSE(homeCalled);
+}
+
+TEST_CASE("Animal fights: with a raider about, an angry animal coming in and out of sight doesn't call the colony up again and again") {
+    // Only the animal in sight: stand down. Nobody in sight: called up for the raider. One dropped what it did 170 times in an
+    // hour (soak, 512 seed 54 day 6).
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs, 18, 7, 192);
+    const Entity wolf = fightSpawn(*sim, "TimberWolf", 20, 40);
+    const Entity watcher = fightColonist(*sim, 60, 40);  // sees the wolf, and isn't on the work list: never called up
+    const Entity home = fightColonist(*sim, 170, 150, "Gun_AssaultRifle");
+    const Entity raider = fightColonist(*sim, 1, 190);  // in a corner out of everybody's sight
+    FIGHT_REQUIRE((wolf != kNoEntity && watcher != kNoEntity && home != kNoEntity && raider != kNoEntity));
+    entt::registry& reg = sim->things().registry();
+    (void)reg.get_or_emplace<Colonist>(home);
+    sim->jobs().addWorker(home, {});
+    sim->submit(SetFactionCommand{raider, 2});
+    fightSettle(*sim);
+    const bool enraged = sim->animals().enrage(wolf, AnimalTemper::Manhunter, watcher);
+    FIGHT_REQUIRE(enraged);
+    int changes = 0;
+    bool called = false;
+    bool alarm = false;
+    for (int i = 0; i < 600; ++i) {
+        const bool shown = (i / 20) % 2 == 0;
+        reg.get<Position>(wolf).x = shown ? 35.5f : 1.5f;
+        reg.get<Position>(wolf).y = shown ? 40.5f : 189.5f;
+        reg.get<Position>(raider).x = 1.5f;
+        reg.get<Position>(raider).y = 190.5f;
+        sim->step();
+        alarm = alarm || sim->raids().state().alarm;
+        const bool now = reg.all_of<Fighter>(home) && reg.get<Fighter>(home).defending;
+        changes += now != called ? 1 : 0;
+        called = now;
+    }
+    CHECK(alarm);
+    CHECK(changes <= 1);
+}
+
+>>>>>>> theirs
 TEST_CASE("Animal fights: a manhunter with a wall in its way goes round it instead of standing there") {
     const auto defs = fightTestDefs();
     auto sim = fightSim(defs);

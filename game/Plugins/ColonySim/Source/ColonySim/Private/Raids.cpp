@@ -2117,6 +2117,26 @@ void RaidSystem::thinkAlarm() {
     if (!state_.alarm) {
         return;
     }
+<<<<<<< ours
+=======
+    // Guards of some old place who were roused stay about it: only the colonists near them are called up, not the colony. One
+    // colonist down inside a temple 180 m off, in the guards' sight, had 98 of 123 people stand on the line at home for a day
+    // while the sick lay untended (soak, 384 seed 7 day 1). Guards who follow somebody home are near the people there. The
+    // same goes for angry animals: one colonist at a brood 180 m off kept a colony of eight at its posts, and its two
+    // prisoners starved (384 seed 5 day 9).
+    // Seen or not: with a raid on the map and only a mad animal in sight this second, the colony was called up and let go
+    // again with every glimpse, 170 times in an hour (soak, 512 seed 54 day 6).
+    const std::vector<Entity>& danger = hostiles;
+    const bool strayOnly = !state_.manual && !danger.empty() &&
+                            std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
+    const auto farFrom = [&](Entity pawn) {
+        const Position& at = reg.get<Position>(pawn);
+        return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
+            const Position& p = reg.get<Position>(e);
+            return raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+        });
+    };
+>>>>>>> theirs
     for (const Entity pawn : ours) {
         if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
             continue;
