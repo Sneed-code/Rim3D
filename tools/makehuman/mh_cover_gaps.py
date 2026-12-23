@@ -5,6 +5,7 @@
 # through the cloth: on the ordinary bodies in any pose at all, on the big ones more than now and then.
 #   blender -b --python tools/makehuman/mh_cover_gaps.py -- <CreatorMale.npz>     (a build_check.py fit; changes its cover.png)
 import json
+import math
 import os
 import sys
 
@@ -16,9 +17,16 @@ from mh_build_poses import BODIES, cover_bits, seen, tri_normals  # noqa: E402
 ORDINARY = ("average", "petite")    # bodies as they were before the builds: nothing new may poke through on these
 WORTH = 3    # a piece of skin has to close a hole this many times as often as it would poke through
 
+ACROSS = 0.15    # of the skin map; the widest honest triangle is 0.062
+
+
+def at_seam(corners):
+    """Is this triangle (its corners on the skin map, 0 to 1) a sliver at a seam? On the map it lies across everything between."""
+    return float(np.ptp(np.asarray(corners), axis=0).max()) > ACROSS
+
 
 def is_gap(cloth, flesh, spot, way):
-    """Hidden skin with no cloth over it that can be seen from outside (as build_check.py counts it)."""
+    """Hidden skin with no cloth over it that can be seen from outside."""
     return cloth.ray_cast(spot - way * 0.035, way, 0.20)[0] is None and seen(spot, way, (cloth, flesh))
 
 
@@ -27,6 +35,24 @@ def pokes(cloth, cloth_normals, flesh, spot, way):
     hit = cloth.ray_cast(spot - way * 0.0007, -way, 0.02)
     return (hit[0] is not None and float(np.dot(cloth_normals[hit[2]], way)) > 0.5
             and cloth.ray_cast(spot + way * 0.0003, way, 0.02)[0] is None and seen(spot, way, (cloth, flesh)))
+
+
+def looks_inside(cloth, cloth_normals, drawn, drawn_normals, flesh, spot, way):
+    """Hidden skin through whose place one looks at the inside of the cloth or of the body. (Where the cloth or drawn skin lies
+    right behind it, or nothing but the world, as behind the genitals, there is no hole.)"""
+    side = way.orthogonal().normalized()
+    other = way.cross(side)
+    for out, turns in ((1.0, 1), (0.8, 6), (0.45, 8)):
+        for k in range(turns):
+            a = 2 * math.pi * k / turns
+            to = way * out + (side * math.cos(a) + other * math.sin(a)) * (1 - out * out) ** 0.5
+            if any(t.ray_cast(spot + way * 0.0015, to, 0.5)[0] is not None for t in (cloth, flesh)):
+                continue
+            behind = [(hit[3], float(np.dot(normals[hit[2]], to))) for t, normals in ((cloth, cloth_normals), (drawn, drawn_normals))
+                      for hit in [t.ray_cast(spot - to * 0.0005, -to, 0.6)] if hit[0] is not None]
+            if behind and min(behind)[1] < 0:
+                return True
+    return False
 
 
 def shown(fit, bits, bodies=BODIES):
@@ -68,9 +94,13 @@ def chosen(rows):
 
 
 def clear(bits, uv, which, bit):
-    """Takes `bit` out of the mask's texels inside these triangles (uv: triangles x 3 x 2), half a texel round them too."""
+    """Takes `bit` out of the mask's texels inside these triangles (uv: triangles x 3 x 2), half a texel round them too.
+    Slivers at a seam are left out, as they are when the mask is made: they lie across everything in between."""
     size = bits.shape[0]
-    for t in uv[which] * size - 0.5:
+    for corners in uv[which]:
+        if at_seam(corners):
+            continue
+        t = corners * size - 0.5
         lo = np.maximum(np.floor(t.min(axis=0)).astype(int), 0)
         hi = np.minimum(np.ceil(t.max(axis=0)).astype(int), size - 1)
         x, y = np.meshgrid(np.arange(lo[0], hi[0] + 1), np.arange(lo[1], hi[1] + 1))

@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from mh_build_poses import BODIES, Fit, cover_bits, crotch_hidden, seen, tri_normals  # noqa: E402
+from mh_cover_gaps import looks_inside  # noqa: E402
 SKIP = ("Pubic", "Genital", "Face_", "No")
 
 
@@ -100,13 +101,16 @@ def measure(path, report=None):
                 bit = f.meta["cover"].get(g)
                 hidden = (bits[near] >> bit) & 1 if bit is not None else np.zeros(len(near), dtype=np.uint32)
                 hidden = hidden | crotch_hidden(g, bits[near])
+                there = np.ones(len(tris), dtype=bool)
+                there[near[hidden != 0]] = False
+                drawn = BVHTree.FromPolygons(p.tolist(), tris[there].tolist(), all_triangles=True)
                 through = hole = 0.0
                 deepest = 0.0
                 for i, hid in zip(near, hidden):
                     q, m = Vector(mid[i]), Vector(n[i])
                     if hid:
                         hit = tree.ray_cast(q - m * 0.035, m, 0.20)
-                        if hit[0] is None and seen(q, m, (tree, flesh)):
+                        if hit[0] is None and looks_inside(tree, gn, drawn, n[there], flesh, q, m):
                             hole += area[i]
                         continue
                     hit = tree.ray_cast(q - m * 0.0007, -m, 0.02)   # cloth just under drawn skin, facing the same way

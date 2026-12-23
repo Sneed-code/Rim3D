@@ -7,4 +7,4 @@ On top of `claude/project-thread-mks6fz-empire`. No PR until the line is clear. 
 - **Never compiled or seen in Unreal.** On the PC look at: hugs and arguments, sitting by a fire, riding, aiming a rifle (hands must stay on it), and the log's `BODY tubes` lines.
 - **Overlaps:** PR 638 (arms against the own body, runs before this), 7n9xzd (the T-rex's held pawn is a ragdoll: `KeepThighsInLane` does the legs; it should slope to the gap between the lips, `leadOut` in Unclip.cpp).
 - **Next:** held weapons in the solve, limbs against furniture, tight hugs.
-- **Holds 3ior03 and x9nzvn too** (merged 12-23). Gaps in open coats and blouses on the biggest bodies closed by `tools/makehuman/mh_cover_gaps.py`, garments unchanged; runs inside garments-fit.
+- **Holds 3ior03 and x9nzvn too** (merged 12-23). Gaps in open coats and blouses on the biggest bodies closed by `tools/makehuman/mh_cover_gaps.py`, garments unchanged; runs inside garments-fit. Also fixed there: women's trousers cut strips of skin off a forearm, ribs and thighs (seam slivers, `at_seam`). Look on the PC: men's cargo trousers at the crotch when sitting (should read as shaded cloth).

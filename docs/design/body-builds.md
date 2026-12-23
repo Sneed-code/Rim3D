@@ -82,14 +82,21 @@ skin cut away under it came into view as a hole. `mh_cover_gaps.py` (last step o
 instead of changing any garment: every piece that comes into view on any body in any pose, unless it would poke through the cloth in any pose
 on the average or petite body, or on the big ones more than a third as often as it closes a hole. The mask stays one for all bodies.
 
-| Body (`build_check.py`) | Mean gap before / after, men | Women | Mean skin through cloth, men | Women |
+| Body (`build_check.py`) | Mean gap before / after, men | Women | Mean skin through cloth before / after, men | Women |
 |---|---|---|---|---|
-| average | 1.6 / 1.3 | 0.5 / 0.2 | 1.8 / 1.8 | 1.9 / 1.9 |
-| obese | 3.4 / 1.4 | 3.0 / 1.1 | 1.5 / 1.6 | 1.7 / 2.2 |
-| giant and obese | 8.0 / 2.8 | 5.6 / 1.6 | 2.2 / 2.4 | 1.2 / 1.6 |
+| Average | 1.5 / 1.2 | 0.4 / 0.1 | 1.8 / 1.8 | 1.9 / 2.0 |
+| Obese | 3.0 / 1.2 | 2.3 / 0.5 | 1.5 / 1.6 | 1.7 / 1.9 |
+| Giant and obese | 6.4 / 2.0 | 4.7 / 0.8 | 2.2 / 2.4 | 1.2 / 1.4 |
 
-Worst open coat, shirt or blouse on the giant and obese body: 77 cm2 before, 19 after (long cardigan, men), most of them 0 to 5. Left: up to 64 cm2 in trousers when they
-sit, run or crouch; that is mostly the crotch's own cut (cover bit 31), which stays because the body stands out past the trousers there.
+`build_check.py` counts a gap only where one looks at the inside of the cloth or of the body through it. Worst coat, shirt or tunic of
+the six watched on the giant and obese body: 61 cm2 before, 8 after. Left: trousers when men sit, run or crouch (cargo trousers up to
+54 cm2, women's up to 28). Behind nearly all of it lies the inside of the trousers, and the garment material is two-sided, so it
+draws as shaded cloth (seen in Blender, not yet in the game). Drawing the crotch's skin again (cover bit 31) was tried and made it worse: ragged
+edges, and the body stands out past the cloth there. A better crotch needs a better garment shape, not a mask.
+
+Seams: a sliver triangle whose corners lie on different islands of the skin map covers everything between them on the map. The
+woman's crotch cut strips of skin off a forearm, the ribs and the thighs with every pair of trousers that way. `at_seam` leaves such slivers
+out, both when the mask is made and when skin is given back.
 
 ## Suits of armour
 
