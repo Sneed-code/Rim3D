@@ -130,7 +130,7 @@ TEXT(R"HLSL(// Creases hold a little shade, more with age and dirt; then the nai
 float own1 = frac(Seed * 7.31);
 float own2 = frac(Seed * 13.73);
 c *= 1.0 + saturate(grime * (1.0 - nail) * (0.36 + 0.20 * palm + 0.25 * Age + 0.5 * Dirt)) * (float3(0.72, 0.52, 0.46) - 1.0);
-float3 bed = lerp(Skin * float3(1.0, 0.66 + 0.10 * own2, 0.68 + 0.08 * own2), Skin * 0.75 + float3(0.46, 0.25, 0.21) * 0.26, deep);
+float3 bed = lerp(Skin * float3(1.0, 0.66 + 0.10 * own2, 0.68 + 0.08 * own2), Skin * 0.75 + float3(0.46, 0.25, 0.21) * 0.20, deep);
 bed *= 1.0 - mottle * float3(0.03, 0.09, 0.08);
 bed = lerp(bed, float3(0.72, 0.63, 0.52) * (1.0 - 0.45 * deep), white * (0.45 + 0.30 * own1) * (1.0 - 0.2 * deep));
 c = lerp(c, bed, nail * 0.92);
@@ -144,11 +144,11 @@ float wet = 0.0;
   float3 at1 = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, float2(0.9204, 0.5170), 3).rgb;
   float3 lip = (at0 + at1) * 0.5 / max(LipAvg.rgb, 0.0001);
   float l = max(dot(lip, float3(0.3, 0.59, 0.11)), 0.0001);
-  lip = lerp(lip, float3(pow(l, 0.6), l, pow(l, 1.25)), 0.7) * Skin * float3(0.98, 0.76, 0.78) * (1.0 - mottle * float3(0.03, 0.08, 0.07));
-  float3 gum = lerp(lip * float3(0.72, 0.45, 0.45), float3(0.30, 0.095, 0.085), 0.45);
-  c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.84, 0.86), smoothstep(0.02, 0.35, body.a) * (1.0 - 0.6 * deep));
+  lip = lerp(lip, float3(pow(l, 0.6), l, pow(l, 1.25)), 0.7) * Skin * float3(0.94, 0.82, 0.83) * (1.0 - mottle * float3(0.03, 0.08, 0.07));
+  float3 gum = lerp(lip * float3(0.62, 0.50, 0.50), float3(0.20, 0.085, 0.080), 0.40);
+  c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.89, 0.90), smoothstep(0.02, 0.35, body.a) * (1.0 - 0.6 * deep));
   c = lerp(c, lip, smoothstep(0.45, 0.64, body.a));
-  c = lerp(c, gum, smoothstep(0.66, 0.92, body.a));
+  c = lerp(c, gum, smoothstep(0.74, 0.96, body.a));
   wet = smoothstep(0.50, 0.85, body.a);
 }
 
