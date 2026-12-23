@@ -21,7 +21,9 @@ A pawn, woman or man, with a layer on top. Body, age, weight, build, clothes, ge
 
 The ears grow out of the skull (`ears.py`, one rule for any head): where the cup meets the skull its inner skin turns down into a funnel, a low
 lip laid on the skull closes the front, and the skull's own skin under it is drawn away behind the canal (part of `Kin<Kin>Head`). Skull fur
-runs up to the lip and stops. `earclay.py` shows the ears of every head plain and close up: no skull may show inside. `fatclay.py` shows the
+runs up to the lip and stops. In the game's own mesh `build_parts.py` adds each ear's **foot**: a soft ring from the cup and the lip down on to
+the skull as the game draws it, in the coat's colours there, with some 850 short locks lying up over it, so no edge of ear or skull shows on
+the coarser body. The ears' backs and the tail carry the coat's own hairs (`KinHairs`) in `M_KinSolid`. `earclay.py` shows the ears of every head plain and close up: no skull may show inside. `fatclay.py` shows the
 heads on the fattest and most muscular bodies (`builds.py` first, with MakeHuman's data).
 
 **Motion:** the parts follow the body's own skeleton, so locks and tail jiggle and swing with the settings every pawn has; nothing is special to kin.
@@ -87,8 +89,10 @@ points), the rest reads the finished mesh.
 `shapes.py` (head, hands and feet on the body), `face.py` (face units), `parts.py` (ears, tail, locks), `coat.py` (masks) made the raw
 files; `foxload.py`, `foxn.py` (and `leon.py`, `dogn.py`) read each animal's own model; `eyes.py` is the eye rule; they are workshop scripts with paths of the cloud machine they ran on. `clay.py` puts plain heads next to the real animal, front, three-quarter and side: look there before drawing fur.
 `backclay.py` does the same from behind; `design.py` smooths the back of every kin's skull into the neck, and only the plain view from behind shows a ledge
-there. `body.py` and `furrend.py` draw full hair pictures;
-`gv.sh` and `gameview.py` draw the game's own cheaper fur without Unreal (same maths as `KinMaterials.h`: change both).
+there. **Pictures to show anyone come from `preview.sh` only**: the finished parts mesh on the game's own body and near outline. (12-23: the ears
+sneed approved were drawn hair by hair on the smooth shape, and the game's version had a hard seam that nobody had seen.) `body.py` and
+`furrend.py` draw hair by hair for shaping, and stamp their pictures so;
+`preview.sh` and `gameview.py` draw the game's own cheaper fur without Unreal (same maths as `KinMaterials.h`: change both).
 
 ## Sources
 

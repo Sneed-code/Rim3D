@@ -4,6 +4,9 @@ J=json.load(open(sys.argv[-1])); bpy.ops.wm.read_factory_settings(use_empty=True
 s.render.engine='CYCLES'; s.cycles.samples=J.get('spp',40); s.cycles.use_denoising=(J.get('dn',False) or __import__('os').environ.get('DN')=='1'); s.cycles.denoiser='OPENIMAGEDENOISE'; s.cycles.max_bounces=6; s.cycles.use_adaptive_sampling=True; s.cycles.adaptive_threshold=.06
 s.cycles_curves.shape='RIBBONS'; s.cycles_curves.subdivisions=2; s.render.use_persistent_data=True
 s.view_settings.view_transform='AgX'; s.view_settings.exposure=J.get('exp',0.0)
+# Hair by hair on the raw shapes: for shaping only. What anyone else is shown comes from preview.sh, the game's own mesh.
+s.render.use_stamp=True; s.render.use_stamp_note=True; s.render.stamp_note_text='SHAPING STUDY, NOT THE GAME: use preview.sh'
+for k_ in('date','time','render_time','frame','camera','scene','filename','memory','hostname','lens','marker','sequencer_strip','frame_range'): setattr(s.render,'use_stamp_'+k_,False)
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; nt=w.node_tree; bg=nt.nodes['Background']
 tc=nt.nodes.new('ShaderNodeTexCoord'); sepn=nt.nodes.new('ShaderNodeSeparateXYZ'); rp=nt.nodes.new('ShaderNodeValToRGB'); rp.color_ramp.elements[0].color=(.05,.06,.05,1); rp.color_ramp.elements[1].color=(.55,.66,.8,1); rp.color_ramp.elements[0].position=.35; rp.color_ramp.elements[1].position=.8
 mr=nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=-1; nt.links.new(tc.outputs['Generated'],sepn.inputs[0]); nt.links.new(sepn.outputs[2],mr.inputs[0]); nt.links.new(mr.outputs[0],rp.inputs[0]); nt.links.new(rp.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=J.get('sky',.55)

@@ -56,7 +56,7 @@ def lbs(P_,W_,names,p):
         if len(i) and n in p.R: out[i]+=W_[i,k_][:,None]*(P_[i]@p.R[n].T+p.T[n])
     return out
 norm=lambda W_:W_/np.maximum(W_.sum(1,keepdims=True),1e-6)
-Dk=list(D['body_keys']); jo=D['body_d'][Dk.index('Face_AK_jawOpen')].astype(float); jo[Z['Face_jawOpen_i']]+=Z['Face_jawOpen_d']; bw=norm(D['body_w'].astype(float)); bg=list(D['body_g']); orig=np.zeros(len(parts.data.vertices),int); parts.data.attributes['orig'].data.foreach_get('value',orig); KE={k_:v[orig]/100 for k_,v in KEYS.items()}; PW=norm(PW[orig].astype(float)); 
+jo=JO; bw=norm(D['body_w'].astype(float)); bwf=norm(W.astype(float)); bg=list(D['body_g']); orig=np.zeros(len(parts.data.vertices),int); parts.data.attributes['orig'].data.foreach_get('value',orig); KE={k_:v[orig]/100 for k_,v in KEYS.items()}; PW=norm(PW[orig].astype(float)); 
 kn=KDTree(len(P1)); [kn.insert(x,i) for i,x in enumerate(P1)]; kn.balance()
 def cloth(o_):
     c=np.array([v.co[:] for v in o_.data.vertices]); w_=np.zeros((len(c),bw.shape[1]))
@@ -67,15 +67,17 @@ O={n:bpy.data.objects[n] for n in('body','eyes','tank','trousers')}; CL=[cloth(O
 def put(o_,c): o_.data.vertices.foreach_set('co',c.astype('f4').ravel()); o_.data.update()
 rows=np.loadtxt(CSV,delimiter=','); s.cycles.samples=int(SP); w_=int(WI); s.render.resolution_x,s.render.resolution_y=w_,int(w_*1.0)
 AA=Vector(Z['c']); VV=dict(face=(-34,0,.80,AA+Vector((0,-.02,-.075))),front=(-8,2,.80,AA+Vector((0,-.02,-.075))),side=(-88,0,.80,AA+Vector((0,-.06,-.075))),bust=(-24,3,1.5,AA+Vector((.03,0,-.13))),bustl=(38,3,1.4,AA+Vector((.03,0,-.13))))
-y,p_,d,at=VV[VIEW]; y,p_=math.radians(y),math.radians(p_); q=Vector((math.sin(y)*math.cos(p_),-math.cos(y)*math.cos(p_),math.sin(p_))); cam.location=Vector(at)+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler(); s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=93; s.render.use_persistent_data=True
+EL=Z['ear'].astype(float); EA=Vector((EL.min(0)+EL.max(0))/2)-Vector((0,0,.012)); VV.update(earf=(12,8,.42,EA),ears=(72,8,.42,EA),earb=(150,14,.46,EA),head=(-24,3,.85,AA+Vector((0,.02,-.02))),back=(158,8,1.,AA+Vector((0,.05,-.02))))
+def look(v): y,p_,d,at=VV[v]; y,p_=math.radians(y),math.radians(p_); q=Vector((math.sin(y)*math.cos(p_),-math.cos(y)*math.cos(p_),math.sin(p_))); cam.location=Vector(at)+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler()
+s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=93; s.render.use_persistent_data=True
 for n in('tank','trousers'):   # woven cloth, not a flat colour
     nt=O[n].data.materials[0].node_tree; b=nt.nodes['Principled BSDF']; g_=no(nt,'ShaderNodeTexCoord'); a=no(nt,'ShaderNodeTexNoise'); a.inputs['Scale'].default_value=9; a.inputs['Detail'].default_value=8; w0=[no(nt,'ShaderNodeTexWave',bands_direction=x) for x in 'XZ']
     for x in w0: x.inputs['Scale'].default_value=170; x.inputs['Distortion'].default_value=.6; nt.links.new(g_.outputs['Generated'],x.inputs[0])
     nt.links.new(g_.outputs['Generated'],a.inputs[0]); c=b.inputs['Base Color'].default_value[:3]; h=math_(nt,'MULTIPLY',w0[0].outputs[1],w0[1].outputs[1]); q_=mix(nt,math_(nt,'ADD',math_(nt,'MULTIPLY',a.outputs[0],.9),math_(nt,'MULTIPLY',h,.25)),tuple(x*.45 for x in c),tuple(x*1.7 for x in c)); nt.links.new(q_,b.inputs['Base Color']); bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.0006; bu.inputs['Strength'].default_value=.6; nt.links.new(h,bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
 rows[:,5]*=.3
 for f_ in range(int(A0),min(int(A1),len(rows)),int(ST)):
-    L=rows[f_]; j=float(np.dot(L[:3],JAWS)); p=pose(L); put(O['body'],lbs(P+j*jo,bw,bg,p)); q_=KE['Basis']+j*(KE['Face_AK_jawOpen']-KE['Basis'])
+    L=rows[f_]; j=float(np.dot(L[:3],JAWS)); p=pose(L); put(O['body'],lbs(P+j*jo,bwf,bg,p)); q_=KE['Basis']+j*(KE['Face_AK_jawOpen']-KE['Basis'])
     for k_,w0 in zip(('Reach','Hang','Up','Side'),L[:4]): q_=q_+w0*(KE['KinTongue'+k_]-KE['Basis'])
     put(parts,lbs(q_,PW,VG,p)); put(O['eyes'],EY@p.R['head'].T+p.T['head'])
     for o_,c,w0 in CL: put(o_,lbs(c,w0,bg,p))
-    s.render.filepath=f'{DIR}/{VIEW}_{f_:03d}.jpg'; bpy.ops.render.render(write_still=True)
+    for v_ in VIEW.split(','): look(v_); s.render.filepath=f'{DIR}/{v_}_{f_:03d}.jpg'; bpy.ops.render.render(write_still=True)
