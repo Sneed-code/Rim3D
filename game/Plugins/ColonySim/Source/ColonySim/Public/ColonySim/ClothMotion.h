@@ -41,7 +41,7 @@ COLONY_API Motion makeMotion(const Rules& rules, const MotionShape& shape, int o
 COLONY_API Vec filmWind(const Hang& hang, float strength);
 
 // The weather's wind as UWindSubsystem has it, plus the cloth's own clock.
-struct Weather {
+struct WeatherNow {
     float dirX = 0.0f, dirY = 1.0f;
     float strength = 0.6f;
     float gustWave = 0.2417f;  // radians a metre
@@ -63,11 +63,11 @@ struct Piece {
     float seed = 0.0f;                  // tells cloths of one model apart
 };
 
-COLONY_API float gustAt(const Weather& weather, float x, float y);
+COLONY_API float gustAt(const WeatherNow& weather, float x, float y);
 // How hard the wind works on this piece now (the weather's strength, with the gust, its side and the water in it), 0 to about 4.
-COLONY_API float pushOn(const Rules& rules, const Piece& piece, const Weather& weather);
+COLONY_API float pushOn(const Rules& rules, const Piece& piece, const WeatherNow& weather);
 // Where the point (u, v) of the cloth is, from its place in the flat frame; the piece's own metres.
-COLONY_API Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const Weather& weather, float u, float v);
+COLONY_API Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const WeatherNow& weather, float u, float v);
 
 // The same for a piece at rest in still air.
 COLONY_API Vec restOf(const Rules& rules, const Motion& motion, const Piece& piece, float u, float v);
@@ -93,12 +93,12 @@ public:
     using Spread = std::function<void(int count, const std::function<void(int)>& work)>;
     void start(const Rules& rules, const Motion& motion, int slots);
     // `wants` nearest first; capsules are in the world. Pieces past the slots stay on the film.
-    void update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const Weather& weather, float seconds, int substeps, const Spread& spread = {});
+    void update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread = {});
     void clear();
     const std::vector<Slot>& slots() const { return slots_; }
 
 private:
-    void enter(Slot& slot, const Want& want, const Weather& weather);
+    void enter(Slot& slot, const Want& want, const WeatherNow& weather);
     const Rules* rules_ = nullptr;
     const Motion* motion_ = nullptr;
     std::vector<Slot> slots_;

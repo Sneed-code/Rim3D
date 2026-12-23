@@ -55,6 +55,10 @@ struct PieceFound {
 // Changes the parts as `rule` says. `detail` 0 finest; each step halves a fresh sheet's points.
 COLONY_API std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, std::vector<ModelPart>& parts, int detail);
 
+// A coarser version of the same model: its pieces take the finest one's sizes and turns, so they feel the same wind at the same moment
+// and nothing jumps when the version changes.
+COLONY_API void samePieces(const std::vector<PieceFound>& finest, const std::vector<PieceFound>& here, std::vector<ModelPart>& parts);
+
 // A model as it stands in the world.
 struct Standing {
     Vec at;
@@ -66,7 +70,7 @@ inline float pieceSeed(float width, float height) { return width * 79.1f + heigh
 // What the shader reads out of a point's numbers. Its `origin` is left at the model's; only live cloth needs the piece's own.
 COLONY_API Piece pieceOf(const ModelPoint& point, const Standing& model, float& ahead, bool& folded);
 // Where a dressed model's point is now, and its normal: what ClothShader.hlsl does. `near`: the live slot that has this piece.
-COLONY_API Vec drape(const Rules& rules, const Motion& motion, const Weather& weather, const Live::Slot* near, const Standing& model, const ModelPoint& point, Vec& normal);
+COLONY_API Vec drape(const Rules& rules, const Motion& motion, const WeatherNow& weather, const Live::Slot* near, const Standing& model, const ModelPoint& point, Vec& normal);
 
 // Small creases and crumples that repeat every `size` pixels each way: heights 0 to 1, for the material's close-up bumps.
 COLONY_API std::vector<float> creaseTile(int size, uint32_t seed);

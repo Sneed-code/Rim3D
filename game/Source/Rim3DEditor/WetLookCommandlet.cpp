@@ -30,6 +30,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include "ClothShared.h"
 #include "WetnessShared.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWetLook, Log, All);
@@ -400,6 +401,11 @@ namespace
 	{
 		UMaterialExpression* Node = UMaterialEditingLibrary::CreateMaterialExpression(Material, Class, X, Y);
 		Node->Desc = WetLookTag;
+		if (auto* Where = Cast<UMaterialExpressionWorldPosition>(Node); Where && Material->GetName().EndsWith(ClothShared::MaterialSuffix))
+		{
+			// Cloth moves (docs/design/cloth.md): its marks are laid where it hangs, or they would swim over it.
+			Where->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+		}
 		return Node;
 	}
 
@@ -902,6 +908,12 @@ UWetLookCommandlet::UWetLookCommandlet()
 	IsEditor = true;
 	IsServer = false;
 	LogToConsole = true;
+}
+
+bool UWetLookCommandlet::MakeWeather()
+{
+	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+	return WetLookCollection(Tools) != nullptr && WetLookCoverTexture() != nullptr;
 }
 
 int32 UWetLookCommandlet::Main(const FString& Params)

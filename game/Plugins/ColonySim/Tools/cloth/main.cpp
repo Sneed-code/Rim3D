@@ -4,12 +4,14 @@
 //   cloth --dress <model> <in> <out> [detail]
 //                                      a model's cloth as the game dresses it (assets/cloth_pieces.json); files as readModel has them
 //   cloth --crease <size> <out.bin>    the tile of small creases, floats
+//   cloth --shader <out.hlsl>          the text of the cloth materials' point node, for tools/cloth/check_shader.py
 //   cloth --scene <scene.json> <film.bin> <out>
 //                                      dressed models and worn cloth moving in the wind, for tools/cloth/film.py: the models as
 //                                      <out>.<n>, the points of their cloth and of what is worn, frame by frame, as <out>
 
 #include "ColonySim/ClothMotion.h"
 #include "ColonySim/ClothPiece.h"
+#include "ColonySim/ClothText.h"
 #include "ColonySim/ClothVec.h"
 
 #include <algorithm>
@@ -195,7 +197,7 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
     Live live;
     live.start(rules, motion, std::min(scene.value("live", 0), static_cast<int>(wants.size())));
     std::ofstream out(outFile, std::ios::binary);
-    Weather weather;
+    WeatherNow weather;
     const ToolJson& wind = scene["wind"];  // [seconds, strength, wet] in order
     const float turn = scene.value("windYaw", 0.0f);
     weather.dirX = std::cos(turn);
@@ -300,6 +302,17 @@ int main(int argc, char** argv) {
         const std::vector<float> tile = creaseTile(std::atoi(argv[2]), 5U);
         std::ofstream out(argv[3], std::ios::binary);
         out.write(reinterpret_cast<const char*>(tile.data()), static_cast<std::streamsize>(tile.size() * sizeof(float)));
+        return 0;
+    }
+    if (what == "--shader" && argc > 2) {
+        const auto file = [](const char* name) {
+            std::ifstream from(std::string(COLONY_DATA_DIR "/../game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/") + name, std::ios::binary);
+            std::ostringstream text;
+            text << from.rdbuf();
+            return text.str();
+        };
+        std::ofstream out(argv[2], std::ios::binary);
+        out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
         return 0;
     }
     if (what == "--scene" && argc > 4) {

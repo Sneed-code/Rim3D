@@ -191,9 +191,13 @@ PieceFrame pieceFit(const PieceRule& rule, const Hang& hang, int index, const st
     return out;
 }
 
+int pieceTurnOf(float yaw) {
+    const int turn = static_cast<int>(std::lround(yaw / (2.0f * kPiecePi) * static_cast<float>(kPieceTurns)));
+    return ((turn % kPieceTurns) + kPieceTurns) % kPieceTurns;
+}
+
 void pieceMark(ModelPoint& p, const PieceFrame& frame, float u, float v, float ahead, bool folded) {
-    int turn = static_cast<int>(std::lround(frame.yaw / (2.0f * kPiecePi) * static_cast<float>(kPieceTurns)));
-    turn = ((turn % kPieceTurns) + kPieceTurns) % kPieceTurns;
+    const int turn = pieceTurnOf(frame.yaw);
     p.cloth[0] = u;
     p.cloth[1] = v;
     p.cloth[2] = kPieceMark + static_cast<float>(frame.hang * kPieceTurns + turn);
@@ -624,6 +628,36 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
     return found;
 }
 
+void samePieces(const std::vector<PieceFound>& finest, const std::vector<PieceFound>& here, std::vector<ModelPart>& parts) {
+    std::vector<const PieceFound*> own(here.size(), nullptr);
+    for (size_t n = 0; n < here.size(); ++n) {
+        float best = 0.5f;  // metres its top may have moved
+        for (const PieceFound& fine : finest) {
+            const float far = distance(fine.top, here[n].top) + std::fabs(fine.width - here[n].width) + std::fabs(fine.height - here[n].height);
+            if (fine.hang == here[n].hang && far < best) {
+                best = far;
+                own[n] = &fine;
+            }
+        }
+    }
+    for (ModelPart& part : parts) {
+        for (ModelPoint& point : part.points) {
+            if (point.cloth[2] < kPieceMark - 0.5f) {
+                continue;
+            }
+            for (size_t n = 0; n < here.size(); ++n) {
+                if (own[n] && point.cloth[4] == here[n].width && point.cloth[5] == here[n].height) {
+                    const int code = own[n]->hang * kPieceTurns + pieceTurnOf(own[n]->yaw);
+                    point.cloth[2] = kPieceMark + static_cast<float>(code);
+                    point.cloth[4] = own[n]->width;
+                    point.cloth[5] = own[n]->height;
+                    break;
+                }
+            }
+        }
+    }
+}
+
 Piece pieceOf(const ModelPoint& point, const Standing& model, float& ahead, bool& folded) {
     Piece out;
     const int code = static_cast<int>(std::lround(point.cloth[2] - kPieceMark));
@@ -642,7 +676,7 @@ Piece pieceOf(const ModelPoint& point, const Standing& model, float& ahead, bool
     return out;
 }
 
-Vec drape(const Rules& rules, const Motion& motion, const Weather& weather, const Live::Slot* near, const Standing& model, const ModelPoint& point, Vec& normal) {
+Vec drape(const Rules& rules, const Motion& motion, const WeatherNow& weather, const Live::Slot* near, const Standing& model, const ModelPoint& point, Vec& normal) {
     const float mc = std::cos(model.yaw), ms = std::sin(model.yaw);
     const auto stand = [mc, ms](const Vec& p) { return Vec{p.x * mc - p.y * ms, p.x * ms + p.y * mc, p.z}; };
     normal = stand(point.normal);

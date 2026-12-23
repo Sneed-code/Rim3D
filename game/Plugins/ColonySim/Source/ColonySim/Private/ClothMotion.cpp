@@ -35,7 +35,7 @@ Vec motionSample(const Motion& m, int hang, int level, int frame, float u, float
 }
 
 // The wind across the piece (its own y) and along it, as a direction.
-void motionTurn(const Piece& piece, const Weather& weather, float& along, float& into) {
+void motionTurn(const Piece& piece, const WeatherNow& weather, float& along, float& into) {
     const float c = std::cos(piece.yaw), s = std::sin(piece.yaw);
     along = weather.dirX * c + weather.dirY * s;
     into = -weather.dirX * s + weather.dirY * c;
@@ -130,7 +130,7 @@ Motion makeMotion(const Rules& rules, const MotionShape& shape, int only) {
     return out;
 }
 
-float gustAt(const Weather& w, float x, float y) {
+float gustAt(const WeatherNow& w, float x, float y) {
     // As UWindSubsystem's WindGust and the plants' FolWindCode.
     const float along = (x * w.dirX + y * w.dirY) * w.gustWave;
     const float across = (-x * w.dirY + y * w.dirX) * w.gustWave * 0.37f;
@@ -138,7 +138,7 @@ float gustAt(const Weather& w, float x, float y) {
     return wave * wave * wave;
 }
 
-float pushOn(const Rules& rules, const Piece& piece, const Weather& weather) {
+float pushOn(const Rules& rules, const Piece& piece, const WeatherNow& weather) {
     const Hang& hang = rules.hangs[static_cast<size_t>(piece.hang)];
     const Fabric* fabric = rules.fabric(hang.fabric);
     float along = 0.0f, into = 0.0f;
@@ -148,7 +148,7 @@ float pushOn(const Rules& rules, const Piece& piece, const Weather& weather) {
     return weather.strength * piece.open * (1.0f + weather.gustShare * gustAt(weather, piece.pivot.x, piece.pivot.y)) * edge * heavy;
 }
 
-Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const Weather& weather, float u, float v) {
+Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const WeatherNow& weather, float u, float v) {
     const Hang& hang = rules.hangs[static_cast<size_t>(piece.hang)];
     const std::vector<float>& strong = motion.shape.strengths;
     const float push = pushOn(rules, piece, weather);
@@ -210,7 +210,7 @@ void Live::clear() {
     }
 }
 
-void Live::enter(Slot& slot, const Want& want, const Weather& weather) {
+void Live::enter(Slot& slot, const Want& want, const WeatherNow& weather) {
     const MotionShape& shape = motion_->shape;
     slot.key = want.key;
     slot.piece = want.piece;
@@ -231,7 +231,7 @@ void Live::enter(Slot& slot, const Want& want, const Weather& weather) {
     // From what the film shows now, moving as it moves.
     const size_t count = static_cast<size_t>(shape.cols) * static_cast<size_t>(shape.rows);
     std::vector<Vec> at(count), speed(count);
-    Weather soon = weather;
+    WeatherNow soon = weather;
     soon.clock += 0.05f;
     for (int j = 0; j < shape.rows; ++j) {
         for (int i = 0; i < shape.cols; ++i) {
@@ -250,7 +250,7 @@ void Live::enter(Slot& slot, const Want& want, const Weather& weather) {
     slot.off.assign(count, {});
 }
 
-void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const Weather& weather, float seconds, int substeps, const Spread& spread) {
+void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bodies, const WeatherNow& weather, float seconds, int substeps, const Spread& spread) {
     if (!rules_ || !motion_ || slots_.empty()) {
         return;
     }

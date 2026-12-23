@@ -9,9 +9,10 @@
 // materials, and by nothing else; Tests/ClothTests.cpp gives the same numbers in its own way and checks these.
 namespace colony::cloth {
 
-// Room in the live picture. Its first row says what is in the slots, two points each: place and share, then size.
+// Room in the live picture. Its first two rows say what is in the slots, a point each: place (cm) and share, then size. Under them
+// each slot has the motion's rows; the left half is now, the right half a frame ago (what moved, for the picture's own smoothing).
 constexpr int kLiveSlots = 24;
-constexpr int kLiveTop = 1;
+constexpr int kLiveTop = 2;
 
 inline std::string shaderNumber(float value) {
     char text[32];
@@ -52,6 +53,19 @@ inline std::string shaderTables(const Rules& rules) {
         }
     }
     return hangs + "\treturn float4(1.0f, 1.0f, 0.0f, 0.0f);\n}\n" + drops + "\treturn float2(0.0f, 0.0f);\n}\n";
+}
+
+// The whole text of the materials' point node: `shader` is ClothShader.hlsl, `body` ClothVertex.hlsl.
+inline std::string vertexCode(const Rules& rules, const MotionShape& shape, const std::string& shader, const std::string& body) {
+    const float wide = static_cast<float>((shape.frames + 1) * shape.cols), high = static_cast<float>(static_cast<int>(rules.hangs.size() * 4) * shape.rows);
+    std::string out = shaderDefines(shape);
+    out += "#undef CLOTH_PART\n#define CLOTH_PART 1\n" + shader + "\n#undef CLOTH_PART\n#define CLOTH_PART 2\n";
+    out += "struct FClothSums\n{\nTexture2D Film;\nSamplerState FilmSampler;\nTexture2D Near;\nint Back;\n";
+    out += "float3 ClothRow(float a, float b, float c) { return float3(a, b, c); }\n";
+    out += "float3 ClothFilm(float x, float y) { return Film.SampleLevel(FilmSampler, float2((x + 0.5f) / " + shaderNumber(wide) + ", (y + 0.5f) / " + shaderNumber(high) + "), 0.0f).xyz; }\n";
+    out += "float3 ClothNear(int x, int y) { return Near.Load(int3(x + Back, y, 0)).xyz; }\n";
+    out += shaderTables(rules) + shader + "\n};\n" + body;
+    return out;
 }
 
 }  // namespace colony::cloth

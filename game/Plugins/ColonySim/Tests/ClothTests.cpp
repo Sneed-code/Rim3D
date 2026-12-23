@@ -227,7 +227,7 @@ TEST_CASE("Cloth: a stronger wind takes it further, water holds it down, and not
     CHECK(storm > breeze + 0.3f);
     CHECK(soaked < breeze - 0.1f);
 
-    Weather weather;
+    WeatherNow weather;
     weather.strength = 2.0f;
     Piece piece;
     piece.hang = clothRules().hang("Banner");
@@ -316,7 +316,7 @@ TEST_CASE("Cloth: a near piece takes over from the film and gives it back with n
     want.piece.hang = clothRules().hang("Banner");
     want.piece.width = 1.0f;
     want.piece.height = 2.6f;
-    Weather weather;
+    WeatherNow weather;
     weather.strength = 0.9f;
     const auto shown = [&](const Live::Slot* slot) {
         std::vector<Vec> out;
@@ -408,7 +408,7 @@ TEST_CASE("Cloth: the material moves a point exactly as the plain sum does") {
     const Motion& motion = clothFilm();
     Live live;
     live.start(clothRules(), motion, 1);
-    Weather weather;
+    WeatherNow weather;
     weather.dirX = 0.6f;
     weather.dirY = 0.8f;
     weather.gustPhase = 1.7f;
