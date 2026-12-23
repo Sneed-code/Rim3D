@@ -708,7 +708,7 @@ void Sim::writeStarship(StarshipView& v) const {
         v.guns.push_back(std::move(out));
     }
     for (size_t i = 0; i < starship_->battery().partCount(); ++i) {
-        const ShipPart& p = starship_->battery().part(i);
+        const ShipHullPart& p = starship_->battery().part(i);
         v.parts.push_back(static_cast<float>(p.health / p.maxHealth));
     }
 }

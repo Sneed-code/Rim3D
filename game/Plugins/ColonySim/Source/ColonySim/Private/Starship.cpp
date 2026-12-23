@@ -326,13 +326,13 @@ float StarshipSystem::sight() const {
 }
 
 void StarshipSystem::partLost(size_t part) {
-    const ShipPart& lost = battery_.part(part);
+    const ShipHullPart& lost = battery_.part(part);
     announce(lost.gun ? "gun shot off" : isEngine(part) ? "engine shot off" : "mast shot off", static_cast<float>(part));
     if (!isEngine(part)) {
         return;
     }
     for (size_t gun = 0; gun < battery_.gunCount(); ++gun) {
-        const ShipPart& on = battery_.part(gun);
+        const ShipHullPart& on = battery_.part(gun);
         const double across = (on.at.x - lost.at.x) * (lost.mirror ? -1.0 : 1.0);
         const double along = on.at.y - lost.at.y;
         if (!on.broken() && across > lost.lo.x && across < lost.hi.x && along > lost.lo.y && along < lost.hi.y) {

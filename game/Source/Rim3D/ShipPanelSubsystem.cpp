@@ -744,7 +744,7 @@ void UShipPanelSubsystem::DrawParts(const colony::Sim& Colony, const colony::Sta
 		{
 			continue;
 		}
-		const colony::ShipPart& Part = Battery.part(Index);
+		const colony::ShipHullPart& Part = Battery.part(Index);
 		const TCHAR* const Side = Part.at.x > 0.5 ? TEXT("left") : Part.at.x < -0.5 ? TEXT("right") : TEXT("middle");
 		const TCHAR* const What = Part.gun ? TEXT("Gun") : Part.piece == "SS_Engine" ? TEXT("Engine") : TEXT("Sensor mast");
 		SpTextColored(Whole <= 0.0f ? SpBad : SpWarm, Whole <= 0.0f ? FString::Printf(TEXT("%s, %s: shot off"), What, Side)

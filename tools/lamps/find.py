@@ -288,7 +288,7 @@ def find(path, level=0.3, name=None):
     g = G.Glb(path)
     name = name or os.path.splitext(os.path.basename(path))[0]
     mats = g.json.get("materials", [])
-    cache, out, solid, plates, panes, done = {}, [], [], [], [], set()
+    cache, out, solid, plates, panes, glass, done = {}, [], [], [], [], [], set()
     for ni, world in g.worlds():
         node = g.json["nodes"][ni]
         if "mesh" not in node:
@@ -307,10 +307,18 @@ def find(path, level=0.3, name=None):
                 continue
             p = g.read(prim["attributes"]["POSITION"]).astype(float) @ world[:3, :3].T + world[:3, 3]
             if glow is None:
-                if m.get("alphaMode") != "BLEND" and "KHR_materials_transmission" not in m.get("extensions", {}):
+                if m.get("alphaMode") != "BLEND" and "KHR_materials_transmission" not in m.get("extensions", {}) and not re.search(RULES["panes"], m.get("name", "")):
                     solid.append(p)
                     plates.append((p, g.read(prim["indices"]).reshape(-1, 3).astype(np.int64) if "indices" in prim else np.arange(len(p)).reshape(-1, 3)))
                 else:
+                    if not again and re.search(RULES["lampPanes"], m.get("name", "")):
+                        idx = g.read(prim["indices"]).reshape(-1, 3).astype(np.int64)
+                        isl = islands(p, idx)
+                        order = np.argsort(isl, kind="stable")
+                        for mine in np.split(order, np.flatnonzero(np.diff(isl[order])) + 1):
+                            wide = np.ptp(p[idx[mine]].reshape(-1, 3), axis=0).max()
+                            if 0.06 < wide < 0.6:
+                                glass.append(dict(shape_of(p, idx[mine]), node=ni, prim=pi, slot=m.get("name"), part=node.get("name"), rgb=[1, 1, 1], faces=mine.tolist()))
                     panes.append(p)  # a lamp does not hang on its own cover glass
                 continue
             idx, on, light = lit(g, prim, glow, cache, level)
@@ -328,9 +336,25 @@ def find(path, level=0.3, name=None):
                 out.append(dict(s, node=ni, prim=pi, slot=m.get("name"), part=node.get("name"), rgb=[round(float(x), 3) for x in rgb],
                                 tone=tone[0] if tone else tone_of(rgb), action=action, why=why, faces=which[mine].tolist()))
     solid = np.concatenate(solid) if solid else np.zeros((0, 3))
+    # A lamp modelled with a bowl, a glowing bulb and round glass before it: the glass becomes the kit's lens, so that it knows day and night.
+    for q in glass:
+        e1, e2, e3 = q["size"]
+        if q["shape"] not in ("disc", "dome", "rect") or e1 / e2 > 1.12 or e3 > e1 * 0.4:
+            continue
+        for s in out:
+            back = np.array(s["at"]) - np.array(q["at"])
+            if s["action"] == "fit" and s["size"][0] < e1 * 0.5 and np.linalg.norm(back) < e1 and np.linalg.norm(back - np.dot(back, q["w"]) * np.array(q["w"])) < e1 * 0.1:
+                s["action"], s["why"] = "drop", "bulb behind the kit's glass"
+                if np.dot(back, q["w"]) > 0:
+                    q["u"], q["w"] = [-x for x in q["u"]], [-x for x in q["w"]]
+                out.append(dict(q, shape="disc", tone=s["tone"], action="fit", why="headlight", made=True))
+                break
     box = (solid.min(0), solid.max(0)) if len(solid) else None
     for s in out:
         if s["action"] != "fit":
+            continue
+        if s.get("made"):
+            s["mount"] = [-x for x in s["w"]]
             continue
         h = housing(s, solid)
         s["mount"] = None if h is None else h.tolist()

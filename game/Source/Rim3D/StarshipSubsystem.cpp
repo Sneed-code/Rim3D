@@ -59,7 +59,7 @@ namespace
 	{
 		for (int32 Index = 0; Index < static_cast<int32>(Battery.partCount()); ++Index)
 		{
-			const colony::ShipPart& Part = Battery.part(Index);
+			const colony::ShipHullPart& Part = Battery.part(Index);
 			const double Across = (At.x - Part.at.x) * (Part.mirror ? -1.0 : 1.0);
 			const double Along = At.y - Part.at.y;
 			if (Part.piece == PieceName && Across > Part.lo.x - 0.5 && Across < Part.hi.x + 0.5 && Along > Part.lo.y - 0.5 && Along < Part.hi.y + 0.5)
@@ -268,7 +268,7 @@ bool UStarshipSubsystem::Build(const USimSubsystem& Source)
 			Like.bTorn = true;
 			for (int32 Part = 0; Part < static_cast<int32>(Battery.partCount()); ++Part)
 			{
-				const colony::ShipPart& Of = Battery.part(Part);
+				const colony::ShipHullPart& Of = Battery.part(Part);
 				const FString Name = Of.gun ? FString(UTF8_TO_TCHAR(Battery.mount(Part).name.c_str()))
 					: FString(UTF8_TO_TCHAR(Of.piece.c_str())) + (Of.mirror ? TEXT("Starboard") : TEXT("Port"));
 				Like.Lost = Name == Gone ? Part : Like.Lost;
@@ -467,7 +467,7 @@ void UStarshipSubsystem::ThrowOff(int32 Part)
 		Copy->SetWorldTransform(Piece.Mesh->GetComponentTransform());
 		Copy->AttachToComponent(Root, FAttachmentTransformRules::KeepWorldTransform);
 	}
-	const colony::ShipPart& Of = Battery.part(Part);
+	const colony::ShipHullPart& Of = Battery.part(Part);
 	const FVector Half = FVector(Of.hi.x - Of.lo.x, Of.hi.y - Of.lo.y, Of.hi.z - Of.lo.z) * Of.size * 50.0;
 	FLoose& Off = Loose.AddDefaulted_GetRef();
 	Off.Root = Root;
