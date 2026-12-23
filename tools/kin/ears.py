@@ -4,7 +4,8 @@ import numpy as np
 from scipy.spatial import cKDTree
 # height, width, roundness, cup, where on the head (cm from between the eyes), lean, turn, back: per kin, woman then man
 KINDS={'panther':(dict(height=6.9,width=6.6,rnd=.8,seat=(5.4,4.4,4.6),lean=36,turn=30,back=6),dict(height=6.2,width=6.6,rnd=.8,seat=(6.2,4.6,3.7),lean=36,turn=30,back=6)),
-       'wolf':(dict(height=9.4,width=7.4,rnd=.20,cup=1.0,seat=(4.9,4.8,3.9),lean=20,turn=20,back=4),dict(height=9.8,width=8.0,rnd=.20,cup=1.0,seat=(5.6,5.0,3.5),lean=20,turn=20,back=4))}
+       'wolf':(dict(height=9.4,width=7.4,rnd=.20,cup=1.0,seat=(4.9,4.8,3.9),lean=20,turn=20,back=4),dict(height=9.8,width=8.0,rnd=.20,cup=1.0,seat=(5.6,5.0,3.5),lean=20,turn=20,back=4)),
+       'fox':(dict(height=11.8,width=7.7,rnd=.26,cup=1.0,seat=(4.7,4.8,4.4),lean=19,turn=16,back=3),dict(height=12.2,width=8.3,rnd=.26,cup=1.0,seat=(5.3,5.0,4.2),lean=19,turn=16,back=3))}
 LIP=.12; DEEP=2.3; SINK=1.6      # cm: the lip over the skull, how far the canal goes in, how far the cup's back wall goes under the skin
 _s=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
 _u=lambda q:q/np.maximum(np.linalg.norm(q,axis=-1,keepdims=True),1e-9)

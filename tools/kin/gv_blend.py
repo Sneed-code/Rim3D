@@ -58,8 +58,8 @@ for f in bm.faces:
         for v in f.verts:
             r=rt(v.index); d=kb.find(v.co*sc); 
             if r not in root or d[2]<root[r][0]: root[r]=(d[2],d[1])
-gone=[f for f in bm.faces if f.material_index in fur and under[root[rt(f.verts[0].index)][1]]]; bmesh.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(pm); bm.free(); print('locks under cloth',len(gone))
-E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); hs=no(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); hs.inputs[0].default_value=1; hs.inputs[7].default_value=(5,3.6,.6,1); nt.links.new(t.outputs[0],hs.inputs[6]); nt.links.new(hs.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.1
+gone=[f for f in bm.faces if f.material_index in fur and under[root[rt(f.verts[0].index)][1]] and root[rt(f.verts[0].index)][0]<.03]; bmesh.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(pm); bm.free(); print('locks under cloth',len(gone))
+E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); nt.links.new(t.outputs[1],b.inputs['Alpha']); nt.links.new(tex(nt,'gp/eye.png',False).outputs[0],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.1; b.inputs['Coat Weight'].default_value=.45; b.inputs['Coat Roughness'].default_value=.06; b.inputs['Roughness'].default_value=.5
 # parts
 def math_(nt,op,a,b_):
     n=no(nt,'ShaderNodeMath',operation=op)
@@ -73,10 +73,10 @@ def mix(nt,f,a,b_):
         if hasattr(x,'links'): nt.links.new(x,n.inputs[i])
         else: n.inputs[i].default_value=x if i==0 else (*x,1)
     return n.outputs[2]
-k3=lambda n:tuple(float(x) for x in K.get(n,K['spot'])); wolf=kin=='wolf'
+k3=lambda n:tuple(float(x) for x in K.get(n,K['spot'])); wolf=kin!='panther'
 def coat(nt,tone):
     a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); s_=no(nt,'ShaderNodeSeparateColor'); nt.links.new(a.outputs[0],s_.inputs[0]); r,g_,bl=s_.outputs; q=mix(nt,bl,k3('base'),k3('pale')); q=mix(nt,g_,q,k3('warm' if wolf else 'fill')); 
-    sp=math_(nt,'GREATER_THAN',r,tone if wolf else .5); q=mix(nt,sp,q,k3('spot')); return mix(nt,a.outputs[1],q,k3('mark'))
+    sp=math_(nt,'GREATER_THAN',r,tone if wolf else .5); q=mix(nt,sp,q,k3('spot')); q=mix(nt,a.outputs[1],q,k3('mark')); lo=math_(nt,'MINIMUM',math_(nt,'MINIMUM',r,bl),math_(nt,'MINIMUM',g_,a.outputs[1])); return mix(nt,math_(nt,'GREATER_THAN',lo,.8),q,k3('tip'))
 wu=lambda nt:(lambda q,s_:(nt.links.new(q.outputs[0],s_.inputs[0]),s_)[1])(no(nt,'ShaderNodeUVMap',uv_map='What'),no(nt,'ShaderNodeSeparateXYZ'))
 for m in parts.data.materials:
     m.use_nodes=True; nt=m.node_tree; b=nt.nodes['Principled BSDF']; w=wu(nt); kind=math_(nt,'MODULO',math_(nt,'ADD',w.outputs[0],.5),10.)

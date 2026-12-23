@@ -18,10 +18,15 @@ for i in(0,1):
 t,hi,tu=h[...,0],h[...,1],h[...,2]; dn=d0/np.maximum(np.linalg.norm(d0,axis=-1,keepdims=True),1e-3)
 M=samp(C,u+dn[...,0]*(t-.5)*.004,v+dn[...,1]*(t-.5)*.004)
 import body; K=body.COATS[coat]; col=lambda n:np.array(K.get(n,K['spot']),'f4'); ss=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1)); mix=lambda a,b,w:a+(b-a)*w[...,None]
-c=np.ones((S,S,3),'f4')*col('base'); g=K['pattern']=='wolf'
+c=np.ones((S,S,3),'f4')*col('base'); g=kin!='panther'
 c=mix(c,col('pale'),M[...,2]); c=mix(c,col('warm') if g else col('fill'),M[...,1]*(1 if g else .75)*(K['pattern']!='none')); sp=ss(t-.12,t+.12,M[...,0])*.85 if g else ss(.3,.7,M[...,0]); c=mix(c,col('spot'),sp if K['pattern']!='none' else sp*0); c=mix(c,col('mark'),M[...,3] if not g else M[...,3]*.5)
 c*=(.36+1.05*hi)[...,None]*(.80+.40*t)[...,None]*(.72+.56*tu)[...,None]; bare=ss(.30,.70,own[...,2]+(t-.5)*.4)
 a=own[...,3]; sk=np.array(K['skin'],'f4')*1.3; bc=mix(mix(np.zeros((S,S,3),'f4')+.002,col('nose'),np.clip(a*2,0,1)),sk,np.clip(a*2-1,0,1)); c=mix(c,bc,bare)
 lin=lambda x:np.where(x<.0031308,x*12.92,1.055*np.clip(x,1e-9,None)**(1/2.4)-.055)
 Image.fromarray((np.clip(lin(c),0,1)*255).astype('u1')).save('gp/col.png',compress_level=1); Image.fromarray((np.clip((hi*.7+tu*.3)*(1-bare),0,1)*255).astype('u1')).save('gp/hei.png',compress_level=1); np.savez('gp/k.npz',**{k:np.array(x) for k,x in K.items() if k!='pattern'})
 Image.fromarray((bare*255).astype('u1')).save('gp/bare.png',compress_level=1)
+
+# the eye sheet: MhKinEyeCode's maths on the eyeballs' own picture (no bending through the cornea)
+import eyes; n=1536; U,V_=np.meshgrid((np.arange(n)+.5)/n,(np.arange(n)+.5)/n); L=U<.5; dx=(U-np.where(L,.293,.707))/(.111*1.95); dy=(V_-np.where(L,.713,.297))/(.111*1.95); le=np.where(L,.10,-.10)
+q=np.stack([dx*np.cos(le)+dy*np.sin(le),dx*np.sin(le)-dy*np.cos(le)],-1); r=np.hypot(dx,dy); i,o=body.IRIS[coat]; e=eyes.iris(q,i,o,eyes.EYES[kin]['pupil']); w=ss(1.,1.6,r)[...,None]; w=np.array([.02,.013,.009])*(1-w)+np.array([.13,.075,.055])*w; m=ss(1.02,.985,r)[...,None]
+Image.fromarray((np.clip(lin(w*(1-m)+e*m),0,1)*255).astype('u1')).save('gp/eye.png',compress_level=1); K['tip']=body.FOXTIP.get(tuple(K['base']),K['pale']); np.savez('gp/k.npz',**{k:np.array(x) for k,x in K.items() if k!='pattern'})

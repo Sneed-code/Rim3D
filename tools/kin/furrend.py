@@ -9,9 +9,10 @@ tc=nt.nodes.new('ShaderNodeTexCoord'); sepn=nt.nodes.new('ShaderNodeSeparateXYZ'
 mr=nt.nodes.new('ShaderNodeMapRange'); mr.inputs[1].default_value=-1; nt.links.new(tc.outputs['Generated'],sepn.inputs[0]); nt.links.new(sepn.outputs[2],mr.inputs[0]); nt.links.new(mr.outputs[0],rp.inputs[0]); nt.links.new(rp.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=J.get('sky',.55)
 s.render.film_transparent=False
 def area(p,t,size,e,col):
-    l=bpy.data.lights.new('a','AREA'); l.energy=e; l.size=size; l.color=col; o=bpy.data.objects.new('a',l); o.location=p; o.rotation_euler=(Vector(p)-Vector(t)).to_track_quat('Z','Y').to_euler(); s.collection.objects.link(o)
+    l=bpy.data.lights.new('a','AREA'); l.energy=e; l.size=size; l.shape='DISK'; l.color=col; o=bpy.data.objects.new('a',l); o.location=p; o.rotation_euler=(Vector(p)-Vector(t)).to_track_quat('Z','Y').to_euler(); s.collection.objects.link(o)
 A=J['at']; lk=J.get('light',1)
-area((A[0]-1.1,A[1]-1.5,A[2]+1.0),A,.8,55*lk,(1,.95,.88)); area((A[0]+1.4,A[1]+.7,A[2]+.8),A,.9,34*lk,(.85,.92,1)); area((A[0]+1.3,A[1]-1.4,A[2]+.1),A,1.6,12*lk,(.8,.88,1)); area((A[0]-1.2,A[1]+1.0,A[2]+.5),A,.8,16*lk,(1,.9,.8))
+area((A[0]-1.1,A[1]-1.5,A[2]+1.0),A,.34,55*lk,(1,.95,.88)); area((A[0]+1.4,A[1]+.7,A[2]+.8),A,.9,34*lk,(.85,.92,1)); area((A[0]+1.3,A[1]-1.4,A[2]+.1),A,.42,12*lk,(.8,.88,1)); area((A[0]-1.2,A[1]+1.0,A[2]+.5),A,.8,16*lk,(1,.9,.8))
+if J.get('catch'): area((A[0]-.45,A[1]-1.5,A[2]+J['catch']),A,.11,13*lk,(1,.97,.92))
 if J.get('hdri'):
     e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(__import__('os').path.abspath(J['hdri'])); mp=nt.nodes.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value[2]=math.radians(J.get('hrot',0)); nt.links.new(tc.outputs['Generated'],mp.inputs[0]); nt.links.new(mp.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],bg.inputs[0]); bg.inputs[1].default_value=J.get('hs',1.)
 if J.get('ground'):
@@ -27,7 +28,10 @@ def attr(nt,name): a=nt.nodes.new('ShaderNodeAttribute'); a.attribute_name=name;
 for n,q in J['meshes'].items():
     v=Z[n+'_v']; f=Z[n+'_f']; me=bpy.data.meshes.new(n); me.from_pydata(v.tolist(),[],[list(map(int,x)) for x in f]); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool))
     o=bpy.data.objects.new(n,me); s.collection.objects.link(o); m=bpy.data.materials.new(n); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; nt=m.node_tree
+    if q.get('glass'):      # the wet dome of an eye: mirrors by the angle it is seen at, clear otherwise
+        nt=m.node_tree; nt.nodes.clear(); o_=nt.nodes.new('ShaderNodeOutputMaterial'); mx=nt.nodes.new('ShaderNodeMixShader'); fr=nt.nodes.new('ShaderNodeFresnel'); fr.inputs[0].default_value=1.33; tr_=nt.nodes.new('ShaderNodeBsdfTransparent'); gl=nt.nodes.new('ShaderNodeBsdfGlossy'); gl.inputs['Roughness'].default_value=.03; gl.inputs['Color'].default_value=(.22,.22,.22,1); cl_=nt.nodes.new('ShaderNodeMath'); cl_.operation='MINIMUM'; cl_.inputs[1].default_value=.10; nt.links.new(fr.outputs[0],cl_.inputs[0]); nt.links.new(cl_.outputs[0],mx.inputs[0]); nt.links.new(tr_.outputs[0],mx.inputs[1]); nt.links.new(gl.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],o_.inputs[0]); me.materials.append(m); continue
     b.inputs['Roughness'].default_value=q.get('rough',.5); b.inputs['Base Color'].default_value=(*q.get('col',(.1,.1,.1)),1)
+    if 'spec' in q: b.inputs['Specular IOR Level'].default_value=q['spec']
     if 'coat' in q: b.inputs['Coat Weight'].default_value=q['coat']; b.inputs['Coat Roughness'].default_value=.03
     if 'sss' in q: b.inputs['Subsurface Weight'].default_value=q['sss']; b.inputs['Subsurface Scale'].default_value=.004
     if n+'_c' in Z: me.attributes.new('c','FLOAT_COLOR','POINT').data.foreach_set('color',np.c_[Z[n+'_c'],np.ones(len(v))].astype('f4').ravel()); nt.links.new(attr(nt,'c').outputs['Color'],b.inputs['Base Color'])
@@ -41,7 +45,9 @@ for n,q in J['meshes'].items():
         md=o.modifiers.new('s','SUBSURF'); md.levels=md.render_levels=2; md=o.modifiers.new('t','SOLIDIFY'); md.thickness=q.get('thick',.001); md.offset=1
     if q.get('sub'): md=o.modifiers.new('s','SUBSURF'); md.levels=md.render_levels=q['sub']
     if q.get('bump'):
-        no=nt.nodes.new('ShaderNodeTexVoronoi'); no.inputs['Scale'].default_value=q['bump']; tx=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tx.outputs['Object'],no.inputs['Vector']); bu=nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=q.get('bs',.35); bu.inputs['Distance'].default_value=.0006; nt.links.new(no.outputs['Distance'],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
+        no=nt.nodes.new('ShaderNodeTexVoronoi'); no.inputs['Scale'].default_value=q['bump']; tx=nt.nodes.new('ShaderNodeTexCoord'); nt.links.new(tx.outputs['Object'],no.inputs['Vector']); bu=nt.nodes.new('ShaderNodeBump'); bu.inputs['Strength'].default_value=q.get('bs',.35); bu.inputs['Distance'].default_value=.0006
+        if n+'_b' in Z: me.attributes.new('bs','FLOAT','POINT').data.foreach_set('value',(Z[n+'_b']*q.get('bs',.35)).astype('f4')); nt.links.new(attr(nt,'bs').outputs['Fac'],bu.inputs['Strength'])
+        nt.links.new(no.outputs['Distance'],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
     me.materials.append(m)
 for n,q in J.get('hair',{}).items():
     P=Z[n+'_p']; k,np_,_=P.shape; hc=bpy.data.hair_curves.new(n); hc.add_curves([np_]*k); hc.attributes['position'].data.foreach_set('vector',P.reshape(-1,3).astype('f4').ravel())

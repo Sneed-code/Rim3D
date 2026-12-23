@@ -68,5 +68,9 @@
 
   { "defName": "WolfKinBody", "parent": "RaceGeneBase", "label": "wolf-kin body", "category": "Cosmetic",
     "description": "A wolf's head, ears, paws and brush on a human build, with fur all over, thickest on the cheeks, neck and tail.",
-    "visual": { "kin": "Wolf" } }
+    "visual": { "kin": "Wolf" } },
+
+  { "defName": "FoxKinBody", "parent": "RaceGeneBase", "label": "fox-kin body", "category": "Cosmetic",
+    "description": "A fox's narrow head, tall ears, dark paws and thick white-tipped tail on a human build, with short fur all over.",
+    "visual": { "kin": "Fox" } }
 ]

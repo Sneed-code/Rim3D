@@ -1,4 +1,4 @@
-# Animal kin: panther-kin and wolf-kin
+# Animal kin: panther-kin, wolf-kin and fox-kin
 
 sneed, 2026-12-23: "wolf-kin, panther-kin"; "furry all over"; women "very short fur (like a fine texture)" and a shorter muzzle in an
 anime style, men may have a heavier, more animal head; "furries would have underlying different skin tones"; "same bones different
@@ -11,9 +11,9 @@ A pawn, woman or man, with a layer on top. Body, age, weight, build, clothes, ge
 
 | Part | How it stays with the pawn |
 |---|---|
-| Head | A shape of the body mesh (`KinPantherHead`, `KinWolfHead`): the pawn's own head points moved onto a real leopard's or dog's head. Skeleton, eyes and jaw unchanged |
+| Head | A shape of the body mesh (`KinPantherHead`, `KinWolfHead`, `KinFoxHead`): the pawn's own head points moved onto a real leopard's, dog's or fox's head. Skeleton, eyes and jaw unchanged |
 | Face | The same 52 face units people use, worked out again for the animal head (`Kin<Kin>_<unit>`), so talking, blinking and every expression play |
-| Trunk and limbs | A shape per kin (`KinPantherBody`, `KinWolfBody`): deep chest, shoulders rising into the neck, wrists and ankles as strong as the paws. Clothes follow it and the neck (`mh_kin.add_worn` in the garments step) |
+| Trunk and limbs | A shape per kin (`KinPantherBody`, `KinWolfBody`, `KinFoxBody`): deep chest, shoulders rising into the neck, wrists and ankles as strong as the paws. Clothes follow it and the neck (`mh_kin.add_worn` in the garments step) |
 | Hands, feet | Shapes (`KinHands`, `KinFeet`): thicker fingers with pads that still grip; broad paws. Claws are parts |
 | Coat | In the pawn's skin material (`KinMaterials.h`), short fur lying along the real coat's direction. Costs one test on everybody else |
 | Ears, teeth, tongue, claws, whiskers, tail, longer locks | One mesh per kin and body on the body's skeleton (`tools/kin/build_parts.py`). Every piece knows the spot of skin it grows on and takes that skin's weights and its move under every slider and face unit |
@@ -37,13 +37,27 @@ the outline of ears and tail are left.
 ## Settings
 
 `KinArt.h` lists the kins, sliders and colours once; the character screens, the saved look (`kin=Panther;kinBase=...`) and
-`KinRandomLook` read it. Coats: panther-kin black, leopard, snow leopard, cougar; wolf-kin grey, black, white, red.
+`KinRandomLook` read it. Coats: panther-kin black, leopard, snow leopard, cougar; wolf-kin grey, black, white, red; fox-kin red, silver, arctic, sand (its tail ends in a colour of its own, `kinTip`).
+
+## Eyes
+
+One rule for every kin (`eyes.py`, and the same maths in `MhKinEyeCode`, MakeHumanArtCommandlet.cpp: change both). sneed, 2026-12-23:
+"are the eyes realistic i cant tell?" - they were flat discs.
+
+- The iris fills the eye (`IrisSize` 1.95 of a person's); what little white shows is brown round it.
+- Fibres run from the pupil to the rim in three sizes, one colour next to the pupil (`kinEyesInner`) turning into another (`kinEyes`), with a
+  pale ruff between, dark gaps, a dark edge at the pupil and a wide dark rim.
+- The pupil is each animal's own, from its row in `Kins`: round for big cats and wolves, an upright slit with pointed ends for a fox. It opens in the
+  dark; a fox's opens sideways.
+- The iris lies under a clear wet dome that mirrors the lamp or the sun; the bare edge of the lids is near black and moist (alpha under .25 in
+  `T_Kin<Kin>Fur`).
+- A kin always uses our own eye material, also with "MetaHuman eyes" ticked: MetaHuman's has no slit pupil and a person's small iris.
 
 ## Another kin
 
 1. A free, real animal head (never AI-made). Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
    the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
-2. A row in `Kins` in `KinArt.h` and its coats in `PawnKin.cpp`.
+2. A row in `Kins` in `KinArt.h` (with its pupil) and its coats in `PawnKin.cpp`.
 3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `kin-art`.
 
 **Another game:** the layer needs a body mesh with a known skin sheet and face units; what has to be fitted again is `mh_kin.py` (body
@@ -59,3 +73,5 @@ files; they are workshop scripts with paths of the cloud machine they ran on. `c
 
 - Leopard: Fab Standard licence. Shapes made from it are for the game, **never in this public repo**.
 - Dog head for the wolf: "Police Dog" by Chenchanchong, CC BY 4.0 (credit needed).
+- Fox: "FOX - Realistic 3D Model (demo)" by WildMesh 3D, **CC BY-NC 4.0: private use only**. Before the game (or another one with fox-kin) is sold or
+  shared, fit the head to another real fox: `foxn.py` prepares the model, the marked points are in `kinfit.py`; the rest is made from them.

@@ -270,25 +270,30 @@ def assemble(body, kin, coat, name, share):
         f = at - low
         return [[(f"tail_{a + 1:02d}", 1 - b), (f"tail_{a + 2:02d}", b)] for a, b in zip(low, f)]
 
-    def tail_colour(t, wolf):
-        # Rings and a dark tip on a panther, a dark ridge and tip on a wolf.
+    def tail_colour(t):
+        # Rings and a dark tip on a panther, dark hairs and tip on a wolf, a darker band and then the tip's own colour on a fox
+        # (all four masks full: KinMaterials.h's tip()).
         t = np.asarray(t)
+        if name == "fox":
+            end = (t > 0.80).astype(float)
+            dark = 0.10 + 0.25 * np.exp(-((t - 0.72) / 0.07) ** 2) + 0.12 * np.exp(-((t - 0.12) / 0.05) ** 2)
+            return np.c_[np.maximum(dark, end), end, end, end]
         ring = np.clip((np.sin(t * 2 * np.pi * 9.5) - 0.1) * 5, 0, 1) * np.clip((t - 0.12) * 8, 0, 1)
         tip = np.clip((t - 0.93) * 25, 0, 1)
-        return np.c_[np.full(len(t), 0.25), np.zeros(len(t)), np.zeros(len(t)), tip] if wolf else np.c_[np.maximum(ring, tip), np.zeros(len(t)), np.zeros(len(t)), np.zeros(len(t))]
+        return np.c_[np.full(len(t), 0.25), np.zeros(len(t)), np.zeros(len(t)), tip] if brush else np.c_[np.maximum(ring, tip), np.zeros(len(t)), np.zeros(len(t)), np.zeros(len(t))]
 
-    wolf = name == "wolf"
+    brush = name != "panther"    # long hair, not a cat's short fur
     seat, one = point(joints[:1])
     t = kin["tail_t"].astype(np.float64)
-    out.add(kin["tail"], kin["tail_f"], 0, seat, one, np.c_[t, t], kin["lock_uv"][:1] * 0, "coat", t, tail_colour(t, wolf), bones=tail_weights(t), place="tail", cell=coarse * 1.5)
+    out.add(kin["tail"], kin["tail_f"], 0, seat, one, np.c_[t, t], kin["lock_uv"][:1] * 0, "coat", t, tail_colour(t), bones=tail_weights(t), place="tail", cell=coarse * 1.5)
     lines = kin["tail_lock"].astype(np.float64)
-    order = rng.permutation(len(lines))[:max(1, int(len(lines) * (0.5 if not wolf else 0.62) * share))]
+    order = rng.permutation(len(lines))[:max(1, int(len(lines) * (0.5 if not brush else 0.62) * share))]
     corners = kin["tail_lock_tri"][order]
     middle = np.stack([np.interp(np.minimum(t[corners].mean(1) * float(kin["tail_len"]), ends[-1]), ends, joints[:, a]) for a in range(3)], 1)
     face_up = unit(lines[order][:, 0] - middle)
     tl = t[corners].mean(1)
-    p, faces, uv, along, up = cards(lines[order], face_up, WIDTH * (1.6 if wolf else 0.95) * rng.uniform(0.8, 1.3, len(order)) * min(share ** -0.6, 4.0), share)
-    out.add(p, faces, 1, seat, one, uv, kin["lock_uv"][:1] * 0, "lock", along, np.repeat(tail_colour(tl, wolf), 8, 0), up,
+    p, faces, uv, along, up = cards(lines[order], face_up, WIDTH * (1.6 if brush else 0.95) * rng.uniform(0.8, 1.3, len(order)) * min(share ** -0.6, 4.0), share)
+    out.add(p, faces, 1, seat, one, uv, kin["lock_uv"][:1] * 0, "lock", along, np.repeat(tail_colour(tl + (rng.normal(0, 0.03, len(tl)) if name == "fox" else 0)), 8, 0), up,
             bones=[w for w in tail_weights(tl) for _ in range(8)], place="tail")
     # Ears: each goes as one with the skin under it.
     ear = kin["ear"].astype(np.float64)
@@ -437,7 +442,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     source, raw, folder = args[:3]
     base = os.path.splitext(os.path.basename(source))[0]
-    kins = args[3:] or [k for k in ("panther", "wolf") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
+    kins = args[3:] or [k for k in ("panther", "wolf", "fox") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
     if not kins:
         raise SystemExit(f"kin: no kin_*_{base}.npz in {raw} (docs/design/kin.md)")
     os.makedirs(folder, exist_ok=True)

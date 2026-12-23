@@ -589,18 +589,18 @@
     },
     {
       "name": "kin-parts",
-      "what": "Make the panther-kin's and wolf-kin's ears, teeth, claws, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
+      "what": "Make the panther-kin's, wolf-kin's and fox-kin's ears, teeth, claws, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
       "inputs": ["tools/kin/build_parts.py"],
       "after": ["creator-bodies"],
       "raw": ["assets/raw/kin"],
       "needs": ["blender"],
-      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx"],
+      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx", "game/Saved/Kin/KinParts_fox_CreatorFemale.fbx", "game/Saved/Kin/KinParts_fox_CreatorMale.fbx"],
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/raw/kin", "game/Saved/Kin"]},
               {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
     },
     {
       "name": "kin-art",
-      "what": "Bring the panther-kin's and wolf-kin's coats, parts and fur materials into the game (docs/design/kin.md)",
+      "what": "Bring the panther-kin's, wolf-kin's and fox-kin's coats, parts and fur materials into the game (docs/design/kin.md)",
       "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
       "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/kin", "game/Saved/Kin"],

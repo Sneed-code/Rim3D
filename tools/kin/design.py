@@ -5,6 +5,9 @@ STY={ # how far each region goes from the pawn's own head (0) to the leopard's (
 if KIN=='wolf': STY={
  'CreatorFemale':dict(muz=.97,corner=.76,brow=.88,jaw=.9,eye=1.28,emv=(.45,.38,.05),tilt=-13,nose=1.0,chin=.95,wide=.12,low=3.1,wideskull=.45,short=.6,cheek=1.0,nape=2.3,neck=.20,stern=.2,mz=(.98,.98,.94),occ=.28,pad=.7,arch=.6),
  'CreatorMale':dict(muz=1.0,corner=.95,brow=1.0,jaw=1.0,eye=1.22,emv=(.5,.35,.0),tilt=-13,nose=1.15,chin=1.0,wide=.25,low=3.5,wideskull=.7,short=.4,cheek=1.4,nape=2.9,neck=.32,stern=.8,mz=(1.12,1.18,1.18),occ=.38,pad=.9,arch=.9)}
+if KIN=='fox': STY={
+ 'CreatorFemale':dict(muz=.95,corner=.76,brow=.88,jaw=.9,eye=1.34,emv=(.45,.30,.05),tilt=-15,nose=.86,chin=.95,wide=.14,low=2.6,wideskull=.35,short=.9,cheek=1.05,nape=2.2,neck=.16,stern=.1,mz=(.92,.92,.88),occ=.28,pad=.35,arch=.5),
+ 'CreatorMale':dict(muz=1.0,corner=.95,brow=1.0,jaw=1.0,eye=1.26,emv=(.5,.28,.0),tilt=-15,nose=1.0,chin=1.0,wide=.25,low=2.8,wideskull=.6,short=.7,cheek=1.35,nape=2.7,neck=.28,stern=.6,mz=(1.0,1.02,1.04),occ=.38,pad=.5,arch=.8)}
 def fill(X,t,sel,A,order=2):
     "smooth skin over a patch, held by what lies round it"
     n=len(X); L,_=lap(n,t); M=(L.T@L if order==2 else -L).tocsr(); i=np.where(sel)[0]; o=np.where(~sel)[0]
@@ -91,6 +94,9 @@ def design(sex,**over):
     Y=style(Y); ye0=ye; ye=style(ye); cp=style(cp[None])[0]; G_['corner']=cp
     for sg in(1,-1):   # the eyeball stays a ball
         k=ye0[:,0]*sg>0; ye[k]=ye0[k]+(style(ye0[k].mean(0)[None])[0]-ye0[k].mean(0))
+    # the back of the skull runs into the neck in one curve, without a ledge
+    wb=(near&~inside&~ear)*ss(5.5,9.,y)*ss(-15,-9,z)*ss(9.,5.,z)*ss(8.5,6.,ax); W_=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A
+    for _ in range(12): Y=Y+.6*wb[:,None]*(W_@Y-Y)
     nz,lipz=style([[0,ny,nz],[0,ny,lipz]])[:,2]
     return dict(vis=np.load('vis_'+sex+'.npy'),Xfull=X,D=D,c=c,F=F,T=T,V=V,Y=Y,near=near,m=m,E=E,ec=ec,ins=inside,ye=ye,A=A,er=er,nz=nz,ny=ny,lipz=lipz,S=S,ear=ear,mv=mv,style=style,**G_)
 if __name__=='__main__':

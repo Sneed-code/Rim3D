@@ -19,11 +19,15 @@ struct FKinKind
 	const TCHAR* File;   // in the art files' names
 	const TCHAR* Label;
 	bool bGuardHairs;    // the coat's first mask is how many hairs end dark (a wolf), not drawn spots (a cat)
+	float PupilHeight;   // half of it, in parts of the iris
+	float PupilWidth;    // by day; the same as the height is round, narrower a slit (a fox)
+	float PupilNight;    // its width in the dark
 };
 inline constexpr FKinKind Kins[] = {
-	{TEXT(""), TEXT(""), TEXT("Human"), false},
-	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false},
-	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true},
+	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f},
+	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false, 0.34f, 0.32f, 0.62f},
+	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f},
+	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f},
 };
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
 
@@ -42,12 +46,14 @@ struct FKinLook
 	float Tufts = 1.0f;        // how uneven the coat is
 	FLinearColor Base = FLinearColor(0.68f, 0.52f, 0.32f);
 	FLinearColor Spot = FLinearColor(0.13f, 0.11f, 0.09f);
-	FLinearColor Fill = FLinearColor(0.56f, 0.40f, 0.23f);  // inside a cat's rosettes, a wolf's warm patches
+	FLinearColor Fill = FLinearColor(0.56f, 0.40f, 0.23f);  // inside a cat's rosettes, a wolf's or fox's lighter patches
 	FLinearColor Light = FLinearColor(0.83f, 0.78f, 0.71f);
 	FLinearColor Mark = FLinearColor(0.13f, 0.11f, 0.09f);
 	FLinearColor Skin = FLinearColor(0.35f, 0.26f, 0.22f);  // the kin's own skin, wherever it is bare
 	FLinearColor Nose = FLinearColor(0.58f, 0.38f, 0.35f);
-	FLinearColor Eyes = FLinearColor(0.80f, 0.70f, 0.20f);
+	FLinearColor Eyes = FLinearColor(0.80f, 0.70f, 0.20f);       // the iris towards its rim
+	FLinearColor EyesInner = FLinearColor(0.71f, 0.58f, 0.24f);  // and next to the pupil
+	FLinearColor Tip = FLinearColor(0.88f, 0.85f, 0.79f);        // the end of a fox's tail
 
 	bool operator==(const FKinLook&) const = default;
 };
@@ -84,6 +90,8 @@ inline constexpr FKinColour KinColours[] = {
 	{TEXT("kinSkin"), TEXT("Bare skin"), TEXT("KinSkin"), &FKinLook::Skin},
 	{TEXT("kinNose"), TEXT("Nose"), TEXT("KinNose"), &FKinLook::Nose},
 	{TEXT("kinEyes"), TEXT("Eyes"), TEXT("KinEyes"), &FKinLook::Eyes},
+	{TEXT("kinEyesInner"), TEXT("Eyes next to the pupil"), TEXT("KinEyesInner"), &FKinLook::EyesInner},
+	{TEXT("kinTip"), TEXT("Tail tip (fox)"), TEXT("KinTip"), &FKinLook::Tip},
 };
 
 /** The natural colourings of a kin, by number (wraps round), and what they are called. */

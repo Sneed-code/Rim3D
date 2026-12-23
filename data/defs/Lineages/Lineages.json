@@ -86,5 +86,12 @@
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
     "genes": ["WolfKinBody"],
     "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
+  },
+  {
+    "defName": "FoxKin", "source": "sneed", "label": "fox-kin",
+    "description": "Furred people with a fox's head, black stockings and a white-tipped tail, in red, silver, white or sand.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["FoxKinBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
   }
 ]

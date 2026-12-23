@@ -29,10 +29,10 @@ def moved(G,J,mix,part='body'):
     return np.einsum('nij,nj->ni',J,d)
 def teeth(G):
     """The leopard's own teeth, gums and tongue, moved with the muzzle; lower ones ride the pawn's jaw."""
-    if KIN=='wolf':
-        F=G['Xfull']; Y=G['Y']; vis=G['vis']; V=G['V']; k=np.where(G['near']&(vis>.2)&(V[:,1]<3.5)&(V[:,2]<-2.5)&(V[:,2]>-10)&(G['er']>1.8)&(np.abs(V[:,0])<4.5))[0][::3]; f=tps(F[k],Y[k],.05); Z=np.load('wolfteeth.npz'); from PIL import Image; im=np.asarray(Image.open('dog_Image_0.png').convert('RGB'))/255.; out=[]
+    if KIN!='panther':
+        F=G['Xfull']; Y=G['Y']; vis=G['vis']; V=G['V']; k=np.where(G['near']&(vis>.2)&(V[:,1]<3.5)&(V[:,2]<-2.5)&(V[:,2]>-10)&(G['er']>1.8)&(np.abs(V[:,0])<4.5))[0][::3]; f=tps(F[k],Y[k],.05); Z=np.load(KIN+'teeth.npz'); from PIL import Image; im=np.asarray(Image.open('dog_Image_0.png').convert('RGB'))/255.; out=[]
         for i in range(3):
-            uv=Z['uv%d'%i]; c=im[np.clip(((1-uv[:,1]%1)*1023).astype(int),0,1023),np.clip((uv[:,0]%1*1023).astype(int),0,1023)]**2.2; low=Z['low%d'%i].mean()>.5
+            uv=Z['uv%d'%i] if KIN=='wolf' else np.zeros((1,2)); c=Z['c%d'%i] if KIN=='fox' else im[np.clip(((1-uv[:,1]%1)*1023).astype(int),0,1023),np.clip((uv[:,0]%1*1023).astype(int),0,1023)]**2.2; low=Z['low%d'%i].mean()>.5
             out.append(dict(p=f(Z['p%d'%i])*[.86,1,1]+[0,.35,.12 if not low else .10],f=Z['t%d'%i],low=low,kind=('tooth','tooth','tongue')[i],c=c))
         return out
     import sys; sys.argv=['x','-11']; ns={}; exec(open('leon.py').read().split("if __name__")[0],ns); p=ns['p']*100; t=ns['t']; tl=ns['tl']
@@ -50,7 +50,7 @@ def jawmove(G,J,mix):
     a=T0[low]; b=a+d[low]; ca,cb=a.mean(0),b.mean(0); U,s,Vt=np.linalg.svd((a-ca).T@(b-cb)); R=(U@np.diag([1,1,np.linalg.det(U@Vt)])@Vt).T
     return lambda q:(q-ca)@R.T+cb
 
-REST=dict(eyeBlinkLeft=.09,eyeBlinkRight=.09,eyeSquintLeft=.15,eyeSquintRight=.15) if KIN=='wolf' else {}   # a wolf's lids at rest: narrower than the pawn's
+REST=dict(eyeBlinkLeft=.09,eyeBlinkRight=.09,eyeSquintLeft=.15,eyeSquintRight=.15) if KIN=='wolf' else dict(eyeBlinkLeft=.05,eyeBlinkRight=.05,eyeSquintLeft=.12,eyeSquintRight=.12) if KIN=='fox' else {}   # a wolf's lids at rest: narrower than the pawn's
 def settle(G):
     "the resting face, and what is left of each unit from there"
     if REST: G['Y']=G['Y']+moved(G,carry(G),REST)

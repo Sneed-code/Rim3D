@@ -15,7 +15,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
-KINS = ("panther", "wolf")
+KINS = ("panther", "wolf", "fox")
 NEAR = 4e-4  # metres: a point further from its partner than this is another point
 
 

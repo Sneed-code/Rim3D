@@ -1458,7 +1458,8 @@ namespace
 			}
 			const TArray<FSkeletalMaterial>& AssetSlots = Mesh->GetSkeletalMeshAsset()->GetMaterials();
 			UMaterialInterface* EyeOwn = AssetSlots.IsValidIndex(i) ? AssetSlots[i].MaterialInterface.Get() : nullptr;
-			UMaterialInterface* EyeWanted = P.bMhEyes && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
+			// A kin's eye is always our own material: MetaHuman's has no slit pupil and a person's small iris.
+			UMaterialInterface* EyeWanted = P.bMhEyes && !bKin && CreatorMhEye.IsValid() ? CreatorMhEye.Get() : EyeOwn;
 			UMaterialInstanceDynamic* Dynamic = Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(i));
 			if (!Dynamic || (EyeWanted && Dynamic->Parent != EyeWanted))
 			{
@@ -1481,6 +1482,16 @@ namespace
 			{
 				Dynamic->SetVectorParameterValue(TEXT("IrisColour"), Linear(EyeColour));
 				Dynamic->SetScalarParameterValue(TEXT("IrisAmount"), bKin ? 1.0f : P.bOwnIris ? FMath::Clamp(P.IrisStrength, 0.0f, 1.0f) : 0.0f);
+				// An animal's iris fills the eye; its cornea is wide and shallow over it (docs/design/kin.md, Eyes).
+				const FKinKind& Animal = Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)];
+				const float KinInner[3] = {P.Kin.EyesInner.R, P.Kin.EyesInner.G, P.Kin.EyesInner.B};
+				Dynamic->SetScalarParameterValue(TEXT("KinEye"), bKin ? 1.0f : 0.0f);
+				Dynamic->SetScalarParameterValue(TEXT("IrisSize"), bKin ? 1.95f : 1.0f);
+				Dynamic->SetScalarParameterValue(TEXT("EyeDepth"), bKin ? 0.25f : 0.6f);
+				Dynamic->SetScalarParameterValue(TEXT("EyeBulge"), bKin ? 0.2f : 0.35f);
+				Dynamic->SetScalarParameterValue(TEXT("KinEyeLean"), bKin ? 0.10f : 0.0f);
+				Dynamic->SetVectorParameterValue(TEXT("KinEyesInner"), Linear(KinInner));
+				Dynamic->SetVectorParameterValue(TEXT("KinPupil"), FLinearColor(Animal.PupilHeight, Animal.PupilWidth, Animal.PupilNight));
 			}
 		}
 		// Beast-Strain parts (cat ears, claws, the furred tail) only on that kind; the fur in the hair's colour, shaded.

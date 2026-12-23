@@ -32,6 +32,7 @@ namespace KinMaterials
 		"    c = lerp(c, spot, s * amount.x);\n"
 		"    return lerp(c, mark, m.a * lerp(1.0, 0.5, guard) * amount.z);\n"
 		"  }\n"
+		"  float tip(float4 m) { return smoothstep(0.6, 0.95, min(min(m.r, m.b), min(m.g, m.a))); }\n"
 		"} K;\n");
 
 	inline UMaterialExpressionScalarParameter* Setting(UMaterial* Material, const TCHAR* Name, float Default, int32 X, int32 Y)

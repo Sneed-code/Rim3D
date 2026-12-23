@@ -135,7 +135,7 @@ namespace
 			"float kind = fmod(What.x + 0.5, 10.0); float3 c;\n"
 			"float4 m = float4(Vert, Dark);\n"
 			"float n = H.n(Rest * 3.0) * 0.6 + H.n(Rest * 9.0) * 0.4;\n"
-			"float3 coat = K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark) * lerp(0.55, 0.95, n);\n"
+			"float3 coat = lerp(K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark), Tip, K.tip(m)) * lerp(0.55, 0.95, n);\n"
 			"if (kind < 1.0) c = coat;\n"
 			"else if (kind < 2.0) c = lerp(coat, (Skin * 1.5 + float3(0.03, 0.012, 0.01)) * lerp(0.75, 1.1, n), smoothstep(0.3, 0.7, What.y)) * lerp(1.0, 0.015, pow(saturate(What.y - 1.0), 1.5));\n"
 			"else if (kind < 3.0) c = lerp(float3(0.075, 0.058, 0.046), float3(0.022, 0.018, 0.016), smoothstep(0.1, 0.8, What.y)) * lerp(0.7, 1.2, n);\n"
@@ -146,7 +146,7 @@ namespace
 				{TEXT("Guard"), KinMaterials::Setting(Material, TEXT("KinGuardHairs"), 0.0f, -1400, 300)}, {TEXT("Amount"), KinMaterials::Tone(Material, TEXT("KinAmount"), -1400, 350)},
 				{TEXT("Base"), KinMaterials::Tone(Material, TEXT("KinBase"), -1400, 400)}, {TEXT("Spot"), KinMaterials::Tone(Material, TEXT("KinSpot"), -1400, 450)},
 				{TEXT("Fill"), KinMaterials::Tone(Material, TEXT("KinFill"), -1400, 500)}, {TEXT("Light"), KinMaterials::Tone(Material, TEXT("KinLight"), -1400, 550)},
-				{TEXT("Mark"), KinMaterials::Tone(Material, TEXT("KinMark"), -1400, 600)}, {TEXT("Skin"), KinMaterials::Tone(Material, TEXT("KinSkin"), -1400, 650)}}), MP_BaseColor);
+				{TEXT("Mark"), KinMaterials::Tone(Material, TEXT("KinMark"), -1400, 600)}, {TEXT("Tip"), KinMaterials::Tone(Material, TEXT("KinTip"), -1400, 625)}, {TEXT("Skin"), KinMaterials::Tone(Material, TEXT("KinSkin"), -1400, 650)}}), MP_BaseColor);
 		Connect(Custom(Material, TEXT("KinSolidRough"), TEXT(
 			"float kind = fmod(What.x + 0.5, 10.0); return kind < 1.0 ? 0.65 : kind < 2.0 ? 0.55 : kind < 3.0 ? 0.32 : kind < 4.0 ? 0.20 : 0.45;"),
 			CMOT_Float1, -500, 300, {{TEXT("What"), What}}), MP_Roughness);
@@ -176,7 +176,7 @@ namespace
 		Strand->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Strands);
 		auto* Colour = Custom(Material, TEXT("KinLockColour"), FString(KinMaterials::CoatCode) + TEXT(
 			"float kind = fmod(What.x + 0.5, 10.0); float own = frac(Hair.g + frac(dot(Root, float2(127.1, 311.7))));\n"
-			"float3 c = K.colour(float4(Vert, Dark), own, Guard, Amount, Base, Spot, Fill, Light, Mark);\n"
+			"float3 c = lerp(K.colour(float4(Vert, Dark), own, Guard, Amount, Base, Spot, Fill, Light, Mark), Tip, K.tip(float4(Vert, Dark)));\n"
 			"c = kind >= 6.0 ? Light : c;\n"
 			"c *= (0.62 + 0.45 * What.y) * (0.76 + 0.42 * Hair.g);\n"
 			"return c * lerp(1.0, 0.55, saturate(Wet));"),
@@ -184,7 +184,7 @@ namespace
 				{TEXT("Guard"), KinMaterials::Setting(Material, TEXT("KinGuardHairs"), 0.0f, -1400, 300)}, {TEXT("Amount"), KinMaterials::Tone(Material, TEXT("KinAmount"), -1400, 350)},
 				{TEXT("Base"), KinMaterials::Tone(Material, TEXT("KinBase"), -1400, 400)}, {TEXT("Spot"), KinMaterials::Tone(Material, TEXT("KinSpot"), -1400, 450)},
 				{TEXT("Fill"), KinMaterials::Tone(Material, TEXT("KinFill"), -1400, 500)}, {TEXT("Light"), KinMaterials::Tone(Material, TEXT("KinLight"), -1400, 550)},
-				{TEXT("Mark"), KinMaterials::Tone(Material, TEXT("KinMark"), -1400, 600)}});
+				{TEXT("Mark"), KinMaterials::Tone(Material, TEXT("KinMark"), -1400, 600)}, {TEXT("Tip"), KinMaterials::Tone(Material, TEXT("KinTip"), -1400, 625)}});
 		Connect(Colour, MP_BaseColor);
 		Connect(Custom(Material, TEXT("KinLockRough"), TEXT("return lerp(0.62, 0.40, saturate(Wet));"), CMOT_Float1, -500, 300, {{TEXT("Wet"), Wet}}), MP_Roughness);
 		// Both sides of a strip are lit as the coat it stands on: its corners carry the skin's own normal.

@@ -93,9 +93,9 @@ TEST_CASE("genes: harpies are women only, whoever asks") {
     CHECK(looks.lineage == "Harpy");
 }
 
-TEST_CASE("genes: panther-kin and wolf-kin are women and men, and say which animal to draw") {
+TEST_CASE("genes: panther-kin, wolf-kin and fox-kin are women and men, and say which animal to draw") {
     const auto defs = genesTestDefs();
-    for (const auto& [lineage, animal] : {std::pair{"PantherKin", "Panther"}, std::pair{"WolfKin", "Wolf"}}) {
+    for (const auto& [lineage, animal] : {std::pair{"PantherKin", "Panther"}, std::pair{"WolfKin", "Wolf"}, std::pair{"FoxKin", "Fox"}}) {
         const Def* gene = lineageGeneWith(*defs, *defs->find("Lineages", lineage), "visual.kin");
         CHECK(gene != nullptr);
         CHECK((gene != nullptr && gene->text("visual.kin") == animal));
@@ -111,7 +111,7 @@ TEST_CASE("genes: panther-kin and wolf-kin are women and men, and say which anim
 
 TEST_CASE("genes: every lineage's genes exist, the baseline only learns faster, and the effects add up") {
     const auto defs = genesTestDefs();
-    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin"}) {
+    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin", "FoxKin"}) {
         PawnGenes genes;
         std::string error;
         CHECK_MESSAGE(makeGenes(*defs, lineage, genes, error), lineage << ": " << error);
