@@ -439,10 +439,10 @@ std::vector<Touch> findTouches(const std::vector<Body>& lead, const std::vector<
                 const bool held = holding(f);
                 size_t end = f;
                 while (end < frames && holding(end) == held) {
-                    const bool near = held || std::any_of(all.begin(), all.end(), [&](const FitSpotAt& s) {
+                    const bool atIt = held || std::any_of(all.begin(), all.end(), [&](const FitSpotAt& s) {
                         return allowed(s, end) && fitSpotAway(me[end], hand, other[end], s) < (s.spot == Spot::Hand ? kFitNearHand : kFitNear);
                     });
-                    if (!near) {
+                    if (!atIt) {
                         break;
                     }
                     ++end;

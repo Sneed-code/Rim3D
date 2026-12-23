@@ -177,7 +177,7 @@ TEST_CASE("Pair fit: a hand kept near someone's shoulder is found to lie on it")
             // Its right hand, straight ahead of its right shoulder, is over the other's left one: 8 cm off.
             V3 at;
             V3 out;
-            REQUIRE(spotOn(b, Spot::Shoulder, 0, at, out));
+            CHECK(spotOn(b, Spot::Shoulder, 0, at, out));
             a.wrist[1] = add(at, V3{-9.0, 0.0, 8.0});
             a.knuckle[1] = add(at, V3{0.0, 0.0, 8.0});
         }
