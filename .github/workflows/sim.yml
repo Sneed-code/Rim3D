@@ -248,7 +248,9 @@ jobs:
       - name: Check sound sources
         run: python3 tools/sound_assets.py --check
       - name: Importer tests
-        run: python3 -m unittest discover -s tools/tests -v
+        run: |
+          python3 -m pip install --quiet numpy
+          python3 -m unittest discover -s tools/tests -v
 
   # The one summary check. Skipped jobs (no C++ change) count as fine; failed or cancelled ones do not.
   ci-ok:
