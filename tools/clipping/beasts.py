@@ -18,7 +18,7 @@ def seated(b,s,n,f,hip,feet,ahead,up):
 _r={}
 GAP,LIPS=(0.,1.8,float(os.environ.get('GAPZ',-.42))),.42  # the T-rex's lips, in its head bone's axes: across, along the snout, up
 def ride(k,clip,secs=2.,rows=None):
-    d=json.load(open(MODELS+'/seat.json'))['horse_art'][0]; r=d['rider']; a=Model(MODELS+'/AkhalTekeCoat.glb',('Hair','Eye','Tongue')); s=solid(k); s.reset(); b=who(k); j=a.names.index(r['bone']); R0,X0=a.rest; V=lambda v:np.array([v[1],-v[0],v[2]],float)
+    d=json.load(open(MODELS+'/seat.json'))['horse_art'][0]; r=d['rider']; a=Model(MODELS+'/AkhalTekeCoat.glb',('Eye','Tongue')); s=solid(k); s.reset(); b=who(k); j=a.names.index(r['bone']); R0,X0=a.rest; V=lambda v:np.array([v[1],-v[0],v[2]],float)
     body=a.solid; B=[];A=[];W=[];keep=[]
     for i in range(int(secs*FPS)):
         H=a.at(clip,i/FPS%a.seconds(clip)); R,X=Solid.back(H); M=R[j]@R0[j].T; to=lambda v:X[j]+M@(V(v)-X0[j]); sid=lambda q:np.array(r['footM'])*[1,q,1]

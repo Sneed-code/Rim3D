@@ -1007,6 +1007,32 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         }
         now = best;
     }
+    // An arm that was led round somebody closes on them again: turned at the elbow towards where the hand was, until it
+    // touches, so that a hug ends with the hand on a back and not in the air beyond it.
+    for (size_t l = 0; l < limbs.size() && !others.empty() && !(tuning.gripped > 0.0); ++l) {
+        const size_t end = static_cast<size_t>(first[l + 1]) - 1;
+        if (!turnsEnd(l) || end < static_cast<size_t>(first[l]) + 2 || length(sub(now[end], at[end])) < 0.04 * tuning.unit) {
+            continue;
+        }
+        carryAll();
+        look(false);
+        const double least = std::max(worstOf[l].depth, 0.0) + 1e-3 * tuning.unit;
+        const V3 was = now[end];
+        const V3 from = normal(sub(was, now[end - 1]));
+        const V3 to = normal(sub(at[end], now[end - 1]));
+        const auto turned = [&](double part) {
+            const V3 mid = add(mul(from, 1.0 - part), mul(to, part));
+            return dot(mid, mid) > 0.01 ? add(now[end - 1], mul(normal(mid), bone[end])) : was;
+        };
+        double part = 0.0;
+        for (double by = 0.5; by > 0.05; by *= 0.5) {
+            now[end] = turned(part + by);
+            carryAll();
+            look(false);
+            part += worstOf[l].depth <= least ? by : 0.0;
+        }
+        now[end] = part > 0.0 ? turned(part) : was;
+    }
     // Kept from jumping: no joint moves off its animation faster than `speed`, nor further than its limb allows.
     for (size_t l = 0; l < limbs.size(); ++l) {
         const std::vector<int>& b = limbs[l].bones;

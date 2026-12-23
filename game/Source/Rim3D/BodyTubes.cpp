@@ -26,9 +26,14 @@ namespace
 	/** Points of skin looked at per body: plenty for a shape, and quick. */
 	constexpr uint32 BodyTubesMostPoints = 16000;
 
-	bool BodyTubesIsSoft(const FString& Slot)
+	/** Not part of the shape. An animal's mane and fur are: they lie thick on it and a rider's arm goes over them. */
+	bool BodyTubesIsSoft(const FString& Slot, bool bPerson)
 	{
-		for (const TCHAR* Word : {TEXT("hair"), TEXT("lash"), TEXT("brow"), TEXT("eye"), TEXT("teeth"), TEXT("tongue"), TEXT("pubic"), TEXT("fur"), TEXT("mane")})
+		if (bPerson && (Slot.Contains(TEXT("hair")) || Slot.Contains(TEXT("fur"))))
+		{
+			return true;
+		}
+		for (const TCHAR* Word : {TEXT("lash"), TEXT("brow"), TEXT("eye"), TEXT("teeth"), TEXT("tongue"), TEXT("pubic")})
 		{
 			if (Slot.Contains(Word))
 			{
@@ -141,7 +146,7 @@ namespace
 		const TArray<FSkeletalMaterial>& Slots = Mesh.GetMaterials();
 		for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
 		{
-			if (Slots.IsValidIndex(Section.MaterialIndex) && BodyTubesIsSoft(Slots[Section.MaterialIndex].MaterialSlotName.ToString().ToLower()))
+			if (Slots.IsValidIndex(Section.MaterialIndex) && BodyTubesIsSoft(Slots[Section.MaterialIndex].MaterialSlotName.ToString().ToLower(), bPerson))
 			{
 				continue;
 			}
