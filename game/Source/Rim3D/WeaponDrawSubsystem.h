@@ -364,6 +364,7 @@ private:
 		/** Every shot seen from it (a pump or bolt is worked after each), and its reload as drawn (WeaponDrawReload.cpp). */
 		int32 ShotsSeen = 0;
 		FReloadDraw Reload;
+		FVector ReloadGripAt = FVector::ZeroVector;
 		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
 		float BowUp = 0.0f;
 		float BowPitch = 0.0f;

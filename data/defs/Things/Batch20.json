@@ -340,7 +340,7 @@
     "minRange": 5.9,
     "warmupTime": 15,
     "burstShotCount": 20,
-    "secondsBetweenBurstShots": 2,
+    "secondsBetweenBurstShots": 3,
     "defaultProjectile": "Bullet_Incinerator"
    }
   ],

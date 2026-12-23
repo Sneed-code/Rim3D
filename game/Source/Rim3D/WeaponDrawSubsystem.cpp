@@ -1136,6 +1136,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	FTransform HandsWeapon;
 	float HandsSize = Gear.size;
 	bool bAnyPinned = false;
+	if (Pawn.Reload.bOn && (InHands < 0 || Incoming >= 0))
+	{
+		StopReloadDraw(Pawn.Reload);
+	}
 	for (int32 Slot = 0; Slot < GWeaponDisplaySlots; ++Slot)
 	{
 		FDisplayed& Shown = Pawn.Slots[Slot];
@@ -1193,8 +1197,17 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		const bool bReloadSlot = Slot == InHands && Incoming < 0 && IsGun(Def) && Hold.grip == colony::HoldGrip::Gun;
 		if (bReloadSlot)
 		{
-			const HoldDraw::FPoints GripPoints = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
-			UpdateReloadDraw(Actor, View, Pawn, GripPoints.bOff ? GripPoints.Off : GripPoints.Main);
+			if (!Pawn.Reload.bParts)
+			{
+				// Where the other hand holds it at rest, seated on the model as below: the reload starts and ends there.
+				HoldDraw::FPoints GripPoints = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
+				if (GripPoints.bOff && Hold.hasOff && GWeaponArmClear.GetValueOnGameThread() != 0)
+				{
+					HoldDraw::SeatOffOnShape(HoldDraw::WeaponShape(Shown.Component.Get()), GripPoints.Off);
+				}
+				Pawn.ReloadGripAt = GripPoints.bOff ? GripPoints.Off : GripPoints.Main;
+			}
+			UpdateReloadDraw(Actor, View, Pawn, Pawn.ReloadGripAt);
 		}
 		else if (Slot == InHands && Pawn.Reload.bOn)
 		{

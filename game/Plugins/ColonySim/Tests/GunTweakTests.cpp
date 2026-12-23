@@ -318,10 +318,11 @@ TEST_CASE("Gun changes (second batch): charge lance, machine pistol store, chain
     // Cooldowns: minigun x5 (45 -> 225 steps), chain shotgun x1.5 (40.5 -> 60.75).
     CHECK(defs.find("Things", "Gun_Minigun")->number("stats.rangedWeaponCooldown") == doctest::Approx(225.0));
     CHECK(defs.find("Things", "Gun_ChainShotgun")->number("stats.rangedWeaponCooldown") == doctest::Approx(60.75));
-    // Revolver +25%, spray-and-pray guns -25% (after the 0.5 for all bullets).
-    CHECK(defs.find("Projectiles", "Bullet_Revolver")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 1.25));
+    // Revolver +25% and spray-and-pray guns -25% (after the 0.5 for all bullets); the revolver and the LMG again more for the
+    // time they now spend reloading (reloading.md "Numbers that changed").
+    CHECK(defs.find("Projectiles", "Bullet_Revolver")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 1.5));
     CHECK(defs.find("Projectiles", "Bullet_Minigun")->number("projectile.damageAmountBase") == doctest::Approx(10.0 * 0.5 * 0.75));
-    CHECK(defs.find("Projectiles", "Bullet_LMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.75));
+    CHECK(defs.find("Projectiles", "Bullet_LMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.9));
     CHECK(defs.find("Projectiles", "Bullet_HeavySMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.75));
     CHECK(defs.find("Things", "Gun_MachinePistol")->number("spreadFactor") == doctest::Approx(0.4));
 }

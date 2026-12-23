@@ -4,7 +4,6 @@
   {"defName": "Shot_Shotgun", "label": "shotgun blast", "loop": false, "volume": 1.0, "range": 1800, "priority": 0, "near": 14, "far": "Shot_Far_Shotgun", "farFrom": 40, "tone": {"wave": "noise", "hz": 90, "seconds": 0.18}},
   {"defName": "Shot_Turret", "label": "turret shot", "loop": false, "volume": 0.9, "range": 2000, "priority": 0, "near": 10, "far": "Shot_Far_Rifle", "farFrom": 40, "tone": {"wave": "noise", "hz": 140, "seconds": 0.18}},
   {"defName": "Shot_Foam", "label": "foam turret spray", "loop": false, "volume": 0.6, "range": 80, "priority": 2, "tone": {"wave": "noise", "hz": 1200, "seconds": 0.4}},
-  {"defName": "Gun_Pump", "label": "pump action racked", "loop": false, "volume": 0.8, "range": 30, "priority": 1, "near": 4, "tone": {"wave": "square", "hz": 700, "seconds": 0.12}},
   {"defName": "Gun_Reload", "label": "reload", "loop": false, "volume": 0.5, "range": 25, "priority": 2, "tone": {"wave": "square", "hz": 900, "seconds": 0.15}},
   {"defName": "Gun_Switch", "label": "draw weapon", "loop": false, "volume": 0.35, "range": 15, "priority": 3, "tone": {"wave": "square", "hz": 500, "seconds": 0.08}},
   {"defName": "Impact_Armor", "label": "bullet off armour", "loop": false, "volume": 0.6, "range": 150, "priority": 1, "near": 2, "tone": {"wave": "square", "hz": 1800, "seconds": 0.06}},

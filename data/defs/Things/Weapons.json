@@ -31,7 +31,7 @@
     "magazineSize": 5, "reloadTime": 105, "reloadTactical": 18, "reloadPerRound": 18, "reloadClip": true, "reloadFamily": "BoltClip"
   },
   {
-    "defName": "Gun_PumpShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1, -3, -2], "turn": [0, 0, 0]}, "ready": {"anchor": "Underarm", "at": [22.3, 1, -27], "under": [-7, 3.9, -15.9], "turn": [0, 0, 0.6]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "AG_Shot_PumpShotgun", "pump": "Gun_Pump"}}, "parent": "GunBase", "label": "pump shotgun",
+    "defName": "Gun_PumpShotgun", "hold": {"style": "Hold_Rifle", "off": [25, 0, 0], "places": {"aim": {"anchor": "Shoulder", "point": "Stock", "at": [-1, -3, -2], "turn": [0, 0, 0]}, "ready": {"anchor": "Underarm", "at": [22.3, 1, -27], "under": [-7, 3.9, -15.9], "turn": [0, 0, 0.6]}}}, "twoHanded": true, "researchPrerequisite": "Gunsmithing", "visual": {"sound": {"shot": "AG_Shot_PumpShotgun"}}, "parent": "GunBase", "label": "pump shotgun",
     "stats": { "mass": 3.4, "rangedWeaponCooldown": 37.5, "accuracyTouch": 0.8, "accuracyShort": 0.87, "accuracyMedium": 0.77, "accuracyLong": 0.64 },
     "verbs": [ { "range": 15.9, "warmupTime": 27, "burstShotCount": 1, "defaultProjectile": "Bullet_Shotgun" } ],
     "recoilPerShot": 0.03,
