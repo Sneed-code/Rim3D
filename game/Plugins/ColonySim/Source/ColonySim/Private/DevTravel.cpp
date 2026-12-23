@@ -13,7 +13,6 @@
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OtherMaps.h"
-#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
@@ -41,16 +40,6 @@ bool devMainPawn(const entt::registry& reg, Entity pawn) {
     }
     const Colonist* colonist = reg.try_get<Colonist>(pawn);
     return colonist != nullptr && (colonist->protagonist || reg.all_of<PlayerControl>(pawn));
-}
-
-// The protagonist standing on this map, or none.
-Entity devProtagonistOn(const Things& things) {
-    for (const auto [pawn, colonist] : things.registry().view<const Colonist>().each()) {
-        if (colonist.protagonist && things.spawned(pawn)) {
-            return pawn;
-        }
-    }
-    return kNoEntity;
 }
 
 }  // namespace
@@ -185,17 +174,10 @@ bool Sim::devTravel(int tile, std::string& error) {
         error = "there is no ground to stand on there";
         return false;
     }
-    // Where the main pawn is.
-    Sim* from = this;
-    int fromTile = homeTile;
-    Entity pawn = devProtagonistOn(*things_);
-    for (OtherMap& m : otherMaps_) {
-        if (pawn == kNoEntity) {
-            pawn = devProtagonistOn(*m.sim->things_);
-            from = m.sim.get();
-            fromTile = m.tile;
-        }
-    }
+    const Traveller traveller = findTraveller();
+    Sim* const from = traveller.from;
+    const int fromTile = traveller.tile;
+    const Entity pawn = traveller.pawn;
     if (pawn == kNoEntity) {
         error = "your main character isn't standing on any map (dead, or on the road)";
         return false;
@@ -209,16 +191,8 @@ bool Sim::devTravel(int tile, std::string& error) {
         error = "your main character is dead";
         return false;
     }
-    if (from->pawnCarrier_->carrying(pawn) != kNoEntity || src.all_of<HandCarried>(pawn)) {
-        error = "put down who you carry first";
+    if (!freeTraveller(traveller, error)) {
         return false;
-    }
-    if (from->aircraft_->ridden(pawn) != nullptr) {
-        from->aircraft_->dismount(pawn, error);
-        if (from->aircraft_->ridden(pawn) != nullptr) {
-            error = "land and get out of the machine first";
-            return false;
-        }
     }
     const bool home = tile == homeTile;
     const bool newMap = !home && otherMap(tile) == nullptr;

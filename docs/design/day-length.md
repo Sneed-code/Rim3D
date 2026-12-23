@@ -43,6 +43,8 @@ Mixed cases:
   recreation activity's hours, lovin), so these last more steps with a longer day, which is right.
   Joy gained from recreation and parties is a rate per game hour, so it is added only on ticking
   steps.
+- **Caravans** step with the calendar (food, camp hours) but go `dayMinutes` / 48 as far a second, so the way takes the
+  same real time (sneed 2026-12-23, [fast-travel.md](fast-travel.md)).
 - **Psycast focus** fades per game day (ticking steps only); strain recovers per step.
 - **Apparel** runs every step (putting armour on takes steps); hourly wear waits for a tick.
 - **Monsters** run every step (a destroyed mound drops jelly at once); their mound checks wait for

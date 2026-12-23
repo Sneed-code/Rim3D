@@ -57,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
@@ -582,6 +584,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipStarted: return "SkipStarted";
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
+        case EventType::TravelPointFound: return "TravelPointFound";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";

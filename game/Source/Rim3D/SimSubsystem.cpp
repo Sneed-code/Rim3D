@@ -834,6 +834,16 @@ FString USimSubsystem::DevTravel(int32 Tile)
 	colony::GodModeCommand Travel;
 	Travel.action = colony::GodModeAction::Travel;
 	Travel.recipe = std::to_string(Tile < 0 ? Sim->world()->startTile() : Tile);
+	return TravelNow(std::move(Travel));
+}
+
+FString USimSubsystem::FastTravel(uint32 Point)
+{
+	return Sim ? TravelNow(colony::TravelToPointCommand{Point}) : FString(TEXT("There is no game running."));
+}
+
+FString USimSubsystem::TravelNow(colony::Command Travel)
+{
 	const uint64 Id = Submit(std::move(Travel));
 	SetFollowProtagonist(true);  // the view goes along, whatever was looked at before
 	StepOnce();                  // at once, paused or not
@@ -1240,7 +1250,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
-		std::holds_alternative<colony::StarshipCommand>(Command) ||
+		std::holds_alternative<colony::StarshipCommand>(Command) || std::holds_alternative<colony::TravelToPointCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get())

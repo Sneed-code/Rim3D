@@ -1083,6 +1083,12 @@ struct FastTravelCommand {
     float y = 0.0f;
 };
 
+// Puts the player's character at a place it has been to (FastTravel.h, docs/design/fast-travel.md), on whatever map, at once:
+// `point` a TravelPoint's id, 0 the colony. The colony sim's, whichever map is viewed. Fails in a fight, downed, on the road.
+struct TravelToPointCommand {
+    uint32_t point = 0;
+};
+
 // Ends a night skip or a fast travel now. A fast travel then leaves the colonist where it is.
 struct CancelSkipCommand {};
 
@@ -1663,7 +1669,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             TravelToPointCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

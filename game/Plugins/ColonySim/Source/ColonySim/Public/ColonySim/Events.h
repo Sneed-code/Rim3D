@@ -272,6 +272,8 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    TravelPointFound,  // the player's character can fast travel here from now on (docs/design/fast-travel.md): `message` the
+                       // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
 };
 
 // What stopped a projectile (ProjectileHit).

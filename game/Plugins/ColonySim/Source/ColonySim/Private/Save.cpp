@@ -848,6 +848,7 @@ struct SaveData {
     AssaultState assault;              // section "assault" (assault.md)
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
+    FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1686,7 +1687,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
-                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
+                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
                                              std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
@@ -1764,6 +1765,8 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        ar.value("point", c.point);
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         ar.value("tile", c.tile);
         ar.group("cell", [&] { saveCell(ar, c.cell); });
@@ -6115,6 +6118,20 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
     });
+    ar.section("fastTravel", 1, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
+        ar.value("nextId", d.fastTravel.nextId);
+        ar.value("foughtAt", d.fastTravel.foughtAt);
+        ar.list("points", d.fastTravel.points, [&](TravelPoint& p) {
+            ar.value("id", p.id);
+            ar.value("kind", p.kind);
+            ar.value("tile", p.tile);
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.text("name", p.name);
+            ar.value("foundAt", p.foundAt);
+            ar.require(p.id != kBasePoint && p.id < d.fastTravel.nextId && static_cast<int>(p.kind) <= static_cast<int>(TravelPointKind::Site),
+                       "the save file has a bad fast travel point");
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -8039,6 +8056,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
     d.dev = sim.dev_;
+    d.fastTravel = sim.fastTravel_;
     d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -8713,6 +8731,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.godMode_ = d.godMode;
     sim.dev_ = d.dev;
+    for (const TravelPoint& p : d.fastTravel.points) {
+        if (p.tile >= 0 && (sim.world_ == nullptr || p.tile >= sim.world_->tileCount())) {
+            error = "the save has a fast travel point off the world";
+            return false;
+        }
+    }
+    sim.fastTravel_ = std::move(d.fastTravel);
     sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();
