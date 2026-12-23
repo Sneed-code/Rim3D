@@ -820,6 +820,7 @@ void USkySubsystem::BuildScene()
 	Sun->SetDynamicShadowDistanceMovableLight(Look.ShadowDistanceCm);
 	Sun->SetVolumetricScatteringIntensity(Look.SunVolumetricScattering);
 	Sun->bCastCloudShadows = true;
+	Sun->bTransmission = true;  // sunlight glows red through ears and fingers (the skin's subsurface profile)
 	Sun->ContactShadowLength = Look.ContactShadowLength;
 	Sun->MarkRenderStateDirty();
 	Moon = MakeLight(0.0f, Look.MoonColor, 1, false);

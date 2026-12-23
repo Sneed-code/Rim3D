@@ -2217,6 +2217,12 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
 	Slider(TEXT("Shadow under the lower lip"), TEXT("chinShadow"), 0.0f, 1.0f);
+	// The skin's own marks (docs/design/skin-rules.md): every random person comes with some; these change them.
+	Slider(TEXT("Freckles"), TEXT("freckles"), 0.0f, 1.0f);
+	Slider(TEXT("Moles"), TEXT("moles"), 0.0f, 1.0f);
+	Slider(TEXT("Veins"), TEXT("veins"), 0.0f, 1.0f);
+	Slider(TEXT("Rosy skin"), TEXT("rosy"), 0.0f, 1.0f);
+	Slider(TEXT("Arm and leg hair"), TEXT("bodyHair"), 0.0f, 1.0f);
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Body hair below"));
 	static const TCHAR* const PubicNames[] = {TEXT("None"), TEXT("Natural"), TEXT("Trimmed"), TEXT("Shaved")};
