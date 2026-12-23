@@ -15,4 +15,4 @@ One rule for everybody near the camera, laid over whatever clip plays. Cosmetic:
 
 Numbers `data/defs/Rules/BodyLife.json`. Rules `colony::BodyLife` (tests `LivelyTests.cpp`), fed by `UBodyLifeSubsystem`, put on
 the bones by `FSimPawnLifeNode`, the graph's root above the hit layer. Console `BodyLife.Enable`, `.Metres` 45, `.Max` 80.
-The eyes themselves don't move (the bodies have no eye bones or look shapes).
+The eyes jump there first and the head follows: [eyes.md](eyes.md).

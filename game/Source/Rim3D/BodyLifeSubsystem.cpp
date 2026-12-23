@@ -1,6 +1,8 @@
 #include "BodyLifeSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -45,6 +47,27 @@ namespace
 		}
 		colony::WeaponHold Hold;
 		return !View.weapon.valid() || (Defs && colony::holdFor(*Defs, View.weapon, Hold) && (Hold.hands < 2 || Hold.rest.set));
+	}
+
+	/** How far the animation alone has the head turned (degrees, to its right and up) in the pose drawn last. */
+	void BodyLifeClipHead(const USkeletalMeshComponent* Mesh, const colony::BodyLifePose& Life, colony::BodyLifeBody& Body)
+	{
+		const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+		const int32 HeadBone = Asset ? Asset->GetRefSkeleton().FindBoneIndex(TEXT("head")) : INDEX_NONE;
+		if (HeadBone == INDEX_NONE)
+		{
+			return;
+		}
+		const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+		FQuat Rest = FQuat::Identity;
+		for (int32 Bone = HeadBone; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+		{
+			Rest = Ref.GetRefBonePose()[Bone].GetRotation() * Rest;
+		}
+		// The mesh faces +Y, its right is -X.
+		const FVector Ahead = (Mesh->GetSocketTransform(TEXT("head"), RTS_Component).GetRotation() * Rest.Inverse()).RotateVector(FVector::YAxisVector);
+		Body.clipYaw = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(-Ahead.X, Ahead.Y))) - Life.headYaw, -60.0f, 60.0f);
+		Body.clipPitch = FMath::Clamp(static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Ahead.Z, FMath::Max(Ahead.Size2D(), 0.01)))) - Life.headPitch, -50.0f, 50.0f);
 	}
 
 	/** The head stays with the sights or the blow. */
@@ -174,6 +197,10 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		Body.aiming = BodyLifeAiming(*One.View);
 		Body.tongue = One.Actor->GetKin().Kin > 0 && One.Actor->GetKinHeadWeight() > 0.0f;
 		Body.handFree = Body.tongue && BodyLifeHandFree(*One.Actor, *One.View, Source->GetDefs().get());
+		if (!Body.off && One.Actor->IsLiveFaceActive())
+		{
+			BodyLifeClipHead(One.Actor->GetAnim()->GetSkelMeshComponent(), One.Actor->GetAnim()->Inputs.Life, Body);
+		}
 		if (One.View->id == Mine)
 		{
 			Body.mine = true;

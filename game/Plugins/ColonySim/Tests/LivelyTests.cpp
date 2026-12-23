@@ -313,6 +313,124 @@ TEST_CASE("BodyLife: a kin licks its lips now and then and after a meal, and its
     CHECK(f.pose(kin).groom < 0.01f);
 }
 
+TEST_CASE("BodyLife: the eyes get there before the head and hold on while it comes round") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t other = f.add(23.5f, 23.5f);  // 45 degrees round
+    f.run(0.6f);
+    f.view(me).talkWith = f.bodies[other].id;
+    float headAtLanding = -1.0f;
+    float seconds = 0.0f;
+    bool cornered = false;
+    for (int i = 0; i < 120 * 3 && headAtLanding < 0.0f; ++i) {
+        f.run(0.5f / 120.0f, 120.0f);
+        const BodyLifePose& p = f.pose(me);
+        if (f.life.whyOf(f.bodies[me].id) != LookWhy::Talk) continue;
+        seconds += 1.0f / 120.0f;
+        cornered |= p.eyeYaw > 20.0f;
+        if (std::fabs(p.headYaw + p.eyeYaw - 45.0f) < 3.5f) headAtLanding = p.headYaw;
+    }
+    CHECK(cornered);
+    CHECK(headAtLanding > 5.0f);
+    CHECK(headAtLanding < 32.0f);  // still on its way
+    CHECK(seconds < 0.4f);
+    // The head has come round: the eyes are nearly straight in it again, and still on them.
+    int on = 0;
+    int still = 0;
+    for (int i = 0; i < 60; ++i) {
+        f.run(0.5f / 60.0f);
+        if (f.life.whyOf(f.bodies[me].id) != LookWhy::Talk) continue;
+        ++still;
+        const BodyLifePose& p = f.pose(me);
+        if (std::fabs(p.headYaw + p.eyeYaw - 45.0f) < 2.5f) ++on;
+    }
+    CHECK(on >= still * 6 / 10);
+}
+
+TEST_CASE("BodyLife: small looks are the eyes' alone, and a clip that turns the head does not take them off it") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.bodies[me].hasView = true;
+    f.bodies[me].viewYaw = 6.0f / 57.29578f;
+    f.run(1.0f);
+    CHECK(f.pose(me).headYaw < 3.0f);
+    CHECK(f.pose(me).headYaw + f.pose(me).eyeYaw == doctest::Approx(6.0f).epsilon(0.5));
+    f.bodies[me].viewYaw = 0.5f;
+    f.run(1.5f);
+    for (const float clip : {-12.0f, 9.0f}) {
+        f.bodies[me].clipYaw = clip;
+        f.run(1.0f / 60.0f);
+        CHECK(std::fabs(f.pose(me).headYaw + clip + f.pose(me).eyeYaw - 28.65f) < 3.5f);
+    }
+}
+
+TEST_CASE("BodyLife: eyes stay inside their lids' reach, rest and jump, and blink a few times a minute") {
+    LivelyField f;
+    const BodyLifeRules rules = BodyLifeRules::read(*livelyDefs());
+    const size_t me = f.add(20.5f, 20.5f);
+    const size_t other = f.add(21.6f, 21.0f);
+    f.view(me).talkWith = f.bodies[other].id;
+    for (const bool aiming : {false, true}) {
+        f.bodies[me].aiming = aiming;
+        f.run(1.0f);
+        int blinks = 0;
+        int jumps = 0;
+        int away = 0;
+        bool shut = false;
+        float before = f.pose(me).eyeYaw + f.pose(me).headYaw;
+        bool moving = false;
+        const int frames = 60 * 120;
+        for (int i = 0; i < frames; ++i) {
+            f.run(0.5f / 60.0f);
+            const BodyLifePose& p = f.pose(me);
+            CHECK(std::fabs(p.eyeYaw) <= rules.eyeYawMax + 0.01f);
+            CHECK(p.eyePitch <= rules.eyeUpMax + 0.01f);
+            CHECK(p.eyePitch >= -rules.eyeDownMax - 0.01f);
+            CHECK(p.lidShut >= 0.0f);
+            CHECK(p.lidShut <= 1.0f);
+            if (p.lidShut > 0.9f && !shut) ++blinks;
+            shut = p.lidShut > 0.9f || (shut && p.lidShut > 0.5f);
+            const float now = p.eyeYaw + p.headYaw;
+            const bool moved = std::fabs(now - before) > 0.5f;
+            if (moved && !moving) ++jumps;
+            moving = moved;
+            before = now;
+            if (std::fabs(p.eyeYaw) > 9.0f) ++away;
+        }
+        if (aiming) {
+            CHECK(blinks < 22);
+            CHECK(away == 0);
+        } else {
+            CHECK(blinks > 18);  // people: 10 to 25 a minute
+            CHECK(blinks < 60);
+            CHECK(jumps > 60);
+            CHECK(away > frames / 60);  // brief looks away,
+            CHECK(away < frames / 3);   // but mostly not
+        }
+    }
+}
+
+TEST_CASE("BodyLife: fright opens the eyes and pupils and wears off; limp and paused eyes do nothing") {
+    LivelyField f;
+    const size_t me = f.add(20.5f, 20.5f);
+    f.run(3.0f);
+    CHECK(f.pose(me).pupilFear < 0.01f);
+    f.life.bang(22.0f, 24.0f, f.bodies[me].z, 30.0f, 1.0f);
+    f.run(0.8f);
+    CHECK(f.pose(me).pupilFear > 0.5f);
+    const BodyLifePose before = f.pose(me);
+    f.life.update(*f.sim, f.snap, f.bodies, 0.0f);
+    CHECK(f.pose(me).eyeYaw == before.eyeYaw);
+    CHECK(f.pose(me).lidShut == before.lidShut);
+    f.run(20.0f);
+    CHECK(f.pose(me).pupilFear < 0.05f);
+    f.bodies[me].off = true;
+    f.run(1.5f);
+    CHECK(std::fabs(f.pose(me).eyeYaw) < 0.1f);
+    CHECK(std::fabs(f.pose(me).eyePitch) < 0.1f);
+    CHECK(f.pose(me).lidShut < 0.01f);
+}
+
 TEST_CASE("PlantTouch: grass parts round a walker and closes behind it, with no jumps") {
     PlantTouch touch;
     std::vector<PlantToucher> bodies{{7, 10.0f, 10.0f, 0.0f, 0.5f, 1.8f}};

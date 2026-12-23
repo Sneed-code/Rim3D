@@ -487,7 +487,7 @@
     {
       "name": "metahuman-eyes",
       "what": "MetaHuman's own eye material fitted to the MakeHuman eyeballs (the MetaHuman eyes tick box)",
-      "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp"],
+      "inputs": ["game/Source/Rim3DEditor/MetaHumanEyesCommandlet.cpp", "game/Source/Rim3DEditor/EyeTurn.h"],
       "after": ["makehuman-bodies"],
       "makes": ["game/Content/Rim3D/Generated/MakeHuman/M_MH_EyeReal.uasset", "game/Content/Rim3D/Generated/MakeHuman/MI_MH_EyeReal.uasset"],
       "run": [{"commandlet": "MetaHumanEyes", "args": ["-nullrhi"]}]
@@ -504,7 +504,7 @@
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
-      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h"],
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h", "game/Source/Rim3DEditor/EyeTurn.h"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
