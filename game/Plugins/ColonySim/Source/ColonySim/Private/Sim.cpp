@@ -118,6 +118,8 @@
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
+#include "ColonySim/LairLife.h"
+#include "ColonySim/Mounds.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -313,7 +315,7 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
 }
 
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules,
+                           Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules, const LairRules& lairRules,
                            const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     simCoast(map, settings, site, rules);
@@ -335,8 +337,20 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.skyRocks = static_cast<float>(biome->number("mapGen.skyRocks", 0.0));
         map.skyRules = skyRules.on ? &skyRules : nullptr;
     }
+    if (settings.insectLair && lairRules.on && !settings.flatMap && !settings.world.visit && settings.mapSize >= lairRules.minMap) {
+        map.lairRules = &lairRules;
+        map.lairAt = settings.lairAt;
+    }
     if (site && site->home && !settings.world.visit) {
         map.plan = MapPlan::read(defs, "Homeland", map.width, map.height);
+        // The one start map keeps a clearing for the insect lair's hole. On a small one it is too small for it: no lair then.
+        if (const PlanArea* spot = map.plan != nullptr ? map.plan->area("lair") : nullptr; spot != nullptr && map.lairRules != nullptr && settings.lairAt.x < 0) {
+            if (std::min(spot->rx, spot->ry) >= lairRules.rimOut) {
+                map.lairAt = CellPos{static_cast<int>(spot->x), static_cast<int>(spot->y), 0};
+            } else {
+                map.lairRules = nullptr;
+            }
+        }
     }
     return map;
 }
@@ -480,7 +494,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), site_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_)),
       railway_(makeRailway()),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
@@ -504,6 +518,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (made->shapeLand(map_, *mineables_, *plants_, *terrainDress_, biome_)) {
             procgen_ = std::move(made);
             groundHash_ = map_.contentHash();
+        }
+    }
+    if (map_.hasDeepLevel()) {  // nothing grows round the insect lair's hole (clearsGround reaches no further than its dead ground)
+        const CellPos hole = map_.lair().entrance();
+        const int reach = static_cast<int>(std::ceil(map_.lair().deadRadius())) + 1;
+        for (int y = hole.y - reach; y <= hole.y + reach; ++y) {
+            for (int x = hole.x - reach; x <= hole.x + reach; ++x) {
+                const CellPos c{x, y, 0};
+                if (map_.inBounds(c) && map_.lair().clearsGround(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f)) {
+                    plants_->remove(c);
+                }
+            }
         }
     }
     time_.seconds = settings_.startSecond;
@@ -701,6 +727,44 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
+    // How long and wide the big insects are, cached per def (measured from their models: race.bodyAheadM, race.bodySideM).
+    movement_->setFootprint([this, prints = std::vector<MovementSystem::BodySpan>()](Entity pawn) mutable {
+        const DefId def = things_->registry().get<Thing>(pawn).def;
+        while (prints.size() <= static_cast<size_t>(def.value)) {
+            const Def& kind = defs_->get(DefId{static_cast<decltype(def.value)>(prints.size())});
+            const float ahead = static_cast<float>(kind.number("race.bodyAheadM", 0.0));
+            prints.push_back({ahead, static_cast<float>(kind.number("race.bodySideM", static_cast<double>(ahead)))});
+        }
+        return prints[static_cast<size_t>(def.value)];
+    });
+    movement_->setBigBodies([this](std::vector<MovementSystem::BodyPost>& posts) {
+        const Entity queen = lair_ != nullptr ? lair_->queen() : kNoEntity;
+        const entt::registry& reg = things_->registry();
+        // Her guards while they stand: the big ones are not walked through either.
+        if (lair_ != nullptr) {
+            for (const Entity e : lair_->state().brood) {
+                const Mover* mover = things_->spawned(e) ? reg.try_get<Mover>(e) : nullptr;
+                const Health* health = mover != nullptr ? reg.try_get<Health>(e) : nullptr;
+                const float reach = mover != nullptr ? lair_->reachOf(reg.get<Thing>(e).def) : 0.0f;
+                if (reach > 1.0f && mover->path.empty() && health != nullptr && !health->dead && health->movingFactor > 0.0f) {
+                    const Position& at = reg.get<Position>(e);
+                    posts.push_back({e, at.x, at.y, 0.4f * reach, at.level});
+                }
+            }
+        }
+        if (queen == kNoEntity || !things_->spawned(queen)) {
+            return;
+        }
+        // Her front, and the sac behind her (tools/insects/queen.py).
+        const Position& pos = reg.get<Position>(queen);
+        const Posture* posture = reg.try_get<Posture>(queen);
+        const float fx = posture != nullptr ? posture->facingX : 1.0f;
+        const float fy = posture != nullptr ? posture->facingY : 0.0f;
+        static constexpr float kBody[3][2] = {{0.0f, 0.9f}, {-2.6f, 1.2f}, {-4.4f, 1.1f}};
+        for (const auto& b : kBody) {
+            posts.push_back({queen, pos.x + fx * b[0], pos.y + fy * b[0], b[1], pos.level});
+        }
+    });
     movement_->setDoorSpeed([this](Entity door) {
         const int factor = static_cast<int>(defs_->get(things_->registry().get<Thing>(door).def).integer("door.openSpeedFactor", 1));
         return factor > 1 && !power_->running(door) ? 1 : factor;
@@ -875,6 +939,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         giveLooks(pawn, seed, female, lineage.empty() ? joinerLineage(seed) : lineage);
     });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
+    mounds_ = std::make_unique<MoundSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *defs_, time_, rng_);
+    mounds_->setEventLog(&events_);
+    monsters_->setNests(mounds_.get());
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
     prisoners_->setEventLog(&events_);
     prisoners_->setRooms(rooms_.get());
@@ -1372,6 +1439,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_->setTuning([this](const std::string& key, float usual) { return quests_->tuned(key, usual); });
     letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
+    lair_ = std::make_unique<LairSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *loot_, *defs_, time_, rng_);
+    lair_->setEventLog(&events_);
+    monsters_->setLed([this](Entity e) { return lair_ != nullptr && lair_->owns(e); });
     loot_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
     narrator_->setWorker("ResourcePodCrash", [this](IncidentFiring& f) {
         // Lands near the colony: the middle of the player's colonists, else of the map.
@@ -2731,6 +2801,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             }
             return;
         }
+        if (mark->mark == ThingMark::DestroyNest) {
+            std::string why;
+            if (!mounds_->order(thing, mark->on, why)) {
+                commandFailed(id, why);
+            }
+            return;
+        }
         if (mark->mark == ThingMark::Upright) {
             if (!things_->spawned(thing) || !topple_->toppled(thing)) {
                 commandFailed(id, "only a knocked-over building can be stood up");
@@ -3561,7 +3638,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             // Lifting a body onto the back or setting it down (pawn-carry.md): standing still; no failure.
         } else if (jobs_->sleepingByHand(move->pawn)) {
             // Asleep (SleepCommand): lying still until morning or SleepCommand{wake}; the same, no failure.
-        } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level)) {
+        } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level) && !map_.mouthCell(cellOf(reg.get<Position>(move->pawn)))) {
             // Climbing (U17): the movement system takes it up or down; the same, no failure.
         } else if (parkour_->busy(move->pawn)) {
             // Vaulting, climbing, falling or landing (parkour.md): the move carries the body; the same, no failure. Hanging
@@ -3657,6 +3734,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             }
             pos.x += moveX;
             pos.y += moveY;
+            pos.level = map_.levelStanding(pos.x, pos.y, pos.level);
             mover.vx = moveX;
             mover.vy = moveY;
             // Pushed into a face or a low block: a climb, a mantle or a vault (parkour.md).
@@ -4661,7 +4739,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -5614,7 +5692,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             // stands to the cell at the other end (docs/design/levels.md).
             if (mover->climbing(pos.level)) {
                 const CellPos to = mover->path[mover->next];
-                if (const LevelLink* link = map_.levelLinkBetween(cellOf(pos), to)) {
+                if (const LevelLink* link = map_.levelLinkBetween(cellOf(pos), to); link != nullptr && !link->level) {
                     const float t = std::clamp(mover->climbed / link->length, 0.0f, 1.0f);
                     const float tx = static_cast<float>(to.x) + 0.5f;
                     const float ty = static_cast<float>(to.y) + 0.5f;
@@ -5775,6 +5853,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.uprightMarked = reg.all_of<UprightMarked>(entity);
             }
             view.unowned = reg.all_of<Unowned>(entity);
+            if (mounds_->isHive(entity)) {
+                view.nestMarked = mounds_->ordered(entity);
+                view.nestMood = mounds_->mood(entity);
+            }
             if (reg.all_of<ClusterPart>(entity)) {
                 mechWarfareView(entity, view);  // a Remnant cluster's: its field, and what it is doing
             }
@@ -6946,6 +7028,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });
     out.burrows = animals_->burrows();
+    mounds_->addDigging(out.burrows);  // and what is still on its way up beside a drill
     {
         const NarratorState state = narrator_->state();
         NarratorView& n = out.narrator;
@@ -7072,6 +7155,8 @@ uint64_t Sim::stateHash() const {
     raids_->hashState(h);
     squads_->hashState(h);
     commander_->hashState(h);
+    mounds_->hashState(h);
+    lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
     arena_->hashState(h);

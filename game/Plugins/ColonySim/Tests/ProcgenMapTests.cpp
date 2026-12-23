@@ -254,4 +254,23 @@ TEST_CASE("Procgen: caves can be walked into and their roofs stay up") {
     }
     PROCGEN_REQUIRE(roofed > 0);
     CHECK(static_cast<float>(reached) / static_cast<float>(roofed) > 0.95f);
+
+    // Cave pieces are drawn near their models' own size (their list is in metres: once drawn as so many times the model).
+    const ProcDress& dress = a.procgen.dress();
+    int cavePieces = 0;
+    for (int cy = 0; cy < dress.chunksY(); ++cy) {
+        for (int cx = 0; cx < dress.chunksX(); ++cx) {
+            for (const ProcPiece& p : dress.chunk(cx, cy)) {
+                const std::string& kind = dress.kindNames()[p.kind];
+                if (kind.rfind("Cave_", 0) == 0 || kind.rfind("Mine_", 0) == 0) {
+                    ++cavePieces;
+                    CHECK(p.sx > 0.3f);  // a narrow rock face
+                    CHECK(p.sx < 2.5f);
+                    CHECK(p.sz > 0.4f);
+                    CHECK(p.sz < 2.5f);
+                }
+            }
+        }
+    }
+    CHECK(cavePieces > 100);
 }

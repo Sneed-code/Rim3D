@@ -222,7 +222,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -430,11 +430,21 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/animals/pet_prep.py", "--"]}]
     },
     {
+      "name": "insect-shells",
+      "cacheDirs": ["assets/raw/insects"],
+      "what": "Give the hive insects a real shell, bristles and compound eyes, and make the stalker from a real tarantula (docs/design/insect-motion.md)",
+      "inputs": ["tools/insects/surface.py", "tools/insects/queen.py", "tools/insects/eyes.py", "tools/insects/stalker.py", "tools/insects/gait.py", "tools/insects/legbridge.cpp"],
+      "after": ["codex-models"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Queen.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/queen.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Queen.glb", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/scans", "hairs=1800", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/stalker.py", "--", "assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/raw/legs.json"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/scans", "hairs=2600", "own=0.75"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/scans", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Ravager.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Warrior/Chitinid_Warrior.glb", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/scans", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Warrior.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Razorwing/Chitinid_Razorwing.glb", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/scans", "hairs=900", "flesh=1"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Razorwing.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Tunnelwyrm/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/scans", "hairs=1200", "flesh=1", "size=4096"]}]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra"],
+      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack", "insect-shells"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra", "assets/raw/insects"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -770,10 +780,44 @@
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/cliff_scans_art.json", "-nullrhi"]}]
     },
     {
+      "name": "cave-kit-models",
+      "what": "Model the cave and mine pieces by rule and paint them with scanned rock, wood and rust (docs/design/cave-kit.md)",
+      "inputs": ["tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/cave_kit_art.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/cavekit"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/cavekit/cavekit.py", "--", "{codex}", "assets/raw/cavekit/scans", "prep"]}]
+    },
+    {
+      "name": "cave-kit-art",
+      "what": "The cave and mine pieces as game meshes (Nanite)",
+      "inputs": ["assets/cave_kit_art.json"],
+      "after": ["cave-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/cave_kit_art.json", "-nullrhi"]}]
+    },
+    {
+      "name": "lair-kit-models",
+      "what": "Model the insect lair's pieces by rule and paint them with scans (docs/design/insect-lair.md)",
+      "inputs": ["tools/lairkit/lairkit.py", "tools/cavekit/cavekit.py", "tools/codex_prep.py", "assets/lair_kit_art.json"],
+      "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/lairkit"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/lairkit/lairkit.py", "--", "{codex}", "assets/raw/lairkit/scans", "prep"]}]
+    },
+    {
+      "name": "lair-kit-art",
+      "what": "The insect lair's pieces as game meshes (Nanite)",
+      "inputs": ["assets/lair_kit_art.json"],
+      "after": ["lair-kit-models"],
+      "raw": ["assets/raw/codex"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/lair_kit_art.json", "-nullrhi"]}]
+    },
+    {
       "name": "cliff-scans-look",
       "what": "The scanned cliffs' materials moved onto the rock material (one rock colour per map, moss, tide mark)",
-      "inputs": ["data/defs/Rules/CliffScans.json"],
-      "after": ["cliff-scans-art", "rock-kit-look"],
+      "inputs": ["data/defs/Rules/CliffScans.json", "assets/cave_kit_art.json"],
+      "after": ["cliff-scans-art", "rock-kit-look", "cave-kit-art"],
       "commandletSource": "RockKitArt",
       "run": [{"commandlet": "RockKitArt", "args": ["-nullrhi"]}]
     },
@@ -905,7 +949,7 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art", "cave-kit-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {

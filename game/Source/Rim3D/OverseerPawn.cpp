@@ -409,7 +409,12 @@ void AOverseerPawn::PlaceBody()
 	{
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if (Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
+		const ULevelsSubsystem* Shown = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+		if (Shown && Shown->GetViewLevel() == colony::Map::kDeepLevel)
+		{
+			// Looking down into the insect lair: the earth over it is not drawn, the camera may be in it.
+		}
+		else if (Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))
 		{
 			Location.Z = FMath::Max(Location.Z, Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z + 150.0);
 		}

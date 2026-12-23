@@ -13,6 +13,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/SkyRocks.h"
@@ -351,7 +352,7 @@ float ParkourSystem::topSurface(CellPos c) const {
 
 ParkourColumn ParkourSystem::column(int x, int y, int level) const {
     ParkourColumn out;
-    if (level == Map::kSkyLevel) {
+    if (level >= Map::kSkyLevel) {
         // A floating top: walk on it, and no hopping off its edge.
         const CellPos c{x, y, level};
         out.kind = map_.walkable(c) ? ParkourColumn::Kind::Surface : ParkourColumn::Kind::Blocked;
@@ -410,6 +411,13 @@ ParkourColumn ParkourSystem::column(int x, int y, int level) const {
 bool ParkourSystem::surfaceBelow(float x, float y, float fromZ, int& level, float& z, bool& floor) const {
     const int cx = static_cast<int>(std::floor(x));
     const int cy = static_cast<int>(std::floor(y));
+    if (map_.hasDeepLevel() && map_.lair().pastSeam(x, y) >= 0.0f && map_.lair().in(x, y) > 0.0f && fromZ < map_.lair().ceilingAt(x, y) + 0.3f) {
+        // Down in the insect lair, under its ceiling.
+        level = Map::kDeepLevel;
+        z = map_.heightAt(x, y, level);
+        floor = true;
+        return z <= fromZ + 0.2f && map_.inBounds(CellPos{cx, cy, level}) && map_.walkable(CellPos{cx, cy, level});
+    }
     if (map_.hasSkyLevel()) {
         const CellPos c{cx, cy, Map::kSkyLevel};
         const float rock = map_.skyRocks().topAt(x, y, fromZ + 0.2f);

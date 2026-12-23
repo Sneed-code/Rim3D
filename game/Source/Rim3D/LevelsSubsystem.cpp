@@ -15,6 +15,7 @@
 #include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 
@@ -139,9 +140,22 @@ void ULevelsSubsystem::Deinitialize()
 
 void ULevelsSubsystem::SetViewLevel(int32 Level)
 {
-	const USimSubsystem* Sim = Bridge.Get();
-	const bool bTops = Sim && Sim->GetSim() && Sim->GetSim()->map().hasSkyLevel();
+	// Under the ground there is the insect lair, once somebody has been down there; from it one step up is the ground again.
+	const USimSubsystem* Source = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	const colony::Sim* Now = Source ? Source->GetSim() : nullptr;
+	const bool bLair = Now && Now->map().hasDeepLevel() && Now->lair().state().entered;
+	if (Level == colony::Map::kDeepLevel || (Level < 0 && ViewLevel == 0))
+	{
+		ViewLevel = bLair ? colony::Map::kDeepLevel : 0;
+		return;
+	}
+	const bool bTops = Now && Now->map().hasSkyLevel();
 	ViewLevel = FMath::Clamp(Level, 0, bTops ? colony::Map::kSkyLevel : colony::Map::kLevels - 1);
+}
+
+void ULevelsSubsystem::StepViewLevel(int32 Delta)
+{
+	SetViewLevel(ViewLevel == colony::Map::kDeepLevel ? (Delta > 0 ? 0 : colony::Map::kDeepLevel) : ViewLevel + Delta);
 }
 
 int32 ULevelsSubsystem::GetTopShownLevel() const
@@ -166,7 +180,12 @@ int32 ULevelsSubsystem::LookedAtLevel(const UWorld* World)
 
 bool ULevelsSubsystem::IsLevelUnderCut(int32 Level, int32 Top)
 {
-	return Level <= Top || Level == colony::Map::kSkyLevel;
+	if (Top == colony::Map::kDeepLevel)
+	{
+		return Level == colony::Map::kDeepLevel;  // looking down into the insect lair, with the ground taken away
+	}
+	// What is down there is hidden by the ground itself while one looks at that.
+	return Level <= Top || Level == colony::Map::kSkyLevel || Level == colony::Map::kDeepLevel;
 }
 
 FString ULevelsSubsystem::DescribeLevel(int32 Level)
@@ -174,6 +193,10 @@ FString ULevelsSubsystem::DescribeLevel(int32 Level)
 	if (Level == colony::Map::kSkyLevel)
 	{
 		return FString(TEXT("Floating rock"));
+	}
+	if (Level == colony::Map::kDeepLevel)
+	{
+		return FString(TEXT("Insect nest"));
 	}
 	return Level <= 0 ? FString(TEXT("Ground")) : FString::Printf(TEXT("Level %d"), Level);
 }

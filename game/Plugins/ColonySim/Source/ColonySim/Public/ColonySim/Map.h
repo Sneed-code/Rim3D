@@ -26,7 +26,9 @@ class Flood;
 class OuterLand;
 class Regions;
 class Rooms;
+class InsectLair;
 class SkyRocks;
+struct LairRules;
 struct SkyRockRules;
 class SolidLayer;
 
@@ -66,6 +68,7 @@ struct LevelLink {
     float length = 0.0f;       // metres from the middle of `low` to the middle of `high`, climbing
     float speedFactor = 1.0f;  // share of its walking speed a pawn keeps on it
     bool wall = false;         // climbed up the face of a wall, not stairs or a ladder (docs/design/climbing.md)
+    bool level = false;        // both ends are one place: walked over without a pause (the lair's mouth)
 
     // What the link costs a path, in metres of flat walking.
     float cost() const { return length / speedFactor; }
@@ -109,6 +112,10 @@ struct MapSettings {
     // rules, borrowed for generation only. None without both.
     float skyRocks = 0.0f;
     const SkyRockRules* skyRules = nullptr;
+    // The great insect lair (docs/design/insect-lair.md): its rules, borrowed for generation only; none without. `lairAt` in
+    // bounds puts its hole there, else a place is looked for.
+    const LairRules* lairRules = nullptr;
+    CellPos lairAt{-1, -1, 0};
     const TerrainRules* terrainRules = nullptr;  // borrowed for generation only, null for the original land
     // A sea coast (docs/design/coast-farms.md): the way to the sea in degrees (0 = +X, 90 = +Y, north), NaN for none,
     // and the share of the map under sea. Needs the terrain rules ("coast") and a map of 400 m or more.
@@ -254,7 +261,10 @@ public:
     // with its own height per cell, hung far over everything. Nothing leads there from the storeys below, and nothing is
     // built up to it. kAllLevels sizes whatever is kept by level.
     static constexpr int kSkyLevel = kLevels;
-    static constexpr int kAllLevels = kLevels + 1;
+    // The great insect lair (docs/design/insect-lair.md) is another, on maps that have it: its floors, far under the
+    // ground. One walks onto it from the ground at its mouth, where both levels lie at one height (levelAcross).
+    static constexpr int kDeepLevel = kLevels + 1;
+    static constexpr int kAllLevels = kLevels + 2;
     // How far each level is above the one below, in metres (ours: RimWorld has no levels).
     static constexpr float kLevelHeightM = 3.0f;
     // Side of an upper-level storage chunk, in cells; the same as a region block.
@@ -272,7 +282,23 @@ public:
     int levels() const { return levels_; }
     // The floating rocks: empty() on a map without them.
     const SkyRocks& skyRocks() const { return *sky_; }
-    bool hasSkyLevel() const { return levels_ > kSkyLevel; }
+    bool hasSkyLevel() const { return !skyTerrain_.empty(); }
+    // The insect lair: empty() on a map without one.
+    const InsectLair& lair() const { return *lair_; }
+    bool hasDeepLevel() const { return !deepTerrain_.empty(); }
+    // The level one is on after a step from (x0, y0) to (x1, y1) on `level`: the ground and the lair change over in the
+    // middle of the mouth, everywhere else it stays. For everything that moves or flies without a path.
+    int levelAcross(float x0, float y0, float x1, float y1, int level) const;
+    // The same by where one stands, for bodies: in the mouth the outer half is the ground, the inner half the lair.
+    int levelStanding(float x, float y, int level) const;
+    // Metres between two places as sound carries and insects count it: straight, or through the lair's mouth when one of them
+    // is under the ground and the other isn't.
+    float apart(float x0, float y0, int level0, float x1, float y1, int level1) const;
+    // A cell of the mouth on the level it does not belong to: nobody has business there, but a body crossing over fits.
+    bool mouthCell(CellPos c) const;
+    // Where the line between two points on the ground and in the lair passes through the mouth, 0..1 along it. False if it
+    // does not.
+    bool throughMouth(float x0, float y0, float x1, float y1, float& t) const;
     // Ground under the open sky: level 0, and the floating tops. What keeps one entry per cell of it (floors, light,
     // felled trees) goes by `surfaceIndex`: the ground's cells first, then the tops'; -1 for a storey or off the map.
     bool surface(CellPos c) const { return inBounds(c) && (c.level == 0 || (c.level == kSkyLevel && hasSkyLevel())); }
@@ -304,10 +330,12 @@ public:
     // The passage of a cell of a top whose tree was felled (or stands again).
     void setSkyTree(CellPos c, bool standing);
     // The level to read heights at for someone's feet where only the ground and the floating tops matter.
-    static constexpr int footLevel(int level) { return level == kSkyLevel ? kSkyLevel : 0; }
+    static constexpr int footLevel(int level) { return level >= kSkyLevel ? level : 0; }
     // Whether something on level `a` can meet something on level `b` by their true heights: always on one level, and
     // between the floating tops and whatever flies or stands below them.
-    static constexpr bool levelsMeet(int a, int b) { return a == b || a == kSkyLevel || b == kSkyLevel; }
+    static constexpr bool levelsMeet(int a, int b) {
+        return a == b || ((a == kSkyLevel || b == kSkyLevel) && a != kDeepLevel && b != kDeepLevel);
+    }
     // The level a blast or a fall at a height belongs to: the floating top's when it is by one, else `level` as it was.
     int levelNear(float x, float y, float z, int level) const;
     // False where a floating rock hangs over the point: nothing comes down from the sky there.
@@ -315,8 +343,10 @@ public:
     // Puts a floating top's cell down by hand (tests and test scenes): ground of a kind at a height.
     void setSkyCell(CellPos c, Terrain terrain, float metres);
     bool inBounds(CellPos c) const {
-        return c.level >= 0 && c.level < levels_ && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
+        return c.level >= 0 && (c.level < kLevels || levelThere(c.level)) && c.x >= 0 && c.y >= 0 && c.x < width_ && c.y < height_;
     }
+    // Whether this map has the floating tops, or the lair: either can be there without the other.
+    bool levelThere(int level) const { return level == kSkyLevel ? hasSkyLevel() : level == kDeepLevel && hasDeepLevel(); }
     // In bounds and on the ground level. Systems that only know the ground so far (plants, zones,
     // filth, lights, cover...) use this instead of inBounds (docs/design/levels.md).
     bool onGround(CellPos c) const { return c.level == 0 && inBounds(c); }
@@ -400,8 +430,8 @@ public:
     // plus kLevelHeightM per level above it (an upper floor runs parallel to the ground under it).
     // The cell must be in bounds.
     float groundHeight(CellPos c) const {
-        if (c.level == kSkyLevel) {
-            return skyHeight(c);
+        if (c.level >= kSkyLevel) {
+            return c.level == kSkyLevel ? skyHeight(c) : deepHeight(c);
         }
         return groundHeight_[static_cast<size_t>(index(c))] + static_cast<float>(c.level) * kLevelHeightM;
     }
@@ -409,8 +439,9 @@ public:
         if (c.level == 0) [[likely]] {
             return terrain_[static_cast<size_t>(index(c))];
         }
-        if (c.level == kSkyLevel) {
-            return skyTerrain_[static_cast<size_t>(index(c))];
+        if (c.level >= kSkyLevel) {
+            const std::vector<Terrain>& own = c.level == kSkyLevel ? skyTerrain_ : deepTerrain_;
+            return own.empty() ? Terrain::Air : own[static_cast<size_t>(index(c))];
         }
         const UpperChunk* chunk = upperChunk(c);
         return chunk != nullptr && chunk->floor[upperSlot(c)] != 0 ? Terrain::UpperFloor : Terrain::Air;
@@ -524,7 +555,7 @@ public:
             return terrain_[static_cast<size_t>(index(c))] == Terrain::Rock ? uint8_t{255}
                                                                             : obstacle_[static_cast<size_t>(index(c))];
         }
-        if (c.level == kSkyLevel && skyTerrain_[static_cast<size_t>(index(c))] == Terrain::Rock) {
+        if (c.level >= kSkyLevel && terrain(c) == Terrain::Rock) {
             return 255;
         }
         const UpperChunk* chunk = upperChunk(c);
@@ -785,6 +816,8 @@ private:
     void raiseSkyRocks(const MapSettings& settings);
     void makeSkyLevel();
     float skyHeight(CellPos c) const;
+    void digLair(const MapSettings& settings);
+    float deepHeight(CellPos c) const;
     void generate(const TerrainRules* rules, const MapWorldRiver& river);
     std::vector<float> generateFlatLand();
     void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
@@ -809,6 +842,9 @@ private:
     std::map<int, float> skyRock_;  // the rock's own height at the corners filled over
     uint64_t skyFillChanges_ = 0;
     std::vector<Terrain> skyTerrain_;  // per cell, Air off the tops
+    std::unique_ptr<InsectLair> lair_;
+    std::vector<float> deepCorner_;     // per ground corner, the lair's floor; empty without it
+    std::vector<Terrain> deepTerrain_;  // per cell, Rock round the lair's floors, Air further off
     uint64_t seed_;
     std::vector<float> groundHeight_;
     std::vector<Terrain> terrain_;

@@ -10,6 +10,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Prisoners.h"
@@ -636,7 +637,7 @@ void ThrowSystem::dropPrey(Entity beast, const GrabSpec& s, const Grab& g) {
         vy *= keep;
         vz *= keep;
     }
-    tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y) + up);
+    tell(g.prey, beast, "dropped", 0.0f, map_.heightAt(reg.get<Position>(g.prey).x, reg.get<Position>(g.prey).y, Map::footLevel(reg.get<Position>(g.prey).level)) + up);
     fling(g.prey, vx, vy, vz, up, ThrowCause::Beast, beast);
 }
 
@@ -762,7 +763,7 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         const bool there = b.level == at.level && throwLen(b.x - jx, b.y - jy) <= s.catchRadius && !reg.any_of<Rider, Held, Thrown>(g.prey) &&
                            !combat_.rollLocked(g.prey);
         if (!there) {
-            tell(beast, g.prey, "snap", 0.0f, map_.heightAt(jx, jy) + jaws.up);  // the jaws close on air
+            tell(beast, g.prey, "snap", 0.0f, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up);  // the jaws close on air
             g.readyAt = time_.steps + s.missCooldown;
             g.prey = kNoEntity;
             g.step = 0;
@@ -774,8 +775,8 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         keepDown(g.prey);
         reg.emplace_or_replace<Held>(g.prey, Held{beast, jaws.up});
         reg.get<Grab>(beast) = g;
-        tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy) + jaws.up);
-        bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy) + jaws.up, rng);
+        tell(g.prey, beast, "jaws", s.bite, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up);
+        bite(beast, g.prey, s, s.bite, 0, map_.heightAt(jx, jy, Map::footLevel(at.level)) + jaws.up, rng);
     }
     if (g.caught && g.step < s.flingStep && reg.valid(g.prey) && reg.all_of<Held>(g.prey)) {
         // Carried with the head; a wall beside it pulls the body in toward the beast, never through.
@@ -791,8 +792,8 @@ void ThrowSystem::grabStep(Entity beast, Rng& rng) {
         reg.get<Held>(g.prey).z = std::max(0.3f, jaws.up);
         throwStop(reg, g.prey);
         if (std::find(s.shakes.begin(), s.shakes.end(), g.step) != s.shakes.end()) {
-            tell(g.prey, beast, "shake", s.shakeDamage, map_.heightAt(x, y) + jaws.up);
-            bite(beast, g.prey, s, s.shakeDamage, g.step, map_.heightAt(x, y) + jaws.up, rng);
+            tell(g.prey, beast, "shake", s.shakeDamage, map_.heightAt(x, y, Map::footLevel(at.level)) + jaws.up);
+            bite(beast, g.prey, s, s.shakeDamage, g.step, map_.heightAt(x, y, Map::footLevel(at.level)) + jaws.up, rng);
         }
         // Killed or torn apart by the teeth: there is nobody left to fling. What is left falls, and the beast goes on to
         // whatever it does next.
@@ -1060,7 +1061,7 @@ float ThrowSystem::strike(const Ram& a, Entity pawn, Rng& rng) {
     const float lost = push * body / (a.kg + body);    // ...and what struck it loses
     reg.emplace_or_replace<RunDown>(pawn, RunDown{time_.steps + rules_.runDownSteps});
     ++runDowns_;
-    tell(pawn, driver, a.beast ? "beast" : "vehicle", closing, map_.heightAt(at.x, at.y) + 0.8f);
+    tell(pawn, driver, a.beast ? "beast" : "vehicle", closing, map_.heightAt(at.x, at.y, Map::footLevel(at.level)) + 0.8f);
     if (down) {
         hurt(pawn, 0.6f * impactDamage(closing), driver, rng);  // over them: crushed, not thrown
         return 0.3f * lost;

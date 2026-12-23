@@ -389,6 +389,9 @@ struct MeleeRules {
 
 class COLONY_API MeleeSystem {
 public:
+    // How far a blow of `attacker` drives `victim` back, against the same blow between equals: by their weights
+    // (SoulsRules pushWeightMost); 0 when the victim is too big for it to move.
+    float pushWeight(Entity attacker, Entity victim) const;
     MeleeSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, const DefDatabase& defs,
                 const GameTime& time, uint64_t seed);
     ~MeleeSystem();
@@ -703,6 +706,7 @@ private:
     bool soulsFightPair(Entity a, Entity b) const;
     float soulsFightRoomFor(Entity a, Entity b) const;
     float bodySizeOf(Entity pawn) const;
+    float bodyKg(Entity pawn) const;  // BodyMass.h
     bool humanlike(Entity pawn) const;
     const Tool* toolOf(Entity pawn, const Melee& m) const;
     // The weapon item a blow strikes with: the off-hand one for a dual wielder's off-hand blow, else the one in the hands.

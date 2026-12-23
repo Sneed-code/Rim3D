@@ -1455,7 +1455,7 @@ struct PrioritizeWorkCommand {
 // sets or clears the order to stand a knocked-over building up again; fails for a building that is standing.
 // GlassRoofGable/Arch/Dome on a glass house wall or door (docs/design/glass-houses.md) gives that house's roof the shape;
 // fails for anything that isn't part of a glass house.
-enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome };
+enum class ThingMark : uint8_t { Forbid, Haul, Upright, GlassRoofGable, GlassRoofArch, GlassRoofDome, DestroyNest };
 struct ThingMarkCommand {
     Entity thing = kNoEntity;
     ThingMark mark = ThingMark::Forbid;

@@ -695,12 +695,12 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
         const Map& map = sim.map();
         const CellPos cell{static_cast<int>(std::floor(me.x)), static_cast<int>(std::floor(me.y)), view.level};
         const bool onMap = map.inBounds(cell);
-        if (speed > 0.3f && onMap && view.level == 0 && !view.outside) {
+        if (speed > 0.3f && onMap && (view.level == 0 || view.level == Map::kDeepLevel) && !view.outside) {
             const float ux = me.vx / speed;
             const float uy = me.vy / speed;
             const auto inside = [&](float x, float y) { return map.inBounds(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}); };
             if (inside(me.x + ux * 0.6f, me.y + uy * 0.6f) && inside(me.x - ux * 0.6f, me.y - uy * 0.6f)) {
-                const float rise = map.heightAt(me.x + ux * 0.6f, me.y + uy * 0.6f) - map.heightAt(me.x - ux * 0.6f, me.y - uy * 0.6f);
+                const float rise = map.heightAt(me.x + ux * 0.6f, me.y + uy * 0.6f, view.level) - map.heightAt(me.x - ux * 0.6f, me.y - uy * 0.6f, view.level);
                 const float grade = std::atan2(rise, 1.2f) * kLifeDeg;
                 const float facing = ux * fx + uy * fy;  // walking backwards up a slope leans the other way
                 slopeWant = std::clamp(grade * (grade > 0.0f ? rules_.slopeUp : rules_.slopeDown), -rules_.slopeMost * 0.5f, rules_.slopeMost) * facing * lifeClamp01(speed / 1.4f);

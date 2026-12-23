@@ -1063,3 +1063,20 @@ TEST_CASE("Souls: a shield the fighter AI raised comes down once the player has 
     sim->step();
     CHECK(reg.all_of<Blocking>(hero));
 }
+
+TEST_CASE("Souls: a blow drives a body back by the two weights: a heavy insect's further than a light one's") {
+    auto sim = soulsTestSim(43);
+    const Entity one = soulsTestPawn(*sim, 31.5f, 30.5f, nullptr);
+    const Entity two = soulsTestPawn(*sim, 33.5f, 30.5f, nullptr);
+    const Entity light = sim->things().spawn("Chitinid_Razorwing", CellPos{20, 30, 0});
+    const Entity heavy = sim->things().spawn("Chitinid_Ravager", CellPos{24, 30, 0});
+    const Entity wyrm = sim->things().spawn("Chitinid_Tunnelwyrm", CellPos{40, 40, 0});
+    const MeleeSystem& melee = sim->melee();
+    CHECK(melee.pushWeight(one, two) == 1.0f);  // people push people as their weapons were tuned
+    CHECK(melee.pushWeight(light, one) < 0.75f);
+    CHECK(melee.pushWeight(heavy, one) > 1.5f);
+    CHECK(melee.pushWeight(heavy, one) <= melee.souls().pushWeightMost);
+    CHECK(melee.pushWeight(one, heavy) < 0.7f);
+    CHECK(melee.pushWeight(one, wyrm) == 0.0f);  // too big for a man to move
+    CHECK(melee.pushWeight(wyrm, heavy) > 1.5f);
+}

@@ -157,11 +157,17 @@ bool AnimalSystem::walkBack(Entity animal, CellPos goal) {
         return false;
     }
     Animal& a = reg.get<Animal>(animal);
-    if (!a.started || a.temper != AnimalTemper::Calm || (a.mode != AnimalMode::Idle && a.mode != AnimalMode::Wander)) {
+    if (!a.started || a.temper != AnimalTemper::Calm) {
+        return false;
+    }
+    if (goal.level != reg.get<Position>(animal).level) {
+        return kind->tracker && sendTrack(animal, goal, TrackTask::Home);  // (it wakes: out there is no place to sleep)
+    }
+    if (a.mode != AnimalMode::Idle && a.mode != AnimalMode::Wander) {
         return false;
     }
     if (!walkTo(animal, a, *kind, static_cast<float>(goal.x) + 0.5f, static_cast<float>(goal.y) + 0.5f, AnimalMode::Wander)) {
-        return false;
+        return kind->tracker && sendTrack(animal, goal, TrackTask::Home);  // round the corners of its caves (AnimalTrack.cpp)
     }
     a.nextThink = std::max(a.nextThink, time_.seconds + 30);
     return true;

@@ -198,6 +198,7 @@ namespace
 		FParse::Value(Line, TEXT("SimPawns="), Options.Pawns);
 		FParse::Value(Line, TEXT("SimItems="), Options.Items);
 		Options.bFlatMap = FParse::Param(Line, TEXT("SimFlat"));
+		Options.bInsectLair = FParse::Param(Line, TEXT("SimLair"));
 		FParse::Value(Line, TEXT("SimScenario="), Options.Scenario);
 		FParse::Value(Line, TEXT("SimTown="), Options.Town);
 		Options.WildAnimals = Options.bFlatMap ? 0 : 100;
@@ -427,6 +428,7 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.pawns = Options.Pawns;
 	Settings.items = Options.Items;
 	Settings.flatMap = Options.bFlatMap;
+	Settings.insectLair = Options.bInsectLair;
 	Settings.scenario = SimBridgeUtf8(Options.Scenario);
 	Settings.town = SimBridgeUtf8(Options.Town);
 	Settings.wildAnimals = Options.WildAnimals;
@@ -1026,6 +1028,7 @@ bool USimSubsystem::LoadGame(const FString& Slot)
 	StartOptions.Pawns = Settings.pawns;
 	StartOptions.Items = Settings.items;
 	StartOptions.bFlatMap = Settings.flatMap;
+	StartOptions.bInsectLair = Settings.insectLair;
 	StartOptions.bWorld = Settings.world.enabled;
 	StartOptions.WorldSeed = Settings.world.seed;
 	StartOptions.WorldWidth = Settings.world.width;
@@ -1422,9 +1425,9 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
-	if (Level == colony::Map::kSkyLevel && Sim)
+	if ((Level == colony::Map::kSkyLevel || Level == colony::Map::kDeepLevel) && Sim)
 	{
-		// On a floating rock (docs/design/sky-rocks.md): its own ground.
+		// On a floating rock (docs/design/sky-rocks.md) or in the insect lair (insect-lair.md): its own ground.
 		const float Top = ViewedSim()->map().heightAt(X, Y, Level);
 		if (FMath::IsFinite(Top))
 		{

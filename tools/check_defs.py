@@ -253,6 +253,8 @@ EVENT_CUES = {
     "Voice_LovinCouple", "Voice_LovinFem",  # Unreal, from the Lovin event (soundLovinCue)
     "Voice_TestSpeech",  # Unreal, Developer options "Say a test line" and the newgame smoke (lip sync)
     "Amb_ShipInterior", "Mus_TitleSpace",  # Unreal, the title screen's ship (SoundSubsystem UpdateBeds)
+    "Queen_Call",  # MoundNews "queencall" (soundForEvent)
+    "Amb_Nest",  # Unreal, the ears inside the insect lair (SoundSubsystem UpdateBeds)
     "Amb_Waterfall",  # Unreal, UWaterfallSubsystem (docs/design/mountains.md)
     "Glide_Open", "Glide_Air", "Glide_Cloth",  # Unreal, UGliderSubsystem (docs/design/gliders.md)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone

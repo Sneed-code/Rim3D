@@ -2,6 +2,7 @@
 
 #include "ColonySim/Gas.h"
 
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/SkyRocks.h"
 
@@ -83,7 +84,7 @@ void Cover::update() {
 
 float Cover::coverHeight(CellPos c, Dir8 d) {
     update();
-    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
+    if (c.level >= Map::kSkyLevel && map_.inBounds(c)) {
         return static_cast<float>(skyCover(c, static_cast<int>(d))) * 0.1f;
     }
     if (!map_.onGround(c)) {
@@ -98,7 +99,7 @@ float Cover::coverFraction(CellPos c, Dir8 d, Stance stance) {
 
 const uint8_t* Cover::around(CellPos c) {
     update();
-    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
+    if (c.level >= Map::kSkyLevel && map_.inBounds(c)) {
         for (int d = 0; d < kDir8Count; ++d) {
             skyAround_[static_cast<size_t>(d)] = skyCover(c, d);
         }
@@ -119,10 +120,13 @@ float Cover::coverAgainst(CellPos c, Stance stance, float fromX, float fromY) {
 // Does the cell (x, y) block a line whose height above sea level is heightA where it enters the
 // cell and heightB where it leaves? The line is straight, so its lowest point in the cell is one
 // of the two.
-bool Cover::cellBlocks(int x, int y, float heightA, float heightB) const {
-    const CellPos c{x, y, 0};
-    if (!map_.onGround(c)) {
+bool Cover::cellBlocks(int x, int y, float heightA, float heightB, int level) const {
+    const CellPos c{x, y, level};
+    if (!map_.inBounds(c)) {
         return true;
+    }
+    if (level == Map::kDeepLevel && map_.terrain(c) == Terrain::Air) {
+        return !map_.mouthCell(c);  // solid earth
     }
     const uint8_t obstacle = map_.obstacleDm(c);
     if (obstacle == kObstacleTallDm) {
@@ -233,7 +237,24 @@ bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool through
     if (map_.hasSkyLevel() && (a.level == Map::kSkyLevel || b.level == Map::kSkyLevel)) {
         return map_.inBounds(a) && map_.inBounds(b) && skySight(from, to);
     }
-    if (!map_.onGround(a) || !map_.onGround(b)) {
+    const bool deep = map_.hasDeepLevel() && (a.level == Map::kDeepLevel || b.level == Map::kDeepLevel);
+    if (deep && a.level != b.level) {
+        // In or out of the insect lair: only through its mouth, and clear on both sides of it.
+        float t = 0.0f;
+        if ((a.level != 0 && b.level != 0) || !map_.inBounds(a) || !map_.inBounds(b) || !map_.throughMouth(from.x, from.y, to.x, to.y, t) ||
+            (a.level == 0) != (map_.lair().pastSeam(from.x, from.y) < 0.0f)) {
+            return false;
+        }
+        const float eye = eyeHeight(from.stance) + (eyeHeight(to.stance) - eyeHeight(from.stance)) * t;
+        const Stance half = eye > 0.5f * (eyeHeight(Stance::Standing) + eyeHeight(Stance::Crouching)) ? Stance::Standing : Stance::Crouching;
+        const float x = from.x + (to.x - from.x) * t;
+        const float y = from.y + (to.y - from.y) * t;
+        return lineOfSight(from, Viewpoint{x, y, a.level, half}, true) && lineOfSight(Viewpoint{x, y, b.level, half}, to, true);
+    }
+    if (!deep && (!map_.onGround(a) || !map_.onGround(b))) {
+        return false;
+    }
+    if (deep && (!map_.inBounds(a) || !map_.inBounds(b))) {
         return false;
     }
     if (a == b) {
@@ -266,7 +287,7 @@ bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool through
             // The line goes through a corner. It only passes if one of the two cells it touches
             // there is open: it can't squeeze between two diagonal blockers.
             const float h = heightAt(enter);
-            if (cellBlocks(x + stepX, y, h, h) && cellBlocks(x, y + stepY, h, h)) {
+            if (cellBlocks(x + stepX, y, h, h, a.level) && cellBlocks(x, y + stepY, h, h, a.level)) {
                 return false;
             }
             x += stepX;
@@ -284,7 +305,7 @@ bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool through
             return true;
         }
         const float leave = std::min(1.0f, std::min(nextX, nextY));
-        if (cellBlocks(x, y, heightAt(enter), heightAt(leave))) {
+        if (cellBlocks(x, y, heightAt(enter), heightAt(leave), a.level)) {
             return false;
         }
     }

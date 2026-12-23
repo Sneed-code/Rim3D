@@ -316,6 +316,8 @@ private:
 		FString Open;
 		FString Close;
 		FString Loop;
+		/** Buildings that live (`life`: the brood mounds' hum), sounding as long as they stand. */
+		FString Life;
 		FString Idle;
 		FString Step;
 		/** Projectiles: what it sounds like passing the ears (`flyby`), and a shell's whistle as it comes down (`incoming`). */

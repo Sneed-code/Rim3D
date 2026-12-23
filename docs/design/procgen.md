@@ -49,6 +49,8 @@ A walled-in faction's 3 x 3 base gets four long houses round the yard. The first
 work place can be reached. Only furniture the game already has is placed. Clutter on tables, wall and ceiling fittings are
 in the plan but the sim has no thing for them yet. Tribes keep the simple rooms.
 
+Cave and mine pieces: `cave-kit.md`.
+
 ## Preview renders
 
 `tools/procgen/<part>/scene_real.py` builds a scene from the generator's own output in Blender with the free photo scans

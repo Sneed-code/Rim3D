@@ -7,6 +7,7 @@
 #include "AnimalSubsystem.h"
 
 #include "ColonySim/BodyMass.h"
+#include "ColonySim/StrikeDrive.h"
 #include "ColonySim/Parkour.h"
 
 #include "GoreGibActor.h"
@@ -182,6 +183,8 @@ namespace
 	constexpr float FightMomentumStaggerMs = 0.6f;
 	constexpr float FightMomentumFullReactMs = 0.8f;
 	constexpr float FightMomentumJoltPerMs = 2.0f;
+	// A creature this heavy (kg) or more beats dust from the ground as its blow lands (SpawnBlowWeight).
+	constexpr float FightDustFromKg = 120.0f;
 	// A shot or blow on the soft flesh (MakeHuman's jiggle bones): the velocity kick, cm/s per point of damage, its
 	// bounds, and how far round the hit it reaches (cm). The creator's club gives about 300 at 40 cm.
 	constexpr float FightFleshKickPerDamage = 30.0f;
@@ -3257,6 +3260,47 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 	Blow.Stopped = Stopped;
 	SpawnImpact(Blow);
 	SpawnWeaponHitFx(Attacker, Target, At, Direction);
+	SpawnBlowWeight(Attacker, Target, Direction, Amount);
+}
+
+// The weight of a creature's blow (docs/design/insect-motion.md "Hits"): its clip stops short as it strikes, a struck
+// creature rocks by the two weights, and a heavy one's blow beats dust from the ground under the one struck.
+void UFightSubsystem::SpawnBlowWeight(colony::Entity Attacker, colony::Entity Target, const FVector& Direction, float Amount)
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const USimAnimalSubsystem* Animals = GetWorld() ? GetWorld()->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+	ASimAnimalActor* Striker = Animals && Attacker != colony::kNoEntity ? Animals->FindAnimal(Attacker) : nullptr;
+	if (!Striker || !Bridge || !Bridge->GetDefs() || Target == colony::kNoEntity)
+	{
+		return;
+	}
+	Striker->LandBlow();
+	const colony::Snapshot& Snap = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* By = Snap.find(Attacker);
+	const colony::ThingView* On = Snap.find(Target);
+	FVector Ground;
+	if (!By || !On || !By->def.valid() || !On->def.valid() || !Bridge->GetBlendedLocation(Target, Ground))
+	{
+		return;
+	}
+	const colony::Def& StruckDef = Bridge->GetDefs()->get(On->def);
+	const float ByKg = colony::bodyMassKg(Bridge->GetDefs()->get(By->def));
+	// Machines rock in SpawnImpact.
+	if (ASimAnimalActor* Struck = Animals->FindAnimal(Target); Struck && StruckDef.text("race.intelligence") != "Mechanoid")
+	{
+		Struck->Jolt(Direction, FMath::Clamp(Amount / 20.0f, 0.2f, 1.0f) * colony::strikeWeight(ByKg, colony::bodyMassKg(StruckDef), 1.8f));
+	}
+	if (ByKg < FightDustFromKg)
+	{
+		return;
+	}
+	if (UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	{
+		FLinearColor Tint;
+		bool bTint = false;
+		const EImpactDust Dust = FightImpactDust(Bridge, colony::ProjectileHitKind::Ground, colony::kNoEntity, Ground, Tint, bTint);
+		Blast->AddSlamImpact(Ground, Direction.GetSafeNormal2D(), FMath::Clamp(ByKg / 900.0f, 0.15f, 0.8f), Dust);
+	}
 }
 
 // A weapon's own burst on a blow (defs `visual.hitFx`): the zeushammer's electricity (sneed 2026-11-23: "when it hits

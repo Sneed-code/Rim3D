@@ -36,6 +36,12 @@ COLONY_API float groundSpeedFactor(const Map& map, float x, float y, float bodyH
 // decides how deep the water is for it (1.8 m: the average man).
 COLONY_API float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM = 1.8f,
                                  int level = 0);
+// Share of its speed left by uneven ground under a walker's feet, slope ahead aside: bumps, hollows and ground that falls away
+// to one side, over a step of its own (0.35 m for a man). 1 on an even slope or floor, never under kFootingLeast. The drawn feet
+// take shorter, higher steps by the same measure (LegGait::roughness). Added on top of walkSpeedFactor as a body moves; paths
+// are planned without it.
+inline constexpr float kFootingLeast = 0.7f;
+COLONY_API float footingSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM = 1.8f, int level = 0);
 // Effort of walking the straight line: its metres divided by the speed factor, summed along it.
 // Divide by a pawn's `moveSpeed` for game seconds.
 COLONY_API float walkEffort(const Map& map, float x0, float y0, float x1, float y1);

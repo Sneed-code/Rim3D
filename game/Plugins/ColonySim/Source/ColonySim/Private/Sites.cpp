@@ -21,6 +21,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Map.h"
@@ -1690,6 +1691,14 @@ bool Sim::askSite(const SiteAsk& ask, std::string& error) {
 }
 
 std::optional<SiteStatus> Sim::siteByKey(const std::string& key) const {
+    if (key == LairSystem::kKey) {  // the great insect lair is part of the map, not a site: it answers for itself
+        if (!lair_->there()) {
+            return std::nullopt;
+        }
+        SiteStatus out = lair_->status();
+        out.tile = world_ == nullptr ? -1 : world_->startTile();
+        return out;
+    }
     for (const SitePromise& p : sites_->state().asked) {
         if (p.ask.key != key) {
             continue;

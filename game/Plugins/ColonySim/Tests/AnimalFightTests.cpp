@@ -674,3 +674,65 @@ TEST_CASE("Animal fights: a raptor springs at someone from a few metres off, kno
         CHECK(bitDown);
     }
 }
+
+TEST_CASE("Animal fights: big hive insects round one person keep out of each other, and still reach it") {
+    const auto defs = fightTestDefs();
+    auto sim = fightSim(defs, 12);
+    std::vector<Entity> people;
+    for (int i = 0; i < 3; ++i) {
+        people.push_back(fightColonist(*sim, 47.5f + static_cast<float>(i), 47.5f));
+        FIGHT_REQUIRE(people.back() != kNoEntity);
+    }
+    struct Bug {
+        Entity entity = kNoEntity;
+        float ahead = 0.0f, side = 0.0f;
+    };
+    std::vector<Bug> bugs;
+    const char* kinds[] = {"Megaspider", "Chitinid_Ravager", "Spelopede"};
+    for (int i = 0; i < 9; ++i) {
+        const char* kind = kinds[i % 3];
+        const Entity e = fightSpawn(*sim, kind, 36.5f + 3.5f * static_cast<float>(i % 3), 56.5f + 3.5f * static_cast<float>(i / 3));
+        FIGHT_REQUIRE(e != kNoEntity);
+        const Def& def = defs->get(defs->idOf("Things", kind));
+        bugs.push_back({e, static_cast<float>(def.number("race.bodyAheadM", 0.0)), static_cast<float>(def.number("race.bodySideM", 0.0))});
+        FIGHT_REQUIRE(bugs.back().ahead > 0.5f);
+    }
+    fightSettle(*sim);
+    for (size_t i = 0; i < bugs.size(); ++i) {
+        sim->animals().enrage(bugs[i].entity, AnimalTemper::Manhunter, people[i % 3]);
+    }
+    const entt::registry& reg = sim->things().registry();
+    const auto towards = [&](const Bug& b, float dx, float dy, float d) {
+        const Posture& p = reg.get<Posture>(b.entity);
+        const float len = std::max(1.0e-4f, std::hypot(p.facingX, p.facingY));
+        return std::hypot((dx * p.facingX + dy * p.facingY) / (len * d) * b.ahead, (dy * p.facingX - dx * p.facingY) / (len * d) * b.side);
+    };
+    float worst = 0.0f;
+    int deep = 0, pairs = 0;
+    bool bitten = false;
+    for (int step = 0; step < 700; ++step) {
+        sim->step();
+        for (const Entity person : people) {
+            bitten = bitten || fightDead(*sim, person) || fightInjured(*sim, person);
+        }
+        for (size_t i = 0; i < bugs.size(); ++i) {
+            for (size_t j = i + 1; j < bugs.size(); ++j) {
+                if (fightOut(*sim, bugs[i].entity) || fightOut(*sim, bugs[j].entity)) {
+                    continue;
+                }
+                const Position& a = reg.get<Position>(bugs[i].entity);
+                const Position& b = reg.get<Position>(bugs[j].entity);
+                const float dx = b.x - a.x, dy = b.y - a.y;
+                const float d = std::max(1.0e-3f, std::hypot(dx, dy));
+                const float into = towards(bugs[i], dx, dy, d) + towards(bugs[j], dx, dy, d) - d;
+                ++pairs;
+                worst = std::max(worst, into);
+                deep += into > 0.35f ? 1 : 0;
+            }
+        }
+    }
+    INFO("deepest ", worst, " m, deep ", deep, " of ", pairs);
+    CHECK(bitten);
+    CHECK(pairs > 1000);
+    CHECK(deep * 200 < pairs);  // for a moment as one turns, at most
+}

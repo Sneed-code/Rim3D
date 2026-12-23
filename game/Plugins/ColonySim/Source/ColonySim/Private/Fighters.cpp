@@ -23,6 +23,7 @@
 #include "ColonySim/Traits.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Map.h"
@@ -1214,9 +1215,9 @@ bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, S
     combat_.shotHeights(pawn, stance, muzzle, aim);
     combat_.shotHeights(target.pawn, target.stance, targetMuzzle, targetAim);
     const CellPos from{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
-    const float ground = map_.heightAt(target.x, target.y);
+    const float ground = map_.heightAt(target.x, target.y, Map::footLevel(target.level));
     const auto clears = [&](float z) {
-        const TraceHit hit = combat_.trace(x, y, map_.heightAt(x, y) + muzzle, target.x, target.y, ground + std::max(z, 0.1f), level, pawn,
+        const TraceHit hit = combat_.trace(x, y, map_.heightAt(x, y, Map::footLevel(level)) + muzzle, target.x, target.y, ground + std::max(z, 0.1f), level, pawn,
                                            from, false);
         return hit.kind != ProjectileHitKind::Ground && hit.kind != ProjectileHitKind::Rock;
     };
@@ -1292,8 +1293,8 @@ bool FighterSystem::friendInLine(Entity pawn, float x, float y, int level, Stanc
     float targetAim = 0.0f;
     combat_.shotHeights(pawn, stance, muzzle, aim);
     combat_.shotHeights(target.pawn, target.stance, targetMuzzle, targetAim);
-    const float az = map_.heightAt(x, y) + muzzle;
-    const float bz = map_.heightAt(target.x, target.y) + targetAim;
+    const float az = map_.heightAt(x, y, Map::footLevel(level)) + muzzle;
+    const float bz = map_.heightAt(target.x, target.y, Map::footLevel(target.level)) + targetAim;
     bool near = false;  // the cheap test first: any friend near the line on the ground
     const float widest = std::max(corridor, kFightFriendBody + stray + kFightFriendLurch) + 0.01f;
     for (const PawnInfo& p : pawns_) {
@@ -1321,7 +1322,7 @@ bool FighterSystem::friendInLine(Entity pawn, float x, float y, int level, Stanc
         // A friend carried by a clip (a lunging blow, a stagger: souls-combat.md) may lurch into the line mid-flight.
         const float body = kFightFriendBody + stray * s + (things_.registry().all_of<BodyMotion>(p.pawn) ? kFightFriendLurch : 0.0f);
         if (along > 0.0f && along < 1.0f && off2 <= body * body) {
-            const float z = az + (bz - az) * s - map_.heightAt(px, py);
+            const float z = az + (bz - az) * s - map_.heightAt(px, py, Map::footLevel(p.level));
             if (z > -kFightFriendSpread && z < bodyHeight(p.stance) + kFightFriendSpread) {
                 return true;
             }
@@ -2281,7 +2282,7 @@ bool FighterSystem::fireAt(Entity pawn, const PawnInfo& target) {
     float muzzle = 0.0f;
     float aim = 0.0f;
     combat_.shotHeights(target.pawn, target.stance, muzzle, aim);
-    return combat_.shoot(pawn, kNoEntity, target.x, target.y, map_.heightAt(target.x, target.y) + aim, false);
+    return combat_.shoot(pawn, kNoEntity, target.x, target.y, map_.heightAt(target.x, target.y, Map::footLevel(target.level)) + aim, false);
 }
 
 // A guard robot or gun drone of the other side in range and in sight, nearer than the enemy it is after (or with none to
@@ -2352,7 +2353,7 @@ bool FighterSystem::fireBlind(Entity pawn, const Fighter& f, const PawnInfo& tar
     float aim = 0.0f;
     combat_.shotHeights(target.pawn, target.stance, muzzle, aim);
     ++blindShots_;
-    return combat_.shoot(pawn, kNoEntity, x, y, map_.heightAt(x, y) + aim, false);
+    return combat_.shoot(pawn, kNoEntity, x, y, map_.heightAt(x, y, Map::footLevel(target.level)) + aim, false);
 }
 
 // A charge (F8): the spot is the cell the target was last seen in, walked to by the usual path. Once
@@ -2700,7 +2701,7 @@ bool FighterSystem::dodge(Entity pawn, Fighter& f) {
         return false;
     }
     const int reaction = combat_.reactionSteps(pawn);
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level));
     const float top = eyeHeight(reg.get<Posture>(pawn).stance) + 0.2f;
     const float g = combat_.gravity();
     const Incoming* threat = nullptr;
@@ -2891,10 +2892,10 @@ bool FighterSystem::dive(Entity pawn, Fighter& f) {
     if (threat == nullptr) {
         return false;
     }
-    const float ground = map_.heightAt(pos.x, pos.y);
+    const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level));
     // Cover from this blast already: a wall between it and the pawn's chest.
     const auto shielded = [&](float px, float py, const GrenadeDanger& b) {
-        const TraceHit hit = combat_.trace(b.x, b.y, b.z + 0.3f, px, py, map_.heightAt(px, py) + 1.0f, pos.level, kNoEntity,
+        const TraceHit hit = combat_.trace(b.x, b.y, b.z + 0.3f, px, py, map_.heightAt(px, py, Map::footLevel(pos.level)) + 1.0f, pos.level, kNoEntity,
                                            CellPos{-100000, -100000, pos.level}, false);
         return hit.kind != ProjectileHitKind::None && hit.t < 0.97f;
     };
@@ -3211,7 +3212,7 @@ bool FighterSystem::attackBuilding(Entity pawn, Fighter& f) {
         const Shooter* shooter = reg.try_get<Shooter>(pawn);
         if (shooter == nullptr || shooter->phase == ShotPhase::Ready) {
             combat_.shoot(pawn, kNoEntity, faceX + (fx / std::max(flen, 0.01f)) * 0.1f, faceY + (fy / std::max(flen, 0.01f)) * 0.1f,
-                          map_.heightAt(faceX, faceY) + 0.8f, false);
+                          map_.heightAt(faceX, faceY, Map::footLevel(reg.get<Position>(pawn).level)) + 0.8f, false);
         }
     } else if (melee_ != nullptr) {
         // A swing at what is in front: the blow's trace meets the building and takes its hit points (structure damage).
@@ -3447,7 +3448,7 @@ void FighterSystem::detonate(Entity pawn) {
     // Alive it goes off in its dive, at about half its flying height; a wreck goes off on the ground.
     const Health* life = reg.try_get<Health>(pawn);
     const bool dead = life != nullptr && life->dead;
-    ex.z = map_.heightAt(pos.x, pos.y) + (dead ? 0.1f : 0.5f * static_cast<float>(def.number("flight.height", 0.0)));
+    ex.z = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + (dead ? 0.1f : 0.5f * static_cast<float>(def.number("flight.height", 0.0)));
     ex.level = pos.level;
     ex.radius = static_cast<float>(def.number("explosion.radius", 3.9));
     ex.damage = static_cast<float>(def.number("explosion.damage", 45.0));

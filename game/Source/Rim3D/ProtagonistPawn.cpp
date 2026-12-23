@@ -26,6 +26,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Gait.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Snapshot.h"
@@ -823,7 +824,8 @@ void AProtagonistPawn::Move(double Right, double Forward, bool bWalk, float Delt
 	{
 		// Ground and slope slow the walk the way they slow every pawn (the sim's own numbers).
 		const float Factor = colony::walkSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y),
-			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
+			static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y)) *
+			colony::footingSpeedFactor(Map, static_cast<float>(Position.X), static_cast<float>(Position.Y), static_cast<float>(Wanted.X), static_cast<float>(Wanted.Y));
 		// ... and so do load, worn weight and hunger (a starving colonist walks at 75%): the sim's own factor.
 		const colony::ThingView* Self = Bridge->GetCurrentSnapshot().find(Thing);
 		const float SimFactor = Self ? FMath::Clamp(Self->moveFactor, 0.05f, 2.0f) : 1.0f;
@@ -1204,7 +1206,34 @@ void AProtagonistPawn::UpdateCamera()
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;
 		const colony::Map& Map = Bridge->GetSim()->map();
-		if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
+		// In the insect lair (docs/design/insect-lair.md) the camera comes in as far as the walls and the ceiling leave it room.
+		const FVector PivotM = (Pivot - Bridge->GetWorldOrigin()) / 100.0;
+		const auto InLair = [&Map](const FVector& P)
+		{
+			const float X = static_cast<float>(P.X);
+			const float Y = static_cast<float>(P.Y);
+			const colony::InsectLair& Lair = Map.lair();
+			return Lair.in(X, Y) > 0.3f && Lair.pastSeam(X, Y) > -0.5f && P.Z < Lair.ceilingAt(X, Y) - 0.2f && P.Z > Lair.floorAt(X, Y) - 0.5f;
+		};
+		if (Map.hasDeepLevel() && InLair(PivotM))
+		{
+			FVector Free = Pivot;
+			for (int32 Step = 1; Step <= 24; ++Step)
+			{
+				const FVector At = FMath::Lerp(Pivot, Location, Step / 24.0);
+				const FVector AtM = (At - Bridge->GetWorldOrigin()) / 100.0;
+				if (Map.lair().pastSeam(static_cast<float>(AtM.X), static_cast<float>(AtM.Y)) > -0.5f && !InLair(AtM))
+				{
+					break;
+				}
+				Free = At;
+			}
+			Location = Free;
+			const float X = static_cast<float>((Location.X - Bridge->GetWorldOrigin().X) / 100.0);
+			const float Y = static_cast<float>((Location.Y - Bridge->GetWorldOrigin().Y) / 100.0);
+			Location.Z = FMath::Max(Location.Z, Bridge->GetWorldOrigin().Z + Map.lair().floorAt(X, Y) * 100.0 + ProtagonistMinCameraHeight);
+		}
+		else if ((Local.X >= 0.0 && Local.Y >= 0.0 && Local.X < Map.width() && Local.Y < Map.height()) ||
 			Map.inOuterReach(static_cast<float>(Local.X), static_cast<float>(Local.Y)))  // the land past the edge (outland.md)
 		{
 			const double GroundZ = Bridge->SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;

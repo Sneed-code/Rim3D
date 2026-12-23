@@ -7,6 +7,7 @@
 #include "ColonySim/ForestGen.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Movement.h"
@@ -107,7 +108,8 @@ void Procgen::planRuins(Map& map) {
         grid.heights_[i] = map.groundHeight(c);
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;  // no ruin on the railway
+        const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);  // the insect lair's hole
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
         // No ruin where the map's plan keeps the ground free.
         grid.roadMask_[i] = map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) ? 1 : 0;
     }
@@ -390,13 +392,14 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             piece.z = p.z_;
             piece.yawDeg = p.yawDeg_;
             piece.leanDeg = p.leanDeg_;
-            piece.sx = p.sx_;
-            piece.sy = p.sy_;
-            piece.sz = p.sz_;
+            // A cave piece says how big it is in metres; what is drawn wants how many times its model's own size.
+            piece.sx = p.sx_ / std::max(0.01f, kind.sizeX_);
+            piece.sy = p.sy_ / std::max(0.01f, kind.sizeY_);
+            piece.sz = p.sz_ / std::max(0.01f, kind.sizeZ_);
             dress_.add(piece);
             const CellPos c{static_cast<int>(std::floor(p.x_)), static_cast<int>(std::floor(p.y_)), 0};
             if (p.blocksWalk_ && map.inBounds(c)) {
-                const float reach = 0.5f * std::min(kind.sizeX_ * p.sx_, kind.sizeY_ * p.sy_);
+                const float reach = 0.5f * std::min(p.sx_, p.sy_);
                 solids_.push_back(Solid{map.index(c), std::clamp(reach, 0.15f, 0.45f)});
             }
         }
@@ -460,8 +463,9 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.runoff[i] = map.runoff(c);
         in.fertility[i] = plants.fertility(c);
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
-        // No jungle under a mountain, in a cave or on the railway.
-        in.footprintMask[i] = map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;
+        // No jungle under a mountain or in a cave or on the railway.
+        const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
+        in.footprintMask[i] = map.roof(c) != Roof::None || nest || map.onRailway(c) ? 1 : 0;
     }
     if (map.plan() != nullptr) {
         in.open.resize(cells);

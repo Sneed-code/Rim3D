@@ -113,6 +113,8 @@ class SquadSystem;
 class CommanderSystem;
 class FieldCare;
 class MonsterSystem;
+class LairSystem;
+class MoundSystem;
 class Plants;
 class PowerGrid;
 class Regions;
@@ -229,6 +231,10 @@ struct SimSettings {
     // 90 = north) and the share of the map under sea; NaN / 0 leave it to the world tile (docs/design/coast-farms.md).
     float coastDeg = std::numeric_limits<float>::quiet_NaN();
     float coastShare = 0.0f;
+    // The great insect lair under the colony's own map (docs/design/insect-lair.md). Saved in its own section, "lair"; off
+    // in tools and tests that don't ask for it. `lairAt`: the bottom of its hole; out of bounds, a place is looked for.
+    bool insectLair = false;
+    CellPos lairAt{-1, -1, 0};
     bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
@@ -661,6 +667,9 @@ public:
 
     // Brood mounds and Remnant clusters (docs/design/monsters.md).
     MonsterSystem& monsters() { return *monsters_; }
+    MoundSystem& mounds() { return *mounds_; }
+    LairSystem& lair() { return *lair_; }
+    const LairSystem& lair() const { return *lair_; }
 
     // The narrator, incidents and threat points (docs/design/narrator.md).
     NatureEvents& nature() { return *nature_; }
@@ -1265,6 +1274,7 @@ private:
     std::unique_ptr<SquadSystem> squads_;      // after the fighters
     std::unique_ptr<CommanderSystem> commander_;  // after the squads and the raids
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
+    std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
@@ -1326,6 +1336,7 @@ private:
     std::unique_ptr<FieldCare> fieldCare_;    // after the raids, the fighters and the jobs, which hold a pointer to it
     std::unique_ptr<NarratorSystem> narrator_;  // after raids_
     std::unique_ptr<LootSystem> loot_;          // after the narrator, whose cargo pod it carries out
+    std::unique_ptr<LairSystem> lair_;          // after loot_ and monsters_
     std::unique_ptr<DisasterSystem> disasters_;  // T3, after the narrator and everything it touches
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
     std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)

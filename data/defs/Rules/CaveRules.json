@@ -39,29 +39,20 @@
    "entranceMaxGroundStepM": 2.2
   },
   "wallDressing": {
-   "about": "Rock-kit wall lining (assets/rock_kit.json) and organic wall noise rules that break voxel staircase tunnel walls.",
-   "wallNoiseSpanM": 5.5,
-   "wallNoiseJitterM": 0.24,
-   "wallYawJitterDeg": 11.0,
-   "wallLeanMaxDeg": 5.0,
+   "about": "The rock faces along cave and mine walls (tools/cavekit): they follow the walls' smooth line, not the steps of the cells.",
+   "wallYawJitterDeg": 4.0,
+   "wallLeanMaxDeg": 2.0,
    "wallScaleMin": 0.88,
-   "wallScaleMax": 1.18,
-   "naturalWallCoverage": 0.94,
+   "wallScaleMax": 1.12,
+   "naturalWallCoverage": 1.0,
    "mineWallCoverage": 0.6,
-   "cornerCoverage": 0.95,
    "footChance": 0.58,
    "lipChance": 0.78,
    "wallFaces": [
-    "Cliff_Face_4m_A",
-    "Cliff_Face_4m_B",
-    "Cliff_Face_4m_C"
+    "Cave_Wall_A",
+    "Cave_Wall_B",
+    "Cave_Wall_C"
    ],
-   "lowFaces": [
-    "Cliff_Face_1m_A",
-    "Cliff_Face_1m_B"
-   ],
-   "cornerOuter": "Cliff_Corner_Outer",
-   "cornerInner": "Cliff_Corner_Inner",
    "footPieces": [
     "Cliff_Foot_A",
     "Cliff_Foot_B"
@@ -69,7 +60,8 @@
    "lipPieces": [
     "Cliff_Lip_A",
     "Cliff_Lip_B"
-   ]
+   ],
+   "wallCorner": "Cave_Wall_Corner"
   },
   "karst": {
    "about": "Tropical karst features: sinkholes/cenotes with water, river caves, sea caves, collapsed entrances, skylights.",
@@ -223,6 +215,36 @@
     "wetDecalChance": 0.15,
     "timberHintSpacingM": 1.5
    }
+  },
+  "roughing": {
+   "about": "A skin of rough rock over the flat cave ceilings and floors, with thin straws, fallen blocks and rimstone dams (ours; pieces by tools/cavekit, docs/design/cave-kit.md). ceilingDropM: how far under the ceiling the lowest point hangs.",
+   "ceilings": [
+    "Cave_Ceiling_A",
+    "Cave_Ceiling_B",
+    "Cave_Ceiling_C"
+   ],
+   "floors": [
+    "Cave_Floor_A",
+    "Cave_Floor_B"
+   ],
+   "spacingM": 2.0,
+   "ceilingCoverage": 1.0,
+   "ceilingDropM": 0.62,
+   "floorCoverage": 1.0,
+   "strawChance": 0.05,
+   "breakdownChance": 0.06,
+   "bigBreakdownChancePerChamber": 0.55,
+   "rimstoneChancePerPool": 0.8,
+   "pebbles": [
+    "Cave_Pebbles_A",
+    "Cave_Pebbles_B"
+   ],
+   "pebbleChance": 0.3,
+   "feet": [
+    "Cave_Foot_A",
+    "Cave_Foot_B"
+   ],
+   "footChance": 0.72
   },
   "lighting": {
    "about": "Unreal Engine lighting & fog rules for caves and mines. Distances in metres, temperatures in Kelvin.",
@@ -1635,7 +1657,7 @@
      0.64,
      0.56
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_S/SM_Cave_Stalactite_S",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalactite_S/SM_Cave_Stalactite_S",
     "note": "Small tapering karst limestone ceiling icicle with wet calcite tip."
    },
    {
@@ -1658,7 +1680,7 @@
      0.61,
      0.53
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_M/SM_Cave_Stalactite_M",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalactite_M/SM_Cave_Stalactite_M",
     "note": "Medium ribbed stalactite cluster hanging from thick mountain ceiling."
    },
    {
@@ -1681,7 +1703,7 @@
      0.58,
      0.5
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalactite_L/SM_Cave_Stalactite_L",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalactite_L/SM_Cave_Stalactite_L",
     "note": "Large fluted chandelier stalactite for wide cave chambers."
    },
    {
@@ -1704,7 +1726,7 @@
      0.61,
      0.52
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_S/SM_Cave_Stalagmite_S",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalagmite_S/SM_Cave_Stalagmite_S",
     "note": "Small wet calcite stalagmite seated on damp cave floor along walls."
    },
    {
@@ -1727,7 +1749,7 @@
      0.59,
      0.5
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_M/SM_Cave_Stalagmite_M",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalagmite_M/SM_Cave_Stalagmite_M",
     "note": "Medium tiered dripstone stalagmite with glossy wet mineral rings."
    },
    {
@@ -1750,7 +1772,7 @@
      0.56,
      0.48
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Stalagmite_L/SM_Cave_Stalagmite_L",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Stalagmite_L/SM_Cave_Stalagmite_L",
     "note": "Tall bossed stalagmite turret for deep karst chambers."
    },
    {
@@ -1773,7 +1795,7 @@
      0.64,
      0.54
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Flowstone_Column/SM_Cave_Flowstone_Column",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Flowstone_Column/SM_Cave_Flowstone_Column",
     "note": "Floor-to-ceiling fused travertine column acting as natural chamber roof support."
    },
    {
@@ -1796,7 +1818,7 @@
      0.66,
      0.55
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Flowstone_Drapery/SM_Cave_Flowstone_Drapery",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Flowstone_Drapery/SM_Cave_Flowstone_Drapery",
     "note": "Curtain of banded wet calcite flowstone clinging to a wet cave wall."
    },
    {
@@ -1819,7 +1841,7 @@
      0.19,
      0.15
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Guano_Mound/SM_Cave_Guano_Mound",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Guano_Mound/SM_Cave_Guano_Mound",
     "note": "Low dark-brown organic guano mound beneath high dark chamber ceilings."
    },
    {
@@ -1842,7 +1864,7 @@
      0.72,
      0.34
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Ore_Glint/SM_Cave_Ore_Glint",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Ore_Glint/SM_Cave_Ore_Glint",
     "note": "Faceted metallic/mineral vein cluster embedded flush on exposed ore rock faces; tinted per ore def."
    },
    {
@@ -1865,7 +1887,7 @@
      0.84,
      0.92
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Cave_Crystal_Cluster/SM_Cave_Crystal_Cluster",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Crystal_Cluster/SM_Cave_Crystal_Cluster",
     "note": "Translucent quartz/calcite crystal cluster catching skylight or lamp bounce in deep pockets."
    },
    {
@@ -1888,7 +1910,7 @@
      0.31,
      0.19
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_TimberSet_Intact/SM_Mine_TimberSet_Intact",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_TimberSet_Intact/SM_Mine_TimberSet_Intact",
     "note": "Full 3 m drift timber set: two stout posts, cap beam, knee braces and overhead lagging."
    },
    {
@@ -1911,7 +1933,7 @@
      0.25,
      0.16
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_TimberSet_Damaged/SM_Mine_TimberSet_Damaged",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_TimberSet_Damaged/SM_Mine_TimberSet_Damaged",
     "note": "Cracked leaning mine timber set with splintered cap beam for abandoned/collapsing drifts."
    },
    {
@@ -1934,7 +1956,7 @@
      0.28,
      0.2
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Straight/SM_Mine_Rail_Straight",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Rail_Straight/SM_Mine_Rail_Straight",
     "note": "1.5 m narrow-gauge (600 mm) rusty steel rail section on rough timber sleepers."
    },
    {
@@ -1957,7 +1979,7 @@
      0.28,
      0.2
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Curve/SM_Mine_Rail_Curve",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Rail_Curve/SM_Mine_Rail_Curve",
     "note": "90-degree narrow-gauge mine rail bend/switch section on timber sleepers."
    },
    {
@@ -1980,7 +2002,7 @@
      0.26,
      0.18
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_End/SM_Mine_Rail_End",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Rail_End/SM_Mine_Rail_End",
     "note": "Timber-and-iron buffer stop at the end of a mine drift track."
    },
    {
@@ -2003,7 +2025,7 @@
      0.26,
      0.2
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Cart_Intact/SM_Mine_Cart_Intact",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Cart_Intact/SM_Mine_Cart_Intact",
     "note": "Riveted steel side-tipping ore cart seated on 600 mm rails, half-full of raw ore."
    },
    {
@@ -2026,7 +2048,7 @@
      0.24,
      0.18
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Cart_Derailed/SM_Mine_Cart_Derailed",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Cart_Derailed/SM_Mine_Cart_Derailed",
     "note": "Tilted rusted ore cart off the rails beside spilled ore chunks in an abandoned adit."
    },
    {
@@ -2049,7 +2071,7 @@
      0.3,
      0.2
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Headframe/SM_Mine_Headframe",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Headframe/SM_Mine_Headframe",
     "note": "Timber A-frame shaft headframe with sheave wheel and collar cribbing over a deep vertical shaft."
    },
    {
@@ -2072,7 +2094,7 @@
      0.72,
      0.32
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Lantern_Hanging/SM_Mine_Lantern_Hanging",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Lantern_Hanging/SM_Mine_Lantern_Hanging",
     "note": "Caged oil/electric miner's lantern suspended from a drift cap beam."
    },
    {
@@ -2337,7 +2359,7 @@
      0.31,
      0.16
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Rail_Switch/SM_Mine_Rail_Switch",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Rail_Switch/SM_Mine_Rail_Switch",
     "note": "Narrow-gauge 600 mm mine turnout switch with frog, diverging rails, and iron throw lever for rail spurs."
    },
    {
@@ -2360,7 +2382,7 @@
      0.36,
      0.31
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_Collapse_RubbleCone/SM_Mine_Collapse_RubbleCone",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_Collapse_RubbleCone/SM_Mine_Collapse_RubbleCone",
     "note": "Steep conical roof-fall rubble mound with broken limestone slabs and jutting snapped mine timbers plugging a collapsed drift."
    },
    {
@@ -2383,8 +2405,399 @@
      0.29,
      0.2
     ],
-    "meshPath": "/Game/Rim3D/Generated/CaveProps/Mine_VentShaft_Collar/SM_Mine_VentShaft_Collar",
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Mine_VentShaft_Collar/SM_Mine_VentShaft_Collar",
     "note": "Timber-cribbed surface ventilation shaft chimney with louvered iron grate seated over a deep mine air shaft on the mountain slope."
+   },
+   {
+    "kind": "Cave_Wall_A",
+    "index": 88,
+    "group": "tunnel_wall",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.6,
+     0.9,
+     4.0
+    ],
+    "shape": "tunnel_wall",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Wall_A/SM_Cave_Wall_A",
+    "note": "Broken limestone wall, leaning out into the ceiling overhead."
+   },
+   {
+    "kind": "Cave_Wall_B",
+    "index": 89,
+    "group": "tunnel_wall",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.6,
+     0.9,
+     4.0
+    ],
+    "shape": "tunnel_wall",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Wall_B/SM_Cave_Wall_B",
+    "note": "Bedded limestone wall, some layers eaten back."
+   },
+   {
+    "kind": "Cave_Wall_C",
+    "index": 90,
+    "group": "tunnel_wall",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.6,
+     0.9,
+     4.0
+    ],
+    "shape": "tunnel_wall",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Wall_C/SM_Cave_Wall_C",
+    "note": "Wall hollowed smooth by water."
+   },
+   {
+    "kind": "Cave_Ceiling_A",
+    "index": 91,
+    "group": "cave_ceiling",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.4,
+     3.4,
+     0.84
+    ],
+    "shape": "cave_ceiling",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Ceiling_A/SM_Cave_Ceiling_A",
+    "note": "Broken ceiling: tilted blocks and ledges."
+   },
+   {
+    "kind": "Cave_Ceiling_B",
+    "index": 92,
+    "group": "cave_ceiling",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.4,
+     3.4,
+     0.84
+    ],
+    "shape": "cave_ceiling",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Ceiling_B/SM_Cave_Ceiling_B",
+    "note": "Ceiling of smooth solution domes."
+   },
+   {
+    "kind": "Cave_Ceiling_C",
+    "index": 93,
+    "group": "cave_ceiling",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.4,
+     3.4,
+     0.84
+    ],
+    "shape": "cave_ceiling",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Ceiling_C/SM_Cave_Ceiling_C",
+    "note": "Ceiling with a long dripping crack."
+   },
+   {
+    "kind": "Cave_Floor_A",
+    "index": 94,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.2,
+     3.2,
+     0.19
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Floor_A/SM_Cave_Floor_A",
+    "note": "Worn bedrock and loose stones, a few cm high."
+   },
+   {
+    "kind": "Cave_Floor_B",
+    "index": 95,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     3.2,
+     3.2,
+     0.19
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Floor_B/SM_Cave_Floor_B",
+    "note": "Gravel and silt, a few cm high."
+   },
+   {
+    "kind": "Cave_Rimstone",
+    "index": 96,
+    "group": "rimstone",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     2.4,
+     0.36
+    ],
+    "shape": "rimstone",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Rimstone/SM_Cave_Rimstone",
+    "note": "Shallow calcite terraces beside a pool."
+   },
+   {
+    "kind": "Cave_Straws",
+    "index": 97,
+    "group": "stalactite",
+    "source": "new_piece",
+    "anchor": "ceiling",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.18,
+     0.33,
+     0.47
+    ],
+    "shape": "stalactite",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Straws/SM_Cave_Straws",
+    "note": "Thin hollow calcite straws along a crack."
+   },
+   {
+    "kind": "Cave_Breakdown_A",
+    "index": 98,
+    "group": "breakdown",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": true,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.72,
+     1.5,
+     0.76
+    ],
+    "shape": "breakdown",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Breakdown_A/SM_Cave_Breakdown_A",
+    "note": "Big blocks fallen from the ceiling; blocks walking."
+   },
+   {
+    "kind": "Cave_Breakdown_B",
+    "index": 99,
+    "group": "breakdown",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.1,
+     1.09,
+     0.37
+    ],
+    "shape": "breakdown",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Breakdown_B/SM_Cave_Breakdown_B",
+    "note": "A few fallen stones at the foot of a wall."
+   },
+   {
+    "kind": "Cave_Wall_Corner",
+    "index": 100,
+    "group": "tunnel_corner",
+    "source": "new_piece",
+    "anchor": "wall",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.6,
+     1.2,
+     4.0
+    ],
+    "shape": "tunnel_corner",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Wall_Corner/SM_Cave_Wall_Corner",
+    "note": "A rough half column over a corner of rock that sticks out into the cave."
+   },
+   {
+    "kind": "Cave_Foot_A",
+    "index": 101,
+    "group": "cave_foot",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     1.1,
+     0.38
+    ],
+    "shape": "cave_foot",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Foot_A/SM_Cave_Foot_A",
+    "note": "Blocks, stones and silt crumbled off a wall, along its foot."
+   },
+   {
+    "kind": "Cave_Foot_B",
+    "index": 102,
+    "group": "cave_foot",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     1.05,
+     0.27
+    ],
+    "shape": "cave_foot",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Foot_B/SM_Cave_Foot_B",
+    "note": "Smaller stones and silt along a wall's foot."
+   },
+   {
+    "kind": "Cave_Pebbles_A",
+    "index": 103,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.53,
+     1.55,
+     0.11
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Pebbles_A/SM_Cave_Pebbles_A",
+    "note": "Loose stones on the open floor."
+   },
+   {
+    "kind": "Cave_Pebbles_B",
+    "index": 104,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.92,
+     1.05,
+     0.19
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Pebbles_B/SM_Cave_Pebbles_B",
+    "note": "A few bigger loose stones on the open floor."
    }
   ]
  }

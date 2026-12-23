@@ -8,6 +8,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Pathfinder.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/ThreatMap.h"
 
@@ -139,6 +140,20 @@ struct Animal {
 enum class AnimalHours : uint8_t { Day, Night, Dusk };
 
 struct BurrowView;  // Snapshot.h
+
+// How a hive insect finds its way (`race.tracker`, AnimalTrack.cpp, docs/design/monsters.md "Insects think"): a path round
+// walls and through caves to whoever it is after, or to a noise it goes to look at, and the door or wall it breaks on the
+// way. Only on an animal that has needed one.
+enum class TrackPhase : uint8_t { None, Wait, Follow, Break };
+enum class TrackTask : uint8_t { Chase, Search, Home };  // after its enemy; calm, on its way to a noise; calm, back to its mound
+struct InsectTrack {
+    TrackTask task = TrackTask::Chase;
+    TrackPhase phase = TrackPhase::None;
+    PathTicket path;           // Wait: the path it asked for
+    CellPos goal;              // where the path goes (the enemy's cell when it was asked for, or the noise)
+    Entity blocker = kNoEntity;  // the building at the end of the path that it has to break
+    int64_t again = 0;         // it asks for no other path before this step
+};
 
 // The numbers (AnimalRules in data/defs/Rules/AnimalRules.json, all ours: RimWorld's animals have
 // no herd walking to copy).
@@ -275,7 +290,7 @@ COLONY_API Animal makeAnimalFor(const Def& def);
 class COLONY_API AnimalSystem {
 public:
     // `biome` names the Biomes def that says which animals live here and how many.
-    AnimalSystem(Things& things, const Map& map, Plants& plants, HealthSystem& health, const DefDatabase& defs,
+    AnimalSystem(Things& things, Map& map, Plants& plants, HealthSystem& health, const DefDatabase& defs,
                  const GameTime& time, uint64_t seed, const std::string& biome);
     ~AnimalSystem();
     AnimalSystem(const AnimalSystem&) = delete;
@@ -344,7 +359,7 @@ public:
     // the incident tasks use it. False if it is no living animal that could.
     bool enrage(Entity animal, AnimalTemper temper, Entity target);
     // Sends a calm wild animal that is standing about or wandering walking straight back toward `goal` (insects keep to
-    // their mounds, Monsters.h). False if it can't set off now: asleep, eating, fighting or fleeing, or not set up yet.
+    // their mounds, Monsters.h; a tracker finds a path if there is no straight way). False if it can't set off now: asleep, eating, fighting or fleeing, or not set up yet.
     bool walkBack(Entity animal, CellPos goal);
     // Whether the fighter AI takes the animal for an enemy.
     bool hostile(Entity animal) const;
@@ -376,6 +391,13 @@ public:
     float foodCapacity(Entity animal) const;
     // Adds nutrition (up to what it can hold).
     void addFood(Entity animal, float nutrition);
+    // Hive insects (AnimalTrack.cpp). Sends a calm tracker to look at a noise at `cell`; it attacks whoever it finds there.
+    // False if it can't: not a tracker, busy, or no way to it.
+    bool investigate(Entity animal, CellPos cell);
+    // Metres within which animals hear a shot of `gun` (its own `noiseRadius`, else AnimalRules.hearShot).
+    float hearingOf(DefId gun) const;
+    // On its way to a noise or back to its mound.
+    bool onErrand(Entity animal) const;
     // Sends a tame animal walking to a cell, round walls if need be (a male setting out for a female, Breeding.h). False if it
     // can't set off now: it is wild, asleep, not set up yet, or waiting for another path.
     bool goTo(Entity animal, CellPos goal);
@@ -443,6 +465,7 @@ private:
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
         // least `minDistance` off for it to dig in, and it comes up within `emergeDistance`; the burst as it comes up.
         bool burrower = false;
+        bool tracker = false;  // `race.tracker` (ours): finds paths to its enemies and breaks doors and walls in its way
         int diveSteps = 60;
         int emergeSteps = 48;
         int maxUnderSteps = 900;
@@ -473,6 +496,14 @@ private:
     void goRound(Entity e, Animal& a, const Kind& kind, int64_t now, Entity enemy);
     bool feastStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     bool startDive(Entity e, Animal& a, const Kind& kind, float enemyDistance, int64_t now);
+    bool trackChase(Entity e, Animal& a, const Kind& kind, Entity enemy, int64_t now);
+    bool searchStep(Entity e, Animal& a, const Kind& kind, int64_t now);
+    bool sendTrack(Entity animal, CellPos cell, TrackTask task);
+    bool askTrack(Entity e, InsectTrack& t, CellPos goal, int64_t now);
+    void takeTrack(Entity e, Animal& a, const Kind& kind, InsectTrack& t, float speedShare, AnimalMode mode);
+    void dropTrack(Entity e);
+    Entity shutDoorAt(CellPos c) const;
+    Entity wallBetween(Entity e, CellPos goal, CellPos& stand) const;
     void burrowStep(Entity e, Animal& a, const Kind& kind, int64_t now);
     void emerge(Entity e, Animal& a, const Kind& kind, int64_t now);
     Entity nearestColonist(Entity e, float range) const;
@@ -537,7 +568,7 @@ private:
     int packSize(Entity e, const Animal& a) const;
 
     Things& things_;
-    const Map& map_;
+    Map& map_;
     Plants& plants_;
     HealthSystem& health_;
     const DefDatabase& defs_;

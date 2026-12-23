@@ -256,6 +256,10 @@ struct ThingView {
     // toppledAt is the step it fell (Unreal draws the fall from then). uprightMarked: the player ordered it stood up.
     bool toppled = false;
     bool uprightMarked = false;
+    // A brood mound (monsters.md "Insects think"): the player ordered it destroyed; how stirred up its nest is
+    // (0 quiet, 1 some have gone to look at a noise, 2 all of them are out to kill).
+    bool nestMarked = false;
+    uint8_t nestMood = 0;
     float toppleNx = 0.0f;
     float toppleNy = 0.0f;
     float toppleEdge = 0.0f;

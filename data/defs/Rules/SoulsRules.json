@@ -75,6 +75,8 @@
     "advanceStep": 0.6,
     "advanceShare": 0.4,
     "pushMaxBodySize": 1.6,
+    "pushWeightMost": 1.8,
+    "pushBigRatio": 2.0,
     "shoveSteps": 9,
     "thrustLunge": 2.2,
     "thrustRoom": 0.7,

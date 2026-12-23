@@ -6,6 +6,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -17,6 +18,7 @@ class DefDatabase;
 class FighterSystem;
 class HealthSystem;
 class Map;
+class MoundSystem;
 class RaidSystem;
 class Rng;
 class Things;
@@ -52,8 +54,8 @@ public:
     // RimWorld's infestations; otherwise (the dev command) any roof, or open ground if nowhere is roofed.
     bool infest(float points, std::string& error, bool underMountain = false);
     bool remnantCluster(float points, int edge, std::string& error);
-    // A single mound at `cell` (a dev tool and test hook).
-    Entity spawnHive(CellPos cell);
+    // A single mound at `cell`, with hive props scattered round it or without.
+    Entity spawnHive(CellPos cell, bool props = true);
 
     // Once a game second, with the events of the step (a destroyed mound leaves jelly behind).
     void step(const std::vector<Event>& events, size_t from);
@@ -61,6 +63,14 @@ public:
     size_t hiveCount() const;
     bool isHive(DefId def) const;
     bool isInsect(DefId def) const;
+    std::vector<Entity> hives() const;  // the mounds, by entity
+    // Insects worth `points` dig their way up round `cell` and go for whoever is near; no mound comes with them. How many did.
+    int emerge(CellPos cell, float points, int most);
+    float threatPoints() const;  // what the colony is worth now (the raid rule)
+    // Which nests are angry (they follow further from home). None: none is.
+    void setNests(const MoundSystem* nests);
+    // The great lair's own insects (LairLife.h), which it leads itself; its mounds make jelly here, but no brood and no new mounds.
+    void setLed(std::function<bool(Entity)> led);
 
 private:
     struct Impl;

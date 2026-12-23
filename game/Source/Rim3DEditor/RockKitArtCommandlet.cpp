@@ -407,6 +407,22 @@ namespace
 				Colours.Add(FString(Entry.Key), FLinearColor(static_cast<float>((*Mean)[0]->AsNumber()), static_cast<float>((*Mean)[1]->AsNumber()), static_cast<float>((*Mean)[2]->AsNumber())));
 			}
 		}
+		// The cave kit's plain rock (docs/design/cave-kit.md) wears the map's rock colour too.
+		FString KitText;
+		TSharedPtr<FJsonObject> Kit;
+		const FString KitFile = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/cave_kit_art.json"));
+		const TSharedPtr<FJsonObject>* Means = nullptr;
+		if (FFileHelper::LoadFileToString(KitText, *KitFile) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(KitText), Kit) && Kit.IsValid() && Kit->TryGetObjectField(TEXT("means"), Means))
+		{
+			for (const auto& Entry : (*Means)->Values)
+			{
+				const TArray<TSharedPtr<FJsonValue>>* Mean = nullptr;
+				if (Entry.Value->TryGetArray(Mean) && Mean->Num() == 3)
+				{
+					Colours.Add(FString(Entry.Key), FLinearColor(static_cast<float>((*Mean)[0]->AsNumber()), static_cast<float>((*Mean)[1]->AsNumber()), static_cast<float>((*Mean)[2]->AsNumber())));
+				}
+			}
+		}
 		return Colours;
 	}
 }

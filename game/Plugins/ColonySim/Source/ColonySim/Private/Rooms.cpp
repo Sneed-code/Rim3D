@@ -215,7 +215,9 @@ void Rooms::rebuild() {
             }
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
-        if (room.bounds.level == Map::kSkyLevel) {
+        if (room.bounds.level == Map::kDeepLevel) {
+            room.openToAir = true;  // the insect lair: never a room to roof
+        } else if (room.bounds.level == Map::kSkyLevel) {
             // On a floating rock: a glade shut in by trees, or by lumps of ore alone, is no room.
             bool built = false;
             for (const CellPos& c : cellsOf(room)) {

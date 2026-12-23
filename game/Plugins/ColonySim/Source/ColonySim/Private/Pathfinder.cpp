@@ -2,6 +2,7 @@
 
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Regions.h"
@@ -57,7 +58,7 @@ Pathfinder::Pathfinder(Map& map) : map_(map) {
 }
 
 int Pathfinder::cellKey(CellPos c) const {
-    return c.level * cellsPerLevel_ + map_.index(c);
+    return levelSlot_[static_cast<size_t>(c.level)] * cellsPerLevel_ + map_.index(c);
 }
 
 // The cell pass's arrays hold every level a path may use; upper levels are added the first time a
@@ -400,12 +401,17 @@ bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     solidsChangeCount_ = map_.solids().changes();
     start_ = start;
     goal_ = goal;
-    int levels = 1;
-    // The floating tops only when the way starts on one: nothing leads there from below.
-    const int reach = start.level == Map::kSkyLevel ? map_.levels() : std::min(map_.levels(), Map::kLevels);
-    for (int level = 1; level < reach; ++level) {
-        if (regions.regionIdsOnLevel(level) != nullptr) {
-            levels = level + 1;
+    // The levels a way can use, packed into the cell pass's arrays: the storeys, the floating tops only when the way starts
+    // on one (nothing leads there from below), the insect lair only when the way starts or ends in it (one mouth: nobody
+    // passes through).
+    int levels = 0;
+    for (int level = 0; level < Map::kAllLevels; ++level) {
+        const bool asked = level < Map::kLevels || (level == Map::kSkyLevel && start.level == level) ||
+                           (level == Map::kDeepLevel && (start.level == level || goal.level == level));
+        const bool used = level == 0 || (asked && level < map_.levels() && regions.regionIdsOnLevel(level) != nullptr);
+        levelSlot_[static_cast<size_t>(level)] = used ? levels : -1;
+        if (used) {
+            slotLevel_[static_cast<size_t>(levels++)] = level;
         }
     }
     sizeCellArrays(levels);
@@ -613,7 +619,7 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
     // Per level, kNoRegion where a cell can't be walked; null for a level with nothing built on it.
     const RegionId* regionOfLevel[Map::kAllLevels];
     for (int level = 0; level < Map::kAllLevels; ++level) {
-        regionOfLevel[level] = regions.regionIdsOnLevel(level);
+        regionOfLevel[level] = levelSlot_[static_cast<size_t>(level)] >= 0 ? regions.regionIdsOnLevel(level) : nullptr;
     }
     if (regionOfLevel[goal_.level] == nullptr) {
         return Outcome::Failed;  // an upper level with nothing built on it
@@ -653,7 +659,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
             return Outcome::Found;
         }
 
-        const int level = c / perLevel;
+        const int slot = c / perLevel;
+        const int level = slotLevel_[static_cast<size_t>(slot)];
         const int cx = (c % perLevel) % w;
         const int cy = (c % perLevel) / w;
         const RegionId* regionOf = regionOfLevel[level];
@@ -668,7 +675,7 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         const SolidLayer& solids = map_.solids();
         const bool solidLevel = solids.any(level);
         const uint8_t* solidGround = level == 0 && solidLevel ? solids.groundStates() : nullptr;
-        const int base = level * perLevel;
+        const int base = slot * perLevel;
         // Danger-aware paths: the side's danger in the block of the cell stepped into (level 0 only).
         const uint8_t* danger = level == 0 ? dangerBlocks_ : nullptr;
         const int dangerWide = danger != nullptr ? danger_->blocksWide() : 0;
@@ -743,7 +750,7 @@ void Pathfinder::buildPath(std::vector<CellPos>& out) const {
     out.clear();
     const int start = cellKey(start_);
     for (int i = cellKey(goal_); i != start; i = parent_[static_cast<size_t>(i)]) {
-        out.push_back(map_.cellAt(i % cellsPerLevel_, i / cellsPerLevel_));
+        out.push_back(map_.cellAt(i % cellsPerLevel_, slotLevel_[static_cast<size_t>(i / cellsPerLevel_)]));
     }
     std::reverse(out.begin(), out.end());
 }

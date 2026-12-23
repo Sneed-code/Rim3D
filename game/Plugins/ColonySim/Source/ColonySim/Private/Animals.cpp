@@ -84,7 +84,7 @@ Animal makeAnimalFor(const Def& def) {
     return a;
 }
 
-AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, HealthSystem& health,
+AnimalSystem::AnimalSystem(Things& things, Map& map, Plants& plants, HealthSystem& health,
                            const DefDatabase& defs, const GameTime& time, uint64_t seed, const std::string& biome)
     : things_(things),
       map_(map),
@@ -242,6 +242,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
         k.pounces = def.has("pounce");
         k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
+        k.tracker = def.flag("race.tracker");
         if (def.has("burrow")) {
             k.burrower = true;
             k.diveSteps = std::max(1, static_cast<int>(def.number("burrow.diveSteps", k.diveSteps)));
@@ -495,6 +496,13 @@ void AnimalSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(a->burrowX);
         h.add(a->burrowY);
         h.add(a->burrowAfter);
+    }
+    if (const InsectTrack* t = things_.registry().try_get<InsectTrack>(e)) {
+        h.add(static_cast<int>(t->phase) + 8 * static_cast<int>(t->task));
+        h.add(t->goal.x);
+        h.add(t->goal.y);
+        h.add(entt::to_integral(t->blocker));
+        h.add(t->again);
     }
     if (a->drinkAt != 0 || a->alertAfter != 0 || a->fleeLegs != 0) {
         h.add(a->drinkAt);
@@ -1195,6 +1203,7 @@ void AnimalSystem::think(Entity e) {
             if (AnimalCare* dying = husbandry_ != nullptr ? reg.try_get<AnimalCare>(e) : nullptr) {
                 cancelPath(*dying);
             }
+            dropTrack(e);
             a.diedAt = now;
             a.mode = AnimalMode::Idle;
             a.nextThink = now + gone;

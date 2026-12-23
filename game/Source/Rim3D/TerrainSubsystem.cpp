@@ -27,6 +27,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/GlassHouses.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
@@ -423,11 +424,18 @@ namespace
 				}
 			}
 		}
+		// The mouth of the insect lair (docs/design/insect-lair.md): past its line the floor, the walls and the roof are the
+		// lair's own (UInsectLairSubsystem), and so is the earth over it, so the ground stops there.
+		const auto LairInner = [&Map](int32 X, int32 Y)
+		{
+			return Map.hasDeepLevel() && (Map.lair().mouthRock(X, Y)
+				|| (Map.lair().onSeam(X, Y) && Map.lair().pastSeam(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f) > 0.0f));
+		};
 		for (int32 Y = 0; Y < Ny; ++Y)
 		{
 			for (int32 X = 0; X < Nx; ++X)
 			{
-				if (!IsRock(X0 + X, Y0 + Y))
+				if (!IsRock(X0 + X, Y0 + Y) && !LairInner(X0 + X, Y0 + Y))
 				{
 					const int32 I = Y * Side + X;
 					Ground.Triangles.Append({I, I + Side, I + 1, I + 1, I + Side, I + Side + 1});
@@ -490,6 +498,10 @@ namespace
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
+				if (LairInner(X, Y))
+				{
+					continue;
+				}
 				const bool bRock = IsRock(X, Y);
 				const bool bHollow = !bRock && Map.roof(colony::CellPos{X, Y, 0}) == colony::Roof::Thick;
 				if (!bRock && !bHollow)
