@@ -103,7 +103,7 @@ TEST_CASE("Unclip: a clean pose is left exactly as it was") {
 TEST_CASE("Unclip: a hand inside the belly comes out and the arm keeps its length") {
     Doll doll;
     const std::vector<Frame> wanted = doll.posed(kElbow, kWrist);
-    REQUIRE(doll.deep(wanted) > 0.08);
+    CHECK(doll.deep(wanted) > 0.08);
     std::vector<Frame> pose = wanted;
     doll.solver.step(doll.rig, doll.parent, pose, {}, unclip::Floor{}, 1.0 / 30.0);
     CHECK(doll.deep(pose) < 0.01);
@@ -175,7 +175,7 @@ TEST_CASE("Unclip: an arm run through someone goes round them") {
         trunk.push_back(two.rig.limbOf(static_cast<int>(i)) < 0 ? 1 : 0);
     }
     const std::vector<unclip::Other> others{{tb.data(), static_cast<int>(tb.size()), 0.5, trunk.data()}};
-    REQUIRE(one.deep(one.rest, others) > 0.08);
+    CHECK(one.deep(one.rest, others) > 0.08);
     std::vector<Frame> pose;
     for (int i = 0; i < 40; ++i) {
         pose = one.rest;
@@ -191,7 +191,7 @@ TEST_CASE("Unclip: a hand on a grip stays on it") {
     const V3 wrist = arm::add(elbow, arm::mul(arm::normal(V3{0.05, -0.9, 0.3}), 0.26));
     std::vector<Frame> pose = doll.posed(elbow, wrist);
     const double before = doll.deep(pose);
-    REQUIRE(before > 0.03);
+    CHECK(before > 0.03);
     unclip::Tuning tuning;
     tuning.fixed = 1u;
     doll.solver.step(doll.rig, doll.parent, pose, {}, unclip::Floor{}, 1.0 / 30.0, tuning);
