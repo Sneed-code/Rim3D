@@ -16,6 +16,7 @@
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
@@ -278,6 +279,13 @@ struct ThingView {
     // Buildings that burn fuel (docs/design/fuel.md): items of fuel in it of `fuelCapacity` (0 for a
     // building with none), whether colonists refuel it by themselves, and a fill order from the player.
     float fuel = 0.0f;
+    // Oil works (docs/design/oil.md): 0 to 1, how hard a pump jack, pump, refinery or gas plant works now, and how much of a
+    // refinery's gas goes up its flare.
+    float oilFlow = 0.0f;
+    float oilFlare = 0.0f;
+    uint8_t pipeArms = 0;   // OilPart::arms: bit per side something joins (1 north, 2 east, 4 south, 8 west), 16 a buried or raised link
+    uint8_t pipeSpan = 0;   // a raised pipe: metres to the next support north or east of it
+    bool valveShut = false;
     float fuelCapacity = 0.0f;
     bool autoRefuel = false;
     bool fillOrdered = false;
@@ -821,6 +829,7 @@ struct SeveredPieceView {
 // cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
 // whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
 struct AircraftView {
+    float fuel = -1.0f;   // 0 to 1 of its chemfuel tank, -1 for a machine that needs none
     uint32_t id = 0;
     DefId def;
     float x = 0.0f;
@@ -1512,6 +1521,8 @@ struct Snapshot {
     std::vector<CellPos> landingZone;
     uint64_t landingZoneChanges = ~0ULL;
     std::vector<ShuttleView> shuttles;
+    std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
+    std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the

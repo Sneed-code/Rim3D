@@ -125,6 +125,9 @@ struct AircraftSpec {
     float mountAt[2] = {0.0f, 0.0f};
     float boardReach = 8.0f;
     bool tough = false;
+    // Chemfuel (docs/design/oil.md): what its tank holds and what a minute (of real time at 1x) of full power burns; 0: needs none.
+    float fuelTank = 0.0f;
+    float fuelPerMinute = 0.0f;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -240,6 +243,7 @@ struct Aircraft {
     float steer = 0.0f;      // ground vehicles: the front wheels' turn (radians, left positive)
     float wheel = 0.0f;      // ground vehicles: how far the wheels have turned (radians, wrapped)
     AircraftInput input;
+    float fuel = -1.0f;      // chemfuel in the tank; below 0 it was never filled: full
 };
 
 struct AircraftSaved {
@@ -345,6 +349,12 @@ public:
     void bodyPoint(const Aircraft& a, float f, float l, float u, float& x, float& y, float& z) const;
     // Shots fired by every machine so far (tests).
     uint64_t shotsFired() const { return shots_; }
+
+    // Whether it burns fuel: the colony's own machines with a tank (raiders and robots bring what they need).
+    bool burnsFuel(const Aircraft& a) const;
+    float fuelShare(const Aircraft& a) const;  // 0 to 1, -1 for one that burns none
+    float fuelRoom(uint32_t id) const;         // units its tank still takes
+    float addFuel(uint32_t id, float units);   // returns what went in
 
     AircraftSaved saved() const;
     bool restore(const AircraftSaved& saved, std::string& error);

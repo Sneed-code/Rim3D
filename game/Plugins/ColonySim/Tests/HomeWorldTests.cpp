@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MapPlan.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Procgen.h"
@@ -248,6 +249,22 @@ TEST_CASE("Home map: the ship the colony came on lies on the spot the plan keeps
         const float y = static_cast<float>(wreck->rect.minY) + static_cast<float>(wreck->rect.sizeY) * 0.5f;
         MESSAGE("the wreck, ", wreck->rect.sizeX, " by ", wreck->rect.sizeY, " m, lies at ", x, ", ", y, "; its spot is ", spot->x, ", ", spot->y);
         CHECK(std::hypot(x - spot->x, y - spot->y) <= std::max(spot->rx, spot->ry));
+    }
+}
+
+TEST_CASE("Home map: the oil field lies on the place kept for it") {
+    for (const int size : {1000, 500}) {
+        CAPTURE(size);
+        const Sim& sim = homeSim(size);
+        const PlanArea* kept = sim.map().plan() != nullptr ? sim.map().plan()->area("oil") : nullptr;
+        CHECK(kept != nullptr);
+        if (kept == nullptr) {
+            return;
+        }
+        CHECK(sim.oil().patches().size() == 3);
+        for (const TarPatch& patch : sim.oil().patches()) {
+            CHECK(std::hypot(patch.x - kept->x, patch.y - kept->y) < 25.0f);
+        }
     }
 }
 

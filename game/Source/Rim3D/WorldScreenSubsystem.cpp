@@ -14,6 +14,7 @@
 #include "SimSubsystem.h"
 #include "TravelPanelSubsystem.h"
 
+#include "ColonySim/Oil.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Sim.h"
@@ -553,6 +554,10 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	if (T.road != colony::RoadKind::None)
 	{
 		Lines.Add(FString::Printf(TEXT("Road: %s"), UTF8_TO_TCHAR(colony::roadKindName(T.road))));
+	}
+	if (const USimSubsystem* const OilBridge = GetBridge(); OilBridge && OilBridge->GetSim() && colony::oilFieldOnTile(*World, OilBridge->GetSim()->defs(), Tile))
+	{
+		Lines.Add(TEXT("Oil field: three tar patches"));
 	}
 	if (T.rail)
 	{

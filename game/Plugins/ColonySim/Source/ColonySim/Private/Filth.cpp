@@ -51,6 +51,7 @@ Filth::Filth(Map& map, Things& things, const Floors& floors, const DefDatabase& 
         kind.name = def.defName();
         kind.beauty = static_cast<float>(def.number("stats.beauty", 0.0));
         kind.cleanliness = static_cast<float>(def.number("stats.cleanliness", 0.0));
+        kind.flammability = static_cast<float>(def.number("stats.flammability", 0.0));
         kind.trackable = def.flag("trackable", false);
         kind.cleanSeconds = static_cast<float>(def.number("cleanTicks", 35.0)) * numbers_.ticksToSeconds;
         kind.maxThickness = std::clamp(static_cast<int>(def.integer("maxThickness", 3)), 1, 255);

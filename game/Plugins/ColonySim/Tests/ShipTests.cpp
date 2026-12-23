@@ -356,6 +356,7 @@ TEST_CASE("Ship: a shard bought from a trader becomes the core, and the ship fli
     things.spawn("Steel", CellPos{12, 18, 0}, 75);
     things.spawn("Steel", CellPos{13, 18, 0}, 75);
     things.spawn("ComponentSpacer", CellPos{14, 18, 0}, 1);
+    things.spawn("Plastic", CellPos{15, 18, 0}, 75);  // spacer buildings take plastic (docs/design/oil.md)
     SHIP_REQUIRE(sim.research().unlock("SleeperPersuasion", error));
     sim.submit(PlaceBlueprintCommand{"ShipComputerCore", "", CellPos{5, 15, 0}, Rot4::North});
     sim.step();

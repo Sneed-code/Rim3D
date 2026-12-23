@@ -94,6 +94,7 @@ const PowerInfo& PowerGrid::info(DefId id) const {
         p.geyser = def.flag("power.needsGeyser");
         p.dryRadius = std::max(0, static_cast<int>(def.integer("dries.radius")));
         p.dryEvery = std::max(1, static_cast<int>(def.integer("dries.everySeconds")));
+        p.shared = def.flag("power.fromGas");
         p.fuelled = p.output > 0.0 && def.has("fuel");
         p.consumption = std::max(0.0, def.number("power.consumption"));
         p.battery = std::max(0.0, def.number("power.battery"));
@@ -465,6 +466,9 @@ void PowerGrid::balance(const GameTime& time) {
                         vents = vents || map_.geyser(c);
                     }
                     factor *= vents ? 1.0 : 0.0;
+                }
+                if (m.info->shared) {
+                    factor *= outputShare_ ? std::clamp(outputShare_(m.entity), 0.0, 1.0) : 0.0;
                 }
                 if (m.info->fuelled && fuel_ && !fuel_(m.entity)) {
                     factor = 0.0;

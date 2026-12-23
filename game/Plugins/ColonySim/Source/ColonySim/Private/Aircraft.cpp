@@ -84,6 +84,8 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.stepUp = static_cast<float>(def.number("aircraft.stepUp", s.stepUp));
     s.crashSpeed = static_cast<float>(def.number("aircraft.crashSpeed", s.crashSpeed));
     s.wheelRadius = std::max(0.05f, static_cast<float>(def.number("aircraft.wheelRadius", s.wheelRadius)));
+    s.fuelTank = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.tank", 0.0)));
+    s.fuelPerMinute = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.perMinute", 0.0)));
     s.robot = def.flag("aircraft.robot", false);
     s.rotor = def.flag("aircraft.rotor", false);
     s.tiltingFans = def.has("aircraft.tiltRate");
@@ -1055,6 +1057,25 @@ void AircraftSystem::step(int64_t now) {
                 }
             }
         }
+        if (burnsFuel(a)) {
+            if (a.fuel < 0.0f) {
+                a.fuel = s.fuelTank;
+            }
+            if (a.phase != AircraftPhase::Wreck && a.spin > 0.0f) {
+                a.fuel = std::max(0.0f, a.fuel - s.fuelPerMinute * a.spin * kAirDt / 60.0f);
+            }
+            if (a.fuel <= 0.0f && !s.ground) {
+                // Dry: it doesn't start, and in the air it sinks to the ground where it is on what is left in the lines.
+                if (a.phase == AircraftPhase::Spooling) {
+                    setPhase(a, AircraftPhase::Parked);
+                } else if (a.phase == AircraftPhase::Lifting || a.phase == AircraftPhase::Flying) {
+                    a.padX = a.x;
+                    a.padY = a.y;
+                    a.padYaw = a.yaw;
+                    setPhase(a, AircraftPhase::Landing);
+                }
+            }
+        }
         const float since = static_cast<float>(now - a.phaseStep) * kAirDt;
         const float ground = groundAt(a.x, a.y);
         if (s.robot && s.ground && a.phase != AircraftPhase::Wreck) {
@@ -1392,7 +1413,8 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
         return;
     }
     // The rider's hands, if fresh.
-    const bool fresh = a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
+    const bool dry = a.fuel == 0.0f && burnsFuel(a);  // it rolls to a stop
+    const bool fresh = !dry && a.rider != kNoEntity && a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
     const float fx = fresh ? a.input.fx : 0.0f;
     const float fy = fresh ? a.input.fy : 0.0f;
     const float throttle = std::min(1.0f, std::sqrt(fx * fx + fy * fy));
@@ -1501,7 +1523,7 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     a.vz = 0.0f;
     a.wheel = std::fmod(a.wheel + speed * kAirDt / s.wheelRadius, 2.0f * kAirPi);
     // The engine: idling with a rider on, revving with the throttle, off without one.
-    a.spin = airApproach(a.spin, a.rider != kNoEntity ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
+    a.spin = airApproach(a.spin, a.rider != kNoEntity && !dry ? 0.25f + 0.75f * throttle : 0.0f, 2.0f * kAirDt);
     if (s.groundGun) {
         // The turret follows the rider's look; the gun rises with it; the trigger fires along that line.
         const float lookYaw = fresh ? std::clamp(airAngleTo(a.yaw, a.input.steerYaw), -airRad(s.turretYawMax), airRad(s.turretYawMax)) : 0.0f;
@@ -1625,6 +1647,32 @@ AircraftSaved AircraftSystem::saved() const {
     return out;
 }
 
+bool AircraftSystem::burnsFuel(const Aircraft& a) const {
+    const AircraftSpec* s = spec(a.def);
+    return s != nullptr && s->fuelTank > 0.0f && !s->robot && a.faction == 1;  // kPlayerFaction
+}
+
+float AircraftSystem::fuelShare(const Aircraft& a) const {
+    return !burnsFuel(a) ? -1.0f : a.fuel < 0.0f ? 1.0f : a.fuel / spec(a.def)->fuelTank;
+}
+
+float AircraftSystem::fuelRoom(uint32_t id) const {
+    for (const Aircraft& a : aircraft_) {
+        if (a.id == id) {
+            return burnsFuel(a) && a.fuel >= 0.0f && a.phase != AircraftPhase::Wreck ? std::max(0.0f, spec(a.def)->fuelTank - a.fuel) : 0.0f;
+        }
+    }
+    return 0.0f;
+}
+
+float AircraftSystem::addFuel(uint32_t id, float units) {
+    const float in = std::clamp(units, 0.0f, fuelRoom(id));
+    if (Aircraft* a = in > 0.0f ? get(id) : nullptr) {
+        a->fuel += in;
+    }
+    return in;
+}
+
 bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     std::vector<Aircraft> loaded = saved.aircraft;
     for (Aircraft& a : loaded) {
@@ -1651,6 +1699,7 @@ void AircraftSystem::hashState(StateHasher& h) const {
     for (const Aircraft& a : aircraft_) {
         h.add(a.id);
         h.add(static_cast<uint32_t>(a.def.value));
+        h.add(a.fuel);
         h.add(a.faction);
         h.add(static_cast<int>(a.phase));
         h.add(a.phaseStep);

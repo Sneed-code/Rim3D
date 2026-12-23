@@ -14,6 +14,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Power.h"
 
 #include <algorithm>
@@ -189,11 +190,14 @@ Entity Things::make(DefId defId, int stackCount) {
             if (def.has("facility")) {
                 registry_.emplace<Facility>(thing);  // graves, pods, the workshop (Facilities.h)
             }
+            if (def.has("oil.role")) {
+                registry_.emplace<OilPart>(thing);  // pipes, pump jacks, tanks (Oil.h)
+            }
             if (def.has("trap")) {
                 registry_.emplace<Trap>(thing);
             }
             if (const FuelSpec fuelSpec = readFuelSpec(*defs_, def); fuelSpec.present) {
-                registry_.emplace<Fuel>(thing, Fuel{fuelSpec.capacity * fuelSpec.initial});  // Fuel.h
+                registry_.emplace<Fuel>(thing, Fuel{fuelSpec.capacity * fuelSpec.initial, def.flag("fuel.autoRefuel", true)});  // Fuel.h
             }
             break;
         }

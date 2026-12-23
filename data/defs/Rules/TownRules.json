@@ -612,6 +612,10 @@
      "keep": 40
     },
     {
+     "thing": "Plastic",
+     "keep": 40
+    },
+    {
      "thing": "WoodLog",
      "keep": 300
     }
@@ -708,6 +712,10 @@
     {
      "thing": "Plasteel",
      "keep": 80
+    },
+    {
+     "thing": "Plastic",
+     "keep": 60
     }
    ]
   },
@@ -720,6 +728,7 @@
     "MedicineIndustrial": 6,
     "Steel": 400,
     "Copper": 60,
+    "Plastic": 80,
     "WoodLog": 400,
     "ComponentIndustrial": 12,
     "Silver": 2500,
@@ -775,6 +784,7 @@
     "MedicineIndustrial": 35,
     "Steel": 900,
     "Plasteel": 160,
+    "Plastic": 120,
     "ComponentIndustrial": 30,
     "Silver": 3500,
     "Cloth": 200,

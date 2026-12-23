@@ -243,6 +243,7 @@ private:
 		Working,
 		Fueled,
 		Opened,  // a landing pod whose hatch has blown (ThingView::opened)
+		Flow,    // as fast as it works now (ThingView::oilFlow: a pump jack); stands where it stopped
 	};
 	struct FMoveRule
 	{
@@ -264,6 +265,9 @@ private:
 		bool bDeck = false;
 		/** Drawn by a subsystem of its own (visual.drawnBy, e.g. "shuttle": UShuttleSubsystem), so not here. */
 		bool bDrawnElsewhere = false;
+		/** Only its plan and frame are drawn here; once built a subsystem of its own draws it (visual.builtBy: the pipes, whose
+		 *  look hangs on what joins them, UOilSubsystem). */
+		bool bBuiltElsewhere = false;
 		/** A feature of the map (def mapFeature: steam geysers): no see-through outline in the overseer view unless resources
 		 *  are shown (U, sneed 2026-12-07); its components carry the tag NoSeeThrough. */
 		bool bNoOutline = false;
@@ -405,6 +409,9 @@ private:
 	{
 		TArray<float> Since;
 		uint32 SeenFrame = 0;
+		/** For Flow rules: how fast it runs now (0 to 1, eased) and how far through its clip it has run, seconds. */
+		float FlowRate = 0.0f;
+		float FlowTime = 0.0f;
 	};
 
 	/** A door's moving leaf, for the animation. */

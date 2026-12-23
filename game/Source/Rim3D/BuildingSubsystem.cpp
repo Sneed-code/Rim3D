@@ -89,8 +89,13 @@ namespace
 		return BldMix(Seed * 0x100000001B3ULL ^ Value);
 	}
 
-	float BldYawOf(colony::Rot4 Rot)
+	/** bTurnEastWest (visual.turnEastWest): its front is where the sim's facing says, east and west too. */
+	float BldYawOf(colony::Rot4 Rot, bool bTurnEastWest = false)
 	{
+		if (bTurnEastWest && (Rot == colony::Rot4::East || Rot == colony::Rot4::West))
+		{
+			return Rot == colony::Rot4::East ? 270.0f : 90.0f;
+		}
 		switch (Rot)
 		{
 			case colony::Rot4::East: return 90.0f;
@@ -747,7 +752,7 @@ void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<U
 	}
 	if (bItem ? View.storeOn != colony::kNoEntity
 			  : (View.stage != colony::ConstructionStage::Built || View.toppled || BldTakingDown(View) || DefLook->bLink || DefLook->bDoor || DefLook->bDeck ||
-					DefLook->bFloorPlan || DefLook->bCable || DefLook->bWallFitting || DefLook->bDrawnElsewhere || DefLook->RotorMesh || !DefLook->MovingParts.IsEmpty()))
+					DefLook->bFloorPlan || DefLook->bCable || DefLook->bWallFitting || DefLook->bDrawnElsewhere || DefLook->bBuiltElsewhere || DefLook->RotorMesh || !DefLook->MovingParts.IsEmpty()))
 	{
 		return;
 	}
@@ -761,7 +766,7 @@ void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<U
 	const FChunk& Chunk = Chunks[ChunkIndex(View.level, ChunkX, ChunkY)];
 	// Where it is drawn: its own place, or its model's (visual.meshAt, turned with it). An item's pieces lie round its place.
 	const FVector2D Place(View.x * 100.0, View.y * 100.0);
-	const FVector Moved = FRotator(0.0, BldYawOf(View.rotation), 0.0).RotateVector(DefLook->ArtAtCm);
+	const FVector Moved = FRotator(0.0, BldYawOf(View.rotation, DefLook->bTurnEastWest), 0.0).RotateVector(DefLook->ArtAtCm);
 	const FVector2D ArtPlace = Place + FVector2D(Moved.X, Moved.Y);
 	const double Within = FMath::Square(bItem ? 40.0 : 3.0);
 	for (const int32 Variant : {BldFixed, BldGlass})
@@ -833,7 +838,7 @@ bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos C
 		}
 		Local.Z = Top * 100.0f + 2.5f + 3.0f;
 	}
-	OutWorld = FTransform(FRotator(0.0, BldYawOf(Rot), 0.0), BuiltOrigin + Local);
+	OutWorld = FTransform(FRotator(0.0, BldYawOf(Rot, Look->bTurnEastWest), 0.0), BuiltOrigin + Local);
 	return true;
 }
 
@@ -894,6 +899,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bConform = Category == "Building" && colony::groundFitOf(Def) == colony::GroundFit::Conform;
 		Look.bDeck = Category == "Building" && colony::bridgeKindOf(Def) != colony::BridgeKind::None;
 		Look.bDrawnElsewhere = !Def.text("visual.drawnBy").empty();
+		Look.bBuiltElsewhere = !Def.text("visual.builtBy").empty();
 		Look.bNoOutline = Def.flag("mapFeature");
 		Look.bFloorPlan = Def.flag("building.floorPlan");
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
@@ -1090,7 +1096,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 				Rule.Clip = UTF8_TO_TCHAR(Def.text((Base + ".clip").c_str()).c_str());
 				const std::string When = Def.text((Base + ".when").c_str(), "always");
 				Rule.When = When == "running" ? EMoveWhen::Running : When == "on" ? EMoveWhen::On : When == "off" ? EMoveWhen::Off
-					: When == "working" ? EMoveWhen::Working : When == "fueled" ? EMoveWhen::Fueled : When == "opened" ? EMoveWhen::Opened : EMoveWhen::Always;
+					: When == "working" ? EMoveWhen::Working : When == "fueled" ? EMoveWhen::Fueled : When == "opened" ? EMoveWhen::Opened : When == "flow" ? EMoveWhen::Flow : EMoveWhen::Always;
 				Rule.bLoop = Def.flag((Base + ".loop").c_str());
 				Rule.bHold = Def.flag((Base + ".hold").c_str());
 				Look.MoveRules.Add(Rule);
@@ -1645,7 +1651,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 		const FDefLook* Look = LookOfDef(View.def);
 		const int32 CX = BldChunkOf(View.x);
 		const int32 CY = BldChunkOf(View.y);
-		if (!Look || Look->bDrawnElsewhere || CX < 0 || CY < 0 || CX >= ChunksX || CY >= ChunksY || View.level < 0 || View.level >= colony::Map::kLevels)
+		if (!Look || Look->bDrawnElsewhere || (Look->bBuiltElsewhere && View.stage == colony::ConstructionStage::Built) || CX < 0 || CY < 0 || CX >= ChunksX || CY >= ChunksY || View.level < 0 || View.level >= colony::Map::kLevels)
 		{
 			continue;
 		}
@@ -1967,8 +1973,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		// A linked building's arms point at its neighbours on the map, so it is never turned. A door's plan over a wall
 		// lines up with the wall as the finished door will.
 		const float Yaw = bDoorBuilt || (DefLook->bDoor && bOverBuilding) ? (BldDoorAlongY(Map, View) ? 90.0f : 0.0f)
-																		  : (Link >= 0 ? 0.0f : BldYawOf(View.rotation) +
-																				(DefLook->bTurnEastWest && (View.rotation == colony::Rot4::East || View.rotation == colony::Rot4::West) ? 180.0f : 0.0f));
+																		  : (Link >= 0 ? 0.0f : BldYawOf(View.rotation, DefLook->bTurnEastWest));
 		FVector Location(View.x * 100.0f, View.y * 100.0f, Base * 100.0f);
 		// A finished wall's window (docs/design/windows.md); plans and frames are drawn whole.
 		const int32 Window = View.stage == colony::ConstructionStage::Built ? static_cast<int32>(View.window) : 0;
@@ -2677,6 +2682,9 @@ void UBuildingSubsystem::AnimateMoving()
 					Since = bFirst && !DefLook->MoveRules[R].bLoop ? Now - 1.0e4f : Now;
 				}
 			}
+			const float Step = FMath::Min(World->GetDeltaSeconds(), 0.1f);
+			State.FlowRate = bFirst ? View->oilFlow : FMath::FInterpTo(State.FlowRate, View->oilFlow, Step, 0.7f);
+			State.FlowTime += Step * State.FlowRate;
 			State.SeenFrame = MoveFrame;
 		}
 		const FMovingPart& Part = DefLook->MovingParts[Slot.Part];
@@ -2690,7 +2698,9 @@ void UBuildingSubsystem::AnimateMoving()
 			{
 				continue;
 			}
-			const float T = Now - Since;
+			// Two side by side don't nod in step: each starts elsewhere in its clip.
+			const float T = Rule.When == EMoveWhen::Flow
+				? State.FlowTime + Clip->Seconds * static_cast<float>(static_cast<uint32>(Slot.Thing) * 2654435761u >> 22) / 1024.0f : Now - Since;
 			if (!Rule.bLoop && !Rule.bHold && T > Clip->Seconds)
 			{
 				continue;  // a one-shot that is over leaves the part to the next rule

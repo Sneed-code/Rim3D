@@ -2,6 +2,7 @@
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
@@ -422,6 +423,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
             procgen_->placeHives(map_, *things_);
         }
     }
+    placeOilField();
     // A scenario may land at an hour of the morning (Crash Landed: 7:00, by daylight) instead of midnight. Only the
     // calendar moves: steps still start at 0, which is how the character screen knows the game hasn't begun.
     if (!settings_.scenario.empty() && settings_.startSecond == 0) {
@@ -763,6 +765,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     flood_->setRoofed([this](CellPos c) { return (c.level == 0 && map_.roof(c) != Roof::None) || map_.floorAbove(c); });
     flood_->setPowered([this](Entity e) { return power_->powered(e); });
     map_.setFlood(flood_.get());
+    wireOil();
     map_.cover().setGas(gas_.get());
     jobs_->fuel().setLights(lights_.get());
     // A wood-fired generator makes power only with fuel, and burns it only while it makes power.
@@ -1167,6 +1170,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         defense_->onDestroy(thing);
         clusters_->wrecked(thing);
         fire_->onDestroy(thing);
+        oil_->onDestroy(thing);
         mentalBreaks_->forget(thing);
         caravans_->forget(thing);
         pods_->forget(thing);
@@ -1650,7 +1654,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         return true;
     });
-    combat_->setBurstHook([this](const Explosion& ex) { empFromBlast(ex); });
+    combat_->setBurstHook([this](const Explosion& ex) {
+        empFromBlast(ex);
+        oil_->burst(ex);
+    });
+    combat_->setBarrels([this](float x0, float y0, float z0, float x1, float y1, float z1, float& t, Entity& drum) {
+        return oil_->shotMeets(x0, y0, z0, x1, y1, z1, t, drum); },
+                        [this](Entity drum, float damage) { oil_->hurtBarrel(drum, damage); });
     combat_->setMagnetHook([this](Entity pawn, DefId weapon, float ox, float oy, float oz, int level, CellPos startCell, float x,
                                   float y, float z, bool player) {
         return magnetShot(pawn, weapon, ox, oy, oz, level, startCell, x, y, z, player);
@@ -1911,6 +1921,7 @@ void Sim::wireFacilities() {
     links.fighters = fighters_.get();
     links.combat = combat_.get();
     links.events = &events_;
+    links.oil = oil_.get();
     burials_ = std::make_unique<Burials>(*things_, map_, *health_, *jobs_, *facilities_, *defs_, time_);
     links.burials = burials_.get();
     BurialLinks burying;
@@ -4556,7 +4567,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); vehicleFuelStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
@@ -4571,6 +4582,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
+    if (oil_->pendingBlasts() > 0) {
+        oil_->stepBlasts((static_cast<uint64_t>(rng_.next()) << 32) | rng_.next());  // drums, tanks and gas pipes that were hit
+    }
     { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
@@ -4621,6 +4635,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     dropLostDecks();
     { SimLap lap(profile_, "roads"); stepRoads(firstEvent); }  // blasts crater roads, relaid cells, scorch fades
     if (calendar) {
+        { SimLap lap(profile_, "oil"); oil_->step(time_.seconds); }  // before power: the gas plant's output is what it burnt
         SimLap lap(profile_, "power");
         power_->step(time_);
     }
@@ -5759,6 +5774,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
             view.billCount = static_cast<uint32_t>(out.bills.size()) - view.firstBill;
         }
+        if (const OilPart* works = reg.try_get<OilPart>(entity)) {
+            view.oilFlow = works->flow;
+            view.oilFlare = works->flare;
+            view.pipeArms = works->arms;
+            view.pipeSpan = works->span;
+            view.valveShut = works->shut;
+        }
         if (const Fuel* fuel = reg.try_get<Fuel>(entity)) {
             const FuelSpec& spec = jobs_->fuel().specOf(entity);
             view.fuel = fuel->amount;
@@ -6536,11 +6558,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.decay = life > 0.0f ? std::clamp(static_cast<float>(time_.seconds - p.at) / life, 0.0f, 1.0f) : 1.0f;
         out.severedPieces.push_back(view);
     }
+    out.tar = oil_->patches();
+    out.oilLeaks.clear();
+    for (const OilLeak& leak : oil_->leaks()) {
+        if (leak.strength > 0.0f) {
+            out.oilLeaks.push_back(leak);
+        }
+    }
     out.aircraft.clear();
     for (const Aircraft& a : aircraft_->all()) {
         AircraftView view;
         view.id = a.id;
         view.def = a.def;
+        view.fuel = aircraft_->fuelShare(a);
         view.x = a.x;
         view.y = a.y;
         view.z = a.z;
@@ -6988,6 +7018,7 @@ uint64_t Sim::stateHash() const {
     fire_->hashState(h);
     gas_->hashState(h);
     flood_->hashState(h);
+    oil_->hashState(h);
     temperature_->hashState(h);
     h.add(map_.upperFloorHash());
     if (map_.anyLevelled()) {
@@ -7465,6 +7496,7 @@ uint64_t Sim::stateHash() const {
         melee_->hashThing(e, h);
         social_->hashThing(e, h);
         defense_->hashThing(e, h);
+        oil_->hashThing(e, h);
         artillery_->hashThing(e, h);
         resonance_->hashThing(e, h);
         facilities_->hashThing(e, h);
