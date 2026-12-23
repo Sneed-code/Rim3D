@@ -53,9 +53,24 @@ One rule for every kin (`eyes.py`, and the same maths in `MhKinEyeCode`, MakeHum
   `T_Kin<Kin>Fur`).
 - A kin always uses our own eye material, also with "MetaHuman eyes" ticked: MetaHuman's has no slit pupil and a person's small iris.
 
+## Tongue
+
+sneed, 2026-12-23: "do those furries have long tongues? need panting animations etc and stuff for them too and licking etc."
+
+- One tongue by rule for every kin (`tongue.py`): behind the lower teeth at rest, 5 to 7 cm past the lip when it hangs out (a wolf's longest).
+  Its poses are shapes of the parts mesh, made over that head's own teeth, lip and open jaw: `KinTongueReach` (just out), `KinTongueHang`
+  (panting), `KinTongueUp` (to the nose), and `KinTongueSide`, the tip either way on top of them. How far the jaw is open in each is in
+  `KinArt.h` and in `JAW` in `tongue.py`: change both. Buds, blotches and wetness are in `M_KinSolid`.
+- When it moves is one rule for every kin in `colony::BodyLife` (numbers under `tongue` in `BodyLife.json`): **panting** when out of breath or
+  over its comfortable heat (a room's warmth counts), quick breaths, the mouth shut to swallow now and then, never while it talks, eats or
+  sleeps; **licking its lips** now and then and after a meal; **licking a hand** while it stands about with the left one free (not drafted,
+  not the player's own body): `FSimPawnLifeNode::RaiseHand` holds the hand under the mouth like a paw, on any body. People never do any of it.
+- `tongue_film.py` draws it without Unreal from the rules' own numbers.
+- Not yet: licking a wound or a friend, lapping water.
+
 ## Another kin
 
-1. A free, real animal head (never AI-made). Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
+1. A free, real animal head (never AI-made), and a row for its tongue in `tongue.py`. Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
    the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
 2. A row in `Kins` in `KinArt.h` (with its pupil) and its coats in `PawnKin.cpp`.
 3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `kin-art`.

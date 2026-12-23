@@ -101,6 +101,18 @@ RIM3D_API const TCHAR* KinColouringLabel(int32 Kin, int32 Index);
 /** A coat of a person's own for its seed: one of the natural colourings, varied. */
 RIM3D_API FKinLook KinRandomLook(int32 Kin, int32 Seed);
 
+/** The tongue's shapes on the kin's parts (tools/kin/tongue.py), set on the body like the parts' other own shapes, and how far the
+ *  jaw stands open in each (its JAW has the same numbers). Each is a whole pose from the tongue at rest; Side moves the tip. */
+struct FKinTonguePose
+{
+	const TCHAR* Morph;
+	float Jaw;
+};
+inline constexpr FKinTonguePose KinTongueReach = {TEXT("KinTongueReach"), 0.46f};
+inline constexpr FKinTonguePose KinTongueHang = {TEXT("KinTongueHang"), 0.62f};
+inline constexpr FKinTonguePose KinTongueUp = {TEXT("KinTongueUp"), 0.34f};
+inline const TCHAR* const KinTongueSide = TEXT("KinTongueSide");
+
 /** The kin's share of a face: for each ARKit unit in Weights (Face_AK_<unit>), the same unit's own difference on that animal's
  *  head (Kin<Name>_<unit>), as far as the head is on. */
 RIM3D_API void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights);

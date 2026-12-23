@@ -90,6 +90,16 @@ struct BodyLifeRules {
     // Cold
     float shiverDegrees = 0.9f;
     float shiverAtC = 14.0f;      // degrees under its comfort at which it shivers most
+    // An animal's tongue (docs/design/kin.md): panting to cool down, licking the lips and grooming
+    float pantAtC = 9.0f;         // degrees over its comfort at which it pants most
+    float pantFrom = 0.38f;       // how much out of breath it starts
+    float pantHz = 2.7f;          // breaths a second while it pants
+    float swallowMin = 5.0f, swallowMax = 13.0f;   // seconds between the moments the mouth shuts
+    float lipMin = 35.0f, lipMax = 100.0f;         // seconds between licks of the lips; and one or two after a meal
+    float lipSeconds = 1.3f;
+    float groomMin = 90.0f, groomMax = 260.0f;     // seconds of standing about before it licks a hand
+    float groomSeconds = 6.0f;
+    float groomStroke = 1.05f;    // seconds a stroke of the tongue
 
     COLONY_API static BodyLifeRules read(const DefDatabase& defs);
 };
@@ -106,6 +116,8 @@ struct BodyLifeBody {
     bool mine = false;                   // the player drives it...
     bool hasView = false;                // ...and looks this way (yaw, and pitch up)
     float viewYaw = 0.0f, viewPitch = 0.0f;
+    bool tongue = false;                 // an animal's head (a kin): it pants and licks
+    bool handFree = false;               // its left hand holds nothing and does nothing
 };
 
 // What to add to the animation, degrees.
@@ -118,6 +130,12 @@ struct BodyLifePose {
     float breath = 0.0f;     // the chest: up and back while it breathes in
     float shoulders = 0.0f;  // up
     float shiver = 0.0f;     // a quick turn of the chest one way and back
+    // An animal's tongue, 0 to 1 each and never more than 1 together: over the lip, hanging out, curled up to the nose.
+    float tongueReach = 0.0f;
+    float tongueHang = 0.0f;
+    float tongueUp = 0.0f;
+    float tongueSide = 0.0f;  // the tip to its left (1) or right (-1)
+    float groom = 0.0f;       // 0 to 1: the left hand is up at the mouth to be licked
 };
 
 class COLONY_API BodyLife {
@@ -139,6 +157,8 @@ public:
     // How much out of breath it is, 0 to 1.
     float effortOf(Entity id) const;
     float duckOf(Entity id) const;
+    // How hard it pants, 0 to 1 (an animal's head only).
+    float pantOf(Entity id) const;
     size_t size() const { return states_.size(); }
 
 private:
@@ -167,9 +187,14 @@ private:
         float duck = 0.0f, duckWant = 0.0f, duckHold = 0.0f, nerve = 1.0f;
         float on = 0.0f;  // 0 to 1: how much of it all shows
         float unseen = 0.0f;
+        float pant = 0.0f, pantPhase = 0.0f, swallowIn = 0.0f, swallow = 0.0f;
+        float lipIn = 0.0f, lipAt = -1.0f;      // the lick of the lips going on: seconds into it, under 0 for none
+        float groomIn = 0.0f, groomLeft = 0.0f, groomShow = 0.0f, strokePhase = 0.0f;
+        bool ate = false;
         std::vector<Seen> seen;
     };
     void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
+    void moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds);
     void turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds);
 
     BodyLifeRules rules_;

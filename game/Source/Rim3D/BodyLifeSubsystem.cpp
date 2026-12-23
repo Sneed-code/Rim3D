@@ -6,6 +6,7 @@
 #include "Kismet/GameplayStatics.h"
 
 #include "ColonySim/Events.h"
+#include "ColonySim/Hold.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -32,6 +33,18 @@ namespace
 			View.carriedBy != colony::kNoEntity || View.posture == colony::PawnPosture::Lie || View.rollPhase != 0 || View.meleeFinisher != 0 ||
 			View.traverse.kind != colony::TraverseKind::None || View.hang.on || View.wallClimb || View.climbing != 0 || Actor.IsInWholeBodyClip() ||
 			Actor.IsWallClimbing() || Actor.IsTraversing() || Actor.IsJumping() || View.stance == colony::Stance::Prone;
+	}
+
+	/** Its left hand holds nothing and does nothing: free to be licked (an animal's kin). A one-handed weapon is in the right. */
+	bool BodyLifeHandFree(const ASimPawnActor& Actor, const colony::ThingView& View, const colony::DefDatabase* Defs)
+	{
+		if (View.shield.valid() || View.workTool != 0 || View.toolkitTool != 0 || View.carryingPawn != colony::kNoEntity || View.swimming ||
+			Actor.IsActionPlaying() || Actor.IsInMotionClip() || Actor.HasWorkLoop())
+		{
+			return false;
+		}
+		colony::WeaponHold Hold;
+		return !View.weapon.valid() || (Defs && colony::holdFor(*Defs, View.weapon, Hold) && (Hold.hands < 2 || Hold.rest.set));
 	}
 
 	/** The head stays with the sights or the blow. */
@@ -159,6 +172,8 @@ void UBodyLifeSubsystem::Tick(float DeltaTime)
 		Body.vy = One.View->vy * static_cast<float>(colony::kStepsPerRealSecondAt1x);
 		Body.off = BodyLifeOff(*One.Actor, *One.View);
 		Body.aiming = BodyLifeAiming(*One.View);
+		Body.tongue = One.Actor->GetKin().Kin > 0 && One.Actor->GetKinHeadWeight() > 0.0f;
+		Body.handFree = Body.tongue && BodyLifeHandFree(*One.Actor, *One.View, Source->GetDefs().get());
 		if (One.View->id == Mine)
 		{
 			Body.mine = true;

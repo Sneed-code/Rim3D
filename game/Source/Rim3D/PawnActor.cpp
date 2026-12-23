@@ -3243,6 +3243,30 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 		}
 	}
+	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
+	float TongueSide = 0.0f;
+	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && !bPreview && !Now.dead && !Now.asleep && GetAnim())
+	{
+		const colony::BodyLifePose& Life = GetAnim()->Inputs.Life;
+		const float Out = Life.tongueReach + Life.tongueHang + Life.tongueUp;
+		if (Out > 0.001f)
+		{
+			const int32 Jaw = Library.ChannelIndex(TEXT("jawOpen"));
+			const int32 Shut = Library.ChannelIndex(TEXT("mouthClose"));
+			if (Jaw != INDEX_NONE)
+			{
+				Curves[Jaw] = FMath::Max(Curves[Jaw], Life.tongueReach * KinTongueReach.Jaw + Life.tongueHang * KinTongueHang.Jaw + Life.tongueUp * KinTongueUp.Jaw);
+			}
+			if (Shut != INDEX_NONE)
+			{
+				Curves[Shut] *= 1.0f - FMath::Min(Out, 1.0f);
+			}
+			Face.Add(KinTongueReach.Morph, Life.tongueReach);
+			Face.Add(KinTongueHang.Morph, Life.tongueHang);
+			Face.Add(KinTongueUp.Morph, Life.tongueUp);
+			TongueSide = Life.tongueSide;
+		}
+	}
 	for (float& Curve : Curves)
 	{
 		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
@@ -3280,6 +3304,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key));
 		Mesh->SetMorphTarget(Morph.Key, Value, false);
 		LiveFaceSet.Add(Morph.Key, Value);
+	}
+	if (TongueSide != 0.0f)
+	{
+		Mesh->SetMorphTarget(KinTongueSide, TongueSide, false);  // either way, so not held to 0 and up like the rest
+		LiveFaceSet.Add(KinTongueSide, TongueSide);
 	}
 	// The skin's wrinkles (custom primitive data 8 to 11: forehead, brow furrow, smile, nose) from the face as it is now,
 	// as the creator works them out.
