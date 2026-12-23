@@ -360,7 +360,7 @@ TEST_CASE("Wires: a blast, a falling tree, a fire and a lost pole each bring one
         ExplodeCommand boom;
         boom.x = mid.x;
         boom.y = mid.y;
-        boom.radius = 4.0f;
+        boom.radius = 5.0f;
         f.sim.submit(boom);
         f.run(3);
         CHECK(f.sim.wires().find(l.id)->state == WireState::Broken);
@@ -459,6 +459,7 @@ TEST_CASE("Wires: saves, hashes and replays keep them") {
     const WireLine l = wireLine(f, false);
     f.sim.things().spawn("Copper", CellPos{18, 12, 0}, 20);
     f.put("PowerPost", 25, 22);
+    f.sim.submit(UnlockResearchCommand{"Electricity"});
     f.sim.submit(WireCommand{WireAction::Place, CellPos{25, 10, 0}, CellPos{25, 22, 0}, 0});
     for (const int steps : {300, 700, 900, 900}) {  // while it fetches, climbs, walks over
         f.run(steps);

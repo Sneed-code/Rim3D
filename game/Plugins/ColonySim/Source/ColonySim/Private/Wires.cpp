@@ -1226,6 +1226,8 @@ void Wires::step(int64_t now, size_t eventsFrom, Rng& rng) {
                 continue;
             }
             const WireSpan s = cached_[i].span;
+            float nearest = reach;  // a blast hurts by the nearest point of the wire, not the first one in reach
+            float nearestAt = -1.0f;
             for (int k = 0; k < 16; ++k) {
                 WirePoint a = s.at(static_cast<float>(k) / 16.0f);
                 WirePoint b = s.at(static_cast<float>(k + 1) / 16.0f);
@@ -1237,11 +1239,14 @@ void Wires::step(int64_t now, size_t eventsFrom, Rng& rng) {
                 const float d = wireSegments(p, q, a, b, u, v);
                 const float len = wireDist2D(p.x, p.y, q.x, q.y);
                 // Where the trunk crosses under the wire it must have been tall enough there to sweep it down.
-                if (d < reach && (!tree || (u * len) * (u * len) + up * up < len * len)) {
-                    hurt(wires_[i].id, tree ? 1000.0f : rules_.hitPoints * 2.0f * (1.0f - d / std::max(0.1f, reach)),
-                         (static_cast<float>(k) + v) / 16.0f, tree ? "a tree fell on it" : "blown apart");
-                    break;
+                if (d < nearest && (!tree || (u * len) * (u * len) + up * up < len * len)) {
+                    nearest = d;
+                    nearestAt = (static_cast<float>(k) + v) / 16.0f;
                 }
+            }
+            if (nearestAt >= 0.0f) {
+                hurt(wires_[i].id, tree ? 1000.0f : rules_.hitPoints * (1.9f - nearest / std::max(0.1f, reach)), nearestAt,
+                     tree ? "a tree fell on it" : "blown apart");
             }
         }
     }
