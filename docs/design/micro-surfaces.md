@@ -32,7 +32,7 @@ Without a model it checks the lists and that no material folder escapes the grai
 
 First run (2026-12-23, 325 models in cloud storage; the older ones on the PC are still to be measured): worst were the
 biosculpter pod's shell (40 pixels a metre), the concrete ceilings, and the robotics kit's rubber, plastic and graphite, whose
-bump maps were too weak to see. One still fails: the tunneler mech, whose paint has 69 pixels a metre.
+bump maps were too weak to see. The tunneler mech failed at 69 pixels a metre and was painted again (482 now, `tools/worker_mechs/repaint.py`).
 
 ## Looking at it
 
