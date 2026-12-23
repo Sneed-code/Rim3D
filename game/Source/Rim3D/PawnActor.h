@@ -5,6 +5,7 @@
 
 #include "DrawnHit.h"
 #include "HarpyArt.h"
+#include "KinArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -331,6 +332,13 @@ public:
 	const FHarpyLook& GetHarpy() const { return Harpy; }
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
+	/** An animal kin (docs/design/kin.md, PawnKin.cpp): the animal's head, paws, coat, ears and tail on this pawn's own body.
+	 *  EarCover: headgear over the ears, as on the character screen (0 none, 1 their tops, 2 a closed helmet). */
+	void SetKin(const FKinLook& Look, int32 EarCover = 0);
+	const FKinLook& GetKin() const { return Kin; }
+	USkeletalMeshComponent* GetKinParts() const { return KinParts; }
+	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
+	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -618,6 +626,16 @@ private:
 	void PoseHarpyWings(float Fold);
 	void SetHarpyLine(UMeshComponent* Mesh) const;
 	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, float DeltaTime);
+	FKinLook Kin;
+	TWeakObjectPtr<const USkeletalMesh> KinBody;  // the body mesh the parts were hung on
+	TArray<TWeakObjectPtr<UMaterialInstanceDynamic>> KinSkins;  // the skin's instances that have the coat
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> KinParts;
+	int32 KinEarCover = 0;
+	float KinHeadWeight = 0.0f;
+	bool bKinShaped = false;  // the body has a kin's shapes on
+	void DestroyKin();
+	void UpdateKinCover();
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;

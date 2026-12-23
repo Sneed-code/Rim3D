@@ -1,0 +1,166 @@
+"""The animal kin's shapes as creator morphs (docs/design/kin.md): the same person's body with an animal's head, hands and feet.
+
+tools/kin/shapes.py wrote, for each kin and body, how the skin's points move (assets/raw/kin/kin_<kin>_<body>.npz, private: made
+from animal models). Here they become ordinary morph files on the base just built, in seconds and without a Blender build:
+
+  Kin<Kin>Head, Kin<Kin>Body, KinHands, KinFeet   the shapes (hands and feet are the same for every kin)
+  Kin<Kin>_<unit>                      what an ARKit face unit does differently on that head; the game gives it the kin's
+                                       weight times the unit's, so the pawn's own face system moves the animal's face
+
+Points are matched by where they are on the plain body, so a change in the order of the points does no harm; a changed base
+body is reported and its kin left out."""
+import os
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RAW = os.path.join(HERE, "..", "..", "assets", "raw", "kin")
+KINS = ("panther", "wolf", "fox")
+NEAR = 4e-4  # metres: a point further from its partner than this is another point
+
+
+def nearest(points, among):
+    """For each point the nearest of `among` and its distance (metres), over a grid: Blender's Python has no scipy."""
+    size = 0.01
+    cells = {}
+    for i, key in enumerate(map(tuple, np.floor(among / size).astype(int))):
+        cells.setdefault(key, []).append(i)
+    index = np.zeros(len(points), dtype=int)
+    far = np.full(len(points), np.inf)
+    steps = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+    for n, (p, key) in enumerate(zip(points, map(tuple, np.floor(points / size).astype(int)))):
+        near = [i for s in steps for i in cells.get((key[0] + s[0], key[1] + s[1], key[2] + s[2]), ())]
+        if near:
+            d = ((among[near] - p) ** 2).sum(1)
+            k = int(d.argmin())
+            index[n], far[n] = near[k], np.sqrt(d[k])
+    return index, far
+
+
+def part_of(name):
+    """Which of the pawn's meshes this is, by the name MakeHuman gives it."""
+    low = name.lower()
+    for word, part in (("anatomy_body", "body"), (".body", "body"), ("high-poly", "eyes"), ("teeth", "hide"), ("tongue", "hide"),
+                       ("eyelash", "hide"), ("eyebrow", "hide")):
+        if word in low:
+            return part
+    return ""
+
+
+def shapes(plain, kin, log=print):
+    """The morph files' contents by morph name, on the plain body `plain` (mesh name: positions in metres, flat)."""
+    body = max((n for n in plain if part_of(n) == "body"), key=lambda n: len(plain[n]), default="")
+    if not body:
+        log("kin: no body mesh among", ", ".join(plain))
+        return {}
+    # The builds' own units and origin may not be the finished body's: the two boxes round the same skin say how they differ.
+    own = np.asarray(plain[body], dtype=np.float64).reshape(-1, 3)
+    made = np.asarray(kin["body"], dtype=np.float64)
+    size = float(np.median(np.ptp(made, axis=0) / np.maximum(np.ptp(own, axis=0), 1e-9)))
+    shift = made.min(0) - own.min(0) * size
+    skin = own * size + shift
+    source, far = nearest(skin, made)
+    lost = far > NEAR
+    if lost.mean() > 0.01:
+        log("kin: %.0f%% of the body's points moved since the kin were shaped: run tools/kin/shapes.py again" % (lost.mean() * 100))
+        return {}
+
+    def moved(name):
+        full = np.zeros_like(kin["body"], dtype=np.float64)
+        full[kin[name + "_i"]] = kin[name + "_d"]
+        d = full[source]
+        d[lost] = 0.0
+        return ((skin + d - shift) / size).astype(np.float32).ravel()
+
+    head = {body: moved("KinHead")}
+    for name, flat in plain.items():
+        part = part_of(name)
+        p = np.asarray(flat, dtype=np.float64).reshape(-1, 3) * size + shift
+        if part == "eyes":
+            i, _ = nearest(p, np.asarray(kin["eyes"], dtype=np.float64))
+            head[name] = ((p + kin["eyes_d"][i] - shift) / size).astype(np.float32).ravel()
+        elif part == "hide":
+            # The animal has teeth of its own and no lashes or brows: the pawn's are drawn together inside the head.
+            head[name] = np.repeat(((kin["c"] + np.array([0.0, 0.06, 0.0]) - shift) / size)[None], len(p), 0).astype(np.float32).ravel()
+    out = {"Head": head, "Hands": {body: moved("KinHands")}, "Feet": {body: moved("KinFeet")}}
+    if "KinBody_i" in kin:
+        out["Body"] = {body: moved("KinBody")}
+    for unit in kin["faces"]:
+        out["_" + str(unit)] = {body: moved("Face_" + str(unit))}
+    return out
+
+
+def follow(points, skin, moves, several=8):
+    """How far cloth points go with the skin under them: the mean of the nearest skin points' moves (each of `moves`), nearer ones
+    counting more. Metres."""
+    out = [np.zeros((len(points), 3)) for _ in moves]
+    square = (skin ** 2).sum(1)
+    for a in range(0, len(points), 400):
+        p = points[a:a + 400]
+        d = np.maximum((p ** 2).sum(1)[:, None] + square[None] - 2.0 * p @ skin.T, 0.0)
+        i = np.argpartition(d, several, axis=1)[:, :several]
+        w = 1.0 / (np.take_along_axis(d, i, 1) + 1e-5)
+        w /= w.sum(1, keepdims=True)
+        for o, m in zip(out, moves):
+            o[a:a + 400] = (m[i] * w[..., None]).sum(1)
+    return out
+
+
+def add_worn(plain_npz, morphs, base, folder, log=print):
+    """For the clothes' step: the same head and body shapes with everything worn taken along, so a collar, a chest or a cuff
+    follows the kin as it follows any slider. `plain_npz` holds the plain body dressed."""
+    plain = {n: v for n, v in np.load(plain_npz).items()}
+    body = max((n for n in plain if part_of(n) == "body"), key=lambda n: len(plain[n]), default="")
+    own = np.asarray(plain[body], dtype=np.float64).reshape(-1, 3) if body else None
+    os.makedirs(folder, exist_ok=True)
+    made, data = {}, {}
+    for name in KINS:
+        path = os.path.join(RAW, "kin_%s_%s.npz" % (name, base))
+        if body and os.path.exists(path):
+            with np.load(path) as kin:
+                for part, moved in shapes(plain, kin, log).items():
+                    if part in ("Head", "Body"):
+                        data["Kin" + name.capitalize() + part] = moved
+    if data:
+        moves = [np.asarray(d[body], dtype=np.float64).reshape(-1, 3) - own for d in data.values()]
+        for worn, flat in plain.items():
+            if part_of(worn):
+                continue
+            p = np.asarray(flat, dtype=np.float64).reshape(-1, 3)
+            for d, step in zip(data.values(), follow(p, own, moves)):
+                d[worn] = (p + step).astype(np.float32).ravel()
+    for morph, d in data.items():
+        made[morph] = os.path.join(folder, morph + ".npz")
+        np.savez(made[morph], **d)
+    log("kin: clothes follow", ", ".join(made) or "nothing (no assets/raw/kin)")
+    return {**morphs, **made}
+
+
+def files(base):
+    """This base's kin files by name and content, for the steps that keep their results until something changes."""
+    if not os.path.isdir(RAW):
+        return []
+    import hashlib
+    return [[f, hashlib.sha256(open(os.path.join(RAW, f), "rb").read()).hexdigest()] for f in sorted(os.listdir(RAW)) if f.endswith("_%s.npz" % base)]
+
+
+def add(plain_npz, morphs, base, folder, log=print):
+    """Writes the kin's morph files for one base into `folder` and adds them to `morphs` (name: file). Without the kin files
+    (assets/raw/kin) nothing is added."""
+    plain = {n: v for n, v in np.load(plain_npz).items()}
+    os.makedirs(folder, exist_ok=True)
+    made = {}
+    for name in KINS:
+        path = os.path.join(RAW, "kin_%s_%s.npz" % (name, base))
+        if not os.path.exists(path):
+            log("kin: no", os.path.relpath(path, os.path.join(HERE, "..", "..")), "(docs/design/kin.md); left out")
+            continue
+        with np.load(path) as kin:
+            for part, data in shapes(plain, kin, log).items():
+                morph = "Kin" + part if part in ("Hands", "Feet") else "Kin" + name.capitalize() + part
+                if morph in made:
+                    continue
+                made[morph] = os.path.join(folder, morph + ".npz")
+                np.savez(made[morph], **data)
+    log("kin:", len(made), "morphs")
+    return {**morphs, **made}

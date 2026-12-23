@@ -72,5 +72,26 @@
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1, "womenOnly": true,
     "genes": ["HarpyBody"],
     "later": ["flight and foot attacks (sneed 2026-12-23: the look first)"]
+  },
+  {
+    "defName": "PantherKin", "source": "sneed", "label": "panther-kin",
+    "description": "Furred people with a big cat's head, paws and tail: some black, some spotted, some pale as snow or plain as sand.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["PantherKinBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
+  },
+  {
+    "defName": "WolfKin", "source": "sneed", "label": "wolf-kin",
+    "description": "Furred people with a wolf's head, paws and brush, in grey, black, white or red.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["WolfKinBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
+  },
+  {
+    "defName": "FoxKin", "source": "sneed", "label": "fox-kin",
+    "description": "Furred people with a fox's head, black stockings and a white-tipped tail, in red, silver, white or sand.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["FoxKinBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
   }
 ]

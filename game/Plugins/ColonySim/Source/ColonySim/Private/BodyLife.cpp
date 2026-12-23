@@ -113,11 +113,27 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     num("lean.aiming", r.aimShare);
     num("cold.shiver", r.shiverDegrees);
     num("cold.mostAtC", r.shiverAtC);
+    num("tongue.pantAtC", r.pantAtC);
+    num("tongue.pantFrom", r.pantFrom);
+    num("tongue.pantHz", r.pantHz);
+    r.swallowMin = static_cast<float>(def->numberAt("tongue.swallow", 0, r.swallowMin));
+    r.swallowMax = static_cast<float>(def->numberAt("tongue.swallow", 1, r.swallowMax));
+    r.lipMin = static_cast<float>(def->numberAt("tongue.lips", 0, r.lipMin));
+    r.lipMax = static_cast<float>(def->numberAt("tongue.lips", 1, r.lipMax));
+    num("tongue.lipSeconds", r.lipSeconds);
+    r.groomMin = static_cast<float>(def->numberAt("tongue.groom", 0, r.groomMin));
+    r.groomMax = static_cast<float>(def->numberAt("tongue.groom", 1, r.groomMax));
+    num("tongue.groomSeconds", r.groomSeconds);
+    num("tongue.groomStroke", r.groomStroke);
     r.thinkEvery = std::max(0.05f, r.thinkEvery);
     r.headSpring = std::max(0.5f, r.headSpring);
     r.bangSpring = std::max(0.5f, r.bangSpring);
     r.nerveSeconds = std::max(0.1f, r.nerveSeconds);
     r.shiverAtC = std::max(0.1f, r.shiverAtC);
+    r.pantAtC = std::max(0.1f, r.pantAtC);
+    r.pantFrom = std::clamp(r.pantFrom, 0.0f, 0.9f);
+    r.lipSeconds = std::max(0.2f, r.lipSeconds);
+    r.groomStroke = std::max(0.2f, r.groomStroke);
     return r;
 }
 
@@ -309,12 +325,111 @@ void BodyLife::turnHead(State& s, const BodyLifeBody& me, const std::vector<Body
                 break;
         }
     }
+    // Licking its hand it looks at that, nodding along with the tongue.
+    const float raised = lifeEase(s.groomShow);
+    yaw *= 1.0f - raised;
+    pitch += (-9.0f - 16.0f * s.pose.tongueHang - pitch) * raised;
     // Soft at the ends, so a target going round doesn't stop the head dead.
     const float most = rules_.headYawMax;
     yaw = most * std::tanh(yaw / most * 1.05f);
     pitch = std::clamp(pitch, -rules_.headDownMax, rules_.headUpMax);
     lifeSpring(s.pose.headYaw, s.yawRate, yaw * s.on, omega, rules_.headRateMax, seconds);
     lifeSpring(s.pose.headPitch, s.pitchRate, pitch * s.on, omega, rules_.headRateMax, seconds);
+}
+
+float BodyLife::pantOf(Entity id) const {
+    const auto it = states_.find(id);
+    return it == states_.end() ? 0.0f : it->second.pant;
+}
+
+// The tongue: `over` is how many degrees over its comfort it stands in.
+void BodyLife::moveTongue(State& s, const BodyLifeBody& me, const ThingView& view, bool out, float over, float speed, float seconds) {
+    const bool talking = view.talkDef.valid() && view.talkSecondsLeft > 0;
+    const bool eating = view.job == JobType::Ingest;
+    const bool busy = out || talking || eating || me.aiming || view.fighting;
+    // Panting: out of breath or hot, whichever is more; a talk, a meal or a fight at arm's length shuts the mouth.
+    const float want = out || talking || eating ? 0.0f : std::max(lifeEase((s.effort - rules_.pantFrom) / (0.95f - rules_.pantFrom)), lifeClamp01(over / rules_.pantAtC));
+    s.pant += (want - s.pant) * lifeFollow(seconds, want > s.pant ? 1.2f : talking || eating || out ? 0.25f : 2.5f);
+    s.pantPhase = std::fmod(s.pantPhase + seconds * rules_.pantHz * (0.8f + 0.35f * s.pant), 1.0f);
+    s.swallowIn -= seconds;
+    if (s.swallowIn <= 0.0f) {
+        s.swallowIn = s.rng.range(rules_.swallowMin, rules_.swallowMax);
+        s.swallow = 0.7f;  // seconds, the shutting and opening in it
+    }
+    s.swallow = std::max(0.0f, s.swallow - seconds);
+    const float shut = lifeEase(std::min(s.swallow, 0.7f - s.swallow) / 0.25f);
+
+    // The lips: now and then, and after a meal.
+    s.lipIn -= seconds;
+    if (s.ate && !eating) s.lipIn = std::min(s.lipIn, 0.5f);
+    s.ate = eating;
+    if (s.lipAt >= 0.0f) {
+        s.lipAt += busy ? 3.0f * seconds : seconds;
+        if (s.lipAt >= rules_.lipSeconds) s.lipAt = -1.0f;
+    } else if (s.lipIn <= 0.0f && !busy && s.groomShow <= 0.0f && s.pant < 0.25f) {
+        s.lipAt = 0.0f;
+        s.lipIn = s.rng.unit() < 0.3 ? s.rng.range(1.6f, 3.0f) : s.rng.range(rules_.lipMin, rules_.lipMax);
+    }
+
+    // Grooming: standing about with nothing in the left hand and nothing going on.
+    const bool idle = !busy && me.handFree && !me.mine && !view.drafted && !view.atWork && speed < 0.1f && s.pant < 0.15f && s.duck < 0.05f && s.why != LookWhy::Bang &&
+        s.why != LookWhy::Threat;
+    if (!idle) {
+        s.groomLeft = 0.0f;
+        s.groomIn = std::max(s.groomIn, 6.0f);
+    } else if (s.groomLeft > 0.0f) {
+        s.groomLeft -= seconds;
+    } else {
+        s.groomIn -= seconds;
+        if (s.groomIn <= 0.0f && s.lipAt < 0.0f) {
+            s.groomIn = s.rng.range(rules_.groomMin, rules_.groomMax);
+            s.groomLeft = rules_.groomSeconds * s.rng.range(0.7f, 1.4f);
+            s.strokePhase = 0.0f;
+        }
+    }
+    s.groomShow = std::clamp(s.groomShow + (s.groomLeft > 0.0f ? seconds / 0.9f : -seconds / 0.6f), 0.0f, 1.0f);
+    const float raised = lifeEase(s.groomShow);
+
+    float reach = 0.0f;
+    float hang = 0.0f;
+    float up = 0.0f;
+    float side = 0.0f;
+    if (s.pant > 0.02f) {
+        // Out over the lip first, then down: in and out a little with each quick breath.
+        const float beat = 0.5f + 0.5f * std::sin(s.pantPhase * 2.0f * kLifePi);
+        const float level = lifeClamp01(s.pant * 1.15f) * (1.0f - 0.20f * beat) * (1.0f - shut);
+        reach = level < 0.5f ? 2.0f * level : 2.0f - 2.0f * level;
+        hang = std::max(0.0f, 2.0f * level - 1.0f);
+        side = 0.18f * hang * std::sin(s.shiverPhase * 0.45f);
+    }
+    if (s.lipAt >= 0.0f) {
+        // Out at one corner, over the upper lip to the other, and in.
+        const float t = lifeClamp01(s.lipAt / rules_.lipSeconds);
+        const float show = lifeEase(std::min(t, 1.0f - t) / 0.24f);
+        const float high = lifeEase(std::min(t - 0.10f, 0.90f - t) / 0.22f);
+        up = show * high;
+        reach = std::max(reach * (1.0f - show), show * (1.0f - high));
+        hang *= 1.0f - show;
+        side = (2.0f * lifeEase((t - 0.12f) / 0.76f) - 1.0f) * show;
+    }
+    if (raised > 0.0f) {
+        // Strokes along the back of the hand held under the mouth: down on to it, drawn up along it, and in. Once it is there.
+        if (s.groomLeft > 0.35f && s.groomShow >= 1.0f) s.strokePhase += seconds / rules_.groomStroke;
+        else if (s.strokePhase != std::floor(s.strokePhase)) s.strokePhase = std::min(std::ceil(s.strokePhase), s.strokePhase + 1.6f * seconds / rules_.groomStroke);
+        const float t = s.strokePhase - std::floor(s.strokePhase);
+        const float show = lifeEase(std::min(t / 0.25f, (1.0f - t) / 0.30f)) * raised;
+        const float high = lifeEase((t - 0.25f) / 0.45f);
+        const float level = show * (0.90f - 0.42f * high);
+        up = 0.0f;
+        reach = level < 0.5f ? 2.0f * level : 2.0f - 2.0f * level;
+        hang = std::max(0.0f, 2.0f * level - 1.0f);
+        side = 0.0f;
+    }
+    s.pose.tongueReach = reach * s.on;
+    s.pose.tongueHang = hang * s.on;
+    s.pose.tongueUp = up * s.on;
+    s.pose.tongueSide = side * s.on;
+    s.pose.groom = raised * s.on;
 }
 
 void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds) {
@@ -340,6 +455,10 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
             s.think = s.rng.range(0.0f, rules_.thinkEvery);
             s.glanceIn = s.rng.range(0.5f, rules_.glanceStandMax);
             s.breathPhase = s.rng.range(0.0f, 1.0f);
+            s.pantPhase = s.breathPhase;
+            s.swallowIn = s.rng.range(rules_.swallowMin, rules_.swallowMax);
+            s.lipIn = s.rng.range(3.0f, rules_.lipMax);
+            s.groomIn = s.rng.range(10.0f, rules_.groomMax);
         }
         s.unseen = 0.0f;
         const bool out = me.off || view.dead || view.downed || view.asleep;
@@ -435,10 +554,21 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
         // It comes in fits: a second or two of shaking, then a pause.
         const float fit = lifeEase(std::sin(s.shiverPhase * 1.7f) * 0.9f + 0.35f);
 
+        if (me.tongue) {
+            // Hot: over its comfort where it stands, a room's own warmth under a roof.
+            float over = 0.0f;
+            if (view.lifeStage < 0 && sim.temperature().comfortRange(me.id, low, high)) {
+                over = (open || !onMap ? snap.outdoorTemperature : sim.temperature().roomTemperature(sim.rooms().roomAtLast(cell))) - high;
+            }
+            moveTongue(s, me, view, out, over, speed, seconds);
+        }
+
         const float body = s.on * (me.aiming ? rules_.aimShare : 1.0f);
         const float standing = 1.0f - lifeClamp01(speed / 1.0f);
         const float duckShow = s.duck * s.on;
-        s.pose.breath = rules_.breathDegrees * hard * chest * body;
+        // A panting animal's chest goes with its quick breaths, not with a person's deep ones.
+        const float quick = s.pant * (0.5f + 0.5f * std::sin(s.pantPhase * 2.0f * kLifePi)) * 0.4f;
+        s.pose.breath = rules_.breathDegrees * (hard * chest * (1.0f - 0.6f * s.pant) + quick) * body;
         s.pose.shoulders = (rules_.breathShoulders * hard * chest + 4.0f * s.cold) * body + rules_.duckShoulders * duckShow;
         s.pose.lean = (s.slope + s.wind + s.load + 4.0f * s.cold + (me.mine ? 0.5f : 1.0f) * rules_.spentStoop * lifeEase((s.effort - 0.55f) / 0.4f) * standing) * body +
             rules_.duckDegrees * duckShow;

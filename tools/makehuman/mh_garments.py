@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
 import fit_keys  # noqa: E402
+import mh_kin  # noqa: E402
 from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 
 # Creator morphs that do not change a garment's shape.
@@ -189,8 +190,19 @@ def main():
             print("cover of", name, "in", garments_dir)
             continue
 
+        cfg["kin_files"] = mh_kin.files(name)
+        if not cfg["kin_files"]:
+            cfg.pop("kin_files")
+
         def fit(cfg=cfg, todo=todo, morphs=morphs, work=work, name=name):
-            run_many([it + (None, cfg["garments_out"]) for it in todo])
+            runs = list(todo)
+            if cfg.get("kin_files"):
+                plain = dict(cfg, dump_vertices=os.path.join(work, "_plain.npz"), out=os.path.join(work, "_plain", "_plain.fbx"),
+                             garments_out=os.path.join(work, "_plain", "Garments"))
+                runs.append((plain, work, "_plain"))
+            run_many([it + (None, cfg["garments_out"]) for it in runs])
+            if cfg.get("kin_files"):      # the animal kin's heads and chests (docs/design/kin.md)
+                morphs = mh_kin.add_worn(os.path.join(work, "_plain.npz"), morphs, name, os.path.join(work, "_kin"))
             cfg["morphs"] = morphs
             run(cfg, work, name, None, cfg["garments_out"])
             print("garments of", name, "in", cfg["garments_out"], "morphs:", ", ".join(morphs))

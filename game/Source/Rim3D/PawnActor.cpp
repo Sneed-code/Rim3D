@@ -1671,6 +1671,8 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			bApparelApplied = false;
 			DestroyHarpy();
 			HarpyBody.Reset();
+			DestroyKin();
+			KinBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2665,6 +2667,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 		bCovered = bCovered || (Drawn && (Piece.bHidesHair || (*Drawn == TEXT("HeadProp") && !Piece.bHeadPropKeepsHair)));
 		bCrotchCovered = bCrotchCovered || (Piece.bCoversCrotch && GarmentCuts.Contains(Piece.Item));
 	}
+	UpdateKinCover();
 	SetMakeHumanHairCovered(bCovered);
 	SetMakeHumanPubicCovered(bCrotchCovered);
 	// The crotch (bit 31 of the cover, tools/makehuman bake_garment_cover): the genitals, pubic area and inner thighs
@@ -2708,6 +2711,11 @@ void ASimPawnActor::SetMakeHumanCoverBits(uint32 Bits)
 	{
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
 		MakeHumanMesh->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+		if (KinParts)
+		{
+			KinParts->SetCustomPrimitiveDataFloat(MakeHumanCoverLowIndex, static_cast<float>(Bits & 0xFFFFu));
+			KinParts->SetCustomPrimitiveDataFloat(MakeHumanCoverHighIndex, static_cast<float>(Bits >> 16));
+		}
 	}
 }
 
@@ -2754,6 +2762,10 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 			Out.Add(Leg);
 		}
 	}
+	if (KinParts)
+	{
+		Out.Add(KinParts);
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2765,7 +2777,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty() && !KinParts))
 	{
 		return;
 	}
@@ -3397,6 +3409,30 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			}
 		}
 	}
+	// An animal's tongue: panting and licking (colony::BodyLife). The jaw opens as far as the tongue's pose was made for.
+	float TongueSide = 0.0f;
+	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && !bPreview && !Now.dead && !Now.asleep && GetAnim())
+	{
+		const colony::BodyLifePose& Life = GetAnim()->Inputs.Life;
+		const float Out = Life.tongueReach + Life.tongueHang + Life.tongueUp;
+		if (Out > 0.001f)
+		{
+			const int32 Jaw = Library.ChannelIndex(TEXT("jawOpen"));
+			const int32 Shut = Library.ChannelIndex(TEXT("mouthClose"));
+			if (Jaw != INDEX_NONE)
+			{
+				Curves[Jaw] = FMath::Max(Curves[Jaw], Life.tongueReach * KinTongueReach.Jaw + Life.tongueHang * KinTongueHang.Jaw + Life.tongueUp * KinTongueUp.Jaw);
+			}
+			if (Shut != INDEX_NONE)
+			{
+				Curves[Shut] *= 1.0f - FMath::Min(Out, 1.0f);
+			}
+			Face.Add(KinTongueReach.Morph, Life.tongueReach);
+			Face.Add(KinTongueHang.Morph, Life.tongueHang);
+			Face.Add(KinTongueUp.Morph, Life.tongueUp);
+			TongueSide = Life.tongueSide;
+		}
+	}
 	for (float& Curve : Curves)
 	{
 		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
@@ -3409,7 +3445,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		LipSyncClose = CloseChannel != INDEX_NONE ? Curves[CloseChannel] : 0.0f;
 	}
 	Library.CurvesToMorphs(Curves, bDirect, 1.0f, Face);
-	if (bMetaHumanRig)
+	if (Kin.Kin > 0)
+	{
+		KinAddFace(Kin.Kin, KinHeadWeight, Face);  // an animal's head has these units of its own, not MetaHuman's
+	}
+	else if (bMetaHumanRig)
 	{
 		Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), Face, &RigExtra);
 	}
@@ -3430,6 +3470,11 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		const float Value = FMath::Clamp(Morph.Value, 0.0f, Library.Ceiling(Morph.Key));
 		Mesh->SetMorphTarget(Morph.Key, Value, false);
 		LiveFaceSet.Add(Morph.Key, Value);
+	}
+	if (TongueSide != 0.0f)
+	{
+		Mesh->SetMorphTarget(KinTongueSide, TongueSide, false);  // either way, so not held to 0 and up like the rest
+		LiveFaceSet.Add(KinTongueSide, TongueSide);
 	}
 	// The skin's wrinkles (custom primitive data 8 to 11: forehead, brow furrow, smile, nose) from the face as it is now,
 	// as the creator works them out.
@@ -3527,7 +3572,12 @@ void ASimPawnActor::ApplyFightFace()
 		FMemory::Memzero(Curves, sizeof(Curves));
 		Library.AddNamedCurves(PawnExpressionAngry, 1.0f, Curves);
 		Library.CurvesToMorphs(Curves, bDirect, 1.0f, AngryMorphs);
-		if (bMetaHumanRig)
+		if (Kin.Kin > 0)
+		{
+			KinAddFace(Kin.Kin, KinHeadWeight, PainMorphs);
+			KinAddFace(Kin.Kin, KinHeadWeight, AngryMorphs);
+		}
+		else if (bMetaHumanRig)
 		{
 			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), PainMorphs, nullptr);
 			Library.ToMetaHumanRig(Mesh->GetSkeletalMeshAsset(), AngryMorphs, nullptr);
