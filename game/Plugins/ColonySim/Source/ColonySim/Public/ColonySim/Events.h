@@ -258,7 +258,7 @@ enum class EventType : uint8_t {
                       // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
                       // they are the colony's enemies now, else 0
     AnimalNuzzled,   // the tame animal `thing` came to `target` to be petted, at `cell` (docs/design/animal-ways.md)
-    NestNews,        // a brood mound's nest (docs/design/monsters.md): `message` "stirred" (some come to look at a noise), "angry" (all
+    MoundNews,        // a brood mound's nest (docs/design/monsters.md): `message` "stirred" (some come to look at a noise), "angry" (all
                      // of them come), "digging" (insects are tunnelling up at `cell`), "arrived" (they are out, `count` of
                      // them), "destroyed" (a mound is gone, `count` how many are left on the map)
     BodyThrown,   // a body was flung (thrown-bodies.md): `thing` it, `target` by whom, `amount` metres a second, `message`

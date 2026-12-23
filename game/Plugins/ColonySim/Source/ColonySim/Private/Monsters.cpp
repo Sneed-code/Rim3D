@@ -9,7 +9,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
-#include "ColonySim/Nests.h"
+#include "ColonySim/Mounds.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -53,7 +53,7 @@ struct MonsterSystem::Impl {
     const DefDatabase& defs;
     const GameTime& time;
     Rng& rng;
-    const NestSystem* nests = nullptr;
+    const MoundSystem* nests = nullptr;
     std::function<bool(Entity)> led;
     DefId hiveDef;
     DefId jellyDef;
@@ -354,7 +354,7 @@ void MonsterSystem::setLed(std::function<bool(Entity)> led) {
     impl_->led = std::move(led);
 }
 
-void MonsterSystem::setNests(const NestSystem* nests) {
+void MonsterSystem::setNests(const MoundSystem* nests) {
     impl_->nests = nests;
 }
 
@@ -680,7 +680,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
             }
             return best;
         };
-        // A nest that is angry follows further (Nests.h).
+        // A nest that is angry follows further (Mounds.h).
         const auto inLeash = [&](float x, float y, int level) {
             for (const Entity hive : hives) {
                 const Position& hp = reg.get<Position>(hive);

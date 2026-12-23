@@ -334,7 +334,7 @@ void LairSystem::callNest(const std::vector<Person>& people, Entity target) {
     state_.nextCall = time_.seconds + kLairCallEvery;
     if (out > 0 && events_ != nullptr) {
         Event ev;
-        ev.type = EventType::NestNews;
+        ev.type = EventType::MoundNews;
         ev.thing = state_.queen;
         ev.def = queenDef_;
         ev.cell = cellOf(at);

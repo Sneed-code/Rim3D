@@ -44,7 +44,7 @@
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/LairLife.h"
-#include "ColonySim/Nests.h"
+#include "ColonySim/Mounds.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
@@ -504,7 +504,7 @@ struct SaveEntity {
     std::optional<Raider> raider;           // section "raids"
     std::optional<Kidnapped> kidnapped;     // section "raids" 2 (F12)
     std::optional<AnimalCare> care;         // section "husbandry"
-    std::optional<InsectTrack> track;       // section "nests"
+    std::optional<InsectTrack> track;       // section "mounds"
     std::optional<AnimalBreed> breed;       // section "breeding" (N4)
     std::optional<Hatching> hatching;       // section "breeding" (N4)
     std::optional<Young> young;             // section "breeding" version 3
@@ -780,7 +780,7 @@ struct SaveData {
     bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
     CellPos lairAt{-1, -1, 0};
     LairState lair;
-    NestState nests;                   // section "nests" (docs/design/monsters.md)
+    MoundState mounds;                   // section "mounds" (docs/design/monsters.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
     HusbandrySaved husbandry;          // section "husbandry": animal zones and counters
@@ -4400,20 +4400,20 @@ void saveAllies(Ar& ar, AllyState& s) {
 }
 
 template <typename Ar>
-void saveNests(Ar& ar, NestState& s) {
-    ar.list("hives", s.hives, [&](NestHive& h) {
+void saveMounds(Ar& ar, MoundState& s) {
+    ar.list("hives", s.hives, [&](MoundHive& h) {
         ar.value("hive", h.hive);
         ar.value("noise", h.noise);
         ar.group("heard", [&] { saveCell(ar, h.heard); });
         ar.value("scoutAfter", h.scoutAfter);
         ar.value("angryUntil", h.angryUntil);
     });
-    ar.list("digs", s.digs, [&](NestDig& d) {
+    ar.list("digs", s.digs, [&](MoundDig& d) {
         ar.group("cell", [&] { saveCell(ar, d.cell); });
         ar.value("due", d.due);
         ar.value("points", d.points);
     });
-    ar.list("drills", s.drills, [&](NestDrill& d) {
+    ar.list("drills", s.drills, [&](MoundDrill& d) {
         ar.group("cell", [&] { saveCell(ar, d.cell); });
         ar.value("until", d.until);
     });
@@ -6087,8 +6087,8 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("commander", 1, [&] {  // armies under a commander (docs/design/commander.md)
         saveCommander(ar, d.commander);
     });
-    ar.section("nests", 1, [&] {  // what brood mounds have heard, digs, the order against one, insects' paths (docs/design/monsters.md)
-        saveNests(ar, d.nests);
+    ar.section("mounds", 1, [&] {  // what brood mounds have heard, digs, the order against one, insects' paths (docs/design/monsters.md)
+        saveMounds(ar, d.mounds);
         saveParts(ar, "tracks", e, &SaveEntity::track, [&](InsectTrack& t) {
             ar.value("task", t.task);
             ar.value("phase", t.phase);
@@ -8180,7 +8180,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.raids = sim.raids_->state();
     d.squads = sim.squads_->state();
     d.commander = sim.commander_->state();
-    d.nests = sim.nests_->state();
+    d.mounds = sim.mounds_->state();
     d.insectLair = sim.settings_.insectLair;
     d.lairAt = sim.settings_.lairAt;
     d.lair = sim.lair_->state();
@@ -8543,7 +8543,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.commander_->restore(std::move(d.commander), error)) {
         return false;
     }
-    if (!sim.nests_->restore(std::move(d.nests), error)) {
+    if (!sim.mounds_->restore(std::move(d.mounds), error)) {
         return false;
     }
     if (!sim.lair_->restore(std::move(d.lair), error)) {

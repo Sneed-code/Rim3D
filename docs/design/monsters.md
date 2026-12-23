@@ -302,8 +302,8 @@ them like raiders. They never rout or give up.
 ## Insects think (branch ud3xgp)
 
 Before, an insect ran straight at a colonist and wandered at random when a wall was in the way, and nothing but a colonist
-within 18 m of a mound ever woke a nest. Code: `AnimalTrack.cpp` (paths), `Nests.h/.cpp` (what a nest hears, drilling, the
-order). Tests: `NestTests.cpp`. Numbers: `nest` on the Hive def.
+within 18 m of a mound ever woke a nest. Code: `AnimalTrack.cpp` (paths), `Mounds.h/.cpp` (what a nest hears, drilling, the
+order). Tests: `MoundTests.cpp`. Numbers: `nest` on the Hive def.
 
 - **Paths** (`race.tracker`, on all six chitinids): with no clear straight way it asks the pathfinder, runs on while it waits,
   and asks again when its enemy has moved a good part of the way left. A shut door on the way is broken down. With no way in at

@@ -33,12 +33,12 @@ struct GameTime;
 //    comes at them on the way, then go back to work.
 //
 // Numbers: the `nest` block of the Hive def.
-struct COLONY_API NestRules {
+struct COLONY_API MoundRules {
     // How loud a thing is and how far off a mound hears it, in metres; it counts less the further off it is.
     float shot = 1.0f;              // heard as far as the animals hear the gun (AnimalSystem::hearingOf)
     float blast = 3.0f, blastRange = 70.0f;
     float dug = 0.6f, digRange = 18.0f;       // a rock cell breaking
-    float digging = 0.1f;                     // a pick at work, every kNestCheckEvery steps
+    float digging = 0.1f;                     // a pick at work, every kMoundCheckEvery steps
     float drilling = 0.15f, drillRange = 40.0f;  // a drill at work, the same
     double halfLife = 1200.0;       // seconds in which half of it is forgotten
     float scoutAt = 1.0f;           // noise that sends `scouts` insects to look, once in `scoutEvery` seconds
@@ -58,45 +58,45 @@ struct COLONY_API NestRules {
     float drillPointsMost = 1000.0f;
 };
 
-struct NestHive {
+struct MoundHive {
     Entity hive = kNoEntity;
     float noise = 0.0f;
     CellPos heard;             // where most of it came from
     int64_t scoutAfter = 0;
     int64_t angryUntil = 0;
-    friend bool operator==(const NestHive&, const NestHive&) = default;
+    friend bool operator==(const MoundHive&, const MoundHive&) = default;
 };
 
-struct NestDig {
+struct MoundDig {
     CellPos cell;
     int64_t due = 0;
     float points = 0.0f;
-    friend bool operator==(const NestDig&, const NestDig&) = default;
+    friend bool operator==(const MoundDig&, const MoundDig&) = default;
 };
 
-struct NestDrill {
+struct MoundDrill {
     CellPos cell;
     int64_t until = 0;         // nothing comes up at a drill near here before
-    friend bool operator==(const NestDrill&, const NestDrill&) = default;
+    friend bool operator==(const MoundDrill&, const MoundDrill&) = default;
 };
 
-struct NestState {
-    std::vector<NestHive> hives;    // only mounds that have heard something
-    std::vector<NestDig> digs;
-    std::vector<NestDrill> drills;
+struct MoundState {
+    std::vector<MoundHive> hives;    // only mounds that have heard something
+    std::vector<MoundDig> digs;
+    std::vector<MoundDrill> drills;
     std::vector<Entity> marked;     // mounds the player wants destroyed, in the order they were marked
     std::vector<Entity> party;      // the colonists sent
     std::vector<Entity> called;     // those of them this drafted, and lets go again afterwards
-    friend bool operator==(const NestState&, const NestState&) = default;
+    friend bool operator==(const MoundState&, const MoundState&) = default;
 };
 
-class COLONY_API NestSystem {
+class COLONY_API MoundSystem {
 public:
-    NestSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, AnimalSystem& animals, MonsterSystem& monsters,
+    MoundSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, AnimalSystem& animals, MonsterSystem& monsters,
                const DefDatabase& defs, const GameTime& time, Rng& rng);
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
-    const NestRules& rules() const { return rules_; }
+    const MoundRules& rules() const { return rules_; }
 
     // Sends the colony at a mound, or calls it off. Sends the drafted colonists if there are any, else every armed one that can go.
     bool order(Entity hive, bool on, std::string& error);
@@ -115,12 +115,12 @@ public:
     // Once a game second, with the events of the step.
     void step(const std::vector<Event>& events, size_t from);
 
-    const NestState& state() const { return state_; }
-    bool restore(NestState state, std::string& error);
+    const MoundState& state() const { return state_; }
+    bool restore(MoundState state, std::string& error);
     void hashState(StateHasher& h) const;
 
 private:
-    NestHive& entry(Entity hive);
+    MoundHive& entry(Entity hive);
     void hear(const std::vector<Entity>& hives, CellPos at, float loudness, float range);
     void anger(const std::vector<Entity>& hives, Entity hive, Entity target);
     void look(const std::vector<Entity>& hives);
@@ -146,8 +146,8 @@ private:
     const GameTime& time_;
     Rng& rng_;
     std::vector<Event>* events_ = nullptr;
-    NestRules rules_;
-    NestState state_;
+    MoundRules rules_;
+    MoundState state_;
     DefId hiveDef_;
     std::vector<DefId> insectDefs_;
     std::vector<uint8_t> drillDefs_;  // by DefId.value: 1 for a deep drill

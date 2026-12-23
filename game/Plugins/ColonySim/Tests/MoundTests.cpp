@@ -6,7 +6,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Monsters.h"
-#include "ColonySim/Nests.h"
+#include "ColonySim/Mounds.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -109,7 +109,7 @@ float nestGap(Sim& sim, Entity a, Entity b) {
 int nestNews(const Sim& sim, const std::string& what) {
     int n = 0;
     for (const Event& e : sim.events()) {
-        n += e.type == EventType::NestNews && e.message == what ? 1 : 0;
+        n += e.type == EventType::MoundNews && e.message == what ? 1 : 0;
     }
     return n;
 }
@@ -202,7 +202,7 @@ TEST_CASE("Nests: a little noise brings a few to look, a lot turns out the nest"
                 made[0].type = EventType::Explosion;
                 made[0].x = x;
                 made[0].y = 60.5f;
-                sim->nests().step(made, 0);
+                sim->mounds().step(made, 0);
             }
             sim->step();
             stirred += nestNews(*sim, "stirred");
@@ -211,17 +211,17 @@ TEST_CASE("Nests: a little noise brings a few to look, a lot turns out the nest"
         return std::make_pair(stirred, angry);
     };
     CHECK(run(305, 90.5f, false) == std::make_pair(0, 0));  // (and past the nest's look at every 30th second)
-    CHECK(sim->nests().mood(hive) == 0);
+    CHECK(sim->mounds().mood(hive) == 0);
     // One blast 30 m off: two go to look. The colonist has gone by then.
     std::vector<Event> blast(1);
     blast[0].type = EventType::Explosion;
     blast[0].x = 90.5f;
     blast[0].y = 60.5f;
-    sim->nests().step(blast, 0);
+    sim->mounds().step(blast, 0);
     const auto one = run(60, 120.5f, false);
     CHECK(one.first == 1);
     CHECK(one.second == 0);
-    CHECK(sim->nests().mood(hive) == 1);
+    CHECK(sim->mounds().mood(hive) == 1);
     const auto errands = std::count_if(insects.begin(), insects.end(), [&](Entity e) { return sim->animals().onErrand(e); });
     CHECK(errands == 2);
     run(300, 120.5f, false);
@@ -233,15 +233,15 @@ TEST_CASE("Nests: a little noise brings a few to look, a lot turns out the nest"
     // Blast after blast with somebody standing there: all of them, and further than the usual leash.
     const auto many = run(200, 95.5f, true);
     CHECK(many.second == 1);
-    CHECK(sim->nests().mood(hive) == 2);
-    CHECK(sim->nests().leashOf(hive, 30.0f) == doctest::Approx(60.0f));
+    CHECK(sim->mounds().mood(hive) == 2);
+    CHECK(sim->mounds().leashOf(hive, 30.0f) == doctest::Approx(60.0f));
     CHECK(std::all_of(insects.begin(), insects.end(), [&](Entity e) { return reg.get<Animal>(e).temper == AnimalTemper::Manhunter; }));
 }
 
 TEST_CASE("Nests: insects dug up by a drill come out after the warning and go for the nearest, and it saves") {
     auto sim = nestSim();
     const Entity colonist = nestColonist(*sim, CellPos{60, 64, 0});
-    sim->nests().digUp(CellPos{60, 60, 0}, 300.0f, 120.0);
+    sim->mounds().digUp(CellPos{60, 60, 0}, 300.0f, 120.0);
     sim->step();
     Snapshot snap;
     sim->writeSnapshot(snap);
@@ -256,7 +256,7 @@ TEST_CASE("Nests: insects dug up by a drill come out after the warning and go fo
     SaveLoadResult loaded = loadSim(saveSim(*sim), nestDefs());
     CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
     NEST_REQUIRE(loaded.sim != nullptr);
-    CHECK(loaded.sim->nests().state() == sim->nests().state());
+    CHECK(loaded.sim->mounds().state() == sim->mounds().state());
     for (int i = 0; i < 100; ++i) {
         nestPin(*sim, colonist, 60.5f, 64.5f);
         nestPin(*loaded.sim, colonist, 60.5f, 64.5f);
@@ -285,7 +285,7 @@ TEST_CASE("Nests: the order: armed colonists go, take the mound apart and go bac
     sim->step();
     sim->submit(ThingMarkCommand{hive, ThingMark::DestroyNest, true});
     sim->step();
-    CHECK(sim->nests().ordered(hive));
+    CHECK(sim->mounds().ordered(hive));
     for (int i = 0; i < 3; ++i) {
         CHECK(reg.all_of<Fighter>(people[static_cast<size_t>(i)]));
     }
@@ -303,7 +303,7 @@ TEST_CASE("Nests: the order: armed colonists go, take the mound apart and go bac
     for (const Entity e : people) {
         CHECK_FALSE(reg.all_of<Fighter>(e));
     }
-    CHECK(sim->nests().state().marked.empty());
+    CHECK(sim->mounds().state().marked.empty());
 }
 
 TEST_CASE("Nests: the order goes to those the player drafted, saves, and can be called off; a wrong target fails") {
@@ -314,9 +314,9 @@ TEST_CASE("Nests: the order goes to those the player drafted, saves, and can be 
     sim->step();
     std::string why;
     CHECK(sim->fighters().draft(a, true, why));
-    CHECK_FALSE(sim->nests().order(a, true, why));
-    CHECK(sim->nests().order(hive, true, why));
-    CHECK(sim->nests().state().party == std::vector<Entity>{a});
+    CHECK_FALSE(sim->mounds().order(a, true, why));
+    CHECK(sim->mounds().order(hive, true, why));
+    CHECK(sim->mounds().state().party == std::vector<Entity>{a});
     sim->stepMany(20);
     SaveLoadResult loaded = loadSim(saveSim(*sim), nestDefs());
     CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
@@ -326,7 +326,7 @@ TEST_CASE("Nests: the order goes to those the player drafted, saves, and can be 
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     entt::registry& reg = sim->things().registry();
     CHECK(reg.get<Fighter>(a).forcedBuilding == hive);
-    CHECK(sim->nests().order(hive, false, why));
+    CHECK(sim->mounds().order(hive, false, why));
     CHECK(reg.all_of<Fighter>(a));  // the player's own draft stays
     CHECK(reg.get<Fighter>(a).forcedBuilding == kNoEntity);
     CHECK_FALSE(reg.all_of<Fighter>(b));
@@ -344,7 +344,7 @@ TEST_CASE("Nests: people sent at a guarded mound fight the insects that come for
     }
     sim->step();
     std::string why;
-    CHECK(sim->nests().order(hive, true, why));
+    CHECK(sim->mounds().order(hive, true, why));
     int destroyed = 0;
     for (int i = 0; i < 4000 && destroyed == 0; ++i) {
         sim->step();

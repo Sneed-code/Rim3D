@@ -1,4 +1,4 @@
-#include "ColonySim/Nests.h"
+#include "ColonySim/Mounds.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
@@ -24,28 +24,28 @@ namespace colony {
 
 namespace {
 
-constexpr int kNestCheckEvery = 30;       // seconds between looks at the mounds, as MonsterSystem's
-constexpr int kNestRaidEvery = 15;        // seconds between orders to those sent at a mound
-constexpr float kNestFightRange = 12.0f;  // one of them turns on an insect out to kill this near
-constexpr float kNestForgotten = 0.02f;
-constexpr int kNestMostInsects = 12;      // that come up at one drill
+constexpr int kMoundCheckEvery = 30;       // seconds between looks at the mounds, as MonsterSystem's
+constexpr int kMoundRaidEvery = 15;        // seconds between orders to those sent at a mound
+constexpr float kMoundFightRange = 12.0f;  // one of them turns on an insect out to kill this near
+constexpr float kMoundForgotten = 0.02f;
+constexpr int kMoundMostInsects = 12;      // that come up at one drill
 
-float nestDist(float ax, float ay, float bx, float by) {
+float moundDist(float ax, float ay, float bx, float by) {
     return std::hypot(ax - bx, ay - by);
 }
 
 template <typename T>
-void nestDropGone(std::vector<Entity>& list, const T& keep) {
+void moundDropGone(std::vector<Entity>& list, const T& keep) {
     list.erase(std::remove_if(list.begin(), list.end(), [&](Entity e) { return !keep(e); }), list.end());
 }
 
-bool nestHas(const std::vector<Entity>& list, Entity e) {
+bool moundHas(const std::vector<Entity>& list, Entity e) {
     return std::find(list.begin(), list.end(), e) != list.end();
 }
 
 }  // namespace
 
-NestSystem::NestSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, AnimalSystem& animals,
+MoundSystem::MoundSystem(Things& things, Map& map, HealthSystem& health, FighterSystem& fighters, AnimalSystem& animals,
                        MonsterSystem& monsters, const DefDatabase& defs, const GameTime& time, Rng& rng)
     : things_(things), map_(map), health_(health), fighters_(fighters), animals_(animals), monsters_(monsters), defs_(defs), time_(time), rng_(rng) {
     hiveDef_ = defs.idOf("Things", "Hive");
@@ -89,30 +89,30 @@ NestSystem::NestSystem(Things& things, Map& map, HealthSystem& health, FighterSy
     rules_.drillDelay = def.number("nest.drillDelay", rules_.drillDelay);
 }
 
-bool NestSystem::isHive(Entity thing) const {
+bool MoundSystem::isHive(Entity thing) const {
     const entt::registry& reg = things_.registry();
     const Thing* t = things_.spawned(thing) ? reg.try_get<Thing>(thing) : nullptr;
     return t != nullptr && hiveDef_.valid() && t->def == hiveDef_;
 }
 
-bool NestSystem::insect(Entity e) const {
+bool MoundSystem::insect(Entity e) const {
     const Thing* t = things_.registry().valid(e) ? things_.registry().try_get<Thing>(e) : nullptr;
     return t != nullptr && std::find(insectDefs_.begin(), insectDefs_.end(), t->def) != insectDefs_.end();
 }
 
-NestHive& NestSystem::entry(Entity hive) {
-    for (NestHive& h : state_.hives) {
+MoundHive& MoundSystem::entry(Entity hive) {
+    for (MoundHive& h : state_.hives) {
         if (h.hive == hive) {
             return h;
         }
     }
-    state_.hives.push_back(NestHive{});
+    state_.hives.push_back(MoundHive{});
     state_.hives.back().hive = hive;
     return state_.hives.back();
 }
 
-uint8_t NestSystem::mood(Entity hive) const {
-    for (const NestHive& h : state_.hives) {
+uint8_t MoundSystem::mood(Entity hive) const {
+    for (const MoundHive& h : state_.hives) {
         if (h.hive == hive) {
             return time_.seconds < h.angryUntil ? 2 : (h.noise >= rules_.scoutAt * 0.5f ? 1 : 0);
         }
@@ -120,16 +120,16 @@ uint8_t NestSystem::mood(Entity hive) const {
     return 0;
 }
 
-float NestSystem::leashOf(Entity hive, float usual) const {
+float MoundSystem::leashOf(Entity hive, float usual) const {
     return mood(hive) == 2 ? std::max(usual, rules_.angryLeash) : usual;
 }
 
-void NestSystem::news(const char* what, Entity thing, CellPos cell, int count) {
+void MoundSystem::news(const char* what, Entity thing, CellPos cell, int count) {
     if (events_ == nullptr) {
         return;
     }
     Event ev;
-    ev.type = EventType::NestNews;
+    ev.type = EventType::MoundNews;
     ev.thing = thing;
     ev.def = hiveDef_;
     ev.cell = cell;
@@ -139,7 +139,7 @@ void NestSystem::news(const char* what, Entity thing, CellPos cell, int count) {
 }
 
 // The mound nearest to a place, within `range` metres.
-Entity NestSystem::hiveOf(const std::vector<Entity>& hives, const Position& at, float range) const {
+Entity MoundSystem::hiveOf(const std::vector<Entity>& hives, const Position& at, float range) const {
     const entt::registry& reg = things_.registry();
     Entity best = kNoEntity;
     for (const Entity hive : hives) {
@@ -154,7 +154,7 @@ Entity NestSystem::hiveOf(const std::vector<Entity>& hives, const Position& at, 
 }
 
 // The insects on their feet that belong to a mound: it is the nearest one to them.
-std::vector<Entity> NestSystem::insectsOf(const std::vector<Entity>& hives, Entity hive) const {
+std::vector<Entity> MoundSystem::insectsOf(const std::vector<Entity>& hives, Entity hive) const {
     const entt::registry& reg = things_.registry();
     std::vector<Entity> out;
     for (const auto [e, animal, pos] : reg.view<const Animal, const Position>().each()) {
@@ -168,7 +168,7 @@ std::vector<Entity> NestSystem::insectsOf(const std::vector<Entity>& hives, Enti
 }
 
 // The person on their feet nearest to a noise, of the colony's side (insects fight raiders when those hurt them).
-Entity NestSystem::personNear(CellPos cell, float range) const {
+Entity MoundSystem::personNear(CellPos cell, float range) const {
     const entt::registry& reg = things_.registry();
     const float x = static_cast<float>(cell.x) + 0.5f;
     const float y = static_cast<float>(cell.y) + 0.5f;
@@ -176,7 +176,7 @@ Entity NestSystem::personNear(CellPos cell, float range) const {
     float bestD = range;
     for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
         (void)colonist;
-        const float d = nestDist(pos.x, pos.y, x, y);
+        const float d = moundDist(pos.x, pos.y, x, y);
         if (pos.level == cell.level && things_.spawned(e) && !health_.incapacitated(e) && fighters_.factionOf(e) == kPlayerFaction &&
             (d < bestD || (d == bestD && e < best))) {
             best = e;
@@ -186,7 +186,7 @@ Entity NestSystem::personNear(CellPos cell, float range) const {
     return best;
 }
 
-void NestSystem::hear(const std::vector<Entity>& hives, CellPos at, float loudness, float range) {
+void MoundSystem::hear(const std::vector<Entity>& hives, CellPos at, float loudness, float range) {
     if (loudness <= 0.0f || range <= 0.0f) {
         return;
     }
@@ -197,7 +197,7 @@ void NestSystem::hear(const std::vector<Entity>& hives, CellPos at, float loudne
         if (d >= range) {
             continue;
         }
-        NestHive& h = entry(hive);
+        MoundHive& h = entry(hive);
         const float add = loudness * (1.0f - d / range);
         if (add * 4.0f >= h.noise) {  // a sound drowned by others doesn't draw them away from those
             h.heard = at;
@@ -207,7 +207,7 @@ void NestSystem::hear(const std::vector<Entity>& hives, CellPos at, float loudne
 }
 
 // Every mound of the nest turns out its insects.
-void NestSystem::anger(const std::vector<Entity>& hives, Entity hive, Entity target) {
+void MoundSystem::anger(const std::vector<Entity>& hives, Entity hive, Entity target) {
     const entt::registry& reg = things_.registry();
     const Position at = reg.get<Position>(hive);
     const int64_t until = time_.seconds + static_cast<int64_t>(rules_.angrySeconds);
@@ -218,7 +218,7 @@ void NestSystem::anger(const std::vector<Entity>& hives, Entity hive, Entity tar
         if (map_.apart(p.x, p.y, p.level, at.x, at.y, at.level) > rules_.nestRange) {
             continue;
         }
-        NestHive& h = entry(other);
+        MoundHive& h = entry(other);
         h.angryUntil = until;
         h.noise = std::min(h.noise, rules_.angryAt * 0.5f);
         for (const Entity e : insectsOf(hives, other)) {
@@ -234,14 +234,14 @@ void NestSystem::anger(const std::vector<Entity>& hives, Entity hive, Entity tar
 }
 
 // Picks and drills at work near the mounds, and what drilling wakes below.
-void NestSystem::workNoise(const std::vector<Entity>& hives) {
+void MoundSystem::workNoise(const std::vector<Entity>& hives) {
     const entt::registry& reg = things_.registry();
     const DefDatabase& defs = defs_;
     std::vector<Entity> drills;
     for (const auto [e, worker] : reg.view<const Worker>().each()) {
         const Position* at = reg.try_get<Position>(e);
         const bool there = at != nullptr && at->level == worker.job.cell.level &&  // (else it is still on its way)
-                           nestDist(at->x, at->y, static_cast<float>(worker.job.cell.x) + 0.5f, static_cast<float>(worker.job.cell.y) + 0.5f) < 2.2f;
+                           moundDist(at->x, at->y, static_cast<float>(worker.job.cell.x) + 0.5f, static_cast<float>(worker.job.cell.y) + 0.5f) < 2.2f;
         if (worker.job.type == JobType::Mine && there) {
             hear(hives, worker.job.cell, rules_.digging, rules_.digRange);
         } else if (worker.job.type == JobType::DeepWork && there && things_.spawned(worker.job.site)) {
@@ -259,17 +259,17 @@ void NestSystem::workNoise(const std::vector<Entity>& hives) {
     }
 }
 
-void NestSystem::drillStep(Entity drill, CellPos cell) {
+void MoundSystem::drillStep(Entity drill, CellPos cell) {
     if (rules_.drillMtbDays <= 0.0 || insectDefs_.empty()) {
         return;
     }
-    for (const NestDrill& d : state_.drills) {
-        if (nestDist(static_cast<float>(d.cell.x), static_cast<float>(d.cell.y), static_cast<float>(cell.x), static_cast<float>(cell.y)) <=
+    for (const MoundDrill& d : state_.drills) {
+        if (moundDist(static_cast<float>(d.cell.x), static_cast<float>(d.cell.y), static_cast<float>(cell.x), static_cast<float>(cell.y)) <=
                 rules_.drillCooldownRange && time_.seconds < d.until) {
             return;
         }
     }
-    const double chance = static_cast<double>(kNestCheckEvery) / (rules_.drillMtbDays * static_cast<double>(kSecondsPerDay));
+    const double chance = static_cast<double>(kMoundCheckEvery) / (rules_.drillMtbDays * static_cast<double>(kSecondsPerDay));
     if (static_cast<double>(rng_.unit()) >= chance) {
         return;
     }
@@ -278,33 +278,33 @@ void NestSystem::drillStep(Entity drill, CellPos cell) {
     news("digging", drill, cell, 0);
 }
 
-void NestSystem::digUp(CellPos cell, float points, double seconds) {
-    state_.digs.push_back(NestDig{cell, time_.seconds + static_cast<int64_t>(seconds), points});
-    state_.drills.push_back(NestDrill{cell, time_.seconds + static_cast<int64_t>(rules_.drillCooldownDays * static_cast<double>(kSecondsPerDay))});
+void MoundSystem::digUp(CellPos cell, float points, double seconds) {
+    state_.digs.push_back(MoundDig{cell, time_.seconds + static_cast<int64_t>(seconds), points});
+    state_.drills.push_back(MoundDrill{cell, time_.seconds + static_cast<int64_t>(rules_.drillCooldownDays * static_cast<double>(kSecondsPerDay))});
 }
 
-void NestSystem::digStep() {
+void MoundSystem::digStep() {
     for (size_t i = 0; i < state_.digs.size();) {
         if (time_.seconds < state_.digs[i].due) {
             ++i;
             continue;
         }
-        const NestDig dig = state_.digs[i];
+        const MoundDig dig = state_.digs[i];
         state_.digs.erase(state_.digs.begin() + static_cast<std::ptrdiff_t>(i));
-        const int out = monsters_.emerge(dig.cell, dig.points, kNestMostInsects);
+        const int out = monsters_.emerge(dig.cell, dig.points, kMoundMostInsects);
         if (out > 0) {
             news("arrived", kNoEntity, dig.cell, out);
         }
     }
 }
 
-void NestSystem::addDigging(std::vector<BurrowView>& out) const {
+void MoundSystem::addDigging(std::vector<BurrowView>& out) const {
     if (insectDefs_.empty()) {
         return;
     }
     // Three of them, circling in as the time comes. The ids are made up, past any the registry gives.
     uint32_t id = 0;
-    for (const NestDig& dig : state_.digs) {
+    for (const MoundDig& dig : state_.digs) {
         const float left = std::clamp(static_cast<float>(static_cast<double>(dig.due - time_.seconds) / std::max(1.0, rules_.drillDelay)), 0.0f, 1.0f);
         for (int i = 0; i < 3; ++i) {
             const float angle = static_cast<float>(i) * 2.094f + static_cast<float>(time_.seconds % 6283) * 0.01f;
@@ -321,13 +321,13 @@ void NestSystem::addDigging(std::vector<BurrowView>& out) const {
     }
 }
 
-void NestSystem::look(const std::vector<Entity>& hives) {
-    const float keep = static_cast<float>(std::pow(0.5, static_cast<double>(kNestCheckEvery) / rules_.halfLife));
+void MoundSystem::look(const std::vector<Entity>& hives) {
+    const float keep = static_cast<float>(std::pow(0.5, static_cast<double>(kMoundCheckEvery) / rules_.halfLife));
     for (const Entity hive : hives) {
-        if (std::none_of(state_.hives.begin(), state_.hives.end(), [&](const NestHive& h) { return h.hive == hive; })) {
+        if (std::none_of(state_.hives.begin(), state_.hives.end(), [&](const MoundHive& h) { return h.hive == hive; })) {
             continue;
         }
-        NestHive h = entry(hive);
+        MoundHive h = entry(hive);
         const Entity who = h.noise >= rules_.scoutAt ? personNear(h.heard, rules_.intruderRange) : kNoEntity;
         if (h.noise >= rules_.angryAt && who != kNoEntity) {
             anger(hives, hive, who);
@@ -345,19 +345,19 @@ void NestSystem::look(const std::vector<Entity>& hives) {
         }
         entry(hive).noise *= keep;
     }
-    std::erase_if(state_.hives, [&](const NestHive& h) {
-        return !isHive(h.hive) || (h.noise < kNestForgotten && time_.seconds >= h.angryUntil && time_.seconds >= h.scoutAfter);
+    std::erase_if(state_.hives, [&](const MoundHive& h) {
+        return !isHive(h.hive) || (h.noise < kMoundForgotten && time_.seconds >= h.angryUntil && time_.seconds >= h.scoutAfter);
     });
-    std::erase_if(state_.drills, [&](const NestDrill& d) { return time_.seconds >= d.until; });
+    std::erase_if(state_.drills, [&](const MoundDrill& d) { return time_.seconds >= d.until; });
 }
 
 // ---- The order ----
 
-bool NestSystem::ordered(Entity hive) const {
-    return nestHas(state_.marked, hive);
+bool MoundSystem::ordered(Entity hive) const {
+    return moundHas(state_.marked, hive);
 }
 
-bool NestSystem::canGo(Entity pawn) const {
+bool MoundSystem::canGo(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = things_.spawned(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
     const Colonist* c = things_.spawned(pawn) ? reg.try_get<Colonist>(pawn) : nullptr;
@@ -366,7 +366,7 @@ bool NestSystem::canGo(Entity pawn) const {
            !std::binary_search(c->disabledWorkTags.begin(), c->disabledWorkTags.end(), std::string("Violent"));
 }
 
-bool NestSystem::order(Entity hive, bool on, std::string& error) {
+bool MoundSystem::order(Entity hive, bool on, std::string& error) {
     if (!isHive(hive)) {
         error = "that isn't a brood mound";
         return false;
@@ -420,7 +420,7 @@ bool NestSystem::order(Entity hive, bool on, std::string& error) {
     return true;
 }
 
-void NestSystem::endRaid() {
+void MoundSystem::endRaid() {
     for (const Entity e : state_.called) {
         const Fighter* f = things_.spawned(e) ? things_.registry().try_get<Fighter>(e) : nullptr;
         if (f != nullptr && f->drafted) {
@@ -441,11 +441,11 @@ void NestSystem::endRaid() {
     state_.marked.clear();
 }
 
-void NestSystem::raidStep() {
+void MoundSystem::raidStep() {
     entt::registry& reg = things_.registry();
-    nestDropGone(state_.marked, [&](Entity e) { return isHive(e); });
+    moundDropGone(state_.marked, [&](Entity e) { return isHive(e); });
     // Out of it: the dead, the downed, and whoever the player sent back to work.
-    nestDropGone(state_.party, [&](Entity e) {
+    moundDropGone(state_.party, [&](Entity e) {
         const Fighter* f = things_.spawned(e) ? reg.try_get<Fighter>(e) : nullptr;
         return f != nullptr && f->drafted && !health_.incapacitated(e);
     });
@@ -471,7 +471,7 @@ void NestSystem::raidStep() {
         }
         const Position& p = reg.get<Position>(e);
         const bool pressed = std::any_of(foes.begin(), foes.end(), [&](const Position& q) {
-            return q.level == p.level && nestDist(p.x, p.y, q.x, q.y) <= kNestFightRange;
+            return q.level == p.level && moundDist(p.x, p.y, q.x, q.y) <= kMoundFightRange;
         });
         std::string why;
         if (pressed) {
@@ -487,7 +487,7 @@ void NestSystem::raidStep() {
 
 // ---- A step ----
 
-void NestSystem::step(const std::vector<Event>& events, size_t from) {
+void MoundSystem::step(const std::vector<Event>& events, size_t from) {
     if (!hiveDef_.valid()) {
         return;
     }
@@ -540,7 +540,7 @@ void NestSystem::step(const std::vector<Event>& events, size_t from) {
     for (const News& n : gone) {
         news(n.what, kNoEntity, n.cell, static_cast<int>(monsters_.hiveCount()));
     }
-    if (!state_.marked.empty() && time_.steps % kNestRaidEvery == 0) {
+    if (!state_.marked.empty() && time_.steps % kMoundRaidEvery == 0) {
         raidStep();
     }
     if (!time_.tick) {  // by the calendar, once a second at most
@@ -549,17 +549,17 @@ void NestSystem::step(const std::vector<Event>& events, size_t from) {
     if (!state_.digs.empty()) {
         digStep();
     }
-    if (time_.seconds % kNestCheckEvery == 0) {
+    if (time_.seconds % kMoundCheckEvery == 0) {
         list();
         workNoise(hives);
         look(hives);
     }
 }
 
-bool NestSystem::restore(NestState state, std::string& error) {
+bool MoundSystem::restore(MoundState state, std::string& error) {
     const entt::registry& reg = things_.registry();
     const auto known = [&](const std::vector<Entity>& list) { return std::all_of(list.begin(), list.end(), [&](Entity e) { return reg.valid(e); }); };
-    for (const NestHive& h : state.hives) {
+    for (const MoundHive& h : state.hives) {
         if (!reg.valid(h.hive) || !std::isfinite(h.noise)) {
             error = "the save file has a bad brood mound";
             return false;
@@ -573,12 +573,12 @@ bool NestSystem::restore(NestState state, std::string& error) {
     return true;
 }
 
-void NestSystem::hashState(StateHasher& h) const {
+void MoundSystem::hashState(StateHasher& h) const {
     // Nothing to say: nothing added, so the hashes of games from before stay as they were.
-    if (state_ == NestState{}) {
+    if (state_ == MoundState{}) {
         return;
     }
-    for (const NestHive& n : state_.hives) {
+    for (const MoundHive& n : state_.hives) {
         h.add(entt::to_integral(n.hive));
         h.add(n.noise);
         h.add(n.heard.x);
@@ -586,13 +586,13 @@ void NestSystem::hashState(StateHasher& h) const {
         h.add(n.scoutAfter);
         h.add(n.angryUntil);
     }
-    for (const NestDig& d : state_.digs) {
+    for (const MoundDig& d : state_.digs) {
         h.add(d.cell.x);
         h.add(d.cell.y);
         h.add(d.due);
         h.add(d.points);
     }
-    for (const NestDrill& d : state_.drills) {
+    for (const MoundDrill& d : state_.drills) {
         h.add(d.cell.x);
         h.add(d.cell.y);
         h.add(d.until);

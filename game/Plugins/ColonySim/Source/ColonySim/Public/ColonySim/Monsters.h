@@ -18,7 +18,7 @@ class DefDatabase;
 class FighterSystem;
 class HealthSystem;
 class Map;
-class NestSystem;
+class MoundSystem;
 class RaidSystem;
 class Rng;
 class Things;
@@ -66,7 +66,7 @@ public:
     int emerge(CellPos cell, float points, int most);
     float threatPoints() const;  // what the colony is worth now (the raid rule)
     // Which nests are angry (they follow further from home). None: none is.
-    void setNests(const NestSystem* nests);
+    void setNests(const MoundSystem* nests);
     // The great lair's own insects (LairLife.h), which it leads itself; its mounds make jelly here, but no brood and no new mounds.
     void setLed(std::function<bool(Entity)> led);
 

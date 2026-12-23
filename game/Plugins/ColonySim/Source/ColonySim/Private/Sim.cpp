@@ -111,7 +111,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
 #include "ColonySim/LairLife.h"
-#include "ColonySim/Nests.h"
+#include "ColonySim/Mounds.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
@@ -897,9 +897,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     raids_->setCommander(commander_.get());
     raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
-    nests_ = std::make_unique<NestSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *defs_, time_, rng_);
-    nests_->setEventLog(&events_);
-    monsters_->setNests(nests_.get());
+    mounds_ = std::make_unique<MoundSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *defs_, time_, rng_);
+    mounds_->setEventLog(&events_);
+    monsters_->setNests(mounds_.get());
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
     prisoners_->setEventLog(&events_);
     prisoners_->setRooms(rooms_.get());
@@ -2603,7 +2603,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         if (mark->mark == ThingMark::DestroyNest) {
             std::string why;
-            if (!nests_->order(thing, mark->on, why)) {
+            if (!mounds_->order(thing, mark->on, why)) {
                 commandFailed(id, why);
             }
             return;
@@ -4497,7 +4497,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); nests_->step(events_, 0); lair_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); mounds_->step(events_, 0); lair_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -5255,9 +5255,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.uprightMarked = reg.all_of<UprightMarked>(entity);
             }
             view.unowned = reg.all_of<Unowned>(entity);
-            if (nests_->isHive(entity)) {
-                view.nestMarked = nests_->ordered(entity);
-                view.nestMood = nests_->mood(entity);
+            if (mounds_->isHive(entity)) {
+                view.nestMarked = mounds_->ordered(entity);
+                view.nestMood = mounds_->mood(entity);
             }
             if (reg.all_of<ClusterPart>(entity)) {
                 mechWarfareView(entity, view);  // a Remnant cluster's: its field, and what it is doing
@@ -6351,7 +6351,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     std::sort(out.projectiles.begin(), out.projectiles.end(),
               [](const ProjectileView& a, const ProjectileView& b) { return a.id < b.id; });
     out.burrows = animals_->burrows();
-    nests_->addDigging(out.burrows);  // and what is still on its way up beside a drill
+    mounds_->addDigging(out.burrows);  // and what is still on its way up beside a drill
     {
         const NarratorState state = narrator_->state();
         NarratorView& n = out.narrator;
@@ -6440,7 +6440,7 @@ uint64_t Sim::stateHash() const {
     raids_->hashState(h);
     squads_->hashState(h);
     commander_->hashState(h);
-    nests_->hashState(h);
+    mounds_->hashState(h);
     lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
