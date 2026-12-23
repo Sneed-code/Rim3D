@@ -2905,7 +2905,7 @@ float caveGenRockShare(const CaveOutput& out, float x, float y) {
 
 // Rock faces along the walls. They follow the wall's smooth line, not the steps of the cells: each stands where half of what
 // is round it is rock, square to that line, and is only as wide as it can be without a side sticking out into the cave.
-void caveGenLineWalls(CaveGenWork& w, Rng& rng, const std::vector<int>& faces) {
+void caveGenLineWalls(CaveGenWork& w, Rng& rng, const std::vector<int>& faces, const std::vector<int>& feet) {
     if (faces.empty()) {
         return;
     }
@@ -2987,6 +2987,16 @@ void caveGenLineWalls(CaveGenWork& w, Rng& rng, const std::vector<int>& faces) {
                                    rng.range(-1.0f, 1.0f) * w.rules.wallLeanMaxDeg_, face.wide / std::max(0.1f, def.sizeX_) * rng.range(1.0f, w.rules.wallScaleMax_),
                                    rng.range(w.rules.wallScaleMin_, w.rules.wallScaleMax_), w.rules.ceilingHeightM_ / std::max(0.1f, def.sizeZ_),
                                    z == CaveZone::Cenote || z == CaveZone::Skylight ? 150 : 35, mine ? 85 : 195, 70, 128, true, false);
+                // What has crumbled off the rock lies along its foot.
+                if (!feet.empty() && caveGenTerrainWalkable(w.out.terrain_[i]) && w.out.terrain_[i] != CellTerrain::ShallowWater &&
+                    rng.unit() < w.rules.wallFootChance_) {
+                    const int foot = feet[rng.below(static_cast<uint32_t>(feet.size()))];
+                    caveGenTryAddPiece(w, foot, caveGenClamp(ox - nx * 0.10f, static_cast<float>(x) + 0.02f, static_cast<float>(x) + 0.98f),
+                                       caveGenClamp(oy - ny * 0.10f, static_cast<float>(y) + 0.02f, static_cast<float>(y) + 0.98f), w.out.groundHeight_[i],
+                                       caveGenDirToYawDeg(-nx, -ny) + rng.range(-6.0f, 6.0f), 0.0f,
+                                       face.wide / std::max(0.1f, w.rules.props_[static_cast<size_t>(foot)].sizeX_) * rng.range(0.9f, 1.15f), rng.range(0.75f, 1.05f),
+                                       rng.range(0.75f, 1.2f), 25, 140, 85, 128, true, false);
+                }
             }
             // A corner of rock that sticks out into the cave gets a rough half column over its edge.
             for (int d = 0; d < 4; ++d) {
@@ -3030,8 +3040,10 @@ void caveGenRoughen(CaveGenWork& w) {
     const int bigFall = w.rules.findPropIndex("Cave_Breakdown_A");
     const int smallFall = w.rules.findPropIndex("Cave_Breakdown_B");
     const int rimstone = w.rules.findPropIndex("Cave_Rimstone");
+    const std::vector<int> pebbles = kinds(w.rules.pebbleKinds_);
     const uint64_t patchSeed = splitMix64(w.in.seed_ ^ 0x5041544348ULL);
-    caveGenLineWalls(w, rng, kinds(w.rules.wallFaceKinds_));
+    const uint64_t pebbleSeed = splitMix64(w.in.seed_ ^ 0x50454242ULL);
+    caveGenLineWalls(w, rng, kinds(w.rules.wallFaceKinds_), kinds(w.rules.wallFootKinds_));
     const int step = std::max(1, static_cast<int>(std::lround(w.rules.skinSpacingM_)));
 
     const auto natural = [&w](size_t i) {
@@ -3064,10 +3076,16 @@ void caveGenRoughen(CaveGenWork& w) {
                 }
                 if (dry && !floors.empty() && rng.unit() < w.rules.floorCoverage_) {
                     const size_t pick = std::min(floors.size() - 1, static_cast<size_t>(patch * static_cast<float>(floors.size())));
-                    caveGenTryAddPiece(w, floors[pick], px + rng.range(-0.3f, 0.3f), py + rng.range(-0.3f, 0.3f), floorZ - 0.10f,
+                    caveGenTryAddPiece(w, floors[pick], px + rng.range(-0.3f, 0.3f), py + rng.range(-0.3f, 0.3f), floorZ - 0.015f,
                                        rng.range(0.0f, 359.0f), 0.0f, rng.range(0.9f, 1.15f), rng.range(0.9f, 1.15f), 1.0f, 15, 150, 80,
                                        128, true, false);
                 }
+            }
+            // Loose stones: thick in some stretches of cave, almost none in others.
+            if (dry && !pebbles.empty() && rng.unit() < w.rules.pebbleChance_ * 2.0f * caveGenValueNoise(pebbleSeed, px, py, 5.0f)) {
+                caveGenTryAddPiece(w, pebbles[rng.below(static_cast<uint32_t>(pebbles.size()))], px + rng.range(-0.4f, 0.4f), py + rng.range(-0.4f, 0.4f),
+                                   floorZ, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.25f), rng.range(0.8f, 1.25f), rng.range(0.8f, 1.2f), 10,
+                                   150, 80, 128, true, false);
             }
             if (covered && rng.unit() < w.rules.strawChance_) {
                 const float size = rng.range(0.8f, 1.2f);
@@ -3077,7 +3095,7 @@ void caveGenRoughen(CaveGenWork& w) {
             int dx = 0;
             int dy = 0;
             if (dry && w.corridorMask[i] == 0 && caveGenFindAdjacentRockDir(w.out, x, y, dx, dy) && rng.unit() < w.rules.breakdownChance_) {
-                caveGenTryAddPiece(w, smallFall, px + static_cast<float>(dx) * 0.25f, py + static_cast<float>(dy) * 0.25f, floorZ - 0.06f,
+                caveGenTryAddPiece(w, smallFall, px + static_cast<float>(dx) * 0.25f, py + static_cast<float>(dy) * 0.25f, floorZ - 0.02f,
                                    rng.range(0.0f, 359.0f), 0.0f, rng.range(0.8f, 1.15f), rng.range(0.8f, 1.15f), rng.range(0.8f, 1.2f), 25,
                                    130, 90, 128, true, false);
             }
@@ -3099,7 +3117,7 @@ void caveGenRoughen(CaveGenWork& w) {
                 if (!natural(i) || w.corridorMask[i] != 0 || w.out.terrain_[i] != CellTerrain::RoughStone) {
                     continue;
                 }
-                if (caveGenTryAddPiece(w, bigFall, px, py, w.out.groundHeight_[i] - 0.15f, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.85f, 1.1f),
+                if (caveGenTryAddPiece(w, bigFall, px, py, w.out.groundHeight_[i] - 0.05f, rng.range(0.0f, 359.0f), 0.0f, rng.range(0.85f, 1.1f),
                                        rng.range(0.85f, 1.1f), rng.range(0.85f, 1.15f), 30, 120, 90, 128)) {
                     break;
                 }
@@ -3120,7 +3138,7 @@ void caveGenRoughen(CaveGenWork& w) {
                 if (!natural(i) || w.corridorMask[i] != 0 || w.out.terrain_[i] != CellTerrain::RoughStone) {
                     continue;
                 }
-                caveGenTryAddPiece(w, rimstone, px, py, w.out.groundHeight_[i] - 0.12f, caveGenDirToYawDeg(-std::cos(ang), -std::sin(ang)), 0.0f,
+                caveGenTryAddPiece(w, rimstone, px, py, w.out.groundHeight_[i] - 0.02f, caveGenDirToYawDeg(-std::cos(ang), -std::sin(ang)), 0.0f,
                                    rng.range(0.8f, 1.1f), rng.range(0.8f, 1.1f), rng.range(0.8f, 1.1f), 0, 255, 20, 134, true, false);
                 break;
             }
@@ -3631,6 +3649,10 @@ bool loadCaveRulesFromText(const std::string& rulesText, const std::string& prop
         };
         names("ceilings", r.ceilingKinds_);
         names("floors", r.floorKinds_);
+        names("pebbles", r.pebbleKinds_);
+        names("feet", r.wallFootKinds_);
+        r.pebbleChance_ = caveGenJsonFloat(ro, "pebbleChance", 0.0f);
+        r.wallFootChance_ = caveGenJsonFloat(ro, "footChance", 0.0f);
         r.skinSpacingM_ = caveGenJsonFloat(ro, "spacingM", 2.0f);
         r.ceilingCoverage_ = caveGenJsonFloat(ro, "ceilingCoverage", 0.0f);
         r.ceilingDropM_ = caveGenJsonFloat(ro, "ceilingDropM", 0.0f);

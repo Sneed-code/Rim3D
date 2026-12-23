@@ -230,11 +230,21 @@
    "spacingM": 2.0,
    "ceilingCoverage": 1.0,
    "ceilingDropM": 0.62,
-   "floorCoverage": 0.8,
+   "floorCoverage": 1.0,
    "strawChance": 0.05,
    "breakdownChance": 0.06,
    "bigBreakdownChancePerChamber": 0.55,
-   "rimstoneChancePerPool": 0.8
+   "rimstoneChancePerPool": 0.8,
+   "pebbles": [
+    "Cave_Pebbles_A",
+    "Cave_Pebbles_B"
+   ],
+   "pebbleChance": 0.3,
+   "feet": [
+    "Cave_Foot_A",
+    "Cave_Foot_B"
+   ],
+   "footChance": 0.72
   },
   "lighting": {
    "about": "Unreal Engine lighting & fog rules for caves and mines. Distances in metres, temperatures in Kelvin.",
@@ -2696,6 +2706,98 @@
     ],
     "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Wall_Corner/SM_Cave_Wall_Corner",
     "note": "A rough half column over a corner of rock that sticks out into the cave."
+   },
+   {
+    "kind": "Cave_Foot_A",
+    "index": 101,
+    "group": "cave_foot",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     1.1,
+     0.38
+    ],
+    "shape": "cave_foot",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Foot_A/SM_Cave_Foot_A",
+    "note": "Blocks, stones and silt crumbled off a wall, along its foot."
+   },
+   {
+    "kind": "Cave_Foot_B",
+    "index": 102,
+    "group": "cave_foot",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     2.4,
+     1.05,
+     0.27
+    ],
+    "shape": "cave_foot",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Foot_B/SM_Cave_Foot_B",
+    "note": "Smaller stones and silt along a wall's foot."
+   },
+   {
+    "kind": "Cave_Pebbles_A",
+    "index": 103,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     1.53,
+     1.55,
+     0.11
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Pebbles_A/SM_Cave_Pebbles_A",
+    "note": "Loose stones on the open floor."
+   },
+   {
+    "kind": "Cave_Pebbles_B",
+    "index": 104,
+    "group": "cave_floor",
+    "source": "new_piece",
+    "anchor": "floor",
+    "blocksWalk": false,
+    "emitsLight": false,
+    "reused": false,
+    "sizeM": [
+     0.92,
+     1.05,
+     0.19
+    ],
+    "shape": "cave_floor",
+    "color": [
+     0.42,
+     0.38,
+     0.32
+    ],
+    "meshPath": "/Game/Rim3D/Generated/Buildings/Cave_Pebbles_B/SM_Cave_Pebbles_B",
+    "note": "A few bigger loose stones on the open floor."
    }
   ]
  }

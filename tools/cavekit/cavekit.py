@@ -334,10 +334,12 @@ def rocky(p, seed, big, blocks=0.10, size=0.75):
     q = q @ np.array(mathutils.Euler((0.22, 0.15, 0.3)).to_matrix())
     _, crack, face = cells(q * np.array([0.62, 0.8, 1.7]), size, seed)
     _, c2, f2 = cells(q * np.array([1, 1, 1.5]), size * 0.31, seed + 50)
-    out = fbm(p, 1.6, seed, 3) * big * 1.3 + face * blocks * 1.25 + f2 * blocks * 0.30
+    _, c3, f3 = cells(q * np.array([1.1, 1, 1.9]), size * 0.12, seed + 51)
+    broken = np.clip(noise(p, 0.55, seed + 71) * 1.6 + 0.35, 0, 1)  # crumbled in patches, whole between them
+    out = fbm(p, 1.6, seed, 3) * big * 1.3 + face * blocks * 1.25 + f2 * blocks * 0.42 + f3 * blocks * 0.24 * broken
     open_ = np.clip(noise(p, 0.7, seed + 70) + 0.25, 0, 1)  # only some joints have opened
     out -= np.exp(-(crack / 0.05) ** 2) * blocks * 0.40 * open_
-    out += fbm(q, 0.34, seed + 9, 5, True) * 0.030 + fbm(p, 0.09, seed + 12, 3) * 0.006
+    out += fbm(q, 0.34, seed + 9, 5, True) * 0.036 + fbm(p, 0.09, seed + 12, 3) * 0.010
     return out
 
 
@@ -448,6 +450,46 @@ def floor(k, style):
         r = 0.014 + 0.05 * k.rng.random() ** 3
         at = np.array([[math.cos(a) * d, math.sin(a) * d, 0.0]])
         k.stone((at[0, 0], at[0, 1], float(height(at)[0]) + r * 0.1), r, "rock")
+
+
+def footing(k, big):
+    """What has crumbled off a wall and lies along its foot: a bank of silt, blocks against the rock, smaller stones further out."""
+    wide, deep = 2.4, 0.95
+
+    def height(p):  # y 0 is the wall, the front (-Y) the cave
+        out = -p[:, 1] / deep
+        end = np.clip((1 - np.abs(p[:, 0]) / (wide / 2)) / 0.3, 0, 1)
+        lie = (0.17 if big else 0.10) * np.clip(1 - out * (1.05 + 0.5 * noise(p * [1, 0, 0], 0.5, k.seed)), 0, 1) ** 1.6
+        return (lie + 0.02 * fbm(p, 0.25, k.seed, 4) + 0.008) * np.minimum(1, end * 1.6) - (1 - np.minimum(1, end * 4) * np.clip((1.02 - out) / 0.2, 0, 1)) * 0.07
+
+    def shape(u, v):
+        p = np.stack([u, 0.10 - v, 0 * u], 1)
+        p[:, 2] = height(p * [1, 1, 0])
+        return p
+    k.sheet(wide, deep + 0.10, 0.03, shape, "gravel")
+    for f in k.objs[-1].data.polygons:
+        f.flip()
+    for i in range(170):
+        x = k.rng.uniform(-1, 1) * wide * 0.47
+        out = k.rng.random() ** 1.7
+        r = (0.012 + (0.17 if big else 0.09) * k.rng.random() ** 5) * (1.15 - out * 0.7)
+        if i < (7 if big else 4):
+            r, out = k.rng.uniform(0.10, 0.21) * (1 if big else 0.7), k.rng.uniform(0.0, 0.3)
+        at = np.array([[x, -out * deep * 0.95, 0.0]])
+        k.stone((x, at[0, 1], max(0.0, float(height(at)[0])) + r * 0.25), r, "rock", (1, k.rng.uniform(0.65, 1), k.rng.uniform(0.45, 0.85)))
+
+
+def pebbles(k, n, spread, big):
+    """Loose stones on the open floor, in two or three clumps, with grit between them."""
+    knots = [(k.rng.uniform(-1, 1) * spread * 0.5, k.rng.uniform(-1, 1) * spread * 0.5, k.rng.uniform(0.18, 0.42) * spread) for _ in range(3)]
+    for i in range(n):
+        x, y, s = knots[min(2, int(3 * k.rng.random() ** 1.5))]
+        x, y = x + k.rng.gauss(0, s), y + k.rng.gauss(0, s)
+        far = math.hypot(x, y)
+        if far > spread:
+            x, y = x * spread / far * 0.9, y * spread / far * 0.9
+        r = 0.008 + big * k.rng.random() ** 4.5
+        k.stone((x, y, r * 0.22), r, "rock", (1, k.rng.uniform(0.6, 1), k.rng.uniform(0.4, 0.8)))
 
 
 def rimstone(k):
@@ -820,6 +862,8 @@ KIT = {
     "Cave_Wall_Corner": (22, 1, pillar, 0, 0),
     "Cave_Ceiling_A": (13, 1, lambda k: ceiling(k, "blocks"), 0, 0), "Cave_Ceiling_B": (21, 1, lambda k: ceiling(k, "domes"), 0, 0), "Cave_Ceiling_C": (34, 1, lambda k: ceiling(k, "crack"), 0, 0),
     "Cave_Floor_A": (6, 1, lambda k: floor(k, "slab"), 0, 0), "Cave_Floor_B": (9, 1, lambda k: floor(k, "gravel"), 0, 0),
+    "Cave_Foot_A": (17, 1, lambda k: footing(k, True), 0, 0), "Cave_Foot_B": (18, 1, lambda k: footing(k, False), 0, 0),
+    "Cave_Pebbles_A": (19, .5, lambda k: pebbles(k, 150, 0.85, 0.075), 0, 0), "Cave_Pebbles_B": (20, .5, lambda k: pebbles(k, 90, 0.60, 0.13), 0, 0),
     "Cave_Rimstone": (4, 1, rimstone, 0, 0), "Cave_Straws": (12, .5, straws, 0, 0),
     "Cave_Breakdown_A": (15, 1, lambda k: breakdown(k, 7, 0.62, 0.62), 0, 0), "Cave_Breakdown_B": (16, .5, lambda k: breakdown(k, 6, 0.40, 0.34), 0, 0),
     "Cave_Stalactite_S": (1, .5, lambda k: stal(k, 0.75, 0.14, 2, False, 0.05), 0.0065, 0.004), "Cave_Stalactite_M": (2, .5, lambda k: stal(k, 1.35, 0.24, 4, False, 0.05), 0.011, 0.008), "Cave_Stalactite_L": (3, 1, lambda k: stal(k, 2.05, 0.39, 9, False, 0.05), 0.015, 0.013),
@@ -896,7 +940,7 @@ def paint(m, kind, N, big):
     up = n.ramp(nz.outputs[2], 0.25, 0.85)
     metal, depth, glow = 0.0, 0.02, None
     if kind == "rock":
-        base = n.mix(0.55, scan("rock_boulder_dry", "color"), (0.30, 0.275, 0.24))
+        base = n.mix(0.32, scan("rock_boulder_dry", "color"), (0.30, 0.275, 0.24))
         other = n.mix(1.0, scan("Rock030", "color", 0.6), (2.0, 1.95, 1.85), "MULTIPLY")
         patch = n.ramp(cloud(0.9, 7), 0.44, 0.58)
         base = n.mix(patch, base, other)
@@ -910,9 +954,18 @@ def paint(m, kind, N, big):
         base = n.mix(n.math("MULTIPLY", n.ramp(run.outputs[0], 0.55, 0.70), 0.5), base, (0.075, 0.066, 0.058))  # seep marks
         base = n.mix(n.math("MULTIPLY", up, 0.45), base, (0.20, 0.155, 0.11))  # silt lies on what faces up
         base = n.mix(n.math("MULTIPLY", hollow, 0.72), base, (0.055, 0.045, 0.036))
-        rough = n.math("ADD", n.ramp(scan("Rock030", "rough"), 0.2, 0.9, 0.52, 0.88), n.math("MULTIPLY", n.ramp(run.outputs[0], 0.5, 0.72), -0.30), clamp=True)
+        # Thin pale skins of lime where water has run a long time, broken up by the rock's own grain.
+        film = n.math("MULTIPLY", n.ramp(run.outputs[0], 0.30, 0.42, 1.0, 0.0), n.ramp(cloud(0.7, 8, 0.65), 0.50, 0.62))
+        film = n.math("MULTIPLY", film, n.ramp(scan("Rock030", "height", 0.6), 0.25, 0.7, 0.25, 0.85))
+        base = n.mix(film, base, (0.50, 0.44, 0.35))
+        # Damp: dark and shining, in patches on walls and in the low places of floors.
+        damp = n.math("MULTIPLY", n.ramp(cloud(1.1, 7, 0.6), 0.50, 0.60), n.ramp(cloud(0.10, 5), 0.30, 0.55, 0.45, 1.0))
+        base = n.mix(n.math("MULTIPLY", damp, 0.50), base, n.mix(1.0, base, (0.42, 0.39, 0.36), "MULTIPLY"))
+        rough = n.math("ADD", n.ramp(scan("Rock030", "rough"), 0.2, 0.9, 0.55, 0.90), n.math("MULTIPLY", n.ramp(run.outputs[0], 0.5, 0.72), -0.30), clamp=True)
+        rough = n.math("ADD", rough, n.math("MULTIPLY", damp, -0.42), clamp=True)
         height = n.math("ADD", n.math("MULTIPLY", scan("rock_boulder_dry", "height"), 1.2), n.math("MULTIPLY", scan("Rock030", "height", 0.6), 0.7))
-        height = n.math("ADD", height, n.math("MULTIPLY", cloud(0.02, 8, 0.7), 0.35))
+        height = n.math("ADD", height, n.math("MULTIPLY", cloud(0.02, 8, 0.7), 0.55))
+        depth = 0.028
     elif kind == "gravel" or kind == "soil":
         base = n.mix(1.0, scan("rocks_ground_05", "color"), (0.62, 0.56, 0.50) if kind == "gravel" else (0.20, 0.145, 0.10), "MULTIPLY")
         base = n.mix(n.math("MULTIPLY", hollow, 0.6), base, (0.05, 0.04, 0.03))

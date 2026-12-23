@@ -18,8 +18,9 @@ Limits: feet know the ground's height, not loose stones on it. The sim keeps ins
 ## Looks (art step `insect-shells`)
 
 - `surface.py` gives any model a shell: scanned leather grain, growth rings, pits, pale worn edges, dirt in the joints,
-  bristles. It keeps skeleton, clips and material names, and stays near grey so the hive's colour tints it.
+  dust on what faces up, bristles. `round=1` rounds a blocky model without more triangles; every shell is laid out afresh so
+  no part is smeared. 4K for the warrior and ravager, 2K for the rest. It keeps skeleton, clips and material names, and stays near grey so the hive's colour tints it.
 - `stalker.py` makes the chitinid stalker from a scanned Goliath birdeater (CC BY, credited in `animal_art.json`), with all its
-  movements. It replaces the stand-in beetle.
+  movements (kept in `stalker_clips.npz`; `remake` works them out again). It replaces the stand-in beetle.
 
-Weakest: the ravager (boxy plates underneath) and the weight of a hit; both need a better model or motion capture.
+Weakest: the ravager (open plates underneath and round the mouth) and the weight of a hit; both need a better model or motion capture.

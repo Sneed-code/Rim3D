@@ -1,6 +1,6 @@
 {
  "comment": "The cave and mine kit (docs/design/cave-kit.md), modelled by tools/cavekit/cavekit.py (art step cave-kit-models). 'prep' is read by tools/codex_prep.py, 'buildings' by the GunArt commandlet (cave-kit-art). 'means': the plain rock pieces' mean colour (linear); RockKitArt puts those on M_RockPBR, so they take the map's own rock colour.",
- "means": {"Cave_Wall_A": [0.249, 0.215, 0.172], "Cave_Wall_B": [0.251, 0.217, 0.173], "Cave_Wall_C": [0.255, 0.221, 0.177], "Cave_Wall_Corner": [0.244, 0.212, 0.169], "Cave_Ceiling_A": [0.212, 0.184, 0.144], "Cave_Ceiling_B": [0.215, 0.187, 0.147], "Cave_Ceiling_C": [0.208, 0.18, 0.142], "Cave_Floor_A": [0.218, 0.181, 0.138], "Cave_Floor_B": [0.138, 0.107, 0.08], "Cave_Breakdown_A": [0.184, 0.157, 0.124], "Cave_Breakdown_B": [0.219, 0.187, 0.147]},
+ "means": {"Cave_Wall_A": [0.216, 0.183, 0.142], "Cave_Wall_B": [0.222, 0.189, 0.147], "Cave_Wall_C": [0.225, 0.192, 0.149], "Cave_Wall_Corner": [0.246, 0.21, 0.165], "Cave_Ceiling_A": [0.197, 0.168, 0.13], "Cave_Ceiling_B": [0.204, 0.174, 0.136], "Cave_Ceiling_C": [0.196, 0.168, 0.13], "Cave_Floor_A": [0.211, 0.173, 0.131], "Cave_Floor_B": [0.137, 0.107, 0.08], "Cave_Breakdown_A": [0.183, 0.155, 0.12], "Cave_Breakdown_B": [0.224, 0.189, 0.147], "Cave_Foot_A": [0.15, 0.123, 0.094], "Cave_Foot_B": [0.14, 0.113, 0.085], "Cave_Pebbles_A": [0.22, 0.185, 0.143], "Cave_Pebbles_B": [0.201, 0.17, 0.132]},
  "prep": {
   "Cave_Wall_Corner": {"kind": "building", "turn": "none", "keepOrigin": true},
   "Cave_Stalactite_S": {"kind": "building", "turn": "none", "keepOrigin": true},
@@ -37,7 +37,11 @@
   "Cave_Rimstone": {"kind": "building", "turn": "none", "keepOrigin": true},
   "Cave_Straws": {"kind": "building", "turn": "none", "keepOrigin": true},
   "Cave_Breakdown_A": {"kind": "building", "turn": "none", "keepOrigin": true},
-  "Cave_Breakdown_B": {"kind": "building", "turn": "none", "keepOrigin": true}
+  "Cave_Breakdown_B": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "Cave_Foot_A": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "Cave_Foot_B": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "Cave_Pebbles_A": {"kind": "building", "turn": "none", "keepOrigin": true},
+  "Cave_Pebbles_B": {"kind": "building", "turn": "none", "keepOrigin": true}
  },
  "buildings": [
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Wall_Corner", "fbx": "assets/raw/codex/Cave_Wall_Corner/Cave_Wall_Corner_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Wall_Corner", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
@@ -75,6 +79,10 @@
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Rimstone", "fbx": "assets/raw/codex/Cave_Rimstone/Cave_Rimstone_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Rimstone", "normalOpenGL": true, "nanite": true}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Straws", "fbx": "assets/raw/codex/Cave_Straws/Cave_Straws_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Straws", "normalOpenGL": true, "nanite": true}},
   {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Breakdown_A", "fbx": "assets/raw/codex/Cave_Breakdown_A/Cave_Breakdown_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Breakdown_A", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
-  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Breakdown_B", "fbx": "assets/raw/codex/Cave_Breakdown_B/Cave_Breakdown_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Breakdown_B", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}}
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Breakdown_B", "fbx": "assets/raw/codex/Cave_Breakdown_B/Cave_Breakdown_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Breakdown_B", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Foot_A", "fbx": "assets/raw/codex/Cave_Foot_A/Cave_Foot_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Foot_A", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Foot_B", "fbx": "assets/raw/codex/Cave_Foot_B/Cave_Foot_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Foot_B", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Pebbles_A", "fbx": "assets/raw/codex/Cave_Pebbles_A/Cave_Pebbles_A_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Pebbles_A", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}},
+  {"credit": "ours; surfaces from Poly Haven and ambientCG scans (CC0)", "art": {"name": "Cave_Pebbles_B", "fbx": "assets/raw/codex/Cave_Pebbles_B/Cave_Pebbles_B_Game.fbx", "combine": true, "slotTextureDir": "assets/raw/codex/Cave_Pebbles_B", "sharedMaterialDir": "/Game/Rim3D/Generated/RockKit/Cliffs", "normalOpenGL": true, "nanite": true}}
  ]
 }

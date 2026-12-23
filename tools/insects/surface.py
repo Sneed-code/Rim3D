@@ -3,7 +3,7 @@ from photo-scanned leather, growth rings, pale worn edges, dirt in the joints, t
 belly, bristles on legs and plate edges. Keeps the model's shape, UVs, skeleton, clips and material names (the game tints
 `*_Chitin` with the hive's colour, so the shell stays near grey).
 
-blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6]
+blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6] [round=0]
 Scans (CC0, ambientCG): Leather021 (grain), Leather037 (pebbles), 1K JPG, each in a folder of its name."""
 import io
 import math
@@ -24,6 +24,7 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 SIZE = int(OPT.get("size", 2048))
 HAIRS = int(OPT.get("hairs", 1400))
 OWN = float(OPT.get("own", 0))  # keep this much of the model's own colour (a real animal's photographs), this bright
+ROUND = int(OPT.get("round", 0))  # 1: a coarse model gets a rounder skin, same number of triangles
 OWN_GAIN = float(OPT.get("gain", 1.6))
 
 
@@ -179,20 +180,25 @@ def shell(mat, length, soft):
         base = n.mix(n.math("MULTIPLY", scratch, 0.30), base, (0.62, 0.54, 0.44))
         base = n.mix(n.math("MULTIPLY", edge, 0.55), base, (0.85, 0.46, 0.20))
         base = n.mix(n.math("MULTIPLY", worn, 0.55), base, (1.0, 0.85, 0.66))
-        rough = n.ramp(broad, 0.35, 0.65, 0.16, 0.30)
+        rough = n.ramp(broad, 0.35, 0.65, 0.27, 0.44)
         rough = n.math("ADD", rough, n.math("MULTIPLY", n.ramp(back, 0.0, 1.0, 1.0, 0.0), 0.12))
         rough = n.math("ADD", rough, n.math("MULTIPLY", pits, 0.30))
         rough = n.math("ADD", rough, n.math("MULTIPLY", n.math("ADD", worn, scratch), 0.18))
         rough = n.math("ADD", rough, n.math("MULTIPLY", grain, 0.10))
+        # Cave dust lies in patches on what faces up, thickest where nothing rubs it off.
+        dust = n.math("MULTIPLY", n.ramp(up.outputs[2], 0.15, 0.85), n.ramp(noise(5.5, 9.0, 0.68, 0.8), 0.44, 0.66, 0.06, 0.62))
+        dust = n.math("MULTIPLY", dust, n.ramp(edge, 0.1, 0.6, 1.0, 0.25))
+        base = n.mix(dust, base, (0.40, 0.33, 0.25))
+        rough = n.math("ADD", rough, n.math("MULTIPLY", dust, 0.55))
     base = n.mix(n.math("MULTIPLY", dirt, 0.6), base, (0.05, 0.036, 0.026))
     rough = n.math("ADD", rough, n.math("MULTIPLY", dirt, 0.34), clamp=True)
 
-    height = n.math("MULTIPLY", grain, 0.30)
+    height = n.math("MULTIPLY", grain, 0.55)
     height = n.math("ADD", height, n.math("MULTIPLY", pebble, 0.30))
     height = n.math("ADD", height, n.math("MULTIPLY", rings, -0.55))
     height = n.math("ADD", height, n.math("MULTIPLY", pits, -0.9))
-    height = n.math("ADD", height, n.math("MULTIPLY", broad, 1.3))
-    height = n.math("ADD", height, n.math("MULTIPLY", fine, 0.10))
+    height = n.math("ADD", height, n.math("MULTIPLY", broad, 0.45))
+    height = n.math("ADD", height, n.math("MULTIPLY", fine, 0.30))
     height = n.math("ADD", height, n.math("MULTIPLY", scratch, -0.18))
     bump = n.add("ShaderNodeBump")
     bump.inputs["Strength"].default_value = 0.85
@@ -211,12 +217,56 @@ def shell(mat, length, soft):
     return {"base": base, "rough": rough, "ao": ao.outputs["AO"], "bsdf": bsdf}
 
 
+def reshape(mesh, mats, rounder):
+    """Even sheets and, for a coarse model, a rounder shape: welds the skin, rounds it,
+    then lays the shell out afresh so that every part gets the same share of the sheet and nothing is smeared."""
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    had = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
+    if rounder:
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.mesh.remove_doubles(threshold=1e-5)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        if mesh.data.has_custom_normals:
+            bpy.ops.mesh.customdata_custom_splitnormals_clear()
+        sub = mesh.modifiers.new("round", "SUBSURF")
+        sub.levels = 1
+        sub.boundary_smooth = "PRESERVE_CORNERS"
+        while mesh.modifiers[0] != sub:
+            bpy.ops.object.modifier_move_up(modifier=sub.name)
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+        thin = mesh.modifiers.new("thin", "DECIMATE")  # and back to the count it had: triangles go where the curves are
+        thin.ratio = min(1.0, had / sum(len(p.vertices) - 2 for p in mesh.data.polygons))
+        while mesh.modifiers[0] != thin:
+            bpy.ops.object.modifier_move_up(modifier=thin.name)
+        bpy.ops.object.modifier_apply(modifier=thin.name)
+        for p in mesh.data.polygons:
+            p.use_smooth = True
+        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(55))
+    old = mesh.data.uv_layers.active
+    old.active_render = True
+    old_name = old.name
+    new = mesh.data.uv_layers.new(name="shell", do_init=True)
+    mesh.data.uv_layers.active = new
+    for slot, m in enumerate(mesh.data.materials):
+        if m not in mats:
+            continue
+        for p in mesh.data.polygons:
+            p.select = p.material_index == slot
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0025, correct_aspect=False)
+        bpy.ops.object.mode_set(mode="OBJECT")
+    return old_name
+
+
 def bake(mesh, mats):
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     s.cycles.samples = int(OPT.get("samples", 1))
     s.cycles.use_denoising = False
-    s.render.bake.margin = 12
+    s.render.bake.margin = 6
     s.render.bake.use_selected_to_active = False
     bpy.ops.object.select_all(action="DESELECT")
     mesh.select_set(True)
@@ -376,7 +426,10 @@ def main():
                 mats[m] = shell(m, min(length, 2.6), "Soft" in m.name)
         if not mats:
             continue
+        old = reshape(mesh, mats, ROUND)
         sheets = bake(mesh, mats)
+        mesh.data.uv_layers.remove(mesh.data.uv_layers[old])
+        mesh.data.uv_layers.active.active_render = True
         for m in mats:
             finish(m, sheets[(m, "base")], sheets[(m, "orm")], sheets[(m, "normal")])
         if HAIRS and mesh is max(meshes, key=lambda x: len(x.data.polygons)):

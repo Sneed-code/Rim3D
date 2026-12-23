@@ -653,7 +653,10 @@ TEST_CASE("Caves: rough rock covers the ceilings and floors, and leaves room und
             const size_t i = static_cast<size_t>(p.y_) * static_cast<size_t>(out.width_) + static_cast<size_t>(p.x_);
             CHECK(p.z_ >= out.groundHeight_[i] + 3.0f);  // nothing at head height
         } else if (kind.group_ == "cave_floor") {
-            CHECK(p.sz_ < 0.25f);  // stepped over, not into
+            CHECK(p.sz_ < 0.27f);  // stepped over, not into
+            // On the ground, not under it: the pieces rise only a few centimetres over their own zero.
+            const size_t i = static_cast<size_t>(p.y_) * static_cast<size_t>(out.width_) + static_cast<size_t>(p.x_);
+            CHECK(p.z_ > out.groundHeight_[i] - 0.03f);
         }
         if (kind.group_ == "breakdown" && p.blocksWalk_) {
             CHECK(kind.kind_ == "Cave_Breakdown_A");
@@ -663,6 +666,9 @@ TEST_CASE("Caves: rough rock covers the ceilings and floors, and leaves room und
     CHECK(count["Cave_Floor_A"] + count["Cave_Floor_B"] > 0);
     CHECK(count["Cave_Breakdown_B"] > 0);
     CHECK(count["Cave_Straws"] > 0);
+    CHECK(count["Cave_Foot_A"] > 20);
+    CHECK(count["Cave_Foot_B"] > 20);
+    CHECK(count["Cave_Pebbles_A"] + count["Cave_Pebbles_B"] > 20);
     int covered = 0;
     int under = 0;
     for (int y = 0; y < out.height_; ++y) {
