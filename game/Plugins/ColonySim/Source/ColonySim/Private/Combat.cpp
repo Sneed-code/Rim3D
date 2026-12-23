@@ -3064,6 +3064,13 @@ bool CombatSystem::isGun(DefId def) const {
     return model_->gun(def) != nullptr;
 }
 
+void CombatSystem::receive(Projectile shot) {
+    shot.launcher = kNoEntity;
+    shot.drawn = DrawnAim{};
+    entt::registry& reg = things_.registry();
+    reg.emplace<Projectile>(reg.create(), shot);
+}
+
 void CombatSystem::step(Rng& rng) {
     entt::registry& reg = things_.registry();
     stepRolls();
@@ -3216,6 +3223,16 @@ void CombatSystem::step(Rng& rng) {
             const BounceResult result = flyBouncing(p.x, p.y, p.z, p.vx, p.vy, p.vz, p.level, p.launcher, p.startCell,
                                                     flying.gravityFactor, flying.bounce, hit, impactSpeed);
             bool burst = result == BounceResult::Pawn;
+            if (result == BounceResult::Gone && overEdge_ && !map_.inBounds(CellPos{static_cast<int>(std::floor(p.x + p.vx)), static_cast<int>(std::floor(p.y + p.vy)), p.level})) {
+                Projectile over = p;
+                over.vz -= model_->gravity * flying.gravityFactor;
+                over.x += over.vx;
+                over.y += over.vy;
+                over.z += over.vz;
+                reg.destroy(shot);
+                overEdge_(over);
+                continue;
+            }
             if (result == BounceResult::Gone) {
                 burst = true;
                 hit.kind = ProjectileHitKind::Gone;
@@ -3264,6 +3281,8 @@ void CombatSystem::step(Rng& rng) {
             hit.y = ny;
             hit.z = nz;
         }
+        const bool leaves = overEdge_ && hit.kind == ProjectileHitKind::Gone && !map_.inBounds(next) &&
+                            p.age <= (flying.maxFlight > 0 ? flying.maxFlight : model_->maxFlight);
         // A flying machine in the way first (Aircraft.h): the shot ends on it.
         if (airTest_) {
             float airT = 1.0f;
@@ -3285,6 +3304,16 @@ void CombatSystem::step(Rng& rng) {
                 reg.destroy(shot);
                 continue;
             }
+        }
+        if (leaves) {
+            Projectile over = p;
+            over.x = nx;
+            over.y = ny;
+            over.z = nz;
+            over.vz -= g;
+            reg.destroy(shot);
+            overEdge_(over);
+            continue;
         }
         // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
         if (shieldTest_) {

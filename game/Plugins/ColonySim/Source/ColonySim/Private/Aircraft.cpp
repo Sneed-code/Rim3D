@@ -626,6 +626,22 @@ bool AircraftSystem::remove(uint32_t id) {
     return false;
 }
 
+uint32_t AircraftSystem::bringOver(Aircraft a) {
+    a.id = nextId_++;
+    a.rider = kNoEntity;
+    a.target = kNoEntity;
+    a.input = AircraftInput{};
+    aircraft_.push_back(a);
+    return a.id;
+}
+
+void AircraftSystem::seat(uint32_t id, Entity rider, const AircraftInput& input) {
+    if (Aircraft* a = get(id)) {
+        a->rider = rider;
+        a->input = input;
+    }
+}
+
 bool AircraftSystem::takeAway(uint32_t id) {
     for (size_t i = 0; i < aircraft_.size(); ++i) {
         if (aircraft_[i].id == id) {
@@ -1478,7 +1494,8 @@ void AircraftSystem::drive(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float nyp = a.y + nyy * speed * kAirDt;
     const float ahead = speed >= 0.0f ? 1.0f : -1.0f;
     const float gAhead = groundAt(nx + ny * ahead * half, nyp + nyy * ahead * half);
-    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f);
+    const bool offMap = boundW_ > 0.0f && (nx < 1.0f || nyp < 1.0f || nx > boundW_ - 1.0f || nyp > boundH_ - 1.0f) &&
+                        !(outside_ && outside_(nx, nyp));
     if (offMap) {
         speed = 0.0f;  // the map's edge stops it, gently
     } else if (gAhead - g0 > s.stepUp) {

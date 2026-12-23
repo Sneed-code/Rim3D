@@ -319,6 +319,7 @@ struct OtherMap {
 
 struct TownPlan;  // TownGen.h
 struct JoinedPending;  // JoinedWorld.h
+struct JoinedWorldRules;
 struct JoinedPacking;
 
 // A joined tile's map with nobody of the player's near (docs/design/joined-world.md): kept as its save, not run. The time
@@ -331,6 +332,15 @@ struct SleepingMap {
     std::vector<uint8_t> save;
 };
 
+// An enemy that went over a tile's edge after one of the player's people (docs/design/joined-world.md).
+struct JoinedChase {
+    int tile = -1;           // the map it is on now
+    Entity pawn = kNoEntity;
+    int from = -1;           // where it came from
+    int64_t until = 0;       // game second it gives up, unless it sees somebody again
+    bool back = false;       // on its way home
+};
+
 // What the joined world did, for tools and tests; not state.
 struct JoinedStats {
     int made = 0;          // maps made on a worker thread
@@ -338,6 +348,8 @@ struct JoinedStats {
     int slept = 0;
     int dropped = 0;       // tiles nobody had changed: not kept, the seed makes them again
     int crossings = 0;
+    int chasers = 0;       // of them, enemies after somebody
+    int shotsOver = 0;     // shots that flew on into the next tile
     int waits = 0;         // times the game had to wait for a map that was not ready
     double waitMs = 0.0;
     double joinMs = 0.0;   // the longest a finished map took to be let in, on the game's thread
@@ -1047,6 +1059,10 @@ private:
     void sleepMaps(const std::vector<int>& near);
     void crossTiles();
     bool crossTo(int fromTile, Entity pawn, int toTile, float x, float y);
+    void callOver(int fromTile, int toTile, float x, float y, Entity prey);
+    void stepChases(const JoinedWorldRules& rules);
+    void passShots();
+    Sim* joinedMap(int tile);  // the colony's own too; null: not live
     bool otherMapQuiet(const OtherMap& map) const;
     void catchUp(int64_t fromSecond, int64_t toSecond, bool clock);
     void takeCaravanFrom(OtherMap& map, int caravan);
@@ -1083,6 +1099,8 @@ private:
     bool devTravel(int tile, std::string& error);
     // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
     Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
+    // And several together, in the same order; empty: they couldn't.
+    std::vector<Entity> bringAcross(int fromTile, const std::vector<Entity>& pawns, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
@@ -1277,6 +1295,8 @@ private:
     mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
     std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
     std::vector<int> held_;  // holdJoinedMap
+    std::vector<JoinedChase> chases_;
+    std::vector<Projectile> strays_;  // shots off this map's edge in this step, for the tile there
     uint64_t freshPrint_ = 0;  // on a joined tile with nothing on it: joinedPrint when it was made. 0: always kept
     JoinedStats joinedStats_;
     std::vector<ShuttleTrip> shuttleTrips_;

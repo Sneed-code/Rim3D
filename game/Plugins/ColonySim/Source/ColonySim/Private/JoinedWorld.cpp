@@ -18,6 +18,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/OtherMaps.h"
@@ -25,6 +26,8 @@
 #include "ColonySim/Outland.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Roads.h"
 #include "ColonySim/Save.h"
@@ -77,6 +80,9 @@ JoinedWorldRules JoinedWorldRules::read(const DefDatabase& defs) {
         r.workerPrepareM = std::max(r.workerJoinM, static_cast<float>(rules->number("workerPrepareM", r.workerPrepareM)));
         r.lightSpeed = static_cast<float>(rules->number("lightSpeed", r.lightSpeed));
         r.crossM = static_cast<float>(rules->number("crossM", r.crossM));
+        r.chaseM = static_cast<float>(rules->number("chaseM", r.chaseM));
+        r.chaseMost = static_cast<int>(rules->integer("chaseMost", r.chaseMost));
+        r.chaseSeconds = static_cast<int>(rules->integer("chaseSeconds", r.chaseSeconds));
         r.catchUpDays = static_cast<int>(rules->integer("catchUpDays", r.catchUpDays));
     }
     return r;
@@ -366,6 +372,7 @@ void Sim::stepJoined() {
             float x, y;
             float speed;  // metres a second
             bool hand;    // the player's own
+            bool far;     // near the end of the land its map can carry it over: it needs a map of its own there
         };
         std::vector<Person> people;
         const auto gather = [&](const Sim& sim, int ox, int oy) {
@@ -376,7 +383,8 @@ void Sim::stepJoined() {
                     const Mover* mover = reg.try_get<Mover>(e);
                     const float speed = mover != nullptr ? std::hypot(mover->vx, mover->vy) : 0.0f;  // metres a step
                     people.push_back({pos.x + static_cast<float>(ox), pos.y + static_cast<float>(oy),
-                                      speed * static_cast<float>(kStepsPerRealSecondAt1x), reg.all_of<PlayerControl>(e)});
+                                      speed * static_cast<float>(kStepsPerRealSecondAt1x), reg.all_of<PlayerControl>(e),
+                                      joinedDistance(pos.x, pos.y, 0, 0, sim.map_.width()) > sim.outland_->rules().reachM * 0.6f});
                 }
             }
         };
@@ -420,7 +428,7 @@ void Sim::stepJoined() {
                         add(near, tile);
                     }
                     const bool something = joinedPlace(tile) || std::any_of(sleeping_.begin(), sleeping_.end(), [&](const SleepingMap& m) { return m.tile == tile; });
-                    if (!something && p.speed > rules.lightSpeed) {
+                    if (!something && p.speed > rules.lightSpeed && !p.far) {
                         continue;  // only passing over empty land
                     }
                     const bool all = p.hand || something;
@@ -443,11 +451,13 @@ void Sim::stepJoined() {
         std::erase_if(makingMaps_, [&](const std::unique_ptr<JoinedPending>& p) {
             return p->done && !std::binary_search(near.begin(), near.end(), p->tile) && !std::binary_search(ahead.begin(), ahead.end(), p->tile);
         });
+        stepChases(rules);
         if (time_.steps % kJoinedSleepSteps == 0) {
             sleepMaps(near);
         }
     }
     crossTiles();
+    passShots();
 }
 
 void Sim::crossTiles() {
@@ -466,9 +476,9 @@ void Sim::crossTiles() {
         int size = 0;
         const entt::registry& reg = sim.things_->registry();
         std::vector<Entity> out;
-        for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
-            (void)colonist;
-            if (pos.level == 0 && OutlandSystem::offMap(sim.map_, pos.x, pos.y)) {
+        for (const auto [e, thing, pos, mover] : reg.view<const Thing, const Position, const Mover>().each()) {
+            (void)mover;
+            if (thing.category == ThingCategory::Pawn && reg.any_of<Colonist, Outing>(e) && OutlandSystem::offMap(sim.map_, pos.x, pos.y)) {
                 out.push_back(e);
             }
         }
@@ -520,68 +530,227 @@ void Sim::crossTiles() {
     }
 }
 
-// One pawn on foot over the line between two tiles, in stride: the same place, speed, facing and hand on the controls. One
-// that can't go over just now (riding, carrying somebody, down) stays on the land outside its own map until it can.
+Sim* Sim::joinedMap(int tile) {
+    return tile == world_->startTile() ? this : otherMap(tile);
+}
+
+// Somebody over the line between two tiles, in stride: the same place, speed, facing and hand on the controls. Their horse,
+// their machine with everybody in it, or the body on their back goes with them. One that can't go over just now (getting on,
+// lifting somebody, down) stays on the land outside its own map until it can.
 bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     const int home = world_->startTile();
-    Sim& from = fromTile == home ? *this : *otherMap(fromTile);
-    Sim& to = toTile == home ? *this : *otherMap(toTile);
-    const entt::registry& src = from.things_->registry();
+    Sim& from = *joinedMap(fromTile);
+    Sim& to = *joinedMap(toTile);
+    entt::registry& src = from.things_->registry();
     const CellPos cell{static_cast<int>(x), static_cast<int>(y), 0};
-    if (src.any_of<Rider, CaravanMember, PodPassenger, HandCarried>(pawn) || from.aircraft_->ridden(pawn) != nullptr ||
-        from.pawnCarrier_->carrying(pawn) != kNoEntity || from.health_->incapacitated(pawn) || !to.map_.walkable(cell)) {
+    if (!src.valid(pawn) || !from.things_->spawned(pawn) || src.any_of<CaravanMember, PodPassenger, HandCarried>(pawn) ||
+        from.health_->incapacitated(pawn)) {
         return false;
     }
+    std::vector<Entity> group{pawn};
+    // What they ride.
+    std::vector<std::pair<size_t, Rider>> riders;  // place in the group
+    const Aircraft* machine = from.aircraft_->ridden(pawn);
+    if (const Rider* on = src.try_get<Rider>(pawn)) {
+        if (on->boarding > 0) {
+            return false;
+        }
+        if (on->mount != kNoEntity) {
+            if (!from.things_->spawned(on->mount) || !src.all_of<Mount>(on->mount)) {
+                return false;
+            }
+            group.push_back(on->mount);
+        } else if (machine == nullptr) {
+            const Aircraft* const under = from.aircraft_->find(on->craft);
+            if (under == nullptr || under->rider != kNoEntity) {
+                return false;  // comes with whoever drives
+            }
+            machine = under;
+        }
+        riders.emplace_back(0, *on);
+    }
+    if (machine != nullptr) {
+        if (machine->phase == AircraftPhase::Crashing || machine->phase == AircraftPhase::Wreck ||
+            std::any_of(shuttleTrips_.begin(), shuttleTrips_.end(), [&](const ShuttleTrip& t) {
+                return t.fromMap == (fromTile == home ? -1 : fromTile) && t.aircraft == machine->id;
+            })) {
+            return false;
+        }
+        std::vector<Entity> others;
+        for (const auto [e, rider] : src.view<const Rider>().each()) {
+            if (e != pawn && rider.craft == machine->id) {
+                if (rider.boarding > 0) {
+                    return false;
+                }
+                others.push_back(e);
+            }
+        }
+        std::sort(others.begin(), others.end());
+        for (const Entity e : others) {
+            riders.emplace_back(group.size(), src.get<Rider>(e));
+            group.push_back(e);
+        }
+    } else if (!to.map_.walkable(cell)) {
+        return false;
+    }
+    HandCarry load;
+    const bool carries = src.all_of<HandCarry>(pawn);
+    if (carries) {
+        load = src.get<HandCarry>(pawn);
+        if (load.phase != CarryPhase::Carry || !from.things_->spawned(load.carried)) {
+            return false;
+        }
+        group.push_back(load.carried);
+    }
+
     const Mover stride = src.get<Mover>(pawn);
     const Posture posture = src.all_of<Posture>(pawn) ? src.get<Posture>(pawn) : Posture{};
     const bool held = src.all_of<PlayerControl>(pawn);
+    const bool ours = from.fighters_->factionOf(pawn) == kPlayerFaction;
     const Fighter* const fighter = src.try_get<Fighter>(pawn);
-    const bool drafted = fighter != nullptr && fighter->drafted;
+    const bool drafted = ours && fighter != nullptr && fighter->drafted;
     int fx = 0, fy = 0, tx = 0, ty = 0, side = 0;
     tilePlace(fromTile, fx, fy, side);
     tilePlace(toTile, tx, ty, side);
+    const float byX = static_cast<float>(fx - tx);
+    const float byY = static_cast<float>(fy - ty);
     // Where it had been sent, over there.
     const Outing* const outing = src.try_get<Outing>(pawn);
-    const bool sent = outing != nullptr && outing->leg == OutingLeg::Out;
-    const float goX = sent ? outing->tx + static_cast<float>(fx - tx) : 0.0f;
-    const float goY = sent ? outing->ty + static_cast<float>(fy - ty) : 0.0f;
+    const bool sent = ours && outing != nullptr && outing->leg == OutingLeg::Out;
+    const float goX = sent ? outing->tx + byX : 0.0f;
+    const float goY = sent ? outing->ty + byY : 0.0f;
+    if (ours) {
+        callOver(fromTile, toTile, x - byX, y - byY, pawn);
+    }
 
+    Aircraft craft;
+    if (machine != nullptr) {
+        craft = *machine;
+    }
+    for (const Entity e : group) {
+        src.remove<Rider, Mount, HandCarry, HandCarried, GotOff>(e);
+    }
+    from.outland_->forget(pawn);
+    if (craft.id != 0) {
+        from.aircraft_->takeAway(craft.id);
+    }
     CellPos at;
     std::string error;
-    const Entity arrived = walkAcross(fromTile, pawn, toTile, cell, at, error);
-    if (arrived == kNoEntity) {
+    const std::vector<Entity> arrived = bringAcross(fromTile, group, toTile, cell, at, error);
+    if (arrived.empty()) {
+        if (craft.id != 0) {
+            craft.vx = craft.vy = craft.vz = 0.0f;
+            from.aircraft_->bringOver(craft);
+        }
         return false;
     }
     entt::registry& dst = to.things_->registry();
-    if (at == cell) {
-        Position& pos = dst.get<Position>(arrived);
-        pos.x = x;
-        pos.y = y;
+    const Entity first = arrived.front();
+    if (at == cell || craft.id != 0) {
+        for (const Entity e : arrived) {
+            Position& pos = dst.get<Position>(e);
+            pos.x = x;
+            pos.y = y;
+        }
     }
-    Mover& mover = dst.get<Mover>(arrived);
+    Mover& mover = dst.get<Mover>(first);
     mover.vx = stride.vx;
     mover.vy = stride.vy;
-    if (dst.all_of<Posture>(arrived)) {
-        dst.get<Posture>(arrived) = posture;
+    if (dst.all_of<Posture>(first)) {
+        dst.get<Posture>(first) = posture;
+    }
+    uint32_t craftThere = 0;
+    if (craft.id != 0) {
+        const uint32_t was = craft.id;
+        const Entity pilot = craft.rider;
+        const auto shift = [&](float& px, float& py) {
+            px += byX;
+            py += byY;
+        };
+        shift(craft.x, craft.y);
+        shift(craft.cx, craft.cy);
+        shift(craft.padX, craft.padY);
+        const AircraftInput input = craft.input;
+        craftThere = to.aircraft_->bringOver(craft);
+        const auto at2 = std::find(group.begin(), group.end(), pilot);
+        if (pilot != kNoEntity && at2 != group.end()) {
+            to.aircraft_->seat(craftThere, arrived[static_cast<size_t>(at2 - group.begin())], input);
+        }
+        if (from.riding_->saved().playersCraft == was) {
+            from.riding_->notePlayersCraft(0);
+            to.riding_->notePlayersCraft(craftThere);
+        }
+    }
+    for (auto& [place, rider] : riders) {
+        rider.fromX += byX;
+        rider.fromY += byY;
+        rider.trip = false;
+        if (rider.mount != kNoEntity) {
+            rider.mount = arrived[1];
+            dst.emplace_or_replace<Mount>(arrived[1], Mount{arrived[place]});
+        } else {
+            rider.craft = craftThere;
+        }
+        dst.emplace_or_replace<Rider>(arrived[place], rider);
+    }
+    if (carries) {
+        load.carried = arrived.back();
+        load.bed = kNoEntity;
+        dst.emplace_or_replace<HandCarry>(first, load);
+        dst.emplace_or_replace<HandCarried>(arrived.back(), HandCarried{first});
     }
     if (drafted) {
-        to.applyCommand(DraftCommand{arrived, true}, 0);
+        to.applyCommand(DraftCommand{first, true}, 0);
     }
     if (held) {
-        to.applyCommand(ControlPawnCommand{arrived}, 0);
+        to.applyCommand(ControlPawnCommand{first}, 0);
     } else if (sent) {
         if (!OutlandSystem::offMap(to.map_, goX, goY)) {
             Outing on;
             on.leg = OutingLeg::ToCell;
             on.cell = cellOf(Position{goX, goY, 0});
-            dst.emplace_or_replace<Outing>(arrived, on);
+            dst.emplace_or_replace<Outing>(first, on);
         } else {
-            to.outland_->order(arrived, goX, goY, error);
+            to.outland_->order(first, goX, goY, error);
         }
+    }
+    const auto chase = std::find_if(chases_.begin(), chases_.end(), [&](const JoinedChase& c) { return c.tile == fromTile && c.pawn == pawn; });
+    if (!ours) {
+        // It fights on over there: awake, and heading for where they went.
+        dst.remove<Outing, SitePost, Raider>(first);
+        Fighter f;
+        f.advances = true;
+        f.anchor = at;
+        f.alertAt = to.time_.seconds;
+        const bool back = chase != chases_.end() && chase->back;
+        if (!back) {
+            for (const auto [e, colonist, pos] : dst.view<const Colonist, const Position>().each()) {
+                (void)colonist;
+                if (to.fighters_->factionOf(e) == kPlayerFaction &&
+                    (!f.hasGoal || std::hypot(pos.x - x, pos.y - y) < std::hypot(static_cast<float>(f.goal.x) - x, static_cast<float>(f.goal.y) - y))) {
+                    f.hasGoal = true;
+                    f.goal = cellOf(pos);
+                }
+            }
+        }
+        dst.emplace_or_replace<Fighter>(first, std::move(f));
+        if (back) {
+            chases_.erase(chase);
+        } else {
+            const JoinedChase now{toTile, first, chase != chases_.end() ? chase->from : fromTile,
+                                  time_.seconds + JoinedWorldRules::read(*defs_).chaseSeconds, false};
+            if (chase != chases_.end()) {
+                *chase = now;
+            } else {
+                chases_.push_back(now);
+            }
+        }
+        ++joinedStats_.chasers;
+        return true;
     }
     Event e;
     e.type = EventType::TileCrossed;
-    e.thing = arrived;
+    e.thing = first;
     e.target = pawn;
     e.count = fromTile == home ? -1 : fromTile;
     e.amount = static_cast<float>(toTile == home ? -1 : toTile);
@@ -589,6 +758,144 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     e.message = toTile == home ? std::string() : placeName(toTile);
     events_.push_back(std::move(e));
     return true;
+}
+
+// Enemies on one tile who are fighting somebody of the player's near the line come over it: a fight goes on where the
+// player's people are. (x, y): where they went over, or stand, in that tile's metres. With no `prey` (a shot over the line)
+// everybody there who is awake to a fight comes.
+void Sim::callOver(int fromTile, int toTile, float x, float y, Entity prey) {
+    const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
+    Sim& map = *joinedMap(fromTile);
+    const entt::registry& reg = map.things_->registry();
+    std::vector<std::pair<float, Entity>> after;
+    for (const auto [e, f, pos] : reg.view<const Fighter, const Position>().each()) {
+        const float d = std::hypot(pos.x - x, pos.y - y);
+        if (d > rules.chaseM || reg.any_of<Outing, PlayerControl, Rider, Prisoner, Visitor>(e) || f.drafted || f.mode != FightMode::Fight || f.alert != Alert::Alerted ||
+            map.health_->incapacitated(e) || map.fighters_->factionOf(e) == kPlayerFaction ||
+            map.fighters_->alliedWithPlayer(map.fighters_->factionOf(e))) {
+            continue;
+        }
+        if (prey != kNoEntity && f.target != prey &&
+            std::none_of(f.known.begin(), f.known.end(), [&](const KnownEnemy& k) { return k.pawn == prey; })) {
+            continue;
+        }
+        after.emplace_back(d, e);
+    }
+    std::sort(after.begin(), after.end());
+    int left = rules.chaseMost;
+    for (const JoinedChase& c : chases_) {
+        left -= c.tile == toTile && !c.back ? 1 : 0;
+    }
+    // A stride past where they went, so that the line is behind it.
+    int fx = 0, fy = 0, tx = 0, ty = 0, size = 0, side = 0;
+    tilePlace(fromTile, fx, fy, size);
+    tilePlace(toTile, tx, ty, side);
+    const float lx = static_cast<float>(tx - fx);
+    const float ly = static_cast<float>(ty - fy);
+    const float in = rules.crossM + 2.0f;
+    const float gx = std::clamp(x, lx + in, lx + static_cast<float>(side) - in);
+    const float gy = std::clamp(y, ly + in, ly + static_cast<float>(side) - in);
+    for (const auto& [d, e] : after) {
+        (void)d;
+        if (left <= 0) {
+            break;
+        }
+        left -= map.outland_->send(e, gx, gy) ? 1 : 0;
+    }
+}
+
+// Those who went over a line after somebody: they go back when they have seen nobody for a while.
+void Sim::stepChases(const JoinedWorldRules& rules) {
+    std::erase_if(chases_, [&](JoinedChase& c) {
+        Sim* const map = joinedMap(c.tile);
+        if (map == nullptr) {
+            return true;
+        }
+        entt::registry& reg = map->things_->registry();
+        if (!reg.valid(c.pawn) || !map->things_->spawned(c.pawn) || !reg.all_of<Fighter>(c.pawn) || map->health_->incapacitated(c.pawn) ||
+            reg.all_of<Prisoner>(c.pawn)) {
+            return true;
+        }
+        const Fighter& f = reg.get<Fighter>(c.pawn);
+        if (!c.back && (f.target != kNoEntity || !f.known.empty())) {
+            c.until = time_.seconds + rules.chaseSeconds;
+            return false;
+        }
+        if (time_.seconds < c.until) {
+            return false;
+        }
+        const Position& pos = reg.get<Position>(c.pawn);
+        if (c.back && joinedMap(c.from) == nullptr && (OutlandSystem::offMap(map->map_, pos.x, pos.y) || !reg.all_of<Outing>(c.pawn))) {
+            map->jobs_->interrupt(c.pawn, "gone home");
+            map->things_->destroy(c.pawn);  // off over the land, and nobody is there to see it arrive
+            return true;
+        }
+        if (!reg.all_of<Outing>(c.pawn)) {
+            int fx = 0, fy = 0, tx = 0, ty = 0, size = 0, side = 0;
+            tilePlace(c.tile, tx, ty, size);
+            tilePlace(c.from, fx, fy, side);
+            const float in = rules.crossM + 3.0f;
+            const float lx = static_cast<float>(fx - tx);
+            const float ly = static_cast<float>(fy - ty);
+            c.back = map->outland_->send(c.pawn, std::clamp(pos.x, lx + in, lx + static_cast<float>(side) - in),
+                                         std::clamp(pos.y, ly + in, ly + static_cast<float>(side) - in));
+            c.until = time_.seconds + rules.chaseSeconds;
+        }
+        return false;
+    });
+}
+
+// Shots that flew off one tile's edge fly on over the next one, if it is live.
+void Sim::passShots() {
+    const int home = world_->startTile();
+    const auto pass = [&](int tile, Sim& map) {
+        if (map.strays_.empty()) {
+            return;
+        }
+        std::vector<Projectile> strays;
+        strays.swap(map.strays_);
+        int ox = 0, oy = 0, size = 0;
+        if (!tilePlace(tile, ox, oy, size)) {
+            return;
+        }
+        for (Projectile& p : strays) {
+            const float gx = p.x + static_cast<float>(ox);
+            const float gy = p.y + static_cast<float>(oy);
+            const auto into = [&](int other, Sim& there) {
+                int x = 0, y = 0, side = 0;
+                if (other == tile || !tilePlace(other, x, y, side)) {
+                    return false;
+                }
+                Projectile shot = p;
+                shot.x = gx - static_cast<float>(x);
+                shot.y = gy - static_cast<float>(y);
+                shot.startCell = CellPos{static_cast<int>(std::floor(shot.x)), static_cast<int>(std::floor(shot.y)), shot.level};
+                if (!there.map_.inBounds(shot.startCell)) {
+                    return false;
+                }
+                there.combat_->receive(shot);
+                ++joinedStats_.shotsOver;
+                const entt::registry& reg = map.things_->registry();
+                if (reg.valid(p.launcher) && reg.all_of<Position>(p.launcher) && map.fighters_->factionOf(p.launcher) == kPlayerFaction) {
+                    const Position& from = reg.get<Position>(p.launcher);
+                    callOver(other, tile, from.x + static_cast<float>(ox - x), from.y + static_cast<float>(oy - y), kNoEntity);
+                }
+                return true;
+            };
+            if (into(home, *this)) {
+                continue;
+            }
+            for (OtherMap& m : otherMaps_) {
+                if (m.sim->settings_.world.joined && into(m.tile, *m.sim)) {
+                    break;
+                }
+            }
+        }
+    };
+    pass(home, *this);
+    for (OtherMap& m : otherMaps_) {
+        pass(m.tile, *m.sim);
+    }
 }
 
 }  // namespace colony

@@ -11,8 +11,11 @@
   "lightSpeed": 15,
   "sleepM": 300,
   "crossM": 2,
+  "chaseM": 60,
+  "chaseMost": 12,
+  "chaseSeconds": 900,
   "catchUpDays": 15,
-  "ours": ["mapSize", "prepareM", "prepareSeconds", "joinM", "workerPrepareM", "workerJoinM", "lightSpeed", "sleepM", "crossM", "catchUpDays"],
-  "notes": "Only used in a game made with world.joined. RimWorld has separate maps with loading between them. The tile's width is WorldTravelRules tileMetres. mapSize: cells a side of the detailed map in each tile (smaller leaves plain land between them). prepareM and prepareSeconds: how near somebody of the player's is, and how many seconds of their own speed sooner, when the map starts to be made on a worker thread; joinM: when it is there whatever it takes. workerPrepareM and workerJoinM: the same for an empty tile and people not in the player's hand; lightSpeed: metres a second above which nobody makes an empty tile (they only pass over). sleepM: with nobody nearer it sleeps. crossM: how far inside the next map a pawn goes over to it. catchUpDays: the most growing made up for after a sleep."
+  "ours": ["mapSize", "prepareM", "prepareSeconds", "joinM", "workerPrepareM", "workerJoinM", "lightSpeed", "sleepM", "crossM", "chaseM", "chaseMost", "chaseSeconds", "catchUpDays"],
+  "notes": "Only used in a game made with world.joined. RimWorld has separate maps with loading between them. The tile's width is WorldTravelRules tileMetres. mapSize: cells a side of the detailed map in each tile (smaller leaves plain land between them). prepareM and prepareSeconds: how near somebody of the player's is, and how many seconds of their own speed sooner, when the map starts to be made on a worker thread; joinM: when it is there whatever it takes. workerPrepareM and workerJoinM: the same for an empty tile and people not in the player's hand; lightSpeed: metres a second above which nobody makes an empty tile (they only pass over). sleepM: with nobody nearer it sleeps. crossM: how far inside the next map a pawn goes over to it. chaseM, chaseMost, chaseSeconds: enemies fighting somebody who goes over a line come after them, from this near, this many at a time, and go back after this many game seconds without seeing anybody. catchUpDays: the most growing made up for after a sleep."
  }
 ]

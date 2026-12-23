@@ -115,6 +115,11 @@ void Sim::stepDevOptions() {
 }
 
 Entity Sim::walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error) {
+    const std::vector<Entity> arrived = bringAcross(fromTile, {pawn}, toTile, spot, at, error);
+    return arrived.empty() ? kNoEntity : arrived.front();
+}
+
+std::vector<Entity> Sim::bringAcross(int fromTile, const std::vector<Entity>& pawns, int toTile, CellPos spot, CellPos& at, std::string& error) {
     const int homeTile = world_->startTile();
     const bool home = toTile == homeTile;
     Sim* const from = fromTile == homeTile ? this : otherMap(fromTile);
@@ -122,52 +127,59 @@ Entity Sim::walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, Cell
     entt::registry& src = from->things_->registry();
 
     // Off its map: let go, its hands empty, and with it the weapons god mode gave it, so that they can still be taken back.
-    const CellPos leaving = cellOf(src.get<Position>(pawn));
-    if (src.all_of<PlayerControl>(pawn)) {
-        from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    const CellPos leaving = cellOf(src.get<Position>(pawns.front()));
+    const bool ours = from->fighters_->factionOf(pawns.front()) == kPlayerFaction;
+    for (const Entity pawn : pawns) {
+        if (src.all_of<PlayerControl>(pawn)) {
+            from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+        }
+        from->jobs_->interrupt(pawn, "travelled away");
+        from->jobs_->putDown(pawn);
     }
-    from->jobs_->interrupt(pawn, "travelled away");
-    from->jobs_->putDown(pawn);
-    std::vector<Entity> roots{pawn};
+    std::vector<Entity> roots = pawns;
     for (const Entity gift : from->godMode_.gifts) {
         const EquippedBy* owner = src.valid(gift) && src.all_of<GodGift>(gift) ? src.try_get<EquippedBy>(gift) : nullptr;
-        if (owner != nullptr && owner->pawn == pawn && !src.all_of<Position>(gift)) {
+        if (owner != nullptr && std::find(pawns.begin(), pawns.end(), owner->pawn) != pawns.end() && !src.all_of<Position>(gift)) {
             roots.push_back(gift);
         }
     }
-    from->things_->despawn(pawn);
+    for (const Entity pawn : pawns) {
+        from->things_->despawn(pawn);
+    }
 
     // A colonist of the colony fills the place kept for it, or keeps one while it is away.
     entt::registry& homeReg = things_->registry();
-    Entity place = kNoEntity;
+    std::vector<Entity> places(pawns.size(), kNoEntity);
     for (const auto [e, away] : homeReg.view<const AwayPawn>().each()) {
-        if (from != this && away.tile == fromTile && away.there == pawn) {
-            place = e;
+        for (size_t i = 0; i < pawns.size(); ++i) {
+            if (from != this && away.tile == fromTile && away.there == pawns[i]) {
+                places[i] = e;
+            }
         }
     }
     std::vector<Entity> into(roots.size(), kNoEntity);
     if (home) {
-        into.front() = place;
+        std::copy(places.begin(), places.end(), into.begin());
     }
     std::vector<Entity> moved;
-    if (!moveOffMapThings(*from, roots, *to, into, from == this, moved, error)) {
-        from->pods_->landHere({pawn}, {}, leaving);
-        return kNoEntity;
+    if (!moveOffMapThings(*from, roots, *to, into, from == this && ours, moved, error)) {
+        from->pods_->landHere(pawns, {}, leaving);
+        return {};
     }
-    if (from == this) {
-        place = pawn;
+    for (size_t i = 0; i < pawns.size(); ++i) {
+        const Entity place = from == this ? pawns[i] : places[i];
+        if (AwayPawn* away = !home && homeReg.valid(place) ? homeReg.try_get<AwayPawn>(place) : nullptr) {
+            away->tile = toTile;
+            away->there = moved[i];
+        }
     }
-    if (AwayPawn* away = !home && homeReg.valid(place) ? homeReg.try_get<AwayPawn>(place) : nullptr) {
-        away->tile = toTile;
-        away->there = moved.front();
-    }
-    const Entity arrived = moved.front();
-    for (size_t i = 1; i < moved.size(); ++i) {
+    const std::vector<Entity> arrived(moved.begin(), moved.begin() + static_cast<std::ptrdiff_t>(pawns.size()));
+    for (size_t i = pawns.size(); i < moved.size(); ++i) {
         to->things_->registry().emplace_or_replace<GodGift>(moved[i]);
         to->godMode_.gifts.push_back(moved[i]);
         std::erase(from->godMode_.gifts, roots[i]);
     }
-    at = to->pods_->landHere({arrived}, {}, spot);
+    at = to->pods_->landHere(arrived, {}, spot);
     return arrived;
 }
 

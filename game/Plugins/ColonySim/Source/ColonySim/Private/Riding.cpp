@@ -1194,6 +1194,9 @@ void RidingSystem::handsOnReins(Entity pawn, Rider& r) {
     float vy = r.headY * step;
     const float radius = rules_.bodyRadius * 0.8f;
     const auto fits = [&](float x, float y) {
+        if (outside_ && (x < 1.0f || y < 1.0f || x > static_cast<float>(map_.width()) - 1.0f || y > static_cast<float>(map_.height()) - 1.0f)) {
+            return outside_(x, y, radius);
+        }
         return openCell(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}) && pawnFitsAt(map_, x, y, radius, 0) &&
                clearOfTrunks(map_, x, y, radius, 0);
     };

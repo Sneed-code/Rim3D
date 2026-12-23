@@ -97,6 +97,31 @@ CellPos OutlandSystem::edgeCellToward(float x, float y, CellPos reach) {
     return CellPos{-1, -1, 0};
 }
 
+bool OutlandSystem::send(Entity pawn, float x, float y) {
+    entt::registry& reg = things_.registry();
+    if (!reg.all_of<Position, Mover>(pawn) || reg.all_of<Outing>(pawn) || health_.incapacitated(pawn) || (busy_ && busy_(pawn)) ||
+        map_.outerLand() == nullptr || !offMap(map_, x, y)) {
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    Outing o;
+    o.tx = x;
+    o.ty = y;
+    o.leg = OutingLeg::Out;
+    if (!offMap(map_, pos.x, pos.y)) {
+        o.leg = OutingLeg::ToEdge;
+        o.edge = edgeCellToward(x, y, cellOf(pos));
+        if (o.edge.x < 0) {
+            return false;
+        }
+    }
+    Mover& mover = reg.get<Mover>(pawn);
+    mover.path.clear();
+    mover.next = 0;
+    reg.emplace<Outing>(pawn, o);
+    return true;
+}
+
 bool OutlandSystem::order(Entity pawn, float x, float y, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!std::isfinite(x) || !std::isfinite(y)) {

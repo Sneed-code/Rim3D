@@ -1,16 +1,24 @@
 // One connected world (sneed 2026-12-23, docs/design/joined-world.md): the tiles in one frame, walked across with no loading.
+#include "ColonySim/Aircraft.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/OuterLand.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -338,4 +346,216 @@ TEST_CASE("joined world: the colony goes on just the same while the player's til
     }
     CHECK(people > 0);
     CHECK(alone.things().count() == beside.things().count());
+}
+
+namespace {
+
+// Drives, rides or walks the hero over the line; where it is afterwards, kNoEntity if it never got there.
+Entity joinedGoOver(Sim& sim, Entity pawn, int dx, int dy, bool pilot, int most = 400) {
+    for (int i = 0; i < most; ++i) {
+        if (pilot) {
+            PilotCommand p;
+            p.pawn = pawn;
+            p.fx = static_cast<float>(dx) * 0.6f;
+            p.fy = static_cast<float>(dy) * 0.6f;
+            sim.submit(p);
+        } else {
+            const Position& from = sim.things().registry().get<Position>(pawn);
+            sim.submit(DirectMoveCommand{pawn, from.x + 0.1f * static_cast<float>(dx), from.y + 0.1f * static_cast<float>(dy)});
+        }
+        sim.step();
+        if (const Event* e = joinedCrossed(sim)) {
+            return e->thing;
+        }
+    }
+    return kNoEntity;
+}
+
+Entity joinedEnemy(Sim& sim, float x, float y, const char* gun) {
+    const Entity e = sim.things().spawn("Human", CellPos{static_cast<int>(x), static_cast<int>(y), 0});
+    if (e == kNoEntity) {
+        return e;
+    }
+    sim.things().registry().emplace_or_replace<Faction>(e, Faction{sim.raids().factionId("Pirate")});
+    if (gun != nullptr) {
+        sim.combat().equip(e, sim.things().make(sim.defs().idOf("Things", gun)));
+    }
+    Fighter f;
+    f.advances = true;
+    f.anchor = CellPos{static_cast<int>(x), static_cast<int>(y), 0};
+    sim.things().registry().emplace_or_replace<Fighter>(e, f);
+    return e;
+}
+
+}  // namespace
+
+TEST_CASE("joined world: a horse, a buggy with a passenger and a carried friend go over the line with whoever takes them") {
+    int tile = -1, dx = 0, dy = 0;
+    float x = 0.0f, y = 0.0f;
+    std::string why;
+    {
+        Sim sim(joinedSettings(), joinedDefs());
+        JOINED_REQUIRE(joinedLane(sim, tile, x, y, dx, dy));
+        const Entity pawn = joinedHero(sim);
+        joinedPut(sim, pawn, x, y);
+        const Entity horse = sim.things().spawn("Horse", CellPos{static_cast<int>(x), static_cast<int>(y), 0});
+        JOINED_REQUIRE(horse != kNoEntity);
+        sim.things().registry().get<Animal>(horse).wild = false;
+        JOINED_REQUIRE(sim.riding().mount(pawn, horse, false, why));
+        const Entity over = joinedGoOver(sim, pawn, dx, dy, true);
+        JOINED_REQUIRE(over != kNoEntity);
+        Sim& there = *sim.otherMap(tile);
+        JOINED_REQUIRE(there.riding().onAnimal(over));
+        const Entity mount = there.riding().of(over)->mount;
+        CHECK(there.things().registry().get<Mount>(mount).rider == over);
+        CHECK(there.things().registry().get<Animal>(mount).wild == false);
+        CHECK(there.riding().of(over)->pace > 0.02f);  // in stride
+        CHECK_FALSE(sim.things().registry().all_of<Position>(horse));
+        // Still ridden a while later, and the saved game is the same game.
+        for (int i = 0; i < 60; ++i) {
+            sim.step();
+        }
+        CHECK(sim.otherMap(tile)->riding().onAnimal(over));
+        SaveLoadResult loaded = loadSim(saveSim(sim), joinedDefs());
+        CHECK(loaded.error == "");
+        JOINED_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+    {
+        Sim sim(joinedSettings(), joinedDefs());
+        const Entity pawn = joinedHero(sim);
+        Entity mate = kNoEntity;
+        for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+            (void)pos;
+            mate = !c.protagonist && (mate == kNoEntity || e < mate) ? e : mate;
+        }
+        JOINED_REQUIRE(mate != kNoEntity);
+        joinedPut(sim, pawn, x, y);
+        uint32_t buggy = 0;
+        JOINED_REQUIRE(sim.aircraft().spawn(sim.defs().idOf("Things", "Vehicle_Buggy"), x, y, std::atan2(static_cast<float>(dy), static_cast<float>(dx)), kPlayerFaction, buggy, why));
+        JOINED_REQUIRE(sim.riding().mountCraft(pawn, buggy, 0, false, why));
+        JOINED_REQUIRE(sim.riding().mountCraft(mate, buggy, 1, false, why));
+        sim.submit(DraftCommand{mate, true});
+        const Entity over = joinedGoOver(sim, pawn, dx, dy, true, 900);
+        JOINED_REQUIRE(over != kNoEntity);
+        CHECK(sim.aircraft().find(buggy) == nullptr);
+        Sim& there = *sim.otherMap(tile);
+        const Aircraft* car = there.aircraft().ridden(over);
+        JOINED_REQUIRE(car != nullptr);
+        CHECK(std::hypot(car->vx, car->vy) > 1.0f);
+        int aboard = 0;
+        for (const auto [e, r] : there.things().registry().view<const Rider>().each()) {
+            aboard += r.craft == car->id ? 1 : 0;
+        }
+        CHECK(aboard == 2);
+        CHECK(sim.things().registry().all_of<AwayPawn>(mate));
+    }
+    {
+        Sim sim(joinedSettings(), joinedDefs());
+        const Entity pawn = joinedHero(sim);
+        joinedPut(sim, pawn, x, y);
+        Entity mate = kNoEntity;
+        for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+            (void)pos;
+            mate = !c.protagonist && (mate == kNoEntity || e < mate) ? e : mate;
+        }
+        JOINED_REQUIRE(mate != kNoEntity);
+        sim.things().registry().get<Position>(mate) = sim.things().registry().get<Position>(pawn);
+        Rng rng(5);
+        const std::vector<std::string> labels = sim.health().partLabels(sim.things().registry().get<Thing>(mate).def);
+        for (const char* part : {"torso", "left leg", "right leg", "left arm"}) {
+            const auto it = std::find(labels.begin(), labels.end(), part);
+            sim.health().applyDamage(mate, sim.health().damageTypeId("Blunt"), std::string(part) == "left leg" ? 60.0f : 20.0f,
+                                     static_cast<int>(it - labels.begin()), rng);
+        }
+        JOINED_REQUIRE(sim.health().incapacitated(mate));
+        const bool lifted = sim.pawnCarrier().pickUp(pawn, mate, why);
+        CHECK_MESSAGE(lifted, why);
+        for (int i = 0; i < sim.pawnCarrier().liftSteps() + 2; ++i) {
+            sim.step();
+        }
+        const Entity over = joinedGoOver(sim, pawn, dx, dy, false, 900);
+        JOINED_REQUIRE(over != kNoEntity);
+        Sim& there = *sim.otherMap(tile);
+        const Entity body = there.pawnCarrier().carrying(over);
+        JOINED_REQUIRE(body != kNoEntity);
+        CHECK(there.health().incapacitated(body));
+        sim.step();
+        CHECK(there.pawnCarrier().carrying(over) == body);
+    }
+}
+
+TEST_CASE("joined world: an enemy comes over the line after somebody it fights, and shots fly on into the next tile") {
+    Sim sim(joinedSettings(), joinedDefs());
+    int tile = -1, dx = 0, dy = 0;
+    float x = 0.0f, y = 0.0f;
+    JOINED_REQUIRE(joinedLane(sim, tile, x, y, dx, dy));
+    Entity pawn = joinedHero(sim);
+    joinedPut(sim, pawn, x, y);
+    // Nobody at home for it to turn on instead.
+    std::vector<Entity> rest;
+    for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+        (void)pos;
+        if (!c.protagonist) {
+            rest.push_back(e);
+        }
+    }
+    for (const Entity e : rest) {
+        sim.things().destroy(e);
+    }
+    const Entity pirate = joinedEnemy(sim, x - 3.0f * static_cast<float>(dx), y - 3.0f * static_cast<float>(dy), nullptr);
+    JOINED_REQUIRE(pirate != kNoEntity);
+    entt::registry& reg = sim.things().registry();
+    for (int i = 0; i < 30 && reg.get<Fighter>(pirate).known.empty(); ++i) {
+        sim.step();
+    }
+    CHECK_FALSE(reg.get<Fighter>(pirate).known.empty());
+    const Entity over = joinedGoOver(sim, pawn, dx, dy, false, 600);
+    JOINED_REQUIRE(over != kNoEntity);
+    int steps = 0;
+    for (; steps < 900 && sim.joinedStats().chasers == 0; ++steps) {
+        sim.step();
+    }
+    JOINED_REQUIRE(sim.joinedStats().chasers == 1);
+    MESSAGE("came over after " << steps / 30.0 << " s");
+    Sim& there = *sim.otherMap(tile);
+    Entity chaser = kNoEntity;
+    for (const auto [e, f, side] : there.things().registry().view<const Fighter, const Faction>().each()) {
+        (void)f;
+        chaser = side.id == sim.raids().factionId("Pirate") ? e : chaser;
+    }
+    JOINED_REQUIRE(chaser != kNoEntity);
+    for (int i = 0; i < 60; ++i) {
+        sim.step();
+    }
+    CHECK_FALSE(there.things().registry().get<Fighter>(chaser).known.empty());  // it has them in sight again
+    // A saved game keeps the chase.
+    SaveLoadResult loaded = loadSim(saveSim(sim), joinedDefs());
+    CHECK(loaded.error == "");
+    JOINED_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+    // With nobody left to chase it goes home again.
+    there.things().destroy(over);
+    there.things().registry().get<Fighter>(chaser).known.clear();
+    there.things().registry().get<Fighter>(chaser).target = kNoEntity;
+    for (int i = 0; i < 4000 && sim.joinedStats().chasers < 2; ++i) {
+        sim.step();
+    }
+    CHECK(sim.joinedStats().chasers == 2);
+
+    // Shots over the line.
+    Sim range(joinedSettings(), joinedDefs());
+    pawn = joinedHero(range);
+    joinedPut(range, pawn, x + 8.0f * static_cast<float>(dx), y + 8.0f * static_cast<float>(dy));
+    JOINED_REQUIRE(range.holdJoinedMap(tile) != nullptr);
+    range.combat().equip(pawn, range.things().make(range.defs().idOf("Things", "Gun_AssaultRifle")));
+    std::string why;
+    for (int i = 0; i < 300 && range.joinedStats().shotsOver == 0; ++i) {
+        const Position& at = range.things().registry().get<Position>(pawn);
+        const float tx = at.x + 3.0f * static_cast<float>(dx);
+        const float ty = at.y + 3.0f * static_cast<float>(dy);
+        range.combat().shoot(pawn, kNoEntity, tx, ty, range.map().heightAt(at.x, at.y) + 2.0f, true, &why);
+        range.step();
+    }
+    CHECK_MESSAGE(range.joinedStats().shotsOver > 0, why);
 }

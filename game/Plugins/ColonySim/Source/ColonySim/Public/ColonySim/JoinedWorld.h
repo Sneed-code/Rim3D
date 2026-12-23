@@ -32,6 +32,10 @@ struct JoinedWorldRules {
     float workerPrepareM = 60.0f;
     float lightSpeed = 15.0f;  // metres a second
     float crossM = 2.0f;       // a pawn goes over once it is this far inside the other map, so nobody flickers on the line
+    // Enemies in a fight with somebody who goes over a tile's edge come after them.
+    float chaseM = 60.0f;      // from this near
+    int chaseMost = 12;        // at a time
+    int chaseSeconds = 900;    // game seconds without seeing anybody before they go back
     int catchUpDays = 15;      // at most this much growing is made up for after a sleep
     static JoinedWorldRules read(const DefDatabase& defs);
 };

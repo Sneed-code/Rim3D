@@ -862,6 +862,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
+    if (settings_.world.joined) {
+        aircraft_->setOutside([this](float x, float y) { return outerLand_ != nullptr && swimmerFitsAt(map_, x, y, riding_->rules().craftRadius, 0); });
+        combat_->setOverEdge([this](const Projectile& shot) { strays_.push_back(shot); });
+    }
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
     jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });

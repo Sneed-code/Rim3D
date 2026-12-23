@@ -176,6 +176,8 @@ public:
     void setThrow(std::function<void(Entity, float, float, float, float, float, float)> fling) { throw_ = std::move(fling); }
     // Whether something else has hold of the pawn (a vault, a load on its shoulder): it can't get on.
     void setBusy(std::function<bool(Entity)> busy) { busy_ = std::move(busy); }
+    // Past the map's edge, whether a mount can stand at (x, y) (one connected world). Unset: it stops at the edge.
+    void setOutside(std::function<bool(float x, float y, float radius)> outside) { outside_ = std::move(outside); }
     // Slows for the weather and the dark, as on foot.
     void setGround(std::function<float(CellPos)> factor) { groundFactor_ = std::move(factor); }
 
@@ -268,6 +270,7 @@ private:
     std::function<void(Entity, float, float)> putDown_;
     std::function<void(Entity, float, float, float, float, float, float)> throw_;
     std::function<bool(Entity)> busy_;
+    std::function<bool(float, float, float)> outside_;
     std::function<float(CellPos)> groundFactor_;
     RidingRules rules_;
     RidingSaved saved_;

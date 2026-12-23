@@ -76,6 +76,8 @@ public:
     // that is out walks back in to that cell. Fails for a pawn that isn't a living, free colonist (controlled by the player,
     // downed, riding, in a caravan...), a point past the reach or one nobody can stand on.
     bool order(Entity pawn, float x, float y, std::string& error);
+    // Anybody else's walker off to (x, y) past the edge, whoever it is (an enemy after somebody who went over it).
+    bool send(Entity pawn, float x, float y);
     // Every step, after the movement system.
     void step();
     // Moves a pawn one step (at its walking speed) toward (tx, ty) over the land out there or the map, stepping round

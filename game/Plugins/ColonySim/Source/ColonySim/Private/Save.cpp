@@ -852,6 +852,7 @@ struct SaveData {
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
     std::vector<SleepingMap> asleep;
     uint64_t freshPrint = 0;
+    std::vector<JoinedChase> chases;
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     std::vector<std::pair<std::string, std::string>> fallDefs;  // of clusters.falls: the def and stuff names
     ClusterState clusters;             // section "clusters": Remnant clusters (docs/design/mech-clusters.md)
@@ -5357,6 +5358,13 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         if (ar.sectionVersion() >= 5) {
             ar.value("freshPrint", d.freshPrint);
+            ar.list("chases", d.chases, [&](JoinedChase& c) {
+                ar.value("tile", c.tile);
+                ar.value("pawn", c.pawn);
+                ar.value("from", c.from);
+                ar.value("until", c.until);
+                ar.value("back", c.back);
+            });
         }
     });
     ar.section("caravans", 1, [&] { saveCaravans(ar, d); });
@@ -8180,6 +8188,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.asleep = sim.sleepingMaps();
     d.freshPrint = sim.freshPrint_;
+    d.chases = sim.chases_;
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
@@ -8599,6 +8608,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.sleeping_ = std::move(d.asleep);
     sim.freshPrint_ = d.freshPrint;
+    sim.chases_ = std::move(d.chases);
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
     if (!sim.sites_->restore(std::move(d.sites), error)) {
         return false;

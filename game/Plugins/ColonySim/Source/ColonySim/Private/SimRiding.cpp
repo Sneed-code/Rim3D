@@ -18,10 +18,12 @@
 #include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/TakeCover.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Topple.h"
+#include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 
 #include "MovementSystem.h"
@@ -36,6 +38,11 @@ namespace colony {
 
 void Sim::setUpRiding() {
     riding_ = std::make_unique<RidingSystem>(*things_, map_, *combat_, *health_, *fighters_, *animals_, *aircraft_, *defs_, time_);
+    if (settings_.world.joined) {
+        riding_->setOutside([this](float x, float y, float radius) {
+            return outerLand_ != nullptr && swimmerFitsAt(map_, x, y, radius, 0) && !map_.solids().hits(x, y, radius, 0);
+        });
+    }
     riding_->setDefense(defense_.get());
     // Everyone flung through the air (docs/design/thrown-bodies.md).
     thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
