@@ -1502,6 +1502,16 @@ struct SetCombatOptionsCommand {
 // be taken up. Crossing: a zebra crossing on `segment` at (x, y). Repair: the segment's craters and badly cracked cells
 // are taken up and planned again. AutoRepair: `on` says whether craters are planned again by themselves (the default).
 enum class RoadAction : uint8_t { Plan, Remove, Crossing, Repair, AutoRepair };
+// Hanging wires (docs/design/power-wires.md): Place plans one from the pole, machine or wall in `a` to the one in `b`;
+// Remove drops a plan, or has a strung wire taken down; Keep takes that order back.
+enum class WireAction : uint8_t { Place, Remove, Keep };
+struct WireCommand {
+    WireAction action = WireAction::Place;
+    CellPos a;
+    CellPos b;
+    uint32_t wire = 0;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1657,7 +1667,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand, WireCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

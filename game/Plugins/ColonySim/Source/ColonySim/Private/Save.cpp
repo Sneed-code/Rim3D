@@ -37,6 +37,7 @@
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Burials.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Binders.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Power.h"
@@ -819,6 +820,7 @@ struct SaveData {
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     DevOptions dev;                    // in the same section
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
+    Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
@@ -1603,6 +1605,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.value("value", c.value);
             ar.value("value2", c.value2);
             ar.require(static_cast<int>(c.action) <= static_cast<int>(DepartmentAction::Ratio), "the save file has a bad department command");
+        } else if constexpr (std::is_same_v<Type, WireCommand>) {
+            ar.value("action", c.action);
+            ar.group("a", [&] { saveCell(ar, c.a); });
+            ar.group("b", [&] { saveCell(ar, c.b); });
+            ar.value("wire", c.wire);
+            ar.require(static_cast<int>(c.action) <= static_cast<int>(WireAction::Keep), "the save file has a bad wire command");
         } else if constexpr (std::is_same_v<Type, RoadCommand>) {
             ar.value("action", c.action);
             ar.text("kind", c.kind);
@@ -5534,6 +5542,37 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(k.size == 1 || k.size == 3 || k.size == 5, "the save file has a bad road crater");
         });
     });
+    ar.section("wires", 1, [&] {  // hanging power wires (docs/design/power-wires.md)
+        ar.value("nextId", d.wires.nextId);
+        const auto anchor = [&](WireAnchor& a) {
+            saveCell(ar, a.cell);
+            ar.value("high", a.high);
+            ar.value("slot", a.slot);
+        };
+        ar.list("wires", d.wires.wires, [&](Wire& w) {
+            ar.value("id", w.id);
+            ar.group("a", [&] { anchor(w.a); });
+            ar.group("b", [&] { anchor(w.b); });
+            ar.value("state", w.state);
+            ar.value("copper", w.copper);
+            ar.value("hp", w.hp);
+            ar.value("breakAt", w.breakAt);
+            ar.value("remove", w.remove);
+            ar.value("since", w.since);
+            ar.require(w.state <= WireState::Broken && w.copper >= 0 && std::isfinite(w.hp) && w.breakAt >= 0.0f && w.breakAt <= 1.0f,
+                       "the save file has a bad wire");
+        });
+        ar.list("shocked", d.wires.shocked, [&](Wires::Shocked& s) {
+            ar.value("pawn", s.pawn);
+            ar.value("until", s.until);
+        });
+        ar.list("sliding", d.wires.sliding, [&](std::pair<Entity, OffPole>& s) {
+            ar.value("pawn", s.first);
+            ar.value("lift", s.second.lift);
+            ar.value("x", s.second.x);
+            ar.value("y", s.second.y);
+        });
+    });
     ar.section("burials", 1, [&] {  // graves, funerals, what to do with a body (docs/design/burials.md)
         const auto mourners = [&](std::vector<Mourner>& all) {
             ar.list("mourners", all, [&](Mourner& m) {
@@ -8033,6 +8072,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.godMode = sim.godMode_;
     d.dev = sim.dev_;
     d.roads = sim.roads_->save();
+    d.wires = sim.wires_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
         const entt::registry& godReg = sim.things_->registry();
@@ -8715,6 +8755,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.facilities_->restoreMechOrder(d.mechOrder);
     sim.riding_->restore(d.riding);
     if (!sim.aircraft_->restore(d.aircraft, error)) {
+        return false;
+    }
+    if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }
     if (!sim.roads_->restore(d.roads, error)) {

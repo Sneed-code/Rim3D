@@ -22,6 +22,13 @@
     "note": "A tool on the build menu, never a thing. Dragged over an area on the level the ceiling is on."
   },
   {
+    "defName": "WireTool", "category": "BuildTool", "buildTool": "StringWire", "label": "hanging wire",
+    "designationCategory": "Power", "researchPrerequisite": "Electricity", "source": "ours (sneed, 2026-12-23)",
+    "description": "Click a pole, a machine or a wall, then another: a builder strings a power wire between them through the air. It takes copper for its length. Clicking open ground puts up a pole there.",
+    "visual": {"parts": [{"shape": "cylinder", "radius": 0.02, "height": 0.9, "at": [0, 0, 1.2], "rot": [0, 90, 0], "color": [0.1, 0.1, 0.11]}]},
+    "note": "A tool on the build menu, never a thing (docs/design/power-wires.md): two clicks send a WireCommand."
+  },
+  {
     "defName": "AutoCeilingTool", "category": "BuildTool", "buildTool": "AutoCeiling", "label": "add ceiling",
     "source": "ours (sneed, 2026-12-10)",
     "description": "Sent by the wall tool when its Add ceiling box is ticked: plans ceilings over rooms its walls close in.",

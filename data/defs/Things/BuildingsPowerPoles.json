@@ -1,0 +1,173 @@
+[
+  {
+    "defName": "PowerPost",
+    "parent": "PowerBase",
+    "label": "wooden power post",
+    "description": "A peeled log set in the ground with an insulator either side of its head. Holds hanging wires up to 14 m long, and joins the conduits beside it.",
+    "source": "ours (sneed, 2026-12-23; docs/design/power-wires.md)",
+    "researchPrerequisite": "Electricity",
+    "size": [
+      1,
+      1
+    ],
+    "costs": {
+      "WoodLog": 12,
+      "Copper": 1
+    },
+    "fillPercent": 0.25,
+    "building": {
+      "anchored": true
+    },
+    "stats": {
+      "maxHitPoints": 120,
+      "workToBuild": 360,
+      "flammability": 1.0
+    },
+    "power": {
+      "transmitter": true
+    },
+    "wires": {
+      "span": 14,
+      "pull": 45,
+      "bodyFoot": 0.36,
+      "bodyTop": 0.34,
+      "insulators": [
+        -0.26,
+        0,
+        4.42,
+        0.26,
+        0,
+        4.42
+      ]
+    },
+    "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/PowerPost/SM_PowerPost.SM_PowerPost"
+    },
+    "ours": [
+      "costs",
+      "stats",
+      "wires"
+    ]
+  },
+  {
+    "defName": "UtilityPole",
+    "parent": "PowerBase",
+    "label": "power pole",
+    "description": "A tall treated pole with a cross-arm, step bolts and a transformer. Holds hanging wires up to 30 m long, high enough to cross a road.",
+    "source": "ours (sneed, 2026-12-23; docs/design/power-wires.md)",
+    "researchPrerequisite": "Electricity",
+    "size": [
+      1,
+      1
+    ],
+    "costs": {
+      "WoodLog": 30,
+      "Steel": 15,
+      "Copper": 4
+    },
+    "fillPercent": 0.3,
+    "building": {
+      "anchored": true
+    },
+    "stats": {
+      "maxHitPoints": 220,
+      "workToBuild": 1200,
+      "flammability": 0.8
+    },
+    "power": {
+      "transmitter": true
+    },
+    "wires": {
+      "span": 30,
+      "pull": 75,
+      "bodyFoot": 0.42,
+      "bodyTop": 0.36,
+      "insulators": [
+        -1.05,
+        0.19,
+        8.62,
+        1.05,
+        0.19,
+        8.62,
+        -0.45,
+        0.19,
+        8.62,
+        0.45,
+        0.19,
+        8.62
+      ]
+    },
+    "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/UtilityPole/SM_UtilityPole.SM_UtilityPole"
+    },
+    "ours": [
+      "costs",
+      "stats",
+      "wires"
+    ],
+    "constructionSkillPrerequisite": 4
+  },
+  {
+    "defName": "PowerPylon",
+    "parent": "PowerBase",
+    "label": "steel pylon",
+    "description": "A bolted steel lattice tower on concrete feet. Holds hanging wires up to 70 m long, over houses and trees.",
+    "source": "ours (sneed, 2026-12-23; docs/design/power-wires.md)",
+    "researchPrerequisite": "Electricity",
+    "size": [
+      2,
+      2
+    ],
+    "costs": {
+      "Steel": 150,
+      "Copper": 6
+    },
+    "fillPercent": 0.4,
+    "building": {
+      "anchored": true
+    },
+    "stats": {
+      "maxHitPoints": 700,
+      "workToBuild": 6000,
+      "flammability": 0.0
+    },
+    "power": {
+      "transmitter": true
+    },
+    "wires": {
+      "span": 70,
+      "pull": 160,
+      "bodyFoot": 1.12,
+      "bodyTop": 0.62,
+      "insulators": [
+        -2.3,
+        0,
+        15.9,
+        2.3,
+        0,
+        15.9,
+        -2.3,
+        0,
+        13.6,
+        2.3,
+        0,
+        13.6,
+        -2.3,
+        0,
+        11.3,
+        2.3,
+        0,
+        11.3
+      ]
+    },
+    "visual": {
+      "mesh": "/Game/Rim3D/Generated/Buildings/PowerPylon/SM_PowerPylon.SM_PowerPylon"
+    },
+    "ours": [
+      "costs",
+      "stats",
+      "wires"
+    ],
+    "constructionSkillPrerequisite": 6
+  }
+]

@@ -228,6 +228,13 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["value2"] = department->value2;
         return j;
     }
+    if (const auto* wire = std::get_if<WireCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(wire->action);
+        j["a"] = {wire->a.x, wire->a.y, wire->a.level};
+        j["b"] = {wire->b.x, wire->b.y, wire->b.level};
+        j["wire"] = wire->wire;
+        return j;
+    }
     if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
         j["action"] = static_cast<int>(road->action);
         j["kind"] = road->kind;
@@ -923,7 +930,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2507,6 +2514,20 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.action = static_cast<DepartmentAction>(action);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "Wire") {
+            WireCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !replayCell(r, j, "a", c.a, where) || !replayCell(r, j, "b", c.b, where) ||
+                !r.integer(j, "wire", c.wire, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(WireAction::Keep)) {
+                return r.fail(where + ".action must be 0 to 2");
+            }
+            c.action = static_cast<WireAction>(action);
+            out.command = c;
             return true;
         }
         if (type == "Road") {

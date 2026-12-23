@@ -33,6 +33,7 @@
 #include "ColonySim/Research.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Topple.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
@@ -288,6 +289,9 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const MarkedForDeconstruct, const Footprint, const Position>().each(
             [&](Entity building, const Footprint& footprint, const Position& pos) {
+                if (jobs.wires() != nullptr && jobs.wires()->holdsUp(building)) {
+                    return;  // its hanging wires come down first (WireJobs.cpp)
+                }
                 CellPos stand;
                 if (!jobs.construction().workCell(footprint.rect(), cellOf(at), stand)) {
                     return;
@@ -1582,6 +1586,7 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addRoofWorkGivers(givers);
     addFacilityWorkGivers(givers);
     addBurialWorkGivers(givers);
+    addWireWorkGivers(givers);
     givers.push_back(std::make_unique<RepairGearGiver>("RepairWeapons", "Weapons"));
     givers.push_back(std::make_unique<RepairGearGiver>("RepairApparel", "Apparel"));
     return givers;

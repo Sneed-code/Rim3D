@@ -591,6 +591,8 @@ public:
         airHit_ = std::move(hit);
     }
     uint64_t airHits() const { return airHits_; }
+    // Told of every projectile's step stretch, up to `maxT` of it, and its damage: hanging wires (Wires.h).
+    void setWireHook(std::function<void(float, float, float, float, float, float, float, float)> hook) { wireHook_ = std::move(hook); }
     // Energy shield domes (MechWarfare.h): asked for every projectile's step stretch from (x0, y0, z0) to (x1, y1, z1)
     // that ends before `maxT` of it; true when a dome stops it there (`t` its share of the stretch). The dome takes the
     // shot's `damage` itself. Unset: none.
@@ -810,6 +812,7 @@ private:
     std::function<void(const Explosion&)> burstHook_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
     std::function<void(const AirHit&)> airHit_;
+    std::function<void(float, float, float, float, float, float, float, float)> wireHook_;
     uint64_t airHits_ = 0;
     uint64_t throws_ = 0;
     uint64_t throwDraws_ = 0;

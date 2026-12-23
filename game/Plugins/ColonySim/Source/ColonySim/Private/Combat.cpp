@@ -3303,6 +3303,10 @@ void CombatSystem::step(Rng& rng) {
                 continue;
             }
         }
+        if (wireHook_) {  // a wire it crosses on the way (Wires.h): the shot flies on
+            wireHook_(p.x, p.y, p.z, nx, ny, nz, hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t,
+                      flying.damage * p.damageScale * p.damageFactor);
+        }
         if (hit.glass != kNoEntity && (hit.kind == ProjectileHitKind::None || hit.glassT <= hit.t)) {
             breakWindow(hit.glass, hit.glassX, hit.glassY, hit.glassZ, p.launcher);
         }

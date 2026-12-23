@@ -782,6 +782,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             break;
         }
         case EventType::PowerChanged: out.push_back(soundOn(e.message == "on" ? "Power_On" : "Power_Off", e.thing)); break;
+        case EventType::WireBroke: out.push_back(soundAtCell(e.amount > 0.0f ? "Short_Circuit" : "Wire_Snap", e.cell)); break;
+        case EventType::WireShock: out.push_back(soundAtCell("Wire_Shock", e.cell)); break;
         case EventType::ShortCircuit: out.push_back(soundAtCell("Short_Circuit", e.cell)); break;
         case EventType::RoofCollapsed: out.push_back(soundAtCell("Roof_Collapse", e.cell)); break;
         case EventType::ResearchDone: {
