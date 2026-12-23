@@ -178,7 +178,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= 2 &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -561,6 +561,10 @@ public:
     UpperFloors& upperFloors() { return *upperFloors_; }
     const UpperFloors& upperFloors() const { return *upperFloors_; }
     // Allowed areas: named cell sets a pawn can be limited to (docs/design/areas.md).
+    // The square round the map's middle that people on foot take work in (docs/design/areas.md): its reach each way in
+    // metres, 0 for the whole map. False (with why) for one out of bounds.
+    bool setWorkSquare(int half, std::string& why);
+    int workSquareLeast() const;
     Areas& areas() { return *areas_; }
     const Areas& areas() const { return *areas_; }
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.

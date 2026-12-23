@@ -33,6 +33,8 @@ const char* bridgeLateCommandName() {
         return "RestoreZone";
     } else if constexpr (std::is_same_v<Type, ShieldCommand>) {
         return "Shield";
+    } else if constexpr (std::is_same_v<Type, SetWorkSquareCommand>) {
+        return "SetWorkSquare";
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         return "SetDayLength";
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {

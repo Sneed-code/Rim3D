@@ -228,6 +228,12 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
     if (world->empty()) {
         return world;
     }
+    if (world->homeTile() >= 0) {
+        w.seed = world->seed();  // the one world, whatever seed was asked for
+        if (w.startTile < 0 && !w.visit) {
+            w.startTile = world->homeTile();
+        }
+    }
     if (w.startTile < 0 && !w.visit) {
         StartCriteria criteria;
         const Def* scenario = settings.scenario.empty() ? nullptr : defs.find("Scenarios", settings.scenario);
@@ -313,9 +319,19 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.river = static_cast<float>(biome->number("mapGen.river", 1.0));
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));
     }
+    if (site && site->home && !settings.world.visit) {
+        map.plan = MapPlan::read(defs, "Homeland", map.width, map.height);
+    }
     return map;
 }
 
+// What the land's own things are seeded by: the game's seed, but on the one start location the tile's, so its ore,
+// ruins, roads and plants are the same in every new game.
+uint64_t simLandSeed(const SimSettings& settings, const std::optional<WorldSite>& site) {
+    return site && site->home ? site->mapSeed : settings.seed;
+}
+
+constexpr int kSimWorkMargin = 16;  // metres: a work square this near the map's edge is the whole map
 constexpr int kSimDressChunksAStep = 32;  // of the generators' pieces: a 1 km map is looked over in a second
 
 std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules, const DefDatabase& defs, const std::string& biome) {
@@ -374,7 +390,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
         const auto roads = [this] {
             if (site_) {
                 // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
-                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL));
             }
         };
         const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
@@ -382,7 +398,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
             roads();  // first, so no wall of a ruin is left standing in one
             procgen_->buildRuins(map_, *things_, *plants_, *floors_, *upperFloors_, *loot_);
         }
-        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
+        placeMapFeatures(map_, *things_, splitMix64(simLandSeed(settings_, site_) ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
         if (!ruins) {
             roads();
         }
@@ -437,9 +453,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       dangerMaps_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
-      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
-      mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(settings.seed ^ 0x6D696E65ULL))),
-      deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(settings.seed ^ 0x64656570ULL))),
+      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
+      mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x6D696E65ULL))),
+      deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x64656570ULL))),
       designations_(std::make_unique<Designations>(map_)),
       movement_(std::make_unique<MovementSystem>()),
       health_(std::make_unique<HealthSystem>(*things_)),
@@ -461,7 +477,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (world_) {
         worldHash_ = world_->hash();
         if (world_->empty()) {
-            setupErrors_.push_back("world: no WorldGen def 'Default'");
+            setupErrors_.push_back("world: no WorldGen def for the settings");
         } else if (!site_) {
             setupErrors_.push_back("world: tile " + std::to_string(settings_.world.startTile) + " can't start a colony");
         }
@@ -1211,6 +1227,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
     jobs_->setAreas(areas_.get());
+    if (!settings_.world.visit) {
+        // The square people on foot work in (docs/design/areas.md "The work square"); no line on a map it would cover.
+        const Def* areaRules = defs_->find("Rules", "AreaRules");
+        const int half = areaRules != nullptr ? static_cast<int>(areaRules->number("workHalfM", 0.0)) : 0;
+        areas_->setMapSize(map_.width(), map_.height());
+        areas_->setWorkHalf(half + kSimWorkMargin < std::min(map_.width(), map_.height()) / 2 ? half : 0);
+    }
     departments_ = std::make_unique<DepartmentSystem>(*things_, *jobs_, *areas_, *apparel_, *drugs_, *health_, *defs_, time_);
     stock_ = std::make_unique<StockKeeper>(map_, *things_, jobs_->bills(), *jobs_, *departments_, *plants_, *mineables_, *designations_, *defs_, time_);
     stock_->setFarming(farming_.get());
@@ -1593,7 +1616,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
     if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
         outerLand_ = std::make_unique<OuterLand>();
-        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed,
+                          outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_));
         map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
     }
     outland_->setBusy([this](Entity pawn) {
@@ -2762,6 +2786,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             case CommanderAction::RaidsOff: commander_->setRaids(false, army->side); break;
         }
         if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
+    if (const auto* square = std::get_if<SetWorkSquareCommand>(&command)) {
+        std::string why;
+        if (!setWorkSquare(square->half, why)) {
             commandFailed(id, why);
         }
         return;
@@ -4143,6 +4174,22 @@ void Sim::refreshHomeRange() {
         }
     }
     areas_->setHomeRange(std::move(cells), w, h);
+}
+
+int Sim::workSquareLeast() const {
+    const Def* rules = defs_->find("Rules", "AreaRules");
+    return rules != nullptr ? static_cast<int>(rules->number("workHalfLeastM", 100.0)) : 100;
+}
+
+bool Sim::setWorkSquare(int half, std::string& why) {
+    const int most = std::min(map_.width(), map_.height()) / 2;
+    if (half != 0 && (half < std::min(workSquareLeast(), most) || half > most)) {
+        why = "the work square reaches " + std::to_string(std::min(workSquareLeast(), most)) + " to " + std::to_string(most) + " m each way";
+        return false;
+    }
+    areas_->setMapSize(map_.width(), map_.height());
+    areas_->setWorkHalf(half >= most ? 0 : half);
+    return true;
 }
 
 void Sim::setDayMinutes(int minutes) {

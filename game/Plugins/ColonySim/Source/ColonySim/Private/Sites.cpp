@@ -406,7 +406,8 @@ bool SiteSystem::build(const SiteAsk& ask, uint64_t seed, std::string& error) {
             const CellPos c{x, y, 0};
             uint8_t& k = g.kind[static_cast<size_t>(y * g.w + x)];
             if (map.buildingAt(c) != kNoEntity || map.hasDeck(c) || sim_.floors_->at(c).valid() || sim_.farming_->zoneAt(c) != kNoGrowingZone ||
-                sim_.zones_->zoneAt(c) != kNoZone) {
+                sim_.zones_->zoneAt(c) != kNoZone ||
+                (map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(x), static_cast<float>(y)))) {
                 continue;
             }
             switch (map.terrain(c)) {

@@ -1,5 +1,6 @@
 #include "ColonySim/OuterLand.h"
 
+#include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/World.h"
@@ -105,6 +106,21 @@ double outerHillAmp(double hills) {
 }
 
 }  // namespace
+
+OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDatabase& defs) {
+    OuterLandSettings s;
+    const Def* def = world != nullptr && tile >= 0 && tile == world->homeTile() ? defs.find("WorldGen", "Homeworld") : nullptr;
+    if (def == nullptr) {
+        return s;
+    }
+    s.tileSpanM = def->number("outlook.tileSpanM", s.tileSpanM);
+    s.reliefScale = def->number("outlook.reliefScale", s.reliefScale);
+    s.regionFullM = def->number("outlook.regionFullM", s.regionFullM);
+    s.regionFadeM = def->number("outlook.regionFadeM", s.regionFadeM);
+    s.hillRampM = def->number("outlook.hillRampM", s.hillRampM);
+    s.distantRangeM = def->number("outlook.distantRangeM", s.distantRangeM);
+    return s;
+}
 
 void OuterLand::setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
                       const OuterLandSettings& settings) {
