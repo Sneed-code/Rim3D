@@ -184,6 +184,40 @@ TEST_CASE("Cold: a colonist whose frozen hands no longer work lets go of its wor
     CHECK(sim->map().buildingAt(CellPos{28, 24, 0}) != kNoEntity);
 }
 
+TEST_CASE("Health: a colonist poisoned to the brink lets go of its work, and takes it up again once its head is clear") {
+    // It would lie unconscious in RimWorld. Here it stays up, and as a doctor it held its patient for three hours (soak, 384
+    // seed 7 day 4).
+    auto sim = coldArmsSim(20.0f);
+    const Entity pawn = coldArmsColonist(*sim, 26, 24);
+    std::string error;
+    const Entity frame =
+        sim->construction().placeBlueprint(sim->defs().idOf("Things", "Wall"), sim->defs().idOf("Things", "Steel"), CellPos{28, 24, 0}, Rot4::North, error);
+    COLDARMS_REQUIRE(frame != kNoEntity);
+    COLDARMS_REQUIRE(sim->construction().deliver(frame, sim->defs().idOf("Things", "Steel"), 5) == 5);
+    int waited = 0;
+    while (coldArmsJob(*sim, pawn) != JobType::BuildFrame && waited < 300) {
+        sim->step();
+        ++waited;
+    }
+    COLDARMS_REQUIRE(coldArmsJob(*sim, pawn) == JobType::BuildFrame);
+    const DefId toxic = sim->defs().idOf("Hediffs", "ToxicBuildup");
+    COLDARMS_REQUIRE(sim->health().setEnvironmentSeverity(pawn, toxic, 0.85f));
+    sim->stepMany(3);
+    CHECK(sim->health().barelyConscious(pawn));
+    CHECK(sim->jobs().canUseHands(pawn));
+    CHECK_FALSE(sim->health().incapacitated(pawn));
+    int working = 0;
+    for (int i = 0; i < 300; ++i) {
+        sim->step();
+        working += coldArmsJob(*sim, pawn) == JobType::BuildFrame ? 1 : 0;
+    }
+    CHECK(working == 0);
+    COLDARMS_REQUIRE(sim->health().setEnvironmentSeverity(pawn, toxic, 0.1f));
+    sim->stepMany(3600);
+    CHECK(sim->map().buildingAt(CellPos{28, 24, 0}) != kNoEntity);
+    CHECK_FALSE(sim->things().registry().valid(frame));
+}
+
 TEST_CASE("Weapons: a colonist picks up a loose weapon for a slot it has nothing in, once, and two do not fight over one") {
     auto sim = coldArmsSim(15.0f);
     // Weapons are only taken from stockpiles (docs/design/gear-choice.md).

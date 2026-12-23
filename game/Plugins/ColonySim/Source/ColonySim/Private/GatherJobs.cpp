@@ -140,6 +140,8 @@ bool JobSystem::canUseHands(Entity pawn) const {
     return gatherManipulation(things_.registry(), pawn, manipulationIndex_) > 0.0;
 }
 
+bool JobSystem::fitToWork(Entity pawn) const { return canUseHands(pawn) && !health_.barelyConscious(pawn); }
+
 float JobSystem::machineSpeed(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<ColonyMech, Thing>(pawn)) {

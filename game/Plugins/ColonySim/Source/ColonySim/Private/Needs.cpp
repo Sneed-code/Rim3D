@@ -224,15 +224,19 @@ void NeedsSystem::step() {
             needs.malnutrition = std::max(0.0f, needs.malnutrition - rules_.malnutritionPerDay * kPerSecond);
         }
 
-        // Rest rises while lying down and falls otherwise, by band. The protagonist has no rest need.
+        // Rest rises while lying down and falls otherwise, by band. The protagonist has no rest need. A patient on bed rest and
+        // somebody who is down lie there too, and sleep when they are tired (RimWorld): a prisoner healing in bed was at no
+        // rest at all for a day (soak, boreal forest 256 seed 51 day 10).
         const Worker* worker = reg.try_get<Worker>(pawn);
+        const bool patient = worker != nullptr && worker->job.type == JobType::BedRest && worker->job.step >= 1;
+        const bool down = health_.incapacitated(pawn);
         const bool elsewhere = restingElsewhere_ && restingElsewhere_(pawn);
         if (mindIsPlayersOwn(reg, pawn)) {
             needs.rest = 1.0f;
-        } else if ((worker != nullptr && jobIsLyingDown(worker->job)) || elsewhere) {
+        } else if ((worker != nullptr && jobIsLyingDown(worker->job)) || patient || down || elsewhere) {
             // Quick sleeper: `restRateMultiplier` +0.5 rests half as fast again.
             const float restRate = std::max(0.0f, needsTraitStat(defs_, reg, pawn, "restRateMultiplier", 1.0f));
-            const Entity bed = elsewhere ? kNoEntity : worker->job.thing;
+            const Entity bed = elsewhere ? kNoEntity : down ? (bedUnder_ ? bedUnder_(pawn) : kNoEntity) : worker->job.thing;
             needs.rest = std::min(1.0f, needs.rest + restGainPerDay(bed) * restRate * (bedRest_ && bed != kNoEntity ? bedRest_(bed) : 1.0f) * kPerSecond);
         } else {
             float fall = 0.0f;
