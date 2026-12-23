@@ -310,6 +310,29 @@ TEST_CASE("Movement: two pawns meeting in a corridor one cell wide both get thro
     CHECK(steps < 1200);
 }
 
+TEST_CASE("Movement: a pawn wading against a strong current gets past one standing in its way") {
+    // The current left it a crawl, and the push of the one in the way was stronger than that: it stood there for hours, as
+    // walking through the others lasted a second, a few centimetres (soak, 256 seed 21 day 7).
+    Sim sim = moveTestSim(64);
+    Map& map = sim.editMap();
+    map.setWaterTable(0.8f);
+    for (int x = 15; x <= 35; ++x) {
+        map.setTerrain(CellPos{x, 30, 0}, Terrain::ShallowWater);
+        map.setFlow(CellPos{x, 30, 0}, -3.0f, 0.0f);
+        for (int y = 30; y <= 31; ++y) {
+            map.setGroundHeight(CellPos{x, y, 0}, std::clamp(static_cast<float>(x - 22) * 0.7f, 0.0f, 2.0f) - 1.2f);  // the bank
+        }
+    }
+    moveTestWall(sim, 15, 29, 35, 29);
+    moveTestWall(sim, 15, 31, 35, 31);
+    const Entity standing = moveTestPawn(sim, 24, 30);
+    sim.things().registry().get<Mover>(standing).hold = true;
+    const Entity wader = moveTestPawn(sim, 23, 30);
+    moveTestWalk(sim, wader, {CellPos{26, 30, 0}});
+    sim.stepMany(1000);
+    CHECK(moveTestPos(sim, wader).x > 25.0f);
+}
+
 TEST_CASE("Movement: a pawn held up by a wall gives up its walk and says so") {
     Sim sim = moveTestSim(64);
     const Entity pawn = moveTestPawn(sim, 5, 30);
