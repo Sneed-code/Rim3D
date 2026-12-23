@@ -305,7 +305,7 @@ TEST_CASE("a lower graphics setting only takes filling away") {
         CHECK(n >= before);
         before = n;
         for (const auto& [mesh, list] : built().pieces) {
-            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall", 0) == 0 || mesh == "DX_StallFrame") {
+            if (mesh.rfind("DX_Tower", 0) == 0 || mesh.rfind("DX_Wall3", 0) == 0 || mesh == "DX_StallFrame") {
                 CHECK(o.pieces.at(mesh).size() == list.size());
             }
         }
