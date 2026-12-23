@@ -48,7 +48,7 @@ of that height (`WaterBand`):
 | Swimming | 80% and over | 20% of a walk (about 0.9 m/s for a man), slope ignored | all |
 
 The current adds to or takes from a wader's or swimmer's pace along its heading (never below a quarter of
-it), so walking downstream is quicker than up. Water at least 0.3 m deep puts out a burning body.
+it, and the current alone never takes it below 6% of the pace on dry level ground), so walking downstream is quicker than up. Water at least 0.3 m deep puts out a burning body.
 
 **Swimming.** Deep water still can't be walked, and the pathfinder still never plans through it, so other
 pawns wade rivers at the shallows and fords but don't swim across. **The player's colonist can swim**:
