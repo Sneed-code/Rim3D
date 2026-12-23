@@ -8,12 +8,12 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
    `district` fails and names them.
 2. Developer travel (branch dugvkj, contained in this one) can go in before or together with it.
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
-   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; the pack lives only in the
-   cloud container, `/work/pack`, until it is copied); `--check` says whether everything is there. The art step runs that check itself and
+   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; in project files
+   `dhl24z/city-district-pack-2/`; the PC still holds the older first pack); `--check` says whether everything is there. The art step runs that check itself and
    stops with the names of what is missing.
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
 
-The pack holds only what the art step reads: 113 own pieces and 95 ready-made ones at four detail levels, their pictures, 28 scans.
+The pack holds only what the art step reads: 139 own pieces and 98 ready-made ones at four detail levels, their pictures, 28 scans.
 Scans and models from Megascans stay out of Git.
 
 ## Cost, worked out in the cloud
