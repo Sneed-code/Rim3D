@@ -388,13 +388,14 @@ void Procgen::carveCaves(Map& map, Mineables& mineables) {
             piece.z = p.z_;
             piece.yawDeg = p.yawDeg_;
             piece.leanDeg = p.leanDeg_;
-            piece.sx = p.sx_;
-            piece.sy = p.sy_;
-            piece.sz = p.sz_;
+            // A cave piece says how big it is in metres; what is drawn wants how many times its model's own size.
+            piece.sx = p.sx_ / std::max(0.01f, kind.sizeX_);
+            piece.sy = p.sy_ / std::max(0.01f, kind.sizeY_);
+            piece.sz = p.sz_ / std::max(0.01f, kind.sizeZ_);
             dress_.add(piece);
             const CellPos c{static_cast<int>(std::floor(p.x_)), static_cast<int>(std::floor(p.y_)), 0};
             if (p.blocksWalk_ && map.inBounds(c)) {
-                const float reach = 0.5f * std::min(kind.sizeX_ * p.sx_, kind.sizeY_ * p.sy_);
+                const float reach = 0.5f * std::min(p.sx_, p.sy_);
                 solids_.push_back(Solid{map.index(c), std::clamp(reach, 0.15f, 0.45f)});
             }
         }

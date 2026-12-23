@@ -82,6 +82,8 @@
 #include "ColonySim/Fire.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/ProcDress.h"
+#include "ColonySim/Procgen.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
@@ -484,6 +486,31 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             if (!first) out << ',';
             first = false;
             out << "\n[" << std::quoted(name) << ',' << x << ',' << y << ']';
+        }
+    }
+    // The generated land's own pieces (caves, ruins, forest): docs/design/procgen.md.
+    out << "],\"procNames\":[";
+    first = true;
+    const colony::ProcDress* proc = sim.procgen() ? &sim.procgen()->dress() : nullptr;
+    if (proc) {
+        for (const std::string& name : proc->kindNames()) {
+            if (!first) out << ',';
+            first = false;
+            out << std::quoted(name);
+        }
+    }
+    out << "],\"proc\":[";
+    first = true;
+    for (int cy = 0; proc && cy < proc->chunksY(); ++cy) {
+        for (int cx = 0; cx < proc->chunksX(); ++cx) {
+            for (const colony::ProcPiece& p : proc->chunk(cx, cy)) {
+                if (p.x < static_cast<float>(x0) || p.x >= static_cast<float>(x0 + w) || p.y < static_cast<float>(y0) ||
+                    p.y >= static_cast<float>(y0 + h)) continue;
+                if (!first) out << ',';
+                first = false;
+                out << "\n[" << p.kind << ',' << +p.flags << ',' << +p.moss << ',' << +p.wet << ',' << +p.weather << ',' << +p.tint << ',' << p.x
+                    << ',' << p.y << ',' << p.z << ',' << p.yawDeg << ',' << p.leanDeg << ',' << p.rollDeg << ',' << p.sx << ',' << p.sy << ',' << p.sz << ']';
+            }
         }
     }
     // Cells dug out under the mountain.
