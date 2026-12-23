@@ -287,8 +287,8 @@ def _dump_paint(o, tag, out):
     return files
 
 
-def dump_fit(rig, body, garments, cover_png, path, log=print):
-    """Body, garments, their keys, weights and each pose's bone matrices as one .npz, in metres, for build_check.py."""
+def fit_arrays(rig, body, garments, cover_png, painted=False):
+    """Body, garments, their keys, weights and each pose's bone matrices, in metres (mh_build_poses.Fit)."""
     import json
     import os
     import bpy
@@ -302,14 +302,15 @@ def dump_fit(rig, body, garments, cover_png, path, log=print):
     out["heads"] = np.array([(rig.matrix_world @ b.head_local)[:] for b in rig.data.bones])
 
     meta["body_keys"] = _dump_mesh(body, "body", bones, out)
-    paint = {"body": _dump_paint(body, "body", out)}
+    paint = {"body": _dump_paint(body, "body", out)}      # (its texture places are what the cover is read by)
     cover = os.path.splitext(cover_png)[0] + ".json"
     meta["cover"] = json.load(open(cover, encoding="utf-8")) if os.path.exists(cover) else {}
     for g in garments:
         name = g.get("rim3d_garment") or g.name
         meta["garments"].append(name)
         _dump_mesh(g, "g/" + name, bones, out)
-        paint["g/" + name] = _dump_paint(g, "g/" + name, out)
+        if painted:
+            paint["g/" + name] = _dump_paint(g, "g/" + name, out)
     examples = {**dict(bends.ARM_EXAMPLES), **dict(bends.LEG_EXAMPLES)}
     for pose, parts in POSES.items():
         bends.reset_pose(rig)
@@ -330,5 +331,35 @@ def dump_fit(rig, body, garments, cover_png, path, log=print):
     bpy.context.view_layer.update()
     meta["paint"] = paint
     out["meta"] = np.frombuffer(json.dumps(meta).encode(), dtype=np.uint8)
-    np.savez_compressed(path, **out)
+    return out
+
+
+def dump_fit(rig, body, garments, cover_png, path, log=print):
+    """The same as one .npz for build_check.py and build_show.py."""
+    import numpy as np
+    np.savez_compressed(path, **fit_arrays(rig, body, garments, cover_png, painted=True))
     log("fit written for the build check:", path)
+
+
+def lift_in_poses(rig, body, garments, builds, cover_png, log=print):
+    """Lifts each garment's build keys off the drawn skin in every pose (mh_build_poses.py). After the bend shapes and the
+    cover are made; only the keys the builds brought change, and only on garments that have them."""
+    import os
+    import numpy as np
+    import mh_build_poses as poses
+    if body is None or not body.data.shape_keys or not garments or not os.path.exists(cover_png):
+        return
+    fit = poses.Fit(fit_arrays(rig, body, garments, cover_png), builds)
+    lifted = poses.lift(fit, poses.cover_bits(cover_png, fit.d["body/tri_uv"]), NEW, log=log)
+    for g in garments:
+        moves = lifted.get(g.get("rim3d_garment") or g.name, {})
+        back = np.linalg.inv(np.array(g.matrix_world)[:3, :3])
+        for name, move in moves.items():
+            key = g.data.shape_keys.key_blocks.get(name) if g.data.shape_keys else None
+            if not np.abs(move).max(initial=0.0) > 1e-5:
+                continue
+            if key is None:
+                key = g.shape_key_add(name=name, from_mix=False)
+            co = np.empty(len(g.data.vertices) * 3, dtype=np.float32)
+            key.data.foreach_get("co", co)
+            key.data.foreach_set("co", (co.reshape(-1, 3) + move @ back.T).astype(np.float32).reshape(-1))

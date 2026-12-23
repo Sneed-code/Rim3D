@@ -532,8 +532,8 @@ TEST_CASE("Needs: a colonist's body follows food and work over the days, others'
     const Entity starved = needsPawn(sim, CellPos{9, 5, 0});
     const Entity visitor = needsPawn(sim, CellPos{13, 5, 0});
     entt::registry& reg = sim.things().registry();
-    reg.get_or_emplace<Colonist>(fed);
-    reg.get_or_emplace<Colonist>(starved);
+    (void)reg.get_or_emplace<Colonist>(fed);
+    (void)reg.get_or_emplace<Colonist>(starved);
     reg.remove<Colonist>(visitor);
     for (int minute = 0; minute < 3000; ++minute) {
         needsOf(sim, fed).food = 0.9f;

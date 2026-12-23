@@ -9,20 +9,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-# The sliders at their ends: what the game's sliders set the morphs to (ColonySim/BodyBuild.h).
-BODIES = {
-    "average": {},
-    "petite": {"Petite": 1.0, "Thin": 0.6},
-    "heavy": {"Heavy": 1.0},
-    "obese": {"Obese": 1.0},
-    "obese belly": {"Obese": 1.0, "FatBelly": 1.0, "FatHips": -0.6, "FatUpper": -0.3},
-    "obese hips": {"Obese": 1.0, "FatHips": 1.0, "FatBelly": -0.6, "FatUpper": -0.3},
-    "obese upper": {"Obese": 1.0, "FatUpper": 1.0, "FatHips": -0.6},
-    "muscular": {"Muscular": 1.0},
-    "massive": {"Massive": 1.0, "BigBoned": 0.5},
-    "massive arms": {"Massive": 1.0, "MuscleArms": 1.0, "MuscleTorso": 1.0, "MuscleLegs": -0.5},
-    "massive and obese": {"Massive": 0.85, "Obese": 0.75},
-}
+from mh_build_poses import BODIES, Fit, cover_bits, crotch_hidden, seen, tri_normals  # noqa: E402
 SKIP = ("Pubic", "Genital", "Face_", "No")
 
 
@@ -63,88 +50,23 @@ def fit(base_name, work, only=()):
     g.run(cfg, work, base_name)
 
 
-class Fit:
-    def __init__(self, path):
-        import numpy as np
-        self.d = np.load(path)
-        self.d = {k: self.d[k] for k in self.d.files}
-        self.meta = json.loads(self.d["meta"].tobytes().decode())
-        self.builds = next(b["config"]["builds"] for b in json.load(open(os.path.join(HERE, "creator.json"), encoding="utf-8"))["bases"]
-                           if os.path.basename(path).startswith(b["name"]))
-
-    def posed(self, tag, morphs, pose):
-        """The mesh's points with these morph weights in this pose, as the game draws them (the joints moved too)."""
-        import numpy as np
-        p = self.d[tag + "/base"].astype(np.float64)
-        weights = dict(morphs)
-        if tag != "body":
-            more = 0.8 * min(1.0, max(morphs.get("Obese", 0), morphs.get("Massive", 0)))   # clothBend in BodyBuild.h
-            weights.update({k: v * (1.0 + more) for k, v in self.meta["poses"][pose].items()})
-        for name, w in weights.items():
-            k = self.d.get(tag + "/key/" + name)
-            if k is not None and w:
-                p = p + k * w
-        m = self.d["pose/" + pose].copy()
-        arm = sum(self.builds[n][0] * w for n, w in morphs.items() if n in self.builds)
-        leg = sum(self.builds[n][1] * w for n, w in morphs.items() if n in self.builds)
-        bones, parents = self.meta["bones"], self.meta["parents"]
-        for first, move in (("upperarm_", arm), ("thigh_", leg)):
-            for side in "lr":
-                top = first + side
-                i = bones.index(top)
-                sign = 1.0 if self.d["heads"][i][0] > 0 else -1.0
-                carry = m[bones.index(parents[top])][:3, :3] @ np.array([sign * move, 0.0, 0.0])
-                for j, b in enumerate(bones):
-                    q = b
-                    while q and q != top:
-                        q = parents[q]
-                    if q:
-                        m[j][:3, 3] += carry
-        ids, w = self.d[tag + "/bones"], self.d[tag + "/weights"]
-        h = np.concatenate([p, np.ones((len(p), 1))], axis=1)
-        out = np.zeros_like(p)
-        for i in range(4):
-            out += np.einsum("nij,nj->ni", m[ids[:, i]][:, :3, :], h) * w[:, i, None]
-        return out
-
-
-def tri_normals(p, t):
+def load(path):
     import numpy as np
-    n = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-    a = np.linalg.norm(n, axis=1)
-    return n / np.maximum(a, 1e-12)[:, None], a * 0.5
-
-
-def crotch_hidden(garment, bits):
-    """Trousers also cut away the skin between the legs (MakeHumanCrotchCoverBit)."""
-    return (bits >> 31) & 1 if any(w in garment for w in ("Pants", "Jeans", "Trousers")) else bits * 0
-
-
-def cover_bits(folder, name, uv):
-    """The cover texture's bits at each body triangle's middle (what the game's skin material reads)."""
-    import bpy
-    import numpy as np
-    im = bpy.data.images.load(os.path.join(folder, name + "_garments", "cover.png"))
-    im.colorspace_settings.name = "Non-Color"
-    im.alpha_mode = "CHANNEL_PACKED"
-    w, h = im.size
-    px = np.empty(w * h * 4, dtype=np.float32)
-    im.pixels.foreach_get(px)
-    px = np.round(px.reshape(h, w, 4) * 255).astype(np.uint32)
-    c = uv.mean(axis=1)
-    p = px[np.clip((c[:, 1] * h).astype(int), 0, h - 1), np.clip((c[:, 0] * w).astype(int), 0, w - 1)]
-    return p[:, 0] | (p[:, 1] << 8) | (p[:, 2] << 16) | (p[:, 3] << 24)
+    d = np.load(path)
+    builds = next(b["config"]["builds"] for b in json.load(open(os.path.join(HERE, "creator.json"), encoding="utf-8"))["bases"]
+                  if os.path.basename(path).startswith(b["name"]))
+    return Fit({k: d[k] for k in d.files}, builds)
 
 
 def measure(path, report=None):
     """For every garment, body and pose: the area (cm2) of drawn skin that lies outside the cloth over it, and of hidden skin
-    with no cloth over it any more (a hole)."""
+    with no cloth over it any more (a hole); both only where they can be seen from outside."""
     import numpy as np
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
-    f = Fit(path)
+    f = load(path)
     folder, name = os.path.split(os.path.splitext(path)[0])
-    bits = cover_bits(folder, name, f.d["body/tri_uv"])
+    bits = cover_bits(os.path.join(folder, name + "_garments", "cover.png"), f.d["body/tri_uv"])
     tris = f.d["body/tris"].astype(np.int64)
     # Only skin that lies under the garment on the average body counts: a big belly resting on the trousers' thighs, or an
     # arm against a shirt's flank, is flesh against cloth, not skin through it.
@@ -168,6 +90,7 @@ def measure(path, report=None):
             p = f.posed("body", morphs, pose)
             n, area = tri_normals(p, tris)
             mid = p[tris].mean(axis=1)
+            flesh = BVHTree.FromPolygons(p.tolist(), tris.tolist(), all_triangles=True)
             for g in f.meta["garments"]:
                 gp = f.posed("g/" + g, morphs, pose)
                 gt = f.d["g/" + g + "/tris"].astype(np.int64)
@@ -183,13 +106,13 @@ def measure(path, report=None):
                     q, m = Vector(mid[i]), Vector(n[i])
                     if hid:
                         hit = tree.ray_cast(q - m * 0.035, m, 0.20)
-                        if hit[0] is None:
+                        if hit[0] is None and seen(q, m, (tree, flesh)):
                             hole += area[i]
                         continue
                     hit = tree.ray_cast(q - m * 0.0007, -m, 0.02)   # cloth just under drawn skin, facing the same way
                     if hit[0] is not None and float(np.dot(gn[hit[2]], n[i])) > 0.5:
                         above = tree.ray_cast(q + m * 0.0003, m, 0.02)
-                        if above[0] is None:     # (cloth over it as well: seen from outside it is covered)
+                        if above[0] is None and seen(q, m, (tree, flesh)):   # (cloth over it too: covered)
                             through += area[i]
                             deepest = max(deepest, hit[3])
                 rows[g, body_name, pose] = (through * 1e4, hole * 1e4, deepest * 1e3)

@@ -98,7 +98,7 @@
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
+      "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_build_poses.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
                  "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
                  "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",

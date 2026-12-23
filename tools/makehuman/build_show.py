@@ -33,6 +33,8 @@ extern "C" int build(int female, const float* v, float* morphs, const char** nam
 }
 """
 
+COATS = ("HoodedJacket", "UniformJacket", "CardiganLong", "WinterCoat", "VikingTunic", "TunicMycenaean", "TacticalVest")
+
 
 def rules():
     folder = tempfile.mkdtemp()
@@ -202,12 +204,27 @@ def person(fit, bits, lib, who, scene):
         hide |= crotch_hidden(w, bits).astype(bool)
         if w in fit.meta["cover"]:
             hide |= ((bits >> fit.meta["cover"][w]) & 1).astype(bool)
+    # Layers as the game draws them (docs/design/clothes-draw.md): shirts tucked into the trousers, coats puffed out over them.
+    from mh_build_poses import legwear
+    legs = [w for w in wear if w in fit.meta["cover"] and legwear(fit, w)]
+    waist = max([fit.d["g/" + w + "/base"][:, 2].max() for w in legs], default=-9.0)
     for tag in ["body"] + ["g/" + w for w in wear]:
         p = body if tag == "body" else posed(fit, tag, morphs, pose, m, build[6])
+        drawn = np.ones(len(fit.d[tag + "/tris"]), bool)
+        if tag[2:] in fit.meta["cover"] and tag[2:] not in legs and legs:
+            high = fit.d[tag + "/base"][:, 2]
+            if tag[2:].startswith(COATS):
+                t = fit.d[tag + "/tris"]
+                n = np.zeros_like(p)
+                for i in range(3):
+                    np.add.at(n, t[:, i], np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]]))
+                n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-12)
+                p = p + n * (0.006 + 0.015 * np.clip((1.16 - high) / 0.12, 0, 1))[:, None]
+            else:
+                drawn = high[fit.d[tag + "/tris"]].mean(axis=1) > waist - 0.03
         p = (p - [0, 0, low]) * s @ spin.T + [*who["at"], 0.012 if wear and tag else 0.0]
         tri, uv = fit.d[tag + "/tris"], fit.d[tag + "/tri_uv"]
-        if tag == "body":
-            tri, uv = tri[~hide], uv[~hide]
+        tri, uv = (tri[~hide], uv[~hide]) if tag == "body" else (tri[drawn], uv[drawn])
         me = bpy.data.meshes.new(tag)
         me.from_pydata(p.tolist(), [], tri.tolist())
         me.uv_layers.new().data.foreach_set("uv", uv.astype(np.float32).ravel())
@@ -231,7 +248,7 @@ def person(fit, bits, lib, who, scene):
 def main():
     import bpy
     from mathutils import Vector
-    from build_check import Fit, cover_bits
+    from build_check import cover_bits, load
     work, people, out = sys.argv[sys.argv.index("--") + 1:][:3]
     spec = json.load(open(people, encoding="utf-8"))
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -239,8 +256,8 @@ def main():
     for who in spec["people"]:
         base = "CreatorFemale" if who["sex"] == "f" else "CreatorMale"
         if base not in fits:
-            f = Fit(os.path.join(work, base + ".npz"))
-            fits[base] = f, cover_bits(work, base, f.d["body/tri_uv"])
+            f = load(os.path.join(work, base + ".npz"))
+            fits[base] = f, cover_bits(os.path.join(work, base + "_garments", "cover.png"), f.d["body/tri_uv"])
         person(*fits[base], lib, {**spec.get("all", {}), **who}, scene)
     fits.clear()
     for file, size, where, turn, rough in ((spec.get("floor"), 30, (0, 0, 0), (0, 0, 0), 0.8), (spec.get("wall"), 30, (0, spec.get("wall_y", 1.6), 0), (math.pi / 2, 0, 0), 0.9)):
