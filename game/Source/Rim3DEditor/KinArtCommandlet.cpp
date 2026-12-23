@@ -137,7 +137,7 @@ namespace
 			"float n = H.n(Rest * 3.0) * 0.6 + H.n(Rest * 9.0) * 0.4;\n"
 			"float3 coat = K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark) * lerp(0.55, 0.95, n);\n"
 			"if (kind < 1.0) c = coat;\n"
-			"else if (kind < 2.0) c = lerp(coat, (Skin * 1.5 + float3(0.03, 0.012, 0.01)) * lerp(0.75, 1.1, n), smoothstep(0.3, 0.7, What.y)) * lerp(1.0, 0.015, saturate(What.y - 1.0));\n"
+			"else if (kind < 2.0) c = lerp(coat, (Skin * 1.5 + float3(0.03, 0.012, 0.01)) * lerp(0.75, 1.1, n), smoothstep(0.3, 0.7, What.y)) * lerp(1.0, 0.015, pow(saturate(What.y - 1.0), 1.5));\n"
 			"else if (kind < 3.0) c = lerp(float3(0.075, 0.058, 0.046), float3(0.022, 0.018, 0.016), smoothstep(0.1, 0.8, What.y)) * lerp(0.7, 1.2, n);\n"
 			"else if (kind < 4.0) c = Vert * lerp(0.8, 1.05, n);\n"
 			"else c = float3(0.62, 0.60, 0.56);\n"

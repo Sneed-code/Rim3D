@@ -308,7 +308,7 @@ def assemble(body, kin, coat, name, share):
             v = (q - base) * 0.85
             return base + np.c_[v[:, 0], v[:, 1] * np.cos(turn) - v[:, 2] * np.sin(turn), v[:, 1] * np.sin(turn) + v[:, 2] * np.cos(turn)] - q
 
-        colour = np.c_[0.5 * np.ones(len(mine)), np.zeros(len(mine)), np.zeros(len(mine)), kin["ear_out"][mine] * np.clip(1.4 * kin["ear_v"][mine], 0, 1)]
+        colour = np.c_[0.5 * np.ones(len(mine)), np.zeros(len(mine)), np.zeros(len(mine)), kin["ear_out"][mine] * np.clip(0.8 * kin["ear_v"][mine], 0, 1)]
         out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 0.5 + 0.5, kin["ear_v"][mine]], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra={"KinEarsFlat": flat(ear[mine])}, cell=coarse)
         lines = kin["ear_lock"].astype(np.float64)
         pick = np.nonzero(lines[:, 0, 0] * side > 0)[0]

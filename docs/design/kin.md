@@ -13,10 +13,17 @@ A pawn, woman or man, with a layer on top. Body, age, weight, build, clothes, ge
 |---|---|
 | Head | A shape of the body mesh (`KinPantherHead`, `KinWolfHead`): the pawn's own head points moved onto a real leopard's or dog's head. Skeleton, eyes and jaw unchanged |
 | Face | The same 52 face units people use, worked out again for the animal head (`Kin<Kin>_<unit>`), so talking, blinking and every expression play |
+| Trunk and limbs | A shape per kin (`KinPantherBody`, `KinWolfBody`): deep chest, shoulders rising into the neck, wrists and ankles as strong as the paws. Clothes follow it and the neck (`mh_kin.add_worn` in the garments step) |
 | Hands, feet | Shapes (`KinHands`, `KinFeet`): thicker fingers with pads that still grip; broad paws. Claws are parts |
 | Coat | In the pawn's skin material (`KinMaterials.h`), short fur lying along the real coat's direction. Costs one test on everybody else |
 | Ears, teeth, tongue, claws, whiskers, tail, longer locks | One mesh per kin and body on the body's skeleton (`tools/kin/build_parts.py`). Every piece knows the spot of skin it grows on and takes that skin's weights and its move under every slider and face unit |
 | Skin | Nose, lips, eyelids, pads, ears' insides and bare skin take the kin's own skin colour (dark grey, black, brown, pinkish) |
+
+The ears are cupped shells with thickness, two folds of gristle inside and a dark canal going in (`ears.py`).
+
+**Motion:** the parts follow the body's own skeleton, so locks and tail jiggle and swing with the settings every pawn has; nothing is special to kin.
+
+**Outline:** the near mesh of the bodies (`mh_smooth.py`) rounds the head as it does every pawn's; longer hair at the cheeks, nape, elbows and calves breaks it up.
 
 Under clothes the locks are cut by the body's cover sheet, read at each lock's root. Gloves hide the claws, shoes the feet's, a closed
 helmet the head, a bulky suit all of it (`UpdateKinCover`).
@@ -42,7 +49,7 @@ points), the rest reads the finished mesh.
 ## Tools
 
 `shapes.py` (head, hands and feet on the body), `face.py` (face units), `parts.py` (ears, tail, locks), `coat.py` (masks) made the raw
-files; they are workshop scripts with paths of the cloud machine they ran on. `body.py` and `furrend.py` draw full hair pictures;
+files; they are workshop scripts with paths of the cloud machine they ran on. `clay.py` puts plain heads next to the real animal, front, three-quarter and side: look there before drawing fur. `body.py` and `furrend.py` draw full hair pictures;
 `gv.sh` and `gameview.py` draw the game's own cheaper fur without Unreal (same maths as `KinMaterials.h`: change both).
 
 ## Sources
