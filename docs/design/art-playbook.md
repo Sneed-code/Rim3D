@@ -134,6 +134,18 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
   alpha. One rule ages every piece, for no texture and no draw.
 - A sign's letters stand off the board on pins and have a lamp over them. Boards of figures: single flaps, one letter each.
 
+## 4e. A city to the horizon
+
+1. Never stand a plain box in for a far building, not even in a preview: people look at the edges of a picture.
+2. Photograph your own finished walls square on (colour, shade, roughness, glass, bumps) and let simple whole houses wear them. Near and far then match for
+   nothing, and one material serves thousands of buildings.
+3. A photograph is flat, so give the far house real balconies, loggias, parapets and roof things: from 100 m the outline is what one sees.
+4. One picture holds all finishes under each other; a number on the instance picks the row.
+5. Look at the photographed sheet as a picture first. It showed at once that one house in three had all its windows bricked up and that
+   panes sat behind the wall: faults of the near city nobody had noticed.
+6. Plants need a cause: a planter, a pipe that ends there, a crack, a plot nobody owns. Runs of weeds with bare stretches between look real, an even
+   sprinkle does not.
+
 ## 5. Placing by rules
 
 - A place is a rule, not a scene. The commons is found: a bend of the raised road near a night market with at least two
@@ -154,6 +166,9 @@ only adds.
 | Fruit and baskets on counters | 70 %, seen to 25 m | all, 40 m | all, 70 m | all, 110 m |
 | Bowls, pots, crates, potted plants | 25 %, 18 m | 60 %, 35 m | all, 60 m | all, 100 m |
 | Pipes, meters, air conditioners on walls | 60 %, 60 m | 85 %, 110 m | all, 200 m | all, 350 m |
+| Street trees and planters | all, to 110 or 150 m | all, 200 or 260 m | all, 350 or 450 m | all |
+| Creepers up walls | 40 %, 50 m | 70 %, 90 m | all, 160 m | all, 280 m |
+| Weeds, litter | none | half, 25 m | all, 45 m | all, 70 m |
 | Hanging vines | 35 %, 70 m | 65 %, 120 m | all, 220 m | all, 400 m |
 | String bulbs | none | half, 60 m | all, 120 m | all, 220 m |
 | Steam | none | 60 % | all | all, farther |
