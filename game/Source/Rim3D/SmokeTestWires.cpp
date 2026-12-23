@@ -199,8 +199,8 @@ void USmokeTestSubsystem::BuildWiresPhases()
 		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
 		const colony::CellPos A{State->Home.x + 4, State->Home.y + 12, 0};
 		const colony::CellPos C{A.x + 11, A.y, 0};
-		Sim->things().spawn("PowerPost", A);
-		Sim->things().spawn("PowerPost", C);
+		Sim->things().spawn("PowerPost", A, 1, colony::Rot4::East);
+		Sim->things().spawn("PowerPost", C, 1, colony::Rot4::East);
 		Sim->things().spawn("Copper", colony::CellPos{A.x + 2, A.y - 3, 0}, 30);
 		B->Submit(colony::WireCommand{colony::WireAction::Place, A, C, 0});
 		// Everybody works all day, building first.

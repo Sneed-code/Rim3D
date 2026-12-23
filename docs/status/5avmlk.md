@@ -15,3 +15,8 @@ torn live wires, mending, saves (section `wires`), smoke `wires`, Debug scene "P
 
 Look at: which way the wind leans the wires against the flags, the hands on the wire while stringing, climbing feet on the
 pole's steps, and the milliseconds `wireMs`.
+
+## When joined with the oil branch (`gcu6pv`)
+
+Its `Rules/PlasticRules.json` adds plastic to industrial buildings by itself. Poles must work long before the first refinery: put
+`PowerPost`, `UtilityPole` and `PowerPylon` in its "never" list.
