@@ -222,6 +222,10 @@ public:
     // The prisoner becomes the colony's slave (its side becomes the player's, it works within the slave limits). False if it is
     // no living prisoner.
     bool enslave(Entity prisoner, Entity warden);
+    // A person the colony bought (docs/design/slave-market.md) becomes its slave; `home` is the side it would go back to.
+    void takeSlave(Entity pawn, uint32_t home);
+    // The colony lets go of a prisoner or slave it sold: no bed, no work, no side of its own yet (the buyer gives it one).
+    void letFrom(Entity pawn);
     // Whether a warden may suppress this slave now: its suppression is under `suppressBelow`, its time has come, and it is up.
     bool suppressDue(Entity slave) const;
     // How much a warden's suppression raises this slave's suppression now.
@@ -260,6 +264,7 @@ private:
     void letGo(Entity pawn);
     // A pawn that is no longer held goes back to `side` and runs for the map edge.
     void runOff(Entity pawn, uint32_t side, const char* why);
+    void makeSlave(Entity pawn, uint32_t home);
     void stepSlaves(int64_t seconds);
     void emit(EventType type, Entity thing, Entity target, float amount, const char* message) const;
 

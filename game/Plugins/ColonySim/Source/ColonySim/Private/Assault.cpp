@@ -172,7 +172,7 @@ void Sim::addAssaultDefenders(const std::vector<Entity>& pawns) {
 
 const Visit* Sim::assaultSettlement() const {
     for (const Visit& v : trade_->state().visits) {
-        if (v.kind == VisitKind::Settlement) {
+        if (v.kind == VisitKind::Settlement && v.range > 0) {  // not its market (range 0, SlaveMarket.cpp)
             return &v;
         }
     }

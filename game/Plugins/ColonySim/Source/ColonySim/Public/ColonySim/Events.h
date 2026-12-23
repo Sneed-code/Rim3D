@@ -258,6 +258,8 @@ enum class EventType : uint8_t {
     BodyImpact,   // it struck something: `message` "wall" (`target` the building), "ground", "pawn" (`target`), "vehicle"
                   // or "beast" ran into it (`target` the driver or the beast); in a beast's jaws "jaws", "shake", "dropped"; "snap" a beast's jaws closing on
                   // air (`thing` the beast); `amount` metres a second (jaws, shake: the damage); (x, y, z) where
+    PersonTraded,    // `thing` was bought by the colony or sold by it (`message` "bought" or "sold") for `amount` silver; `squad` the visit
+                     // (docs/design/slave-market.md); none for `thing` when it was sold away from home
 };
 
 // What stopped a projectile (ProjectileHit).

@@ -23,6 +23,74 @@
   "tarp": false,
   "translucent": 0.3
  },
+ "BANNER": {
+  "base": false,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "BANNER",
+  "palette": null,
+  "rough": 0.9,
+  "sid": "hessian_230",
+  "spec": 0.4,
+  "strength": 0.9,
+  "tile": 0.35,
+  "tint": [
+   0.42,
+   0.03,
+   0.025
+  ]
+ },
+ "BELFRYGLASS": {
+  "core": [
+   1,
+   0.7,
+   0.38
+  ],
+  "dim": 0.3,
+  "edge": [
+   1,
+   0.5,
+   0.2
+  ],
+  "hot": 1.4,
+  "kind": "lamp_glass",
+  "name": "BELFRYGLASS",
+  "panel": false,
+  "ribs": 9,
+  "room": false
+ },
+ "BLANKET": {
+  "base": false,
+  "grime": 0.3,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "BLANKET",
+  "palette": null,
+  "rough": 0.95,
+  "sid": "hessian_230",
+  "spec": 0.4,
+  "strength": 0.8,
+  "tile": 0.5,
+  "tint": [
+   0.34,
+   0.3,
+   0.26
+  ]
+ },
+ "BOARDTEXT": {
+  "attr": null,
+  "colour": [
+   1,
+   0.5,
+   0.12
+  ],
+  "kind": "glow",
+  "name": "BOARDTEXT",
+  "palette": null,
+  "sampling": "NONE",
+  "strength": 3.2
+ },
  "BRICK": {
   "base": false,
   "grime": 0.7,
@@ -58,6 +126,25 @@
    0.63,
    0.43
   ]
+ },
+ "BULBGLASS": {
+  "core": [
+   1,
+   0.72,
+   0.38
+  ],
+  "dim": 1.6,
+  "edge": [
+   1,
+   0.36,
+   0.08
+  ],
+  "hot": 20.0,
+  "kind": "lamp_glass",
+  "name": "BULBGLASS",
+  "panel": false,
+  "ribs": 0.0,
+  "room": true
  },
  "CABLE": {
   "colour": [
@@ -103,19 +190,6 @@
   "rough": 0.25,
   "spec": 0.5,
   "trans": 0.0
- },
- "CLOCK": {
-  "attr": null,
-  "colour": [
-   1,
-   0.85,
-   0.6
-  ],
-  "kind": "glow",
-  "name": "CLOCK",
-  "palette": null,
-  "sampling": "NONE",
-  "strength": 1.6
  },
  "CLOTH": {
   "kind": "cloth",
@@ -258,6 +332,11 @@
   "rough": 0.5,
   "spec": 0.5,
   "trans": 0.0
+ },
+ "DIALGLASS": {
+  "kind": "dial_glass",
+  "name": "DIALGLASS",
+  "strength": 0.95
  },
  "EYE": {
   "colour": [
@@ -654,6 +733,25 @@
    0.6
   ]
  },
+ "LAMPGLASS": {
+  "core": [
+   1,
+   0.78,
+   0.5
+  ],
+  "dim": 0.8,
+  "edge": [
+   1,
+   0.5,
+   0.18
+  ],
+  "hot": 8.0,
+  "kind": "lamp_glass",
+  "name": "LAMPGLASS",
+  "panel": false,
+  "ribs": 150.79644737231007,
+  "room": false
+ },
  "LAMPGLOW": {
   "attr": null,
   "colour": [
@@ -666,6 +764,24 @@
   "palette": null,
   "sampling": "NONE",
   "strength": 90.0
+ },
+ "LAMPSHELL": {
+  "base": false,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.35,
+  "name": "LAMPSHELL",
+  "palette": null,
+  "rough": 0.5,
+  "sid": "rusty_painted_metal",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 0.8,
+  "tint": [
+   0.62,
+   0.64,
+   0.6
+  ]
  },
  "LANE": {
   "dark": 0.95,
@@ -713,15 +829,23 @@
   "strength": 1.35
  },
  "LANTERNGLASS": {
-  "colour": [
+  "core": [
    1,
-   0.45,
-   0.13
+   0.55,
+   0.2
   ],
-  "kind": "glow",
-  "palette": null,
-  "paper": 3,
-  "strength": 1.5
+  "dim": 0.32,
+  "edge": [
+   1,
+   0.3,
+   0.055
+  ],
+  "hot": 3.2,
+  "kind": "lamp_glass",
+  "name": "LANTERNGLASS",
+  "panel": false,
+  "ribs": 0.0,
+  "room": false
  },
  "LEAF": {
   "canopy": false,
@@ -738,13 +862,13 @@
   "kind": "lit_window",
   "kit_pane": true,
   "name": "LITPANE",
-  "strength": 3.6
+  "strength": 1.1
  },
  "LITWIN": {
   "kind": "lit_window",
   "kit_pane": false,
   "name": "LITWIN",
-  "strength": 3.6
+  "strength": 1.1
  },
  "LOUVRE": {
   "base": false,
@@ -804,16 +928,37 @@
    0.45
   ]
  },
- "PANELGLASS": {
+ "PANE": {
   "colour": [
-   1,
-   0.42,
-   0.11
+   0.025,
+   0.03,
+   0.034
   ],
-  "kind": "glow",
-  "palette": null,
-  "paper": 2,
-  "strength": 1.2
+  "kind": "simple",
+  "metal": 0.0,
+  "name": "PANE",
+  "rough": 0.06,
+  "spec": 0.8,
+  "trans": 0.0
+ },
+ "PANELGLASS": {
+  "core": [
+   1,
+   0.5,
+   0.16
+  ],
+  "dim": 0.3,
+  "edge": [
+   1,
+   0.27,
+   0.045
+  ],
+  "hot": 2.6,
+  "kind": "lamp_glass",
+  "name": "PANELGLASS",
+  "panel": true,
+  "ribs": 0.0,
+  "room": false
  },
  "PAVING": {
   "dark": 0.75,
@@ -957,6 +1102,24 @@
    0.62,
    0.55,
    0.5
+  ]
+ },
+ "SHADE": {
+  "base": false,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.3,
+  "name": "SHADE",
+  "palette": null,
+  "rough": 0.5,
+  "sid": "rusty_painted_metal",
+  "spec": 0.4,
+  "strength": 0.5,
+  "tile": 0.5,
+  "tint": [
+   0.32,
+   0.4,
+   0.36
   ]
  },
  "SHEET": {
@@ -1345,6 +1508,19 @@
   "palette": null,
   "sampling": "NONE",
   "strength": 2.2
+ },
+ "TUBEGLASS": {
+  "attr": null,
+  "colour": [
+   0.95,
+   0.9,
+   0.72
+  ],
+  "kind": "glow",
+  "name": "TUBEGLASS",
+  "palette": null,
+  "sampling": "NONE",
+  "strength": 14.0
  },
  "WATER": {
   "colour": [

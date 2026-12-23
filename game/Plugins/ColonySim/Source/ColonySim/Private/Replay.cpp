@@ -167,6 +167,16 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["faction"] = assault->faction;
         return j;
     }
+    if (const auto* person = std::get_if<TradePersonCommand>(&logged.command)) {
+        j["visit"] = person->visit;
+        j["negotiator"] = entt::to_integral(person->negotiator);
+        j["pawn"] = entt::to_integral(person->pawn);
+        j["buy"] = person->buy;
+        if (person->map >= 0) {
+            j["map"] = person->map;
+        }
+        return j;
+    }
     if (const auto* ally = std::get_if<AllyCommand>(&logged.command)) {
         j["map"] = ally->map;
         j["action"] = ally->action;
@@ -918,6 +928,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CommanderCommand> ||
                                           std::is_same_v<Type, AssaultCommand> ||
                                           std::is_same_v<Type, AllyCommand> ||
+                                          std::is_same_v<Type, TradePersonCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2154,6 +2165,18 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
         }
         out.command = std::move(c);
+    } else if (type == "TradePerson") {
+        TradePersonCommand c;
+        uint32_t negotiator = entt::to_integral(kNoEntity);
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "visit", c.visit, where) || !r.integer(j, "negotiator", negotiator, where) ||
+            !r.integer(j, "pawn", pawn, where) || !r.flag(j, "buy", c.buy, where) ||
+            (j.contains("map") && !r.integer(j, "map", c.map, where))) {
+            return false;
+        }
+        c.negotiator = static_cast<Entity>(negotiator);
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = c;
     } else if (type == "AdjustGoodwill") {
         AdjustGoodwillCommand c;
         if (!r.text(j, "faction", c.faction, where) || !r.number(j, "delta", c.delta, where)) {

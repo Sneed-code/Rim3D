@@ -46,5 +46,13 @@
     "buys": ["MeleeWeapons", "Neolithic", "PredatorAnimals", "Apparel"], "sells": ["MeleeWeapons", "Neolithic", "PredatorAnimals", "Apparel"], "noPackAnimals": true,
     "unverified": ["silver", "stock", "buys", "sells"],
     "notes": "Tribal melee weapons, neolithic ranged weapons, predatory animals, tribal clothing; no pack animals."
+  },
+  {
+    "defName": "SlaveMarket", "source": "ours", "label": "slave market dealer",
+    "silver": [3000, 5000],
+    "stock": [ { "thing": "MedicineIndustrial", "count": [5, 15] }, { "thing": "Apparel_TShirt", "count": [4, 8] }, { "thing": "Apparel_Pants", "count": [4, 8] } ],
+    "buys": ["Prisoners", "Medicine", "Apparel"], "sells": ["Prisoners", "Medicine", "Apparel"],
+    "ours": ["silver", "stock", "buys", "sells"],
+    "notes": "The dealer of Thalassa's slave market (docs/design/slave-market.md)."
   }
 ]

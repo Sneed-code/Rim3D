@@ -750,6 +750,14 @@ struct StockView {
 
 // Visitors, a trade caravan or an orbital trader on the map (docs/design/trade.md). `kind` is a VisitKind (0 visitors, 1 caravan,
 // 2 orbital), `phase` a VisitPhase (0 staying, 1 leaving). The trader's `stock` is what the colony may buy; send a TradeCommand to trade.
+// A person who can change hands with a trader (docs/design/slave-market.md): its market value (the price is this times the same
+// factors as goods), and whether it is the colony's to sell or the trader's.
+struct PersonForSaleView {
+    Entity pawn = kNoEntity;
+    float value = 0.0f;
+    bool ours = false;
+};
+
 struct VisitView {
     uint32_t id = 0;
     uint8_t kind = 0;
@@ -762,6 +770,8 @@ struct VisitView {
     int members = 0;
     CellPos spot;               // where they gather and where goods are put down
     std::vector<StockView> stock;
+    bool buysPeople = false;    // the trader takes prisoners and slaves
+    std::vector<PersonForSaleView> people;
 };
 
 // A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending) and `progress` runs 0 to

@@ -220,7 +220,7 @@ bool Sim::devTravel(int tile, std::string& error) {
         spot = CellPos{dev_.homeX, dev_.homeY, 0};
     } else if (!home) {
         for (const Visit& visit : to->trade_->state().visits) {
-            if (visit.kind == VisitKind::Settlement) {
+            if (visit.kind == VisitKind::Settlement && visit.range > 0) {
                 spot = visit.spot;
             }
         }

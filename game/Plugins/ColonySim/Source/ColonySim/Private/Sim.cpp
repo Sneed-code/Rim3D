@@ -797,6 +797,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
         trade_->setCrowdPlaces(std::move(places));
+        trade_->setMarketSpots(city_->market);
     }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
@@ -909,6 +910,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     trade_->setLanding(landing_.get());
     landing_->setOnLanded([this](const Shuttle& shuttle) { trade_->shuttleLanded(shuttle); });
     prisoners_->setTrade(trade_.get());
+    trade_->setPrisoners(prisoners_.get());
     jobs_->setPrisoners(prisoners_.get());
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
@@ -2913,6 +2915,14 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (there == nullptr) {
             commandFailed(id, "no caravan has been to that tile");
         } else if (!there->trade_->trade(tradeCommand->visit, tradeCommand->negotiator, tradeCommand->buy, tradeCommand->sell, why)) {
+            commandFailed(id, why);
+        }
+    } else if (const auto* person = std::get_if<TradePersonCommand>(&command)) {
+        std::string why;
+        Sim* there = person->map < 0 ? this : otherMap(person->map);
+        if (there == nullptr) {
+            commandFailed(id, "no caravan has been to that tile");
+        } else if (!there->trade_->tradePerson(person->visit, person->negotiator, person->pawn, person->buy, why)) {
             commandFailed(id, why);
         }
     } else if (const auto* giftCommand = std::get_if<GiftCommand>(&command)) {
@@ -5717,6 +5727,17 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spot = visit.spot;
         for (const TradeLine& line : visit.stock) {
             view.stock.push_back(StockView{line.thing, line.count});
+        }
+        view.buysPeople = trade_->dealsInPeople(visit, true);
+        for (const Entity pawn : trade_->peopleForSale(visit)) {
+            view.people.push_back(PersonForSaleView{pawn, trade_->personValue(pawn), false});
+        }
+        if (view.buysPeople && visit.phase == VisitPhase::Staying) {
+            for (const auto [pawn, thing] : things_->registry().view<const Thing>().each()) {
+                if (thing.category == ThingCategory::Pawn && things_->spawned(pawn) && (prisoners_->isPrisoner(pawn) || prisoners_->isSlave(pawn))) {
+                    view.people.push_back(PersonForSaleView{pawn, trade_->personValue(pawn), true});
+                }
+            }
         }
         out.visits.push_back(std::move(view));
     }

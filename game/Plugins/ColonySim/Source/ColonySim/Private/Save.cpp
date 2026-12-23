@@ -1657,6 +1657,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 template <typename Type>
 inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
+                                            std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
                                             std::is_same_v<Type, InventoryCommand> ||
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
@@ -1830,6 +1831,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("hasDir", c.hasDir);
         ar.value("dirX", c.dirX);
         ar.value("dirY", c.dirY);
+    } else if constexpr (std::is_same_v<Type, TradePersonCommand>) {
+        ar.value("visit", c.visit);
+        ar.value("negotiator", c.negotiator);
+        ar.value("pawn", c.pawn);
+        ar.value("buy", c.buy);
+        ar.value("map", c.map);
     } else {
         static_assert(std::is_same_v<Type, GiftCommand>, "save every trade command here");
         auto* gift = &c;
@@ -5181,7 +5188,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "visitor", e, &SaveEntity::visitor, [&](Visitor& v) {
             ar.value("visit", v.visit);
             ar.value("role", v.role);
-            ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Guard), "the save file has a bad visitor role");
+            ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Slave), "the save file has a bad visitor role");
         });
     });
     if (Ar::kReading || !d.towns.empty()) {

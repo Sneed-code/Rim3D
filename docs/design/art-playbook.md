@@ -45,7 +45,7 @@ General rules:
 - **Nothing ends in a clean edge.** Broken frames, hanging plants, pipes, cables or a lip.
 - **Three sizes of detail** on every piece: the silhouette, the parts (ribs, beams, mouldings, straps), the surface.
 - **Convex outlines for armour and casings.** Take the body's points at each height, use the farthest point in every
-  direction, add 2 to 4 cm. No muscles, no holes, always fits (`guards.py`).
+  direction, add 2 to 4 cm. No muscles, no holes, always fits.
 - **Bevel every hard edge** 1 to 3 cm. Light catches it; without it a piece looks like cardboard.
 - Bend, lean and vary by seed: no two neighbours the same yaw, height or colour.
 
@@ -120,6 +120,20 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 - Keep the houses between square and towers under about 8 degrees above the eye, or they hide the sweeping feet.
 - Housing between square and towers must be grey and pale. Brick-red plaster scans turn it into a dark wall.
 
+## 4d. Windows, lamps, clocks and other small lit things
+
+- Most windows are dark: about one in five softly lit at night, none by day (sneed 2026-12-23). An unlit window still shows its room, as plain
+  surfaces under the street's light behind a dusty pane.
+- A lit window is never a glowing square. Draw a room behind the glass by view angle (lamp, wall, curtain, blind, a cupboard), moulded frame, bars with
+  bevelled sides, sill with a drip edge. Three kinds of small window picked by bay and storey are enough to break up a wall.
+- A lamp needs glass with a bright core and a dimmer edge, ribs, a guard, a cap and something it hangs on. The glow comes from the core.
+- Turned and swept profiles (`detail.turned`, `detail.sweep`) give round edges for few triangles; a lamp post is 3,400, a window 700 to 1,800.
+- Build each detail level anew from the same code with fewer steps (`detail.LOD`) instead of thinning the fine one: frames stay straight and
+  the count far off is the same as for the old flat piece.
+- Age by shape: `detail.wear()` finds sills, slabs and thin edges when a piece is built and stores runoff and rubbed edges in the vertex colours'
+  alpha. One rule ages every piece, for no texture and no draw.
+- A sign's letters stand off the board on pins and have a lamp over them. Boards of figures: single flaps, one letter each.
+
 ## 5. Placing by rules
 
 - A place is a rule, not a scene. The commons is found: a bend of the raised road near a night market with at least two
@@ -162,6 +176,14 @@ more than all the towers. `cost.py` works out triangles, pieces and draws per se
 - [ ] Pieces have: real size, bevels, a name, a measured collision shape, detail levels, a line in the piece list
 - [ ] What is not proven in the game is said plainly
 
+## 7b. A place with a purpose (how the slave market was made, about two hours)
+
+1. The game's rule first (who stands where, what the player does there), then the plan in metres on paper, then the pieces.
+2. Reuse the city's fronts, rails, lots and plants for everything round it; model only what makes the place itself (here gate, cell, stage, roof, board, booth, bench).
+3. One street-side plot found by a rule before anything is packed (`Packer::claim`); keep its gate clear of street clutter.
+4. Mark the scene's people by job (`captive`, `dealer`, `warden`), so the game puts real pawns on the same spots.
+5. An arch or a doorway: write its solid shape by hand (`m.hulls`), measuring closes it.
+
 ## 8. From a preview piece to a game piece
 
 All scripts are in `tools/citygen/district/`; its README has the commands.
@@ -181,8 +203,8 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).
 
-People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `guards.py` wraps body, helmet and gun
-models; shells are the farthest point of the body in each direction at each height plus 2 to 4 cm, with straps and seams.
+People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `concord_guards.py` poses the finished armour of
+`tools/imperial` (janissary job). When only one corner of a picture changed, render it with `--border` and put it in with `paste.py`: 7 minutes instead of 25.
 
 ## 9. Machine notes
 

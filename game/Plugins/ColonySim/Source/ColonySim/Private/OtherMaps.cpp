@@ -229,6 +229,21 @@ void Sim::stepOtherMaps() {
             if (e.type == EventType::CaravanDeparted) {
                 departed.push_back(e.count);
             }
+            if (e.type == EventType::PersonTraded && e.message == "sold") {
+                // The colony at home hears of it, and keeps no place for one of its own who was sold.
+                entt::registry& home = things_->registry();
+                for (const Entity kept : otherMapsAway(home)) {
+                    const AwayPawn& away = home.get<AwayPawn>(kept);
+                    if (away.tile == m.tile && away.there == e.thing) {
+                        home.destroy(kept);
+                    }
+                }
+                Event heard;
+                heard.type = EventType::PersonTraded;
+                heard.message = e.message;
+                heard.amount = e.amount;
+                events_.push_back(std::move(heard));
+            }
         }
         relaySiteEvents(*m.sim);
         for (const int id : departed) {
@@ -326,7 +341,7 @@ void Sim::writeOtherMaps(std::vector<OtherMapView>& out) const {
         }
         v.caravans = static_cast<int>(m.sim->caravans().caravans().size());
         for (const Visit& visit : m.sim->trade().state().visits) {
-            if (visit.kind == VisitKind::Settlement) {
+            if (visit.kind == VisitKind::Settlement && visit.range > 0) {
                 v.faction = visit.faction;
                 v.visit = visit.id;
                 v.residents = static_cast<int>(visit.members.size());

@@ -19,13 +19,14 @@ import bpy
 import bmesh  # only there once bpy is loaded
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import detail  # noqa: E402
 import kit  # noqa: E402
 import materials  # noqa: E402
 
 LEVELS = (1.0, .45, .18, .06)          # share of the triangles
 CAPS = (None, 20000, 5000, 800)         # and never more triangles than this; six times that for what is over 60 m
 SCREEN = (1.0, .45, .18, .06)          # used from this share of the screen's height, as in the plant library
-SOFT = {"LEAF", "CANOPY", "TOWERLEAF", "CLOTH", "TARP", "AWNING", "STEAM", "MISTBANK", "FLAME", "CABLE", "ROPE", "TASSEL", "GLOW", "TRAILWHITE",
+SOFT = {"LEAF", "CANOPY", "TOWERLEAF", "CLOTH", "TARP", "AWNING", "STEAM", "MISTBANK", "FLAME", "CABLE", "ROPE", "TASSEL", "GLOW", "BULBGLASS", "TUBEGLASS", "TRAILWHITE",
         "TRAILRED", "TRAILBLUE", "GOODS", "FISH", "ICE"}
 SEE_THROUGH = {"LEAF", "CANOPY", "STEAM", "MISTBANK", "FLAME", "NOISEGLASS"}
 WALK_UNDER = 2.6                        # metres; what hangs higher never gets in anybody's way
@@ -172,7 +173,7 @@ def material_table():
     """Every call that makes a material in materials.py, by slot name, as plain numbers."""
     table = {}
     kinds = ["scan_mat", "stained_concrete", "glow", "simple", "cloth", "ground", "plaster", "lit_window", "leaf", "tower_glass", "tower_shell", "fish", "steam",
-             "armour", "light_panel", "mist_bank", "flame"]
+             "armour", "light_panel", "mist_bank", "flame", "lamp_glass", "dial_glass"]
     for kind in kinds:
         real = getattr(materials, kind)
 
@@ -186,8 +187,6 @@ def material_table():
     materials.build_all(1.0, .6)
     # The few made node by node, in the same words.
     table["LANTERN"] = {"kind": "glow", "colour": [1, .3, .07], "palette": materials.LANTERNS, "paper": 1, "strength": 1.35}
-    table["PANELGLASS"] = {"kind": "glow", "colour": [1, .42, .11], "palette": None, "paper": 2, "strength": 1.2}   # lamp_glass, flat
-    table["LANTERNGLASS"] = {"kind": "glow", "colour": [1, .45, .13], "palette": None, "paper": 3, "strength": 1.5}  # lamp_glass, round
     table["SIGNGLOW"] = {"kind": "glow", "colour": [1, .5, .2], "palette": materials.SIGNS, "strength": .95}
     table["GOODS"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .55, "metal": 0.0}  # the colour is in the model
     table["ICE"] = {"kind": "simple", "colour": [.6, .66, .7], "rough": .14, "metal": 0.0}
@@ -225,13 +224,20 @@ def main():
     rows = {}
     for name in names[part::parts]:
         made = pieces[name]
-        ob = (made() if callable(made) else made).build(name)
+        shape = made() if callable(made) else made
+        ob = shape.build(name)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.update()
         ob.data.calc_loop_triangles()
         tris = []
         for i in range(len(LEVELS)):
-            low = level(ob, i)
+            if name in kit.LEVELLED and i:  # these know how to leave things out themselves
+                detail.LOD = i
+                low = pieces[name]().build(name)
+                detail.LOD = 0
+                bpy.context.scene.collection.objects.link(low)
+            else:
+                low = level(ob, i)
             low.data.calc_loop_triangles()
             tris.append(len(low.data.loop_triangles))
             export(low, os.path.join(a.out, "%s_LOD%d.glb" % (name, i)))
@@ -239,7 +245,7 @@ def main():
         mats = [m.name for m in ob.data.materials]
         b = box([tuple(v.co) for v in ob.data.vertices])
         rows[name] = {"box": [round(c, 2) for c in b], "tris": tris, "slots": mats, "nanite": not any(m.split("@")[0] in SEE_THROUGH for m in mats) and tris[0] > 300,
-                      "solid": solids(ob.data)}
+                      "solid": shape.hulls if hasattr(shape, "hulls") else solids(ob.data)}
         bpy.data.objects.remove(ob)
         for m in list(bpy.data.meshes):
             bpy.data.meshes.remove(m)

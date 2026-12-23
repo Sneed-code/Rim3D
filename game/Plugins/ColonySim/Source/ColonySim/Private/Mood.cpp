@@ -536,6 +536,16 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
             }
             continue;
         }
+        if (event.type == EventType::PersonTraded) {
+            if (event.message == "sold") {  // everyone hears of it; only the cold-hearted shrug
+                for (const Entity other : pawns) {
+                    if (other != event.thing && moodIsColonist(reg, other) && !hasTrait(other, "Psychopath")) {
+                        addMemory(reg.get<Mood>(other), "KnowSlaveSold", now);
+                    }
+                }
+            }
+            continue;
+        }
         if (event.type == EventType::OrganHarvested) {
             // The victim, if one of ours, is scarred by it; everyone else hears. A bloodthirsty colonist enjoys it.
             const bool ours = event.message == "colonist";

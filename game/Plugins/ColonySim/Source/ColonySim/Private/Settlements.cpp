@@ -146,7 +146,11 @@ bool Sim::buildSettlement(std::string& error) {
     }
     if (city_) {  // the town stands already; only its people come, to the crowd places round the square
         uint32_t stay = 0;
-        return trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
+        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error)) {
+            return false;
+        }
+        uint32_t market = 0;
+        return !city_->hasMarket || trade_->startSlaveMarket(home.faction, market, error);
     }
     // One of the world's towns (towns step 4, docs/design/town-ai.md): its layout, on the most open ground.
     if (const std::string layoutName = townLayoutOf(world_->tile(tile).settlement); !layoutName.empty()) {

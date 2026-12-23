@@ -1230,10 +1230,27 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::CancelSkipCommand>(Command) || std::holds_alternative<colony::SetDayLengthCommand>(Command) ||
 		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
-		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
+		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::TradePersonCommand>(Command) ||
+		std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
+	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
+	if (ViewedTile >= 0 && ViewedSim() != Sim.get())
+	{
+		if (colony::TradeCommand* Deal = std::get_if<colony::TradeCommand>(&Command); Deal && Deal->map < 0)
+		{
+			Deal->map = ViewedTile;
+		}
+		if (colony::GiftCommand* Present = std::get_if<colony::GiftCommand>(&Command); Present && Present->map < 0)
+		{
+			Present->map = ViewedTile;
+		}
+		if (colony::TradePersonCommand* Person = std::get_if<colony::TradePersonCommand>(&Command); Person && Person->map < 0)
+		{
+			Person->map = ViewedTile;
+		}
+	}
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
 		Air && Air->action == colony::AircraftAction::Travel)

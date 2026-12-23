@@ -35,7 +35,7 @@ VIEWS = {
 MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
     "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.33, .45, .86), gamma=2.5, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
-    "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
+    "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=0, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
 
@@ -54,6 +54,21 @@ def commons_view(d, name, eye, at):
     def world(p):
         x, y = p[0], c["inner"] * p[1]
         return c["x"] + x * math.cos(a) - y * math.sin(a), c["y"] + x * math.sin(a) + y * math.cos(a), p[2]
+    return world(eye), world(at)
+
+
+# The same in the slave market's own metres: right from its front left corner, in from the street, up.
+YARD_VIEWS = {
+    "slave_gate": ((9.5, -7.6, 1.62), (18.5, 6, 5.0), 72, "dusk"),
+    "slave_market": ((15.6, 6.4, 1.62), (17.6, 23, 4.4), 78, "dusk"),
+    "slave_cells": ((20.5, 17.0, 1.62), (6.0, 9.0, 2.6), 70, "dusk"),
+}
+
+
+def yard_view(d, eye, at):
+    q = d["slaveMarket"]
+    a = math.radians(q["yaw"])
+    world = lambda p: (q["x"] + p[0] * math.cos(a) - p[1] * math.sin(a), q["y"] + p[0] * math.sin(a) + p[1] * math.cos(a), p[2])
     return world(eye), world(at)
 
 
@@ -300,7 +315,7 @@ def people_rows(d, lib, eye):
     """Turns "somebody browses here" into one of the posed bodies for that action."""
     names = sorted(n for n in lib.where if n.startswith("P_"))
     alias = {"browse": ["browse", "stand"], "vendor": ["vendor", "stand"], "cook": ["cook", "vendor"], "lean": ["lean", "stand"], "chat": ["chat", "stand"], "stand": ["stand"],
-             "walk": ["walk"], "sit": ["sit"]}
+             "walk": ["walk"], "sit": ["sit"], "captive": ["stand"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
     out = {}
     for x, y, z, yaw, action, seed in d.get("people", []):
         if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
@@ -398,7 +413,10 @@ def main():
     eye, at, fov, mood = view
     vec = lambda s: tuple(float(v) for v in s.split(","))
     frame = (lambda *p: p) if a.world else local
-    if a.view in COMMONS_VIEWS:
+    if a.view in YARD_VIEWS:
+        eye, at, fov, mood = YARD_VIEWS[a.view]
+        eye, at = yard_view(d, vec(a.eye) if a.eye else eye, vec(a.at) if a.at else at)
+    elif a.view in COMMONS_VIEWS:
         eye, at, fov, mood = COMMONS_VIEWS[a.view]
         eye, at = commons_view(d, a.view, vec(a.eye) if a.eye else eye, vec(a.at) if a.at else at)
     else:

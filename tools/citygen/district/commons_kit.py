@@ -2,21 +2,12 @@
 import math
 import random
 
+import detail
+from detail import bevel_box
 from kit import Mesh
 from landmarks import lathe
 
 TAU = 2 * math.pi
-
-
-def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
-    """A box with its vertical and top edges broken, so light catches them."""
-    p = lambda o, z: [(x0 + o, y0, z), (x1 - o, y0, z), (x1, y0 + o, z), (x1, y1 - o, z), (x1 - o, y1, z), (x0 + o, y1, z), (x0, y1 - o, z), (x0, y0 + o, z)]
-    lo, hi = p(b, z0), p(b, z1 - b)
-    q = [(x + (b if x < (x0 + x1) / 2 else -b), y + (b if y < (y0 + y1) / 2 else -b), z1) for x, y, _ in hi]
-    for a, c in ((lo, hi), (hi, q)):
-        for k in range(8):
-            m.face([a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k]], mat)
-    m.face(q, mat)
 
 
 def lantern_post():
@@ -44,12 +35,25 @@ def lantern_post():
             p, q = at(x0, y0, 0), at(x1, y1, 0)
             m.box(min(p[0], q[0]), max(p[0], q[0]), min(p[1], q[1]), max(p[1], q[1]), z0, z1, mat)
         if turn in (0, 3):  # lit: seeded glass in a thin brass frame with a screw at each corner
-            m.face([at(-.092, -.124, .612), at(.092, -.124, .612), at(.092, -.124, .848), at(-.092, -.124, .848)], "PANELGLASS")
-            for x0, x1, z0, z1 in ((-.104, -.09, .6, .86), (.09, .104, .6, .86), (-.09, .09, .6, .614), (-.09, .09, .846, .86)):
-                put(x0, x1, -.136, -.12, z0, z1, "RAILBRASS")
-            for x in (-.097, .097):
-                for z in (.607, .853):
-                    m.ball(*at(x, -.137, z), .005, .005, .005, "IRON", 6, 4)
+            # Seeded glass, bellied outwards, in a rounded brass frame; two guard bars with a boss where they cross it.
+            part = Mesh()
+            pts = detail.outline(-.1, .1, .605, .855, .035, 0, 4)
+            detail.sweep(part, pts, [(-.004, 0), (-.004, .01), (.002, .016), (.01, .016), (.016, .006)], -.121, "RAILBRASS")
+            inner = detail.inset(pts, .013)
+            rings = [[(x * q, z_ * q) for x, z_ in [(x, z - .73) for x, z in inner]] for q in (1, .8, .5, .2)]
+            for (ra, oa), (rb, ob_) in zip(zip(rings, (0, .012, .02, .023)), list(zip(rings, (0, .012, .02, .023)))[1:]):
+                for i in range(len(ra)):
+                    j = (i + 1) % len(ra)
+                    q = [(ra[i], oa), (ra[j], oa), (rb[j], ob_), (rb[i], ob_)]
+                    part.face([(p[0], -.123 - o, p[1] + .73) for p, o in q], "PANELGLASS", uv=[(p[0] / .2 + .5, p[1] / .25 + .5) for p, _ in q])
+            part.face([(p[0], -.146, p[1] + .73) for p in rings[-1]], "PANELGLASS",
+                      uv=[(p[0] / .2 + .5, p[1] / .25 + .5) for p in rings[-1]])
+            for z in (.685, .775):
+                part.tube([(-.108, -.124, z), (-.09, -.143, z), (-.04, -.156, z), (.04, -.156, z), (.09, -.143, z), (.108, -.124, z)], .0045, "RAILBRASS", 6)
+            for x in (-.094, .094):
+                for z in (.61, .85):
+                    part.ball(x, -.13, z, .006, .005, .006, "IRON", 7, 4)
+            m.add(part, at)
         else:  # a steel hatch with a pull and rivets
             put(-.098, .098, -.13, -.118, .608, .852, "IRON")
             m.tube([at(-.03, -.13, .74), at(-.03, -.148, .74), at(.03, -.148, .74), at(.03, -.13, .74)], .005, "IRON", 5)
@@ -182,8 +186,11 @@ def deck_lantern():
     m = Mesh()
     m.bar((0, 0, 0), (0, 0, -.62), .025, "RUST")
     m.box(-.3, .3, -.05, .05, -.03, .04, "RUST")
-    lathe(m, 0, 0, -.8, [(.34, 0), (.36, .03), (.2, .16), (.07, .2)], "RUST", 16)
-    lathe(m, 0, 0, -1.3, [(.02, 0), (.17, .02), (.2, .1), (.2, .42), (.17, .5)], "LAMPGLOW", 14)
+    lathe(m, 0, 0, -.8, [(.34, 0), (.36, .012), (.355, .035), (.29, .09), (.2, .145), (.12, .18), (.07, .2)], "RUST", 24)
+    detail.turned(m, 0, 0, -1.32, [(0, 0), (.1, .008), (.165, .04), (.195, .1), (.205, .18), (.198, .25), (.206, .3), (.198, .35), (.206, .4), (.198, .45), (.18, .52)], "LAMPGLASS", 22)
+    detail.ring(m, 0, 0, -.8, .35, .014, "RUST", 28)
+    for k in range(5):  # cooling ribs on the cap
+        detail.turned(m, 0, 0, -.6 + .028 * k, [(.07, 0), (.1, .004), (.1, .01), (.07, .014)], "RUST", 14)
     for k in range(10):
         g = TAU * k / 10
         c, s = math.cos(g), math.sin(g)
@@ -195,8 +202,7 @@ def deck_lantern():
 
 def string_bulb():
     m = Mesh()
-    m.tube([(0, 0, 0), (0, 0, -.06)], .014, "DARK", 6)
-    m.ball(0, 0, -.095, .032, .032, .042, "GLOW", 8, 6)
+    detail.bulb(m, 0, 0, -.045, .032, .088, 10, cap="DARK")
     return m
 
 

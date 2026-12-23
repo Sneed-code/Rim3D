@@ -17,7 +17,9 @@ namespace {
 // is at the limit. New commands go here.
 template <typename Type>
 const char* bridgeLateCommandName() {
-    if constexpr (std::is_same_v<Type, ScannerCommand>) {
+    if constexpr (std::is_same_v<Type, TradePersonCommand>) {
+        return "TradePerson";
+    } else if constexpr (std::is_same_v<Type, ScannerCommand>) {
         return "Scanner";
     } else if constexpr (std::is_same_v<Type, InventoryCommand>) {
         return "Inventory";
@@ -589,6 +591,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ShuttleLanded: return "ShuttleLanded";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
+        case EventType::PersonTraded: return "PersonTraded";
         case EventType::BurrowEmerged: return "BurrowEmerged";
         case EventType::MissileLaunched: return "MissileLaunched";
         case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";

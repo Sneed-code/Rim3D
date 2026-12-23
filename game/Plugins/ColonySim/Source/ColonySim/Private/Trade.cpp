@@ -196,6 +196,7 @@ TradeSystem::TradeSystem(Things& things, Map& map, CombatSystem& combat, Fighter
       rng_(rng),
       seed_(seed) {
     rules_ = TradeRules::read(defs_);
+    marketRules_ = SlaveMarketRules::read(defs_);
 }
 
 int64_t TradeSystem::now() const {
@@ -679,6 +680,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
             !pickKinds(*factionDef, "traderGuardKinds", VisitorRole::Guard, guards, bring, error)) {
             return false;
         }
+        bringPeople(visit.traderKind, bring);
     } else {
         const int count = rules_.visitorCountMin + static_cast<int>(rng_.below(static_cast<uint32_t>(rules_.visitorCountMax - rules_.visitorCountMin + 1)));
         if (!pickKinds(*factionDef, "visitorKinds", VisitorRole::Visitor, count, bring, error)) {
@@ -822,6 +824,19 @@ void TradeSystem::spawnGroup(Visit& visit, const std::vector<std::pair<std::stri
     }
 }
 
+void TradeSystem::bringPeople(const std::string& traderKind, std::vector<std::pair<std::string, VisitorRole>>& bring) {
+    Visit probe;
+    probe.traderKind = traderKind;
+    probe.kind = VisitKind::Caravan;
+    if (!marketRules_.present || !dealsInPeople(probe, false) || defs_.find("PawnKinds", marketRules_.slaveKind) == nullptr) {
+        return;
+    }
+    const int count = marketRules_.broughtMin + static_cast<int>(rng_.below(static_cast<uint32_t>(marketRules_.broughtMax - marketRules_.broughtMin + 1)));
+    for (int i = 0; i < count; ++i) {
+        bring.emplace_back(marketRules_.slaveKind, VisitorRole::Slave);
+    }
+}
+
 void TradeSystem::rollStock(Visit& visit) {
     visit.stock.clear();
     const Def* traderDef = defs_.find("TraderKinds", visit.traderKind);
@@ -901,6 +916,7 @@ bool TradeSystem::startSettlement(const std::string& faction, CellPos spot, int 
             !pickKinds(*factionDef, villagerList, VisitorRole::Visitor, left - guards, bring, error)) {
             return false;
         }
+        bringPeople(visit.traderKind, bring);
     }
     std::vector<KindInfo> infos;
     for (const auto& m : bring) {
@@ -1023,6 +1039,9 @@ void TradeSystem::defend(Visit& visit) {
     entt::registry& reg = things_.registry();
     visit.phase = VisitPhase::Defending;
     for (const Entity m : visit.members) {
+        if (const Visitor* v = reg.try_get<Visitor>(m); v != nullptr && v->role == VisitorRole::Slave) {
+            continue;  // the people for sale have no part in it: nobody shoots them
+        }
         reg.remove<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
         if (f == nullptr || !things_.spawned(m)) {
@@ -1033,8 +1052,8 @@ void TradeSystem::defend(Visit& visit) {
         f->anchor = visit.spot;
         f->hasGoal = true;
         CellPos post;
-        if (settlementCell(visit, post)) {
-            f->goal = post;
+        if (visit.range > 0 && settlementCell(visit, post)) {
+            f->goal = post;  // a market's guards hold where they stand
         }
         fighters_.replan(m);
     }
@@ -1804,13 +1823,17 @@ void TradeSystem::step(const std::vector<Event>& events) {
                 if (hostile(visit.faction)) {
                     defend(visit);
                 } else {
-                    if (t >= visit.nextWander) {
+                    if (t >= visit.nextWander && visit.range > 0) {
                         wander(visit);
                     }
                     if (t >= visit.restockAt) {
                         visit.restockAt = t + static_cast<int64_t>(rules_.settlementRestockDays * static_cast<float>(kSecondsPerDay));
                         if (!visit.traderKind.empty()) {
                             rollStock(visit);
+                        }
+                        std::string ignored;
+                        if (visit.range == 0) {
+                            fillStalls(visit, ignored);
                         }
                     }
                 }
