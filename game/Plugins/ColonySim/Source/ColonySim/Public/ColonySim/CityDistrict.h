@@ -105,13 +105,16 @@ struct Rules {
     double spireStorey = 3.55;  // height of a storey in a spire, metres: taller than in a house
     double bendTurn = 98.0;          // a ringway commons wants this much bend ahead of where one enters it, degrees
     double hallWidth = 49.0;
+    bool slaveMarket = true;         // one slave market on a street this far from the square (docs/design/slave-market.md)
+    double slaveMarketNear = 45.0;
+    double slaveMarketFar = 130.0;
     int lotMin = 6;
     int lotMax = 13;
 };
 
 // ---- output ----
 
-enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far };
+enum class LotKind : std::uint8_t { Market, Frame, Walkup, Far, Office };  // Office: no shops on the ground floor
 
 struct Lot {
     std::string id;
@@ -143,7 +146,7 @@ struct Cable {
 
 struct Person {
     float x, y, z, yaw;
-    std::string action;            // walk, browse, vendor, sit, chat, lean, stand
+    std::string action;            // walk, browse, vendor, sit, chat, lean, stand; at the slave market captive, dealer, warden
     std::uint32_t seed = 0;
 };
 
@@ -166,7 +169,16 @@ struct Frontage {                  // ground floor for ColonySim/ShopFronts
     int storeys, order;
 };
 
+// The slave market's plot: gate in the middle of its front. `lot` is its front left corner, as for a house.
+inline constexpr double kSlaveYardWide = 34.0;
+inline constexpr double kSlaveYardDeep = 29.0;
+struct SlaveYard {
+    bool built = false;
+    Lot lot;
+};
+
 struct Output {
+    SlaveYard slaveMarket;
     std::vector<Lot> lots;
     std::map<std::string, std::vector<Instance>> pieces;
     std::vector<Cable> cables;

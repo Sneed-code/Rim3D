@@ -255,6 +255,65 @@ bool Packer::fits(const Lot& l, int streetTag) const {
     return true;
 }
 
+bool Packer::claim(double w, double d, double gate, Vec2 from, double nearest, double furthest, Lot& out) {
+    constexpr double kHouse = 13.0;  // the row that closes a square
+    double best = furthest;
+    int tagged = -1;
+    for (std::size_t i = 0; i < in_.streets.size(); ++i) {
+        const Street& s = in_.streets[i];
+        if (s.kind != "Street" && s.kind != "Avenue") {
+            continue;
+        }
+        for (std::size_t k = 1; k < s.points.size(); ++k) {
+            const Vec2 a = s.points[k - 1];
+            const Vec2 b = s.points[k];
+            const double len = std::hypot(b.x - a.x, b.y - a.y);
+            if (len < w) {
+                continue;
+            }
+            const double ux = (b.x - a.x) / len;
+            const double uy = (b.y - a.y) / len;
+            const double half = halfRoad(s);
+            for (const bool right : {false, true}) {
+                for (double pos = 0.0; pos + w <= len; pos += 1.0) {
+                    Lot l;
+                    l.w = static_cast<int>(w);
+                    l.d = static_cast<int>(d);
+                    l.yaw = std::atan2(right ? -uy : uy, right ? -ux : ux) * 180.0 / kPi;
+                    const double corner = right ? pos + w : pos;
+                    l.x = a.x + ux * corner + (right ? uy : -uy) * half;
+                    l.y = a.y + uy * corner + (right ? -ux : ux) * half;
+                    const Vec2 door = Frame(l.x, l.y, l.yaw).at(w * 0.5, 0.0);
+                    const double away = std::hypot(door.x - from.x, door.y - from.y);
+                    if (away < nearest || away >= best || !fits(l, static_cast<int>(i))) {
+                        continue;
+                    }
+                    const Box box = lotBox(l);
+                    bool shows = false;
+                    for (const Commons& c : in_.commons) {
+                        for (const Ground& g : c.ground) {
+                            shows = shows || Box::fromCentre(g.x, g.y, g.yaw, g.halfLength + kHouse, g.halfWidth + kHouse).overlaps(box, 0.05);
+                        }
+                    }
+                    if (!shows) {
+                        best = away;
+                        out = l;
+                        out.street = s.id;
+                        tagged = static_cast<int>(i);
+                    }
+                }
+            }
+        }
+    }
+    if (tagged < 0) {
+        return false;
+    }
+    blocked_.add(lotBox(out), 0);
+    const Vec2 front = Frame(out.x, out.y, out.yaw).at(w * 0.5, -3.0);
+    gates_.add(Box::fromCentre(front.x, front.y, out.yaw, gate * 0.5, 3.5), 0);
+    return true;
+}
+
 void Packer::marchSide(const Street& s, int tag, Vec2 a, Vec2 b, bool rightSide, int segment, std::vector<Lot>& out) {
     const double len = std::hypot(b.x - a.x, b.y - a.y);
     const double ux = (b.x - a.x) / len;

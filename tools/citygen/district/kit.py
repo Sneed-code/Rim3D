@@ -1078,6 +1078,7 @@ def unit(mat, base=True):
 def all_pieces():
     import commons_kit  # these use this module's Mesh
     import landmarks
+    import slave_market
     p = {
         "DX_LoggiaA3": lambda: loggia("A"), "DX_LoggiaB3": lambda: loggia("B"), "DX_DoorWall3": door_wall, "DX_WindowA3": window_a,
         "DX_WindowB3": window_b, "DX_Louvre3": louvre, "DX_Wall3": wall3, "DX_Shutter3": shutter, "DX_Entry3": entry,
@@ -1113,6 +1114,7 @@ def all_pieces():
         p["DX_Tower%d" % i] = lambda i=i: landmarks.tower(i)
         p["DX_Block%d" % i] = lambda i=i: block(i)
     p.update(commons_kit.PIECES)
+    p.update(slave_market.PIECES)
     for i in range(5):
         p["DX_Tarp%d" % i] = lambda i=i: tarp(i + 3)
     for i in range(3):

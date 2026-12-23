@@ -638,6 +638,16 @@ struct TradeCommand {
     int map = -1;
 };
 
+// The colony buys a person from a visit's trader (`buy`; it becomes the colony's slave) or sells it one of its prisoners or slaves
+// (docs/design/slave-market.md). Prices, silver, `negotiator` and `map` as TradeCommand's. Fails with the reason in plain words.
+struct TradePersonCommand {
+    uint32_t visit = 0;
+    Entity negotiator = kNoEntity;
+    Entity pawn = kNoEntity;
+    bool buy = true;
+    int map = -1;
+};
+
 // The colony gives a visit's faction a gift: the `items` are taken from what lies on the map and the faction's goodwill rises by
 // their market value over `giftSilverPerPoint` (FactionRules). A caravan's trader or a ship adds the goods to its stock. Works on any
 // visit that is still here, hostile faction or not. Fails with the reason in plain words.
@@ -1497,7 +1507,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, RoadCommand>;
+                             SetCombatOptionsCommand, RoadCommand, TradePersonCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

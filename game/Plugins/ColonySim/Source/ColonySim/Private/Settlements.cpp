@@ -91,7 +91,11 @@ bool Sim::buildSettlement(std::string& error) {
     }
     if (city_) {  // the town stands already; only its people come, to the crowd places round the square
         uint32_t stay = 0;
-        return trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error);
+        if (!trade_->startSettlement(home.faction, city_->arrival, TradeSystem::kCrowdRangeM, CityRules::read(*defs_).people, stay, error)) {
+            return false;
+        }
+        uint32_t market = 0;
+        return !city_->hasMarket || trade_->startSlaveMarket(home.faction, market, error);
     }
     const SettlementRules rules = SettlementRules::read(*defs_);
     // The base's own stream, from the world and the tile: the same settlement is always laid out the same way.

@@ -148,6 +148,15 @@ void groundFloor(const Lot& lot, Emit& e, Rng& rng, double x0, int bays, bool ma
     const int door = pick(rng, bays);
     for (int b = 0; b < bays; ++b) {
         const double x = x0 + 1.5 + 3.0 * b;
+        if (lot.kind == LotKind::Office && b != door) {
+            const char* const closed[] = {"DX_WindowB3@", "DX_Louvre3@", "DX_WindowA3@", "DX_Wall3@"};
+            const int k = pick(rng, 4);
+            e.piece(closed[k] + f, x, 0.0, 0.0, rng, 0, 1.0, 1.0, kGroundStorey / 3.0).lit = chance(rng, 0.7) ? 0.8f : 0.0f;
+            if (k != 1) {
+                e.piece("DX_Grille3", x, 0.0, 1.05, rng, 0, 1.0, 1.0, 1.15);
+            }
+            continue;
+        }
         if (b == door) {
             e.piece("DX_Entry3@" + f, x, 0.0, 0.0, rng).lit = 0.8f;
             e.piece("SR_MeterBank", x + 1.05, 0.0, 0.8, rng);
@@ -440,7 +449,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
     }
     roof(lot, e, rng);
     // Shop fronts: one trade per 5 to 8 m, handed to ColonySim/ShopFronts for its sign, awning and paint.
-    if (lot.id.find(".back") != std::string::npos) {
+    if (lot.kind == LotKind::Office || lot.id.find(".back") != std::string::npos) {
         return;
     }
     const int fronts = std::max(1, lot.w / 6);
