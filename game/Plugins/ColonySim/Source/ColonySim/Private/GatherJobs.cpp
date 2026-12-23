@@ -2,6 +2,7 @@
 // plants, and the skill maths behind them.
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Wires.h"
 
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"

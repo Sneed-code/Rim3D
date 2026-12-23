@@ -203,7 +203,7 @@ def plants(src, keep):
         old = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=f"{src}/models/{name}/{name}.gltf")
         got = [o for o in set(bpy.data.objects) - old]
-        meshes = sorted((o for o in got if o.type == "MESH"), key=lambda o: o.name)
+        meshes = sorted((o for o in got if o.type == "MESH" and "_tall_" not in o.name), key=lambda o: o.name)
         for o in meshes:
             o.data.transform(o.matrix_world)
             lo = [min(v.co[a] for v in o.data.vertices) for a in range(3)]
@@ -246,12 +246,15 @@ def shed():
                 for z in (.35, 1.5, 2.72):
                     p.bolt((x + w / 2 + j(-.02, .02), -.013, z + j(-.012, .012)), (0, -1, 0), .0045, "RF_Dark")
             else:
-                p.box((2.4, .02 + (x + 2.4) / 4.8 * 3.4 + w / 2, top / 2 + .05), (.026, w - .006, top - .1), "PL_Pole", .003)
+                y = .02 + (x + 2.4) / 4.8 * 3.4 + w / 2
+                top += .06 + y * .09        # up to the slope of the roof
+                p.box((2.4, y, top / 2 + .05), (.026, w - .006, top - .1), "PL_Pole", .003)
             x += w
     for x in (-2.42, 2.42):
         p.box((x, -.02, 1.52), (.09, .07, 3.0), "PL_Pole", .005)
     p.box((0, .0, .03), (5.0, .30, .16), "BS_Stone", .02)
     n = 5.2 / .076
+    p.box((2.44, 1.72, 3.185), (.05, 3.9, .12), "PL_Pole", .004, rot=(math.degrees(math.atan(.35 / 3.88)), 0, 0))
     prof = [(-2.6 + i * .076 / 4, 3.07 + .009 * math.cos(math.pi * i / 2)) for i in range(int(n * 4))]
     p.rings([[(x, -.28, z) for x, z in prof] + [(x, -.28, z - .0025) for x, z in reversed(prof)],
              [(x, 3.6, z + .35) for x, z in prof] + [(x, 3.6, z + .3475) for x, z in reversed(prof)]], "PL_Zinc", grain=(0, 1, 0))
@@ -296,6 +299,9 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = look.stage(src)
     sc.cycles.samples = samples
+    for o in sc.objects:
+        if o.type == "LIGHT" and o.data.type == "SUN":
+            o.data.energy *= 1.8        # a clear afternoon: shadows show the lie of things
     land(src)
     # The line, from the shed's wall away into the distance.
     poles = [("PowerPost", 0.0, 0.0), ("UtilityPole", 5.2, 11.5), ("UtilityPole", 13.5, 36.0), ("PowerPylon", 24.0, 64.0)]
