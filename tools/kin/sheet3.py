@@ -10,7 +10,7 @@ def row(items,h=None):
 b=(0,60,800,860)
 R=[row([('r1_face','Leopard, woman',b),('r4_face2','Cougar, man',b),('r2_face2','Black panther, man, snarling',b),('r9_front','Snow leopard, woman',b)]),
    row([('v1_face','Grey wolf, woman',b),('v2_front','Grey wolf, man',b),('v4_face2','Red wolf, woman',b),('v3_side','Black wolf, man, snarling',b)]),
-   row([('r5_front','Leopard, woman',(60,60,600,960)),('r5_back','Tail and back',(60,60,600,960)),('v6_front','Black wolf, man',(40,60,580,960)),('v6_back','Tail and back',(40,60,580,960)),('r8_ear','Ear, with its canal',(250,0,790,900))])]
+   row([('r5_front','Leopard, woman',(60,60,600,960)),('r5_back','Tail and back',(60,60,600,960)),('v6_front','Black wolf, man',(40,60,580,960)),('v6_back','Tail and back',(40,60,580,960)),('r8_ear2','Ear with its canal',(200,0,740,900))])]
 o=Image.new('RGB',(W,sum(r.height for r in R)+pad*2),(18,18,18)); y=0
 for r in R: o.paste(r,(0,y)); y+=r.height+pad
 o.save('/mnt/project-files/t39zkd/kin-sheet-2.jpg',quality=90); print(o.size); o.resize((1500,round(1500*o.height/W))).save('/tmp/a.jpg',quality=90)
