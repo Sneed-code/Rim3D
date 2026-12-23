@@ -65,6 +65,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    drifted apart. Paces and senses are worked out at the step's end now (`HealthSystem::settlePending`); going down still waits.
 31. Somebody poisoned to the brink (consciousness under 0.3: RimWorld lays them down, here they stay up) went on working at a tenth of
    the speed; as a doctor they held their patient for three hours. They do nobody's work now (`JobSystem::fitToWork`).
+32. A patient on bed rest and somebody who is down only grew more tired: a prisoner healing in bed was at no rest at all for a day. They
+   sleep where they lie now, as in RimWorld (`NeedsSystem::step`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
