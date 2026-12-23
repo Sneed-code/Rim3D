@@ -35,7 +35,7 @@ VIEWS = {
 MOODS = {
     "night": dict(hdri="overcast_soil_puresky", sky=.028, tint=(.3, .5, 1.0), gamma=2.0, night=1.0, wet=.62, sun=None, haze=(.055, .05, .055)),
     "dusk": dict(hdri="overcast_soil_puresky", sky=.5, tint=(.33, .45, .86), gamma=2.5, night=.95, wet=.62, sun=None, haze=(.07, .1, .17)),
-    "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=.12, wet=.5, sun=None, haze=(.5, .52, .54)),
+    "day": dict(hdri="kloofendal_overcast_puresky", sky=1.0, tint=(1, 1, 1), night=0, wet=.5, sun=None, haze=(.5, .52, .54)),
 }
 
 
