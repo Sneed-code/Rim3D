@@ -5102,6 +5102,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
             l.tattoos = looks->tattoos;
             l.scars = looks->scars;
             l.creator = looks->creator;
+            l.builds = looks->builds;
+            if (const Needs* body = reg.try_get<Needs>(entity)) {
+                l.fatNow = PhysiqueRules::shown(body->fat);
+                l.muscleNow = PhysiqueRules::shown(body->muscle);
+            }
             view.looks = static_cast<int32_t>(out.looks.size());
             out.looks.push_back(l);
         }
@@ -6426,6 +6431,10 @@ uint64_t Sim::stateHash() const {
             h.add(needs->rest);
             h.add(needs->malnutrition);
             h.add(needs->foodSearchAfter);
+            if (needs->fat != 0.0f || needs->muscle != 0.0f) {
+                h.add(needs->fat);
+                h.add(needs->muscle);
+            }
         }
         if (const Joy* joy = reg.try_get<Joy>(e)) {
             h.add(joy->level);

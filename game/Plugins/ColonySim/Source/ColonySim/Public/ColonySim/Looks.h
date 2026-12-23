@@ -74,16 +74,21 @@ struct PawnLooks {
     // "key=value;" text that only Unreal reads (MakeHuman body, face, hair, skin), or empty for a
     // pawn the creator never touched. Set by EditColonistCommand before the game starts.
     std::string creator;
+    // Which roll of builds this pawn was made with (docs/design/body-builds.md): 0 for one from before there were any, who
+    // stays exactly as drawn then; 1 the whole range from petite to huge. Drawing only.
+    uint8_t builds = 0;
 };
 
 // Makes the looks of a pawn of this gender and lineage from `seed` alone, with its own random
 // stream. Needs the Rules def LooksRules and the lineage's Lineages def; without them it fills in
 // plain defaults (an average body, mid skin) and returns false with the reason in `error`.
+// A lineage with `womenOnly` makes no men: a man who would be one is a Baseline human.
 COLONY_API bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& lineage,
                               PawnLooks& out, std::string& error);
 
 // Gives the looks another lineage: the skin and hair are worked out again from the melanin and
-// the new lineage's colours; the body stays. Fails (and changes nothing) for an unknown lineage.
+// the new lineage's colours; the body stays. Fails (and changes nothing) for an unknown lineage, or a
+// `womenOnly` one on a man.
 COLONY_API bool setLineage(const DefDatabase& defs, const std::string& lineage, PawnLooks& looks, std::string& error);
 
 // Puts a mark on the pawn's skin for a scar the health system just left on `region`, with the

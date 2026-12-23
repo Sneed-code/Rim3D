@@ -27,7 +27,7 @@ from mh_creator import BLENDER, merge, worker_count  # noqa: E402
 # Creator morphs that do not change a garment's shape.
 SKIP_PREFIXES = ("Face_", "No", "Pubic", "Genital")
 # Settings that only matter for the body's own export (and cost time).
-BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "skin_normal_strength", "save_blend")
+BODY_ONLY = ("pubic_grow", "pubic_layout", "wrinkles", "pigment_mask", "body_areas", "smooth_outline", "skin_normal_strength", "save_blend")
 
 
 def garments_for(base, spec):
@@ -50,7 +50,8 @@ def limbs_config():
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_limbs.json"), encoding="utf-8"))
     limbs, ref_glb = [], ""
     for limb in spec["limbs"]:
-        folder = os.path.join(codex, limb["folder"])
+        # "path": a model of ours in this repo's own folders instead of the Codex one (the harpy's leg).
+        folder = os.path.join(REPO, limb["path"]) if limb.get("path") else os.path.join(codex, limb["folder"])
         glb = os.path.join(folder, limb["folder"] + "_Worn.glb")
         if not os.path.isfile(glb):
             print("limbs: not made yet", glb)

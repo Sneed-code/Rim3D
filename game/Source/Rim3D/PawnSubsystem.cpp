@@ -885,11 +885,25 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 		// A person the sim made at random (a raider, a trader, a wanderer; sneed 2026-12-04: the battle showed orange
 		// mannequins, so no clothes, armour or bare skin): the creator's random person, seeded from its looks so it
 		// is the same person every time it is drawn, after a load too.
-		Out.CreatorText = FString::Printf(TEXT("seed=%d;female=%d"), RandomPersonSeed(View), View.female ? 1 : 0);
+		Out.CreatorText = FString::Printf(TEXT("seed=%d;female=%d%s"), RandomPersonSeed(View), View.female ? 1 : 0, View.builds > 0 ? TEXT(";builds=1") : TEXT(""));
 	}
 	CreatorPeople::FLook Look;
 	if (!Out.CreatorText.IsEmpty() && CreatorPeople::Decode(Out.CreatorText, Look))
 	{
+		// One of the harpy lineage has the harpy's parts, unless her own look says otherwise (the sim makes only women harpies).
+		const colony::Def* Lineage = Defs && Look.bFemale && !Look.Values.Contains(TEXT("harpy")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (Lineage && colony::lineageGeneWith(*Defs, *Lineage, "visual.harpyParts"))
+		{
+			Look.Values.Add(TEXT("harpy"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// What the colony's food and work have made of them (docs/design/body-builds.md), on top of their own build.
+		if (View.fatNow != 0.0f || View.muscleNow != 0.0f)
+		{
+			Look.Values.Add(TEXT("fatNow"), View.fatNow);
+			Look.Values.Add(TEXT("muscleNow"), View.muscleNow);
+			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
 		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
 	}
 	else

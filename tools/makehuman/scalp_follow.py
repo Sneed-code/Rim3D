@@ -18,7 +18,7 @@ import numpy as np
 # grow_hair.py's hairline: elevation (degrees above the skull centre) by azimuth from the front (degrees).
 HAIRLINE = [(0, 22), (30, 20), (55, 15), (75, 4), (90, 6), (105, -4), (125, -22), (150, -36), (180, -42)]
 # Morphs left as they are: ears (pointed, large, sticking out; the cat head's no-ears).
-KEEP = ("ImpEars", "ElfEars", "ShapeEarsLo", "ShapeEarsHi", "ShapeEarsOutLo", "ShapeEarsOutHi", "CatHead")
+KEEP = ("ImpEars", "ElfEars", "ShapeEarsLo", "ShapeEarsHi", "ShapeEarsOutLo", "ShapeEarsOutHi", "CatHead", "HarpyEars")
 KEEP_PREFIX = ()
 # Live facial expression units (the faceunits Face_AK_ and MetaHuman Face_MH_ shapes) never move the scalp at all: the
 # game doesn't move the hair with them (StrandHair leaves Face_ morphs out, so the hair can't pulse with a face), and

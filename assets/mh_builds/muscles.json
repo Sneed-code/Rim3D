@@ -1,0 +1,379 @@
+{
+"PecUpper": {
+"verts": [
+8191,
+8072,
+8051
+],
+"w": 0.05,
+"h": 0.018,
+"even": false
+},
+"PecLower": {
+"verts": [
+8535,
+8469,
+8055
+],
+"w": 0.062,
+"h": 0.032,
+"even": false
+},
+"DeltFront": {
+"verts": [
+10421,
+8120,
+10430
+],
+"w": 0.036,
+"h": 0.024,
+"even": false
+},
+"DeltSide": {
+"verts": [
+8276,
+8300,
+8393
+],
+"w": 0.04,
+"h": 0.03,
+"even": false
+},
+"DeltBack": {
+"verts": [
+8243,
+8302,
+8378
+],
+"w": 0.036,
+"h": 0.024,
+"even": false
+},
+"TrapUpper": {
+"verts": [
+7562,
+8174,
+8224
+],
+"w": 0.055,
+"h": 0.025,
+"even": false
+},
+"TrapMid": {
+"verts": [
+8267,
+8271,
+10648
+],
+"w": 0.042,
+"h": 0.017,
+"even": false
+},
+"Infraspinatus": {
+"verts": [
+8252,
+10453
+],
+"w": 0.036,
+"h": 0.02,
+"even": false
+},
+"TeresMajor": {
+"verts": [
+10605,
+10514
+],
+"w": 0.03,
+"h": 0.024,
+"even": false
+},
+"Lat": {
+"verts": [
+8285,
+10636,
+10697
+],
+"w": 0.068,
+"h": 0.034,
+"even": false
+},
+"Erector": {
+"verts": [
+10648,
+10820,
+11010
+],
+"w": 0.026,
+"h": 0.016,
+"even": false
+},
+"Abs1": {
+"verts": [
+10745,
+10739
+],
+"w": 0.03,
+"h": 0.012,
+"even": true
+},
+"Abs2": {
+"verts": [
+10729,
+10709
+],
+"w": 0.03,
+"h": 0.012,
+"even": true
+},
+"Abs3": {
+"verts": [
+10766,
+10803
+],
+"w": 0.03,
+"h": 0.011,
+"even": true
+},
+"Abs4": {
+"verts": [
+10989,
+10982
+],
+"w": 0.03,
+"h": 0.008,
+"even": true
+},
+"Oblique": {
+"verts": [
+10681,
+10809,
+10904
+],
+"w": 0.04,
+"h": 0.014,
+"even": false
+},
+"Serratus1": {
+"verts": [
+8540,
+10590
+],
+"w": 0.015,
+"h": 0.011,
+"even": false
+},
+"Serratus2": {
+"verts": [
+10722,
+10616
+],
+"w": 0.015,
+"h": 0.011,
+"even": false
+},
+"Serratus3": {
+"verts": [
+10751,
+10629
+],
+"w": 0.015,
+"h": 0.01,
+"even": false
+},
+"Sternomastoid": {
+"verts": [
+7516,
+7487,
+11891
+],
+"w": 0.017,
+"h": 0.012,
+"even": false
+},
+"Biceps": {
+"verts": [
+8114,
+8402,
+10544
+],
+"w": 0.036,
+"h": 0.034,
+"even": false
+},
+"Brachialis": {
+"verts": [
+8383,
+10040
+],
+"w": 0.018,
+"h": 0.012,
+"even": false
+},
+"TricepsLateral": {
+"verts": [
+8328,
+8392,
+9987
+],
+"w": 0.03,
+"h": 0.031,
+"even": false
+},
+"TricepsLong": {
+"verts": [
+10513,
+10517,
+10459
+],
+"w": 0.032,
+"h": 0.024,
+"even": false
+},
+"Brachioradialis": {
+"verts": [
+10006,
+10070,
+10134
+],
+"w": 0.026,
+"h": 0.018,
+"even": false
+},
+"ForearmFlexor": {
+"verts": [
+10051,
+10113,
+10154
+],
+"w": 0.032,
+"h": 0.019,
+"even": false
+},
+"ForearmExtensor": {
+"verts": [
+10055,
+10106,
+10156
+],
+"w": 0.028,
+"h": 0.018,
+"even": false
+},
+"GluteMax": {
+"verts": [
+10839,
+10853,
+10884
+],
+"w": 0.075,
+"h": 0.024,
+"even": false
+},
+"GluteMed": {
+"verts": [
+11012,
+10911
+],
+"w": 0.045,
+"h": 0.014,
+"even": false
+},
+"RectusFemoris": {
+"verts": [
+10975,
+13351,
+11185
+],
+"w": 0.038,
+"h": 0.022,
+"even": false
+},
+"VastusLateralis": {
+"verts": [
+10944,
+11114,
+11214
+],
+"w": 0.05,
+"h": 0.027,
+"even": false
+},
+"VastusMedialis": {
+"verts": [
+11121,
+11178,
+11234
+],
+"w": 0.034,
+"h": 0.026,
+"even": false
+},
+"Adductor": {
+"verts": [
+10985,
+13337
+],
+"w": 0.05,
+"h": 0.016,
+"even": false
+},
+"HamstringOuter": {
+"verts": [
+11053,
+11130,
+11243
+],
+"w": 0.036,
+"h": 0.021,
+"even": false
+},
+"HamstringInner": {
+"verts": [
+11054,
+11127,
+11241
+],
+"w": 0.036,
+"h": 0.021,
+"even": false
+},
+"CalfInner": {
+"verts": [
+11260,
+11334,
+11370
+],
+"w": 0.034,
+"h": 0.026,
+"even": false
+},
+"CalfOuter": {
+"verts": [
+11265,
+11320,
+11360
+],
+"w": 0.032,
+"h": 0.023,
+"even": false
+},
+"Soleus": {
+"verts": [
+11362,
+11400
+],
+"w": 0.022,
+"h": 0.01,
+"even": false
+},
+"Tibialis": {
+"verts": [
+11287,
+11366,
+11401
+],
+"w": 0.021,
+"h": 0.012,
+"even": false
+}
+}
