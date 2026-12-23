@@ -4,6 +4,7 @@
 #include "SmokeTest.h"
 
 #include "ColonyHudSubsystem.h"
+#include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
