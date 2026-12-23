@@ -68,6 +68,9 @@ inline float roomLight(Rng& rng) {
     return roll < 0.2f ? 0.25f + 2.25f * roll : 0.0f;
 }
 
+// The far city (CityDistrictFar.cpp): a house for a lot, and slabs for a tall plot, out of whole models.
+void farLot(const Lot& lot, Emit& e, Rng& rng);
+void farPlot(const Plot& plot, int storeys, Output& out, std::uint64_t seed);
 void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);

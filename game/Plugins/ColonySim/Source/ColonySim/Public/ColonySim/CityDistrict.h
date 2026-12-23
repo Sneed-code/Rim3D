@@ -104,6 +104,7 @@ struct Rules {
     Vec2 focus;                    // full facades near here, simple shells further out
     double detailRadius = 170.0;
     double packRadius = 900.0;     // no packed street walls beyond this
+    double ringRadius = 1500.0;    // looser rows of houses out to here
     double pavement = 2.5;
     double alleyChance = 0.10;
     double marketStallDepth = 2.5;
@@ -218,6 +219,11 @@ COLONY_API bool readHighway(const std::string& json, Input& in);
 COLONY_API bool readScene(const std::string& json, Input& in, Rules& rules, std::uint64_t& seed);
 
 COLONY_API Output build(const Input& in, const Rules& rules, std::uint64_t seed);
+
+// Rows of real house walls for tools/citygen/district/far_kit.py to photograph: the far city's houses wear those pictures. One row
+// per finish, 60 m apart along Y and all alike: 24 m of frame house, 15 m of market house, 12 m of walk-up, 12 m of a free side and
+// 12 m of a back, all looking along -Y.
+COLONY_API Output wallSheet(std::uint64_t seed);
 
 // Adds the raised road's own pieces to the output, with the cars on it: not on closed ramps, and not the piers a commons
 // has its own kind for. `json` is the highways module's output.

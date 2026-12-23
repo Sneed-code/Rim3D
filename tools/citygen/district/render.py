@@ -144,8 +144,8 @@ class Library:
             self.missing.add(base)
         if ob and finish:
             for i, m in enumerate(ob.data.materials):
-                if m and (m.name.split(".")[0] in ("FINISH", "FAR")):
-                    ob.data.materials[i] = bpy.data.materials["%s@%s" % (m.name.split(".")[0], finish)]
+                if m and m.name.split(".")[0] == "FINISH":
+                    ob.data.materials[i] = bpy.data.materials["FINISH@" + finish]
                 elif m and m.name.startswith("SR_Render"):
                     ob.data.materials[i] = bpy.data.materials["FINISH@" + finish]
                 elif m and m.name.startswith("SR_Glass"):
@@ -441,7 +441,7 @@ def main():
     count = 0
     for name, rr in sorted(rows.items()):
         keep = []
-        far = name.split("@")[0] in ("DX_Far",) or name.startswith(("DX_Tower", "DX_Block", "DX_Mist"))
+        far = name.startswith(("DX_Tower", "DX_House", "DX_Slab", "DX_Mist"))
         for r in rr:
             dx, dy = r[0] - eye[0], r[1] - eye[1]
             dist = math.hypot(dx, dy)

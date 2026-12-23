@@ -2,7 +2,7 @@
 
 Loggias, balconies, stalls, sagging tarps, blade signs, lanterns, washing, vines, flared towers. Metres, Z up, facade
 pieces look along -Y with the wall plane at y = 0. Materials are only names here; materials.py gives them scans.
-"FINISH" and "FAR" slots are swapped for one of eight wall finishes when a placement asks for "PIECE@3".
+"FINISH" slots are swapped for one of eight wall finishes when a placement asks for "PIECE@3".
 """
 import math
 import random
@@ -10,6 +10,7 @@ import random
 import bpy
 
 import detail
+import far_kit
 
 
 class Mesh:
@@ -119,8 +120,8 @@ class Mesh:
         uv = me.uv_layers.new(name="UVMap")
         co, cu = [], []
         import weather
-        # The venues (VN_*) bake their own weather into their colours; twice would be too much.
-        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith("VN_") else weather.kept(self, detail.wear)
+        # The venues (VN_*) bake their own weather into their colours, and the far city wears photographs of old walls; twice would be too much.
+        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith(("VN_", "DX_House", "DX_Slab")) else weather.kept(self, detail.wear)
         for f, c, u, w in zip(self.f, self.c, self.uv, aged):
             each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
@@ -1063,49 +1064,6 @@ def barrier():
 
 # ---- skyline --------------------------------------------------------------------------------------------------
 
-def block(kind):
-    """A 25-storey tenement slab, 1 x 1 x 1 when built 20 m x 20 m x 75 m: real plates, piers, balconies, rooftop mess."""
-    r = random.Random(kind + 70)
-    m = Mesh()
-    floors, h = 25, 3.0
-    masses = [[(-10, 10, -10, 10, 25)], [(-10, 1, -10, 10, 25), (1, 10, -7, 9, 18)], [(-10, 10, -10, 0, 21), (-6, 8, 0, 10, 25)]][kind % 3]
-    for x0, x1, y0, y1, top in masses:
-        m.box(x0 + .5, x1 - .5, y0 + .5, y1 - .5, 0, top * h, "FAR")
-        for k in range(1, top + 1):
-            m.box(x0, x1, y0, y1, k * h - .28, k * h, "CONC")
-        for (ax, ay), (bx, by), nx, ny in (((x0, y0), (x1, y0), 0, -1), ((x1, y0), (x1, y1), 1, 0), ((x1, y1), (x0, y1), 0, 1), ((x0, y1), (x0, y0), -1, 0)):
-            l = math.hypot(bx - ax, by - ay)
-            ux, uy = (bx - ax) / l, (by - ay) / l
-            bays = max(2, int(l / 3.2))
-            kinds = [r.random() for _ in range(bays)]
-
-            def put(s0, s1, o0, o1, z0, z1, mat, col=(1, 1, 1)):
-                xs = [ax + ux * s0 + nx * o0, ax + ux * s1 + nx * o1]
-                ys = [ay + uy * s0 + ny * o0, ay + uy * s1 + ny * o1]
-                m.box(min(xs), max(xs), min(ys), max(ys), z0, z1, mat, col)
-            for b in range(bays + 1):
-                put(l * b / bays - .2, l * b / bays + .2, -.5, .12, 0, top * h, "CONC")
-            for k in range(1, top):
-                for b in range(bays):
-                    s0, s1 = l * b / bays + .25, l * (b + 1) / bays - .25
-                    if kinds[b] < .42:
-                        put(s0, s1, 0, 1.1, k * h - .15, k * h, "CONC")
-                        put(s0, s1, 1.02, 1.1, k * h, k * h + r.choice((.9, 1.0, 1.0, 2.5 if r.random() < .3 else .9)), r.choice(("CONC", "SHEET", "RUST")))
-                    elif r.random() < .3:
-                        put(s0 + .4, s0 + 1.2, 0, .45, k * h + .3, k * h + .9, "FRAME")
-                    if r.random() < .10:
-                        put(s0, s1, .3, 1.2, k * h - .2, k * h + .5, "CANOPY", (r.uniform(.6, 1.2),) * 3)
-                        put(s0 + .5, s1 - .7, .8, 1.25, k * h - 2.4, k * h, "CANOPY", (r.uniform(.5, 1.0),) * 3)
-        for _ in range(16):
-            x, y = r.uniform(x0 + .5, x1 - 3), r.uniform(y0 + .5, y1 - 3)
-            m.box(x, x + r.uniform(1, 3.5), y, y + r.uniform(1, 3), top * h, top * h + r.uniform(1, 4.5), r.choice(("CONC", "SHEET", "CANOPY", "RUST", "PLANKS")))
-        for _ in range(5):
-            x, y = r.uniform(x0 + 1, x1 - 1), r.uniform(y0 + 1, y1 - 1)
-            m.bar((x, y, top * h), (x, y, top * h + r.uniform(4, 9)), .07, "RUST")
-    m.v = [(x / 20, y / 20, z / 75) for x, y, z in m.v]
-    return m
-
-
 # ---- highway pieces the road module names but nobody has modelled (stand-ins) ------------------------------------
 
 def slab_box(x, y, z, z0=0.0):
@@ -1211,7 +1169,7 @@ def all_pieces():
         "DX_StallFrame": stall_frame, "DX_PlankTable": lambda: table("plank"), "DX_MetalTable": lambda: table("metal"), "DX_Bar": lambda: table("bar"),
         "DX_ProduceBox": produce_box, "DX_FoldedCloth": folded_cloth, "DX_Bulb": bulb, "DX_BasketLamp": basket_lamp, "DX_PaperLantern": paper_lantern,
         "DX_BladeSign": blade_sign, "DX_Steam": steam, "DX_Shack": shack, "DX_Pavement": pavement, "DX_Drain": drain, "DX_StreetLamp": lamp,
-        "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_CageLamp": cage_lamp, "DX_Planter": planter, "DX_MarketHall": landmarks.market_hall, "DX_Shell": lambda: unit("FINISH"), "DX_Far": lambda: unit("FAR"), "HW_NoiseWallPanel": noise_panel,
+        "DX_UtilityPole": pole, "DX_Barrier": barrier, "TR_Car": car, "DX_CageLamp": cage_lamp, "DX_Planter": planter, "DX_MarketHall": landmarks.market_hall, "DX_Shell": lambda: unit("FINISH"), "HW_NoiseWallPanel": noise_panel,
     }
 
     def simple(*boxes):
@@ -1237,7 +1195,7 @@ def all_pieces():
         p["DX_Palm%d" % i] = lambda i=i: palm(i)
         p["DX_Vine%d" % i] = lambda i=i: vine(i)
         p["DX_Tower%d" % i] = lambda i=i: landmarks.tower(i)
-        p["DX_Block%d" % i] = lambda i=i: block(i)
+    p.update(far_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison):
@@ -1259,4 +1217,4 @@ def place_foot(name):
 
 # Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
 LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3", "DX_BalconySlab3", "DX_RailConcrete",
-            "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"}
+            "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"} | set(far_kit.pieces(None))

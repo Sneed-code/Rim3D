@@ -217,7 +217,7 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		{
 			UMaterialInterface* Material = Slots[Slot].MaterialInterface;
 			const FString SlotName = Slots[Slot].MaterialSlotName.ToString();
-			if (!Finish.IsEmpty() && (SlotName == TEXT("FINISH") || SlotName == TEXT("FAR")))
+			if (!Finish.IsEmpty() && SlotName == TEXT("FINISH"))
 			{
 				UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_%s_%s"), *SlotName, *Finish));
 				Material = Chosen ? Chosen : Material;

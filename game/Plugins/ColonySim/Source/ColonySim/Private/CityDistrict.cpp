@@ -354,6 +354,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         }
     }
     out.lots = packer.pack();
+    packer.ring(out.lots);
     for (const Lot& l : out.lots) {
         composeFacade(l, out, seed);
     }
@@ -400,14 +401,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     int spire = 0;
     // Skyline: towers keep their plot. Under about 60 storeys they are plain high-rises.
     for (const Plot& p : in.plots) {
-        if (p.storeys <= 15) {  // packed streets stand here; beyond them a plain house front does
-            if (p.storeys >= 3 && std::hypot(p.x - rules.focus.x, p.y - rules.focus.y) > rules.packRadius + 15.0) {
-                Rng far(seedFor(seed, p.id));
-                Emit e(out, Frame(p.x, p.y, p.yaw));
-                const double tall = std::min(p.storeys + 2 + pick(far, 5), packer.sightCap(p.x, p.y));
-                e.piece("DX_Block" + std::to_string(pick(far, 3)) + "@" + std::to_string(pick(far, kFinishes)), 0, 0, 0, far, 90.0 * pick(far, 4),
-                        p.w * 0.95, p.d * 0.95, 3.0 * tall).lit = 0.75f;
-            }
+        if (p.storeys <= 15) {  // the streets are lined with houses out to the ring's edge
             continue;
         }
         Rng rng(seedFor(seed, p.id));
@@ -417,12 +411,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
             const double r = std::clamp(h / 380.0, 0.45, 1.08);
             e.piece("DX_Tower" + std::to_string(p.storeys >= 135 ? 0 : 1 + spire++ % 3), 0, 0, 0, rng, 360.0 * rng.unit(), r, r, h / 380.0).lit = 1.0f;
         } else if (const int storeys = std::min(p.storeys, packer.sightCap(p.x, p.y)); storeys > 4) {
-            const int volumes = 1 + pick(rng, 2);  // a slab and sometimes a lower one leaning on it
-            for (int v = 0; v < volumes; ++v) {
-                const double share = v == 0 ? 1.0 : 0.45 + 0.35 * rng.unit();
-                e.piece("DX_Block" + std::to_string(pick(rng, 3)) + "@" + std::to_string(pick(rng, kFinishes)), v * p.w * 0.8, v * p.d * 0.3, 0, rng, 90.0 * pick(rng, 4),
-                        p.w * 0.9, p.d * 0.9, 3.0 * storeys * share).lit = 0.6f;
-            }
+            farPlot(p, storeys, out, seed);
         }
     }
     out.commons = in.commons;
