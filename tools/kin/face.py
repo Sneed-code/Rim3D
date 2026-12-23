@@ -49,3 +49,9 @@ def jawmove(G,J,mix):
     D=G['D']; T0=(D['teeth_co']-G['c'])*100; d=moved(G,np.tile(np.eye(3),(len(T0),1,1)),mix,'teeth'); K=list(D['teeth_keys']); jo=D['teeth_d'][K.index('Face_AK_jawOpen')]*100; low=np.linalg.norm(jo,axis=1)>.6*np.linalg.norm(jo,axis=1).max()
     a=T0[low]; b=a+d[low]; ca,cb=a.mean(0),b.mean(0); U,s,Vt=np.linalg.svd((a-ca).T@(b-cb)); R=(U@np.diag([1,1,np.linalg.det(U@Vt)])@Vt).T
     return lambda q:(q-ca)@R.T+cb
+
+REST=dict(eyeBlinkLeft=.09,eyeBlinkRight=.09,eyeSquintLeft=.15,eyeSquintRight=.15) if KIN=='wolf' else {}   # a wolf's lids at rest: narrower than the pawn's
+def settle(G):
+    "the resting face, and what is left of each unit from there"
+    if REST: G['Y']=G['Y']+moved(G,carry(G),REST)
+    return G

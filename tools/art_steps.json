@@ -88,7 +88,8 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py", "tools/makehuman/mh_kin.py"],
+      "raw": ["assets/raw/kin"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -458,7 +459,7 @@
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
-      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h"],
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3D/KinArt.h"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
@@ -569,6 +570,26 @@
       "raw": ["assets/raw/harpy"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
       "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "kin-parts",
+      "what": "Make the panther-kin's and wolf-kin's ears, teeth, claws, whiskers, tails and fur locks on the finished bodies in Blender (docs/design/kin.md)",
+      "inputs": ["tools/kin/build_parts.py"],
+      "after": ["creator-bodies"],
+      "raw": ["assets/raw/kin"],
+      "needs": ["blender"],
+      "makes": ["game/Saved/Kin/KinStrands.png", "game/Saved/Kin/KinParts_panther_CreatorFemale.fbx", "game/Saved/Kin/KinParts_panther_CreatorMale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorFemale.fbx", "game/Saved/Kin/KinParts_wolf_CreatorMale.fbx"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "assets/raw/kin", "game/Saved/Kin"]},
+              {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "--python", "tools/kin/build_parts.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "assets/raw/kin", "game/Saved/Kin"]}]
+    },
+    {
+      "name": "kin-art",
+      "what": "Bring the panther-kin's and wolf-kin's coats, parts and fur materials into the game (docs/design/kin.md)",
+      "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
+      "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
+      "raw": ["assets/raw/kin", "game/Saved/Kin"],
+      "makes": ["game/Content/Rim3D/Generated/Kin"],
+      "run": [{"commandlet": "KinArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "suit-art",
@@ -789,7 +810,7 @@
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "harpy-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "makehuman-garments", "harpy-art", "kin-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "wear-textures"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],

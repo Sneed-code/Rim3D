@@ -26,6 +26,7 @@
 #include "DebugScenes.h"
 #include "HarpyArt.h"
 #include "HudIcons.h"
+#include "KinArt.h"
 #include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
 #include "CrashIntroSubsystem.h"
@@ -2012,6 +2013,71 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
 			}
 			for (const FHarpyColour& Part : HarpyColours)
+			{
+				const FString Prefix(Part.Key);
+				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				{
+					NgSetColour(Look, Part.Key, Colour);
+					bLive = true;
+				}
+				bSend |= ImGui::IsItemDeactivatedAfterEdit();
+			}
+		}
+	}
+	// An animal kin is this same person with an animal's head, paws, coat and tail (docs/design/kin.md): every slider here still applies.
+	if (ImGui::CollapsingHeader("Animal kin"))
+	{
+		const int32 Now = FMath::Clamp(FMath::RoundToInt(Full.Get(TEXT("kin"), 0.0f)), 0, KinCount - 1);
+		const auto Wear = [&Look, &bLive, &bSend](const FKinLook& Coat)
+		{
+			for (const FKinSlider& Part : KinSliders)
+			{
+				Look.Values.Add(Part.Key, Coat.*Part.Value);
+			}
+			for (const FKinColour& Part : KinColours)
+			{
+				const FLinearColor& Value = Coat.*Part.Value;
+				const float Colour[3] = {Value.R, Value.G, Value.B};
+				NgSetColour(Look, Part.Key, Colour);
+			}
+			bLive = bSend = true;
+		};
+		for (int32 Kind = 0; Kind < KinCount; ++Kind)
+		{
+			if (Kind > 0)
+			{
+				ImGui::SameLine();
+			}
+			if (ImGui::RadioButton(TCHAR_TO_UTF8(Kins[Kind].Label), Now == Kind) && Now != Kind)
+			{
+				Look.Values.Add(TEXT("kin"), static_cast<float>(Kind));
+				Look.Values.Remove(TEXT("hairStyle"));  // a kin starts with its coat alone, a human with hair again
+				if (Kind > 0)
+				{
+					Wear(KinColouring(Kind, 0));
+				}
+				bLive = bSend = true;
+			}
+		}
+		if (Now > 0)
+		{
+			for (int32 Coat = 0; Coat < KinColouringCount(Now); ++Coat)
+			{
+				if (Coat > 0)
+				{
+					ImGui::SameLine();
+				}
+				if (ImGui::Button(TCHAR_TO_UTF8(KinColouringLabel(Now, Coat))))
+				{
+					Wear(KinColouring(Now, Coat));
+				}
+			}
+			for (const FKinSlider& Part : KinSliders)
+			{
+				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+			}
+			for (const FKinColour& Part : KinColours)
 			{
 				const FString Prefix(Part.Key);
 				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};

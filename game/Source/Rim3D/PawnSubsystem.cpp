@@ -21,6 +21,7 @@
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
+#include "KinArt.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -896,6 +897,20 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 		{
 			Look.Values.Add(TEXT("harpy"), 1.0f);
 			Out.CreatorText = CreatorPeople::Encode(Look);
+		}
+		// The same for an animal kin's lineage, women and men.
+		const colony::Def* Kind = Defs && !Look.Values.Contains(TEXT("kin")) && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (const colony::Def* Gene = Kind ? colony::lineageGeneWith(*Defs, *Kind, "visual.kin") : nullptr)
+		{
+			const FString Name = UTF8_TO_TCHAR(Gene->text("visual.kin").c_str());
+			for (int32 Animal = 1; Animal < KinCount; ++Animal)
+			{
+				if (Name == Kins[Animal].Name)
+				{
+					Look.Values.Add(TEXT("kin"), static_cast<float>(Animal));
+					Out.CreatorText = CreatorPeople::Encode(Look);
+				}
+			}
 		}
 		Out.Looks = CreatorPeople::LooksFor(Look, Out.Looks);
 	}

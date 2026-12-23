@@ -5,13 +5,13 @@ from pan1 import *; from face import *; import paws
 def sparse(out,name,d,least=2e-5):
     i=np.where(np.abs(d).max(1)>least)[0]; out[name+'_i']=i.astype('i4'); out[name+'_d']=d[i].astype('f4')
 def write(sex,folder='.'):
-    G=design(sex); G['Y']=over_eye(G,G['Y']); D=G['D']; V,Y,near=G['V'],G['Y'],G['near']; c=G['c']; J=carry(G); out={}; V0=D['body_co'].astype(float)*100; B={b:p*100 for b,p in zip(D['bones'],D['bh'])}; g=list(D['body_g']); W=D['body_w']
+    G=settle(design(sex)); G['Y']=over_eye(G,G['Y']); D=G['D']; V,Y,near=G['V'],G['Y'],G['near']; c=G['c']; J=carry(G); out={}; V0=D['body_co'].astype(float)*100; B={b:p*100 for b,p in zip(D['bones'],D['bh'])}; g=list(D['body_g']); W=D['body_w']
     F=fields(G,sex); out['body']=D['body_co']; sparse(out,'KinHead',(Y-V)/100)
     hy,ph,t1=paws.hands(V0,W,g,B,None); fy,pf,t2=paws.feet(V0,G['A'],B,W,g); sparse(out,'KinHands',(hy-V0)/100); sparse(out,'KinFeet',(fy-V0)/100)
     sparse_keys=[]
     for k in D['body_keys']:
         if not k.startswith('Face_AK_'): continue
-        d=D['body_d'][list(D['body_keys']).index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:1.}))-Y; diff=(Z-d)*near[:,None]
+        d=D['body_d'][list(D['body_keys']).index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:1.-REST.get(k[8:],0)}))-Y; diff=(Z-d)*near[:,None]
         if np.abs(diff).max()>.02: sparse(out,'Face_'+k[8:],diff/100,1e-4); sparse_keys.append(k[8:])
     out['faces']=np.array(sparse_keys)
     e=D['eyes_co']; out['eyes']=e; out['eyes_d']=(eyes_of_kin(G)/100+c-e).astype('f4')

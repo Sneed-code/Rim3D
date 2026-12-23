@@ -60,5 +60,13 @@
 
   { "defName": "HarpyBody", "parent": "RaceGeneBase", "label": "harpy body", "category": "Cosmetic",
     "description": "Feathered wings on the back, a bird's scaled shins and taloned feet, and long ears swept back.",
-    "visual": { "harpyParts": true } }
+    "visual": { "harpyParts": true } },
+
+  { "defName": "PantherKinBody", "parent": "RaceGeneBase", "label": "panther-kin body", "category": "Cosmetic",
+    "description": "A big cat's head, ears, paws and long tail on a human build, with short fur all over: black, spotted, snow or plain.",
+    "visual": { "kin": "Panther" } },
+
+  { "defName": "WolfKinBody", "parent": "RaceGeneBase", "label": "wolf-kin body", "category": "Cosmetic",
+    "description": "A wolf's head, ears, paws and brush on a human build, with fur all over, thickest on the cheeks, neck and tail.",
+    "visual": { "kin": "Wolf" } }
 ]

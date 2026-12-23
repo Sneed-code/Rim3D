@@ -3,6 +3,7 @@ from kinfit import *
 FN=('thumb','index','middle','ring','pinky')
 def seg(P,a,b):
     d=b-a; L=np.linalg.norm(d); t=((P-a)@d)/L**2; return t,a+np.clip(t,0,1)[:,None]*d,d/L
+def unit3(a): return a/np.linalg.norm(a)
 def hands(V,W,g,B,Bt,thick=1.22,tip=1.18,short=.94):
     Y=V.copy(); pad=np.zeros(len(V)); tips=[]
     for sd in('l','r'):
@@ -22,7 +23,13 @@ def hands(V,W,g,B,Bt,thick=1.22,tip=1.18,short=.94):
             off+=pn*(und*.16*(np.exp(-((s-2.5)/.3)**2)+.6*np.exp(-((s-1.45)/.28)**2)))[:,None]
             C2=pts[0]+(C-pts[0])*(1-(1-short)*u[:,None]); Y[k]+=((C2+off)-V[k])*ww[:,None]
             pad[k]=np.maximum(pad[k],ss(.35,.7,und)*np.maximum(np.exp(-((s-2.5)/.36)**4),np.exp(-((s-1.45)/.3)**4)))
-            e2=pts[0]+(end-pts[0])*short; tips.append((e2,d3,-pn,f,sd,best[(s>2.3)&(s<2.8)].mean()*thick*tip))
+            # the fingertip: one round end over the pawn's nail, with a strong claw out of the top of it
+            up=-pn
+            if f=='thumb': up=unit3(unit3(end-B['index_02_'+sd])-.55*pn)
+            up=unit3(up-(up@d3)*d3); e2=pts[0]+(end-pts[0])*short; a0=pts[2]+(e2-pts[2])*.42; q=Y[k]-a0; ax_=q@d3; ln3=(e2-a0)@d3; mine=(w[k]>.5)&(s>2.0)
+            c_=(Y[k][mine&(np.abs(ax_)<.25)]-a0); c_=c_-np.outer(c_@d3,d3); mid_=(c_.max(0)+c_.min(0))/2; a0=a0+mid_; q=Y[k]-a0; ax_=q@d3; R=np.percentile(np.linalg.norm(c_-mid_,axis=1),60)
+            r_=np.sqrt((ax_/ln3)**2+(np.linalg.norm(q-np.outer(ax_,d3),axis=1)/R)**2); m=ss(-.12*ln3,.35*ln3,ax_)*mine; Y[k]+=q*(1/np.maximum(r_,.25)-1)[:,None]*m[:,None]
+            tips.append((a0+d3*ln3*.93,d3,up,f,sd,R))
         # the palm's own pad
         c=(ix+pk)/2*.55+hb*.45; q=V-c; h=np.linalg.norm(q-np.outer(q@pn,pn),axis=1); hw=W[:,[i for i,n in enumerate(g) if n.endswith('_'+sd) and n.split('_')[0] in FN+('hand',)]].sum(1)
         N=(q@pn); p=ss(3.0,2.0,h)*(N>.25)*(hw>.5); Y+=pn*(p*.25)[:,None]; pad=np.maximum(pad,p)
@@ -70,10 +77,10 @@ def feet(V,A,B,W,g,wide=1.20,toe=1.0):
         so=(z<.9)&(V[ft]@d>-1e9); main=ss(4.2,3.2,np.hypot((u+1.0)*1.35,v))*(z<1.0); pad[ft]=np.maximum(pad[ft],main*(pad[ft]<.5)); 
         heel=ss(3.0,2.2,np.hypot(u+14.0,v))*(z<.9)*.0; pad[ft]=np.maximum(pad[ft],heel)
     return Y,pad,tips
-def claws(tips,ln=(1.25,1.55)):
+def claws(tips,ln=(1.55,1.55)):
     P=[];F=[];n=0
     for p,d,up,f,sd,r in tips:
-        toe=f.startswith('toe'); L=(ln[1] if toe else ln[0]); R=.24 if toe else .19; d=d/np.linalg.norm(d); up=up-(up@d)*d; up/=np.linalg.norm(up); sx=np.cross(d,up); a0=p+up*r*(.28 if toe else .35)-d*(.45 if toe else .55)
+        toe=f.startswith('toe'); L=(ln[1] if toe else ln[0]); R=.24 if toe else .30; d=d/np.linalg.norm(d); up=up-(up@d)*d; up/=np.linalg.norm(up); sx=np.cross(d,up); a0=p+up*r*(.28 if toe else .42)-d*(.45 if toe else .62)
         m,k=12,10
         for i in range(m):
             t=i/(m-1); an=t*1.35; c=a0+d*L*np.sin(an)/1.0*.95-up*L*(1-np.cos(an))*.75; tn=d*np.cos(an)-up*np.sin(an); u2=np.cross(sx,tn); rr=R*(1-t**1.6)+.012

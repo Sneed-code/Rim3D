@@ -53,8 +53,13 @@ def shapes(plain, kin, log=print):
     if not body:
         log("kin: no body mesh among", ", ".join(plain))
         return {}
-    skin = np.asarray(plain[body], dtype=np.float64).reshape(-1, 3)
-    source, far = nearest(skin, np.asarray(kin["body"], dtype=np.float64))
+    # The builds' own units and origin may not be the finished body's: the two boxes round the same skin say how they differ.
+    own = np.asarray(plain[body], dtype=np.float64).reshape(-1, 3)
+    made = np.asarray(kin["body"], dtype=np.float64)
+    size = float(np.median(np.ptp(made, axis=0) / np.maximum(np.ptp(own, axis=0), 1e-9)))
+    shift = made.min(0) - own.min(0) * size
+    skin = own * size + shift
+    source, far = nearest(skin, made)
     lost = far > NEAR
     if lost.mean() > 0.01:
         log("kin: %.0f%% of the body's points moved since the kin were shaped: run tools/kin/shapes.py again" % (lost.mean() * 100))
@@ -65,18 +70,18 @@ def shapes(plain, kin, log=print):
         full[kin[name + "_i"]] = kin[name + "_d"]
         d = full[source]
         d[lost] = 0.0
-        return (skin + d).astype(np.float32).ravel()
+        return ((skin + d - shift) / size).astype(np.float32).ravel()
 
     head = {body: moved("KinHead")}
     for name, flat in plain.items():
         part = part_of(name)
-        p = np.asarray(flat, dtype=np.float64).reshape(-1, 3)
+        p = np.asarray(flat, dtype=np.float64).reshape(-1, 3) * size + shift
         if part == "eyes":
             i, _ = nearest(p, np.asarray(kin["eyes"], dtype=np.float64))
-            head[name] = (p + kin["eyes_d"][i]).astype(np.float32).ravel()
+            head[name] = ((p + kin["eyes_d"][i] - shift) / size).astype(np.float32).ravel()
         elif part == "hide":
             # The animal has teeth of its own and no lashes or brows: the pawn's are drawn together inside the head.
-            head[name] = np.repeat((kin["c"] + np.array([0.0, 0.06, 0.0]))[None], len(p), 0).astype(np.float32).ravel()
+            head[name] = np.repeat(((kin["c"] + np.array([0.0, 0.06, 0.0]) - shift) / size)[None], len(p), 0).astype(np.float32).ravel()
     out = {"Head": head, "Hands": {body: moved("KinHands")}, "Feet": {body: moved("KinFeet")}}
     for unit in kin["faces"]:
         out["_" + str(unit)] = {body: moved("Face_" + str(unit))}

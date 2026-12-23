@@ -64,6 +64,7 @@
 
 #include "HarpyArt.h"
 #include "HarpyMaterials.h"
+#include "KinMaterials.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
@@ -2717,26 +2718,32 @@ namespace
 		{
 			return false;
 		}
+		bool bThere = false;
+		UMaterialExpressionCustom* Old = nullptr;
 		for (UMaterialExpression* Expression : Material->GetExpressions())
 		{
-			if (const auto* Parameter = Cast<UMaterialExpressionTextureObjectParameter>(Expression); Parameter && Parameter->ParameterName == TEXT("GarmentCover"))
+			const auto* Parameter = Cast<UMaterialExpressionTextureObjectParameter>(Expression);
+			bThere |= Parameter && Parameter->ParameterName == TEXT("GarmentCover");
+			auto* Node = Cast<UMaterialExpressionCustom>(Expression);
+			Old = Node && Node->Description == TEXT("GarmentCover") && Node->Code != MhGarmentCoverCode ? Node : Old;
+		}
+		if (bThere)
+		{
+			// Already there: bring an older cut's code up to date (the small-texture guard), and add what came after it.
+			if (Old)
 			{
-				// Already there: bring an older cut's code up to date (the small-texture guard below).
-				for (UMaterialExpression* Other : Material->GetExpressions())
-				{
-					auto* Old = Cast<UMaterialExpressionCustom>(Other);
-					if (Old && Old->Description == TEXT("GarmentCover") && Old->Code != MhGarmentCoverCode)
-					{
-						Old->Code = MhGarmentCoverCode;
-						MhAddHarpyPins(Material, Old);
-						HarpyMaterials::AddSkin(Material);
-						UMaterialEditingLibrary::RecompileMaterial(Material);
-						MhSave(Material);
-						return true;
-					}
-				}
+				Old->Code = MhGarmentCoverCode;
+				MhAddHarpyPins(Material, Old);
+				HarpyMaterials::AddSkin(Material);
+			}
+			const bool bFur = KinMaterials::AddFur(Material);
+			if (!Old && !bFur)
+			{
 				return false;
 			}
+			UMaterialEditingLibrary::RecompileMaterial(Material);
+			MhSave(Material);
+			return true;
 		}
 		auto* Cover = Cast<UMaterialExpressionTextureObjectParameter>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureObjectParameter::StaticClass(), -1400, 4200));
 		Cover->ParameterName = TEXT("GarmentCover");
@@ -2768,6 +2775,7 @@ namespace
 		Cut->Inputs[3].Input.Connect(0, High);
 		MhAddHarpyPins(Material, Cut);
 		HarpyMaterials::AddSkin(Material);
+		KinMaterials::AddFur(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
 		{

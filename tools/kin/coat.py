@@ -26,7 +26,8 @@ def fields(G,sex):
     lipn=np.array([]); lo,up=G['seal']; s=np.r_[lo,up]
     dl=cKDTree(Y[s]).query(Y)[0]
     vis=np.load('vis_'+sex+'.npy')
-    bare=np.clip(np.maximum.reduce([nm*1.3,G['nostril']*1.5,(vis<.12)*G['near']*1.0*(G['ear']==0),ss(.98,.80,G['er']/G['S']['eye']*1.06)]),0,1)
+    eyes_=ss(2.9,2.4,G['er'])*(z>-2.2)*(y<4); far_=1-eyes_*ss(1.10,1.22,G['er']/G['S']['eye'])      # the fold beyond the lids keeps its fur
+    bare=np.clip(np.maximum.reduce([nm*1.3,G['nostril']*1.5,(vis<.12)*G['near']*1.0*(G['ear']==0)*far_,ss(.98,.80,G['er']/G['S']['eye']*1.06)]),0,1)
     lift=.10+.22*cheek+.20*thr
     return dict(L=L,d=d,N=N,bare=bare,nose=nm,cheek=cheek,thr=thr,lift=lift,dl=dl)
 def sample(P,T,n,rng,w=None):
@@ -51,9 +52,9 @@ def grow_fur(P,T,F,n,rng,pts=6,clump=.35,csize=.33,rough=.12):
 
 def ball(G,sg):
     q=G['ye'][G['ye'][:,0]*sg>0]; R=(q[:,2].max()-q[:,2].min())/2*.93; return np.array([(q[:,0].min()+q[:,0].max())/2,q[:,1].min()+R*.86,(q[:,2].min()+q[:,2].max())/2]),np.array([R,R*.83,R])
-def over_eye(G,Y,gap=.05):
+def over_eye(G,Y,gap=None):
     "lids and the skin round them slide over the eyeball, never through it"
-    Y=Y.copy(); vis=G['vis']
+    Y=Y.copy(); vis=G['vis']; gap=gap or (.11 if KIN=='wolf' else .10)
     for sg in(1,-1):
         m,r=ball(G,sg); p=(Y-m)/r; rho=np.linalg.norm(p,axis=1); lim=1+gap/r[0]
         k=G['near']&(rho<lim)&(rho>.55)&(p[:,1]<.35)&(vis>.045); w=ss(.55,.75,rho)[:,None]; Y=np.where(k[:,None],Y*(1-w)+w*(m+p/np.maximum(rho,1e-6)[:,None]*lim*r),Y)

@@ -1,0 +1,51 @@
+# Animal kin: panther-kin and wolf-kin
+
+sneed, 2026-12-23: "wolf-kin, panther-kin"; "furry all over"; women "very short fur (like a fine texture)" and a shorter muzzle in an
+anime style, men may have a heavier, more animal head; "furries would have underlying different skin tones"; "same bones different
+shell", so motion capture fits; made to be reused in other games. Look only for now: no strengths, weaknesses or behaviour. The groin
+is not touched: it stays the pawn's own body, bare, in the kin's skin colour. Adults only.
+
+## What a kin is
+
+A pawn, woman or man, with a layer on top. Body, age, weight, build, clothes, gear, health and motions stay the pawn's own.
+
+| Part | How it stays with the pawn |
+|---|---|
+| Head | A shape of the body mesh (`KinPantherHead`, `KinWolfHead`): the pawn's own head points moved onto a real leopard's or dog's head. Skeleton, eyes and jaw unchanged |
+| Face | The same 52 face units people use, worked out again for the animal head (`Kin<Kin>_<unit>`), so talking, blinking and every expression play |
+| Hands, feet | Shapes (`KinHands`, `KinFeet`): thicker fingers with pads that still grip; broad paws. Claws are parts |
+| Coat | In the pawn's skin material (`KinMaterials.h`), short fur lying along the real coat's direction. Costs one test on everybody else |
+| Ears, teeth, tongue, claws, whiskers, tail, longer locks | One mesh per kin and body on the body's skeleton (`tools/kin/build_parts.py`). Every piece knows the spot of skin it grows on and takes that skin's weights and its move under every slider and face unit |
+| Skin | Nose, lips, eyelids, pads, ears' insides and bare skin take the kin's own skin colour (dark grey, black, brown, pinkish) |
+
+Under clothes the locks are cut by the body's cover sheet, read at each lock's root. Gloves hide the claws, shoes the feet's, a closed
+helmet the head, a bulky suit all of it (`UpdateKinCover`).
+
+**In a crowd:** the parts have four levels of detail (about 100, 55, 15 and 5 percent of the points); far off only the skin's coat and
+the outline of ears and tail are left.
+
+## Settings
+
+`KinArt.h` lists the kins, sliders and colours once; the character screens, the saved look (`kin=Panther;kinBase=...`) and
+`KinRandomLook` read it. Coats: panther-kin black, leopard, snow leopard, cougar; wolf-kin grey, black, white, red.
+
+## Another kin
+
+1. A free, real animal head (never AI-made). Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
+   the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
+2. A row in `Kins` in `KinArt.h` and its coats in `PawnKin.cpp`.
+3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `kin-art`.
+
+**Another game:** the layer needs a body mesh with a known skin sheet and face units; what has to be fitted again is `mh_kin.py` (body
+points), the rest reads the finished mesh.
+
+## Tools
+
+`shapes.py` (head, hands and feet on the body), `face.py` (face units), `parts.py` (ears, tail, locks), `coat.py` (masks) made the raw
+files; they are workshop scripts with paths of the cloud machine they ran on. `body.py` and `furrend.py` draw full hair pictures;
+`gv.sh` and `gameview.py` draw the game's own cheaper fur without Unreal (same maths as `KinMaterials.h`: change both).
+
+## Sources
+
+- Leopard: Fab Standard licence. Shapes made from it are for the game, **never in this public repo**.
+- Dog head for the wolf: "Police Dog" by Chenchanchong, CC BY 4.0 (credit needed).

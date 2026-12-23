@@ -31,7 +31,8 @@ namespace CreatorPeople
 	 * hair, clothes and body updates show in both. Names: height (mesh scale), sex, older, weight, muscle, breasts (-1..1
 	 * where they are signed), hairStyle (index, HairStyleLabel), hairR/G/B, skinR/G/B, irisR/G/B (sRGB 0..1),
 	 * pubic (0 none, 1 natural, 2 trimmed, 3 shaved), legLength, armLength (times the body's own), harpy (1 on a woman:
-	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours.
+	 * wings, bird legs and swept ears) with HarpyArt.h's HarpySliders and HarpyColours,
+	 * kin (0 human, else KinArt.h's Kins) with its KinSliders and KinColours.
 	 */
 	constexpr int32 kDefaultSeed = -1;
 	struct FLook

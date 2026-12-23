@@ -17,6 +17,8 @@ if J.get('hdri'):
 if J.get('ground'):
     me=bpy.data.meshes.new('g'); me.from_pydata([(-60,-60,0),(60,-60,0),(60,60,0),(-60,60,0)],[],[(0,1,2,3)]); o=bpy.data.objects.new('g',me); s.collection.objects.link(o); m=bpy.data.materials.new('g'); m.use_nodes=True; b=m.node_tree.nodes['Principled BSDF']; b.inputs['Roughness'].default_value=.9; me.materials.append(m); t2=m.node_tree
     gc=t2.nodes.new('ShaderNodeTexCoord'); gm=t2.nodes.new('ShaderNodeMapping'); gm.inputs['Scale'].default_value=(.6,.6,.6); t2.links.new(gc.outputs['Object'],gm.inputs[0])
+    # the ground ends in the picture's own forest floor, not in a line
+    xy=t2.nodes.new('ShaderNodeVectorMath'); xy.operation='LENGTH'; t2.links.new(gc.outputs['Object'],xy.inputs[0]); nz=t2.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value=1.3; nz.inputs['Detail'].default_value=8; ad=t2.nodes.new('ShaderNodeMath'); ad.operation='MULTIPLY_ADD'; ad.inputs[1].default_value=2.4; t2.links.new(nz.outputs[0],ad.inputs[0]); t2.links.new(xy.outputs['Value'],ad.inputs[2]); mr2=t2.nodes.new('ShaderNodeMapRange'); mr2.inputs[1].default_value=3.0; mr2.inputs[2].default_value=5.2; mr2.inputs[3].default_value=1; mr2.inputs[4].default_value=0; t2.links.new(ad.outputs[0],mr2.inputs[0]); t2.links.new(mr2.outputs[0],b.inputs['Alpha'])
     for f_,k_ in(('hdr/ground_c.jpg','c'),('hdr/ground_n.jpg','n')):
         im=t2.nodes.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(__import__('os').path.abspath(f_)); t2.links.new(gm.outputs[0],im.inputs[0])
         if k_=='c': t2.links.new(im.outputs[0],b.inputs['Base Color'])

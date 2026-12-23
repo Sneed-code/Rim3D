@@ -18,6 +18,7 @@
 #include <map>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
@@ -92,9 +93,25 @@ TEST_CASE("genes: harpies are women only, whoever asks") {
     CHECK(looks.lineage == "Harpy");
 }
 
+TEST_CASE("genes: panther-kin and wolf-kin are women and men, and say which animal to draw") {
+    const auto defs = genesTestDefs();
+    for (const auto& [lineage, animal] : {std::pair{"PantherKin", "Panther"}, std::pair{"WolfKin", "Wolf"}}) {
+        const Def* gene = lineageGeneWith(*defs, *defs->find("Lineages", lineage), "visual.kin");
+        REQUIRE(gene != nullptr);
+        CHECK(gene->text("visual.kin") == animal);
+        for (const bool female : {true, false}) {
+            PawnLooks looks;
+            std::string error;
+            CHECK(generateLooks(*defs, 7, female, lineage, looks, error));
+            CHECK(looks.lineage == lineage);
+            CHECK(looks.female == female);
+        }
+    }
+}
+
 TEST_CASE("genes: every lineage's genes exist, the baseline only learns faster, and the effects add up") {
     const auto defs = genesTestDefs();
-    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy"}) {
+    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin"}) {
         PawnGenes genes;
         std::string error;
         CHECK_MESSAGE(makeGenes(*defs, lineage, genes, error), lineage << ": " << error);

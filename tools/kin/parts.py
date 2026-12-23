@@ -1,7 +1,7 @@
 """The kin's own art for the game (docs/design/kin.md): the coat as masks on the pawn's own skin sheet (so its colours stay
 sliders), and locks of fur that know which bit of skin they grow from. Run after shapes.py: adds the locks to its files and writes
 T_Kin<Kin>Coat.png (R spots or dark guard hairs, G rosette filling or warm patches, B pale, A face marks) and T_Kin<Kin>Fur_<sex>.png
-(RG which way the fur lies on the sheet, B how bare, A how long)."""
+(RG which way the fur lies on the sheet, B how bare, A whose colour bare skin has: 1 the skin's, .5 the nose's, 0 nostrils and mouth)."""
 from body import *
 from PIL import Image
 def raster(uv,ls,size):
@@ -33,13 +33,15 @@ def bake(sex,size=2048):
         warm=np.exp(-((np.sin(Q[:,2]*.21+Q[:,0]*.13)+np.cos(Q[:,1]*.19))/1.1)**2)*(1-pale)*.6; out[on]=np.c_[np.clip(.12+.80*dark-.10*pale,0,1),warm,pale,dark]
     # the way the fur lies, in the sheet's own directions
     P=A['P0'][lv[tr]]; q=uv[tr]; e1,e2=P[:,1]-P[:,0],P[:,2]-P[:,0]; u1,u2=q[:,1]-q[:,0],q[:,2]-q[:,0]; det=u1[:,0]*u2[:,1]-u2[:,0]*u1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det); Tn=(e1*u2[:,1:]-e2*u1[:,1:])/det[:,None]; Bn=(e2*u1[:,:1]-e1*u2[:,:1])/det[:,None]
-    d=unit(g(A['d'])); k=own[on]; f=np.c_[(d*unit(Tn[k])).sum(1),(d*unit(Bn[k])).sum(1)]; f/=np.maximum(np.linalg.norm(f,axis=1,keepdims=True),1e-6); fur=np.zeros((size,size,4),'f4'); fur[...,:2]=.5; bare=np.maximum(g(A['bare']),g(A['pad'])); fur[on]=np.c_[f*.5+.5,bare,np.clip(g(A['L'])/4,0,1)]
+    d=unit(g(A['d'])); k=own[on]; f=np.c_[(d*unit(Tn[k])).sum(1),(d*unit(Bn[k])).sum(1)]; f/=np.maximum(np.linalg.norm(f,axis=1,keepdims=True),1e-6); fur=np.zeros((size,size,4),'f4'); fur[...,:2]=.5; bare=np.maximum(g(A['bare']),g(A['pad'])); G=A['G']; V=G['V']; hm=G['near']; nm=A['Fh']['nose']*hm; vis=G['vis']; inn=(vis<.10)&(np.abs(V[:,0])<4)&(V[:,2]<-4.6)&hm; ns=np.maximum(np.clip(G['nostril']*1.6,0,1),(vis<.12)*(nm>.2))*hm; ns=np.maximum(ns,inn*.9)
+    # A: whose colour bare skin has: 1 the skin's, .5 the nose's, 0 nostrils and the inside of the mouth
+    fur[on]=np.c_[f*.5+.5,bare,np.clip(g((1-.5*nm)*(1-ns)),0,1)]
     return A,spread(out,on),spread(fur,on)
 def locks(A,sex,n,rng):
     """tufts where the coat is long enough to stand off the skin: 5 points each, the skin under the root, how wide"""
     G,P,T=A['G'],A['P0'],A['T']; L=A['L']; long=ss(.75,1.5,L)*(A['bare']<.4)*(G['V'][:,2]>-30); t=T[long[T].min(1)>.03]; F=dict(L=L*1.08,d=A['d'],N=A['N'],bare=1-long,lift=A['lift']+.06); C,Lr,k,b=grow_fur(P,t,F,n,rng,pts=5,clump=.7,rough=.22); C=C-(A['N'][t[k]]*b[...,None]).sum(1)[:,None]*.05; return C,t[k],b,Lr
 def tail_locks(P,F,d,N,L,n,rng):
-    t=tri(F); C,Lr,k,b=grow_fur(P,t,dict(L=L,d=d,N=N,bare=np.zeros(len(P)),lift=np.full(len(P),.34 if KIN=='wolf' else .16)),n,rng,pts=5,clump=.6,rough=.2); return C,t[k],b,Lr
+    t=tri(F); C,Lr,k,b=grow_fur(P,t,dict(L=L,d=d,N=N,bare=np.zeros(len(P)),lift=np.full(len(P),.66 if KIN=='wolf' else .16)),n,rng,pts=5,clump=.6,rough=.2); return C,t[k],b,Lr
 if __name__=='__main__':
     folder=sys.argv[1]; rng=np.random.default_rng(11)
     for s_ in('CreatorFemale','CreatorMale'):
@@ -55,7 +57,7 @@ if __name__=='__main__':
         n_=48; m=14; x=np.linspace(0,1,n_); at=x*ln; pc=np.stack([np.interp(np.minimum(at,cu[-1]),cu,J_[:,a]) for a in range(3)],1); over=np.maximum(at-cu[-1],0)[:,None]; pc+=over*unit(J_[-1]-J_[-2])
         for _ in range(12): pc[1:-1]=.5*pc[1:-1]+.25*(pc[2:]+pc[:-2])
         d=unit(np.gradient(pc,axis=0)); r=np.interp(x,[0,.12,.8,1],[2.1,1.8,1.55,1.2])*(1 if w else 1.15)*np.sqrt(np.clip(1-np.clip((x-.965)/.036,0,1)**2,0,1)); sd=unit(np.cross(d,[0,0,1.])); up=np.cross(sd,d); an=np.linspace(0,2*np.pi,m,endpoint=False); ring=(np.cos(an)[None,:,None]*sd[:,None]+np.sin(an)[None,:,None]*up[:,None]); TP=(pc[:,None]+ring*np.maximum(r,.02)[:,None,None]).reshape(-1,3); TF=[[i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j] for i in range(n_-1) for j in range(m)]
-        tl=np.repeat(x,m); L=np.interp(tl,[0,.1,.6,.95,1],[1.2,3.2,5.8,4.8,3.6] if KIN=='wolf' else [.6,.8,1.1,1.3,1.2]); C,ti,b,Lr=tail_locks(TP,TF,np.repeat(d,m,0),ring.reshape(-1,3),L,3000 if KIN=='wolf' else 2600,rng)
+        tl=np.repeat(x,m); L=np.interp(tl,[0,.1,.6,.95,1],[2.0,5.5,8.2,7.6,5.5] if KIN=='wolf' else [.6,.8,1.1,1.3,1.2]); C,ti,b,Lr=tail_locks(TP,TF,np.repeat(d,m,0),ring.reshape(-1,3),L,3000 if KIN=='wolf' else 2600,rng)
         Z.update(tail=(TP/100).astype('f4'),tail_f=np.array(TF),tail_t=tl.astype('f4'),tail_len=ln/100,tail_lock=(C/100).astype('f4'),tail_lock_tri=ti,tail_lock_bary=b.astype('f4'),tail_bones=(J_/100).astype('f4'))
         # the ears' own fur: short outside, pale wisps inside
         Q,EF,out,vv,aa,up=animal_ear(w); et=tri(EF); en=vnorm(Q,et); en*=np.where((en[:,1]>0)==(out>.5),1,-1)[:,None]; e=unit(np.ones((len(Q),1))*up); e=unit(e-(e*en).sum(1)[:,None]*en); inw=unit(e*.7+unit(np.array([-.35,-.35,.9]))*.6)
