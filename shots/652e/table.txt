@@ -1,0 +1,23 @@
+﻿== base : -HairOnly=Low_ponytail,Layered,Long_with_bangs
+   done in 105 s
+== nowind : -HairOnly=Low_ponytail,Layered,Long_with_bangs -ini:Engine:[SystemSettings]:Pawns.StrandHairWindCap=0
+   done in 104 s
+== noinertia : -HairOnly=Low_ponytail,Layered,Long_with_bangs -ini:Engine:[SystemSettings]:Pawns.StrandHairInertia=0
+   done in 104 s
+== headframe : -HairOnly=Low_ponytail,Layered,Long_with_bangs -ini:Engine:[SystemSettings]:Pawns.StrandHairGravityFrame=1
+   done in 104 s
+== nosim : -HairOnly=Low_ponytail,Layered,Long_with_bangs -ini:Engine:[SystemSettings]:r.HairStrands.Simulation=0
+   done in 106 s
+== stiffall : -HairOnly=Low_ponytail,Layered,Long_with_bangs -ini:Engine:[SystemSettings]:Pawns.StrandHairWindCap=0 -ini:Engine:[SystemSettings]:Pawns.StrandHairInertia=0 -ini:Engine:[SystemSettings]:Pawns.StrandHairGravityFrame=1
+   done in 105 s
+faceHeld (limit 0.05) / uprightFrames / resets
+phase                       base              nowind            noinertia         headframe         nosim             stiffall          
+Layered_vest_bow            0.102/57/0        0.097/58/0        0.016/57/0        0.000/56/0        0.000/52/0        0.001/52/0        
+Layered_vest_idle           0.001/235/0       0.005/234/0       0.001/228/0       0.000/236/0       0.000/238/0       0.000/219/0       
+Layered_vest_walk           0.000/124/0       0.000/126/0       0.000/127/0       0.001/128/0       0.000/124/0       0.024/104/0       
+Long_with_bangs_vest_bow    0.001/72/0        0.029/62/0        0.007/73/0        0.001/70/0        0.000/73/0        0.144/72/0        
+Long_with_bangs_vest_idle   0.001/209/0       0.001/198/0       0.029/210/0       0.289/202/0       0.000/228/0       0.276/210/0       
+Long_with_bangs_vest_walk   0.000/115/0       0.000/106/0       0.000/117/0       0.007/112/0       0.000/125/0       0.000/115/0       
+Low_ponytail_vest_bow       0.036/56/0        0.013/51/0        0.131/54/0        0.001/60/0        0.000/60/0        0.001/55/0        
+Low_ponytail_vest_idle      0.379/218/0       0.349/223/0       0.321/234/0       0.000/236/0       0.000/233/0       0.000/233/0       
+Low_ponytail_vest_walk      0.008/122/0       0.006/121/0       0.006/128/0       0.001/130/0       0.001/116/0       0.001/129/0       
