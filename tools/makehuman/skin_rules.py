@@ -383,9 +383,9 @@ def draw_hand(mesh, size):
     inside = palm * step(-0.1, 0.12, T) * (1 - step(1.18, 1.32, T))
     x, y = S * cm_s, T * cm_t
     to = lambda pts: np.array(pts) * [cm_s, cm_t]
-    lines = [(curve(to([(-0.20, 0.80), (0.12, 0.74), (0.42, 0.55), (0.52, 0.28), (0.46, 0.05)])), 0.036, 0.040),  # round the thumb
-             (curve(to([(-0.20, 0.82), (0.20, 0.76), (0.62, 0.64), (1.05, 0.48)])), 0.030, 0.036),                  # across the middle
-             (curve(to([(1.28, 0.80), (0.85, 0.82), (0.45, 0.92), (0.20, 1.08)])), 0.032, 0.036),                   # under the fingers
+    lines = [(curve(to([(-0.20, 0.80), (0.12, 0.74), (0.42, 0.55), (0.52, 0.28), (0.46, 0.05)])), 0.022, 0.046),  # round the thumb
+             (curve(to([(-0.20, 0.82), (0.20, 0.76), (0.62, 0.64), (1.05, 0.48)])), 0.019, 0.042),                  # across the middle
+             (curve(to([(1.28, 0.80), (0.85, 0.82), (0.45, 0.92), (0.20, 1.08)])), 0.020, 0.042),                   # under the fingers
              (curve(to([(0.60, 0.12), (0.56, 0.45), (0.52, 0.85)])), 0.012, 0.028)]
     wob = noise.at(s.pos, 1.1) * 0.07 + noise.at(s.pos, 0.3) * 0.02
     for _ in range(110):
@@ -402,7 +402,7 @@ def draw_hand(mesh, size):
         k = step(0.0, 0.12, t) * step(1.0, 0.8, t) * inside[m]
         out.height[m] -= depth * bump(d, wide) * k
         out.height[m] += depth * 0.3 * (bump(d, 0.16) - bump(d, wide)) * k
-        out.grime[m] = np.maximum(out.grime[m], np.clip(depth / 0.036, 0, 1) * 0.75 * bump(d, wide) * k)
+        out.grime[m] = np.maximum(out.grime[m], np.clip(depth / 0.022, 0, 1) * 0.60 * bump(d, wide) * k)
 
     # Creases across the wrist's palm side.
     for o, dep in ((-0.02, 0.02), (0.035, 0.014)):
