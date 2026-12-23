@@ -689,6 +689,16 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     });
     movement_->setBodyHeight([this](Entity pawn) { return bodyHeightM(pawn); });
     movement_->setSolidBody([this](Entity pawn) { return combat_->motion().wreckRadius(pawn); });
+    // How long and wide the big insects are, cached per def (measured from their models: race.bodyAheadM, race.bodySideM).
+    movement_->setFootprint([this, prints = std::vector<MovementSystem::BodySpan>()](Entity pawn) mutable {
+        const DefId def = things_->registry().get<Thing>(pawn).def;
+        while (prints.size() <= static_cast<size_t>(def.value)) {
+            const Def& kind = defs_->get(DefId{static_cast<decltype(def.value)>(prints.size())});
+            const float ahead = static_cast<float>(kind.number("race.bodyAheadM", 0.0));
+            prints.push_back({ahead, static_cast<float>(kind.number("race.bodySideM", static_cast<double>(ahead)))});
+        }
+        return prints[static_cast<size_t>(def.value)];
+    });
     movement_->setBigBodies([this](std::vector<MovementSystem::BodyPost>& posts) {
         const Entity queen = lair_ != nullptr ? lair_->queen() : kNoEntity;
         const entt::registry& reg = things_->registry();

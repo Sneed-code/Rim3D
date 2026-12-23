@@ -522,7 +522,7 @@ void LegGait::keepUp(std::vector<LegVec>& joints, const Ground& ground) const {
                     const float share = 0.25f * static_cast<float>(part);
                     // On its own bone a place part of the way along comes up by only that part.
                     // A claw or blade is curved: its belly hangs below the line from its joint to its point.
-                    const float girth = k + 2 == joints.size() && part < 4 ? room * 2.6f : room;
+                    const float girth = k + 2 == joints.size() && part < 4 ? room * 3.4f : room;
                     worst = std::max(worst, sunk(joints[k] + bone * share, girth) / (k == i ? share : 1.0f));
                 }
             }
