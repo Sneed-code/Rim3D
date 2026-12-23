@@ -321,6 +321,10 @@ struct ThingView {
     int rounds = 0;
     int magazineSize = 0;
     bool reloading = false;
+    // The reload under way (docs/design/reloading.md): its steps left and in all, and whether the gun had run dry.
+    int reloadLeft = 0;
+    int reloadTotal = 0;
+    bool reloadEmpty = false;
     // sneed's cooldown bursts (docs/design/aiming.md): shots left in the gun's store of `shotStoreSize`, and the steps
     // until it is full again of the `refillSteps` it started at (both 0 when full). For the player's yellow bar.
     int shotStore = 0;

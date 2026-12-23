@@ -186,9 +186,34 @@
       ]
     },
     {
+      "name": "astra-guns",
+      "what": "Put the 26 guns Astra remade (2026-12-20) where the Codex models go, as the moving parts the game draws",
+      "inputs": ["tools/astra_guns/install_guns.py"],
+      "raw": ["{codex}/_backlog"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/astra_guns/install_guns.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "astra-gun-sounds",
+      "what": "Put the gun sounds Astra made (shots, distant shots, tails, actions, casings) into the game",
+      "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared"],
+      "needs": ["codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
+    },
+    {
+      "name": "astra-polish",
+      "what": "Put Astra's finished final-quality redos (the wall kits) where the Codex models go",
+      "inputs": ["tools/astra_polish/install_polish.py"],
+      "raw": ["{codex}/_polish"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/astra_polish/install_polish.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs", "worker-mechs"],
+      "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},

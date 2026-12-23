@@ -1,0 +1,75 @@
+"""Tests for the Astra install art steps (tools/astra_polish/install_polish.py, tools/astra_guns/install_sounds.py)."""
+import importlib.util
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(rel):
+    spec = importlib.util.spec_from_file_location(Path(rel).stem, ROOT / rel)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+polish = load("tools/astra_polish/install_polish.py")
+sounds = load("tools/astra_guns/install_sounds.py")
+
+
+class PolishTest(unittest.TestCase):
+    def test_waits_for_every_part_then_keeps_the_old_model(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex = Path(tmp)
+            job = codex / "_polish" / "WallKit_Slate"
+            job.mkdir(parents=True)
+            (job / "BRIEF_P1.md").write_text("x")
+            (job / "BRIEF_P2.md").write_text("x")
+            (job / "DONE_P1.txt").write_text("x")
+            (job / "WallKit_Slate.glb").write_bytes(b"new model")
+            old = codex / "WallKit_Slate" / "WallKit_Slate.glb"
+            old.parent.mkdir()
+            old.write_bytes(b"old")
+            self.assertIn("not finished", polish.install(codex, "WallKit_Slate"))
+            self.assertEqual(old.read_bytes(), b"old")
+            (job / "DONE_P2.txt").write_text("x")
+            self.assertIn("installed", polish.install(codex, "WallKit_Slate"))
+            self.assertEqual(old.read_bytes(), b"new model")
+            self.assertEqual((codex / "WallKit_Slate" / "_pre_polish" / "WallKit_Slate.glb").read_bytes(), b"old")
+            self.assertEqual(polish.install(codex, "WallKit_Slate"), "up to date")
+
+    def test_unsplit_job_uses_done(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp) / "Job"
+            job.mkdir()
+            self.assertFalse(polish.finished(job))
+            (job / "DONE.txt").write_text("x")
+            self.assertTrue(polish.finished(job))
+
+
+class SoundsTest(unittest.TestCase):
+    def test_cues_get_the_prefix_and_numbered_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            codex, out = Path(tmp) / "codex", Path(tmp) / "out"
+            job = codex / "_backlog" / "Guns_Sounds_A"
+            (job / "AG_Shot_Revolver").mkdir(parents=True)
+            (job / "scripts").mkdir()
+            (job / "DONE.txt").write_text("x")
+            for i in (1, 2):
+                (job / "AG_Shot_Revolver" / f"Shot_Revolver_0{i}.wav").write_bytes(b"RIFF%d" % i)
+            old_out, old_argv = sounds.OUT, sys.argv
+            sounds.OUT = out
+            sys.argv = ["x", str(codex)]
+            try:
+                self.assertEqual(sounds.main(), 0)
+            finally:
+                sounds.OUT, sys.argv = old_out, old_argv
+            self.assertEqual(sorted(os.listdir(out)), ["AG_Shot_Revolver"])
+            self.assertEqual((out / "AG_Shot_Revolver" / "2.wav").read_bytes(), b"RIFF2")
+
+
+if __name__ == "__main__":
+    unittest.main()

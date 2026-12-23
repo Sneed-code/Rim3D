@@ -310,24 +310,19 @@ TEST_CASE("Gun changes (second batch): charge lance, machine pistol store, chain
     CHECK(factor == doctest::Approx(2.0f * sim->things().registry().get<Projectile>(unCharged).damageFactor));
     CHECK(sim->things().registry().get<Shooter>(hero).chargeFactor == doctest::Approx(1.0f));
 
-    // The machine pistol holds half: 5 of the 9 a 3-shot burst gives.
-    const Entity mp = gtPawn(*sim, 30, 60, "Gun_MachinePistol");
-    int stored = 0, size = 0, left = 0, from = 0;
-    CHECK(sim->combat().shotStore(mp, stored, size, left, from));
-    CHECK(size == 5);
-    // The chain shotgun fires three blasts, not a store of nine.
-    const Entity cs = gtPawn(*sim, 30, 70, "Gun_ChainShotgun");
-    CHECK(sim->combat().shotStore(cs, stored, size, left, from));
-    CHECK(size == 3);
+    // Their magazines (docs/plans/gun-remake.md).
+    CHECK(sim->combat().magazineSize(gtPawn(*sim, 30, 60, "Gun_MachinePistol")) == 20);
+    CHECK(sim->combat().magazineSize(gtPawn(*sim, 30, 70, "Gun_ChainShotgun")) == 10);
 
     const DefDatabase& defs = *gtDefs();
     // Cooldowns: minigun x5 (45 -> 225 steps), chain shotgun x1.5 (40.5 -> 60.75).
     CHECK(defs.find("Things", "Gun_Minigun")->number("stats.rangedWeaponCooldown") == doctest::Approx(225.0));
     CHECK(defs.find("Things", "Gun_ChainShotgun")->number("stats.rangedWeaponCooldown") == doctest::Approx(60.75));
-    // Revolver +25%, spray-and-pray guns -25% (after the 0.5 for all bullets).
-    CHECK(defs.find("Projectiles", "Bullet_Revolver")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 1.25));
+    // Revolver +25% and spray-and-pray guns -25% (after the 0.5 for all bullets); the revolver and the LMG again more for the
+    // time they now spend reloading (docs/status/dr2gnq.md).
+    CHECK(defs.find("Projectiles", "Bullet_Revolver")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 1.5));
     CHECK(defs.find("Projectiles", "Bullet_Minigun")->number("projectile.damageAmountBase") == doctest::Approx(10.0 * 0.5 * 0.75));
-    CHECK(defs.find("Projectiles", "Bullet_LMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.75));
+    CHECK(defs.find("Projectiles", "Bullet_LMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.9));
     CHECK(defs.find("Projectiles", "Bullet_HeavySMG")->number("projectile.damageAmountBase") == doctest::Approx(12.0 * 0.5 * 0.75));
     CHECK(defs.find("Things", "Gun_MachinePistol")->number("spreadFactor") == doctest::Approx(0.4));
 }

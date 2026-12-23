@@ -2910,6 +2910,13 @@ void saveShooterPart(Ar& ar, Shooter& sh) {
         ar.value("throwStage", sh.throwStage);
         ar.require(sh.throwStage <= 3, "the save file has a bad throw");
     }
+    if (ar.sectionVersion() >= 9) {  // real magazines
+        ar.value("reloadFrom", sh.reloadFrom);
+        ar.value("reloadHad", sh.reloadHad);
+        ar.require(sh.reloadFrom >= 0 && sh.reloadHad >= 0, "the save file has a bad reload");
+    } else if (sh.phase == ShotPhase::Reloading) {
+        sh.reloadFrom = sh.stepsLeft;
+    }
 }
 
 template <typename Ar>
@@ -4763,7 +4770,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 8, [&] {
+    ar.section("combat", 9, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });

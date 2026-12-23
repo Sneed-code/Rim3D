@@ -120,10 +120,15 @@ struct Shooter {
     float recoil = 0.0f;  // extra spread from the shots just fired, as a slope; wears off
     // sneed's cooldown bursts (CombatRules cooldownBursts, docs/design/aiming.md): the gun's store of shots. The first
     // shot from a full store starts `refill`; when it runs out the store is full again, however many were fired.
+    // A gun with a magazine uses `refill` too: a fighter's volleys start at least the gun's cooldown apart.
     int stored = -1;              // shots left in the store; -1: full
     int refill = 0;               // steps until the store is full again; 0: full, not counting
     int refillFrom = 0;           // the steps `refill` started at
-    Entity storeGun = kNoEntity;  // the weapon the store is for; another one in the hands starts full
+    Entity storeGun = kNoEntity;  // the weapon the store (or the reload) is for; another one in the hands starts full
+    // The reload under way (phase Reloading, docs/design/reloading.md): the steps it takes in all, and the rounds the
+    // gun had when it began (0: it had run dry). `stepsLeft` counts it down.
+    int reloadFrom = 0;
+    int reloadHad = 0;
     DrawnAim drawn;               // the player's shot: the part of a drawn body under the crosshair
     // A charged shot (a gun's `charge` block, the charge lance: sneed 2026-11-23): the damage factor of the player's
     // next shot, from the seconds the trigger was held (ShootCommand::charge). Back to 1 once fired. Not saved.
@@ -523,11 +528,19 @@ public:
     // True with sneed's cooldown bursts on (CombatRules cooldownBursts): a gun's cooldown counts from the first shot.
     bool cooldownBursts() const;
 
-    // Magazines (F5). A gun's `magazineSize` rounds, then a reload of `reloadTime` steps (faster with
-    // Shooting skill) that starts by itself after the shot that empties it. reload() starts one early:
-    // false, changing nothing, if the pawn has no gun with a magazine, it is full, or the pawn is
-    // downed or mid-shot. Size 0: the gun never reloads (and roundsLeft is 0).
+    // Magazines (docs/design/reloading.md). A gun's `magazineSize` rounds, then a reload of `reloadTime` steps (faster
+    // with Shooting skill) that starts by itself after the shot that empties it. reload() starts one early, which takes
+    // `reloadTactical` steps (or `reloadPerRound` for each missing round of a gun loaded one at a time): false, changing
+    // nothing, if the pawn has no gun with a magazine, it is full, or the pawn is downed or mid-shot. Size 0: the gun
+    // never reloads (and roundsLeft is 0): turrets, bows, and every gun in the hands of a machine, which feeds it from
+    // its own body.
     bool reload(Entity pawn, std::string* why = nullptr);
+    // Ends a reload with what is in the gun: rounds loaded one at a time stay, a magazine not yet in is not. False if
+    // it isn't reloading or the gun would be empty.
+    bool stopReload(Entity pawn);
+    // The reload under way: the steps left and in all, whether the gun had run dry, and whether it is loaded one round
+    // at a time. False when there is none.
+    bool reloadInfo(Entity pawn, int& left, int& total, bool& empty, bool& perRound) const;
     int roundsLeft(Entity pawn) const;
     int magazineSize(Entity pawn) const;
     bool reloading(Entity pawn) const;
@@ -843,6 +856,7 @@ private:
     bool startThrow(Entity pawn, Shooter& s, const std::string& throwClip);
     void updateThrowDraw(Entity pawn, Shooter& s, const std::string& throwClip, const std::string& drawClip, float drawRate);
     void startReload(Entity pawn, Shooter& s, Entity weapon, int extraSteps);
+    void stepReload(Shooter& s, Entity weapon, int size, int perRound, int reloadTime, bool clip);
     // Cooldown bursts: the steps a gun's store takes to fill again for this pawn (its cooldown, slowed by armour and
     // tiredness, quicker in a shooting frenzy), and the store made to belong to `weapon` (full if it was another's).
     int refillSteps(Entity pawn, int cooldown) const;

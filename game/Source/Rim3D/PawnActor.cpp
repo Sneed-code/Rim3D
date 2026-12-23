@@ -190,7 +190,7 @@ namespace
 		// Also while a shot waits for the body to turn to it, or a bow is drawn (sneed 2026-12-03: never shooting facing away).
 		const UFightSubsystem* TurnFight = World ? World->GetSubsystem<UFightSubsystem>() : nullptr;
 		return Player && !Player->IsFirstPerson() && !Now.downed && Now.rollPhase == 0 && Player->HasGunDrawn() &&
-			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (TurnFight && TurnFight->IsTurningToShoot()));
+			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (Now.magazineSize > 0 && Now.shotReadyIn > 0 && !Now.reloading) || (TurnFight && TurnFight->IsTurningToShoot()));
 	}
 	// The hit layer (docs/design/body-health.md part E). A leg limps from 85% health down, fully at 35% and less.
 	constexpr float PawnLimpFrom = 0.85f;

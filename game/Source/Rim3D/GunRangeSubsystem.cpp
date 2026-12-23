@@ -353,7 +353,9 @@ UStaticMesh* UGunRangeSubsystem::FindMesh(const FString& Art, const FString& Mat
 			{
 				continue;
 			}
-			if (!Match.IsEmpty() && !Asset.AssetName.ToString().Contains(Match))
+			// A gun's pieces for its reload (RL_..., docs/design/reloading.md) only when they are asked for.
+			const FString AssetName = Asset.AssetName.ToString();
+			if ((!Match.IsEmpty() && !AssetName.Contains(Match)) || (AssetName.Contains(TEXT("RL_"), ESearchCase::CaseSensitive) && !Match.StartsWith(TEXT("RL_"))))
 			{
 				continue;
 			}
