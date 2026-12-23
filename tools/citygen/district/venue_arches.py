@@ -8,7 +8,9 @@ import math
 import random
 
 from kit import Mesh
-from venue_shapes import (TAU, emblem, Z, at, between, block, bulkhead_lamp, cross, front, lathe, oblong_hull, pipe_run, plates, prism, rect, slab, star, stud, studs, sweep, tube_text)
+import venue_breaks
+import venue_broadcast
+from venue_shapes import (TAU, emblem, Z, at, between, block, bulkhead_lamp, cross, feed, front, lathe, oblong_hull, pipe_run, plates, prism, rect, slab, star, stud, studs, sweep, tube_text)
 
 BAY, OUT, THICK = 8.6, 41.07, 1.1
 W = BAY / 2
@@ -305,12 +307,16 @@ def ragged(m, r, z0, height, mirror):
                     fr = front(y - o)
                     for a in (.1, w - .1):
                         stud(m, fr, x + a, z0 + mz, 0, .026)
-                if x + w >= stop - .13:  # bars out of the broken end
+                if x + w >= stop - .13:  # the raw end of the course, and bars out of it
+                    venue_breaks.torn_end(m, r, x + w - .01, y + .02, yb - .02, z0 + z + .01, z0 + z + h - .01)
                     for _ in range(r.randrange(1, 4)):
                         a, b, l = r.uniform(y + .15, yb - .15), z0 + z + r.uniform(.08, h - .08), r.uniform(.25, 1.0)
-                        m.tube([(x + w - .1, a, b), (x + w + l * .5, a + r.uniform(-.06, .06), b - .03), (x + w + l, a + r.uniform(-.2, .2), b - r.uniform(-.1, .45))], .017, "RUST", 5)
+                        venue_breaks.bar(m, r, (x + w + .08, a, b), (1, r.uniform(-.3, .3), r.uniform(-.2, .1)), l, .0095)
             x += w
         z += h
+    for i in range(26):  # lumps still lying on the steps of the break
+        t = r.uniform(.08, .9)
+        venue_breaks.lump(m, r, edge(t * height) + r.uniform(-.5, .1), r.uniform(y + .2, yb - .2), z0 + t * height + .1, r.uniform(.08, .3), skin="VN_BONE")
     arch_ring(m, r, front(y), -2.15, z0 + SPRING)
     # Brace: a leaning frame along the break, plates between its bars.
     a, b = (-W + 1.7, height - 1.3), (W - .25, .15)
@@ -394,17 +400,5 @@ def hoarding():
         for z in (z0 + .4, z1 - .4):
             block(m, x - .05, x + .05, y, -OUT, z - .05, z + .05, "VN_STEEL", .012)
     slab(m, front(y + .14), rect(-a - .14, a + .14, z0 - .14, z1 + .14, .2), .16, "VN_DARKM", .03, edge="VN_STEEL")
-    slab(m, front(y - .02), rect(-a, a, z0, z1, .12), .012, "VN_SCREENBLUE", .003)
-    fr = front(y - .036)
-    for s, mat in ((-1, "VN_NEONBLUE"), (1, "VN_BOARD")):
-        c = s * 2.05
-        for i in range(18):
-            g, h = TAU * i / 18, TAU * (i + 1) / 18
-            m.face([at(fr, c, z0 + 1.75), at(fr, c + .33 * math.cos(g), z0 + 1.75 + .42 * math.sin(g)), at(fr, c + .33 * math.cos(h), z0 + 1.75 + .42 * math.sin(h))], mat)
-        m.face([at(fr, *q) for q in ((c - .85, z0 + .42), (c + .85, z0 + .42), (c + .72, z0 + .95), (c + .24, z0 + 1.28), (c - .24, z0 + 1.28), (c - .72, z0 + .95))], mat)
-        m.face([at(fr, *q) for q in rect(c - .85, c + .85, z0 + .16, z0 + .28)], mat)
-    tube_text(m, fr, "9-2", -.62, z0 + 1.1, .62, "VN_BOARD", .035, .01, n=5)
-    for i in range(1, 20):  # the board's modules
-        x = -a + 2 * a * i / 20
-        m.face([at(fr, *q, .002) for q in rect(x - .005, x + .005, z0 + .05, z1 - .05)], "DARK")
+    feed(m, front(y - .02), -a + .1, a - .1, z0 + .04, z1 - .04, .02, venue_broadcast.WIDE)
     return m

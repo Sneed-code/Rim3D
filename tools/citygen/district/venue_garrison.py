@@ -6,6 +6,8 @@ import math
 import random
 
 from kit import Mesh
+import venue_lamps
+from venue_vehicle import carrier, ship_plate
 from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, camera, cloth_panel, conduits, crate, downpipe, emblem, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pane, pipe_run, plates, prism, rect, right,
                           slab, star, stud, studs, sweep, tube_text, turn_about)
 
@@ -19,7 +21,7 @@ def octagon(R, turn=.5):
 
 def lamp_slot(m, fr, x, z0, z1, w=.05, d=0.0):
     """A thin upright light sunk between two raised lips."""
-    slab(m, fr, rect(x - w, x + w, z0, z1), .012, "PANELGLASS", .002, d)
+    venue_lamps.tube(m, venue_lamps.turned(fr), z0, z1, -x, d, max(w, .025))
     for s in (-1, 1):
         a, b = sorted((x + s * w, x + s * (w + .045)))
         slab(m, fr, rect(a, b, z0 - .06, z1 + .06), .06, "VN_STEEL", .012, d)
@@ -139,7 +141,7 @@ def tower():
                 plates(m, r, fr, -h + .14, h - .14, z0, z1, SKIN, 1.3, deep=(.04, .09))
                 if not lo and k % 2 == 0:
                     slab(m, fr, rect(-.6, .6, 6.75, 7.15, .06), .14, "VN_GREY", .02)
-                    slab(m, fr, rect(-.5, .5, 6.83, 7.07), .012, "PANELGLASS", .002, .14)
+                    venue_lamps.tube(m, fr, -.5, .5, 6.95, .14, .1)
             between(m, k0, turn_about(45 * k))
             c = octagon(R + .06)[k]
             k0 = len(m.v)
@@ -275,7 +277,7 @@ def gatehouse():
     m.face([(-lane, y0 - .3, 5.09), (-lane, y1, 5.09), (lane, y1, 5.09), (lane, y0 - .3, 5.09)], "VN_GREY")
     for y in (.6, 2.6):
         block(m, -1.6, 1.6, y - .12, y + .12, 4.98, 5.1, "VN_DARKM", .02)
-        m.box(-1.5, 1.5, y - .07, y + .07, 4.965, 4.98, "PANELGLASS")
+        venue_lamps.tube(m, venue_lamps.down(4.98), -1.5, 1.5, -y, 0, .08)
     bk = ((0, y1, 0), (-1, 0, 0), Z)
     plates(m, r, bk, -lane, lane, 5.1, 7.35, SKIN, 1.5)
     for x0, x1 in ((-w, -2.2), (-2.2, 2.2), (2.2, w)):
@@ -291,7 +293,9 @@ def gatehouse():
     emblem(m, fr, 0, 8.3, .62, .2, "medal")
     for s in (-1, 1):
         block(m, s * 1.1 - .12, s * 1.1 + .12, y0 - .76, y0 + .6, 8.3, 8.55, "VN_STEEL", .03)
-        lathe_front(m, (s * 1.75, y0 - .5, 7.9), [(.16, -.3), (.18, 0), (.18, .06), (.15, .06), (.0, .03)], "VN_FLOOD")
+        venue_lamps.beam(m, (s * 1.75, y0 - .62, 7.95), (-s * .1, -.62, -1), .19, .24, guard=3)
+        venue_lamps.yoke(m, (s * 1.75, y0 - .62, 7.95), (-s * .1, -.62, -1), .19, (s * 1.75, y0 - .3, 8.12))
+        m.tube([(s * 1.75, y0 - .3, 8.12), (s * 1.75, y0 + .2, 8.2)], .035, "VN_STEEL", 7)
     # What keeps it running: cameras, rain pipes, wiring in the lane, a call box, the unit's number, the leaf's rail in the ground
     fr = front(y0)
     for s in (-1, 1):
@@ -578,7 +582,7 @@ def mast():
     for k in range(4):
         z = 8.7 + .5 * k
         m.tube([(-.5 + .08 * k, 0, z), (.5 - .08 * k, 0, z)], .014, "VN_STEEL", 5)
-    m.ball(0, 0, 11.08, .09, .09, .12, "LANTERNGLASS", 10, 8)
+    venue_lamps.beacon(m, 0, 0, 11.0, 1.3)
     return m
 
 
@@ -605,10 +609,10 @@ def wing_shell(m, r, w, deep=9.0, H=4.6):
         x = -w + 2 * w * (i + .5) / k
         block(m, x - .02, x + .02, 3.28, 3.68, H - .54, H - .01, "IRON", .004)
         block(m, x - .16, x + .16, 1.05, 1.35, H - .24, H - .02, "VN_STEEL", .02)
-        lathe(m, x, 1.2, H - .3, [(.0, 0), (.12, .0), (.1, .07), (.0, .07)], "PANELGLASS", 10)
+        venue_lamps.beam(m, (x, 1.2, H - .4), (0, 0, -1), .13, .14, guard=2, fins=3)
     for y in (2.0, 5.0):
         block(m, -w, w, y - .12, y + .12, H - .3, H, "VN_GREY", .02)
-        m.box(-w + .4, w - .4, y + .3, y + .42, H - .1, H - .06, "PANELGLASS")
+        venue_lamps.tube(m, venue_lamps.down(H - .06), -w + .4, w - .4, -y - .36, 0, .08)
 
 
 def wing_end():
@@ -656,7 +660,7 @@ def armoury(kind):
     if kind == "Rack":
         for x in (-1.0, 1.0):  # wall racks, each with a lit header
             slab(m, bk, rect(x - .9, x + .9, .25, 2.4, .1), .1, "VN_GREY", .02)
-            slab(m, bk, rect(x - .8, x + .8, 2.12, 2.26), .16, "PANELGLASS", .02)
+            venue_lamps.tube(m, bk, x - .8, x + .8, 2.19, .02, .08)
             for i in range(7):
                 if r.random() < .9:
                     rifle(m, x - .69 + .23 * i, wall_y - .26, .62)
@@ -672,7 +676,7 @@ def armoury(kind):
             slab(m, bk, rect(x - .5, x + .5, .1, 2.4, .14), .06, "VN_NAVY", .015, edge="VN_GOLD")
             prism(m, [(x + a, wall_y - .55 + b) for a, b in octagon(.42)], 0, .16, "VN_GREY", .03)
             armour_stand(m, x, wall_y - .55, .16)
-            m.box(x - .35, x + .35, wall_y - .3, wall_y - .24, 2.42, 2.46, "PANELGLASS")
+            venue_lamps.tube(m, venue_lamps.down(2.46), x - .35, x + .35, -wall_y + .27, 0, .04)
         block(m, -1.6, 1.6, 1.4, 1.9, .42, .5, "PLANKS", .02)
         for x in (-1.3, 1.3):
             block(m, x - .05, x + .05, 1.45, 1.85, 0, .42, "VN_DARKM", .015)
@@ -783,38 +787,6 @@ def vehicle_bay(kind):
     else:
         oblong_hull(m, -w, w, -.1, 9.0, 0, 4.8)
     return m
-
-
-def carrier(m, r, x, y):
-    """Six-wheeled Concord carrier, nose to the door: wedge bow, sloped plates, a small turret."""
-    L, W = 5.6, 1.28
-    side = [(-L / 2, .95), (-L / 2 + .5, .55), (L / 2 - .1, .55), (L / 2, 1.0), (L / 2 - .1, 1.95), (-L / 2 + 1.5, 1.95), (-L / 2 + .1, 1.25)]
-    fr = ((x - W, y, 0), Y, Z)
-    slab(m, fr, side, 2 * W, "VN_DARKM", .08)
-    for s in (-1, 1):
-        sd = ((x + s * W, y, 0), Y, Z) if s > 0 else ((x + s * W, y, 0), (0, -1, 0), Z)
-        q = [(-L / 2 + .2, 1.08), (L / 2 - .1, 1.08), (L / 2 - .2, 1.88), (-L / 2 + 1.5, 1.88)]
-        q = q if s > 0 else [(-a, b) for a, b in q][::-1]
-        slab(m, sd, q, .07, "VN_WHITE", .025)
-        for i in range(3):
-            c = -L / 2 + 1.2 + 1.7 * i
-            k0 = len(m.v)
-            lathe(m, 0, 0, 0, [(.2, .02), (.3, .0), (.32, .05), (.46, .05), (.5, .1), (.5, .3), (.46, .36), (.0, .36)], "VN_MAT", 22)
-            lathe(m, 0, 0, 0, [(.0, -.03), (.12, -.03), (.14, .02), (.29, .03), (.3, .06)], "VN_STEEL", 14)
-            between(m, k0, lambda a, b, h, c=c, s=s: (x + s * (W + .16 - h), y + c + a * s, .5 + b))
-            a0 = s * c
-            slab(m, sd, [(a0 - .66, .92), (a0 + .66, .92), (a0 + .5, 1.12), (a0 - .5, 1.12)], .3, "VN_GREY", .03)
-        b = s * .6
-        slab(m, sd, rect(b - .4, b + .4, 1.2, 1.78, .1), .03, "VN_GREY", .012, .07)
-        star(m, sd, s * 1.75, 1.5, .2, .015, "VN_GOLD", .07)
-        lathe_front(m, (x + s * .85, y - L / 2 + .12, 1.02), [(.1, -.1), (.12, .0), (.12, .06), (.1, .06), (.0, .03)], "VN_FLOOD" if s < 0 else "VN_STEEL")
-    bow = ((x, y - L / 2 + .06, 1.22), X, (0, math.cos(.46), math.sin(.46)))
-    slab(m, bow, rect(-W + .12, W - .12, .08, 1.4, .1), .06, "VN_WHITE", .02)
-    for s in (-1, 1):
-        slab(m, bow, rect(s * .5 - .32, s * .5 + .32, .82, 1.12, .04), .03, "G_VISOR", .01, .06, edge="VN_STEEL")
-    prism(m, [(x + a, y + .5 + b) for a, b in octagon(.72)], 1.95, 2.12, "VN_GREY", .04)
-    prism(m, [(x + a, y + .5 + b) for a, b in octagon(.6)], 2.12, 2.55, "VN_WHITE", .1)
-    lathe_front(m, (x, y - .05, 2.34), [(.12, -.2), (.12, .2), (.07, .25), (.06, 1.5), (.085, 1.52), (.085, 1.75), (.0, 1.75)], "VN_STEEL")
 
 
 def floor_star():
@@ -928,19 +900,18 @@ def carrier_piece():
     r = random.Random(12)
     m = Mesh()
     carrier(m, r, 0, 0)
+    first = len(m.f)
     for s in (-1, 1):
-        m.tube([(s * .95, 2.3, 1.95), (s * .97, 2.35, 2.8), (s * 1.05, 2.5, 3.9)], [.022, .014, .006], "VN_STEEL", 6)
-        m.tube([(s * 1.38, -.9, 1.72), (s * 1.42, .4, 1.62), (s * 1.38, 1.7, 1.72)], .022, "ROPE", 7)
-        for i in range(2):
-            block(m, *sorted((s * 1.36, s * 1.56)), 1.75 + .42 * i, 2.1 + .42 * i, 1.12, 1.6, "VN_NAVY" if i else "VN_GREY", .03)
-        block(m, *sorted((s * 1.28, s * 1.7)), -2.75, 2.7, 1.13, 1.16, "VN_DARKM", .01)
-    for x, mat in ((-.7, "VN_CRIMSON"), (0, "WICKER"), (.62, "VN_NAVY")):  # rolled packs on the stern deck
+        lathe(m, s * .95, 2.3, 1.92, [(.05, 0), (.05, .03), (.03, .05), (.03, .12), (.012, .14)], "VN_STEEL", 10)
+        m.tube([(s * .95, 2.3, 2.05), (s * .97, 2.35, 2.8), (s * 1.05, 2.5, 3.9)], [.014, .01, .005], "VN_STEEL", 6)
+    for x, mat in ((-.75, "VN_CRIMSON"), (-.1, "WICKER")):  # rolled packs before the grilles, each with two straps
         k0 = len(m.v)
-        lathe(m, 0, 0, 0, [(.0, 0), (.13, .02), (.16, .06), (.16, .48), (.13, .52), (.0, .54)], mat, 12)
-        between(m, k0, lambda a, b, c, x=x: (x + c - .27, 2.35 + a, 2.1 + b))
-    block(m, -.95, .95, 2.1, 2.65, 1.93, 1.97, "VN_STEEL", .01)
-    lathe(m, .28, .75, 2.54, [(.24, 0), (.24, .06), (.2, .09), (.0, .1)], "VN_GREY", 16)
-    tube_text(m, right(1.28), "C-14", 1.35, 1.4, .24, "DARK", .012, .075, n=3)
+        lathe(m, 0, 0, 0, [(.0, 0), (.06, .005), (.065, .02), (.12, .025), (.14, .05), (.15, .1), (.142, .13), (.152, .2), (.15, .32), (.142, .39), (.15, .43), (.14, .48), (.12, .505), (.0, .51)], mat, 20)
+        for h in (.13, .39):
+            lathe(m, 0, 0, h - .015, [(.146, 0), (.15, .005), (.15, .025), (.146, .03)], "VN_MAT", 20)
+        between(m, k0, lambda a, b, c, x=x: (x + c - .25, 1.55 + a, 2.08 + b))
+    crate(m, r, .6, 1.55, 1.93, .55, .32, .26, "VN_GREY")
+    ship_plate(m, first, r)
     oblong_hull(m, -1.7, 1.7, -2.9, 2.8, 0, 2.55)
     return m
 
@@ -978,11 +949,8 @@ def flood_mast():
     block(m, -.95, .95, -.05, .05, 7.0, 7.1, "VN_STEEL", .015)
     for x in (-.8, 0, .8):
         k0 = len(m.v)
-        block(m, -.19, .19, -.1, .12, -.17, .17, "VN_GREY", .03)
-        m.box(-.15, .15, -.108, -.1, -.13, .13, "VN_FLOOD")
-        for i in range(5):
-            block(m, -.17 + .075 * i, -.15 + .075 * i, .12, .2, -.13, .13, "VN_DARKM", .004)
-        slab(m, front(-.1), rect(-.21, .21, .15, .18), .12, "VN_GREY", .008)
+        venue_lamps.beam(m, (0, -.02, 0), (0, -1, 0), .18, .2, guard=3, body="VN_GREY")
+        slab(m, front(-.1), rect(-.23, .23, .21, .235), .16, "VN_GREY", .008)
         c, q = math.cos(.62), math.sin(.62)
         between(m, k0, lambda a, b, h, x=x: (x + a, b * c + h * q - .08, 7.3 - 0.0 + h * c + b * q))
         m.tube([(x, 0, 7.08), (x, .02, 7.25)], .025, "VN_STEEL", 6)

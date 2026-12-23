@@ -22,7 +22,8 @@ POSES = [("cheersit", "FM"[i % 2], "CheeringWhileSitting", i) for i in range(6)]
     ("walk", "FM"[i % 2], ("CatwalkWalkForward", "ActionAdventureWalking")[i // 2 % 2], i % 8) for i in range(12)] + [
     ("chat", "F", "PairChitchat", 1), ("chat", "M", "PairChitchatPartner", 5), ("chat", "M", "StandingArguing", 2), ("stand", "M", "RelaxedIdle", 1), ("stand", "F", "RelaxedIdle", 5),
     ("stand", "F", "EatStanding", 3), ("browse", "F", "InspectWork", 1), ("browse", "M", "CommsConsole", 3), ("vendor", "F", "ButcherTable", 3), ("vendor", "M", "CommsConsole", 5),
-    ("cook", "F", "CookStove", 2), ("fight", "M", "BoxingGuard", 2), ("fight", "M", "HookPunch", 3), ("fight", "F", "CrossPunch", 3), ("fight", "M", "BodyBlock", 3)]
+    ("cook", "F", "CookStove", 2), ("fight", "M", "BoxingGuard", 2), ("fight", "M", "HookPunch", 3), ("fight", "F", "CrossPunch", 3), ("fight", "M", "BodyBlock", 3),
+    ("second", "F", "Cheering", 1), ("second", "M", "Cheering", 4), ("second", "M", "RelaxedIdle", 1)]
 FANS = 12
 SKIN = [(.42, .25, .16), (.3, .17, .1), (.2, .11, .065), (.13, .07, .045), (.36, .21, .13)]
 DYES = [(.50, .45, .34), (.24, .055, .05), (.52, .50, .44), (.09, .17, .19), (.36, .20, .08), (.17, .19, .11), (.44, .40, .32), (.10, .09, .10), (.13, .16, .24), (.40, .34, .22)]

@@ -341,8 +341,8 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True):
-    """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem). ORM: shade, roughness, metal."""
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5):
+    """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
 
@@ -359,14 +359,16 @@ def picture_mat(name, diff, orm, nor, metal=True):
     n.link(picture(orm, True), s.inputs[0])
     bump = n.new("ShaderNodeNormalMap")
     n.link(picture(nor, True), bump.inputs["Color"])
-    n.bsdf(n.mix(1.0, picture(diff, False), s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0])
+    col = n.mix(1.0, picture(diff, False), n.new("ShaderNodeVertexColor", layer_name="Col").outputs[0], "MULTIPLY")
+    n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
+           **({"emit": picture(emissive, False), "strength": power} if emissive else {}))
 
 
 def glow(name, colour, strength, attr=None, sampling="NONE", palette=None):
     n = Nodes(name)
     c = n.palette(palette) if palette else colour
     s = n.math("MULTIPLY", n.attr(attr), strength) if attr else strength
-    n.bsdf((.3, .2, .1), .4, emit=c, strength=s)
+    n.bsdf((.6, .5, .35), .25, emit=c, strength=s)  # switched off: a pale, dead bulb
     n.mat.cycles.emission_sampling = sampling
 
 
@@ -464,18 +466,23 @@ def dial_glass(name, strength):
     n.mat.cycles.emission_sampling = "NONE"
 
 
-def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
+def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None, grime=None, mix=0.0, under=(.8, .72, .6)):
+    """mix above 0: the second scan lies in patches here (always so in the pictures), and corners carry a tone of their own."""
     n = Nodes(name)
     g = n.new("ShaderNodeNewGeometry")
     p = g.outputs["Position"]
     col, r = n.scan(sid, tile, p)
     if second:
         c2, _ = n.scan(second, tile * 1.3, p, rough=False)
+        if mix:
+            c2 = n.mix(1.0, c2, under, "MULTIPLY")
         col = n.mix(n.ramp(n.noise(p, .13, 5, .6), .48, .56), col, c2)
     dirt = n.ramp(n.noise(p, .5, 7, .68), .38, .7)
-    col = n.mix(n.math("MULTIPLY", dirt, .7), col, (.075, .058, .042), "MIX")
+    col = n.mix(n.math("MULTIPLY", dirt, .7 if grime is None else grime), col, (.075, .058, .042), "MIX")
     litter = n.ramp(n.noise(p, 9.0, 4, .7), .66, .72)
     col = n.mix(n.math("MULTIPLY", litter, .5), col, (.12, .09, .05))
+    if mix:
+        col = n.mix(1.0, col, n.new("ShaderNodeVertexColor", layer_name="Col").outputs[0], "MULTIPLY")
     joint = None
     if slabs:  # flagstones: each its own shade and its own slight tilt, so reflections break up from stone to stone
         bt = n.new("ShaderNodeTexBrick", offset=.5)
@@ -506,6 +513,8 @@ def ground(name, sid, tile, wet, second=None, dark=.75, slabs=None):
         pools = n.math("ADD", n.math("MULTIPLY", pools, .5), n.math("MULTIPLY", n.noise(p, 1.5, 4, .55), .5))
     low = n.math("SUBTRACT", pools, n.math("MULTIPLY", lum(n, col), .22))
     puddle = n.ramp(low, (.535 if slabs else .53) - .14 * wet, (.575 if slabs else .575) - .14 * wet)
+    if mix:  # trodden sand drinks most of it: only the deepest hollows still stand wet
+        puddle = n.ramp(low, .575 - .14 * wet, .62 - .14 * wet)
     damp = n.ramp(low, .36 - .2 * wet, .52 - .14 * wet)
     col = n.mix(n.math("MULTIPLY", damp, dark), col, (.3, .28, .25), "MULTIPLY")
     rough = n.math("ADD", n.math("MULTIPLY", n.math("MULTIPLY", r, n.math("SUBTRACT", 1.0, n.math("MULTIPLY", damp, .62))),
@@ -822,6 +831,22 @@ def simple(name, colour, rough=.5, metal=0.0, spec=.5, trans=0.0):
         n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = trans
 
 
+def clear_glass(name, tint=(.93, .96, .95), rough=.04):
+    """Thin pressed glass: one looks through it, and it shines where one sees it from the side."""
+    n = Nodes(name)
+    n.bsdf(tint, rough, spec=.5)
+    out = next(q for q in n.t.nodes if q.type == "OUTPUT_MATERIAL")
+    clear, mix, fres = n.new("ShaderNodeBsdfTransparent"), n.new("ShaderNodeMixShader"), n.new("ShaderNodeFresnel")
+    shine = n.new("ShaderNodeBsdfGlossy")
+    shine.inputs["Roughness"].default_value = rough
+    n.set(clear.inputs[0], tint)
+    fres.inputs["IOR"].default_value = 1.5
+    n.link(fres.outputs[0], mix.inputs[0])
+    n.link(clear.outputs[0], mix.inputs[1])
+    n.link(shine.outputs[0], mix.inputs[2])
+    n.link(mix.outputs[0], out.inputs[0])
+
+
 def steam(name, colour=(1, .8, .6)):
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
@@ -938,6 +963,9 @@ def people(root):
     col = n.palette([(.09, .045, .02), (.05, .03, .02), (.2, .14, .08), (.13, .07, .035)], "tone")
     n.bsdf(n.mix(n.ramp(n.noise(p, 16, 6, .7), .45, .7), col, (.03, .018, .01)), .5, normal=n.bump(n.noise(p, 130, 4, .6), .4, .003))
     simple("P_BLOSSOM", (.85, .78, .6), .6)
+    n = Nodes("P_PAD")  # what one wears on the sand: scorched, padded hide
+    col, r = n.scan("hessian_230", .16)
+    n.bsdf(n.mix(1.0, col, n.palette([(.62, .24, .12), (.55, .46, .30), (.30, .29, .30)], "dye2"), "MULTIPLY"), n.math("MULTIPLY", r, .8), normal=n.bump(lum(n, col), .6, .01))
     n = Nodes("P_WRAP")
     uv = n.new("ShaderNodeUVMap")
     col = n.palette(CLOTHS[::-1], "dye2")
@@ -1226,6 +1254,8 @@ def build_all(night=1.0, wet=.6):
     n.bsdf(c, .72, 0.0, n.bump(n.noise(p, 240, 3, .6), .2, .002), .3)
     for slot, picture in (("VN_EMBLEM", "IS_Emblem"), ("VN_MEDAL", "IS_Medal"), ("VN_EMBLEMCLOTH", "IS_EmblemCloth")):
         picture_mat(slot, picture + "_col.jpg", picture + "_orm.jpg", picture + "_nor.jpg")
+    for slot, picture in (("VN_HULL", "IS_White"), ("VN_HULLGREY", "IS_Grey"), ("VN_HULLDARK", "IS_Dark"), ("VN_HULLSTEEL", "IS_Steel")):  # the imperial ship's plate (venue_vehicle.py)
+        picture_mat(slot, picture + "_col.jpg", picture + "_orm.jpg", picture + "_nor.jpg")
     n = Nodes("ICE")
     n.bsdf((.78, .86, .9), .14, spec=.9)
     n.t.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = .45
@@ -1248,8 +1278,13 @@ def build_all(night=1.0, wet=.6):
     glow("VN_NEON", (1.0, .30, .08), 9 * e)
     glow("VN_NEONBLUE", (.16, .62, 1.0), 6 * e)
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)
-    glow("VN_SCREENBLUE", (.07, .24, .42), 1.1 * e)
-    glow("VN_FLOOD", (1.0, .93, .8), 34 * e)
+    # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
+    picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2)
+    glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
+    scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
+    clear_glass("VN_LENS")
+    scan_mat("VN_BREAK", "rough_concrete", .9, (.92, .84, .74), rough=.95, grime=.2, strength=1.0)  # the raw inside of a broken casting
+    ground("VN_PIT", "damp_sand", 2.3, wet * .12, "stadium_limestone_gravel_floor", dark=.5, grime=.16, mix=1.0, under=(.50, .42, .32))  # the arena's floor
     simple("DARK", (.012, .011, .01), .9)
     simple("EYE", (.01, .01, .01), .08)
     simple("CABLE", (.012, .011, .01), .6)

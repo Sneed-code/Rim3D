@@ -222,6 +222,12 @@ a third, arms close to the body, feet close together. The person nearest the cam
 
 People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `concord_guards.py` poses the finished armour of
 `tools/imperial` (janissary job). When only one corner of a picture changed, render it with `--border` and put it in with `paste.py`: 7 minutes instead of 25.
+- Lamps: housing, silver bowl, glass, and only the bulb glows. Judge every lamp by day, switched off, at 2 m.
+- Broken masonry: bite the skin off in patches down to a rougher inside, tear the top unevenly, bend ribbed bars of different lengths, drop the pieces at its foot.
+- Cloth: a sheet cut 14 % wider than its pins and simulated once gives better folds than any sine wave; keep it as a small height field and share it.
+- A screen in the world shows what is really on it: photograph the same figures, draw at the screen's own coarse lamps, then age it by module.
+- Loose sand is damp only in its deepest hollows; the street's puddle rule makes a mud flat of it.
+- Dress everyone in the picture for the place: helpers in market dresses gave the arena away at once.
 
 ## 9. Machine notes
 

@@ -236,6 +236,20 @@ TEST_CASE("one can walk from the square into the stadium's pit, and through the 
     CHECK(open(*fort, 13.0, -9.5));   // past the parked carrier to the vehicle bays
     CHECK(open(*fort, 14.0, 10.0));   // the barracks' side door, behind the lighting mast
     CHECK(open(*fort, -18.0, -6.0));  // in the armoury, before the racks
+    // Up into the stands: the stair in the gate's mouth, the landing, the steps through the rows, the terrace at the top.
+    const auto high = [&](double x, double r) {
+        const Vec2 p = venuePoint(*bowl, x, 19.0 - r);
+        return map.heightAt(static_cast<float>(p.x + city.originX), static_cast<float>(p.y + city.originY), 0) - map.groundHeight(0, 0);
+    };
+    CHECK(open(*bowl, 5.4, 19.0 - 20.6));
+    CHECK(open(*bowl, 5.4, 19.0 - 28.0));
+    CHECK(open(*bowl, 9.0, 19.0 - 34.7));
+    CHECK(high(-1.0, 20.6) < 0.4);
+    CHECK(std::fabs(high(5.4, 20.6) - 2.5) < 0.35);
+    CHECK(std::fabs(high(5.4, 27.7) - 6.4) < 0.4);
+    CHECK(std::fabs(high(9.0, 34.7) - 10.3) < 0.2);
+    CHECK(high(0.0, 30.0) < 0.05);                         // the tunnel under the stand stays level
+    CHECK_FALSE(map.walkable(cell(*bowl, 9.5, 19.0 - 27.0)));  // the seats beside the steps are no way
     CHECK(open(*bowl, 0.0, 50.0));                       // out through the back gate
     CHECK_FALSE(map.walkable(cell(*bowl, 10.0, 47.0)));  // the back stand is solid
     CHECK_FALSE(map.walkable(cell(*fort, 0.0, 18.0)));   // so are the barracks

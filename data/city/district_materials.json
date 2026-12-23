@@ -1,12 +1,19 @@
 {
  "ASPHALT": {
   "dark": 0.6,
+  "grime": null,
   "kind": "ground",
+  "mix": 0.0,
   "name": "ASPHALT",
   "second": "asphalt_02",
   "sid": "worn_asphalt",
   "slabs": null,
   "tile": 4.5,
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
   "wet": 0.6
  },
  "AWNING": {
@@ -787,7 +794,9 @@
  },
  "LANE": {
   "dark": 0.95,
+  "grime": null,
   "kind": "ground",
+  "mix": 0.0,
   "name": "LANE",
   "second": "concrete_pavement_02",
   "sid": "rectangular_paving",
@@ -796,6 +805,11 @@
    0.46
   ],
   "tile": 2.4,
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
   "wet": 0.8
  },
  "LANTERN": {
@@ -964,12 +978,19 @@
  },
  "PAVING": {
   "dark": 0.75,
+  "grime": null,
   "kind": "ground",
+  "mix": 0.0,
   "name": "PAVING",
   "second": "slab_tiles",
   "sid": "rectangular_paving",
   "slabs": null,
   "tile": 2.2,
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
   "wet": 0.6
  },
  "PIERCONC": {
@@ -1556,6 +1577,37 @@
    1.74
   ]
  },
+ "VN_BREAK": {
+  "base": false,
+  "grime": 0.2,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "VN_BREAK",
+  "palette": null,
+  "rough": 0.95,
+  "sid": "rough_concrete",
+  "spec": 0.4,
+  "strength": 1.0,
+  "tile": 0.9,
+  "tint": [
+   0.92,
+   0.84,
+   0.74
+  ]
+ },
+ "VN_BULB": {
+  "attr": null,
+  "colour": [
+   1.0,
+   0.74,
+   0.45
+  ],
+  "kind": "glow",
+  "name": "VN_BULB",
+  "palette": null,
+  "sampling": "NONE",
+  "strength": 60.0
+ },
  "VN_CRIMSON": {
   "base": false,
   "grime": 0.45,
@@ -1594,19 +1646,25 @@
  },
  "VN_EMBLEM": {
   "diff": "IS_Emblem_col.jpg",
+  "emissive": null,
   "kind": "picture_mat",
   "metal": true,
   "name": "VN_EMBLEM",
   "nor": "IS_Emblem_nor.jpg",
-  "orm": "IS_Emblem_orm.jpg"
+  "orm": "IS_Emblem_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
  },
  "VN_EMBLEMCLOTH": {
   "diff": "IS_EmblemCloth_col.jpg",
+  "emissive": null,
   "kind": "picture_mat",
   "metal": true,
   "name": "VN_EMBLEMCLOTH",
   "nor": "IS_EmblemCloth_nor.jpg",
-  "orm": "IS_EmblemCloth_orm.jpg"
+  "orm": "IS_EmblemCloth_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
  },
  "VN_FAN": {
   "colour": [
@@ -1647,19 +1705,6 @@
   "stripes": false,
   "tarp": false,
   "translucent": 0.25
- },
- "VN_FLOOD": {
-  "attr": null,
-  "colour": [
-   1.0,
-   0.93,
-   0.8
-  ],
-  "kind": "glow",
-  "name": "VN_FLOOD",
-  "palette": null,
-  "sampling": "NONE",
-  "strength": 34.0
  },
  "VN_GOLD": {
   "base": false,
@@ -1713,6 +1758,60 @@
    1
   ]
  },
+ "VN_HULL": {
+  "diff": "IS_White_col.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_HULL",
+  "nor": "IS_White_nor.jpg",
+  "orm": "IS_White_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
+ },
+ "VN_HULLDARK": {
+  "diff": "IS_Dark_col.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_HULLDARK",
+  "nor": "IS_Dark_nor.jpg",
+  "orm": "IS_Dark_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
+ },
+ "VN_HULLGREY": {
+  "diff": "IS_Grey_col.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_HULLGREY",
+  "nor": "IS_Grey_nor.jpg",
+  "orm": "IS_Grey_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
+ },
+ "VN_HULLSTEEL": {
+  "diff": "IS_Steel_col.jpg",
+  "emissive": null,
+  "kind": "picture_mat",
+  "metal": true,
+  "name": "VN_HULLSTEEL",
+  "nor": "IS_Steel_nor.jpg",
+  "orm": "IS_Steel_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
+ },
+ "VN_LENS": {
+  "kind": "clear_glass",
+  "name": "VN_LENS",
+  "rough": 0.04,
+  "tint": [
+   0.93,
+   0.96,
+   0.95
+  ]
+ },
  "VN_MAT": {
   "base": false,
   "grime": 0.6,
@@ -1733,11 +1832,32 @@
  },
  "VN_MEDAL": {
   "diff": "IS_Medal_col.jpg",
+  "emissive": null,
   "kind": "picture_mat",
   "metal": true,
   "name": "VN_MEDAL",
   "nor": "IS_Medal_nor.jpg",
-  "orm": "IS_Medal_orm.jpg"
+  "orm": "IS_Medal_orm.jpg",
+  "power": 1.0,
+  "spec": 0.5
+ },
+ "VN_MIRROR": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 1.0,
+  "name": "VN_MIRROR",
+  "palette": null,
+  "rough": 0.2,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.06,
+  "tile": 0.8,
+  "tint": [
+   2.3,
+   2.3,
+   2.35
+  ]
  },
  "VN_NAVY": {
   "base": false,
@@ -1782,6 +1902,23 @@
   "palette": null,
   "sampling": "NONE",
   "strength": 6.0
+ },
+ "VN_PIT": {
+  "dark": 0.5,
+  "grime": 0.16,
+  "kind": "ground",
+  "mix": 1.0,
+  "name": "VN_PIT",
+  "second": "stadium_limestone_gravel_floor",
+  "sid": "damp_sand",
+  "slabs": null,
+  "tile": 2.3,
+  "under": [
+   0.5,
+   0.42,
+   0.32
+  ],
+  "wet": 0.072
  },
  "VN_SAIL": {
   "kind": "cloth",
@@ -1836,18 +1973,16 @@
    1.02
   ]
  },
- "VN_SCREENBLUE": {
-  "attr": null,
-  "colour": [
-   0.07,
-   0.24,
-   0.42
-  ],
-  "kind": "glow",
-  "name": "VN_SCREENBLUE",
-  "palette": null,
-  "sampling": "NONE",
-  "strength": 1.1
+ "VN_SCREEN": {
+  "diff": "VN_Screen_col.jpg",
+  "emissive": "VN_Screen_emit.jpg",
+  "kind": "picture_mat",
+  "metal": false,
+  "name": "VN_SCREEN",
+  "nor": "VN_Screen_nor.jpg",
+  "orm": "VN_Screen_orm.jpg",
+  "power": 3.0,
+  "spec": 0.2
  },
  "VN_SEAT": {
   "base": false,
@@ -2045,12 +2180,19 @@
  },
  "YARD": {
   "dark": 0.75,
+  "grime": null,
   "kind": "ground",
+  "mix": 0.0,
   "name": "YARD",
   "second": "dirty_concrete",
   "sid": "cracked_concrete_wall",
   "slabs": null,
   "tile": 4.0,
+  "under": [
+   0.8,
+   0.72,
+   0.6
+  ],
   "wet": 0.42
  },
  "finishes": [

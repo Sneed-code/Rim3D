@@ -186,6 +186,15 @@ struct SlaveYard {
     Lot lot;
 };
 
+// A stair or a ledge people walk on above the street: a straight strip whose height goes evenly from za at a to zb at b.
+struct Slope {
+    Vec2 a;
+    Vec2 b;
+    double za = 0.0;
+    double zb = 0.0;
+    double half = 1.0;  // half its width
+};
+
 struct Output {
     SlaveYard slaveMarket;
     std::vector<Lot> lots;
@@ -197,6 +206,7 @@ struct Output {
     std::vector<Frontage> frontages;
     std::vector<Commons> commons;
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
+    std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
 };
 
 // Adds a layout tile of the city generator (streets, plots, water) to the input; false when the text is not one.

@@ -8,6 +8,7 @@ import math
 import os
 import random
 
+import venue_cloth
 from kit import Mesh  # noqa: F401  (the place files take it from here)
 from commons_kit import bevel_box
 from landmarks import lathe  # noqa: F401
@@ -314,18 +315,14 @@ def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
         slab(m, fr, rect(x0 + .05, x1 - .05, .08, .38), .014, "VN_STEEL", .004, d + .05)
         hx = x + s * .1
         m.tube([at(fr, hx, .85, d + .05), at(fr, hx, .85, d + .12), at(fr, hx, 1.25, d + .12), at(fr, hx, 1.25, d + .05)], .014, "RAILBRASS", 6)
-    slab(m, fr, rect(x - a + cut, x + a - cut, h + .03, h + .1), .015, "PANELGLASS", .004, d + .2)
+    import venue_lamps
+    venue_lamps.tube(m, fr, x - a + cut, x + a - cut, h + .065, d + .2, .05)
 
 
-def bulkhead_lamp(m, fr, a, b, d, mat="LANTERNGLASS", s=1.0):
-    """Oval ship's lamp in a wire cage."""
-    slab(m, fr, rect(a - .1 * s, a + .1 * s, b - .16 * s, b + .16 * s, .05 * s), .03, "VN_STEEL", .01, d)
-    c = at(fr, a, b, d + .05)
-    n = cross(fr[1], fr[2])
-    m.ball(*c, .065 * s + .02 * abs(n[0]), .065 * s + .02 * abs(n[1]), .115 * s, mat, 10, 8)
-    for k in (-1, 0, 1):
-        m.tube([at(fr, a - .085 * s, b + .07 * s * k, d + .03), at(fr, a - .05 * s, b + .07 * s * k, d + .125), at(fr, a + .05 * s, b + .07 * s * k, d + .125), at(fr, a + .085 * s, b + .07 * s * k, d + .03)], .005, "IRON", 4)
-    m.tube([at(fr, a, b - .14 * s, d + .03), at(fr, a, b - .06 * s, d + .13), at(fr, a, b + .06 * s, d + .13), at(fr, a, b + .14 * s, d + .03)], .005, "IRON", 4)
+def bulkhead_lamp(m, fr, a, b, d, mat=None, s=1.0):
+    """Oval ship's lamp in a cast guard."""
+    import venue_lamps
+    venue_lamps.bulkhead(m, fr, a, b, d, s)
 
 
 def pipe_run(m, r, fr, x0, x1, z, d=.07, rad=.03, mat="PIPE", step=1.1):
@@ -359,16 +356,20 @@ def turn_about(deg, x=0.0, y=0.0):
     return lambda px, py, pz: (x + c * (px - x) - s * (py - y), y + s * (px - x) + c * (py - y), pz)
 
 
-def cloth_panel(m, fr, x0, x1, z0, z1, mat="VN_CRIMSON", emblem=True, d=.1, sag=.03, seed=1, col=(1, 1, 1)):
-    """Cloth stretched between two metal rails, laced to them; faint folds, never a fringe."""
-    r = random.Random(seed)
-    ph = r.uniform(0, 6)
+def cloth_panel(m, fr, x0, x1, z0, z1, mat="VN_CRIMSON", emblem=True, d=.1, seed=1, col=(1, 1, 1)):
+    """Cloth stretched between two metal rails, laced to them; its folds are a simulated sheet's (venue_cloth.py). Never a fringe."""
     w, h = x1 - x0, z1 - z0
+    lie = lambda u, v: venue_cloth.fold("laced", u, v, seed % 2 == 0)
 
     def p(u, v):
-        f = sag * math.sin(math.pi * v) * (math.sin(u * 9 + ph) * .5 + math.sin(u * 23 + 2 * ph + 2 * v) * .35) + .006 * math.sin(v * 21 + ph) + .011 * math.sin(u * 61 + 3 * v) * (2 * v - 1) ** 2
-        return at(fr, x0 + w * u, z0 + h * v, d + f)
-    m.grid(p, 40, 16, mat, col)
+        a, o, b = lie(u, v)
+        return at(fr, x0 + w * u + a * w / 1.4, z0 + h * v + b * h / 3.2, d + .012 - o)
+    first = len(m.c)
+    m.grid(p, 36, 56, mat, col)
+    venue_cloth.soil(m, first, 36, 56, "laced", seed, seed % 2 == 0)
+    for e in (0, 1):  # turned hems with their seam
+        m.tube([tuple(p(e, v / 28)) for v in range(29)], .007, mat, 5)
+        m.tube([tuple(p(abs(e - .035), v / 28)) for v in range(29)], .0035, "ROPE", 3)
     for z in (z0 - .05, z1 + .05):
         m.tube([at(fr, x0 - .12, z, d), at(fr, x1 + .12, z, d)], .035, "VN_GOLD", 10)
         for x in (x0 - .12, x1 + .12):
@@ -382,7 +383,16 @@ def cloth_panel(m, fr, x0, x1, z0, z1, mat="VN_CRIMSON", emblem=True, d=.1, sag=
             m.tube([at(fr, x, e, d), at(fr, x + .02, z + (.04 if z < z0 else -.04), d + .035)], .006, "ROPE", 4)
     if emblem:
         s = min(w * .52, h * .22)
-        _put_emblem(m, fr, (x0 + x1) / 2, (z0 + z1) / 2 + .16 * s, .86 * s, d + sag * .75, "cloth")
+        k = len(m.v)
+        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2 + .16 * s
+        _put_emblem(m, fr, cx, cz, .86 * s, d + .018, "cloth")
+        o, ex, ez = fr
+        out = (at(fr, 0, 0, 1)[0] - o[0], at(fr, 0, 0, 1)[1] - o[1], at(fr, 0, 0, 1)[2] - o[2])
+        for i in range(k, len(m.v)):  # woven in: it lies in the same folds
+            q = [m.v[i][c] - o[c] for c in range(3)]
+            x, z = sum(q[c] * ex[c] for c in range(3)), sum(q[c] * ez[c] for c in range(3))
+            f = -lie((x - x0) / w, (z - z0) / h)[1]
+            m.v[i] = tuple(m.v[i][c] + out[c] * f for c in range(3))
 
 
 def crate(m, r, x, y, z, w, d, h, mat="VN_GREY"):
@@ -436,3 +446,37 @@ def camera(m, fr, x, z, d=.0, s=1):
     m.tube([at(fr, x - s * .05, z - .06, d + .24), at(fr, *a)], .058, "VN_GREY", 8)
     m.tube([at(fr, x - s * .07, z - .015, d + .23), at(fr, a[0] + s * .04, a[1] + .045, a[2] + .04)], .045, "VN_WHITE", 6)
     m.tube([at(fr, *a), at(fr, a[0] + s * .02, a[1] - .012, a[2] + .02)], .034, "VN_NEONBLUE", 8)
+
+
+def feed(m, fr, x0, x1, z0, z1, d, view, r=None):
+    """A lamp screen with the arena's feed on it (VN_SCREEN, venue_broadcast.py; a video can take that slot's picture): the glass sunk in a
+    bolted steel frame, corner plates, a rain hood, a service hatch and its cables. view: WIDE, TALL or CARD."""
+    import venue_broadcast
+    r = r or random.Random(5)
+    m.face([at(fr, *q, d) for q in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], "VN_SCREEN", uv=[venue_broadcast.uv(view, u, v) for u, v in ((0, 0), (1, 0), (1, 1), (0, 1))])
+    b = .11
+    for q in ((x0 - b, x1 + b, z0 - b, z0), (x0 - b, x1 + b, z1, z1 + b), (x0 - b, x0, z0, z1), (x1, x1 + b, z0, z1)):
+        slab(m, fr, rect(*q), .075, "VN_DARKM", .014, d - .02)
+        long = q[1] - q[0] > q[3] - q[2]
+        n = max(2, int(max(q[1] - q[0], q[3] - q[2]) / .42))
+        for i in range(n):
+            t = (i + .5) / n
+            stud(m, fr, q[0] + (q[1] - q[0]) * (t if long else .5), q[2] + (q[3] - q[2]) * (.5 if long else t), d + .055, .017)
+    for sx, x in ((-1, x0), (1, x1)):
+        for sz, z in ((-1, z0), (1, z1)):  # gusset plates over the corners, one of them a later repair
+            c = .26
+            pts = [(x + sx * .13, z + sz * .13), (x - sx * c, z + sz * .13), (x - sx * c, z + sz * .02), (x - sx * .02, z - sz * c), (x + sx * .13, z - sz * c)]
+            pts = pts if sx * sz < 0 else pts[::-1]
+            slab(m, fr, pts, .02, "RUST" if (sx, sz) == (1, -1) else "VN_STEEL", .005, d + .055)
+            for p, q in ((.07, .07), (-.18, .07), (.07, -.18)):
+                stud(m, fr, x + sx * p, z + sz * q, d + .075, .016)
+    slab(m, fr, rect(x0 - .16, x1 + .16, z1 + b, z1 + b + .03), .32, "VN_GREY", .008, d - .02)  # the hood
+    for i in range(5):
+        x = x0 + (x1 - x0) * i / 4
+        slab(m, fr, rect(x - .012, x + .012, z1 + b - .07, z1 + b), .26, "VN_STEEL", .004, d)
+    x = x0 + (x1 - x0) * .3
+    slab(m, fr, rect(x, x + .42, z0 - b - .02, z0 - .02, .02), .03, "VN_GREY", .006, d + .055)
+    m.tube([at(fr, x + .3, z0 - .07, d + .085), at(fr, x + .3, z0 - .07, d + .11), at(fr, x + .38, z0 - .07, d + .11), at(fr, x + .38, z0 - .07, d + .085)], .006, "VN_STEEL", 5)
+    for k in range(3):
+        a = x1 - .5 - .07 * k
+        m.tube([at(fr, a, z0 - b, d + .02), at(fr, a + .02, z0 - b - .12 - .04 * k, d + .05), at(fr, a - .2 - .1 * k, z0 - b - .1, d - .02)], .013, "CABLE", 6)

@@ -32,6 +32,31 @@ struct StadiumBay {
 constexpr int kFallFirst = 4;
 constexpr int kFallLast = 13;
 
+// The way up into the stands, the same numbers as WAY in venue_stadium.py: a stair in the main gate's mouth, a landing in the next bay, steps up
+// through the rows to a terrace in place of the last two.
+constexpr int kWayBay = 3;    // beside the main gate
+constexpr double kWayFoot = 0.6;
+constexpr double kWayNear = 19.62;    // the stair lies between these two radii
+constexpr double kWayFar = 21.62;
+constexpr double kWayLanding = 2.51;
+constexpr double kWayWide = 2.2;
+constexpr int kWayRows = 18;          // the terrace takes the place of this row and the last
+
+void stadiumWay(VenueSite& s) {
+    const Frame& f = s.e.frame();
+    const auto strip = [&](double x0, double r0, double z0, double x1, double r1, double z1, double half) {
+        s.out.slopes.push_back({f.at(x0, kBowlY - r0), f.at(x1, kBowlY - r1), z0, z1, half});
+    };
+    const double left = 0.5 * kBay;  // the walked bay's left edge
+    const double mid = 0.5 * (kWayNear + kWayFar);
+    const double top = kPit + kRowDeep * kWayRows;
+    const double terrace = kFirstRow + kRowRise * kWayRows;
+    strip(kWayFoot, mid, 0.0, left, mid, kWayLanding, 0.5 * (kWayFar - kWayNear));
+    strip(left, mid, kWayLanding, left + kWayWide, mid, kWayLanding, 0.5 * (kWayFar - kWayNear));
+    strip(left + 0.5 * kWayWide, kWayFar, kWayLanding, left + 0.5 * kWayWide, top, terrace, 0.5 * kWayWide);
+    strip(left, top + kRowDeep, terrace, left + kBay, top + kRowDeep, terrace, kRowDeep);
+}
+
 std::vector<StadiumBay> stadiumBays() {
     std::vector<StadiumBay> bays;
     for (int i = 0; i < 5; ++i) {  // front
@@ -49,7 +74,7 @@ std::vector<StadiumBay> stadiumBays() {
     return bays;
 }
 
-void stadiumCrowd(Emit& bay, const StadiumBay& b, Rng& rng) {
+void stadiumCrowd(Emit& bay, const StadiumBay& b, bool way, Rng& rng) {
     const double full = 0.45 + 0.4 * rng.unit();  // some blocks are packed, some are not
     int who = 0;
     for (int row = 0; row < kRows; ++row) {
@@ -58,7 +83,10 @@ void stadiumCrowd(Emit& bay, const StadiumBay& b, Rng& rng) {
             continue;  // over the tunnel's mouth nobody sits
         }
         const double half = b.round ? r * std::tan(6.0 / kDeg) : 0.5 * kBay;
-        for (double x = -half + 0.95; x < half - 0.35; x += 0.56) {
+        if (way && row >= kWayRows) {
+            break;  // the terrace
+        }
+        for (double x = -half + (way ? kWayWide + 0.32 : 0.95); x < half - 0.35; x += 0.56) {
             if (!chance(rng, full * (row < 14 ? 1.0 : 0.75))) {
                 continue;
             }
@@ -157,14 +185,17 @@ void dressStadium(VenueSite& s) {
     Rng rng = s.stream("bowl");
     Rng fans = s.stream("fans");
     s.e.piece("VN_ST_Pit", 0.0, kBowlY, 0.0, rng);
-    s.e.piece("VN_ST_Ring", 0.0, kBowlY, 0.0, rng).lit = 1.0f;
+    s.e.piece("VN_ST_Lift", 0.0, kBowlY + 8.2, 0.02, rng);  // the big hatch, clear of the ways in from the gates
     const std::vector<StadiumBay> bays = stadiumBays();
+    stadiumWay(s);
     int n = 0;
     for (const StadiumBay& b : bays) {
         const Vec2 o = s.e.frame().at(b.cx, b.cy);
         Emit bay(s.e, Frame(o.x, o.y, s.venue.yaw + b.yaw));  // -Y looks outwards
         const std::string shape = b.round ? "_R" : "_S";
-        bay.piece((b.gate != 0 ? "VN_ST_StandGate" : "VN_ST_Stand") + shape, 0.0, 0.0, 0.0, rng).style = static_cast<float>((n / 5) % 4);
+        const bool way = n == kWayBay;
+        const char* const stand = way ? "VN_ST_StandWalk" : b.gate == 1 ? "VN_ST_StandGateUp" : b.gate != 0 ? "VN_ST_StandGate" : "VN_ST_Stand";
+        bay.piece(stand + shape, 0.0, 0.0, 0.0, rng).style = static_cast<float>((n / 5) % 4);
         const char* const ground[] = {"Bar", "Bets", "Shutter", "Store", "Bar", "Stair"};
         const std::string kind = b.gate == 1 ? "Main" : b.gate == 2 ? "Gate" : ground[(n * 5 + pick(rng, 2)) % 6];
         bay.piece("VN_ST_Ground" + kind + shape, 0.0, 0.0, 0.0, rng).lit = kind == "Shutter" ? 0.2f : 1.0f;
@@ -212,7 +243,12 @@ void dressStadium(VenueSite& s) {
         if (chance(rng, 0.35)) {
             hangingPlant(bay, left + 1.6, -kOuter - 0.45, chance(rng, 0.5) ? 10.3 : 5.1, 0.0, 2.0 + 2.0 * rng.unit(), rng);
         }
-        stadiumCrowd(bay, b, fans);
+        stadiumCrowd(bay, b, way, fans);
+        if (way) {  // the terrace fills up from the back
+            for (const double x : {-1.2, 0.3, 1.0, 2.9}) {
+                bay.person(chance(fans, 0.5) ? "cheer" : "stand", x, -35.25, kFirstRow + kRowRise * kWayRows, 180.0, fans);
+            }
+        }
         // Under the arcade: lamps, and somebody at every window that is open.
         if (kind != "Shutter") {
             bay.light("bulb", 0.0, -kOuter + 1.1, 3.6, 2300, 50);
@@ -253,7 +289,7 @@ void dressStadium(VenueSite& s) {
     for (const int k : {-1, 1}) {
         box.person("guard", 2.9 * k, -21.0, 5.47, 180.0, court);
     }
-    // The sand: hatches in two rows, and what the fighters take cover behind. Clear lanes stay open from the gates to the deck.
+    // The sand: hatches in two rows, and what the fighters take cover behind. Clear lanes stay open from the gates to the middle.
     Rng sand = s.stream("sand");
     for (const int sx : {-1, 1}) {
         for (const int sy : {-1, 1}) {
@@ -272,14 +308,15 @@ void dressStadium(VenueSite& s) {
             s.e.piece(litter[i], (11.0 + 5.0 * i + 1.5 * sand.unit()) * sx, kBowlY + y, 0.05, sand, 360.0 * sand.unit());
         }
     }
-    // Tonight's bout: two fighters in the ring, a judge, seconds in the corners.
+    // Tonight's bout, on the open sand: two fighters (the ones on the screens, data/city/arena_bouts.json), a judge, their seconds well back.
     Rng bout = s.stream("bout");
-    s.e.person("fight", -0.65, kBowlY, 1.05, 90.0, bout);
-    s.e.person("fight", 0.65, kBowlY + 0.1, 1.05, 270.0, bout);
-    s.e.person("stand", 0.4, kBowlY + 2.1, 1.05, 0.0, bout);
+    constexpr double kSand = 0.08;
+    s.e.person("fight", -0.65, kBowlY, kSand, 90.0, bout);
+    s.e.person("fight", 0.65, kBowlY + 0.1, kSand, 270.0, bout);
+    s.e.person("second", 0.6, kBowlY + 3.1, kSand, 0.0, bout);
     for (const int k : {-1, 1}) {
-        s.e.person("cheer", 5.6 * k, kBowlY - 3.0 * k, 0.0, k > 0 ? 270.0 : 90.0, bout);
-        s.e.person("stand", 5.9 * k, kBowlY - 1.6 * k, 0.0, k > 0 ? 270.0 : 90.0, bout);
+        s.e.person("second", 6.6 * k, kBowlY - 3.0 * k, kSand, k > 0 ? 270.0 : 90.0, bout);
+        s.e.person("second", 7.1 * k, kBowlY - 1.6 * k, kSand, k > 0 ? 270.0 : 90.0, bout);
     }
     stadiumForecourt(s);
 }
