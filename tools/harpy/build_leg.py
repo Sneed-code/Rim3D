@@ -177,6 +177,7 @@ def main(body, out):
     # The toes at work: flat and spread, half closed, closed. Two steps to closed, as a slider only moves in straight lines.
     for name, curl, fan in (("HarpyToesOpen", -11, 7), ("HarpyToesGrip", 20, -2), ("HarpyToesCurl", 40, -5)):
         key(name, legs.pose_toes(p, ankle, SETTINGS, curl, fan))
+    key("HarpyAnkleRaised", legs.raise_ankle(p, ankle, SETTINGS))
     only(low)
     bpy.ops.export_scene.gltf(filepath=os.path.join(out, "HarpyLeg_Worn.glb"), use_selection=True, export_format="GLB", export_morph=True,
                               export_morph_normal=False, export_materials="EXPORT", export_image_format="NONE", export_animations=False)

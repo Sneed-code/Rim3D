@@ -26,8 +26,8 @@ The character screens offer the harpy to women only, and a look's `harpy=1` does
 ## Settings
 
 `HarpyArt.h` lists every slider and colour once (`HarpySliders`, `HarpyColours`); both character screens, the saved look text
-(`CreatorPeople.h`: `harpy=1;harpyTalon=0.4;...`) and `HarpyRandomLook` read that list. Scale height, shin length, foot size, talon
-length, toes, wing size, feather length and width, bars, spots, dark ends, gloss, raggedness, ears; colours of feathers, tips,
+(`CreatorPeople.h`: `harpy=1;harpyTalon=0.4;...`) and `HarpyRandomLook` read that list. Scale height, shin length, foot size, flat or raised
+ankle, talon length, toes, wing size, feather length and width, bars, spots, dark ends, gloss, raggedness, ears; colours of feathers, tips,
 markings, scales and talons. Every person's seed has a harpy of its own ready, one of seven natural colourings, varied.
 
 Leg and arm length (`legLength`, `armLength`) are new sliders for **every** pawn; the shin length is the harpy's own on top.
@@ -38,6 +38,13 @@ Each toe is a chain of joints with a knuckle, a pad and a narrow waist between (
 joints through three shapes: `HarpyToesOpen` (flat, spread), `HarpyToesGrip` (half closed), `HarpyToesCurl` (closed). In the game a
 foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg (`UpdateHarpy`); foot attacks can use
 the same three.
+
+## Two kinds of foot
+
+`harpyAnkle` goes from 0, flat on the ground, to 1, the foot of a bird of prey: the heel off the ground, a slim shank down to the
+toes, and a bigger claw behind (sneed 2026-12-23). Half of all random harpies have each kind. It is one more shape of the same leg
+(`HarpyAnkleRaised`, `raise_ankle` in `legs.py`), not a second model. The knee still bends as a human's, so every motion works; the
+pawn stands higher by the one rule thick soles already use (`SuitBody::sole`, `HarpyAnkleRaiseCm`).
 
 ## Making the art
 

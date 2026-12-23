@@ -111,6 +111,7 @@ FHarpyLook HarpyRandomLook(int32 Seed)
 	Look.ScaleLine = R.FRandRange(0.50f, 0.75f);
 	Look.Shin = R.FRandRange(1.06f, 1.18f);
 	Look.Foot = R.FRandRange(-0.4f, 0.4f);
+	Look.Ankle = R.FRand() < 0.5f ? 0.0f : R.FRandRange(0.7f, 1.0f);  // two kinds of foot, as common as each other
 	Look.Talon = R.FRandRange(-0.4f, 0.6f);
 	Look.WingSize = R.FRandRange(0.94f, 1.06f);
 	Look.FeatherLength = R.FRandRange(-0.3f, 0.5f);
@@ -229,6 +230,13 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 	};
 	Both(MakeHumanMesh, TEXT("HarpyTalonLong"), TEXT("HarpyTalonShort"), Harpy.bOn ? Harpy.Talon : 0.0f);
 	Both(MakeHumanMesh, TEXT("HarpyFootBig"), TEXT("HarpyFootSmall"), Harpy.bOn ? Harpy.Foot : 0.0f);
+	MakeHumanMesh->SetMorphTarget(TEXT("HarpyAnkleRaised"), Harpy.bOn ? Harpy.Ankle : 0.0f, false);
+	// The height that goes with it at once: a portrait's double has no sim to bring it along (UpdateSuitBody).
+	SuitBody.sole = Harpy.bOn ? 0.01f * HarpyAnkleRaiseCm * Harpy.Ankle : (bSuitDrawn ? SuitTarget.sole : 0.0f);
+	if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()))
+	{
+		Anim->SetSuitBody(SuitBody);
+	}
 	for (USkeletalMeshComponent* Leg : HarpyLegs)
 	{
 		SetHarpyLine(Leg);
@@ -326,7 +334,7 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, floa
 		if (!bTight && Bone != INDEX_NONE)
 		{
 			const double Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone).GetLocation().Z;
-			const double Lift = MakeHumanMesh->GetSocketTransform(Foot, RTS_Component).GetLocation().Z - Rest;
+			const double Lift = MakeHumanMesh->GetSocketTransform(Foot, RTS_Component).GetLocation().Z - Rest - HarpyAnkleRaiseCm * Harpy.Ankle;
 			Target = FMath::Lerp(Harpy.Toes, FMath::Max(PawnHarpyLiftedToes, Harpy.Toes), FMath::Clamp(static_cast<float>(Lift) / PawnHarpyLiftCm, 0.0f, 1.0f));
 		}
 		const float Toes = PawnHarpyToes(*HarpyLegs[Side]);

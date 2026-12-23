@@ -15,6 +15,8 @@ inline const TCHAR* const HarpyScaleName = TEXT("M_HarpyScale");
 inline const TCHAR* const HarpyTalonName = TEXT("M_HarpyTalon");
 /** The leg goes through the artificial limbs' pipeline (assets/makehuman_limbs.json), so it is a garment of each body. */
 inline const TCHAR* const HarpyLegGarment = TEXT("Limb_HarpyLeg_");  // + L or R
+/** How far a fully raised ankle lifts the pawn (cm; tools/harpy/legs.py RAISE). */
+inline constexpr float HarpyAnkleRaiseCm = 11.5f;
 /** The bone the wings hang on, and where the wings' clip has them (seconds): the game sets the time, it never plays. */
 inline const TCHAR* const HarpyWingBone = TEXT("spine_03");
 inline constexpr float HarpyWingsSpread = 0.0f;
@@ -73,6 +75,7 @@ struct FHarpyLook
 	float ScaleLine = 0.62f;     // where the scales start: 0 the ankle, 1 the knee
 	float Shin = 1.12f;          // the shins' length, times the pawn's own
 	float Foot = 0.0f;           // -1 small .. 1 big
+	float Ankle = 0.0f;          // 0 flat on the ground .. 1 the heel raised, standing on the toes with a bigger claw behind
 	float Talon = 0.0f;          // -1 short .. 1 long
 	float WingSize = 1.0f;
 	float FeatherLength = 0.0f;  // -1 .. 1
@@ -112,6 +115,7 @@ inline constexpr FHarpySlider HarpySliders[] = {
 	{TEXT("harpyScaleLine"), TEXT("Scales up the shin"), 0.20f, 0.90f, &FHarpyLook::ScaleLine},
 	{TEXT("harpyShin"), TEXT("Shin length"), 0.95f, 1.30f, &FHarpyLook::Shin},
 	{TEXT("harpyFoot"), TEXT("Foot size"), -1.0f, 1.0f, &FHarpyLook::Foot},
+	{TEXT("harpyAnkle"), TEXT("Foot: flat to raised ankle"), 0.0f, 1.0f, &FHarpyLook::Ankle},
 	{TEXT("harpyTalon"), TEXT("Talon length"), -1.0f, 1.0f, &FHarpyLook::Talon},
 	{TEXT("harpyToes"), TEXT("Toes: spread to curled"), -1.0f, 1.0f, &FHarpyLook::Toes},
 	{TEXT("harpyWings"), TEXT("Wing size"), 0.75f, 1.25f, &FHarpyLook::WingSize},

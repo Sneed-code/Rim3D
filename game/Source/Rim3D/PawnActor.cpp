@@ -2319,11 +2319,12 @@ bool ASimPawnActor::MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piec
 void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce)
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
+	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
+	Target.sole = Harpy.bOn ? 0.01f * HarpyAnkleRaiseCm * Harpy.Ankle : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
 	}
-	Target.sole = Harpy.bOn ? 0.0f : Target.sole;  // the boots are cut away with everything else below the scales
 	Target.scale = Defs ? colony::suitScaleFor(*Defs, GetOwnScale(), Target, Place) : 1.0f;
 	const float Before = SuitBody.scale;
 	colony::SuitBody Now = colony::suitBodyToward(SuitBody, Target, bAtOnce ? 1.0f : 1.0f - FMath::Exp(-PawnSuitGrowRate * FMath::Max(0.0f, DeltaTime)));

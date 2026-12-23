@@ -78,8 +78,39 @@ def pose_toes(p, ankle, settings, curl, spread=0.0):
         out[m, :2] = foot + x[:, None] * t["ahead"] + y[:, None] * side
         out[m, 2] = z
     # Only the foot: the calf bulges back over the hind toe.
-    foot_only = 1 - smoothstep(ankle[2] + 0.015, ankle[2] + 0.045, p[:, 2])
+    foot_only = 1 - smoothstep(ankle[2] + 0.035, ankle[2] + 0.070, p[:, 2])
     return p + (out - p) * foot_only[:, None]
+
+
+RAISE, FORWARD = 0.115, 0.100      # metres: how far the raised ankle stands above the flat foot's, and how far the toes go ahead of it
+
+
+def raise_ankle(p, ankle, settings=None, amount=1.0):
+    """The foot of a bird of prey: the ankle off the ground, a slim shank leaning forward from the heel to the toes, and a hind
+    toe that carries a bigger claw. The ankle stays where it is and the toes go down, so the pawn stands higher by RAISE."""
+    s = {**DEFAULTS, **(settings or {})}
+    p = np.asarray(p, float)
+    hind = next(t for t in TOES if t["name"] == "back")
+    ahead = toe_place(hind, s)["ahead"]
+    foot = np.array([ankle[0], ankle[1] - 0.024])
+    q = p.copy()
+    # The hind toe and its claw, grown from the toe's root.
+    along = (p[:, :2] - foot) @ ahead
+    grown = smoothstep(0.045, 0.080, along) * (1 - smoothstep(ankle[2] + 0.025, ankle[2] + 0.045, p[:, 2]))
+    root = np.array([*(foot + ahead * 0.030), 0.0])
+    q += (root + (p - root) * 1.26 - p) * grown[:, None]
+    # Down and ahead: the toes and the hind toe's root go the whole way, the shank above them less and less up to the heel.
+    down = np.clip((ankle[2] + 0.086 - p[:, 2]) / 0.066, 0, 1) ** 1.1
+    front = smoothstep(0.045, 0.070, -along) * (1 - smoothstep(ankle[2] + 0.040, ankle[2] + 0.065, p[:, 2]))
+    down = np.maximum(down, front)
+    middle = 4 * down * (1 - down)
+    q[:, :2] += (np.asarray(ankle)[:2] - p[:, :2]) * (0.22 * middle)[:, None]
+    # The heel's knob, behind the joint.
+    behind = smoothstep(0.0, 0.03, p[:, 1] - ankle[1])
+    q[:, 1] += 0.024 * behind * np.exp(-((p[:, 2] - ankle[2] - 0.076) / 0.020) ** 2)
+    q[:, 1] -= FORWARD * down
+    q[:, 2] -= RAISE * down
+    return p + (q - p) * amount
 
 
 def catmull(points, step=0.0012):
