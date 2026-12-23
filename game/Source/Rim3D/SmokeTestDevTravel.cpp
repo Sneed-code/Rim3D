@@ -9,8 +9,6 @@
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
-#include "PawnSubsystem.h"
-#include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
