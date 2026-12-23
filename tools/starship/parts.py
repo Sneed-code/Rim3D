@@ -338,3 +338,17 @@ def tube_lamp(k, length, glow=.8, caged=False):
             k.tube([(x, -.09, .03), (x, -.075, .115), (x, .075, .115), (x, .09, .03)], .005, STEEL, 6)
         for y in (-.045, .045):
             k.tube([(-h, y, .118), (h, y, .118)], .005, STEEL, 6)
+
+
+def level_glass(k, h, full, fill="SS_Linen"):
+    """Upright glass tube on a tank, z outward: how far it is filled, a scale beside it, two guard rods. Nothing in it shines."""
+    k.box((0, 0, -.006), (.10, h + .05, .012), DARK, .004, .3)
+    for s in (-1, 1):
+        k.cyl((0, s * (h / 2 - .012), .024), (0, s * (h / 2 + .016), .024), .018, STEEL, 14, ch=.003)
+        k.cyl((0, s * (h / 2 + .002), -.002), (0, s * (h / 2 + .002), .024), .010, CU, 8, ch=.002)
+        k.tube([(s * .030, -h / 2, .004), (s * .030, -h / 2 + .01, .046), (s * .030, h / 2 - .01, .046), (s * .030, h / 2, .004)], .0035, STEEL, 6)
+    top = -h / 2 + .012 + (h - .024) * full
+    k.cyl((0, -h / 2 + .012, .024), (0, top, .024), .0105, fill, 12, ch=0, tone=.5)
+    k.cyl((0, top, .024), (0, h / 2 - .012, .024), .0105, DARK, 12, ch=0, tone=.15)
+    for i in range(9):
+        k.box((.0445, -h / 2 + .025 + (h - .05) * i / 8, .002), (.009 if i % 4 else .016, .002, .002), PALE, 0, .9)

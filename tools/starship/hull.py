@@ -33,6 +33,17 @@ MENDED = {P, RAW, PALE, STEEL, SC}
 
 
 class Kit(islib.Kit):
+    def box(self, c, s, mat, ch=.02, tone=None, rot=None):
+        """The borrowed furniture has small square pilot lights: here each is a round glass bead in a metal collar."""
+        flat = min(range(3), key=lambda i: s[i])
+        wide = sorted(s)[1:]
+        if mat not in ("IS_Cyan", "IS_Red", "IS_Lit") or wide[1] > .05 or wide[1] > wide[0] * 1.7 or wide[0] < .019:
+            return super().box(c, s, mat, ch, tone, rot)
+        axis, r = Vector([float(i == flat) for i in range(3)]), wide[0] * .42
+        with self.at(T(*c) @ (R(*rot) if rot else T())):
+            self.cyl(-axis * s[flat] * .5, axis * s[flat] * .5, r * 1.45, STEEL, 14, ch=.002)
+            self.ball((0, 0, 0), max(r, s[flat] * .5 + r * .45), mat, 12)
+
     def plate(self, P, t, mat, *a, **kw):
         """Odd plates come in patches, where the hull was mended or hit, not sprinkled evenly over it."""
         if mat in MENDED and self.mend:

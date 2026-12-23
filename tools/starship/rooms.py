@@ -605,7 +605,7 @@ def mess():
     z, s, out = shell(k, x0, y0, x1, y1, 17)
     with use(k, "SS_PasteMachine", 3.5, y1 - .5, (2, 1)), k.at(T(3.5, y1 - .55, z)):
         with k.at(S(.92, .95, .92)):
-            decks.paste_machine(k)
+            decks.paste_machine(k, screen="log", gauge=lambda g: parts.level_glass(g, .26, .35 + .5 * g.rng.random()))
             for i, m in enumerate((RAW, H, P)):                                           # covers over the works, each screwed on, one from another machine
                 k.box((-.555 + i * .555, -.380, 1.905), (.53, .014, .50), m, .005)
                 for a in (-.235, 0, .235):
