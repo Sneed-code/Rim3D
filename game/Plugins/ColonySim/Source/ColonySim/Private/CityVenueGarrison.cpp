@@ -112,8 +112,8 @@ void dressGarrison(VenueSite& s) {
         s.e.piece("VN_GA_Sandbags", 5.6 * k, -20.6, 0.0, yard, 180.0 - 14.0 * k);
         s.e.piece("VN_GA_Flood", 9.2 * k, -22.4, 0.0, yard, 180.0 + 24.0 * k).lit = 1.0f;
         s.e.piece("VN_GA_Flood", 11.6 * k, 10.0, 0.0, yard, -28.0 * k).lit = 1.0f;
-        s.e.light("lamp", 9.0 * k, -21.4, 7.0, 1500, 60);
-        s.e.light("lamp", 11.4 * k, 9.0, 7.0, 1500, 60);
+        s.e.light("lamp", 9.0 * k, -21.4, 7.0, 2000, 60);
+        s.e.light("lamp", 11.4 * k, 9.0, 7.0, 2000, 60);
         for (int i = 0; i < 7; ++i) {
             s.e.piece("VN_GA_Drain", 13.5 * k, -18.0 + 4.0 * i, 0.0, yard);
         }

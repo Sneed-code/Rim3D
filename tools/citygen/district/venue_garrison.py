@@ -307,8 +307,8 @@ def gatehouse():
     pane(m, fr, 3.42, 3.73, 1.45, 1.68, .212, "VN_NEONBLUE")
     for i in range(6):
         slab(m, fr, rect(3.43 + .1 * (i % 3), 3.5 + .1 * (i % 3), 1.22 + .1 * (i // 3), 1.29 + .1 * (i // 3)), .012, "VN_STEEL", .004, .21)
-    slab(m, fr, rect(-4.5, -3.35, 1.35, 1.8, .05), .05, "VN_NAVY", .012, .09, edge="VN_GOLD")
-    tube_text(m, fr, "C-14", -4.36, 1.45, .25, "VN_GOLD", .014, .155, n=4)
+    slab(m, fr, rect(-4.5, -3.35, 2.35, 2.8, .05), .05, "VN_NAVY", .012, .09, edge="VN_GOLD")
+    tube_text(m, fr, "C-14", -4.36, 2.45, .25, "VN_GOLD", .014, .155, n=4)
     for y in (.95, 1.25):
         block(m, -lane, lane, y - .03, y + .03, 0, .025, "VN_STEEL", .006)
     for i in range(24):  # the grating across the lane
