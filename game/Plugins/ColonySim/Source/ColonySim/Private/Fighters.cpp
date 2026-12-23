@@ -1192,7 +1192,7 @@ bool FighterSystem::seesFrom(CellPos cell, Stance stance, const PawnInfo& target
 // the target for the spread. The eyes see from higher up than the muzzle and to the target's eyes, so over a crest
 // between the two the eyes see and the shots go into the ground (the year run's fights on hillsides,
 // docs/design/colony-scenario.md). Buildings are left to cover: a target behind sandbags is shot at all the same.
-bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool* headOnly) const {
+bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const {
     float muzzle = 0.0f;
     float aim = 0.0f;
     float targetMuzzle = 0.0f;
@@ -1211,9 +1211,6 @@ bool FighterSystem::shotClearsGround(Entity pawn, float x, float y, int level, S
     }
     // The shot's aim goes up over a crest to what shows of the target, at most to just under the top of its body
     // (CombatSystem::shoot): the shot is there if that line still clears the ground by the spread's margin.
-    if (headOnly != nullptr) {
-        *headOnly = true;
-    }
     const float top = bodyHeight(target.stance) - kFightAimTopMargin;
     return top - kFightShotClearance > targetAim - kFightShotClearance && clears(top - kFightShotClearance);
 }
@@ -1412,8 +1409,6 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
         if (fightDist(fightCentre(options[i].x), fightCentre(options[i].y), tx, ty) > range - rules_.rangeMargin) {
             continue;
         }
-        // From a crouch only its head shows over the ground: on its feet it may see more of it to shoot at.
-        bool crouchedAtHead = false;
         for (const Stance stance : {Stance::Crouching, Stance::Standing}) {
             // Where the target shows itself: standing up to shoot or move. A target crouched behind
             // sandbags is shot at all the same; the sandbags take the hits until it stands.
@@ -1425,25 +1420,14 @@ bool FighterSystem::fireOption(Entity pawn, CellPos cell, const PawnInfo& target
             // a rifle colonist's 64 shots at a raider crouched behind a rise), so the ground is judged by how it stands now.
             PawnInfo shot = seen;
             shot.stance = target.stance;
-            bool headOnly = false;
             if (seesFrom(options[i], stance, seen) &&
-                shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot, &headOnly) &&
+                shotClearsGround(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, shot) &&
                 !friendInLine(pawn, fightCentre(options[i].x), fightCentre(options[i].y), options[i].level, stance, seen)) {
-                if (stance == Stance::Crouching && headOnly) {
-                    crouchedAtHead = true;
-                    continue;
-                }
                 c.fireCell = options[i];
-                c.fireStance = headOnly && crouchedAtHead ? Stance::Crouching : stance;
+                c.fireStance = stance;
                 c.canFire = true;
                 return true;
             }
-        }
-        if (crouchedAtHead) {
-            c.fireCell = options[i];
-            c.fireStance = Stance::Crouching;
-            c.canFire = true;
-            return true;
         }
     }
     return false;

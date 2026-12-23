@@ -515,7 +515,7 @@ private:
     Entity chooseTarget(Entity pawn, const Fighter& f, const PawnInfo& self) const;
     bool fireOption(Entity pawn, CellPos cell, const PawnInfo& target, float range, float tx, float ty, Candidate& c);
     bool seesFrom(CellPos cell, Stance stance, const PawnInfo& target);
-    bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target, bool* headOnly = nullptr) const;
+    bool shotClearsGround(Entity pawn, float x, float y, int level, Stance stance, const PawnInfo& target) const;
     bool fireAt(Entity pawn, const PawnInfo& target);
     bool fireBlind(Entity pawn, const Fighter& f, const PawnInfo& target);
     // Whether the fighter takes on turrets: only one with a gun that isn't set on melee.

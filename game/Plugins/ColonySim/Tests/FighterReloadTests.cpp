@@ -98,7 +98,10 @@ TEST_CASE("Fighters reload: in a battle they do it behind their cover, and frien
     Sim sim(settings, reloadTestDefs());
     BattlefieldCounts counts;
     const std::string error = setUpBattlefield(sim, settings.seed, counts, 14);
-    REQUIRE(error.empty());
+    CHECK(error == "");
+    if (!error.empty()) {
+        return;
+    }
     const float radius = sim.fighters().rules().reloadCoverRadius;
     const float dry = sim.fighters().rules().reloadDry;
     const entt::registry& reg = sim.things().registry();

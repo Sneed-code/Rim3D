@@ -25,8 +25,7 @@ and sniper rifles, SMGs, chain shotgun, minigun, launchers. The incinerator's bu
 200 round tank it would have fired nearly three times as fast (now 8.6 a second, was 6.7). 40 against 40 battles: 62 and 66
 fallen, was 67 and 58, as long and with as many shots.
 
-**Also changed:** a crouched fighter who sees only an enemy's head over a rise stands up when that shows more of it (it
-shot into the rise). Shooting over the combat system's `combatGunOf` no longer takes a def. Save section `combat` is 9.
+**For other branches:** `combatGunOf` in the sim takes `(model, reg, pawn, weapon, scratch)`, no def. Save section `combat` is 9.
 
 **Not seen in Unreal yet.** On the PC, after `astra-guns` and the build: the `gunrange` smoke (a picture of each gun
 reloading). Look at: the hand on the magazine of each gun, the gun riding in the reload's hand (`Weapons.ReloadRide 0` to
