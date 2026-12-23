@@ -260,4 +260,51 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     return out;
 }
 
+std::vector<LairPiece> lairMouthRocks(const InsectLair& lair) {
+    std::vector<LairPiece> out;
+    if (lair.empty() || lair.seam().empty()) {
+        return out;
+    }
+    // The middle of the mouth, on the line between the ground and the lair.
+    float mx = 0.0f;
+    float my = 0.0f;
+    for (const CellPos& c : lair.seam()) {
+        mx += static_cast<float>(c.x) + 0.5f;
+        my += static_cast<float>(c.y) + 0.5f;
+    }
+    mx /= static_cast<float>(lair.seam().size());
+    my /= static_cast<float>(lair.seam().size());
+    const float dx = static_cast<float>(lair.mouthDx());
+    const float dy = static_cast<float>(lair.mouthDy());
+    const float floor = lair.floorAt(mx + dx, my + dy);
+    const float high = std::max(2.4f, lair.ceilingAt(mx + dx, my + dy) - floor);
+    // An arch of them: up one side, over the top and down the other. (x, z) on it by a table, no trigonometry.
+    static constexpr float kArch[][2] = {{-1.00f, 0.04f}, {-1.05f, 0.34f}, {-0.98f, 0.66f}, {-0.70f, 0.93f}, {-0.30f, 1.04f}, {0.12f, 1.08f},
+                                         {0.52f, 0.99f},  {0.90f, 0.78f},  {1.04f, 0.47f},  {1.00f, 0.13f},  {-1.42f, 0.10f}, {1.45f, 0.14f},
+                                         {-0.50f, 1.32f}, {0.35f, 1.36f}};
+    int n = 0;
+    for (const auto& at : kArch) {
+        const float a = lairMeshHash(lair.entrance().x + n, lair.entrance().y, 71);
+        const float b = lairMeshHash(lair.entrance().x, lair.entrance().y + n, 72);
+        const float size = 1.15f + 0.9f * a;
+        // Outside the opening by half its own size, so it hides the edge and stands in nobody's way.
+        const float len = std::max(0.2f, std::sqrt(at[0] * at[0] + (at[1] - 0.4f) * (at[1] - 0.4f)));
+        const float side = at[0] * 2.5f + at[0] / len * size * 0.42f;
+        const float up = at[1] * high + (at[1] - 0.4f) / len * size * 0.34f;
+        const float back = 0.25f + 0.55f * b;
+        LairPiece q;
+        q.kind = LairPropKind::Column;
+        q.name = "boulder";
+        q.x = mx + dx * back - dy * side;
+        q.y = my + dy * back + dx * side;
+        q.z = floor + std::max(size * 0.22f, up);
+        q.yawDeg = 360.0f * lairMeshHash(n, lair.entrance().x, 73);
+        q.scale = size;
+        q.scaleUp = size * (0.8f + 0.3f * b);
+        out.push_back(std::move(q));
+        ++n;
+    }
+    return out;
+}
+
 }  // namespace colony

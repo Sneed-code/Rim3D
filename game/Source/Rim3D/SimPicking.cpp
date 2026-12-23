@@ -7,6 +7,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
@@ -69,6 +70,17 @@ namespace
 			}
 			OutLevel = 0;
 			OutAbove = Point.Z - Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
+			return true;
+		}
+		if (Level == colony::Map::kDeepLevel)
+		{
+			// The insect lair (docs/design/insect-lair.md): its floor where there is one; the earth between its rooms is nothing
+			// from above and a wall from inside.
+			OutLevel = Level;
+			const colony::InsectLair& Lair = Map.lair();
+			const float X = static_cast<float>(Local.X);
+			const float Y = static_cast<float>(Local.Y);
+			OutAbove = Lair.in(X, Y) > 0.0f ? Point.Z - Bridge.SimToWorld(X, Y, Level).Z : (TopLevel == Level ? 1.0e5 : -1.0);
 			return true;
 		}
 		OutLevel = FMath::Max(Level, 0);
@@ -138,6 +150,18 @@ namespace SimPicking
 		if (!Bridge.GetSim())
 		{
 			return false;
+		}
+		// Down in the insect lair, or looking into it with the ground taken away: its floors and walls count, not the ground over it.
+		if (Level < 0 && Bridge.GetSim()->map().hasDeepLevel())
+		{
+			const colony::InsectLair& Lair = Bridge.GetSim()->map().lair();
+			const FVector From = (Origin - Bridge.GetWorldOrigin()) / 100.0;
+			const float X = static_cast<float>(From.X);
+			const float Y = static_cast<float>(From.Y);
+			if (TopLevel == colony::Map::kDeepLevel || (Lair.in(X, Y) > 0.0f && Lair.pastSeam(X, Y) > 0.0f && From.Z < Lair.ceilingAt(X, Y) + 0.5f))
+			{
+				Level = colony::Map::kDeepLevel;
+			}
 		}
 		// A floating rock in the way (docs/design/sky-rocks.md), unless one floor is asked for by its level or the rocks are
 		// out of the overseer's sight.
@@ -222,7 +246,7 @@ namespace SimPicking
 		FSimPick Result;
 		FVector Direction = InDirection;
 		double GroundT = 0.0;
-		Level = FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
+		Level = Level == colony::Map::kDeepLevel ? Level : FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
 		if (!Bridge.GetSim() || !Direction.Normalize() || !RayHitGround(Bridge, Origin, Direction, GroundT, Level, Level))
 		{
 			return Result;

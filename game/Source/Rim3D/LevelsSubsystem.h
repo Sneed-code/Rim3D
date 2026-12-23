@@ -58,7 +58,7 @@ public:
 	int32 GetViewLevel() const { return ViewLevel; }
 	void SetViewLevel(int32 Level);
 	/** Page Up (+1) and Page Down (-1). */
-	void StepViewLevel(int32 Delta) { SetViewLevel(ViewLevel + Delta); }
+	void StepViewLevel(int32 Delta);
 	/** The highest level drawn right now: the one looked at while the overseer view is in use, every level otherwise. */
 	int32 GetTopShownLevel() const;
 	/** The same for any world: every level when there is no levels subsystem. */

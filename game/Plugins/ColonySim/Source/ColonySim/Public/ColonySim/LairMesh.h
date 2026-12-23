@@ -37,5 +37,7 @@ struct LairPiece {
     int room = -1;
 };
 COLONY_API std::vector<LairPiece> lairPieces(const InsectLair& lair);
+// The boulders round the mouth, so its edge is fallen rock and not a cut: middles in x, y, z, `scale` metres across.
+COLONY_API std::vector<LairPiece> lairMouthRocks(const InsectLair& lair);
 
 }  // namespace colony

@@ -27,6 +27,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/GlassHouses.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
@@ -422,11 +423,17 @@ namespace
 				}
 			}
 		}
+		// The mouth of the insect lair (docs/design/insect-lair.md): past its line the floor, the walls and the roof are the
+		// lair's own (UInsectLairSubsystem), so the ground stops there.
+		const auto LairInner = [&Map](int32 X, int32 Y)
+		{
+			return Map.hasDeepLevel() && Map.lair().onSeam(X, Y) && Map.lair().pastSeam(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f) > 0.0f;
+		};
 		for (int32 Y = 0; Y < Ny; ++Y)
 		{
 			for (int32 X = 0; X < Nx; ++X)
 			{
-				if (!IsRock(X0 + X, Y0 + Y))
+				if (!IsRock(X0 + X, Y0 + Y) && !LairInner(X0 + X, Y0 + Y))
 				{
 					const int32 I = Y * Side + X;
 					Ground.Triangles.Append({I, I + Side, I + 1, I + 1, I + Side, I + Side + 1});
@@ -543,7 +550,17 @@ namespace
 						return;
 					}
 					const bool bOpen = !IsMass(NX, NY);
-					if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
+					if (bRock && LairInner(NX, NY))
+					{
+						// Over the lair's mouth: only what stands over the tunnel's roof.
+						const auto Roofed = [&](const FVector& Low, const FVector& High)
+						{
+							const float Roof = Map.lair().ceilingAt(static_cast<float>(Low.X) * 0.01f, static_cast<float>(Low.Y) * 0.01f);
+							return FVector(Low.X, Low.Y, FMath::Min(High.Z, FMath::Max(Low.Z, Roof * 100.0 - 20.0)));
+						};
+						Ground.AddFlatQuad(Roofed(LowA, TopA), Roofed(LowB, TopB), TopB, TopA, Out, SideColor);
+					}
+					else if (bRock && bOpen && bNatural && TopA.Z < LowA.Z + 100.0 && TopB.Z < LowB.Z + 100.0)
 					{
 						// The skin already comes down to the ground here (it may stand a hand over it).
 						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);

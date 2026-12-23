@@ -30,6 +30,8 @@ struct FSimStartOptions
 	int32 Pawns = 0;
 	int32 Items = 0;
 	bool bFlatMap = false;
+	/** A great insect lair under the map (docs/design/insect-lair.md). The game's own start has one; command line: -SimLair. */
+	bool bInsectLair = false;
 	/** A Scenarios def to start, e.g. "Crashlanded": the protagonist and colonists near the middle
 	 *  of the map. Empty: none. Command line: -SimScenario=Crashlanded. */
 	FString Scenario;

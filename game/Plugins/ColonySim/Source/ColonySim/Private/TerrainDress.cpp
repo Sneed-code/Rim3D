@@ -1,4 +1,5 @@
 #include "ColonySim/TerrainDress.h"
+#include "ColonySim/InsectLair.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -326,7 +327,8 @@ uint8_t terrainDressByte(float v) {
 }
 
 bool terrainDressRock(const Map& map, CellPos c) {
-    return map.onGround(c) && map.terrain(c) == Terrain::Rock;
+    // (The boulders over the insect lair's mouth are drawn with it: a cliff there would shut the way in.)
+    return map.onGround(c) && map.terrain(c) == Terrain::Rock && !(map.hasDeepLevel() && map.lair().mouthRock(c.x, c.y));
 }
 
 template <size_t N>
