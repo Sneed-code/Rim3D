@@ -37,7 +37,7 @@ def hull(M):
     rel(b, bow(f, lambda x, y: .020 * np.exp(-(x / .06) ** 2)), chamfer(mirror(nose), .010), .016, "armour", bv=.006, back=.022, two=True, gw=.0034, gd=.003,
         fields=[(mirror([(0, -.086), (.052, -.078), (.070, .020), (.052, .082), (0, .076)]), .0012, "shell")], rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.095, -.092), (.165, -.058), (.192, .016), (.160, .080), (.090, .092))], rr=.0055,
         grooves=[[(s * .080, .108), (s * .098, .010), (s * .074, -.108)] for s in (-1, 1)])
-    emb(b, bow(f, lambda x, y: .020 * np.exp(-(x / .06) ** 2)), 0, .004, orbit(.044), .017, .006)
+    insignia(b, bow(f, lambda x, y: .020 * np.exp(-(x / .06) ** 2)), 0, .004, .044, .017, .006, stand_in=orbit(.044))
     for s in (-1, 1):
         q = Side(b, s)
         m = on(f, .135, -.022, .010)
@@ -115,7 +115,7 @@ def leg(M):
     P = mirror([(0, -.225), (.060, -.215), (.086, -.180), (.088, .140), (.066, .200), (0, .205)])
     rel(l, g, chamfer(P, .010), .009, "armour", bv=.004, back=.010, two=True, trim=.016, triml=.003, trimclip=unary_union([rect(-.1, -.24, .1, -.186), rect(-.1, .172, .1, .24)]), rivets=[(s * .066, y) for s in (-1, 1) for y in (-.150, -.05, .05, .130)] + [(0, -.206), (0, .188)], rr=.0045, gw=.003, gd=.0026,
         grooves=[[(-.088, -.02), (.088, -.02)]], fields=[(rect(-.030, .030, .030, .120), .0008, "shell")])
-    emb(l, g, 0, .075, orbit(.022), .0098, .0035)
+    insignia(l, g, 0, .075, .022, .0098, .0035, stand_in=orbit(.022))
     for x, z in ((WX - .075, WR + .185), (WX + .07, WR + .190)):
         l.add(taper([(WX, .398, WR + .03), (x, .400, z)], .011, .009, 12), None, "steel")
         l.add(taper([(x, .396, z), (x, .440, z + .012)], .009, .009, 12), None, "steel")
@@ -161,8 +161,9 @@ def trunk(M):
     half = [(0, .012), (.044, .012), (.070, -.006), (.170, -.022), (.236, .030), (.250, .085), (.214, .150), (.130, .192), (0, .186)]
     rel(t, C.map(0, 1.28, .020), chamfer(mirror(half), .011), .024, "armour", bv=.0085, back=.034, two=True, gw=.0032, gd=.0028, grooves=[[(s * .250, .070), (s * .200, .060), (s * .166, -.020)] for s in (-1, 1)],
         rivets=[(s * x, y) for s in (-1, 1) for x, y in ((.030, .176), (.078, .177), (.122, .176), (.224, .040), (.180, -.006))] + [(0, .176)], rr=.0055, fields=[(rect(-.300, .040, -.098, .078), .0008, "shell")])
-    emb(t, f, 0, .108, orbit(.050), .044, .007)
+    insignia(t, f, 0, .108, .050, .044, .007, stand_in=orbit(.050))
     emb(t, f, 0, .106, [Polygon([(0, .015), (.009, 0), (0, -.015), (-.009, 0)])], .050, .004, "shell")
+    MARKS[-1]["old"] = (MARKS[-1]["old"][0], len(t.bm.verts))  # the red stone belongs to the stand-in
     for i in range(5):  # belly lames
         z1 = 1.268 - .060 * i
         hw = .190 - .008 * i
@@ -191,7 +192,7 @@ def trunk(M):
     kb = B.map(0, .945).k
     rel(t, B.map(0, .945), rect(-math.pi * kb * .99, -.022, math.pi * kb * .99, .022), .008, "polymer", bv=.002, back=.006, two=True, grit=.4, rivets=[(x, 0) for x in np.linspace(-.5, .5, 13) if abs(x) > .09], rr=.004)
     rel(t, B.map(0, .945, .007), chamfer([(-.055, -.040), (.055, -.040), (.055, .040), (-.055, .040)], .012), .010, "brass", bv=.0035, back=.006, rivets=[(a * .042, b * .027) for a in (-1, 1) for b in (-1, 1)], rr=.004, rmat="brass")
-    emb(t, B.map(0, .945, .007), 0, 0, sun(.030), .010, .004)
+    insignia(t, B.map(0, .945, .007), 0, 0, .030, .010, .004, nr=.022, stand_in=sun(.030))
     for a, w_ in ((52, .075), (90, .085), (-52, .075), (-90, .085), (128, .08), (-128, .08)):
         pouch(t, on(B.map(a, .930), 0, 0, .006), w_, .085, .040)
 
@@ -234,7 +235,7 @@ def head(M):
         h.add(box((.058, .0042, .003), .0008, 1), m @ T(0, -.007 + .007 * i, .008), "lamp")
     # brow in gold with the plaque, as the city guard has it
     rel(h, J.map(0, 1.800, .002), chamfer(mirror([(0, -.022), (.050, -.014), (.110, -.022), (.175, -.022), (.180, .012), (.060, .026), (.030, .040), (0, .040)]), .005), .013, "brass", bv=.0042, back=.014, rivets=[(s * x, .002) for s in (-1, 1) for x in (.070, .110, .150)], rr=.0042, rmat="brass", trim=.006, triml=.002)
-    emb(h, J.map(0, 1.800, .002), 0, .010, orbit(.017), .013, .004, step=.004)
+    insignia(h, J.map(0, 1.800, .002), 0, .010, .017, .013, .004, stand_in=orbit(.017), step=.004)
     # jaw: a wedge with a grille
     jf = bow(J.map(0, 1.672), lambda x, y: .034 * np.exp(-(np.asarray(x) / .050) ** 2))
     rel(h, jf, chamfer(mirror([(0, -.050), (.060, -.044), (.128, -.018), (.146, .040), (.060, .046), (0, .036)]), .006), .012, "armour", bv=.0045, back=.018, two=True, fields=[(rect(-.026, -.034 + .0135 * i, .026, -.026 + .0135 * i), -.009, "gun", .0016) for i in range(5)],
@@ -341,7 +342,7 @@ def cloths(M):
         rel(p, f, [(-h0, 0)] + hem + [(h0, 0)], .0024, "fabric", bv=.0008, trim=.4, trimclip=side, trimmat="mesh", triml=.0008, back=.0016, two=True, grit=0, step=.011, wall="fabric", holes=[Point(rg.uniform(-h0 * .6, h0 * .6), rg.uniform(-L * .9, -L * .5)).buffer(.005, 3) for _ in range(2)])
         c = w_ * .20
         emb(p, f, 0, 0, [line([(-c + .28 * c * i, -L + .062 - .008 * i), (0, -L + .062 + (c - .28 * c * i) * .9 - .008 * i), (c - .28 * c * i, -L + .062 - .008 * i), (0, -L + .062 - (c - .28 * c * i) * .9 - .008 * i), (-c + .28 * c * i, -L + .062 - .008 * i)]) for i in range(2)], .0024, .0014, "mesh", 0, .010)
-        emb(p, f, 0, -.095, orbit(.036 if face else .028), .0024, .0016, "mesh", 0, .008)
+        insignia(p, f, 0, -.095, .036 if face else .028, .0024, .0016, kind="cloth", mat="mesh", stand_in=orbit(.036 if face else .028), step=.008)
 
 
 def build():

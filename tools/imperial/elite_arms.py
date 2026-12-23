@@ -52,7 +52,7 @@ def coilrifle():
         for x, zz in ((-.050, .066), (-.026, .062)):
             p.add(lathe([(.0085, -.002), (.0085, .005), (.0065, .007), (0, .007)], 22), F(x, s * .0350, zz), "steel")
         slab(p, F(.255, s * .0350, .086), chamfer([(-.044, -.036), (.036, -.036), (.036, .034), (-.030, .046), (-.044, .046)], .006), .006, "gun", bv=.0024, back=.003)
-        emb(p, plane(F(.252, s * .0410, .088)), 0, 0, orbit(.027), 0, .0036, step=.004)
+        insignia(p, plane(F(.252, s * .0410, .088)), 0, 0, .027, 0, .0036, stand_in=orbit(.027), step=.004)
         slab(p, F(.120, s * .0350, .040), chamfer([(-.016, -.013), (.016, -.013), (.016, .013), (-.016, .013)], .003), .004, "steel", bv=.0014, back=.002, fields=[(rect(-.011 + .006 * i, -.008, -.008 + .006 * i, .008), -.003, "glass", .0005) for i in range(4)])
         slab(p, F(.172, s * .0350, .034), chamfer([(-.011, -.011), (.011, -.011), (.011, .011), (-.011, .011)], .003), .005, "steel", bv=.0014, back=.002, fields=[(rect(-.005, -.005, .005, .005), -.002, "gun", .0005)])
     # ---- stock on a square bar ----
@@ -235,7 +235,7 @@ def pistol():
             p.add(box((.0080, .050, .008), .0028, 2), F(.176 + .0125 * i, s_ * .0235, .074), "glow")
         p.cyl(.0100, .070, (.092, s_ * .0180, .089), "x", "steel", .002, 24)
         slab(p, F(.000, s_ * .0295, .056), chamfer([(-.022, -.012), (.022, -.012), (.022, .012), (-.022, .012)], .003), .005, "steel", bv=.0018, back=.002, rivets=[(-.014, 0), (.014, 0)], rr=.0032)
-        emb(p, plane(F(.108, s_ * .0298, .046)), 0, 0, orbit(.011, False), 0, .0018, step=.004)
+        insignia(p, plane(F(.108, s_ * .0298, .046)), 0, 0, .011, 0, .0018, stand_in=orbit(.011, False), step=.004)
     # top: a stepped rib, the rail, sights
     slab(p, TOP(.080, 0, .122), rect(-.017, -.150, .017, .160), .010, "gun", bv=.003, back=.004)
     rail(p, -.050, .130, .131, .026)
@@ -310,7 +310,7 @@ def powersword():
     for s_, F in ((1, LEFT), (-1, RIGHT)):
         m = F(B0 + .004, s_ * .0265, 0)
         slab(p, m, chamfer([(-.036, 0), (0, -.044), (.036, 0), (0, .044)], .005), .007, "brass", bv=.003, back=.004, trim=.005, triml=.0025, fields=[([(-.021, 0), (0, -.026), (.021, 0), (0, .026)], -.003, "shell", .002)])
-        emb(p, plane(m), 0, 0, orbit(.013, False), .004, .003, step=.004)
+        insignia(p, plane(m), 0, 0, .013, .004, .003, stand_in=orbit(.013, False), step=.004)
         for i in range(4):
             p.add(box((.018, .010, .004), .002, 1), F(B0 + .098 + .044 * i, s_ * .0145, 0), "glow")
     # grip bound in red leather, a ring for a pommel
@@ -353,8 +353,7 @@ def towershield():
     for r_, h_, mt in ((.150, .040, "brass"), (.128, .050, "gun")):
         rel(p, f, Polygon(star(r_, r_ * .80, 8, 90, None)), h_, mt, bv=.005, back=.024, rivets=[(r_ * .86 * math.cos(math.radians(45 * i)), r_ * .86 * math.sin(math.radians(45 * i))) for i in range(8)] if mt == "gun" else 0, rr=.005, step=.012)
     rel(p, f, Point(0, 0).buffer(.092, 12), .052, "glow", bv=.002, back=.006, grit=0, step=.014)
-    for q in orbit(.070):
-        emb(p, f, 0, .008, [q], .050, .012, "brass", 0, .008)
+    insignia(p, f, 0, .008, .070, .050, .012, nr=.055, on_map=lambda x, y: f(x, y) + normal(f, x, y) * .0045, stand_in=orbit(.070), step=.008)
     ring_ = Point(0, 0).buffer(.100, 14).difference(Point(0, 0).buffer(.088, 14))
     rel(p, f, ring_, .062, "brass", bv=.003, back=.012, grit=0, step=.010)
     # behind: ribs, grip bar, forearm pad and strap
@@ -399,7 +398,7 @@ def hammer():
         m = F(.705, s_ * .075, 0)
         slab(p, m, chamfer([(-.080, -.070), (.080, -.070), (.080, .070), (-.080, .070)], .014), .009, "steel", bv=.0045, back=.006, rivets=[(a * .064, b * .054) for a in (-1, 1) for b in (-1, 1)], rr=.0065)
         slab(p, m @ T(0, 0, .009), chamfer([(-.046, -.028), (0, -.054), (.046, -.028), (.046, .028), (0, .054), (-.046, .028)], .006), .007, "brass", bv=.003, trim=.006, triml=.003, back=.004)
-        emb(p, plane(m), 0, 0, orbit(.030), .016, .0045)
+        insignia(p, plane(m), 0, 0, .030, .016, .0045, stand_in=orbit(.030))
     p.lathe([(.056, 0), (.056, .020), (.062, .024), (.062, .042), (.054, .050), (.048, .050), (.044, .044), (.026, .044), (.022, .056), (0, .056)], (.785, 0, 0), "x", "steel", 44)
     # heads
     HZ, hx, hy, hz = .232, .118, .118, .100

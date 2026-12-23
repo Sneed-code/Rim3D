@@ -38,18 +38,23 @@ flags, on anything. Rank shows in machines: better plate, more light, a mind lin
 does in space, then make it look expensive.
 
 ## Emblems, in order of rank
-1. **Orbit star** (`ornaments.orbit_star`): a long four-pointed star standing in an open ring, with one small world on the ring.
-   One per ship front, tower and command seat; on armour the chest, belt, shoulder or brow. Drawn flat, facing you, with the ring's
-   outer radius as 1, x right, y up:
-   - star tips: up 1.30, down -1.55, left and right 0.66; the four inner corners at (+-0.15, +-0.15). The middle is raised, so each
-     arm has a ridge and two facets.
-   - ring: from radius 0.84 to 1.00, open at the bottom for 64 degrees (32 each side of straight down); the ends are cut square.
-   - world: a ball of radius 0.15 on the ring's middle line (0.92), 40 degrees above the right.
-   - below 2 cm wide leave out the world. One gold; on cloth it is woven gold.
+1. **Orbit star**, the Concord's emblem and the only one it has: an old compass-like star in an open orbit ring with one small world. It is
+   drawn once, by `tools/imperial/emblem.py`; nobody draws it again by hand. Look of it (sneed, 2026-12-23: ornate, detailed, ancient):
+   feathered star arms with a ridge, a short second star behind, a petal boss with a dark red stone, a numbered inner ring, vine scrolls
+   between the rings, an outer ring with beads and old script, curled ends, brown and a little green in the hollows.
+   One per ship front, tower and command seat; on armour the chest, belt, shoulder or brow; on every weapon.
+   - sizes, with the ring's outer radius as 1: star up 1.30, down -1.55, sides .80; ring .80 to 1.0, open 64 degrees at the bottom; world at 40 degrees.
+   - three kinds: `free` (cut out), `medal` (on an engraved disc 1.72 wide with a script border: floors, big walls, gates), `cloth` (woven).
+   - ship, rooms and anything made with `islib.Kit`: `ornaments.orbit_star(kit, r, depth, kind, tris, on)`; sheets `IS_Emblem`, `IS_Medal`, `IS_EmblemCloth`.
+   - armour, weapons, robots: `relief.insignia(...)` in the piece's script, paint as usual, then `new_emblem.py` (and `suit_emblem.py` for the
+     skinned suits) puts the real one on. It lives in the piece's own paint sheet, so a piece keeps one material.
+   - signs, screens, papers, icons: the see-through pictures of `flat_emblem.py` (gold emblem, gold medal, one-colour outline for neon and paint).
+   - city pieces with their own kit: `emblem.mesh(kind, tris)` gives points, triangles and texture places; or take the ready GLBs from
+     project files `bhmdtz/emblem/`.
 2. **Sun disc**, domed boss with 24 rays (`medallion`): second to the star, on hulls and big walls.
 3. **Leaf scrolls** (`scroll_run`, `dress_corner`): outside only, growing out of the corners of gold frames. Not in rooms.
 4. **Name board**, short raised strokes that only look like writing (`nameplate`): over doors, on gun houses, on a shoulder.
-5. **Cloth panel**: crimson, straight and stretched tight between two metal rails, the star woven in. No fringe, no pointed foot.
+5. **Cloth panel**: crimson, straight and stretched tight between two metal rails, the emblem woven in. No fringe, no pointed foot.
 
 ## Wear
 The empire is old and looks after itself. Streaks run down from every edge and bolt; rust sits low and in joints; white paint

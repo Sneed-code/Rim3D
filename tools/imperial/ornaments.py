@@ -1,34 +1,44 @@
 """Imperial ornaments: the orbit star, scrollwork, the sun disc, name plates. The Empire's emblem lives here."""
 import math
 
+import emblem
+import numpy as np
 from islib import R, S, T, basis, inset, newell
 from mathutils import Vector
 
+PLAIN = []  # not empty while the ship is made as one light model for far away
 
-def orbit_star(k, r=1.0, depth=.16, mat="IS_Gold", back=None):
-    """The emblem (docs/design/imperial-style.md): a four-pointed star in an open ring with a small world on it; on z = 0, up y.
-    r is the ring's outer radius, depth how far the star's middle stands out as a share of r. back: a disc behind it."""
-    with k.at(S(r, r, r)):
-        if back:
-            k.cyl((0, 0, -.02), (0, 0, .03), 1.12, back, 40, ch=.02)
-        a0, a1 = math.radians(-90 + 32), math.radians(270 - 32)
-        n = 44
-        prof = [(1.0, 0), (1.0, depth * .42), (.965, depth * .6), (.875, depth * .6), (.84, depth * .42), (.84, 0)]
-        k.lathe(prof, mat, n, None, .5, False, a0, a1)
-        for a in (a0, a1):
-            c, s = math.cos(a), math.sin(a)
-            k.add([(q * c, q * s, z) for q, z in prof], [tuple(range(6)) if a == a0 else tuple(range(6))[::-1]], mat, .5)
-        tips, q = ((0, 1.30), (-.66, 0), (0, -1.55), (.66, 0)), .15
-        ins = ((-q, q), (-q, -q), (q, -q), (q, q))
-        V = [(0, 0, depth)]
-        for t, i in zip(tips, ins):
-            V += [(*t, depth * .3), (*i, depth * .3)]
-        F = [(0, 1 + i, 1 + (i + 1) % 8) for i in range(8)]
-        V += [(x, y, 0) for x, y, _ in V[1:]]
-        F += [(1 + i, 9 + i, 9 + (i + 1) % 8, 1 + (i + 1) % 8) for i in range(8)]
-        k.add(V, F, mat, .56, [.3] * 8 + [1.0] * 8)
-        w = math.radians(40)
-        k.ball((.92 * math.cos(w), .92 * math.sin(w), depth * .5), .15, mat, 14)
+
+def orbit_star(k, r=1.0, depth=.16, kind="free", tris=9000, on=None):
+    """The emblem (emblem.py draws it; docs/design/imperial-style.md) on z = 0, up y. r is the ring's outer radius, depth how far its middle
+    stands out as a share of r. kind: "free", "medal" (on its engraved disc, 1.72 r wide) or "cloth" (woven gold). on: a bent ground,
+    function (x, y) -> (point, normal), for cloth and curved plates."""
+    if PLAIN:
+        V, F, uv = emblem.plain(kind, 24)
+        V, F = np.c_[V, np.full(len(V), .15)], np.array(F)
+    else:
+        V, F, uv = emblem.mesh("medal" if kind == "medal" else "free", tris)
+    mat = {"free": "IS_Emblem", "medal": "IS_Medal", "cloth": "IS_EmblemCloth"}[kind]
+    zs = depth / .238
+    P, N = [], []
+    for x, y, z in V.tolist():
+        p, n = on(x * r, y * r) if on else (Vector((x * r, y * r, 0)), Vector((0, 0, 1)))
+        P.append(p + n * (z * zs * r))
+        N.append(n)
+    F = F.tolist()
+    U = uv.tolist()
+    if kind != "cloth" and not PLAIN:                                                                 # its sides, down to the ground
+        E = {(t[i], t[(i + 1) % 3]) for t in F for i in range(3)}
+        low = {}
+        for a, b in sorted(e for e in E if (e[1], e[0]) not in E):
+            for q in (a, b):
+                if q not in low:
+                    low[q] = len(P)
+                    P.append(P[q] - N[q] * (max(0.0, V[q][2]) * zs * r + .002 * r))
+                    N.append(N[q])
+                    U.append(U[q])
+            F.append((b, a, low[a], low[b]))
+    k.add(P, F, mat, .5, None, True, uvs=[[tuple(U[i]) for i in f] for f in F], nrm=N)
 
 
 def spiral(p, a, L, turns, r0, hand=1, n=22):

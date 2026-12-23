@@ -156,10 +156,11 @@ def build():
             rel(c, C.map(0, 1.28, .014 if cat else .009), g_, .0045, "armour", bv=.0025, back=.003, rivets=[(s * pan[i][0] * w * .93, pan[i][1] * .9) for i in (1, 3)], rr=.0036, holes=[v for v in vents] if cat else (), grooves=[[(s * .06 * w, .10), (s * .075 * w, .0)]] if not cat else ())
     # the badge
     if cat:
-        emb(c, f, 0, .108, orbit(.044), .044, .006)
+        insignia(c, f, 0, .108, .044, .044, .006, stand_in=orbit(.044))
         emb(c, f, 0, .106, [Polygon([(0, .015), (.009, 0), (0, -.015), (-.009, 0)])], .049, .004, "shell")
+        MARKS[-1]["old"] = (MARKS[-1]["old"][0], len(c.bm.verts))  # the red stone belongs to the stand-in
     else:
-        emb(c, f, .0, .066, orbit(.028), .009, .006)
+        insignia(c, f, .0, .066, .028, .009, .006, stand_in=orbit(.028))
     # belly: lames in a barrel, the under-suit's bellows between
     nl = 4 if cat else 3
     for i in range(nl):
@@ -222,7 +223,11 @@ def build():
         g_ = 1.13
         for n_ in HEAD:
             if n_ in M.parts:
-                M.parts[n_].bm.transform(T(.030, 0, 1.545) @ S(g_, g_, g_) @ T(-.042, 0, -1.545))
+                grow = T(.030, 0, 1.545) @ S(g_, g_, g_) @ T(-.042, 0, -1.545)
+                M.parts[n_].bm.transform(grow)
+                for q in MARKS:
+                    if q["part"] is M.parts[n_]:
+                        q["moved"] = grow
     cloth(M, cat)
     if FAM.get("missiles"):
         missiles(M, C)
@@ -272,7 +277,7 @@ def pack(M, C, cat):
         slab(p, m, chamfer([(-.118, -.205), (.118, -.205), (.132, -.120), (.132, .200), (.095, .255), (-.095, .255), (-.132, .200), (-.132, -.120)], .014), .014, "armour", bv=.005, back=.030, rivets=.085, rin=.014, rr=.0052, gw=.0034, gd=.003,
              grooves=[[(-.132, .095), (-.05, .095), (-.03, .120), (.03, .120), (.05, .095), (.132, .095)], [(-.132, -.100), (.132, -.100)]],
              fields=[(rect(-.075, -.075 + .024 * i, .075, -.062 + .024 * i), -.010, "gun") for i in range(6)] + [(rect(x - .012, -.180, x + .012, -.125), -.006, "gun") for x in (-.06, 0, .06)])
-        emb(p, plane(m), 0, .180, orbit(.036), .014, .005)
+        insignia(p, plane(m), 0, .180, .036, .014, .005, stand_in=orbit(.036))
         for x in (-.105, .105):  # two exhausts, a grab rail between
             p.add(lathe([(.020, -.02), (.026, -.016), (.026, .030), (.022, .034), (.022, .010)], 28), m @ T(x, -.155, .014), "steel")
         p.tube([tuple((m @ T(x, y, z)).translation) for x, y, z in ((-.070, .235, .014), (-.070, .235, .040), (.070, .235, .040), (.070, .235, .014))], .0075, "gun", 12)
@@ -349,6 +354,9 @@ def shoulders(M, C, Sh, cat=True):
                 i_ = KD.query(fe(xy[:, 0], xy[:, 1] + .004))[1]
                 marks.append((Polygon(np.stack([X.ravel()[i_], Y.ravel()[i_]], 1)).buffer(0), .0, face, .0004))
         rel(p, e, full, .013 * (1 if cat else .75), face, bv=.0045, back=.010, two=True, fields=marks)
+        if cat:
+            insignia(p, lambda x, y, fe=fe: fe(x, y + .004), 0, .014, .068, .0130, .0065)
+            MARKS[-1]["paint"] = [q if hasattr(q, "buffer") else Polygon(q) for q in (sun(.105) if s > 0 else orbit(.082))]
         # gold: an arch at the neck, a band round the hem, a thorn where they meet
         def corner(sx):  # the map place of the front (or back) lower corner
             X, Y = np.meshgrid(np.linspace(-.5, .5, 201), np.linspace(-.5, .5, 201))
@@ -374,7 +382,7 @@ def shoulders(M, C, Sh, cat=True):
         fe = ell(c0, rad, (.66, .66, .46), (0, -.2, 1))
         if not cat:
             if s > 0:
-                emb(p, fe, 0, .002, orbit(.040), .0095, .0040)
+                insignia(p, fe, 0, .002, .040, .0095, .0040, nr=.034, on_map=lambda x, y, fe=fe: fe(x, y + .006), stand_in=orbit(.040))
                 emb(p, fe, 0, .002, laurel(.056, 9), .0095, .0030)
             else:
                 slab(p, on(fe, .010, .0, .0095), chamfer([(-.018, -.026), (.018, -.026), (.018, .026), (-.018, .026)], .006), .007, "frame", rivets=[(0, .014), (0, -.014)], back=.004)
@@ -419,7 +427,7 @@ def sash_(c, C, off, wd):
     f = sash if normal(sash, np.array(0.0), np.array(0.0)).dot(NS(4.0)) > 0 else (lambda x, y: sash(-np.asarray(x), y))
     rel(c, f, [(-wd, -L / 2), (wd, -L / 2), (wd, L / 2), (-wd, L / 2)], .003, "fabric", bv=.001, trim=.006, trimmat="mesh", triml=.0008, back=.003, two=True, grit=0, step=.010)
     y0 = L * .5 - L * (3.75 / 8)
-    emb(c, f, 0, y0 + .012, orbit(.026), .003, .0014, "mesh", 0, .008)
+    insignia(c, f, 0, y0 + .012, .026, .003, .0014, kind="cloth", mat="mesh", stand_in=orbit(.026), step=.008)
 
 
 def webbing(M, C):
@@ -521,8 +529,7 @@ def belt(M, cat):
     # buckle
     m = on(f, 0, 0, .007)
     slab(p, m, chamfer([(-.046, -.034), (.046, -.034), (.046, .034), (-.046, .034)], .010), .009, "brass" if not cat else "armour", bv=.003, trim=.005, triml=.002, rivets=[(x, y) for x in (-.036, .036) for y in (-.024, .024)], rr=.003)
-    emb(p, f, 0, 0, sun(.030), .016, .005)
-    p.add(ball(.011, 16, .7), m @ T(0, 0, .013), "brass")
+    insignia(p, f, 0, .003, .030, .016, .005, nr=.0195, stand_in=[aff.translate(Polygon(q) if not hasattr(q, "buffer") else q, 0, -.003) for q in sun(.030)], cover=[(ball(.011, 16, .7), m @ T(0, 0, .013), "brass")])
     # groin plate
     fg = W.map(0, .905, .046 if not cat else .052)
     rel(p, bow(fg, lambda x, y: .012 * np.exp(-(x / .03) ** 2)), chamfer([(-.066 * k, .052), (-.060 * k, -.010), (-.036 * k, -.062), (.036 * k, -.062), (.060 * k, -.010), (.066 * k, .052), (.03, .044), (-.03, .044)], .008), .010, "armour", bv=.004,
@@ -881,8 +888,7 @@ def helmet(M, cat):
         if KIND in ("Captain", "Breacher"):  # a red stripe over the skull
             rel(h, up, [(-.036, .118), (.036, .118), (.040, -.02), (.032, -.165), (-.032, -.165), (-.040, -.02)], .0105, "shell", bv=.002, back=.004)
         if KIND in ("Blade", "Captain"):  # the star on the brow
-            for q_ in orbit(.012, False):
-                emb(h, J.map(0, .064, .004), 0, .0, [q_], .0125, .003, step=.004)
+            insignia(h, J.map(0, .064, .004), 0, .0, .012, .0125, .003, stand_in=orbit(.012, False), step=.004)
         if KIND in ("", "Captain"):
             # lens cluster over the right eye
             m = front(.158, .000, -.050, -16)
@@ -926,7 +932,7 @@ def helmet(M, cat):
     # the gold runs from the brow up over the skull to the crest's foot, a tall plaque on it
     rel(h, up, [(-.062, .196), (.062, .196), (.050, .150), (.030, .115), (.026, .040), (-.026, .040), (-.030, .115), (-.050, .150)], .0105, "brass", bv=.0035, back=.006, rivets=[(sg * x, y) for sg in (-1, 1) for x, y in ((.046, .172), (.022, .110), (.018, .055))], rr=.0042)
     slab(h, m, chamfer([(-.020, -.044), (.020, -.044), (.025, .010), (.017, .050), (-.017, .050), (-.025, .010)], .005), .013, "brass", bv=.003, trim=.0045, triml=.0028, back=.016)
-    emb(h, plane(m), 0, .016, orbit(.014, False), .013, .0035)
+    insignia(h, plane(m), 0, .016, .014, .013, .0035, stand_in=orbit(.014, False))
     h.add(lathe([(.012, -.002), (.0135, .002), (.0125, .006), (.010, .006), (.0085, .010), (0, .012)], 24), m @ T(0, -.022, .013), "brass")
     # its peak, and a strap down each cheek to a big ear disc
     rel(h, J.map(0, .016, .012), [(-.128, .006), (-.128, -.010), (-.080, -.006), (-.040, .000), (0, -.012), (.040, .000), (.080, -.006), (.128, -.010), (.128, .006)], .012, "brass", bv=.0035, back=.010, rivets=0)
@@ -1147,7 +1153,7 @@ def cloth(M, cat):
         panel("SkirtBack", 180, .290, D + .08, .004, 5.0, 1.1, .014, None, 1.35, tr=.015)
     else:
         def guardmark(p, f):
-            emb(p, f, 0, -.290, orbit(.027), .0022, .0014, "mesh", 0, .008)
+            insignia(p, f, 0, -.290, .027, .0022, .0014, kind="cloth", mat="mesh", stand_in=orbit(.027), step=.008)
         panel("Tabard", -3, .150, D - .105, .020, 1.0, 1.0, .007, lambda p, f: scrolls(p, f, -D + .14, .05), 1.12, fringe=True)
         panel("Stole", 36, .078, D - .21, .032, 3.0, .2, .004, guardmark, 1.02, fringe=True, tr=.007)
         for s, n in ((1, "SkirtL"), (-1, "SkirtR")):
