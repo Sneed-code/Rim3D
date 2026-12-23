@@ -5123,10 +5123,10 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		if (TraversePart < 1)
 		{
 			TraversePart = 0;
-			Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
 			const float LeapAt = TraverseFrom + Time;
-			if (LeapAt < TraverseTo - 0.12f)
+			if (TraverseMontage.IsValid() && LeapAt < TraverseTo - 0.12f)
 			{
+				Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
 				Anim->Montage_SetPosition(TraverseMontage.Get(), LeapAt);
 			}
 			else if (UAnimSequence* LeapFall = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall")))
