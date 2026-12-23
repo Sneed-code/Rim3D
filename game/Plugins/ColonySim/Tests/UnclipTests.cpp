@@ -256,6 +256,22 @@ TEST_CASE("Unclip: a giant's shoulders may rise to his jaw, but nothing else of 
     CHECK(rig.allowed(2, 0) < 0.01);
 }
 
+TEST_CASE("Unclip: a thick body sits higher on what it rides, a thin one where it was") {
+    const Doll doll;
+    std::vector<Tube> own = unclip::place(doll.rig.tubes(), doll.rest);
+    // A horse's back under the hips, which are 0.13 thick and end at 0.9.
+    const auto high = [&](double top) {
+        const Tube back{{0, -0.6, top - 0.25}, {0, 0.6, top - 0.25}, 0.25, 0.25};
+        return unclip::seatRise(doll.rig, own, unclip::Other{&back, 1, 1.0, nullptr}, {0, 0, 1}, 0.015, 0.15);
+    };
+    CHECK(high(0.7) == doctest::Approx(0.0));
+    const double some = high(0.95);
+    CHECK(some > 0.01);
+    CHECK(some < 0.08);
+    CHECK(high(1.0) > some);
+    CHECK(high(1.4) <= 0.15);
+}
+
 TEST_CASE("Unclip: a hand on a grip stays on it") {
     Doll doll;
     // The hand in front of the chest, the elbow pressed into the ribs.

@@ -432,6 +432,33 @@ Column unclipColumn(const std::vector<V3>& mids) {
 
 }  // namespace
 
+double seatRise(const Rig& rig, const std::vector<Tube>& own, const Other& seat, const V3& up, double give, double most) {
+    double rise = 0.0;
+    for (int round = 0; round < 8; ++round) {
+        double more = 0.0;
+        for (size_t i = 0; i < own.size() && i < rig.tubes().size(); ++i) {
+            if (rig.limbOf(static_cast<int>(i)) >= 0) {
+                continue;
+            }
+            const V3 by = mul(up, rise);
+            const Tube t{add(own[i].a, by), add(own[i].b, by), own[i].ra, own[i].rb};
+            for (int j = 0; j < seat.count; ++j) {
+                const Contact c = contact(t, seat.tubes[j]);
+                // A belly against a neck in front of it hardly gets out upwards: such a one counts for less.
+                const double upward = dot(c.out, up);
+                if (c.depth > give && upward > 0.2) {
+                    more = std::max(more, (c.depth - give) / std::max(upward, 0.5));
+                }
+            }
+        }
+        if (more < 1e-3 * most) {
+            break;
+        }
+        rise = std::min(most, rise + more);
+    }
+    return rise;
+}
+
 double clipping(const Rig& rig, const std::vector<Tube>& own, const std::vector<Other>& others, const Floor& floor, const Tuning& tuning, int* worstA,
                 int* worstB) {
     double worst = 0.0;

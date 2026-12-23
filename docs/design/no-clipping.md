@@ -49,7 +49,9 @@ A clip whose capture is broken is replaced. Setup of the preview bodies: `tools/
 | Proposing | 9 to 96% | 0 |
 | Cuddling on a sofa | 73 to 100% | 0 to 4% |
 | Hugging | 62 to 78% | 0 to 14% |
-| Riding a horse | 100% | 0 |
+| Riding a horse, all seven bodies | 100% | 0 to 2% |
+
+A thick rider sits higher (`seatRise`): the seat sets the hip joints, the measured body says how far they must rise so rump and belly stay out of the mount; the feet stay on the treads.
 
 ## Cost
 

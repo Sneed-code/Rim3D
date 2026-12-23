@@ -19,11 +19,11 @@ _r={}
 GAP,LIPS=(0.,1.8,float(os.environ.get('GAPZ',-.42))),.42  # the T-rex's lips, in its head bone's axes: across, along the snout, up
 def ride(k,clip,secs=2.,rows=None):
     d=json.load(open(MODELS+'/seat.json'))['horse_art'][0]; r=d['rider']; a=Model(MODELS+'/AkhalTekeCoat.glb',('Eye','Tongue')); s=solid(k); s.reset(); b=who(k); j=a.names.index(r['bone']); R0,X0=a.rest; V=lambda v:np.array([v[1],-v[0],v[2]],float)
-    body=a.solid; B=[];A=[];W=[];keep=[]
+    body=a.solid; high=0.; B=[];A=[];W=[];keep=[]
     for i in range(int(secs*FPS)):
         H=a.at(clip,i/FPS%a.seconds(clip)); R,X=Solid.back(H); M=R[j]@R0[j].T; to=lambda v:X[j]+M@(V(v)-X0[j]); sid=lambda q:np.array(r['footM'])*[1,q,1]
-        P=seated(b,s,'RideQuad',i,to(r['seatM']),[to(sid(1)),to(sid(-1))],M@[0,-1,0],M@[0,0,1]); T=body.tubes(H); c=s.clip(P,T); Q,o=s.step(P,T,1.,trunk=[0]*len(T)); e=s.clip(Q,T)
-        B.append(c[0]);A.append(e[0]);n=lambda q:(BONES[s.bone[q[1]]]+' in '+(BONES[s.bone[q[2]]] if q[2]<len(s.bone) else a.name(q[2]-len(s.bone)))) if q[1]>=0 else '';W.append((n(c),n(e)));keep.append((H,P,Q))
+        sit=lambda q:seated(b,s,'RideQuad',i,to(r['seatM'])+M@[0,0,q],[to(sid(1)),to(sid(-1))],M@[0,-1,0],M@[0,0,1]); T=body.tubes(H); want=s.rise(sit(0.),T,M@[0,0,1]); high=want if i==0 else high+(want-high)*min(1,4/FPS); P=sit(high); B0=s.clip(sit(0.),T); c=s.clip(P,T); Q,o=s.step(P,T,1.,trunk=[0]*len(T)); e=s.clip(Q,T)
+        c=B0; B.append(c[0]);A.append(e[0]);n=lambda q:(BONES[s.bone[q[1]]]+' in '+(BONES[s.bone[q[2]]] if q[2]<len(s.bone) else a.name(q[2]-len(s.bone)))) if q[1]>=0 else '';W.append((n(c),n(e)));keep.append((H,P,Q))
     return a,B,A,W,keep
 def jaw(k,fly=WORK+'/../rex/fly.npz'):
     """Held, from the ragdoll of the thrown-body preview (7n9xzd/grab-film-tools/run.py), 30 a second while the jaws are shut."""

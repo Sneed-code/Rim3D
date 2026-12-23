@@ -106,6 +106,10 @@ void uc_place(const Body* b, const double* pose, double* tubes) {
         }
     }
 }
+double uc_rise(const Body* b, const double* own, const double* others, int n, const double* up) {
+    const std::vector<Tube> t = tubesOf(others, n);
+    return seatRise(b->rig, tubesOf(own, static_cast<int>(b->rig.tubes().size())), Other{t.data(), n, 1.0, nullptr}, {up[0], up[1], up[2]}, 0.015, 0.15);
+}
 double uc_clip(const Body* b, const double* own, const double* others, int n, int floor, int* worst, int limbs) {
     std::vector<Tube> mine = tubesOf(own, static_cast<int>(b->rig.tubes().size()));
     for (size_t i = 0; i < mine.size() && limbs; ++i) {  // the limbs alone: the trunk out of the way

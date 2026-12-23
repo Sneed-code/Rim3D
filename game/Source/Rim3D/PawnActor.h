@@ -1100,6 +1100,7 @@ private:
 	float DrawnYaw = 0.0f;
 	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
 	float RideTwist = 0.0f;
+	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

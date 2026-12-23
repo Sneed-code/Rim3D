@@ -650,7 +650,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
+			SeatAnim->SetSeat(true, Seat.Hip + SeatUp * SeatRiseCm, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
 				bClimbs ? ClimbSeated : 1.0f);
 		}
 	}
@@ -664,7 +664,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
+			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip + LastSeat.Frame.GetUnitAxis(EAxis::Z) * SeatRiseCm, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
 				LastSeat.Frame.GetUnitAxis(EAxis::X), LastSeat.Frame.GetUnitAxis(EAxis::Z), true, ClimbSeated);
 		}
 	}
@@ -681,6 +681,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			SeatAnim->SetSeat(false);
 			RideTwist = 0.0f;
+			SeatRiseCm = 0.0;
 		}
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}
@@ -7175,6 +7176,22 @@ void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::Thin
 			FUnclipInput::FOther Back;
 			BodyTubes::PlaceDrawn(*BeastMesh, *Mount, Back.Tubes);
 			Back.Trunk.assign(Back.Tubes.size(), 0);
+			// A thick body sits higher: measured on what is drawn, less what it is raised by already.
+			std::vector<colony::unclip::Tube> Own;
+			BodyTubes::PlaceDrawn(*MakeHumanMesh, *Input.Body, Own);
+			if (Anim->IsSeated() && LastSeat.bSet && Own.size() == Input.Body->Rig.tubes().size())
+			{
+				const FVector SeatUp = LastSeat.Frame.GetUnitAxis(EAxis::Z);
+				const colony::arm::V3 Down = BodyTubes::V(SeatUp * -SeatRiseCm);
+				for (colony::unclip::Tube& Tube : Own)
+				{
+					Tube.a = colony::arm::add(Tube.a, Down);
+					Tube.b = colony::arm::add(Tube.b, Down);
+				}
+				const double Want = colony::unclip::seatRise(Input.Body->Rig, Own, colony::unclip::Other{Back.Tubes.data(), static_cast<int>(Back.Tubes.size()), 1.0, nullptr},
+					BodyTubes::V(SeatUp), 1.5, 15.0);
+				SeatRiseCm = FMath::FInterpTo(SeatRiseCm, Want, static_cast<double>(World->GetDeltaSeconds()), 4.0);
+			}
 			Input.Others.push_back(MoveTemp(Back));
 		}
 		Input.bMayShift = !Anim->IsSeated() && Now.posture != colony::PawnPosture::Lie;

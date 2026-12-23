@@ -175,6 +175,10 @@ private:
     std::vector<V3> offset_;  // each joint's, from where the animation has it, in the space of the limb's root's parent
 };
 
+// How far a body sitting on something has to go along `up` until its trunk is no deeper in it than `give`: a seat sets the hip
+// joints, but not what hangs below and in front of them. `own` as if it sat with no rise at all. At most `most`.
+COLONY_API double seatRise(const Rig& rig, const std::vector<Tube>& own, const Other& seat, const V3& up, double give, double most);
+
 // How deep a posed body's limbs are in itself and in others, without moving anything (the checker's measure). `worstA` and
 // `worstB` name the two tubes (B counts on from this body's own into the others').
 COLONY_API double clipping(const Rig& rig, const std::vector<Tube>& own, const std::vector<Other>& others, const Floor& floor, const Tuning& tuning,
