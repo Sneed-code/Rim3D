@@ -215,6 +215,9 @@ void Rooms::rebuild() {
             }
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
+        if (room.bounds.level >= Map::kLevels) {
+            room.openToAir = true;  // ground on a floating rock, shut in by trees or ore: never a room to roof
+        }
         if (room.bounds.level > 0) {
             // An upper room that reaches the edge of its floor is open to the air.
             for (const CellPos& c : cellsOf(room)) {
@@ -642,7 +645,7 @@ int Rooms::paintRoofArea(CellRect rect, RoofMark mark) {
 bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks) {
     const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
     for (size_t i = 0; i < marks.size(); ++i) {
-        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kLevels) || marks[i].second == RoofMark::None ||
+        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kSkyLevel + 1) || marks[i].second == RoofMark::None ||
             (i > 0 && marks[i - 1].first >= marks[i].first)) {
             return false;
         }

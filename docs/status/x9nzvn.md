@@ -1,17 +1,26 @@
 # x9nzvn: harpies (2026-12-23)
 
-Branch on top of `claude/project-thread-mks6fz-empire`; no PR until the line is clear. Design: `docs/design/harpies.md`.
+Branch on top of `claude/project-thread-mks6fz-empire` and the floating mountains (`7hxvjo`); no PR until the line is clear.
+Design: `docs/design/harpies.md`, `docs/design/flight.md`.
 
-- **What:** any woman pawn can be a harpy: wings, bird legs with bending toes (three kinds of foot: flat, raised on the toes, heel held up by the back claw), ears swept back, scales in the skin. She stays the
-  pawn; every body slider, garment and motion still applies. Women only. New leg and arm length sliders for every pawn.
-- **Not in yet:** flying, foot attacks, harpies in the world or in random joiners.
-- **Checked in the cloud (12-23):** the sim build and its tests, `check_defs`, `uecheck`, `check_follow.py` (17 body settings and every
-  harpy slider). **Never compiled in Unreal; seen only in Blender pictures**, and the leg was fitted by `mh_limbs.py` but not yet through the
-  whole garments step.
-- **Needs on the PC:** `assets/raw/harpy` (not in Git; the pack is in the project files, `x9nzvn/harpy_pack.zip`), then the art steps
-  creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art and suit-art. The first two take long: every body
-  slider and garment is made again because `mh_export.py`, `mh_garments.py` and `mh_limbs.py` changed.
-- **Look at first in Unreal:** the wing seat on the back while walking and sitting, the scale line under trousers and power armour,
-  toes closing as a foot lifts, height of the hips with longer shins and with a raised ankle, feet and
-  knees while walking, running, crouching and sitting (`FitLegs`), headgear over the ears.
-- **Touches shared code:** `MakeHumanAnimInstance` (limb lengths and `FitLegs`, which keeps the feet on the clip's footfalls, for all pawns), the garment and suit materials (the cut line).
+- **What:** any woman pawn can be a harpy: wings, bird legs with bending toes (three kinds of foot), ears swept back, scales in the
+  skin. She stays the pawn; every body slider, garment and motion still applies. Women only. Leg and arm length sliders for every pawn.
+- **New: feral harpies** (faction `HarpyFeral`, tropics only): live in nests on the floating mountains, 3 to 6 to a nest; come out when
+  somebody is within 45 m, raid, and may carry off grown men, who can be fetched back from the nest. Spears, clubs, bows, stones.
+- **New: flight for any creature** whose def or gene has a `flight` block with wings (`glideSpeed`): take-off, climb, glide, circle,
+  hover, land, perch, tiredness, weight carried; round the floating rocks and trees; shot down they fall by the thrown-body rule.
+  Attacks: talon dive, spear or club pass (beside the target by `passBeside`, never through them), grab and drop, stones. A def with only `flight.height` (the hunter drone) just hovers.
+- **New: scraps** (hide, cloth, bone, feather) made on any body by one rule, `tools/harpy/scraps.py`; ordinary clothes fit too.
+- **New in the game's drawing:** `PawnFlightNode` (body and wings in the air), men held in the talons, `NestSubsystem`. Smoke `flight`.
+- **Checked in the cloud:** the full sim build and all 2,856 tests, on top of empire 61a048b6 and the floating mountains 8d98c70e, `check_defs`, `uecheck`,
+  all sim files compiled as one, the nest through `codex_prep.py` and `check_surfaces.py`, the scraps on bodies of several builds.
+- **Film from the sim's own numbers:** `x9nzvn/harpy5_flight.mp4` in the project files.
+- **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
+- **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
+  art steps creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art, harpy-nest, harpy-nest-art and suit-art.
+  The first two take long; run them once together with body builds (`3ior03`) and kin (`t39zkd`).
+- **Look at first in Unreal:** wings folding and opening at take-off and landing; the body's lean in turns; the man in the talons; the nest
+  on its rock; the wing seat on the back while walking and sitting; the scale line under trousers; feet and knees (`FitLegs`); ears
+  under headgear.
+- **Touches shared code:** `MakeHumanAnimInstance`, `PawnActor`, `Fighters`, `Raids`, `Save` (sections flight, nests; roof areas on the floating
+  level), the garment pipeline (`mh_common.make_rule_garments`), the garment and suit materials.

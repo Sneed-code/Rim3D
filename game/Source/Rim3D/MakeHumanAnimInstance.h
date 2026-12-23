@@ -11,8 +11,11 @@
 
 #include "ColonySim/ArmPose.h"
 #include "ColonySim/BodyBuild.h"
+#include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "UnclipNode.h"
+
+#include "PawnFlightNode.h"
 
 #include "MakeHumanAnimInstance.generated.h"
 
@@ -379,6 +382,7 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	bool bHarpyFeet = false;
 	float ToesForwardCm = 0.0f;  // how much further ahead of the ankle than a human's the raised foot's toes stand
 	float ClawBehindCm = 1.0f;   // how far behind the ankle the back claw meets the ground
+	float Aloft = 0.0f;          // in the air on its own wings (FPawnFlightNode): that pose says where the hips and feet are
 	bool bRest = false;          // the rest pose below is known
 	FQuat RestFoot[2] = {FQuat::Identity, FQuat::Identity};  // component space, standing
 	FQuat RestThigh[2] = {FQuat::Identity, FQuat::Identity};
@@ -452,7 +456,8 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanLimpArmNode LimpArms;  // a broken artificial arm hangs (before the sever node)
 	FMakeHumanSeverNode Sever;       // last: what was cut off folds away after everything else has moved
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
-	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first: everything after solves on them)
+	FPawnFlightNode Flight;          // flying on its own wings: the pose of the air over the animation (before the suit)
+	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first after it: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
@@ -630,6 +635,14 @@ public:
 	bool bHarpyFeet = false;
 	float ToesForwardCm = 0.0f;
 	float ClawBehindCm = 1.0f;
+	/** Flying on its own wings (FPawnFlightNode): how much of the body the flight pose has, 0 none .. 1 all of it. */
+	void SetFlight(float Weight, const colony::FlightPose& Pose)
+	{
+		FlightWeight = Weight;
+		FlightPose = Pose;
+	}
+	float FlightWeight = 0.0f;
+	colony::FlightPose FlightPose;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,

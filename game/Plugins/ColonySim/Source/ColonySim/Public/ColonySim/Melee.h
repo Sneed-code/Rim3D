@@ -253,6 +253,7 @@ struct MeleeRules {
     float defaultWeaponReach = 1.2f;  // a melee weapon not in weaponReach
     float shoulderBelowEye = 0.25f;   // the strike starts this far below the eyes
     float strikeDepth = 0.35f;        // and goes this far past the point it aims at
+    float reachUp = 1.7f;             // on the wing, over or under someone by more than this: out of reach (flight.md)
     float reachSlack = 0.1f;          // a swing starts at a target whose centre is this far beyond the reach (its front is in reach)
     float standGround = 1.5f;         // a fighter falling back stands and fights instead when an enemy is this far beyond its reach
     float closeIn = 0.2f;             // a charging fighter walks on until the target is this far inside its reach (0.7 m at least)
@@ -537,6 +538,9 @@ public:
     // so (Brawler). Others only strike back at enemies in reach.
     bool charges(Entity pawn) const;
     int meleeSkill(Entity pawn) const;
+    // One full blow of what is in its hands (its hardest-hitting tool, its skill and strength in it), struck in passing rather
+    // than as a swing: a flyer's sweep (flight.md). False with nothing in its hands that strikes.
+    bool passingBlow(Entity pawn, DefId& type, float& power, float& penetration) const;
     // The melee AI tier of a computer-run person (aiTiers), or nullptr: none (tiers off, an animal, a machine, the player's).
     const MeleeAiTier* aiTier(Entity pawn) const;
     // Melee skill's factors (MeleeRules skillSpeedBySkill, skillDamageBySkill): >1 is faster or harder.

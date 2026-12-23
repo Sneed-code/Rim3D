@@ -857,6 +857,9 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     const int sizeX = upperFloor ? 1 : std::max(1, static_cast<int>(d.numberAt("size", 0, 1.0)));
     const int sizeY = upperFloor ? 1 : std::max(1, static_cast<int>(d.numberAt("size", 1, 1.0)));
     const CellRect rect = footprintRect(cell, sizeX, sizeY, rot);
+    if (rect.level >= Map::kLevels) {
+        return "nothing can be built on the floating rocks";  // docs/design/sky-rocks.md
+    }
     const bool onWater = standsOnWater(d);  // a watermill or a bridge: no levelling
     if (d.has("building.climb") && rect.level + 1 >= Map::kLevels) {
         return "there is no level above " + constructionCellText(cell) + " to climb to";

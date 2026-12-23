@@ -59,10 +59,13 @@ def pose_toes(p, ankle, settings, curl, spread=0.0):
     p = np.asarray(p, float)
     q = p[:, :2] - foot
     places = [toe_place(t, s) for t in TOES]
-    on = np.argmax([q @ t["ahead"] for t in places], axis=0)
+    # Whose toe a point is on; between two toes a little of both, or the skin there would tear.
+    reach = np.array([q @ t["ahead"] for t in places]) / 0.004
+    share = np.exp(reach - reach.max(0))
+    share /= share.sum(0)
     out = p.copy()
     for k, (toe, t) in enumerate(zip(TOES, places)):
-        m = on == k
+        m = share[k] > 1e-3
         side = np.array([-t["ahead"][1], t["ahead"][0]])
         rest = q[m] @ t["ahead"]
         x, y, z = rest.copy(), q[m] @ side, p[m, 2].copy()
@@ -75,8 +78,8 @@ def pose_toes(p, ankle, settings, curl, spread=0.0):
         turn = np.radians(np.sign(toe["angle"]) * spread if abs(toe["angle"]) < 90 and abs(toe["angle"]) > 9 else 0) * smoothstep(0.02, 0.09, rest)
         x, y = np.cos(turn) * x - np.sin(turn) * y, np.sin(turn) * x + np.cos(turn) * y
         # (side is to the left of ahead for a toe pointing at -y: + is the outer side)
-        out[m, :2] = foot + x[:, None] * t["ahead"] + y[:, None] * side
-        out[m, 2] = z
+        to = np.column_stack([foot + x[:, None] * t["ahead"] + y[:, None] * side, z])
+        out[m] += share[k][m][:, None] * (to - p[m])
     # Only the foot: the calf bulges back over the hind toe.
     foot_only = 1 - smoothstep(ankle[2] + 0.035, ankle[2] + 0.070, p[:, 2])
     return p + (out - p) * foot_only[:, None]

@@ -484,7 +484,7 @@ bool generateColonist(const DefDatabase& defs, uint64_t seed, bool protagonist, 
     }
 
     // Who: gender, name, age.
-    out.female = rng.below(2) == 1;
+    out.female = rng.below(2) == 1 || options.women;
     out.firstName = colonistName(out.female ? *females : *males, rng);
     out.lastName = colonistName(*lasts, rng);
     out.nickName = colonistName(*nicks, rng);

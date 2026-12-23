@@ -71,6 +71,11 @@ powers and leaves room for our own spells and rituals later.
   one of the people it took.
 - **The Cold Primer.** Lessons played to everyone who crosses between stars frozen, so that nobody wakes ignorant. It is why
   a woman with no memory of herself knows what a Remnant is.
+- **The hanging rocks.** Near the equator whole hills float over the jungle, trailing roots and water. They are full of
+  **loftiron**, a dense ore that locks onto the planet's magnetic field where it runs level and strong. Dig enough of it out
+  and a rock should fall; nobody has yet dug enough. Harpies nest on the big ones.
+- **Feral harpies.** An altered people gone wild: women all, clever, clothed in scraps, armed with spears, clubs, bows and stones. They
+  guard their nests and the ore round them. Having no men of their own, they carry some off so that there will be a next generation.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

@@ -42,6 +42,8 @@
     {"paths": ["game/Source/Rim3D/*PowersPanel*", "game/Source/Rim3D/SmokeTestBinders*"], "smokes": ["binders"]},
     {"paths": ["game/Source/Rim3D/*Horizon*"], "smokes": ["horizon"]},
     {"paths": ["game/Source/Rim3D/SimSubsystem*", "game/Source/Rim3D/SmokeTestSaves*"], "smokes": ["saves"]},
+    {"paths": ["game/Source/Rim3D/*Flight*", "game/Source/Rim3D/*Nest*", "game/Source/Rim3D/*Harpy*", "game/Plugins/ColonySim/Source/*Flight*", "game/Plugins/ColonySim/Source/*Nests*", "game/Plugins/ColonySim/Source/*SimWings*", "data/defs/Rules/FlightRules.json", "assets/harpy_nest_art.json"], "smokes": ["flight"]},
+    {"paths": ["game/Source/Rim3D/*SkyRocks*", "game/Source/Rim3D/*Waterfall*", "game/Plugins/ColonySim/Source/ColonySim/Private/Sky[RMD]*.cpp", "data/defs/Rules/SkyRocks.json"], "smokes": ["skyrocks"]},
     {"paths": ["game/Source/Rim3D/*Mountain*", "game/Source/Rim3D/*Waterfall*", "game/Source/Rim3D/TerrainSubsystem*", "game/Plugins/ColonySim/Source/ColonySim/Private/Map.cpp", "game/Source/Rim3DEditor/*WaterArt*"], "smokes": ["mountains"]}
   ],
   "full": ["load", "newgame -TimeoutSeconds 600", "orders", "buildings", "levels", "melee", "gunrange -GunRangeScript", "battle -BattleMinutes=3", "carry", "animals", "fire"]

@@ -539,7 +539,7 @@ bool ClusterSystem::fits(const ClusterPlan& plan, CellPos centre, bool strict) c
                 if (!map.inBounds(c)) {
                     return false;
                 }
-                bad += !map.walkable(c) || map.roof(c) != Roof::None || map.buildingAt(c) != kNoEntity ? 1 : 0;
+                bad += !map.walkable(c) || map.roof(c) != Roof::None || map.buildingAt(c) != kNoEntity || !map.openToSky(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) ? 1 : 0;
             }
         }
     }
@@ -675,7 +675,7 @@ int ClusterSystem::dropForce(const std::vector<ClusterMech>& force, CellPos cent
             const float dist = rng.range(loM, hiM);
             const CellPos c{centre.x + static_cast<int>(std::cos(angle) * dist), centre.y + static_cast<int>(std::sin(angle) * dist), 0};
             if (!map.inBounds(c) || !map.walkable(c) || map.buildingAt(c) != kNoEntity || map.roof(c) != Roof::None ||
-                (hasHome && !map.regions().canReach(c, home))) {
+                !map.openToSky(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f) || (hasHome && !map.regions().canReach(c, home))) {
                 continue;
             }
             const int apart = std::max(1, static_cast<int>(std::ceil(m.radius * 2.0f)));

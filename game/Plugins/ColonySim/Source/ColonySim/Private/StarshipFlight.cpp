@@ -99,7 +99,7 @@ bool Sim::roomToLand(float x, float y, float yaw, float length, float width) con
     float lowest = 1.0e9f;
     float highest = -1.0e9f;
     return starshipCells(x, y, yaw, length, width, [&](CellPos c) {
-        if (!map_.walkable(c) || map_.roof(c) != Roof::None) {
+        if (!map_.walkable(c) || map_.roof(c) != Roof::None || !map_.openToSky(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f)) {
             return false;  // off the map, water, rock, a building in the way or a roof over it
         }
         const float z = map_.heightAt(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
