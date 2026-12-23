@@ -68,8 +68,6 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    sleep where they lie now, as in RimWorld (`NeedsSystem::step`).
 32. An animal that stopped inside a building (walking through it after being stuck) never found a walk that started there and stood in
    it for days: a camel in a reliquary. It goes straight to the nearest free cell now (`AnimalSystem::walkOutOfSolid`).
-33. With a raider on the map out of sight and an angry animal coming in and out of it, the colony was called up and let go with every
-   glimpse, up to 170 times an hour. Whether only strays are about is judged by all enemies on the map now, seen or not (`Raids.cpp`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
