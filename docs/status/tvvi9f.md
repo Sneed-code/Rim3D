@@ -13,3 +13,5 @@ lamps swing, loose items hop and fall into place, generators smoke).
 - **Overlaps:** `PawnAnimInstance.cpp` with 638 (its settle layer goes between the upper slot and the hit layer; the life layer stays
   the root above both) and 650. Small edits in `BuildingSubsystem`, `BlastFxSubsystem`, `SoundSubsystem`.
 - **Not done:** eyes moving on their own (no eye bones), machines trembling as they run, lamps' light swinging.
+- **Cloud run 12-23:** 44 of 45 ctest entries pass; in `unit` (2,704 cases) one check failed, the stopwatch in "Terrain rules: dry plots"
+  (dressing under 1600 ms). It fails now and then without this branch's code too (2 of 3 runs, against 0 of 3 with it), so it is the machine.
