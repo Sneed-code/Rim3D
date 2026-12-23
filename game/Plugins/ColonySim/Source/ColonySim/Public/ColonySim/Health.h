@@ -418,6 +418,8 @@ public:
     void setTalents(TalentSystem* talents) { talents_ = talents; }
     // Developer option "Can't be hurt" (docs/design/dev-travel.md): which pawns take no damage, sickness, blood loss or death.
     void setSafe(std::function<bool(Entity pawn)> safe) { safe_ = std::move(safe); }
+    // While on, a hit leaves the body zone it lands in a little life, so nobody dies of it (Melee.cpp, setPulled).
+    void pullBlows(bool on) { pulledBlow_ = on; }
     // Takes away a living pawn's wounds, blood loss, sicknesses and deadly conditions. Scars and lost or fitted parts stay.
     void makeWell(Entity pawn);
     // Mends a share (0 to 1) of every wound that can heal, and of the blood lost, at once (a talent move). No scars.
@@ -574,6 +576,7 @@ private:
     std::function<bool(Entity)> paused_;
     TalentSystem* talents_ = nullptr;
     std::function<bool(Entity)> safe_;
+    bool pulledBlow_ = false;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it

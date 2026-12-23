@@ -119,6 +119,8 @@ public:
 
     const ArenaRules& rules() const { return rules_; }
     const ArenaState& state() const { return state_; }
+    // Whether these two are the ones who fight now: their blows are pulled before they kill.
+    bool bout(Entity a, Entity b) const;
     void setSpots(ArenaSpots spots) { spots_ = std::move(spots); }  // not saved: the city's ground gives them again
     // One step. `events` since `firstEvent` are this step's: the blows that landed.
     void step(const std::vector<Event>& events, size_t firstEvent);

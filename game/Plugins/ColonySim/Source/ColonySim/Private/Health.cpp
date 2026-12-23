@@ -21,6 +21,7 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr const char* kHealthThingsKind = "Things";
+constexpr float kPulledShare = 0.9f;  // the most of a zone's life a pulled blow takes
 constexpr const char* kHealthBodiesKind = "Bodies";
 constexpr const char* kHealthBodyPartsKind = "BodyParts";
 constexpr const char* kHealthCapacitiesKind = "Capacities";
@@ -1923,6 +1924,14 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
             zoneLeft = health.zones[static_cast<size_t>(zone)] * body.zones[static_cast<size_t>(zone)].hp * healthHpFactor(*model_, body, health);
             if (tear && health.dead) {
                 zoneLeft = 0.0f;
+            }
+            if (pulledBlow_ && !health.dead) {
+                // Something inside hurts what covers it as well, so it may take only half as much.
+                const bool twice = hurtOuter && model_->innerHurtsOuter && body.parts[static_cast<size_t>(target)].inside;
+                amount = std::min(amount, zoneLeft * (twice ? kPulledShare * 0.5f : kPulledShare));
+                if (!(amount > 0.0f)) {
+                    return false;
+                }
             }
         }
         // Healing waits 10 real seconds from the last hurt (sneed).

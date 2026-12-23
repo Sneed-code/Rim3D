@@ -109,6 +109,15 @@ float ArenaSystem::strength(const ArenaFighter& f) const {
     return std::max(0.01f, record * hands * now * std::sqrt(now));
 }
 
+bool ArenaSystem::bout(Entity a, Entity b) const {
+    if (state_.visit == 0 || state_.phase == ArenaPhase::Rest || state_.stable.size() < 2 || a == b) {
+        return false;
+    }
+    const Entity red = corner(0).pawn;
+    const Entity blue = corner(1).pawn;
+    return (a == red || a == blue) && (b == red || b == blue);
+}
+
 std::string ArenaSystem::shout(const ArenaFighter& f) const {
     const entt::registry& reg = things_.registry();
     const Colonist* person = f.pawn != kNoEntity && reg.valid(f.pawn) ? reg.try_get<Colonist>(f.pawn) : nullptr;

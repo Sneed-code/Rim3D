@@ -10,7 +10,8 @@ Thalassa's stadium (the building: `city-venues.md`) holds real matches. RimWorld
   and what happens to them costs no goodwill.
 - Bout: out of the tunnel (walk), rounds with a break between, result, rest. Who meets whom follows from the bout's number, so saves and replays agree.
 - Points come from the blows that land (`MeleeHit` events): one, or more for a heavy one. A fighter whose head or trunk falls to `stopLife`, or who
-  has lost `stopBlood`, is stopped before it kills; after the bout the ring doctor patches both up (`HealthSystem::patchUp`).
+  has lost `stopBlood`, is stopped before it kills. One unlucky blow could still have killed (1 bout in 24), so blows between the two are pulled:
+  each leaves the head or trunk a little life (`MeleeSystem::setPulled`). Anyone else's blow kills them as usual; after the bout the ring doctor patches both up (`HealthSystem::patchUp`).
 - Odds: each one's strength from melee skill and record, less the house's share. Betting itself is not in yet.
 - Saved in section `arena`; hashed. `Snapshot::arena` (`ArenaView`) is all the screens need. Tests: `ArenaTests.cpp`.
 
