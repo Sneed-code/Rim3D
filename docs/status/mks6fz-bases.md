@@ -18,3 +18,12 @@ These combined branches replace the separate ones: open no PR from a branch name
 it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land` (all named
 `claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
 they are in. **Nothing here has been compiled or seen in Unreal.**
+
+## Ready for its test (2026-12-23)
+
+- **Kept art:** `codex-models` (about 10 min) now has a cache, so a retest or the game update copies it back. The other long steps
+  can't have one: `docs/setup/update.md`, "What must not get cacheDirs".
+- **Smokes that never ran on the PC** (`profile quests bigbase allies devtravel screens binders`): their sim steps were played in the
+  cloud. `binders` would have failed twice and is fixed: raising a mech needs steel in a storage zone, and frenzy needs half of all
+  focus. In all seven a frozen frame now uses up at most 0.1 s of a phase (`MaxPhaseStep`), and four phases wait up to a minute for
+  what they check (`FPhase::Ready`): the portrait, the small map's picture, the wear upload, the friends' marks.

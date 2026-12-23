@@ -41,6 +41,7 @@ namespace
 
 void USmokeTestSubsystem::BuildBindersPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FBindersSmokeState> State = MakeShared<FBindersSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Panel = [this]() { return GetWorld()->GetSubsystem<UPowersPanelSubsystem>(); };
@@ -198,6 +199,12 @@ void USmokeTestSubsystem::BuildBindersPhases()
 			Fail(TEXT("binders_raise: the Remnant machine would not die"));
 			return;
 		}
+		// Raising takes steel out of a storage zone: what lies loose on the ground does not count.
+		const colony::CellPos Store{State->Home.x + 3, State->Home.y - 6, State->Home.level};
+		B->Submit(colony::CreateStockpileCommand{colony::CellRect{Store.x, Store.y, 4, 4, Store.level}});
+		B->Submit(colony::SpawnThingCommand{"Steel", Store, 75});
+		B->Submit(colony::SpawnThingCommand{"Steel", colony::CellPos{Store.x + 2, Store.y + 2, Store.level}, 75});
+		B->StepOnce();
 		Panel()->Order("raise", Wreck);
 		if (!StepUntil(9000, [=, this]() { return !SimOf()->facilities().machines().empty(); }))
 		{
@@ -269,6 +276,8 @@ void USmokeTestSubsystem::BuildBindersPhases()
 			return;
 		}
 		B->Submit(colony::SetFactionCommand{State->Raider, 2});
+		// A power this strong needs half of all focus, and a new attunement starts with just that and loses a little each second.
+		const_cast<colony::Sim*>(SimOf())->things().registry().get<colony::Attunement>(State->Hero).focus = 1.0f;
 		Overseer()->SelectThings({State->Hero});
 		Panel()->BeginAim(SimOf()->defs().idOf("Powers", "Frenzy"));
 		FSimPick Pick;

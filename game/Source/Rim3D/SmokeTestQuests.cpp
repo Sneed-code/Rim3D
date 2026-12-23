@@ -40,6 +40,7 @@ namespace
 
 void USmokeTestSubsystem::BuildQuestsPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FQuestsSmokeState> State = MakeShared<FQuestsSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Panels = [this]() { return GetWorld()->GetSubsystem<UPanelsSubsystem>(); };
@@ -361,6 +362,11 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		{
 			Fail(TEXT("quests_map: a click on the small map did not move the camera"));
 		}
+	};
+	SmallMap.Ready = [this]()
+	{
+		const UOverseerMapSubsystem* Map = GetWorld()->GetSubsystem<UOverseerMapSubsystem>();
+		return Map && Map->GetStats().Frames > 0 && Map->GetStats().PicturesMade > 0;
 	};
 	Phases.Add(MoveTemp(SmallMap));
 

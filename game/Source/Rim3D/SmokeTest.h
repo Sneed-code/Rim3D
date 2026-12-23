@@ -88,7 +88,11 @@ private:
 		/** Seconds into the measuring at which the screenshot is taken; under 0: a second in (or earlier in a short
 		 *  phase). For a phase whose result only shows late (the dismember phase: after the pieces have landed). */
 		float ScreenshotAt = -1.0f;
+		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
+		 *  is missing). For something made some frames later, such as a picture. */
+		TFunction<bool()> Ready;
 	};
+	static constexpr double kReadyWait = 60.0;
 
 	struct FFrameSample
 	{
@@ -194,6 +198,12 @@ private:
 	TArray<FPhase> Phases;
 	int32 PhaseIndex = -1;
 	float PhaseTime = 0.0f;
+	/** The most phase time one frame may use up (s); 0 = all of it. A frame can freeze for seconds while the PC loads art
+	 *  or builds shaders: without this it swallows a phase of 1 to 3 s whole, before anything was drawn in it. Set by the
+	 *  tests with such short phases; they step the sim themselves, so nothing in them counts real seconds. */
+	float MaxPhaseStep = 0.0f;
+	double ReadyWaitStart = 0.0;
+	bool bPhaseReady = false;
 	bool bScreenshotTaken = false;
 	TArray<FFrameSample> Samples;
 	TArray<TSharedPtr<FJsonValue>> Results;
