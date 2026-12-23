@@ -6,6 +6,7 @@
 #include "ArenaShowSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "DistrictSubsystem.h"
+#include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -85,7 +86,15 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 		}
 		const colony::Position& At = Sim->things().registry().get<colony::Position>(Me);
 		const FVector Want = Bridge()->SimToWorld(At.x, At.y, 0);
-		const FVector Have = Prot()->GetBody()->GetActorLocation();
+		// The colonist as drawn; the protagonist's own actor is the camera behind their shoulder.
+		const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const ASimPawnActor* Drawn = Pawns ? Pawns->FindPawn(Me) : nullptr;
+		if (!Drawn)
+		{
+			Fail(FString::Printf(TEXT("%s: the main character isn't drawn"), Phase));
+			return;
+		}
+		const FVector Have = Drawn->GetActorLocation();
 		if (FVector::Dist2D(Want, Have) > 300.0)
 		{
 			Fail(FString::Printf(TEXT("%s: the body stands %.0f cm from where the game has it"), Phase, FVector::Dist2D(Want, Have)));

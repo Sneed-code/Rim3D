@@ -37,6 +37,7 @@ struct FFireLightSlot
 	float Intensity = 0.0f;  // at its full brightness (one just coming or going is fading)
 	float RadiusCm = 0.0f;
 	bool bShadows = false;
+	bool bLeaving = false;  // over Fire.MaxLights now, only fading out
 };
 
 /** What the particles are (each has its own mesh and colour). */

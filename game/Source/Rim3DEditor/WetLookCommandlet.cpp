@@ -1091,6 +1091,21 @@ namespace
 		return Material;
 	}
 
+	/** The engine draws a material that reads more than two parameter collections with its plain default one, and says so
+	 *  only in a warning in the game's log: every plant was white or black that way. */
+	bool WetLookTooManyCollections(const UMaterial* Material)
+	{
+		TSet<const UMaterialParameterCollection*> Read;
+		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
+		{
+			if (const auto* Parameter = Cast<UMaterialExpressionCollectionParameter>(Expression); Parameter && Parameter->Collection)
+			{
+				Read.Add(Parameter->Collection.Get());
+			}
+		}
+		return Read.Num() > 2;
+	}
+
 	bool WetLookSkipped(const FString& PackageName)
 	{
 		for (const TCHAR* Folder : WetLookSkipFolders)
@@ -1210,6 +1225,11 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		{
 			if (WetLookWrapCurrent(Material, Mode, Wear, Micro))
 			{
+				if (WetLookTooManyCollections(Material))
+				{
+					UE_LOG(LogWetLook, Error, TEXT("%s reads more than 2 parameter collections: it would be drawn plain"), *Name);
+					++Failed;
+				}
 				++Done;
 				continue;
 			}
@@ -1256,6 +1276,11 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		if (bListOnly)
 		{
 			continue;
+		}
+		if (WetLookTooManyCollections(Material))
+		{
+			UE_LOG(LogWetLook, Error, TEXT("%s reads more than 2 parameter collections: it would be drawn plain"), *Name);
+			++Failed;
 		}
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		if (!WetLookSave(Material))

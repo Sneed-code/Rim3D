@@ -91,7 +91,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			return;
 		}
 		const colony::CellPos Here{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
-		for (const char* Def : {"Steel", "MedicineIndustrial", "MealSimple", "Apparel_FlakVest", "Apparel_SimpleHelmet", "Gun_Revolver", "WoodLog", "WeaponPart_Scope"})
+		for (const char* Def : {"Steel", "MedicineIndustrial", "MealSimple", "Apparel_FlakVest", "Apparel_SimpleHelmet", "Gun_Revolver", "WoodLog", "WeaponPart_LongBarrel"})
 		{
 			B->Submit(colony::SpawnThingCommand{Def, Here, std::string(Def) == "Steel" ? 25 : 1});
 		}
@@ -148,9 +148,9 @@ void USmokeTestSubsystem::BuildProfilePhases()
 						{
 							State->Revolver = Thing.id;
 						}
-						if (Def != "WoodLog" && Def != "WeaponPart_Scope")
+						if (Def != "WoodLog" && Def != "WeaponPart_LongBarrel")
 						{
-							Lying.Add(Thing.id);  // (the wood stays, for Within reach, and the scope for the bench)
+							Lying.Add(Thing.id);  // (the wood stays, for Within reach, and the barrel for the bench)
 						}
 					}
 				}
@@ -172,9 +172,9 @@ void USmokeTestSubsystem::BuildProfilePhases()
 			Screen->OpenPage(Page);
 			if (Page == ECharacterPage::Workshop)
 			{
-				// Out of the bag and onto the ground, with a scope ordered for it, all while paused.
+				// Out of the bag and onto the ground, with a longer barrel ordered for it (a scope fits rifles only), all while paused.
 				Screen->ShowInWorkshop(State->Revolver);
-				Screen->OrderFit(State->Revolver, TEXT("WeaponPart_Scope"), true, true);
+				Screen->OrderFit(State->Revolver, TEXT("WeaponPart_LongBarrel"), true, true);
 			}
 		};
 		Phase.OnFrame = [=, this]()
@@ -241,7 +241,7 @@ void USmokeTestSubsystem::BuildProfilePhases()
 				const colony::Things& Things = B->GetSim()->things();
 				if (!Things.exists(State->Revolver) || !Things.spawned(State->Revolver) || !Things.registry().all_of<colony::FitOrder>(State->Revolver))
 				{
-					Fail(TEXT("profile_workshop: the revolver was not put down with a scope ordered for it"));
+					Fail(TEXT("profile_workshop: the revolver was not put down with a long barrel ordered for it"));
 				}
 			}
 			else if (Page == ECharacterPage::Health && Seen.ZoneCards != 6)

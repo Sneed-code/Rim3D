@@ -335,6 +335,7 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 		}
 		Wrecks.Add(MoveTemp(Ruin));
 		++WrecksMade;
+		++ChunkWrecksMade;
 		return;
 	}
 	UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();

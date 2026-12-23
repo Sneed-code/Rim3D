@@ -84,7 +84,7 @@ cubes), `Wreck.Enabled`, `Wreck.MaxPieces`.
   insides by tone and grain, bone names, the piece files, the kits.
 - Smoke test `breakage` (`SmokeTestBreakage.cpp`): every model in the art step's list (and the wall kits), four to a
   row: a picture of the row standing, then each blown up by a blast beside it with frames at 0.15, 0.5, 1.2 and 3 s and
-  once it lies still (`Saved/Smoke/breakage`). Fails if a model with a pre-broken asset didn't break as it.
+  once it lies still (`Saved/Smoke/breakage`). Fails if a model with a pre-broken asset or chunks of its own didn't break as it.
 
 ## Later
 
