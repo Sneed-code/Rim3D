@@ -57,6 +57,9 @@ def wall(k, a, b, h, mat=H, base=.9, z0=0.0, size=(1.3, 2.4), ribs=0.0, doors=()
     with k.at(basis(a, n)):
         top = h - .42
         lines = [(top - i * .055, g.uniform(.011, .021), g.choice(("SS_Rubber", "SS_Rubber", CU, STEEL, DARK))) for i in range(g.randint(2, 5))]
+        if doors:                                                                         # over the doorway, never across it
+            up = max(0.0, roomkit.DOOR_H + .04 + (len(lines) - 1) * .055 + .03 - top)
+            top, lines = top + up, [(y + up, r, m) for y, r, m in lines]
         for y, r, m in lines:
             k.tube([(.05 + (L - .1) * i / 12, y + g.uniform(-.006, .006), .095) for i in range(13)], r, m, 7)
         for i in range(max(1, int(L / .8))):
