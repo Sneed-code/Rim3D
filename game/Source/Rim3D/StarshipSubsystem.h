@@ -28,6 +28,8 @@ struct FStarshipStats
 	double WorstTipM = 0.0;
 	bool bInDock = false;
 	bool bFlying = false;
+	int32 PartsOff = 0;   // shot off and not drawn where they were
+	int32 PartsLain = 0;  // that fell and lie on the ground
 };
 
 /**
@@ -54,6 +56,8 @@ public:
 	static bool IsStarship(const USimSubsystem& Source, const colony::AircraftView& View);
 	/** While `Pawn` flies the ship: the middle of the hull, for the camera to look past. */
 	bool GetPilotView(colony::Entity Pawn, FVector& OutMiddle) const;
+	/** The models' frame of the ship as it is drawn now, and its actors, for the picture its bridge windows show. False if it isn't. */
+	bool GetModelFrame(FTransform& OutFrame, TArray<AActor*>& OutActors) const;
 	/** Where the pilot's crosshair meets the world (sim metres): the ground or whatever is in the way, else far along the view. */
 	bool GetPilotAim(const FVector& Eye, const FVector& Way, FVector& OutSimMetres) const;
 	/** A shot of the ship's own guns: flash and place are ours. False if the shot isn't the ship's. */
@@ -76,6 +80,8 @@ private:
 		colony::ShipGunPiece Part = colony::ShipGunPiece::Base;
 		int32 Barrel = 0;
 		bool bLeg = false;
+		int32 Lost = INDEX_NONE;  // what of the battery it goes with when that is shot off
+		bool bTorn = false;       // stands only where that part was
 		FVector Size = FVector::OneVector;  // its scale with the gear down
 	};
 	struct FJet
@@ -85,6 +91,20 @@ private:
 		double Radius = 1.0;
 		float Power = 1.0f;
 		bool bLift = false;
+		int32 Part = INDEX_NONE;  // the engine it comes out of
+	};
+	/** Something shot off, on its way down or lying there. */
+	struct FLoose
+	{
+		TWeakObjectPtr<USceneComponent> Root;
+		int32 Part = INDEX_NONE;
+		FVector Velocity = FVector::ZeroVector;
+		FVector Axis = FVector::XAxisVector;
+		float Spin = 0.0f;
+		float RestCm = 50.0f;  // how high its middle lies over the ground
+		float SizeM = 1.0f;
+		float Age = 0.0f;
+		bool bLies = false;
 	};
 
 	bool Build(const USimSubsystem& Source);
@@ -92,6 +112,10 @@ private:
 	void AddPiece(const FString& Model, const colony::ShipFrame& Frame, const FPiece& Like);
 	void ShowSections(const USimSubsystem& Source, bool bWhole, float Gear);
 	void PoseGuns(const USimSubsystem& Source);
+	void WatchParts(const USimSubsystem& Source, float DeltaTime);
+	void ThrowOff(int32 Part);
+	void FallDown(float DeltaTime);
+	bool IsOff(int32 Part) const { return PartsNow.IsValidIndex(Part) && PartsNow[Part] <= 0.0f; }
 	void DrawJets(float Main, float Lift);
 	void OrbitKey(USimSubsystem& Source, const colony::AircraftView* Craft, float DeltaTime);
 
@@ -107,6 +131,10 @@ private:
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	TArray<FPiece> Pieces;
 	TArray<FJet> Fires;
+	TArray<FLoose> Loose;
+	TArray<float> PartsNow;   // Snapshot::starship.parts as last drawn
+	TArray<float> SparkWait;
+	FRandomStream Dice{7};
 	colony::ShipBattery Battery;
 	FStarshipStats Stats;
 	int32 BuiltGeneration = -1;

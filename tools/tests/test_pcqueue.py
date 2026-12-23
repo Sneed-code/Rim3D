@@ -53,11 +53,11 @@ class PcQueueTest(unittest.TestCase):
         try:
             with redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as e:
                 pcqueue.main(["--dir", str(self.root), "test", "--branch", "b", "--pr", "650", "--merge",
-                              "--smokes", "melee;newgame -TimeoutSeconds 480"])
+                              "--smokes", "melee;newgame -TimeoutSeconds 600"])
         finally:
             pcqueue.PR_LINE, pcqueue.DEFAULT_DIR = old
         self.assertEqual(e.exception.code, 0)
-        self.assertEqual((self.root / "line.txt").read_text(), "add|650|melee|newgame -TimeoutSeconds 480")
+        self.assertEqual((self.root / "line.txt").read_text(), "add|650|melee|newgame -TimeoutSeconds 600")
         self.assertEqual(list((self.root / "pending").glob("*.json")), [])
 
     def test_runs_jobs_in_order_and_keeps_logs(self):

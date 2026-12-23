@@ -15,7 +15,7 @@
  *   UnrealEditor-Cmd.exe Rim3D.uproject -run=ShuttleArt -unattended -nosplash
  *
  * The shuttle model itself comes in with the GunArt commandlet (-List=assets/shuttle.json); the downwash that bends the
- * grass is MPC_Downwash, made by the FoliageMaterials commandlet.
+ * grass is in MPC_Wind, made by the FoliageMaterials commandlet.
  */
 UCLASS()
 class UShuttleArtCommandlet : public UCommandlet

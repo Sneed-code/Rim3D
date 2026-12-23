@@ -54,6 +54,14 @@ struct DeckSpan {          // a piece of raised road; nothing tall may stand und
     bool ramp = false;     // comes down to the ground
 };
 
+struct Venue {             // one big place on its own ground, by the rules of ColonySim/CityVenues.h
+    std::string id;
+    std::string type;
+    double x = 0.0;            // the middle of its ground
+    double y = 0.0;
+    double yaw = 0.0;          // degrees; its front looks along local -Y
+};
+
 struct Ground {            // an oblong of open ground
     double x = 0.0;
     double y = 0.0;
@@ -83,6 +91,7 @@ struct Commons {           // open ground under a raised road at the end of a ma
 struct Input {
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
+    std::vector<Venue> venues;
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
     std::vector<Vec2> piers;
@@ -177,6 +186,15 @@ struct SlaveYard {
     Lot lot;
 };
 
+// A stair or a ledge people walk on above the street: a straight strip whose height goes evenly from za at a to zb at b.
+struct Slope {
+    Vec2 a;
+    Vec2 b;
+    double za = 0.0;
+    double zb = 0.0;
+    double half = 1.0;  // half its width
+};
+
 struct Output {
     SlaveYard slaveMarket;
     std::vector<Lot> lots;
@@ -188,6 +206,7 @@ struct Output {
     std::vector<Frontage> frontages;
     std::vector<Commons> commons;
     std::vector<std::string> closedRoutes;  // ramps that gave way to a commons
+    std::vector<Slope> slopes;              // where the ground people walk on is higher than the street (CityGround.cpp)
 };
 
 // Adds a layout tile of the city generator (streets, plots, water) to the input; false when the text is not one.

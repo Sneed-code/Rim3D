@@ -142,7 +142,8 @@ void LightBudget::update(const std::vector<LightWant>& wants, int maxLights, int
         if (slot.want < 0) {
             continue;
         }
-        slot.shown = std::clamp(slot.shown + (chosen[static_cast<std::size_t>(slot.want)] ? step : -step), 0.0f, 1.0f);
+        slot.leaving = !chosen[static_cast<std::size_t>(slot.want)];
+        slot.shown = std::clamp(slot.shown + (slot.leaving ? -step : step), 0.0f, 1.0f);
         if (slot.shown <= 0.0f && !chosen[static_cast<std::size_t>(slot.want)]) {
             slotOf[static_cast<std::size_t>(slot.want)] = -1;
             slot = LightSlot{};

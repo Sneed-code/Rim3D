@@ -241,18 +241,21 @@ def wear(v, faces, mats, names, smooth):
         if n[2] < -.7 and side > .15:
             ledges.append(p)
     low, high, span = RUNOFF
+    if ledges:  # all as one block of numbers, short faces filled up with their last corner, so each wall looks at all at once
+        most = max(len(q) for q in ledges)
+        block = np.array([np.concatenate([q, np.repeat(q[-1:], most - len(q), 0)]) for q in ledges])
+        tops = block[:, :, 2].max(1)
     for i, p, n in walls:
         along = np.array([-n[1], n[0], 0])
         a0, a1 = min(p @ along), max(p @ along)
         top, best = max(p[:, 2]), None
-        for q in ledges:
-            out_ = (q - p[0]) @ n
-            z = max(q[:, 2])
-            if max(out_) < .03 or min(out_) > .04 or z > top + .6 or z < top - .2:
-                continue
-            b0, b1 = min(q @ along), max(q @ along)
-            if min(a1, b1) - max(a0, b0) > .5 * (a1 - a0) and (best is None or z < best):
-                best = z
+        if ledges:
+            some = np.nonzero((tops <= top + .6) & (tops >= top - .2))[0]
+            if len(some):
+                q = block[some]
+                far, to = (q - p[0]) @ n, q @ along
+                over = (far.max(1) >= .03) & (far.min(1) <= .04) & (np.minimum(a1, to.max(1)) - np.maximum(a0, to.min(1)) > .5 * (a1 - a0))
+                best = tops[some][over].min() if over.any() else None
         if best is None:
             if top < 2.6 or names[mats[i]] != "FINISH":
                 continue

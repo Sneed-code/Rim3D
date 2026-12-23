@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../game/Source/Rim3DEditor/DistrictArtCommandlet.cpp")
-TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float"}
+TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float", "Pixel": "float2", "Frame": "float"}
 SIZES = {"CMOT_Float1": "float", "CMOT_Float2": "float2", "CMOT_Float3": "float3", "CMOT_Float4": "float4"}
 HEAD = """struct FMaterialPixelParameters { float TwoSidedSign; };
 float4 Texture2DSample(Texture2D t, SamplerState s, float2 uv) { return t.Sample(s, uv); }

@@ -12,6 +12,7 @@
 #include "ColonySim/Caravans.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/Arena.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/TransportPods.h"
 
@@ -923,6 +924,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        if (starshipOwner().starshipInReach(*this, side, x, y, range, out)) {
+            return true;
+        }
         HostileMachine machine;
         if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
             return false;
@@ -959,7 +963,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             const Rider* rider = riding_->of(launcher);  // a passenger doesn't shoot its own vehicle
             return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId, rider != nullptr ? rider->craft : 0);
         },
-        [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
+        [this](const AirHit& hit) {
+            aircraft_->damage(hit.id, hit.amount, hit.by);
+            starshipOwner().starshipStruck(*this, hit);
+        });
     trade_->setLanding(landing_.get());
     raids_->setLanding(landing_.get());
     landing_->setOnLanded([this](const Shuttle& shuttle) {
@@ -1161,6 +1168,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setStaysAlerted(settings.world.visit);  // another map is a mission site (stealth.md)
     melee_ = std::make_unique<MeleeSystem>(*things_, map_, *combat_, *health_, *defs_, time_,
                                            splitMix64(settings.seed ^ 0x6D656C6565ULL));
+    arena_ = std::make_unique<ArenaSystem>(*things_, map_, *trade_, *fighters_, *health_, *melee_, *defs_, time_);
+    if (city_) {
+        arena_->setSpots(city_->arena);
+    }
+    melee_->setPulled([this](Entity attacker, Entity victim) { return arena_->bout(attacker, victim); });
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
@@ -1184,7 +1196,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
         }
     });
-    combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
+    combat_->setBlastHook([this](const Explosion& ex) {
+        topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
+        starshipOwner().starshipBlast(*this, ex);
+    });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -4343,6 +4358,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
+    { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
         animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
@@ -5913,6 +5929,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.visits.push_back(std::move(view));
     }
+    arena_->view(out.arena);
     out.severedPieces.clear();
     for (const SeveredPiece& p : health_->severedPieces()) {
         SeveredPieceView view;
@@ -6305,6 +6322,7 @@ uint64_t Sim::stateHash() const {
     commander_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
+    arena_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
     starship_->hashState(h);

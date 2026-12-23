@@ -8,25 +8,32 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
 Added 2026-12-23: `dqshvn` (first combat talent trees, moves on keys 1 to 4), the raptors' leaps and attack clips (`7n9xzd`), background
 crows (`f103ru`, art steps `bird-prep` and `bird-art`), the lab buildings without warning stripes (`qkc8rh`, in `story`). All files for the PC are there.
 
-Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` a68d1f69, with the fixed grab; new save section `thrown`), the slave market, finer
+Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` c15107bf, with the fixed grab and mouth; new save section `thrown`), the slave market, finer
 windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imperial ship, its real materials and sashes (`bhmdtz` 254c8ac4),
 close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
 
 Third round (12-23): faction towns (`sodt7p` 3985d3c18) and the Concord shuttle (`gv5x58` 8784a309). The shuttle is built on the
-starship, so the starship (`epkn8q` as of 99b09f94) came in with it; its later work comes when it is final. `check_sources.py` now also
+starship, so the starship came in with it, now in its final state (`epkn8q` 26a5d8cb). `check_sources.py` now also
 fails when a section of the starship can't be built.
+
+Fourth round (12-23): the stadium and the garrison (`380k98` 4297acef3: live matches in the pit, live screens, real spectators; art step `mixamo-motions` before `district-art`; smoke phase `devtravel_arena`). The city district's file list was made again
+with them and with real lamps fitted to all its models, so only the new district pack below passes the check in `district-art`.
 
 - **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into
   `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
 - **Mech clusters** (`r1vdkm` 25712dd0) are in too: `r1vdkm/RemnantCluster.tar.gz` and `r1vdkm/RemnantMechs.tar` (third version) into `Rim3D_Codex`;
   smokes `clusters mechs`. Joined on purpose: flying machines and landed shuttles leave a sleeping cluster alone.
-- **Lamps** (`23sno8` b87f6c57) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
-  import (towns, mech clusters, Concord shuttle) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
+- **Lamps** (`23sno8` 933514d9) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
+  import (towns, mech clusters, Concord shuttle, starship) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
+- **All of these packs lie ready in project files `mks6fz-pc3/`** (12-23), lamps already fitted: `a/` = new folders for `Rim3D_Codex` (towns, mech clusters,
+  Concord shuttle, starship, lamp kit), `b/` = newer versions of three folders the PC has, `district/` = the city district with stadium and garrison
+  (`pack.py --unpack`); `A.sums` and `B.sums` check every file. The district pack replaces `dhl24z/city-district-pack-2`.
 - **Not going in here:** body builds, harpies and the kin; they become a third pull request, `bodies`, with the one long body and garment rebuild.
 - **Newer packs than the PC holds (12-23), all four before the PR:** rename the PC's copy to `<name>_old1222` and put the new one in its place,
-  so nothing is overwritten. (1) `dhl24z/city-district-pack-2` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
+  so nothing is overwritten. (1) `mks6fz-pc3/district` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
   to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.
 - **Art steps that are new or must run again:** `micro-surfaces`, `skin-rules`, `animal-wild-prep` (clip AttackGrab), `wet-look` (every material once).
+- `newgame` gets 600 s instead of 480: on 727 it ran out of time at its last step while the PC was busy, then passed in 408 s.
 - **More smokes:** `aboard`, `creator`, `newgame`. Not compiled in Unreal since ab08e8f2c: compile once in a gap before the PR.
 - The slave market is a second visit with the same settlement at range 0: code that looks for "a settlement on this map" must skip `range == 0`.
 - **Files for the PC first (first round, already there):** `bhmdtz/kit/imperial_ship_kit.tar.xz` (project files) unpacked to `Rim3D_Codex\ImperialShip`; the 38 downloads and

@@ -85,20 +85,20 @@ const ResearchProject* ResearchSystem::find(const std::string& defName) const {
 }
 
 bool ResearchSystem::isDone(const std::string& project) const {
-    return std::binary_search(state_.done.begin(), state_.done.end(), project);
+    return std::binary_search(state().done.begin(), state().done.end(), project);
 }
 
 double ResearchSystem::progress(const std::string& project) const {
     if (const ResearchProject* p = find(project); p != nullptr && isDone(project)) {
         return cost(*p);
     }
-    const auto it = state_.progress.find(project);
-    return it == state_.progress.end() ? 0.0 : it->second;
+    const auto it = state().progress.find(project);
+    return it == state().progress.end() ? 0.0 : it->second;
 }
 
 double ResearchSystem::cost(const ResearchProject& project) const {
     double factor = 1.0;
-    if (state_.neolithicStart) {
+    if (state().neolithicStart) {
         if (const Def* level = defs_.find("TechLevels", project.techLevel)) {
             factor = level->number("costFactorForNeolithicStart", 1.0);
         }
@@ -116,7 +116,7 @@ bool ResearchSystem::available(const ResearchProject& project) const {
 
 bool ResearchSystem::setCurrent(const std::string& project, std::string& error) {
     if (project.empty()) {
-        state_.current.clear();
+        state().current.clear();
         return true;
     }
     const ResearchProject* p = find(project);
@@ -134,7 +134,7 @@ bool ResearchSystem::setCurrent(const std::string& project, std::string& error) 
             return false;
         }
     }
-    state_.current = project;
+    state().current = project;
     return true;
 }
 
@@ -144,11 +144,11 @@ bool ResearchSystem::unlock(const std::string& project, std::string& error) {
         return false;
     }
     if (!isDone(project)) {
-        state_.done.insert(std::upper_bound(state_.done.begin(), state_.done.end(), project), project);
+        state().done.insert(std::upper_bound(state().done.begin(), state().done.end(), project), project);
     }
-    state_.progress.erase(project);
-    if (state_.current == project) {
-        state_.current.clear();
+    state().progress.erase(project);
+    if (state().current == project) {
+        state().current.clear();
     }
     return true;
 }
@@ -178,10 +178,10 @@ const ResearchBenchInfo* ResearchSystem::benchInfo(DefId thingDef) const {
 }
 
 bool ResearchSystem::benchCanWork(const ResearchBenchInfo& bench) const {
-    if (state_.current.empty() || !rules_.present) {
+    if (state().current.empty() || !rules_.present) {
         return false;
     }
-    const ResearchProject* p = find(state_.current);
+    const ResearchProject* p = find(state().current);
     return p != nullptr && available(*p) && bench.tier >= p->benchTier;
 }
 
@@ -197,11 +197,11 @@ double ResearchSystem::speedAt(Entity pawn, const ResearchBenchInfo& bench, doub
 }
 
 bool ResearchSystem::addProgress(double points, Entity pawn, std::vector<Event>& events) {
-    const ResearchProject* p = find(state_.current);
+    const ResearchProject* p = find(state().current);
     if (p == nullptr || points <= 0.0) {
         return false;
     }
-    double& have = state_.progress[p->defName];
+    double& have = state().progress[p->defName];
     have += points;
     const double need = cost(*p);
     if (have < need) {

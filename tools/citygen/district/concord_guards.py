@@ -33,6 +33,8 @@ sys.path.insert(0, a.imperial)
 sys.argv = ["dress", "--", f.name]
 import dress  # noqa: E402  (runs its empty list of shots)
 
+dress.J.update(setup)
+
 dress.skin_material = lambda: bpy.data.materials.new("hidden")  # nothing of the body shows
 dress.face_material = lambda o, name, tint: None
 calm = dress.poses

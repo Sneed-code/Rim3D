@@ -3,6 +3,7 @@
 Everything stands in one frame, the ship's own (hull.py: x to port, y from the bow aft) with z from the hold's floor, so the
 rooms need no placing. The furniture is the cruiser's kit (tools/imperial/) in the colony's own sheets, without its emblems.
 """
+import contextlib
 import math
 import os
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hull  # noqa: E402
 from hull import CU, DARK, DECK, H, P, PALE, RAW, SC, STEEL, TEAL, VOID, R, S, T, basis  # noqa: E402
 
-hull.KEEP |= {"IS_Cloth", "IS_Leather", "IS_Display", "IS_Plasma", "IS_JetRim"}
+hull.KEEP |= {"IS_Cloth", "SS_Linen", "SS_Wool", "IS_Leather", "IS_Display", "IS_Plasma", "IS_JetRim"}
 hull.SWAP |= {"IS_Floor": DECK, "IS_Hazard": SC, "IS_LeatherRed": "IS_Leather", "IS_Gold": STEEL, "IS_White": PALE, "IS_Grey": H}
 
 import decks  # noqa: E402  (tools/imperial, on the path through hull)
@@ -57,6 +58,9 @@ def wall(k, a, b, h, mat=H, base=.9, z0=0.0, size=(1.3, 2.4), ribs=0.0, doors=()
     with k.at(basis(a, n)):
         top = h - .42
         lines = [(top - i * .055, g.uniform(.011, .021), g.choice(("SS_Rubber", "SS_Rubber", CU, STEEL, DARK))) for i in range(g.randint(2, 5))]
+        if doors:                                                                         # over the doorway, never across it
+            up = max(0.0, roomkit.DOOR_H + .04 + (len(lines) - 1) * .055 + .03 - top)
+            top, lines = top + up, [(y + up, r, m) for y, r, m in lines]
         for y, r, m in lines:
             k.tube([(.05 + (L - .1) * i / 12, y + g.uniform(-.006, .006), .095) for i in range(13)], r, m, 7)
         for i in range(max(1, int(L / .8))):
@@ -261,9 +265,18 @@ def reactor():
             for i in range(20):
                 a = math.tau * i / 20
                 k.cyl((r * math.cos(a), r * math.sin(a), z), ((r + .035) * math.cos(a), (r + .035) * math.sin(a), z), .026, CU, 6, ch=.004)
-        k.lathe([(.40, .95), (.50, 1.3), (.38, 1.8), (.55, 2.3), (.38, 2.8), (.50, 3.3), (.40, 3.6)], "IS_Plasma", 28, None, .5, False)
-        for a in range(5):
-            k.tube([((.56 + .08 * math.sin(t * .6 + a)) * math.cos(t * .42 + a * 1.26), (.56 + .08 * math.sin(t * .6 + a)) * math.sin(t * .42 + a * 1.26), .98 + 2.6 * t / 24) for t in range(25)], .016, "IS_JetRim", 5)
+        g = k.rng                                                                         # the burning gas: a thin white-hot thread, and many fine strands twisting round it
+        waist = lambda z: .30 + .13 * math.sin((z - .95) * 6.8 - 1.2)                      # pinched where the magnets hold it
+        k.lathe([(.045 + .10 * waist(z) + .012 * math.sin(z * 23), z) for z in [.95 + 2.65 * i / 36 for i in range(37)]], "IS_JetRim", 12, None, .5, False)
+        for i in range(64):
+            a, twist, far, w1, w2 = g.uniform(0, math.tau), g.choice((-1, 1, 1)) * g.uniform(.8, 2.6), g.uniform(.45, 1.35), g.uniform(4, 11), g.uniform(0, 6)
+            run = []
+            for t in range(41):
+                z = .95 + 2.65 * t / 40
+                r = waist(z) * far * (1 + .22 * math.sin(z * w1 + w2) + .07 * math.sin(z * 19 + w2 * 3))
+                b = a + twist * (z - .95) + .30 * math.sin(z * w1 * .6 + w2)
+                run.append((r * math.cos(b), r * math.sin(b), z))
+            k.tube(run, g.choice((.004, .006, .006, .009, .013)), "IS_JetRim" if g.random() < .3 else "IS_Plasma", 5)
         for i in range(10):
             a = math.tau * i / 10
             k.bar((.95 * math.cos(a), .95 * math.sin(a), .9), (.95 * math.cos(a), .95 * math.sin(a), 3.65), .09, .07, STEEL, .012, (math.cos(a), math.sin(a), 0))
@@ -301,7 +314,7 @@ def reactor():
                 k.cyl((s * 4.3, y - 1.6, z), (s * 4.3, y + 1.6, z), .07, (CU, STEEL, DARK)[int(z * 10) % 3], 12, ch=0)
     for s, y, shows in ((1, 43.7, ("reactor", "waves")), (-1, 43.7, ("hull", "alarm")), (1, 47.3, ("log", "reactor"))):
         with k.at(T(s * 3.75, y, 0) @ R(0, 0, -90 * s)):
-            fur.rack(k, shows, 1.08, 2.3)
+            rack(k, shows, 1.08, 2.3)
     fix(k, -4.36, 47.4, 1.5, (1, 0, 0), board, 1.5, 1.0)
     with k.at(T(-3.4, 50.2, 0) @ R(0, 0, 100)):
         decks.toolcart(k)
@@ -320,6 +333,14 @@ def treads(k, y0, y1, z0, z1, w):
         k.box((0, y, z), (w, abs(y1 - y0) / n + .05, .05), DECK, .008)
         k.box((0, y + abs(y1 - y0) / n / 2, z - .01), (w, .025, .065), RAW, .004)
         k.box((0, y - abs(y1 - y0) / n / 2, z + .09), (w - .1, .015, .17), DARK, 0)
+        run = abs(y1 - y0) / n
+        for j in (-1, 0, 1):                                                              # grip strips, the middle one worn through to the steel
+            k.box((j * w * .31, y + run * .18, z + .027), (w * .27, .05, .006), "SS_Rubber" if j or i % 3 else RAW, .002)
+            k.box((j * w * .33, y - run / 2 + .010, z + .10), (w * .24, .008, .10), DARK, .003)
+        for x in (-w / 2 + .12, w / 2 - .12):
+            k.cyl((x, y + run * .1, z + .02), (x, y + run * .1, z + .034), .016, STEEL, 6, ch=.003)
+        with k.at(T(k.rng.gauss(0, w * .12), y, z + .032)):
+            k.mark(k.rng.choice(("scuffs", "scuffs", "mud")), (0, 0), (1.1, run * .95), .8, turn=0.0, depth=.04)
     lo = min(z0, z1) - .25                                                              # closed underneath and in front, or light comes up through it
     k.add([(-1.7, y0 + .3, lo), (1.7, y0 + .3, lo), (1.7, y1 - .2, lo), (-1.7, y1 - .2, lo)], [(0, 1, 2, 3)], DARK, .3)
     for x in (-1.62, 1.62):
@@ -349,7 +370,19 @@ def stairs():
         for j, (r, m) in enumerate(((.05, STEEL), (.035, CU), (.05, P), (.028, DARK))):
             k.tube([(s * (1.38 - j * .02), 38.9, 1.7 + j * .16), (s * (1.38 - j * .02), 38.3, 1.8 + j * .16), (s * (1.38 - j * .02), 33.8, CREW + 1.5 + j * .16), (s * (1.38 - j * .02), 33.1, CREW + 1.6 + j * .16)], r, m, 9)
         lamp(k, (s * 1.25, 36, 3.0), .1, 1.4, (-s, 0, -.3), 22)
-        k.bar((s * 1.42, 37.4, 1.55), (s * 1.42, 34.6, 3.45), .04, .10, "IS_Lit", .005, (0, 0, 1), .8)
+        a, b = Vector((s * 1.42, 37.5, 1.48)), Vector((s * 1.42, 34.5, 3.52))              # five caged tubes up the slope, a cable from each to the next
+        e, side = (b - a).normalized(), Vector((-s, 0, 0))
+        for i in range(5):
+            p, q = a.lerp(b, (i + .12) / 5), a.lerp(b, (i + .88) / 5)
+            k.bar(p, q, .025, .13, DARK, .006, side)
+            k.tube([p + side * .045 + e * .05, q + side * .045 - e * .05], .020, "IS_Lit", 8)
+            for c in (p + e * .03, q - e * .03):
+                k.bar(c - e * .04 + side * .03, c + e * .04 + side * .03, .07, .10, RAW, .012, side)
+            for n in range(5):
+                c, u = p.lerp(q, (n + 1) / 6), e.cross(side)
+                k.tube([c + u * .062, c + u * .055 + side * .06, c + side * .085, c - u * .055 + side * .06, c - u * .062], .0045, STEEL, 5)
+            if i:
+                k.tube([a.lerp(b, (i - .12) / 5) + side * .02, a.lerp(b, i / 5) + side * .03 - Vector((0, 0, .03)), p + side * .02], .009, "SS_Rubber", 6)
     for y in (34.4, 37.0):
         light(k, 0, y, h - .06, 1.1, 90)
     return k
@@ -360,8 +393,12 @@ def steps():
     k = hull.Kit("SS_InSteps")
     k.fine = 1.6
     for a, b in (((-1.5, 11), (-1.5, 13)), ((1.5, 13), (1.5, 11))):
-        wall(k, a, b, BRIDGE + 2.2, H, .8, z0=CREW - .3, size=(1.1, 1.9))
+        wall(k, a, b, BRIDGE + 2.5 - CREW, H, .8, z0=CREW - .3, size=(1.1, 1.9))
     roof(k, -1.5, 11, 1.5, 13, BRIDGE + 2.2)
+    lo, hi = CREW + HC - .06, BRIDGE + 2.3                                              # the step in the ceiling, where the passage ends
+    k.box((0, 13.08, (lo + hi) / 2), (3.2, .10, hi - lo), DARK, .01, .3)
+    k.plates([(-1.5, 13.02, lo), (1.5, 13.02, lo), (1.5, 13.02, hi), (-1.5, 13.02, hi)], H, (.9, .8), t=(.02, .05), detail=.3, mats=MIXED)
+    k.bar((-1.5, 12.98, lo + .05), (1.5, 12.98, lo + .05), .10, .10, RAW, .012)
     treads(k, 13, 11, CREW, BRIDGE, 2.6)
     light(k, 0, 12, BRIDGE + 2.12, .8, 45)
     return k
@@ -417,6 +454,19 @@ def shell(k, x0, y0, x1, y1, door):
     return z, s, out
 
 
+USED = []                                                                               # furniture one can use: what the game puts there (deck_plan.py)
+
+
+@contextlib.contextmanager
+def use(k, name, x, y, size=(1, 1), face="South", inside=False):
+    """The model made in here is that thing of the game (data/defs/Things/StarshipDeck.json): the middle of its cells, how many of
+    them across and along the ship, and which way it faces on the map. `inside`: people get into its cells, so its shape is the
+    thing's own and not the ship's."""
+    a = len(k.v)
+    yield
+    USED.append(dict(name=name, at=(x, y), size=size, face=face, kit=k.name, own=(a, len(k.v)) if inside else None))
+
+
 def port_hole(k, out, s, y, z):
     """A window in the hull's side, looked at from inside: deep frame, thick pane, a shutter half down."""
     with k.at(basis((out - s * .07, y, z + 1.38), (-s, 0, 0))):
@@ -457,11 +507,11 @@ def cryo():
     z, s, out = shell(k, x0, y0, x1, y1, 27)
     n = 0
     for i in range(12):
-        with k.at(T(out - 1.05, y0 + .5 + i * 1.0, z) @ R(0, 0, -90)):
+        with use(k, "SS_CryoCasket", 6, y0 + .5 + i), k.at(T(out - 1.05, y0 + .5 + i * 1.0, z) @ R(0, 0, -90)):
             casket(k, n)
         n += 1
     for y in (21.5, 22.5, 23.5, 24.5, 29.5, 30.5, 31.5, 32.5):
-        with k.at(T(x0 + .95, y, z) @ R(0, 0, 90)):
+        with use(k, "SS_CryoCasket", 3, y), k.at(T(x0 + .95, y, z) @ R(0, 0, 90)):
             casket(k, n)
         n += 1
     for x, r, m in ((3.9, .09, PALE), (4.2, .06, CU), (4.95, .09, STEEL)):
@@ -474,29 +524,68 @@ def cryo():
     return k
 
 
+def rack(k, shows, w, h):
+    """The cruiser's instrument rack, two covers and an air grille on each side."""
+    fur.rack(k, shows, w, h)
+    q = h / 2.2
+    for sx in (-1, 1):
+        with k.at(basis((sx * (w / 2 + .005), .02, h / 2), (sx, 0, 0))):
+            for y, m in ((-.55 * q, RAW), (.55 * q, H)):
+                k.box((0, y, .004), (.52, .98 * q, .012), m, .004)
+                for a in (-.23, .23):
+                    for b in (-.44 * q, 0, .44 * q):
+                        k.cyl((a, y + b, .008), (a, y + b, .016), .010, STEEL, 6, ch=.002)
+            for i in range(7):
+                k.box((0, (-.86 + i * .04) * q, .014), (.34, .014, .012), DARK, .002)
+
+
+def berth(k):
+    """The cruiser's bunk with washed linen and grey wool on it: its sheets are for lacquer and steel, not for beds."""
+    pad, loft = fur.pad, fur.loft
+    fur.pad = lambda k, f, a, b, c, d, m, *r, **q: pad(k, f, a, b, c, d, "SS_Linen" if m == "IS_White" else m, *r, **q)
+    fur.loft = lambda k, rows, m, *r, **q: loft(k, rows, "SS_Wool" if m == "IS_Dark" else m, *r, **q)
+    decks.bunk(k)
+    fur.pad, fur.loft = pad, loft
+
+
+def locker(k):
+    """The cruiser's crew locker, its sides pressed and riveted."""
+    decks.tall_locker(k)
+    for s in (-1, 1):
+        with k.at(basis((s * .281, .02, 1.05), (s, 0, 0))):
+            for x in (-.225, .225):
+                k.box((x, 0, .003), (.05, 2.04, .008), RAW, .002)
+                for i in range(9):
+                    k.cyl((x, -.94 + i * .235, .006), (x, -.94 + i * .235, .011), .008, STEEL, 6, ch=.002)
+            for y in (-.98, -.02, .98):
+                k.box((0, y, .003), (.40, .06, .007), RAW, .002)
+            for y in (-.50, .48):
+                k.box((0, y, .002), (.32, .80, .006), H if y > 0 else P, .004)
+            k.mark("scuffs", (0, -.72), (.40, .45), .9, depth=.03)
+
+
 def quarters():
     """Berths for twelve, lockers, a table with stools."""
     k = hull.Kit("SS_InQuarters")
     k.fine = 1.7
     x0, y0, x1, y1 = -6.5, 23, -2.5, 33
     z, s, out = shell(k, x0, y0, x1, y1, 28)
-    for i in range(4):
-        with k.at(T(out + .62, y0 + 1.35 + i * 2.42, z) @ R(0, 0, 90)):
-            decks.bunk(k)
-    for y, a in ((y0 + .60, 180), (y1 - .60, 0)):
-        with k.at(T(-3.72, y, z) @ R(0, 0, a)):
-            decks.bunk(k)
+    beds = [(-5.95, y, 90, (1, 2), "South") for y in (25, 27, 29, 31)] + [(-3.5, y0 + .5, 180, (2, 1), "East"), (-3.5, y1 - .5, 0, (2, 1), "West")]
+    for x, y, a, size, face in beds:                                                      # each over its own two cells
+        with use(k, "SS_Berth", round(x * 2) / 2, y, size, face, True), k.at(T(x, y, z) @ R(0, 0, a) @ S(.925, .94, 1)):
+            berth(k)
     for y in (24.9, 25.5, 26.1, 30.2, 30.8):
         with k.at(T(x1 - .34, y, z) @ R(0, 0, -90)):
-            decks.tall_locker(k)
-    with k.at(T(-4.35, 28.0, z)):
-        k.box((0, 0, .74), (.75, 1.7, .045), STEEL, .012)
-        k.box((0, 0, .765), (.68, 1.62, .012), "IS_Leather", .004)
-        for y in (-.6, .6):
-            k.cyl((0, y, 0), (0, y, .72), .05, DARK, 12)
-            k.box((0, y, .02), (.4, .3, .04), DARK, .01)
-        for x, y in ((-.02, -1.15), (.62, .1), (.02, 1.15)):
-            with k.at(T(x, y, 0)):
+            locker(k)
+    with k.at(T(-4, 28, z)):
+        with use(k, "SS_MessTable", -4, 28, (1, 2)):
+            k.box((0, 0, .74), (.75, 1.7, .045), STEEL, .012)
+            k.box((0, 0, .765), (.68, 1.62, .012), "IS_Leather", .004)
+            for y in (-.6, .6):
+                k.cyl((0, y, 0), (0, y, .72), .05, DARK, 12)
+                k.box((0, y, .02), (.4, .3, .04), DARK, .01)
+        for x, y in ((0, -1.5), (-1, -.5), (0, 1.5)):
+            with use(k, "SS_Stool", -4 + x, 28 + y, inside=True), k.at(T(x, y * .87 if x == 0 else y, 0)):
                 decks.stool(k)
         for x, y in ((-.15, -.5), (.18, .2)):
             with k.at(T(x, y, .772)):
@@ -514,10 +603,26 @@ def mess():
     k.fine = 1.7
     x0, y0, x1, y1 = 2.5, 14, 6.5, 20
     z, s, out = shell(k, x0, y0, x1, y1, 17)
-    with k.at(T(3.5, y1 - .55, z) @ R(0, 0, 0)):
+    with use(k, "SS_PasteMachine", 3.5, y1 - .5, (2, 1)), k.at(T(3.5, y1 - .55, z)):
         with k.at(S(.92, .95, .92)):
-            decks.paste_machine(k)
-    with k.at(T(5.35, y1 - .42, z)):                                                    # counter with sink, hob and shelf
+            decks.paste_machine(k, screen="log", gauge=lambda g: parts.level_glass(g, .26, .35 + .5 * g.rng.random()))
+            for i, m in enumerate((RAW, H, P)):                                           # covers over the works, each screwed on, one from another machine
+                k.box((-.555 + i * .555, -.380, 1.905), (.53, .014, .50), m, .005)
+                for a in (-.235, 0, .235):
+                    for b in (-.215, .215):
+                        k.cyl((-.555 + i * .555 + a, -.386, 1.905 + b), (-.555 + i * .555 + a, -.394, 1.905 + b), .012, STEEL, 6, ch=.002)
+            for a in (-.81, .81):
+                k.box((a, -.382, 1.10), (.05, .016, 1.05), RAW, .004)
+                for i in range(6):
+                    k.cyl((a, -.388, .66 + i * .18), (a, -.396, .66 + i * .18), .010, STEEL, 6, ch=.002)
+            for sx in (-1, 1):
+                with k.at(basis((sx * .853, .05, 1.1), (sx, 0, 0))):
+                    for y in (-.55, .52):
+                        k.box((0, y, .003), (.70, .98, .010), H if y > 0 else RAW, .004)
+            with k.at(basis((-.272, -.40, 1.0), (0, -1, 0))):
+                k.mark("oil_thin", (0, .22), (.7, .5), .9, top=True)
+                k.mark("grease", (.05, -.05), (.6, .3), .7)
+    with use(k, "SS_Stove", 5.5, y1 - .5, (2, 1)), k.at(T(5.45, y1 - .42, z)):                                                    # counter with sink, hob and shelf
         k.box((0, .03, .44), (1.7, .62, .88), H, .02)
         k.box((0, 0, .90), (1.76, .70, .05), STEEL, .012)
         for i in range(3):
@@ -528,21 +633,37 @@ def mess():
         k.lathe([(.12, 0), (.125, .13), (.13, .135), (.115, .13), (.11, .02), (.001, .02)], STEEL, 20, T(-.55, 0, .945), None, False)
         k.lathe([(.22, 0), (.225, .012), (.20, .014), (.17, -.05), (.001, -.06)], STEEL, 24, T(.45, 0, .925), None, False)
         k.tube([(.45, .22, .92), (.45, .22, 1.12), (.45, .16, 1.18), (.45, .04, 1.13)], .014, CU, 8)
-    with k.at(T(5.0, 16.4, z)):
-        k.box((0, 0, .74), (.8, 2.0, .045), STEEL, .012)
-        k.box((0, 0, .765), (.72, 1.92, .012), PALE, .004)
-        for y in (-.7, .7):
-            k.cyl((0, y, 0), (0, y, .72), .05, DARK, 12)
-            k.box((0, y, .02), (.4, .3, .04), DARK, .01)
-        for x, y in ((-.68, -.55), (-.7, .3), (.66, -.3), (.68, .6)):
-            with k.at(T(x, y, 0)):
+        k.solid([(x, y, zz) for x, w_, zz in ((-.38, .30, 1.62), (-.38, .30, 1.68), (-.38, .12, 1.95)) for x, y in ((x - w_, -.24), (x + w_, -.24), (x + w_, .26), (x - w_, .26))], RAW, .008)   # a hood over the stove
+        k.cyl((-.38, .10, 1.93), (-.38, .10, HC - .1), .075, STEEL, 16, ch=.004)
+        k.cyl((-.38, .10, 2.2), (-.38, .10, 2.25), .085, CU, 16, ch=.004)
+        with k.at(T(-.38, .02, 1.625) @ R(180, 0, 0)):
+            parts.tube_lamp(k, .42, .8)
+        lamp(k, (-.38, -.02, 1.58), .35, .1, (0, -.2, -1), 9)
+        k.tube([(.10, .27, 1.52), (.80, .27, 1.52)], .010, STEEL, 7)                        # a rail with what one cooks with
+        for i in range(5):
+            x, q = .17 + i * .14, k.rng.uniform(.16, .27)
+            k.tube([(x, .265, 1.53), (x, .245, 1.515), (x, .25, 1.48), (x, .25, 1.50 - q)], .006, k.rng.choice((STEEL, CU)), 6)
+            k.lathe([(.001, -.012), (.025, -.010), (.042, .012), (.040, .014), (.001, -.004)], k.rng.choice((STEEL, STEEL, DARK)), 14, T(x, .235, 1.49 - q) @ R(70, 0, 0), None, False)
+        rag = [[Vector((.33 + .30 * i / 10, -.345 - .012 * math.sin(i * 1.7) * j / 6, .80 - .40 * j / 6 + .006 * math.sin(i * 2.3))) for i in range(11)] for j in range(7)]
+        fur.loft(k, rag, "SS_Linen", .5)
+        with k.at(T(-.38, 0, .932)):
+            k.mark("grease", (0, 0), (.9, .6), .9, depth=.03)
+    with k.at(T(5, 16, z)):
+        with use(k, "SS_MessTable", 5, 16, (1, 2)):
+            k.box((0, 0, .74), (.8, 1.9, .045), STEEL, .012)
+            k.box((0, 0, .765), (.72, 1.82, .012), PALE, .004)
+            for y in (-.7, .7):
+                k.cyl((0, y, 0), (0, y, .72), .05, DARK, 12)
+                k.box((0, y, .02), (.4, .3, .04), DARK, .01)
+        for x, y in ((-1, -.5), (-1, .5), (1, -.5), (1, .5)):
+            with use(k, "SS_Stool", 5 + x, 16 + y, inside=True), k.at(T(x * .88, y, 0)):
                 decks.stool(k)
         for x, y, a in ((-.18, -.5, 90), (.18, .5, -90)):
             with k.at(T(x, y, .772) @ R(0, 0, a)):
                 decks.tray(k)
         with k.at(T(.15, -.1, .772)):
             fur.cup(k)
-    with k.at(T(4.6, y0 + .32, z)):                                                      # shelves with tins along the fore wall
+    with k.at(T(5, y0 + .32, z)):                                                      # shelves with tins along the fore wall
         for h_ in (.5, .95, 1.4, 1.85):
             k.box((0, 0, h_), (2.6, .36, .03), RAW, .006)
             for i in range(11):
@@ -551,9 +672,12 @@ def mess():
                     k.cyl((-1.15 + i * .23, 0, h_ + .015), (-1.15 + i * .23, 0, h_ + .015 + q), r, k.rng.choice((PALE, P, TEAL, STEEL, CU)), 14, ch=.008)
         for x in (-1.3, 1.3):
             k.bar((x, 0, 0), (x, 0, 2.0), .05, .34, DARK, .008)
+    for x in (4, 5, 6):                                                                    # the floor under the shelves: raw food for the machine
+        with use(k, "SS_Larder", x, y0 + .5):
+            pass
     port_hole(k, out, s, 16.4, z)
     for x, y in ((4.2, 15.4), (4.2, 18.4)):
-        light(k, x, y, z + HC - .10, 1.0, 110)
+        light(k, x, y, z + HC - .10, 1.0, 150)
     return k
 
 
@@ -563,23 +687,39 @@ def medbay():
     k.fine = 1.7
     x0, y0, x1, y1 = -6.5, 14, -2.5, 22
     z, s, out = shell(k, x0, y0, x1, y1, 18)
-    for y in (16.0, 19.9):
-        with k.at(T(-5.1, y, z)):
+    for y in (16.5, 18.5):
+        with use(k, "SS_MedBed", -5.5, y, (2, 1), "West", True), k.at(T(-5.5, y, z)):
             k.box((0, 0, .30), (.7, .5, .5), H, .03)
             k.box((0, 0, .05), (1.2, .7, .10), DARK, .02)
             k.box((0, 0, .60), (2.0, .74, .08), STEEL, .02)
             k.box((.06, 0, .69), (1.55, .68, .11), "IS_Leather", .035)
             with k.at(T(-.82, 0, .74) @ R(0, -24, 0)):
                 k.box((0, 0, 0), (.42, .62, .11), "IS_Leather", .035)
+                fur.pad(k, lambda u, v, o: Vector((-.15 + .32 * u, .25 * v, .055 + o)), 0, 1, -1, 1, "SS_Linen", .060, 8, 10, .6)
+            g, ph = k.rng, k.rng.uniform(0, 6)                                              # a sheet over it, hanging at the sides
+            edge = [(-.385, .60 + g.uniform(-.03, .03)), (-.380, .67), (-.362, .735), (-.335, .757), (-.2, .757), (-.07, .755), (.07, .755), (.2, .757), (.335, .757), (.362, .735), (.380, .67), (.385, .59)]
+            sheet = [[Vector((-.36 + 1.16 * i / 40, y_ * (1 + (.03 * math.sin(i * .9 + ph) if abs(y_) > .36 else 0)),
+                              z_ + .004 * math.sin(i * .8 + y_ * 14 + ph) + .005 * math.sin(i * .37 - y_ * 9))) for i in range(41)] for y_, z_ in edge]
+            fur.loft(k, sheet, "SS_Linen", .5)
+            for x in (.02, .52):                                                            # straps with their buckles
+                k.tube([(x, y_ * 1.05, z_ + .012) for y_, z_ in edge], .009, "SS_Rubber", 5)
+                k.box((x, .12, .770), (.075, .055, .014), STEEL, .004)
             for q in (-1, 1):
                 k.bar((-.5, q * .42, .84), (.6, q * .42, .84), .03, .03, STEEL, .008)
                 for x in (-.5, .6):
                     k.bar((x, q * .42, .60), (x, q * .42, .84), .03, .03, STEEL, .006)
-            k.tube([(-.2, .95, HC - .1), (-.2, .95, 2.35), (-.1, .5, 2.15), (0, .1, 2.12)], .03, STEEL, 9)   # lamp on its arm
-            k.lathe([(.001, .10), (.10, .10), (.30, .02), (.31, -.03), (.001, -.03)], PALE, 28, T(0, .1, 2.02), None, False)
+            k.tube([(.10, .95, HC - .1), (.10, .95, 2.35), (.06, .5, 2.15), (0, .1, 2.12)], .03, STEEL, 9)   # lamp on its arm
+            k.lathe([(.001, .10), (.10, .10), (.30, .02), (.31, -.03), (.001, -.03)], H, 28, T(0, .1, 2.02), None, False)
+            k.lathe([(.300, .022), (.322, .018), (.326, -.034), (.304, -.040)], RAW, 28, T(0, .1, 2.02), None, False)
+            k.lathe([(.001, .125), (.06, .12), (.085, .095)], STEEL, 18, T(0, .1, 2.02), None, False)
+            for i in range(12):
+                a = math.tau * i / 12
+                k.cyl((.324 * math.cos(a), .1 + .324 * math.sin(a), 2.012), (.332 * math.cos(a), .1 + .332 * math.sin(a), 2.012), .009, STEEL, 6, ch=.002)
+            k.tube([(.05, .1, 1.985), (.05, .1, 1.90), (.02, .1, 1.87), (-.02, .1, 1.87), (-.05, .1, 1.90), (-.05, .1, 1.985)], .011, "SS_Rubber", 8)      # the grip one swings it by
             for i in range(6):
                 a = math.tau * i / 6
-                k.cyl((.19 * math.cos(a), .1 + .19 * math.sin(a), 1.985), (.19 * math.cos(a), .1 + .19 * math.sin(a), 1.978), .06, "IS_LitBig", 14, ch=0, tone=.95)
+                with k.at(T(.19 * math.cos(a), .1 + .19 * math.sin(a), 2.02) @ R(180, 0, 0)):      # six small bowls, each with its bulb
+                    parts.headlamp(k, .058, STEEL, False)
             lamp(k, (0, .1, 1.96), .4, .4, (0, 0, -1), 55, (1, .95, .88))
             k.bar((.9, -.62, 0), (.9, -.62, 1.9), .03, .03, STEEL, .005)                 # drip stand
             k.box((.9, -.62, 1.7), (.14, .07, .22), PALE, .03)
@@ -593,20 +733,26 @@ def medbay():
                     x = -.76 + i * .126
                     k.cyl((x, -.225, 1.06 + r_ * .29), (x, -.225, 1.06 + r_ * .29 + k.rng.uniform(.1, .2)), .04, k.rng.choice((TEAL, PALE, CU, P)), 10, ch=.008)
             k.box((0, -.22, 1.045 + r_ * .29), (1.7, .10, .02), STEEL, .003)
-        k.box((0, -.29, 1.45), (1.68, .012, .88), "IS_Glass", 0)
+        for r_ in range(3):                                                               # a bar before each shelf, for rough flying
+            k.tube([(-.84, -.30, 1.12 + r_ * .29), (.84, -.30, 1.12 + r_ * .29)], .008, STEEL, 7)
+        for x in (-.84, 0, .84):
+            k.box((x, -.29, 1.45), (.04, .035, .90), RAW, .005)
+        with k.at(T(0, -.30, 1.955) @ R(180, 0, 0)):
+            parts.tube_lamp(k, 1.6, .7)
+        lamp(k, (0, -.42, 1.90), 1.2, .1, (0, .5, -1), 10)
         for i in range(3):
             k.box((-.6 + i * .6, -.225, .52), (.56, .03, .78), H if i == 1 else PALE, .01)
             k.box((-.6 + i * .6, -.25, .82), (.2, .02, .03), STEEL, .004)
-    with k.at(T(-2.98, 20.7, z) @ R(0, 0, -90)):
-        fur.rack(k, ("faces", "waves"), 1.08, 2.2)
+    with use(k, "SS_Monitor", -6, 17.5), k.at(T(-6.0, 17.5, z) @ R(0, 0, 90)):           # between the two, so that it watches both
+        rack(k, ("log", "waves"), .92, 1.8)
     with k.at(T(-3.4, y0 + .36, z) @ R(0, 0, 180)):
         k.box((0, .02, .44), (1.1, .55, .88), PALE, .02)
         k.box((0, 0, .90), (1.16, .62, .05), STEEL, .012)
         k.lathe([(.23, 0), (.235, .012), (.21, .014), (.10, -.03), (.001, -.034)], STEEL, 24, T(0, -.03, .925), None, False)
         k.tube([(0, .22, .92), (0, .22, 1.12), (0, .10, 1.16), (0, .06, 1.1)], .014, CU, 8)
-    port_hole(k, out, s, 18.0, z)
+    port_hole(k, out, s, 20.2, z)
     for y in (15.6, 18, 20.4):
-        light(k, -4.2, y, z + HC - .10, 1.0, 100)
+        light(k, -4.2, y, z + HC - .10, 1.0, 135)
     return k
 
 
@@ -668,6 +814,8 @@ def bridge():
             q = [G[0][0], G[0][-1], G[-1][-1], G[-1][0]]
             q = q if hull.islib.newell(q).dot(nn) < 0 else q[::-1]
             k.plates(q, H, (1, 1.4), t=(.03, .06), detail=.3, mats=MIXED)
+            back = hull.islib.newell(q).normalized() * -.04                                # nothing shines in at the seams
+            k.add([p + back for p in q], [(0, 1, 2, 3), (3, 2, 1, 0)], DARK, .3)
         else:
             hull.cab_glass(k, G, nn, .42, inside=True)
             hull.cab_seal(k, G, -nn)
@@ -681,24 +829,24 @@ def bridge():
     # aft wall with the way down in its middle
     wall(k, (-4.5, 11), (4.5, 11), h, H, .8, z0=z, size=(1.0, 1.4), doors=(4.5,))
     # two pilots, side desks, seats
-    for x, shows in ((-1.25, ("hull", "log")), (1.25, ("reactor", "waves"))):
-        with k.at(T(x, 4.75, z) @ R(0, 0, 180) @ S(1, 1, .84)):
+    for x, shows in ((-1, ("hull", "log")), (1, ("reactor", "waves"))):
+        with k.at(T(x, 4.70, z) @ R(0, 0, 180) @ S(1, 1, .84)):
             fur.desk(k, 1.7, shows, hood=False)
-        with k.at(T(x, 6.0, z) @ R(0, 0, 0)):
+        with use(k, "SS_CrewSeat", x, 5.5, face="South", inside=True), k.at(T(x, 5.62, z)):
             fur.crew_seat(k)
-        with k.at(T(x + .02, 5.02, z + .72)):                                            # the stick between the knees
+        with k.at(T(x + .02, 4.97, z + .72)):                                            # the stick between the knees
             k.cyl((0, .10, -.72), (0, .10, .0), .028, STEEL, 10)
             k.tube([(-.16, .12, .10), (-.17, .12, .0), (0, .10, -.02), (.17, .12, .0), (.16, .12, .10)], .018, DARK, 8)
     for s, shows in ((-1, ("guns", "alarm")), (1, ("coast", "log"))):
-        with k.at(T(s * 3.35, 8.2, z) @ R(0, 0, -90 * s)):
+        with use(k, "SS_ResearchDesk", s * 3, 8.5, face="East" if s < 0 else "West"), k.at(T(s * 3.35, 8.5, z) @ R(0, 0, -90 * s)):
             fur.desk(k, 1.7, shows)
-        with k.at(T(s * 2.15, 8.2, z) @ R(0, 0, -90 * s + 180)):
+        with use(k, "SS_CrewSeat", s * 2, 8.5, face="West" if s < 0 else "East", inside=True), k.at(T(s * 2.15, 8.5, z) @ R(0, 0, -90 * s + 180)):
             fur.crew_seat(k)
     with k.at(T(0, 8.7, z)):
         shard(k)
     for s in (-1, 1):
         with k.at(T(s * 2.6, 10.55, z)):
-            fur.rack(k, ("ship", "waves") if s > 0 else ("log", "reactor"), 1.08, 2.0)
+            rack(k, ("ship", "waves") if s > 0 else ("log", "reactor"), 1.08, 2.0)
         for i, y in enumerate((6.2, 9.4)):
             light(k, s * 1.7, y, z + h - .06, .9, 85)
         for j, (r, m) in enumerate(((.05, STEEL), (.03, CU), (.045, DARK))):

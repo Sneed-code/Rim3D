@@ -43,8 +43,10 @@ namespace
 	struct FBreakSmokeState
 	{
 		TArray<colony::Entity> Row;
-		int32 Expected = 0;
+		int32 Expected = 0;     // with a pre-broken model or chunks of its own
+		int32 OwnChunks = 0;    // of those, the kits whose models came with their chunks: these win over a pre-broken model
 		int32 WrecksBefore = 0;
+		int32 ChunksBefore = 0;
 		int32 FxBefore = 0;
 		int32 BreaksBefore = 0;
 		int32 Frame = 0;
@@ -163,6 +165,7 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 		State->Row.Reset();
 		State->NoAsset.Reset();
 		State->Expected = 0;
+		State->OwnChunks = 0;
 		UWreckSubsystem* W = Wrecks();
 		for (int32 Slot = 0; Slot < BreakSmokePerRow; ++Slot)
 		{
@@ -172,6 +175,13 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 				break;
 			}
 			const FBreakSmokeEntry& Entry = List[Index];
+			const colony::Def* Def = Sim->defs().find("Things", TCHAR_TO_UTF8(*Entry.Def));
+			if (Def && Def->flag("building.upperFloor", false))
+			{
+				// A roof or floor piece has no hit points: it comes down with what holds it, never shot to a wreck by itself.
+				Notes.Add(FString::Printf(TEXT("breakage: %s is an upper floor, left out"), *Entry.Def));
+				continue;
+			}
 			const colony::Entity Thing = Sim->things().spawn(TCHAR_TO_UTF8(*Entry.Def), CellOf(Slot), 1, colony::Rot4::South);
 			if (Thing == colony::kNoEntity)
 			{
@@ -187,6 +197,7 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 			if (W && W->FindBreakable(Sim->defs().idOf("Things", TCHAR_TO_UTF8(*Entry.Def)), Stuff, KitScale))
 			{
 				++State->Expected;
+				State->OwnChunks += Def && Def->count("visual.chunkMeshes") > 0 ? 1 : 0;
 			}
 			else
 			{
@@ -240,6 +251,7 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 				return;
 			}
 			State->WrecksBefore = W->GetBreakWrecksMade();
+			State->ChunksBefore = W->GetChunkWrecksMade();
 			State->FxBefore = W->GetBreakFxPlayed();
 			State->BreaksBefore = W->GetBreaksSeen();
 			State->Frame = 0;
@@ -277,7 +289,8 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 				Fail(TEXT("breakage: no UWreckSubsystem"));
 				return;
 			}
-			const int32 Broke = W->GetBreakWrecksMade() - State->WrecksBefore;
+			const int32 Chunked = W->GetChunkWrecksMade() - State->ChunksBefore;
+			const int32 Broke = W->GetBreakWrecksMade() - State->WrecksBefore + Chunked;
 			const int32 Effects = W->GetBreakFxPlayed() - State->FxBefore;
 			const int32 Breaks = W->GetBreaksSeen() - State->BreaksBefore;
 			FString Names;
@@ -289,14 +302,14 @@ void USmokeTestSubsystem::BuildBreakagePhases()
 					Names += (Names.IsEmpty() ? TEXT("") : TEXT(", ")) + List[Index].Def + (List[Index].Stuff.IsEmpty() ? FString() : TEXT("/") + List[Index].Stuff);
 				}
 			}
-			Notes.Add(FString::Printf(TEXT("%s: %s: %d of %d broke as their pre-broken model (%d breaks, %d dust/spark effects)%s%s"), *Tag, *Names, Broke, State->Expected,
+			Notes.Add(FString::Printf(TEXT("%s: %s: %d of %d broke as their pre-broken model, %d of them into their own chunks (%d breaks, %d dust/spark effects)%s%s"), *Tag, *Names, Broke, State->Expected, Chunked,
 				Breaks, Effects, State->NoAsset.IsEmpty() ? TEXT("") : TEXT("; no pre-broken model: "), *FString::Join(State->NoAsset, TEXT(", "))));
 			PhaseNumbers.Add(Tag + TEXT("_broke"), Broke);
 			if (Broke < State->Expected)
 			{
 				Fail(FString::Printf(TEXT("%s: only %d of %d buildings with a pre-broken model broke as it (%s)"), *Tag, Broke, State->Expected, *Names));
 			}
-			if (State->Expected > 0 && Breaks == 0)
+			if (State->Expected > State->OwnChunks && Breaks == 0)
 			{
 				Fail(FString::Printf(TEXT("%s: the pre-broken models never came apart (%s)"), *Tag, *Names));
 			}

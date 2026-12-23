@@ -17,6 +17,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/ShipGuns.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Starship.h"
@@ -182,6 +183,45 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 	Close.Setup = [=]() { Look(FVector(33.0, -21.0, 1.7), FVector(12.0, -2.0, 6.0), 64.0f); };
 	Phases.Add(MoveTemp(Close));
 
+	// Landed: the bridge windows show the map it stands on, from the picture taken when one goes aboard.
+	FPhase Landed;
+	Landed.Name = TEXT("starship_window_ground");
+	Landed.WarmupSeconds = 5.0f;
+	Landed.MeasureSeconds = 3.0f;
+	Landed.Setup = [=, this]()
+	{
+		UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+		const FVector Origin = StarshipSmokeOrigin + FVector(0.0, 0.0, 90000.0);
+		if (!Deck || !Deck->TakeOutside())
+		{
+			Fail(TEXT("starship_window_ground: no picture was taken from the bridge"));
+			return;
+		}
+		if (!Deck->Show(TEXT("starship_deck"), Origin, 2))
+		{
+			Fail(TEXT("starship_window_ground: the inside did not load"));
+			return;
+		}
+		Deck->ShowOutside(EStarshipOutside::Ground);
+		const FVector Eye = Origin + FVector(4830.0, 2130.0, 630.0);
+		ViewFrom(Eye, FRotator(-4.0, -90.0, 0.0));
+		Camera->GetCameraComponent()->SetFieldOfView(84.0f);
+	};
+	Landed.Verify = [this]()
+	{
+		UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+		if (!Deck)
+		{
+			return;
+		}
+		if (Deck->GetOutside() != EStarshipOutside::Ground)
+		{
+			Fail(TEXT("starship_window_ground: the windows show something else"));
+		}
+		Deck->Hide();  // the ship flies next, and its inside would hang over it
+	};
+	Phases.Add(MoveTemp(Landed));
+
 	FPhase Fly;
 	Fly.Name = TEXT("starship_fly");
 	Fly.WarmupSeconds = 45.0f;
@@ -244,6 +284,40 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 	};
 	Phases.Add(MoveTemp(Fly));
 
+	// One gun, one engine and one mast: what is shot off is gone from the hull, and falls.
+	FPhase Break;
+	Break.Name = TEXT("starship_break");
+	Break.WarmupSeconds = 6.0f;
+	Break.MeasureSeconds = 3.0f;
+	Break.Setup = [=, this]()
+	{
+		const colony::ShipBattery& Battery = Edit()->starship().battery();
+		TSet<FString> Kinds;
+		for (int32 Part = 0; Part < static_cast<int32>(Battery.partCount()); ++Part)
+		{
+			const FString Kind = Battery.part(Part).gun ? FString(TEXT("gun")) : FString(UTF8_TO_TCHAR(Battery.part(Part).piece.c_str()));
+			if (!Kinds.Contains(Kind))
+			{
+				Kinds.Add(Kind);
+				colony::StarshipCommand Order;
+				Order.action = "BreakPart";
+				Order.tile = Part;
+				Bridge()->Submit(Order);
+			}
+		}
+	};
+	Break.Verify = [=, this]()
+	{
+		const FStarshipStats& S = Ship()->GetStats();
+		PhaseNumbers.Add(TEXT("partsOff"), S.PartsOff);
+		PhaseNumbers.Add(TEXT("partsLain"), S.PartsLain);
+		if (S.PartsOff < 3)
+		{
+			Fail(FString::Printf(TEXT("starship_break: %d parts are off, want a gun, an engine and a mast"), S.PartsOff));
+		}
+	};
+	Phases.Add(MoveTemp(Break));
+
 	// The rooms by themselves, up in the air over the map.
 	static const FStarshipSmokeView Rooms[] = {
 		{TEXT("hold"), {49.70, 77.00, 1.75}, {47.30, 67.00, 1.70}, 76.0f},
@@ -253,7 +327,7 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 		{TEXT("cryo"), {44.40, 46.30, 5.10}, {43.60, 38.00, 4.50}, 74.0f},
 		{TEXT("quarters"), {52.10, 45.60, 5.10}, {53.40, 40.00, 4.40}, 78.0f},
 		{TEXT("galley"), {45.40, 28.90, 5.10}, {43.40, 32.80, 4.40}, 78.0f},
-		{TEXT("medbay"), {51.50, 35.60, 5.10}, {53.60, 30.60, 4.40}, 78.0f},
+		{TEXT("medbay"), {51.45, 29.10, 5.10}, {53.70, 33.60, 4.35}, 78.0f},
 		{TEXT("bridge"), {47.00, 24.60, 6.45}, {48.90, 18.60, 5.85}, 80.0f},
 		{TEXT("mind"), {50.30, 20.60, 6.25}, {48.20, 23.40, 5.75}, 66.0f},
 		{TEXT("controls"), {48.30, 21.30, 6.30}, {48.70, 17.00, 5.85}, 84.0f},
@@ -285,6 +359,44 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 			if (S.Missing.Num() > 0)
 			{
 				Fail(FString::Printf(TEXT("starship_in_%s: %d models are missing (art step starship-art): %s"), View.Name, S.Missing.Num(), *FString::Join(S.Missing, TEXT(", "))));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
+
+	// What the bridge windows show in the air and in orbit (on the ground they show the picture taken when one goes aboard).
+	const struct
+	{
+		const TCHAR* Name;
+		EStarshipOutside What;
+	} Outsides[] = {{TEXT("clouds"), EStarshipOutside::Clouds}, {TEXT("orbit"), EStarshipOutside::Orbit}, {TEXT("nothing"), EStarshipOutside::Nothing}};
+	for (const auto& Each : Outsides)
+	{
+		FPhase Phase;
+		Phase.Name = FString::Printf(TEXT("starship_window_%s"), Each.Name);
+		Phase.WarmupSeconds = 5.0f;
+		Phase.MeasureSeconds = 3.0f;
+		const EStarshipOutside What = Each.What;
+		const FString Name = Phase.Name;
+		Phase.Setup = [=, this]()
+		{
+			UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+			const FVector Origin = StarshipSmokeOrigin + FVector(0.0, 0.0, 90000.0);
+			if (!Deck || !Deck->IsShown())
+			{
+				Fail(FString::Printf(TEXT("%s: the inside is not drawn"), *Name));
+				return;
+			}
+			Deck->ShowOutside(What);
+			const FVector Eye = Origin + FVector(4830.0, 2130.0, 630.0);
+			ViewFrom(Eye, FRotator(-4.0, -90.0, 0.0));
+			Camera->GetCameraComponent()->SetFieldOfView(84.0f);
+		};
+		Phase.Verify = [=, this]()
+		{
+			if (GetWorld()->GetSubsystem<UImperialDeckSubsystem>()->GetOutside() != What)
+			{
+				Fail(FString::Printf(TEXT("%s: the windows show something else"), *Name));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));

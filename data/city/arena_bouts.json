@@ -1,0 +1,12 @@
+{
+"about": "What the Harbour Bowl's screens show. tools/citygen/district/venue_broadcast.py makes the pictures from this: the two bodies are the ones that stand on the sand.",
+"bout": {
+  "title": "HARBOUR BOWL", "channel": "THALASSA OPEN FEED", "class": "OPEN WEIGHT / STEEL ALLOWED", "round": 2, "rounds": 5, "clock": "02:47", "stake": 4200, "crowd": 6340,
+  "fighters": [
+    {"figure": "P_fight_F47", "name": "MAREN OKO", "called": "THE TIDE", "faction": "ClanFierce", "from": "FIERCE CLAN", "won": 9, "lost": 2, "score": 18, "odds": "1.6", "life": 0.71, "blood": 0.12, "pulse": 142, "paint": true},
+    {"figure": "P_fight_M46", "name": "DAGO VANCE", "called": "NO REFUNDS", "faction": "Pirate", "from": "PIRATES", "won": 14, "lost": 7, "score": 15, "odds": "2.4", "life": 0.46, "blood": 0.31, "pulse": 167, "eye": true}
+  ],
+  "feed": ["VANCE TAKES A CUT ABOVE THE EYE", "OKO UNHURT, WALKING HIM DOWN", "BETS CLOSE AT THE BELL", "SAND LIFT 3 STUCK AGAIN"],
+  "next": ["SABLE / IRONTOOTH", "THE WARDEN / TWO HIRED MEN", "PLAY: THE FALL OF THE NORTH WALL"]
+}
+}

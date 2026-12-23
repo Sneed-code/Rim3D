@@ -44,7 +44,7 @@ namespace
 	const TCHAR* const ShuttleSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const ShuttleFlameMaterialPath = TEXT("/Game/Rim3D/Generated/Vehicles/M_JetFlame.M_JetFlame");
 	const TCHAR* const ShuttleDustMaterialPath = TEXT("/Game/Rim3D/Generated/Vehicles/M_JetDust.M_JetDust");
-	const TCHAR* const ShuttleDownwashPath = TEXT("/Game/Rim3D/Generated/Foliage/MPC_Downwash.MPC_Downwash");
+	const TCHAR* const ShuttleDownwashPath = TEXT("/Game/Rim3D/Generated/Foliage/MPC_Wind.MPC_Wind");
 
 	// The shared flame cone (radius 50 cm, 100 cm long, along +Z) and dust puff (a 50 cm sphere), scaled per instance.
 	constexpr float ShuttleConeRadiusCm = 50.0f;

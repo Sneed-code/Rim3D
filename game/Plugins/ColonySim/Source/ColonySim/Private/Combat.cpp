@@ -3297,7 +3297,7 @@ void CombatSystem::step(Rng& rng) {
                 const float amount = flying.blastRadius > 0.0f ? flying.blastDamage : flying.damage * p.damageScale * p.damageFactor;
                 ++airHits_;
                 if (airHit_) {
-                    airHit_(airId, amount, p.launcher);
+                    airHit_(AirHit{airId, amount, p.launcher, air.x, air.y, air.z, p.vx, p.vy, p.vz, flying.blastRadius > 0.0f});
                 }
                 impact(shot, p, air);
                 reg.destroy(shot);

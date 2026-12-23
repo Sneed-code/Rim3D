@@ -21,6 +21,7 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 constexpr const char* kHealthThingsKind = "Things";
+constexpr float kPulledShare = 0.9f;  // the most of a zone's life a pulled blow takes
 constexpr const char* kHealthBodiesKind = "Bodies";
 constexpr const char* kHealthBodyPartsKind = "BodyParts";
 constexpr const char* kHealthCapacitiesKind = "Capacities";
@@ -1924,6 +1925,14 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
             if (tear && health.dead) {
                 zoneLeft = 0.0f;
             }
+            if (pulledBlow_ && !health.dead) {
+                // Something inside hurts what covers it as well, so it may take only half as much.
+                const bool twice = hurtOuter && model_->innerHurtsOuter && body.parts[static_cast<size_t>(target)].inside;
+                amount = std::min(amount, zoneLeft * (twice ? kPulledShare * 0.5f : kPulledShare));
+                if (!(amount > 0.0f)) {
+                    return false;
+                }
+            }
         }
         // Healing waits 10 real seconds from the last hurt (sneed).
         health.zoneHurtAt.resize(body.zones.size(), -1);
@@ -2489,6 +2498,23 @@ void HealthSystem::destroyPart(Entity pawn, Health& health, int part, float amou
     health.dirty = true;
     // `message` the part's def ("Head", "Leg"), so the sound can tell a head from a limb (docs/design/sound.md).
     emit(EventType::PawnPartLost, pawn, model_->missingHediff, part, amount, body.parts[static_cast<size_t>(part)].def.c_str());
+}
+
+bool HealthSystem::patchUp(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (healthKindOf(*model_, reg, pawn) == nullptr) {
+        return false;
+    }
+    Health& health = reg.get<Health>(pawn);
+    if (health.dead) {
+        return false;
+    }
+    std::erase_if(health.injuries, [&](const Injury& injury) { return !model_->hediffs[injury.hediff.value].permanent; });
+    health.bloodLoss = 0.0f;
+    health.zoneHurtAt.clear();
+    health.zoneOverkill.clear();
+    recompute(pawn, health, true);
+    return true;
 }
 
 int HealthSystem::tendAll(Entity pawn, float quality) {

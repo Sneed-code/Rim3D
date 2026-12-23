@@ -37,7 +37,7 @@ D.ROOMS = [(n, r, q, d, [], []) for n, r, q, d in (
 VIEWS = {  # eye, target (ship's frame, z from the hold's floor), lens angle
     "hold": ((-1.2, 63.0, 1.75), (1.2, 53.0, 1.7), 76), "reactor": ((3.0, 50.5, 1.75), (-1.4, 43.2, 2.0), 82), "stairs": ((.5, 39.6, 1.7), (-.1, 34.4, 2.9), 70),
     "passage": ((.7, 32.4, 5.1), (-.4, 20, 4.7), 72), "cryo": ((4.1, 32.3, 5.1), (4.9, 24.0, 4.5), 74), "quarters": ((-3.6, 31.6, 5.1), (-4.9, 26.0, 4.4), 78),
-    "galley": ((3.1, 14.9, 5.1), (5.1, 18.8, 4.4), 78), "medbay": ((-3.0, 21.6, 5.1), (-5.1, 16.6, 4.4), 78), "bridge": ((1.5, 10.6, 6.45), (-.4, 4.6, 5.85), 80),
+    "galley": ((3.1, 14.9, 5.1), (5.1, 18.8, 4.4), 78), "medbay": ((-2.95, 15.1, 5.1), (-5.2, 19.6, 4.35), 78), "bridge": ((1.5, 10.6, 6.45), (-.4, 4.6, 5.85), 80),
     "mind": ((-1.8, 6.6, 6.25), (.3, 9.4, 5.75), 66), "controls": ((.2, 7.3, 6.3), (-.2, 3.0, 5.85), 84)}
 
 zs = np.vectorize(rooms.floor_z)
@@ -67,7 +67,8 @@ class Flat:
         v = np.array([(m @ p)[:] for p in k.v])
         v[:, 2] -= zs(v[:, 1])
         v[:, :2] += SHIFT
-        self.v, self.f = [Vector(p) for p in v], k.f
+        own = [u["own"] for u in rooms.USED if u["own"] and u["kit"] == k.name]          # beds and seats have a shape of their own
+        self.v, self.f = [Vector(p) for p in v], [f for f in k.f if not any(a <= f[0] < b for a, b in own)]
 
 
 SHIFT = 20.0                                                                            # the measuring grid starts at 0 and has no room for negative x
@@ -97,6 +98,7 @@ D.place, D.places, D.floors, D.heights, D.boxes, D.passage_walls, D.DOORS = plac
 
 def pieces():
     out = {}
+    rooms.USED.clear()
     for n, f in rooms.ROOMS.items():
         roomkit.LAMPS.clear()
         k = f()
@@ -114,6 +116,10 @@ def plan(got):
     # the two doors on the middle line are one cell wide: the cells beside it are mostly frame
     d["doors"] = [q for q in d["doors"] if q["along"] == "y" or q["cell"][0] == int(D.OX)]
     d["door"] = dict(sill="SS_InDoorSill", leaf="SS_InDoorLeaf")
+    # what one uses like the same thing in a base: its lowest cell, and the way it faces on the map
+    d["furniture"] = [{"def": u["name"], "cell": [round(D.OX - u["at"][0] - u["size"][0] / 2), round(u["at"][1] + D.OY - u["size"][1] / 2)], "face": u["face"]} for u in rooms.USED]
+    for u, q in zip(rooms.USED, d["furniture"]):
+        assert abs(D.OX - u["at"][0] - u["size"][0] / 2 - q["cell"][0]) < .01 and abs(u["at"][1] + D.OY - u["size"][1] / 2 - q["cell"][1]) < .01, u
     # rows of cells along the ship: from y to y (map), the deck's height at the first and the last
     d["heights"] = [[1 + D.OY, 11 + D.OY, rooms.BRIDGE, rooms.BRIDGE], [11 + D.OY, 13 + D.OY, rooms.BRIDGE, rooms.CREW], [13 + D.OY, 33 + D.OY, rooms.CREW, rooms.CREW],
                     [33 + D.OY, 38 + D.OY, rooms.CREW, 0.0]]

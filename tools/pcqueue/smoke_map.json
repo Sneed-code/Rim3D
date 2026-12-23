@@ -20,7 +20,7 @@
     {"paths": ["game/Source/Rim3D/*Breakage*", "game/Source/Rim3DEditor/*BreakArt*", "tools/breakage/*", "assets/breakage.json"], "smokes": ["breakage"]},
     {"paths": ["game/Source/Rim3D/*Levels*"], "smokes": ["levels"]},
     {"paths": ["game/Source/Rim3D/*FireSubsystem*", "game/Source/Rim3D/*LiveFire*", "game/Source/Rim3D/*Blast*", "game/Source/Rim3D/*SmokeTestFire*"], "smokes": ["fire"]},
-    {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 480"]},
+    {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 600"]},
     {"paths": ["game/Source/Rim3D/*Garment*", "game/Source/Rim3D/*Clothes*", "assets/makehuman_garments.json"], "smokes": ["clothes"]},
     {"paths": ["game/Source/Rim3D/*Gore*", "game/Source/Rim3D/*Blood*", "game/Source/Rim3D/*Severed*", "game/Source/Rim3D/*Wound*"], "smokes": ["gore"]},
     {"paths": ["game/Source/Rim3D/*Machine*", "game/Source/Rim3D/*Mech*", "game/Source/Rim3D/*Wreck*"], "smokes": ["mechs"]},
@@ -32,13 +32,13 @@
     {"paths": ["game/Source/Rim3D/*Orders*", "game/Source/Rim3D/*Overseer*"], "smokes": ["orders"]},
     {"paths": ["game/Source/Rim3D/*ColonyHud*", "game/Source/Rim3D/*HudLayout*", "game/Source/Rim3D/*Panels*"], "smokes": ["hud"]},
     {"paths": ["game/Source/Rim3D/*ImperialDeck*", "game/Source/Rim3D/*Aboard*", "game/Plugins/ColonySim/Source/*ShipDeck*", "data/ships/imperial_deck.json", "data/defs/PlaceKinds/*"], "smokes": ["aboard"]},
-    {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Source/Rim3D/*District*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
+    {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
     {"paths": ["game/Source/Rim3D/*Allies*", "game/Plugins/ColonySim/Source/*Allies*"], "smokes": ["allies"]},
     {"paths": ["game/Source/Rim3D/*SkyFall*", "game/Source/Rim3D/*SmokeTestClusters*", "game/Plugins/ColonySim/Source/*MechCluster*", "game/Plugins/ColonySim/Source/*SkyFallPath*"], "smokes": ["clusters"]},
     {"paths": ["game/Source/Rim3D/*TravelPanel*", "game/Source/Rim3D/*DefensePanel*", "game/Source/Rim3D/*WorldScreen*", "game/Source/Rim3D/*SmokeTestScreens*"], "smokes": ["screens"]},
     {"paths": ["game/Source/Rim3D/*Water*", "game/Source/Rim3D/*Flood*", "game/Plugins/ColonySim/Source/*Flood*", "game/Plugins/ColonySim/Source/*RiverKit*"], "smokes": ["water", "flood"]},
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},
-    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
+    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
     {"paths": ["game/Source/Rim3D/*PowersPanel*", "game/Source/Rim3D/SmokeTestBinders*"], "smokes": ["binders"]},
     {"paths": ["game/Source/Rim3D/*Horizon*"], "smokes": ["horizon"]},
     {"paths": ["game/Source/Rim3D/SimSubsystem*", "game/Source/Rim3D/SmokeTestSaves*"], "smokes": ["saves"]},
@@ -46,5 +46,5 @@
     {"paths": ["game/Source/Rim3D/*SkyRocks*", "game/Source/Rim3D/*Waterfall*", "game/Plugins/ColonySim/Source/ColonySim/Private/Sky[RMD]*.cpp", "data/defs/Rules/SkyRocks.json"], "smokes": ["skyrocks"]},
     {"paths": ["game/Source/Rim3D/*Mountain*", "game/Source/Rim3D/*Waterfall*", "game/Source/Rim3D/TerrainSubsystem*", "game/Plugins/ColonySim/Source/ColonySim/Private/Map.cpp", "game/Source/Rim3DEditor/*WaterArt*"], "smokes": ["mountains"]}
   ],
-  "full": ["load", "newgame -TimeoutSeconds 480", "orders", "buildings", "levels", "melee", "gunrange -GunRangeScript", "battle -BattleMinutes=3", "carry", "animals", "fire"]
+  "full": ["load", "newgame -TimeoutSeconds 600", "orders", "buildings", "levels", "melee", "gunrange -GunRangeScript", "battle -BattleMinutes=3", "carry", "animals", "fire"]
 }

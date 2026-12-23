@@ -8,6 +8,7 @@
 #include "ColonySim/Genes.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Arena.h"
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/Aircraft.h"
@@ -834,6 +835,7 @@ struct SaveData {
     SaveWeather weather;
     TradeState trade;                  // section "trade" (C23)
     std::string towns;                 // section "towns": the town brain's save text, only with towns (town-ai.md)
+    ArenaState arena;                  // section "arena"
     bool hasNarrator = false;          // section "narrator" (T1); older saves keep the narrator off
     NarratorState narrator;
     bool hasDisasters = false;         // section "disasters" (T3); older saves have none on
@@ -3747,6 +3749,9 @@ void saveStarship(Ar& ar, StarshipState& s) {
     ar.value("escaped", s.escaped);
     ar.value("jumpedAt", s.jumpedAt);
     saveShipGuns(ar, s.guns);
+    ar.list("parts", s.parts, [&](double& health) { ar.value(nullptr, health); });
+    ar.value("refit", s.refit);
+    ar.require(std::isfinite(s.refit) && s.refit >= 0.0f, "the save file has a bad starship refit");
 }
 
 template <typename Ar>
@@ -5298,7 +5303,7 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "visitor", e, &SaveEntity::visitor, [&](Visitor& v) {
             ar.value("visit", v.visit);
             ar.value("role", v.role);
-            ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Slave), "the save file has a bad visitor role");
+            ar.require(static_cast<int>(v.role) <= static_cast<int>(VisitorRole::Arena), "the save file has a bad visitor role");
         });
     });
     if (Ar::kReading || !d.towns.empty()) {
@@ -5401,6 +5406,28 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("at", g.at);
             });
         }
+    });
+    ar.section("arena", 1, [&] {  // the city's pit (docs/design/arena.md)
+        ArenaState& a = d.arena;
+        ar.value("visit", a.visit);
+        ar.list("stable", a.stable, [&](ArenaFighter& f) {
+            ar.value("pawn", f.pawn);
+            ar.value("kind", f.kind);
+            ar.value("won", f.won);
+            ar.value("lost", f.lost);
+        });
+        ar.value("bout", a.bout);
+        ar.value("red", a.red);
+        ar.value("blue", a.blue);
+        ar.value("phase", a.phase);
+        ar.require(a.phase <= ArenaPhase::Result, "the save file has a bad arena phase");
+        ar.value("phaseAt", a.phaseAt);
+        ar.value("round", a.round);
+        ar.value("points0", a.points[0]);
+        ar.value("points1", a.points[1]);
+        ar.value("winner", a.winner);
+        ar.text("how", a.how);
+        ar.list("lines", a.lines, [&](std::string& line) { ar.text(nullptr, line); });
     });
     ar.section("clock", 1, [&] {  // the step clock and the day length (docs/design/day-length.md)
         ar.value("steps", d.steps);
@@ -8028,7 +8055,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
         d.designations.cells.push_back(static_cast<uint32_t>(cell));
         d.designations.kinds.push_back(static_cast<uint8_t>(kind));
     }
-    d.research = sim.research_->state();
+    d.research = sim.research_->ownState();
     d.ship = sim.ship_->state();
     d.starship = sim.starship_->saved();
     d.caravans = sim.caravans_->caravans();
@@ -8165,6 +8192,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.spoilageState = sim.spoilage_->state();
     d.craftingState = sim.crafting_->state();
     d.trade = sim.trade_->state();
+    d.arena = sim.arena_->state();
     for (const OtherMap& m : sim.otherMaps_) {
         d.maps.push_back(SaveOtherMap{m.tile, m.madeAt, saveSim(*m.sim)});
     }
@@ -8533,6 +8561,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.allies_->restore(std::move(d.allies), error)) {
         return false;
     }
+    if (!sim.arena_->restore(std::move(d.arena), error)) {
+        return false;
+    }
     // A quest keeps the ids of people who are gone (a butchered or burned body) as the running game does; dropping them here made a
     // loaded game hash differently from the one it was saved from. The quest checks each one is alive before using it.
     sim.quests_->state() = std::move(d.quests);
@@ -8559,6 +8590,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->shareStarshipDeck(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});

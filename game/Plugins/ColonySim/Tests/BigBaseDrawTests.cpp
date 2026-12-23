@@ -261,6 +261,7 @@ TEST_CASE("big bases: lamps keep their lights, fade in and out, and never use mo
         const float camera = static_cast<float>(frame) * 0.15f;
         budget.update(wantsAt(camera), 8, 2, 0.016f);
         int shadows = 0;
+        int kept = 0;
         std::set<uint64_t> keys;
         for (std::size_t i = 0; i < budget.slots().size(); ++i) {
             const draw::LightSlot& s = budget.slots()[i];
@@ -270,6 +271,7 @@ TEST_CASE("big bases: lamps keep their lights, fade in and out, and never use mo
             }
             CHECK(keys.insert(s.key).second);
             shadows += s.shadows ? 1 : 0;
+            kept += s.leaving ? 0 : 1;
             if (last[i].want >= 0 && last[i].key == s.key) {
                 CHECK(std::fabs(s.shown - last[i].shown) < 0.06f);
             } else {
@@ -277,6 +279,7 @@ TEST_CASE("big bases: lamps keep their lights, fade in and out, and never use mo
                 CHECK(last[i].shown < 0.06f);
             }
         }
+        CHECK(kept == 8);  // the rest are only fading out
         CHECK(shadows <= 6);  // 2, and those of lamps still fading out
         // The lamp the camera is over always shines.
         const uint64_t nearest = static_cast<uint64_t>(std::lround(camera / 4.0f)) + 1;

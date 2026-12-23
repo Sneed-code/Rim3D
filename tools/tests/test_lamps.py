@@ -6,7 +6,10 @@ import sys
 import tempfile
 import unittest
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # GitHub's plain Python, as in the other model tests
+    raise unittest.SkipTest("needs numpy")
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "lamps"))
@@ -142,6 +145,26 @@ class Lamps(unittest.TestCase):
             _, _, found, n = self.run_on((v, t))
             self.assertEqual((n, found[0]["shape"]), (1, "ball"))
             self.assertLess(found[0]["mount"][2], -0.99)
+
+    def test_lamps_built_elsewhere(self):
+        ball = fit.globe(np.array((0.3, 0.2, 0.3)), np.eye(3), np.full(3, 0.05))[::2]
+        for slot in ("VN_BULB", "VN_MIRROR", "VN_LENS"):  # the stadium's own lamps stay as they are
+            self.assertEqual(self.run_on(ball, name=slot)[3], 0)
+
+    def test_a_modelled_lamp_gets_the_kits_glass(self):
+        src = model(os.path.join(self.dir.name, "Ship.glb"), fit.globe(np.array((0.0, 0, 0.03)), np.eye(3), np.full(3, 0.02))[::2], name="IS_Lit", glowing=False)
+        g = glb.Glb(src)
+        p, t = cylinder((0, 0, 0.1), (0, 0, 1), 0.1, 0.004)
+        g.json["materials"].append({"name": "IS_GlassClear"})
+        g.json["meshes"][0]["primitives"].append({"attributes": {"POSITION": g.add(p.astype(np.float32))}, "indices": g.add(t.reshape(-1).astype(np.uint16), 34963), "material": 2})
+        g.write(src)
+        out = src + ".out.glb"
+        self.assertEqual(fit.fit(src, out, "Ship"), 1)
+        (v, normals, uv), metal, h = self.lens(out)
+        self.assertEqual(self.kinds(uv), {fit.KINDS["headlight"]})
+        self.assertTrue((normals[:, 2] > 0.99).all())
+        self.assertEqual(len(metal[0]), 0, "the model's own ring holds it")
+        self.assertEqual(sorted(p["material"] for p in h.json["meshes"][0]["primitives"]), [0, 3], "bulb and old glass are gone")
 
     def test_vehicles(self):
         for z, colour, want in ((0.05, (1, 0.8, 0.5), "headlight"), (0.05, (1, 0.04, 0.0), "tail"), (0.05, (1, 0.2, 0.0), "cells")):
