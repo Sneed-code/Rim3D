@@ -6,7 +6,7 @@ Second round (same day): searer, gazer, furnace, matriarch, spiker and regent wi
 binders call the three commanders; every war machine uses its own moves (slam, throw, ram, sweep, kick, parry, dodge...);
 cluster machines whitish and more detailed; a new landing dust. `docs/design/mech-moves.md`.
 Third round (same day, sneed's marks on the furnace): no bare simple shapes left on the six mechs and the 15 cluster machines,
-real grain, and wear as its own light layer. Only the model files and their scripts changed, no game code.
+real grain, and wear as its own light layer. All 21 models pass g39irc's `check_surfaces.py` with nothing plain. Only the model files and their scripts changed, no game code.
 `docs/design/mech-clusters.md`, "Shapes and surfaces".
 
 - Old bug fixed on the way: a turret in an enemy place belonged to nobody and never shot. Now it does, so places are more dangerous.
