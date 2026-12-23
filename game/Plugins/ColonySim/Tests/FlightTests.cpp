@@ -656,6 +656,10 @@ TEST_CASE("flight: she flies up to a floating rock, goes round its side, lands o
     }
     CHECK_FALSE(inside);
     FLIGHT_REQUIRE(down);
+    SaveLoadResult back = loadSim(saveSim(*sim), flightTestDefs());  // ...and a game saved while she is up there loads
+    INFO(back.error);
+    FLIGHT_REQUIRE(back.sim != nullptr);
+    CHECK(back.sim->stateHash() == sim->stateHash());
     CHECK(reg.get<Position>(h).level == Map::kSkyLevel);
     CHECK(std::fabs(sim->map().heightAt(reg.get<Position>(h).x, reg.get<Position>(h).y, Map::kSkyLevel) - nest.z) < 6.0f);
     sim->stepMany(60);
@@ -710,6 +714,11 @@ TEST_CASE("nests: every place the floating rocks offer has one, on its top") {
         CHECK(nest.cell.level == Map::kSkyLevel);
         CHECK(std::fabs(nest.z - places[i].z) < 3.0f);
     }
+    SaveLoadResult back = loadSim(saveSim(*sim), flightTestDefs());  // a nest on the floating level comes back from a save
+    INFO(back.error);
+    FLIGHT_REQUIRE(back.sim != nullptr);
+    CHECK(back.sim->nests().nests().size() == places.size());
+    CHECK(back.sim->stateHash() == sim->stateHash());
 }
 
 // ---- The pose ------------------------------------------------------------------------------------------------------

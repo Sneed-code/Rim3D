@@ -642,7 +642,7 @@ int Rooms::paintRoofArea(CellRect rect, RoofMark mark) {
 bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks) {
     const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
     for (size_t i = 0; i < marks.size(); ++i) {
-        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kLevels) || marks[i].second == RoofMark::None ||
+        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kSkyLevel + 1) || marks[i].second == RoofMark::None ||
             (i > 0 && marks[i - 1].first >= marks[i].first)) {
             return false;
         }

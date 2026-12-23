@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -369,6 +370,13 @@ TEST_CASE("sky rocks: rare ore on the tops, marked, mined from the rock and kept
     const int before = sim->mineables().hitPoints(ore);
     bool mined = false;
     for (int i = 0; i < 6000 && !mined; ++i) {
+        std::vector<Entity> flock;  // nobody mines with the ones who nest up here about: they are gone in this test
+        for (const Nest& nest : sim->nests().nests()) {
+            flock.insert(flock.end(), nest.out.begin(), nest.out.end());
+        }
+        for (const Entity e : flock) {
+            sim->things().destroy(e);
+        }
         sim->step();
         mined = !sim->mineables().has(ore) || sim->mineables().hitPoints(ore) < before;
     }

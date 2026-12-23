@@ -5740,7 +5740,7 @@ void saveSections(Ar& ar, SaveData& d) {
                            std::isfinite(f.lift) && std::isfinite(f.vx) && std::isfinite(f.vy) && std::isfinite(f.vz) &&
                            std::isfinite(f.yaw) && std::isfinite(f.bank) && std::isfinite(f.stamina) && std::isfinite(f.goalX) &&
                            std::isfinite(f.goalY) && std::isfinite(f.goalZ) && std::isfinite(f.speed) && std::isfinite(f.circle) &&
-                           f.goalLevel >= 0 && f.goalLevel < Map::kLevels && (f.way == 1 || f.way == -1),
+                           f.goalLevel >= 0 && f.goalLevel <= Map::kSkyLevel && (f.way == 1 || f.way == -1),
                        "the save file has a bad flyer");
         });
     });
@@ -5758,7 +5758,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("nearAt", n.nearAt);
             ar.value("growAt", n.growAt);
             ar.value("known", n.known);
-            ar.require(n.home >= 0 && n.home < 1000 && n.cell.level >= 0 && n.cell.level < Map::kLevels && std::isfinite(n.z) && std::isfinite(n.radius), "the save file has a bad nest");
+            ar.require(n.home >= 0 && n.home < 1000 && n.cell.level >= 0 && n.cell.level <= Map::kSkyLevel && std::isfinite(n.z) && std::isfinite(n.radius), "the save file has a bad nest");
         });
     });
     ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)

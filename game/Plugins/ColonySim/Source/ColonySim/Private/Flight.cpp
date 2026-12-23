@@ -163,7 +163,7 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
     const auto collect = [&](const char* kind, const auto& keep) {
         for (const DefId id : defs.idsOfKind(kind)) {
             const Def& def = defs.get(id);
-            if (!def.has("flight")) {
+            if (!def.has("flight.glideSpeed")) {  // a hovering machine has only a height, and moves on the ground's paths
                 continue;
             }
             FlightSpec s;
