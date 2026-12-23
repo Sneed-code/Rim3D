@@ -1009,14 +1009,14 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     }
     // An arm that was led round somebody closes on them again: turned at the elbow towards where the hand was, until it
     // touches, so that a hug ends with the hand on a back and not in the air beyond it.
-    for (size_t l = 0; l < limbs.size() && !others.empty() && !(tuning.gripped > 0.0); ++l) {
+    const bool company = std::any_of(others.begin(), others.end(), [](const Other& o) { return o.count > 0; });
+    for (size_t l = 0; l < limbs.size() && company && !(tuning.gripped > 0.0); ++l) {
         const size_t end = static_cast<size_t>(first[l + 1]) - 1;
         if (!turnsEnd(l) || end < static_cast<size_t>(first[l]) + 2 || length(sub(now[end], at[end])) < 0.04 * tuning.unit) {
             continue;
         }
         carryAll();
-        look(false);
-        const double least = std::max(worstOf[l].depth, 0.0) + 1e-3 * tuning.unit;
+        const double least = look(false) + 1e-3 * tuning.unit;  // (of every limb: the other arm may be the one in its way)
         const V3 hung = now[end];
         const V3 from = normal(sub(hung, now[end - 1]));
         const V3 to = normal(sub(at[end], now[end - 1]));
@@ -1028,8 +1028,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         for (double by = 0.5; by > 0.05; by *= 0.5) {
             now[end] = turned(part + by);
             carryAll();
-            look(false);
-            part += worstOf[l].depth <= least ? by : 0.0;
+            part += look(false) <= least ? by : 0.0;
         }
         now[end] = part > 0.0 ? turned(part) : hung;
     }
@@ -1103,7 +1102,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     // A free hand that lies on somebody lies flat: turned at the wrist until its fingers run along what they touch, instead
     // of standing out from a back or digging into it.
     bool laid = false;
-    for (size_t l = 0; l < limbs.size() && !others.empty() && !(tuning.gripped > 0.0); ++l) {
+    for (size_t l = 0; l < limbs.size() && company && !(tuning.gripped > 0.0); ++l) {
         if (!turnsEnd(l)) {
             continue;
         }
