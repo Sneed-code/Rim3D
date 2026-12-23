@@ -55,11 +55,11 @@ class SoundsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             codex, out = Path(tmp) / "codex", Path(tmp) / "out"
             job = codex / "_backlog" / "Guns_Sounds_A"
-            (job / "AG_Shot_Revolver").mkdir(parents=True)
+            (job / "Shot_Revolver").mkdir(parents=True)
             (job / "scripts").mkdir()
             (job / "DONE.txt").write_text("x")
             for i in (1, 2):
-                (job / "AG_Shot_Revolver" / f"Shot_Revolver_0{i}.wav").write_bytes(b"RIFF%d" % i)
+                (job / "Shot_Revolver" / f"Shot_Revolver_0{i}.wav").write_bytes(b"RIFF%d" % i)
             old_out, old_argv = sounds.OUT, sys.argv
             sounds.OUT = out
             sys.argv = ["x", str(codex)]
