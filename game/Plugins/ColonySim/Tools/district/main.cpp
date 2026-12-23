@@ -135,6 +135,10 @@ int main(int argc, char** argv) {
         j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
     }
     j["closedRoutes"] = o.closedRoutes;
+    if (o.slaveMarket.built) {
+        const Lot& y = o.slaveMarket.lot;
+        j["slaveMarket"] = {{"x", y.x}, {"y", y.y}, {"yaw", y.yaw}, {"w", y.w}, {"d", y.d}, {"street", y.street}};
+    }
     for (const Commons& c : o.commons) {
         j["commons"].push_back({{"id", c.id}, {"x", c.x}, {"y", c.y}, {"yaw", c.yaw}, {"inner", c.inner}, {"ringway", c.ringway},
                                 {"hallAhead", c.hallAhead}, {"hallAside", c.hallAside}});

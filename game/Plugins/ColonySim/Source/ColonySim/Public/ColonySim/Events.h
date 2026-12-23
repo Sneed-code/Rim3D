@@ -223,6 +223,8 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    PersonTraded,    // `thing` was bought by the colony or sold by it (`message` "bought" or "sold") for `amount` silver; `squad` the visit
+                     // (docs/design/slave-market.md); none for `thing` when it was sold away from home
 };
 
 // What stopped a projectile (ProjectileHit).

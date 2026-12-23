@@ -64,6 +64,8 @@ inline int pick(Rng& rng, int n) { return static_cast<int>(rng.below(static_cast
 void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
+// Everything of the slave market on its plot; its houses join the lots.
+void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed);
 void dressCommons(const Commons& ground, const Input& in, Output& out, std::uint64_t seed);
 void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
 void marketStall(Emit& e, double width, double depth, int index, Rng& rng);

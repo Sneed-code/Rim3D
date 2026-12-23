@@ -9,6 +9,8 @@ import random
 
 import bpy
 
+import detail
+
 
 class Mesh:
     def __init__(self):
@@ -56,6 +58,7 @@ class Mesh:
 
     def tube(self, pts, r, mat, n=8, col=(1, 1, 1)):
         """Round bar through a list of points; r may be a list."""
+        n = n if not detail.LOD else max(3, n >> detail.LOD)
         b = len(self.v)
         k = self.mat(mat)
         for i, p in enumerate(pts):
@@ -95,6 +98,16 @@ class Mesh:
         self.grid(lambda u, v: (x + rx * math.cos(2 * math.pi * u) * math.sin(math.pi * v),
                                 y + ry * math.sin(2 * math.pi * u) * math.sin(math.pi * v), z - rz * math.cos(math.pi * v)), n, m, mat, col)
 
+    def add(self, part, at=lambda x, y, z: (x, y, z)):
+        """Another mesh put into this one, each point through at()."""
+        base = len(self.v)
+        self.v += [at(*p) for p in part.v]
+        self.f += [tuple(i + base for i in f) for f in part.f]
+        self.m += [self.mat(part.mats[k]) for k in part.m]
+        self.c += part.c
+        self.uv += part.uv
+        self.smooth += part.smooth
+
     def build(self, name):
         me = bpy.data.meshes.new(name)
         me.from_pydata(self.v, [], self.f)
@@ -106,8 +119,10 @@ class Mesh:
         uv = me.uv_layers.new(name="UVMap")
         co, cu = [], []
         for f, c, u in zip(self.f, self.c, self.uv):
+            each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
-                co += (c[0], c[1], c[2], 1.0)
+                q = c[i] if each else c
+                co += (q[0], q[1], q[2], 1.0)
                 cu += u[i] if i < len(u) else (0, 0)
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
@@ -129,29 +144,32 @@ def opening(m, x0, x1, z0, z1, X0, X1, Z0, Z1, y, t, mat):
             m.box(a, b, y, y + t, c, d, mat)
 
 
-def window(m, x0, x1, z0, z1, y, panes=3, frame="FRAME", glass="LITWIN", bars=True):
-    f = .045
-    for a, b, c, d in ((x0, x1, z0, z0 + f), (x0, x1, z1 - f, z1), (x0, x0 + f, z0, z1), (x1 - f, x1, z0, z1)):
-        m.box(a, b, y - .02, y + .05, c, d, frame)
-    for i in range(1, panes):
-        x = x0 + (x1 - x0) * i / panes
-        m.box(x - .02, x + .02, y - .015, y + .04, z0, z1, frame)
-    if bars:
-        z = z0 + (z1 - z0) * .72
-        m.box(x0, x1, y - .012, y + .035, z - .015, z + .015, frame)
-    m.face([(x0, y + .03, z0), (x1, y + .03, z0), (x1, y + .03, z1), (x0, y + .03, z1)], glass,
-           uv=[(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
+def soft_opening(m, x0, x1, z0, z1, X0, X1, Z0, Z1, y, t, mat, rise=0.0, r=.05):
+    """opening() with soft upper corners or an arched head."""
+    opening(m, x0, x1, z0, z1, X0, X1, Z0, Z1, y, t, mat)
+    detail.head_fill(m, x0, x1, z1, rise, r, y, t, mat)
 
 
 def door(m, x0, x1, z0, z1, y, mat="PAINTWOOD", lit=True):
-    m.box(x0, x0 + .05, y - .02, y + .05, z0, z1, "FRAME")
-    m.box(x1 - .05, x1, y - .02, y + .05, z0, z1, "FRAME")
-    if lit:
-        m.face([(x0, y + .04, z0), (x1, y + .04, z0), (x1, y + .04, z1), (x0, y + .04, z1)], "LITWIN",
-               uv=[(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
-        m.box(x0 - .02, x0 + .02, y - (x1 - x0) * .8, y, z0, z1 - .02, mat)  # leaf standing open
-    else:
+    """Door frame with a moulded edge; lit ones stand open on the room, the panelled leaf swung out."""
+    pts = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+    detail.sweep(m, pts, detail.FRAME[detail.LOD], y, "FRAME")
+    if not lit:
         m.box(x0, x1, y, y + .04, z0, z1, mat)
+        return
+    detail.pane(m, detail.inset(pts, .04), y + .04, "LITWIN", (x0 + x1) / 2 + .3)
+    w = (x1 - x0) * .8
+    m.box(x0 - .02, x0 + .02, y - w, y, z0 + .01, z1 - .02, mat)
+    if detail.LOD < 2:
+        for s in (-1, 1):  # panels and a handle on both sides of the leaf
+            for a, b in ((.14, .92), (1.06, z1 - z0 - .16)):
+                q = [(y - w + .09, z0 + a), (y - .09, z0 + a), (y - .09, z0 + b), (y - w + .09, z0 + b)]
+                for d, o in ((.0, .008), (.035, .001)):
+                    q = [(p[0] + (d if i in (0, 3) else -d), p[1] + (d if i < 2 else -d)) for i, p in enumerate(q)]
+                    f = [(x0 + s * (.02 + o), *p) for p in q]
+                    m.face(f if s > 0 else f[::-1], mat)
+            if detail.LOD == 0:
+                m.tube([(x0 + s * .02, y - w + .06, z0 + 1.0), (x0 + s * .06, y - w + .06, z0 + 1.0), (x0 + s * .062, y - w + .16, z0 + .995)], .009, "STEEL", 6)
 
 
 def sheet(m, x0, x1, z0, z1, y, mat, pitch=.09, depth=.022, lean=0.0):
@@ -168,14 +186,16 @@ def loggia(kind):
     m.box(1.42, 1.5, .05, d, 0, 2.78, "FINISH")
     if kind == "A":
         opening(m, -1.05, -.15, 0, 2.15, -1.42, .05, 0, 2.78, d - .1, .1, "FINISH")
-        opening(m, .25, 1.2, .85, 2.15, .05, 1.42, 0, 2.78, d - .1, .1, "FINISH")
+        soft_opening(m, .25, 1.2, .85, 2.15, .05, 1.42, 0, 2.78, d - .1, .1, "FINISH")
         door(m, -1.05, -.15, 0, 2.15, d - .06)
-        window(m, .25, 1.2, .85, 2.15, d - .05, 2)
+        detail.window(m, .25, 1.2, .85, 2.15, d - .05, 2, shift=-.1)
+        detail.sill(m, .2, 1.25, .86, d - .1, .06)
     else:
-        opening(m, -1.0, 1.0, 0, 2.3, -1.42, 1.42, 0, 2.78, d - .1, .1, "FINISH")
-        window(m, -1.0, 1.0, 0.02, 2.3, d - .05, 4)
-    m.tube([(.3, .8, 2.76), (.3, .8, 2.45)], .006, "CABLE", 5)
-    m.ball(.3, .8, 2.38, .05, .05, .065, "GLOW", 10, 8)
+        soft_opening(m, -1.0, 1.0, 0, 2.3, -1.42, 1.42, 0, 2.78, d - .1, .1, "FINISH", .22)
+        detail.window(m, -1.0, 1.0, 0.02, 2.3, d - .05, 4, .22, .02, transom=.8)
+    m.tube([(.3, .8, 2.76), (.3, .8, 2.5)], .006, "CABLE", 5)
+    detail.shade(m, .3, .8, 2.44, .15, .075)
+    detail.bulb(m, .3, .8, 2.46, .036, .1, 12)
     m.box(-1.3, -.95, .9, 1.25, 0, .8, "GOODS", (.32, .22, .14))
     m.box(.9, 1.3, .7, 1.1, 0, .45, "GOODS", (.2, .26, .3))
     m.box(.95, 1.25, .75, 1.05, .45, .8, "GOODS", (.45, .4, .3))
@@ -185,20 +205,27 @@ def loggia(kind):
 def door_wall():
     m = Mesh()
     opening(m, -1.1, -.2, 0, 2.2, -1.5, .1, 0, 2.8, 0, .2, "FINISH")
-    opening(m, .3, 1.2, .9, 2.2, .1, 1.5, 0, 2.8, 0, .2, "FINISH")
+    soft_opening(m, .3, 1.2, .9, 2.2, .1, 1.5, 0, 2.8, 0, .2, "FINISH")
     door(m, -1.1, -.2, 0, 2.2, .1)
-    window(m, .3, 1.2, .9, 2.2, .09, 2)
-    m.box(.25, 1.25, -.07, .02, .84, .9, "CONC")
-    m.box(.02, .12, -.12, 0, 2.3, 2.42, "FRAME")
-    m.ball(.07, -.12, 2.24, .05, .05, .06, "GLOW", 10, 8)
+    detail.window(m, .3, 1.2, .9, 2.2, .1, 2, shift=0)
+    detail.sill(m, .22, 1.28, .905, 0, .1, brackets=2)
+    detail.sill(m, -1.2, -.1, 2.32, 0, .16)  # drip stone over the door
+    # Bulkhead lamp: a cast back plate, domed glass, a wire guard.
+    detail.turned(m, .07, 0, 2.28, [(.1, 0), (.1, .02), (.085, .034), (.07, .036)], "IRON", 18, "y")
+    detail.turned(m, .07, -.03, 2.28, [(.07, 0), (.068, .03), (.05, .062), (.022, .078), (0, .08)], "BULBGLASS", 16, "y")
+    for k in range(3 if detail.LOD == 0 else 0):
+        a = math.pi * k / 3 + .5
+        c, sn = math.cos(a), math.sin(a)
+        m.tube([(.07 + .085 * c, -.03, 2.28 + .085 * sn), (.07 + .075 * c, -.085, 2.28 + .075 * sn), (.07, -.122, 2.28), (.07 - .075 * c, -.085, 2.28 - .075 * sn), (.07 - .085 * c, -.03, 2.28 - .085 * sn)], .005, "IRON", 5)
     return m
 
 
 def window_a():
     m = Mesh()
-    opening(m, -1.15, 1.15, .95, 2.3, -1.5, 1.5, 0, 2.8, 0, .2, "FINISH")
-    window(m, -1.15, 1.15, .95, 2.3, .1, 4)
-    m.box(-1.22, 1.22, -.08, .02, .88, .95, "CONC")
+    soft_opening(m, -1.15, 1.15, .95, 2.3, -1.5, 1.5, 0, 2.8, 0, .2, "FINISH", 0, .09)
+    detail.window(m, -1.15, 1.15, .95, 2.3, .1, 4, r=.09)
+    detail.sill(m, -1.25, 1.25, .955, 0, .11, brackets=4)
+    detail.sill(m, -1.28, 1.28, 2.46, 0, .1)  # drip stone
     return m
 
 
@@ -206,17 +233,36 @@ def window_b():
     m = Mesh()
     for s in (-1, 1):
         c = .72 * s
-        opening(m, c - .38, c + .38, .85, 2.25, min(0, 1.5 * s), max(0, 1.5 * s), 0, 2.8, 0, .2, "FINISH")
-        window(m, c - .38, c + .38, .85, 2.25, .1, 2)
-        m.box(c - .44, c + .44, -.07, .02, .79, .85, "CONC")
+        soft_opening(m, c - .38, c + .38, .85, 2.25, min(0, 1.5 * s), max(0, 1.5 * s), 0, 2.8, 0, .2, "FINISH", .13)
+        detail.window(m, c - .38, c + .38, .85, 2.25, .1, 2, .13, .02, transom=.68, shift=0)
+        detail.sill(m, c - .45, c + .45, .855, 0, .1, brackets=2)
+        # A flat arch of cast stone over the head.
+        if detail.LOD < 2:
+            top = [p for p in detail.outline(c - .38, c + .38, .85, 2.25, .02, .13) if p[1] > 2.1]
+            for (ax, az), (bx, bz) in zip(top, top[1:]):
+                q = lambda x, z, o, up: (c + (x - c) * (1 + up), -o, z + up * .62)
+                m.face([q(bx, bz, .035, .0), q(ax, az, .035, .0), q(ax, az, .035, .16), q(bx, bz, .035, .16)], "CONC")
+                m.face([q(bx, bz, .035, .16), q(ax, az, .035, .16), q(ax, az, 0, .17), q(bx, bz, 0, .17)], "CONC")
+                m.face([q(ax, az, .035, 0), q(bx, bz, .035, 0), q(bx, bz, 0, 0), q(ax, az, 0, 0)], "CONC")
         for q in (-1, 1):  # louvred shutters, not all square to the wall
             a = c + q * .38
             swing = .1 + .12 * (q * s + 1)
-            for i in range(14):
-                z = .88 + i * .097
-                m.face([(a, -.01, z), (a + q * .34, -.01 - swing, z), (a + q * .34, -.05 - swing, z + .085), (a, -.05, z + .085)], "SHUTTERWOOD")
-            for t in (0, 1):
-                m.box(a + q * .33 * t - .015, a + q * .33 * t + .015, -.05 - swing * t, -.0 - swing * t, .86, 2.24, "SHUTTERWOOD")
+            at = lambda t, o: (a + q * .34 * t, -.02 - swing * t - o)
+            if detail.LOD >= 2:
+                f = [(*at(0, 0), .86), (*at(1, 0), .86), (*at(1, 0), 2.18), (*at(0, 0), 2.18)]
+                m.face(f if q > 0 else f[::-1], "SHUTTERWOOD")
+                continue
+            for i in range(17):
+                z = .93 + i * .072
+                f = [(*at(.1, .02), z), (*at(.9, .02), z), (*at(.9, -.008), z + .062), (*at(.1, -.008), z + .062)]
+                m.face(f if q > 0 else f[::-1], "SHUTTERWOOD")
+            for t0, t1, z0, z1 in ((0, .12, .86, 2.2), (.88, 1, .86, 2.2), (.12, .88, .86, .93), (.12, .88, 2.13, 2.2), (.12, .88, 1.5, 1.56)):
+                lo, hi = [(*at(t, .028), z) for t, z in ((t0, z0), (t1, z0), (t1, z1), (t0, z1))], [(*at(t, -.01), z) for t, z in ((t0, z0), (t1, z0), (t1, z1), (t0, z1))]
+                for f in [lo, hi[::-1]] + [[hi[i], hi[(i + 1) % 4], lo[(i + 1) % 4], lo[i]] for i in range(4)]:
+                    m.face(f if q > 0 else f[::-1], "SHUTTERWOOD")
+            if detail.LOD == 0:
+                for z in (1.0, 2.0):  # strap hinges
+                    m.tube([(a, -.03, z), (*at(.3, .034), z)], .009, "IRON", 5)
     return m
 
 
@@ -250,7 +296,12 @@ def shop(seed):
     m.box(1.44, 1.5, .25, 3.05, 0, 3.3, "INTERIOR")
     m.box(-1.5, 1.5, 3.0, 3.05, 0, 3.3, "INTERIOR")
     m.box(-1.5, 1.5, .25, 3.05, 3.2, 3.3, "INTERIOR")
-    m.box(-.6, .6, 1.3, 1.36, 3.12, 3.18, "GLOW")
+    for y in (1.0, 1.9):  # twin tubes in a tin trough
+        m.box(-.66, .66, y - .07, y + .07, 3.14, 3.19, "SHADE")
+        for d in (-.035, .035):
+            m.tube([(-.6, y + d, 3.115), (.6, y + d, 3.115)], .016, "TUBEGLASS", 8)
+            for x in (-.62, .62):
+                m.box(x - .02, x + .02, y + d - .02, y + d + .02, 3.09, 3.15, "CERAMIC")
     pal = [(.55, .12, .08), (.7, .45, .1), (.15, .3, .2), (.12, .22, .4), (.6, .55, .45), (.35, .2, .12), (.75, .7, .6), (.4, .08, .15)]
     for side, y0, y1 in ((-1, .5, 2.9), (1, .5, 2.9), (0, 2.6, 2.95)):
         for lvl in range(5):
@@ -303,7 +354,8 @@ def entry():
     m.box(-1, .6, .25, 3.05, 3.3, 3.4, "INTERIOR")
     for i in range(9):
         m.box(-.95, .55, .9 + .25 * i, 3.05, .18 * i, .18 * (i + 1), "CONC")
-    m.box(-.3, -.1, .6, .66, 3.2, 3.26, "GLOW")
+    detail.turned(m, -.2, .7, 3.22, [(.12, 0), (.125, .02), (.12, .08)], "IRON", 16)
+    detail.turned(m, -.2, .7, 3.15, [(0, 0), (.05, .006), (.09, .03), (.11, .07)], "BULBGLASS", 16)
     for i in range(7):  # gate folded back
         m.bar((-.93, .1 - .13 * i, .05), (-.93, .1 - .13 * i, 2.3), .009, "RUST")
     m.bar((-.93, .1, .1), (-.93, -.7, .1), .012, "RUST")
@@ -422,11 +474,44 @@ def grille():
     return m
 
 
-def window_small():
+def window_small(kind=0):
+    """A window set on a plain wall. 0 a casement in a moulded surround, 1 an arched one with a leaf standing open,
+    2 one behind a bellied iron grille with pots on its floor."""
     m = Mesh()
-    m.box(-.6, .6, -.03, 0, .95, 2.3, "FRAME")
-    window(m, -.55, .55, 1.0, 2.25, -.06, 2)
-    m.box(-.68, .68, -.12, 0, .88, .95, "CONC")
+    rise = .2 if kind == 1 else 0.0
+    detail.architrave(m, -.52, .52, 1.0, 2.24, 0, "CONC", .1, rise, .04, 1.35)
+    detail.window(m, -.52, .52, 1.0, 2.24, -.03, 2 if kind != 2 else 3, rise, .04, transom=.72 if kind != 2 else 0)
+    detail.sill(m, -.7, .7, .96, 0, .15, brackets=2)
+    if detail.LOD >= 2:
+        return m
+    if kind == 0:
+        detail.sill(m, -.72, .72, 2.42, 0, .15)
+    elif kind == 1:
+        c, sn = math.cos(.95), math.sin(.95)  # the open leaf
+        at = lambda u, o: (.5 + .47 * u * c, -.09 - .47 * u * sn - o)
+        for u0, u1, z0, z1 in ((0, .1, 1.05, 1.88), (.9, 1, 1.05, 1.88), (.1, .9, 1.05, 1.1), (.1, .9, 1.83, 1.88)):
+            f = [(*at(u0, 0), z0), (*at(u1, 0), z0), (*at(u1, 0), z1), (*at(u0, 0), z1)]
+            g = [(x + .03 * sn, y + .03 * c, z) for x, y, z in f]
+            for q in [f, g[::-1]] + [[g[i], g[(i + 1) % 4], f[(i + 1) % 4], f[i]] for i in range(4)]:
+                m.face(q, "FRAME")
+        f = [(*at(.1, -.015), 1.1), (*at(.9, -.015), 1.1), (*at(.9, -.015), 1.83), (*at(.1, -.015), 1.83)]
+        m.face(f, "PANE")
+        m.face(f[::-1], "PANE")
+    else:
+        n = 9 if detail.LOD == 0 else 7
+        for i in range(n):
+            x = -.6 + 1.2 * i / (n - 1)
+            m.tube([(x, -.06, 2.3), (x, -.17, 2.24), (x, -.18, 1.75), (x, -.3, 1.3), (x, -.32, 1.06), (x, -.06, 1.0)], .0075, "IRON", 5)
+        for y, z in ((-.17, 2.24), (-.18, 1.75), (-.31, 1.28), (-.32, 1.06)):
+            m.tube([(-.6, 0, z), (-.6, y, z), (.6, y, z), (.6, 0, z)], .0085, "IRON", 5)
+        r = random.Random(4)
+        for x in (-.4, -.05, .33):
+            detail.turned(m, x, -.2, 1.06, [(.05, 0), (.07, .11), (.078, .115), (.078, .135), (.066, .135), (.06, .12), (0, .12)], "CERAMIC", 12)
+            for _ in range(16 if detail.LOD == 0 else 7):
+                g, l = r.uniform(0, 6.283), r.uniform(.1, .24)
+                tip = (x + l * .8 * math.cos(g), -.2 + l * .5 * math.sin(g), 1.18 + l * r.uniform(.4, 1.2))
+                m.face([(x, -.2, 1.17), (x + .4 * l * math.cos(g) - .03 * math.sin(g), -.2 + .3 * l * math.sin(g) + .03 * math.cos(g), 1.2 + l * .5), tip,
+                        (x + .4 * l * math.cos(g) + .03 * math.sin(g), -.2 + .3 * l * math.sin(g) - .03 * math.cos(g), 1.2 + l * .5)], "LEAF", (r.uniform(.7, 1.2),) * 3)
     return m
 
 
@@ -683,9 +768,8 @@ def vine(kind):
 
 def bulb():
     m = Mesh()
-    m.tube([(0, 0, 0), (0, 0, -.26)], .005, "CABLE", 5)
-    m.tube([(0, 0, -.25), (0, 0, -.32)], .02, "RUST", 8)
-    m.ball(0, 0, -.375, .045, .045, .06, "GLOW", 12, 10)
+    m.tube([(0, 0, 0), (0, 0, -.25)], .005, "CABLE", 5)
+    detail.bulb(m, 0, 0, -.32, .046, .125, 14)
     return m
 
 
@@ -705,7 +789,7 @@ def basket_lamp():
         rr, z = prof(k / 14)
         m.tube([(rr * (1 + .025 * (-1) ** (i + k)) * math.cos(2 * math.pi * i / 52), rr * (1 + .025 * (-1) ** (i + k)) * math.sin(2 * math.pi * i / 52), z)
                 for i in range(53)], .0055, "WICKER", 4)
-    m.ball(0, 0, -.38, .06, .06, .08, "GLOW", 12, 8)
+    detail.bulb(m, 0, 0, -.27, .055, .15, 12)
     return m
 
 
@@ -768,7 +852,7 @@ def shack():
     sheet(m, -2, -.6, 0, 2.3, -1.5, "SHEET")
     sheet(m, .5, 2, 0, 2.3, -1.5, "SHEET")
     sheet(m, -.6, .5, 0, .95, -1.5, "SHEET")
-    window(m, -.6, .5, .95, 2.0, -1.5, 2)
+    detail.window(m, -.6, .5, .95, 2.0, -1.51, 2, shift=0)
     m.box(-.6, .5, -1.52, -1.48, 2.0, 2.3, "PLANKS")
     m.box(-1.98, 1.98, 1.46, 1.5, 0, 2.6, "PLANKS")
     m.box(-2, -1.96, -1.48, 1.48, 0, 2.4, "PLANKS")
@@ -796,24 +880,26 @@ def drain():
 
 def lamp():
     m = Mesh()
-    m.tube([(0, 0, 0), (0, 0, 1.0), (0, 0, 1.05), (0, 0, 6.2)], [.1, .09, .06, .045], "RUST", 12)
-    m.tube([(0, 0, 6.2), (0, -.25, 6.55), (0, -.9, 6.68), (0, -1.6, 6.66)], .032, "RUST", 8)
-    m.box(-.13, .13, -2.0, -1.4, 6.6, 6.72, "FRAME")
-    m.box(-.1, .1, -1.95, -1.5, 6.585, 6.6, "LAMPGLOW")
-    m.box(-.12, .12, -.13, -.06, 2.2, 2.6, "FRAME")
+    detail.street_lamp(m)
     return m
 
 
 def cage_lamp():
+    """Ship's lamp on a pole: cast cap, thick ribbed glass with the bulb showing through, a guard of round bars."""
     m = Mesh()
-    m.tube([(0, 0, .3), (0, 0, 0)], .02, "RUST", 6)
-    m.tube([(0, 0, .02), (0, 0, -.06)], .17, "RUST", 12)
-    m.ball(0, 0, -.24, .11, .11, .16, "GLOW", 12, 8)
+    m.tube([(0, 0, .3), (0, 0, .06)], .02, "RUST", 8)
+    detail.turned(m, 0, 0, -.1, [(.15, 0), (.175, .008), (.178, .03), (.16, .045), (.13, .075), (.08, .105), (.06, .12), (.06, .15), (.035, .165), (0, .168)], "IRON", 22)
+    detail.turned(m, 0, 0, -.42, [(0, 0), (.05, .004), (.09, .025), (.112, .07), (.118, .12), (.114, .16), (.12, .19), (.114, .22), (.12, .25), (.114, .28), (.118, .32)], "LAMPGLASS", 18)
     for i in range(8):
         a = math.pi * i / 4
-        m.tube([(.16 * math.cos(a), .16 * math.sin(a), -.05), (.18 * math.cos(a), .18 * math.sin(a), -.3), (.1 * math.cos(a), .1 * math.sin(a), -.46)], .008, "RUST", 4)
-    for z, r in ((-.2, .178), (-.34, .172)):
-        m.tube([(r * math.cos(math.pi * i / 8), r * math.sin(math.pi * i / 8), z) for i in range(17)], .008, "RUST", 4)
+        c, s = math.cos(a), math.sin(a)
+        m.tube([(.155 * c, .155 * s, -.09), (.172 * c, .172 * s, -.15), (.174 * c, .174 * s, -.3), (.14 * c, .14 * s, -.41), (.05 * c, .05 * s, -.468)], .0075, "IRON", 6)
+    for z, r in ((-.2, .174), (-.33, .17)):
+        detail.ring(m, 0, 0, z, r, .0075, "IRON", 24)
+    detail.turned(m, 0, 0, -.485, [(0, 0), (.04, .004), (.055, .014), (.05, .024), (0, .026)], "IRON", 14)
+    for i in range(4):  # wing nuts on the cap
+        a = math.pi * (i + .5) / 2
+        m.ball(.16 * math.cos(a), .16 * math.sin(a), -.06, .013, .013, .016, "STEEL", 8, 5)
     return m
 
 
@@ -994,13 +1080,15 @@ def unit(mat, base=True):
 def all_pieces():
     import commons_kit  # these use this module's Mesh
     import landmarks
+    import slave_market
     import venue_garrison
     import venue_stadium
+    import weather
     p = {
         "DX_LoggiaA3": lambda: loggia("A"), "DX_LoggiaB3": lambda: loggia("B"), "DX_DoorWall3": door_wall, "DX_WindowA3": window_a,
         "DX_WindowB3": window_b, "DX_Louvre3": louvre, "DX_Wall3": wall3, "DX_Shutter3": shutter, "DX_Entry3": entry,
         "DX_RailBars": rail_bars, "DX_RailMesh": rail_mesh, "DX_RailSheet": rail_sheet, "DX_RailConcrete": rail_concrete, "DX_RailSide": rail_side,
-        "DX_BalconySlab3": balcony, "DX_Hood3": hood, "DX_Cage3": cage, "DX_Grille3": grille, "DX_WindowS": window_small,
+        "DX_BalconySlab3": balcony, "DX_Hood3": hood, "DX_Cage3": cage, "DX_Grille3": grille, "DX_WindowS": window_small, "DX_WindowS1": lambda: window_small(1), "DX_WindowS2": lambda: window_small(2),
         "DX_PipeV": lambda: pipe(.055, .014), "DX_PipeBig": lambda: pipe(.13, .025), "DX_PipeH": lambda: pipe(.09, .02, True),
         "DX_StallFrame": stall_frame, "DX_PlankTable": lambda: table("plank"), "DX_MetalTable": lambda: table("metal"), "DX_Bar": lambda: table("bar"),
         "DX_ProduceBox": produce_box, "DX_FoldedCloth": folded_cloth, "DX_Bulb": bulb, "DX_BasketLamp": basket_lamp, "DX_PaperLantern": paper_lantern,
@@ -1031,8 +1119,10 @@ def all_pieces():
         p["DX_Tower%d" % i] = lambda i=i: landmarks.tower(i)
         p["DX_Block%d" % i] = lambda i=i: block(i)
     p.update(commons_kit.PIECES)
-    p.update(venue_stadium.PIECES)
-    p.update(venue_garrison.PIECES)
+    p.update(slave_market.PIECES)
+    for place in (venue_stadium, venue_garrison):
+        for name, make in place.PIECES.items():
+            p[name] = make if name.startswith("VN_Fan") else lambda make=make, name=name: weather.age(make(), place_foot(name))
     for i in range(5):
         p["DX_Tarp%d" % i] = lambda i=i: tarp(i + 3)
     for i in range(3):
@@ -1040,3 +1130,12 @@ def all_pieces():
     for i in range(8):
         p["DX_Cloth%d" % i] = lambda i=i: cloth(i)
     return p
+
+
+def place_foot(name):
+    """How high over the street a storey's piece hangs, for the weather."""
+    return next((z for k, z in (("Gallery", 5.2), ("Upper", 10.4), ("Low", 10.4), ("Fall", 10.4), ("Attic", 15.6)) if "VN_ST_" + k in name), 0.0)
+
+
+# Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
+LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3"}

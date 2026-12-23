@@ -3,7 +3,7 @@
     python3 venue_crowd.py --bodies .../MakeHuman --poses DIR --out DIR --part 0/3        full figures for pictures (P_*)
     python3 venue_crowd.py --fans --out DIR                                               VN_Fan_* from the seated ones, for the stands
 
-A fan is one seated figure at about 700 triangles with a colour per face, so a full stand is a few thousand instances of
+A fan is one seated figure at about 2,200 triangles close by (a few hundred from the other stand) with a colour per face, so a full stand is a few thousand instances of
 twelve small models; they and the statue's body are kept in venue_figures.json, which the kit reads. The clothes' and skin's colours come from the same lists the pictures use.
 """
 import glob
@@ -33,32 +33,9 @@ HAIR = [(.02, .014, .01), (.01, .009, .008), (.05, .028, .015)]
 CHAMPION = "P_cheer_M*.blend"
 
 
-def shell(ob, paint, voxel, want):
-    """One closed skin round a dressed figure, brought down to `want` triangles, coloured from what lies nearest."""
-    from mathutils.bvhtree import BVHTree
-    src = ob.data
-    tree = BVHTree.FromPolygons([v.co for v in src.vertices], [p.vertices for p in src.polygons])
-    rm = ob.modifiers.new("r", "REMESH")
-    rm.mode, rm.voxel_size = "VOXEL", voxel
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    me.calc_loop_triangles()
-    lean = bpy.data.objects.new("lean", me)
-    bpy.context.scene.collection.objects.link(lean)
-    dec = lean.modifiers.new("d", "DECIMATE")
-    dec.ratio = want / len(me.loop_triangles)
-    bpy.context.view_layer.update()
-    got = bpy.data.meshes.new_from_object(lean.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    row = {"v": [round(c, 3) for v in got.vertices for c in v.co], "f": [list(p.vertices) for p in got.polygons]}
-    if paint:
-        cols = [tuple(round(c, 2) for c in paint.data[p.loop_indices[0]].color[:3]) for p in src.polygons]
-        table = sorted(set(cols))
-        row["colours"] = table
-        row["c"] = [table.index(cols[tree.find_nearest(p.center)[2]]) for p in got.polygons]
-    return row
-
-
-def cast(ob, want):
-    """A dressed figure as it is, thinned out but not melted into one skin: fingers, folds and hems stay. Lashes and eyes go."""
+def cast(ob, want, paint=None):
+    """A dressed figure as it is, thinned out but not melted into one skin: fingers, folds and hems stay. Lashes and teeth go.
+    paint: colour by material name; it is kept per face."""
     import bmesh
     names = [m.name for m in ob.data.materials]
     bm = bmesh.new()
@@ -70,6 +47,8 @@ def cast(ob, want):
     thin = bpy.data.meshes.new("cast")
     count = len(bm.faces)
     bm.to_mesh(thin)
+    for n in names:
+        thin.materials.append(bpy.data.materials.get(n))
     lean = bpy.data.objects.new("cast", thin)
     bpy.context.scene.collection.objects.link(lean)
     dec = lean.modifiers.new("d", "DECIMATE")
@@ -77,7 +56,12 @@ def cast(ob, want):
     bpy.context.view_layer.update()
     got = bpy.data.meshes.new_from_object(lean.evaluated_get(bpy.context.evaluated_depsgraph_get()))
     got.validate()  # thinning can leave the same face twice
-    return {"v": [round(c, 4) for v in got.vertices for c in v.co], "f": [list(p.vertices) for p in got.polygons]}
+    row = {"v": [round(c, 3 if paint else 4) for v in got.vertices for c in v.co], "f": [list(p.vertices) for p in got.polygons]}
+    if paint:
+        cols = [tuple(round(c, 2) for c in paint(names[p.material_index])) for p in got.polygons]
+        row["colours"] = sorted(set(cols))
+        row["c"] = [row["colours"].index(c) for c in cols]
+    return row
 
 
 def fans(folder):
@@ -93,19 +77,12 @@ def fans(folder):
         bpy.context.scene.collection.objects.link(ob)
         r = random.Random(i * 7 + 3)
         top, low, skin, hair = DYES[i % len(DYES)], r.choice(LOW), SKIN[i % len(SKIN)], r.choice(HAIR)
-        at = ob.data.color_attributes.new("Paint", "FLOAT_COLOR", "CORNER")
-        for p in ob.data.polygons:
-            n = ob.data.materials[p.material_index].name
-            c = (skin if "SKIN" in n else hair if "HAIR" in n or "LASH" in n else low if "Pants" in n else (.1, .07, .05) if "SANDAL" in n or "LEATHER" in n
-                 else (.24, .17, .09) if "Hat" in n or "Cap" in n else (.5, .5, .5) if "EYE" in n or "TEETH" in n else DYES[(i + 4) % len(DYES)] if "WRAP" in n else top)
-            for l in p.loop_indices:
-                at.data[l].color = (*c, 1)
-        for v in ob.data.uv_layers[:]:
-            ob.data.uv_layers.remove(v)
-        ob.data.color_attributes.active_color = at
-        ob.data.materials.clear()
+
+        def paint(n, top=top, low=low, skin=skin, hair=hair, i=i):
+            return (skin if "SKIN" in n else hair if "HAIR" in n else low if "Pants" in n else (.1, .07, .05) if "SANDAL" in n or "LEATHER" in n
+                    else (.24, .17, .09) if "Hat" in n or "Cap" in n else (.5, .5, .5) if "EYE" in n else DYES[(i + 4) % len(DYES)] if "WRAP" in n else top)
         ob.vertex_groups.clear()
-        out["VN_Fan%d" % i] = shell(ob, at, .021, 720)
+        out["VN_Fan%d" % i] = cast(ob, 2200, paint)
         print("FAN", i, os.path.basename(path), len(out["VN_Fan%d" % i]["f"]), flush=True)
     # The champion of the forecourt: one fighter's pose as a solid cast, no colours.
     bpy.ops.wm.read_factory_settings(use_empty=True)

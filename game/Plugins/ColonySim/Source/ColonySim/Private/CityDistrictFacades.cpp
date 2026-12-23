@@ -15,6 +15,12 @@ const char* const kRails[] = {"DX_RailBars", "DX_RailBars", "DX_RailMesh", "DX_R
 
 std::string finished(const char* mesh, int finish) { return std::string(mesh) + "@" + std::to_string(finish); }
 
+// Backs and free sides mix three windows; only the lower storeys have grilles. No dice: the same bay always gets the same one.
+const char* plainWindow(int storey, int bay) {
+    const int k = (storey * 7 + bay * 13 + storey * bay * 3) % 9;
+    return k < 2 ? "DX_WindowS1" : k < 5 && storey < 5 ? "DX_WindowS2" : "DX_WindowS";
+}
+
 // What a household keeps on its rail: washing, plants, itself.
 void balconyLife(Emit& e, double x, double y, double z, Rng& rng, bool market, int floor) {
     if (chance(rng, 0.52)) {
@@ -142,6 +148,15 @@ void groundFloor(const Lot& lot, Emit& e, Rng& rng, double x0, int bays, bool ma
     const int door = pick(rng, bays);
     for (int b = 0; b < bays; ++b) {
         const double x = x0 + 1.5 + 3.0 * b;
+        if (lot.kind == LotKind::Office && b != door) {
+            const char* const closed[] = {"DX_WindowB3@", "DX_Louvre3@", "DX_WindowA3@", "DX_Wall3@"};
+            const int k = pick(rng, 4);
+            e.piece(closed[k] + f, x, 0.0, 0.0, rng, 0, 1.0, 1.0, kGroundStorey / 3.0).lit = chance(rng, 0.7) ? 0.8f : 0.0f;
+            if (k != 1) {
+                e.piece("DX_Grille3", x, 0.0, 1.05, rng, 0, 1.0, 1.0, 1.15);
+            }
+            continue;
+        }
         if (b == door) {
             e.piece("DX_Entry3@" + f, x, 0.0, 0.0, rng).lit = 0.8f;
             e.piece("SR_MeterBank", x + 1.05, 0.0, 0.8, rng);
@@ -399,7 +414,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
         const double z = kGroundStorey + kStorey * (s - 1);
         for (int b = 0; b * 3 + 3 <= lot.w; ++b) {
             if (chance(rng, 0.8)) {
-                e.piece("DX_WindowS", 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
+                e.piece(plainWindow(s, b), 1.5 + 3.0 * b, lot.d, z, rng, 180).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
             }
         }
         for (int side = 0; side < 2; ++side) {
@@ -408,7 +423,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
             }
             for (double y = 3.2; y < lot.d - 1.5; y += 3.4) {
                 if (chance(rng, 0.4)) {
-                    e.piece("DX_WindowS", side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
+                    e.piece(plainWindow(s, static_cast<int>(y) + side), side == 0 ? 0.0 : lot.w, y, z, rng, side == 0 ? -90 : 90).lit = chance(rng, 0.68) ? 0.8f : 0.0f;
                 } else if (chance(rng, 0.3)) {
                     e.piece(chance(rng, 0.5) ? "SR_AC_A" : "SR_AC_B", side == 0 ? 0.0 : lot.w, y, z + 1.0, rng, side == 0 ? -90 : 90);
                 } else if (chance(rng, 0.35)) {
@@ -434,7 +449,7 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
     }
     roof(lot, e, rng);
     // Shop fronts: one trade per 5 to 8 m, handed to ColonySim/ShopFronts for its sign, awning and paint.
-    if (lot.id.find(".back") != std::string::npos) {
+    if (lot.kind == LotKind::Office || lot.id.find(".back") != std::string::npos) {
         return;
     }
     const int fronts = std::max(1, lot.w / 6);

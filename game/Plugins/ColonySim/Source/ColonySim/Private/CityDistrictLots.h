@@ -48,10 +48,14 @@ Box lotBox(const Lot& l);
 class Packer {
 public:
     Packer(const Input& in, const Rules& rules, std::uint64_t seed);
+    // The free plot of this size on a street, nearest to `from` within the two distances, before anything is packed. Houses
+    // still fit between it and any square. It keeps that ground, and the pavement before `gate` metres of its middle clear.
+    bool claim(double w, double d, double gate, Vec2 from, double nearest, double furthest, Lot& out);
     std::vector<Lot> pack();
     const BoxField& streets() const { return streets_; }
     const BoxField& blocked() const { return blocked_; }
     const BoxField& taken() const { return taken_; }
+    const BoxField& gates() const { return gates_; }
     int sightCap(double x, double y) const;
     double halfRoad(const Street& s) const;
 
@@ -68,6 +72,7 @@ private:
     BoxField streets_;
     BoxField blocked_;
     BoxField taken_;
+    BoxField gates_;
 };
 
 }  // namespace colony::district

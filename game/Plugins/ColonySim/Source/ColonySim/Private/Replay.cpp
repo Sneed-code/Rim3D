@@ -685,6 +685,14 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 if (c.map >= 0) {
                     j["map"] = c.map;
                 }
+            } else if constexpr (std::is_same_v<Type, TradePersonCommand>) {
+                j["visit"] = c.visit;
+                j["negotiator"] = entt::to_integral(c.negotiator);
+                j["pawn"] = entt::to_integral(c.pawn);
+                j["buy"] = c.buy;
+                if (c.map >= 0) {
+                    j["map"] = c.map;
+                }
             } else if constexpr (std::is_same_v<Type, AdjustGoodwillCommand>) {
                 j["faction"] = c.faction;
                 j["delta"] = c.delta;
@@ -2045,6 +2053,18 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
         }
         out.command = std::move(c);
+    } else if (type == "TradePerson") {
+        TradePersonCommand c;
+        uint32_t negotiator = entt::to_integral(kNoEntity);
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "visit", c.visit, where) || !r.integer(j, "negotiator", negotiator, where) ||
+            !r.integer(j, "pawn", pawn, where) || !r.flag(j, "buy", c.buy, where) ||
+            (j.contains("map") && !r.integer(j, "map", c.map, where))) {
+            return false;
+        }
+        c.negotiator = static_cast<Entity>(negotiator);
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = c;
     } else if (type == "AdjustGoodwill") {
         AdjustGoodwillCommand c;
         if (!r.text(j, "faction", c.faction, where) || !r.number(j, "delta", c.delta, where)) {

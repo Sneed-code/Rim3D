@@ -1,5 +1,7 @@
-// The Harbour Bowl: forty bays round an oblong pit, two straight sides of five and two round ends of fifteen. Ground arcade with
-// stalls, betting windows and four gates, an open gallery above, leaning ribs with patched sails, a forecourt in front.
+// The Harbour Bowl: forty bays round an oblong pit, two straight sides of five and two round ends of fifteen, eighty arches to a storey.
+// Ground arcade with stalls, betting windows and four gates, two more storeys of arches, a closed fourth with masts whose spars carry
+// patched sails; on one side the upper wall fell long ago. The governor's box over the back gate, hatches and cover on the sand, a
+// forecourt in front.
 #include <cmath>
 #include <string>
 
@@ -25,6 +27,10 @@ struct StadiumBay {
     bool round;
     int gate;         // 0 none, 1 the main gate, 2 a side gate
 };
+
+// The upper wall fell from the front's right corner round the end, as far as this bay; the two bays beside the gap hold its broken ends.
+constexpr int kFallFirst = 4;
+constexpr int kFallLast = 13;
 
 std::vector<StadiumBay> stadiumBays() {
     std::vector<StadiumBay> bays;
@@ -161,32 +167,58 @@ void dressStadium(VenueSite& s) {
         const std::string kind = b.gate == 1 ? "Main" : b.gate == 2 ? "Gate" : ground[(n * 5 + pick(rng, 2)) % 6];
         bay.piece("VN_ST_Ground" + kind + shape, 0.0, 0.0, 0.0, rng).lit = kind == "Shutter" ? 0.2f : 1.0f;
         bay.piece("VN_ST_Gallery" + std::string(n % 3 == 1 ? "B" : "A") + shape, 0.0, 0.0, 5.2, rng).lit = 1.0f;
-        // Ribs stand on the joints between bays, each on the bay's left edge.
+        const bool fallen = n > kFallFirst && n < kFallLast;
+        if (fallen) {
+            bay.piece((n % 2 == 0 ? "VN_ST_LowA" : "VN_ST_LowB") + shape, 0.0, 0.0, 10.4, rng).lit = 0.6f;
+        } else if (n == kFallFirst || n == kFallLast) {
+            bay.piece((n == kFallFirst ? "VN_ST_FallL" : "VN_ST_FallR") + shape, 0.0, 0.0, 10.4, rng);
+        } else {
+            const char* const upper[] = {"VN_ST_UpperA", "VN_ST_UpperB", "VN_ST_UpperA", "VN_ST_UpperC"};
+            bay.piece(upper[b.gate == 1 ? 0 : pick(rng, 4)] + shape, 0.0, 0.0, 10.4, rng).lit = 1.0f;
+            bay.piece((n % 2 == 0 ? "VN_ST_AtticA" : "VN_ST_AtticB") + shape, 0.0, 0.0, 15.6, rng);
+        }
+        // Spars stand on the joints between bays, each on the bay's left edge, where there is a wall to carry their masts.
         const double turn = b.round ? -6.0 : 0.0;
         const double left = b.round ? 0.0 : -0.5 * kBay;
-        bay.piece("VN_ST_Rib", left, 0.0, 0.0, rng, turn);
-        {   // a lamp in the ground behind each rib's foot washes the rib and the wall
-            const double a = turn / kDeg;
-            const double foot = kOuter + 2.2;
-            bay.light("lantern", left + foot * std::sin(a), -foot * std::cos(a), 0.4, 2400, 60);
+        const double a = turn / kDeg;
+        const auto across = [&](double r) { return Vec2{left + r * std::sin(a), -r * std::cos(a)}; };
+        const bool spar = !fallen && n != kFallLast;
+        if (spar) {
+            bay.piece("VN_ST_Rib", left, 0.0, 0.0, rng, turn);
         }
-        if (n % 4 == 2) {
+        if (n % 4 == 0 && !fallen) {  // the steel that holds the old wall up
+            bay.piece("VN_ST_Pylon", left, 0.0, 0.0, rng, turn).lit = 1.0f;
+        }
+        if (b.gate == 1) {
+            bay.piece("VN_ST_Hoarding", 0.0, 0.0, 0.0, rng).lit = 1.0f;
+            bay.light("tube", 0.0, -kOuter - 2.0, 17.2, 9000, 60);
+        }
+        if (n % 2 == 0) {  // a lamp in the ground washes the wall
+            const Vec2 foot = across(kOuter + 2.4);
+            bay.light("lantern", foot.x, foot.y, 0.4, 2400, 70);
+        }
+        if (n % 4 == 2 && spar) {
             bay.piece("VN_ST_Lamps", left, 0.0, 0.0, rng, turn).lit = 1.0f;
-            const double a = turn / kDeg;
-            bay.light("lamp", left + 25.0 * std::sin(a), -25.0 * std::cos(a), 19.0, 4200, 900);
+            const Vec2 tip = across(27.0);
+            bay.light("lamp", tip.x, tip.y, 15.6, 4200, 900);
         }
-        // Three sails in four still hang; of some only the ropes and rags are left.
+        // Most sails still hang; of some only the ropes and rags are left. The last one before the gap has nothing to be tied to.
         const int sail = pick(rng, 7);
-        bay.piece((sail == 6 ? "VN_ST_SailTorn" : sail % 2 == 0 ? "VN_ST_SailA" : "VN_ST_SailB") + shape, 0.0, 0.0, 0.0, rng).style = static_cast<float>(pick(rng, 5));
+        if (spar && n != kFallFirst) {
+            bay.piece((sail == 6 ? "VN_ST_SailTorn" : sail % 2 == 0 ? "VN_ST_SailA" : "VN_ST_SailB") + shape, 0.0, 0.0, 0.0, rng).style = static_cast<float>(pick(rng, 5));
+        }
         if (chance(rng, 0.35)) {
-            hangingPlant(bay, left + 1.0, -kOuter - 0.35, 12.3, 0.0, 3.0 + 3.0 * rng.unit(), rng);
+            hangingPlant(bay, left + 1.6, -kOuter - 0.45, chance(rng, 0.5) ? 10.3 : 5.1, 0.0, 2.0 + 2.0 * rng.unit(), rng);
         }
         stadiumCrowd(bay, b, fans);
         // Under the arcade: lamps, and somebody at every window that is open.
         if (kind != "Shutter") {
             bay.light("bulb", 0.0, -kOuter + 1.1, 3.6, 2300, 50);
         }
-        bay.light("tube", 0.0, -kOuter + 1.6, 8.6, 2700, 60);
+        bay.light("tube", 0.0, -kOuter + 1.8, 8.4, 2700, 45);
+        if (!fallen && n % 2 == 1) {
+            bay.light("lantern", 0.0, -38.6, 14.6, 2400, 60);
+        }
         if (kind == "Bar" || kind == "Bets") {
             bay.person("vendor", -0.9 + 1.8 * rng.unit(), -kOuter + 1.9, 0.0, 0.0, rng);
             for (int k = 1 + pick(rng, 4); k > 0; --k) {
@@ -196,18 +228,42 @@ void dressStadium(VenueSite& s) {
         for (int k = pick(rng, 3); k > 0; --k) {
             bay.person("lean", -3.4 + 6.8 * rng.unit(), -kOuter + 0.75, 5.22, 0.0, rng);
         }
+        for (int k = pick(rng, 4); k > 0 && !fallen; --k) {  // the cheapest places: standing behind the last row
+            bay.person(chance(rng, 0.4) ? "cheer" : "stand", -3.6 + 7.2 * rng.unit(), -37.4, 10.43, 180.0, rng);
+        }
         ++n;
     }
     // The four-sided screen over the pit hangs from the ribs.
     s.e.piece("VN_ST_Screen", 0.0, kBowlY, 0.0, rng).lit = 1.0f;
     for (const int sx : {-1, 1}) {
         for (const int sy : {-1, 1}) {
-            s.e.cable(3.2 * sx, kBowlY + 2.4 * sy, 14.4, 12.9 * sx, kBowlY + 26.8 * sy, 19.6, 0.35, 0.03);
-            s.e.cable(3.2 * sx, kBowlY + 2.4 * sy, 14.4, (kStraight + 21.0) * sx, kBowlY + 16.0 * sy, 19.6, 0.5, 0.03);
+            s.e.cable(3.2 * sx, kBowlY + 2.4 * sy, 14.4, 12.9 * sx, kBowlY + 27.0 * sy, 17.4, 0.35, 0.03);
         }
     }
     for (const double x : {-26.0, -9.0, 9.0, 26.0}) {
         s.e.light("lamp", x, kBowlY, 16.5, 4300, 1300);
+    }
+    // The governor watches from over the back gate, between two of the guard.
+    Rng court = s.stream("box");
+    Emit box(s.e, Frame(s.e.frame().at(0.0, kBowlY).x, s.e.frame().at(0.0, kBowlY).y, s.venue.yaw + 180.0));
+    box.piece("VN_ST_Box", 0.0, 0.0, 0.0, court).lit = 1.0f;
+    box.light("lantern", 0.0, -22.6, 7.8, 2500, 90);
+    for (const int k : {-1, 1}) {
+        box.person("guard", 2.9 * k, -21.0, 5.47, 180.0, court);
+    }
+    // The sand: hatches in two rows, and what the fighters take cover behind. Clear lanes stay open from the gates to the deck.
+    Rng sand = s.stream("sand");
+    for (const int sx : {-1, 1}) {
+        for (const int sy : {-1, 1}) {
+            for (int i = 0; i < 3; ++i) {
+                const bool open = chance(sand, 0.4);
+                s.e.piece(open ? "VN_ST_TrapB" : "VN_ST_TrapA", (9.5 + 8.5 * i) * sx, kBowlY + 6.4 * sy, 0.02, sand, chance(sand, 0.5) ? 180.0 : 0.0).lit = 1.0f;
+            }
+            s.e.piece("VN_ST_CoverA", 13.6 * sx, kBowlY + 9.6 * sy, 0.0, sand, 360.0 * sand.unit());
+            s.e.piece("VN_ST_CoverA", 26.5 * sx, kBowlY + 10.4 * sy, 0.0, sand, 360.0 * sand.unit());
+            s.e.piece("VN_ST_CoverB", 20.0 * sx + sand.unit(), kBowlY + 10.8 * sy, 0.0, sand, 90.0 * sx + 50.0 * (sand.unit() - 0.5));
+        }
+        s.e.piece("VN_ST_CoverB", 8.6 * sx, kBowlY + 12.4 * sx, 0.0, sand, 30.0 * (sand.unit() - 0.5));
     }
     // Tonight's bout: two fighters in the ring, a judge, seconds in the corners.
     Rng bout = s.stream("bout");

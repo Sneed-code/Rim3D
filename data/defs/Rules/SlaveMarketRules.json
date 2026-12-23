@@ -1,0 +1,17 @@
+[
+ {
+  "defName": "SlaveMarketRules",
+  "source": "RimWorld wiki (Human Resources: what a person's market value is made of); who is for sale and how many are ours",
+  "healthFactorAtZero": 0.2,
+  "lostCapacityFactor": 0.6,
+  "weakCapacityFactor": 0.5,
+  "skillFactor": [[0, 0.2], [5.5, 1.0], [20, 3.0]],
+  "beautyPerPoint": 0.2,
+  "lowestFactor": 0.1,
+  "slaveKind": "MarketSlave",
+  "marketTrader": "SlaveMarket",
+  "brought": [1, 3],
+  "ours": ["slaveKind", "marketTrader", "brought"],
+  "notes": "docs/design/slave-market.md. A person is worth the race's base value (1750) times health, each capacity, average skill, traits and beauty, never under a tenth, plus the implants."
+ }
+]
