@@ -1676,6 +1676,19 @@ void HealthSystem::refreshAll() {
     restoring_ = false;
 }
 
+void HealthSystem::settlePending() {
+    restoring_ = true;
+    for (const auto [entity, health] : things_.registry().view<Health>().each()) {
+        if (health.dirty) {
+            const bool downed = health.downed;
+            recompute(entity, health, false);
+            health.downed = downed;
+            health.dirty = true;
+        }
+    }
+    restoring_ = false;
+}
+
 // ---- Damage ---------------------------------------------------------------------------------------
 
 namespace {
