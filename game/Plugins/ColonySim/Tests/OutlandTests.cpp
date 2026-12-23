@@ -297,6 +297,54 @@ TEST_CASE("outland: the player's colonist walks across the edge, and a save with
     CHECK(loaded.sim->stateHash() == sim.stateHash());
 }
 
+TEST_CASE("outland: a caravan that only steps from side to side at the water's edge leaves from there") {
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    // Deep water past the edge, as the walker finds it: a way to the side every time, never one further out.
+    entt::registry& reg = sim.things().registry();
+    int side = 1;
+    int steps = 0;
+    sim.caravans().setOutside(
+        [&](Entity pawn, float tx, float ty) {
+            Position& pos = reg.get<Position>(pawn);
+            const float dx = tx - pos.x;
+            const float dy = ty - pos.y;
+            const float d = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
+            side = -side;
+            ++steps;
+            pos.x += (-dy * 0.1f * static_cast<float>(side) + dx * 0.01f * static_cast<float>(side)) / d;
+            pos.y += (dx * 0.1f * static_cast<float>(side) + dy * 0.01f * static_cast<float>(side)) / d;
+            return true;
+        },
+        [](float, float) { return false; });
+    int tile = -1;
+    for (int d = 0; d < 8 && tile < 0; ++d) {
+        const int t = sim.world()->neighbour(sim.world()->startTile(), d);
+        tile = t >= 0 && sim.world()->canVisit(t) && !sim.caravans().findPath(sim.world()->startTile(), t, 0).empty() ? t : -1;
+    }
+    OUTLAND_REQUIRE(tile >= 0);
+    CaravanCommand form;
+    form.action = "Form";
+    form.tile = tile;
+    for (const auto [e, c] : reg.view<const Colonist>().each()) {
+        if (!c.protagonist && sim.things().spawned(e) && form.pawns.empty()) {
+            form.pawns.push_back(e);
+        }
+    }
+    const uint64_t formed = sim.submit(form);
+    bool departed = false;
+    for (int i = 0; i < 6 * 3600 && !departed; ++i) {
+        sim.step();
+        OUTLAND_REQUIRE(!outlandFailed(sim, formed));
+        for (const Event& e : sim.events()) {
+            departed = departed || e.type == EventType::CaravanDeparted;
+        }
+    }
+    CHECK(departed);
+    CHECK(steps > 20);
+    CHECK(steps < 300);
+}
+
 TEST_CASE("outland: a caravan's colonists walk out over the land before they leave, and walk in when they come home") {
     Sim sim(outlandSettings(), outlandDefs());
     sim.stepMany(5);
