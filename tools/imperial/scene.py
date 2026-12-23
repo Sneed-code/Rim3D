@@ -21,6 +21,15 @@ LIT = {"IS_Lit": ((1.0, .50, .15), 3.0), "IS_LitBig": ((1.0, .42, .10), 1.5), "I
        "IS_Hot": ((1.0, .22, .04), 5.0), "IS_Jet": ((.42, .8, 1.0), 60.0), "IS_Plasma": ((.02, .17, 1.0), 3.4), "IS_JetRim": ((.3, .65, 1.0), 5.0), "IS_Screen": ((.25, .75, 1.0), 2.0)}
 
 
+# Close-up sheets (make_micro.py) over each slot's own: sheet, repeats a tile of the slot, bumps, tone, roughness. Then how much of the
+# weather's dirt it takes, and the soft shine cloth has at a slant. The same table: ImperialArtCommandlet.cpp, ImperialArtMicro.
+MICRO = {"IS_Steel": ("Cast", 14, 1.0, 1.0, 1.0), "IS_Dark": ("Cast", 12, .6, .7, .7), "IS_Deck": ("Cast", 9, .7, .7, .7), "IS_Bronze": ("Cast", 14, .7, .8, .8),
+         "IS_Gold": ("Brushed", 12, .8, .7, .9), "IS_Cloth": ("Weave", 5, 1.0, 1.0, 1.0), "IS_ClothGold": ("Weave", 6, 1.0, 1.2, 1.0), "IS_Leather": ("Leather", 3, 1.0, 1.0, 1.0),
+         "IS_LeatherRed": ("Leather", 3, 1.0, 1.0, 1.0), "IS_EmblemCloth": ("Weave", 4, .8, .8, 1.0)}
+MICRO_ELSE = ("Paint", 9, 1.0, 1.0, 1.0)
+SOIL = {"IS_Cloth": 0.0, "IS_ClothGold": 0.0, "IS_EmblemCloth": 0.0, "IS_Leather": .3, "IS_LeatherRed": .3}
+
+
 def materials(tex):
     for m in bpy.data.materials:
         if m.name.startswith("FLAME"):
@@ -104,6 +113,17 @@ def materials(tex):
             link(uv.outputs[0], n.inputs[0])
             return n.outputs[0]
 
+        mi = MICRO.get(name, MICRO_ELSE)
+        mm = new("ShaderNodeMapping")
+        mm.inputs["Scale"].default_value = (mi[1], mi[1], 1)
+        link(uv.outputs[0], mm.inputs[0])
+        mt = new("ShaderNodeTexImage")
+        mt.image = bpy.data.images.load(f"{tex}/IS_Micro_{mi[0]}.png", check_existing=True)
+        mt.image.colorspace_settings.name, mt.image.alpha_mode = "Non-Color", "CHANNEL_PACKED"
+        link(mm.outputs[0], mt.inputs[0])
+        ms = new("ShaderNodeSeparateColor")
+        link(mt.outputs[0], ms.inputs[0])
+
         col = img("col")
         if m.name in ("IS_Hazard", "IS_Mark"):                                          # worn yellow paint over the sheet
             g = new("ShaderNodeNewGeometry")
@@ -117,7 +137,7 @@ def materials(tex):
             link(g.outputs["Position"], nz.inputs["Vector"])
             f = mth("MULTIPLY", f, mth("MULTIPLY_ADD", nz.outputs[0], 5, -1.9, True))
             col = mixc(f, col, (.72, .46, .07))
-        tone = mth("MULTIPLY_ADD", sep.outputs[0], 1.5, .25)
+        tone = mth("MULTIPLY", mth("MULTIPLY_ADD", sep.outputs[0], 1.5, .25), mth("MULTIPLY_ADD", mt.outputs[1], 2 * mi[3], 1 - mi[3]))
         cc = new("ShaderNodeCombineColor")
         for i in range(3):
             link(tone, cc.inputs[i])
@@ -126,7 +146,8 @@ def materials(tex):
         pl.uv_map, ps.uv_map = "Plate", "PlateSize"
         link(pl.outputs[0], xy.inputs[0])
         link(ps.outputs[0], wh.inputs[0])
-        pu, pv, pw, ph = xy.outputs[0], xy.outputs[1], wh.outputs[0], wh.outputs[1]
+        pu, pv, pw, ph = xy.outputs[0], xy.outputs[1], wh.outputs[0], mth("ABSOLUTE", wh.outputs[1], 0)
+        soil = mth("MULTIPLY", mth("SUBTRACT", 1.0, mth("MULTIPLY", mth("LESS_THAN", wh.outputs[1], 0.0), .7)), SOIL.get(m.name, 1.0))
         isp = mth("GREATER_THAN", pw, .3)
         rnd = mth("FRACT", mth("MULTIPLY", mth("SINE", mth("ADD", mth("MULTIPLY", pw, 12.98), mth("ADD", mth("MULTIPLY", ph, 78.2), mth("MULTIPLY", sep.outputs[0], 41.3)))), 4375.85), 0)
         rnd2 = mth("FRACT", mth("MULTIPLY", rnd, 61.7), 0)
@@ -161,11 +182,11 @@ def materials(tex):
         # runs that start at the upper seam and thin out below
         run = mth("MULTIPLY", mth("MULTIPLY", wm.outputs[0], mth("POWER", 2.0, mth("MULTIPLY", down, -.75))), mth("MULTIPLY", isp, age))
         rust = mth("MULTIPLY", mth("MULTIPLY_ADD", blot, 5.0, -3.0, True), isp)
-        col = mixc(mth("MULTIPLY", rim, .55), col, mixc(1.0, col, (.30, .25, .20), "MULTIPLY"))
-        col = mixc(mth("MULTIPLY", run, .95, None, True), col, mixc(1.0, col, (.36, .27, .19), "MULTIPLY"))
+        col = mixc(mth("MULTIPLY", mth("MULTIPLY", rim, .55), soil), col, mixc(1.0, col, (.30, .25, .20), "MULTIPLY"))
+        col = mixc(mth("MULTIPLY", mth("MULTIPLY", run, .95, None, True), soil), col, mixc(1.0, col, (.36, .27, .19), "MULTIPLY"))
         rs = mth("ADD", mth("MULTIPLY", run, mth("MULTIPLY", rust, .9)), mth("MULTIPLY", dm.outputs[2], mth("MULTIPLY", isp, mth("MULTIPLY_ADD", blot, 1.2, -.1, True))), None, True)
         rs = mth("ADD", rs, mth("MULTIPLY", mth("POWER", rim, 2.0), mth("MULTIPLY", rust, .7)), None, True)
-        col = mixc(mth("MULTIPLY", rs, .62), col, (.17, .082, .040))
+        col = mixc(mth("MULTIPLY", mth("MULTIPLY", rs, .62), soil), col, (.17, .082, .040))
         col = mixc(mth("MULTIPLY", mth("MULTIPLY", dm.outputs[0], isp), .82), col, (.03, .027, .024))
         chip = mth("MULTIPLY", mth("ADD", mth("MULTIPLY", dm.outputs[1], .7), mth("MULTIPLY", wm.outputs[2], .55)), isp, None, True)
         col = mixc(chip, col, (.36, .34, .32))
@@ -180,7 +201,7 @@ def materials(tex):
         nz.inputs["Detail"].default_value = 7
         nz.inputs["Roughness"].default_value = .68
         link(mp.outputs[0], nz.inputs["Vector"])
-        col = mixc(mth("MULTIPLY_ADD", nz.outputs[0], 2.2, -1.28, True), col, mixc(1.0, col, (.42, .38, .33), "MULTIPLY"))
+        col = mixc(mth("MULTIPLY", mth("MULTIPLY_ADD", nz.outputs[0], 2.2, -1.28, True), soil), col, mixc(1.0, col, (.42, .38, .33), "MULTIPLY"))
         # rain and vent streaks: long thin brown runs, only in some places
         st = new("ShaderNodeVectorMath")
         st.operation = "MULTIPLY"
@@ -192,7 +213,7 @@ def materials(tex):
         ns.inputs["Roughness"].default_value = .7
         link(st.outputs[0], ns.inputs["Vector"])
         f = mth("MULTIPLY", mth("MULTIPLY_ADD", ns.outputs[0], 5.0, -2.75, True), mth("MULTIPLY_ADD", nz.outputs[0], 3.5, -1.35, True))
-        col = mixc(mth("MULTIPLY", mth("MULTIPLY", f, .75), mth("SUBTRACT", 1.0, isp)), col, mixc(1.0, col, (.40, .30, .22), "MULTIPLY"))
+        col = mixc(mth("MULTIPLY", mth("MULTIPLY", mth("MULTIPLY", f, .75), mth("SUBTRACT", 1.0, isp)), soil), col, mixc(1.0, col, (.40, .30, .22), "MULTIPLY"))
         # worn edges: bright metal on dark, rubbed grey on paint
         nz2 = new("ShaderNodeTexNoise")
         nz2.inputs["Scale"].default_value = 2.2
@@ -200,15 +221,31 @@ def materials(tex):
         link(g.outputs["Position"], nz2.inputs["Vector"])
         w = mth("MULTIPLY", sep.outputs[1], mth("MULTIPLY_ADD", nz2.outputs[0], 4.0, -1.5, True))
         edge = {"IS_White": (.33, .30, .27), "IS_Gold": (.80, .63, .33), "IS_Bronze": (.7, .5, .24)}.get(m.name, (.42, .42, .42))
-        col = mixc(mth("MULTIPLY", w, .75), col, edge)
+        near = new("ShaderNodeCombineColor")                                            # bare metal has its grain too
+        for i in range(3):
+            link(mth("MULTIPLY_ADD", mt.outputs[1], 2.4, -.2), near.inputs[i])
+        col = mixc(mth("MULTIPLY", w, .75), col, mixc(1.0, near.outputs[0], edge, "MULTIPLY"))
+        gr = mth("MULTIPLY", sep.outputs[2], mth("MULTIPLY_ADD", nz2.outputs[0], 2.0, -.3, True))   # grease round a bolt's foot
+        col = mixc(mth("MULTIPLY", gr, .85), col, mixc(1.0, col, (.30, .235, .17), "MULTIPLY"))
         link(col, b.inputs["Base Color"])
         orm = new("ShaderNodeSeparateColor")
         link(img("orm"), orm.inputs[0])
-        link(orm.outputs[1], b.inputs["Roughness"])
+        link(mth("MULTIPLY_ADD", ms.outputs[2], 2 * mi[4], mth("SUBTRACT", orm.outputs[1], mi[4]), True), b.inputs["Roughness"])
+        if m.name in ("IS_Cloth", "IS_EmblemCloth"):
+            b.inputs["Sheen Weight"].default_value = .35
+            b.inputs["Sheen Roughness"].default_value = .35
+            b.inputs["Sheen Tint"].default_value = (1.0, .45, .40, 1)
         link(mth("MAXIMUM", orm.outputs[2], mth("MAXIMUM", mth("MULTIPLY", w, .7), mth("MULTIPLY", chip, .8))), b.inputs["Metallic"])
         nm = new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = .8
-        link(img("nor"), nm.inputs["Color"])
+        lean, both = new("ShaderNodeVectorMath"), new("ShaderNodeVectorMath")
+        lean.operation = both.operation = "MULTIPLY_ADD"
+        link(mt.outputs[0], lean.inputs[0])
+        lean.inputs[1].default_value, lean.inputs[2].default_value = (mi[2], mi[2], 0), (-.5 * mi[2], -.5 * mi[2], 0)
+        link(img("nor"), both.inputs[0])
+        both.inputs[1].default_value = (1, 1, 1)
+        link(lean.outputs[0], both.inputs[2])
+        link(both.outputs[0], nm.inputs["Color"])
         dn = new("ShaderNodeNormalMap")                                                 # the detail picture's own bumps on top
         dn.uv_map = "Plate"
         link(isp, dn.inputs["Strength"])

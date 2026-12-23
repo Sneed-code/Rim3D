@@ -155,12 +155,14 @@ if __name__ == "__main__":
     s = load("SolarPanel004", "Color", 4)
     g = step(cloud(41, 160), -.2, 1.8)
     save("IS_Solar", mix(s * np.array([.5, .42, .42]) + .015, np.ones_like(s) * .2, g * .16), nrm("SolarPanel004", 4) * .6, .46 + g * .12 + scr * .1, .0)
-    # crimson banner cloth: woven scan, sun-bleached and sooty in patches
-    w = flat(lum(load("Fabric030", "Color")), 60)
-    c = np.array((.34, .035, .04), np.float32) * np.ones((N, N, 3), np.float32) * (1 + (w - 1) * 1.5)[..., None] * (1 + cloud(51, 90) * .10)[..., None]
-    c = mix(c, np.array((.42, .13, .10), np.float32) * np.ones_like(c), step(patchy(52, 120), .2, 2.2) * .35)
-    c = mix(c, np.array((.07, .035, .028), np.float32) * np.ones_like(c), np.clip(step(patchy(53, 140), .2, 2.0) * .5 + drip * .35, 0, .7))
-    save("IS_Cloth", c, nrm("Fabric030"), np.full((N, N), .88, np.float32), .0)
+    # crimson banner cloth, kept clean: deep dye that took a little unevenly, a brushed nap; its threads are in IS_Micro_Weave
+    nap = cloud(54, 3, 14) * .5 + cloud(55, 9, 8) * .5
+    c = np.array((.38, .026, .033), np.float32) * np.ones((N, N, 3), np.float32) * (1 + cloud(51, 90) * .06 + cloud(56, 24) * .035 + nap * .035)[..., None]
+    c = mix(c, np.array((.30, .014, .032), np.float32) * np.ones_like(c), step(patchy(52, 150), .3, 2.4) * .35)
+    save("IS_Cloth", c, from_height(cloud(57, 22) * .9, 1.0), .80 + nap * .03, .0)
+    # braid of gold thread, sewn on the banners
+    c = np.array((.54, .42, .21), np.float32) * np.ones((N, N, 3), np.float32) * (1 + cloud(51, 90) * .07 + nap * .05)[..., None]
+    save("IS_ClothGold", c, from_height(cloud(57, 22) * .9, 1.0), .46 + nap * .03, .55)
     # seat leather, black-brown and crimson: rubbed paler where people sit, darker in the grain
     for name, rgb, worn, seed in (("IS_Leather", (.105, .085, .075), (.23, .18, .15), 61), ("IS_LeatherRed", (.27, .040, .038), (.42, .13, .10), 63)):
         w = flat(lum(load("Leather026", "Color")), 80)

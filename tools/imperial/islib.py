@@ -4,7 +4,7 @@ A Kit collects faces in metres: x to port, y towards the stern, z up. Armour is 
 block in chamfered plates of uneven size with dark gaps between them, so no piece needs its own texture. Faces carry UVs in
 real metres (6 m a repeat, v up the plate) and a vertex colour: r = tone of the plate, g = worn edge, b = dirt, a = 1 - heat.
 Every plate also knows where on itself a point is: UV layer "Plate" = metres from its lower left corner, "PlateSize" = its
-width and height (0 for anything that is no plate). The material uses them for runs, rust and dirt that follow each plate and
+width and height (0 for anything that is no plate; the height is negative indoors, where things are kept clean). The material uses them for runs, rust and dirt that follow each plate and
 for the details of the shared IS_Detail sheet, without a single extra triangle.
 """
 import math
@@ -15,7 +15,7 @@ import bmesh
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6}
+TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_ClothGold": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6}
 PLAIN = {"IS_Lit", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Hazard", "IS_Screen"}
 
 
@@ -93,6 +93,7 @@ class Kit:
         self.name = name
         self.M = Matrix.Identity(4)
         self.rng = random.Random(seed or name)
+        self.own = random.Random(5)                                                     # for looks added later: keeps every layout drawn from rng as it was
         self.v, self.f, self.m, self.uv, self.col, self.sm, self.pl = [], [], [], [], [], [], []
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
         self.nrm = {}
@@ -124,7 +125,10 @@ class Kit:
                 self.nrm[len(self.f) - 1] = [(Q3 @ Vector(nrm[i])).normalized() for i in f]
             self.col.append((tone, edge[k] if edge else 0.0, dirt))
             q = [pl[i] for i in f] if pl else None
-            self.pl.append(q if q else [(0, 0, 0, 0)] * len(f))
+            q = q if q else [(0, 0, 0, 0)] * len(f)
+            if self.fine > 1:                                                           # indoors: kept clean, told by a height below zero
+                q = [(a, b, w, -max(h, .001)) for a, b, w, h in q]
+            self.pl.append(q)
             if self.heat:
                 self.hot = getattr(self, "hot", {})
                 self.hot[len(self.f) - 1] = [min(1, max(0, self.heat(p))) for p in P]
@@ -284,10 +288,22 @@ class Kit:
                             self.bolt(.028)
 
     def bolt(self, r=.03, mat="IS_Steel"):
+        """Hexagon head with its corners turned off, on a washer; no two the same tone or turned the same way, grease round the foot."""
+        q, t = self.own.uniform(0, 1), self.own.uniform(.34, .66)
         k = 6
-        V = [(r * math.cos(math.tau * i / k), r * math.sin(math.tau * i / k), 0) for i in range(k)] + \
-            [(r * .8 * math.cos(math.tau * i / k), r * .8 * math.sin(math.tau * i / k), r * .7) for i in range(k)]
-        self.add(V, [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)] + [tuple(range(k, 2 * k))], mat, .5, [1] * k + [0])
+
+        def ring(n, rad, z):
+            return [(rad * math.cos(math.tau * (i / n + q)), rad * math.sin(math.tau * (i / n + q)), z) for i in range(n)]
+        if self.fine <= 1:                                                              # outside: thousands of them, seen from metres
+            self.add(ring(k, r, 0) + ring(k, r * .8, r * .7), [(i, (i + 1) % k, k + (i + 1) % k, k + i) for i in range(k)] + [tuple(range(k, 2 * k))],
+                     mat, t, [1] * k + [0])
+            return
+        w = 10
+        self.add(ring(w, r * 1.34, 0) + ring(w, r * 1.26, r * .16), [(i, (i + 1) % w, w + (i + 1) % w, w + i) for i in range(w)] + [tuple(range(w, 2 * w))],
+                 mat, t - .08, [.7] * w + [0], dirt=.8, uvo=(self.own.random(), self.own.random()))
+        self.add(ring(k, r, r * .14) + ring(k, r, r * .62) + ring(k, r * .84, r * .76),
+                 [(j * k + i, j * k + (i + 1) % k, (j + 1) * k + (i + 1) % k, (j + 1) * k + i) for j in range(2) for i in range(k)] + [tuple(range(2 * k, 3 * k))],
+                 mat, t, [.15] * k + [1] * k + [.1], dirt=.12)
 
     def trinket(self, w, h, mat, tone):
         """Something small on a plate: hatch, vent, handle, welded patch."""
@@ -375,7 +391,7 @@ class Kit:
                 F.append((k * n + i, k * n + j, (k + 1) * n + j, (k + 1) * n + i))
                 e.append(.6 if d < .06 else 0.0)
                 mm.append(mats[k] if mats else (mat if isinstance(mat, str) else mat[k]))
-                s = 1 / TILE.get(mm[-1], 6.0)
+                s = self.fine / TILE.get(mm[-1], 6.0)
                 u0, u1 = A[i] * rm * s, (A[i] + (a1 - a0) / seg) * rm * s
                 uv.append([(u0, L * s), (u1, L * s), (u1, (L + d) * s), (u0, (L + d) * s)])
             L += d
