@@ -521,3 +521,49 @@ TEST_CASE("Wires: several hundred cost little") {
         }
     }
 }
+
+TEST_CASE("Wires: the line to a pole not planned yet is the line it gets, and wires are picked by looking at them") {
+    WireFixture f;
+    const Entity post = f.put("PowerPost", 13, 10);
+    CHECK(post != kNoEntity);
+    const DefId kind = f.sim.defs().idOf("Things", "PowerPost");
+    const WirePlan before = f.sim.wires().planToNew(CellPos{13, 10, 0}, kind, CellPos{24, 12, 0});
+    CHECK_MESSAGE(before.whyNot.empty(), before.whyNot);
+    CHECK(f.sim.wires().planToNew(CellPos{13, 10, 0}, kind, CellPos{40, 10, 0}).whyNot.rfind("too far", 0) == 0);
+    CHECK_FALSE(f.sim.wires().planToNew(CellPos{30, 30, 0}, kind, CellPos{40, 10, 0}).whyNot.empty());
+    // Planned together, in one go: the pole's plan, then the wire to it.
+    f.sim.submit(UnlockResearchCommand{"Electricity"});
+    f.sim.submit(PlaceBlueprintCommand{"PowerPost", "", CellPos{24, 12, 0}, Rot4::North});
+    f.sim.submit(WireCommand{WireAction::Place, CellPos{13, 10, 0}, CellPos{24, 12, 0}, 0});
+    f.run(2);
+    WIRE_REQUIRE(f.sim.wires().all().size() == 1);
+    const WireSpan s = f.sim.wires().span(f.sim.wires().all()[0]);
+    CHECK(s.length == doctest::Approx(before.span.length).epsilon(0.03));
+    CHECK(s.b.z == doctest::Approx(before.span.b.z));
+    // From an eye 3 m to the side, through the middle of the wire, and past it.
+    const WirePoint mid = s.at(0.5f);
+    float along = 0.0f;
+    const uint32_t id = f.sim.wires().all()[0].id;
+    CHECK(f.sim.wires().nearest(WirePoint{mid.x, mid.y - 3.0f, 1.7f}, WirePoint{mid.x, mid.y + 3.0f, 2.0f * mid.z - 1.7f}, 0.1f, &along) == id);
+    CHECK(along == doctest::Approx(0.5f).epsilon(0.05));
+    CHECK(f.sim.wires().nearest(WirePoint{mid.x, mid.y - 3.0f, 1.7f}, WirePoint{mid.x, mid.y + 3.0f, 1.7f}, 0.5f, nullptr) == 0);
+}
+
+TEST_CASE("Wires: the smoke test's line, from a generator over every kind of pole to a wall, carries power the whole way") {
+    WireFixture f(128);
+    const int y = 40;
+    f.put("WoodFiredGenerator", 10, y);
+    f.put("PowerPost", 19, y);
+    f.put("UtilityPole", 31, y + 1);
+    f.put("UtilityPole", 56, y);
+    f.put("PowerPylon", 84, y);
+    f.put("Wall", 96, y);
+    const int xs[] = {10, 19, 31, 56, 84, 96};
+    const int ys[] = {y, y, y + 1, y, y, y};
+    for (int i = 1; i < 6; ++i) {
+        CHECK_MESSAGE(f.strung(xs[i - 1], ys[i - 1], xs[i], ys[i]) != 0, f.error);
+    }
+    f.run(3);
+    CHECK(f.sim.wires().all().size() == 5);
+    CHECK(f.sim.wires().live(f.sim.wires().all().back(), 1));
+}

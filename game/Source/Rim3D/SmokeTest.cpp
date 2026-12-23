@@ -281,6 +281,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildDistrictPhases();
 	}
+	else if (TestName == TEXT("wires"))
+	{
+		BuildWiresPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();

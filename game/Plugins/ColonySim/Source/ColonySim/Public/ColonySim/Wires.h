@@ -230,6 +230,8 @@ public:
     // ---- Planning ---------------------------------------------------------------------------------
     // The wire from `a` to `b` as it would hang, and why it can't be. For walls it tries the bracket first, then the mast.
     WirePlan plan(CellPos a, CellPos b) const;
+    // The same to a pole that is not there yet: `poleDef` planned with its footprint's first cell at `origin`, facing North.
+    WirePlan planToNew(CellPos a, DefId poleDef, CellPos origin) const;
     // Plans it; 0 with `error` when it can't be.
     uint32_t place(CellPos a, CellPos b, std::string& error);
     // Drops a plan; marks a strung wire to be taken down (or not any more).
@@ -255,7 +257,9 @@ public:
     bool holdsUp(Entity building) const;
     bool takingDown(const Wire& wire) const;
     // The nearest wire to a point, within `reach` metres (picking).
-    uint32_t nearest(WirePoint p, float reach) const;
+    uint32_t nearest(WirePoint p, float reach) const { return nearest(p, p, reach, nullptr); }
+    // The nearest to a line of sight from `p` to `q`; `along` gets how far along it (0 to 1).
+    uint32_t nearest(WirePoint p, WirePoint q, float reach, float* along) const;
     void views(std::vector<WireView>& out) const;
     // For the grid, in id order.
     void links(std::vector<WireLink>& out) const;

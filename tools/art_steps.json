@@ -278,6 +278,15 @@
       "run": [{"commandlet": "FoliageMaterials", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "wire-art",
+      "what": "Hanging power wires: the stranded copper and how it sags and swings (docs/design/power-wires.md)",
+      "after": ["foliage-materials"],
+      "inputs": ["game/Source/Rim3DEditor/WireShader.hlsl", "game/Source/Rim3DEditor/WireArtCommandlet.cpp", "game/Source/Rim3D/WireShared.h"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Wires"],
+      "run": [{"commandlet": "WireArt", "args": ["-maps={codex}/BS_Textures", "-AllowCommandletRendering"]}]
+    },
+    {
       "name": "plant-art",
       "what": "The jungle plant library: 99 kinds of plant from young to dead (docs/design/plant-library.md)",
       "inputs": ["data/defs/Rules/PlantModels.json"],
@@ -846,7 +855,7 @@
       "name": "wet-look",
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
-                "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
+                "water-art", "wire-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",

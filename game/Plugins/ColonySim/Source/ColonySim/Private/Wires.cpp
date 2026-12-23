@@ -68,6 +68,11 @@ float wireSegments(const WirePoint& p1, const WirePoint& q1, const WirePoint& p2
     return wireDist(u, v);
 }
 
+std::string wireTooFar(float ground, float most) {
+    return "too far: " + std::to_string(static_cast<int>(std::ceil(ground))) + " m, and the longest here is " +
+           std::to_string(static_cast<int>(most)) + " m; put a pole between";
+}
+
 }  // namespace
 
 WirePoint WireSpan::at(float t) const {
@@ -508,8 +513,69 @@ WirePlan Wires::plan(CellPos a, CellPos b) const {
         p.copper = std::max(1, static_cast<int>(std::ceil(p.span.length * rules_.copperPerM)));
         p.whyNot = whyBlocked(ea, eb, p.span, p.clearance, &p.warning);
         if (p.span.ground > p.maxSpan) {
-            p.whyNot = "too far: " + std::to_string(static_cast<int>(std::ceil(p.span.ground))) + " m, and the longest here is " +
-                       std::to_string(static_cast<int>(p.maxSpan)) + " m";
+            p.whyNot = wireTooFar(p.span.ground, p.maxSpan);
+        }
+        if (tries == 0 || p.whyNot.empty()) {
+            best = p;
+        }
+        if (p.whyNot.empty() || p.span.ground > p.maxSpan) {
+            break;
+        }
+    }
+    return best;
+}
+
+WirePlan Wires::planToNew(CellPos a, DefId poleDef, CellPos origin) const {
+    WirePlan p;
+    p.a.cell = a;
+    p.b.cell = origin;
+    const WirePoleSpec* spec = pole(poleDef);
+    if (spec == nullptr) {
+        p.whyNot = "that is no pole";
+        return p;
+    }
+    if (p.whyNot = whyNoEnd(a); !p.whyNot.empty()) {
+        return p;
+    }
+    const Def& def = defs_.get(poleDef);
+    const WireHolder h = wireHolderAt(map_, things_, links_.construction, a);
+    const int sizeX = std::max(1, static_cast<int>(def.numberAt("size", 0, 1.0)));
+    const int sizeY = std::max(1, static_cast<int>(def.numberAt("size", 1, 1.0)));
+    WireEnd eb;
+    eb.kind = WireEndKind::Pole;
+    eb.rect = footprintRect(origin, sizeX, sizeY, Rot4::North);
+    const float mx = static_cast<float>(eb.rect.minX) + static_cast<float>(sizeX) * 0.5f;
+    const float my = static_cast<float>(eb.rect.minY) + static_cast<float>(sizeY) * 0.5f;
+    const int most = pole(h.def) != nullptr          ? static_cast<int>(pole(h.def)->insulators.size()) * 2
+                     : defs_.get(h.def).has("power") ? rules_.machineWires
+                                                     : rules_.wallWires;
+    if (wiresAt(h.rect) >= most) {
+        p.whyNot = "that " + defs_.get(h.def).label() + " holds as many wires as it can (" + std::to_string(most) + ")";
+        return p;
+    }
+    eb.foot = map_.heightAt(mx, my, origin.level);
+    eb.at = WirePoint{mx + spec->insulators[0].x, my + spec->insulators[0].y, eb.foot + spec->insulators[0].z};
+    eb.mastFrom = eb.at.z;
+    eb.span = spec->span;
+    eb.pull = spec->pull;
+    p.a = WireAnchor{CellPos{h.rect.minX, h.rect.minY, h.rect.level}, false, 0};
+    if (const WirePoleSpec* from = pole(h.def)) {
+        p.a.slot = freeSlot(h.rect, *from, WirePoint{mx, my, 0.0f});
+    }
+    WirePlan best = p;
+    for (int tries = 0; tries < 2; ++tries) {
+        p.a.high = tries == 1;
+        const WireEnd ea = endAt(p.a, WirePoint{mx, my, 0.0f});
+        if (p.a.high && ea.kind != WireEndKind::Wall) {
+            break;
+        }
+        p.span = spanOf(ea, eb);
+        p.maxSpan = std::min(ea.span, eb.span);
+        p.copper = std::max(1, static_cast<int>(std::ceil(p.span.length * rules_.copperPerM)));
+        p.warning.clear();
+        p.whyNot = whyBlocked(ea, eb, p.span, p.clearance, &p.warning);
+        if (p.span.ground > p.maxSpan) {
+            p.whyNot = wireTooFar(p.span.ground, p.maxSpan);
         }
         if (tries == 0 || p.whyNot.empty()) {
             best = p;
@@ -711,22 +777,26 @@ bool Wires::holdsUp(Entity building) const {
     return false;
 }
 
-uint32_t Wires::nearest(WirePoint p, float reach) const {
+uint32_t Wires::nearest(WirePoint p, WirePoint q, float reach, float* along) const {
     uint32_t best = 0;
     float bestDist = reach;
     for (size_t i = 0; i < wires_.size(); ++i) {
         const Cached& c = cached_[i];
-        if (p.x < c.minX - reach || p.x > c.maxX + reach || p.y < c.minY - reach || p.y > c.maxY + reach) {
+        if (std::max(p.x, q.x) < c.minX - reach || std::min(p.x, q.x) > c.maxX + reach || std::max(p.y, q.y) < c.minY - reach ||
+            std::min(p.y, q.y) > c.maxY + reach) {
             continue;
         }
         const int n = std::max(4, static_cast<int>(c.span.ground));
         for (int k = 0; k < n; ++k) {
             float s = 0.0f, t = 0.0f;
-            const float d = wireSegments(p, p, c.span.at(static_cast<float>(k) / static_cast<float>(n)),
+            const float d = wireSegments(p, q, c.span.at(static_cast<float>(k) / static_cast<float>(n)),
                                          c.span.at(static_cast<float>(k + 1) / static_cast<float>(n)), s, t);
             if (d < bestDist) {
                 bestDist = d;
                 best = wires_[i].id;
+                if (along != nullptr) {
+                    *along = s;
+                }
             }
         }
     }

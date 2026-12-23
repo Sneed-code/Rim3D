@@ -48,6 +48,7 @@ namespace colony { class Map; }
  * look (L1, the look bench: the same shots of seed 42 every run for the before and after sheets; tools/look_sheet.ps1).
  * holsters (sneed 2026-11-30: carried weapons slung on the back and holstered on the hips of eight body types, clear of the head; pictures from behind and both sides).
  * district (one realistic city district from the concept art's viewpoint at Low, Medium, High and Ultra; pictures and frame times).
+ * wires (power-wires.md: a line of poles planned by clicks, in a storm, close up, strung by a builder, torn and live; pictures).
  * suits (suit-body.md: the Concord's suits worn with their own weapons: size, hands on the grips, through a door, and back to normal when taken off; pictures).
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
@@ -179,6 +180,7 @@ private:
 	void BuildWaterPhases();        // SmokeTestWater.cpp
 	void BuildFloodPhases();        // SmokeTestFlood.cpp (moving water: a pool, a burst tank, a river let in)
 	void BuildPowerPhases();        // SmokeTestPower.cpp
+	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildRoadsPhases();        // SmokeTestRoads.cpp (city roads and pavements, docs/design/roads.md)
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
