@@ -28,7 +28,7 @@ A worn, crowded tropical port city that grew in layers over 750 years. Three era
 - **Reach era (the docks, the Furnace, Highgarden):** new money: steel, cladding, glass offices, Frontier
   Tropical presets (the same kit the colonies use), cranes.
 - **Concord (the Palatine, checkpoints, the Tithe Court, the garrison):** white honed stone, gold inlay, bronze doors,
-  blue-and-gold banners with the Concord's emblem (a sunburst in a ring of seven stars), mosaic floors, domes. The only
+  blue-and-gold banners with the Concord's emblem (the orbit star, `imperial-style.md`), mosaic floors, domes. The only
   buildings in the city that are clean and kept up.
 
 The materials, in short: Same climate as the Frontier Tropical kit, so the

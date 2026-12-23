@@ -12,6 +12,10 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 | `furniture.py` | what stands in the rooms: command cradle, desks, seats, chart table, racks; `inside.py --room trial --view 1..6` shows it by itself |
 | `make_screens.py <out>` | the sheet with twelve screen pictures and the chart table's city |
 | `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005, Fabric030, Leather026 |
+| `emblem.py <tex> <out>` | the Concord's emblem: shape, sheets and mesh, the one source for all of it (`docs/design/imperial-style.md`, "Emblems") |
+| `flat_emblem.py <out> [assets/ui/icons]` | the emblem as see-through pictures for signs, and the three faction icons |
+| `new_emblem.py <pieces> <emblem sheets> <out> <piece> ...` | puts it on finished armour, weapons and robots without repainting; run it after `run_paint.sh` |
+| `suit_emblem.py` | carries it from there into the skinned suits (no body or new rig needed) and compares every bone and corner |
 | `make_detail.py` | the shared plate detail and wear sheets |
 | `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |

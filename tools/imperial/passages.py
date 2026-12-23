@@ -131,9 +131,9 @@ def cross(name, shut=()):
     k = Kit(name)
     k.fine = 2.6
     floor(k, [(-W, -W), (W, -W), (W, W), (-W, W)], "IS_Deck", (1.0, 1.5))
-    k.lathe([(.62, 0), (.62, .03), (.54, .035), (.54, .012), (.001, .012)], "IS_Bronze", 32, None, .5, False)
-    with k.at(T(0, 0, .014)):
-        orn.orbit_star(k, .40, .018)
+    k.lathe([(.750, 0), (.750, .030), (.735, .036), (.720, .030), (.720, .010)], "IS_Bronze", 128, None, .5, False)
+    with k.at(T(0, 0, .024)):                                                          # the emblem on its disc, let into the deck
+        orn.orbit_star(k, .42, .050, "medal", 12000)
     ceiling(k, [(-W, -W), (W, -W), (W, W), (-W, W)], H)
     for side, a in (("y+", 0), ("x-", 90), ("y-", 180), ("x+", 270)):
         with k.at(R(0, 0, a)):                                                      # each side drawn as if it were the far one

@@ -97,6 +97,7 @@ class Kit:
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
         self.pfine = 1.0                                                                # plates count as this many times bigger, so a small craft gets finer rivets, seams and runs
         self.boltr = .028
+        self.nrm = {}
         self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
@@ -104,12 +105,14 @@ class Kit:
         return _At(self, m)
 
     # ---- faces
-    def add(self, V, F, mat, tone=None, edge=None, smooth=False, uvo=None, uvs=None, dirt=0.0, pl=None):
-        """V points, F index lists, mat one name or one a face, edge: which faces are worn edges (list of 0..1)."""
+    def add(self, V, F, mat, tone=None, edge=None, smooth=False, uvo=None, uvs=None, dirt=0.0, pl=None, nrm=None):
+        """V points, F index lists, mat one name or one a face, edge: which faces are worn edges (list of 0..1).
+        nrm: a normal for each point, for shapes whose form is in their own sheet of bumps (the emblem)."""
         base = len(self.v)
         W = [self.M @ Vector(p) for p in V]
         self.v.extend(W)
-        flip = self.M.to_3x3().determinant() < 0
+        Q3 = self.M.to_3x3()
+        flip = Q3.determinant() < 0
         tone = self.rng.uniform(.42, .58) if tone is None else tone
         uvo = (self.rng.random(), self.rng.random()) if uvo is None else uvo
         for k, f in enumerate(F):
@@ -119,6 +122,8 @@ class Kit:
             self.f.append([base + i for i in f])
             self.m.append(m)
             self.sm.append(smooth)
+            if nrm:
+                self.nrm[len(self.f) - 1] = [(Q3 @ Vector(nrm[i])).normalized() for i in f]
             self.col.append((tone, edge[k] if edge else 0.0, dirt))
             q = [pl[i] for i in f] if pl else None
             self.pl.append(q if q else [(0, 0, 0, 0)] * len(f))
@@ -563,6 +568,14 @@ class Kit:
         me.update(calc_edges=True)
         me.validate()
         me.set_sharp_from_angle(angle=math.radians(38))
+        if self.nrm and len(me.polygons) == len(self.f):
+            cn = np.zeros(int(nl.sum()) * 3, np.float32)
+            me.corner_normals.foreach_get("vector", cn)
+            cn = cn.reshape(-1, 3)
+            at = np.concatenate([[0], np.cumsum(nl)])
+            for i, q in self.nrm.items():
+                cn[at[i]:at[i + 1]] = q
+            me.normals_split_custom_set(cn.tolist())
         return me
 
     def tris(self):

@@ -51,6 +51,9 @@ ROOMS = [
 ARRIVAL = (75.5, 39.5)                                                                  # in the hangar, by the way out
 # eye, what it looks at (ship's frame), field of view: the pictures, and the smoke test `aboard` (printed by --views)
 VIEWS = {
+    "emblem": ((40.05, 37.30, 1.20), (41.35, 37.48, .0), 58),
+    "medallion": ((44.4, 37.85, 1.72), (41.5, 37.45, .42), 74),
+    "banner": ((53.55, 46.2, 1.55), (55.5, 46.2, 1.45), 60),
     "hangar": ((77.2, 37.6, 1.7), (60.0, 44.2, 2.2), 74), "hangar_door": ((60.6, 40.6, 1.68), (54.5, 43.4, 1.35), 66),
     "ring": ((54.9, 51.4, 1.68), (54.2, 41.0, 1.4), 70), "crossing": ((44.8, 37.9, 1.68), (40.6, 37.3, 1.35), 74),
     "bridge_door": ((48.4, 39.9, 1.68), (47.9, 30.0, 1.45), 66), "bridge": ((49.8, 33.4, 1.72), (47.4, 20.5, 1.45), 74),

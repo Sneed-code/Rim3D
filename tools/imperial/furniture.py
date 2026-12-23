@@ -396,7 +396,7 @@ def cradle(k):
         k.bar((s * .06, e.y, e.z - .05), top + Vector((s * .10, 0, 0)), .035, .05, "IS_Steel", .008)
         hose(k, [(s * .05, e.y + .12, e.z - .08), (s * .16, e.y + .22, e.z - .20), up @ Vector((s * .36, .42, -.10))], .015, "IS_Dark", 8, 10, 4)
     with k.at(basis((0, 1.02 - .345, .30), (0, -1, .5))):                                # the star, small, on the foot
-        orn.orbit_star(k, .075, .2)
+        orn.orbit_star(k, .085, .2, tris=2500)
 
 
 def desk(k, w=1.7, shows=("coast", "log"), hood=True):
@@ -707,8 +707,11 @@ def cloth_panel(k, w=1.0, h=2.2, star=True):
         for i in range(n):
             k.box(((i + .5) / n * w - w / 2, y - (.045 if y == 0 else -.045), .062), (.045, .03, .026), "IS_Steel", .005)
     if star:
-        with k.at(T(0, -h * .40, .046)):
-            orn.orbit_star(k, w * .24, .035)
+        def ground(x, y):
+            u, v = .5 + x / w, .43 - y / (h - .10)
+            p = at(u, v, .0015)
+            return p, (at(u + .01, v) - at(u - .01, v)).cross(at(u, v - .01) - at(u, v + .01)).normalized()
+        orn.orbit_star(k, w * .27, .035, "cloth", 9000, ground)
 
 
 def rack(k, shows, w=1.08, h=2.45):

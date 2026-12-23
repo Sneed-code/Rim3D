@@ -16,3 +16,9 @@ Built in the cloud by Claude; design in `docs/design/imperial-ship.md`, style fo
 - **Not done:** solid shapes (measured on the PC), placing it over Thalassa (needs dhl24z merged), the climb to orbit as a scene.
   **Nothing compiled or seen in Unreal.** Only Unreal can prove: the materials' brightness, lamp strength, frame rate, sounds in place.
 - **Merge note:** the janissary branch v4wpke also has a `tools/imperial/` folder; no file has the same name.
+- **New emblem (2026-12-23, sneed: "ornate, detailed, ancient, consistent everywhere"):** one rule-made emblem (`tools/imperial/emblem.py`) replaces the plain
+  star on the ship, its rooms and banners, janissary chests, shoulders, belts, helmets and cloth, weapons, the tower shield and the Warden; the sun
+  marks on shoulders and belts became the same emblem. The three faction icons no longer show crowns or purple. Models in project files `v4wpke/`
+  (same names, fresh checksums), ship kit packed again, ready pieces for other places in `bhmdtz/emblem/`. Not seen in Unreal: the Nanite pieces grew by
+  up to 115,000 triangles a room, the far ship did not.
+- `ShipPart` in ShipGuns.h is now `ShipHullPart` (it clashed with the enum in Ship.h in Unreal's joined files; same name as on mks6fz-empire).
