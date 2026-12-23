@@ -637,7 +637,10 @@ void WorkFlights::sendForStranded(const std::vector<Entity>& waiting) {
             continue;
         }
         const CellPos at = cellOf(reg.get<Position>(who));
-        const bool coming = std::any_of(saved_.flights.begin(), saved_.flights.end(), [&](const WorkFlight& f) { return f.up && map_.regions().canWalk(f.pad, at); });
+        bool coming = std::any_of(saved_.flights.begin(), saved_.flights.end(), [&](const WorkFlight& f) { return f.up && map_.regions().canWalk(f.pad, at); });
+        for (const auto [e, fare] : reg.view<const CraftFare>().each()) {
+            coming = coming || (fare.to.level == Map::kSkyLevel && map_.regions().canWalk(fare.to, at));  // on its way to the craft
+        }
         if (coming) {
             continue;
         }

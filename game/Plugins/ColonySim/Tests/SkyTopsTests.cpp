@@ -650,8 +650,16 @@ TEST_CASE("sky tops: somebody flies the shuttle up for one who is stranded and b
     TOPS_REQUIRE(s.errand("Shuttle_Flyer", job));
     const Entity alone = s.colonist(CellPos{job.stem.x + 1, job.stem.y, job.stem.level}, false);
     const Entity pilot = s.colonist(s.beside(job.home, 1), false);
-    CHECK(s.until(20000, [&] { return s.sat(alone); }) >= 0);
-    CHECK(s.until(20000, [&] { return s.reg().get<Position>(alone).level == 0 && !s.sat(alone) && s.reg().get<Position>(pilot).level == 0 && !s.sat(pilot); }) >= 0);
+    const Entity idler = s.colonist(s.beside(job.home, -1), false);
+    int most = 0;
+    CHECK(s.until(20000, [&] {
+        most = std::max(most, static_cast<int>(s.sat(pilot)) + static_cast<int>(s.sat(idler)));
+        return s.sat(alone);
+    }) >= 0);
+    CHECK(most == 1);  // only one of the two goes
+    CHECK(s.until(20000, [&] { return s.reg().get<Position>(alone).level == 0 && !s.sat(alone) && !s.sat(pilot) && !s.sat(idler) && s.reg().get<Position>(pilot).level == 0; }) >= 0);
     CHECK(s.well(alone));
     CHECK(s.well(pilot));
+    CHECK(s.reg().get<Position>(idler).level == 0);
+    CHECK(s.sim->workFlights().flown() == 2);  // one went, once
 }
