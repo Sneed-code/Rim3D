@@ -447,6 +447,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       time_(),
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
+    fastTravelRules_ = FastTravelRules::read(*defs_);
     if (!settings_.flatMap) {
         // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
         auto made = std::make_unique<Procgen>(*defs_, map_.seed());
@@ -2708,6 +2709,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* point = std::get_if<TravelToPointCommand>(&command)) {
+        std::string why;
+        if (!travelToPoint(point->point, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* place = std::get_if<ClaimPlaceCommand>(&command)) {
         const bool here = place->tile < 0 || world_ == nullptr || place->tile == world_->startTile();
         Sim* map = here ? this : otherMap(place->tile);
@@ -4097,7 +4105,9 @@ void Sim::step() {
     }
 }
 
-void Sim::refreshHomeRange() {
+void Sim::refreshHomeRange() { areas_->setHomeRange(homeRangeCells(), map_.width(), map_.height()); }
+
+std::vector<uint8_t> Sim::homeRangeCells() const {
     const int w = map_.width();
     const int h = map_.height();
     std::vector<uint8_t> cells(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
@@ -4142,7 +4152,7 @@ void Sim::refreshHomeRange() {
             stamp(c.x, c.y);
         }
     }
-    areas_->setHomeRange(std::move(cells), w, h);
+    return cells;
 }
 
 void Sim::setDayMinutes(int minutes) {
@@ -4449,6 +4459,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
@@ -4831,7 +4842,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             const CaravanRules& rules = caravans_->rules();
             const int restHours = (rules.restToHour - rules.restFromHour + 24) % 24;  // 22 to 6: 8
             const double movingSeconds = static_cast<double>(24 - restHours) * static_cast<double>(kSecondsPerHour);
-            v.tilesPerDay = static_cast<float>(movingSeconds * speed / c.cost);
+            v.tilesPerDay = static_cast<float>(movingSeconds * speed * caravans_->realTimeRate() / c.cost);
         }
         out.caravans.push_back(v);
     }
@@ -6265,6 +6276,7 @@ uint64_t Sim::stateHash() const {
             h.add(m.leftAt);
         }
     }
+    hashFastTravel(h);
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);
     }

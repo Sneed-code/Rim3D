@@ -116,14 +116,30 @@ bool UColonyHudSubsystem::DevTravelTo(int32 Tile)
 	{
 		return false;
 	}
-	// There: nothing in the way of looking round.
+	CloseScreensOnArrival();
+	return true;
+}
+
+bool UColonyHudSubsystem::FastTravelTo(uint32 Point, FString& WhyNot)
+{
+	USimSubsystem* Bridge = GetBridge();
+	WhyNot = Bridge ? Bridge->FastTravel(Point) : FString(TEXT("There is no game running."));
+	if (!WhyNot.IsEmpty())
+	{
+		return false;
+	}
+	CloseScreensOnArrival();
+	return true;
+}
+
+void UColonyHudSubsystem::CloseScreensOnArrival()
+{
 	if (UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>(); Protagonist && Protagonist->IsBuildUiOpen())
 	{
 		Protagonist->CloseBuildUi();
 	}
 	CloseTabs();
 	SetGameMenuOpen(false);
-	return true;
 }
 
 void UColonyHudSubsystem::DrawDevSwitches(float Width)

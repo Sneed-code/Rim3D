@@ -19,12 +19,15 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
+
+#include <vector>
 
 namespace
 {
@@ -173,6 +176,27 @@ void USmokeTestSubsystem::BuildDevTravelPhases()
 
 	AddPhase(TEXT("devtravel_town"), [=]() { GoTo(TEXT("devtravel_town"), State->Friend); }, 8.0f, 2.0f,
 		[=]() { CheckTown(TEXT("devtravel_town"), State->Friend); });
+	// Fast travel (docs/design/fast-travel.md): the town is unlocked now; home and back by the player's own buttons.
+	const auto Fast = [=, this](const TCHAR* Phase, uint32 Point)
+	{
+		FString WhyNot;
+		if (!Hud()->FastTravelTo(Point, WhyNot))
+		{
+			Fail(FString::Printf(TEXT("%s: fast travel was refused: %s"), Phase, *WhyNot));
+		}
+	};
+	AddPhase(TEXT("devtravel_fasthome"), [=]() { Fast(TEXT("devtravel_fasthome"), colony::kBasePoint); }, 5.0f, 1.0f,
+		[=]() { CheckWalking(TEXT("devtravel_fasthome"), -1); });
+	AddPhase(TEXT("devtravel_fastback"), [=, this]()
+	{
+		const std::vector<colony::TravelPoint>& Points = Bridge()->GetColonySim()->fastTravel().points;
+		if (Points.empty() || Points.front().tile != State->Friend)
+		{
+			Fail(TEXT("devtravel_fastback: the visited town is no fast travel point"));
+			return;
+		}
+		Fast(TEXT("devtravel_fastback"), Points.front().id);
+	}, 8.0f, 1.0f, [=]() { CheckTown(TEXT("devtravel_fastback"), State->Friend); });
 	AddPhase(TEXT("devtravel_enemy"), [=]() { GoTo(TEXT("devtravel_enemy"), State->Enemy); }, 8.0f, 2.0f,
 		[=]() { CheckTown(TEXT("devtravel_enemy"), State->Enemy); });
 

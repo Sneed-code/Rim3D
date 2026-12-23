@@ -10,6 +10,7 @@
 #include "ColonySim/Doors.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
@@ -710,6 +711,10 @@ public:
     const GodModeState& godModeState() const { return godMode_; }
     // Developer options for looking round the world (docs/design/dev-travel.md).
     const DevOptions& devOptions() const { return dev_; }
+    // Fast travel (FastTravel.h), on the colony's sim: the places unlocked, and why the character can't go to one now (empty: it can).
+    const FastTravelState& fastTravel() const { return fastTravel_; }
+    const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
+    std::string fastTravelProblem(uint32_t point) const;
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -984,6 +989,7 @@ public:
 private:
     // Makes the Home area's cells again (Areas kHomeArea).
     void refreshHomeRange();
+    std::vector<uint8_t> homeRangeCells() const;
     // A caravan formed by colonists on another map; it comes back here once it sets out.
     bool formOnMap(int tile, const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination,
                    int& formed, std::string& error);
@@ -1028,6 +1034,22 @@ private:
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();
     void dropDevMaps();
+    // FastTravel.cpp. The player's own character and the map it stands on (`pawn` none: dead or on the road).
+    struct Traveller {
+        Sim* from = nullptr;
+        int tile = -1;
+        Entity pawn = kNoEntity;
+    };
+    Traveller findTraveller();
+    bool freeTraveller(const Traveller& t, std::string& error);  // off its mount or machine; false: it can't be
+    const TravelPoint* travelPoint(uint32_t id) const;
+    void stepFastTravel();
+    std::string travellerFight(const Traveller& t) const;
+    CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
+    bool freeSpotNear(CellPos want, CellPos& spot);
+    void putAt(Entity pawn, CellPos cell);
+    bool travelToPoint(uint32_t point, std::string& error);
+    void hashFastTravel(StateHasher& h) const;
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -1217,6 +1239,8 @@ private:
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
     DevOptions dev_;
+    FastTravelState fastTravel_;      // the colony's sim only
+    FastTravelRules fastTravelRules_;
 };
 
 }  // namespace colony

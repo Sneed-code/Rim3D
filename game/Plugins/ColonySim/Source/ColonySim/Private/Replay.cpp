@@ -152,6 +152,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
+        j["point"] = travel->point;
+        return j;
+    }
     if (const auto* claim = std::get_if<ClaimPlaceCommand>(&logged.command)) {
         j["tile"] = claim->tile;
         j["cell"] = {claim->cell.x, claim->cell.y, claim->cell.level};
@@ -927,6 +931,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
+                                          std::is_same_v<Type, TravelToPointCommand> ||
                                           std::is_same_v<Type, QuestTuningCommand> ||
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
@@ -2840,6 +2845,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.building = static_cast<Entity>(building);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "TravelToPoint") {
+            TravelToPointCommand c;
+            if (!r.integer(j, "point", c.point, where)) {
+                return false;
+            }
+            out.command = c;
             return true;
         }
         if (type == "ClaimPlace") {

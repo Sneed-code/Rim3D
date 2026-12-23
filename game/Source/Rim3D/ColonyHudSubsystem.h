@@ -165,6 +165,9 @@ public:
 	// Developer travel (docs/design/dev-travel.md, ColonyHudDevTravel.cpp): the main character to a world tile at once, under 0
 	// home; closes the menu, the world map and the build screen when it worked. Why not is kept for the travel page.
 	bool DevTravelTo(int32 Tile);
+	// Fast travel (docs/design/fast-travel.md): the main character to a TravelPoint at once, 0 the colony, with the same screens
+	// closed. False when the game refused, `WhyNot` in plain words.
+	bool FastTravelTo(uint32 Point, FString& WhyNot);
 	/** "Can't be hurt" (true) or "Nobody turns hostile" (false), switched over. */
 	void ToggleDevOption(bool bSafe);
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
@@ -281,6 +284,8 @@ private:
 	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
 	void DrawDevSwitches(float Width);
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	/** After a travel: nothing in the way of looking round. */
+	void CloseScreensOnArrival();
 	FString DevTravelWhyNot;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
 	void DrawInfoWindow(USimSubsystem& Bridge, float Scale);
