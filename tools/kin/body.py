@@ -153,7 +153,7 @@ def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,se
     hid=np.zeros(len(P),bool)
     if cov:
         pc=np.vstack(cov); tc=cKDTree(pc); dq,j=tc.query(P,k=6); v=pc[j]-P[:,None]; up=(v*N[:,None]).sum(2); side=np.linalg.norm(v-up[...,None]*N[:,None],axis=2); hid=((side<.75)&(up>-.9)&(up<4)).any(1)
-        zt=bh['pelvis'][2]; hid|=(P0[:,2]<zt+(9 if w else 3))&(P0[:,2]>zt-34)&(np.abs(P0[:,0])<24)
+        zt=bh['pelvis'][2]; hid|=(P0[:,2]<zt+(9 if w else -3))&(P0[:,2]>zt-34)&(np.abs(P0[:,0])<24)
         # islands under the cloth count as under it
         vi=np.where(~hid)[0]; nc,lb=sp.csgraph.connected_components(A[vi][:,vi],False); cnt=np.bincount(lb); hid[vi[(cnt[lb]<150)&(G['V'][vi,2]<-14)&(P0[vi,2]>14)&(w|(np.abs(P0[vi,2]-zt-9)>7)|(np.abs(P0[vi,0])>22))]]=True
         deep=hid.copy()

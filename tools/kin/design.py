@@ -78,7 +78,8 @@ def design(sex,**over):
         q[:,2]-=S['low']*ss(1.5,9.5,p[:,2]); q[:,0]+=sg*S['wideskull']*ss(1.,4.,a)*np.exp(-((p[:,2]-4.)/3.2)**2)*ss(-2,2,p[:,1])*ss(13,8,p[:,1])
         q[:,2]+=S['short']*ss(-1,-9,p[:,2])*ss(-23,-11,p[:,2])
         q[:,0]+=sg*S['cheek']*ss(2.6,5.5,a)*np.exp(-((p[:,2]+3.4)/2.9)**2)*np.exp(-((p[:,1]-3.2)/3.6)**2)
-        nk=ss(-9.5,-12,p[:,2])*ss(-26,-17,p[:,2]); q[:,0]+=p[:,0]*S['neck']*nk; q[:,1]+=(p[:,1]-8)*S['neck']*nk*.8
+        nk=ss(-9.5,-12,p[:,2])*ss(-26,-17,p[:,2])*ss(16,8,a);   # the neck alone: the shoulders at the same height stay
+        q[:,0]+=p[:,0]*S['neck']*nk; q[:,1]+=(p[:,1]-8)*S['neck']*nk*.8
         q[:,1]+=S['nape']*1.25*np.exp(-((p[:,2]+7.5)/5.0)**2)*ss(8.,13.,p[:,1])*np.exp(-(a/6.)**4)
         return q
     nst=np.zeros(len(V))

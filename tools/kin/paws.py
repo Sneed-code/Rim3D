@@ -42,8 +42,8 @@ def build(V,W,g,B,kin,w):
             i=np.where(ix(*names)>.02)[0]; t,c,d=seg(V[i],B[a+'_'+sd],B[b+'_'+sd]); u=np.clip(t,0,1); s=np.interp(u,[0,.15,.5,.85,1],[r0,r0,r1,(r1+r2)/2,r2])*k; Y[i]+=(V[i]-c)*(s*np.clip(ix(*names)[i],0,1))[:,None]
         i=np.where(ix('hand_'+sd)>.02)[0]; t,c,d=seg(V[i],B['hand_'+sd],B['middle_01_'+sd]); Y[i]+=(V[i]-c)*(np.interp(np.clip(t,0,1),[0,.5,1],[.30 if cat else .20,.20,.12])*k*ix('hand_'+sd)[i])[:,None]
     for sd,sg in(('l',1),('r',-1)):      # the ball of the shoulder, round on every side
-        c=B['upperarm_'+sd]*.8+B['lowerarm_'+sd]*.2; q=V-c; r=np.linalg.norm(q,axis=1); Y+=q/np.maximum(r,1e-6)[:,None]*(.45*k*np.exp(-(r/11.)**2)*(V[:,0]*sg>0))[:,None]
-    nk=B['neck_01']; up=B['upperarm_l']; ch=ss(nk[2]-34,nk[2]-16,z)*ss(nk[2]+1,nk[2]-8,z)*np.clip(ix('spine','clavicle'),0,1); soft=1-np.clip(ix('breast')*1.6,0,1)
+        c=B['upperarm_'+sd]*.8+B['lowerarm_'+sd]*.2; q=V-c; r=np.linalg.norm(q,axis=1); Y+=q/np.maximum(r,1e-6)[:,None]*(.18*k*np.exp(-(r/11.)**2)*(V[:,0]*sg>0))[:,None]
+    nk=B['neck_01']; up=B['upperarm_l']; ch=ss(nk[2]-34,nk[2]-16,z)*ss(nk[2]+1,nk[2]-8,z)*np.clip(ix('spine','clavicle'),0,1); soft=1-np.clip(ix('breast')*1.6,0,1) if w else 1.
     mid=nk[1]+1.; Y[:,1]+=(V[:,1]-mid)*ch*(.10 if cat else .15)*k*np.where(V[:,1]<mid,soft,1); Y[:,0]+=V[:,0]*ch*(.03 if cat else -.02)*k
     if not cat: Y[:,1]-=ch*soft*1.0*k*np.exp(-(V[:,0]/3.5)**2)*(V[:,1]<mid)                        # a wolf's keel
     ax=np.abs(V[:,0]); tr=np.exp(-((ax-up[0]*.48)/(up[0]*.34))**2-((z-(up[2]+3.5))/5.)**2)*ss(-6,3,V[:,1]-nk[1]+3); Y[:,2]+=2.3*k*tr; Y[:,1]+=1.1*k*tr      # shoulders rise into the neck

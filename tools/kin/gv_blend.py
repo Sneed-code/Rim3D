@@ -17,9 +17,17 @@ W=D['body_w']; g=list(D['body_g'])
 import json; tx='/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/'
 G=np.load(f'g_{sex}_Tank.npz'); gv=G['m0_co'].astype(float); gs=np.r_[0,np.cumsum(G['m0_ls'])]; gf=[tuple(map(int,G['m0_lv'][a:b])) for a,b in zip(gs[:-1],gs[1:])]
 from mathutils.kdtree import KDTree
+sys.path.insert(0,'/home/user/rim3d/tools/makehuman'); from mh_kin import follow   # clothes go along as in the game
+P1=D['body_co'].astype(float); dP=np.zeros_like(P1)
+for n in('KinHead','KinBody'): dP[Z[n+'_i']]+=Z[n+'_d']
+gv=gv+follow(gv,P1,[dP])[0]
 kd=KDTree(len(gv)); [kd.insert(p,i) for i,p in enumerate(gv)]; kd.balance(); under=np.array([kd.find(p)[2]<.02 for p in P])
-under&=False
-L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic' if sex.endswith('Female') else 'PantsCargo')); lv_=L_['m0_co'].astype(float); ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
+q_=np.array([kd.find_n(p,1)[0] for p in P],dtype=object); nn_=np.array([x[1] for x in q_],int); dd_=np.array([x[2] for x in q_],float)
+gm_=bpy.data.meshes.new('n'); gm_.from_pydata(gv.tolist(),[],gf); gN=np.array([v.normal[:] for v in gm_.vertices]); ed_=np.zeros(len(gv),bool)
+from collections import Counter
+c_=Counter(tuple(sorted((f[i],f[(i+1)%len(f)]))) for f in gf for i in range(len(f))); ed_[[i for e,k in c_.items() if k==1 for i in e]]=True
+under=(dd_<.02)&~ed_[nn_]
+L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic' if sex.endswith('Female') else 'PantsCargo')); lv_=L_['m0_co'].astype(float); lv_=lv_+follow(lv_,P1,[dP])[0]; ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
 under|=(P[:,2]<lv_[:,2].max()-.01)&(P[:,2]>lv_[:,2].min()+.05)&(np.abs(P[:,0])<.30); ln_=bpy.data.meshes.new('p'); ln_.from_pydata(lv_.tolist(),[],lf_); lv_=lv_+np.array([v.normal[:] for v in ln_.vertices])*.003
 gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*.005
 no=lambda nt,t,**k:[(lambda n:([setattr(n,a,b) for a,b in k.items()],n)[1])(nt.nodes.new(t))][0]
@@ -32,6 +40,25 @@ o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.da
 b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); bu.inputs['Strength'].default_value=.5; bu.inputs['Distance'].default_value=.0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.62; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.4
 nt=mesh('trousers',lv_,lf_,L_['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
 nt=mesh('tank',gv,gf,G['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.035,.03,1); b.inputs['Roughness'].default_value=.9
+# locks whose root lies under cloth go too
+kb=KDTree(len(P)); [kb.insert(x,i) for i,x in enumerate(P)]; kb.balance(); pm=parts.data; uw=[l for l in pm.uv_layers if l.name not in('Strands',)][-1].data
+import bmesh
+bm=bmesh.new(); bm.from_mesh(pm); bm.verts.ensure_lookup_table(); par=list(range(len(bm.verts)))
+def rt(i):
+    while par[i]!=i: par[i]=par[par[i]]; i=par[i]
+    return i
+fur=[i for i,m in enumerate(pm.materials) if m and 'Fur' in m.name]
+for f in bm.faces:
+    if f.material_index in fur:
+        r=rt(f.verts[0].index)
+        for v in f.verts[1:]: par[rt(v.index)]=r
+sc=.01; root={}
+for f in bm.faces:
+    if f.material_index in fur:
+        for v in f.verts:
+            r=rt(v.index); d=kb.find(v.co*sc); 
+            if r not in root or d[2]<root[r][0]: root[r]=(d[2],d[1])
+gone=[f for f in bm.faces if f.material_index in fur and under[root[rt(f.verts[0].index)][1]]]; bmesh.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(pm); bm.free(); print('locks under cloth',len(gone))
 E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); hs=no(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); hs.inputs[0].default_value=1; hs.inputs[7].default_value=(5,3.6,.6,1); nt.links.new(t.outputs[0],hs.inputs[6]); nt.links.new(hs.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.1
 # parts
 def math_(nt,op,a,b_):
@@ -57,8 +84,8 @@ for m in parts.data.materials:
         t=tex(nt,'gp/KinStrands.png',uv='Strands'); se=no(nt,'ShaderNodeSeparateColor'); nt.links.new(t.outputs[0],se.inputs[0]); q=coat(nt,se.outputs[1]); wi=math_(nt,'GREATER_THAN',kind,6.0); q=mix(nt,wi,q,k3('pale')); 
         sh=math_(nt,'MULTIPLY',math_(nt,'ADD',math_(nt,'MULTIPLY',w.outputs[1],.45),.62),math_(nt,'ADD',math_(nt,'MULTIPLY',se.outputs[1],.35),.8)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); nt.links.new(math_(nt,'GREATER_THAN',se.outputs[0],.35),b.inputs['Alpha']); b.inputs['Roughness'].default_value=.6; b.inputs['Sheen Weight'].default_value=.2
     else:
-        q=coat(nt,.5); lt=lambda x:math_(nt,'GREATER_THAN',kind,x); sk=[x*1.6 for x in k3('skin')]
-        ear=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lt(1),math_(nt,'LESS_THAN',kind,2.)),w.outputs[1]); q=mix(nt,ear,q,sk); q=mix(nt,lt(2),q,(.05,.04,.03)); a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); q=mix(nt,lt(3),q,(0,0,0)); 
+        q=coat(nt,.5); lt=lambda x:math_(nt,'GREATER_THAN',kind,x); sk=[x*1.5+y for x,y in zip(k3('skin'),(.03,.012,.01))]
+        ear=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lt(1),math_(nt,'LESS_THAN',kind,2.)),w.outputs[1]); q=mix(nt,ear,q,sk); q=mix(nt,math_(nt,'MULTIPLY',math_(nt,'SUBTRACT',ear,1.),.985),q,(0,0,0)); q=mix(nt,lt(2),q,(.05,.04,.03)); a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); q=mix(nt,lt(3),q,(0,0,0)); 
         z=no(nt,'ShaderNodeMix',data_type='RGBA'); nt.links.new(lt(3),z.inputs[0]); nt.links.new(q,z.inputs[6]); nt.links.new(a.outputs[0],z.inputs[7]); q=mix(nt,lt(4),z.outputs[2],(.6,.6,.6)); nt.links.new(q,b.inputs['Base Color']); nt.links.new(mix(nt,lt(2),(.6,.6,.6),(.25,.25,.25)),b.inputs['Roughness'])
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; nt=w.node_tree; e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(os.path.abspath('hdr/mossy_forest.hdr')); nt.links.new(e.outputs[0],nt.nodes['Background'].inputs[0])
 def area(p,t,size,en,col):
