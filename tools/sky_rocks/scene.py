@@ -59,6 +59,8 @@ def scene():
     s.render.engine = "CYCLES"
     c = s.cycles
     c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", int(arg("--samples", 32)), True, 0.05
+    if arg("--textures"):  # an all-round picture sees everything at once: smaller scans keep it inside 15 GB
+        s.render.use_simplify, c.texture_limit_render = True, arg("--textures")
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
     c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 4, 2, 1, 2, 64
     c.caustics_reflective = c.caustics_refractive = False
