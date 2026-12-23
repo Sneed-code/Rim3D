@@ -113,7 +113,8 @@ def main():
         doc = dict(models=got, fire=[dict(at=[round(v, 3) for v in p], radius=r, power=w, way=way) for p, r, w, way in FIRES()], rooms={},
                    pieces=[dict(model=n, at=E.rows(m), section=s) for n, m, s in pieces],
                    scaffold=[dict(model="SS_Keel", at=E.rows(hull.T()), section="frame"), dict(model="SS_Frame", at=E.rows(hull.T()), section="frame")],
-                   guns=[dict(gun=g, name=t, at=E.rows(m)) for g, m, _, _, t in guns], gunParts=parts)
+                   guns=[dict(gun=g, name=t, at=E.rows(m)) for g, m, _, _, t in guns], gunParts=parts,
+                   stumps=[dict(lost=n, at=E.rows(m)) for n, m in hull.stumps()])
         path = os.path.join(HERE, "..", "..", "data", "ships", "starship.json")
         with open(path, "w", newline="\n") as f:
             json.dump(doc, f, separators=(",", ":"))

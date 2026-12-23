@@ -36,6 +36,7 @@
 #include "ColonySim/Starship.h"
 
 #include <string>
+#include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogStarship, Log, All);
 
@@ -49,8 +50,25 @@ namespace
 	constexpr float StarshipOrbitSeconds = 1.5f;   // the key held this long, so nobody leaves by a slip
 	constexpr double StarshipLumens = 60.0;        // as the imperial cruiser's lamps, to be tuned in the first pictures
 	// The drawn card for a nozzle of radius 1 m (tools/imperial/scene.py, jets()).
+	constexpr double StarshipFallSeconds = 14.0;
 	constexpr double StarshipJetWidth = 6.45;
 	constexpr double StarshipJetLength = 6.45 * 207.0 / 71.0 * 1.3;
+
+	/** The part of the battery a point of the ship lies in (its box, a little larger), or none. */
+	int32 StarshipPartAt(const colony::ShipBattery& Battery, const colony::ShipPoint& At, const char* PieceName)
+	{
+		for (int32 Index = 0; Index < static_cast<int32>(Battery.partCount()); ++Index)
+		{
+			const colony::ShipPart& Part = Battery.part(Index);
+			const double Across = (At.x - Part.at.x) * (Part.mirror ? -1.0 : 1.0);
+			const double Along = At.y - Part.at.y;
+			if (Part.piece == PieceName && Across > Part.lo.x - 0.5 && Across < Part.hi.x + 0.5 && Along > Part.lo.y - 0.5 && Along < Part.hi.y + 0.5)
+			{
+				return Index;
+			}
+		}
+		return INDEX_NONE;
+	}
 
 	UStaticMesh* StarshipMesh(const FString& Name)
 	{
@@ -112,6 +130,9 @@ void UStarshipSubsystem::Clear()
 	JetLights.Reset();
 	Pieces.Reset();
 	Fires.Reset();
+	Loose.Reset();  // their components went with the stage
+	PartsNow.Reset();
+	SparkWait.Reset();
 	Stats = FStarshipStats();
 	MainNow = 0.0f;
 	LiftNow = 0.0f;
@@ -180,7 +201,8 @@ bool UStarshipSubsystem::Build(const USimSubsystem& Source)
 	Model->RegisterComponent();
 
 	const colony::StarshipSystem& Ship = Colony->starship();
-	const auto Hull = [this, &Ship, &Layout](const TCHAR* Field, bool bScaffold)
+	TMap<FString, int32> Seen;  // pieces of one model stand in the same order in the battery
+	const auto Hull = [this, &Ship, &Layout, &Seen](const TCHAR* Field, bool bScaffold)
 	{
 		for (const TSharedPtr<FJsonValue>& Row : Layout->GetArrayField(Field))
 		{
@@ -190,6 +212,14 @@ bool UStarshipSubsystem::Build(const USimSubsystem& Source)
 			Like.Section = Ship.sectionIndex(std::string(TCHAR_TO_UTF8(*Entry->GetStringField(TEXT("section")))));
 			Like.bScaffold = bScaffold;
 			Like.bLeg = Name == TEXT("SS_Leg");
+			int32 Nth = Seen.FindOrAdd(Name)++;
+			for (int32 Part = static_cast<int32>(Battery.gunCount()); Part < static_cast<int32>(Battery.partCount()) && !bScaffold; ++Part)
+			{
+				if (Name == UTF8_TO_TCHAR(Battery.part(Part).piece.c_str()) && Nth-- == 0)
+				{
+					Like.Lost = Part;
+				}
+			}
 			AddPiece(Name, ShipDraw::Frame(Entry->GetArrayField(TEXT("at"))), Like);
 		}
 	};
@@ -214,6 +244,7 @@ bool UStarshipSubsystem::Build(const USimSubsystem& Source)
 			FPiece Like;
 			Like.Section = Plating;
 			Like.Gun = Gun;
+			Like.Lost = Gun;  // the guns come first among the parts
 			Like.Part = Name == TEXT("Yaw") ? colony::ShipGunPiece::Yaw : (Name == TEXT("Pitch") ? colony::ShipGunPiece::Pitch
 				: (Name.StartsWith(TEXT("Barrel")) ? colony::ShipGunPiece::Barrel : colony::ShipGunPiece::Base));
 			Like.Barrel = Like.Part == colony::ShipGunPiece::Barrel ? FMath::Max(FCString::Atoi(*Name.Mid(6)) - 1, 0) : 0;
@@ -224,11 +255,38 @@ bool UStarshipSubsystem::Build(const USimSubsystem& Source)
 		}
 	}
 
+	// The torn places, seen once what stood on them is gone.
+	const TArray<TSharedPtr<FJsonValue>>* Stumps = nullptr;
+	if (Layout->TryGetArrayField(TEXT("stumps"), Stumps))
+	{
+		for (const TSharedPtr<FJsonValue>& Row : *Stumps)
+		{
+			const TSharedPtr<FJsonObject> Entry = Row->AsObject();
+			const FString Gone = Entry->GetStringField(TEXT("lost"));
+			FPiece Like;
+			Like.Section = Plating;
+			Like.bTorn = true;
+			for (int32 Part = 0; Part < static_cast<int32>(Battery.partCount()); ++Part)
+			{
+				const colony::ShipPart& Of = Battery.part(Part);
+				const FString Name = Of.gun ? FString(UTF8_TO_TCHAR(Battery.mount(Part).name.c_str()))
+					: FString(UTF8_TO_TCHAR(Of.piece.c_str())) + (Of.mirror ? TEXT("Starboard") : TEXT("Port"));
+				Like.Lost = Name == Gone ? Part : Like.Lost;
+			}
+			if (Like.Lost != INDEX_NONE)
+			{
+				AddPiece(TEXT("SS_Torn"), ShipDraw::Frame(Entry->GetArrayField(TEXT("at"))), Like);
+			}
+		}
+	}
+
 	for (const TSharedPtr<FJsonValue>& Row : Layout->GetArrayField(TEXT("fire")))
 	{
 		const TSharedPtr<FJsonObject> Entry = Row->AsObject();
 		FJet& Jet = Fires.AddDefaulted_GetRef();
-		Jet.At = ShipDraw::Local(ShipDraw::Point(Entry->GetArrayField(TEXT("at"))));
+		const colony::ShipPoint Mouth = ShipDraw::Point(Entry->GetArrayField(TEXT("at")));
+		Jet.At = ShipDraw::Local(Mouth);
+		Jet.Part = StarshipPartAt(Battery, Mouth, "SS_Engine");
 		Jet.Radius = Entry->GetNumberField(TEXT("radius"));
 		Jet.Power = static_cast<float>(Entry->GetNumberField(TEXT("power")));
 		Jet.bLift = Entry->GetStringField(TEXT("way")) == TEXT("down");
@@ -300,6 +358,10 @@ void UStarshipSubsystem::ShowSections(const USimSubsystem& Source, bool bWhole, 
 			bShow = !bPlated && bStarted;
 			++Scaffold;
 		}
+		if (Piece.Lost != INDEX_NONE)
+		{
+			bShow = bShow && IsOff(Piece.Lost) == Piece.bTorn;
+		}
 		if (Piece.bLeg)
 		{
 			bShow = bShow && Gear > 0.05f;
@@ -341,6 +403,147 @@ void UStarshipSubsystem::PoseGuns(const USimSubsystem& Source)
 	}
 }
 
+void UStarshipSubsystem::WatchParts(const USimSubsystem& Source, float DeltaTime)
+{
+	const std::vector<float>& Parts = Source.GetCurrentSnapshot().starship.parts;
+	const bool bFirst = PartsNow.Num() != static_cast<int32>(Parts.size());  // just come into sight: what is gone is gone already
+	if (bFirst)
+	{
+		PartsNow.Init(1.0f, static_cast<int32>(Parts.size()));
+		SparkWait.Init(0.0f, static_cast<int32>(Parts.size()));
+	}
+	UBlastFxSubsystem* const Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	Stats.PartsOff = 0;
+	for (int32 Part = 0; Part < PartsNow.Num(); ++Part)
+	{
+		const float Now = Parts[Part];
+		if (!bFirst && Now <= 0.0f && PartsNow[Part] > 0.0f)
+		{
+			ThrowOff(Part);
+		}
+		PartsNow[Part] = Now;
+		Stats.PartsOff += Now <= 0.0f ? 1 : 0;
+		if (Now > 0.5f || !Blast || Part >= static_cast<int32>(Battery.partCount()))
+		{
+			continue;
+		}
+		// Half shot up it sparks and smokes; so does the torn place for as long as nobody has mended it, only less.
+		const FVector At = Model->GetComponentTransform().TransformPosition(ShipDraw::Local(Battery.partMiddle(Part)));
+		SparkWait[Part] -= DeltaTime;
+		if (Now > 0.0f)
+		{
+			Blast->AddTrail(At, FVector::UpVector, TEXT("puff"), DeltaTime);
+		}
+		if (SparkWait[Part] <= 0.0f)
+		{
+			SparkWait[Part] = Now > 0.0f ? Dice.FRandRange(0.4f, 1.6f) : Dice.FRandRange(2.5f, 7.0f);
+			Blast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, At, Dice.FRandRange(150.0f, 350.0f), 0.6f);
+		}
+	}
+	FallDown(DeltaTime);
+}
+
+void UStarshipSubsystem::ThrowOff(int32 Part)
+{
+	const colony::ShipPoint Middle = Battery.partMiddle(Part);
+	const FVector At = Model->GetComponentTransform().TransformPosition(ShipDraw::Local(Middle));
+	// Its models hang on one point in its middle, so that it tumbles as one.
+	USceneComponent* const Root = NewObject<USceneComponent>(Stage);
+	Root->SetMobility(EComponentMobility::Movable);
+	Root->RegisterComponent();
+	Root->SetWorldLocation(At);
+	for (const FPiece& Piece : Pieces)
+	{
+		if (Piece.Lost != Part || Piece.bTorn)
+		{
+			continue;
+		}
+		UStaticMeshComponent* const Copy = NewObject<UStaticMeshComponent>(Stage);
+		Copy->SetStaticMesh(Piece.Mesh->GetStaticMesh());
+		Copy->SetMobility(EComponentMobility::Movable);
+		Copy->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Copy->SetCanEverAffectNavigation(false);
+		Copy->RegisterComponent();
+		Copy->SetWorldTransform(Piece.Mesh->GetComponentTransform());
+		Copy->AttachToComponent(Root, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	const colony::ShipPart& Of = Battery.part(Part);
+	const FVector Half = FVector(Of.hi.x - Of.lo.x, Of.hi.y - Of.lo.y, Of.hi.z - Of.lo.z) * Of.size * 50.0;
+	FLoose& Off = Loose.AddDefaulted_GetRef();
+	Off.Root = Root;
+	Off.Part = Part;
+	Off.RestCm = static_cast<float>(FMath::Min3(Half.X, Half.Y, Half.Z) * 0.8);
+	Off.SizeM = static_cast<float>(Half.GetMax() / 100.0);
+	// Away from the ship's long middle line, a little up, and turning over; the heavy ones slowly.
+	const FVector Out = Model->GetComponentTransform().TransformVectorNoScale(ShipDraw::Way({Middle.x, 0.0, Middle.z - 6.0}).GetSafeNormal());
+	const double Light = 1.0 / FMath::Max(1.0, Off.SizeM * 0.4);
+	Off.Velocity = (Out * Dice.FRandRange(3.0f, 6.0f) + FVector(0.0, 0.0, Dice.FRandRange(1.0f, 3.0f))) * 100.0 * Light;
+	Off.Axis = Dice.GetUnitVector();
+	Off.Spin = Dice.FRandRange(0.6f, 2.0f) * static_cast<float>(Light);
+	if (UBlastFxSubsystem* const Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>())
+	{
+		Blast->SpawnSmallBurst(At, FMath::Clamp(Off.SizeM * 0.6f, 0.8f, 2.0f));
+		Blast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, At, FMath::Clamp(Off.SizeM * 250.0f, 400.0f, 1500.0f), 1.2f);
+	}
+}
+
+void UStarshipSubsystem::FallDown(float DeltaTime)
+{
+	UBlastFxSubsystem* const Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	Stats.PartsLain = 0;
+	for (int32 I = Loose.Num() - 1; I >= 0; --I)
+	{
+		FLoose& Off = Loose[I];
+		USceneComponent* const Root = Off.Root.Get();
+		Off.Age += DeltaTime;
+		// Back on the ship, or fallen out of the world: gone from here.
+		if (!Root || !IsOff(Off.Part) || (!Off.bLies && Off.Age > StarshipFallSeconds))
+		{
+			if (Root)
+			{
+				TArray<USceneComponent*> Hanging;
+				Root->GetChildrenComponents(true, Hanging);
+				for (USceneComponent* const Child : Hanging)
+				{
+					Child->DestroyComponent();
+				}
+				Root->DestroyComponent();
+			}
+			Loose.RemoveAtSwap(I);
+			continue;
+		}
+		if (Off.bLies)
+		{
+			++Stats.PartsLain;
+			continue;
+		}
+		const FVector From = Root->GetComponentLocation();
+		Off.Velocity.Z = FMath::Max(Off.Velocity.Z - 981.0 * DeltaTime, -9000.0);
+		const FVector To = From + Off.Velocity * DeltaTime;
+		FHitResult Hit;
+		FCollisionQueryParams Query(SCENE_QUERY_STAT(StarshipFall), false);
+		Query.AddIgnoredActor(Stage);
+		const FVector Rest(0.0, 0.0, Off.RestCm);
+		if (!GetWorld()->LineTraceSingleByChannel(Hit, From, To - Rest, ECC_Visibility, Query))
+		{
+			Root->SetWorldLocationAndRotation(To, FQuat(Off.Axis, Off.Spin * DeltaTime) * Root->GetComponentQuat());
+			if (Blast && Off.Age < 4.0f)
+			{
+				Blast->AddTrail(To, -Off.Velocity.GetSafeNormal(), TEXT("puff"), DeltaTime);
+			}
+			continue;
+		}
+		// Down: it stays lying there until it is mended.
+		Off.bLies = true;
+		Root->SetWorldLocation(Hit.ImpactPoint + Rest);
+		if (Blast)
+		{
+			Blast->SpawnSmallBurst(Hit.ImpactPoint, FMath::Clamp(Off.SizeM, 1.0f, 2.0f));
+			Blast->AddDirtImpact(Hit.ImpactPoint, Hit.ImpactNormal, 6.0f);
+		}
+	}
+}
+
 void UStarshipSubsystem::DrawJets(float Main, float Lift)
 {
 	const APlayerController* const Player = GetWorld()->GetFirstPlayerController();
@@ -350,7 +553,7 @@ void UStarshipSubsystem::DrawJets(float Main, float Lift)
 	for (int32 I = 0; I < Fires.Num(); ++I)
 	{
 		const FJet& Jet = Fires[I];
-		const float Power = (Jet.bLift ? Lift : Main) * Jet.Power;
+		const float Power = IsOff(Jet.Part) ? 0.0f : (Jet.bLift ? Lift : Main) * Jet.Power;
 		// A weak fire is short; the lift engines' is stubby even at full.
 		const double Length = Jet.Radius * StarshipJetLength * (Jet.bLift ? 0.55 : 1.0) * (0.35 + 0.65 * FMath::Min(Power, 1.0f));
 		Cards.Add(Power > 0.01f ? ShipDraw::Card(Jet.At, Jet.Way, EyeHere, Jet.Radius * StarshipJetWidth, Length)
@@ -449,6 +652,7 @@ void UStarshipSubsystem::Tick(float DeltaTime)
 		Before = View.id == Craft->id ? &View : Before;
 	}
 	Stage->SetActorTransform(UAircraftSubsystem::MachineFrame(*Craft, Before, Source->GetBlendAlpha(), *Source));
+	WatchParts(*Source, DeltaTime);
 	ShowSections(*Source, true, Craft->gear);
 	PoseGuns(*Source);
 	// The lift engines hold it up when it is slow, the main ones push it; both only as far as they have wound up.
@@ -460,6 +664,17 @@ void UStarshipSubsystem::Tick(float DeltaTime)
 	LiftNow = FMath::FInterpTo(LiftNow, WantLift, DeltaTime, 3.0f);
 	MainNow = FMath::FInterpTo(MainNow, WantMain, DeltaTime, 2.0f);
 	DrawJets(MainNow, LiftNow);
+}
+
+bool UStarshipSubsystem::GetModelFrame(FTransform& OutFrame, TArray<AActor*>& OutActors) const
+{
+	if (!Stage || !Model || !Stats.bFlying)
+	{
+		return false;
+	}
+	OutFrame = Model->GetComponentTransform();
+	OutActors.Add(Stage);
+	return true;
 }
 
 bool UStarshipSubsystem::GetPilotView(colony::Entity Pawn, FVector& OutMiddle) const

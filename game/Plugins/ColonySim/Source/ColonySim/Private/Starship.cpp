@@ -68,6 +68,9 @@ StarshipRules StarshipRules::read(const DefDatabase& defs) {
     real("grounded", r.grounded);
     real("limp", r.limp);
     real("patchPerHour", r.patchPerHour);
+    real("blindRange", r.blindRange);
+    real("refitHours", r.refitHours);
+    real("refitHealth", r.refitHealth);
     real("gunRange", r.gunRange);
     for (size_t i = 0; i < d->count("sections"); ++i) {
         const std::string row = "sections." + std::to_string(i) + ".";
@@ -144,7 +147,7 @@ bool StarshipSystem::canWork(Entity bench, const Recipe& recipe, std::string* wh
         if (recipe.starshipFuel > 0.0f) {
             return state_.fuel + recipe.starshipFuel <= rules_.fuelMax || starshipSay(why, "its tanks are full");
         }
-        return ship->hp < aircraft_.spec(ship->def)->maxHp - 0.01f || starshipSay(why, "its hull is whole");
+        return ship->hp < aircraft_.spec(ship->def)->maxHp - 0.01f || !partsWhole() || starshipSay(why, "its hull is whole");
     }
     const int index = sectionIndex(recipe.starshipSection);
     if (index < 0) {
@@ -186,6 +189,18 @@ bool StarshipSystem::finish(Entity bench, const Recipe& recipe, std::string& err
     }
     if (recipe.starshipMend > 0.0f) {
         aircraft_.repair(state_.craft, aircraft_.spec(craftDef_)->maxHp * recipe.starshipMend);
+        // And the worst of what was shot up or off is put back as new, an engine before anything else.
+        size_t worst = battery_.partCount();
+        for (size_t i = 0; i < battery_.partCount(); ++i) {
+            const auto share = [this](size_t p) { return battery_.part(p).health / battery_.part(p).maxHealth - (isEngine(p) && battery_.part(p).broken() ? 1.0 : 0.0); };
+            if (share(i) < 1.0 && (worst == battery_.partCount() || share(i) < share(worst))) {
+                worst = i;
+            }
+        }
+        if (worst < battery_.partCount()) {
+            battery_.setHealth(worst, battery_.part(worst).maxHealth);
+            announce("part mended", static_cast<float>(worst));
+        }
         return true;
     }
     if (recipe.starshipSection.empty()) {
@@ -278,10 +293,81 @@ std::string StarshipSystem::groundedWhy(float hullShare) const {
     if (hullShare < rules_.grounded) {
         return "the starship's hull is too badly holed to fly: mend it first";
     }
+    if (lostEngines() > 0) {
+        return "an engine is shot off: mend it at the dock, or give its crew half a day";
+    }
     if (state_.fuel < rules_.fuelTakeOff) {
         return "the starship's tanks are empty: fill them at the dock";
     }
     return std::string();
+}
+
+bool StarshipSystem::isEngine(size_t part) const { return battery_.part(part).piece == "SS_Engine"; }
+
+int StarshipSystem::lostEngines() const {
+    int lost = 0;
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        lost += isEngine(i) && battery_.part(i).broken() ? 1 : 0;
+    }
+    return lost;
+}
+
+float StarshipSystem::sight() const {
+    bool masts = false;
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        if (battery_.part(i).piece == "SS_Mast") {
+            masts = true;
+            if (!battery_.part(i).broken()) {
+                return rules_.gunRange;
+            }
+        }
+    }
+    return rules_.gunRange * (masts ? rules_.blindRange : 1.0f);
+}
+
+void StarshipSystem::partLost(size_t part) {
+    const ShipPart& lost = battery_.part(part);
+    announce(lost.gun ? "gun shot off" : isEngine(part) ? "engine shot off" : "mast shot off", static_cast<float>(part));
+    if (!isEngine(part)) {
+        return;
+    }
+    for (size_t gun = 0; gun < battery_.gunCount(); ++gun) {
+        const ShipPart& on = battery_.part(gun);
+        const double across = (on.at.x - lost.at.x) * (lost.mirror ? -1.0 : 1.0);
+        const double along = on.at.y - lost.at.y;
+        if (!on.broken() && across > lost.lo.x && across < lost.hi.x && along > lost.lo.y && along < lost.hi.y) {
+            battery_.setHealth(gun, 0.0);
+            partLost(gun);
+        }
+    }
+}
+
+bool StarshipSystem::partsWhole() const {
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        if (battery_.part(i).health < battery_.part(i).maxHealth) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void StarshipSystem::refitStep(float gameSeconds) {
+    if (lostEngines() == 0) {
+        state_.refit = 0.0f;
+        return;
+    }
+    state_.refit += gameSeconds;
+    if (state_.refit < rules_.refitHours * static_cast<float>(kSecondsPerHour)) {
+        return;
+    }
+    state_.refit = 0.0f;
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        if (isEngine(i) && battery_.part(i).broken()) {
+            battery_.setHealth(i, battery_.part(i).maxHealth * static_cast<double>(rules_.refitHealth));
+            announce("part mended", static_cast<float>(i));
+            return;
+        }
+    }
 }
 
 bool StarshipSystem::useFuel(float amount) {
@@ -343,6 +429,9 @@ StarshipState StarshipSystem::saved() const {
     for (size_t i = 0; i < battery_.gunCount(); ++i) {
         out.guns.push_back(battery_.state(i));
     }
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        out.parts.push_back(battery_.part(i).health);
+    }
     return out;
 }
 
@@ -358,7 +447,13 @@ bool StarshipSystem::restore(StarshipState state, std::string& error) {
         error = "the save's starship has other guns";
         return false;
     }
+    if (state.parts.size() == battery_.partCount()) {
+        for (size_t i = 0; i < battery_.partCount(); ++i) {
+            battery_.setHealth(i, state.parts[i]);
+        }
+    }
     state.guns.clear();
+    state.parts.clear();
     state_ = std::move(state);
     return true;
 }
@@ -386,6 +481,10 @@ void StarshipSystem::hashState(StateHasher& h) const {
             h.add(b.wait);
         }
     }
+    for (size_t i = 0; i < battery_.partCount(); ++i) {
+        h.add(battery_.part(i).health);
+    }
+    h.add(state_.refit);
 }
 
 }  // namespace colony

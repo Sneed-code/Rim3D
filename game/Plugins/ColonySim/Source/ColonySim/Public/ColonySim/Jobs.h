@@ -857,9 +857,14 @@ public:
     // Returns true if it ate.
     bool autoEatFromBag(Entity pawn);
 private:
+    // Whether a nutrient paste dispenser makes meals of it.
+public:
+    bool pasteTakes(DefId item) const { return pasteRaw_[item.value] != 0; }
+private:
     // Nutrient paste (NutrientPaste.cpp, docs/design/nutrient-paste.md): the raw food in the hoppers beside a dispenser
     // (nutrition), and whether the dispenser could make a meal now (powered, with enough in its hoppers).
     float pasteStock(Entity dispenser) const;
+    std::vector<CellPos> pasteHopperCells(Entity dispenser) const;
     // The free cell beside the dispenser where `pawn` would stand: the nearest it can reach. False if there is none.
     bool pasteSpot(Entity dispenser, Entity pawn, CellPos& cell) const;
     // Takes one meal's raw food out of the hoppers and puts the meal on `cell`.

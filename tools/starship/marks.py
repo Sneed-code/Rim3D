@@ -11,6 +11,7 @@ SS_Rubber: seals.
 """
 import glob
 import os
+import shutil
 import sys
 
 import numpy as np
@@ -296,7 +297,21 @@ def rubber():
     Image.fromarray((o * 255).astype(np.uint8)).save(f"{OUT}/SS_Rubber_orm.jpg", quality=92)
 
 
+def bedding():
+    """Linen and wool: the imperial cloth's weave and threads in washed white and in grey, with a few soft stains and worn patches."""
+    im = np.asarray(Image.open(f"{OUT}/IS_Cloth_col.jpg").convert("L"), np.float32) / 255
+    n = im.shape[0]
+    im = im / max(im.mean(), .01)
+    for name, tint, keep, tone in (("Linen", (.60, .575, .52), .45, .10), ("Wool", (.105, .112, .110), .9, .16)):
+        soft = cloud(80 + len(name), n // 20, n)
+        t = (1 + (im - 1) * keep) * (1 + tone * np.clip(soft, -1.5, 1.5) * .6)
+        c = np.clip(t, .2, 1.7)[..., None] * np.array(tint) * (1 - np.clip(cloud(90, n // 26, n) - 1.4, 0, 1)[..., None] * np.array((.10, .16, .28)))
+        Image.fromarray((np.clip(c, 0, 1) ** (1 / 2.2) * 255).astype(np.uint8)).save(f"{OUT}/SS_{name}_col.jpg", quality=92)
+        for e in ("nor", "orm"):
+            shutil.copy(f"{OUT}/IS_Cloth_{e}.jpg", f"{OUT}/SS_{name}_{e}.jpg")
+
+
 if __name__ == "__main__":
-    for f in (marks, fine, panes, rubber):
+    for f in (marks, fine, panes, rubber, bedding):
         f()
         print(f.__name__, flush=True)

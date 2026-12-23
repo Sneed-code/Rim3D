@@ -699,7 +699,8 @@ struct ShipCommand {
 // "ToOrbit" (with somebody at the controls; the colonists near it get in), "Land" (from orbit, on world tile `tile`, -1 home),
 // "Jump" (from orbit to another star: those aboard are gone for good), "Board" (`pawn`, a colonist beside the standing ship, goes up
 // the ramp to walk about inside; the pawn is one of the map the ship stands on), "Leave" (`pawn`, one of the inside's map, comes down
-// the ramp again; only while it stands) or the dev action "FinishWarmUp".
+// the ramp again; only while it stands), "LoadStores" (what lies round the foot of the ramp goes into the hold, a stack a cell),
+// "UnloadStores" (what lies in the hold goes down again) or a dev action: "FinishWarmUp", "BreakPart" (part `tile` of its battery comes off).
 struct StarshipCommand {
     std::string action;
     int tile = -1;

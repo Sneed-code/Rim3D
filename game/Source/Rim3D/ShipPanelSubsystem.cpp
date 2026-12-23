@@ -21,6 +21,8 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/ShipGuns.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Starship.h"
 
 #include <string>
@@ -661,6 +663,7 @@ void UShipPanelSubsystem::DrawStarship(USimSubsystem& Bridge)
 		SpText(FString::Printf(TEXT("Hull %.0f%%"), Craft->health * 100.0f));
 	}
 	SpText(FString::Printf(TEXT("Fuel %.0f of %.0f"), Ship.fuel, Ship.fuelMax));
+	DrawParts(Colony, Ship);
 	DrawRamp(Bridge, Craft);
 	if (Stage == colony::StarshipStage::Cold)
 	{
@@ -730,6 +733,30 @@ void UShipPanelSubsystem::DrawStarship(USimSubsystem& Bridge)
 	}
 }
 
+void UShipPanelSubsystem::DrawParts(const colony::Sim& Colony, const colony::StarshipView& Ship)
+{
+	Stats.PartRows = 0;
+	const colony::ShipBattery& Battery = Colony.starship().battery();
+	for (int32 Index = 0; Index < static_cast<int32>(FMath::Min(Ship.parts.size(), Battery.partCount())); ++Index)
+	{
+		const float Whole = Ship.parts[Index];
+		if (Whole >= 1.0f)
+		{
+			continue;
+		}
+		const colony::ShipPart& Part = Battery.part(Index);
+		const TCHAR* const Side = Part.at.x > 0.5 ? TEXT("left") : Part.at.x < -0.5 ? TEXT("right") : TEXT("middle");
+		const TCHAR* const What = Part.gun ? TEXT("Gun") : Part.piece == "SS_Engine" ? TEXT("Engine") : TEXT("Sensor mast");
+		SpTextColored(Whole <= 0.0f ? SpBad : SpWarm, Whole <= 0.0f ? FString::Printf(TEXT("%s, %s: shot off"), What, Side)
+			: FString::Printf(TEXT("%s, %s: %.0f%%"), What, Side, Whole * 100.0f));
+		++Stats.PartRows;
+	}
+	if (Stats.PartRows > 0)
+	{
+		SpTextWrapped(SpGrey, TEXT("Mending it is a bill at the dock crane."));
+	}
+}
+
 void UShipPanelSubsystem::DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft)
 {
 	const UProtagonistSubsystem* const Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
@@ -750,6 +777,15 @@ void UShipPanelSubsystem::DrawRamp(USimSubsystem& Bridge, const colony::Aircraft
 		Command.action = bInside ? "Leave" : "Board";
 		Command.pawn = Who;
 		Submit(std::move(Command));
+	}
+	if (ImGui::Button("Load what lies at the ramp"))
+	{
+		OrderStarship("LoadStores");
+	}
+	ImGui::SameLine();
+	if (ImGui::Button("Unload the hold"))
+	{
+		OrderStarship("UnloadStores");
 	}
 }
 

@@ -1178,6 +1178,7 @@ struct StarshipView {
     int craftMap = -1;
     std::string problem;     // why it can't take off, in plain words
     std::vector<Gun> guns;   // in the order of the Ships def
+    std::vector<float> parts;  // health of each part that can be shot off, 0 (gone) to 1: the guns first, then the loose pieces
 };
 
 // A caravan (docs/design/caravans.md). `state` is a CaravanState number: 0 forming on the map, 1 travelling,

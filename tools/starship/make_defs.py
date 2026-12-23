@@ -33,6 +33,10 @@ BLOCKS = [(-4.2, 2, 3.6, 4.2, 12, 6.6), (-3.6, 7, 6.6, 3.6, 18, 10.6), (-5.6, 12
           (7.4, 40, 4.6, 12.8, 62, 9.8), (-12.8, 40, 4.6, -7.4, 62, 9.8)]
 
 
+# What else can be shot off, with the hit points of the RimWorld thing it is most like, so many times over (ours).
+LOOSE = (("SS_Engine", "ShipEngine", 20), ("SS_Mast", "CommsConsole", 1))
+
+
 def r(v, n=3):
     return [round(float(x), n) + 0.0 for x in v]
 
@@ -88,6 +92,8 @@ def main():
                      "ours": ["bodyTimes", "turnSpeed", "tiltSpeed", "recoil", "range: RimWorld has no armed ships", "like: shell, warm-up, burst and cooldown are that RimWorld gun's; every barrel keeps its own cooldown"]})
     write("ShipGuns", rows)
     pieces, guns = hull.layout()
+    loose = [{"piece": n, "body": b, "bodyTimes": t, "box": box_of([v for f in k.f for v in (k.v[i] for i in f)])} for n, b, t in LOOSE for k in (hull.PIECES[n](),)]
+    loose[0]["box"][0], loose[0]["box"][5] = 7.2, 11.0                                      # without its pylons, which reach into the hull, and the gun's feet
     placed = []
     for n, m, section in pieces:
         at, turn, size, mirror = place(m)
@@ -102,7 +108,7 @@ def main():
         assert not mirror, tag
         mounts.append({"name": tag, "gun": n, "at": at, "turn": turn, "size": size, "yaw": limits, "pitch": list(pitch), "pilot": tag in ("Roof", "Missiles", "Chin"), "guards": tag == "Chin"})
     write("Ships", [{"defName": "Starship", "label": "colony starship", "source": "Rim3D", "visual": {"sound": {"loop": "IS_Engine_Loop"}}, "size": [28, 70, 16],
-                     "guns": mounts, "blocks": [list(b) for b in BLOCKS], "pieces": placed,
+                     "guns": mounts, "blocks": [list(b) for b in BLOCKS], "loose": loose, "pieces": placed,
                      "ours": ["everything: sneed's flyable ship of 2026-12-23 (docs/design/starship.md)"],
                      "note": "Written by tools/starship/make_defs.py; do not edit by hand. Metres in the ship's own frame: x to port, y from the bow aft, z up from the ground it stands on. Guns point to -y at rest."}])
     print(len(placed), "pieces", len(mounts), "guns")

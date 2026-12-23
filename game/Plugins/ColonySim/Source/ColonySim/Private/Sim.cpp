@@ -896,6 +896,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        if (starshipOwner().starshipInReach(*this, side, x, y, range, out)) {
+            return true;
+        }
         HostileMachine machine;
         if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
             return false;
@@ -932,7 +935,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             const Rider* rider = riding_->of(launcher);  // a passenger doesn't shoot its own vehicle
             return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId, rider != nullptr ? rider->craft : 0);
         },
-        [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
+        [this](const AirHit& hit) {
+            aircraft_->damage(hit.id, hit.amount, hit.by);
+            starshipOwner().starshipStruck(*this, hit);
+        });
     trade_->setLanding(landing_.get());
     raids_->setLanding(landing_.get());
     landing_->setOnLanded([this](const Shuttle& shuttle) {
@@ -1157,7 +1163,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
         }
     });
-    combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
+    combat_->setBlastHook([this](const Explosion& ex) {
+        topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
+        starshipOwner().starshipBlast(*this, ex);
+    });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);

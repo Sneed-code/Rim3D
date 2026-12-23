@@ -382,8 +382,9 @@ def quarters():
 
 # ---------------------------------------------------------------- mess
 
-def paste_machine(k, w=1.7):
-    """Nutrient paste dispenser, front towards -y: hoppers on top, a lit bay with the nozzle, tray slide, chooser."""
+def paste_machine(k, w=1.7, screen="faces", gauge=None):
+    """Nutrient paste dispenser, front towards -y: hoppers on top, a lit bay with the nozzle, tray slide, chooser. `gauge(k)` draws a
+    level glass on each hopper instead of the lit window, in the frame of its middle, z outward."""
     k.box((0, .05, 1.1), (w, .85, 2.2), "IS_Dark", .02)
     k.box((-w * .16, -.385, 1.20), (w * .58, .03, .78), "IS_Grey", .010)
     k.box((-w * .16, -.375, 1.24), (w * .50, .10, .56), "IS_Dark", .01, .2)
@@ -398,7 +399,7 @@ def paste_machine(k, w=1.7):
     with k.at(T(-w * .16, -.55, .915)):
         tray(k)
     with k.at(basis((w * .34, -.38, 1.42), (0, -1, 0))):
-        fur.display(k, w * .26, .36, "faces")
+        fur.display(k, w * .26, .36, screen)
     with k.at(basis((w * .34, -.375, 1.08), (0, -1, 0))):
         k.box((0, 0, .004), (w * .26, .22, .02), "IS_Steel", .004)
         with k.at(T(0, 0, .015)):
@@ -406,7 +407,11 @@ def paste_machine(k, w=1.7):
     for x, m in ((-w * .28, "IS_White"), (0, "IS_White"), (w * .28, "IS_White")):          # hoppers
         k.cyl((x, .05, 2.2), (x, .05, 2.78), .22, m, 24, ch=.03)
         k.cyl((x, .05, 2.40), (x, .05, 2.44), .235, "IS_Bronze", 24, ch=.006)
-        k.box((x, -.175, 2.58), (.09, .02, .26), "IS_Cyan", .004)
+        if gauge:
+            with k.at(basis((x, -.170, 2.60), (0, -1, 0))):
+                gauge(k)
+        else:
+            k.box((x, -.175, 2.58), (.09, .02, .26), "IS_Cyan", .004)
         fur.hose(k, [(x, -.12, 2.24), (x, -.30, 2.18), (x * .6 - w * .06, -.40, 2.0), (x * .6 - w * .10, -.42, 1.72)], .028, "IS_Dark", 8, 10, 5)
     for i in range(3):
         fur_x = -w * .30 + i * w * .30
