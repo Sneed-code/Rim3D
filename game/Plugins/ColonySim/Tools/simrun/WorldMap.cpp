@@ -25,12 +25,12 @@ struct WorldRgb {
 }  // namespace
 
 int run(unsigned long long seed, int width, int height, const std::string& png, int pixelsPerTile, bool check,
-        std::shared_ptr<const colony::DefDatabase> defs) {
+        std::shared_ptr<const colony::DefDatabase> defs, bool home) {
     if (defs == nullptr) {
         std::fprintf(stderr, "--world needs the data folder\n");
         return 2;
     }
-    colony::World world = colony::World::generate(*defs, seed, width, height);
+    colony::World world = colony::World::generate(*defs, seed, width, height, home ? colony::World::kHomeGenerator : colony::World::kPlanetGenerator);
     if (world.empty()) {
         std::fprintf(stderr, "no WorldGen def\n");
         return 2;
@@ -191,7 +191,7 @@ int run(unsigned long long seed, int width, int height, const std::string& png, 
         biomesUsed += n > 0 ? 1 : 0;
     }
     expect(biomesUsed >= 6, "at least 6 different biomes");
-    expect(colony::World::generate(*defs, seed, width, height).hash() == world.hash(), "same seed, same world");
+    expect(colony::World::generate(*defs, seed, width, height, home ? colony::World::kHomeGenerator : colony::World::kPlanetGenerator).hash() == world.hash(), "same seed, same world");
     return failures == 0 ? 0 : 1;
 }
 

@@ -106,13 +106,14 @@ bool draw(const colony::Sim& sim, const std::string& file) {
 
 }  // namespace
 
-int run(unsigned long long seed, const std::string& dir, bool check, std::shared_ptr<const colony::DefDatabase> defs) {
+int run(unsigned long long seed, const std::string& dir, bool check, std::shared_ptr<const colony::DefDatabase> defs, bool home) {
     colony::SimSettings s;
     s.seed = seed;
     s.mapSize = 256;
     s.scenario = "Crashlanded";
     s.world.enabled = true;
     s.world.seed = seed;
+    s.world.generator = home ? colony::World::kHomeGenerator : 0;
     s.checkpointEvery = 0;
     colony::Sim sim(s, defs);
     const colony::World* world = sim.world();

@@ -1039,11 +1039,11 @@ int main(int argc, char** argv) {
     }
 
     if (!options.railDir.empty()) {
-        return railmaps::run(options.seed, options.railDir, options.check, defs);
+        return railmaps::run(options.seed, options.railDir, options.check, defs, options.home);
     }
     // The world map: its own thing, no colony map.
     if (!options.worldPng.empty()) {
-        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.worldScale, options.check, defs);
+        return worldmap::run(options.seed, options.worldWidth, options.worldHeight, options.worldPng == "-" ? std::string() : options.worldPng, options.worldScale, options.check, defs, options.home);
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.

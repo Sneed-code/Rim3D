@@ -126,7 +126,7 @@ struct WorldRouter {
         for (const WorldRoad& r : w.roads_) {
             net[static_cast<size_t>(find(r.tileA))] = find(r.tileB);
         }
-        const auto cost = [&](int, int to) { return tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
+        const auto cost = [&](int, int to) { return to == w.homeTile() ? -1 : tile(to).road != RoadKind::None ? 4 : worldRoadStepCost(tile(to)); };
         std::set<int> alone;  // nets nothing on this land can be joined to: islands
         for (;;) {
             int root = -1;
@@ -182,7 +182,7 @@ struct WorldRouter {
 
     int railStepCost(int i, int goal) {
         const WorldTile& t = tile(i);
-        if (t.water || t.hilliness == Hilliness::Impassable) {
+        if (t.water || t.hilliness == Hilliness::Impassable || i == w.homeTile()) {  // the home world's start is wild land
             return -1;
         }
         int cost = 10;
