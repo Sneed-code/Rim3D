@@ -1,0 +1,884 @@
+// Faction towns by rules (docs/design/faction-towns.md). Order: the wall and the gate, the lanes the pattern asks for, the
+// buildings in the program's order (each where its pattern likes it best), a path from every door, fields, things.
+#include "ColonySim/TownGen.h"
+
+#include "ColonySim/Random.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <functional>
+#include <map>
+#include <queue>
+#include <utility>
+
+// The sim builds without exceptions, so the JSON library must not throw (see Replay.cpp).
+#ifndef JSON_NOEXCEPTION
+#define JSON_NOEXCEPTION
+#endif
+#include "nlohmann/json.hpp"
+
+namespace colony {
+
+namespace {
+
+// Names are prefixed because Unreal's unity builds merge .cpp files together.
+using TownGenJson = nlohmann::json;
+
+const TownGenJson& townGenAt(const TownGenJson& j, const char* key) {
+    static const TownGenJson none;
+    if (!j.is_object()) {
+        return none;
+    }
+    const auto it = j.find(key);
+    return it != j.end() ? *it : none;
+}
+
+double townGenNum(const TownGenJson& j, const char* key, double fallback) {
+    const TownGenJson& v = townGenAt(j, key);
+    return v.is_number() ? v.get<double>() : fallback;
+}
+int townGenInt(const TownGenJson& j, const char* key, int fallback) { return static_cast<int>(townGenNum(j, key, fallback)); }
+
+std::string townGenText(const TownGenJson& j, const char* key, const std::string& fallback = {}) {
+    const TownGenJson& v = townGenAt(j, key);
+    return v.is_string() ? v.get<std::string>() : fallback;
+}
+
+bool townGenFlag(const TownGenJson& j, const char* key) {
+    const TownGenJson& v = townGenAt(j, key);
+    return v.is_boolean() && v.get<bool>();
+}
+
+// One number of a list by tier (the last one serves the larger tiers).
+int townGenTier(const TownGenJson& j, const char* key, int tier, int fallback) {
+    const TownGenJson& v = townGenAt(j, key);
+    if (v.is_number()) {
+        return static_cast<int>(v.get<double>());
+    }
+    if (!v.is_array() || v.empty()) {
+        return fallback;
+    }
+    const TownGenJson& e = v[std::min(static_cast<size_t>(std::max(0, tier)), v.size() - 1)];
+    return e.is_number() ? static_cast<int>(e.get<double>()) : fallback;
+}
+
+TownGenJson townGenAll(const DefDatabase& defs) {
+    const Def* def = defs.find("Rules", "TownStyles");
+    if (def == nullptr) {
+        return TownGenJson();
+    }
+    const TownGenJson root = TownGenJson::parse(def->json(), nullptr, false);
+    return root.is_discarded() ? TownGenJson() : townGenAt(root, "styles");
+}
+
+TownGenJson townGenStyle(const TownGenJson& styles, const std::string& name) {
+    const TownGenJson& own = townGenAt(styles, name.c_str());
+    if (!own.is_object()) {
+        return TownGenJson();
+    }
+    const std::string base = townGenText(own, "base");
+    if (base.empty()) {
+        return own;
+    }
+    TownGenJson out = townGenAt(styles, base.c_str());  // one step only: a base has no base of its own
+    if (!out.is_object()) {
+        return own;
+    }
+    out.erase("abstract");
+    for (const auto& [key, value] : own.items()) {
+        if (key == "programAdd" || key == "thingsAdd") {
+            TownGenJson& list = out[key == "programAdd" ? "program" : "things"];
+            for (const TownGenJson& e : value) {
+                list.push_back(e);
+            }
+        } else if (key != "base" && key != "drop") {
+            out[key] = value;
+        }
+    }
+    if (const TownGenJson& drop = townGenAt(own, "drop"); drop.is_array()) {
+        TownGenJson kept = TownGenJson::array();
+        for (const TownGenJson& e : out["program"]) {
+            const TownGenJson id = townGenText(e, "id");
+            if (std::find(drop.begin(), drop.end(), id) == drop.end()) {
+                kept.push_back(e);
+            }
+        }
+        out["program"] = std::move(kept);
+    }
+    return out;
+}
+
+constexpr int kTownGateWidth = 5;  // cells open in the wall
+
+enum class TownGenCell : uint8_t { Free, House, Lane, Square, Field, Rampart, Thing, Outside };
+
+struct TownGenBox {
+    int x = 0, y = 0, w = 0, h = 0;
+};
+
+struct TownGenHouse {
+    std::string id, preset;
+    TownGenBox box;
+    char facing = 'S';
+};
+
+// The cell just outside the front door; stampTown puts the door in the middle of the facing side.
+std::pair<int, int> townGenDoorstep(const TownGenBox& b, char facing) {
+    switch (facing) {
+        case 'S': return {b.x + b.w / 2, b.y - 1};
+        case 'N': return {b.x + b.w / 2, b.y + b.h};
+        case 'W': return {b.x - 1, b.y + b.h / 2};
+        default: return {b.x + b.w, b.y + b.h / 2};
+    }
+}
+
+class TownPlanner {
+public:
+    TownPlanner(const TownGenJson& style, std::string name, int tier, uint64_t seed)
+        : style_(style), seed_(seed), name_(std::move(name)), tier_(tier), rng_(splitMix64(seed ^ 0x746F776E67656EULL), 23) {
+        const TownGenJson& tiers = townGenAt(style_, "tiers");
+        size_ = 60;
+        if (tiers.is_array() && !tiers.empty()) {
+            tier_ = std::clamp(tier_, 0, static_cast<int>(tiers.size()) - 1);
+            const TownGenJson& range = townGenAt(tiers[static_cast<size_t>(tier_)], "size");
+            if (range.is_array() && range.size() == 2) {
+                size_ = between(range);
+            }
+        }
+        cells_.assign(static_cast<size_t>(size_ * size_), TownGenCell::Free);
+        gap_ = townGenInt(style_, "gap", 2);
+    }
+
+    int size() const { return size_; }
+
+    std::string plan() {
+        const std::string pattern = townGenText(style_, "pattern", "Ring");
+        walls();
+        lanes(pattern);
+        const TownGenJson& program = townGenAt(style_, "program");
+        if (program.is_array()) {
+            // One of everything first, so that a crowded town goes without its last houses and not without its kitchen.
+            for (const bool first : {true, false}) {
+                for (const TownGenJson& item : program) {
+                    const int count = townGenTier(item, "count", tier_, 1);
+                    const bool pair = pattern == "Axis" && townGenFlag(item, "pair");
+                    const int own = std::min(count, pair ? 2 : 1);
+                    for (int i = first ? 0 : own; i < (first ? own : count); ++i) {
+                        if (pair && i + 1 < count && placeAxis(item, true)) {
+                            ++i;
+                        } else {
+                            place(item, pattern);
+                        }
+                    }
+                }
+            }
+        }
+        for (const TownGenHouse& h : houses_) {
+            path(h);
+        }
+        fields();
+        things();
+        return write();
+    }
+
+private:
+    int between(const TownGenJson& range) {
+        const int lo = range[0].get<int>();
+        const int hi = std::max(lo, range[1].get<int>());
+        return lo + static_cast<int>(rng_.below(static_cast<uint32_t>(hi - lo + 1)));
+    }
+    bool in(int x, int y) const { return x >= 0 && y >= 0 && x < size_ && y < size_; }
+    TownGenCell at(int x, int y) const { return in(x, y) ? cells_[static_cast<size_t>(y * size_ + x)] : TownGenCell::Outside; }
+    void set(int x, int y, TownGenCell c) {
+        if (in(x, y)) cells_[static_cast<size_t>(y * size_ + x)] = c;
+    }
+    bool inside(int x, int y) const { return x > wall_.x && y > wall_.y && x < wall_.x + wall_.w - 1 && y < wall_.y + wall_.h - 1; }
+    void lane(int x, int y) {
+        if (at(x, y) == TownGenCell::Free) {
+            set(x, y, TownGenCell::Lane);
+            paths_.push_back({x, y});
+        }
+    }
+    // Nothing but free ground in the box and `gap` cells round it (lanes and the square may lie in the gap).
+    bool clear(const TownGenBox& b, int gap) const {
+        for (int y = b.y - gap; y < b.y + b.h + gap; ++y) {
+            for (int x = b.x - gap; x < b.x + b.w + gap; ++x) {
+                const bool own = x >= b.x && y >= b.y && x < b.x + b.w && y < b.y + b.h;
+                const TownGenCell c = at(x, y);
+                if (own ? c != TownGenCell::Free || !inside(x, y) : c == TownGenCell::House || c == TownGenCell::Rampart || c == TownGenCell::Outside) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+    void fill(const TownGenBox& b, TownGenCell c) {
+        for (int y = b.y; y < b.y + b.h; ++y) {
+            for (int x = b.x; x < b.x + b.w; ++x) set(x, y, c);
+        }
+    }
+
+    // ---- the edge of the town, the gate in its south side ----
+    void walls() {
+        const int band = townGenInt(style_, "band", 1);
+        wall_ = TownGenBox{band, 1, size_ - 2 * band, size_ - 1 - band};
+        rampart_ = !townGenText(style_, "rampart").empty();
+        const int sway = townGenNum(style_, "wobble", 0.0) > 0.0 ? wall_.w / 8 : 0;
+        gateX_ = wall_.x + wall_.w / 2 + (sway > 0 ? static_cast<int>(rng_.below(static_cast<uint32_t>(2 * sway + 1))) - sway : 0);
+        for (int i = 0; i < wall_.w; ++i) {
+            const bool gate = std::abs(wall_.x + i - gateX_) <= kTownGateWidth / 2;
+            if (!gate) set(wall_.x + i, wall_.y, TownGenCell::Rampart);
+            set(wall_.x + i, wall_.y + wall_.h - 1, TownGenCell::Rampart);
+        }
+        for (int i = 0; i < wall_.h; ++i) {
+            set(wall_.x, wall_.y + i, TownGenCell::Rampart);
+            set(wall_.x + wall_.w - 1, wall_.y + i, TownGenCell::Rampart);
+        }
+        // Watch towers in the corners; two stand on the gate's side.
+        const int n = std::min(4, townGenTier(style_, "towers", tier_, 0));
+        const int x0 = wall_.x + 1, x1 = wall_.x + wall_.w - 3, y0 = wall_.y + 1, y1 = wall_.y + wall_.h - 3;
+        const TownGenBox spots[4] = {{x0, y0, 2, 2}, {x1, y0, 2, 2}, {x1, y1, 2, 2}, {x0, y1, 2, 2}};
+        for (int i = 0; i < n; ++i) {
+            towers_.push_back(spots[i]);
+            fill(spots[i], TownGenCell::Thing);
+        }
+    }
+
+    // ---- the square and the main lane ----
+    void lanes(const std::string& pattern) {
+        const int half = townGenTier(style_, "square", tier_, 6);
+        const int width = townGenInt(style_, "laneWidth", 3);
+        const int top = wall_.y + wall_.h - 1;
+        squareX_ = pattern == "Axis" ? gateX_ : wall_.x + wall_.w / 2 + static_cast<int>(rng_.below(5)) - 2;
+        squareY_ = wall_.y + (pattern == "Axis" ? wall_.h * 45 / 100 : wall_.h / 2 + static_cast<int>(rng_.below(5)) - 2);
+        half_ = half;
+        const bool round = townGenFlag(style_, "squareRound");
+        for (int y = -half; y <= half; ++y) {
+            for (int x = -half; x <= half; ++x) {
+                if (!round || x * x + y * y <= half * half + half / 2) {
+                    set(squareX_ + x, squareY_ + y, TownGenCell::Square);
+                }
+            }
+        }
+        // The main lane as bends: from in front of the gate to the square and, on a track or an avenue, on to the far end.
+        std::vector<std::pair<int, int>> bends{{gateX_, 0}, {gateX_, wall_.y + 4}};
+        if (pattern == "Track") {
+            const int sway = std::max(3, wall_.w / 7);
+            const int side = rng_.below(2) == 0 ? 1 : -1;
+            bends.push_back({squareX_ + side * sway, wall_.y + wall_.h * 27 / 100});
+            bends.push_back({squareX_, squareY_});
+            bends.push_back({squareX_ - side * sway, wall_.y + wall_.h * 74 / 100});
+            bends.push_back({squareX_ - side * sway / 2, top - 5});
+        } else {
+            bends.push_back({squareX_, squareY_});
+        }
+        for (size_t i = 1; i < bends.size(); ++i) {
+            const int dx = bends[i].first - bends[i - 1].first, dy = bends[i].second - bends[i - 1].second;
+            const int steps = std::max(1, std::max(std::abs(dx), std::abs(dy)));
+            for (int k = 0; k <= steps; ++k) {
+                const int cx = bends[i - 1].first + dx * k / steps, cy = bends[i - 1].second + dy * k / steps;
+                if (at(cx, cy) != TownGenCell::Square) main_.push_back({cx, cy});
+                for (int o = -(width - 1) / 2; o <= width / 2; ++o) {
+                    lane(cx + o, cy);
+                    if (pattern != "Axis") lane(cx, cy + o);
+                }
+            }
+        }
+    }
+
+    // ---- buildings ----
+    TownGenBox boxOf(const TownGenJson& item, char facing) {
+        const TownGenJson& f = townGenAt(item, "frontage");
+        const TownGenJson& d = townGenAt(item, "depth");
+        int front = f.is_array() && f.size() == 2 ? between(f) : 6;
+        const int depth = d.is_array() && d.size() == 2 ? between(d) : 6;
+        front -= front % 2;  // roofs meet in the middle of an even number of cells
+        const bool along = facing == 'S' || facing == 'N';
+        return TownGenBox{0, 0, along ? front : depth, along ? depth : front};
+    }
+
+    void add(const TownGenJson& item, const TownGenBox& b, char facing) {
+        TownGenHouse h;
+        h.id = townGenText(item, "id", "house");
+        h.preset = townGenText(item, "preset");
+        int n = 0;
+        for (const TownGenHouse& other : houses_) {
+            n += other.preset == h.preset ? 1 : 0;
+        }
+        h.id += "_" + std::to_string(n + 1);
+        h.box = b;
+        h.facing = facing;
+        fill(b, TownGenCell::House);
+        const auto [sx, sy] = townGenDoorstep(b, facing);
+        lane(sx, sy);
+        houses_.push_back(std::move(h));
+    }
+
+    void place(const TownGenJson& item, const std::string& pattern) {
+        if (pattern == "Axis" && placeAxis(item, false)) {
+            return;
+        }
+        TownGenBox best;
+        char bestFacing = 0;
+        float bestScore = -1.0e9f;
+        const float wobble = static_cast<float>(townGenNum(style_, "wobble", 1.0));
+        const float reach = static_cast<float>(std::min(wall_.w, wall_.h)) * 0.5f - 2.0f;
+        // Longer only while nothing at all has fitted.
+        for (int tries = 0; tries < (bestFacing == 0 ? 6000 : 420); ++tries) {
+            const char facing = "SENW"[rng_.below(4)];
+            TownGenBox b = boxOf(item, facing);
+            const int spanX = wall_.w - 2 - b.w, spanY = wall_.h - 2 - b.h;
+            if (spanX <= 0 || spanY <= 0) continue;
+            b.x = wall_.x + 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(spanX)));
+            b.y = wall_.y + 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(spanY)));
+            const float noise = rng_.unit() * wobble;
+            if (!clear(b, gap_)) continue;
+            const auto [sx, sy] = townGenDoorstep(b, facing);
+            const float cx = static_cast<float>(b.x) + static_cast<float>(b.w) * 0.5f - static_cast<float>(squareX_);
+            const float cy = static_cast<float>(b.y) + static_cast<float>(b.h) * 0.5f - static_cast<float>(squareY_);
+            float score = noise;
+            if (pattern == "Track") {
+                float nearest = 1.0e9f;
+                for (const auto& [mx, my] : main_) {
+                    nearest = std::min(nearest, std::hypot(static_cast<float>(mx - sx), static_cast<float>(my - sy)));
+                }
+                nearest = std::min(nearest, std::fabs(std::hypot(static_cast<float>(sx - squareX_), static_cast<float>(sy - squareY_)) - static_cast<float>(half_)));
+                score -= std::fabs(nearest - 3.0f - static_cast<float>(townGenNum(item, "off", 0.0)) * rng_.unit());
+                if (const float along = static_cast<float>(townGenNum(item, "along", -1.0)); along >= 0.0f) {
+                    const float here = (static_cast<float>(b.y - wall_.y) + static_cast<float>(b.h) * 0.5f) / static_cast<float>(wall_.h);
+                    score -= std::fabs(here - along) * 30.0f;
+                }
+            } else {
+                const float inner = static_cast<float>(half_) + static_cast<float>(std::min(b.w, b.h)) * 0.5f + 1.5f;
+                const float want = inner + static_cast<float>(townGenNum(item, "ring", 0.6)) * std::max(2.0f, reach - inner);
+                score -= std::fabs(std::hypot(cx, cy) - want);
+                // The door looks to the fire ground, or at least not away from it.
+                const float toX = static_cast<float>(squareX_ - sx), toY = static_cast<float>(squareY_ - sy);
+                const float far = std::max(1.0f, std::hypot(toX, toY));
+                const float look = facing == 'S' ? -toY : facing == 'N' ? toY : facing == 'E' ? toX : -toX;
+                score += look / far * 6.0f;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                best = b;
+                bestFacing = facing;
+            }
+        }
+        if (bestFacing != 0) {
+            add(item, best, bestFacing);
+        }
+    }
+
+    // A building on the avenue: the centre piece at its far end, others with their door to it, row behind row; `both`
+    // puts the same one on the other side as well.
+    bool placeAxis(const TownGenJson& item, bool both) {
+        if (townGenFlag(item, "centre")) {
+            TownGenBox b = boxOf(item, 'S');
+            b.x = gateX_ - b.w / 2;
+            for (b.y = squareY_ + half_ + 2; b.y + b.h < wall_.y + wall_.h - 2; ++b.y) {
+                if (clear(b, 1)) {
+                    add(item, b, 'S');
+                    return true;
+                }
+            }
+            return false;
+        }
+        const int width = townGenInt(style_, "laneWidth", 6);
+        const TownGenBox e = boxOf(item, 'E');
+        for (int row = 0; row < 4; ++row) {
+            // Rows by how far their fronts stand from the avenue; the second row leaves a street before it.
+            const int off = width / 2 + 3 + row * (e.w + 5);
+            for (int k = 0; k < wall_.h; ++k) {
+                // From the square outwards, up and down the avenue in turn.
+                const int y = squareY_ - e.h / 2 + (k % 2 == 0 ? 1 : -1) * ((k + 1) / 2);
+                TownGenBox left{gateX_ - off - e.w + 1, y, e.w, e.h}, right{gateX_ + off, y, e.w, e.h};
+                const bool l = clear(left, gap_), r = clear(right, gap_);
+                if (both ? l && r : l || r) {
+                    if (both || l) add(item, left, 'E');
+                    if (both || !l) add(item, right, 'W');
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // ---- paths ----
+    // The cheapest way from a doorstep to the lanes and the square: straight where it can, wandering a little by the
+    // style's wobble, along paths that are there already.
+    void path(const TownGenHouse& h) {
+        const auto [sx, sy] = townGenDoorstep(h.box, h.facing);
+        const float wobble = static_cast<float>(townGenNum(style_, "wobble", 0.0));
+        std::vector<float> cost(cells_.size(), 1.0e9f);
+        std::vector<int> from(cells_.size(), -1);
+        using Node = std::pair<float, int>;
+        std::priority_queue<Node, std::vector<Node>, std::greater<Node>> open;
+        const auto index = [&](int x, int y) { return y * size_ + x; };
+        cost[static_cast<size_t>(index(sx, sy))] = 0.0f;
+        open.push({0.0f, index(sx, sy)});
+        int goal = -1;
+        while (!open.empty()) {
+            const auto [c, i] = open.top();
+            open.pop();
+            if (c > cost[static_cast<size_t>(i)]) continue;
+            const int x = i % size_, y = i / size_;
+            if (joined(x, y)) {
+                goal = i;
+                break;
+            }
+            constexpr int kDx[4] = {1, -1, 0, 0}, kDy[4] = {0, 0, 1, -1};
+            for (int d = 0; d < 4; ++d) {
+                const int nx = x + kDx[d], ny = y + kDy[d];
+                const TownGenCell cell = at(nx, ny);
+                if (!inside(nx, ny) || (cell != TownGenCell::Free && cell != TownGenCell::Lane && cell != TownGenCell::Square)) continue;
+                float step = cell == TownGenCell::Free ? 1.0f : 0.5f;
+                step += wobble * 0.25f * static_cast<float>(splitMix64(static_cast<uint64_t>(index(nx, ny)) * 7919ULL) >> 54) / 1024.0f;
+                // Not hard along a wall when there is room.
+                for (int k = 0; k < 4; ++k) {
+                    if (at(nx + kDx[k], ny + kDy[k]) == TownGenCell::House) step += 0.6f;
+                }
+                if (c + step < cost[static_cast<size_t>(index(nx, ny))]) {
+                    cost[static_cast<size_t>(index(nx, ny))] = c + step;
+                    from[static_cast<size_t>(index(nx, ny))] = i;
+                    open.push({c + step, index(nx, ny)});
+                }
+            }
+        }
+        for (int i = goal; i >= 0; i = from[static_cast<size_t>(i)]) {
+            const int x = i % size_, y = i / size_;
+            lane(x, y);
+            joined_.push_back(i);
+            if (inside(x + 1, y)) lane(x + 1, y);
+            if (inside(x, y + 1)) lane(x, y + 1);
+        }
+    }
+    // On the main lane, the square or a path that already leads there.
+    bool joined(int x, int y) {
+        if (at(x, y) == TownGenCell::Square) return true;
+        if (joined_.empty()) {
+            for (const auto& [mx, my] : main_) joined_.push_back(my * size_ + mx);
+        }
+        return std::find(joined_.begin(), joined_.end(), y * size_ + x) != joined_.end();
+    }
+
+    // ---- fields ----
+    void fields() {
+        const TownGenJson& f = townGenAt(style_, "fields");
+        const TownGenJson& crops = townGenAt(f, "crops");
+        const int count = townGenTier(f, "count", tier_, 0);
+        const bool outside = townGenText(f, "where") == "Outside";
+        if (!crops.is_array() || crops.empty() || !townGenAt(f, "w").is_array() || !townGenAt(f, "h").is_array()) return;
+        for (int n = 0; n < count; ++n) {
+            const std::string crop = crops[static_cast<size_t>(n) % crops.size()].get<std::string>();
+            for (int tries = 0; tries < 300; ++tries) {
+                TownGenBox b{0, 0, between(townGenAt(f, "w")), between(townGenAt(f, "h"))};
+                const int side = static_cast<int>(rng_.below(3));  // west, north, east: the gate's side stays open
+                if (side != 1 && outside) std::swap(b.w, b.h);
+                if (outside) {
+                    const int alongX = std::max(1, size_ - b.w - 2), alongY = std::max(1, size_ - b.h - 2);
+                    b.x = side == 0 ? 1 : side == 2 ? size_ - 1 - b.w : 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(alongX)));
+                    b.y = side == 1 ? size_ - 1 - b.h : 1 + static_cast<int>(rng_.below(static_cast<uint32_t>(alongY)));
+                } else {
+                    b.x = wall_.x + 2 + static_cast<int>(rng_.below(static_cast<uint32_t>(std::max(1, wall_.w - 4 - b.w))));
+                    b.y = wall_.y + 2 + static_cast<int>(rng_.below(static_cast<uint32_t>(std::max(1, wall_.h - 4 - b.h))));
+                }
+                bool fits = true;
+                for (int y = b.y - 1; y <= b.y + b.h && fits; ++y) {
+                    for (int x = b.x - 1; x <= b.x + b.w && fits; ++x) {
+                        const TownGenCell c = at(x, y);
+                        const bool rim = x < b.x || y < b.y || x >= b.x + b.w || y >= b.y + b.h;
+                        fits = c == TownGenCell::Free || (rim && c != TownGenCell::House && c != TownGenCell::Field);
+                    }
+                }
+                if (!fits) continue;
+                fill(b, TownGenCell::Field);
+                fields_.push_back({b, crop});
+                break;
+            }
+        }
+    }
+
+    // ---- things that stand about ----
+    struct Spot {
+        int x = 0, y = 0;
+        int rot = -1;  // -1: any way
+    };
+    void things() {
+        const TownGenJson& list = townGenAt(style_, "things");
+        if (!list.is_array()) return;
+        for (const TownGenJson& t : list) {
+            const TownGenJson& names = townGenAt(t, "things");
+            if (!names.is_array() || names.empty()) continue;
+            const std::string where = townGenText(t, "where");
+            const int count = townGenTier(t, "count", tier_, 1);
+            const int apart = townGenInt(t, "apart", 1);
+            std::vector<Spot> spots = spotsFor(where, t, count);
+            std::vector<Spot> used;
+            for (const Spot& s : spots) {
+                if (static_cast<int>(used.size()) >= count) break;
+                if (std::any_of(used.begin(), used.end(), [&](const Spot& u) { return std::max(std::abs(u.x - s.x), std::abs(u.y - s.y)) < apart; })) continue;
+                const std::string name = names[rng_.below(static_cast<uint32_t>(names.size()))].get<std::string>();
+                if (put(name, s, where, t)) used.push_back(s);
+            }
+        }
+    }
+
+    std::vector<Spot> spotsFor(const std::string& where, const TownGenJson& t, int count) {
+        std::vector<Spot> out;
+        if (where == "SquareMiddle") {
+            out.push_back({squareX_, squareY_});
+        } else if (where == "Square") {
+            const float radius = static_cast<float>(townGenNum(t, "radius", 0.7)) * static_cast<float>(half_);
+            const float start = rng_.unit() * 6.2832f;
+            for (int i = 0; i < count * 3; ++i) {
+                const float a = start + 6.2832f * static_cast<float>(i % count) / static_cast<float>(count) + static_cast<float>(i / count) * 0.35f;
+                out.push_back({squareX_ + static_cast<int>(std::lround(std::cos(a) * radius)), squareY_ + static_cast<int>(std::lround(std::sin(a) * radius))});
+            }
+        } else if (where == "SquareEdge") {
+            // Mirrored pairs along the square's east and west sides.
+            for (int k = 1; k < half_; k += 1) {
+                for (const int sy : {1, -1}) {
+                    for (const int sx : {-1, 1}) out.push_back({squareX_ + sx * (half_ - 1), squareY_ + sy * (half_ - 2 * k)});
+                }
+            }
+        } else if (where == "Avenue") {
+            const int off = townGenInt(style_, "laneWidth", 6) / 2 + 1;
+            for (int y = wall_.y + 4; y < squareY_ - half_; ++y) {
+                out.push_back({gateX_ - off, y});
+            }
+            std::vector<Spot> pairs;
+            const int apart = townGenInt(t, "apart", 1);
+            for (int y = wall_.y + 3 + apart / 2; y < squareY_ - half_; y += apart) {
+                pairs.push_back({gateX_ - off, y});
+                pairs.push_back({gateX_ + off + 1, y});
+            }
+            return pairs;
+        } else if (where == "Gate") {
+            for (int k = 0; k < 4; ++k) {
+                for (const int side : {-1, 1}) out.push_back({gateX_ + side * (kTownGateWidth / 2 + 1 + k % 2 * 2), wall_.y + 2 + k});
+            }
+        } else if (where == "Beside") {
+            // Round what stands there already (seats at a table, crates by a stall), looking at it.
+            const TownGenJson& of = townGenAt(t, "of");
+            for (const TownGenJson& e : things_) {
+                if (!of.is_array() || std::find(of.begin(), of.end(), townGenAt(e, "thing")) == of.end()) continue;
+                const TownGenJson& spot = townGenAt(e, "at");
+                const std::pair<int, int> size = sizeOf(townGenText(e, "thing"));
+                const int x = spot[0].get<int>(), y = spot[1].get<int>(), w = size.first, h = size.second;
+                for (int i = 0; i < w; ++i) {
+                    out.push_back({x + i, y - 1, 2});
+                    out.push_back({x + i, y + h, 0});
+                }
+                for (int i = 0; i < h; ++i) {
+                    out.push_back({x - 1, y + i, 1});
+                    out.push_back({x + w, y + i, 3});
+                }
+            }
+            for (size_t i = out.size(); i > 1; --i) std::swap(out[i - 1], out[rng_.below(static_cast<uint32_t>(i))]);
+        } else if (where == "WallCorner") {
+            for (const int d : {4, 5, 6}) {
+                out.push_back({wall_.x + d, wall_.y + 1});
+                out.push_back({wall_.x + wall_.w - 1 - d, wall_.y + 1});
+                out.push_back({wall_.x + wall_.w - 1 - d, wall_.y + wall_.h - 2});
+                out.push_back({wall_.x + d, wall_.y + wall_.h - 2});
+            }
+        } else {
+            const TownGenCell beside = where == "LaneSide" ? TownGenCell::Lane : TownGenCell::House;
+            for (int y = 0; y < size_; ++y) {
+                for (int x = 0; x < size_; ++x) {
+                    if (at(x, y) != TownGenCell::Free || !inside(x, y)) continue;
+                    if (at(x + 1, y) == beside || at(x - 1, y) == beside || at(x, y + 1) == beside || at(x, y - 1) == beside) out.push_back({x, y});
+                }
+            }
+            for (size_t i = out.size(); i > 1; --i) std::swap(out[i - 1], out[rng_.below(static_cast<uint32_t>(i))]);
+        }
+        return out;
+    }
+
+    std::pair<int, int> sizeOf(const std::string& name) const {
+        const TownGenJson& own = townGenAt(townGenAt(style_, "sizes"), name.c_str());
+        return own.is_array() && own.size() == 2 ? std::pair(own[0].get<int>(), own[1].get<int>()) : std::pair(1, 1);
+    }
+
+    bool put(const std::string& name, Spot s, const std::string& where, const TownGenJson& t) {
+        const auto [w, h] = sizeOf(name);
+        if (where == "SquareMiddle") {
+            s.x -= w / 2;
+            s.y -= h / 2;
+        }
+        const bool onSquare = where.rfind("Square", 0) == 0 || where == "Beside";
+        for (int y = s.y; y < s.y + h; ++y) {
+            for (int x = s.x; x < s.x + w; ++x) {
+                const TownGenCell c = at(x, y);
+                if (c != TownGenCell::Free && !(onSquare && c == TownGenCell::Square)) return false;
+                if (!inside(x, y)) return false;
+            }
+        }
+        fill(TownGenBox{s.x, s.y, w, h}, TownGenCell::Thing);
+        TownGenJson e = {{"thing", name}, {"at", {s.x, s.y}}};
+        // Small things turn any way; along the avenue and at the gate everything faces the visitor.
+        const bool turn = w == 1 && h == 1 && where != "Avenue" && where != "SquareEdge" && where != "Gate" && where != "WallCorner";
+        e["rot"] = s.rot >= 0 && w == h ? s.rot : turn ? static_cast<int>(rng_.below(4)) : 0;
+        if (const std::string stuff = townGenText(t, "stuff"); !stuff.empty()) e["stuff"] = stuff;
+        if (townGenFlag(t, "turret")) e["turret"] = true;
+        things_.push_back(std::move(e));
+        return true;
+    }
+
+    std::string write() const {
+        TownGenJson j = TownGenJson::object();
+        j["id"] = name_;
+        j["style"] = name_;
+        j["tier"] = tier_;
+        j["seed"] = std::to_string(seed_);
+        j["size"] = {size_, size_};
+        TownGenJson wall = {{"rect", {wall_.x, wall_.y, wall_.w, wall_.h}}, {"def", townGenText(style_, "rampart")}};
+        wall["gates"] = TownGenJson::array({{{"plot", "gate"}}});
+        TownGenJson towers = TownGenJson::array();
+        TownGenJson stand = things_;
+        const std::string tower = townGenText(style_, "tower");
+        for (const TownGenBox& b : towers_) {
+            towers.push_back({b.x + 1, b.y + 1});
+            if (!tower.empty()) stand.push_back({{"thing", tower}, {"at", {b.x, b.y}}, {"rot", 0}});
+        }
+        wall["towers"] = std::move(towers);
+        j["wall"] = std::move(wall);
+        TownGenJson plots = TownGenJson::array();
+        plots.push_back({{"id", "gate"}, {"preset", "tw_gate"}, {"rect", {gateX_ - kTownGateWidth / 2, wall_.y, kTownGateWidth, 1}}, {"facing", "S"}});
+        for (const TownGenHouse& h : houses_) {
+            plots.push_back({{"id", h.id}, {"preset", h.preset}, {"rect", {h.box.x, h.box.y, h.box.w, h.box.h}}, {"facing", std::string(1, h.facing)}});
+        }
+        j["plots"] = std::move(plots);
+        TownGenJson zones = TownGenJson::array();
+        zones.push_back({{"kind", "square"}, {"rect", {squareX_ - half_, squareY_ - half_, 2 * half_ + 1, 2 * half_ + 1}}});
+        for (const auto& [b, crop] : fields_) {
+            zones.push_back({{"kind", "field"}, {"crop", crop}, {"rect", {b.x, b.y, b.w, b.h}}});
+        }
+        j["zones"] = std::move(zones);
+        TownGenJson paths = TownGenJson::array();
+        for (const auto& [x, y] : paths_) paths.push_back({x, y});
+        j["paths"] = std::move(paths);
+        TownGenJson square = TownGenJson::array();
+        for (int y = 0; y < size_; ++y) {
+            for (int x = 0; x < size_; ++x) {
+                const int dx = x - squareX_, dy = y - squareY_;
+                const bool in = std::abs(dx) <= half_ && std::abs(dy) <= half_ &&
+                                (!townGenFlag(style_, "squareRound") || dx * dx + dy * dy <= half_ * half_ + half_ / 2);
+                if (in) square.push_back({x, y});
+            }
+        }
+        j["squareCells"] = std::move(square);
+        j["things"] = std::move(stand);
+        return j.dump();
+    }
+
+    TownGenJson style_;
+    uint64_t seed_ = 0;
+    std::string name_;
+    int tier_ = 0;
+    Rng rng_;
+    int size_ = 0;
+    int gap_ = 2;
+    int half_ = 6;  // of the square
+    int gateX_ = 0, squareX_ = 0, squareY_ = 0;
+    bool rampart_ = false;
+    TownGenBox wall_;
+    std::vector<TownGenCell> cells_;
+    std::vector<TownGenBox> towers_;
+    std::vector<std::pair<int, int>> main_;
+    std::vector<int> joined_;
+    std::vector<std::pair<int, int>> paths_;
+    std::vector<TownGenHouse> houses_;
+    std::vector<std::pair<TownGenBox, std::string>> fields_;
+    TownGenJson things_ = TownGenJson::array();
+};
+
+}  // namespace
+
+std::string townStyleOf(const DefDatabase& defs, const std::string& faction) {
+    const TownGenJson styles = townGenAll(defs);
+    if (styles.is_object()) {
+        for (const auto& [name, style] : styles.items()) {
+            const TownGenJson& list = townGenAt(style, "factions");
+            if (list.is_array() && std::find(list.begin(), list.end(), TownGenJson(faction)) != list.end()) {
+                return name;
+            }
+        }
+    }
+    return std::string();
+}
+
+std::vector<std::string> townStyles(const DefDatabase& defs) {
+    std::vector<std::string> out;
+    const TownGenJson styles = townGenAll(defs);
+    if (styles.is_object()) {
+        for (const auto& [name, style] : styles.items()) {
+            if (!townGenFlag(style, "abstract")) out.push_back(name);
+        }
+    }
+    return out;
+}
+
+std::string townStyleJson(const DefDatabase& defs, const std::string& style) {
+    const TownGenJson j = townGenStyle(townGenAll(defs), style);
+    return j.is_object() ? j.dump() : std::string();
+}
+
+int townTiers(const DefDatabase& defs, const std::string& style) {
+    const TownGenJson j = townGenStyle(townGenAll(defs), style);
+    const TownGenJson& tiers = townGenAt(j, "tiers");
+    return tiers.is_array() ? static_cast<int>(tiers.size()) : 0;
+}
+
+int townTierFor(const DefDatabase& defs, const std::string& style, uint64_t seed) {
+    const TownGenJson j = townGenStyle(townGenAll(defs), style);
+    const TownGenJson& tiers = townGenAt(j, "tiers");
+    if (!tiers.is_array() || tiers.empty()) {
+        return 0;
+    }
+    int total = 0;
+    for (const TownGenJson& t : tiers) total += std::max(0, townGenInt(t, "weight", 1));
+    int roll = static_cast<int>(splitMix64(seed ^ 0x74696572ULL) % static_cast<uint64_t>(std::max(1, total)));
+    for (size_t i = 0; i < tiers.size(); ++i) {
+        roll -= std::max(0, townGenInt(tiers[i], "weight", 1));
+        if (roll < 0) return static_cast<int>(i);
+    }
+    return static_cast<int>(tiers.size()) - 1;
+}
+
+TownPlan planTown(const DefDatabase& defs, const std::string& style, int tier, uint64_t seed) {
+    TownPlan out;
+    TownGenJson j = townGenStyle(townGenAll(defs), style);
+    if (!j.is_object() || townGenFlag(j, "abstract")) {
+        return out;
+    }
+    // Footprints of what stands about, so that nothing is planned on top of anything else.
+    TownGenJson sizes = TownGenJson::object();
+    if (const TownGenJson& things = townGenAt(j, "things"); things.is_array()) {
+        for (const TownGenJson& t : things) {
+            for (const TownGenJson& n : townGenAt(t, "things")) {
+                if (!n.is_string()) continue;
+                const std::string name = n.get<std::string>();
+                if (const Def* def = defs.find("Things", name)) {
+                    sizes[name] = {std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))), std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0)))};
+                }
+            }
+        }
+    }
+    j["sizes"] = std::move(sizes);
+    // Now and then a yard closes in on somebody's front door: then it is drawn again from the next seed.
+    std::string why;
+    for (uint64_t again = 0; again < 8; ++again) {
+        TownPlanner planner(j, style, tier, again == 0 ? seed : splitMix64(seed + again));
+        out.layout = planner.plan();
+        out.size = planner.size();
+        if (townPlanSound(defs, out, why)) {
+            break;
+        }
+    }
+    return out;
+}
+
+bool townPlanSound(const DefDatabase& defs, const TownPlan& plan, std::string& why) {
+    const TownGenJson j = TownGenJson::parse(plan.layout, nullptr, false);
+    if (!j.is_object() || plan.size <= 0) {
+        why = "no plan";
+        return false;
+    }
+    const int n = plan.size;
+    std::vector<std::string> taken(static_cast<size_t>(n * n));  // what blocks the cell
+    std::string clash;
+    const auto block = [&](int x, int y, const std::string& what) {
+        if (x < 0 || y < 0 || x >= n || y >= n) {
+            clash = what + " is outside the town";
+            return;
+        }
+        std::string& cell = taken[static_cast<size_t>(y * n + x)];
+        if (!cell.empty()) clash = what + " stands on " + cell;
+        cell = what;
+    };
+    const TownGenJson& wall = townGenAt(j, "wall");
+    const TownGenJson& rect = townGenAt(wall, "rect");
+    std::vector<std::pair<int, int>> steps;
+    std::map<std::string, int> built;
+    int gateX = 0, gateY = 0;
+    for (const TownGenJson& p : townGenAt(j, "plots")) {
+        const TownGenJson& r = townGenAt(p, "rect");
+        const TownGenBox b{r[0].get<int>(), r[1].get<int>(), r[2].get<int>(), r[3].get<int>()};
+        const std::string id = townGenText(p, "id");
+        if (id == "gate") {
+            gateX = b.x + b.w / 2;
+            gateY = b.y;
+            continue;
+        }
+        ++built[townGenText(p, "preset")];
+        for (int y = b.y; y < b.y + b.h; ++y) {
+            for (int x = b.x; x < b.x + b.w; ++x) block(x, y, id);
+        }
+        steps.push_back(townGenDoorstep(b, townGenText(p, "facing", "S")[0]));
+    }
+    if (!townGenText(wall, "def").empty()) {
+        const int x0 = rect[0].get<int>(), y0 = rect[1].get<int>(), x1 = x0 + rect[2].get<int>() - 1, y1 = y0 + rect[3].get<int>() - 1;
+        for (int x = x0; x <= x1; ++x) {
+            if (std::abs(x - gateX) > kTownGateWidth / 2) block(x, y0, "the town wall");
+            block(x, y1, "the town wall");
+        }
+        for (int y = y0 + 1; y < y1; ++y) {
+            block(x0, y, "the town wall");
+            block(x1, y, "the town wall");
+        }
+    }
+    for (const TownGenJson& t : townGenAt(j, "things")) {
+        const std::string name = townGenText(t, "thing");
+        const Def* def = defs.find("Things", name);
+        if (def == nullptr) {
+            why = "no Things def " + name;
+            return false;
+        }
+        const int w = std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))), h = std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0)));
+        const TownGenJson& at = townGenAt(t, "at");
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) block(at[0].get<int>() + x, at[1].get<int>() + y, name);
+        }
+    }
+    if (!clash.empty()) {
+        why = clash;
+        return false;
+    }
+    const TownGenJson style = townGenStyle(townGenAll(defs), townGenText(j, "style"));
+    for (const TownGenJson& item : townGenAt(style, "program")) {
+        if (townGenTier(item, "count", townGenInt(j, "tier", 0), 1) > 0 && built[townGenText(item, "preset")] == 0) {
+            why = "no room for " + townGenText(item, "preset");
+            return false;
+        }
+    }
+    // On foot from the gate.
+    std::vector<uint8_t> seen(taken.size(), 0);
+    std::vector<int> open{gateY * n + gateX};
+    seen[static_cast<size_t>(open.back())] = 1;
+    while (!open.empty()) {
+        const int i = open.back();
+        open.pop_back();
+        const int x = i % n, y = i / n;
+        constexpr int kDx[4] = {1, -1, 0, 0}, kDy[4] = {0, 0, 1, -1};
+        for (int d = 0; d < 4; ++d) {
+            const int nx = x + kDx[d], ny = y + kDy[d];
+            if (nx < 0 || ny < 0 || nx >= n || ny >= n) continue;
+            const size_t k = static_cast<size_t>(ny * n + nx);
+            if (seen[k] == 0 && taken[k].empty()) {
+                seen[k] = 1;
+                open.push_back(static_cast<int>(k));
+            }
+        }
+    }
+    for (const auto& [x, y] : steps) {
+        if (seen[static_cast<size_t>(y * n + x)] == 0) {
+            why = "a front door at " + std::to_string(x) + ", " + std::to_string(y) + " cannot be reached from the gate";
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace colony

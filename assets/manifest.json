@@ -498,6 +498,15 @@
       "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/ST_* and /Game/Rim3D/Generated/Sites/Materials by the codex-models and codex-art steps (none in Git)",
       "usedFor": "docs/design/structure-kit.md",
       "reinstall": "python3 tools/site_pieces/structure_sheets.py <sheets> <scans>, python3 tools/site_pieces/structure.py -- <out> <sheets>, copy <out> into Rim3D_Codex"
+    },
+    {
+      "name": "The factions' towns: walls, roofs, gates, towers and yard things of clans, raiders and the Concord (ours; Poly Haven scans)",
+      "source": "made by tools/towns/sheets.py and kit.py from the scans named there",
+      "licence": "models ours; scans CC0 (public domain)",
+      "version": "2026-12-23, 328 models TR_* PR_* CR_* TW_*",
+      "installedTo": "sneed's Rim3D_Codex folder (<Name>/<Name>.glb), then /Game/Rim3D/Generated/Buildings/ and /Game/Rim3D/Generated/Towns/Materials by the codex-models and codex-art steps (none in Git)",
+      "usedFor": "docs/design/faction-towns.md",
+      "reinstall": "python3 tools/towns/sheets.py <sheets> <scans> <project files bhmdtz/emblem>, python3 tools/towns/kit.py <out> <sheets>, copy <out> into Rim3D_Codex"
     }
   ]
 }

@@ -651,7 +651,7 @@ void FighterSystem::step() {
         }
         pawns_.push_back(p);
     }
-    // The colony's turrets stand among the enemies a raider sees and shoots at, as in RimWorld; a bullet
+    // Turrets, the colony's and those of a town or an old place on their own side, stand among the enemies a raider sees and shoots at, as in RimWorld; a bullet
     // that hits one takes its hit points, and at none it is destroyed (docs/design/fighters.md "Turrets").
     for (const auto [e, turret, thing, pos] : reg.view<const Turret, const Thing, const Position>().each()) {
         (void)turret;
@@ -659,9 +659,13 @@ void FighterSystem::step() {
         if (!things_.spawned(e) || reg.all_of<ConstructionSite>(e) || (hp != nullptr && hp->current <= 0)) {
             continue;
         }
+        const Rigged* rig = reg.try_get<Rigged>(e);
+        if (rig != nullptr && rig->source == kNoEntity) {
+            continue;  // a gun of someone else's that is dead or silent (an old place's, a town's at peace)
+        }
         PawnInfo p;
         p.pawn = e;
-        p.faction = kPlayerFaction;
+        p.faction = rig == nullptr || alliedWithPlayer(rig->side) ? kPlayerFaction : rig->side;
         p.x = pos.x;
         p.y = pos.y;
         p.level = pos.level;

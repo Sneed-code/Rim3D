@@ -298,6 +298,8 @@ struct OtherMap {
     std::unique_ptr<Sim> sim;
 };
 
+struct TownPlan;  // TownGen.h
+
 // The whole game state and its rules. Unreal sends commands, reads events and snapshots, and
 // never changes sim state directly (docs/design/bridge.md).
 class COLONY_API Sim {
@@ -749,6 +751,9 @@ public:
     // From then on the town brain plans every resident's hour and the pawns walk to it. `town` is its id in towns().
     bool stampTown(const std::string& layoutText, const std::string& faction, CellPos origin, uint64_t seed, uint32_t& town,
                    std::string& error);
+    // The town plan of a settlement whose faction has a town style (TownGen.h), sized to fit this map; no size: it
+    // has none, or none of them fits.
+    TownPlan townPlanOf(int settlement) const;
     // Which town layout (a TownLayouts def) the world's settlement `settlement` gets (towns step 4, TownRules `world`):
     // 5 to 10 of the world's settlements are towns, picked by the world seed. Empty: an ordinary settlement base.
     std::string townLayoutOf(int settlement) const;
@@ -871,6 +876,7 @@ private:
     void townAreas();
     void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
     void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
+    void clearForTown(const std::string& layoutText, CellPos origin);  // the ground of a styled town
     void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
     // The corner of the most open sizeX by sizeY rectangle, nearest the middle, `margin` cells from the map's edge
     // (Settlements.cpp): where a settlement or town is built.
