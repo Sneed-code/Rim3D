@@ -97,7 +97,7 @@ namespace HarpyMaterials
 	inline FPin Into(UMaterial* Material, EMaterialProperty Property, const TCHAR* Name)
 	{
 		FExpressionInput* Input = Material->GetExpressionInputForProperty(Property);
-		return {Name, Input ? Input->Expression.Get() : nullptr, Input ? Input->OutputIndex : 0};
+		return {Name, Input ? Input->Expression : nullptr, Input ? Input->OutputIndex : 0};
 	}
 
 	inline void Connect(UMaterialExpression* From, EMaterialProperty Property)
