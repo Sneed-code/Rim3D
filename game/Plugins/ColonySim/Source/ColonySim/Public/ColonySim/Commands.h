@@ -1252,8 +1252,14 @@ struct UnstuckCommand {
 // The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
 // ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
 // of stamina (Unreal then doesn't jump).
+// With `charge` over 0 (the jump key held, 0 to 1) and the high jump talent it is a leap the sim moves (ParkourSystem::leap):
+// up to the talent's height, on along (dx, dy) at `speed` metres a real second (0: straight up, or onto what is just ahead).
 struct JumpCommand {
     Entity pawn = kNoEntity;
+    float charge = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float speed = 0.0f;
 };
 
 // The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,

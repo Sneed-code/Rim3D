@@ -61,3 +61,8 @@ steps puts a lamp beside the worker.
 a shadowless cool-grey point light (90 cd, 11 m reach) 2.3 m over the pawn you play, faded in over 0.8 s while it stands
 in a roofed cell whose `lightAt` is under 0.25 (full at 0). Settings > Graphics "Light in pitch-black rooms"
 (`Look.DarkSight`, on by default). Cosmetic only: the sim's light (work speed, mood) is unchanged.
+
+**Dark vision (the talent, sneed 2026-12-23)**: the same light, brighter and further, also outdoors at night and whatever that setting
+says; the sim no longer slows her in the dark. The key NightVision (5) turns **night vision** on and off: a second post-process
+volume over the sky's (3.2 stops brighter in the dark, 0.8 by day, nearly one colour, green, some grain), faded over a third of a
+second. It goes off when the talent does and rests in the overseer view. The strengths are a first guess, never seen in Unreal.
