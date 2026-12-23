@@ -117,12 +117,14 @@ public:
     static constexpr int kNeighbourDx[8] = {0, 1, 1, 1, 0, -1, -1, -1};  // N, NE, E, SE, S, SW, W, NW
     static constexpr int kNeighbourDy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
 
-    // The ways a world is made. Games saved before the planet generator (2026-12-22) keep their noise worlds.
+    // The ways a world is made. Games saved before the planet generator (2026-12-22) keep their noise worlds, and those saved
+    // before the wider cast of factions (2026-12-23, docs/design/factions.md) keep who lived where.
     static constexpr int kNoiseGenerator = 1;   // WorldGen "Default"
-    static constexpr int kPlanetGenerator = 2;  // WorldGen "Planet": plates, wind, running water (docs/design/world-map.md)
+    static constexpr int kFirstCastPlanet = 2;  // WorldGen "Planet" with the first factions only
     // WorldGen "Homeworld": the one world every new game is on (docs/design/start-location.md). The same planet maths
     // with the continent, ranges, towns and start tile laid down in the def, and the def's own seed whatever `seed` says.
     static constexpr int kHomeGenerator = 3;
+    static constexpr int kPlanetGenerator = 4;  // WorldGen "Planet": plates, wind, running water (docs/design/world-map.md)
 
     // Empty world (no tiles) when the defs have no WorldGen def for the generator. width and height 0 take the def's.
     static World generate(const DefDatabase& defs, uint64_t seed, int width = 0, int height = 0, int generator = kPlanetGenerator);

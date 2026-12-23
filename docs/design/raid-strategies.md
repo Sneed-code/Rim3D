@@ -34,6 +34,12 @@ or water shut it off), Assault, Thieves and Kidnappers are out and Sappers weigh
 | **Thieves** | walks in | each thief picks the most valuable loose item (market value times count; 0.1 each when the def has none) nobody else is going for that it can reach, walks to it, lifts up to 40 kg of the stack (`stealMass`; `ItemStolen`), and runs for the nearest edge (`FightMode::Flee`, it never shoots) and leaves the map with it, the item gone for good. A thief that goes down puts the item where it fell |
 | **Siege** | walks in | digs in 35 to 70 m out, builds mortars and sandbags, shells the colony, and assaults when its shells run out, it loses 40%, its mortars are gone or two days pass ([sieges.md](sieges.md)) |
 | **Kidnappers** | walks in | fights as Assault, but never shoots a downed colonist: each goes for the nearest downed colonist in 90 m (not the protagonist: losing them is game over), lifts it (`PawnKidnapped` "lifted"; the colonist gets `Kidnapped`, follows the kidnapper, can't be rescued) and runs for the edge. At the edge the colonist is **gone for good** (`PawnKidnapped` "left the map"). A kidnapper that goes down or dies puts the colonist down where it fell |
+| **Saboteurs** | walks in | goes for one building worth breaking (`sabotage`), sets a charge beside it, leaves (mercenaries) |
+| **Abductors** | walks in at night, no letter, unseen until close | gas, then carries off whoever is down; from the first catch they pull out (cultists) |
+| **Frenzy** | walks in | hunts the nearest or loneliest, never flees, eats the fallen (Gorewired) |
+| **Scouts** | two walk in, unseen | circle the colony at 52 m, leave; the raid they looked out for follows |
+
+Which faction does what, by weight: `goals` in Factions ([factions.md](factions.md)).
 
 A raider that carries loot flees whatever its squad is doing. A routed squad takes its loot with it.
 A colonist can still shoot a fleeing thief or kidnapper to make it drop the loot.

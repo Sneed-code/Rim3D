@@ -59,6 +59,7 @@
 #include "PowerScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
+#include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "RailMaps.h"
 #include "ColonySim/Animals.h"
@@ -186,6 +187,9 @@ struct Options {
     std::string battleStyle;   // --style NAME: how the first side's commander fights, with --commanded
     bool battleOrders = false;  // --orders: print what the commanders say
     int battleSteps = 3600;  // --steps N: at most this long each
+    int factionRaids = 0;       // --faction-raids N: every hostile faction against three bases over N seeds
+    std::string raidFaction;    // --raid-faction X: only this one
+    float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
     int difficultyFights = 0;  // --fights N: and N of them fought out
@@ -329,6 +333,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.battleOrders = true;
         } else if (std::strcmp(arg, "--steps") == 0 && hasValue) {
             out.battleSteps = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--faction-raids") == 0 && hasValue) {
+            out.factionRaids = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--raid-faction") == 0 && hasValue) {
+            out.raidFaction = argv[++i];
+        } else if (std::strcmp(arg, "--faction-points") == 0 && hasValue) {
+            out.factionPoints = static_cast<float>(std::atof(argv[++i]));
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
@@ -1064,6 +1074,9 @@ int main(int argc, char** argv) {
     }
 
     // The raid soak (F7): firefights and raids over many seeds, from --seed on.
+    if (options.factionRaids > 0 && defs) {
+        return factionraids::run(options.seed, options.factionRaids, options.factionPoints, 3, options.raidFaction, options.verbose, defs);
+    }
     if (options.raidSoak > 0) {
         return raidsoak::run(options.seed, options.raidSoak, defs, options.verbose);
     }

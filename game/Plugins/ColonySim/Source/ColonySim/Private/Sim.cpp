@@ -94,6 +94,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Troops.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Looks.h"
@@ -818,6 +819,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (allies_) {
             allies_->hurt(victim, attacker);
         }
+        if (trade_) {
+            trade_->hurt(victim, attacker);
+        }
         if (clusters_) {
             clusters_->hurt(victim);
         }
@@ -1369,6 +1373,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
     quests_->setBusy([this] { return homeBusy(); });
+    raids_->setBusy([this] { return homeBusy(); });
     travellers_ = std::make_unique<TravellerSystem>(*this);
     quests_->setTravellers(travellers_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
@@ -2974,6 +2979,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             case CommanderAction::Stop: ok = commander_->stop(army->pawns, why); break;
             case CommanderAction::RaidsOn: commander_->setRaids(true, army->side); break;
             case CommanderAction::RaidsOff: commander_->setRaids(false, army->side); break;
+            case CommanderAction::PlansOn: commander_->setPlanning(true); break;
+            case CommanderAction::PlansOff: commander_->setPlanning(false); break;
         }
         if (!ok) {
             commandFailed(id, why);
@@ -5073,6 +5080,12 @@ bool Sim::eventsHeld(std::string* why) const {
     if (underWay(why)) {
         return true;
     }
+    if (raids_->raidDue(static_cast<int64_t>(simPaceSeconds(*defs_, "raidDueHours", 6.0f)))) {
+        if (why != nullptr) {
+            *why = "an attack is on its way";
+        }
+        return true;
+    }
     const auto& quests = quests_->state().quests;
     const bool soon = std::any_of(quests.begin(), quests.end(), [&](const Quest& q) {
         return simHasRaidToCome(q) && q.launchAt - time_.seconds < simPaceSeconds(*defs_, "raidDueHours", 6.0f);
@@ -6463,7 +6476,18 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.squads.push_back(SquadView{squad.id, squad.side, static_cast<uint8_t>(squad.state),
                                        static_cast<int>(squad.members.size()), squad.started, squad.target,
                                        static_cast<uint8_t>(squad.strategy), squad.hasBreach, squad.breach,
-                                       static_cast<uint8_t>(squad.siege.stage), squad.siege.camp});
+                                       static_cast<uint8_t>(squad.siege.stage), squad.siege.camp, squad.faction, std::string(),
+                                       static_cast<uint8_t>(squad.mission.stage), squad.mission.hidden});
+        const Def* after = squad.mission.def.empty() ? nullptr : defs_->find("Things", squad.mission.def);
+        switch (squad.strategy) {
+            case RaidStrategy::Thieves: out.squads.back().after = "your goods"; break;
+            case RaidStrategy::Kidnappers: out.squads.back().after = "your wounded"; break;
+            case RaidStrategy::Abductors: out.squads.back().after = "your people, alive"; break;
+            case RaidStrategy::Saboteurs: out.squads.back().after = "your " + (after != nullptr ? after->label() : std::string("buildings")); break;
+            case RaidStrategy::Frenzy: out.squads.back().after = "blood"; break;
+            case RaidStrategy::Scouts: out.squads.back().after = "a look at your defences"; break;
+            default: break;
+        }
     }
 
     out.rtsOn = squads_->enabled();
@@ -6654,6 +6678,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.landingZone = landing_->zoneCells();
     }
     out.goodwill.clear();
+    const double today = static_cast<double>(time_.seconds) / static_cast<double>(kSecondsPerDay);
+    const float strong = raids_->threatPoints();
     for (const DefId factionId : defs_->idsOfKind("Factions")) {
         const Def& faction = defs_->get(factionId);
         if (faction.flag("secret")) {
@@ -6661,6 +6687,14 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
+        GoodwillView& standing = out.goodwill.back();
+        standing.emerged = factionEmerged(faction, today, strong) || std::any_of(raids_->state().factions.begin(), raids_->state().factions.end(),
+                                                                                  [&](const std::string& met) { return met == faction.defName(); });
+        standing.noReputation = faction.flag("noReputation");
+        if (const Grudge* grudge = trade_->grudge(faction.defName())) {
+            standing.provoked = true;
+            standing.calmAt = grudge->until;
+        }
     }
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {

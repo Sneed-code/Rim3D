@@ -8,15 +8,19 @@
   "roomChance": 0.85,
   "wallStuff": {
    "Neolithic": ["WoodLog"],
+   "Medieval": ["BlocksGranite", "BlocksLimestone", "BlocksSandstone", "WoodLog"],
    "Industrial": ["Steel", "WoodLog", "BlocksGranite", "BlocksLimestone", "BlocksSandstone"],
+   "Modern": ["Steel", "Steel", "BlocksGranite"],
    "Spacer": ["Steel", "Plasteel"]
   },
   "furnitureStuff": {
    "Neolithic": ["WoodLog"],
+   "Medieval": ["WoodLog"],
    "Industrial": ["WoodLog", "Steel"],
+   "Modern": ["Steel", "WoodLog"],
    "Spacer": ["Steel"]
   },
-  "perimeterTechLevels": ["Industrial", "Spacer"],
+  "perimeterTechLevels": ["Medieval", "Industrial", "Modern", "Spacer"],
   "rooms": [
    {"kind": "Barracks", "weight": 3, "beds": true, "things": ["TorchLamp"]},
    {"kind": "Dining", "weight": 2, "things": ["Table2x2", "Stool", "Stool", "Stool", "Stool", "TorchLamp"]},

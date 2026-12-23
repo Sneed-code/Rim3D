@@ -1263,7 +1263,7 @@
    },
    "Pirate": {
     "factions": [
-     "Pirate"
+     "Pirate", "RedLedger"
     ],
     "label": "pirate den",
     "pattern": "Track",

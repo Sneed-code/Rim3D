@@ -525,8 +525,13 @@ struct WorldBuilder {
         std::vector<Slot> slots;
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
-            if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
-                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f) : 1.0f, 0});
+            if (w.generator_ == World::kNoiseGenerator || w.generator_ == World::kFirstCastPlanet) {  // a world from before the wider cast: who lived there then
+                if (f.has("firstCastWeight")) {
+                    slots.push_back(Slot{f.defName(), static_cast<float>(f.number("firstCastWeight", 1.0)), 0});
+                }
+            } else if (f.flag("humanlike", true) && f.flag("settlements", true)) {  // the Vigil has none (docs/design/story.md)
+                slots.push_back(Slot{f.defName(), f.flag("permanentEnemy") ? num("settlements.permanentEnemyWeight", 0.5f)
+                                                                              : static_cast<float>(f.number("settlementWeight", 1.0)), 0});
             }
         }
         const int minTemp = static_cast<int>(num("settlements.minTemperature", -10));
@@ -700,7 +705,7 @@ World World::generate(const DefDatabase& defs, uint64_t seed, int width, int hei
     if (cfg == nullptr) {
         return w;
     }
-    w.generator_ = home ? kHomeGenerator : planet ? kPlanetGenerator : kNoiseGenerator;
+    w.generator_ = home || generator == kFirstCastPlanet || generator == kNoiseGenerator ? generator : kPlanetGenerator;
     // The home world is one world: its places are named by tile, so neither its seed nor its size can differ.
     w.seed_ = home ? static_cast<uint64_t>(cfg->integer("seed", 1)) : seed;
     w.width_ = width > 0 && !home ? width : static_cast<int>(cfg->integer("width", 120));

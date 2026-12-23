@@ -84,7 +84,7 @@ TEST_CASE("town rules come from the colony's defs and TownRules") {
     CHECK(r.joyFromHour == 19);                           // JoyRules
     CHECK(r.skillSpeedPerLevel == doctest::Approx(0.05)); // BillRules
     CHECK(r.townSellsAt == doctest::Approx(1.4));         // TradeRules
-    CHECK(r.hostileAtOrBelow == -75);                     // FactionRules
+    CHECK(r.hostileAtOrBelow == -50);                     // FactionRules
     TOWN_REQUIRE(r.presets.count("18_cottage") == 1);
     CHECK(r.presets.at("18_cottage").beds == 2);
     CHECK(r.presets.at("13_gatehouse").kind == TownSiteKind::Gate);
@@ -288,7 +288,7 @@ TEST_CASE("T6: the alarm") {
     CHECK(t.hostile);
     TOWN_REQUIRE(townHasEvent(events, TownEventKind::TurnedHostile));
     for (const TownEvent& e : events) {
-        if (e.kind == TownEventKind::TurnedHostile) CHECK(e.amount == -75);
+        if (e.kind == TownEventKind::TurnedHostile) CHECK(e.amount == -50);
     }
 }
 

@@ -135,6 +135,17 @@ struct GoodwillChange {
     int64_t at = 0;       // game second
 };
 
+// People of a faction on this map who strike back at the colony for hitting them, whatever their reputation says (docs/design/
+// factions.md): a guest shot, the city's guards attacked. Saved in section "grudges".
+struct Grudge {
+    std::string faction;     // Factions defName
+    int strays = 0;          // hits forgiven so far
+    int64_t lastHit = 0;     // game second
+    int64_t until = 0;       // they fight until then, 0: only strays yet
+    int64_t nextWave = 0;    // the faction's `justice` comes then
+    int waves = 0;           // that have come
+};
+
 struct TradeState {
     std::vector<Visit> visits;       // in id order
     uint32_t nextVisit = 1;
@@ -142,6 +153,7 @@ struct TradeState {
     int64_t lastDrift = 0;           // the game day goodwill last drifted back toward its start
     std::vector<CaravanRequest> requests;  // in arrival order (then faction name)
     std::vector<CommsCall> calls;          // in faction name order
+    std::vector<Grudge> grudges;              // in faction name order
     std::vector<GoodwillChange> goodwillLog;  // the newest last, at most kGoodwillLogSize
 };
 
@@ -185,6 +197,12 @@ struct COLONY_API TradeRules {
     // FactionRules.
     float hostileAtOrBelow = -75.0f;
     float alliedAtOrAbove = 75.0f;
+    float shunsAtOrBelow = -50.0f;     // a faction that can't be an enemy stops visiting and trading here
+    int provokeStrays = 2;             // hits nobody ordered that are forgiven within provokeStrayHours
+    float provokeStrayHours = 6.0f;
+    float provokeHours = 24.0f;        // how long they fight back after the last hit
+    float provokeCost = -20.0f;        // reputation, once
+    float provokeRenewCost = -5.0f;    // and for hitting them again an hour or more later
     float goodwillMin = -100.0f;
     float goodwillMax = 100.0f;
     float driftPerDay = 0.2f;
@@ -229,6 +247,14 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
+    // One of the colony's people (or its turret) hurt `victim`: guests here and the people of a place the colony visits strike
+    // back. Kept until the step's end. `ordered`: the player told it to.
+    void hurt(Entity victim, Entity attacker);
+    // The faction's people on this map fight the colony from now on, for a while.
+    void provoke(const std::string& faction);
+    const Grudge* grudge(const std::string& faction) const;
+    // It can't be made the colony's enemy (Factions `neverHostile`, `noReputation`): only its people on the map strike back.
+    bool neverHostile(const std::string& faction) const;
     // Gives a new visitor its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // Dresses a new visitor for the weather once it has its kind's clothes on (Sim::dressForCold).
@@ -390,6 +416,7 @@ public:
 
 private:
     struct KindInfo {
+        const Def* def = nullptr;
         std::string defName;
         std::string race;
         std::vector<std::string> weapons;
@@ -425,6 +452,15 @@ private:
     // A trader's silver and stock, rolled from its kind (a settlement's again every `settlementRestockDays`).
     void rollStock(Visit& visit);
     void leave(Visit& visit);
+    struct Struck {
+        uint32_t side = 0;
+        bool guest = false;    // a visitor, not somebody already fighting
+        bool ordered = false;  // the player told it to
+    };
+    void answerHits();
+    void stepGrudges();
+    void calm(Visit& visit);
+    std::vector<Struck> struck_;  // hit this step; emptied by step()
     void wander(Visit& visit);
     // A settlement's people fight for it from now on: they are no longer visitors, and nobody trades there.
     void defend(Visit& visit);

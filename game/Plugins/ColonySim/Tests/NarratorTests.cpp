@@ -428,7 +428,7 @@ TEST_CASE("Narrator: a raid comes as the first incident, with its letter") {
     CHECK(letter->squad == squad.id);
     CHECK(letter->cell == squad.entry);
     CHECK(squad.points == doctest::Approx(200.0f));
-    CHECK((squad.faction == "Pirate" || squad.faction == "ClanSavage"));
+    CHECK(sim->trade().hostile(squad.faction));
 
     // Unknown incidents, and ones nothing can carry out yet, fail in plain words.
     sim->submit(FireIncidentCommand{"Meteorite", 0.0f});

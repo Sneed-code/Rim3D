@@ -90,7 +90,7 @@ Quest errandTestDraw(Sim& sim, const std::string& kind, uint32_t id) {
 }
 
 // A colony with towns of several factions within reach, one of them its enemy.
-SimSettings errandTestNeighbours() { return errandTestSettings(4); }
+SimSettings errandTestNeighbours() { return errandTestSettings(13); }
 
 void errandTestFoes(Sim& sim) {
     std::string ignored;
@@ -977,7 +977,7 @@ TEST_CASE("quest tuning: the settings do what they say") {
     };
     tune({{"enemies.least", 400.0f}, {"pay.goodsChance", 0.0f}});
     draw("Errand_Hunt", 20, [&](const Quest& q) { usual += q.points; usualPay += silver(q); });
-    tune({{"enemies.least", 400.0f}, {"pay.goodsChance", 0.0f}, {"enemies.factor", 2.0f}, {"enemies.most", 5000.0f}, {"pay.factor", 3.0f}, {"foe.Pirate", 0.0f},
+    tune({{"enemies.least", 400.0f}, {"pay.goodsChance", 0.0f}, {"enemies.factor", 2.0f}, {"enemies.most", 5000.0f}, {"pay.factor", 3.0f}, {"foe.Pirate", 0.0f}, {"foe.FreeHold", 0.0f}, {"foe.BlackBanner", 0.0f}, {"foe.RedLedger", 0.0f},
           {"place.Bunker", 0.0f}, {"place.HiddenLab", 0.0f}, {"place.Temple", 0.0f}, {"twists.chance", 1.0f}, {"twist.Deserter", 0.0f}, {"twist.Plea", 0.0f},
           {"twist.DoubleGuards", 0.0f}, {"twist.OldMap", 0.0f}});
     float hard = 0.0f;

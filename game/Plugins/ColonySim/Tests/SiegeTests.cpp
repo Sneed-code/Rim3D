@@ -154,16 +154,16 @@ TEST_CASE("Sieges: the strategy has a name, and Auto picks it only for big raids
     CHECK(std::string(siegeStageName(SiegeStage::Shell)) == "Shell");
 
     auto sim = siegeSim(5);
-    int pirates = 0;
+    int holders = 0;
     int small = 0;
     int clan = 0;
     for (int i = 0; i < 300; ++i) {
-        pirates += sim->raids().pickStrategy(800.0f, "Pirate") == RaidStrategy::Siege ? 1 : 0;
-        small += sim->raids().pickStrategy(100.0f, "Pirate") == RaidStrategy::Siege ? 1 : 0;
+        holders += sim->raids().pickStrategy(800.0f, "FreeHold") == RaidStrategy::Siege ? 1 : 0;
+        small += sim->raids().pickStrategy(100.0f, "FreeHold") == RaidStrategy::Siege ? 1 : 0;
         clan += sim->raids().pickStrategy(800.0f, "ClanSavage") == RaidStrategy::Siege ? 1 : 0;
     }
-    CHECK(pirates > 0);  // 8 of 108 weight: 300 draws miss it with chance under 1 in 10^9
-    CHECK(pirates < 80);
+    CHECK(holders > 0);  // 10 of 100 weight: 300 draws miss it with chance under 1 in 10^9
+    CHECK(holders < 80);
     CHECK(small == 0);   // under siegeMinPoints
     CHECK(clan == 0);    // tribes don't siege
 }

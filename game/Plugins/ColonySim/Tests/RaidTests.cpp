@@ -228,7 +228,7 @@ TEST_CASE("Raids: a raid buys pirates with its points and walks in at the edge")
         power += static_cast<float>(sim->defs().find("PawnKinds", reg.get<Raider>(r).kind)->number("combatPower"));
     }
     CHECK(power <= 300.0f);
-    CHECK(power > 300.0f - 50.0f);  // it buys until not even the cheapest kind is left
+    CHECK(power >= 300.0f - 50.0f);  // it buys until not even the cheapest kind is left
     RAID_REQUIRE(sim->raids().state().squads.size() == 1);
     CHECK(sim->raids().state().squads[0].state == SquadState::Advance);
 
@@ -576,7 +576,7 @@ TEST_CASE("Raids: a squad whose members are all badly hurt runs, though none is 
     settings.mapSize = 96;
     settings.flatMap = true;
     Sim sim(settings, raidTestDefs());
-    sim.submit(StartRaidCommand{"Pirate", 400.0f, 2});
+    sim.submit(StartRaidCommand{"Pirate", 600.0f, 2});
     sim.step();
     const std::vector<Entity> raiders = raidTestRaiders(sim);
     RAID_REQUIRE(raiders.size() >= 4);

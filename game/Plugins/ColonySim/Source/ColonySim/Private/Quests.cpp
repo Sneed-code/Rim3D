@@ -533,7 +533,7 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
     const std::string type = def->text("questType");
     q.effort = rollEffort(*def);
     if (type == kQuestRefugees || type == kQuestDefend) {
-        q.faction = def->text("faction", "Pirate");
+        q.faction = raids_.foeNow(def->text("faction", "Pirate"));
         q.points = rollPoints(q.effort);
     }
     q.count = type == kQuestRefugees ? questRollInt(*def, "people", rng_, 2) : type == kQuestWanderer ? 1 : 0;

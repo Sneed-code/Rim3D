@@ -2950,7 +2950,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             if (cell == j.end() || !cell->is_array() || cell->size() != 3 || !(*cell)[0].is_number_integer() || !(*cell)[1].is_number_integer() ||
-                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::RaidsOff)) {
+                !(*cell)[2].is_number_integer() || action < 0 || action > static_cast<int>(CommanderAction::PlansOff)) {
                 return r.fail(where + " has a bad commander action or cell");
             }
             c.action = static_cast<CommanderAction>(action);
