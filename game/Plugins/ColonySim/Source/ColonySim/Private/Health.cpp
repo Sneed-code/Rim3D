@@ -1324,6 +1324,17 @@ bool HealthSystem::downedAwake(Entity pawn) const {
     return reg.valid(pawn) && reg.all_of<Health>(pawn) && downedAwake(reg.get<Health>(pawn));
 }
 
+bool HealthSystem::barelyConscious(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    const int c = model_->consciousnessCapacity;
+    if (health == nullptr || c < 0 || static_cast<size_t>(c) >= health->capacities.size()) {
+        return false;
+    }
+    const HealthModel::Capacity& cap = model_->capacities[static_cast<size_t>(c)];
+    return cap.hasDownedBelow && health->capacities[static_cast<size_t>(c)] < cap.downedBelow;
+}
+
 bool HealthSystem::kill(Entity pawn, DeathCause cause) {
     entt::registry& reg = things_.registry();
     if (!tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead) {

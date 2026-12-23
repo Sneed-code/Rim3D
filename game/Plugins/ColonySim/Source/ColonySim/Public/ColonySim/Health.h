@@ -383,6 +383,9 @@ public:
     bool unconscious(Entity pawn) const;
     // Downed but still awake (down from pain or legs, not knocked out): it can moan and beg (docs/design/sound.md).
     bool downedAwake(Entity pawn) const;
+    // Consciousness under the line where RimWorld lays a person down (0.3), whether or not it still stands here: it walks,
+    // eats and rests, but does nobody's work (JobSystem::fitToWork).
+    bool barelyConscious(Entity pawn) const;
     // sneed's rules of 2026-11-17 (docs/design/body-health.md "Part F as built").
     // Arms under half slow attacks: 1 down to 0.5, half a percent for every percent an arm is under 50%, both arms
     // added. 1 for a body without zones.
