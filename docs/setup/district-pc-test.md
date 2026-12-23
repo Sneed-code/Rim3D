@@ -8,7 +8,7 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
    `district` fails and names them.
 2. Developer travel (branch dugvkj, contained in this one) can go in before or together with it.
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
-   `data/city/district_files.json` (1,175 files, 882 MB, packed 443 MB in 26 parts of at most 24 MB; the pack lives only in the
+   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; the pack lives only in the
    cloud container, `/work/pack`, until it is copied); `--check` says whether everything is there. The art step runs that check itself and
    stops with the names of what is missing.
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
