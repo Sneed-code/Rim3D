@@ -749,7 +749,7 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 		{
 			const colony::AircraftSpec* Spec = Sim->aircraft().spec(Air.def);
 			const bool bTaken = Air.rider != colony::kNoEntity;
-			if (!Spec || !Spec->rideable || (bTaken && (Spec->seats.empty() || Air.faction != 1)) || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
+			if (!Spec || !Spec->rideable || (bTaken && (Spec->seats.empty() || !Spec->ground || Air.faction != 1)) || Air.phase == static_cast<uint8>(colony::AircraftPhase::Wreck) ||
 				Air.phase == static_cast<uint8>(colony::AircraftPhase::Crashing))
 			{
 				continue;

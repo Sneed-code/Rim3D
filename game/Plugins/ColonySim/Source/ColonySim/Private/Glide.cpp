@@ -415,7 +415,7 @@ void GlideSystem::letGoOfRest(Entity pawn) {
 bool GlideSystem::jump(Entity pawn, float x, float y, float z, float vx, float vy, float vz, int openAfter, float openBelow) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !things_.spawned(pawn) || !reg.all_of<Position, Mover, Posture, Health>(pawn) || health_.incapacitated(pawn) ||
-        reg.any_of<Rider, Mount, Held>(pawn) || !std::isfinite(x + y + z + vx + vy + vz)) {
+        reg.any_of<Rider, Mount, Held>(pawn) || (!reg.all_of<Gliding>(pawn) && aloftNow(reg, pawn)) || !std::isfinite(x + y + z + vx + vy + vz)) {
         return false;
     }
     letGoOfRest(pawn);

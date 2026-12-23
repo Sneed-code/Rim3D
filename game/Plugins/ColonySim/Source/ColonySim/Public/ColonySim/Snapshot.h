@@ -152,6 +152,7 @@ struct ThingView {
     // who that is (`mountedBy`).
     Entity mount = kNoEntity;
     Entity mountedBy = kNoEntity;
+    bool stranded = false;  // on a floating rock with no way down, and the player was told (sky-rocks.md)
     uint8_t rideSeat = 0;
     float twist = 0.0f;
     float rideWind = 1.0f;
@@ -879,6 +880,8 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    bool workUse = true;   // colonists may take it to get to work...
+    bool forWork = false;  // ...if it is a machine for that at all (WorkFlights.h)
 };
 
 struct ShuttleView {

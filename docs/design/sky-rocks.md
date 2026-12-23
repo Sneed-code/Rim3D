@@ -53,14 +53,13 @@ no room.
 `SkyRocks.json`), with their own wood and hit points. A giant takes nine cells and is felled from any side. Felled, they
 don't grow back.
 
-**Work.** Marks, plans and items on the tops are offered only to who can get there: whoever is up there, and flyers
-(`flight.md` "Up for work"). Nobody else is asked, so no job fails.
+**Work.** Marks, plans and items on the tops are offered only to who can get there: whoever is up there, and whoever has a way up
+("Ways up and home" below). Nobody else is asked, so no job fails.
 
 Not possible for now:
 
 - Fires don't spread up there, and nothing is sown (no growing zones on tops).
 - Craft without a rider ignore the rocks and are only sent where the sky over the spot is open. A ridden craft is stopped.
-  Colonists don't take a craft up for work by themselves.
 
 ## The dressing
 
@@ -87,6 +86,19 @@ system tries them in the order they were added (`JobSystem::addWay`): own wings 
 craft. While it decides for a pawn, `Regions::canReach` counts what the pawn's means reach, so whoever has none is never
 offered work up there and nothing fails. With nothing left to do on a top a colonist goes home (`thinkHome`, job `GoOver`): to its own bed,
 or the middle of the colony. Nobody jumps to get home.
+
+**By craft** (`WorkFlights.h`; every number ours). A colony machine that is ridden, whole, parked with nobody in it and allowed for work
+(`AircraftAction::WorkUse`, tick boxes under the Work tab, on by default) counts as a way for whoever can walk to it, if it has room to
+set down near both ends: a clear, nearly level round spot of natural rock (tops are looked over every minute). The starship is never
+taken: it burns fuel to lift and needs a field. The first aboard flies; it waits a few seconds, longer for
+others who have set out for the same top (the shuttle has the pilot's seat and eight behind), then goes (`AircraftOrder::Ferry`) out from under
+a rock, over everything between and straight down. Before it goes home it calls everybody on that top who has no other way, up to its
+seats, and lands where it stood before. A pilot who passes out stays strapped in and the machine flies on; if the player takes the
+pilot's controls, they fly it.
+
+**Stranded.** A colonist on a top with no way home is `Stranded`: it stays, does what work there is up there, and after ten seconds the player gets a
+letter. As soon as a machine is free it is fetched: a skyrider comes empty by itself (`comesWhenCalled`), a shuttle is flown up by
+somebody with a seat to spare. A skyrider left alone up there flies itself home after a minute.
 
 ## Looking round them
 

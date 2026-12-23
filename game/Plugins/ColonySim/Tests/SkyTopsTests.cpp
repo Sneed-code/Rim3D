@@ -24,7 +24,9 @@
 #include "ColonySim/SkyDress.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <doctest.h>
 
@@ -159,6 +161,69 @@ struct TopsStage {
         }
         return CellPos{-1, -1, 0};
     }
+    // A tree on a big top that a shuttle can land near, and open ground for the craft and its people below.
+    struct Errand {
+        CellPos stem{-1, -1, 0};
+        int tree = -1;
+        CellPos home{-1, -1, 0};
+        uint32_t craft = 0;
+    };
+    bool errand(const char* craft, Errand& out) {
+        const std::vector<SkyTree>& trees = map->skyRocks().trees();
+        for (size_t i = 0; i < trees.size(); ++i) {
+            const CellPos c{static_cast<int>(trees[i].x), static_cast<int>(trees[i].y), Map::kSkyLevel};
+            const CellPos b{c.x + 1, c.y, c.level};
+            if (trees[i].kind != 1 || !sim->plants().has(c) || !top(b) || ways().groupCellCount(ways().groupAt(b)) <= 200) {
+                continue;
+            }
+            if (out.craft == 0) {
+                out.home = ground(c, 20.0f, 150.0f);
+                if (out.home.x < 0) {
+                    continue;
+                }
+                AircraftCommand spawn;
+                spawn.action = AircraftAction::Spawn;
+                spawn.def = craft;
+                spawn.x = static_cast<float>(out.home.x) + 0.5f;
+                spawn.y = static_cast<float>(out.home.y) + 0.5f;
+                spawn.yaw = 0.7f;
+                sim->submit(spawn);
+                step();
+                step();
+                if (sim->aircraft().all().empty()) {
+                    return false;
+                }
+                out.craft = sim->aircraft().all().front().id;
+            }
+            CellPos pad;
+            CellPos back;
+            if (sim->workFlights().padNear(*sim->aircraft().find(out.craft), b, pad) &&
+                sim->workFlights().padNear(*sim->aircraft().find(out.craft), out.home, back)) {
+                out.stem = c;
+                out.tree = static_cast<int>(i);
+                return true;
+            }
+        }
+        return false;
+    }
+    void fell(CellPos stem) {
+        DesignateCommand mark;
+        mark.kind = DesignationKind::CutPlant;
+        mark.treesOnly = true;
+        mark.area = CellRect{stem.x, stem.y, 1, 1, stem.level};
+        sim->submit(mark);
+    }
+    CellPos beside(CellPos c, int dx) const {
+        for (int r = 2; r < 12; ++r) {
+            const CellPos at{c.x + dx * r, c.y + (dx > 0 ? 1 : -1), c.level};
+            if (map->inBounds(at) && map->walkable(at)) {
+                return at;
+            }
+        }
+        return c;
+    }
+    bool sat(Entity pawn) { return reg().all_of<Position>(pawn) && sim->workFlights().busy(pawn); }
+    bool well(Entity pawn) { return reg().valid(pawn) && !sim->health().incapacitated(pawn); }
     int wood(int level) {
         int n = 0;
         const DefId log = sim->defs().idOf("Things", "WoodLog");
@@ -454,4 +519,147 @@ TEST_CASE("sky tops: what is too far for one breath is not offered to a flyer ei
     shorter = reach;
     shorter.breath = 0.01f;
     CHECK_FALSE(s.sim->flight().reachesBy(shorter, home, mid));
+}
+
+TEST_CASE("sky tops: with a free skyrider a colonist goes up to work alone, comes home, and leaves it where it stood") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Drone_Skyrider", job));
+    const Aircraft before = *s.sim->aircraft().find(job.craft);
+    s.fell(job.stem);
+    const Entity worker = s.colonist(s.beside(job.home, 1), false);
+    s.step();
+    const int64_t failed = s.sim->stats().failedJobs;
+    CHECK(s.until(3000, [&] { return s.sat(worker); }) >= 0);
+    CHECK(s.until(6000, [&] { return s.reg().get<Position>(worker).level == Map::kSkyLevel && !s.sat(worker); }) >= 0);
+    CHECK(s.sim->workFlights().flown() == 1);
+    CHECK(s.until(12000, [&] { return !s.sim->plants().topTreeStands(job.tree); }) >= 0);
+    // Nothing left to do up there: home, and the machine back in its place.
+    CHECK(s.until(20000, [&] { return s.reg().get<Position>(worker).level == 0 && !s.sat(worker); }) >= 0);
+    const Aircraft* after = s.sim->aircraft().find(job.craft);
+    TOPS_REQUIRE(after != nullptr);
+    CHECK(std::fabs(after->x - before.x) < 1.5f);
+    CHECK(std::fabs(after->y - before.y) < 1.5f);
+    CHECK(after->hp == before.hp);
+    CHECK(s.well(worker));
+    CHECK(s.sim->stats().failedJobs == failed);
+}
+
+TEST_CASE("sky tops: a craft that isn't for work is left alone") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Drone_Skyrider", job));
+    AircraftCommand off;
+    off.action = AircraftAction::WorkUse;
+    off.id = job.craft;
+    off.yaw = 0.0f;
+    s.sim->submit(off);
+    s.fell(job.stem);
+    const Entity worker = s.colonist(s.beside(job.home, 1), false);
+    CHECK_FALSE(s.until(2500, [&] { return s.sat(worker); }) >= 0);
+    CHECK(s.sim->plants().topTreeStands(job.tree));
+    CHECK(s.sim->stats().failedJobs == 0);
+    off.yaw = 1.0f;
+    s.sim->submit(off);
+    CHECK(s.until(4000, [&] { return s.sat(worker); }) >= 0);
+}
+
+TEST_CASE("sky tops: two share the shuttle up and home, and a save on the way plays on the same") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Shuttle_Flyer", job));
+    // Two trees near each other, one for each.
+    CellPos other{-1, -1, 0};
+    const Regions& ways = s.ways();
+    for (const SkyTree& tree : s.map->skyRocks().trees()) {
+        const CellPos c{static_cast<int>(tree.x), static_cast<int>(tree.y), Map::kSkyLevel};
+        const CellPos b{c.x + 1, c.y, c.level};
+        if (tree.kind == 1 && s.sim->plants().has(c) && !(c == job.stem) && s.top(b) &&
+            const_cast<Regions&>(ways).canWalk(b, CellPos{job.stem.x + 1, job.stem.y, c.level})) {
+            other = c;
+            break;
+        }
+    }
+    TOPS_REQUIRE(other.x >= 0);
+    s.fell(job.stem);
+    s.fell(other);
+    const Entity one = s.colonist(s.beside(job.home, 1), false);
+    const Entity two = s.colonist(s.beside(job.home, -1), false);
+    CHECK(s.until(4000, [&] { return s.sat(one) && s.sat(two); }) >= 0);
+    CHECK(s.until(4000, [&] {
+        const Aircraft* a = s.sim->aircraft().find(job.craft);
+        return a->phase == AircraftPhase::Flying && a->z > s.map->heightAt(a->x, a->y) + 30.0f;
+    }) >= 0);
+    const std::unique_ptr<Sim> back = s.again();
+    TOPS_REQUIRE(back != nullptr);
+    for (int i = 0; i < 300; ++i) {
+        s.sim->step();
+        back->step();
+    }
+    CHECK(back->stateHash() == s.sim->stateHash());
+    CHECK(s.until(6000, [&] { return s.reg().get<Position>(one).level == Map::kSkyLevel && s.reg().get<Position>(two).level == Map::kSkyLevel && !s.sat(one) && !s.sat(two); }) >= 0);
+    CHECK(s.sim->workFlights().flown() == 1);
+    CHECK(s.until(20000, [&] { return !s.sim->plants().has(job.stem) && !s.sim->plants().has(other); }) >= 0);
+    CHECK(s.until(20000, [&] { return s.reg().get<Position>(one).level == 0 && s.reg().get<Position>(two).level == 0 && !s.sat(one) && !s.sat(two); }) >= 0);
+    CHECK(s.sim->workFlights().flown() == 2);  // one trip home for both
+    CHECK(s.well(one));
+    CHECK(s.well(two));
+}
+
+TEST_CASE("sky tops: with the craft gone a colonist up there waits, stays alive, and the player is told once; then one comes for it") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Drone_Skyrider", job));
+    AircraftCommand gone;
+    gone.action = AircraftAction::Remove;
+    gone.id = job.craft;
+    s.sim->submit(gone);
+    s.step();
+    const Entity alone = s.colonist(CellPos{job.stem.x + 1, job.stem.y, job.stem.level}, false);
+    int told = 0;
+    for (int i = 0; i < 9000; ++i) {
+        s.step();
+        for (const Event& e : s.sim->events()) {
+            told += e.type == EventType::ColonistStranded && e.thing == alone ? 1 : 0;
+        }
+    }
+    CHECK(told == 1);
+    CHECK(s.reg().get<Position>(alone).level == Map::kSkyLevel);
+    CHECK(s.well(alone));
+    CHECK(s.reg().all_of<Stranded>(alone));
+    AircraftCommand spawn;
+    spawn.action = AircraftAction::Spawn;
+    spawn.def = "Drone_Skyrider";
+    spawn.x = static_cast<float>(job.home.x) + 0.5f;
+    spawn.y = static_cast<float>(job.home.y) + 0.5f;
+    s.sim->submit(spawn);
+    CHECK(s.until(20000, [&] { return s.reg().get<Position>(alone).level == 0 && !s.sat(alone); }) >= 0);
+    CHECK(s.well(alone));
+    s.until(200, [] { return false; });
+    CHECK_FALSE(s.reg().all_of<Stranded>(alone));
+}
+
+TEST_CASE("sky tops: somebody flies the shuttle up for one who is stranded and brings them home") {
+    TopsStage s;
+    TOPS_REQUIRE(s.sim != nullptr);
+    TopsStage::Errand job;
+    TOPS_REQUIRE(s.errand("Shuttle_Flyer", job));
+    const Entity alone = s.colonist(CellPos{job.stem.x + 1, job.stem.y, job.stem.level}, false);
+    const Entity pilot = s.colonist(s.beside(job.home, 1), false);
+    const Entity idler = s.colonist(s.beside(job.home, -1), false);
+    int most = 0;
+    CHECK(s.until(20000, [&] {
+        most = std::max(most, static_cast<int>(s.sat(pilot)) + static_cast<int>(s.sat(idler)));
+        return s.sat(alone);
+    }) >= 0);
+    CHECK(most == 1);  // only one of the two goes
+    CHECK(s.until(20000, [&] { return s.reg().get<Position>(alone).level == 0 && !s.sat(alone) && !s.sat(pilot) && !s.sat(idler) && s.reg().get<Position>(pilot).level == 0; }) >= 0);
+    CHECK(s.well(alone));
+    CHECK(s.well(pilot));
+    CHECK(s.reg().get<Position>(idler).level == 0);
+    CHECK(s.sim->workFlights().flown() == 2);  // one went, once
 }

@@ -25,6 +25,7 @@
 #include <imgui.h>
 
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Sim.h"
@@ -651,6 +652,36 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::SetCursorScreenPos(ImVec2(Left, Top + Cell));
 		ImGui::Dummy(ImVec2(GridLeft + GridWidth, 2.0f * Scale));
+	}
+
+	// ---- The flying machines colonists may take to get to work (docs/design/sky-rocks.md "By craft") ----------------------
+	bool bFirstCraft = true;
+	for (const colony::AircraftView& Craft : Bridge.GetCurrentSnapshot().aircraft)
+	{
+		if (!Craft.forWork)
+		{
+			continue;
+		}
+		if (bFirstCraft)
+		{
+			ImGui::Separator();
+			PwtText(ColonyHud::TextDim(), TEXT("May be flown to work:"));
+			bFirstCraft = false;
+		}
+		ImGui::SameLine();
+		ImGui::PushID(static_cast<int>(Craft.id));
+		bool bAllowed = Craft.workUse;
+		const FString CraftName = FString::Printf(TEXT("%s %u"), *PwtCapital(Sim.defs().get(Craft.def).label()), Craft.id);
+		if (ImGui::Checkbox(TCHAR_TO_UTF8(*CraftName), &bAllowed))
+		{
+			colony::AircraftCommand Command;
+			Command.action = colony::AircraftAction::WorkUse;
+			Command.id = Craft.id;
+			Command.yaw = bAllowed ? 1.0f : 0.0f;
+			Bridge.Submit(Command);
+		}
+		ColonyHud::Tip(TEXT("Ticked: colonists take it by themselves when their work is up on a floating rock, share it, and bring it back. Untick it to keep it for yourself."));
+		ImGui::PopID();
 	}
 	ImGui::End();
 }

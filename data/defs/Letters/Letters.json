@@ -50,5 +50,6 @@
   {"defName": "CaravanDeath", "label": "death on the road", "letter": "NegativeEvent", "event": "CaravanMemberLost", "message": "died", "who": "thing", "text": "{name} has died while away with the caravan.", "quietHours": 0, "source": "ours"},
   {"defName": "CaravanNotComing", "label": "no caravan", "letter": "NegativeEvent", "event": "CaravanRequestFailed", "text": "The trade caravan you asked for can't come.", "quietHours": 0, "source": "ours"},
   {"defName": "PodsLost", "label": "pods lost", "letter": "NegativeEvent", "event": "PodsArrived", "message": "lost", "text": "The transport pods came down with nobody to meet them. Everything in them is lost.", "quietHours": 0, "source": "ours"},
-  {"defName": "ShuttleLost", "label": "shuttle lost", "letter": "NegativeEvent", "event": "ShuttleLost", "text": "A flying machine was lost on its trip. Whoever got out is where it came down.", "quietHours": 0, "source": "ours"}
+  {"defName": "ShuttleLost", "label": "shuttle lost", "letter": "NegativeEvent", "event": "ShuttleLost", "text": "A flying machine was lost on its trip. Whoever got out is where it came down.", "quietHours": 0, "source": "ours"},
+  {"defName": "ColonistStranded", "label": "stranded", "letter": "NegativeEvent", "event": "ColonistStranded", "who": "thing", "text": "{name} is up on a floating rock with no way down and will wait there. Send a flying machine up, or allow one for work, and {name} will come home with it.", "quietHours": 6, "source": "ours"}
 ]

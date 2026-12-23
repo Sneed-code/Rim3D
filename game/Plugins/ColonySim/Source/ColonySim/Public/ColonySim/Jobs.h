@@ -664,6 +664,7 @@ public:
         glideWay_ = way;
     }
     void setHome(std::function<bool(Entity pawn, CellPos& home)> home) { home_ = std::move(home); }
+    bool homeOf(Entity pawn, CellPos& home) const { return home_ && home_(pawn, home); }
     // The same for one a call has gone out for: it drops what it does and goes to the cell given (a craft waits for it, or it
     // flies up for somebody who can't get down).
     void setCalls(std::function<bool(Entity pawn, CellPos& to)> calls) { calls_ = std::move(calls); }

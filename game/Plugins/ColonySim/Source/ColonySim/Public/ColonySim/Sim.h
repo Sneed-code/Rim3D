@@ -128,6 +128,7 @@ class FlightSystem;
 class AirdropSystem;
 class GlideSystem;
 class GlideWay;
+class WorkFlights;
 class NestSystem;
 class QuestSystem;
 class ShipSystem;
@@ -695,6 +696,8 @@ public:
     const GlideSystem& glide() const { return *glide_; }
     AirdropSystem& airdrop() { return *airdrop_; }
     const AirdropSystem& airdrop() const { return *airdrop_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -1203,6 +1206,7 @@ private:
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)

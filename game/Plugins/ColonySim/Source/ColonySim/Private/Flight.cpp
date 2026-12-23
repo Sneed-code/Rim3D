@@ -19,6 +19,7 @@
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <algorithm>
 #include <cmath>
@@ -125,7 +126,11 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
         return true;  // under a glider or a parachute (gliders.md)
     }
     const Flight* f = reg.try_get<Flight>(pawn);
-    return f != nullptr && f->phase != FlightPhase::Ground;
+    if (f != nullptr && f->phase != FlightPhase::Ground) {
+        return true;
+    }
+    const CraftFare* fare = reg.try_get<CraftFare>(pawn);
+    return fare != nullptr && fare->seat != CraftFare::kNoSeat;  // aboard a craft
 }
 
 FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, MeleeSystem& melee, HealthSystem& health, ThrowSystem& thrown,

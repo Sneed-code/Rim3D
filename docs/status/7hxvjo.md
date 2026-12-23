@@ -16,7 +16,11 @@ sneed asked for floating rocks and mountains over the tropics. Design: `docs/des
   felled, buildings and floors on made ground, flyers go up for work by themselves, wind in roots and vines, overseer
   camera free in height (Z, X, Page Up). Contains x9nzvn at `5a2d3afb`. Never compiled in Unreal: first look at felled trees
   toppling, the made ground's edges, the view passing a rock's brow. Rerun art step `foliage-materials` (wind in roots).
-- **Not done:** fire and growing zones on tops, upper storeys there, colonists flying a craft up for work, a use for loftiron.
+- **Not done:** fire and growing zones on tops, upper storeys there, a use for loftiron.
+- **Craft for work (third part, 12-23):** colonists take a free skyrider or shuttle up, share it, bring it back; the stranded wait, are
+  reported by letter and fetched (`WorkFlights`, save section `workFlights`, `aircraft` version 4). `WayOver` is the shared rule; gliders (rzdgv5) add
+  theirs through `JobSystem::addWay`. First look at on the PC: where people sit in the shuttle (its `seats` are a guess, never
+  seen inside the model), the tick boxes under the Work tab.
 - **When bn7uf0 (fixed start tile, hand-planned map, `494c7749`) is merged with this:** keep the rocks' columns and falls off
   `map.plan()->keepClear(x, y)` (landing 500, 500; insect lair 345, 350; crashed ship 800, 640; metres on the 1000 m map; plan is
   null elsewhere), put the biggest over the south-west jungle or the lake (330, 775), and seed the placement from the site's
