@@ -64,8 +64,22 @@ The seventh section makes it a ship, but the reactor is cold. "Start the reactor
 - The Ship window shows the sections and what is missing, the tanks, the hull, the reactor's warm-up, and the buttons.
 - Meshes: art step `starship-art`, from the kit folder `Rim3D_Codex\Starship` (`models/`, `tex/`).
 
+## Inside
+
+Ten rooms on three heights, 61 m from the ramp to the bridge, modelled by `tools/starship/rooms.py` in the ship's own frame: hold (a car fits),
+reactor with the Threshold drive's three hoops round it, stairs up to the crew deck (cryo bay with 20 caskets, quarters for 12, galley,
+medbay), steps up to the bridge with the ship's mind in its cage.
+
+- It is ground to walk on, the way the cruiser's is (`ShipDeck.h`, `docs/design/imperial-ship.md` "Aboard"): a 96 m map of its own on a water
+  tile nobody can visit, made the first time somebody goes in and kept from then on. `tools/starship/deck_plan.py` writes
+  `data/ships/starship_deck.json` from the rooms: walls, furniture as measured, doors, lamps, and new `heights` (how high the deck lies along the ship).
+- "Go aboard" in the Ship window: a colonist beside the standing ship goes up the ramp; "Down the ramp" puts them at its foot, wherever the
+  ship then is. In the air and in orbit nobody gets out. Whoever is inside at the jump goes with it.
+- `UImperialDeckSubsystem` draws it. The caskets, berths, galley and medbay are scenery so far: nobody sleeps, eats or is treated there.
+- The windows don't show where the ship really is.
+
 ## Not done
 
 - Nothing of the Unreal side has been compiled or seen in the game.
 - Raiders don't shoot at it yet, its guns can't be shot off, and its landing legs aren't solid.
-- The inside, to walk. How the story reaches it (who comes, what is said) is the story's.
+- How the story reaches it (who comes, what is said) is the story's.

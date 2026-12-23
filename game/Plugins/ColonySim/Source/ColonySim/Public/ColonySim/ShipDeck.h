@@ -3,6 +3,8 @@
 // the rooms, so what one sees is what one walks into. A pure function of that file, so nothing of the walls is saved: the map is
 // stamped again when a game loads. The doors are real doors, and the guards, the loot and "cleared" are a site's (Sites.h).
 // Unreal draws the same plan (UImperialDeckSubsystem).
+//
+// The colony's own starship has such a deck too (docs/design/starship.md "Inside"): three heights joined by stairs, nobody on guard.
 #pragma once
 
 #include "ColonySim/Api.h"
@@ -22,15 +24,19 @@ struct SitePlan;
 // Whose the ship's walls and furniture are in the SolidLayer: no thing of the game, so nothing damages them (no holes in the hull).
 inline constexpr Entity kShipSolids = static_cast<Entity>(0xFFFFDu);
 
-// The numbers (ShipDeckRules in data/defs/Rules). All ours.
+// Whose deck: the names of their Rules defs.
+inline constexpr const char* kImperialDeck = "ShipDeckRules";
+inline constexpr const char* kStarshipDeck = "StarshipDeckRules";
+
+// The numbers (ShipDeckRules and StarshipDeckRules in data/defs/Rules). All ours.
 struct ShipDeckRules {
     std::string plan;    // data/ships/<plan>.json; empty: there is no ship to go aboard
     std::string name;    // what the ship is called
-    std::string kind;    // its SiteKinds def: whose guards, what is found there
+    std::string kind;    // its SiteKinds def: whose guards, what is found there; empty: nobody and nothing
     std::string door;    // the Things def of a door leaf
     float points = 0.0f;  // the guards' threat points
     float glow = 0.8f;   // the light of its lamps, 0 to 1
-    static ShipDeckRules read(const DefDatabase& defs);
+    static ShipDeckRules read(const DefDatabase& defs, const char* which = kImperialDeck);
 };
 
 struct ShipDeckRoom {
@@ -51,6 +57,7 @@ struct ShipDeckLoot {
 };
 
 struct ShipDeck {
+    std::string rules;  // kImperialDeck or kStarshipDeck
     std::string plan;
     std::string name;
     CellPos arrival;  // in the hangar, by the way out
@@ -66,11 +73,17 @@ struct ShipDeck {
 // the tile is the ship's alone. -1 when there is no city, no water beside it or no ship. The same world always gives the same tile.
 COLONY_API int shipDeckTile(const World& world, const DefDatabase& defs);
 
+// The tile whose map is the colony's own starship's inside, wherever the ship is: open water nobody can visit, far from the other's.
+COLONY_API int starshipDeckTile(const World& world, const DefDatabase& defs);
+
+// Which ship's deck a tile's map is: the name of its rules, or null.
+COLONY_API const char* shipDeckAt(const World& world, const DefDatabase& defs, int tile);
+
 // How many metres each way the deck's map is; 0 when its plan can't be read.
-COLONY_API int shipDeckMapSize(const DefDatabase& defs);
+COLONY_API int shipDeckMapSize(const DefDatabase& defs, const char* which = kImperialDeck);
 
 // Turns a flat map into the ship's deck. False, with the reason, when the plan can't be read or doesn't fit.
-COLONY_API bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error);
+COLONY_API bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error, const char* which = kImperialDeck);
 
 // The deck as a place to explore: guards at its posts, loot in its rooms, the bridge the deepest. In map cells.
 COLONY_API SitePlan shipDeckSite(const ShipDeck& deck, const Map& map);

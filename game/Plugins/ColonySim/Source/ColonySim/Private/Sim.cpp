@@ -237,8 +237,8 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
         }
     }
     if (w.visit) {
-        // Another map (W5): any land a caravan can stand on, or the water the imperial ship floats over (ShipDeck.h).
-        if (!world->chooseVisitTile(w.startTile) && w.startTile >= 0 && w.startTile == shipDeckTile(*world, defs)) {
+        // Another map (W5): any land a caravan can stand on, or the water that stands for a ship's inside (ShipDeck.h).
+        if (!world->chooseVisitTile(w.startTile) && shipDeckAt(*world, defs, w.startTile) != nullptr) {
             world->boardTile(w.startTile);
         }
     } else if (w.startTile >= 0) {
@@ -475,10 +475,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             plants_->remove(map_.cellAt(i));
         }
     }
-    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckTile(*world_, *defs_) == site_->tile) {
-        shipDeck_ = std::make_unique<ShipDeck>();  // the imperial ship's inside (ShipDeck.h)
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckAt(*world_, *defs_, site_->tile) != nullptr) {
+        shipDeck_ = std::make_unique<ShipDeck>();  // a ship's inside (ShipDeck.h)
         std::string why;
-        if (!stampShipDeck(*defs_, map_, *shipDeck_, why)) {
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile))) {
             shipDeck_.reset();
             setupErrors_.push_back("ship: " + why);
         }
@@ -543,7 +543,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->setRoomStats(roomStats_.get());
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
-    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_).glow : 0.0f);
+    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_, shipDeck_->rules.c_str()).glow : 0.0f);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
     // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
     glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);

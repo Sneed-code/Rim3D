@@ -19,6 +19,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Starship.h"
 
@@ -660,6 +661,7 @@ void UShipPanelSubsystem::DrawStarship(USimSubsystem& Bridge)
 		SpText(FString::Printf(TEXT("Hull %.0f%%"), Craft->health * 100.0f));
 	}
 	SpText(FString::Printf(TEXT("Fuel %.0f of %.0f"), Ship.fuel, Ship.fuelMax));
+	DrawRamp(Bridge, Craft);
 	if (Stage == colony::StarshipStage::Cold)
 	{
 		SpTextWrapped(SpWarm, FString::Printf(TEXT("Its reactor is cold. Warming it up takes %.0f days, and raiders will come the whole time."), Rules.warmUpDays));
@@ -725,6 +727,29 @@ void UShipPanelSubsystem::DrawStarship(USimSubsystem& Bridge)
 		}
 		ImGui::EndDisabled();
 		SpTextColored(SpGrey, FString::Printf(TEXT("Takes %.0f fuel, from the air. The world map flies it to another place."), Rules.fuelOrbit));
+	}
+}
+
+void UShipPanelSubsystem::DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft)
+{
+	const UProtagonistSubsystem* const Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	const colony::Entity Who = Me && Me->IsDirectMode() ? Me->GetControlled() : colony::kNoEntity;
+	if (Who == colony::kNoEntity || !Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::ShipDeck* const Deck = Bridge.GetSim()->shipDeck();
+	const bool bInside = Deck && Deck->rules == colony::kStarshipDeck;
+	if (!bInside && (!Craft || Craft->phase != static_cast<uint8>(colony::AircraftPhase::Parked)))
+	{
+		return;
+	}
+	if (ImGui::Button(bInside ? "Down the ramp and out" : "Go aboard and look round"))
+	{
+		colony::StarshipCommand Command;
+		Command.action = bInside ? "Leave" : "Board";
+		Command.pawn = Who;
+		Submit(std::move(Command));
 	}
 }
 

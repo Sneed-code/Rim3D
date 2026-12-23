@@ -80,8 +80,8 @@ std::string Sim::placeName(int tile) const {
     if (t.settlement != kNoSettlement) {
         return world_->settlements()[static_cast<size_t>(t.settlement)].name;
     }
-    if (t.water && tile == shipDeckTile(*world_, *defs_)) {
-        return ShipDeckRules::read(*defs_).name;
+    if (const char* const deck = shipDeckAt(*world_, *defs_, tile)) {
+        return ShipDeckRules::read(*defs_, deck).name;
     }
     const std::string& biome = world_->biomeName(t);
     const Def* def = defs_->find("Biomes", biome);
@@ -114,9 +114,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
             s.flatMap = true;
             s.wildAnimals = 0;
         }
-        const bool aboard = world_->tile(tile).water && tile == shipDeckTile(*world_, *defs_);
-        if (aboard) {  // the imperial ship's inside (ShipDeck.h)
-            s.mapSize = shipDeckMapSize(*defs_);
+        const char* const aboard = shipDeckAt(*world_, *defs_, tile);
+        if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
+            s.mapSize = shipDeckMapSize(*defs_, aboard);
             s.flatMap = true;
             s.wildAnimals = 0;
             if (s.mapSize == 0) {
@@ -137,7 +137,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
-        if (aboard) {
+        if (aboard != nullptr) {
             sim->furnishShipDeck();
         } else {
             buildAskedSites(tile, *sim);
@@ -159,7 +159,7 @@ void Sim::furnishShipDeck() {
     if (shipDeck_ == nullptr) {
         return;
     }
-    const ShipDeckRules rules = ShipDeckRules::read(*defs_);
+    const ShipDeckRules rules = ShipDeckRules::read(*defs_, shipDeck_->rules.c_str());
     entt::registry& reg = things_->registry();
     if (const DefId leaf = defs_->idOf("Things", rules.door); leaf.valid()) {
         for (const ShipDeckDoor& d : shipDeck_->doors) {

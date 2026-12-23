@@ -11,13 +11,16 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/StarPorts.h"
 #include "ColonySim/Starship.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/World.h"
 
 #include <doctest.h>
 
@@ -396,4 +399,109 @@ TEST_CASE("Starship: a fight in the air saves and loads to the same game") {
     loaded.sim->stepMany(200);
     yard.sim->stepMany(200);
     CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+}
+
+TEST_CASE("Starship: its inside is three heights of deck, every room to be walked into") {
+    MapSettings settings;
+    settings.width = shipDeckMapSize(*hullDefs(), kStarshipDeck);
+    settings.height = settings.width;
+    settings.flat = true;
+    HULL_REQUIRE(settings.width > 0);
+    Map map(settings);
+    ShipDeck deck;
+    std::string error;
+    const bool stamped = stampShipDeck(*hullDefs(), map, deck, error, kStarshipDeck);
+    INFO(error);
+    HULL_REQUIRE(stamped);
+    CHECK(deck.rooms.size() == 10);
+    CHECK(deck.doors.size() == 12);
+    CHECK(deck.posts.empty());
+    CHECK(deck.rooms.front().role == "hold");
+    CHECK(deck.rooms.back().role == "bridge");
+    for (const ShipDeckRoom& room : deck.rooms) {
+        INFO(room.name);
+        int open = 0;
+        for (int y = room.rect.minY; y < room.rect.minY + room.rect.sizeY; ++y) {
+            for (int x = room.rect.minX; x < room.rect.minX + room.rect.sizeX; ++x) {
+                open += map.walkable(CellPos{x, y, 0}) && map.regions().canReach(deck.arrival, CellPos{x, y, 0}) ? 1 : 0;
+            }
+        }
+        CHECK(open * 4 > room.rect.sizeX * room.rect.sizeY);
+    }
+    const auto height = [&](size_t room) {
+        const CellRect& r = deck.rooms[room].rect;
+        return map.heightAt(static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f, static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f);
+    };
+    CHECK(height(0) == doctest::Approx(0.0f));
+    CHECK(height(deck.rooms.size() - 1) == doctest::Approx(4.65f));
+    CHECK(height(4) == doctest::Approx(3.4f));
+}
+
+TEST_CASE("Starship: up the ramp, about inside, saved there, out again, and away with whoever is aboard") {
+    HullYard yard(4, true);
+    const Entity walker = yard.person(CellPos{29, 56, 0});
+    const Entity far = yard.person(CellPos{150, 150, 0});
+    StarshipCommand board{"Board"};
+    board.pawn = walker;
+    CHECK_FALSE(yard.order(board).empty());  // there is no ship yet
+    yard.build();
+    yard.sim->submit(ControlPawnCommand{walker});
+    yard.sim->step();
+    StarshipCommand tooFar{"Board"};
+    tooFar.pawn = far;
+    CHECK_FALSE(yard.order(tooFar).empty());
+    std::string failed = yard.order(board);
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    const int tile = starshipDeckTile(*yard.sim->world(), *hullDefs());
+    HULL_REQUIRE(yard.sim->otherMap(tile) != nullptr);
+    const Sim& inside = *yard.sim->otherMap(tile);
+    HULL_REQUIRE(inside.shipDeck() != nullptr);
+    CHECK(inside.shipDeck()->rules == kStarshipDeck);
+    CHECK_FALSE(yard.sim->things().spawned(walker));  // its place is kept
+    const auto aboard = [&]() {
+        std::vector<Entity> out;
+        for (const auto [e, colonist, pos] : yard.sim->otherMap(tile)->things().registry().view<const Colonist, const Position>().each()) {
+            (void)colonist;
+            (void)pos;
+            out.push_back(e);
+        }
+        return out;
+    };
+    HULL_REQUIRE(aboard().size() == 1);
+    yard.sim->stepMany(200);
+    {
+        SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+        INFO(loaded.error);
+        HULL_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+        loaded.sim->stepMany(20);
+        yard.sim->stepMany(20);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    }
+    StarshipCommand leave{"Leave"};
+    leave.pawn = aboard().front();
+    failed = yard.order(leave);
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    CHECK(aboard().empty());
+    HULL_REQUIRE(yard.sim->things().spawned(walker));  // back in its own place, at the foot of the ramp
+    const Position& at = yard.sim->things().registry().get<Position>(walker);
+    CHECK(std::hypot(at.x - 28.0f, at.y - 56.0f) < 6.0f);
+    // In again, and off with the ship: up there nobody gets out.
+    failed = yard.order(board);
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    Entity pilot = kNoEntity;
+    HULL_REQUIRE(yard.fly(pilot));
+    HULL_REQUIRE(aboard().size() == 1);
+    leave.pawn = aboard().front();
+    CHECK_FALSE(yard.order(leave).empty());
+    HULL_REQUIRE(yard.order(StarshipCommand{"ToOrbit"}).empty());
+    HULL_REQUIRE(yard.until("in orbit", 3000));
+    CHECK(yard.order(StarshipCommand{"Jump"}).empty());
+    CHECK(yard.state().escaped == 2);
+    CHECK(aboard().empty());
+    CHECK_FALSE(yard.sim->things().exists(walker));
+    yard.sim->stepMany(100);
 }

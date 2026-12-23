@@ -105,6 +105,8 @@ private:
 	void DrawEnding(USimSubsystem& Bridge);
 	void DrawStarship(USimSubsystem& Bridge);
 	void DrawPilot(USimSubsystem& Bridge);
+	/** The buttons up the ramp and down again, for whoever the player steers. */
+	void DrawRamp(USimSubsystem& Bridge, const colony::AircraftView* Craft);
 
 	bool bOpen = false;
 	bool bEndingShown = false;

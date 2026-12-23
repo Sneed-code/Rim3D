@@ -914,6 +914,9 @@ private:
     void stepStarshipGuns(Sim& at, const Aircraft& ship);
     const Aircraft* starshipCraft(const Sim*& at) const;
     bool starshipCommand(const StarshipCommand& command, std::string& error);
+    bool boardStarship(Entity pawn, std::string& error);
+    bool leaveStarship(Entity pawn, std::string& error);
+    bool starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error);
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
@@ -967,6 +970,8 @@ private:
     void stepGodMode();
     // Dev travel (DevTravel.cpp): the main pawn to a world tile at once, and the two safety switches on every map.
     bool devTravel(int tile, std::string& error);
+    // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
+    Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();

@@ -10,7 +10,9 @@ Need: `pip install bpy==5.3.1 pillow numpy`. Models, sheets and pictures are reb
 | `site.py` | the ship on a pad beside the robotics building with people, for judging size |
 | `props.py <sheets> <out.png>` | dock slab, crane and the parts one carries; draws them to look at |
 | `export_models.py` | GLB files with detail levels; `--join` writes `data/ships/starship.json` (what stands where) |
+| `rooms.py` | the inside, ten rooms in the ship's own frame, on the cruiser's furniture in this ship's sheets |
+| `deck_plan.py <json>` | measures the rooms and writes `data/ships/starship_deck.json`; `--look` a plan from above, `--shot <view>` a picture |
 | `make_defs.py` | writes the hull's breakable pieces and guns to `data/defs/Ships`, `ShipGuns` |
 | `make_items.py` | writes the parts, recipes, sections, research and dock blueprint; change numbers here, then run it |
 
-`sheets.py` also needs `IS_Detail_*`, `IS_Wear` and `IS_Jet` from `tools/imperial/make_detail.py` in the out folder (also in the imperial kit). The modelling kit is `tools/imperial/islib.py`.
+`sheets.py` also needs `IS_Detail_*`, `IS_Wear` and `IS_Jet` from `tools/imperial/make_detail.py` in the out folder (also in the imperial kit), and the rooms `IS_Cloth_*`, `IS_Leather_*` and `IS_Display` from that kit. The modelling kit is `tools/imperial/islib.py`.

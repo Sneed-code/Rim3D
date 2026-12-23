@@ -1471,6 +1471,7 @@ void saveCommandTail(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
         ar.text("action", c.action);
         ar.value("tile", c.tile);
+        ar.value("pawn", c.pawn);
     } else if constexpr (std::is_same_v<Type, ShipCommand>) {
         ar.text("action", c.action);
         ar.value("thing", c.thing);

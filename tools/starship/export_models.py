@@ -1,4 +1,4 @@
-"""The starship as game models: every piece, gun part, dock piece and carried part as GLB, and data/ships/starship.json.
+"""The starship as game models: every piece, room, gun part, dock piece and carried part as GLB, and data/ships/starship.json.
 
     python3 tools/starship/export_models.py <out folder> [--only SS_Nose,SS_Crane] [--part 0/3]     then: ... <out folder> --join
 
@@ -18,6 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import hull  # noqa: E402
 import props  # noqa: E402
+import rooms  # noqa: E402
 
 sys.path.insert(1, os.path.join(HERE, "..", "imperial"))
 
@@ -45,6 +46,8 @@ def sources():
         for k, _, _ in f().values():
             if k.f:
                 out[k.name] = k.mesh
+    out.update({n: (lambda f=f: f().mesh()) for n, f in rooms.ROOMS.items()})
+    out.update({n: k.mesh for n, (k, _) in rooms.door_parts().items()})
     return out
 
 

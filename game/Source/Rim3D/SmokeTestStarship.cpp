@@ -2,6 +2,7 @@
 // whole, then flown off its legs by hand with the pilot's guns firing. Frame times are written down, not judged.
 #include "SmokeTest.h"
 
+#include "ImperialDeckSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "StarshipSubsystem.h"
@@ -39,6 +40,15 @@ namespace
 	{
 		const TCHAR* Name;
 		TArray<const char*> Recipes;
+	};
+
+	/** The preview pictures' own places in the ship's inside (tools/starship/deck_plan.py VIEWS), in the deck map's metres. */
+	struct FStarshipSmokeView
+	{
+		const TCHAR* Name;
+		FVector Eye;
+		FVector At;
+		float Fov;
 	};
 }
 
@@ -233,4 +243,50 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Fly));
+
+	// The rooms by themselves, up in the air over the map.
+	static const FStarshipSmokeView Rooms[] = {
+		{TEXT("hold"), {49.70, 77.00, 1.75}, {47.30, 67.00, 1.70}, 76.0f},
+		{TEXT("reactor"), {45.50, 64.50, 1.75}, {49.90, 57.20, 2.00}, 82.0f},
+		{TEXT("stairs"), {48.00, 53.60, 1.70}, {48.60, 48.40, 2.90}, 70.0f},
+		{TEXT("passage"), {47.80, 46.40, 5.10}, {48.90, 34.00, 4.70}, 72.0f},
+		{TEXT("cryo"), {44.40, 46.30, 5.10}, {43.60, 38.00, 4.50}, 74.0f},
+		{TEXT("quarters"), {52.10, 45.60, 5.10}, {53.40, 40.00, 4.40}, 78.0f},
+		{TEXT("galley"), {45.40, 28.90, 5.10}, {43.40, 32.80, 4.40}, 78.0f},
+		{TEXT("medbay"), {51.50, 35.60, 5.10}, {53.60, 30.60, 4.40}, 78.0f},
+		{TEXT("bridge"), {47.00, 24.60, 6.45}, {48.90, 18.60, 5.85}, 80.0f},
+		{TEXT("mind"), {50.30, 20.60, 6.25}, {48.20, 23.40, 5.75}, 66.0f},
+		{TEXT("controls"), {48.30, 21.30, 6.30}, {48.70, 17.00, 5.85}, 84.0f},
+	};
+	for (const FStarshipSmokeView& View : Rooms)
+	{
+		FPhase Phase;
+		Phase.Name = FString::Printf(TEXT("starship_in_%s"), View.Name);
+		Phase.WarmupSeconds = 4.0f;
+		Phase.MeasureSeconds = 3.0f;
+		Phase.Setup = [=, this]()
+		{
+			UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+			const FVector Origin = StarshipSmokeOrigin + FVector(0.0, 0.0, 90000.0);
+			Bridge()->SetSpeed(0);
+			if (!Deck || (!Deck->IsShown() && !Deck->Show(TEXT("starship_deck"), Origin, 2)))
+			{
+				Fail(FString::Printf(TEXT("starship_in_%s: the inside did not load"), View.Name));
+				return;
+			}
+			const FVector Eye = Origin + View.Eye * 100.0;
+			ViewFrom(Eye, (Origin + View.At * 100.0 - Eye).Rotation());
+			Camera->GetCameraComponent()->SetFieldOfView(View.Fov);
+		};
+		Phase.Verify = [=, this]()
+		{
+			const FImperialDeckStats& S = GetWorld()->GetSubsystem<UImperialDeckSubsystem>()->GetStats();
+			PhaseNumbers.Add(TEXT("lamps"), S.Lamps);
+			if (S.Missing.Num() > 0)
+			{
+				Fail(FString::Printf(TEXT("starship_in_%s: %d models are missing (art step starship-art): %s"), View.Name, S.Missing.Num(), *FString::Join(S.Missing, TEXT(", "))));
+			}
+		};
+		Phases.Add(MoveTemp(Phase));
+	}
 }

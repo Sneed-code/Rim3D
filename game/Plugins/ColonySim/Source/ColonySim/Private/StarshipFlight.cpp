@@ -10,7 +10,9 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Starship.h"
 #include "ColonySim/Things.h"
@@ -26,6 +28,8 @@ namespace {
 
 constexpr int kStarshipLookEvery = 15;         // steps between looks for targets
 constexpr float kStarshipBow = 35.0f;          // the bow's distance before the middle: the guns' y runs aft from the bow
+constexpr float kStarshipSide = 14.0f;         // half its width
+constexpr float kStarshipRampReach = 8.0f;     // metres round the hull from which one goes aboard
 constexpr float kStarshipMaxStep = 1.5f;       // metres its ground may differ in height for the legs to stand
 constexpr double kStarshipDescentSeconds = 90.0;  // from orbit to over the map (ours)
 constexpr int kStarshipFreshSteps = 6;         // an older hand on the stick counts as none
@@ -236,6 +240,94 @@ void Sim::stepStarship() {
     stepStarshipGuns(at, *ship);
 }
 
+// Up the ramp and in: the inside is a map of its own (ShipDeck.h) that goes wherever the ship goes.
+bool Sim::boardStarship(Entity pawn, std::string& error) {
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || ship->phase != AircraftPhase::Parked) {
+        error = ship == nullptr ? "there is no finished starship here" : "it has to stand on the ground, its ramp down";
+        return false;
+    }
+    const int deckTile = world_ != nullptr ? starshipDeckTile(*world_, *defs_) : -1;
+    if (deckTile < 0) {
+        error = "this game has no world to keep the ship's inside in";
+        return false;
+    }
+    const entt::registry& reg = found->things_->registry();
+    if (!reg.valid(pawn) || !reg.all_of<Colonist, Position, Health>(pawn) || found->health_->incapacitated(pawn)) {
+        error = "only a colonist on their feet can go up the ramp";
+        return false;
+    }
+    if (found->pawnCarrier_->carrying(pawn) != kNoEntity || reg.all_of<HandCarried>(pawn) || found->aircraft_->ridden(pawn) != nullptr) {
+        error = "put down who you carry, or get off, first";
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const float ahead = (pos.x - ship->x) * std::cos(ship->yaw) + (pos.y - ship->y) * std::sin(ship->yaw);
+    const float aside = -(pos.x - ship->x) * std::sin(ship->yaw) + (pos.y - ship->y) * std::cos(ship->yaw);
+    if (pos.level != 0 || std::abs(ahead) > kStarshipBow + kStarshipRampReach || std::abs(aside) > kStarshipSide + kStarshipRampReach) {
+        error = "too far from the ship";
+        return false;
+    }
+    OtherMap* const deck = makeOtherMap(deckTile, error);
+    if (deck == nullptr) {
+        return false;
+    }
+    if (deck->sim->shipDeck_ == nullptr) {
+        error = "the ship's inside can't be made";
+        return false;
+    }
+    return starshipRamp(starship_->state().craftMap, pawn, deckTile, deck->sim->shipDeck_->arrival, error);
+}
+
+bool Sim::leaveStarship(Entity pawn, std::string& error) {
+    const int deckTile = world_ != nullptr ? starshipDeckTile(*world_, *defs_) : -1;
+    const Sim* const deck = deckTile >= 0 ? otherMap(deckTile) : nullptr;
+    if (deck == nullptr || !deck->things_->registry().valid(pawn) || !deck->things_->registry().all_of<Colonist, Position>(pawn)) {
+        error = "nobody like that is aboard the starship";
+        return false;
+    }
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || ship->phase != AircraftPhase::Parked) {
+        error = "nobody gets out up here: land first";
+        return false;
+    }
+    if (deck->pawnCarrier_->carrying(pawn) != kNoEntity || deck->things_->registry().all_of<HandCarried>(pawn)) {
+        error = "put down who you carry first";
+        return false;
+    }
+    const float back = kStarshipBow + 3.0f;  // the foot of the ramp
+    const CellPos spot{static_cast<int>(std::floor(ship->x - back * std::cos(ship->yaw))), static_cast<int>(std::floor(ship->y - back * std::sin(ship->yaw))), 0};
+    return starshipRamp(deckTile, pawn, starship_->state().craftMap, spot, error);
+}
+
+// Through the ramp between two maps (-1: the colony's); whoever the player steers is steered on.
+bool Sim::starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error) {
+    const int from = fromTile < 0 ? world_->startTile() : fromTile;
+    const int to = toTile < 0 ? world_->startTile() : toTile;
+    Sim& left = from == world_->startTile() ? *this : *otherMap(from);
+    Sim& there = to == world_->startTile() ? *this : *otherMap(to);
+    const bool steered = left.things_->registry().all_of<PlayerControl>(pawn);
+    CellPos at;
+    const Entity arrived = walkAcross(from, pawn, to, spot, at, error);
+    if (arrived == kNoEntity) {
+        return false;
+    }
+    if (!steered) {
+        return true;
+    }
+    there.applyCommand(ControlPawnCommand{arrived}, 0);
+    Event e;
+    e.type = EventType::OtherMapEntered;
+    e.count = 0;  // no caravan
+    e.amount = static_cast<float>(toTile);
+    e.cell = at;
+    e.message = toTile < 0 ? std::string() : placeName(toTile);
+    events_.push_back(std::move(e));
+    return true;
+}
+
 bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
     StarshipState& s = starship_->state();
     if (c.action == "StartReactor") {
@@ -288,8 +380,14 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
         shuttleTrips_.push_back(std::move(t));
         return true;
     }
+    if (c.action == "Board") {
+        return boardStarship(c.pawn, error);
+    }
+    if (c.action == "Leave") {
+        return leaveStarship(c.pawn, error);
+    }
     if (c.action != "Land" && c.action != "Jump") {
-        error = "no starship action '" + c.action + "' (StartReactor, HoldFire, FireAtWill, ToOrbit, Land, Jump or FinishWarmUp)";
+        error = "no starship action '" + c.action + "' (StartReactor, HoldFire, FireAtWill, ToOrbit, Land, Jump, Board, Leave or FinishWarmUp)";
         return false;
     }
     if (trip == shuttleTrips_.end()) {
@@ -329,6 +427,29 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
         if (from != nullptr && from->things_->exists(e)) {
             from->raids_->removeForGood(e);
         }
+    }
+    // And those walking about inside.
+    const int deckTile = world_ != nullptr ? starshipDeckTile(*world_, *defs_) : -1;
+    if (Sim* const deck = deckTile >= 0 ? otherMap(deckTile) : nullptr; deck != nullptr) {
+        std::vector<Entity> places;
+        for (const auto [mine, away] : things_->registry().view<const AwayPawn>().each()) {
+            if (away.tile == deckTile) {
+                places.push_back(mine);
+            }
+        }
+        for (const Entity mine : places) {
+            raids_->removeForGood(mine);
+        }
+        std::vector<Entity> inside;
+        for (const auto [e, colonist, pos] : deck->things_->registry().view<const Colonist, const Position>().each()) {
+            (void)colonist;
+            (void)pos;
+            inside.push_back(e);
+        }
+        for (const Entity e : inside) {
+            deck->raids_->removeForGood(e);
+        }
+        s.escaped += static_cast<int>(inside.size());
     }
     shuttleTrips_.erase(trip);
     s.stage = StarshipStage::Jumped;
