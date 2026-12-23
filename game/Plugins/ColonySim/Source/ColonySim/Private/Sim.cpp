@@ -38,6 +38,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/FieldCare.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/BaseWear.h"
@@ -1175,7 +1176,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
         starshipOwner().starshipBlast(*this, ex);
     });
-    parkour_->setFallSpare([this](Entity pawn) { return static_cast<float>(talents_->statAdded(pawn, "fallSafe")); });
+    falls_ = std::make_unique<FallRule>(*defs_, map_);
+    parkour_->setFalls(falls_.get());
+    falls_->setSpare([this](Entity pawn) { return static_cast<float>(talents_->statAdded(pawn, "fallSafe")); });  // the high jump talent
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -2173,7 +2176,8 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
         return;
     }
     const ParkourRules& rules = parkour_->rules();
-    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - parkour_->hardFrom(pawn));
+    const FallHurt fall = falls_->hurt(pawn, height);
+    const float amount = fall.blunt;
     const DefId blunt = health_->damageTypeId("Blunt");
     if (blunt.valid() && amount > 0.0f) {
         const std::vector<BodyPartInfo> parts = health_->bodyParts(reg.get<Thing>(pawn).def);
@@ -2183,6 +2187,9 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
                 health_->applyHit(pawn, blunt, amount * share, static_cast<int>(i));
             }
         }
+    }
+    if (fall.deadly) {
+        health_->kill(pawn, DeathCause::Wounds);
     }
     if (health_->incapacitated(pawn)) {
         return;  // the fall put it down for good: no getting up

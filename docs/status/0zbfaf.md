@@ -9,7 +9,7 @@ sneed 2026-12-23. On top of `mks6fz-empire`. Sim, data, Unreal; no art steps. De
 - High jump: hold the jump key (T) to charge, a tap is the usual jump. Our reading: 10 m more safe fall **a rank**. Two ranks clear or mount a 3 m wall; one doesn't.
 - Night vision on key 5 with Dark Vision.
 - Piercing Rounds is now called magnum rounds (it adds damage; Armour Piercing is the new one).
-- **Meets other branches**: real magazines (stat `magazine`, read `magazineSize(pawn)`), the shared fall rule of 7hxvjo (hand it
-  `statAdded(pawn, "fallSafe")` instead of `ParkourSystem::setFallSpare`).
+- **Meets other branches**: real magazines (stat `magazine`, read `magazineSize(pawn)`). The shared fall
+  rule of 7hxvjo is in (its commit 7906ff02, cherry-picked): the talent's metres are its `setSpare`, and move the deadly height too.
 - **Not compiled in Unreal.** The Talents page was drawn in the cloud with its real code. On the PC: smokes `profile`, `hud`, `load`, `parkour`; look at
   the leap's clip, the charge bar and night vision's strength.

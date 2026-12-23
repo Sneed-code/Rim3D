@@ -49,7 +49,7 @@ optional `story`, `when` and `treeRanks`. Factor = 1 + sum of `perRank x rank` (
 | `moveSpeed` | the movement system's speed factor (walking and running) |
 | `workSpeed` | `JobSystem::workFactor` (every kind of work), cleaning, rearming |
 | `carryCapacity` | `JobSystem::carryCapacity`: what a load may weigh, so the slowdown from it falls too |
-| `jumpHeight`, `fallSafe` | the charged jump below; metres she may fall further before it hurts (added, not a factor) |
+| `jumpHeight`, `fallSafe` | the charged jump below; metres she may fall further before it hurts, and before it kills (added, not a factor; `FallRule::setSpare`, `falls.md`) |
 | `badEffects` | how long staggers, knockdowns and stuns last and how hard pain, drugs and illness bite (`Sim::geneDebuff`, `CombatSystem::badSteps`, `Resonance::stun`) |
 | `poise` | the poise meter (`MeleeSystem::poiseMax`) and the knockdown threshold in `CombatSystem` |
 | `magazine` | rounds in a gun's magazine, or in its shot store while it has none (`combatMoreRounds` in `Combat.cpp`): read `magazineSize(pawn)`, never the def |
