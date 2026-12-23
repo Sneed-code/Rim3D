@@ -57,6 +57,7 @@
 #include "ShipPanelSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimPicking.h"
+#include "QuestTuningSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
@@ -249,6 +250,24 @@ void UColonyHudSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		{
 			Feel->DrawSettingsBody(Scale);
 		}
+	});
+	// sneed 2026-12-23: how hard the game is, to change at any time (docs/design/difficulty.md).
+	AddSettingsPage(TEXT("Difficulty"), [this](float Scale)
+	{
+		UQuestTuningSubsystem* Tuning = GetWorld() ? GetWorld()->GetSubsystem<UQuestTuningSubsystem>() : nullptr;
+		USimSubsystem* TuningBridge = GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+		if (ImGui::BeginChild("##DifficultyPage", ImVec2(600.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.62f)))
+		{
+			if (Tuning && TuningBridge && TuningBridge->GetColonySim())
+			{
+				Tuning->Draw(*TuningBridge, Scale);
+			}
+			else
+			{
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Start or load a game first."));
+			}
+		}
+		ImGui::EndChild();
 	});
 	AddSettingsPage(TEXT("Controls"), [this](float Scale) { DrawKeyListPage(Scale); });
 }

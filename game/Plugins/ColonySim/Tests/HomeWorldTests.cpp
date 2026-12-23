@@ -3,11 +3,13 @@
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/MapPlan.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/World.h"
 
 #include <doctest.h>
@@ -227,6 +229,25 @@ TEST_CASE("Home map: open, dry, level ground to build on, room for the ship and 
                 return;
             }
         }
+    }
+}
+
+TEST_CASE("Home map: the ship the colony came on lies on the spot the plan keeps for it, and she can be walked to") {
+    for (const int size : {1000, 500}) {
+        CAPTURE(size);
+        const Sim& sim = homeSim(size);
+        const PlanArea* spot = sim.map().plan() != nullptr ? sim.map().plan()->area("ship") : nullptr;
+        const auto& sites = sim.sites().sites();
+        const auto wreck = std::find_if(sites.begin(), sites.end(), [](const Site& s) { return s.key == "story.long_mercy"; });
+        const bool there = spot != nullptr && wreck != sites.end();
+        CHECK(there);
+        if (!there) {
+            continue;
+        }
+        const float x = static_cast<float>(wreck->rect.minX) + static_cast<float>(wreck->rect.sizeX) * 0.5f;
+        const float y = static_cast<float>(wreck->rect.minY) + static_cast<float>(wreck->rect.sizeY) * 0.5f;
+        MESSAGE("the wreck, ", wreck->rect.sizeX, " by ", wreck->rect.sizeY, " m, lies at ", x, ", ", y, "; its spot is ", spot->x, ", ", spot->y);
+        CHECK(std::hypot(x - spot->x, y - spot->y) <= std::max(spot->rx, spot->ry));
     }
 }
 

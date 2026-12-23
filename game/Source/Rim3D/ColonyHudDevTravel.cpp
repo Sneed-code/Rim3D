@@ -183,6 +183,11 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		Fly->SetOn(!Fly->IsOn());
 	}
 	ColonyHud::Tip(TEXT("The camera leaves your colonist and flies through everything, as fast as you like. Your colonist waits where it stands"));
+	if (DevRow(TEXT("How often events come..."), Width))
+	{
+		OpenSettingsPage(TEXT("Difficulty"));
+	}
+	ColonyHud::Tip(TEXT("How often raids and friendly events come, how likely each kind is, and how hard the game gets"));
 	if (DevRow(TEXT("Travel anywhere"), Width))
 	{
 		DevTravelWhyNot.Reset();

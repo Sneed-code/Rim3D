@@ -528,7 +528,10 @@ TEST_CASE("DevEvents: landers set down at the clear spot nearest to where the pl
     const auto sim = devEventSim(200);
     SpawnWish wish;
     wish.way = "Landers";
-    for (const DevEventFaction& f : devEventFind(sim->devEventList(), "incident:RaidEnemy")->factions) {
+    const std::vector<DevEventInfo> list = sim->devEventList();
+    const DevEventInfo* raid = devEventFind(list, "incident:RaidEnemy");
+    DEVEVENT_REQUIRE(raid != nullptr);
+    for (const DevEventFaction& f : raid->factions) {
         if (f.landers) {
             wish.faction = f.faction;
         }

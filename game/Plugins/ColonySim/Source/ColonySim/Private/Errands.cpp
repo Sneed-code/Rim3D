@@ -299,11 +299,8 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
     }
 
     // How hard, and what for.
-    const float threat = sim_.raids_->threatPoints();
     const float chained = 1.0f + static_cast<float>(r->number("chainBonus", 0.15)) * static_cast<float>(std::min(e.chain, 4));
-    const float least = tuned("enemies.least");
-    quest.points = std::max(threat, least) * errandRoll(job, "pointsFactor", rng, 0.7f) * chained * tuned("enemies.factor");
-    quest.points = std::clamp(quest.points, 35.0f, std::max(35.0f, tuned("enemies.most")));
+    quest.points = std::min(sim_.quests_->rollPoints(quest.effort) * chained, std::max(35.0f, tuned("enemies.most")));
     quest.faction = e.foe;
     e.goodwill = e.giver.empty() ? 0.0f : std::round(errandRoll(job, "goodwill", rng, 8.0f));
     float value = 0.0f;
@@ -661,7 +658,7 @@ int ErrandSystem::stepHave(Quest& quest, const std::string& goal, size_t step) {
             Rng rng(splitMix64(e.seed ^ 0x686F6C64ULL));
             quest.launchAt = now() + static_cast<int64_t>((1.0f + rng.unit()) * static_cast<float>(kSecondsPerHour));
         }
-        if (quest.launchAt > 0 && now() >= quest.launchAt) {
+        if (quest.launchAt > 0 && now() >= quest.launchAt && !sim_.homeAttacked()) {
             quest.launched = true;
             std::string ignored;
             const size_t before = there->raids_->state().squads.size();
@@ -784,7 +781,7 @@ void ErrandSystem::stepAll() {
     }
     QuestSystemState& state = sim_.quests_->state();
     for (size_t i = 0; i < state.errandRaids.size();) {
-        if (now() < state.errandRaids[i].at) {
+        if (now() < state.errandRaids[i].at || sim_.homeBusy()) {
             ++i;
             continue;
         }

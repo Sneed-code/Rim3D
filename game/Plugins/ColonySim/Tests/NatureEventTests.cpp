@@ -305,18 +305,17 @@ TEST_CASE("Nature events: the spells and the rest are saved, loaded and replay t
     CHECK(loaded.sim->weather().outdoorTemperature() == sim->weather().outdoorTemperature());
 }
 
-TEST_CASE("Nature events: Jinx sends the good news by himself over a year") {
-    // How many kinds a year brings is luck: seeds 21 to 24 gave 3, 4, 7 and 5. This one has room to spare, so that a change
-    // in how the colonists spend their day doesn't tip it.
+TEST_CASE("Nature events: Jinx sends the good news by himself") {
+    // A friendly event comes about every day (narrator.md), so two weeks bring several kinds.
     auto sim = natureTestSim(23, 100);
     sim->submit(SetNarratorCommand{"Jinx", "Peaceful"});
     const std::vector<std::string> good = {"WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame",
                                            "ColdSnap", "HeatWave", "Eclipse", "Aurora", "BerryBloom", "HealrootBloom", "FarmAnimalsWanderIn", "StrayPet"};
-    for (int64_t i = 0; i < 40 * 86400; ++i) {
+    for (int64_t i = 0; i < 14 * 86400; ++i) {
         sim->step();
     }
     const NarratorState state = sim->narrator().state();
-    CHECK(state.incidents >= 10);
+    CHECK(state.incidents >= 8);
     size_t kinds = 0;
     for (const std::string& name : good) {
         for (const IncidentFired& f : state.fired) {

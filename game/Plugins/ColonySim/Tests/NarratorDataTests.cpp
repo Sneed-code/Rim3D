@@ -21,6 +21,11 @@ TEST_CASE("narrator data: narrators, difficulties and rules load") {
     CHECK(db.find("Narrators", "Jinx")->count("threatCycle") == 0);
     CHECK(db.find("Narrators", "Jinx")->number("mtbDays.Misc") == doctest::Approx(3.56));
 
+    // sneed 2026-12-23: a hostile event about every two days, a friendly one daily, held-off ones at most half as fast again.
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.hostileDays") == doctest::Approx(2.0));
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.friendlyDays") == doctest::Approx(1.0));
+    CHECK(db.find("Rules", "NarratorRules")->number("pace.overhang") == doctest::Approx(0.5));
+
     const char* levels[] = {"Peaceful", "CommunityBuilder", "AdventureStory", "StriveToSurvive", "BloodAndDust", "LosingIsFun"};
     double lastScale = 0;
     for (const char* name : levels) {

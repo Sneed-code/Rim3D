@@ -600,6 +600,8 @@ struct SaveEntity {
     std::optional<SaveMark> sitePost;            // section "sites": one of its guards
     std::optional<Rigged> rigged;                // section "sites": its traps and turrets
     std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
+    std::optional<HouseGuest> houseGuest;        // section "travellers"
+    std::optional<QuestPrey> questPrey;
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
@@ -4072,6 +4074,9 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         ar.value("launched", quest.launched);
         ar.value("count", quest.count);
         ar.value("points", quest.points);
+        if (ar.sectionVersion() >= 4) {  // 4: how much effort a quest asks
+            ar.value("effort", quest.effort);
+        }
         ar.text("faction", quest.faction);
         ar.value("squad", quest.squad);
         ar.list("people", quest.people, [&](Entity& p) { ar.value(nullptr, p); });
@@ -4086,6 +4091,11 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         }
         if (ar.sectionVersion() >= 3) {  // 3: quests that use the world
             ar.group("errand", [&] { saveErrand(ar, quest.errand); });
+        }
+        if (ar.sectionVersion() >= 5) {  // 5: a quest under way holds events
+            ar.value("startedAt", quest.startedAt);
+            ar.value("seenAt", quest.seenAt);
+            ar.value("committed", quest.committed);
         }
     });
     if (ar.sectionVersion() >= 3) {
@@ -5072,15 +5082,27 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "artillery", e, &SaveEntity::artillery, [&](Artillery& a) { saveArtilleryPart(ar, a); });
         saveParts(ar, "shell", e, &SaveEntity::shell, [&](SaveShell& s) { saveShellPart(ar, s); });
     });
-    ar.section("narrator", 1, [&] {
+    ar.section("narrator", 2, [&] {
         d.hasNarrator = true;
         NarratorState& n = d.narrator;
         ar.text("narrator", n.narrator);
         ar.text("difficulty", n.difficulty);
         ar.value("rngState", n.rngState);
         ar.value("rngIncrement", n.rngIncrement);
-        ar.value("cycleStart", n.cycleStart);
-        ar.list("threats", n.threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        if (ar.sectionVersion() < 2) {  // the cycle older games planned their raids by: the clocks start anew
+            int64_t cycleStart = 0;
+            std::vector<int64_t> threats;
+            ar.value("cycleStart", cycleStart);
+            ar.list("threats", threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        } else {  // 2: a hostile and a friendly clock
+            ar.value("checkedAt", n.checkedAt);
+            ar.value("hostileLeft", n.hostileLeft);
+            ar.value("friendlyLeft", n.friendlyLeft);
+            ar.value("held", n.held);
+            ar.value("quietUntil", n.quietUntil);
+            ar.value("restUntil", n.restUntil);
+            ar.value("waiting", n.waiting);
+        }
         ar.list("fired", n.fired, [&](IncidentFired& f) {
             ar.text("incident", f.incident);
             ar.value("at", f.at);
@@ -5342,7 +5364,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 3, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 5, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -6003,6 +6025,15 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)
+        saveParts(ar, "houseGuest", e, &SaveEntity::houseGuest, [&](HouseGuest& g) { ar.value("quest", g.quest); });
+        saveParts(ar, "questPrey", e, &SaveEntity::questPrey, [&](QuestPrey& p) {
+            ar.value("quest", p.quest);
+            ar.value("r", p.r);
+            ar.value("g", p.g);
+            ar.value("b", p.b);
+        });
+    });
     ar.section("clusters", 1, [&] {  // Remnant clusters (docs/design/mech-clusters.md)
         saveClusters(ar, d.clusters, d.fallDefs);
         saveParts(ar, "clusterPart", e, &SaveEntity::clusterPart, [&](ClusterPart& p) {
@@ -6470,6 +6501,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const ClusterPart* part = reg.try_get<ClusterPart>(e)) {
         out.clusterPart = *part;
+    }
+    if (const HouseGuest* house = reg.try_get<HouseGuest>(e)) {
+        out.houseGuest = *house;
+    }
+    if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
+        out.questPrey = *prey;
     }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
@@ -7086,6 +7123,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.clusterPart) {
         reg.emplace<ClusterPart>(entity, *e.clusterPart);
+    }
+    if (e.houseGuest) {
+        reg.emplace<HouseGuest>(entity, *e.houseGuest);
+    }
+    if (e.questPrey) {
+        reg.emplace<QuestPrey>(entity, *e.questPrey);
     }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);
@@ -8639,6 +8682,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->shareStarshipDeck(sim);
+        loaded.sim->shareThreat(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});

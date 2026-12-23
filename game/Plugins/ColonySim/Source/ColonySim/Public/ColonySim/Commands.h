@@ -1036,7 +1036,8 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// accepted quest: it is under way from now on and no event comes on top of it.
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;

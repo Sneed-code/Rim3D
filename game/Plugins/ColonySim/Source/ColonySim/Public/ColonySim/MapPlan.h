@@ -30,6 +30,7 @@ struct PlanArea {
     float rx = 1.0f, ry = 1.0f;  // half the size each way, metres
     float slope = 0.0f;          // the ellipse leans: y rises by this much for each metre of x
     float soft = 0.4f;           // the lean fades out over this share of the size past the edge
+    std::string holds;           // the key of the place to explore that is built here and nowhere else ("story.long_mercy")
     bool walled = false;         // hills round it stop short as a rock wall, not a slope down to it (the lair's bowl)
 };
 
@@ -58,7 +59,10 @@ public:
     // 0..1: how overgrown level rock tops are at a point (looks only): soil, moss and grass gather on them in the wet heat.
     float greenTopAt(float x, float y) const;
     // True where nothing of the generator's may stand (a Keep area or the landing's own meadow).
-    bool keepClear(float x, float y) const;
+    // `mine` is the area whose own place is being put down: it doesn't keep that out.
+    bool keepClear(float x, float y, const PlanArea* mine = nullptr) const;
+    // The area kept for the place with this key; null when there is none.
+    const PlanArea* holding(const std::string& key) const;
 
     float hillShare = -1.0f;      // of the map, in place of the world tile's; under 0 leaves that
     float mountainShare = -1.0f;

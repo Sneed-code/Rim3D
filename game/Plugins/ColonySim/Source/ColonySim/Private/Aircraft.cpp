@@ -1639,6 +1639,9 @@ bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     }
     aircraft_ = std::move(loaded);
     nextId_ = saved.nextId;
+    // Their shapes stand on the map at once: pawns walk before the flying machines' own step, and would take one step through them.
+    solidAt_.clear();
+    robotSolids();
     return true;
 }
 

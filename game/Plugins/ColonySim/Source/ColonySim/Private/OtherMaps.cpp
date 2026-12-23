@@ -140,6 +140,7 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->trade_->setGoodwillOwner(trade_.get());
         sim->allies_->setOwner(allies_.get());
         sim->shareStarshipDeck(*this);
+        sim->shareThreat(*this);
         sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders

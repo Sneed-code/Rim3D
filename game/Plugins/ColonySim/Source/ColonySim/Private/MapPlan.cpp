@@ -80,6 +80,7 @@ std::shared_ptr<const MapPlan> MapPlan::read(const DefDatabase& defs, const std:
         a.rx = std::max(1.0f, num("rx", 1.0) * sx);
         a.ry = std::max(1.0f, num("ry", 1.0) * sy);
         a.slope = num("slope", 0.0) * sy / sx;
+        a.holds = def->text((at + "holds").c_str(), "");
         a.walled = def->flag((at + "walled").c_str(), false);
         a.soft = std::max(0.01f, num("soft", 0.4));
         plan->areas_.push_back(std::move(a));
@@ -225,9 +226,18 @@ float MapPlan::hillShareAt(float x, float y) const {
     return level;
 }
 
-bool MapPlan::keepClear(float x, float y) const {
+const PlanArea* MapPlan::holding(const std::string& key) const {
     for (const PlanArea& a : areas_) {
-        if ((a.kind == PlanKind::Keep || a.name == "landing") && shareIn(a, x, y) > 0.5f) {
+        if (!key.empty() && a.holds == key) {
+            return &a;
+        }
+    }
+    return nullptr;
+}
+
+bool MapPlan::keepClear(float x, float y, const PlanArea* mine) const {
+    for (const PlanArea& a : areas_) {
+        if (&a != mine && (a.kind == PlanKind::Keep || a.name == "landing") && shareIn(a, x, y) > 0.5f) {
             return true;
         }
     }

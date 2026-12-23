@@ -1,6 +1,15 @@
 [
   {
     "defName": "QuestRules", "source": "ours",
-    "maxOffered": 4, "maxActive": 3, "historyKept": 20, "rewardSpread": 6, "deliverySearch": 800, "edgeDepth": 2
+    "maxOffered": 4, "maxActive": 3, "historyKept": 20, "rewardSpread": 6, "deliverySearch": 800, "edgeDepth": 2,
+    "pointsRoll": 0.15,
+    "effort": [
+      {"label": "quick", "who": "you can do this alone", "xp": 5, "enemies": 0.6, "fromDay": 0},
+      {"label": "fair", "who": "you, or you and a friend", "xp": 10, "enemies": 1.0, "fromDay": 0},
+      {"label": "hard", "who": "bring a few people", "xp": 20, "enemies": 1.8, "fromDay": 6},
+      {"label": "grim", "who": "bring a squad", "xp": 40, "enemies": 3.0, "fromDay": 15},
+      {"label": "epic", "who": "bring an army", "xp": 80, "enemies": 5.0, "fromDay": 30}
+    ],
+    "notes": "effort: sneed's steps of quest experience (12-23), what each means in enemies (times the quest difficulty, docs/design/difficulty.md) and the first day a side quest that big is offered."
   }
 ]
