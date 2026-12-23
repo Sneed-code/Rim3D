@@ -300,7 +300,7 @@ def build(aim=None):
 
 def jets(tex, eye, rows, frame=0):
     """Engine fire: the simulated flipbook (FireSim.h Scene::Jet) on cards along each jet that turn to the camera, as the
-    game will draw it, plus round puffs for when one looks into the jet. rows: (nozzle point, radius, brightness)."""
+    game will draw it, plus round puffs for when one looks into the jet. rows: (nozzle point, radius, brightness[, way it blows])."""
     im = bpy.data.images.load(f"{tex}/IS_Jet.png", check_existing=True)
     im.colorspace_settings.name = "Non-Color"
 
@@ -341,9 +341,9 @@ def jets(tex, eye, rows, frame=0):
         K(ad.outputs[0], ou.inputs[0])
         return m
 
-    for i, (p, r, power) in enumerate(rows):
+    for i, (p, r, power, *way) in enumerate(rows):
         p = Vector(p)
-        ax, W = Vector((0, 1, 0)), r * 6.45
+        ax, W = Vector(way[0] if way else (0, 1, 0)), r * 6.45
         L = W * 207 / 71 * 1.3                                                         # drawn out a little: fast gas streaks
         side = ax.cross(Vector(eye) - (p + ax * L * .25)).normalized()
         f = (frame + i * 19) % 64                                                       # every engine at another moment

@@ -21,7 +21,7 @@ imp.LIT["IS_Lit"] = ((1.0, .60, .27), 4.0)
 VIEWS = {  # eye, target, lens angle across
     "quarter": ((11.5, -14.5, 2.1), (0, -.4, 2.15), 52), "person": ((6.2, -11.0, 1.65), (.2, -3.4, 2.25), 62), "side": ((19, -.2, 2.2), (0, -.2, 2.3), 48), "rear": ((9.0, 14.5, 2.0), (0, 1.5, 2.0), 55),
     "ramp": ((1.9, 11.2, 1.7), (0, 2.5, 1.95), 55), "top": ((10, -10, 13), (0, 0, 2), 50), "front": ((0, -15, 1.7), (0, 0, 2.4), 40), "glass": ((3.6, -8.6, 2.5), (.2, -4.7, 2.9), 48), "cabin": ((.55, 4.6, 2.55), (-.1, -2.0, 1.95), 78),
-    "cockpit": ((0, -2.75, 2.75), (0, -6, 2.05), 84), "pod": ((7.2, 5.4, 1.8), (3.0, 2.8, 2.6), 46), "under": ((6, -8, .5), (0, -1, 1.6), 60), "hullside": ((5.2, -3.9, 1.75), (2.0, -1.2, 2.35), 58)}
+    "cockpit": ((0, -2.75, 2.75), (0, -6, 2.05), 84), "pod": ((7.2, 5.4, 1.8), (3.0, 2.8, 2.6), 46), "air": ((13.5, -17, 1.7), (0, 0, 6.6), 52), "under": ((6, -8, .5), (0, -1, 1.6), 60), "hullside": ((5.2, -3.9, 1.75), (2.0, -1.2, 2.35), 58)}
 
 
 def mats(tex):
@@ -106,11 +106,11 @@ def craft(at, fit, **pose):
 
 def lamps(at, watts=26):
     """The cabin's and cockpit's own lamps."""
-    for p, w, s, col in [((x, shuttle.FRONT + .75 + i * 1.32, shuttle.CEIL - .07), watts, (.1, .7), (1, .78, .52)) for x in (-1.12, 1.12) for i in (0, 1, 2, 3, 4)] + [((0, -5.0, 2.55), 9, (1.4, .2), (.45, .75, 1)), ((0, -3.6, 3.75), 10, (.5, .3), (1, .75, .5))]:
+    for p, w, s, col in [((x, shuttle.FRONT + .75 + i * 1.32, shuttle.CEIL - .07), watts, (.1, .7), (1, .78, .52)) for x in (-1.12, 1.12) for i in (0, 1, 2, 3, 4)] + [((0, .8, 1.75), 5, (1.2, 3.6), (1, .80, .56)), ((0, -5.0, 2.55), 9, (1.4, .2), (.45, .75, 1)), ((0, -3.6, 3.75), 10, (.5, .3), (1, .75, .5))]:
         l = bpy.data.lights.new("L", "AREA")
         l.shape, l.size, l.size_y, l.energy, l.color = "RECTANGLE", *s, w, col
         o = bpy.data.objects.new("L", l)
-        o.matrix_world = at @ T(*p)
+        o.matrix_world = at @ T(*p) @ (R(180, 0, 0) if p[2] < 2 else T())                 # the low one looks up: the ceiling would go black
         o.visible_camera = False
         bpy.context.scene.collection.objects.link(o)
 
@@ -125,6 +125,7 @@ def main():
     a.add_argument("--spp", type=int, default=16)
     for n, v in (("ramp", 1), ("hover", 1), ("gear", 1), ("up", 0)):
         a.add_argument("--" + n, type=float, default=v)
+    a.add_argument("--fire", action="store_true")
     a.add_argument("--clay", action="store_true")
     a.add_argument("--only")
     a.add_argument("--site", help="folder with ground scans (Poly Haven) and sky.hdr")
@@ -161,6 +162,10 @@ def main():
     sc.collection.objects.link(cam)
     sc.camera = cam
     p, q, f = VIEWS[a.view]
+    if a.fire:
+        pod = [at @ T(*shuttle.PIVOT[n]) @ R(-90 * a.hover, 0, 0) for n in ("PodPort", "PodStarboard")]
+        rows = [(m @ Vector((0, 2.2, 0)), .475, 2.2, m.to_3x3() @ Vector((0, 1, 0))) for m in pod]
+        imp.jets(a.tex, p, rows + [(at @ Vector((x, y, z - .14)), .27, 1.4, (0, 0, -1)) for x, y, z in shuttle.LIFTS])
     if a.only:
         bb = [o.matrix_world @ Vector(c) for o in sc.objects if o.name.startswith("x") for c in o.bound_box]
         lo, hi = Vector(map(min, zip(*bb))), Vector(map(max, zip(*bb)))
@@ -220,7 +225,7 @@ def site(src):
         for y in ax:
             r = math.hypot(x, y)
             z = .10 * noise.noise(Vector((x * .13, y * .13, 1))) * min(1, max(0, r - 14) / 10) + .025 * noise.noise(Vector((x * .9, y * .9, 4))) * min(1, max(0, r - 11) / 6)
-            z += max(0, r - 90) ** 1.12 * .055 * max(0, .35 + noise.fractal(Vector((x * .008, y * .008, 3)), 1, 2, 6)) - .004
+            z += max(0, r - 90) ** 1.12 * .026 * max(0, .35 + noise.fractal(Vector((x * .008, y * .008, 3)), 1, 2, 6)) - .004
             v.append((x, y, z))
     me = bpy.data.meshes.new("Ground")
     me.from_pydata(v, [], [(i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1) for i in range(n) for j in range(n)])
@@ -321,7 +326,7 @@ def site(src):
 
 WHERE = {  # collection, x, y, turn (0 faces the bow), height
     "": (("P_Trooper_ready", 2.9, -8.6, 65, 0), ("P_Guard_rest", 3.9, -8.2, -95, 0), ("P_Breaker_ready", -1.1, 8.9, 170, 0), ("P_Trooper_ready", 1.0, 9.3, 205, 0), ("P_Trooper_rest", .45, 6.2, 185, .51), ("P_Guard_ready", 5.9, 6.6, 120, 0)),
-    "ramp": (("P_Trooper_ready", -.75, 6.4, 172, .44), ("P_Guard_rest", 1.15, 3.4, 175, 1.0), ("P_Breaker_ready", -3.3, 8.3, 150, 0)), "cabin": (("P_Trooper_rest", -.55, -1.3, 175, 1.0),), "glass": (), "cockpit": (), "hullside": (("P_Trooper_rest", 3.55, -1.0, 250, 0),),
+    "ramp": (("P_Trooper_ready", -.75, 6.4, 172, .44), ("P_Guard_rest", 1.15, 3.4, 175, 1.0), ("P_Breaker_ready", -3.3, 8.3, 150, 0)), "cabin": (("P_Trooper_rest", -.55, -1.3, 175, 1.0),), "glass": (), "cockpit": (), "air": (("P_Trooper_ready", 7.6, -8.2, 150, 0), ("P_Guard_rest", 8.7, -8.6, 170, 0)), "hullside": (("P_Trooper_rest", 3.55, -1.0, 250, 0),),
     "pod": (("P_Trooper_ready", 5.2, 1.0, 60, 0),)}
 
 

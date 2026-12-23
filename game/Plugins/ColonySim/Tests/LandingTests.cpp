@@ -419,7 +419,7 @@ TEST_CASE("Landing: the Concord's shuttle opens its ramp only while it stands, w
         CHECK_FALSE(sim.map().walkable(hold));  // in the air
         lndUntilLanded(sim, id);
         CHECK(sim.map().walkable(hold));
-        CHECK(sim.map().regions().canReach(hold, door));
+        CHECK(sim.regions().canReach(hold, door));
         CHECK(walkLiftAt(sim.map(), sim.things(), *lndDefs(), hold.x + 0.5f, hold.y + 0.5f, 0) == doctest::Approx(1.0f));
         CHECK(walkLiftAt(sim.map(), sim.things(), *lndDefs(), door.x + 0.5f, door.y + 0.5f, 0) == doctest::Approx(0.0f));
         // Somebody inside when it goes is put out, and it goes by itself.
@@ -531,7 +531,7 @@ TEST_CASE("Landing: quest people and goods come by Concord shuttle") {
         lndColonist(sim, CellPos{64, 64, 0});
         uint32_t id = 0;
         std::string error;
-        LND_REQUIRE(sim.quests().offer(kind, id, error));
+        LND_REQUIRE(sim.quests().offerNow(kind, id, error));
         LND_REQUIRE(sim.quests().accept(id, error));
         LND_REQUIRE(sim.landing().shuttles().size() == 1);
         CHECK(sim.landing().shuttles().front().quest == id);
