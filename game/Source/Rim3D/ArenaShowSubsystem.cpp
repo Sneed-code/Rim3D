@@ -10,7 +10,7 @@
 #include "SkySubsystem.h"
 
 #include "Animation/AnimSequence.h"
-#include "Animation/AnimSlotNode.h"
+#include "Animation/Skeleton.h"
 #include "Camera/PlayerCameraManager.h"
 #include "CanvasItem.h"
 #include "Components/InstancedStaticMeshComponent.h"

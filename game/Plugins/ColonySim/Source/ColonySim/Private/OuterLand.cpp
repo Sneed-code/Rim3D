@@ -482,10 +482,17 @@ OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
     const double land = elevation > 0.0f ? 1.0 : outerSmooth(-60.0, 0.0, elevation);
     double hill = amp * (cluster * ridge * 1.1 + 0.18 * ridge + 0.35 * rolling) * land;
     // Distant ranges: long ridged mountains in some directions, crests about a kilometre up.
+    // The noise is read only where a range can be: the near land, where most samples are, skips it (range stays 0).
     const double rangeIn = outerSmooth(settings_.distantRangeFromM, settings_.distantRangeFullM, outside);
-    const double rangeRidge = outerRidged(seed_ + 26, x / 9000.0, y / 9000.0, 5);
-    const double rangeCluster = outerSmooth(0.42, 0.62, outerFbm(seed_ + 27, x / 30000.0, y / 30000.0, 3));
-    const double range = settings_.distantRangeM * relief * rangeIn * rangeCluster * land;
+    double rangeRidge = 0.0;
+    double range = 0.0;
+    if (rangeIn > 0.0 && land > 0.0 && settings_.distantRangeM > 0.0f) {
+        const double rangeCluster = outerSmooth(0.42, 0.62, outerFbm(seed_ + 27, x / 30000.0, y / 30000.0, 3));
+        if (rangeCluster > 0.0) {
+            rangeRidge = outerRidged(seed_ + 26, x / 9000.0, y / 9000.0, 5);
+            range = settings_.distantRangeM * relief * rangeIn * rangeCluster * land;
+        }
+    }
     hill += range * rangeRidge;
     // Small rolls like the map's plain, growing in from the edge.
     hill += (outerFbm(seed_ + 24, x / 160.0, y / 160.0, 3) - 0.5) * 3.0 * outerSmooth(0.0, 120.0, outside);

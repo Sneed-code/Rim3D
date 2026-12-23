@@ -6,6 +6,7 @@
 #include "ArenaShowSubsystem.h"
 #include "ColonyHudSubsystem.h"
 #include "DistrictSubsystem.h"
+#include "PawnActor.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
