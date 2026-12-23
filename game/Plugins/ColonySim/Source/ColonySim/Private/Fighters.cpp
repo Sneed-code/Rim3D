@@ -3200,9 +3200,19 @@ bool FighterSystem::pouncing(Entity pawn) const {
 // A machine whose def has `pounce` springs at its melee target from between minRange and maxRange metres, on a clear
 // straight line on its own level, when its swing is ready and its last pounce was cooldown seconds ago.
 bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
+    if (info(f.target) == nullptr || !spring(pawn, f.target)) {
+        return false;
+    }
+    if (f.walk != 0) {
+        stop(pawn, f);
+    }
+    return true;
+}
+
+bool FighterSystem::spring(Entity pawn, Entity target) {
     entt::registry& reg = things_.registry();
     const Thing* thing = reg.try_get<Thing>(pawn);
-    if (thing == nullptr || melee_ == nullptr || info(f.target) == nullptr || !reg.all_of<Position>(f.target)) {
+    if (thing == nullptr || melee_ == nullptr || !reg.valid(target) || !reg.all_of<Position>(target)) {
         return false;
     }
     const Def& def = defs_.get(thing->def);
@@ -3210,11 +3220,11 @@ bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
         return false;
     }
     const Pounce* was = reg.try_get<Pounce>(pawn);
-    if ((was != nullptr && now() < was->readyAt) || !melee_->ready(pawn) || melee_->inReach(pawn, f.target)) {
+    if ((was != nullptr && now() < was->readyAt) || !melee_->ready(pawn) || melee_->inReach(pawn, target)) {
         return false;
     }
     const Position& a = reg.get<Position>(pawn);
-    const Position& b = reg.get<Position>(f.target);
+    const Position& b = reg.get<Position>(target);
     if (a.level != b.level) {
         return false;
     }
@@ -3240,9 +3250,6 @@ bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
     // Enough steps to cross the gap (a little over, the target moves); it lands as soon as the target is in reach.
     p.stepsLeft = std::clamp(static_cast<int>(std::ceil(d / p.perStep)) + 6, 1, 90);
     p.readyAt = now() + static_cast<int64_t>(std::lround(def.number("pounce.cooldown", 6.0) * kStepsPerRealSecondAt1x));
-    if (f.walk != 0) {
-        stop(pawn, f);
-    }
     if (Mover* mover = reg.try_get<Mover>(pawn)) {
         mover->path.clear();
         mover->next = 0;
@@ -3253,6 +3260,30 @@ bool FighterSystem::startPounce(Entity pawn, Fighter& f) {
     }
     combat_.setStance(pawn, Stance::Standing);
     return true;
+}
+
+// An animal comes down on its prey (`pounce.knockdownSteps`): a person no more than `pounce.knockdownSize` times its own
+// size goes down under it, unless they roll clear or were knocked down a moment ago (the same rule as a broken poise:
+// knockdowns can't be chained).
+void FighterSystem::landPounce(Entity pawn, Entity target) {
+    entt::registry& reg = things_.registry();
+    const Def& def = defs_.get(reg.get<Thing>(pawn).def);
+    const int steps = static_cast<int>(def.number("pounce.knockdownSteps", 0.0));
+    if (steps <= 0 || reg.any_of<Animal, Rider>(target) || !reg.all_of<Thing, Position>(target) || combat_.rollLocked(target)) {
+        return;
+    }
+    const double size = def.number("race.baseBodySize", 1.0) * def.number("pounce.knockdownSize", 1.5);
+    if (defs_.get(reg.get<Thing>(target).def).number("race.baseBodySize", 1.0) > size) {
+        return;
+    }
+    PoiseMeter& poise = reg.get_or_emplace<PoiseMeter>(target);
+    if (now() < poise.knockdownImmuneUntil) {
+        return;
+    }
+    const Position& at = reg.get<Position>(pawn);
+    if (combat_.knockDown(target, HitFrom{true, at.x, at.y, true}, 0.0f, steps)) {
+        poise.knockdownImmuneUntil = now() + melee_->souls().knockdownImmuneSteps;
+    }
 }
 
 void FighterSystem::pounceStep() {
@@ -3268,11 +3299,27 @@ void FighterSystem::pounceStep() {
     for (const Entity e : springers) {
         Pounce& p = reg.get<Pounce>(e);
         const Fighter* f = reg.try_get<Fighter>(e);
+        const Animal* hunter = f == nullptr ? reg.try_get<Animal>(e) : nullptr;
+        const Entity target = f != nullptr ? f->target : hunter != nullptr ? hunter->enemy : Entity{kNoEntity};
         Mover* mover = reg.try_get<Mover>(e);
-        const bool cannot = !things_.spawned(e) || health_.incapacitated(e) || reg.any_of<KnockedDown, Stunned>(e) || f == nullptr ||
-                            melee_ == nullptr || !reg.valid(f->target) || !things_.spawned(f->target);
-        if (cannot || melee_->inReach(e, f->target)) {
+        const bool cannot = !things_.spawned(e) || health_.incapacitated(e) || reg.any_of<KnockedDown, Stunned, Mount>(e) ||
+                            melee_ == nullptr || !reg.valid(target) || !things_.spawned(target);
+        // A long-necked animal's mouth reaches far ahead of it: it comes down with its feet on its prey, not its jaws.
+        bool landed = !cannot && melee_->inReach(e, target);
+        if (landed && hunter != nullptr) {
+            const Position& own = reg.get<Position>(e);
+            const Position& at = reg.get<Position>(target);
+            const float closer = static_cast<float>(defs_.get(reg.get<Thing>(e).def).number("pounce.landAt", 1.2));
+            const float gapX = at.x - own.x;
+            const float gapY = at.y - own.y;
+            // There, or past it.
+            landed = gapX * gapX + gapY * gapY <= closer * closer || gapX * p.dirX + gapY * p.dirY <= 0.0f;
+        }
+        if (cannot || landed) {
             p.stepsLeft = 0;  // landed on it (or lost it): the next step's swing strikes
+            if (landed && hunter != nullptr) {
+                landPounce(e, target);
+            }
         } else {
             const float got = motion.sweep(e, p.dirX * p.perStep, p.dirY * p.perStep);
             if (mover != nullptr) {

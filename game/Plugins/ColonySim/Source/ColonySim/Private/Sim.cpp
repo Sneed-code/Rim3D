@@ -1141,6 +1141,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     construction_->setFloors(floors_.get());
     animals_->setMelee(melee_.get());
     animals_->setCombat(combat_.get());
+    animals_->setFighters(fighters_.get());
     // Tab picks enemies first (docs/design/focus.md): another side's pawn that isn't a visitor or prisoner, or a mad animal.
     melee_->setHostile([this](Entity pawn, Entity other) {
         const entt::registry& reg = things_->registry();
@@ -5520,6 +5521,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.meleeCombo = melee->combo;
             view.meleeCharging = melee_->charging(entity);
             view.meleeStunned = melee_->soulsStunned(entity);
+        }
+        if (view.pouncing && view.meleeTarget == kNoEntity && reg.all_of<Animal>(entity)) {
+            view.meleeTarget = reg.get<Animal>(entity).enemy;  // what it springs at, so its leap is drawn to land there
         }
         if (melee_->soulsOn() && reg.any_of<Stamina, PoiseMeter>(entity)) {
             view.stamina = melee_->staminaShare(entity);

@@ -237,6 +237,7 @@ AnimalSystem::AnimalSystem(Things& things, const Map& map, Plants& plants, Healt
         k.predator = def.flag("race.predator");
         k.tusker = def.flag("race.manhunterOnDamage");
         k.roarSteps = std::max(0, static_cast<int>(def.number("race.roarSteps", 0.0)));
+        k.pounces = def.has("pounce");
         k.nuzzleHours = std::max(0.0, def.number("race.nuzzleMtbHours", 0.0));
         if (def.has("burrow")) {
             k.burrower = true;
@@ -723,7 +724,8 @@ void AnimalSystem::step() {
         }
         mover.hold = a.mode == AnimalMode::Sleep || a.mode == AnimalMode::Eat || a.mode == AnimalMode::EatItem ||
                      a.mode == AnimalMode::Fight || a.mode == AnimalMode::Gorge || a.mode == AnimalMode::Seized ||
-                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar;
+                     a.mode == AnimalMode::Drink || a.mode == AnimalMode::Alert || a.mode == AnimalMode::Roar ||
+                     (a.mode == AnimalMode::Chase && fighters_ != nullptr && fighters_->pouncing(e));
         if (husbandry_ != nullptr) {
             const AnimalCare* care = reg.try_get<AnimalCare>(e);
             mover.hold = mover.hold || (care != nullptr && care->heldUntil > now);
