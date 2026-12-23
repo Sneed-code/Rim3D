@@ -208,7 +208,7 @@ def build(tex, base, folk, src, out):
     S.sheets(tex)
     for m, n in names.items():
         m.name = n
-    S.glass()
+    S.glass(tex)
     print("ship materials", len(mine), flush=True)
     pad(src)
     h = ground()

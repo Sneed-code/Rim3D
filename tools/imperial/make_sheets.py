@@ -15,7 +15,8 @@ from PIL import Image
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]                                                      # names of sheets to remake, all without
-N = 2048
+N = int(os.environ.get("SHEET_N", 2048))                               # 4096 for sheets seen from close
+Q = N / 2048                                                            # every width below is in pixels of a 2K sheet
 
 
 def load(name, key, rep=1, roll=(0, 0), rot=0):
@@ -34,6 +35,7 @@ def lum(a):
 
 def blur(a, s):
     """Tiling Gaussian blur."""
+    s *= Q
     f = np.fft.rfft2(a)
     fy, fx = np.fft.fftfreq(N)[:, None], np.fft.rfftfreq(N)[None]
     return np.fft.irfft2(f * np.exp(-2 * (np.pi * s) ** 2 * (fx ** 2 + fy ** 2)), (N, N)).astype(np.float32)
@@ -45,6 +47,7 @@ def flat(a, s=120):
 
 
 def cloud(seed, s, stretch=1):
+    s *= Q
     r = np.random.default_rng(seed).standard_normal((N, N)).astype(np.float32)
     f = np.fft.rfft2(r)
     fy, fx = np.fft.fftfreq(N)[:, None], np.fft.rfftfreq(N)[None]
@@ -71,6 +74,7 @@ def nrm(name, rep=1, roll=(0, 0)):
 
 
 def from_height(h, k):
+    k *= Q
     return np.stack([-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k], -1)
 
 

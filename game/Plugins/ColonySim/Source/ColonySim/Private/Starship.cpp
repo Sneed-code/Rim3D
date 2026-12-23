@@ -99,6 +99,7 @@ StarshipSystem::StarshipSystem(Things& things, RaidSystem& raids, StarPortSystem
         const Def& ship = *defs.find("Ships", rules_.battery);
         for (size_t i = 0; i < battery_.gunCount(); ++i) {
             pilotGuns_.push_back(ship.flag(("guns." + std::to_string(i) + ".pilot").c_str()));
+            guardGuns_.push_back(ship.flag(("guns." + std::to_string(i) + ".guards").c_str()));
             gunItems_.push_back(defs.idOf("Things", defs.find("ShipGuns", battery_.kindOf(i).defName)->text("like")));
         }
     }

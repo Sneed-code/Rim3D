@@ -8,15 +8,20 @@ import math
 import os
 import sys
 
+import numpy as np
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "imperial"))
 import islib  # noqa: E402
 from guns import barrel, flatring  # noqa: E402
 from islib import R, S, T, basis  # noqa: E402
+import parts  # noqa: E402
 
-islib.TILE.update({"SS_Tile": 6.0, "SS_Deck": 5.0, "SS_Void": 5.0})
+islib.TILE.update({n: 4.0 for n in ("SS_Hull", "SS_Primer", "SS_Raw", "SS_Pale", "SS_Teal", "SS_Dark", "SS_Steel", "SS_Scorch", "SS_Void", "SS_Bronze", "IS_White", "IS_Grey", "IS_Gold", "IS_Dark",
+                                "IS_Steel", "IS_Bronze")} | {"SS_Tile": 6.0, "SS_Deck": 3.4, "IS_Deck": 3.4, "SS_Rubber": 1.0})        # 4K sheets over 4 m: about 1000 pixels a metre
 KEEP = {"IS_Lit", "IS_LitBig", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Screen", "IS_Hot", "IS_Void"}
+CELLS = {n: i for i, n in enumerate(("soot", "soot_wide", "burn", "oil", "oil_thin", "rust", "water", "grease", "mud", "scuffs", "number", "text", "lift", "corners", "soot_thin", "wash"))}      # SS_Marks, marks.py
+KEEP.add("IS_GlassClear")
 SWAP = {"IS_White": "SS_Pale", "IS_Grey": "SS_Hull", "IS_Gold": "SS_Primer", "IS_Mark": "SS_Pale"}
 
 H, P, RAW, PALE, TEAL, DARK, STEEL, SC, TILE, VOID, CU, DECK = ("SS_Hull", "SS_Primer", "SS_Raw", "SS_Pale", "SS_Teal", "SS_Dark", "SS_Steel", "SS_Scorch", "SS_Tile", "SS_Void",
@@ -43,8 +48,77 @@ class Kit(islib.Kit):
         super().armour(pts, mat, *a, **kw)
         self.mend = None
 
+    wall = True
+
+    def plates(self, P, mat, size=(2.2, 5.0), t=(.05, .16), gap=.035, ch=.025, spread=.12, detail=.25, **kw):
+        """Uneven on purpose: some stretches of small plates, some of big ones, and working parts gathered on a few of them."""
+        k = self.rng.choice((.55, .75, 1.0, 1.0, 1.25)) if self.mend else 1.0
+        n = (self.M.to_3x3() @ islib.newell([Vector(p) for p in P])).normalized()
+        self.wall = abs(n.z) < .85 and n.z > -.6
+        super().plates(P, mat, (size[0] * k, size[1] * k), t, gap, ch, spread, min(.92, detail * 2.0), **kw)
+
+    def trinket(self, w, h, mat, tone):
+        parts.scatter(self, w, h, mat, tone)
+
+    def mark(self, name, at, size, much=1.0, top=False, bottom=False, turn=0.0, depth=.30):
+        """Dirt or writing laid over whatever is under it: `at` is its middle, or the middle of its upper or lower edge."""
+        x, y = at
+        y += -size[1] * .47 if top else size[1] * .47 if bottom else 0
+        self.marks.append((self.M @ T(x, y, 0) @ R(0, 0, turn), CELLS[name], size, much, depth))
+
+    def mark_on(self, name, o, n, size, much=1.0, up=(0, 0, 1), **kw):
+        """The same by a point in space and the way the surface looks; `up` is where the mark's upper edge points."""
+        with self.at(basis(o, n, up)):
+            self.mark(name, (0, 0), size, much, **kw)
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.marks = []
+        self.indoors = self.name.startswith("SS_In")
+
+    def lay_marks(self):
+        """Cuts every mark out of the faces under it and lays the copy 3 mm higher."""
+        if not self.marks:
+            return
+        V = np.array(self.v, np.float32)
+        L = np.fromiter((i for f in self.f for i in f), np.int32)
+        at = np.concatenate([[0], np.cumsum([len(f) for f in self.f])[:-1]])
+        ok = np.array([m not in KEEP and m != VOID and m != "SS_Rubber" for m in self.m])
+        todo, self.marks = self.marks, []
+        for M, cell, (w, h), much, depth in todo:
+            I = np.array(M.inverted(), np.float32)
+            q = V @ I[:3, :3].T + I[:3, 3]
+            lo, hi = np.minimum.reduceat(q[L], at), np.maximum.reduceat(q[L], at)
+            hit = ok & (lo[:, 0] < w / 2) & (hi[:, 0] > -w / 2) & (lo[:, 1] < h / 2) & (hi[:, 1] > -h / 2) & (lo[:, 2] < .25) & (hi[:, 2] > -depth)
+            flip = M.to_3x3().determinant() < 0                                           # writing stays readable on the mirrored side
+            for i in np.nonzero(hit)[0]:
+                f = self.f[i]
+                P = [Vector(q[j].tolist()) for j in f]
+                n = islib.newell(P) * (-1 if flip else 1)
+                if n.z < .4:
+                    continue
+                for ax, k in ((0, -w / 2), (0, w / 2), (1, -h / 2), (1, h / 2)):
+                    if len(P) > 2:
+                        P = islib.cut(P, ax, k)[k < 0]
+                if len(P) < 3:
+                    continue
+                uv = [(p.x / w + .5, p.y / h + .5) for p in P]
+                if flip:
+                    uv = [(1 - a, b) for a, b in uv]
+                uv = [((cell % 4 + a) / 4, 1 - (cell // 4 + 1 - b) / 4) for a, b in uv]
+                base = len(self.v)
+                self.v.extend(M @ (p + n * .003) for p in P)
+                self.f.append(list(range(base, base + len(P))))
+                self.m.append("SS_Marks")
+                self.uv.append(uv)
+                self.sm.append(self.sm[i])
+                self.col.append((much, 0.0, 0.0))
+                self.pl.append([(0, 0, 0, 0)] * len(P))
+
     def mesh(self):
-        self.col = [(.5 + (t - .5) * .7, e * .42, d) for t, e, d in self.col]                              # edges rubbed, not outlined
+        self.lay_marks()
+        n = self.m.index("SS_Marks") if "SS_Marks" in self.m else len(self.m)
+        self.col = [(.5 + (t - .5) * .7, e * .42, d) for t, e, d in self.col[:n]] + self.col[n:]                              # edges rubbed, not outlined
         self.m = [m if m in KEEP or not m.startswith("IS_") else SWAP.get(m, "SS" + m[2:]) for m in self.m]
         return super().mesh()
 
@@ -127,6 +201,14 @@ def nose():
             k.bar((2.7, .15, 6.3), (4.9, 7.1, 7.24), .2, .2, STEEL, .04)
             for y in (2.2, 3.4):                                                         # manoeuvring jets
                 nozzle(k, (2.72 + y * .31, y, 5.05), (1, -.25, -.25), .15)
+                k.mark_on("soot_wide" if y > 3 else "soot", (3.30 + y * .27, y + 1.35, 5.42), (.92, -.27, -.28), (1.7, 3.0), 1.0, up=(0, 1, .12), depth=1.0)
+                k.mark_on("burn", (2.76 + y * .31, y, 5.05), (.8, -.25, -.6), (1.1, 1.1), 1.0, depth=.8)
+            for e in ((3.2, 1.6, 4.78), (4.72, 7.0, 4.72)):                                # where the pipes go in and come out
+                k.box(e, (.30, .22, .46), DARK, .03)
+            k.mark_on("number", (4.45, 5.95, 6.1), (1, -.30, 0), (1.9, 1.9), .85, depth=.7)
+            k.mark_on("lift", (5.0, 9.0, 5.35), (1, -.12, 0), (.8, .8), .8, depth=.7)
+            k.mark_on("mud", (2.3, .1, 5.2), (0, -1, 0), (1.5, 1.2), .8, depth=.8)
+            pipes(k, (3.2, 1.6, 4.78), (4.72, 7.0, 4.72), 3, .11, r=(.022, .04), up=(1, -.3, -.4), clamps=.8)
     k.armour([(x, y, z) for x in (-1.5, 1.5) for y, z in ((-.35, 6.0), (-.35, 6.6), (2.4, 6.2), (2.4, 7.0))], P, (1.3, 2.4), t=(.05, .1), mats=[(RAW, .3)])
     # sensor bay: dish, camera balls, lidar drums, cables
     with k.at(T(0, .9, 5.35) @ R(90, 0, 0)):
@@ -149,61 +231,176 @@ def nose():
     for x in (-1.9, 1.9):                                                                 # landing lamps under the cheeks
         k.box((x, .2, 4.55), (.62, .5, .42), DARK, .05)
         k.box((x, -.07, 4.55), (.48, .06, .3), "IS_Lit", .01, .95)
+        k.tube([(x, .4, 4.72), (x * .95, .7, 4.85), (x * .8, 1.1, 4.8)], .022, "SS_Rubber", 6)
+    k.mark_on("scuffs", (0, -.95, 4.65), (0, -1, 0), (2.6, .5), 1.0, depth=.4)
     return k
 
 
+CAB_LO = ((0, 3.38), (1.75, 3.55), (3.25, 4.30), (4.12, 6.0), (4.52, 8.6), (4.70, 12.5))      # half width, y: the cab's outline at the sill
+CAB_HI = ((0, 5.18), (1.30, 5.30), (2.42, 5.90), (3.18, 7.25), (3.66, 9.4), (3.90, 12.5))      # ... and under the roof
+CAB_PANES = (0.0, 3 / 24, 9 / 24, 14 / 24, 19 / 24, 1.0)                                                # joints along the half outline from the middle of the front
+
+
+def cab_curve(Q, f):
+    """Point on the smooth cab outline; f -1 starboard aft, 0 the middle of the front, 1 port aft."""
+    P = [Vector(p) for p in Q]
+    P = [Vector((-P[1].x, P[1].y))] + P + [P[-1] * 2 - P[-2]]
+    t = min(abs(f), 1) * (len(Q) - 1)
+    i = min(int(t), len(Q) - 2)
+    t -= i
+    a, b, c, d = P[i:i + 4]
+    p = ((b * 2) + (c - a) * t + (a * 2 - b * 5 + c * 4 - d) * t * t + (b * 3 - a - c * 3 + d) * t ** 3) / 2
+    return Vector((p.x if f >= 0 else -p.x, p.y))
+
+
+def cab_panes():
+    """[(f0, f1)] from starboard aft to port aft: one broad pane in front, four each side, the last of them armour."""
+    j = [-f for f in CAB_PANES[:0:-1]] + list(CAB_PANES[1:])
+    return list(zip(j, j[1:]))
+
+
+def cab_grid(lo, hi, z0, z1, f0, f1, nu=10, nv=6, bow=.07, off=0.0, inside=False):
+    """A pane as a bent sheet: follows the outline and swells a little in the middle. Points [row][column], and the outward normals."""
+    G = []
+    for j in range(nv + 1):
+        v = j / nv
+        row = []
+        for i in range(nu + 1):
+            u = i / nu
+            a, b = cab_curve(lo, f0 + (f1 - f0) * u), cab_curve(hi, f0 + (f1 - f0) * u)
+            row.append(Vector((*a.lerp(b, v), z0 + (z1 - z0) * v)))
+        G.append(row)
+    n = (G[0][-1] - G[0][0]).cross(G[-1][nu // 2] - G[0][nu // 2]).normalized()
+    if n.y > .5 or n.dot(Vector((G[0][nu // 2].x, G[0][nu // 2].y - 9, 0))) < 0:
+        n = -n
+    for j in range(nv + 1):
+        for i in range(nu + 1):
+            u, v = i / nu, j / nv
+            G[j][i] += n * (bow * 16 * u * (1 - u) * v * (1 - v) + off)
+    return G, n
+
+
+def cab_glass(k, G, n, dust=.5, inside=False):
+    """The glass of one pane, once over SS_Glass, facing out (or in)."""
+    nv, nu = len(G) - 1, len(G[0]) - 1
+    V = [p for row in G for p in row]
+    F, uv = [], []
+    for j in range(nv):
+        for i in range(nu):
+            q = [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)]
+            f = [a * (nu + 1) + b for a, b in q]
+            if (islib.newell([V[x] for x in f]).dot(n) < 0) != inside:
+                q, f = q[::-1], f[::-1]
+            F.append(f)
+            uv.append([(b / nu, a / nv) for a, b in q])
+    k.add(V, F, "IS_GlassClear", dust, smooth=True, uvs=uv)
+
+
+def cab_seal(k, G, n, r=.030, mat="SS_Rubber"):
+    """Rubber all round the pane, and the screwed metal strip that holds it."""
+    nv, nu = len(G) - 1, len(G[0]) - 1
+    loop = G[0][:-1] + [G[j][-1] for j in range(nv)] + G[-1][:0:-1] + [G[j][0] for j in range(nv, 0, -1)]
+    c = sum(loop, Vector()) / len(loop)
+    k.tube([p + (c - p).normalized() * .055 + n * .006 for p in loop + loop[:1]], r, mat, 8)
+    L = [p + (c - p).normalized() * -.005 + n * .018 for p in loop + loop[:1]]
+    for a, b in zip(L, L[1:]):
+        k.bar(a, b, .075, .030, STEEL, .008, n)
+    d = 0
+    for a, b in zip(L, L[1:]):
+        m = max(1, round((b - a).length / .16))
+        for i in range(m):
+            with k.at(basis(a.lerp(b, (i + .5) / m) + n * .015, n)):
+                k.bolt(.013)
+
+
 def bridge():
-    """The bridge on top of the prow: a faceted cab of slanted panes in heavy frames, with the deck and consoles seen inside."""
+    """The bridge on top of the prow: big bent panes in screwed frames round a lit cab, with the desks and seats seen inside."""
     k = Kit("SS_Bridge")
-    lo = [(3.3, 3.6), (4.35, 6.2), (4.7, 12.5)]                                           # half width, y, at the sill
     ZS, ZT = 8.15, 10.15
     hi = [(2.35, 5.35), (3.35, 7.2), (3.9, 12.5)]
     base = [(3.4, 3.2), (4.5, 6.0), (4.9, 12.5)]
     # plinth
     pts = [(s * x, y, z) for x, y in base for s in (1, -1) for z in (7.0, ZS - .12)]
-    k.armour(pts, H, (1.3, 2.6), t=(.05, .12), mats=MIX, detail=.3)
-    ring_ = lambda q, z: [(x, y, z) for x, y in q[::-1]] + [(-x, y, z) for x, y in q]     # noqa: E731  port aft, port, front, starboard aft
-    A, B = ring_(lo, ZS), ring_(hi, ZT)
+    k.armour(pts, H, (1.3, 2.6), t=(.05, .12), mats=MIX, detail=.5, face=lambda n_, c_: dict(detail=0) if n_.z > .9 else None)
+    fs = [i / 24 for i in range(-24, 25)]
+    A = [Vector((*cab_curve(CAB_LO, f), ZS)) for f in fs]
+    B = [Vector((*cab_curve(CAB_HI, f), ZT)) for f in fs]
     n = len(A)
-    # inside: deck, back wall, consoles, seats, warm lamps
-    k.add([(x * .97, y + .1, ZS - .1) for x, y, _ in A], [tuple(range(n))], DECK, .4)
-    k.works([(3.7, 12.3, ZS - .1), (-3.7, 12.3, ZS - .1), (-3.7, 12.3, ZT), (3.7, 12.3, ZT)], .4, .9, (DARK, STEEL, H), .35)
-    for x, y, a in ((-1.5, 5.6, 0), (1.5, 5.6, 0), (3.1, 8.3, -90), (-3.1, 8.3, 90), (0, 8.0, 0)):
-        with k.at(T(x, y, ZS - .1) @ R(0, 0, a)):
-            k.box((0, 0, .45), (1.35, .55, .9), DARK, .05)
-            k.box((0, .18, 1.0), (1.2, .08, .42), DARK, .02, rot=(-25, 0, 0))
-            k.box((0, .235, 1.02), (1.05, .03, .34), "IS_Screen", 0, .7, rot=(-25, 0, 0))
-            k.box((0, 1.15, .45), (.55, .55, .14), DARK, .04)
-            k.box((0, 1.42, .95), (.52, .14, .95), DARK, .05)
-            k.cyl((0, 1.15, 0), (0, 1.15, .4), .08, STEEL, 8)
-    for x in (-2.2, 0, 2.2):
-        k.box((x, 9.0, ZT - .06), (.18, 3.4, .06), "IS_Lit", 0, .8)
-    # window band: each side cut into panes with heavy frames
-    for i in range(n - 1):
-        a, b, c, d = Vector(A[i]), Vector(A[i + 1]), Vector(B[i + 1]), Vector(B[i])
-        m = {0: 4, 1: 2, 2: 4, 3: 2, 4: 4}[i]
-        nn = (b - a).cross(d - a).normalized()
-        for j in range(m):
-            q = [a.lerp(b, j / m), a.lerp(b, (j + 1) / m), d.lerp(c, (j + 1) / m), d.lerp(c, j / m)]
-            solid = i in (0, 4) and (j == 0 if i == 0 else j == m - 1)
-            if solid:                                                                     # the last field aft is armour
-                k.plate([p + nn * .0 for p in q], .14, k.rng.choice((RAW, P, H)), .03, back=True)
-                continue
-            k.add([p + nn * .02 for p in q], [(0, 1, 2, 3)], "IS_Glass", .5)
-            k.ring([p + nn * .03 for p in q], .10, .13, STEEL, .02)
-            for p in q:
-                with k.at(basis(p.lerp(sum(q, Vector()) / 4, .06) + nn * .16, nn)):
-                    k.bolt(.03)
-        for p, q in ((a, d), (b, c)):
-            k.bar(p + nn * .02, q + nn * .02, .24, .22, H if i % 2 else STEEL, .04, nn)
-        k.bar(a + nn * .05, b + nn * .05, .26, .26, STEEL, .05, (0, 0, 1))
-        e = (c - d).normalized()
-        k.bar(d - e * .1 + nn * .18 + Vector((0, 0, .05)), c + e * .1 + nn * .18 + Vector((0, 0, .05)), .55, .16, H, .04, (0, 0, 1))   # brow over the panes
-        if i in (1, 2, 3):                                                                # wipers and washer pipes
-            for j in range(m):
-                p = a.lerp(b, (j + .5) / m) + nn * .13
-                up = (d - a).normalized()
-                k.bar(p, p + up * .95 + (b - a).normalized() * .35, .03, .03, DARK, 0)
+    # inside: deck, back wall, desks, seats, soft lamps
+    k.add([(p.x * .985, p.y + .03, ZS - .06) for p in A], [tuple(range(n))], DECK, .5)
+    k.add([(p.x, p.y, ZT + .02) for p in B], [tuple(range(n))[::-1]], DARK, .5)
+    k.works([(3.7, 12.3, ZS - .1), (-3.7, 12.3, ZS - .1), (-3.7, 12.3, ZT), (3.7, 12.3, ZT)], .4, .9, (DARK, STEEL, H), .15)
+    for x, y, a in ((-1.5, 5.75, 0), (1.5, 5.75, 0), (3.25, 8.6, 90), (-3.25, 8.6, -90), (0, 8.4, 0)):
+        with k.at(T(x, y, ZS - .06) @ R(0, 0, a)):
+            k.box((0, 0, .42), (1.35, .5, .84), DARK, .05)
+            k.box((0, -.06, .86), (1.42, .62, .05), RAW, .012)
+            for i in range(14):
+                k.box((-.58 + i * .09, .1, .895), (.035, .05, .02), k.rng.choice((STEEL, PALE, P, DARK)), .004)
+            for q in (-.36, .36):
+                k.box((q, -.10, 1.10), (.62, .05, .40), DARK, .02, rot=(-18, 0, 0))
+                k.box((q, -.068, 1.105), (.55, .012, .33), "IS_Screen", 0, .7, rot=(-18, 0, 0))
+            k.box((0, 1.15, .45), (.52, .52, .12), "SS_Rubber", .05)
+            k.box((0, 1.44, .92), (.50, .12, .85), "SS_Rubber", .05, rot=(-8, 0, 0))
+            k.box((0, 1.52, 1.40), (.28, .10, .20), "SS_Rubber", .04)
+            for q in (-.32, .32):
+                k.box((q, 1.2, .68), (.07, .42, .05), DARK, .015)
+            k.cyl((0, 1.2, 0), (0, 1.2, .4), .06, STEEL, 10)
+            k.cyl((0, 1.2, 0), (0, 1.2, .04), .24, RAW, 14)
+    for x in (-1.7, 1.7):
+        k.box((x, 9.0, ZT - .03), (.24, 3.6, .08), DARK, .02)
+        k.box((x, 9.0, ZT - .08), (.12, 3.3, .04), "IS_Lit", 0, .6)
+    for i in range(5):                                                                    # cable runs under the ceiling
+        k.cyl((-.5 + i * .25, 5.8, ZT - .06), (-.5 + i * .25, 12.2, ZT - .06), k.rng.uniform(.02, .045), k.rng.choice((STEEL, CU, "SS_Rubber")), 7, ch=0)
+    # the window band
+    for i, (f0, f1) in enumerate(cab_panes()):
+        G, nn = cab_grid(CAB_LO, CAB_HI, ZS, ZT, f0, f1)
+        if i in (0, 8):                                                                   # the last field aft is armour
+            k.plate([G[0][0], G[0][-1], G[-1][-1], G[-1][0]], .12, RAW if i else H, .03, back=True)
+            continue
+        cab_glass(k, G, nn, .5 + k.rng.uniform(-.08, .12))
+        cab_seal(k, G, nn)
+        up = (G[-1][5] - G[0][5]).normalized()
+        across = (G[0][-1] - G[0][0]).normalized()
+        # wiper: motor box, spindle, arm and blade lying on the glass; the clean half round is in the sheet
+        o = G[0][5] + nn * .06 - up * .05
+        lean = 21 + (i * 7) % 4 if i > 4 else -21 - (i * 7) % 4
+        with k.at(basis(o, nn, up)):
+            k.box((0, -.03, .0), (.26, .15, .13), DARK, .02)
+            k.cyl((0, 0, .02), (0, 0, .10), .035, STEEL, 10)
+        L = .74 * (G[-1][5] - G[0][5]).length
+        d = (up * math.cos(math.radians(lean)) + across * math.sin(math.radians(lean))).normalized()
+        bow = lambda t: nn * (.045 + .07 * math.sin(math.pi * min(1, t)))                 # noqa: E731
+        k.tube([o + d * L * t + bow(t) + nn * .035 for t in (0, .3, .6, .78)], .013, DARK, 6)
+        k.tube([o + d * L * t + bow(t) for t in (.36, .55, .75, .95, 1.05)], .014, "SS_Rubber", 6)
+        k.tube([o + d * L * t + bow(t) + nn * .018 for t in (.36, .7, 1.05)], .008, STEEL, 5)
+        for q in (-.3, .3):                                                               # washer jets
+            k.cyl(o + across * q - up * .02, o + across * q + nn * .05, .018, DARK, 7)
+            k.tube([o + across * q - nn * .02, o + across * q - up * .06 + nn * .01, o - up * .06 + nn * .02], .008, "SS_Rubber", 5)
+        k.mark_on("wash", G[0][5] - up * .28 + nn * .05, (nn.x, nn.y, max(0, nn.z * .2)), (1.5, .55), .8, depth=.5)
+    j = [f for f, _ in cab_panes()] + [1.0]
+    for i, f in enumerate(j):                                                             # posts between the panes
+        a, b = Vector((*cab_curve(CAB_LO, f), ZS)), Vector((*cab_curve(CAB_HI, f), ZT))
+        e = cab_curve(CAB_LO, min(1, f + .02)) - cab_curve(CAB_LO, max(-1, f - .02))
+        o = Vector((e.y, -e.x, 0)).normalized()
+        o = (o - (b - a).normalized() * o.dot((b - a).normalized())).normalized()
+        k.bar(a - o * .02, b - o * .02, .17, .20, H if i % 3 else RAW, .03, o)
+        k.bar(a + o * .075, b + o * .075, .085, .03, STEEL, .008, o)
+        for q in range(12):
+            with k.at(basis(a.lerp(b, (q + .5) / 12) + o * .09, o)):
+                k.bolt(.017)
+        k.mark_on("rust", a.lerp(b, .15) + o * .08, o, (.35, .7), .7)
+    for q in range(n - 1):                                                                # sill, head rail and brow follow the bend
+        a, b, c, d = A[q], A[q + 1], B[q + 1], B[q]
+        o = Vector(((b - a).y, -(b - a).x, 0)).normalized()
+        w = (b - a).normalized() * .02
+        k.bar(a - w + o * .03, b + w + o * .03, .24, .20, STEEL, .03, (0, 0, 1))
+        k.bar(a - w + o * .16 - Vector((0, 0, .07)), b + w + o * .16 - Vector((0, 0, .07)), .16, .04, RAW, .01, (0, 0, 1))
+        o = Vector(((c - d).y, -(c - d).x, 0)).normalized()
+        w = (c - d).normalized() * .02
+        k.bar(d - w + o * .02, c + w + o * .02, .22, .20, STEEL, .03, (0, 0, 1))
+        k.bar(d - w * 1.5 + o * .20 + Vector((0, 0, .11)), c + w * 1.5 + o * .20 + Vector((0, 0, .11)), .52, .07, H, .02, (0, 0, 1))      # brow against the sun
+        if q % 3 == 0:
+            k.bar(d + o * .05 + Vector((0, 0, .02)), d + o * .40 + Vector((0, 0, .08)), .04, .08, STEEL, .01, (0, 0, 1))
     # roof
     roof = [(s * x * 1.02, y - .1, ZT) for x, y in hi for s in (1, -1)] + [(s * x * .8, y + .7 if y < 12 else y, ZT + .75) for x, y in hi for s in (1, -1)]
     k.armour(roof, H, (1.2, 2.6), t=(.05, .11), mats=MIX, detail=.6)
@@ -263,11 +460,17 @@ def hold():
                 k.box((x, y, 8.5), (.34, 1.15, .72), DARK, .08)
                 k.box((x + .1, y, 8.5), (.24, 1.0, .58), STEEL, .05)
                 if (j + (s > 0)) % 3:
-                    k.box((x + .2, y, 8.5), (.08, .74, .36), "IS_Lit", .0, .35 + .1 * (j % 4))
+                    k.box((x + .125, y, 8.5), (.01, .78, .40), "IS_LitBig", .0, .35 + .1 * (j % 4))       # the cabin behind, softly lit
+                    k.box((x + .14, y + .2, 8.40), (.02, .16, .22), DARK, .01)
+                    k.box((x + .14, y - .24, 8.52), (.02, .05, .40), DARK, .01)
+                    G = [[Vector((x + .20 + .045 * 16 * u * (1 - u) * v * (1 - v), y - .40 + .80 * u, 8.29 + .42 * v)) for u in (0, .15, .35, .5, .65, .85, 1)] for v in (0, .2, .5, .8, 1)]
+                    cab_glass(k, G, Vector((1, 0, 0)), .75)
+                    k.tube([G[0][0], G[0][-1], G[-1][-1], G[-1][0], G[0][0]], .022, "SS_Rubber", 6)
                     k.box((x + .23, y, 8.78), (.1, .95, .1), RAW, .02)
                 else:
                     for q in range(4):
                         k.box((x + .22, y, 8.32 + q * .12), (.06, .82, .07), RAW, .01, rot=(0, 25, 0))
+                k.mark_on("water" if j % 2 else "rust", (x + .1, y, 7.75), (1, 0, 0), (1.1, 1.1), .9, depth=.6)
             # upper slope: handrail, ladder, vents, patches
             sl = Vector((6.8 - 4.7, 0, 8.7 - 11.3)).normalized()
             nn = Vector((-sl.z, 0, sl.x))
@@ -291,6 +494,37 @@ def hold():
                         k.lathe([(.6, z - .06), (.645, z - .05), (.645, z + .05), (.6, z + .06)], STEEL, 20, None, None, False)
                     k.cyl((0, 0, 1.2), (0, 0, 1.45), .1, STEEL, 8)
                 k.tube([(6.5, y + 1.4, 4.02), (6.55, y + 1.55, 4.3), (6.7, y + 1.55, 4.8)], .05, CU, 6)
+                k.mark_on("oil", (7.12, y + .9, 3.95), (1, 0, 0), (.9, 1.1), .9, depth=1.0)
+            # cables and thin pipes laid over the slope, and along the edge of the belly
+            for q, (za, r_, m) in enumerate(((.22, .030, "SS_Rubber"), (.26, .022, "SS_Rubber"), (.30, .034, CU), (.62, .026, STEEL), (.66, .022, "SS_Rubber"))):
+                pts = []
+                for i in range(24):
+                    y = 17.4 + i * .95
+                    f = (y - 17) / 23
+                    e = za + (.05 if q > 2 else -.04) * math.sin(i * .7) * (i in (6, 7, 8, 15, 16)) + k.rng.uniform(-.002, .002)
+                    pts.append(Vector((6.8 + f * .6 + (4.7 - 6.8 + f * -.3) * e, y, 8.7 + f * .3 + (2.6 + f * .3) * e)) + Vector((abs(nn.x), 0, abs(nn.z))) * .20)
+                k.tube(pts, r_, m, 7)
+            for za in (.26, .64):
+                for i in range(12):
+                    y = 18.0 + i * 1.8
+                    f = (y - 17) / 23
+                    o = Vector((6.8 + f * .6 + (4.7 - 6.8 + f * -.3) * za, y, 8.7 + f * .3 + (2.6 + f * .3) * za))
+                    with k.at(basis(o, (abs(nn.x), 0, abs(nn.z)))):
+                        k.box((0, 0, .11), (.05, .26 if za < .5 else .17, .22), STEEL, .008, rot=(0, 0, 0))
+            for y in (17.8, 26.2, 39.0):                                                  # boxes the cables run through
+                f = (y - 17) / 23
+                with k.at(basis((6.8 + f * .6 + (4.7 - 6.8) * .27, y, 8.7 + f * .3 + 2.6 * .27), (abs(nn.x), 0, abs(nn.z)))):
+                    k.box((0, 0, .16), (.55, .42, .22), k.rng.choice((DARK, PALE, RAW)), .02)
+                    parts.screws(k, parts.around(.47, .34, .4), .013, .27)
+                    k.mark("rust", (0, -.2), (.6, 1.1), .9, top=True)
+            for y in (20.8, 31.4):
+                f = (y - 17) / 23
+                k.mark_on("scuffs", (6.6 + f * .6, y, 9.2 + f * .3), (abs(nn.x), 0, abs(nn.z)), (1.2, 2.2), 1.0, depth=.6)
+            for i in range(7):                                                            # what the feet and the jets threw at the belly
+                y = 14.5 + i * 3.6
+                f = max(0, (y - 17) / 23)
+                k.mark_on("mud", (5.75 + f * .6, y, 3.95), (.75, 0, -.66), (3.4, 1.9), .55 + .4 * (i % 3 == 0), depth=.7)
+            k.mark_on("number", (6.05 + .3, 24.2, 9.45), (abs(nn.x), 0, abs(nn.z)), (1.5, 1.5), .75, depth=.6)
     # port side: cargo door with frame, crane beam and steps
     x = 7.22
     with k.at(T(x, 29.6, 5.9)):
@@ -312,6 +546,18 @@ def hold():
         for yy in (-3.3, 3.3):
             k.box((.34, yy, 1.4), (.3, .34, .3), DARK, .04)
             k.box((.5, yy, 1.4), (.06, .24, .2), "IS_Lit", .01, .9)
+            k.tube([(.34, yy, 1.25), (.36, yy * 1.01, .6), (.36, yy * .99, -.2), (.2, yy, -.5)], .02, "SS_Rubber", 6)
+        side = (1, 0, 0)
+        k.mark_on("corners", (.36, 0, 0), side, (5.3, 3.1), .8, depth=.5)
+        k.mark_on("text", (.36, 1.25, .35), side, (.95, .95), .95, depth=.5)
+        k.mark_on("lift", (.36, -1.3, .45), side, (.8, .8), .9, depth=.5)
+        for yy in (-1.7, -.2, 1.5):
+            k.mark_on("scuffs", (.36, yy, -1.15), side, (1.7, 1.2), 1.0, depth=.5)
+        k.mark_on("scuffs", (.36, 0, .05), side, (1.0, 1.2), 1.0, depth=.5)
+        for yy in (-2.2, .5, 2.1):
+            k.mark_on("rust", (.36, yy, .75), side, (1.2, 1.7), .9, depth=.5)
+        for yy in (-2.15, .37, 2.35):
+            k.mark_on("grease", (.40, yy, .5 * (-1 if yy > 0 else 1)), side, (.7, .7), .9, depth=.5)
     # spine on the roof: raised service duct, hatches, boxes, loose cargo under netting straps
     k.armour([(s * x_, y, z) for s in (1, -1) for x_, y, z in ((1.5, 26.4, 11.5), (1.1, 26.7, 12.6), (1.6, 39.8, 11.8), (1.2, 39.8, 13.0))], H, (1.3, 2.6), t=(.05, .1), mats=MIX, detail=.7)
     for y in (28.2, 31.4, 34.6, 37.8):
@@ -348,6 +594,11 @@ def shoulder():
                 k.box((1.55, 0, -.25), (.16, .22, .9), STEEL, .03)
                 k.cyl((1.35, 0, -.9), (1.05, 0, -.1), .06, CU, 6, ch=0)
         bell(k, .62, 1.45, 1.9, down=True)
+    k.mark_on("burn", (8.5, 22.2, 5.6), (0, 0, -1), (6.4, 6.4), 1.0, up=(0, 1, 0), depth=1.6)
+    for y in (19.6, 22.2, 24.8):                                                          # what the lift jet throws back up the side
+        k.mark_on("soot_wide", (10.1, y, 7.0), (1, 0, -.1), (2.6, 2.0), .9, depth=.8)
+    for i, y in enumerate((20.6, 22.0, 23.3)):
+        k.mark_on("oil_thin", (10.2, y, 7.6), (1, 0, 0), (.9, 1.1), .9, depth=.6)
     for y in (18.4, 26.0):
         k.box((9.3, y, 7.0), (.9, .5, .5), RAW, .05)
     for z in (6.1, 6.5):
@@ -481,6 +732,15 @@ def tail():
             k.tube([(5.75, 65.4, 15.7), (5.8, 65.9, 16.6), (5.85, 66.3, 17.3)][:2], .025, STEEL, 5)
             k.cyl((5.75, 61.8, 15.75), (5.75, 61.8, 15.98), .1, "IS_Red", 10, tone=.7)
             patch(k, (4.98, 61.6, 12.7), (1, 0, -.29), 1.5, 1.2, PALE)
+    for s in (1, -1):
+        with k.at(S(s, 1, 1)):
+            for y, w in ((52.0, 1.5), (54.8, 1.2), (59.0, 1.6), (62.2, 1.3)):
+                k.mark_on(k.rng.choice(("rust", "water", "oil_thin")), (5.6, y, 7.6), (1, 0, .1), (w, 2.2), .9, depth=1.2)
+            k.mark_on("soot_wide", (5.0, 62.6, 7.4), (1, .15, 0), (3.0, 2.6), 1.0, up=(0, -1, 0), depth=1.4)      # the main engine's heat
+            k.mark_on("scuffs", (3.35, 63.9, 5.0), (-.2, 1, 0), (.9, 1.6), 1.0)
+            k.mark_on("mud", (3.35, 64.1, 3.9), (0, 1, 0), (1.4, 1.2), 1.0)
+            k.mark_on("text", (4.35, 63.9, 6.9), (0, 1, 0), (.7, .7), .9, depth=.6)
+        k.mark_on("soot", (s * 1.3, 63.9, 8.55), (0, 1, 0), (2.2, 1.5), 1.0, up=(0, 0, -1), depth=.8)
     for x in (-1.3, 1.3):                                                                 # two small engines over the ramp
         with k.at(T(x, 63.9, 9.5) @ R(-90, 0, 0)):
             k.cyl((0, 0, -.1), (0, 0, .25), .95, STEEL, 24)
@@ -504,6 +764,11 @@ def ramp():
         for i in range(17):
             k.box((0, -.4 - i * .47, .0), (5.2, .07, .06), STEEL, .015)
         k.box((0, -L - .1, -.16), (5.9, .5, .16), STEEL, .04, rot=(-10, 0, 0))
+        for i, (x, y) in enumerate(((-1.5, -6.7), (.3, -6.5), (1.8, -6.8), (-.7, -4.8), (1.1, -4.2))):      # dirt carried up by feet and wheels
+            k.mark("mud", (x, y), (2.4, 2.4), 1.0 if i < 3 else .55, depth=.2)
+        for x, y in ((-.9, -1.2), (.8, -2.6), (-.4, -3.8), (.9, -5.6)):
+            k.mark("scuffs", (x, y), (2.2, 2.0), 1.0, depth=.2)
+        k.mark("oil", (1.6, -1.6), (1.1, 1.6), .8, depth=.2)
     for s in (-1, 1):
         k.cyl((s * 3.15, 64.2, 6.4), (s * 3.05, 66.8, 3.6), .13, DARK, 12)
         k.cyl((s * 3.05, 66.8, 3.6), (s * 3.0, 68.2, 1.95), .075, STEEL, 12)
@@ -563,6 +828,14 @@ def nacelle():
             k.cyl((2.1 * math.cos(a), 2.1 * math.sin(a), -.1), (1.9 * math.cos(a + .1), 1.9 * math.sin(a + .1), 1.0), .14, DARK, 8)
         with k.at(T(0, 0, .4)):
             bell(k, 1.05, 2.55, 5.3, seg=48)
+    for i in range(10):                                                                   # soot creeps forward from the bell, oil runs out of the machinery
+        a = math.tau * i / 10
+        n_ = (math.cos(a), .08, math.sin(a))
+        k.mark_on(("soot", "soot_wide", "soot_thin")[i % 3], (X + 2.75 * n_[0], 60.2, Z + 2.75 * n_[2]), n_, (2.0, 4.2), .95, up=(0, -1, 0), depth=.8)
+        if n_[2] < .3 and abs(n_[0]) > .5:
+            for y in (48.6, 52.6, 57.2):
+                k.mark_on("oil" if i % 2 else "oil_thin", (X + 3.0 * n_[0], y, Z + 3.0 * n_[2]), n_, (1.4, 1.9), .95, depth=.6)
+    k.mark_on("text", (X + 3.05, 44.9, Z + .1), (1, 0, 0), (.9, .9), .9, depth=.6)
     # lift nozzles under the sleeve
     for y in (45.4, 58.0):
         with k.at(T(X, y, Z - 2.75)):
@@ -571,6 +844,9 @@ def nacelle():
                 with k.at(R(0, 0, 45 * i)):
                     k.box((1.12, 0, -.1), (.16, .2, .5), STEEL, .03)
             bell(k, .5, 1.05, 1.25, down=True, seg=28)
+        k.mark_on("burn", (X, y, Z - 2.9), (0, 0, -1), (4.6, 4.6), 1.0, up=(0, 1, 0), depth=1.0)
+        for s in (-1, 1):
+            k.mark_on("soot_wide", (X + s * 2.55, y, Z - 1.7), (s, 0, -.75), (3.4, 2.0), .9, depth=.7)
     # pylons to the hull
     for y0, y1 in ((50.4, 54.6), (56.6, 60.4)):
         k.armour([(5.0, y, z) for y in (y0 - .5, y1 + .5) for z in (6.1, 9.4)] + [(8.3, y, z) for y in (y0, y1) for z in (6.7, 8.8)], H, (1.2, 2.4), t=(.05, .12), mats=AFT, detail=.4)
@@ -609,6 +885,15 @@ def leg(name="SS_Leg", h=3.0):
             for y in (-.9, 0, .9):
                 with k.at(T(x, y, .2)):
                     k.bolt(.06)
+        for s in (-1, 1):
+            k.mark_on("mud", (s * .95, 0, .2), (s, 0, .4), (2.6, .55), 1.0)
+            k.mark_on("mud", (0, s * 1.35, .2), (0, s, .4), (1.8, .5), 1.0)
+        k.mark_on("mud", (0, 0, .3), (0, 0, 1), (2.0, 2.8), .8, up=(0, 1, 0))
+    for s in (-1, 1):
+        k.mark_on("grease", (0, s * 1.1, -.55), (0, s, 0), (1.0, 1.0), 1.0, depth=.4)
+        k.mark_on("oil", m + Vector((s * .25, 0, -.35)), (s, 0, .2), (.5, 1.2), 1.0, depth=.4)
+        k.mark_on("oil_thin", m + Vector((0, s * .3, .2)), (0, s, .1), (.6, 1.3), .9, depth=.4)
+    k.plate([(.52, -.17, -.9), (.52, .17, -.9), (.42, .17, -.55), (.42, -.17, -.55)], .012, PALE, .003)
     return k
 
 
@@ -778,7 +1063,7 @@ def layout():
             p.append(("SS_Leg", m @ T(x, y, 0) @ T(0, 0, h) @ S(1, 1, h / 3.0), "frame"))
     g = [("SS_GunHeavy", T(0, 21.8, 11.45) @ R(-1.5, 0, 0), (-180, 180), (-5, 55), "Roof"),
          ("SS_GunMissile", T(0, 60.2, 10.75) @ R(2, 0, 0), (-180, 180), (0, 70), "Missiles"),
-         ("SS_GunAuto", T(0, 6.6, 3.75) @ R(0, 180, 0), (-110, 110), (-5, 45), "Chin")]
+         ("SS_GunAuto", T(0, 6.6, 3.75) @ R(0, 180, 0), (-180, 180), (-5, 88), "Chin")]
     for m, s in ((T(), "Port"), (M, "Starboard")):
         g += [("SS_GunAuto", m @ T(9.0, 17.9, 8.0) @ R(0, 0, 0), (-30, 150), (-10, 60), "Shoulder" + s), ("SS_GunPoint", m @ T(10.55, 45.4, 11.0), (-180, 180), (-10, 80), "Point" + s)]
     return p, g

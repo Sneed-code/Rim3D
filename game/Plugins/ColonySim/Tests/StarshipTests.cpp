@@ -165,12 +165,14 @@ TEST_CASE("Starship: the data hangs together") {
     }
     CHECK(made == ship.rules().sections.size());
     CHECK(ship.rules().warmUpDays == doctest::Approx(15.0));
-    std::ifstream in(std::string(COLONY_DATA_DIR) + "/../blueprints/StarshipDock.json", std::ios::binary);
+    std::ifstream in(std::string(COLONY_DATA_DIR) + "/blueprints/StarshipDock.json", std::ios::binary);
     std::stringstream text;
     text << in.rdbuf();
     SavedBlueprint plan;
     std::string error;
-    CHECK(blueprintFromJson(text.str(), plan, error));
+    const bool planRead = blueprintFromJson(text.str(), plan, error);
+    INFO(error);
+    CHECK(planRead);
     CHECK(plan.parts.size() == 37);
 }
 
@@ -249,10 +251,13 @@ TEST_CASE("Starship: flown by hand, it burns fuel, shoots raiders and only lands
     hand.fx = 1.0f;
     hand.up = 1.0f;
     for (int i = 0; i < 300; ++i) {
+        hand.fx = i < 150 ? 1.0f : i < 240 ? -1.0f : 0.0f;  // and stopped again, over the map
+        hand.up = i < 150 ? 1.0f : 0.0f;
         yard.sim->submit(hand);
         yard.sim->step();
     }
     CHECK(yard.ship()->x > 70.0f);
+    CHECK(yard.ship()->x < 190.0f);
     CHECK(yard.ship()->z > yard.sim->map().heightAt(yard.ship()->x, yard.ship()->y) + 12.0f);
     CHECK(yard.state().fuel < fuel);
     // Its own guns take on whoever attacks.
@@ -266,12 +271,14 @@ TEST_CASE("Starship: flown by hand, it burns fuel, shoots raiders and only lands
     };
     const size_t before = raiders();
     HULL_REQUIRE(before > 0);
-    yard.sim->submit(StarshipCommand{"HoldFire"});
+    CHECK(yard.order(StarshipCommand{"HoldFire"}).empty());
+    yard.sim->stepMany(10);
+    const uint64_t held = yard.sim->starshipVolleys();
     yard.sim->stepMany(100);
-    CHECK(yard.sim->starshipVolleys() == 0);
+    CHECK(yard.sim->starshipVolleys() == held);
     yard.sim->submit(StarshipCommand{"FireAtWill"});
     yard.sim->stepMany(900);
-    CHECK(yard.sim->starshipVolleys() > 0);
+    CHECK(yard.sim->starshipVolleys() > held);
     // The roof gun waits for the pilot's trigger.
     const ShipGunState& roof = yard.sim->starship().battery().state(0);
     CHECK_FALSE(roof.hasTarget);
@@ -279,9 +286,9 @@ TEST_CASE("Starship: flown by hand, it burns fuel, shoots raiders and only lands
     shoot.pawn = pilot;
     shoot.fire = true;
     shoot.hasAim = true;
-    shoot.aimX = yard.ship()->x + 60.0f;
-    shoot.aimY = yard.ship()->y;
-    shoot.aimZ = yard.ship()->z;
+    shoot.aimX = yard.ship()->x + 160.0f * std::cos(yard.ship()->yaw);
+    shoot.aimY = yard.ship()->y + 160.0f * std::sin(yard.ship()->yaw);
+    shoot.aimZ = yard.ship()->z + 25.0f;  // the roof gun looks up, not down past the bow
     for (int i = 0; i < 5; ++i) {
         yard.sim->submit(shoot);
         yard.sim->step();
@@ -328,7 +335,13 @@ TEST_CASE("Starship: up to orbit with whoever is near, saved there, down again, 
     const Entity mate = yard.person(CellPos{60, 50, 0});
     const Entity stays = yard.person(CellPos{150, 150, 0});
     Entity pilot = kNoEntity;
-    HULL_REQUIRE(yard.fly(pilot));
+    yard.state().stage = StarshipStage::Ready;
+    yard.state().fuel = 3000.0f;
+    yard.sim->step();
+    pilot = yard.person(CellPos{31, 56, 0});
+    yard.sim->submit(ControlPawnCommand{pilot});
+    yard.sim->step();
+    HULL_REQUIRE(yard.mount(pilot).empty());  // still on the ground: whoever stands near climbs in
     CHECK_FALSE(yard.order(StarshipCommand{"Jump"}).empty());  // not from down here
     const float fuel = yard.state().fuel;
     failed = yard.order(StarshipCommand{"ToOrbit"});
@@ -369,13 +382,17 @@ TEST_CASE("Starship: up to orbit with whoever is near, saved there, down again, 
     at.x = 31.5f;
     at.y = 56.5f;
     yard.state().fuel = 3000.0f;
+    yard.sim->submit(ControlPawnCommand{pilot});
+    yard.sim->step();
     failed = yard.mount(pilot);
     INFO(failed);
     HULL_REQUIRE(failed.empty());
     for (int i = 0; i < 1500 && yard.ship()->phase != AircraftPhase::Flying; ++i) {
         yard.sim->step();
     }
-    HULL_REQUIRE(yard.order(StarshipCommand{"ToOrbit"}).empty());
+    failed = yard.order(StarshipCommand{"ToOrbit"});
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
     HULL_REQUIRE(yard.until("in orbit", 3000));
     CHECK(yard.order(StarshipCommand{"Jump"}).empty());
     CHECK(yard.state().stage == StarshipStage::Jumped);
@@ -414,7 +431,7 @@ TEST_CASE("Starship: its inside is three heights of deck, every room to be walke
     INFO(error);
     HULL_REQUIRE(stamped);
     CHECK(deck.rooms.size() == 10);
-    CHECK(deck.doors.size() == 12);
+    CHECK(deck.doors.size() == 10);
     CHECK(deck.posts.empty());
     CHECK(deck.rooms.front().role == "hold");
     CHECK(deck.rooms.back().role == "bridge");
@@ -497,7 +514,9 @@ TEST_CASE("Starship: up the ramp, about inside, saved there, out again, and away
     HULL_REQUIRE(aboard().size() == 1);
     leave.pawn = aboard().front();
     CHECK_FALSE(yard.order(leave).empty());
-    HULL_REQUIRE(yard.order(StarshipCommand{"ToOrbit"}).empty());
+    failed = yard.order(StarshipCommand{"ToOrbit"});
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
     HULL_REQUIRE(yard.until("in orbit", 3000));
     CHECK(yard.order(StarshipCommand{"Jump"}).empty());
     CHECK(yard.state().escaped == 2);

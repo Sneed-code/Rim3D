@@ -46,14 +46,16 @@ The seventh section makes it a ship, but the reactor is cold. "Start the reactor
   second of play, 5 a tile across the world; the tank holds 3000 and is filled at the dock (300 a bill).
 - It lands only where 70 x 28 m is free of buildings, trees, water and steep ground.
 - Seven guns. Four take on whoever attacks the colony by themselves (`FireAtWill`, `HoldFire`); roof, chin and missiles
-  follow the pilot's aim and trigger. Range 220 m.
+  follow the pilot's aim and trigger. While the pilot isn't shooting, the chin gun guards the ground under the ship by itself: it is
+  the only one that can fire straight down. Range 220 m.
 - It can't be lost: at nothing left it limps down, and won't take off under a quarter of its hull until it is mended.
   It mends slowly by itself to that quarter, or a tenth a bill at the dock.
 
 ## Orbit and another star
 
-"To orbit" costs 900 fuel and takes the crew and whoever stands near, up to 20. From orbit it can land on any tile
+"To orbit" costs 900 fuel and takes the pilot, whoever is inside, and, if it still stands on the ground, whoever stands near, up to 20. From orbit it can land on any tile
 (200 fuel) or run the Threshold drive: whoever is aboard is gone to another star and the ending is shown. Those left behind play on.
+Nothing hurts whoever sits at the controls: the hull is round them.
 
 ## Drawn
 

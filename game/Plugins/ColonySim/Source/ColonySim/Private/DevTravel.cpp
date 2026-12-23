@@ -17,6 +17,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
@@ -54,9 +55,17 @@ Entity devProtagonistOn(const Things& things) {
 
 }  // namespace
 
+void Sim::guardPawns() {
+    health_->setSafe([this](Entity pawn) {
+        if (dev_.safe && devMainPawn(things_->registry(), pawn)) {
+            return true;
+        }
+        const Aircraft* const flown = aircraft_->ridden(pawn);  // whoever sits on the starship's bridge has its hull round them
+        return flown != nullptr && starship_ && flown->def == starship_->craftDef();
+    });
+}
+
 void Sim::shareDevOptions() {
-    health_->setSafe(dev_.safe ? std::function<bool(Entity)>([this](Entity pawn) { return devMainPawn(things_->registry(), pawn); })
-                               : std::function<bool(Entity)>());
     fighters_->setPeace(dev_.peace);
     raids_->setPeace(dev_.peace);
     defense_->setPeace(dev_.peace);
