@@ -173,6 +173,7 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();

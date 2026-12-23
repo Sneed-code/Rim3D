@@ -162,7 +162,7 @@ void UWetnessSubsystem::UpdateCover(const colony::Map& Map, bool bForce)
 			// Rock itself is open to the sky on top; the mountain's roof only counts over mined-out rock.
 			if (Roof == colony::Roof::Thick && Map.terrain(Cell) != colony::Terrain::Rock)
 			{
-				Top = Ground + TerrainDraw::RockHeightM;
+				Top = Ground + Map.rockHeight(Cell);  // the mountain over the tunnel
 			}
 			else if (Roof == colony::Roof::Thin)
 			{

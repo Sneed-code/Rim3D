@@ -249,6 +249,7 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
                            Hilliness hilliness) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     map.hills = mapHillShare(static_cast<int>(hilliness));
+    map.mountains = mapMountainShare(static_cast<int>(hilliness));
     if (const Def* biome = defs.find("Biomes", biomeName)) {
         map.river = static_cast<float>(biome->number("mapGen.river", 1.0));
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));

@@ -17,6 +17,7 @@
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
+#include "Materials/MaterialExpressionVertexColor.h"
 #include "Misc/PackageName.h"
 #include "ShaderCompiler.h"
 #include "UObject/Package.h"
@@ -363,6 +364,124 @@ namespace
 		return Material;
 	}
 
+	// The waterfalls (docs/design/mountains.md, WaterfallSubsystem.cpp). Value noise made in the shader, so no texture is
+	// needed. A sheet vertex gives UV0 = (metres across, metres fallen along the curve), UV1 = (speed m/s, layer 0 core or
+	// 1 veil), UV2.x = share of the drop (0 at the lip, 1 at the pool), vertex alpha = how solid it is (edges fade).
+	const TCHAR* const WaterArtFallNoise = TEXT(
+		"struct FallNoise {\n"
+		"  float H(float2 p) { p = frac(p * float2(127.1, 311.7)); p += dot(p, p.yx + 19.19); return frac(p.x * p.y); }\n"
+		"  float V(float2 p) { float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f);\n"
+		"    return lerp(lerp(H(i), H(i + float2(1, 0)), f.x), lerp(H(i + float2(0, 1)), H(i + float2(1, 1)), f.x), f.y); }\n"
+		"};\n"
+		"FallNoise FN;\n");
+	const TCHAR* const WaterArtSheetCode = TEXT(
+		"float y = UV.y - T * Speed.x * 0.9;\n"
+		"float layer = Speed.y;\n"
+		"float2 p1 = float2(UV.x * 5.0 + layer * 3.1, y * 0.55);\n"
+		"float2 p2 = float2(UV.x * 13.0 + 7.3, y * 1.3 - T * 0.6);\n"
+		"float n = 0.6 * FN.V(p1) + 0.4 * FN.V(p2);\n"
+		"float streak = smoothstep(0.3, 0.78, n);\n"
+		"float churn = saturate(Share.x * 1.4);\n"
+		"float breakup = lerp(1.0, 0.7 + 0.6 * FN.V(p2 * 2.1 + 3.7), churn);\n"
+		"float opacity = saturate(Solid * lerp(0.5, 0.92, streak) * breakup * Opacity);\n"
+		"float white = saturate(lerp(0.45, 1.0, streak * 0.7 + churn * 0.5));\n"
+		"return float4(white, opacity, 0.0, 0.0);\n");
+	// Spray: UV0 0..1 over a quad (v 0 at the top of a standing one), UV1.x 0-3 standing, 4 lying on the water.
+	const TCHAR* const WaterArtMistCode = TEXT(
+		"float2 c = UV - 0.5;\n"
+		"float lying = step(3.5, Kind.x);\n"
+		"float r = lying > 0.5 ? length(c) * 2.0 : length(float2(c.x * 2.0, (1.0 - UV.y) * 1.1));\n"
+		"float soft = saturate(1.0 - r); soft *= soft;\n"
+		"float2 p = float2(UV.x * 3.0 + Kind.x * 1.7, UV.y * 2.0 + T * (lying > 0.5 ? 0.15 : 0.45));\n"
+		"float n = 0.65 * FN.V(p) + 0.35 * FN.V(p * 2.3 + 5.1);\n"
+		"return soft * lerp(0.35, 1.0, n) * Strength * saturate(Drop.y / 12.0 + 0.4);\n");
+
+	UMaterial* WaterArtFreshMaterial(const TCHAR* Name)
+	{
+		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
+		if (UMaterial* Old = LoadObject<UMaterial>(nullptr, *(FString(WaterArtFolder) / FString::Printf(TEXT("%s.%s"), Name, Name)), nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			ObjectTools::ForceDeleteObjects({Old}, false);
+		}
+		return Cast<UMaterial>(Tools.CreateAsset(Name, WaterArtFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
+	}
+
+	UMaterialExpressionTextureCoordinate* WaterArtUV(UMaterial* Material, int32 Index, int32 Y)
+	{
+		auto* UV = Cast<UMaterialExpressionTextureCoordinate>(WaterArtNode(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1400, Y));
+		UV->CoordinateIndex = Index;
+		return UV;
+	}
+
+	/** M_Waterfall: the falling sheet, translucent and lit, white streaks running down over darker water. */
+	UMaterial* WaterArtMakeWaterfall()
+	{
+		UMaterial* Material = WaterArtFreshMaterial(TEXT("M_Waterfall"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->BlendMode = BLEND_Translucent;
+		Material->TwoSided = true;
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		auto* Custom = Cast<UMaterialExpressionCustom>(WaterArtNode(Material, UMaterialExpressionCustom::StaticClass(), -300, 0));
+		Custom->Description = TEXT("WaterfallSheet");
+		Custom->OutputType = CMOT_Float4;
+		Custom->Inputs.Reset();
+		// The noise helper is a struct inside the node's function (HLSL allows local structs with methods).
+		Custom->Code = FString(WaterArtFallNoise) + WaterArtSheetCode;
+		WaterArtInput(Custom, TEXT("UV"), WaterArtUV(Material, 0, 0));
+		WaterArtInput(Custom, TEXT("Speed"), WaterArtUV(Material, 1, 80));
+		WaterArtInput(Custom, TEXT("Share"), WaterArtUV(Material, 2, 160));
+		auto* Vertex = WaterArtNode(Material, UMaterialExpressionVertexColor::StaticClass(), -1400, 240);
+		WaterArtInput(Custom, TEXT("Solid"), Vertex, 4);  // alpha
+		WaterArtInput(Custom, TEXT("T"), WaterArtNode(Material, UMaterialExpressionTime::StaticClass(), -1400, 320));
+		WaterArtInput(Custom, TEXT("Opacity"), WaterArtScalar(Material, TEXT("Opacity"), 0.9f, 400));
+		auto* White = WaterArtMask(Material, Custom, true, false, 0);
+		auto* Alpha = WaterArtMask(Material, Custom, false, true, 100);
+		auto* Lerp = Cast<UMaterialExpressionCustom>(WaterArtNode(Material, UMaterialExpressionCustom::StaticClass(), 0, 300));
+		Lerp->Description = TEXT("WaterfallColour");
+		Lerp->OutputType = CMOT_Float3;
+		Lerp->Code = TEXT("return lerp(Water, Foam, W);");
+		Lerp->Inputs.Reset();
+		WaterArtInput(Lerp, TEXT("Water"), WaterArtRgb(Material, WaterArtVector(Material, TEXT("WaterColor"), FLinearColor(0.18f, 0.25f, 0.24f), 500), 500));
+		WaterArtInput(Lerp, TEXT("Foam"), WaterArtRgb(Material, WaterArtVector(Material, TEXT("FoamColor"), FLinearColor(0.82f, 0.85f, 0.84f), 560), 560));
+		WaterArtInput(Lerp, TEXT("W"), White);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Lerp, TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Alpha, TEXT(""), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtScalar(Material, TEXT("Roughness"), 0.25f, 640), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		return Material;
+	}
+
+	/** M_WaterfallMist: the spray at a waterfall's foot, soft translucent puffs drifting up. */
+	UMaterial* WaterArtMakeWaterfallMist()
+	{
+		UMaterial* Material = WaterArtFreshMaterial(TEXT("M_WaterfallMist"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->BlendMode = BLEND_Translucent;
+		Material->TwoSided = true;
+		Material->TranslucencyLightingMode = TLM_VolumetricNonDirectional;
+		auto* Custom = Cast<UMaterialExpressionCustom>(WaterArtNode(Material, UMaterialExpressionCustom::StaticClass(), -300, 0));
+		Custom->Description = TEXT("WaterfallMist");
+		Custom->OutputType = CMOT_Float1;
+		Custom->Inputs.Reset();
+		Custom->Code = FString(WaterArtFallNoise) + WaterArtMistCode;
+		WaterArtInput(Custom, TEXT("UV"), WaterArtUV(Material, 0, 0));
+		WaterArtInput(Custom, TEXT("Kind"), WaterArtUV(Material, 1, 80));
+		WaterArtInput(Custom, TEXT("Drop"), WaterArtUV(Material, 2, 160));
+		WaterArtInput(Custom, TEXT("T"), WaterArtNode(Material, UMaterialExpressionTime::StaticClass(), -1400, 240));
+		WaterArtInput(Custom, TEXT("Strength"), WaterArtScalar(Material, TEXT("MistStrength"), 0.35f, 320));
+		UMaterialEditingLibrary::ConnectMaterialProperty(Custom, TEXT(""), MP_Opacity);
+		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtRgb(Material, WaterArtVector(Material, TEXT("MistColor"), FLinearColor(0.85f, 0.88f, 0.9f), 400), 400), TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(WaterArtScalar(Material, TEXT("MistRoughness"), 1.0f, 480), TEXT(""), MP_Roughness);
+		UMaterialEditingLibrary::RecompileMaterial(Material);
+		return Material;
+	}
+
 	bool WaterArtReportErrors(UMaterial* Material)
 	{
 		bool bErrors = false;
@@ -390,7 +509,9 @@ int32 UWaterArtCommandlet::Main(const FString& Params)
 {
 	UMaterial* Master = WaterArtMakeMaster();
 	UMaterial* WaveStep = WaterArtMakeWaveStep();
-	if (!Master || !WaveStep)
+	UMaterial* Fall = WaterArtMakeWaterfall();
+	UMaterial* Mist = WaterArtMakeWaterfallMist();
+	if (!Master || !WaveStep || !Fall || !Mist)
 	{
 		UE_LOG(LogWaterArt, Error, TEXT("Could not make the water materials"));
 		return 1;
@@ -399,8 +520,8 @@ int32 UWaterArtCommandlet::Main(const FString& Params)
 	{
 		GShaderCompilingManager->FinishAllCompilation();
 	}
-	const bool bErrors = WaterArtReportErrors(Master) | WaterArtReportErrors(WaveStep);
-	const bool bSaved = WaterArtSave(Master) && WaterArtSave(WaveStep);
-	UE_LOG(LogWaterArt, Display, TEXT("%s %s/M_Water and M_WaterWaveStep%s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), WaterArtFolder, bErrors ? TEXT(" (with errors)") : TEXT(""));
+	const bool bErrors = WaterArtReportErrors(Master) | WaterArtReportErrors(WaveStep) | WaterArtReportErrors(Fall) | WaterArtReportErrors(Mist);
+	const bool bSaved = WaterArtSave(Master) && WaterArtSave(WaveStep) && WaterArtSave(Fall) && WaterArtSave(Mist);
+	UE_LOG(LogWaterArt, Display, TEXT("%s %s/M_Water, M_WaterWaveStep, M_Waterfall and M_WaterfallMist%s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), WaterArtFolder, bErrors ? TEXT(" (with errors)") : TEXT(""));
 	return bSaved && !bErrors ? 0 : 1;
 }

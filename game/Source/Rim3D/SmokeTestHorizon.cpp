@@ -122,7 +122,7 @@ void USmokeTestSubsystem::BuildHorizonPhases()
 		const colony::OuterLand& Land = *H->GetOuterLand();
 		for (int32 Y = 0; Y < Map.height(); Y += 50)
 		{
-			const float Drawn = Map.groundHeight(0, Y) + (Map.terrain(0, Y) == colony::Terrain::Rock ? 4.0f : 0.0f);
+			const float Drawn = Map.groundHeight(0, Y) + (Map.terrain(0, Y) == colony::Terrain::Rock ? Map.rockHeight(colony::CellPos{0, Y, 0}) : 0.0f);
 			if (FMath::Abs(Land.at(-0.001, Y).ground - Drawn) > 0.05f)
 			{
 				Fail(FString::Printf(TEXT("horizon_setup: the land outside at y %d is %.2f m, the map's edge %.2f m"), Y, Land.at(-0.001, Y).ground, Drawn));

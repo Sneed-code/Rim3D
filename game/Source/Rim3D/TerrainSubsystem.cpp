@@ -398,70 +398,133 @@ namespace
 			}
 		}
 
-		// Rock: a block on the ground of each rock cell, with sides where the neighbour isn't rock.
+		// Rock (docs/design/mountains.md): each rock cell stands Map::rockHeight over its ground, a 4 m block alone or on a
+		// hilltop, up to 100 m and more in a mountain range. Its top is one smooth surface over the cells (each corner
+		// the mean of the rock round it), its sides drop to the ground where the neighbour is open: a cliff where the
+		// rock rises straight up. Mined-out cells under the mountain (thick roof) keep the mountain over them.
 		const FVector Up(0.0, 0.0, 1.0);
+		const auto IsMass = [&Map](int32 X, int32 Y)
+		{
+			const colony::CellPos C{X, Y, 0};
+			return Map.terrain(C) == colony::Terrain::Rock || Map.roof(C) == colony::Roof::Thick;
+		};
+		const auto CellTopCm = [&Map](int32 X, int32 Y)
+		{
+			const colony::CellPos C{X, Y, 0};
+			return static_cast<double>(Map.groundHeight(C) + Map.rockHeight(C)) * 100.0;
+		};
+		const auto TopCorner = [&](int32 X, int32 Y)
+		{
+			double Sum = 0.0;
+			int32 N = 0;
+			for (int32 DY = -1; DY <= 0; ++DY)
+			{
+				for (int32 DX = -1; DX <= 0; ++DX)
+				{
+					const int32 CX = X + DX;
+					const int32 CY = Y + DY;
+					if (CX >= 0 && CY >= 0 && CX < MapW && CY < MapH && IsMass(CX, CY))
+					{
+						Sum += CellTopCm(CX, CY);
+						++N;
+					}
+				}
+			}
+			return N ? FVector(X * 100.0, Y * 100.0, Sum / N) : Corner(X, Y, RockCm);
+		};
+		const auto TopNormal = [&](int32 X, int32 Y)
+		{
+			return FVector(TopCorner(X - 1, Y).Z - TopCorner(X + 1, Y).Z, TopCorner(X, Y - 1).Z - TopCorner(X, Y + 1).Z, 200.0).GetSafeNormal();
+		};
 		for (int32 Y = Y0; Y < Y1; ++Y)
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
-				if (!IsRock(X, Y))
+				const bool bRock = IsRock(X, Y);
+				const bool bHollow = !bRock && Map.roof(colony::CellPos{X, Y, 0}) == colony::Roof::Thick;
+				if (!bRock && !bHollow)
 				{
 					continue;
 				}
-				const int32 Variation = static_cast<int32>(TerrHash(static_cast<uint64>(Y) * 65536ULL + static_cast<uint64>(X)) % 15ULL) - 7;
+				// A lone block is a little lighter or darker than the next; a range's rock is one surface (no checkerboard).
+				const bool bRange = Map.rockHeight(colony::CellPos{X, Y, 0}) > TerrainDraw::RockHeightM + 0.5f;
+				const int32 Variation = bRange ? 0 : static_cast<int32>(TerrHash(static_cast<uint64>(Y) * 65536ULL + static_cast<uint64>(X)) % 15ULL) - 7;
 				const FVector Low00 = Corner(X, Y, 0.0);
 				const FVector Low01 = Corner(X, Y + 1, 0.0);
 				const FVector Low10 = Corner(X + 1, Y, 0.0);
 				const FVector Low11 = Corner(X + 1, Y + 1, 0.0);
-				const FVector Top00 = Low00 + FVector(0.0, 0.0, RockCm);
-				const FVector Top01 = Low01 + FVector(0.0, 0.0, RockCm);
-				const FVector Top10 = Low10 + FVector(0.0, 0.0, RockCm);
-				const FVector Top11 = Low11 + FVector(0.0, 0.0, RockCm);
-				// Rock is the texture's rock layer, a little lighter or darker block by block; its sides are in shade.
+				const FVector Top00 = TopCorner(X, Y);
+				const FVector Top01 = TopCorner(X, Y + 1);
+				const FVector Top10 = TopCorner(X + 1, Y);
+				const FVector Top11 = TopCorner(X + 1, Y + 1);
+				// Rock is the texture's rock layer; its sides are in shade.
 				const float Shade = Variation * 0.01f;
 				const FTerrLook TopLook = bTextured ? FTerrLook(FLinearColor(1.0f + Shade, 1.0f + Shade, 1.0f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockTopColor, Variation));
 				const FTerrLook SideColor = bTextured ? FTerrLook(FLinearColor(0.8f + Shade, 0.8f + Shade, 0.8f + Shade), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrShade(TerrRockSideColor, Variation));
-				Ground.AddFlatQuad(Top00, Top01, Top11, Top10, Up, TopLook);
+				// The top: smooth normals, so a range's slopes read as one mountain. Over a tunnel it is part of the roof.
+				FTerrMesh& TopMesh = bRock ? Ground : Roof;
+				const int32 First = TopMesh.AddVertex(Top00, TopNormal(X, Y), TopLook);
+				TopMesh.AddVertex(Top01, TopNormal(X, Y + 1), TopLook);
+				TopMesh.AddVertex(Top10, TopNormal(X + 1, Y), TopLook);
+				TopMesh.AddVertex(Top11, TopNormal(X + 1, Y + 1), TopLook);
+				TopMesh.Triangles.Append({First, First + 1, First + 2, First + 2, First + 1, First + 3});
+				const FVector Ceiling(0.0, 0.0, RockCm);
 				const auto Face = [&](int32 NX, int32 NY, const FVector& LowA, const FVector& LowB, const FVector& TopB, const FVector& TopA, const FVector& Out)
 				{
-					if (NX >= 0 && NY >= 0 && NX < MapW && NY < MapH && !IsRock(NX, NY))
+					if (NX < 0 || NY < 0 || NX >= MapW || NY >= MapH)
 					{
-						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);
+						return;
+					}
+					const bool bOpen = !IsMass(NX, NY);
+					if (bRock && bOpen)
+					{
+						Ground.AddFlatQuad(LowA, LowB, TopB, TopA, Out, SideColor);  // the rock's face, a cliff where it is tall
+					}
+					else if (bRock && !IsRock(NX, NY))
+					{
+						Ground.AddFlatQuad(LowA, LowB, LowB + Ceiling, LowA + Ceiling, Out, SideColor);  // a tunnel's wall
+					}
+					else if (bHollow && bOpen && TopA.Z > LowA.Z + Ceiling.Z + 1.0)
+					{
+						Roof.AddFlatQuad(LowA + Ceiling, LowB + Ceiling, TopB, TopA, Out, SideColor);  // the mountain over a tunnel's mouth
 					}
 				};
 				Face(X - 1, Y, Low00, Low01, Top01, Top00, FVector(-1.0, 0.0, 0.0));
 				Face(X + 1, Y, Low10, Low11, Top11, Top10, FVector(1.0, 0.0, 0.0));
 				Face(X, Y - 1, Low00, Low10, Top10, Top00, FVector(0.0, -1.0, 0.0));
 				Face(X, Y + 1, Low01, Low11, Top11, Top01, FVector(0.0, 1.0, 0.0));
+				if (bHollow)
+				{
+					// The tunnel's ceiling, seen from below.
+					const FVector UnderRock(0.0, 0.0, RockCm - 4.0);
+					const FTerrLook ThickUnder = bTextured ? FTerrLook(FLinearColor(0.45f, 0.45f, 0.45f), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrThickRoofUnderColor);
+					const FVector Below(0.0, 0.0, -1.0);
+					Roof.AddFlatQuad(Low00 + UnderRock, Low01 + UnderRock, Low11 + UnderRock, Low10 + UnderRock, Below, ThickUnder);
+				}
 			}
 		}
 
-		// Roofs: the mountain's thick roof over mined-out rock (level with the rock around it) and the
-		// thin roof over built rooms. Each is a slab seen from above and from below.
+		// Built (thin) roofs over rooms: a slab seen from above and from below.
 		const FVector Down(0.0, 0.0, -1.0);
 		for (int32 Y = Y0; Y < Y1; ++Y)
 		{
 			for (int32 X = X0; X < X1; ++X)
 			{
 				const colony::CellPos Cell{X, Y, 0};
-				const bool bThick = Map.roof(Cell) == colony::Roof::Thick && !IsRock(X, Y);
 				// Under an upper floor, the floor's own slab is the roof: two surfaces 4 cm apart would shimmer.
-				const bool bThin = !bThick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
-				if (!bThick && !bThin)
+				const bool bThin = Map.roof(Cell) != colony::Roof::Thick && ThinRoof[Map.index(Cell)] != 0 && !Map.upperFloor(colony::CellPos{X, Y, 1});
+				if (!bThin)
 				{
 					continue;
 				}
-				const double Rise = bThick ? RockCm : RoofCm;
-				const FVector A = Corner(X, Y, Rise);
-				const FVector B = Corner(X, Y + 1, Rise);
-				const FVector C = Corner(X + 1, Y + 1, Rise);
-				const FVector D = Corner(X + 1, Y, Rise);
-				const FTerrLook ThickTop = bTextured ? FTerrLook(FLinearColor::White, 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrRockTopColor);
-				const FTerrLook ThickUnder = bTextured ? FTerrLook(FLinearColor(0.45f, 0.45f, 0.45f), 0.0f, 1.0f, 0.0f, 0.0f) : FTerrLook(TerrThickRoofUnderColor);
-				Roof.AddFlatQuad(A, B, C, D, Up, bThick ? ThickTop : FTerrLook(TerrThinRoofColor));
+				const FVector A = Corner(X, Y, RoofCm);
+				const FVector B = Corner(X, Y + 1, RoofCm);
+				const FVector C = Corner(X + 1, Y + 1, RoofCm);
+				const FVector D = Corner(X + 1, Y, RoofCm);
+				Roof.AddFlatQuad(A, B, C, D, Up, FTerrLook(TerrThinRoofColor));
 				// The engine's vertex colour material draws both sides, so the underside sits a hand below the top.
 				const FVector Thickness(0.0, 0.0, -4.0);
-				Roof.AddFlatQuad(A + Thickness, B + Thickness, C + Thickness, D + Thickness, Down, bThick ? ThickUnder : FTerrLook(TerrThinRoofUnderColor));
+				Roof.AddFlatQuad(A + Thickness, B + Thickness, C + Thickness, D + Thickness, Down, FTerrLook(TerrThinRoofUnderColor));
 			}
 		}
 	}

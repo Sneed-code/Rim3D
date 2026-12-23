@@ -79,10 +79,30 @@ struct MapSettings {
     // Share of a map of 192 m or more that lies in its hill areas; the rest is flat open ground
     // (sneed: about 15% on a flat tile, in a few big patches; docs/design/mapgen.md "Flat ground").
     float hills = 0.15f;
+    // Share of a map of 400 m or more under mountain ranges: tall rock that rises from the plain, sometimes as a sheer
+    // cliff, with a waterfall or two off its faces (sneed 2026-12-16: 5 to 15% of the world by hilliness;
+    // docs/design/mountains.md). 0 here (tests); the Sim sets it from the world tile.
+    float mountains = 0.0f;
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
 COLONY_API float mapHillShare(int hilliness);
+// The mountain share for a world tile's hilliness (sneed: 5% on a flat tile up to 15% on a mountainous one).
+COLONY_API float mapMountainShare(int hilliness);
+
+// A waterfall off a mountain's face (docs/design/mountains.md "Waterfalls"), made with the map. A stream runs down
+// the rock from `path` front to back (metres, on the rock's top), leaves the lip (the last point) and falls `drop`
+// metres into the plunge pool dug at the foot of the face. Cosmetic in the sim apart from the pool, which is real
+// water at the water table; Unreal draws the stream, the falling sheet, spray and sound.
+struct Waterfall {
+    float x = 0.0f, y = 0.0f;    // the lip, metres (on the face, the middle of the fall)
+    float nx = 0.0f, ny = 0.0f;  // the face's outward direction (unit, along x or y)
+    float topM = 0.0f;           // the lip's height
+    float bottomM = 0.0f;        // the pool's surface
+    float widthM = 0.0f;         // how wide the falling sheet is
+    float poolX = 0.0f, poolY = 0.0f, poolRadiusM = 0.0f;
+    std::vector<std::array<float, 3>> path;  // the stream over the rock, source to lip (x, y, z in metres)
+};
 
 // The map generator's own country at any point, on the map or far off it (sneed 2026-12-07; docs/design/outer-land.md
 // "Regions"): the plain, hills, bare rock tops, lakes and beaches generateFlatLand makes, from the same noise and this
@@ -93,6 +113,7 @@ struct MapGenLand {
     float ground = 0.0f;  // metres, as Map::groundHeight
     float rise = 0.0f;    // metres of hill over the plain
     float rock = 0.0f;    // 0..1: bare rock (1 where the map would have a Rock cell), smoothed over a metre of rise
+    float mountainM = 0.0f;  // metres a mountain range's rock stands over `ground` (0 off the ranges)
     float waterTable = 0.0f;
     Terrain terrain = Terrain::Soil;
 };
@@ -113,6 +134,10 @@ private:
     float farHillAt_ = 0.0f;
     float farLakeAt_ = 0.0f;
     float farRockAt_ = 0.0f;
+    float mountains_ = 0.0f;
+    float mtnAtMap_ = 0.0f;
+    float farMtnAt_ = 0.0f;
+    float mtnAngle_ = 0.0f;
     float width_ = 0.0f;
     float height_ = 0.0f;
 };
@@ -522,6 +547,21 @@ public:
     // Goes up whenever rock is mined out under a thick roof or a thick roof is cleared.
     uint64_t rockChanges() const { return rockChanges_; }
 
+    // How far the rock of a cell stands over its ground, in metres (docs/design/mountains.md): a lone rock cell or a
+    // hilltop's is a 4 m block (kRockBlockM); a mountain's rises with the range, to 100 m and more, sometimes straight
+    // up from the plain as a cliff. A mined-out cell keeps its number: the mountain still stands over the tunnel
+    // (whose own ceiling is kRockBlockM up). Any ground cell.
+    static constexpr float kRockBlockM = 4.0f;
+    float rockHeight(CellPos c) const {
+        return rockHeight_.empty() || c.level != 0 ? kRockBlockM : rockHeight_[static_cast<size_t>(index(c))];
+    }
+    // Sets it by hand (tests and test scenes); at least kRockBlockM.
+    void setRockHeight(CellPos c, float metres);
+    // The waterfalls generation made (docs/design/mountains.md).
+    const std::vector<Waterfall>& waterfalls() const { return waterfalls_; }
+    // Share of the map under mountain ranges, as made (MapSettings::mountains).
+    float mountainShare() const { return mountains_; }
+
     // Regions and reachability groups of the walkable cells (docs/design/regions.md).
     Regions& regions();
     // Cover from the eight sides and line of sight (docs/design/cover.md).
@@ -570,6 +610,8 @@ private:
     void generateFlatLand();
     void carveRivers();
     void addWetlands();
+    void raiseMountains();
+    void addWaterfalls();
 
     int width_;
     int height_;
@@ -635,6 +677,10 @@ private:
     float river_;
     float marsh_;
     float hills_;
+    float mountains_;
+    std::vector<float> rockHeight_;  // per ground cell, metres of rock over the ground; empty when all are kRockBlockM
+    std::vector<float> mountainDepth_;  // generation only (emptied after): 0..1 how far into a range, -1 off them
+    std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
 };
 
