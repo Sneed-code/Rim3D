@@ -16,6 +16,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
+#include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
@@ -114,7 +115,7 @@ bool Sim::devTravel(int tile, std::string& error) {
         error = "no such tile";
         return false;
     }
-    if (tile != homeTile && !world_->canVisit(tile)) {
+    if (tile != homeTile && !world_->canVisit(tile) && tile != shipDeckTile(*world_, *defs_)) {
         error = "there is no ground to stand on there";
         return false;
     }
@@ -214,10 +215,12 @@ bool Sim::devTravel(int tile, std::string& error) {
         godModeTakeWeapons();  // given on another map: god mode is off here
     }
 
-    // Down: at home where it left from; at a settlement in the middle of it; elsewhere in the middle of the map.
+    // Down: at home where it left from; at a settlement in the middle of it; aboard the ship in its hangar; elsewhere in the middle of the map.
     CellPos spot{-1, -1, 0};
     if (home && dev_.homeX >= 0) {
         spot = CellPos{dev_.homeX, dev_.homeY, 0};
+    } else if (!home && to->shipDeck() != nullptr) {
+        spot = to->shipDeck()->arrival;
     } else if (!home) {
         for (const Visit& visit : to->trade_->state().visits) {
             if (visit.kind == VisitKind::Settlement) {

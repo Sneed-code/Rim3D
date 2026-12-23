@@ -1,0 +1,78 @@
+// The imperial cruiser's inside as ground one can walk on (docs/design/imperial-ship.md "Aboard"): its seven rooms round a ring
+// of passages, all on one deck, on a map of its own. The deck plan (data/ships/<plan>.json) is written by the scripts that model
+// the rooms, so what one sees is what one walks into. A pure function of that file, so nothing of the walls is saved: the map is
+// stamped again when a game loads. The doors are real doors, and the guards, the loot and "cleared" are a site's (Sites.h).
+// Unreal draws the same plan (UImperialDeckSubsystem).
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Entity.h"
+#include "ColonySim/Grid.h"
+
+#include <string>
+#include <vector>
+
+namespace colony {
+
+class DefDatabase;
+class Map;
+class World;
+struct SitePlan;
+
+// Whose the ship's walls and furniture are in the SolidLayer: no thing of the game, so nothing damages them (no holes in the hull).
+inline constexpr Entity kShipSolids = static_cast<Entity>(0xFFFFDu);
+
+// The numbers (ShipDeckRules in data/defs/Rules). All ours.
+struct ShipDeckRules {
+    std::string plan;    // data/ships/<plan>.json; empty: there is no ship to go aboard
+    std::string name;    // what the ship is called
+    std::string kind;    // its SiteKinds def: whose guards, what is found there
+    std::string door;    // the Things def of a door leaf
+    float points = 0.0f;  // the guards' threat points
+    float glow = 0.8f;   // the light of its lamps, 0 to 1
+    static ShipDeckRules read(const DefDatabase& defs);
+};
+
+struct ShipDeckRoom {
+    std::string name;
+    std::string role;
+    CellRect rect;
+    int depth = 0;  // rooms from the hangar
+};
+
+struct ShipDeckDoor {
+    CellPos cell;
+    bool alongX = true;  // it shuts a way that runs along y
+};
+
+struct ShipDeckLoot {
+    std::string table;  // LootTables
+    CellPos cell;
+};
+
+struct ShipDeck {
+    std::string plan;
+    std::string name;
+    CellPos arrival;  // in the hangar, by the way out
+    std::vector<ShipDeckRoom> rooms;
+    std::vector<ShipDeckDoor> doors;
+    std::vector<CellPos> posts;  // where guards stand, the innermost last
+    std::vector<ShipDeckLoot> loot;
+    int openCells = 0;
+    int shapes = 0;
+};
+
+// The world tile the ship floats over, and whose map is its deck: open water next to Thalassa, where nobody can walk or settle, so
+// the tile is the ship's alone. -1 when there is no city, no water beside it or no ship. The same world always gives the same tile.
+COLONY_API int shipDeckTile(const World& world, const DefDatabase& defs);
+
+// How many metres each way the deck's map is; 0 when its plan can't be read.
+COLONY_API int shipDeckMapSize(const DefDatabase& defs);
+
+// Turns a flat map into the ship's deck. False, with the reason, when the plan can't be read or doesn't fit.
+COLONY_API bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error);
+
+// The deck as a place to explore: guards at its posts, loot in its rooms, the bridge the deepest. In map cells.
+COLONY_API SitePlan shipDeckSite(const ShipDeck& deck, const Map& map);
+
+}  // namespace colony

@@ -33,6 +33,8 @@ def sources():
                 out[k.name] = k.mesh
     for r, f in inside.ROOMS.items():
         out[f"IS_Room_{r}"] = lambda f=f: f().mesh()
+    for n, f in inside.passages.PIECES.items():                                         # what joins the rooms (deck_plan.py says where)
+        out[n] = lambda f=f: f().mesh()
     return out
 
 
