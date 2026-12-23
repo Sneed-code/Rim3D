@@ -51,6 +51,9 @@ In the yard: a parked six-wheeled carrier, lighting masts, slot drains, sandbags
 - `weather.py` ages every `VN_*` piece once, when it is made: dirt where wiping never reaches, water marks under ledges, moss on level tops
   and at the foot, chipped edges down to rust. It is kept in the vertex colours, which the surfaces multiply already: no texture, no
   material, no draw, no work while playing. Set `RIM3D_WEATHER=<folder>` to keep results between runs of the preview.
+- `weather.fewer()` then lets surfaces that cover under 5 % of a piece borrow a kin's, tinted, so a piece costs fewer draws.
+- Windows are plain glass: `pane()` numbers the rooms behind a piece's windows, so each looks different and about one in four has a soft lamp on at
+  night, none by day. Leave `lit` at 1 for venue pieces; the room decides. A light's last two numbers are colour (kelvin) and watts, in that order.
 
 ## Look
 
