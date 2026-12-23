@@ -97,8 +97,8 @@ TEST_CASE("genes: panther-kin and wolf-kin are women and men, and say which anim
     const auto defs = genesTestDefs();
     for (const auto& [lineage, animal] : {std::pair{"PantherKin", "Panther"}, std::pair{"WolfKin", "Wolf"}}) {
         const Def* gene = lineageGeneWith(*defs, *defs->find("Lineages", lineage), "visual.kin");
-        REQUIRE(gene != nullptr);
-        CHECK(gene->text("visual.kin") == animal);
+        CHECK(gene != nullptr);
+        CHECK((gene != nullptr && gene->text("visual.kin") == animal));
         for (const bool female : {true, false}) {
             PawnLooks looks;
             std::string error;
