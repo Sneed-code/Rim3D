@@ -164,17 +164,21 @@ EStarshipOutside UImperialDeckSubsystem::WhereIs(const colony::Sim& Colony) cons
 void UImperialDeckSubsystem::RememberOutside(const colony::Sim& Next)
 {
 	const colony::ShipDeck* const Deck = Next.shipDeck();
+	if (Deck && Deck->rules == colony::kStarshipDeck)
+	{
+		TakeOutside();
+	}
+}
+
+bool UImperialDeckSubsystem::TakeOutside()
+{
 	const UStarshipSubsystem* const Ship = GetWorld()->GetSubsystem<UStarshipSubsystem>();
 	FTransform Frame;
 	TArray<AActor*> Own;
-	if (!Deck || Deck->rules != colony::kStarshipDeck)
-	{
-		return;
-	}
 	bRound = false;
 	if (!Ship || !Ship->GetModelFrame(Frame, Own))
 	{
-		return;
+		return false;
 	}
 	const double Start = FPlatformTime::Seconds();
 	const USkySubsystem* const Sky = GetWorld()->GetSubsystem<USkySubsystem>();
@@ -187,7 +191,7 @@ void UImperialDeckSubsystem::RememberOutside(const colony::Sim& Next)
 	AActor* const Holder = GetWorld()->SpawnActor<AActor>();
 	if (!Holder)
 	{
-		return;
+		return false;
 	}
 	USceneCaptureComponentCube* const Capture = NewObject<USceneCaptureComponentCube>(Holder);
 	Capture->bCaptureEveryFrame = false;
@@ -203,6 +207,7 @@ void UImperialDeckSubsystem::RememberOutside(const colony::Sim& Next)
 	RoundLux = Sky ? Sky->GetState().GroundLux : 0.0f;
 	bRound = true;
 	UE_LOG(LogImperialDeck, Display, TEXT("The view from the starship's bridge: %d pixels a side, %.1f ms"), Side, (FPlatformTime::Seconds() - Start) * 1000.0);
+	return true;
 }
 
 void UImperialDeckSubsystem::ClearOutside()

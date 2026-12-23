@@ -13,6 +13,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
@@ -22,6 +23,7 @@
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/StarPorts.h"
 #include "ColonySim/Starship.h"
 #include "ColonySim/Construction.h"
@@ -310,6 +312,71 @@ TEST_CASE("Starship: flown by hand, it burns fuel, shoots raiders and only lands
     float yaw = 0.0f;
     CHECK(yard.sim->findRoomToLand(62.0f, 36.0f, 70.0f, 28.0f, x, y, yaw));
     CHECK(yard.sim->roomToLand(x, y, yaw, 70.0f, 28.0f));
+}
+
+TEST_CASE("Starship: nobody walks through its landing legs, and they go up with it") {
+    HullYard yard;
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.state().fuel = 3000.0f;
+    yard.sim->step();
+    HULL_REQUIRE(yard.ship() != nullptr);
+    const float body = kPawnRadius * kSolidBodyShare;
+    // The six struts, metres ahead of the ship's middle and to either side.
+    constexpr float kLegs[][2] = {{22.4f, 4.15f}, {0.4f, 6.15f}, {-19.4f, 5.15f}};
+    const auto standing = [&](const Sim& at) {
+        const float c = std::cos(yard.ship()->yaw);
+        const float s = std::sin(yard.ship()->yaw);
+        int n = 0;
+        for (const auto& leg : kLegs) {
+            for (const float side : {-1.0f, 1.0f}) {
+                const float x = yard.ship()->x + leg[0] * c - side * leg[1] * s;
+                const float y = yard.ship()->y + leg[0] * s + side * leg[1] * c;
+                n += at.map().solids().hits(x, y, body, 0) ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    CHECK(standing(*yard.sim) == 6);
+    // Between the legs, under the belly, one walks.
+    CHECK_FALSE(yard.sim->map().solids().hits(yard.ship()->x, yard.ship()->y, body, 0));
+    CHECK(yard.sim->roomToLand(yard.ship()->x, yard.ship()->y, yard.ship()->yaw, 70.0f, 28.0f));
+    // Someone sent straight at a leg walks round it.
+    const float legX = yard.ship()->x + kLegs[1][0];
+    const float legY = yard.ship()->y + kLegs[1][1];
+    const Entity walker = yard.person(CellPos{static_cast<int>(legX) - 6, static_cast<int>(legY), 0});
+    const CellPos goal{static_cast<int>(legX) + 6, static_cast<int>(legY), 0};
+    yard.sim->submit(DraftCommand{walker, true});
+    yard.sim->submit(MoveOrderCommand{walker, goal});
+    bool through = false;
+    bool there = false;
+    for (int i = 0; i < 900 && !there; ++i) {
+        yard.sim->step();
+        const Position& at = yard.sim->things().registry().get<Position>(walker);
+        through = through || yard.sim->map().solids().hits(at.x, at.y, body * 0.9f, 0);
+        there = at.x > legX + 3.0f;
+    }
+    CHECK(there);
+    CHECK_FALSE(through);
+    // Loaded again, they stand there again, and the game goes on the same.
+    {
+        SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+        HULL_REQUIRE(loaded.sim != nullptr);
+        yard.sim->stepMany(5);
+        loaded.sim->stepMany(5);
+        CHECK(standing(*loaded.sim) == 6);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    }
+    // In the air they are gone.
+    const Entity pilot = yard.person(CellPos{31, 56, 0});
+    yard.sim->submit(ControlPawnCommand{pilot});
+    yard.sim->step();
+    HULL_REQUIRE(yard.mount(pilot).empty());
+    for (int i = 0; i < 1500 && yard.ship()->phase != AircraftPhase::Flying; ++i) {
+        yard.sim->step();
+    }
+    CHECK(yard.ship()->phase == AircraftPhase::Flying);
+    CHECK(standing(*yard.sim) == 0);
 }
 
 TEST_CASE("Starship: shot to rags it limps down, and is mended before it flies again") {

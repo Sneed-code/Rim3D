@@ -13,7 +13,7 @@ windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imp
 close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
 
 Third round (12-23): faction towns (`sodt7p` 3985d3c18) and the Concord shuttle (`gv5x58` 8784a309). The shuttle is built on the
-starship, so the starship came in with it, now in its final state (`epkn8q` 4003ed9f). `check_sources.py` now also
+starship, so the starship came in with it, now in its final state (`epkn8q` 26a5d8cb). `check_sources.py` now also
 fails when a section of the starship can't be built.
 
 Fourth round (12-23): the stadium and the garrison (`380k98` f2b780f58; one more look pass follows). The city district's file list was made again

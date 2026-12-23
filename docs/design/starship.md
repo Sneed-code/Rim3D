@@ -75,7 +75,9 @@ Nothing hurts whoever sits at the controls: the hull is round them.
 
 - `UStarshipSubsystem` reads `data/ships/starship.json` (written by `tools/starship/export_models.py --join`): which model stands where,
   and which section it belongs to. While it is built only the finished sections stand, on the keel and frames; the frames go when the plating is on.
-- The guns turn as the sim says, the engines burn by how it flies, the legs fold. From far off one light model stands for the whole ship.
+- The guns turn as the sim says, the engines burn by how it flies, the legs fold. On the ground the six
+  legs are solid (foot and strut, `data/defs/Solids/Starship.json`, written by `make_defs.py`; `AircraftSystem::robotSolids`): people walk
+  under the belly but round the legs. The legs of a ship still in its dock, before the last section, are not solid. From far off one light model stands for the whole ship.
 - Piloting: the camera stands well behind it, the crosshair's point in the world is what the guns aim at, holding U goes to orbit.
 - The Ship window shows the sections and what is missing, the tanks, the hull, the reactor's warm-up, and the buttons.
 - Bent bridge panes are real glass (`ImperialArtGlassMaster`), marks are thin masked faces (`ImperialArtMarkMaster`). How fine the sheets are: `tools/starship/README.md`.
@@ -107,5 +109,5 @@ medbay), steps up to the bridge with the ship's mind in its cage.
 ## Not done
 
 - Nothing of the Unreal side has been compiled or seen in the game.
-- Its landing legs aren't solid. Nobody blows holes in the hull or fights inside it.
+- Nobody blows holes in the hull or fights inside it.
 - How the story reaches it (who comes, what is said) is the story's.
