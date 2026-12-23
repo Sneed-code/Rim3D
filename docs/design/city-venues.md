@@ -27,17 +27,30 @@ Code: `ColonySim/CityVenues.h`, `Private/CityVenue*.cpp`. Tests: `Tests/CityVenu
 
 ## Harbour Bowl (`Stadium`, 132 x 128 m)
 
-A fighting pit, not a ball ground. Forty bays round an oblong sand pit: two straight sides of five, two round ends of fifteen. Ground
-arcade with stalls and betting windows, an open gallery above, leaning ribs that carry patched sails in washed-out colours (one in four is down to ropes and
-rags), a four-sided screen hung over the ring. Four gates; the main one is ten metres wide and has turnstiles with two lanes open.
-In front a forecourt: curved rows of food stalls, ticket booths with queues, palms with bulbs between them, the champion's statue to one side.
-Tonight's bout stands in the ring. Spectators are the game's own bodies, cut down to about 700 triangles (`venue_crowd.py`).
+A fighting pit, not a ball ground, read as a colosseum that spacers keep standing. Forty bays round an oblong sand pit: two straight sides
+of five, two round ends of fifteen. The outer wall (`venue_arches.py`) is two arches a bay on three storeys: ground arcade with stalls and
+betting windows, open gallery, an upper storey, each with half columns of its own order, and a closed attic with small square windows,
+bronze discs and brackets on top. From bay 4 to bay 13 the upper storeys have fallen (`kFallFirst`, `kFallLast`) and end in ragged broken edges. The
+rim sci-fi part is what holds it up: a leaning steel and enamel pylon every fourth bay, lattice spars for the patched sails, a glowing
+board over the main gate, screens over the ring. On the sand: grated hatches, cover to fight behind, the governor's box over the back gate.
+Four gates; the main one is ten metres wide and has turnstiles with two lanes open. In front a forecourt: curved rows of food stalls,
+ticket booths with queues, palms with bulbs between them, the champion's statue to one side.
+Tonight's bout stands in the ring. Spectators are the game's own bodies, cut down to about 2,200 triangles close by and far fewer from the other stand (`venue_crowd.py`).
 
 ## Harbour garrison (`Garrison`, 58 x 58 m)
 
 A walled yard: four-metre wall panels between corner towers, a gatehouse with sliding leaves, barracks in three set-back storeys with cut
 corners under a sensor mast across the back, the armoury's open counter hall on the left, three vehicle bays on the right, a drill square with the
 orbit star in its floor. Smaller than `CT_Garrison` in `city-buildings.md` (60 x 40 with rooms inside): the barracks here are a shell.
+In the yard: a parked six-wheeled carrier, lighting masts, slot drains, sandbags, a generator, a fitter's cart; duct work on the low roofs.
+
+## Detail and weather by rule
+
+- `venue_shapes.plates()` makes every plated wall. Beside plain plates it now and then leaves a hatch, vent slots, a riveted patch, a pressed
+  groove, a stencilled number, or a plate taken off with the wiring open behind it. `conduits`, `downpipe` and `camera` dress a wall in one line.
+- `weather.py` ages every `VN_*` piece once, when it is made: dirt where wiping never reaches, water marks under ledges, moss on level tops
+  and at the foot, chipped edges down to rust. It is kept in the vertex colours, which the surfaces multiply already: no texture, no
+  material, no draw, no work while playing. Set `RIM3D_WEATHER=<folder>` to keep results between runs of the preview.
 
 ## Look
 

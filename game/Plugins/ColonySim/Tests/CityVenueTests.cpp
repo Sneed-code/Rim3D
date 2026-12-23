@@ -178,6 +178,34 @@ TEST_CASE("the harbour's stadium and garrison keep off the square, the raised ro
     }
 }
 
+TEST_CASE("the slave market and the venues keep off each other's ground") {
+    const VenueScene& s = harbourside();
+    VENUE_NEED(s.ok && s.out.slaveMarket.built)
+    const Lot& l = s.out.slaveMarket.lot;
+    const double a = l.yaw * 3.14159265358979 / 180.0;
+    int shared = 0;
+    for (const Venue& v : s.in.venues) {
+        for (double x = 0.0; x <= l.w; x += 1.0) {
+            for (double y = 0.0; y <= l.d; y += 1.0) {
+                shared += onVenue(v, l.x + x * std::cos(a) - y * std::sin(a), l.y + x * std::sin(a) + y * std::cos(a), -0.05) ? 1 : 0;
+            }
+        }
+    }
+    CHECK(shared == 0);
+}
+
+TEST_CASE("the stadium's outer wall stands three storeys high but for one fallen side, and steel holds up what is left") {
+    const VenueScene& s = harbourside();
+    VENUE_NEED(s.ok)
+    const std::size_t upper = venuePieces(s.out, "VN_ST_Upper");
+    CHECK(upper > 20);
+    CHECK(venuePieces(s.out, "VN_ST_Low") > 4);
+    CHECK(venuePieces(s.out, "VN_ST_Fall") == 2);  // one broken end each way
+    CHECK(venuePieces(s.out, "VN_ST_Attic") <= upper);
+    CHECK(venuePieces(s.out, "VN_ST_Pylon") >= 4);
+    CHECK(venuePieces(s.out, "VN_ST_Hoarding") == 1);
+}
+
 TEST_CASE("one can walk from the square into the stadium's pit, and through the garrison's gate into its yard") {
     auto defs = std::make_shared<colony::DefDatabase>();
     std::vector<std::string> errors;
@@ -205,6 +233,8 @@ TEST_CASE("one can walk from the square into the stadium's pit, and through the 
     CHECK(open(*bowl, -60.0, 19.0));  // round the outside
     CHECK(open(*fort, 0.0, -26.0));   // under the gatehouse
     CHECK(open(*fort, 3.0, -14.0));   // the drill square
+    CHECK(open(*fort, 13.0, -9.5));   // past the parked carrier to the vehicle bays
+    CHECK(open(*fort, 14.0, 10.0));   // the barracks' side door, behind the lighting mast
     CHECK(open(*fort, -18.0, -6.0));  // in the armoury, before the racks
     CHECK(open(*bowl, 0.0, 50.0));                       // out through the back gate
     CHECK_FALSE(map.walkable(cell(*bowl, 10.0, 47.0)));  // the back stand is solid

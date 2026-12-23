@@ -202,7 +202,12 @@ Lessons from the stadium and garrison (branch 380k98):
 - The measured solid closes every arch. Pieces one walks through get hand-made hulls, and a test walks through them.
 - A big place must clear its own approach: a pole or a parked car always lands right before the gate.
 - Try a scan on a big pale wall before settling: one "plaster" read as green camouflage at 30 m.
-- Seated crowds: 12 different figures of 700 triangles, blocks filled 45 to 85 %, nobody above the tunnel mouth.
+- Seated crowds: 12 different figures, blocks filled 45 to 85 %, nobody above the tunnel mouth. Thin the dressed body out to 2,200 triangles
+  with a colour per material; melting it into one skin first (voxels) looks like wax from ten metres.
+- Weather for nothing: `weather.py` bakes dirt, water marks, moss and chips into vertex colours when a piece is made.
+- Old plus spacer: keep the old shape whole (arches, orders, attic), break one side, and let clean steel hold up the break. The contrast reads at once.
+- Put variety in the one function every wall uses (`plates()`: patch, number, open panel); forty pieces gain from one edit.
+- A white wall under strong lamps loses all its detail: about 1,300 per lamp is enough at blue hour, not 2,500 to 4,000.
 
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).

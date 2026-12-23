@@ -135,6 +135,16 @@ def plates(m, r, fr, x0, x1, z0, z1, mats, biggest=1.5, gap=.014, deep=(.02, .06
     x0, x1, z0, z1 = x0 + gap / 2, x1 - gap / 2, z0 + gap / 2, z1 - gap / 2
     t = r.uniform(*deep)
     mat = r.choices([a for a, _ in mats], [b for _, b in mats])[0]
+    if .3 < min(w, h) and w * h < 1.1 and r.random() < .055:  # the plate is off for repair: its frame, the wiring and a box behind it
+        for q in (rect(x0, x1, z0, z0 + .03), rect(x0, x1, z1 - .03, z1), rect(x0, x0 + .03, z0, z1), rect(x1 - .03, x1, z0, z1)):
+            slab(m, fr, q, .03, "VN_STEEL", .004)
+        n = max(3, int(w / .085))
+        for i in range(n):
+            x, bend = x0 + .05 + (w - .1) * (i + .5) / n, r.uniform(-.05, .05)
+            m.tube([at(fr, x, z0 + .02, .012), at(fr, x + bend, z0 + h * .4, .028), at(fr, x - bend * .5, z0 + h * .7, .016), at(fr, x, z1 - .02, .012)], r.choice((.008, .011, .016)), r.choice(("IRON", "VN_STEEL", "VN_DARKM")), 5)
+        a, b = x0 + w * r.uniform(.2, .5), z0 + h * r.uniform(.2, .5)
+        slab(m, fr, rect(a, a + w * .3, b, b + h * .22), .05, "VN_STEEL", .01)
+        return
     cut = min(w, h) * .22 if r.random() < .3 and min(w, h) > .3 else 0
     slab(m, fr, rect(x0, x1, z0, z1, cut, r.choice(("a", "b", "c", "d", "ac", "bd", "cd"))), t, mat, .012)
     if min(w, h) > .42 and r.random() < rivets * 2 and not cut:
@@ -148,6 +158,18 @@ def plates(m, r, fr, x0, x1, z0, z1, mats, biggest=1.5, gap=.014, deep=(.02, .06
         for i in range(5):
             z = z0 + h * (.3 + .09 * i)
             slab(m, fr, rect(x0 + w * .25, x1 - w * .25, z, z + h * .045), .012, "DARK", .003, t)
+    elif min(w, h) > .3 and k < .60:  # a patch riveted over an old hole
+        a, b = x0 + w * r.uniform(.1, .4), z0 + h * r.uniform(.1, .4)
+        c, e = a + w * r.uniform(.3, .45), b + h * r.uniform(.25, .45)
+        slab(m, fr, rect(a, c, b, e, .03), .009, r.choice((mat, "VN_STEEL", "VN_GREY")), .004, t)
+        studs(m, fr, a, c, b, e, t + .009, .14, .025, r=.007)
+    elif min(w, h) > .4 and k < .68:  # a pressed groove round the middle
+        for q in (rect(x0 + w * .15, x1 - w * .15, z0 + h * .15, z0 + h * .15 + .012), rect(x0 + w * .15, x1 - w * .15, z1 - h * .15, z1 - h * .15 + .012),
+                  rect(x0 + w * .15, x0 + w * .15 + .012, z0 + h * .15, z1 - h * .15), rect(x1 - w * .15, x1 - w * .15 + .012, z0 + h * .15, z1 - h * .15)):
+            slab(m, fr, q, .004, "DARK", .001, t)
+    elif w > .5 and h > .4 and k < .75:  # the yard's own numbering
+        text = r.choice(("C4", "07", "B2", "H9", "31", "K5"))
+        tube_text(m, fr, text, x0 + w * .16, z0 + h * .62, min(.2, h * .2), "DARK", .009, t + .002, n=3)
 
 
 def block(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
@@ -213,6 +235,7 @@ TUBES = {"H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]], "A": [[(0,
          "G": [[(4, 5), (3, 6), (1.1, 6), (0, 4.9), (0, 1.1), (1.1, 0), (3, 0), (4, 1.1), (4, 2.8), (2.4, 2.8)]], "C": [[(4, 5), (3, 6), (1.1, 6), (0, 4.9), (0, 1.1), (1.1, 0), (3, 0), (4, 1)]],
          "0": [[(1.1, 0), (0, 1.1), (0, 4.9), (1.1, 6), (2.9, 6), (4, 4.9), (4, 1.1), (2.9, 0), (1.1, 0)]], "1": [[(1, 4.8), (2, 6), (2, 0)], [(1, 0), (3, 0)]],
          "2": [[(0, 5), (1, 6), (3, 6), (4, 5), (4, 4), (0, 0), (4, 0)]], "3": [[(0, 5.2), (1, 6), (3, 6), (4, 5), (4, 3.9), (3, 3), (1.4, 3)], [(3, 3), (4, 2.1), (4, 1), (3, 0), (1, 0), (0, .8)]],
+         "5": [[(4, 6), (.4, 6), (0, 3.3), (1, 3.8), (3, 3.8), (4, 2.9), (4, 1), (3, 0), (1, 0), (0, .8)]], "9": [[(4, 3.9), (3, 2.9), (1, 2.9), (0, 3.9), (0, 5), (1, 6), (3, 6), (4, 5), (4, 3), (2.6, 0)]],
          "4": [[(3, 0), (3, 6), (0, 1.8), (4, 1.8)]], "7": [[(0, 6), (4, 6), (1.4, 0)]], ":": [[(2, 1.4), (2, 1.9)], [(2, 4.1), (2, 4.6)]], "-": [[(.8, 3), (3.2, 3)]]}
 
 
@@ -350,3 +373,41 @@ def crate(m, r, x, y, z, w, d, h, mat="VN_GREY"):
         slab(m, fr, rect(-ww / 2 + .1, ww / 2 - .1, z + h * .72, z + h * .75), .008, "DARK", .002)
         for k in (-1, 1):
             slab(m, fr, rect(k * ww * .14 - .035, k * ww * .14 + .035, z + h * .66, z + h * .82, .012), .035, "VN_STEEL", .008)
+
+
+def downpipe(m, fr, x, z0, z1, d=.0, mat="VN_STEEL"):
+    """Rain pipe: hopper head under the ledge, clamps, a joint, a shoe that kicks out at the foot."""
+    q = d + .1
+    slab(m, fr, [(x - .06, z1 - .3), (x + .06, z1 - .3), (x + .13, z1 - .12), (x + .13, z1), (x - .13, z1), (x - .13, z1 - .12)], .2, mat, .015, d)
+    m.tube([at(fr, x, z1 - .28, q), at(fr, x, z0 + .2, q), at(fr, x, z0 + .08, q + .06), at(fr, x, z0 + .03, q + .17)], .045, mat, 8)
+    n = max(2, int((z1 - z0) / 1.3))
+    for i in range(n):
+        z = z0 + .35 + (z1 - z0 - .8) * i / (n - 1)
+        slab(m, fr, rect(x - .085, x + .085, z - .02, z + .02), .16, "IRON", .005, d)
+
+
+def conduits(m, r, fr, x0, x1, z, d=.0, n=3, drop=None):
+    """A tray of thin pipes along a wall with brackets, a junction box, and one that drops to a lower height."""
+    for i in range(n):
+        q = (.012, .018, .024)[i % 3]
+        m.tube([at(fr, x0, z + .06 * i, d + .05), at(fr, x1, z + .06 * i, d + .05)], q, ("IRON", "VN_STEEL")[i % 2], 6)
+    k = max(1, int((x1 - x0) / .9))
+    for i in range(k):
+        x = x0 + (x1 - x0) * (i + .5) / k
+        slab(m, fr, rect(x - .015, x + .015, z - .05, z + .06 * n), .075, "VN_STEEL", .004, d)
+    x = x0 + (x1 - x0) * r.uniform(.25, .75)
+    slab(m, fr, rect(x - .12, x + .12, z - .16, z + .12, .02), .11, "VN_GREY", .012, d)
+    studs(m, fr, x - .12, x + .12, z - .16, z + .12, d + .11, .2, .025, r=.008)
+    if drop is not None:
+        m.tube([at(fr, x, z - .15, d + .05), at(fr, x, drop, d + .05)], .016, "IRON", 6)
+        slab(m, fr, rect(x - .07, x + .07, drop - .18, drop), .09, "VN_STEEL", .01, d)
+
+
+def camera(m, fr, x, z, d=.0, s=1):
+    """Watch camera on an arm, looking down along the wall."""
+    slab(m, fr, rect(x - .06, x + .06, z - .08, z + .08), .03, "VN_STEEL", .006, d)
+    m.tube([at(fr, x, z, d + .02), at(fr, x, z + .04, d + .26), at(fr, x, z - .05, d + .3)], .016, "VN_STEEL", 6)
+    a = (x + s * .22, z - .2, d + .5)
+    m.tube([at(fr, x - s * .05, z - .06, d + .24), at(fr, *a)], .058, "VN_GREY", 8)
+    m.tube([at(fr, x - s * .07, z - .015, d + .23), at(fr, a[0] + s * .04, a[1] + .045, a[2] + .04)], .045, "VN_WHITE", 6)
+    m.tube([at(fr, *a), at(fr, a[0] + s * .02, a[1] - .012, a[2] + .02)], .034, "VN_NEONBLUE", 8)

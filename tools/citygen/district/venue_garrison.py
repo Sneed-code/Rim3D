@@ -6,8 +6,8 @@ import math
 import random
 
 from kit import Mesh
-from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, cloth_panel, crate, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pane, pipe_run, plates, prism, rect, right,
-                          slab, star, stud, studs, sweep, turn_about)
+from venue_shapes import (TAU, X, Y, Z, at, between, block, bulkhead_lamp, camera, cloth_panel, conduits, crate, downpipe, flat, front, hull, inset, lathe, left, lit_door, oblong_hull, pane, pipe_run, plates, prism, rect, right,
+                          slab, star, stud, studs, sweep, tube_text, turn_about)
 
 SKIN = [("VN_WHITE", 6), ("VN_GREY", 2)]
 LOW = [("VN_GREY", 4), ("VN_DARKM", 1), ("VN_WHITE", 1)]
@@ -51,6 +51,13 @@ def tall_window(m, fr, x, z0, z1, w=.42, d=0.0):
         z = z0 + (z1 - z0) * q
         slab(m, fr, rect(x - h, x + h, z - .015, z + .015), .03, "VN_STEEL", .006, d + .056)
     slab(m, fr, rect(x - h - .2, x + h + .2, z0 - .24, z0 - .14), .2, "VN_WHITE", .025, d)
+    slab(m, fr, rect(x - h - .17, x + h + .17, z1 + .13, z1 + .18), .24, "VN_GREY", .015, d)      # rain hood
+    slab(m, fr, rect(x - h - .1, x + h + .1, z1 + .085, z1 + .11), .15, "VN_STEEL", .006, d)       # the armoured blind's roller
+    for s in (-1, 1):
+        slab(m, fr, rect(x + s * (h + .07) - .014, x + s * (h + .07) + .014, z0 - .02, z1 + .09), .15, "VN_STEEL", .004, d)
+        slab(m, fr, [(x + s * h - .03, z0 - .36), (x + s * h + .03, z0 - .36), (x + s * h + .03, z0 - .22), (x + s * h - .03, z0 - .22)], .13, "VN_GREY", .01, d)
+        for q in (.12, .5, .88):
+            stud(m, fr, x + s * (h + .135), z0 + (z1 - z0) * q, d + .05, .014)
 
 
 def rib_strip(m, fr, x, z0, z1, w=.17, d=.0, deep=.22):
@@ -90,7 +97,21 @@ def wall(fin):
     for i in range(3):  # sensor studs on the cap
         x = -1.4 + 1.4 * i
         lathe(m, x, 0, 4.6, [(.06, 0), (.06, .04), (.03, .06), (.03, .2), (.05, .22), (.05, .27), (.0, .29)], "VN_STEEL", 8)
-    pipe_run(m, r, ((0, t, 0), (-1, 0, 0), Z), -w, w, 1.0, .16, .04)
+    bk = ((0, t, 0), (-1, 0, 0), Z)
+    pipe_run(m, r, bk, -w, w, 1.0, .16, .04)
+    conduits(m, r, bk, -w, w, 3.3, .1, 3, 1.7)
+    for x in (-w + .02, w - .02) if fin else (-w + .02,):  # sensor wires on leaning posts along the cap
+        m.tube([(x, -.1, 4.6), (x, -.16, 4.95), (x, -.4, 5.3)], .022, "VN_STEEL", 6)
+    for z, y in ((4.8, -.13), (4.95, -.16), (5.12, -.28), (5.28, -.385)):
+        m.tube([(-w, y, z), (0, y, z - .02), (w, y, z)], .006, "IRON", 4)
+    if fin:
+        camera(m, front(-t), 1.5, 3.75, .1, -1)
+        for i in range(9):  # rungs to the cap, inside
+            z = .7 + .42 * i
+            m.tube([at(bk, -.95, z, .06), at(bk, -.95, z, .22), at(bk, -.55, z, .22), at(bk, -.55, z, .06)], .014, "VN_STEEL", 5)
+    else:
+        downpipe(m, front(-t), -1.35, .5, 3.92, .1)
+        bulkhead_lamp(m, bk, .9, 2.4, .1, s=1.2)
     oblong_hull(m, -w, w, -t - .26, t + .26, 0, 4.6)
     return m
 
@@ -271,6 +292,28 @@ def gatehouse():
     for s in (-1, 1):
         block(m, s * 1.1 - .12, s * 1.1 + .12, y0 - .76, y0 + .6, 8.3, 8.55, "VN_STEEL", .03)
         lathe_front(m, (s * 1.75, y0 - .5, 7.9), [(.16, -.3), (.18, 0), (.18, .06), (.15, .06), (.0, .03)], "VN_FLOOD")
+    # What keeps it running: cameras, rain pipes, wiring in the lane, a call box, the unit's number, the leaf's rail in the ground
+    fr = front(y0)
+    for s in (-1, 1):
+        camera(m, fr, s * 2.95, 5.0, .1, s)
+        downpipe(m, fr, s * 6.75, .8, 7.3, .1)
+        conduits(m, r, right(-lane) if s < 0 else left(lane), *sorted((-s * y0, -s * y1)), 4.35, .06, 3, 1.6 if s < 0 else None)
+        conduits(m, r, ((0, y1, 0), (-1, 0, 0), Z), *sorted((s * (lane + .1), s * w)), 3.75, .1, 3, 2.0)
+        bulkhead_lamp(m, fr, s * 6.05, 2.75, .12, s=1.5)
+        for k in range(3):  # tie bolts down the sides of the lane
+            for z in (.6, 1.6, 2.6, 3.6, 4.6):
+                stud(m, right(-lane) if s < 0 else left(lane), -s * (.4 + 1.8 * k), z, .15, .03)
+    slab(m, fr, rect(3.35, 3.8, 1.15, 1.75, .04), .16, "VN_GREY", .02, .05)
+    pane(m, fr, 3.42, 3.73, 1.45, 1.68, .212, "VN_NEONBLUE")
+    for i in range(6):
+        slab(m, fr, rect(3.43 + .1 * (i % 3), 3.5 + .1 * (i % 3), 1.22 + .1 * (i // 3), 1.29 + .1 * (i // 3)), .012, "VN_STEEL", .004, .21)
+    slab(m, fr, rect(-4.5, -3.35, 1.35, 1.8, .05), .05, "VN_NAVY", .012, .09, edge="VN_GOLD")
+    tube_text(m, fr, "C-14", -4.36, 1.45, .25, "VN_GOLD", .014, .155, n=4)
+    for y in (.95, 1.25):
+        block(m, -lane, lane, y - .03, y + .03, 0, .025, "VN_STEEL", .006)
+    for i in range(24):  # the grating across the lane
+        x = -lane + 2 * lane * (i + .5) / 24
+        block(m, x - .02, x + .02, -.35, .02, .0, .022, "IRON", .004)
     # Scanner arch at the walkers' side and a boom for wheels
     for s in (-1, 1):
         block(m, s * 2.28 - .1, s * 2.28 + .1, .15, .55, 0, 2.7, "VN_WHITE", .03)
@@ -359,6 +402,17 @@ def bay(level, kind="Bay"):
             plates(m, r, fr, x - .42, x + .42, z1 + .18, h - .5, SKIN, 1.0, deep=(.03, .06))
         if low:
             bulkhead_lamp(m, fr, 0, 2.3, .09)
+    if kind == "Door":
+        camera(m, fr, -1.95 + .25, h - .75, .06, 1)
+        slab(m, fr, rect(1.22, 1.4, 1.15, 1.45, .02), .06, "VN_STEEL", .01, .08)
+        slab(m, fr, rect(1.25, 1.37, 1.33, 1.42), .006, "VN_NEONBLUE", .002, .14)
+        tube_text(m, fr, "H2", -1.62, h - 1.02, .22, "VN_GOLD", .013, .1, n=4)
+    else:
+        downpipe(m, fr, 1.62, foot if low else 0, h - .44, .05)
+    conduits(m, r, fr, -w, w, h - .66, .06, 3, 1.5 if low else None)
+    for i in range(9):  # brackets under the ledge
+        x = -w + 2 * w * (i + .5) / 9
+        slab(m, fr, [(x - .04, h - .62), (x + .04, h - .62), (x + .04, h - .44), (x - .04, h - .44)], .1, "VN_WHITE", .012, .0)
     for s in (-1, 1):
         k0 = len(m.v)
         rib_strip(m, fr, s * w, foot, h - .42, .19, 0, .26)
@@ -466,6 +520,24 @@ def command():
             plates(m, r, front(0), *sorted((s * 7.02, s * 7.98)), top - 4.3 if top < 5 else 4.95, top - .5, SKIN, 1.4, deep=(.03, .07))
             cornice(m, *sorted((s * 7.0, s * 8.0)), -.02, top - .45, .35)
             block(m, *sorted((s * 7.0, s * 8.0)), -.1, .25, top, top + .5, "VN_WHITE", .03)
+    for s in (-1, 1):
+        fr = front(-1.4)
+        camera(m, fr, s * 2.45, 4.9, .08, s)
+        bulkhead_lamp(m, fr, s * 2.1, 1.0, .25, s=1.1)
+        downpipe(m, fr, s * 4.88, .5, 6.75, .06)
+        downpipe(m, front(.2), s * 3.78, 7.75, 11.55, .04)
+        conduits(m, r, fr, *sorted((s * 3.05, s * 5.1)), 1.62, .08, 3, .9)
+        for z in (4.2, 5.4, 6.4):
+            stud(m, fr, s * 2.75, z, .56, .05)
+        for i in range(9):  # brackets under the great ledges
+            block(m, s * (.4 + .55 * i) - .05, s * (.4 + .55 * i) + .05, -1.62, -1.4, 6.72, 6.9, "VN_WHITE", .015)
+            block(m, s * (.3 + .46 * i) - .04, s * (.3 + .46 * i) + .04, .02, .2, 11.52, 11.7, "VN_WHITE", .012)
+        for z0, z1, x, y in ((7.7, 12.4, 5.48, 7.0), (12.5, 16.3, 3.68, 6.0)):  # rungs up the flanks
+            n = int((z1 - z0) / .33)
+            for q in (-.2, .2):
+                m.tube([(s * x + s * .12, y + q, z0), (s * x + s * .12, y + q, z1 + .7)], .02, "VN_STEEL", 5)
+            for i in range(n):
+                m.tube([(s * x + s * .12, y - .2, z0 + .2 + .33 * i), (s * x + s * .12, y + .2, z0 + .2 + .33 * i)], .013, "VN_STEEL", 4)
     # flank floors behind the barracks' set-backs and the stair to the roof
     for s in (-1, 1):
         for z, y in ((7.72, .2), (12.52, 1.9)):
@@ -525,6 +597,15 @@ def wing_shell(m, r, w, deep=9.0, H=4.6):
     block(m, -w, w, -.1, .5, H - .75, H, "VN_DARKM", .02)
     plates(m, r, front(-.1), -w + .32, w - .32, H - .7, H - .05, SKIN, 1.6, deep=(.04, .08))
     cornice(m, -w, w, -.12, H, .6, 1.1)
+    conduits(m, r, front(-.1), -w + .3, w - .3, H - .92, -.02, 3)
+    for y in (3.4, 3.62):  # ducts and cable trays under the roof
+        m.tube([(-w, y, H - .42), (w, y, H - .42)], .09 if y < 3.5 else .04, "VN_STEEL", 9)
+    k = max(2, int(w * 1.5))
+    for i in range(k):
+        x = -w + 2 * w * (i + .5) / k
+        block(m, x - .02, x + .02, 3.28, 3.68, H - .54, H - .01, "IRON", .004)
+        block(m, x - .16, x + .16, 1.05, 1.35, H - .24, H - .02, "VN_STEEL", .02)
+        lathe(m, x, 1.2, H - .3, [(.0, 0), (.12, .0), (.1, .07), (.0, .07)], "PANELGLASS", 10)
     for y in (2.0, 5.0):
         block(m, -w, w, y - .12, y + .12, H - .3, H, "VN_GREY", .02)
         m.box(-w + .4, w - .4, y + .3, y + .42, H - .1, H - .06, "PANELGLASS")
@@ -543,6 +624,9 @@ def wing_end():
         rib_strip(m, fr, x, .4, H - .05, .16, 0, .2)
     cornice(m, -w - .1, w + .1, -.04, H, .3, 1.1)
     bulkhead_lamp(m, fr, 0, 2.7, .09, s=1.4)
+    conduits(m, r, fr, -w, w, 3.7, .08, 3, 1.6)
+    downpipe(m, fr, -4.2, .5, H - .1, .08)
+    camera(m, fr, 4.1, 3.9, .08, -1)
     oblong_hull(m, -w, w, -.2, .2, 0, H)
     return m
 
@@ -839,7 +923,196 @@ def roof_gear():
     return m
 
 
-PIECES = {"VN_GA_Wall": lambda: wall(0), "VN_GA_WallFin": lambda: wall(1), "VN_GA_Tower": tower, "VN_GA_Gun": gun, "VN_GA_Dish": dish, "VN_GA_Gatehouse": gatehouse, "VN_GA_GateLeaf": gate_leaf,
+def carrier_piece():
+    """The carrier parked in the yard, with what its crew hangs on it."""
+    r = random.Random(12)
+    m = Mesh()
+    carrier(m, r, 0, 0)
+    for s in (-1, 1):
+        m.tube([(s * .95, 2.3, 1.95), (s * .97, 2.35, 2.8), (s * 1.05, 2.5, 3.9)], [.022, .014, .006], "VN_STEEL", 6)
+        m.tube([(s * 1.38, -.9, 1.72), (s * 1.42, .4, 1.62), (s * 1.38, 1.7, 1.72)], .022, "ROPE", 7)
+        for i in range(2):
+            block(m, *sorted((s * 1.36, s * 1.56)), 1.75 + .42 * i, 2.1 + .42 * i, 1.12, 1.6, "VN_NAVY" if i else "VN_GREY", .03)
+        block(m, *sorted((s * 1.28, s * 1.7)), -2.75, 2.7, 1.13, 1.16, "VN_DARKM", .01)
+    for x, mat in ((-.7, "VN_CRIMSON"), (0, "WICKER"), (.62, "VN_NAVY")):  # rolled packs on the stern deck
+        k0 = len(m.v)
+        lathe(m, 0, 0, 0, [(.0, 0), (.13, .02), (.16, .06), (.16, .48), (.13, .52), (.0, .54)], mat, 12)
+        between(m, k0, lambda a, b, c, x=x: (x + c - .27, 2.35 + a, 2.1 + b))
+    block(m, -.95, .95, 2.1, 2.65, 1.93, 1.97, "VN_STEEL", .01)
+    lathe(m, .28, .75, 2.54, [(.24, 0), (.24, .06), (.2, .09), (.0, .1)], "VN_GREY", 16)
+    tube_text(m, right(1.28), "C-14", 1.35, 1.4, .24, "DARK", .012, .075, n=3)
+    oblong_hull(m, -1.7, 1.7, -2.9, 2.8, 0, 2.55)
+    return m
+
+
+def drain():
+    """Four metres of slot drain let into the yard, its grating between two steel lips."""
+    m = Mesh()
+    for s in (-1, 1):
+        block(m, s * .16 - .03, s * .16 + .03, -2, 2, 0, .022, "VN_STEEL", .005)
+    m.face([(-.14, -2, .004), (.14, -2, .004), (.14, 2, .004), (-.14, 2, .004)], "DARK")
+    for i in range(50):
+        y = -2 + .08 * i + .04
+        block(m, -.135, .135, y - .016, y + .016, .006, .018, "IRON", .003)
+    hull(m, [], 0, 0)
+    return m
+
+
+def flood_mast():
+    """Lighting mast of the yard, 7.4 m: plated foot with its fuse box, ladder pegs, a bar with three floodlights, a loudspeaker."""
+    m = Mesh()
+    prism(m, octagon(.42), 0, .14, "VN_TREAD", .03)
+    prism(m, octagon(.26), .14, 1.2, "VN_WHITE", .03)
+    prism(m, octagon(.3), 1.2, 1.27, "VN_GOLD", .015)
+    for k in range(8):
+        a, b = octagon(.35)[k]
+        lathe(m, a, b, .14, [(.03, 0), (.03, .03), (.015, .035), (.015, .08), (.0, .085)], "VN_STEEL", 6)
+    slab(m, front(-.24), rect(-.11, .11, .4, .95, .03), .07, "VN_GREY", .01)
+    m.tube([(0, 0, 1.2), (0, 0, 4.4), (0, 0, 7.3)], [.105, .085, .06], "VN_STEEL", 12)
+    for z in (3.1, 5.2):
+        lathe(m, 0, 0, z, [(.1, 0), (.12, .02), (.12, .1), (.09, .12)], "VN_GREY", 12)
+    for i in range(14):
+        s = 1 if i % 2 else -1
+        m.tube([(0, 0, 2.2 + .33 * i), (s * .24, 0, 2.2 + .33 * i), (s * .24, 0, 2.25 + .33 * i)], .011, "VN_STEEL", 5)
+    m.tube([(.12, .03, 1.0), (.13, .03, 3), (.1, .03, 6.9)], .014, "CABLE", 6)
+    block(m, -.95, .95, -.05, .05, 7.0, 7.1, "VN_STEEL", .015)
+    for x in (-.8, 0, .8):
+        k0 = len(m.v)
+        block(m, -.19, .19, -.1, .12, -.17, .17, "VN_GREY", .03)
+        m.box(-.15, .15, -.108, -.1, -.13, .13, "VN_FLOOD")
+        for i in range(5):
+            block(m, -.17 + .075 * i, -.15 + .075 * i, .12, .2, -.13, .13, "VN_DARKM", .004)
+        slab(m, front(-.1), rect(-.21, .21, .15, .18), .12, "VN_GREY", .008)
+        c, q = math.cos(.62), math.sin(.62)
+        between(m, k0, lambda a, b, h, x=x: (x + a, b * c + h * q - .08, 7.3 - 0.0 + h * c + b * q))
+        m.tube([(x, 0, 7.08), (x, .02, 7.25)], .025, "VN_STEEL", 6)
+    k0 = len(m.v)
+    lathe(m, 0, 0, 0, [(.05, 0), (.07, .1), (.16, .3), (.2, .34), (.2, .36), (.14, .3), (.0, .12)], "VN_WHITE", 16)
+    between(m, k0, lambda a, b, h: (a, -.08 - h, 5.6 + b))
+    oblong_hull(m, -.35, .35, -.35, .35, 0, 7.2)
+    return m
+
+
+def sandbags():
+    """A low curved breastwork of filled bags, 2.6 m, three courses, sagging where they lean."""
+    r = random.Random(21)
+    m = Mesh()
+    for row in range(4):
+        n = 6 - (row % 2) - (row == 3)
+        for i in range(n):
+            g = (i - (n - 1) / 2) * .23
+            R = 2.4
+            x, y, z = R * math.sin(g), R * (1 - math.cos(g)), .095 + .165 * row
+            w, d, h, t = .27 + r.uniform(-.015, .02), .16 + r.uniform(-.01, .015), .098, g + r.uniform(-.07, .07)
+            seed = r.uniform(0, 9)
+
+            def bag(u, v, x=x, y=y, z=z, w=w, d=d, h=h, t=t, seed=seed):
+                a, b = TAU * u, math.pi * (v - .5)
+                k = abs(math.cos(b)) ** .45
+                p = w * math.copysign(abs(math.cos(a)) ** .55, math.cos(a)) * k
+                q = d * math.copysign(abs(math.sin(a)) ** .7, math.sin(a)) * k
+                c = h * math.copysign(abs(math.sin(b)) ** .8, math.sin(b)) + .008 * math.sin(9 * p / w + seed) * math.cos(7 * q / d) - .012 * (1 - abs(p / w))
+                return (x + p * math.cos(t) - q * math.sin(t), y + p * math.sin(t) + q * math.cos(t), z + c)
+            m.grid(bag, 16, 8, "WICKER")
+            c, s = math.cos(t), math.sin(t)
+            m.tube([(x + w * c, y + w * s, z), (x + (w + .05) * c, y + (w + .05) * s, z + r.uniform(-.03, .03))], [.03, .045], "WICKER", 7)
+    oblong_hull(m, -1.45, 1.45, -.2, .62, 0, .72)
+    return m
+
+
+def genset():
+    """Field generator on skids: louvred box, exhaust, gauges, its cable lying in loops."""
+    r = random.Random(33)
+    m = Mesh()
+    for x in (-.75, .75):
+        block(m, x - .06, x + .06, -.55, .55, 0, .12, "VN_STEEL", .02)
+    block(m, -1.05, 1.05, -.48, .48, .12, 1.2, "VN_DARKM", .05)
+    for fr, a in ((front(-.48), 1.0), (((0, .48, 0), (-1, 0, 0), Z), 1.0), (left(-1.05), .44), (right(1.05), .44)):
+        plates(m, r, fr, -a, a, .17, 1.16, SKIN + [("VN_NAVY", 2)], .8, deep=(.02, .035))
+    for i in range(8):
+        slab(m, front(-.48), rect(-.9, -.25, .3 + .09 * i, .34 + .09 * i), .05, "VN_GREY", .008, .03)
+    slab(m, front(-.48), rect(.3, .85, .6, 1.0, .03), .02, "VN_DARKM", .006, .035, edge="VN_STEEL")
+    for x, mat in ((.42, "VN_WHITE"), (.58, "VN_WHITE"), (.74, "VN_NEONBLUE")):
+        lathe_front(m, (x, -.535, .85), [(.055, 0), (.055, .02), (.045, .02), (.0, .012)], mat, 12)
+    m.tube([(.6, .15, 1.2), (.6, .15, 1.65), (.6, .3, 1.8)], .05, "RUST", 9)
+    for y in (-.3, .3):
+        m.tube([(-.95, y, 1.2), (-.95, y, 1.3), (.35, y, 1.3), (.35, y, 1.2)], .018, "VN_STEEL", 6)
+    for k in range(3):
+        R = .3 + .05 * k
+        m.tube([(1.55 + R * math.cos(TAU * i / 20), -.1 + R * math.sin(TAU * i / 20), .025 + .035 * k) for i in range(21)], .022, "CABLE", 6)
+    m.tube([(1.05, 0, .35), (1.25, -.05, .06), (1.3, -.1, .03)], .022, "CABLE", 6)
+    oblong_hull(m, -1.1, 1.1, -.55, .55, 0, 1.3)
+    return m
+
+
+def tool_cart():
+    """Fitter's cart: three drawers, a tray of tools and oil cans, castors, a hanging rag; two fuel drums beside it."""
+    r = random.Random(44)
+    m = Mesh()
+    for x in (-.42, .42):
+        for y in (-.2, .2):
+            k0 = len(m.v)
+            lathe(m, 0, 0, -.025, [(.0, 0), (.07, 0), (.075, .02), (.075, .04), (.0, .05)], "VN_MAT", 12)
+            between(m, k0, lambda a, b, c, x=x, y=y: (x + a, y + c, .075 + b))
+            m.tube([(x, y, .08), (x, y, .18)], .02, "VN_STEEL", 6)
+    block(m, -.5, .5, -.28, .28, .17, .78, "VN_CRIMSON", .025)
+    for i in range(3):
+        slab(m, front(-.28), rect(-.46, .46, .2 + .19 * i, .37 + .19 * i), .02, "VN_CRIMSON", .008)
+        m.tube([(-.2, -.3, .32 + .19 * i), (-.2, -.34, .32 + .19 * i), (.2, -.34, .32 + .19 * i), (.2, -.3, .32 + .19 * i)], .009, "VN_STEEL", 6)
+    block(m, -.52, .52, -.3, .3, .78, .8, "VN_STEEL", .006)
+    for q in ((-.52, .52, -.3, -.285), (-.52, .52, .285, .3), (-.52, -.505, -.3, .3), (.505, .52, -.3, .3)):
+        block(m, *q, .8, .87, "VN_STEEL", .004)
+    for i in range(7):
+        x, g = -.4 + .1 * i, r.uniform(-.4, .4)
+        m.tube([(x - .1 * math.sin(g), -.16, .815), (x + .1 * math.sin(g), .1, .815)], r.choice((.008, .012)), r.choice(("VN_STEEL", "IRON")), 5)
+        m.ball(x + .1 * math.sin(g), .12, .815, .022, .03, .01, "VN_STEEL", 8, 4)
+    lathe(m, .36, .05, .8, [(.06, 0), (.06, .14), (.03, .2), (.012, .3), (.0, .3)], "RUST", 12)
+    m.tube([(.5, -.2, .85), (.62, -.2, .95), (.62, .2, .95), (.5, .2, .85)], .014, "VN_STEEL", 7)
+    m.grid(lambda u, v: (.62 + .02 * math.sin(9 * u), -.12 + .2 * u, .96 - .34 * v - .03 * math.sin(5 * u)), 6, 4, "WICKER")
+    for x, y, mat in ((-1.0, .05, "VN_NAVY"), (-1.35, .55, "RUST")):
+        lathe(m, x, y, 0, [(.28, 0), (.29, .02), (.28, .05), (.28, .29), (.295, .3), (.295, .32), (.28, .33), (.28, .57), (.295, .58), (.295, .6), (.28, .61), (.28, .86), (.29, .88), (.27, .885), (.26, .86), (.0, .86)], mat, 20)
+        lathe(m, x + .14, y, .86, [(.035, 0), (.035, .03), (.0, .03)], "VN_STEEL", 8)
+    oblong_hull(m, -1.65, .55, -.3, .85, 0, .88)
+    return m
+
+
+def wing_gear(kind):
+    """What stands on the low roofs of the wings: a duct with cowls, or a hatch, a cooler and a dish."""
+    r = random.Random(60 + kind)
+    m = Mesh()
+    if kind:
+        for x in (-1.6, 0, 1.6):
+            block(m, x - .05, x + .05, -.3, .3, 0, .3, "IRON", .01)
+        block(m, -2.5, 2.5, -.28, .28, .28, .78, "VN_STEEL", .02)
+        for i in range(6):
+            x = -2.4 + .96 * i
+            for q in (-.3, .3):
+                block(m, x - .025, x + .025, *sorted((q, q * .9)), .26, .8, "VN_GREY", .004)
+            block(m, x - .025, x + .025, -.3, .3, .78, .805, "VN_GREY", .004)
+        for x in (-1.9, 1.2):
+            m.tube([(x, 0, .75), (x, 0, 1.25), (x, -.14, 1.45), (x, -.4, 1.5)], [.17, .17, .19, .24], "VN_WHITE", 14)
+            lathe_front(m, (x, -.4, 1.5), [(.235, 0), (.25, .02), (.25, .05), (.2, .05), (.0, -.12)], "DARK", 14)
+    else:
+        block(m, -.6, .6, -.5, .5, 0, .32, "VN_GREY", .03)
+        block(m, -.66, .66, -.56, .56, .32, .4, "VN_WHITE", .03)
+        m.tube([(-.2, -.3, .4), (-.2, -.3, .5), (.2, -.3, .5), (.2, -.3, .4)], .015, "VN_STEEL", 6)
+        block(m, 1.3, 2.4, -.45, .45, .1, .95, "VN_GREY", .03)
+        plates(m, r, front(-.45, 1.85), -.52, .52, .14, .92, SKIN, .6, deep=(.01, .02))
+        lathe(m, 1.85, 0, .95, [(.36, 0), (.36, .08), (.31, .1), (.3, .04), (.0, .04)], "VN_STEEL", 18)
+        for k in range(5):
+            m.tube([(1.85, 0, 1.03), (1.85 + .3 * math.cos(TAU * k / 5), .3 * math.sin(TAU * k / 5), 1.04)], .02, "IRON", 4)
+        m.tube([(1.3, .2, .3), (.6, .2, .16), (.1, .7, .06), (-2.4, .7, .06)], .035, "PIPE", 7)
+        m.tube([(-1.8, 0, 0), (-1.8, 0, 1.0)], .04, "VN_STEEL", 8)
+        k0 = len(m.v)
+        lathe(m, 0, 0, 0, [(.05, -.1), (.3, .02), (.5, .16), (.52, .18), (.3, .06), (.0, .03)], "VN_WHITE", 18)
+        between(m, k0, lambda a, b, c: (-1.8 + a, -.08 + b * .6 - c * .8, 1.1 + b * .8 + c * .6))
+    oblong_hull(m, -2.5, 2.5, -.56, .56, 0, .9)
+    return m
+
+
+PIECES = {"VN_GA_Carrier": carrier_piece, "VN_GA_Drain": drain, "VN_GA_Flood": flood_mast, "VN_GA_Sandbags": sandbags, "VN_GA_Genset": genset, "VN_GA_Cart": tool_cart,
+          "VN_GA_WingGearA": lambda: wing_gear(0), "VN_GA_WingGearB": lambda: wing_gear(1),
+          "VN_GA_Wall": lambda: wall(0), "VN_GA_WallFin": lambda: wall(1), "VN_GA_Tower": tower, "VN_GA_Gun": gun, "VN_GA_Dish": dish, "VN_GA_Gatehouse": gatehouse, "VN_GA_GateLeaf": gate_leaf,
           "VN_GA_Panel": panel, "VN_GA_Banner": yard_banner, "VN_GA_Core": core, "VN_GA_Deck": deck, "VN_GA_Command": command, "VN_GA_Mast": mast, "VN_GA_Star": floor_star, "VN_GA_Dummy": dummy,
           "VN_GA_Rack": rack, "VN_GA_WingEnd": wing_end, "VN_GA_Crate": crate_piece, "VN_GA_Bollard": bollard, "VN_GA_Roof": roof_gear, "VN_GA_GroundDoor": lambda: bay("Ground", "Door")}
 for _l in ("Ground", "Upper"):
