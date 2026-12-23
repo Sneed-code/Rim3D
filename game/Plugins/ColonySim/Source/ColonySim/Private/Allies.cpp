@@ -426,7 +426,7 @@ void AllySystem::volunteers() {
     std::vector<uint32_t> friendly;
     float hostile = 0.0f;
     for (const Squad& s : raids_.state().squads) {
-        if (s.id < from || bySquad(s.id) != nullptr || s.members.empty()) {
+        if (s.id < from || bySquad(s.id) != nullptr || (s.members.empty() && s.aboard == 0)) {
             continue;
         }
         if (fighters_.alliedWithPlayer(s.side)) {
@@ -510,7 +510,10 @@ void AllySystem::step() {
         if (c.phase != AllyPhase::Coming) {
             count(c, able, downed);
         }
-        if (c.phase == AllyPhase::Coming || able + downed > 0) {
+        const bool landing = std::any_of(raids_.state().squads.begin(), raids_.state().squads.end(), [&](const Squad& s) {
+            return s.aboard > 0 && std::binary_search(c.squads.begin(), c.squads.end(), s.id);
+        });
+        if (c.phase == AllyPhase::Coming || landing || able + downed > 0) {
             ++i;
             continue;
         }
@@ -530,6 +533,10 @@ void AllySystem::think(Contingent& c) {
     bool running = false;
     for (const Squad& s : raids_.state().squads) {
         if (std::binary_search(c.squads.begin(), c.squads.end(), s.id)) {
+            if (s.aboard > 0) {
+                c.quietSince = now();  // they are still coming down
+                return;
+            }
             standing = true;
             running = running || (s.state == SquadState::Rout && !s.gaveUp);
         }

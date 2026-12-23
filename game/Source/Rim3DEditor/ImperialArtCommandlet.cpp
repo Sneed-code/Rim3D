@@ -24,6 +24,7 @@
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialInstanceConstant.h"
 #include "MaterialShared.h"
 #include "MeshDescription.h"
@@ -460,6 +461,7 @@ namespace
 		"float age = rnd2 * 0.8 + 0.35;\n"
 		"float rim = saturate(1.0 - ed / (blot * 0.9 + 0.04)) * isp;\n"
 		"float run = wm.r * exp2(-0.75 * down) * isp * age;\n"
+		"run *= lerp(1.0, 0.62 * (1.0 - Up.z * Up.z), SmallCraft);\n"  // small craft: fewer runs, and none on what lies flat
 		"float rust = saturate(blot * 5.0 - 3.0) * isp;\n"
 		"c = lerp(c, c * float3(0.30, 0.25, 0.20), rim * 0.55);\n"
 		"c = lerp(c, c * float3(0.36, 0.27, 0.19), saturate(run * 0.95));\n"
@@ -591,6 +593,8 @@ namespace
 		Code.Texture(TEXT("DetailNormal"), Look.Sheet(TEXT("IS_Detail_nor"), true, false), SAMPLERTYPE_Normal);
 		Code.Texture(TEXT("Wear"), Look.Sheet(Look.Wear, false, true), SAMPLERTYPE_Masks);
 		Code.Vector(TEXT("EdgeColour"), FLinearColor(0.42f, 0.42f, 0.42f));
+		Code.Add(TEXT("Up"), ImperialArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
+		Code.Scalar(TEXT("SmallCraft"), 0.0f);
 		Code.Scalar(TEXT("Painted"), 0.0f);  // 1 yellow bars (IS_Hazard), 2 yellow lines (IS_Mark)
 		Code.Scalar(TEXT("HotGlow"), 1.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
@@ -753,7 +757,8 @@ namespace
 		UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, TEXT("Orm"), Orm);
 		UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Out, TEXT("Nor"), Nor);
 		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("Painted"), bHazard ? 1.0f : (bMark ? 2.0f : 0.0f));
-		const FLinearColor Edge = Slot == TEXT("IS_White") ? FLinearColor(0.33f, 0.30f, 0.27f)
+		UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Out, TEXT("SmallCraft"), Slot.StartsWith(TEXT("CS_")) ? 1.0f : 0.0f);
+		const FLinearColor Edge = Slot == TEXT("IS_White") || Slot == TEXT("CS_White") ? FLinearColor(0.33f, 0.30f, 0.27f)
 			: Slot == TEXT("IS_Gold")                      ? FLinearColor(0.80f, 0.63f, 0.33f)
 			: Slot == TEXT("IS_Bronze")                    ? FLinearColor(0.70f, 0.50f, 0.24f)
 			: Slot == TEXT("SS_Bronze")                    ? FLinearColor(0.62f, 0.40f, 0.24f)

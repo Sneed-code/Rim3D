@@ -4,13 +4,9 @@ Frame as the cruiser's: metres, x to port, bow along -y, z up; the origin lies o
 place. Everything that moves is its own piece with its turning point in PIVOT. Same kit, sheets and rules as the cruiser, but
 `pfine` and `fine` make rivets, seams and runs the size they have on a craft one stands beside.
 """
-import json
 import math
 import os
-import struct
 import sys
-
-import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import furniture as fur  # noqa: E402
@@ -30,12 +26,12 @@ LEGS = [(s * 1.12, y, .72) for y in (-3.75, 3.55) for s in (1, -1)]
 CHIN = (0, -5.75, .88)
 WINDOWS = (-1.05, -.15, .75)
 PIVOT = {"Ramp": (0, HINGE, FLOOR), "PodPort": POD, "PodStarboard": (-POD[0], *POD[1:]), "ChinYaw": CHIN, "ChinPitch": (0, CHIN[1], CHIN[2] - .26)}
-KIT = os.environ.get("IMPERIAL_KIT", "/home/user/art/kit")                               # imperial_ship_kit unpacked (models/, tex/): the emblem comes from it
 
 
 def kit(name):
     k = Kit("CS_" + name)
     k.fine, k.pfine, k.boltr = 2.6, 2.7, .011
+    k.swap = {"IS_White": "CS_White", "IS_Grey": "CS_Grey", "IS_Dark": "CS_Dark"}         # hull paint at 4K, 4 m a repeat
     return k
 
 
@@ -87,15 +83,13 @@ def pane(k, f, nu=16, nv=10, thick=.022, puff=.012, mat="IS_GlassClear"):
     V = [p for r in P for p in r] + [P[i][j] - N[i, j] * thick for i in range(nu + 1) for j in range(nv + 1)]
     m = (nu + 1) * (nv + 1)
     at = lambda i, j: i * (nv + 1) + j                                                  # noqa: E731
-    dirt = lambda i, j: max(0.0, 1 - 5.2 * min((i + .5) / nu, 1 - (i + .5) / nu, (j + .5) / nv, 1 - (j + .5) / nv))  # noqa: E731
-    for i in range(nu):
-        for j in range(nv):
-            q = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1))
-            k.add([V[x] for x in q], [(0, 1, 2, 3)], mat, .5, None, True, (0, 0), None, dirt(i, j))
-            k.add([V[m + x] for x in q], [(3, 2, 1, 0)], mat, .5, None, True, (0, 0), None, dirt(i, j) * .6)
+    uv = [(i / nu, j / nv) for i in range(nu + 1) for j in range(nv + 1)] * 2           # one glass sheet laid once over the pane (tools/starship/marks.py)
+    F = [(at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)) for i in range(nu) for j in range(nv)]
+    F += [tuple(m + x for x in f[::-1]) for f in F]
+    k.add(V, F, mat, .5, None, True, uvs=[[uv[x] for x in f] for f in F])
     ring = [at(i, 0) for i in range(nu)] + [at(nu, j) for j in range(nv)] + [at(i, nv) for i in range(nu, 0, -1)] + [at(0, j) for j in range(nv, 0, -1)]
-    for a, b in zip(ring, ring[1:] + ring[:1]):
-        k.add([V[a], V[m + a], V[m + b], V[b]], [(0, 1, 2, 3)], mat, .5, None, False, (0, 0), None, 1.0)
+    E = [(a, m + a, m + b, b) for a, b in zip(ring, ring[1:] + ring[:1])]
+    k.add(V, E, mat, .5, None, False, uvs=[[uv[x] for x in f] for f in E])
 
 
 def rib(k, P, N, w, out, mat, inside=.05, inmat=None, bolts=0.0, ch=.012):
@@ -196,38 +190,121 @@ def canopy_frame(k):
         k.tube([p + nb * .030 for p in bl], .006, "IS_Steel", 5)
 
 
-def emblem(k, m, r, name="IS_Emblem", lod=1):
-    """The Concord's shared emblem (made by the cruiser's job) laid at frame m (facing along its z), its ring's radius r."""
-    f = open(f"{KIT}/models/{name}_LOD{lod}.glb" if os.path.exists(f"{KIT}/models/{name}_LOD{lod}.glb") else f"{KIT}/emblem/{name}_LOD{lod}.glb", "rb").read()
-    n = struct.unpack_from("<I", f, 12)[0]
-    J = json.loads(f[20:20 + n])
-    B = 28 + n
-
-    def acc(i):
-        a = J["accessors"][i]
-        v = J["bufferViews"][a["bufferView"]]
-        t = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[a["componentType"]]
-        w = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
-        o = B + v.get("byteOffset", 0) + a.get("byteOffset", 0)
-        st = v.get("byteStride")
-        if st:
-            return np.ndarray((a["count"], w), t, f, o, (st, np.dtype(t).itemsize)).copy()
-        return np.frombuffer(f, t, a["count"] * w, o).reshape(-1, w)
-
-    for pr in J["meshes"][0]["primitives"]:
-        P, U, I = acc(pr["attributes"]["POSITION"]), acc(pr["attributes"]["TEXCOORD_0"]), acc(pr["indices"]).reshape(-1, 3)
-        # glTF is y up: what faces us there looks along -z or +y; the model's thin side tells
-        P = P.astype(float)
-        P -= np.array([0, 0, 0])
-        with k.at(m @ S(r, r, r)):
-            k.add([tuple(p) for p in emblem_turn(P)], [tuple(map(int, t)) for t in I], name, .5, None, True, uvs=[[(float(U[i][0]), 1 - float(U[i][1])) for i in t] for t in I])
+def emblem(k, m, r, tris=3000):
+    """The Concord's one emblem at frame m, facing along its z, its ring's radius r."""
+    with k.at(m):
+        orn.orbit_star(k, r, r * .16, "free", tris)
 
 
-def emblem_turn(P):
-    thin = int(np.argmin(P.max(0) - P.min(0)))
-    if thin == 1:                                                                       # lies flat in glTF: x right, -z up the emblem, y out
-        P = np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1)
-    return P
+# ---- small fittings, laid by rule on any face
+def eye(k):
+    k.box((0, 0, .008), (.13, .07, .016), "IS_Steel", .004)
+    k.tube([(-.035, 0, .01), (-.035, 0, .05), (-.015, 0, .072), (.015, 0, .072), (.035, 0, .05), (.035, 0, .01)], .010, "IS_Steel", 8)
+    for x in (-.05, .05):
+        with k.at(T(x, 0, .016)):
+            k.bolt(.008)
+
+
+def cap(k):
+    r = k.rng.uniform(.05, .085)
+    k.lathe([(r * 1.35, 0), (r * 1.35, .012), (r * 1.2, .018), (r, .018), (r, .030), (r * .9, .036), (.001, .036)], k.rng.choice(("IS_Steel", "IS_Bronze", "IS_Grey")), 22, None, None, False)
+    k.box((0, 0, .040), (r * 1.3, .016, .014), "IS_Dark", .003, rot=(0, 0, k.rng.uniform(0, 180)))
+    for i in range(6):
+        a = math.tau * i / 6
+        with k.at(T(r * 1.2 * math.cos(a), r * 1.2 * math.sin(a), .014)):
+            k.bolt(.007)
+
+
+def louvre(k):
+    n = k.rng.randrange(4, 8)
+    for i in range(n):
+        k.solid([(x, i * .032 + y, z) for x in (-.09, .09) for y, z in ((0, 0), (.022, 0), (.004, .016))], "IS_Grey", .002)
+
+
+def sockets(k):
+    n = k.rng.randrange(2, 4)
+    k.box((0, 0, .010), (.075 * n + .03, .10, .020), "IS_Dark", .005)
+    for i in range(n):
+        with k.at(T((i - (n - 1) / 2) * .075, 0, .018)):
+            k.lathe([(.026, 0), (.026, .016), (.019, .016), (.019, .004), (.001, .004)], "IS_Bronze" if i % 2 else "IS_Steel", 14, None, .5, False)
+
+
+def clamp(k):
+    L = k.rng.uniform(.25, .5)
+    for x in (-L / 2, L / 2):
+        k.box((x, 0, .014), (.045, .07, .028), "IS_Steel", .005)
+    for y in (-.016, .016):
+        k.tube([(-L / 2 - .06, y, .0), (-L / 2, y, .022), (L / 2, y, .022), (L / 2 + .06, y, .0)], .010, "IS_Dark" if y > 0 else "IS_Bronze", 7)
+
+
+def placard(k):
+    fur.label(k, k.rng.uniform(.10, .24), k.rng.uniform(.035, .06))
+
+
+def lid(k):
+    w, h = k.rng.uniform(.14, .26), k.rng.uniform(.10, .18)
+    k.plate([(-w / 2, -h / 2, 0), (w / 2, -h / 2, 0), (w / 2, h / 2, 0), (-w / 2, h / 2, 0)], .010, k.rng.choice(("IS_White", "IS_Grey", "IS_White")), .003)
+    for x in (-1, 1):
+        for y in (-1, 1):
+            with k.at(T(x * (w / 2 - .018), y * (h / 2 - .018), .010)):
+                k.bolt(.006)
+    k.cyl((w * .12, 0, .012), (w * .32, 0, .012), .008, "IS_Steel", 8, ch=0)
+
+
+SMALL = ((lid, 4), (placard, 3), (cap, 2), (louvre, 2), (sockets, 1.4), (clamp, 1.6), (eye, 1))
+
+
+def strew(k, P, c, n, up=(0, 0, 1), lift=.045, keep=(), gap=.34, margin=.17):
+    """n small fittings over the flat face P: never two alike beside each other, clear of the edge and of the places in `keep` [(point, radius)]."""
+    P = wind(P, c)
+    nn = newell(P)
+    B = basis(P[0], nn, up) if abs(Vector(up).dot(nn)) < .9 else basis(P[0], nn, (0, 1, 0))
+    Q = [(B.inverted() @ p).to_2d() for p in P]
+    lo, hi = [min(q[i] for q in Q) for i in (0, 1)], [max(q[i] for q in Q) for i in (0, 1)]
+    done, last = [], None
+    for _ in range(n * 40):
+        if len(done) >= n:
+            break
+        q = Vector((k.rng.uniform(lo[0], hi[0]), k.rng.uniform(lo[1], hi[1])))
+        if any((b - a).normalized().cross(q - a) < margin for a, b in zip(Q, Q[1:] + Q[:1])) or any((q - d).length < gap for d in done):
+            continue
+        w = B @ Vector((*q, lift))
+        if any((w - Vector(a)).length < r for a, r in keep):
+            continue
+        f = k.rng.choices([x for x, _ in SMALL if x is not last], [y for x, y in SMALL if x is not last])[0]
+        with k.at(B @ T(*q, lift - .006)):
+            f(k)
+        done.append(q)
+        last = f
+
+
+def stencil(k, m, text, h):
+    """Painted signs: strokes sprayed through a stencil, on z = 0."""
+    SEG = {"0": "abcdef", "1": "bc", "2": "abged", "3": "abgcd", "4": "fgbc", "5": "afgcd", "6": "afgedc", "7": "abc", "8": "abcdefg", "9": "abcdfg", "I": "ef", "V": "fedcb", "-": "g", "C": "afed", "L": "fed", "E": "afged"}
+    w, t = h * .52, h * .15
+    B = {"a": (0, h, w, t), "d": (0, 0, w, t), "g": (0, h / 2, w, t), "f": (-w / 2, h * .75, t, h / 2), "b": (w / 2, h * .75, t, h / 2), "e": (-w / 2, h * .25, t, h / 2), "c": (w / 2, h * .25, t, h / 2)}
+    with k.at(m):
+        x = -(len(text) - 1) * h * .39
+        for ch in text:
+            for q in SEG.get(ch, ""):
+                a, b, u, v = B[q]
+                u, v = (u - t * .75, v) if q in "adg" else (u, v - t * .75)
+                P = [(x + a - u / 2, b - v / 2), (x + a + u / 2, b - v / 2), (x + a + u / 2, b + v / 2), (x + a - u / 2, b + v / 2)]
+                k.add([(i, j, .0012) for i, j in P], [(0, 1, 2, 3)], "IS_Dark", .42)
+            x += h * .78
+
+
+def soot(p):
+    """What the lift jets and the big engines have blackened."""
+    p = Vector(p)
+    s = 0.0
+    for a in LIFTS:
+        d = Vector((p.x - a[0], (p.y - a[1]) * .8, (p.z - .95) * (1.0 if p.z > .95 else .4))).length
+        s = max(s, 1 - d / .85)
+    d = Vector((abs(p.x) - 2.2, (p.y - 5.9) * .45, p.z - 2.7)).length
+    s = max(s, .8 - d / 1.35)
+    d = Vector(((abs(p.x) - 2.15) * 1.2, (p.y - 3.0) * .7, (p.z - 1.0))).length
+    return min(.72, max(0, s, .62 - d / 1.4)) ** 1.15
 
 
 # ---- the hull
@@ -311,6 +388,10 @@ def hull():
             for i in range(3):
                 Q = [(*A[i][:1], ya, A[i][1]), (B[i][0], yb, B[i][1]), (B[i + 1][0], yb, B[i + 1][1]), (A[i + 1][0], ya, A[i + 1][1])]
                 skin(k, Q, (0, (ya + yb) / 2, 1.7), "IS_Dark" if i == 0 else "IS_White", (.5, 1.0), mats=(("IS_Grey", .22 if i else .3),))
+                if i:
+                    strew(k, Q, (0, (ya + yb) / 2, 1.7), (5, 9)[yb > -4] if i == 1 else 3, keep=[((W - .2, -4.35, 1.62), .4), ((W - .26, -4.8, 1.98), .42), ((W - .05, -3.42, 1.78), .45), ((W - .43, -5.75, 1.74), .5), ((W - .15, -4.05, 2.14), .62), ((1.02, -7.35, 1.7), .3)])
+                else:
+                    strew(k, Q, (0, (ya + yb) / 2, 1.7), 4)
             k.bar((A[1][0], ya, A[1][1]), (B[1][0], yb, B[1][1]), .05, .05, "IS_Steel", .012)
             k.bar((A[3][0], ya, A[3][1]), (B[3][0], yb, B[3][1]), .055, .055, "IS_Gold", .014)
         # main sides: lower armour, trench of pipes, upper wall with the portholes
@@ -334,6 +415,12 @@ def hull():
                     for b in (-1, 1):
                         with k.at(T(a * .13, b * .19 - .04, .0)):
                             k.bolt(.010)
+        strew(k, [(1.35, -3, .62), (1.35, 4.7, .62), (W, 4.7, 1.15), (W, -3, 1.15)], (0, 1, 2.2), 9, keep=[(q, .55) for q in LIFTS])
+        strew(k, [(W, -3, 1.15), (W, HINGE, 1.15), (W, HINGE, 1.60), (W, -3, 1.60)], (0, 0, 1.3), 6, keep=[((W, y, 1.4), .8) for y in (-2.4, -1.2, 0)], margin=.10)
+        strew(k, [(W, 1.1, 2.18), (W, HINGE, 2.18), (W, HINGE, 3.12), (W, 1.1, 3.12)], (0, 2, 2.6), 9, keep=[((W, y, 3.0), .75) for y in (1.6, 2.2, 2.8, 3.4, 4.0)])
+        strew(k, [(W, HINGE, 1.3), (W, TAIL - .05, 3.12), (W, HINGE, 3.12)], (0, 4, 2), 6)
+        stencil(k, basis((W + .054, 5.45, 2.86), (1, 0, 0)) @ S(s, 1, 1), "C-214", .20)
+        runs(k, [(W + .03, -2.95, 2.245), (W + .03, 1.2, 2.245)], 2, .034, .011, ("IS_Dark", "IS_Bronze"), clamps=.42)
         # portholes: heavy frame with bolts, reveal to the inside
         for y in WINDOWS:
             c = .10
@@ -418,10 +505,13 @@ def hull():
     F = face + [(-a, b, c) for a, b, c in face[::-1]]
     skin(k, F, (0, 0, 1.6), "IS_White", (.4, .8))
     k.ring(wind([(a * .97, b - .03, 1.63 + (c - 1.63) * .97) for a, b, c in F], (0, 0, 1.6)), .065, .05, "IS_Gold", .015)
-    emblem(k, basis((0, y - .055, 1.64), (0, -1, 0)), .20)
+    emblem(k, basis((0, y - .045, 1.64), (0, -1, 0)), .20)
     (ya, A), (yb, C) = NOSE[0], NOSE[1]
     skin(k, [(-A[3][0], ya, A[3][1]), (A[3][0], ya, A[3][1]), (C[3][0], yb, C[3][1]), (-C[3][0], yb, C[3][1])], (0, -6.5, 0), "IS_White", (.45, .9))
-    hatch(k, basis((-.42, -7.08, 2.24), (0, -.244, 1)), .5, .4)
+    hatch(k, basis((-.42, -7.08, 2.26), (0, -.244, 1)), .5, .4)
+    strew(k, [(-A[3][0], ya, A[3][1]), (A[3][0], ya, A[3][1]), (C[3][0], yb, C[3][1]), (-C[3][0], yb, C[3][1])], (0, -6.5, 0), 4, (0, 1, 0), keep=[((-.42, -7.08, 2.24), .42), ((.4, -7.0, 2.24), .36)], margin=.12)
+    for s in (-1, 1):                                                                   # rough walkway strips up to the glass
+        k.box((s * .20, -6.62, 2.395), (.14, .5, .012), "IS_Rubber", .003, rot=(14, 0, 0))
     k.box((.40, -7.0, 2.29), (.26, .42, .10), "IS_Dark", .03, rot=(14, 0, 0))            # sensor head under its lid
     k.lathe([(.075, 0), (.085, .02), (.085, .06), (.06, .09), (.001, .10)], "IS_Glass", 20, basis((.40, -7.215, 2.24), (0, -1, .2)), .5, False)
     rows = []
@@ -447,10 +537,12 @@ def hull():
             skin(k, q, (0, 0, 2.6), "IS_Dark" if i == 2 else "IS_White", (.4, .8))
             k.bar((outer[i][0], -3.01, outer[i][1]), (outer[i + 1][0], -3.01, outer[i + 1][1]), .07, .08, "IS_Gold", .016, (0, 1, 0))
         emblem(k, basis((W + .05, -2.18, 2.72), (1, 0, 0)), .235)
-        k.box((W + .02, -2.55, 2.32), (.05, .5, .06), "IS_Bronze", .01)
+        stencil(k, basis((W + .054, -2.55, 2.92), (1, 0, 0)) @ S(s, 1, 1), "214", .11)
 
     both(k, collar)
     canopy_frame(k)
+    strew(k, [(1.35, -3, .62), (-1.35, -3, .62), (-1.35, HINGE, .62), (1.35, HINGE, .62)], AX, 10, keep=[(q, .6) for q in LEGS] + [((.45, -1.6, .6), .6), ((-.45, .4, .6), .6), ((.4, 2.2, .6), .6)])
+    k.soot = soot
     # belly fittings
     for x, y_ in ((.45, -1.6), (-.45, .4), (.4, 2.2)):
         hatch(k, basis((x, y_, .60), (0, 0, -1), (0, 1, 0)), .6, .8, "IS_Dark")
@@ -478,6 +570,7 @@ def roof():
             k.box((0, 6.82, .9), (.09, .12, .16), "IS_Red", .02, .8)
             for i in range(3):
                 k.box((0, 4.7 + i * .55, .02), (.30, .2, .08), "IS_Steel", .015)
+        strew(k, [(W, -3, 3.12), (W, TAIL, 3.12), (1.40, TAIL, 4.10), (1.40, -3, 4.10)], (0, 2, 2.6), 16, keep=[((1.78, .55, 3.62), .5), ((1.78, 3.05, 3.62), .8), ((1.78, -1.55, 3.62), .75), ((1.62, 5.9, 3.84), .4), ((1.9, 1.8, 3.6), .45), ((1.9, -.6, 3.5), .8), ((2.1, 5.95, 3.45), .25)])
         # grab rail and foot rail along the shoulder edge
         for y0, y1 in ((-2.5, -.2), (.2, 3.4)):
             k.tube([(1.36, y0, 4.11), (1.36, y0 + .02, 4.23), (1.36, y1 - .02, 4.23), (1.36, y1, 4.11)], .014, "IS_Steel", 8)
@@ -512,6 +605,8 @@ def roof():
     skin(k, [(1.40, -3, 4.10), (1.40, TAIL, 4.10), (-1.40, TAIL, 4.10), (-1.40, -3, 4.10)], (0, 0, 0), size=(.6, 1.2))
     skin(k, [(W, TAIL, 3.12), (1.40, TAIL, 4.10), (-1.40, TAIL, 4.10), (-W, TAIL, 3.12)], (0, 0, 3), "IS_Dark", (.5, 1.0))
     skin(k, [(1.15, FRONT, CEIL + .06), (1.15, TAIL, CEIL + .06), (-1.15, TAIL, CEIL + .06), (-1.15, FRONT, CEIL + .06)], (0, 0, 9), "IS_Dark", (.5, 1.1), mats=(("IS_Grey", .4),))
+    strew(k, [(1.40, -3, 4.10), (1.40, TAIL, 4.10), (-1.40, TAIL, 4.10), (-1.40, -3, 4.10)], (0, 0, 0), 14, (0, 1, 0), keep=[((0, y, 4.1), .85) for y in (-2.4, -1.6, -.8, 0, .8, 1.6, 2.4, 3.2)] + [((.95, -.9, 4.13), .5), ((-.95, 1.6, 4.13), .5), ((-.95, -1.4, 4.1), .4)])
+    k.soot = soot
     k.bar((-W, TAIL + .02, 3.13), (W, TAIL + .02, 3.13), .09, .09, "IS_Gold", .02)
     with k.at(basis((0, TAIL + .04, 3.62), (0, 1, 0))):
         emblem(k, T(0, 0, .03), .19)
@@ -579,6 +674,8 @@ def cabin():
                 k.ring([(a * 1.24, b * 1.24, .02) for a, b in O], .06, .035, "IS_Bronze", .010)
                 for x, z in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
                     k.add([(x * .235, z * .235, .006), (x * (.23 - C), z * .235, .006), (x * .235, z * (.23 - C), .006)], [(0, 1, 2) if x * z > 0 else (2, 1, 0)], "IS_Steel", .4)
+        strew(k, [(IN, FRONT, 1.95), (IN, HINGE, 1.95), (IN, HINGE, 3.08), (IN, FRONT, 3.08)], c, 12, keep=[((IN, y, 2.59), .55) for y in WINDOWS] + [((IN, 3.55, 2.4), .45), ((IN, 4.12, 2.42), .35)], lift=.04, margin=.12)
+        strew(k, [(IN, HINGE, 1.4), (IN, TAIL - .25, 3.10), (IN, HINGE, 3.12)], c, 4)
         with k.at(basis((IN, 3.55, 2.52), (-1, 0, 0))):                                 # jump controls by the ramp
             fur.display(k, .34, .26, "ship")
         with k.at(basis((IN - .01, 3.55, 2.26), (-1, 0, 0))):
@@ -769,7 +866,7 @@ def pod():
         for i in range(8):
             a, b = oct_(y, q)[i], oct_(y, q)[(i + 1) % 8]
             k.bar(a, b, .06, .06, "IS_Gold", .013, (0, 1, 0))
-    k.heat = lambda p: max(0, min(1, (p.y - 1.72) / .55)) ** 1.6
+    k.heat = lambda p: max(0, min(1, (p.y - 1.86) / .60)) ** 2 * .72
     with k.at(T(0, 1.16, 0) @ R(-90, 0, 0)):                                             # nozzle of overlapping leaves
         prof = [(.60, 0), (.615, .18), (.585, .50), (.50, .92), (.475, 1.04)]
         k.lathe([(x * .95, z) for x, z in prof][::-1], "IS_Steel", 40, None, .3, False)
@@ -793,6 +890,12 @@ def pod():
                 k.box((.30, 0, .15), (.30, .018, .12), "IS_Steel", .003, rot=(30, 0, 0))
         k.lathe([(.14, .1), (.13, .30), (.06, .50), (.001, .56)], "IS_Steel", 24, None, .35, False)
     k.heat = None
+    for i in (0, 3, 4, 5):
+        a, b = oct_(-1.60, r)[i], oct_(-1.60, r)[(i + 1) % 8]
+        strew(k, [a, b, (b[0], -.45, b[2]), (a[0], -.45, a[2])], (0, -1, 0), 2, (0, 1, 0), .04, margin=.11)
+        a, b = oct_(.6, r)[i], oct_(.6, r)[(i + 1) % 8]
+        strew(k, [a, b, (b[0], 1.14, b[2]), (a[0], 1.14, a[2])], (0, 1, 0), 1, (0, 1, 0), .03, margin=.10)
+    k.soot = lambda p: min(.7, max(0, (p[1] - .75) / 2.0))
     # details on the armour: hatches, writing, lamps, the joint's socket on the hull's side (-x on the port pod)
     q = .72 + .035
     hatch(k, basis((0, -1.02, q), (0, 0, 1), (0, 1, 0)), .36, .46)
@@ -984,19 +1087,19 @@ def crates():
     for i, (w, d, h) in enumerate(rows):
         for s in (-1, 1):
             if i == 2 and s > 0:
-                for a, b in ((-.28, -.28), (.28, -.28), (-.28, .28), (.28, .28)):        # drums
-                    with k.at(T(s * .80 + a, y + d / 2 + b, FLOOR + .01)):
+                for a, b in ((.12, -.28), (.12, .28)):        # drums
+                    with k.at(T(s * 1.06 + a, y + d / 2 + b, FLOOR + .01)):
                         k.lathe([(.25, 0), (.26, .02), (.26, .27), (.275, .29), (.275, .31), (.26, .33), (.26, .57), (.275, .59), (.275, .61), (.26, .63), (.26, .87), (.25, .89), (.23, .87), (.001, .87)],
                                 rng.choice(("IS_Bronze", "IS_Dark", "IS_Steel")), 28, None, rng.uniform(.35, .6), False)
                         k.cyl((.12, 0, .87), (.12, 0, .895), .035, "IS_Steel", 12, ch=.004)
                 continue
-            crate(k, s * .80, y + d / 2, w * .98, d * .92, h, FLOOR + .012, 0, ("IS_Grey", "IS_Dark", "IS_White")[(i + (s > 0)) % 3])
+            crate(k, s * 1.06, y + d / 2, w * .72, d * .92, h, FLOOR + .012, 0, ("IS_Grey", "IS_Dark", "IS_White")[(i + (s > 0)) % 3])
             if i in (0, 1):
-                crate(k, s * .80, y + d / 2, w * .8, d * .72, .46, FLOOR + .012 + h, rng.uniform(-4, 4), "IS_Dark" if i else "IS_White")
+                crate(k, s * 1.06, y + d / 2, w * .6, d * .72, .46, FLOOR + .012 + h, rng.uniform(-4, 4), "IS_Dark" if i else "IS_White")
             for e in (-.22, .22):                                                       # straps
                 top = FLOOR + .02 + h + (.47 if i in (0, 1) else 0)
-                k.tube([(s * 1.50, y + d / 2 + e, FLOOR + .02), (s * 1.42, y + d / 2 + e, top), (s * .22, y + d / 2 + e, top), (s * .12, y + d / 2 + e, FLOOR + .02)], .022, "IS_Cloth", 6, None, False, .16, (0, 0, 1))
-                k.box((s * .14, y + d / 2 + e, FLOOR + .42), (.05, .06, .11), "IS_Steel", .008)
+                k.tube([(s * 1.50, y + d / 2 + e, FLOOR + .02), (s * 1.42, y + d / 2 + e, top), (s * .60, y + d / 2 + e, top), (s * .54, y + d / 2 + e, FLOOR + .02)], .022, "IS_Cloth", 6, None, False, .16, (0, 0, 1))
+                k.box((s * .55, y + d / 2 + e, FLOOR + .42), (.05, .06, .11), "IS_Steel", .008)
         y += d + .22
     return k
 

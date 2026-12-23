@@ -25,6 +25,7 @@
     {"paths": ["game/Source/Rim3D/*Gore*", "game/Source/Rim3D/*Blood*", "game/Source/Rim3D/*Severed*", "game/Source/Rim3D/*Wound*"], "smokes": ["gore"]},
     {"paths": ["game/Source/Rim3D/*Machine*", "game/Source/Rim3D/*Mech*", "game/Source/Rim3D/*Wreck*"], "smokes": ["mechs"]},
     {"paths": ["game/Source/Rim3D/*Aircraft*", "game/Source/Rim3D/*Shuttle*", "assets/aircraft.json", "assets/shuttle.json"], "smokes": ["aircraft"]},
+    {"paths": ["game/Source/Rim3D/*Shuttle*", "game/Source/Rim3D/*Landers*", "game/Plugins/ColonySim/Source/*Landing.cpp", "data/ships/concord_shuttle.json"], "smokes": ["landers", "shuttle"]},
     {"paths": ["game/Source/Rim3D/SmokeTestSuits*", "game/Source/Rim3DEditor/SuitArt*", "data/defs/Things/ConcordArmor.json"], "smokes": ["suits", "holsters"]},
     {"paths": ["game/Source/Rim3D/*RideDraw*", "game/Source/Rim3D/SmokeTestRiding*", "game/Plugins/ColonySim/Source/*Riding*", "data/defs/Rules/RidingRules.json"], "smokes": ["riding"]},
     {"paths": ["game/Source/Rim3D/*Imperial*", "game/Source/Rim3DEditor/*Imperial*", "game/Plugins/ColonySim/Source/*ShipGuns*", "data/ships/*", "data/defs/Ships/*", "data/defs/ShipGuns/*"], "smokes": ["imperial"]},

@@ -586,7 +586,7 @@ void Sim::stepAssault() {
         if (came) {
             const Squad& s = raids_->state().squads.back();
             assault_.squads.insert(std::upper_bound(assault_.squads.begin(), assault_.squads.end(), s.id), s.id);
-            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()), (a.ally ? "allies: " : "reinforcements: ") + a.faction);
+            assaultEvent(EventType::AssaultArrived, static_cast<int>(s.members.size()) + s.aboard, (a.ally ? "allies: " : "reinforcements: ") + a.faction);
         }
     }
 

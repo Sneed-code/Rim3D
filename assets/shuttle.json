@@ -20,6 +20,11 @@
   "shuttle": {
     "art": "VTOLShuttle",
     "artRoot": "/Game/Rim3D/Generated/Vehicles",
+    "crafts": {
+      "Shuttle_ConcordLander": {"ship": "concord_shuttle", "fit": "Lander", "folder": "/Game/Rim3D/Generated/ConcordShuttle"},
+      "Shuttle_ConcordEnvoy": {"ship": "concord_shuttle", "fit": "Envoy", "folder": "/Game/Rim3D/Generated/ConcordShuttle"},
+      "Shuttle_ConcordCargo": {"ship": "concord_shuttle", "fit": "Cargo", "folder": "/Game/Rim3D/Generated/ConcordShuttle"}
+    },
     "modelCentre": [-4.25, 0, 0],
     "groundLift": -6.3,
     "parts": {

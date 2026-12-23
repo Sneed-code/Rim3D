@@ -15,7 +15,8 @@ import bmesh
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6}
+TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6,
+        "CS_White": 4.0, "CS_Grey": 4.0, "CS_Dark": 4.0}
 PLAIN = {"IS_Lit", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Hazard", "IS_Screen"}
 
 
@@ -97,7 +98,9 @@ class Kit:
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
         self.pfine = 1.0                                                                # plates count as this many times bigger, so a small craft gets finer rivets, seams and runs
         self.boltr = .028
+        self.swap = {}                                                                  # material names to use in place of others
         self.nrm = {}
+        self.soot = None                                                                # function (point) -> 0..1, blackened by fire or dust
         self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
@@ -119,6 +122,7 @@ class Kit:
             f = list(f)[::-1] if flip else list(f)
             P = [W[i] for i in f]
             m = mat if isinstance(mat, str) else mat[k]
+            m = self.swap.get(m, m)
             self.f.append([base + i for i in f])
             self.m.append(m)
             self.sm.append(smooth)
@@ -134,7 +138,7 @@ class Kit:
                 self.uv.append(uvs[k][::-1] if flip else uvs[k])
                 continue
             n = newell(P)
-            s = self.fine / TILE.get(m, 6.0)
+            s = (1.0 if m.startswith("CS_") else self.fine) / TILE.get(m, 6.0)              # CS_ sheets are drawn at a small craft's real size
             if abs(n.z) > .85:
                 self.uv.append([(p.x * s + uvo[0], p.y * s + uvo[1]) for p in P])
             else:
@@ -553,6 +557,11 @@ class Kit:
         uvl.data.foreach_set("uv", np.fromiter((c for u in self.uv for p in u for c in p), np.float32))
         ca = me.color_attributes.new("Look", "BYTE_COLOR", "CORNER")
         ca.data.foreach_set("color_srgb", np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0).ravel())
+        if self.soot:                                                                   # darker towards what blows on it
+            c4 = np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0)
+            at = np.fromiter((self.soot(self.v[i]) for f in self.f for i in f), np.float32)
+            c4[:, 0] = np.maximum(c4[:, 0] * (1 - at) - .12 * at, 0)
+            ca.data.foreach_set("color_srgb", c4.ravel())
         if getattr(self, "hot", None):                                                  # hot metal: alpha below 1
             al = np.ones(int(nl.sum()), np.float32)
             at = np.concatenate([[0], np.cumsum(nl)])

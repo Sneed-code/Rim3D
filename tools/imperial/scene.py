@@ -160,6 +160,10 @@ def materials(tex):
         rim = mth("MULTIPLY", mth("SUBTRACT", 1.0, mth("DIVIDE", ed, mth("MULTIPLY_ADD", blot, .9, .04)), None, True), isp)
         # runs that start at the upper seam and thin out below
         run = mth("MULTIPLY", mth("MULTIPLY", wm.outputs[0], mth("POWER", 2.0, mth("MULTIPLY", down, -.75))), mth("MULTIPLY", isp, age))
+        if m.name.startswith("CS_"):                                                    # small craft: fewer runs, and none on what lies flat
+            gn, zz = new("ShaderNodeNewGeometry"), new("ShaderNodeSeparateXYZ")
+            link(gn.outputs["True Normal"], zz.inputs[0])
+            run = mth("MULTIPLY", run, mth("MULTIPLY", .62, mth("SUBTRACT", 1.0, mth("POWER", mth("ABSOLUTE", zz.outputs[2], 0), 2.0))))
         rust = mth("MULTIPLY", mth("MULTIPLY_ADD", blot, 5.0, -3.0, True), isp)
         col = mixc(mth("MULTIPLY", rim, .55), col, mixc(1.0, col, (.30, .25, .20), "MULTIPLY"))
         col = mixc(mth("MULTIPLY", run, .95, None, True), col, mixc(1.0, col, (.36, .27, .19), "MULTIPLY"))
@@ -199,7 +203,7 @@ def materials(tex):
         nz2.inputs["Detail"].default_value = 5
         link(g.outputs["Position"], nz2.inputs["Vector"])
         w = mth("MULTIPLY", sep.outputs[1], mth("MULTIPLY_ADD", nz2.outputs[0], 4.0, -1.5, True))
-        edge = {"IS_White": (.33, .30, .27), "IS_Gold": (.80, .63, .33), "IS_Bronze": (.7, .5, .24)}.get(m.name, (.42, .42, .42))
+        edge = {"IS_White": (.33, .30, .27), "CS_White": (.33, .30, .27), "IS_Gold": (.80, .63, .33), "IS_Bronze": (.7, .5, .24)}.get(m.name, (.42, .42, .42))
         col = mixc(mth("MULTIPLY", w, .75), col, edge)
         link(col, b.inputs["Base Color"])
         orm = new("ShaderNodeSeparateColor")

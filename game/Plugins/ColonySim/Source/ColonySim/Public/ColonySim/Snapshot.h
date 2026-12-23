@@ -815,6 +815,10 @@ struct ShuttleView {
     float progress = 0.0f;
     uint32_t visit = 0;
     CellPos door;  // where people step out and board
+    std::string craft;    // its Things def: which shuttle to draw
+    std::string faction;  // whose it is, or empty
+    uint8_t purpose = 0;  // 0 a visit, 1 a raid or allies, 2 a quest
+    int aboard = 0;       // people still inside
 };
 
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).

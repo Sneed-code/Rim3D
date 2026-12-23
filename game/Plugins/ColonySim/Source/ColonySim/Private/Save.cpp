@@ -4198,6 +4198,10 @@ void saveRaids(Ar& ar, RaidState& r) {
         ar.group("target", [&] { saveCell(ar, s.target); });
         ar.value("nextThink", s.nextThink);
         ar.list("members", s.members, [&](Entity& m) { ar.value(nullptr, m); });
+        if (ar.sectionVersion() >= 5) {  // people still in a lander
+            ar.value("aboard", s.aboard);
+            ar.require(s.aboard >= 0 && s.aboard <= s.started, "the save file has a bad number of raiders in the air");
+        }
     });
     ar.value("nextSquad", r.nextSquad);
     if (ar.sectionVersion() >= 2) {  // F12: raids waiting for their hour
@@ -4823,7 +4827,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("celsius", t.celsius);
         });
     });
-    ar.section("raids", 4, [&] {
+    ar.section("raids", 5, [&] {
         saveRaids(ar, d.raids);
         saveParts(ar, "defense", e, &SaveEntity::defense, [&](DefensePlan& p) {
             ar.value("role", p.role);
@@ -5331,7 +5335,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("dayMinutes", d.dayMinutes);
         ar.value("calendarAcc", d.calendarAcc);
     });
-    ar.section("landing", 1, [&] {  // the landing zone and shuttles (docs/design/landing.md)
+    ar.section("landing", 2, [&] {  // the landing zone and shuttles (docs/design/landing.md)
         ar.value("nextId", d.landing.nextId);
         ar.list("zone", d.landing.zone, [&](int& cell) { ar.value(nullptr, cell); });
         ar.list("shuttles", d.landing.shuttles, [&](Shuttle& s) {
@@ -5346,6 +5350,13 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.text("kind", p.kind);
                 ar.value("role", p.role);
             });
+            if (ar.sectionVersion() >= 2) {  // other craft than the rules', raids, allies and quests
+                ar.text("craft", s.craft);
+                ar.text("faction", s.faction);
+                ar.value("squad", s.squad);
+                ar.value("quest", s.quest);
+                ar.value("liftAt", s.liftAt);
+            }
         });
     });
     ar.section("severed", 1, [&] {  // cut-off limbs and heads lying about (docs/design/body-health.md part F)

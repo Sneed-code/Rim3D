@@ -14,6 +14,7 @@ SURGERY = "comes out of a body in surgery (SurgeryJobs)"
 FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
 QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
 NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
+CONCORD_SHUTTLE = "the Concord's own shuttle, which lands and leaves"
 CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
 OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/design/starship.md); kept for old saves"
@@ -36,6 +37,7 @@ EXCEPTIONS = {
     "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
     "DamagedPod": "the crash start puts one down for each colonist",
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
+    "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
     "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,

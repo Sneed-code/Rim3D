@@ -925,11 +925,29 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         },
         [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
     trade_->setLanding(landing_.get());
-    landing_->setOnLanded([this](const Shuttle& shuttle) { trade_->shuttleLanded(shuttle); });
+    raids_->setLanding(landing_.get());
+    landing_->setOnLanded([this](const Shuttle& shuttle) {
+        if (shuttle.squad != 0) {
+            raids_->disembark(shuttle);
+        } else if (shuttle.quest != 0) {
+            quests_->shuttleLanded(shuttle.quest, landing_->inside(shuttle), landing_->door(shuttle), static_cast<int>(shuttle.passengers.size()));
+        } else {
+            trade_->shuttleLanded(shuttle);
+        }
+    });
+    landing_->setOnLost([this](const Shuttle& shuttle) {
+        if (shuttle.squad != 0) {
+            raids_->landerLost(shuttle);
+        } else if (shuttle.quest != 0) {
+            quests_->shuttleLost(shuttle.quest);
+        }
+    });
     prisoners_->setTrade(trade_.get());
     jobs_->setPrisoners(prisoners_.get());
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
     quests_->setEventLog(&events_);
+    quests_->setLanding(landing_.get());
+    quests_->setRelation([this](const std::string& faction) { return static_cast<int>(trade_->relation(faction)); });
     // Whoever joins walked here through this weather, as raiders and traders do.
     quests_->setJoinMaker([this](CellPos cell, uint64_t seed) {
         const Entity pawn = makeJoiner(cell, seed);
@@ -5810,6 +5828,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.progress = landing_->progress(s);
         view.visit = s.visit;
         view.door = landing_->door(s);
+        view.craft = s.craft.empty() ? landing_->rules().shuttleDef : s.craft;
+        view.faction = s.faction;
+        view.purpose = s.squad != 0 ? 1 : s.quest != 0 ? 2 : 0;
+        view.aboard = static_cast<int>(s.passengers.size());
         out.shuttles.push_back(view);
     }
     if (out.landingZoneChanges != landing_->zoneChanges()) {

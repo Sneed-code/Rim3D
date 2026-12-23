@@ -33,6 +33,22 @@ namespace ShipDraw
 		return FTransform(FMatrix(Axes[0], Axes[1], Axes[2], At));
 	}
 
+	/** A place of the models' frame as one transform that a component can carry: a mirrored piece gets the flip on its own x. */
+	inline FTransform Place(const colony::ShipFrame& From)
+	{
+		bool bMirror = false;
+		const FTransform At = Transform(From, bMirror);
+		if (!bMirror)
+		{
+			return At;
+		}
+		const FMatrix Flip = FScaleMatrix(FVector(-1.0, 1.0, 1.0));
+		FTransform Out(Flip * At.ToMatrixWithScale() * Flip);
+		const FVector Size = Out.GetScale3D();
+		Out.SetScale3D(FVector(-Size.X, Size.Y, Size.Z));
+		return Out;
+	}
+
 	inline FVector Local(const colony::ShipPoint& P)
 	{
 		return FVector(-P.x * 100.0, P.y * 100.0, P.z * 100.0);

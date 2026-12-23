@@ -43,5 +43,50 @@
     ] },
     "ours": ["everything"],
     "note": "sneed 2026-11-17: about 12 m long and 6 m wide, 8 rear seats, 2 pilot seats, a locker behind the pilots, 8 belly lift thrusters, 2 large rear thrusters that swivel for forward flight. Shaped after RimWorld's shuttle, not a copy. Not built by the player: it brings visitors and traders (docs/design/landing.md). The visual parts stand in when the Codex model is missing; UShuttleSubsystem draws it (visual.drawnBy, docs/design/shuttle-draw.md)."
+  },
+  {
+    "defName": "Shuttle_ConcordLander", "parent": "BuildingBase", "label": "Concord lander", "source": "ours",
+    "description": "An armoured shuttle of the Concord: sixteen folding seats, a ramp under the tail, rocket boxes on its shoulders and a twin gun under the nose. It drops troops and is gone again in half a minute.",
+    "size": [9, 16], "passability": "Impassable", "fillPercent": 1.0,
+    "stats": { "maxHitPoints": 1600, "flammability": 0.0 },
+    "shuttle": { "lands": true, "pilotSeats": 2, "passengerSeats": 16, "lengthM": 15.5, "widthM": 8.3, "liftThrusters": 4, "rearThrusters": 2, "door": [4, -1], "hold": [4, 8] },
+    "walkOn": { "cells": [[3, 0], [4, 0], [5, 0], [3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2], [3, 3], [4, 3], [5, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [4, 9]], "floor": [1.0, 3.35, 0.3] },
+    "visual": { "drawnBy": "shuttle", "parts": [
+      { "shape": "box", "size": [4.3, 10.8, 3.4], "at": [0, 0.6, 0.65], "color": [0.62, 0.6, 0.56] },
+      { "shape": "box", "size": [8.2, 3.6, 1.5], "at": [0, -2.8, 2.2], "color": [0.4, 0.39, 0.38] },
+      { "shape": "box", "size": [3.0, 3.4, 1.6], "at": [0, 5.2, 0.9], "color": [0.5, 0.48, 0.44] }
+    ] },
+    "ours": ["everything"],
+    "note": "sneed 2026-12-23: an imperial shuttle for arrivals, quests and so on. Three fittings of one hull (tools/imperial/shuttle.py, docs/design/concord-shuttle.md). Small enough for the cruiser's hangar. Its guns are for show: it doesn't shoot yet."
+  },
+  {
+    "defName": "Shuttle_ConcordEnvoy", "parent": "BuildingBase", "label": "Concord envoy shuttle", "source": "ours",
+    "description": "The shuttle a Concord envoy travels in: the same hull as the lander without its guns, with deep seats, carpet and gold bands.",
+    "size": [9, 16], "passability": "Impassable", "fillPercent": 1.0,
+    "stats": { "maxHitPoints": 1600, "flammability": 0.0 },
+    "shuttle": { "lands": true, "pilotSeats": 2, "passengerSeats": 6, "lengthM": 15.5, "widthM": 8.3, "liftThrusters": 4, "rearThrusters": 2, "door": [4, -1], "hold": [4, 8] },
+    "walkOn": { "cells": [[3, 0], [4, 0], [5, 0], [3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2], [3, 3], [4, 3], [5, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [4, 9]], "floor": [1.0, 3.35, 0.3] },
+    "visual": { "drawnBy": "shuttle", "parts": [
+      { "shape": "box", "size": [4.3, 10.8, 3.4], "at": [0, 0.6, 0.65], "color": [0.62, 0.6, 0.56] },
+      { "shape": "box", "size": [8.2, 3.6, 1.5], "at": [0, -2.8, 2.2], "color": [0.4, 0.39, 0.38] },
+      { "shape": "box", "size": [3.0, 3.4, 1.6], "at": [0, 5.2, 0.9], "color": [0.5, 0.48, 0.44] }
+    ] },
+    "ours": ["everything"],
+    "note": "One hull with Shuttle_ConcordLander (see there)."
+  },
+  {
+    "defName": "Shuttle_ConcordCargo", "parent": "BuildingBase", "label": "Concord cargo shuttle", "source": "ours",
+    "description": "A Concord shuttle fitted out for freight, with crates and drums strapped down either side of a narrow lane and long tanks on its shoulders.",
+    "size": [9, 16], "passability": "Impassable", "fillPercent": 1.0,
+    "stats": { "maxHitPoints": 1600, "flammability": 0.0 },
+    "shuttle": { "lands": true, "pilotSeats": 2, "passengerSeats": 6, "lengthM": 15.5, "widthM": 8.3, "liftThrusters": 4, "rearThrusters": 2, "door": [4, -1], "hold": [4, 8] },
+    "walkOn": { "cells": [[3, 0], [4, 0], [5, 0], [3, 1], [4, 1], [5, 1], [3, 2], [4, 2], [5, 2], [3, 3], [4, 3], [5, 3], [4, 4], [4, 5], [4, 6], [4, 7], [4, 8], [4, 9]], "floor": [1.0, 3.35, 0.3] },
+    "visual": { "drawnBy": "shuttle", "parts": [
+      { "shape": "box", "size": [4.3, 10.8, 3.4], "at": [0, 0.6, 0.65], "color": [0.62, 0.6, 0.56] },
+      { "shape": "box", "size": [8.2, 3.6, 1.5], "at": [0, -2.8, 2.2], "color": [0.4, 0.39, 0.38] },
+      { "shape": "box", "size": [3.0, 3.4, 1.6], "at": [0, 5.2, 0.9], "color": [0.5, 0.48, 0.44] }
+    ] },
+    "ours": ["everything"],
+    "note": "One hull with Shuttle_ConcordLander (see there)."
   }
 ]

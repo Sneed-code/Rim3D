@@ -77,6 +77,8 @@ namespace
 			TEXT("Worn clothes, torn looks, hats and stripping."), TEXT("-SmokeTest=clothes -SmokeTimeout=1800")},
 		{TEXT("shuttle"), TEXT("Shuttle landing"), TEXT("Watch"),
 			TEXT("A visitors' shuttle flying in and landing."), TEXT("-SmokeTest=shuttle -SmokeTimeout=1800")},
+		{TEXT("landers"), TEXT("Concord landers"), TEXT("Watch"),
+			TEXT("Imperial shuttles: troops land and storm out, then an envoy's and a trader's shuttle."), TEXT("-SmokeTest=landers -SmokeTimeout=1800")},
 		{TEXT("sound"), TEXT("Sounds"), TEXT("Watch"),
 			TEXT("Every sound cue, footsteps, weather and music."), TEXT("-SmokeTest=sound -SmokeTimeout=1800")},
 	};
