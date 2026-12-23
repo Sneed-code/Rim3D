@@ -35,10 +35,8 @@ def main():
         codes[m.group(1)] = re.sub(r"\bNoise\.", "Noise", text(m.group(2)))
     bad = 0
     found = list(re.finditer(r"FDistrictArtCode Code\(Material, TEXT\(\"([^\"]+)\"\), (\w+), .*?\);(.*?)Code\.Finish\(\);", cpp, re.S))
-    # A code with an #if is compiled both ways.
-    for m, on in [(m, k) for m in found for k in ((0, 1) if "#if DISTRICT_FAR" in codes[m.group(2)] else (0,))]:
+    for m in found:
         name, code, body = m.groups()
-        name += ", far" if on else ""
         args = ["FMaterialPixelParameters Parameters"]
         body = body.replace("Code.Night();", 'Code.Scalar(TEXT("Night"), 1.0f);')
         for kind, what, rest in re.findall(r"Code\.(Add|Scalar|Vector|Data|Texture|Output)\((?:TEXT\(\"(\w+)\"\)|\*FString::Printf\(TEXT\(\"Paint%d\"\), I\)), ?(.*?)\);", body):
@@ -54,7 +52,7 @@ def main():
         names = [a.split()[-1] for a in ", ".join(args).split(", ")]
         kinds = [a.split()[-2] for a in ", ".join(args).split(", ")]
         decl = "".join("%s g%s;\n" % (k, n) if k in ("Texture2D", "SamplerState") else "static %s g%s;\n" % (k, n) for k, n in zip(kinds, names))
-        src = "#define DISTRICT_FAR %d\n" % on + HEAD + noise + "float3 Node(%s) {\n%s\n}\n%sfloat4 main(float4 at : SV_Position) : SV_Target { return float4(Node(%s), 1); }\n" % (
+        src = HEAD + noise + "float3 Node(%s) {\n%s\n}\n%sfloat4 main(float4 at : SV_Position) : SV_Target { return float4(Node(%s), 1); }\n" % (
             ", ".join(args), codes[code], decl, ", ".join("g" + n for n in names))
         with tempfile.NamedTemporaryFile("w", suffix=".frag", delete=False) as f:
             f.write(src)

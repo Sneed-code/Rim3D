@@ -111,6 +111,9 @@ public:
     const std::vector<BlightedPlant>& blighted() const { return state_.blighted; }
     // Starts a condition now for `hours` game hours without the narrator (tests, dev tools). False if one of that kind is on.
     bool begin(DisasterKind kind, double hours);
+    // Dev tools: the condition of this kind is over with the next step; the plants there are healthy again.
+    void endNow(DisasterKind kind);
+    void cureBlight(const std::vector<CellPos>& cells);
 
     // After loading a save.
     DisasterState state() const;

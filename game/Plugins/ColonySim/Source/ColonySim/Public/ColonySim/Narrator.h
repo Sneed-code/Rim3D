@@ -16,6 +16,7 @@ namespace colony {
 class RaidSystem;
 class StateHasher;
 struct GameTime;
+struct SpawnWish;
 
 // The narrator, its incidents and threat points (task T1). See docs/design/narrator.md.
 //
@@ -164,6 +165,10 @@ public:
     bool setNarrator(const std::string& narrator, const std::string& difficulty, std::string& error);
     // Makes an incident happen now, whatever its timing (`points` 0: the colony's threat points).
     bool fire(const std::string& incident, float points, std::string& error);
+    // What the developer menu asked of the event being made right now, or null (SpawnWish.h).
+    const SpawnWish* wish() const;
+    // The points it would come with now if nobody says (0 for an incident without), Jinx's random factor not included.
+    float usualPoints(const std::string& incident) const;
 
     // The clock has just advanced: on every incident check, runs the two clocks and makes what is due happen.
     void step();

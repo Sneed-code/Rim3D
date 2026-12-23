@@ -534,37 +534,14 @@ namespace
 		"r = lerp(r * lerp(1.0, lerp(0.5, 0.38, Slabs), wet), 0.05, puddle);\n"
 		"bent.xy += (float2(Noise.Hash(float3(floor(grid), 7.0)), Noise.Hash(float3(floor(grid), 8.0))) - 0.5) * 0.05 * Slabs * flat_;\n"
 		"bent = lerp(bent, n + float3(Noise.Value(p * 3.2) - 0.5, Noise.Value(p * 3.2 + 9.0) - 0.5, 0) * 0.03, puddle * 0.85);\n"
-		// A distant block's wall: a window in every bay of every storey, with soft corners, a surround, its reveal in shadow and a
-		// few rooms lit, each brightest under its own lamp (materials.py, plaster). Only the material of far blocks holds this.
-		"OutGlow = 0;\n"
-		"#if DISTRICT_FAR\n"
-		"if (abs(n.z) < 0.5) {\n"
-		"  float along = dot(p, cross(n, float3(0, 0, 1))); float2 grid2 = float2(along / 2.9, (p.z - GroundZ - 0.6) / 3.0);\n"
-		"  float2 bay = floor(grid2); float2 d = frac(grid2) * float2(2.9, 3.0) - float2(1.42, 1.59);\n"
-		"  float h = Noise.Hash(float3(bay, floor(Seed * 97.0) + floor(dot(p, n) * 0.3)));\n"
-		"  float hole = length(max(abs(d) - float2(0.74, 0.65), 0.0)) - 0.1;\n"
-		"  float open = step(hole, 0.0);\n"
-		"  float bars = max(max(step(-0.06, hole), step(abs(d.x), 0.035)), max(step(abs(d.y - 0.3), 0.03), step(abs(abs(d.x) - 0.44), 0.02)));\n"
-		"  float shadow = 1.0 - max(0.75 * smoothstep(0.45, 0.75, d.y), 0.45 * smoothstep(0.62, 0.84, d.x));\n"
-		"  c = lerp(c, float3(0.2, 0.18, 0.16), step(frac(grid2.y), 0.09));\n"
-		"  c = lerp(c, float3(0.62, 0.6, 0.55), 0.45 * step(hole, 0.13) * (1.0 - open));\n"
-		"  c = lerp(c, lerp(0.021, float3(0.05, 0.042, 0.036), bars), open);\n"
-		"  float2 lamp = d - float2((frac(h * 53.1) - 0.5) * 1.1, 0.38); float r2 = frac(h * 87.7);\n"
-		"  float drawn = step(frac(r2 * 3.1) * 1.3 - 0.5, d.x * (r2 > 0.5 ? 1.0 : -1.0)) * (0.45 + 0.15 * sin(d.x * 38.0));\n"
-		"  float room = min(0.5 / (0.2 + dot(lamp * lamp, float2(1.6, 1.0))), 1.9) * (1.0 - 0.7 * drawn) * (0.55 + 0.45 * smoothstep(-0.75, 0.1, d.y)) * (1.0 - 0.94 * bars) * shadow;\n"
-		"  OutGlow = lerp(float3(1.0, 0.36, 0.1), float3(1.0, 0.68, 0.38), frac(h * 31.7)) * room * open * step(h, 0.03 + 0.28 * Lit) * Glow * Night;\n"
-		"  r = lerp(r, 0.15, open); bent = lerp(bent, n, open);\n"
-		"}\n"
-		"#endif\n"
 		"OutRough = r;\n"
 		"OutMetal = saturate(Metal * (1.0 - worn) * (1.0 - drip * Drips * 0.6));\n"
 		"OutNormal = normalize(bent) * Parameters.TwoSidedSign;\n" // cloth is seen from below too
 		"return saturate(c);\n");
 
-	/** bFar: the walls of distant blocks, whose windows are drawn by the material and can be lit. */
-	UMaterial* DistrictArtSurface(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal, bool bFar)
+	UMaterial* DistrictArtSurface(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
 	{
-		UMaterial* Material = DistrictArtMaster(bFar ? TEXT("M_DistrictFar") : TEXT("M_DistrictSurface"));
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictSurface"));
 		if (!Material)
 		{
 			return nullptr;
@@ -572,7 +549,6 @@ namespace
 		Material->bTangentSpaceNormal = false;
 		Material->TwoSided = false;
 		FDistrictArtCode Code(Material, TEXT("District surface"), DistrictArtSurfaceCode, -1500);
-		Code.Node->Code = FString(bFar ? TEXT("#define DISTRICT_FAR 1\n") : TEXT("#define DISTRICT_FAR 0\n")) + DistrictArtSurfaceCode + TEXT("#undef DISTRICT_FAR\n");
 		Code.Add(TEXT("Position"), DistrictArtNode<UMaterialExpressionWorldPosition>(Material, -1000, Code.Row));
 		Code.Add(TEXT("Normal"), DistrictArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
 		Code.Add(TEXT("Vertex"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
@@ -606,22 +582,14 @@ namespace
 		Code.Scalar(TEXT("GroundZ"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
 		Code.Data(TEXT("Style"), 1, 0.0f);
-		Code.Data(TEXT("Lit"), 2, 1.0f);
-		Code.Scalar(TEXT("Glow"), 1.0f);
-		Code.Night();
 		Code.Output(TEXT("OutRough"), CMOT_Float1);
 		Code.Output(TEXT("OutMetal"), CMOT_Float1);
 		Code.Output(TEXT("OutNormal"), CMOT_Float3);
-		Code.Output(TEXT("OutGlow"), CMOT_Float3);
 		Code.Finish();
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutMetal"), MP_Metallic);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
-		if (bFar)
-		{
-			DistrictArtGlow(Material, Code.Node, TEXT("OutGlow"));
-		}
 		return Material;
 	}
 
@@ -853,15 +821,25 @@ namespace
 	}
 
 	// Pieces that bring their own pictures (scanned props, the highway, shop row and street kits): laid on by the model's UVs.
+	// Rows above 0: the far city's houses (wall_sheet.py). Their picture holds that many finishes under each other and Style picks one; blue in
+	// the second picture is window glass, with a room behind it that is lit after dark one time in five (materials.py, picture_mat).
 	const TCHAR* const DistrictArtPhotoCode = TEXT(
-		"float4 d = Texture2DSample(Diff, DiffSampler, UV);\n"
-		"float4 o = Texture2DSample(Orm, OrmSampler, UV);\n"
-		"float2 t = Texture2DSample(Nor, NorSampler, UV).rg * 2.0 - 1.0; t.y *= NormalGreen;\n"
+		"float2 at = UV + float2(0.0, Rows > 0.5 ? round(Style) / Rows : 0.0);\n"
+		"float4 d = Texture2DSample(Diff, DiffSampler, at);\n"
+		"float4 o = Texture2DSample(Orm, OrmSampler, at);\n"
+		"float2 t = Texture2DSample(Nor, NorSampler, at).rg * 2.0 - 1.0; t.y *= NormalGreen;\n"
 		"OutNormal = float3(t, sqrt(saturate(1.0 - dot(t, t))));\n"
 		"OutRough = lerp(Rough, o.g, HasOrm);\n"
 		"OutMetal = lerp(0.0, o.b, HasMetal);\n"
 		"OutMask = d.a;\n"
 		"OutGlow = Texture2DSample(Emit, EmitSampler, UV).rgb * Glow * Lit * Night;\n"
+		"if (Rows > 0.5) {\n"
+		"  float3 cell = float3(floor(UV.x * 25.6), floor((Position.z / 100.0 - GroundZ - 0.6) / 3.0), floor(Seed * 97.0));\n"
+		"  float room = frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453);\n"
+		"  float3 lamp = lerp(float3(1.0, 0.5, 0.2), float3(1.0, 0.74, 0.46), frac(room * 31.7));\n"
+		"  OutGlow = lamp * step(room, 0.2) * o.b * (0.25 + 9.0 * dot(d.rgb, 0.333)) * Glow * Lit * Night;\n"
+		"  OutMetal = 0.0;\n"
+		"}\n"
 		"return lerp(Colour.rgb, d.rgb, HasDiff) * Vertex.rgb * (0.88 + 0.24 * frac(Seed * 7.31));\n");
 
 	UMaterial* DistrictArtPhotoMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal, bool bMasked)
@@ -886,6 +864,10 @@ namespace
 		Code.Scalar(TEXT("HasMetal"), 0.0f);
 		Code.Scalar(TEXT("Rough"), 0.7f);
 		Code.Scalar(TEXT("NormalGreen"), -1.0f);  // the pictures have green up, Unreal wants it down
+		Code.Scalar(TEXT("Rows"), 0.0f);
+		Code.Scalar(TEXT("GroundZ"), 0.0f);
+		Code.Add(TEXT("Position"), DistrictArtNode<UMaterialExpressionWorldPosition>(Material, -1000, Code.Row));
+		Code.Data(TEXT("Style"), 1, 0.0f);
 		Code.Night();
 		Code.Scalar(TEXT("Glow"), 0.0f);
 		Code.Data(TEXT("Seed"), 0, 0.5f);
@@ -1022,7 +1004,6 @@ namespace
 		FString Scans;
 		TMap<FString, UTexture2D*> Textures;
 		UMaterial* Surface = nullptr;
-		UMaterial* Far = nullptr;
 		UMaterial* Glow = nullptr;
 		UMaterial* Leaf = nullptr;
 		UMaterial* Mist = nullptr;
@@ -1118,7 +1099,7 @@ namespace
 		const bool bGlow = bLamp || Kind == TEXT("lit_window") || Kind == TEXT("tower_glass") || Kind == TEXT("dial_glass") || Kind == TEXT("glow") || Kind == TEXT("flame") || Kind == TEXT("light_panel");
 		const bool bMist = Kind == TEXT("steam") || Kind == TEXT("mist_bank");
 		const bool bGlass = Kind == TEXT("clear_glass");
-		UMaterial* const Master = bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : (Row.HasTypedField<EJson::Boolean>(TEXT("far")) && Row.GetBoolField(TEXT("far")) ? Look.Far : Look.Surface)));
+		UMaterial* const Master = bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : Look.Surface));
 		UMaterialInstanceConstant* const Out = Look.Instance(Slot, Master);
 		if (!Out)
 		{
@@ -1300,6 +1281,12 @@ namespace
 		Set(TEXT("Rough"), DistrictArtNumberField(Row, TEXT("rough"), 0.7f));
 		Picture(TEXT("nor"), TEXT("Nor"), true, false);
 		Set(TEXT("Glow"), Picture(TEXT("emissive"), TEXT("Emit"), false, false) ? DistrictArtNumberField(Row, TEXT("power"), 1.0f) : 0.0f);
+		bool bSheet = false;
+		if (Row.TryGetBoolField(TEXT("sheet"), bSheet) && bSheet)
+		{
+			Set(TEXT("Rows"), 8.0f);
+			Set(TEXT("Glow"), DistrictArtNumberField(Row, TEXT("power"), 0.5f));
+		}
 		UMaterialEditingLibrary::SetMaterialInstanceVectorParameterValue(Out, TEXT("Colour"), DistrictArtColourField(Row, TEXT("colour"), FLinearColor(0.5f, 0.5f, 0.5f)));
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
 		Look.Failures += DistrictArtSave(Out) ? 0 : 1;
@@ -1415,8 +1402,7 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	{
 		return 1;
 	}
-	Look.Surface = DistrictArtSurface(Diff, Rough, Normal, false);
-	Look.Far = DistrictArtSurface(Diff, Rough, Normal, true);
+	Look.Surface = DistrictArtSurface(Diff, Rough, Normal);
 	Look.Glow = DistrictArtGlowMaster();
 	Look.Leaf = DistrictArtLeafMaster();
 	Look.Mist = DistrictArtMistMaster();
@@ -1424,7 +1410,7 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.Photo = DistrictArtPhotoMaster(Diff, Rough, Normal, false);
 	Look.PhotoCut = DistrictArtPhotoMaster(Diff, Rough, Normal, true);
 	Look.Screen = DistrictArtScreenMaster(Diff, Rough, Normal);
-	for (UMaterial* Master : {Look.Surface, Look.Far, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen})
+	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen})
 	{
 		if (!Master)
 		{

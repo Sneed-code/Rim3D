@@ -663,6 +663,26 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
     return true;
 }
 
+bool QuestSystem::startNow(uint32_t id, std::string& error) {
+    if (!accept(id, error)) {
+        return false;
+    }
+    if (Quest* quest = findMutable(id); quest != nullptr && quest->state == QuestState::Active && quest->launchAt > now()) {
+        quest->launchAt = now();
+    }
+    return true;
+}
+
+void QuestSystem::dropQuest(uint32_t id) {
+    if (Quest* quest = findMutable(id); quest != nullptr && quest->state == QuestState::Active && errands_ != nullptr) {
+        const Def* def = defs_.find("Quests", quest->kind);
+        if (def != nullptr && def->text("questType") == kErrandQuestType) {
+            errands_->drop(*quest);
+        }
+    }
+    std::erase_if(state_.quests, [&](const Quest& q) { return q.id == id; });
+}
+
 bool QuestSystem::decline(uint32_t id, std::string& error) {
     Quest* quest = findMutable(id);
     if (quest == nullptr || quest->state != QuestState::Offered) {

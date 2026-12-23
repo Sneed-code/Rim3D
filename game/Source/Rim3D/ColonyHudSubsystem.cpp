@@ -1402,6 +1402,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		{
 			DrawDevTravelPage(Bridge, Width, bEsc);
 		}
+		else if (GameMenuPage == 4)
+		{
+			DrawDevEventsPage(Bridge, Width, bEsc);
+		}
 		else
 		{
 			// Just the options, no title (sneed 2026-12-04).

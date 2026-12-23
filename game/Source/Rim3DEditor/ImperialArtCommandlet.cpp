@@ -49,6 +49,8 @@ DEFINE_LOG_CATEGORY_STATIC(LogImperialArt, Log, All);
 
 namespace
 {
+	bool ImperialArtFinish(UMaterial* Material);  // compiles a master, further down
+
 	FString ImperialArtFolder = TEXT("/Game/Rim3D/Generated/Imperial");  // -folder= changes it, for another ship
 
 	bool ImperialArtSave(UObject* Object)

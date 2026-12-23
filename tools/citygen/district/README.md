@@ -23,6 +23,9 @@ Rules: `docs/design/city-district-rules.md`.
 | `materials.py` | materials from Poly Haven photo scans with wear, damp and dyes |
 | `signs.py` | hangs the baked shop signs, awnings and paint |
 | `people.py`, `extract_poses.py` | crowd stand-ins: the game's own bodies and clothes posed from the project's mocap clips |
+| `wall_sheet.py` | photographs the district's own walls in all eight finishes (`district --walls 6650 --out walls.json` first), about 2 min a row |
+| `far_kit.py` | houses and slabs of the far city, wearing those photographs |
+| `green_kit.py` | moss, and the soil, rubble and broken wall of an overgrown plot |
 | `emblem_pieces.py` | the empire emblem's models (branch bhmdtz) as library pieces `IS_Emblem`, `IS_Medal`, `IS_EmblemCloth` |
 | `render.py`, `grade.py` | Cycles picture, then haze, glow and film grade |
 
@@ -37,11 +40,13 @@ props, `people/`) and scans from `$RIM3D_SCANS`. None of these are in Git.
     python3 get_scans.py --out SCANS
     python3 scene.py --tile ... --highway hw.json --focus 2810,3610 --out data/city/scenes/harbourside.json
 
+    python3 wall_sheet.py --walls walls.json --out SHEET     then copy its three jpgs into BORROWED/textures (and $RIM3D_EMBLEM for previews)
+
     python3 pack.py --kit KIT --borrowed BORROWED --scans SCANS --out PACK      packs for the PC, lists data/city/district_files.json
     python3 cost.py --tool build/district --scene ... --borrowed BORROWED/borrowed.json      triangles, pieces, draws per setting
 
 `check_shaders.py` compiles the HLSL text of `DistrictArtCommandlet.cpp` in the cloud (needs `glslang-tools`); run it after every change there.
 
-`pack.py --unpack` puts them into `Rim3D_Codex/CityDistrict/kit`, `borrowed` and `scans` on the PC (0.9 GB; `docs/setup/district-pc-test.md`). The art step
+`pack.py --unpack` puts them into `Rim3D_Codex/CityDistrict/kit`, `borrowed` and `scans` on the PC (1.3 GB; `docs/setup/district-pc-test.md`). The art step
 `district-art` turns them into Unreal models and materials, `UDistrictSubsystem` draws a scene, and the smoke test `district`
 (Debug > City district) photographs it on all four graphics settings.

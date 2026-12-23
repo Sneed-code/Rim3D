@@ -36,9 +36,11 @@ which disease by the biome's `diseases`. No big threat before `firstThreatDay` (
 
 Both clocks stand still while (`Sim::eventsHeld`):
 
-- enemies are on the colony's map, or an event began less than 4 hours ago (friendly: 1);
+- enemies are on the colony's map;
 - the main character is away: on another map, in a caravan or flying;
 - a quest is under way at its place, or a quest's own raid is due within 6 hours.
+
+An event counts as under way for at least 4 hours (friendly: 1): the clocks run on, but nothing else starts.
 
 **A quest begins at its place**: accepting it holds nothing. It is under way once somebody of the colony is within 15 m of the place (or on its
 map), until an hour after they left. **"Start now"** (`QuestCommand "start"`) puts it under way from anywhere; a quest whose raid comes to the

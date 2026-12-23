@@ -479,7 +479,7 @@ void NarratorSystem::checkIncidents() {
         return;  // only the traveller, so far
     }
     const auto passed = static_cast<double>(rules_.checkSeconds);
-    if (eventFresh() || (hold_ && hold_())) {
+    if (hold_ && hold_()) {
         state_.held = std::min(static_cast<double>(rules_.buildUpDays) * static_cast<double>(kSecondsPerDay), state_.held + passed);
         state_.waiting = true;
         return;
@@ -494,6 +494,9 @@ void NarratorSystem::checkIncidents() {
     state_.held = std::max(0.0, state_.held - passed * faster);
     state_.hostileLeft = std::max(0.0, state_.hostileLeft - passed * hostileTick);
     state_.friendlyLeft = std::max(0.0, state_.friendlyLeft - passed * friendlyTick);
+    if (eventFresh()) {
+        return;  // the last one is hardly over: what is due waits for the next check
+    }
     const auto retry = static_cast<double>(rules_.retryHours) * static_cast<double>(kSecondsPerHour);
     const auto fresh = [&](float hours) { state_.quietUntil = now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour)); };
     if (hostileTick > 0.0 && now() >= state_.restUntil) {
@@ -635,7 +638,35 @@ bool NarratorSystem::firstRaidWorker(IncidentFiring& f) {
     return true;
 }
 
+const SpawnWish* NarratorSystem::wish() const { return raids_.wish(); }
+
+float NarratorSystem::usualPoints(const std::string& name) const {
+    const Incident* inc = incident(name);
+    if (inc == nullptr || !inc->hasPoints) {
+        return 0.0f;
+    }
+    float p = threatPoints() * inc->pointsFactor;
+    if (inc->pointsMax > 0.0f) {
+        p = std::min(p, inc->pointsMax);
+    }
+    return std::clamp(p, minPoints_, maxPoints_);
+}
+
+// The way a raid was asked to come from the developer menu.
+static RaidStrategy narratorRaidWay(const std::string& way) {
+    for (const RaidStrategy strategy : {RaidStrategy::Sappers, RaidStrategy::DropPods, RaidStrategy::Thieves, RaidStrategy::Kidnappers, RaidStrategy::Siege,
+                                        RaidStrategy::Saboteurs, RaidStrategy::Abductors, RaidStrategy::Frenzy}) {
+        if (way == raidStrategyName(strategy)) {
+            return strategy;
+        }
+    }
+    return RaidStrategy::Assault;
+}
+
 bool NarratorSystem::raidWorker(IncidentFiring& f) {
+    const SpawnWish* asked = raids_.wish();
+    const bool wayAsked = asked != nullptr && !asked->way.empty();
+    const int edge = asked == nullptr ? -1 : asked->way == "Landers" ? kRaidByLander : asked->edge;
     // A faction that is the colony's enemy (always, or by goodwill), has raiders to send and has shown itself by now
     // (docs/design/factions.md). One that can't be an enemy strikes back where it was hit, but sends no raids.
     std::vector<const Def*> factions;
@@ -648,12 +679,22 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
             factions.push_back(&def);
         }
     }
+    if (asked != nullptr && !asked->faction.empty()) {
+        // Asked for by name: whatever it thinks of the colony.
+        const Def* only = defs_.find("Factions", asked->faction);
+        factions.clear();
+        if (only == nullptr || only->count("pawnKinds") == 0) {
+            f.error = "that faction has no fighters to send";
+            return false;
+        }
+        factions.push_back(only);
+    }
     while (!factions.empty()) {
         const size_t pick = rng_.below(static_cast<uint32_t>(factions.size()));
         const Def& faction = *factions[pick];
         std::string error;
         // F12: the way it comes is drawn by weight (sappers when walls shut the colony in, pods, thieves, kidnappers).
-        RaidStrategy strategy = raids_.pickStrategy(f.points, faction.defName());
+        RaidStrategy strategy = wayAsked ? narratorRaidWay(asked->way) : raids_.pickStrategy(f.points, faction.defName());
         // Those who come only at night wait for it, and nobody hears of it (cultists).
         if (!f.forced && faction.count("raidHours") >= 2) {
             const float from = static_cast<float>(faction.number("raidHours.0", 22.0));
@@ -669,11 +710,11 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
             f.squad = scouts;
             return true;
         }
-        bool started = raids_.startRaid(faction.defName(), f.points, -1, strategy, -1.0f, error);
-        if (!started && strategy != RaidStrategy::Assault && strategy != RaidStrategy::Sappers) {
+        bool started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
+        if (!started && !wayAsked && strategy != RaidStrategy::Assault && strategy != RaidStrategy::Sappers) {
             // No room for a camp, nothing to steal or to blow up: they come straight in instead.
             strategy = RaidStrategy::Assault;
-            started = raids_.startRaid(faction.defName(), f.points, -1, strategy, -1.0f, error);
+            started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
         }
         if (started) {
             const Squad& squad = raids_.state().squads.back();

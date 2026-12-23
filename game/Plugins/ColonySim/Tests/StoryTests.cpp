@@ -294,6 +294,13 @@ TEST_CASE("story: one thing at a time: a quest at its place holds events, Start 
     sim->quests().prepareStory();
     storyRun(*sim, 1);
     STORY_REQUIRE(storyAdvance(*sim));
+    storyRun(*sim, 2);
+    StorySiteState& wreck = places.made["story.long_mercy"];
+    wreck.x = wreck.y = 12.0f;  // well away from the camp
+    wreck.radius = 4.0f;
+    for (Quest& q : sim->quests().state().quests) {
+        q.startedAt = q.seenAt = 0;
+    }
     storyRun(*sim, 61);
     const Quest* chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
@@ -312,8 +319,8 @@ TEST_CASE("story: one thing at a time: a quest at its place holds events, Start 
     const Entity her = storyMainCharacter(*sim);
     Position& pos = sim->things().registry().get<Position>(her);
     const Position before = pos;
-    pos.x = 40.0f;
-    pos.y = 75.0f;
+    pos.x = 12.0f;
+    pos.y = 28.0f;
     sim->stepQuestPlaces();
     std::string why;
     CHECK(sim->eventsHeld(&why));

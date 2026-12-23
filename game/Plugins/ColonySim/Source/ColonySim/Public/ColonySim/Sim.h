@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/DevEvents.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
@@ -354,12 +355,11 @@ public:
     void writeQuests(Snapshot& out) const;
     int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
-    // One thing at a time (sneed 2026-12-23, docs/design/narrator.md): enemies are on the colony's map; or anything else is under
-    // way that a quest's raid must wait for (the main character is away, a quest is being done at its place); or, for chance
-    // events, a quest's raid is about to come as well. `why` gets it in plain words.
-    bool homeAttacked() const;
-    bool homeBusy(std::string* why = nullptr) const;
-    bool eventsHeld(std::string* why = nullptr) const;
+    // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
+    bool homeAttacked() const;                            // enemies are on the colony's map
+    bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
+    bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events
     bool placesWait() const { return home_ != nullptr ? home_->homeAttacked() : homeAttacked(); }
     bool mainAway() const;
     int homeTile() const;  // the colony's world tile; -1 in a game without a world
@@ -730,6 +730,11 @@ public:
     const GodModeState& godModeState() const { return godMode_; }
     // Developer options for looking round the world (docs/design/dev-travel.md).
     const DevOptions& devOptions() const { return dev_; }
+    // The developer menu that makes events happen (docs/design/dev-events.md): everything that can, what it has made that is
+    // not over yet, and what is left of one of those in plain words.
+    std::vector<DevEventInfo> devEventList() const;
+    const std::vector<DevEventRecord>& devEventRecords() const { return devEvents_.records; }
+    std::string devEventLeft(const DevEventRecord& record) const;
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -1045,6 +1050,20 @@ private:
     // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
     Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
+    // Developer events (DevEvents.cpp).
+    void applyDevEventCommand(const DevEventCommand& command, uint64_t id);
+    bool fireDevEvent(const DevEventCommand& command, std::string& error);
+    bool makeDevEvent(const DevEventCommand& command, std::string& label, std::string& error);
+    bool clearDevEvent(uint32_t id, std::string& error);
+    void clearDevEnemies();
+    void devRemoveSquads(const std::vector<uint32_t>& ids);
+    bool devRemovePawn(Entity pawn);
+    void devRemoveThing(Entity thing);
+    bool devTaken(Entity thing) const;
+    void tagDevSpawned(Entity thing, uint32_t event);
+    void devFallLanded(uint32_t fall, Entity made);  // from ClusterSystem
+    void followDevEvents();
+    void stepDevEvents();
     void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();
@@ -1242,6 +1261,7 @@ private:
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
     DevOptions dev_;
+    DevEventState devEvents_;  // docs/design/dev-events.md
 };
 
 }  // namespace colony

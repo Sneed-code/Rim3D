@@ -136,6 +136,9 @@ public:
 	/** Developer travel (docs/design/dev-travel.md): the main character is on this world tile at once, under 0 home, and the
 	 *  view with it. Runs one step, paused or not. Empty when it worked, else why not, in plain words. */
 	FString DevTravel(int32 Tile);
+	/** The developer menu's events (docs/design/dev-events.md) on the viewed map, or the colony's own. At once, paused or not.
+	 *  Empty when it worked, else why not, in plain words. */
+	FString DevEvent(colony::DevEventCommand Command, bool bOnColony);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;

@@ -259,6 +259,20 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recipe"] = god->recipe;
         return j;
     }
+    if (const auto* devEvent = std::get_if<DevEventCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(devEvent->action);
+        j["key"] = devEvent->key;
+        j["points"] = devEvent->points;
+        j["faction"] = devEvent->wish.faction;
+        j["way"] = devEvent->wish.way;
+        j["edge"] = devEvent->wish.edge;
+        j["here"] = devEvent->wish.hasCell;
+        j["x"] = devEvent->wish.cell.x;
+        j["y"] = devEvent->wish.cell.y;
+        j["start"] = devEvent->start;
+        j["record"] = devEvent->record;
+        return j;
+    }
     if (const auto* mark = std::get_if<ThingMarkCommand>(&logged.command)) {
         j["thing"] = entt::to_integral(mark->thing);
         j["mark"] = static_cast<int>(mark->mark);
@@ -929,7 +943,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2559,6 +2573,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.action = static_cast<GodModeAction>(action);
             c.pawn = static_cast<Entity>(pawn);
             c.building = static_cast<Entity>(building);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "DevEvent") {
+            DevEventCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.text(j, "key", c.key, where) || !r.number(j, "points", c.points, where) ||
+                !r.text(j, "faction", c.wish.faction, where) || !r.text(j, "way", c.wish.way, where) || !r.integer(j, "edge", c.wish.edge, where) ||
+                !r.flag(j, "here", c.wish.hasCell, where) || !r.integer(j, "x", c.wish.cell.x, where) || !r.integer(j, "y", c.wish.cell.y, where) ||
+                !r.flag(j, "start", c.start, where) || !r.integer(j, "record", c.record, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(DevEventAction::ClearEnemies)) {
+                return r.fail(where + ".action must be 0 (fire), 1 (clear) or 2 (clear enemies)");
+            }
+            c.action = static_cast<DevEventAction>(action);
             out.command = std::move(c);
             return true;
         }
