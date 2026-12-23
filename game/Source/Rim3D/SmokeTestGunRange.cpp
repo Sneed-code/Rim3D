@@ -168,6 +168,7 @@ namespace
 		float ClipWorst = 0.0f;
 		float ClipNaturalWorst = 0.0f;
 		TMap<FString, float> ClipWorstBy;
+		TMap<FString, int32> ClipBadBy;  // hand-frames with an arm in the gun, by the same keys
 		TSet<FString> ShapeNoted;
 		TMap<FString, int32> ShortBy;  // hand-frames off the grip per gun, view and arm
 		float ArmWorstTwist = 0.0f;
@@ -991,7 +992,9 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 				}
 				for (const bool bRight : {true, false})
 				{
-					if (Anim->GetHandGoal(bRight).Alpha < 0.99f)
+					// On its goal in the pose now drawn: a goal set this frame is only solved with the next pose, so an arm on its
+					// way to or from a grip is read once it is there.
+					if (FMath::Min(Anim->GetHandGoal(bRight).Alpha, Anim->GetSolvedAlpha(bRight)) < 0.99f)
 					{
 						continue;
 					}
@@ -1057,14 +1060,17 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					State->ArmWorstGap = FMath::Max(State->ArmWorstGap, Gap);
 					// Arms clear of the gun (sneed 2026-11-30: "review all ranged weapons and ensure there's none of this
 					// going on at rest or when aiming"): the drawn arm's flesh against the drawn gun's shape, every frame a
-					// hand holds a rack gun in third person. Over 2.5 cm in counts (a cm or so is an arm resting on it).
+					// hand holds a rack gun in third person, both as the last pose drew them (this frame's isn't made yet, and the
+					// gun component may already be on its way to it). Over 2.5 cm in counts (a cm or so is an arm resting on it).
 					const int32 HeldNow = G->GetHeldRackIndex();
 					const UWeaponDrawSubsystem* Draw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();
-					const UStaticMeshComponent* GunNow = Draw ? Draw->GetHandsComponent(State->Player) : nullptr;
-					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && GunNow && GunNow->IsVisible())
+					const UStaticMeshComponent* GunNow = nullptr;
+					FTransform GunT;
+					const bool bGunDrawn = Draw && Draw->GetDrawnGun(State->Player, GunNow, GunT);
+					if (FCString::Strcmp(View, TEXT("third person")) == 0 && HeldNow >= 0 && HeldNow < GunCountNow() && bGunDrawn && GunNow->IsVisible())
 					{
 						const FMakeHumanShape& GunShape = HoldDraw::WeaponShape(GunNow);
-						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunNow->GetComponentTransform(), GunShape);
+						const float DrawnClip = HoldDraw::DrawnArmClip(Mesh, bRight, GunT, GunShape);
 						float SolvedClip = 0.0f, NaturalClip = 0.0f;
 						int32 SolvedTubes = 0;
 						FVector SolvedShoulder = FVector::ZeroVector, SolvedFirstTube = FVector::ZeroVector;
@@ -1077,6 +1083,7 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 						if (DrawnClip > 2.5f)
 						{
 							++State->ClipBad;
+							++State->ClipBadBy.FindOrAdd(ClipKey);
 							if (DrawnClip > WorstClip + 1.0f)
 							{
 								colony::arm::ArmAngles AskedNow;
@@ -1084,7 +1091,6 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 								Anim->GetWantedArm(bRight, AskedNow, CurlNow, SwingNow);
 								// Where the arm is in the gun's own frame (x out of the muzzle, y right, z up, cm from the grip),
 								// so a note says which part of the gun the arm goes through.
-								const FTransform GunT = GunNow->GetComponentTransform();
 								const auto InGun = [&GunT, Mesh](const TCHAR* ArmBone)
 								{
 									const FVector InGunAt = GunT.InverseTransformPosition(Mesh->GetSocketLocation(ArmBone));
@@ -1769,7 +1775,11 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 					Notes.Add(FString::Printf(TEXT("gunrange: flick from %u to %u (%s), %d flicks, %d living targets within 20 m besides the one held"),
 						entt::to_integral(State->FlickFrom), entt::to_integral(P->GetFocusTarget()), bSwitched ? TEXT("switched") : TEXT("DID NOT SWITCH"),
 						P->GetFlicksSent(), Beside));
-					if (State->FlickFrom == colony::kNoEntity)
+					if (State->FlickFrom == colony::kNoEntity && Beside == 0)
+					{
+						Notes.Add(TEXT("gunrange: Tab and flick not tested: nobody alive within 20 m"));
+					}
+					else if (State->FlickFrom == colony::kNoEntity)
 					{
 						Fail(TEXT("gunrange: Tab locked on to nobody, so the mouse flick could not be tried"));
 					}
@@ -2445,15 +2455,21 @@ void USmokeTestSubsystem::BuildGunRangePhases()
 			FString Line;
 			for (const FString& K : Keys)
 			{
-				Line += FString::Printf(TEXT("%s%s %.1f"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K]);
+				const int32* BadFrames = State->ClipBadBy.Find(K);
+				Line += FString::Printf(TEXT("%s%s %.1f (%d)"), Line.IsEmpty() ? TEXT("") : TEXT(", "), *K, State->ClipWorstBy[K], BadFrames ? *BadFrames : 0);
 			}
-			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm): %s"), *Line));
+			Notes.Add(FString::Printf(TEXT("gunrange: worst arm-in-gun per gun (cm, and the hand-frames over 2.5): %s"), *Line));
 			FString ShortLine;
 			for (const TPair<FString, int32>& Pair : State->ShortBy)
 			{
 				ShortLine += FString::Printf(TEXT("%s%s %d"), ShortLine.IsEmpty() ? TEXT("") : TEXT(", "), *Pair.Key, Pair.Value);
 			}
 			Notes.Add(FString::Printf(TEXT("gunrange: hand-frames off the grip per gun: %s"), *ShortLine));
+		}
+		// The whole tour holds every gun in third person: no frame measured means the drawn gun or the solve was never read.
+		if (State->ArmFrames > 0 && State->ClipFrames == 0 && !State->bOnlyBows && !State->bOnlyHit && !State->bOnlyPila && !State->bOnlyWreck)
+		{
+			Fail(TEXT("gunrange: no hand-frame was measured against the gun it holds"));
 		}
 		// A few frames at a switch or a blend are allowed (under 2%); more is a hold whose arm goes through the gun.
 		if (State->ClipFrames > 0 && State->ClipBad * 50 > State->ClipFrames)

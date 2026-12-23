@@ -1066,6 +1066,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	FTransform FinalHand[2];
 	bool bFinal[2] = {false, false};
 	bSolved[0] = bSolved[1] = false;
+	SolvedAlpha[0] = SolvedAlpha[1] = 0.0f;
 	// A hand given in the other hand's space goes after that one.
 	int32 Order[2] = {1, 0};
 	if (Goals[1].Space == EMakeHumanGoalSpace::OtherHand && Goals[0].Space != EMakeHumanGoalSpace::OtherHand)
@@ -1743,6 +1744,7 @@ void FMakeHumanArmsNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		bFinal[Side] = true;
 		ShortBy[Side] = static_cast<float>(Solve.shortBy);
 		bSolved[Side] = true;
+		SolvedAlpha[Side] = GoalAlpha;
 	}
 	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
 }
@@ -1835,6 +1837,11 @@ bool UMakeHumanAnimInstance::GetArmClip(bool bRight, float& OutClip, float& OutN
 	OutShoulder = Node.ClipShoulder[Side];
 	OutFirstTube = Node.ClipFirstTube;
 	return true;
+}
+
+float UMakeHumanAnimInstance::GetSolvedAlpha(bool bRight) const
+{
+	return GetProxyOnGameThread<FMakeHumanAnimProxy>().ArmsIK.SolvedAlpha[bRight ? 1 : 0];
 }
 
 bool UMakeHumanAnimInstance::GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const
@@ -2030,6 +2037,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		LimpArms.Alpha[0] = MakeHuman->GetArmLimp(false);
 		LimpArms.Alpha[1] = MakeHuman->GetArmLimp(true);
 		LimpArms.DeltaTime = DeltaSeconds;
+		ArmsIK.SolvedAlpha[0] = ArmsIK.SolvedAlpha[1] = 0.0f;  // the node isn't run at all without a goal
 		ArmsIK.Goals[0] = MakeHuman->HandGoals[0];
 		ArmsIK.Goals[1] = MakeHuman->HandGoals[1];
 		for (int32 Side = 0; Side < 2; ++Side)

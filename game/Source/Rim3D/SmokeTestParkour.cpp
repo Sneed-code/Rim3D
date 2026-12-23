@@ -405,13 +405,14 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	};
 	Phases.Add(MoveTemp(Climb));
 	// 2b. Standing at a wall and pressing the jump key (T): the climb from standing, hand over hand, over the top
-	// (sneed 2026-12-09). Ends on the wall's top; the run on drops off it.
+	// (sneed 2026-12-09). Then a run over the top, off the far side, and a stop there.
 	FPhase TClimb;
 	TClimb.Name = TEXT("parkour_tclimb");
 	TClimb.WarmupSeconds = 0.1f;
 	TClimb.MeasureSeconds = 11.0f;  // up, over the top and off it, down on the ground before the vault phase starts
 	TClimb.ScreenshotAt = 2.2f;
 	const TSharedRef<int32> TClimbStage = MakeShared<int32>(0);
+	const TSharedRef<float> TClimbStoodAt = MakeShared<float>(0.0f);
 	TClimb.Setup = [=]()
 	{
 		*TClimbStage = 0;
@@ -437,25 +438,38 @@ void USmokeTestSubsystem::BuildParkourPhases()
 			if (Gap <= 0.9)
 			{
 				*TClimbStage = 1;
+				*TClimbStoodAt = State->Age;
 			}
 		}
-		else if (*TClimbStage < 20)
+		else if (*TClimbStage == 1)
 		{
-			++*TClimbStage;  // stood still a few frames
+			// Stood still a third of a second (it was 20 frames, 2.5 s of the phase at 8 frames a second).
+			if (State->Age - *TClimbStoodAt >= 0.33f)
+			{
+				Body->Jump();
+				*TClimbStage = 2;
+			}
 		}
-		else if (*TClimbStage == 20)
-		{
-			Body->Jump();
-			*TClimbStage = 21;
-		}
-		else if (*TClimbStage == 21 && Bridge())
+		else if (*TClimbStage == 2 && Bridge())
 		{
 			// Up on the top: run on over it and off the far side, down on the ground for the vault phase.
 			const colony::ThingView* Seen = Bridge()->GetCurrentSnapshot().find(State->Me);
 			if (Seen && Seen->perched && Seen->traverse.kind == colony::TraverseKind::None)
 			{
 				Body->SetScriptedInput(0.0, 1.0, false, false);
-				*TClimbStage = 22;
+				*TClimbStage = 3;
+			}
+		}
+		else if (*TClimbStage == 3 && Bridge())
+		{
+			// Down on the far side (the drop and its roll done): stop there. Running on for the rest of the phase covered 30
+			// cells and ended at the map's east edge, with the next phase's sandbags on its last column (PC run 2026-12-22).
+			const colony::ThingView* Seen = Bridge()->GetCurrentSnapshot().find(State->Me);
+			if (Seen && !Seen->perched && Seen->level == 0 && Seen->traverse.kind == colony::TraverseKind::None &&
+				Body->GetSimPosition().X > static_cast<double>(State->ObstacleX) + 2.0)
+			{
+				Body->SetScriptedInput(0.0, 0.0, false, false);
+				*TClimbStage = 4;
 			}
 		}
 	};
@@ -473,7 +487,11 @@ void USmokeTestSubsystem::BuildParkourPhases()
 		}
 		if (AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr)
 		{
-			Body->SetScriptedInput(0.0, 1.0, false, false);  // on over the top and off, as the next phase expects
+			Body->SetScriptedInput(0.0, 1.0, false, false);  // on the same way, as the next phase expects
+		}
+		if (*TClimbStage != 4)
+		{
+			Fail(FString::Printf(TEXT("parkour_tclimb: never came down off the far side of the wall (stage %d)"), *TClimbStage));
 		}
 	};
 	Phases.Add(MoveTemp(TClimb));
@@ -502,7 +520,9 @@ void USmokeTestSubsystem::BuildParkourPhases()
 	FPhase Slow;
 	Slow.Name = TEXT("parkour_slow");
 	Slow.WarmupSeconds = 0.1f;
-	Slow.MeasureSeconds = 8.0f;
+	// Climb, drop and roll take 4 s, the sandbags one more. At 8 s the run came to the T climb's old wall and the phase ended
+	// halfway up it (the lane is shorter since that climb stops past its wall).
+	Slow.MeasureSeconds = 6.0f;
 	Slow.ScreenshotAt = 2.0f;
 	Slow.Setup = [=]()
 	{
