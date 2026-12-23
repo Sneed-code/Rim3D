@@ -795,6 +795,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     husbandry_->setTameAttackHook([this](Entity handler, Entity) { tameRunners_.push_back(handler); });
     jobs_->setAnimalWorkGate([this](Entity animal) { return animals_->mayWork(animal); });
     raids_ = std::make_unique<RaidSystem>(*things_, map_, *rooms_, *combat_, *health_, *jobs_, *fighters_, *defs_, time_, rng_);
+    raids_->setValues(roomStats_.get());
     // Hotter than the pawn can stand, and much hotter than outside: in a heat wave every house is hot, and still a shelter.
     raids_->setTooHot([this](Entity pawn, CellPos cell) {
         float low = 0.0f;
@@ -1317,6 +1318,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
+    travellers_ = std::make_unique<TravellerSystem>(*this);
+    quests_->setTravellers(travellers_.get());
     disasters_ = std::make_unique<DisasterSystem>(*narrator_, *power_, *weather_, *plants_, *farming_, *things_, *health_, *mood_,
                                                   *animals_, *fire_, *combat_, map_, *defs_, time_, settings.seed);
     disasters_->setEventLog(&events_);
@@ -1324,6 +1327,14 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     disasters_->setShelter([this](CellPos c) { return glassHouses_->sheltered(c); });
     narrator_->setQuestPace([this] {
         return NarratorSystem::Pace{quests_->tuned("offers.firstDay", 2.0f), quests_->tuned("offers.gapDays", 3.0f), quests_->tuned("offers.chance")};
+    });
+    narrator_->setWorker("TravellerArrives", [this](IncidentFiring& f) {
+        uint32_t id = 0;
+        if (!quests_->offerTraveller({}, id, f.error)) {
+            return false;
+        }
+        f.text = quests_->offerText(*quests_->find(id));
+        return true;
     });
     narrator_->setWorker("QuestOffer", [this](IncidentFiring& f) {
         uint32_t id = 0;
@@ -2229,6 +2240,53 @@ void Sim::applySleepCommand(const SleepCommand& sleep, uint64_t id) {
     }
 }
 
+namespace {
+
+template <typename T, typename = void>
+struct SimHasPawn : std::false_type {};
+template <typename T>
+struct SimHasPawn<T, std::void_t<decltype(std::declval<const T&>().pawn)>> : std::is_same<std::decay_t<decltype(std::declval<const T&>().pawn)>, Entity> {};
+template <typename T, typename = void>
+struct SimHasPawns : std::false_type {};
+template <typename T>
+struct SimHasPawns<T, std::void_t<decltype(std::declval<const T&>().pawns)>>
+    : std::is_same<std::decay_t<decltype(std::declval<const T&>().pawns)>, std::vector<Entity>> {};
+
+}  // namespace
+
+// Is this command an order to a guest of the colony (Travellers.h)? Looking after them is no order.
+bool Sim::guestOrdered(const Command& command, std::optional<Command>& others) const {
+    const entt::registry& reg = things_->registry();
+    if (reg.storage<HouseGuest>() == nullptr || reg.view<const HouseGuest>().empty()) {
+        return false;
+    }
+    const auto guest = [&](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<HouseGuest>(e); };
+    return std::visit(
+        [&](const auto& c) {
+            using T = std::decay_t<decltype(c)>;
+            if constexpr (std::is_same_v<T, DamagePawnCommand> || std::is_same_v<T, TendPawnCommand> || std::is_same_v<T, AssignBedCommand> ||
+                          std::is_same_v<T, SetMedicalCareCommand> || std::is_same_v<T, UnstuckCommand> || std::is_same_v<T, SetFactionCommand>) {
+                return false;
+            } else if constexpr (SimHasPawn<T>::value) {
+                return guest(c.pawn);
+            } else if constexpr (SimHasPawns<T>::value) {
+                if (std::none_of(c.pawns.begin(), c.pawns.end(), guest)) {
+                    return false;
+                }
+                T rest = c;  // everybody else of the group does it
+                rest.pawns.erase(std::remove_if(rest.pawns.begin(), rest.pawns.end(), guest), rest.pawns.end());
+                if (!rest.pawns.empty()) {
+                    others = Command{std::move(rest)};
+                    return false;
+                }
+                return true;
+            } else {
+                return false;
+            }
+        },
+        command);
+}
+
 void Sim::applyCommand(const Command& command, uint64_t id) {
     std::string error;
     // A colonist in a mental break takes no orders: it isn't the player's to command until it is over.
@@ -2250,6 +2308,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
     if (ordered != kNoEntity && mentalBreaks_->active(ordered)) {
         commandFailed(id, "that colonist is in a mental break");
+        return;
+    }
+    std::optional<Command> others;
+    if (guestOrdered(command, others)) {
+        commandFailed(id, "that is a guest: they help, but nobody gives them orders");
+        return;
+    }
+    if (others) {
+        applyCommand(*others, id);
         return;
     }
     if (orderSpecial(command, id)) {
@@ -4671,6 +4738,21 @@ void Sim::writeQuests(Snapshot& out) const {
                 view.rewards.emplace_back(reward.thing, n);
             }
         }
+        view.main = quests_->isMain(quest);
+        if (questDef != nullptr && questDef->text("questType") == TravellerSystem::kQuestType) {
+            view.label = quests_->titleOf(quest);
+            view.text = quests_->offerText(quest);
+            const Def* side = defs_->find("Factions", quest.faction);
+            view.giver = side != nullptr ? side->label() : quest.faction;
+            view.goodwill = static_cast<int>(std::lround(questDef->number("goodwill", 0.0)));
+            for (TravellerSystem::Step& step : travellers_->steps(quest)) {
+                view.steps.push_back(QuestView::Step{std::move(step.label), step.done, step.done ? 1 : 0, 1});
+            }
+            if (travellers_->place(quest, view.siteX, view.siteY, view.siteName)) {
+                view.siteHome = true;
+                view.siteRadius = 4.0f;
+            }
+        }
         if (quest.errand.seed != 0) {
             view.errand = true;
             view.label = errands_->title(quest);
@@ -5706,6 +5788,13 @@ void Sim::writeSnapshot(Snapshot& out) const {
             }
             view.sex = static_cast<int>(breeding_->sexOf(entity));
             view.animalLook = animals_->look(entity, breeding_->female(entity));
+            if (const QuestPrey* prey = reg.try_get<QuestPrey>(entity)) {
+                view.animalLook.r = prey->r;
+                view.animalLook.g = prey->g;
+                view.animalLook.b = prey->b;
+                view.animalLook.grey = 0.0f;
+                view.questPrey = true;
+            }
             view.pregnant = breeding_->pregnant(entity);
             view.milkFullness = breeding_->fullness(entity, AnimalProduct::Milk);
             view.woolFullness = breeding_->fullness(entity, AnimalProduct::Wool);
@@ -5744,6 +5833,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.resistance = prisoner->resistance;
             view.will = prisoner->will;
         }
+        view.houseGuest = reg.all_of<HouseGuest>(entity);
         if (const Slave* slave = reg.try_get<Slave>(entity)) {
             view.slave = true;
             view.suppression = slave->suppression;
@@ -6686,6 +6776,12 @@ uint64_t Sim::stateHash() const {
         }
         if (reg.all_of<CoreTaken>(e)) {
             h.add(static_cast<uint64_t>(0x436f7265ULL));
+        }
+        if (const HouseGuest* house = reg.try_get<HouseGuest>(e)) {
+            h.add(house->quest);
+        }
+        if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
+            h.add(prey->quest);
         }
         if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
             h.add(guest->quest);

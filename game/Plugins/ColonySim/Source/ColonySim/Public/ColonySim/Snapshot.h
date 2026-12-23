@@ -397,6 +397,8 @@ struct ThingView {
     // Slaves (docs/design/prisoners.md, Slaves): the colony's slave, and its suppression (0 to 1; low means it may rebel).
     // The player frees one with SetPrisonerModeCommand "Emancipate" or "Release".
     bool slave = false;
+    bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
+    bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
@@ -884,6 +886,7 @@ struct QuestView {
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
     bool story = false;
+    bool main = false;  // of the main line; everything else is a side quest
     int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
     struct Step {
         std::string label;

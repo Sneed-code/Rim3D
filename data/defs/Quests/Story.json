@@ -59,7 +59,7 @@
     "notes": "The trail of who sent the ship leads on to chapter 4 (docs/design/story.md), not built yet."
   },
   {
-    "defName": "Place_InsectLair", "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,
+    "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,
     "whenFound": "lair.home", "effort": 4,
     "text": "There is a hole in the ground, and the ground round it hums. Something has been living down there for a long time. One of you won't be enough.",
     "sites": [{ "key": "lair.home", "label": "the insect lair", "ofTheMap": true }],

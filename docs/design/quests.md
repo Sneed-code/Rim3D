@@ -51,3 +51,6 @@ Snapshot `quests` (`QuestView`: id, kind, label, state, expiresAt, deadline, peo
 rewards). Events `QuestOffered`, `QuestAccepted`, `QuestDeclined`, `QuestExpired`, `QuestCompleted`,
 `QuestFailed` (`count` the quest id, `message` the def or the reason). New colonists come as the
 usual `ThingSpawned`. Save section `quests` 3 (2: the main story, 3: errands); the command is saved by name (`Quest`).
+
+Effort, XP and enemies: [difficulty.md](difficulty.md). Somebody walking up on the first day (questType `Traveller`): [travellers.md](travellers.md).
+The lists show the main line (`QuestSystem::isMain`) and side quests apart.

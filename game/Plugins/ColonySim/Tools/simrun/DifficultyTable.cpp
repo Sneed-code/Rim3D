@@ -72,7 +72,10 @@ std::vector<Entity> settle(Sim& sim, const Colony& c) {
         people.push_back(pawn);
     }
     if (c.wealthEach > 0.0f) {
-        sim.things().spawn("Gold", CellPos{4, 4, 0}, static_cast<int>(c.wealthEach * static_cast<float>(c.people) / 10.0f));
+        const Entity gold = sim.things().spawn("Gold", CellPos{4, 4, 0}, 1);
+        if (StackCount* stack = gold == kNoEntity ? nullptr : sim.things().registry().try_get<StackCount>(gold)) {
+            stack->count = static_cast<int>(c.wealthEach * static_cast<float>(c.people) / 10.0f);  // one great heap
+        }
     }
     // The clock can't be set, so the days gone by come in through the settings: the same factor.
     sim.raids().setLevel([level = c.level] { return level; });

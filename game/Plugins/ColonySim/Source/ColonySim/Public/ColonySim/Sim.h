@@ -19,6 +19,7 @@
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Travellers.h"
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
@@ -911,6 +912,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
@@ -1057,6 +1059,8 @@ private:
     Entity makeJoiner(CellPos cell, uint64_t seed);
     // Somebody a quest is about (Errands.h): a joiner with this name, marked QuestGuest.
     Entity makeQuestGuest(CellPos cell, const GuestInfo& who);
+    // An order to a guest of the colony (Travellers.h). For a group with some in it, `others` is the same without them.
+    bool guestOrdered(const Command& command, std::optional<Command>& others) const;
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
@@ -1211,6 +1215,7 @@ private:
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
+    std::unique_ptr<TravellerSystem> travellers_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with

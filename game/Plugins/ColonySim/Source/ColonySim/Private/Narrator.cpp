@@ -442,6 +442,9 @@ void NarratorSystem::checkIncidents() {
     state_.wealth = raids_.colonyWealth();
     state_.points = threatPoints();
     checkFirstRaid();
+    if (firstDaysQuiet()) {
+        return;  // only the traveller, so far
+    }
     // Orrin and Maren: the big threats come on a cycle, `onDays` with threats then `offDays` calm.
     if (n->cycle) {
         const auto length = static_cast<int64_t>(static_cast<double>(n->onDays + n->offDays) * static_cast<double>(kSecondsPerDay));
@@ -556,6 +559,29 @@ void NarratorSystem::checkFirstRaid() {
         std::string error;
         happen(*first, 0.0f, false, error);
     }
+}
+
+// A new colony's first days (sneed 2026-12-23): one traveller comes on the first day, and no other chance event until
+// `quietDays`. True while that lasts.
+bool NarratorSystem::firstDaysQuiet() {
+    const Incident* first = incident("TravellerArrives");
+    if (first == nullptr || !hasWorker("TravellerArrives") || raids_.colonistCount() < first->minColonists) {
+        return false;
+    }
+    const Def& def = defs_.get(first->def);
+    if (day() >= static_cast<float>(def.number("quietDays", 0.0))) {
+        return false;
+    }
+    if (lastFired("TravellerArrives") < 0) {
+        const float hour = day() * 24.0f;
+        const float left = static_cast<float>(def.numberAt("hours", 1, 15.0)) - hour;
+        const float checkHours = static_cast<float>(rules_.checkSeconds) / static_cast<float>(kSecondsPerHour);
+        if (hour >= static_cast<float>(def.numberAt("hours", 0, 9.0)) && (left <= checkHours || rng_.unit() < checkHours / left)) {
+            std::string error;
+            happen(*first, 0.0f, false, error);
+        }
+    }
+    return true;
 }
 
 bool NarratorSystem::firstRaidWorker(IncidentFiring& f) {

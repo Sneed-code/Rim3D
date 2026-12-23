@@ -560,6 +560,7 @@ void UQuestPanelSubsystem::DrawList(USimSubsystem& Bridge, bool bWalking)
 	const int32 Active = CountActive();
 	Stats.ListQuests = 0;
 	Stats.ListSteps = 0;
+	Stats.ListHeadings = 0;
 	if (Active == 0 || (!bListShown && bWalking))
 	{
 		return;
@@ -611,16 +612,30 @@ void UQuestPanelSubsystem::DrawList(USimSubsystem& Bridge, bool bWalking)
 		if (bListShown)
 		{
 			++Stats.TrackerFrames;
-			// Your story first, then what else is under way.
-			const uint32 ChapterId = GetChapter() ? GetChapter()->id : 0;
-			for (const bool bChapter : {true, false})
+			// The main line first, then the side quests, each under its own heading (sneed 2026-12-23).
+			for (const bool bMain : {true, false})
 			{
+				bool bHeading = false;
 				for (const colony::QuestView& Quest : Quests)
 				{
-					if (Quest.state == QuestActive && (Quest.id == ChapterId) == bChapter)
+					if (Quest.state != QuestActive || Quest.main != bMain)
 					{
-						DrawListQuest(Bridge, Quest, Scale);
+						continue;
 					}
+					if (!bHeading)
+					{
+						bHeading = true;
+						ImGui::SeparatorText(bMain ? "Main quest" : "Side quests (optional)");
+						++Stats.ListHeadings;
+					}
+					DrawListQuest(Bridge, Quest, Scale);
+				}
+			}
+			for (const colony::QuestView& Quest : Quests)
+			{
+				if (Quest.state == QuestOffered)
+				{
+					QpTextWrapped(ColonyHud::Ember(), FString::Printf(TEXT("%s: waits for your answer. Open Quests in the overseer view."), *QpCapital(Quest.label)));
 				}
 			}
 		}
@@ -681,7 +696,7 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 		const std::vector<colony::QuestView> Quests = Bridge.GetCurrentSnapshot().quests;
 		const uint32 ChapterId = GetChapter() ? GetChapter()->id : 0;
 
-		ImGui::SeparatorText("Waiting for an answer");
+		ImGui::SeparatorText("Side quests waiting for an answer");
 		for (const colony::QuestView& Quest : Quests)
 		{
 			if (Quest.state == QuestOffered)
@@ -695,11 +710,25 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 			QpTextColored(QpGrey, TEXT("No offers. Word comes now and then from travellers and neighbours."));
 		}
 
-		ImGui::SeparatorText("Under way");
-		for (const colony::QuestView& Quest : Quests)
+		// The open chapter is above, in "Your story"; what the main line has under way beside it (the Vigil's scouts) comes first.
+		for (const bool bMain : {true, false})
 		{
-			if (Quest.state == QuestActive && Quest.id != ChapterId)
+			bool bHeading = !bMain;
+			if (!bMain)
 			{
+				ImGui::SeparatorText("Side quests under way");
+			}
+			for (const colony::QuestView& Quest : Quests)
+			{
+				if (Quest.state != QuestActive || Quest.id == ChapterId || Quest.main != bMain)
+				{
+					continue;
+				}
+				if (!bHeading)
+				{
+					bHeading = true;
+					ImGui::SeparatorText("Main quest under way");
+				}
 				DrawQuest(Bridge, Quest, Scale);
 				++Stats.ActiveRows;
 			}
@@ -753,7 +782,11 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 		QpEffortLine(Quest);
 		if (Def && !Quest.errand)
 		{
-			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Def->text("text").c_str()));
+			QpTextWrapped(QpGrey, UTF8_TO_TCHAR((Quest.text.empty() ? Def->text("text") : Quest.text).c_str()));
+			if (Type == "Traveller" && Quest.goodwill > 0)
+			{
+				QpTextColored(QpGrey, FString::Printf(TEXT("For %s (reputation +%d)."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill));
+			}
 			for (const colony::QuestView::Step& Step : Quest.steps)
 			{
 				QpTextWrapped(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
@@ -813,6 +846,10 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	else if (Quest.errand)
 	{
 		// Its own lines say how long is left and how it ended.
+	}
+	else if (Type == "Traveller" && Quest.state == QuestActive)
+	{
+		QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s will be here in %s."), *QpCapital(Quest.giver), *QpSpan(FMath::Max<int64>(0, Quest.deadline - Now))));
 	}
 	else if (Quest.state == QuestActive && Quest.deadline > 0)
 	{
@@ -1015,7 +1052,7 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 	const colony::QuestView* Chapter = GetChapter();
 	if (Chapter)
 	{
-		ImGui::SeparatorText("Your story");
+		ImGui::SeparatorText("Main quest: your story");
 		const colony::Def* Def = Bridge.GetSim()->defs().find("Quests", Chapter->kind);
 		QpTextColored(ColonyHud::Accent(), FString::Printf(TEXT("Chapter %d: %s"), Chapter->chapter, *QpCapital(Chapter->label)));
 		QpEffortLine(*Chapter);
@@ -1144,7 +1181,7 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const colony::Def* Page = PageLeft > 0.0f ? Bridge.GetSim()->defs().find("StoryLogs", PageName) : nullptr;
 	PageLeft = FMath::Max(0.0f, PageLeft - DeltaTime);
 	const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
-	const bool bAny = std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return Quest.state == QuestActive; });
+	const bool bAny = std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return Quest.state == QuestActive || (Quest.state == QuestOffered && Quest.siteHome); });
 	if (!Page && !bAny)
 	{
 		return;
@@ -1170,9 +1207,11 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 		}
 		for (const colony::QuestView& Quest : Quests)
 		{
-			if (Quest.story && Quest.chapter == 0 && Quest.state == QuestActive && !Quest.siteName.empty())
+			// A place somebody came upon, like the insects' hole; a traveller waiting for an answer, or the raptor they are after.
+			const bool bCurrent = Quest.state == QuestActive || Quest.state == QuestOffered;
+			if (bCurrent && Quest.siteHome && !Quest.siteName.empty() && (!Quest.story || Quest.chapter == 0))
 			{
-				DrawMarker(Bridge, Quest, Scale);  // a place somebody came upon, like the insects' hole
+				DrawMarker(Bridge, Quest, Scale);
 			}
 		}
 		for (const colony::KnownPlaceView& Place : Bridge.GetCurrentSnapshot().knownPlaces)

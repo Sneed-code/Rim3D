@@ -170,7 +170,9 @@ TEST_CASE("Raids: difficulty is the base in full, then shares of level and colon
         sim.things().registry().emplace_or_replace<Colonist>(pawn);
     }
     const float bare = raids.threat(false).colonyPart;
-    sim.things().spawn("Gold", CellPos{10, 10, 0}, 8000);
+    const Entity gold = sim.things().spawn("Gold", CellPos{10, 10, 0}, 1);
+    RAID_REQUIRE(gold != kNoEntity);
+    sim.things().registry().get<StackCount>(gold).count = 8000;
     const RaidSystem::Threat event = raids.threat(false);
     const RaidSystem::Threat quest = raids.threat(true);
     CHECK(event.fighters == doctest::Approx(10.0f));

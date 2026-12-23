@@ -22,10 +22,12 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Travellers.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -288,6 +290,31 @@ int64_t RaidSystem::now() const {
 
 // ---- Raid points ------------------------------------------------------------------------------
 
+void RaidSystem::setValues(const RoomStats* values) {
+    values_ = values;
+    for (const DefId id : defs_.idsOfKind("Things")) {
+        if (values != nullptr && marketValue_[id.value] <= 0.0f && !defs_.get(id).has("stats.marketValue")) {
+            marketValue_[id.value] = values->itemMarketValue(id);
+        }
+    }
+}
+
+// One of a thing, with the stuff it is made of.
+float RaidSystem::valueOf(Entity thing, DefId def) const {
+    float value = def.value < marketValue_.size() ? marketValue_[def.value] : 0.0f;
+    if (values_ == nullptr) {
+        return value;
+    }
+    const entt::registry& reg = things_.registry();
+    if (reg.all_of<BuiltOf>(thing)) {
+        return values_->marketValueOf(thing);
+    }
+    if (const MadeOf* made = reg.try_get<MadeOf>(thing); made != nullptr && made->stuff.valid() && !defs_.get(def).has("stats.marketValue")) {
+        value += values_->itemStuffCount(def) * marketValue_[made->stuff.value];
+    }
+    return value;
+}
+
 float RaidSystem::colonyWealth(float buildingFactor) const {
     const entt::registry& reg = things_.registry();
     double items = 0.0;
@@ -297,7 +324,7 @@ float RaidSystem::colonyWealth(float buildingFactor) const {
     std::sort(all.begin(), all.end());
     for (const Entity e : all) {
         const Thing& thing = reg.get<Thing>(e);
-        const float value = thing.def.value < marketValue_.size() ? marketValue_[thing.def.value] : 0.0f;
+        const float value = valueOf(e, thing.def);
         if (value <= 0.0f) {
             continue;
         }
@@ -406,7 +433,7 @@ int RaidSystem::colonistCount() const {
     int count = 0;
     for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
         const Health* h = reg.try_get<Health>(pawn);
-        if (things_.spawned(pawn) && fighters_.factionOf(pawn) == kPlayerFaction && (h == nullptr || !h->dead)) {
+        if (things_.spawned(pawn) && fighters_.factionOf(pawn) == kPlayerFaction && (h == nullptr || !h->dead) && !reg.all_of<HouseGuest>(pawn)) {
             ++count;
         }
     }
@@ -425,7 +452,7 @@ RaidSystem::Threat RaidSystem::threat(bool quest) const {
     int64_t mechPower = 0;
     int64_t gear = 0;
     for (const auto [pawn, thing] : reg.view<const Thing>().each()) {
-        if (thing.category != ThingCategory::Pawn || fighters_.factionOf(pawn) != kPlayerFaction || !things_.spawned(pawn)) {
+        if (thing.category != ThingCategory::Pawn || fighters_.factionOf(pawn) != kPlayerFaction || !things_.spawned(pawn) || reg.all_of<HouseGuest>(pawn)) {
             continue;
         }
         const Health* h = reg.try_get<Health>(pawn);
@@ -441,7 +468,7 @@ RaidSystem::Threat RaidSystem::threat(bool quest) const {
     for (const auto [item, by, thing] : reg.view<const EquippedBy, const Thing>().each()) {
         if (thing.def.value < marketValue_.size() && reg.valid(by.pawn) && reg.all_of<Colonist>(by.pawn) &&
             fighters_.factionOf(by.pawn) == kPlayerFaction) {
-            gear += static_cast<int64_t>(marketValue_[thing.def.value]);
+            gear += static_cast<int64_t>(valueOf(item, thing.def));
         }
     }
     t.fighters = static_cast<float>(people) + static_cast<float>(mechPower) / rules_.mechFighterPower;
@@ -524,6 +551,13 @@ bool RaidSystem::findEntry(int edge, CellPos& target, CellPos& entry, std::strin
 
 bool RaidSystem::startRaid(const std::string& faction, float points, int edge, std::string& error) {
     return startRaid(faction, points, edge, RaidStrategy::Assault, -1.0f, error);
+}
+
+bool RaidSystem::startParty(const std::string& faction, int count, std::string& error) {
+    party_ = std::max(1, count);
+    const bool started = startRaid(faction, rules_.minPoints, -1, RaidStrategy::Assault, -1.0f, error);
+    party_ = 0;
+    return started;
 }
 
 bool RaidSystem::readPawnKind(const std::string& name, PawnKind& out, std::string& error) const {
@@ -814,7 +848,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     }
     std::vector<size_t> chosen;
     float left = points;
-    for (int guard = 0; guard < 500; ++guard) {
+    for (int guard = 0; guard < 500 && party_ == 0; ++guard) {
         float total = 0.0f;
         for (size_t i = 0; i < kinds.size(); ++i) {
             total += kinds[i].combatPower <= left ? weights[i] : 0.0f;
@@ -844,7 +878,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 cheapest = i;
             }
         }
-        chosen.push_back(cheapest);
+        chosen.assign(static_cast<size_t>(std::max(1, party_)), cheapest);
     }
 
     Squad squad;

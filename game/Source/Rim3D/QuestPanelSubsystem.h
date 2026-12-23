@@ -32,6 +32,7 @@ struct FQuestPanelStats
 	/** Quests and steps in the list on the right side in the last frame. */
 	int32 ListQuests = 0;
 	int32 ListSteps = 0;
+	int32 ListHeadings = 0;  // "Main quest" and "Side quests", as far as there are any
 	int32 MarkerFrames = 0;
 	int32 PageFrames = 0;
 	/** Commands the panel sent since the sim started. */

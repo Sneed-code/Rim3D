@@ -27,6 +27,7 @@ class JobSystem;
 class Map;
 class Rng;
 class Rooms;
+class RoomStats;
 class StateHasher;
 class Things;
 struct GameTime;
@@ -397,6 +398,8 @@ public:
     // times the game difficulty's threat scale.
     float questPoints() const;
     void setQuestScale(float scale) { questScale_ = scale; }
+    // What things without a market value of their own are worth: their recipe and materials (most guns and armour).
+    void setValues(const RoomStats* values);
     // The main character's level, and the player's changes to the rules above (key, usual value).
     void setLevel(std::function<int()> level) { level_ = std::move(level); }
     void setThreatTuning(std::function<float(const char*, float)> tuning) { threatTuning_ = std::move(tuning); }
@@ -408,6 +411,8 @@ public:
     // (0 north, 1 east, 2 south, 3 west, -1 any, kRaidByLander by its landers). With -1 an assault of a faction that has
     // landers comes down in them at its chance: the squad exists at once, its people step out when they touch down.
     bool startRaid(const std::string& faction, float points, int edge, std::string& error);
+    // Exactly `count` of a faction's cheapest raiders, coming straight in from any side: a quest's pursuers.
+    bool startParty(const std::string& faction, int count, std::string& error);
     // F12: the same with a strategy. `hour` 0 to 23.99 waits for that hour of the day (a raid at night; the
     // next one, today or tomorrow), -1 comes now. Fails when the strategy has nothing to work with (thieves
     // with no loose items, kidnappers with no colonist, sappers with no wall in the way are fine).
@@ -494,6 +499,7 @@ private:
     int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     // Every other free cell round `from`, nearest first.
     std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;
+    int party_ = 0;  // while startParty runs: how many come, whatever the points
     void enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell);
     void thinkSquad(Squad& squad);
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
@@ -558,7 +564,9 @@ private:
     RaidState state_;
     float adaptGrowthRate_ = 1.0f;  // the difficulty's, not saved
     float adaptImpact_ = 1.0f;
-    std::vector<float> marketValue_;  // per def id
+    std::vector<float> marketValue_;  // per def id, without the stuff it is made of
+    const RoomStats* values_ = nullptr;
+    float valueOf(Entity thing, DefId def) const;
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
     std::vector<float> fighterPower_;  // per def id: race.combatPower of mechs
     float questScale_ = 1.0f;          // the difficulty's threatScale; the narrator sets it, not saved

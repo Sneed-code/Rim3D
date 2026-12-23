@@ -190,7 +190,11 @@ float QuestSystem::pointsFor(int effort, float roll) const {
 }
 
 void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
+    const bool asked = quest.state == QuestState::Offered;
     quest.state = state;
+    if (asked && travellers_ != nullptr && isTraveller(quest)) {
+        travellers_->turnedAway(quest);
+    }
     if (const int xp = state == QuestState::Completed && xpGiver_ ? xpOf(quest) : 0; xp > 0) {
         xpGiver_(xp);
     }
@@ -200,6 +204,36 @@ void QuestSystem::finish(Quest& quest, QuestState state, const char* message) {
         case QuestState::Declined: emit(EventType::QuestDeclined, quest, message); break;
         default: emit(EventType::QuestExpired, quest, message); break;
     }
+}
+
+bool QuestSystem::isTraveller(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    return def != nullptr && def->text("questType") == TravellerSystem::kQuestType;
+}
+
+bool QuestSystem::isMain(const Quest& quest) const {
+    const Def* def = defs_.find("Quests", quest.kind);
+    return def != nullptr && def->flag("story") && !def->flag("side");
+}
+
+bool QuestSystem::offerTraveller(const std::vector<std::string>& kinds, uint32_t& id, std::string& error) {
+    std::vector<const Def*> defs;
+    for (const DefId d : defs_.idsOfKind("Quests")) {
+        const Def& def = defs_.get(d);
+        if (def.text("questType") == TravellerSystem::kQuestType && tuned("kind." + def.defName()) > 0.0f &&
+            (kinds.empty() || std::find(kinds.begin(), kinds.end(), def.defName()) != kinds.end())) {
+            defs.push_back(&def);
+        }
+    }
+    error = "there is no traveller's quest";
+    while (!defs.empty()) {
+        const size_t pick = rng_.below(static_cast<uint32_t>(defs.size()));
+        if (makeOffer(*defs[pick], nullptr, id, error)) {
+            return true;
+        }
+        defs.erase(defs.begin() + static_cast<std::ptrdiff_t>(pick));
+    }
+    return false;
 }
 
 void QuestSystem::trim() {
@@ -386,6 +420,9 @@ std::vector<std::string> QuestSystem::available() const {
         if (def.flag("story")) {
             continue;  // the main story's: never offered
         }
+        if (def.text("questType") == TravellerSystem::kQuestType) {
+            continue;  // somebody has to walk up with it: offerTraveller
+        }
         if (tuned("kind." + def.defName()) <= 0.0f) {
             continue;  // switched off in the tuning menu
         }
@@ -411,6 +448,9 @@ bool QuestSystem::offer(const std::string& kind, uint32_t& id, std::string& erro
 std::string QuestSystem::offerText(const Quest& quest) const {
     const Def* def = defs_.find("Quests", quest.kind);
     const std::string own = errands_ != nullptr && def != nullptr && def->text("questType") == kErrandQuestType ? errands_->offerText(quest) : std::string();
+    if (travellers_ != nullptr && isTraveller(quest)) {
+        return travellers_->words(quest, "text");
+    }
     return !own.empty() || def == nullptr ? own : def->text("text");
 }
 
@@ -503,6 +543,9 @@ bool QuestSystem::makeOffer(const Def& kind, const ErrandDue* again, uint32_t& i
     if (type == kErrandQuestType && !errands_->draw(q, *def, again, error)) {
         return false;
     }
+    if (type == TravellerSystem::kQuestType && (travellers_ == nullptr || !travellers_->offer(q, *def, error))) {
+        return false;
+    }
     id = q.id;
     state_.quests.push_back(std::move(q));
     emit(EventType::QuestOffered, state_.quests.back(), nullptr);
@@ -588,6 +631,10 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         }
     } else if (type == kErrandQuestType) {
         if (errands_ == nullptr || !errands_->accept(*quest, error)) {
+            return false;
+        }
+    } else if (type == TravellerSystem::kQuestType) {
+        if (travellers_ == nullptr || !travellers_->accept(*quest, *def, error)) {
             return false;
         }
     }
@@ -691,6 +738,12 @@ void QuestSystem::step() {
         if (type == kErrandQuestType) {
             if (errands_ != nullptr) {
                 errands_->step(quest);
+            }
+            continue;
+        }
+        if (type == TravellerSystem::kQuestType) {
+            if (travellers_ != nullptr) {
+                travellers_->step(quest, *def);
             }
             continue;
         }

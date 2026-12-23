@@ -216,6 +216,7 @@ private:
     void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
     void checkFirstRaid();
+    bool firstDaysQuiet();
     bool firstRaidWorker(IncidentFiring& firing);
     int64_t now() const;
     float day() const;

@@ -61,7 +61,8 @@ namespace
 	{
 		if (const colony::Colonist* Colonist = Sim.colonistOf(View.id))
 		{
-			return UTF8_TO_TCHAR((Colonist->nickName.empty() ? Colonist->firstName : Colonist->nickName).c_str());
+			const FString Name = UTF8_TO_TCHAR((Colonist->nickName.empty() ? Colonist->firstName : Colonist->nickName).c_str());
+			return View.houseGuest ? Name + TEXT(" (guest)") : Name;
 		}
 		return HudScrCapital(Sim.defs().get(View.def).label());
 	}

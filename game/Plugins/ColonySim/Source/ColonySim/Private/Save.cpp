@@ -600,6 +600,8 @@ struct SaveEntity {
     std::optional<SaveMark> sitePost;            // section "sites": one of its guards
     std::optional<Rigged> rigged;                // section "sites": its traps and turrets
     std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
+    std::optional<HouseGuest> houseGuest;        // section "travellers"
+    std::optional<QuestPrey> questPrey;
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
@@ -5943,6 +5945,15 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)
+        saveParts(ar, "houseGuest", e, &SaveEntity::houseGuest, [&](HouseGuest& g) { ar.value("quest", g.quest); });
+        saveParts(ar, "questPrey", e, &SaveEntity::questPrey, [&](QuestPrey& p) {
+            ar.value("quest", p.quest);
+            ar.value("r", p.r);
+            ar.value("g", p.g);
+            ar.value("b", p.b);
+        });
+    });
     ar.section("clusters", 1, [&] {  // Remnant clusters (docs/design/mech-clusters.md)
         saveClusters(ar, d.clusters, d.fallDefs);
         saveParts(ar, "clusterPart", e, &SaveEntity::clusterPart, [&](ClusterPart& p) {
@@ -6396,6 +6407,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const ClusterPart* part = reg.try_get<ClusterPart>(e)) {
         out.clusterPart = *part;
+    }
+    if (const HouseGuest* house = reg.try_get<HouseGuest>(e)) {
+        out.houseGuest = *house;
+    }
+    if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
+        out.questPrey = *prey;
     }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
@@ -7012,6 +7029,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.clusterPart) {
         reg.emplace<ClusterPart>(entity, *e.clusterPart);
+    }
+    if (e.houseGuest) {
+        reg.emplace<HouseGuest>(entity, *e.houseGuest);
+    }
+    if (e.questPrey) {
+        reg.emplace<QuestPrey>(entity, *e.questPrey);
     }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);

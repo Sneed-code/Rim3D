@@ -62,11 +62,8 @@ times the incident's `points.factor` and capped by its `points.max`, kept betwee
 
 The raid points themselves follow the wiki's "Raid points" page: **colony wealth** is items on the
 map and carried by the player's pawns, plus the player's own pawns (colonists and tame animals, T1:
-"creatures count in full"), at their market value, plus buildings at half theirs. The wealth gives
-wealth points (0 up to 14,000, 2,400 at 400,000, 4,200 at 1,000,000), each colonist gives 15 to 200 by
-the same wealth, and the sum is scaled by the days passed (0.7 to day 10, 1 from day 40) and
-adaptation (below). Six fresh Crashlanded colonists are worth about 16,000 with their
-things: around 65 points, one pirate.
+"creatures count in full"), at their market value, plus buildings at half theirs. How they make
+raid points is ours since 2026-12-23: [difficulty.md](difficulty.md). Adaptation only ever makes events easier.
 
 **Adaptation** (`RaidSystem::thinkAdaptation`, `adaptationFactor`) follows the wiki. The colony has
 *AdaptDays*, starting at 0 (factor 0.8) and kept between -60 and 100. Every 12 hours they grow
