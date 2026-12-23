@@ -33,6 +33,8 @@ class RIM3D_API UImperialDeckSubsystem : public UTickableWorldSubsystem
 public:
 	const FImperialDeckStats& GetStats() const { return Stats; }
 	bool IsShown() const { return Stage != nullptr; }
+	/** Draws data/ships/<Plan>.json at a place in the world; Tick does it by itself for the deck one is on. */
+	bool Show(const FString& Plan, const FVector& Origin, int32 Quality);
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -51,7 +53,6 @@ private:
 		float SourceCm = 10.0f;
 	};
 
-	bool Show(const FString& Plan, const FVector& Origin, int32 Quality);
 	void Hide();
 	void LightNearest();
 	/** The map's ground and the land beyond it, away while aboard and back afterwards. */

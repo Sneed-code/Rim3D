@@ -80,6 +80,11 @@ struct Recipe {
     // put down on the bench's landing pad, or the share of a damaged machine's hit points it mends there.
     DefId aircraft;
     float repairAircraft = 0.0f;
+    // The colony's starship (docs/design/starship.md): one unit of this section of it, chemfuel into its tanks, or the share of
+    // its hull mended, at a dock's crane.
+    std::string starshipSection;
+    float starshipFuel = 0.0f;
+    float starshipMend = 0.0f;
     // The machine workshop (docs/design/facilities.md): the friendly machine a gestator grows from the bill (a Things def), and
     // for how many days.
     DefId mech;

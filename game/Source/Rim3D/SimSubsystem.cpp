@@ -661,6 +661,7 @@ void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
 	if (ViewedSim() != Sim.get())
 	{
 		Sim->writeQuests(Out);  // the quests and the story are the colony's, wherever you are
+		Sim->writeStarship(Out.starship);
 	}
 }
 
@@ -1233,6 +1234,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
+		std::holds_alternative<colony::StarshipCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);

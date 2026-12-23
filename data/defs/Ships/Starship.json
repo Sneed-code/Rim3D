@@ -1,0 +1,46 @@
+[
+ {
+  "defName": "Starship",
+  "label": "colony starship",
+  "source": "Rim3D",
+  "visual": {"sound": {"loop": "IS_Engine_Loop"}},
+  "size": [28, 70, 16],
+  "guns": [
+   {"name": "Roof", "gun": "SS_GunHeavy", "at": [0.0, 21.8, 11.45], "turn": [-1.5, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-5, 55], "pilot": true},
+   {"name": "Missiles", "gun": "SS_GunMissile", "at": [0.0, 60.2, 10.75], "turn": [2.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [0, 70], "pilot": true},
+   {"name": "Chin", "gun": "SS_GunAuto", "at": [0.0, 6.6, 3.75], "turn": [0.0, -180.0, 0.0], "size": 1.0, "yaw": [-110, 110], "pitch": [-5, 45], "pilot": true},
+   {"name": "ShoulderPort", "gun": "SS_GunAuto", "at": [9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-30, 150], "pitch": [-10, 60], "pilot": false},
+   {"name": "PointPort", "gun": "SS_GunPoint", "at": [10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false},
+   {"name": "ShoulderStarboard", "gun": "SS_GunAuto", "at": [-9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-150, 30], "pitch": [-10, 60], "pilot": false},
+   {"name": "PointStarboard", "gun": "SS_GunPoint", "at": [-10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false}
+  ],
+  "blocks": [
+   [-4.2, 2, 3.6, 4.2, 12, 6.6],
+   [-3.6, 7, 6.6, 3.6, 18, 10.6],
+   [-5.6, 12, 3.6, 5.6, 40, 10.6],
+   [-6.0, 40, 3.4, 6.0, 64, 10.2],
+   [7.4, 40, 4.6, 12.8, 62, 9.8],
+   [-12.8, 40, 4.6, -7.4, 62, 9.8]
+  ],
+  "pieces": [
+   {"piece": "SS_Nose", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "plating"},
+   {"piece": "SS_Bridge", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "computer"},
+   {"piece": "SS_Hold", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "plating"},
+   {"piece": "SS_Drive", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "drive"},
+   {"piece": "SS_Tail", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "reactor"},
+   {"piece": "SS_Ramp", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "plating"},
+   {"piece": "SS_Shoulder", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "engines"},
+   {"piece": "SS_Engine", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "engines"},
+   {"piece": "SS_Leg", "at": [3.6, 12.6, 3.45], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "frame"},
+   {"piece": "SS_Leg", "at": [5.6, 34.6, 3.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "frame"},
+   {"piece": "SS_Leg", "at": [4.6, 54.4, 3.2], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": false, "section": "frame"},
+   {"piece": "SS_Shoulder", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true, "section": "engines"},
+   {"piece": "SS_Engine", "at": [0.0, 0.0, 0.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true, "section": "engines"},
+   {"piece": "SS_Leg", "at": [-3.6, 12.6, 3.45], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true, "section": "frame"},
+   {"piece": "SS_Leg", "at": [-5.6, 34.6, 3.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true, "section": "frame"},
+   {"piece": "SS_Leg", "at": [-4.6, 54.4, 3.2], "turn": [0.0, 0.0, 0.0], "size": 1.0, "mirror": true, "section": "frame"}
+  ],
+  "ours": ["everything: sneed's flyable ship of 2026-12-23 (docs/design/starship.md)"],
+  "note": "Written by tools/starship/make_defs.py; do not edit by hand. Metres in the ship's own frame: x to port, y from the bow aft, z up from the ground it stands on. Guns point to -y at rest."
+ }
+]

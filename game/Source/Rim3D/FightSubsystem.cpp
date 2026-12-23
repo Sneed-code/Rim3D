@@ -52,6 +52,7 @@
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponDrawSubsystem.h"
 
@@ -735,6 +736,19 @@ void UFightSubsystem::OnShotFired(const colony::Event& Event)
 	}
 	EnsureEffects();
 	FVector Muzzle = FightSimToWorldUnits(*Bridge, Event.x, Event.y, Event.z);
+	// One of the starship's guns (docs/design/starship.md): its own flash at its own muzzle, not the pilot's.
+	if (UStarshipSubsystem* Starship = GetWorld()->GetSubsystem<UStarshipSubsystem>(); Starship && Starship->DrawShot(Event, Muzzle))
+	{
+		if (Tracers.Num() < FightMaxTracers)
+		{
+			FFightTracer& Tracer = Tracers.AddDefaulted_GetRef();
+			Tracer.Id = Event.target;
+			Tracer.Start = Muzzle;
+			Tracer.bFriendly = true;
+			++TracersSpawned;
+		}
+		return;
+	}
 	// The bullet leaves from the drawn gun's muzzle (sneed): the flash and the tracer start there and fly to where the
 	// sim's bullet lands. An arrow leaves from the nocked arrow's point, with no flash (docs/design/bows.md).
 	const UWeaponDrawSubsystem* BowDraw = GetWorld()->GetSubsystem<UWeaponDrawSubsystem>();

@@ -421,21 +421,38 @@ void ShipBattery::ceaseFire(size_t gun) { states_[gun].hasTarget = false; }
 
 void ShipBattery::engage(const std::vector<ShipTarget>& targets) {
     for (size_t gun = 0; gun < mounts_.size(); ++gun) {
-        const ShipTarget* best = nullptr;
-        double bestDistance = 0.0;
-        for (const ShipTarget& target : targets) {
-            const double distance = shipGunLength(shipGunSub(target.at, mounts_[gun].at));
-            if ((best == nullptr || distance < bestDistance) && canHit(gun, target)) {
-                best = &target;
-                bestDistance = distance;
-            }
-        }
-        if (best != nullptr) {
-            aim(gun, *best);
-        } else {
-            ceaseFire(gun);
+        engage(gun, targets);
+    }
+}
+
+void ShipBattery::engage(size_t gun, const std::vector<ShipTarget>& targets) {
+    const ShipTarget* best = nullptr;
+    double bestDistance = 0.0;
+    for (const ShipTarget& target : targets) {
+        const double distance = shipGunLength(shipGunSub(target.at, mounts_[gun].at));
+        if ((best == nullptr || distance < bestDistance) && canHit(gun, target)) {
+            best = &target;
+            bestDistance = distance;
         }
     }
+    if (best != nullptr) {
+        aim(gun, *best);
+    } else {
+        ceaseFire(gun);
+    }
+}
+
+bool ShipBattery::restoreGuns(const std::vector<ShipGunState>& guns) {
+    if (guns.size() != states_.size()) {
+        return false;
+    }
+    for (size_t gun = 0; gun < guns.size(); ++gun) {
+        if (guns[gun].barrels.size() != states_[gun].barrels.size()) {
+            return false;
+        }
+    }
+    states_ = guns;
+    return true;
 }
 
 void ShipBattery::step() {

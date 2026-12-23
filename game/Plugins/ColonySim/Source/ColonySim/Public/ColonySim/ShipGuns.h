@@ -136,6 +136,9 @@ public:
 
     // Give every gun the nearest target it can hit; guns with none hold their fire and swing back to rest.
     void engage(const std::vector<ShipTarget>& targets);
+    void engage(size_t gun, const std::vector<ShipTarget>& targets);
+    // Every gun as it was in a save. False when the ship has other guns now.
+    bool restoreGuns(const std::vector<ShipGunState>& guns);
     void aim(size_t gun, const ShipTarget& target);
     void ceaseFire(size_t gun);
 

@@ -16,15 +16,18 @@ QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
 NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
 CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
+OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/design/starship.md); kept for old saves"
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
-    "IS_DeckDoor": SHIPS_OWN,
+    "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN,
+    "ShipStructuralBeam": OLD_SHIP, "ShipCryptosleepCasket": OLD_SHIP, "ShipReactor": OLD_SHIP, "ShipEngine": OLD_SHIP,
+    "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
     "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
-    "LiftCore": LIFT_SHIP, "LiftPanel": LIFT_SHIP, "BlocksVoidstone": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
-    "ThrusterLarge": LIFT_SHIP, "VacBarrier": LIFT_SHIP, "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
-    "LiftAnchor": LIFT_SHIP, "LiftEngine": LIFT_SHIP, "MakeLiftPanel": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
+    "LiftCore": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
+    "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
+    "LiftEngine": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
     "Muskox": NO_BIOME, "Meat_Muskox": NO_BIOME, "WoolMuskox": NO_BIOME, "Lion": NO_BIOME, "Meat_Lion": NO_BIOME,
     "EggOstrichUnfertilized": NO_SUCH_EGG, "EggTurkeyUnfertilized": NO_SUCH_EGG,
     "MegascreenTelevision": QUEST_ONLY, "InfiniteChemreactor": QUEST_ONLY, "PsychicEmanator": QUEST_ONLY,

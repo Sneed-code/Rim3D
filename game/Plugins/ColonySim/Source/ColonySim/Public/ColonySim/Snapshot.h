@@ -1110,6 +1110,35 @@ struct ShipView {
     std::vector<std::pair<Entity, Entity>> aboard;  // casket and its rider, in boarding order (riders not yet checked for a beam)
 };
 
+// The colony's starship (docs/design/starship.md). `stage` is a StarshipStage number. While it is being built Unreal draws the
+// sections that stand at the dock; from stage 2 on it is machine `craft` in the aircraft of the map of tile `craftMap`.
+struct StarshipView {
+    struct Section {
+        std::string name;
+        std::string label;
+        int done = 0;
+        int units = 1;
+    };
+    struct Gun {
+        float yaw = 0.0f;    // degrees, as in ShipGunState
+        float pitch = 0.0f;
+        std::vector<float> recoil;  // metres back, for each barrel
+    };
+    uint8_t stage = 0;
+    float dockX = 0.0f, dockY = 0.0f, dockYaw = 0.0f;
+    std::vector<Section> sections;
+    int64_t warmUpLeft = 0;  // game seconds
+    int waves = 0;
+    float fuel = 0.0f, fuelMax = 0.0f;
+    bool orbit = false;
+    bool holdFire = false;
+    int escaped = 0;
+    uint32_t craft = 0;
+    int craftMap = -1;
+    std::string problem;     // why it can't take off, in plain words
+    std::vector<Gun> guns;   // in the order of the Ships def
+};
+
 // A caravan (docs/design/caravans.md). `state` is a CaravanState number: 0 forming on the map, 1 travelling,
 // 2 resting for the night, 3 waiting on a tile. Tiles are World tile indices (-1 none).
 struct CaravanView {
@@ -1399,6 +1428,7 @@ struct Snapshot {
     WeatherView weather;
     std::vector<AttunedView> attuned;      // see AttunedView
     ShipView ship;
+    StarshipView starship;
     NarratorView narrator;
     std::vector<CaravanView> caravans;  // by id
     std::vector<OtherMapView> otherMaps;  // in the order they were made

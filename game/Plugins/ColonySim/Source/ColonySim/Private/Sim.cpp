@@ -62,6 +62,7 @@
 #include "ColonySim/Areas.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/StarPorts.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
@@ -236,8 +237,8 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
         }
     }
     if (w.visit) {
-        // Another map (W5): any land a caravan can stand on, or the water the imperial ship floats over (ShipDeck.h).
-        if (!world->chooseVisitTile(w.startTile) && w.startTile >= 0 && w.startTile == shipDeckTile(*world, defs)) {
+        // Another map (W5): any land a caravan can stand on, or the water that stands for a ship's inside (ShipDeck.h).
+        if (!world->chooseVisitTile(w.startTile) && shipDeckAt(*world, defs, w.startTile) != nullptr) {
             world->boardTile(w.startTile);
         }
     } else if (w.startTile >= 0) {
@@ -474,10 +475,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             plants_->remove(map_.cellAt(i));
         }
     }
-    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckTile(*world_, *defs_) == site_->tile) {
-        shipDeck_ = std::make_unique<ShipDeck>();  // the imperial ship's inside (ShipDeck.h)
+    if (world_ && site_ && settings_.world.visit && settings_.flatMap && !city_ && shipDeckAt(*world_, *defs_, site_->tile) != nullptr) {
+        shipDeck_ = std::make_unique<ShipDeck>();  // a ship's inside (ShipDeck.h)
         std::string why;
-        if (!stampShipDeck(*defs_, map_, *shipDeck_, why)) {
+        if (!stampShipDeck(*defs_, map_, *shipDeck_, why, shipDeckAt(*world_, *defs_, site_->tile))) {
             shipDeck_.reset();
             setupErrors_.push_back("ship: " + why);
         }
@@ -542,7 +543,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     mood_->setRoomStats(roomStats_.get());
     power_ = std::make_unique<PowerGrid>(map_, *things_, *rooms_, *defs_, events_);
     lights_ = std::make_unique<Lights>(map_, *things_, *rooms_, *defs_, time_);
-    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_).glow : 0.0f);
+    lights_->setHouseGlow(shipDeck_ ? ShipDeckRules::read(*defs_, shipDeck_->rules.c_str()).glow : 0.0f);
     windows_ = std::make_unique<Windows>(map_, *things_, *defs_);
     // Glass houses (docs/design/glass-houses.md): daylight through the glass roof, irrigation units on power.
     glassHouses_ = std::make_unique<GlassHouses>(map_, *things_, *rooms_, *windows_, *defs_);
@@ -844,11 +845,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
-    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe); });
+    jobs_->bills().setGate([this](Entity building, const Recipe& recipe) { return starPorts_->canWork(building, recipe) && facilities_->canGrow(building, recipe) && starship_->canWork(building, recipe); });
     jobs_->bills().setFinisher([this](Entity building, const Recipe& recipe) {
         std::string why;
         starPorts_->finish(building, recipe, why);  // a pad taken meanwhile: the work is lost (rare; the gate waits for it)
         facilities_->grow(building, recipe, why);
+        starship_->finish(building, recipe, why);
     });
     aircraft_->setEnemy([this](uint32_t faction, Entity pawn) {
         const entt::registry& reg = things_->registry();
@@ -1010,6 +1012,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         });
     ship_ = std::make_unique<ShipSystem>(*things_, *raids_, *defs_, time_);
     ship_->setEventLog(&events_);
+    starship_ = std::make_unique<StarshipSystem>(*things_, *raids_, *starPorts_, *aircraft_, *defs_, time_);
+    starship_->setEventLog(&events_);
+    starPorts_->setTaken([this](float x, float y) { return starship_->holdsDock(x, y); });
+    aircraft_->setRoomToLand([this](float x, float y, float yaw, float length, float width) { return roomToLand(x, y, yaw, length, width); });
     caravans_ = std::make_unique<CaravanSystem>(*things_, map_, pathfinder_, *health_, *needs_, *defs_, time_, world_.get());
     caravans_->setEventLog(&events_);
     caravans_->setJobs(jobs_.get());
@@ -3784,6 +3790,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         if (!rerollColonist(reroll->slot, error)) {
             commandFailed(id, error);
         }
+    } else if (const auto* star = std::get_if<StarshipCommand>(&command)) {
+        if (!starshipCommand(*star, error)) {
+            commandFailed(id, error);
+        }
     } else if (const auto* ship = std::get_if<ShipCommand>(&command)) {
         bool ok = false;
         if (ship->action == "StartReactor") {
@@ -4148,7 +4158,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             stepTowns();
         }
         { SimLap lap(profile_, "quests"); quests_->step(); }
-        { SimLap lap(profile_, "ship"); ship_->step(); }
+        { SimLap lap(profile_, "ship"); ship_->step(); starship_->step(); }
         { SimLap lap(profile_, "recreation"); recreation_->step(); }
         { SimLap lap(profile_, "drugs"); drugs_->step(time_.seconds); }
         if (time_.seconds % kSecondsPerHour == 0) {
@@ -4172,7 +4182,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -4741,6 +4751,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             s.aboard.emplace_back(ship_->state().caskets[i], ship_->state().riders[i]);
         }
     }
+    writeStarship(out.starship);
     out.apparel.clear();
     out.inventory.clear();
     out.fittedParts.clear();
@@ -6075,6 +6086,7 @@ uint64_t Sim::stateHash() const {
     trade_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
+    starship_->hashState(h);
     caravans_->hashState(h);
     outland_->hashState(h);
     pods_->hashState(h);

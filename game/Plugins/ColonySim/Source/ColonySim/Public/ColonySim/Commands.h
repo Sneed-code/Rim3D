@@ -683,6 +683,17 @@ struct ShipCommand {
     Entity pawn = kNoEntity;
 };
 
+// The colony's starship (docs/design/starship.md). `action` is "StartReactor", "HoldFire" or "FireAtWill" (its own guns),
+// "ToOrbit" (with somebody at the controls; the colonists near it get in), "Land" (from orbit, on world tile `tile`, -1 home),
+// "Jump" (from orbit to another star: those aboard are gone for good), "Board" (`pawn`, a colonist beside the standing ship, goes up
+// the ramp to walk about inside; the pawn is one of the map the ship stands on), "Leave" (`pawn`, one of the inside's map, comes down
+// the ramp again; only while it stands) or the dev action "FinishWarmUp".
+struct StarshipCommand {
+    std::string action;
+    int tile = -1;
+    Entity pawn = kNoEntity;
+};
+
 // Caravans (W4, docs/design/caravans.md). `action` is "Form" (the colonists `pawns` take the item stacks `items`
 // off the map and set out for `tile`; -1 keeps them on the start tile), "Move" (caravan `caravan` sets off for
 // `tile`), "Stop", "Enter" (a caravan on the start tile comes back onto the map) or "Visit" (W5: a caravan on
@@ -1633,7 +1644,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, StarshipCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

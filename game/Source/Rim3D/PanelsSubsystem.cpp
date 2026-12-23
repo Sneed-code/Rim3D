@@ -574,11 +574,49 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::ShipReactorLost:
 			AddAlert(TEXT("Reactor lost"), TEXT("ShipLost"), TEXT("The ship reactor is lost. It must be started again."), 2);
 			break;
+		case colony::EventType::StarshipSectionDone:
+			AddAlert(TEXT("Starship"), TEXT("StarshipSection"), FString::Printf(TEXT("The starship's %s: done. Raiders will have seen it."), UTF8_TO_TCHAR(Event.message.c_str())), 2);
+			break;
+		case colony::EventType::StarshipChanged:
+			OnStarshipChanged(Event);
+			break;
 		case colony::EventType::ShipLaunched:
 			AddAlert(TEXT("Ship launched"), TEXT("ShipLaunched"), FString::Printf(TEXT("The ship has launched with %.0f aboard."), Event.amount), 3);
 			break;
 		default:
 			break;
+	}
+}
+
+/** What the colony's starship tells (docs/design/starship.md). */
+void UPanelsSubsystem::OnStarshipChanged(const colony::Event& Event)
+{
+	const struct
+	{
+		const char* What;
+		const TCHAR* Title;
+		const TCHAR* Text;
+		int32 Kind;
+	} Rows[] = {
+		{"laid down", TEXT("Starship"), TEXT("The keel of a starship lies in the dock."), 1},
+		{"finished", TEXT("Starship built"), TEXT("The starship is whole. Open Ship and start its reactor."), 3},
+		{"reactor started", TEXT("Reactor starting"), TEXT("The starship's reactor is warming up. Raiders will come until it is done."), 1},
+		{"wave", TEXT("Raid on the starship"), TEXT("Raiders are coming for the starship."), 2},
+		{"last siege", TEXT("Last siege"), TEXT("The reactor is nearly up. Everyone who wants this ship is coming for it now."), 2},
+		{"ready", TEXT("Starship ready"), TEXT("The starship can fly. Get in at the ramp."), 3},
+		{"out of fuel", TEXT("Out of fuel"), TEXT("The starship's tanks are dry. It is coming down."), 2},
+		{"limping down", TEXT("Starship badly hit"), TEXT("The starship's hull is failing. It is coming down."), 2},
+		{"in orbit", TEXT("In orbit"), TEXT("The starship is in orbit."), 3},
+		{"coming down", TEXT("Starship landing"), TEXT("The starship is coming down from orbit."), 1},
+		{"jumped", TEXT("Gone"), TEXT("The starship has left for another star."), 3},
+	};
+	for (const auto& Row : Rows)
+	{
+		if (Event.message == Row.What)
+		{
+			AddAlert(Row.Title, FString::Printf(TEXT("Starship%hs"), Row.What), Row.Text, static_cast<uint8>(Row.Kind));
+			return;
+		}
 	}
 }
 

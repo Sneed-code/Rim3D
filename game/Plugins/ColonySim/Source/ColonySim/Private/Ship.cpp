@@ -17,14 +17,14 @@ namespace {
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
-ShipPart shipPartFromName(const std::string& name) {
-    if (name == "Beam") return ShipPart::Beam;
-    if (name == "Casket") return ShipPart::Casket;
-    if (name == "Reactor") return ShipPart::Reactor;
-    if (name == "Engine") return ShipPart::Engine;
-    if (name == "Core") return ShipPart::Core;
-    if (name == "Sensor") return ShipPart::Sensor;
-    return ShipPart::None;
+ShipPartKind shipPartFromName(const std::string& name) {
+    if (name == "Beam") return ShipPartKind::Beam;
+    if (name == "Casket") return ShipPartKind::Casket;
+    if (name == "Reactor") return ShipPartKind::Reactor;
+    if (name == "Engine") return ShipPartKind::Engine;
+    if (name == "Core") return ShipPartKind::Core;
+    if (name == "Sensor") return ShipPartKind::Sensor;
+    return ShipPartKind::None;
 }
 
 // Two footprints on one level that share a stretch of edge.
@@ -74,14 +74,14 @@ ShipRules ShipRules::read(const DefDatabase& defs) {
 ShipSystem::ShipSystem(Things& things, RaidSystem& raids, const DefDatabase& defs, const GameTime& time)
     : things_(things), raids_(raids), defs_(defs), time_(time) {
     rules_ = ShipRules::read(defs);
-    partByDef_.assign(defs.size(), ShipPart::None);
+    partByDef_.assign(defs.size(), ShipPartKind::None);
     for (const DefId id : defs.idsOfKind("Things")) {
         partByDef_[id.value] = shipPartFromName(defs.get(id).text("ship.part"));
     }
 }
 
-ShipPart ShipSystem::partOf(DefId def) const {
-    return def.valid() && def.value < partByDef_.size() ? partByDef_[def.value] : ShipPart::None;
+ShipPartKind ShipSystem::partOf(DefId def) const {
+    return def.valid() && def.value < partByDef_.size() ? partByDef_[def.value] : ShipPartKind::None;
 }
 
 bool ShipSystem::alive(Entity pawn) const {
@@ -121,13 +121,13 @@ ShipParts ShipSystem::parts() const {
     std::vector<std::pair<Entity, CellRect>> caskets;
     for (const auto [e, thing, foot] : reg.view<const Thing, const Footprint>().each()) {
         switch (partOf(thing.def)) {
-            case ShipPart::Beam: ++out.beams; beams.push_back(foot.rect()); break;
-            case ShipPart::Casket: ++out.caskets; caskets.emplace_back(e, foot.rect()); break;
-            case ShipPart::Reactor: ++out.reactors; break;
-            case ShipPart::Engine: ++out.engines; break;
-            case ShipPart::Core: ++out.cores; break;
-            case ShipPart::Sensor: ++out.sensors; break;
-            case ShipPart::None: break;
+            case ShipPartKind::Beam: ++out.beams; beams.push_back(foot.rect()); break;
+            case ShipPartKind::Casket: ++out.caskets; caskets.emplace_back(e, foot.rect()); break;
+            case ShipPartKind::Reactor: ++out.reactors; break;
+            case ShipPartKind::Engine: ++out.engines; break;
+            case ShipPartKind::Core: ++out.cores; break;
+            case ShipPartKind::Sensor: ++out.sensors; break;
+            case ShipPartKind::None: break;
         }
     }
     for (const auto& [casket, rect] : caskets) {
@@ -187,7 +187,7 @@ bool ShipSystem::startReactor(Entity reactor, std::string& error) {
         return false;
     }
     const Thing* t = reg.valid(reactor) ? reg.try_get<Thing>(reactor) : nullptr;
-    if (t == nullptr || partOf(t->def) != ShipPart::Reactor || !reg.all_of<Footprint>(reactor)) {
+    if (t == nullptr || partOf(t->def) != ShipPartKind::Reactor || !reg.all_of<Footprint>(reactor)) {
         error = "that is not a finished ship reactor";
         return false;
     }
@@ -203,7 +203,7 @@ bool ShipSystem::startReactor(Entity reactor, std::string& error) {
 bool ShipSystem::board(Entity casket, Entity pawn, std::string& error) {
     const entt::registry& reg = things_.registry();
     const Thing* t = reg.valid(casket) ? reg.try_get<Thing>(casket) : nullptr;
-    if (t == nullptr || partOf(t->def) != ShipPart::Casket) {
+    if (t == nullptr || partOf(t->def) != ShipPartKind::Casket) {
         error = "that is not a ship cryptosleep casket";
         return false;
     }
@@ -245,7 +245,7 @@ bool ShipSystem::launch(std::string& error) {
     // The riders in connected caskets leave; a rider in a casket that touches no beam stays behind.
     std::vector<CellRect> beams;
     for (const auto [e, thing, foot] : things_.registry().view<const Thing, const Footprint>().each()) {
-        if (partOf(thing.def) == ShipPart::Beam) {
+        if (partOf(thing.def) == ShipPartKind::Beam) {
             beams.push_back(foot.rect());
         }
     }
