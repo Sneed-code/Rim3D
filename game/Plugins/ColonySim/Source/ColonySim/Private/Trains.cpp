@@ -315,9 +315,19 @@ void TrainSystem::lineClear() {
             return;
         }
     }
-    for (int i = 0; i < map_.width() * map_.height() && !blocked_; ++i) {
-        blocked_ = layout_.ground[static_cast<size_t>(i)] == static_cast<uint8_t>(RailGround::Bed) &&
-                   (map_.passage(map_.cellAt(i)) == Passage::Blocked || map_.terrain(map_.cellAt(i)) == Terrain::Rock);
+    // Only where the trains themselves pass: a station's own posts stand right beside them.
+    for (const RailRoute& route : layout_.routes) {
+        for (float at = 0.0f; at <= route.length() && !blocked_; at += 1.0f) {
+            for (const float side : {-3.3f, -kRailTrackM, -0.9f, 0.9f, kRailTrackM, 3.3f}) {
+                const RailPose pose = route.at(at, side);
+                const CellPos c{static_cast<int>(std::floor(pose.x)), static_cast<int>(std::floor(pose.y)), 0};
+                if (map_.inBounds(c) && layout_.groundAt(c) == RailGround::Bed &&
+                    (map_.passage(c) == Passage::Blocked || map_.terrain(c) == Terrain::Rock)) {
+                    blocked_ = true;
+                    break;
+                }
+            }
+        }
     }
 }
 

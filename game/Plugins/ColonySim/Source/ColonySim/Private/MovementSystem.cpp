@@ -17,6 +17,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
+#include "ColonySim/RailDress.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 
@@ -41,7 +42,7 @@ Entity moveSolidOwner(const Map& map, CellPos c) {
     }
     // A city's shapes are all one owner's: going to a stall must not open every wall of the town.
     const Entity owner = map.solids().plate(plates.front()).building;
-    return owner == kCitySolids ? kNoEntity : owner;
+    return owner == kCitySolids || owner == kRailStandSolids ? kNoEntity : owner;
 }
 }  // namespace
 

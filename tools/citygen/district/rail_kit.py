@@ -990,7 +990,182 @@ def ship():
     return m
 
 
+def apron(rail):
+    """Eight metres by nine of the paving behind the quay's edge: concrete slabs with sunk joints, a drain; the crane's other rail runs through one kind."""
+    r = random.Random(285 + rail)
+    m = Mesh()
+    m.box(-4, 4, 0, 9, -.3, -.05, "CONCDARK", skip="-z")
+    for i in range(4):
+        for j in range(4):
+            a, b = 9 * j / 4, 9 * (j + 1) / 4
+            slab(m, flat(-.06, -3 + 2 * i, 0), rect(-.99, .99, a + .012, b - .012, r.choice((0, 0, 0, .12)), r.choice("abcd")), .06 + r.uniform(-.009, .005), "CONC", .014, col=r.choice(STONE))
+    if rail:
+        y = 3.6
+        for s in (-1, 1):
+            m.box(-4, 4, y + s * .07 - .03, y + s * .07 + .03, -.03, .004, "RUST", skip="-z")
+        m.box(-4, 4, y - .03, y + .03, -.03, .006, "VN_STEEL", skip="-z")
+    else:
+        m.box(-4, 4, 1.0, 1.24, -.03, .002, "DARK", skip="-z")
+        for i in range(40):
+            m.box(-4 + .2 * i + .03, -4 + .2 * i + .13, 1.0, 1.24, -.02, .005, "IRON", skip="-z")
+    for _ in range(3):  # a patch of oil, a hoop of old wire
+        x, y = r.uniform(-3, 3), r.uniform(1.5, 8)
+        k = [(x + r.uniform(.2, .5) * math.cos(TAU * i / 9), y + r.uniform(.2, .5) * math.sin(TAU * i / 9), .0065) for i in range(9)]
+        m.face(k, "VN_OIL")
+    oblong_hull(m, -4, 4, 0, 9, -.3, 0)
+    return m
+
+
+def shed():
+    """The quay's goods shed, 18 m by 9: brick piers, boarded walls, big sliding doors one of them open, a saw of roof glass, its name in old paint."""
+    r = random.Random(286)
+    m = Mesh()
+    L, W, H = 9.0, 4.5, 4.4
+    for i in range(7):
+        x = -L + 3 * i
+        for y in (-W, W):
+            block(m, x - .24, x + .24, y - .24, y + .24, 0, H, "BRICK", .015)
+            block(m, x - .3, x + .3, y - .3, y + .3, 0, .4, "CONC", .03)
+            block(m, x - .29, x + .29, y - .29, y + .29, H, H + .14, "CONC", .02)
+    m.box(-L + .1, L - .1, -W + .1, W - .1, -.02, .06, "CONC", skip="-z")
+    for i in range(6):
+        x0, x1 = -L + 3 * i + .24, -L + 3 * i + 2.76
+        for s in (-1, 1):
+            fr = front(-W + .06) if s < 0 else back(W - .06)
+            a, b = (x0, x1) if s < 0 else (-x1, -x0)
+            door = s < 0 and i in (1, 4)
+            slab(m, fr, rect(a, b, 0, .8), .12, "BRICK", .01) if not door else None
+            if door:
+                shift = 2.3 if i == 4 else .1
+                d = -W - .14
+                for k in range(9):
+                    g = r.uniform(.75, 1.05)
+                    block(m, a + shift + .28 * k, a + shift + .28 * k + .272, d - .03, d, .06, 3.3, "PAINTWOOD" if r.random() < .93 else "PLANKS", .004)
+                for z in (.5, 1.75, 3.0):
+                    block(m, a + shift, a + shift + 2.52, d - .07, d - .03, z, z + .16, "PAINTWOOD", .008)
+                m.tube([(a + shift + .1, d - .05, .62), (a + shift + 2.4, d - .05, 1.8)], .05, "PAINTWOOD", 4)
+                m.tube([(a - .2, d + .02, 3.42), (b + 2.4, d + .02, 3.42)], .035, "RUST", 6)
+                for k in (.35, 2.1):
+                    lathe_at = len(m.v)
+                    lathe(m, 0, 0, 0, [(.0, .03), (.09, .03), (.1, 0), (.0, 0)][::-1], "IRON", 14)
+                    between(m, lathe_at, lambda p, q, c, k=k, a=a, shift=shift, d=d: (a + shift + k + p, d - .02 - c, 3.42 + q))
+                    m.box(a + shift + k - .03, a + shift + k + .03, d - .05, d - .035, 2.9, 3.42, "IRON")
+                m.face([(a, -W + .3, .07), (b, -W + .3, .07), (b, -W + .3, 3.4), (a, -W + .3, 3.4)], "DARK") if i == 1 else None
+                continue
+            for k in range(9):  # boards over the brick, one or two sprung or patched
+                g = r.uniform(.7, 1.08)
+                u = a + (b - a) * k / 9
+                slab(m, fr, rect(u + .003, u + (b - a) / 9 - .003, .8, 2.7 + r.uniform(-.0, .02)), .035 + (.03 if r.random() < .05 else 0), "PLANKS", .005, col=(g, g, g))
+            slab(m, fr, rect(a, b, 2.7, 2.84), .08, "CONC", .012)
+            room = i % 7 + 1
+            for k in range(5):
+                u = a + (b - a) * k / 5
+                if r.random() < .12:
+                    slab(m, fr, rect(u, u + (b - a) / 5, 2.84, 3.9), .03, "SHEET", .004)
+                else:
+                    pane(m, fr, u + .02, u + (b - a) / 5 - .02, 2.88, 3.86, .03, "PANE" if r.random() < .7 else "LITWIN", room=room)
+                slab(m, fr, rect(u - .02, u + .02, 2.84, 3.9), .06, "RUST", .005)
+            slab(m, fr, rect(a, b, 3.34, 3.38), .06, "RUST", .005)
+            slab(m, fr, rect(a, b, 3.9, H), .1, "BRICK", .01)
+    top = H + 2.3
+    for x, fr in ((-L, left(-L - .02)), (L, right(L + .02))):
+        for k in range(30):
+            u = -W + .3 * k
+            hh = lambda q: H + (top - H) * (1 - abs(q) / W)
+            g = r.uniform(.7, 1.05)
+            slab(m, fr, [(u + .003, .8), (u + .297, .8), (u + .297, hh(u + .297)), (u + .003, hh(u + .003))], .035, "PLANKS", .005, col=(g, g, g))
+        slab(m, fr, rect(-W, W, 0, .8), .1, "BRICK", .01)
+        for u in (-1.1, .1):
+            pane(m, fr, u, u + 1.0, 3.2, 4.3, .05, "PANE")
+            for q in (rect(u - .06, u, 3.14, 4.36), rect(u + 1.0, u + 1.06, 3.14, 4.36), rect(u - .06, u + 1.06, 3.14, 3.2), rect(u - .06, u + 1.06, 4.3, 4.36), rect(u + .48, u + .52, 3.2, 4.3)):
+                slab(m, fr, q, .08, "PLANKS", .008)
+        tube_text(m, fr, "PORT 3", -text_wide("PORT 3", .55) / 2, 4.75, .55, "VN_LINE", .045, .05, n=4)
+    for s in (-1, 1):
+        for i in range(18):
+            x0, g, lift = -L - .3 + 1.034 * i, r.uniform(.65, 1.05), .012 * (i % 2)
+            glass = i % 6 == 3
+            a, b = (0, W + .6)
+            f = lambda u, v, x0=x0, lift=lift: (x0 + 1.07 * u, s * (a + (b - a) * v), top + .1 + lift - (top - H) * (a + (b - a) * v) / W + .018 * math.cos(TAU * 12 * u))
+            m.grid(f, 48, 2, "SHEET", (g, g, g))
+            if glass:
+                q = [f(.06, .25), f(.94, .25), f(.94, .75), f(.06, .75)]
+                q = [(x, y, z + .06) for x, y, z in q]
+                m.face(q if s < 0 else q[::-1], "PANE")
+                for e in range(4):
+                    m.tube([q[e], q[(e + 1) % 4]], .025, "RUST", 5)
+        y = s * (W + .62)
+        m.tube([(-L - .3, y, H - .28), (L + .3, y, H - .22)], .07, "RUST", 7)
+        m.tube([(-L - .2, y, H - .3), (-L - .2, s * (W + .3), H - .8), (-L - .2, s * (W + .3), .1)], .045, "RUST", 7)
+    block(m, -L - .32, L + .32, -.16, .16, top + .1, top + .16, "SHEET", .02)
+    for x in (-5, 0, 5):
+        lathe(m, x, 0, top + .1, [(.26, 0), (.26, .4), (.4, .46), (.12, .72), (.0, .74)], "RUST", 16)
+    for x in (-6, 3):
+        k = (x, -W - .06, 3.85)
+        m.tube([k, (x, -W - .5, 4.15), (x, -W - .95, 4.0)], .02, "VN_STEEL", 6)
+        venue_lamps.pendant(m, x, -W - .95, 4.0, 1.2, .12)
+    for x0, x1 in ((-L - .25, -L + 3.2), (-L + 5.8, -L + 14.4), (L - .4, L + .25)):
+        oblong_hull(m, x0, x1, -W - .25, -W + .25, 0, H)
+    oblong_hull(m, -L - .25, L + .25, W - .25, W + .25, 0, H)
+    for x in (-L, L):
+        oblong_hull(m, x - .2, x + .2, -W, W, 0, H)
+    return m
+
+
+def boat():
+    """A fishing launch, 9 m along x: planked hull, wheelhouse, nets and floats on the deck, tyres over her side. The water's surface at 0."""
+    r = random.Random(287)
+    m = Mesh()
+    L, W = 4.6, 1.5
+    half = lambda t: W * (1 - max(0, t) ** 2.4) ** .7 * (1 - .22 * max(0, -t) ** 2)
+    sheer = lambda t: .85 + .55 * max(0, t) ** 2 + .12 * max(0, -t)
+    for s in (-1, 1):
+        def f(u, v, s=s):
+            t = -1 + 2 * u
+            z = -.6 + (sheer(t) + .6) * v
+            return L * t + .7 * max(0, t - .5) * v, s * half(t) * (.35 + .65 * v ** .55), z
+        for j in range(9):
+            for i in range(30):
+                p = [f(i / 30, j / 9), f((i + 1) / 30, j / 9), f((i + 1) / 30, (j + 1) / 9), f(i / 30, (j + 1) / 9)]
+                z = (p[0][2] + p[2][2]) / 2
+                m.face(p if s < 0 else p[::-1], "BANNER" if z < .02 else "VN_WHITE" if j < 7 else "VN_NAVY", smooth=True)
+                if j > 5:
+                    m.face([(a, b * .95, c) for a, b, c in (p[::-1] if s < 0 else p)], "PAINTWOOD")
+        for j in range(1, 9):
+            m.tube([f(i / 30, j / 9) for i in range(31)], .012, "VN_WHITE" if j < 7 else "VN_NAVY", 4)
+        m.tube([f(i / 30, 1) for i in range(31)], .05, "PLANKS", 6)
+        for u in (.3, .55):
+            c = f(u, .75)
+            m.grid(lambda a, b, c=c, s=s: (c[0] + (.24 + .09 * math.cos(TAU * b)) * math.cos(TAU * a), c[1] + s * (.08 + .09 * math.sin(TAU * b)), c[2] - .2 + (.24 + .09 * math.cos(TAU * b)) * math.sin(TAU * a)), 20, 8, "VN_MAT")
+            m.tube([(c[0], c[1] + s * .06, c[2] + .05), (c[0], c[1] - s * .05, c[2] + .42)], .012, "ROPE", 4)
+    for i in range(24):
+        a, b = -1 + 2 * i / 24, -1 + 2 * (i + 1) / 24
+        m.face([(L * a, -half(a) * .93, .45), (L * b, -half(b) * .93, .45), (L * b, half(b) * .93, .45), (L * a, half(a) * .93, .45)], "PLANKS")
+    block(m, -1.3, .7, -.85, .85, .45, 2.2, "VN_WHITE", .05)
+    block(m, -1.5, .95, -1.0, 1.0, 2.2, 2.27, "PLANKS", .02)
+    for fr, a, b in ((right(.7), -.7, .7), (front(-.85), -1.1, .5), (back(.85), -.5, 1.1)):
+        for k in range(2):
+            u, v = a + (b - a) * k / 2 + .05, a + (b - a) * (k + 1) / 2 - .05
+            pane(m, fr, u, v, 1.35, 1.95, .008, "PANE")
+            for q in (rect(u - .04, v + .04, 1.31, 1.35), rect(u - .04, v + .04, 1.95, 1.99), rect(u - .04, u, 1.35, 1.95), rect(v, v + .04, 1.35, 1.95)):
+                slab(m, fr, q, .025, "PLANKS", .005)
+    m.tube([(-.6, 0, 2.25), (-.6, 0, 4.6)], .04, "PLANKS", 7)
+    for y in (-.95, .95):
+        m.tube([(-.6, 0, 4.5), (-2.5, y, 1.1)], .008, "IRON", 4)
+    m.tube([(-.6, 0, 3.0), (-3.6, 0, 3.7)], .035, "PLANKS", 6)
+    m.tube([(-.6, 0, 4.4), (-3.6, 0, 3.7)], .008, "ROPE", 4)
+    m.grid(lambda u, v: (-3.0 + .9 * math.cos(TAU * u) * v, .1 + .7 * math.sin(TAU * u) * v, .46 + .42 * (1 - v * v) + .05 * math.sin(23 * u + 9 * v)), 40, 8, "VN_SACK")
+    for i in range(16):
+        a, q = r.uniform(0, TAU), r.uniform(.2, .75)
+        m.ball(-3.0 + .9 * math.cos(a) * q, .1 + .7 * math.sin(a) * q, .5 + .42 * (1 - q * q) + .04, .07, .07, .07, r.choice(("BANNER", "VN_GOLDPAINT", "PLANKS")), 9, 7)
+    crate(m, r, 1.6, -.4, .45, .7, .5, .35, "PLANKS")
+    crate(m, r, 1.7, .4, .45, .7, .5, .35, "PLANKS")
+    m.tube([(3.0, -.3, .5), (3.0, -.3, .85), (3.0, .3, .85), (3.0, .3, .5)], .05, "IRON", 7)
+    hull(m, [(-L, -W * .8), (1.5, -W), (L + .3, 0), (1.5, W), (-L, W * .8)], -.6, 1.1)
+    return m
+
+
 PIECES = {"VN_RW_TrackA": lambda: track("A"), "VN_RW_TrackB": lambda: track("B"), "VN_RW_Bridge": bridge, "VN_RW_Pier": pier, "VN_RW_PierCap": pier_cap, "VN_RW_Crossing": crossing,
           "VN_RW_CrossingSign": crossing_sign, "VN_RW_Signal": signal, "VN_RW_Buffer": buffer, "VN_RW_Car": lambda: car(0), "VN_RW_CarEnd": lambda: car(1), "VN_RW_Edge": edge,
           "VN_RW_Ramp": ramp, "VN_RW_Shelter": shelter, "VN_RW_NameBoard": name_board, "VN_RW_Lamp": lamp, "VN_PO_Quay": quay, "VN_PO_Crane": port_crane, "VN_PO_BoxesA": lambda: boxes("A"),
-          "VN_PO_BoxesB": lambda: boxes("B"), "VN_PO_Ship": ship}
+          "VN_PO_BoxesB": lambda: boxes("B"), "VN_PO_Ship": ship, "VN_PO_Apron": lambda: apron(0), "VN_PO_ApronRail": lambda: apron(1),
+          "VN_PO_Shed": shed, "VN_PO_Boat": boat}

@@ -5,6 +5,7 @@
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/OtherMaps.h"
+#include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
@@ -67,6 +68,7 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
         return nullptr;
     }
     shapeRailway(map_, *layout, rules);
+    railSolids(map_, *defs_, railStands(map_, *layout, rules, site_->mapSeed));
     return layout;
 }
 

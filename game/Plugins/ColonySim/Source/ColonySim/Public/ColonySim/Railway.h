@@ -8,6 +8,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
 
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -33,6 +34,9 @@ struct RailRules {
     float platformM = 5.0f;      // how wide each of the two platforms is
     float platformUpM = 0.38f;   // over the ballast
     float fieldM = 30.0f;        // a town keeps this far from the line
+    float quayM = 96.0f;         // the port's quay, and how far inland it is paved
+    float quayDeepM = 24.0f;
+    float quayUpM = 1.6f;        // over the sea
     int mapSize = 512;           // of a visited town with a station, cells a side: room for town and line
     // Trains (Trains.h).
     float speed = 22.0f;         // metres a real second at 1x
@@ -72,6 +76,23 @@ struct RailRoute {
 
 enum class RailGround : uint8_t { None, Bed, Platform, Slope };
 
+// The port's quay: a straight stretch of paved shore the ships lie at. `along` runs with the sea on its left hand (map y down).
+struct RailHarbour {
+    float x = 0.0f, y = 0.0f;        // the middle of the quay's edge
+    float dirX = 1.0f, dirY = 0.0f;  // along the edge; the land lies to the right of it, at (-dirY, dirX)
+    float lengthM = 0.0f;            // 0: there is none
+    float deepM = 24.0f;             // how far back the paving goes
+    float z = 0.0f;                  // the quay's top
+    float water = 0.0f;              // the sea's surface
+
+    bool any() const { return lengthM > 0.0f; }
+    // Metres along from the middle, and metres inland from the edge.
+    void at(float px, float py, float& u, float& v) const {
+        u = (px - x) * dirX + (py - y) * dirY;
+        v = -(px - x) * dirY + (py - y) * dirX;
+    }
+};
+
 struct RailLayout {
     std::vector<RailRoute> routes;
     bool station = false;
@@ -83,6 +104,7 @@ struct RailLayout {
     std::vector<CellPos> bridges;    // cells of water it crosses: each needs its deck, or no train runs
     CellPos town{-1, -1, 0};         // room kept for the town beside the line, its corner; x -1 for none
     int townSize = 0;
+    RailHarbour harbour;             // a port has one, where its shore has room
 
     bool any() const { return !routes.empty(); }
     RailGround groundAt(CellPos c) const {
@@ -97,5 +119,8 @@ COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const R
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.
 COLONY_API int layRailway(Map& map, Things& things, Plants& plants, Floors& floors, const RailLayout& layout);
+
+// Where the roads of a map with a station come to it: behind the platform on the town's side, and at the back of the quay.
+COLONY_API std::vector<std::array<float, 2>> railRoadEnds(const RailLayout& layout, const RailRules& rules);
 
 }  // namespace colony

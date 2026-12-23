@@ -401,6 +401,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
                 if (railway_) {
                     ways.town = railway_->town;
                     ways.townSize = railway_->townSize;
+                    ways.places = railRoadEnds(*railway_, RailRules::read(*defs_));
                 }
                 placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL), ways);
             }

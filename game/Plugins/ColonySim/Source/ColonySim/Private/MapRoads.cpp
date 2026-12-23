@@ -527,6 +527,22 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
     }
     std::stable_sort(dirs.begin(), dirs.end(),
                      [&](int a, int b) { return roadEdges[static_cast<size_t>(a)] > roadEdges[static_cast<size_t>(b)]; });
+    const auto layRoad = [&](MapRoadPoint entry, const std::vector<int>& nodes, RoadKind kind) {
+        std::vector<MapRoadPoint> coarse;
+        coarse.push_back(entry);
+        for (const int node : nodes) {
+            coarse.push_back(MapRoadPoint{static_cast<float>((node % grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f,
+                                          static_cast<float>((node / grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f});
+            grid.markRoad(node);
+        }
+        // The fine route, metre by metre, in a corridor round the coarse one: it keeps off banks and crosses water square on.
+        std::vector<MapRoadPoint> line = mapRoadRefine(map, coarse, kind, marks, ways.rock != nullptr);
+        if (line.size() < 2) {
+            line = std::move(coarse);
+        }
+        mapRoadPaint(map, mapRoadSmooth(std::move(line), 3), kind, marks, centre);
+        ++counts.roads;
+    };
     for (const int dir : dirs) {
         const RoadKind kind = roadEdges[static_cast<size_t>(dir)];
         MapRoadPoint entry = mapRoadEntry(map, dir, ways.rock != nullptr ? ways.cross[static_cast<size_t>(dir)] : 0.0f, rng);
@@ -567,20 +583,19 @@ MapRoadCounts placeMapRoads(Map& map, Things& things, Plants& plants, Floors& fl
         if (nodes.empty()) {
             continue;
         }
-        std::vector<MapRoadPoint> coarse;
-        coarse.push_back(entry);
-        for (const int node : nodes) {
-            coarse.push_back(MapRoadPoint{static_cast<float>((node % grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f,
-                                          static_cast<float>((node / grid.nx()) * kMapRoadNode) + kMapRoadNode * 0.5f});
-            grid.markRoad(node);
+        layRoad(entry, nodes, kind);
+    }
+    // The station and the quay: a road from each to where the others meet.
+    for (const std::array<float, 2>& p : ways.places) {
+        const MapRoadPoint at{p[0], p[1]};
+        const int from = grid.nearestOpen(mapRoadNodeAt(grid, at));
+        if (meetNode < 0 || from < 0) {
+            continue;
         }
-        // The fine route, metre by metre, in a corridor round the coarse one: it keeps off banks and crosses water square on.
-        std::vector<MapRoadPoint> line = mapRoadRefine(map, coarse, kind, marks, ways.rock != nullptr);
-        if (line.size() < 2) {
-            line = std::move(coarse);
+        const std::vector<int> nodes = grid.route(from, meetNode);
+        if (!nodes.empty()) {
+            layRoad(at, nodes, dirs.empty() ? RoadKind::Stone : std::max(RoadKind::Stone, roadEdges[static_cast<size_t>(dirs.front())]));
         }
-        mapRoadPaint(map, mapRoadSmooth(std::move(line), 3), kind, marks, centre);
-        ++counts.roads;
     }
 
     if (ways.rock != nullptr) {
