@@ -75,7 +75,7 @@ void stadiumForecourt(VenueSite& s) {
     // The way in: from the street straight to the main gate, ten metres wide, always free.
     const auto way = [](double x) { return std::fabs(x) < 5.5; };
     for (const int side : {-1, 1}) {
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 3; ++i) {  // a fourth pair would hang before the name over the gate
             s.e.piece("VN_ST_Banner", side * 7.0, -60.0 + 8.6 * i, 0.0, rng, side > 0 ? 0.0 : 180.0).style = static_cast<float>(i % 2);
         }
         s.palm(side * 15.5, -56.5, rng);

@@ -240,9 +240,9 @@ def attic(m, r, z0, kind):
         else:
             plates(m, r, fr, a, b, z0 + .02, z0 + 2.4, CASTS, 1.5, deep=(.03, .08), rivets=.5)
             k0 = len(m.v)
-            lathe(m, 0, 0, 0, [(.92, 0), (.92, .12), (.84, .17), (.78, .12), (.5, .2), (.2, .26), (.0, .27)], "VN_GOLD", 28)
+            lathe(m, 0, 0, 0, [(.92, 0), (.92, .12), (.84, .17), (.79, .1), (.0, .1)], "VN_GOLD", 28)
             between(m, k0, lambda px, py, pz, cx=cx: (cx + px, y - .06 - pz, z0 + 1.3 + py))
-            emblem(m, front(y - .23), cx, z0 + 1.3, .36, 0, "medal")
+            emblem(m, front(y - .175), cx, z0 + 1.3, .455, 0, "medal")
             for i in range(12):
                 g = TAU * i / 12
                 stud(m, front(y - .06), cx + .88 * math.cos(g), z0 + 1.3 + .88 * math.sin(g), .15, .03)
