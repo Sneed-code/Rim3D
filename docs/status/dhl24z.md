@@ -36,6 +36,8 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   their room through dusty glass; runoff, rubbed edges and cracks by rule on every piece; brick patches, vents, tie plates, wiring, rain heads.
 - **Slave market (12-23)**: buying and selling people for any trader who deals in them, and a market one block from the square with cells, a stage and
   a dealer. `docs/design/slave-market.md`. Fixed on the way: trades and gifts struck on another map went to the home colony.
+- **Empire emblem (12-23)**: the new ornate emblem (branch bhmdtz, `tools/imperial/emblem.py`) as a bronze medal over the slave market's gate and gold on
+  four crimson banners (`IS_Medal`, `IS_EmblemCloth`). The guards' armour carries it already. Under 0.1 M triangles, 3 draws.
 - **Ready for its first PC test: `docs/setup/district-pc-test.md`** (order, pack, cost, what only Unreal can prove).
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.

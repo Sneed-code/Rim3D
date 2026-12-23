@@ -118,6 +118,13 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed) {
 
     // ---- the gate ----
     e.piece("DX_MarketGate", kMid, 0.0, 0.0, rng).lit = 1.0f;
+    // The Concord's emblem (docs/design/imperial-style.md): the medal over the gate and the woven star on its four banners.
+    e.piece("IS_Medal", kMid, 0.1, 11.3, 0.0, 0.6, 0.6, 0.6);
+    e.piece("IS_Medal", kMid, 4.9, 11.3, 180.0, 0.6, 0.6, 0.6);
+    for (const double x : {-3.55, 3.55}) {
+        e.piece("IS_EmblemCloth", kMid + x, -0.065, 3.2, 0.0, 0.27, 0.27, 0.27);
+        e.piece("IS_EmblemCloth", kMid + x, 5.065, 3.2, 180.0, 0.27, 0.27, 0.27);
+    }
     for (const double y : {1.2, 2.5, 3.8}) {
         e.light("lantern", kMid, y, 4.2, 2350, 42);
     }

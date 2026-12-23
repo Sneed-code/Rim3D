@@ -54,6 +54,7 @@ is parked or piled up in front of its gate. In Harbourside that is one block fro
 | Part | Piece |
 |---|---|
 | Gate, 8 m wide with a 5.4 m arch | `DX_MarketGate`, `DX_CageLamp` |
+| Empire emblem: medal over the gate, four banners beside the arch | `IS_Medal`, `IS_EmblemCloth` |
 | Ten holding cells, gates slid open 1.3 m | `DX_HoldingCell`, `DX_CellNumber0..9` |
 | Galleries and rooms over the cells | the city's own fronts, rails, vines |
 | Sale stage under a glass roof, price board | `DX_SaleStage`, `DX_SaleCanopy`, `DX_PriceBoard` |

@@ -162,6 +162,26 @@ def gate():
             part.tube([(x, 0, 7.8), (x, -.35, 7.98), (x, -.62, 7.95), (x, -.7, 7.86)], .016, "IRON", 7)
             detail.shade(part, x, -.7, 7.72, .13, .13)
             detail.bulb(part, x, -.7, 7.76, .035, .09, 12)
+        # The Concord licenses the trade, so its mark is on the gate: a stone aedicule over the roof edge for the great medal, and
+        # crimson cloth stretched between two rails either side of the arch. The emblems themselves are pieces of their own (IS_*).
+        bevel_box(part, -1.32, 1.32, -.06, .36, H + .3, H + .62, "HALLTRIM", .04)
+        disc = [(1.14 * math.cos(math.pi * k / 24), 1.14 * math.sin(math.pi * k / 24)) for k in range(25)]
+        low = [(1.14, H + .62), *[(x, H + 1.72 + z) for x, z in disc], (-1.14, H + .62)]
+        part.face([(x, .02, z) for x, z in low[::-1]], "HALL")
+        for (ax, az), (bx, bz) in zip(low, low[1:]):
+            part.face([(ax, .02, az), (bx, .02, bz), (bx, .36, bz), (ax, .36, az)][::-1], "HALLTRIM")
+        rim = [(x * 1.0, H + 1.72 + z) for x, z in disc]
+        part.tube([(1.14, .0, H + .62)] + [(x, .0, z) for x, z in rim] + [(-1.14, .0, H + .62)], .075, "HALLTRIM", 8)
+        for s in (-1, 1):
+            c = s * 3.55
+            part.face([(c - .36, -.16, 1.75), (c + .36, -.16, 1.75), (c + .36, -.16, 4.25), (c - .36, -.16, 4.25)], "BANNER")
+            for o in (-.3, .3):
+                part.face([(c + o - .012, -.163, 1.75), (c + o + .012, -.163, 1.75), (c + o + .012, -.163, 4.25), (c + o - .012, -.163, 4.25)], "HALLGOLD")
+            for z in (1.72, 4.28):
+                part.tube([(c - .42, -.17, z), (c + .42, -.17, z)], .028, "HALLGOLD", 10)
+                for e in (-.42, .42):
+                    part.ball(c + e, -.17, z, .042, .042, .042, "HALLGOLD", 12, 8)
+                    part.tube([(c + e * .85, -.17, z), (c + e * .85, .02, z)], .014, "IRON", 6)
         for s in (-1, 1):  # big ship's lamps either side of the arch
             part.tube([(s * 3.45, 0, 4.7), (s * 3.45, -.3, 4.78), (s * 3.45, -.36, 4.7)], .024, "IRON", 8)
         m.add(part, (lambda x, y, z: (x, y + .1, z)) if turn == 0 else (lambda x, y, z: (-x, D - .1 - y, z)))

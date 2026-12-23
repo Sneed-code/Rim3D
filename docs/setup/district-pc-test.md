@@ -24,7 +24,7 @@ the library not counted (upper limits; Nanite draws less). Pieces include the pl
 | Setting | Pieces round you | Triangles, all round | Draws | Real lamps |
 |---|---|---|---|---|
 | Low | 151,500 | 17.1 M | 1,560 | 16 |
-| Medium | 160,200 | 23.8 M | 1,710 | 48 |
+| Medium | 160,200 | 23.9 M | 1,710 | 48 |
 | High | 191,300 | 43.7 M | 1,760 | 128 |
 | Ultra | 224,500 | 62.6 M | 1,760 | 320 |
 
