@@ -183,6 +183,45 @@ void USmokeTestSubsystem::BuildStarshipPhases()
 	Close.Setup = [=]() { Look(FVector(33.0, -21.0, 1.7), FVector(12.0, -2.0, 6.0), 64.0f); };
 	Phases.Add(MoveTemp(Close));
 
+	// Landed: the bridge windows show the map it stands on, from the picture taken when one goes aboard.
+	FPhase Landed;
+	Landed.Name = TEXT("starship_window_ground");
+	Landed.WarmupSeconds = 5.0f;
+	Landed.MeasureSeconds = 3.0f;
+	Landed.Setup = [=, this]()
+	{
+		UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+		const FVector Origin = StarshipSmokeOrigin + FVector(0.0, 0.0, 90000.0);
+		if (!Deck || !Deck->TakeOutside())
+		{
+			Fail(TEXT("starship_window_ground: no picture was taken from the bridge"));
+			return;
+		}
+		if (!Deck->Show(TEXT("starship_deck"), Origin, 2))
+		{
+			Fail(TEXT("starship_window_ground: the inside did not load"));
+			return;
+		}
+		Deck->ShowOutside(EStarshipOutside::Ground);
+		const FVector Eye = Origin + FVector(4830.0, 2130.0, 630.0);
+		ViewFrom(Eye, FRotator(-4.0, -90.0, 0.0));
+		Camera->GetCameraComponent()->SetFieldOfView(84.0f);
+	};
+	Landed.Verify = [this]()
+	{
+		UImperialDeckSubsystem* const Deck = GetWorld()->GetSubsystem<UImperialDeckSubsystem>();
+		if (!Deck)
+		{
+			return;
+		}
+		if (Deck->GetOutside() != EStarshipOutside::Ground)
+		{
+			Fail(TEXT("starship_window_ground: the windows show something else"));
+		}
+		Deck->Hide();  // the ship flies next, and its inside would hang over it
+	};
+	Phases.Add(MoveTemp(Landed));
+
 	FPhase Fly;
 	Fly.Name = TEXT("starship_fly");
 	Fly.WarmupSeconds = 45.0f;

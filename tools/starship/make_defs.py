@@ -83,6 +83,19 @@ def write(kind, rows):
         f.write("[\n" + ",\n".join(out) + "\n]\n")
 
 
+def leg_solids(pieces):
+    """Foot pad and strut of every landing leg (hull.leg) as they stand on the ground, in the frame of data/defs/Solids."""
+    pad = ([(-.68, -1.0), (.68, -1.0), (.68, 1.0), (-.68, 1.0)], 0, .36)
+    strut = ([(-.10, -.43), (.95, -.43), (1.32, -.10), (1.32, .10), (.95, .43), (-.10, .43)], .3, 2.3)
+    out = []
+    for n, m, _ in pieces:
+        if n == "SS_Leg":
+            x, y, side = m.translation.x, m.translation.y, -1 if m.to_3x3().determinant() < 0 else 1
+            for dx, (corners, lo, hi) in ((.55, pad), (0, strut)):
+                out.append([c for z in (lo, hi) for a, b in corners for c in (round(x + side * (a + dx), 3), round(35 - y - b, 3), z)])
+    return out
+
+
 def main():
     rows = []
     for name, s in SPEC.items():
@@ -111,6 +124,8 @@ def main():
                      "guns": mounts, "blocks": [list(b) for b in BLOCKS], "loose": loose, "pieces": placed,
                      "ours": ["everything: sneed's flyable ship of 2026-12-23 (docs/design/starship.md)"],
                      "note": "Written by tools/starship/make_defs.py; do not edit by hand. Metres in the ship's own frame: x to port, y from the bow aft, z up from the ground it stands on. Guns point to -y at rest."}])
+    write("Solids", [{"defName": "Starship_Colony", "source": "parts", "hulls": leg_solids(pieces),
+                      "note": "Written by tools/starship/make_defs.py: its landing legs, foot and strut. Metres: x to port, y ahead of the ship's middle, z up. The hull is over everybody's head."}])
     print(len(placed), "pieces", len(mounts), "guns")
 
 
