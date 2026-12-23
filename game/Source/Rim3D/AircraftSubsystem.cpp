@@ -1,9 +1,11 @@
 #include "AircraftSubsystem.h"
+#include "LampShared.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Dom/JsonObject.h"
@@ -621,6 +623,20 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		}
 		Part.Angle = Angle;
 		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
+	}
+	// Its lamps burn after dark while it is under way or somebody sits in it; a wreck's are broken (docs/design/lamps.md).
+	const colony::AircraftPhase Phase = static_cast<colony::AircraftPhase>(View.phase);
+	const bool bDead = Phase == colony::AircraftPhase::Wreck || Phase == colony::AircraftPhase::Crashing;
+	const bool bUsed = View.rider != colony::kNoEntity || (Phase != colony::AircraftPhase::Parked && Phase != colony::AircraftPhase::Overturned);
+	const float LampState = bDead ? LampShared::Broken : bUsed ? LampShared::Auto : LampShared::Off;
+	if (LampState != M.LampState)
+	{
+		M.LampState = LampState;
+		TInlineComponentArray<UPrimitiveComponent*> LampMeshes(M.Actor.Get());
+		for (UPrimitiveComponent* LampMesh : LampMeshes)
+		{
+			LampMesh->SetCustomPrimitiveDataFloat(LampShared::PrimitiveDataIndex, LampState);
+		}
 	}
 	if (M.GunLight)
 	{

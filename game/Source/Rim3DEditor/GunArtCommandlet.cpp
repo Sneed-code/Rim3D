@@ -17,6 +17,7 @@
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "IAssetTools.h"
+#include "LampArt.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionComponentMask.h"
@@ -669,6 +670,14 @@ int32 UGunArtCommandlet::Main(const FString& Params)
 				{
 					const FString SlotName = Mesh->GetStaticMaterials()[Slot].ImportedMaterialSlotName.ToString();
 					const FString Stem = SlotDir / (TEXT("T_") + SlotName + TEXT("_"));
+					if (LampArt::IsLamp(SlotName))
+					{
+						if (!LampArt::Bind(Mesh))
+						{
+							UE_LOG(LogGunArt, Warning, TEXT("%s: no %s for its lamps (run -run=LampArt first)"), *Name, LampShared::MaterialPath);
+						}
+						continue;
+					}
 					// What the model says this slot is (T_<slot>_Look.txt, tools/codex_prep.py): glass, mesh, liquid, a flat mark.
 					// Solid parts get the scanned wear when they have an ORM map; the kits' Nanite pieces stay as they are.
 					FString LookWord;

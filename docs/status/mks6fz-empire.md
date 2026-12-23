@@ -20,6 +20,8 @@ fails when a section of the starship can't be built.
   `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
 - **Mech clusters** (`r1vdkm` 25712dd0) are in too: `r1vdkm/RemnantCluster.tar.gz` and `r1vdkm/RemnantMechs.tar` (third version) into `Rim3D_Codex`;
   smokes `clusters mechs`. Joined on purpose: flying machines and landed shuttles leave a sleeping cluster alone.
+- **Lamps** (`23sno8` b87f6c57) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
+  import (towns, mech clusters, Concord shuttle) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
 - **Not going in here:** body builds, harpies and the kin; they become a third pull request, `bodies`, with the one long body and garment rebuild.
 - **Newer packs than the PC holds (12-23), all four before the PR:** rename the PC's copy to `<name>_old1222` and put the new one in its place,
   so nothing is overwritten. (1) `dhl24z/city-district-pack-2` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`

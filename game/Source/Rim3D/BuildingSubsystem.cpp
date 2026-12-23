@@ -13,6 +13,7 @@
 
 #include "BuildLookShared.h"
 #include "IsmDiff.h"
+#include "LampShared.h"
 #include "LevelsSubsystem.h"
 #include "PropAnims.h"
 #include "SimSubsystem.h"
@@ -23,6 +24,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/DrawBudget.h"
+#include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -420,6 +422,7 @@ namespace
 		UMaterialInterface* Override = nullptr;  // over every slot (a door's leaf in its stuff), null for the mesh's own
 		TArray<FTransform> Transforms;
 		TArray<float> Damage;  // per instance, 0 whole .. 1 nearly gone (custom data WetnessShared::DamageDataIndex)
+		TArray<float> Lamp;  // per instance, what its lamps are doing (LampShared.h, custom data LampShared::InstanceDataIndex)
 	};
 
 	/** How long a knocked-over thing takes to fall (real seconds) and the turn it has made after `Seconds`: eased in, as a
@@ -896,6 +899,7 @@ void UBuildingSubsystem::ReadDefs(const colony::Sim& Sim)
 		Look.bJoinsWalls = Def.flag("visual.joinsWalls");
 		Look.bWallFitting = Def.flag("visual.wallFitting");
 		Look.bPowered = Category == "Building" && Def.has("power");
+		Look.bLamp = Category == "Building" && Def.has("glower");
 		if (Def.has("visual.cable"))
 		{
 			Look.bCable = true;
@@ -1312,8 +1316,8 @@ UInstancedStaticMeshComponent* UBuildingSubsystem::GetComponent(FChunk& Chunk, i
 	}
 	if (!bGhost && !bItem)
 	{
-		// Room for the damage look's value (docs/design/destruction.md).
-		Component->NumCustomDataFloats = WetnessShared::DamageDataIndex + 1;
+		// Room for the damage look's value (docs/design/destruction.md) and what its lamps are doing (docs/design/lamps.md).
+		Component->NumCustomDataFloats = LampShared::InstanceDataIndex + 1;
 	}
 	if (bItem)
 	{
@@ -1599,11 +1603,34 @@ void UBuildingSubsystem::Refresh()
 	ScanThings(Snapshot, RefreshStart);
 }
 
+float UBuildingSubsystem::LampOf(const colony::ThingView& View) const
+{
+	const FDefLook* Look = LookOfDef(View.def);
+	if (!Look || !BuiltSim)
+	{
+		return LampShared::Auto;
+	}
+	if (!Look->bLamp)
+	{
+		// Shot to pieces, a machine's lamps are too.
+		return Look->bPowered && View.maxHitPoints > 0 && View.hitPoints * 4 < View.maxHitPoints ? LampShared::Broken : LampShared::Auto;
+	}
+	const colony::Map& Map = BuiltSim->map();
+	const colony::CellPos Cell{FMath::FloorToInt32(View.x), FMath::FloorToInt32(View.y), View.level};
+	const bool bRoofed = Map.inBounds(Cell) && Map.roof(Cell) != colony::Roof::None;
+	return LampShared::StateOf(LitLamps.Contains(static_cast<uint32>(entt::to_integral(View.id))), bRoofed, BldDamageOf(View));
+}
+
 void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double RefreshStart)
 {
 	const colony::Map& Map = BuiltSim->map();
 	int32 Built = 0, Frames = 0, Blueprints = 0, Items = 0, Doors = 0;
 	HoledWalls.Reset();
+	LitLamps.Reset();
+	for (const colony::LightSource& Light : BuiltSim->lights().sources())
+	{
+		LitLamps.Add(static_cast<uint32>(entt::to_integral(Light.building)));
+	}
 	for (int32 I = 0; I < static_cast<int32>(Snapshot.things.size()); ++I)
 	{
 		const colony::ThingView& View = Snapshot.things[static_cast<size_t>(I)];
@@ -1640,6 +1667,7 @@ void UBuildingSubsystem::ScanThings(const colony::Snapshot& Snapshot, double Ref
 				case colony::ConstructionStage::Built:
 					++Built;
 					H = BldCombine(H, 0xDA3AULL + static_cast<uint64>(BldDamageOf(View) * 8.0f));
+					H = BldCombine(H, static_cast<uint64>(LampOf(View)));
 					if (View.toppled)
 					{
 						H = BldCombine(H, 0x70991EULL + View.toppledAt);  // knocked over (solids.md)
@@ -1838,7 +1866,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 	TArray<FPendingMoving> PendingMoving;
 	int32 KitLaidHere = 0;  // finished walls this chunk leaves to the photoreal kit layer
 
-	const auto Add = [&Batches](int32 Look, int32 Variant, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bShadow, const FTransform& Transform, float Damage = 0.0f) -> int32
+	const auto Add = [&Batches](int32 Look, int32 Variant, UStaticMesh* Mesh, bool bGhost, bool bItem, bool bShadow, const FTransform& Transform, float Damage = 0.0f, float Lamp = LampShared::Auto) -> int32
 	{
 		FBldBatch& Batch = Batches.FindOrAdd(Look * BldVariants + Variant);
 		Batch.Mesh = Mesh;
@@ -1846,6 +1874,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		Batch.bItem = bItem;
 		Batch.bShadow = bShadow;
 		Batch.Damage.Add(Damage);
+		Batch.Lamp.Add(Lamp);
 		return Batch.Transforms.Add(Transform);
 	};
 
@@ -2077,7 +2106,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				if (Look.Fixed && !(Link >= 0 && HoleDrawn.Contains(static_cast<uint32>(entt::to_integral(View.id)))))
 				{
 					// Cracked and grimy as it loses hit points (the materials' damage look, -run=WetLook).
-					const int32 FixedIndex = Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View));
+					const int32 FixedIndex = Add(LookId, BldFixed, Look.Fixed, false, false, true, ArtPlaced, BldDamageOf(View), LampOf(View));
 					if (View.toppled && FallShare < 1.0f)
 					{
 						// Still falling: its standing transform, for AnimateFalls to turn.
@@ -2123,6 +2152,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 						Batch.Mesh = Part.Mesh;
 						Batch.bShadow = true;
 						Batch.Damage.Add(0.0f);
+						Batch.Lamp.Add(LampOf(View));
 						const int32 Index = Batch.Transforms.Add(Rest);
 						PendingMoving.Add({View.id, Look.DefValue, P, Key, Index, ArtPlaced});
 					}
@@ -2318,14 +2348,15 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 		if (bDiff && !Indexed.Contains(Pair.Key))
 		{
 			Chunk.IndexedHashes.Remove(Pair.Key);
-			const FIsmDiff::FResult Did = Chunk.Diffs.FindOrAdd(Pair.Key).Apply(*Component, Batch.Transforms, bDamage ? &Batch.Damage : nullptr, WetnessShared::DamageDataIndex);
+			const FIsmDiff::FResult Did = Chunk.Diffs.FindOrAdd(Pair.Key).Apply(*Component, Batch.Transforms, bDamage ? &Batch.Damage : nullptr, WetnessShared::DamageDataIndex,
+				bDamage ? &Batch.Lamp : nullptr, LampShared::InstanceDataIndex);
 			Stats.InstancesKept += Did.Kept;
 			Stats.InstancesAdded += Did.Added;
 			Stats.InstancesRemoved += Did.Removed;
 		}
 		else
 		{
-			const uint64 Hash = FIsmDiff::HashOf(Batch.Transforms, &Batch.Damage);
+			const uint64 Hash = FIsmDiff::HashOf(Batch.Transforms, &Batch.Damage, &Batch.Lamp);
 			const uint64* Before = Chunk.IndexedHashes.Find(Pair.Key);
 			if (bDiff && Before && *Before == Hash && Component->GetInstanceCount() == Batch.Transforms.Num())
 			{
@@ -2343,6 +2374,10 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					if (Batch.Damage[I] > 0.0f)
 					{
 						Component->SetCustomDataValue(I, WetnessShared::DamageDataIndex, Batch.Damage[I], false);
+					}
+					if (Batch.Lamp.IsValidIndex(I) && Batch.Lamp[I] != LampShared::Auto)
+					{
+						Component->SetCustomDataValue(I, LampShared::InstanceDataIndex, Batch.Lamp[I], false);
 					}
 				}
 				if (bDamage && !bDiff)

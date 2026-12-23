@@ -453,6 +453,25 @@ def see_through(glb):
     return out
 
 
+def with_lamps(name, glb):
+    """The model with its glowing patches swapped for lamps from the kit, or the file as it came if it has none."""
+    import tempfile
+    folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lamps")
+    if folder not in sys.path:
+        sys.path.append(folder)
+    import fit
+    out = os.path.join(tempfile.gettempdir(), "rim3d_lamps", f"{name}.glb")
+    try:
+        lamps = fit.fit(glb, out, name)
+    except (ValueError, KeyError, IndexError) as e:
+        print(f"CODEXPREP {name}: lamps left as they are ({type(e).__name__}: {e})")
+        return glb
+    if lamps:
+        print(f"CODEXPREP {name}: {lamps} lamp(s) from the kit")
+        return out
+    return glb
+
+
 def write_textures(mat, slot, folder, look=None):
     """T_<slot>_BaseColor / _Normal / _ORM / _Emissive from a glTF-imported material. Returns the files written.
     With a look (see_through) the opacity goes into BaseColor's alpha and the look into T_<slot>_Look.txt for GunArt."""
@@ -545,6 +564,9 @@ def prep(src_root, name, entry):
         print(f"CODEXPREP {name}: no {glb}")
         return False
     kind = entry["kind"]
+    # Flat glowing discs and balls become real lamps (tools/lamps, docs/design/lamps.md); "lamps": false leaves a model as it is.
+    if entry.get("lamps", True):
+        glb = with_lamps(name, glb)
     if kind == "creature":
         out = os.path.join(OUT, name)
         os.makedirs(out, exist_ok=True)
@@ -719,6 +741,12 @@ def prep(src_root, name, entry):
             if s.material and s.material not in mats:
                 mats.append(s.material)
     slots = {}
+    # The lamps' own slot (tools/lamps/fit.py) keeps its name and has no maps here: every lamp shares M_RimLamp.
+    lamps = [m for m in mats if re.sub(r"\.\d+$", "", m.name) == "RimLamp"]
+    mats = [m for m in mats if m not in lamps]
+    for m in lamps:
+        slots["RimLamp"] = {"from": "RimLamp", "maps": []}
+        m.name = "RimLamp"
     # "sharedSlots": <folder> (the vehicle workshop kit): every material keeps its own name as its slot and its maps are
     # written once to assets/raw/codex/<folder>/, shared by all pieces that use it (GunArt "sharedMaterialDir").
     shared = entry.get("sharedSlots")

@@ -51,6 +51,7 @@
   {"match": ["*/Surfaces/*"], "why": "walls and floors have their own scans at real size and the base wear's surface detail"},
   {"match": ["*M_RockPBR*"], "why": "scanned rock, with its own close-up layer"},
   {"match": ["*/District/*"], "why": "photo scans laid at real size"},
+  {"match": ["*/Lamps/*"], "why": "the lamp material has its own fine detail"},
   {"match": ["*/Imperial/*", "*M_SuitPlate*"], "why": "the imperial ship and the suits lay the same grain on in their own materials"}
  ],
  "known": [

@@ -145,6 +145,8 @@ private:
 		/** A motorcycle stand's share of the way down (0 folded, 1 parked on it). */
 		float StandShare = 0.0f;
 		float Clock = 0.0f;
+		/** What its lamps were told last (LampShared.h). */
+		float LampState = -1.0f;
 	};
 	struct FDustPuff
 	{

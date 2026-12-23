@@ -13,6 +13,7 @@
 #include "Factories/MaterialParameterCollectionFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
+#include "LampArt.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
@@ -1212,6 +1213,11 @@ namespace
 					// A front's finish is chosen where it is placed; the first one stands in.
 					UMaterialInstanceConstant* Known = Made.FindRef(Slot);
 					Known = Known ? Known : Made.FindRef(Slot + TEXT("@0"));
+					if (UMaterial* Lamp = LampArt::IsLamp(Slot) ? LampArt::Material() : nullptr)
+					{
+						Mesh->GetStaticMaterials().Add(FStaticMaterial(Lamp, FName(*Slot), FName(*Slot)));
+						continue;
+					}
 					if (!Known)
 					{
 						UE_LOG(LogDistrictArt, Warning, TEXT("%s: no material for slot %s"), *Name, *Slot);
@@ -1223,6 +1229,7 @@ namespace
 			FStaticMeshSourceModel& Model = Mesh->GetSourceModel(Lod);
 			Model.BuildSettings.bRecomputeNormals = false;
 			Model.BuildSettings.bRecomputeTangents = true;
+			Model.BuildSettings.bUseFullPrecisionUVs = Names.ContainsByPredicate([](const FString& Slot) { return LampArt::IsLamp(Slot); });
 			Model.BuildSettings.bUseMikkTSpace = true;
 			Model.BuildSettings.bGenerateLightmapUVs = false;
 			Model.BuildSettings.bRemoveDegenerates = true;
