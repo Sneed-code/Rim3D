@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace colony {
@@ -25,6 +26,8 @@ constexpr int kAnimalWalkCheck = 5;        // seconds between looks at an animal
 constexpr int kAnimalSleepCheck = 120;     // and at one that is asleep
 constexpr int kAnimalDownedCheck = 10;
 constexpr int kAnimalTries = 6;            // spots tried for one walk
+constexpr int kAnimalWayOut = 6;           // cells round it looked at for a way out of a building it ended up in
+constexpr uint16_t kAnimalWayOutSteps = 300;  // and the steps it may walk through its walls (10 s at 1x)
 constexpr int64_t kAnimalEntryGrace = 2 * kSecondsPerHour;  // a newcomer stays this long before it may leave
 
 int64_t animalYearsToSeconds(double years) {
@@ -819,6 +822,37 @@ bool AnimalSystem::walkTo(Entity e, Animal& a, const Kind& kind, float x, float 
     return true;
 }
 
+bool AnimalSystem::walkOutOfSolid(Entity e, Animal& a, const Kind& kind) {
+    entt::registry& reg = things_.registry();
+    const Position& pos = reg.get<Position>(e);
+    const CellPos here = cellOf(pos);
+    if (map_.walkable(here)) {
+        return false;
+    }
+    CellPos out;
+    float best = std::numeric_limits<float>::max();
+    for (int dy = -kAnimalWayOut; dy <= kAnimalWayOut; ++dy) {
+        for (int dx = -kAnimalWayOut; dx <= kAnimalWayOut; ++dx) {
+            const CellPos c{here.x + dx, here.y + dy, here.level};
+            const float d2 = animalDist2(pos.x, pos.y, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
+            if (map_.walkable(c) && !map_.isDoor(c) && d2 < best) {
+                best = d2;
+                out = c;
+            }
+        }
+    }
+    if (best == std::numeric_limits<float>::max()) {
+        return false;
+    }
+    Mover& mover = reg.get<Mover>(e);
+    mover.metresPerStep = kind.topSpeed * rules_.wanderSpeed;
+    mover.walkTo(pos.x, pos.y, std::vector<CellPos>{out});
+    mover.phaseSteps = kAnimalWayOutSteps;
+    a.goal = out;
+    a.mode = AnimalMode::Wander;
+    return true;
+}
+
 bool AnimalSystem::findFood(Entity e, const Kind& kind, Rng& rng, CellPos& out) const {
     (void)kind;
     const Position& pos = things_.registry().get<Position>(e);
@@ -899,6 +933,10 @@ bool AnimalSystem::tryLeave(Entity e, Animal& a, const Kind& kind, Rng& rng) {
 }
 
 void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng) {
+    if (walkOutOfSolid(e, a, kind)) {
+        a.nextThink = time_.seconds + kAnimalWalkCheck;
+        return;
+    }
     if (!a.wild && husbandry_ != nullptr) {
         decideTamed(e, a, kind, rng);
         return;
