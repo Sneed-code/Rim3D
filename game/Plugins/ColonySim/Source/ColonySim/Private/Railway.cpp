@@ -615,7 +615,12 @@ void railShapeHarbour(Map& map, RailLayout& layout) {
                 continue;
             }
             const float out = std::max({0.0f, side, v - q.deepM});
-            if (v < -0.5f || out > 9.0f || here < q.water + 0.15f) {
+            int dry = 0;
+            for (int k = 0; k < 4; ++k) {
+                const CellPos n{x - (k & 1), y - (k >> 1), 0};
+                dry += map.inBounds(n) && !railWater(map, n) ? 1 : 0;
+            }
+            if (v < -0.5f || out > 9.0f || dry == 0 || (out > 0.0f && here < q.water + 0.15f)) {
                 continue;  // the sea's bed stays as it is, under the paving too
             }
             const float want = std::clamp(here, q.z - out / 1.6f, q.z + out / 1.6f);
@@ -973,11 +978,13 @@ void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules) {
             if (n.route < 0) {
                 continue;
             }
-            bool wet = false;  // a river's bed stays as it is
+            // A river's bed stays as it is; the banks under the line are built up to it.
+            int water = 0;
             for (int k = 0; k < 4; ++k) {
                 const CellPos c{x - (k & 1), y - (k >> 1), 0};
-                wet = wet || (map.inBounds(c) && railWater(map, c));
+                water += map.inBounds(c) && railWater(map, c) ? 1 : 0;
             }
+            const bool wet = water == 4 || (water > 0 && n.d > rules.bedHalfM + 1.0f);
             if (wet) {
                 continue;
             }

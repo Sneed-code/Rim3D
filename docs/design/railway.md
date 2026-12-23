@@ -7,7 +7,8 @@ railway and the roads joining all the towns. Later sneed wants to ride a train o
 
 - `WorldRoutes.cpp` lays both when a world is made. The home world names its stops in `data/defs/WorldGen/Homeworld.json`
   ("railway": Thalassa, Saltreach with the port, Tormere, Argate, Belwick, Norburg); generated worlds choose them by rule
-  (near towns first, one of them on the coast). `World::railStops()`, `railLines()`, `rails()`, `portTile()`.
+  (near towns first, one of them on the coast). A generated world whose city is shut off by sea or impassable
+  mountains has none. `World::railStops()`, `railLines()`, `rails()`, `portTile()`.
 - Roads join every town on the same land. Neither road nor rail enters the start tile (`homeTile()`).
 - Each side of a tile has one place where a line crosses it, the same for both neighbours (`WorldSite::railCross`, `roadCross`), as a
   share of the side. So track and road go on from tile to tile whatever the tile's width is.

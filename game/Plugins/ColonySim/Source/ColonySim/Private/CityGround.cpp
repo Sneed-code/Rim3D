@@ -240,6 +240,17 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         p.minY += out.originY;
         p.maxY += out.originY;
     }
+    // The station's platforms are raised ground: what stands there counts from their top, and their own slabs are no walls.
+    std::erase_if(plates, [&](SolidPlate& p) {
+        const CellPos c{static_cast<int>((p.minX + p.maxX) * 0.5f), static_cast<int>((p.minY + p.maxY) * 0.5f), 0};
+        if (!map.inBounds(c) || out.rail.groundAt(c) != RailGround::Platform) {
+            return false;
+        }
+        const float up = map.groundHeight(c) - map.groundHeight(0, 0);
+        p.zMin -= up;
+        p.zMax -= up;
+        return !p.blocksWalkers();
+    });
     for (const district::Lot& lot : city.lots) {
         SolidPlate p;
         if (cityGroundLotPlate(lot, ox, oy, p)) {

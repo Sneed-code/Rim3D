@@ -109,8 +109,21 @@ float railStandAt(const Map& map, CellPos c) { return map.hasDeck(c) ? map.deckH
 }  // namespace
 
 TEST_CASE("railway: every world has one from the city to its towns, one of them a port") {
+    int shut = 0;
     for (const World& w : railWorlds()) {
         CAPTURE(w.seed());
+        if (w.railStops().empty()) {
+            // Only where sea or impassable mountains shut the city off from every town.
+            const std::vector<int> land = railLands(w);
+            const int city = cityTile(w, *railDefs());
+            int others = 0;
+            for (const WorldSettlement& s : w.settlements()) {
+                others += s.tile != city && land[static_cast<size_t>(s.tile)] == land[static_cast<size_t>(city)] ? 1 : 0;
+            }
+            CHECK(others == 0);
+            ++shut;
+            continue;
+        }
         RAIL_NEED(w.railStops().size() >= 3);
         CHECK(w.railStops().front().city);
         CHECK(w.railStops().front().tile == cityTile(w, *railDefs()));
@@ -155,6 +168,7 @@ TEST_CASE("railway: every world has one from the city to its towns, one of them 
         }
         CHECK_FALSE(worldRailCurves(w).empty());
     }
+    CHECK(shut <= 3);
 }
 
 TEST_CASE("railway: roads join all the towns on the same land") {
@@ -387,8 +401,16 @@ TEST_CASE("railway: Thalassa's station stands over its line and trains get throu
     CHECK(city->railway()->city);
     CHECK(city->railway()->station);
     CHECK_FALSE(city->trains()->blocked());
-    // From the platform one gets out to the street.
+    // One can stand all along both platforms.
     const RailRoute& line = city->railway()->routes.front();
-    const RailPose stand = line.at(line.stopAt + 5.0f, 7.5f);  // between the clock and a pillar
-    CHECK(city->map().walkable(CellPos{static_cast<int>(stand.x), static_cast<int>(stand.y), 0}));
+    int room = 0;
+    int looked = 0;
+    for (float along = -60.0f; along <= 60.0f; along += 2.0f) {
+        for (const float side : {-9.0f, -5.5f, 5.5f, 9.0f}) {
+            const RailPose stand = line.at(line.stopAt + along, side);
+            ++looked;
+            room += city->map().walkable(CellPos{static_cast<int>(stand.x), static_cast<int>(stand.y), 0}) ? 1 : 0;
+        }
+    }
+    CHECK(room * 10 >= looked * 9);
 }

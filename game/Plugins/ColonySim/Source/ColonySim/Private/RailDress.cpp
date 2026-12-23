@@ -237,7 +237,18 @@ int railSolids(Map& map, const DefDatabase& defs, const district::Output& stands
     const float w = static_cast<float>(map.width());
     const float h = static_cast<float>(map.height());
     std::vector<SolidPlate> plates = district::placedSolids(stands, book, {w * 0.5, h * 0.5}, std::hypot(w, h));
-    std::erase_if(plates, [&](const SolidPlate& p) { return p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= w || p.minY >= h; });
+    std::erase_if(plates, [&](SolidPlate& p) {
+        if (p.maxX <= 0.0f || p.maxY <= 0.0f || p.minX >= w || p.minY >= h) {
+            return true;
+        }
+        // Shapes count from the ground they stand on; a platform's own slabs are that ground.
+        const CellPos c{std::clamp(static_cast<int>((p.minX + p.maxX) * 0.5f), 0, map.width() - 1),
+                        std::clamp(static_cast<int>((p.minY + p.maxY) * 0.5f), 0, map.height() - 1), 0};
+        const float floor = map.hasDeck(c) ? map.deckHeight(c) : map.groundHeight(c);
+        p.zMin -= floor;
+        p.zMax -= floor;
+        return !p.blocksWalkers();
+    });
     for (size_t i = 0; i < plates.size(); ++i) {
         plates[i].building = kRailStandSolids;
         plates[i].level = 0;
@@ -254,7 +265,7 @@ int railSolids(Map& map, const DefDatabase& defs, const district::Output& stands
                     if (!map.walkable(c) || map.solids().cellState(c) != SolidCell::Full) {
                         continue;
                     }
-                    const float top = p.zMax - map.groundHeight(c);
+                    const float top = p.zMax;
                     map.setBuilding(c, kNoEntity, Passage::Blocked, static_cast<uint8_t>(std::clamp(top * 10.0f, 1.0f, 254.0f)));
                     changed = true;
                 }

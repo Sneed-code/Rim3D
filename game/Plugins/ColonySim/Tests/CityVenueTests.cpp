@@ -158,7 +158,7 @@ TEST_CASE("the harbour's stadium and garrison keep off the square, the raised ro
             }
         }
         for (const Ribbon& r : s.out.ribbons) {
-            if (r.material != "asphalt") {
+            if (r.material != "asphalt" || v.type == "Station") {  // the station is built over its boulevard
                 continue;
             }
             for (std::size_t k = 0; k + 1 < r.points.size(); ++k) {
