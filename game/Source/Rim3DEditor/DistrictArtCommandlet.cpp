@@ -444,7 +444,7 @@ namespace
 		// Where the top layer is gone, the second scan shows.
 		"float worn = smoothstep(0.55, 0.60, Noise.Rough(p * 0.55 * Fine)) * Spall;\n"
 		"float3 under = Texture2DSample(Diff2, Diff2Sampler, ux * 1.4).rgb * w.x + Texture2DSample(Diff2, Diff2Sampler, uy * 1.4).rgb * w.y + Texture2DSample(Diff2, Diff2Sampler, uz * 1.4).rgb * w.z;\n"
-		"c = lerp(c, under * float3(0.8, 0.72, 0.6), worn);\n"
+		"c = lerp(c, under * UnderTint.rgb * lerp(float3(1, 1, 1), Vertex.rgb, step(0.001, Wet)), worn);\n"
 		// Water runs down: dark drips and, in some places, rust. Only on upright faces.
 		"float upright = 1.0 - smoothstep(0.4, 0.8, abs(n.z));\n"
 		"float drip = smoothstep(0.46, 0.66, Noise.Rough(p * float3(1.9, 1.9, 0.09) * Fine)) * upright;\n"
@@ -582,6 +582,7 @@ namespace
 		Code.Texture(TEXT("Rgh"), Rough, SAMPLERTYPE_Masks);
 		Code.Texture(TEXT("Nor"), Normal, SAMPLERTYPE_Normal);
 		Code.Vector(TEXT("Tint"), FLinearColor::White);
+		Code.Vector(TEXT("UnderTint"), FLinearColor(0.8f, 0.72f, 0.6f));
 		for (int32 I = 0; I < DistrictArtColours; ++I)
 		{
 			Code.Vector(*FString::Printf(TEXT("Paint%d"), I), FLinearColor::White);
@@ -666,6 +667,9 @@ namespace
 		// A room behind the glass, from where one looks through it: walls, floor, ceiling, a lamp and its pool of light, a cupboard,
 		// a picture, then curtains or a slatted blind a hand behind the pane. at is metres: from the middle of the room, up from its floor.
 		"else if (Paper > 4.5) {\n"
+		// A big piece with many windows: room k has its UVs 8 k metres to the side, its own look, and one in four its own lamp.
+		"  float many = floor((at.x + 4.0) / 8.0); at.x -= 8.0 * many;\n"
+		"  if (many > 0.5) { Seed = frac(Seed + 0.381966 * many); bright *= step(frac(Seed * 23.3), 0.25) * (0.35 + 0.4 * frac(Seed * 57.1)); }\n"
 		"  float a[6]; a[0] = frac(Seed * 9.1 + 0.13); a[1] = frac(Seed * 5.3 + 0.13); a[2] = frac(Seed * 17.7 + 0.13); a[3] = frac(Seed * 31.3 + 0.13); a[4] = frac(Seed * 47.9 + 0.13); a[5] = frac(Seed * 71.7 + 0.13);\n"
 		"  float3 look = -normalize(View);\n"
 		"  float3 d = float3(dot(look, cross(face, float3(0, 0, 1))) + 1e-5, look.z + 1e-5, abs(dot(look, face)) + 0.02);\n"
@@ -904,6 +908,51 @@ namespace
 		return Material;
 	}
 
+	// Thin pressed glass over a lamp's mirror. Dithered, not translucent: Nanite pieces cannot carry translucent parts, and the frames' smoothing
+	// turns the dither into clear glass. Nearly nothing from the front, a shine from the side.
+	const TCHAR* const DistrictArtGlassCode = TEXT(
+		"float side = 1.0 - abs(dot(normalize(Normal), normalize(View)));\n"
+		"float cover = 0.07 + 0.55 * pow(saturate(side), 4.0);\n"
+		"float grain = frac(52.9829189 * frac(dot(Pixel.xy + 5.588238 * Frame, float2(0.06711056, 0.00583715))));\n"
+		"OutColour = float3(0.06, 0.065, 0.063);\n"
+		"return cover - grain;\n");
+
+	UMaterial* DistrictArtGlassMaster()
+	{
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictGlass"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->BlendMode = BLEND_Masked;
+		Material->OpacityMaskClipValue = 0.0f;
+		Material->TwoSided = true;
+		FDistrictArtCode Code(Material, TEXT("District glass"), DistrictArtGlassCode, -600);
+		Code.Add(TEXT("Normal"), DistrictArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
+		Code.Add(TEXT("View"), DistrictArtNode<UMaterialExpressionCameraVectorWS>(Material, -1000, Code.Row));
+		auto* Pixel = DistrictArtNode<UMaterialExpressionCustom>(Material, -1000, Code.Row);
+		Pixel->Description = TEXT("Pixel");
+		Pixel->OutputType = CMOT_Float2;
+		Pixel->Code = TEXT("return Parameters.SvPosition.xy;");
+		Pixel->Inputs.Reset();
+		Code.Add(TEXT("Pixel"), Pixel);
+		auto* Frame = DistrictArtNode<UMaterialExpressionCustom>(Material, -1000, Code.Row);
+		Frame->Description = TEXT("Frame");
+		Frame->OutputType = CMOT_Float1;
+		Frame->Code = TEXT("return (float)View.StateFrameIndexMod8;");
+		Frame->Inputs.Reset();
+		Code.Add(TEXT("Frame"), Frame);
+		Code.Output(TEXT("OutColour"), CMOT_Float3);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_OpacityMask);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutColour"), MP_BaseColor);
+		auto* Rough = DistrictArtNode<UMaterialExpressionScalarParameter>(Material, -400, 300);
+		Rough->ParameterName = TEXT("Roughness");
+		Rough->DefaultValue = 0.06f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		return Material;
+	}
+
 	// ---- one instance per slot -----------------------------------------------------------------------------------------
 
 	struct FDistrictArtLook
@@ -915,6 +964,7 @@ namespace
 		UMaterial* Glow = nullptr;
 		UMaterial* Leaf = nullptr;
 		UMaterial* Mist = nullptr;
+		UMaterial* Glass = nullptr;
 		UMaterial* Photo = nullptr;
 		UMaterial* PhotoCut = nullptr;
 		int32 Failures = 0;
@@ -1004,7 +1054,8 @@ namespace
 		const bool bLamp = Kind == TEXT("lamp_glass");
 		const bool bGlow = bLamp || Kind == TEXT("lit_window") || Kind == TEXT("tower_glass") || Kind == TEXT("dial_glass") || Kind == TEXT("glow") || Kind == TEXT("flame") || Kind == TEXT("light_panel");
 		const bool bMist = Kind == TEXT("steam") || Kind == TEXT("mist_bank");
-		UMaterial* const Master = bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : (Row.HasTypedField<EJson::Boolean>(TEXT("far")) && Row.GetBoolField(TEXT("far")) ? Look.Far : Look.Surface)));
+		const bool bGlass = Kind == TEXT("clear_glass");
+		UMaterial* const Master = bGlass ? Look.Glass : bGlow ? Look.Glow : (bMist ? Look.Mist : (Kind == TEXT("leaf") ? Look.Leaf : (Row.HasTypedField<EJson::Boolean>(TEXT("far")) && Row.GetBoolField(TEXT("far")) ? Look.Far : Look.Surface)));
 		UMaterialInstanceConstant* const Out = Look.Instance(Slot, Master);
 		if (!Out)
 		{
@@ -1044,6 +1095,10 @@ namespace
 			Set(TEXT("Scale"), bBank ? 0.012f : 2.6f);
 			Set(TEXT("Amount"), bBank ? 0.8f : 0.26f);
 			Set(TEXT("Rise"), bBank ? 0.0f : 0.35f);
+		}
+		else if (bGlass)
+		{
+			Set(TEXT("Roughness"), DistrictArtNumberField(Row, TEXT("rough"), 0.06f));
 		}
 		else if (Kind == TEXT("leaf"))
 		{
@@ -1109,7 +1164,8 @@ namespace
 			Set(TEXT("Grime"), FMath::Min(DistrictArtNumberField(Row, TEXT("grime"), 0.5f), 1.0f));
 			const bool bOld = Kind == TEXT("stained_concrete") || Kind == TEXT("tower_shell");
 			const bool bWall = bOld || Kind == TEXT("plaster");
-			Set(TEXT("Spall"), bWall ? 1.0f : 0.0f);
+			Paint(TEXT("UnderTint"), DistrictArtColourField(Row, TEXT("under"), FLinearColor(0.8f, 0.72f, 0.6f)));
+			Set(TEXT("Spall"), bWall ? 1.0f : DistrictArtNumberField(Row, TEXT("mix"), 0.0f));  // where the second scan shows in patches
 			Set(TEXT("Drips"), bOld ? 0.8f : (bWall ? 0.6f : 0.25f));
 			Set(TEXT("Rust"), bOld ? 0.8f : (bWall ? 0.4f : 0.0f));
 			Set(TEXT("Moss"), Kind == TEXT("stained_concrete") ? 0.75f : 0.0f);
@@ -1178,7 +1234,7 @@ namespace
 		Set(TEXT("HasMetal"), bOrm && bMetal ? 1.0f : 0.0f);
 		Set(TEXT("Rough"), DistrictArtNumberField(Row, TEXT("rough"), 0.7f));
 		Picture(TEXT("nor"), TEXT("Nor"), true, false);
-		Set(TEXT("Glow"), Picture(TEXT("emissive"), TEXT("Emit"), false, false) ? 1.0f : 0.0f);
+		Set(TEXT("Glow"), Picture(TEXT("emissive"), TEXT("Emit"), false, false) ? DistrictArtNumberField(Row, TEXT("power"), 1.0f) : 0.0f);
 		UMaterialEditingLibrary::SetMaterialInstanceVectorParameterValue(Out, TEXT("Colour"), DistrictArtColourField(Row, TEXT("colour"), FLinearColor(0.5f, 0.5f, 0.5f)));
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
 		Look.Failures += DistrictArtSave(Out) ? 0 : 1;
@@ -1299,9 +1355,10 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.Glow = DistrictArtGlowMaster();
 	Look.Leaf = DistrictArtLeafMaster();
 	Look.Mist = DistrictArtMistMaster();
+	Look.Glass = DistrictArtGlassMaster();
 	Look.Photo = DistrictArtPhotoMaster(Diff, Rough, Normal, false);
 	Look.PhotoCut = DistrictArtPhotoMaster(Diff, Rough, Normal, true);
-	for (UMaterial* Master : {Look.Surface, Look.Far, Look.Glow, Look.Leaf, Look.Mist, Look.Photo, Look.PhotoCut})
+	for (UMaterial* Master : {Look.Surface, Look.Far, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut})
 	{
 		if (!Master)
 		{
@@ -1316,7 +1373,11 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 		const FString Slot(Pair.Key);
 		if (Slot != TEXT("finishes"))
 		{
-			Made.Add(Slot, DistrictArtSlot(Look, Slot, *Pair.Value->AsObject(), *Slots));
+			const TSharedPtr<FJsonObject> Row = Pair.Value->AsObject();
+			FString SlotKind;
+			Row->TryGetStringField(TEXT("kind"), SlotKind);
+			// Slots with pictures of their own (the Concord's emblem): the pictures lie with the ready-made pieces' ones.
+			Made.Add(Slot, SlotKind == TEXT("picture_mat") ? DistrictArtPhotoSlot(Look, Slot, *Row, Borrowed) : DistrictArtSlot(Look, Slot, *Row, *Slots));
 		}
 	}
 

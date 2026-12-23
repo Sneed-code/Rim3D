@@ -173,7 +173,7 @@ def material_table():
     """Every call that makes a material in materials.py, by slot name, as plain numbers."""
     table = {}
     kinds = ["scan_mat", "stained_concrete", "glow", "simple", "cloth", "ground", "plaster", "lit_window", "leaf", "tower_glass", "tower_shell", "fish", "steam",
-             "armour", "light_panel", "mist_bank", "flame", "lamp_glass", "dial_glass"]
+             "armour", "light_panel", "mist_bank", "flame", "lamp_glass", "dial_glass", "picture_mat", "clear_glass"]
     for kind in kinds:
         real = getattr(materials, kind)
 
@@ -189,6 +189,7 @@ def material_table():
     table["LANTERN"] = {"kind": "glow", "colour": [1, .3, .07], "palette": materials.LANTERNS, "paper": 1, "strength": 1.35}
     table["SIGNGLOW"] = {"kind": "glow", "colour": [1, .5, .2], "palette": materials.SIGNS, "strength": .95}
     table["GOODS"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .55, "metal": 0.0}  # the colour is in the model
+    table["VN_FAN"] = {"kind": "simple", "colour": [.45, .45, .45], "rough": .72, "metal": 0.0}  # the same: skin and cotton per corner
     table["ICE"] = {"kind": "simple", "colour": [.6, .66, .7], "rough": .14, "metal": 0.0}
     table["finishes"] = [list(f) if isinstance(f, tuple) else f for f in materials.FINISHES]
     return table
@@ -202,10 +203,11 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--part", default="0/1")
     ap.add_argument("--join", action="store_true")
+    ap.add_argument("--keep", action="store_true", help="with --join: pieces not exported this time keep their row (after --only)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     if a.join:
-        rows = {}
+        rows = json.load(open(a.catalogue))["pieces"] if a.keep else {}
         for f in glob.glob(os.path.join(a.out, "catalogue.*.json")):
             rows.update(json.load(open(f)))
         head = {"about": "Made by tools/citygen/district/export_kit.py; do not edit.", "screen": SCREEN}

@@ -57,6 +57,46 @@ bool cityGroundInside(const std::vector<district::Vec2>& ring, double x, double 
     return in;
 }
 
+// Stairs and ledges: the ground under them is raised to their steps. A height is the corner four cells share, so the strip's own cells need
+// the corners a little beyond its edge too; where two strips meet, the nearer one decides.
+void cityGroundRaise(const std::vector<district::Slope>& slopes, double ox, double oy, Map& map) {
+    constexpr double kEdge = 0.72;    // the farthest corner of a cell somebody can stand in the middle of
+    constexpr double kSunk = 0.1;     // under the noses of the steps, so that no earth shows on them
+    for (const district::Slope& s : slopes) {
+        const double reach = s.half + 2.0;
+        const int x0 = std::max(0, static_cast<int>(std::floor(std::min(s.a.x, s.b.x) + ox - reach)));
+        const int x1 = std::min(map.width() - 1, static_cast<int>(std::ceil(std::max(s.a.x, s.b.x) + ox + reach)));
+        const int y0 = std::max(0, static_cast<int>(std::floor(std::min(s.a.y, s.b.y) + oy - reach)));
+        const int y1 = std::min(map.height() - 1, static_cast<int>(std::ceil(std::max(s.a.y, s.b.y) + oy + reach)));
+        // How far a point lies outside a strip, and the strip's height there.
+        const auto outside = [&](const district::Slope& q, double x, double y, double& z) {
+            const double len = std::max(0.01, std::hypot(q.b.x - q.a.x, q.b.y - q.a.y));
+            const double ux = (q.b.x - q.a.x) / len;
+            const double uy = (q.b.y - q.a.y) / len;
+            const double along = (x - q.a.x) * ux + (y - q.a.y) * uy;
+            const double across = std::fabs((y - q.a.y) * ux - (x - q.a.x) * uy);
+            z = std::max(0.0, q.za + (q.zb - q.za) * std::clamp(along / len, 0.0, 1.0) - (std::fabs(q.zb - q.za) > 0.1 ? kSunk : 0.03));
+            return std::max({0.0, across - q.half, -along, along - len});
+        };
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                double z = 0.0;
+                const double mine = outside(s, x - ox, y - oy, z);
+                if (mine > kEdge) {
+                    continue;
+                }
+                const bool nearest = std::none_of(slopes.begin(), slopes.end(), [&](const district::Slope& q) {
+                    double other = 0.0;
+                    return &q != &s && outside(q, x - ox, y - oy, other) < mine;
+                });
+                if (nearest) {
+                    map.setGroundHeight(CellPos{x, y, 0}, static_cast<float>(z) + map.groundHeight(0, 0));
+                }
+            }
+        }
+    }
+}
+
 }  // namespace
 
 CityRules CityRules::read(const DefDatabase& defs) {
@@ -139,6 +179,7 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             map.setTerrain(CellPos{x, y, 0}, Terrain::RoughStone);  // walked and built on, and nothing grows
         }
     }
+    cityGroundRaise(city.slopes, ox, oy, map);
     std::vector<SolidPlate> plates = district::placedSolids(city, book, how.focus, std::hypot(w, h) * 0.5);
     for (SolidPlate& p : plates) {
         for (std::size_t k = 0; k < p.corners; ++k) {

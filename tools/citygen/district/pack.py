@@ -42,7 +42,11 @@ def wanted(kit, borrowed, scans):
     for name in json.load(open(table))["pieces"]:
         out += [("borrowed/%s_LOD%d.glb" % (name, k), os.path.join(borrowed, "%s_LOD%d.glb" % (name, k))) for k in range(4)]
     pictures = os.path.join(borrowed, "textures")
-    out += [("borrowed/textures/" + f, os.path.join(pictures, f)) for f in sorted(os.listdir(pictures))]
+    names = set(os.listdir(pictures))
+    # The kit's own pictures (the Concord's emblem, project files bhmdtz/emblem) belong in the same folder: copy them there first, or this says what is missing.
+    names |= {row[k] for row in json.load(open(os.path.join(HERE, "../../../data/city/district_materials.json"))).values()
+              if isinstance(row, dict) and row.get("kind") == "picture_mat" for k in ("diff", "orm", "nor")}
+    out += [("borrowed/textures/" + f, os.path.join(pictures, f)) for f in sorted(names)]
     for name in get_scans.wanted():
         out += [("scans/%s/%s.jpg" % (name, m), os.path.join(scans, name, m + ".jpg")) for m in ("diff", "nor", "rough")]
     return out

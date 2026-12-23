@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "CityDistrictEmit.h"
+#include "CityVenueKit.h"
 
 namespace colony::district {
 
@@ -336,6 +337,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     Input in = source;
     addMarketLanes(in, rules);
     addRingwayCommons(in, rules);
+    clearVenues(in);
     Output out;
     out.closedRoutes = closeRamps(in);
     const bool ringway = std::any_of(in.commons.begin(), in.commons.end(), [](const Commons& c) { return c.ringway; });
@@ -391,6 +393,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"commons", 8.0f, order++, {f.at(mid, 0.0), f.at(mid, 6.0)}});
         out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
+    dressVenues(in, out, seed);
     if (!ringway) {
         alignVistas(in);
     }

@@ -474,7 +474,7 @@ def main():
                 o.data = parts[k].data.copy()
                 bpy.context.scene.collection.objects.link(o)
                 mat = ("P_SKIN_" + g if k == "body" else "P_EYE" if k == "high-poly" else "P_TEETH" if k.startswith("teeth") else "P_GOLD" if k.startswith("Jewel")
-                       else "P_%s_%s" % (g, k) if k.startswith("G_") else "P_LASH" if k.startswith("eye") else "P_HAIR_" + k)
+                       else "P_PAD" if k.startswith("G_") and action in ("fight", "second") else "P_%s_%s" % (g, k) if k.startswith("G_") else "P_LASH" if k.startswith("eye") else "P_HAIR_" + k)
                 tidy(o, mat)
                 figure.append(o)
             bpy.context.view_layer.update()
@@ -483,7 +483,7 @@ def main():
             clothes = [o for o, k in zip(figure, use) if k.startswith("G_") and "Hat" not in k and "Cap" not in k]
             if wrap:
                 s = sarong(figure[0], rig, r, hem)
-                cloth = "P_DRESS" if dress else "P_WRAP"
+                cloth = "P_PAD" if action in ("fight", "second") else "P_DRESS" if dress else "P_WRAP"
                 s.data.materials.append(bpy.data.materials.get(cloth) or bpy.data.materials.new(cloth))
                 figure.append(s)
                 bpy.context.view_layer.update()

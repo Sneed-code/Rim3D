@@ -118,11 +118,14 @@ class Mesh:
         me.polygons.foreach_set("use_smooth", self.smooth)
         uv = me.uv_layers.new(name="UVMap")
         co, cu = [], []
+        import weather
         # The venues (VN_*) bake their own weather into their colours; twice would be too much.
-        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith("VN_") else detail.wear(self.v, self.f, self.m, self.mats, self.smooth)
+        aged = [[detail.NOTHING] * len(f) for f in self.f] if name.startswith("VN_") else weather.kept(self, detail.wear)
         for f, c, u, w in zip(self.f, self.c, self.uv, aged):
+            each = isinstance(c[0], (tuple, list))  # one colour for the face, or one per corner (weather.py)
             for i in range(len(f)):
-                co += (c[0], c[1], c[2], w[i])
+                q = c[i] if each else c
+                co += (q[0], q[1], q[2], w[i])
                 cu += u[i] if i < len(u) else (0, 0)
         uv.data.foreach_set("uv", cu)
         at = me.color_attributes.new("Col", "FLOAT_COLOR", "CORNER")
@@ -1196,6 +1199,9 @@ def all_pieces():
     import commons_kit  # these use this module's Mesh
     import landmarks
     import slave_market
+    import venue_garrison
+    import venue_stadium
+    import weather
     p = {
         "DX_LoggiaA3": lambda: loggia("A"), "DX_LoggiaB3": lambda: loggia("B"), "DX_DoorWall3": door_wall, "DX_WindowA3": window_a,
         "DX_WindowB3": window_b, "DX_Louvre3": louvre, "DX_Wall3": wall3, "DX_Shutter3": shutter, "DX_Entry3": entry,
@@ -1234,6 +1240,9 @@ def all_pieces():
         p["DX_Block%d" % i] = lambda i=i: block(i)
     p.update(commons_kit.PIECES)
     p.update(slave_market.PIECES)
+    for place in (venue_stadium, venue_garrison):
+        for name, make in place.PIECES.items():
+            p[name] = make if name.startswith("VN_Fan") else lambda make=make, name=name: weather.fewer(weather.age(make(), place_foot(name)))
     for i in range(5):
         p["DX_Tarp%d" % i] = lambda i=i: tarp(i + 3)
     for i in range(3):
@@ -1241,6 +1250,11 @@ def all_pieces():
     for i in range(8):
         p["DX_Cloth%d" % i] = lambda i=i: cloth(i)
     return p
+
+
+def place_foot(name):
+    """How high over the street a storey's piece hangs, for the weather."""
+    return next((z for k, z in (("Gallery", 5.2), ("Upper", 10.4), ("Low", 10.4), ("Fall", 10.4), ("Attic", 15.6)) if "VN_ST_" + k in name), 0.0)
 
 
 # Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
