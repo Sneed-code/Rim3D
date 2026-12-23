@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/Arena.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Trade.h"
@@ -53,6 +54,7 @@ struct CityGround {
     std::vector<CrowdPlace> places;  // on open ground one can walk to from `arrival`
     bool hasMarket = false;
     SlaveMarketSpots market;         // where the slave market's people stand (docs/design/slave-market.md)
+    ArenaSpots arena;                // where the stadium's bouts are fought (docs/design/arena.md)
     int blockedCells = 0;
     int shapes = 0;
 };

@@ -35,7 +35,8 @@ rim sci-fi part is what holds it up: a leaning steel and enamel pylon every four
 board over the main gate, screens over the middle. On the sand: grated hatches, cover to fight behind, the governor's box over the back gate.
 Four gates; the main one is ten metres wide and has turnstiles with two lanes open. In front a forecourt: curved rows of food stalls,
 ticket booths with queues, palms with bulbs between them, the champion's statue to one side.
-The floor is for any show, fights, races, plays or punishments: there is no ring. Tonight's bout stands on the open sand. Spectators are the game's own bodies, cut down to about 2,200 triangles close by and far fewer from the other stand (`venue_crowd.py`).
+The floor is for any show, fights, races, plays or punishments: there is no ring. Tonight's bout stands on the open sand. Spectators are the game's own bodies, cut down to about 2,200 triangles close by and far fewer from the other stand (`venue_crowd.py`); in the game the
+nearest are real pawns, the bout is real and the screens follow it: `arena.md`.
 
 ## Harbour garrison (`Garrison`, 58 x 58 m)
 

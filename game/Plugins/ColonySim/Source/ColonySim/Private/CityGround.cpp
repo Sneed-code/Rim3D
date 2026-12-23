@@ -307,6 +307,8 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         }
         return found;
     };
+    std::vector<CellPos> ring;     // where the two fighters of the arena meet
+    std::vector<CellPos> corners;  // the judge and who waits for the next bout
     for (const district::Person& p : city.people) {
         if (p.action == "captive" || p.action == "dealer" || p.action == "warden") {
             CellPos cell;
@@ -320,6 +322,13 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
             }
             continue;
         }
+        if (p.action == "fight" || p.action == "second") {  // the pit's own people (docs/design/arena.md)
+            CellPos cell;
+            if (p.z < 1.0f && marketCell(p, cell)) {
+                (p.action == "fight" ? ring : corners).push_back(cell);
+            }
+            continue;
+        }
         CrowdPlace place;
         place.x = static_cast<float>(p.x + ox);
         place.y = static_cast<float>(p.y + oy);
@@ -328,6 +337,14 @@ bool stampCity(const DefDatabase& defs, Map& map, CityGround& out, std::string& 
         place.cell = CellPos{static_cast<int>(std::floor(place.x)), static_cast<int>(std::floor(place.y)), 0};
         if (p.z < 1.0f && map.walkable(place.cell) && map.solids().cellState(place.cell) != SolidCell::Full && regions.canReach(out.arrival, place.cell)) {
             out.places.push_back(std::move(place));
+        }
+    }
+    if (ring.size() >= 2) {
+        out.arena.centre = ring[0];
+        for (const CellPos& c : corners) {
+            if (std::hypot(c.x - ring[0].x, c.y - ring[0].y) >= 5.0) {
+                out.arena.waiting.push_back(c);
+            }
         }
     }
     if (out.places.empty()) {

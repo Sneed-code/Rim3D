@@ -170,7 +170,7 @@ def carrier(m, r, x, y):
         slab(m, bow, [(s * .05, .52), (s * 1.1, .3), (s * 1.1, .33), (s * .05, .55)] if s > 0 else [(-1.1, .3), (-.05, .52), (-.05, .55), (-1.1, .33)], .13, "VN_STEEL", .008, .06)
         # Headlamps: one bowl either side in a fork of its own, looking a little down and out, a hood over it against the sky.
         c = (x + s * .95, y + B + .14, 1.47)
-        venue_lamps.beam(m, c, (s * .06, -1, -.07), .125, .13, guard=2, on=s < 0)
+        venue_lamps.beam(m, c, (s * .06, -1, -.07), .125, .13, guard=2, on=True)
         venue_lamps.yoke(m, c, (s * .06, -1, -.07), .125, (x + s * .95, y + B + .3, 1.32))
         k0 = len(m.v)
         m.grid(lambda u, v: (.158 * math.cos(math.pi * (.08 + .84 * u)), -.09 + .2 * v, .158 * math.sin(math.pi * (.08 + .84 * u))), 14, 1, "VN_HULLDARK")

@@ -65,6 +65,7 @@ enum class VisitorRole : uint8_t {
     Trader,
     Guard,
     Slave,  // a person for sale (docs/design/slave-market.md): stands where the trader keeps it
+    Arena,  // a fighter of the city's pit (docs/design/arena.md): the arena says where it goes and whom it hits
 };
 
 // On every pawn of a visit. These pawns keep their faction but are nobody's enemy: fighters, turrets, the alarm and
@@ -320,6 +321,14 @@ public:
     // left over for nothing). All or nothing. `negotiator` is a colonist of the player.
     bool trade(uint32_t visit, Entity negotiator, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell,
                std::string& error);
+
+    // ---- The arena (docs/design/arena.md) ----
+    // The pit's fighters come to live there, one of each of `kinds` (PawnKinds) at `cells`, as a visit of the city's own faction that
+    // ends only when they are all gone. False, with the reason (empty: shut because that faction is the colony's enemy).
+    bool startArena(CellPos centre, const std::vector<std::string>& kinds, const std::vector<CellPos>& cells, uint32_t& id, std::vector<Entity>& made,
+                    std::string& error);
+    // A new fighter of `kind` for one who died; kNoEntity with the reason when there can't be one.
+    Entity arenaStandIn(uint32_t visit, const std::string& kind, CellPos cell, std::string& error);
 
     // ---- People (docs/design/slave-market.md) ----
     const SlaveMarketRules& marketRules() const { return marketRules_; }

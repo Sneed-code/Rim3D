@@ -24,10 +24,10 @@
     {"paths": ["game/Source/Rim3D/*Aircraft*", "game/Source/Rim3D/*Shuttle*", "assets/aircraft.json", "assets/shuttle.json"], "smokes": ["aircraft"]},
     {"paths": ["game/Source/Rim3D/*Orders*", "game/Source/Rim3D/*Overseer*"], "smokes": ["orders"]},
     {"paths": ["game/Source/Rim3D/*ColonyHud*", "game/Source/Rim3D/*HudLayout*", "game/Source/Rim3D/*Panels*"], "smokes": ["hud"]},
-    {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Source/Rim3D/*District*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
+    {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
     {"paths": ["game/Source/Rim3D/*Water*", "game/Source/Rim3D/*Flood*", "game/Plugins/ColonySim/Source/*Flood*", "game/Plugins/ColonySim/Source/*RiverKit*"], "smokes": ["water", "flood"]},
     {"paths": ["game/Source/Rim3D/*Power*"], "smokes": ["power"]},
-    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
+    {"paths": ["game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Source/Rim3DEditor/*District*", "game/Plugins/ColonySim/Source/*CityDistrict*"], "smokes": ["district"]},
     {"paths": ["game/Source/Rim3D/*Horizon*"], "smokes": ["horizon"]},
     {"paths": ["game/Source/Rim3D/SimSubsystem*", "game/Source/Rim3D/SmokeTestSaves*"], "smokes": ["saves"]}
   ],

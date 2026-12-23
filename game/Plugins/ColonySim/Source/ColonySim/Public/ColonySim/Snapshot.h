@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/Arena.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
@@ -1175,6 +1176,7 @@ struct Snapshot {
     bool alarm = false;
     bool alarmManual = false;
     std::vector<SquadView> squads;
+    ArenaView arena;                       // the city's bout on now (docs/design/arena.md); `open` false without one
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
