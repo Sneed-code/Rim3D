@@ -3,7 +3,9 @@ import math
 
 from mathutils import Vector
 
-from kit import BONE, BOX, CLOTH, CONCRETE, DARK, FIRE, GREY, IRON, LEAF, OCHRE, RED, RUBBER, RUST, WARM, WOOD, ZINC, K, kit, rx, ry, rz
+import detail as D
+from kit import (BONE, BOX, BURNT, CLOTH, CONCRETE, DARK, FADED, FIRE, GREEN, GREY, IRON, LINEN, OCHRE, PEEL, RED, RUBBER, RUST, TARP, TREAD, WARM, WOOD, ZINC, K, kit,
+                 rx, ry, rz)
 
 TOP = 3.0
 RISE = 0.25
@@ -33,55 +35,91 @@ def screws(k, x0, x1, zs, y, n=4):
     k.bolts([(x0 + (x1 - x0) * (i + 0.5) / n, -y, z) for i in range(n) for z in zs], rad=0.013, sheet=GREY)
 
 
+def edges(k, z=(0.0, TOP)):
+    """Weeds and mud splashes hide where a wall meets the ground; this is what holds its foot: a plank, blocks, stones."""
+    r = k.r
+    k.box((-0.5, -0.1, 0.0), (0.5, -0.05, r.uniform(0.12, 0.2)), r.choice((WOOD, PEEL)), 0.006, ry(r.uniform(-1, 1)))
+    for i in range(3):
+        D.stone(k, (r.uniform(-0.45, 0.45), -0.14, 0.02), r.uniform(0.04, 0.09), i + k.r.randrange(99), CONCRETE if i else "TN_Stone")
+
+
+def wires(k, z=2.62, n=2):
+    for i in range(n):
+        D.cable(k, [(-0.5, -0.11 - 0.012 * i, z - i * 0.06), (0.0, -0.11 - 0.012 * i, z - i * 0.06 - 0.02), (0.5, -0.11 - 0.012 * i, z - i * 0.06)], 0.008 + 0.004 * (i % 2), RUBBER, 0.0, i)
+    k.box((-0.03, -0.12, z - 0.12), (0.03, -0.05, z + 0.03), GREY, 0.004)
+
+
+def sheet_wall(name, shift, parts, junk, extra=None):
+    k = K(name, shift)
+    frame(k)
+    for i, (x0, x1, z0, z1, what, tilt) in enumerate(parts):
+        sheet(k, x0, x1, z0, z1, 0.05 + 0.017 * (i % 3), what, tilt)
+        screws(k, x0, x1, (z0 + 0.1, z1 - 0.1), 0.07 + 0.017 * (i % 3), max(2, round((x1 - x0) * 5)))
+    D.scraps(k, junk, (-0.48, 0.48, 0.25, 2.5), 0.108, shift + 11, size=(0.16, 0.5))
+    edges(k)
+    if extra:
+        extra(k)
+    k.done()
+
+
 @kit
 def PR_WallSheet_A():
-    k = K("PR_WallSheet_A")
-    frame(k)
-    sheet(k, -0.5, 0.06, 0.02, TOP, 0.05, IRON)
-    sheet(k, -0.02, 0.5, 0.06, TOP, 0.066, IRON, 0.4)
-    screws(k, -0.5, 0.5, (0.14, 1.5, 2.88), 0.085, 5)
-    k.done()
+    sheet_wall("PR_WallSheet_A", 0, ((-0.5, 0.06, 0.02, TOP, IRON, 0), (-0.02, 0.5, 0.06, 1.7, ZINC, 0.4), (-0.02, 0.5, 1.6, TOP, IRON, 0)), 3)
 
 
 @kit
 def PR_WallSheet_B():
-    k = K("PR_WallSheet_B", 1)
-    frame(k)
-    sheet(k, -0.5, 0.5, 0.0, 1.62, 0.05, ZINC)
-    sheet(k, -0.5, 0.5, 1.5, TOP, 0.068, IRON)
-    k.box((-0.28, -0.115, 0.55), (0.22, -0.105, 1.2), RUST, 0.003, ry(7))
-    k.bolts([(x, -0.115, z) for x in (-0.24, 0.17) for z in (0.62, 1.13)], rad=0.014)
-    screws(k, -0.5, 0.5, (1.56, 2.88), 0.088, 5)
-    k.done()
+    sheet_wall("PR_WallSheet_B", 1, ((-0.5, 0.5, 0.0, 1.32, OCHRE, 0), (-0.5, 0.2, 1.24, TOP, IRON, 0), (0.12, 0.5, 1.2, TOP, RUST, -0.6)), 4, lambda k: wires(k))
 
 
 @kit
 def PR_WallSheet_C():
-    k = K("PR_WallSheet_C", 2)
-    frame(k)
-    sheet(k, -0.5, 0.5, 0.0, 1.95, 0.05, IRON)
-    for i in range(5):
-        z = 1.88 + i * 0.225
-        k.box((-0.5, -0.1 - 0.012 * (i % 2), z), (0.5, -0.05, z + 0.21), WOOD, 0.006, ry(k.r.uniform(-1.4, 1.4)))
-    k.box((-0.5, -0.12, 0.0), (0.5, -0.05, 0.16), CONCRETE, 0.015)
-    k.done()
+    def boards(k):
+        for i in range(5):
+            z = 1.9 + i * 0.22
+            k.box((-0.5, -0.12 - 0.012 * (i % 2), z), (0.5, -0.07, z + 0.2), (WOOD, PEEL)[i % 3 == 1], 0.006, ry(k.r.uniform(-1.6, 1.6)))
+            k.bolts([(x, -0.125 - 0.012 * (i % 2), z + 0.1) for x in (-0.4, 0.38)], rad=0.008, sheet=RUST)
+    sheet_wall("PR_WallSheet_C", 2, ((-0.5, 0.5, 0.0, 1.95, ZINC, 0),), 3, boards)
 
 
-def hole(k, x0, x1, z0, z1, y, bars, lit=True):
-    """A barred window with the light on behind it."""
-    k.box((x0, -y - 0.003, z0), (x1, -y, z1), WARM if lit else DARK, 0)
-    for a, b in (((x0 - 0.05, z0 - 0.05), (x1 + 0.05, z0)), ((x0 - 0.05, z1), (x1 + 0.05, z1 + 0.05)), ((x0 - 0.05, z0), (x0, z1)), ((x1, z0), (x1 + 0.05, z1))):
-        k.box((a[0], -y - 0.05, a[1]), (b[0], -y, b[1]), RUST, 0.006)
+@kit
+def PR_WallSheet_D():
+    """Welded from what came off three ships: plates, a hatch, a pipe through it."""
+    def pipe(k):
+        k.tube([(0.3, -0.05, 2.0), (0.3, -0.17, 2.0), (0.3, -0.2, 1.95), (0.3, -0.2, 0.3), (0.3, -0.22, 0.2), (0.3, -0.34, 0.14)], 0.038, RUST, 12, True)
+        for z in (0.55, 1.2, 1.8):
+            k.box((0.24, -0.215, z), (0.36, -0.05, z + 0.03), GREY, 0.003)
+            k.disc((0.3, -0.2, z + 0.12), (0, 0, 1), 0.052, 0.05, RUST, 12)
+        k.disc((-0.18, -0.12, 1.5), (0, 1, 0), 0.2, 0.05, GREEN, 24)
+        k.bolts([(-0.18 + math.cos(t) * 0.17, -0.146, 1.5 + math.sin(t) * 0.17) for t in [math.pi * i / 6 for i in range(12)]], rad=0.013)
+        k.box((-0.3, -0.17, 1.48), (-0.06, -0.15, 1.52), GREY, 0.004, ry(30))
+    sheet_wall("PR_WallSheet_D", 3, ((-0.5, 0.5, 0.0, TOP, RUST, 0),), 6, pipe)
+
+
+def hole(k, x0, x1, z0, z1, y, bars, rag=FADED):
+    """A window with bars across it: dirty panes, one of them gone, a rag drawn half over it inside."""
+    k.box((x0, -y - 0.002, z0), (x1, -y, z1), RUBBER, 0)
+    D.pane(k, x0, x1, z0, z1, -y - 0.012, 3, 2, PEEL, 0.026, 2)
+    D.surround(k, x0, x1, z0, z1, 0.06, y, y + 0.055, RUST, 0.006)
+    k.bolts([(x, -y - 0.055, z) for x in (x0 - 0.03, x1 + 0.03) for z in (z0 - 0.03, z1 + 0.03, (z0 + z1) / 2)], rad=0.011)
     for i in range(1, bars):
         x = x0 + (x1 - x0) * i / bars
-        k.pole((x, -y - 0.035, z0), (x, -y - 0.035, z1), 0.012, RUST, 7)
-    # Rags and grime over most of it, so that it glows and does not shine.
-    k.box((x0, -y - 0.012, z0), (x1, -y - 0.006, z0 + (z1 - z0) * 0.42), CLOTH, 0)
-    k.box((x0 + (x1 - x0) * 0.62, -y - 0.014, z0), (x1, -y - 0.008, z1), DARK, 0)
+        k.pole((x, -y - 0.05, z0 - 0.02), (x + k.r.uniform(-0.012, 0.012), -y - 0.05, z1 + 0.02), 0.011, RUST, 7)
+    k.pole((x0, -y - 0.056, z0 + (z1 - z0) * 0.4), (x1, -y - 0.056, z0 + (z1 - z0) * 0.4), 0.011, RUST, 7)
+    k.box((x0 - 0.08, -y - 0.12, z0 - 0.09), (x1 + 0.08, -y, z0 - 0.06), WOOD, 0.006, ry(k.r.uniform(-1.5, 1.5)))
+    D.bottle(k, (x0 + 0.1, -y - 0.085, z0 - 0.06), 0.9)
+    k.turned((x1 - 0.12, -y - 0.08, z0 - 0.06), [(0.04, 0), (0.042, 0.1), (0.038, 0.1), (0.036, 0.02)], ZINC, 12)
 
 
 def awning(k, z, deep, what=IRON):
-    k.plate([(-0.5, -deep, z - 0.13), (0.5, -deep, z - 0.13), (0.5, -0.05, z), (-0.5, -0.05, z)], 0.014, what)
+    m = rx(math.degrees(math.atan2(0.13, deep)))
+    for i, w in enumerate((what, ZINC if what != ZINC else RUST)):
+        base = len(k.bm.verts)
+        sheet(k, -0.5 + 0.46 * i, -0.02 + 0.52 * i, 0, deep, 0.01 * i, w)
+        k.bm.verts.ensure_lookup_table()
+        for v in k.bm.verts[base:]:  # laid down from upright to nearly level
+            q = m @ Vector((v.co.x, v.co.z - deep, -v.co.y))
+            v.co = Vector((q.x, q.y - 0.02, q.z + z))
     for x in (-0.42, 0.42):
         k.pole((x, -0.06, z - 0.3), (x, -deep + 0.03, z - 0.13), 0.013, RUST, 6)
 
@@ -90,27 +128,57 @@ def awning(k, z, deep, what=IRON):
 def PR_WallSheet_W():
     k = K("PR_WallSheet_W", 3)
     frame(k)
-    sheet(k, -0.5, 0.5, 0.0, 1.12, 0.05, IRON)
+    sheet(k, -0.5, 0.5, 0.0, 1.12, 0.05, OCHRE)
     sheet(k, -0.5, 0.5, 2.0, TOP, 0.05, IRON)
     sheet(k, -0.5, -0.33, 1.1, 2.02, 0.055, ZINC)
-    sheet(k, 0.33, 0.5, 1.1, 2.02, 0.055, ZINC)
-    hole(k, -0.33, 0.33, 1.15, 1.95, 0.05, 6)
-    awning(k, 2.3, 0.34)
+    sheet(k, 0.33, 0.5, 1.1, 2.02, 0.055, RUST)
+    D.scraps(k, 2, (-0.45, 0.45, 0.2, 1.0), 0.08, 5, size=(0.2, 0.45))
+    hole(k, -0.33, 0.33, 1.18, 1.95, 0.05, 6)
+    awning(k, 2.34, 0.42)
+    edges(k)
     k.done()
 
 
 @kit
-def PR_WallPlank_A():
-    k = K("PR_WallPlank_A")
+def PR_WallPlank_W():
+    k = planks("PR_WallPlank_W", 4, (-0.34, 0.34, 1.14, 1.98))
+    hole(k, -0.33, 0.33, 1.16, 1.95, 0.05, 5, LINEN)
+    for s in (-1, 1):  # shutters that will never close again
+        k.box((s * 0.39 - 0.1, -0.125, 1.1), (s * 0.39 + 0.1, -0.1, 2.02), PEEL, 0.005, ry(s * -4))
+    k.done()
+
+
+def planks(name, shift, gap=None):
+    """Boards on end, of whatever width there was: some painted once, some split, some mended with tin."""
+    k = K(name, shift)
     r = k.r
+    frame(k)
     x = -0.5
     while x < 0.49:
-        w = min(r.choice((0.12, 0.16, 0.2, 0.24)), 0.5 - x)
-        d = r.uniform(0.045, 0.075)
-        k.box((x + 0.004, -d, r.uniform(0, 0.04)), (x + w - 0.004, 0, TOP - r.uniform(0, 0.03)), WOOD, 0.006)
-        k.bolts([(x + w / 2 + r.uniform(-0.02, 0.02), -d, z) for z in (0.25, 1.5, 2.75)], rad=0.008, sheet=RUST)
+        w = min(r.choice((0.11, 0.14, 0.17, 0.2)), 0.5 - x)
+        if 0.5 - x - w < 0.06:
+            w = 0.5 - x
+        what = r.choice((WOOD, WOOD, WOOD, PEEL))
+        d = r.uniform(0.055, 0.082)
+        runs = [(r.uniform(0, 0.05), TOP - r.uniform(0, 0.04))]
+        if gap and x + w > gap[0] and x < gap[1]:
+            runs = [(runs[0][0], gap[2]), (gap[3], runs[0][1])]
+        elif r.random() < 0.45:  # two lengths
+            c = r.uniform(0.9, 2.1)
+            runs = [(runs[0][0], c), (c + 0.008, runs[0][1])]
+        for a, b in runs:
+            k.box((x + 0.004, -d - r.uniform(0, 0.01), a), (x + w - 0.004, -0.045, b), what, 0.006, ry(r.uniform(-0.4, 0.4)))
+            k.bolts([(x + w / 2 + s * w * 0.25, -d - 0.008, z) for s in (-1, 1) for z in (0.13, 1.5, 2.88) if a < z < b], rad=0.007, sheet=RUST)
         x += w
-    k.box((-0.46, -0.1, 0.4), (0.46, -0.06, 0.55), WOOD, 0.006, ry(-3))
+    edges(k)
+    return k
+
+
+@kit
+def PR_WallPlank_A():
+    k = planks("PR_WallPlank_A", 0)
+    k.box((-0.48, -0.115, 0.42), (0.47, -0.08, 0.56), WOOD, 0.006, ry(-3))
+    D.scraps(k, 2, (-0.45, 0.45, 0.9, 2.4), 0.095, 3, size=(0.18, 0.4))
     k.done()
 
 
@@ -120,14 +188,27 @@ def PR_WallPlank_B():
     r = k.r
     z = 0.0
     while z < 2.98:
-        h = min(r.choice((0.16, 0.2, 0.24)), TOP - z)
-        d = r.uniform(0.045, 0.08)
+        h = min(r.choice((0.14, 0.18, 0.22)), TOP - z)
+        d = r.uniform(0.05, 0.085)
         cut = r.uniform(-0.3, 0.3)
-        k.box((-0.5, -d, z + 0.005), (cut - 0.004, 0, z + h - 0.004), WOOD, 0.006)
-        k.box((cut + 0.004, -d - r.uniform(-0.01, 0.015), z + 0.005), (0.5, 0, z + h - 0.004), WOOD, 0.006)
+        for a, b in ((-0.5, cut - 0.004), (cut + 0.004, 0.5)):
+            t = r.uniform(-0.01, 0.015)
+            k.box((a, -d - t, z + 0.005), (b, 0, z + h - 0.004), r.choice((WOOD, WOOD, PEEL)), 0.006)
+            k.bolts([(q, -d - t, z + h / 2) for q in (a + 0.05, b - 0.05)], rad=0.007, sheet=RUST)
         z += h
-    k.box((-0.2, -0.105, 1.6), (0.3, -0.09, 2.3), IRON, 0.003, ry(-6))
-    k.bolts([(x, -0.105, z) for x in (-0.13, 0.22) for z in (1.7, 2.2)], rad=0.013)
+    D.scraps(k, 3, (-0.45, 0.45, 0.6, 2.6), 0.1, 8, (IRON, ZINC, RUST), (0.2, 0.5))
+    edges(k)
+    k.done()
+
+
+@kit
+def PR_WallPlank_C():
+    k = planks("PR_WallPlank_C", 2)
+    wires(k, 2.7, 3)
+    k.box((-0.2, -0.15, 1.7), (0.14, -0.08, 2.15), GREY, 0.01)
+    k.box((-0.17, -0.16, 1.74), (0.11, -0.148, 2.11), GREEN, 0.004)
+    D.cable(k, [(-0.05, -0.12, 2.15), (0.0, -0.12, 2.6)], 0.014, RUBBER, 0.004)
+    D.cable(k, [(0.02, -0.12, 1.7), (0.08, -0.11, 1.0), (0.3, -0.1, 0.4)], 0.012, RUBBER, 0.006)
     k.done()
 
 
@@ -146,42 +227,64 @@ def container(name, shift, gap=None, paint=BOX):
     return k
 
 
-# Two shipping lines' colours: Box the blue-green one, Och the ochre one.
-@kit
-def PR_WallBox_A():
-    container("PR_WallBox_A", 0).done()
-
-
-@kit
-def PR_WallOch_A():
-    container("PR_WallOch_A", 1, None, OCHRE).done()
-
-
-def patched(name, shift, paint):
+def boxed(name, shift, paint, kind):
     k = container(name, shift, None, paint)
-    # A rusted place cut out and welded over.
-    k.box((-0.36, -0.08, 0.3), (0.3, -0.055, 1.25), RUST, 0.004)
-    k.tube([(-0.36, -0.082, 0.3), (0.3, -0.082, 0.3), (0.3, -0.082, 1.25), (-0.36, -0.082, 1.25), (-0.36, -0.082, 0.3)], 0.012, GREY, 6)
-    k.pole((0.4, -0.12, 0.05), (0.4, -0.12, TOP), 0.032, GREY, 9)
-    for z in (0.6, 1.7, 2.7):
-        k.box((0.35, -0.13, z), (0.45, -0.05, z + 0.03), RUST, 0.003)
+    r = k.r
+    if kind == "patched":  # a rusted place cut out and welded over, a gas pipe
+        D.scraps(k, 3, (-0.42, 0.3, 0.3, 1.6), 0.06, shift, (RUST, IRON, ZINC), (0.3, 0.6), weld=1)
+        k.pole((0.4, -0.12, 0.05), (0.4, -0.12, TOP), 0.032, GREEN, 10)
+        for z in (0.6, 1.7, 2.7):
+            k.box((0.35, -0.13, z), (0.45, -0.05, z + 0.03), RUST, 0.003)
+            k.disc((0.4, -0.12, z + 0.1), (0, 0, 1), 0.044, 0.06, GREEN, 12)
+    elif kind == "doors":  # its doors, welded shut: bars, keepers, handles
+        k.box((-0.5, -0.075, 0.17), (0.5, -0.02, 2.83), paint, 0.006)
+        for x in (-0.36, -0.1, 0.1, 0.36):
+            k.pole((x, -0.115, 0.05), (x, -0.115, 2.95), 0.02, GREY, 10)
+            for z in (0.25, 1.0, 1.95, 2.7):
+                k.box((x - 0.045, -0.125, z), (x + 0.045, -0.07, z + 0.07), RUST, 0.005)
+            k.box((x - 0.02, -0.15, 1.18), (x + 0.2 * (1 if x < 0 else -1) + 0.02, -0.13, 1.23), GREY, 0.005)
+        k.box((-0.014, -0.085, 0.17), (0.014, -0.07, 2.83), RUBBER, 0.002)
+        for x0 in (-0.44, 0.16):
+            k.box((x0, -0.08, 2.1), (x0 + 0.28, -0.076, 2.45), "TN_White", 0.002)
+    elif kind == "vent":  # a louvred hole with a fan behind, its wire
+        k.box((-0.3, -0.1, 1.75), (0.3, -0.05, 2.35), GREY, 0.01)
+        for i in range(7):
+            k.box((-0.26, -0.125, 1.8 + i * 0.075), (0.26, -0.09, 1.845 + i * 0.075), RUST, 0.004, rx(-28))
+        wires(k, 2.7, 2)
+        D.cable(k, [(0.2, -0.11, 2.35), (0.24, -0.11, 2.6)], 0.01, RUBBER, 0.004)
+        D.bent(k, (-0.1, -0.1, 0.75), 0.6, 0.7, RUST, ry(5), shift, 0.05)
+    else:
+        for z in (0.55, 2.3):
+            k.box((-0.5, -0.075, z), (0.5, -0.055, z + 0.05), RUST, 0.004)
+    # What has flaked and run from its rails.
+    for i in range(4):
+        x, h = r.uniform(-0.45, 0.45), r.uniform(0.15, 0.5)
+        k.box((x - 0.02, -0.0605, 2.83 - h), (x + 0.03, -0.055, 2.83), RUST, 0)
+    edges(k)
     k.done()
 
 
-@kit
-def PR_WallBox_B():
-    patched("PR_WallBox_B", 1, BOX)
+# Two shipping lines' colours: Box the blue-green one, Och the ochre one; every wall of theirs is another part of the sheet.
+KINDS = ("plain", "patched", "vent", "doors")
 
 
 @kit
-def PR_WallOch_B():
-    patched("PR_WallOch_B", 2, OCHRE)
+def PR_WallBox():
+    for i, kind in enumerate(KINDS):
+        boxed(f"PR_WallBox_{'ABCD'[i]}", i + 1, BOX, kind)
+
+
+@kit
+def PR_WallOch():
+    for i, kind in enumerate(KINDS):
+        boxed(f"PR_WallOch_{'ABCD'[i]}", i + 2, OCHRE, kind)
 
 
 def opened(name, shift, paint):
     k = container(name, shift, (-0.36, 0.36, 1.2, 1.95), paint)
     hole(k, -0.36, 0.36, 1.2, 1.95, 0.03, 7)
-    awning(k, 2.32, 0.35, RUST)
+    awning(k, 2.36, 0.4, RUST)
+    edges(k)
     k.done()
 
 
@@ -252,11 +355,16 @@ def lamp(k, at, reach=0.24):
 def PR_Door_A():
     k = K("PR_Door_A")
     for s in (-1, 1):
-        k.box((s * 0.47 - 0.055, -0.1, 0), (s * 0.47 + 0.055, 0, TOP), RUST, 0.008)
-    k.box((-0.52, -0.12, 2.26), (0.52, 0, 2.38), RUST, 0.008)
+        k.box((s * 0.47 - 0.055, -0.12, 0), (s * 0.47 + 0.055, 0, TOP), RUST, 0.008)
+        k.bolts([(s * 0.47, -0.12, 0.2 + 0.5 * i) for i in range(6)], rad=0.014)
+        D.scraps(k, 2, (s * 0.47 - 0.1, s * 0.47 + 0.1, 0.4, 2.2), 0.122, 3 + s, size=(0.09, 0.2))
+    k.box((-0.52, -0.14, 2.26), (0.52, 0, 2.38), GREEN, 0.008)
     sheet(k, -0.42, 0.42, 2.38, TOP, 0.04, IRON)
-    awning(k, 2.72, 0.36, ZINC)
-    lamp(k, (0.0, -0.03, 2.5), 0.2)
+    awning(k, 2.78, 0.6, ZINC)
+    lamp(k, (0.0, -0.03, 2.52), 0.24)
+    D.cable(k, [(-0.5, -0.13, 2.5), (-0.1, -0.09, 2.44), (0.0, -0.06, 2.52)], 0.008, RUBBER, 0.006)
+    D.rag(k, -0.4, 0.4, 1.95, 2.27, -0.09, FADED, 3, 7, 0.03, 1, nz=8)
+    k.box((-0.42, -0.36, 0.0), (0.42, -0.02, 0.025), TREAD, 0.004)
     k.done()
 
 
@@ -265,16 +373,22 @@ def PR_Door_B():
     k = K("PR_Door_B")
     for s in (-1, 1):
         k.box((s * 0.48 - 0.07, -0.16, 0), (s * 0.48 + 0.07, 0, TOP), GREY, 0.012)
-        for i in range(6):
-            k.disc((s * 0.48, -0.165, 0.3 + i * 0.45), (0, 1, 0), 0.03, 0.02, RUST, 6)
-        k.pole((s * 0.48, -0.16, 2.3), (s * 0.62, -0.34, 2.75), 0.02, RUST, 6, 0, 0.2)
+        for i in range(12):
+            k.disc((s * 0.48, -0.165, 0.2 + i * 0.23), (0, 1, 0), 0.026, 0.02, RUST, 6)
+        for i in range(3):
+            k.pole((s * (0.4 + 0.08 * i), -0.16, 2.35 + 0.1 * i), (s * (0.5 + 0.14 * i), -0.4 - 0.05 * i, 2.8 + 0.1 * i), 0.02, RUST, 7, 0, 0.2)
+        k.tube([(s * 0.6, -0.1, 0), (s * 0.6, -0.1, 2.5), (s * 0.55, -0.12, 2.62)], 0.022, GREEN, 9)
     k.box((-0.55, -0.2, 2.26), (0.55, 0, 2.46), RUST, 0.012)
+    k.bolts([(-0.48 + 0.12 * i, -0.2, z) for i in range(9) for z in (2.29, 2.43)], rad=0.012)
     sheet(k, -0.42, 0.42, 2.46, TOP, 0.05, BOX)
+    D.scraps(k, 3, (-0.45, 0.45, 2.45, 2.98), 0.07, 9, size=(0.14, 0.3))
     k.skull((0, -0.24, 2.4), 1.5)
-    k.cloth(-0.5, -0.28, 1.7, 2.3, -0.19, RED, 0.03, 1, 0.15, 1, 4, 6)
-    k.cloth(0.28, 0.5, 1.6, 2.3, -0.19, RED, 0.03, 1, 0.2, 2, 4, 6)
-    for x in (-0.36, 0.36):
-        k.disc((x, -0.21, 2.36), (0, 1, 0), 0.05, 0.03, FIRE, 10)
+    D.chain(k, (-0.5, -0.24, 2.42), (0.0, -0.24, 2.34), 0.08, 0.035)
+    D.chain(k, (0.0, -0.24, 2.34), (0.5, -0.24, 2.42), 0.08, 0.035)
+    D.rag(k, -0.62, -0.36, 1.3, 2.3, -0.2, RED, 1, 3, 0.05, 2)
+    D.rag(k, 0.36, 0.62, 1.2, 2.3, -0.2, FADED, 2, 3, 0.05, 3)
+    lamp(k, (0.0, -0.05, 2.86), 0.3)
+    k.box((-0.42, -0.36, 0.0), (0.42, -0.02, 0.03), TREAD, 0.004)
     k.done()
 
 
@@ -529,6 +643,7 @@ def PR_Rampart_A():
     k.box((-0.02, -0.27, 0.05), (0.5, -0.22, 2.35), IRON, 0.006, ry(-1.5))
     k.box((-0.46, -0.23, 1.8), (0.3, -0.18, 3.1), ZINC, 0.008, ry(2))
     k.bolts([(x, -0.27, z) for x in (0.05, 0.42) for z in (0.2, 1.1, 2.2)], rad=0.02)
+    D.scraps(k, 5, (-0.48, 0.48, 0.2, 2.9), 0.28, 21, size=(0.2, 0.6))
     wire(k, 3.2)
     k.done()
 
@@ -556,6 +671,7 @@ def PR_Rampart_C():
     k.box((-0.3, -0.32, 2.12), (0.3, -0.26, 2.2), GREY, 0.006)
     k.box((-0.5, -0.23, 2.5), (0.12, -0.18, 3.2), OCHRE, 0.006, ry(-3))
     k.tyre((0.22, -0.37, 0.33), (0, -1, 0.15), 0.31, 0.085)
+    D.scraps(k, 4, (-0.48, 0.48, 0.2, 1.6), 0.225, 41, size=(0.2, 0.5))
     wire(k, 3.25)
     k.done()
 
@@ -567,6 +683,8 @@ def PR_Rampart_D():
         k.box((-0.5, -0.26 - 0.01 * (i % 2), i * 0.34), (0.5, -0.2, i * 0.34 + 0.32), WOOD, 0.008, ry(k.r.uniform(-1.5, 1.5)))
     k.box((-0.42, -0.24, 1.7), (0.5, -0.19, 3.1), IRON, 0.006, ry(1))
     k.box((-0.3, -0.29, 1.5), (0.34, -0.26, 2.0), RUST, 0.006, ry(-9))
+    D.scraps(k, 4, (-0.48, 0.48, 1.6, 3.0), 0.27, 31, size=(0.2, 0.55))
+    D.rag(k, -0.42, 0.1, 0.9, 2.6, -0.33, TARP, 4, 4, 0.05, 4)
     k.skull((0.0, -0.05, 3.08), 1.3)
     k.pole((0, 0, 2.7), (0, 0, 3.12), 0.025, RUST, 6)
     k.done()

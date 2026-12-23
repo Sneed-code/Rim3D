@@ -2,10 +2,12 @@
 
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
+#include "WetnessShared.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Containers/ArrayView.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -38,6 +40,8 @@ namespace
 	constexpr float SiteDressTownNearCm = 16000.0f;  // a faction's town is a whole skyline: dressed from further off
 	constexpr float SiteDressTownLeaveCm = 19000.0f;
 	constexpr float SiteDressTownCullCm = 28000.0f;
+	constexpr float SiteDressTownFineCullCm = 7000.0f;    // what hangs on, stands by or runs between houses
+	constexpr float SiteDressTownLitterCullCm = 4500.0f;  // what lies on the ground
 	constexpr float SiteDressFloorCm = 1.0f;      // a laid floor's top over the ground (UBuildingSubsystem::FloorMeshOf)
 
 	float SiteDressDistance(const colony::CellRect& Rect, const FVector& Camera, const FVector& Origin)
@@ -54,6 +58,29 @@ namespace
 	bool SiteDressIsTown(const FString& Name)
 	{
 		return Name.StartsWith(TEXT("TR_")) || Name.StartsWith(TEXT("PR_")) || Name.StartsWith(TEXT("CR_"));
+	}
+
+	bool SiteDressIsAnyOf(const FString& Name, TConstArrayView<const TCHAR*> Kinds)
+	{
+		for (const TCHAR* Kind : Kinds)
+		{
+			if (Name.Contains(Kind, ESearchCase::CaseSensitive))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	// The towns' fine detail is drawn close up only: litter and paving casts no shadow and goes first.
+	bool SiteDressIsTownLitter(const FString& Name)
+	{
+		return SiteDressIsAnyOf(Name, {TEXT("_G_"), TEXT("_E_"), TEXT("_Pave_")});
+	}
+
+	bool SiteDressIsTownFine(const FString& Name)
+	{
+		return SiteDressIsAnyOf(Name, {TEXT("_Hang_"), TEXT("_Foot_"), TEXT("_Beside_"), TEXT("_Under_"), TEXT("_Line_")});
 	}
 }
 
@@ -275,13 +302,19 @@ void USiteDressSubsystem::Draw(const colony::Sim& Core, const TArray<int32>& Nea
 			Component->SetCanEverAffectNavigation(false);
 			const bool bTown = SiteDressIsTown(Name);
 			const bool bStructure = bTown || Name.StartsWith(TEXT("ST_"));
-			Component->SetCastShadow(bStructure);
+			const bool bTownLitter = bTown && SiteDressIsTownLitter(Name);
+			const bool bTownFine = bTown && SiteDressIsTownFine(Name);
+			Component->SetCastShadow(bStructure && !bTownLitter);
 			Component->bAffectDistanceFieldLighting = false;
 			Component->bReceivesDecals = false;
-			const float Cull = bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
+			const float Cull = bTownLitter ? SiteDressTownLitterCullCm : bTownFine ? SiteDressTownFineCullCm : bTown ? SiteDressTownCullCm : bStructure ? SiteDressBigCullCm : bFlat ? SiteDressMarkCullCm : SiteDressLitterCullCm;
 			Component->SetCullDistances(static_cast<int32>(Cull * 0.8f), static_cast<int32>(Cull));
 			Component->SetupAttachment(DrawActor->GetRootComponent());
 			Component->RegisterComponent();
+			if (bTown && !bTownLitter)
+			{
+				WetnessShared::MarkBasePiece(Component);  // dirt, streaks and moss as on every building (docs/design/base-wear.md)
+			}
 		}
 		Component->ClearInstances();
 		Component->AddInstances(Batch.Value, false, false, false);

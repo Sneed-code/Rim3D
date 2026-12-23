@@ -28,6 +28,13 @@ art = [{"def": n, "credit": "Claude (our own model); textures: Poly Haven scans 
         "art": {"name": n, "fbx": f"assets/raw/codex/{n}/{n}_Game.fbx", "combine": True, "slotTextureDir": "assets/raw/codex/TN_Textures",
                 "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials", "normalOpenGL": True, "nanite": True}} for n in names]
 
+for n in names:  # a door is two models: what swings, and what stands
+    if n.startswith("TW_D_"):
+        prep[n]["parts"] = [f"{n}_Leaf", f"{n}__Frame"]
+        a = next(a for a in art if a["def"] == n)["art"]
+        a["partFbx"] = [f"assets/raw/codex/{n}/{n}_Leaf_Game.fbx", f"assets/raw/codex/{n}/{n}__Frame_Game.fbx"]
+        a["partBoxCollision"] = True
+
 
 def block(value, deep):
     return "\n".join(" " * deep + ln for ln in json.dumps(value, indent=1).split("\n"))

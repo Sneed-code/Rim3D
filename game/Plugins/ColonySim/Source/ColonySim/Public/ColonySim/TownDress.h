@@ -37,10 +37,19 @@ struct TownDressPlan {
     CellRect gate;             // the opening in it
 };
 
+enum class TownGround : uint8_t {
+    None,    // something stands or grows here
+    Bare,    // the land itself
+    Lane,
+    Square,
+};
+
 struct TownDressSight {
     std::function<bool(int x, int y)> wall;    // a wall stands in this cell
     std::function<bool(int x, int y)> door;    // a door does
     std::function<bool(int x, int y)> roofed;  // a roof lies over this cell
+    // What lies on the ground here where nothing stands; without it no litter, path edges or paving patterns are laid.
+    std::function<TownGround(int x, int y)> ground;
 };
 
 constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start
@@ -48,6 +57,12 @@ constexpr float kTownWallTop = 3.0f;  // metres: where walls end and roofs start
 COLONY_API std::vector<SiteDressPiece> dressTown(const DefDatabase& defs, const TownDressPlan& plan, const TownDressSight& sight);
 // A town on a map as it stands now.
 COLONY_API std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town);
+
+// How far outside its wall a town's ground is dressed, in cells.
+constexpr int kTownDressOutside = 7;
+
+// The def of a house's doors (`dress.leaf`): "Door" when the style has none of its own.
+COLONY_API std::string townDoorOf(const std::string& styleJson, const std::string& kind);
 
 // Which wall def a house of this style has: the planner builds it, the face that goes on it is the same pick.
 COLONY_API std::string townWallOf(const std::string& styleJson, const std::string& kind, uint64_t seed, const std::string& plot);

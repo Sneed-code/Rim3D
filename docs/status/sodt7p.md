@@ -7,7 +7,9 @@ is clear, never compiled in Unreal**. Design, pieces and commands: `docs/design/
   three sizes each, all in `data/defs/Rules/TownStyles.json`. The save's towns section got three additive fields.
 - **Settlements of clans, pirates and the Concord are now these towns** instead of the old walled base.
 - Unreal: `USiteDressSubsystem` draws towns too; three Debug scenes (townclan, townpirate, townconcord). uecheck clean.
-- Art: 133 pieces, not in Git. Before the PC test unpack `sodt7p/town-kit.tar.gz` (project files) into `Rim3D_Codex`; then the usual
+- **Second pass, far more detail** (sneed: "these need way more detail"): litter, path edges, porches, awnings, lines between houses, things on
+  roofs, real doors, layered imperial fronts, carving, dark windows, the one ornate emblem, 2K sheets; all by the lists in `TownStyles.json`.
+- Art: 256 pieces, not in Git. Before the PC test unpack `sodt7p/town-kit.tar.gz` (project files) into `Rim3D_Codex`; then the usual
   codex-models and codex-art steps make them.
 - PC smokes to run: buildings load sites. Look at one town of each kind by day and by night.
 - **Enemy towns**: everyone in one defends it (the outer line leaves a quarter of its posts, the far side, empty), peace ends the fight at once,

@@ -410,6 +410,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             continue;
         }
         const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot) : std::string("Wall");
+        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind)) : std::string("Door");
         // The front door in the middle of the facing side (the gatehouse has one at the back too, into the town).
         std::vector<CellPos> doors;
         const auto doorOn = [&](char side) {
@@ -430,7 +431,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
                 const bool edge = x == r.minX || y == r.minY || x == r.minX + r.sizeX - 1 || y == r.minY + r.sizeY - 1;
                 if (!edge || map_.buildingAt(c) != kNoEntity) continue;
                 const bool door = std::any_of(doors.begin(), doors.end(), [&](const CellPos& d) { return d.x == x && d.y == y; });
-                build(door ? "Door" : plotWall, door ? doorStuff : wallStuff, c);
+                build(door ? plotDoor : plotWall, door ? doorStuff : wallStuff, c);
             }
         }
         if (const std::string floor = styled ? styleOf("floorOf", "floor", townSiteKindName(s.kind)) : std::string(); !floor.empty()) {

@@ -140,12 +140,29 @@ int main(int argc, char** argv) {
             sight.wall = [&](int x, int y) { return g.at(x, y) == '#' || g.at(x, y) == '='; };
             sight.door = [&](int x, int y) { return g.at(x, y) == '+'; };
             sight.roofed = [&](int x, int y) { return g.at(x, y) == '.' || g.at(x, y) == '#' || g.at(x, y) == '+'; };
+            sight.ground = [&](int x, int y) {
+                for (const Json& t : j["things"]) {
+                    if (t["at"][0].get<int>() == x && t["at"][1].get<int>() == y) return colony::TownGround::None;
+                }
+                const char c = g.at(x, y);
+                return c == '_' ? colony::TownGround::Lane : c == 'o' ? colony::TownGround::Square : c == ' ' ? colony::TownGround::Bare : colony::TownGround::None;
+            };
             const std::vector<colony::SiteDressPiece> pieces = colony::dressTown(*defs, dress, sight);
             if (json) {
                 Json list = Json::array();
                 for (const colony::SiteDressPiece& p : pieces) list.push_back({p.mesh, p.x, p.y, p.z, p.yaw, p.scale, p.tall});
                 j["dress"] = std::move(list);
                 j["ground"] = g.cells;
+                Json doors = Json::array();
+                for (const colony::TownDressHouse& h : dress.houses) {
+                    const colony::CellRect& r = h.rect;
+                    for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                        for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                            if (g.at(x, y) == '+') doors.push_back({colony::townDoorOf(look, h.kind), x, y, y > r.minY && y < r.minY + r.sizeY - 1});
+                        }
+                    }
+                }
+                j["doors"] = std::move(doors);
                 j["walls"] = g.walls;
                 std::printf("%s\n", j.dump().c_str());
             } else {

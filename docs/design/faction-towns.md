@@ -12,7 +12,8 @@ its wall and yard things, and its pieces.
 | `Pirate` | raiders | freight containers, sheet iron and planks along a crooked track, burn barrels, wrecks, a scrap wall with guns |
 | `Concord` | the imperial towns | white plate, dark glass and gold along an avenue, a command tower, banners, lit walls and guns |
 
-The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign is the four-pointed star in a ring.
+The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign is the one emblem of `tools/imperial/emblem.py`
+(`K.emblem` lays it: free, on a disc, or woven); nobody draws another.
 
 ## The parts
 
@@ -27,13 +28,31 @@ The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign i
    a wall that falls takes its face with it. Nothing of it is saved and nothing in the sim reads it.
 4. **Drawn** by `USiteDressSubsystem`, like the places to explore: one instanced mesh a kind, roofs hidden with the game's roofs.
 
+### Detail by rules
+
+sneed, 2026-12-23: "these need way more detail". A style's `dress` in `TownStyles.json` holds these lists; every one is seeded and local:
+
+| List | What it lays |
+|---|---|
+| `leaf` | which door (`TW_D_*`, real doors that swing) a kind of house gets |
+| `beside`, `under`, `foot`, `hang` | seats, crates, spears or lamps by a door; jars or planters under a window; what stands at a wall; what hangs on it |
+| `awning`, `crown`, `top` | a porch along a front; something big on a roof (a tank, a container lookout, a smoke vent) if there is `room` |
+| `across` | washing, wires or flags between two houses 2 to 7 cells apart, over everybody's head |
+| `edge`, `pave` | stones or kerbs where a path meets the land; the Concord's paving with its bands and wheels |
+| `litter` | husks, scrap, broken concrete, weeds, by where: at a wall, on bare ground, on a path, outside the wall (seven cells) |
+
+Dirt, streaks and moss are not in the pieces: they come from [base wear](base-wear.md), and a town starts old, as ruins do. Litter, edges
+and paving (`_G_`, `_E_`, `_Pave_`) are low enough to step over, cast no shadow and are drawn to 45 m; what hangs or stands at a wall to 70 m.
+Windows are dark glass: nothing shines out of them.
+
 On the world, a settlement of a faction with a style gets its planned town when a caravan walks in; the tier comes from the
 settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the plan without a map.
 
 ## Pieces
 
-133 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `yard.py` on the kit in `kit.py`), 26 shared sheets from Poly
-Haven scans (`sheets.py`). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_` things with a def. All are one metre wide.
+256 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`; shared parts such as
+carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
+roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_` things with a def. All are one metre wide.
 
 - A wall piece has the wall's outer face at y = 0 and its front to -Y. Corner and town wall pieces stand on the cell's middle.
 - A roof piece has its lower outer edge at the origin and rises to +Y. Suffixes: `_Slope`, `_Eave`, `_Hip`, `_EaveHip`, `_Verge_L/R`,
@@ -43,8 +62,8 @@ Haven scans (`sheets.py`). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_`
 ## Make and check
 
 ```
-python3 tools/towns/sheets.py <sheets> <scans>          # 26 sheets
-python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about 15 s for all
+python3 tools/towns/sheets.py <sheets> <scans> <emblem>  # 41 sheets; <emblem>: project files bhmdtz/emblem
+python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about a minute for all
 python3 tools/towns/list_art.py <out>                   # assets/codex_art.json
 python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solids.json for the TW_ things
 ./build/townplan all 1 --count 60                       # soundness of 60 towns of every style and tier

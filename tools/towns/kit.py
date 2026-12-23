@@ -21,19 +21,25 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ARGS = sys.argv[1:]
 sys.argv = [sys.argv[0], "--", "none", ARGS[0], ARGS[1]]
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "site_pieces")]
+sys.path.append(os.path.join(HERE, "..", "imperial"))
 import build as B  # noqa: E402
 import places  # noqa: E402
 import structure as S  # noqa: E402
 
 # Metres one sheet covers (sheets.py makes them; its table needs numpy only, not Blender).
 METRES = {"TN_Thatch": 2.0, "TN_Reed": 1.6, "TN_Cane": 1.6, "TN_Mat": 1.4, "TN_Mud": 2.0, "TN_Clay": 1.4, "TN_Bark": 1.3, "TN_Log": 1.2, "TN_Wood": 2.0,
-          "TN_Cloth": 0.7, "TN_Red": 0.9, "TN_Bone": 0.8, "TN_Leaf": 0.6, "TN_Iron": 2.0, "TN_Zinc": 2.0, "TN_Box": 2.6, "TN_Ochre": 2.6, "TN_Rust": 1.4, "TN_Rubber": 0.8,
-          "TN_White": 2.2, "TN_Grey": 1.6, "TN_Dark": 1.4, "TN_Gold": 1.2, "TN_Marble": 2.4, "TN_Concrete": 2.4, "TN_Paving": 2.4}
+          "TN_Cloth": 0.7, "TN_Red": 0.9, "TN_Bone": 0.8, "TN_Leaf": 0.6, "TN_Iron": 1.7, "TN_Zinc": 1.9, "TN_Box": 2.6, "TN_Ochre": 2.1, "TN_Rust": 1.5, "TN_Rubber": 0.8,
+          "TN_White": 2.2, "TN_Grey": 1.6, "TN_Dark": 1.4, "TN_Gold": 1.2, "TN_Marble": 2.4, "TN_Concrete": 2.4, "TN_Paving": 2.4,
+          "TN_Glass": 2.4, "TN_Stone": 1.1, "TN_Rope": 0.3, "TN_Linen": 0.7, "TN_Tarp": 1.0, "TN_Faded": 0.9, "TN_Hide": 0.9, "TN_Burnt": 1.1, "TN_Green": 1.8, "TN_Peel": 1.8,
+          "TN_Tread": 1.0, "TN_Slate": 2.0}
 S.SHEETS.update({k: (v, 1024) for k, v in METRES.items()})
 THATCH, REED, CANE, MAT, MUD, CLAY, BARK, LOG, WOOD, CLOTH, RED, BONE, LEAF = ("TN_Thatch", "TN_Reed", "TN_Cane", "TN_Mat", "TN_Mud", "TN_Clay", "TN_Bark", "TN_Log",
                                                                               "TN_Wood", "TN_Cloth", "TN_Red", "TN_Bone", "TN_Leaf")
 IRON, ZINC, BOX, OCHRE, RUST, RUBBER = "TN_Iron", "TN_Zinc", "TN_Box", "TN_Ochre", "TN_Rust", "TN_Rubber"
 WHITE, GREY, DARK, GOLD, MARBLE, CONCRETE = "TN_White", "TN_Grey", "TN_Dark", "TN_Gold", "TN_Marble", "TN_Concrete"
+PAVING, GLASS, STONE, SLATE = "TN_Paving", "TN_Glass", "TN_Stone", "TN_Slate"
+ROPE, LINEN, TARP, FADED, HIDE = "TN_Rope", "TN_Linen", "TN_Tarp", "TN_Faded", "TN_Hide"
+BURNT, GREEN, PEEL, TREAD = "TN_Burnt", "TN_Green", "TN_Peel", "TN_Tread"
 WARM, FIRE = "TN_Warm_Glow", "TN_Fire_Glow"
 GLOWS = {WARM: (1.0, 0.78, 0.46), FIRE: (1.0, 0.42, 0.10)}
 MADE = {}
@@ -68,9 +74,21 @@ class K(S.Kit):
                     v.co.x = -v.co.x
                 bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
             bmesh.ops.triangulate(bm, faces=bm.faces[:])
+            own = bm.faces.layers.float_vector.get("own_normal")
+            bm.faces.ensure_lookup_table()
+            own = [f[own].copy() for f in bm.faces] if own else []
             me = bpy.data.meshes.new(name)
             bm.to_mesh(me)
             bm.free()
+            if any(n.length_squared for n in own):
+                corners = [c.vector.copy() for c in me.corner_normals]
+                for p, n in zip(me.polygons, own):
+                    if n.length_squared:
+                        for i in p.loop_indices:
+                            corners[i] = n
+                me.normals_split_custom_set(corners)
+            if "own_normal" in me.attributes:
+                me.attributes.remove(me.attributes["own_normal"])
             for s in self.slots:
                 me.materials.append(S.glow_material(s, GLOWS[s]) if s in GLOWS else B.sheet_material(s))
             for o in list(bpy.data.objects):
@@ -78,6 +96,67 @@ class K(S.Kit):
             bpy.context.scene.collection.objects.link(bpy.data.objects.new(name, me))
             export(name)
         self.bm.free()
+
+    def grid(self, at, nu, nv, sheet, round_=False, smooth=True):
+        """A surface through at(i, j); `sheet` a name or a function of the square's (i, j), None leaves it out."""
+        g = [[self.bm.verts.new(at(i, j)) for i in range(nu if round_ else nu + 1)] for j in range(nv + 1)]
+        by = {}
+        for j in range(nv):
+            for i in range(nu):
+                s = sheet(i, j) if callable(sheet) else sheet
+                if s is None:
+                    continue
+                k = (i + 1) % nu if round_ else i + 1
+                f = self.bm.faces.new((g[j][i], g[j][k], g[j + 1][k], g[j + 1][i]))
+                f.smooth = smooth
+                by.setdefault(s, []).append(f)
+        for s, fs in by.items():
+            self.lay(fs, s)
+        return g
+
+    def emblem(self, at, rad, kind="free", tris=2500, on=None, both=False):
+        """The Concord's one emblem (tools/imperial/emblem.py), looking to -Y; `rad` its ring's outer radius. `kind`: "free", "medal"
+        (on an engraved disc 1.72 rad wide) or "cloth" (woven). `on`: a bent ground, (x, up) -> (point, normal). `both`: a second one on
+        its back. Its bumps are in its sheet, so its corners take the normal of the ground under it."""
+        import emblem
+        P, F, uv = emblem.mesh("medal" if kind == "medal" else "free", tris)
+        layer = self.flat_layer()
+        slot = self.slot({"free": "TN_Emblem", "medal": "TN_Medal", "cloth": "TN_EmblemCloth"}[kind])
+        for back in ((False, True) if both else (False,)):
+            points, normals = [], []
+            for x, y, h in P.tolist():
+                p, n = on(x * rad, y * rad) if on else (Vector((x * rad, 0, y * rad)), Vector((0, -1, 0)))
+                q = p + n * ((h * 0.7 * rad if kind != "cloth" else 0.0) + 0.001)
+                points.append((Vector((-q.x, -q.y, q.z)) if back else q) + Vector(at))
+                normals.append(Vector((-n.x, -n.y, n.z)) if back else n)
+            verts = [self.bm.verts.new(p) for p in points]
+            for t in F.tolist():
+                try:
+                    f = self.bm.faces.new([verts[i] for i in t])
+                except ValueError:  # two of its corners fell together
+                    continue
+                f.material_index, f.smooth = slot, True
+                f[layer] = (normals[t[0]] + normals[t[1]] + normals[t[2]]).normalized()
+                for l, i in zip(f.loops, t):
+                    l[self.uv].uv = uv[i]
+
+    def flat_layer(self):
+        """Faces that take a normal of their own keep it here."""
+        have = self.bm.faces.layers.float_vector
+        return have.get("own_normal") or have.new("own_normal")
+
+    def place(self, draw, turn=0.0, at=(0, 0, 0)):
+        """What `draw` draws, turned about the upright axis and set down somewhere else."""
+        layer = self.flat_layer()
+        had, old = set(self.bm.verts), set(self.bm.faces)
+        draw()
+        m, o = rz(turn), Vector(at)
+        for f in self.bm.faces:
+            if f not in old and f[layer].length_squared > 0:
+                f[layer] = m @ f[layer]
+        for v in self.bm.verts:
+            if v not in had:
+                v.co = m @ v.co + o
 
     # ---- parts used again and again ----
     def pole(self, a, b, rad, sheet, seg=8, bend=0.0, taper=1.0):
@@ -95,11 +174,16 @@ class K(S.Kit):
                 c = a.lerp(b, t)
                 v.co = c + (v.co - c) * (1 + (taper - 1) * t)
 
-    def tie(self, at, way, rad, turns=3, sheet=CLOTH):
-        """Rope wound round a pole."""
+    def tie(self, at, way, rad, turns=3, sheet=ROPE):
+        """Rope wound round a pole, its end hanging."""
         w = Vector(way).normalized()
-        for i in range(turns):
-            self.disc(Vector(at) + w * (i - (turns - 1) / 2) * 0.019, way, rad + 0.007, 0.016, sheet, 8)
+        side = w.orthogonal().normalized()
+        up = w.cross(side)
+        n = turns * 9
+        pts = [Vector(at) + w * ((i / n - 0.5) * turns * 0.02) + (side * math.cos(i * 0.698) + up * math.sin(i * 0.698)) * (rad + 0.005) for i in range(n + 1)]
+        self.tube(pts, 0.0095, sheet, 5, True)
+        a = pts[-1]
+        self.tube([a, a + Vector((0.012, -0.006, -0.05)), a + Vector((0.004, -0.004, -0.11 - 0.05 * self.r.random()))], 0.006, sheet, 4, True)
 
     def lump(self, at, size, sheet, rough=0.25, seed=0, sub=2):
         """A rounded lump; size per axis."""
@@ -216,6 +300,33 @@ class K(S.Kit):
             self.bolt(p, way, rad, sheet)
 
 
+def door(name, frame, leaf):
+    """A door in two parts, as the game wants it: what stays and what swings."""
+    k = K(name + "__Frame")
+    frame(k)
+    n = len(k.bm.faces)
+    leaf(k)
+    meshes = []
+    for part, keep in ((name + "__Frame", range(n)), (name + "_Leaf", range(n, len(k.bm.faces)))):
+        bm = k.bm.copy()
+        bm.faces.ensure_lookup_table()
+        keep = set(keep)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES")
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+        me = bpy.data.meshes.new(part)
+        bm.to_mesh(me)
+        bm.free()
+        for s in k.slots:
+            me.materials.append(S.glow_material(s, GLOWS[s]) if s in GLOWS else B.sheet_material(s))
+        meshes.append((part, me))
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    for part, me in meshes:
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new(part, me))
+    k.bm.free()
+    export(name)
+
+
 def export(name):
     d = os.path.join(B.OUT, name)
     os.makedirs(d, exist_ok=True)
@@ -230,6 +341,7 @@ def main():
     import concord  # noqa: F401
     import pirate  # noqa: F401
     import yard  # noqa: F401
+    import more  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():
         if not want or any(name.startswith(w) for w in want):

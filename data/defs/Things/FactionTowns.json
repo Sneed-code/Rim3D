@@ -1054,5 +1054,538 @@
    "everything"
   ],
   "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SkinFrame",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SkinFrame/SM_TW_SkinFrame.SM_TW_SkinFrame",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hide frame",
+  "description": "A hide laced into a frame and half scraped.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SmokeRack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SmokeRack/SM_TW_SmokeRack.SM_TW_SmokeRack",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "smoking rack",
+  "description": "Fish and meat over a slow fire.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_ToolRack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_ToolRack/SM_TW_ToolRack.SM_TW_ToolRack",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "tool rack",
+  "description": "Paddles, digging sticks and fish spears.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Pen",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Pen/SM_TW_Pen.SM_TW_Pen",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "wattle pen",
+  "description": "Woven branches round a trough. It smells of pig.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_CrateStack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_CrateStack/SM_TW_CrateStack.SM_TW_CrateStack",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "stacked crates",
+  "description": "Whatever came in last, not yet shared out.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Workbench",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Workbench/SM_TW_Workbench.SM_TW_Workbench",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "scrap bench",
+  "description": "An engine on a door on two drums.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.4
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_ScrapSeats",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_ScrapSeats/SM_TW_ScrapSeats.SM_TW_ScrapSeats",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "seats by the fire",
+  "description": "A car's seat without its car.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Technical",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Technical/SM_TW_Technical.SM_TW_Technical",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "gang truck",
+  "description": "Plate welded over a truck, and a gun over the plate. It has not moved for a while.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   5
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.75,
+  "stats": {
+   "maxHitPoints": 600,
+   "flammability": 0.2
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Clan",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Clan/SM_TW_D_Clan.SM_TW_D_Clan",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Clan/TW_D_Clan__Frame_Game.TW_D_Clan__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Clan/TW_D_Clan_Leaf_Game.TW_D_Clan_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "open": "Door_Open",
+    "close": "Door_Close",
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "carved door",
+  "description": "Split logs lashed to cane, with somebody's grandfather on it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Hall",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Hall/SM_TW_D_Hall.SM_TW_D_Hall",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Hall/TW_D_Hall__Frame_Game.TW_D_Hall__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Hall/TW_D_Hall_Leaf_Game.TW_D_Hall_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "open": "Door_Open",
+    "close": "Door_Close",
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hall doors",
+  "description": "Two carved boards and a bone to pull them by.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Plank",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Plank/SM_TW_D_Plank.SM_TW_D_Plank",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Plank/TW_D_Plank__Frame_Game.TW_D_Plank__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Plank/TW_D_Plank_Leaf_Game.TW_D_Plank_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "open": "Door_Open",
+    "close": "Door_Close",
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "patched door",
+  "description": "Planks, tin and a chain.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Scrap",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Scrap/SM_TW_D_Scrap.SM_TW_D_Scrap",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Scrap/TW_D_Scrap__Frame_Game.TW_D_Scrap__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Scrap/TW_D_Scrap_Leaf_Game.TW_D_Scrap_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "build": "SP_Build_Weld",
+    "hit": "SP_Hit_SteelPanel",
+    "break": "SP_Break_Door",
+    "debris": "SP_Debris_Steel",
+    "open": "SP_Door_Open",
+    "close": "SP_Door_Close"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "plate door",
+  "description": "A ship's door with a wheel and a slot to look through.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_D_Concord",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Concord/SM_TW_D_Concord.SM_TW_D_Concord",
+   "frameMesh": "/Game/Rim3D/Generated/Buildings/TW_D_Concord/TW_D_Concord__Frame_Game.TW_D_Concord__Frame_Game",
+   "doorLeaf": {
+    "motion": "hinge",
+    "hingeX": -0.41,
+    "hingeY": 0.0,
+    "mesh": "/Game/Rim3D/Generated/Buildings/TW_D_Concord/TW_D_Concord_Leaf_Game.TW_D_Concord_Leaf_Game"
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0.25,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.38,
+      0.34
+     ]
+    }
+   ],
+   "sound": {
+    "build": "SP_Build_Weld",
+    "hit": "SP_Hit_SteelPanel",
+    "break": "SP_Break_Door",
+    "debris": "SP_Debris_Steel",
+    "open": "SP_Door_Open",
+    "close": "SP_Door_Close"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "Concord door",
+  "description": "White ceramic on steel, a pane of dark glass, the ring.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "thingClass": "Building_Door",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LightMast",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LightMast/SM_TW_LightMast.SM_TW_LightMast",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "yard mast",
+  "description": "Lights, horns and a siren on a pole that leans a little more each year.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
  }
 ]

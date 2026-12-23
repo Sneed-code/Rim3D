@@ -4,7 +4,8 @@ import random
 
 from mathutils import Vector
 
-from kit import BARK, BONE, CANE, CLAY, CLOTH, LEAF, LOG, MAT, MUD, RED, REED, RUBBER, THATCH, WOOD, K, kit, rx, ry, rz
+import detail as D
+from kit import BARK, BONE, CANE, CLAY, CLOTH, FADED, HIDE, LEAF, LOG, MAT, MUD, RED, REED, ROPE, RUBBER, STONE, THATCH, K, kit, rx, ry, rz
 
 TOP = 3.0
 
@@ -38,7 +39,24 @@ def mat_wall(name, shift, upright, skirt):
 
 @kit
 def TR_WallMat_A():
-    mat_wall("TR_WallMat_A", 0, (0.0,), False).done()
+    k = mat_wall("TR_WallMat_A", 0, (0.0,), False)
+    foot(k)
+    k.done()
+
+
+@kit
+def TR_WallMat_D():
+    """Mended with hide and palm leaf."""
+    k = mat_wall("TR_WallMat_D", 5, (-0.3, 0.34), True)
+    k.skin(-0.24, 0.26, 1.7, 2.35, 0.06, HIDE, 5, 6, 0.012, 7)
+    for x in (-0.2, 0.0, 0.2):
+        for z in (1.72, 2.33):
+            k.tube([(x - 0.02, -0.075, z - 0.03), (x + 0.02, -0.08, z + 0.03)], 0.005, ROPE, 4)
+    for i in range(16):
+        k.blade((-0.24 + i * 0.033, -0.075, 1.35 + k.r.uniform(-0.05, 0.05)), (k.r.uniform(-0.15, 0.15), -0.12, -1), k.r.uniform(0.3, 0.55), 0.04, REED, 0.0, 3)
+    k.pole((-0.28, -0.1, 1.37), (0.3, -0.1, 1.36), 0.015, CANE, 6)
+    foot(k)
+    k.done()
 
 
 @kit
@@ -110,7 +128,26 @@ def cane_wall(name, shift, gap=None):
 
 @kit
 def TR_WallBam_A():
-    cane_wall("TR_WallBam_A", 0).done()
+    k = cane_wall("TR_WallBam_A", 0)
+    foot(k)
+    k.done()
+
+
+@kit
+def TR_WallBam_C():
+    """A panel of split cane woven in a chevron, let into the wall."""
+    k = cane_wall("TR_WallBam_C", 4, (-0.36, 0.36, 0.62, 2.2))
+    k.box((-0.36, -0.03, 0.6), (0.36, -0.015, 2.2), RUBBER, 0)
+    for i in range(20):
+        for s in (-1, 1):
+            z = 0.55 + i * 0.08
+            a, b = Vector((0, -0.055, z + 0.16)), Vector((s * 0.36, -0.055, z - 0.1))
+            if z - 0.1 > 0.55 and z + 0.16 < 2.24:
+                k.plate([a + Vector((0, 0, -0.03)), b + Vector((0, 0, -0.03)), b + Vector((0, 0, 0.03)), a + Vector((0, 0, 0.03))][::s], 0.012, (CANE, MAT, CLAY)[i % 3])
+    for x in (-0.37, 0.0, 0.37):
+        k.pole((x, -0.085, 0.55), (x, -0.085, 2.25), 0.024, BARK, 7)
+    foot(k)
+    k.done()
 
 
 @kit
@@ -136,7 +173,7 @@ def TR_WallCarved():
     k.box((-0.48, -0.20, 0.95), (0.48, -0.15, 2.45), LOG, 0.02)
     for x in (-0.46, 0.46):
         k.box((x - 0.05, -0.235, 0.9), (x + 0.05, -0.15, 2.5), CLAY, 0.015)
-    face(k, (0, -0.205, 1.62), 0.62)
+    D.mask(k, (0, -0.2, 1.66), 0.5, 1.3, 0.12, 8)
     for s in (-1, 1):  # scrolls to both sides
         for i in range(5):
             k.disc((s * 0.33, -0.21, 1.15 + i * 0.24), (0, 1, 0), 0.075, 0.03, CLAY if i % 2 else BONE, 14)
@@ -144,18 +181,13 @@ def TR_WallCarved():
     k.done()
 
 
-def face(k, at, h):
-    """A long carved mask."""
-    x, y, z = at
-    k.lump((x, y, z), (h * 0.30, 0.055, h * 0.62), LOG, 0.08, 2)
-    k.lump((x, y - 0.045, z - h * 0.03), (h * 0.045, 0.045, h * 0.24), LOG, 0.05, 3)
-    for s in (-1, 1):
-        k.disc((x + s * h * 0.14, y - 0.045, z + h * 0.15), (s * 0.25, -1, 0), h * 0.085, 0.02, BONE, 14)
-        k.disc((x + s * h * 0.14, y - 0.058, z + h * 0.15), (s * 0.25, -1, 0), h * 0.036, 0.014, RUBBER, 10)
-        k.box((x + s * h * 0.14 - h * 0.1, y - 0.075, z + h * 0.25), (x + s * h * 0.14 + h * 0.1, y - 0.03, z + h * 0.30), RED, 0.008, ry(s * 14))
-    k.box((x - h * 0.13, y - 0.055, z - h * 0.40), (x + h * 0.13, y - 0.02, z - h * 0.31), BONE, 0.01)
+def foot(k):
+    """What the rain has washed up against the wall: stones, weeds, fallen leaf."""
+    r = k.r
     for i in range(5):
-        k.box((x - h * 0.12 + i * h * 0.052, y - 0.06, z - h * 0.40), (x - h * 0.115 + i * h * 0.052, y - 0.02, z - h * 0.31), RUBBER, 0)
+        D.stone(k, (r.uniform(-0.46, 0.46), -0.17 - r.uniform(0, 0.08), 0.01), r.uniform(0.025, 0.075), i + r.randrange(99))
+    for i in range(2):
+        D.tuft(k, (r.uniform(-0.45, 0.45), -0.2, 0), 9, r.uniform(0.14, 0.3), r.randrange(99))
 
 
 def mud_wall(name, shift, bare=False):
@@ -190,7 +222,28 @@ def TR_WallMud_A():
 
 @kit
 def TR_WallMud_B():
-    mud_wall("TR_WallMud_B", 1, True).done()
+    k = mud_wall("TR_WallMud_B", 1, True)
+    foot(k)
+    k.done()
+
+
+@kit
+def TR_WallMud_C():
+    """Hands and animals in white and red clay, half washed off."""
+    k = mud_wall("TR_WallMud_C", 4)
+    r = k.r
+    for i in range(9):
+        x, z, s = r.uniform(-0.4, 0.4), r.uniform(0.8, 2.3), r.uniform(0.8, 1.1)
+        what = (BONE, CLAY)[i % 2]
+        k.lump((x, -0.088, z), (0.035 * s, 0.012, 0.045 * s), what, 0.2, i, 1)
+        for f in range(5):
+            t = math.radians(50 + f * 20) if f else math.radians(10)
+            k.tube([(x, -0.092, z), (x + math.cos(t) * 0.085 * s, -0.09, z + math.sin(t) * 0.09 * s)], 0.009, what, 5, True)
+    for i in range(24):
+        t = i * 0.6
+        k.lump((0.02 + math.cos(t) * (0.02 + 0.007 * i), -0.09, 1.55 + math.sin(t) * (0.02 + 0.007 * i)), (0.014, 0.01, 0.014), CLAY, 0, 0, 1)
+    foot(k)
+    k.done()
 
 
 @kit
@@ -223,9 +276,7 @@ def corner(name, shift, wall, post):
             k.pole(p(-0.1, 0.1, 2.86), p(0.5, 0.1, 2.86), 0.045, BARK, 8)
     x = y = -0.24
     if post == "carved":
-        k.pole((x, y, 0), (x, y, TOP), 0.105, LOG, 12)
-        for i in range(9):
-            k.disc((x, y, 0.35 + i * 0.3), (0, 0, 1), 0.128, 0.07, (CLAY, BONE, RED)[i % 3], 12)
+        D.carved(k, x, y, 0, TOP, 0.115, 71)
     else:
         k.pole((x, y, 0), (x + 0.02, y, TOP + 0.05), 0.085, BARK, 11, 0.015)
         for z in (0.5, 1.5, 2.7):
@@ -260,6 +311,12 @@ def TR_Door_A():
     for i in range(15):  # a fringe of split palm over the door
         x = -0.45 + i * 0.064
         k.blade((x, -0.19, 2.29), (k.r.uniform(-0.1, 0.1), -0.05, -1), k.r.uniform(0.2, 0.34), 0.045, REED, 0.0, 2)
+    for s in (-1, 1):
+        k.skull((s * 0.4, -0.23, 2.33), 0.8, rz(s * -15))
+        D.rope(k, (s * 0.5, -0.18, 2.3), (s * 0.52, -0.2, 1.85), 0, 0.006)
+        for j in range(4):
+            k.lump((s * 0.515, -0.195, 2.15 - 0.09 * j), (0.02, 0.02, 0.026), (BONE, CLAY)[j % 2], 0.1, j, 1)
+    k.box((-0.44, -0.34, 0), (0.44, -0.04, 0.05), STONE, 0.02)
     k.done()
 
 
@@ -268,16 +325,16 @@ def TR_Door_B():
     k = K("TR_Door_B")
     for s in (-1, 1):
         k.box((s * 0.48 - 0.1, -0.24, 0), (s * 0.48 + 0.1, -0.02, 2.55), LOG, 0.02)
-        for i in range(8):
-            k.disc((s * 0.48, -0.245, 0.35 + i * 0.27), (0, 1, 0), 0.07, 0.03, (CLAY, BONE)[i % 2], 12)
-            k.disc((s * 0.48, -0.26, 0.35 + i * 0.27), (0, 1, 0), 0.03, 0.03, RED, 8)
+        D.carved(k, s * 0.48, -0.235, 0.0, 2.36, 0.085, 60 + s, seg=30)
     k.box((-0.62, -0.30, 2.32), (0.62, -0.02, 2.62), LOG, 0.03)
+    for i in range(9):  # cut all along
+        D.arc(k, (-0.52 + 0.13 * i, 2.47), 0.05, 0, 360, 0.022, 0.30, 0.318, (CLAY, BONE)[i % 2], 16)
     k.skin(-0.5, 0.5, 2.6, TOP, 0.05, MAT, 4, 3, 0.02, 4)
     k.skull((0, -0.33, 2.44), 1.35)
     for s in (-1, 1):  # horns out to both sides
         pts = [(s * (0.08 + 0.42 * t), -0.33, 2.62 + 0.36 * t * t) for t in (0, 0.25, 0.5, 0.75, 1)]
         k.tube(pts, 0.035, BONE, 8, True)
-        k.cloth(s * 0.62 - 0.12, s * 0.62 + 0.12, 1.5, 2.5, -0.27, RED, 0.03, 1, 0.12, 3 + s, 4, 6)
+        D.rag(k, s * 0.66 - 0.1, s * 0.66 + 0.1, 1.2, 2.5, -0.29, (RED, FADED)[s > 0], 3 + s, 3, 0.05, 2)
     k.done()
 
 
@@ -539,20 +596,58 @@ def TR_Finial():
 
 
 # ---- the palisade ----
-def stake(k, x, y, rad, high, r):
-    k.pole((x, y, 0), (x + r.uniform(-0.02, 0.02), y, high), rad, LOG, 9, r.uniform(-0.02, 0.02))
-    k.pole((x, y, high - 0.02), (x + r.uniform(-0.02, 0.02), y, high + rad * 2.3), rad * 0.99, CANE, 9, 0, 0.08)
+def stake(k, x, y, rad, high, r, broken=False):
+    """A trunk set on end: never straight, its point cut with an axe, facet by facet, and grey since."""
+    seg, n = 12, 9
+    lean, bend, turn = r.uniform(-0.05, 0.05), r.uniform(-0.03, 0.03), r.uniform(0, 6.28)
+    knots = [(r.uniform(0.3, high - 0.4), r.uniform(0, 6.28)) for _ in range(3)]
+    cuts = [(r.uniform(0, 6.28), r.uniform(0.75, 1.15)) for _ in range(6)]
+    tip = rad * r.uniform(2.0, 3.2)
+
+    def at(i, j):
+        t = 6.28318 * i / seg
+        z = high * j / n if j <= n else high + tip * (j - n) / 4
+        w = rad * (1.05 - 0.10 * min(1, z / high)) * (1 + 0.05 * math.sin(3 * t + turn) + 0.04 * math.sin(5 * t + z * 2))
+        for kz, kt in knots:
+            w += 0.022 * math.exp(-((z - kz) / 0.05) ** 2 - (math.sin((t - kt) / 2) / 0.22) ** 2)
+        if j > n:
+            f = (z - high) / tip
+            if broken:
+                w *= 0.98
+                z = high + tip * 0.55 * abs(math.sin(i * 2.3 + turn)) * f
+            else:
+                w *= max(0.03, 1 - f * min(1.0, 0.86 + 0.14 * max(math.cos(t - c) * d for c, d in cuts)))
+        s = min(1.0, z / high)
+        return Vector((x + lean * s + bend * math.sin(math.pi * s) + math.cos(t) * w, y + 0.4 * lean * s + math.sin(t) * w, z))
+    k.grid(at, seg, n + 4, lambda i, j: BARK if (i * 7 + int(x * 50)) % 12 < 2 and j < n else LOG, True)
 
 
-def palisade(name, shift, extra=None):
+def cross(k, x, y, z, rad):
+    """A lashing: rope wound both ways round the rail and the trunk, its end tucked in and out again."""
+    for s in (-1, 1):
+        for i in range(3):
+            o = 0.018 * (i - 1)
+            pts = [(x + s * (0.10 * math.sin(t)) + o, y + (-1 if y < 0 else 1) * (rad + 0.008) * math.cos(t), z + 0.075 * math.sin(t)) for t in (-1.35, -0.8, -0.3, 0.3, 0.8, 1.35)]
+            k.tube(pts, 0.0095, ROPE, 5)
+    r = k.r
+    b = Vector((x + 0.05, y + (-1 if y < 0 else 1) * rad, z - 0.05))
+    k.tube([b, b + Vector((0.02, 0, -0.08)), b + Vector((r.uniform(-0.03, 0.03), 0, -0.2))], 0.007, ROPE, 5, True)
+
+
+def palisade(name, shift, extra=None, xs=(-0.36, -0.12, 0.12, 0.36), short=()):
     k = K(name, shift)
     r = k.r
-    for i, x in enumerate((-0.335, 0.0, 0.335)):
-        stake(k, x + r.uniform(-0.015, 0.015), r.uniform(-0.02, 0.02), r.uniform(0.165, 0.185), 3.0 + r.uniform(-0.05, 0.42), r)
+    for i, x in enumerate(xs):
+        stake(k, x + r.uniform(-0.02, 0.02), r.uniform(-0.035, 0.035), r.uniform(0.115, 0.145), (2.0 if i in short else 2.95) + r.uniform(-0.18, 0.45), r, i in short)
     for s in (-1, 1):
         for z in (0.95, 2.25):
-            k.pole((-0.5, s * 0.215, z), (0.5, s * 0.215, z), 0.05, BARK, 8, 0.01)
-            k.tie((0.167, s * 0.215, z), (1, 0, 0), 0.052, 6)
+            k.pole((-0.52, s * 0.18, z), (0.52, s * 0.18, z), 0.045, BARK, 9, 0.008)
+            for x in xs[::2] if s > 0 else xs[1::2]:
+                cross(k, x, s * 0.18, z, 0.045)
+    for i in range(6):  # earth and stones rammed at its foot
+        D.stone(k, (r.uniform(-0.5, 0.5), -0.2 - r.uniform(0, 0.12), 0.02), r.uniform(0.04, 0.12), i + shift * 9)
+    for i in range(3):
+        D.tuft(k, (r.uniform(-0.5, 0.5), -0.27, 0), 11, r.uniform(0.18, 0.4), i + shift * 5)
     if extra:
         extra(k)
     k.done()
@@ -565,15 +660,61 @@ def TR_Palisade_A():
 
 @kit
 def TR_Palisade_B():
-    palisade("TR_Palisade_B", 1, lambda k: k.pole((0.1, -0.3, 0), (0.42, -0.24, 2.3), 0.055, BARK, 8, 0.02))
+    def prop(k):
+        k.pole((0.1, -0.36, 0), (0.36, -0.2, 2.3), 0.055, BARK, 9, 0.02)
+        k.tie((0.35, -0.2, 2.2), (0.12, 0.08, 1), 0.06, 5)
+        D.shield(k, (-0.24, -0.25, 1.55), 1.05, 7, ry(4))
+    palisade("TR_Palisade_B", 1, prop)
 
 
 @kit
 def TR_Palisade_C():
     def spikes(k):
-        for x in (-0.25, 0.25):
-            k.pole((x, -0.05, 0.5), (x, -0.48, 1.35), 0.05, LOG, 8, 0, 0.12)
+        for x, h in ((-0.3, 1.25), (0.0, 1.45), (0.3, 1.2)):
+            k.pole((x, -0.05, 0.45), (x + 0.03, -0.62, h), 0.045, LOG, 8, 0.01, 0.12)
+            k.tie((x, -0.2, 0.7), (0, -1, 0.9), 0.05, 4)
     palisade("TR_Palisade_C", 2, spikes)
+
+
+@kit
+def TR_Palisade_D():
+    """One broke in the last raid. The gap is laced shut with cane."""
+    def lace(k):
+        for i in range(7):
+            k.pole((-0.32 + 0.09 * i, -0.13, 1.7), (-0.35 + 0.1 * i, -0.13, 2.9 + 0.1 * (i % 3)), 0.02, CANE, 7)
+        k.pole((-0.42, -0.17, 2.6), (0.4, -0.17, 2.63), 0.022, BARK, 7)
+        k.tie((-0.1, -0.17, 2.61), (1, 0, 0), 0.024, 4)
+        k.tie((0.2, -0.17, 2.62), (1, 0, 0), 0.024, 4)
+    palisade("TR_Palisade_D", 3, lace, short=(1, 2))
+
+
+@kit
+def TR_Palisade_E():
+    """A dead man's head and what he wore."""
+    def trophy(k):
+        k.skull((0.12, -0.17, 2.72), 1.25)
+        D.rag(k, -0.16, 0.36, 1.45, 2.55, -0.24, FADED, 5, 4, 0.06, 3)
+        for s in (-1, 1):
+            D.rope(k, (0.1 + s * 0.2, -0.22, 2.55), (0.1 + s * 0.24, -0.25, 1.75), 0, 0.007)
+            for j in range(3):
+                k.pole((0.1 + s * (0.21 + 0.01 * j), -0.25, 2.2 - 0.15 * j), (0.1 + s * (0.3 + 0.01 * j), -0.26, 2.12 - 0.15 * j), 0.012, BONE, 7)
+    palisade("TR_Palisade_E", 4, trophy)
+
+
+@kit
+def TR_Palisade_F():
+    """Creeper has it."""
+    def creeper(k):
+        r = k.r
+        for v in range(3):
+            x = -0.35 + 0.3 * v
+            pts = [Vector((x + 0.12 * math.sin(i * 1.1 + v), -0.17 - 0.03 * (i % 2), i * 0.27)) for i in range(int(6 + 2 * v))]
+            k.tube(pts, 0.011, BARK, 5)
+            for p in pts[1:]:
+                for _ in range(5):
+                    t = r.uniform(0, 6.28)
+                    k.blade(p + Vector((r.uniform(-0.05, 0.05), -0.01, r.uniform(-0.1, 0.1))), (math.cos(t), -0.7, math.sin(t) * 0.6), r.uniform(0.07, 0.13), 0.075, LEAF, 0.4, 3)
+    palisade("TR_Palisade_F", 5, creeper)
 
 
 @kit
@@ -584,37 +725,72 @@ def TR_Palisade_Corner():
     stake(k, 0.36, 0, 0.16, 3.2, r)
     stake(k, 0, 0.36, 0.16, 3.1, r)
     for z in (0.95, 2.25):
-        k.tie((0, 0, z), (0, 0, 1), 0.245, 9)
+        k.tie((0, 0, z), (0, 0, 1), 0.255, 9)
+    for i in range(18):
+        t = i * 0.35
+        k.blade((math.cos(t) * 0.2, math.sin(t) * 0.2, 2.9), (math.cos(t), math.sin(t), 0.1), 0.4, 0.035, REED, 1.3, 4)
     k.skull((0, -0.02, 4.1), 1.2, rz(-45))
     k.done()
 
 
 @kit
 def TR_Gate():
-    """Over the five metres of the gate: two posts with faces, a beam, skulls and cloth, the leaves standing open."""
+    """Over the five metres of the gate: two trunks cut into the clan's dead, a beam, skulls, cloth from every raid, bone
+    chimes, spears, the leaves standing open."""
     k = K("TR_Gate")
     r = k.r
     for s in (-1, 1):
         x = s * 2.78
-        k.pole((x, -0.02, 0), (x, -0.02, 4.9), 0.2, LOG, 12, 0.03, 0.85)
-        face(k, (x, -0.22, 2.0), 0.9)
-        face(k, (x, -0.21, 3.1), 0.6)
-        for i, z in enumerate((0.7, 2.75, 3.6, 4.3)):
-            k.disc((x, -0.02, z), (0, 0, 1), 0.225, 0.09, (CLAY, BONE, RED, BONE)[i], 14)
-        k.skull((x, -0.02, 4.88), 1.7, rz(s * -14))
+        D.carved(k, x, -0.02, 0.0, 0.95, 0.27, 81 + s)
+        k.pole((x, 0.0, 0.95), (x, 0.0, 2.15), 0.21, LOG, 18)
+        D.mask(k, (x, -0.19, 1.55), 0.60, 1.24, 0.24, 90 + s)
+        D.carved(k, x, -0.02, 2.15, 2.6, 0.235, 84 + s, bands=("zig", "ring"))
+        k.pole((x, 0.0, 2.6), (x, 0.0, 3.5), 0.18, LOG, 18)
+        D.mask(k, (x, -0.17, 3.05), 0.50, 0.94, 0.2, 95 + s, fierce=1.4)
+        D.carved(k, x, -0.02, 3.5, 4.95, 0.205, 87 + s, taper=0.18)
+        k.skull((x, -0.02, 4.96), 1.8, rz(s * -14))
+        for i in range(20):  # a collar of fibre and feathers
+            t = i * 0.314
+            k.blade((x + math.cos(t) * 0.19, -0.02 + math.sin(t) * 0.19, 4.72), (math.cos(t), math.sin(t), 0.15), r.uniform(0.3, 0.5), 0.035, (REED, REED, RED)[i % 3], 1.2, 4)
+        for q in (-1, 1):  # horns of a big animal under the beam
+            k.tube([(x + q * (0.15 + 0.45 * t), -0.24, 3.72 + 0.5 * t * t) for t in (0, 0.25, 0.5, 0.75, 1)], 0.045, BONE, 9, True)
+        k.pole((x + s * 0.75, -0.40, 0), (x + s * 0.26, -0.1, 3.3), 0.06, BARK, 9, 0.02)
+        for i in range(3):  # spears lashed to it
+            a, b = Vector((x + s * (0.5 + 0.12 * i), -0.42, 0.05)), Vector((x + s * (0.34 + 0.10 * i), -0.24, 3.4 + 0.3 * i))
+            k.pole(a, b, 0.016, LOG, 7, 0.02)
+            k.plate([b + Vector((-0.045, 0, 0)), b + Vector((0.045, 0, 0)), b + Vector((0.0, 0, 0.32))], 0.012, STONE)
+            D.rag(k, b.x - 0.03, b.x + 0.12, b.z - 0.55, b.z - 0.1, b.y - 0.02, (RED, FADED, CLOTH)[i], i + 7 * s, 2, 0.05, 0)
+        k.tie((x, -0.05, 2.38), (0, 0, 1), 0.27, 8)
+        D.shield(k, (x + s * 0.62, -0.34, 0.62), 1.15, 3 + s, rx(-8))
+        for i in range(9):
+            D.stone(k, (x + r.uniform(-0.5, 0.5), -0.38 - r.uniform(0, 0.2), 0.03), r.uniform(0.07, 0.17), i + 40 * s)
+        for i in range(4):
+            D.tuft(k, (x + r.uniform(-0.5, 0.5), -0.55, 0), 12, 0.32, i + 9 * s)
         # A leaf of the gate, folded back inside.
         for i in range(6):
-            y = 0.35 + i * 0.36
-            k.pole((s * 2.66, y, 0.08), (s * 2.66, y, 2.9 + r.uniform(-0.1, 0.25)), 0.09, LOG, 8, 0.01)
+            stake(k, s * 2.66, 0.35 + i * 0.36, 0.105, 2.75 + r.uniform(-0.1, 0.2), r)
         for z in (0.6, 2.2):
-            k.pole((s * 2.55, 0.2, z), (s * 2.55, 2.3, z), 0.055, BARK, 8)
-    k.pole((-3.5, -0.1, 3.95), (3.5, -0.1, 4.0), 0.13, LOG, 11, 0.06)
-    k.pole((-3.1, 0.06, 3.5), (3.1, 0.06, 3.48), 0.085, BARK, 9, -0.05)
+            k.pole((s * 2.53, 0.2, z), (s * 2.53, 2.3, z), 0.055, BARK, 9)
+            for i in range(6):
+                k.tie((s * 2.53, 0.35 + i * 0.36, z), (0, 1, 0), 0.058, 3)
+    k.pole((-3.6, -0.1, 3.95), (3.6, -0.1, 4.02), 0.14, LOG, 14, 0.07)
+    k.pole((-3.1, 0.08, 3.5), (3.1, 0.08, 3.46), 0.085, BARK, 10, -0.05)
+    for i in range(19):  # rope wound along the beam
+        x = -2.4 + i * 0.27
+        k.tie((x, -0.1, 3.985 + 0.03), (1, 0, 0), 0.155, 2)
     for s in (-1, 1):
-        k.tie((s * 2.78, -0.1, 3.97), (1, 0, 0), 0.14, 9)
-    for i in range(5):
-        x = -1.9 + i * 0.95
-        k.cloth(x - 0.24, x + 0.24, 2.75 + abs(i - 2) * -0.12 + 0.25, 3.9, -0.24, (RED, CLOTH)[i % 2], 0.05, 1.5, 0.15, i, 8, 8)
-    for i in range(6):
-        k.skull((-2.35 + i * 0.94, -0.12, 4.1 + 0.03 * (i % 2)), 1.0, rz(r.uniform(-20, 20)))
+        for q in (-1, 1):
+            k.tube([(s * 2.78 + q * 0.24 * math.sin(t), -0.02 - 0.27 * math.cos(t), 3.98 + 0.26 * math.sin(t) * 1.0) for t in (-1.4, -0.9, -0.4, 0.1, 0.6, 1.1, 1.4)], 0.02, ROPE, 6)
+        k.tie((s * 2.78, -0.02, 3.98), (0, 0, 1), 0.225, 14)
+    for i, (x, w, low, what) in enumerate(((-2.05, 0.5, 2.55, RED), (-1.4, 0.34, 2.95, HIDE), (-0.8, 0.52, 2.62, CLOTH), (-0.12, 0.3, 2.85, FADED), (0.42, 0.56, 2.5, FADED), (1.12, 0.36, 2.9, CLOTH), (1.75, 0.55, 2.6, RED))):
+        D.rag(k, x - w / 2, x + w / 2, low, 3.9, -0.26, what, i * 3 + 1, max(2, int(w / 0.1)), 0.09, 4)
+        k.tube([(x - w / 2 + w * j / 6, -0.262 - 0.004 * (j % 2), 3.88) for j in range(7)], 0.009, ROPE, 5)
+    for i in range(14):  # bone chimes
+        x = -2.3 + i * 0.355
+        D.rope(k, (x, 0.08, 3.46), (x, 0.08, 3.1 - 0.12 * (i % 3)), 0, 0.005)
+        for j in range(2):
+            z = 3.18 - 0.12 * (i % 3) - j * 0.14
+            k.pole((x + 0.02 * j, 0.08, z), (x + 0.02 * j, 0.08, z - 0.13), 0.011, BONE, 7)
+    for i in range(9):
+        k.skull((-2.35 + i * 0.59 + r.uniform(-0.05, 0.05), -0.12, 4.13 + 0.02 * (i % 2)), r.uniform(0.85, 1.15), rz(r.uniform(-30, 30)) @ ry(r.uniform(-12, 12)))
     k.done()

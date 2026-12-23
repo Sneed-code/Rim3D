@@ -19,7 +19,8 @@ CUTS = {
     "TW_Totem_A": (0.4, 1.9), "TW_Totem_B": (0.4, 1.9), "TW_LogBench": (), "TW_DryingRack": (), "TW_Jars": (0.35,), "TW_Baskets": (0.35,),
     "TW_WoodPile": (0.5,), "TW_TrophyPole": (0.4, 1.7), "TW_ScrapHeap": (0.4,), "TW_BurnBarrel": (), "TW_OilDrums": (0.95,), "TW_TyreStack": (),
     "TW_Wreck": (0.45, 0.95), "TW_Monument": (0.25, 0.55, 1.35, 2.2), "TW_LampPylon": (0.4, 2.2), "TW_BannerMast": (0.4, 2.0), "TW_StonePlanter": (0.55,),
-    "TW_SupplyCrate": (),
+    "TW_SupplyCrate": (), "TW_SkinFrame": (), "TW_SmokeRack": (1.75,), "TW_ToolRack": (0.4,), "TW_Pen": (1.05,), "TW_CrateStack": (0.6,), "TW_Workbench": (0.95,),
+    "TW_Technical": (0.45, 1.05, 1.75), "TW_ScrapSeats": (0.45,), "TW_LightMast": (0.45, 2.5, 5.3),
 }
 
 

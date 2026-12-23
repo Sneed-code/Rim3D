@@ -145,7 +145,9 @@ TEST_CASE("faction towns: each stands on the map in its own stuff, with its peop
         for (const std::string& wall : w.walls) walls += townGenCount(*sim, wall);
         CHECK(walls > 150);
         CHECK(townGenCount(*sim, "Wall") == 0);
-        CHECK(townGenCount(*sim, "Door") >= 9);
+        int doors = townGenCount(*sim, "Door");  // of the style's own make, or the plain one
+        for (const char* door : {"TW_D_Clan", "TW_D_Hall", "TW_D_Scrap", "TW_D_Plank", "TW_D_Concord"}) doors += townGenCount(*sim, door);
+        CHECK(doors >= 9);
         CHECK(townGenCount(*sim, "Bed") + townGenCount(*sim, "Bedroll") >= 10);
         if (w.rampart[0] != '\0') {
             CHECK(townGenCount(*sim, w.rampart) >= 4 * 40 - 10);
@@ -210,7 +212,7 @@ TEST_CASE("faction towns: the look follows the walls and roofs that stand, and c
     sim->things().destroy(e);
     const std::vector<SiteDressPiece> after = dressTown(*sim, t);
     CHECK(after.size() < before.size());
-    CHECK(after.size() + 4 >= before.size());
+    CHECK(after.size() + 24 >= before.size());  // its face, what hung on it and what lay at its foot
     // Saved and loaded, it looks the same.
     SaveLoadResult loaded = loadSim(saveSim(*sim), townGenDefs());
     INFO(loaded.error);
@@ -235,9 +237,43 @@ TEST_CASE("faction towns: no piece stands in anybody's way") {
         const Town& t = *sim->towns()->town(id);
         for (const SiteDressPiece& p : dressTown(*sim, t)) {
             if (p.overhead || p.mesh.find("_Gate") != std::string::npos) continue;
+            // Litter, kerbs and paving lie on the ground, low enough to step over.
+            if (p.mesh.find("_G_") != std::string::npos || p.mesh.find("_E_") != std::string::npos || p.mesh.find("_Pave_") != std::string::npos) continue;
             const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
             INFO(style, " ", p.mesh, " at ", p.x, ", ", p.y);
             CHECK(sim->map().buildingAt(c) != kNoEntity);
+        }
+    }
+}
+
+TEST_CASE("faction towns: every town has its detail: litter, edges, porches, lines and doors of its own") {
+    struct Want {
+        const char* style;
+        std::vector<std::string> doors;
+        std::vector<std::string> parts;
+    };
+    const Want wants[] = {
+        {"ClanFierce", {"TW_D_Clan", "TW_D_Hall"}, {"TR_G_", "TR_E_", "TR_Hang_", "TR_Beside_", "TR_Crown_"}},
+        {"Pirate", {"TW_D_Scrap", "TW_D_Plank"}, {"PR_G_", "PR_E_", "PR_Hang_", "PR_Beside_", "PR_Awn_", "PR_Crown_"}},
+        {"Concord", {"TW_D_Concord"}, {"CR_G_", "CR_E_", "CR_Pave_", "CR_Hang_", "CR_Beside_", "CR_Under_"}},
+    };
+    for (const Want& w : wants) {
+        uint32_t id = 0;
+        std::string error;
+        const std::unique_ptr<Sim> sim = townGenMap(w.style, w.style, 1, 5, id, error);
+        TOWNGEN_REQUIRE(sim != nullptr);
+        const std::vector<SiteDressPiece> pieces = dressTown(*sim, *sim->towns()->town(id));
+        for (const std::string& part : w.parts) {
+            INFO(w.style, " ", part);
+            CHECK(std::count_if(pieces.begin(), pieces.end(), [&part](const SiteDressPiece& p) { return p.mesh.rfind(part, 0) == 0; }) > 0);
+        }
+        int doors = 0;
+        for (const std::string& door : w.doors) doors += townGenCount(*sim, door);
+        INFO(w.style, " doors ", doors);
+        CHECK(doors > 4);
+        // Lines hang from a wall and over everybody's head.
+        for (const SiteDressPiece& p : pieces) {
+            if (p.mesh.find("_Line_") != std::string::npos) CHECK(p.overhead);
         }
     }
 }

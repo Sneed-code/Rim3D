@@ -33,6 +33,7 @@ P.add_argument("--light", type=float, default=1.0)
 P.add_argument("--exposure", type=float, default=0.0)
 P.add_argument("--glow", type=float, default=3.0)
 P.add_argument("--plants", type=float, default=1.0)
+P.add_argument("--person", nargs=4, action="append", default=[], metavar=("BLEND", "X", "Y", "YAW"), help="somebody for size, from a .blend with a figure standing at 0")
 A = P.parse_args()
 D = json.load(open(A.plan))
 N = D["size"][0]
@@ -43,7 +44,64 @@ COL = SC.collection
 
 
 # ---- materials ----
-def pictures(name, base, normal, arm, metres=None, tint=(1, 1, 1)):
+def weathered(t, colour, rough):
+    """What the game's base wear (docs/design/base-wear.md) lays over every piece that stands outside: tones that drift from
+    metre to metre, mud splashed up from the ground, streaks running down. By place, so that no two metres are alike."""
+    def node(kind, **values):
+        n = t.nodes.new(kind)
+        for k, v in values.items():
+            n.inputs[k].default_value = v
+        return n
+
+    def maths(what, a, b, clamp=True):
+        n = t.nodes.new("ShaderNodeMath")
+        n.operation, n.use_clamp = what, clamp
+        for i, v in enumerate((a, b)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            else:
+                t.links.new(v, n.inputs[i])
+        return n.outputs[0]
+
+    def noise(scale, stretch, detail=4.0):
+        g, m = t.nodes.new("ShaderNodeNewGeometry"), t.nodes.new("ShaderNodeVectorMath")
+        m.operation = "MULTIPLY"
+        m.inputs[1].default_value = stretch
+        t.links.new(g.outputs["Position"], m.inputs[0])
+        n = node("ShaderNodeTexNoise", Scale=scale, Detail=detail, Roughness=0.62)
+        t.links.new(m.outputs[0], n.inputs["Vector"])
+        return n.outputs[0]
+
+    def mix(f, a, b, how="MIX"):
+        x = t.nodes.new("ShaderNodeMix")
+        x.data_type, x.blend_type = "RGBA", how
+        t.links.new(f, x.inputs[0])
+        t.links.new(a, x.inputs[6])
+        if isinstance(b, tuple):
+            x.inputs[7].default_value = (*b, 1)
+        else:
+            t.links.new(b, x.inputs[7])
+        return x.outputs[2]
+    xyz = t.nodes.new("ShaderNodeSeparateXYZ")
+    t.links.new(t.nodes.new("ShaderNodeNewGeometry").outputs["Position"], xyz.inputs[0])
+    z = xyz.outputs[2]
+    drift = maths("MULTIPLY", maths("SUBTRACT", noise(0.55, (1, 1, 1)), 0.38), 1.9)
+    colour = mix(drift, colour, (0.60, 0.57, 0.53), "MULTIPLY")
+    streak = maths("MULTIPLY", maths("SUBTRACT", noise(5.5, (1, 1, 0.055), 5.0), 0.53), 5.0)
+    streak = maths("MULTIPLY", streak, maths("MULTIPLY", maths("SUBTRACT", noise(0.9, (1, 1, 0.6)), 0.40), 3.2))
+    colour = mix(maths("MULTIPLY", streak, 0.75), colour, (0.36, 0.30, 0.25), "MULTIPLY")
+    mud = maths("SUBTRACT", maths("ADD", 0.62, maths("MULTIPLY", noise(2.6, (1, 1, 1), 6.0), 0.75, False), False), maths("MULTIPLY", z, 1.55, False))
+    mud = maths("MULTIPLY", maths("SUBTRACT", mud, 0.30), 1.3)
+    f = os.path.join(A.scans, "t", "brown_mud_dry_Diffuse.jpg")
+    im = t.nodes.new("ShaderNodeTexImage")
+    im.image, im.projection, im.projection_blend = bpy.data.images.load(f, check_existing=True), "BOX", 0.2
+    t.links.new(t.nodes.new("ShaderNodeNewGeometry").outputs["Position"], im.inputs[0])
+    mud = maths("MULTIPLY", mud, 0.82)
+    colour = mix(mud, colour, im.outputs[0])
+    return colour, maths("ADD", rough, maths("MULTIPLY", maths("ADD", mud, streak), 0.35))
+
+
+def pictures(name, base, normal, arm, metres=None, tint=(1, 1, 1), worn=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -70,10 +128,13 @@ def pictures(name, base, normal, arm, metres=None, tint=(1, 1, 1)):
         x.inputs[7].default_value = (*tint, 1)
         t.links.new(c, x.inputs[6])
         c = x.outputs[2]
-    t.links.new(c, p.inputs["Base Color"])
     o = t.nodes.new("ShaderNodeSeparateColor")
     t.links.new(tex(arm, True), o.inputs[0])
-    t.links.new(o.outputs[1], p.inputs["Roughness"])
+    r = o.outputs[1]
+    if worn:
+        c, r = weathered(t, c, r)
+    t.links.new(c, p.inputs["Base Color"])
+    t.links.new(r, p.inputs["Roughness"])
     t.links.new(o.outputs[2], p.inputs["Metallic"])
     nm = t.nodes.new("ShaderNodeNormalMap")
     t.links.new(tex(normal, True), nm.inputs["Color"])
@@ -97,7 +158,7 @@ def sheet(name):
             SHEETS[name] = m
         else:
             f = os.path.join(A.sheets, f"T_{name}_")
-            SHEETS[name] = pictures(name, f + "BaseColor.png", f + "Normal.png", f + "ORM.png")
+            SHEETS[name] = pictures(name, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", worn=name not in ("TN_Leaf", "TN_Rubber"))
     return SHEETS[name]
 
 
@@ -119,8 +180,27 @@ def model(name):
         had = set(bpy.data.objects)
         bpy.ops.import_scene.gltf(filepath=path)
         new = [o for o in bpy.data.objects if o not in had]
-        me = next(o.data for o in new if o.type == "MESH")
-        me.transform(next(o for o in new if o.type == "MESH").matrix_world)
+        parts = [o for o in new if o.type == "MESH"]  # a door is two
+        me = parts[0].data
+        me.transform(parts[0].matrix_world)
+        if len(parts) > 1:
+            import bmesh
+            bm, slots = bmesh.new(), []
+            for o in parts:
+                n = len(bm.faces)
+                m = o.data if o is parts[0] else o.data.copy()
+                if o is not parts[0]:
+                    m.transform(o.matrix_world)
+                bm.from_mesh(m)
+                bm.faces.ensure_lookup_table()
+                at = len(slots)
+                slots += [x for x in m.materials]
+                for f in bm.faces[n:]:
+                    f.material_index += at
+            me = bpy.data.meshes.new(name)
+            bm.to_mesh(me)
+            for x in slots:
+                me.materials.append(x)
         for o in new:
             bpy.data.objects.remove(o)
         for i, m in enumerate(me.materials):
@@ -168,6 +248,11 @@ def cell(x, y):
 
 
 WORLD = {}
+DOORS = set()
+for leaf, x, y, along in D.get("doors", []):
+    if model(leaf) is not None:
+        put(model(leaf), x + 0.5, y + 0.5, 0, 90 if along else 0)
+        DOORS.add((x, y))
 for y in range(N):
     for x in range(N):
         w = D["walls"][y * N + x]
@@ -175,7 +260,7 @@ for y in range(N):
             s = WALLS[w]
             if s not in WORLD:
                 f = os.path.join(A.sheets, f"T_{s}_")
-                WORLD[s] = pictures("wall" + s, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", 2.0)
+                WORLD[s] = pictures("wall" + s, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", 2.0, worn=True)
             same = "=" if G[y][x] == "=" else "#+"
             h = 0.1
             cube((x + 0.5 - h, y + 0.5 - h, 0), (x + 0.5 + h, y + 0.5 + h, 2.98), WORLD[s])
@@ -183,7 +268,7 @@ for y in range(N):
                 if cell(x + dx, y + dy) in same:
                     a, b = (x + 0.5 + dx * h, y + 0.5 + dy * h), (x + 0.5 + dx * 0.5, y + 0.5 + dy * 0.5)
                     cube((min(a[0], b[0]) - abs(dy) * h, min(a[1], b[1]) - abs(dx) * h, 0), (max(a[0], b[0]) + abs(dy) * h, max(a[1], b[1]) + abs(dx) * h, 2.98), WORLD[s])
-        elif G[y][x] == "+":
+        elif G[y][x] == "+" and (x, y) not in DOORS:
             along = cell(x - 1, y) in "#+"
             d = (0.42, 0.05) if along else (0.05, 0.42)
             cube((x + 0.5 - d[0], y + 0.5 - d[1], 0), (x + 0.5 + d[0], y + 0.5 + d[1], 2.2), sheet({"C": "TN_Wood", "P": "TN_Rust", "O": "TN_Grey"}["C" if CLAN else "P" if D["style"] == "Pirate" else "O"]))
@@ -204,12 +289,13 @@ def blur(a, r):
 
 
 fine = blur(rng.random(mask.shape), 1)
+rough = sum(w * (lambda a: (a - a.mean()) / a.std())(blur(blur(rng.random(mask.shape), r), r)) for r, w in ((1, 0.35), (3, 0.6), (8, 0.8)))  # borders wander at every size
 hard = D["style"] == "Concord"
 # How trodden it is: lanes and square, and a little round every house and thing.
 trod = np.isin(mask, (1, 2)).astype(np.float32)
 near = blur(np.isin(mask, (1, 2, 4, 5)).astype(np.float32), 2 * RES if CLAN else 5 * RES)
-earth = trod if hard else np.clip(blur(trod, 3) * 1.25 + near * (0.75 if CLAN else 1.1) + (fine - 0.5) * 1.1 + (blur(wob[0], 5) - 0.5) * 0.5 - 0.25, 0, 1)
-square = (mask == 2).astype(np.float32)
+earth = trod if hard else np.clip(blur(trod, 3) * 1.25 + near * (0.75 if CLAN else 1.1) + rough * 0.22 - 0.22, 0, 1)
+square = (mask == 2).astype(np.float32) if hard else np.clip((blur((mask == 2).astype(np.float32), 5) - 0.5) * 2.2 + 0.5 + rough * 0.3, 0, 1)
 field = blur((mask == 3).astype(np.float32), 2)
 pic = bpy.data.images.new("mask", N * RES, N * RES, float_buffer=True)
 pic.colorspace_settings.name = "Non-Color"
@@ -370,35 +456,54 @@ def lampx(x, y, z, watts, colour, size=0.1):
     COL.objects.link(o)
 
 
+def stick(a, b, rad, what):
+    a, b = (Vector((-v[0], v[1], v[2])) for v in (a, b))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=rad, depth=(b - a).length, location=(a + b) / 2, rotation=(b - a).to_track_quat("Z", "Y").to_euler())
+    bpy.context.object.data.materials.append(sheet(what))
+
+
+def lump(x, y, z, size, what, seed):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1, location=(-x, y, z), rotation=(0, 0, seed))
+    o = bpy.context.object
+    o.scale = size
+    for v in o.data.vertices:
+        v.co *= 1 + 0.22 * math.sin(v.co.x * 5 + seed) * math.cos(v.co.y * 4 + seed * 2)
+    o.data.materials.append(sheet(what))
+
+
 SIZE = {"TW_WatchTower": 2, "TW_WatchScrap": 2, "TW_WatchConcord": 2, "TW_Monument": 3}
+LONG = {"TW_Wreck": (2, 4), "TW_Technical": (2, 5), "TW_Workbench": (2, 1), "TW_Pen": (3, 2)}
 warm = (1.0, 0.55, 0.22)
 for t in D["things"]:
     name, (x, y) = t["thing"], t["at"]
     w = SIZE.get(name, 1)
-    cx, cy = x + w / 2, y + (4 if name == "TW_Wreck" else w) / 2
-    if name == "TW_Wreck":
-        cx = x + 1.0
+    w, h = LONG.get(name, (w, w))
+    if t.get("rot", 0) % 2:
+        w, h = h, w
+    cx, cy = x + w / 2, y + h / 2
     me = model(name)
     if name == "Barricade":
         continue  # the game's own model, not one of ours
     if me is not None:
         put(me, cx, cy, 0, 90 * t.get("rot", 0))
         if name == "TW_BurnBarrel":
-            lampx(cx, cy, 1.3, 60 * A.glow, (1, 0.4, 0.1))
+            lampx(cx, cy, 1.3, 14 * A.glow, (1, 0.4, 0.1))
         elif name == "TW_LampPylon":
-            lampx(cx, cy, 3.7, 40 * A.glow, (1, 0.7, 0.4))
+            lampx(cx, cy, 3.7, 3 * A.glow, (1, 0.7, 0.4))
     elif name == "Campfire":
-        for i in range(8):
-            a = i * 0.785
-            cube((cx + math.cos(a) * 0.4 - 0.09, cy + math.sin(a) * 0.4 - 0.09, 0), (cx + math.cos(a) * 0.4 + 0.09, cy + math.sin(a) * 0.4 + 0.09, 0.14), sheet("TN_Concrete"))
-        for i in range(3):
-            cube((cx - 0.25 + 0.12 * i, cy - 0.28, 0.02 + 0.08 * i), (cx - 0.15 + 0.12 * i, cy + 0.28, 0.12 + 0.08 * i), sheet("TN_Bark"))
-        cube((cx - 0.12, cy - 0.12, 0.2), (cx + 0.12, cy + 0.12, 0.42), sheet("TN_Fire_Glow"))
-        lampx(cx, cy, 0.8, 90 * A.glow, (1, 0.42, 0.12))
+        for i in range(11):
+            a, r_ = i * 0.571, rnd.uniform(0.07, 0.11)
+            lump(cx + math.cos(a) * 0.44, cy + math.sin(a) * 0.44, 0.03, (r_, r_ * 0.8, r_ * 0.75), "TN_Stone", i)
+        for i in range(7):
+            a = i * 0.9
+            stick((cx + math.cos(a) * 0.36, cy + math.sin(a) * 0.36, 0.05), (cx - math.cos(a) * 0.05, cy - math.sin(a) * 0.05, 0.34), 0.035, "TN_Burnt" if i % 2 else "TN_Bark")
+        for i in range(9):
+            lump(cx + rnd.gauss(0, 0.13), cy + rnd.gauss(0, 0.13), 0.05, (0.05, 0.05, 0.03), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
+        lampx(cx, cy, 0.6, 25 * A.glow, (1, 0.42, 0.12))
     elif name == "TorchLamp":
-        cube((cx - 0.035, cy - 0.035, 0), (cx + 0.035, cy + 0.035, 1.5), sheet("TN_Bark"))
-        cube((cx - 0.06, cy - 0.06, 1.5), (cx + 0.06, cy + 0.06, 1.72), sheet("TN_Fire_Glow"))
-        lampx(cx, cy, 1.9, 25 * A.glow, warm)
+        stick((cx, cy, 0), (cx + 0.02, cy, 1.6), 0.03, "TN_Bark")
+        lump(cx + 0.02, cy, 1.66, (0.07, 0.07, 0.13), "TN_Burnt", 1)
+        lampx(cx, cy, 1.95, 6 * A.glow, warm)
     elif name.startswith("Turret"):
         cube((cx - 0.35, cy - 0.35, 0), (cx + 0.35, cy + 0.35, 0.5), sheet("TN_Grey"))
         cube((cx - 0.22, cy - 0.3, 0.5), (cx + 0.22, cy + 0.3, 0.95), sheet("TN_White" if hard else "TN_Rust"))
@@ -408,6 +513,13 @@ for t in D["things"]:
     elif name in ("Skullspike", "GibbetCage"):
         cube((cx - 0.03, cy - 0.03, 0), (cx + 0.03, cy + 0.03, 1.6), sheet("TN_Bark"))
         cube((cx - 0.08, cy - 0.1, 1.55), (cx + 0.08, cy + 0.1, 1.76), sheet("TN_Bone"))
+
+for blend, x, y, yaw in A.person:
+    with bpy.data.libraries.load(blend) as (src, dst):
+        dst.objects = src.objects
+    for o in dst.objects:
+        o.location, o.rotation_euler = (-float(x), float(y), 0.02), (0, 0, math.radians(float(yaw)))
+        COL.objects.link(o)
 
 # ---- light and camera ----
 SC.render.engine = "CYCLES"

@@ -1,6 +1,7 @@
 // The looks of a faction's town by rules (docs/design/faction-towns.md).
 #include "ColonySim/TownDress.h"
 
+#include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Sim.h"
@@ -106,9 +107,13 @@ public:
             if (h.rect.sizeX >= 3 && h.rect.sizeY >= 3) {
                 walls(h);
                 roof(h);
+                awnings(h);
+                crown(h);
+                lines(h);
             }
         }
         rampart();
+        ground();
         return std::move(out_);
     }
 
@@ -176,6 +181,8 @@ private:
                                     sight_.door(c.x - kTownDressSides[s].leftX, c.y - kTownDressSides[s].leftY);
                 const bool win = !beside && !window.empty() && i % every == shift && i > 1 && i < n - 2;
                 onFace(win ? window : townDressName(pieces, roll), c, s);
+                if (beside) extra("beside", c, s, 0x62657369ULL);
+                if (win) extra("under", c, s, 0x756E6465ULL);
                 if (win || beside) continue;
                 extra("hang", c, s, 0x68616E67ULL);
                 extra("foot", c, s, 0x666F6F74ULL);
@@ -362,6 +369,156 @@ private:
         }
     }
 
+    // ---- what makes a house look lived in ----
+    // Awnings along the front: whole runs of them, over everybody's heads.
+    void awnings(const TownDressHouse& h) {
+        const TownDressJson& look = townDressPick(townDressFor(townDressAt(dress_, "awning"), h.kind), townDressHash(plan_.seed, h.id, 0x61776E67ULL));
+        const TownDressJson& pieces = townDressAt(look, "pieces");
+        if (!pieces.is_array() || pieces.empty()) return;
+        const int s = h.facing == 'S' ? 0 : h.facing == 'E' ? 1 : h.facing == 'N' ? 2 : 3;
+        const int n = lengthOf(h.rect, s);
+        const uint64_t roll = townDressHash(plan_.seed, h.id, 0x72756E73ULL);
+        // From one corner to somewhere past the door, or the other way round.
+        const int run = std::min(n - 2, n / 2 + 1 + static_cast<int>(roll % 3));
+        const bool left = (roll >> 8) % 2 == 0;
+        for (int i = 1; i < n - 1; ++i) {
+            const CellPos c = cellOn(h.rect, s, i);
+            if ((left ? i > run : i < n - 1 - run) || (!sight_.wall(c.x, c.y) && !sight_.door(c.x, c.y))) continue;
+            const TownDressSide& side = kTownDressSides[s];
+            put(townDressName(pieces, townDressRoll(plan_.seed, c.x, c.y, 0x7461ULL)), static_cast<float>(c.x) + 0.5f + static_cast<float>(side.outX) * kTownDressFace,
+                static_cast<float>(c.y) + 0.5f + static_cast<float>(side.outY) * kTownDressFace, 0.0f, side.yaw, true);
+        }
+    }
+
+    // One big thing on a roof (a freight container, a tank, a lookout), so that no two houses have the same outline. Its
+    // legs reach down through the slope; it stands over the middle, or a third along a long house.
+    void crown(const TownDressHouse& h) {
+        const CellRect& r = h.rect;
+        const TownDressJson& look = townDressPick(townDressFor(townDressAt(dress_, "crown"), h.kind), townDressHash(plan_.seed, h.id, 0x63726F77ULL));
+        const std::string name = townDressName(townDressAt(look, "pieces"), townDressHash(plan_.seed, h.id, 0x6E616D65ULL));
+        if (name.empty() || std::min(r.sizeX, r.sizeY) < static_cast<int>(townDressNum(look, "room", 5.0f))) return;
+        const uint64_t roll = townDressHash(plan_.seed, h.id, 0x7369646555ULL);
+        const bool alongX = r.sizeX >= r.sizeY;
+        const float off = static_cast<float>(std::abs(r.sizeX - r.sizeY)) * 0.5f * (roll % 2 == 0 ? 0.6f : -0.6f);
+        const float x = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f + (alongX ? off : 0.0f);
+        const float y = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f + (alongX ? 0.0f : off);
+        if (!covered(r, x, y)) return;
+        const TownDressJson& roofs = townDressPick(townDressFor(townDressAt(dress_, "roofs"), h.kind), townDressHash(plan_.seed, h.id, 0x726F6F66ULL));
+        const float half = townDressText(roofs, "kind") == "Shed" ? static_cast<float>(h.facing == 'S' || h.facing == 'N' ? r.sizeY : r.sizeX) * 0.5f
+                                                                 : static_cast<float>(std::min(r.sizeX, r.sizeY)) * 0.5f;
+        put(name, x, y, kTownWallTop + half * townDressNum(roofs, "rise", 0.0f), alongX ? 0.0f : 90.0f, true);
+    }
+
+    // Washing, wires and flags from a house to the one across the way. A piece's name ends in the cells it reaches over.
+    void lines(const TownDressHouse& h) {
+        const TownDressJson& look = townDressAt(dress_, "across");
+        const TownDressJson& pieces = townDressAt(look, "pieces");
+        if (!pieces.is_array() || pieces.empty()) return;
+        const int least = static_cast<int>(townDressNum(look, "min", 2.0f)), most = static_cast<int>(townDressNum(look, "max", 7.0f));
+        const float chance = townDressNum(look, "chance", 0.5f);
+        for (int s = 0; s < 2; ++s) {  // south and east: the house across looks back
+            const TownDressSide& side = kTownDressSides[s];
+            const int n = lengthOf(h.rect, s);
+            for (int i = 1 + static_cast<int>(townDressRoll(plan_.seed, h.rect.minX, h.rect.minY, 0x6C696E65ULL + static_cast<uint64_t>(s)) % 2); i < n - 1; i += 2) {
+                const CellPos c = cellOn(h.rect, s, i);
+                const uint64_t roll = townDressRoll(plan_.seed, c.x, c.y, 0x6163726FULL);
+                if (!sight_.wall(c.x, c.y) || townDressShare(roll) >= chance) continue;
+                int gap = 0;
+                while (gap <= most && !built(c.x + side.outX * (gap + 1), c.y + side.outY * (gap + 1))) ++gap;
+                const int tx = c.x + side.outX * (gap + 1), ty = c.y + side.outY * (gap + 1);
+                if (gap < least || gap > most || !sight_.wall(tx, ty) || !houseAt(tx, ty)) continue;
+                const std::string name = townDressName(pieces, splitMix64(roll));
+                if (name.empty()) continue;
+                put(name + "_" + std::to_string(gap), static_cast<float>(c.x) + 0.5f + static_cast<float>(side.outX) * kTownDressFace,
+                    static_cast<float>(c.y) + 0.5f + static_cast<float>(side.outY) * kTownDressFace, 0.0f, side.yaw, true);
+            }
+        }
+    }
+    bool built(int x, int y) const { return sight_.wall(x, y) || sight_.door(x, y) || sight_.roofed(x, y); }
+    bool houseAt(int x, int y) const {
+        return std::any_of(plan_.houses.begin(), plan_.houses.end(), [&](const TownDressHouse& o) { return o.rect.contains(CellPos{x, y, 0}); });
+    }
+
+    // ---- the ground ----
+    // Everything here lies flat enough to walk over. `edge` pieces lie on the line between a path and the land, their front
+    // to the path; `litter` groups are strewn, turned and sized by chance; `pave` is a pattern measured from the gate, so
+    // that the avenue and the square are laid as one.
+    void ground() {
+        if (!sight_.ground) return;
+        const TownDressJson& litter = townDressAt(dress_, "litter");
+        const TownDressJson& edge = townDressAt(dress_, "edge");
+        const TownDressJson& pave = townDressAt(dress_, "pave");
+        const TownDressJson& border = townDressAt(dress_, "border");
+        if (litter.is_null() && edge.is_null() && pave.is_null() && border.is_null()) return;
+        CellRect all = plan_.wall;
+        if (all.sizeX < 3) return;
+        all.minX -= kTownDressOutside;
+        all.minY -= kTownDressOutside;
+        all.sizeX += 2 * kTownDressOutside;
+        all.sizeY += 2 * kTownDressOutside;
+        for (int y = all.minY; y < all.minY + all.sizeY; ++y) {
+            for (int x = all.minX; x < all.minX + all.sizeX; ++x) {
+                const TownGround here = sight_.ground(x, y);
+                if (here == TownGround::None) continue;
+                const bool outside = !plan_.wall.contains(CellPos{x, y, 0});
+                const bool trod = here != TownGround::Bare;
+                bool wall = false;
+                for (int s = 0; s < 4; ++s) {
+                    const TownDressSide& side = kTownDressSides[s];
+                    const int nx = x + side.outX, ny = y + side.outY;
+                    wall = wall || sight_.wall(nx, ny);
+                    const TownGround there = sight_.ground(nx, ny);
+                    if (!trod && (there == TownGround::Lane || there == TownGround::Square)) {
+                        along(edge, x, y, s, 0x65646765ULL);
+                    } else if (here == TownGround::Square && there == TownGround::Bare) {
+                        along(border, x, y, s, 0x626F7264ULL);
+                    }
+                }
+                if (trod && pave.is_object()) paving(pave, x, y);
+                strew(litter, x, y, trod ? "path" : "bare", wall, outside);
+            }
+        }
+    }
+    void along(const TownDressJson& look, int x, int y, int s, uint64_t salt) {
+        const uint64_t roll = townDressRoll(plan_.seed, x, y, salt + static_cast<uint64_t>(s));
+        if (!look.is_object() || townDressShare(roll) >= townDressNum(look, "chance", 1.0f)) return;
+        const TownDressSide& side = kTownDressSides[s];
+        put(townDressName(townDressAt(look, "pieces"), splitMix64(roll)), static_cast<float>(x) + 0.5f + static_cast<float>(side.outX) * 0.5f,
+            static_cast<float>(y) + 0.5f + static_cast<float>(side.outY) * 0.5f, 0.0f, side.yaw);
+    }
+    void paving(const TownDressJson& look, int x, int y) {
+        const int every = std::max(2, static_cast<int>(townDressNum(look, "every", 4.0f)));
+        const auto step = [every](int v) { return ((v % every) + every) % every; };
+        const int px = step(x - plan_.gate.minX - plan_.gate.sizeX / 2 + every / 2), py = step(y - plan_.wall.minY);
+        const float cx = static_cast<float>(x) + 0.5f, cy = static_cast<float>(y) + 0.5f;
+        if (px == 0 && py == 0) {
+            put(townDressText(look, "cross"), cx, cy, 0.0f, 0.0f);
+        } else if (px == 0 || py == 0) {
+            put(townDressText(look, "band"), cx, cy, 0.0f, px == 0 ? 90.0f : 0.0f);
+        } else {
+            const uint64_t roll = townDressRoll(plan_.seed, x, y, 0x70617665ULL);
+            put(townDressName(townDressAt(look, "plain"), roll), cx, cy, 0.0f, 90.0f * static_cast<float>((roll >> 16) % 4));
+        }
+    }
+    void strew(const TownDressJson& groups, int x, int y, const char* on, bool wall, bool outside) {
+        if (!groups.is_array()) return;
+        for (size_t g = 0; g < groups.size(); ++g) {
+            const TownDressJson& look = groups[g];
+            const std::string where = townDressText(look, "on");  // "bare", "path", or "wall": bare ground against a wall
+            if (where == "wall" ? !(wall && on[0] == 'b') : where != on) continue;
+            const uint64_t roll = townDressRoll(plan_.seed, x, y, 0x6C697474ULL + g);
+            if (townDressShare(roll) >= townDressNum(look, outside ? "outside" : "chance", 0.0f)) continue;
+            const uint64_t more = splitMix64(roll);
+            SiteDressPiece p;
+            p.mesh = townDressName(townDressAt(look, "pieces"), more);
+            p.x = static_cast<float>(x) + 0.5f + (townDressShare(splitMix64(more)) - 0.5f) * 0.6f;
+            p.y = static_cast<float>(y) + 0.5f + (townDressShare(splitMix64(more ^ 5)) - 0.5f) * 0.6f;
+            p.yaw = 360.0f * townDressShare(splitMix64(more ^ 9));
+            p.scale = 0.8f + 0.5f * townDressShare(splitMix64(more ^ 13));
+            if (!p.mesh.empty()) out_.push_back(std::move(p));
+        }
+    }
+
     // ---- the town wall ----
     void rampart() {
         const TownDressJson& ramp = townDressAt(dress_, "rampart");
@@ -406,6 +563,15 @@ std::string townWallOf(const std::string& styleJson, const std::string& kind, ui
     return own.empty() ? townDressText(style, "wall") : own;
 }
 
+std::string townDoorOf(const std::string& styleJson, const std::string& kind) {
+    const TownDressJson style = TownDressJson::parse(styleJson, nullptr, false);
+    if (style.is_discarded()) {
+        return "Door";
+    }
+    const TownDressJson& own = townDressFor(townDressAt(townDressAt(style, "dress"), "leaf"), kind);
+    return own.is_string() ? own.get<std::string>() : std::string("Door");
+}
+
 std::vector<SiteDressPiece> dressTown(const DefDatabase& defs, const TownDressPlan& plan, const TownDressSight& sight) {
     const TownDressJson style = TownDressJson::parse(townStyleJson(defs, plan.style), nullptr, false);
     if (style.is_discarded() || !sight.wall || !sight.door || !sight.roofed) {
@@ -446,6 +612,24 @@ std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
     sight.door = [is](int x, int y) { return is(x, y, true); };
     sight.wall = [is](int x, int y) { return is(x, y, false); };
     sight.roofed = [&sim](int x, int y) { return sim.map().inBounds(CellPos{x, y, 0}) && sim.map().roof(CellPos{x, y, 0}) != Roof::None; };
+    // Fields are ploughed, not strewn with stones; a laid floor is a lane, or the square where the plan has it.
+    std::vector<CellRect> fields, squares;
+    for (const TownSite& s : town.sites) {
+        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, 0};
+        if (s.kind == TownSiteKind::Field) fields.push_back(r);
+        if (s.kind == TownSiteKind::Square) squares.push_back(r);
+    }
+    const auto among = [](const std::vector<CellRect>& list, CellPos c) {
+        return std::any_of(list.begin(), list.end(), [c](const CellRect& r) { return r.contains(c); });
+    };
+    sight.ground = [&](int x, int y) {
+        const CellPos c{x, y, 0};
+        if (!map.inBounds(c) || map.buildingAt(c) != kNoEntity || map.roof(c) != Roof::None || !map.groundWalkable(c) || among(fields, c)) {
+            return TownGround::None;
+        }
+        if (!sim.floors().at(c).valid()) return TownGround::Bare;
+        return among(squares, c) ? TownGround::Square : TownGround::Lane;
+    };
     return dressTown(sim.defs(), plan, sight);
 }
 
