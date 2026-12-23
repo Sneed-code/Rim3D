@@ -472,6 +472,10 @@ TEST_CASE("DevEvents: the command goes through text and back") {
 
 TEST_CASE("DevEvents: every way a raid or a visit can come works for some faction, and goes away at any moment") {
     const auto sim = devEventSim(200);
+    for (const auto [pawn, person, pos] : sim->things().registry().view<const Colonist, const Position>().each()) {
+        sim->things().spawn("FabricationBench", CellPos{cellOf(pos).x + 6, cellOf(pos).y, 0});  // something worth a saboteur's while
+        break;
+    }
     const int players = devEventPlayers(*sim);
     int craft = 0;
     for (const char* key : {"incident:RaidEnemy", "incident:RemnantRaid", "incident:VisitorGroup", "incident:TraderCaravanArrival"}) {
