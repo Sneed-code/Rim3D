@@ -597,7 +597,7 @@ def main():
             deltas = clip_deltas(clip, frame, a.poses, rig)
             apply_pose(rig, deltas)
             bpy.context.view_layer.update()
-            held = [fist(rig, k) for k in "rl"] if gear else None
+            held = [fist(rig, k) for k in "rl"] if gear and action == "fight" else None
             dg = bpy.context.evaluated_depsgraph_get()
             fwd = deltas["pelvis" if action != "chat" else "spine_03"].to_quaternion() @ Vector((0, -1, 0))
             turn = Matrix.Rotation(-math.atan2(fwd.x, -fwd.y), 4, "Z")
