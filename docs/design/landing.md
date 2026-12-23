@@ -64,9 +64,13 @@ rest walk in; when no spot can be found they walk in. Orbital traders stay in or
 
 With a landing zone, **walking visits gather at the zone's middle** instead of the colony's.
 
+## Factions with craft of their own
+
+A faction's `landers` (Factions def) say which shuttle it flies for visits, trade and raids: `concord-shuttle.md`.
+
 ## Not done (BACKLOG)
 
-- The player's own shuttle (fly colonists to another tile like transport pods), and shuttle quests.
+- The player's own shuttle (fly colonists to another tile like transport pods).
 - The Unreal side: the landing zone paint tool and overlay, the shuttle model with its thruster animations, flame and
   dust effects. Comes once the Codex model is reviewed.
 - Pushing items aside in the zone instead of refusing the spot.
