@@ -598,6 +598,11 @@ public:
         shieldTest_ = std::move(test);
     }
     // Every explosion before it does anything, harmless ones too (MechWarfare.h: an EMP blast stuns machines and turrets).
+    // Drums lying about (Oil.h): the first one a shot's way this step meets, and what it does to it.
+    void setBarrels(std::function<bool(float, float, float, float, float, float, float&, Entity&)> test, std::function<void(Entity, float)> hit) {
+        barrelTest_ = std::move(test);
+        barrelHit_ = std::move(hit);
+    }
     void setBurstHook(std::function<void(const Explosion&)> hook) { burstHook_ = std::move(hook); }
     // Thrown weapons (the pila): throws wound up and next weapons drawn off the back, since the start.
     uint64_t throws() const { return throws_; }
@@ -808,6 +813,8 @@ private:
     std::function<bool(float, float, float, float, float, float, Entity, float&, uint32_t&)> airTest_;
     std::function<bool(float, float, float, float, float, float, Entity, float, float, float&)> shieldTest_;
     std::function<void(const Explosion&)> burstHook_;
+    std::function<bool(float, float, float, float, float, float, float&, Entity&)> barrelTest_;
+    std::function<void(Entity, float)> barrelHit_;
     std::function<bool(Entity, float, float, uint64_t)> fieldDeflect_;
     std::function<void(const AirHit&)> airHit_;
     uint64_t airHits_ = 0;

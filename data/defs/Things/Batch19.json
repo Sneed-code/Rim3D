@@ -14,6 +14,7 @@
    "mass": 290
   },
   "aircraft": {
+   "fuel": {"tank": 20, "perMinute": 0.5},
    "rideable": true,
    "ground": true,
    "maxHp": 220,

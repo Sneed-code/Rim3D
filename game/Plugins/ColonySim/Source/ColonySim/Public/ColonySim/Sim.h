@@ -115,6 +115,7 @@ class TownBrain;
 class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
+class OilSystem;
 class Burials;
 class Facilities;
 class BinderSystem;
@@ -667,6 +668,9 @@ public:
     SpecialWork& special() { return *special_; }
     const SpecialWork& special() const { return *special_; }
     const Facilities& facilities() const { return *facilities_; }
+    OilSystem& oil() { return *oil_; }  // tar patches, pipes, the refinery (docs/design/oil.md)
+    const OilSystem& oil() const { return *oil_; }
+    bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
     Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
     const Burials& burials() const { return *burials_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
@@ -888,6 +892,10 @@ private:
     // Jump packs and flying machines (Aircraft.cpp's Sim part, SimFlight.cpp).
     void applyFlightCommand(const Command& command, uint64_t id);
     void jumpPackStep();
+    // SimOil.cpp (docs/design/oil.md): the oil system's links, the tile's field, vehicles filled from their rider's bag.
+    void wireOil();
+    void placeOilField();
+    void vehicleFuelStep();
     Entity wornJumpPack(Entity pawn) const;
     void putRiderDown(Entity pawn, float x, float y);
     // A rider thrown off a ground vehicle (rolled over or crashed): put down, knocked down away from the vehicle and,
@@ -1155,6 +1163,7 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
+    std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
     std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items

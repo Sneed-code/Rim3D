@@ -87,6 +87,7 @@ struct PowerInfo {
     bool geyser = false;       // output needs a steam geyser under the footprint (`power.needsGeyser`)
     int dryRadius = 0;         // cells; a powered pump dries one water cell this near every `dryEvery` seconds (`dries`)
     int dryEvery = 0;
+    bool shared = false;       // output is a share outputShare_ tells (`power.fromGas`)
     bool fuelled = false;      // a generator that needs fuel (`fuel` object): see PowerGrid::setFuel
     double consumption = 0.0;  // W of a consumer
     double battery = 0.0;      // Wd capacity
@@ -109,6 +110,8 @@ public:
     void setSun(std::function<double(const GameTime&)> sun) { sun_ = std::move(sun); }
     void setWind(std::function<double(const GameTime&)> wind) { wind_ = std::move(wind); }
     void setFuel(std::function<bool(Entity)> fuel) { fuel_ = std::move(fuel); }
+    //   share: 0 to 1, how much of its output a generator gives that lives off something else (gas from a pipe: Oil.h)
+    void setOutputShare(std::function<double(Entity)> outputShare) { outputShare_ = std::move(outputShare); }
     // Called after a step in which any building gained or lost power (the light grid rebuilds its lamps).
     void setOnChange(std::function<void()> onChange) { onChange_ = std::move(onChange); }
 
@@ -191,6 +194,7 @@ private:
     std::function<double(const GameTime&)> sun_;
     std::function<double(const GameTime&)> wind_;
     std::function<bool(Entity)> fuel_;
+    std::function<double(Entity)> outputShare_;
     std::function<void()> onChange_;
 
     bool dirty_ = true;

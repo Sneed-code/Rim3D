@@ -3,6 +3,7 @@
 #include "ColonySim/MechClusters.h"
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/MechWarfare.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Procgen.h"
 
 #include "ColonySim/Genes.h"
@@ -577,6 +578,7 @@ struct SaveEntity {
     std::optional<PrisonBed> prisonBed;     // section "prisoners" (C22)
     std::optional<ArrestOrder> arrest;      // section "prisoners" version 3
     std::optional<Slave> slave;             // section "prisoners" version 4 (slaves)
+    std::optional<OilPart> oilPart;         // "oil" section
     std::optional<Fuel> fuel;               // "fuel" section (C11)
     std::optional<StoreIn> storeIn;         // "crafting" section (C14)
     std::optional<SaveRepair> repair;       // "repair" section (P4)
@@ -780,6 +782,8 @@ struct SaveData {
     BreedingStats breeding;            // section "breeding": the counters (N4)
     FireSaved fire;                    // section "fire": fires, burnt ground, the home area (E4)
     GasSaved gas;                      // section "gas": smoke and tox gas by cell (docs/design/gas.md)
+    OilSaved oil;                      // section "oil": tar patches, drums about to burst (docs/design/oil.md)
+    bool oilSaved = false;
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -5126,6 +5130,47 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("tox", r.gas.tox);
         });
     });
+    ar.section("oil", 1, [&] {
+        d.oilSaved = true;
+        ar.list("patches", d.oil.patches, [&](TarPatch& p) {
+            ar.value("x", p.x);
+            ar.value("y", p.y);
+            ar.value("radius", p.radius);
+            ar.value("seed", p.seed);
+        });
+        ar.list("leaks", d.oil.leaks, [&](OilLeak& l) {
+            saveCell(ar, l.cell);
+            ar.value("outlet", l.outlet);
+            ar.list("from", l.from, [&](CellPos& c) { saveCell(ar, c); });
+            ar.value("seconds", l.seconds);
+            ar.value("burning", l.burning);
+            ar.value("gas", l.gas);
+            ar.value("left", l.left);
+            ar.value("fluid", l.fluid);
+            ar.require(static_cast<int>(l.fluid) < kFluidCount && !l.from.empty(), "the save file has a bad broken pipe");
+        });
+        ar.list("blasts", d.oil.blasts, [&](OilBlast& b) {
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("level", b.level);
+            ar.value("radius", b.radius);
+            ar.value("damage", b.damage);
+            ar.value("breaks", b.breaks);
+            ar.value("steps", b.steps);
+            ar.require(std::isfinite(b.x) && std::isfinite(b.y) && std::isfinite(b.z) && b.radius > 0.0f && b.radius < 100.0f,
+                       "the save file has a bad blast");
+        });
+        saveParts(ar, "parts", e, &SaveEntity::oilPart, [&](OilPart& p) {
+            ar.value("held", p.held);
+            ar.value("plastic", p.plastic);
+            ar.value("open", p.open);
+            ar.value("valve", p.valve);
+            ar.value("autoShut", p.autoShut);
+            ar.value("tripped", p.tripped);
+            ar.require(std::isfinite(p.held) && p.held >= 0.0 && std::isfinite(p.plastic) && p.plastic >= 0.0, "the save file has a bad oil machine");
+        });
+    });
     ar.section("flood", 1, [&] {
         ar.value("lostM3", d.flood.lostM3);
         ar.value("floatsLost", d.flood.floatsLost);
@@ -5718,7 +5763,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
         });
     });
-    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("aircraft", 4, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -5779,6 +5824,10 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("inFire", a.input.fire);
                 ar.value("inBoost", a.input.boost);
                 ar.value("inStep", a.input.step);
+            }
+            if (ar.sectionVersion() >= 4) {  // chemfuel in the tank (oil.md)
+                ar.value("fuel", a.fuel);
+                ar.require(std::isfinite(a.fuel) && a.fuel <= 1.0e6f, "the save file has a bad vehicle tank");
             }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");
@@ -6486,6 +6535,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
         }
         out.bills = std::move(saved);
     }
+    if (const OilPart* works = reg.try_get<OilPart>(e)) {
+        out.oilPart = *works;
+    }
     if (const Fuel* fuel = reg.try_get<Fuel>(e)) {
         out.fuel = *fuel;
     }
@@ -7157,6 +7209,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             }
             reg.emplace<FittedParts>(entity, std::move(fitted));
         }
+    }
+    if (e.oilPart) {
+        reg.emplace<OilPart>(entity, *e.oilPart);
     }
     if (e.fuel) {
         reg.emplace<Fuel>(entity, *e.fuel);
@@ -7880,6 +7935,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.fire = sim.fire_->saved();
     d.gas = sim.gas_->saved();
     d.flood = sim.flood_->saved();
+    d.oil = sim.oil_->saved();
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
@@ -8813,6 +8869,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.flood_->restore(d.flood, error)) {
         return false;
+    }
+    if (!sim.oil_->restore(d.oil, error)) {
+        return false;
+    }
+    if (!d.oilSaved) {
+        sim.placeOilField();  // a game from before there was oil: its tile's field comes up where there is room
     }
     sim.refreshTerrainDress();  // catch up with restored mining and earthworks
     if (sim.procgen_) {

@@ -3286,6 +3286,25 @@ void CombatSystem::step(Rng& rng) {
                 continue;
             }
         }
+        // A drum of fuel in the way (Oil.h): the shot ends in it.
+        if (barrelTest_) {
+            float drumT = 1.0f;
+            Entity drum = kNoEntity;
+            if (barrelTest_(p.x, p.y, p.z, nx, ny, nz, drumT, drum) &&
+                (hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone || drumT < hit.t)) {
+                TraceHit at;
+                at.kind = ProjectileHitKind::Gone;
+                at.t = drumT;
+                at.x = p.x + (nx - p.x) * drumT;
+                at.y = p.y + (ny - p.y) * drumT;
+                at.z = p.z + (nz - p.z) * drumT;
+                const float amount = flying.damage * p.damageScale * p.damageFactor;
+                impact(shot, p, at);
+                reg.destroy(shot);
+                barrelHit_(drum, amount);
+                continue;
+            }
+        }
         // An energy dome in the way (MechWarfare.h): the shot stops on it (a rocket bursts there).
         if (shieldTest_) {
             const float maxT = hit.kind == ProjectileHitKind::None || hit.kind == ProjectileHitKind::Gone ? 1.0f : hit.t;

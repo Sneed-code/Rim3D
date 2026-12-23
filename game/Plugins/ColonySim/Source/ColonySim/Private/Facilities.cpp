@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
 #include "ColonySim/Burials.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Clock.h"
@@ -68,7 +69,7 @@ constexpr FacilityKindName kFacKinds[] = {
     {"GeneAssembler", FacilityKind::GeneAssembler}, {"AirPump", FacilityKind::AirPump},
     {"SiteScanner", FacilityKind::SiteScanner}, {"Beacon", FacilityKind::Beacon},
     {"Vat", FacilityKind::Vat},                 {"Platform", FacilityKind::Platform},
-    {"Passive", FacilityKind::Passive},
+    {"Passive", FacilityKind::Passive},         {"Oil", FacilityKind::Oil},
 };
 
 float facRectGap(const CellRect& a, const CellRect& b) {
@@ -818,6 +819,9 @@ bool Facilities::command(Entity building, const std::string& action, Entity pawn
     if (!at->blocked.empty()) {
         error = at->blocked;
         return false;
+    }
+    if (kind == FacilityKind::Oil) {
+        return links_.oil->command(building, action, error);
     }
     Facility& f = reg.get<Facility>(building);
     if (facStartsWith(action, "mode:")) {
@@ -2027,6 +2031,13 @@ std::vector<std::string> Facilities::lines(Entity building) const {
     if (!spec.effect.empty()) {
         out.push_back(spec.effect);
     }
+    if (kind == FacilityKind::Oil) {
+        if (links_.oil != nullptr) {
+            const std::vector<std::string> more = links_.oil->lines(building);
+            out.insert(out.end(), more.begin(), more.end());
+        }
+        return out;
+    }
     const bool on = runs(building);
     const auto left = [&](double total) { return facDuration(total - f.progress); };
     if (kind == FacilityKind::Vat) {
@@ -2169,6 +2180,9 @@ std::vector<FacilityAction> Facilities::actions(Entity building) const {
     }
     if (kind == FacilityKind::None) {
         return out;
+    }
+    if (kind == FacilityKind::Oil) {
+        return links_.oil != nullptr ? links_.oil->actions(building) : out;
     }
     const Facility& f = reg.get<Facility>(building);
     const Def& def = defs_.get(reg.get<Thing>(building).def);

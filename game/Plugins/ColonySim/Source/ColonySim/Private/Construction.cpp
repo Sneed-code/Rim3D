@@ -5,6 +5,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -977,6 +978,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     }
     if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
         return why;
+    }
+    if (oil_ != nullptr && !upperFloor) {
+        if (const std::string why = oil_->whyNotBuild(def, rect, rot); !why.empty()) {
+            return why;
+        }
     }
     if (!upperFloor) {
         if (const std::string why = whyNotWorkSpot(def, rect, rot); !why.empty()) {
@@ -1998,7 +2004,8 @@ bool Construction::canReplace(DefId def, DefId old) const {
     // A door, cooler or vent over a wall (RimWorld's canPlaceOverWall / isPlaceOverableWall), and ours: a gate over a
     // stretch of fence (sneed 2026-12-04, the wall-click build bar; docs/design/construction.md "Building into a wall").
     return (d.flag("building.canPlaceOverWall") && o.flag("building.isPlaceOverableWall")) ||
-           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate"));
+           (d.flag("building.gate") && o.flag("building.fence") && !o.flag("building.gate")) ||
+           (!d.text("building.replaces").empty() && d.text("building.replaces") == o.defName());  // a valve in a pipe (Oil.h)
 }
 
 Rot4 Construction::doorFacing(DefId def, CellPos cell, Rot4 rot) const {

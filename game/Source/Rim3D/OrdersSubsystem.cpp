@@ -1651,7 +1651,19 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 	}
 	// A line, a room's outline or a filled rectangle from where the drag started (BuildPlanner::dragCells, the sim's own shapes).
 	const colony::CellPos From = bDragging ? DragStart : Hover;
-	for (colony::CellPos Cell : colony::BuildPlanner::dragCells(From, Hover, BuildShape, Foot.sizeX, Foot.sizeY))
+	std::vector<colony::CellPos> Cells = colony::BuildPlanner::dragCells(From, Hover, BuildShape, Foot.sizeX, Foot.sizeY);
+	const colony::Sim& PlanSim = *GetBridge()->GetSim();
+	if (PlanSim.defs().get(BuildDef).kind() == "Things" && PlanSim.oil().isPipe(BuildDef))
+	{
+		// Raised and buried pipes stand only here and there along the drag (BuildPlanner::pipeRun).
+		const std::vector<colony::PlannedSpot> Run = colony::BuildPlanner(PlanSim).pipeRun(PlanSim.defs().get(BuildDef).defName(), Cells);
+		Cells.clear();
+		for (const colony::PlannedSpot& Spot : Run)
+		{
+			Cells.push_back(Spot.cell);
+		}
+	}
+	for (colony::CellPos Cell : Cells)
 	{
 		if (Out.Num() >= OrdMaxBuildOrigins)
 		{
@@ -1778,8 +1790,27 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 			const std::string DefName = Bridge->GetSim()->defs().get(BuildDef).defName();
 			const std::string StuffName = BuildStuff.valid() ? Bridge->GetSim()->defs().get(BuildStuff).defName() : std::string();
 			int32 Skipped = 0;
+			// A pipe run brings its own valves, supports and ways to face (BuildPlanner::pipeRun).
+			std::vector<colony::PlannedSpot> PipeSpots;
+			if (Bridge->GetSim()->oil().isPipe(BuildDef) && !Origins.IsEmpty())
+			{
+				PipeSpots = colony::BuildPlanner(*Bridge->GetSim()).preview(DefName, StuffName, DragStart, Origins.Last(), BuildRot, BuildShape).spots;
+			}
+			for (const colony::PlannedSpot& Spot : PipeSpots)
+			{
+				if (!Spot.whyNot.empty())
+				{
+					++Skipped;
+					continue;
+				}
+				Submit(colony::PlaceBlueprintCommand{Spot.defName.empty() ? DefName : Spot.defName, StuffName, Spot.cell, Spot.turn < 0 ? BuildRot : static_cast<colony::Rot4>(Spot.turn)});
+			}
 			for (const colony::CellPos& Origin : Origins)
 			{
+				if (!PipeSpots.empty())
+				{
+					break;
+				}
 				if (!CanPlace(BuildDef, Origin, BuildRot))
 				{
 					++Skipped;
