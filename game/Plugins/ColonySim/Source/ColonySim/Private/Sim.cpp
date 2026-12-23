@@ -1318,6 +1318,7 @@ Entity Sim::makeJoiner(CellPos cell, uint64_t seed) {
     // Joiners can be of any race (GeneRules joinerLineageWeights); the player and the first colonists are human.
     giveLooks(pawn, seed, colonist.female, joinerLineage(seed));
     things_->registry().emplace<Colonist>(pawn, std::move(colonist));
+    dressJoiner(pawn, seed);
     giveNocturnalSchedule(pawn);
     return pawn;
 }

@@ -1,6 +1,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
@@ -19,6 +20,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -117,6 +119,18 @@ void natureRun(Sim& sim, int64_t seconds) {
     }
 }
 
+// Colonists with less than a shirt and trousers on, nudists left out.
+int natureNaked(const Sim& sim) {
+    const entt::registry& reg = sim.things().registry();
+    int naked = 0;
+    for (const auto [e, colonist] : reg.view<const Colonist>().each()) {
+        const bool nudist = std::any_of(colonist.traits.begin(), colonist.traits.end(), [](const TraitRecord& t) { return t.def == "Nudist"; });
+        const Gear* gear = reg.try_get<Gear>(e);
+        naked += !nudist && (gear == nullptr || gear->apparel.size() < 2) ? 1 : 0;
+    }
+    return naked;
+}
+
 }  // namespace
 
 TEST_CASE("Nature events: a wanderer walks in from the edge and joins") {
@@ -126,7 +140,9 @@ TEST_CASE("Nature events: a wanderer walks in from the edge and joins") {
     NATURE_REQUIRE(natureFire(*sim, "WandererJoin", &letter));
     CHECK(sim->raids().colonistCount() == before + 1);
     CHECK(letter.find("wanderer") != std::string::npos);
-    // Dressed like the rest, and given work by the job system (they walk about on their own).
+    // Dressed like the rest, and given work by the job system (they walk about on their own). Whoever joined came naked and
+    // froze in the first cold night (soak, 384 seed 12 day 3).
+    CHECK(natureNaked(*sim) == 0);
     natureRun(*sim, 600);
     CHECK(sim->raids().colonistCount() == before + 1);
 }
