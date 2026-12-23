@@ -290,6 +290,8 @@ public:
                     std::string& error);
     const Visit* find(uint32_t id) const;
     const TradeState& state() const { return state_; }
+    // These visits are off the books at once, no hard feelings (their pawns are the caller's).
+    void dropVisits(const std::vector<uint32_t>& ids);
     // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
     // them again when it is made. Empty: a settlement's people walk about at random.
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used

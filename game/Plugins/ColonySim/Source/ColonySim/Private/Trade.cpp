@@ -581,6 +581,9 @@ bool TradeSystem::nearestFree(float x, float y, CellPos from, int radius, CellPo
 bool TradeSystem::pickEntry(const CellPos& target, int edge, CellPos& entry) const {
     const int w = map_.width();
     const int h = map_.height();
+    if (const SpawnWish* wish = raids_.wish(); wish != nullptr && wish->hasCell) {
+        return nearestFree(tradeCentre(wish->cell.x), tradeCentre(wish->cell.y), target, 20, entry);
+    }
     const int firstSide = edge >= 0 ? edge : static_cast<int>(rng_.below(4));
     Regions& regions = map_.regions();
     for (int attempt = 0; attempt < (edge >= 0 ? 40 : 160); ++attempt) {
@@ -672,6 +675,10 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
         visit.trader = pawn;
     }
     return true;
+}
+
+void TradeSystem::dropVisits(const std::vector<uint32_t>& ids) {
+    std::erase_if(state_.visits, [&](const Visit& v) { return std::find(ids.begin(), ids.end(), v.id) != ids.end(); });
 }
 
 bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const std::string& traderKind, int edge, uint32_t& id,
@@ -777,7 +784,8 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
 
     // By shuttle or on foot (docs/design/landing.md). The draw is made only when shuttles can come at all.
     bool byShuttle = edge == kShuttleEdge;
-    if (edge == -1 && shuttles) {
+    const SpawnWish* wish = raids_.wish();
+    if (edge == -1 && shuttles && (wish == nullptr || (wish->way != "OnFoot" && !wish->hasCell))) {
         byShuttle = rng_.unit() < landing_->factionChance(faction, kind == VisitKind::Caravan ? "trade" : "visit", landing_->rules().visitShuttleChance);
     }
     if (!byShuttle && !pickEntry(spot, edge, visit.entry)) {
@@ -826,6 +834,12 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         order.passengers = std::move(passengers);
         order.nearX = mx;
         order.nearY = my;
+        if (wish != nullptr && wish->hasCell) {
+            order.nearX = tradeCentre(wish->cell.x);
+            order.nearY = tradeCentre(wish->cell.y);
+            order.useZone = false;
+            order.nearest = true;
+        }
         if (landing_->land(order, shuttle, why)) {
             const Shuttle* s = landing_->find(shuttle);
             const CellPos door = landing_->door(*s);

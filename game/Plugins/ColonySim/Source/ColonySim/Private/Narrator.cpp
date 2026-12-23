@@ -636,7 +636,38 @@ bool NarratorSystem::firstRaidWorker(IncidentFiring& f) {
     return true;
 }
 
+const SpawnWish* NarratorSystem::wish() const { return raids_.wish(); }
+
+float NarratorSystem::usualPoints(const std::string& name) const {
+    const Incident* inc = incident(name);
+    if (inc == nullptr || !inc->hasPoints) {
+        return 0.0f;
+    }
+    float p = threatPoints() * inc->pointsFactor;
+    if (inc->pointsMax > 0.0f) {
+        p = std::min(p, inc->pointsMax);
+    }
+    return std::clamp(p, minPoints_, maxPoints_);
+}
+
+// The way a raid was asked to come from the developer menu.
+static RaidStrategy narratorRaidWay(const std::string& way) {
+    static const std::pair<const char*, RaidStrategy> kWays[] = {
+        {"Sappers", RaidStrategy::Sappers},       {"DropPods", RaidStrategy::DropPods}, {"Thieves", RaidStrategy::Thieves},
+        {"Kidnappers", RaidStrategy::Kidnappers}, {"Siege", RaidStrategy::Siege},
+    };
+    for (const auto& [name, strategy] : kWays) {
+        if (way == name) {
+            return strategy;
+        }
+    }
+    return RaidStrategy::Assault;
+}
+
 bool NarratorSystem::raidWorker(IncidentFiring& f) {
+    const SpawnWish* asked = raids_.wish();
+    const bool wayAsked = asked != nullptr && !asked->way.empty();
+    const int edge = asked == nullptr ? -1 : asked->way == "Landers" ? kRaidByLander : asked->edge;
     // A faction that is the colony's enemy (always, or by goodwill at -75 or less) and has raiders to send.
     std::vector<const Def*> factions;
     for (const DefId id : defs_.idsOfKind("Factions")) {
@@ -645,17 +676,27 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
             factions.push_back(&def);
         }
     }
+    if (asked != nullptr && !asked->faction.empty()) {
+        // Asked for by name: whatever it thinks of the colony.
+        const Def* only = defs_.find("Factions", asked->faction);
+        factions.clear();
+        if (only == nullptr || only->count("pawnKinds") == 0) {
+            f.error = "that faction has no fighters to send";
+            return false;
+        }
+        factions.push_back(only);
+    }
     while (!factions.empty()) {
         const size_t pick = rng_.below(static_cast<uint32_t>(factions.size()));
         const Def& faction = *factions[pick];
         std::string error;
         // F12: the way it comes is drawn by weight (sappers when walls shut the colony in, pods, thieves, kidnappers).
-        RaidStrategy strategy = raids_.pickStrategy(f.points, faction.defName());
-        bool started = raids_.startRaid(faction.defName(), f.points, -1, strategy, -1.0f, error);
-        if (!started && strategy == RaidStrategy::Siege) {
+        RaidStrategy strategy = wayAsked ? narratorRaidWay(asked->way) : raids_.pickStrategy(f.points, faction.defName());
+        bool started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
+        if (!started && strategy == RaidStrategy::Siege && !wayAsked) {
             // No room for a camp: they come straight in instead.
             strategy = RaidStrategy::Assault;
-            started = raids_.startRaid(faction.defName(), f.points, -1, strategy, -1.0f, error);
+            started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
         }
         if (started) {
             const Squad& squad = raids_.state().squads.back();

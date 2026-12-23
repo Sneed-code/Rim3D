@@ -217,6 +217,9 @@ public:
     // The player's answers. False, with a reason, if the quest isn't an open offer or can't be carried out now.
     bool accept(uint32_t id, std::string& error);
     bool decline(uint32_t id, std::string& error);
+    // Dev tools: said yes to, with the raid it warns of coming at once; and gone from the list as if it had never been.
+    bool startNow(uint32_t id, std::string& error);
+    void dropQuest(uint32_t id);
     // An errand's choice, and giving one up (Errands.h).
     bool choose(uint32_t id, const std::string& option, std::string& error);
     bool abandon(uint32_t id, std::string& error);

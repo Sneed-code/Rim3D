@@ -18,6 +18,8 @@ fails when a section of the starship can't be built.
 
 Fourth round (12-23): the stadium and the garrison (`380k98` 4297acef3: live matches in the pit, live screens, real spectators; art step `mixamo-motions` before `district-art`; smoke phase `devtravel_arena`). The city district's file list was made again
 with them and with real lamps fitted to all its models, so only the new district pack below passes the check in `district-art`.
+Fifth round (12-23 evening): the district again (`dhl24z` 408d8a09c: the far city as real houses with lit windows, ground plants). Empire 75cbfc362 (the state just before it)
+compiled and linked in Unreal without errors; what came in since has not been compiled.
 
 - **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into
   `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
@@ -27,10 +29,10 @@ with them and with real lamps fitted to all its models, so only the new district
   import (towns, mech clusters, Concord shuttle, starship) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
 - **All of these packs lie ready in project files `mks6fz-pc3/`** (12-23), lamps already fitted: `a/` = new folders for `Rim3D_Codex` (towns, mech clusters,
   Concord shuttle, starship, lamp kit), `b/` = newer versions of three folders the PC has, `district/` = the city district with stadium and garrison
-  (`pack.py --unpack`); `A.sums` and `B.sums` check every file. The district pack replaces `dhl24z/city-district-pack-2`.
+  (`pack.py --unpack`); `A.sums` and `B.sums` check every file. **Use `mks6fz-pc3/district-2/`, not `district/`**: it is `dhl24z/city-district-pack-2` (far city's houses, ground plants) with the real lamps fitted, and the only one that passes the check.
 - **Not going in here:** body builds, harpies and the kin; they become a third pull request, `bodies`, with the one long body and garment rebuild.
 - **Newer packs than the PC holds (12-23), all four before the PR:** rename the PC's copy to `<name>_old1222` and put the new one in its place,
-  so nothing is overwritten. (1) `mks6fz-pc3/district` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
+  so nothing is overwritten. (1) `mks6fz-pc3/district-2` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
   to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.
 - **Art steps that are new or must run again:** `micro-surfaces`, `skin-rules`, `animal-wild-prep` (clip AttackGrab), `wet-look` (every material once).
 - `newgame` gets 600 s instead of 480: on 727 it ran out of time at its last step while the PC was busy, then passed in 408 s.

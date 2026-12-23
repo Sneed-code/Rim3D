@@ -258,70 +258,24 @@ def lum(n, col):
     return b.outputs[0]
 
 
-def plaster(name, i, far=False, glow=1.0):
+def plaster(name, i):
     n = Nodes(name)
     a, b, tint = FINISHES[i]
     p = n.pos()
-    ca, ra = n.scan(a, 2.6, p, rough=not far)
-    if far:
-        col = ca
-    else:
-        cb, _ = n.scan(b, 3.4, p, rough=False)
-        mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
-        col = n.mix(mask, ca, cb)
-        near_rim = X(n, n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .535, .56)) * (1.0 - X(n, mask))
-        crack = (1.0 - (X(n, n.noise(p, .32, 7, .56)) - .5).abs().step(.0, .0022)) * X(n, n.ramp(n.noise(p, .35, 3), .53, .6))
-        col = n.mix((near_rim * .3).s, col, (.75, .7, .6))
-        col = n.mix((crack * .8).s, col, (.05, .042, .035))
+    ca, ra = n.scan(a, 2.6, p)
+    cb, _ = n.scan(b, 3.4, p, rough=False)
+    mask = n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .56, .62)
+    col = n.mix(mask, ca, cb)
+    near_rim = X(n, n.ramp(n.math("ADD", n.noise(p, .42, 6, .68), n.math("MULTIPLY", lum(n, ca), .18)), .535, .56)) * (1.0 - X(n, mask))
+    crack = (1.0 - (X(n, n.noise(p, .32, 7, .56)) - .5).abs().step(.0, .0022)) * X(n, n.ramp(n.noise(p, .35, 3), .53, .6))
+    col = n.mix((near_rim * .3).s, col, (.75, .7, .6))
+    col = n.mix((crack * .8).s, col, (.05, .042, .035))
     col = n.mix(1.0, col, tuple(1.35 * t for t in tint), "MULTIPLY")  # sun-bleached: dusk leaves little of it
     col = n.hue(col, .02, .22)
     col = n.grime(col, 1.0 + .15 * (i % 3))
-    if not far:
-        relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8, .02)
-        col, _ = n.weathered(col)
-        n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
-        return
-    # Distant shells: a window grid drawn by rule, some rooms lit.
-    g = n.new("ShaderNodeNewGeometry")
-    tc = n.new("ShaderNodeTexCoord")
-    sn = n.new("ShaderNodeSeparateXYZ")
-    n.link(tc.outputs["Normal"], sn.inputs[0])
-    sp = n.new("ShaderNodeSeparateXYZ")
-    n.link(p, sp.inputs[0])
-    side = n.math("GREATER_THAN", n.math("ABSOLUTE", sn.outputs[0]), .5)
-    wall = n.math("LESS_THAN", n.math("ABSOLUTE", sn.outputs[2]), .5)
-    u = n.math("ADD", n.math("MULTIPLY", sp.outputs[1], side), n.math("MULTIPLY", sp.outputs[0], n.math("SUBTRACT", 1.0, side)))
-    cu, cz = n.math("DIVIDE", u, 2.9), n.math("DIVIDE", n.math("SUBTRACT", sp.outputs[2], .6), 3.0)
-    fu, fz = n.math("FRACT", cu), n.math("FRACT", cz)
-    # Each window: soft corners, a surround that catches light, its reveal in shadow, sash bars; metres inside one bay.
-    dx, dz = X(n, fu) * 2.9 - 1.42, X(n, fz) * 3.0 - 1.59
-    soft = lambda a, b, r: (((dx.abs() - (a - r)).max(0.0).pow(2.0) + (dz.abs() - (b - r)).max(0.0).pow(2.0)).pow(.5) - r)
-    hole = soft(.84, .75, .1)
-    win = ((hole < 0.0) * wall).s
-    lip = ((hole > 0.0) * (hole < .13) * wall).s
-    bars = ((hole > -.06) + (dx.abs() < .035) + ((dz - .3).abs() < .03) * (dx.abs() < .84) + ((dx.abs() - .44).abs() < .02)).sat()
-    shade_ = 1.0 - (dz.step(.45, .75) * .75).max(dx.step(.62, .84) * .45)       # the reveal throws a shadow from above and one side
-    slab = n.math("MULTIPLY", n.math("LESS_THAN", fz, .09), wall)
-    wn = n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
-    cv = n.new("ShaderNodeCombineXYZ")
-    n.link(n.math("FLOOR", cu), cv.inputs[0])
-    n.link(n.math("FLOOR", cz), cv.inputs[1])
-    n.link(n.math("MULTIPLY", n.attr("seed"), 97.0), cv.inputs[2])
-    n.link(cv.outputs[0], wn.inputs["Vector"])
-    on = n.math("MULTIPLY", n.math("LESS_THAN", wn.outputs["Value"], n.math("ADD", .03, n.math("MULTIPLY", n.attr("lit"), .28))), win)
-    col = n.mix(.82, n.mix(1.0, col, (2.8, 2.9, 3.0), "MULTIPLY"), n.mix(1.0, n.math("MULTIPLY", lum(n, col), 3.2), (1.0, .98, .9), "MULTIPLY"))  # the damp air between brightens what is far
-    col = n.mix(slab, col, (.2, .18, .16))
-    col = n.mix(n.math("MULTIPLY", lip, .45), col, (.62, .6, .55))
-    col = n.mix(win, col, n.mix(bars.s, (.02, .02, .022), (.05, .042, .036)))
-    warm = n.mix(n.math("FRACT", n.math("MULTIPLY", wn.outputs["Value"], 31.7)), (1, .36, .1), (1, .68, .38))
-    # What is seen of the room: a pool of light round its lamp, a curtain to one side, a darker foot.
-    r1, r2 = (X(n, wn.outputs["Value"]) * 53.1).fract(), (X(n, wn.outputs["Value"]) * 87.7).fract()
-    lx, lz = (r1 - .5) * 1.1, .38
-    pool = X(n, n.math("DIVIDE", .5, (.2 + (dx - lx) * (dx - lx) * 1.6 + (dz - lz) * (dz - lz)).s))
-    drawn = ((dx * ((r2 > .5) * 2.0 - 1.0)) > (r2 * 3.1).fract() * 1.3 - .5) * (.45 + .15 * (dx * 38.0).sin()) + 0.0
-    room = pool.min(1.9) * (1.0 - drawn * .7) * (.55 + .45 * dz.step(-.75, .1)) * (1.0 - bars * .94) * shade_
-    n.bsdf(col, n.math("SUBTRACT", .85, n.math("MULTIPLY", win, .7)), emit=warm, strength=(X(n, on) * room * 1.5 * glow).s)
-    n.mat.cycles.emission_sampling = "NONE"
+    relief = n.bump((X(n, mask) * -1.0 - crack * .7).s, .8, .02)
+    col, _ = n.weathered(col)
+    n.bsdf(col, n.math("MULTIPLY", ra, .85), normal=n.bump(lum(n, col), .55, .03, relief), spec=.35)
 
 
 def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, palette=None, strength=.5, base=False, spec=.4):
@@ -341,11 +295,19 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, live=False):
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False):
     """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal.
+    sheet: the far city's walls (wall_sheet.py). The instance's style, 0 to 7, picks one of eight rows, and blue in the ORM is window
+    glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode.
     live: the game can put a live picture on it (M_DistrictScreen)."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
+    if sheet:
+        at, down = n.new("ShaderNodeCombineXYZ"), n.new("ShaderNodeVectorMath", operation="SUBTRACT")
+        n.link((X(n, n.attr("style")) / 8.0).s, at.inputs[1])
+        n.link(uv.outputs[0], down.inputs[0])
+        n.link(at.outputs[0], down.inputs[1])
+        uv = down
 
     def picture(f, plain):
         i = n.new("ShaderNodeTexImage")
@@ -361,6 +323,21 @@ def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec
     bump = n.new("ShaderNodeNormalMap")
     n.link(picture(nor, True), bump.inputs["Color"])
     col = n.mix(1.0, picture(diff, False), n.new("ShaderNodeVertexColor", layer_name="Col").outputs[0], "MULTIPLY")
+    if sheet:
+        col = n.hue(col, .02, .3)
+        part, up = n.new("ShaderNodeSeparateXYZ"), n.new("ShaderNodeSeparateXYZ")
+        n.link(uv.outputs[0], part.inputs[0])
+        n.link(n.pos(), up.inputs[0])
+        cell, room = n.new("ShaderNodeCombineXYZ"), n.new("ShaderNodeTexWhiteNoise", noise_dimensions="3D")
+        n.link((X(n, part.outputs[0]) * 25.6).floor().s, cell.inputs[0])
+        n.link(((X(n, up.outputs[2]) - .6) / 3.0).floor().s, cell.inputs[1])
+        n.link((X(n, n.attr("seed")) * 97.0).floor().s, cell.inputs[2])
+        n.link(cell.outputs[0], room.inputs["Vector"])
+        on = (X(n, room.outputs["Value"]) < .2) * X(n, s.outputs[2])
+        warm = n.mix((X(n, room.outputs["Value"]) * 31.7).fract().s, (1, .5, .2), (1, .74, .46))
+        n.bsdf(col, s.outputs[1], 0.0, bump.outputs[0], spec, emit=warm, strength=(on * (.25 + X(n, lum(n, col)) * 9.0) * power).s)
+        n.mat.cycles.emission_sampling = "NONE"
+        return
     n.bsdf(n.mix(1.0, col, s.outputs[0], "MULTIPLY"), s.outputs[1], s.outputs[2], bump.outputs[0], spec,
            **({"emit": picture(emissive, False), "strength": power} if emissive else {}))
 
@@ -1039,7 +1016,7 @@ def plant(name, folder):
     path = os.path.join(folder, tex + "_diff.png")
     if not os.path.exists(path):
         tex, _, look = tex.rpartition("_")
-        tint = {"dead": (1.35, .92, .55), "dying": (2.0, 1.4, .5), "young": (1.3, 1.6, .7)}.get(look, tint)
+        tint = {"dead": (1.35, .92, .55), "dying": (2.0, 1.4, .5), "young": (1.3, 1.6, .7), "orange": (1.5, .62, .3)}.get(look, tint)
         path = os.path.join(folder, tex + "_diff.png")
     n = Nodes("PL_" + name)
     uv = n.new("ShaderNodeUVMap")
@@ -1172,7 +1149,6 @@ def build_all(night=1.0, wet=.6):
     e = .15 + .85 * night
     for i in range(len(FINISHES)):
         plaster("FINISH@%d" % i, i)
-        plaster("FAR@%d" % i, i, far=True, glow=e)
     scan_mat("CONC", "concrete_wall_008", 2.2, (.95, .9, .82), grime=1.1, base=True)
     scan_mat("RUST", "rusty_metal_04", .9, (.62, .55, .5), rough=.8, metal=.25, grime=0)
     scan_mat("PIPE", "rusty_painted_metal", 1.1, (.75, .68, .6), rough=.75, metal=.3, grime=.5)
@@ -1183,6 +1159,8 @@ def build_all(night=1.0, wet=.6):
     scan_mat("SHUTTERWOOD", "distressed_painted_planks", 1.6, (.45, .6, .55), grime=.6)
     scan_mat("PAINTWOOD", "distressed_painted_planks", 1.4, (.5, .56, .45), grime=.5)
     scan_mat("WOOD", "worn_planks", 1.5, (.6, .44, .32), rough=.75, grime=.3)
+    scan_mat("MOSS", "moss_wood", .9, (.5, .55, .5), rough=1.0, grime=0, strength=1.0)
+    scan_mat("EARTH", "dirty_concrete", 1.6, (.2, .155, .11), rough=1.0, grime=.3, strength=1.0)
     scan_mat("PLANKS", "worn_planks", 1.9, (.55, .42, .33), grime=.7, base=True)
     scan_mat("WOODPOLE", "wood_textured_concrete", .8, (.34, .22, .14), grime=.4)
     scan_mat("TILEFLOOR", "square_tiled_wall", 1.6, (.7, .62, .5), rough=.6, grime=.5)
@@ -1322,7 +1300,8 @@ def build_all(night=1.0, wet=.6):
     glow("VN_NEONBLUE", (.16, .62, 1.0), 6 * e)
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
-    picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, True)
+    picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
+    picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
     clear_glass("VN_LENS")

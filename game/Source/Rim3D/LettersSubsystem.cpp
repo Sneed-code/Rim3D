@@ -28,6 +28,7 @@
 #include "ColonySim/Trade.h"
 
 #include <string>
+#include <utility>
 
 namespace
 {
@@ -604,6 +605,13 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::Accent(), "Make one happen now");
 		ImGui::TextColored(ColonyHud::TextFaint(), "Threats come at the colony's threat points. Some need things (power, a roof, a hostile faction).");
+		if (ImGui::Button("Choose who, how big and where, or clear them##devevents"))
+		{
+			if (UColonyHudSubsystem* Hud = GetWorld() ? GetWorld()->GetSubsystem<UColonyHudSubsystem>() : nullptr)
+			{
+				Hud->OpenDevEvents();
+			}
+		}
 		int32 Column = 0;
 		for (const colony::DefId Id : Defs.idsOfKind("Incidents"))
 		{
@@ -618,26 +626,36 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			const FString Label = LettersCapital(Def.label()) + TEXT("##fire") + FString(UTF8_TO_TCHAR(Def.defName().c_str()));
 			if (ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(170.0f * Scale, 0.0f)))
 			{
-				Bridge.Submit(colony::FireIncidentCommand{Def.defName(), 0.0f});
+				colony::DevEventCommand Command;  // the same as the developer menu's, so it can be cleared there
+				Command.key = "incident:" + Def.defName();
+				Bridge.Submit(std::move(Command));
 			}
 			ImGui::PopStyleColor();
 			++Column;
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::Accent(), "By Concord shuttle");
+		const auto SendConcord = [&Bridge](const char* Key, const char* Way)
+		{
+			colony::DevEventCommand Command;
+			Command.key = Key;
+			Command.wish.faction = "Concord";
+			Command.wish.way = Way;
+			Bridge.Submit(std::move(Command));
+		};
 		if (ImGui::Button("Troops land##landers", ImVec2(170.0f * Scale, 0.0f)))
 		{
-			Bridge.Submit(colony::StartRaidCommand{"Concord", 0.0f, colony::kRaidByLander});
+			SendConcord("incident:RaidEnemy", "Landers");
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("An envoy visits##landers", ImVec2(170.0f * Scale, 0.0f)))
 		{
-			Bridge.Submit(colony::StartVisitCommand{"Concord", "Visitors", "", colony::kShuttleEdge});
+			SendConcord("incident:VisitorGroup", "Shuttle");
 		}
 		ImGui::SameLine();
 		if (ImGui::Button("Traders land##landers", ImVec2(170.0f * Scale, 0.0f)))
 		{
-			Bridge.Submit(colony::StartVisitCommand{"Concord", "Caravan", "", colony::kShuttleEdge});
+			SendConcord("incident:TraderCaravanArrival", "Shuttle");
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));

@@ -69,6 +69,25 @@ bool AnimalSystem::hostile(Entity animal) const {
     return reg.valid(animal) && reg.all_of<Animal>(animal) && reg.get<Animal>(animal).temper != AnimalTemper::Calm;
 }
 
+bool AnimalSystem::calm(Entity animal) {
+    entt::registry& reg = things_.registry();
+    Animal* a = reg.valid(animal) ? reg.try_get<Animal>(animal) : nullptr;
+    if (a == nullptr || a->temper == AnimalTemper::Calm) {
+        return false;
+    }
+    a->temper = AnimalTemper::Calm;
+    a->enemy = kNoEntity;
+    a->temperUntil = 0;
+    if (a->mode == AnimalMode::Chase || a->mode == AnimalMode::Fight || a->mode == AnimalMode::Roar) {
+        if (Mover* mover = reg.try_get<Mover>(animal)) {
+            fightStop(*mover);
+        }
+        a->mode = AnimalMode::Idle;
+        a->nextThink = time_.seconds;
+    }
+    return true;
+}
+
 bool AnimalSystem::enrage(Entity animal, AnimalTemper temper, Entity target) {
     entt::registry& reg = things_.registry();
     const Kind* kind = kindOf(animal);

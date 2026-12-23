@@ -820,6 +820,8 @@ struct SaveData {
     RidingSaved riding;                // section "riding" (docs/design/riding.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     DevOptions dev;                    // in the same section
+    DevEventState devEvents;           // section "devEvents": what the developer menu made (docs/design/dev-events.md)
+    std::vector<std::pair<Entity, uint32_t>> devSpawned;
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1678,7 +1680,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 }
 
 template <typename Type>
-inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
+inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
@@ -1700,7 +1702,19 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
 // The trade commands, apart from saveCommand's long chain (MSVC stops at 128 nested else-ifs).
 template <typename Ar, typename Type>
 void saveTradeCommand(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, StartVisitCommand>) {
+    if constexpr (std::is_same_v<Type, DevEventCommand>) {
+        ar.value("action", c.action);
+        ar.text("key", c.key);
+        ar.value("points", c.points);
+        ar.text("faction", c.wish.faction);
+        ar.text("way", c.wish.way);
+        ar.value("edge", c.wish.edge);
+        ar.value("here", c.wish.hasCell);
+        ar.group("cell", [&] { saveCell(ar, c.wish.cell); });
+        ar.value("start", c.start);
+        ar.value("record", c.record);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(DevEventAction::ClearEnemies), "the save file has a bad event command");
+    } else if constexpr (std::is_same_v<Type, StartVisitCommand>) {
         auto* visit = &c;
         ar.text("faction", visit->faction);
         ar.text("kind", visit->kind);
@@ -5529,6 +5543,38 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("devEvents", 1, [&] {  // what the developer menu made (docs/design/dev-events.md)
+        const auto cells = [&](const char* name, std::vector<CellPos>& list) {
+            ar.list(name, list, [&](CellPos& c) { saveCell(ar, c); });
+        };
+        const auto numbers = [&](const char* name, std::vector<uint32_t>& list) {
+            ar.list(name, list, [&](uint32_t& n) { ar.value(nullptr, n); });
+        };
+        ar.value("next", d.devEvents.next);
+        ar.list("records", d.devEvents.records, [&](DevEventRecord& r) {
+            ar.value("id", r.id);
+            ar.text("key", r.key);
+            ar.text("label", r.label);
+            ar.value("at", r.at);
+            numbers("squads", r.squads);
+            numbers("visits", r.visits);
+            numbers("quests", r.quests);
+            numbers("clusters", r.clusters);
+            numbers("falls", r.falls);
+            ar.list("disasters", r.disasters, [&](int& n) { ar.value(nullptr, n); });
+            ar.list("weather", r.weather, [&](std::string& name) { ar.text(nullptr, name); });
+            ar.list("mad", r.mad, [&](Entity& who) { ar.value(nullptr, who); });
+            ar.list("ill", r.ill, [&](Entity& who) { ar.value(nullptr, who); });
+            ar.text("disease", r.disease);
+            cells("blighted", r.blighted);
+            cells("plants", r.plants);
+            ar.text("plant", r.plant);
+        });
+        ar.list("spawned", d.devSpawned, [&](std::pair<Entity, uint32_t>& s) {
+            ar.value("thing", s.first);
+            ar.value("event", s.second);
+        });
+    });
     ar.section("roads", 1, [&] {  // built roads and their damage (docs/design/roads.md)
         const auto point = [&](RoadVec& p) {
             ar.value("x", p.x);
@@ -8081,6 +8127,11 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
+    d.devEvents = sim.devEvents_;
+    for (const auto [e, spawned] : sim.things_->registry().view<const DevSpawned>().each()) {
+        d.devSpawned.emplace_back(e, spawned.event);
+    }
+    std::sort(d.devSpawned.begin(), d.devSpawned.end());
     d.dev = sim.dev_;
     d.roads = sim.roads_->save();
     {
@@ -8756,6 +8807,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.godMode_ = d.godMode;
+    sim.devEvents_ = d.devEvents;
+    for (const auto& [e, event] : d.devSpawned) {
+        if (sim.things_->registry().valid(e)) {
+            sim.things_->registry().emplace_or_replace<DevSpawned>(e, DevSpawned{event});
+        }
+    }
     sim.dev_ = d.dev;
     sim.shareDevOptions();
     {

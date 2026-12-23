@@ -4,6 +4,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/SpawnWish.h"
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
@@ -319,6 +320,16 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
+    // What the developer menu asked of the event being made right now, or null (SpawnWish.h). The caller keeps it alive.
+    void setWish(const SpawnWish* wish) { wish_ = wish; }
+    const SpawnWish* wish() const { return wish_; }
+    // The squads are off the map's books at once, with whatever raid was still to come for them (their pawns are the caller's).
+    void dropSquads(const std::vector<uint32_t>& ids);
+    void dropPending() { state_.pending.clear(); }
+    // It lets go of what it stole or whom it carries off, where it stands.
+    void dropLoot(Entity pawn);
+    // It is gone from the game with all it wears and carries.
+    void removeForGood(Entity pawn);
     // What a siege needs to build its camp, man its mortars and load them (null: sieges can't start).
     void setSiegeParts(Construction* construction, ArtillerySystem* artillery, FuelSystem* fuel) {
         construction_ = construction;
@@ -453,7 +464,6 @@ public:
     // A pawn walks off the map for good (its gear goes with it): a PawnLeftMap event, then it is destroyed.
     void leaveMap(Entity pawn);
     // Takes a pawn off the map with all it has, without a word.
-    void removeForGood(Entity pawn);
     // Call before a thing is destroyed: it leaves its squad.
     void forget(Entity thing);
     // A Faction id for a Factions def: the same def always gets the same id.
@@ -528,7 +538,6 @@ private:
     void startAssault(Squad& squad, const char* why);
     void siegeEvent(const Squad& squad, std::string message);
     CellRect buildRect(const SiegeBuild& build) const;
-    void dropLoot(Entity pawn);
     void flee(Entity pawn, Squad& squad);
     bool findBreach(const Squad& squad, CellPos from, CellPos& wall, CellPos& approach) const;
     bool blockedFromColony(CellPos from, CellPos target) const;
@@ -574,6 +583,7 @@ private:
     std::function<float(const char*, float)> threatTuning_;
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
+    const SpawnWish* wish_ = nullptr;  // only while a developer event is being made
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;
