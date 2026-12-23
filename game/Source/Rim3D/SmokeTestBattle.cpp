@@ -5,13 +5,22 @@
 // fighting, gear or bodies shows here too. A new seed every time: End starts a new battle. F10 back to the title.
 #include "SmokeTest.h"
 
+#include "Dom/JsonObject.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
+#include "Misc/DateTime.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+#include "Serialization/JsonWriter.h"
 
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
@@ -368,4 +377,164 @@ void USmokeTestSubsystem::BuildBattlePhases()
 		GEngine->AddOnScreenDebugMessage(BattleSceneMessageKey, 1.5f, FColor(235, 225, 200), Line);
 	};
 	Phases.Add(MoveTemp(Play));
+}
+
+namespace
+{
+	/** The commit and branch of the copy this game runs from (its .git beside game/): "main" only for a checkout of main
+	 *  (the game folder); the PC test line's copies are on their own "warm" branch with the PR merged in. */
+	void BattleFpsGitHead(FString& OutSha, FString& OutBranch)
+	{
+		const FString Git = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT(".."), TEXT(".git")));
+		FString Head;
+		if (!FFileHelper::LoadFileToString(Head, *FPaths::Combine(Git, TEXT("HEAD"))))
+		{
+			return;
+		}
+		Head.TrimStartAndEndInline();
+		if (!Head.StartsWith(TEXT("ref: ")))
+		{
+			OutSha = Head;
+			return;
+		}
+		const FString Ref = Head.RightChop(5);
+		OutBranch = Ref.StartsWith(TEXT("refs/heads/")) ? Ref.RightChop(11) : Ref;
+		if (FFileHelper::LoadFileToString(OutSha, *FPaths::Combine(Git, Ref)))
+		{
+			OutSha.TrimStartAndEndInline();
+			return;
+		}
+		TArray<FString> Packed;
+		if (FFileHelper::LoadFileToStringArray(Packed, *FPaths::Combine(Git, TEXT("packed-refs"))))
+		{
+			for (const FString& Line : Packed)
+			{
+				if (Line.EndsWith(TEXT(" ") + Ref))
+				{
+					OutSha = Line.Left(40);
+					return;
+				}
+			}
+		}
+	}
+
+	/** Other heavy work on the PC right now (compiles, shader workers, Blender, a second Unreal, copies): a run beside
+	 *  any of them is recorded but never compared. */
+	TArray<FString> BattleFpsOtherWork()
+	{
+		TArray<FString> Found;
+#if PLATFORM_WINDOWS
+		static const TCHAR* const Heavy[] = {TEXT("cl.exe"), TEXT("link.exe"), TEXT("UnrealBuildTool.exe"), TEXT("ShaderCompileWorker.exe"),
+			TEXT("blender.exe"), TEXT("robocopy.exe"), TEXT("UnrealEditor-Cmd.exe"), TEXT("codex.exe"), TEXT("agy.exe")};
+		int32 Editors = 0;
+		FPlatformProcess::FProcEnumerator Procs;
+		while (Procs.MoveNext())
+		{
+			const FString Name = Procs.GetCurrent().GetName();
+			Editors += Name.Equals(TEXT("UnrealEditor.exe"), ESearchCase::IgnoreCase) ? 1 : 0;
+			for (const TCHAR* H : Heavy)
+			{
+				if (Name.Equals(H, ESearchCase::IgnoreCase))
+				{
+					Found.AddUnique(Name);
+				}
+			}
+		}
+		if (Editors > 1)
+		{
+			Found.Add(FString::Printf(TEXT("%d Unreal games or editors"), Editors));
+		}
+#else
+		Found.Add(TEXT("not checked on this platform"));
+#endif
+		return Found;
+	}
+}
+
+void USmokeTestSubsystem::BattleFpsCompare(double AvgFps)
+{
+	if (!SmokeSwitch(TEXT("battleFpsCompare")))
+	{
+		return;
+	}
+	float SmokeCap = 0.0f;
+	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), SmokeCap);
+	if (SmokeCap >= 3600.0f)
+	{
+		return;  // the Debug page's battle to watch, not a test
+	}
+	float Minutes = 1.0f;
+	FParse::Value(FCommandLine::Get(), TEXT("BattleMinutes="), Minutes);
+	FString Sha, Branch;
+	BattleFpsGitHead(Sha, Branch);
+	const TArray<FString> Other = BattleFpsOtherWork();
+	const bool bClean = Other.IsEmpty();
+	const bool bMain = Branch == TEXT("main");
+	const FString Path = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("Rim3D"), TEXT("SmokeFps"), TEXT("battle.jsonl"));
+
+	// The newest clean run of main with the same length, before this one is added.
+	double MainFps = 0.0;
+	FString MainSha, MainWhen;
+	TArray<FString> Lines;
+	FFileHelper::LoadFileToStringArray(Lines, *Path);
+	for (const FString& Line : Lines)
+	{
+		TSharedPtr<FJsonObject> Row;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Line);
+		if (!FJsonSerializer::Deserialize(Reader, Row) || !Row.IsValid())
+		{
+			continue;
+		}
+		bool bRowMain = false, bRowClean = false;
+		double RowFps = 0.0, RowMinutes = 0.0;
+		if (Row->TryGetBoolField(TEXT("main"), bRowMain) && bRowMain && Row->TryGetBoolField(TEXT("clean"), bRowClean) && bRowClean
+			&& Row->TryGetNumberField(TEXT("avgFps"), RowFps) && Row->TryGetNumberField(TEXT("minutes"), RowMinutes)
+			&& FMath::IsNearlyEqual(RowMinutes, static_cast<double>(Minutes), 0.01) && RowFps > 0.0)
+		{
+			MainFps = RowFps;
+			Row->TryGetStringField(TEXT("sha"), MainSha);
+			Row->TryGetStringField(TEXT("time"), MainWhen);
+		}
+	}
+
+	TSharedRef<FJsonObject> Row = MakeShared<FJsonObject>();
+	Row->SetStringField(TEXT("time"), FDateTime::UtcNow().ToIso8601());
+	Row->SetStringField(TEXT("sha"), Sha);
+	Row->SetStringField(TEXT("branch"), Branch);
+	Row->SetBoolField(TEXT("main"), bMain);
+	Row->SetBoolField(TEXT("clean"), bClean);
+	Row->SetStringField(TEXT("otherWork"), FString::Join(Other, TEXT(", ")));
+	Row->SetNumberField(TEXT("minutes"), Minutes);
+	Row->SetNumberField(TEXT("avgFps"), AvgFps);
+	FString Out;
+	const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer = TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+	FJsonSerializer::Serialize(Row, Writer);
+	IFileManager::Get().MakeDirectory(*FPaths::GetPath(Path), true);
+	FFileHelper::SaveStringToFile(Out + TEXT("\n"), *Path, FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM, &IFileManager::Get(), FILEWRITE_Append);
+
+	FString Verdict;
+	if (bMain)
+	{
+		Verdict = bClean ? TEXT("recorded as main's baseline") : TEXT("main, but other work was running: not a baseline");
+	}
+	else if (!bClean)
+	{
+		Verdict = FString::Printf(TEXT("not compared, other work was running (%s)"), *FString::Join(Other, TEXT(", ")));
+	}
+	else if (MainFps <= 0.0)
+	{
+		Verdict = TEXT("not compared, no clean main run recorded yet on this PC");
+	}
+	else
+	{
+		const double Drop = (MainFps - AvgFps) / MainFps * 100.0;
+		Verdict = FString::Printf(TEXT("main %.1f fps (%s, %s): %+.0f%%"), MainFps, *MainSha.Left(8), *MainWhen, -Drop);
+		if (Drop > 10.0)
+		{
+			Verdict = TEXT("FPS WARNING (report only, not a fail): ") + Verdict;
+			UE_LOG(LogTemp, Warning, TEXT("Battle smoke %s"), *Verdict);
+		}
+	}
+	Notes.Add(FString::Printf(TEXT("battle fps compare: %.1f fps on %s %s; %s"), AvgFps, Branch.IsEmpty() ? TEXT("?") : *Branch, *Sha.Left(8), *Verdict));
+	UE_LOG(LogTemp, Display, TEXT("Battle fps compare: %.1f fps; %s"), AvgFps, *Verdict);
 }

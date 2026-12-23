@@ -22,6 +22,7 @@ class UPointLightComponent;
 class USimSubsystem;
 class UStaticMesh;
 class UStaticMeshComponent;
+class USkeletalMeshComponent;
 namespace colony { struct ThingView; struct GearSize; }
 
 /** Where a weapon is drawn: the three slots of P1 and one more for a weapon in the hands that no slot holds. */
@@ -97,6 +98,9 @@ public:
 	UStaticMeshComponent* GetSlotComponent(colony::Entity Pawn, int32 Slot) const;
 	/** The component of the weapon in a pawn's hands (what the sim calls `weapon`), if it has one. */
 	UStaticMeshComponent* GetHandsComponent(colony::Entity Pawn) const;
+	/** The weapon in a pawn's hands and where it was drawn against the body in the last pose (world, carried along with the
+	 *  body since): what a test measures an arm against, as a tick runs before this frame's pose is made. False without. */
+	bool GetDrawnGun(colony::Entity Pawn, const UStaticMeshComponent*& OutGun, FTransform& OutWorld) const;
 	/** The mesh drawn for the pawn's shield (on the arm, raised or slung), if it wears one. */
 	UStaticMeshComponent* GetShieldComponent(colony::Entity Pawn) const;
 	/** 0 shield lowered to 1 raised, as drawn now. */
@@ -363,7 +367,22 @@ private:
 		FVector SteadyHead = FVector::ZeroVector;
 		FVector SteadyShoulder = FVector::ZeroVector;
 		bool bSteadyValid = false;
+		/** The weapon in the hands; a gun is put where this frame's pose holds it once the bones are final (OnHandsFinal). Its component,
+		 *  its transform in the main hand's goal, whether it is at its place there (else it rides the hand's bone), the
+		 *  frame that asked, and where it ended up in the mesh's space. */
+		TWeakObjectPtr<UStaticMeshComponent> FinalGun;
+		FTransform FinalGunInGoal = FTransform::Identity;
+		bool bFinalGunPlaced = false;
+		bool bFinalGunRight = true;
+		uint64 FinalGunFrame = 0;
+		FTransform FinalGunInMesh = FTransform::Identity;
+		TWeakObjectPtr<USkeletalMeshComponent> FinalGunMesh;
+		TWeakObjectPtr<UStaticMeshComponent> FinalGunDrawn;
 	};
+	/** Whose bones each hooked mesh carries (a mesh is hooked once, for as long as it lives). */
+	TMap<TWeakObjectPtr<USkeletalMeshComponent>, uint32> FinalMeshes;
+	/** A pawn's bones are final for this frame: its gun goes exactly where the arms were solved to hold it. */
+	void OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> Mesh);
 	int32 FloatFrames = 0;
 	int32 FloatFixes = 0;
 	int32 FinisherFrames = 0;
