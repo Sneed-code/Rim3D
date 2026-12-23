@@ -95,6 +95,8 @@ class Kit:
         self.rng = random.Random(seed or name)
         self.v, self.f, self.m, self.uv, self.col, self.sm, self.pl = [], [], [], [], [], [], []
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
+        self.pfine = 1.0                                                                # plates count as this many times bigger, so a small craft gets finer rivets, seams and runs
+        self.boltr = .028
         self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
@@ -163,7 +165,7 @@ class Kit:
         Z = [(p.dot(D.col[0].to_3d()), p.dot(D.col[1].to_3d())) for p in V]
         x0, y0 = min(z[0] for z in Z), min(z[1] for z in Z)
         w, h = max(z[0] for z in Z) - x0, max(z[1] for z in Z) - y0
-        self.add(V, F, mat, tone, e, pl=[(a - x0, b - y0, w, h) for a, b in Z])
+        self.add(V, F, mat, tone, e, pl=[((a - x0) * self.pfine, (b - y0) * self.pfine, w * self.pfine, h * self.pfine) for a, b in Z])
 
     def box(self, c, s, mat, ch=.02, tone=None, rot=None):
         c, s = Vector(c), Vector(s)
@@ -272,11 +274,11 @@ class Kit:
                 cx, cy = sum(p.x for p in I) / len(I), sum(p.y for p in I) / len(I)
                 with self.at(B @ T(cx, cy, th)):
                     self.trinket(w * .5, h * .5, m, tone)
-            if area(I) > .8:
-                for p in inset(I, .11 + ch):
+            if area(I) > .8 * (self.boltr / .028) ** 2:
+                for p in inset(I, .11 * self.boltr / .028 + ch):
                     if rng.random() < .7:
                         with self.at(B @ T(p.x, p.y, th)):
-                            self.bolt(.028)
+                            self.bolt(self.boltr)
 
     def bolt(self, r=.03, mat="IS_Steel"):
         k = 6
