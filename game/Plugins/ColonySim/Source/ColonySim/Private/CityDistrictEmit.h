@@ -18,7 +18,7 @@ public:
         const Vec2 p = f_.at(lx, ly);
         out_.pieces[mesh].push_back({static_cast<float>(p.x), static_cast<float>(p.y), static_cast<float>(z),
                                      static_cast<float>(f_.yaw + yaw), 0.0f, 0.0f, static_cast<float>(sx),
-                                     static_cast<float>(sy), static_cast<float>(sz), 0.5f, 0.0f, 0.0f});
+                                     static_cast<float>(sy), static_cast<float>(sz), 0.5f, 0.0f, 1.0f});  // lamps burn unless told not to
         return out_.pieces[mesh].back();
     }
 
