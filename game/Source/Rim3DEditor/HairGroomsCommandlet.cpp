@@ -351,6 +351,16 @@ int32 UHairGroomsCommandlet::Main(const FString& Params)
 			Physics.IsValid())
 		{
 			ReadBends(*Physics);
+			// "still": styles imported with their physics off, like hair_grooms.json's "still" list, but without
+			// regrowing them (their strands keep the face-clear shape check_hair gave them, and move with the head).
+			const TArray<TSharedPtr<FJsonValue>>* PhysicsStill = nullptr;
+			if (Physics->TryGetArrayField(TEXT("still"), PhysicsStill))
+			{
+				for (const TSharedPtr<FJsonValue>& Value : *PhysicsStill)
+				{
+					Still.Add(Value->AsString());
+				}
+			}
 		}
 	}
 	int32 Made = 0;

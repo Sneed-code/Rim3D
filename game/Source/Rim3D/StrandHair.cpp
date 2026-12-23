@@ -161,9 +161,6 @@ namespace
 		TEXT("Seconds a groom asset is kept loaded after it was loaded or swapped off a head: Unreal may still be fetching its ")
 		TEXT("strand data from the derived data cache, and freeing it then crashed the game (PC 2026-12-23, newgame, a 5 s ")
 		TEXT("hitch while a groom was swapped: access violation in HairStrandsCore from a cache callback)."), ECVF_Default);
-	TAutoConsoleVariable<int32> GStrandHairGravityFrame(TEXT("Pawns.StrandHairGravityFrame"), 0,
-		TEXT("Test switch: 1 gives the hair solver gravity and air turned into the head bone's frame (the solver works in that ")
-		TEXT("frame and Unreal passes them unturned); 0 passes them as they are."), ECVF_Default);
 
 	struct FStrandHairHeld
 	{
@@ -236,7 +233,7 @@ namespace
 	 *  component change its hair's damping and friction only by overriding all of the groom's settings, which brings in the
 	 *  component's defaults for stiffness and collision thickness (thin and soft: the 2026-11-22 trial sank), so every value
 	 *  is copied from the groom first and only damping and friction change. A groom whose simulated groups differ is left as it is. */
-	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& Air, const FQuat& HeadWorld)
+	void StrandHairSettle(UGroomComponent& Hair, float Rest, const FVector& Air)
 	{
 		FHairSimulationSettings& Settings = Hair.SimulationSettings;
 		// With the override on, Unreal simulates only if the component says so too (the groom still has to): always yes.
@@ -283,13 +280,13 @@ namespace
 		const float Damping = FMath::Max(0.0f, GStrandHairRestDamping.GetValueOnGameThread());
 		const float Friction = FMath::Max(0.0f, GStrandHairRestFriction.GetValueOnGameThread());
 		Settings.bOverrideSettings = true;
-		const bool bHeadFrame = GStrandHairGravityFrame.GetValueOnGameThread() != 0;
-		const auto ToSolver = [bHeadFrame, &HeadWorld](const FVector& World) { return bHeadFrame ? HeadWorld.UnrotateVector(World) : World; };
-		Settings.ExternalForces.GravityVector = decltype(Settings.ExternalForces.GravityVector)(ToSolver(FVector(Own.ExternalForces.GravityVector)));
+		// Gravity and air as they are: the solver's graph turns them into the head's frame itself (PC 2026-12-23: turning
+		// them here as well blew the hair sideways off the head).
+		Settings.ExternalForces.GravityVector = Own.ExternalForces.GravityVector;
 		Settings.ExternalForces.AirDrag = Own.ExternalForces.AirDrag;
 		// The air the hair moves through: the wind outdoors (UWindSubsystem, Wind.Hair) plus the capped share of the
 		// head's own travel (StrandHairSubsystem::Tick, Pawns.StrandHairInertia), on top of the groom's own air.
-		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity + decltype(Settings.ExternalForces.AirVelocity)(ToSolver(Air));
+		Settings.ExternalForces.AirVelocity = Own.ExternalForces.AirVelocity + decltype(Settings.ExternalForces.AirVelocity)(Air);
 		FHairSimulationConstraints& Out = Settings.MaterialConstraints;
 		Out.BendStiffness = Mat.BendConstraint.BendStiffness;
 		Out.StretchStiffness = Mat.StretchConstraint.StretchStiffness;
@@ -1658,7 +1655,7 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 			const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
 			const FVector Wind = (WindSource ? WindSource->GetHairWindAt(Body->GetComponentLocation()) : FVector::ZeroVector)
 				.GetClampedToMaxSize(FMath::Max(0.0f, GStrandHairWindCap.GetValueOnGameThread()));
-			StrandHairSettle(*Strands, Wearer.Rest, Wind + Wearer.MotionAir, HeadTurn);
+			StrandHairSettle(*Strands, Wearer.Rest, Wind + Wearer.MotionAir);
 		}
 	}
 	if (GStrandHairDebug.GetValueOnGameThread() != 0)

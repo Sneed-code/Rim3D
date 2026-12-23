@@ -181,7 +181,7 @@ void USmokeTestSubsystem::BuildHairPhases()
 	// -HairOnly=Low_ponytail,Layered: only those subjects (labels with _ for spaces), for tuning runs on the PC.
 	FString HairOnlyText;
 	TArray<FString> HairOnly;
-	if (FParse::Value(FCommandLine::Get(), TEXT("HairOnly="), HairOnlyText))
+	if (FParse::Value(FCommandLine::Get(), TEXT("HairOnly="), HairOnlyText, /*bShouldStopOnSeparator=*/false))
 	{
 		HairOnlyText.ParseIntoArray(HairOnly, TEXT(","));
 	}

@@ -3,7 +3,7 @@
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\astra_hair\hair_slot.ps1 [-Only Low_ponytail,Layered,Long_with_bangs] [-Variants base,nowind]
 param(
     [string]$Only = "Low_ponytail,Layered,Long_with_bangs",
-    [string[]]$Variants = @("base", "nowind", "noinertia", "headframe", "nosim", "stiffall")
+    [string[]]$Variants = @("base", "nowind", "noinertia", "nosim")
 )
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -13,7 +13,6 @@ $sets = @{
     "base"      = @()
     "nowind"    = @("Pawns.StrandHairWindCap=0")                       # no wind on hair at all
     "noinertia" = @("Pawns.StrandHairInertia=0")                       # no airflow from the head's own travel
-    "headframe" = @("Pawns.StrandHairGravityFrame=1")                  # gravity + air turned into the head bone's frame
     "nosim"     = @("r.HairStrands.Simulation=0")                      # rest pose only: is the cover there without physics?
     "stiffall"  = @("Pawns.StrandHairWindCap=0", "Pawns.StrandHairInertia=0", "Pawns.StrandHairGravityFrame=1")
 }
