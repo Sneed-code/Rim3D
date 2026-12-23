@@ -27,7 +27,8 @@ expansions. The owner, sneed, does not program: Claude does all the work, sneed 
    `data/tuning.json` multipliers.
 6. **Deterministic sim.** All randomness through `colony::Rng`. Same seed plus same commands gives
    the same game.
-7. **Keep this file under 150 lines.** Put detail in `docs/`.
+7. **No clipping, by rule, never by hand** (`docs/design/no-clipping.md`): new clips must pass `tools/clipping/check.py`.
+8. **Keep this file under 150 lines.** Put detail in `docs/`.
 
 ## Layout
 

@@ -26,6 +26,12 @@ namespace
 		TEXT("1 lets the creator's weapons put the left hand on a two-handed hilt (two-bone IK, off until asked for); read when a character's animation starts."), ECVF_Default);
 	TAutoConsoleVariable<int32> GMakeHumanArmLimits(TEXT("Pawns.ArmLimits"), 1,
 		TEXT("1 keeps every solved arm inside human joint limits (forearm twist, wrist bend); 0 lets the hand take any turn its goal asks."), ECVF_Default);
+	TAutoConsoleVariable<int32> GMakeHumanUnclip(TEXT("Pawns.Unclip"), 1,
+		TEXT("1 eases arms, legs and heads out of their own body and the one they are with (docs/design/no-clipping.md); 0 as animated."), ECVF_Default);
+	TAutoConsoleVariable<float> GMakeHumanUnclipNear(TEXT("Pawns.UnclipNear"), 1500.0f,
+		TEXT("Within this many cm of the camera a body is kept out of others too; further off only out of itself."), ECVF_Default);
+	TAutoConsoleVariable<float> GMakeHumanUnclipFar(TEXT("Pawns.UnclipFar"), 3000.0f,
+		TEXT("Beyond this many cm from the camera bodies stay as animated."), ECVF_Default);
 	TAutoConsoleVariable<float> GMakeHumanSoftNear(TEXT("Pawns.SoftBodyNear"), 1300.0f,
 		TEXT("Soft-body springs run fully on MakeHuman characters within this many cm of the camera, fading out to Pawns.SoftBodyFar."), ECVF_Default);
 	TAutoConsoleVariable<float> GMakeHumanSoftFar(TEXT("Pawns.SoftBodyFar"), 1500.0f,
@@ -2208,6 +2214,12 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 			ArmsIK.ComponentPose.SetLinkNode(Previous);
 			Previous = &ArmsIK;
 		}
+		if (bHandIK && bSeatBones)
+		{
+			Unclip.Alpha = 1.0f;
+			Unclip.ComponentPose.SetLinkNode(Previous);
+			Previous = &Unclip;
+		}
 		if (!Twist.Twists.IsEmpty())
 		{
 			Twist.ComponentPose.SetLinkNode(Previous);
@@ -2235,6 +2247,30 @@ void FMakeHumanAnimProxy::Initialize(UAnimInstance* Instance)
 		ToLocal.ComponentPose.SetLinkNode(Previous);
 	}
 	FAnimInstanceProxy::Initialize(Instance);
+}
+
+bool UMakeHumanAnimInstance::UnclipReaches(const UWorld& World, const FVector& Where)
+{
+	if (GMakeHumanUnclip.GetValueOnGameThread() == 0)
+	{
+		return false;
+	}
+	bool bAny = World.ViewLocationsRenderedLastFrame.IsEmpty();
+	for (const FVector& View : World.ViewLocationsRenderedLastFrame)
+	{
+		bAny = bAny || FVector::DistSquared(View, Where) < FMath::Square(static_cast<double>(GMakeHumanUnclipFar.GetValueOnGameThread()));
+	}
+	return bAny;
+}
+
+bool UMakeHumanAnimInstance::GetUnclipReport(double& OutBefore, double& OutAfter, double& OutMs) const
+{
+	const FMakeHumanAnimProxy& Proxy = GetProxyOnGameThread<FMakeHumanAnimProxy>();
+	const double ToCm = 100.0 / FMath::Max(Proxy.Unclip.Unit, 1.0);
+	OutBefore = Proxy.Unclip.LastBefore * ToCm;
+	OutAfter = Proxy.Unclip.LastAfter * ToCm;
+	OutMs = Proxy.Unclip.LastMs;
+	return Proxy.Unclip.Input.Body != nullptr;
 }
 
 void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
@@ -2343,6 +2379,42 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		const float Far = FMath::Max(GMakeHumanSoftFar.GetValueOnGameThread(), Near + 1.0f);
 		Jiggle.Fade = 1.0f - FMath::Clamp((Closest - Near) / (Far - Near), 0.0f, 1.0f);
 		HairDistance = Closest;
+	}
+	// No clipping: others only near the camera, itself a little further, nothing in a crowd far off.
+	Unclip.Input = FUnclipInput();
+	const UMakeHumanAnimInstance* Wants = Cast<UMakeHumanAnimInstance>(Instance);
+	if (Wants && Mesh && Wants->UnclipInput.Body && GMakeHumanUnclip.GetValueOnGameThread() != 0 && HairDistance < GMakeHumanUnclipFar.GetValueOnGameThread())
+	{
+		const FTransform& C = Mesh->GetComponentTransform();
+		const double Scale = FMath::Max(C.GetScale3D().GetAbsMax(), 0.01);
+		Unclip.Seconds = DeltaSeconds;
+		Unclip.Unit = 100.0 / Scale;
+		Unclip.Up = C.InverseTransformVectorNoScale(FVector::UpVector).GetSafeNormal();
+		if (HairDistance < GMakeHumanUnclipNear.GetValueOnGameThread())
+		{
+			Unclip.Input = Wants->UnclipInput;
+		}
+		Unclip.Input.Body = Wants->UnclipInput.Body;
+		for (FUnclipInput::FOther& Other : Unclip.Input.Others)
+		{
+			for (colony::unclip::Tube& One : Other.Tubes)
+			{
+				One.a = BodyTubes::V(C.InverseTransformPosition(BodyTubes::F(One.a)));
+				One.b = BodyTubes::V(C.InverseTransformPosition(BodyTubes::F(One.b)));
+				One.ra /= Scale;
+				One.rb /= Scale;
+			}
+		}
+		// A hand on a weapon, a rein or a tool stays on it; one laid on a partner may slide.
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			const bool bOnPartner = Wants->PairHandGoals[Side].Alpha > 0.0f && Wants->FreeHandGoals[Side].Alpha <= 0.0f;
+			Unclip.Input.Fixed |= ArmsIK.Goals[Side].Alpha > 0.5f && !bOnPartner ? 1u << Side : 0u;
+		}
+	}
+	else
+	{
+		Unclip.Forget();
 	}
 	// Long hair: fully simulated near the camera, only pushed out of the body further off, as animated beyond that.
 	int32 HairMode = FMath::Clamp(GMakeHumanHair.GetValueOnGameThread(), 0, 2);

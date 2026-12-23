@@ -566,7 +566,9 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         }
         pieces.push_back(p);
     }
-    // Every limb's joints in one row.
+    // Every limb's joints in one row. A hand on a grip stays there, whatever its elbow does.
+    const auto isFixed = [&tuning](size_t l) { return l < 32 && ((tuning.fixed >> l) & 1u) != 0; };
+    const auto turnsEnd = [&](size_t l) { return limbs[l].turns && !isFixed(l); };
     std::vector<int> first(limbs.size() + 1, 0);
     for (size_t l = 0; l < limbs.size(); ++l) {
         first[l + 1] = first[l] + static_cast<int>(limbs[l].bones.size());
@@ -591,7 +593,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             now[j] = k ? add(at[j], mul(add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z))), keep)) : at[j];
         }
         give[static_cast<size_t>(first[l])] = 0.0;
-        give[static_cast<size_t>(first[l + 1]) - 1] = limbs[l].loose;
+        give[static_cast<size_t>(first[l + 1]) - 1] = isFixed(l) ? 0.0 : limbs[l].loose;
     }
     for (Piece& p : pieces) {
         if (p.limb >= 0 && p.link + 1 < static_cast<int>(limbs[static_cast<size_t>(p.limb)].bones.size())) {
@@ -650,7 +652,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         const size_t l = static_cast<size_t>(p.limb);
         const size_t j = static_cast<size_t>(first[l] + p.link);
         if (p.link + 1 == static_cast<int>(limbs[l].bones.size())) {
-            const Turn turn = limbs[l].turns ? unclipTurn(normal(sub(at[j], at[j - 1])), normal(sub(now[j], now[j - 1]))) : Turn{};
+            const Turn turn = turnsEnd(l) ? unclipTurn(normal(sub(at[j], at[j - 1])), normal(sub(now[j], now[j - 1]))) : Turn{};
             p.now.a = add(now[j], turn.of(sub(p.at.a, at[j])));
             p.now.b = add(now[j], turn.of(sub(p.at.b, at[j])));
             return;
@@ -669,7 +671,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         const size_t l = static_cast<size_t>(p.limb);
         const size_t j = static_cast<size_t>(first[l] + p.link);
         if (p.link + 1 == static_cast<int>(limbs[l].bones.size())) {
-            now[j] = add(now[j], mul(by, limbs[l].loose > 0.0 ? 1.0 : 0.0));
+            now[j] = add(now[j], mul(by, limbs[l].loose > 0.0 && !isFixed(l) ? 1.0 : 0.0));
             return;
         }
         const double t = p.alongA + (p.alongB - p.alongA) * on;
@@ -893,7 +895,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             // elbow alone can clear the arm, and slides round to where the arm does fit if not.
             const double loosen = std::max(0.0, 2.0 * r / tuning.rounds - 0.5);
             for (size_t l = 0; l < limbs.size(); ++l) {
-                give[static_cast<size_t>(first[l + 1]) - 1] = std::min(1.0, limbs[l].loose + (limbs[l].turns ? loosen : 0.0));
+                give[static_cast<size_t>(first[l + 1]) - 1] = std::min(1.0, isFixed(l) ? 0.0 : limbs[l].loose + (limbs[l].turns ? loosen : 0.0));
             }
             if (look(true) < 1e-3 * tuning.unit) {
                 break;
@@ -911,7 +913,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         for (size_t l = 0; l < limbs.size(); ++l) {
             const size_t from = static_cast<size_t>(first[l]);
             const size_t end = static_cast<size_t>(first[l + 1]) - 1;
-            for (size_t o = 1; o < columns.size() && limbs[l].turns && end == from + 2; ++o) {
+            for (size_t o = 1; o < columns.size() && turnsEnd(l) && end == from + 2; ++o) {
                 const Column& c = columns[o];
                 const V3 a = sub(at[from], c.mid);
                 const V3 b = sub(at[end], c.mid);
@@ -948,14 +950,14 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 const Column* c = stuck[l].pair ? stuck[l].pair->round : nullptr;
                 const size_t from = static_cast<size_t>(first[l]);
                 const size_t end = static_cast<size_t>(first[l + 1]) - 1;
-                if (way == 3 && depth[l] > 0.02 * tuning.unit && columns[0].on) {
+                if (way == 3 && !isFixed(l) && depth[l] > 0.02 * tuning.unit && columns[0].on) {
                     // Straight out the way the body itself lies: the legs of someone held in jaws, out past the teeth.
                     const V3 out = mul(columns[0].way, dot(sub(at[from], columns[0].mid), columns[0].way) >= 0.0 ? 1.0 : -1.0);
                     for (size_t j = from + 1; j <= end; ++j) {
                         now[j] = add(now[j - 1], mul(out, bone[j]));
                     }
                 }
-                if (way == 3 || !c || !c->on || !limbs[l].turns) {
+                if (way == 3 || !c || !c->on || !turnsEnd(l)) {
                     continue;
                 }
                 const V3 side = normal(cross(sub(at[end], at[from]), c->way));
@@ -1034,7 +1036,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             offset_[j] = far > 1e-5 * tuning.unit ? V3{dot(by, root.x), dot(by, root.y), dot(by, root.z)} : V3{};
             Frame& f = pose[static_cast<size_t>(b[k])];
             f.at = now[j];
-            if (k + 1 < b.size() || limbs[l].turns) {
+            if (k + 1 < b.size() || turnsEnd(l)) {
                 const size_t i = k + 1 < b.size() ? j : j - 1;
                 const Turn turn = unclipTurn(normal(sub(at[i + 1], at[i])), normal(sub(now[i + 1], now[i])));
                 f.x = turn.of(f.x);

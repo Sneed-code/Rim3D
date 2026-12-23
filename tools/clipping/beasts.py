@@ -39,7 +39,9 @@ if __name__=='__main__':
     if sys.argv[1]=='jaw':
         for k in CAST:
             a,B,A,W,_=jaw(k); print(k,'before',np.round(np.array(B)*100).T[:,::8],'after',np.round(np.array(A)*100).T[:,::8]); print([w[1] for w in W[::8]])
-    f=lambda x:'%5.1f'%(100*x)
     if sys.argv[1]=='ride':
+        f=lambda x:'%5.1f'%(100*x); R=[]
         for k in CAST:
-            for c in('Walk','Gallop'): a,B,A,W,_=ride(k,c); print(f"{k:11}{c:8}{f(max(B))}{f(max(A))} | {f(np.mean(np.array(B)>.02))}{f(np.mean(np.array(A)>.02))} | {W[int(np.argmax(B))][0]} -> {W[int(np.argmax(A))][1]}")
+            for c in('Walk','Trot','Gallop'):
+                a,B,A,W,_=ride(k,c); B,A=np.array(B),np.array(A); w=W[int(A.argmax())][1]; R.append(dict(clip='Ride'+c,body=k,after=A.max(),fa=float((A>.02).mean()),left=w)); print(f"{k:11}{c:8}{f(B.max())}{f(A.max())} | {f((B>.02).mean())}{f((A>.02).mean())} | {W[int(B.argmax())][0]} -> {w}")
+        gate(R)

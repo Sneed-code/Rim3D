@@ -89,6 +89,7 @@ struct Tuning {
     double gripped = 0.0;     // held round the middle by jaws: the legs leave them within this (a cosine) of `lane`
     V3 lane;                  // the way between those jaws, from side to side; zero for the way the body lies
     V3 up{0.0, 0.0, 1.0};
+    unsigned fixed = 0;       // one bit a limb: its end must stay where it is (a hand on a rifle's grip), only the joints between give way
     int rounds = 18;
     double unit = 1.0;        // 100 when the caller counts in centimetres
 };

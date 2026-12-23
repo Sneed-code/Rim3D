@@ -11,6 +11,7 @@
 
 #include "ColonySim/ArmPose.h"
 #include "ColonySim/Looks.h"
+#include "UnclipNode.h"
 
 #include "MakeHumanAnimInstance.generated.h"
 
@@ -424,6 +425,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
 
@@ -540,6 +542,14 @@ public:
 	FMakeHumanHandGoal PairHandGoals[2];  // 0 left, 1 right
 	float HeadNod = 0.0f;
 	float HeadAside = 0.0f;
+	/** What to keep out of from now on (docs/design/no-clipping.md), world space; an empty one lets the rule go. */
+	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
+	const FUnclipInput& GetUnclip() const { return UnclipInput; }
+	/** Whether a body there is near enough to the camera for the rule. */
+	static bool UnclipReaches(const UWorld& World, const FVector& Where);
+	/** The deepest touch as animated and as drawn (cm) and what the rule cost (ms), last frame, for the tests; false while it doesn't run. */
+	bool GetUnclipReport(double& OutBefore, double& OutAfter, double& OutMs) const;
+	FUnclipInput UnclipInput;
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,
