@@ -28,10 +28,13 @@ Design: `docs/design/start-location.md`, work square in `docs/design/areas.md`, 
 
 The two 30-colonist rows are the `--perf` map (temperate, no work square). Nothing here needed fixing.
 
+Cloud tests: all pass (`unit` in three parts, `check_defs`, `uecheck`, all sim files compiled as one). `simrun_visit` takes 5 minutes by itself.
+
 **Only the PC can prove**
 
 - That the Unreal side compiles: new game menu, work square buttons and its line on the ground.
 - Frame rate and load time on the 1 km map (about 460,000 plants and trees on it, 84,000 trees round it), and video memory.
+- The river past the map edge: in the previews its far stretch shows as broken patches (the preview grid is coarse there); check it in the game.
 - The look: far mountains and coast (`outlook`), green rock tops, clearings from eye level and from above.
 
 **For who comes next**
