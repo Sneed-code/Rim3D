@@ -630,6 +630,8 @@ private:
 	void BeginTossed(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void SteerTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
 	void StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld);
+	/** In the jaws its thighs leave the mouth sideways, never up into the head or down through the jaw (no-clipping.md). */
+	void KeepThighsInLane(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime);
 	bool bTossed = false;
 	bool bTossedInJaws = false;
 	float TossSeconds = 0.0f;

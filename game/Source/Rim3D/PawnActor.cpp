@@ -6364,6 +6364,7 @@ namespace
 	constexpr float PawnTossLeadSpeed = 2600.0f;
 	/** How high a lying body's hips are over the ground (cm). */
 	constexpr float PawnTossLyingCm = 13.0f;
+	constexpr float PawnTossLaneCosine = 0.96f;    // in the jaws a thigh lies within about 16 degrees of straight across them
 
 	/** The limbs that kick and flail, how hard (radians a second), how often (per second) and when each starts. */
 	struct FPawnTossLimb
@@ -6450,6 +6451,10 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 		if (!Now.dead && !(Now.downed && !Now.downedAwake))
 		{
 			StruggleTossed(Now, DeltaTime, bHeld);
+		}
+		if (bHeld)
+		{
+			KeepThighsInLane(Bridge, Now, Middle, DeltaTime);  // last, over the kicking; a limp body's too
 		}
 		return;
 	}
@@ -6578,6 +6583,40 @@ void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::Thing
 		Part->SetLinearVelocity(Add, true);
 	}
 	TossSpin = 0.0f;
+}
+
+void ASimPawnActor::KeepThighsInLane(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime)
+{
+	if (DeltaTime < UE_SMALL_NUMBER || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	// The hips hang on the far side of the bite from the chest, so the legs go out that way. Below the knee they are free.
+	const FVector Lane = JawsAcross(Bridge, Now, Middle) * -TossSide;
+	const TPair<const TCHAR*, const TCHAR*> Thighs[] = {{TEXT("thigh_l"), TEXT("calf_l")}, {TEXT("thigh_r"), TEXT("calf_r")}};
+	for (const TPair<const TCHAR*, const TCHAR*>& Thigh : Thighs)
+	{
+		FBodyInstance* Part = Body->GetBodyInstance(FName(Thigh.Key));
+		if (!Part || !Part->IsInstanceSimulatingPhysics())
+		{
+			continue;
+		}
+		const FVector Along = (Body->GetSocketLocation(FName(Thigh.Value)) - Body->GetSocketLocation(FName(Thigh.Key))).GetSafeNormal();
+		const double Cosine = FVector::DotProduct(Along, Lane);
+		if (Along.IsNearlyZero() || Cosine >= PawnTossLaneCosine)
+		{
+			continue;
+		}
+		// Turned back toward the lane by the shortest way (any way, if it points right against it), and not on past its edge.
+		const FVector Axis = FVector::CrossProduct(Along, Lane).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const double Over = FMath::Acos(FMath::Clamp(Cosine, -1.0, 1.0)) - FMath::Acos(static_cast<double>(PawnTossLaneCosine));
+		const double Want = FMath::Min(Over * FMath::Min(18.0, 1.0 / DeltaTime), 20.0);
+		const double Has = FVector::DotProduct(Part->GetUnrealWorldAngularVelocityInRadians(), Axis);
+		if (Has < Want)
+		{
+			Part->SetAngularVelocityInRadians(Axis * (Want - Has), true);
+		}
+	}
 }
 
 void ASimPawnActor::StruggleTossed(const colony::ThingView& Now, float DeltaTime, bool bHeld)
