@@ -12,6 +12,12 @@ Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` bffc6
 windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imperial ship, its real materials and sashes (`bhmdtz` 254c8ac4),
 close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
 
+Third round (12-23): faction towns (`sodt7p` 3985d3c18) and the Concord shuttle (`gv5x58` 8784a309). The shuttle is built on the
+starship, so the starship (`epkn8q` as of 99b09f94) came in with it; its later work comes when it is final. `check_sources.py` now also
+fails when a section of the starship can't be built.
+
+- **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into
+  `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
 - **Newer packs than the PC holds (12-23), all four before the PR:** rename the PC's copy to `<name>_old1222` and put the new one in its place,
   so nothing is overwritten. (1) `dhl24z/city-district-pack-2` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
   to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.

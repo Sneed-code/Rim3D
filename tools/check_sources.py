@@ -178,7 +178,7 @@ def grow(kinds, found):
                 found.add(name)
         for name, recipe in kinds.get("Recipes", {}).items():
             made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
-            if name in cooked or not made or not known(recipe):
+            if name in cooked or not (made or recipe.get("starshipSection")) or not known(recipe):
                 continue
             if not any(bench in found for bench in recipe.get("recipeUsers", [])):
                 continue
@@ -229,7 +229,7 @@ def dead_ends(defs_by_kind, exceptions=None):
         if name not in researched:
             missing.append(("Research", name, "its bench, facility or an earlier project can't be had"))
     for name, recipe in kinds.get("Recipes", {}).items():
-        if name not in cooked and (recipe.get("products") or recipe.get("aircraft")):
+        if name not in cooked and (recipe.get("products") or recipe.get("aircraft") or recipe.get("starshipSection")):
             missing.append(("Recipes", name, "its ingredients, bench or research can't be had"))
     problems = [f"{defs_by_kind[kind][name][0]}: {kind} '{name}' has no source: {why} "
                 f"(give it one, or a reason in tools/check_sources.py EXCEPTIONS)"
