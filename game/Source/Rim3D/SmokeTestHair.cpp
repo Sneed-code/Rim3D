@@ -194,6 +194,10 @@ void USmokeTestSubsystem::BuildHairPhases()
 			Phase.WarmupSeconds = Warm;
 			Phase.MeasureSeconds = Active + 2.1f;
 			Phase.ScreenshotAt = 1000; // write the five-frame sheet instead
+			// A frozen frame (2-6 s on a busy PC) moves the scene's clock 0.1 s at most: the scenes are 2-7 s long and a
+			// skipped one gave "no samples", a hard fail that says nothing about the hair. The phase then runs a little
+			// longer in real time; the 840 s timeout has room for several.
+			Phase.MaxFrameStep = 0.1f;
 			Phase.Setup = [=, this]()
 			{
 				USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();

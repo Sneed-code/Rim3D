@@ -1391,7 +1391,10 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
-	PhaseTime += DeltaTime;
+	{
+		const float StepCap = Phases[PhaseIndex].MaxFrameStep;
+		PhaseTime += StepCap > 0.0f ? FMath::Min(DeltaTime, StepCap) : DeltaTime;
+	}
 	PrevFrameSeconds = LastFrameSeconds;
 	LastFrameSeconds = DeltaTime;
 	PhaseFrameSum += DeltaTime;
