@@ -30,7 +30,7 @@ enum class ShipPhase : uint8_t {
     Launched,    // the game is won
 };
 
-enum class ShipPart : uint8_t { None, Beam, Casket, Reactor, Engine, Core, Sensor };
+enum class ShipPartKind : uint8_t { None, Beam, Casket, Reactor, Engine, Core, Sensor };
 
 // The numbers (ShipRules in data/defs/Rules).
 struct ShipRules {
@@ -80,7 +80,7 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
 
     // What part a Things def is (None for most).
-    ShipPart partOf(DefId def) const;
+    ShipPartKind partOf(DefId def) const;
     // Counts the ship's finished parts (and the riders in connected caskets).
     ShipParts parts() const;
     // Why the ship can't launch now, in plain words; empty when it can.
@@ -117,7 +117,7 @@ private:
     const GameTime& time_;
     ShipRules rules_;
     ShipState state_;
-    std::vector<ShipPart> partByDef_;  // per def id
+    std::vector<ShipPartKind> partByDef_;  // per def id
     std::vector<Event>* events_ = nullptr;
 };
 

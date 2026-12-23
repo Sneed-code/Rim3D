@@ -44,7 +44,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogImperialArt, Log, All);
 
 namespace
 {
-	const TCHAR* const ImperialArtFolder = TEXT("/Game/Rim3D/Generated/Imperial");
+	FString ImperialArtFolder = TEXT("/Game/Rim3D/Generated/Imperial");  // -folder= changes it, for another ship
 
 	bool ImperialArtSave(UObject* Object)
 	{
@@ -512,6 +512,8 @@ namespace
 		TMap<FString, UTexture2D*> Textures;
 		UMaterial* Surface = nullptr;
 		UMaterial* Glow = nullptr;
+		FString First = TEXT("IS_White");  // the sheet the master material starts with
+		FString Wear = TEXT("IS_Wear");
 		int32 Failures = 0;
 
 		/** A sheet of make_sheets.py (jpg) or make_detail.py (png) by its name. */
@@ -582,12 +584,12 @@ namespace
 		Code.Add(TEXT("Vertex"), Vertex);
 		Code.Add(TEXT("Heat"), Vertex, 4);
 		Code.Add(TEXT("Position"), ImperialArtNode<UMaterialExpressionLocalPosition>(Material, -1000, Code.Row));
-		Code.Texture(TEXT("Col"), Look.Sheet(TEXT("IS_White_col"), false, false), SAMPLERTYPE_Color);
-		Code.Texture(TEXT("Orm"), Look.Sheet(TEXT("IS_White_orm"), false, true), SAMPLERTYPE_Masks);
-		Code.Texture(TEXT("Nor"), Look.Sheet(TEXT("IS_White_nor"), true, false), SAMPLERTYPE_Normal);
+		Code.Texture(TEXT("Col"), Look.Sheet(Look.First + TEXT("_col"), false, false), SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Orm"), Look.Sheet(Look.First + TEXT("_orm"), false, true), SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("Nor"), Look.Sheet(Look.First + TEXT("_nor"), true, false), SAMPLERTYPE_Normal);
 		Code.Texture(TEXT("DetailMask"), Look.Sheet(TEXT("IS_Detail_msk"), false, true), SAMPLERTYPE_Masks);
 		Code.Texture(TEXT("DetailNormal"), Look.Sheet(TEXT("IS_Detail_nor"), true, false), SAMPLERTYPE_Normal);
-		Code.Texture(TEXT("Wear"), Look.Sheet(TEXT("IS_Wear"), false, true), SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("Wear"), Look.Sheet(Look.Wear, false, true), SAMPLERTYPE_Masks);
 		Code.Vector(TEXT("EdgeColour"), FLinearColor(0.42f, 0.42f, 0.42f));
 		Code.Scalar(TEXT("Painted"), 0.0f);  // 1 yellow bars (IS_Hazard), 2 yellow lines (IS_Mark)
 		Code.Scalar(TEXT("HotGlow"), 1.0f);
@@ -702,6 +704,7 @@ namespace
 			{TEXT("IS_Hot"), FLinearColor(1.0f, 0.22f, 0.04f), 1.6f, 0.0f},
 			{TEXT("IS_Jet"), FLinearColor(0.42f, 0.80f, 1.0f), 8.0f, 0.0f},
 			{TEXT("IS_Plasma"), FLinearColor(0.02f, 0.17f, 1.0f), 1.2f, 0.0f},
+			{TEXT("IS_Void"), FLinearColor(0.22f, 0.36f, 1.0f), 0.5f, 0.0f},
 			{TEXT("IS_JetRim"), FLinearColor(0.30f, 0.65f, 1.0f), 1.6f, 0.0f},
 			{TEXT("IS_Screen"), FLinearColor(0.16f, 0.55f, 0.80f), 0.5f, 2.0f},
 			{TEXT("IS_Display"), FLinearColor(1.0f, 1.0f, 1.0f), 0.5f, 3.0f},
@@ -753,6 +756,8 @@ namespace
 		const FLinearColor Edge = Slot == TEXT("IS_White") ? FLinearColor(0.33f, 0.30f, 0.27f)
 			: Slot == TEXT("IS_Gold")                      ? FLinearColor(0.80f, 0.63f, 0.33f)
 			: Slot == TEXT("IS_Bronze")                    ? FLinearColor(0.70f, 0.50f, 0.24f)
+			: Slot == TEXT("SS_Bronze")                    ? FLinearColor(0.62f, 0.40f, 0.24f)
+			: Slot == TEXT("SS_Concrete")                  ? FLinearColor(0.50f, 0.48f, 0.44f)
 														   : FLinearColor(0.42f, 0.42f, 0.42f);
 		UMaterialEditingLibrary::SetMaterialInstanceVectorParameterValue(Out, TEXT("EdgeColour"), Edge);
 		UMaterialEditingLibrary::UpdateMaterialInstance(Out);
@@ -894,9 +899,17 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 		return 1;
 	}
 	Kit = FPaths::ConvertRelativePathToFull(Kit);
+	FString Name = TEXT("imperial_cruiser");
+	FParse::Value(*Params, TEXT("ship="), Name);
+	FParse::Value(*Params, TEXT("folder="), ImperialArtFolder);
+	if (!ImperialArtFolder.StartsWith(TEXT("/Game/Rim3D/Generated/")) || ImperialArtFolder.Len() < 24)  // it is emptied below
+	{
+		UE_LOG(LogImperialArt, Error, TEXT("-folder= must be a folder of its own under /Game/Rim3D/Generated/, not %s"), *ImperialArtFolder);
+		return 1;
+	}
 	FString Text;
 	TSharedPtr<FJsonObject> Ship;
-	const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/ships/imperial_cruiser.json")));
+	const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../data/ships"), Name + TEXT(".json")));
 	if (!FFileHelper::LoadFileToString(Text, *File) || !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Ship) || !Ship.IsValid())
 	{
 		UE_LOG(LogImperialArt, Error, TEXT("Cannot read %s"), *File);
@@ -907,12 +920,15 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 
 	FImperialArtLook Look;
 	Look.Sheets = Kit / TEXT("tex");
+	FParse::Value(*Params, TEXT("first="), Look.First);
+	FParse::Value(*Params, TEXT("wear="), Look.Wear);
 	UTexture2D* const Fire = Look.Sheet(TEXT("IS_Jet"), false, true);
-	UTexture2D* const Screens = Look.Sheet(TEXT("IS_Display"), false, false);
-	for (const TCHAR* Needed : {TEXT("IS_White_col"), TEXT("IS_White_orm"), TEXT("IS_White_nor"), TEXT("IS_Detail_msk"), TEXT("IS_Detail_nor"), TEXT("IS_Wear")})
+	UTexture2D* const Screens = IFileManager::Get().FileExists(*(Look.Sheets / TEXT("IS_Display.jpg"))) || IFileManager::Get().FileExists(*(Look.Sheets / TEXT("IS_Display.png")))
+		? Look.Sheet(TEXT("IS_Display"), false, false)
+		: Look.Sheet(Look.First + TEXT("_col"), false, false);  // a ship without pictured screens
+	for (const FString& Needed : {Look.First + TEXT("_col"), Look.First + TEXT("_orm"), Look.First + TEXT("_nor"), FString(TEXT("IS_Detail_msk")), FString(TEXT("IS_Detail_nor")), Look.Wear})
 	{
-		const FString Name(Needed);
-		if (!Look.Sheet(Name, Name.EndsWith(TEXT("_nor")), !Name.EndsWith(TEXT("_nor")) && !Name.EndsWith(TEXT("_col"))))
+		if (!Look.Sheet(Needed, Needed.EndsWith(TEXT("_nor")), !Needed.EndsWith(TEXT("_nor")) && !Needed.EndsWith(TEXT("_col"))))
 		{
 			return 1;
 		}
@@ -941,7 +957,7 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 		const int32 Levels = Pair.Value->AsObject()->GetArrayField(TEXT("triangles")).Num();
 		Meshes += ImperialArtMesh(Look, FString(Pair.Key), Levels, Kit / TEXT("models"), Made) ? 1 : 0;
 	}
-	UE_LOG(LogImperialArt, Display, TEXT("Imperial ship: %d meshes, %d materials, %d textures in %.0f s, %d failures"), Meshes, Made.Num(), Look.Textures.Num(),
+	UE_LOG(LogImperialArt, Display, TEXT("%s: %d meshes, %d materials, %d textures in %.0f s, %d failures"), *Name, Meshes, Made.Num(), Look.Textures.Num(),
 		FPlatformTime::Seconds() - Start, Look.Failures);
 	return Look.Failures == 0 && Meshes > 0 ? 0 : 1;
 }

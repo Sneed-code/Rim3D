@@ -186,6 +186,7 @@ private:
 	bool IsOverseerActive() const;
 	void Submit(colony::Command Command);
 	void OnSimEvent(const colony::Event& Event);
+	void OnStarshipChanged(const colony::Event& Event);
 	void AddLog(const FString& Text, uint8 Severity, colony::Entity Subject = colony::kNoEntity);
 	/** A log line with its alert: one to three words of title, the kind (for turning it off) and the whole message. */
 	void AddAlert(const FString& Title, const FString& Kind, const FString& Text, uint8 Severity, colony::Entity Subject = colony::kNoEntity, bool bAlert = true);

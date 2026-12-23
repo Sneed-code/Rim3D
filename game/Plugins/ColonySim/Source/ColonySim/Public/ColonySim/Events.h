@@ -133,6 +133,9 @@ enum class EventType : uint8_t {
     ShipWave,              // a wave of raiders came because of the reactor: `amount` the wave number (the raid's own events follow)
     ShipReactorReady,      // the activation finished: the ship can launch
     ShipReactorLost,       // the reactor was destroyed or taken down: the activation is lost, `message` says which
+    StarshipSectionDone,   // a section of the starship is whole (docs/design/starship.md): `message` its label, `count` its number
+    StarshipChanged,       // `message` "laid down", "finished", "reactor started" (`amount` days), "wave" and "last siege" (`amount` the number), "ready",
+                           // "out of fuel", "limping down", "in orbit" (`amount` people aboard), "coming down" or "jumped" (`amount` people gone); `count` its StarshipStage
     ShipLaunched,          // the ship left and the game is won: `amount` how many pawns went (a PawnLeftMap each)
     PrisonerExecuted,      // a warden executed a prisoner (docs/design/prisoners.md): `thing` the prisoner (dead), `target` the warden, `message` "guilty" or "innocent"
     OrganHarvested,        // an organ was taken from a living pawn: `thing` the victim, `target` the surgeon, `part` the body part, `message` "colonist" or "prisoner" (anyone who is not one of ours)

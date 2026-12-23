@@ -791,6 +791,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 j["action"] = c.action;
                 j["thing"] = entt::to_integral(c.thing);
                 j["pawn"] = entt::to_integral(c.pawn);
+            } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
+                j["action"] = c.action;
+                j["tile"] = c.tile;
             } else if constexpr (std::is_same_v<Type, QuestCommand>) {
                 j["action"] = c.action;
                 j["quest"] = c.quest;
@@ -2194,6 +2197,12 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         c.thing = static_cast<Entity>(thing);
         c.pawn = static_cast<Entity>(pawn);
+        out.command = std::move(c);
+    } else if (type == "Starship") {
+        StarshipCommand c;
+        if (!r.text(j, "action", c.action, where) || !r.integer(j, "tile", c.tile, where)) {
+            return false;
+        }
         out.command = std::move(c);
     } else if (type == "Quest") {
         QuestCommand c;

@@ -102,7 +102,7 @@ TEST_CASE("Ship: the parts are in the data and the research chain gates them") {
     for (const char* name : {"ShipStructuralBeam", "ShipCryptosleepCasket", "ShipReactor", "ShipEngine", "ShipComputerCore", "ShipSensorCluster"}) {
         const Def* def = defs.find("Things", name);
         SHIP_REQUIRE(def != nullptr);
-        CHECK(sim.ship().partOf(defs.idOf("Things", name)) != ShipPart::None);
+        CHECK(sim.ship().partOf(defs.idOf("Things", name)) != ShipPartKind::None);
         std::string error;
         CHECK_FALSE(sim.research().unlocked(*def, error));
     }

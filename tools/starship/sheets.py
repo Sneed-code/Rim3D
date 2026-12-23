@@ -109,6 +109,7 @@ if __name__ == "__main__":
     raw("SS_Dark", "Metal046A", (.50, .485, .46), .85, .56, .35, 171, .35)
     raw("SS_Deck", "DiamondPlate008C", (.66, .64, .61), .9, .56, .4, 181, .2, 4)
     raw("SS_Bronze", "Metal007", (.60, .37, .27), .75, .42, .6, 191, .5)
+    raw("SS_Concrete", "Concrete046", (.80, .77, .71), .95, .80, .0, 201, .12)          # the dock's slabs
     tiles()
     void()
     wear()

@@ -34,6 +34,7 @@
 #include "PowersPanelSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 
@@ -521,6 +522,19 @@ void UProtagonistSubsystem::OnBeforeStep()
 			Pilot.steer = IsDown(PC, ERim3DAction::AimBlock) && !RideDraw::HasGunUp(*GetWorld(), *Bridge, *Rider);
 			Pilot.steerYaw = FMath::DegreesToRadians(Body->GetYaw());
 			Pilot.steerPitch = Body->GetPitch();
+			// The starship's pilot guns fire at what the crosshair is on (docs/design/starship.md).
+			if (const UStarshipSubsystem* Starship = GetWorld()->GetSubsystem<UStarshipSubsystem>())
+			{
+				FVector Middle;
+				FVector Aim;
+				if (Starship->GetPilotView(Controlled, Middle) && Starship->GetPilotAim(Body->GetViewLocation(), Body->GetViewDirection(), Aim))
+				{
+					Pilot.hasAim = true;
+					Pilot.aimX = static_cast<float>(Aim.X);
+					Pilot.aimY = static_cast<float>(Aim.Y);
+					Pilot.aimZ = static_cast<float>(Aim.Z);
+				}
+			}
 		}
 		Bridge->Submit(Pilot);
 		++MovesSent;

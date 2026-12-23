@@ -345,6 +345,8 @@ const char* commandName(const Command& command) {
                 return "StartStrategyRaid";
             } else if constexpr (std::is_same_v<Type, ShipCommand>) {
                 return "Ship";
+            } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
+                return "Starship";
             } else if constexpr (std::is_same_v<Type, QuestCommand>) {
                 return "Quest";
             } else if constexpr (std::is_same_v<Type, AttuneCommand>) {
@@ -556,6 +558,8 @@ const char* eventTypeName(EventType type) {
         case EventType::ShipReactorReady: return "ShipReactorReady";
         case EventType::ShipReactorLost: return "ShipReactorLost";
         case EventType::ShipLaunched: return "ShipLaunched";
+        case EventType::StarshipSectionDone: return "StarshipSectionDone";
+        case EventType::StarshipChanged: return "StarshipChanged";
         case EventType::OperationDone: return "OperationDone";
         case EventType::CaravanFormed: return "CaravanFormed";
         case EventType::CaravanMemberLost: return "CaravanMemberLost";

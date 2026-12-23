@@ -135,6 +135,11 @@ def plants(height):
         else:
             o.location.z = height(*o.location[:2]) - .03
 
+    seedy = (290, 310, 340, 1257, 2287)                                                   # these kinds' seed heads have no picture and render black
+    kinds["grass_medium_01"] = [q for q in kinds["grass_medium_01"] if len(q[0].polygons) not in seedy]
+    for o in [o for o in c.objects if "grass_medium" in o.name and len(o.data.polygons) in seedy]:
+        bpy.data.objects.remove(o)
+
     def grow(k, count, where, size=1.0):
         done = 0
         for _ in range(count * 30):
@@ -162,7 +167,7 @@ def plants(height):
     near = lambda x, y: far(x, y, .3) and off(x, y)[0] < 26 and clump(x, y, .16, -.12)   # noqa: E731
     grow("grass_medium_01", 9000, near, 1.5)
     grow("grass_medium_01", 5000, lambda x, y: -66 < y < -49 and abs(x + 40) < 34 and clump(x, y, .2, -.2), 1.3)
-    grow("grass_medium_01", 16000, lambda x, y: -112 < y < -49 and abs(x) < 62 and clump(x, y, .12, -.05), 1.6)
+    grow("grass_medium_01", 26000, lambda x, y: -112 < y < -49 and abs(x) < 62 and clump(x, y, .12, -.05), 1.6)
     grow("fern_02", 160, lambda x, y: -100 < y < -50 and abs(x) < 60 and clump(x, y, .1, .15), 1.0)
 
 

@@ -1,0 +1,3 @@
+[
+  {"defName": "ThresholdDrive", "label": "Threshold drive", "description": "How voidstone, wound with gold and driven hard enough, lets a ship step from one star to the next.", "techLevel": "Spacer", "baseCost": 6000, "prerequisites": ["ShipDrive", "StarshipReactor"], "benchTier": 2, "unlocks": {"Recipes": ["MakeThresholdCoil", "Starship_Drive"]}, "source": "ours (sneed 2026-12-23: one pre-made ship to fly; docs/design/starship.md)", "ours": ["everything: RimWorld names its interstellar drive but never lets you build one"]}
+]

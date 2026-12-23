@@ -778,7 +778,18 @@ def layout():
             p.append(("SS_Leg", m @ T(x, y, 0) @ T(0, 0, h) @ S(1, 1, h / 3.0), "frame"))
     g = [("SS_GunHeavy", T(0, 21.8, 11.45) @ R(-1.5, 0, 0), (-180, 180), (-5, 55), "Roof"),
          ("SS_GunMissile", T(0, 60.2, 10.75) @ R(2, 0, 0), (-180, 180), (0, 70), "Missiles"),
-         ("SS_GunAuto", T(0, 6.6, 3.75) @ R(180, 0, 180) @ R(0, 0, 180), (-110, 110), (-5, 45), "Chin")]
+         ("SS_GunAuto", T(0, 6.6, 3.75) @ R(0, 180, 0), (-110, 110), (-5, 45), "Chin")]
     for m, s in ((T(), "Port"), (M, "Starboard")):
         g += [("SS_GunAuto", m @ T(9.0, 17.9, 8.0) @ R(0, 0, 0), (-30, 150), (-10, 60), "Shoulder" + s), ("SS_GunPoint", m @ T(10.55, 45.4, 11.0), (-180, 180), (-10, 80), "Point" + s)]
     return p, g
+
+
+def fires():
+    """[(middle of the bell's mouth, its radius, how strong, which way the gas goes)], both sides."""
+    f = []
+    for s in (1, -1):
+        f.append(((10.55 * s, 67.7, 7.7), 2.4, 1.0, "back"))
+        f.append(((1.3 * s, 65.4, 9.5), .8, .8, "back"))
+        f += [((10.55 * s, y, 3.8), 1.0, .8, "down") for y in (45.4, 58.0)]
+        f.append(((8.5 * s, 22.2, 4.0), 1.38, .9, "down"))
+    return f
