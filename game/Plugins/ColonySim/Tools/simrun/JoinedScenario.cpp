@@ -78,13 +78,14 @@ Cost costOf(std::vector<double> ms) {
     return c;
 }
 
+// `step` gives the milliseconds of its own work that aren't the game's.
 template <typename Step>
 Cost measure(int steps, const Step& step) {
     std::vector<double> ms;
     for (int i = 0; i < steps; ++i) {
         const auto start = Clock::now();
-        step();
-        ms.push_back(msSince(start));
+        const double own = step();
+        ms.push_back(msSince(start) - own);
     }
     return costOf(std::move(ms));
 }
@@ -203,6 +204,7 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
     settings.wildAnimals = 100;
     settings.world.enabled = true;
     settings.world.joined = true;
+    settings.checkpointEvery = 0;  // as in the game (USimSubsystem): the hash of every map took 35 ms a map, once an hour
     const double before = memoryMb();
     auto start = Clock::now();
     Sim sim(settings, defs);
@@ -214,11 +216,17 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
     }
     const World& world = *sim.world();
     const int home = world.startTile();
+    double fedMs = 0.0;  // the tool's own work in a step (it feeds the animals every hour), not the game's
     const auto step = [&] {
         if (sim.time().seconds % kSecondsPerHour == 0) {
+            const auto fed = Clock::now();
             feedPerfColonyAnimals(sim);
+            fedMs = msSince(fed);
+        } else {
+            fedMs = 0.0;
         }
         sim.step();
+        return fedMs;
     };
     measure(600, step);
     const auto line = [&](const char* what, const Cost& c) {
@@ -295,8 +303,8 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
         place(w, lx, ly);
         for (int i = 0; i < 16000; ++i) {
             const auto t = Clock::now();
-            step();
-            legMs.push_back(msSince(t));
+            const double own = step();
+            legMs.push_back(msSince(t) - own);
             for (const Event& e : sim.events()) {
                 if (e.type == EventType::CommandFailed) {
                     std::fprintf(stderr, "joined: command refused: %s\n", e.message.c_str());
@@ -373,8 +381,8 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
     }
     line("home, the others asleep", measure(1800, step));
     const JoinedStats st = sim.joinedStats();
-    std::printf("made %d ahead (%.0f ms each on another core), let in %.1f ms, crossing %.1f ms, longest jump %.2f m, waits %d (%.0f ms), slept %d (%.1f ms), asleep %.2f MB\n",
-                st.made, st.workMs, st.joinMs, st.crossMs, static_cast<double>(jump), st.waits, st.waitMs, st.slept, st.sleepMs, static_cast<double>(asleep) / 1048576.0);
+    std::printf("made %d ahead (%.0f ms each on another core), let in %.1f ms, crossing %.1f ms, longest jump %.2f m, waits %d (%.0f ms), slept %d (%.1f ms), dropped %d, asleep %.2f MB\n",
+                st.made, st.workMs, st.joinMs, st.crossMs, static_cast<double>(jump), st.waits, st.waitMs, st.slept, st.sleepMs, st.dropped, static_cast<double>(asleep) / 1048576.0);
     std::fflush(stdout);
     const Cost legs = costOf(legMs);
     if (quick) {
@@ -386,24 +394,72 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
     }
 
     int live = 0;
+    // Which system on which map took the longest steps.
+    std::vector<std::unique_ptr<StepProfile>> profiles;
+    const auto watch = [&](Sim& map) {
+        profiles.push_back(std::make_unique<StepProfile>());
+        map.setProfile(profiles.back().get());
+    };
+    watch(sim);
+    const auto watched = [&](int steps) {
+        std::string worst;
+        double most = 0.0;
+        double worstIn = 0.0;
+        const Cost c = measure(steps, [&] {
+            std::vector<std::vector<double>> was;
+            for (const auto& p : profiles) {
+                was.push_back(p->ms);
+            }
+            const auto t = Clock::now();
+            step();
+            const double took = msSince(t) - fedMs;
+            if (took <= most) {
+                return fedMs;
+            }
+            most = took;
+            double top = 0.0;
+            for (size_t m = 0; m < profiles.size(); ++m) {
+                for (size_t n = 0; n < profiles[m]->names.size(); ++n) {
+                    const std::string name = profiles[m]->names[n];
+                    const double spent = profiles[m]->ms[n] - (n < was[m].size() ? was[m][n] : 0.0);
+                    if (name != "total" && name != "otherMaps" && spent > top) {
+                        top = spent;
+                        worstIn = spent;
+                        worst = name + " on map " + std::to_string(m);
+                    }
+                }
+            }
+            return fedMs;
+        });
+        std::printf("    longest step %.1f ms: %.1f in %s\n", most, worstIn, worst.c_str());
+        return c;
+    };
     // One to four: where four tiles meet there are three besides the colony's.
     for (int dir = 0; dir < 8 && live < 4; ++dir) {
         const int tile = world.neighbour(home, dir);
-        if (tile < 0 || sim.holdJoinedMap(tile) == nullptr) {
+        Sim* const held = tile >= 0 ? sim.holdJoinedMap(tile) : nullptr;
+        if (held == nullptr) {
             continue;
         }
+        watch(*held);
         ++live;
         measure(60, step);
         char what[64];
         std::snprintf(what, sizeof(what), "%d more live tile%s", live, live == 1 ? "" : "s");
-        line(what, measure(900, step));
+        line(what, watched(900));
     }
+
+    for (const OtherMap& m : sim.otherMaps()) {
+        m.sim->setProfile(nullptr);
+    }
+    sim.setProfile(nullptr);
 
     // The worst case: a battle in a far town while the colony goes on with its work (never two events at once: sneed). The
     // battle is a map of its own, as a town's is.
     SimSettings field;
     field.seed = seed;
     field.flatMap = true;
+    field.checkpointEvery = 0;
     field.scenario = kBattlefieldScenario;
     field.mapSize = battlefieldMapSize(*defs);
     Sim battle(field, defs);
@@ -417,19 +473,19 @@ int run(uint64_t seed, int mapSize, int perSide, double budgetMs, bool quick, co
         // Turn and turn about: one after the other, then each on its own core.
         if (i % 2 == 0) {
             const auto t0 = Clock::now();
-            step();
-            const double a = msSince(t0);
+            const double own = step();
+            const double a = msSince(t0) - own;
             battle.step();
-            const double b = msSince(t0);
+            const double b = msSince(t0) - own;
             homeMs.push_back(a);
             battleMs.push_back(b - a);
             both.push_back(b);
         } else {
             const auto t0 = Clock::now();
             std::thread other([&] { battle.step(); });
-            step();
+            const double own = step();
             other.join();
-            side.push_back(msSince(t0));
+            side.push_back(msSince(t0) - own);
         }
     }
     const auto row = [](const char* what, const Cost& c) {

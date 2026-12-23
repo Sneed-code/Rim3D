@@ -12,9 +12,13 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Farming.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Floors.h"
+#include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Mineables.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/OuterLand.h"
@@ -22,6 +26,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
@@ -30,6 +35,7 @@
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Zones.h"
 
 #include <algorithm>
 #include <chrono>
@@ -67,6 +73,9 @@ JoinedWorldRules JoinedWorldRules::read(const DefDatabase& defs) {
         r.prepareSeconds = static_cast<float>(rules->number("prepareSeconds", r.prepareSeconds));
         r.joinM = static_cast<float>(rules->number("joinM", r.joinM));
         r.sleepM = std::max(r.joinM + 50.0f, static_cast<float>(rules->number("sleepM", r.sleepM)));
+        r.workerJoinM = std::min(r.joinM, static_cast<float>(rules->number("workerJoinM", r.workerJoinM)));
+        r.workerPrepareM = std::max(r.workerJoinM, static_cast<float>(rules->number("workerPrepareM", r.workerPrepareM)));
+        r.lightSpeed = static_cast<float>(rules->number("lightSpeed", r.lightSpeed));
         r.crossM = static_cast<float>(rules->number("crossM", r.crossM));
         r.catchUpDays = static_cast<int>(rules->integer("catchUpDays", r.catchUpDays));
     }
@@ -196,6 +205,9 @@ Sim* Sim::letInMap(int tile) {
     sim->time_.steps = time_.steps;
     sim->time_.dayMinutes = time_.dayMinutes;
     adoptOtherMap(tile, job->madeAt, std::move(job->sim), job->fresh);
+    if (job->fresh && !joinedPlace(tile)) {
+        sim->freshPrint_ = sim->joinedPrint();
+    }
     joinedStats_.joinMs = std::max(joinedStats_.joinMs, joinedMsSince(start));
     return sim;
 }
@@ -206,6 +218,40 @@ Sim* Sim::holdJoinedMap(int tile) {
     }
     held_.push_back(tile);
     return letInMap(tile);
+}
+
+bool Sim::joinedPlace(int tile) const {
+    const std::vector<SitePromise>& asked = sites_->stateForAsks().asked;
+    return world_->tile(tile).settlement != kNoSettlement ||
+           std::any_of(asked.begin(), asked.end(), [&](const SitePromise& p) { return p.tile == tile; });
+}
+
+uint64_t Sim::joinedPrint() const {
+    const entt::registry& reg = things_->registry();
+    uint64_t things = 0;  // in any order
+    for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
+        if (thing.category != ThingCategory::Pawn) {
+            const StackCount* stack = reg.try_get<StackCount>(e);
+            StateHasher one;
+            one.add(thing.def.value);
+            one.add(pos.x);
+            one.add(pos.y);
+            one.add(pos.level);
+            one.add(stack != nullptr ? stack->count : 1);
+            things += splitMix64(one.value());
+        }
+    }
+    StateHasher h;
+    h.add(things);
+    h.add(static_cast<uint64_t>(plants_->treesTouched()));
+    h.add(mineables_->hash());
+    h.add(map_.anyLevelled() ? map_.levelHash() : 0);
+    floors_->hashState(h);
+    roads_->hashState(h);
+    zones_->hashState(h);
+    farming_->hashState(h);
+    sites_->hashState(h);
+    return h.value() | 1;
 }
 
 // Nothing of the player's there or on its way, no fight and no fire: nobody would see it run.
@@ -279,6 +325,11 @@ void Sim::sleepMaps(const std::vector<int>& near) {
             ++i;
             continue;
         }
+        if (otherMaps_[i].sim->freshPrint_ != 0 && !joinedPlace(otherMaps_[i].tile) && otherMaps_[i].sim->joinedPrint() == otherMaps_[i].sim->freshPrint_) {
+            otherMaps_.erase(otherMaps_.begin() + static_cast<std::ptrdiff_t>(i));  // as the seed makes it again
+            ++joinedStats_.dropped;
+            continue;
+        }
         any = true;
         auto p = std::make_unique<JoinedPacking>();
         p->map.tile = otherMaps_[i].tile;
@@ -312,7 +363,9 @@ void Sim::stepJoined() {
         const int city = cityTile(*world_, *defs_);  // its flat paving doesn't meet the land yet: reached by travel only
         // Where the player's people are, in the colony's metres, and how fast the one in hand moves.
         struct Person {
-            float x, y, ahead;
+            float x, y;
+            float speed;  // metres a second
+            bool hand;    // the player's own
         };
         std::vector<Person> people;
         const auto gather = [&](const Sim& sim, int ox, int oy) {
@@ -323,7 +376,7 @@ void Sim::stepJoined() {
                     const Mover* mover = reg.try_get<Mover>(e);
                     const float speed = mover != nullptr ? std::hypot(mover->vx, mover->vy) : 0.0f;  // metres a step
                     people.push_back({pos.x + static_cast<float>(ox), pos.y + static_cast<float>(oy),
-                                      speed * static_cast<float>(kStepsPerRealSecondAt1x) * rules.prepareSeconds});
+                                      speed * static_cast<float>(kStepsPerRealSecondAt1x), reg.all_of<PlayerControl>(e)});
                 }
             }
         };
@@ -363,12 +416,18 @@ void Sim::stepJoined() {
                         continue;
                     }
                     const float d = joinedDistance(p.x, p.y, x, y, size);
-                    if (d <= rules.sleepM) {
+                    if (d <= (p.hand ? rules.sleepM : rules.workerPrepareM * 2.0f)) {
                         add(near, tile);
                     }
-                    if (d <= rules.joinM) {
+                    const bool something = joinedPlace(tile) || std::any_of(sleeping_.begin(), sleeping_.end(), [&](const SleepingMap& m) { return m.tile == tile; });
+                    if (!something && p.speed > rules.lightSpeed) {
+                        continue;  // only passing over empty land
+                    }
+                    const bool all = p.hand || something;
+                    if (d <= (all ? rules.joinM : rules.workerJoinM)) {
                         add(enter, tile);
-                    } else if (d <= rules.prepareM + p.ahead) {
+                        add(near, tile);
+                    } else if (d <= (all ? rules.prepareM : rules.workerPrepareM) + p.speed * rules.prepareSeconds) {
                         add(ahead, tile);
                     }
                 }

@@ -462,6 +462,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             groundHash_ = map_.contentHash();
         }
     }
+    plants_->beginNatural();
+    mineables_->beginNatural();
     time_.seconds = settings_.startSecond;
     time_.steps = settings_.startSecond;
     time_.dayMinutes = std::clamp(settings_.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);

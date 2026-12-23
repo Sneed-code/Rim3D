@@ -437,6 +437,9 @@ bool USimSubsystem::StartSim(const FSimStartOptions& Options)
 	Settings.world.startTile = Options.WorldStartTile;
 	Settings.world.generator = Options.WorldGenerator;
 	Settings.dayMinutes = FMath::Clamp(Options.DayMinutes, colony::kBaseDayMinutes, colony::kMaxDayMinutes);
+	// No hash of the whole game each game hour: it took one step of 35 ms or more for every map (docs/design/joined-world.md).
+	// A saved replay still carries its final hash.
+	Settings.checkpointEvery = 0;
 	Sim = Defs ? std::make_unique<colony::Sim>(Settings, Defs) : std::make_unique<colony::Sim>(Settings);
 	for (const std::string& Problem : Sim->setupErrors())
 	{

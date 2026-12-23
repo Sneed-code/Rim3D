@@ -336,6 +336,7 @@ struct JoinedStats {
     int made = 0;          // maps made on a worker thread
     int woken = 0;
     int slept = 0;
+    int dropped = 0;       // tiles nobody had changed: not kept, the seed makes them again
     int crossings = 0;
     int waits = 0;         // times the game had to wait for a map that was not ready
     double waitMs = 0.0;
@@ -1036,6 +1037,10 @@ private:
     void adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh);
     void linkOtherMap(Sim& map);
     void stepJoined();
+    // What people leave behind on a map: buildings, things, felled trees, dug rock and earth, floors and roads, zones. Not
+    // beasts, grass, blood or footprints.
+    uint64_t joinedPrint() const;
+    bool joinedPlace(int tile) const;  // a town, or a place somebody asked for
     void prepareMap(int tile);
     Sim* letInMap(int tile);
     void finishPacking() const;  // waits for the maps being packed into their saves
@@ -1272,6 +1277,7 @@ private:
     mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
     std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
     std::vector<int> held_;  // holdJoinedMap
+    uint64_t freshPrint_ = 0;  // on a joined tile with nothing on it: joinedPrint when it was made. 0: always kept
     JoinedStats joinedStats_;
     std::vector<ShuttleTrip> shuttleTrips_;
     AssaultState assault_;          // on a settlement's map (Assault.cpp)

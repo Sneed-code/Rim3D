@@ -48,6 +48,16 @@ struct PlantRecord {
 // Made from the Things defs of category Plant and the biome def: map generation scatters wild
 // plants by fertility, and growHour() grows them. Jobs that cut or harvest plants (C3) and
 // buildings that clear them (C4) change the layer through place(), remove() and setGrowth().
+// A map's plants as the seed made them and time grew them, and what differs from that (docs/design/joined-world.md "Saves").
+struct PlantChanges {
+    static constexpr int kSlices = 60;
+    uint64_t origin = 0;             // the layer's hash as the seed made it
+    std::vector<uint32_t> hours;     // for each sixtieth of the cells: hours lived since
+    std::vector<uint32_t> growing;   // and how many of them were growing hours
+    std::vector<PlantRecord> plants;  // cells that went their own way and have a plant
+    std::vector<uint32_t> bare;      // and those that are bare
+};
+
 class COLONY_API Plants {
 public:
     // Fills the layer for a new map. With no plant defs, no terrain defs or no biome of this name
@@ -134,6 +144,17 @@ public:
     // or names something that is not a plant.
     bool restore(const std::vector<PlantRecord>& records);
 
+    // The layer is now as the seed makes it: from here on it is known which cells go their own way.
+    void beginNatural();
+    // Only what differs from the seed's plants grown on by themselves. False if that isn't known (an older save, or hours
+    // grown in other slices than sixtieths): save records() then.
+    bool changes(PlantChanges& out) const;
+    // The other way: on a layer fresh from the seed. False as restore; `sameLand` tells whether the seed still makes the
+    // same plants (if not, the untouched cells have the new ones).
+    bool restoreChanges(const PlantChanges& in, bool& sameLand);
+    // Trees that stand no more, or were hurt, by anything but age.
+    size_t treesTouched() const { return treesTouched_; }
+
 private:
     struct Kind {
         DefId def;
@@ -156,6 +177,13 @@ private:
     // Changes a cell. The damage stays with a plant that keeps its kind and goes with it otherwise.
     void set(size_t i, uint16_t kind, uint32_t growth, uint32_t age);
     void setDamage(size_t i, uint16_t damage);
+    // Some hours of life with nothing but the soil acting on it. False if the plant dies of age.
+    bool naturalHours(size_t i, uint32_t hours, uint32_t growing, uint32_t& growth, uint32_t& age) const;
+    void touch(size_t i) {
+        if (natural_ && !growing_) {
+            touched_[i] = true;
+        }
+    }
     float trunkRadiusAt(size_t i) const;  // 0 for no plant or a plant that isn't a tree
     void syncTrunk(size_t i);
     // The biome's `forestPatches` (ours): the share of the map that is open ground, and the tree weight in
@@ -185,6 +213,14 @@ private:
     std::vector<uint16_t> damage_;  // hit points lost, 0 for most
     size_t count_ = 0;
     uint64_t hash_ = 0;
+    // beginNatural: which cells no longer follow the seed, and how long each sixtieth of the rest has lived.
+    bool natural_ = false;
+    bool growing_ = false;  // in growHourSlice, which decides for itself what is natural
+    uint64_t origin_ = 0;
+    size_t treesTouched_ = 0;
+    std::vector<bool> touched_;
+    std::vector<uint32_t> hours_;
+    std::vector<uint32_t> growingHours_;
     std::function<double(size_t)> modifier_;
     std::function<bool(size_t)> anytime_;
     std::function<float(size_t)> fertilityOverride_;

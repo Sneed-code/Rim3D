@@ -374,3 +374,60 @@ TEST_CASE("Plants: the sim spreads the hourly pass over the next hour's first mi
     }
     CHECK(sim.plants().ageHours(last) == lastAge + 1);
 }
+
+TEST_CASE("Plants: a map's plants come back from the seed and what was changed") {
+    const std::shared_ptr<const DefDatabase> defs = plantsTestRealDefs();
+    Sim lived(plantsTestSettings(5, 128), defs);
+    // Bare layers of their own, so nothing else acts on them.
+    Plants a(lived.map(), *defs, 5, "TemperateForest");
+    Plants b(lived.map(), *defs, 5, "TemperateForest");
+    CHECK(a.count() > 1000);
+    a.beginNatural();
+    b.beginNatural();
+    int cut = 0;
+    for (int hour = 0; hour < 24 * 40; ++hour) {
+        for (int slice = 0; slice < 60; ++slice) {
+            a.growHourSlice(hour % 24, slice, 60);
+        }
+        for (int k = 0; k < 3; ++k) {
+            const CellPos c{(hour * 31 + k * 57) % 128, (hour * 17 + k * 11) % 128, 0};
+            if (a.has(c) && k == 0) {
+                a.remove(c);
+                ++cut;
+            } else if (a.has(c) && k == 1) {
+                a.damage(c, 5);
+            } else if (a.has(c)) {
+                a.setGrowth(c, 0.3f);
+            }
+        }
+    }
+    a.growHourSlice(9, 0, 60);  // stopped in the middle of an hour
+    a.growHourSlice(9, 1, 60);
+    CHECK(cut > 100);
+    PlantChanges changes;
+    CHECK(a.changes(changes));
+    CHECK(changes.plants.size() + changes.bare.size() < a.count() / 2);
+    bool same = false;
+    CHECK(b.restoreChanges(changes, same));
+    CHECK(same);
+    CHECK(a.count() == b.count());
+    CHECK(a.hash() == b.hash());
+    // And they go on alike.
+    for (int slice = 2; slice < 60; ++slice) {
+        a.growHourSlice(9, slice, 60);
+        b.growHourSlice(9, slice, 60);
+    }
+    a.growHour(10);
+    b.growHour(10);
+    CHECK(a.hash() == b.hash());
+    PlantChanges again;
+    CHECK(b.changes(again));
+    CHECK(a.changes(changes));
+    CHECK(again.plants.size() == changes.plants.size());
+    CHECK(again.bare == changes.bare);
+    // A layer that isn't that seed's: said so, and what was changed still stands.
+    Plants other(lived.map(), *defs, 6, "TemperateForest");
+    other.beginNatural();
+    CHECK(other.restoreChanges(changes, same));
+    CHECK_FALSE(same);
+}

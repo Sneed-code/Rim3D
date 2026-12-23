@@ -26,6 +26,11 @@ struct JoinedWorldRules {
     float prepareSeconds = 8;  // and this much sooner still for a mover, by its speed
     float joinM = 100.0f;      // and is there, whatever it takes, when they are this near
     float sleepM = 300.0f;     // nobody nearer than this: it goes to sleep
+    // An empty tile (no town, ruin or quest place) is made for whoever will walk it, not for a farm hand at the fence: so near
+    // for those not in the player's hand, and not at all for anybody faster than this, who only passes over the land.
+    float workerJoinM = 15.0f;
+    float workerPrepareM = 60.0f;
+    float lightSpeed = 15.0f;  // metres a second
     float crossM = 2.0f;       // a pawn goes over once it is this far inside the other map, so nobody flickers on the line
     int catchUpDays = 15;      // at most this much growing is made up for after a sleep
     static JoinedWorldRules read(const DefDatabase& defs);
