@@ -34,7 +34,7 @@
   {"defName": "LieOnGround", "order": 18, "jobs": ["LayDown"], "bed": false, "enter": "LieDownSkygaze", "fadeOut": 0.5, "pose": true},
   {"defName": "TendSelf", "order": 20, "jobs": ["TendPatient"], "self": true, "clip": "SelfBandage", "once": true},
   {"defName": "TendInBed", "order": 20, "jobs": ["TendPatient", "Operate"], "self": false, "bed": true, "clip": "PairSurgery", "forward": 0.0},
-  {"defName": "TendOnGround", "order": 21, "jobs": ["TendPatient", "Operate"], "self": false, "clip": "PairTend", "forward": 0.0},
+  {"defName": "TendOnGround", "order": 21, "jobs": ["TendPatient", "Operate"], "self": false, "clip": "PairTend", "forward": 0.0, "touches": [{"by": "lead", "hand": "left", "on": "Chest", "side": "left", "from": 0.0, "to": 1.0}, {"by": "lead", "hand": "left", "on": "Hand", "side": "left", "from": 2.4, "to": 6.67}, {"by": "lead", "hand": "right", "on": "Forearm", "side": "left", "from": 3.63, "to": 4.8}, {"by": "lead", "hand": "right", "on": "Belly", "side": "left", "from": 4.97, "to": 6.1}]},
   {"defName": "Handling", "order": 20, "jobs": ["TameAnimal", "FeedAnimal"], "clip": "OfferFeed"},
   {"defName": "HandFood", "order": 20, "jobs": ["FeedPrisoner", "FeedPatient"], "clip": "HandOver", "once": true},
   {"defName": "Training", "order": 20, "jobs": ["TrainAnimal"], "clip": "TrainAnimal"},
@@ -70,9 +70,9 @@
   {"defName": "Drunk", "order": 19, "hediffs": ["BeerHigh"], "fromSeverity": 0.4, "clip": "DrunkStagger", "fadeIn": 0.5, "fadeOut": 0.5, "note": "0.4: the stage drunk."},
   {"defName": "Rage", "order": 30, "breaks": ["Tantrum"], "clip": "Tantrum"},
   {"defName": "Grief", "order": 30, "breaks": ["WanderSad", "WanderSadLong", "HideInRoom"], "enter": "SitByFire", "clip": "SadHuddle", "fadeOut": 0.5},
-  {"defName": "Chat", "order": 40, "talks": ["Chitchat", "DeepTalk"], "apart": 1.182, "leadTurn": 27.0, "partnerTurn": -41.7, "clip": "PairChitchat", "partner": "PairChitchatB"},
+  {"defName": "Chat", "order": 40, "talks": ["Chitchat", "DeepTalk"], "apart": 1.182, "leadTurn": 27.0, "partnerTurn": -41.7, "clip": "PairChitchat", "partner": "PairChitchatB", "touches": [{"by": "lead", "hand": "left", "on": "Forearm", "side": "right", "from": 3.1, "to": 4.33}]},
   {"defName": "Argue", "order": 40, "talks": ["Slight", "Insult", "Breakup"], "apart": 1.123, "leadTurn": 9.9, "partnerTurn": -37.1, "clip": "PairArgument", "partner": "PairArgumentB", "to": 6.0},
-  {"defName": "Hug", "order": 40, "talks": ["KindWords"], "apart": 2.038, "leadTurn": 1.8, "partnerTurn": 0.3, "clip": "PairHugA", "partner": "PairHugB", "rate": 1.05},
-  {"defName": "Propose", "order": 40, "talks": ["MarriageProposal"], "apart": 1.291, "leadTurn": 6.4, "partnerTurn": 3.7, "clip": "PairProposal", "partner": "PairProposalB"},
-  {"defName": "Cuddle", "order": 20, "when": "couple", "apart": 0.709, "leadTurn": 73.0, "partnerTurn": -90.3, "clip": "PairCuddle", "partner": "PairCuddleB", "anchor": "seat", "enter": "SitDown", "exit": "StandUp"}
+  {"defName": "Hug", "order": 40, "talks": ["KindWords"], "apart": 2.038, "leadTurn": 1.8, "partnerTurn": 0.3, "clip": "PairHugA", "partner": "PairHugB", "rate": 1.05, "closer": 0.092, "touches": [{"by": "lead", "hand": "left", "on": "UpperBack", "side": "left", "from": 1.1, "to": 3.27}, {"by": "lead", "hand": "right", "on": "UpperBack", "side": "right", "from": 1.1, "to": 3.27}, {"by": "partner", "hand": "left", "on": "UpperBack", "side": "right", "from": 1.1, "to": 3.27}, {"by": "partner", "hand": "right", "on": "UpperBack", "side": "left", "from": 1.1, "to": 3.27}]},
+  {"defName": "Propose", "order": 40, "talks": ["MarriageProposal"], "apart": 1.291, "leadTurn": 6.4, "partnerTurn": 3.7, "clip": "PairProposal", "partner": "PairProposalB", "touches": [{"by": "lead", "hand": "left", "on": "Hand", "side": "right", "from": 7.4, "to": 9.5}, {"by": "lead", "hand": "right", "on": "Hand", "side": "left", "from": 7.23, "to": 9.5}]},
+  {"defName": "Cuddle", "order": 20, "when": "couple", "apart": 0.709, "leadTurn": 73.0, "partnerTurn": -90.3, "clip": "PairCuddle", "partner": "PairCuddleB", "anchor": "seat", "enter": "SitDown", "exit": "StandUp", "closer": 0.184, "touches": [{"by": "lead", "hand": "left", "on": "Shoulder", "side": "left", "from": 0.0, "to": 6.2}]}
 ]

@@ -8,6 +8,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/JobType.h"
+#include "ColonySim/PairFit.h"
 
 #include <cstdint>
 #include <string>
@@ -57,6 +58,10 @@ struct WorkMotion {
     float apart = 0.0f;
     float leadTurn = 0.0f;
     float partnerTurn = 0.0f;
+    // Found from the captured motion by tools/mocap/pair_touch.py (docs/design/pair-motions.md): how much nearer they stand
+    // so that those who hold each other touch (metres), and which hand rests where on the other, when.
+    float closer = 0.0f;
+    std::vector<pairfit::Touch> touches;
     // When it applies. An empty list means any.
     std::vector<JobType> jobs;
     std::vector<DefId> at;          // Things: the building worked at
@@ -119,14 +124,15 @@ struct COLONY_API MotionBook {
     const WorkMotion* pair(DefId talk) const;
 };
 
-// Where the two of a pair stand: the middle of them stays, each takes at most `maxStep` metres.
+// Where the two of a pair stand: the middle of them stays, each takes at most `maxStep` metres. `scale`: their mean height
+// over the motion's; `more`: metres added for heavy bodies, taken off for thin ones (pairfit::pairApart).
 struct PairPlace {
     bool ok = false;
     float leadX = 0.0f, leadY = 0.0f, leadFaceX = 1.0f, leadFaceY = 0.0f;
     float partnerX = 0.0f, partnerY = 0.0f, partnerFaceX = -1.0f, partnerFaceY = 0.0f;
 };
 COLONY_API PairPlace placePair(const WorkMotion& motion, float leadX, float leadY, float partnerX, float partnerY, float scale,
-                               float maxStep);
+                               float maxStep, float more = 0.0f);
 
 // A long tool held in both fists and worked on the ground (a broom): its axis (unit, `z` up) tipped so the head, `reach`
 // metres from the upper fist `gripZ` metres over the floor, comes down on it; at most `maxDegrees` off the fists' line.

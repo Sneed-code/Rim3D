@@ -62,7 +62,9 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/PairFit.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/WorkMotions.h"
 
 namespace
 {
@@ -81,6 +83,9 @@ namespace
 		const std::vector<colony::MotionView>& Motions = Bridge.GetCurrentSnapshot().motions;
 		return Now.motion >= 0 && static_cast<size_t>(Now.motion) < Motions.size() ? &Motions[static_cast<size_t>(Now.motion)] : nullptr;
 	}
+
+	colony::arm::V3 PawnFitV(const FVector& V) { return colony::arm::V3{V.X, V.Y, V.Z}; }
+	FVector PawnFitF(const colony::arm::V3& V) { return FVector(V.x, V.y, V.z); }
 
 	/** True while the sim shows this pawn kissing its partner (the Kiss interaction, docs/design/lovin.md "Kisses"). */
 	bool PawnIsKissing(const USimSubsystem& Bridge, const colony::ThingView& Now)
@@ -680,6 +685,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	ApplyLimbs(Now);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
+	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bRagdoll)
 	{
@@ -6859,6 +6865,93 @@ double ASimPawnActor::DistanceToDrawnBodyCm(const FVector& Point) const
 // theirs); both close the forward gap. A lean of t degrees moves the head forward r cos t and down r sin t per radian,
 // r the measured spine-to-head length, so the step is the least-squares answer for both errors at once, damped so the
 // heads ease together over about half a second and never overshoot through each other.
+bool ASimPawnActor::GetFitBody(colony::pairfit::Body& Out) const
+{
+	const USkeletalMeshComponent* Mesh = GetDecalMesh();
+	static const FName PairBones[] = {TEXT("pelvis"), TEXT("spine_03"), TEXT("neck_01"), TEXT("head"), TEXT("upperarm_l"), TEXT("upperarm_r"), TEXT("lowerarm_l"),
+		TEXT("lowerarm_r"), TEXT("hand_l"), TEXT("hand_r"), TEXT("middle_01_l"), TEXT("middle_01_r"), TEXT("thigh_l"), TEXT("thigh_r"), TEXT("calf_l"), TEXT("calf_r")};
+	colony::arm::V3* const PairJoints[] = {&Out.pelvis, &Out.chest, &Out.neck, &Out.head, &Out.shoulder[0], &Out.shoulder[1], &Out.elbow[0], &Out.elbow[1],
+		&Out.wrist[0], &Out.wrist[1], &Out.knuckle[0], &Out.knuckle[1], &Out.hip[0], &Out.hip[1], &Out.knee[0], &Out.knee[1]};
+	static_assert(UE_ARRAY_COUNT(PairBones) == UE_ARRAY_COUNT(PairJoints), "one joint for each bone");
+	if (!Mesh)
+	{
+		return false;
+	}
+	for (int32 I = 0; I < UE_ARRAY_COUNT(PairBones); ++I)
+	{
+		if (Mesh->GetBoneIndex(PairBones[I]) == INDEX_NONE)
+		{
+			return false;
+		}
+		*PairJoints[I] = PawnFitV(Mesh->GetBoneLocation(PairBones[I]));
+	}
+	// Ahead = right x up, both along the body itself (it may lie or hang).
+	Out.front = colony::arm::normal(colony::arm::cross(colony::arm::sub(Out.shoulder[1], Out.shoulder[0]), colony::arm::sub(Out.neck, Out.pelvis)));
+	Out.size = 100.0 * GetBodyScale();
+	Out.girth = bHasLooks ? Looks.Weight : 0.0;
+	return true;
+}
+
+void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	const colony::MotionView* View = PawnMotionView(Bridge, Now);
+	const colony::MotionTrack::Frame& Frame = MotionTrack.now();
+	const bool bAtIt = View && View->with != colony::kNoEntity && MotionTrack.atMain() && Frame.take >= 0;
+	if (!Anim || (!bAtIt && !bPairFitOn))
+	{
+		return;
+	}
+	if (bRagdoll)
+	{
+		PairFollow.reset();
+	}
+	USimPawnSubsystem* Pawns = bAtIt && !bRagdoll && GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(View->with) : nullptr;
+	const colony::MotionBook* Book = Pawns ? &Pawns->GetMotionBook() : nullptr;
+	const colony::WorkMotion* Motion = Book ? Book->find(MotionTrack.playing()) : nullptr;
+	colony::pairfit::Body Mine;
+	colony::pairfit::Body Theirs;
+	if (Partner && Motion && static_cast<size_t>(Frame.take) < Book->takes.size() && GetFitBody(Mine) && Partner->GetFitBody(Theirs))
+	{
+		// The arms as the clip has them, not as this drew them the frame before: the hidden mannequin's, at this body's lengths.
+		if (Body && Body->GetBoneIndex(TEXT("hand_l")) != INDEX_NONE)
+		{
+			for (int32 Side = 0; Side < 2; ++Side)
+			{
+				const TCHAR* S = Side == 1 ? TEXT("r") : TEXT("l");
+				const auto Along = [this, S](const TCHAR* From, const TCHAR* To)
+				{
+					const FVector A = Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), From, S)));
+					return PawnFitV((Body->GetBoneLocation(FName(*FString::Printf(TEXT("%s_%s"), To, S))) - A).GetSafeNormal());
+				};
+				using namespace colony::arm;
+				const double Upper = length(sub(Mine.elbow[Side], Mine.shoulder[Side]));
+				const double Lower = length(sub(Mine.wrist[Side], Mine.elbow[Side]));
+				const double Palm = length(sub(Mine.knuckle[Side], Mine.wrist[Side]));
+				Mine.elbow[Side] = add(Mine.shoulder[Side], mul(Along(TEXT("upperarm"), TEXT("lowerarm")), Upper));
+				Mine.wrist[Side] = add(Mine.elbow[Side], mul(Along(TEXT("lowerarm"), TEXT("hand")), Lower));
+				Mine.knuckle[Side] = add(Mine.wrist[Side], mul(Along(TEXT("hand"), TEXT("middle_01")), Palm));
+			}
+		}
+		const colony::MotionTake& Take = Book->takes[static_cast<size_t>(Frame.take)];
+		PairFollow.step(Mine, Theirs, View->side == static_cast<uint8>(colony::MotionSide::Partner) ? 1 : 0, Motion->touches, Frame.time, Take.seconds, Take.loop,
+			colony::arm::V3{0.0, 0.0, 1.0}, 1.0, GameDelta);
+	}
+	else
+	{
+		PairFollow.release(GameDelta);
+	}
+	const colony::pairfit::Fit& Fit = PairFollow.now();
+	bPairFitOn = bAtIt || !PairFollow.idle();
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const colony::pairfit::HandGoal& Hand = Fit.hand[Side];
+		Anim->SetPairHand(Side == 1, static_cast<float>(Hand.weight), PawnFitF(Hand.wrist), PawnFitF(Hand.frame.fingers), PawnFitF(Hand.frame.palm), PawnFitF(PairFollow.pole(Side)));
+	}
+	Anim->SetHeadTip(static_cast<float>(Fit.nod), static_cast<float>(Fit.aside));
+}
+
 void ASimPawnActor::UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta)
 {
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();

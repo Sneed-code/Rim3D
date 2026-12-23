@@ -51,7 +51,8 @@ Which clip plays for what is data: `data/defs/Motions/Motions.json` (one def per
 Fields of a motion: `jobs`, `activities` (recreation), `breaks`, `talks` say when; `at` limits it to buildings;
 `bed`/`seated`/`high`/`rising`/`low`/`tight`/`self` narrow it; `enter`, `clip`, `exit`, `partner` are the takes; `from`,
 `to`, `rate`, `once`, `fadeIn`, `fadeOut` how they play; `forward` steps up to the bench; `sideways` is where a bed clip
-stands beside the bed (no room there: `tight`, the plain sleeping pose); `apart`, `leadTurn`, `partnerTurn` place a pair.
+stands beside the bed (no room there: `tight`, the plain sleeping pose); `apart`, `leadTurn`, `partnerTurn` place a pair. `closer` and
+`touches` fit the pair to bodies of any size and are found by a tool, never set by hand ([pair-motions.md](pair-motions.md)).
 
 ### Clips cut for the game
 
