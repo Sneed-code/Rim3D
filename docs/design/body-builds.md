@@ -77,8 +77,19 @@ bodies, and the garment's build shapes are lifted by what is missing (at most 3.
 lift and has to clear them as well (at most 7 cm; shirts hang over the waistband the same way). It adds about a minute and a half per sex to garments-fit. Before it, the giant and obese man
 in a sweater with his arms overhead showed 328 cm2; now none.
 
-Left over: gaps. On the biggest bodies a coat or a blouse hangs open wider than on the average body, and the skin cut away under it can
-come into view (at most 60 to 90 cm2 in one garment, running or sitting, with nothing worn under it). The mask is one for all bodies.
+Gaps, solved after that table was made: on the biggest bodies a coat or a blouse hangs open wider than on the average body, and the
+skin cut away under it came into view as a hole. `mh_cover_gaps.py` (last step of `lift_in_poses`, about 40 s a sex) now draws that skin again
+instead of changing any garment: every piece that comes into view on any body in any pose, unless it would poke through the cloth in any pose
+on the average or petite body, or on the big ones more than a third as often as it closes a hole. The mask stays one for all bodies.
+
+| Body (`build_check.py`) | Mean gap before / after, men | Women | Mean skin through cloth, men | Women |
+|---|---|---|---|---|
+| average | 1.6 / 1.3 | 0.5 / 0.2 | 1.8 / 1.8 | 1.9 / 1.9 |
+| obese | 3.4 / 1.4 | 3.0 / 1.1 | 1.5 / 1.6 | 1.7 / 2.2 |
+| giant and obese | 8.0 / 2.8 | 5.6 / 1.6 | 2.2 / 2.4 | 1.2 / 1.6 |
+
+Worst open coat, shirt or blouse on the giant and obese body: 77 cm2 before, 19 after (long cardigan, men), most of them 0 to 5. Left: up to 64 cm2 in trousers when they
+sit, run or crouch; that is mostly the crotch's own cut (cover bit 31), which stays because the body stands out past the trousers there.
 
 ## Suits of armour
 

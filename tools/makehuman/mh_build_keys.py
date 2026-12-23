@@ -363,3 +363,5 @@ def lift_in_poses(rig, body, garments, builds, cover_png, log=print):
             co = np.empty(len(g.data.vertices) * 3, dtype=np.float32)
             key.data.foreach_get("co", co)
             key.data.foreach_set("co", (co.reshape(-1, 3) + move @ back.T).astype(np.float32).reshape(-1))
+    from mh_cover_gaps import give_back
+    give_back(fit, cover_png, log=log)      # and where the cloth hangs open, the skin under it is drawn

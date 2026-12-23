@@ -16,7 +16,8 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
    - Out of a trunk is out from its line, never along it. A limb stays on the side it took. If stuck it tries afresh, then round either side.
    - A hand holds its place as long as the elbow can clear the arm; a hand on a grip, a rein or a tool never moves (`fixed`).
    - An arm that reaches for somebody's back goes round them. Two trunks in one place step apart, level (at most 20 cm).
-   - Someone held in jaws has their legs led out along the gap between the jaws (`gripped`, `lane`).
+   - Someone held in jaws has their legs led out along the gap between the jaws (`gripped`, `lane`): each thigh slopes from the hip to the gap between the lips (`gap`, `open`, `lips`),
+     two legs side by side, never through the snout above it.
    - No limb moves off its animation faster than 2 m/s, and it eases back in 0.2 s, so nothing pops.
    - Flesh on flesh is not clipping: a thigh folded on a belly, a neck, the first part of a limb at its joint, 1 cm of give anywhere.
 3. **The checker** (`tools/clipping`). It runs the same C++ over every clip and pair on a small woman, an average man, a big man and a
@@ -30,6 +31,7 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
 | A clip for two | its Motions def, `find_touches.py` (pair-motions.md), then `python3 tools/clipping/check.py pairs <Motion>` |
 | An animal, mech or robot | nothing: it is measured from its mesh. To ride it: `beasts.py ride` with its model |
 | A grab by a big animal | `beasts.py jaw`: give the solver the way between its jaws |
+| A garment that opens (coat, blouse) | Nothing: `garments-fit` draws the skin again wherever the cloth opens on some body in some pose (`mh_cover_gaps.py`). Never change a garment for it |
 | Code that must stay out of a body (cloth, hair, a carried thing) | `ASimPawnActor::GetBodyTubes`, or `BodyTubes::Of` and `PlaceDrawn` for any mesh. Never measure bodies again |
 
 **Never** fix a clip by hand, add a special case for one animation, or raise a limit in `known.json` to get a pass. If the rule fails, improve the rule.
