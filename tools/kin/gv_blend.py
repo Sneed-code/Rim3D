@@ -18,7 +18,10 @@ import json; tx='/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/'
 G=np.load(f'g_{sex}_Tank.npz'); gv=G['m0_co'].astype(float); gs=np.r_[0,np.cumsum(G['m0_ls'])]; gf=[tuple(map(int,G['m0_lv'][a:b])) for a,b in zip(gs[:-1],gs[1:])]
 from mathutils.kdtree import KDTree
 kd=KDTree(len(gv)); [kd.insert(p,i) for i,p in enumerate(gv)]; kd.balance(); under=np.array([kd.find(p)[2]<.02 for p in P])
-under&=False; gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*.005
+under&=False
+L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic' if sex.endswith('Female') else 'PantsCargo')); lv_=L_['m0_co'].astype(float); ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
+under|=(P[:,2]<lv_[:,2].max()-.01)&(P[:,2]>lv_[:,2].min()+.05)&(np.abs(P[:,0])<.30); ln_=bpy.data.meshes.new('p'); ln_.from_pydata(lv_.tolist(),[],lf_); lv_=lv_+np.array([v.normal[:] for v in ln_.vertices])*.003
+gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*.005
 no=lambda nt,t,**k:[(lambda n:([setattr(n,a,b) for a,b in k.items()],n)[1])(nt.nodes.new(t))][0]
 def tex(nt,p,nc=True,uv=None):
     i=no(nt,'ShaderNodeTexImage'); i.image=bpy.data.images.load(os.path.abspath(p)); 
@@ -27,6 +30,7 @@ def tex(nt,p,nc=True,uv=None):
     return i
 o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',D['body_uv'][u].astype('f4').ravel())
 b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); bu.inputs['Strength'].default_value=.5; bu.inputs['Distance'].default_value=.0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.62; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.4
+nt=mesh('trousers',lv_,lf_,L_['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
 nt=mesh('tank',gv,gf,G['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.035,.03,1); b.inputs['Roughness'].default_value=.9
 E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); hs=no(nt,'ShaderNodeMix',data_type='RGBA',blend_type='MULTIPLY'); hs.inputs[0].default_value=1; hs.inputs[7].default_value=(5,3.6,.6,1); nt.links.new(t.outputs[0],hs.inputs[6]); nt.links.new(hs.outputs[2],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.1
 # parts

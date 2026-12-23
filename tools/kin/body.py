@@ -142,7 +142,10 @@ def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,se
         for vo,no in done:   # what is worn over something else lies outside it
             dd,j=cKDTree(vo).query(v); push=np.where(dd<3,np.clip(.35-((v-vo[j])*no[j]).sum(1),0,2.),0); v=v+no[j]*push[:,None]
         done.append((v,vnorm(v,gt)))
-        add('cl%d'%i,v,FF,uv=Z['m0_uv']); mats['cl%d'%i]=dict(tex=tx[0],nrm=tx[1],rough=.85,thick=kw.get('thick',.0012),**kw)
+        uv_=Z['m0_uv']
+        if w and name=='JeansClassic':
+            low=v[:,2].max()-6.5; stay=[v[list(f),2].max()<low for f in FF]; uv_=uv_[np.repeat(stay,[len(f) for f in FF])]; FF=[f for f,q_ in zip(FF,stay) if q_]
+        add('cl%d'%i,v,FF,uv=uv_); mats['cl%d'%i]=dict(tex=tx[0],nrm=tx[1],rough=.85,thick=kw.get('thick',.0012),**kw)
         kk,bb_=sample(v,gt,24000,rng); cov.append((v[gt[kk]]*bb_[...,None]).sum(1))
     hid=np.zeros(len(P),bool)
     if cov:
@@ -164,8 +167,8 @@ def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,se
     add('body',P,FB,c=col,r=rough); inhead=box is None or (c[2]>lo[2] and c[2]<hi[2])
     # tail
     if box is None or p.get('showtail'):
-        bend=p.get('tail') or dict(yaw=([0,.3,.6,1],[0,12,50,75]),pitch=([0,.12,.45,.7,.88,1],[-35,-68,-62,-25,20,50])); ln,ra,rb=(50,2.0,1.6) if KIN=='wolf' else (92,2.1,1.55) if w else (96,2.5,1.9); tp,tf,td,tn,tt=tail(D,ln,ra,rb,bend if KIN!='wolf' else dict(yaw=([0,.4,1],[0,10,25]),pitch=([0,.15,.6,1],[-30,-66,-62,-30]))); add('tail',tp,tf,c=np.ones((len(tp),1))*np.array(K['base'])*.6)
-        tf_=dict(L=np.interp(tt,[0,.1,.6,.95,1],[2.0,5.5,8.2,7.6,5.5] if KIN=='wolf' else [.5,.7,1.0,1.25,1.1])*(1 if w else 1.35 if KIN!='wolf' else 1.15),d=td,N=tn,bare=np.zeros(len(tp)),lift=(.80 if KIN=='wolf' else .22)*np.ones(len(tp))); c3,l3,k3,b3=grow_fur(tp,tri(tf),tf_,int(n*dens*.12),rng); CC.append(c3)
+        bend=p.get('tail') or dict(yaw=([0,.3,.6,1],[0,12,50,75]),pitch=([0,.12,.45,.7,.88,1],[-35,-68,-62,-25,20,50])); ln,ra,rb=(50,1.5,.7) if KIN=='wolf' else (92,2.1,1.55) if w else (96,2.5,1.9); tp,tf,td,tn,tt=tail(D,ln,ra,rb,bend if KIN!='wolf' else dict(yaw=([0,.4,1],[0,10,25]),pitch=([0,.15,.6,1],[-30,-66,-62,-30]))); add('tail',tp,tf,c=np.ones((len(tp),1))*np.array(K['base'])*.6)
+        tf_=dict(L=np.interp(tt,[0,.1,.6,.95,1],[1.4,4.5,9.5,8.0,6.0] if KIN=='wolf' else [.5,.7,1.0,1.25,1.1])*(1 if w else 1.35 if KIN!='wolf' else 1.15),d=td,N=tn,bare=np.zeros(len(tp)),lift=np.interp(tt,[0,.15,.45,.75,.92,1],[.10,.55,1.05,.75,.30,.05]) if KIN=='wolf' else .22*np.ones(len(tp))); c3,l3,k3,b3=grow_fur(tp,tri(tf),tf_,int(n*dens*.12),rng); CC.append(c3)
         rt=np.c_[(tt[tri(tf)[k3]]*b3).sum(1)*ln,np.zeros((len(c3),2))]; bands=ss(.45,.6,np.sin(rt[:,0]*1.05)*.5+.5+.15*rng.normal(size=len(rt)))*ss(35,60,rt[:,0]); bands=np.maximum(bands,ss(ln*.93,ln*.96,rt[:,0])); ti=centres(tp,np.full(len(tp),2.6),rng); tq=(tp[tri(tf)[k3]]*b3[...,None]).sum(1)
         cb=paint(tq,tp[ti],np.full(len(ti),1.05),coat,rng,np.ones(len(ti)),np.zeros(len(tq))); bd=bands[:,None]*(K['pattern']!='none')*(1 if K['pattern']!='wolf' else 0); cb=paint(tq,tp[ti],np.full(len(ti),1.05),coat,rng,np.ones(len(ti)),np.zeros(len(tq)),np.clip(ss(ln*.72,ln*.92,rt[:,0])+.35*ss(-.2,.9,(tn[tri(tf)[k3]]*b3[...,None]).sum(1)[:,1]),0,1)) if K['pattern']=='wolf' else cb; BB.append((cb*(1-bd)+bd*np.array(K['spot']))*rng.lognormal(0,.22,(len(c3),1))); WW.append(np.full(len(c3),1.15))
     if inhead:
