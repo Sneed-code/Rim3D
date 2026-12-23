@@ -73,6 +73,21 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["disallowed"] = restore->disallowed;
         return j;
     }
+    if (const auto* talentMove = std::get_if<UseTalentMoveCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(talentMove->pawn);
+        j["talent"] = talentMove->talent;
+        return j;
+    }
+    if (const auto* talentXp = std::get_if<AddTalentXpCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(talentXp->pawn);
+        j["amount"] = talentXp->amount;
+        return j;
+    }
+    if (const auto* carry = std::get_if<CarryWeaponCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(carry->pawn);
+        j["item"] = entt::to_integral(carry->item);
+        return j;
+    }
     if (const auto* focus = std::get_if<FocusCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(focus->pawn);
         j["target"] = entt::to_integral(focus->target);
@@ -680,15 +695,6 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, SetGrowingZoneCropCommand>) {
                 j["zone"] = c.zone;
                 j["crop"] = c.crop;
-            } else if constexpr (std::is_same_v<Type, UseTalentMoveCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["talent"] = c.talent;
-            } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["amount"] = c.amount;
-            } else if constexpr (std::is_same_v<Type, CarryWeaponCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["item"] = entt::to_integral(c.item);
             } else if constexpr (std::is_same_v<Type, SetNarratorCommand>) {
                 j["narrator"] = c.narrator;
                 j["difficulty"] = c.difficulty;
@@ -896,7 +902,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||

@@ -307,7 +307,7 @@ bool UImperialShipSubsystem::Show(const FVector& Origin, float YawDegrees)
 		const FSlot Slot = Add(Model, Frame);
 		for (int32 Part = Guns; Part < Parts; ++Part)
 		{
-			const colony::ShipPart& Loose = Battery.part(Part);
+			const colony::ShipHullPart& Loose = Battery.part(Part);
 			if (Model == TEXT("IS_") + FString(UTF8_TO_TCHAR(Loose.piece.c_str())) && ImperialShipGap(Loose.at, Frame.at) < 0.01 && Loose.mirror == Slot.bMirror)
 			{
 				PartSlots[Part].Add(Slot);
