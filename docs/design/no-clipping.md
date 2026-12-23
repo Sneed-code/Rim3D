@@ -20,7 +20,7 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
    - Someone held in jaws has their legs led out along the gap between the jaws (`gripped`, `lane`): each thigh slopes from the hip to the gap between the lips (`gap`, `open`, `lips`),
      two legs side by side, never through the snout above it.
    - No limb moves off its animation faster than 2 m/s, and it eases back in 0.2 s, so nothing pops.
-   - Flesh on flesh is not clipping: a thigh folded on a belly, a neck, the first part of a limb at its joint, 1 cm of give anywhere.
+   - Flesh on flesh is not clipping: a thigh folded on a belly, a neck, a giant's raised shoulder against his jaw (up to 5 cm; seen in pictures, it looks natural), the first part of a limb at its joint, 1 cm of give anywhere.
 3. **The checker** (`tools/clipping`). It runs the same C++ over every clip and pair on a small woman, an average man, a big man and a
    heavy woman, and fails what is left over 2 cm deep for more than one frame in fifty.
 
@@ -36,17 +36,19 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
 | Code that must stay out of a body (cloth, hair, a carried thing) | `ASimPawnActor::GetBodyTubes`, or `BodyTubes::Of` and `PlaceDrawn` for any mesh. Never measure bodies again |
 
 **Never** fix a clip by hand, add a special case for one animation, or raise a limit in `known.json` to get a pass. If the rule fails, improve the rule.
+The checker's people (`CAST` in `check.py`) include the game's builds from `assets/mh_builds`, so new body shapes are tested by running it again.
 A clip whose capture is broken is replaced. Setup of the preview bodies: `tools/mocap/pair/setup.sh`, `extract.py`.
 
 ## Results (2026-12-23, preview bodies)
 
 | What | Frames over 2 cm before | after |
 | --- | --- | --- |
-| 144 clips on 4 bodies | 10.3% | 0.02% |
-| Arguing | 50% | 0 |
-| Proposing | 10 to 60% | 0 |
+| 144 clips on 4 ordinary bodies | 10.3% | 0.02% |
+| 144 clips on the game's own builds (a giant, a giant and obese man, an obese woman) | 44% | 0.01% |
+| Arguing | 34 to 68% | 0 |
+| Proposing | 9 to 96% | 0 |
 | Cuddling on a sofa | 73 to 100% | 0 to 4% |
-| Hugging | 62 to 69% | 3 to 19% |
+| Hugging | 62 to 78% | 0 to 14% |
 | Riding a horse | 100% | 0 |
 
 ## Cost

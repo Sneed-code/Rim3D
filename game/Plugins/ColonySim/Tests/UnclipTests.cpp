@@ -240,6 +240,22 @@ TEST_CASE("Unclip: a leg held between jaws leaves by the gap between the lips") 
     CHECK(arm::length(arm::sub(pose[2].at, pose[1].at)) == doctest::Approx(0.4).epsilon(0.01));
 }
 
+TEST_CASE("Unclip: a giant's shoulders may rise to his jaw, but nothing else of his may") {
+    // Chest 0, neck 1 and head 2, and beside the neck a shoulder 3; an upper arm 4 hangs on it. Every bone is one block of skin.
+    const std::vector<int> parent{-1, 0, 1, 0, 3};
+    const std::vector<Frame> rest{unclipAt(0, 0, 1.3), unclipAt(0, 0, 1.5), unclipAt(0, 0, 1.62), unclipAt(0.05, 0, 1.45), unclipAt(0.2, 0, 1.45)};
+    std::vector<unclip::BoneTube> tubes;
+    for (int b = 0; b < 5; ++b) {
+        tubes.push_back({b, Tube{{0, 0, 0}, {b >= 3 ? 0.1 : 0.0, 0, b >= 3 ? 0.0 : 0.1}, 0.04, 0.04}});
+    }
+    unclip::Rig rig;
+    rig.build(parent, rest, tubes, {unclip::Limb{{1, 2}, 0.3, false, true}});
+    CHECK(rig.allowed(2, 3) > 100.0);
+    CHECK(rig.allowed(3, 2) > 100.0);
+    CHECK(rig.allowed(2, 4) < 0.01);
+    CHECK(rig.allowed(2, 0) < 0.01);
+}
+
 TEST_CASE("Unclip: a hand on a grip stays on it") {
     Doll doll;
     // The hand in front of the chest, the elbow pressed into the ribs.

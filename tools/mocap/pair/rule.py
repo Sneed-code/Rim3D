@@ -48,12 +48,13 @@ def arms(bo,D,X,f,right,o):
         for k in KIDS[I['hand_'+sd]]: D2[k]=ha@D[k]
         D=D2; X=fk2(bo,D,X)
     return D,X
+def stands(o): g=o['girth']; return o['h']*(.018*max(-1,min(1,g))+.055*max(0,min(2,g-1)))  # pairApart in PairFit.cpp
 class Two:
     """The two as the game does it: each frame from the bodies drawn the frame before."""
     def __init__(s,M,a,b,at=(0,0),seat=None,fps=15):
         if M not in _T: _T[M]=find(M)
         s.M,s.a,s.b,s.at,s.seat,s.fps=M,a,b,at,seat,fps; s.F=[L.pf_new(),L.pf_new()]; s.st=[(0,0,0)]*2; s.last=None
-        s.ap=(MOT[M]['apart']-_T[M][3])*(a['h']+b['h'])/2+.018*(a['girth']*a['h']+b['girth']*b['h'])
+        s.ap=(MOT[M]['apart']-_T[M][3])*(a['h']+b['h'])/2+stands(a)+stands(b)
     def at_(s,t):
         T,secs,lp,_=_T[s.M]; d=MOT[s.M]; ct=t*d.get('rate',1); ct=ct%((clip(d['clip']).L-1)/30) if lp else ct
         q=pair(s.M,s.a,s.b,t,apart=s.ap,at=s.at,seat=s.seat); T=np.array(T,'f8').reshape(-1,6)

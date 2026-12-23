@@ -7,7 +7,8 @@ import rend as R, bpy
 OUT=WORK+'/clipfilm'; RATE=15
 # name, what, bodies, from second, seconds, camera from and to (beside the body), lens
 SEG=[('trex','jaw','man',.1,1.8,(-3.3,-2.2,.3),(.1,.45,0),64),('ride','ride','man',0.,2.2,(-2.3,-1.7,.6),(0,-.25,-.02),70),('argue','Argue','bigman+smallwoman',1.2,1.8,(-.3,-3.6,.35),(0,0,.0),62),
-     ('hug','Hug','man+woman',1.,2.8,(-.5,-3.3,.3),(0,0,.12),76),('sit','CampfireSit','bigman',1.,2.2,(-1.3,-2.4,.9),(-.05,-.15,-.05),78)]
+     ('hug','Hug','man+woman',1.,2.8,(-.5,-3.3,.3),(0,0,.12),76),('sit','CampfireSit','bigman',1.,2.2,(-1.3,-2.4,.9),(-.05,-.15,-.05),78),
+     ('bighug','Hug','giantobese+smallwoman',1.,2.8,(-.5,-3.8,.3),(0,0,.12),70),('bigsofa','Cuddle','giantobese+smallwoman',1.,2.8,(-.6,-3.6,.5),(0,0,.1),70),('stretch','WakeUpStretch','giantobese',.5,2.8,(-.7,-2.6,.6),(0,0,.45),78)]
 def run(what,bodies):
     if what=='jaw': a,_,_,_,k=jaw(bodies); return [who(bodies)],[([p],[q]) for _,p,q in k]
     if what=='ride': a,_,_,_,k=ride(bodies,'Trot',3.); return [who(bodies)],[([p],[q]) for _,p,q in k]

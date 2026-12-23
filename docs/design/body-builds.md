@@ -27,14 +27,22 @@ feet". All bodies are adults. Everything here is one rule for all: nothing is ma
 ## The shapes
 
 - `tools/makehuman/mh_builds.py` sculpts ten shapes for each sex on MakeHuman's mesh: `Obese`, `FatBelly`, `FatHips`, `FatUpper`,
-  `Massive`, `MuscleTorso`, `MuscleArms`, `MuscleLegs`, `Petite`, `BigBoned`. The muscles are a list of some 35 lines on the body
-  with a width and a height; so is the fat. Change the list and run it again: `python tools/makehuman/mh_builds.py <MakeHuman data>`
-  writes `assets/mh_builds/` (in Git, 1.3 MB). `creator.json` names them as the last morphs of each base.
+  `Massive`, `MuscleTorso`, `MuscleArms`, `MuscleLegs`, `Petite`, `BigBoned`. Run `python tools/makehuman/mh_builds.py <MakeHuman
+  data>` after a change: it writes `assets/mh_builds/` (in Git, 2 MB). `creator.json` names them as the last morphs of each base.
+- **Muscles** (sneed, 2026-12-23: the first giant was swollen, not built): `mh_muscles.py` lists some 50 real muscles, each as the patch of
+  skin between its own borders, from where it starts to where it ends, with a height and a place where it is thickest. It swells between its
+  borders and stops at them, so grooves come by themselves: three heads of the shoulder, two plates of the chest, lats, serratus, six
+  belly blocks, biceps apart from triceps, the four of the thigh, two heads of the calf. They sit on MakeHuman's own muscular man. At
+  the fullest his shoulders are about 3.6 heads wide and his waist 1.4 (average man: 2.4 and 1.2). A woman gets 0.72 of it.
+- **Fat** (`FAT`, `FOLDS`): lines where it gathers, a pull straight down for what hangs, and lines where it folds over itself: under the
+  belly, at the flanks, on the back, under the chest and the seat.
+- **Faces** (`FACES`): the head follows by the same sliders. Fat: full cheeks, double chin, thick neck, smaller eyes. Muscle: wide
+  square jaw, heavy brow, thick neck. Petite: narrow jaw, slim neck. A woman's muscular face takes 0.45 of his. Expressions add on top.
 - **Joints.** A big body's shoulders and hips are further apart. `creator.json` "builds" says by how many metres each arm and leg
   joint moves out; the export takes that out of the shapes (`mh_build_keys.joints_carry`) and the game moves the joints
   (`FMakeHumanSuitNode`), so an arm still turns about its own shoulder. The same node sizes hands and feet and keeps hanging arms and standing
   thighs clear of a wide body.
-- **Muscle lines.** `mh_muscle_map.py` bakes the same list of muscles into `muscle_normal.png` beside each body: edges, fibres. The skin
+- **Muscle lines.** `mh_muscle_map.py` bakes the same list of muscles into `muscle_normal.png` beside each body: what the body's points are too coarse for, the sharp borders and the fibres. The skin
   shows it by `MuscleDefinition` (`docs/design/skin-rules.md`), under its own pores, veins and creases.
 
 ## The tick box
@@ -68,14 +76,15 @@ Skin showing through one garment, mean over all garments and poses, cm2 (a palm 
 |---|---|---|---|---|
 | average (the old fit, unchanged) | 1.7 | 1.8 | 43, HoodedJacket, arms_up | 1.8 / 0.5 |
 | petite | 1.6 | 1.6 | 43, HoodedJacket, arms_up | 1.8 / 0.3 |
-| obese | 1.4 | 1.7 | 46, VikingTunic, crouch | 3.7 / 3.2 |
-| giant of muscle | 1.7 | 0.8 | 32, HoodedJacket, stand | 3.9 / 1.6 |
-| giant and obese | 2.2 | 1.2 | 54, WinterCoat, arms_up | 8.7 / 6.1 |
+| obese | 2.9 | 2.7 | 64, SweaterFisherman, arms_up | 4.2 / 5.7 |
+| giant of muscle | 2.4 | 1.0 | 77, TeeCrude, arms_up | 3.9 / 1.1 |
+| giant and obese | 3.5 | 2.7 | 149, TeeCrude, arms_up | 10.5 / 5.3 |
 
 Gaps are skin the cover mask cut away that comes into view. How: `mh_build_poses.py`, one rule for every garment. Every spot of drawn skin under a garment is followed through all the poses on all the big
 bodies, and the garment's build shapes are lifted by what is missing (at most 3.5 cm). Trousers go first; what hangs over them starts from their
 lift and has to clear them as well (at most 7 cm; shirts hang over the waistband the same way). It adds about a minute and a half per sex to garments-fit. Before it, the giant and obese man
-in a sweater with his arms overhead showed 328 cm2; now none.
+in a sweater with his arms overhead showed 328 cm2; now 83. In every other pose the big bodies show about what the average one does. Closing
+the raised arms fully (more lift, no easing at the end) left shirts crumpled at the shoulders in every pose, which looks worse.
 
 Gaps, solved after that table was made: on the biggest bodies a coat or a blouse hangs open wider than on the average body, and the
 skin cut away under it came into view as a hole. `mh_cover_gaps.py` (last step of `lift_in_poses`, about 40 s a sex) now draws that skin again
@@ -85,18 +94,20 @@ on the average or petite body, or on the big ones more than a third as often as 
 | Body (`build_check.py`) | Mean gap before / after, men | Women | Mean skin through cloth before / after, men | Women |
 |---|---|---|---|---|
 | Average | 1.5 / 1.2 | 0.4 / 0.1 | 1.8 / 1.8 | 1.9 / 2.0 |
-| Obese | 3.0 / 1.2 | 2.3 / 0.5 | 1.5 / 1.6 | 1.7 / 1.9 |
-| Giant and obese | 6.4 / 2.0 | 4.7 / 0.8 | 2.2 / 2.4 | 1.2 / 1.4 |
+| Obese | 3.4 / 1.1 | 4.3 / 0.5 | 2.8 / 2.9 | 2.5 / 2.8 |
+| Giant and obese | 8.1 / 2.7 | 4.0 / 0.7 | 3.4 / 3.7 | 2.5 / 2.9 |
 
-`build_check.py` counts a gap only where one looks at the inside of the cloth or of the body through it. Worst coat, shirt or tunic of
-the six watched on the giant and obese body: 61 cm2 before, 8 after. Left: trousers when men sit, run or crouch (cargo trousers up to
-54 cm2, women's up to 28). Behind nearly all of it lies the inside of the trousers, and the garment material is two-sided, so it
+`build_check.py` counts a gap only where one looks at the inside of the cloth or of the body through it. Worst coat, shirt or tunic
+on the giant and obese body: 70 cm2 before, 14 after (long cardigan, men, sitting). Left: trousers when men sit, run or crouch (cargo trousers up to
+64 cm2, women's up to 20). Behind nearly all of it lies the inside of the trousers, and the garment material is two-sided, so it
 draws as shaded cloth (seen in Blender, not yet in the game). Drawing the crotch's skin again (cover bit 31) was tried and made it worse: ragged
 edges, and the body stands out past the cloth there. A better crotch needs a better garment shape, not a mask.
 
 Seams: a sliver triangle whose corners lie on different islands of the skin map covers everything between them on the map. The
 woman's crotch cut strips of skin off a forearm, the ribs and the thighs with every pair of trousers that way. `at_seam` leaves such slivers
 out, both when the mask is made and when skin is given back.
+
+Also left: a patch of about 2 cm at the hip pocket of `Trousers` on the obese man, and specks at its crotch on the giant.
 
 ## Suits of armour
 

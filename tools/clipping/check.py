@@ -4,7 +4,7 @@ from multiprocessing import Pool
 from rule import *
 from cast import who
 from pose import *
-CAST=['smallwoman','man','bigman','bigwoman']; FPS=30
+CAST=['smallwoman','man','bigman','bigwoman','giant','giantobese','obesewoman']; FPS=30
 _s={}
 def solid(k):
     if k not in _s: _s[k]=person(who(k))
@@ -21,7 +21,7 @@ def single(a):
     B,A=np.array(B),np.array(A); P0=np.array([x[0] for x in J]);P1=np.array([x[1] for x in J]); w=W[int(B.argmax())]; jump=lambda P:float(np.linalg.norm(np.diff(P,2,axis=0),axis=2).max()) if len(P)>2 else 0
     a=W[int(A.argmax())]
     return dict(clip=n,body=k,before=B.max(),after=A.max(),fb=float((B>.02).mean()),fa=float((A>.02).mean()),what=w[4]+' in '+w[5],left=a[1]+' in '+a[2],moved=max(M),jump0=jump(P0),jump1=jump(P1),us=T/len(B)*1e6,tests=C/len(B),n=len(B))
-PAIRS=[('bigman','smallwoman'),('tallman','bigwoman'),('smallwoman','bigman'),('man','woman'),('bigman','bigwoman')]
+PAIRS=[('bigman','smallwoman'),('tallman','bigwoman'),('smallwoman','bigman'),('man','woman'),('bigman','bigwoman'),('giantobese','smallwoman'),('giant','obesewoman')]
 def two(a):
     """A pair by the game's pair rule (PairFit), then each out of the other: both give way, half each."""
     from pairs import Two,MOT,clip

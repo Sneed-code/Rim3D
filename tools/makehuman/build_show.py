@@ -2,7 +2,7 @@
 # BodyBuild.h (compiled here), the shapes, joints, cover mask and poses are those of build_check.py's fit.
 #   python tools/makehuman/build_check.py fit CreatorMale <work>      (and CreatorFemale; the pictures' folders must stay)
 #   blender -b --python tools/makehuman/build_show.py -- <work> <people.json> <out.jpg>
-# people.json: {"size": [w, h], "samples": 32, "camera": [from, to, lens], "people": [{"sex": "m", "at": [x, y], "turn": 0,
+# people.json: {"size": [w, h], "samples": 32, "camera": [from, to, lens], "ambient": 0.45, "lamps": [[place, power, size, colour]], "people": [{"sex": "m", "at": [x, y], "turn": 0,
 #   "sliders": {"weight": 2, ...}, "wear": ["Tank", "JeansClassic"], "pose": "stand", "skin": <file>, "tint": [r, g, b], "scale": 1, "old": true for the old body}]}
 import ctypes
 import json
@@ -112,7 +112,7 @@ def posed(fit, tag, morphs, pose, m, bend):
         weights.update({k: v * bend for k, v in fit.meta["poses"][pose].items()})
     for name, w in weights.items():
         k = fit.d.get(tag + "/key/" + name)
-        if k is not None and w:
+        if k is not None and w and not tag.endswith("Eyes"):       # (the fit takes them for a garment; the game doesn't)
             p = p + k * w
     ids, w = fit.d[tag + "/bones"], fit.d[tag + "/weights"]
     h = np.concatenate([p, np.ones((len(p), 1))], axis=1)
@@ -154,7 +154,7 @@ def material(name, colour, alpha, rough, normal=None, tint=None, muscle=None, li
         b.inputs["Subsurface Weight"].default_value = 0.12
         b.inputs["Subsurface Radius"].default_value = (0.012, 0.004, 0.002)
     last = None
-    for file, strength in ((normal, 0.8), (muscle, lines)):
+    for file, strength in ((normal, 0.8), (muscle, 1.8 * lines)):       # (the two are averaged below)
         if file and strength and os.path.exists(file):
             t, k = n.new("ShaderNodeTexImage"), n.new("ShaderNodeNormalMap")
             t.image = picture(file, True)
@@ -269,7 +269,8 @@ def main():
             for d in uv:
                 d.uv = d.uv * (size / 2.0)
             o.data.materials.append(material("ground", file, False, rough))
-    for loc, power, size, colour in (((-3.5, -5, 4.6), 620, 2.2, (1, 0.94, 0.86)), ((5, -3.5, 3.2), 220, 2.0, (0.8, 0.9, 1)), ((0, 1.2, 4.4), 260, 2.5, (1, 0.96, 0.9))):
+    lamps = (((-3.5, -5, 4.6), 620, 2.2, (1, 0.94, 0.86)), ((5, -3.5, 3.2), 220, 2.0, (0.8, 0.9, 1)), ((0, 1.2, 4.4), 260, 2.5, (1, 0.96, 0.9)))
+    for loc, power, size, colour in spec.get("lamps", lamps):
         light = bpy.data.lights.new("l", "AREA")
         light.energy, light.size, light.color = power * spec.get("light", 1.0), size, colour
         o = bpy.data.objects.new("l", light)
@@ -279,7 +280,7 @@ def main():
     scene.world = bpy.data.worlds.new("w")
     scene.world.use_nodes = True
     back = scene.world.node_tree.nodes["Background"]
-    back.inputs[0].default_value, back.inputs[1].default_value = (0.6, 0.68, 0.78, 1), 0.45
+    back.inputs[0].default_value, back.inputs[1].default_value = (0.6, 0.68, 0.78, 1), spec.get("ambient", 0.45)
     at, to, lens = spec["camera"]
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     scene.collection.objects.link(cam)

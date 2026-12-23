@@ -1,10 +1,10 @@
-"""The preview's six people, and a pair placed as the game did it before pair-motions.md."""
+"""The preview's people (the last three wear the game's builds), and a pair placed as the game did it before pair-motions.md."""
 import json, math
 from paths import REPO
 from body import *
 from pose import *
 S=1.2
-def P(h,g,w,m,cl,sh,hair,skin,hue=None,cup=.55): return body(h,skin,hair,cl,sh,hue,gender=g,muscle=m,weight=w,height=.5 if g else .42,prop=.65,cup=cup)
+def P(h,g,w,m,cl,sh,hair,skin,hue=None,cup=.55,builds=None): return body(h,skin,hair,cl,sh,hue,builds=builds,gender=g,muscle=m,weight=w,height=.5 if g else .42,prop=.65,cup=cup)
 _c={}
 def who(k):
     if k in _c: return _c[k]
@@ -13,7 +13,10 @@ def who(k):
      man=lambda:P(1.0,1.,.5,.6,['male_worksuit01'],None,'short02','young_lightskinned_male_diffuse.png'),
      smallwoman=lambda:P(.88,0.,.25,.4,['female_casualsuit02'],None,'ponytail01','young_lightskinned_female_diffuse.png'),
      woman=lambda:P(.94,0.,.4,.5,['female_casualsuit01'],None,'bob01','young_darkskinned_female_diffuse.png'),
-     bigwoman=lambda:P(.96,0.,1.,.45,['female_sportsuit01'],None,'bob02','young_lightskinned_female_diffuse3.png',cup=.8))
+     bigwoman=lambda:P(.96,0.,1.,.45,['female_sportsuit01'],None,'bob02','young_lightskinned_female_diffuse3.png',cup=.8),
+     giant=lambda:P(1.05,1.,.45,.55,['male_worksuit01'],None,'short02','young_lightskinned_male_diffuse.png',builds=dict(massive=1.,bigboned=.5)),
+     giantobese=lambda:P(1.05,1.,.45,.55,['male_worksuit01'],None,'short02','young_lightskinned_male_diffuse.png',builds=dict(massive=.85,obese=.75)),
+     obesewoman=lambda:P(.96,0.,.38,.45,['female_casualsuit01'],None,'bob01','young_darkskinned_female_diffuse.png',builds=dict(obese=1.)))
     _c[k]=f[k](); return _c[k]
 MOT={m['defName']:m for m in json.load(open(REPO+'/data/defs/Motions/Motions.json'))}
 _cl={}

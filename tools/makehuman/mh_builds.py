@@ -3,9 +3,10 @@
 # assets/mh_builds/<f|m>_<build>.target.gz, which creator.json's morphs name as "{builds}/m_massive". From there on they are
 # sliders like any other: the body, every garment, hair cap and artificial limb is fitted to them by the usual steps.
 #
-# A build is a rule, not a sculpt: MUSCLES lists each muscle once as a line over the skin of the average man (its points are
-# kept as mesh vertices, so the same list fits the woman), with a width and a height; FAT lists where fat gathers the same
-# way. The same muscle list also gives the muscle normal map (mh_muscle_map.py), so shape and fine relief always agree.
+# A build is a rule, not a sculpt: mh_muscles.py lists each muscle once, between the lines it really has as borders; FAT
+# lists where fat gathers, as lines over the skin of the average man, and FOLDS where it creases over itself. Points are kept
+# as mesh vertices, so the same lists fit the woman. The same muscles also give the muscle normal map (mh_muscle_map.py), so
+# shape and fine relief always agree. Faces follow by the same sliders (FACES).
 #
 #   python tools/makehuman/mh_builds.py <MakeHuman data folder>     (needs numpy; the data is MakeHuman's own, CC0)
 import gzip
@@ -16,6 +17,9 @@ import sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import mh_muscles as muscles
+
 OUT = os.path.join(HERE, "..", "..", "assets", "mh_builds")
 SKIN = 13380            # base mesh vertices that are skin; the rest are helpers clothes and joints are measured on
 BASE = {"m": dict(gender=1.0, muscle=0.55, weight=0.45, height=0.5, prop=0.55),      # as creator.json's bases
@@ -106,85 +110,22 @@ def units(d):
     return np.stack([d[:, 0], d[:, 2], -d[:, 1]], -1) * 10.0
 
 
-# ---------------------------------------------------------------- the muscles
+# ---------------------------------------------------------------- where fat gathers
 # A line over the skin of the left side: points as (x, y, z) in metres on the average man standing with his arms out (the
 # creator's own fitting pose), or as (bone, share of the way to its end, degrees round it: 0 front, 90 outward, 180 back,
-# -90 inward), then its half width and height (metres at the fullest build). "mid": on the middle line, not mirrored.
-# Heights are the relief alone: MASS below makes the limb itself bigger.
-MUSCLES = {
-    # chest and shoulders
-    "PecUpper": dict(line=[(0.03, -0.12, 1.385), (0.10, -0.12, 1.385), (0.165, -0.08, 1.375)], w=0.050, h=0.018, at="torso"),
-    "PecLower": dict(line=[(0.03, -0.15, 1.29), (0.09, -0.15, 1.285), (0.155, -0.12, 1.33)], w=0.062, h=0.032, at="torso"),
-    "DeltFront": dict(line=[(0.150, -0.085, 1.435), (0.205, -0.09, 1.385), (0.255, -0.055, 1.315)], w=0.036, h=0.024, at="arms"),
-    "DeltSide": dict(line=[(0.215, -0.02, 1.435), (0.255, -0.02, 1.385), (0.295, -0.015, 1.305)], w=0.040, h=0.030, at="arms"),
-    "DeltBack": dict(line=[(0.140, 0.06, 1.435), (0.205, 0.05, 1.385), (0.255, 0.02, 1.315)], w=0.036, h=0.024, at="arms"),
-    # the back
-    "TrapUpper": dict(line=[(0.035, 0.03, 1.525), (0.085, 0.02, 1.475), (0.150, 0.01, 1.455)], w=0.055, h=0.025, at="torso"),
-    "TrapMid": dict(line=[(0.018, 0.06, 1.43), (0.030, 0.07, 1.33), (0.016, 0.065, 1.20)], w=0.042, h=0.017, at="torso"),
-    "Infraspinatus": dict(line=[(0.085, 0.085, 1.355), (0.150, 0.07, 1.375)], w=0.036, h=0.020, at="torso"),
-    "TeresMajor": dict(line=[(0.095, 0.085, 1.285), (0.170, 0.05, 1.335)], w=0.030, h=0.024, at="torso"),
-    "Lat": dict(line=[(0.165, 0.03, 1.290), (0.140, 0.045, 1.21), (0.085, 0.06, 1.12)], w=0.068, h=0.034, at="torso"),
-    "Erector": dict(line=[(0.030, 0.06, 1.20), (0.032, 0.05, 1.10), (0.034, 0.07, 1.01)], w=0.026, h=0.016, at="torso"),
-    # the belly
-    "Abs1": dict(line=[(0.032, -0.14, 1.215), (0.034, -0.14, 1.180)], w=0.030, h=0.012, at="torso", even=True),
-    "Abs2": dict(line=[(0.032, -0.14, 1.150), (0.034, -0.14, 1.115)], w=0.030, h=0.012, at="torso", even=True),
-    "Abs3": dict(line=[(0.032, -0.14, 1.085), (0.034, -0.14, 1.045)], w=0.030, h=0.011, at="torso", even=True),
-    "Abs4": dict(line=[(0.030, -0.14, 1.010), (0.024, -0.13, 0.950)], w=0.030, h=0.008, at="torso", even=True),
-    "Oblique": dict(line=[(0.128, -0.07, 1.120), (0.128, -0.07, 1.060), (0.115, -0.09, 1.015)], w=0.040, h=0.014, at="torso"),
-    "Serratus1": dict(line=[(0.135, -0.105, 1.235), (0.150, -0.050, 1.265)], w=0.015, h=0.011, at="torso"),
-    "Serratus2": dict(line=[(0.128, -0.105, 1.200), (0.148, -0.045, 1.230)], w=0.015, h=0.011, at="torso"),
-    "Serratus3": dict(line=[(0.120, -0.105, 1.165), (0.143, -0.045, 1.195)], w=0.015, h=0.010, at="torso"),
-    # the neck
-    "Sternomastoid": dict(line=[(0.020, -0.075, 1.465), (0.045, -0.055, 1.52), (0.062, -0.02, 1.585)], w=0.017, h=0.012, at="torso"),
-    # the arms
-    "Biceps": dict(line=[("upperarm", 0.36, -10), ("upperarm", 0.66, -10), ("upperarm", 0.96, -8)], w=0.036, h=0.034, at="arms"),
-    "Brachialis": dict(line=[("upperarm", 0.58, 62), ("upperarm", 0.95, 48)], w=0.018, h=0.012, at="arms"),
-    "TricepsLateral": dict(line=[("upperarm", 0.36, 128), ("upperarm", 0.58, 128), ("upperarm", 0.80, 138)], w=0.030, h=0.031, at="arms"),
-    "TricepsLong": dict(line=[("upperarm", 0.34, -140), ("upperarm", 0.60, -145), ("upperarm", 0.86, -160)], w=0.032, h=0.024, at="arms"),
-    "Brachioradialis": dict(line=[("upperarm", 0.88, 60), ("lowerarm", 0.18, 48), ("lowerarm", 0.55, 30)], w=0.026, h=0.018, at="arms"),
-    "ForearmFlexor": dict(line=[("lowerarm", 0.04, -62), ("lowerarm", 0.28, -75), ("lowerarm", 0.66, -60)], w=0.032, h=0.019, at="arms"),
-    "ForearmExtensor": dict(line=[("lowerarm", 0.04, 115), ("lowerarm", 0.28, 125), ("lowerarm", 0.68, 130)], w=0.028, h=0.018, at="arms"),
-    # the legs
-    "GluteMax": dict(line=[(0.050, 0.09, 1.000), (0.085, 0.09, 0.930), (0.120, 0.06, 0.875)], w=0.075, h=0.024, at="legs"),
-    "GluteMed": dict(line=[(0.110, 0.04, 1.03), (0.150, 0.01, 0.965)], w=0.045, h=0.014, at="legs"),
-    "RectusFemoris": dict(line=[("thigh", 0.14, 8), ("thigh", 0.45, 4), ("thigh", 0.80, 2)], w=0.038, h=0.022, at="legs"),
-    "VastusLateralis": dict(line=[("thigh", 0.18, 80), ("thigh", 0.50, 62), ("thigh", 0.86, 48)], w=0.050, h=0.027, at="legs"),
-    "VastusMedialis": dict(line=[("thigh", 0.58, -52), ("thigh", 0.78, -48), ("thigh", 0.93, -42)], w=0.034, h=0.026, at="legs"),
-    "Adductor": dict(line=[("thigh", 0.12, -70), ("thigh", 0.45, -88)], w=0.050, h=0.016, at="legs"),
-    "HamstringOuter": dict(line=[("thigh", 0.26, 160), ("thigh", 0.60, 155), ("thigh", 0.95, 140)], w=0.036, h=0.021, at="legs"),
-    "HamstringInner": dict(line=[("thigh", 0.26, -160), ("thigh", 0.60, -155), ("thigh", 0.95, -140)], w=0.036, h=0.021, at="legs"),
-    "CalfInner": dict(line=[("calf", 0.02, -152), ("calf", 0.22, -140), ("calf", 0.44, -140)], w=0.034, h=0.026, at="legs"),
-    "CalfOuter": dict(line=[("calf", 0.02, 152), ("calf", 0.20, 142), ("calf", 0.40, 142)], w=0.032, h=0.023, at="legs"),
-    "Soleus": dict(line=[("calf", 0.34, 105), ("calf", 0.62, 125)], w=0.022, h=0.010, at="legs"),
-    "Tibialis": dict(line=[("calf", 0.10, 38), ("calf", 0.36, 36), ("calf", 0.70, 24)], w=0.021, h=0.012, at="legs"),
-}
-# How much wider the parts themselves grow at the fullest build: the same kind of line, soft and broad.
-MASS = {
-    "UpperArm": dict(line=[("upperarm", 0.30, None), ("upperarm", 0.60, None), ("upperarm", 0.95, None)], w=0.20, h=0.032, at="arms"),
-    "LowerArm": dict(line=[("upperarm", 0.98, None), ("lowerarm", 0.30, None), ("lowerarm", 0.95, None)], w=0.15, h=0.011, at="arms"),
-    "Shoulder": dict(line=[(0.235, -0.02, 1.37), (0.270, -0.02, 1.31)], w=0.15, h=0.026, at="arms"),
-    "ChestFront": dict(line=[(0.0, -0.14, 1.31), (0.12, -0.14, 1.32)], w=0.17, h=0.040, at="torso"),
-    "BackWide": dict(line=[(0.0, 0.07, 1.31), (0.13, 0.07, 1.31)], w=0.19, h=0.036, at="torso"),
-    "Flank": dict(line=[(0.170, -0.02, 1.27), (0.148, 0.0, 1.16)], w=0.13, h=0.046, at="torso"),
-    "Neck": dict(line=[(0.055, -0.02, 1.57), (0.062, 0.01, 1.50)], w=0.085, h=0.018, at="torso"),
-    "NeckBack": dict(line=[(0.0, 0.05, 1.56), (0.0, 0.05, 1.49)], w=0.080, h=0.012, at="torso"),
-    "Waist": dict(line=[(0.14, -0.04, 1.07), (0.0, 0.05, 1.07)], w=0.14, h=0.014, at="torso"),
-    "Thigh": dict(line=[("thigh", 0.12, None), ("thigh", 0.45, None), ("thigh", 0.90, None)], w=0.26, h=0.046, at="legs"),
-    "Shin": dict(line=[("calf", 0.0, None), ("calf", 0.35, None), ("calf", 0.95, None)], w=0.15, h=0.022, at="legs"),
-    "Seat": dict(line=[(0.09, 0.09, 0.94)], w=0.15, h=0.018, at="legs"),
-}
+# -90 inward; None: round the bone), then its half width and height. (The muscles are mh_muscles.py's.)
 # Where fat gathers at obese: the same kind of line, with a pull straight down for what hangs. "at" is the slider that
 # takes more of it: belly, hips (and legs), upper (chest, arms, neck).
 FAT = {
-    "Belly": dict(line=[(0.0, -0.14, 1.03), (0.0, -0.14, 1.14)], w=0.30, h=0.170, sag=0.030, at="belly"),
-    "BellyLow": dict(line=[(0.0, -0.13, 0.975), (0.09, -0.12, 0.99)], w=0.17, h=0.045, sag=0.030, at="belly"),
+    "Belly": dict(line=[(0.0, -0.14, 1.01), (0.0, -0.14, 1.12)], w=0.29, h=0.165, sag=0.035, at="belly"),
+    "BellyLow": dict(line=[(0.0, -0.13, 0.975), (0.09, -0.12, 0.99)], w=0.17, h=0.045, sag=0.025, at="belly"),
     "Flank": dict(line=[(0.150, -0.02, 1.03), (0.142, 0.0, 1.16)], w=0.21, h=0.060, sag=0.004, at="belly"),
     "BackLow": dict(line=[(0.05, 0.06, 1.06), (0.09, 0.05, 1.08)], w=0.16, h=0.030, sag=0.0, at="belly"),
     "Hips": dict(line=[(0.150, 0.0, 1.00), (0.165, 0.0, 0.84)], w=0.20, h=0.060, sag=0.0, at="hips"),
     "Seat": dict(line=[(0.08, 0.09, 0.94), (0.10, 0.08, 0.89)], w=0.15, h=0.060, sag=0.016, at="hips"),
-    "Thigh": dict(line=[("thigh", 0.05, None), ("thigh", 0.40, None), ("thigh", 0.80, None)], w=0.26, h=0.046, sag=0.0, at="hips"),
+    "Thigh": dict(line=[("thigh", 0.05, None), ("thigh", 0.40, None), ("thigh", 0.80, None)], w=0.26, h=0.060, sag=0.0, at="hips"),
     "Knee": dict(line=[("thigh", 0.90, -40)], w=0.09, h=0.015, sag=0.006, at="hips"),
-    "Shin": dict(line=[("calf", 0.05, None), ("calf", 0.35, None), ("calf", 0.90, None)], w=0.15, h=0.020, sag=0.0, at="hips"),
+    "Shin": dict(line=[("calf", 0.05, None), ("calf", 0.35, None), ("calf", 0.90, None)], w=0.15, h=0.027, sag=0.0, at="hips"),
     "Chest": dict(line=[(0.085, -0.15, 1.275), (0.13, -0.13, 1.27)], w=0.095, h=0.046, sag=0.026, at="upper"),
     "BackHigh": dict(line=[(0.05, 0.07, 1.30), (0.12, 0.07, 1.28)], w=0.17, h=0.036, sag=0.006, at="upper"),
     "Armpit": dict(line=[(0.165, 0.0, 1.27), (0.158, 0.0, 1.21)], w=0.12, h=0.044, sag=0.010, at="upper"),
@@ -192,11 +133,48 @@ FAT = {
     "UpperArm": dict(line=[("upperarm", 0.25, None), ("upperarm", 0.55, None), ("upperarm", 0.92, None)], w=0.18, h=0.031, sag=0.0, at="upper"),
     "UpperArmUnder": dict(line=[("upperarm", 0.40, -165), ("upperarm", 0.70, -165)], w=0.075, h=0.022, sag=0.012, at="upper"),
     "LowerArm": dict(line=[("lowerarm", 0.0, None), ("lowerarm", 0.40, None), ("lowerarm", 0.95, None)], w=0.13, h=0.017, sag=0.0, at="upper"),
-    "Neck": dict(line=[(0.05, -0.03, 1.55), (0.055, 0.0, 1.49)], w=0.09, h=0.018, sag=0.0, at="upper"),
+    "Neck": dict(line=[(0.05, -0.03, 1.55), (0.055, 0.0, 1.49)], w=0.10, h=0.030, sag=0.0, at="upper"),
     "Nape": dict(line=[(0.0, 0.05, 1.52)], w=0.10, h=0.016, sag=0.0, at="upper"),
 }
-SEX = {"m": dict(PecUpper=1.0), "f": dict(PecUpper=0.8, PecLower=0.25, Chest=0.9, ChestFront=0.6, Sternomastoid=0.7, Neck=0.5, NeckBack=0.6, TrapUpper=0.7)}
-WOMAN_MUSCLE = 0.80   # a woman's fullest build beside the man's
+# Where the fat folds over itself, on top: lines pressed in (depth in metres), narrow and with the flesh above them hanging.
+FOLDS = {
+    "Apron": dict(line=[(0.0, -0.10, 0.935), (0.07, -0.095, 0.945), (0.115, -0.065, 0.965)], w=0.045, h=0.030, at="belly"),
+    "FlankLow": dict(line=[(0.150, -0.02, 1.055), (0.135, 0.05, 1.075), (0.06, 0.075, 1.085)], w=0.034, h=0.020, at="belly"),
+    "FlankHigh": dict(line=[(0.145, -0.02, 1.165), (0.125, 0.06, 1.185), (0.05, 0.08, 1.200)], w=0.032, h=0.018, at="belly"),
+    "ChestUnder": dict(line=[(0.035, -0.145, 1.225), (0.10, -0.135, 1.215), (0.155, -0.07, 1.235)], w=0.036, h=0.024, at="upper"),
+    "SeatUnder": dict(line=[(0.035, 0.09, 0.855), (0.09, 0.08, 0.850), (0.13, 0.04, 0.862)], w=0.030, h=0.014, at="hips"),
+    "KneeInner": dict(line=[("thigh", 0.90, -75), ("thigh", 0.93, -30)], w=0.026, h=0.007, at="hips"),
+}
+# The head follows the body by the same sliders: MakeHuman's own face shapes, by build ("both" names are left and right).
+FACES = {
+    "obese": dict(one=dict(head_fat_incr=1.0, head_round=0.35, neck_double_incr=1.5, neck_scale_horiz_incr=1.2, neck_scale_depth_incr=1.1,
+                           neck_back_scale_depth_incr=0.8, nose_width3_incr=0.25),
+                  both=dict(cheek_volume_incr=0.9, cheek_inner_incr=0.15, cheek_trans_down=0.2, cheek_bones_decr=0.3, eye_scale_decr=0.15,
+                            eye_eyefold_down=0.5, eye_bag_incr=0.4)),
+    "massive": dict(one=dict(chin_width_incr=1.0, head_square=0.60, chin_bones_incr=0.9, chin_prominent_incr=0.35, eyebrows_trans_forward=0.45,
+                             eyebrows_trans_down=0.25, forehead_temple_incr=0.35, neck_scale_horiz_incr=1.3, neck_scale_depth_incr=1.3,
+                             neck_back_scale_depth_incr=1.2, nose_width1_incr=0.25),
+                    both=dict(cheek_bones_incr=0.6, cheek_inner_decr=0.35, cheek_volume_decr=0.15)),
+    "petite": dict(one=dict(neck_scale_horiz_decr=0.5, neck_scale_depth_decr=0.35, chin_width_decr=0.6, head_scale_horiz_decr=0.15,
+                            chin_bones_decr=0.3, head_oval=0.25, neck_double_decr=0.3),
+                   both=dict(cheek_volume_decr=0.45)),
+    "bigboned": dict(one=dict(neck_scale_horiz_incr=0.45, neck_scale_depth_incr=0.4, chin_width_incr=0.55, chin_bones_incr=0.5, head_rectangular=0.2),
+                     both=dict(cheek_bones_incr=0.3)),
+}
+# ... and the fat of an obese head that they lack: a rounder double chin, and the roll on the nape.
+FACE_FAT = {
+    "Chin": dict(line=[(0.0, -0.110, 1.545)], w=0.045, h=0.010, sag=0.002),
+    "NapeRoll": dict(line=[(0.0, 0.055, 1.560), (0.045, 0.035, 1.560)], w=0.045, h=0.012, sag=0.003),
+}
+# Muscle that MakeHuman has sculpted itself, under the listed muscles.
+SCULPTED = dict(one=dict(torso_muscle_dorsi_incr=1.0, torso_muscle_pectoral_incr=1.0, torso_vshape_incr=1.0, stomach_tone_incr=1.0),
+                both=dict(upperarm_muscle_incr=0.6, upperarm_shoulder_muscle_incr=1.0, lowerarm_muscle_incr=0.3, upperleg_muscle_incr=1.0,
+                          lowerleg_muscle_incr=1.0))
+EYES = 0.925      # the lower lids, share of the height
+SEX = {"m": {}, "f": dict(Chest=0.9)}
+WOMAN_GAINS = {"PecUpper": 0.8, "PecLower": 0.2, "Trapezius": 0.75, "Sternomastoid": 0.7}
+WOMAN_MUSCLE = 0.72   # a woman's fullest build beside the man's
+WOMAN_FACE = 0.45     # ... and how much of his jaw and brow she gets
 WOMAN_FAT = {"belly": 0.88, "hips": 1.12, "upper": 0.92}
 
 
@@ -271,8 +249,8 @@ class Fields:
         v = [self._vertex(s) for s in m["line"]]
         return self.p[v], self.n[v]
 
-    def one(self, m, pts, nrm, sharp=False, ends=1.0):
-        """How strongly (0 .. 1) muscle or fat m lifts each point of the left side."""
+    def one(self, m, pts, nrm):
+        """How strongly (0 .. 1) fat m lifts each point of the left side."""
         L, N = self.line(m)
         w = m["w"] * self.scale
         if len(L) == 1:
@@ -288,9 +266,7 @@ class Fields:
                 d[near], s[near] = di[near], (run[i] + t[near] * seg[i]) / run[-1]
                 if N is not None:
                     across[near] = (nrm[near] * (N[i] * (1 - t[near, None]) + N[i + 1] * t[near, None])).sum(1)
-        out = (1.0 - np.clip(d / w, 0, 1) ** 2.5) ** 1.2 if sharp else bump(d / w)
-        if sharp and len(L) > 1 and not m.get("even"):
-            out = out * np.clip(np.sin(np.pi * (0.10 + 0.80 * s)), 0, 1) ** 0.7   # a belly, thinner to its ends
+        out = bump(d / w)
         if across is not None:
             out = out * np.clip((across + 0.1) / 0.6, 0, 1)
         return out
@@ -300,19 +276,8 @@ class Fields:
         flip = np.array([-1.0, 1.0, 1.0])
         return np.maximum(fn(pts, nrm), fn(pts * flip, nrm * flip))
 
-    def relief(self, pts, nrm, names=None, gain=None):
-        """The muscles' own relief (metres at the fullest build): the highest one at each point, so where two meet there is
-        a groove."""
-        best = np.zeros(len(pts))
-        for name, m in MUSCLES.items():
-            if names and m["at"] not in names:
-                continue
-            h = m["h"] * SEX[self.sex].get(name, 1.0)
-            best = np.maximum(best, h * self.sides(pts, nrm, lambda p, n: self.one(m, p, n, sharp=True)))
-        return best
-
     def soft(self, table, pts, nrm, at=None):
-        """The broad lifts of MASS or FAT added up, softly limited; returns (lift, sag)."""
+        """The broad lifts of FAT added up, softly limited; returns (lift, sag)."""
         lift, sag = np.zeros(len(pts)), np.zeros(len(pts))
         for name, m in table.items():
             if at and m["at"] != at:
@@ -321,6 +286,26 @@ class Fields:
             lift += m["h"] * k
             sag += m.get("sag", 0.0) * k
         return lift, sag
+
+
+def muscle_figure(human):
+    """The figure mh_muscles.py lays its lists out on: MakeHuman's own muscular man."""
+    c = metres(human.rest + human.macro(**{**BASE["m"], "muscle": 1.0}) + targets(human, SCULPTED))
+    c[:, 2] -= c[:SKIN, 2].min()
+    arm = np.zeros(SKIN)
+    for name, rows in human.weights.items():
+        if name.startswith(("upperarm", "lowerarm", "wrist", "metacarpal", "finger")):
+            for v, x in rows:
+                if v < SKIN:
+                    arm[v] += x
+    return muscles.Figure(c[:SKIN], human.faces, {b: c[v].mean(0) for b, v in human.joint_verts.items()}, arm)
+
+
+def targets(human, spec, share=1.0):
+    """MakeHuman targets added up: {"one": {name: weight}, "both": the left and right ones}."""
+    name = lambda n: n.replace("_", "-")
+    return share * (sum(human.target(name(n), w) for n, w in spec.get("one", {}).items())
+                    + sum(human.target(s + name(n), w) for n, w in spec.get("both", {}).items() for s in ("l-", "r-")))
 
 
 def hands_feet_head(p, joint):
@@ -339,7 +324,7 @@ def hands_feet_head(p, joint):
     return hand, foot, head
 
 
-def make(human, sex):
+def make(human, sex, figure):
     """{build: move of every base mesh vertex, MakeHuman units}, each on top of the settings creator.json gives its morph."""
     f = Fields(human, sex)
     mac = lambda **k: human.macro(**{**BASE[sex], **k})
@@ -358,14 +343,14 @@ def make(human, sex):
         return human.smooth(move, 24)
 
     gain = WOMAN_MUSCLE if sex == "f" else 1.0
-    T = lambda **k: sum(human.target(n.replace("_", "-"), w) for n, w in k.items())
+    T = lambda **k: targets(human, {"one": k})
     both = lambda n, w: human.target("l-" + n, w) + human.target("r-" + n, w)
     out = {}
 
-    def skin(move):
+    def skin(move, ease=0.35):
         """A move of the skin (metres) as a move of the whole mesh: helpers (clothes, joints) go with the nearest skin."""
         whole = np.zeros_like(human.rest)
-        whole[:SKIN] = units(human.smooth(move, 1, 0.35))
+        whole[:SKIN] = units(human.smooth(move, 1, ease))
         whole[SKIN:] = whole[helper]
         return whole
 
@@ -391,7 +376,10 @@ def make(human, sex):
 
     # Obese, on top of the heaviest MakeHuman body: that change once more, and the fat where the list says.
     heavy = mac(weight=1.0) - mac(weight=0.5)
+    jaw = np.clip((f.p[:, 2] - f.joint["head"][2] + 0.075 * f.scale) / 0.07, 0, 1)      # 1 from the chin up
     more = heavy * 0.85
+    more[:SKIN] *= 1 - 0.6 * jaw[:, None]          # the head has its own list
+    more[SKIN:] *= 1 - 0.6 * jaw[helper][:, None]
     lift, sag = np.zeros(SKIN), np.zeros(SKIN)
     per = {}
     for at in ("belly", "hips", "upper"):
@@ -399,37 +387,47 @@ def make(human, sex):
         k = WOMAN_FAT[at] if sex == "f" else 1.0
         per[at] = (a * k, b * k)
     even = {"belly": 0.80, "hips": 0.70, "upper": 0.80}
+    crease = np.zeros(SKIN)
+    for m in FOLDS.values():
+        crease = np.maximum(crease, m["h"] * f.sides(f.p, f.n, lambda p, n: f.one(m, p, n)))
     lift = sum(per[a][0] * even[a] for a in per) * body
     sag = sum(per[a][1] * even[a] for a in per) * body
-    face = T(head_fat_incr=1.0, neck_double_incr=1.0) + both("cheek-volume-incr", 0.8)
+    face = targets(human, FACES["obese"])
+    # MakeHuman's fat cheeks dig a pit beside the nose: there the change runs evenly over the skin.
+    nose = np.array([0.028, f.p[:, 1][f.p[:, 2] > 0.85 * f.p[:, 2].max()].min() + 0.02, 0.905 * f.p[:, 2].max()])
+    low = bump(np.linalg.norm(np.abs(f.p) * [1, 0, 1] + f.p * [0, 1, 0] - nose, axis=1) / 0.045)[:, None]
+    low *= np.clip((EYES * f.p[:, 2].max() - f.p[:, 2]) / 0.02, 0, 1)[:, None]
+    face[:SKIN] += (human.smooth(face[:SKIN], 14) - face[:SKIN]) * low
+    lift_face, sag_face = f.soft(FACE_FAT, f.p, f.n)
+    face += skin(human.smooth(N * lift_face[:, None] + down * sag_face[:, None], 3))
     limbs = both("hand-fingers-diameter-incr", 1.3) + both("foot-scale-horiz-incr", 0.7)
-    out["obese"] = more + skin(soft(N * lift[:, None] + down * sag[:, None]) + apart("obese")) + face + limbs
+    out["obese"] = more + skin(soft(N * lift[:, None] + down * sag[:, None]) * (1 - jaw)[:, None] - N * (crease * body)[:, None] + apart("obese")) + face + limbs
     # More of it in one place (each on its own; a body with less there wears it backwards).
     for at in per:
         a, b = per[at]
         out["fat_" + at] = skin(soft(N * (a * 0.55 * body)[:, None] + down * (b * 0.6 * body)[:, None]))
     out["fat_upper"] = out["fat_upper"] + face * 0.4
 
-    # Massive, on top of the most muscular MakeHuman body.
-    strong = mac(muscle=1.0) - mac(muscle=0.5)
-    mass = {at: human.smooth(f.soft(MASS, f.p, f.n, at)[0], 6) for at in ("torso", "arms", "legs")}
-    relief = {at: f.relief(f.p, f.n, (at,)) for at in mass}
-    whole = (sum(mass.values()) + np.maximum.reduce(list(relief.values()))) * gain * body
-    hands = both("hand-fingers-diameter-incr", 1.0) + both("foot-scale-horiz-incr", 0.4)
-    jaw = T(chin_width_incr=0.5, head_square=0.35, chin_bones_incr=0.4)
-    out["massive"] = strong * 0.35 + skin(N * whole[:, None] + apart("massive")) + hands + jaw
-    for at in mass:
-        out["muscle_" + at] = skin(N * ((mass[at] + relief[at]) * 0.5 * gain * body)[:, None])
+    # Massive, on top of the most muscular MakeHuman body: what MakeHuman sculpted, then every muscle of the list.
+    strong = metres(human.rest + mac(muscle=1.0) + targets(human, SCULPTED))[:SKIN]
+    M = human.smooth(human.normals(strong), 6)
+    M /= np.maximum(np.linalg.norm(M, axis=1, keepdims=True), 1e-9)
+    gains = WOMAN_GAINS if sex == "f" else {}
+    neck = np.clip((f.p[:, 2] - f.joint["head"][2] + 0.10) / 0.14, 0, 1)      # the neck's muscles run out under the jaw
+    bare = (1 - np.maximum(np.maximum(hand, foot), neck * neck * (3 - 2 * neck)))
+    hands = both("hand-fingers-diameter-incr", 1.0) + both("foot-scale-horiz-incr", 0.5)
+    whole = muscles.swelling(figure, human.faces, None, gains) * gain * bare
+    out["massive"] = targets(human, SCULPTED, gain) + skin(M * whole[:, None] + apart("massive"), 0.0) + hands + targets(human, FACES["massive"], WOMAN_FACE if sex == "f" else 1.0)
+    for at in ("torso", "arms", "legs"):
+        out["muscle_" + at] = skin(M * (muscles.swelling(figure, human.faces, (at,), gains) * 0.25 * gain * bare)[:, None])
 
     # The frame: petite (narrow, small-boned, slim) and big-boned. Only the flesh and bone widths; the joints themselves
     # move by the frame's joint rule (ColonySim/BodyBuild.h).
     slim = mac(weight=0.0, muscle=0.25) - mac(weight=0.5, muscle=0.5)
-    out["petite"] = slim * 0.45 + T(neck_scale_horiz_decr=0.5, neck_scale_depth_decr=0.35, torso_scale_depth_decr=0.45,
-                                    torso_scale_horiz_decr=0.35, hip_scale_horiz_decr=0.30, chin_width_decr=0.35, head_scale_horiz_decr=0.12) \
+    out["petite"] = slim * 0.45 + T(torso_scale_depth_decr=0.45, torso_scale_horiz_decr=0.35, hip_scale_horiz_decr=0.30) + targets(human, FACES["petite"]) \
         + both("hand-fingers-diameter-decr", 0.8) + both("foot-scale-horiz-decr", 0.6) + skin(apart("petite"))
-    out["bigboned"] = T(neck_scale_horiz_incr=0.45, neck_scale_depth_incr=0.4, torso_scale_depth_incr=0.45, torso_scale_horiz_incr=0.35,
-                        hip_scale_horiz_incr=0.25, hip_scale_depth_incr=0.2, chin_width_incr=0.45, chin_bones_incr=0.4) \
-        + both("hand-fingers-diameter-incr", 0.7) + both("foot-scale-horiz-incr", 0.6) + skin(apart("bigboned"))
+    out["bigboned"] = T(torso_scale_depth_incr=0.45, torso_scale_horiz_incr=0.35, hip_scale_horiz_incr=0.25, hip_scale_depth_incr=0.2) \
+        + targets(human, FACES["bigboned"]) + both("hand-fingers-diameter-incr", 0.7) + both("foot-scale-horiz-incr", 0.6) + skin(apart("bigboned"))
     return out
 
 
@@ -445,12 +443,10 @@ def write(path, move):
 
 def main():
     human = Human(sys.argv[1])
-    f = Fields(human, "m")
-    with open(os.path.join(OUT, "muscles.json"), "w", encoding="utf-8", newline="\n") as out:   # for mh_muscle_map.py
-        json.dump({name: {"verts": [f._vertex(q) for q in m["line"]], "w": m["w"], "h": m["h"], "even": bool(m.get("even"))}
-                   for name, m in MUSCLES.items()}, out, indent=0)
+    figure = muscle_figure(human)
+    figure.save(os.path.join(OUT, "muscles.npz"))        # for mh_muscle_map.py
     for sex in ("m", "f"):
-        for name, move in make(human, sex).items():
+        for name, move in make(human, sex, figure).items():
             n = write(os.path.join(OUT, f"{sex}_{name}.target.gz"), move)
             print(sex, name, n, "points, largest move", round(float(np.linalg.norm(move, axis=1).max()) * 10, 1), "cm")
 

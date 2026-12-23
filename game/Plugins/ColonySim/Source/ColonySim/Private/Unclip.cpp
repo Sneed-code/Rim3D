@@ -356,7 +356,17 @@ void Rig::build(const std::vector<int>& parent, const std::vector<Frame>& rest, 
         for (size_t j = 0; j < n; ++j) {
             const bool same = limb_[i] == limb_[j] && (limb_[i] < 0 || std::abs(link_[i] - link_[j]) <= 1);
             const auto fold = [this](size_t a, size_t b) { return limb_[a] >= 0 && limb_[b] < 0 && link_[a] == 0 && limbs_[static_cast<size_t>(limb_[a])].folds; };
-            allow_[i * n + j] = same || fold(i, j) || fold(j, i) ? kNever : std::max(0.0, contact(at[i], at[j]).depth);
+            // A neck stands between two shoulders that grow from the same bone: on a giant their muscle rises to the jaw when
+            // the arms go up. That is flesh on flesh as well, and a head that gives way to it is thrown about.
+            const auto shrug = [&](size_t a, size_t b) {
+                if (limb_[a] < 0 || limb_[b] >= 0) {
+                    return false;
+                }
+                const Limb& l = limbs_[static_cast<size_t>(limb_[a])];
+                const int from = parent[static_cast<size_t>(l.bones[0])];
+                return l.folds && l.bones.size() == 2 && from >= 0 && parent[static_cast<size_t>(tubes_[b].bone)] == from;
+            };
+            allow_[i * n + j] = same || fold(i, j) || fold(j, i) || shrug(i, j) || shrug(j, i) ? kNever : std::max(0.0, contact(at[i], at[j]).depth);
         }
     }
 }
