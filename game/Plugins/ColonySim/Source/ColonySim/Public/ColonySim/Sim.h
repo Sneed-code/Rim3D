@@ -910,6 +910,7 @@ private:
     bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
     void stepShuttleTrips();
     // The colony's starship (StarshipFlight.cpp, starship.md). `starshipCraft` finds it and the map it is on.
+    void stepShuttleGuns();
     void stepStarship();
     void stepStarshipGuns(Sim& at, const Aircraft& ship);
     const Aircraft* starshipCraft(const Sim*& at) const;

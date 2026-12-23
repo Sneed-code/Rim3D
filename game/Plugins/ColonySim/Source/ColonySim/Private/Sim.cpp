@@ -942,6 +942,22 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             quests_->shuttleLost(shuttle.quest);
         }
     });
+    landing_->setOnCrash([this](const Shuttle& shuttle, const ShuttleCraft& craft) {
+        if (craft.blastRadius <= 0.0f || !craft.blastType.valid()) {
+            return;
+        }
+        Explosion ex;
+        ex.x = landing_->centreX(shuttle);
+        ex.y = landing_->centreY(shuttle);
+        ex.z = map_.heightAt(ex.x, ex.y) + 1.0f;
+        ex.radius = craft.blastRadius;
+        ex.damage = craft.blastDamage;
+        ex.damageType = craft.blastType;
+        ex.penetration = 0.2f;
+        ex.seed = splitMix64(static_cast<uint64_t>(time_.steps) * 0x9E3779B97F4A7C15ULL ^ shuttle.id);
+        combat_->explode(ex);
+        fire_->igniteRadius(ex.x, ex.y, 0, craft.blastRadius * 1.5f, 0.35f, time_.steps);  // its fuel, over the grass around
+    });
     prisoners_->setTrade(trade_.get());
     jobs_->setPrisoners(prisoners_.get());
     quests_ = std::make_unique<QuestSystem>(*things_, map_, *raids_, *fighters_, *health_, *defs_, time_, rng_);
@@ -3888,12 +3904,46 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     }
 }
 
+// Landers that stand with the ramp down cover their troops with the nose gun.
+void Sim::stepShuttleGuns() {
+    landing_->stepGuns(
+        [this](const Shuttle& s, const ShuttlePoint& from, float range, std::vector<ShuttlePoint>& out) {
+            const uint32_t faction = raids_->factionId(s.faction);
+            const CellRect own = landing_->footprint(s);
+            for (const auto [e, health, pos] : things_->registry().view<const Health, const Position>().each()) {
+                (void)health;
+                const float dx = pos.x - from.x;
+                const float dy = pos.y - from.y;
+                if (pos.level != 0 || dx * dx + dy * dy > range * range || !aircraft_->hostile(faction, e)) {
+                    continue;
+                }
+                // Its own hull is no cover against itself: the line starts where it leaves the footprint.
+                const float far = std::max(0.01f, std::sqrt(dx * dx + dy * dy));
+                float out0 = 0.0f;
+                while (out0 < far && own.contains(CellPos{static_cast<int>(std::floor(from.x + dx / far * out0)), static_cast<int>(std::floor(from.y + dy / far * out0)), 0})) {
+                    out0 += 0.5f;
+                }
+                const float z = map_.heightAt(pos.x, pos.y) + 1.0f;
+                if (out0 < far && aircraft_->sees(from.x + dx / far * out0, from.y + dy / far * out0, from.z, pos.x, pos.y, z)) {
+                    out.push_back(ShuttlePoint{pos.x, pos.y, z});
+                }
+            }
+        },
+        [this](const Shuttle& s, DefId gun, const ShuttlePoint& from, const ShuttlePoint& to) {
+            const CellPos cell{static_cast<int>(std::floor(from.x)), static_cast<int>(std::floor(from.y)), 0};
+            combat_->fireFrom(s.building, gun, from.x, from.y, from.z, 0, cell, to.x, to.y, to.z, 0.02f, rng_);
+        });
+}
+
 void Sim::noteWreck(Entity building) {
     const entt::registry& reg = things_->registry();
     const Footprint* footprint = reg.valid(building) ? reg.try_get<Footprint>(building) : nullptr;
     const Thing* thing = footprint != nullptr ? reg.try_get<Thing>(building) : nullptr;
     if (thing == nullptr || thing->category != ThingCategory::Building) {
         return;  // only buildings (and frames) leave a wreck
+    }
+    if (!defs_->get(thing->def).text("shuttle.wreck").empty()) {
+        return;  // a shuttle: LandingSystem sees to what is left of it
     }
     const BuiltOf* made = reg.try_get<BuiltOf>(building);
     PendingWreck wreck;
@@ -4150,7 +4200,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "fighters"); fighters_->step(); }
     { SimLap lap(profile_, "danger"); fighters_->rebuildDanger(); }  // every kDangerRebuildSteps; paths pay from next update
     { SimLap lap(profile_, "riding"); riding_->prepare(); }  // riders get on and off, set their pace, drive (riding.md)
-    { SimLap lap(profile_, "landing"); landing_->step(); }
+    { SimLap lap(profile_, "landing"); landing_->step(); stepShuttleGuns(); }
     { SimLap lap(profile_, "resonance"); resonance_->step(); }
     { SimLap lap(profile_, "patches"); patches_->step(); }
     if (calendar) {
@@ -5833,6 +5883,11 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.faction = s.faction;
         view.purpose = s.squad != 0 ? 1 : s.quest != 0 ? 2 : 0;
         view.aboard = static_cast<int>(s.passengers.size());
+        if (!s.guns.empty()) {
+            view.gunYaw = static_cast<float>(s.guns.front().yaw);
+            view.gunPitch = static_cast<float>(s.guns.front().pitch);
+            view.gunBusy = s.guns.front().hasTarget;
+        }
         out.shuttles.push_back(view);
     }
     if (out.landingZoneChanges != landing_->zoneChanges()) {

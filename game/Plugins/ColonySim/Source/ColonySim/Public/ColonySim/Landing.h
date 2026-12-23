@@ -4,9 +4,11 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/ShipGuns.h"
 
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -32,7 +34,9 @@ struct GameTime;
 // out of its door when it lands; the trade system brings visitors and traders this way (docs/design/trade.md).
 // Unreal reads `Snapshot::shuttles` and draws the flight, thrusters and dust from the phase and its progress.
 
-enum class ShuttlePhase : uint8_t { Descending, Landed, Ascending };
+// Crashing and Wreck only for craft whose def names a `shuttle.wreck`: shot down, it falls where it was to land, goes up in a
+// blast and lies there as that building until it is taken apart.
+enum class ShuttlePhase : uint8_t { Descending, Landed, Ascending, Crashing, Wreck };
 
 COLONY_API const char* shuttlePhaseName(ShuttlePhase phase);
 
@@ -56,6 +60,19 @@ struct ShuttleCraft {
     int holdX = 0;
     int holdY = 0;
     int seats = 8;
+    DefId wreck;                         // what is left of it when it is shot to pieces, invalid: nothing
+    float blastRadius = 0.0f;            // `shuttle.crashBlast`
+    float blastDamage = 0.0f;
+    DefId blastType;
+    std::shared_ptr<const ShipBattery> guns;  // `shuttle.guns`, a Ships def, in the frame of ShipGuns.h with y 0 at its middle; or null
+    std::vector<DefId> gunItems;         // the RimWorld gun each is like
+};
+
+// A place in metres on the map, z above sea level.
+struct ShuttlePoint {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
 };
 
 // One shuttle. Saved as a whole.
@@ -73,6 +90,7 @@ struct Shuttle {
     uint32_t squad = 0;           // the raid squad (or allies) it brings, 0 for none
     uint32_t quest = 0;           // the quest it comes for, 0 for none
     int64_t liftAt = 0;           // game step it lifts off by itself, 0: when told
+    std::vector<ShipGunState> guns;  // its guns as they stand (landing section 3); empty until it first looks for a target
 };
 
 // What a shuttle is sent for.
@@ -113,6 +131,7 @@ struct COLONY_API LandingRules {
 
     float raidMinM = 28.0f;      // landers of a raid, or of allies, set down this far from what they go for
     float raidMaxM = 70.0f;
+    int crashSteps = 40;         // from the hit that finishes one in the air until it strikes the ground
     int raidStayS = 25;          // and stand this long with the ramp down
     int raidMaxLanders = 5;      // the rest of a bigger raid walks in
     int dropStayS = 60;          // a shuttle that only brings people or goods for a quest
@@ -180,6 +199,12 @@ public:
     // Called when one is destroyed with people still aboard.
     void setOnLost(std::function<void(const Shuttle&)> onLost) { onLost_ = std::move(onLost); }
     void setOnLanded(std::function<void(const Shuttle&)> onLanded) { onLanded_ = std::move(onLanded); }
+    // Called where one comes down for good, before its wreck is put there.
+    void setOnCrash(std::function<void(const Shuttle&, const ShuttleCraft&)> onCrash) { onCrash_ = std::move(onCrash); }
+    // The guns of landed craft that brought fighters: `look` gives the enemies a craft can see from a point within a range,
+    // `fire` sends one shot. The ships' rules (ShipGuns.h) do the turning, loading and aiming.
+    void stepGuns(const std::function<void(const Shuttle&, const ShuttlePoint&, float, std::vector<ShuttlePoint>&)>& look,
+                  const std::function<void(const Shuttle&, DefId, const ShuttlePoint&, const ShuttlePoint&)>& fire);
     // Every step: descents and ascents move on; a shuttle whose building is gone (destroyed) is dropped.
     void step();
 
@@ -194,6 +219,8 @@ private:
     bool findPlace(const ShuttleCraft& craft, const ShuttleOrder& order, CellPos& origin, Rot4& rot) const;
     // Opens or shuts the way up its ramp (walkOn.cells).
     void openHold(const Shuttle& s, bool open);
+    // Its end on the ground: the blast, then the wreck. False when nothing is left of it.
+    bool strike(Shuttle& s);
     void flattenPlants(const CellRect& rect);
     void moveAside(const CellRect& rect);
     int64_t steps() const;
@@ -213,6 +240,7 @@ private:
     uint32_t nextId_ = 1;
     std::function<void(const Shuttle&)> onLanded_;
     std::function<void(const Shuttle&)> onLost_;
+    std::function<void(const Shuttle&, const ShuttleCraft&)> onCrash_;
     std::function<std::vector<CellPos>()> beaconCells_;
 };
 

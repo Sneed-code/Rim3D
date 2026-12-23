@@ -3681,6 +3681,27 @@ void saveShip(Ar& ar, ShipState& s) {
 }
 
 template <typename Ar>
+void saveShipGuns(Ar& ar, std::vector<ShipGunState>& guns) {
+    ar.list("guns", guns, [&](ShipGunState& g) {
+        ar.value("yaw", g.yaw);
+        ar.value("pitch", g.pitch);
+        ar.value("hasTarget", g.hasTarget);
+        ar.value("onTarget", g.onTarget);
+        ar.value("atX", g.target.at.x);
+        ar.value("atY", g.target.at.y);
+        ar.value("atZ", g.target.at.z);
+        ar.value("goX", g.target.velocity.x);
+        ar.value("goY", g.target.velocity.y);
+        ar.value("goZ", g.target.velocity.z);
+        ar.list("barrels", g.barrels, [&](ShipBarrelState& b) {
+            ar.value("wait", b.wait);
+            ar.value("left", b.left);
+            ar.value("recoil", b.recoil);
+        });
+    });
+}
+
+template <typename Ar>
 void saveStarship(Ar& ar, StarshipState& s) {
     ar.value("stage", s.stage);
     ar.require(static_cast<int>(s.stage) <= static_cast<int>(StarshipStage::Jumped), "the save file has a bad starship stage");
@@ -3701,23 +3722,7 @@ void saveStarship(Ar& ar, StarshipState& s) {
     ar.value("holdFire", s.holdFire);
     ar.value("escaped", s.escaped);
     ar.value("jumpedAt", s.jumpedAt);
-    ar.list("guns", s.guns, [&](ShipGunState& g) {
-        ar.value("yaw", g.yaw);
-        ar.value("pitch", g.pitch);
-        ar.value("hasTarget", g.hasTarget);
-        ar.value("onTarget", g.onTarget);
-        ar.value("atX", g.target.at.x);
-        ar.value("atY", g.target.at.y);
-        ar.value("atZ", g.target.at.z);
-        ar.value("goX", g.target.velocity.x);
-        ar.value("goY", g.target.velocity.y);
-        ar.value("goZ", g.target.velocity.z);
-        ar.list("barrels", g.barrels, [&](ShipBarrelState& b) {
-            ar.value("wait", b.wait);
-            ar.value("left", b.left);
-            ar.value("recoil", b.recoil);
-        });
-    });
+    saveShipGuns(ar, s.guns);
 }
 
 template <typename Ar>
@@ -5335,7 +5340,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("dayMinutes", d.dayMinutes);
         ar.value("calendarAcc", d.calendarAcc);
     });
-    ar.section("landing", 2, [&] {  // the landing zone and shuttles (docs/design/landing.md)
+    ar.section("landing", 3, [&] {  // the landing zone and shuttles (docs/design/landing.md)
         ar.value("nextId", d.landing.nextId);
         ar.list("zone", d.landing.zone, [&](int& cell) { ar.value(nullptr, cell); });
         ar.list("shuttles", d.landing.shuttles, [&](Shuttle& s) {
@@ -5356,6 +5361,9 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("squad", s.squad);
                 ar.value("quest", s.quest);
                 ar.value("liftAt", s.liftAt);
+            }
+            if (ar.sectionVersion() >= 3) {  // the lander's guns
+                saveShipGuns(ar, s.guns);
             }
         });
     });

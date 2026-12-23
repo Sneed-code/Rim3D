@@ -819,6 +819,9 @@ struct ShuttleView {
     std::string faction;  // whose it is, or empty
     uint8_t purpose = 0;  // 0 a visit, 1 a raid or allies, 2 a quest
     int aboard = 0;       // people still inside
+    float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to starboard and up positive
+    float gunPitch = 0.0f;
+    bool gunBusy = false;  // it has a target
 };
 
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).

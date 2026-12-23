@@ -476,19 +476,99 @@ TEST_CASE("Landing: a Concord raid comes down in landers and its people step out
     CHECK(sim.landing().shuttles().empty());  // they have gone again
 }
 
-TEST_CASE("Landing: a lander shot down takes its people with it") {
+TEST_CASE("Landing: a lander shot down takes its people with it, falls, and leaves a wreck") {
     Sim sim(SimSettings{5, 128, 0, 0, true}, lndDefs());
     lndClear(sim, CellRect{0, 0, 128, 128, 0});
     lndColonist(sim, CellPos{64, 64, 0});
     sim.submit(StartRaidCommand{"Concord", 400.0f, kRaidByLander});
     sim.step();
     LND_REQUIRE(sim.landing().shuttles().size() == 1);
+    const uint32_t id = sim.landing().shuttles().front().id;
+    const CellRect rect = sim.landing().footprint(sim.landing().shuttles().front());
+    sim.stepMany(60);
     sim.things().destroy(sim.landing().shuttles().front().building);
-    for (int i = 0; i < 5; ++i) {
-        sim.step();
-    }
-    CHECK(sim.landing().shuttles().empty());
+    sim.stepMany(5);
     CHECK(sim.raids().state().squads.empty());
+    LND_REQUIRE(sim.landing().find(id) != nullptr);
+    CHECK(sim.landing().find(id)->phase == ShuttlePhase::Crashing);
+    // Saved while it falls.
+    SaveLoadResult result = loadSim(saveSim(sim), lndDefs());
+    if (!result.error.empty()) MESSAGE(result.error);
+    LND_REQUIRE(result.sim != nullptr);
+    int blasts = 0;
+    for (int i = 0; i < 60; ++i) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            blasts += e.type == EventType::Explosion ? 1 : 0;
+        }
+        result.sim->step();
+    }
+    CHECK(blasts == 1);
+    CHECK(result.sim->stateHash() == sim.stateHash());
+    const Shuttle* wreck = sim.landing().find(id);
+    LND_REQUIRE(wreck != nullptr);
+    CHECK(wreck->phase == ShuttlePhase::Wreck);
+    const CellPos middle{rect.minX + rect.sizeX / 2, rect.minY + rect.sizeY / 2, 0};
+    CHECK(sim.map().buildingAt(middle) == wreck->building);
+    CHECK_FALSE(sim.map().walkable(middle));
+    // Taken apart, it is gone for good.
+    sim.things().destroy(wreck->building);
+    sim.stepMany(2);
+    CHECK(sim.landing().shuttles().empty());
+}
+
+TEST_CASE("Landing: a lander's nose gun shoots at the colony's people, whichever way it faces, and only from a raid") {
+    int facings = 0;
+    bool seen[4] = {false, false, false, false};
+    for (uint64_t seed = 1; seed <= 12 && facings < 4; ++seed) {
+        for (const bool raid : {true, false}) {
+            Sim sim(SimSettings{seed, 128, 0, 0, true}, lndDefs());
+            lndClear(sim, CellRect{0, 0, 128, 128, 0});
+            const FactionId concord = sim.raids().factionId("Concord");
+            (void)concord;
+            ShuttleOrder order;
+            order.craft = "Shuttle_ConcordLander";
+            order.faction = "Concord";
+            order.squad = raid ? 9999 : 0;  // a squad nobody knows: an empty lander
+            order.nearX = 64.0f;
+            order.nearY = 64.0f;
+            uint32_t id = 0;
+            std::string error;
+            LND_REQUIRE(sim.landing().land(order, id, error));
+            lndUntilLanded(sim, id);
+            const Shuttle s = *sim.landing().find(id);
+            if (raid && seen[static_cast<int>(s.rot)]) {
+                break;
+            }
+            // Somebody 15 m in front of the nose, a little to one side.
+            const int fx = s.rot == Rot4::East ? 1 : s.rot == Rot4::West ? -1 : 0;
+            const int fy = s.rot == Rot4::North ? 1 : s.rot == Rot4::South ? -1 : 0;
+            const CellPos at{static_cast<int>(sim.landing().centreX(s)) + fx * 23 + fy * 5, static_cast<int>(sim.landing().centreY(s)) + fy * 23 - fx * 5, 0};
+            if (!sim.map().inBounds(at)) {
+                break;
+            }
+            lndColonist(sim, at);
+            int shots = 0;
+            for (int i = 0; i < 300; ++i) {
+                sim.step();
+                for (const Event& e : sim.events()) {
+                    if (e.type == EventType::ShotFired) {
+                        ++shots;
+                    }
+                }
+            }
+            const Shuttle* now = sim.landing().find(id);
+            LND_REQUIRE(now != nullptr);
+            CHECK((shots > 0) == raid);
+            if (raid) {
+                LND_REQUIRE(now->guns.size() == 1);
+                CHECK(now->guns[0].yaw == doctest::Approx(18.0).epsilon(0.5));  // to port, as the target stands
+                seen[static_cast<int>(s.rot)] = true;
+                ++facings;
+            }
+        }
+    }
+    CHECK(facings == 4);
 }
 
 TEST_CASE("Landing: a faction without landers can't raid by them") {

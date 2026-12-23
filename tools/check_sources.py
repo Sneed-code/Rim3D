@@ -37,6 +37,7 @@ EXCEPTIONS = {
     "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
     "DamagedPod": "the crash start puts one down for each colonist",
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
+    "Wreck_ConcordShuttle": "left where a Concord shuttle is shot down",
     "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",

@@ -19,6 +19,7 @@ namespace colony {
 
 namespace {
 
+constexpr int kLandingLookEvery = 10;    // steps between looks for targets
 constexpr int kLandingAsideRadius = 12;  // cells round the footprint a pawn may be moved to
 
 }  // namespace
@@ -28,6 +29,8 @@ const char* shuttlePhaseName(ShuttlePhase phase) {
         case ShuttlePhase::Descending: return "Descending";
         case ShuttlePhase::Landed: return "Landed";
         case ShuttlePhase::Ascending: return "Ascending";
+        case ShuttlePhase::Crashing: return "Crashing";
+        case ShuttlePhase::Wreck: return "Wreck";
     }
     return "?";
 }
@@ -45,6 +48,7 @@ LandingRules LandingRules::read(const DefDatabase& defs) {
         r.searchTries = std::max(1, static_cast<int>(d->number("searchTries", r.searchTries)));
         r.raidMinM = static_cast<float>(d->number("raidRadiusM.0", r.raidMinM));
         r.raidMaxM = std::max(r.raidMinM, static_cast<float>(d->number("raidRadiusM.1", r.raidMaxM)));
+        r.crashSteps = std::max(1, static_cast<int>(d->number("crashSteps", r.crashSteps)));
         r.raidStayS = std::max(1, static_cast<int>(d->number("raidStayS", r.raidStayS)));
         r.raidMaxLanders = std::max(1, static_cast<int>(d->number("raidMaxLanders", r.raidMaxLanders)));
         r.dropStayS = std::max(1, static_cast<int>(d->number("dropStayS", r.dropStayS)));
@@ -72,6 +76,19 @@ LandingSystem::LandingSystem(Things& things, Map& map, Plants& plants, const Def
         c.holdX = static_cast<int>(d.number("shuttle.hold.0", 0));
         c.holdY = static_cast<int>(d.number("shuttle.hold.1", 0));
         c.seats = std::max(1, static_cast<int>(d.number("shuttle.passengerSeats", c.seats)));
+        c.wreck = defs_.idOf("Things", d.text("shuttle.wreck"));
+        c.blastRadius = static_cast<float>(d.number("shuttle.crashBlast.radius", 0.0));
+        c.blastDamage = static_cast<float>(d.number("shuttle.crashBlast.damage", 0.0));
+        c.blastType = defs_.idOf("DamageTypes", d.text("shuttle.crashBlast.damageDef", "Bomb"));
+        const std::string ship = d.text("shuttle.guns");
+        auto battery = std::make_shared<ShipBattery>();
+        std::string why;
+        if (!ship.empty() && battery->load(defs_, ship, why)) {
+            for (size_t gun = 0; gun < battery->gunCount(); ++gun) {
+                c.gunItems.push_back(defs_.idOf("Things", defs_.find("ShipGuns", battery->kindOf(gun).defName)->text("like")));
+            }
+            c.guns = std::move(battery);
+        }
         crafts_.push_back(std::move(c));
     };
     add(*main);
@@ -478,8 +495,11 @@ float LandingSystem::centreY(const Shuttle& s) const {
 }
 
 float LandingSystem::progress(const Shuttle& s) const {
-    const int64_t length = s.phase == ShuttlePhase::Descending ? rules_.descendSteps : s.phase == ShuttlePhase::Ascending ? rules_.ascendSteps : 1;
-    if (s.phase == ShuttlePhase::Landed) {
+    const int64_t length = s.phase == ShuttlePhase::Descending ? rules_.descendSteps
+                           : s.phase == ShuttlePhase::Ascending ? rules_.ascendSteps
+                           : s.phase == ShuttlePhase::Crashing  ? rules_.crashSteps
+                                                                : 1;
+    if (s.phase == ShuttlePhase::Landed || s.phase == ShuttlePhase::Wreck) {
         return 1.0f;
     }
     return std::clamp(static_cast<float>(steps() - s.phaseStep) / static_cast<float>(length), 0.0f, 1.0f);
@@ -492,10 +512,32 @@ void LandingSystem::step() {
     const int64_t now = steps();
     for (size_t i = 0; i < shuttles_.size();) {
         Shuttle& s = shuttles_[i];
+        if (s.phase == ShuttlePhase::Crashing) {
+            if (now - s.phaseStep >= rules_.crashSteps && !strike(s)) {
+                shuttles_.erase(shuttles_.begin() + static_cast<std::ptrdiff_t>(i));
+                continue;
+            }
+            ++i;
+            continue;
+        }
         if (!things_.spawned(s.building)) {
-            // Destroyed where it stood (or taken off by something else): it is gone, and anyone aboard with it.
+            // Destroyed where it stood (or taken off by something else): anyone aboard is gone with it.
             if (onLost_ && s.phase == ShuttlePhase::Descending) {
                 onLost_(s);
+            }
+            if (s.phase != ShuttlePhase::Wreck && craftOf(s).wreck.valid()) {
+                const bool down = s.phase == ShuttlePhase::Landed;
+                s.phase = ShuttlePhase::Crashing;
+                s.phaseStep = now;
+                s.building = kNoEntity;
+                s.passengers.clear();
+                s.guns.clear();
+                s.visit = s.squad = s.quest = 0;  // nobody waits for it any more
+                s.liftAt = 0;
+                if (!down || strike(s)) {
+                    ++i;
+                    continue;
+                }
             }
             shuttles_.erase(shuttles_.begin() + static_cast<std::ptrdiff_t>(i));
             continue;
@@ -520,6 +562,82 @@ void LandingSystem::step() {
     }
 }
 
+bool LandingSystem::strike(Shuttle& s) {
+    const ShuttleCraft& c = craftOf(s);
+    if (onCrash_) {
+        onCrash_(s, c);
+    }
+    const CellRect rect = footprint(s);
+    for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+        for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+            if (map_.buildingAt(CellPos{x, y, 0}) != kNoEntity) {
+                return false;  // somebody put something there while it fell
+            }
+        }
+    }
+    moveAside(rect);
+    flattenPlants(rect);
+    s.building = things_.spawn(c.wreck, s.origin, 1, s.rot);
+    s.phase = ShuttlePhase::Wreck;
+    s.phaseStep = steps();
+    return s.building != kNoEntity;
+}
+
+void LandingSystem::stepGuns(const std::function<void(const Shuttle&, const ShuttlePoint&, float, std::vector<ShuttlePoint>&)>& look,
+                             const std::function<void(const Shuttle&, DefId, const ShuttlePoint&, const ShuttlePoint&)>& fire) {
+    for (Shuttle& s : shuttles_) {
+        const ShuttleCraft& c = craftOf(s);
+        if (s.phase != ShuttlePhase::Landed || s.squad == 0 || c.guns == nullptr) {
+            continue;
+        }
+        const bool looks = (steps() - s.phaseStep) % kLandingLookEvery == 0;
+        if (s.guns.empty() && !looks) {
+            continue;
+        }
+        ShipBattery guns = *c.guns;  // as in the data; a few small lists, and only for the seconds one stands there
+        if (!s.guns.empty() && !guns.restoreGuns(s.guns)) {
+            s.guns.clear();
+            continue;
+        }
+        // The ship's frame: x to port, y aft from its middle, z up. On the map the nose is (fx, fy) and port is (fy, -fx).
+        const double fx = s.rot == Rot4::East ? 1.0 : s.rot == Rot4::West ? -1.0 : 0.0;
+        const double fy = s.rot == Rot4::North ? 1.0 : s.rot == Rot4::South ? -1.0 : 0.0;
+        const double x0 = centreX(s);
+        const double y0 = centreY(s);
+        const double z0 = map_.heightAt(centreX(s), centreY(s));
+        const auto outward = [&](const ShipPoint& p) {
+            return ShuttlePoint{static_cast<float>(x0 + p.x * fy - p.y * fx), static_cast<float>(y0 - p.x * fx - p.y * fy), static_cast<float>(z0 + p.z)};
+        };
+        if (looks) {
+            for (size_t gun = 0; gun < guns.gunCount(); ++gun) {
+                std::vector<ShuttlePoint> seen;
+                look(s, outward(guns.shotAt(gun, 0, guns.state(gun).yaw, guns.state(gun).pitch).from), static_cast<float>(guns.kindOf(gun).range), seen);
+                std::vector<ShipTarget> targets;
+                for (const ShuttlePoint& p : seen) {
+                    const double dx = p.x - x0;
+                    const double dy = p.y - y0;
+                    ShipTarget t;
+                    t.at = ShipPoint{dx * fy - dy * fx, -(dx * fx + dy * fy), p.z - z0};
+                    targets.push_back(t);
+                }
+                guns.engage(gun, targets);
+            }
+        }
+        guns.step();
+        for (const ShipShot& shot : guns.shots()) {
+            const ShipPoint& goal = guns.state(shot.gun).target.at;
+            const double far = std::max(4.0, std::sqrt((goal.x - shot.from.x) * (goal.x - shot.from.x) + (goal.y - shot.from.y) * (goal.y - shot.from.y) +
+                                                       (goal.z - shot.from.z) * (goal.z - shot.from.z)));
+            const ShipPoint to{shot.from.x + shot.direction.x * far, shot.from.y + shot.direction.y * far, shot.from.z + shot.direction.z * far};
+            fire(s, c.gunItems[shot.gun], outward(shot.from), outward(to));
+        }
+        s.guns.clear();
+        for (size_t gun = 0; gun < guns.gunCount(); ++gun) {
+            s.guns.push_back(guns.state(gun));
+        }
+    }
+}
+
 // ---- Saves -------------------------------------------------------------------------------------
 
 LandingSaved LandingSystem::saved() const {
@@ -540,7 +658,7 @@ bool LandingSystem::restore(const LandingSaved& saved, std::string& error) {
     }
     uint32_t last = 0;
     for (const Shuttle& s : saved.shuttles) {
-        if (s.id == 0 || s.id <= last || s.id >= saved.nextId || static_cast<int>(s.phase) > static_cast<int>(ShuttlePhase::Ascending) ||
+        if (s.id == 0 || s.id <= last || s.id >= saved.nextId || static_cast<int>(s.phase) > static_cast<int>(ShuttlePhase::Wreck) ||
             static_cast<int>(s.rot) > static_cast<int>(Rot4::West)) {
             error = "the save has a shuttle that doesn't add up";
             return false;
@@ -577,6 +695,14 @@ void LandingSystem::hashState(StateHasher& h) const {
         h.add(s.squad);
         h.add(s.quest);
         h.add(s.liftAt);
+        for (const ShipGunState& g : s.guns) {
+            h.add(g.yaw);
+            h.add(g.pitch);
+            for (const ShipBarrelState& b : g.barrels) {
+                h.add(b.wait);
+                h.add(b.left);
+            }
+        }
         h.add(static_cast<uint64_t>(s.passengers.size()));
         for (const ShuttlePassenger& p : s.passengers) {
             h.add(p.kind.data(), p.kind.size());
