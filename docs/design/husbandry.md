@@ -82,6 +82,8 @@ crosses either, wild or tame, and a fleeing animal turns away from them. Only an
 through, as RimWorld's manhunters break through fences. An animal zone never takes a fence cell, so a zone painted over a fence
 ring keeps its inside, and a ring of fence with a gate makes a pen. A tame animal assigned to a pen that is outside it may walk in
 through a gate (`Map::isFenceGate`); once inside the gate is shut to it again.
+Paths are people's and go over fences, so an animal whose path meets a fence or a door looks for its own way round it, within 24 cells
+of the straight way (2026-12-22; before, only an animal standing in front of the gate got in).
 
 ## Animal beds
 

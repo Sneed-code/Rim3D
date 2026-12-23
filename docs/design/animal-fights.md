@@ -38,8 +38,10 @@ run from the attacker. Then, by who hurt it:
 - A manhunter stays one for `manhunterSteps` (7200, two game hours). It picks the nearest colonist it
   can see within `manhunterSight` (45 m), able ones before downed, and keeps at it until the pawn is
   dead (it does not stop at a downed pawn). With nobody in sight it goes about its day, looking again
-  every few steps. It walks straight lines like every animal (N1), so a colonist behind walls is safe
-  until pathing for animals arrives.
+  every few steps. It walks straight lines like every animal (N1), so a colonist in a closed
+  room is safe until pathing for animals arrives.
+- With something in its way (animals charge in straight lines) a manhunter runs 3 to 14 m to one side of the line and looks
+  again from there (`goRound`, ours), so it gets round walls and trees.
 - `AnimalSystem::enrage(animal, temper, target)` sets any of this by hand. **T3 (manhunter pack, mad
   animal) uses it**, and a failed taming (N3) can too.
 

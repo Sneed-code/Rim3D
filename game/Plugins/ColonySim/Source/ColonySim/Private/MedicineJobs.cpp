@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace colony {
 
@@ -395,16 +396,23 @@ JobSystem::StepResult JobSystem::pickUpMedicine(Entity pawn, Job& job, std::stri
 
 // Walks to the patient (or, for a rescue, to the downed pawn): done when the pawn is within reach of it.
 JobSystem::StepResult JobSystem::walkToPatient(Entity pawn, Job& job, std::string& why) {
-    const entt::registry& reg = things_.registry();
+    entt::registry& reg = things_.registry();
     if (job.thing == pawn) {
         return StepResult::Next;  // tending itself
     }
     const Position& at = reg.get<Position>(pawn);
     const Position& there = reg.get<Position>(job.thing);
-    if (job.walk == 0 && medDistSq(at, there) <= kMedReach * kMedReach) {
+    const CellPos a = cellOf(at);
+    const CellPos b = cellOf(there);
+    const bool beside = std::abs(a.x - b.x) <= 1 && std::abs(a.y - b.y) <= 1;  // not through a wall it walks along
+    if ((job.walk == 0 || (job.walk == 2 && beside)) && medDistSq(at, there) <= kMedReach * kMedReach) {
+        // Caught up with it: here, not at the end of the path, which leads to where the patient was when it set off.
+        Mover& mover = reg.get<Mover>(pawn);
+        mover.path.clear();
+        mover.next = 0;
         return StepResult::Next;
     }
-    return walkTo(pawn, job, cellOf(there), why);
+    return walkTo(pawn, job, b, why);
 }
 
 // ---- RepairLimb (sneed 2026-12-04, docs/design/artificial-limbs.md) ----------------------------------------------

@@ -16,13 +16,15 @@
 
 using namespace colony;
 
-#define PACE_REQUIRE(...)     \
-    do {                      \
-        CHECK(__VA_ARGS__);   \
-        if (!(__VA_ARGS__)) { \
-            return;           \
-        }                     \
-    } while (false)
+#define PACE_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool paceOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(paceOk);                                      \
+        if (!paceOk) {                                      \
+            return;                                         \
+        }                                                   \
+    } while (0)
 
 namespace {
 

@@ -18,12 +18,13 @@
 
 using namespace colony;
 
-#define BLUEPRINT_REQUIRE(...) \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BLUEPRINT_REQUIRE(...)                                   \
+    do {                                                         \
+        const bool blueprintOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(blueprintOk, #__VA_ARGS__);                \
+        if (!blueprintOk) {                                      \
+            return;                                              \
+        }                                                        \
     } while (0)
 
 namespace {

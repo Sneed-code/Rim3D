@@ -151,3 +151,6 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   a creator morph (care for anatomy, clothes fitting and gore).
 
 - City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.
+
+- From the long soak runs (2026-12-22, `docs/status/kegtlq.md`): look up RimWorld's heatstroke and hypothermia speeds in the
+  game itself and tune ours (0.08 a day per degree, recovery 0.9 a day); add mechanites, organ decay and animal diseases.

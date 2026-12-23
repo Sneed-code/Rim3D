@@ -26,13 +26,14 @@ using namespace colony;
 
 // Out past the map's edge (docs/design/outland.md).
 
-#define OUTLAND_REQUIRE(cond) \
-    do {                      \
-        CHECK(cond);          \
-        if (!(cond)) {        \
-            return;           \
-        }                     \
-    } while (false)
+#define OUTLAND_REQUIRE(cond)                           \
+    do {                                                \
+        const bool outlandOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(outlandOk, #cond);                \
+        if (!outlandOk) {                               \
+            return;                                     \
+        }                                               \
+    } while (0)
 
 namespace {
 

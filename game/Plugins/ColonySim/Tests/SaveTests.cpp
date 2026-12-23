@@ -1,5 +1,7 @@
+#include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
@@ -21,12 +23,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define SAVE_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define SAVE_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool saveOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(saveOk);                                      \
+        if (!saveOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {
@@ -254,6 +258,52 @@ TEST_CASE("Save: saving and loading again and again changes nothing") {
     }
     CHECK(current->time().seconds == straight.time().seconds);
     CHECK(current->stateHash() == straight.stateHash());
+}
+
+TEST_CASE("Save: a job whose thing has just been destroyed doesn't spoil the save") {
+    // Destroyed after the job system had its turn, so the pawn on its way there only finds out next step.
+    const auto defs = testDefs();
+    Sim original(saveTestSettings(), defs);
+    entt::registry& reg = original.things().registry();
+    Entity gone = kNoEntity;
+    int64_t at = 0;
+    while (gone == kNoEntity && at < 2000) {
+        saveTestSession(original, at, at + 1);
+        ++at;
+        for (const auto [pawn, worker] : reg.view<Worker>().each()) {
+            if (worker.job.type == JobType::HaulToCell && worker.job.step == 0 && reg.valid(worker.job.thing)) {
+                gone = worker.job.thing;
+            }
+        }
+    }
+    SAVE_REQUIRE(gone != kNoEntity);
+    original.things().destroy(gone);
+    SaveLoadResult loaded = loadSim(saveSim(original), defs);
+    INFO(loaded.error);
+    SAVE_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == original.stateHash());
+    saveTestSession(original, at, at + 1000);
+    saveTestSession(*loaded.sim, at, at + 1000);
+    CHECK(loaded.sim->stateHash() == original.stateHash());
+}
+
+TEST_CASE("Save: things owned by a pawn that is gone are left out, not a reason to refuse the game") {
+    // Games saved before Things::destroy took a pawn's belongings along have such things.
+    const auto defs = testDefs();
+    Sim original(saveTestSettings(), defs);
+    original.stepMany(10);
+    entt::registry& reg = original.things().registry();
+    const Entity owner = original.things().make(defs->idOf("Things", "Steel"));
+    const Entity orphan = original.things().make(defs->idOf("Things", "Steel"));
+    SAVE_REQUIRE(owner != kNoEntity);
+    SAVE_REQUIRE(orphan != kNoEntity);
+    reg.emplace<EquippedBy>(orphan, EquippedBy{owner});
+    original.things().destroy(owner);
+    SaveLoadResult loaded = loadSim(saveSim(original), defs);
+    INFO(loaded.error);
+    SAVE_REQUIRE(loaded.sim != nullptr);
+    CHECK_FALSE(loaded.sim->things().exists(orphan));
+    CHECK(loaded.sim->things().count() == original.things().count() - 1);
 }
 
 TEST_CASE("Save: a loaded sim hands out the same thing ids as the one that was saved") {

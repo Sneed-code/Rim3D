@@ -6924,9 +6924,24 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
 
+    // Things worn, held or bagged by a pawn that is gone (games saved before Things::destroy took them along) go too.
+    for (const SaveEntity& e : d.entities) {
+        if (e.equippedBy && e.equippedBy->pawn != kNoEntity && !reg.valid(e.equippedBy->pawn)) {
+            things.destroy(static_cast<Entity>(e.id));
+        }
+    }
+
     // Everything a thing names must exist.
     const auto exists = [&](Entity e) { return e == kNoEntity || reg.valid(e); };
+    // What a job or a cast is about may have been destroyed this very step (its owner notices on the next one), so
+    // it only has to be a thing there once was: its id stays unused after loading just as it was before.
+    const auto existed = [&](Entity e) {
+        return e == kNoEntity || static_cast<size_t>(entt::to_entity(e)) < std::as_const(reg).storage<Entity>()->size();
+    };
     for (const SaveEntity& e : d.entities) {
+        if (!reg.valid(static_cast<Entity>(e.id))) {
+            continue;  // left out just above
+        }
         bool gearExists = true;
         if (e.gear) {
             const Gear& gear = reg.get<Gear>(static_cast<Entity>(e.id));
@@ -6941,20 +6956,18 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 gearExists = gearExists && a != kNoEntity && reg.valid(a);
             }
         }
-        if ((e.worker && (!exists(e.worker->job.thing) || !exists(e.worker->job.chair) ||
-                          !exists(e.worker->job.site))) ||
+        if ((e.worker && (!existed(e.worker->job.thing) || !existed(e.worker->job.chair) ||
+                          !existed(e.worker->job.site))) ||
             (e.carrying && !exists(e.carrying->thing)) || !gearExists || (e.equippedBy && !exists(e.equippedBy->pawn)) ||
-            (e.casting && !exists(e.casting->c.target))) {
+            (e.casting && !existed(e.casting->c.target))) {
             error = "the save has a thing that names another thing that doesn't exist";
             return false;
         }
         if (e.bed) {
-            for (const Entity owner : e.bed->owners) {
-                if (!reg.valid(owner)) {
-                    error = "the save has a bed owned by a pawn that doesn't exist";
-                    return false;
-                }
-            }
+            // An owner that is gone (destroyed as the game was saved, or in a game from before beds were freed) is
+            // struck off, as the job system does every step.
+            std::vector<Entity>& owners = reg.get<Bed>(static_cast<Entity>(e.id)).owners;
+            owners.erase(std::remove_if(owners.begin(), owners.end(), [&](Entity owner) { return !reg.valid(owner); }), owners.end());
         }
     }
     // At most one controlled pawn, and it must be one a command could have taken over.
@@ -7104,7 +7117,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.raids_->restore(std::move(d.raids), error)) {
         return false;
     }
-    for (const Visit& visit : d.trade.visits) {
+    for (Visit& visit : d.trade.visits) {
         for (const Entity m : visit.members) {
             if (!reg.valid(m) || !reg.all_of<Visitor>(m)) {
                 error = "the save has a visit with a pawn that isn't there";
@@ -7112,8 +7125,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             }
         }
         if (visit.trader != kNoEntity && !reg.valid(visit.trader)) {
-            error = "the save has a trader that isn't there";
-            return false;
+            visit.trader = kNoEntity;  // walked off the map just before the save: games up to 2026-12-22 kept the name a while
         }
     }
     if (!sim.trade_->restore(std::move(d.trade), error)) {
@@ -7228,6 +7240,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
     sim.time_.dayMinutes = std::clamp(d.dayMinutes, kBaseDayMinutes, kMaxDayMinutes);
+    sim.disasters_->applyConditions();
     sim.calendarAcc_ = std::clamp(d.calendarAcc, 0, sim.time_.dayMinutes - 1);
     sim.rng_.restore(d.rngState, d.rngIncrement);
     sim.stockpileCell_ = d.stockpile;
@@ -7310,6 +7323,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.rooms_->update();
+    // Finding the rooms plans their floors anew, which the saved game had yet to do (it does when a wall changes, and
+    // furniture put in since may have levelled its own spot): put the saved bases and digging back.
+    if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {
+        error = "the save has levelled ground off the map";
+        return false;
+    }
     sim.power_->markDirty();
     sim.power_->update();
     sim.roomStats_->refresh();

@@ -22,14 +22,15 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure. The expression is
 // evaluated once (it may submit a command).
-#define INV_REQUIRE(...)                                    \
-    do {                                                    \
-        const bool invOk = static_cast<bool>(__VA_ARGS__);  \
-        CHECK_MESSAGE(invOk, #__VA_ARGS__);                 \
-        if (!invOk) {                                       \
-            return;                                         \
-        }                                                   \
-    } while (false)
+#define INV_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool invOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(invOk);                                      \
+        if (!invOk) {                                      \
+            return;                                        \
+        }                                                  \
+    } while (0)
 
 namespace {
 
