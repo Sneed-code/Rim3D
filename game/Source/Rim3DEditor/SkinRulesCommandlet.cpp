@@ -8,6 +8,7 @@
 #include "MaterialShared.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpression.h"
+#include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDDX.h"
 #include "Materials/MaterialExpressionDDY.h"
@@ -17,6 +18,7 @@
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialInstanceConstant.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -26,6 +28,7 @@
 
 #include "MakeHumanArt.h"
 #include "PawnLooks.h"
+#include "SkinDetailSubsystem.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSkinRules, Log, All);
 
@@ -41,10 +44,18 @@ OutNormal = N;
 if (Muscle > 0.001) OutNormal = normalize(float3(N.xy + MuscleN.xy * Muscle, N.z));
 OutRough = R;
 OutSpec = S;
+// "New skin detail" unticked: the old skin exactly.
+[branch] if (On < 0.5) return Base;
+// No doll: real skin never reflects more than about half the light, and the palest is still a warm pink. Light skin is
+// held under that, softly; darker skin is not touched. At every distance, or people would change as you walk up.
+#define SKIN_LUM(x) dot((x), float3(0.3, 0.59, 0.11))
+#define SKIN_WARM(x) lerp(float3(1.0, 1.0, 1.0), float3(1.07, 0.97, 0.90), saturate((SKIN_LUM(x) - 0.32) * 4.0))
+#define SKIN_CAP(x) min(1.0, (0.34 + (max(SKIN_LUM(x), 0.34) - 0.34) * 0.45) / max(SKIN_LUM(x), 0.34))
+#define SKIN_LIGHT(x) ((x) * SKIN_WARM(x) * SKIN_CAP(x))
 // Fine detail only close up: how much of the texture one pixel spans (0.002 is about 2 m away, 0.005 about 5 m).
 float span = max(length(DX), length(DY));
 float shown = span > 0.0 ? 1.0 - smoothstep(0.002, 0.005, span) : 0.0;
-[branch] if (shown < 0.004) return Base;
+[branch] if (shown < 0.004) return SKIN_LIGHT(Base);
 
 float deep = saturate((0.60 - dot(Skin, float3(0.3, 0.59, 0.11))) / 0.52);
 float4 body = Texture2DSampleGrad(BodyMap, View.MaterialTextureBilinearClampedSampler, UV, DX, DY);
@@ -71,17 +82,24 @@ float2 bump = 0.0;
   flush = lerp(flush, (hn.b - 0.2) / 0.8, own);
 }
 
-// Uneven tone. On hands and feet the old painted blotches make way for the person's own clean skin.
-float blotch = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 5.0 + float2(Seed, Seed * 1.7), DX * 5.0, DY * 5.0).a - 0.5;
-float3 clean = Skin * (1.0 + blotch * float3(0.10, 0.20, 0.22)) * (1.0 + palm * (1.0 - deep) * float3(0.03, -0.05, -0.06));
+// Uneven tone, sharp up close: patches where the blood shows, smaller ones over them, and slow warm and cool shifts. On
+// hands and feet the old blurred paint makes way for the person's own skin and keeps only a hint of its colours.
+float2 spot = float2(Seed, Seed * 1.7);
+float big = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 5.0 + spot, DX * 5.0, DY * 5.0).a * 2.0 - 1.0;
+float little = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 14.0 + spot * 2.3, DX * 14.0, DY * 14.0).a * 2.0 - 1.0;
+float slow = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 1.3 + spot * 4.1, DX * 1.3, DY * 1.3).a * 2.0 - 1.0;
+float mottle = (big * 0.6 + little * 0.4) * (1.0 - 0.35 * deep);
+float3 clean = Skin * lerp(float3(1.0, 1.0, 1.0), clamp(Base / max(Skin, 0.01), 0.6, 1.25), 0.25);
+clean *= 1.0 + palm * (1.0 - deep) * float3(0.03, -0.03, -0.17);
 clean = lerp(clean, Skin * 0.4 + float3(0.40, 0.235, 0.17) * 0.6, palm * deep * 0.75);
 float3 c = lerp(Base, clean, own * 0.88);
-c *= 1.0 + blotch * (1.0 - own) * float3(0.05, 0.12, 0.13);
+c *= 1.0 - mottle * lerp(0.45, 1.0, own) * float3(0.09, 0.38, 0.34);
+c *= 1.0 + slow * float3(0.03, 0.0, -0.07);
 
-// Blood near the surface: fingertips, knuckles, elbows, knees, ears, nose, cheeks; and the veins.
-float3 red = lerp(float3(1.0, 0.70, 0.66), float3(0.84, 0.70, 0.68), deep);
-c *= 1.0 + clamp(flush * Flush, -0.2, 1.0) * (red - 1.0);
-c *= 1.0 + body.g * Veins * (1.0 - nail) * (1.0 - palm) * (1.0 - 0.6 * deep) * (float3(0.74, 0.88, 0.95) - 1.0);
+// Blood near the surface: fingertips, knuckles, elbows, knees, ears, nose, cheeks; and the veins, faint and blue.
+float3 red = lerp(float3(1.0, 0.62, 0.60), lerp(float3(0.70, 0.54, 0.50), float3(0.90, 0.68, 0.66), palm), deep);
+c *= 1.0 + clamp(flush * Flush * (1.0 + 0.5 * mottle) * (1.0 + 0.25 * own), -0.25, 1.1) * (red - 1.0);
+c *= 1.0 + body.g * Veins * (1.0 - nail) * (1.0 - palm) * (1.0 - 0.6 * deep) * (float3(0.60, 0.84, 1.02) - 1.0);
 
 // Freckles where the sun gets, moles anywhere but palms, soles and nails; the ranked dots appear one by one.
 [branch] if (Freckles > 0.01 && body.b > 0.01)
@@ -97,7 +115,8 @@ float mole = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSamp
 c *= 1.0 + saturate((mole - 1.0 + Moles) * 5.0) * step(0.01, Moles) * (1.0 - nail) * (1.0 - palm) * 0.9 * (float3(0.42, 0.27, 0.20) - 1.0);
 
 // Short hairs on forearms and shins, along the limb (the arms lie across the texture, the legs down it).
-[branch] if (Hair * body.a > 0.01)
+bool mouth = all(abs(UV - float2(0.9100, 0.5175)) < float2(0.0300, 0.0425));
+[branch] if (!mouth && Hair * body.a > 0.01)
 {
   bool leg = UV.y >= 0.27;
   float h = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, (leg ? UV.yx : UV) * 13.0 + float2(Seed, 0.0),
@@ -105,24 +124,47 @@ c *= 1.0 + saturate((mole - 1.0 + Moles) * 5.0) * step(0.01, Moles) * (1.0 - nai
   c = lerp(c, HairColour, saturate(saturate(h * 1.4) * body.a * Hair * (1.0 - own)) * 0.85);
 }
 
-// Creases hold a little shade, more with age and dirt; then the nails, with dirt under their edges.
-c *= 1.0 + saturate(grime * (1.0 - nail) * (0.30 + 0.25 * Age + 0.5 * Dirt)) * (float3(0.72, 0.52, 0.46) - 1.0);
-float3 bed = lerp(Skin * float3(1.05, 0.75, 0.73), Skin * 0.75 + float3(0.46, 0.27, 0.21) * 0.26, deep);
-bed = lerp(bed, float3(0.80, 0.70, 0.58) * (1.0 - 0.48 * deep), white * (0.68 - 0.16 * deep));
-c = lerp(c, bed, nail);
-c *= 1.0 + saturate(nail * grime * (0.35 + Dirt)) * (float3(0.30, 0.22, 0.16) - 1.0);
+)HLSL")
+TEXT(R"HLSL(// Creases hold a little shade, more with age and dirt; then the nails, each person's a little different: how pink the
+// bed is, how white the tip, how shiny. Dirt goes under their edges.
+float own1 = frac(Seed * 7.31);
+float own2 = frac(Seed * 13.73);
+c *= 1.0 + saturate(grime * (1.0 - nail) * (0.36 + 0.20 * palm + 0.25 * Age + 0.5 * Dirt)) * (float3(0.72, 0.52, 0.46) - 1.0);
+float3 bed = lerp(Skin * float3(1.0, 0.66 + 0.10 * own2, 0.68 + 0.08 * own2), Skin * 0.75 + float3(0.46, 0.25, 0.21) * 0.20, deep);
+bed *= 1.0 - mottle * float3(0.03, 0.09, 0.08);
+bed = lerp(bed, float3(0.72, 0.63, 0.52) * (1.0 - 0.45 * deep), white * (0.45 + 0.30 * own1) * (1.0 - 0.2 * deep));
+c = lerp(c, bed, nail * 0.92);
+c *= 1.0 + saturate(nail * grime * (0.30 + Dirt)) * (lerp(float3(0.62, 0.42, 0.36), float3(0.30, 0.22, 0.16), saturate(Dirt * 1.5)) - 1.0);
+
+// Lips: their own colour runs on over the inner edge, then darkens into wet gum. The scan leaves a pale ring there.
+float wet = 0.0;
+[branch] if (mouth && body.a > 0.02)
+{
+  float3 at0 = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, float2(0.8997, 0.5170), 3).rgb;
+  float3 at1 = Texture2DSampleLevel(LipTex, View.MaterialTextureBilinearClampedSampler, float2(0.9204, 0.5170), 3).rgb;
+  float3 lip = (at0 + at1) * 0.5 / max(LipAvg.rgb, 0.0001);
+  float l = max(dot(lip, float3(0.3, 0.59, 0.11)), 0.0001);
+  lip = lerp(lip, float3(pow(l, 0.6), l, pow(l, 1.25)), 0.7) * Skin * float3(0.94, 0.82, 0.83) * (1.0 - mottle * float3(0.03, 0.08, 0.07));
+  float3 gum = lerp(lip * float3(0.62, 0.50, 0.50), float3(0.20, 0.085, 0.080), 0.40);
+  c *= lerp(float3(1.0, 1.0, 1.0), float3(1.0, 0.89, 0.90), smoothstep(0.02, 0.35, body.a) * (1.0 - 0.6 * deep));
+  c = lerp(c, lip, smoothstep(0.45, 0.64, body.a));
+  c = lerp(c, gum, smoothstep(0.74, 0.96, body.a));
+  wet = smoothstep(0.50, 0.85, body.a);
+}
 
 float keep = 1.0 - own * (0.55 + 0.4 * nail) * shown;
 OutNormal = normalize(float3(OutNormal.xy * keep + bump * (1.0 + 0.45 * Age * (1.0 - nail)) * shown, OutNormal.z));
-// Skin oil on the nose, forehead and cheeks; nails are smooth, palms dry.
-float rough = R - Oil * 0.12 * body.b * (1.0 - own) + 0.03 * palm;
-OutRough = lerp(R, lerp(rough, 0.24, nail), shown);
-OutSpec = lerp(S, 0.6, nail * shown);
-return lerp(Base, c, shown);
+// Shine is uneven too: oil on the nose, forehead and cheeks, dry palms, smooth nails, wet inner lips.
+float rough = R - Oil * 0.12 * body.b * (1.0 - own) + (0.03 * palm + 0.07 * deep) * own - little * 0.05 + slow * 0.04;
+rough = lerp(lerp(rough, 0.28 + 0.12 * own2, nail), 0.24, wet);
+OutRough = lerp(R, rough, shown);
+OutSpec = lerp(S, 0.5, max(nail, wet) * shown);
+c = lerp(Base, c, shown);
+return SKIN_LIGHT(c);
 )HLSL");
 
 	// The creases of the face are there at rest too on an older face (forehead, brow furrow, smile, nose).
-	const TCHAR* const SkinRulesAgeCode = TEXT("return max(Weights, saturate(Age) * float4(0.35, 0.25, 0.45, 0.10));");
+	const TCHAR* const SkinRulesAgeCode = TEXT("return max(Weights, saturate(Age) * On * float4(0.35, 0.25, 0.45, 0.10));");
 
 	template <typename T>
 	T* SkinRulesNode(UMaterial* Material, const TCHAR* Name, int32 X, int32 Y)
@@ -249,6 +291,7 @@ return lerp(Base, c, shown);
 		UTexture2D* HandM = nullptr;
 		UTexture2D* Body = nullptr;
 		UTexture2D* Tile = nullptr;
+		UMaterialParameterCollection* Switch = nullptr;
 	};
 
 	bool SkinRulesAddTo(UMaterial* Material, const FSkinRulesTextures& Textures)
@@ -291,6 +334,17 @@ return lerp(Base, c, shown);
 		}
 		SkinRulesAdd(Main, TEXT("S"), Specular.Expression, Specular.OutputIndex);
 		SkinRulesAdd(Main, TEXT("Skin"), SkinColour);
+		// The lips' own colour, read from the skin picture as the mouth fix (SkinMouthChin) does.
+		UMaterialExpressionCustom* Mouth = SkinRulesFind(Material, TEXT("SkinMouthChin"));
+		const FExpressionInput* LipTexture = Mouth ? SkinRulesInput(Mouth, TEXT("Tex")) : nullptr;
+		const FExpressionInput* LipAverage = Mouth ? SkinRulesInput(Mouth, TEXT("Avg")) : nullptr;
+		if (!LipTexture || !LipTexture->Expression || !LipAverage || !LipAverage->Expression)
+		{
+			UE_LOG(LogSkinRules, Error, TEXT("%s has no SkinMouthChin with its picture connected"), *Material->GetName());
+			return false;
+		}
+		SkinRulesAdd(Main, TEXT("LipTex"), LipTexture->Expression, LipTexture->OutputIndex);
+		SkinRulesAdd(Main, TEXT("LipAvg"), LipAverage->Expression, LipAverage->OutputIndex);
 		auto* UV = SkinRulesNode<UMaterialExpressionTextureCoordinate>(Material, TEXT("UV"), -3300, 5000);
 		auto* AcrossX = SkinRulesNode<UMaterialExpressionDDX>(Material, TEXT("DX"), -3000, 5050);
 		AcrossX->Value.Connect(0, UV);
@@ -299,6 +353,11 @@ return lerp(Base, c, shown);
 		SkinRulesAdd(Main, TEXT("UV"), UV);
 		SkinRulesAdd(Main, TEXT("DX"), AcrossX);
 		SkinRulesAdd(Main, TEXT("DY"), AcrossY);
+		auto* Switch = SkinRulesNode<UMaterialExpressionCollectionParameter>(Material, TEXT("On"), -3000, 4900);
+		Switch->Collection = Textures.Switch;
+		Switch->ParameterName = SkinDetailOnParam;
+		Switch->ParameterId = Textures.Switch->GetParameterId(SkinDetailOnParam);
+		SkinRulesAdd(Main, TEXT("On"), Switch);
 		int32 Y = 5150;
 		const auto AddMap = [&](const TCHAR* Input, const TCHAR* Parameter, UTexture2D* Texture)
 		{
@@ -370,6 +429,7 @@ return lerp(Base, c, shown);
 				AgeLines->Inputs.Reset();
 				SkinRulesAdd(AgeLines, TEXT("Weights"), Weights->Expression, Weights->OutputIndex);
 				SkinRulesAdd(AgeLines, TEXT("Age"), AgeParameter);
+				SkinRulesAdd(AgeLines, TEXT("On"), Switch);
 				Weights->Connect(0, AgeLines);
 			}
 		}
@@ -389,6 +449,25 @@ return lerp(Base, c, shown);
 			UE_LOG(LogSkinRules, Error, TEXT("Could not save %s"), *Package->GetName());
 		}
 		return bSaved;
+	}
+
+	/** The "New skin detail" tick box as the material reads it (USkinDetailSubsystem sets it): on unless told otherwise. */
+	UMaterialParameterCollection* SkinRulesSwitch()
+	{
+		auto* Collection = LoadObject<UMaterialParameterCollection>(nullptr, *MakeHumanAssetPath(MakeHumanFolder, SkinDetailCollectionName), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Collection)
+		{
+			UPackage* Package = CreatePackage(*(FString(MakeHumanFolder) / SkinDetailCollectionName));
+			Collection = NewObject<UMaterialParameterCollection>(Package, SkinDetailCollectionName, RF_Public | RF_Standalone);
+		}
+		if (!Collection->GetParameterId(SkinDetailOnParam).IsValid())
+		{
+			FCollectionScalarParameter& Parameter = Collection->ScalarParameters.AddDefaulted_GetRef();
+			Parameter.ParameterName = SkinDetailOnParam;
+			Parameter.DefaultValue = 1.0f;
+			Collection->PostEditChange();
+		}
+		return SkinRulesSave(Collection) ? Collection : nullptr;
 	}
 
 	UTexture2D* SkinRulesTexture(const FString& File, const FString& Name, TextureCompressionSettings Compression, TextureGroup Group)
@@ -435,7 +514,8 @@ int32 USkinRulesCommandlet::Main(const FString& Params)
 	Textures.HandM = SkinRulesTexture(Drawn / TEXT("hand_m.png"), TEXT("T_MH_SkinRules_HandM"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Body = SkinRulesTexture(Drawn / TEXT("body.png"), TEXT("T_MH_SkinRules_Body"), TC_BC7, TEXTUREGROUP_Character);
 	Textures.Tile = SkinRulesTexture(Drawn / TEXT("tile.png"), TEXT("T_MH_SkinRules_Tile"), TC_BC7, TEXTUREGROUP_Character);
-	if (!Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
+	Textures.Switch = SkinRulesSwitch();
+	if (!Textures.Switch || !Textures.HandN || !Textures.HandM || !Textures.Body || !Textures.Tile)
 	{
 		return 1;
 	}

@@ -15,7 +15,7 @@ texture layout, so one set of four textures and one block in the skin material d
 
 - `tools/makehuman/skin_rules.py` draws the textures from MakeHuman's own shape (about a minute, no Blender):
   `hand_n`, `hand_m` (one hand and one foot, 2048 each, mirrored for the other side), `body` (where blood, veins, sun and hair
-  go), `tile` (freckles, moles, hairs, blotches; ranked, so a slider brings them out one by one).
+  go; round the mouth its last channel is the lips' inner edge), `tile` (freckles, moles, hairs, mottling; ranked, so a slider brings them out one by one).
 - The `SkinRules` commandlet brings them in and adds the rules to `M_MH_SkinDetail`, **under** tattoos, scars, dents, wetness and
   blood. Skin colour stays the person's own: every rule is a ratio or a mask on it.
 - Art step `skin-rules`, about two minutes. It runs after `makehuman-bodies` but does not make that step, or any body or garment,
@@ -36,6 +36,39 @@ texture layout, so one set of four textures and one block in the skin material d
 
 **Never by chance: scars, tattoos, jewellery** (only what the player picks).
 
+## Never a doll (sneed, 2026-12-23)
+
+- **Mottling is sharp, not blurred.** The old hands had it as blurred paint. Now one drawn pattern (patches with clear edges, small
+  islands, grain) is read at three sizes: pinker and paler patches, slow warm and cool shifts. Palms and heels are yellower,
+  knuckles and fingertips redder (darker on dark skin), veins faint blue.
+- **No white skin.** Real skin gives back about half the light at most. Skin lighter than that is held under it, softly, and warmed
+  (`SKIN_LIGHT` in the shader), at every distance. Darker skin is not touched.
+- **Shine is uneven**, and dark hands are less oily than the old map had them.
+- **Nails** melt into the skin over half a millimetre, with rounded corners and no even dark line round them. Pinkness, white of the
+  tip and shine differ from person to person (`SkinSeed`).
+- **Lips:** the scan has a pale ring at the lips' inner edge, which showed as a white gap. By a mask from the mesh, the person's own lip
+  colour runs over the edge and darkens into wet gum pink. It is on the skin itself, so it moves with every expression.
+
+Hands were compared with photos of real hands of several skin tones (a public hand photo set, looked at only, not in the repo).
+Faces and feet were judged by eye without a photo set beside them.
+
+## Before and after in the game
+
+`newgame` smoke, phases `newgame_skin_<fair|dark>_<part>_old` and `_new`: the same person in the same light with the tick box off and
+on: face (with MetaHuman eyes), lips, hand, foot. Pictures in
+`game/Saved/Smoke/newgame/`. Only these, without the rest of the smoke:
+
+```
+powershell -File tools\smoke.ps1 -Test newgame -NoBuild -ExtraArgs "-SmokePhases=newgame_title+newgame_loadpage+newgame_scenario+newgame_people+newgame_skin_fair_face_old+newgame_skin_fair_face_new+newgame_skin_fair_lips_old+newgame_skin_fair_lips_new+newgame_skin_fair_hand_old+newgame_skin_fair_hand_new+newgame_skin_fair_foot_old+newgame_skin_fair_foot_new+newgame_skin_dark_face_old+newgame_skin_dark_face_new+newgame_skin_dark_hand_old+newgame_skin_dark_hand_new"
+```
+
+## The tick box
+
+"New skin detail" (sneed, 2026-12-23: "tickbox options so i can see before after and we keep old stuff if the new stuff is bad"),
+on the character screen under the MetaHuman boxes and in Settings, on by default. One switch for everybody (`Pawns.SkinDetail`), live, kept
+with the graphics options. Off is the old skin exactly: the rules hand every value on untouched, the sun stops shining through
+ears, and the five sliders grey out. The old skin maps are never changed or replaced.
+
 ## Per person
 
 `CreatorRandomSkinRules` gives every random person their own values from numbers of their own, so the people existing seeds give
@@ -45,7 +78,7 @@ Freckles `freckles`, Moles `moles`, Veins `veins`, Rosy skin `rosy`, Arm and leg
 
 ## Cost
 
-Only close up: a pixel that covers more than 0.005 of the texture (about 5 m away at 1080p, further at 4K) leaves before any texture
+Only close up (the brightness limit alone is everywhere, no texture read): a pixel that covers more than 0.005 of the texture (about 5 m away at 1080p, further at 4K) leaves before any texture
 is read. The four textures are about 25 MB of video memory, once for everybody, and share the engine's samplers.
 
 ## Muscle relief
@@ -61,5 +94,5 @@ CC0, makehumancommunity.org, by way of the MPFB2 repository). Nothing from MetaH
 
 ## Not done
 
-Lips keep the scan's own texture. Strand hair on arms is drawn, not real strands. Previews are from Blender with a copy of the
+Strand hair on arms is drawn, not real strands. Previews are from Blender with a copy of the
 shader's sums; Unreal has not compiled it yet.

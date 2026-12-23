@@ -6,8 +6,9 @@ both creator bases and every slider, age and skin tone), so there is nothing to 
   hand_n.png   4096 x 2048  left half: one hand, right half: one foot. RG normal, B redness, A palm and sole.
   hand_m.png   4096 x 2048  same layout. R nail, G nail white (free edge, moon), B grime (creases, nail rims), A how much
                             these rules replace the old painted skin (0 at the wrist and ankle, 1 beyond).
-  body.png     2048 x 2048  whole layout. R redness, G veins, B sun (where freckles come), A body hair.
-  tile.png     1024 x 1024  repeats. R freckles, G moles (both ranked: the first to show are the brightest), B hairs, A blotches.
+  body.png     2048 x 2048  whole layout. R redness, G veins, B sun (where freckles come), A body hair; round the mouth
+                            (MOUTH) A is instead how near the lips' inner edge is.
+  tile.png     1024 x 1024  repeats. R freckles, G moles (both ranked: the first to show are the brightest), B hairs, A mottling.
 
 The other hand and foot are the same pictures mirrored (MIRROR). Needs numpy, scipy and OpenCV; no Blender.
 Usage: python skin_rules.py [out folder] [--half]     (--half: half size, for a quick look)
@@ -25,6 +26,8 @@ HAND = (0.5650, 0.7900, 0.7750, 1.0000)
 FOOT = (0.1950, 0.8100, 0.3850, 1.0000)
 HAND_MIRROR = 1.12441
 FOOT_MIRROR = 0.389446
+MOUTH = (0.8800, 0.4750, 0.9400, 0.5600)
+LIP_REACH = 0.0110      # how far (in texture widths) from the inner edge the lips' mask reaches
 SEED = 7
 
 
@@ -239,11 +242,11 @@ def draw_nail(s, out, mesh, part, along, noise, rng, toe, first, limit):
     prox = y0 + (0.16 if toe else 0.34) * w * q ** 2.6
     dist = y1 - (0.26 if toe else 0.40) * w * q ** 2.6
     # widest two thirds of the way to the tip, a little narrower at the root
-    side = w * (0.88 if toe else 0.93) * (1.0 - 0.10 * ((Y - y0) / (y1 - y0) - 0.65) ** 2 / 0.42) - np.abs(X)
+    side = w * (0.93 if toe else 1.02) * (1.0 - 0.10 * ((Y - y0) / (y1 - y0) - 0.65) ** 2 / 0.42) - np.abs(X)
     if toe:                                 # a toe's flesh stands up beside its nail: stop where the skin turns sideways
         side = np.minimum(side, (0.62 - np.abs(s.nrm[ok] @ x)) * 0.6 * w)
     # inside is positive: the nearest of the three borders, rounded where they meet
-    k = (0.09 if toe else 0.10) * w
+    k = (0.15 if toe else 0.19) * w      # rounded corners: a square plate looks stuck on
     sd = -k * np.log(np.exp(-np.clip((Y - prox) / k, -40, 40)) + np.exp(-np.clip((dist - Y) / k, -40, 40)) + np.exp(-np.clip(side / k, -40, 40)))
     wobble = noise.at(P, 0.12) * 0.006
     sd = sd + wobble
@@ -261,12 +264,15 @@ def draw_nail(s, out, mesh, part, along, noise, rng, toe, first, limit):
     moon = step(0.03, -0.03, Y - (prox + moon_size * length * (1.0 - (X / (0.62 * w)) ** 2))) * plate
     ridge = noise.at(np.stack([X * 14.0, Y * 0.35, X * 0 + 3.0 * c[0]], -1), 1.0, 2)
     cuticle = bump(sd - 0.012, 0.018) * step(0.25 * length, 0.0, Y - y0) * plate
-    h = 0.018 * step(-0.01, 0.045, sd) * plate + 0.0012 * ridge * plate - 0.014 * groove + 0.017 * fold + 0.003 * noise.at(P, 0.05) * cuticle
+    h = 0.013 * step(-0.03, 0.07, sd) * plate + 0.0012 * ridge * plate - 0.008 * groove + 0.013 * fold + 0.003 * noise.at(P, 0.05) * cuticle
     h += 0.012 * bump(dist - Y, 0.03) * plate * -1.0
     amount = lambda layer, value: np.put(layer, np.flatnonzero(ok), np.maximum(layer[ok], value))
-    amount(out.nail, plate)
-    amount(out.white, np.maximum(tip, 0.42 * moon + 0.30 * cuticle))
-    under = bump(sd + 0.004, 0.02) * (0.35 + 0.65 * front) + 0.35 * bump(Y - smile, 0.012) * plate
+    # the colour melts into the skin over about half a millimetre; only the shape has the sharper border
+    amount(out.nail, step(-0.030, 0.034, sd))
+    tip_soft = step(-0.028, 0.030, Y - smile + 0.010 * noise.at(P, 0.07)) * plate
+    amount(out.white, np.maximum(tip_soft, 0.36 * moon + 0.14 * cuticle))
+    uneven = np.clip(0.55 + 0.9 * noise.at(P, 0.16, 2), 0.10, 1.0)      # never one even line round the nail
+    under = bump(sd + 0.004, 0.026) * (0.22 + 0.78 * front) * uneven + 0.25 * bump(Y - smile, 0.02) * plate * uneven
     amount(out.grime, np.clip(under + 0.35 * groove, 0, 1))
     out.height[ok] = out.height[ok] * (1 - plate) + h
     out.flush[ok] = out.flush[ok] * (1 - plate) + plate * (0.35 * band * (1 - tip)) + 0.35 * fold
@@ -586,7 +592,39 @@ def draw_body(mesh, size):
     h = p[..., 1]
     leg = (p[..., 0] < 32) & (h < hip[1] - 10)
     hair = np.maximum(hair, leg * step(ankle[1] - 1, ankle[1] + 7, h) * step(hip[1] - 12, knee[1] + 6, h) * np.where(h < knee[1] - 5, 1.0, 0.55))
+    lips = lip_edge(mesh, size)
+    hair = np.where(lips >= 0, lips, hair)
     return s, np.clip(flush, -0.2, 1), np.clip(veins, 0, 1), np.clip(sun, 0, 1), np.clip(hair, 0, 1)
+
+
+def lip_edge(mesh, size):
+    """Round the mouth: 1 at the lips' inner edge (the mesh's opening), 0 from LIP_REACH on. -1 outside MOUTH.
+
+    The scan leaves a pale ring there, and it shows as a white gap between the lips; the shader paints this lip and gum."""
+    from scipy.spatial import cKDTree
+    lips = set(mesh.groups["lips"].tolist())
+    edges = {}
+    for q, t in zip(mesh.quads, mesh.quad_uvs):
+        c = mesh.uv[t].mean(0)
+        if not (MOUTH[0] < c[0] < MOUTH[2] and MOUTH[1] < c[1] < MOUTH[3]) or not any(int(i) in lips for i in q):
+            continue
+        for i in range(4):
+            e = tuple(sorted((int(t[i]), int(t[(i + 1) % 4]))))
+            edges[e] = edges.get(e, 0) + 1
+    middle = np.array([(MOUTH[0] + MOUTH[2]) * 0.5, (MOUTH[1] + MOUTH[3]) * 0.5])
+    rim = [e for e, n in edges.items() if n == 1 and np.hypot(*((mesh.uv[list(e)].mean(0) - middle) * [3.0, 1.0])) < 0.022]
+    if len(rim) < 8:
+        raise SystemExit("skin_rules: the lips' inner edge was not found")
+    line = np.concatenate([mesh.uv[a] + (mesh.uv[b] - mesh.uv[a]) * k for a, b in rim for k in np.linspace(0, 1, 9)[:, None, None]]).reshape(-1, 2)
+    x, y = np.meshgrid((np.arange(size) + 0.5) / size, (np.arange(size) + 0.5) / size)
+    out = np.full((size, size), -1.0)
+    box = (x > MOUTH[0]) & (x < MOUTH[2]) & (y > MOUTH[1]) & (y < MOUTH[3])
+    d, _ = cKDTree(line).query(np.stack([x[box], y[box]], 1))
+    lo, hi = line.min(0), line.max(0)                 # inside the opening counts as the edge itself
+    c, h = (lo + hi) * 0.5, (hi - lo) * 0.5
+    inside = ((x[box] - c[0]) / h[0]) ** 2 + ((y[box] - c[1]) / h[1]) ** 2 < 1.0
+    out[box] = np.clip(1.0 - np.where(inside, 0.0, d) / LIP_REACH, 0.0, 1.0)
+    return out
 
 
 def draw_tile(size):
@@ -625,11 +663,20 @@ def draw_tile(size):
                 for i in range(12):
                     cv2.line(big, tuple(map(int, q[i])), tuple(map(int, q[i + 1])), rank * (1 - 0.6 * i / 12), 2 if i < 7 else 1, cv2.LINE_AA, 4)
     hairs = cv2.resize(big, (size, size), interpolation=cv2.INTER_AREA)
-    # Blotches: seamless soft noise, from the frequencies themselves.
+    # Mottling, as blood shows through real skin: patches with clear edges, their borders wandering, a fine net of paler
+    # lines between small islands, and a little grain. Seamless: the noise is made from its own frequencies.
     f = np.hypot(np.fft.fftfreq(size)[:, None], np.fft.rfftfreq(size)[None]) * size
-    spec = np.fft.rfft2(rng.standard_normal((size, size))) * np.where(f > 0, 1.0 / np.maximum(f, 3.0) ** 1.35, 0) * (f < 90)
-    m = np.fft.irfft2(spec, s=(size, size))
-    return freckles, moles, hairs, np.clip(0.5 + m / m.std() * 0.17, 0, 1)
+
+    def seamless(low, high, slope):
+        spec = np.fft.rfft2(rng.standard_normal((size, size))) * np.where(f > 0, 1.0 / np.maximum(f, low) ** slope, 0) * (f < high)
+        m = np.fft.irfft2(spec, s=(size, size))
+        return m / m.std()
+    patches = np.tanh(0.9 * seamless(9.0, 260, 1.6))
+    islands = 1.0 - 2.0 * np.exp(-(seamless(22.0, 300, 2.2) / 0.75) ** 2)
+    grain = seamless(90.0, 420, 1.2)
+    mottle = 0.66 * patches + 0.17 * islands + 0.15 * grain
+    mottle = (mottle - mottle.mean()) / mottle.std()
+    return freckles, moles, hairs, np.clip(0.5 + mottle * 0.20, 0, 1)
 
 
 def save(path, r, g, b, a):

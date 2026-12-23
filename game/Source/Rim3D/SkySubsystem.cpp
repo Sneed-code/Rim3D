@@ -31,6 +31,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "SkinDetailSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -820,7 +821,7 @@ void USkySubsystem::BuildScene()
 	Sun->SetDynamicShadowDistanceMovableLight(Look.ShadowDistanceCm);
 	Sun->SetVolumetricScatteringIntensity(Look.SunVolumetricScattering);
 	Sun->bCastCloudShadows = true;
-	Sun->bTransmission = true;  // sunlight glows red through ears and fingers (the skin's subsurface profile)
+	Sun->bTransmission = IsSkinDetailOn();  // sunlight glows red through ears and fingers (the skin's subsurface profile)
 	Sun->ContactShadowLength = Look.ContactShadowLength;
 	Sun->MarkRenderStateDirty();
 	Moon = MakeLight(0.0f, Look.MoonColor, 1, false);
@@ -1037,6 +1038,11 @@ void USkySubsystem::ApplyState(const FSkyState& New)
 		Sun->SetVisibility(bSunUp);
 	}
 	Sun->SetCastShadows(State.SunLux > 200.0f);
+	if (const bool bThroughSkin = IsSkinDetailOn(); (Sun->bTransmission != 0) != bThroughSkin)
+	{
+		Sun->bTransmission = bThroughSkin;  // with the "New skin detail" tick
+		Sun->MarkRenderStateDirty();
+	}
 
 	Moon->SetWorldRotation((-State.ToMoon).Rotation());
 	Moon->SetIntensity(FMath::Max(State.MoonLux, 0.0001f));
