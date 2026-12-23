@@ -85,9 +85,23 @@ void sitesReplace(std::string& text, const std::string& what, const std::string&
 }
 
 // A machine that has been through a crash: hit all over until each part of it is down to about `share` of its strength.
-void sitesWear(HealthSystem& health, Entity pawn, DefId hurt, float share, Rng& rng) {
+void sitesWear(HealthSystem& health, const Health& body, Entity pawn, DefId hurt, float share, Rng& rng) {
     const int zones = static_cast<int>(health.zoneNames(pawn).size());
-    if (!hurt.valid() || zones == 0) {
+    if (!hurt.valid()) {
+        return;
+    }
+    if (zones == 0) {  // a body counted part by part: a little off each in turn, until it walks at about its share of the pace
+        const float slow = std::clamp(share, 0.4f, 1.0f);
+        for (int round = 0; round < 8; ++round) {
+            for (int part = 0; part < 200 && health.hasPart(pawn, part); ++part) {
+                if (body.movingFactor <= slow || health.incapacitated(pawn)) {
+                    return;
+                }
+                if (rng.unit() < 0.5f) {
+                    health.addInjury(pawn, part, hurt, health.partMaxHitPoints(pawn, part) * 0.08f);
+                }
+            }
+        }
         return;
     }
     std::vector<int> partOf(static_cast<size_t>(zones), -1);  // a part on the outside of each zone
@@ -1062,7 +1076,7 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
         if (const Def* side = defs.find("Factions", site.guards); side != nullptr && side->count("siteGuards.health") > 1) {
             const float low = static_cast<float>(side->numberAt("siteGuards.health", 0));
             const float high = static_cast<float>(side->numberAt("siteGuards.health", 1));
-            sitesWear(*sim_.health_, pawn, defs.idOf("Hediffs", "ArtificialDamage"), low + (high - low) * rng.unit(), rng);
+            sitesWear(*sim_.health_, reg.get<Health>(pawn), pawn, defs.idOf("Hediffs", "ArtificialDamage"), low + (high - low) * rng.unit(), rng);
         }
     }
     // At its post and at ease until it sees or hears something (stealth.md), like a settlement's guard.
