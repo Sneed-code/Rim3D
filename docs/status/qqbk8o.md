@@ -6,5 +6,5 @@
 - **Also:** a lake or sea at the map's edge no longer has a bar of sand across it where the edge band ends (`OuterLand::at`); a small patch at a corner remains.
 - **Not done:** the Unreal half (tile offset in `SimToWorld`, picture swap without a rebuild, same actor over the line).
 - **Clashes:** bn7uf0 `outlook.tileSpanM` must equal `tileMetres`; 3nrc2z owns `WorldTravelRules.tileMetres` (read here, 1000 without it);
-  7wu4mf tracks must cross tile edges in this frame; p8gwn4 changes `HorizonSubsystem`. Save: section `world` v4, `maps` v2.
+  7wu4mf (rail) already gives matching points on both sides of a tile edge (`WorldSite::railCross`); p8gwn4 changes `HorizonSubsystem`. Save: section `world` v4, `maps` v2.
 - **Checks:** `JoinedWorldTests.cpp`, ctest `simrun_joined`.
