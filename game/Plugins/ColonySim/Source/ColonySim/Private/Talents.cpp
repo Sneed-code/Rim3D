@@ -43,6 +43,8 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
     r.xpFirstPoint = std::max<int64_t>(1, rules->integer("xpFirstPoint", r.xpFirstPoint));
     r.xpGrowthPerPoint = std::max<int64_t>(0, rules->integer("xpGrowthPerPoint", r.xpGrowthPerPoint));
     r.maxPoints = std::max(0, static_cast<int>(rules->integer("maxPoints", r.maxPoints)));
+    r.hpPerLevel = std::max(0.0, rules->number("hpPerLevel", r.hpPerLevel));
+    r.traitPointsPerLevel = std::max(0, static_cast<int>(rules->integer("traitPointsPerLevel", r.traitPointsPerLevel)));
     r.minFactor = rules->number("minFactor", r.minFactor);
     r.killSteps = talentSteps(rules->number("killSeconds", r.killSteps / kTalentStepsPerSecond));
     r.stillSteps = std::max(1, talentSteps(rules->number("stillSeconds", r.stillSteps / kTalentStepsPerSecond)));
@@ -66,8 +68,12 @@ TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(th
         t.def = id;
         t.defName = def.defName();
         t.tree = def.text("tree");
-        t.stat = def.text("stat");
-        t.perRank = def.number("perRank");
+        if (const std::string stat = def.text("stat"); !stat.empty()) {
+            t.stats.emplace_back(stat, def.number("perRank"));
+        }
+        for (const std::string& stat : def.keys("stats")) {
+            t.stats.emplace_back(stat, def.number(("stats." + stat).c_str()));
+        }
         t.maxRank = std::max(1, static_cast<int>(def.integer("maxRank", 1)));
         t.cost = std::max(1, static_cast<int>(def.integer("cost", 1)));
         t.story = def.text("story");
@@ -183,6 +189,7 @@ bool TalentSystem::addXp(Entity pawn, int64_t amount, std::vector<Event>& events
     TalentState& s = states_[pawn];
     s.xp += amount;
     const int after = pointsEarned(pawn);
+    applyLevel(pawn);
     for (int p = before; p < after; ++p) {
         Event event;
         event.type = EventType::TalentPoint;
@@ -192,6 +199,16 @@ bool TalentSystem::addXp(Entity pawn, int64_t amount, std::vector<Event>& events
         events.push_back(std::move(event));
     }
     return true;
+}
+
+void TalentSystem::applyLevel(Entity pawn, bool mark) {
+    if (Health* health = things_.registry().try_get<Health>(pawn)) {
+        const float want = eligible(pawn) ? static_cast<float>(hpFactor(pawn)) : 1.0f;
+        if (health->levelHp != want) {
+            health->levelHp = want;
+            health->dirty = health->dirty || mark;
+        }
+    }
 }
 
 bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& error) {
@@ -227,6 +244,9 @@ bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& er
         return false;
     }
     states_[pawn].ranks[talent] += 1;
+    if (Health* health = things_.registry().try_get<Health>(pawn)) {
+        health->dirty = true;  // some talents change what its wounds do to it (badEffects)
+    }
     return true;
 }
 
@@ -319,6 +339,7 @@ void TalentSystem::step() {
             s.lastX = at->x;
             s.lastY = at->y;
         }
+        applyLevel(pawn);
         const Health* health = reg.try_get<Health>(pawn);
         s.hurt = health != nullptr && !health->zones.empty() &&
                  *std::min_element(health->zones.begin(), health->zones.end()) < static_cast<float>(rules_.hurtBelow);
@@ -379,29 +400,35 @@ void TalentSystem::awardJobXp(const std::vector<Event>& events, size_t from, std
 }
 
 double TalentSystem::statFactor(Entity pawn, const char* stat) const {
+    return state(pawn) == nullptr ? 1.0 : std::max(rules_.minFactor, 1.0 + statAdded(pawn, stat));
+}
+
+double TalentSystem::statAdded(Entity pawn, const char* stat) const {
     const TalentState* s = state(pawn);
     if (s == nullptr) {
-        return 1.0;
+        return 0.0;
     }
-    double factor = 1.0;
+    double added = 0.0;
     for (const auto& [name, rank] : s->ranks) {
         const TalentDef* t = find(name);
         if (t == nullptr) {
             continue;
         }
         if (!t->isMove) {
-            if (t->stat == stat && counts(*s, t->when)) {
-                factor += t->perRank * rank;
+            for (const auto& [changed, perRank] : t->stats) {
+                if (changed == stat && counts(*s, t->when)) {
+                    added += perRank * rank;
+                }
             }
         } else if (const auto m = s->moves.find(name); m != s->moves.end() && m->second.active > 0) {
             for (const auto& [changed, byRank] : t->move.stats) {
                 if (changed == stat) {
-                    factor += TalentMove::at(byRank, rank);
+                    added += TalentMove::at(byRank, rank);
                 }
             }
         }
     }
-    return std::max(rules_.minFactor, factor);
+    return added;
 }
 
 void TalentSystem::prune() {

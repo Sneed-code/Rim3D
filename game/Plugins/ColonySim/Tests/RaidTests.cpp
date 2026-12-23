@@ -166,7 +166,7 @@ TEST_CASE("Raids: difficulty is the base in full, then shares of level and colon
     // Ten well-off people: what they add counts 2/3 in events and 1/3 in quests.
     for (int i = 0; i < 10; ++i) {
         const Entity pawn = sim.things().spawn("Human", CellPos{20 + i, 20, 0});
-        REQUIRE(pawn != kNoEntity);
+        RAID_REQUIRE(pawn != kNoEntity);
         sim.things().registry().emplace_or_replace<Colonist>(pawn);
     }
     const float bare = raids.threat(false).colonyPart;

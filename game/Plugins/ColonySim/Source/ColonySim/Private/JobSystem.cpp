@@ -2754,8 +2754,12 @@ JobSystem::StepResult JobSystem::place(Entity pawn, Job& job, std::string& why) 
 // Construction (docs/design/construction.md). Work steps use `job.walk` as "started": 0 until the
 // pawn's first second of work, which sends the PawnAction.
 
+float JobSystem::talentFactor(Entity pawn, const char* stat) const {
+    return talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, stat)) : 1.0f;
+}
+
 float JobSystem::constructionSpeed(Entity pawn, const char* skillName) const {
-    const float talent = talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "buildSpeed")) : 1.0f;
+    const float talent = talentFactor(pawn, "buildSpeed");
     return construction_.skillSpeed(pawn, skillName) * health_.capacityValue(pawn, "Manipulation") * workFactor(pawn) * talent *
            static_cast<float>(gather_.constructionSpeed) * static_cast<float>(toolkitFactor(pawn));
 }

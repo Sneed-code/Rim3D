@@ -1158,7 +1158,7 @@ const HealthModel::Kind* healthKindOf(const HealthModel& model, const entt::regi
 
 float healthHpFactor(const HealthModel& model, const HealthModel::Body& body, const Health& health) {
     // With body zones the protagonist has its own rule (protagonistZoneHp) instead of doubled parts.
-    return (health.protagonist && body.zones.empty() ? model.protagonistFactor : 1.0f) * health.stageHp * health.lineageHp;
+    return (health.protagonist && body.zones.empty() ? model.protagonistFactor : 1.0f) * health.stageHp * health.lineageHp * health.levelHp;
 }
 
 // Whether a disease has reached a stage the pawn would notice.
@@ -1230,7 +1230,8 @@ float HealthSystem::partZoneHp(Entity pawn, int part) const {
     if (static_cast<size_t>(part) >= body.zoneOf.size() || body.zoneOf[static_cast<size_t>(part)] < 0) {
         return 0.0f;
     }
-    return body.zones[static_cast<size_t>(body.zoneOf[static_cast<size_t>(part)])].hp;
+    const Health* health = things_.registry().try_get<Health>(pawn);
+    return body.zones[static_cast<size_t>(body.zoneOf[static_cast<size_t>(part)])].hp * (health != nullptr ? health->levelHp : 1.0f);  // the main character's level
 }
 
 int HealthSystem::partZone(Entity pawn, int part) const {

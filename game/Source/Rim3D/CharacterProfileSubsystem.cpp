@@ -206,6 +206,20 @@ namespace
 			return nullptr;
 		};
 		TArray<FCpTalentSpot> Out;
+		// Places written in the data (column, row): used when every talent of the tree has one, so that they are easy to move about.
+		if (All.Num() > 0 && !All.ContainsByPredicate([](const colony::Def* Talent) { return !Talent->has("column") || !Talent->has("row"); }))
+		{
+			for (const colony::Def* Talent : All)
+			{
+				Out.Add(FCpTalentSpot{Talent, FMath::Clamp(static_cast<int32>(Talent->integer("column", 0)), 0, 5), FMath::Clamp(static_cast<int32>(Talent->integer("row", 0)), 0, 12), INDEX_NONE});
+			}
+			for (FCpTalentSpot& Spot : Out)
+			{
+				const colony::Def* Needed = ParentOf(*Spot.Def);
+				Spot.Parent = Needed ? Out.IndexOfByPredicate([Needed](const FCpTalentSpot& Other) { return Other.Def == Needed; }) : INDEX_NONE;
+			}
+			return Out;
+		}
 		int32 NextColumn = 0;
 		// Every branch from its root down; a second child opens a column of its own beside the first.
 		const std::function<void(const colony::Def*, int32, int32, int32)> Place = [&](const colony::Def* Talent, int32 Column, int32 Row, int32 Parent)
@@ -649,7 +663,8 @@ void UCharacterProfileSubsystem::DrawHeader(const FCpCanvas& C, const colony::Si
 	C.Bar(152.0f, 84.0f, 400.0f, 9.0f, bTop ? 1.0f : Need > 0 ? static_cast<float>(static_cast<double>(Into) / static_cast<double>(Need)) : 0.0f, ColonyHud::Accent());
 	if (CpPress(C, "##cplevel", 48.0f, 10.0f, 510.0f, 94.0f).bHovered)
 	{
-		CpTip(TEXT("Your level"), TEXT("Finished jobs, hits and shots that land give you experience. Every level gives one talent point to spend on the Talents page."));
+		CpTip(TEXT("Your level"), FString::Printf(TEXT("Finished quests give you experience. Every level gives you one talent point and one trait point, and a little more health.\nHealth from levels: +%.0f%%.  Trait points: %d (nothing to spend them on yet)."),
+			Talents ? FMath::Max(0.0f, Talents->hpFactor - 1.0f) * 100.0f : 0.0f, Talents ? Talents->traitPoints : 0));
 	}
 
 	// The pages.
@@ -1329,19 +1344,102 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 	const float InLeft = Left + 8.0f;
 	const float InTop = Top + 66.0f;
 	const float InWide = PanelWide - 16.0f;
-	const float InHigh = CpBottom - 6.0f - InTop;
 	const float Gap = 8.0f;
-	const float Between = 14.0f;
-	const int32 AllRows = RowCount + (TreeMove ? 1 : 0);  // the tree's move, as wide as the tree, under it
-	const float Wide = FMath::Clamp((InWide - 2.0f + Gap) / Columns - Gap, 200.0f, 260.0f);
-	const float High = FMath::Clamp((InHigh - 4.0f + Between) / AllRows - Between, 180.0f, 230.0f);
+	const float Between = 12.0f;
+	const float High = 150.0f;
+	const float MoveRoom = TreeMove ? High + 14.0f : 0.0f;  // the tree's move stays in sight at the bottom; the talents scroll above it
+	const float InHigh = CpBottom - 8.0f - InTop - MoveRoom;
+	// Room for the scroll bar when the tree is deeper than its panel, so that it never lies over a card.
+	const float BarRoom = RowCount * (High + Between) - Between + 2.0f > InHigh ? ImGui::GetStyle().ScrollbarSize / C.S + 2.0f : 0.0f;
+	const float Wide = FMath::Clamp((InWide - 2.0f - BarRoom + Gap) / Columns - Gap, 190.0f, 260.0f);
 	const float TreeWide = Columns * (Wide + Gap) - Gap;
-	const float Spread = FMath::Max(0.0f, (InWide - 2.0f - TreeWide) * 0.5f);
+	const float Spread = FMath::Max(0.0f, (InWide - 2.0f - BarRoom - TreeWide) * 0.5f);
 	ImGui::SetCursorScreenPos(C.At(InLeft, InTop));
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+	FCpCanvas Page2 = C;
+	// One talent: picture, name and ranks along the top, what it does, and the button or what it still needs.
+	const auto Card = [&](const colony::Def& Def, int32 Index, float X, float Y, float CardWide)
+	{
+		const bool bMove = &Def == TreeMove;
+		const int32 Rank = CpRankOf(Talents, Def.id());
+		const int32 MaxRank = FMath::Max(1, static_cast<int32>(Def.integer("maxRank", 1)));
+		const int32 Cost = FMath::Max(1, static_cast<int32>(Def.integer("cost", 1)));
+		FString Missing;
+		const bool bForgotten = !Def.text("story").empty() && (!Talents ||
+			std::any_of(Talents->storyLocked.begin(), Talents->storyLocked.end(), [&Def](colony::DefId Id) { return Id.value == Def.id().value; }));
+		if (bForgotten)
+		{
+			Missing = TEXT("You don't remember this yet");
+		}
+		for (const std::string& NeedName : Def.keys("requires"))
+		{
+			const colony::Def* NeedDef = Defs.find("Talents", NeedName);
+			const int32 NeedRank = static_cast<int32>(Def.integer(("requires." + NeedName).c_str(), 1));
+			if (!bForgotten && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
+			{
+				Missing += FString::Printf(TEXT("%s%s rank %d"), Missing.IsEmpty() ? TEXT("Needs ") : TEXT(", "), *CpCap(NeedDef->label()), NeedRank);
+			}
+		}
+		const int32 NeedInTree = static_cast<int32>(Def.integer("treeRanks", 0));
+		if (Missing.IsEmpty() && Learned < NeedInTree)
+		{
+			Missing = FString::Printf(TEXT("Needs %d ranks in %s"), NeedInTree, *Label.ToLower());
+		}
+		const bool bLocked = !Missing.IsEmpty();
+		const float Picture = 42.0f;
+		const float TextLeft = X + Picture + 15.0f;
+		const float ButtonTop = High - 33.0f;
+		Page2.Fill(X, Y, CardWide, High, Rank > 0 ? ImVec4(0.060f, 0.135f, 0.108f, 0.95f) : CpBoxBg());
+		Page2.Edge(X, Y, CardWide, High, Rank > 0 ? ColonyHud::Accent() : bMove ? ColonyHud::Ember() : ColonyHud::ButtonBorder(), Rank > 0 ? 2.0f : 1.0f);
+		const FString IconName = UTF8_TO_TCHAR(Def.text("icon", "work_skills").c_str());
+		Page2.Icon(HudIcons::Get(IconName, 128.0f * C.S), X + 8.0f, Y + 8.0f, Picture, bLocked);
+		const float NameRoom = X + CardWide - 8.0f - TextLeft - (bMove ? 130.0f : 0.0f);
+		Page2.Text(TextLeft, Y + 7.0f, 19.0f, bLocked ? ColonyHud::TextFaint() : ColonyHud::TextMain(), Page2.Fit(CpCap(Def.label()), 19.0f, NameRoom));
+		if (bMove)
+		{
+			// Used with a key, unlike the rest, and how often.
+			Page2.Text(X + CardWide - 10.0f, Y + 10.0f, 18.0f, ColonyHud::Ember(),
+				FString::Printf(TEXT("Move, key %s"), *Rim3DKeys::GetKeyLabel(UTalentMovesSubsystem::ActionOf(TreeIndex))), 1.0f);
+			const int32 Steps = static_cast<int32>(Def.count("move.cooldown"));
+			if (Steps > 0)
+			{
+				const std::string Now = "move.cooldown." + std::to_string(FMath::Clamp(Rank - 1, 0, Steps - 1));
+				Page2.Text(X + CardWide - 10.0f, Y + 31.0f, 17.0f, ColonyHud::TextDim(),
+					FString::Printf(TEXT("Every %d s"), FMath::RoundToInt32(Def.number(Now.c_str()))), 1.0f);
+			}
+		}
+		// A block a rank.
+		const float Block = 17.0f;
+		for (int32 Step = 0; Step < MaxRank; ++Step)
+		{
+			Page2.Fill(TextLeft + Step * Block, Y + 37.0f, Block - 4.0f, 8.0f, Step < Rank ? ColonyHud::Accent() : ImVec4(0.0f, 0.0f, 0.0f, 0.60f));
+		}
+		Page2.Text(TextLeft + MaxRank * Block + 4.0f, Y + 31.0f, 17.0f, ColonyHud::TextDim(), FString::Printf(TEXT("%d/%d"), Rank, MaxRank));
+		FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
+		About.ReplaceInline(TEXT("{jump}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Jump));
+		About.ReplaceInline(TEXT("{nightVision}"), *Rim3DKeys::GetKeyLabel(ERim3DAction::NightVision));
+		Page2.Text(X + 10.0f, Y + 56.0f, 16.0f, ColonyHud::TextDim(), About, 0.0f, CardWide - 18.0f);
+		if (bLocked)
+		{
+			Page2.Text(X + CardWide * 0.5f, Y + ButtonTop + 6.0f, 16.0f, ColonyHud::TextFaint(), Page2.Fit(Missing, 16.0f, CardWide - 8.0f), 0.5f);
+		}
+		else if (Rank >= MaxRank)
+		{
+			Page2.Text(X + CardWide * 0.5f, Y + ButtonTop + 4.0f, 18.0f, ColonyHud::Accent(), TEXT("Mastered"), 0.5f);
+		}
+		else
+		{
+			ImGui::PushID(Index);
+			if (CpButton(Page2, "##buy", X + 10.0f, Y + ButtonTop, CardWide - 20.0f, 27.0f, Cost == 1 ? FString(TEXT("Learn (1 point)")) : FString::Printf(TEXT("Learn (%d points)"), Cost), Free >= Cost, 17.0f))
+			{
+				BuyTalent(UTF8_TO_TCHAR(Def.defName().c_str()));
+			}
+			ImGui::PopID();
+		}
+		++Stats.TalentCards;
+	};
 	if (ImGui::BeginChild("##cptree", ImVec2(InWide * C.S, InHigh * C.S), ImGuiChildFlags_None, ImGuiWindowFlags_HorizontalScrollbar))
 	{
-		FCpCanvas Page2 = C;
 		Page2.Draw = ImGui::GetWindowDrawList();
 		Page2.Origin = ImGui::GetCursorScreenPos();
 		const auto SpotX = [&](const FCpTalentSpot& Spot) { return Spread + Spot.Column * (Wide + Gap) + 1.0f; };
@@ -1362,98 +1460,22 @@ void UCharacterProfileSubsystem::DrawTalentTree(const FCpCanvas& C, const colony
 				Page2.Draw->AddLine(ImVec2(To.x, Mid), To, Line, 2.0f * C.S);
 			}
 		}
-		// One talent: picture, name and ranks along the top, what it does, and the button or what it still needs.
-		const auto Card = [&](const colony::Def& Def, int32 Index, float X, float Y, float CardWide)
-		{
-			const bool bMove = &Def == TreeMove;
-			const int32 Rank = CpRankOf(Talents, Def.id());
-			const int32 MaxRank = FMath::Max(1, static_cast<int32>(Def.integer("maxRank", 1)));
-			const int32 Cost = FMath::Max(1, static_cast<int32>(Def.integer("cost", 1)));
-			FString Missing;
-			const bool bForgotten = !Def.text("story").empty() && (!Talents ||
-				std::any_of(Talents->storyLocked.begin(), Talents->storyLocked.end(), [&Def](colony::DefId Id) { return Id.value == Def.id().value; }));
-			if (bForgotten)
-			{
-				Missing = TEXT("You don't remember this yet");
-			}
-			for (const std::string& NeedName : Def.keys("requires"))
-			{
-				const colony::Def* NeedDef = Defs.find("Talents", NeedName);
-				const int32 NeedRank = static_cast<int32>(Def.integer(("requires." + NeedName).c_str(), 1));
-				if (!bForgotten && NeedDef && CpRankOf(Talents, NeedDef->id()) < NeedRank)
-				{
-					Missing += FString::Printf(TEXT("%s%s rank %d"), Missing.IsEmpty() ? TEXT("Needs ") : TEXT(", "), *CpCap(NeedDef->label()), NeedRank);
-				}
-			}
-			const int32 NeedInTree = static_cast<int32>(Def.integer("treeRanks", 0));
-			if (Missing.IsEmpty() && Learned < NeedInTree)
-			{
-				Missing = FString::Printf(TEXT("Needs %d ranks in %s"), NeedInTree, *Label.ToLower());
-			}
-			const bool bLocked = !Missing.IsEmpty();
-			const float Picture = 54.0f;
-			const float TextLeft = X + Picture + 16.0f;
-			const float ButtonTop = High - 40.0f;
-			Page2.Fill(X, Y, CardWide, High, Rank > 0 ? ImVec4(0.060f, 0.135f, 0.108f, 0.95f) : CpBoxBg());
-			Page2.Edge(X, Y, CardWide, High, Rank > 0 ? ColonyHud::Accent() : bMove ? ColonyHud::Ember() : ColonyHud::ButtonBorder(), Rank > 0 ? 2.0f : 1.0f);
-			const FString IconName = UTF8_TO_TCHAR(Def.text("icon", "work_skills").c_str());
-			Page2.Icon(HudIcons::Get(IconName, 128.0f * C.S), X + 8.0f, Y + 8.0f, Picture, bLocked);
-			const float NameRoom = X + CardWide - 8.0f - TextLeft - (bMove ? 130.0f : 0.0f);
-			Page2.Text(TextLeft, Y + 9.0f, 20.0f, bLocked ? ColonyHud::TextFaint() : ColonyHud::TextMain(), Page2.Fit(CpCap(Def.label()), 20.0f, NameRoom));
-			if (bMove)
-			{
-				// Used with a key, unlike the rest, and how often.
-				Page2.Text(X + CardWide - 10.0f, Y + 10.0f, 18.0f, ColonyHud::Ember(),
-					FString::Printf(TEXT("Move, key %s"), *Rim3DKeys::GetKeyLabel(UTalentMovesSubsystem::ActionOf(TreeIndex))), 1.0f);
-				const int32 Steps = static_cast<int32>(Def.count("move.cooldown"));
-				if (Steps > 0)
-				{
-					const std::string Now = "move.cooldown." + std::to_string(FMath::Clamp(Rank - 1, 0, Steps - 1));
-					Page2.Text(X + CardWide - 10.0f, Y + 37.0f, 17.0f, ColonyHud::TextDim(),
-						FString::Printf(TEXT("Every %d s"), FMath::RoundToInt32(Def.number(Now.c_str()))), 1.0f);
-				}
-			}
-			// A block a rank.
-			const float Block = 17.0f;
-			for (int32 Step = 0; Step < MaxRank; ++Step)
-			{
-				Page2.Fill(TextLeft + Step * Block, Y + 43.0f, Block - 4.0f, 8.0f, Step < Rank ? ColonyHud::Accent() : ImVec4(0.0f, 0.0f, 0.0f, 0.60f));
-			}
-			Page2.Text(TextLeft + MaxRank * Block + 4.0f, Y + 37.0f, 17.0f, ColonyHud::TextDim(), FString::Printf(TEXT("%d/%d"), Rank, MaxRank));
-			const FString About = UTF8_TO_TCHAR(Def.text("description").c_str());
-			Page2.Text(X + 10.0f, Y + 68.0f, 17.0f, ColonyHud::TextDim(), About, 0.0f, CardWide - 18.0f);
-			if (bLocked)
-			{
-				Page2.Text(X + CardWide * 0.5f, Y + ButtonTop + 9.0f, 16.0f, ColonyHud::TextFaint(), Page2.Fit(Missing, 16.0f, CardWide - 8.0f), 0.5f);
-			}
-			else if (Rank >= MaxRank)
-			{
-				Page2.Text(X + CardWide * 0.5f, Y + ButtonTop + 7.0f, 20.0f, ColonyHud::Accent(), TEXT("Mastered"), 0.5f);
-			}
-			else
-			{
-				ImGui::PushID(Index);
-				if (CpButton(Page2, "##buy", X + 10.0f, Y + ButtonTop, CardWide - 20.0f, 32.0f, Cost == 1 ? FString(TEXT("Learn (1 point)")) : FString::Printf(TEXT("Learn (%d points)"), Cost), Free >= Cost, 18.0f))
-				{
-					BuyTalent(UTF8_TO_TCHAR(Def.defName().c_str()));
-				}
-				ImGui::PopID();
-			}
-			++Stats.TalentCards;
-		};
 		for (int32 Index = 0; Index < Tree.Num(); ++Index)
 		{
 			Card(*Tree[Index].Def, Index, SpotX(Tree[Index]), SpotY(Tree[Index]), Wide);
 		}
-		if (TreeMove)
-		{
-			Card(*TreeMove, Tree.Num(), Spread + 1.0f, RowCount * (High + Between) + 1.0f, TreeWide);
-		}
 		ImGui::SetCursorScreenPos(Page2.At(0.0f, 0.0f));
-		ImGui::Dummy(ImVec2((TreeWide + 2.0f) * C.S, (AllRows * (High + Between) - Between + 2.0f) * C.S));
+		ImGui::Dummy(ImVec2((TreeWide + 2.0f) * C.S, (RowCount * (High + Between) - Between + 2.0f) * C.S));
 	}
 	ImGui::EndChild();
 	ImGui::PopStyleVar();
+	if (TreeMove)
+	{
+		Page2 = C;
+		const float MoveTop = CpBottom - 8.0f - High;
+		C.Draw->AddLine(C.At(Left + 10.0f, MoveTop - 8.0f), C.At(Left + PanelWide - 10.0f, MoveTop - 8.0f), ImGui::GetColorU32(ColonyHud::ButtonBorder()), FMath::Max(1.0f, C.S));
+		Card(*TreeMove, Tree.Num(), InLeft + 1.0f, MoveTop, InWide - 2.0f);
+	}
 }
 
 void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::Sim& Sim, const colony::TalentView* Talents)
@@ -1464,8 +1486,12 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 	C.Heading(CpLeft, 126.0f, TEXT("Talents"));
 	C.Text(CpRight, 124.0f, 24.0f, Free > 0 ? ColonyHud::Ember() : ColonyHud::TextDim(),
 		Free == 1 ? FString(TEXT("1 point to spend")) : FString::Printf(TEXT("%d points to spend"), Free), 1.0f);
+	const int32 TraitPoints = Talents ? Talents->traitPoints : 0;
+	const int32 LevelHealth = Talents ? FMath::RoundToInt32((Talents->hpFactor - 1.0f) * 100.0f) : 0;
+	C.Text(CpRight - 300.0f, 127.0f, 20.0f, ColonyHud::TextDim(),
+		FString::Printf(TEXT("Health from levels +%d%%     Trait points %d"), LevelHealth, TraitPoints), 1.0f);
 
-	// One panel a tree, side by side; a tree wider than two branches or deeper than three steps scrolls in its own panel. Its move is the wide card at the bottom.
+	// One panel a tree, side by side; a tree wider than two branches or deeper than four steps scrolls in its own panel. Its move is the wide card at the bottom, always in sight.
 	const colony::Def* Rules = Defs.find("Rules", "TalentRules");
 	const int32 TreeCount = Rules ? static_cast<int32>(Rules->count("trees")) : 0;
 	for (int32 TreeIndex = 0; TreeIndex < TreeCount; ++TreeIndex)
@@ -1479,5 +1505,5 @@ void UCharacterProfileSubsystem::DrawTalents(const FCpCanvas& C, const colony::S
 			UTF8_TO_TCHAR(Rules->text((At + ".description").c_str()).c_str()), PanelLeft, PanelWide);
 		ImGui::PopID();
 	}
-	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("Every level gives you one point. You earn levels by working, building, researching and fighting. A move is used with its key while you walk."));
+	C.Text(CpLeft, 1030.0f, 20.0f, ColonyHud::TextDim(), TEXT("Every level gives you one talent point, one trait point and a little more health. You earn levels by finishing quests. A move is used with its key while you walk."));
 }
