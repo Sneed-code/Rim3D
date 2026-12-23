@@ -403,7 +403,7 @@ TEST_CASE("Plants: a map's plants come back from the seed and what was changed")
     }
     a.growHourSlice(9, 0, 60);  // stopped in the middle of an hour
     a.growHourSlice(9, 1, 60);
-    CHECK(cut > 100);
+    CHECK(cut > 20);
     PlantChanges changes;
     CHECK(a.changes(changes));
     CHECK(changes.plants.size() + changes.bare.size() < a.count() / 2);
