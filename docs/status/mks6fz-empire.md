@@ -8,15 +8,15 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
 Added 2026-12-23: `dqshvn` (first combat talent trees, moves on keys 1 to 4), the raptors' leaps and attack clips (`7n9xzd`), background
 crows (`f103ru`, art steps `bird-prep` and `bird-art`), the lab buildings without warning stripes (`qkc8rh`, in `story`). All files for the PC are there.
 
-Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` a68d1f69, with the fixed grab; new save section `thrown`), the slave market, finer
+Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` c15107bf, with the fixed grab and mouth; new save section `thrown`), the slave market, finer
 windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imperial ship, its real materials and sashes (`bhmdtz` 254c8ac4),
 close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
 
 Third round (12-23): faction towns (`sodt7p` 3985d3c18) and the Concord shuttle (`gv5x58` 8784a309). The shuttle is built on the
-starship, so the starship came in with it, now in its final state (`epkn8q` 4003ed9f). `check_sources.py` now also
+starship, so the starship came in with it, now in its final state (`epkn8q` 26a5d8cb). `check_sources.py` now also
 fails when a section of the starship can't be built.
 
-Fourth round (12-23): the stadium and the garrison (`380k98` f2b780f58; one more look pass follows). The city district's file list was made again
+Fourth round (12-23): the stadium and the garrison (`380k98` 4297acef3: live matches in the pit, live screens, real spectators; art step `mixamo-motions` before `district-art`; smoke phase `devtravel_arena`). The city district's file list was made again
 with them and with real lamps fitted to all its models, so only the new district pack below passes the check in `district-art`.
 
 - **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into

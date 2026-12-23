@@ -434,6 +434,98 @@ def load_gender(root, g):
     return rig, parts
 
 
+def fist(rig, side, tight=1.0):
+    """Closes a posed hand: every finger curls round the line of the knuckles towards the palm. Returns the middle of the grip, the line and the palm's side."""
+    at = lambda n, end="head": rig.matrix_world @ getattr(rig.pose.bones[n + "_" + side], end)
+    line = (at("index_01") - at("pinky_01")).normalized()
+    ahead = (at("middle_01", "tail") - at("hand")).normalized()
+    palm = ahead.cross(line).normalized()
+    if palm.dot(at("thumb_03", "tail") - at("index_01")) < 0:
+        palm = -palm
+    turn = 1 if (Matrix.Rotation(.2, 3, line) @ ahead).dot(palm) > 0 else -1
+    for k, bend in ((1, 62), (2, 88), (3, 58)):
+        for f in ("index", "middle", "ring", "pinky"):
+            b = rig.pose.bones["%s_0%d_%s" % (f, k, side)]
+            w = rig.matrix_world @ b.matrix
+            spin = Matrix.Rotation(math.radians(bend * tight) * turn, 4, line)
+            here = w.translation.copy()
+            w = Matrix.Translation(here) @ spin @ Matrix.Translation(-here) @ w
+            b.matrix = rig.matrix_world.inverted() @ w
+        bpy.context.view_layer.update()
+    grip = (at("index_02") + at("pinky_02")) / 2 + palm * .012 - ahead * .012
+    return grip, line, palm
+
+
+def weapon(grip, line, palm, what, yard, r):
+    """What the pit fighters carry (data/defs/PawnKinds, Arena*Fighter): a studded club or a flanged mace, held at the grip and pointing out past the thumb."""
+    side = line.orthogonal().normalized()
+    other = line.cross(side)
+    verts, faces, slots = [], [], []
+
+    def turned(rows, slot, n=14, rough=0.0):
+        """rows: (how far along, radius)."""
+        for k, (t, rad) in enumerate(rows):
+            b = len(verts)
+            for i in range(n):
+                q = 2 * math.pi * i / n
+                w = rad * (1 + rough * math.sin(q * 3 + k * 1.7) + rough * r.uniform(-.6, .6))
+                verts.append(grip + line * t + (side * math.cos(q) + other * math.sin(q)) * w)
+            if k:
+                for i in range(n):
+                    faces.append((b - n + i, b - n + (i + 1) % n, b + (i + 1) % n, b + i))
+                    slots.append(slot)
+        verts.append(grip + line * rows[-1][0])
+        tip = len(verts) - 1
+        for i in range(n):
+            faces.append((tip - n + i, tip - n + (i + 1) % n, tip))
+            slots.append(slot)
+    wound = [(-.13 + .009 * k, .0165 + .0022 * (k % 2)) for k in range(29)]  # cord round the handle
+    if what == "club":
+        turned([(-.16, .02), (-.155, .026), (-.135, .024), (-.13, .015), (.12, .017), (.22, .023), (.34, .031), (.46, .038), (.56, .041), (.61, .036), (.63, .02)], 0, 14, .05)
+        turned(wound, 1)
+        for z in (.36, .55):
+            turned([(z, .0365 + (z - .36) * .03), (z + .002, .044), (z + .03, .046), (z + .032, .038)], 2)
+        for k in range(16):  # square nails
+            q, z = k * 2.4, .40 + .13 * (k % 4) / 3
+            out = side * math.cos(q) + other * math.sin(q)
+            a = grip + line * z + out * .034
+            u, v = line, out.cross(line)
+            b = len(verts)
+            verts.extend([a + (u * i + v * j) * .006 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))] + [a + out * .024])
+            for i in range(4):
+                faces.append((b + i, b + (i + 1) % 4, b + 4))
+                slots.append(2)
+    else:
+        turned([(-.17, .012), (-.165, .022), (-.145, .022), (-.14, .012), (.42, .0125), (.43, .021), (.445, .021), (.45, .017), (.57, .017), (.58, .023), (.6, .012), (.625, .003)], 2)
+        turned(wound, 1)
+        for k in range(7):  # flanges, thick at the root and ground at the edge
+            q = 2 * math.pi * k / 7
+            out, wide = side * math.cos(q) + other * math.sin(q), (other * math.cos(q) - side * math.sin(q))
+            shape = ((.452, .016), (.468, .04), (.505, .058), (.53, .05), (.568, .016))
+            b = len(verts)
+            for z, rad in shape:
+                verts.extend([grip + line * z + out * rad + wide * s * (.0042 if rad < .02 else .0016) for s in (-1, 1)])
+            n = len(shape)
+            faces.extend([tuple(b + 2 * i for i in range(n)), tuple(b + 2 * i + 1 for i in reversed(range(n)))])
+            slots.extend([2, 2])
+            for i in range(n - 1):
+                faces.append((b + 2 * i, b + 2 * i + 1, b + 2 * i + 3, b + 2 * i + 2))
+                slots.append(2)
+    m = bpy.data.meshes.new(what)
+    m.from_pydata([yard @ v for v in verts], [], faces)
+    m.uv_layers.new(name="UVMap")
+    for n in ("P_HAFT", "P_LEATHER", "P_IRON"):
+        m.materials.append(bpy.data.materials.get(n) or bpy.data.materials.new(n))
+    m.polygons.foreach_set("material_index", slots)
+    m.validate()
+    ob = bpy.data.objects.new(what, m)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+GEAR = {}  # (action, sex, clip): the garments of a figure that has a job's own clothes (venue_crowd.py)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--bodies", required=True)
@@ -465,6 +557,9 @@ def main():
             hem = r.choice((.4, .48, .54)) if dress else r.choice((.24, .3, .44))
             if not wrap:
                 wear.append("G_" + r.choice(["PantsCargo", "PantsWool"]))
+            gear = GEAR.get((action, g, clip))
+            if gear:  # dressed for the job: these pieces and no others
+                wear, wrap, dress, shorts, hat = ["G_" + k for k in gear], False, False, False, False
             use = ["body", r.choice(hair)] + [k for k in parts if k.startswith(("eyebrow", "eyelashes", "high-poly", "teeth", "Jewel"))] + wear
             if hat:
                 use.append("G_" + r.choice(HATS[g]))
@@ -474,7 +569,7 @@ def main():
                 o.data = parts[k].data.copy()
                 bpy.context.scene.collection.objects.link(o)
                 mat = ("P_SKIN_" + g if k == "body" else "P_EYE" if k == "high-poly" else "P_TEETH" if k.startswith("teeth") else "P_GOLD" if k.startswith("Jewel")
-                       else "P_PAD" if k.startswith("G_") and action in ("fight", "second") else "P_%s_%s" % (g, k) if k.startswith("G_") else "P_LASH" if k.startswith("eye") else "P_HAIR_" + k)
+                       else "P_PAD" if k.startswith("G_") and not gear and action in ("fight", "second") else "P_%s_%s" % (g, k) if k.startswith("G_") else "P_LASH" if k.startswith("eye") else "P_HAIR_" + k)
                 tidy(o, mat)
                 figure.append(o)
             bpy.context.view_layer.update()
@@ -502,6 +597,7 @@ def main():
             deltas = clip_deltas(clip, frame, a.poses, rig)
             apply_pose(rig, deltas)
             bpy.context.view_layer.update()
+            held = [fist(rig, k) for k in "rl"] if gear and action == "fight" else None
             dg = bpy.context.evaluated_depsgraph_get()
             fwd = deltas["pelvis" if action != "chat" else "spine_03"].to_quaternion() @ Vector((0, -1, 0))
             turn = Matrix.Rotation(-math.atan2(fwd.x, -fwd.y), 4, "Z")
@@ -515,6 +611,8 @@ def main():
                 bpy.context.scene.collection.objects.link(b)
                 baked.append(b)
             yard = turn @ Matrix.Translation((-hip.x, -hip.y, 0))
+            if held:
+                baked.append(weapon(*held[0], "mace" if "TacticalVest" in gear else "club", yard, r))
             if action == "cook":
                 baked.append(in_hand(rig, "r", "ladle", yard))
             elif action == "walk" and clip != "FarmingHoldingWalk" and r.random() < .3:

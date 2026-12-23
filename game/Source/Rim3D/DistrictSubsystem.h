@@ -31,6 +31,18 @@ struct FDistrictStats
 	FVector Target = FVector::ZeroVector;
 };
 
+/** One seated spectator of the stadium's stands, an instance of a cheap model (ArenaShowSubsystem puts a real pawn there close by). */
+struct FDistrictSeat
+{
+	TWeakObjectPtr<UInstancedStaticMeshComponent> Fans;
+	int32 Index = 0;
+	/** Which of the twelve figures (VN_Fan0 .. VN_Fan11). */
+	int32 Figure = 0;
+	FTransform Local;  // in the component's space
+	FVector At = FVector::ZeroVector;  // world cm, the ground under the seat
+	float Yaw = 0.0f;  // world degrees, where the spectator looks
+};
+
 /**
  * Draws a city district (docs/design/city-district-rules.md): the sim's rules (ColonySim/CityDistrict.h) place the kit's
  * pieces on a scene file of the city generator (data/city/scenes/<Name>.json), this puts them in the world as instanced
@@ -50,6 +62,11 @@ public:
 	bool Show(const FString& Scene, const FVector& Origin, int32 Quality, double Reach = 0.0);
 	void Hide();
 	const FDistrictStats& GetStats() const { return Stats; }
+	/** The stadium's spectators, its lamp screens (world boxes) and their material; a new Generation says they were made anew. */
+	const TArray<FDistrictSeat>& GetSeats() const { return Seats; }
+	const TArray<FBox>& GetScreens() const { return Screens; }
+	UMaterialInstanceDynamic* GetScreenMaterial() const { return ScreenMaterial; }
+	int32 GetGeneration() const { return Generation; }
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -85,7 +102,13 @@ private:
 	UPROPERTY()
 	TObjectPtr<UMaterialParameterCollection> NightCollection;
 
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> ScreenMaterial;
+
 	TArray<FLamp> Lamps;
+	TArray<FDistrictSeat> Seats;
+	TArray<FBox> Screens;
+	int32 Generation = 0;
 	/** 0 by day .. 1 after dark. */
 	float Night = 1.0f;
 	FDistrictStats Stats;

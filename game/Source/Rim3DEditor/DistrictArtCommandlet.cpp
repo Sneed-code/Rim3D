@@ -890,6 +890,68 @@ namespace
 		return Material;
 	}
 
+	// A lamp screen with a live picture on it (ArenaShowSubsystem.cpp): one pixel of the live picture is one lamp of the screen. Its age is
+	// worked out here: modules of 32 x 20 lamps that have yellowed differently, dead rows, stuck lamps, dirt on the pane. LiveOn 0 shows the
+	// sheet's own fixed picture. A screen also shines by day (Day: how much brighter it is driven then).
+	const TCHAR* const DistrictArtScreenCode = TEXT(
+		DISTRICT_ART_NOISE
+		"float4 d = Texture2DSample(Diff, DiffSampler, UV);\n"
+		"float4 o = Texture2DSample(Orm, OrmSampler, UV);\n"
+		"float2 t = Texture2DSample(Nor, NorSampler, UV).rg * 2.0 - 1.0; t.y *= NormalGreen;\n"
+		"OutNormal = float3(t, sqrt(saturate(1.0 - dot(t, t))));\n"
+		"OutRough = o.g;\n"
+		"float3 still = Texture2DSample(Emit, EmitSampler, UV).rgb;\n"
+		"float3 live = pow(saturate(Texture2DSample(Live, LiveSampler, UV).rgb), 2.2);\n"
+		"float2 lamp = UV * 512.0;\n"
+		"float fine = saturate(1.6 - 2.2 * max(fwidth(lamp.x), fwidth(lamp.y)));\n"
+		"float2 in_ = abs(frac(lamp) - 0.5);\n"
+		"float dot_ = 1.55 * (1.0 - smoothstep(0.26, 0.48, max(in_.x, in_.y) * 0.6 + length(in_) * 0.4));\n"
+		"float2 module = floor(lamp / float2(32.0, 20.0));\n"
+		"float2 edge = frac(lamp / float2(32.0, 20.0)) * float2(32.0, 20.0);\n"
+		"float a = Noise.Hash(float3(module, 3.0)); float b = Noise.Hash(float3(module, 11.0)); float c = Noise.Hash(float3(module, 23.0));\n"
+		"float3 tone = lerp(0.8, 1.06, a) * float3(1.0, lerp(0.93, 1.02, b), lerp(0.86, 1.04, c));\n"
+		"if (b < 0.035 && abs(edge.y - 1.0 - 18.0 * c) < 1.0) { tone *= 0.0; }\n"
+		"if (a > 0.985) { tone *= float3(0.35, 1.0, 1.0); }\n"
+		"tone *= lerp(1.0, 0.45, fine * step(min(edge.x, edge.y), 0.16));\n"
+		"float stuck = Noise.Hash(float3(floor(lamp), 5.0));\n"
+		"live = stuck > 0.9988 ? float3(0.0, 0.0, 0.0) : stuck < 0.0004 ? float3(1.0, 0.1, 0.05) : live;\n"
+		"float dirt = saturate(1.7 * Noise.Value(float3(UV * float2(46.0, 5.0), 1.0)) + 0.8 * Noise.Value(float3(UV * 21.0, 7.0)) - 1.25);\n"
+		"live *= tone * lerp(1.0, dot_, fine) * (1.0 - 0.45 * dirt);\n"
+		"OutGlow = lerp(still, live, LiveOn) * Glow * Lit * lerp(Day, 1.0, Night);\n"
+		"return d.rgb * Vertex.rgb;\n");
+
+	UMaterial* DistrictArtScreenMaster(UTexture2D* Diff, UTexture2D* Rough, UTexture2D* Normal)
+	{
+		UMaterial* Material = DistrictArtMaster(TEXT("M_DistrictScreen"));
+		if (!Material)
+		{
+			return nullptr;
+		}
+		FDistrictArtCode Code(Material, TEXT("District screen"), DistrictArtScreenCode, -900);
+		Code.Add(TEXT("UV"), DistrictArtNode<UMaterialExpressionTextureCoordinate>(Material, -1000, Code.Row));
+		Code.Add(TEXT("Vertex"), DistrictArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Diff"), Diff, SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Orm"), Rough, SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("Nor"), Normal, SAMPLERTYPE_Normal);
+		Code.Texture(TEXT("Emit"), Diff, SAMPLERTYPE_Color);
+		Code.Texture(TEXT("Live"), Rough, SAMPLERTYPE_Masks);  // as the numbers in it are: the code above turns them into light
+		Code.Scalar(TEXT("LiveOn"), 0.0f);
+		Code.Scalar(TEXT("NormalGreen"), -1.0f);
+		Code.Night();
+		Code.Scalar(TEXT("Day"), 4.0f);
+		Code.Scalar(TEXT("Glow"), 0.0f);
+		Code.Data(TEXT("Lit"), 2, 1.0f);
+		Code.Output(TEXT("OutRough"), CMOT_Float1);
+		Code.Output(TEXT("OutNormal"), CMOT_Float3);
+		Code.Output(TEXT("OutGlow"), CMOT_Float3);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
+		DistrictArtGlow(Material, Code.Node, TEXT("OutGlow"));
+		return Material;
+	}
+
 	// Thin pressed glass over a lamp's mirror. Dithered, not translucent: Nanite pieces cannot carry translucent parts, and the frames' smoothing
 	// turns the dither into clear glass. Nearly nothing from the front, a shine from the side.
 	const TCHAR* const DistrictArtGlassCode = TEXT(
@@ -948,6 +1010,7 @@ namespace
 		UMaterial* Glass = nullptr;
 		UMaterial* Photo = nullptr;
 		UMaterial* PhotoCut = nullptr;
+		UMaterial* Screen = nullptr;
 		int32 Failures = 0;
 
 		UTexture2D* Texture(const FString& Scan, const TCHAR* Map)
@@ -1187,7 +1250,9 @@ namespace
 		bool bMetal = false;
 		Row.TryGetBoolField(TEXT("alpha"), bCut);
 		Row.TryGetBoolField(TEXT("metal"), bMetal);
-		UMaterialInstanceConstant* const Out = Look.Instance(Slot, bCut ? Look.PhotoCut : Look.Photo);
+		bool bLive = false;
+		Row.TryGetBoolField(TEXT("live"), bLive);
+		UMaterialInstanceConstant* const Out = Look.Instance(Slot, bLive ? Look.Screen : bCut ? Look.PhotoCut : Look.Photo);
 		if (!Out)
 		{
 			return nullptr;
@@ -1344,7 +1409,8 @@ int32 UDistrictArtCommandlet::Main(const FString& Params)
 	Look.Glass = DistrictArtGlassMaster();
 	Look.Photo = DistrictArtPhotoMaster(Diff, Rough, Normal, false);
 	Look.PhotoCut = DistrictArtPhotoMaster(Diff, Rough, Normal, true);
-	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut})
+	Look.Screen = DistrictArtScreenMaster(Diff, Rough, Normal);
+	for (UMaterial* Master : {Look.Surface, Look.Glow, Look.Leaf, Look.Mist, Look.Glass, Look.Photo, Look.PhotoCut, Look.Screen})
 	{
 		if (!Master)
 		{

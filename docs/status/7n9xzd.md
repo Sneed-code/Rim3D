@@ -91,4 +91,4 @@ Only Unreal can prove, most likely to go wrong first:
 mouth, the jaws open to its size; the bite is a melee blow (45, was 16); a kill or early end drops the body instead of throwing
 it. Fixed on the way: the sim held the body on the other side of the head than the clip has it. No save change. `AttackGrab` changed, so
 `animal-wild-prep` must run again. In Unreal look at: the poseable copy (`Eased`) taking over without a flicker, its eyes and coat
-colour; the easing after a kill; limbs against the head (the shared no-clipping rule isn't in this branch).
+colour; the easing after a kill; limbs against the head (thighs are led out between the lips by `KeepThighsInLane`; arms and lower legs only by the joints).

@@ -1048,8 +1048,8 @@ void TradeSystem::defend(Visit& visit) {
     entt::registry& reg = things_.registry();
     visit.phase = VisitPhase::Defending;
     for (const Entity m : visit.members) {
-        if (const Visitor* v = reg.try_get<Visitor>(m); v != nullptr && v->role == VisitorRole::Slave) {
-            continue;  // the people for sale have no part in it: nobody shoots them
+        if (const Visitor* v = reg.try_get<Visitor>(m); v != nullptr && (v->role == VisitorRole::Slave || v->role == VisitorRole::Arena)) {
+            continue;  // the people for sale (and the pit's fighters) have no part in it: nobody shoots them
         }
         reg.remove<Visitor>(m);
         Fighter* f = reg.try_get<Fighter>(m);
@@ -1773,7 +1773,8 @@ void TradeSystem::step(const std::vector<Event>& events) {
             if (!faction.empty()) {
                 adjustGoodwill(faction, rules_.releaseGoodwill, ignored, "a prisoner released");
             }
-        } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing)) {
+        } else if (e.type == EventType::PawnDied && eventReg.valid(e.thing) && eventReg.all_of<Visitor>(e.thing) &&
+                   eventReg.get<Visitor>(e.thing).role != VisitorRole::Arena) {  // a death in the pit is nobody's fault
             std::string ignored;
             adjustGoodwill(factionOf(e.thing), rules_.visitorKilledGoodwill, ignored, "a visitor died");
         }

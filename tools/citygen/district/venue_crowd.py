@@ -127,4 +127,8 @@ if __name__ == "__main__":
         people.POSES = POSES
         people.TOPS = {"F": ["Tank", "Tank", "TeeTucked", "Blouse"], "M": ["Tank", "TeeCrude", "ShirtUntucked", "ShirtUntucked", "TeeCrude"]}
         people.HATS = {"F": ["FishingHat"], "M": ["FlatCap"]}
+        # The pit's fighters in the gear their kinds wear in the game (data/defs/PawnKinds, Arena*Fighter; Clothing.json and Apparel.json: cuts).
+        people.GEAR = {("fight", "M", "BoxingGuard"): ["VikingTunic", "VikingPants"], ("fight", "M", "HookPunch"): ["TeeCrude", "PantsCargo", "TacticalVest"],
+                       ("fight", "F", "CrossPunch"): ["VikingTunic", "VikingPants"], ("fight", "M", "BodyBlock"): ["TeeCrude", "PantsCargo", "TacticalVest"],
+                       ("second", "F", "Cheering"): ["Tank", "PantsCargo"], ("second", "M", "Cheering"): ["ShirtUntucked", "PantsWool"], ("second", "M", "RelaxedIdle"): ["VikingTunic", "PantsWool"]}
         people.main()

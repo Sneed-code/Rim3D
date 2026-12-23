@@ -51,11 +51,15 @@ public:
 	/** Called just before the view goes to another map: if that is the deck of the starship and it stands on the map drawn now, one
 	 *  picture all the way round is taken from its bridge. Its windows show that until one looks from inside again. */
 	void RememberOutside(const colony::Sim& Next);
+	/** Takes that picture now; false when the starship isn't drawn whole here. */
+	bool TakeOutside();
 	/** What the starship's windows show now; the smoke test asks for each by itself. */
 	EStarshipOutside GetOutside() const { return Outside; }
 	void ShowOutside(EStarshipOutside What);
 	/** Draws data/ships/<Plan>.json at a place in the world; Tick does it by itself for the deck one is on. */
 	bool Show(const FString& Plan, const FVector& Origin, int32 Quality);
+	/** Takes it away again. */
+	void Hide();
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -74,7 +78,6 @@ private:
 		float SourceCm = 10.0f;
 	};
 
-	void Hide();
 	void LightNearest();
 	/** Where the starship is now, for its windows. */
 	EStarshipOutside WhereIs(const colony::Sim& Colony) const;

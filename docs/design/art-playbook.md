@@ -231,6 +231,10 @@ Lessons from the stadium and garrison (branch 380k98):
 - A big empty floor (sand, yard) needs its own use drawn on it: paths from every way in, cart ruts, footprints, stains where things happen, a few lost things.
 - The Concord's emblem comes from one place: `venue_shapes.emblem()` (free, medal, cloth). On floors and gates use the medal, it reads from afar.
 - A white wall under strong lamps loses all its detail: 20 to 35 watts a lamp is enough at blue hour, not 40 to 70.
+- People in a job wear that job's clothes: give the figure the garments its pawn kind wears (`people.GEAR`), keep the garment's own picture, then add
+  weave, folds slung across the body, dust and sweat (`materials.gear`). Close the hands (`people.fist`) and put the real weapon in them; open hands look like a dance.
+- Beside the lens a crowd figure must be a full dressed body (`render.seat_people`); past 11 m nobody can tell.
+- A live picture and a painted one look alike when the surface adds the age (lamps, dead rows, dirt) and the picture stays clean (`M_DistrictScreen`).
 
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).

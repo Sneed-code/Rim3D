@@ -295,10 +295,11 @@ def scan_mat(name, sid, tile, tint=(1, 1, 1), rough=.85, metal=0.0, grime=.6, pa
     n.bsdf(col, n.math("MULTIPLY", r, rough), metal, n.bump(lum(n, col), strength, .015), spec)
 
 
-def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False):
+def picture_mat(name, diff, orm, nor, metal=True, emissive=None, power=1.0, spec=.5, sheet=False, live=False):
     """A surface with its own pictures, laid by the piece's UVs (the Concord's emblem, the ship's plate). ORM: shade, roughness, metal.
     sheet: the far city's walls (wall_sheet.py). The instance's style, 0 to 7, picks one of eight rows, and blue in the ORM is window
-    glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode."""
+    glass with a room behind it: about one in five lit after dark, with `power`. Unreal has the same sums in DistrictArtPhotoCode.
+    live: the game can put a live picture on it (M_DistrictScreen)."""
     n = Nodes(name)
     uv = n.new("ShaderNodeUVMap")
     if sheet:
@@ -867,6 +868,36 @@ def flowers(n, col, at, share):
     return col
 
 
+# Fighting gear keeps its own picture: file, normal map, weave scan and how far it repeats, roughness.
+GEAR = {"TacticalVest": ("Tactical_Vest.png", "Tactical_Vest_NRM.png", "hessian_230", .055, .8), "VikingTunic": ("TUNIC_Viking.png", None, "hessian_230", .07, .72),
+        "VikingPants": ("PantsViking.png", None, "hessian_230", .05, .66)}
+
+
+def gear(g, garment, maps):
+    """A piece of the game's fighting gear, with a season on the sand in it: weave, folds that pull across the body, pale worn edges, sweat and dust."""
+    _, bumps, weave, tile, rough = GEAR[garment]
+    n = Nodes("P_%s_G_%s" % (g, garment))
+    uv = n.new("ShaderNodeUVMap")
+    path = next(f for f in sorted(maps) if os.path.basename(f) == GEAR[garment][0])
+    p = n.new("ShaderNodeTexCoord").outputs["Object"]
+    col = n.image(path, uv.outputs[0], box=False)
+    cloth, _ = n.scan(weave, tile, p)
+    thread = lum(n, cloth)
+    col = n.mix(1.0, n.mix(1.0, col, (.62, .5, .42) if garment == "TacticalVest" else (1.5, 1.45, 1.35), "MULTIPLY"), n.ramp(thread, .05, .5, .55, 1.25), "MULTIPLY")
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(p, 5.0, 7, .7), .5, .7), .55), col, (.34, .24, .14))  # dust rubbed in
+    col = n.mix(n.math("MULTIPLY", n.ramp(n.noise(p, 3.2, 5, .6), .54, .7), .5), col, (.45, .38, .33), "MULTIPLY")  # sweat, old stains
+    # Folds: long soft ones slung across the body, short sharp ones over them.
+    folds = n.math("ADD", n.math("MULTIPLY", n.noise(p, 7.0, 3, .5, (.7, .7, 2.4)), 1.0), n.math("MULTIPLY", n.noise(p, 21.0, 3, .5, (.6, .6, 1.9)), .3))
+    seams = None
+    if bumps and os.path.exists(os.path.join(os.path.dirname(path), bumps)):
+        nm = n.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 1.6
+        n.link(n.image(os.path.join(os.path.dirname(path), bumps), uv.outputs[0], True, box=False), nm.inputs["Color"])
+        seams = nm.outputs[0]
+    bend = n.bump(folds, .75, .035, seams)
+    n.bsdf(col, rough, spec=.25, normal=n.bump(thread, .55, .002, bend))
+
+
 def people(root):
     """The game's own skin scans, hair and garment textures; tone and dye vary per figure."""
     for g, name in (("F", "CreatorFemale"), ("M", "CreatorMale")):
@@ -899,6 +930,9 @@ def people(root):
         for gd in glob.glob(os.path.join(d, "Garments", "*", "")):
             garment = os.path.basename(gd[:-1])
             maps = [f for f in glob.glob(os.path.join(gd, "*.fbm", "*")) if not any(k in f.lower() for k in ("norm", "_nor", "bump", "spec", "disp", "_ao"))]
+            if garment in GEAR:
+                gear(g, garment, maps or glob.glob(os.path.join(root, "Creator*", "Garments", garment, "*.fbm", GEAR[garment][0])))
+                continue
             n = Nodes("P_%s_G_%s" % (g, garment))
             uv = n.new("ShaderNodeUVMap")
             low = garment.startswith("Pants")
@@ -940,6 +974,14 @@ def people(root):
     col = n.palette([(.09, .045, .02), (.05, .03, .02), (.2, .14, .08), (.13, .07, .035)], "tone")
     n.bsdf(n.mix(n.ramp(n.noise(p, 16, 6, .7), .45, .7), col, (.03, .018, .01)), .5, normal=n.bump(n.noise(p, 130, 4, .6), .4, .003))
     simple("P_BLOSSOM", (.85, .78, .6), .6)
+    n = Nodes("P_HAFT")  # a club's ash wood, dark where hands and blood have been
+    p = n.new("ShaderNodeTexCoord").outputs["Object"]
+    grain = n.noise(p, 46.0, 6, .65, (1, 1, .12))
+    n.bsdf(n.mix(n.ramp(n.noise(p, 14, 5, .6), .45, .7), n.mix(n.ramp(grain, .3, .7), (.17, .10, .05), (.33, .22, .12)), (.06, .035, .022)), .62, spec=.3, normal=n.bump(grain, .5, .003))
+    n = Nodes("P_IRON")
+    p = n.new("ShaderNodeTexCoord").outputs["Object"]
+    rust = n.ramp(n.noise(p, 30, 7, .7), .5, .66)
+    n.bsdf(n.mix(rust, (.30, .29, .28), (.13, .055, .025)), n.ramp(rust, 0, 1, .34, .85), n.ramp(rust, 0, 1, 1.0, .1), normal=n.bump(n.noise(p, 90, 5, .7), .45, .002))
     n = Nodes("P_PAD")  # what one wears on the sand: scorched, padded hide
     col, r = n.scan("hessian_230", .16)
     n.bsdf(n.mix(1.0, col, n.palette([(.62, .24, .12), (.55, .46, .30), (.30, .29, .30)], "dye2"), "MULTIPLY"), n.math("MULTIPLY", r, .8), normal=n.bump(lum(n, col), .6, .01))
@@ -1243,6 +1285,7 @@ def build_all(night=1.0, wet=.6):
     scan_mat("VN_DARKM", "painted_concrete_02", 1.2, (.42, .43, .47), rough=.6, metal=.5, grime=.35)
     scan_mat("VN_NAVY", "blue_metal_plate", 1.6, (.55, .5, .62), rough=.65, metal=.2, grime=.5)
     scan_mat("VN_STEEL", "rusty_metal_04", .7, (.95, 1.0, 1.05), rough=.5, metal=.85, grime=.1)
+    scan_mat("VN_SACK", "hessian_230", .42, (.92, .82, .66), rough=.95, grime=.75, strength=.9, base=True)  # sandbags, dummies, rolled packs
     scan_mat("VN_GOLD", "concrete_wall_008", .45, (1.75, 1.18, .52), rough=.42, metal=.95, grime=.55, strength=.4)
     scan_mat("VN_STATUE", "concrete_wall_008", .6, (.62, .5, .33), rough=.42, metal=.9, grime=1.0)
     scan_mat("VN_CRIMSON", "rough_linen", .45, (.44, .042, .045), rough=.85, grime=.45, strength=.6)
@@ -1258,7 +1301,7 @@ def build_all(night=1.0, wet=.6):
     glow("VN_BOARD", (1.0, .52, .16), 3.2 * e)
     # The arena's feed (venue_broadcast.py), lamp by lamp; the emissive picture is the slot's own, a video can take its place.
     picture_mat("WALLSHEET", "T_WallSheet_diff.jpg", "T_WallSheet_orm.jpg", "T_WallSheet_nor.jpg", False, None, .55 * night, .35, True)
-    picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2)
+    picture_mat("VN_SCREEN", "VN_Screen_col.jpg", "VN_Screen_orm.jpg", "VN_Screen_nor.jpg", False, "VN_Screen_emit.jpg", 3.0, .2, live=True)
     glow("VN_BULB", (1.0, .74, .45), 60 * night)  # lamps: venue_lamps.py
     scan_mat("VN_MIRROR", "concrete_wall_008", .8, (2.3, 2.3, 2.35), rough=.2, metal=1.0, grime=.12, strength=.06)
     clear_glass("VN_LENS")

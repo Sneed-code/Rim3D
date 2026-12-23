@@ -533,7 +533,7 @@ def ground(kind, rnd):
                 lathe(m, x, back - .5, 0, [(.27, 0), (.29, .05), (.30, .3), (.31, .32), (.30, .34), (.30, .62), (.31, .64), (.30, .66), (.29, .92), (.27, .95), (.0, .95)], r.choice(("VN_SEAT", "RUST", "VN_GREY")), 16)
             else:
                 for k in range(3):
-                    m.ball(x + r.uniform(-.05, .05), back - .5, .14 + .24 * k, .34, .27, .16, "WICKER", 12, 8)
+                    m.ball(x + r.uniform(-.05, .05), back - .5, .14 + .24 * k, .34, .27, .16, "VN_SACK", 12, 8)
         for i in range(4):
             block(m, 2.35 + .1 * (i % 2), 3.5 + .1 * (i % 2), back - .85, back - .15, .02 + .36 * i, .35 + .36 * i, "PLANKS", .015)
     elif kind == "Stair":
@@ -1233,7 +1233,14 @@ def champion():
         g, q = r.uniform(math.pi * 1.15, math.pi * 1.85), r.uniform(1.3, 1.95)
         x, y, z = q * math.cos(g), q * math.sin(g), .34 if q < 1.6 else .16
         if i % 5 == 0:
-            lathe(m, x, y, z, [(.035, 0), (.04, .07), (.03, .08)], "LANTERNGLASS", 8)
+            # a stub of wax in a glass, burnt down unevenly, with a real flame on its wick
+            lathe(m, x, y, z, [(.034, 0), (.038, .03), (.041, .092), (.038, .092), (.034, .03)], "VN_LENS", 10)
+            deep = .03 + .035 * (i % 7) / 6
+            m.ball(x, y, z + deep / 2 + .004, .031, .031, deep / 2, "GOODS", 10, 6, (.62, .56, .44))
+            m.tube([(x, y, z + deep - .004), (x + .002, y, z + deep + .014)], .0022, "DARK", 5)
+            for t in (0, math.pi / 2):
+                u, w = .013 * math.cos(t), .013 * math.sin(t)
+                m.face([(x - u, y - w, z + deep + .006), (x + u, y + w, z + deep + .006), (x + u, y + w, z + deep + .062), (x - u, y - w, z + deep + .062)], "FLAME", uv=[(0, 0), (1, 0), (1, 1), (0, 1)])
         else:
             c = r.choice([(.6, .07, .05), (.65, .4, .05), (.6, .55, .45), (.4, .05, .2)])
             m.ball(x, y, z + .05, .045, .045, .035, "GOODS", 7, 5, c)

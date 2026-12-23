@@ -132,6 +132,8 @@ REFERENCES = [
     ("Rules", "defaultNarrator", "Narrators"),
     ("Rules", "defaultDifficulty", "Difficulties"),
     ("Rules", "minIncidentChanceFactorByNarrator{}", "Narrators"),
+    ("Rules", "fighters[].kind", "PawnKinds"),
+    ("Rules", "fighters[].from", "Factions"),
     ("PawnKinds", "race", "Things"),
     ("PawnKinds", "weapons[]", "Things"),
     ("PawnKinds", "apparel[].thing", "Things"),

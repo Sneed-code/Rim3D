@@ -316,7 +316,7 @@ def people_rows(d, lib, eye):
     names = sorted(n for n in lib.where if n.startswith("P_"))
     alias = {"browse": ["browse", "stand"], "vendor": ["vendor", "stand"], "cook": ["cook", "vendor"], "lean": ["lean", "stand"], "chat": ["chat", "stand"], "stand": ["stand"],
              "walk": ["walk"], "sit": ["sit"], "captive": ["stand"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
-    out = {}
+    out, turn = {}, {}
     for x, y, z, yaw, action, seed in d.get("people", []):
         if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
             continue  # nobody stands in front of the lens
@@ -325,9 +325,27 @@ def people_rows(d, lib, eye):
             if pool:
                 r = random.Random(seed)
                 s = r.uniform(.94, 1.05)
-                out.setdefault(r.choice(pool), []).append([x, y, z, yaw, 0, 0, s, s, s, r.random(), r.randrange(10), 1])
+                who = r.choice(pool)
+                if a in ("fight", "second"):  # few and seen together: never the same person twice
+                    who = pool[turn.get(a, 0) * 2 % len(pool)]
+                    turn[a] = turn.get(a, 0) + 1
+                out.setdefault(who, []).append([x, y, z, yaw, 0, 0, s, s, s, r.random(), r.randrange(10), 1])
                 break
     return out
+
+
+# The stands' cheap figures and the full bodies they were made from (venue_crowd.py: fans), for the seats next to the lens. The game does the same
+# with its own pawns (ArenaShowSubsystem.cpp).
+SEATED = ["P_sit_F10", "P_clapsit_F07", "P_cheersit_F00", "P_sit_F12", "P_clapsit_F09", "P_cheersit_F02", "P_sit_M11", "P_clapsit_M06", "P_cheersit_F04", "P_sit_M13", "P_clapsit_M08", "P_cheersit_M01"]
+
+
+def seat_people(rows, lib, eye, reach=11.0):
+    for i, full in enumerate(SEATED):
+        near = [r for r in rows.get("VN_Fan%d" % i, []) if math.dist(r[:3], eye) < reach]
+        if near and full in lib.where:
+            rows["VN_Fan%d" % i] = [r for r in rows["VN_Fan%d" % i] if r not in near]
+            deal = random.Random(i)  # their own dyes and skin: the cheap figure's colours are in its corners, not in these numbers
+            rows[full] = rows.get(full, []) + [r[:9] + [deal.random(), deal.randrange(10), 1] for r in near]
 
 
 def world(mood, scene):
@@ -435,6 +453,7 @@ def main():
         for k, v in src.items():
             rows.setdefault(k, [])
             rows[k] = rows[k] + v
+    seat_people(rows, lib, eye)
     if a.highway:
         traffic(a.highway, rows, d.get("closedRoutes", ()))
     look = mathutils.Vector((at[0] - eye[0], at[1] - eye[1])).normalized()

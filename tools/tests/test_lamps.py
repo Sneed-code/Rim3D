@@ -6,7 +6,10 @@ import sys
 import tempfile
 import unittest
 
-import numpy as np
+try:
+    import numpy as np
+except ImportError:  # GitHub's plain Python, as in the other model tests
+    raise unittest.SkipTest("needs numpy")
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "lamps"))

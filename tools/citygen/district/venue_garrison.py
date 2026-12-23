@@ -815,7 +815,7 @@ def dummy():
     lathe(m, 0, 0, .1, [(.1, 0), (.1, .1), (.06, .14), (.06, .5)], "VN_STEEL", 12)
     for i in range(6):
         lathe(m, 0, 0, .16 + .06 * i, [(.075, 0), (.1, .015), (.1, .035), (.075, .05)], "VN_STEEL", 12)
-    lathe(m, 0, 0, .55, [(.14, 0), (.2, .06), (.19, .4), (.23, .75), (.17, .95), (.08, 1.0)], "WICKER", 18)
+    lathe(m, 0, 0, .55, [(.14, 0), (.2, .06), (.19, .4), (.23, .75), (.17, .95), (.08, 1.0)], "VN_SACK", 18)
     for z in (.72, .98, 1.24, 1.4):
         lathe(m, 0, 0, z, [(.215, 0), (.225, .01), (.225, .035), (.215, .045)], "VN_DARKM", 18)
     lathe(m, 0, 0, 1.55, [(.06, 0), (.11, .06), (.12, .16), (.09, .27), (.0, .31)], "VN_CRIMSON", 14)
@@ -904,7 +904,7 @@ def carrier_piece():
     for s in (-1, 1):
         lathe(m, s * .95, 2.3, 1.92, [(.05, 0), (.05, .03), (.03, .05), (.03, .12), (.012, .14)], "VN_STEEL", 10)
         m.tube([(s * .95, 2.3, 2.05), (s * .97, 2.35, 2.8), (s * 1.05, 2.5, 3.9)], [.014, .01, .005], "VN_STEEL", 6)
-    for x, mat in ((-.75, "VN_CRIMSON"), (-.1, "WICKER")):  # rolled packs before the grilles, each with two straps
+    for x, mat in ((-.75, "VN_CRIMSON"), (-.1, "VN_SACK")):  # rolled packs before the grilles, each with two straps
         k0 = len(m.v)
         lathe(m, 0, 0, 0, [(.0, 0), (.06, .005), (.065, .02), (.12, .025), (.14, .05), (.15, .1), (.142, .13), (.152, .2), (.15, .32), (.142, .39), (.15, .43), (.14, .48), (.12, .505), (.0, .51)], mat, 20)
         for h in (.13, .39):
@@ -981,9 +981,9 @@ def sandbags():
                 q = d * math.copysign(abs(math.sin(a)) ** .7, math.sin(a)) * k
                 c = h * math.copysign(abs(math.sin(b)) ** .8, math.sin(b)) + .008 * math.sin(9 * p / w + seed) * math.cos(7 * q / d) - .012 * (1 - abs(p / w))
                 return (x + p * math.cos(t) - q * math.sin(t), y + p * math.sin(t) + q * math.cos(t), z + c)
-            m.grid(bag, 16, 8, "WICKER")
+            m.grid(bag, 16, 8, "VN_SACK")
             c, s = math.cos(t), math.sin(t)
-            m.tube([(x + w * c, y + w * s, z), (x + (w + .05) * c, y + (w + .05) * s, z + r.uniform(-.03, .03))], [.03, .045], "WICKER", 7)
+            m.tube([(x + w * c, y + w * s, z), (x + (w + .05) * c, y + (w + .05) * s, z + r.uniform(-.03, .03))], [.03, .045], "VN_SACK", 7)
     oblong_hull(m, -1.45, 1.45, -.2, .62, 0, .72)
     return m
 
@@ -1036,7 +1036,7 @@ def tool_cart():
         m.ball(x + .1 * math.sin(g), .12, .815, .022, .03, .01, "VN_STEEL", 8, 4)
     lathe(m, .36, .05, .8, [(.06, 0), (.06, .14), (.03, .2), (.012, .3), (.0, .3)], "RUST", 12)
     m.tube([(.5, -.2, .85), (.62, -.2, .95), (.62, .2, .95), (.5, .2, .85)], .014, "VN_STEEL", 7)
-    m.grid(lambda u, v: (.62 + .02 * math.sin(9 * u), -.12 + .2 * u, .96 - .34 * v - .03 * math.sin(5 * u)), 6, 4, "WICKER")
+    m.grid(lambda u, v: (.62 + .02 * math.sin(9 * u), -.12 + .2 * u, .96 - .34 * v - .03 * math.sin(5 * u)), 6, 4, "VN_SACK")
     for x, y, mat in ((-1.0, .05, "VN_NAVY"), (-1.35, .55, "RUST")):
         lathe(m, x, y, 0, [(.28, 0), (.29, .02), (.28, .05), (.28, .29), (.295, .3), (.295, .32), (.28, .33), (.28, .57), (.295, .58), (.295, .6), (.28, .61), (.28, .86), (.29, .88), (.27, .885), (.26, .86), (.0, .86)], mat, 20)
         lathe(m, x + .14, y, .86, [(.035, 0), (.035, .03), (.0, .03)], "VN_STEEL", 8)

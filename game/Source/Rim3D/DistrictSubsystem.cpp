@@ -74,6 +74,10 @@ void UDistrictSubsystem::Hide()
 	Lights.Reset();
 	OnGround.Reset();
 	Lamps.Reset();
+	Seats.Reset();
+	Screens.Reset();
+	ScreenMaterial = nullptr;
+	++Generation;
 	Stats = FDistrictStats();
 	SinceLamps = 1.0f;
 	CityTile = -1;
@@ -212,6 +216,20 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 		const float See = district::viewDistance(Key, Detail);
 		const bool bTrifle = Quality < 2 && See > 0.0f && See <= 40.0f; // bowls and baskets cast no shadow on the lower settings
 		UInstancedStaticMeshComponent* const Component = AddKind(Mesh, See * 100.0f, !bAir && !bTrifle, Where, Data);
+		if (Base.StartsWith(TEXT("VN_Fan")))
+		{
+			const int32 Figure = FCString::Atoi(*Base.RightChop(6));
+			for (int32 I = 0; I < Where.Num(); ++I)
+			{
+				FDistrictSeat& Seat = Seats.AddDefaulted_GetRef();
+				Seat.Fans = Component;
+				Seat.Index = I;
+				Seat.Figure = Figure;
+				Seat.Local = Where[I];
+				Seat.At = Origin + Where[I].GetLocation();
+				Seat.Yaw = static_cast<float>(Where[I].GetRotation().Rotator().Yaw) - 90.0f;  // the models look along -Y, pawns along +X
+			}
+		}
 		const TArray<FStaticMaterial>& Slots = Mesh->GetStaticMaterials();
 		for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
 		{
@@ -222,7 +240,16 @@ bool UDistrictSubsystem::Show(const FString& Scene, const FVector& Origin, int32
 				UMaterialInterface* const Chosen = DistrictLoad<UMaterialInterface>(DistrictMaterials, FString::Printf(TEXT("MI_%s_%s"), *SlotName, *Finish));
 				Material = Chosen ? Chosen : Material;
 			}
-			Component->SetMaterial(Slot, Grounded(Material, GroundZ));
+			UMaterialInterface* const Laid = Grounded(Material, GroundZ);
+			Component->SetMaterial(Slot, Laid);
+			if (SlotName == TEXT("VN_SCREEN"))
+			{
+				ScreenMaterial = Cast<UMaterialInstanceDynamic>(Laid);
+				for (const FTransform& Spot : Where)
+				{
+					Screens.Add(Mesh->GetBoundingBox().TransformBy(Spot * FTransform(Origin)));
+				}
+			}
 		}
 	}
 
