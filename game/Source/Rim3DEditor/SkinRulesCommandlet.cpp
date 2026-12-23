@@ -90,8 +90,8 @@ c *= 1.0 + body.g * Veins * (1.0 - nail) * (1.0 - palm) * (1.0 - 0.6 * deep) * (
   float2 o2 = float2(Seed, Seed * 1.7) * 5.3;
   float f1 = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 4.0 + o1, DX * 4.0, DY * 4.0).r;
   float f2 = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 6.7 + o2, DX * 6.7, DY * 6.7).r;
-  float dots = max(saturate((f1 - 1.0 + Freckles) * 2.6), 0.7 * saturate((f2 - 1.0 + Freckles * 0.8) * 2.6));
-  c *= 1.0 + dots * body.b * (1.0 - palm) * (1.0 - nail) * (1.0 - 0.5 * deep) * 0.8 * (float3(0.70, 0.52, 0.40) - 1.0);
+  float dots = max(saturate((f1 - 1.0 + Freckles) * 3.2), 0.7 * saturate((f2 - 1.0 + Freckles * 0.8) * 3.2));
+  c *= 1.0 + dots * body.b * (1.0 - palm) * (1.0 - nail) * (1.0 - 0.5 * deep) * 0.9 * (float3(0.66, 0.45, 0.32) - 1.0);
 }
 float mole = Texture2DSampleGrad(TileMap, View.MaterialTextureBilinearWrapedSampler, UV * 2.3 + float2(Seed, Seed * 1.7) * 7.7, DX * 2.3, DY * 2.3).g;
 c *= 1.0 + saturate((mole - 1.0 + Moles) * 5.0) * step(0.01, Moles) * (1.0 - nail) * (1.0 - palm) * 0.9 * (float3(0.42, 0.27, 0.20) - 1.0);
@@ -107,8 +107,8 @@ c *= 1.0 + saturate((mole - 1.0 + Moles) * 5.0) * step(0.01, Moles) * (1.0 - nai
 
 // Creases hold a little shade, more with age and dirt; then the nails, with dirt under their edges.
 c *= 1.0 + saturate(grime * (1.0 - nail) * (0.30 + 0.25 * Age + 0.5 * Dirt)) * (float3(0.72, 0.52, 0.46) - 1.0);
-float3 bed = lerp(Skin * float3(1.05, 0.75, 0.73), Skin * 0.45 + float3(0.46, 0.27, 0.21) * 0.55, deep);
-bed = lerp(bed, float3(0.80, 0.70, 0.58) * (1.0 - 0.25 * deep), white * 0.72);
+float3 bed = lerp(Skin * float3(1.05, 0.75, 0.73), Skin * 0.75 + float3(0.46, 0.27, 0.21) * 0.26, deep);
+bed = lerp(bed, float3(0.80, 0.70, 0.58) * (1.0 - 0.48 * deep), white * (0.68 - 0.16 * deep));
 c = lerp(c, bed, nail);
 c *= 1.0 + saturate(nail * grime * (0.35 + Dirt)) * (float3(0.30, 0.22, 0.16) - 1.0);
 

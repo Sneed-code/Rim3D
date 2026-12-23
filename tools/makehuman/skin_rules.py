@@ -240,6 +240,8 @@ def draw_nail(s, out, mesh, part, along, noise, rng, toe, first, limit):
     dist = y1 - (0.26 if toe else 0.40) * w * q ** 2.6
     # widest two thirds of the way to the tip, a little narrower at the root
     side = w * (0.88 if toe else 0.93) * (1.0 - 0.10 * ((Y - y0) / (y1 - y0) - 0.65) ** 2 / 0.42) - np.abs(X)
+    if toe:                                 # a toe's flesh stands up beside its nail: stop where the skin turns sideways
+        side = np.minimum(side, (0.62 - np.abs(s.nrm[ok] @ x)) * 0.6 * w)
     # inside is positive: the nearest of the three borders, rounded where they meet
     k = (0.09 if toe else 0.10) * w
     sd = -k * np.log(np.exp(-np.clip((Y - prox) / k, -40, 40)) + np.exp(-np.clip((dist - Y) / k, -40, 40)) + np.exp(-np.clip(side / k, -40, 40)))
@@ -510,7 +512,7 @@ def draw_body(mesh, size):
     knee, elbow, wrist, shoulder, ankle, hip = (J[k] for k in ("l-knee", "l-elbow", "l-hand", "l-shoulder", "l-ankle", "l-upper-leg"))
     front = step(-0.1, 0.6, n[..., 2])
     # Redness: thin skin and skin that is pressed and rubbed.
-    flush = 0.85 * ears + 0.50 * ball(nose, 1.5) + 0.35 * ball(nose + [1.1, -0.2, -0.9], 0.8) + 0.42 * ball(cheek, 2.6) + 0.22 * ball([0, mouth[1] - 3.4, nose[2] - 1.5], 1.5)
+    flush = 0.85 * ears + 0.50 * ball(nose, 1.5) + 0.35 * ball(nose + [1.1, -0.2, -0.9], 0.8) + 0.55 * ball(cheek, 2.6) + 0.22 * ball([0, mouth[1] - 3.4, nose[2] - 1.5], 1.5)
     flush += 0.40 * ball(knee + [0, 0.5, 4.5], 4.2) * front
     arm = unit(wrist - elbow)
     upper = unit(elbow - shoulder)
@@ -602,7 +604,7 @@ def draw_tile(size):
         layer[iy, ix] = np.maximum(layer[iy, ix], v)
     k = size / 1024.0
     for _ in range(2300):
-        dot(freckles, *rng.uniform(0, size, 2), (1.2 + 2.2 * rng.random() ** 2) * k, rng.uniform(0.12, 1.0), 0.22)
+        dot(freckles, *rng.uniform(0, size, 2), (1.7 + 2.6 * rng.random() ** 2) * k, rng.uniform(0.12, 1.0), 0.22)
     for _ in range(26):
         dot(moles, *rng.uniform(0, size, 2), rng.uniform(1.4, 3.0) * k, rng.uniform(0.15, 1.0), 0.10)
     big = np.zeros((size * 2, size * 2), np.float32)
