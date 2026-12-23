@@ -73,7 +73,7 @@ a bed goes back to the ground rate.
 `GoToMedicalBed` (the Patient work type) and `RestToHeal` (PatientBedRest) offer the patient itself a bed when it needs
 rest (`HealthSystem::needsRest`: an injury that is tended and still healing, or any bleeding) and isn't down: the first
 only a medical bed, the second any bed (medical, own, free). `JobType::BedRest`: walk to the bed, lie in it, and stay
-until `needsRest` is false (then the job is done). It lets go of the bed to eat (a hungry patient), not to sleep. The
+until `needsRest` is false (then the job is done). It lets go of the bed to eat (a hungry patient), not to sleep: it rests and sleeps where it lies, as somebody who is down does (`NeedsSystem::step`). The
 doctor tends a resting patient in bed. Scars and old wounds never count.
 
 ## Feeding patients
