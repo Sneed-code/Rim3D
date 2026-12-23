@@ -184,7 +184,7 @@ def fit_solid(b, s, kit, lite, bare, of, v, n, t):
         if abs(out[near]) > 0.8:
             out = np.eye(3)[near] * np.sign(out[near])
     axes = frame(out)
-    if s["shape"] == "ball" and not bare and 1.4 < s["fill"] < 1.65 and len(t) < 700:
+    if s["shape"] == "ball" and (not bare or s.get("covered")) and 1.4 < s["fill"] < 1.65 and len(t) < 700:
         half = np.array(size) / 2
         if np.sort(half)[1] > 0.8 * half.max() and half.min() < 0.8 * half.max():
             half = np.full(3, half.prod() ** (1 / 3))  # no bulb is flat
@@ -194,7 +194,7 @@ def fit_solid(b, s, kit, lite, bare, of, v, n, t):
     if kind in ("signal", "tail", "headlight", "flood", "street"):
         uv = lens_uv(kind, tone, d @ axes[:, 1] / r, d @ axes[:, 2] / r)
     else:
-        kind = "bulb" if kind == "bulb" or r < 0.045 else "opal"
+        kind = "bulb" if kind == "bulb" or r < 0.07 else "opal"
         uv = lens_uv(kind, tone, (d @ axes[:, 1]) / r, (d @ out) / r)
     b.add(v, n, uv, t, of)
     if bare or r < 0.02:
@@ -247,7 +247,7 @@ def fit(path, out, name=None):
                 v = g.read(prim["attributes"]["POSITION"])[used].astype(float) @ world[:3, :3].T + world[:3, 3]
                 n = g.read(prim["attributes"]["NORMAL"])[used].astype(float) @ turn if "NORMAL" in prim["attributes"] else v - np.array(s["at"])
                 n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]
-                fit_solid(b, s, kit, many, lod > 1, of, v, n, t.reshape(-1, 3))
+                fit_solid(b, s, kit, many, lod > 1 or s.get("covered", False), of, v, n, t.reshape(-1, 3))
             done += 1
         for pi, faces in gone.items():
             prim = prims[pi]

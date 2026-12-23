@@ -93,9 +93,10 @@ def shape_of(p, tris, spot=False):
             "ring" if fill < 0.55 else "strip" if e1 / e2 > 4 else "disc" if e1 / e2 < 1.6 and fill < 0.88 else "rect"
         if kind == "ball":  # a round lamp body lit all over: two flat ends as wide as each other
             axes, wide = np.stack([u, v, w]), np.array((e1, e2, e3))
-            k = int(np.argmin(wide))
-            ends = float(area[np.abs(n @ axes[k]) > 0.95 * 2 * area].sum()) / total
-            rest = np.delete(wide, k)
+            flat = [float(area[np.abs(n @ q) > 0.95 * 2 * area].sum()) / total for q in axes]
+            even_across = [np.delete(wide, q).max() / np.delete(wide, q).min() < 1.15 for q in range(3)]
+            k = max(range(3), key=lambda q: (even_across[q], round(flat[q], 2), -wide[q]))  # the axis that ends in flat, round faces
+            ends, rest = flat[k], np.delete(wide, k)
             if (ends > 0.3 or spot) and rest.max() / rest.min() < 1.15:
                 kind, w, u, v = "drum", axes[k], axes[(k + 1) % 3], axes[(k + 2) % 3]
                 e1, e2, e3 = float(rest.max()), float(rest.min()), float(wide[k])
@@ -154,6 +155,8 @@ def tone_of(rgb):
     c = np.array(rgb, float)
     c = c / max(c.max(), 1e-6)
     tones = RULES["tones"]
+    if c[0] > 0.99 and c[2] < 0.12 and 0.14 < c[1] < 0.5:
+        return "amber"  # an indicator, though its light is nearly red by numbers
     return min(tones, key=lambda t: float(np.abs(np.array(tones[t]) - c).sum()))
 
 
@@ -174,6 +177,58 @@ def housing(s, solid):
     return pull / size if size > 1e-6 else None
 
 
+def faces_in(s, solid, box):
+    """Whether a closed flat lamp's facing points into the model instead of out of it."""
+    w, at = np.array(s["w"]), np.array(s["at"])
+    lean = 0.0 if s["mount"] is None else float(np.dot(s["mount"], w))
+    if abs(lean) > 0.5 or not len(solid):
+        return lean > 0
+    if abs(w[1]) < 0.7:  # at the very front, back or side of a thing: outwards, whatever bars stand before it
+        k = int(np.argmax(np.abs(w)))
+        far = (at[k] - (box[0][k] + box[1][k]) / 2) / max((box[1][k] - box[0][k]) / 2, 1e-6)
+        if abs(far) > 0.6:
+            return far * w[k] < 0
+    d = solid - at
+    column = (np.abs(d @ np.array(s["u"])) < s["size"][0] * 0.6) & (np.abs(d @ np.array(s["v"])) < s["size"][1] * 0.6)
+    along = d[column] @ w
+    along = along[np.abs(along) > s["size"][2] * 0.6]
+    pull = float((np.sign(along) * np.exp(-np.abs(along) / max(s["size"][0], 0.03))).sum())
+    return pull > 0 if abs(pull) > 1e-6 else lean > 0
+
+
+def under(s, pane):
+    """Whether a pane of glass goes round the lamp: the model then has a cover and a holder of its own."""
+    d = (pane - np.array(s["at"])) @ np.stack([s["u"], s["v"], s["w"]], 1)
+    d = d[np.linalg.norm(d, axis=1) < s["size"][0] * 4]
+    return len(d) > 0 and int((d > 0).any(0).sum() + (d < 0).any(0).sum()) >= 5 and bool((np.ptp(d, axis=0) > np.array(s["size"]) * 1.05).sum() >= 2)
+
+
+def buried(s, walls):
+    """How far a flat lamp must come out to stand clear of the plate it is sunk in; bars and grilles before it don't count."""
+    u, v, w, at = (np.array(s[k]) for k in ("u", "v", "w", "at"))
+    r = s["size"][0] / 2
+    turn = [(0, 0)] + [(np.cos(a) * 0.7, np.sin(a) * 0.7) for a in np.arange(8) * np.pi / 4]
+    hits = []
+    for y, z in turn:
+        o = at + u * y * r + v * z * s["size"][1] / 2 + w * (s["size"][2] / 2 + 1e-4)
+        far = 0.0
+        for a, e, f in walls:  # corner and two edges of each triangle
+            n = np.cross(np.broadcast_to(w, f.shape), f)
+            det = (e * n).sum(1)
+            ok = np.abs(det) > 1e-12
+            inv = 1 / np.where(ok, det, 1)
+            t = o - a
+            b = (t * n).sum(1) * inv
+            q = np.cross(t, e)
+            c = (q @ w) * inv
+            d = (f * q).sum(1) * inv
+            ok &= (b >= 0) & (c >= 0) & (b + c <= 1) & (d > 0) & (d < r * 2)
+            if ok.any():
+                far = max(far, float(d[ok].max()))
+        hits.append(far)
+    return max(hits) + 0.004 if sum(h > 0 for h in hits) >= 6 else 0.0
+
+
 def decide(model, slot, node, s, rgb):
     """What becomes of the patch: (action, lamp kind or reason). Actions: fit, keep, tiny."""
     r = named(RULES["models"], model)
@@ -188,6 +243,8 @@ def decide(model, slot, node, s, rgb):
     if e1 > RULES["largest"][s["shape"]]:
         return "keep", "too large for a lamp"
     tone = tone_of(rgb)
+    if tone in ("green", "blue", "violet") and s["shape"] == "rect" and re.search(RULES["vehicles"], model):
+        return "keep", "dashboard"
     kind = (r or {}).get("kind") or RULES["shapes"][s["shape"]]
     if kind == "keep":
         return "keep", "no lamp shape"
@@ -195,6 +252,8 @@ def decide(model, slot, node, s, rgb):
         tone = "warm"  # a dull flame, not a warning light
     if (r or {}).get("tone"):
         tone = r["tone"]
+    if re.search(RULES["vehicles"], model) and s["shape"] in ("disc", "rect") and e1 >= RULES["signalUnder"]:
+        kind = {"red": "tail", "warm": "headlight", "white": "headlight"}.get(tone, kind)
     small = e1 < RULES["signalUnder"]
     if kind != "tail" and (s["shape"] == "disc" and (tone in RULES["signals"] or small) or s["shape"] == "rect" and small):
         kind = "signal"
@@ -205,7 +264,7 @@ def find(path, level=0.3, name=None):
     g = G.Glb(path)
     name = name or os.path.splitext(os.path.basename(path))[0]
     mats = g.json.get("materials", [])
-    cache, out, solid, done = {}, [], [], set()
+    cache, out, solid, plates, panes, done = {}, [], [], [], [], set()
     for ni, world in g.worlds():
         node = g.json["nodes"][ni]
         if "mesh" not in node:
@@ -224,7 +283,11 @@ def find(path, level=0.3, name=None):
                 continue
             p = g.read(prim["attributes"]["POSITION"]).astype(float) @ world[:3, :3].T + world[:3, 3]
             if glow is None:
-                solid.append(p)
+                if m.get("alphaMode") != "BLEND" and "KHR_materials_transmission" not in m.get("extensions", {}):
+                    solid.append(p)
+                    plates.append((p, g.read(prim["indices"]).reshape(-1, 3).astype(np.int64) if "indices" in prim else np.arange(len(p)).reshape(-1, 3)))
+                else:
+                    panes.append(p)  # a lamp does not hang on its own cover glass
                 continue
             idx, on, light = lit(g, prim, glow, cache, level)
             solid.append(p[np.unique(idx[~on])] if (~on).any() else p[:0])
@@ -241,17 +304,29 @@ def find(path, level=0.3, name=None):
                 out.append(dict(s, node=ni, prim=pi, slot=m.get("name"), part=node.get("name"), rgb=[round(float(x), 3) for x in rgb],
                                 tone=tone[0] if tone else tone_of(rgb), action=action, why=why, faces=which[mine].tolist()))
     solid = np.concatenate(solid) if solid else np.zeros((0, 3))
+    box = (solid.min(0), solid.max(0)) if len(solid) else None
     for s in out:
         if s["action"] != "fit":
             continue
         h = housing(s, solid)
         s["mount"] = None if h is None else h.tolist()
+        s["covered"] = any(under(s, p) for p in panes)
         if s["shape"] == "drum":
-            w = np.array(s["w"])
-            if (w[1] > 0) if abs(w[1]) > 0.7 else (h is not None and np.dot(h, w) > 0):
+            if s["w"][1] > 0 if abs(s["w"][1]) > 0.7 else faces_in(s, solid, box):
                 s["w"], s["u"] = [-x for x in s["w"]], [-x for x in s["u"]]
-        elif s["even"] <= 0.35 and s["shape"] in ("disc", "rect", "strip", "ring") and h is not None and np.dot(h, s["w"]) > 0:
+        elif s["even"] <= 0.35 and s["shape"] in ("disc", "rect", "strip", "ring") and faces_in(s, solid, box):
             s["u"], s["w"] = [-x for x in s["u"]], [-x for x in s["w"]]  # closed lamps look away from what they hang on
+        if s["shape"] in ("disc", "rect", "drum") and plates:
+            near = []
+            for p, idx in plates:
+                a, b = p[idx].min(1), p[idx].max(1)
+                hit = ((a < np.array(s["at"]) + s["size"][0] * 1.5) & (b > np.array(s["at"]) - s["size"][0] * 1.5)).all(1)
+                if hit.any():
+                    c = p[idx[hit]]
+                    near.append((c[:, 0], c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]))
+            out_by = buried(s, near)
+            s["at"] = (np.array(s["at"]) + np.array(s["w"]) * out_by).tolist()
+            s["out"] = round(out_by, 4)
     return out
 
 

@@ -147,17 +147,46 @@ if (kind > 2.5 && kind < 3.5) {
 	rough = 0.10 + 0.12 * edge;
 }
 
-// 4 a globe of milk glass and 8 a frosted bulb: y runs from the holder (-1) to the far end (1)
-if ((kind > 3.5 && kind < 4.5) || kind > 7.5) {
+// 4 a globe of milk glass: y runs from the holder (-1) to the far end (1)
+if (kind > 3.5 && kind < 4.5) {
 	float face = saturate(0.0 - eye.z);
 	float neck = smoothstep(-0.35, -0.95, y);
 	base = float3(0.80, 0.785, 0.74) * lerp(0.80, 1.0, face) * (1.0 - 0.45 * neck);
 	float dust = 0.06 + 0.22 * saturate(Up.z) * saturate(Up.z);
 	base = lerp(base, float3(0.36, 0.32, 0.26), dust);
 	float core = face * face * exp(0.0 - y * y * 1.3 - x * x * 0.8);  // the bulb shows through, also in flat panes
-	if (kind > 7.5) { core = core * core; }
-	emit = lerp(tint, float3(1.0, 0.95, 0.86), 0.35 * core) * (0.05 + 0.40 * core) * (1.0 - 0.6 * neck) * (1.0 - 0.4 * dust);
+	core = core * lerp(0.6, 1.0, core);
+	emit = lerp(tint, float3(1.0, 0.95, 0.86), 0.35 * core) * (0.035 + 0.30 * core) * (1.0 - 0.6 * neck) * (1.0 - 0.4 * dust);
 	rough = 0.16 + 0.3 * dust;
+}
+
+// 8 a clear bulb: the coiled wire on its glass stem, seen through a thin shell; y as on the globe
+if (kind > 7.5) {
+	float yy = clamp(y, -0.98, 0.98);
+	float3 axis = float3(0.0, sqrt(1.0 - yy * yy), yy);
+	float deepest = 0.0 - eye.z;
+	float3 c = float3(eye.x * deepest, eye.y * deepest, 1.0 + eye.z * deepest);  // where the look passes nearest to the middle
+	float3 across = normalize(cross(eye, axis) + float3(0.0001, 0.0, 0.0));
+	float ca = dot(c, axis);
+	float cs = dot(c, across);
+	float face = saturate(deepest);
+	float soft = 0.02 + Px * 1.5;
+	float coil = 0.055 * sin(cs * 46.0) * fine;
+	float wire = smoothstep(0.045 + soft, 0.02, abs(ca - 0.16 + cs * cs * 0.5 + coil)) * smoothstep(0.50, 0.44, abs(cs));
+	float arms = smoothstep(0.012 + soft, 0.004, abs(abs(cs) - lerp(0.08, 0.46, saturate(ca * 1.4 + 0.8)))) * step(-0.62, ca) * step(ca, 0.08);
+	float stem = smoothstep(0.13 + soft, 0.11, abs(cs)) * smoothstep(-0.18, -0.24, ca);
+	float neck = smoothstep(-0.55, -0.92, y);
+	float rim = 1.0 - face;
+	float glint = smoothstep(0.80, 0.97, dot(normalize(eye - 2.0 * eye.z * N), normalize(Up + float3(0.25, 0.0, 0.35))));
+	base = float3(0.20, 0.205, 0.20) + float3(0.42, 0.44, 0.44) * rim * rim + float3(0.12, 0.13, 0.13) * saturate(Up.z);
+	base = lerp(base, float3(0.46, 0.48, 0.47), stem * 0.6);
+	base = lerp(base, float3(0.05, 0.045, 0.04), max(arms, wire) * 0.85);
+	base = lerp(base, float3(0.34, 0.31, 0.26), 0.08 + 0.35 * neck) + float3(0.5, 0.5, 0.5) * glint;
+	float near2 = (ca - 0.16) * (ca - 0.16) * 5.0 + max(abs(cs) - 0.3, 0.0) * 5.0;
+	emit = tint * (0.030 + 0.20 * exp(0.0 - near2 * 1.6) + 0.05 * rim * rim) * (1.0 - 0.6 * neck);
+	emit = emit * (1.0 - 0.6 * max(arms, stem * 0.4));
+	emit = lerp(emit, lerp(tint, float3(1.0, 0.95, 0.86), 0.6) * 1.3, wire);
+	rough = 0.06;
 }
 
 // 5 a tube: y runs along it

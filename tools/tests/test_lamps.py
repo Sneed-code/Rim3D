@@ -122,6 +122,29 @@ class Lamps(unittest.TestCase):
             with self.subTest(how=how, model_name=model_name):
                 self.assertEqual(self.run_on(disc, model_name, **how)[3], 0)
 
+    def test_a_sunken_lamp_comes_out_of_its_plate(self):
+        _, out, found, n = self.run_on(cylinder((0, 0, -0.04), (0, 0, 1), 0.12, 0.05))
+        self.assertEqual(n, 1)
+        self.assertGreater(found[0]["out"], 0.01)
+        self.assertGreater(self.lens(out)[0][0][:, 2].min(), 0, "the glass stands before the wall")
+
+    def test_a_lamp_behind_a_bar_stays_put(self):
+        p, t = cylinder((0, 0, 0.01), (0, 0, 1), 0.12, 0.02)
+        s = find.shape_of(p, t)
+        s["w"] = [0, 0, 1]
+        bar, faces = box(0, 0, 0.06, 0.02, 1, 0.02)
+        c = bar[faces]
+        self.assertEqual(find.buried(s, [(c[:, 0], c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])]), 0)
+
+    def test_vehicles(self):
+        for z, colour, want in ((0.05, (1, 0.8, 0.5), "headlight"), (0.05, (1, 0.04, 0.0), "tail"), (0.05, (1, 0.2, 0.0), "cells")):
+            with self.subTest(want=want):
+                _, out, found, n = self.run_on(box(0, 0, z, 0.22, 0.14, 0.02), "Vehicle_Test", colour=colour)
+                self.assertEqual(n, 1, found)
+                self.assertEqual(self.kinds(self.lens(out)[0][2]), {fit.KINDS[want]})
+        self.assertEqual(self.run_on(box(0, 0, 0.05, 0.3, 0.09, 0.0002), "Vehicle_Test", colour=(0.05, 0.43, 0.1))[3], 0, "a dashboard")
+        self.assertEqual(find.tone_of((4.9, 0.99, 0.007)), "amber")
+
     def test_moving_models_keep_their_bones(self):
         _, out, _, _ = self.run_on(cylinder((0, 0, 0.01), (0, 0, 1), 0.12, 0.02), "Mech_Test", skin=True)
         g = self.lens(out)[2]
