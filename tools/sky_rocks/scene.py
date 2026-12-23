@@ -157,7 +157,13 @@ def rock_material(far=False):
     return n.mat
 
 
+LATER = []
+
+
 def link(me, matrix, name="p"):
+    if name in ("plant", "canopy", "lawn", "scan"):  # by the ten thousand: after every mesh is read, as Blender slows with each
+        LATER.append((me, matrix))
+        return None
     o = bpy.data.objects.new(name, me)
     o.matrix_world = matrix
     bpy.context.scene.collection.objects.link(o)
@@ -539,6 +545,11 @@ def main():
             v[5] = v[2]
     if arg("--person"):
         person([float(v) for v in arg("--person").split(",")])
+    world = s.collection.objects
+    for k, (me, matrix) in enumerate(LATER):
+        o = bpy.data.objects.new(f"i{k}", me)
+        o.matrix_world = matrix
+        world.link(o)
     print("SCENE scans", counts[0], "plants", counts[1], "roots", len(roots), "meshes", len(MESHES), flush=True)
     if arg("--save"):  # the dressed rocks as a file for another scene, their pictures inside; never for the public repo
         most = int(arg("--save-px", 1024))
