@@ -379,6 +379,8 @@ for t in D["things"]:
     if name == "TW_Wreck":
         cx = x + 1.0
     me = model(name)
+    if name == "Barricade":
+        continue  # the game's own model, not one of ours
     if me is not None:
         put(me, cx, cy, 0, 90 * t.get("rot", 0))
         if name == "TW_BurnBarrel":

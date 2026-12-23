@@ -10,3 +10,7 @@ is clear, never compiled in Unreal**. Design, pieces and commands: `docs/design/
 - Art: 133 pieces, not in Git. Before the PC test unpack `sodt7p/town-kit.tar.gz` (project files) into `Rim3D_Codex`; then the usual
   codex-models and codex-art steps make them.
 - PC smokes to run: buildings load sites. Look at one town of each kind by day and by night.
+- **Enemy towns**: everyone in one defends it (the outer line leaves a quarter of its posts, the far side, empty), peace ends the fight at once,
+  and fighters no longer take their own side's turrets for the colony's (`Fighters.cpp`, also true for old places' guards).
+- Tests in the cloud: all unit tests and simulations pass. `simrun_visit` takes minutes; it did before this branch too.
+- Pictures (preview renders, not the game): project files `sodt7p/preview/`.

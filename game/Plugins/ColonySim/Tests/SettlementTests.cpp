@@ -1,3 +1,4 @@
+#include "ColonySim/Towns.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Commands.h"
@@ -170,7 +171,20 @@ TEST_CASE("a peaceful clan's village has walls of its own and no wall round it")
     auto walled = settlementMap(colony, fray);
     auto tribe = settlementMap(colony, clan);
     CHECK(settlementCount(*walled, "Wall") > 0);
-    CHECK(settlementCount(*tribe, "Wall") == 0);  // mat, cane and mud (docs/design/faction-towns.md)
+    // Mat, cane and mud (docs/design/faction-towns.md): any plain wall is an old ruin's, outside the village.
+    SETTLEMENT_REQUIRE(tribe->towns() != nullptr);
+    SETTLEMENT_REQUIRE(!tribe->towns()->towns().empty());
+    const Town& village = tribe->towns()->towns().front();
+    int plain = 0;
+    for (const auto [e, thing, pos] : tribe->things().registry().view<const Thing, const Position>().each()) {
+        (void)e;
+        const CellPos c = cellOf(pos);
+        plain += tribe->defs().get(thing.def).defName() == "Wall" && c.x >= village.mapX && c.y >= village.mapY &&
+                         c.x < village.mapX + village.mapW && c.y < village.mapY + village.mapH
+                     ? 1
+                     : 0;
+    }
+    CHECK(plain == 0);
     CHECK(settlementCount(*tribe, "TW_WallMat") + settlementCount(*tribe, "TW_WallBamboo") + settlementCount(*tribe, "TW_WallMud") > 150);
     CHECK(settlementCount(*tribe, "TW_Palisade") == 0);
     const Visit* visit = settlementVisit(*tribe);
