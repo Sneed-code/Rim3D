@@ -197,6 +197,34 @@ TEST_CASE("Parkour: the player runs into a wall, climbs it, walks along the top 
     CHECK(sim->parkour().rolls() == 1);
 }
 
+TEST_CASE("Parkour: a slow frame's long step off the middle of a wall's top still drops, never sticks") {
+    for (const float dir : {1.0f, -1.0f}) {
+        auto sim = parkourSim();
+        parkourWall(*sim, 12, 4, 16);
+        const Entity pawn = parkourPlayer(*sim, CellPos{dir > 0.0f ? 8 : 16, 10, 0});
+        entt::registry& reg = sim->things().registry();
+        for (int i = 0; i < 90 && !reg.all_of<Traverse>(pawn); ++i) {
+            parkourRun(*sim, pawn, 1, dir);
+        }
+        PARKOUR_REQUIRE(parkourKind(*sim, pawn) == TraverseKind::Climb);
+        PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+        PARKOUR_REQUIRE(reg.all_of<Perch>(pawn));
+        CHECK(std::fabs(reg.get<Position>(pawn).x - 12.5f) < 0.2f);
+        // A little past the middle of the top, the player's own body already most of a metre on (a 100 ms frame at a run,
+        // and more): the sim is sent that place and steps its longest step for it, over the edge.
+        const float from = 12.5f + dir * 0.05f;
+        reg.get<Position>(pawn).x = from;
+        sim->submit(DirectMoveCommand{pawn, from + dir * 0.9f, reg.get<Position>(pawn).y});
+        sim->step();
+        PARKOUR_REQUIRE(parkourKind(*sim, pawn) == TraverseKind::Drop);
+        const Traverse& t = reg.get<Traverse>(pawn);
+        CHECK((t.x1 - 12.5f) * dir > 0.5f + kPawnRadius);  // down clear of the wall
+        PARKOUR_REQUIRE(parkourSettle(*sim, pawn));
+        CHECK(reg.get<Position>(pawn).level == 0);
+        CHECK_FALSE(reg.all_of<Perch>(pawn));
+    }
+}
+
 TEST_CASE("Parkour: two storeys is the most, and a climber out of stamina lets go and falls") {
     auto sim = parkourSim();
     // A two-storey wall: a wall, an upper floor over it, a wall on that floor.

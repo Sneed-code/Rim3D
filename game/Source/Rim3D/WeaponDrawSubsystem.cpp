@@ -109,6 +109,17 @@ namespace
 	constexpr double WeaponReadyFrontCm = 24.0;
 	// Aimed anchors follow the joints at this rate (1/s): about a quarter second, slower than the walk cycle bob.
 	constexpr float WeaponDrawSteadyRate = 4.0f;
+	// ...but never further than this from the joints themselves (cm): the walk's bob is within it, and a body thrown back
+	// by a hit takes its gun with it instead of reeling out from behind it (PC runs 2026-12-22: the shoulder 15 cm back,
+	// the arm through the stock, the hands 5 to 19 cm off their grips).
+	constexpr double WeaponDrawSteadyMost = 5.0;
+	// How far an aimed gun leads the body round to the crosshair (degrees), until the body, which turns after the view, has
+	// caught up. One hand reaches far round. A two-handed gun turned further to the left than this goes through the left
+	// arm (every long gun does, 3 to 8 cm deep at 30 degrees; PC runs 2026-12-22, the view whipping round after someone at
+	// arm's length), and further to the right takes the fore grip out of the left hand's reach.
+	constexpr double WeaponAimLeadOneHand = 60.0;
+	constexpr double WeaponAimLeadLeft = 12.0;
+	constexpr double WeaponAimLeadRight = 28.0;
 	/** A bow's lean with the aim: how quickly it follows (per second, exponential, so it never jerks) and how far (degrees). */
 	constexpr float WeaponBowPitchRate = 9.0f;
 	constexpr float WeaponBowPitchUpMost = 60.0f;
@@ -817,6 +828,13 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 	{
 		LastGeneration = Bridge->GetSimGeneration();
 		Weapons.Reset();
+		for (auto It = FinalMeshes.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent();
+			}
+		}
 		LastOrderStep = -1;
 		bShieldWanted = false;
 		ShieldPawn = colony::kNoEntity;
@@ -1362,6 +1380,22 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			Component->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
 		}
 		Component->SetWorldTransform(World);
+		// Set against the last pose's bones: on the hand, which moves in the pose still to come, a gun being raised ran one
+		// frame ahead of the arms. OnHandsFinal puts it where that pose holds it.
+		if (Slot == InHands && InHand >= 0.999f && Socket != NAME_None && !bOnBone)
+		{
+			Pawn.FinalGun = Component;
+			Pawn.FinalGunInGoal = WeaponInHand;
+			Pawn.bFinalGunPlaced = bPinned && bAnyPinned && Hold.grip == colony::HoldGrip::Gun && Pawn.HandFree <= 0.0f && Pawn.ClipRide <= 0.0f;
+			Pawn.bFinalGunRight = Hold.hand != colony::HoldHand::Left;
+			Pawn.FinalGunFrame = GFrameCounter;
+			if (!FinalMeshes.Contains(Mesh))
+			{
+				Mesh->RegisterOnBoneTransformsFinalizedDelegate(FOnBoneTransformsFinalizedMultiCast::FDelegate::CreateUObject(
+					this, &UWeaponDrawSubsystem::OnHandsFinal, TWeakObjectPtr<USkeletalMeshComponent>(Mesh)));
+			}
+			FinalMeshes.Add(Mesh, entt::to_integral(View.id));
+		}
 		// Holstered weapons hidden (sneed 2026-12-08): never on the character screen's people (a portrait: the guns are
 		// in their bags), and in play when Settings > Controls says so, yours and everyone else's apart.
 		// A stowed weapon dual wielded in the left hand is drawn there (UpdateOffHandWeapon), not on its holster.
@@ -1595,6 +1629,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const float Follow = Pawn.bSteadyValid && Pawn.AimBlend > 0.01f ? 1.0f - FMath::Exp(-WeaponDrawSteadyRate * FrameDelta) : 1.0f;
 		Pawn.SteadyHead = FMath::Lerp(Pawn.SteadyHead, HeadLocal, static_cast<double>(Follow));
 		Pawn.SteadyShoulder = FMath::Lerp(Pawn.SteadyShoulder, ShoulderLocal, static_cast<double>(Follow));
+		const double SteadyMost = WeaponDrawSteadyMost * Actor.GetBodyScale();
+		Pawn.SteadyHead = HeadLocal + (Pawn.SteadyHead - HeadLocal).GetClampedToMaxSize(SteadyMost);
+		Pawn.SteadyShoulder = ShoulderLocal + (Pawn.SteadyShoulder - ShoulderLocal).GetClampedToMaxSize(SteadyMost);
 		Pawn.bSteadyValid = true;
 		const double Steady = MeleePose::EaseInOut(FMath::Clamp(Pawn.AimBlend, 0.0f, 1.0f));
 		Head = FMath::Lerp(Head, ActorFrame.TransformPosition(Pawn.SteadyHead), Steady);
@@ -1606,8 +1643,8 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	}
 	const FQuat Facing = FRotationMatrix::MakeFromXZ(Actor.GetActorForwardVector(), Actor.GetActorUpVector()).ToQuat();
 	// Third person, aiming (sneed 2026-11-20: "the weapon doesn't move with my cursor to aim, and arms"): an aimed place on
-	// the head is turned to look straight at what the crosshair is on (yaw and pitch, at most 60 degrees round from
-	// the body, which turns after the view), so the gun's sight line and both arms follow the cursor.
+	// the head is turned to look straight at what the crosshair is on (yaw and pitch, at most WeaponAimLead* degrees round
+	// from the body, which turns after the view), so the gun's sight line and both arms follow the cursor.
 	FVector CrosshairPoint = FVector::ZeroVector;
 	bool bCrosshair = false;
 	if (bGun && Body && !Body->IsFirstPerson() && Pawn.AimBlend > 0.01f)
@@ -1623,10 +1660,11 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		const FVector Forward = Actor.GetActorForwardVector().GetSafeNormal2D();
 		const FVector Flat = Dir.GetSafeNormal2D();
 		const double Yaw = FMath::Atan2(FVector::CrossProduct(Forward, Flat).Z, FVector::DotProduct(Forward, Flat));
-		const double Most = FMath::DegreesToRadians(60.0);
-		if (FMath::Abs(Yaw) > Most)
+		const double MostLeft = FMath::DegreesToRadians(Hold.hands == 2 ? WeaponAimLeadLeft : WeaponAimLeadOneHand);
+		const double MostRight = FMath::DegreesToRadians(Hold.hands == 2 ? WeaponAimLeadRight : WeaponAimLeadOneHand);
+		if (Yaw < -MostLeft || Yaw > MostRight)
 		{
-			const FVector Turned = Forward.RotateAngleAxisRad(FMath::Sign(Yaw) * Most, FVector::UpVector);
+			const FVector Turned = Forward.RotateAngleAxisRad(Yaw < 0.0 ? -MostLeft : MostRight, FVector::UpVector);
 			Dir = (Turned * Dir.Size2D() + FVector(0.0, 0.0, Dir.Z)).GetSafeNormal();
 		}
 		Dir.Z = FMath::Clamp(Dir.Z, -0.94, 0.94);
@@ -2513,6 +2551,43 @@ UStaticMeshComponent* UWeaponDrawSubsystem::GetHandsComponent(colony::Entity Paw
 		}
 	}
 	return nullptr;
+}
+
+void UWeaponDrawSubsystem::OnHandsFinal(TWeakObjectPtr<USkeletalMeshComponent> Mesh)
+{
+	const uint32* Key = FinalMeshes.Find(Mesh);
+	FPawnWeapons* Found = Key && Mesh.IsValid() ? Weapons.Find(*Key) : nullptr;
+	UStaticMeshComponent* Gun = Found && Found->FinalGunFrame == GFrameCounter ? Found->FinalGun.Get() : nullptr;
+	if (!Gun || Gun->GetAttachParent() != Mesh.Get())
+	{
+		return;
+	}
+	// On the hand's bone as this pose has it, or at the place the arms were solved to hold it.
+	FTransform World = Gun->GetRelativeTransform() * Mesh->GetSocketTransform(Gun->GetAttachSocketName(), RTS_World);
+	const UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance());
+	FTransform Goal;
+	float Reach = 0.0f;
+	if (Found->bFinalGunPlaced && Anim && Anim->GetSolvedAlpha(Found->bFinalGunRight) >= 0.999f && Anim->GetSolvedGoal(Found->bFinalGunRight, Goal, Reach))
+	{
+		World = Found->FinalGunInGoal * Goal;
+		Gun->SetWorldTransform(World);
+	}
+	Found->FinalGunInMesh = World.GetRelativeTransform(Mesh->GetComponentTransform());
+	Found->FinalGunMesh = Mesh;
+	Found->FinalGunDrawn = Gun;
+}
+
+bool UWeaponDrawSubsystem::GetDrawnGun(colony::Entity Pawn, const UStaticMeshComponent*& OutGun, FTransform& OutWorld) const
+{
+	const FPawnWeapons* Found = Weapons.Find(entt::to_integral(Pawn));
+	// The last pose's: this frame's, or the one before when this frame's pose isn't made yet.
+	if (!Found || !Found->FinalGunDrawn.IsValid() || !Found->FinalGunMesh.IsValid() || Found->FinalGunFrame + 1 < GFrameCounter)
+	{
+		return false;
+	}
+	OutGun = Found->FinalGunDrawn.Get();
+	OutWorld = Found->FinalGunInMesh * Found->FinalGunMesh->GetComponentTransform();
+	return true;
 }
 
 UStaticMeshComponent* UWeaponDrawSubsystem::GetShieldComponent(colony::Entity Pawn) const

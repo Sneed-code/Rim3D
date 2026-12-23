@@ -238,7 +238,8 @@ float"; "I like the ability to aim in 3rd person but the weapon doesn't move wit
   0.6 s (`ForceHandSeconds`), whatever drew it away (a swing path, a pinned place the arm can't reach, a switch).
   The log says `WEAPON FLOAT` once per pawn with what was going on, so a cause shows up in play.
 - **3rd person aim.** While aiming a gun in third person the body turns to the camera's yaw, and the aimed place is
-  turned (twice, from the sight) so the sight line meets what the crosshair is on, up to 60 degrees round and nearly
+  turned (twice, from the sight) so the sight line meets what the crosshair is on, up to 60 degrees round (a two-handed
+  gun 12 left, 28 right, until the body has turned: "Arms clear of the gun") and nearly
   straight up or down; the arms follow because the hands are pinned on the weapon. Smoke `finishers` phase `aim3p`
   checks the rifle within 8 degrees of the crosshair and the body within 20 degrees of the camera.
 
@@ -303,6 +304,41 @@ arm. Nothing kept an arm out of a gun: the solver only knew the grips and the jo
   natural elbow would have done), `arm_in_gun` / `arm_gun_frames`, the worst per gun, and a fail over 2% of frames past
   2.5 cm. Step 16 adds close pictures at the ready from the right side and the front left (`hold_<Gun>_3p_ready_side`,
   `_ready_front`); the close-ups are taken without the HUD.
+
+- **The gun and the arms are drawn from the same pose (2026-12-22).** The weapon is placed in `WeaponDrawSubsystem::Tick`,
+  before the frame's pose is made, on last frame's hand: attached to `hand_r`, it then moved a second time with that hand,
+  so a gun being raised ran one frame ahead of the arms (10 to 50 cm at 14 fps). `OnHandsFinal` now puts a pinned gun at
+  the solved main hand's goal once the mesh's bones are final. `GetDrawnGun` gives the gun as that pose drew it and
+  `UMakeHumanAnimInstance::GetSolvedAlpha` how much of its goal an arm took in it; the smoke measures with these two, so
+  the check is the same at any frame rate and has no slow-frame allowance.
+- **Seventeen big guns moved clear of the arms (2026-12-22).** With the frame lag out of the way the rest of the failures were
+  real: the stock or receiver of the big guns sat where the forearm or upper arm has to be. Their `hold.places` were
+  searched offline with the game's own solver (`ArmPose.cpp`), the guns' real shapes and the body's shoulder width,
+  over view turns of 12 degrees each way, for the least move that keeps both arms under 2.5 cm deep, with and without
+  the body pushing the gun out. An aimed gun is never turned off the line of its shot by more than 1.6 degrees; it is moved or
+  rolled instead. Most moved 1 to 10 cm. The big changes: the minigun and the heavy charge blaster rest out in front of
+  the right hip, muzzle down (they no longer fit under the arm); aimed, the heavy charge blaster is held out beside the
+  arm and the needle gun with its butt against the ribs. Coming up to the aim (an eighth of a second) a gun may
+  still brush the forearm for a frame or two; that is what the smoke's 2% is for.
+- **Sixteen of them again, with the real off hand (2026-12-22, second pass).** For a gun with a real model the game takes the
+  off hand, rake and grip from `assets/guns.json` (`offHand`, `rake`, `grip`), not from the def's `hold.off`: the first
+  search used the def's, so on the PC the left forearm ran through the tech shotgun, charge lance, Toxbomb launcher and
+  incinerator. The search now plays the smoke's own tour frame by frame (raise, burst with its recoil, lower) with the
+  guns.json numbers; it gave the PC's numbers for the old holds (1331 bad hand-frames against 1170) and moved both the
+  places and `offHand`. **When you move a hold, move `offHand` in guns.json, never `hold.off`.**
+- **A two-handed gun leads the body only so far, and the last nine got room to spare (2026-12-22, third pass).** The PC still
+  had 319 bad hand-frames, for three reasons. (1) The aimed gun swung up to 60 degrees round to the crosshair while the
+  body was still turning after the view: more than about 15 degrees to the left puts any long gun through the left arm,
+  more than about 30 to the right takes the fore grip out of the left hand's reach. A two-handed gun now leads by at
+  most 12 degrees left and 28 right (`WeaponAimLeadLeft`, `WeaponAimLeadRight`; one hand still 60). (2) The steadied
+  anchors stayed behind when a hit threw the body back; they are never more than 5 cm from the joints now
+  (`WeaponDrawSteadyMost`). (3) Holds that only just passed: a centimetre of difference in the shoulder made the elbow
+  choose the worse side (Hellcat rifle, charge rifle). The search now also moves the shoulder 1.2 cm each way and turns
+  the view to the lead limits. The hand sat at the very top of the pistol grip on those guns; `grip` in guns.json takes it
+  1 to 4 cm down along the rake, which clears the forearm of the receiver. **After changing a hold, check it with the
+  shoulder moved too, not only at its exact place.**
+- **Magnet gauntlets: arms nearly straight.** Their cuffs reach 36 cm back from the palm, past the elbow, so a bent elbow
+  goes through the cuff. Both places keep the arms straight along the gauntlets.
 
 ## Rocket launchers at rest (sneed, 2026-12-01)
 
