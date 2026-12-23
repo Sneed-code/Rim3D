@@ -57,7 +57,7 @@ else:
     norm=lambda W_:W_/np.maximum(W_.sum(1,keepdims=True),1e-6); bw=norm(DD['body_w'].astype(float)); bg=list(DD['body_g'])
 s.cycles.samples=int(SP); w_=int(WI); s.render.resolution_x,s.render.resolution_y=w_,w_*5//8//2*2; s.cycles.max_bounces=2; s.cycles.diffuse_bounces=1; s.cycles.glossy_bounces=1; s.cycles.denoising_quality='BALANCED'; s.cycles.adaptive_threshold=.03; s.render.use_persistent_data=True; s.cycles.denoising_prefilter='FAST'
 s.render.image_settings.file_format='JPEG'; s.render.image_settings.quality=94
-ec=(eyeco.min(0)+eyeco.max(0))/2; EC=Vector(ec); d=dict(man=.50,woman=.46,fox=.70)[who]; yw=math.radians(dict(man=4,woman=10,fox=26)[who]); q=Vector((math.sin(yw),-math.cos(yw),.02)); at=EC+Vector((dict(man=0,woman=0,fox=.02)[who],.03,dict(man=-.004,woman=.004,fox=-.010)[who])); cam.location=at+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler(); cam.data.dof.use_dof=True; cam.data.dof.focus_distance=d-.04; cam.data.dof.aperture_fstop=5.6
+ec=(eyeco.min(0)+eyeco.max(0))/2; EC=Vector(ec); d=dict(man=.50,woman=.46,fox=.46)[who]; yw=math.radians(dict(man=4,woman=10,fox=26)[who]); q=Vector((math.sin(yw),-math.cos(yw),.02)); at=EC+Vector((dict(man=0,woman=0,fox=.02)[who],.03,dict(man=-.004,woman=.004,fox=-.029)[who])); cam.location=at+q*d; cam.rotation_euler=q.to_track_quat('Z','Y').to_euler(); cam.data.dof.use_dof=True; cam.data.dof.focus_distance=d-.04; cam.data.dof.aperture_fstop=5.6
 def glint(at,en,size):
     l=bpy.data.lights.new('g','AREA'); l.shape='DISK'; l.energy=en; l.size=size; o=bpy.data.objects.new('g',l); o.location=at; o.rotation_euler=(Vector(at)-EC).to_track_quat('Z','Y').to_euler(); s.collection.objects.link(o)
 glint(EC+q*.75+Vector((-.30,0,.34)),1.3 if not KIN else .9,.10)
