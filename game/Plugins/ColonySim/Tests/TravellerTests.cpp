@@ -220,6 +220,7 @@ TEST_CASE("travellers: one comes on the first day, one of three, and nothing els
     for (uint64_t seed = 20; seed < 28; ++seed) {
         CAPTURE(seed);
         auto sim = travellerSim(seed);
+        sim->submit(SetNarratorCommand{"Orrin", ""});
         while (sim->time().seconds < 16 * kSecondsPerHour) {
             sim->step();
         }

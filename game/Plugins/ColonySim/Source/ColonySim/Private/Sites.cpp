@@ -85,10 +85,9 @@ void sitesReplace(std::string& text, const std::string& what, const std::string&
 }
 
 // A machine that has been through a crash: hit all over until each part of it is down to about `share` of its strength.
-void sitesWear(HealthSystem& health, Entity pawn, float share, Rng& rng) {
-    const DefId bullet = health.damageTypeId("Bullet");
+void sitesWear(HealthSystem& health, Entity pawn, DefId hurt, float share, Rng& rng) {
     const int zones = static_cast<int>(health.zoneNames(pawn).size());
-    if (!bullet.valid() || zones == 0) {
+    if (!hurt.valid() || zones == 0) {
         return;
     }
     std::vector<int> partOf(static_cast<size_t>(zones), -1);  // a part on the outside of each zone
@@ -102,7 +101,7 @@ void sitesWear(HealthSystem& health, Entity pawn, float share, Rng& rng) {
         const int part = partOf[static_cast<size_t>(zone)];
         const float target = std::clamp(share + 0.2f * (rng.unit() - 0.5f), 0.25f, 1.0f);
         for (int hit = 0; part >= 0 && hit < 40 && health.zoneHealth(pawn, zone) > target && !health.incapacitated(pawn); ++hit) {
-            health.applyHit(pawn, bullet, std::max(1.0f, health.partZoneHp(pawn, part) * 0.06f), part);
+            health.addInjury(pawn, part, hurt, std::max(1.0f, health.partZoneHp(pawn, part) * 0.1f));  // not a hit: its armour would stop that
         }
     }
 }
@@ -1063,7 +1062,7 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
         if (const Def* side = defs.find("Factions", site.guards); side != nullptr && side->count("siteGuards.health") > 1) {
             const float low = static_cast<float>(side->numberAt("siteGuards.health", 0));
             const float high = static_cast<float>(side->numberAt("siteGuards.health", 1));
-            sitesWear(*sim_.health_, pawn, low + (high - low) * rng.unit(), rng);
+            sitesWear(*sim_.health_, pawn, defs.idOf("Hediffs", "ArtificialDamage"), low + (high - low) * rng.unit(), rng);
         }
     }
     // At its post and at ease until it sees or hears something (stealth.md), like a settlement's guard.

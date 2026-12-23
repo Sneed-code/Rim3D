@@ -1,4 +1,5 @@
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Narrator.h"
@@ -215,8 +216,8 @@ TEST_CASE("Narrator: nothing comes while something is under way; it builds up, c
     CHECK(run.narrator.buildUp() < 0.35f);
     run.run(30.0);
     CHECK(run.narrator.buildUp() < 0.1f);  // caught up
-    // The sixty-odd days without those twenty: no flood came of them.
-    CHECK(narratorTestSide(run, true).size() <= 24);
+    // Sixty-four days without those twenty held ones, at one every two days: no flood came of them.
+    CHECK(narratorTestSide(run, true).size() <= 35);
 }
 
 TEST_CASE("Narrator: the player's settings change how often events come, and which") {
@@ -310,6 +311,8 @@ TEST_CASE("Narrator: diseases weigh what the biome says, and only the kinds it h
     const auto count = [&](const char* biome, bool& malaria, bool& sleeping) {
         // An empty field: the wealth is counted at every check, and thousands of days are needed.
         NarratorTestRun run(kinds, std::make_unique<Sim>(SimSettings{7, 32, 0, 0, true}, narratorTestDefs()));
+        const Entity one = run.sim->things().spawn("Human", CellPos{16, 16, 0});  // nobody raids an empty field
+        run.sim->things().registry().emplace_or_replace<Colonist>(one);
         run.narrator.setBiome(biome);
         std::string error;
         CHECK(run.narrator.setNarrator("Orrin", "", error));

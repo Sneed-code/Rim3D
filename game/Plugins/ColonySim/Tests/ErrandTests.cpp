@@ -680,7 +680,7 @@ TEST_CASE("errands: a quest's own raid waits for what is under way, and comes wh
     Sim sim(errandTestSettings(), errandTestDefs());
     uint32_t id = 0;
     std::string error;
-    ERRAND_REQUIRE(sim.quests().offerNow("Refugees", id, error));
+    ERRAND_REQUIRE(sim.quests().offerNow("RefugeesChased", id, error));
     ERRAND_REQUIRE(sim.quests().accept(id, error));
     Quest* quest = nullptr;
     for (Quest& q : sim.quests().state().quests) {

@@ -4859,7 +4859,7 @@ void Sim::stepQuestPlaces() {
     }
 }
 
-bool Sim::homeBusy(std::string* why) const {
+bool Sim::underWay(std::string* why) const {
     const auto because = [&](std::string text) {
         if (why != nullptr) {
             *why = std::move(text);
@@ -4868,9 +4868,6 @@ bool Sim::homeBusy(std::string* why) const {
     };
     if (homeAttacked()) {
         return because("enemies are at the colony");
-    }
-    if (narrator_->eventFresh()) {
-        return because("something has only just happened");
     }
     if (mainAway()) {
         return because("the main character is away");
@@ -4883,8 +4880,18 @@ bool Sim::homeBusy(std::string* why) const {
     return false;
 }
 
+bool Sim::homeBusy(std::string* why) const {
+    if (underWay(why)) {
+        return true;
+    }
+    if (narrator_->eventFresh() && why != nullptr) {
+        *why = "something has only just happened";
+    }
+    return narrator_->eventFresh();
+}
+
 bool Sim::eventsHeld(std::string* why) const {
-    if (homeBusy(why)) {
+    if (underWay(why)) {
         return true;
     }
     const auto& quests = quests_->state().quests;

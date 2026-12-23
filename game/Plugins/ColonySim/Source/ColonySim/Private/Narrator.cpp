@@ -477,7 +477,7 @@ void NarratorSystem::checkIncidents() {
         return;  // only the traveller, so far
     }
     const auto passed = static_cast<double>(rules_.checkSeconds);
-    if (eventFresh() || (hold_ && hold_())) {
+    if (hold_ && hold_()) {
         state_.held = std::min(static_cast<double>(rules_.buildUpDays) * static_cast<double>(kSecondsPerDay), state_.held + passed);
         state_.waiting = true;
         return;
@@ -492,6 +492,9 @@ void NarratorSystem::checkIncidents() {
     state_.held = std::max(0.0, state_.held - passed * faster);
     state_.hostileLeft = std::max(0.0, state_.hostileLeft - passed * hostileTick);
     state_.friendlyLeft = std::max(0.0, state_.friendlyLeft - passed * friendlyTick);
+    if (eventFresh()) {
+        return;  // the last one is hardly over: what is due waits for the next check
+    }
     const auto retry = static_cast<double>(rules_.retryHours) * static_cast<double>(kSecondsPerHour);
     const auto fresh = [&](float hours) { state_.quietUntil = now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour)); };
     if (hostileTick > 0.0 && now() >= state_.restUntil) {
