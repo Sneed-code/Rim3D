@@ -51,6 +51,20 @@ The seventh section makes it a ship, but the reactor is cold. "Start the reactor
 - It can't be lost: at nothing left it limps down, and won't take off under a quarter of its hull until it is mended.
   It mends slowly by itself to that quarter, or a tenth a bill at the dock.
 
+## Shot at
+
+The cruiser's rules for breakable parts (`ShipGuns.h`, `docs/design/imperial-ship.md`), with this ship's own parts: seven guns, two engine
+nacelles and two sensor masts, 11 in all (`loose` in `data/defs/Ships/Starship.json`).
+
+- Raiders shoot at it when they have nobody nearer: at the nearest part they can hit, else at the hull (`Sim::starshipInReach`). A bullet hurts the
+  hull and the part it meets, a blast every part it reaches.
+- **A gun** gone doesn't fire. **Both masts** gone: the guns see half as far (`blindRange`). **An engine** gone takes the gun on it along; the ship
+  comes down by itself and doesn't take off again until the engine is back.
+- Mending: every "mend the hull" bill at the crane also puts the worst part right. Away from the dock its crew gets one lost engine back on in 12 hours,
+  a quarter as good (`refitHours`, `refitHealth`), so nobody is stranded for good.
+- Drawn: the part falls off, lies there until it is mended, and torn metal (`SS_Torn`) shows where it was. The Ship window lists what is hurt or gone.
+- Developer action `BreakPart` (its number in `tile`) takes a part off.
+
 ## Orbit and another star
 
 "To orbit" costs 900 fuel and takes the pilot, whoever is inside, and, if it still stands on the ground, whoever stands near, up to 20. From orbit it can land on any tile
@@ -78,11 +92,20 @@ medbay), steps up to the bridge with the ship's mind in its cage.
   `data/ships/starship_deck.json` from the rooms: walls, furniture as measured, doors, lamps, and new `heights` (how high the deck lies along the ship).
 - "Go aboard" in the Ship window: a colonist beside the standing ship goes up the ramp; "Down the ramp" puts them at its foot, wherever the
   ship then is. In the air and in orbit nobody gets out. Whoever is inside at the jump goes with it.
-- `UImperialDeckSubsystem` draws it. The caskets, berths, galley and medbay are scenery so far: nobody sleeps, eats or is treated there.
-- The windows don't show where the ship really is.
+- **Its furniture works like the same furniture in a base.** `rooms.py` marks each piece one can use (`use(...)`), `deck_plan.py` writes them as `furniture`
+  into the plan, and `Sim::furnishShipDeck` puts them there as things of the colony's (`data/defs/Things/StarshipDeck.json`, numbers of the RimWorld piece they
+  stand for): six two-storey berths, two medical beds with a monitor, 20 cryosleep caskets, stove (all bills of an electric stove), nutrient paste machine with
+  larder, table, stools, crew seats, research desks. They need no wiring: the reactor feeds them. Nothing of it is in the build menu.
+- Raw food anywhere in the ship is carried to the larder by itself. Research at the desks is the colony's own.
+- **Stores:** "Load what lies at the ramp" takes whatever lies within 6 m of the ramp's foot into the hold, "Unload the hold" puts it back down.
+  Only while the ship stands on the ground.
+- **The windows show where the ship is** (`UImperialDeckSubsystem::ShowOutside`). On the ground: one picture all the way round, taken from the bridge just before the
+  view goes inside (six sides of 1024, once), brighter and darker with the hour. In the air: the game's own sky over a sea of cloud that slides past.
+  In orbit: the title screen's planet and galaxy (`ATitleStage::BuildOutside`). A game loaded while inside has no picture yet and shows sky and sea until one goes out and in again.
+- `UImperialDeckSubsystem` draws the rooms; the furniture is part of their models (`visual.drawnBy: "starship"`).
 
 ## Not done
 
 - Nothing of the Unreal side has been compiled or seen in the game.
-- Raiders don't shoot at it yet, its guns can't be shot off, and its landing legs aren't solid.
+- Its landing legs aren't solid. Nobody blows holes in the hull or fights inside it.
 - How the story reaches it (who comes, what is said) is the story's.

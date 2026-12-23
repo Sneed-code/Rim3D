@@ -201,6 +201,7 @@ void Sim::furnishShipDeck() {
         }
     }
     if (!larder.empty()) {  // raw food goes to the paste machine's larder by itself
+        std::sort(larder.begin(), larder.end(), [](CellPos a, CellPos b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });  // a zone's own order
         const ZoneId zone = zones_->createStockpile(larder, StoragePriority::Important);
         for (const DefId id : defs_->idsOfKind("Things")) {
             const Def& def = defs_->get(id);

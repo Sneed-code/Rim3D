@@ -5,7 +5,7 @@ Need: `pip install bpy==5.3.1 pillow numpy`. Models, sheets and pictures are reb
 | Script | What it does |
 |---|---|
 | `hull.py` | every outside piece and gun, and `layout()` that places them, each with the build section it belongs to |
-| `parts.py` | the small things on hull and walls: hatches, vents, handholds, sockets, straps, welded patches; `scatter` strews them |
+| `parts.py` | the small things on hull and walls: hatches, vents, handholds, sockets, straps, welded patches; `scatter` strews them; `headlamp` and `tube_lamp`, real lamps with bowl, bulb and glass |
 | `marks.py <out>` | the sheet of marks (soot, oil, heat, mud, stencils), the paint grain for close up, the window sheet, rubber |
 | `sheets.py <scans> <out> [names]` | tiling sheets, 4K with `SHEET_N=4096` for Hull, Primer, Pale, Raw, Steel, Dark, else 2K, from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal006, 009, 011, 012, DiamondPlate008C, Rust006, Rock035, Scratches003, 005, Leaking003, 008, Concrete046 |
 | `scene.py <sheets> <out.png> --view quarter` | quick pictures on plain ground (20 s); `--clay` for shapes only, `--only SS_Bridge` for one piece |

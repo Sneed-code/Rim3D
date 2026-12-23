@@ -9,6 +9,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Facilities.h"
+#include "ColonySim/GearChoice.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -23,6 +24,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/StarPorts.h"
 #include "ColonySim/Starship.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
@@ -687,16 +689,14 @@ TEST_CASE("Starship: life aboard is like life in a base: bunks, paste, stove, me
     }
     CHECK(deck.facilities().inStasis(crew[1]));
 
-    // Hurt badly: into a medical bed, watched by the monitor, and tended there.
-    Rng dice(99);
-    for (const char* kind : {"Cut", "Blunt", "Blunt"}) {
-        deck.health().applyDamage(crew[0], deck.health().damageTypeId(kind), 14.0f, 0, dice);  // the torso
-    }
+    // Ill (wounds they patch themselves these days): into a medical bed, watched by the monitor, and tended there.
+    reg.get_or_emplace<GearChoice>(crew[0]).selfTend = false;
+    HULL_REQUIRE(deck.health().contract(crew[0], deck.health().diseaseId("Flu")));
     bool inBed = false;
     bool tended = false;
     for (int i = 0; i < 6000 && !(inBed && tended); ++i) {
         yard.sim->step();
-        inBed = inBed || lying("SS_MedBed") > 0;
+        inBed = inBed || reg.get<Health>(crew[0]).rest == RestKind::HospitalBed;
         for (const Event& e : deck.events()) {
             tended = tended || (e.type == EventType::PawnTended && e.target == crew[0]);
         }
@@ -706,7 +706,7 @@ TEST_CASE("Starship: life aboard is like life in a base: bunks, paste, stove, me
 }
 
 TEST_CASE("Starship: stores go up the ramp into the hold and down again") {
-    HullYard yard(9, true);
+    HullYard yard(4, true);
     yard.build();
     yard.state().stage = StarshipStage::Ready;
     yard.sim->step();
