@@ -668,7 +668,7 @@ def WireMastHead():
     """The top of a service mast: origin where the wire is tied, the pipe runs down from z -0.42."""
     p = new("WireMastHead")
     x = .085
-    p.cyl((x, 0, -.42), (x, 0, .085), .030, "BS_Tube", 18)
+    p.cyl((x, 0, -.42), (x, 0, .085), .030, ZINC, 18)
     k = .0305 / .0765
     p.lathe([(.034, -.035), (.040, -.020), (.041, .030), (.030, .066), (.010, .078)], ZINC, 20, T(x, 0, .095))       # the hooded cap its leads come out of
     with p.at(T(x + .034, 0, .088) @ R(0, 55, 0)):
@@ -698,7 +698,7 @@ def WireMastPipe():
     p = new("WireMastPipe")
     x = .085
     n = 6
-    p.rings([[(x + .030 * math.cos(2 * math.pi * k / 18), .030 * math.sin(2 * math.pi * k / 18), -1 + i / n) for k in range(18)] for i in range(n + 1)], "BS_Tube", grain=(0, 0, 1))
+    p.rings([[(x + .030 * math.cos(2 * math.pi * k / 18), .030 * math.sin(2 * math.pi * k / 18), -1 + i / n) for k in range(18)] for i in range(n + 1)], ZINC, grain=(0, 0, 1))
     return p
 
 

@@ -133,12 +133,15 @@ struct WireRules {
     static WireRules read(const DefDatabase& defs);
 };
 
+struct WireHolder;  // what stands in a cell to fasten a wire to (Wires.cpp)
+
 // A pole kind (a Things def's `wires`).
 struct WirePoleSpec {
     float span = 14.0f;
     float pull = 45.0f;
     float bodyFoot = 0.4f;
     float bodyTop = 0.35f;
+    float core = 0.12f;                 // how far from its middle a wire has to pass the pole itself, at the insulators
     std::vector<WirePoint> insulators;  // from the middle of the footprint, facing North
 };
 
@@ -230,7 +233,8 @@ public:
     // ---- Planning ---------------------------------------------------------------------------------
     // The wire from `a` to `b` as it would hang, and why it can't be. For walls it tries the bracket first, then the mast.
     WirePlan plan(CellPos a, CellPos b) const;
-    // The same to a pole that is not there yet: `poleDef` planned with its footprint's first cell at `origin`, facing North.
+    // The same to a pole that is not there yet: `poleDef` planned with its footprint's first cell at `origin`. A pole
+    // that is only planned and has no wire yet is turned so its arms stand square to its first wire.
     WirePlan planToNew(CellPos a, DefId poleDef, CellPos origin) const;
     // Plans it; 0 with `error` when it can't be.
     uint32_t place(CellPos a, CellPos b, std::string& error);
@@ -311,7 +315,9 @@ private:
     WireSpan spanOf(const WireEnd& a, const WireEnd& b) const;
     std::string whyBlocked(const WireEnd& a, const WireEnd& b, const WireSpan& s, float& clearance, std::string* warning) const;
     std::string solidAt(float x, float y, float z, const WireEnd& a, const WireEnd& b) const;
-    uint8_t freeSlot(const CellRect& rect, const WirePoleSpec& spec, WirePoint towards) const;
+    uint8_t freeSlot(const WireHolder& h, const WirePoleSpec& spec, WirePoint towards) const;
+    Rot4 facing(const WireHolder& h, WirePoint towards) const;
+    WireEnd endOf(const WireHolder& h, const WireAnchor& anchor, WirePoint towards) const;
     int wiresAt(const CellRect& rect) const;
     void refresh();
     void cache(size_t i);

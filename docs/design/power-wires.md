@@ -16,6 +16,8 @@ Deconstruct and Cancel take a wire down under the cursor. Pawns fetch the copper
 
 - **Ends**: an insulator of a pole; a machine that uses or makes power (its mast is at least 3.3 m up); a wall at any floor
   (a bracket 0.24 m off its face, or a 1.8 m mast on its top). A wire joins the nets of both ends.
+- **Which insulator**: never one from which the wire would run through its own pole; then a free one, or one whose wire leaves the
+  other way (a line running through shares it). A pole that is only planned turns its arms square to its first wire.
 - **Longest span** is that of the weaker end:
 
 | | longest span | wires | holds them at | pull (m) | cost |

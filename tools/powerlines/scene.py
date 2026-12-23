@@ -325,13 +325,13 @@ def main():
     put("WireBracket", at.x, at.y, turn, at.z)
     span(at, tie(*poles[0], lines[0], 0), 45)
     head = m @ Vector((-1.2, .35, 3.09 + 1.8))
-    way = (tie(*poles[0], lines[0], 1) - head)
+    way = (tie(*poles[0], lines[0], 0) - head)      # the near insulator, as the game picks it: the far one's wire would cut the pole
     yaw = math.atan2(way.y, way.x) + math.pi
     foot = height(sx, sy) + 3.115
     put("WireMastHead", head.x, head.y, yaw, head.z)
     put("WireMastPipe", head.x, head.y, yaw, head.z - .42, (1, 1, head.z - .42 - foot))
     put("WireMastFoot", head.x, head.y, yaw, foot)
-    span(head, tie(*poles[0], lines[0], 1), 45)
+    span(head, tie(*poles[0], lines[0], 0), 45)
     # Another post whose wire was torn.
     tx, ty = -15.6, -7.4
     put("PowerPost", tx, ty, math.radians(100))

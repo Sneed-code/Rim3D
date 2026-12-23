@@ -155,11 +155,11 @@ TEST_CASE("Wires: a machine needs no pole, a wall takes a bracket, and both are 
 
 TEST_CASE("Wires: sag grows with the square of the length, and the wire is longer than the gap") {
     WireFixture f(128);
-    f.put("UtilityPole", 10, 20);
+    f.put("UtilityPole", 20, 10);
     f.put("UtilityPole", 20, 20);
-    f.put("UtilityPole", 40, 20);
-    const WirePlan a = f.sim.wires().plan(CellPos{10, 20, 0}, CellPos{20, 20, 0});
-    const WirePlan b = f.sim.wires().plan(CellPos{20, 20, 0}, CellPos{40, 20, 0});
+    f.put("UtilityPole", 20, 40);
+    const WirePlan a = f.sim.wires().plan(CellPos{20, 10, 0}, CellPos{20, 20, 0});
+    const WirePlan b = f.sim.wires().plan(CellPos{20, 20, 0}, CellPos{20, 40, 0});
     CHECK(a.whyNot == "");
     CHECK(b.whyNot == "");
     CHECK(b.span.sag == doctest::Approx(a.span.sag * 4.0f).epsilon(0.02));
@@ -167,11 +167,11 @@ TEST_CASE("Wires: sag grows with the square of the length, and the wire is longe
     CHECK(b.span.at(0.5f).z == doctest::Approx(b.span.a.z - b.span.sag).epsilon(0.01));
     CHECK(b.copper == static_cast<int>(std::ceil(b.span.length * 0.25f)));
     // Too far for one pole pair, and why.
-    f.put("UtilityPole", 80, 20);
-    CHECK(f.sim.wires().plan(CellPos{40, 20, 0}, CellPos{80, 20, 0}).whyNot.find("too far") == 0);
+    f.put("UtilityPole", 20, 80);
+    CHECK(f.sim.wires().plan(CellPos{20, 40, 0}, CellPos{20, 80, 0}).whyNot.find("too far") == 0);
     // The longest is the shorter of the two ends'.
-    f.put("PowerPost", 90, 20);
-    CHECK(f.sim.wires().plan(CellPos{80, 20, 0}, CellPos{90, 20, 0}).maxSpan == doctest::Approx(14.0f));
+    f.put("PowerPost", 20, 90);
+    CHECK(f.sim.wires().plan(CellPos{20, 80, 0}, CellPos{20, 90, 0}).maxSpan == doctest::Approx(14.0f));
 }
 
 TEST_CASE("Wires: every kind of pole reaches its longest span over flat ground") {
@@ -215,18 +215,18 @@ TEST_CASE("Wires: a wire is refused through a house and goes over it from a wall
 TEST_CASE("Wires: poles hold only so many, and a line running through shares its insulator") {
     WireFixture f;
     f.put("PowerPost", 20, 20);
-    f.put("PowerPost", 30, 20);
-    f.put("PowerPost", 10, 20);
-    const uint32_t in = f.strung(10, 20, 20, 20);
-    const uint32_t out = f.strung(20, 20, 30, 20);
+    f.put("PowerPost", 20, 30);
+    f.put("PowerPost", 20, 10);
+    const uint32_t in = f.strung(20, 10, 20, 20);
+    const uint32_t out = f.strung(20, 20, 20, 30);
     WIRE_REQUIRE(in != 0);
     WIRE_REQUIRE(out != 0);
     CHECK(f.sim.wires().find(in)->b.slot == f.sim.wires().find(out)->a.slot);
-    CHECK(f.wire(20, 20, 30, 20) == 0);  // twice the same
-    f.put("PowerPost", 20, 30);
-    f.put("PowerPost", 20, 12);
-    CHECK(f.wire(20, 20, 20, 30) != 0);
-    CHECK(f.wire(20, 20, 20, 12) != 0);
+    CHECK(f.wire(20, 20, 20, 30) == 0);  // twice the same
+    f.put("PowerPost", 30, 20);
+    f.put("PowerPost", 12, 20);
+    CHECK(f.wire(20, 20, 30, 20) != 0);
+    CHECK(f.wire(20, 20, 12, 20) != 0);
     f.put("PowerPost", 28, 28);
     CHECK(f.wire(20, 20, 28, 28) == 0);
     CHECK(f.error.find("as many") != std::string::npos);
@@ -566,4 +566,39 @@ TEST_CASE("Wires: the smoke test's line, from a generator over every kind of pol
     f.run(3);
     CHECK(f.sim.wires().all().size() == 5);
     CHECK(f.sim.wires().live(f.sim.wires().all().back(), 1));
+}
+
+TEST_CASE("Wires: a planned pole turns square to its line, and no wire runs through the pole that holds it") {
+    WireFixture f(96);
+    f.sim.submit(UnlockResearchCommand{"Electricity"});
+    f.sim.submit(PlaceBlueprintCommand{"UtilityPole", "", CellPos{20, 20, 0}, Rot4::North});
+    f.sim.submit(PlaceBlueprintCommand{"UtilityPole", "", CellPos{40, 22, 0}, Rot4::North});
+    f.sim.submit(WireCommand{WireAction::Place, CellPos{20, 20, 0}, CellPos{40, 22, 0}, 0});
+    f.run(2);
+    WIRE_REQUIRE(f.sim.wires().all().size() == 1);
+    for (const CellPos c : {CellPos{20, 20, 0}, CellPos{40, 22, 0}}) {
+        const Entity site = f.sim.construction().buildingSiteAt(c);
+        WIRE_REQUIRE(site != kNoEntity);
+        CHECK(f.sim.things().registry().get<ConstructionSite>(site).rotation == Rot4::East);
+    }
+    // A finished pole stays as it is, whichever way its wires leave: eight ways round each kind.
+    for (const char* kind : {"PowerPost", "UtilityPole", "PowerPylon"}) {
+        const WirePoleSpec* spec = f.sim.wires().pole(f.sim.defs().idOf("Things", kind));
+        WIRE_REQUIRE(spec != nullptr);
+        for (int k = 0; k < 8; ++k) {
+            WireFixture g(96);
+            g.put(kind, 48, 48);
+            const int dx = static_cast<int>(std::lround(12.0 * std::cos(k * 0.7853982)));
+            const int dy = static_cast<int>(std::lround(12.0 * std::sin(k * 0.7853982)));
+            g.put(kind, 48 + dx, 48 + dy);
+            const WirePlan p = g.sim.wires().plan(CellPos{48, 48, 0}, CellPos{48 + dx, 48 + dy, 0});
+            CHECK_MESSAGE(p.whyNot.empty(), p.whyNot);
+            const float half = std::string(kind) == "PowerPylon" ? 1.0f : 0.5f;
+            for (int i = 0; i <= 200; ++i) {
+                const WirePoint q = p.span.at(static_cast<float>(i) / 200.0f);
+                CHECK(std::hypot(q.x - 48.0f - half, q.y - 48.0f - half) > spec->core * 0.8f);
+                CHECK(std::hypot(q.x - 48.0f - half - static_cast<float>(dx), q.y - 48.0f - half - static_cast<float>(dy)) > spec->core * 0.8f);
+            }
+        }
+    }
 }

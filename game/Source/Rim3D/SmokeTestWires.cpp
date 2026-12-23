@@ -99,12 +99,12 @@ void USmokeTestSubsystem::BuildWiresPhases()
 			}
 		}
 		B->Submit(colony::UnlockResearchCommand{"Electricity"});
-		const auto Spawn = [B](const char* Def, colony::CellPos Cell)
+		const auto Spawn = [B](const char* Def, colony::CellPos Cell, colony::Rot4 Rot)
 		{
 			colony::SpawnThingCommand Command;
 			Command.def = Def;
 			Command.cell = Cell;
-			Command.rot = colony::Rot4::North;
+			Command.rot = Rot;
 			Command.count = 1;
 			B->Submit(Command);
 		};
@@ -115,7 +115,7 @@ void USmokeTestSubsystem::BuildWiresPhases()
 		// The span between the post and the first utility pole is the post's 14 m; the last goes to the wall's own bracket.
 		for (int32 I = 0; I < State->Line.Num(); ++I)
 		{
-			Spawn(Kinds[I], State->Line[I]);
+			Spawn(Kinds[I], State->Line[I], I >= 1 && I <= 4 ? colony::Rot4::East : colony::Rot4::North);  // the arms square to the line
 		}
 		for (int32 I = 0; I < 5; ++I)
 		{

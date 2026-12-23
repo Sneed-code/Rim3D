@@ -136,6 +136,7 @@ Wires::Wires(Map& map, Things& things, const DefDatabase& defs, std::vector<Even
         p.pull = std::max(1.0f, static_cast<float>(d.number("wires.pull", p.pull)));
         p.bodyFoot = static_cast<float>(d.number("wires.bodyFoot", p.bodyFoot));
         p.bodyTop = static_cast<float>(d.number("wires.bodyTop", p.bodyTop));
+        p.core = static_cast<float>(d.number("wires.core", p.core));
         for (size_t i = 0; i + 2 < d.count("wires.insulators"); i += 3) {
             p.insulators.push_back(WirePoint{static_cast<float>(d.numberAt("wires.insulators", i)),
                                              static_cast<float>(d.numberAt("wires.insulators", i + 1)),
@@ -170,8 +171,6 @@ float Wires::buildingTop(Entity building, CellPos c) const {
 
 // ---- Ends ---------------------------------------------------------------------------------------
 
-namespace {
-
 struct WireHolder {
     Entity building = kNoEntity;
     bool built = false;
@@ -180,7 +179,23 @@ struct WireHolder {
     Rot4 rot = Rot4::North;
     int sizeX = 1;
     int sizeY = 1;
+    bool fresh = false;  // only a plan, nobody has begun on it
 };
+
+namespace {
+
+WirePoint wireMiddle(const CellRect& r) {
+    return WirePoint{static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f, static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f, 0.0f};
+}
+
+// Whether a level line from p towards `to` passes nearer than `near` to q on its way.
+bool wirePasses(float px, float py, WirePoint to, float qx, float qy, float near) {
+    const float dx = to.x - px;
+    const float dy = to.y - py;
+    const float length = std::max(0.001f, std::sqrt(dx * dx + dy * dy));
+    const float along = ((qx - px) * dx + (qy - py) * dy) / length;
+    return along > 0.0f && std::abs((qx - px) * dy - (qy - py) * dx) / length < near;
+}
 
 WireHolder wireHolderAt(const Map& map, const Things& things, const Construction* construction, CellPos c) {
     WireHolder h;
@@ -190,12 +205,13 @@ WireHolder wireHolderAt(const Map& map, const Things& things, const Construction
     const entt::registry& reg = things.registry();
     if (const Entity b = map.buildingAt(c); b != kNoEntity && reg.valid(b) && reg.all_of<Thing, Footprint>(b)) {
         const Footprint& f = reg.get<Footprint>(b);
-        return WireHolder{b, true, reg.get<Thing>(b).def, f.rect(), f.rotation, f.sizeX, f.sizeY};
+        return WireHolder{b, true, reg.get<Thing>(b).def, f.rect(), f.rotation, f.sizeX, f.sizeY, false};
     }
     if (construction != nullptr) {
         if (const Entity s = construction->buildingSiteAt(c); s != kNoEntity && reg.valid(s) && reg.all_of<Thing, ConstructionSite>(s)) {
             const ConstructionSite& site = reg.get<ConstructionSite>(s);
-            return WireHolder{s, false, reg.get<Thing>(s).def, site.rect(), site.rotation, site.sizeX, site.sizeY};
+            return WireHolder{s, false, reg.get<Thing>(s).def, site.rect(), site.rotation, site.sizeX, site.sizeY,
+                              site.stage == ConstructionStage::Blueprint};
         }
     }
     return h;
@@ -222,9 +238,12 @@ std::string Wires::whyNoEnd(CellPos cell) const {
 }
 
 WireEnd Wires::endAt(const WireAnchor& anchor, WirePoint towards) const {
+    return endOf(wireHolderAt(map_, things_, links_.construction, anchor.cell), anchor, towards);
+}
+
+WireEnd Wires::endOf(const WireHolder& h, const WireAnchor& anchor, WirePoint towards) const {
     WireEnd e;
-    const WireHolder h = wireHolderAt(map_, things_, links_.construction, anchor.cell);
-    if (h.building == kNoEntity) {
+    if (!h.def.valid()) {
         return e;
     }
     const float midX = static_cast<float>(h.rect.minX) + static_cast<float>(h.rect.sizeX) * 0.5f;
@@ -422,37 +441,60 @@ int Wires::wiresAt(const CellRect& rect) const {
     return n;
 }
 
-// The lowest insulator with no wire, or whose one wire leaves the other way: a line running through shares it.
-uint8_t Wires::freeSlot(const CellRect& rect, const WirePoleSpec& spec, WirePoint towards) const {
-    const float mx = static_cast<float>(rect.minX) + static_cast<float>(rect.sizeX) * 0.5f;
-    const float my = static_cast<float>(rect.minY) + static_cast<float>(rect.sizeY) * 0.5f;
-    uint8_t least = 0;
-    int leastCount = std::numeric_limits<int>::max();
-    for (size_t slot = 0; slot < spec.insulators.size(); ++slot) {
+// The way a pole faces once a wire leaves it for `towards`: its arms square to its first wire, as long as it is only a plan.
+Rot4 Wires::facing(const WireHolder& h, WirePoint towards) const {
+    if (!h.fresh || h.sizeX != h.sizeY || pole(h.def) == nullptr || wiresAt(h.rect) > 0) {
+        return h.rot;
+    }
+    const WirePoint m = wireMiddle(h.rect);
+    return std::abs(towards.x - m.x) > std::abs(towards.y - m.y) ? Rot4::East : Rot4::North;
+}
+
+// The insulator a wire towards `towards` is tied to. Never one from which it would run through the pole itself; then one with
+// no wire, or whose one wire leaves the other way (a line running through shares it); then one that keeps it off the others.
+uint8_t Wires::freeSlot(const WireHolder& h, const WirePoleSpec& spec, WirePoint towards) const {
+    const WirePoint m = wireMiddle(h.rect);
+    std::vector<WirePoint> held;
+    for (const WirePoint& i : spec.insulators) {
+        WirePoint at;
+        footprintPoint(h.rect, h.sizeX, h.sizeY, h.rot, static_cast<float>(h.sizeX) * 0.5f + i.x, static_cast<float>(h.sizeY) * 0.5f + i.y, at.x, at.y);
+        at.z = i.z;
+        held.push_back(at);
+    }
+    uint8_t best = 0;
+    int least = std::numeric_limits<int>::max();
+    for (size_t slot = 0; slot < held.size(); ++slot) {
+        const WirePoint& at = held[slot];
+        int cost = wirePasses(at.x, at.y, towards, m.x, m.y, spec.core) ? 10000 : 0;
+        for (size_t other = 0; other < held.size(); ++other) {
+            if (other != slot && std::abs(held[other].z - at.z) < 0.15f && wirePasses(at.x, at.y, towards, held[other].x, held[other].y, 0.09f)) {
+                cost += 10;
+            }
+        }
         int count = 0;
         bool sameWay = false;
         for (const Wire& w : wires_) {
             for (int k = 0; k < 2; ++k) {
                 const WireAnchor& here = k == 0 ? w.a : w.b;
                 const WireAnchor& there = k == 0 ? w.b : w.a;
-                if (here.slot != slot || !rect.contains(here.cell)) {
+                if (here.slot != slot || !h.rect.contains(here.cell)) {
                     continue;
                 }
                 ++count;
-                const float dx = static_cast<float>(there.cell.x) + 0.5f - mx;
-                const float dy = static_cast<float>(there.cell.y) + 0.5f - my;
-                sameWay = sameWay || dx * (towards.x - mx) + dy * (towards.y - my) > 0.0f;
+                const float dx = static_cast<float>(there.cell.x) + 0.5f - m.x;
+                const float dy = static_cast<float>(there.cell.y) + 0.5f - m.y;
+                sameWay = sameWay || dx * (towards.x - m.x) + dy * (towards.y - m.y) > 0.0f;
             }
         }
-        if (count < 2 && !sameWay) {
-            return static_cast<uint8_t>(slot);
+        if (count >= 2 || sameWay) {
+            cost += 100 * (1 + count);
         }
-        if (count < leastCount) {
-            leastCount = count;
-            least = static_cast<uint8_t>(slot);
+        if (cost < least) {
+            least = cost;
+            best = static_cast<uint8_t>(slot);
         }
     }
-    return least;
+    return best;
 }
 
 WirePlan Wires::plan(CellPos a, CellPos b) const {
@@ -464,8 +506,8 @@ WirePlan Wires::plan(CellPos a, CellPos b) const {
             return best;
         }
     }
-    const WireHolder ha = wireHolderAt(map_, things_, links_.construction, a);
-    const WireHolder hb = wireHolderAt(map_, things_, links_.construction, b);
+    WireHolder ha = wireHolderAt(map_, things_, links_.construction, a);
+    WireHolder hb = wireHolderAt(map_, things_, links_.construction, b);
     if (ha.building == hb.building) {
         best.whyNot = "a wire runs between two different things";
         return best;
@@ -473,9 +515,8 @@ WirePlan Wires::plan(CellPos a, CellPos b) const {
     // Always the building's own first cell, so the same two are found again.
     const CellPos ca{ha.rect.minX, ha.rect.minY, ha.rect.level};
     const CellPos cb{hb.rect.minX, hb.rect.minY, hb.rect.level};
-    const auto mid = [](const CellRect& r) {
-        return WirePoint{static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f, static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f, 0.0f};
-    };
+    ha.rot = facing(ha, wireMiddle(hb.rect));
+    hb.rot = facing(hb, wireMiddle(ha.rect));
     for (const Wire& w : wires_) {
         if ((ha.rect.contains(w.a.cell) && hb.rect.contains(w.b.cell)) || (ha.rect.contains(w.b.cell) && hb.rect.contains(w.a.cell))) {
             best.whyNot = "there is a wire between those already";
@@ -494,14 +535,14 @@ WirePlan Wires::plan(CellPos a, CellPos b) const {
             return best;
         }
         if (p != nullptr) {
-            (k == 0 ? aa : bb).slot = freeSlot(h.rect, *p, mid(k == 0 ? hb.rect : ha.rect));
+            (k == 0 ? aa : bb).slot = freeSlot(h, *p, wireMiddle(k == 0 ? hb.rect : ha.rect));
         }
     }
     for (int tries = 0; tries < 4; ++tries) {
         aa.high = (tries & 1) != 0;
         bb.high = (tries & 2) != 0;
-        const WireEnd ea = endAt(aa, mid(hb.rect));
-        const WireEnd eb = endAt(bb, mid(ha.rect));
+        const WireEnd ea = endOf(ha, aa, wireMiddle(hb.rect));
+        const WireEnd eb = endOf(hb, bb, wireMiddle(ha.rect));
         if ((aa.high && ea.kind != WireEndKind::Wall) || (bb.high && eb.kind != WireEndKind::Wall)) {
             continue;
         }
@@ -538,14 +579,19 @@ WirePlan Wires::planToNew(CellPos a, DefId poleDef, CellPos origin) const {
         return p;
     }
     const Def& def = defs_.get(poleDef);
-    const WireHolder h = wireHolderAt(map_, things_, links_.construction, a);
+    WireHolder h = wireHolderAt(map_, things_, links_.construction, a);
     const int sizeX = std::max(1, static_cast<int>(def.numberAt("size", 0, 1.0)));
     const int sizeY = std::max(1, static_cast<int>(def.numberAt("size", 1, 1.0)));
-    WireEnd eb;
-    eb.kind = WireEndKind::Pole;
-    eb.rect = footprintRect(origin, sizeX, sizeY, Rot4::North);
-    const float mx = static_cast<float>(eb.rect.minX) + static_cast<float>(sizeX) * 0.5f;
-    const float my = static_cast<float>(eb.rect.minY) + static_cast<float>(sizeY) * 0.5f;
+    WireHolder next;
+    next.def = poleDef;
+    next.rect = footprintRect(origin, sizeX, sizeY, Rot4::North);
+    next.sizeX = sizeX;
+    next.sizeY = sizeY;
+    next.fresh = true;
+    next.rot = facing(next, wireMiddle(h.rect));
+    const WirePoint middle = wireMiddle(next.rect);
+    h.rot = facing(h, middle);
+    p.b.slot = freeSlot(next, *spec, wireMiddle(h.rect));
     const int most = pole(h.def) != nullptr          ? static_cast<int>(pole(h.def)->insulators.size()) * 2
                      : defs_.get(h.def).has("power") ? rules_.machineWires
                                                      : rules_.wallWires;
@@ -553,19 +599,15 @@ WirePlan Wires::planToNew(CellPos a, DefId poleDef, CellPos origin) const {
         p.whyNot = "that " + defs_.get(h.def).label() + " holds as many wires as it can (" + std::to_string(most) + ")";
         return p;
     }
-    eb.foot = map_.heightAt(mx, my, origin.level);
-    eb.at = WirePoint{mx + spec->insulators[0].x, my + spec->insulators[0].y, eb.foot + spec->insulators[0].z};
-    eb.mastFrom = eb.at.z;
-    eb.span = spec->span;
-    eb.pull = spec->pull;
+    const WireEnd eb = endOf(next, p.b, wireMiddle(h.rect));
     p.a = WireAnchor{CellPos{h.rect.minX, h.rect.minY, h.rect.level}, false, 0};
     if (const WirePoleSpec* from = pole(h.def)) {
-        p.a.slot = freeSlot(h.rect, *from, WirePoint{mx, my, 0.0f});
+        p.a.slot = freeSlot(h, *from, middle);
     }
     WirePlan best = p;
     for (int tries = 0; tries < 2; ++tries) {
         p.a.high = tries == 1;
-        const WireEnd ea = endAt(p.a, WirePoint{mx, my, 0.0f});
+        const WireEnd ea = endOf(h, p.a, middle);
         if (p.a.high && ea.kind != WireEndKind::Wall) {
             break;
         }
@@ -592,6 +634,13 @@ uint32_t Wires::place(CellPos a, CellPos b, std::string& error) {
     if (!p.whyNot.empty()) {
         error = p.whyNot;
         return 0;
+    }
+    for (int k = 0; k < 2 && links_.construction != nullptr; ++k) {  // a planned pole turns square to its first wire
+        const WireHolder h = wireHolderAt(map_, things_, links_.construction, k == 0 ? p.a.cell : p.b.cell);
+        const WireHolder other = wireHolderAt(map_, things_, links_.construction, k == 0 ? p.b.cell : p.a.cell);
+        if (const Rot4 rot = facing(h, wireMiddle(other.rect)); rot != h.rot) {
+            things_.registry().get<ConstructionSite>(h.building).rotation = rot;
+        }
     }
     Wire w;
     w.id = nextId_++;
