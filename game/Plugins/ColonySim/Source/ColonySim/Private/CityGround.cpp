@@ -166,6 +166,9 @@ int cityTile(const World& world, const DefDatabase& defs) {
     if (rules.scene.empty() || defs.dataRoot().empty()) {
         return -1;  // no city, or defs made from texts with no data folder to read the scene from
     }
+    if (world.cityTile() >= 0) {
+        return world.cityTile();  // the world says where it stands
+    }
     int best = -1;
     int bestScore = -1;
     for (const WorldSettlement& s : world.settlements()) {

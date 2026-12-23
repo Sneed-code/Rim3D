@@ -1163,6 +1163,12 @@ struct HideGearCommand {
     bool hide = true;
 };
 
+// The work square (docs/design/areas.md): people on foot take work only within `half` metres of the map's middle each
+// way. 0, or half the map or more: the whole map. Fails under AreaRules workHalfLeastM.
+struct SetWorkSquareCommand {
+    int half = 0;
+};
+
 // The day length (docs/design/day-length.md): `minutes` real minutes a game day lasts at 1x, 48 to 120. Walking,
 // fighting and work keep their speed; the calendar (needs, growth, rot, the sun, the seasons) follows. Fails outside
 // 48 to 120.
@@ -1657,7 +1663,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             SetWorkSquareCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

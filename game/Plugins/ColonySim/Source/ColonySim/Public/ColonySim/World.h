@@ -98,6 +98,7 @@ struct WorldSite {
     bool railStop = false;
     bool port = false;     // the port town
     bool planet = false;   // made by the planet generator: the map has the world's rivers and no others
+    bool home = false;     // the home world's start tile: its map is laid out by hand (MapPlans, docs/design/start-location.md)
     uint64_t mapSeed = 0;  // seeds the tile's 1 km map: same world and tile give the same map
 };
 
@@ -119,6 +120,9 @@ public:
     // The ways a world is made. Games saved before the planet generator (2026-12-22) keep their noise worlds.
     static constexpr int kNoiseGenerator = 1;   // WorldGen "Default"
     static constexpr int kPlanetGenerator = 2;  // WorldGen "Planet": plates, wind, running water (docs/design/world-map.md)
+    // WorldGen "Homeworld": the one world every new game is on (docs/design/start-location.md). The same planet maths
+    // with the continent, ranges, towns and start tile laid down in the def, and the def's own seed whatever `seed` says.
+    static constexpr int kHomeGenerator = 3;
 
     // Empty world (no tiles) when the defs have no WorldGen def for the generator. width and height 0 take the def's.
     static World generate(const DefDatabase& defs, uint64_t seed, int width = 0, int height = 0, int generator = kPlanetGenerator);
@@ -160,6 +164,9 @@ public:
     // mountain, not open sea ice, has no settlement and is not hex-adjacent to one.
     int startTile() const { return startTile_; }
     bool canStartAt(int index) const;
+    // The tile every new game on the home world starts on, and the one its big city stands on; -1 on other worlds.
+    int homeTile() const { return homeTile_; }
+    int cityTile() const { return cityTile_; }
     bool chooseStartTile(int index);
     // Another map's tile (W5, docs/design/other-maps.md): any land a caravan can stand on, settlements too.
     bool canVisit(int index) const;
@@ -186,6 +193,8 @@ private:
     std::vector<WorldRailStop> railStops_;
     std::vector<std::vector<int>> railLines_;
     int startTile_ = -1;
+    int homeTile_ = -1;
+    int cityTile_ = -1;
     int maxStartHilliness_ = 2;
 
     friend struct WorldBuilder;

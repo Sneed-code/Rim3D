@@ -108,6 +108,8 @@ void Procgen::planRuins(Map& map) {
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
         grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;  // no ruin on the railway
+        // No ruin where the map's plan keeps the ground free.
+        grid.roadMask_[i] = map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) ? 1 : 0;
     }
     plan_ = ruins::generateMapRuins(grid, rules, splitMix64(seed_ ^ kProcgenRuinSalt));
 
@@ -460,6 +462,13 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
         // No jungle under a mountain, in a cave or on the railway.
         in.footprintMask[i] = map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;
+    }
+    if (map.plan() != nullptr) {
+        in.open.resize(cells);
+        for (size_t i = 0; i < cells; ++i) {
+            const CellPos c = map.cellAt(static_cast<int>(i));
+            in.open[i] = static_cast<int8_t>(std::lround(100.0f * map.plan()->openAt(static_cast<float>(c.x), static_cast<float>(c.y))));
+        }
     }
     const auto keepClear = [&](int x, int y) {
         if (map.inBounds(CellPos{x, y, 0})) {

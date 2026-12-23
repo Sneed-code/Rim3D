@@ -9,6 +9,7 @@
 
 namespace colony {
 
+class DefDatabase;
 class Map;
 class Plants;
 class World;
@@ -59,6 +60,10 @@ struct OuterLandSettings {
     double regionFadeM = 9000.0;
     double regionEdgeBlendM = 60.0;
 };
+
+// The settings for a map on a world tile: the defaults, but on the one start tile the world's own "outlook"
+// (docs/design/start-location.md): its neighbours are drawn near, so the coast and the big range can be seen from it.
+COLONY_API OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDatabase& defs);
 
 // The ground at a point. Heights in metres in the same frame as Map::groundHeight (no curvature: see curvatureDrop).
 struct OuterLandPoint {

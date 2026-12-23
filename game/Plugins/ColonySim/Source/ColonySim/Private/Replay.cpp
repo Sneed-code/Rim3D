@@ -73,6 +73,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["disallowed"] = restore->disallowed;
         return j;
     }
+    if (const auto* square = std::get_if<SetWorkSquareCommand>(&logged.command)) {
+        j["half"] = square->half;
+        return j;
+    }
     if (const auto* talentMove = std::get_if<UseTalentMoveCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(talentMove->pawn);
         j["talent"] = talentMove->talent;
@@ -916,7 +920,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
@@ -2936,6 +2940,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = std::move(c);
             return true;
         }
+        if (type == "SetWorkSquare") {
+            SetWorkSquareCommand c;
+            if (!r.integer(j, "half", c.half, where)) {
+                return false;
+            }
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "SetDayLength") {
             SetDayLengthCommand c;
             if (!r.integer(j, "minutes", c.minutes, where)) {
@@ -3106,7 +3118,7 @@ bool readReplay(const std::string& text, Replay& out, std::string& error) {
             return false;
         }
         if (!worldSettingsValid(s.world)) {
-            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 2, startTile -1 or a tile of the world");
+            return r.fail("settings.world: width 0 to 1000, height 0 to 500, generator 0 to 3, startTile -1 or a tile of the world");
         }
     }
 

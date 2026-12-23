@@ -4,6 +4,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/MapPlan.h"
 
 #include <array>
 #include <algorithm>
@@ -111,6 +112,7 @@ struct MapSettings {
     // wading shelf, then the slope down to the sea.
     bool coastReefs = true;
     MapWorldRiver worldRiver{};
+    std::shared_ptr<const MapPlan> plan{};  // the hand-planned map, for the one start location; null on every other map
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -206,6 +208,7 @@ private:
     float width_ = 0.0f;
     float height_ = 0.0f;
     MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
 };
 
 // The map grid: one flat array per layer, generated from a seed.
@@ -630,6 +633,8 @@ public:
     MapGenField genField() const;
     // The sea coast the map was made with (on false for none; docs/design/coast-farms.md).
     const MapCoast& coast() const { return coast_; }
+    // The hand-drawn plan the map was made with (docs/design/start-location.md), null on every other map.
+    const MapPlan* plan() const { return plan_.get(); }
 
     // The roof over a cell. Thick over the rock the map was generated with (and over it for good,
     // even once mined out); Thin where Rooms roofed an enclosed room or where the cell above has an
@@ -801,6 +806,7 @@ private:
     std::vector<Waterfall> waterfalls_;
     bool worldGenerated_ = false;  // made by generateFlatLand (genField can go on with it)
     MapCoast coast_;
+    std::shared_ptr<const MapPlan> plan_;
     const FireLayer* fireLayer_ = nullptr;
 };
 
