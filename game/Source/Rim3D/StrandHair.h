@@ -44,6 +44,12 @@ inline FString StrandHairGrownName(const FString& Base, const FString& Style) { 
  *  "Long", mapped through assets/hair_grooms.json), or null (no such style, or not imported). bUnderHat picks the
  *  style's under-a-hat version (pressed flat above the brim, hanging below it) where there is one. */
 UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyle, bool bUnderHat = false);
+/** Keeps Groom loaded for Pawns.StrandHairHoldSeconds (from now): Unreal may still be fetching its strand data from the
+ *  derived data cache, and a groom freed meanwhile crashed the game (PC 2026-12-23). The finders and every swap call it;
+ *  UStrandHairSubsystem's tick lets them go. */
+void StrandHairHold(UGroomAsset* Groom);
+/** Lets the held grooms go: those past their time, or all of them. */
+void StrandHairReleaseHeld(bool bAll);
 
 /** Puts our own groom (grown on the mesh Base's head) on Body, grown or shrunk with this person's head sliders (the
  *  skull change grow_hair.py measured per slider, game/Saved/Grooms/<base>/grooms.json). Existing is reused if given. */

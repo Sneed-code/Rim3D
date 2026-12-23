@@ -14,7 +14,9 @@
 #include "HAL/FileManager.h"
 #include "UnrealClient.h"
 #include "ImageUtils.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -176,8 +178,19 @@ void USmokeTestSubsystem::BuildHairPhases()
 		{TEXT("outfit"), 2, {}}, {TEXT("pause"), 3, {}}, {TEXT("distance"), 4, {}}
 	};
 
+	// -HairOnly=Low_ponytail,Layered: only those subjects (labels with _ for spaces), for tuning runs on the PC.
+	FString HairOnlyText;
+	TArray<FString> HairOnly;
+	if (FParse::Value(FCommandLine::Get(), TEXT("HairOnly="), HairOnlyText))
+	{
+		HairOnlyText.ParseIntoArray(HairOnly, TEXT(","));
+	}
 	for (const FHairRuleSubject& Person : Subjects)
 	{
+		if (!HairOnly.IsEmpty() && !HairOnly.Contains(Person.Label.Replace(TEXT(" "), TEXT("_"))))
+		{
+			continue;
+		}
 		for (const FHairRuleScene& Scene : Scenes)
 		{
 			const FString Key = Scene.Key;
