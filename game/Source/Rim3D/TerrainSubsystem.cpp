@@ -28,6 +28,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sim.h"
@@ -1794,6 +1795,17 @@ void UTerrainSubsystem::GatherCover(const colony::Map& Map, const colony::Plants
 		if (Crop.valid() && Plants.defAt(Cell) == Crop)
 		{
 			return;
+		}
+	}
+	// Nothing green in a pool of tar (docs/design/oil.md) nor on its crusted rim.
+	if (BuiltSim)
+	{
+		for (const colony::TarPatch& Patch : BuiltSim->oil().patches())
+		{
+			if (FMath::Square(Cell.x + 0.5f - Patch.x) + FMath::Square(Cell.y + 0.5f - Patch.y) < FMath::Square(Patch.radius * 1.35f + 0.4f))
+			{
+				return;
+			}
 		}
 	}
 	const int32 Index = Map.index(Cell);

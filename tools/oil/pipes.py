@@ -38,17 +38,27 @@ def _(p):
     saddle(p, (.085, -.085, ZP), (1, 1, 0), base=.11)
 
 
-@piece("OI_P_Hub")
-def _(p):
-    # a forged fitting: tees, crossings, uneven ground
+def hub(p):
     c = (0, 0, ZP)
     p.lathe([(.178 * math.cos(math.radians(a)), .178 * math.sin(math.radians(a))) for a in range(-84, 61, 8)] + [(.088, .165), (.085, .20)], "RF_Dark", 36, m=T(*c))
     for ax in ((1, 0, 0), (0, 1, 0)):
         ring(p, c, ax, .172, .010, "RF_Dark", 32, 8)
     flange(p, (0, 0, ZP + .215), (0, 0, 1), .12, n=6, blind=True)
+
+
+@piece("OI_P_Hub")
+def _(p):
+    # a forged fitting: tees, crossings, uneven ground
+    hub(p)
     p.cyl((0, 0, 0), (0, 0, .12), .05, "OI_Oxide", 14)
     p.box((0, 0, .012), (.26, .26, .024), "OI_Oxide", 0.004)
     p.bolts([(x, y, .024) for x in (-.1, .1) for y in (-.1, .1)], (0, 0, 1), .014, "RF_Steel")
+
+
+@piece("OI_P_HubTop")
+def _(p):
+    # the same on top of a support, where the pipe comes up from the ground
+    hub(p)
 
 
 @piece("OI_P_Arm")

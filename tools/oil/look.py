@@ -114,6 +114,11 @@ def jack_pose(phase):
             "Cable": Matrix.Translation((0, 0, carrier)) @ Matrix.Diagonal((1, 1, max(.05, pz - carrier), 1))}, b, best[0]
 
 
+def rest_pose(rest, part):
+    """How the jack stands in a plan and while it is off: a little into its stroke."""
+    return rest @ jack_pose(1.0)[0][part]
+
+
 def sheet(sc, cam, out, items):
     """One row of pictures: every item is (piece, azimuth, elevation, distance, height aimed at)."""
     import tempfile

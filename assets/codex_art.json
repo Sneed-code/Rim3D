@@ -980,15 +980,6 @@
     0.06
    ]
   },
-  "Chemfuel": {
-   "kind": "item",
-   "def": "Chemfuel",
-   "size": [
-    0.362,
-    0.191,
-    0.354
-   ]
-  },
   "Kibble": {
    "kind": "item",
    "def": "Kibble",
@@ -10507,6 +10498,149 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "RC_Textures"
+  },
+  "Chemfuel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "CrudeOil": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "CrudeTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelPump": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelTankSmall": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "GasPowerPlant": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "GasTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Arm": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Cap": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Cradle": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Elbow": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Flange": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Hub": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_HubTop": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Mouth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Post": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Riser": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Straight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Valve": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "OI_P_Valve_Wheel"
+   ]
+  },
+  "OI_TarBubble": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_TarLumps": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OilRefinery": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "OilRefinery_Glass"
+   ]
+  },
+  "Plastic": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "PumpJack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "PumpJack_Beam",
+    "PumpJack_Crank",
+    "PumpJack_Pitman",
+    "PumpJack_Rod",
+    "PumpJack_Cable"
+   ]
+  },
+  "WaterPump": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
   }
  },
  "buildings": [
@@ -11814,17 +11948,6 @@
     "fbx": "assets/raw/codex/MealNutrientPaste/MealNutrientPaste_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MealNutrientPaste",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Chemfuel",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Chemfuel",
-    "fbx": "assets/raw/codex/Chemfuel/Chemfuel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Chemfuel",
     "normalOpenGL": true
    }
   },
@@ -30165,6 +30288,357 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/RC_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Chemfuel",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Chemfuel",
+    "fbx": "assets/raw/codex/Chemfuel/Chemfuel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CrudeOil",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "CrudeOil",
+    "fbx": "assets/raw/codex/CrudeOil/CrudeOil_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CrudeTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "CrudeTank",
+    "fbx": "assets/raw/codex/CrudeTank/CrudeTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelPump",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelPump",
+    "fbx": "assets/raw/codex/FuelPump/FuelPump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelTank",
+    "fbx": "assets/raw/codex/FuelTank/FuelTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelTankSmall",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelTankSmall",
+    "fbx": "assets/raw/codex/FuelTankSmall/FuelTankSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GasPowerPlant",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GasPowerPlant",
+    "fbx": "assets/raw/codex/GasPowerPlant/GasPowerPlant_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GasTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GasTank",
+    "fbx": "assets/raw/codex/GasTank/GasTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Arm",
+    "fbx": "assets/raw/codex/OI_P_Arm/OI_P_Arm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Cap",
+    "fbx": "assets/raw/codex/OI_P_Cap/OI_P_Cap_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Cradle",
+    "fbx": "assets/raw/codex/OI_P_Cradle/OI_P_Cradle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Elbow",
+    "fbx": "assets/raw/codex/OI_P_Elbow/OI_P_Elbow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Flange",
+    "fbx": "assets/raw/codex/OI_P_Flange/OI_P_Flange_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Hub",
+    "fbx": "assets/raw/codex/OI_P_Hub/OI_P_Hub_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_HubTop",
+    "fbx": "assets/raw/codex/OI_P_HubTop/OI_P_HubTop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipeUnderground",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Mouth",
+    "fbx": "assets/raw/codex/OI_P_Mouth/OI_P_Mouth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipePost",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Post",
+    "fbx": "assets/raw/codex/OI_P_Post/OI_P_Post_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Riser",
+    "fbx": "assets/raw/codex/OI_P_Riser/OI_P_Riser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Straight",
+    "fbx": "assets/raw/codex/OI_P_Straight/OI_P_Straight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipeValve",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Valve",
+    "fbx": "assets/raw/codex/OI_P_Valve/OI_P_Valve_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/OI_P_Valve/OI_P_Valve_Wheel_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_TarBubble",
+    "fbx": "assets/raw/codex/OI_TarBubble/OI_TarBubble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_TarLumps",
+    "fbx": "assets/raw/codex/OI_TarLumps/OI_TarLumps_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OilRefinery",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OilRefinery",
+    "fbx": "assets/raw/codex/OilRefinery/OilRefinery_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/OilRefinery/OilRefinery_Glass_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "Plastic",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Plastic",
+    "fbx": "assets/raw/codex/Plastic/Plastic_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PumpJack",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PumpJack",
+    "fbx": "assets/raw/codex/PumpJack/PumpJack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/PumpJack/PumpJack_Beam_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Crank_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Pitman_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Rod_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Cable_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "WaterPump",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WaterPump",
+    "fbx": "assets/raw/codex/WaterPump/WaterPump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

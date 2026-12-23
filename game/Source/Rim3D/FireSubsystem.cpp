@@ -26,6 +26,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
+#include "OilSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "TerrainSubsystem.h"
@@ -445,6 +446,20 @@ void UFireSubsystem::GatherEmitters(const USimSubsystem& Source, TArray<FEmitter
 		Emitter.SpreadCm = FMath::Max(2.5f, Lamp.FlameSize * 22.0f);
 		Emitter.bSmoke = Lamp.FlameSize > 0.3f;
 		Out.Add(Emitter);
+	}
+	// Burning oil and gas out of broken pipes, and the refinery's flare up on its mast (docs/design/oil.md).
+	if (const UOilSubsystem* Oil = GetWorld()->GetSubsystem<UOilSubsystem>())
+	{
+		for (const FOilFlame& Flame : Oil->GetFlames())
+		{
+			FEmitter Emitter;
+			Emitter.Position = Flame.Position;
+			Emitter.Size = Flame.Size;
+			Emitter.Scale = Flame.Scale;
+			Emitter.SpreadCm = Flame.SpreadCm;
+			Emitter.bSmoke = Flame.bSmoke;
+			Out.Add(Emitter);
+		}
 	}
 	BurningPawns = 0;
 	for (const colony::ThingView& View : Source.GetCurrentSnapshot().things)

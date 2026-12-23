@@ -15,7 +15,7 @@
     "oil": {"role": "Pipe", "valve": "PipeValve"},
     "facility": {"kind": "Oil", "effect": "Broken, it spews what it carries."},
     "building": {"solid": false},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/Pipe/SM_Pipe.SM_Pipe", "parts": [{"shape": "cylinder", "radius": 0.14, "height": 0.98, "at": [-0.49, 0, 0.3], "color": [0.42, 0.42, 0.4], "rot": [0, 90, 0]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OI_P_Cradle/SM_OI_P_Cradle.SM_OI_P_Cradle", "turnEastWest": true, "meshYaw": 90, "builtBy": "oil", "parts": [{"shape": "cylinder", "radius": 0.14, "height": 0.98, "at": [-0.49, 0, 0.3], "color": [0.42, 0.42, 0.4], "rot": [0, 90, 0]}], "sound": {"build": "SP_Build_Weld", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -34,7 +34,7 @@
     "oil": {"role": "Valve"},
     "facility": {"kind": "Oil", "effect": "Shut, it splits the line in two."},
     "building": {"solid": false, "replaces": "Pipe"},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PipeValve/SM_PipeValve.SM_PipeValve", "parts": [{"shape": "cylinder", "radius": 0.17, "height": 0.98, "at": [-0.49, 0, 0.3], "color": [0.42, 0.42, 0.4], "rot": [0, 90, 0]}, {"shape": "cylinder", "radius": 0.2, "height": 0.04, "at": [0, 0, 0.75], "color": [0.17, 0.15, 0.13]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OI_P_Valve/SM_OI_P_Valve.SM_OI_P_Valve", "turnEastWest": true, "meshYaw": 90, "builtBy": "oil", "parts": [{"shape": "cylinder", "radius": 0.17, "height": 0.98, "at": [-0.49, 0, 0.3], "color": [0.42, 0.42, 0.4], "rot": [0, 90, 0]}, {"shape": "cylinder", "radius": 0.2, "height": 0.04, "at": [0, 0, 0.75], "color": [0.17, 0.15, 0.13]}], "sound": {"build": "SP_Build_Weld", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -53,7 +53,7 @@
     "oil": {"role": "Buried", "reach": 12},
     "facility": {"kind": "Oil", "effect": "Runs underground to the one that faces it."},
     "building": {"solid": false},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PipeUnderground/SM_PipeUnderground.SM_PipeUnderground", "parts": [{"shape": "box", "size": [0.7, 0.7, 0.25], "at": [0, 0, 0], "color": [0.17, 0.15, 0.13]}, {"shape": "cylinder", "radius": 0.14, "height": 0.5, "at": [0, -0.5, 0.3], "color": [0.42, 0.42, 0.4], "rot": [90, 0, 0]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OI_P_Mouth/SM_OI_P_Mouth.SM_OI_P_Mouth", "turnEastWest": true, "builtBy": "oil", "parts": [{"shape": "box", "size": [0.7, 0.7, 0.25], "at": [0, 0, 0], "color": [0.17, 0.15, 0.13]}, {"shape": "cylinder", "radius": 0.14, "height": 0.5, "at": [0, -0.5, 0.3], "color": [0.42, 0.42, 0.4], "rot": [90, 0, 0]}], "sound": {"build": "SP_Build_Weld", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -72,7 +72,7 @@
     "oil": {"role": "Post", "reach": 6},
     "facility": {"kind": "Oil", "effect": "Spans to the next support on its line."},
     "building": {"solid": false},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PipePost/SM_PipePost.SM_PipePost", "parts": [{"shape": "box", "size": [0.45, 0.45, 0.12], "at": [0, 0, 0], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [0.16, 0.16, 4], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OI_P_Post/SM_OI_P_Post.SM_OI_P_Post", "turnEastWest": true, "builtBy": "oil", "parts": [{"shape": "box", "size": [0.45, 0.45, 0.12], "at": [0, 0, 0], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [0.16, 0.16, 4], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}], "sound": {"build": "SP_Build_Weld", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -92,7 +92,7 @@
     "oil": {"role": "PumpJack", "ports": [{"fluid": "Crude", "at": [1, 0], "side": "S"}, {"fluid": "Crude", "at": [0, 5], "side": "W"}, {"fluid": "Crude", "at": [2, 5], "side": "E"}], "perDay": 10, "blast": {"radius": 2.5, "empty": 1.0, "damage": 10}},
     "facility": {"kind": "Oil", "effect": "Its front, under the horse head, goes over a tar patch."},
     "power": {"consumption": 150},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/SM_PumpJack.SM_PumpJack", "parts": [{"shape": "box", "size": [1.6, 6.4, 0.3], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.5, 0.5, 3.4], "at": [0, 0.2, 0.3], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [0.35, 5.4, 0.45], "at": [0, 0.1, 3.5], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.5, 0.6, 1.3], "at": [0, 2.9, 2.9], "color": [0.17, 0.15, 0.13]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/SM_PumpJack.SM_PumpJack", "turnEastWest": true, "moving": {"anims": "PumpJack", "parts": [{"part": "PumpJack_Beam", "mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/PumpJack_Beam_Game.PumpJack_Beam_Game"}, {"part": "PumpJack_Crank", "mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/PumpJack_Crank_Game.PumpJack_Crank_Game"}, {"part": "PumpJack_Pitman", "mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/PumpJack_Pitman_Game.PumpJack_Pitman_Game"}, {"part": "PumpJack_Rod", "mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/PumpJack_Rod_Game.PumpJack_Rod_Game"}, {"part": "PumpJack_Cable", "mesh": "/Game/Rim3D/Generated/Buildings/PumpJack/PumpJack_Cable_Game.PumpJack_Cable_Game"}], "play": [{"clip": "Pump", "when": "flow", "loop": true}]}, "parts": [{"shape": "box", "size": [1.6, 6.4, 0.3], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.5, 0.5, 3.4], "at": [0, 0.2, 0.3], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [0.35, 5.4, 0.45], "at": [0, 0.1, 3.5], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.5, 0.6, 1.3], "at": [0, 2.9, 2.9], "color": [0.17, 0.15, 0.13]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -112,7 +112,7 @@
     "oil": {"role": "WaterPump", "ports": [{"fluid": "Water", "at": [0, 0], "side": "S"}, {"fluid": "Water", "at": [0, 0], "side": "W"}, {"fluid": "Water", "at": [1, 0], "side": "E"}], "perDay": 1200, "waterReach": 3},
     "facility": {"kind": "Oil", "effect": "Pipes join it at its back. One is enough for six refineries, or fills a pool of 100 cubic metres in two hours."},
     "power": {"consumption": 200},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/WaterPump/SM_WaterPump.SM_WaterPump", "parts": [{"shape": "box", "size": [1.3, 1.8, 0.25], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.35, "height": 0.8, "at": [0, 0.2, 0.25], "color": [0.17, 0.15, 0.13]}, {"shape": "cylinder", "radius": 0.12, "height": 1.6, "at": [0, -1.5, 0.4], "color": [0.17, 0.15, 0.13], "rot": [90, 0, 0]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/WaterPump/SM_WaterPump.SM_WaterPump", "turnEastWest": true, "parts": [{"shape": "box", "size": [1.3, 1.8, 0.25], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.35, "height": 0.8, "at": [0, 0.2, 0.25], "color": [0.17, 0.15, 0.13]}, {"shape": "cylinder", "radius": 0.12, "height": 1.6, "at": [0, -1.5, 0.4], "color": [0.17, 0.15, 0.13], "rot": [90, 0, 0]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -132,7 +132,7 @@
     "oil": {"role": "Refinery", "ports": [{"fluid": "Crude", "at": [0, 1], "side": "W"}, {"fluid": "Water", "at": [0, 4], "side": "W"}, {"fluid": "Fuel", "at": [8, 1], "side": "E"}, {"fluid": "Gas", "at": [8, 4], "side": "E"}], "perDay": 120, "water": 1.5, "makes": {"chemfuel": 2, "plastic": 1, "gas": 1}, "capacity": 150, "blast": {"radius": 7.5, "empty": 1.0, "damage": 60}},
     "facility": {"kind": "Oil", "effect": "Seen from behind: crude oil goes in at the back of its left side, water at the front of it. Chemfuel comes out at the back of its right side, gas at the front of it."},
     "power": {"consumption": 600},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OilRefinery/SM_OilRefinery.SM_OilRefinery", "parts": [{"shape": "box", "size": [8.8, 6.8, 0.2], "at": [0, 0, 0], "color": [0.42, 0.41, 0.39]}, {"shape": "cylinder", "radius": 0.7, "height": 7.5, "at": [-2.6, -1, 0.2], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.45, "height": 5.4, "at": [-0.9, -1, 0.2], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 1.1, "height": 2.4, "at": [2.4, -1.4, 0.2], "color": [0.36, 0.27, 0.2]}, {"shape": "cylinder", "radius": 0.16, "height": 8.5, "at": [3.6, 2.4, 0.2], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [3, 2, 2.4], "at": [-2, 1.8, 0.2], "color": [0.17, 0.15, 0.13]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/OilRefinery/SM_OilRefinery.SM_OilRefinery", "turnEastWest": true, "glassMesh": "/Game/Rim3D/Generated/Buildings/OilRefinery/OilRefinery_Glass_Game.OilRefinery_Glass_Game", "parts": [{"shape": "box", "size": [8.8, 6.8, 0.2], "at": [0, 0, 0], "color": [0.42, 0.41, 0.39]}, {"shape": "cylinder", "radius": 0.7, "height": 7.5, "at": [-2.6, -1, 0.2], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.45, "height": 5.4, "at": [-0.9, -1, 0.2], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 1.1, "height": 2.4, "at": [2.4, -1.4, 0.2], "color": [0.36, 0.27, 0.2]}, {"shape": "cylinder", "radius": 0.16, "height": 8.5, "at": [3.6, 2.4, 0.2], "color": [0.17, 0.15, 0.13]}, {"shape": "box", "size": [3, 2, 2.4], "at": [-2, 1.8, 0.2], "color": [0.17, 0.15, 0.13]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -152,7 +152,7 @@
     "oil": {"role": "Tank", "fluid": "Crude", "ports": [{"fluid": "Crude", "at": [2, 0], "side": "S"}, {"fluid": "Crude", "at": [2, 4], "side": "N"}], "blast": {"radius": 7, "empty": 0.3, "damage": 30}},
     "facility": {"kind": "Oil", "effect": "The fuller it is, the bigger the fire when it is hit."},
     "fuel": {"item": "CrudeOil", "capacity": 600, "perDay": 0, "autoRefuelPercent": 0.99},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/CrudeTank/SM_CrudeTank.SM_CrudeTank", "parts": [{"shape": "cylinder", "radius": 2.2, "height": 3.2, "at": [0, 0, 0], "color": [0.36, 0.27, 0.2]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/CrudeTank/SM_CrudeTank.SM_CrudeTank", "turnEastWest": true, "parts": [{"shape": "cylinder", "radius": 2.2, "height": 3.2, "at": [0, 0, 0], "color": [0.36, 0.27, 0.2]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -172,7 +172,7 @@
     "oil": {"role": "Tank", "fluid": "Fuel", "ports": [{"fluid": "Fuel", "at": [2, 0], "side": "S"}, {"fluid": "Fuel", "at": [2, 4], "side": "N"}], "blast": {"radius": 9.5, "empty": 0.25, "damage": 70}},
     "facility": {"kind": "Oil", "effect": "The fuller it is, the bigger the explosion. Keep it away from your homes."},
     "fuel": {"item": "Chemfuel", "capacity": 2500, "perDay": 0, "autoRefuel": false, "autoRefuelPercent": 0.99},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelTank/SM_FuelTank.SM_FuelTank", "parts": [{"shape": "cylinder", "radius": 2.2, "height": 3.4, "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelTank/SM_FuelTank.SM_FuelTank", "turnEastWest": true, "parts": [{"shape": "cylinder", "radius": 2.2, "height": 3.4, "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -192,7 +192,7 @@
     "oil": {"role": "Tank", "fluid": "Fuel", "ports": [{"fluid": "Fuel", "at": [0, 0], "side": "S"}, {"fluid": "Fuel", "at": [1, 3], "side": "N"}], "blast": {"radius": 6.5, "empty": 0.25, "damage": 45}},
     "facility": {"kind": "Oil", "effect": "The fuller it is, the bigger the explosion."},
     "fuel": {"item": "Chemfuel", "capacity": 600, "perDay": 0, "autoRefuel": false, "autoRefuelPercent": 0.99},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelTankSmall/SM_FuelTankSmall.SM_FuelTankSmall", "parts": [{"shape": "cylinder", "radius": 0.75, "height": 3.4, "at": [0, 1.7, 1.2], "color": [0.42, 0.42, 0.4], "rot": [90, 0, 0]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelTankSmall/SM_FuelTankSmall.SM_FuelTankSmall", "turnEastWest": true, "parts": [{"shape": "cylinder", "radius": 0.75, "height": 3.4, "at": [0, 1.7, 1.2], "color": [0.42, 0.42, 0.4], "rot": [90, 0, 0]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -211,7 +211,7 @@
     "stats": {"maxHitPoints": 500, "workToBuild": 7000, "flammability": 0.5},
     "oil": {"role": "Tank", "fluid": "Gas", "ports": [{"fluid": "Gas", "at": [2, 0], "side": "S"}, {"fluid": "Gas", "at": [2, 4], "side": "N"}], "capacity": 300, "blast": {"radius": 10, "empty": 0.2, "damage": 80}},
     "facility": {"kind": "Oil", "effect": "The fuller it is, the bigger the explosion. Keep it away from your homes."},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/GasTank/SM_GasTank.SM_GasTank", "parts": [{"shape": "cylinder", "radius": 1.9, "height": 3.6, "at": [0, 0, 1], "color": [0.42, 0.42, 0.4]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/GasTank/SM_GasTank.SM_GasTank", "turnEastWest": true, "parts": [{"shape": "cylinder", "radius": 1.9, "height": 3.6, "at": [0, 0, 1], "color": [0.42, 0.42, 0.4]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -231,7 +231,7 @@
     "oil": {"role": "PowerPlant", "ports": [{"fluid": "Gas", "at": [0, 1], "side": "W"}, {"fluid": "Gas", "at": [3, 1], "side": "E"}], "perDay": 60, "blast": {"radius": 5.5, "empty": 0.5, "damage": 50}},
     "facility": {"kind": "Oil", "effect": "The gas pipe joins at the back of either side. Join it to your power lines."},
     "power": {"output": 12000, "fromGas": true},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/GasPowerPlant/SM_GasPowerPlant.SM_GasPowerPlant", "parts": [{"shape": "box", "size": [3.8, 6.8, 0.25], "at": [0, 0, 0], "color": [0.42, 0.41, 0.39]}, {"shape": "box", "size": [2.6, 3.6, 2.4], "at": [0, 0.6, 0.25], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.6, "height": 5.2, "at": [0, -2.4, 0.25], "color": [0.17, 0.15, 0.13]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/GasPowerPlant/SM_GasPowerPlant.SM_GasPowerPlant", "turnEastWest": true, "parts": [{"shape": "box", "size": [3.8, 6.8, 0.25], "at": [0, 0, 0], "color": [0.42, 0.41, 0.39]}, {"shape": "box", "size": [2.6, 3.6, 2.4], "at": [0, 0.6, 0.25], "color": [0.42, 0.42, 0.4]}, {"shape": "cylinder", "radius": 0.6, "height": 5.2, "at": [0, -2.4, 0.25], "color": [0.17, 0.15, 0.13]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   },
   {
@@ -251,7 +251,7 @@
     "oil": {"role": "FuelPump", "fluid": "Fuel", "ports": [{"fluid": "Fuel", "at": [0, 0], "side": "S"}], "perDay": 20000, "fillReach": 7, "blast": {"radius": 3.2, "empty": 0.3, "damage": 25}},
     "facility": {"kind": "Oil", "effect": "Park a vehicle beside it."},
     "fuel": {"item": "Chemfuel", "capacity": 150, "perDay": 0, "autoRefuelPercent": 0.6},
-    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelPump/SM_FuelPump.SM_FuelPump", "parts": [{"shape": "box", "size": [0.7, 0.5, 1.5], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.6, 0.1, 0.5], "at": [0, -0.28, 0.9], "color": [0.17, 0.15, 0.13]}]},
+    "visual": {"mesh": "/Game/Rim3D/Generated/Buildings/FuelPump/SM_FuelPump.SM_FuelPump", "turnEastWest": true, "parts": [{"shape": "box", "size": [0.7, 0.5, 1.5], "at": [0, 0, 0], "color": [0.42, 0.42, 0.4]}, {"shape": "box", "size": [0.6, 0.1, 0.5], "at": [0, -0.28, 0.9], "color": [0.17, 0.15, 0.13]}], "sound": {"build": "SP_Build_Steel", "hit": "SP_Hit_SteelPanel", "break": "SP_Break_Prop", "debris": "SP_Debris_Steel"}},
     "ours": ["everything: RimWorld has no crude oil (sneed 2026-12-23, docs/design/oil.md)"]
   }
 ]
