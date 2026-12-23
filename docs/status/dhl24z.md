@@ -38,6 +38,10 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   a dealer. `docs/design/slave-market.md`. Fixed on the way: trades and gifts struck on another map went to the home colony.
 - **Empire emblem (12-23)**: the new ornate emblem (branch bhmdtz, `tools/imperial/emblem.py`) as a bronze medal over the slave market's gate and gold on
   four crimson banners (`IS_Medal`, `IS_EmblemCloth`). The guards' armour carries it already. Under 0.1 M triangles, 3 draws.
+- **Far city and green streets (12-23, sneed's red circle)**: the plain boxes beyond 215 m are gone. About 9,300 houses and slabs wear photographs of our own
+  walls, on every side, out to 1.5 km (`CityDistrictFar.cpp`, `far_kit.py`, `wall_sheet.py`). Street trees in planters, creepers, moss and weeds by cause,
+  overgrown plots (`CityDistrictGreen.cpp`, `green_kit.py`). Venues get both without doing anything. Fixed on the way: walk-ups with every window bricked up,
+  panes hidden behind the wall, side walls that would have flickered.
 - **Ready for its first PC test: `docs/setup/district-pc-test.md`** (order, pack, cost, what only Unreal can prove).
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.

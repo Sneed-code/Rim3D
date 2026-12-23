@@ -199,6 +199,7 @@ struct Slope {
 struct Output {
     SlaveYard slaveMarket;
     std::vector<Lot> lots;
+    std::vector<Lot> gardens;               // plots whose house is gone: overgrown, nothing built on them
     std::map<std::string, std::vector<Instance>> pieces;
     std::vector<Cable> cables;
     std::vector<Person> people;

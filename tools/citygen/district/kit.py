@@ -11,6 +11,7 @@ import bpy
 
 import detail
 import far_kit
+import green_kit
 
 
 class Mesh:
@@ -1196,6 +1197,7 @@ def all_pieces():
         p["DX_Vine%d" % i] = lambda i=i: vine(i)
         p["DX_Tower%d" % i] = lambda i=i: landmarks.tower(i)
     p.update(far_kit.pieces(Mesh))
+    p.update(green_kit.pieces(Mesh))
     p.update(commons_kit.PIECES)
     p.update(slave_market.PIECES)
     for place in (venue_stadium, venue_garrison):
@@ -1217,4 +1219,4 @@ def place_foot(name):
 
 # Pieces that are made afresh for each distance (detail.LOD) instead of being thinned out by the exporter.
 LEVELLED = {"DX_WindowA3", "DX_WindowB3", "DX_DoorWall3", "DX_WindowS", "DX_WindowS1", "DX_WindowS2", "DX_LoggiaA3", "DX_LoggiaB3", "DX_BalconySlab3", "DX_RailConcrete",
-            "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"} | set(far_kit.pieces(None))
+            "DX_BrickPatch0", "DX_BrickPatch1", "DX_BrickPatch2", "DX_WallVent", "DX_TiePlate", "DX_Conduit3", "DX_RainHead"} | set(far_kit.pieces(None)) | set(green_kit.pieces(None))

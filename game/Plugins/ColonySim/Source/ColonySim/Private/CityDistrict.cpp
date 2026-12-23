@@ -355,6 +355,10 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
     }
     out.lots = packer.pack();
     packer.ring(out.lots);
+    overgrowLots(in, rules, out, seed);
+    for (const Lot& l : out.gardens) {
+        dressGarden(l, out, seed);
+    }
     for (const Lot& l : out.lots) {
         composeFacade(l, out, seed);
     }
@@ -394,6 +398,7 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         out.ribbons.push_back({"commons", 8.0f, order++, {f.at(mid, 0.0), f.at(mid, 6.0)}});
         out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
+    growGreen(in, rules, packer, out, seed);
     dressVenues(in, out, seed);
     if (!ringway) {
         alignVistas(in);

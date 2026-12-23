@@ -81,6 +81,11 @@ void dressRingway(const Commons& ground, const Input& in, const Rules& rules, Ou
 void marketStall(Emit& e, double width, double depth, int index, Rng& rng);
 // A hanging or climbing plant from the jungle plant library (SM_*), `length` metres long.
 void hangingPlant(Emit& e, double x, double y, double z, double yaw, double length, Rng& rng);
+// The green of the streets (CityDistrictGreen.cpp). overgrowLots gives up a few old houses before the fronts are composed;
+// growGreen comes after the streets are dressed and plants round what stands there.
+void overgrowLots(const Input& in, const Rules& rules, Output& out, std::uint64_t seed);
+void dressGarden(const Lot& lot, Output& out, std::uint64_t seed);
+void growGreen(const Input& in, const Rules& rules, const Packer& packer, Output& out, std::uint64_t seed);
 void dressStreet(const Street& street, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
 
