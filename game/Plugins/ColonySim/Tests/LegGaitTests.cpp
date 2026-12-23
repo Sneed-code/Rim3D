@@ -362,3 +362,38 @@ TEST_CASE("Leg gait: no part of a leg goes into the ground, however broken it is
         CHECK(stretched < 0.001f);
     }
 }
+
+TEST_CASE("Leg gait: a striking arm skims over the ground instead of going through it, smoothly") {
+    const LegGait::Ground ground = [](LegVec near, LegVec& out) {
+        out = {near.x, near.y, 0.5f * gaitBumps(near.x, near.y)};
+        return true;
+    };
+    LegGait gait;
+    gait.init(gaitLegs(2), LegGaitRules{});
+    gait.reset(gaitAt(0, 0, 0), ground);
+    std::vector<LegVec> last;
+    float jump = 0.0f, deepest = 0.0f, touched = 0.0f;
+    for (int i = 0; i <= 120; ++i) {
+        // A claw comes down from in front and sweeps back under the body, a third of a metre too deep.
+        const float a = 0.6f - 2.6f * static_cast<float>(i) / 120.0f;
+        const LegVec shoulder{0.5f, 0.4f, 0.8f}, elbow{0.75f, 0.45f, 0.45f};
+        std::vector<LegVec> arm = {shoulder, elbow, elbow + LegVec{0.65f * std::cos(a), 0.0f, 0.65f * std::sin(a)}};
+        const std::vector<LegVec> clip = arm;
+        gait.keepUp(arm, ground);
+        for (size_t j = 0; j + 1 < arm.size(); ++j) {
+            CHECK(gaitGap(arm[j], arm[j + 1]) == doctest::Approx(gaitGap(clip[j], clip[j + 1])).epsilon(0.01));
+        }
+        const LegVec tip = arm.back();
+        deepest = std::max(deepest, 0.5f * gaitBumps(tip.x, tip.y) - tip.z);
+        touched = std::max(touched, gaitGap(tip, clip.back()));
+        if (i == 0) {
+            CHECK(gaitGap(tip, clip.back()) < 1e-4f);  // well up: the clip's own
+        } else {
+            jump = std::max(jump, gaitGap(tip, last.back()));
+        }
+        last = arm;
+    }
+    CHECK(touched > 0.2f);
+    CHECK(deepest <= 0.0f);
+    CHECK(jump < 0.08f);
+}

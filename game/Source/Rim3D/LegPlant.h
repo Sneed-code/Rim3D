@@ -24,7 +24,7 @@ class FSimLegPlant
 {
 public:
 	/** `Relative`: the drawn mesh in its actor's space, with its scale. False (and a warning) when a bone is missing. */
-	bool Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh& Mesh, const FTransform& Relative);
+	bool Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLegChain>& InArms, const USkeletalMesh& Mesh, const FTransform& Relative);
 	/**
 	 * For any other creature or machine on legs: finds them by the skeleton's shape (colony::findLegs) and keeps the clip's own
 	 * steps, laid on the ground (LegGait::follow). False when it has none. `YawOffset` is in `Relative` already.
@@ -57,6 +57,8 @@ private:
 		FVector Tip = FVector::ZeroVector;
 	};
 	TArray<FLeg> Legs;
+	/** Striking arms and jaws: no walking, only kept off the ground (LegGait::keepUp). */
+	TArray<FLeg> Arms;
 	colony::LegGait Gait;
 	bool bFollows = false;
 	int32 StepsTaken = 0;

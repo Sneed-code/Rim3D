@@ -81,6 +81,19 @@ void leg_bend(void* b, int leg, int count, float* joints) {
         joints[i * 3 + 2] = j[static_cast<size_t>(i)].z;
     }
 }
+void leg_keep_up(void* b, int count, float* joints) {
+    std::vector<LegVec> j;
+    for (int i = 0; i < count; ++i) {
+        j.push_back({joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]});
+    }
+    auto* s = static_cast<Bridge*>(b);
+    s->gait.keepUp(j, s->ground);
+    for (int i = 0; i < count; ++i) {
+        joints[i * 3] = j[static_cast<size_t>(i)].x;
+        joints[i * 3 + 1] = j[static_cast<size_t>(i)].y;
+        joints[i * 3 + 2] = j[static_cast<size_t>(i)].z;
+    }
+}
 float leg_rough(void* b) { return static_cast<Bridge*>(b)->gait.roughness(); }
 int leg_slips(void* b) { return static_cast<Bridge*>(b)->gait.slips(); }
 float leg_size(void* b) { return static_cast<Bridge*>(b)->gait.size(); }

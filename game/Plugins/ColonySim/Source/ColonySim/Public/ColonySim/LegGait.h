@@ -62,6 +62,7 @@ struct LegGaitRules {
     float slipSlope = 0.42f;      // a hold steeper than this may give way
     float slipShare = 0.10f;      // the way a foot slips
     float footShare = 0.10f;      // how far a foot's toes or claws reach round its tip
+    float armShare = 0.10f;       // how thick a striking arm or its claw is, the same way
     float girthShare = 0.06f;     // how thick a leg is by the foot: this much room between its middle and the ground, 1.6 times that higher up
 };
 
@@ -118,6 +119,9 @@ public:
     // The hip stays, lengths stay, and it bends the way the clip had it.
     // With `ground` the leg keeps out of it: the foot lies to the slope it stands on and no part of the leg goes through a hump.
     void bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground = nullptr) const;
+    // Keeps any other limb (a striking arm, jaws) over the ground: `joints` from its root to its end, in the world. It swings up
+    // about its root first and keeps the shape of its blow, so a claw that would go through the floor skims over it.
+    void keepUp(std::vector<LegVec>& joints, const Ground& ground) const;
     float size() const { return size_; }
 
 private:

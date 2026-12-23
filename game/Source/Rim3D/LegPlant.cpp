@@ -38,6 +38,7 @@ bool FSimLegPlant::InitFound(const USkeletalMesh& Mesh, const FTransform& Relati
 	Legs.Reset();
 	Gait = colony::LegGait();
 	bFollows = true;
+	Arms.Reset();
 	DrawnScale = Relative.GetScale3D().GetAbsMax();
 	const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
 	const TArray<FTransform>& Local = Ref.GetRefBonePose();
@@ -77,7 +78,7 @@ bool FSimLegPlant::InitFound(const USkeletalMesh& Mesh, const FTransform& Relati
 	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
 }
 
-bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh& Mesh, const FTransform& Relative)
+bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const TArray<FSimLegChain>& InArms, const USkeletalMesh& Mesh, const FTransform& Relative)
 {
 	Legs.Reset();
 	bFollows = false;
@@ -91,13 +92,9 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh&
 		const int32 Parent = Ref.GetParentIndex(Bone);
 		Rest[Bone] = Parent == INDEX_NONE ? Local[Bone] * Relative : Local[Bone] * Rest[Parent];
 	}
-	std::vector<colony::LegChain> Chains;
-	int32 PairsLeft = 0;
-	int32 PairsRight = 0;
-	for (const FSimLegChain& In : InLegs)
+	// Finds a limb's bones and its tip; `Joints` from its root to the tip at rest.
+	const auto Resolve = [&](const FSimLegChain& In, FLeg& Out, std::vector<colony::LegVec>& Joints)
 	{
-		FLeg Leg;
-		colony::LegChain Chain;
 		FTransform Last;
 		FVector Hip = FVector::ZeroVector;
 		for (const FName& Name : In.Bones)
@@ -105,27 +102,50 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh&
 			const int32 Index = Ref.FindBoneIndex(Name);
 			if (Index == INDEX_NONE)
 			{
-				UE_LOG(LogSimLegPlant, Warning, TEXT("%s has no bone %s for its legs (assets/animal_art.json): its feet aren't planted"), *Mesh.GetName(), *Name.ToString());
-				Legs.Reset();
-				Gait = colony::LegGait();
+				UE_LOG(LogSimLegPlant, Warning, TEXT("%s has no bone %s for its limbs (assets/animal_art.json): it isn't moved by rule"), *Mesh.GetName(), *Name.ToString());
 				return false;
 			}
 			Last = Rest[Index];
-			if (Leg.Bones.IsEmpty())
+			if (Out.Bones.IsEmpty())
 			{
 				Hip = Last.GetLocation();
 			}
-			Leg.Bones.Add(Name);
-			Chain.rest.push_back(LegPlantToSolver(Last.GetLocation()));
+			Out.Bones.Add(Name);
+			Joints.push_back(LegPlantToSolver(Last.GetLocation()));
 		}
-		const FVector Out = (Last.GetLocation() - Hip).GetSafeNormal2D();
-		const FVector Tip = Last.GetLocation() + (Out * In.Tip.X + FVector::UpVector * In.Tip.Y) * 100.0 * DrawnScale;
-		Leg.Tip = Last.InverseTransformPosition(Tip);
-		Chain.rest.push_back(LegPlantToSolver(Tip));
+		const FVector Outward = (Last.GetLocation() - Hip).GetSafeNormal2D();
+		const FVector Tip = Last.GetLocation() + (Outward * In.Tip.X + FVector::UpVector * In.Tip.Y) * 100.0 * DrawnScale;
+		Out.Tip = Last.InverseTransformPosition(Tip);
+		Joints.push_back(LegPlantToSolver(Tip));
+		return Out.Bones.Num() > 0;
+	};
+	std::vector<colony::LegChain> Chains;
+	int32 PairsLeft = 0;
+	int32 PairsRight = 0;
+	for (const FSimLegChain& In : InLegs)
+	{
+		FLeg Leg;
+		colony::LegChain Chain;
+		if (!Resolve(In, Leg, Chain.rest))
+		{
+			Legs.Reset();
+			Gait = colony::LegGait();
+			return false;
+		}
 		Chain.leftSide = Chain.rest.back().y > 0.0f;
 		Chain.pair = Chain.leftSide ? PairsLeft++ : PairsRight++;
 		Chains.push_back(MoveTemp(Chain));
 		Legs.Add(MoveTemp(Leg));
+	}
+	Arms.Reset();
+	for (const FSimLegChain& In : InArms)
+	{
+		FLeg Arm;
+		std::vector<colony::LegVec> Unused;
+		if (Resolve(In, Arm, Unused))
+		{
+			Arms.Add(MoveTemp(Arm));
+		}
 	}
 	Gait.init(MoveTemp(Chains), colony::LegGaitRules{});
 	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
@@ -173,18 +193,46 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	WorstMissCm = 0.0f;
 	std::vector<colony::LegVec> Joints;
 	TArray<FTransform> Bones;
-	for (int32 L = 0; L < Legs.Num(); ++L)
+	// Reads a limb's joints as the clip has them, and turns its bones from there to where `Joints` are now.
+	const auto Take = [&](const FLeg& Limb)
 	{
-		const FLeg& Leg = Legs[L];
-		StepsTaken += Gait.foot(static_cast<size_t>(L)).landed ? 1 : 0;
 		Joints.clear();
 		Bones.Reset();
-		for (const FName& Name : Leg.Bones)
+		for (const FName& Name : Limb.Bones)
 		{
 			Bones.Add(Posed.GetBoneTransformByName(Name, EBoneSpaces::ComponentSpace));
 			Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().GetLocation()) - Origin));
 		}
-		Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().TransformPosition(Leg.Tip)) - Origin));
+		Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().TransformPosition(Limb.Tip)) - Origin));
+	};
+	const auto Turn = [&](const FLeg& Limb, const std::vector<colony::LegVec>& Had)
+	{
+		for (int32 J = 0; J < Bones.Num(); ++J)
+		{
+			const size_t I = static_cast<size_t>(J);
+			const FVector From = Component.InverseTransformVector(LegPlantFromSolver(Had[I + 1] - Had[I]));
+			const FVector To = Component.InverseTransformVector(LegPlantFromSolver(Joints[I + 1] - Joints[I]));
+			FTransform& Bone = Bones[J];
+			Bone.SetRotation(FQuat::FindBetweenVectors(From, To) * Bone.GetRotation());
+			Bone.SetLocation(Component.InverseTransformPosition(LegPlantFromSolver(Joints[I]) + Origin));
+			Posed.SetBoneTransformByName(Limb.Bones[J], Bone, EBoneSpaces::ComponentSpace);  // hip first: the rest hangs from it
+		}
+	};
+	for (const FLeg& Arm : Arms)
+	{
+		Take(Arm);
+		const std::vector<colony::LegVec> Had = Joints;
+		Gait.keepUp(Joints, Height);
+		if (FVector::Dist(LegPlantFromSolver(Joints.back()), LegPlantFromSolver(Had.back())) > 0.1)
+		{
+			Turn(Arm, Had);
+		}
+	}
+	for (int32 L = 0; L < Legs.Num(); ++L)
+	{
+		const FLeg& Leg = Legs[L];
+		StepsTaken += Gait.foot(static_cast<size_t>(L)).landed ? 1 : 0;
+		Take(Leg);
 		const std::vector<colony::LegVec> Had = Joints;
 		Gait.bend(static_cast<size_t>(L), Joints, bCareful ? &Height : nullptr);
 		if (bHold)
@@ -206,16 +254,7 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 				}
 			}
 		}
-		for (int32 J = 0; J < Bones.Num(); ++J)
-		{
-			const size_t I = static_cast<size_t>(J);
-			const FVector From = Component.InverseTransformVector(LegPlantFromSolver(Had[I + 1] - Had[I]));
-			const FVector To = Component.InverseTransformVector(LegPlantFromSolver(Joints[I + 1] - Joints[I]));
-			FTransform& Bone = Bones[J];
-			Bone.SetRotation(FQuat::FindBetweenVectors(From, To) * Bone.GetRotation());
-			Bone.SetLocation(Component.InverseTransformPosition(LegPlantFromSolver(Joints[I]) + Origin));
-			Posed.SetBoneTransformByName(Leg.Bones[J], Bone, EBoneSpaces::ComponentSpace);  // hip first: the rest hangs from it
-		}
+		Turn(Leg, Had);
 		if (!bHold && Gait.foot(static_cast<size_t>(L)).swing < 0.0f)
 		{
 			WorstMissCm = FMath::Max(WorstMissCm, static_cast<float>(FVector::Dist(LegPlantFromSolver(Joints.back()), LegPlantFromSolver(Gait.foot(static_cast<size_t>(L)).at))));

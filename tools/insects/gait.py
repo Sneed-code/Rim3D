@@ -37,7 +37,7 @@ class Walker:
     """`arm`: the armature, whose object matrix this moves. `chains`: from legs.py. `ground(x, y, z) -> (height)` or None.
     The model faces its own -Y; `scale` as the armature's."""
 
-    def __init__(self, arm, chains, ground, scale=1.0):
+    def __init__(self, arm, chains, ground, scale=1.0, arms=()):
         self.arm, self.scale, self.lib = arm, scale, library()
         self.chains = [c["bones"] for c in chains]
         self.base = arm.matrix_world.copy()  # the import's own turn
@@ -56,6 +56,12 @@ class Walker:
             sides.append(side)
             order.append(pairs.get(side, 0))
             pairs[side] = order[-1] + 1
+        self.arms = []  # other limbs that keep off the ground: (bones, tip in the last one's space)
+        for c in arms:
+            pts = [self.base @ arm.data.bones[b].head_local for b in c["bones"]]
+            out = (pts[-1] - pts[0]) * V((1, 1, 0))
+            tip = pts[-1] + out.normalized() * c["tip"][0] * scale + V((0, 0, c["tip"][1] * scale))
+            self.arms.append((c["bones"], arm.data.bones[c["bones"][-1]].matrix_local.inverted() @ (self.base.inverted() @ tip)))
         arm.data.pose_position = "POSE"
         self.count = len(chains[0]["bones"]) + 1
         self.fn = GROUND(lambda n, o: self.on_ground(ground, n, o))
@@ -126,19 +132,37 @@ class Walker:
                 for j in range(self.count - 1):
                     clip = pts[j + 1] - pts[j]
                     new[j + 1] = new[j] + (bent[j + 1] - bent[j]).lerp(clip, t).normalized() * clip.length
-            for j, b in enumerate(bones):
-                old_dir = (back.to_3x3() @ (pts[j + 1] - pts[j])).normalized()
-                new_dir = (back.to_3x3() @ (new[j + 1] - new[j])).normalized()
-                turn = old_dir.rotation_difference(new_dir).to_matrix()
-                m = (turn @ mats[j].to_3x3()).to_4x4()
-                m.translation = back @ new[j]
-                want[b] = m
+            self.turned(bones, mats, pts, new, back, want)
+        for bones, tip in self.arms:
+            mats = [arm.pose.bones[b].matrix.copy() for b in bones]
+            pts = [world @ m.translation for m in mats] + [world @ (mats[-1] @ tip)]
+            buf = floats(pts)
+            self.lib.leg_keep_up(self.h, len(pts), buf)
+            new = [V(buf[j * 3:j * 3 + 3]) for j in range(len(pts))]
+            if max((a - b).length for a, b in zip(new, pts)) > 1e-4:
+                self.turned(bones, mats, pts, new, back, want)
         for i, bones in enumerate(self.chains):  # parents first
             if i in self.skip:
                 continue
             for b in bones:
                 arm.pose.bones[b].matrix = want[b]
                 view_layer.update()
+        for bones, _ in self.arms:
+            for b in bones:
+                if b in want:
+                    arm.pose.bones[b].matrix = want[b]
+                    view_layer.update()
+
+    @staticmethod
+    def turned(bones, mats, pts, new, back, want):
+        """The matrices of a limb's bones that take its joints from `pts` to `new`."""
+        for j, b in enumerate(bones):
+            old_dir = (back.to_3x3() @ (pts[j + 1] - pts[j])).normalized()
+            new_dir = (back.to_3x3() @ (new[j + 1] - new[j])).normalized()
+            turn = old_dir.rotation_difference(new_dir).to_matrix()
+            m = (turn @ mats[j].to_3x3()).to_4x4()
+            m.translation = back @ new[j]
+            want[b] = m
 
     def drive(self, t, hit_at, room, kg):
         """The body's weight in a blow, as the game lays it on (StrikeDrive.h): pass to `pose` as `extra`."""

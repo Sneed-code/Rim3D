@@ -118,9 +118,13 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 			}
 		}
 	}
-	const TArray<TSharedPtr<FJsonValue>>* LegList = nullptr;
-	if (Json.TryGetArrayField(TEXT("legs"), LegList))
+	for (const bool bArms : {false, true})
 	{
+		const TArray<TSharedPtr<FJsonValue>>* LegList = nullptr;
+		if (!Json.TryGetArrayField(bArms ? TEXT("arms") : TEXT("legs"), LegList))
+		{
+			continue;
+		}
 		for (const TSharedPtr<FJsonValue>& Value : *LegList)
 		{
 			const TSharedPtr<FJsonObject> LegJson = Value->AsObject();
@@ -136,7 +140,7 @@ bool FSimMachineRig::Read(const FJsonObject& Json)
 				One.Bones.Add(FName(*Bone->AsString()));
 			}
 			One.Tip = FVector2D((*Tip)[0]->AsNumber(), (*Tip)[1]->AsNumber());
-			Legs.Add(MoveTemp(One));
+			(bArms ? Arms : Legs).Add(MoveTemp(One));
 		}
 	}
 	const TSharedPtr<FJsonObject>* SeverJson = nullptr;

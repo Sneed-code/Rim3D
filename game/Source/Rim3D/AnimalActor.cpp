@@ -598,7 +598,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					// The hive insects step by rule; any other thing on legs keeps its clip's steps, laid on the ground.
 					if (Model.Rig.Legs.Num() > 0)
 					{
-						Feet.Init(Model.Rig.Legs, *Model.Mesh, Posed->GetRelativeTransform());
+						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform());
 					}
 					else if (Model.Rig.Segments.Num() == 0)
 					{

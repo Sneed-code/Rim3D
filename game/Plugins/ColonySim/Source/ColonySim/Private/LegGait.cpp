@@ -504,6 +504,50 @@ void LegGait::bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground
     }
 }
 
+void LegGait::keepUp(std::vector<LegVec>& joints, const Ground& ground) const {
+    const LegVec up = last_.up;
+    const float room = size_ * rules_.armShare;
+    const auto sunk = [&](LegVec p, float girth) {
+        LegVec floor = p;
+        return ground(floor, floor) ? girth - legDot(p - floor, up) : 0.0f;
+    };
+    for (int pass = 0; pass < 4; ++pass) {
+        bool moved = false;
+        for (size_t i = 0; i + 1 < joints.size(); ++i) {
+            // How far the rest of the limb has to come up: its joints, and along its bones.
+            float worst = 0.0f;
+            for (size_t k = i; k + 1 < joints.size(); ++k) {
+                const LegVec bone = joints[k + 1] - joints[k];
+                for (int part = 1; part <= 4; ++part) {
+                    const float share = 0.25f * static_cast<float>(part);
+                    // On its own bone a place part of the way along comes up by only that part.
+                    // A claw or blade is curved: its belly hangs below the line from its joint to its point.
+                    const float girth = k + 2 == joints.size() && part < 4 ? room * 2.6f : room;
+                    worst = std::max(worst, sunk(joints[k] + bone * share, girth) / (k == i ? share : 1.0f));
+                }
+            }
+            if (worst < size_ * 0.002f) {
+                break;
+            }
+            const LegVec bone = joints[i + 1] - joints[i];
+            const float length = legLength(bone);
+            const float rise = legDot(bone, up);
+            const float most = std::max(rise, length * 0.9f);
+            const float now = std::min(rise + worst, most);
+            const LegVec flat = legUnit(bone - up * rise, last_.forward);
+            const LegVec end = joints[i] + flat * std::sqrt(std::max(0.0f, length * length - now * now)) + up * now;
+            const LegVec by = end - joints[i + 1];
+            for (size_t k = i + 1; k < joints.size(); ++k) {
+                joints[k] = joints[k] + by;
+            }
+            moved = true;
+        }
+        if (!moved) {
+            break;
+        }
+    }
+}
+
 std::vector<LegFound> findLegs(const std::vector<LegBone>& bones) {
     std::vector<LegFound> found;
     const int count = static_cast<int>(bones.size());

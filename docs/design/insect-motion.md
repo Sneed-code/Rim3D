@@ -32,6 +32,8 @@ All numbers are in `LegGaitRules`; nothing is random (which foot slips follows f
   hump (knees go round or over it, the foot comes off a little rather than sinks in). `footShare` and `girthShare` are the
   foot's reach and the leg's thickness. Measured on the warrior over broken ground: at most 15 cm deep before, now a claw tip
   of 1 to 4 cm.
+- Striking arms and jaws (`rig.arms` in `animal_art.json`, written like `legs`) go through `keepUp`: a claw whose clip would take
+  it through the floor (the ravager's did, by 32 cm) swings up about its root and skims over instead.
 - `follow`: the clip keeps its own walk and the rule lays it on the ground. For everything else. On an even floor it changes
   nothing. A two-legged body stays upright and lets its hips down to the lower foot instead of tilting. The clip plays a
   little faster on rough ground, for the shorter steps.
