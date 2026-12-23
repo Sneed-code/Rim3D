@@ -377,6 +377,8 @@ class Kit:
 
     def lathe(self, prof, mat, seg=24, m=None, tone=None, cap=True, a0=0.0, a1=math.tau, mats=None):
         """Profile [(r, z)] turned about z."""
+        if self.fine > 1 and 7 < seg < 16 and max(r for r, _ in prof) > .02 and abs(a1 - a0 - math.tau) < 1e-6:
+            seg = 16                                                                    # seen from close: a pipe is round, not a bar with sides
         full = abs(a1 - a0 - math.tau) < 1e-6
         n = seg if full else seg + 1
         A = [a0 + (a1 - a0) * i / seg for i in range(n)]
@@ -412,6 +414,8 @@ class Kit:
     def tube(self, pts, r, mat, seg=6, tone=None, smooth=True, flat=1.0, nrm=None):
         """Round bar through the points; r a number or one a point; flat squeezes it along nrm."""
         P = [Vector(p) for p in pts]
+        if self.fine > 1 and (max(r) if isinstance(r, (list, tuple)) else r) > .014:
+            seg = max(seg, 12)                                                          # seen from close: a pipe is round, not a six-sided bar
         rr = r if isinstance(r, (list, tuple)) else [r] * len(P)
         V, up = [], None
         for i, p in enumerate(P):
