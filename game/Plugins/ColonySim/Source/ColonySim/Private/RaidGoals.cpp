@@ -661,4 +661,8 @@ bool RaidSystem::scoutFirst(const std::string& faction, float points, uint32_t& 
     return true;
 }
 
+bool RaidSystem::raidDue(int64_t within) const {
+    return std::any_of(state_.pending.begin(), state_.pending.end(), [&](const PendingRaid& p) { return p.at - now() < within; });
+}
+
 }  // namespace colony

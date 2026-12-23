@@ -604,6 +604,119 @@ void TradeSystem::noteArrested(Entity pawn) {
     }
 }
 
+// ---- One traveller ----------------------------------------------------------------------------
+
+Entity TradeSystem::sendTraveller(const std::string& faction, float hours, std::string& error) {
+    const Def* def = defs_.find("Factions", faction);
+    if (def == nullptr) {
+        error = "no Factions def '" + faction + "'";
+        return kNoEntity;
+    }
+    double sx = 0.0;
+    double sy = 0.0;
+    int n = 0;
+    for (const auto [pawn, colonist, pos] : things_.registry().view<const Colonist, const Position>().each()) {
+        if (fighters_.factionOf(pawn) == kPlayerFaction && !health_.incapacitated(pawn)) {
+            sx += static_cast<double>(pos.x);
+            sy += static_cast<double>(pos.y);
+            ++n;
+        }
+    }
+    Visit visit;
+    visit.faction = faction;
+    visit.side = raids_.factionId(faction);
+    const float mx = n > 0 ? static_cast<float>(sx / n) : static_cast<float>(map_.width()) * 0.5f;
+    const float my = n > 0 ? static_cast<float>(sy / n) : static_cast<float>(map_.height()) * 0.5f;
+    if (!gatherSpot(mx, my, visit.spot) || !pickEntry(visit.spot, -1, visit.entry)) {
+        error = "nobody can reach the colony";
+        return kNoEntity;
+    }
+    // Somebody who can look after themselves, when the faction has guards.
+    std::vector<std::pair<std::string, VisitorRole>> bring;
+    KindInfo info;
+    if ((!pickKinds(*def, "guardKinds", VisitorRole::Visitor, 1, bring, error) && !pickKinds(*def, "visitorKinds", VisitorRole::Visitor, 1, bring, error)) ||
+        !readKind(bring.front().first, info, error)) {
+        return kNoEntity;
+    }
+    visit.id = state_.nextVisit++;
+    visit.arrivedAt = now();
+    visit.leaveAt = now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour));
+    visit.nextWander = now() + rules_.wanderEverySeconds;
+    visit.started = 1;
+    spawnGroup(visit, bring, {info}, {visit.entry}, false);
+    if (visit.members.empty()) {
+        error = "nobody can reach the colony";
+        return kNoEntity;
+    }
+    const Entity pawn = visit.members.front();
+    state_.visits.push_back(std::move(visit));
+    return pawn;
+}
+
+void TradeSystem::hostAlone(const std::string& faction, Entity pawn, float hours) {
+    takeOut(pawn);
+    Visit visit;
+    visit.faction = faction;
+    visit.side = raids_.factionId(faction);
+    visit.entry = visit.spot = cellOf(things_.registry().get<Position>(pawn));
+    visit.id = state_.nextVisit++;
+    visit.arrivedAt = now();
+    visit.leaveAt = now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour));
+    visit.nextWander = now() + rules_.wanderEverySeconds;
+    const uint32_t id = visit.id;
+    state_.visits.push_back(std::move(visit));
+    joinVisit(id, pawn);
+}
+
+void TradeSystem::takeOut(Entity pawn) {
+    for (size_t i = 0; i < state_.visits.size(); ++i) {
+        Visit& visit = state_.visits[i];
+        const auto at = std::find(visit.members.begin(), visit.members.end(), pawn);
+        if (at == visit.members.end()) {
+            continue;
+        }
+        visit.members.erase(at);
+        if (visit.trader == pawn) {
+            visit.trader = kNoEntity;
+        }
+        if (visit.members.empty() && visit.kind == VisitKind::Visitors) {
+            state_.visits.erase(state_.visits.begin() + static_cast<std::ptrdiff_t>(i));
+        }
+        break;
+    }
+    things_.registry().remove<Visitor>(pawn);
+}
+
+bool TradeSystem::joinVisit(uint32_t id, Entity pawn) {
+    const auto visit = std::find_if(state_.visits.begin(), state_.visits.end(), [&](const Visit& v) { return v.id == id; });
+    if (visit == state_.visits.end()) {
+        return false;
+    }
+    std::string ignored;
+    if (!fighters_.setFaction(pawn, visit->side, ignored)) {
+        return false;
+    }
+    things_.registry().emplace_or_replace<Visitor>(pawn, Visitor{id, VisitorRole::Visitor});
+    Fighter& f = fighters_.enlist(pawn, "visiting");
+    f.mode = FightMode::Flee;
+    f.advances = false;
+    f.hasGoal = true;
+    f.goal = visit->spot;
+    fighters_.replan(pawn);
+    visit->members.insert(std::upper_bound(visit->members.begin(), visit->members.end(), pawn), pawn);
+    ++visit->started;
+    return true;
+}
+
+void TradeSystem::sendHome(Entity pawn) {
+    for (Visit& visit : state_.visits) {
+        if (visit.phase == VisitPhase::Staying && std::find(visit.members.begin(), visit.members.end(), pawn) != visit.members.end()) {
+            leave(visit);
+            return;
+        }
+    }
+}
+
 // ---- Starting a visit -------------------------------------------------------------------------
 
 bool TradeSystem::readKind(const std::string& kindName, KindInfo& out, std::string& error) const {

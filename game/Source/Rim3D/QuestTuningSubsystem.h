@@ -21,8 +21,9 @@ struct FQuestTuningStats
 };
 
 /**
- * The menu that tunes side quests (docs/design/world-quests.md "The tuning menu"), drawn inside the quest window behind its
- * "Tune side quests" button: how often, how hard, what they pay, and every kind of quest, twist, ending, enemy and place on its
+ * The menu that tunes the difficulty of the game (docs/design/difficulty.md) and side quests (docs/design/world-quests.md "The
+ * tuning menu"), drawn inside the quest window behind its "Difficulty and tuning" button and as the settings' Difficulty page:
+ * presets from peaceful to brutal, how much level, wealth and time count, how often quests come, how hard, what they pay, and every kind of quest, twist, ending, enemy and place on its
  * own. The knobs come from the sim (colony::QuestTuning), so new content shows up by itself.
  *
  * A change goes to the sim at once (QuestTuningCommand) and to Saved/QuestTuning.txt, which every game started or loaded later
@@ -44,6 +45,8 @@ public:
 	// ---- What a click does (the menu calls these; the smoke test calls them too) ----------------
 	/** Sets one knob; false if there is none of that name. */
 	bool SetKnob(const std::string& Key, float Value);
+	/** One of the difficulty presets by its name ("Hard"); the knobs it doesn't name stay as they are. */
+	bool SetPreset(const std::string& Label);
 	/** Everything back to the game's own numbers. */
 	void ResetAll();
 	/** The settings as text, and from text; false (nothing changed) if it can't be read. */

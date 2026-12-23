@@ -1035,7 +1035,8 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// accepted quest: it is under way from now on and no event comes on top of it.
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1252,8 +1253,14 @@ struct UnstuckCommand {
 // The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
 // ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
 // of stamina (Unreal then doesn't jump).
+// With `charge` over 0 (the jump key held, 0 to 1) and the high jump talent it is a leap the sim moves (ParkourSystem::leap):
+// up to the talent's height, on along (dx, dy) at `speed` metres a real second (0: straight up, or onto what is just ahead).
 struct JumpCommand {
     Entity pawn = kNoEntity;
+    float charge = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float speed = 0.0f;
 };
 
 // The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,

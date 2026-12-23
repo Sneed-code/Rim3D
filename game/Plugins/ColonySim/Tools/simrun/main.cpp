@@ -57,6 +57,7 @@
 #include "HouseScenario.h"
 #include "PowerScenario.h"
 #include "WorldMap.h"
+#include "DifficultyTable.h"
 #include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "ColonySim/Animals.h"
@@ -186,6 +187,8 @@ struct Options {
     std::string raidFaction;    // --raid-faction X: only this one
     float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
+    int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
     std::string narrator;    // --narrator NAME: a SetNarratorCommand at the first step (T1)
@@ -329,6 +332,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.factionPoints = static_cast<float>(std::atof(argv[++i]));
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
             out.raidSoak = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
+            out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
+            out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
             out.raidStrategy = argv[++i];
         } else if (std::strcmp(arg, "--raid") == 0 && hasValue) {
@@ -1047,6 +1054,11 @@ int main(int argc, char** argv) {
     // The power check (E5): its own small map and script; 3 days unless --days says.
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
+    }
+
+    // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.difficultyTable > 0) {
+        return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }
 
     // The raid soak (F7): firefights and raids over many seeds, from --seed on.
@@ -1865,22 +1877,18 @@ int main(int argc, char** argv) {
         }
     }
 
-    // Narrator (docs/design/narrator.md): the letters it sent. A narrator with a threat cycle must have
-    // sent its first big threat in the cycle's first "on" days once the run has passed them.
+    // Narrator (docs/design/narrator.md): the letters it sent. Nothing hostile comes in the
+    // first days (only the first raid may, from day 3).
     if (!options.narrator.empty()) {
         std::printf("{\"narrator\":{\"name\":\"%s\",\"letters\":%d,\"bigThreats\":%d,\"firstThreatDay\":%.2f,"
                     "\"threatPoints\":%.0f,\"wealth\":%.0f}}\n",
                     options.narrator.c_str(), letters, threatLetters, firstThreatDay,
                     static_cast<double>(sim.narrator().threatPoints()), static_cast<double>(sim.raids().colonyWealth()));
         const colony::Def* def = sim.defs().find("Narrators", options.narrator);
-        if (options.check && def != nullptr && def->has("threatCycle.onDays")) {
-            const double first = def->number("threatCycle.firstThreatDay");
-            const double last = first + def->number("threatCycle.onDays");
-            if (options.days >= last && (firstThreatDay < first || firstThreatDay > last + 0.02)) {
-                std::fprintf(stderr, "check failed: the first big threat came on day %.2f, not between %.1f and %.1f\n",
-                             firstThreatDay, first, last);
-                return 1;
-            }
+        const double first = def != nullptr ? def->number("threatCycle.firstThreatDay") : 0.0;
+        if (options.check && firstThreatDay >= 0.0 && firstThreatDay < std::min(first, 3.0)) {
+            std::fprintf(stderr, "check failed: the first raid came on day %.2f\n", firstThreatDay);
+            return 1;
         }
     }
 

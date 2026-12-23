@@ -190,6 +190,7 @@ struct Health {
 
     // ---- Derived. Never saved or hashed.
     float lineageHp = 1.0f;      // the lineage's hit points and blood (Orcoid 1.1), set with the genes; not saved
+    float levelHp = 1.0f;        // the main character's level (+2% a level, talents.md), set by TalentSystem::applyLevel
     float stageHp = 1.0f;        // young animals: the life stage's healthScaleFactor, set by AnimalSystem (N4 leftovers)
     bool downed = false;
     float pain = 0.0f;

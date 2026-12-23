@@ -1,9 +1,12 @@
 [
   {
     "defName": "RaidRules", "source": "RimWorld wiki",
-    "wealthPoints": [[0, 0], [14000, 0], [400000, 2400], [700000, 3600], [1000000, 4200]],
-    "pointsPerColonist": [[0, 15], [10000, 15], [400000, 140], [1000000, 200]],
-    "daysPassedFactor": [[10, 0.7], [40, 1.0]],
+    "difficulty": {
+      "base": 10, "perLevel": 1, "perDay": 0.01, "questLevelShare": 0.6667, "eventLevelShare": 0.3333, "perPerson": 6.8, "mechFighterPower": 60,
+      "wealthPerHead": [[0, 0.4], [2500, 0.5], [6000, 0.85], [10000, 1.0], [20000, 1.15], [50000, 1.4], [150000, 1.8]],
+      "gearCost": [[0, 40], [300, 45], [650, 55], [1000, 65], [1750, 85], [5000, 140], [12000, 200]]
+    },
+    "plansMinPoints": 90, "cleverAtPoints": 600,
     "buildingWealthFactor": 0.5,
     "threatScale": 1.0,
     "adaptGrowth": [[-60, 3], [0, 1], [60, 0.5], [120, 0.25]],
@@ -55,10 +58,10 @@
       "WindTurbine": 2, "Turret_": 2, "OrbitalTradeBeacon": 1.5, "DrugLab": 1.5, "ElectricSmithy": 1.5, "TableMachining": 1.5, "SimpleResearchBench": 1,
       "FueledSmithy": 1, "ElectricStove": 0.8, "FueledStove": 0.8
     },
-    "unverified": ["adaptGrowth", "fleeLostFraction", "giveUpHoursMin", "giveUpHoursMax", "daysPassedFactor", "builderShare", "pointsPerMortar",
+    "unverified": ["adaptGrowth", "fleeLostFraction", "giveUpHoursMin", "giveUpHoursMax", "builderShare", "pointsPerMortar",
                    "mortarsMax", "coverLinesMin", "coverLinesMax", "coverLengthMin", "coverLengthMax", "shellsPerMortar", "resupplyAt", "resupplyShells",
                    "siegeAssaultLost"],
-    "ours": ["squadThinkEvery", "underFireResponds", "fightWhenCaught", "caughtRange", "advanceRatio", "holdRatio", "hysteresis", "retargetDistance", "edgeDepth", "alarmThinkEvery", "alarmUnseenHours",
+    "ours": ["difficulty", "plansMinPoints", "cleverAtPoints", "squadThinkEvery", "underFireResponds", "fightWhenCaught", "caughtRange", "advanceRatio", "holdRatio", "hysteresis", "retargetDistance", "edgeDepth", "alarmThinkEvery", "alarmUnseenHours",
              "sightRange", "keepWorkingRadius", "defenseLine", "defenderLeash", "spotLeash", "lineMoves", "shelterSearch", "shelterFlee", "shelterDanger",
              "weightAssault", "weightSappers", "weightDropPods", "weightThieves", "weightKidnappers", "blockedBoost", "dropPodsMinPoints",
              "dropMinDistance", "dropMaxDistance", "sapDamage", "sapReach", "sapSearch", "grabReach", "stealMass", "kidnapRange", "seizeRange",
@@ -67,7 +70,7 @@
              "coverShare", "haulPerPoint", "chargeReach", "chargeSeconds", "chargeRadius", "chargeDamage", "hiddenSight", "hiddenSightDay", "strikeRange",
              "takeShare", "eatRange", "eatSeconds", "preyAlone", "scoutCount", "scoutMinPoints", "scoutStaleDays", "scoutDistance", "scoutLookSeconds",
              "scoutStops", "scoutWaitHours", "scoutChance", "sabotage"],
-    "notes": "Raid points from the wiki's Raid points page: wealth points and points per colonist by storyteller wealth, Strive to survive (threat scale 1), the starting factor 0.7 to day 10 and 1 from day 40 (straight line between: unverified), adaptation from the wiki: AdaptDays start at 0 (factor 0.8), cannot pass 0 in the first 30 days, grow every 12 hours by the step list (the wiki's table halved; whether its numbers are per check or per day is unclear, we took per day), fall by 30 (6 to 11 colonists) when a colonist dies and by 8 to 3.5 when one goes down, stay between -60 and 100; the factor curve is blended with 1 by the difficulty's adaptationImpact and grows by its adaptationGrowth. fleeLostFraction and the give-up time (RimWorld's 26,000 to 38,000 ticks) are recalled from RimWorld's assault plan."
+    "notes": "Raid points follow sneed's own rule (12-23, docs/design/difficulty.md), not RimWorld's wealth curves; adaptation only as relief after losses. Adaptation from the wiki: AdaptDays start at 0 (factor 0.8), cannot pass 0 in the first 30 days, grow every 12 hours by the step list (the wiki's table halved; whether its numbers are per check or per day is unclear, we took per day), fall by 30 (6 to 11 colonists) when a colonist dies and by 8 to 3.5 when one goes down, stay between -60 and 100; the factor curve is blended with 1 by the difficulty's adaptationImpact and grows by its adaptationGrowth. fleeLostFraction and the give-up time (RimWorld's 26,000 to 38,000 ticks) are recalled from RimWorld's assault plan."
 
   }
 ]

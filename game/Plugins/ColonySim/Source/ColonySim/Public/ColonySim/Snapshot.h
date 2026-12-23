@@ -397,6 +397,8 @@ struct ThingView {
     // Slaves (docs/design/prisoners.md, Slaves): the colony's slave, and its suppression (0 to 1; low means it may rebel).
     // The player frees one with SetPrisonerModeCommand "Emancipate" or "Release".
     bool slave = false;
+    bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
+    bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
@@ -886,9 +888,14 @@ struct QuestView {
     int64_t deadline = 0;
     int people = 0;
     float points = 0.0f;
+    int effort = 0;           // 1 to 5, or 0 for one that asks nothing (docs/design/difficulty.md)
+    std::string effortName;   // "hard"
+    std::string effortWho;    // who to bring
+    int xp = 0;               // what the main character gets for it
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
     bool story = false;
+    bool main = false;  // of the main line; everything else is a side quest
     int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
     struct Step {
         std::string label;
@@ -899,6 +906,10 @@ struct QuestView {
     std::vector<Step> steps;
     // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
     // colony's own map (`siteHome`), its middle and radius in metres.
+    // Under way now, so no event comes on top of it; or it can be made so with QuestCommand "start" ("Start now").
+    bool started = false;
+    bool canStart = false;
+    std::string startWhy;  // why not, when it is one that has a "Start now"
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
@@ -1292,7 +1303,14 @@ struct NarratorView {
     DefId difficulty;
     float wealth = 0.0f;
     float threatPoints = 0.0f;
+    float questPoints = 0.0f;      // the same for a quest of fair effort
     uint32_t incidents = 0;
+    // When things happen (docs/design/narrator.md): game second the next event of each side is due if nothing holds it (-1
+    // none), what holds them now in plain words (empty: nothing), and how much faster they tick after having been held.
+    int64_t nextHostileAt = -1;
+    int64_t nextFriendlyAt = -1;
+    std::string heldBy;
+    float buildUp = 0.0f;
     std::vector<NarratorConditionView> conditions;  // T2: the spells in force now
 };
 
@@ -1339,6 +1357,10 @@ struct TalentView {
     float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
     float barrierFull = 0.0f;
     bool killStreak = false;            // the moment after a kill in which some talents count
+    int traitPoints = 0;                // one a level, only counted so far
+    float hpFactor = 1.0f;              // times her base hit points at this level
+    float chargedJump = 1.0f;           // how many times its usual height a fully charged jump goes (1: no charging)
+    bool darkVision = false;            // sees better in the dark, and the night vision key works
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.

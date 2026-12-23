@@ -1639,6 +1639,7 @@ bool AircraftSystem::restore(const AircraftSaved& saved, std::string& error) {
     }
     aircraft_ = std::move(loaded);
     nextId_ = saved.nextId;
+    robotSolids();  // solid from the first step on, as they were in the game that was saved
     return true;
 }
 

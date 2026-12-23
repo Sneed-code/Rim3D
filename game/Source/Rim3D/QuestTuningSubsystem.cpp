@@ -13,6 +13,9 @@
 
 #include "ColonySim/Commands.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Clock.h"
+#include "ColonySim/Narrator.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 
 #include <algorithm>
@@ -36,7 +39,7 @@ namespace
 	{
 		if (Knob.unit == "%")
 		{
-			return "%.0f%%";
+			return Knob.step < 0.01f ? "%.2f%%" : "%.0f%%";
 		}
 		if (Knob.unit == "x")
 		{
@@ -141,6 +144,26 @@ bool UQuestTuningSubsystem::SetKnob(const std::string& Key, float Value)
 	return true;
 }
 
+bool UQuestTuningSubsystem::SetPreset(const std::string& Label)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!Bridge || !Bridge->GetColonySim())
+	{
+		return false;
+	}
+	for (const colony::QuestPreset& Preset : Bridge->GetColonySim()->quests().tuning().presets())
+	{
+		if (Preset.label == Label)
+		{
+			std::vector<colony::QuestTune> Wanted = Set;
+			Wanted.insert(Wanted.end(), Preset.set.begin(), Preset.set.end());
+			Apply(std::move(Wanted));
+			return true;
+		}
+	}
+	return false;
+}
+
 void UQuestTuningSubsystem::ResetAll()
 {
 	Apply({});
@@ -192,7 +215,7 @@ void UQuestTuningSubsystem::Draw(USimSubsystem& Bridge, float Scale)
 	}
 	Stats.Rows = 0;
 	ImGui::PushStyleColor(ImGuiCol_Text, QtGrey);
-	ImGui::TextWrapped("Changes save by themselves and count for the next quest offered, in every game. The main story is not touched.");
+	ImGui::TextWrapped("How hard the game is, and what the side quests are like. You can change it at any time: it saves by itself and counts for the next raid and the next quest, in every game.");
 	ImGui::PopStyleColor();
 
 	if (ImGui::Button("Copy my settings"))
@@ -227,6 +250,27 @@ void UQuestTuningSubsystem::Draw(USimSubsystem& Bridge, float Scale)
 	}
 
 	const colony::QuestTuning& Tuning = Sim->quests().tuning();
+	// The presets, and what they come to now.
+	bool bLit = false;
+	for (const colony::QuestPreset& Preset : Tuning.presets())
+	{
+		const bool bOn = !bLit && Tuning.matches(Set, Preset);
+		bLit = bLit || bOn;
+		if (ColonyHud::Button(FString(UTF8_TO_TCHAR(Preset.label.c_str())) + TEXT("##preset"), bOn, ImVec2(104.0f * Scale, 0.0f)))
+		{
+			SetPreset(Preset.label);
+		}
+		ColonyHud::Tip(UTF8_TO_TCHAR(Preset.help.c_str()));
+		ImGui::SameLine();
+	}
+	ColonyHud::TextColored(ColonyHud::TextDim(), bLit ? TEXT("") : TEXT("Your own mix"));
+	const colony::RaidSystem::Threat Raid = Sim->raids().threat(false);
+	const colony::RaidSystem::Threat Quest = Sim->raids().threat(true);
+	ImGui::PushStyleColor(ImGuiCol_Text, QtGrey);
+	ImGui::TextWrapped("Right now: you are level %d on day %d with %.0f fighters. Difficulty %.0f for random raids (about %.0f as well armed as your people), %.0f for a fair quest.",
+		Raid.level, static_cast<int>(Sim->time().day()) + 1, Raid.fighters, Raid.difficulty,
+		FMath::Max(1.0f, FMath::RoundToFloat(Sim->narrator().threatPoints() / FMath::Max(1.0f, Raid.enemyCost))), Quest.difficulty);
+	ImGui::PopStyleColor();
 	std::string Group;
 	bool bGroupOpen = false;
 	for (const colony::QuestKnob& Knob : Tuning.knobs())

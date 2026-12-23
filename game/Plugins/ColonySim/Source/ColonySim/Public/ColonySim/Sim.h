@@ -19,6 +19,7 @@
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Errands.h"
+#include "ColonySim/Travellers.h"
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/ThreatMap.h"
 #include "ColonySim/World.h"
@@ -351,6 +352,25 @@ public:
     void writeSnapshot(Snapshot& out) const;
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
+    int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
+    int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
+    // One thing at a time (sneed 2026-12-23, docs/design/narrator.md): enemies are on the colony's map; or anything else is under
+    // way that a quest's raid must wait for (the main character is away, a quest is being done at its place); or, for chance
+    // events, a quest's raid is about to come as well. `why` gets it in plain words.
+    bool homeAttacked() const;
+    bool homeBusy(std::string* why = nullptr) const;
+    bool eventsHeld(std::string* why = nullptr) const;
+    bool placesWait() const { return home_ != nullptr ? home_->homeAttacked() : homeAttacked(); }
+    bool mainAway() const;
+    int homeTile() const;  // the colony's world tile; -1 in a game without a world
+    // Where an accepted quest is done; false when it has no place of its own (or is done with it). Is anybody of the colony there?
+    bool questPlace(const Quest& quest, int& tile, float& x, float& y, float& radius) const;
+    bool atQuestPlace(const Quest& quest) const;
+    bool questHolds(const Quest& quest) const;
+    void stepQuestPlaces();
+    bool startQuest(uint32_t id, std::string& error);
+    bool canStart(const Quest& quest, std::string& why) const;
+    void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
     bool magFieldUp(Entity pawn) const;
@@ -908,6 +928,7 @@ private:
     // by the pawn. The wreck stays, marked CoreTaken. Inventory.cpp.
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
+    friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
@@ -1054,6 +1075,8 @@ private:
     Entity makeJoiner(CellPos cell, uint64_t seed);
     // Somebody a quest is about (Errands.h): a joiner with this name, marked QuestGuest.
     Entity makeQuestGuest(CellPos cell, const GuestInfo& who);
+    // An order to a guest of the colony (Travellers.h). For a group with some in it, `others` is the same without them.
+    bool guestOrdered(const Command& command, std::optional<Command>& others) const;
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
@@ -1208,11 +1231,13 @@ private:
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
+    std::unique_ptr<TravellerSystem> travellers_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with
     std::vector<OtherMap> otherMaps_;         // W5, by the order they were made
     std::vector<ShuttleTrip> shuttleTrips_;
+    const Sim* home_ = nullptr;               // on another map: the colony's own sim, which outlives it (shareThreat)
     AssaultState assault_;          // on a settlement's map (Assault.cpp)
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;

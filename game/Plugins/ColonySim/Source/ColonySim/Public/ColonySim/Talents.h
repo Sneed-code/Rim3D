@@ -19,9 +19,10 @@ struct Event;
 
 // The protagonist's talent tree (task P3). See docs/design/talents.md.
 //
-// The protagonist (a Colonist with `protagonist` set) earns talent XP from finished jobs; every so
-// much XP is one talent point; a point is spent on a rank of a talent (the Talents defs). A talent
-// changes one stat by `perRank` per rank, and the systems that use the stat ask `statFactor`. Some only count at the
+// The protagonist (a Colonist with `protagonist` set) earns XP, for now from quests only; every 100 XP is a level, and a
+// level gives a talent point, a trait point (only counted so far) and 2% more hit points. A point is spent on a rank of a
+// talent (the Talents defs). A talent changes one or more stats by so much per rank, and the systems that use a stat ask
+// `statFactor` (a share) or `statAdded` (an amount, metres say). Some only count at the
 // right moment (`when`), and each tree has one move: a talent used with a key (UseTalentMoveCommand).
 // Unreal does not include this header: it reads `Snapshot::talents`.
 
@@ -47,8 +48,10 @@ struct TalentDef {
     DefId def;
     std::string defName;
     std::string tree;    // which of TalentRules' trees it hangs in ("Cybernetics", "Biology", "Psy", "Engineering")
-    std::string stat;    // what it changes, e.g. "aimSpread", "damageTaken" (the list is in docs/design/talents.md)
-    double perRank = 0.0;  // change to the stat's factor per rank, e.g. 0.10 is +10%
+    // What it changes, e.g. "aimSpread", "damageTaken" (the list is in docs/design/talents.md), and by how much per rank:
+    // 0.10 is +10% of the factor (or 0.10 added, for a stat asked for with `statAdded`). The def's `stat` and `perRank`,
+    // or its `stats` for several.
+    std::vector<std::pair<std::string, double>> stats;
     int maxRank = 1;
     int cost = 1;        // points per rank
     std::vector<std::pair<std::string, int>> needs;  // talent and the rank it needs, sorted by name
@@ -70,8 +73,10 @@ struct COLONY_API TalentRules {
     std::vector<Tree> trees;
     bool present = false;
     int64_t xpFirstPoint = 100;     // XP for the first point; the n-th point costs this + growth x (n - 1)
-    int64_t xpGrowthPerPoint = 25;
-    int maxPoints = 40;
+    int64_t xpGrowthPerPoint = 0;
+    int maxPoints = 99;             // the top level is one more
+    double hpPerLevel = 0.02;       // share of her base hit points every level after the first adds, not compounding
+    int traitPointsPerLevel = 1;    // counted and shown, nothing spends them yet
     double minFactor = 0.1;         // a stat factor never goes below this
     int killSteps = 180;            // how long `when: kill` holds
     int stillSteps = 30;            // how long she stands still before `when: still` counts
@@ -120,6 +125,13 @@ public:
     int pointsEarned(Entity pawn) const;
     int pointsSpent(Entity pawn) const;
     int pointsFree(Entity pawn) const { return pointsEarned(pawn) - pointsSpent(pawn); }
+    int level(Entity pawn) const { return pointsEarned(pawn) + 1; }  // 1 for anyone without XP
+    int traitPoints(Entity pawn) const { return pointsEarned(pawn) * rules_.traitPointsPerLevel; }
+    // Times her base hit points at her level (1 at level 1).
+    double hpFactor(Entity pawn) const { return 1.0 + rules_.hpPerLevel * pointsEarned(pawn); }
+    // Puts it on her body (`Health::levelHp`), to be worked out at the next health step unless `mark` is false (a load,
+    // which works every body out itself). `step` keeps it up for a body that came from another map.
+    void applyLevel(Entity pawn, bool mark = true);
     int rank(Entity pawn, const std::string& talent) const;
     int treeRanks(Entity pawn, const std::string& tree) const;  // ranks bought in one tree, its move left out
 
@@ -161,6 +173,8 @@ public:
     // What a stat is multiplied by for this pawn: 1 plus the ranks' changes, never below the rules'
     // `minFactor`; exactly 1 for a pawn with no talents.
     double statFactor(Entity pawn, const char* stat) const;
+    // The ranks' changes to a stat on their own, for one that is an amount: 0 for a pawn with no talents.
+    double statAdded(Entity pawn, const char* stat) const;
 
     // Drops the states of pawns that no longer exist. Hash of the state, for Sim::stateHash.
     void prune();

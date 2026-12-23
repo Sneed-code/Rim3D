@@ -284,6 +284,12 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     }
     if (const auto* jump = std::get_if<JumpCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(jump->pawn);
+        if (jump->charge > 0.0f) {
+            j["charge"] = jump->charge;
+            j["dx"] = jump->dx;
+            j["dy"] = jump->dy;
+            j["speed"] = jump->speed;
+        }
         return j;
     }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
@@ -2425,6 +2431,10 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             JumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            if (j.contains("charge") && (!r.number(j, "charge", c.charge, where) || !r.number(j, "dx", c.dx, where) ||
+                                         !r.number(j, "dy", c.dy, where) || !r.number(j, "speed", c.speed, where))) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);

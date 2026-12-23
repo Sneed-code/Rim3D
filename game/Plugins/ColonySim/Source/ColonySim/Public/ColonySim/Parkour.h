@@ -87,6 +87,12 @@ struct ParkourRules {
     float dropMinCarryM = 0.45f;  // a drop clears the edge by at least this
     float dropMaxSpeed = 7.0f;    // its sideways speed, metres per real second
     float jumpStamina = 10.0f;    // sneed: jumping drains stamina
+    // The charged jump (talents.md "High jump"): the usual jump's height, how much higher it may go by grabbing an edge it
+    // nearly reaches, the furthest it looks for something to land on from standing, its top speed along the ground.
+    float jumpHeightM = 0.45f;
+    float leapGrabM = 1.0f;
+    float leapStandReachM = 1.6f;
+    float leapMaxSpeed = 9.0f;
     // Heights of the drawn things a climber stands on (the same numbers as Unreal's TerrainDraw): a wall and a room's
     // roof are a level high (Map::kLevelHeightM), rock blocks rockTopM.
     float rockTopM = 4.0f;
@@ -137,7 +143,7 @@ COLONY_API ParkourRules parkourRulesFrom(const DefDatabase& defs);
 // What a traverse is.
 // WallRun, Slide, Skid, HangDown, HangUp and DownFace came with "More moves" (parkour.md); saves keep the numbers.
 // Jet came with the jump pack (aircraft.md "Jump pack"), after DownFace so saves keep the numbers.
-enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace, Jet };
+enum class TraverseKind : uint8_t { None, Vault, Mantle, Climb, Drop, Land, WallRun, Slide, Skid, HangDown, HangUp, DownFace, Jet, Leap };
 // How a drop ends (Drop), or the landing under way (Land).
 enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 
@@ -157,6 +163,8 @@ enum class LandingKind : uint8_t { Light, Roll, Crouch, Hard };
 //  - Climb `runUp`: run up the face and over in one (sprinting, a face no higher than runUpMaxM).
 //  - Jet: a jump pack's leap: `catchSteps` standing while it spools up, then from (x0, y0, z0) to (x1, y1, z1) along an
 //    arc `topZ` metres over the straight line at its middle (it clears what is under it), then a crouched landing.
+//  - Leap: a charged jump (the high jump talent): a thrown body's arc from (x0, y0, z0) to (x1, y1, z1), `topZ` as for
+//    Jet, its highest point `edgeFar`; it runs on when it lands, or lands hard from too high.
 struct Traverse {
     TraverseKind kind = TraverseKind::None;
     LandingKind landing = LandingKind::Light;
@@ -296,6 +304,14 @@ public:
     // A jump pack's leap at (tx, ty) (aircraft.md "Jump pack"): as near the point as it can land, at most the pack's
     // range, clearing walls and roofs on the way. False with `error` if it can't (busy, downed, nowhere to land).
     bool jetJump(Entity pawn, float tx, float ty, const JetJumpSpec& spec, int64_t now, std::string& error);
+    // The charged jump: `height` metres up, along (dx, dy) at `speed` metres a real second (nought: up on the spot, or
+    // onto a top just ahead). It clears and lands on what the arc passes over, with the edge grabbed up to leapGrabM higher, keeps
+    // its head under a ceiling and stops short of what it can't pass. Costs the jump's stamina. False with `error` as `jump`.
+    bool leap(Entity pawn, float height, float dx, float dy, float speed, int64_t now, std::string& error);
+    // Metres a pawn may fall further before it hurts (the high jump talent). Not saved.
+    void setFallSpare(std::function<float(Entity)> spare) { fallSpare_ = std::move(spare); }
+    // The height from which this pawn lands hard.
+    float hardFrom(Entity pawn) const { return rules_.hardFromM + (fallSpare_ ? fallSpare_(pawn) : 0.0f); }
     // Slide (crouch while sprinting): any pawn moving at slideMinSpeed or more. False with `error` if it can't.
     bool slide(Entity pawn, std::string& error);
     // True while it hangs from an edge (a Hang, or getting into or out of one).
@@ -325,6 +341,7 @@ public:
     // the way it was going (a unit vector, or nought).
     void setHardLanding(std::function<void(Entity, float, float, float)> fn) { hardLanding_ = std::move(fn); }
     uint64_t rolls() const { return rolls_; }
+    uint64_t leaps() const { return leaps_; }
     uint64_t fallsOff() const { return fallsOff_; }
     uint64_t wallRuns() const { return wallRuns_; }
     uint64_t slides() const { return slides_; }
@@ -368,6 +385,8 @@ private:
     uint64_t climbs_ = 0;
     uint64_t drops_ = 0;
     uint64_t hardLandings_ = 0;
+    uint64_t leaps_ = 0;
+    std::function<float(Entity)> fallSpare_;
     std::function<void(Entity, float, float, float)> hardLanding_;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;

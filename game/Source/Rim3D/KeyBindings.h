@@ -69,6 +69,8 @@ enum class ERim3DAction : uint8
 	TalentMove2,
 	TalentMove3,
 	TalentMove4,
+	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
+	NightVision,
 	Count
 };
 

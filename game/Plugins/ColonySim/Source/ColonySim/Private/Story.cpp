@@ -53,7 +53,8 @@ bool QuestSystem::storyDone(const std::string& kind) const {
 
 const Quest* QuestSystem::storyQuest() const {
     for (const Quest& q : state_.quests) {
-        if (q.state == QuestState::Active && storyIsChapter(defs_.find("Quests", q.kind))) {
+        const Def* def = defs_.find("Quests", q.kind);
+        if (q.state == QuestState::Active && storyIsChapter(def) && !def->has("whenFound")) {
             return &q;
         }
     }
@@ -77,13 +78,17 @@ bool QuestSystem::askSites(const Def& def, bool onlyFromStart) const {
         StorySiteAsk ask;
         ask.key = text("key");
         StorySiteState known;
-        if (siteReader_ && siteReader_(ask.key, known)) {
-            continue;
+        if ((siteReader_ && siteReader_(ask.key, known)) || def.flag((base + "ofTheMap").c_str())) {
+            continue;  // there already, or not a place that can be asked for
         }
         ask.kind = text("kind");
         ask.label = text("label");
         ask.guards = text("guards");
-        ask.threatPoints = static_cast<float>(number("threatPoints", 0.0));
+        // A place that has been there from the start is manned when somebody first comes near it, for how strong the colony
+        // is then; one asked for now is as strong as the chapter's effort says.
+        if (const int effort = static_cast<int>(def.integer("effort", 0)); effort > 0 && !def.flag((base + "fromStart").c_str())) {
+            ask.threatPoints = questPointsFor(effort);
+        }
         ask.home = text("where") == "home";
         ask.minDistance = static_cast<float>(number("minDistanceM", 0.0));
         ask.maxDistance = static_cast<float>(number("maxDistanceM", 0.0));
@@ -184,7 +189,10 @@ int QuestSystem::stepNeed(const Def& def, size_t step) const {
     if (goal == "Read") {
         return std::max(1, static_cast<int>(def.count(storyStepPath(step, "clues").c_str())));
     }
-    return goal == "Build" || goal == "Crops" ? std::max(1, static_cast<int>(def.integer(storyStepPath(step, "count").c_str(), 1))) : 1;
+    if (goal == "Bedrooms" && !def.has(storyStepPath(step, "count").c_str())) {
+        return std::max(1, raids_.colonistCount());  // one for everybody
+    }
+    return goal == "Build" || goal == "Crops" || goal == "Bedrooms" || goal == "Storage" ? std::max(1, static_cast<int>(def.integer(storyStepPath(step, "count").c_str(), 1))) : 1;
 }
 
 int QuestSystem::stepHave(const Def& def, size_t step) const {
@@ -215,8 +223,8 @@ int QuestSystem::stepHave(const Def& def, size_t step) const {
         }
         return have;
     }
-    if (goal == "Crops") {
-        return cropCounter_ ? cropCounter_() : 0;
+    if (goal == "Crops" || goal == "Bedrooms" || goal == "Storage") {
+        return homeCounter_ ? homeCounter_(goal) : 0;
     }
     StorySiteState site;
     const std::string key = def.text(storyStepPath(step, "site").c_str());
@@ -379,6 +387,7 @@ bool QuestSystem::beginStory(const std::string& kind, std::string& error) {
     q.offeredAt = now();
     q.acceptedAt = now();
     q.stepAt = now();
+    q.effort = static_cast<int>(def->integer("effort", 0));
     q.stepsDone.assign(def->count("steps"), 0);
     state_.quests.push_back(q);
     askSites(*def, false);
@@ -404,6 +413,23 @@ bool QuestSystem::advanceStory(std::string& error) {
     return true;
 }
 
+// Quests that begin by themselves once somebody comes upon the place they are about (`whenFound`: its key).
+void QuestSystem::foundPlaces() {
+    if (!siteReader_ || story_.empty()) {
+        return;
+    }
+    for (const DefId id : defs_.idsOfKind("Quests")) {
+        const Def& def = defs_.get(id);
+        const std::string key = def.text("whenFound");
+        StorySiteState place;
+        if (!key.empty() && std::none_of(state_.quests.begin(), state_.quests.end(), [&](const Quest& q) { return q.kind == def.defName(); }) &&
+            siteReader_(key, place) && place.found) {
+            std::string error;
+            beginStory(def.defName(), error);
+        }
+    }
+}
+
 void QuestSystem::finishStory(uint32_t id) {
     Quest* quest = findMutable(id);
     const Def* def = quest != nullptr ? defs_.find("Quests", quest->kind) : nullptr;
@@ -412,9 +438,6 @@ void QuestSystem::finishStory(uint32_t id) {
     }
     const std::string kind = quest->kind;
     pay(*quest);
-    if (xpGiver_ && def->integer("mainCharacterXp", 0) > 0) {
-        xpGiver_(def->integer("mainCharacterXp", 0));
-    }
     finish(*quest, QuestState::Completed, "done");
     giveLogs(*def, "doneLogs");
     letter(*def, def->text("doneText"), static_cast<int>(LetterKind::PositiveEvent), nullptr);
@@ -431,8 +454,8 @@ void QuestSystem::finishStory(uint32_t id) {
 }
 
 void QuestSystem::startFollowUp(const std::string& kind) {
-    // A raid that comes of the story (a Defend quest nobody is asked about): its size is its own, or a share of what the
-    // colony is worth if that is more.
+    // A raid that comes of the story (a Defend quest nobody is asked about): its size follows its effort, and is never under
+    // its own least.
     const Def* def = defs_.find("Quests", kind);
     if (def == nullptr || def->text("questType") != "Defend") {
         return;
@@ -449,7 +472,8 @@ void QuestSystem::startFollowUp(const std::string& kind) {
         const float b = std::max(a, static_cast<float>(def->number(high, a)));
         return a + rng_.unit() * (b - a);
     };
-    q.points = std::max(between("points.0", "points.1", 200.0f), static_cast<float>(def->number("threatShare", 0.0)) * raids_.threatPoints());
+    q.effort = static_cast<int>(def->integer("effort", 0));
+    q.points = std::max(between("points.0", "points.1", 100.0f), questPointsFor(q.effort));
     q.launchAt = now() + static_cast<int64_t>(between("delayHours.0", "delayHours.1", 48.0f) * static_cast<float>(kSecondsPerHour));
     q.deadline = q.launchAt + static_cast<int64_t>(def->number("deadlineHours", 24.0) * static_cast<double>(kSecondsPerHour));
     state_.quests.push_back(q);

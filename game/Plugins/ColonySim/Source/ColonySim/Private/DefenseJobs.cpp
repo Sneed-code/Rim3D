@@ -38,7 +38,7 @@ JobSystem::StepResult JobSystem::rearmWork(Entity pawn, Job& job, std::string& w
     if (job.progress == 0.0f) {
         gatherEvent(pawn, PawnAction::Rearm, job.cell);
     }
-    job.progress += std::max(static_cast<float>(manipulation), 0.001f);
+    job.progress += std::max(static_cast<float>(manipulation), 0.001f) * talentFactor(pawn, "workSpeed");
     if (job.progress < defense_->rearmSeconds(job.thing)) {
         return StepResult::Running;
     }

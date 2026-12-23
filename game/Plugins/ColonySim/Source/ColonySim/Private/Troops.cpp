@@ -108,7 +108,9 @@ void outfitTroop(Things& things, HealthSystem& health, const DefDatabase& defs, 
 }
 
 bool factionEmerged(const Def& faction, double day, float points) {
-    return day >= faction.number("emerges.day", 0.0) && points >= static_cast<float>(faction.number("emerges.points", 0.0));
+    // Once the colony is worth their while, or in the end anyway: a small colony isn't left alone for ever.
+    return day >= faction.number("emerges.day", 0.0) &&
+           (points >= static_cast<float>(faction.number("emerges.points", 0.0)) || day >= faction.number("emerges.anyway", 1e9));
 }
 
 std::string factionStandIn(const DefDatabase& defs, const std::string& faction, double day, float points) {

@@ -600,6 +600,8 @@ struct SaveEntity {
     std::optional<SaveMark> sitePost;            // section "sites": one of its guards
     std::optional<Rigged> rigged;                // section "sites": its traps and turrets
     std::optional<ClusterPart> clusterPart;      // section "clusters": of a Remnant cluster
+    std::optional<HouseGuest> houseGuest;        // section "travellers"
+    std::optional<QuestPrey> questPrey;
     std::optional<QuestGuest> questGuest;        // section "sites": somebody a quest is about
     std::optional<SaveMark> coreTaken;           // section "cores": a dead machine whose core was taken (CoreTaken)
     std::optional<MagnetHold> magnetHold;        // section "magnet": what its gauntlets hold (magnet-gauntlets.md)
@@ -1641,6 +1643,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             }
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
+            if (ar.sectionVersion() >= 15) {  // "commands" section 15: the charged jump
+                ar.value("charge", c.charge);
+                ar.value("dx", c.dx);
+                ar.value("dy", c.dy);
+                ar.value("speed", c.speed);
+            }
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, CoverCommand>) {
@@ -2926,7 +2934,7 @@ template <typename Ar>
 void saveTraversePart(Ar& ar, Traverse& t) {
     ar.value("kind", t.kind);
     ar.value("landing", t.landing);
-    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Jet) && t.kind != TraverseKind::None &&
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Leap) && t.kind != TraverseKind::None &&
                    static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
                "the save file has a bad parkour move");
     ar.value("x0", t.x0);
@@ -4039,6 +4047,9 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         ar.value("launched", quest.launched);
         ar.value("count", quest.count);
         ar.value("points", quest.points);
+        if (ar.sectionVersion() >= 4) {  // 4: how much effort a quest asks
+            ar.value("effort", quest.effort);
+        }
         ar.text("faction", quest.faction);
         ar.value("squad", quest.squad);
         ar.list("people", quest.people, [&](Entity& p) { ar.value(nullptr, p); });
@@ -4053,6 +4064,11 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         }
         if (ar.sectionVersion() >= 3) {  // 3: quests that use the world
             ar.group("errand", [&] { saveErrand(ar, quest.errand); });
+        }
+        if (ar.sectionVersion() >= 5) {  // 5: a quest under way holds events
+            ar.value("startedAt", quest.startedAt);
+            ar.value("seenAt", quest.seenAt);
+            ar.value("committed", quest.committed);
         }
     });
     if (ar.sectionVersion() >= 3) {
@@ -4745,7 +4761,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -5102,15 +5118,27 @@ void saveSections(Ar& ar, SaveData& d) {
         saveParts(ar, "artillery", e, &SaveEntity::artillery, [&](Artillery& a) { saveArtilleryPart(ar, a); });
         saveParts(ar, "shell", e, &SaveEntity::shell, [&](SaveShell& s) { saveShellPart(ar, s); });
     });
-    ar.section("narrator", 1, [&] {
+    ar.section("narrator", 2, [&] {
         d.hasNarrator = true;
         NarratorState& n = d.narrator;
         ar.text("narrator", n.narrator);
         ar.text("difficulty", n.difficulty);
         ar.value("rngState", n.rngState);
         ar.value("rngIncrement", n.rngIncrement);
-        ar.value("cycleStart", n.cycleStart);
-        ar.list("threats", n.threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        if (ar.sectionVersion() < 2) {  // the cycle older games planned their raids by: the clocks start anew
+            int64_t cycleStart = 0;
+            std::vector<int64_t> threats;
+            ar.value("cycleStart", cycleStart);
+            ar.list("threats", threats, [&](int64_t& t) { ar.value(nullptr, t); });
+        } else {  // 2: a hostile and a friendly clock
+            ar.value("checkedAt", n.checkedAt);
+            ar.value("hostileLeft", n.hostileLeft);
+            ar.value("friendlyLeft", n.friendlyLeft);
+            ar.value("held", n.held);
+            ar.value("quietUntil", n.quietUntil);
+            ar.value("restUntil", n.restUntil);
+            ar.value("waiting", n.waiting);
+        }
         ar.list("fired", n.fired, [&](IncidentFired& f) {
             ar.text("incident", f.incident);
             ar.value("at", f.at);
@@ -5368,7 +5396,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 3, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 5, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -6007,6 +6035,15 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
+    ar.section("travellers", 1, [&] {  // guests nobody orders about, and the animal one of them is after (Travellers.h)
+        saveParts(ar, "houseGuest", e, &SaveEntity::houseGuest, [&](HouseGuest& g) { ar.value("quest", g.quest); });
+        saveParts(ar, "questPrey", e, &SaveEntity::questPrey, [&](QuestPrey& p) {
+            ar.value("quest", p.quest);
+            ar.value("r", p.r);
+            ar.value("g", p.g);
+            ar.value("b", p.b);
+        });
+    });
     ar.section("clusters", 1, [&] {  // Remnant clusters (docs/design/mech-clusters.md)
         saveClusters(ar, d.clusters, d.fallDefs);
         saveParts(ar, "clusterPart", e, &SaveEntity::clusterPart, [&](ClusterPart& p) {
@@ -6460,6 +6497,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const ClusterPart* part = reg.try_get<ClusterPart>(e)) {
         out.clusterPart = *part;
+    }
+    if (const HouseGuest* house = reg.try_get<HouseGuest>(e)) {
+        out.houseGuest = *house;
+    }
+    if (const QuestPrey* prey = reg.try_get<QuestPrey>(e)) {
+        out.questPrey = *prey;
     }
     if (const QuestGuest* guest = reg.try_get<QuestGuest>(e)) {
         out.questGuest = *guest;
@@ -7076,6 +7119,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.clusterPart) {
         reg.emplace<ClusterPart>(entity, *e.clusterPart);
+    }
+    if (e.houseGuest) {
+        reg.emplace<HouseGuest>(entity, *e.houseGuest);
+    }
+    if (e.questPrey) {
+        reg.emplace<QuestPrey>(entity, *e.questPrey);
     }
     if (e.questGuest) {
         reg.emplace<QuestGuest>(entity, *e.questGuest);
@@ -7888,6 +7937,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         const auto talents = from.talents_->states().find(idOf[i].first);
         if (talents != from.talents_->states().end()) {
             to.talents_->states()[there] = talents->second;
+            to.talents_->applyLevel(there);  // before the refresh below
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -8296,6 +8346,41 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.farming_->restore(d.farming, error)) {
         return false;
     }
+    {
+        // Before the bodies are worked out: her level gives hit points and some talents change what wounds do to her.
+        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
+        sim.talents_->states().clear();
+        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
+            if (!sim.things_->exists(d.talentPawns[i])) {
+                continue;
+            }
+            TalentState state;
+            state.xp = std::max<int64_t>(0, d.talentXp[i]);
+            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
+                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
+                if (talent != nullptr && d.talentRanks[i][k] > 0) {
+                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
+                }
+            }
+            if (i < d.talentMoments.size()) {
+                const SaveData::TalentMoment& moment = d.talentMoments[i];
+                for (size_t k = 0; k < moment.moves.size(); ++k) {
+                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
+                    if (talent != nullptr && talent->isMove) {
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                    }
+                }
+                state.barrier = moment.barrier;
+                state.killLeft = moment.killLeft;
+                state.stillFor = moment.stillFor;
+                state.lastX = moment.lastX;
+                state.lastY = moment.lastY;
+                state.hurt = moment.hurt;
+            }
+            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
+            sim.talents_->applyLevel(d.talentPawns[i], false);
+        }
+    }
     sim.health_->refreshAll();
     if (!sim.sites_->restoreGround(d.sites, error)) {
         return false;
@@ -8587,6 +8672,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->shareStarshipDeck(sim);
+        loaded.sim->shareThreat(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
@@ -8657,39 +8743,6 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             std::sort(state.chemicals.begin(), state.chemicals.end(), [](const ChemicalState& a, const ChemicalState& b) { return a.chemical < b.chemical; });
             std::sort(state.last.begin(), state.last.end(), [](const DrugDose& a, const DrugDose& b) { return a.drug < b.drug; });
             sim.drugs_->states()[saved.pawn] = std::move(state);
-        }
-    }
-    {
-        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
-        sim.talents_->states().clear();
-        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
-            if (!sim.things_->exists(d.talentPawns[i])) {
-                continue;
-            }
-            TalentState state;
-            state.xp = std::max<int64_t>(0, d.talentXp[i]);
-            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
-                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
-                if (talent != nullptr && d.talentRanks[i][k] > 0) {
-                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
-                }
-            }
-            if (i < d.talentMoments.size()) {
-                const SaveData::TalentMoment& moment = d.talentMoments[i];
-                for (size_t k = 0; k < moment.moves.size(); ++k) {
-                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
-                    if (talent != nullptr && talent->isMove) {
-                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
-                    }
-                }
-                state.barrier = moment.barrier;
-                state.killLeft = moment.killLeft;
-                state.stillFor = moment.stillFor;
-                state.lastX = moment.lastX;
-                state.lastY = moment.lastY;
-                state.hurt = moment.hurt;
-            }
-            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
         }
     }
     sim.time_.seconds = d.seconds;
