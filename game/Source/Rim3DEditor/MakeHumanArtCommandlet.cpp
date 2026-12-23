@@ -64,6 +64,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 
+#include "EyeTurn.h"
 #include "HarpyArt.h"
 #include "HarpyMaterials.h"
 #include "KinMaterials.h"
@@ -1371,6 +1372,7 @@ namespace
 	//   twice over, and the wet film's reflection of the bright sky lay over it like a grey veil.) The pattern now only
 	//   shapes the iris's own colour (its mean is the picked colour), its outer part catches a little more light through the
 	//   cornea (IrisCaustic), and the film is a little less mirror-like (Coat 0.7).
+	// - It turns (Gaze, EyeTurn.h) without its mesh moving, so it never comes through a lid.
 	// Same parameter names as the old eye (BaseColor, Tint, IrisColour, IrisAmount), so the creator's eye colour and the
 	// Drow's red work unchanged; eye size is a shape key and does not touch this.
 	UMaterial* MhEyeMaterial(IAssetTools& Tools)
@@ -1441,19 +1443,35 @@ namespace
 			return Node;
 		};
 		// The shared geometry: which eye, where in its iris (in iris radii), the cornea's normal.
-		const FString EyeCommon = TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
+		const FString EyeCommon = TEXT("float2 c = Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
 			"float2 d = (UV - c) / (0.111 * Size);\n"
 			"float r = length(d);\n"
 			"float2 dir = r > 1e-4 ? d / r : float2(0, 0);\n"
 			"float k = Bulge * r * (1.0 - smoothstep(0.95, 1.12, r));\n"
 			"float3 N = normalize(float3(dir * k, 1.0));\n");
 
-		auto* Coord = Cast<UMaterialExpressionTextureCoordinate>(Make(UMaterialExpressionTextureCoordinate::StaticClass(), -1500, 0));
+		auto* RawCoord = Cast<UMaterialExpressionTextureCoordinate>(Make(UMaterialExpressionTextureCoordinate::StaticClass(), -2100, 0));
 		auto* Camera = Make(UMaterialExpressionCameraVectorWS::StaticClass(), -1500, 100);
 		auto* CameraTangent = Cast<UMaterialExpressionTransform>(Make(UMaterialExpressionTransform::StaticClass(), -1300, 100));
 		CameraTangent->TransformSourceType = TRANSFORMSOURCE_World;
 		CameraTangent->TransformType = TRANSFORM_Tangent;
 		CameraTangent->Input.Connect(0, Camera);
+		// Where the eye looks (EyeTurn.h): the shell shows the spot of the turned eye that is there now. The eye's side comes
+		// from the mesh as made (the person's left is +X); the two shells share their place in the texture.
+		auto* Gaze = Vector(EyeTurnGaze, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f), 40);
+		auto* RestPlace = Make(UMaterialExpressionPreSkinnedPosition::StaticClass(), -2500, 150);
+		auto* RestSide = Custom(TEXT("EyeSide"), CMOT_Float1, TEXT("return P.x >= 0.0 ? 1.0 : -1.0;"), {{TEXT("P"), RestPlace, 0}}, -2300, 150);
+		auto* Side = Cast<UMaterialExpressionVertexInterpolator>(Make(UMaterialExpressionVertexInterpolator::StaticClass(), -2100, 150));
+		Side->Input.Connect(0, RestSide);
+		const std::initializer_list<FEyeIn> TurnIn = {{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}};
+		auto* Coord = Custom(TEXT("EyeTurnedUV"), CMOT_Float2, FString(EyeTurnCode) + TEXT("return T.paint(T.back(T.way(RawUV, Side), T.aim(Gaze, Side)), Side);"), TurnIn, -1700, 0);
+		// The way to the camera as the turned iris sees it, along its own texture.
+		auto* TurnedCamera = Custom(TEXT("EyeTurnedCamera"), CMOT_Float3, FString(EyeTurnCode) + TEXT(
+			"float2 g = T.aim(Gaze, Side); float3 m = T.back(T.way(RawUV, Side), g); float3 v = T.back(mul(normalize(Cam), T.frame(RawUV, Side)), g);\n"
+			"float s = max(length(m.xz), 1e-6); float2 o = m.xz / s; float2 w = float2(-o.y, o.x);\n"
+			"float2 p = T.flat(o, Side) * dot(v, float3(o.x * m.y, -s, o.y * m.y)) + T.flat(w, Side) * dot(v, float3(w.x, 0.0, w.y));\n"
+			"return float3(p, max(dot(v, m), 0.05));"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}, {TEXT("Cam"), CameraTangent, 0}}, -1200, 100);
 		auto* BaseColor = TextureObject(TEXT("BaseColor"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -900);
 		auto* IrisTexture = TextureObject(TEXT("IrisPattern"), TEXT("/Game/MetaHumans/Common/Face/Textures/Simplified/T_Iris_A_H_Alt.T_Iris_A_H_Alt"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -800);
 		auto* VeinsTexture = TextureObject(TEXT("ScleraVeins"), TEXT("/Game/MetaHumans/Common/Face/Textures/Simplified/T_Veins_D_Alt.T_Veins_D_Alt"), TEXT("/Engine/EngineResources/WhiteSquareTexture.WhiteSquareTexture"), -700);
@@ -1496,10 +1514,18 @@ namespace
 			"float3 p = R * t;\n"
 			"p -= dot(p, F) * F;\n"
 			"return float3(d + p.xy, r);"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Cam"), CameraTangent, 0}, {TEXT("Depth"), Depth, 0}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -1000, 100);
+			{{TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Cam"), TurnedCamera, 0}, {TEXT("Depth"), Depth, 0}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -1000, 100);
+
+		// How far a spot is towards the lids and corners: by its place in the socket, not on the turned eye.
+		auto* Socket = Custom(TEXT("EyeSocket"), CMOT_Float1, FString(EyeTurnCode) + TEXT("return length(T.paint(T.way(RawUV, Side), Side) - T.middle(Side)) / 0.28;"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("Side"), Side, 0}}, -1000, 400);
+		// Fear opens the pupil wide, a person's and an animal's (a slit goes nearly round).
+		auto* PupilNow = Custom(TEXT("EyePupilFear"), CMOT_Float1, TEXT("return Pupil * (1.0 + 0.7 * saturate(Gaze.w));"), {{TEXT("Pupil"), Pupil, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 400);
+		auto* KinPupilNow = Custom(TEXT("KinPupilFear"), CMOT_Float3, TEXT("float f = 0.8 * saturate(Gaze.w); return float3(P.x, lerp(P.y, max(P.y, P.z), f), lerp(P.z, max(P.y, P.z) * 1.1, f));"),
+			{{TEXT("P"), KinPupil, 0}, {TEXT("Gaze"), Gaze, 5}}, -1200, 380);
 
 		auto* Colour = Custom(TEXT("EyeColour"), CMOT_Float3, FString(MhKinEyeCode) + TEXT(
-			"float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
+			"float2 c = Side > 0.0 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
 			"float2 q = Geo.xy; float r = Geo.z; float rr = length(q);\n"
 			"if (KinOn > 0.5)\n"
 			"{\n"
@@ -1564,18 +1590,22 @@ namespace
 			// The iris seen through the cornea, the sclera beyond it; darker towards the lids and corners.
 			"float m = (1.0 - smoothstep(0.97, 1.05, rr)) * (1.0 - smoothstep(1.0, 1.07, r));\n"
 			"float3 col = lerp(scl, iris, m);\n"
-			"col *= 1.0 - Corner * smoothstep(0.45, 0.95, length(e));\n"
+			"col *= 1.0 - Corner * smoothstep(0.45, 0.95, Socket);\n"
 			"return col;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
-				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), Pupil, 0},
+			{{TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Socket"), Socket, 0}, {TEXT("Geo"), Geo, 0}, {TEXT("Tex"), BaseColor, 0}, {TEXT("Iris"), IrisTexture, 0}, {TEXT("VeinTex"), VeinsTexture, 0},
+				{TEXT("Tint"), Tint, 0}, {TEXT("IrisColour"), IrisColour, 0}, {TEXT("Amount"), IrisAmount, 0}, {TEXT("Pupil"), PupilNow, 0},
 				{TEXT("Veins"), Veins, 0}, {TEXT("Limbus"), Limbus, 0}, {TEXT("Corner"), Corner, 0}, {TEXT("PatternAmount"), Pattern, 0},
 				{TEXT("Exposure"), Exposure, 0}, {TEXT("PupilDay"), PupilDay, 0}, {TEXT("PupilNight"), PupilNight, 0}, {TEXT("Caustic"), Caustic, 0},
-				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupil, 0}, {TEXT("Lean"), KinLean, 0}},
+				{TEXT("IrisMax"), IrisMax, 0}, {TEXT("KinOn"), KinOn, 0}, {TEXT("KinInner"), KinInner, 0}, {TEXT("KinPupil"), KinPupilNow, 0}, {TEXT("Lean"), KinLean, 0}},
 			-600, -300);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 
-		auto* Normal = Custom(TEXT("EyeCornea"), CMOT_Float3, EyeCommon + TEXT("return N;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -600, 100);
+		// The turned cornea's bulge, on a round ball whatever the shell's own shape is, back in the shell's tangent space.
+		auto* Normal = Custom(TEXT("EyeCornea"), CMOT_Float3, FString(EyeTurnCode) + EyeCommon + TEXT(
+			"float2 g = T.aim(Gaze, Side); float3 m = T.back(T.way(RawUV, Side), g); float s = max(length(m.xz), 1e-6);\n"
+			"float3 n = normalize(m + float3(m.x / s * m.y, -s, m.z / s * m.y) * k);\n"
+			"return normalize(mul(T.frame(RawUV, Side), T.forth(n, g)));"),
+			{{TEXT("RawUV"), RawCoord, 0}, {TEXT("UV"), Coord, 0}, {TEXT("Side"), Side, 0}, {TEXT("Gaze"), Gaze, 5}, {TEXT("Bulge"), Bulge, 0}, {TEXT("Size"), Size, 0}}, -600, 100);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Normal, TEXT(""), MP_Normal);
 
 		// Under the wet film: the iris soft, the sclera a little smoother; the film itself glass-smooth.
@@ -1602,14 +1632,20 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(CoatRough, TEXT(""), MP_CustomData1);
 		// Soft occlusion in the corners and under the lids, where the eyelids hide the sky.
 		auto* Occlusion = Custom(TEXT("EyeOcclusion"), CMOT_Float1,
-			TEXT("float2 c = UV.x < 0.5 ? float2(0.293, 0.713) : float2(0.707, 0.297);\n"
-			"return 1.0 - 0.6 * Corner * smoothstep(0.5, 1.0, length((UV - c) / 0.28));"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Corner"), Corner, 0}}, -600, 400);
+			TEXT("return 1.0 - 0.6 * Corner * smoothstep(0.5, 1.0, Socket);"),
+			{{TEXT("Socket"), Socket, 0}, {TEXT("Corner"), Corner, 0}}, -600, 400);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Occlusion, TEXT(""), MP_AmbientOcclusion);
-		// Cut out where the texture is clear (the cornea's own area).
-		auto* Mask = Custom(TEXT("EyeMask"), CMOT_Float1, TEXT("return Texture2DSample(Tex, TexSampler, UV).a;"),
-			{{TEXT("UV"), Coord, 0}, {TEXT("Tex"), BaseColor, 0}}, -600, 550);
+		// Only the shell shows (EyeTurn.h), drawn in to the size of the ball inside it, which the lids were made for.
+		auto* Mask = Custom(TEXT("EyeMask"), CMOT_Float1, TEXT("return length(UV - float2(0.9353, 0.9332)) < 0.07 ? 1.0 : 0.0;"), {{TEXT("UV"), RawCoord, 0}}, -600, 550);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Mask, TEXT(""), MP_OpacityMask);
+		auto* ShellNormal = Make(UMaterialExpressionVertexNormalWS::StaticClass(), -900, 700);
+		auto* DrawIn = Custom(TEXT("EyeShellDrawnIn"), CMOT_Float3, TEXT(
+			"float r = length(UV - float2(0.9353, 0.9332));\n"
+			"if (r > 0.07) return float3(0.0, 0.0, 0.0);\n"
+			"float over = r < 0.0127 ? lerp(0.150, 0.102, saturate((r - 0.0029) / 0.0098)) : lerp(0.102, 0.040, saturate((r - 0.0127) / 0.0063));\n"
+			"return -N * lerp(over, 0.031, saturate((r - 0.0269) / 0.0093));"),
+			{{TEXT("UV"), RawCoord, 0}, {TEXT("N"), ShellNormal, 0}}, -600, 700);
+		UMaterialEditingLibrary::ConnectMaterialProperty(DrawIn, TEXT(""), MP_WorldPositionOffset);
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;
