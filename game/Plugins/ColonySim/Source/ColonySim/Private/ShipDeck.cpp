@@ -101,9 +101,9 @@ SolidPlate shipDeckBox(const std::vector<float>& b) {
 
 }  // namespace
 
-ShipDeckRules ShipDeckRules::read(const DefDatabase& defs) {
+ShipDeckRules ShipDeckRules::read(const DefDatabase& defs, const char* which) {
     ShipDeckRules r;
-    const Def* rules = defs.find("Rules", "ShipDeckRules");
+    const Def* rules = defs.find("Rules", which);
     if (rules == nullptr) {
         return r;
     }
@@ -130,8 +130,31 @@ int shipDeckTile(const World& world, const DefDatabase& defs) {
     return -1;
 }
 
-int shipDeckMapSize(const DefDatabase& defs) {
-    const nlohmann::json j = shipDeckRead(defs, ShipDeckRules::read(defs).plan);
+int starshipDeckTile(const World& world, const DefDatabase& defs) {
+    if (ShipDeckRules::read(defs, kStarshipDeck).plan.empty()) {
+        return -1;
+    }
+    const int other = shipDeckTile(world, defs);
+    for (int i = world.tileCount() - 1; i >= 0; --i) {
+        if (i != other && world.tile(i).water && !world.canVisit(i)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+const char* shipDeckAt(const World& world, const DefDatabase& defs, int tile) {
+    if (tile < 0 || tile >= world.tileCount() || !world.tile(tile).water) {
+        return nullptr;
+    }
+    if (tile == shipDeckTile(world, defs)) {
+        return kImperialDeck;
+    }
+    return tile == starshipDeckTile(world, defs) ? kStarshipDeck : nullptr;
+}
+
+int shipDeckMapSize(const DefDatabase& defs, const char* which) {
+    const nlohmann::json j = shipDeckRead(defs, ShipDeckRules::read(defs, which).plan);
     const auto it = j.is_object() ? j.find("size") : j.end();
     if (!j.is_object() || it == j.end() || !it->is_number_integer()) {
         return 0;
@@ -140,13 +163,14 @@ int shipDeckMapSize(const DefDatabase& defs) {
     return size >= kShipDeckMinMap && size <= kShipDeckMaxMap ? size : 0;
 }
 
-bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error) {
-    const ShipDeckRules rules = ShipDeckRules::read(defs);
+bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string& error, const char* which) {
+    const ShipDeckRules rules = ShipDeckRules::read(defs, which);
     const nlohmann::json plan = shipDeckRead(defs, rules.plan);
     out = ShipDeck{};
+    out.rules = which;
     out.plan = rules.plan;
     out.name = rules.name;
-    if (!plan.is_object() || shipDeckMapSize(defs) != map.width() || map.width() != map.height()) {
+    if (!plan.is_object() || shipDeckMapSize(defs, which) != map.width() || map.width() != map.height()) {
         error = "the ship's deck plan can't be read, or is for another map (data/ships)";
         return false;
     }
@@ -182,6 +206,21 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
             map.setTerrain(c, Terrain::RoughStone);  // nothing grows on it
             if (deck[static_cast<std::size_t>(y * w + x)] == 0) {
                 block(c, ceiling);
+            }
+        }
+    }
+
+    // How high the deck lies, for a ship with stairs: along y, each row from y to y with its height at both ends. Heights are the cells' corners.
+    for (const nlohmann::json& row : shipDeckList(plan, "heights")) {
+        const std::vector<float> r = shipDeckNumbers(row, 4);
+        if (r.empty() || r[1] <= r[0]) {
+            error = "the ship's deck plan has a height that is none";
+            return false;
+        }
+        for (int y = std::max(0, static_cast<int>(std::ceil(r[0]))); y < h && static_cast<float>(y) <= r[1]; ++y) {
+            const float up = r[2] + (r[3] - r[2]) * (static_cast<float>(y) - r[0]) / (r[1] - r[0]);
+            for (int x = 0; x < w; ++x) {
+                map.setGroundHeight(CellPos{x, y, 0}, up);
             }
         }
     }
@@ -287,7 +326,7 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
         }
         out.rooms.push_back(std::move(room));
     }
-    if (out.rooms.empty() || posts.empty()) {
+    if (out.rooms.empty() || (posts.empty() && !rules.kind.empty())) {
         error = "the ship's deck plan has no rooms";
         return false;
     }

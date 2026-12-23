@@ -17,6 +17,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
@@ -54,9 +55,17 @@ Entity devProtagonistOn(const Things& things) {
 
 }  // namespace
 
+void Sim::guardPawns() {
+    health_->setSafe([this](Entity pawn) {
+        if (dev_.safe && devMainPawn(things_->registry(), pawn)) {
+            return true;
+        }
+        const Aircraft* const flown = aircraft_->ridden(pawn);  // whoever sits on the starship's bridge has its hull round them
+        return flown != nullptr && starship_ && flown->def == starship_->craftDef();
+    });
+}
+
 void Sim::shareDevOptions() {
-    health_->setSafe(dev_.safe ? std::function<bool(Entity)>([this](Entity pawn) { return devMainPawn(things_->registry(), pawn); })
-                               : std::function<bool(Entity)>());
     fighters_->setPeace(dev_.peace);
     raids_->setPeace(dev_.peace);
     defense_->setPeace(dev_.peace);
@@ -103,6 +112,63 @@ void Sim::stepDevOptions() {
             needs.malnutrition = 0.0f;
         }
     }
+}
+
+Entity Sim::walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error) {
+    const int homeTile = world_->startTile();
+    const bool home = toTile == homeTile;
+    Sim* const from = fromTile == homeTile ? this : otherMap(fromTile);
+    Sim* const to = home ? this : otherMap(toTile);
+    entt::registry& src = from->things_->registry();
+
+    // Off its map: let go, its hands empty, and with it the weapons god mode gave it, so that they can still be taken back.
+    const CellPos leaving = cellOf(src.get<Position>(pawn));
+    if (src.all_of<PlayerControl>(pawn)) {
+        from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    }
+    from->jobs_->interrupt(pawn, "travelled away");
+    from->jobs_->putDown(pawn);
+    std::vector<Entity> roots{pawn};
+    for (const Entity gift : from->godMode_.gifts) {
+        const EquippedBy* owner = src.valid(gift) && src.all_of<GodGift>(gift) ? src.try_get<EquippedBy>(gift) : nullptr;
+        if (owner != nullptr && owner->pawn == pawn && !src.all_of<Position>(gift)) {
+            roots.push_back(gift);
+        }
+    }
+    from->things_->despawn(pawn);
+
+    // A colonist of the colony fills the place kept for it, or keeps one while it is away.
+    entt::registry& homeReg = things_->registry();
+    Entity place = kNoEntity;
+    for (const auto [e, away] : homeReg.view<const AwayPawn>().each()) {
+        if (from != this && away.tile == fromTile && away.there == pawn) {
+            place = e;
+        }
+    }
+    std::vector<Entity> into(roots.size(), kNoEntity);
+    if (home) {
+        into.front() = place;
+    }
+    std::vector<Entity> moved;
+    if (!moveOffMapThings(*from, roots, *to, into, from == this, moved, error)) {
+        from->pods_->landHere({pawn}, {}, leaving);
+        return kNoEntity;
+    }
+    if (from == this) {
+        place = pawn;
+    }
+    if (AwayPawn* away = !home && homeReg.valid(place) ? homeReg.try_get<AwayPawn>(place) : nullptr) {
+        away->tile = toTile;
+        away->there = moved.front();
+    }
+    const Entity arrived = moved.front();
+    for (size_t i = 1; i < moved.size(); ++i) {
+        to->things_->registry().emplace_or_replace<GodGift>(moved[i]);
+        to->godMode_.gifts.push_back(moved[i]);
+        std::erase(from->godMode_.gifts, roots[i]);
+    }
+    at = to->pods_->landHere({arrived}, {}, spot);
+    return arrived;
 }
 
 bool Sim::devTravel(int tile, std::string& error) {
@@ -166,55 +232,7 @@ bool Sim::devTravel(int tile, std::string& error) {
         // Making a map can move the list of them, not the maps themselves: `from` still stands.
     }
 
-    // Off its map: let go, its hands empty, and with it the weapons god mode gave it, so that they can still be taken back.
     const CellPos leaving = cellOf(src.get<Position>(pawn));
-    from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
-    from->jobs_->interrupt(pawn, "travelled away");
-    from->jobs_->putDown(pawn);
-    std::vector<Entity> roots{pawn};
-    for (const Entity gift : from->godMode_.gifts) {
-        const EquippedBy* owner = src.valid(gift) && src.all_of<GodGift>(gift) ? src.try_get<EquippedBy>(gift) : nullptr;
-        if (owner != nullptr && owner->pawn == pawn && !src.all_of<Position>(gift)) {
-            roots.push_back(gift);
-        }
-    }
-    from->things_->despawn(pawn);
-
-    // A colonist of the colony fills the place kept for it, or keeps one while it is away.
-    entt::registry& homeReg = things_->registry();
-    Entity place = kNoEntity;
-    for (const auto [e, away] : homeReg.view<const AwayPawn>().each()) {
-        if (from != this && away.tile == fromTile && away.there == pawn) {
-            place = e;
-        }
-    }
-    std::vector<Entity> into(roots.size(), kNoEntity);
-    if (home) {
-        into.front() = place;
-    }
-    std::vector<Entity> moved;
-    if (!moveOffMapThings(*from, roots, *to, into, from == this, moved, error)) {
-        from->pods_->landHere({pawn}, {}, leaving);
-        return false;
-    }
-    if (from == this) {
-        place = pawn;
-    }
-    if (AwayPawn* away = !home && homeReg.valid(place) ? homeReg.try_get<AwayPawn>(place) : nullptr) {
-        away->tile = tile;
-        away->there = moved.front();
-    }
-    const Entity arrived = moved.front();
-    for (size_t i = 1; i < moved.size(); ++i) {
-        to->things_->registry().emplace_or_replace<GodGift>(moved[i]);
-        to->godMode_.gifts.push_back(moved[i]);
-        std::erase(from->godMode_.gifts, roots[i]);
-    }
-
-    if (home && !godMode_.on) {
-        godModeTakeWeapons();  // given on another map: god mode is off here
-    }
-
     // Down: at home where it left from; at a settlement in the middle of it; aboard the ship in its hangar; elsewhere in the middle of the map.
     CellPos spot{-1, -1, 0};
     if (home && dev_.homeX >= 0) {
@@ -228,7 +246,15 @@ bool Sim::devTravel(int tile, std::string& error) {
             }
         }
     }
-    const CellPos at = to->pods_->landHere({arrived}, {}, spot);
+    from->applyCommand(ControlPawnCommand{kNoEntity}, 0);
+    CellPos at;
+    const Entity arrived = walkAcross(fromTile, pawn, tile, spot, at, error);
+    if (arrived == kNoEntity) {
+        return false;
+    }
+    if (home && !godMode_.on) {
+        godModeTakeWeapons();  // given on another map: god mode is off here
+    }
     if (dev_.safe) {
         to->health_->makeWell(arrived);
     }

@@ -4,7 +4,7 @@ sneed (2026-11-17): shuttles (and caravans, traders and visitors) have a zone th
 come down at a clear random spot, flattening small plants such as grass and bushes; only hard things stop them.
 
 Code: `ColonySim/Landing.h`, `Private/Landing.cpp` (`LandingSystem`). Tests: `Tests/LandingTests.cpp`. Data:
-`Rules/LandingRules`, Things `Shuttle_VTOL`. Save section `landing` 1. All numbers are ours (RimWorld's shuttle is a
+`Rules/LandingRules`, Things `Shuttle_VTOL`. Save section `landing` 3. All numbers are ours (RimWorld's shuttle is a
 different, smaller thing).
 
 ## The shuttle
@@ -64,9 +64,13 @@ rest walk in; when no spot can be found they walk in. Orbital traders stay in or
 
 With a landing zone, **walking visits gather at the zone's middle** instead of the colony's.
 
+## Factions with craft of their own
+
+A faction's `landers` (Factions def) say which shuttle it flies for visits, trade and raids: `concord-shuttle.md`.
+
 ## Not done (BACKLOG)
 
-- The player's own shuttle (fly colonists to another tile like transport pods), and shuttle quests.
+- The player's own shuttle (fly colonists to another tile like transport pods).
 - The Unreal side: the landing zone paint tool and overlay, the shuttle model with its thruster animations, flame and
   dust effects. Comes once the Codex model is reviewed.
 - Pushing items aside in the zone instead of refusing the spot.

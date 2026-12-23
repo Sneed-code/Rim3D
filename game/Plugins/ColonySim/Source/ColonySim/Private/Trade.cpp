@@ -665,7 +665,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
     // By shuttle or on foot (docs/design/landing.md). The draw is made only when shuttles can come at all.
     bool byShuttle = edge == kShuttleEdge;
     if (edge == -1 && shuttles) {
-        byShuttle = rng_.unit() < landing_->rules().visitShuttleChance;
+        byShuttle = rng_.unit() < landing_->factionChance(faction, kind == VisitKind::Caravan ? "trade" : "visit", landing_->rules().visitShuttleChance);
     }
     if (!byShuttle && !pickEntry(spot, edge, visit.entry)) {
         error = "no way in from that edge to the colony";
@@ -704,7 +704,16 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         }
         uint32_t shuttle = 0;
         std::string why;
-        if (landing_->land(state_.nextVisit, std::move(passengers), mx, my, shuttle, why)) {
+        ShuttleOrder order;
+        if (const ShuttleCraft* craft = landing_->factionCraft(faction, kind == VisitKind::Caravan ? "trade" : "visit")) {
+            order.craft = craft->def;
+        }
+        order.faction = faction;
+        order.visit = state_.nextVisit;
+        order.passengers = std::move(passengers);
+        order.nearX = mx;
+        order.nearY = my;
+        if (landing_->land(order, shuttle, why)) {
             const Shuttle* s = landing_->find(shuttle);
             const CellPos door = landing_->door(*s);
             visit.entry = door;
@@ -1649,7 +1658,7 @@ CellPos TradeSystem::edgeGoal(Entity pawn) const {
 
 CellPos TradeSystem::leaveGoal(const Visit& visit, Entity pawn) const {
     if (const Shuttle* s = landing_ != nullptr ? landing_->ofVisit(visit.id) : nullptr; s != nullptr && s->phase == ShuttlePhase::Landed) {
-        const CellPos door = landing_->door(*s);
+        const CellPos door = landing_->inside(*s);
         const CellPos here = cellOf(things_.registry().get<Position>(pawn));
         if (map_.regions().canReach(here, door)) {
             return door;
@@ -1698,7 +1707,7 @@ void TradeSystem::shuttleLanded(const Shuttle& shuttle) {
         bring.emplace_back(p.kind, static_cast<VisitorRole>(p.role));
         infos.push_back(std::move(info));
     }
-    const std::vector<CellPos> cells = cellsAround(landing_->door(shuttle), bring.size());
+    const std::vector<CellPos> cells = cellsAround(landing_->inside(shuttle), bring.size());
     spawnGroup(*visit, bring, infos, cells, false);
     std::sort(visit->members.begin(), visit->members.end());
     // Their stay is counted from the moment they step out.
@@ -1850,7 +1859,7 @@ void TradeSystem::step(const std::vector<Event>& events) {
             std::vector<Entity> gone;
             const bool timedOut = t >= visit.leaveAt + rules_.leaveTimeoutSeconds;
             const bool boarding = shuttle != nullptr && shuttle->phase == ShuttlePhase::Landed;
-            const CellPos door = boarding ? landing_->door(*shuttle) : CellPos{};
+            const CellPos door = boarding ? landing_->inside(*shuttle) : CellPos{};
             for (const Entity m : visit.members) {
                 const CellPos c = cellOf(reg.get<Position>(m));
                 if (boarding) {

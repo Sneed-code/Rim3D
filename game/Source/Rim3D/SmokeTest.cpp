@@ -381,6 +381,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildScreensPhases();
 	}
+	else if (TestName == TEXT("starship"))
+	{
+		BuildStarshipPhases();
+	}
 	else if (TestName == TEXT("aboard"))
 	{
 		BuildAboardPhases();
@@ -388,6 +392,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("devtravel"))
 	{
 		BuildDevTravelPhases();
+	}
+	else if (TestName == TEXT("landers"))
+	{
+		BuildLandersPhases();
 	}
 	else if (TestName == TEXT("allies"))
 	{

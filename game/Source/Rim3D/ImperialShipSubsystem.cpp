@@ -1,6 +1,7 @@
 #include "ImperialShipSubsystem.h"
 
 #include "BlastFxSubsystem.h"
+#include "ShipDraw.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 
@@ -53,41 +54,6 @@ namespace
 	constexpr double ImperialShipFighterSpeed = 45.0;
 	constexpr float ImperialShipFallSeconds = 60.0f;
 
-	/**
-	 * From the ship's frame (metres, right-handed) into Unreal's (centimetres, left-handed): x changes sign, on the way in and on
-	 * the way out. A piece that is its own mirror image cannot be a turn alone: bMirror says so, and its component carries the flip.
-	 */
-	FTransform ImperialShipTransform(const colony::ShipFrame& Frame, bool& bMirror)
-	{
-		FVector Axes[3];
-		for (int32 Column = 0; Column < 3; ++Column)
-		{
-			const double Sign = Column == 0 ? -1.0 : 1.0;
-			Axes[Column] = FVector(-Sign * Frame.turn[0][Column], Sign * Frame.turn[1][Column], Sign * Frame.turn[2][Column]);
-		}
-		FVector At(-Frame.at.x * 100.0, Frame.at.y * 100.0, Frame.at.z * 100.0);
-		bMirror = FVector::DotProduct(FVector::CrossProduct(Axes[0], Axes[1]), Axes[2]) < 0.0;
-		if (bMirror)
-		{
-			for (FVector& Axis : Axes)
-			{
-				Axis.X = -Axis.X;
-			}
-			At.X = -At.X;
-		}
-		return FTransform(FMatrix(Axes[0], Axes[1], Axes[2], At));
-	}
-
-	FVector ImperialShipLocal(const colony::ShipPoint& P)
-	{
-		return FVector(-P.x * 100.0, P.y * 100.0, P.z * 100.0);
-	}
-
-	FVector ImperialShipWay(const colony::ShipPoint& P)
-	{
-		return FVector(-P.x, P.y, P.z);
-	}
-
 	colony::ShipPoint ImperialShipAlong(const colony::ShipPoint& From, const colony::ShipPoint& Way, double Length)
 	{
 		return {From.x + Way.x * Length, From.y + Way.y * Length, From.z + Way.z * Length};
@@ -96,30 +62,6 @@ namespace
 	double ImperialShipGap(const colony::ShipPoint& A, const colony::ShipPoint& B)
 	{
 		return FMath::Sqrt(FMath::Square(A.x - B.x) + FMath::Square(A.y - B.y) + FMath::Square(A.z - B.z));
-	}
-
-	/** Three numbers of a json list. */
-	colony::ShipPoint ImperialShipPoint(const TArray<TSharedPtr<FJsonValue>>& List)
-	{
-		return List.Num() < 3 ? colony::ShipPoint{} : colony::ShipPoint{List[0]->AsNumber(), List[1]->AsNumber(), List[2]->AsNumber()};
-	}
-
-	/** A 3 x 4 matrix, row by row. */
-	colony::ShipFrame ImperialShipFrame(const TArray<TSharedPtr<FJsonValue>>& List)
-	{
-		colony::ShipFrame Out;
-		if (List.Num() == 12)
-		{
-			for (int32 Row = 0; Row < 3; ++Row)
-			{
-				for (int32 Column = 0; Column < 3; ++Column)
-				{
-					Out.turn[Row][Column] = List[Row * 4 + Column]->AsNumber();
-				}
-			}
-			Out.at = {List[3]->AsNumber(), List[7]->AsNumber(), List[11]->AsNumber()};
-		}
-		return Out;
 	}
 
 	template <typename T>
@@ -139,17 +81,6 @@ namespace
 		Actor->SetActorLocationAndRotation(Origin, Turn);
 		return Actor;
 	}
-
-	/** A card that starts at At (cm), runs LengthM along Axis and turns its face to the eye. */
-	FTransform ImperialShipCard(const FVector& At, const FVector& Axis, const FVector& Eye, double WidthM, double LengthM)
-	{
-		FVector Side = FVector::CrossProduct(Axis, Eye - (At + Axis * LengthM * 25.0)).GetSafeNormal();
-		if (Side.IsNearlyZero())
-		{
-			Side = FVector::CrossProduct(Axis, FVector::UpVector).GetSafeNormal();
-		}
-		return FTransform(FMatrix(Side, Axis, FVector::CrossProduct(Side, Axis), At).ToQuat(), At, FVector(WidthM, LengthM, 1.0));
-	}
 }
 
 bool UImperialShipSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -164,7 +95,7 @@ TStatId UImperialShipSubsystem::GetStatId() const
 
 FVector UImperialShipSubsystem::ToWorld(const colony::ShipPoint& Point) const
 {
-	return Stage ? Stage->GetActorTransform().TransformPosition(ImperialShipLocal(Point)) : FVector::ZeroVector;
+	return Stage ? Stage->GetActorTransform().TransformPosition(ShipDraw::Local(Point)) : FVector::ZeroVector;
 }
 
 bool UImperialShipSubsystem::ReadLayout()
@@ -214,7 +145,7 @@ UImperialShipSubsystem::FSlot UImperialShipSubsystem::Add(const FString& Model, 
 {
 	FSlot Slot;
 	Slot.Model = Model;
-	Slot.At = ImperialShipTransform(Frame, Slot.bMirror);
+	Slot.At = ShipDraw::Transform(Frame, Slot.bMirror);
 	const FString Key = Slot.bMirror ? Model + TEXT("*") : Model;
 	TObjectPtr<UInstancedStaticMeshComponent>* Found = Drawn.Find(Key);
 	if (!Found)
@@ -231,7 +162,7 @@ UImperialShipSubsystem::FSlot UImperialShipSubsystem::Add(const FString& Model, 
 void UImperialShipSubsystem::Move(FSlot& Slot, const colony::ShipFrame& Frame)
 {
 	bool bMirror = false;
-	Slot.At = ImperialShipTransform(Frame, bMirror);
+	Slot.At = ShipDraw::Transform(Frame, bMirror);
 	SetSlotShown(Slot, true);
 }
 
@@ -303,7 +234,7 @@ bool UImperialShipSubsystem::Show(const FVector& Origin, float YawDegrees)
 	{
 		const TSharedPtr<FJsonObject> Piece = Row->AsObject();
 		const FString Model = Piece->GetStringField(TEXT("model"));
-		const colony::ShipFrame Frame = ImperialShipFrame(Piece->GetArrayField(TEXT("at")));
+		const colony::ShipFrame Frame = ShipDraw::Frame(Piece->GetArrayField(TEXT("at")));
 		const FSlot Slot = Add(Model, Frame);
 		for (int32 Part = Guns; Part < Parts; ++Part)
 		{
@@ -380,7 +311,7 @@ bool UImperialShipSubsystem::Show(const FVector& Origin, float YawDegrees)
 	const auto ReadJet = [](const TSharedPtr<FJsonObject>& Row)
 	{
 		FJet Out;
-		Out.At = ImperialShipPoint(Row->GetArrayField(TEXT("at")));
+		Out.At = ShipDraw::Point(Row->GetArrayField(TEXT("at")));
 		Out.Radius = Row->GetNumberField(TEXT("radius"));
 		Out.Power = static_cast<float>(Row->GetNumberField(TEXT("power")));
 		return Out;
@@ -409,7 +340,7 @@ bool UImperialShipSubsystem::Show(const FVector& Origin, float YawDegrees)
 		Light->SetAttenuationRadius(static_cast<float>(Jet.Radius * 1200.0));
 		Light->SetSourceRadius(static_cast<float>(Jet.Radius * 80.0));
 		Light->SetupAttachment(Stage->GetRootComponent());
-		Light->SetRelativeLocation(ImperialShipLocal({Jet.At.x, Jet.At.y + Jet.Radius * 1.3, Jet.At.z}));
+		Light->SetRelativeLocation(ShipDraw::Local({Jet.At.x, Jet.At.y + Jet.Radius * 1.3, Jet.At.z}));
 		Light->RegisterComponent();
 		JetLights.Add(Light);
 	}
@@ -578,7 +509,7 @@ void UImperialShipSubsystem::DrawJets(const FVector& EyeLocal)
 	for (const FJet& Jet : ShipJets)
 	{
 		const double Scale = Jet.Radius * (EnginePower > 0.01f ? 1.0 : 0.0);
-		Cards.Add(Scale > 0.0 ? ImperialShipCard(ImperialShipLocal(Jet.At), FVector::YAxisVector, EyeLocal, Scale * ImperialShipJetWidth, Scale * ImperialShipJetLength)
+		Cards.Add(Scale > 0.0 ? ShipDraw::Card(ShipDraw::Local(Jet.At), FVector::YAxisVector, EyeLocal, Scale * ImperialShipJetWidth, Scale * ImperialShipJetLength)
 							  : FTransform(FQuat::Identity, FVector::ZeroVector, FVector(ImperialShipHidden)));
 	}
 	for (int32 I = 0; I < 2; ++I)
@@ -588,15 +519,15 @@ void UImperialShipSubsystem::DrawJets(const FVector& EyeLocal)
 		if (bThere)
 		{
 			// Nose along its way, leaning into the turn.
-			const FVector Ahead = ImperialShipWay(Fighters[I].Velocity).GetSafeNormal();
-			const FVector Inward = (ImperialShipLocal({0.0, 90.0, Fighters[I].At.z}) - ImperialShipLocal(Fighters[I].At)).GetSafeNormal();
+			const FVector Ahead = ShipDraw::Way(Fighters[I].Velocity).GetSafeNormal();
+			const FVector Inward = (ShipDraw::Local({0.0, 90.0, Fighters[I].At.z}) - ShipDraw::Local(Fighters[I].At)).GetSafeNormal();
 			const FVector Up = (FVector::UpVector + Inward * 0.7).GetSafeNormal();
-			Body = FTransform(FRotationMatrix::MakeFromYZ(-Ahead, Up).ToQuat(), ImperialShipLocal(Fighters[I].At));
+			Body = FTransform(FRotationMatrix::MakeFromYZ(-Ahead, Up).ToQuat(), ShipDraw::Local(Fighters[I].At));
 		}
 		for (int32 Side = 0; Side < 2; ++Side)
 		{
-			const FVector At = Body.TransformPosition(ImperialShipLocal({Side == 0 ? FighterJet.At.x : -FighterJet.At.x, FighterJet.At.y, FighterJet.At.z}));
-			Cards.Add(bThere ? ImperialShipCard(At, Body.TransformVectorNoScale(FVector::YAxisVector), EyeLocal, FighterJet.Radius * ImperialShipJetWidth, FighterJet.Radius * ImperialShipJetLength)
+			const FVector At = Body.TransformPosition(ShipDraw::Local({Side == 0 ? FighterJet.At.x : -FighterJet.At.x, FighterJet.At.y, FighterJet.At.z}));
+			Cards.Add(bThere ? ShipDraw::Card(At, Body.TransformVectorNoScale(FVector::YAxisVector), EyeLocal, FighterJet.Radius * ImperialShipJetWidth, FighterJet.Radius * ImperialShipJetLength)
 							 : Body);
 		}
 		if (FighterDraw)
@@ -619,7 +550,7 @@ void UImperialShipSubsystem::DrawShells()
 	for (int32 I = 0; I < FMath::Min(Shells.Num(), Room); ++I)
 	{
 		const FShell& Shell = Shells[I];
-		Rods[I] = FTransform(FQuat::FindBetweenNormals(FVector::UpVector, ImperialShipWay(Shell.Way)), ImperialShipLocal(Shell.At), FVector(Shell.WidthM, Shell.WidthM, Shell.LengthM));
+		Rods[I] = FTransform(FQuat::FindBetweenNormals(FVector::UpVector, ShipDraw::Way(Shell.Way)), ShipDraw::Local(Shell.At), FVector(Shell.WidthM, Shell.WidthM, Shell.LengthM));
 	}
 	while (ShellDraw->GetInstanceCount() < Room)
 	{
@@ -635,7 +566,7 @@ void UImperialShipSubsystem::Fire(const colony::ShipShot& Shot)
 	const colony::ShipGunKind& Kind = Battery.kindOf(Gun);
 	const FString Key(UTF8_TO_TCHAR(Kind.defName.c_str()));
 	const FVector Muzzle = ToWorld(Shot.from);
-	const FVector Way = Stage->GetActorTransform().TransformVectorNoScale(ImperialShipWay(Shot.direction));
+	const FVector Way = Stage->GetActorTransform().TransformVectorNoScale(ShipDraw::Way(Shot.direction));
 	const double Reach = -Kind.muzzles[Shot.barrel].y * Battery.mount(Gun).size;  // metres of gun in front of its pivot
 
 	// The drawn barrel, as it stands before it slides back.
@@ -819,7 +750,7 @@ void UImperialShipSubsystem::Break(int32 Part)
 	Loose.Root = Root;
 	Loose.SizeM = static_cast<float>(Size);
 	// Off the ship: away from its long middle line, a little up, and turning over.
-	const FVector Out = Stage->GetActorTransform().TransformVectorNoScale(ImperialShipWay({Middle.x, 0.0, Middle.z - 4.0}).GetSafeNormal());
+	const FVector Out = Stage->GetActorTransform().TransformVectorNoScale(ShipDraw::Way({Middle.x, 0.0, Middle.z - 4.0}).GetSafeNormal());
 	Loose.Velocity = (Out * Random.FRandRange(3.0f, 7.0f) + FVector(0.0, 0.0, Random.FRandRange(1.0f, 4.0f))) * 100.0;
 	Loose.Axis = Random.GetUnitVector();
 	Loose.Spin = Random.FRandRange(0.6f, 2.2f);
@@ -1032,7 +963,7 @@ bool UImperialShipSubsystem::ShowRoom(const FString& Name, const FVector& Origin
 	for (const TSharedPtr<FJsonValue>& Row : (*Room)->GetArrayField(TEXT("lamps")))
 	{
 		const TSharedPtr<FJsonObject> Lamp = Row->AsObject();
-		const colony::ShipPoint Colour = ImperialShipPoint(Lamp->GetArrayField(TEXT("colour")));
+		const colony::ShipPoint Colour = ShipDraw::Point(Lamp->GetArrayField(TEXT("colour")));
 		USpotLightComponent* const Light = NewObject<USpotLightComponent>(RoomStage);
 		Light->SetMobility(EComponentMobility::Movable);
 		Light->SetCastShadows(false);
@@ -1044,8 +975,8 @@ bool UImperialShipSubsystem::ShowRoom(const FString& Name, const FVector& Origin
 		Light->SetAttenuationRadius(1600.0f);
 		Light->SetSourceRadius(15.0f);
 		Light->SetupAttachment(RoomStage->GetRootComponent());
-		Light->SetRelativeLocationAndRotation(ImperialShipLocal(ImperialShipPoint(Lamp->GetArrayField(TEXT("at")))),
-			ImperialShipWay(ImperialShipPoint(Lamp->GetArrayField(TEXT("way")))).Rotation());
+		Light->SetRelativeLocationAndRotation(ShipDraw::Local(ShipDraw::Point(Lamp->GetArrayField(TEXT("at")))),
+			ShipDraw::Way(ShipDraw::Point(Lamp->GetArrayField(TEXT("way")))).Rotation());
 		Light->RegisterComponent();
 		++Stats.Lamps;
 	}

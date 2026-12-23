@@ -117,6 +117,9 @@ class RidingSystem;
 class ThrowSystem;
 class QuestSystem;
 class ShipSystem;
+class StarshipSystem;
+struct Aircraft;
+struct StarshipView;
 class CaravanSystem;
 class TransportPodSystem;
 struct PodCommand;
@@ -244,8 +247,9 @@ class Sim;
 // caravan visits the tile and kept from then on, stepped with the colony's.
 // A trip by a flying machine to another world tile (docs/design/outland.md step 3): it flies off its map, then is off
 // every map for `seconds`, then comes in over the tile's map and lands; those inside get out there.
+inline constexpr int kStarshipOrbit = -2;  // ShuttleTrip::to of the starship on its way up
 struct ShuttleTrip {
-    int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land
+    int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land, 3 in orbit (the starship)
     int fromMap = -1;           // the tile of the map it left (-1: the colony's)
     int atMap = -1;             // stage 2: the tile of the map it lands on (-1: the colony's)
     int to = -1;                // the world tile it flies to
@@ -625,6 +629,10 @@ public:
     // The spaceship ending: parts, reactor, siege waves, launch (docs/design/ship.md).
     ShipSystem& ship() { return *ship_; }
     const ShipSystem& ship() const { return *ship_; }
+    StarshipSystem& starship() { return *starship_; }
+    const StarshipSystem& starship() const { return *starship_; }
+    void writeStarship(StarshipView& view) const;  // for a snapshot of another map
+    uint64_t starshipVolleys() const { return starshipVolleys_; }  // steps its guns fired in (tests, smoke)
     // Caravans on the world map (docs/design/caravans.md); they need a world.
     CaravanSystem& caravans() { return *caravans_; }
     const CaravanSystem& caravans() const { return *caravans_; }
@@ -723,6 +731,10 @@ public:
     // The colonists who would get in now beside the one at the controls.
     std::vector<Entity> shuttlePassengers(uint32_t aircraft, int map, Entity pilot) const;
     double shuttleTripSeconds(int fromTile, int tile) const;
+    // Whether a ship that long and wide can stand at (x, y) with its nose along `yaw`: free, open, even ground; and the nearest place
+    // to (x, y) where it can (starship.md).
+    bool roomToLand(float x, float y, float yaw, float length, float width) const;
+    bool findRoomToLand(float x, float y, float length, float width, float& outX, float& outY, float& outYaw) const;
     // W6 (Settlements.cpp, docs/design/settlements.md): on another map of a settlement's tile (`world.visit`), builds the
     // faction's base and makes its people. The colony calls it once, when a caravan first walks onto the tile (after
     // linking the map's goodwill to its own); nothing to do on a tile without a settlement. False only for a sim that is
@@ -906,6 +918,16 @@ private:
     // Trips by flying machine (ShuttleTrips.cpp, outland.md step 3).
     bool startShuttleTrip(uint32_t aircraft, int map, int tile, std::string& error);
     void stepShuttleTrips();
+    // The colony's starship (StarshipFlight.cpp, starship.md). `starshipCraft` finds it and the map it is on.
+    void stepShuttleGuns();
+    void stepStarship();
+    void stepStarshipGuns(Sim& at, const Aircraft& ship);
+    const Aircraft* starshipCraft(const Sim*& at) const;
+    bool starshipCommand(const StarshipCommand& command, std::string& error);
+    bool boardStarship(Entity pawn, std::string& error);
+    bool leaveStarship(Entity pawn, std::string& error);
+    bool starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error);
+    float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
     bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
@@ -958,7 +980,10 @@ private:
     void stepGodMode();
     // Dev travel (DevTravel.cpp): the main pawn to a world tile at once, and the two safety switches on every map.
     bool devTravel(int tile, std::string& error);
+    // One pawn from a map to another at once, with what god mode gave it, keeping its place at home; near `spot`. kNoEntity: it couldn't.
+    Entity walkAcross(int fromTile, Entity pawn, int toTile, CellPos spot, CellPos& at, std::string& error);
     void setDevOptions(bool safe, bool peace);
+    void guardPawns();  // whom nothing hurts: the main pawn with that developer option on, the starship's pilot
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();
     void dropDevMaps();
@@ -1094,6 +1119,8 @@ private:
     std::unique_ptr<Facilities> facilities_;  // graves, pods, the machine workshop (docs/design/facilities.md)
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
+    std::unique_ptr<StarshipSystem> starship_;   // after the raids and the star ports
+    uint64_t starshipVolleys_ = 0;
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system
     std::unique_ptr<TransportPodSystem> pods_;   // after the job system
     std::unique_ptr<Husbandry> husbandry_;  // after animals_ and the job system

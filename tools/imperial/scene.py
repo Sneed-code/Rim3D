@@ -21,6 +21,8 @@ LIT = {"IS_Lit": ((1.0, .50, .15), 3.0), "IS_LitBig": ((1.0, .42, .10), 1.5), "I
        "IS_Hot": ((1.0, .22, .04), 5.0), "IS_Jet": ((.42, .8, 1.0), 60.0), "IS_Plasma": ((.02, .17, 1.0), 3.4), "IS_JetRim": ((.3, .65, 1.0), 5.0), "IS_Screen": ((.25, .75, 1.0), 2.0)}
 
 
+DETAIL = ["IS_Detail"]                                                                  # the shared detail sheet
+SKIP = set()                                                                            # materials another ship's scene makes itself
 # Close-up sheets (make_micro.py) over each slot's own: sheet, repeats a tile of the slot, bumps, tone, roughness. Then how much of the
 # weather's dirt it takes, and the soft shine cloth has at a slant. The same table: ImperialArtCommandlet.cpp, ImperialArtMicro.
 MICRO = {"IS_Steel": ("Cast", 14, 1.0, 1.0, 1.0), "IS_Dark": ("Cast", 12, .6, .7, .7), "IS_Deck": ("Cast", 9, .7, .7, .7), "IS_Bronze": ("Cast", 14, .7, .8, .8),
@@ -30,9 +32,12 @@ MICRO_ELSE = ("Paint", 9, 1.0, 1.0, 1.0)
 SOIL = {"IS_Cloth": 0.0, "IS_ClothGold": 0.0, "IS_EmblemCloth": 0.0, "IS_Leather": .3, "IS_LeatherRed": .3}
 
 
+BURNT = False                                                                            # a wreck: every lamp out, paint burnt off. The same steps: ImperialArtCommandlet.cpp, Burnt
+
+
 def materials(tex):
     for m in bpy.data.materials:
-        if m.name.startswith("FLAME"):
+        if m.name.startswith("FLAME") or m.name in SKIP:
             continue
         m.use_nodes = True
         t = m.node_tree
@@ -72,6 +77,7 @@ def materials(tex):
 
         if m.name in LIT:
             col, power = LIT[m.name]
+            power = 0.0 if BURNT else power
             b.inputs["Base Color"].default_value = (*[c * .3 for c in col], 1)
             c = tuple(col)
             if m.name in ("IS_LitBig", "IS_Lit"):                                       # rooms behind the panes, not flat light
@@ -93,7 +99,7 @@ def materials(tex):
             n.image = bpy.data.images.load(f"{tex}/IS_Display.png", check_existing=True)
             link(uv.outputs[0], n.inputs[0])
             link(n.outputs[0], b.inputs["Emission Color"])
-            b.inputs["Emission Strength"].default_value = 1.5
+            b.inputs["Emission Strength"].default_value = 0.0 if BURNT else 1.5
             b.inputs["Base Color"].default_value = (.01, .012, .015, 1)
             b.inputs["Roughness"].default_value = .16
             continue
@@ -171,7 +177,7 @@ def materials(tex):
             return n.outputs[0]
 
         dm, wm = new("ShaderNodeSeparateColor"), new("ShaderNodeSeparateColor")
-        link(sheet("IS_Detail_msk", duv), dm.inputs[0])
+        link(sheet(DETAIL[0] + "_msk", duv), dm.inputs[0])
         link(sheet("IS_Wear", wuv), wm.inputs[0])
         blot = wm.outputs[1]
         ed = mth("MINIMUM", mth("MINIMUM", pu, mth("SUBTRACT", pw, pu)), mth("MINIMUM", pv, mth("SUBTRACT", ph, pv)))
@@ -181,6 +187,10 @@ def materials(tex):
         rim = mth("MULTIPLY", mth("SUBTRACT", 1.0, mth("DIVIDE", ed, mth("MULTIPLY_ADD", blot, .9, .04)), None, True), isp)
         # runs that start at the upper seam and thin out below
         run = mth("MULTIPLY", mth("MULTIPLY", wm.outputs[0], mth("POWER", 2.0, mth("MULTIPLY", down, -.75))), mth("MULTIPLY", isp, age))
+        if m.name.startswith("CS_"):                                                    # small craft: fewer runs, and none on what lies flat
+            gn, zz = new("ShaderNodeNewGeometry"), new("ShaderNodeSeparateXYZ")
+            link(gn.outputs["True Normal"], zz.inputs[0])
+            run = mth("MULTIPLY", run, mth("MULTIPLY", .62, mth("SUBTRACT", 1.0, mth("POWER", mth("ABSOLUTE", zz.outputs[2], 0), 2.0))))
         rust = mth("MULTIPLY", mth("MULTIPLY_ADD", blot, 5.0, -3.0, True), isp)
         col = mixc(mth("MULTIPLY", mth("MULTIPLY", rim, .55), soil), col, mixc(1.0, col, (.30, .25, .20), "MULTIPLY"))
         col = mixc(mth("MULTIPLY", mth("MULTIPLY", run, .95, None, True), soil), col, mixc(1.0, col, (.36, .27, .19), "MULTIPLY"))
@@ -220,22 +230,39 @@ def materials(tex):
         nz2.inputs["Detail"].default_value = 5
         link(g.outputs["Position"], nz2.inputs["Vector"])
         w = mth("MULTIPLY", sep.outputs[1], mth("MULTIPLY_ADD", nz2.outputs[0], 4.0, -1.5, True))
-        edge = {"IS_White": (.33, .30, .27), "IS_Gold": (.80, .63, .33), "IS_Bronze": (.7, .5, .24)}.get(m.name, (.42, .42, .42))
+        edge = {"IS_White": (.33, .30, .27), "CS_White": (.33, .30, .27), "IS_Gold": (.80, .63, .33), "IS_Bronze": (.7, .5, .24)}.get(m.name, (.42, .42, .42))
         near = new("ShaderNodeCombineColor")                                            # bare metal has its grain too
         for i in range(3):
             link(mth("MULTIPLY_ADD", mt.outputs[1], 2.4, -.2), near.inputs[i])
         col = mixc(mth("MULTIPLY", w, .75), col, mixc(1.0, near.outputs[0], edge, "MULTIPLY"))
         gr = mth("MULTIPLY", sep.outputs[2], mth("MULTIPLY_ADD", nz2.outputs[0], 2.0, -.3, True))   # grease round a bolt's foot
         col = mixc(mth("MULTIPLY", gr, .85), col, mixc(1.0, col, (.30, .235, .17), "MULTIPLY"))
-        link(col, b.inputs["Base Color"])
         orm = new("ShaderNodeSeparateColor")
         link(img("orm"), orm.inputs[0])
-        link(mth("MULTIPLY_ADD", ms.outputs[2], 2 * mi[4], mth("SUBTRACT", orm.outputs[1], mi[4]), True), b.inputs["Roughness"])
+        ro, me = mth("MULTIPLY_ADD", ms.outputs[2], 2 * mi[4], mth("SUBTRACT", orm.outputs[1], mi[4]), True), mth("MAXIMUM", orm.outputs[2], mth("MAXIMUM", mth("MULTIPLY", w, .7), mth("MULTIPLY", chip, .8)))
+        if BURNT:                                                                       # soot in big patches, blistered paint, bare steel gone rusty and pale ash where it burnt hottest
+            def cloud(scale, more):
+                n = new("ShaderNodeTexNoise")
+                n.inputs["Scale"].default_value, n.inputs["Detail"].default_value, n.inputs["Roughness"].default_value = scale, 6, .62
+                n.inputs["Distortion"].default_value = more
+                link(g.outputs["Position"], n.inputs["Vector"])
+                return n.outputs[0]
+            big, small = cloud(.55, .3), cloud(3.1, 0)
+            soot = mth("MULTIPLY_ADD", mth("MULTIPLY_ADD", small, .35, big), 5.0, -2.35, True)
+            bare = mth("MULTIPLY", soot, mth("MULTIPLY_ADD", mth("MULTIPLY_ADD", small, .8, cloud(1.3, 0)), 7.0, -6.6, True))
+            ash = mth("MULTIPLY", bare, mth("MULTIPLY_ADD", cloud(7.0, 0), 6.0, -3.2, True))
+            col = mixc(1.0, col, (.62, .57, .52), "MULTIPLY")
+            col = mixc(mth("MULTIPLY", soot, .93), col, (.014, .012, .011))
+            col = mixc(mth("MULTIPLY", bare, .8), col, (.115, .058, .034))
+            col = mixc(mth("MULTIPLY", ash, .55), col, (.30, .285, .265))
+            ro, me = mth("MAXIMUM", ro, mth("MULTIPLY", soot, .88)), mth("MULTIPLY", me, mth("SUBTRACT", 1.0, soot))
+        link(col, b.inputs["Base Color"])
+        link(ro, b.inputs["Roughness"])
         if m.name in ("IS_Cloth", "IS_EmblemCloth"):
             b.inputs["Sheen Weight"].default_value = .35
             b.inputs["Sheen Roughness"].default_value = .35
             b.inputs["Sheen Tint"].default_value = (1.0, .45, .40, 1)
-        link(mth("MAXIMUM", orm.outputs[2], mth("MAXIMUM", mth("MULTIPLY", w, .7), mth("MULTIPLY", chip, .8))), b.inputs["Metallic"])
+        link(me, b.inputs["Metallic"])
         nm = new("ShaderNodeNormalMap")
         nm.inputs["Strength"].default_value = .8
         lean, both = new("ShaderNodeVectorMath"), new("ShaderNodeVectorMath")
@@ -249,7 +276,7 @@ def materials(tex):
         dn = new("ShaderNodeNormalMap")                                                 # the detail picture's own bumps on top
         dn.uv_map = "Plate"
         link(isp, dn.inputs["Strength"])
-        link(sheet("IS_Detail_nor", duv), dn.inputs["Color"])
+        link(sheet(DETAIL[0] + "_nor", duv), dn.inputs["Color"])
         va, vb = new("ShaderNodeVectorMath"), new("ShaderNodeVectorMath")
         g3 = new("ShaderNodeNewGeometry")
         va.operation, vb.operation = "SUBTRACT", "ADD"
@@ -333,7 +360,7 @@ def build(aim=None):
 
 def jets(tex, eye, rows, frame=0):
     """Engine fire: the simulated flipbook (FireSim.h Scene::Jet) on cards along each jet that turn to the camera, as the
-    game will draw it, plus round puffs for when one looks into the jet. rows: (nozzle point, radius, brightness)."""
+    game will draw it, plus round puffs for when one looks into the jet. rows: (nozzle point, radius, brightness[, way it blows])."""
     im = bpy.data.images.load(f"{tex}/IS_Jet.png", check_existing=True)
     im.colorspace_settings.name = "Non-Color"
 
@@ -374,9 +401,9 @@ def jets(tex, eye, rows, frame=0):
         K(ad.outputs[0], ou.inputs[0])
         return m
 
-    for i, (p, r, power) in enumerate(rows):
+    for i, (p, r, power, *way) in enumerate(rows):
         p = Vector(p)
-        ax, W = Vector((0, 1, 0)), r * 6.45
+        ax, W = Vector(way[0] if way else (0, 1, 0)), r * 6.45
         L = W * 207 / 71 * 1.3                                                         # drawn out a little: fast gas streaks
         side = ax.cross(Vector(eye) - (p + ax * L * .25)).normalized()
         f = (frame + i * 19) % 64                                                       # every engine at another moment

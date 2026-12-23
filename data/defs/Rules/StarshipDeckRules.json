@@ -1,0 +1,14 @@
+[
+ {
+  "defName": "StarshipDeckRules",
+  "source": "ours (docs/design/starship.md \"Inside\"; sneed 2026-12-23: a proper ship)",
+  "plan": "starship_deck",
+  "name": "the starship",
+  "kind": "",
+  "door": "SS_DeckDoor",
+  "points": 0,
+  "glow": 0.75,
+  "ours": ["plan", "name", "kind", "door", "points", "glow"],
+  "notes": "The colony's own starship's inside, a map of its own that goes wherever the ship goes. `plan` is data/ships/<plan>.json, written by tools/starship/deck_plan.py. Nobody is on guard and nothing lies about."
+ }
+]

@@ -24,6 +24,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Trade.h"
 
 #include <string>
 
@@ -579,6 +580,22 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			}
 			ImGui::PopStyleColor();
 			++Column;
+		}
+		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "By Concord shuttle");
+		if (ImGui::Button("Troops land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartRaidCommand{"Concord", 0.0f, colony::kRaidByLander});
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("An envoy visits##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartVisitCommand{"Concord", "Visitors", "", colony::kShuttleEdge});
+		}
+		ImGui::SameLine();
+		if (ImGui::Button("Traders land##landers", ImVec2(170.0f * Scale, 0.0f)))
+		{
+			Bridge.Submit(colony::StartVisitCommand{"Concord", "Caravan", "", colony::kShuttleEdge});
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));

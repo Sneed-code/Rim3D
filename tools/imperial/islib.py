@@ -15,7 +15,8 @@ import bmesh
 import numpy as np
 from mathutils import Euler, Matrix, Vector
 
-TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_ClothGold": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6}
+TILE = {"IS_Solar": 3.0, "IS_Floor": 6.0, "IS_Deck": 5.0, "IS_Cloth": 3.0, "IS_ClothGold": 3.0, "IS_Leather": 1.6, "IS_LeatherRed": 1.6,
+        "CS_White": 4.0, "CS_Grey": 4.0, "CS_Dark": 4.0}
 PLAIN = {"IS_Lit", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Hazard", "IS_Screen"}
 
 
@@ -96,7 +97,12 @@ class Kit:
         self.own = random.Random(5)                                                     # for looks added later: keeps every layout drawn from rng as it was
         self.v, self.f, self.m, self.uv, self.col, self.sm, self.pl = [], [], [], [], [], [], []
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
+        self.pfine = 1.0                                                                # plates count as this many times bigger, so a small craft gets finer rivets, seams and runs
+        self.boltr = .028
+        self.up = None                                                                  # a Vector: which way is up for grain and rain runs, for a part that stands turned
+        self.swap = {}                                                                  # material names to use in place of others
         self.nrm = {}
+        self.soot = None                                                                # function (point) -> 0..1, blackened by fire or dust
         self.heat = None                                                                # function (point) -> 0..1, for hot metal
 
     # ---- transforms
@@ -118,6 +124,7 @@ class Kit:
             f = list(f)[::-1] if flip else list(f)
             P = [W[i] for i in f]
             m = mat if isinstance(mat, str) else mat[k]
+            m = self.swap.get(m, m)
             self.f.append([base + i for i in f])
             self.m.append(m)
             self.sm.append(smooth)
@@ -136,8 +143,12 @@ class Kit:
                 self.uv.append(uvs[k][::-1] if flip else uvs[k])
                 continue
             n = newell(P)
-            s = self.fine / TILE.get(m, 6.0)
-            if abs(n.z) > .85:
+            s = (1.0 if m.startswith("CS_") else self.fine) / TILE.get(m, 6.0)              # CS_ sheets are drawn at a small craft's real size
+            if self.up and abs(n.dot(self.up)) < .85:
+                w = (self.up - n * n.dot(self.up)).normalized()
+                u = w.cross(n)
+                self.uv.append([(p.dot(u) * s + uvo[0], p.dot(w) * s + uvo[1]) for p in P])
+            elif abs(n.z) > .85:
                 self.uv.append([(p.x * s + uvo[0], p.y * s + uvo[1]) for p in P])
             else:
                 u = Vector((-n.y, n.x, 0)).normalized()
@@ -172,7 +183,7 @@ class Kit:
         Z = [(p.dot(D.col[0].to_3d()), p.dot(D.col[1].to_3d())) for p in V]
         x0, y0 = min(z[0] for z in Z), min(z[1] for z in Z)
         w, h = max(z[0] for z in Z) - x0, max(z[1] for z in Z) - y0
-        self.add(V, F, mat, tone, e, pl=[(a - x0, b - y0, w, h) for a, b in Z])
+        self.add(V, F, mat, tone, e, pl=[((a - x0) * self.pfine, (b - y0) * self.pfine, w * self.pfine, h * self.pfine) for a, b in Z])
 
     def box(self, c, s, mat, ch=.02, tone=None, rot=None):
         c, s = Vector(c), Vector(s)
@@ -233,7 +244,7 @@ class Kit:
         size, spread = (size[0] * 1.3, size[1] * 1.35), spread * .5                      # fewer, calmer plates: the detail sheet does the rest
         P = [Vector(p) for p in P]
         n = newell(P)
-        up = Vector((0, 0, 1)) if abs(n.z) < .93 else Vector(axis or (0, 1, 0))
+        up = self.up if self.up and abs(n.dot(self.up)) < .93 else Vector((0, 0, 1)) if abs(n.z) < .93 else Vector(axis or (0, 1, 0))
         B = basis(P[0], n, up)
         Bi = B.inverted()
         Q = [(Bi @ p).to_2d() for p in P]
@@ -281,11 +292,11 @@ class Kit:
                 cx, cy = sum(p.x for p in I) / len(I), sum(p.y for p in I) / len(I)
                 with self.at(B @ T(cx, cy, th)):
                     self.trinket(w * .5, h * .5, m, tone)
-            if area(I) > .8:
-                for p in inset(I, .11 + ch):
+            if area(I) > .8 * (self.boltr / .028) ** 2:
+                for p in inset(I, .11 * self.boltr / .028 + ch):
                     if rng.random() < .7:
                         with self.at(B @ T(p.x, p.y, th)):
-                            self.bolt(.028)
+                            self.bolt(self.boltr)
 
     def bolt(self, r=.03, mat="IS_Steel"):
         """Hexagon head with its corners turned off, on a washer; no two the same tone or turned the same way, grease round the foot."""
@@ -571,6 +582,11 @@ class Kit:
         uvl.data.foreach_set("uv", np.fromiter((c for u in self.uv for p in u for c in p), np.float32))
         ca = me.color_attributes.new("Look", "BYTE_COLOR", "CORNER")
         ca.data.foreach_set("color_srgb", np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0).ravel())
+        if self.soot:                                                                   # darker towards what blows on it
+            c4 = np.repeat(np.array([(*c, 1.0) for c in self.col], np.float32), nl, 0)
+            at = np.fromiter((self.soot(self.v[i]) for f in self.f for i in f), np.float32)
+            c4[:, 0] = np.maximum(c4[:, 0] * (1 - at) - .12 * at, 0)
+            ca.data.foreach_set("color_srgb", c4.ravel())
         if getattr(self, "hot", None):                                                  # hot metal: alpha below 1
             al = np.ones(int(nl.sum()), np.float32)
             at = np.concatenate([[0], np.cumsum(nl)])

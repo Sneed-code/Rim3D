@@ -774,7 +774,7 @@ struct VisitView {
     std::vector<PersonForSaleView> people;
 };
 
-// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending) and `progress` runs 0 to
+// A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
 // as. Unreal draws the flight path, the thrusters, the flames and the dust from these.
@@ -837,6 +837,13 @@ struct ShuttleView {
     float progress = 0.0f;
     uint32_t visit = 0;
     CellPos door;  // where people step out and board
+    std::string craft;    // its Things def: which shuttle to draw
+    std::string faction;  // whose it is, or empty
+    uint8_t purpose = 0;  // 0 a visit, 1 a raid or allies, 2 a quest
+    int aboard = 0;       // people still inside
+    float gunYaw = 0.0f;  // its nose gun, degrees from straight ahead, to port and up positive
+    float gunPitch = 0.0f;
+    bool gunBusy = false;  // it has a target
 };
 
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).
@@ -1132,6 +1139,35 @@ struct ShipView {
     std::vector<std::pair<Entity, Entity>> aboard;  // casket and its rider, in boarding order (riders not yet checked for a beam)
 };
 
+// The colony's starship (docs/design/starship.md). `stage` is a StarshipStage number. While it is being built Unreal draws the
+// sections that stand at the dock; from stage 2 on it is machine `craft` in the aircraft of the map of tile `craftMap`.
+struct StarshipView {
+    struct Section {
+        std::string name;
+        std::string label;
+        int done = 0;
+        int units = 1;
+    };
+    struct Gun {
+        float yaw = 0.0f;    // degrees, as in ShipGunState
+        float pitch = 0.0f;
+        std::vector<float> recoil;  // metres back, for each barrel
+    };
+    uint8_t stage = 0;
+    float dockX = 0.0f, dockY = 0.0f, dockYaw = 0.0f;
+    std::vector<Section> sections;
+    int64_t warmUpLeft = 0;  // game seconds
+    int waves = 0;
+    float fuel = 0.0f, fuelMax = 0.0f;
+    bool orbit = false;
+    bool holdFire = false;
+    int escaped = 0;
+    uint32_t craft = 0;
+    int craftMap = -1;
+    std::string problem;     // why it can't take off, in plain words
+    std::vector<Gun> guns;   // in the order of the Ships def
+};
+
 // A caravan (docs/design/caravans.md). `state` is a CaravanState number: 0 forming on the map, 1 travelling,
 // 2 resting for the night, 3 waiting on a tile. Tiles are World tile indices (-1 none).
 struct CaravanView {
@@ -1421,6 +1457,7 @@ struct Snapshot {
     WeatherView weather;
     std::vector<AttunedView> attuned;      // see AttunedView
     ShipView ship;
+    StarshipView starship;
     NarratorView narrator;
     std::vector<CaravanView> caravans;  // by id
     std::vector<OtherMapView> otherMaps;  // in the order they were made

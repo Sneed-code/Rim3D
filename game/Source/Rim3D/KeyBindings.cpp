@@ -38,6 +38,7 @@ namespace
 			{ERim3DAction::FlyUp, TEXT("FlyUp"), TEXT("Up (riding a drone)"), TEXT("Riding"), EKeys::Z},
 			{ERim3DAction::FlyDown, TEXT("FlyDown"), TEXT("Down (riding a drone)"), TEXT("Riding"), EKeys::X},
 			{ERim3DAction::Dismount, TEXT("Dismount"), TEXT("Get off (a horse or a vehicle)"), TEXT("Riding"), EKeys::E},
+			{ERim3DAction::ToOrbit, TEXT("ToOrbit"), TEXT("Up to orbit (hold, flying the starship)"), TEXT("Riding"), EKeys::U},
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},

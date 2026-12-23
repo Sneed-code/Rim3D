@@ -32,6 +32,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogImperialDeck, Log, All);
 namespace
 {
 	const TCHAR* const ImperialDeckMeshes = TEXT("/Game/Rim3D/Generated/Imperial/Meshes");
+	const TCHAR* const ImperialDeckStarship = TEXT("/Game/Rim3D/Generated/Starship/Meshes");  // the colony's own ship (starship.md)
 	const TCHAR* const ImperialDeckSea = TEXT("/Game/Rim3D/Generated/Water/M_Water.M_Water");
 	constexpr double ImperialDeckLumens = 60.0;      // for a watt of the preview's lamps, as in UImperialShipSubsystem
 	constexpr double ImperialDeckSeaCm = -28000.0;   // how far down the sea is
@@ -124,6 +125,9 @@ bool UImperialDeckSubsystem::Show(const FString& Plan, const FVector& Origin, in
 		return false;
 	}
 
+	FString Whose;
+	const TCHAR* const Folder = Root->TryGetStringField(TEXT("ship"), Whose) && Whose == TEXT("starship") ? ImperialDeckStarship : ImperialDeckMeshes;
+
 	Stage = GetWorld()->SpawnActor<AActor>();
 	USceneComponent* const Base = NewObject<USceneComponent>(Stage);
 	Base->SetMobility(EComponentMobility::Movable);
@@ -143,7 +147,7 @@ bool UImperialDeckSubsystem::Show(const FString& Plan, const FVector& Origin, in
 	}
 	for (const TPair<FString, TArray<FTransform>>& Kind : Places)
 	{
-		const FString Package = FString(ImperialDeckMeshes) / Kind.Key;
+		const FString Package = FString(Folder) / Kind.Key;
 		UStaticMesh* const Mesh = FPackageName::DoesPackageExist(Package) ? LoadObject<UStaticMesh>(nullptr, *(Package + TEXT(".") + Kind.Key)) : nullptr;
 		if (!Mesh)
 		{

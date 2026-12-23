@@ -82,6 +82,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Ship.h"
+#include "ColonySim/Starship.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/OtherMaps.h"
@@ -727,6 +728,7 @@ struct SaveData {
     SaveDesignations designations;     // format 12 on
     ResearchState research;            // section "research"
     ShipState ship;                    // section "ship"
+    StarshipState starship;            // section "starship"
     std::vector<Caravan> caravans;     // section "caravans" (W4)
     int caravanNextId = 1;
     std::vector<PodGroup> podGroups;   // section "pods"
@@ -1472,6 +1474,10 @@ void saveCommandTail(Ar& ar, Type& c) {
         ar.value("edge", c.edge);
         ar.text("strategy", c.strategy);
         ar.value("hour", c.hour);
+    } else if constexpr (std::is_same_v<Type, StarshipCommand>) {
+        ar.text("action", c.action);
+        ar.value("tile", c.tile);
+        ar.value("pawn", c.pawn);
     } else if constexpr (std::is_same_v<Type, ShipCommand>) {
         ar.text("action", c.action);
         ar.value("thing", c.thing);
@@ -3688,6 +3694,51 @@ void saveShip(Ar& ar, ShipState& s) {
 }
 
 template <typename Ar>
+void saveShipGuns(Ar& ar, std::vector<ShipGunState>& guns) {
+    ar.list("guns", guns, [&](ShipGunState& g) {
+        ar.value("yaw", g.yaw);
+        ar.value("pitch", g.pitch);
+        ar.value("hasTarget", g.hasTarget);
+        ar.value("onTarget", g.onTarget);
+        ar.value("atX", g.target.at.x);
+        ar.value("atY", g.target.at.y);
+        ar.value("atZ", g.target.at.z);
+        ar.value("goX", g.target.velocity.x);
+        ar.value("goY", g.target.velocity.y);
+        ar.value("goZ", g.target.velocity.z);
+        ar.list("barrels", g.barrels, [&](ShipBarrelState& b) {
+            ar.value("wait", b.wait);
+            ar.value("left", b.left);
+            ar.value("recoil", b.recoil);
+        });
+    });
+}
+
+template <typename Ar>
+void saveStarship(Ar& ar, StarshipState& s) {
+    ar.value("stage", s.stage);
+    ar.require(static_cast<int>(s.stage) <= static_cast<int>(StarshipStage::Jumped), "the save file has a bad starship stage");
+    ar.value("dockX", s.dockX);
+    ar.value("dockY", s.dockY);
+    ar.value("dockYaw", s.dockYaw);
+    ar.list("done", s.done, [&](int& n) { ar.value(nullptr, n); });
+    ar.value("startedAt", s.startedAt);
+    ar.value("nextWave", s.nextWave);
+    ar.value("waves", s.waves);
+    ar.value("lastSiege", s.lastSiege);
+    ar.value("fuel", s.fuel);
+    ar.require(std::isfinite(s.fuel) && s.fuel >= 0.0f, "the save file has a bad starship tank");
+    ar.value("craft", s.craft);
+    ar.value("craftMap", s.craftMap);
+    ar.value("craftPhase", s.craftPhase);
+    ar.value("orbit", s.orbit);
+    ar.value("holdFire", s.holdFire);
+    ar.value("escaped", s.escaped);
+    ar.value("jumpedAt", s.jumpedAt);
+    saveShipGuns(ar, s.guns);
+}
+
+template <typename Ar>
 void saveCaravans(Ar& ar, SaveData& d) {
     ar.value("nextId", d.caravanNextId);
     ar.list("caravans", d.caravans, [&](Caravan& c) {
@@ -4165,6 +4216,10 @@ void saveRaids(Ar& ar, RaidState& r) {
         ar.group("target", [&] { saveCell(ar, s.target); });
         ar.value("nextThink", s.nextThink);
         ar.list("members", s.members, [&](Entity& m) { ar.value(nullptr, m); });
+        if (ar.sectionVersion() >= 5) {  // people still in a lander
+            ar.value("aboard", s.aboard);
+            ar.require(s.aboard >= 0 && s.aboard <= s.started, "the save file has a bad number of raiders in the air");
+        }
     });
     ar.value("nextSquad", r.nextSquad);
     if (ar.sectionVersion() >= 2) {  // F12: raids waiting for their hour
@@ -4679,6 +4734,7 @@ void saveSections(Ar& ar, SaveData& d) {
     });
     ar.section("research", 1, [&] { saveResearch(ar, d.research); });
     ar.section("ship", 1, [&] { saveShip(ar, d.ship); });
+    ar.section("starship", 1, [&] { saveStarship(ar, d.starship); });
     ar.section("medicine", 2, [&] {
         saveParts(ar, "medical", e, &SaveEntity::medical, [&](MedicalSettings& m) {
             ar.value("care", m.care);
@@ -4789,7 +4845,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("celsius", t.celsius);
         });
     });
-    ar.section("raids", 4, [&] {
+    ar.section("raids", 5, [&] {
         saveRaids(ar, d.raids);
         saveParts(ar, "defense", e, &SaveEntity::defense, [&](DefensePlan& p) {
             ar.value("role", p.role);
@@ -5257,7 +5313,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("shuttleTrips", 1, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
         ar.list("trips", d.shuttleTrips, [&](ShuttleTrip& t) {
             ar.value("stage", t.stage);
-            ar.require(t.stage >= 0 && t.stage <= 2, "the save file has a bad trip");
+            ar.require(t.stage >= 0 && t.stage <= 3, "the save file has a bad trip");
             ar.value("fromMap", t.fromMap);
             ar.value("atMap", t.atMap);
             ar.value("to", t.to);
@@ -5297,7 +5353,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("dayMinutes", d.dayMinutes);
         ar.value("calendarAcc", d.calendarAcc);
     });
-    ar.section("landing", 1, [&] {  // the landing zone and shuttles (docs/design/landing.md)
+    ar.section("landing", 3, [&] {  // the landing zone and shuttles (docs/design/landing.md)
         ar.value("nextId", d.landing.nextId);
         ar.list("zone", d.landing.zone, [&](int& cell) { ar.value(nullptr, cell); });
         ar.list("shuttles", d.landing.shuttles, [&](Shuttle& s) {
@@ -5312,6 +5368,16 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.text("kind", p.kind);
                 ar.value("role", p.role);
             });
+            if (ar.sectionVersion() >= 2) {  // other craft than the rules', raids, allies and quests
+                ar.text("craft", s.craft);
+                ar.text("faction", s.faction);
+                ar.value("squad", s.squad);
+                ar.value("quest", s.quest);
+                ar.value("liftAt", s.liftAt);
+            }
+            if (ar.sectionVersion() >= 3) {  // the lander's guns
+                saveShipGuns(ar, s.guns);
+            }
         });
     });
     ar.section("severed", 1, [&] {  // cut-off limbs and heads lying about (docs/design/body-health.md part F)
@@ -7776,6 +7842,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     }
     d.research = sim.research_->state();
     d.ship = sim.ship_->state();
+    d.starship = sim.starship_->saved();
     d.caravans = sim.caravans_->caravans();
     d.caravanNextId = sim.caravans_->nextId();
     d.podGroups = sim.pods_->groups();
@@ -8276,6 +8343,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     // A quest keeps the ids of people who are gone (a butchered or burned body) as the running game does; dropping them here made a
     // loaded game hash differently from the one it was saved from. The quest checks each one is alive before using it.
     sim.quests_->state() = std::move(d.quests);
+    if (!sim.starship_->restore(std::move(d.starship), error)) {
+        return false;
+    }
     if (!sim.ship_->restore(std::move(d.ship), error)) {
         return false;
     }

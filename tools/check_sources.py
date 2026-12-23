@@ -14,17 +14,21 @@ SURGERY = "comes out of a body in surgery (SurgeryJobs)"
 FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
 QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
 NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
+CONCORD_SHUTTLE = "the Concord's own shuttle, which lands and leaves"
 CONCORD_SIDEARM = "a Concord side arm that none of its troops carry yet (docs/status/v4wpke.md)"
 NO_SUCH_EGG = "that bird lays only fertilized eggs"
+OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/design/starship.md); kept for old saves"
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
-    "IS_DeckDoor": SHIPS_OWN,
+    "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN,
+    "ShipStructuralBeam": OLD_SHIP, "ShipCryptosleepCasket": OLD_SHIP, "ShipReactor": OLD_SHIP, "ShipEngine": OLD_SHIP,
+    "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
     "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
-    "LiftCore": LIFT_SHIP, "LiftPanel": LIFT_SHIP, "BlocksVoidstone": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
-    "ThrusterLarge": LIFT_SHIP, "VacBarrier": LIFT_SHIP, "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
-    "LiftAnchor": LIFT_SHIP, "LiftEngine": LIFT_SHIP, "MakeLiftPanel": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
+    "LiftCore": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
+    "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
+    "LiftEngine": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
     "Muskox": NO_BIOME, "Meat_Muskox": NO_BIOME, "WoolMuskox": NO_BIOME, "Lion": NO_BIOME, "Meat_Lion": NO_BIOME,
     "EggOstrichUnfertilized": NO_SUCH_EGG, "EggTurkeyUnfertilized": NO_SUCH_EGG,
     "MegascreenTelevision": QUEST_ONLY, "InfiniteChemreactor": QUEST_ONLY, "PsychicEmanator": QUEST_ONLY,
@@ -33,6 +37,8 @@ EXCEPTIONS = {
     "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
     "DamagedPod": "the crash start puts one down for each colonist",
     "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
+    "Wreck_ConcordShuttle": "left where a Concord shuttle is shot down",
+    "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
     "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,

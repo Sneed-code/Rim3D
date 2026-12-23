@@ -132,7 +132,7 @@ bool StarPortSystem::freePadNear(float x, float y, float maxM, StarPad& pad) con
     float best = maxM > 0.0f ? maxM * maxM : std::numeric_limits<float>::max();
     bool found = false;
     for (const StarPad& p : starPortPads(things_, map_, defs_)) {
-        if (onPad(p) != nullptr) {
+        if (onPad(p) != nullptr || (taken_ && taken_(p.x, p.y))) {
             continue;
         }
         // No other machine already coming home to it.
@@ -227,7 +227,7 @@ bool StarPortSystem::canWork(Entity bench, const Recipe& recipe, std::string* wh
     }
     const Aircraft* there = onPad(pad);
     if (recipe.aircraft.valid()) {
-        if (there != nullptr) {
+        if (there != nullptr || (taken_ && taken_(pad.x, pad.y))) {
             if (why != nullptr) {
                 *why = "a machine is standing on the pad";
             }

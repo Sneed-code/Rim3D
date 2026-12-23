@@ -94,6 +94,12 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.gust = static_cast<float>(def.number("aircraft.gust", s.gust));
     s.drag = std::max(0.0f, static_cast<float>(def.number("aircraft.drag", s.drag)));
     s.bodyRate = static_cast<float>(def.number("aircraft.bodyRate", s.bodyRate));
+    s.landLength = static_cast<float>(def.number("aircraft.landLength", 0.0));
+    s.landWidth = static_cast<float>(def.number("aircraft.landWidth", 0.0));
+    s.mountAt[0] = static_cast<float>(def.numberAt("aircraft.mountAt", 0, 0.0));
+    s.mountAt[1] = static_cast<float>(def.numberAt("aircraft.mountAt", 1, 0.0));
+    s.boardReach = static_cast<float>(def.number("aircraft.boardReach", s.boardReach));
+    s.tough = def.flag("aircraft.tough");
     s.passengers = static_cast<int>(def.number("aircraft.passengers", 0.0));
     s.maxHp = static_cast<float>(def.number("aircraft.maxHp", s.maxHp));
     s.armor = std::clamp(static_cast<float>(def.number("aircraft.armor", s.armor)), 0.0f, 0.9f);
@@ -327,6 +333,36 @@ bool AircraftSystem::depart(uint32_t id, float wayX, float wayY, std::string& er
     return true;
 }
 
+bool AircraftSystem::ascend(uint32_t id, std::string& error) {
+    if (!depart(id, 1.0f, 0.0f, error)) {
+        return false;
+    }
+    Aircraft* a = get(id);
+    a->cx = 0.0f;  // no way but up
+    a->cy = 0.0f;
+    return true;
+}
+
+bool AircraftSystem::bringDown(uint32_t id, float x, float y, float yaw) {
+    Aircraft* a = get(id);
+    if (a == nullptr || a->phase != AircraftPhase::Flying) {
+        return false;
+    }
+    a->padX = x;
+    a->padY = y;
+    a->padYaw = yaw;
+    a->order = AircraftOrder::Return;
+    return true;
+}
+
+void AircraftSystem::setGrounded(uint32_t id, const std::string& why) {
+    if (why.empty()) {
+        grounded_.erase(id);
+    } else {
+        grounded_[id] = why;
+    }
+}
+
 bool AircraftSystem::arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id,
                             std::string& error) {
     if (!spawn(def, x, y, std::atan2(padY - y, padX - x), faction, id, error)) {
@@ -469,8 +505,12 @@ bool AircraftSystem::mount(uint32_t id, Entity pawn, std::string& error) {
         setPhase(*a, AircraftPhase::Flying);
         return true;
     }
-    const float dx = pos.x - a->x;
-    const float dy = pos.y - a->y;
+    if (const auto why = grounded_.find(id); why != grounded_.end()) {
+        error = why->second;
+        return false;
+    }
+    const float dx = pos.x - (a->x + std::cos(a->yaw) * s->mountAt[0] - std::sin(a->yaw) * s->mountAt[1]);
+    const float dy = pos.y - (a->y + std::sin(a->yaw) * s->mountAt[0] + std::cos(a->yaw) * s->mountAt[1]);
     if (dx * dx + dy * dy > s->mountReach * s->mountReach || a->z - groundAt(a->x, a->y) > 2.5f) {
         error = "too far from it";
         return false;
@@ -494,9 +534,13 @@ void AircraftSystem::letRiderOff(Aircraft& a) {
     a.rider = kNoEntity;
     a.input = AircraftInput{};
     if (rider != kNoEntity && dropRider_) {
-        // Beside the seat, on the side away from the turret.
+        // Beside the seat, on the side away from the turret; off a ship, down its ramp.
         const float sx = -std::sin(a.yaw);
         const float sy = std::cos(a.yaw);
+        if (const AircraftSpec* s = spec(a.def); s != nullptr && s->mountAt[0] != 0.0f) {
+            dropRider_(rider, a.x + sy * s->mountAt[0] + sx * s->mountAt[1], a.y - sx * s->mountAt[0] + sy * s->mountAt[1]);
+            return;
+        }
         dropRider_(rider, a.x + sx * 1.4f, a.y + sy * 1.4f);
     }
 }
@@ -517,6 +561,11 @@ bool AircraftSystem::dismount(Entity pawn, std::string& error) {
         }
         if (a.phase == AircraftPhase::Flying || a.phase == AircraftPhase::Lifting || a.phase == AircraftPhase::Spooling) {
             // Sets down first; the rider steps off on touching down.
+            if (a.phase != AircraftPhase::Spooling && gs != nullptr && gs->landLength > 0.0f && room_ &&
+                !room_(a.x, a.y, a.yaw, gs->landLength, gs->landWidth)) {
+                error = "no room to land here: it needs flat, open ground as big as itself";
+                return false;
+            }
             a.padX = a.x;
             a.padY = a.y;
             a.padYaw = a.yaw;
@@ -996,10 +1045,14 @@ void AircraftSystem::step(int64_t now) {
         if (a.rider != kNoEntity && (!things_.registry().valid(a.rider) || (canRide_ && !canRide_(a.rider)))) {
             letRiderOff(a);
             if (a.phase == AircraftPhase::Flying || a.phase == AircraftPhase::Lifting) {
-                a.padX = a.x;
-                a.padY = a.y;
-                a.padYaw = a.yaw;
-                setPhase(a, AircraftPhase::Landing);
+                if (s.landLength > 0.0f) {
+                    setPhase(a, AircraftPhase::Flying);  // a ship looks for room first, or goes back to where it took off
+                } else {
+                    a.padX = a.x;
+                    a.padY = a.y;
+                    a.padYaw = a.yaw;
+                    setPhase(a, AircraftPhase::Landing);
+                }
             }
         }
         const float since = static_cast<float>(now - a.phaseStep) * kAirDt;
@@ -1068,13 +1121,23 @@ void AircraftSystem::step(int64_t now) {
                     droneFly(a, s);
                     break;
                 }
-                if (a.order == AircraftOrder::Depart) {
+                if (a.order == AircraftOrder::Depart && a.cx == 0.0f && a.cy == 0.0f) {
+                    // Up to orbit: faster and faster, nose lifting.
+                    a.vx = airApproach(a.vx, 0.0f, s.accel * kAirDt);
+                    a.vy = airApproach(a.vy, 0.0f, s.accel * kAirDt);
+                    a.vz = airApproach(a.vz, 250.0f, s.accel * 4.0f * kAirDt);
+                    a.x += a.vx * kAirDt;
+                    a.y += a.vy * kAirDt;
+                    a.z += a.vz * kAirDt;
+                    a.pitch = airApproach(a.pitch, 35.0f, 4.0f * kAirDt);
+                    a.roll = airApproach(a.roll, 0.0f, 10.0f * kAirDt);
+                } else if (a.order == AircraftOrder::Depart) {
                     // Off on a trip: away along its way at cruise height and speed, the rider's hands off.
                     const float wantSpeed = s.cruiseSpeed;
                     flyTowards(a, s, a.cx * wantSpeed, a.cy * wantSpeed, clearanceGround(a) + s.cruiseHeight, std::atan2(a.cy, a.cx), true,
                                wantSpeed);
                     a.turretYaw = airApproach(a.turretYaw, 0.0f, airRad(240.0f) * kAirDt);
-                } else if (a.rider != kNoEntity) {
+                } else if (a.rider != kNoEntity && a.order != AircraftOrder::Return) {
                     // The rider's hands: the way and the throttle, up and down, the turret on the aim.
                     const bool fresh = a.input.step >= 0 && now - a.input.step <= kAirInputSteps;
                     const float fx = fresh ? a.input.fx : 0.0f;
@@ -1108,6 +1171,10 @@ void AircraftSystem::step(int64_t now) {
                     float wantSpeed = 0.0f;
                     bool cruise = false;
                     if (s.rideable && a.order != AircraftOrder::Patrol && a.order != AircraftOrder::Return) {
+                        if (s.landLength > 0.0f && room_ && !room_(a.x, a.y, a.yaw, s.landLength, s.landWidth)) {
+                            a.order = AircraftOrder::Return;  // no room here: back to where it took off
+                            break;
+                        }
                         a.padX = a.x;  // an empty riding drone sets down where it is
                         a.padY = a.y;
                         a.padYaw = a.yaw;
@@ -1538,7 +1605,9 @@ void AircraftSystem::damage(uint32_t id, float amount, Entity by) {
     if (s != nullptr && s->rotor && s->robot && amount * 25.0f > s->maxHp) {
         a->run = a->run == 0 ? 1 : 0;  // stung: it breaks the other way
     }
-    if (a->hp <= 0.0f) {
+    if (s != nullptr && s->tough) {
+        a->hp = std::max(1.0f, a->hp);  // it limps down instead (Sim::stepStarship)
+    } else if (a->hp <= 0.0f) {
         a->hp = 0.0f;
         crash(*a);
     }

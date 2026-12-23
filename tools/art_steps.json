@@ -805,6 +805,24 @@
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ImperialShip", "-nullrhi"]}]
     },
     {
+      "name": "starship-art",
+      "what": "The colony's own starship: hull pieces, guns, dock, crane and the parts it is built from",
+      "inputs": ["data/ships/starship.json"],
+      "raw": ["{codex}/Starship"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Starship"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-detail=SS_Detail", "-fine=SS_Fine", "-nullrhi"]}]
+    },
+    {
+      "name": "concord-shuttle-art",
+      "what": "The Concord's shuttles: hull, hold, ramp, engines and fittings with their 4K hull paint",
+      "inputs": ["data/ships/concord_shuttle.json"],
+      "raw": ["{codex}/ConcordShuttle"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/ConcordShuttle"],
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-fine=SS_Fine", "-nullrhi"]}]
+    },
+    {
       "name": "building-detail",
       "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
       "inputs": ["data/defs/Things/*.json"],

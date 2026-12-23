@@ -21,6 +21,7 @@
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "StarshipSubsystem.h"
 #include "VisualMesh.h"
 
 #include "ColonySim/Aircraft.h"
@@ -737,7 +738,10 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 			{
 				continue;
 			}
-			const float D = FMath::Sqrt(FMath::Square(Air.x - View->x) + FMath::Square(Air.y - View->y));
+			// A big ship is boarded at its ramp, not under its middle (starship.md).
+			const float DoorX = Air.x + FMath::Cos(Air.yaw) * Spec->mountAt[0] - FMath::Sin(Air.yaw) * Spec->mountAt[1];
+			const float DoorY = Air.y + FMath::Sin(Air.yaw) * Spec->mountAt[0] + FMath::Cos(Air.yaw) * Spec->mountAt[1];
+			const float D = FMath::Sqrt(FMath::Square(DoorX - View->x) + FMath::Square(DoorY - View->y));
 			if (D <= Spec->mountReach && D < Best)
 			{
 				Best = D;
@@ -857,6 +861,10 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 		if (const colony::AircraftSpec* Spec = Sim->aircraft().spec(View.def); Spec && Spec->robot)
 		{
 			continue;  // guard robots and gun drones are drawn many at a time (URobotSubsystem, robots.md)
+		}
+		if (UStarshipSubsystem::IsStarship(*Source, View))
+		{
+			continue;  // drawn piece by piece, with its guns (UStarshipSubsystem, starship.md)
 		}
 		const colony::AircraftView* Before = nullptr;
 		for (const colony::AircraftView& B : Previous.aircraft)

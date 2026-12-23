@@ -77,6 +77,9 @@ public:
 	/** The ridden machine's own gun line, for whoever works it (false where the rider shoots its own gun): this frame (world), its spread now (the sim's share) and wind-up (0 to 1). */
 	bool GetRiderGun(colony::Entity Rider, FVector& OutFrom, FVector& OutDir, float& OutSpread, float& OutSpinUp, bool& bOutFiring) const;
 
+	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
+	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
+
 private:
 	struct FPartConfig
 	{
@@ -113,8 +116,6 @@ private:
 		FVector RiderHandL = FVector::ZeroVector;
 		FVector RiderHandR = FVector::ZeroVector;
 	};
-	/** The machine's drawn frame between two steps (PoseMachine's place and turn). */
-	static FTransform MachineFrame(const colony::AircraftView& View, const colony::AircraftView* Before, float Alpha, const USimSubsystem& Source);
 	const colony::AircraftView* RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const;
 	struct FPart
 	{
