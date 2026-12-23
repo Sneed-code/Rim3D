@@ -503,6 +503,18 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         if (!map.inBounds(c) || taken[static_cast<size_t>(map.index(c))] != 0) {
             continue;
         }
+        if (p.isTree && !in.open.empty()) {
+            // A planned clearing keeps a tree here and there; the lair's and the ship's own ground none.
+            const size_t cell = static_cast<size_t>(map.index(c));
+            const uint64_t roll = splitMix64(in.seed ^ (0x6F70656EULL + static_cast<uint64_t>(cell))) % 100;
+            const PlanArea* landing = map.plan()->area("landing");
+            const bool kept = map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) &&
+                              (landing == nullptr || std::fabs(static_cast<float>(c.x) - landing->x) > 1.5f * landing->rx ||
+                               std::fabs(static_cast<float>(c.y) - landing->y) > 1.5f * landing->ry);
+            if (kept || static_cast<int>(roll) < std::min<int>(in.open[cell], 94)) {
+                continue;
+            }
+        }
         taken[static_cast<size_t>(map.index(c))] = 1;
         PlantRecord r;
         r.cell = map.index(c);
