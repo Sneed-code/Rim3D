@@ -8,7 +8,7 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
 Added 2026-12-23: `dqshvn` (first combat talent trees, moves on keys 1 to 4), the raptors' leaps and attack clips (`7n9xzd`), background
 crows (`f103ru`, art steps `bird-prep` and `bird-art`), the lab buildings without warning stripes (`qkc8rh`, in `story`). All files for the PC are there.
 
-Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` a68d1f69, with the fixed grab; new save section `thrown`), the slave market, finer
+Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` c15107bf, with the fixed grab and mouth; new save section `thrown`), the slave market, finer
 windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imperial ship, its real materials and sashes (`bhmdtz` 254c8ac4),
 close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
 
