@@ -718,6 +718,7 @@ namespace
 		// Lamp glass: hot where the bulb sits, dimmer and deeper in colour towards the rim, ribs, seeds and soot in it.
 		"else if (Paper > 1.5) {\n"
 		"  float near; float body;\n"
+		"  bright = lerp(1.0, saturate(Lit * 2.5), UseLit);\n" // a bulb is on or off; off when nobody is in
 		"  if (Paper < 2.5) {\n"
 		"    float far = length((at - float2(0.5, 0.46)) * float2(1.0, 0.62));\n"
 		"    near = pow(saturate(1.0 - (far - 0.04) / 0.4), 2.4) + 0.8 * pow(saturate(1.0 - far / 0.13), 1.5);\n"

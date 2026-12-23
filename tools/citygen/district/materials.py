@@ -387,7 +387,7 @@ def facing(n):
     return X(n, d.outputs["Value"]).abs()
 
 
-def lamp_glass(name, edge, core, dim, hot, panel, ribs=0.0):
+def lamp_glass(name, edge, core, dim, hot, panel, ribs=0.0, room=False):
     """Glass with the lamp showing through: hot where the bulb sits, dimmer and deeper in colour towards the rim, with seeds,
     ribs and soot in it. panel: a flat or bellied pane with its own 0..1 UV; round glass goes by the angle one sees it at."""
     n = Nodes(name)
@@ -408,6 +408,8 @@ def lamp_glass(name, edge, core, dim, hot, panel, ribs=0.0):
     seeds = n.ramp(n.noise(n.pos(), 60 if panel else 40, 4, .6), .3, .72, .72, 1.12)
     soot = n.ramp(n.noise(n.pos(), 9, 5, .7), .42, .72, 1.0, .55)
     strength = (dim + body * hot) * X(n, seeds) * X(n, soot)
+    if room:  # a household's bulb is off when nobody is in
+        strength = strength * (X(n, n.attr("lit")) * 2.5).sat()
     n.bsdf((.3, .2, .1), .14, emit=n.mix(near.sat().s, edge, core), strength=strength.s, spec=.6)
     n.mat.cycles.emission_sampling = "FRONT" if panel else "NONE"  # a panel lights what stands before it by itself
 
@@ -1158,7 +1160,7 @@ def build_all(night=1.0, wet=.6):
     glow("TAILLAMP", (1, .03, .015), 14 * e)
     simple("CARPAINT", (.05, .05, .055), .3)
     glow("LAMPGLOW", (1, .62, .3), 90 * night)
-    lamp_glass("BULBGLASS", (1, .36, .08), (1, .72, .38), 1.6 * e, 20 * e, False)
+    lamp_glass("BULBGLASS", (1, .36, .08), (1, .72, .38), 1.6 * e, 20 * e, False, room=True)
     lamp_glass("LAMPGLASS", (1, .5, .18), (1, .78, .5), .8 * e, 8 * e, False, ribs=2 * math.pi * 24)
     glow("TUBEGLASS", (.95, .9, .72), 14 * e)
     dial_glass("DIALGLASS", .95 * e)

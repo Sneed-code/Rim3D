@@ -40,7 +40,8 @@
   "kind": "lamp_glass",
   "name": "BELFRYGLASS",
   "panel": false,
-  "ribs": 9
+  "ribs": 9,
+  "room": false
  },
  "BLANKET": {
   "base": false,
@@ -125,7 +126,8 @@
   "kind": "lamp_glass",
   "name": "BULBGLASS",
   "panel": false,
-  "ribs": 0.0
+  "ribs": 0.0,
+  "room": true
  },
  "CABLE": {
   "colour": [
@@ -731,7 +733,8 @@
   "kind": "lamp_glass",
   "name": "LAMPGLASS",
   "panel": false,
-  "ribs": 150.79644737231007
+  "ribs": 150.79644737231007,
+  "room": false
  },
  "LAMPGLOW": {
   "attr": null,
@@ -825,7 +828,8 @@
   "kind": "lamp_glass",
   "name": "LANTERNGLASS",
   "panel": false,
-  "ribs": 0.0
+  "ribs": 0.0,
+  "room": false
  },
  "LEAF": {
   "canopy": false,
@@ -937,7 +941,8 @@
   "kind": "lamp_glass",
   "name": "PANELGLASS",
   "panel": true,
-  "ribs": 0.0
+  "ribs": 0.0,
+  "room": false
  },
  "PAVING": {
   "dark": 0.75,
