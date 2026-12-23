@@ -1,10 +1,13 @@
-# qqbk8o: one connected world, trial
+# qqbk8o: one connected world
 
-- **Done (sim only):** `world.joined` games have all tiles in one frame. A colonist walks into the next tile and home with no loading;
-  tiles are cut from the land the horizon draws, made ahead on another core, sleep when nobody is near and wake as they were. The colony
-  always runs at full rate. Off by default. Doc: `docs/design/joined-world.md` (numbers, limits, cheaper way).
-- **Also:** a lake or sea at the map's edge no longer has a bar of sand across it where the edge band ends (`OuterLand::at`); a small patch at a corner remains.
-- **Not done:** the Unreal half (tile offset in `SimToWorld`, picture swap without a rebuild, same actor over the line).
-- **Clashes:** bn7uf0 `outlook.tileSpanM` must equal `tileMetres`; 3nrc2z owns `WorldTravelRules.tileMetres` (read here, 1000 without it);
-  7wu4mf (rail) already gives matching points on both sides of a tile edge (`WorldSite::railCross`); p8gwn4 changes `HorizonSubsystem`. Save: section `world` v4, `maps` v2.
+- **Contains** mks6fz-empire + bn7uf0 (fixed world) + 7wu4mf (railway). Doc: `docs/design/joined-world.md`. Off by default.
+- **Sim, done:** tiles in one frame laid like bricks; small saves (0.2 to 0.3 MB a visited tile); empty tiles not made at speed and dropped when
+  unchanged; horses, vehicles, carried people, chasers and shots go over the line; roads and rails of neighbours meet; Thalassa
+  stands level in the land. No hourly fingerprint in the game any more (it cost 86 ms once an hour).
+- **Unreal, written but never compiled:** tile origins, same body over the line, ground drawn ahead, one horizon, still pictures
+  of the map you left. `uecheck.py` passes.
+- **PC checks:** new smoke `joinedwalk` (longest frame at the line), then `othermap`, `horizon`, `world`, `devtravel`, `saves`.
+- **Clashes:** 3nrc2z owns `WorldTravelRules.tileMetres` (read here, 1000 without it). p8gwn4 (fly mode) also changes `HorizonSubsystem`: keep
+  its camera, and this one's `FHorizonShape` and `GetLandGeneration`. gcu6pv, 5avmlk and any new drawing system with an actor of its own: use
+  `JoinedPictures::Leave` where it destroys that actor. Save: section `world` v5, `maps` v2, `LandPlace.z`.
 - **Checks:** `JoinedWorldTests.cpp`, ctest `simrun_joined`.

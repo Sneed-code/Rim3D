@@ -626,6 +626,19 @@ UAudioComponent* USoundSubsystem::MakeComponent()
 	return Component;
 }
 
+void USoundSubsystem::ForgetThings()
+{
+	StepDistance.Reset();
+	WorkBeats.Reset();
+	FlyWatch.Reset();
+	LastStepPos.Reset();
+	DoorOpen.Reset();
+	NextCall.Reset();
+	NextMoan.Reset();
+	PawnVoices.Reset();
+	GroundStep.Reset();
+}
+
 void USoundSubsystem::ResetForSim()
 {
 	for (int32 V = 0; V < Voices.Num(); ++V)
@@ -1654,8 +1667,16 @@ void USoundSubsystem::Tick(float DeltaTime)
 	if (SeenGeneration != Source->GetSimGeneration())
 	{
 		SeenGeneration = Source->GetSimGeneration();
-		LoadCues();
-		ResetForSim();
+		if (SeenLand == Source->GetLandGeneration())
+		{
+			ForgetThings();  // the next tile of one connected world: the wind, the rain and the birds play on
+		}
+		else
+		{
+			LoadCues();
+			ResetForSim();
+		}
+		SeenLand = Source->GetLandGeneration();
 	}
 	while (Voices.Num() < GetVoiceBudget())
 	{

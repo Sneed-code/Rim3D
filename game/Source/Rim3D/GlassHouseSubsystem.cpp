@@ -1,5 +1,6 @@
 #include "GlassHouseSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -273,7 +274,7 @@ void UGlassHouseSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	LevelMeshes.Reset();

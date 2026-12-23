@@ -1,9 +1,9 @@
-# One connected world (trial)
+# One connected world
 
 sneed, 2026-12-23: "the world is all connected, the tile is just the rule-box for my colony". A game made with
 `world.joined` has every tile in one frame. You walk over a tile's edge and carry on; there is no loading. Off by default: all
 other games are as before. Code: `JoinedWorld.{h,cpp}`, `JoinedGround.cpp`; numbers: `Rules/JoinedWorldRules.json`.
-**The sim half works and is measured. The Unreal half is not written.**
+**The sim half works and is measured. The Unreal half is written and has never been compiled or seen** ("On the screen" below).
 
 ## How it works
 
@@ -12,15 +12,34 @@ other games are as before. Code: `JoinedWorld.{h,cpp}`, `JoinedGround.cpp`; numb
 - **A tile is a place, not a level.** `Sim::tilePlace` gives a tile's corner in metres from the colony's. Pitch = `tileMetres`
   (`WorldTravelRules`, 1000 until that file is merged), or the home map's width if that is more. The detailed map in it is `mapSize`
   a side; if that is smaller than the tile, plain walkable land lies between.
+- **The rows lie half a tile over**, like bricks, because the world map is a grid of hexes: a tile has two neighbours to the north, two
+  to the south, one on each side. So a road or railway between two tiles of the world map has a real side they share.
 - **Made ahead.** When somebody of the player's comes within `prepareM` (250 m, or 8 s of their own speed if more), the map is made on
   another core. It joins at `joinM` (100 m) whatever happens, so a replay gives the same game on any PC; if it isn't ready
   the game waits for it.
+- **Light tiles.** Faster than `lightSpeed` (15 m/s) nobody makes an empty tile: they pass over the plain land. It is made when they slow
+  down. A tile with a town or a place to explore is always made. Colonists nobody has in hand make an empty tile only within 60 m.
 - **Crossing.** 2 m inside the next map the pawn goes over to it, keeping place, speed, stance, orders and the player's hand.
-  Event `TileCrossed` carries the old and new entity. The colony keeps the pawn's slot (`AwayPawn`), so coming back is the same person.
-- **Sleep.** With nobody within 300 m a tile is packed into its save on another core and leaves the step. It wakes as it
-  was, plus up to 15 days of growing. Towns do not reset.
+  With them go their horse, their vehicle and everybody in it, or the body they carry. Event `TileCrossed`: old and new entity, one
+  for each that went. The colony keeps the pawn's slot (`AwayPawn`), so coming back is the same person.
+- **Fights go over too.** Enemies fighting somebody who crosses come after them (within `chaseM` 60 m, 12 at most) and go home after
+  15 game minutes without seeing anybody. Shots fly over the line and hit on the other side.
+- **Sleep.** With nobody within 300 m a tile is packed into its save on another core and leaves the step; if nothing there was changed
+  it is dropped altogether, since the seed makes the same one. It wakes as it was, plus up to 15 days of growing. Towns do not reset.
 - **The colony never slows down.** It runs every step at full rate wherever the player is. See "Lower rate" below.
 - **Raids and events** stay on the home tile. Never two events at once is the quest thread's rule.
+- **Not getting stuck.** Somebody sent over the edge on foot used to feel their way and could end behind a rock. They now keep
+  to its side and go round it, trying the other way after a while; in a real dead end they give up and come home.
+
+## Roads, the railway and Thalassa
+
+- `joinedRouteSides` puts every road and track at one spot of the side two tiles share, the same for both (the railway at 0.3 or 0.7
+  of it, the road at the other). At the line the railway's bed lies on the bare land, so both sides have it at one height.
+- The big city's paving is level, so the land is made level where it stands, at about its own height there, and slopes down to the country
+  over 160 m (`OuterLandSettings::flat`, `Sim::layCityFlat`). Its map calls that height 0 (`Sim::tileRise`).
+- Neighbours drawn from afar show roads and tracks only near the line until their map is made.
+- In a connected world a tile's width is `tileMetres`, whatever `outlook.tileSpanM` says.
+- This holds with a home map as wide as a tile. With a smaller home map plain land lies between and the ends don't meet.
 
 ## What it costs (cloud machine, 4 cores; 30 colonists, 300 animals, 1 km tiles)
 
@@ -36,7 +55,8 @@ The budget is 33 ms a step at normal speed, 11 ms at 3x.
 | + 4, and a battle of 100 a side in a town, one after the other | 7.8 | 14.7 | | |
 | the same, the battle on its own core | 5.1 | 9.0 | | |
 
-Timings swing by about 30 % from run to run. A few single steps were longer: 27 ms with two tiles, 86 ms with six, not traced yet.
+Timings swing by about 30 % from run to run. The saves in this table are the first version's: see "Saves". The single steps of 86 to 110 ms
+were the game's own hourly fingerprint for replays, not the tiles; the game no longer takes it (`checkpointEvery` 0).
 
 In play one to three tiles are live (three at a corner). Each costs about 0.6 ms, 150 MB and up to 11 MB of save.
 Crossing took 1 to 2 ms and the pawn's largest move between two steps was 0.28 m. Making a 1 km map takes 3 to 5 s on another core; at
@@ -53,42 +73,42 @@ same food, work and health because it is the same calculation (test: six hours b
 A rougher colony would need every system written twice and would drift. For **everything else** it holds: a tile nobody
 is near costs nothing and catches up on waking; far towns are numbers in the world (`Trade`, `World`).
 
-## The cheaper way
-
-Most tiles are jungle with nothing in them, and people can already walk on the land the horizon draws. So make a full map only
-where there is a place (town, ruin, quest, camp, cleared land) and leave the rest as walkable land: same ground, same trees, no map
-to make, keep or save. What is lost there: wild animals, felling, digging and building, until a map is made on the spot.
-**Recommended for the first Unreal version**, since it also means far fewer picture swaps. The full version is affordable
-in the sim, so this is a choice and not a must. In between: `mapSize` 500 in 1 km tiles, a quarter of the memory and save.
-
 ## Saves
 
-A tile you have visited costs up to 11 MB, nearly all of it plants (five numbers a plant). "Seed plus changes" is not there yet. Next step:
-save only plants that differ from the seed's own, and drop a tile where nobody built, killed or left anything.
+A visited tile is saved as its seed plus what changed: 0.2 to 0.3 MB (it was 11). A game with four tiles is 13.1 MB beside 12.2 MB with one.
+Litter, blood and tracks on a sleeping tile are forgotten. A town keeps everything done to it.
 The land rule's version must be stored in the save before the rule is next changed, or an old save's far land shifts.
 
-## What Unreal still needs
+## On the screen
 
-1. `USimSubsystem::SimToWorld` is the one place where a tile's offset goes in (273 callers use it). Give each viewed map its `tilePlace`.
-2. Today changing the viewed map bumps `SimGeneration` and about 60 subsystems rebuild: a hitch. Build the next tile's picture in the
-   background, keep the old one up, then swap; the ground is the same, so the swap doesn't show.
-3. On `TileCrossed` keep the same actor and camera and only change its entity.
-4. Keep the colony's picture in memory: going home is then a short fade, and its buildings show from the neighbour.
-5. Far fast travel: a fade as long as making or waking that tile takes.
+Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined 1` before a new game.
 
-This is where the risk is. Frame rate and hitches can only be measured on the PC.
+- **Nothing moves at the line.** `USimSubsystem::ViewMap` gives each tile its own origin, so a place has the same Unreal coordinates
+  whichever map is drawn. The view follows in the same frame (`FollowCrossing`), and `OnCrossed` says who everybody is now.
+- **The same person.** The body, clothes, hair, camera and held keys carry on under the new number (`Renumber`, `CarryOver`).
+- **The ground is drawn ahead.** `UTerrainSubsystem` keeps one picture for each live tile. A neighbour's meshes are made on the thread that makes its
+  map, the rest 1.5 ms a frame (`Terrain.AheadMs`), and it shows when whole. Crossing only changes which picture is the current one.
+- **One horizon.** It is always the colony's land and is not made again at the line. It leaves out the tiles that are drawn
+  (`FHorizonShape`). The planet's curve starts 40 km out, since the tiles are flat.
+- **What you left stays.** Buildings, water, roads and wrecks of the map you walked off stay as a still picture (`JoinedPictures`).
+- Weather and ambient sound go on.
+- **What still gets made again at the line:** the next map's buildings, water, roads, loose things, animals, other people and weapons, about
+  50 small systems. That is the hitch to measure: smoke `joinedwalk` runs over the line and back, notes the longest frame beside the usual one,
+  and the log names what took it. Move the worst ones to "made ahead" next, not all of them.
 
-## Limits of the trial
+**PC session (short):** `joinedwalk`, then `othermap`, `horizon`, `world`, `devtravel`, `saves`. Look at the two pictures of `joinedwalk`.
 
-- Fights and chasers stop at the line: nobody shoots or follows across it. Next in the sim.
-- Riders, vehicles, trains and people carrying someone don't cross yet.
-- Someone *sent* past the edge walks straight and feels round small things; behind a cliff they can end up stuck. Under the
-  player's own hand this doesn't matter. Orders across tiles need a route by tile, then a path in each.
-- Thalassa is left out: its flat ground needs a blended rim to meet the land. It also needs about 7 tiles at 1 km.
-- `outlook.tileSpanM` (3500, the distance the horizon gives a tile) must equal `tileMetres`, or far mountains sit elsewhere than
-  their tile. `OuterLand` reaches 3 tiles and must follow the player for longer walks.
-- The world map draws rows as hexes, half a tile offset; neighbours are a square grid. The picture must become square.
-- In the trial a colonist sent home on another seed (7) got stuck this way on a rock at the line.
+## Limits
+
+- On the screen, people and animals on the map you are not on are not drawn: a friend ten steps behind you vanishes as you cross until they cross too.
+  A town ahead shows its ground but not its buildings until you are over the line.
+- Sounds and effects of the colony's own fights are placed as if they were on the map you are on.
+- The wet ground's puddle map covers only the map you are on.
+- Colonists cross on foot by themselves; they don't ride or drive across unless the player does. Trains don't carry people over the line yet.
+- Orders across several tiles go straight; a route by tile, then a path in each, is still to do.
+- The land follows the world map all the way round (tested on every seventh tile). A tile's own water table is its lowest water; rivers above it stand a fixed depth over their bed.
+- In hills the railway climbs steeper than its 2% where it must, so its two ends meet the neighbours' heights.
+- Thalassa's map is 384 m of its tile. The whole city needs about 7 tiles at 1 km.
 - 500 m tiles need a 500 m home map, or a home that covers four tiles.
 
 ## Try it

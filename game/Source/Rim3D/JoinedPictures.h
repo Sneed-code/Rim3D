@@ -1,0 +1,51 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+
+#include "JoinedPictures.generated.h"
+
+class AActor;
+
+/**
+ * One connected world (docs/design/joined-world.md): what stands still on the map you just walked off (its buildings, water,
+ * roads, wrecks) stays in the world as a picture while the next map is drawn, so looking back shows the place you left.
+ *
+ * A drawing system hands its actor here where it used to destroy it (`JoinedPictures::Leave`). If its map was left over the
+ * line, the actor is kept, still, until that map is drawn again (its own fresh drawing takes over) or is let go; else it is
+ * destroyed at once, as before.
+ */
+UCLASS()
+class RIM3D_API UJoinedPictureSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	void Leave(AActor* Actor, int32 BuiltGeneration);
+	int32 GetKeptCount() const { return Kept.Num(); }
+	/** Whether the tile's picture is kept here right now (the horizon leaves its water out there). */
+	bool HasPicture(int32 Tile) const;
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	struct FKept
+	{
+		TWeakObjectPtr<AActor> Actor;
+		int32 Tile = -1;
+		int32 LandGeneration = 0;
+		/** Seconds the tile has been the one drawn again. */
+		float Shown = 0.0f;
+	};
+	TArray<FKept> Kept;
+};
+
+namespace JoinedPictures
+{
+	/** Keeps or destroys `Actor`, whose drawing was made at `BuiltGeneration` (USimSubsystem::GetSimGeneration). */
+	void Leave(AActor* Actor, int32 BuiltGeneration);
+}

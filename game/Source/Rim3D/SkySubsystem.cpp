@@ -1579,13 +1579,14 @@ void USkySubsystem::Tick(float DeltaTime)
 	if (!Holder)
 	{
 		BuildScene();
-		BuiltGeneration = Source->GetSimGeneration();
+		BuiltGeneration = Source->GetLandGeneration();
 		FindMistBase(Sim, *Source);
 	}
-	else if (BuiltGeneration != Source->GetSimGeneration())
+	else if (BuiltGeneration != Source->GetLandGeneration())
 	{
-		// A new game or a load: the weather starts over, so the particles and the soak do too.
-		BuiltGeneration = Source->GetSimGeneration();
+		// A new game or a load: the weather starts over, so the particles and the soak do too. (Not on the next tile of one
+		// connected world: the same rain goes on.)
+		BuiltGeneration = Source->GetLandGeneration();
 		FindMistBase(Sim, *Source);
 		ResetPrecipitation();
 		GroundWet = 0.0f;

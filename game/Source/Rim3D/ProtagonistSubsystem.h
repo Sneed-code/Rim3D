@@ -16,6 +16,7 @@ class AProtagonistPawn;
 class APlayerController;
 class FNavigationConfig;
 class USimSubsystem;
+struct FSimCrossing;
 namespace colony { class Sim; }
 
 /**
@@ -141,6 +142,7 @@ private:
 	int32 UnstuckSkipMoves = 0;
 	void OnBeforeStep();
 	void OnSimEvent(const colony::Event& Event);
+	void OnCrossed(const FSimCrossing& Crossing);
 	void DrawHud(USimSubsystem& Bridge);
 	void UpdateFocus(APlayerController& PC, USimSubsystem& Bridge);
 	void DrawFocus(USimSubsystem& Bridge, float Top, float Scale);
@@ -178,6 +180,7 @@ private:
 	const colony::Sim* LastSim = nullptr;
 	FDelegateHandle BeforeStepHandle;
 	FDelegateHandle EventHandle;
+	FDelegateHandle CrossedHandle;
 	TWeakObjectPtr<USimSubsystem> BridgeSource;
 	int32 HudFramesDrawn = 0;
 	int32 ReconcileCount = 0;

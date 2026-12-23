@@ -1690,6 +1690,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
+                                            std::is_same_v<Type, SetWorkSquareCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
                                              std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
@@ -1768,6 +1769,8 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("priority", c.priority);
         ar.list("disallowed", c.disallowed, [&](std::string& name) { ar.text(nullptr, name); });
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
+    } else if constexpr (std::is_same_v<Type, SetWorkSquareCommand>) {
+        ar.value("half", c.half);
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
@@ -5239,7 +5242,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("fuel", 1, [&] {
         saveParts(ar, "fuel", e, &SaveEntity::fuel, [&](Fuel& f) { saveFuelPart(ar, f); });
     });
-    ar.section("areas", 1, [&] {
+    ar.section("areas", 2, [&] {
         ar.value("nextId", d.areas.nextId);
         ar.list("areas", d.areas.areas, [&](Area& a) {
             ar.value("id", a.id);
@@ -5250,6 +5253,10 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("pawn", p.first);
             ar.value("area", p.second);
         });
+        if (ar.sectionVersion() >= 2) {  // older saves have no work square: the whole map
+            ar.value("workHalf", d.areas.workHalf);
+            ar.require(d.areas.workHalf >= 0 && d.areas.workHalf <= 100000, "the save file has a bad work square");
+        }
     });
     ar.section("departments", 1, [&] { saveDepartmentsSection(ar, d); });
     ar.section("deep", 2, [&] {
@@ -8594,6 +8601,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         int size = 0;
         if (sim.tilePlace(m.tile, place.x, place.y, size)) {
             place.land = sim.outerLand_.get();
+            place.z = sim.tileRise(m.tile);
         }
         SaveLoadResult loaded = loadSim(m.save, sim.defs_, place);
         if (!loaded.sim) {
@@ -8953,6 +8961,7 @@ SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const 
         data.settings.land = place.land;
         data.settings.landX = place.x;
         data.settings.landY = place.y;
+        data.settings.landZ = place.z;
     }
     std::unique_ptr<Sim> sim = SimSaveAccess::makeEmpty(data, std::move(defs), result.error);
     if (!sim || !SimSaveAccess::restore(*sim, data, result.error)) {

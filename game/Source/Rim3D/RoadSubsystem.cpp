@@ -1,5 +1,6 @@
 #include "RoadSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "DrawDebugHelpers.h"
@@ -363,7 +364,7 @@ void URoadSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	Meshes.Reset();

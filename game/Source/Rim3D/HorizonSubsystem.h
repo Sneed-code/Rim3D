@@ -15,6 +15,49 @@ class UStaticMesh;
 class USimSubsystem;
 namespace colony { class OuterLand; }
 
+/** Where the horizon draws nothing of its own, and how flat it is: fixed for the threads that make its tiles. */
+struct FHorizonShape
+{
+	struct FHole
+	{
+		int32 Tile = -1;
+		double X0 = 0.0;
+		double Y0 = 0.0;
+		double X1 = 0.0;
+		double Y1 = 0.0;
+		/** The tile draws its own water too. */
+		bool bWater = false;
+		bool operator==(const FHole& O) const { return Tile == O.Tile && X0 == O.X0 && Y0 == O.Y0 && X1 == O.X1 && Y1 == O.Y1 && bWater == O.bWater; }
+	};
+	/** One connected world (docs/design/joined-world.md): the joined tiles that are drawn whole, in the colony's metres. */
+	TArray<FHole> Holes;
+	/** The planet curves only from this far out, so that joined tiles, each flat in itself, meet the land round them. */
+	double FlatM = 0.0;
+
+	bool InHole(double X, double Y, bool bForWater) const
+	{
+		for (const FHole& H : Holes)
+		{
+			if ((!bForWater || H.bWater) && X >= H.X0 && Y >= H.Y0 && X <= H.X1 && Y <= H.Y1)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	/** Whether a hole holds all of the rectangle. */
+	const FHole* HoleOf(double X0, double Y0, double X1, double Y1) const
+	{
+		return Holes.FindByPredicate([=](const FHole& H) { return X0 >= H.X0 && Y0 >= H.Y0 && X1 <= H.X1 && Y1 <= H.Y1; });
+	}
+	bool OnHoleEdge(double X0, double Y0, double X1, double Y1) const
+	{
+		return Holes.ContainsByPredicate([=](const FHole& H) { return X0 < H.X1 && X1 > H.X0 && Y0 < H.Y1 && Y1 > H.Y0; });
+	}
+	/** Metres to lower a point for the planet's curvature. */
+	double Drop(const colony::OuterLand& Land, double X, double Y) const;
+};
+
 /** What the horizon has drawn (smoke test `horizon`). */
 struct FHorizonStats
 {
@@ -142,11 +185,15 @@ private:
 	void CollectTiles(const FVector& Camera, TArray<uint64>& Out) const;
 	void CollectBlocks(const FVector& Camera, TArray<uint64>& Out) const;
 	void Refresh(bool bBlocking);
+	/** Reads which joined tiles are drawn; the tiles and plant blocks over a hole that came or went are made again. */
+	void UpdateHoles();
 	void ApplyTile(uint64 Key, FHorizonTileData& Data);
 	void ApplyBlock(uint64 Key, FHorizonBlockData& Data);
 	void RemoveTile(uint64 Key);
 	void RemoveBlock(uint64 Key);
 	void BuildEdgeLine();
+	/** The work square's line on the ground (docs/design/areas.md), made again when the player moves it. */
+	void BuildWorkLine();
 	void UpdateEdgeLine();
 	FVector TileOrigin(uint64 Key) const;
 
@@ -160,6 +207,8 @@ private:
 	TObjectPtr<UMaterialInterface> LineMaterial;
 	UPROPERTY()
 	TObjectPtr<UProceduralMeshComponent> EdgeLine;
+	UPROPERTY()
+	TObjectPtr<UProceduralMeshComponent> WorkLine;
 
 	bool bHasFocus = false;
 	FVector FocusWorld = FVector::ZeroVector;
@@ -169,6 +218,10 @@ private:
 	TMap<uint64, FBlock> Blocks;
 	TMap<uint64, TFuture<TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe>>> PendingTiles;
 	TMap<uint64, TFuture<TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe>>> PendingBlocks;
+	TSharedPtr<FHorizonShape, ESPMode::ThreadSafe> Shape;
+	/** Drawn, but for holes that have changed since: made again, the old ones shown till then. */
+	TSet<uint64> StaleTiles;
+	TSet<uint64> StaleBlocks;
 	TArray<uint64> WantedTiles;
 	TArray<uint64> WantedBlocks;
 	TWeakObjectPtr<USimSubsystem> Bridge;
@@ -180,5 +233,6 @@ private:
 	bool bTextured = false;
 	bool bWantRefresh = false;
 	bool bEdgeLineShown = false;
+	int32 WorkLineHalf = 0;
 	FHorizonStats Stats;
 };

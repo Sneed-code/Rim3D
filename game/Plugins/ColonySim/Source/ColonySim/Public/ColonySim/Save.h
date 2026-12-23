@@ -43,6 +43,7 @@ struct LandPlace {
     const OuterLand* land = nullptr;
     int x = 0;
     int y = 0;
+    float z = 0.0f;
 };
 COLONY_API SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs, const LandPlace& place = {});
 

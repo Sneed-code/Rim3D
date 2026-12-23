@@ -139,9 +139,9 @@ void UKillFeedSubsystem::OnSimEvent(const colony::Event& Event)
 void UKillFeedSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
-	if (USimSubsystem* Bridge = BridgeSource.Get(); Bridge && Bridge->GetSimGeneration() != LastGeneration)
+	if (USimSubsystem* Bridge = BridgeSource.Get(); Bridge && Bridge->GetLandGeneration() != LastGeneration)
 	{
-		LastGeneration = Bridge->GetSimGeneration();
+		LastGeneration = Bridge->GetLandGeneration();
 		Lines.Reset();  // a new or loaded game starts with an empty feed
 	}
 	// Real time: the feed keeps fading while the game is paused or sped up.

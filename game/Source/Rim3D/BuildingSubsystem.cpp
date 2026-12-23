@@ -1,4 +1,5 @@
 #include "BuildingSubsystem.h"
+#include "JoinedPictures.h"
 #include "WallKitSubsystem.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -513,7 +514,7 @@ void UBuildingSubsystem::Teardown()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	Chunks.Reset();

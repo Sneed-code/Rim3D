@@ -88,6 +88,30 @@ JoinedWorldRules JoinedWorldRules::read(const DefDatabase& defs) {
     return r;
 }
 
+float Sim::tileRise(int tile) const {
+    return joined() && tile != world_->startTile() && tile == cityTile(*world_, *defs_) ? outerLand_->settings().flat.height : 0.0f;
+}
+
+// The big city's paving is level: the land is too where it stands, at about its own height there, and comes up to it all round.
+void Sim::layCityFlat() {
+    const int city = cityTile(*world_, *defs_);
+    OuterLandSettings::Flat flat;
+    int x = 0;
+    int y = 0;
+    int size = 0;
+    if (city < 0 || city == site_->tile || !tilePlace(city, x, y, size)) {
+        return;
+    }
+    flat.x = x;
+    flat.y = y;
+    flat.size = size;
+    const double mid = flat.size * 0.5;
+    const OuterLandPoint p = outerLand_->at(flat.x + mid, flat.y + mid);
+    const float sea = outerLand_->seaLevel();
+    flat.height = std::max(p.ground, (std::isnan(sea) ? p.ground : sea) + 1.5f);
+    outerLand_->setFlat(flat);
+}
+
 bool Sim::tilePlace(int tile, int& x, int& y, int& size) const {
     if (!joined() || world_ == nullptr || tile < 0 || tile >= world_->tileCount()) {
         return false;
@@ -101,7 +125,7 @@ bool Sim::tilePlace(int tile, int& x, int& y, int& size) const {
     }
     const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
     const int pitch = std::max(rules.tileMetres, map_.width());
-    size = std::min(rules.mapSize, pitch);
+    size = std::min(tile == cityTile(*world_, *defs_) ? CityRules::read(*defs_).mapSize : rules.mapSize, pitch);
     if (const Sim* made = otherMap(tile)) {
         size = made->map().width();
     }
@@ -110,7 +134,9 @@ bool Sim::tilePlace(int tile, int& x, int& y, int& size) const {
     const int wide = world_->width();
     dx = dx > wide / 2 ? dx - wide : dx < -wide / 2 ? dx + wide : dx;
     const int dy = world_->tileY(tile) - world_->tileY(home);
-    x = dx * pitch + (map_.width() - size) / 2;
+    // Every other row lies half a tile over, as the world map draws them: its tiles are hexagons, six neighbours each.
+    const int over = ((world_->tileY(tile) & 1) - (world_->tileY(home) & 1)) * (pitch / 2);
+    x = dx * pitch + over + (map_.width() - size) / 2;
     y = dy * pitch + (map_.height() - size) / 2;
     return true;
 }
@@ -143,30 +169,37 @@ void Sim::prepareMap(int tile) {
         int size = 0;
         tilePlace(tile, place.x, place.y, size);
         place.land = outerLand_.get();
+        place.z = tileRise(tile);
         p->fresh = false;
         p->madeAt = asleep->madeAt;
         p->grownFrom = asleep->seconds;
         p->grownTo = time_.seconds;
         // Its save stays in `sleeping_` until the map is let in: a game saved meanwhile still has it.
-        p->thread = std::thread([job, bytes = asleep->save, place, defs = defs_] {
+        p->thread = std::thread([job, bytes = asleep->save, place, defs = defs_, hook = madeAhead_] {
             const auto start = std::chrono::steady_clock::now();
             SaveLoadResult loaded = loadSim(bytes, defs, place);
             job->error = loaded.error;
             job->sim = std::move(loaded.sim);
             if (job->sim) {
                 job->sim->catchUp(job->grownFrom, job->grownTo, false);
+                if (hook) {
+                    hook(job->tile, *job->sim);
+                }
             }
             job->workMs = joinedMsSince(start);
             job->done = true;
         });
     } else {
-        p->thread = std::thread([job, settings = otherMapSettings(tile), defs = defs_] {
+        p->thread = std::thread([job, settings = otherMapSettings(tile), defs = defs_, hook = madeAhead_] {
             const auto start = std::chrono::steady_clock::now();
             auto sim = std::make_unique<Sim>(settings, defs);
             if (!sim->setupErrors().empty()) {
                 job->error = sim->setupErrors().front();
             } else {
                 job->sim = std::move(sim);
+                if (hook) {
+                    hook(job->tile, *job->sim);
+                }
             }
             job->workMs = joinedMsSince(start);
             job->done = true;
@@ -366,7 +399,6 @@ void Sim::stepJoined() {
         const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
         const int home = world_->startTile();
         const int pitch = std::max(rules.tileMetres, map_.width());
-        const int city = cityTile(*world_, *defs_);  // its flat paving doesn't meet the land yet: reached by travel only
         // Where the player's people are, in the colony's metres, and how fast the one in hand moves.
         struct Person {
             float x, y;
@@ -407,11 +439,13 @@ void Sim::stepJoined() {
             }
         };
         for (const Person& p : people) {
-            const int cx = static_cast<int>(std::floor((p.x - static_cast<float>(map_.width()) * 0.5f) / static_cast<float>(pitch) + 0.5f));
             const int cy = static_cast<int>(std::floor((p.y - static_cast<float>(map_.height()) * 0.5f) / static_cast<float>(pitch) + 0.5f));
             for (int dy = -1; dy <= 1; ++dy) {
+                const int row = world_->tileY(home) + cy + dy;
+                const float over = static_cast<float>(((row & 1) - (world_->tileY(home) & 1)) * (pitch / 2));
+                const int cx = static_cast<int>(std::floor((p.x - over - static_cast<float>(map_.width()) * 0.5f) / static_cast<float>(pitch) + 0.5f));
                 for (int dx = -1; dx <= 1; ++dx) {
-                    const int ty = world_->tileY(home) + cy + dy;
+                    const int ty = row;
                     if (ty < 0 || ty >= world_->height()) {
                         continue;
                     }
@@ -420,7 +454,7 @@ void Sim::stepJoined() {
                     int x = 0;
                     int y = 0;
                     int size = 0;
-                    if (tile == home || tile == city || !world_->canVisit(tile) || !tilePlace(tile, x, y, size)) {
+                    if (tile == home || !world_->canVisit(tile) || !tilePlace(tile, x, y, size)) {
                         continue;
                     }
                     const float d = joinedDistance(p.x, p.y, x, y, size);
@@ -612,6 +646,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     int fx = 0, fy = 0, tx = 0, ty = 0, side = 0;
     tilePlace(fromTile, fx, fy, side);
     tilePlace(toTile, tx, ty, side);
+    const float byZ = tileRise(fromTile) - tileRise(toTile);
     const float byX = static_cast<float>(fx - tx);
     const float byY = static_cast<float>(fy - ty);
     // Where it had been sent, over there.
@@ -668,6 +703,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
             py += byY;
         };
         shift(craft.x, craft.y);
+        craft.z += byZ;
         shift(craft.cx, craft.cy);
         shift(craft.padX, craft.padY);
         const AircraftInput input = craft.input;
@@ -757,6 +793,17 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     e.cell = at;
     e.message = toTile == home ? std::string() : placeName(toTile);
     events_.push_back(std::move(e));
+    // The others that went along: who each of them is now.
+    for (size_t k = 1; k < arrived.size(); ++k) {
+        Event with;
+        with.type = EventType::TileCrossed;
+        with.thing = arrived[k];
+        with.target = group[k];
+        with.count = fromTile == home ? -1 : fromTile;
+        with.amount = static_cast<float>(toTile == home ? -1 : toTile);
+        with.cell = at;
+        events_.push_back(std::move(with));
+    }
     return true;
 }
 
@@ -869,6 +916,7 @@ void Sim::passShots() {
                 Projectile shot = p;
                 shot.x = gx - static_cast<float>(x);
                 shot.y = gy - static_cast<float>(y);
+                shot.z += tileRise(tile) - tileRise(other);
                 shot.startCell = CellPos{static_cast<int>(std::floor(shot.x)), static_cast<int>(std::floor(shot.y)), shot.level};
                 if (!there.map_.inBounds(shot.startCell)) {
                     return false;

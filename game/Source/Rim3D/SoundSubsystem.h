@@ -367,6 +367,8 @@ private:
 	colony::Entity ControlledPawn() const;
 	void StopSound(int32 Index);
 	void ResetForSim();
+	/** What is remembered by thing number, which another map gives to other things. */
+	void ForgetThings();
 	void UpdateEars();
 	void ReadSnapshot(const USimSubsystem& Bridge, float Delta);
 	void UpdateSteps(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Bridge, float Delta);
@@ -434,6 +436,7 @@ private:
 	colony::CellPos EarCell;
 	bool bEarsOnMap = false;
 	int32 SeenGeneration = -1;
+	int32 SeenLand = -1;
 	int32 PlaysTotal = 0;
 	int32 Dropped = 0;
 	int32 MaxVoicesInUse = 0;

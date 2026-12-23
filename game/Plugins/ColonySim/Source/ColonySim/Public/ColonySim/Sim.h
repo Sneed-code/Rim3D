@@ -27,6 +27,7 @@
 #include <limits>
 #include <cstdint>
 #include <map>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -99,6 +100,8 @@ class TalentSystem;
 class TraitBook;
 class TravelSystem;
 class OuterLand;
+class TrainSystem;
+struct RailLayout;
 class OutlandSystem;
 class NeedsSystem;
 class RaidSystem;
@@ -181,7 +184,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= 2 &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -223,6 +226,7 @@ struct SimSettings {
     const OuterLand* land = nullptr;
     int landX = 0;
     int landY = 0;
+    float landZ = 0.0f;    // the land's height that this map calls 0
     bool ruins = true;                  // false: no generated ruins and none of their loot, for tests that count things
 };
 
@@ -608,6 +612,10 @@ public:
     UpperFloors& upperFloors() { return *upperFloors_; }
     const UpperFloors& upperFloors() const { return *upperFloors_; }
     // Allowed areas: named cell sets a pawn can be limited to (docs/design/areas.md).
+    // The square round the map's middle that people on foot take work in (docs/design/areas.md): its reach each way in
+    // metres, 0 for the whole map. False (with why) for one out of bounds.
+    bool setWorkSquare(int half, std::string& why);
+    int workSquareLeast() const;
     Areas& areas() { return *areas_; }
     const Areas& areas() const { return *areas_; }
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
@@ -781,10 +789,14 @@ public:
     // One connected world (JoinedWorld.cpp): where a tile's map lies, its corner in metres from the colony's; false with
     // no joined world. `size` gets the map's cells a side.
     bool tilePlace(int tile, int& x, int& y, int& size) const;
+    float tileRise(int tile) const;  // how high its own height 0 lies in the colony's (only the big city's isn't 0)
     const std::vector<SleepingMap>& sleepingMaps() const;
     const JoinedStats& joinedStats() const { return joinedStats_; }
     // For tools and tests: the tile's map now, kept awake with nobody there. Not saved.
     Sim* holdJoinedMap(int tile);
+    // Called with each tile's map that is made or woken ahead, on its worker thread, before the map is let in: nobody else
+    // touches that map meanwhile, so a picture of it can be got ready there. Never part of the state.
+    void setMadeAhead(std::function<void(int tile, const Sim& map)> hook) { madeAhead_ = std::move(hook); }
     Sim* otherMap(int tile);
     // A tile's name: its settlement's, else its biome's label.
     std::string placeName(int tile) const;
@@ -857,6 +869,9 @@ public:
     bool changeSiteGuards(const std::string& key, float factor);
     // Quests that use the world (Errands.h).
     const ErrandSystem& errands() const { return *errands_; }
+    // The railway over this map and its trains (Railway.h, Trains.h); null where none runs.
+    const RailLayout* railway() const { return railway_.get(); }
+    const TrainSystem* trains() const { return trains_.get(); }
     // The city district this map is the ground of (CityGround.h); null on every other map.
     const CityGround* city() const { return city_.get(); }
     // The imperial ship's deck this map is (ShipDeck.h); null on every other map.
@@ -1058,6 +1073,7 @@ private:
     void finishPacking() const;  // waits for the maps being packed into their saves
     void sleepMaps(const std::vector<int>& near);
     void crossTiles();
+    void layCityFlat();
     bool crossTo(int fromTile, Entity pawn, int toTile, float x, float y);
     void callOver(int fromTile, int toTile, float x, float y, Entity prey);
     void stepChases(const JoinedWorldRules& rules);
@@ -1135,6 +1151,14 @@ private:
     void writePlaces(std::vector<struct KnownPlaceView>& out) const;
     void giveLooks(Entity pawn, uint64_t seed, bool female, const std::string& lineage);
     // Gives a new colonist a nickname and first name nobody on this map has (makeColonistNameUnique).
+    // The railway of this map, laid into its ground (SimRailway.cpp); null where none runs. For the constructor.
+    std::unique_ptr<RailLayout> makeRailway();
+    // Trains move, people wait for them to pass.
+    void stepTrains();
+    // How many metres a side the town on this tile takes up, 0 without one.
+    int townSizeHere() const;
+    // Where a town of this size goes: beside its station, else on the most open ground.
+    CellPos townSquare(int sizeX, int sizeY, int margin) const;
     void makeNameUnique(Colonist& colonist, uint64_t seed) const;
     // Makes (again) the genes of a pawn that has looks, from its lineage.
     void giveGenes(Entity pawn);
@@ -1153,6 +1177,7 @@ private:
     std::unique_ptr<Procgen> procgen_;
     std::unique_ptr<TerrainRules> terrainRules_;
     Map map_;
+    std::unique_ptr<RailLayout> railway_;  // shaped into the map before anything reads it
     std::unique_ptr<TerrainDress> terrainDress_;
     Pathfinder pathfinder_;
     DangerMaps dangerMaps_;  // danger-aware paths: one shared map per side (docs/design/danger-paths.md)
@@ -1282,6 +1307,7 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::unique_ptr<TrainSystem> trains_;       // null without a railway
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
@@ -1295,6 +1321,7 @@ private:
     mutable std::vector<std::unique_ptr<JoinedPacking>> packing_;
     std::vector<std::unique_ptr<JoinedPending>> makingMaps_;  // being made ahead; not state
     std::vector<int> held_;  // holdJoinedMap
+    std::function<void(int, const Sim&)> madeAhead_;  // setMadeAhead
     std::vector<JoinedChase> chases_;
     std::vector<Projectile> strays_;  // shots off this map's edge in this step, for the tile there
     uint64_t freshPrint_ = 0;  // on a joined tile with nothing on it: joinedPrint when it was made. 0: always kept

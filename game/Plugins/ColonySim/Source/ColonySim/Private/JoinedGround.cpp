@@ -7,25 +7,41 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <vector>
 
 namespace colony {
 
 void Map::cutFromLand(const OuterLand& land, int landX, int landY) {
     constexpr float kTable = 13.2f;  // the generator's water table (kWaterBelow of kMapGenMaxHeight)
-    waterTable_ = kTable;
     worldGenerated_ = true;
+    // This tile's own water table: its lowest water (the sea's, on the coast), or just under its lowest dry ground.
+    float lowestWater = std::numeric_limits<float>::max();
+    float lowestGround = std::numeric_limits<float>::max();
+    std::vector<OuterLandPoint> points;
+    points.reserve(groundHeight_.size());
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const OuterLandPoint p = land.at(landX + x, landY + y);
+            lowestGround = std::min(lowestGround, p.ground);
+            if (p.hasWater() && p.ground < p.waterLevel) {
+                lowestWater = std::min(lowestWater, p.waterLevel);
+            }
+            points.push_back(p);
+        }
+    }
+    waterTable_ = lowestWater < std::numeric_limits<float>::max() ? lowestWater : std::min(kTable, lowestGround - 1.0f);
     for (int y = 0; y < height_; ++y) {
         for (int x = 0; x < width_; ++x) {
             const size_t i = static_cast<size_t>(y) * static_cast<size_t>(width_) + static_cast<size_t>(x);
             // A cell's height is its corner's (heightAt), so the land is read there and the two meet to the millimetre.
-            const OuterLandPoint p = land.at(landX + x, landY + y);
+            const OuterLandPoint& p = points[i];
             float ground = p.ground;
             Terrain t = Terrain::Soil;
             if (p.hasWater() && p.ground < p.waterLevel) {
                 const bool deep = p.waterLevel - p.ground > kOuterDeepWaterM;
                 t = deep ? Terrain::Water : Terrain::ShallowWater;
-                if (std::fabs(p.waterLevel - kTable) > 0.02f) {
+                if (std::fabs(p.waterLevel - waterTable_) > 0.02f) {
                     // Water off the table (a river running down from higher land): it stands a fixed depth over its bed here.
                     ground = p.waterLevel - (deep ? kHandDeepM : kHandShallowM);
                 }

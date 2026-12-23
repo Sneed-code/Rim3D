@@ -281,6 +281,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildDistrictPhases();
 	}
+	else if (TestName == TEXT("railway"))
+	{
+		BuildRailwayPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
@@ -368,6 +372,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("fire"))
 	{
 		BuildFirePhases();
+	}
+	else if (TestName == TEXT("joinedwalk"))
+	{
+		BuildJoinedWalkPhases();
 	}
 	else if (TestName == TEXT("othermap"))
 	{

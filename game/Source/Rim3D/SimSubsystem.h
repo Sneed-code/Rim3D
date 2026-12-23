@@ -8,6 +8,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
+#include <functional>
 #include <memory>
 
 #include "SimSubsystem.generated.h"
@@ -19,6 +20,33 @@ DECLARE_MULTICAST_DELEGATE_OneParam(FSimEventSignature, const colony::Event&);
 
 /** Called before every sim step, right before the commands queued so far are applied by it. */
 DECLARE_MULTICAST_DELEGATE(FSimBeforeStepSignature);
+
+/** One connected world (docs/design/joined-world.md): the view went over the line between two tiles with the player's own
+ *  colonist. Nothing moved in Unreal's world; the pawns that went along have new numbers on the new map. */
+struct FSimCrossing
+{
+	int32 FromTile = -1;
+	int32 ToTile = -1;
+	/** USimSubsystem::GetSimGeneration before the crossing: what a drawing system built for the old map carries. */
+	int32 FromGeneration = -1;
+	/** Add to a place in the old map's metres to get the new map's. */
+	FVector2D ShiftM = FVector2D::ZeroVector;
+	/** Who each pawn was, and is now. */
+	TArray<TPair<colony::Entity, colony::Entity>> Pawns;
+
+	colony::Entity NowOf(colony::Entity Was) const
+	{
+		for (const TPair<colony::Entity, colony::Entity>& P : Pawns)
+		{
+			if (P.Key == Was)
+			{
+				return P.Value;
+			}
+		}
+		return colony::kNoEntity;
+	}
+};
+DECLARE_MULTICAST_DELEGATE_OneParam(FSimCrossedSignature, const FSimCrossing&);
 
 /** How a sim is started: which data folder, which seed, and the Stage 0 hauling test's size. */
 struct FSimStartOptions
@@ -54,6 +82,9 @@ struct FSimStartOptions
 	/** The title screen's living backdrop (the TitleBackdrop scenario: a wild rainforest tile, no people), not a game:
 	 *  the title offers no "Back to the game" for it and a new colony replaces it. */
 	bool bTitle = false;
+	/** One connected world (docs/design/joined-world.md): the tiles round the colony are walked onto with no loading. Needs
+	 *  bWorld. Off until it has been tried on the PC; command line: -SimJoined, console: World.Joined 1 before a new game. */
+	bool bJoined = false;
 };
 
 /** Sim cost, averaged over about a second of real time. */
@@ -213,6 +244,12 @@ public:
 	/** Sim events, one call each, straight after the step. Failed commands also show on screen. */
 	FSimEventSignature OnSimEvent;
 
+	/** The view crossed from one joined tile to the next, straight after the step that did it (the snapshots are the new map's). */
+	FSimCrossedSignature OnCrossed;
+	/** While OnSimEvent runs: the event is of the map being drawn (the colony's own come too while another map is drawn, and
+	 *  their thing numbers mean nothing there). */
+	bool IsEventOfViewedMap() const { return bEventOfViewed; }
+
 	/** Called before each sim step, so a listener can Submit a command that step will apply
 	 *  (the protagonist sends its position this way, once per step). */
 	FSimBeforeStepSignature OnBeforeStep;
@@ -259,11 +296,28 @@ public:
 	FVector SimToWorld(float X, float Y, int32 Level) const;
 
 	/** Where sim cell (0, 0) sits in the world. Smoke tests move it away from the sample level. */
-	void SetWorldOrigin(const FVector& NewOrigin) { WorldOrigin = NewOrigin; }
+	void SetWorldOrigin(const FVector& NewOrigin) { HomeOrigin = NewOrigin; WorldOrigin = HomeOrigin + GetTileOffset(ViewedTile); }
 	FVector GetWorldOrigin() const { return WorldOrigin; }
+	/** Where the colony's own cell (0, 0) sits: the same as GetWorldOrigin except while a joined neighbour is drawn. */
+	FVector GetHomeOrigin() const { return HomeOrigin; }
+	/** One connected world is on for the running game. */
+	bool IsJoined() const;
+	/** Where a joined tile's cell (0, 0) lies from the colony's, in cm; zero for the colony's own and for a map that isn't joined
+	 *  on (a ship's deck). */
+	FVector GetTileOffset(int32 Tile) const;
+	/** Whether the tile's map lies in the colony's land (the colony's own, -1, does). */
+	bool IsJoinedTile(int32 Tile) const;
+	/** The last crossing; a drawing system whose build carries FromGeneration drew FromTile. */
+	const FSimCrossing& GetLastCrossing() const { return LastCrossing; }
+	/** Runs on a worker thread for every joined tile made ahead, before it is let in (colony::Sim::setMadeAhead). Set again for each
+	 *  new or loaded game by the bridge. */
+	void SetMadeAhead(std::function<void(int, const colony::Sim&)> Hook);
 
 	/** Counts up every time the sim is replaced (a new start or a load), so a system that mirrors the sim can tell. */
 	int32 GetSimGeneration() const { return SimGeneration; }
+	/** As GetSimGeneration, but the same on every tile of one connected world: for what belongs to the land or the game as a
+	 *  whole (the horizon, the weather, the music) and not to one map. */
+	int32 GetLandGeneration() const { return LandGeneration; }
 
 	const FSimTimings& GetTimings() const { return Timings; }
 	int64 GetEventCount() const { return EventCount; }
@@ -278,6 +332,8 @@ private:
 	const colony::Sim* ViewedSim() const;
 	colony::Sim* ViewedSimMutable();
 	void FollowProtagonist();
+	/** The player's own colonist walked over the line in the step just run: the view goes along in the same frame. */
+	bool FollowCrossing();
 	void HandleEvents();
 	/** The viewed map's state, with the colony's quests. */
 	void WriteViewedSnapshot(colony::Snapshot& Out) const;
@@ -311,6 +367,11 @@ private:
 	bool bSavingBlocked = false;
 	int64 EventCount = 0;
 	int32 SimGeneration = 0;
+	int32 LandGeneration = 0;
+	FVector HomeOrigin = FVector::ZeroVector;
+	FSimCrossing LastCrossing;
+	bool bEventOfViewed = true;
+	std::function<void(int, const colony::Sim&)> MadeAhead;
 	int32 ViewedTile = -1;
 	bool bFollowProtagonist = true;
 	FVector WorldOrigin = FVector::ZeroVector;

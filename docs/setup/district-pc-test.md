@@ -4,16 +4,16 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
 
 ## Order
 
-1. Plant library first (branch zpm2gg, art step `plant-art`): the district uses 14 of its models. Without them the smoke
+1. Plant library first (branch zpm2gg, art step `plant-art`): the district uses 45 of its models. Without them the smoke
    `district` fails and names them.
 2. Developer travel (branch dugvkj, contained in this one) can go in before or together with it.
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
-   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; in project files
+   `data/city/district_files.json` (2,035 files, 1,292 MB, packed 614 MB in 36 parts of at most 24 MB; in project files
    `dhl24z/city-district-pack-2/`; the PC still holds the older first pack); `--check` says whether everything is there. The art step runs that check itself and
    stops with the names of what is missing.
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
 
-The pack holds only what the art step reads: 139 own pieces and 98 ready-made ones at four detail levels, their pictures, 28 scans.
+The pack holds only what the art step reads: 312 own pieces (117 of them the stadium's and garrison's) and about 100 ready-made ones at four detail levels, their pictures, 38 scans.
 Scans and models from Megascans stay out of Git.
 
 ## Cost, worked out in the cloud
@@ -23,17 +23,20 @@ the library not counted (upper limits; Nanite draws less). Pieces include the pl
 
 | Setting | Pieces round you | Triangles, all round | Draws | Real lamps |
 |---|---|---|---|---|
-| Low | 151,500 | 17.1 M | 1,560 | 16 |
-| Medium | 160,200 | 23.9 M | 1,710 | 48 |
-| High | 191,300 | 43.7 M | 1,760 | 128 |
-| Ultra | 224,500 | 62.6 M | 1,760 | 320 |
+| Low | 92,100 | 15.5 M | 2,290 | 16 |
+| Medium | 96,800 | 18.5 M | 2,460 | 48 |
+| High | 114,100 | 28.3 M | 2,480 | 128 |
+| Ultra | 124,900 | 34.6 M | 2,540 | 320 |
+
+(12-23, with stadium, garrison, the far city out to 1.5 km and the street plants.) Whole far houses replaced a box, a roof and a dozen roof pieces on each of
+6,000 lots: Ultra nearly halved, although there are 9,300 of them now. The stadium and garrison brought about 650 of the draws, the far city 55.
 
 The dearest things far off were roof tanks and roof huts, not the towers. Now no far version has more than 800 triangles
 (4,800 for what is over 60 m), and pieces nobody on the map can get near enough to see are left out.
-If a setting is too slow, first look at: the 1,560 to 1,760 draws (kinds times materials; the finer windows, lamps and the slave market added about 290), then shadows, then `UR_Tank` and the palms.
+If a setting is too slow, first look at: the 2,290 to 2,540 draws (kinds times materials; the stadium and garrison added about 650), then shadows, then `UR_Tank` and the palms.
 
-**The pack on the PC (12-23) is older than this:** it lacks the finer windows, lamps and clock and the slave market. `Rim3D_Codex/CityDistrict/kit` has to be
-exported and packed again (`export_kit.py`, `pack.py`) before the PC test, or the art step stops at the first missing model.
+**The pack on the PC (12-23) is older than this:** it lacks the finer windows, the slave market, the stadium and garrison, the far city's houses and wall
+pictures, and the ground plants. Unpack the pack above before the PC test, or the art step stops at the first missing model.
 
 ## What only Unreal can prove
 

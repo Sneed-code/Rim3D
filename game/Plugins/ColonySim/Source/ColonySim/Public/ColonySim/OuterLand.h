@@ -9,6 +9,7 @@
 
 namespace colony {
 
+class DefDatabase;
 class Map;
 class Plants;
 class World;
@@ -58,7 +59,33 @@ struct OuterLandSettings {
     double regionFullM = 6000.0;
     double regionFadeM = 9000.0;
     double regionEdgeBlendM = 60.0;
+    // For a world drawn near (tileSpanM small), where whole ranges and coasts stand in view: how many tiles each way
+    // are drawn (past them the last one goes on), how much of a tile's own height the ground takes above the start's
+    // (the rest shows as peaks, not a tableland), how high and how far apart the peaks are, how solid a range in
+    // mountain country is (0 broken into clusters, 1 one wall), and how far coasts and ranges stray, in tiles.
+    int worldReach = 3;
+    double elevationShare = 1.0;
+    double peakScale = 1.0;
+    double ridgeM = 5000.0;
+    double rangeSolid = 0.0;
+    double strayTiles = 0.7;
+    // How far past the map's edge the railway's bed goes on: to its full width, and till it is gone.
+    double railFullM = 700.0;
+    double railGoneM = 1100.0;
+    // One connected world (docs/design/joined-world.md): the odd rows of tiles, counted from this one, lie this much of a tile over
+    // (0.5 or -0.5; 0: straight rows, as before)...
+    double rowShift = 0.0;
+    // ...and one square is level, for the big city's paving, with the land coming up to it over `rim` metres.
+    struct Flat {
+        double x = 0.0, y = 0.0, size = 0.0;  // no size: none
+        float height = 0.0f;
+        double rim = 160.0;
+    } flat;
 };
+
+// The settings for a map on a world tile: the defaults, but on the one start tile the world's own "outlook"
+// (docs/design/start-location.md): its neighbours are drawn near, so the coast and the big range can be seen from it.
+COLONY_API OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDatabase& defs);
 
 // The ground at a point. Heights in metres in the same frame as Map::groundHeight (no curvature: see curvatureDrop).
 struct OuterLandPoint {
@@ -93,7 +120,7 @@ public:
                const OuterLandSettings& settings = {});
     // The land round a map that was itself cut out of `parent` with its corner at (x, y) there (docs/design/joined-world.md):
     // on the map its own ground, off it the parent's, so every tile stands in one and the same land. `parent` must outlive it.
-    void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y);
+    void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z = 0.0f);
     bool ready() const { return width_ > 0; }
 
     // The ground at a point in map metres (the map's corner is 0, 0). On the map it is the map's own ground as setup saw
@@ -117,6 +144,8 @@ public:
     // Where the sea lies, in map metres, if the world has sea near enough to matter; NaN otherwise.
     float seaLevel() const { return seaLevel_; }
     const OuterLandSettings& settings() const { return settings_; }
+
+    void setFlat(const OuterLandSettings::Flat& flat) { settings_.flat = flat; }
 
 private:
     // One side of the map, by vertex along it (0..length): side 0 is y = 0 (outwards -y), 1 is x = width (outwards +x),
@@ -153,11 +182,16 @@ private:
     void tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const;
     OuterLandPoint mapPoint(int x, int y) const;
     void copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell);
+    OuterLandPoint landAt(double x, double y) const;  // without the railway
+    void railOn(double x, double y, OuterLandPoint& p) const;
+
+    std::vector<MapRailExit> railExits_;
 
     OuterLandSettings settings_;
     const OuterLand* parent_ = nullptr;
     int parentX_ = 0;
     int parentY_ = 0;
+    float parentZ_ = 0.0f;  // the height this map calls 0
     int width_ = 0;
     int height_ = 0;
     uint64_t seed_ = 0;
@@ -170,12 +204,12 @@ private:
 
     // The world round the start tile, copied (5 x 5 tiles about it, wrapping east-west, clamped at the poles).
     bool hasWorld_ = false;
-    static constexpr int kWorldReach = 3;  // tiles each way
+    static constexpr int kWorldReach = 60;  // tiles each way, at most: right round our world (OuterLandSettings::worldReach)
     static constexpr int kWorldSide = kWorldReach * 2 + 1;
-    std::array<float, kWorldSide * kWorldSide> elevation_{};
-    std::array<float, kWorldSide * kWorldSide> hills_{};
-    std::array<float, kWorldSide * kWorldSide> rain_{};
-    std::array<float, kWorldSide * kWorldSide> temperature_{};
+    std::vector<float> elevation_;
+    std::vector<float> hills_;
+    std::vector<float> rain_;
+    std::vector<float> temperature_;
     float startElevation_ = 0.0f;
     float startRain_ = 2000.0f;
     float startTemperature_ = 26.0f;

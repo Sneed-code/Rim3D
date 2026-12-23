@@ -1,5 +1,6 @@
 #include "WaterfallSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -98,7 +99,7 @@ void UWaterfallSubsystem::Reset()
 {
 	if (Holder)
 	{
-		Holder->Destroy();
+		JoinedPictures::Leave(Holder, BuiltGeneration);  // stays to be seen from a joined tile
 		Holder = nullptr;
 	}
 	BuiltSim = nullptr;

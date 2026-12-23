@@ -416,9 +416,9 @@ void UStoryOpeningSubsystem::Tick(float DeltaTime)
 	{
 		return;  // it belongs to the home map
 	}
-	if (SeenGeneration != Bridge->GetSimGeneration())
+	if (SeenGeneration != Bridge->GetLandGeneration())
 	{
-		SeenGeneration = Bridge->GetSimGeneration();
+		SeenGeneration = Bridge->GetLandGeneration();
 		Stop();
 		bSettled = Bridge->GetGameSeconds() > StoryOpeningNewWithin;
 	}

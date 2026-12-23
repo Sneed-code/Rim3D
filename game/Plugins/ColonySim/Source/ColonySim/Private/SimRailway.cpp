@@ -1,0 +1,121 @@
+// The railway on the sim's map (docs/design/railway.md): made with the map, stepped with it.
+
+#include "ColonySim/Sim.h"
+
+#include "ColonySim/CityGround.h"
+#include "ColonySim/Combat.h"
+#include "ColonySim/OtherMaps.h"
+#include "ColonySim/OuterLand.h"
+#include "ColonySim/RailDress.h"
+#include "ColonySim/Railway.h"
+#include "ColonySim/Riding.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
+#include "ColonySim/TownGen.h"
+#include "ColonySim/Trains.h"
+#include "ColonySim/World.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace colony {
+
+namespace {
+
+constexpr float kRailWaitSeconds = 5.0f;  // someone about to step onto the line stands back for a train this near
+constexpr float kRailLookM = 1.6f;        // so far ahead of their feet
+
+}  // namespace
+
+int Sim::townSizeHere() const {
+    if (!world_ || !site_ || !settings_.world.visit) {
+        return 0;
+    }
+    const int settlement = world_->tile(site_->tile).settlement;
+    if (settlement == kNoSettlement) {
+        return 0;
+    }
+    if (const std::string name = townLayoutOf(settlement); !name.empty()) {
+        if (const Def* layout = defs_->find("TownLayouts", name)) {
+            const int size = static_cast<int>(std::max(layout->numberAt("size", 0, 0.0), layout->numberAt("size", 1, 0.0)));
+            if (size > 0 && size + 16 <= std::min(map_.width(), map_.height())) {
+                return size;
+            }
+        }
+    }
+    if (const TownPlan plan = townPlanOf(settlement); plan.size > 0) {
+        return plan.size;
+    }
+    return SettlementRules::read(*defs_).baseSizeMax;
+}
+
+CellPos Sim::townSquare(int sizeX, int sizeY, int margin) const {
+    if (railway_ && railway_->town.x >= 0 && sizeX <= railway_->townSize && sizeY <= railway_->townSize) {
+        return CellPos{railway_->town.x + (railway_->townSize - sizeX) / 2, railway_->town.y + (railway_->townSize - sizeY) / 2, 0};
+    }
+    return openSquare(sizeX, sizeY, margin);
+}
+
+std::unique_ptr<RailLayout> Sim::makeRailway() {
+    if (settings_.flatMap || !world_ || !site_ || site_->railWays.empty()) {
+        return nullptr;
+    }
+    const RailRules rules = RailRules::read(*defs_);
+    // One connected world: the bed lies on the shared land at the edge, or a bridge's height over its water.
+    std::function<float(float, float)> edge;
+    if (site_->joined) {
+        edge = [this, &rules](float x, float y) {
+            const CellPos c{std::clamp(static_cast<int>(x), 0, map_.width() - 1), std::clamp(static_cast<int>(y), 0, map_.height() - 1), 0};
+            float ground = map_.groundHeight(c);
+            float water = map_.waterSurface(c);
+            if (settings_.land != nullptr) {
+                const OuterLandPoint p = settings_.land->at(settings_.landX + static_cast<double>(x), settings_.landY + static_cast<double>(y));
+                ground = p.ground - settings_.landZ;
+                water = p.waterLevel - settings_.landZ;
+            }
+            return !std::isnan(water) && water > ground ? water + rules.bridgeLiftM : ground + kRailOverBedM;
+        };
+    }
+    auto layout = std::make_unique<RailLayout>(planRailway(map_, *site_, rules, townSizeHere(), edge));
+    if (!layout->any()) {
+        return nullptr;
+    }
+    shapeRailway(map_, *layout, rules);
+    railSolids(map_, *defs_, railStands(map_, *layout, rules, site_->mapSeed));
+    return layout;
+}
+
+void Sim::stepTrains() {
+    trains_->step(*thrown_, rng_);
+    if (railway_->viaduct || std::none_of(trains_->trains().begin(), trains_->trains().end(), [](const TrainView& v) { return !v.standing; })) {
+        return;
+    }
+    // Whoever is about to step onto the line waits for the train to pass; the player's own body is the player's business.
+    entt::registry& reg = things_->registry();
+    std::vector<Entity> wait;
+    for (const auto [e, pos, mover, posture] : reg.view<const Position, const Mover, const Posture>().each()) {
+        (void)posture;
+        const float speed = std::sqrt(mover.vx * mover.vx + mover.vy * mover.vy);
+        if (pos.level != 0 || speed < 0.01f || reg.any_of<PlayerControl, Rider, Held, Thrown>(e)) {
+            continue;
+        }
+        const float ax = pos.x + mover.vx / speed * kRailLookM;
+        const float ay = pos.y + mover.vy / speed * kRailLookM;
+        const CellPos ahead{static_cast<int>(ax), static_cast<int>(ay), 0};
+        if (!map_.inBounds(ahead) || !map_.onRailway(ahead)) {
+            continue;
+        }
+        if (trains_->comingTo(ax, ay, kRailWaitSeconds) >= 0.0f && trains_->comingTo(pos.x, pos.y, kRailWaitSeconds) < 0.0f) {
+            wait.push_back(e);
+        }
+    }
+    for (const Entity e : wait) {
+        reg.emplace_or_replace<Checked>(e, Checked{0.0f});
+    }
+}
+
+}  // namespace colony

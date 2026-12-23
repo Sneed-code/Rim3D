@@ -1,5 +1,6 @@
 #include "ColonySim/OuterLand.h"
 
+#include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/World.h"
@@ -85,6 +86,30 @@ double outerRidged(uint64_t seed, double x, double y, int octaves) {
     return sum / total;
 }
 
+// The same for ranges drawn near: each octave turned a little and the whole bent, so no crest follows the noise's grid.
+double outerPeaks(uint64_t seed, double x, double y, int octaves) {
+    const double bx = x + (outerFbm(seed + 31, x * 0.9, y * 0.9, 3) - 0.5) * 0.9;
+    const double by = y + (outerFbm(seed + 32, x * 0.9, y * 0.9, 3) - 0.5) * 0.9;
+    x = bx * 0.8 - by * 0.6;
+    y = bx * 0.6 + by * 0.8;
+    double sum = 0.0;
+    double weight = 0.5;
+    double total = 0.0;
+    double prev = 1.0;
+    for (int o = 0; o < octaves; ++o) {
+        double n = 1.0 - std::fabs(outerNoise(seed + static_cast<uint64_t>(o) * 104729ULL, x, y) * 2.0 - 1.0);
+        n *= n;
+        sum += n * weight * prev;
+        total += weight;
+        prev = std::clamp(n * 1.6, 0.0, 1.0);
+        weight *= 0.5;
+        const double turned = (x * 0.8 - y * 0.6) * 2.07 - 3.3;
+        y = (x * 0.6 + y * 0.8) * 2.07 + 5.9;
+        x = turned;
+    }
+    return sum / total;
+}
+
 double outerSmooth(double a, double b, double v) {
     if (a == b) {
         return v < a ? 0.0 : 1.0;
@@ -105,6 +130,28 @@ double outerHillAmp(double hills) {
 }
 
 }  // namespace
+
+OuterLandSettings outerLandSettingsFor(const World* world, int tile, const DefDatabase& defs) {
+    OuterLandSettings s;
+    const Def* def = world != nullptr && tile >= 0 && tile == world->homeTile() ? defs.find("WorldGen", "Homeworld") : nullptr;
+    if (def == nullptr) {
+        return s;
+    }
+    s.tileSpanM = def->number("outlook.tileSpanM", s.tileSpanM);
+    s.reliefScale = def->number("outlook.reliefScale", s.reliefScale);
+    s.regionFullM = def->number("outlook.regionFullM", s.regionFullM);
+    s.regionFadeM = def->number("outlook.regionFadeM", s.regionFadeM);
+    s.hillRampM = def->number("outlook.hillRampM", s.hillRampM);
+    s.distantRangeM = def->number("outlook.distantRangeM", s.distantRangeM);
+    s.worldReach = static_cast<int>(def->integer("outlook.worldReach", s.worldReach));
+    s.elevationShare = def->number("outlook.elevationShare", s.elevationShare);
+    s.peakScale = def->number("outlook.peakScale", s.peakScale);
+    s.ridgeM = def->number("outlook.ridgeM", s.ridgeM);
+    s.rangeSolid = def->number("outlook.rangeSolid", s.rangeSolid);
+    s.riverWanderM = def->number("outlook.riverWanderM", s.riverWanderM);
+    s.strayTiles = def->number("outlook.strayTiles", s.strayTiles);
+    return s;
+}
 
 void OuterLand::copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell) {
     const int w = width_;
@@ -145,7 +192,7 @@ void OuterLand::copyMap(const Map& map, const Plants* plants, std::vector<uint8_
     }
 }
 
-void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y) {
+void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y, float z) {
     settings_ = parent.settings_;
     width_ = map.width();
     height_ = map.height();
@@ -155,6 +202,7 @@ void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLan
     parent_ = &parent;
     parentX_ = x;
     parentY_ = y;
+    parentZ_ = z;
     copyMap(map, plants, nullptr);
 }
 
@@ -164,6 +212,7 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
     width_ = map.width();
     height_ = map.height();
     seed_ = outerHash(seed ^ 0x4F757465724C616EULL);
+    railExits_ = map.railExits();
     const int w = width_;
     const int h = height_;
     std::vector<uint8_t> treeCell;
@@ -340,8 +389,12 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
         startTemperature_ = start.temperature;
         mapHills_ = static_cast<float>(start.hilliness);
         bool anySea = false;
-        for (int dy = -kWorldReach; dy <= kWorldReach; ++dy) {
-            for (int dx = -kWorldReach; dx <= kWorldReach; ++dx) {
+        const int reach = std::clamp(settings_.worldReach, 1, kWorldReach);
+        for (std::vector<float>* values : {&elevation_, &hills_, &rain_, &temperature_}) {
+            values->assign(static_cast<size_t>(kWorldSide) * static_cast<size_t>(kWorldSide), 0.0f);
+        }
+        for (int dy = -reach; dy <= reach; ++dy) {
+            for (int dx = -reach; dx <= reach; ++dx) {
                 const int wx = ((sx + dx) % world->width() + world->width()) % world->width();
                 const int wy = std::clamp(sy + dy, 0, world->height() - 1);
                 const WorldTile& t = world->tile(world->index(wx, wy));
@@ -368,17 +421,34 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
 
 void OuterLand::tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const {
     // tx, ty in tiles from the start tile's middle; values bilinear between tile middles with a soft step.
-    const double fx = std::clamp(tx, -static_cast<double>(kWorldReach), static_cast<double>(kWorldReach));
-    const double fy = std::clamp(ty, -static_cast<double>(kWorldReach), static_cast<double>(kWorldReach));
+    const int reach = std::clamp(settings_.worldReach, 1, kWorldReach);
+    const double fx = std::clamp(tx, -static_cast<double>(reach), static_cast<double>(reach));
+    const double fy = std::clamp(ty, -static_cast<double>(reach), static_cast<double>(reach));
     const double bx = std::floor(fx);
     const double by = std::floor(fy);
-    const int ix = std::clamp(static_cast<int>(bx) + kWorldReach, 0, kWorldSide - 1);
-    const int iy = std::clamp(static_cast<int>(by) + kWorldReach, 0, kWorldSide - 1);
-    const int ix1 = std::min(ix + 1, kWorldSide - 1);
-    const int iy1 = std::min(iy + 1, kWorldSide - 1);
+    const int ix = std::clamp(static_cast<int>(bx) + kWorldReach, 0, kWorldReach + reach);
+    const int iy = std::clamp(static_cast<int>(by) + kWorldReach, 0, kWorldReach + reach);
+    const int ix1 = std::min(ix + 1, kWorldReach + reach);
+    const int iy1 = std::min(iy + 1, kWorldReach + reach);
     const double ax = outerSmooth(0.0, 1.0, fx - bx);
     const double ay = outerSmooth(0.0, 1.0, fy - by);
-    const auto mix = [&](const std::array<float, kWorldSide * kWorldSide>& v) {
+    if (settings_.rowShift != 0.0) {
+        // One connected world: every other row of tiles lies half a tile over, as on the world map.
+        const auto row = [&](const std::vector<float>& v, int r) {
+            const double at = std::clamp(tx - (((r - kWorldReach) & 1) != 0 ? settings_.rowShift : 0.0), -static_cast<double>(reach), static_cast<double>(reach));
+            const double left = std::floor(at);
+            const int c = std::clamp(static_cast<int>(left) + kWorldReach, 0, kWorldReach + reach);
+            const int c1 = std::min(c + 1, kWorldReach + reach);
+            return outerLerp(v[static_cast<size_t>(r * kWorldSide + c)], v[static_cast<size_t>(r * kWorldSide + c1)], outerSmooth(0.0, 1.0, at - left));
+        };
+        const auto rows = [&](const std::vector<float>& v) { return outerLerp(row(v, iy), row(v, iy1), ay); };
+        elevation = rows(elevation_);
+        hills = rows(hills_);
+        rain = rows(rain_);
+        temperature = rows(temperature_);
+        return;
+    }
+    const auto mix = [&](const std::vector<float>& v) {
         const float a = v[static_cast<size_t>(iy * kWorldSide + ix)];
         const float b = v[static_cast<size_t>(iy * kWorldSide + ix1)];
         const float c = v[static_cast<size_t>(iy1 * kWorldSide + ix)];
@@ -492,19 +562,22 @@ OuterLand::Far OuterLand::farAt(double x, double y, double outside) const {
     if (hasWorld_) {
         // The tile grid warped a little, so coasts and ranges don't follow it.
         const double span = settings_.tileSpanM;
-        const double wx = (outerFbm(seed_ + 11, cx / 40000.0, cy / 40000.0, 3) - 0.5) * 0.7;
-        const double wy = (outerFbm(seed_ + 12, cx / 40000.0, cy / 40000.0, 3) - 0.5) * 0.7;
+        const double bend = span / 1.5;
+        const double wx = (outerFbm(seed_ + 11, cx / bend, cy / bend, 3) - 0.5) * settings_.strayTiles;
+        const double wy = (outerFbm(seed_ + 12, cx / bend, cy / bend, 3) - 0.5) * settings_.strayTiles;
         tileValues(cx / span + wx, cy / span + wy, elevation, hills, rain, temperature);
     }
     const double relief = settings_.reliefScale;
-    const double base = plain_ + (elevation - startElevation_) * relief;
+    const double base = plain_ + (elevation - startElevation_) * relief * (elevation > startElevation_ ? settings_.elevationShare : 1.0);
 
     // Hills: rolling ground everywhere, ridged ranges in clusters, all lower near the map.
     const double ramp = settings_.nearHillShare + (1.0 - settings_.nearHillShare) * outerSmooth(0.0, settings_.hillRampM, outside);
-    const double amp = outerHillAmp(hills) * relief * ramp;
+    const double amp = outerHillAmp(hills) * relief * ramp * (1.0 + (settings_.peakScale - 1.0) * outerSmooth(1.5, 3.0, hills));
     const double rolling = outerFbm(seed_ + 21, x / 1800.0, y / 1800.0, 4) - 0.5;
-    const double ridge = outerRidged(seed_ + 22, x / 5000.0, y / 5000.0, 5);
-    const double cluster = outerSmooth(0.42, 0.72, outerFbm(seed_ + 23, x / 11000.0, y / 11000.0, 3));
+    const double ridge = settings_.rangeSolid > 0.0 ? outerPeaks(seed_ + 22, x / settings_.ridgeM, y / settings_.ridgeM, 7)
+                                                    : outerRidged(seed_ + 22, x / settings_.ridgeM, y / settings_.ridgeM, 5);
+    const double cluster = std::max(outerSmooth(0.42, 0.72, outerFbm(seed_ + 23, x / 11000.0, y / 11000.0, 3)),
+                                    settings_.rangeSolid * outerSmooth(1.5, 2.8, hills));
     const double land = elevation > 0.0f ? 1.0 : outerSmooth(-60.0, 0.0, elevation);
     double hill = amp * (cluster * ridge * 1.1 + 0.18 * ridge + 0.35 * rolling) * land;
     // Distant ranges: long ridged mountains in some directions, crests about a kilometre up.
@@ -586,7 +659,56 @@ OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     return p;
 }
 
+// The railway runs on past the edge on its own bank or in its own cutting, then fades into the land.
+void OuterLand::railOn(double x, double y, OuterLandPoint& p) const {
+    for (const MapRailExit& e : railExits_) {
+        const double dx = x - e.x;
+        const double dy = y - e.y;
+        const double ahead = dx * e.dirX + dy * e.dirY;
+        const double side = std::fabs(dy * e.dirX - dx * e.dirY);
+        if (ahead < -1.0 || ahead > settings_.railGoneM || side > 60.0) {
+            continue;
+        }
+        const double out = std::max(0.0, side - 5.0);
+        const double keep = 1.0 - outerSmooth(settings_.railFullM, settings_.railGoneM, ahead);
+        const float low = static_cast<float>(e.ground - out / 1.6);
+        const float high = static_cast<float>(e.ground + std::max(0.0, out - 2.5) / 1.6);
+        p.ground = outerLerp(p.ground, std::clamp(p.ground, low, high), keep);
+        const double near = keep * outerSmooth(11.0, 7.0, side);
+        p.trees = static_cast<float>(p.trees * (1.0 - near));
+        p.rock = static_cast<float>(p.rock * (1.0 - near));
+        p.gravel = std::max(p.gravel, static_cast<float>(keep * outerSmooth(6.5, 4.5, side)));
+        if (p.waterLevel < p.ground) {
+            p.waterLevel = kOuterNaN;
+        }
+    }
+}
+
 OuterLandPoint OuterLand::at(double x, double y) const {
+    OuterLandPoint p = landAt(x, y);
+    if (!railExits_.empty() && p.outside > 0.0f) {
+        railOn(x, y, p);
+    }
+    const OuterLandSettings::Flat& flat = settings_.flat;
+    if (flat.size > 0.0 && p.outside > 0.0f) {
+        const double dx = std::max({flat.x - x, 0.0, x - flat.x - flat.size});
+        const double dy = std::max({flat.y - y, 0.0, y - flat.y - flat.size});
+        const double d = std::sqrt(dx * dx + dy * dy);
+        if (d < flat.rim) {
+            const double t = 1.0 - outerSmooth(0.0, flat.rim, d);
+            const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, d));
+            p.ground = outerLerp(p.ground, flat.height, t);
+            p.rock = outerLerp(p.rock, 0.0f, bare);
+            p.trees = outerLerp(p.trees, 0.0f, bare);
+            if (p.waterLevel < p.ground + 0.02f) {
+                p.waterLevel = kOuterNaN;
+            }
+        }
+    }
+    return p;
+}
+
+OuterLandPoint OuterLand::landAt(double x, double y) const {
     OuterLandPoint p;
     if (width_ <= 0) {
         p.waterLevel = kOuterNaN;
@@ -599,6 +721,9 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     if (parent_ != nullptr) {
         OuterLandPoint out = parent_->at(x + parentX_, y + parentY_);
         out.outside = static_cast<float>(outsideDistance(x, y));
+        out.ground -= parentZ_;
+        out.waterLevel -= parentZ_;  // NaN stays NaN
+        out.shoreLevel -= parentZ_;
         return out;
     }
     double outside = 0.0;

@@ -23,6 +23,7 @@ const std::vector<VenueRow>& venueTable() {
     static const std::vector<VenueRow> rows = {
         {{"Stadium", 66.0, 64.0, 8.0}, dressStadium},
         {{"Garrison", 29.0, 29.0, 8.0}, dressGarrison},
+        {{"Station", 75.0, 20.0, 12.0}, dressStation},
     };
     return rows;
 }

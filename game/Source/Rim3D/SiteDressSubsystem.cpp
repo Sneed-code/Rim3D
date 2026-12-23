@@ -1,5 +1,6 @@
 #include "SiteDressSubsystem.h"
 
+#include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 #include "WetnessShared.h"
@@ -118,7 +119,7 @@ void USiteDressSubsystem::Clear()
 {
 	if (DrawActor)
 	{
-		DrawActor->Destroy();
+		JoinedPictures::Leave(DrawActor, BuiltGeneration);  // stays to be seen from a joined tile
 	}
 	DrawActor = nullptr;
 	Components.Reset();

@@ -1,6 +1,7 @@
 // One connected world (sneed 2026-12-23, docs/design/joined-world.md): the tiles in one frame, walked across with no loading.
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
@@ -17,6 +18,7 @@
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Railway.h"
 #include "ColonySim/Replay.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Save.h"
@@ -90,6 +92,13 @@ std::shared_ptr<const DefDatabase> joinedDefs(bool sleepSoon = false) {
     return defs;
 }
 
+// The game's own defs, with 1 km tiles: the world has its city and railway only with the data folder's scenes.
+std::shared_ptr<const DefDatabase> joinedGameDefs() {
+    auto db = std::make_shared<DefDatabase>();
+    std::vector<std::string> errors;
+    return DefDatabase::loadDirectory(COLONY_DATA_DIR, *db, errors) ? db : nullptr;
+}
+
 SimSettings joinedSettings() {
     SimSettings s;
     s.seed = 42;
@@ -110,14 +119,26 @@ Entity joinedHero(const Sim& sim) {
     return kNoEntity;
 }
 
+// The neighbour that a spot of the colony's land belongs to. The rows lie half a tile over, so two of them share the north side.
+int joinedTileAt(const Sim& sim, float x, float y) {
+    for (int dir = 0; dir < 8; ++dir) {
+        const int tile = sim.world()->neighbour(sim.world()->startTile(), dir);
+        int ox = 0, oy = 0, size = 0;
+        if (tile >= 0 && sim.tilePlace(tile, ox, oy, size) && x >= static_cast<float>(ox) + 2.0f && y >= static_cast<float>(oy) &&
+            x < static_cast<float>(ox + size) - 2.0f && y < static_cast<float>(oy + size)) {
+            return tile;
+        }
+    }
+    return -1;
+}
+
 // A neighbour straight beside the colony, and a clear lane over the line into it: from (x, y) going (dx, dy).
 bool joinedLane(const Sim& sim, int& tile, float& x, float& y, int& dx, int& dy) {
     const float half = static_cast<float>(sim.map().width()) * 0.5f;
     for (int dir = 0; dir < 8; ++dir) {
         dx = World::kNeighbourDx[dir];
         dy = World::kNeighbourDy[dir];
-        tile = sim.world()->neighbour(sim.world()->startTile(), dir);
-        if (dx * dy != 0 || tile < 0 || !sim.world()->canVisit(tile)) {
+        if (dx * dy != 0) {
             continue;
         }
         for (int k = -100; k <= 100; k += 2) {
@@ -126,6 +147,12 @@ bool joinedLane(const Sim& sim, int& tile, float& x, float& y, int& dx, int& dy)
                 px = half + static_cast<float>(dx) * along + (dx == 0 ? side : 0.0f);
                 py = half + static_cast<float>(dy) * along + (dy == 0 ? side : 0.0f);
             };
+            float ox = 0.0f, oy = 0.0f;
+            at(half + 26.0f, ox, oy);
+            tile = joinedTileAt(sim, ox, oy);
+            if (tile < 0 || !sim.world()->canVisit(tile)) {
+                continue;
+            }
             bool clear = true;
             for (float a = half - 14.0f; a < half + 26.0f && clear; a += 0.5f) {
                 float px = 0.0f, py = 0.0f;
@@ -174,7 +201,7 @@ TEST_CASE("joined world: the player's colonist walks onto the next tile and back
     int ox = 0, oy = 0, size = 0;
     JOINED_REQUIRE(sim.tilePlace(tile, ox, oy, size));
     CHECK(size == 256);
-    CHECK(ox == dx * 256);
+    CHECK((dy == 0 ? ox == dx * 256 : std::abs(ox) == 128));
     CHECK(oy == dy * 256);
     const Entity atHome = pawn;
     // Out.
@@ -243,7 +270,10 @@ TEST_CASE("joined world: a neighbour's ground and trees are the land the horizon
             const CellPos c{cx, cy, 0};
             // Rock faces are steps on the grid and slopes in the far view, so only the open ground is compared; the
             // map levels the ground under its ruins in steps of 25 cm.
-            const bool rock = there->map().terrain(c) == Terrain::Rock || land.at(ox + cx, oy + cy).rock > 0.1f;
+            // A river over the tile's lowest water stands a fixed depth over its bed, so its bed isn't compared either.
+            const OuterLandPoint drawnAt = land.at(ox + cx, oy + cy);
+            const bool river = drawnAt.hasWater() && std::fabs(drawnAt.waterLevel - there->map().waterTable()) > 0.02f;
+            const bool rock = river || there->map().terrain(c) == Terrain::Rock || drawnAt.rock > 0.1f;
             const float real = there->map().groundHeight(c);
             open += rock ? 0 : 1;
             off += !rock && std::fabs(real - land.at(ox + cx, oy + cy).ground) > 0.3f ? 1 : 0;
@@ -253,7 +283,7 @@ TEST_CASE("joined world: a neighbour's ground and trees are the land the horizon
         }
     }
     CHECK(open > size * size / 4);
-    CHECK(off < open / 100);
+    CHECK(off < open * 3 / 100);  // the levelled floors of its ruins, on sloping ground
     CHECK(trees > 0);
     CHECK(same > trees * 9 / 10);
     // Past its own edge the neighbour stands in the same land.
@@ -558,4 +588,147 @@ TEST_CASE("joined world: an enemy comes over the line after somebody it fights, 
         range.step();
     }
     CHECK_MESSAGE(range.joinedStats().shotsOver > 0, why);
+}
+
+TEST_CASE("joined world: roads and tracks of neighbouring tiles meet at the line, at the same height") {
+    SimSettings s = joinedSettings();
+    s.world.generator = World::kHomeGenerator;
+    const auto defs = joinedGameDefs();
+    JOINED_REQUIRE(defs != nullptr);
+    Sim sim(s, defs);
+    JOINED_REQUIRE(sim.world() != nullptr);
+    const World& world = *sim.world();
+    int links = 0, rails = 0;
+    // On paper: every link of the whole world, both ways round.
+    for (int tile = 0; tile < world.tileCount(); ++tile) {
+        if (!world.tile(tile).rail && world.tile(tile).road == RoadKind::None) {
+            continue;
+        }
+        WorldSite a = world.siteFor(tile);
+        joinedRouteSides(world, tile, a);
+        for (int dir = 0; dir < 8; ++dir) {
+            const size_t d = static_cast<size_t>(dir);
+            const int other = world.neighbour(tile, dir);
+            if (other < 0 || (!a.railEdges[d] && a.roadEdges[d] == RoadKind::None)) {
+                continue;
+            }
+            WorldSite b = world.siteFor(other);
+            joinedRouteSides(world, other, b);
+            const size_t back = static_cast<size_t>(world.directionTo(other, tile));
+            const int odd = world.tileY(tile) & 1;
+            const int otherOdd = world.tileY(other) & 1;
+            // How far the other tile lies to the east, in tiles.
+            const float east = static_cast<float>(World::kNeighbourDx[dir]) + 0.5f * static_cast<float>(otherOdd - odd);
+            const bool beside = World::kNeighbourDy[dir] == 0;
+            ++links;
+            if (a.railEdges[d]) {
+                ++rails;
+                CHECK(b.railEdges[back]);
+                CHECK(a.railCross[d] == doctest::Approx(b.railCross[back] + (beside ? 0.0f : east)));
+            }
+            if (a.roadEdges[d] != RoadKind::None) {
+                CHECK(a.roadCross[d] == doctest::Approx(b.roadCross[back] + (beside ? 0.0f : east)));
+                CHECK((!a.railEdges[d] || std::fabs(a.roadCross[d] - a.railCross[d]) > 0.1f));
+            }
+        }
+    }
+    CHECK(links > 20);
+    CHECK(rails > 5);
+}
+
+TEST_CASE("joined world: the railway runs on over the line without a step") {
+    // Two tiles in the middle of a line, one after the other.
+    const auto defs = joinedGameDefs();
+    JOINED_REQUIRE(defs != nullptr);
+    SimSettings s = joinedSettings();
+    s.world.generator = World::kHomeGenerator;
+    Sim sim(s, defs);
+    JOINED_REQUIRE(sim.world() != nullptr);
+    const World& world = *sim.world();
+    int start = -1, next = -1;
+    for (const std::vector<int>& line : world.railLines()) {
+        for (size_t i = 1; i + 2 < line.size() && start < 0; ++i) {
+            const auto plain = [&](int t) { return world.tile(t).settlement == kNoSettlement && world.canVisit(t); };
+            if (plain(line[i]) && plain(line[i + 1]) && world.tileY(line[i]) != world.tileY(line[i + 1])) {
+                start = line[i];
+                next = line[i + 1];
+            }
+        }
+    }
+    JOINED_REQUIRE(start >= 0);
+    const Sim* here = sim.holdJoinedMap(start);
+    const Sim* there = sim.holdJoinedMap(next);
+    JOINED_REQUIRE(here != nullptr);
+    JOINED_REQUIRE(there != nullptr);
+    JOINED_REQUIRE(here->railway() != nullptr);
+    JOINED_REQUIRE(there->railway() != nullptr);
+    int hx = 0, hy = 0;
+    int ox = 0, oy = 0, size = 0;
+    JOINED_REQUIRE(sim.tilePlace(start, hx, hy, size));
+    JOINED_REQUIRE(sim.tilePlace(next, ox, oy, size));
+    ox -= hx;
+    oy -= hy;
+    float best = 1e9f, step = 1e9f;
+    for (const RailRoute& a : here->railway()->routes) {
+        for (const RailRoute& b : there->railway()->routes) {
+            for (const size_t i : {size_t{0}, a.x.size() - 1}) {
+                for (const size_t j : {size_t{0}, b.x.size() - 1}) {
+                    const float gap = std::hypot(a.x[i] - b.x[j] - static_cast<float>(ox), a.y[i] - b.y[j] - static_cast<float>(oy));
+                    if (gap < best) {
+                        best = gap;
+                        step = std::fabs(a.z[i] - b.z[j]);
+                    }
+                }
+            }
+        }
+    }
+    CHECK(best < 4.0f);
+    CHECK(step < 0.6f);
+}
+
+TEST_CASE("joined world: far away too the land is what the world map says") {
+    const auto defs = joinedGameDefs();
+    JOINED_REQUIRE(defs != nullptr);
+    SimSettings s = joinedSettings();
+    s.world.generator = World::kHomeGenerator;
+    Sim sim(s, defs);
+    JOINED_REQUIRE(sim.world() != nullptr);
+    const World& world = *sim.world();
+    int seas = 0, wetSeas = 0, lands = 0, wetLands = 0;
+    for (int t = 0; t < world.tileCount(); t += 7) {
+        int ox = 0, oy = 0, size = 0;
+        if (!sim.tilePlace(t, ox, oy, size)) {
+            continue;
+        }
+        const OuterLandPoint p = sim.outerLand()->at(ox + size * 0.5, oy + size * 0.5);
+        const bool wet = p.waterLevel == p.waterLevel && p.waterLevel > p.ground;
+        (world.tile(t).water ? seas : lands) += 1;
+        (world.tile(t).water ? wetSeas : wetLands) += wet ? 1 : 0;
+    }
+    CAPTURE(seas);
+    CAPTURE(wetSeas);
+    CAPTURE(lands);
+    CAPTURE(wetLands);
+    CHECK(seas > 20);
+    CHECK(lands > 20);
+    CHECK(wetSeas > seas * 9 / 10);
+    CHECK(wetLands < lands / 10);
+}
+
+TEST_CASE("joined world: the big city stands level in the land beside it") {
+    const auto defs = joinedGameDefs();
+    JOINED_REQUIRE(defs != nullptr);
+    SimSettings s = joinedSettings();
+    s.world.generator = World::kHomeGenerator;
+    Sim sim(s, defs);
+    JOINED_REQUIRE(sim.world() != nullptr);
+    const int city = cityTile(*sim.world(), *defs);
+    JOINED_REQUIRE(city >= 0);
+    int ox = 0, oy = 0, size = 0;
+    JOINED_REQUIRE(sim.tilePlace(city, ox, oy, size));
+    const float height = sim.tileRise(city);
+    for (float a = 1.0f; a < static_cast<float>(size); a += 25.0f) {
+        CHECK(sim.outerLand()->at(ox + a, oy - 1.0).ground == doctest::Approx(height).epsilon(0.02));
+        CHECK(sim.outerLand()->at(ox - 1.0, oy + a).ground == doctest::Approx(height).epsilon(0.02));
+    }
 }
