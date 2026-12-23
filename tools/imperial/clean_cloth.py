@@ -35,7 +35,7 @@ def picture(glb, ending):
 
 
 def islands(glb, n, part=None):
-    """Number of the UV island each pixel belongs to, 0 for none; only those of one part if it is named."""
+    """Number of the UV island each pixel belongs to, 0 for none; only those of the named parts if any are."""
     raw = open(glb, "rb").read()
     m = struct.unpack("<I", raw[12:16])[0]
     j, blob = json.loads(raw[20:20 + m]), raw[28 + m:]
@@ -45,7 +45,7 @@ def islands(glb, n, part=None):
         return np.frombuffer(blob, kind, q["count"] * width, j["bufferViews"][q["bufferView"]].get("byteOffset", 0) + q.get("byteOffset", 0)).reshape(-1, width)
     im, first = Image.new("I", (n, n)), 1
     draw = ImageDraw.Draw(im)
-    use = [j["meshes"][q["mesh"]] for q in j["nodes"] if "mesh" in q and part in (None, q["name"])]
+    use = [j["meshes"][q["mesh"]] for q in j["nodes"] if "mesh" in q and (not part or q["name"] in part)]
     for p in (p for q in use for p in q["primitives"]):
         uv = get(p["attributes"]["TEXCOORD_0"], "<f4", 2)
         tri = get(p["indices"], {5125: "<u4", 5123: "<u2"}[j["accessors"][p["indices"]]["componentType"]], 1).reshape(-1, 3).astype(np.int64)
@@ -72,16 +72,19 @@ def clean(base, orm, seed, isle, only):
     cloth = nd.binary_opening(cloth, iterations=1) & (np.bincount(isle.ravel(), grey.ravel()) / np.maximum(np.bincount(isle.ravel()), 1) < .12)[isle]
     if only:                                                                            # a sash among plates: islands that are mostly crimson and dull
         red = (a[..., 0] > 1.9 * a[..., 1]) & (o[..., 1] > .6) & (o[..., 2] < .2)
-        cloth &= ((np.bincount(isle.ravel(), red.ravel()) / np.maximum(np.bincount(isle.ravel()), 1) > .30) & (np.arange(isle.max() + 1) > 0))[isle]
+        whole = ((np.bincount(isle.ravel(), red.ravel()) / np.maximum(np.bincount(isle.ravel()), 1) > .30) & (np.arange(isle.max() + 1) > 0))[isle]
+        cloth = nd.binary_dilation(whole, iterations=3)                                  # all of it: the painter left blocks of soil and shade where its layers lie close
+        o[..., 2] = np.where(cloth, 0, o[..., 2])
     w = cloth.astype(np.float32)
     lum = a @ np.array((.3, .59, .11), np.float32)
     red = a[..., 0] - a[..., 1]                                                         # the fold's light and shade without the soil's own colour
     fine = np.clip(lum / np.maximum(even(lum, w, 5), 4), .7, 1.35)
     fold = np.clip(red / np.maximum(even(red, w, 60), 4), .8, 1.2)
     slow = nd.zoom(np.random.default_rng(seed).standard_normal((14, 14)), base.shape[0] / 14, order=3)[:base.shape[0], :base.shape[1]].astype(np.float32)
-    if only:                                                                            # small and coarse on its sheet: its blocks smoothed, no trim
-        o[..., 0] = np.where(cloth, np.maximum(even(o[..., 0], w, 9), .45), o[..., 0])
-        fine = fine ** .3
+    if only:                                                                            # small and coarse on its sheet: one even shade, or every small island shows as a block or tooth; the folds are real shapes
+        o[..., 0] = np.where(cloth, .8, o[..., 0])
+        fine = 1 + .05 * nd.gaussian_filter(np.random.default_rng(seed).standard_normal(w.shape), 2).astype(np.float32) * 7
+        fold = np.ones_like(fine)
     c = DYE * (fine ** .8 * fold ** .25 * (1 + .045 * np.clip(slow, -2, 2)))[..., None]
     c = c * (.62 + .38 * soft(o[..., 0], .1, .7))[..., None]                            # deep in the folds it stays dark
     # the scroll: narrow lines the painter left dark in the shade channel
@@ -115,7 +118,7 @@ def main():
             continue
         glb = [x for x in glob.glob(f + "/*.glb") if "_LOD" not in x][0]
         (bn, b), (on, o) = picture(glb, "_BaseColor"), picture(glb, "_ORM")
-        only = None if piece.endswith("_cloth") else "Belt"                               # on the armour itself only the sash is cloth
+        only = None if piece.endswith("_cloth") else ("Belt", "Harness")                               # on the armour itself only the sash is cloth
         b, o, share = clean(b, o, sum(map(ord, piece)), islands(glb, b.shape[0], only), only)
         for name, p in ((bn, b), (on, o)):
             buf = io.BytesIO()

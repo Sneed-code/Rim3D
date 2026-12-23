@@ -19,6 +19,7 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 | `make_micro.py <scans> <out>` | close-up sheets for small parts: cast, brushed, paint, weave, leather (Metal009, 027, 046A, 021, PaintedMetal011, Fabric061, Leather026) |
 | `close_up.py` | the same sheets on painted suits and weapons in preview pictures |
 | `clean_cloth.py <folder> <piece>` | clean crimson, gold thread and stitches on finished suits, without painting again |
+| `smooth_sash.py <pieces> <suits> <new suits> <model>` | soft shading on belt and shoulder sashes, in the pieces and the skinned suits; run after `clean_cloth.py` |
 | `make_detail.py` | the shared plate detail and wear sheets |
 | `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |
