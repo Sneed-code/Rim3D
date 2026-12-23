@@ -7,7 +7,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Robot_Picket/SM_Robot_Picket.SM_Robot_Picket",
       "sound": {
         "loop": "Robot_TrackLoop",
-        "shot": "Shot_LMG",
+        "shot": "AG_Shot_LMG",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -186,7 +186,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Magpie/SM_Drone_Magpie.SM_Drone_Magpie",
       "sound": {
         "loop": "Robot_RotorSmall",
-        "shot": "Shot_MachinePistol",
+        "shot": "AG_Shot_MachinePistol",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -285,7 +285,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Buzzard/SM_Drone_Buzzard.SM_Drone_Buzzard",
       "sound": {
         "loop": "Robot_RotorHeavy",
-        "shot": "Shot_Minigun",
+        "shot": "AG_Shot_Minigun",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",
@@ -407,7 +407,7 @@
       "mesh": "/Game/Rim3D/Generated/Buildings/Drone_Halcyon/SM_Drone_Halcyon.SM_Drone_Halcyon",
       "sound": {
         "loop": "Robot_LiftHum",
-        "shot": "Shot_ChargeLance",
+        "shot": "AG_Shot_ChargeLance",
         "alert": "Robot_Alert",
         "servo": "Robot_Servo",
         "hit": "Robot_Hit",

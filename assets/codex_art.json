@@ -543,16 +543,32 @@
    ]
   },
   "Gun_ChainShotgun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_ChargeRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_HeavySMG": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_MachinePistol": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_RecurveBow": {
    "kind": "gun",
@@ -564,16 +580,32 @@
    ]
   },
   "Gun_Revolver": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_SniperRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_ChargeLance": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_NeedleGun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Vent": {
    "kind": "building",
@@ -652,6 +684,7 @@
   },
   "Gun_Minigun": {
    "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
    "parts": [
     "Barrels",
     "Trigger"
@@ -659,11 +692,9 @@
   },
   "Gun_LMG": {
    "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
    "parts": [
-    "Trigger",
-    "Bipod",
-    "AmmoBox",
-    "FeedCover"
+    "Trigger"
    ]
   },
   "Mech_Scyther": {
@@ -1098,7 +1129,11 @@
    ]
   },
   "Gun_DoomsdayLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_Greatbow": {
    "kind": "gun",
@@ -1110,7 +1145,11 @@
    ]
   },
   "Gun_EMPLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_ShortBow": {
    "kind": "gun",
@@ -1791,7 +1830,11 @@
    ]
   },
   "Gun_HeavyChargeBlaster": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Apparel_PlateArmor": {
    "kind": "item",
@@ -2488,13 +2531,25 @@
    "kind": "creature"
   },
   "Gun_TechShotgun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_HellcatRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_ToxbombLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Melee_Ikwa": {
    "kind": "gun"
@@ -3453,7 +3508,11 @@
    "turn": "x+90"
   },
   "Gun_Incinerator": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Chitinid_Tunnelwyrm": {
    "kind": "creature"
@@ -10507,6 +10566,73 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "RC_Textures"
+  },
+  "Gun_AssaultRifle": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "Magazine"
+   ]
+  },
+  "Gun_Autopistol": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Magazine",
+    "Trigger"
+   ]
+  },
+  "Gun_BoltActionRifle": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Bolt",
+    "Trigger"
+   ]
+  },
+  "Gun_GrenadeLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
+  },
+  "Gun_IncendiaryLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
+  },
+  "Gun_PulseLaser": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
+  },
+  "Gun_PumpShotgun": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Pump",
+    "Trigger"
+   ]
+  },
+  "Gun_SmokeLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
+  },
+  "Gun_TripleRocketLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   }
  },
  "buildings": [

@@ -213,6 +213,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
+    "Shot_Rifle", "Shot_Pistol",
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
     "Drip_Loop", "Frame_Bolt", "GlassFrame_Collapse", "Glass_Blade", "Glass_BlastShatter", "Glass_BulletBreak", "Glass_BulletCrack",
     "Glass_Crack", "Glass_Repair", "Glass_SmashLarge", "Glazing_Fit", "Irrigator_Break", "Rain_OnGlass_Loop", "RoofVent_Close",
@@ -403,6 +405,12 @@ def check_sound_cues(defs_by_kind):
                 problems.append(f"{file}: SoundCues '{name}' with far needs farFrom (metres)")
             else:
                 used.add(far)
+        also = entry.get("alsoPlays")
+        if also is not None:  # a second cue started with this one (a shot's outdoor tail)
+            if also not in cues:
+                problems.append(f"{file}: SoundCues '{name}' alsoPlays names unknown SoundCues def '{also}'")
+            else:
+                used.add(also)
         tone = entry.get("tone")
         if not isinstance(tone, dict) or tone.get("wave") not in ("sine", "square", "saw", "noise") or not tone.get("hz") or not tone.get("seconds"):
             problems.append(f"{file}: SoundCues '{name}' needs tone {{wave, hz, seconds}}")

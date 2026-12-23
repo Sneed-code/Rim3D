@@ -38,7 +38,10 @@ Briefs: `tools/astra_backlog/briefs/`. Each job's `BRIEF.md` = `_shared.md` + `_
 Not remade: bows, pila, magnet gauntlets (not firearms; their own work), and the mech-only weapons (mini-shotgun,
 mini-flameblaster, thump cannon, needle launcher, charge blaster turret: part of the mech models) and turrets.
 Each landed job is wired in its own small PR (import, guns.json points from the sockets, cue files), PC test, merge,
-update; the old models stay until a gun's new one passes.
+update; the old models stay until a gun's new one passes. **2026-12-21 (branch e0y45k): all 26 guns and the three
+sound jobs wired at once** (`tools/astra_guns/`, art steps `astra-guns` and `astra-gun-sounds`; status note
+`docs/status/e0y45k.md`): rigid parts posed ready to fire, shots with distant layer and outdoor tail. The rigs and
+clips wait in `Rim3D_Codex\_backlog\Gun_*` for Job 2.
 
 ## Magazines and reload times (sneed to approve)
 

@@ -47,7 +47,7 @@
   "defName": "SS_GunPoint",
   "label": "point defence gun",
   "source": "Rim3D",
-  "visual": {"model": "SS_GunPoint", "sound": {"shot": "Shot_Minigun"}},
+  "visual": {"model": "SS_GunPoint", "sound": {"shot": "AG_Shot_Minigun"}},
   "like": "Gun_Minigun",
   "body": "Turret_Mini",
   "bodyTimes": 3,
