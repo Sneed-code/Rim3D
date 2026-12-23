@@ -520,7 +520,7 @@ TEST_CASE("Landing: a lander shot down takes its people with it, falls, and leav
 TEST_CASE("Landing: a lander's nose gun shoots at the colony's people, whichever way it faces, and only from a raid") {
     int facings = 0;
     bool seen[4] = {false, false, false, false};
-    for (uint64_t seed = 1; seed <= 12 && facings < 4; ++seed) {
+    for (uint64_t seed = 1; seed <= 40 && facings < 4; ++seed) {
         for (const bool raid : {true, false}) {
             Sim sim(SimSettings{seed, 128, 0, 0, true}, lndDefs());
             lndClear(sim, CellRect{0, 0, 128, 128, 0});
@@ -547,13 +547,27 @@ TEST_CASE("Landing: a lander's nose gun shoots at the colony's people, whichever
             if (!sim.map().inBounds(at)) {
                 break;
             }
-            lndColonist(sim, at);
+            const Entity target = lndColonist(sim, at);
+            const float gunX = sim.landing().centreX(s) + static_cast<float>(fx) * 5.75f;
+            const float gunY = sim.landing().centreY(s) + static_cast<float>(fy) * 5.75f;
             int shots = 0;
             for (int i = 0; i < 300; ++i) {
                 sim.step();
                 for (const Event& e : sim.events()) {
                     if (e.type == EventType::ShotFired) {
-                        ++shots;
+                        if (++shots == 1) {
+                            // The muzzle stands out towards the target, and the gun says so: port is (fy, -fx).
+                            const Position& p = sim.things().registry().get<Position>(target);
+                            const float dx = p.x - gunX;
+                            const float dy = p.y - gunY;
+                            const float mx = e.x - gunX;
+                            const float my = e.y - gunY;
+                            CHECK((dx * mx + dy * my) / (std::hypot(dx, dy) * std::hypot(mx, my)) > 0.98f);
+                            const float port = dx * static_cast<float>(fy) - dy * static_cast<float>(fx);
+                            const float ahead = dx * static_cast<float>(fx) + dy * static_cast<float>(fy);
+                            const double yaw = std::atan2(port, ahead) * 57.29578;
+                            CHECK(std::abs(sim.landing().find(id)->guns.at(0).yaw - yaw) < 4.0);
+                        }
                     }
                 }
             }
@@ -562,7 +576,6 @@ TEST_CASE("Landing: a lander's nose gun shoots at the colony's people, whichever
             CHECK((shots > 0) == raid);
             if (raid) {
                 LND_REQUIRE(now->guns.size() == 1);
-                CHECK(now->guns[0].yaw == doctest::Approx(18.0).epsilon(0.5));  // to port, as the target stands
                 seen[static_cast<int>(s.rot)] = true;
                 ++facings;
             }
