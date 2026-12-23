@@ -336,6 +336,8 @@ public:
     uint64_t climbs() const { return climbs_; }
     uint64_t drops() const { return drops_; }
     uint64_t hardLandings() const { return hardLandings_; }
+    // Comes down on (x, y, z) out of the air, moving (vx, vy) metres a second: a roll on, or a crouch (Glide.h).
+    void alight(Entity pawn, float x, float y, float z, int level, bool floor, float vx, float vy, LandingKind kind, int64_t now);
     // A fall that ends in a hard landing (the Sim hurts the body and knocks it flat): the pawn, how far it fell (m), and
     // the way it was going (a unit vector, or nought).
     // Who falls how hard (Falls.h). Unset: hardFromM for everybody, and water is no softer.

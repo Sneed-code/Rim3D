@@ -860,6 +860,22 @@ bool ParkourSystem::stepOffRock(Entity pawn, const Position& pos, float z, float
     return tumble_ && tumble_(pawn, ux * mps, uy * mps);
 }
 
+void ParkourSystem::alight(Entity pawn, float x, float y, float z, int level, bool floor, float vx, float vy, LandingKind kind, int64_t now) {
+    const float mps = std::sqrt(vx * vx + vy * vy);
+    Traverse t;
+    t.kind = TraverseKind::Drop;
+    t.landing = kind;
+    t.x0 = x - (mps > 1.0e-3f ? vx / mps : 0.0f);
+    t.y0 = y - (mps > 1.0e-3f ? vy / mps : 0.0f);
+    t.x1 = x;
+    t.y1 = y;
+    t.z0 = t.z1 = t.zNow = z;
+    t.level1 = level;
+    t.perchAtEnd = !floor;
+    t.speed = mps / kParkourStepsPerSecond;
+    startLand(pawn, t, now);
+}
+
 void ParkourSystem::startLand(Entity pawn, Traverse& t, int64_t now) {
     entt::registry& reg = things_.registry();
     const float dx = t.x1 - t.x0;

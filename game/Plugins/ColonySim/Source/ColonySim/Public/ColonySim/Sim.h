@@ -125,6 +125,7 @@ class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
 class FlightSystem;
+class GlideSystem;
 class NestSystem;
 class QuestSystem;
 class ShipSystem;
@@ -688,6 +689,8 @@ public:
     const NestSystem& nests() const { return *nests_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    GlideSystem& glide() { return *glide_; }
+    const GlideSystem& glide() const { return *glide_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -1030,6 +1033,8 @@ private:
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
+    void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
@@ -1191,6 +1196,7 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)

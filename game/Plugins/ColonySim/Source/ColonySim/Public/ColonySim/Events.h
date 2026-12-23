@@ -278,6 +278,10 @@ enum class EventType : uint8_t {
     // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
     // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
     PawnFlew,
+    // Under a glider or a parachute (docs/design/gliders.md): `thing` who, `target` and `def` the glider, `message` "jumps", "opens",
+    // "folds", "bump", "torn", "gives way", "lets go", "nothing to open", "falls", "slips", "water" or "landed"; `amount` metres up
+    // (metres a second for "bump", "water" and "landed", holes for "torn"); (x, y, z) where its feet are.
+    PawnGlided,
     // Nests (docs/design/harpies.md "Nests"): `thing` who, `cell` the nest, `count` its id, `message` "roused" (its flock came
     // out at somebody), "captive" (`thing` was brought to it) or "freed".
     NestNews,

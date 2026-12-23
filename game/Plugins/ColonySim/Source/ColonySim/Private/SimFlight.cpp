@@ -138,6 +138,10 @@ void Sim::throwRiderDown(Entity pawn, float x, float y, float fromX, float fromY
 void Sim::applyFlightCommand(const Command& command, uint64_t id) {
     std::string error;
     entt::registry& reg = things_->registry();
+    if (const auto* glider = std::get_if<GliderCommand>(&command)) {
+        applyGliderCommand(*glider, id);
+        return;
+    }
     if (const auto* jet = std::get_if<JetJumpCommand>(&command)) {
         if (!things_->exists(jet->pawn) || !reg.all_of<PlayerControl>(jet->pawn)) {
             commandFailed(id, "that pawn isn't under direct control");

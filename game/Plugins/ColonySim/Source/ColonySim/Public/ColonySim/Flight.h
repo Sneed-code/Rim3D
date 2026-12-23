@@ -276,7 +276,7 @@ private:
     uint64_t drops_ = 0;
 };
 
-// Whether a pawn is up in the air on its own wings; for the systems that only mind those on the ground.
+// Whether a pawn is up in the air on its own wings or under a glider; for the systems that only mind those on the ground.
 COLONY_API bool aloftNow(const entt::registry& reg, Entity pawn);
 
 }  // namespace colony

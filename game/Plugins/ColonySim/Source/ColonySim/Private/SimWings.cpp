@@ -1,10 +1,17 @@
 // Creatures on their own wings, the Sim's side (docs/design/flight.md): what the flight rule asks of the map, and the snapshot.
+#include "ColonySim/Combat.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Falls.h"
+#include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/PawnCarry.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Raids.h"
@@ -13,6 +20,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/Weather.h"
 
 #include <algorithm>
 #include <cmath>
@@ -30,7 +38,15 @@ constexpr int kWingsCrownCells = 2;  // and its crown reaches this many cells ou
 void Sim::setUpFlight() {
     flight_ = std::make_unique<FlightSystem>(*things_, map_, *combat_, *melee_, *health_, *thrown_, *defs_, time_);
     flight_->setEventLog(&events_);
-    flight_->setSurface([this](float x, float y, float under) {
+    glide_ = std::make_unique<GlideSystem>(*things_, map_, *combat_, *health_, *parkour_, *weather_, *defs_, time_, settings_.seed);
+    glide_->setEventLog(&events_);
+    glide_->setFalls(falls_.get());
+    glide_->setTumble([this](Entity pawn, float vx, float vy, float vz, float up) {
+        return thrown_->fling(pawn, vx, vy, vz, up, ThrowCause::Flight, kNoEntity);
+    });
+    glide_->setBurning([this](Entity pawn) { return fire_->pawnBurning(pawn); });
+    // What both the flyers and the gliders ask of the map.
+    const auto surface = [this](float x, float y, float under) {
         float limit = 1.0e6f;
         if (map_.hasSkyLevel()) {
             // The top of a floating rock, seen from over it (sky-rocks.md); from under it, what is on the ground.
@@ -45,9 +61,11 @@ void Sim::setUpFlight() {
         float z = 0.0f;
         bool floor = true;
         return parkour_->surfaceBelow(x, y, limit, level, z, floor) ? z : map_.heightAt(x, y) + Map::kLevelHeightM;
-    });
+    };
+    flight_->setSurface(surface);
+    glide_->setSurface(surface);
     if (map_.hasSkyLevel()) {
-        flight_->setRocks([this](float x, float y, float z, float& outX, float& outY) {
+        const auto rocks = [this](float x, float y, float z, float& outX, float& outY) {
             const SkyRocks& sky = map_.skyRocks();
             if (!sky.solidAt(x, y, z)) {
                 return false;
@@ -69,7 +87,9 @@ void Sim::setUpFlight() {
             outX = n > 1.0e-5f ? outX / n : 1.0f;
             outY = n > 1.0e-5f ? outY / n : 0.0f;
             return true;
-        });
+        };
+        flight_->setRocks(rocks);
+        glide_->setRocks(rocks);
         flight_->setRoofs([this](float x, float y, float z, float upTo, float& outX, float& outY) {
             const float top = map_.skyRocks().topAt(x, y, upTo);
             if (!(top > z)) {
@@ -88,7 +108,7 @@ void Sim::setUpFlight() {
             return nearest < 1.0e9f;
         });
     }
-    flight_->setTrees([this](float x, float y) {
+    const auto trees = [this](float x, float y) {
         const float ground = map_.heightAt(x, y);
         float top = ground;
         const int cx = static_cast<int>(std::floor(x));
@@ -106,7 +126,9 @@ void Sim::setUpFlight() {
             }
         }
         return top;
-    });
+    };
+    flight_->setTrees(trees);
+    glide_->setTrees(trees);
     fighters_->setFlight(flight_.get(), &rng_);
     jobs_->setFlight(flight_.get());
     raids_->setLifter([this](Entity raider, Entity captive) {
@@ -151,6 +173,71 @@ void Sim::showFlight(Entity entity, ThingView& view) const {
     fly.blow = static_cast<uint8_t>(wing->blow);
     const int64_t since = time_.steps - wing->blowAt;
     fly.sinceBlow = wing->blowAt >= 0 && since < 60 ? static_cast<int>(since) : -1;
+}
+
+void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {
+    entt::registry& reg = things_->registry();
+    std::string error;
+    if (command.action == GliderAction::Tune) {
+        if (command.key.empty()) {
+            glide_->resetTunes();
+        } else if (!glide_->tune(command.key, command.value)) {
+            commandFailed(id, "there is no such glider setting");
+        }
+        return;
+    }
+    if (!things_->exists(command.pawn) || !reg.all_of<Position, Mover>(command.pawn)) {
+        commandFailed(id, "there is no such pawn");
+        return;
+    }
+    if (command.action == GliderAction::Jump) {
+        const Position at = reg.get<Position>(command.pawn);
+        if (!std::isfinite(command.x + command.y + command.value) || command.value < 0.0f ||
+            !glide_->jump(command.pawn, at.x + command.x, at.y + command.y, map_.heightAt(at.x, at.y, at.level) + command.value, 0.0f, 0.0f, 0.0f, 0, 0.0f)) {
+            commandFailed(id, "it can't jump");
+        }
+        return;
+    }
+    if (!reg.all_of<PlayerControl>(command.pawn)) {
+        commandFailed(id, "that pawn isn't under direct control");
+        return;
+    }
+    if (command.action == GliderAction::Steer) {
+        glide_->steer(command.pawn, command.x, command.y, command.value);  // sent all the time: nothing to say when it has just come down
+        return;
+    }
+    if (command.action == GliderAction::Open && pawnCarrier_->carrying(command.pawn) != kNoEntity) {
+        commandFailed(id, "your hands are full");
+        return;
+    }
+    if (!(command.action == GliderAction::Open ? glide_->open(command.pawn, error) : glide_->fold(command.pawn, error))) {
+        commandFailed(id, error);
+    }
+}
+
+void Sim::showGlide(Entity entity, ThingView& view) const {
+    const Gliding* g = glide_->of(entity);
+    if (g == nullptr) {
+        return;
+    }
+    ThingView::Gliding& out = view.gliding;
+    out.on = true;
+    out.phase = static_cast<uint8_t>(g->phase);
+    out.step = g->step;
+    out.lift = g->lift;
+    out.vx = g->vx;
+    out.vy = g->vy;
+    out.vz = g->vz;
+    out.air = g->air;
+    out.yaw = g->yaw;
+    out.bank = g->bank;
+    out.lean = g->lean;
+    out.open = g->phase == GlidePhase::Falling ? 0.0f : std::max(0.02f, g->open);
+    out.torn = glide_->tornOf(g->item);
+    if (const GliderSpec* s = glide_->specOf(entity)) {
+        out.def = s->def;
+        out.canopy = s->canopy;
+    }
 }
 
 void Sim::showNests(Snapshot& out) const {

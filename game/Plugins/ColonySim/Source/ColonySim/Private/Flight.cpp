@@ -1,4 +1,5 @@
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
@@ -120,6 +121,9 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
     if (!reg.valid(pawn)) {
         return false;
     }
+    if (reg.all_of<Gliding>(pawn)) {
+        return true;  // under a glider or a parachute (gliders.md)
+    }
     const Flight* f = reg.try_get<Flight>(pawn);
     return f != nullptr && f->phase != FlightPhase::Ground;
 }
@@ -207,7 +211,10 @@ const Flight* FlightSystem::of(Entity pawn) const {
     return reg.valid(pawn) ? reg.try_get<Flight>(pawn) : nullptr;
 }
 
-bool FlightSystem::aloft(Entity pawn) const { return aloftNow(things_.registry(), pawn); }
+bool FlightSystem::aloft(Entity pawn) const {
+    const Flight* f = of(pawn);
+    return f != nullptr && f->phase != FlightPhase::Ground;
+}
 
 bool FlightSystem::carries(Entity pawn, Entity prey) const {
     const Flight* f = of(pawn);

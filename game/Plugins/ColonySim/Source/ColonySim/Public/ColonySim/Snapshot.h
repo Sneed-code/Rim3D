@@ -509,6 +509,25 @@ struct ThingView {
         Entity prey = kNoEntity;
     };
     Flying flying;
+    // Under a glider or a parachute, or falling before it opens (docs/design/gliders.md); z is where its feet are.
+    struct Gliding {
+        bool on = false;
+        bool canopy = false;
+        uint8_t phase = 0;    // GlidePhase
+        int step = 0;
+        DefId def;            // the glider's Things def
+        float lift = 0.0f;    // metres over the ground under it
+        float vx = 0.0f;      // over the ground, metres a second
+        float vy = 0.0f;
+        float vz = 0.0f;
+        float air = 0.0f;     // through the air
+        float yaw = 0.0f;     // where its nose points
+        float bank = 0.0f;    // radians, right side down
+        float lean = 0.0f;    // 1 forward to -1 back
+        float open = 0.0f;    // the cloth, 0 folded to 1 full
+        float torn = 0.0f;    // 0 whole to 1 in shreds
+    };
+    Gliding gliding;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius

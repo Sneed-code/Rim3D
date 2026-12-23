@@ -45,6 +45,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
@@ -2356,7 +2357,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     }
     // Jump packs and flying machines (docs/design/aircraft.md); a rider's walking moves are the machine's.
-    if (std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
+    if (std::holds_alternative<GliderCommand>(command) || std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
         std::holds_alternative<PilotCommand>(command)) {
         if (const auto* early = std::get_if<PilotCommand>(&command); early != nullptr && riding_->boarding(early->pawn)) {
             return;  // not in the saddle yet
@@ -3338,6 +3339,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "that pawn isn't under direct control");
         } else if (health_->incapacitated(move->pawn)) {
             commandFailed(id, "that colonist is downed or dead");
+        } else if (reg.all_of<Gliding>(move->pawn)) {
+            // Under a glider: GliderCommand steers it; the same, no failure.
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -4388,6 +4391,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
+    { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
@@ -5112,6 +5116,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.hang.fy = hang->fy;
                 view.hang.shimmy = hang->shimmy * static_cast<float>(kStepsPerRealSecondAt1x);
                 view.z = hang->edgeZ - parkour_->rules().hangM;
+            } else if (const Gliding* glide = reg.try_get<Gliding>(entity)) {
+                view.z = glide->z;
             } else if (aloftNow(reg, entity)) {
                 view.z = reg.get<Flight>(entity).z;
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
@@ -5783,6 +5789,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.thrownLift = held->z;
         }
         showFlight(entity, view);
+        showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = grab->step;
             view.grabPrey = grab->prey;
@@ -6901,7 +6908,9 @@ uint64_t Sim::stateHash() const {
         riding_->hashThing(e, h);
         thrown_->hashThing(e, h);
         flight_->hashThing(e, h);
+        glide_->hashThing(e, h);
     }
+    glide_->hashState(h);  // nothing unless the developer settings changed a number
     riding_->hashState(h);
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay

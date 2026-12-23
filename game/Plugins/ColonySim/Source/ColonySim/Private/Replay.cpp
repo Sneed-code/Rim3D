@@ -296,6 +296,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         }
         return j;
     }
+    if (const auto* glider = std::get_if<GliderCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(glider->action);
+        j["pawn"] = entt::to_integral(glider->pawn);
+        j["x"] = glider->x;
+        j["y"] = glider->y;
+        j["value"] = glider->value;
+        j["key"] = glider->key;
+        return j;
+    }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(jet->pawn);
         j["x"] = jet->x;
@@ -950,7 +959,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SetRoofAreaCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
-                                          std::is_same_v<Type, JetJumpCommand> ||
+                                          std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
                                           std::is_same_v<Type, RideCommand> ||
@@ -2311,6 +2320,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             out.command = c;
+            return true;
+        }
+        if (type == "Glider") {
+            GliderCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) || !r.number(j, "value", c.value, where) || !r.text(j, "key", c.key, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GliderAction::Tune)) {
+                return r.fail(where + " has a bad glider action");
+            }
+            c.action = static_cast<GliderAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
             return true;
         }
         if (type == "JetJump") {

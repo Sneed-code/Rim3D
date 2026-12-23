@@ -53,6 +53,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
@@ -552,6 +553,7 @@ struct SaveEntity {
     std::optional<Held> held;               // section "thrown"
     std::optional<Grab> grab;               // section "thrown"
     std::optional<Flight> flight;           // section "flight" (flight.md)
+    std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
     std::optional<RunDown> runDown;         // section "thrown"
     std::optional<Checked> checked;         // section "thrown"
     std::optional<Perch> perch;             // section "parkour"
@@ -745,6 +747,7 @@ struct SaveData {
     std::vector<PodFlight> podFlights;
     int podNextGroup = 1;
     int podNextFlight = 1;
+    std::vector<GlideTune> glideTunes;  // section "gliders"
     float moodWealth = 0.0f;           // section "expectations": the wealth the mood system measured, and when
     int64_t moodWealthAt = -1;
     TravelState travel;                // section "travel" (P5)
@@ -1275,7 +1278,15 @@ void saveAreaCommand(Ar& ar, Type& c) {
 // The jump pack and flying machine commands (docs/design/aircraft.md), one branch of the tail below.
 template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, JetJumpCommand>) {
+    if constexpr (std::is_same_v<Type, GliderCommand>) {
+        ar.value("action", c.action);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(GliderAction::Tune), "the save file has a bad glider command");
+        ar.value("pawn", c.pawn);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("value", c.value);
+        ar.text("key", c.key);
+    } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("x", c.x);
         ar.value("y", c.y);
@@ -1325,7 +1336,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand> ||
-                  std::is_same_v<Type, RideCommand>) {
+                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand>) {
         saveFlightCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
@@ -5789,6 +5800,43 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad flyer");
         });
     });
+    ar.section("gliders", 1, [&] {  // under gliders and parachutes (docs/design/gliders.md)
+        ar.list("tunes", d.glideTunes, [&](GlideTune& t) {
+            ar.text("key", t.key);
+            ar.value("value", t.value);
+        });
+        saveParts(ar, "gliding", e, &SaveEntity::gliding, [&](Gliding& g) {
+            ar.value("phase", g.phase);
+            ar.value("step", g.step);
+            ar.value("item", g.item);
+            ar.value("z", g.z);
+            ar.value("lift", g.lift);
+            ar.value("vx", g.vx);
+            ar.value("vy", g.vy);
+            ar.value("vz", g.vz);
+            ar.value("air", g.air);
+            ar.value("sink", g.sink);
+            ar.value("yaw", g.yaw);
+            ar.value("bank", g.bank);
+            ar.value("lean", g.lean);
+            ar.value("open", g.open);
+            ar.value("wantX", g.wantX);
+            ar.value("wantY", g.wantY);
+            ar.value("wantLean", g.wantLean);
+            ar.value("byHand", g.byHand);
+            ar.value("hasGoal", g.hasGoal);
+            ar.value("goalX", g.goalX);
+            ar.value("goalY", g.goalY);
+            ar.value("goalZ", g.goalZ);
+            ar.value("openBelow", g.openBelow);
+            ar.value("openAfter", g.openAfter);
+            ar.value("way", g.way);
+            ar.require(static_cast<int>(g.phase) < kGlidePhases && (g.way == 1 || g.way == -1) &&
+                           std::isfinite(g.z + g.lift + g.vx + g.vy + g.vz + g.air + g.sink + g.yaw + g.bank + g.lean + g.open) &&
+                           std::isfinite(g.wantX + g.wantY + g.wantLean + g.goalX + g.goalY + g.goalZ + g.openBelow),
+                       "the save file has a bad glider");
+        });
+    });
     ar.section("nests", 1, [&] {  // nests of a people that lives on the map (docs/design/harpies.md)
         ar.list("nests", d.nests, [&](Nest& n) {
             ar.value("id", n.id);
@@ -6857,6 +6905,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Flight* flight = reg.try_get<Flight>(e)) {
         out.flight = *flight;
     }
+    if (const Gliding* gliding = reg.try_get<Gliding>(e)) {
+        out.gliding = *gliding;
+    }
     if (const RunDown* runDown = reg.try_get<RunDown>(e)) {
         out.runDown = *runDown;
     }
@@ -7683,6 +7734,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.flight) {
         reg.emplace<Flight>(entity, *e.flight);
     }
+    if (e.gliding) {
+        reg.emplace<Gliding>(entity, *e.gliding);
+    }
     if (e.runDown) {
         reg.emplace<RunDown>(entity, *e.runDown);
     }
@@ -8112,6 +8166,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.podFlights = sim.pods_->flights();
     d.podNextGroup = sim.pods_->nextGroupId();
     d.podNextFlight = sim.pods_->nextFlightId();
+    d.glideTunes = sim.glide_->tunes();
     d.moodWealth = sim.mood_->wealth();
     d.moodWealthAt = sim.mood_->wealthAt();
     d.travel = sim.travel_->state();
@@ -8681,6 +8736,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.caravans_->restore(std::move(d.caravans), d.caravanNextId, error)) {
         return false;
+    }
+    sim.glide_->resetTunes();
+    for (const GlideTune& t : d.glideTunes) {
+        sim.glide_->tune(t.key, t.value);
     }
     if (!sim.pods_->restore(std::move(d.podGroups), std::move(d.podFlights), d.podNextGroup, d.podNextFlight, error)) {
         return false;

@@ -14,6 +14,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
@@ -177,6 +178,9 @@ float rideLift(const entt::registry& reg, Entity pawn) {
     }
     if (const Flight* flight = reg.try_get<Flight>(pawn); flight != nullptr && flight->phase != FlightPhase::Ground) {
         return flight->lift;  // on the wing (flight.md)
+    }
+    if (const Gliding* glide = reg.try_get<Gliding>(pawn)) {
+        return glide->lift;  // under a glider (gliders.md)
     }
     const Rider* r = reg.try_get<Rider>(pawn);
     return r != nullptr ? r->lift : 0.0f;
