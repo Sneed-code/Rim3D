@@ -19,6 +19,7 @@ constexpr float kPiecePi = 3.14159265f;
 constexpr float kPieceHem = 0.024f;     // metres of doubled edge
 constexpr int kPieceCols = 23;          // steps between the points that are simulated (ClothMotion.h, FilmShape)
 constexpr int kPieceRows = 31;
+constexpr float kPieceBar = 0.04f;      // how far an awning is lifted where it goes over its bar
 constexpr float kPieceProud = 0.0022f;  // how far the doubled edge stands off the cloth
 
 float pieceUnit(uint32_t seed, uint32_t n) {
@@ -542,6 +543,32 @@ void pieceCut(ModelPart& part, std::vector<int>& loose, const std::vector<int>& 
     }
 }
 
+// An awning modelled as a roof and a strip, each nailed to its own side of the bar, is one cloth once it moves: the roof is drawn out
+// over the bar to where the strip begins, or the gap would open.
+void pieceJoin(ModelPart& part, const std::vector<int>& loose, int count, const PieceFrame& frame) {
+    std::vector<float> least(static_cast<size_t>(count), 1e9f), most(static_cast<size_t>(count), -1e9f), edge(static_cast<size_t>(count), 0.0f);
+    const auto outward = [&frame](const ModelPoint& p) { return -dot(p.at - frame.top, frame.back()); };
+    for (size_t n = 0; n < loose.size(); ++n) {
+        const size_t k = static_cast<size_t>(loose[n]);
+        const float out = outward(part.points[n]);
+        least[k] = std::min(least[k], out);
+        if (out > most[k]) {
+            most[k] = out;
+            edge[k] = part.points[n].at.z;
+        }
+    }
+    const float reach = frame.reach(), low = frame.top.z - frame.drop;
+    for (size_t n = 0; n < loose.size(); ++n) {
+        const size_t k = static_cast<size_t>(loose[n]);
+        if (most[k] - least[k] < 0.5f * reach || most[k] < 0.85f * reach || std::fabs(edge[k] - low) > 0.15f) {
+            continue;  // not the roof, or one that already hangs over the front
+        }
+        const float t = std::clamp((outward(part.points[n]) / most[k] - 0.6f) / 0.4f, 0.0f, 1.0f);
+        const float move = t * t;
+        part.points[n].at = part.points[n].at - frame.back() * (move * (reach - most[k])) + Vec{0.0f, 0.0f, move * (low - edge[k])};
+    }
+}
+
 std::vector<std::string> pieceNames(const nlohmann::json& at, const char* name) {
     std::vector<std::string> out;
     const auto it = at.find(name);
@@ -619,6 +646,13 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
         }
         int count = 0;
         std::vector<int> loose = pieceParts(part, count);
+        if (!rule.fresh && !rule.split && hang.lie == Lie::Out && hang.valance > 0.0f && count > 1) {
+            std::vector<Vec> all;
+            for (const ModelPoint& p : part.points) {
+                all.push_back(p.at);
+            }
+            pieceJoin(part, loose, count, pieceFit(rule, hang, index, all));
+        }
         if (!rule.split) {
             std::fill(loose.begin(), loose.end(), 0);
             count = 1;
@@ -722,6 +756,12 @@ std::vector<PieceFound> dressModel(const PieceRule& rule, const Rules& rules, st
                     if (loose[n] == k) {
                         float u = 0.0f, v = 0.0f, ahead = 0.0f;
                         frame.find(part.points[n].at, u, v, ahead);
+                        if (hang.lie == Lie::Out && hang.valance > 0.0f) {
+                            // An awning lies over its bar, not round the middle of it: whichever way the cloth beside it dips, the bar stays under.
+                            const float near = std::max(0.0f, 1.0f - std::fabs(v - 1.0f + hang.valance) * frame.height / 0.24f);
+                            const float lift = near * near * (3.0f - 2.0f * near);
+                            part.points[n].at = part.points[n].at + Vec{0.0f, 0.0f, kPieceBar * lift} - frame.back() * (0.6f * kPieceBar * lift);
+                        }
                         pieceMark(part.points[n], frame, u, v, ahead, true);
                     }
                 }

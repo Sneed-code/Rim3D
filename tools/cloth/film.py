@@ -194,7 +194,7 @@ def surface(name, row):
     place = m.node("ShaderNodeNewGeometry").outputs["Position"]
     base = m.mix(1.0, col, tint, "MULTIPLY")
     grime = row.get("grime", 0.3)
-    dirt = m.step(m.noise(place, 1.3, 8.0, 0.68), 0.5, 0.72, 0.0, grime)
+    dirt = m.step(m.noise(place, 1.3, 4.0, 0.68), 0.5, 0.72, 0.0, grime)
     base = m.mix(dirt, base, (0.13, 0.09, 0.055))
     base = m.mix(1.0, base, shade, "MULTIPLY")
     m.link(base, m.b.inputs["Base Color"])
@@ -381,10 +381,14 @@ def main():
         scene.collection.objects.link(o)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = look.get("samples", 24)
+    scene.cycles.use_adaptive_sampling = True  # quiet spots (sky, a wall in the sun) stop early
+    scene.cycles.adaptive_threshold = look.get("noise", 0.05)
+    scene.cycles.adaptive_min_samples = 4
     scene.cycles.use_denoising = True
-    scene.cycles.max_bounces = 4
+    scene.cycles.max_bounces = look.get("bounces", 2)
     scene.cycles.diffuse_bounces = 2
-    scene.cycles.glossy_bounces = 2
+    scene.cycles.glossy_bounces = 1
+    scene.cycles.caustics_reflective = scene.cycles.caustics_refractive = False
     scene.render.use_persistent_data = True
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Medium High Contrast"

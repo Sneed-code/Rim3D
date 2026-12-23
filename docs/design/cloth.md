@@ -37,7 +37,7 @@ thousands. One plain C++ solver (`ColonySim/Cloth.h`) makes the resting folds, t
 `-run=ClothArt` (art step `cloth-art`) writes into spare picture coordinates 1 to 3 where on the cloth a point lies, its hang, turn and size (`ClothPiece.h`). `"fresh": true` replaces a
 flat sheet with a fine one with a hem and eyelets; without it the model keeps its own folds and only moves. What is sewn on (`along`: emblems, ropes; `trim`: a border in a slot that also has poles) is laid flat on
 the new sheet and cut along the lines of the 24 x 32 simulated points, so it bends exactly with the cloth and never cuts through it. A banner hung on a pole uses `BannerPole`,
-which has the pole in it. All detail levels share sizes, so nothing jumps between them. The cloth gets
+which has the pole in it; an awning is one cloth that lies over its bar, even where the model has a roof and a strip. All detail levels share sizes, so nothing jumps between them. The cloth gets
 its **own copy** of its material (`..._Cloth`); shared masters stay as they are. A new model needs one line in `assets/cloth_pieces.json`; a model that is not on the PC is passed over.
 
 The surface node adds what a picture cannot: small creases every 0.85 and 0.31 m, dye rubbed pale on sharp ones, soft tone, a stitched line 2 cm from the hem. **No dirt**: that comes

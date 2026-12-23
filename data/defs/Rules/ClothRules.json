@@ -20,7 +20,7 @@
       { "name": "BannerTied", "fabric": "linen", "width": 1.4, "height": 3.2, "lie": "Down", "gather": 0.94, "slack": 0.03, "wall": 0.12, "mirror": false, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },
       { "name": "BannerMast", "fabric": "linen", "width": 1.4, "height": 3.5, "lie": "Down", "gather": 0.94, "slack": 0.03, "holds": [ { "side": "Top", "every": 0.23 }, { "side": "Bottom", "every": 0.35 } ] },
       { "name": "Pennant", "fabric": "cotton", "width": 0.5, "height": 0.45, "lie": "Down", "holds": [ { "side": "Top" } ] },
-      { "name": "Awning", "fabric": "canvas", "width": 2.4, "height": 2.0, "lie": "Out", "drop": 0.55, "slack": 0.025, "valance": 0.14, "mirror": false, "holds": [ { "side": "Top" }, { "side": "Line", "at": 0.86 } ] },
+      { "name": "Awning", "fabric": "canvas", "width": 2.4, "height": 2.0, "lie": "Out", "drop": 0.55, "slack": 0.025, "valance": 0.1935, "mirror": false, "holds": [ { "side": "Top" }, { "side": "Line", "at": 0.8065 } ], "boxes": [ [ 0, -1.5, -0.59 ], [ 1.3, 0.02, 0.02 ] ] },
       { "name": "Tarp", "fabric": "tarp", "width": 3.0, "height": 2.6, "lie": "Out", "drop": 0.35, "slack": 0.045, "holds": [ { "side": "Top", "every": 1.5 }, { "side": "Bottom", "every": 3.0 } ],
         "rips": [ { "down": true, "at": 0.31, "from": 0.9, "to": 1.0 } ] },
       { "name": "Curtain", "fabric": "cotton", "width": 1.2, "height": 2.2, "lie": "Down", "gather": 0.62, "bulky": true, "holds": [ { "side": "Top" } ] },
