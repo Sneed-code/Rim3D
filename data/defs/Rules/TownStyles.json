@@ -1136,6 +1136,17 @@
         "window": "PR_WallBox_W",
         "corner": "PR_Corner_Box",
         "wall": "TW_WallContainer"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "PR_WallOch_A",
+         "PR_WallOch_A",
+         "PR_WallOch_B"
+        ],
+        "window": "PR_WallOch_W",
+        "corner": "PR_Corner_Och",
+        "wall": "TW_WallContainer"
        }
       ],
       "Seat": [

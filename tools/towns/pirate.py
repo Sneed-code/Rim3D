@@ -131,7 +131,7 @@ def PR_WallPlank_B():
     k.done()
 
 
-def container(name, shift, gap=None):
+def container(name, shift, gap=None, paint=BOX):
     """A freight container's side: deep pressed ribs between its two rails."""
     k = K(name, shift)
     n = 4
@@ -140,20 +140,25 @@ def container(name, shift, gap=None):
         prof = [(a, 0.055), (a + 0.075, 0.055), (a + 0.115, 0.018), (a + 0.21, 0.018), (a + 0.25, 0.055)]
         for (p, d), (q, e) in zip(prof, prof[1:]):
             for z0, z1 in (((0.16, 2.84),) if gap is None or q < gap[0] or p > gap[1] else ((0.16, gap[2]), (gap[3], 2.84))):
-                k.poly([(p, -d, z0), (q, -e, z0), (q, -e, z1), (p, -d, z1)], BOX)
+                k.poly([(p, -d, z0), (q, -e, z0), (q, -e, z1), (p, -d, z1)], paint)
     k.box((-0.5, -0.085, 0), (0.5, 0, 0.17), RUST, 0.008)
     k.box((-0.5, -0.08, 2.83), (0.5, 0, TOP), RUST, 0.008)
     return k
 
 
+# Two shipping lines' colours: Box the blue-green one, Och the ochre one.
 @kit
 def PR_WallBox_A():
     container("PR_WallBox_A", 0).done()
 
 
 @kit
-def PR_WallBox_B():
-    k = container("PR_WallBox_B", 1)
+def PR_WallOch_A():
+    container("PR_WallOch_A", 1, None, OCHRE).done()
+
+
+def patched(name, shift, paint):
+    k = container(name, shift, None, paint)
     # A rusted place cut out and welded over.
     k.box((-0.36, -0.08, 0.3), (0.3, -0.055, 1.25), RUST, 0.004)
     k.tube([(-0.36, -0.082, 0.3), (0.3, -0.082, 0.3), (0.3, -0.082, 1.25), (-0.36, -0.082, 1.25), (-0.36, -0.082, 0.3)], 0.012, GREY, 6)
@@ -164,11 +169,30 @@ def PR_WallBox_B():
 
 
 @kit
-def PR_WallBox_W():
-    k = container("PR_WallBox_W", 2, (-0.36, 0.36, 1.2, 1.95))
+def PR_WallBox_B():
+    patched("PR_WallBox_B", 1, BOX)
+
+
+@kit
+def PR_WallOch_B():
+    patched("PR_WallOch_B", 2, OCHRE)
+
+
+def opened(name, shift, paint):
+    k = container(name, shift, (-0.36, 0.36, 1.2, 1.95), paint)
     hole(k, -0.36, 0.36, 1.2, 1.95, 0.03, 7)
     awning(k, 2.32, 0.35, RUST)
     k.done()
+
+
+@kit
+def PR_WallBox_W():
+    opened("PR_WallBox_W", 2, BOX)
+
+
+@kit
+def PR_WallOch_W():
+    opened("PR_WallOch_W", 0, OCHRE)
 
 
 @kit
@@ -188,20 +212,29 @@ def PR_Corner():
     k.done()
 
 
-@kit
-def PR_Corner_Box():
-    k = K("PR_Corner_Box")
+def container_corner(name, paint):
+    k = K(name)
     k.box((-0.2, -0.2, 0), (0.0, 0.0, TOP), RUST, 0.015)
     for z in (0.0, 2.8):  # the lifting blocks
         k.box((-0.23, -0.23, z), (0.02, 0.02, z + 0.2), GREY, 0.02)
         k.disc((-0.1, -0.232, z + 0.1), (0, 1, 0), 0.045, 0.01, DARK, 12)
         k.disc((-0.232, -0.1, z + 0.1), (1, 0, 0), 0.045, 0.01, DARK, 12)
-    k.box((0.0, -0.18, 0), (0.5, -0.12, TOP), BOX, 0.004)
-    k.box((-0.18, 0.0, 0), (-0.12, 0.5, TOP), BOX, 0.004)
+    k.box((0.0, -0.18, 0), (0.5, -0.12, TOP), paint, 0.004)
+    k.box((-0.18, 0.0, 0), (-0.12, 0.5, TOP), paint, 0.004)
     for z0, z1 in ((0, 0.17), (2.83, TOP)):
         k.box((0.0, -0.21, z0), (0.5, -0.12, z1), RUST, 0.008)
         k.box((-0.21, 0.0, z0), (-0.12, 0.5, z1), RUST, 0.008)
     k.done()
+
+
+@kit
+def PR_Corner_Box():
+    container_corner("PR_Corner_Box", BOX)
+
+
+@kit
+def PR_Corner_Och():
+    container_corner("PR_Corner_Och", OCHRE)
 
 
 def lamp(k, at, reach=0.24):

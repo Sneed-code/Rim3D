@@ -82,6 +82,9 @@ first walks onto one, its map gets the town (`buildSettlement`, on the most open
 base; a map too small for it gets the old base. The Debug page's **Town** scene starts the rainforest colony with the
 trial town east of the landing (`-SimTown=modern_town_a`, `SimSettings::town`, faction `debugFaction`).
 
+The clans', raiders' and Concord's settlements are towns too, planned by their style instead of a layout def:
+[faction-towns.md](faction-towns.md).
+
 ## Saves
 
 `saveText` / `loadText` (format `rim3d-towns`, version 1) hold every town, resident, site, crop planting, order,
