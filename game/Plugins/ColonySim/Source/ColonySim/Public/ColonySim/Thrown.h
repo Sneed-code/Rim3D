@@ -14,6 +14,7 @@ namespace colony {
 
 class AircraftSystem;
 class CombatSystem;
+class FallRule;
 class FighterSystem;
 class HealthSystem;
 class Map;
@@ -146,6 +147,8 @@ public:
     bool grabbing(Entity beast) const;
     const GrabSpec* grabSpec(Entity beast) const;
 
+    // Heights that kill, and water that saves (Falls.h). Unset: neither.
+    void setFalls(const FallRule* falls) { falls_ = falls; }
     // The hurt of striking something at `speed` metres a second.
     float impactDamage(float speed) const;
 
@@ -194,6 +197,7 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     ThrowRules rules_;
+    const FallRule* falls_ = nullptr;
     std::unordered_map<uint32_t, GrabSpec> grabSpecs_;  // by DefId value
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;

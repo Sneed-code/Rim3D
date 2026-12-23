@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -392,6 +393,9 @@ TEST_CASE("High jump: falls hurt from ten metres further up a rank") {
     sim->submit(SpendTalentPointCommand{hero, "HighJump"});
     sim->step();
     CHECK(sim->parkour().hardFrom(hero) == doctest::Approx(usual + 10.0f));
+    const float deadly = sim->falls().rules().deadlyM;
+    CHECK_FALSE(sim->falls().deadly(hero, deadly + 9.0f));  // and kill from ten further up too
+    CHECK(sim->falls().deadly(hero, deadly + 11.0f));
     sim->submit(SpendTalentPointCommand{hero, "HighJump"});
     sim->step();
     CHECK(sim->parkour().hardFrom(hero) == doctest::Approx(usual + 20.0f));

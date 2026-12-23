@@ -8,6 +8,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -758,8 +759,13 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
             break;
         }
     }
-    const float x1 = x + ux * carry;
-    const float y1 = y + uy * carry;
+    dropTo(pawn, x, y, z, x + ux * carry, y + uy * carry, landZ, landLevel, floor, speed, now, letGo);
+    return true;
+}
+
+void ParkourSystem::dropTo(Entity pawn, float x, float y, float z, float x1, float y1, float landZ, int landLevel, bool floor, float speed,
+                           int64_t now, bool letGo) {
+    const float mps = std::min(speed * kParkourStepsPerSecond, rules_.dropMaxSpeed);
     const float height = z - landZ;
     Traverse t;
     t.kind = TraverseKind::Drop;
@@ -778,6 +784,8 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
     t.zNow = z;
     if (height < rules_.rollFromM) {
         t.landing = LandingKind::Light;
+    } else if (falls_ != nullptr && falls_->softAt(x1, y1, landLevel)) {
+        t.landing = LandingKind::Light;  // into the water, and it swims
     } else if (height >= hardFrom(pawn)) {
         t.landing = LandingKind::Hard;
     } else if (!letGo && mps >= rules_.rollMinSpeed) {
@@ -790,7 +798,6 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
         ++fallsOff_;
     }
     ++drops_;
-    return true;
 }
 
 void ParkourSystem::startLand(Entity pawn, Traverse& t, int64_t now) {
@@ -1228,6 +1235,10 @@ constexpr float kLeapSampleM = 0.2f;  // how closely the way is checked
 
 }  // namespace
 
+float ParkourSystem::hardFrom(Entity pawn) const {
+    return falls_ != nullptr ? falls_->rules().safeM + falls_->spare(pawn) : rules_.hardFromM;
+}
+
 bool ParkourSystem::leap(Entity pawn, float height, float dx, float dy, float speed, int64_t now, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Position>(pawn)) {
@@ -1367,7 +1378,9 @@ bool ParkourSystem::leap(Entity pawn, float height, float dx, float dy, float sp
     t.started = now;
     // Down to about where it took off it runs on; from higher it lands as from any fall.
     const float below = fromZ - t.z1;
-    t.landing = t.edgeFar - t.z1 >= hardFrom(pawn) ? LandingKind::Hard
+    const bool soft = falls_ != nullptr && falls_->softAt(t.x1, t.y1, t.level1);  // into deep water
+    t.landing = soft                                 ? LandingKind::Light
+                : t.edgeFar - t.z1 >= hardFrom(pawn) ? LandingKind::Hard
                 : below < rules_.rollFromM         ? LandingKind::Light
                 : moving                           ? LandingKind::Roll
                                                    : LandingKind::Crouch;

@@ -14,6 +14,7 @@
 namespace colony {
 
 class DefDatabase;
+class FallRule;
 class HealthSystem;
 class Map;
 class MeleeSystem;
@@ -308,10 +309,8 @@ public:
     // onto a top just ahead). It clears and lands on what the arc passes over, with the edge grabbed up to leapGrabM higher, keeps
     // its head under a ceiling and stops short of what it can't pass. Costs the jump's stamina. False with `error` as `jump`.
     bool leap(Entity pawn, float height, float dx, float dy, float speed, int64_t now, std::string& error);
-    // Metres a pawn may fall further before it hurts (the high jump talent). Not saved.
-    void setFallSpare(std::function<float(Entity)> spare) { fallSpare_ = std::move(spare); }
     // The height from which this pawn lands hard.
-    float hardFrom(Entity pawn) const { return rules_.hardFromM + (fallSpare_ ? fallSpare_(pawn) : 0.0f); }
+    float hardFrom(Entity pawn) const;
     // Slide (crouch while sprinting): any pawn moving at slideMinSpeed or more. False with `error` if it can't.
     bool slide(Entity pawn, std::string& error);
     // True while it hangs from an edge (a Hang, or getting into or out of one).
@@ -339,6 +338,8 @@ public:
     uint64_t hardLandings() const { return hardLandings_; }
     // A fall that ends in a hard landing (the Sim hurts the body and knocks it flat): the pawn, how far it fell (m), and
     // the way it was going (a unit vector, or nought).
+    // Who falls how hard (Falls.h). Unset: hardFromM for everybody, and water is no softer.
+    void setFalls(const FallRule* falls) { falls_ = falls; }
     void setHardLanding(std::function<void(Entity, float, float, float)> fn) { hardLanding_ = std::move(fn); }
     uint64_t rolls() const { return rolls_; }
     uint64_t leaps() const { return leaps_; }
@@ -359,6 +360,8 @@ private:
                     float edge, int64_t now, bool apply = true);
     bool startDrop(Entity pawn, float x, float y, float z, int level, float ux, float uy, float speed, int64_t now,
                    bool letGo);
+    void dropTo(Entity pawn, float x, float y, float z, float x1, float y1, float landZ, int landLevel, bool floor, float speed, int64_t now,
+                bool letGo);
     void startLand(Entity pawn, Traverse& t, int64_t now);
     void advance(Entity pawn, Traverse& t, int64_t now);
     void finish(Entity pawn, const Traverse& t);
@@ -379,6 +382,7 @@ private:
     MeleeSystem& melee_;
     HealthSystem& health_;
     ParkourRules rules_;
+    const FallRule* falls_ = nullptr;
     int64_t now_ = 0;
     std::vector<Entity> order_;
     uint64_t vaults_ = 0;
@@ -386,7 +390,6 @@ private:
     uint64_t drops_ = 0;
     uint64_t hardLandings_ = 0;
     uint64_t leaps_ = 0;
-    std::function<float(Entity)> fallSpare_;
     std::function<void(Entity, float, float, float)> hardLanding_;
     uint64_t rolls_ = 0;
     uint64_t fallsOff_ = 0;
