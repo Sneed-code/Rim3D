@@ -9,13 +9,16 @@ order, so the garment pipeline (tools/makehuman/mh_garments.py) turns its slider
 
 Metres, z up, the body faces -y, its left is +x.
 """
+import json
 import math
+import os
 
 import numpy as np
 
 SHEET = 2048
 MM = 0.62                      # millimetres of cloth to a pixel of the sheet
 SEED = 5
+BREECH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "breech_skin.json")
 
 # Every piece's own place on the sheet: name -> (width m, height m, what it is made of). Packed in rows by `places`.
 PIECES = {
@@ -253,8 +256,9 @@ def near(P, q, k=1):
     return np.argsort(d)[:k]
 
 
-def build(P, T, J, arms=None):
-    """P (n, 3) skin points, T triangles, J joints by the game's bone names, arms: points of the arms and hands to leave out."""
+def build(P, T, J, arms=None, uv=None):
+    """P (n, 3) skin points, T triangles, J joints by the game's bone names, arms: points of the arms and hands to leave out,
+    uv (n, 2): each point's place on the skin's picture, which is the same on every body."""
     P = np.asarray(P, float)
     T = np.asarray(T)
     if arms is not None:
@@ -265,7 +269,6 @@ def build(P, T, J, arms=None):
     C = Cloth()
     rng = np.random.default_rng(SEED)
     chest, neck, hip = J["spine_03"], J["neck_01"], J["thigh_l"]
-    tall = neck[2] - hip[2]
     front = trunk[(np.abs(trunk[:, 0]) < 0.16) & (trunk[:, 2] > chest[2]) & (trunk[:, 2] < neck[2] - 0.05)]
     w = np.exp((front[:, 1].min() - front[:, 1]) / 0.004)
     bust = float((front[:, 2] * w).sum() / w.sum())                      # the height of the fullest part
@@ -327,9 +330,8 @@ def build(P, T, J, arms=None):
         C.bone(a0, a0 + np.array([dx * 0.12, -0.001, -l]), 0.0052 if kind else 0.0042, 0.0, kind)
 
     # ---- the hips: a cord, a breech cloth close to the skin, flaps of hide and cloth hung over it
-    crotch = float(trunk[(np.abs(trunk[:, 0]) < 0.006) & (trunk[:, 2] > hip[2] - 0.16) & (trunk[:, 2] < hip[2] + 0.02)][:, 2].min())
-    belt = hip[2] + 0.170 * tall
-    breech(C, P, T, crotch, belt, hip)
+    crotch, belt = hip_heights(trunk, J)
+    breech(C, P, T, crotch, belt, hip, uv)
     low = Trunk(D, crotch - 0.24, belt + 0.03, 1.0).hang()
     ga = np.linspace(-math.pi, math.pi, 160)
     tilt = lambda g: belt + 0.012 * np.cos(g) - 0.004 * np.sin(g)
@@ -419,13 +421,57 @@ def fringe(C, E, N, name, u0, u1, count, length, seed, hang=0.0):
         C.slab(np.array(rows), uv, 0.0022, hang)
 
 
-def breech(C, P, T, crotch, belt, hip):
-    """Close to the skin under the flaps: the body's own surface between the legs, smoothed and drawn off it."""
+def breech_measured(P, T, crotch, belt):
+    """Which triangles the breech cloth covers, found by height on this one body."""
     zc = P[T][:, :, 2]
     lim = lambda q: crotch - 0.012 + 0.62 * np.clip(np.abs(q[:, 0]) - 0.035, 0, 1)
     keep = (zc.min(1) > crotch - 0.05) & (zc.max(1) < belt - 0.012) & (np.abs(P[T][:, :, 0]).max(1) < 0.26)
     mid = P[T].mean(1)
-    keep &= mid[:, 2] > lim(mid)
+    return keep & (mid[:, 2] > lim(mid))
+
+
+def breech_by_skin(T, uv):
+    """The same by place on the skin (BREECH, written by save_breech from the plain body): by height another body would take in
+    other triangles, and the garment's points would no longer match from body to body. None if this isn't that skin."""
+    if uv is None or not os.path.isfile(BREECH):
+        return None
+    with open(BREECH, encoding="utf-8") as f:
+        want = {tuple(q) for q in json.load(f)["uv"]}
+    has = np.array([tuple(q) in want for q in skin_places(uv)])
+    if has.sum() < len(want):
+        return None
+    return has[T].all(1)
+
+
+def skin_places(uv):
+    return np.round(np.asarray(uv, float) * 20000).astype(int).tolist()
+
+
+def save_breech(P, T, J, uv):
+    """Writes BREECH from this body (run on the plain one, only after the cloth's cut has changed)."""
+    P, T = np.asarray(P, float), np.asarray(T)
+    trunk = P[np.unique(T)]
+    crotch, belt = hip_heights(trunk, J)
+    ids = np.unique(T[breech_measured(P, T, crotch, belt)])
+    places = sorted(set(map(tuple, np.array(skin_places(uv))[ids].tolist())))
+    with open(BREECH, "w", encoding="utf-8") as f:
+        json.dump({"comment": "The points of the skin's picture (x 20000) under the scraps' breech cloth; written by tools/harpy/scraps.py save_breech.",
+                   "uv": places}, f, separators=(",", ":"))
+        f.write("\n")
+
+
+def hip_heights(trunk, J):
+    hip = J["thigh_l"]
+    crotch = float(trunk[(np.abs(trunk[:, 0]) < 0.006) & (trunk[:, 2] > hip[2] - 0.16) & (trunk[:, 2] < hip[2] + 0.02)][:, 2].min())
+    return crotch, hip[2] + 0.170 * (J["neck_01"][2] - hip[2])
+
+
+def breech(C, P, T, crotch, belt, hip, uv=None):
+    """Close to the skin under the flaps: the body's own surface between the legs, smoothed and drawn off it."""
+    keep = breech_by_skin(T, uv)
+    if keep is None:
+        print("scraps: the breech cloth is measured on this body alone")
+        keep = breech_measured(P, T, crotch, belt)
     F = T[keep]
     ids, F = np.unique(F, return_inverse=True)
     F = F.reshape(-1, 3)

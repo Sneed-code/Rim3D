@@ -3007,7 +3007,15 @@ def make_rule_garments(rig, body, garments, log=print):
         # In metres, whatever the scene is in: a body is between one and three high.
         unit = 100.0 if np.ptp(pts[:, 2]) > 10.0 else 1.0
         joints = {b.name: np.array(rig.matrix_world @ b.head_local) / unit for b in rig.data.bones}
-        made = rule.build(pts / unit, tris, joints, np.array(_arm_skin(body)))
+        skin = None  # where each point lies on the skin's picture: the same on every body
+        if mesh.uv_layers:
+            at = np.empty(len(mesh.loops) * 2, dtype=np.float32)
+            mesh.uv_layers.active.data.foreach_get("uv", at)
+            corner = np.empty(len(mesh.loops), dtype=np.int64)
+            mesh.loops.foreach_get("vertex_index", corner)
+            skin = np.zeros((len(mesh.vertices), 2))
+            skin[corner[::-1]] = at.reshape(-1, 2)[::-1]
+        made = rule.build(pts / unit, tris, joints, np.array(_arm_skin(body)), skin)
         data = bpy.data.meshes.new("G_" + g["name"])
         data.from_pydata((made["p"] * unit).tolist(), [], made["f"])
         data.update()
