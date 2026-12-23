@@ -51,7 +51,7 @@ sneed 2026-12-22 ("do it all", item 1): the smokes `jump` and `gunrange` had nev
 - **motion** (`Motion_SidestepRight`: "the pawn actor never played the clip"): the PC froze for 5.8 s in one frame, the sim
   caught up the 0.4 s it may, and that is the whole sidestep, so no picture was drawn during it. The smoke now plays a clip
   again (at most three times) when a frozen frame took all of it; one missed at a normal frame rate still fails.
-- The same freezes (5 to 6 s, now and then) are in the logs of PRs 652 and 644 of 12-20 and 12-21, so they are not from here.
+- The same freezes (5 to 6 s, now and then) are in the logs of PR 644 (12-20) and PR 652 (12-21), so they are not from here.
   Cause unknown.
 
 **For PR 638:** the parkour fails in its runs (foot 50 cm in the wall, a metre's snap on the top) come from its settle
