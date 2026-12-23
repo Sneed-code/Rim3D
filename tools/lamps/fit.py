@@ -125,7 +125,8 @@ def fit_flat(b, s, kit, lite, bare, of):
         rim = kit["small"] if kind in ("signal", "tail") and small < 0.05 else kit["disc"]
         a, c = a * 0.93, c * 0.93
         out = min(a, c) * 0.03
-        round_lens(b, s, kind, tone, at + w * out, axes, a * 0.88, c * 0.88, of)
+        whole = 1.05 if s.get("made") else 0.88  # held by the model's own ring, or by the kit's rim
+        round_lens(b, s, kind, tone, at + w * out, axes, a * whole, c * whole, of)
         k = np.array((min(a, c), a, c)) / 0.1
         if rim and not bare:
             b.put(rim, lite, at + w * out * 0.4, axes, lambda v: v * k, of)
@@ -215,8 +216,8 @@ def fit(path, out, name=None):
     mats = g.json.setdefault("materials", [])
     if any(m.get("name") == SLOT for m in mats):
         return 0
-    todo = [s for s in F.find(path, name=name) if s["action"] == "fit"]
-    if not todo:
+    todo = [s for s in F.find(path, name=name) if s["action"] in ("fit", "drop")]
+    if not any(s["action"] == "fit" for s in todo):
         return 0
     kit = F.RULES["kits"][style_of(name)]
     worlds, slot, done = dict(g.worlds()), len(mats), 0
@@ -240,9 +241,11 @@ def fit(path, out, name=None):
             used, t = np.unique(mine, return_inverse=True)
             if "JOINTS_0" in prim["attributes"]:
                 bones.append([g.read(prim["attributes"][a])[used[0]] for a in ("JOINTS_0", "WEIGHTS_0")])
+            if s["action"] == "drop":
+                continue
             many = lod == 1 or len(todo) > 5 or max(s["size"]) < 0.16
             if s["shape"] in ("disc", "rect", "strip", "drum"):
-                fit_flat(b, s, kit, many, lod > 1, of)
+                fit_flat(b, s, kit, many, lod > 1 or s.get("made", False), of)
             else:
                 v = g.read(prim["attributes"]["POSITION"])[used].astype(float) @ world[:3, :3].T + world[:3, 3]
                 n = g.read(prim["attributes"]["NORMAL"])[used].astype(float) @ turn if "NORMAL" in prim["attributes"] else v - np.array(s["at"])
@@ -259,6 +262,9 @@ def fit(path, out, name=None):
                 prim["indices"] = g.add(idx[keep].reshape(-1), 34963)
             else:
                 prim["empty"] = True
+        if not b.count:
+            g.json["meshes"][mesh]["primitives"] = [p for p in prims if not p.pop("empty", False)]
+            continue
         v = (np.concatenate(b.v) - world[:3, 3]) @ turn.T
         n = np.concatenate(b.n) @ world[:3, :3]
         n = n / np.maximum(np.linalg.norm(n, axis=1), 1e-9)[:, None]

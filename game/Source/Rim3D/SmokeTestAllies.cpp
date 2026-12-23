@@ -3,6 +3,7 @@
 #include "SmokeTest.h"
 
 #include "FightSubsystem.h"
+#include "OverseerSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
@@ -105,7 +106,17 @@ void USmokeTestSubsystem::BuildAlliesPhases()
 	});
 	Phases.Last().Ready = [=]() { return Fight()->GetAllyMarksDrawn() > State->MarksBefore; };
 
-	AddPhase(TEXT("allies_window"), [=]() { Trade()->SetFactionsOpen(true); }, 1.0f, 1.0f, [=, this]()
+	// The window belongs to the view from above: walking about shows none of the colony's windows.
+	AddPhase(TEXT("allies_window"), [=, this]()
+	{
+		UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		if (!Overseer || !Overseer->EnterOverseerMode())
+		{
+			Fail(TEXT("allies_window: the overseer camera did not start"));
+			return;
+		}
+		Trade()->SetFactionsOpen(true);
+	}, 1.0f, 1.0f, [=, this]()
 	{
 		if (Trade()->GetStats().FactionFrames <= 0)
 		{

@@ -155,6 +155,14 @@ namespace
 	{
 		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/T_CloudNoise"), SkyFolder));
 		UVolumeTexture* Noise = NewObject<UVolumeTexture>(Package, TEXT("T_CloudNoise"), RF_Public | RF_Standalone);
+		// Everything before the pixels: UpdateSourceFromFunction starts building the texture on another thread itself, and
+		// changing its colour space while that runs stops the editor (PR 727, 12-23).
+		Noise->SRGB = false;
+		// Uncompressed (3.5 MB): block compression shows as steps in a smooth cloud.
+		Noise->CompressionSettings = TC_VectorDisplacementmap;
+		Noise->MipGenSettings = TMGS_NoMipmaps;
+		Noise->NeverStream = true;
+		Noise->AddressMode = TA_Wrap;
 		constexpr int32 Side = CloudNoise::Size;
 		const bool bFilled = Noise->UpdateSourceFromFunction([](int32 X, int32 Y, int32 Z, void* Out)
 		{
@@ -171,13 +179,6 @@ namespace
 		{
 			return nullptr;
 		}
-		Noise->SRGB = false;
-		// Uncompressed (3.5 MB): block compression shows as steps in a smooth cloud.
-		Noise->CompressionSettings = TC_VectorDisplacementmap;
-		Noise->MipGenSettings = TMGS_NoMipmaps;
-		Noise->NeverStream = true;
-		Noise->AddressMode = TA_Wrap;
-		Noise->PostEditChange();
 		return SkySave(Noise) ? Noise : nullptr;
 	}
 

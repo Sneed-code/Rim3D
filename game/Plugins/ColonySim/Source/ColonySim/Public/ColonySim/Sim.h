@@ -66,6 +66,7 @@ struct GeneEffects;
 class Designations;
 class ExplosiveSystem;
 class FighterSystem;
+struct FighterMachine;
 class Areas;
 class DepartmentSystem;
 class StockKeeper;
@@ -113,6 +114,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
 class Burials;
@@ -178,7 +180,7 @@ struct WorldSettings {
 // Sizes a world can have (0 takes the def's) and a start tile that is a tile or -1. Saves and replays
 // refuse other settings.
 inline bool worldSettingsValid(const WorldSettings& w) {
-    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= 2 &&
+    return w.width >= 0 && w.width <= 1000 && w.height >= 0 && w.height <= 500 && w.startTile >= -1 && w.generator >= 0 && w.generator <= World::kHomeGenerator &&
            (w.startTile < 0 || w.width == 0 || w.height == 0 || w.startTile < w.width * w.height);
 }
 
@@ -565,6 +567,10 @@ public:
     UpperFloors& upperFloors() { return *upperFloors_; }
     const UpperFloors& upperFloors() const { return *upperFloors_; }
     // Allowed areas: named cell sets a pawn can be limited to (docs/design/areas.md).
+    // The square round the map's middle that people on foot take work in (docs/design/areas.md): its reach each way in
+    // metres, 0 for the whole map. False (with why) for one out of bounds.
+    bool setWorkSquare(int half, std::string& why);
+    int workSquareLeast() const;
     Areas& areas() { return *areas_; }
     const Areas& areas() const { return *areas_; }
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
@@ -662,6 +668,9 @@ public:
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
+    // The big city's pit (docs/design/arena.md); without one its state stays empty.
+    ArenaSystem& arena() { return *arena_; }
+    const ArenaSystem& arena() const { return *arena_; }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
@@ -964,6 +973,7 @@ private:
     bool starshipCommand(const StarshipCommand& command, std::string& error);
     bool boardStarship(Entity pawn, std::string& error);
     bool leaveStarship(Entity pawn, std::string& error);
+    bool moveStarshipStores(bool up, std::string& error);
     bool starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error);
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
@@ -996,6 +1006,12 @@ private:
     // A new map of `tile`: the places quests asked for there, or by chance one of its own (Sites.cpp).
     void buildAskedSites(int tile, Sim& map);
     void furnishShipDeck();
+    void shareStarshipDeck(Sim& home);
+    // The sim whose starship may stand on this map: the colony's own.
+    Sim& starshipOwner() { return starshipHome_ != nullptr ? *starshipHome_ : *this; }
+    void starshipStruck(Sim& at, const AirHit& hit);
+    void starshipBlast(Sim& at, const Explosion& ex);
+    bool starshipInReach(Sim& at, FactionId side, float x, float y, float range, FighterMachine& out);
     void relaySiteEvents(const Sim& map);
     void hashOtherMaps(StateHasher& h) const;
     void writeOtherMaps(std::vector<OtherMapView>& out) const;
@@ -1147,6 +1163,7 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
+    std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
@@ -1159,6 +1176,7 @@ private:
     std::unique_ptr<QuestSystem> quests_;        // after the raids
     std::unique_ptr<ShipSystem> ship_;           // after the raids
     std::unique_ptr<StarshipSystem> starship_;   // after the raids and the star ports
+    Sim* starshipHome_ = nullptr;  // on another map: the colony's sim, which keeps the ship
     uint64_t starshipVolleys_ = 0;
     std::unique_ptr<CaravanSystem> caravans_;    // after the job system
     std::unique_ptr<TransportPodSystem> pods_;   // after the job system

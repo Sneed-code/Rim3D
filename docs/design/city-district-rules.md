@@ -63,6 +63,10 @@ decks, same seed same result, walkway kept clear).
 - Arrival is where the square opens under the raised road. Unreal draws the same scene over the map (`UDistrictSubsystem::FollowMap`).
 - Not done: going into buildings, water, breaking things, people sitting or serving in their places, streets past the map's edge.
 
+## Big single places
+
+Stadium, garrison and the like stand on their own ground inside the district: `city-venues.md`.
+
 ## Windows and weather (2026-12-23)
 
 - **A window is glass, not a lamp.** Behind every pane is a room worked out per pixel (walls, boards, cupboard, curtains or a blind). It is drawn

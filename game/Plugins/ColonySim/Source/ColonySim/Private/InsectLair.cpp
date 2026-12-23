@@ -283,7 +283,14 @@ bool InsectLair::plan(const LairRules& rules, uint64_t seed, const Land& land, C
         const float oy = static_cast<float>(entrance.y) - static_cast<float>(land.height) * 0.5f;
         float best = -1.0e9f;
         for (const auto& way : kWays) {
-            const float score = ox * static_cast<float>(way[0]) + oy * static_cast<float>(way[1]);
+            // Away from the middle of the map, but above all with open ground on the side one comes from.
+            int free = 0;
+            for (int along = 16; along <= 46; along += 2) {
+                for (int side = -4; side <= 4; side += 2) {
+                    free += land.open(entrance.x - way[0] * along - way[1] * side, entrance.y - way[1] * along + way[0] * side) ? 1 : 0;
+                }
+            }
+            const float score = 5.0f * static_cast<float>(free) + ox * static_cast<float>(way[0]) + oy * static_cast<float>(way[1]);
             if (score > best && holeFits(rules, land, entrance.x, entrance.y, way[0], way[1], false)) {
                 best = score;
                 entrance_ = CellPos{entrance.x, entrance.y, 0};

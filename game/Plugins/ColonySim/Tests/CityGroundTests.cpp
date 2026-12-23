@@ -10,6 +10,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Replay.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Solids.h"
@@ -157,6 +158,9 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     CHECK(open > 384 * 384 / 2);
 
     // The slave market: a dealer, four guards and ten stalls, each on ground of its own that one can walk to.
+    CITY_NEED(city.arena.present());  // the stadium's bouts (docs/design/arena.md)
+    CHECK(city.arena.waiting.size() == 4);
+    CHECK(regions.canReach(city.arrival, city.arena.centre));
     CITY_NEED(city.hasMarket);
     CHECK(city.market.guards.size() == 4);
     CHECK(city.market.stalls.size() == 10);
@@ -252,6 +256,33 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     MESSAGE(moved << " of 60 are somewhere else, " << inside << " inside a wall");
     CHECK(moved > 40);
     CHECK(inside == 0);
+
+    // The colonist climbs from the square to the highest place in town: the terrace on top of the stadium's stands.
+    CellPos high = at;
+    for (int y = 0; y < map->map().height(); ++y) {
+        for (int x = 0; x < map->map().width(); ++x) {
+            const CellPos c{x, y, 0};
+            if (map->map().walkable(c) && map->regions().canReach(at, c) &&
+                map->map().heightAt(x + 0.5f, y + 0.5f, 0) > map->map().heightAt(high.x + 0.5f, high.y + 0.5f, 0) + 0.01f) {
+                high = c;
+            }
+        }
+    }
+    // The player steers it by hand after such a trip; let go of it, it walks by itself.
+    colony.submit(MapCommand{tile, commandToText(ControlPawnCommand{kNoEntity})});
+    colony.submit(MapCommand{tile, commandToText(DraftCommand{hero})});
+    colony.stepMany(2);
+    colony.submit(MapCommand{tile, commandToText(MoveOrderCommand{hero, high})});
+    colony.stepMany(2);
+    int climb = 0;
+    CellPos now = at;
+    for (; climb < 6000 && std::abs(now.x - high.x) + std::abs(now.y - high.y) > 1; ++climb) {
+        colony.step();
+        now = cellOf(map->things().registry().get<Position>(hero));
+    }
+    const float up = map->map().heightAt(now.x + 0.5f, now.y + 0.5f, 0) - map->map().groundHeight(at);
+    MESSAGE("the climb took " << climb << " at " << now.x << "," << now.y << " s and ended " << up << " m up");
+    CHECK(up > 9.5f);
 
     // Saved and loaded, the town stands as it stood.
     const SaveLoadResult loaded = loadSim(saveSim(colony), cityDefs());

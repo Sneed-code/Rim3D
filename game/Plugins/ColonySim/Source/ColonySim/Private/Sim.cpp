@@ -12,6 +12,7 @@
 #include "ColonySim/Caravans.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sites.h"
+#include "ColonySim/Arena.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/TransportPods.h"
 
@@ -230,6 +231,12 @@ std::unique_ptr<World> simMakeWorld(SimSettings& settings, const DefDatabase& de
     if (world->empty()) {
         return world;
     }
+    if (world->homeTile() >= 0) {
+        w.seed = world->seed();  // the one world, whatever seed was asked for
+        if (w.startTile < 0 && !w.visit) {
+            w.startTile = world->homeTile();
+        }
+    }
     if (w.startTile < 0 && !w.visit) {
         StartCriteria criteria;
         const Def* scenario = settings.scenario.empty() ? nullptr : defs.find("Scenarios", settings.scenario);
@@ -322,6 +329,17 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.lairRules = &lairRules;
         map.lairAt = settings.lairAt;
     }
+    if (site && site->home && !settings.world.visit) {
+        map.plan = MapPlan::read(defs, "Homeland", map.width, map.height);
+        // The one start map keeps a clearing for the insect lair's hole. On a small one it is too small for it: no lair then.
+        if (const PlanArea* spot = map.plan != nullptr ? map.plan->area("lair") : nullptr; spot != nullptr && map.lairRules != nullptr && settings.lairAt.x < 0) {
+            if (std::min(spot->rx, spot->ry) >= lairRules.rimOut) {
+                map.lairAt = CellPos{static_cast<int>(spot->x), static_cast<int>(spot->y), 0};
+            } else {
+                map.lairRules = nullptr;
+            }
+        }
+    }
     return map;
 }
 
@@ -330,6 +348,13 @@ float simUnderRocks(const Map& map, float x, float y) {
     return map.hasSkyLevel() ? map.heightAt(x, y) + static_cast<float>(Map::kLevels + 1) * Map::kLevelHeightM + 10.0f : 1.0e6f;
 }
 
+// What the land's own things are seeded by: the game's seed, but on the one start location the tile's, so its ore,
+// ruins, roads and plants are the same in every new game.
+uint64_t simLandSeed(const SimSettings& settings, const std::optional<WorldSite>& site) {
+    return site && site->home ? site->mapSeed : settings.seed;
+}
+
+constexpr int kSimWorkMargin = 16;  // metres: a work square this near the map's edge is the whole map
 constexpr int kSimDressChunksAStep = 32;  // of the generators' pieces: a 1 km map is looked over in a second
 
 std::unique_ptr<TerrainDress> simTerrainDress(const Map& map, const TerrainRules& rules, const DefDatabase& defs, const std::string& biome) {
@@ -388,7 +413,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
         const auto roads = [this] {
             if (site_) {
                 // The world map's roads come onto the map from the tile's sides (docs/design/roads-bridges.md).
-                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(settings_.seed ^ 0x726F6164ULL));
+                placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL));
             }
         };
         const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
@@ -396,7 +421,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
             roads();  // first, so no wall of a ruin is left standing in one
             procgen_->buildRuins(map_, *things_, *plants_, *floors_, *upperFloors_, *loot_);
         }
-        placeMapFeatures(map_, *things_, splitMix64(settings_.seed ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
+        placeMapFeatures(map_, *things_, splitMix64(simLandSeed(settings_, site_) ^ 0x66656174ULL), ruins ? procgen_.get() : nullptr, floors_.get());
         if (!ruins) {
             roads();
         }
@@ -451,9 +476,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       dangerMaps_(map_),
       zones_(std::make_unique<Zones>(map_)),
       things_(std::make_unique<Things>(map_, defs_)),
-      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(settings.seed ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
-      mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(settings.seed ^ 0x6D696E65ULL))),
-      deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(settings.seed ^ 0x64656570ULL))),
+      plants_(std::make_unique<Plants>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x706C616E74ULL), biome_, terrainDress_.get())),
+      mineables_(std::make_unique<Mineables>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x6D696E65ULL))),
+      deepResources_(std::make_unique<DeepResources>(map_, *defs_, splitMix64(simLandSeed(settings, site_) ^ 0x64656570ULL))),
       designations_(std::make_unique<Designations>(map_)),
       movement_(std::make_unique<MovementSystem>()),
       health_(std::make_unique<HealthSystem>(*things_)),
@@ -487,7 +512,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (world_) {
         worldHash_ = world_->hash();
         if (world_->empty()) {
-            setupErrors_.push_back("world: no WorldGen def 'Default'");
+            setupErrors_.push_back("world: no WorldGen def for the settings");
         } else if (!site_) {
             setupErrors_.push_back("world: tile " + std::to_string(settings_.world.startTile) + " can't start a colony");
         }
@@ -940,6 +965,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         return true;
     });
     fighters_->setMachines([this](FactionId side, float x, float y, float range, FighterMachine& out) {
+        if (starshipOwner().starshipInReach(*this, side, x, y, range, out)) {
+            return true;
+        }
         HostileMachine machine;
         if (!aircraft_->nearestHostile(static_cast<uint32_t>(side), x, y, range, machine)) {
             return false;
@@ -976,7 +1004,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             const Rider* rider = riding_->of(launcher);  // a passenger doesn't shoot its own vehicle
             return aircraft_->hitTest(x0, y0, z0, x1, y1, z1, launcher, t, airId, rider != nullptr ? rider->craft : 0);
         },
-        [this](uint32_t airId, float amount, Entity by) { aircraft_->damage(airId, amount, by); });
+        [this](const AirHit& hit) {
+            aircraft_->damage(hit.id, hit.amount, hit.by);
+            starshipOwner().starshipStruck(*this, hit);
+        });
     trade_->setLanding(landing_.get());
     raids_->setLanding(landing_.get());
     landing_->setOnLanded([this](const Shuttle& shuttle) {
@@ -1178,6 +1209,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setStaysAlerted(settings.world.visit);  // another map is a mission site (stealth.md)
     melee_ = std::make_unique<MeleeSystem>(*things_, map_, *combat_, *health_, *defs_, time_,
                                            splitMix64(settings.seed ^ 0x6D656C6565ULL));
+    arena_ = std::make_unique<ArenaSystem>(*things_, map_, *trade_, *fighters_, *health_, *melee_, *defs_, time_);
+    if (city_) {
+        arena_->setSpots(city_->arena);
+    }
+    melee_->setPulled([this](Entity attacker, Entity victim) { return arena_->bout(attacker, victim); });
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });
@@ -1201,7 +1237,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             topple_->bump(struck, dx, dy, bodyMassKg(defs_->get(thing->def)), speed, time_.steps);
         }
     });
-    combat_->setBlastHook([this](const Explosion& ex) { topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps); });
+    combat_->setBlastHook([this](const Explosion& ex) {
+        topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
+        starshipOwner().starshipBlast(*this, ex);
+    });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -1240,6 +1279,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     upperFloors_ = std::make_unique<UpperFloors>(map_, *rooms_, *things_, plants_.get());
     areas_ = std::make_unique<Areas>();
     jobs_->setAreas(areas_.get());
+    if (!settings_.world.visit) {
+        // The square people on foot work in (docs/design/areas.md "The work square"); no line on a map it would cover.
+        const Def* areaRules = defs_->find("Rules", "AreaRules");
+        const int half = areaRules != nullptr ? static_cast<int>(areaRules->number("workHalfM", 0.0)) : 0;
+        areas_->setMapSize(map_.width(), map_.height());
+        areas_->setWorkHalf(half + kSimWorkMargin < std::min(map_.width(), map_.height()) / 2 ? half : 0);
+    }
     departments_ = std::make_unique<DepartmentSystem>(*things_, *jobs_, *areas_, *apparel_, *drugs_, *health_, *defs_, time_);
     stock_ = std::make_unique<StockKeeper>(map_, *things_, jobs_->bills(), *jobs_, *departments_, *plants_, *mineables_, *designations_, *defs_, time_);
     stock_->setFarming(farming_.get());
@@ -1625,7 +1671,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
     if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
         outerLand_ = std::make_unique<OuterLand>();
-        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed,
+                          outerLandSettingsFor(world_.get(), site_ ? site_->tile : -1, *defs_));
         map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
     }
     outland_->setBusy([this](Entity pawn) {
@@ -2801,6 +2848,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             case CommanderAction::RaidsOff: commander_->setRaids(false, army->side); break;
         }
         if (!ok) {
+            commandFailed(id, why);
+        }
+        return;
+    }
+    if (const auto* square = std::get_if<SetWorkSquareCommand>(&command)) {
+        std::string why;
+        if (!setWorkSquare(square->half, why)) {
             commandFailed(id, why);
         }
         return;
@@ -4185,6 +4239,22 @@ void Sim::refreshHomeRange() {
     areas_->setHomeRange(std::move(cells), w, h);
 }
 
+int Sim::workSquareLeast() const {
+    const Def* rules = defs_->find("Rules", "AreaRules");
+    return rules != nullptr ? static_cast<int>(rules->number("workHalfLeastM", 100.0)) : 100;
+}
+
+bool Sim::setWorkSquare(int half, std::string& why) {
+    const int most = std::min(map_.width(), map_.height()) / 2;
+    if (half != 0 && (half < std::min(workSquareLeast(), most) || half > most)) {
+        why = "the work square reaches " + std::to_string(std::min(workSquareLeast(), most)) + " to " + std::to_string(most) + " m each way";
+        return false;
+    }
+    areas_->setMapSize(map_.width(), map_.height());
+    areas_->setWorkHalf(half >= most ? 0 : half);
+    return true;
+}
+
 void Sim::setDayMinutes(int minutes) {
     time_.dayMinutes = std::clamp(minutes, kBaseDayMinutes, kMaxDayMinutes);
     calendarAcc_ = std::min(calendarAcc_, time_.dayMinutes - 1);
@@ -4369,6 +4439,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "mechWarfare"); mechWarfareStep(); }  // domes recharge, disruptors pulse and hack
     { SimLap lap(profile_, "mechMoves"); mechMovesStep(eventsBefore); }  // slams, throws, rams, the commanders' abilities (mech-moves.md)
     { SimLap lap(profile_, "explosives"); explosives_->step(rng_); }
+    { SimLap lap(profile_, "arena"); arena_->step(events_, eventsBefore); }  // the pit counts this step's blows
     animals_->scare(events_, eventsBefore);  // shots and blows this step frighten the animals near them (N5)
     if (fire_->count() > 0 && time_.steps % 15 == 0) {
         animals_->fearFire(fire_->all());  // and flames (animal-ways.md)
@@ -5940,6 +6011,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.visits.push_back(std::move(view));
     }
+    arena_->view(out.arena);
     out.severedPieces.clear();
     for (const SeveredPiece& p : health_->severedPieces()) {
         SeveredPieceView view;
@@ -6334,6 +6406,7 @@ uint64_t Sim::stateHash() const {
     lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
+    arena_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);
     starship_->hashState(h);

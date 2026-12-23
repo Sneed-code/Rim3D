@@ -1486,7 +1486,8 @@ ForestResult generateForest(const ForestMapInput& input, const ForestRules& rule
             const float dFreshM = distFreshM(x, y);
             const TerrainKind tk = input.terrain[idx];
             const float fert = hasFert ? input.fertility[idx] : 1.0f;
-            const float clearVal = sample4m(clear4m, x, y);
+            // A planned clearing leans the field down until it is open all over; planned jungle leans it up.
+            const float clearVal = sample4m(clear4m, x, y) - (input.open.empty() ? 0.0f : 0.01f * static_cast<float>(input.open[idx]));
             const float bambooVal = sample4m(bamboo4m, x, y);
 
             StandKind sk = StandKind::PrimaryRainforest;

@@ -12,10 +12,12 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Starship.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/TransportPods.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
@@ -30,9 +32,13 @@ constexpr int kStarshipLookEvery = 15;         // steps between looks for target
 constexpr float kStarshipBow = 35.0f;          // the bow's distance before the middle: the guns' y runs aft from the bow
 constexpr float kStarshipSide = 14.0f;         // half its width
 constexpr float kStarshipRampReach = 8.0f;     // metres round the hull from which one goes aboard
+constexpr int kStarshipStores = 6;              // cells round the foot of the ramp whose stores go aboard
 constexpr float kStarshipMaxStep = 1.5f;       // metres its ground may differ in height for the legs to stand
 constexpr double kStarshipDescentSeconds = 90.0;  // from orbit to over the map (ours)
 constexpr int kStarshipFreshSteps = 6;         // an older hand on the stick counts as none
+constexpr float kStarshipHitBack = 2.5f;       // a shot meets the round shape a little before the plates: look from here...
+constexpr double kStarshipHitDeep = 14.0;      // ... this far in
+constexpr float kStarshipShotSpeed = 70.0f;    // metres a second a rifle's bullet does, to aim ahead of a flying ship
 constexpr float kStarshipPi = 3.14159265f;
 
 // Calls `visit` for every cell under a ship standing at (x, y), once or more; stops when it says false.
@@ -48,6 +54,43 @@ bool starshipCells(float x, float y, float yaw, float length, float width, const
         }
     }
     return true;
+}
+
+// Between the map and the ship's own frame (x to port, y aft from the bow, z up). The map's axes are Unreal's: looking along the
+// nose at yaw 0 (+x), +y is to the right, so port is -y, and a positive roll puts the right side down.
+struct StarshipFrame {
+    float x, y, z, cy, sy, cp, sp, cr, sr;
+    explicit StarshipFrame(const Aircraft& ship)
+        : x(ship.x), y(ship.y), z(ship.z), cy(std::cos(ship.yaw)), sy(std::sin(ship.yaw)), cp(std::cos(ship.pitch * kStarshipPi / 180.0f)),
+          sp(std::sin(ship.pitch * kStarshipPi / 180.0f)), cr(std::cos(ship.roll * kStarshipPi / 180.0f)), sr(std::sin(ship.roll * kStarshipPi / 180.0f)) {}
+    ShipPoint turnIn(float dx, float dy, float dz) const {
+        const float f2 = dx * cy + dy * sy;
+        const float l1 = -dx * sy + dy * cy;
+        const float f = f2 * cp + dz * sp;
+        const float u1 = -f2 * sp + dz * cp;
+        return ShipPoint{-(l1 * cr - u1 * sr), -f, l1 * sr + u1 * cr};
+    }
+    ShipPoint in(float px, float py, float pz) const {
+        ShipPoint p = turnIn(px - x, py - y, pz - z);
+        p.y += kStarshipBow;
+        return p;
+    }
+    void out(const ShipPoint& p, float& ox, float& oy, float& oz) const {
+        const float f = kStarshipBow - static_cast<float>(p.y);
+        const float right = -static_cast<float>(p.x);
+        const float up = static_cast<float>(p.z);
+        const float r1 = right * cr + up * sr;
+        const float u1 = -right * sr + up * cr;
+        const float f2 = f * cp - u1 * sp;
+        ox = x + f2 * cy - r1 * sy;
+        oy = y + f2 * sy + r1 * cy;
+        oz = z + f * sp + u1 * cp;
+    }
+};
+
+CellPos starshipRampFoot(const Aircraft& ship) {
+    const float back = kStarshipBow + 3.0f;
+    return CellPos{static_cast<int>(std::floor(ship.x - back * std::cos(ship.yaw))), static_cast<int>(std::floor(ship.y - back * std::sin(ship.yaw))), 0};
 }
 
 }  // namespace
@@ -100,35 +143,18 @@ void Sim::stepStarshipGuns(Sim& at, const Aircraft& ship) {
     const StarshipState& state = starship_->state();
     const bool powered = state.stage == StarshipStage::WarmingUp || state.stage == StarshipStage::Ready;
     const bool pilotFires = ship.rider != kNoEntity && ship.input.fire && ship.input.hasAim && at.time_.steps - ship.input.step <= kStarshipFreshSteps;
-    // From the map into the ship's own frame (x to port, y aft from the bow, z up), and back. The map's axes are Unreal's:
-    // looking along the nose at yaw 0 (+x), +y is to the right, so port is -y, and a positive roll puts the right side down.
-    const float cy = std::cos(ship.yaw);
-    const float sy = std::sin(ship.yaw);
-    const float pitch = ship.pitch * kStarshipPi / 180.0f;
-    const float roll = ship.roll * kStarshipPi / 180.0f;
-    const auto inward = [&](float x, float y, float z) {
-        const float dx = x;
-        const float dy = y;
-        const float f2 = dx * cy + dy * sy;
-        const float l1 = -dx * sy + dy * cy;
-        const float f = f2 * std::cos(pitch) + z * std::sin(pitch);
-        const float u1 = -f2 * std::sin(pitch) + z * std::cos(pitch);
-        const float right = l1 * std::cos(roll) - u1 * std::sin(roll);
-        const float u = l1 * std::sin(roll) + u1 * std::cos(roll);
-        return ShipPoint{-right, -f, u};
-    };
-    const ShipPoint drift = inward(-ship.vx / 30.0f, -ship.vy / 30.0f, -ship.vz / 30.0f);
+    const StarshipFrame frame(ship);
+    const ShipPoint drift = frame.turnIn(-ship.vx / 30.0f, -ship.vy / 30.0f, -ship.vz / 30.0f);
     const auto target = [&](float x, float y, float z) {
         ShipTarget t;
-        t.at = inward(x - ship.x, y - ship.y, z - ship.z);
-        t.at.y += kStarshipBow;
+        t.at = frame.in(x, y, z);
         t.velocity = drift;
         return t;
     };
     if (at.time_.steps % kStarshipLookEvery == 0 || pilotFires) {
         std::vector<ShipTarget> targets;
         if (powered && !state.holdFire) {
-            const float range = starship_->rules().gunRange;
+            const float range = starship_->sight();
             for (const auto [e, health, pos] : at.things_->registry().view<const Health, const Position>().each()) {
                 (void)health;
                 const float dx = pos.x - ship.x;
@@ -178,22 +204,99 @@ void Sim::stepStarshipGuns(Sim& at, const Aircraft& ship) {
         float tx = 0.0f;
         float ty = 0.0f;
         float tz = 0.0f;
-        const auto outward = [&](const ShipPoint& p, float& x, float& y, float& z) {
-            const float f = kStarshipBow - static_cast<float>(p.y);
-            const float right = -static_cast<float>(p.x);
-            const float up = static_cast<float>(p.z);
-            const float r1 = right * std::cos(roll) + up * std::sin(roll);
-            const float u1 = -right * std::sin(roll) + up * std::cos(roll);
-            const float f2 = f * std::cos(pitch) - u1 * std::sin(pitch);
-            x = ship.x + f2 * cy - r1 * sy;
-            y = ship.y + f2 * sy + r1 * cy;
-            z = ship.z + f * std::sin(pitch) + u1 * std::cos(pitch);
-        };
-        outward(shot.from, ox, oy, oz);
-        outward(ShipPoint{shot.from.x + shot.direction.x * reach, shot.from.y + shot.direction.y * reach, shot.from.z + shot.direction.z * reach}, tx, ty, tz);
+        frame.out(shot.from, ox, oy, oz);
+        frame.out(ShipPoint{shot.from.x + shot.direction.x * reach, shot.from.y + shot.direction.y * reach, shot.from.z + shot.direction.z * reach}, tx, ty, tz);
         const CellPos cell{static_cast<int>(std::floor(ox)), static_cast<int>(std::floor(oy)), 0};
         at.combat_->fireFrom(ship.rider, starship_->gunItem(shot.gun), ox, oy, oz, 0, cell, tx, ty, tz, 0.006f, at.rng_);
     }
+}
+
+// The starship's parts take what its hull takes, by the imperial cruiser's rules (ShipBattery): what is hit first in the shot's
+// way, and off it comes when nothing is left of it. The hull's own harm is AircraftSystem::damage's.
+void Sim::starshipStruck(Sim& at, const AirHit& hit) {
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || found != &at || ship->id != hit.id || hit.blast) {
+        return;  // a rocket's blast comes by itself (starshipBlast)
+    }
+    const float speed = std::sqrt(hit.vx * hit.vx + hit.vy * hit.vy + hit.vz * hit.vz);
+    if (speed <= 0.0f) {
+        return;
+    }
+    const StarshipFrame frame(*ship);
+    ShipPoint dir = frame.turnIn(hit.vx / speed, hit.vy / speed, hit.vz / speed);
+    const ShipPoint from = frame.in(hit.x - hit.vx / speed * kStarshipHitBack, hit.y - hit.vy / speed * kStarshipHitBack, hit.z - hit.vz / speed * kStarshipHitBack);
+    const float armor = at.aircraft_->spec(ship->def)->armor;
+    const ShipHit met = starship_->battery().shootAt(from, dir, kStarshipHitDeep, static_cast<double>(hit.amount * (1.0f - armor)));
+    if (met.broke) {
+        starship_->partLost(met.part);
+    }
+}
+
+void Sim::starshipBlast(Sim& at, const Explosion& ex) {
+    if (starship_->state().craft == 0 || ex.damage <= 0.0f) {
+        return;
+    }
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || found != &at || std::hypot(ex.x - ship->x, ex.y - ship->y) > kStarshipBow + ex.radius + 5.0f) {
+        return;
+    }
+    const float armor = at.aircraft_->spec(ship->def)->armor;
+    for (const size_t part : starship_->battery().blast(StarshipFrame(*ship).in(ex.x, ex.y, ex.z), static_cast<double>(ex.radius),
+                                                        static_cast<double>(ex.damage * (1.0f - armor)))) {
+        starship_->partLost(part);
+    }
+}
+
+// Somebody of `side` at (x, y) looks for something of the starship to shoot at: the nearest part they can hit, else its hull.
+bool Sim::starshipInReach(Sim& at, FactionId side, float x, float y, float range, FighterMachine& out) {
+    if (starship_ == nullptr || starship_->state().craft == 0 || at.dev_.peace) {
+        return false;
+    }
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || found != &at || side == static_cast<FactionId>(ship->faction) || at.fighters_->alliedWithPlayer(side) ||
+        std::hypot(x - ship->x, y - ship->y) > range + kStarshipBow) {
+        return false;
+    }
+    const StarshipFrame frame(*ship);
+    ShipBattery& guns = starship_->battery();
+    const float eye = at.map_.heightAt(x, y) + 1.5f;
+    const ShipPoint from = frame.in(x, y, eye);
+    double best = static_cast<double>(range);
+    bool seen = false;
+    const auto look = [&](const ShipPoint& p, int part) {
+        const ShipPoint d{p.x - from.x, p.y - from.y, p.z - from.z};
+        const double far = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+        if (far < 0.5 || far >= best) {
+            return;
+        }
+        const ShipHit met = guns.shootAt(from, ShipPoint{d.x / far, d.y / far, d.z / far}, far + 1.0, 0.0);
+        if (part >= 0 && (met.what != ShipHit::What::Part || met.part != static_cast<size_t>(part))) {
+            return;  // the hull or something else is in the way
+        }
+        best = far;
+        seen = true;
+        const ShipPoint aim = part >= 0 ? p : met.what == ShipHit::What::Nothing ? p : met.at;
+        frame.out(aim, out.x, out.y, out.z);
+        const float lead = static_cast<float>(far) / kStarshipShotSpeed;
+        out.x += ship->vx * lead;
+        out.y += ship->vy * lead;
+        out.z += ship->vz * lead;
+        out.height = std::max(3.0f, out.z - at.map_.heightAt(x, y));  // it stands high over whatever cover there is
+    };
+    for (size_t i = 0; i < guns.partCount(); ++i) {
+        if (!guns.part(i).broken()) {
+            look(guns.partMiddle(i), static_cast<int>(i));
+        }
+    }
+    if (!seen) {
+        for (int i = 0; i < 6; ++i) {  // along the middle of the hull
+            look(ShipPoint{0.0, 6.0 + 11.0 * i, 6.5}, -1);
+        }
+    }
+    return seen;
 }
 
 void Sim::stepStarship() {
@@ -215,7 +318,7 @@ void Sim::stepStarship() {
         s.fuel = std::max(0.0f, s.fuel - starship_->rules().fuelPerSecond / static_cast<float>(kStepsPerRealSecondAt1x));
         // Dry tanks or a hull in rags: it goes down by itself, on the nearest ground it fits on.
         if (ship->phase == AircraftPhase::Flying && ship->order != AircraftOrder::Return && ship->order != AircraftOrder::Depart &&
-            (s.fuel <= 0.0f || share < starship_->rules().limp)) {
+            (s.fuel <= 0.0f || share < starship_->rules().limp || starship_->lostEngines() > 0)) {
             float x = 0.0f;
             float y = 0.0f;
             float yaw = 0.0f;
@@ -224,8 +327,11 @@ void Sim::stepStarship() {
                 starship_->announce(s.fuel <= 0.0f ? "out of fuel" : "limping down");
             }
         }
-    } else if (time_.tick && time_.seconds % kSecondsPerHour == 0 && share < starship_->rules().grounded) {
-        at.aircraft_->repair(ship->id, spec.maxHp * starship_->rules().patchPerHour);
+    } else if (time_.tick) {
+        if (time_.seconds % kSecondsPerHour == 0 && share < starship_->rules().grounded) {
+            at.aircraft_->repair(ship->id, spec.maxHp * starship_->rules().patchPerHour);
+        }
+        starship_->refitStep(1.0f);
     }
     // Its engines burn off whatever grew where it comes down.
     if (ship->phase == AircraftPhase::Settling && s.craftPhase == static_cast<uint8_t>(AircraftPhase::Landing)) {
@@ -297,12 +403,102 @@ bool Sim::leaveStarship(Entity pawn, std::string& error) {
         error = "put down who you carry first";
         return false;
     }
-    const float back = kStarshipBow + 3.0f;  // the foot of the ramp
-    const CellPos spot{static_cast<int>(std::floor(ship->x - back * std::cos(ship->yaw))), static_cast<int>(std::floor(ship->y - back * std::sin(ship->yaw))), 0};
+    const CellPos spot = starshipRampFoot(*ship);
     return starshipRamp(deckTile, pawn, starship_->state().craftMap, spot, error);
 }
 
 // Through the ramp between two maps (-1: the colony's); whoever the player steers is steered on.
+// Stores up or down the ramp: the pawns carry within a map, this is the step between the two.
+bool Sim::moveStarshipStores(bool up, std::string& error) {
+    const Sim* found = nullptr;
+    const Aircraft* ship = starshipCraft(found);
+    if (ship == nullptr || ship->phase != AircraftPhase::Parked) {
+        error = "it has to stand on the ground, its ramp down";
+        return false;
+    }
+    const int deckTile = world_ != nullptr ? starshipDeckTile(*world_, *defs_) : -1;
+    if (deckTile < 0) {
+        error = "this game has no world to keep the ship's inside in";
+        return false;
+    }
+    OtherMap* const deck = makeOtherMap(deckTile, error);
+    if (deck == nullptr) {
+        return false;
+    }
+    Sim& hold = *deck->sim;
+    Sim& ground = const_cast<Sim&>(*found);
+    if (hold.shipDeck_ == nullptr) {
+        error = "the ship's inside can't be made";
+        return false;
+    }
+    const CellPos foot = starshipRampFoot(*ship);
+    // The hold's floor, nearest the ramp last in line, so that the way in stays open longest.
+    const auto room = std::find_if(hold.shipDeck_->rooms.begin(), hold.shipDeck_->rooms.end(), [](const ShipDeckRoom& r) { return r.role == "hold"; });
+    std::vector<CellPos> cells;
+    if (room != hold.shipDeck_->rooms.end()) {
+        for (int y = room->rect.minY; y < room->rect.minY + room->rect.sizeY; ++y) {
+            for (int x = room->rect.minX; x < room->rect.minX + room->rect.sizeX; ++x) {
+                const CellPos at{x, y, 0};
+                if (hold.map_.walkable(at) && hold.map_.buildingAt(at) == kNoEntity && !(at == hold.shipDeck_->arrival)) {
+                    cells.push_back(at);
+                }
+            }
+        }
+    }
+    Sim& from = up ? ground : hold;
+    Sim& to = up ? hold : ground;
+    const entt::registry& reg = from.things_->registry();
+    std::vector<CellPos> look = cells;
+    if (up) {
+        look.clear();
+        for (int y = foot.y - kStarshipStores; y <= foot.y + kStarshipStores; ++y) {
+            for (int x = foot.x - kStarshipStores; x <= foot.x + kStarshipStores; ++x) {
+                if (ground.map_.inBounds(CellPos{x, y, 0})) {
+                    look.push_back(CellPos{x, y, 0});
+                }
+            }
+        }
+        std::stable_sort(look.begin(), look.end(), [foot](CellPos a, CellPos b) {
+            const auto far = [foot](CellPos p) { return (p.x - foot.x) * (p.x - foot.x) + (p.y - foot.y) * (p.y - foot.y); };
+            return far(a) < far(b);
+        });
+        std::erase_if(cells, [&hold](CellPos p) { return !hold.things_->itemsAt(p).empty(); });
+        if (cells.empty()) {
+            error = "the hold is full";
+            return false;
+        }
+    }
+    std::vector<Entity> stores;
+    for (const CellPos& at : look) {
+        for (const Entity item : from.things_->itemsAt(at)) {
+            if (reg.all_of<StackCount>(item) && !reg.all_of<Forbidden>(item) && (!up || stores.size() < cells.size())) {
+                stores.push_back(item);
+            }
+        }
+    }
+    if (stores.empty()) {
+        error = up ? "nothing lies at the foot of the ramp" : "the hold is empty";
+        return false;
+    }
+    for (const Entity item : stores) {
+        from.things_->despawn(item);
+    }
+    std::vector<Entity> made;
+    if (!moveOffMapThings(from, stores, to, std::vector<Entity>(stores.size(), kNoEntity), true, made, error)) {
+        from.pods_->landHere({}, stores, up ? foot : cells.front());
+        return false;
+    }
+    if (up) {
+        for (size_t i = 0; i < made.size(); ++i) {
+            to.things_->spawnAt(made[i], cells[i]);
+        }
+    } else {
+        to.pods_->landHere({}, made, foot);
+    }
+    starship_->announce(up ? "stores loaded" : "stores unloaded", static_cast<float>(made.size()));
+    return true;
+}
+
 bool Sim::starshipRamp(int fromTile, Entity pawn, int toTile, CellPos spot, std::string& error) {
     const int from = fromTile < 0 ? world_->startTile() : fromTile;
     const int to = toTile < 0 ? world_->startTile() : toTile;
@@ -388,8 +584,23 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
     if (c.action == "Leave") {
         return leaveStarship(c.pawn, error);
     }
+    if (c.action == "BreakPart") {
+        if (c.tile < 0 || c.tile >= static_cast<int>(starship_->battery().partCount())) {
+            error = "the starship has no such part";
+            return false;
+        }
+        const size_t part = static_cast<size_t>(c.tile);
+        if (!starship_->battery().part(part).broken()) {
+            starship_->battery().setHealth(part, 0.0);
+            starship_->partLost(part);
+        }
+        return true;
+    }
+    if (c.action == "LoadStores" || c.action == "UnloadStores") {
+        return moveStarshipStores(c.action == "LoadStores", error);
+    }
     if (c.action != "Land" && c.action != "Jump") {
-        error = "no starship action '" + c.action + "' (StartReactor, HoldFire, FireAtWill, ToOrbit, Land, Jump, Board, Leave or FinishWarmUp)";
+        error = "no starship action '" + c.action + "' (StartReactor, HoldFire, FireAtWill, ToOrbit, Land, Jump, Board, Leave, LoadStores, UnloadStores, FinishWarmUp or BreakPart)";
         return false;
     }
     if (trip == shuttleTrips_.end()) {
@@ -495,6 +706,10 @@ void Sim::writeStarship(StarshipView& v) const {
             out.recoil.push_back(static_cast<float>(b.recoil));
         }
         v.guns.push_back(std::move(out));
+    }
+    for (size_t i = 0; i < starship_->battery().partCount(); ++i) {
+        const ShipHullPart& p = starship_->battery().part(i);
+        v.parts.push_back(static_cast<float>(p.health / p.maxHealth));
     }
 }
 

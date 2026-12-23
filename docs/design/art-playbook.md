@@ -200,11 +200,38 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
    Models must carry their materials' names (`export_materials="EXPORT"`, never "PLACEHOLDER"); the exporter and the import both check.
 6. `pack.py` lists and packs what the PC needs. The art step `district-art` and the smoke test `district` do the rest on the PC.
 
+Lessons from the stadium and garrison (branch 380k98):
+- A round building is one bay piece repeated: choose the outer radius so an end bay is exactly as wide as a straight one, and one set of
+  wall, stand and roof pieces serves both.
+- The measured solid closes every arch. Pieces one walks through get hand-made hulls, and a test walks through them.
+- A big place must clear its own approach: a pole or a parked car always lands right before the gate.
+- Try a scan on a big pale wall before settling: one "plaster" read as green camouflage at 30 m.
+- Seated crowds: 12 different figures, blocks filled 45 to 85 %, nobody above the tunnel mouth. Thin the dressed body out to 2,200 triangles
+  with a colour per material; melting it into one skin first (voxels) looks like wax from ten metres.
+- Weather for nothing: `weather.py` bakes dirt, water marks, moss and chips into vertex colours when a piece is made.
+- Old plus spacer: keep the old shape whole (arches, orders, attic), break one side, and let clean steel hold up the break. The contrast reads at once.
+- Put variety in the one function every wall uses (`plates()`: patch, number, open panel); forty pieces gain from one edit.
+- Check that the preview draws what the game draws: the preview's `scan_mat` ignored vertex colours for a day, so baked weather and stains were invisible
+  in every picture while the game would have shown them.
+- A big empty floor (sand, yard) needs its own use drawn on it: paths from every way in, cart ruts, footprints, stains where things happen, a few lost things.
+- The Concord's emblem comes from one place: `venue_shapes.emblem()` (free, medal, cloth). On floors and gates use the medal, it reads from afar.
+- A white wall under strong lamps loses all its detail: 20 to 35 watts a lamp is enough at blue hour, not 40 to 70.
+- People in a job wear that job's clothes: give the figure the garments its pawn kind wears (`people.GEAR`), keep the garment's own picture, then add
+  weave, folds slung across the body, dust and sweat (`materials.gear`). Close the hands (`people.fist`) and put the real weapon in them; open hands look like a dance.
+- Beside the lens a crowd figure must be a full dressed body (`render.seat_people`); past 11 m nobody can tell.
+- A live picture and a painted one look alike when the surface adds the age (lamps, dead rows, dirt) and the picture stays clean (`M_DistrictScreen`).
+
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).
 
 People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `concord_guards.py` poses the finished armour of
 `tools/imperial` (janissary job). When only one corner of a picture changed, render it with `--border` and put it in with `paste.py`: 7 minutes instead of 25.
+- Lamps: housing, silver bowl, glass, and only the bulb glows. Judge every lamp by day, switched off, at 2 m.
+- Broken masonry: bite the skin off in patches down to a rougher inside, tear the top unevenly, bend ribbed bars of different lengths, drop the pieces at its foot.
+- Cloth: a sheet cut 14 % wider than its pins and simulated once gives better folds than any sine wave; keep it as a small height field and share it.
+- A screen in the world shows what is really on it: photograph the same figures, draw at the screen's own coarse lamps, then age it by module.
+- Loose sand is damp only in its deepest hollows; the street's puddle rule makes a mud flat of it.
+- Dress everyone in the picture for the place: helpers in market dresses gave the arena away at once.
 
 Close-up grain comes by itself: the game lays scanned grain over every model (`micro-surfaces.md`). Spend a model's own pictures on
 what is hand-sized or larger (panels, seams, wear, tone), run `tools/check_surfaces.py` on it, and keep dirt out of the

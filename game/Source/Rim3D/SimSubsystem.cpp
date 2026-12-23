@@ -19,6 +19,7 @@
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
 #include "DebugScenes.h"
+#include "ImperialDeckSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "TalentMovesSubsystem.h"
@@ -477,6 +478,10 @@ bool USimSubsystem::ViewMap(int32 Tile)
 	if (Tile == ViewedTile)
 	{
 		return true;
+	}
+	if (UImperialDeckSubsystem* const Deck = Tile >= 0 && GetWorld() ? GetWorld()->GetSubsystem<UImperialDeckSubsystem>() : nullptr)
+	{
+		Deck->RememberOutside(*Sim->otherMap(Tile));  // while what stands round the ship is still drawn
 	}
 	ViewedTile = Tile;
 	++SimGeneration;

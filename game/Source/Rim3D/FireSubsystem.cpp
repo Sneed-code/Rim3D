@@ -915,6 +915,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 		}
 		FFireLightSlot Slot = Candidates[Held.want].Slot;
 		Slot.bShadows = Held.shadows;
+		Slot.bLeaving = Held.leaving;
 		// Each of these does nothing when the value is the one it has.
 		Light->SetWorldLocation(Slot.Position);
 		Light->SetLightColor(Slot.Color);

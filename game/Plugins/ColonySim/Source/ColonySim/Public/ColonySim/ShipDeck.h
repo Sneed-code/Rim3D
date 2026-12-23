@@ -56,6 +56,13 @@ struct ShipDeckLoot {
     CellPos cell;
 };
 
+// Furniture that is a thing of the game, used like the same thing in a base. Its model is part of the room.
+struct ShipDeckThing {
+    std::string def;  // Things
+    CellPos cell;     // its lowest cell
+    Rot4 face = Rot4::North;
+};
+
 struct ShipDeck {
     std::string rules;  // kImperialDeck or kStarshipDeck
     std::string plan;
@@ -65,6 +72,7 @@ struct ShipDeck {
     std::vector<ShipDeckDoor> doors;
     std::vector<CellPos> posts;  // where guards stand, the innermost last
     std::vector<ShipDeckLoot> loot;
+    std::vector<ShipDeckThing> furniture;
     int openCells = 0;
     int shapes = 0;
 };

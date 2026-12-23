@@ -275,3 +275,80 @@ def scatter(k, w, h, mat, tone):
         f = g.choices(*zip(*(INDOORS if k.indoors else ALL)))[0]
         with k.at(T(x, y, 0)):
             f(k, mat, tone, w) if f is conduit else f(k, mat, tone)
+
+
+def headlamp(k, r, dark=DARK, guard=True):
+    """Round lamp facing +z from its foot at z 0: cup with cooling ribs, silver bowl, a bulb on a stalk, clear ribbed glass, clamp and guard.
+
+    Switched off one sees the bowl and the bulb through the glass; switched on only the bulb is bright."""
+    d = r * 1.15                                                                          # how deep it is
+    k.lathe([(.001, 0), (r * .45, 0), (r * .62, d * .18), (r * .98, d * .72), (r * 1.10, d * .78), (r * 1.10, d), (r * .97, d * 1.02), (r * .94, d * .94)], dark, 28, None, .4, False)
+    for i in range(3):
+        z = d * (.26 + .13 * i)
+        q = r * (.70 + .085 * i)
+        k.lathe([(q * .9, z), (q * 1.16, z + .002), (q * 1.16, z + d * .035), (q * .9, z + d * .04)], dark, 24, None, .5, False)
+    k.lathe([(r * .94, d * .93)] + [(r * .94 * math.sqrt(1 - t), d * (.93 - .66 * t)) for t in (.15, .35, .55, .75, .9)] + [(r * .16, d * .20)], RAW, 28, None, .99, False)
+    k.cyl((0, 0, d * .18), (0, 0, d * .40), r * .17, RAW, 14, ch=.003)                    # the bulb in its socket
+    k.lathe([(r * .10, d * .40), (r * .19, d * .50), (r * .20, d * .60), (r * .12, d * .69), (.001, d * .71)], "IS_Lit", 16, None, .95, False)
+    k.cyl((0, 0, d * .74), (0, 0, d * .77), r * .20, STEEL, 14, ch=.002)                  # a cap before it, on three wires
+    for i in range(3):
+        a = math.tau * (i + .25) / 3
+        k.tube([(r * .18 * math.cos(a), r * .18 * math.sin(a), d * .755), (r * .90 * math.cos(a), r * .90 * math.sin(a), d * .90)], r * .018, STEEL, 5)
+    n, rings = 28, 4
+    V, F, uv = [(0, 0, d * 1.10)], [], []
+    for j in range(1, rings + 1):                                                         # the glass, a little domed
+        q = r * .96 * j / rings
+        V += [(q * math.cos(math.tau * i / n), q * math.sin(math.tau * i / n), d * (1.10 - .10 * (j / rings) ** 2)) for i in range(n)]
+    for j in range(rings):
+        for i in range(n):
+            f = (0, 1 + i, 1 + (i + 1) % n) if j == 0 else (1 + (j - 1) * n + i, 1 + j * n + i, 1 + j * n + (i + 1) % n, 1 + (j - 1) * n + (i + 1) % n)
+            F.append(f)
+            uv.append([(.5 + V[p][0] / r * .43, .5 + V[p][1] / r * .43) for p in f])
+    k.add(V, F, "IS_GlassClear", .30, smooth=True, uvs=uv)
+    k.lathe([(r * .94, d), (r * 1.02, d * 1.07), (r * 1.13, d * 1.03), (r * 1.13, d * .84), (r * 1.08, d * .82)], STEEL, 28, None, .6, False)      # clamp ring with its screw
+    k.box((0, -r * 1.18, d * .93), (r * .30, r * .16, d * .13), STEEL, .004)
+    k.cyl((-r * .24, -r * 1.18, d * .93), (r * .24, -r * 1.18, d * .93), r * .04, RAW, 8, ch=.002)
+    if not guard:
+        return
+    for x in (-.42, 0, .42):                                                              # wire guard
+        y = math.sqrt(1 - x * x) * 1.06
+        k.tube([(r * x, -r * y, d * 1.0), (r * x, -r * y * .86, d * 1.22), (r * x, r * y * .86, d * 1.22), (r * x, r * y, d * 1.0)], r * .026, STEEL, 6)
+    k.tube([(-r * 1.0, 0, d * 1.02), (-r * .84, 0, d * 1.235), (r * .84, 0, d * 1.235), (r * 1.0, 0, d * 1.02)], r * .026, STEEL, 6)
+
+
+def tube_lamp(k, length, glow=.8, caged=False):
+    """Two tubes in a silvered trough, along x, facing +z from its back at z 0; the tubes alone shine."""
+    h = length / 2
+    k.box((0, 0, .02), (length, .17, .04), DARK, .008, .4)
+    for s in (-1, 1):
+        k.bar((-h + .05, s * .068, .062), (h - .05, s * .068, .062), .006, .075, STEEL, .002, Vector((0, s * .45, 1)))      # its bright sides
+        for x in (-h + .03, h - .03):
+            k.box((x, s * .032, .062), (.05, .046, .05), RAW, .006)
+        k.cyl((-h + .055, s * .032, .065), (h - .055, s * .032, .065), .0155, "IS_Lit", 12, ch=.002, tone=glow)
+        for x in (-h + .07, h - .07):
+            k.cyl((x - .015, s * .032, .065), (x + .015, s * .032, .065), .0165, STEEL, 12, ch=.002)
+    k.bar((-h + .05, 0, .046), (h - .05, 0, .046), .02, .02, STEEL, .004)
+    for x in (-h - .012, h + .012):
+        k.box((x, 0, .04), (.03, .19, .085), DARK, .010, .5)
+        for y in (-.06, .06):
+            k.cyl((x, y, .08), (x, y, .088), .009, RAW, 6, ch=.002)
+    if caged:
+        for i in range(max(2, int(length / .22))):
+            x = -h + length * (i + .5) / max(2, int(length / .22))
+            k.tube([(x, -.09, .03), (x, -.075, .115), (x, .075, .115), (x, .09, .03)], .005, STEEL, 6)
+        for y in (-.045, .045):
+            k.tube([(-h, y, .118), (h, y, .118)], .005, STEEL, 6)
+
+
+def level_glass(k, h, full, fill="SS_Linen"):
+    """Upright glass tube on a tank, z outward: how far it is filled, a scale beside it, two guard rods. Nothing in it shines."""
+    k.box((0, 0, -.006), (.10, h + .05, .012), DARK, .004, .3)
+    for s in (-1, 1):
+        k.cyl((0, s * (h / 2 - .012), .024), (0, s * (h / 2 + .016), .024), .018, STEEL, 14, ch=.003)
+        k.cyl((0, s * (h / 2 + .002), -.002), (0, s * (h / 2 + .002), .024), .010, CU, 8, ch=.002)
+        k.tube([(s * .030, -h / 2, .004), (s * .030, -h / 2 + .01, .046), (s * .030, h / 2 - .01, .046), (s * .030, h / 2, .004)], .0035, STEEL, 6)
+    top = -h / 2 + .012 + (h - .024) * full
+    k.cyl((0, -h / 2 + .012, .024), (0, top, .024), .0105, fill, 12, ch=0, tone=.5)
+    k.cyl((0, top, .024), (0, h / 2 - .012, .024), .0105, DARK, 12, ch=0, tone=.15)
+    for i in range(9):
+        k.box((.0445, -h / 2 + .025 + (h - .05) * i / 8, .002), (.009 if i % 4 else .016, .002, .002), PALE, 0, .9)

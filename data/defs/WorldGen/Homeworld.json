@@ -1,0 +1,80 @@
+[
+  {
+    "defName": "Homeworld",
+    "source": "ours",
+    "note": "The one world every new game is on (docs/design/start-location.md). Every number is ours. x and y are tiles: column (0 west) and row (0 north pole). lands: ellipses of continent, or of sea where lift is under 0 (they cut what stands before them in the list). ranges: mountain chains along x,y pairs. FROZEN once anyone has a save on it: any change here or in Planet.cpp makes another planet and the saves stop loading; then copy it as a new def and generator.",
+    "seed": 7,
+    "start": [77, 29],
+    "towns": [
+      {"name": "Thalassa", "faction": "Concord", "x": 84, "y": 27, "city": true},
+      {"name": "Saltreach", "faction": "FreeHold", "x": 74, "y": 28},
+      {"name": "Mossgate", "faction": "ClanGentle", "x": 80, "y": 28},
+      {"name": "Gallows Cay", "faction": "Pirate", "x": 79, "y": 22},
+      {"name": "Ashfen", "faction": "ClanFierce", "x": 80, "y": 34}
+    ],
+    "outlook": {"tileSpanM": 3500, "reliefScale": 0.75, "regionFullM": 1200, "regionFadeM": 3200, "hillRampM": 2200, "distantRangeM": 500, "worldReach": 9, "elevationShare": 0.35, "riverWanderM": 220, "peakScale": 2.7, "ridgeM": 4200, "rangeSolid": 0.9, "strayTiles": 1.3},
+    "width": 120,
+    "height": 60,
+    "landFraction": 0.315,
+    "tropicsExtraTiles": 4,
+    "lands": [
+      {"x": 38, "y": 21, "rx": 11, "ry": 9, "slope": 0.3, "lift": 0.32},
+      {"x": 53, "y": 12, "rx": 16, "ry": 5.5, "slope": -0.2, "lift": 0.32},
+      {"x": 72, "y": 8.5, "rx": 8, "ry": 3.2, "slope": 0.3, "lift": 0.3},
+      {"x": 56, "y": 32, "rx": 18, "ry": 8, "slope": -0.1, "lift": 0.34},
+      {"x": 77, "y": 31, "rx": 14, "ry": 5.5, "slope": 0.1, "lift": 0.32},
+      {"x": 56, "y": 43, "rx": 11, "ry": 9, "slope": -0.3, "lift": 0.3},
+      {"x": 64, "y": 52, "rx": 5, "ry": 5, "lift": 0.28},
+      {"x": 39, "y": 36, "rx": 8, "ry": 6, "lift": 0.3},
+      {"x": 76, "y": 19.5, "rx": 20, "ry": 6.4, "slope": -0.08, "lift": -0.42},
+      {"x": 45, "y": 46, "rx": 6, "ry": 5, "lift": -0.3},
+      {"x": 74, "y": 42, "rx": 10, "ry": 5, "lift": -0.3},
+      {"x": 29, "y": 30, "rx": 5, "ry": 3, "lift": -0.3},
+      {"x": 77, "y": 21.5, "rx": 12, "ry": 3.0, "slope": 0.05, "lift": -0.5},
+      {"x": 77, "y": 28.6, "rx": 10, "ry": 2.9, "slope": 0.05, "lift": 0.36}
+    ],
+    "coast": {"wander": 0.15, "seaFloor": -0.5},
+    "ranges": [
+      {"line": [58, 32, 64, 31.3, 70, 31, 76, 31.4, 82, 31.8, 90, 33], "width": 1.9, "height": 1.2},
+      {"line": [31, 15, 34, 21, 38, 27, 41, 34, 46, 38], "width": 2.1, "height": 1.0},
+      {"line": [44, 9, 52, 10.5, 62, 9], "width": 1.8, "height": 0.8},
+      {"line": [52, 38, 55, 44, 60, 50], "width": 1.6, "height": 0.7}
+    ],
+    "valleys": [
+      {"line": [77, 32, 77, 31, 77, 30, 77, 29, 77, 28, 77, 27], "from": 520},
+      {"line": [74, 32, 75, 31, 76, 30, 76, 29, 77, 29], "from": 500},
+      {"line": [79, 31, 78, 30, 77, 29], "from": 420}
+    ],
+    "plates": {"count": 18, "landShare": 0.5, "landNearEquator": 0.5, "landLift": 0.2},
+    "elevation": {"seaFloorDepth": 4000, "highestPeak": 4600, "plainHeight": 900, "noiseLift": 0.75, "baseNoiseCells": 5, "octaves": 5, "noiseGain": 0.62, "tropicLift": 0.1, "poleDip": 0.08},
+    "mountains": {"oldRanges": 0.3},
+    "islands": {"hotSpots": 13, "hotSpotLift": 0.72, "archipelago": 1.1},
+    "erosion": {"rounds": 8, "cut": 0.05},
+    "temperature": {"equator": 31, "poleDrop": 44, "lapsePerKm": 6.5, "noiseSwing": 4.5, "waterModeration": 0.9},
+    "wind": {"tradesTo": 0.38, "westerliesTo": 0.74, "seaPickup": 0.3, "landRain": 0.075, "liftRainPerKm": 0.55, "forestReturn": 0.8, "slant": 0.42, "stir": 0.3, "beltWander": 0.5},
+    "rainfall": {"base": 25, "scale": 44000, "most": 5200, "equatorBand": 1.5, "equatorWidth": 0.5, "midLatitudeBand": 1.35, "midLatitude": 0.62, "midLatitudeWidth": 0.34, "dryBeltFloor": 0.25},
+    "hilliness": {"quantiles": [0.52, 0.75, 0.89, 0.98], "chainWeight": 1.0, "steepWeight": 0.5, "heightWeight": 0.3, "ruggednessWeight": 0.35},
+    "swampiness": {"minRuleShare": 0.25},
+    "rivers": {"sizeUnit": 0.0187, "creek": 2, "river": 7, "largeRiver": 22, "hugeRiver": 60, "rainfallPerFlow": 1000, "lakeDepth": 60, "lakesPer100Land": 0.7},
+    "settlements": {"per100Land": 3, "minSpacing": 3, "roadsPerSettlement": 2, "roadCostLimit": 400, "permanentEnemyWeight": 0.5, "minTemperature": -10, "roadStoneUses": 2, "roadAsphaltUses": 4, "chance": 1.0, "sites": {"river": 0.3, "coast": 0.3, "perHilliness": 0.2, "mild": 0.3, "parched": 0.6}, "homeRoom": 4},
+    "startTile": {"maxHilliness": "Mountainous"},
+    "biomeRules": [
+      {"biome": "IceSheet", "tempMax": -10},
+      {"biome": "Tundra", "tempMax": -3},
+      {"biome": "ColdBog", "tempMax": 3.5, "rainMin": 900, "swampy": true},
+      {"biome": "BorealForest", "tempMax": 3.5},
+      {"biome": "TemperateSwamp", "tempMax": 19, "rainMin": 1100, "swampy": true},
+      {"biome": "AridShrubland", "tempMax": 19, "rainMax": 350},
+      {"biome": "TemperateForest", "tempMax": 19},
+      {"biome": "Desert", "tempMax": 24, "rainMax": 100},
+      {"biome": "ExtremeDesert", "rainMax": 100},
+      {"biome": "Desert", "rainMax": 400},
+      {"biome": "AridShrubland", "rainMax": 1300},
+      {"biome": "TropicalSwamp", "rainMin": 1500, "swampy": true},
+      {"biome": "TropicalRainforest"}
+    ],
+    "waterRules": [
+      {"biome": "SeaIce", "tempMax": -10}
+    ]
+  }
+]

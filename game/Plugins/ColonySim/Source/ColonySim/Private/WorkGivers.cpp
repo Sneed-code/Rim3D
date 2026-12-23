@@ -1528,7 +1528,7 @@ bool makeHaulJob(JobSystem& jobs, Entity pawn, Entity item, Job& out) {
     if (!toZone && !jobs.findStorageCell(def, from, jobs.storedPriority(item), pawn, cell)) {
         return false;
     }
-    if (jobs.areas() != nullptr && !jobs.areas()->allows(pawn, cell)) {
+    if (jobs.areas() != nullptr && !jobs.areas()->allowsWork(pawn, cell)) {
         return false;  // a pawn limited to an area hauls only into it
     }
     out = Job{};

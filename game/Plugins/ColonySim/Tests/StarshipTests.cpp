@@ -8,19 +8,28 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Facilities.h"
+#include "ColonySim/GearChoice.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Replay.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/ShipDeck.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Solids.h"
 #include "ColonySim/StarPorts.h"
 #include "ColonySim/Starship.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Zones.h"
 
 #include <doctest.h>
 
@@ -305,6 +314,71 @@ TEST_CASE("Starship: flown by hand, it burns fuel, shoots raiders and only lands
     CHECK(yard.sim->roomToLand(x, y, yaw, 70.0f, 28.0f));
 }
 
+TEST_CASE("Starship: nobody walks through its landing legs, and they go up with it") {
+    HullYard yard;
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.state().fuel = 3000.0f;
+    yard.sim->step();
+    HULL_REQUIRE(yard.ship() != nullptr);
+    const float body = kPawnRadius * kSolidBodyShare;
+    // The six struts, metres ahead of the ship's middle and to either side.
+    constexpr float kLegs[][2] = {{22.4f, 4.15f}, {0.4f, 6.15f}, {-19.4f, 5.15f}};
+    const auto standing = [&](const Sim& at) {
+        const float c = std::cos(yard.ship()->yaw);
+        const float s = std::sin(yard.ship()->yaw);
+        int n = 0;
+        for (const auto& leg : kLegs) {
+            for (const float side : {-1.0f, 1.0f}) {
+                const float x = yard.ship()->x + leg[0] * c - side * leg[1] * s;
+                const float y = yard.ship()->y + leg[0] * s + side * leg[1] * c;
+                n += at.map().solids().hits(x, y, body, 0) ? 1 : 0;
+            }
+        }
+        return n;
+    };
+    CHECK(standing(*yard.sim) == 6);
+    // Between the legs, under the belly, one walks.
+    CHECK_FALSE(yard.sim->map().solids().hits(yard.ship()->x, yard.ship()->y, body, 0));
+    CHECK(yard.sim->roomToLand(yard.ship()->x, yard.ship()->y, yard.ship()->yaw, 70.0f, 28.0f));
+    // Someone sent straight at a leg walks round it.
+    const float legX = yard.ship()->x + kLegs[1][0];
+    const float legY = yard.ship()->y + kLegs[1][1];
+    const Entity walker = yard.person(CellPos{static_cast<int>(legX) - 6, static_cast<int>(legY), 0});
+    const CellPos goal{static_cast<int>(legX) + 6, static_cast<int>(legY), 0};
+    yard.sim->submit(DraftCommand{walker, true});
+    yard.sim->submit(MoveOrderCommand{walker, goal});
+    bool through = false;
+    bool there = false;
+    for (int i = 0; i < 900 && !there; ++i) {
+        yard.sim->step();
+        const Position& at = yard.sim->things().registry().get<Position>(walker);
+        through = through || yard.sim->map().solids().hits(at.x, at.y, body * 0.9f, 0);
+        there = at.x > legX + 3.0f;
+    }
+    CHECK(there);
+    CHECK_FALSE(through);
+    // Loaded again, they stand there again, and the game goes on the same.
+    {
+        SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+        HULL_REQUIRE(loaded.sim != nullptr);
+        yard.sim->stepMany(5);
+        loaded.sim->stepMany(5);
+        CHECK(standing(*loaded.sim) == 6);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    }
+    // In the air they are gone.
+    const Entity pilot = yard.person(CellPos{31, 56, 0});
+    yard.sim->submit(ControlPawnCommand{pilot});
+    yard.sim->step();
+    HULL_REQUIRE(yard.mount(pilot).empty());
+    for (int i = 0; i < 1500 && yard.ship()->phase != AircraftPhase::Flying; ++i) {
+        yard.sim->step();
+    }
+    CHECK(yard.ship()->phase == AircraftPhase::Flying);
+    CHECK(standing(*yard.sim) == 0);
+}
+
 TEST_CASE("Starship: shot to rags it limps down, and is mended before it flies again") {
     HullYard yard;
     Entity pilot = kNoEntity;
@@ -523,4 +597,318 @@ TEST_CASE("Starship: up the ramp, about inside, saved there, out again, and away
     CHECK(aboard().empty());
     CHECK_FALSE(yard.sim->things().exists(walker));
     yard.sim->stepMany(100);
+}
+
+TEST_CASE("Starship: life aboard is like life in a base: bunks, paste, stove, medical bed, casket, research") {
+    HullYard yard(9, true);
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.sim->step();
+    const auto board = [&yard](CellPos from) {
+        StarshipCommand c{"Board"};
+        c.pawn = yard.person(from);
+        return yard.order(c);
+    };
+    for (int i = 0; i < 3; ++i) {
+        const std::string failed = board(CellPos{29 + i, 56, 0});
+        INFO(failed);
+        HULL_REQUIRE(failed.empty());
+    }
+    const int tile = starshipDeckTile(*yard.sim->world(), *hullDefs());
+    HULL_REQUIRE(yard.sim->otherMap(tile) != nullptr);
+    Sim& deck = *yard.sim->otherMap(tile);
+    entt::registry& reg = deck.things().registry();
+    std::vector<Entity> crew;
+    for (const auto [e, colonist] : reg.view<const Colonist>().each()) {
+        (void)colonist;
+        crew.push_back(e);
+    }
+    std::sort(crew.begin(), crew.end());
+    HULL_REQUIRE(crew.size() == 3);
+    const auto all = [&](const char* def) {
+        std::vector<Entity> out;
+        for (const auto [e, thing, foot] : reg.view<const Thing, const Footprint>().each()) {
+            (void)foot;
+            if (deck.defs().get(thing.def).defName() == def) {
+                out.push_back(e);
+            }
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    // Everything the plan has is there, and belongs to the colony.
+    HULL_REQUIRE(deck.shipDeck() != nullptr);
+    size_t placed = 0;
+    for (const char* def : {"SS_Berth", "SS_MedBed", "SS_Monitor", "SS_Stool", "SS_CrewSeat", "SS_MessTable", "SS_Stove", "SS_PasteMachine", "SS_Larder", "SS_CryoCasket", "SS_ResearchDesk"}) {
+        const std::vector<Entity> things = all(def);
+        INFO(def);
+        CHECK_FALSE(things.empty());
+        placed += things.size();
+        for (const Entity e : things) {
+            CHECK_FALSE(reg.all_of<Unowned>(e));
+        }
+    }
+    CHECK(placed == deck.shipDeck()->furniture.size());
+    CHECK(all("SS_Berth").size() * 2 >= 12);  // nobody of a crew of twelve sleeps on the floor
+    CHECK(all("SS_CryoCasket").size() == 20);
+
+    // Raw food in the hold is carried to the larder by itself, and the machine makes paste of it for whoever is hungry.
+    const CellPos stores{deck.shipDeck()->arrival.x + 1, deck.shipDeck()->arrival.y - 2, 0};
+    deck.things().spawn("RawRice", stores, 60);
+    const auto inLarder = [&]() {
+        int n = 0;
+        for (const Entity larder : all("SS_Larder")) {
+            for (const Entity item : deck.things().itemsAt(reg.get<Footprint>(larder).origin)) {
+                n += reg.get<StackCount>(item).count;
+            }
+        }
+        return n;
+    };
+    for (int i = 0; i < 4000 && inLarder() < 60; ++i) {
+        yard.sim->step();
+    }
+    CHECK(inLarder() == 60);
+    int paste = 0;
+    bool ate = false;
+    reg.get<Needs>(crew[0]).food = 0.1f;
+    for (int i = 0; i < 4000 && !ate; ++i) {
+        yard.sim->step();
+        for (const Event& e : deck.events()) {
+            paste += e.type == EventType::ThingSpawned && deck.defs().get(e.def).defName() == "MealNutrientPaste" ? 1 : 0;
+            ate = ate || (e.type == EventType::PawnAte && e.thing == crew[0]);
+        }
+    }
+    CHECK(paste >= 1);
+    CHECK(ate);
+
+    // The stove takes an electric stove's bills.
+    AddBillCommand bill;
+    bill.building = all("SS_Stove").front();
+    bill.recipe = "CookMealSimple";
+    deck.submit(bill);
+    bool cooked = false;
+    for (int i = 0; i < 12000 && !cooked; ++i) {
+        yard.sim->step();
+        for (const Event& e : deck.events()) {
+            cooked = cooked || (e.type == EventType::ThingSpawned && deck.defs().get(e.def).defName() == "MealSimple");
+        }
+    }
+    CHECK(cooked);
+
+    // Tired people go to the bunks, two to a bunk if they are given it.
+    for (const Entity e : crew) {
+        Needs& needs = reg.get<Needs>(e);
+        needs.food = 1.0f;
+        needs.rest = 0.1f;
+    }
+    const auto lying = [&](const char* def) {
+        int n = 0;
+        for (const Entity e : crew) {
+            const Worker* worker = reg.try_get<Worker>(e);
+            n += worker != nullptr && jobIsLyingDown(worker->job) && worker->job.thing != kNoEntity && reg.valid(worker->job.thing) &&
+                         deck.defs().get(reg.get<Thing>(worker->job.thing).def).defName() == def
+                     ? 1
+                     : 0;
+        }
+        return n;
+    };
+    for (int i = 0; i < 3000 && lying("SS_Berth") < 3; ++i) {
+        yard.sim->step();
+    }
+    CHECK(lying("SS_Berth") == 3);
+    {  // all of it saved with the ship
+        SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+        INFO(loaded.error);
+        HULL_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+        loaded.sim->stepMany(200);
+        yard.sim->stepMany(200);
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    }
+
+    // Research at the desk is the colony's own.
+    for (const Entity e : crew) {
+        reg.get<Needs>(e).rest = 1.0f;
+    }
+    std::string why;
+    std::string project;
+    for (const ResearchProject& p : yard.sim->research().projects()) {
+        if (project.empty() && yard.sim->research().available(p)) {
+            project = p.defName;
+        }
+    }
+    HULL_REQUIRE(yard.sim->research().setCurrent(project, why));
+    const double before = yard.sim->research().progress(project);
+    for (int i = 0; i < 6000 && yard.sim->research().progress(project) <= before; ++i) {
+        yard.sim->step();
+    }
+    CHECK((yard.sim->research().progress(project) > before));
+    CHECK(deck.research().progress(project) == yard.sim->research().progress(project));
+
+    // Into the cold.
+    FacilityCommand sleep;
+    sleep.building = all("SS_CryoCasket").front();
+    sleep.action = "enter";
+    sleep.pawn = crew[1];
+    deck.submit(sleep);
+    for (int i = 0; i < 1500 && !deck.facilities().inStasis(crew[1]); ++i) {
+        yard.sim->step();
+    }
+    CHECK(deck.facilities().inStasis(crew[1]));
+
+    // Ill (wounds they patch themselves these days): into a medical bed, watched by the monitor, and tended there.
+    reg.get_or_emplace<GearChoice>(crew[0]).selfTend = false;
+    HULL_REQUIRE(deck.health().contract(crew[0], deck.health().diseaseId("Flu")));
+    bool inBed = false;
+    bool tended = false;
+    for (int i = 0; i < 6000 && !(inBed && tended); ++i) {
+        yard.sim->step();
+        inBed = inBed || reg.get<Health>(crew[0]).rest == RestKind::HospitalBed;
+        for (const Event& e : deck.events()) {
+            tended = tended || (e.type == EventType::PawnTended && e.target == crew[0]);
+        }
+    }
+    CHECK(inBed);
+    CHECK(tended);
+}
+
+TEST_CASE("Starship: stores go up the ramp into the hold and down again") {
+    HullYard yard(4, true);
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.sim->step();
+    CHECK_FALSE(yard.order(StarshipCommand{"LoadStores"}).empty());
+    const CellPos foot{28, 56, 0};
+    int packed = 0;
+    for (int x = -2; x <= 2; ++x) {
+        const Entity stack = yard.sim->things().spawn(x == 0 ? "MedicineIndustrial" : "MealSimple", CellPos{foot.x + x, foot.y + 1, 0}, 10);
+        packed += stack != kNoEntity ? 1 : 0;
+    }
+    CHECK(packed == 5);
+    std::string failed = yard.order(StarshipCommand{"LoadStores"});
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    const int tile = starshipDeckTile(*yard.sim->world(), *hullDefs());
+    HULL_REQUIRE(yard.sim->otherMap(tile) != nullptr);
+    const auto count = [](const Sim& sim, const char* def) {
+        int n = 0;
+        for (const auto [e, thing, stack, pos] : sim.things().registry().view<const Thing, const StackCount, const Position>().each()) {
+            (void)e;
+            (void)pos;
+            n += sim.defs().get(thing.def).defName() == def ? stack.count : 0;
+        }
+        return n;
+    };
+    CHECK(count(*yard.sim, "MealSimple") == 0);
+    CHECK(count(*yard.sim->otherMap(tile), "MealSimple") == 40);
+    CHECK(count(*yard.sim->otherMap(tile), "MedicineIndustrial") == 10);
+    failed = yard.order(StarshipCommand{"UnloadStores"});
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    CHECK(count(*yard.sim, "MealSimple") == 40);
+    CHECK(count(*yard.sim, "MedicineIndustrial") == 10);
+    CHECK(count(*yard.sim->otherMap(tile), "MealSimple") == 0);
+    yard.sim->stepMany(50);
+}
+
+TEST_CASE("Starship: raiders shoot at it where it stands") {
+    HullYard yard;
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.state().holdFire = true;
+    yard.sim->step();
+    HULL_REQUIRE(yard.ship() != nullptr);
+    const float whole = yard.ship()->hp;
+    yard.sim->submit(StartRaidCommand{"Pirate", 900.0f, 1});
+    int hitAt = -1;
+    for (int i = 0; i < 12000 && hitAt < 0; ++i) {
+        yard.sim->step();
+        hitAt = yard.ship()->hp < whole ? i : -1;
+    }
+    CHECK(hitAt >= 0);
+    // Whatever that did to its loose parts is in the save.
+    yard.sim->stepMany(300);
+    SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+    INFO(loaded.error);
+    HULL_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    loaded.sim->stepMany(100);
+    yard.sim->stepMany(100);
+    CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+}
+
+TEST_CASE("Starship: a blast takes parts off, the masts are its eyes, and the crane puts them back") {
+    HullYard yard;
+    yard.build();
+    yard.state().stage = StarshipStage::Ready;
+    yard.state().fuel = 3000.0f;
+    yard.sim->step();
+    const ShipBattery& battery = yard.sim->starship().battery();
+    CHECK(battery.partCount() == 7 + 2 + 2);  // guns, engines, masts
+    const float far = yard.sim->starship().sight();
+    std::vector<size_t> masts;
+    for (size_t i = 0; i < battery.partCount(); ++i) {
+        if (battery.part(i).piece == "SS_Mast") {
+            masts.push_back(i);
+        }
+    }
+    HULL_REQUIRE(masts.size() == 2);
+    // A bomb between the masts on the bridge roof: 26 m ahead of the middle, 12 m up, nose to the east.
+    const ShipPoint mast = battery.partMiddle(masts[0]);
+    Explosion bomb;
+    bomb.x = yard.ship()->x + 35.0f - static_cast<float>(mast.y);
+    bomb.y = yard.ship()->y;
+    bomb.z = yard.ship()->z + static_cast<float>(mast.z);
+    bomb.radius = 6.0f;
+    bomb.damage = 5000.0f;
+    yard.sim->combat().explode(bomb);
+    yard.sim->step();
+    CHECK(battery.part(masts[0]).broken());
+    CHECK(battery.part(masts[1]).broken());
+    CHECK(yard.sim->starship().sight() == doctest::Approx(far * 0.5f));
+    Snapshot snap;
+    yard.sim->writeSnapshot(snap);
+    HULL_REQUIRE(snap.starship.parts.size() == battery.partCount());
+    CHECK(snap.starship.parts[masts[0]] == 0.0f);
+    {
+        SaveLoadResult loaded = loadSim(saveSim(*yard.sim), hullDefs());
+        INFO(loaded.error);
+        HULL_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->starship().battery().part(masts[0]).broken());
+        CHECK(loaded.sim->stateHash() == yard.sim->stateHash());
+    }
+    std::string why;
+    int bills = 0;
+    while (bills < 40 && !yard.sim->starship().partsWhole() && yard.work("Starship_Mend", why)) {
+        ++bills;
+    }
+    INFO(why);
+    CHECK(yard.sim->starship().partsWhole());
+    CHECK(yard.sim->starship().sight() == doctest::Approx(far));
+}
+
+TEST_CASE("Starship: an engine shot off brings it down, and its crew gets it flying again") {
+    HullYard yard;
+    Entity pilot = kNoEntity;
+    HULL_REQUIRE(yard.fly(pilot));
+    const ShipBattery& battery = yard.sim->starship().battery();
+    int engine = -1;
+    for (size_t i = 0; i < battery.partCount(); ++i) {
+        engine = engine < 0 && battery.part(i).piece == "SS_Engine" ? static_cast<int>(i) : engine;
+    }
+    HULL_REQUIRE(engine >= 0);
+    StarshipCommand off{"BreakPart"};
+    off.tile = engine;
+    std::string failed = yard.order(off);
+    INFO(failed);
+    HULL_REQUIRE(failed.empty());
+    CHECK(yard.sim->starship().lostEngines() == 1);
+    for (int i = 0; i < 6000 && yard.ship()->phase != AircraftPhase::Parked; ++i) {
+        yard.sim->step();
+    }
+    CHECK(yard.ship()->phase == AircraftPhase::Parked);
+    CHECK_FALSE(yard.sim->starship().groundedWhy(1.0f).empty());
+    CHECK(yard.until("part mended", 13 * kSecondsPerHour));
+    CHECK(yard.sim->starship().lostEngines() == 0);
+    CHECK(yard.sim->starship().groundedWhy(1.0f).empty());
 }

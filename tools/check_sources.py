@@ -22,7 +22,9 @@ SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/desi
 
 EXCEPTIONS = {
     "Chitinid_Queen": "she lives in the great insect lair, made with the map (LairRules, docs/design/insect-lair.md)",
-    "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN,
+    "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN, "SS_Berth": SHIPS_OWN, "SS_MedBed": SHIPS_OWN, "SS_Monitor": SHIPS_OWN,
+    "SS_Stool": SHIPS_OWN, "SS_CrewSeat": SHIPS_OWN, "SS_MessTable": SHIPS_OWN, "SS_Stove": SHIPS_OWN, "SS_PasteMachine": SHIPS_OWN,
+    "SS_Larder": SHIPS_OWN, "SS_CryoCasket": SHIPS_OWN, "SS_ResearchDesk": SHIPS_OWN,
     "ShipStructuralBeam": OLD_SHIP, "ShipCryptosleepCasket": OLD_SHIP, "ShipReactor": OLD_SHIP, "ShipEngine": OLD_SHIP,
     "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,
     "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,

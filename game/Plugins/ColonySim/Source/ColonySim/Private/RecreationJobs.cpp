@@ -127,7 +127,7 @@ bool JobSystem::strollCell(Entity pawn, CellPos& out, bool wander) {
     const auto usable = [&](CellPos c) {
         // Inside its allowed area (sneed 2026-12-07: Home keeps pawns from venturing too far).
         return map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
-               (areas_ == nullptr || areas_->allows(pawn, c)) && canReach(from, c);
+               (areas_ == nullptr || areas_->allowsWork(pawn, c)) && canReach(from, c);
     };
     if (wander) {
         // Integer offsets from the hash, no trigonometry: the same answer on every platform.
@@ -180,7 +180,7 @@ bool JobSystem::fishingCell(Entity pawn, CellPos& out) {
                 int wy = 0;
                 if (map_.inBounds(c) && map_.walkable(c) && isOutdoorsCell(c) && fishingWay(map_, c, wx, wy) &&
                     !reservedByOther(JobTarget{kNoEntity, c}, pawn) && !avoiding(pawn, JobTarget{kNoEntity, c}) &&
-                    (areas_ == nullptr || areas_->allows(pawn, c)) && canReach(from, c)) {
+                    (areas_ == nullptr || areas_->allowsWork(pawn, c)) && canReach(from, c)) {
                     out = c;
                     return true;
                 }

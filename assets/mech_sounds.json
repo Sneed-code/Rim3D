@@ -8957,7 +8957,10 @@
    ]
   },
   "Mech_Tunneler": {
-   "states": {},
+   "states": {
+    "stunned": "Mech_Termite_StunnedLoop",
+    "idleLoop": "Mech_Termite_IdleLoop"
+   },
    "fx": [],
    "events": [
     {

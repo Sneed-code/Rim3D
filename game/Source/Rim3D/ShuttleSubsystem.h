@@ -47,7 +47,7 @@ struct FShuttlePose
  * cosmetic: the flight in from a long way off in forward flight, the rear engines swivelling down to hover, the vertical
  * descent with the gear coming down, the door sliding open once the jets spool down, and the reverse on the way out. The jets
  * burn with flames, light the ground and blow dust out from under the shuttle, and the grass around leans away from it
- * (MPC_Downwash in the plant material).
+ * (MPC_Wind in the plant material).
  *
  * The model is the Codex shuttle imported by the GunArt commandlet (-List=assets/shuttle.json), one static mesh per moving
  * part; its pivots and the other points are in assets/shuttle.json, read at start and on F6. Without the model the def's

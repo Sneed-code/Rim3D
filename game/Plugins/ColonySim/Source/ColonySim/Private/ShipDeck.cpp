@@ -225,6 +225,33 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
         }
     }
 
+    // ---- What one uses like the same thing in a base: its cells stay open here, the thing itself takes them -----------------------
+    std::vector<uint8_t> used(deck.size(), 0);
+    for (const nlohmann::json& row : shipDeckList(plan, "furniture")) {
+        ShipDeckThing thing;
+        thing.def = shipDeckText(row, "def");
+        const std::string face = shipDeckText(row, "face");
+        thing.face = face == "East" ? Rot4::East : face == "South" ? Rot4::South : face == "West" ? Rot4::West : Rot4::North;
+        const Def* def = defs.find("Things", thing.def.c_str());
+        if (def == nullptr || !row.contains("cell") || !shipDeckCell(row["cell"], map, thing.cell)) {
+            error = "the ship's deck plan has furniture that is none: " + thing.def;
+            return false;
+        }
+        const CellRect r = footprintRect(thing.cell, std::max(1, static_cast<int>(def->numberAt("size", 0, 1.0))),
+                                         std::max(1, static_cast<int>(def->numberAt("size", 1, 1.0))), thing.face);
+        for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+            for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                const CellPos c{x, y, 0};
+                if (!map.inBounds(c) || !map.walkable(c) || used[static_cast<std::size_t>(y * w + x)] != 0) {
+                    error = "no room aboard for the " + def->label();
+                    return false;
+                }
+                used[static_cast<std::size_t>(y * w + x)] = 1;
+            }
+        }
+        out.furniture.push_back(std::move(thing));
+    }
+
     // ---- Walls and furniture, as measured from the models ---------------------------------------------------------------------
     std::vector<SolidPlate> plates;
     for (const nlohmann::json& row : shipDeckList(plan, "solids")) {
@@ -243,7 +270,7 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 const CellPos c{x, y, 0};
-                if (!map.walkable(c) || map.solids().cellState(c) != SolidCell::Full) {
+                if (!map.walkable(c) || used[static_cast<std::size_t>(y * w + x)] != 0 || map.solids().cellState(c) != SolidCell::Full) {
                     continue;
                 }
                 float top = 0.0f;
@@ -270,7 +297,7 @@ bool stampShipDeck(const DefDatabase& defs, Map& map, ShipDeck& out, std::string
             const CellPos c{x, y, 0};
             if (map.walkable(c)) {
                 ++out.openCells;
-                if (!regions.canReach(out.arrival, c)) {
+                if (used[static_cast<std::size_t>(y * w + x)] == 0 && !regions.canReach(out.arrival, c)) {
                     shut.push_back(c);
                 }
             }

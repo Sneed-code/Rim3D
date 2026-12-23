@@ -5,6 +5,7 @@
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "Engine/Texture2D.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
@@ -13,6 +14,7 @@
 #include "LampArt.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionDDX.h"
 #include "Materials/MaterialExpressionDDY.h"
@@ -362,7 +364,7 @@ namespace
 			From->ConstDefaultValue = Default;
 			Add(Name, From);
 		}
-		void Texture(const TCHAR* Name, UTexture2D* Default, EMaterialSamplerType Sampler)
+		void Texture(const TCHAR* Name, UTexture* Default, EMaterialSamplerType Sampler)
 		{
 			auto* Param = ImperialArtNode<UMaterialExpressionTextureObjectParameter>(Material, -1000, Row);
 			Param->ParameterName = Name;
@@ -812,6 +814,74 @@ namespace
 		return Material;
 	}
 
+	// What the starship's windows show while it stands on the ground (UImperialDeckSubsystem): the picture of the map taken all
+	// round from the bridge, looked up by the way one looks, so near and far stay where they are. Light as it was, times the hour.
+	const TCHAR* const ImperialArtOutsideCode = TEXT(
+		"float3 d = -Cam;\n"
+		"float3 w = d.x * AxisX.xyz + d.y * AxisY.xyz + d.z * AxisZ.xyz;\n"
+		"return min(TextureCubeSampleLevel(Round, RoundSampler, w, 0).rgb, 60000.0) * Level;\n");
+
+	bool ImperialArtOutsideMaster()
+	{
+		UTexture* const Sky = LoadObject<UTexture>(nullptr, TEXT("/Engine/EngineResources/DefaultTextureCube.DefaultTextureCube"));
+		UMaterial* const Material = Sky ? ImperialArtMaster(TEXT("M_StarshipOutside")) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetShadingModel(MSM_Unlit);
+		Material->TwoSided = true;
+		FImperialArtCode Code(Material, TEXT("Starship outside"), ImperialArtOutsideCode, -600);
+		Code.Add(TEXT("Cam"), ImperialArtNode<UMaterialExpressionCameraVectorWS>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Round"), Sky, UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Sky));
+		Code.Vector(TEXT("AxisX"), FLinearColor(1.0f, 0.0f, 0.0f));
+		Code.Vector(TEXT("AxisY"), FLinearColor(0.0f, 1.0f, 0.0f));
+		Code.Vector(TEXT("AxisZ"), FLinearColor(0.0f, 0.0f, 1.0f));
+		Code.Scalar(TEXT("Level"), 1.0f);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_EmissiveColor);
+		return ImperialArtFinish(Material);
+	}
+
+	// The sea of cloud under the starship in flight: heaps of three sizes that slide past, lit by the game's own sun. The sheet is
+	// 20 km wide and reads its place from the plane's coordinates, so far places stay sharp.
+	const TCHAR* const ImperialArtCloudCode = TEXT(IMPERIAL_ART_NOISE
+		"float2 p = UV * 20000.0 + float2(0.0, -Speed * T);\n"
+		"float h[3];\n"
+		"for (int k = 0; k < 3; ++k) {\n"
+		"  float2 q = p + float2(k == 1 ? 12.0 : 0.0, k == 2 ? 12.0 : 0.0);\n"
+		"  float a = Noise.Value(float3(q / 620.0, T * 0.004));\n"
+		"  float b = 1.0 - abs(Noise.Value(float3(q / 190.0, T * 0.01 + 7.0)) * 2.0 - 1.0);\n"
+		"  float c = 1.0 - abs(Noise.Value(float3(q / 61.0, T * 0.02 + 3.0)) * 2.0 - 1.0);\n"
+		"  float e = Noise.Value(float3(q / 17.0, T * 0.03));\n"
+		"  h[k] = a * 150.0 + b * a * 70.0 + c * a * 22.0 + e * 4.0;\n"
+		"}\n"
+		"OutNormal = normalize(float3(h[0] - h[1], h[0] - h[2], 14.0));\n"
+		"float deep = saturate(h[0] / 190.0);\n"
+		"return lerp(float3(0.42, 0.47, 0.55), float3(0.88, 0.89, 0.90), smoothstep(0.15, 0.75, deep));\n");
+
+	bool ImperialArtCloudMaster()
+	{
+		UMaterial* const Material = ImperialArtMaster(TEXT("M_StarshipClouds"));
+		if (!Material)
+		{
+			return false;
+		}
+		FImperialArtCode Code(Material, TEXT("Starship clouds"), ImperialArtCloudCode, -600);
+		ImperialArtCoordinates(Code, 0, TEXT("UV"), nullptr, nullptr);
+		Code.Add(TEXT("T"), ImperialArtNode<UMaterialExpressionTime>(Material, -1000, Code.Row));
+		Code.Scalar(TEXT("Speed"), 45.0f);
+		Code.Output(TEXT("OutNormal"), CMOT_Float3);
+		Code.Finish();
+		auto* const Rough = ImperialArtNode<UMaterialExpressionScalarParameter>(Material, -400, 300);
+		Rough->ParameterName = TEXT("Rough");
+		Rough->DefaultValue = 1.0f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutNormal"), MP_Normal);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		return ImperialArtFinish(Material);
+	}
+
 	UMaterialInstanceConstant* ImperialArtSlot(FImperialArtLook& Look, const FString& Slot)
 	{
 		if (Slot == TEXT("IS_GlassClear") || Slot == TEXT("SS_Marks"))
@@ -1137,6 +1207,11 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 	{
 		Look.Marks = ImperialArtMarkMaster(Look.Sheet(TEXT("SS_Marks"), false, false));
 		Look.Failures += Look.Marks && ImperialArtFinish(Look.Marks) ? 0 : 1;
+	}
+	if (Look.Glass)
+	{
+		Look.Failures += ImperialArtOutsideMaster() ? 0 : 1;  // the ship with real windows is the one that goes places
+		Look.Failures += ImperialArtCloudMaster() ? 0 : 1;
 	}
 	UMaterial* const Jet = ImperialArtJetMaster(Fire);
 	for (UMaterial* Master : {Look.Surface, Look.Glow, Jet})

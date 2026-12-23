@@ -699,7 +699,8 @@ struct ShipCommand {
 // "ToOrbit" (with somebody at the controls; the colonists near it get in), "Land" (from orbit, on world tile `tile`, -1 home),
 // "Jump" (from orbit to another star: those aboard are gone for good), "Board" (`pawn`, a colonist beside the standing ship, goes up
 // the ramp to walk about inside; the pawn is one of the map the ship stands on), "Leave" (`pawn`, one of the inside's map, comes down
-// the ramp again; only while it stands) or the dev action "FinishWarmUp".
+// the ramp again; only while it stands), "LoadStores" (what lies round the foot of the ramp goes into the hold, a stack a cell),
+// "UnloadStores" (what lies in the hold goes down again) or a dev action: "FinishWarmUp", "BreakPart" (part `tile` of its battery comes off).
 struct StarshipCommand {
     std::string action;
     int tile = -1;
@@ -1160,6 +1161,12 @@ struct GearChoiceCommand {
 struct HideGearCommand {
     Entity pawn = kNoEntity;
     bool hide = true;
+};
+
+// The work square (docs/design/areas.md): people on foot take work only within `half` metres of the map's middle each
+// way. 0, or half the map or more: the whole map. Fails under AreaRules workHalfLeastM.
+struct SetWorkSquareCommand {
+    int half = 0;
 };
 
 // The day length (docs/design/day-length.md): `minutes` real minutes a game day lasts at 1x, 48 to 120. Walking,
@@ -1656,7 +1663,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             SetWorkSquareCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

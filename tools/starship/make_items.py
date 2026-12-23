@@ -94,7 +94,7 @@ RECIPES = PARTS + [
 RULES = {"defName": "StarshipRules", "craft": "Starship_Colony", "battery": "Starship", "dockLong": 72, "dockShort": 30,
          "sections": [{"name": s, "label": label, "units": units, "needs": first, "attack": attack} for s, label, units, first, attack, *_ in SECTIONS],
          "lastSiegeHours": 12, "lastSiegeFactor": 2.0, "fuelMax": 3000, "fuelPerSecond": 1.0, "fuelPerTile": 5, "fuelOrbit": 900, "fuelLanding": 200, "fuelTakeOff": 50, "grounded": 0.25, "limp": 0.1,
-         "patchPerHour": 0.02, "gunRange": 220, "ours": ["everything here; the 15 days of warm-up and its raids are RimWorld's, in ShipRules"], "source": SOURCE,
+         "patchPerHour": 0.02, "gunRange": 220, "blindRange": 0.5, "refitHours": 12, "refitHealth": 0.25, "ours": ["everything here; the 15 days of warm-up and its raids are RimWorld's, in ShipRules"], "source": SOURCE,
          "note": "Written by tools/starship/make_items.py. Fuel is chemfuel: fuelPerSecond in the air (a real second at 1x), fuelPerTile across the world, fuelOrbit up and fuelLanding down again."}
 
 RESEARCH = {"defName": "ThresholdDrive", "label": "Threshold drive", "description": "How voidstone, wound with gold and driven hard enough, lets a ship step from one star to the next.", "techLevel": "Spacer", "baseCost": 6000,
