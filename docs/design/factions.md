@@ -36,7 +36,7 @@ raid's budget one of them takes). `tactics` 0 just comes at you, 1 uses memory a
 | **Pirates** (`Pirate`) | modern | always | from day 12 |
 | **The Hollow Choir** (`HollowChoir`), cultists | modern | always | from day 15 |
 | **The Red Ledger** (`RedLedger`), mercenaries | modern | always | from day 18; the most skilled |
-| **The Gorewired** (`Gorewired`), cyberpsychotic cannibals | modern | always | from day 22; cost 1.5 a head |
+| **The Gorewired** (`Gorewired`), cyberpsychotic cannibals | modern | always | from day 22; cost 1.2 a head |
 
 Factions that are at war from the start (not the last four) can be won over. `emerges`: the day **and** the raid points that must be reached, or `anyway` (three times
 the day) for a colony that stays small. Until then `beforeThen` stands in for them, in raids and in quests (`RaidSystem::foeNow`).
@@ -66,13 +66,14 @@ There is one commander, not two: `CommanderSystem` ([commander.md](commander.md)
    blind. What they saw is kept for 6 days.
 2. **The way in** is weighed from what is known: guns seen, places where their own fell, distance and walls. Nothing the raiders haven't seen counts.
 3. **Memory.** Every faction remembers for 25 days where it lost people and what shot them, and comes another way, or with another plan.
-4. **Regrouping.** After 30% losses, if it isn't hopeless (three to one), they fall back once, gather and come again. Lost for good, they run.
+4. **Regrouping.** After 22% losses, if it isn't hopeless (three to one), they fall back once, gather and come again. The Gorewired never do.
+   Whoever gets away with loot is no loss, and nobody takes an old shirt while there is silver (loads under a tenth of the best one are left).
 5. **Small raids** (under 14) stay together: splitting six people loses. They use 1 to 4.
 
 **One thing at a time**: a raid waiting for its scouts or for the night waits while something else goes on at home (`Sim::homeBusy`), and the narrator starts nothing in the 6 hours before it.
 
 ## Proof
 
-`simrun --faction-raids N [--raid-faction X] [--faction-points P] [--seed S]`: each faction raids three bases (an open camp, a walled one with one gate, one with guns on
-one side) three times in a row, with plans on and off. Off means the same people with the same goal, without scouts, memory, chosen way in and regrouping.
+`simrun --faction-raids N [--raid-faction X] [--faction-points P] [--seed S]`: each faction raids four bases (an open camp, a walled one with one gate, one with guns on
+one side, a wide one with guns on three sides and none on the north) three times in a row, with plans on and off. Off means the same people with the same goal, without scouts, memory, chosen way in and regrouping.
 Results: BENCH

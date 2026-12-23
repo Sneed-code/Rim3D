@@ -65,7 +65,7 @@ A faction can have its own weights (`styles`); the Gorewired hunt as a **Pack**.
 
 `CommanderPlans.cpp`, `WarMemory.h`; what it is for: [factions.md](factions.md). Kept per faction and saved: what its people saw of the base (guns, walls, way in; `scoutStaleDays`),
 where they fell and what killed them (`spotDays` 25). `pickWayIn` tries `wayTries` places at the edge and takes the cheapest walk past known guns (`gunCost`) and old graves (`fallenCost`).
-`regroup` pulls everybody back once after `regroupLost` 30%, unless outmatched by more than `regroupRatio` 3 to 1. Raids under `smallRaidMin` 14 are not split into groups:
+`regroup` pulls everybody back once after `regroupLost` 22%, unless outmatched by more than `regroupRatio` 3 to 1. Raids under `smallRaidMin` 14 are not split into groups:
 in simulated raids splitting them made melee factions and the Gorewired much worse.
 
 ## Defending

@@ -92,6 +92,8 @@ add_test(NAME simrun_roundtrip_rain COMMAND simrun --seed 1 --size 256 --days 1.
 add_test(NAME simrun_narrator COMMAND simrun --seed 42 --size 128 --days 15.7 --start Crashlanded --narrator Orrin --armed --check)
 # Raid soak (F7, docs/design/raid-soak.md): firefights and raids over a few seeds. The nightly workflow runs many more.
 add_test(NAME simrun_raid_soak COMMAND simrun --seed 1 --raid-soak 3)
+# Pirates raid four kinds of base, with their plans and without (docs/design/factions.md): fails when a raid is stuck.
+add_test(NAME simrun_faction_raids COMMAND simrun --seed 1 --faction-raids 1 --raid-faction Pirate --faction-points 900)
 
 # Big battles (docs/design/big-battles.md): 100 a side, one of them an army under one squad order. The budget is far over what
 # it costs (about 3 ms on the cloud box) and only catches a step that has become several times dearer.

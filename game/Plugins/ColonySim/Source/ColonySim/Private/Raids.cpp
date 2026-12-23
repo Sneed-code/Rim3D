@@ -2174,6 +2174,8 @@ void RaidSystem::thinkLoot(Squad& squad) {
         float value;
         Entity item;
     };
+    constexpr float kWorthTaking = 0.1f;  // of the best load on the map (ours)
+    float best = 0.0f;
     std::vector<Candidate> candidates;
     bool listed = false;
     Regions& regions = map_.regions();
@@ -2192,12 +2194,21 @@ void RaidSystem::thinkLoot(Squad& squad) {
         if (!listed) {
             listed = true;
             for (const auto [item, thing, pos, stack] : reg.view<const Thing, const Position, const StackCount>().each()) {
-                if (thing.category != ThingCategory::Item || std::binary_search(claimed.begin(), claimed.end(), item)) {
+                if (thing.category != ThingCategory::Item) {
                     continue;
                 }
                 const float market = thing.def.value < marketValue_.size() ? marketValue_[thing.def.value] : 0.0f;
-                candidates.push_back(Candidate{(market > 0.0f ? market : 0.1f) * static_cast<float>(stack.count), item});
+                // What one of them can carry off counts, not the whole heap.
+                const double mass = std::max(0.001, defs_.get(thing.def).number("stats.mass", 1.0));
+                const int load = std::clamp(static_cast<int>(static_cast<double>(rules_.stealMass) / mass), 1, std::max(1, stack.count));
+                const float haul = (market > 0.0f ? market : 0.1f) * static_cast<float>(load);
+                best = std::max(best, haul);
+                if (!std::binary_search(claimed.begin(), claimed.end(), item)) {
+                    candidates.push_back(Candidate{haul, item});
+                }
             }
+            // Nobody goes home with an old shirt while there is silver in the store.
+            std::erase_if(candidates, [&](const Candidate& c) { return c.value < kWorthTaking * best; });
             std::sort(candidates.begin(), candidates.end(), [](const Candidate& a, const Candidate& b) {
                 return a.value != b.value ? a.value > b.value : a.item < b.item;
             });
@@ -2419,6 +2430,10 @@ void RaidSystem::stepStrategies() {
                 }
                 const CellPos c = cellOf(p);
                 if (atMapEdge(c, w, h)) {
+                    if (!reg.valid(r->loot) || !reg.all_of<Raider>(r->loot)) {
+                        // It got away with what it came for: that is no loss, and the rest don't lose heart over it.
+                        squad.started = std::max(1, squad.started - 1);
+                    }
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
                 }

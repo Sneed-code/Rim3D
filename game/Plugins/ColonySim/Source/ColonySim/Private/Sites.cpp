@@ -35,6 +35,7 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/SiteGen.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Troops.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -975,7 +976,7 @@ void SiteSystem::man(Site& site) {
         for (size_t i = 0; i < from.count(list.c_str()); ++i) {
             const Def* d = defs.find("PawnKinds", from.textAt(list.c_str(), i));
             if (d != nullptr) {
-                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("combatPower", 50.0)))});
+                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("combatPower", 50.0)) * readTroops(side, d).cost)});
             }
         }
     }
@@ -1058,6 +1059,10 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
             things.destroy(pawn);
             return kNoEntity;
         }
+        const TroopSpec troops = readTroops(defs.find("Factions", site.guards), person);
+        if (troops.any()) {
+            trainTroop(defs, troops, seed, who);  // as good as that side's raiders (factions.md)
+        }
         sim_.giveLooks(pawn, seed, who.female, "Baseline");
         reg.emplace<Colonist>(pawn, std::move(who));
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
@@ -1069,6 +1074,9 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
             if (static_cast<double>(rng.unit()) < person->number((at + ".chance").c_str(), 1.0)) {
                 carry(person->text((at + ".thing").c_str()), person->text((at + ".stuff").c_str()));
             }
+        }
+        if (troops.any()) {
+            outfitTroop(things, *sim_.health_, defs, troops, seed, pawn);
         }
     } else {
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});

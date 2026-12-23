@@ -1056,6 +1056,10 @@ void CommanderSystem::think(Army& army) {
     }
     const bool reserve = std::any_of(army.groups.begin(), army.groups.end(), [](const ArmyGroup& g) { return g.task == ArmyTask::Wait; });
     army.beaten = !reserve && against >= rules_.withdrawRatio * static_cast<float>(able_) ? army.beaten + 1 : 0;
+    // Losing people without getting anywhere: better to break off in good time and try another side than to be ground down.
+    if (lost >= rules_.regroupLost && style.breakLost <= 1.0f && lost < style.breakLost && against >= 0.5f * static_cast<float>(able_) && regroup(army, against)) {
+        return;
+    }
     if (lost >= style.breakLost || army.beaten >= rules_.withdrawLooks) {
         if (style.breakLost > 1.0f) {
             army.beaten = 0;  // they don't know the word (a frenzied pack)

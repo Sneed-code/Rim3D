@@ -306,8 +306,7 @@ void CommanderSystem::lookAround(uint32_t raid, Entity watcher) {
 // ---- Coming again from another side ------------------------------------------------------------------------------------
 
 bool CommanderSystem::regroup(Army& army, float against) {
-    const float lost = static_cast<float>(army.started - able_) / static_cast<float>(std::max(1, army.started));
-    if (!state_.planning || army.raid == 0 || army.tries >= rules_.regroups || lost > rules_.regroupLost ||
+    if (!state_.planning || army.raid == 0 || army.tries >= rules_.regroups ||
         against > rules_.regroupRatio * static_cast<float>(able_)) {
         return false;
     }

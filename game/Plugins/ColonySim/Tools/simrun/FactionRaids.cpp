@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -31,7 +32,8 @@ constexpr int kMid = kSize / 2;
 constexpr int kHalf = 13;             // the base is this many cells to each side of the middle
 constexpr int kLookSteps = 14400;     // a scouting party has this long
 constexpr int kRaidLimit = 21600;     // and a raid this
-constexpr const char* kBases[] = {"open camp", "walled, one gate", "guns on one side"};
+constexpr const char* kBases[] = {"open camp", "walled, one gate", "guns on one side", "guns, one bare side"};
+constexpr int kBaseCount = static_cast<int>(std::size(kBases));
 
 struct Outcome {
     int raids = 0;
@@ -125,6 +127,13 @@ void build(Sim& sim, int base, float points) {
         if (points >= 1500.0f) {
             gunAt(sim, kMid - 6, a - 4, 0, 1);
             gunAt(sim, kMid + 6, a - 4, 0, 1);
+        }
+    }
+    if (base == 3) {  // a wider place: guns out on three sides that can't reach behind the houses, the north left bare
+        for (const int off : {-7, 7}) {
+            gunAt(sim, kMid + off, kMid - 30, 0, 1);
+            gunAt(sim, kMid - 30, kMid + off, 1, 0);
+            gunAt(sim, kMid + 30, kMid + off, -1, 0);
         }
     }
 }
@@ -313,11 +322,11 @@ int run(uint64_t firstSeed, int seeds, float points, int raids, const std::strin
         std::fprintf(stderr, "--faction-raids needs the game's defs, a faction that raids and at least one seed\n");
         return 2;
     }
-    std::printf("%-12s %-17s %-6s raids  got-it  came lost%%  colonists down/dead  stolen taken eaten blown wiped regroup stuck\n", "faction", "base", "plans");
+    std::printf("%-12s %-20s %-6s raids  got-it  came lost%%  colonists down/dead  stolen taken eaten blown wiped regroup stuck\n", "faction", "base", "plans");
     int stuck = 0;
     for (const std::string& name : who) {
         Outcome all[2];
-        for (int base = 0; base < 3; ++base) {
+        for (int base = 0; base < kBaseCount; ++base) {
             for (const bool planning : {false, true}) {
                 Outcome sum;
                 for (int k = 0; k < seeds; ++k) {
@@ -332,7 +341,7 @@ int run(uint64_t firstSeed, int seeds, float points, int raids, const std::strin
                     }
                 }
                 const auto line = [&](const char* where, const Outcome& o) {
-                    std::printf("%-12s %-17s %-6s %5d %6.0f%% %5d %4.0f%% %11.1f/%.1f %12.0f %5d %5d %5d %5d %7d %5d ", name.c_str(), where, planning ? "on" : "off", o.raids,
+                    std::printf("%-12s %-20s %-6s %5d %6.0f%% %5d %4.0f%% %11.1f/%.1f %12.0f %5d %5d %5d %5d %7d %5d ", name.c_str(), where, planning ? "on" : "off", o.raids,
                                 100.0 * o.goals / std::max(1, o.raids), o.came, 100.0 * o.lost / std::max(1, o.came), static_cast<double>(o.ownDown) / std::max(1, o.raids),
                                 static_cast<double>(o.ownDead) / std::max(1, o.raids), static_cast<double>(o.stolen) / std::max(1, o.raids), o.taken, o.eaten, o.blown, o.wiped,
                                 o.regrouped, o.stuckOn);
@@ -349,7 +358,7 @@ int run(uint64_t firstSeed, int seeds, float points, int raids, const std::strin
                 }
                 all[planning ? 1 : 0].add(sum);
                 stuck += sum.stuckOn;
-                if (base == 2) {
+                if (base == kBaseCount - 1) {
                     line("ALL", all[planning ? 1 : 0]);
                 }
             }
