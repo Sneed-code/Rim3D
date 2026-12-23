@@ -1,0 +1,14 @@
+[
+ {
+  "defName": "ShipDeckRules",
+  "source": "ours (docs/design/imperial-ship.md \"Aboard\"; sneed 2026-12-23: join the rooms so one can walk and fight through them)",
+  "plan": "imperial_deck",
+  "name": "Concord cruiser",
+  "kind": "ConcordCruiser",
+  "door": "IS_DeckDoor",
+  "points": 900,
+  "glow": 0.8,
+  "ours": ["plan", "name", "kind", "door", "points", "glow"],
+  "notes": "The imperial cruiser's inside, a map of its own on the open water next to Thalassa. `plan` is data/ships/<plan>.json, written by tools/imperial/deck_plan.py. `points` are the threat points of those on guard: 100 is one janissary."
+ }
+]

@@ -7,6 +7,8 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 | `islib.py`, `ornaments.py` | the kit: plates, pipes, windows, machinery; the orbit star, scrolls, sun discs, name boards |
 | `guns.py`, `ship.py`, `inside.py`, `decks.py` | the guns, the outside, the rooms (`decks.py`: engine room, quarters, mess, armoury) |
 | `roomkit.py` | walls, ribs, floors, ceilings, doors, crates and the list of lamps |
+| `passages.py` | passages, crossings, door frames and leaves, the hangar's cradle |
+| `deck_plan.py <../../data/ships/imperial_deck.json> [--look top.png]` | lays rooms and passages out as one deck and measures the solid shapes; `--views` prints the smoke test's cameras |
 | `furniture.py` | what stands in the rooms: command cradle, desks, seats, chart table, racks; `inside.py --room trial --view 1..6` shows it by itself |
 | `make_screens.py <out>` | the sheet with twelve screen pictures and the chart table's city |
 | `make_sheets.py <scans> <out>` | tiling 2K sheets from ambientCG scans (CC0): Metal007, 021, 022, 046A, 048C, MetalPlates013, PaintedMetal011, DiamondPlate008C, Scratches003, 005, Fabric030, Leather026 |
@@ -14,7 +16,7 @@ Need: `pip install bpy==5.3.1 pillow numpy`, ffmpeg. Everything is rebuilt by sc
 | `make_defs.py` | writes `data/defs/ShipGuns` and `data/defs/Ships` from the model, so guns sit where they are drawn |
 | `make_sounds.py` | the six sounds, from CC0 freesound recordings (list inside) |
 | `scene.py` | pictures of the outside; `--city` lays it at true size for the Thalassa views, `--save` keeps the .blend |
-| `inside.py <sheets> <out.png> --room hangar\|corridor\|bridge\|engine\|quarters\|mess\|armoury [--view 2] [--suits <v4wpke models/legion>]` | pictures of the rooms |
+| `inside.py <sheets> <out.png> --room hangar\|corridor\|bridge\|engine\|quarters\|mess\|armoury [--view 2] [--suits <v4wpke models/legion>]` | pictures of the rooms; `--room deck --view <name in deck_plan.VIEWS>` shows them joined |
 | `export_models.py <out>`, then `--join` | game models: every piece, gun part and room as GLB at full detail (Nanite thins it out), the whole ship for far away in 3 levels, `ship.json` with every place (copy it to `data/ships/imperial_cruiser.json`) |
 | `film_dump.cpp`, `film.py`, `film_fx.py` | the film: the sim plays the fight, Blender draws what moves, fire and sound are laid on |
 
