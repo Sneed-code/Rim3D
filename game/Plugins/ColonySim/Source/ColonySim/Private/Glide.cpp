@@ -5,6 +5,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Falls.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
