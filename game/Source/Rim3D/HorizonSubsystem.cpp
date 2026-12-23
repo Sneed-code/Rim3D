@@ -14,6 +14,7 @@
 #include "ProceduralMeshComponent.h"
 
 #include "CrashIntroSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
@@ -59,6 +60,11 @@ namespace
 	constexpr int32 HorMaxTilesInFlight = 96;
 	constexpr int32 HorMaxBlocksInFlight = 12;
 	constexpr int32 HorAppliesPerFrame = 32;
+	// A camera faster than this (m/s) sees the land as from higher up: this many seconds of its way, at most this high.
+	constexpr double HorFastFromMps = 100.0;
+	constexpr double HorFastLiftSeconds = 0.2;
+	constexpr double HorFastLiftMaxM = 10000.0;
+	constexpr int32 HorLeftBehindTiles = 64;
 
 	double HorTileSize(int32 Level) { return static_cast<double>(HorTileQuads) * static_cast<double>(1 << Level); }
 
@@ -445,6 +451,9 @@ void UHorizonSubsystem::Teardown()
 	bBuilt = false;
 	BuiltGeneration = -1;
 	LastRefreshCamera = FVector(1.0e12);
+	LastTickCamera = FVector(1.0e12);
+	SpeedLift = 0.0;
+	LastRefreshLift = 0.0;
 	Stats = FHorizonStats();
 }
 
@@ -564,7 +573,7 @@ void UHorizonSubsystem::CollectTiles(const FVector& Camera, TArray<uint64>& Out)
 	const double MW = Land->mapWidth();
 	const double MH = Land->mapHeight();
 	const double Detail = FMath::Max(GHorizonDetail.GetValueOnGameThread(), 1.0f);
-	const double Up = FMath::Max(0.0, Camera.Z - Land->plainHeight());
+	const double Up = FMath::Max3(0.0, Camera.Z - Land->plainHeight(), SpeedLift);
 	TFunction<void(int32, int64, int64)> Visit = [&](int32 Level, int64 I, int64 J)
 	{
 		const double T = HorTileSize(Level);
@@ -613,7 +622,7 @@ void UHorizonSubsystem::CollectBlocks(const FVector& Camera, TArray<uint64>& Out
 {
 	Out.Reset();
 	const double Radius = GHorizonPlantRadius.GetValueOnGameThread();
-	const double Up = FMath::Max(0.0, Camera.Z - Land->plainHeight());
+	const double Up = FMath::Max3(0.0, Camera.Z - Land->plainHeight(), SpeedLift);
 	if (Radius <= 0.0 || Up > Radius || !Kinds || Kinds->IsEmpty())
 	{
 		return;
@@ -787,6 +796,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 {
 	const FVector Camera = CameraSim();
 	LastRefreshCamera = Camera;
+	LastRefreshLift = SpeedLift;
 	bWantRefresh = false;
 	CollectTiles(Camera, WantedTiles);
 	CollectBlocks(Camera, WantedBlocks);
@@ -856,6 +866,15 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		HorUnkey(Key, Level, I, J);
 		PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, Level, I, J, bTex, bWater); }));
 	}
+	// Nearest the camera first, so a fast flight has what is under it before what is far off.
+	const auto BlockAway = [&Camera](uint64 Key)
+	{
+		int32 Flags;
+		int64 I, J;
+		HorUnkey(Key, Flags, I, J);
+		return FMath::Square((static_cast<double>(I) + 0.5) * HorBlockM - Camera.X) + FMath::Square((static_cast<double>(J) + 0.5) * HorBlockM - Camera.Y);
+	};
+	NewBlocks.Sort([&BlockAway](uint64 A, uint64 B) { return BlockAway(A) < BlockAway(B); });
 	for (const uint64 Key : NewBlocks)
 	{
 		if (PendingBlocks.Num() >= HorMaxBlocksInFlight)
@@ -986,6 +1005,84 @@ bool UHorizonSubsystem::GetDrawnHeight(const FVector& World, double& OutZ) const
 	return true;
 }
 
+// Flying fast (docs/design/fly-mode.md) the finest tiles would be behind the camera before they were made: the land is drawn
+// as if from higher up, by how far the camera gets in a fifth of a second, and sharpens again as it slows.
+void UHorizonSubsystem::UpdateSpeedLift(const FVector& Camera, float DeltaTime)
+{
+	// Only the free flight: films and craft keep the land as they were made with.
+	const bool bFast = !bHasFocus && LastTickCamera.X < 1.0e11 && UFlyModeSubsystem::IsFlying(GetWorld());
+	const double Moved = !bFast ? 0.0 : FVector::Dist(Camera, LastTickCamera);
+	LastTickCamera = Camera;
+	if (DeltaTime <= 0.0f)
+	{
+		return;
+	}
+	const double Speed = Moved / DeltaTime;
+	const double Want = FMath::Clamp((Speed - HorFastFromMps) * HorFastLiftSeconds, 0.0, HorFastLiftMaxM);
+	// Up at once, down over a moment, so a jerk of the frame rate doesn't make the land flicker between two sizes.
+	SpeedLift = Want > SpeedLift ? Want : FMath::FInterpTo(SpeedLift, Want, static_cast<double>(DeltaTime), 4.0);
+	if (SpeedLift < 1.0)
+	{
+		SpeedLift = 0.0;
+	}
+}
+
+// While tiles and blocks keep being made (a long fast flight) nothing would ever be dropped: what is far behind goes, and a
+// tile goes as soon as the coarser one that takes its place is drawn, so there is still never a hole.
+void UHorizonSubsystem::DropLeftBehind(const FVector& Camera)
+{
+	if (!PendingTiles.IsEmpty() && Tiles.Num() > WantedTiles.Num() + HorLeftBehindTiles)
+	{
+		const TSet<uint64> Want(WantedTiles);
+		TArray<uint64> Drop;
+		for (const TPair<uint64, FTile>& T : Tiles)
+		{
+			if (Want.Contains(T.Key))
+			{
+				continue;
+			}
+			int32 Level;
+			int64 I, J;
+			HorUnkey(T.Key, Level, I, J);
+			while (Level < HorMaxLevel)
+			{
+				++Level;
+				I >>= 1;
+				J >>= 1;
+				const uint64 Above = HorKey(Level, I, J);
+				if (Want.Contains(Above) && Tiles.Contains(Above))
+				{
+					Drop.Add(T.Key);
+					break;
+				}
+			}
+		}
+		for (const uint64 Key : Drop)
+		{
+			RemoveTile(Key);
+		}
+	}
+	if (!PendingBlocks.IsEmpty())
+	{
+		const double Far = GHorizonPlantRadius.GetValueOnGameThread() + 2.0 * HorBlockM;
+		TArray<uint64> Drop;
+		for (const TPair<uint64, FBlock>& B : Blocks)
+		{
+			int32 Flags;
+			int64 I, J;
+			HorUnkey(B.Key, Flags, I, J);
+			if (FMath::Abs((static_cast<double>(I) + 0.5) * HorBlockM - Camera.X) > Far || FMath::Abs((static_cast<double>(J) + 0.5) * HorBlockM - Camera.Y) > Far)
+			{
+				Drop.Add(B.Key);
+			}
+		}
+		for (const uint64 Key : Drop)
+		{
+			RemoveBlock(Key);
+		}
+	}
+}
+
 void UHorizonSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
@@ -1034,7 +1131,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			TSharedPtr<FHorizonTileData, ESPMode::ThreadSafe> Data = It->Value.Get();
 			RemoveTile(It->Key);
-			if (Data)
+			if (Data && WantedTiles.Contains(It->Key))  // (not one the camera has already left behind)
 			{
 				ApplyTile(It->Key, *Data);
 			}
@@ -1048,7 +1145,7 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 		{
 			TSharedPtr<FHorizonBlockData, ESPMode::ThreadSafe> Data = It->Value.Get();
 			RemoveBlock(It->Key);
-			if (Data)
+			if (Data && WantedBlocks.Contains(It->Key))
 			{
 				ApplyBlock(It->Key, *Data);
 			}
@@ -1060,12 +1157,15 @@ void UHorizonSubsystem::Tick(float DeltaTime)
 	// Where the camera is now: what should be drawn.
 	RefreshTimer += DeltaTime;
 	const FVector Camera = CameraSim();
-	if (bWantRefresh || (RefreshTimer > 0.2f && FVector::Dist(Camera, LastRefreshCamera) > 4.0))
+	UpdateSpeedLift(Camera, DeltaTime);
+	const bool bLiftChanged = (SpeedLift <= 0.0 && LastRefreshLift > 0.0) || FMath::Abs(SpeedLift - LastRefreshLift) > FMath::Max(10.0, LastRefreshLift * 0.25);
+	if (bWantRefresh || (RefreshTimer > 0.2f && (bLiftChanged || FVector::Dist(Camera, LastRefreshCamera) > 4.0)))
 	{
 		RefreshTimer = 0.0f;
 		Refresh(false);
 	}
 
+	DropLeftBehind(Camera);
 	// Once nothing is waiting, drop what is no longer wanted (kept till now so there is never a hole).
 	if (PendingTiles.IsEmpty())
 	{
