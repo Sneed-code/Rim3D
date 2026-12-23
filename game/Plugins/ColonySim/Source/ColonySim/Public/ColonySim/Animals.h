@@ -403,6 +403,9 @@ private:
     void begin(Entity e, Animal& a, const Kind& kind);
     void decide(Entity e, Animal& a, const Kind& kind, Rng& rng);
     bool walkTo(Entity e, Animal& a, const Kind& kind, float x, float y, AnimalMode mode);
+    // Standing in a building or rock (it got past its last wall and stopped there, or the thing was put where it slept): no
+    // walk of its own starts from there, so it goes straight to the nearest free cell. False when it stands free.
+    bool walkOutOfSolid(Entity e, Animal& a, const Kind& kind);
     bool findFood(Entity e, const Kind& kind, Rng& rng, CellPos& out) const;
     bool tryLeave(Entity e, Animal& a, const Kind& kind, Rng& rng);
     void finishEating(Entity e, Animal& a, const Kind& kind);
