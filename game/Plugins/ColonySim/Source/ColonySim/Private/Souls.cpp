@@ -1792,7 +1792,7 @@ void MeleeSystem::soulsStep() {
         if (const Mover* mv = reg.try_get<Mover>(pawn); mv != nullptr && reg.all_of<Position>(pawn) && mv->climbing(reg.get<Position>(pawn).level)) {
             continue;
         }
-        s.value = std::min(souls_.staminaMax, s.value + perStep);
+        s.value = std::min(souls_.staminaMax, s.value + perStep * combat_.talentFactor(pawn, "staminaRegen"));
         if (s.value >= souls_.staminaMax) {
             reg.remove<Stamina>(pawn);  // full: nothing to keep
         }

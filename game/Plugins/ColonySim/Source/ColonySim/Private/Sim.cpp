@@ -723,6 +723,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setEventLog(&events_);
     combat_->setTalents(talents_.get());
     health_->setTalents(talents_.get());
+    talents_->setMoveHook([this](Entity pawn, const TalentSystem::MoveEffect& effect) { talentMoveEffect(pawn, effect.heal, effect.radius, effect.knockSteps); });
     combat_->setTraits(traits_.get());
     explosives_->setEventLog(&events_);
     fighters_->setEventLog(&events_);
@@ -1865,6 +1866,46 @@ void Sim::creditKills() {
             continue;
         }
         event.target = credit->by;
+    }
+}
+
+// What a talent move does at once: mends her wounds, and throws the enemies round her off their feet. Those that can't be
+// knocked down (machines and beasts without body zones) are stunned as long.
+void Sim::talentMoveEffect(Entity pawn, float heal, float radius, int knockSteps) {
+    health_->mend(pawn, heal);
+    if (radius <= 0.0f || knockSteps <= 0) {
+        return;
+    }
+    entt::registry& reg = things_->registry();
+    const Position at = reg.get<Position>(pawn);
+    std::vector<Entity> struck;
+    for (const auto [other, mover, pos] : reg.view<const Mover, const Position>().each()) {
+        (void)mover;
+        const float dx = pos.x - at.x;
+        const float dy = pos.y - at.y;
+        if (other != pawn && pos.level == at.level && dx * dx + dy * dy <= radius * radius && things_->spawned(other) &&
+            !health_->incapacitated(other) && killSideOf(other) == KillSide::Enemy) {
+            struck.push_back(other);
+        }
+    }
+    std::sort(struck.begin(), struck.end());
+    for (const Entity other : struck) {
+        const Position to = reg.get<Position>(other);
+        const Posture* posture = reg.try_get<Posture>(other);
+        if (!map_.cover().lineOfSight(Viewpoint{at.x, at.y, at.level, Stance::Standing},
+                                      Viewpoint{to.x, to.y, to.level, posture != nullptr ? posture->stance : Stance::Standing})) {
+            continue;
+        }
+        if (health_->zoneNames(other).empty() || !combat_->knockDown(other, HitFrom{true, at.x, at.y, true}, 0.0f, knockSteps)) {
+            Stunned& stunned = reg.get_or_emplace<Stunned>(other);
+            stunned.stepsLeft = std::max(stunned.stepsLeft, knockSteps);
+            Mover& mover = reg.get<Mover>(other);
+            mover.vx = 0.0f;
+            mover.vy = 0.0f;
+        }
+        if (reg.all_of<Fighter>(other)) {
+            fighters_->replan(other);
+        }
     }
 }
 
@@ -3096,6 +3137,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                               castPower->player, error)) {
             commandFailed(id, error);
         }
+    } else if (const auto* talentMove = std::get_if<UseTalentMoveCommand>(&command)) {
+        if (!talents_->useMove(talentMove->pawn, talentMove->talent, events_, error)) {
+            commandFailed(id, error);
+        }
     } else if (const auto* talentXp = std::get_if<AddTalentXpCommand>(&command)) {
         if (!talents_->addXp(talentXp->pawn, talentXp->amount, events_, error)) {
             commandFailed(id, error);
@@ -4223,6 +4268,13 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    for (const Event& event : events_) {  // her talents count for a moment after killing an enemy
+        if (event.type == EventType::PawnDied && event.target != kNoEntity && talents_->state(event.target) != nullptr &&
+            killSideOf(event.thing) == KillSide::Enemy) {
+            talents_->noteKill(event.target);
+        }
+    }
+    talents_->step();
     allies_->settle(events_);  // how those who came to help were treated
     glassHouses_->noteEvents(events_, firstEvent);  // broken glass house panes call the builders (glass-houses.md)
     travel_->afterStep();
@@ -4563,6 +4615,27 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.storyLocked.push_back(talent.def);
             }
         }
+        for (const TalentDef& talent : talents_->talents()) {
+            const int rank = talent.isMove ? talents_->rank(pawn, talent.defName) : 0;
+            if (rank <= 0) {
+                continue;
+            }
+            TalentMoveView move;
+            move.talent = talent.def;
+            move.rank = rank;
+            move.activeFor = static_cast<float>(TalentMove::at(talent.move.seconds, rank));
+            if (state != nullptr) {
+                if (const auto now = state->moves.find(talent.defName); now != state->moves.end()) {
+                    move.activeLeft = static_cast<float>(now->second.active) / 30.0f;
+                    move.cooldownLeft = static_cast<float>(now->second.cooldown) / 30.0f;
+                    move.cooldownFor = static_cast<float>(now->second.cooldownFrom) / 30.0f;
+                }
+            }
+            view.moves.push_back(move);
+        }
+        view.barrier = state != nullptr ? state->barrier : 0.0f;
+        view.barrierFull = talents_->barrierFull(pawn);
+        view.killStreak = state != nullptr && state->killLeft > 0;
         out.talents.push_back(std::move(view));
     }
     for (const ResearchProject& project : research_->projects()) {

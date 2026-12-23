@@ -293,6 +293,8 @@ const char* commandName(const Command& command) {
                 return "RemoveGrowingZoneCells";
             } else if constexpr (std::is_same_v<Type, SetGrowingZoneCropCommand>) {
                 return "SetGrowingZoneCrop";
+            } else if constexpr (std::is_same_v<Type, UseTalentMoveCommand>) {
+                return "UseTalentMove";
             } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
                 return "AddTalentXp";
             } else if constexpr (std::is_same_v<Type, CarryWeaponCommand>) {
@@ -478,6 +480,7 @@ const char* eventTypeName(EventType type) {
         case EventType::WeatherChanged: return "WeatherChanged";
         case EventType::SeasonChanged: return "SeasonChanged";
         case EventType::TalentPoint: return "TalentPoint";
+        case EventType::TalentMoveUsed: return "TalentMoveUsed";
         case EventType::AnimalMated: return "AnimalMated";
         case EventType::AnimalBorn: return "AnimalBorn";
         case EventType::EggLaid: return "EggLaid";

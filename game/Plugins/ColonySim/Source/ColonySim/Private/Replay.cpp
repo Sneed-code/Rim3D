@@ -680,6 +680,9 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
             } else if constexpr (std::is_same_v<Type, SetGrowingZoneCropCommand>) {
                 j["zone"] = c.zone;
                 j["crop"] = c.crop;
+            } else if constexpr (std::is_same_v<Type, UseTalentMoveCommand>) {
+                j["pawn"] = entt::to_integral(c.pawn);
+                j["talent"] = c.talent;
             } else if constexpr (std::is_same_v<Type, AddTalentXpCommand>) {
                 j["pawn"] = entt::to_integral(c.pawn);
                 j["amount"] = c.amount;
@@ -1813,6 +1816,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         c.animal = static_cast<Entity>(animal);
         out.command = c;
+    } else if (type == "UseTalentMove") {
+        UseTalentMoveCommand c;
+        uint32_t pawn = entt::to_integral(kNoEntity);
+        if (!r.integer(j, "pawn", pawn, where) || !r.text(j, "talent", c.talent, where)) {
+            return false;
+        }
+        c.pawn = static_cast<Entity>(pawn);
+        out.command = std::move(c);
     } else if (type == "SpendTalentPoint") {
         SpendTalentPointCommand c;
         uint32_t pawn = entt::to_integral(kNoEntity);
