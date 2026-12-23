@@ -11,10 +11,19 @@ class UProceduralMeshComponent;
 class USimSubsystem;
 namespace colony { class Sim; struct Waterfall; }
 
+/** How a fall comes down, where it is not a mountain's into its pool. */
+struct FWaterfallShape
+{
+	double LipSpeed = 1.3;   // m/s the water leaves the lip at, outwards (ours, by eye)
+	double StreamWidthM = 1.3;
+	bool bToMist = false;    // blows away before it reaches the ground: no foot, a cloud where it goes
+};
+
 /** What the waterfall subsystem has built (smoke test `mountains`). */
 struct FWaterfallStats
 {
-	int32 Falls = 0;
+	int32 Falls = 0;      // off the mountains
+	int32 SkyFalls = 0;   // off the floating rocks (docs/design/sky-rocks.md)
 	int32 Sheets = 0;     // falling sheets drawn with M_Waterfall
 	int32 Streams = 0;    // streams over the rock drawn with M_Water
 	int32 Mists = 0;      // spray clouds drawn with M_WaterfallMist
@@ -31,6 +40,7 @@ struct FWaterfallStats
  *   the lip to the pool, a little wider at the bottom;
  * - the spray at the foot: crossed soft quads of M_WaterfallMist;
  * - the sound: the Amb_Waterfall loop at the foot while the camera is within its range.
+ * The floating rocks' falls (`SkyRocks::falls`) are drawn the same way, but fade into mist in the air.
  * M_Waterfall and M_WaterfallMist are made by the WaterArt commandlet; without them only the stream is drawn.
  * `Waterfalls.Enable 0` hides them all.
  */
@@ -55,7 +65,7 @@ protected:
 
 private:
 	void Reset();
-	void BuildFall(const colony::Waterfall& Fall, int32 Index, UMaterialInterface* WaterMat, UMaterialInterface* SheetMat, UMaterialInterface* MistMat);
+	void BuildFall(const colony::Waterfall& Fall, int32 Index, const FWaterfallShape& Shape, UMaterialInterface* WaterMat, UMaterialInterface* SheetMat, UMaterialInterface* MistMat);
 	UProceduralMeshComponent* NewMesh(const FString& Name);
 
 	TWeakObjectPtr<USimSubsystem> Bridge;

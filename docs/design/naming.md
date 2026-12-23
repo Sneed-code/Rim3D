@@ -176,3 +176,4 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | proximity activator, countdown activator | | remnant proximity sensor, remnant countdown timer | `RemnantProximitySensor`, `RemnantCountdown` |
 | mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
+| (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |

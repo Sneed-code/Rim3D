@@ -63,6 +63,9 @@ public:
 	int32 GetTopShownLevel() const;
 	/** The same for any world: every level when there is no levels subsystem. */
 	static int32 TopShownLevel(const UWorld* World);
+	/** Whether what is on `Level` shows with `Top` the highest storey shown: the floating rocks' tops (colony::Map::kSkyLevel,
+	 *  docs/design/sky-rocks.md) are no storey of a house and never cut away. */
+	static bool IsLevelUnderCut(int32 Level, int32 Top);
 	/** "Ground", "Level 1"... for the overseer's panel. */
 	static FString DescribeLevel(int32 Level);
 

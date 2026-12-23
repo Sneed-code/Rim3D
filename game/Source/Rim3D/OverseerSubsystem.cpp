@@ -453,7 +453,7 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 	TArray<FBoxHit> Hits;
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.level > TopLevel)
+		if (!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel))
 		{
 			continue;
 		}
@@ -651,7 +651,7 @@ bool UOverseerSubsystem::SelectSameKindOnScreen(colony::Entity Thing)
 	Found.Add(Thing);
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.id == Thing || View.def != Clicked->def || View.level > TopLevel || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
+		if (View.id == Thing || View.def != Clicked->def || !ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
 			(View.category == colony::ThingCategory::Pawn && View.faction != Clicked->faction))
 		{
 			continue;

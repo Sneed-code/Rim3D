@@ -106,6 +106,7 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
 #include "ColonySim/StockKeeper.h"
@@ -293,7 +294,8 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
 }
 
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness, const TerrainRules& rules, const std::optional<WorldSite>& site) {
+                           Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules,
+                           const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     simCoast(map, settings, site, rules);
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
@@ -311,8 +313,15 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
     if (const Def* biome = defs.find("Biomes", biomeName)) {
         map.river = static_cast<float>(biome->number("mapGen.river", 1.0));
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));
+        map.skyRocks = static_cast<float>(biome->number("mapGen.skyRocks", 0.0));
+        map.skyRules = skyRules.on ? &skyRules : nullptr;
     }
     return map;
+}
+
+// A height that is over every storey and under every floating rock at a point: to ask for the highest thing on the land.
+float simUnderRocks(const Map& map, float x, float y) {
+    return map.hasSkyLevel() ? map.heightAt(x, y) + static_cast<float>(Map::kLevels + 1) * Map::kLevelHeightM + 10.0f : 1.0e6f;
 }
 
 constexpr int kSimDressChunksAStep = 32;  // of the generators' pieces: a 1 km map is looked over in a second
@@ -430,7 +439,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, site_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), site_)),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
       dangerMaps_(map_),
@@ -838,11 +847,19 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     aircraft_ = std::make_unique<AircraftSystem>(*things_, *combat_, *defs_, rng_);
     // Flying machines (docs/design/aircraft.md): they keep over the highest ground, roof, wall top or rock top; they
     // attack another side's people who are up and fighting; riders must be awake; bullets can hit them.
-    aircraft_->setGround([this](float x, float y) {
+    aircraft_->setGround([this](float x, float y, float fromZ) {
+        // A floating rock under it (docs/design/sky-rocks.md), from the height it flies at; they keep clear of the rest by
+        // setSolid.
+        if (map_.hasSkyLevel()) {
+            const float rock = map_.skyRocks().topAt(x, y, fromZ + 0.5f);
+            if (rock == rock && rock < fromZ + 4.0f) {
+                return rock;
+            }
+        }
         int level = 0;
         float z = 0.0f;
         bool floor = true;
-        if (parkour_->surfaceBelow(x, y, 1.0e6f, level, z, floor)) {
+        if (parkour_->surfaceBelow(x, y, simUnderRocks(map_, x, y), level, z, floor)) {
             return z;
         }
         const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
@@ -851,6 +868,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         }
         return map_.heightAt(x, y) + Map::kLevelHeightM;
     });
+    if (map_.hasSkyLevel()) {
+        aircraft_->setSolid([this](float x, float y, float z) { return map_.skyRocks().solidAt(x, y, z); });
+    }
     aircraft_->setBounds(static_cast<float>(map_.width()), static_cast<float>(map_.height()));
     // Star ports (docs/design/star-port.md): the bench's bills for machines wait for its pad, and put the machine there.
     starPorts_ = std::make_unique<StarPortSystem>(*things_, map_, *defs_, *aircraft_);
@@ -882,6 +902,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (z0 - z1 < 2.5f) {
             return map_.cover().lineOfSight(Viewpoint{x0, y0, 0, Stance::Standing}, Viewpoint{x1, y1, 0, Stance::Standing});
         }
+        if (map_.hasSkyLevel() && map_.skyRocks().hit(x0, y0, z0, x1, y1, z1)) {
+            return false;
+        }
         const float len = std::hypot(x1 - x0, y1 - y0);
         const int n = std::min(48, static_cast<int>(len / 1.5f));
         for (int i = 1; i < n; ++i) {
@@ -889,7 +912,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             int level = 0;
             float top = 0.0f;
             bool floor = true;
-            if (parkour_->surfaceBelow(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, 1.0e6f, level, top, floor) && top > z0 + (z1 - z0) * t + 0.3f) {
+            if (parkour_->surfaceBelow(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, simUnderRocks(map_, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t), level, top, floor) && top > z0 + (z1 - z0) * t + 0.3f) {
                 return false;
             }
         }
@@ -923,7 +946,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         const float chance = static_cast<float>(def.number("magField.deflect", 0.5));
         return static_cast<float>(splitMix64(seed ^ 0xF1E1DULL) >> 40) / static_cast<float>(1ULL << 24) < chance;
     });
-    aircraft_->setDropRider([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
+    aircraft_->setDropRider([this](Entity pawn, float x, float y, float fromZ) { putRiderDown(pawn, x, y, fromZ); });
     aircraft_->setThrowRider([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
         throwRiderDown(pawn, x, y, fromX, fromY, vx, vy);
     });
@@ -3598,13 +3621,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* cancelMarks = std::get_if<CancelDesignationsCommand>(&command)) {
         std::vector<int> cells;
         for (const auto& [index, kind] : designations_->all()) {
-            if ((cancelMarks->kind == DesignationKind::None || cancelMarks->kind == kind) && cancelMarks->area.contains(map_.cellAt(index))) {
+            if ((cancelMarks->kind == DesignationKind::None || cancelMarks->kind == kind) && cancelMarks->area.contains(designations_->cellOf(index))) {
                 cells.push_back(index);
             }
         }
         for (const int index : cells) {
-            designations_->set(map_.cellAt(index), DesignationKind::None);
-            jobs_->cancelGatherAt(map_.cellAt(index));
+            designations_->set(designations_->cellOf(index), DesignationKind::None);
+            jobs_->cancelGatherAt(designations_->cellOf(index));
         }
         if (cells.empty()) {
             commandFailed(id, "there is nothing marked there");
@@ -4516,7 +4539,7 @@ float Sim::groundTemperature() const {
 void Sim::pruneDesignations() {
     std::vector<int> stale;
     for (const auto& [index, kind] : designations_->all()) {
-        const CellPos c = map_.cellAt(index);
+        const CellPos c = designations_->cellOf(index);
         // Each mark by what it works on (a window mark used to be dropped within the hour for having no plant).
         bool gone = false;
         switch (kind) {
@@ -4534,7 +4557,7 @@ void Sim::pruneDesignations() {
         }
     }
     for (const int index : stale) {
-        designations_->set(map_.cellAt(index), DesignationKind::None);
+        designations_->set(designations_->cellOf(index), DesignationKind::None);
     }
     if (!stale.empty()) {
         Event changed;
@@ -4882,7 +4905,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     out.designations.clear();
     for (const auto& [index, kind] : designations_->all()) {
-        out.designations.push_back(DesignationView{map_.cellAt(index), kind});
+        out.designations.push_back(DesignationView{designations_->cellOf(index), kind});
     }
     for (const StockpileZone& zone : zones_->stockpiles()) {
         out.zones.push_back(ZoneView{zone.id, zone.priority, static_cast<uint32_t>(out.zoneCells.size()),
@@ -5923,6 +5946,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.spinUp = spec != nullptr && spec->spinUpSteps > 0 ? static_cast<float>(a.spinUp) / static_cast<float>(spec->spinUpSteps) : 1.0f;
         view.health = spec != nullptr && spec->maxHp > 0.0f ? std::clamp(a.hp / spec->maxHp, 0.0f, 1.0f) : 1.0f;
         view.ground = map_.heightAt(a.x, a.y);
+        if (map_.hasSkyLevel()) {
+            view.ground = std::fmax(view.ground, map_.skyRocks().topAt(a.x, a.y, a.z + 0.5f));  // NaN with no rock below it
+        }
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;

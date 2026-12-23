@@ -1378,6 +1378,16 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
+	if (Level == colony::Map::kSkyLevel && Sim)
+	{
+		// On a floating rock (docs/design/sky-rocks.md): its own ground.
+		const float Top = ViewedSim()->map().heightAt(X, Y, Level);
+		if (FMath::IsFinite(Top))
+		{
+			return WorldOrigin + FVector(X * 100.0, Y * 100.0, Top * 100.0);
+		}
+		Level = 0;
+	}
 	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) + (Level == 0 ? SimBridgeRoadRaise(*ViewedSim(), X, Y) : 0.0f) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);
 }

@@ -1013,7 +1013,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		// A colonist in its landing pod is hidden until the hatch has blown (then it is seen inside, and walks out).
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
-		Pawn->SetCutAway(View.level > TopLevel || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
+		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
 		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);

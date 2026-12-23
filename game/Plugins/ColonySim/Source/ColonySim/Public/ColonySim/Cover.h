@@ -3,6 +3,7 @@
 #include "ColonySim/Api.h"
 #include "ColonySim/Grid.h"
 
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -140,6 +141,10 @@ public:
 private:
     void computeCell(int index);
     bool cellBlocks(int x, int y, float heightA, float heightB) const;
+    // Sight and cover on the floating tops (docs/design/sky-rocks.md), worked out when asked: few ever stand there.
+    bool skySight(const Viewpoint& from, const Viewpoint& to) const;
+    uint8_t skyCover(CellPos c, int dir) const;
+    std::array<uint8_t, kDir8Count> skyAround_{};
 
     const Map& map_;
     const Gas* gas_ = nullptr;
