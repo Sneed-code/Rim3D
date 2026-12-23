@@ -1,0 +1,21 @@
+{
+  "tones": {"warm": [1, 0.72, 0.42], "white": [1, 0.93, 0.82], "cool": [0.78, 0.9, 1], "amber": [1, 0.42, 0.06], "red": [1, 0.08, 0.04],
+            "green": [0.12, 1, 0.35], "blue": [0.12, 0.45, 1], "violet": [0.7, 0.2, 1]},
+  "signals": ["amber", "red", "green", "blue", "violet"],
+  "smallest": 0.012,
+  "signalUnder": 0.05,
+  "largest": {"disc": 1.6, "rect": 1.6, "strip": 6, "dome": 1.2, "ball": 0.7, "tube": 3, "ring": 1.5, "slab": 1.2},
+  "shapes": {"disc": "headlight", "rect": "flood", "strip": "strip", "dome": "opal", "ball": "opal", "tube": "tube", "ring": "keep", "slab": "opal"},
+  "slots": [
+    {"match": "^HEADLAMP$", "action": "fit", "kind": "headlight", "dark": true, "colour": [1, 0.85, 0.65], "why": "headlight"},
+    {"match": "^TAILLAMP$", "action": "fit", "kind": "signal", "dark": true, "colour": [1, 0.05, 0.02], "why": "tail light"},
+    {"match": "^VN_FLOOD$", "action": "fit", "kind": "flood", "dark": true, "colour": [1, 0.93, 0.82], "why": "floodlight"},
+    {"match": "^(BULBGLASS|LAMPGLASS|LANTERNGLASS|LAMPGLOW)$", "action": "fit", "dark": true, "colour": [1, 0.72, 0.42], "why": "lamp glass"},
+    {"match": "^TUBEGLASS$", "action": "fit", "kind": "tube", "dark": true, "colour": [1, 0.93, 0.82], "why": "tube"},
+    {"match": "fluid|liquid|flux|plasma|film|ember|coal|burning|fire|flame|molten", "action": "keep", "why": "glowing matter, not a lamp"},
+    {"match": "screen|display|lcd|board|sign|neon|text|hologram|dial|window|litwin|paper", "action": "keep", "why": "screen or sign"}
+  ],
+  "models": [
+    {"match": "^(Gun|MeleeWeapon|Shield|Scabbard)_|VatBody|Subcore|MechBody|Serum|Shroud|Pyre", "action": "keep", "why": "not a lamp by its kind"}
+  ]
+}
