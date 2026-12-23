@@ -196,7 +196,7 @@ def doorway():
     k.fine = 2.6
     w, h = DOOR_W / 2, DOOR_H
     k.plates([(-w, 0, -.02), (w, 0, -.02), (w, 1, -.02), (-w, 1, -.02)], "IS_Deck", (1.0, 1.0), t=(.02, .03), gap=.02, ch=.006, detail=0)
-    under(k, [(-w, 0, -.03), (w, 0, -.03), (w, 1, -.03), (-w, 1, -.03)])
+    under(k, [(-w - .36, -.12, -.05), (w + .36, -.12, -.05), (w + .36, 1.12, -.05), (-w - .36, 1.12, -.05)])      # out under the frames, no light through
     for s in (-1, 1):
         for a, b in ((-.04, .38), (.62, 1.04)):                                          # the side in two halves, the slot between them
             k.box((s * (w + .17), (a + b) / 2, h / 2), (.34, b - a, h), "IS_Dark", .015)
