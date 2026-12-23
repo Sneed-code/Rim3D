@@ -44,6 +44,7 @@ struct LightSlot {
     int want = -1;       // its place in the wants of this update; -1: free, or its lamp is gone
     float shown = 0.0f;  // 0 to 1: multiply the lamp's brightness by it
     bool shadows = false;
+    bool leaving = false;  // over the limit now: only fading out
 };
 
 // Gives the nearest lamps the lights there are, and lets them keep them:

@@ -27,3 +27,15 @@ they are in. **Nothing here has been compiled or seen in Unreal.**
   cloud. `binders` would have failed twice and is fixed: raising a mech needs steel in a storage zone, and frenzy needs half of all
   focus. In all seven a frozen frame now uses up at most 0.1 s of a phase (`MaxPhaseStep`), and four phases wait up to a minute for
   what they check (`FPhase::Ready`): the portrait, the small map's picture, the wear upload, the friends' marks.
+
+## Second PC run (2026-12-23, 7:31pm): 20 of 26 smokes passed, the other six fixed
+
+- **All plants were drawn plain (trees white, bushes black), also before this branch:** the engine allows a material two parameter
+  collections, and the plant materials read three (wind, shuttle downwash, wet look). The downwash now lives in `MPC_Wind`, and the
+  `wet-look` step fails when any material reads more than two. No smoke had noticed: look at the pictures.
+- `animals`: the breacher mech had no idle hum (`assets/mech_sounds.json`).
+- `fire`: counted lights that were only fading out (`LightSlot::leaving` tells them apart now).
+- `breakage`: kits with chunks of their own (`visual.chunkMeshes`) break into those, and roof pieces have no hit points: neither
+  breaks as a pre-broken model.
+- `profile`: a scope fits rifles only; the revolver gets a long barrel.
+- `allies`: the Factions window belongs to the view from above. `devtravel`: measured the camera, not the body.

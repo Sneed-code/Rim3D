@@ -64,6 +64,8 @@ public:
 	int32 GetPiecesCleared() const { return PiecesCleared; }
 	/** Wrecks that broke as a pre-broken model or kit, and the dust, sparks and arcs their breaks threw. */
 	int32 GetBreakWrecksMade() const { return BreakWrecksMade; }
+	/** Wrecks that broke into the chunks their own model came with (visual.chunkMeshes). */
+	int32 GetChunkWrecksMade() const { return ChunkWrecksMade; }
 	int32 GetBreakFxPlayed() const { return BreakFxPlayed; }
 	int32 GetBreaksSeen() const { return BreaksSeen; }
 
@@ -196,6 +198,7 @@ private:
 	double LastBlastAt = -100.0;
 	TMap<uint32, TPair<FVector, double>> LastHitOn;
 	int32 BreakWrecksMade = 0;
+	int32 ChunkWrecksMade = 0;
 	int32 BreakFxPlayed = 0;
 	int32 BreaksSeen = 0;
 };
