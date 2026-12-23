@@ -118,9 +118,9 @@ namespace
 			CMOT_Float1, -900, 900, {{TEXT("What"), What}, {TEXT("Show"), Show}, {TEXT("Hands"), Show, 4}});
 	}
 
-	/** Everything on the parts that is not a lock: the backs of the ears and the tail's skin in the coat's colours, the ears' inside in
-	 *  the bare skin's, horn, teeth, tongue and whiskers. */
-	UMaterial* KinArtSolid(IAssetTools& Tools)
+	/** Everything on the parts that is not a lock: the backs of the ears, their feet on the skull and the tail's skin in the coat's
+	 *  colours and hairs, the ears' inside in the bare skin's, horn, teeth, tongue and whiskers. */
+	UMaterial* KinArtSolid(IAssetTools& Tools, UTexture2D* Hairs)
 	{
 		using namespace HarpyMaterials;
 		UMaterial* Material = KinArtMaterial(Tools, KinSolidName);
@@ -132,11 +132,16 @@ namespace
 		UMaterialExpression* Strand = KinArtUV(Material, 0, -100);
 		UMaterialExpression* Vertex = Make<UMaterialExpressionVertexColor>(Material, -1400, 100);
 		UMaterialExpression* Wet = Number(Material, TEXT("Wetness"), 12, -1400, 200);
+		// The coat's hairs, as on the skin (KinMaterials.h); build_parts.py lays UV0 out in repeats of this picture.
+		auto* Hair = Make<UMaterialExpressionTextureSampleParameter2D>(Material, -1400, -300);
+		Hair->ParameterName = TEXT("Hairs");
+		Hair->Texture = Hairs;
+		Hair->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Hairs);
 		Connect(Custom(Material, TEXT("KinSolidColour"), FString(KinMaterials::CoatCode) + FString(NoiseCode) + TEXT(
 			"float kind = fmod(What.x + 0.5, 10.0); float3 c;\n"
 			"float4 m = float4(Vert, Dark);\n"
 			"float n = H.n(Rest * 3.0) * 0.6 + H.n(Rest * 9.0) * 0.4;\n"
-			"float3 coat = lerp(K.colour(m, 0.5, Guard, Amount, Base, Spot, Fill, Light, Mark), Tip, K.tip(m)) * lerp(0.55, 0.95, n);\n"
+			"float3 coat = lerp(K.colour(m, Hair.r, Guard, Amount, Base, Spot, Fill, Light, Mark), Tip, K.tip(m)) * (0.36 + 1.05 * Hair.g) * (0.80 + 0.40 * Hair.r) * (0.72 + 0.56 * Hair.b);\n"
 			"if (kind < 1.0) c = coat;\n"
 			"else if (kind < 2.0) c = lerp(coat, (Skin * 1.5 + float3(0.03, 0.012, 0.01)) * lerp(0.75, 1.1, n), smoothstep(0.3, 0.7, What.y)) * lerp(1.0, 0.015, pow(saturate(What.y - 1.0), 1.5));\n"
 			"else if (kind < 3.0) c = lerp(float3(0.075, 0.058, 0.046), float3(0.022, 0.018, 0.016), smoothstep(0.1, 0.8, What.y)) * lerp(0.7, 1.2, n);\n"
@@ -145,7 +150,7 @@ namespace
 			// The tongue: small buds, paler than what lies between them, blotched and wet.
 			"else { float2 q = Skinny * float2(19.0, 135.0); float2 b = frac(q + float2(0.5 * fmod(floor(q.y), 2.0), 0.0)) - 0.5; c = Vert * lerp(0.95, 1.07, smoothstep(0.45, 0.15, length(b))) * lerp(0.70, 1.14, n); }\n"
 			"return c * (kind < 2.0 ? lerp(1.0, 0.6, saturate(Wet)) : 1.0);"),
-			CMOT_Float3, -500, 0, {{TEXT("What"), What}, {TEXT("Skinny"), Strand}, {TEXT("Vert"), Vertex}, {TEXT("Dark"), Vertex, 4}, {TEXT("Rest"), RestPosition(Material, -1400, 1000)}, {TEXT("Wet"), Wet},
+			CMOT_Float3, -500, 0, {{TEXT("What"), What}, {TEXT("Hair"), Hair}, {TEXT("Skinny"), Strand}, {TEXT("Vert"), Vertex}, {TEXT("Dark"), Vertex, 4}, {TEXT("Rest"), RestPosition(Material, -1400, 1000)}, {TEXT("Wet"), Wet},
 				{TEXT("Guard"), KinMaterials::Setting(Material, TEXT("KinGuardHairs"), 0.0f, -1400, 300)}, {TEXT("Amount"), KinMaterials::Tone(Material, TEXT("KinAmount"), -1400, 350)},
 				{TEXT("Base"), KinMaterials::Tone(Material, TEXT("KinBase"), -1400, 400)}, {TEXT("Spot"), KinMaterials::Tone(Material, TEXT("KinSpot"), -1400, 450)},
 				{TEXT("Fill"), KinMaterials::Tone(Material, TEXT("KinFill"), -1400, 500)}, {TEXT("Light"), KinMaterials::Tone(Material, TEXT("KinLight"), -1400, 550)},
@@ -153,18 +158,18 @@ namespace
 		Connect(Custom(Material, TEXT("KinSolidRough"), TEXT(
 			"float kind = fmod(What.x + 0.5, 10.0); return kind < 1.0 ? 0.65 : kind < 2.0 ? 0.55 : kind < 3.0 ? 0.32 : kind < 4.0 ? 0.20 : kind < 5.0 ? 0.45 : 0.27;"),
 			CMOT_Float1, -500, 300, {{TEXT("What"), What}}), MP_Roughness);
-		// The tongue's buds as a bump, gone once they are smaller than a pixel (the same slope as KinSkinNormal).
+		// The coat's hairs and the tongue's buds as a bump, gone once they are smaller than a pixel (the same slope as KinSkinNormal).
 		auto* Seen = Make<UMaterialExpressionWorldPosition>(Material, -900, 1200);
 		Seen->WorldPositionShaderOffset = WPT_CameraRelative;
-		Connect(Custom(Material, TEXT("KinTongueNormal"), TEXT(
-			"if (fmod(What.x + 0.5, 10.0) < 7.0) return float3(0.0, 0.0, 1.0);\n"
+		Connect(Custom(Material, TEXT("KinSolidNormal"), TEXT(
+			"float kind = fmod(What.x + 0.5, 10.0); float furry = kind < 1.0 ? 1.0 : kind < 2.0 ? 1.0 - smoothstep(0.3, 0.7, What.y) : 0.0; float bud = kind < 7.0 ? 0.0 : 1.0;\n"
 			"float2 q = Skinny * float2(19.0, 135.0); float2 b = frac(q + float2(0.5 * fmod(floor(q.y), 2.0), 0.0)) - 0.5;\n"
-			"float3 px = ddx(P); float3 py = ddy(P); float h = (0.006 + 0.010 * frac(sin(dot(floor(q), float2(12.99, 78.23))) * 43758.5)) * smoothstep(0.48, 0.12, length(b)); float hx = ddx(h); float hy = ddy(h);\n"
+			"float3 px = ddx(P); float3 py = ddy(P); float h = furry * (Hair.g * 0.7 + Hair.b * 0.3) * 0.09 + bud * (0.006 + 0.010 * frac(sin(dot(floor(q), float2(12.99, 78.23))) * 43758.5)) * smoothstep(0.48, 0.12, length(b)); float hx = ddx(h); float hy = ddy(h);\n"
 			"float3 n = normalize(N); float3 rx = cross(py, n); float3 ry = cross(n, px); float det = dot(px, rx);\n"
 			"float3 slope = sign(det) * (hx * rx + hy * ry) / max(abs(det), 1e-6);\n"
-			"float3 t = mul(Parameters.TangentToWorld, -slope) * saturate(1.0 - 25.0 * max(length(px), length(py)));\n"
+			"float3 t = mul(Parameters.TangentToWorld, -slope) * saturate(1.0 - (bud > 0.5 ? 25.0 : 6.0) * max(length(px), length(py))) * max(furry, bud);\n"
 			"return normalize(float3(clamp(t.xy, -0.8, 0.8), 1.0));"),
-			CMOT_Float3, -500, 1200, {{TEXT("What"), What}, {TEXT("Skinny"), Strand}, {TEXT("P"), Seen}, {TEXT("N"), Make<UMaterialExpressionVertexNormalWS>(Material, -900, 1300)}}), MP_Normal);
+			CMOT_Float3, -500, 1200, {{TEXT("What"), What}, {TEXT("Hair"), Hair}, {TEXT("Skinny"), Strand}, {TEXT("P"), Seen}, {TEXT("N"), Make<UMaterialExpressionVertexNormalWS>(Material, -900, 1300)}}), MP_Normal);
 		Connect(KinArtShown(Material, What), MP_OpacityMask);
 		Material->TwoSided = true;  // a whisker is one strip, an ear one sheet at a distance
 		Material->PostEditChange();
@@ -284,8 +289,9 @@ int32 UKinArtCommandlet::Main(const FString& Params)
 	FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().ScanPathsSynchronous({KinFolder}, true);
 	IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 	UTexture2D* Strands = KinArtTexture(Made / TEXT("KinStrands.png"), KinStrandsName, 0.35f);
-	bool bGood = KinArtTexture(Made / TEXT("KinHairs.png"), KinHairsName, 0.0f) != nullptr;
-	UMaterial* Solid = KinArtSolid(Tools);
+	UTexture2D* Hairs = KinArtTexture(Made / TEXT("KinHairs.png"), KinHairsName, 0.0f);
+	bool bGood = Hairs != nullptr;
+	UMaterial* Solid = Hairs ? KinArtSolid(Tools, Hairs) : nullptr;
 	UMaterial* Fur = Strands ? KinArtFur(Tools, Strands) : nullptr;
 	if (!Solid || !Fur)
 	{

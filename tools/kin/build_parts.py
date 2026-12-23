@@ -7,7 +7,7 @@ Reads <raw folder>/kin_<kin>_<body>.npz (tools/kin/shapes.py and parts.py) and w
 KinStrands.png, KinHairs.png. Nothing is fitted by hand: every point knows the bit of skin it grows from, and takes that skin's weights and its
 move under every slider and face unit, so a changed body changes the parts with it.
 
-UV0 the strands on a lock; UV1 the root's place on the skin sheet (the coat's own spots there); UV2 what it is (KIND) and how far
+UV0 the strands on a lock, or repeats of the coat's hairs on a solid part; UV1 the root's place on the skin sheet (the coat's own spots there); UV2 what it is (KIND) and how far
 along; vertex colour the coat's masks as in T_Kin<Kin>Coat (teeth and tongue: their colour)."""
 import os
 import sys
@@ -22,6 +22,7 @@ PLACE = {"body": 0.0, "head": 10.0, "tail": 20.0, "hands": 30.0, "feet": 40.0}
 LODS = (1.0, 0.42, 0.16, 0.05)
 LOCKS = 1.0             # of the locks the shaping made
 WIDTH = 0.0052          # of a lock, metres, at the first level
+EAR_FOOT_LOCKS = 850    # short locks over the foot of each ear
 STILL = 0.0006          # metres: a slider that moves nothing further than this is left out
 STILL_FACE = 0.0002
 
@@ -62,6 +63,13 @@ class Body:
         for v in mesh.data.vertices:
             for g in v.groups:
                 self.weights[v.index, g.group] = g.weight
+        self.polygons = [tuple(f.vertices) for f in mesh.data.polygons]
+        corner = np.empty(len(mesh.data.loops), dtype=np.int32)
+        mesh.data.loops.foreach_get("vertex_index", corner)
+        at = np.empty(len(corner) * 2, dtype=np.float32)
+        mesh.data.uv_layers[0].data.foreach_get("uv", at)
+        self.uv = np.zeros((n, 2), dtype=np.float32)
+        self.uv[corner] = at.reshape(-1, 2)
         for o in meshes:
             bpy.data.objects.remove(o)
 
@@ -219,6 +227,122 @@ def both_ears(kin):
     return kin
 
 
+HAIR_TILE = 0.045       # metres of coat in one repeat of KinHairs.png on the solid parts
+# How ears.py lays out one ear's points: rows of the cup, across it, the row where it meets the skull, points along the front lip.
+EAR_ROWS, EAR_ACROSS, EAR_LOW, EAR_LIP = 46, 40, 16, 22
+
+
+def ease(a, b, x):
+    t = np.clip((np.asarray(x, dtype=np.float64) - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+class Skull:
+    """The kin's own head as the game draws it, its openings under the ears closed over."""
+
+    def __init__(self, body, kin, skin):
+        from mathutils.bvhtree import BVHTree
+        filled = skin.copy()
+        hole = kin["hole"].astype(int)
+        spot = {int(v): k for k, v in enumerate(hole)}
+        near = [set() for _ in hole]
+        for f in body.polygons:
+            for a, b in zip(f, f[1:] + f[:1]):
+                if a in spot:
+                    near[spot[a]].add(b)
+                if b in spot:
+                    near[spot[b]].add(a)
+        rim = [i for q in near for i in q if i not in spot]
+        filled[hole] = skin[rim].mean(0)
+        for _ in range(400):
+            filled[hole] = [filled[list(q)].mean(0) for q in near]
+        self.trees = [BVHTree.FromPolygons(q.tolist(), body.polygons) for q in (filled, skin)]
+        self.spot = spot
+
+    def nearest(self, p, tree=0):
+        """The surface under each point, its way out, and the point's height over it."""
+        from mathutils import Vector
+        foot, out, high = np.zeros_like(p), np.zeros_like(p), np.zeros(len(p))
+        for i, q in enumerate(p):
+            a, n, _, _ = self.trees[tree].find_nearest(Vector(q))
+            foot[i], out[i], high[i] = a, n, (Vector(q) - a).dot(n)
+        return foot, out, high
+
+
+    def above(self, p, out, reach=0.014):
+        """How far each point is over the first skin met from outside, whichever of the two it is; 1 where there is none."""
+        from mathutils import Vector
+        high = np.ones(len(p))
+        for i, (q, n) in enumerate(zip(p, out)):
+            for tree in self.trees:
+                a, _, _, d = tree.ray_cast(Vector(q + n * reach), Vector(-n), reach * 2)
+                if a is not None:
+                    high[i] = min(high[i], d - reach)
+        return high
+
+
+def collar(skull, ear):
+    """The fleshy foot of one ear: from the cup's back and the front lip down on to the skull all round, so no edge of either shows.
+    Rows from the ear outwards by columns round it (the last column is the first again); each row's share of the skull's own skin."""
+    cup = ear[:EAR_ROWS * EAR_ACROSS].reshape(EAR_ROWS, EAR_ACROSS, 3)
+    first = 2 * EAR_ROWS * EAR_ACROSS + EAR_LOW * EAR_LIP
+    lip = ear[first:first + EAR_LIP]
+    loop = np.r_[cup[EAR_LOW], lip]
+    back = np.r_[np.ones(EAR_ACROSS), np.zeros(EAR_LIP)]
+    turn = lambda q: (np.roll(q, 1, 0) + 2 * q + np.roll(q, -1, 0)) / 4  # noqa: E731
+    for _ in range(3):
+        back = turn(back)
+    up = unit(skull.nearest(loop)[1].mean(0))
+    middle = loop.mean(0)
+    away = unit((loop - middle) - ((loop - middle) @ up)[:, None] * up)
+    for _ in range(4):
+        away = unit(turn(away))
+    high = np.maximum(skull.nearest(loop)[2], 0.0015)
+    high[EAR_ACROSS:] = np.minimum(high[EAR_ACROSS:], 0.0025)
+    for _ in range(3):
+        high = turn(high)
+    # Tucked behind the cup's back wall, or down inside the canal's front wall; then over the edge.
+    # Where cup and lip meet it goes neither up nor down much, or it would stand across the opening.
+    j = np.arange(EAR_ACROSS)
+    clear = ease(0, 7, np.minimum(j, EAR_ACROSS - 1 - j))
+    climb = lambda k: cup[EAR_LOW + np.round(k).astype(int), j]  # noqa: E731
+    j_lip = np.arange(EAR_LIP)
+    tucked = np.r_[climb(1 + 6 * clear), lip - up * (0.0012 + 0.0028 * ease(0, 5, np.minimum(j_lip, EAR_LIP - 1 - j_lip)))[:, None]]
+    tucked[:EAR_ACROSS] -= away[:EAR_ACROSS] * 0.0008
+    foot, out, _ = skull.nearest(loop)
+    edge = foot + out * (high + 0.0010)[:, None]
+    edge[:EAR_ACROSS] = climb(1 + 3 * clear) + away[:EAR_ACROSS] * 0.0006
+    rows, normals_ = [tucked, edge], [out, out]
+    wobble = 1 + 0.12 * np.sin(np.arange(len(loop)) * 2.39) + 0.08 * np.sin(np.arange(len(loop)) * 5.1)
+    for x, rise in ((0.0022, 0.62), (0.0055, 0.24), (0.0100, 0.07), (0.0150, 0.02), (0.0200, 0.0)):
+        foot, out, _ = skull.nearest(loop + away * x * (wobble if x > 0.006 else np.ones(len(loop)))[:, None])
+        rows.append(foot + out * (high * rise * (0.5 + 0.5 * back) + (0.0007 if rise else -0.0012))[:, None])
+        normals_.append(out)
+    rows = np.array(rows)
+    for _ in range(3):
+        rows[1:] = (np.roll(rows[1:], 1, 1) + 2 * rows[1:] + np.roll(rows[1:], -1, 1)) / 4
+        rows[2:-1] = 0.5 * rows[2:-1] + 0.25 * (rows[1:-2] + rows[3:])
+    for k in range(1, len(rows) - 1):       # never under the skull as it is drawn, dents and all
+        out = skull.nearest(rows[k])[1]
+        if k == 1:
+            out, lift = out[EAR_ACROSS:], 0.0005    # the front lip; the back stands on the cup
+        else:
+            lift = 0.0009
+        some = slice(EAR_ACROSS, None) if k == 1 else slice(None)
+        need = np.maximum(lift - skull.above(rows[k][some], out), 0)
+        if k > 1:
+            need = np.maximum(need, turn(need))
+        rows[k][some] += out * np.minimum(need, 0.008)[:, None]
+    grid = np.concatenate([rows, rows[:, :1]], 1)
+    shape = unit(np.cross(np.gradient(grid, axis=1), np.gradient(grid, axis=0)))
+    shape[:, [0, -1]] = unit(shape[:, :1] + shape[:, -1:])
+    flat = np.concatenate([np.array(normals_), np.array(normals_)[:, :1]], 1)
+    shape *= np.sign((shape * flat).sum(2).mean()) or 1
+    own = np.array([0, 0, 0.35, 0.8, 1, 1, 1])
+    shape = unit(shape * (1 - own[:, None, None]) + flat * own[:, None, None])
+    return grid, shape, own
+
+
 # Metres: how coarse the solid parts are at each level (0 as made).
 COARSE = (0.0, 0.0, 0.006, 0.012)
 
@@ -285,7 +409,7 @@ def assemble(body, kin, coat, name, share):
     brush = name != "panther"    # long hair, not a cat's short fur
     seat, one = point(joints[:1])
     t = kin["tail_t"].astype(np.float64)
-    out.add(kin["tail"], kin["tail_f"], 0, seat, one, np.c_[t, t], kin["lock_uv"][:1] * 0, "coat", t, tail_colour(t), bones=tail_weights(t), place="tail", cell=coarse * 1.5)
+    out.add(kin["tail"], kin["tail_f"], 0, seat, one, np.c_[np.arange(len(t)) % 14 / 7, t * float(kin["tail_len"]) / HAIR_TILE], kin["lock_uv"][:1] * 0, "coat", t, tail_colour(t), bones=tail_weights(t), place="tail", cell=coarse * 1.5)
     lines = kin["tail_lock"].astype(np.float64)
     order = rng.permutation(len(lines))[:max(1, int(len(lines) * (0.5 if not brush else 0.62) * share))]
     corners = kin["tail_lock_tri"][order]
@@ -297,11 +421,25 @@ def assemble(body, kin, coat, name, share):
             bones=[w for w in tail_weights(tl) for _ in range(8)], place="tail")
     # Ears: each goes as one with the skin under it.
     ear = kin["ear"].astype(np.float64)
+    skull = Skull(body, kin, skin)
+    solid_skin = np.setdiff1d(np.nonzero((skin[:, 2] > c[2] - 0.05))[0], kin["hole"])      # the head's skin round the openings
+
+    def coat_near(q):
+        i, _ = match(q, skin[solid_skin])
+        i = solid_skin[i]
+        return i, smooth_coat[i]
+
+    # The coat round each skin point, not the one hair there: a leopard's spot would spread over all that is nearest to it.
+    ring = [(x * a, y * a) for a in (0.0025, 0.005, 0.0075) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1), (0.7, 0.7), (-0.7, 0.7), (0.7, -0.7), (-0.7, -0.7))]
+    smooth_coat = np.mean([look_up(coat, body.uv + np.array(o)) for o in [(0, 0)] + ring], 0)
+
     for side in (1, -1):
         mine = np.nonzero(ear[:, 0] * side > 0)[0]
         back = np.full(len(ear), -1)
         back[mine] = np.arange(len(mine))
-        quads = [back[f] for f in kin["ear_f"] if back[f].min() >= 0]
+        # The rows with which ears.py lays the front lip on the skull are left out: the foot below takes their place.
+        rolled = 2 * EAR_ROWS * EAR_ACROSS + (EAR_LOW + 1) * EAR_LIP
+        quads = [q for q in (back[f] for f in kin["ear_f"] if back[f].min() >= 0) if q.max() < rolled]
         # The skin round its foot, not the points that went down behind the canal (they move with the head's shape as no ear does).
         foot = ear[mine][(kin["ear_out"][mine] > 0.5) & (kin["ear_v"][mine] < 0.25)]
         root = np.setdiff1d(np.unique(point(foot)[0]), kin["hole"])
@@ -314,8 +452,54 @@ def assemble(body, kin, coat, name, share):
             v = (q - base) * 0.85
             return base + np.c_[v[:, 0], v[:, 1] * np.cos(turn) - v[:, 2] * np.sin(turn), v[:, 1] * np.sin(turn) + v[:, 2] * np.cos(turn)] - q
 
-        colour = np.c_[0.5 * np.ones(len(mine)), np.zeros(len(mine)), np.zeros(len(mine)), kin["ear_out"][mine] * np.clip(0.8 * kin["ear_v"][mine], 0, 1)]
-        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 0.5 + 0.5, kin["ear_v"][mine]], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra={"KinEarsFlat": flat(ear[mine])}, cell=coarse)
+        v = kin["ear_v"][mine]
+        # The fur goes round the cup's edge and a little way in.
+        edge = np.maximum(ease(0.78, 0.94, np.abs(kin["ear_a"][mine])), ease(0.9, 0.97, v)) * (1 - ease(0.1, 0.4, kin["ear_canal"][mine]))
+        inside = inside * (1 - edge)
+        furred = np.maximum(kin["ear_out"][mine], edge)
+        # A fox's are black behind.
+        dark = 0.5 + (0.5 * ease(0.35, 0.75, v) if name == "fox" else 0)
+        pale = 0.0
+        if name == "panther":       # black behind with a pale spot, as a leopard's
+            pale = kin["ear_out"][mine] * 0.7 * np.exp(-((v - 0.62) / 0.13) ** 2 - ((kin["ear_a"][mine] + 0.05) / 0.34) ** 2)
+            dark = 0.2 + 0.8 * ease(0.30, 0.62, v + 0.05 * np.sin(kin["ear_a"][mine] * 9)) * (1 - 0.8 * ease(0.1, 0.7, pale))
+        colour = np.c_[dark * np.ones(len(mine)), np.zeros(len(mine)), pale * np.ones(len(mine)), furred * np.clip(0.8 * v, 0, 1)]
+        # Low down an ear has the colours of the coat it stands in.
+        colour += (coat_near(ear[mine])[1] - colour) * (furred * (1 - ease(0.30, 0.55, v)))[:, None]
+        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 1.8, v * float(np.ptp(ear[mine][:, 2])) / HAIR_TILE], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra={"KinEarsFlat": flat(ear[mine])}, cell=coarse)
+        # Its foot on the skull, in the coat's own colours, and the skull's fur running up on to it.
+        grid, shape, own = collar(skull, ear[mine])
+        rows, columns = grid.shape[:2]
+        q, qn, w = grid.reshape(-1, 3), shape.reshape(-1, 3), np.repeat(own, columns)
+        i, tone = coat_near(q)
+        seat3 = np.c_[i, np.repeat(rng_root[None, :2], len(q), 0)]
+        shares = np.c_[w, (1 - w) / 2, (1 - w) / 2]
+        faces = [(k * columns + j, k * columns + j + 1, (k + 1) * columns + j + 1, (k + 1) * columns + j) for k in range(rows - 1) for j in range(columns - 1)]
+        k0, j0 = 2, columns // 3
+        a, b, d = grid[k0, j0], grid[k0, j0 + 1], grid[k0 + 1, j0]
+        if np.cross(b - a, d - a) @ shape[k0, j0] < 0:
+            faces = [f[::-1] for f in faces]
+        round_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(grid[3], axis=0), axis=1))]
+        out_ = np.cumsum(np.r_[0, np.linalg.norm(np.diff(grid, axis=0), axis=2).mean(1)])
+        out.add(q, faces, 0, seat3, shares, np.c_[np.tile(round_, rows), -np.repeat(out_, columns)] / HAIR_TILE, kin["lock_uv"][:1] * 0, "coat", 0.0, tone, qn, bones=head_only(len(q)), place="head",
+                extra={"KinEarsFlat": flat(q) * (1 - w)[:, None]}, cell=coarse)
+        count = max(1, int(EAR_FOOT_LOCKS * share))
+        r_, c_ = rng.uniform(1.6, rows - 1.02, count), rng.uniform(0, columns - 1.001, count)
+        kr, kc = r_.astype(int), c_.astype(int)
+        fr, fc = (r_ - kr)[:, None], (c_ - kc)[:, None]
+        at = lambda g: (g[kr, kc] * (1 - fc) + g[kr, kc + 1] * fc) * (1 - fr) + (g[kr + 1, kc] * (1 - fc) + g[kr + 1, kc + 1] * fc) * fr  # noqa: E731
+        start, n_, w_ = at(grid), unit(at(shape)), np.interp(r_, np.arange(rows), own)
+        climb = unit(grid[1][kc] - grid[-1][kc])
+        lay = unit(climb * 0.8 + np.array([0, 0.55, -0.1]) + rng.normal(0, 0.16, (count, 3)))
+        lay = unit(lay - (lay * n_).sum(1)[:, None] * n_)
+        long = rng.uniform(0.009, 0.015, count) * np.interp(r_, [1.6, 3], [0.7, 1])
+        s_ = np.linspace(0, 1, 5)[None, :, None]
+        lines = start[:, None] + lay[:, None] * s_ * long[:, None, None] + n_[:, None] * (0.0004 + 0.0022 * np.sin(s_ * np.pi * 0.62))
+        i, tone = coat_near(start)
+        p, faces, uv, along, up = cards(lines, n_, WIDTH * 0.55 * rng.uniform(0.8, 1.2, count) * min(share ** -0.6, 4.0), share)
+        w8 = np.repeat(w_, 8)
+        out.add(p, faces, 1, np.repeat(np.c_[i, np.repeat(rng_root[None, :2], count, 0)], 8, 0), np.c_[w8, (1 - w8) / 2, (1 - w8) / 2], uv, np.repeat(body.uv[i], 8, 0), "lock", 0.75 + 0.25 * along, np.repeat(tone, 8, 0), up,
+                bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p) * (1 - w8)[:, None]})
         lines = kin["ear_lock"].astype(np.float64)
         pick = np.nonzero(lines[:, 0, 0] * side > 0)[0]
         pick = rng.permutation(pick)[:max(1, int(len(pick) * share * 0.8))]
@@ -323,7 +507,10 @@ def assemble(body, kin, coat, name, share):
         p, faces, uv, along, up = cards(lines[pick], unit(lines[pick][:, 0] - middle + np.array([0, -0.01, 0])), WIDTH * 0.6 * rng.uniform(0.8, 1.2, len(pick)) * min(share ** -0.6, 4.0), share)
         wisp = np.repeat(kin["ear_lock_wisp"][pick], 8)
         n0 = len(out.uv)
-        out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, np.c_[0.4 * np.ones(len(p)), np.zeros(len(p)), wisp, np.zeros(len(p))], up, bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p)})
+        # Short ones on the back have the colour of the ear they stand on.
+        tone = np.repeat(colour[match(lines[pick][:, 0], ear[mine])[0]], 8, 0)
+        tone = np.where(wisp[:, None] > 0.5, np.array([0.4, 0, 1, 0]), tone)
+        out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p)})
         out.uv[n0][:, 4] = np.where(wisp > 0.5, KIND["wisp"], KIND["lock"]) + PLACE["head"]
     # Teeth: the lower ones swing with the jaw.
     if share > LODS[2]:

@@ -14,6 +14,23 @@ def mesh(n,v,f,uv=None):
     if uv is not None: me.uv_layers.new(name='uv').data.foreach_set('uv',uv.astype('f4').ravel())
     m=bpy.data.materials.new(n); m.use_nodes=True; me.materials.append(m); return o,m.node_tree
 W=D['body_w']; g=list(D['body_g'])
+# The body as the game draws it near the camera (mh_smooth.py on the human shape, every move carried along): never finer than the game's.
+sys.path.insert(0,'/home/user/rim3d/tools/makehuman')
+def game_body():
+    global P,F,st,UVB,W,JO
+    from mh_smooth import smooth_body
+    a=D['body_co'].astype(float); jaw=D['body_d'][list(D['body_keys']).index('Face_AK_jawOpen')].astype(float); jaw[Z['Face_jawOpen_i']]+=Z['Face_jawOpen_d']
+    me=bpy.data.meshes.new('gb'); me.from_pydata(a.tolist(),[],F); me.uv_layers.new(name='uv').data.foreach_set('uv',D['body_uv'].astype('f4').ravel()); o=bpy.data.objects.new('gb',me); s.collection.objects.link(o)
+    for n in g: o.vertex_groups.new(name=n)
+    for i,k in zip(*np.nonzero(W>1e-4)): o.vertex_groups[int(k)].add([int(i)],float(W[i,k]),'REPLACE')
+    for n,q in(('Basis',a),('Kin',P),('Jaw',a+jaw)): o.shape_key_add(name=n).data.foreach_set('co',q.astype('f4').ravel())
+    bpy.context.view_layer.update(); smooth_body(o); m=o.data; n=len(m.vertices)
+    rd=lambda d: (lambda x:(d.foreach_get('co',x),x.reshape(-1,3).astype(float))[1])(np.empty(n*3,'f4')); q=[rd(k.data) for k in m.shape_keys.key_blocks]; P=q[1]; JO=q[2]-q[0]
+    F=[tuple(f.vertices) for f in m.polygons]; st=np.r_[0,np.cumsum([len(f) for f in F])]; UVB=np.empty(st[-1]*2,'f4'); m.uv_layers[0].data.foreach_get('uv',UVB); UVB=UVB.reshape(-1,2); W=np.zeros((n,len(g)),'f4')
+    for v in m.vertices:
+        for x in v.groups: W[v.index,x.group]=x.weight
+    bpy.data.objects.remove(o)
+UVB=D['body_uv']; game_body()
 import json; tx='/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/'
 G=np.load(f'g_{sex}_Tank.npz'); gv=G['m0_co'].astype(float); gs=np.r_[0,np.cumsum(G['m0_ls'])]; gf=[tuple(map(int,G['m0_lv'][a:b])) for a,b in zip(gs[:-1],gs[1:])]
 from mathutils.kdtree import KDTree
@@ -36,7 +53,7 @@ def tex(nt,p,nc=True,uv=None):
     if nc: i.image.colorspace_settings.name='Non-Color'
     if uv: q=no(nt,'ShaderNodeUVMap',uv_map=uv); nt.links.new(q.outputs[0],i.inputs[0])
     return i
-o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',D['body_uv'][u].astype('f4').ravel())
+o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',UVB[u].astype('f4').ravel())
 b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); bu.inputs['Strength'].default_value=.5; bu.inputs['Distance'].default_value=.0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.62; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.4
 nt=mesh('trousers',lv_,lf_,L_['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
 nt=mesh('tank',gv,gf,G['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.035,.03,1); b.inputs['Roughness'].default_value=.9
@@ -74,9 +91,11 @@ def mix(nt,f,a,b_):
         else: n.inputs[i].default_value=x if i==0 else (*x,1)
     return n.outputs[2]
 k3=lambda n:tuple(float(x) for x in K.get(n,K['spot'])); wolf=kin!='panther'
+def soft_(nt,x,a,b_):
+    n=no(nt,'ShaderNodeMapRange',interpolation_type='SMOOTHSTEP'); nt.links.new(x,n.inputs[0]); n.inputs[1].default_value=a; n.inputs[2].default_value=b_; return n.outputs[0]
 def coat(nt,tone):
     a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); s_=no(nt,'ShaderNodeSeparateColor'); nt.links.new(a.outputs[0],s_.inputs[0]); r,g_,bl=s_.outputs; q=mix(nt,bl,k3('base'),k3('pale')); q=mix(nt,g_,q,k3('warm' if wolf else 'fill')); 
-    sp=math_(nt,'GREATER_THAN',r,tone if wolf else .5); q=mix(nt,sp,q,k3('spot')); q=mix(nt,a.outputs[1],q,k3('mark')); lo=math_(nt,'MINIMUM',math_(nt,'MINIMUM',r,bl),math_(nt,'MINIMUM',g_,a.outputs[1])); return mix(nt,math_(nt,'GREATER_THAN',lo,.8),q,k3('tip'))
+    sp=math_(nt,'GREATER_THAN',r,tone) if wolf else soft_(nt,r,.3,.7); q=mix(nt,sp,q,k3('spot')); q=mix(nt,a.outputs[1],q,k3('mark')); lo=math_(nt,'MINIMUM',math_(nt,'MINIMUM',r,bl),math_(nt,'MINIMUM',g_,a.outputs[1])); return mix(nt,math_(nt,'GREATER_THAN',lo,.8),q,k3('tip'))
 wu=lambda nt:(lambda q,s_:(nt.links.new(q.outputs[0],s_.inputs[0]),s_)[1])(no(nt,'ShaderNodeUVMap',uv_map='What'),no(nt,'ShaderNodeSeparateXYZ'))
 for m in parts.data.materials:
     m.use_nodes=True; nt=m.node_tree; b=nt.nodes['Principled BSDF']; w=wu(nt); kind=math_(nt,'MODULO',math_(nt,'ADD',w.outputs[0],.5),10.)
@@ -85,6 +104,9 @@ for m in parts.data.materials:
         sh=math_(nt,'MULTIPLY',math_(nt,'ADD',math_(nt,'MULTIPLY',w.outputs[1],.45),.62),math_(nt,'ADD',math_(nt,'MULTIPLY',se.outputs[1],.35),.8)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); nt.links.new(math_(nt,'GREATER_THAN',se.outputs[0],.35),b.inputs['Alpha']); b.inputs['Roughness'].default_value=.6; b.inputs['Sheen Weight'].default_value=.2
     else:
         q=coat(nt,.5); lt=lambda x:math_(nt,'GREATER_THAN',kind,x); sk=[x*1.5+y for x,y in zip(k3('skin'),(.03,.012,.01))]
+        hh=tex(nt,'gp/KinHairs.png',uv='Strands'); hs=no(nt,'ShaderNodeSeparateColor'); nt.links.new(hh.outputs[0],hs.inputs[0]); hr,hg,hb=hs.outputs[:3]; q=coat(nt,hr)
+        lin_=lambda x,m,a:math_(nt,'ADD',math_(nt,'MULTIPLY',x,m),a); sh=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lin_(hg,1.05,.36),lin_(hr,.40,.80)),lin_(hb,.56,.72)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); q=v.outputs[0]
+        bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.0009; nt.links.new(math_(nt,'MULTIPLY',math_(nt,'LESS_THAN',kind,2.),.5),bu.inputs['Strength']); nt.links.new(lin_(hg,.7,0.),bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
         ear=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lt(1),math_(nt,'LESS_THAN',kind,2.)),w.outputs[1]); q=mix(nt,ear,q,sk); q=mix(nt,math_(nt,'MULTIPLY',math_(nt,'SUBTRACT',ear,1.),.985),q,(0,0,0)); q=mix(nt,lt(2),q,(.05,.04,.03)); a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); q=mix(nt,lt(3),q,(0,0,0)); 
         z=no(nt,'ShaderNodeMix',data_type='RGBA'); nt.links.new(lt(3),z.inputs[0]); nt.links.new(q,z.inputs[6]); nt.links.new(a.outputs[0],z.inputs[7]); q=mix(nt,lt(4),z.outputs[2],(.6,.6,.6)); nt.links.new(q,b.inputs['Base Color']); nt.links.new(mix(nt,lt(2),(.6,.6,.6),(.25,.25,.25)),b.inputs['Roughness'])
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; nt=w.node_tree; e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(os.path.abspath('hdr/mossy_forest.hdr')); nt.links.new(e.outputs[0],nt.nodes['Background'].inputs[0])
