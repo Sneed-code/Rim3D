@@ -4,18 +4,32 @@
   "signals": ["amber", "red", "green", "blue", "violet"],
   "smallest": 0.012,
   "signalUnder": 0.05,
-  "largest": {"disc": 1.6, "rect": 1.6, "strip": 6, "dome": 1.2, "ball": 0.7, "tube": 3, "ring": 1.5, "slab": 1.2},
-  "shapes": {"disc": "headlight", "rect": "flood", "strip": "strip", "dome": "opal", "ball": "opal", "tube": "tube", "ring": "keep", "slab": "opal"},
+  "largest": {"disc": 1.6, "rect": 1.6, "strip": 6, "dome": 1.2, "ball": 0.7, "drum": 0.7, "tube": 3, "ring": 1.5},
+  "shapes": {"disc": "headlight", "rect": "flood", "strip": "strip", "dome": "opal", "ball": "opal", "drum": "flood", "tube": "tube", "ring": "keep"},
   "slots": [
     {"match": "^HEADLAMP$", "action": "fit", "kind": "headlight", "dark": true, "colour": [1, 0.85, 0.65], "why": "headlight"},
-    {"match": "^TAILLAMP$", "action": "fit", "kind": "signal", "dark": true, "colour": [1, 0.05, 0.02], "why": "tail light"},
+    {"match": "^TAILLAMP$", "action": "fit", "kind": "tail", "dark": true, "colour": [1, 0.05, 0.02], "why": "tail light"},
     {"match": "^VN_FLOOD$", "action": "fit", "kind": "flood", "dark": true, "colour": [1, 0.93, 0.82], "why": "floodlight"},
     {"match": "^(BULBGLASS|LAMPGLASS|LANTERNGLASS|LAMPGLOW)$", "action": "fit", "dark": true, "colour": [1, 0.72, 0.42], "why": "lamp glass"},
     {"match": "^TUBEGLASS$", "action": "fit", "kind": "tube", "dark": true, "colour": [1, 0.93, 0.82], "why": "tube"},
-    {"match": "fluid|liquid|flux|plasma|film|ember|coal|burning|fire|flame|molten", "action": "keep", "why": "glowing matter, not a lamp"},
+    {"match": "warm_?glow", "action": "fit", "tone": "warm", "why": "lamp glass"},
+    {"match": "milk|fluid|liquid|flux|plasma|film|ember|coal|burning|fire|flame|molten", "action": "keep", "why": "glowing matter, not a lamp"},
     {"match": "screen|display|lcd|board|sign|neon|text|hologram|dial|window|litwin|paper", "action": "keep", "why": "screen or sign"}
   ],
   "models": [
     {"match": "^(Gun|MeleeWeapon|Shield|Scabbard)_|VatBody|Subcore|MechBody|Serum|Shroud|Pyre", "action": "keep", "why": "not a lamp by its kind"}
-  ]
+  ],
+  "styles": [
+    {"match": "^(VN_|CN_|IM_|Concord|Imperial|Janissary|Garrison|Stadium)|Shuttle|Concord", "name": "concord"},
+    {"match": "^(Mech_|MC_|Cluster|Remnant)|_Mech", "name": "remnant", "why": "eyes have no bezel of ours"},
+    {"match": "^(PR_|Pirate|SV_)|Pirate|Technical", "name": "pirate"},
+    {"match": "^(RD_|DX_|DS_|SP_|ST_|WS_|City)", "name": "city"}
+  ],
+  "kits": {
+    "colony": {"drum": "pod", "disc": "rim_colony", "rect": "rim_square_colony", "strip": "rim_strip", "ball": "collar_colony", "tube": "holder", "small": "rim_small"},
+    "concord": {"drum": "pod_concord", "disc": "rim_concord", "rect": "rim_square_concord", "strip": "rim_strip", "ball": "collar_concord", "tube": "holder", "small": "rim_small"},
+    "city": {"drum": "pod", "disc": "rim_city", "rect": "rim_square_city", "strip": "rim_strip", "ball": "collar_colony", "tube": "holder", "small": "rim_small"},
+    "pirate": {"drum": "pod", "disc": "rim_pirate", "rect": "rim_square_colony", "strip": "rim_strip", "ball": "collar_colony", "tube": "holder", "small": "rim_small"},
+    "remnant": {"drum": null, "disc": "rim_remnant", "rect": "rim_strip", "strip": "rim_strip", "ball": null, "tube": null, "small": null}
+  }
 }

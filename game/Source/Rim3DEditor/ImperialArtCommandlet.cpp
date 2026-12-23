@@ -10,6 +10,7 @@
 #include "Factories/MaterialInstanceConstantFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
+#include "LampArt.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -817,6 +818,14 @@ namespace
 			}
 			for (const FString& Slot : Names)
 			{
+				if (UMaterial* Lamp = LampArt::IsLamp(Slot) ? LampArt::Material() : nullptr)
+				{
+					if (Mesh->GetMaterialIndex(FName(*Slot)) == INDEX_NONE)
+					{
+						Mesh->GetStaticMaterials().Add(FStaticMaterial(Lamp, FName(*Slot), FName(*Slot)));
+					}
+					continue;
+				}
 				if (!Made.Contains(Slot))
 				{
 					Made.Add(Slot, ImperialArtSlot(Look, Slot));
@@ -832,6 +841,7 @@ namespace
 				}
 			}
 			ImperialArtBuildSettings(Mesh->GetSourceModel(Lod), Screen[Lod]);
+			Mesh->GetSourceModel(Lod).BuildSettings.bUseFullPrecisionUVs = Names.ContainsByPredicate([](const FString& Slot) { return LampArt::IsLamp(Slot); });
 			ImperialArtFill(*Mesh->CreateMeshDescription(Lod), Parts, Names);
 			Mesh->CommitMeshDescription(Lod);
 		}

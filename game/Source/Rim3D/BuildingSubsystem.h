@@ -214,6 +214,8 @@ protected:
 private:
 	TSet<uint32> HiddenThings;  // entt ids
 	TMap<uint32, FHoleWall> HoledWalls;
+	/** Buildings whose lamp the sim has lit (powered, fuelled, switched on), read with every scan. */
+	TSet<uint32> LitLamps;
 	TSet<uint32> HoleDrawn;
 	TMap<uint32, FKitWall> KitWalls;
 	uint64 KitWallsSignature = 0;
@@ -276,6 +278,8 @@ private:
 		bool bWallFitting = false;
 		/** Has a power part (def `power`): power cables run up to it. */
 		bool bPowered = false;
+		/** Is a lamp (def `glower`): its glass burns as the sim has it lit (docs/design/lamps.md). */
+		bool bLamp = false;
 		/** A power cable (visual.cable: conduits, switches): a low run with an arm to each powered building beside it. */
 		bool bCable = false;
 		float CableThicknessCm = 7.0f;
@@ -438,6 +442,8 @@ private:
 	void ScanThings(const colony::Snapshot& Snapshot, double RefreshStart);
 	void ReadDefs(const colony::Sim& Sim);
 	const FDefLook* LookOfDef(colony::DefId Def) const;
+	/** What a building's lamps are doing now (LampShared.h, docs/design/lamps.md). */
+	float LampOf(const colony::ThingView& View) const;
 	/** The wall a cooler or vent (visual.wallFitting) sits in: the finished wall beside it along its line, else granite blocks. */
 	void FittingWallOf(const colony::Snapshot& Shot, const colony::ThingView& Fitting, colony::DefId& OutDef, colony::DefId& OutStuff) const;
 	/**

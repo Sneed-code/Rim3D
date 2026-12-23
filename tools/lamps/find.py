@@ -4,7 +4,7 @@
     python3 tools/lamps/find.py <model.glb or folder> ... [--json out.json] [--jobs 4]
 
 A patch is a connected group of triangles that glow (by the material's own light or its emissive picture). From its shape alone
-comes: disc, rect, strip, dome, ball, tube, ring or odd; from its name, size and colour what to do with it (rules.json)."""
+comes: disc, rect, strip, dome, ball, tube or ring; from its name, size and colour what to do with it (rules.json)."""
 import argparse
 import json
 import os
@@ -48,8 +48,8 @@ def islands(p, tris):
     return np.unique(up[t[:, 0]], return_inverse=True)[1].reshape(-1)
 
 
-def shape_of(p, tris):
-    """The patch's measures: middle, facing, the two axes across it, extents along the three (metres), area and its kind."""
+def shape_of(p, tris, spot=False):
+    """The patch's measures (`spot`: its name says it shines one way): middle, facing, the two axes across it, extents along the three (metres), area and its kind."""
     a, b, c = p[tris[:, 0]], p[tris[:, 1]], p[tris[:, 2]]
     n = np.cross(b - a, c - a)
     area = np.linalg.norm(n, axis=1) / 2
@@ -81,11 +81,24 @@ def shape_of(p, tris):
     e1, e2, e3 = [max(float(x), 1e-6) for x in ext]
     fill = float((area * np.abs((n / np.maximum(area, 1e-12)[:, None] / 2) @ w)).sum()) / (e1 * e2)
     if even > 0.8:
-        kind = "strip" if e1 / e2 > 4 else "ring" if fill < 0.6 else "disc" if e1 / e2 < 1.6 and fill < 0.88 else "rect"
+        kind = "ring" if fill < 0.6 else "strip" if e1 / e2 > 4 else "disc" if e1 / e2 < 1.6 and fill < 0.88 else "rect"
     elif even > 0.35:
-        kind = "strip" if e1 / e2 > 4 else "dome"
+        kind = "ring" if fill < 0.5 else "strip" if e1 / e2 > 4 else "dome"
     else:
-        kind = "tube" if e1 / e2 > 2.6 else "ball" if e3 / e1 > 0.35 else "slab"
+        # Seen from both sides it still is a flat lamp if it is thin: a closed disc or box counts its front and its back.
+        broad = float(area[np.abs(n @ w) > 0.95 * 2 * area].sum()) / total  # what looks straight out or back
+        thin = e3 / e2 < 0.35 or (e3 / e2 < 0.75 and broad > 0.45)
+        fill = fill / 2 if thin else fill
+        kind = "tube" if not thin and e1 / e2 > 2.6 else "ball" if not thin and e3 / e1 > 0.35 else \
+            "ring" if fill < 0.55 else "strip" if e1 / e2 > 4 else "disc" if e1 / e2 < 1.6 and fill < 0.88 else "rect"
+        if kind == "ball":  # a round lamp body lit all over: two flat ends as wide as each other
+            axes, wide = np.stack([u, v, w]), np.array((e1, e2, e3))
+            k = int(np.argmin(wide))
+            ends = float(area[np.abs(n @ axes[k]) > 0.95 * 2 * area].sum()) / total
+            rest = np.delete(wide, k)
+            if (ends > 0.3 or spot) and rest.max() / rest.min() < 1.15:
+                kind, w, u, v = "drum", axes[k], axes[(k + 1) % 3], axes[(k + 2) % 3]
+                e1, e2, e3 = float(rest.max()), float(rest.min()), float(wide[k])
     return dict(at=mid.tolist(), u=u.tolist(), v=v.tolist(), w=w.tolist(), size=[e1, e2, e3], area=total, even=round(even, 3),
                 fill=round(fill, 3), shape=kind, tris=len(tris))
 
@@ -144,6 +157,23 @@ def tone_of(rgb):
     return min(tones, key=lambda t: float(np.abs(np.array(tones[t]) - c).sum()))
 
 
+def housing(s, solid):
+    """Which way the rest of the model lies from a patch: a unit vector, or None where nothing is near. `solid`: corners that don't glow."""
+    if not len(solid):
+        return None
+    d = solid - np.array(s["at"])
+    far = np.linalg.norm(d, axis=1)
+    reach = max(s["size"][0], 0.03)
+    near = (far < reach * 1.6) & (far > 1e-5)
+    if not near.any():
+        near = far < reach * 8
+        if not near.any():
+            return None
+    pull = (d[near] / far[near, None] * np.exp(-far[near, None] / reach)).sum(0)
+    size = np.linalg.norm(pull)
+    return pull / size if size > 1e-6 else None
+
+
 def decide(model, slot, node, s, rgb):
     """What becomes of the patch: (action, lamp kind or reason). Actions: fit, keep, tiny."""
     r = named(RULES["models"], model)
@@ -161,20 +191,27 @@ def decide(model, slot, node, s, rgb):
     kind = (r or {}).get("kind") or RULES["shapes"][s["shape"]]
     if kind == "keep":
         return "keep", "no lamp shape"
-    if s["shape"] == "disc" and (tone in RULES["signals"] or e1 < RULES["signalUnder"]):
+    if tone == "amber" and (kind == "opal" or re.search("lamp|lantern", model, re.I)):
+        tone = "warm"  # a dull flame, not a warning light
+    if (r or {}).get("tone"):
+        tone = r["tone"]
+    small = e1 < RULES["signalUnder"]
+    if kind != "tail" and (s["shape"] == "disc" and (tone in RULES["signals"] or small) or s["shape"] == "rect" and small):
         kind = "signal"
-    return "fit", kind
+    return "fit", kind, tone
 
 
-def find(path, level=0.3):
+def find(path, level=0.3, name=None):
     g = G.Glb(path)
-    name = os.path.splitext(os.path.basename(path))[0]
+    name = name or os.path.splitext(os.path.basename(path))[0]
     mats = g.json.get("materials", [])
-    cache, out = {}, []
+    cache, out, solid, done = {}, [], [], set()
     for ni, world in g.worlds():
         node = g.json["nodes"][ni]
         if "mesh" not in node:
             continue
+        again = node["mesh"] in done  # the same mesh standing in several places is fitted once
+        done.add(node["mesh"])
         if "skin" in node:
             world = np.eye(4)
         for pi, prim in enumerate(g.json["meshes"][node["mesh"]]["primitives"]):
@@ -183,22 +220,38 @@ def find(path, level=0.3):
             word = named(RULES["slots"], m.get("name"))
             if glow is None and word and word.get("dark"):
                 glow = (np.array(word.get("colour", (1, 0.8, 0.6))), None)
-            if glow is None or prim.get("mode", 4) != 4:
-                continue
-            idx, on, light = lit(g, prim, glow, cache, level)
-            if not on.any():
+            if prim.get("mode", 4) != 4:
                 continue
             p = g.read(prim["attributes"]["POSITION"]).astype(float) @ world[:3, :3].T + world[:3, 3]
+            if glow is None:
+                solid.append(p)
+                continue
+            idx, on, light = lit(g, prim, glow, cache, level)
+            solid.append(p[np.unique(idx[~on])] if (~on).any() else p[:0])
+            if again or not on.any():
+                continue
             tris, light = idx[on], light[on]
             which = np.flatnonzero(on)
             isl = islands(p, tris)
             for k in range(isl.max() + 1):
                 mine = isl == k
-                s = shape_of(p, tris[mine])
+                s = shape_of(p, tris[mine], bool(word) and word.get("kind") in ("headlight", "flood", "street"))
                 rgb = light[mine].mean(0)
-                action, why = decide(name, m.get("name"), node.get("name"), s, rgb)
+                action, why, *tone = decide(name, m.get("name"), node.get("name"), s, rgb)
                 out.append(dict(s, node=ni, prim=pi, slot=m.get("name"), part=node.get("name"), rgb=[round(float(x), 3) for x in rgb],
-                                tone=tone_of(rgb), action=action, why=why, faces=which[mine].tolist()))
+                                tone=tone[0] if tone else tone_of(rgb), action=action, why=why, faces=which[mine].tolist()))
+    solid = np.concatenate(solid) if solid else np.zeros((0, 3))
+    for s in out:
+        if s["action"] != "fit":
+            continue
+        h = housing(s, solid)
+        s["mount"] = None if h is None else h.tolist()
+        if s["shape"] == "drum":
+            w = np.array(s["w"])
+            if (w[1] > 0) if abs(w[1]) > 0.7 else (h is not None and np.dot(h, w) > 0):
+                s["w"], s["u"] = [-x for x in s["w"]], [-x for x in s["u"]]
+        elif s["even"] <= 0.35 and s["shape"] in ("disc", "rect", "strip", "ring") and h is not None and np.dot(h, s["w"]) > 0:
+            s["u"], s["w"] = [-x for x in s["u"]], [-x for x in s["w"]]  # closed lamps look away from what they hang on
     return out
 
 

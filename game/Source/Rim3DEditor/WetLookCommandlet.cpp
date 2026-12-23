@@ -128,6 +128,7 @@ namespace
 	// Materials that are never part of a base: no wear in them (docs/design/base-wear.md).
 	const TCHAR* const WetLookNoWearFolders[] = {
 		TEXT("/Trees/"), TEXT("/Foliage/"), TEXT("/Plants/"), TEXT("/Animals/"), TEXT("/Pawns/"), TEXT("/Terrain/"),
+		TEXT("/Lamps/"),  // no moss on a lens; the kit has its own wear
 	};
 
 	// What BaseWearShader.hlsl leaves to whoever runs it: how its textures are read. The state textures use shared samplers
