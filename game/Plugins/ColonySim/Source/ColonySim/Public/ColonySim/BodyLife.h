@@ -219,6 +219,7 @@ private:
         float on = 0.0f;  // 0 to 1: how much of it all shows
         float unseen = 0.0f;
         float pant = 0.0f, pantPhase = 0.0f, swallowIn = 0.0f, swallow = 0.0f;
+        float tongueLean = 0.0f;                // which side a panting tongue hangs over, and how far (-1 to 1)
         float lipIn = 0.0f, lipAt = -1.0f;      // the lick of the lips going on: seconds into it, under 0 for none
         float groomIn = 0.0f, groomLeft = 0.0f, groomShow = 0.0f, strokePhase = 0.0f;
         bool ate = false;

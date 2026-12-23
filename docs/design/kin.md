@@ -61,8 +61,12 @@ sneed, 2026-12-23: "do those furries have long tongues? need panting animations 
   Its poses are shapes of the parts mesh, made over that head's own teeth, lip and open jaw: `KinTongueReach` (just out), `KinTongueHang`
   (panting), `KinTongueUp` (to the nose), and `KinTongueSide`, the tip either way on top of them. How far the jaw is open in each is in
   `KinArt.h` and in `JAW` in `tongue.py`: change both. Buds, blotches and wetness are in `M_KinSolid`.
+- **A wolf's (or dog's) tongue** (`even` in `SHAPE`): broad from the root, the same width all the way, thin, a round tip and a soft groove, falling
+  steeply from the lip. sneed on the first one: "narrow then widens", bad; the rule had measured the room between the teeth at a front tooth.
+  Checked against photos of a husky and a white shepherd panting, from the front and the side.
 - When it moves is one rule for every kin in `colony::BodyLife` (numbers under `tongue` in `BodyLife.json`): **panting** when out of breath or
-  over its comfortable heat (a room's warmth counts), quick breaths, the mouth shut to swallow now and then, never while it talks, eats or
+  over its comfortable heat (a room's warmth counts), quick breaths, the mouth shut to swallow now and then, the
+  tongue hanging over one side's teeth and after a swallow maybe over the other's, never while it talks, eats or
   sleeps; **licking its lips** now and then and after a meal; **licking a hand** while it stands about with the left one free (not drafted,
   not the player's own body): `FSimPawnLifeNode::RaiseHand` holds the hand under the mouth like a paw, on any body. People never do any of it.
 - `tongue_film.py` draws it without Unreal from the rules' own numbers.

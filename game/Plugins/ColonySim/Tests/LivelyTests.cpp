@@ -261,6 +261,20 @@ TEST_CASE("BodyLife: an animal's kin pants when spent or hot, a person never doe
     // Hot.
     f.snap.outdoorTemperature = 45.0f;
     CHECK(most(kin, 8.0f) > 0.7f);
+    // Over one side's teeth, not always the same side, and never swinging across while it is out.
+    float left = 0.0f;
+    float right = 0.0f;
+    float last = f.pose(kin).tongueSide;
+    for (int k = 0; k < 61 * 90; ++k) {
+        f.run(1.0f / 61.0f);
+        const float at = f.pose(kin).tongueSide;
+        CHECK(std::fabs(at - last) < 0.2f);
+        last = at;
+        left = std::max(left, at);
+        right = std::min(right, at);
+    }
+    CHECK(left > 0.35f);
+    CHECK(right < -0.35f);
     f.view(kin).job = JobType::Ingest;  // a full mouth
     f.run(1.0f);
     CHECK(f.pose(kin).tongueHang < 0.1f);

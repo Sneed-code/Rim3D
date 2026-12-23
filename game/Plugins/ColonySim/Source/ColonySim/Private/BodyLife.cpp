@@ -398,7 +398,10 @@ void BodyLife::moveTongue(State& s, const BodyLifeBody& me, const ThingView& vie
         s.swallowIn = s.rng.range(rules_.swallowMin, rules_.swallowMax);
         s.swallow = 0.7f;  // seconds, the shutting and opening in it
     }
+    const float swallowed = s.swallow;
     s.swallow = std::max(0.0f, s.swallow - seconds);
+    // While the mouth is shut: the tongue comes out again over the teeth of one side, not always the same.
+    if (s.tongueLean == 0.0f || (swallowed > 0.35f && s.swallow <= 0.35f)) s.tongueLean = (s.rng.unit() < 0.5 ? -1.0f : 1.0f) * s.rng.range(0.40f, 0.75f);
     const float shut = lifeEase(std::min(s.swallow, 0.7f - s.swallow) / 0.25f);
 
     // The lips: now and then, and after a meal.
@@ -442,7 +445,7 @@ void BodyLife::moveTongue(State& s, const BodyLifeBody& me, const ThingView& vie
         const float level = lifeClamp01(s.pant * 1.15f) * (1.0f - 0.20f * beat) * (1.0f - shut);
         reach = level < 0.5f ? 2.0f * level : 2.0f - 2.0f * level;
         hang = std::max(0.0f, 2.0f * level - 1.0f);
-        side = 0.18f * hang * std::sin(s.shiverPhase * 0.45f);
+        side = hang * (s.tongueLean + 0.12f * std::sin(s.shiverPhase * 0.45f));
     }
     if (s.lipAt >= 0.0f) {
         // Out at one corner, over the upper lip to the other, and in.

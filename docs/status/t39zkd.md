@@ -12,7 +12,7 @@ Branch on top of `claude/project-thread-mks6fz-empire` and the harpies (x9nzvn);
   slit pupils on the fox, round on the others (`docs/design/kin.md`, Eyes).
 - **Tongues** (sneed: "do those furries have long tongues? need panting animations ... licking"): long tongue that moves, panting when spent or
   hot, licking the lips and a hand, all by one rule (`kin.md`, Tongue). Found on the way: three of the leopard's claws floated behind every
-  panther-kin, and a smile would have pulled the teeth along with the mouth's corner; both fixed.
+  panther-kin. The wolf's was remade after sneed's look (even width, hangs over one side); and a smile would have pulled the teeth along with the mouth's corner; both fixed.
 - **Fox model is private use only (CC BY-NC):** swap it before selling or sharing a game with fox-kin.
 - **Checked in the cloud:** sim build and tests, `check_defs`, `uecheck`, the parts build in Blender for both bodies. **Never compiled in Unreal; seen only in Blender pictures.**
 - **Needs on the PC:** `assets/raw/kin` (not in Git; `t39zkd/kin_pack.zip` in the project files), then creator-bodies, garments-fit,
