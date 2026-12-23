@@ -203,6 +203,30 @@ def under(s, pane):
     return len(d) > 0 and int((d > 0).any(0).sum() + (d < 0).any(0).sum()) >= 5 and bool((np.ptp(d, axis=0) > np.array(s["size"]) * 1.05).sum() >= 2)
 
 
+def on_plate(s, walls):
+    """Which way a ball looks that sits on or half in a plate: straight off the plate's face. None if there is no plate."""
+    r, at = max(s["size"]) / 2, np.array(s["at"])
+    best = (1.3 * r, None)
+    for a, e, f in walls:
+        n = np.cross(e, f)
+        area = np.linalg.norm(n, axis=1)
+        broad = area > (1.5 * r) ** 2
+        if not broad.any():
+            continue
+        a, e, f, n = a[broad], e[broad], f[broad], n[broad] / area[broad, None]
+        off = ((at - a) * n).sum(1)
+        p = at - off[:, None] * n - a  # the ball's middle dropped onto the triangle's plane, inside it?
+        ee, ff, ef = (e * e).sum(1), (f * f).sum(1), (e * f).sum(1)
+        pe, pf = (p * e).sum(1), (p * f).sum(1)
+        det = ee * ff - ef * ef
+        b, c = (ff * pe - ef * pf) / det, (ee * pf - ef * pe) / det
+        off = np.where((b > -0.02) & (c > -0.02) & (b + c < 1.02), np.abs(off), np.inf)
+        k = int(np.argmin(off))
+        if off[k] < best[0]:
+            best = (float(off[k]), n[k])
+    return best[1]
+
+
 def buried(s, walls):
     """How far a flat lamp must come out to stand clear of the plate it is sunk in; bars and grilles before it don't count."""
     u, v, w, at = (np.array(s[k]) for k in ("u", "v", "w", "at"))
@@ -316,7 +340,7 @@ def find(path, level=0.3, name=None):
                 s["w"], s["u"] = [-x for x in s["w"]], [-x for x in s["u"]]
         elif s["even"] <= 0.35 and s["shape"] in ("disc", "rect", "strip", "ring") and faces_in(s, solid, box):
             s["u"], s["w"] = [-x for x in s["u"]], [-x for x in s["w"]]  # closed lamps look away from what they hang on
-        if s["shape"] in ("disc", "rect", "drum") and plates:
+        if s["shape"] in ("disc", "rect", "drum", "ball") and plates:
             near = []
             for p, idx in plates:
                 a, b = p[idx].min(1), p[idx].max(1)
@@ -324,6 +348,11 @@ def find(path, level=0.3, name=None):
                 if hit.any():
                     c = p[idx[hit]]
                     near.append((c[:, 0], c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]))
+            if s["shape"] == "ball":
+                off = on_plate(s, near)
+                if off is not None:
+                    s["mount"] = (-off).tolist()
+                continue
             out_by = buried(s, near)
             s["at"] = (np.array(s["at"]) + np.array(s["w"]) * out_by).tolist()
             s["out"] = round(out_by, 4)

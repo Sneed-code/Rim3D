@@ -147,17 +147,32 @@ if (kind > 2.5 && kind < 3.5) {
 	rough = 0.10 + 0.12 * edge;
 }
 
-// 4 a globe of milk glass: y runs from the holder (-1) to the far end (1)
+// 4 a globe of pressed, half milky glass: upright flutes and a bulb that shows through it; y runs from the holder (-1) to the far end (1)
 if (kind > 3.5 && kind < 4.5) {
+	float yy = clamp(y, -0.98, 0.98);
+	float3 axis = float3(0.0, sqrt(1.0 - yy * yy), yy);
 	float face = saturate(0.0 - eye.z);
-	float neck = smoothstep(-0.35, -0.95, y);
-	base = float3(0.80, 0.785, 0.74) * lerp(0.80, 1.0, face) * (1.0 - 0.45 * neck);
-	float dust = 0.06 + 0.22 * saturate(Up.z) * saturate(Up.z);
+	float3 c = float3(0.0 - eye.x * eye.z, 0.0 - eye.y * eye.z, 1.0 - eye.z * eye.z);  // where the look passes nearest to the middle
+	float3 across = normalize(cross(eye, axis) + float3(0.0001, 0.0, 0.0));
+	float ca = dot(c, axis);
+	float cs = dot(c, across);
+	float girth = sqrt(1.0 - yy * yy);
+	float flute = acos(clamp(x / max(girth, 0.05), -1.0, 1.0)) * 26.0;
+	float cut = fine * smoothstep(0.98, 0.80, abs(yy));
+	float wave = cos(flute) * cut;
+	float groove = smoothstep(0.55, 1.0, 0.0 - wave);
+	N = N + across * sin(flute) * 0.30 * cut;
+	float neck = smoothstep(-0.45, -0.95, y);
+	float hoops = smoothstep(0.02 + Px * 2.0, 0.0, abs(abs(yy + 0.02) - 0.62)) * fine;
+	base = float3(0.56, 0.56, 0.53) * lerp(0.62, 1.0, face) * (1.0 - 0.30 * groove) * (1.0 - 0.45 * neck) * (1.0 - 0.25 * hoops);
+	float inside = exp(0.0 - (cs * cs + (ca + 0.10) * (ca + 0.10)) * 7.0);  // the bulb's shape, also dimly there by day
+	base = base * (1.0 - 0.22 * inside);
+	float dust = 0.06 + 0.26 * saturate(Up.z) * saturate(Up.z);
 	base = lerp(base, float3(0.36, 0.32, 0.26), dust);
-	float core = face * face * exp(0.0 - y * y * 1.3 - x * x * 0.8);  // the bulb shows through, also in flat panes
-	core = core * lerp(0.6, 1.0, core);
-	emit = lerp(tint, float3(1.0, 0.95, 0.86), 0.35 * core) * (0.035 + 0.30 * core) * (1.0 - 0.6 * neck) * (1.0 - 0.4 * dust);
-	rough = 0.16 + 0.3 * dust;
+	float shifted = cs + wave * 0.10;
+	float core = exp(0.0 - (shifted * shifted * 9.0 + (ca + 0.08) * (ca + 0.08) * 6.0));
+	emit = lerp(tint, float3(1.0, 0.95, 0.86), 0.6 * core) * (0.018 + 0.055 * face * face + 0.50 * core * core) * (1.0 - 0.45 * groove) * (1.0 - 0.6 * neck) * (1.0 - 0.4 * dust);
+	rough = 0.14 + 0.3 * dust;
 }
 
 // 8 a clear bulb: the coiled wire on its glass stem, seen through a thin shell; y as on the globe

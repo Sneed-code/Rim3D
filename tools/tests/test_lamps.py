@@ -136,6 +136,13 @@ class Lamps(unittest.TestCase):
         c = bar[faces]
         self.assertEqual(find.buried(s, [(c[:, 0], c[:, 1] - c[:, 0], c[:, 2] - c[:, 0])]), 0)
 
+    def test_a_ball_half_in_a_plate_looks_off_it(self):
+        for z in (-0.02, 0.05):
+            v, _, t = fit.globe(np.array((0.3, 0.2, z)), np.eye(3), np.full(3, 0.1))
+            _, _, found, n = self.run_on((v, t))
+            self.assertEqual((n, found[0]["shape"]), (1, "ball"))
+            self.assertLess(found[0]["mount"][2], -0.99)
+
     def test_vehicles(self):
         for z, colour, want in ((0.05, (1, 0.8, 0.5), "headlight"), (0.05, (1, 0.04, 0.0), "tail"), (0.05, (1, 0.2, 0.0), "cells")):
             with self.subTest(want=want):

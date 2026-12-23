@@ -184,7 +184,7 @@ def fit_solid(b, s, kit, lite, bare, of, v, n, t):
         if abs(out[near]) > 0.8:
             out = np.eye(3)[near] * np.sign(out[near])
     axes = frame(out)
-    if s["shape"] == "ball" and (not bare or s.get("covered")) and 1.4 < s["fill"] < 1.65 and len(t) < 700:
+    if s["shape"] == "ball" and (not bare or s.get("covered")) and (len(t) <= 120 or (1.4 < s["fill"] < 1.65 and len(t) < 700)):
         half = np.array(size) / 2
         if np.sort(half)[1] > 0.8 * half.max() and half.min() < 0.8 * half.max():
             half = np.full(3, half.prod() ** (1 / 3))  # no bulb is flat

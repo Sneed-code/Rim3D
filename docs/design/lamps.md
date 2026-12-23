@@ -34,7 +34,7 @@ The first UVs carry everything, so one material and one slot serve all lamps:
 `U = 3 * kind + 3 + x`, `V = 3 * tone + 3 + y`, x and y from -1 to 1 across the glass; 0 to 1 is the kit's metal sheet. UVs need full precision
 (`LampArt::SetPrecision` sees to it).
 
-- Kinds: 0 headlight (upright ribs), 1 floodlight (clear), 2 street (prisms), 3 light cells, 4 milk glass, 5 tube, 6 signal (always on), 7 tail lamp, 8 clear bulb with its wire.
+- Kinds: 0 headlight (upright ribs), 1 floodlight (clear), 2 street (prisms), 3 light cells, 4 fluted half milky globe, 5 tube, 6 signal (always on), 7 tail lamp, 8 clear bulb with its wire.
 - Tones: warm, white, cool, amber, red, green, blue, violet.
 
 The bowl, bulb, wire and cells are worked out from the angle one looks from; nothing is modelled behind the glass. Fine parts fade
