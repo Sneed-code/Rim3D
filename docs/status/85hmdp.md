@@ -11,3 +11,5 @@ On top of `mks6fz-empire` with `favtxw` (first quests, difficulty, event timing)
 - New tool: `simrun --faction-raids`. Run it after touching raids, the commander or troops.
 - Still to do: psy powers or monsters for the cultists (sneed is thinking); own towns' looks for the new factions (the Red Ledger borrows the pirates').
 - **Not compiled in Unreal.** On the PC: smokes `trade_gift`, `quests`, `hud`; look at the trade window's faction list.
+- Found by those raids and fixed: thieves ran home with an old shirt and the rest lost heart; frenzied raiders fell back with their squad, or froze when an order interrupted a meal.
+- Measured (docs/design/factions.md, "Proof"): plans help clearly against a base with a weak side (63% to 71% of raids work), little against one with guns all round.

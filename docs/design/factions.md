@@ -76,4 +76,15 @@ There is one commander, not two: `CommanderSystem` ([commander.md](commander.md)
 
 `simrun --faction-raids N [--raid-faction X] [--faction-points P] [--seed S]`: each faction raids four bases (an open camp, a walled one with one gate, one with guns on
 one side, a wide one with guns on three sides and none on the north) three times in a row, with plans on and off. Off means the same people with the same goal, without scouts, memory, chosen way in and regrouping.
-Results: BENCH
+Results on 2026-12-23, all nine raiding groups. A raid "works" when it gets what it came for (loot, a captive, the blown-up building, a beaten colony or a meal):
+
+| Raids | Plans off: works / raiders lost | Plans on: works / raiders lost |
+|---|---|---|
+| 900 points, 540 raids each | 76.1% / 20.2% | 79.2% / 19.2% |
+| the wide base with a bare side | 63.0% / 27.0% | 71.1% / 22.5% |
+| 2500 points, 324 raids each | 82.1% / 25.0% | 82.4% / 24.3% |
+| the wide base with a bare side | 71.7% / 25.0% | 79.0% / 24.3% |
+
+What to read from it: planning pays where there is something to plan round. With a side left without guns, 48 of 60 raids came from that side with plans, 11 of 60 without. In a small base guns reach
+every side, so the way in hardly matters there, and at 2500 points an open camp falls slightly less often with plans (97.6% to 91.4%). Savage clans never plan, so their two columns are the same.
+The bench is an armed colony without a player: a player who reacts will do better.

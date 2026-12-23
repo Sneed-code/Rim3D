@@ -448,6 +448,24 @@ void RaidSystem::thinkFrenzy(Squad& squad) {
             continue;
         }
         if (r.goalThing != kNoEntity) {
+            // Still on its way there, whatever an officer has said since, and wherever the body has been taken.
+            const bool lies = things_.spawned(r.goalThing);
+            const Position& p = reg.get<Position>(m);
+            const Position at = lies ? reg.get<Position>(r.goalThing) : Position{};
+            if (lies && r.busySince == 0 && goalDist(p.x, p.y, at.x, at.y) > rules_.grabReach + 0.4f) {
+                if (map_.regions().canReach(cellOf(p), cellOf(at)) && !(f->mode == FightMode::Seize && f->hasGoal && f->goal == cellOf(at) && cellOf(p) == cellOf(at))) {
+                    if (f->mode != FightMode::Seize || !f->hasGoal || f->goal != cellOf(at)) {
+                        f->mode = FightMode::Seize;
+                        f->hasGoal = true;
+                        f->goal = cellOf(at);
+                        fighters_.replan(m);
+                    }
+                } else {
+                    r.goalThing = kNoEntity;
+                    f->mode = FightMode::Fight;
+                    fighters_.replan(m);
+                }
+            }
             continue;
         }
         if (!listed) {

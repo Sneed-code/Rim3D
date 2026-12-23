@@ -270,6 +270,69 @@ TEST_CASE("Factions: the Gorewired never run and eat who they catch") {
     CHECK_FALSE(routed);
 }
 
+TEST_CASE("Factions: a frenzied pack goes back to its meal when an order pulled it away") {
+    auto sim = fctSim(23, 128);
+    const std::vector<Entity> people = fctColonists(*sim);
+    FCT_REQUIRE(!people.empty());
+    for (const Entity c : people) {
+        sim->health().kill(c, DeathCause::VitalPartLost);
+    }
+    FCT_REQUIRE(fctRaid(*sim, "Gorewired", 300.0f, RaidStrategy::Frenzy));
+    entt::registry& reg = sim->things().registry();
+    int ate = 0;
+    for (int i = 0; i < 20000 && ate == 0; ++i) {
+        sim->step();
+        ate += fctDeeds(*sim, "ate");
+        // An officer's order, again and again until they are near: it leaves them with no way to go.
+        if (i < 600 && i % 90 == 0) {
+            for (const Squad& s : sim->raids().state().squads) {
+                for (const Entity m : s.members) {
+                    if (sim->things().spawned(m) && reg.all_of<Fighter>(m)) {
+                        reg.get<Fighter>(m).hasGoal = false;
+                    }
+                }
+            }
+        }
+    }
+    CHECK(ate > 0);
+}
+
+TEST_CASE("Factions: thieves leave the rags where they lie, and going home with loot disheartens nobody") {
+    auto sim = fctSim(24, 128);
+    fctKnockOut(*sim);
+    for (const auto [item, thing, pos, stack] : sim->things().registry().view<const Thing, const Position, const StackCount>().each()) {
+        if (thing.category == ThingCategory::Item) {
+            sim->things().destroy(item);
+        }
+    }
+    for (int i = 0; i < 6; ++i) {
+        sim->things().spawn("Silver", CellPos{60 + 2 * i, 64, 0}, 300);
+    }
+    // Old clothes on their way in.
+    for (int i = 0; i < 6; ++i) {
+        sim->things().spawn("Apparel_TShirt", CellPos{64 + i, 100, 0});
+        sim->things().spawn("Apparel_TShirt", CellPos{64 + i, 20, 0});
+    }
+    FCT_REQUIRE(fctRaid(*sim, "Pirate", 900.0f, RaidStrategy::Thieves));
+    int rags = 0;
+    int silver = 0;
+    const DefId shirt = sim->defs().idOf("Things", "Apparel_TShirt");
+    for (int i = 0; i < 6000 && !sim->raids().state().squads.empty(); ++i) {
+        sim->step();
+        for (const Event& e : sim->events()) {
+            if (e.type == EventType::ItemStolen) {
+                (e.def == shirt ? rags : silver) += 1;
+            }
+        }
+        for (const Squad& s : sim->raids().state().squads) {
+            // Nobody was hurt: they only leave once the job is done.
+            CHECK_FALSE((s.state == SquadState::Rout && s.mission.stage != MissionStage::Done && silver < 3));
+        }
+    }
+    CHECK(rags == 0);
+    CHECK(silver >= 3);
+}
+
 TEST_CASE("Factions: the Hollow Choir comes unseen, and is noticed when it is close") {
     auto sim = fctSim(23, 128);
     FCT_REQUIRE(fctRaid(*sim, "HollowChoir", 500.0f, RaidStrategy::Abductors));

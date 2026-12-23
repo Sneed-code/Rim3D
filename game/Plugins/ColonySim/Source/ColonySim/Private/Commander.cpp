@@ -960,8 +960,10 @@ void CommanderSystem::look(Army& army) {
             looks_[static_cast<size_t>(best)].facing += foe.weight;
         }
     }
+    // Those who never break (a frenzied pack) don't count what is against them: their groups neither go to ground nor fall back.
+    const bool reckless = !army.style.empty() && styleOf(army).breakLost > 1.0f;
     for (size_t i = 0; i < looks_.size(); ++i) {
-        squads_.setAgainst(army.groups[i].squad, looks_[i].facing);
+        squads_.setAgainst(army.groups[i].squad, reckless ? -1.0f : looks_[i].facing);
     }
     // Those the player took out of it (still on their feet, in none of its groups) are no loss and no part of it.
     army.members.erase(std::remove_if(army.members.begin(), army.members.end(),
