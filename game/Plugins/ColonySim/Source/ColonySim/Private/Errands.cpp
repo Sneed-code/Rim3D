@@ -241,7 +241,7 @@ bool ErrandSystem::draw(Quest& quest, const Def& job, const ErrandDue* again, st
                 can.push_back(foe);
             }
         }
-        e.foe = can.empty() ? job.textAt("foes", 0) : pickOften("foe.", can, rng);
+        e.foe = sim_.raids_->foeNow(can.empty() ? job.textAt("foes", 0) : pickOften("foe.", can, rng));  // not one nobody has met yet
     }
 
     // Who asks: the town's people, those who were pleased last time, somebody who isn't an enemy, or a stranger.
@@ -1064,7 +1064,7 @@ void ErrandSystem::apply(Quest& quest, const Def& def, const std::string& effect
             // Machines and insects hold no grudge: then it is somebody who heard of it.
             const Def* foe = sim_.defs_->find("Factions", def.flag(errandAt(effects, i, "giver").c_str()) ? e.giver : e.foe);
             const float hours = 6.0f + rng.unit() * static_cast<float>(number("hours", 30.0));
-            state.errandRaids.push_back(ErrandRaid{foe != nullptr && foe->count("pawnKinds") > 0 ? foe->defName() : "Pirate", static_cast<float>(number("share", 0.7)),
+            state.errandRaids.push_back(ErrandRaid{foe != nullptr && foe->count("pawnKinds") > 0 ? foe->defName() : sim_.raids_->foeNow("Pirate"), static_cast<float>(number("share", 0.7)),
                                                    now() + static_cast<int64_t>(hours * static_cast<float>(kSecondsPerHour))});
         } else if (what == "guards") {
             const float factor = static_cast<float>(number("factor", 1.0));

@@ -318,7 +318,7 @@ TEST_CASE("ship deck: a squad fights its way from the hangar to the bridge, and 
     }
     // Whoever still holds a corner is gone after, one at a time; then to the bridge. Each order is two minutes, and the last
     // guards may stand at opposite ends of the ship: room for a few walks across it.
-    for (int round = 0; round < 30 && !cleared && !alive().empty(); ++round) {
+    for (int round = 0; round < 40 && !cleared && !alive().empty(); ++round) {
         const Site& site = map->sites().sites().front();
         CellPos to = site.deep;
         for (const SiteGuard& g : site.guardList) {

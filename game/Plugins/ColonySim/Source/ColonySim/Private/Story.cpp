@@ -466,7 +466,7 @@ void QuestSystem::startFollowUp(const std::string& kind) {
     q.state = QuestState::Active;
     q.offeredAt = now();
     q.acceptedAt = now();
-    q.faction = def->text("faction", "Pirate");
+    q.faction = raids_.foeNow(def->text("faction", "Pirate"));
     const auto between = [&](const char* low, const char* high, float fallback) {
         const float a = static_cast<float>(def->number(low, fallback));
         const float b = std::max(a, static_cast<float>(def->number(high, a)));

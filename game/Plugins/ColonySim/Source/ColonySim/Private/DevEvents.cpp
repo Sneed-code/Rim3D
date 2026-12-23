@@ -72,6 +72,7 @@ const char* devWayLabel(const std::string& way) {
     static const std::pair<const char*, const char*> kNames[] = {
         {"Assault", "Straight attack on foot"},     {"Sappers", "Dig through the walls"},   {"DropPods", "Drop pods"},
         {"Thieves", "Thieves"},                     {"Kidnappers", "Kidnappers"},           {"Siege", "Siege camp with mortars"},
+        {"Saboteurs", "Saboteurs: one target, then gone"}, {"Abductors", "Abductors, unseen"}, {"Frenzy", "A frenzied pack"},
         {"Landers", "Landing craft"},               {"OnFoot", "On foot"},                  {"Shuttle", "Shuttle"},
         {"Sky", "Falling out of the sky"},
     };
@@ -159,7 +160,7 @@ std::vector<DevEventInfo> Sim::devEventList() const {
                     const double weight = faction.number((at + ".weight").c_str(), 1.0);
                     if (kind != nullptr && weight > 0.0) {
                         weights += weight;
-                        power += weight * kind->number("combatPower", 0.0);
+                        power += weight * kind->number("combatPower", 0.0) * faction.number("troops.cost", 1.0);
                     }
                 }
                 choice.power = weights > 0.0 ? static_cast<float>(power / weights) : 0.0f;

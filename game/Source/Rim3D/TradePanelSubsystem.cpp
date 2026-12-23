@@ -32,7 +32,7 @@ namespace
 		TEXT("Trade.UI"), 1, TEXT("1 shows the trade strip, trade, gift and factions windows, 0 hides them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorld GTradeFactionsCommand(
-		TEXT("Trade.Factions"), TEXT("Toggles the factions window (goodwill with every faction)."),
+		TEXT("Trade.Factions"), TEXT("Toggles the factions window (reputation with every faction)."),
 		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World)
 		{
 			if (UTradePanelSubsystem* Trade = World ? World->GetSubsystem<UTradePanelSubsystem>() : nullptr)
@@ -736,7 +736,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 		TpText(FString::Printf(TEXT("Trade with the %s of %s"), TraderKind ? UTF8_TO_TCHAR(TraderKind->label().c_str()) : TEXT("trader"),
 			Faction ? UTF8_TO_TCHAR(Faction->label().c_str()) : UTF8_TO_TCHAR(Visit.faction.c_str())));
 		ImGui::SameLine();
-		TpTextColored(TpRelationColor(static_cast<uint8>(Trade.relation(Visit.faction))), FString::Printf(TEXT("  goodwill %.0f"), Goodwill));
+		TpTextColored(TpRelationColor(static_cast<uint8>(Trade.relation(Visit.faction))), FString::Printf(TEXT("  reputation %.0f"), Goodwill));
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Close"))
 		{
@@ -906,7 +906,7 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 		++Stats.GiftFrames;
 		TpText(FString::Printf(TEXT("Gift to %s"), Faction ? UTF8_TO_TCHAR(Faction->label().c_str()) : UTF8_TO_TCHAR(Visit.faction.c_str())));
 		ImGui::SameLine();
-		TpTextColored(TpRelationColor(static_cast<uint8>(Trade.relation(Visit.faction))), FString::Printf(TEXT("  goodwill %.0f"), Trade.goodwill(Visit.faction)));
+		TpTextColored(TpRelationColor(static_cast<uint8>(Trade.relation(Visit.faction))), FString::Printf(TEXT("  reputation %.0f"), Trade.goodwill(Visit.faction)));
 		ImGui::SameLine();
 		if (ImGui::SmallButton("Close"))
 		{
@@ -914,7 +914,7 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 			ImGui::End();
 			return;
 		}
-		TpTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("Every %.0f silver of value earns 1 goodwill."), Trade.rules().giftSilverPerPoint));
+		TpTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("Every %.0f silver of value earns 1 reputation."), Trade.rules().giftSilverPerPoint));
 		ImGui::Separator();
 
 		TArray<FTpItem> Items;
@@ -969,7 +969,7 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 		}
 		ImGui::EndChild();
 		ImGui::Separator();
-		TpText(FString::Printf(TEXT("This gift earns %.1f goodwill."), GiftGoodwill()));
+		TpText(FString::Printf(TEXT("This gift earns %.1f reputation."), GiftGoodwill()));
 		ImGui::BeginDisabled(Gift.IsEmpty());
 		if (ImGui::Button("Give the gift"))
 		{
@@ -1180,7 +1180,7 @@ void UTradePanelSubsystem::DrawHelp(const colony::Sim& There, int32 Tile, const 
 	{
 		ImGui::SameLine();
 		ImGui::BeginDisabled(!Favour.can);
-		if (ColonyHud::Button(FString::Printf(TEXT("Ask for fighters (-%.0f goodwill)"), Favour.goodwill)))
+		if (ColonyHud::Button(FString::Printf(TEXT("Ask for fighters (-%.0f reputation)"), Favour.goodwill)))
 		{
 			AskForHelp(Faction, Tile, false, Size);
 		}
@@ -1377,6 +1377,10 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 		const colony::TradeState& State = Trade.state();
 		for (const colony::GoodwillView& Line : Bridge.GetCurrentSnapshot().goodwill)
 		{
+			if (!Line.emerged)
+			{
+				continue; // nobody here has met them yet (docs/design/factions.md)
+			}
 			const colony::Def* Faction = Sim.defs().find("Factions", Line.faction);
 			const FString Name = Faction ? TpCapital(Faction->label()) : UTF8_TO_TCHAR(Line.faction.c_str());
 			const ImVec4 Color = Line.relation == 0 ? ColonyHud::Bad() : Line.relation == 2 ? ColonyHud::Good() : ColonyHud::TextMain();
@@ -1427,7 +1431,18 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				}
 			}
 
-			// The goodwill bar: -100 to 100, filled from the middle, with the hostile and ally lines.
+			if (Line.provoked)
+			{
+				ColonyHud::TextColored(ColonyHud::Bad(), FString::Printf(TEXT("You attacked their people. Those near here strike back for %.0f more hours, or until you leave them be."),
+					FMath::Max(0.0, static_cast<double>(Line.calmAt - Now) / colony::kSecondsPerHour)));
+			}
+			if (Line.noReputation)
+			{
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Every settlement of theirs stands alone. What one thinks of you, the next has never heard."));
+			}
+
+			// The reputation bar: -100 to 100, filled from the middle, with the war and ally lines.
+			if (!Line.noReputation)
 			{
 				const float BarWidth = Width - 2.0f * ImGui::GetStyle().WindowPadding.x - 80.0f * Scale;
 				const float BarHeight = 14.0f * Scale;
@@ -1448,7 +1463,7 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				}
 				Draw->AddRect(Min, Max, ImGui::GetColorU32(ColonyHud::Border()));
 				ImGui::Dummy(ImVec2(BarWidth, BarHeight));
-				ColonyHud::Tip(FString::Printf(TEXT("Goodwill %.0f. Hostile at %.0f or less, ally at %.0f or more. It drifts back toward where it started by %.1f a day."),
+				ColonyHud::Tip(FString::Printf(TEXT("Reputation %.0f. At war at %.0f or less, ally at %.0f or more. A grudge fades by %.1f a day; a war only ends when you make it good."),
 					Line.goodwill, Rules.hostileAtOrBelow, Rules.alliedAtOrAbove, Rules.driftPerDay));
 				ImGui::SameLine();
 				ColonyHud::TextColored(Color, FString::Printf(TEXT("%+.0f"), Line.goodwill));
@@ -1515,7 +1530,7 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				}
 				else if (Line.relation != 2)
 				{
-					Blocker = FString::Printf(TEXT("Only an ally sends caravans when called (goodwill %.0f or more)."), Rules.alliedAtOrAbove);
+					Blocker = FString::Printf(TEXT("Only an ally sends caravans when called (reputation %.0f or more)."), Rules.alliedAtOrAbove);
 				}
 				else if (ReadyAt > Now)
 				{
@@ -1529,14 +1544,14 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				// A faction that is no ally gets one quiet line, not a greyed button.
 				if (!Coming && Line.relation != 2)
 				{
-					ColonyHud::TextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("Sends a caravan when called once it is an ally (goodwill %.0f)."), Rules.alliedAtOrAbove));
+					ColonyHud::TextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("Sends a caravan when called once it is an ally (reputation %.0f)."), Rules.alliedAtOrAbove));
 					ImGui::Spacing();
 					ImGui::PopID();
 					continue;
 				}
 				FString& Kind = RequestKinds.FindOrAdd(UTF8_TO_TCHAR(Line.faction.c_str()));
 				ImGui::BeginDisabled(!Blocker.IsEmpty());
-				if (ColonyHud::Button(FString::Printf(TEXT("Call for a caravan (-%.0f goodwill)"), Rules.requestGoodwillCost)))
+				if (ColonyHud::Button(FString::Printf(TEXT("Call for a caravan (-%.0f reputation)"), Rules.requestGoodwillCost)))
 				{
 					colony::CommsCommand Command;
 					Command.action = "RequestCaravan";

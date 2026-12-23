@@ -3,8 +3,10 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Troops.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace colony {
@@ -359,7 +361,7 @@ bool NarratorSystem::happen(const Incident& inc, float points, bool forced, std:
                   [](const IncidentFired& a, const IncidentFired& b) { return a.incident < b.incident; });
     }
     ++state_.incidents;
-    if (events_ != nullptr) {
+    if (events_ != nullptr && !firing.silent) {
         Event e;
         e.type = EventType::Letter;
         e.def = inc.def;
@@ -663,12 +665,9 @@ float NarratorSystem::usualPoints(const std::string& name) const {
 
 // The way a raid was asked to come from the developer menu.
 static RaidStrategy narratorRaidWay(const std::string& way) {
-    static const std::pair<const char*, RaidStrategy> kWays[] = {
-        {"Sappers", RaidStrategy::Sappers},       {"DropPods", RaidStrategy::DropPods}, {"Thieves", RaidStrategy::Thieves},
-        {"Kidnappers", RaidStrategy::Kidnappers}, {"Siege", RaidStrategy::Siege},
-    };
-    for (const auto& [name, strategy] : kWays) {
-        if (way == name) {
+    for (const RaidStrategy strategy : {RaidStrategy::Sappers, RaidStrategy::DropPods, RaidStrategy::Thieves, RaidStrategy::Kidnappers, RaidStrategy::Siege,
+                                        RaidStrategy::Saboteurs, RaidStrategy::Abductors, RaidStrategy::Frenzy}) {
+        if (way == raidStrategyName(strategy)) {
             return strategy;
         }
     }
@@ -679,11 +678,15 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
     const SpawnWish* asked = raids_.wish();
     const bool wayAsked = asked != nullptr && !asked->way.empty();
     const int edge = asked == nullptr ? -1 : asked->way == "Landers" ? kRaidByLander : asked->edge;
-    // A faction that is the colony's enemy (always, or by goodwill at -75 or less) and has raiders to send.
+    // A faction that is the colony's enemy (always, or by goodwill), has raiders to send and has shown itself by now
+    // (docs/design/factions.md). One that can't be an enemy strikes back where it was hit, but sends no raids.
     std::vector<const Def*> factions;
+    const double day = static_cast<double>(now()) / static_cast<double>(kSecondsPerDay);
+    const float strong = std::max(f.points, raids_.threatPoints());
     for (const DefId id : defs_.idsOfKind("Factions")) {
         const Def& def = defs_.get(id);
-        if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0 && livesHere(def)) {
+        if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0 &&
+            !def.flag("neverHostile") && livesHere(def) && factionEmerged(def, day, strong)) {
             factions.push_back(&def);
         }
     }
@@ -703,9 +706,24 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
         std::string error;
         // F12: the way it comes is drawn by weight (sappers when walls shut the colony in, pods, thieves, kidnappers).
         RaidStrategy strategy = wayAsked ? narratorRaidWay(asked->way) : raids_.pickStrategy(f.points, faction.defName());
+        // Those who come only at night wait for it, and nobody hears of it (cultists).
+        if (!f.forced && faction.count("raidHours") >= 2) {
+            const float from = static_cast<float>(faction.number("raidHours.0", 22.0));
+            const float span = static_cast<float>(faction.number("raidHours.1", 3.0)) - from;
+            const float hour = std::fmod(from + rng_.unit() * (span >= 0.0f ? span : span + 24.0f), 24.0f);
+            if (raids_.startRaid(faction.defName(), f.points, -1, strategy, hour, error)) {
+                f.silent = true;
+                return true;
+            }
+        }
+        if (uint32_t scouts = 0; !f.forced && raids_.scoutFirst(faction.defName(), f.points, scouts)) {
+            f.silent = true;  // the player hears of them when somebody sees them
+            f.squad = scouts;
+            return true;
+        }
         bool started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
-        if (!started && strategy == RaidStrategy::Siege && !wayAsked) {
-            // No room for a camp: they come straight in instead.
+        if (!started && !wayAsked && strategy != RaidStrategy::Assault && strategy != RaidStrategy::Sappers) {
+            // No room for a camp, nothing to steal or to blow up: they come straight in instead.
             strategy = RaidStrategy::Assault;
             started = raids_.startRaid(faction.defName(), f.points, edge, strategy, -1.0f, error);
         }
@@ -714,18 +732,8 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
             f.squad = squad.id;
             f.hasCell = true;
             f.cell = squad.entry;
-            const bool one = squad.started == 1;
-            const char* how = "";
-            switch (strategy) {
-                case RaidStrategy::Sappers: how = " They are digging through the walls."; break;
-                case RaidStrategy::DropPods: how = " They are dropping in by pod."; break;
-                case RaidStrategy::Thieves: how = " They have come to steal."; break;
-                case RaidStrategy::Kidnappers: how = " They are after your wounded."; break;
-                case RaidStrategy::Siege: how = " They are digging in to shell the colony with mortars."; break;
-                case RaidStrategy::Assault: break;
-            }
-            f.text = "Raid: " + std::to_string(squad.started) + (one ? " raider from the " : " raiders from the ") + faction.label() +
-                     (one ? " has" : " have") + " come to attack the colony." + (squad.aboard > 0 ? (raids_.dropping(squad.id) ? " They are jumping out of the sky by parachute." : " Their landers are coming down.") : how);
+            f.text = raids_.describe(squad);
+            f.silent = raids_.unseen(squad.id);
             return true;
         }
         f.error = error;

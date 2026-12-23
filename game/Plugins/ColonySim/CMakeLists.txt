@@ -34,7 +34,7 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/DifficultyTable.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/FactionRaids.cpp Tools/simrun/RailMaps.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp Tools/simrun/MountedBattle.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 add_executable(siteplan Tools/siteplan/main.cpp)
@@ -87,7 +87,8 @@ add_test(NAME simrun_needs COMMAND simrun --seed 42 --size 128 --days 3 --start 
 # people are downed only below a quarter of a leg, docs/design/body-health.md).
 add_test(NAME simrun_raid COMMAND simrun --seed 2 --size 256 --days 0.4 --start Crashlanded --raid 300 --armed --check)
 # Medics, firefighters and rescue under fire (F10): the same raid with a Medic and a Firefighter; it still ends.
-add_test(NAME simrun_medics COMMAND simrun --seed 5 --size 256 --days 0.3 --start Crashlanded --raid 300 --armed --medics --check)
+# (0.6 days: a colony that loses waits until the raiders give up.)
+add_test(NAME simrun_medics COMMAND simrun --seed 5 --size 256 --days 0.6 --start Crashlanded --raid 300 --armed --medics --check)
 # Orrin's first big threat, a raid, comes between day 11 and 15.6 of a new colony (T1, docs/design/narrator.md).
 # Save round trips in a busy game (docs/design/saves.md): every 3 game hours simrun saves, loads a copy, checks the
 # hash and the file, and runs both 600 steps on; the copy must never go its own way.
@@ -98,6 +99,8 @@ add_test(NAME simrun_roundtrip_rain COMMAND simrun --seed 1 --size 256 --days 1.
 add_test(NAME simrun_narrator COMMAND simrun --seed 42 --size 128 --days 15.7 --start Crashlanded --narrator Orrin --armed --check)
 # Raid soak (F7, docs/design/raid-soak.md): firefights and raids over a few seeds. The nightly workflow runs many more.
 add_test(NAME simrun_raid_soak COMMAND simrun --seed 1 --raid-soak 3)
+# Pirates raid four kinds of base, with their plans and without (docs/design/factions.md): fails when a raid is stuck.
+add_test(NAME simrun_faction_raids COMMAND simrun --seed 1 --faction-raids 1 --raid-faction Pirate --faction-points 900)
 
 # Big battles (docs/design/big-battles.md): 100 a side, one of them an army under one squad order. The budget is far over what
 # it costs (about 3 ms on the cloud box) and only catches a step that has become several times dearer.

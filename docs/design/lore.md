@@ -65,7 +65,13 @@ powers and leaves room for our own spells and rituals later.
   The one the player knows best is **Thalassa** (`city-districts.md`).
 - **Settlers and clans.** The **Fray Compact** is a loose union of trading towns; **free holds** are
   rougher, armed homesteads; **clans** live off the land with older tools and can be gentle, fierce
-  or savage. Pirates are pirates.
+  or savage. The **Vale Wardens** keep an older order of oaths and steel; the **Black Banner** is what became of those who broke them.
+  Pirates are pirates.
+- **The Breakaway.** Soldiers of the Seven Shores who walked off with their rifles and never went back.
+- **The Red Ledger.** Soldiers for hire. They take a contract, do that one thing and leave; who paid is never said.
+- **The Gorewired.** People who had more and more machine put into them until nothing held it together. They hunt in packs, feel no fear and eat what they kill.
+- **The Hollow Choir.** They believe the Sleepers still sing and need more voices. They come at night, in silence, and take people.
+- **Survivors.** Others who came down here with nothing. They want to be left alone.
 - **The Vigil.** A secret order inside the Concord. It hunts whatever the Sleepers have touched, people included, and takes
   them to the **Still House**. Most of the Concord has never heard of it. The main story ([story.md](story.md)) is about
   one of the people it took.

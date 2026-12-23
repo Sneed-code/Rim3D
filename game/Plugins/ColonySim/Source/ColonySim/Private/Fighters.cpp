@@ -1560,7 +1560,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
         }
     }
     // A cornered raider has nowhere left to go: it never backs off again (its last stand, real-time-combat.md).
-    if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && raider->cornered && !f.retreat) {
+    if (const Raider* raider = reg.try_get<Raider>(pawn); raider != nullptr && (raider->cornered || raider->frenzied) && !f.retreat) {
         f.fallingBack = false;
     }
     // Team play: its part, from what the friends near it are doing (docs/design/team-play.md).
@@ -1599,7 +1599,7 @@ void FighterSystem::plan(Entity pawn, Fighter& f) {
     // A cornered raider with no gun goes at them with whatever it has, its fists if nothing (its last stand): an unarmed
     // one used to stop where it first saw a gunman 60 m off and stand there.
     const Raider* lastStand = reg.try_get<Raider>(pawn);
-    const bool desperate = lastStand != nullptr && lastStand->cornered && range <= 0.0f && !scared;
+    const bool desperate = lastStand != nullptr && (lastStand->cornered || lastStand->frenzied) && range <= 0.0f && !scared;
     // The player's attack order with nothing to shoot (sneed 2026-12-05): it walks up and hits the target with what it has.
     const bool orderedIn = f.forcedTarget != kNoEntity && f.forcedTarget == f.target && range <= 0.0f;
     if (melee_ != nullptr && targetInfo != nullptr && !f.fallingBack && !lies && (melee_->charges(pawn) || desperate || orderedIn || (frenzy && range <= 0.0f))) {

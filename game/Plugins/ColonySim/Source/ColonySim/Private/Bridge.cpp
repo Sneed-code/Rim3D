@@ -483,6 +483,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SlaveRebellion: return "SlaveRebellion";
         case EventType::SlaveEmancipated: return "SlaveEmancipated";
         case EventType::RaidArrived: return "RaidArrived";
+        case EventType::RaidDeed: return "RaidDeed";
         case EventType::SquadChanged: return "SquadChanged";
         case EventType::ArmyOrder: return "ArmyOrder";
         case EventType::AlarmChanged: return "AlarmChanged";

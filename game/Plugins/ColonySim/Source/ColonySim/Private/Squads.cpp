@@ -730,7 +730,7 @@ void SquadSystem::think(CommandSquad& squad) {
             squad.centreX = squadCellCentre(squad.target.x);
             squad.centreY = squadCellCentre(squad.target.y);
         }
-    } else if (rules_.morale && able > 0) {
+    } else if (rules_.morale && able > 0 && against >= 0.0f) {  // (below 0: its commander says nothing breaks it)
         const bool attacker = squadAttacker(squad.goal);
         const float h = rules_.moraleHysteresis;
         if (attacker) {

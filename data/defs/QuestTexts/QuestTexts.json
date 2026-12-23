@@ -7,6 +7,10 @@
  "again": ["The radio again, a voice you know.", "They liked how the last one went."],
 
  "givers": {
+  "BlackBanner": ["a Black Banner sergeant who would rather not say who is asking", "a Black Banner quartermaster with a wax seal and no wax", "a Banner knight between two feuds", "a Black Banner cook who can write"],
+  "ValeWardens": ["a Vale warden with a hawk and no manners", "a Vale reeve counting sacks aloud", "a Vale smith who doesn't trust the handset", "a Vale abbot on a borrowed radio"],
+  "SevenShores": ["a Seven Shores harbour officer", "a Seven Shores road engineer", "a Seven Shores garrison clerk", "a Seven Shores tax pilot"],
+  "Survivors": ["somebody from the next crash over", "a settler who has eaten nothing but beans since spring", "a survivor with a home-made aerial", "two brothers who built a wall and ran out of nails"],
   "Stranger": ["a man selling eels from a wheelbarrow", "a woman with no boots and a very good rifle", "a voice on the emergency band that won't give a callsign", "a one-eared peddler", "somebody's grandmother, armed"],
   "FrayCompact": ["a Fray Compact toll clerk", "a Compact grain factor", "the night operator at a Compact relay hut", "a Compact ferry captain", "a Compact claims assessor"],
   "FreeHold": ["a free holder with a bad connection", "a free hold's elected cook", "two free hold brothers sharing one handset", "a free hold widow"],
@@ -15,6 +19,15 @@
   "Concord": ["a Concord under-steward", "a Concord quartermaster, third class", "a Concord envoy on a very expensive line", "a Concord tithe officer"]
  },
  "foes": {
+  "FreeHold": ["free hold gunmen", "free holders who hold more than they own", "a free hold posse"],
+  "BlackBanner": ["men of the Black Banner", "Black Banner knights behind on their rent", "a Black Banner levy with somebody else's pigs"],
+  "Breakaway": ["Breakaway regulars", "a Breakaway patrol that stopped taking orders", "Breakaway soldiers in good boots"],
+  "RedLedger": ["Red Ledger mercenaries", "a Red Ledger crew with a signed contract", "professionals from the Red Ledger"],
+  "Gorewired": ["the Gorewired", "the Gorewired, what is left of them", "a Gorewired pack"],
+  "HollowChoir": ["the Hollow Choir", "quiet people in masks", "singers of the Hollow Choir"],
+  "Survivors": ["settlers who have had enough of neighbours", "a survivor colony with its gate shut"],
+  "ValeWardens": ["Vale wardens"],
+  "SevenShores": ["Seven Shores soldiers"],
   "None": ["nobody anyone has seen"],
   "Pirate": ["a pirate crew called the Wet Hands", "pirates off the Gutterball", "a pirate crew that brands its own cooks", "the pirates who call themselves the Sunday Boys", "pirates in stolen school coats"],
   "ClanSavage": ["savage clan warriors", "a savage clan band wearing other people's teeth", "savage clan hunters high on something orange"],
@@ -22,7 +35,6 @@
   "ClanGentle": ["the clan's own fighters"],
   "Remnant": ["Remnant machines", "Remnant machines still keeping a dead army's timetable", "a Remnant patrol that never got the message"],
   "Chitinid": ["chitinids", "chitinids by the hundredweight", "nesting chitinids"],
-  "FreeHold": ["free hold gunmen"],
   "FrayCompact": ["Compact militia"],
   "Concord": ["Concord troopers"]
  },

@@ -931,7 +931,7 @@ void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now,
 	}
 	QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Quest.text.c_str()));
 	QpTextColored(QpGrey, Quest.goodwill > 0
-		? FString::Printf(TEXT("For %s (goodwill +%d)."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill)
+		? FString::Printf(TEXT("For %s (reputation +%d)."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill)
 		: FString::Printf(TEXT("For %s."), UTF8_TO_TCHAR(Quest.giver.c_str())));
 	if (Quest.state != QuestActive)
 	{
