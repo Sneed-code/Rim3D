@@ -54,6 +54,14 @@ struct DeckSpan {          // a piece of raised road; nothing tall may stand und
     bool ramp = false;     // comes down to the ground
 };
 
+struct Venue {             // one big place on its own ground, by the rules of ColonySim/CityVenues.h
+    std::string id;
+    std::string type;
+    double x = 0.0;            // the middle of its ground
+    double y = 0.0;
+    double yaw = 0.0;          // degrees; its front looks along local -Y
+};
+
 struct Ground {            // an oblong of open ground
     double x = 0.0;
     double y = 0.0;
@@ -83,6 +91,7 @@ struct Commons {           // open ground under a raised road at the end of a ma
 struct Input {
     std::vector<Street> streets;
     std::vector<Commons> commons;  // filled in by the rules
+    std::vector<Venue> venues;
     std::vector<Plot> plots;
     std::vector<DeckSpan> decks;
     std::vector<Vec2> piers;

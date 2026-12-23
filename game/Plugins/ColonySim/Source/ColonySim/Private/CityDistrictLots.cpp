@@ -1,5 +1,6 @@
 // Street walls: lots marched along both sides of every street so neighbours touch (District.h).
 #include "CityDistrictLots.h"
+#include "ColonySim/CityVenues.h"
 
 #include <algorithm>
 #include <cmath>
@@ -150,6 +151,11 @@ Packer::Packer(const Input& in, const Rules& rules, std::uint64_t seed) : in_(in
     }
     for (const DeckSpan& d : in.decks) {
         blocked_.add(Box::fromCentre(d.x, d.y, d.yaw, d.length * 0.5 + 1.0, d.width * 0.5 + 2.0), 0);
+    }
+    for (const Venue& v : in.venues) {
+        if (const VenueInfo* info = findVenue(v.type)) {
+            blocked_.add(Box::fromCentre(v.x, v.y, v.yaw, info->halfWidth, info->halfDepth), 0);
+        }
     }
     for (const Plot& p : in.plots) {
         // Landmarks and open plots keep their ground; the market plot itself is re-cut by the lane.

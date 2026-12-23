@@ -1,0 +1,352 @@
+"""Shapes the big places are built from: bevelled plates, stacked plating, swept ribs, tube letters, the Concord's orbit star.
+
+Everything draws into a kit.Mesh. A "face frame" (o, u, w) says where a flat drawing lies: point (a, b) of the drawing is
+o + a*u + b*w and the plate grows along u x w, towards whoever looks at it.
+"""
+import math
+import random
+
+from kit import Mesh  # noqa: F401  (the place files take it from here)
+from commons_kit import bevel_box
+from landmarks import lathe  # noqa: F401
+
+TAU = 2 * math.pi
+X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+
+
+def add(a, b, s=1.0):
+    return tuple(p + q * s for p, q in zip(a, b))
+
+
+def cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def unit(a):
+    n = math.sqrt(sum(q * q for q in a)) or 1
+    return tuple(q / n for q in a)
+
+
+def front(y, x=0.0, z=0.0):
+    """Drawing on a wall that looks along -Y."""
+    return (x, y, z), X, Z
+
+
+def left(x, y=0.0, z=0.0):
+    """On a wall that looks along -X; the drawing's first axis runs to -Y."""
+    return (x, y, z), (0, -1, 0), Z
+
+
+def right(x, y=0.0, z=0.0):
+    return (x, y, z), Y, Z
+
+
+def flat(z, x=0.0, y=0.0):
+    """Lying on the ground, seen from above."""
+    return (x, y, z), X, Y
+
+
+def at(fr, a, b, d=0.0):
+    o, u, w = fr
+    return add(add(add(o, u, a), w, b), cross(u, w), d)
+
+
+def rect(x0, x1, z0, z1, cut=0.0, corners="abcd"):
+    """Oblong with corners cut at 45 degrees; a b c d are lower left, lower right, upper right, upper left."""
+    out = []
+    for k, (x, z, sx, sz) in enumerate(((x0, z0, 1, 1), (x1, z0, -1, 1), (x1, z1, -1, -1), (x0, z1, 1, -1))):
+        c = cut if "abcd"[k] in corners else 0
+        p = [(x, z + sz * c), (x + sx * c, z)] if c else [(x, z)]
+        out += p if k % 2 == 0 else p[::-1]
+    return out
+
+
+def inset(pts, b):
+    n = len(pts)
+    out = []
+    for i in range(n):
+        a, p, c = pts[i - 1], pts[i], pts[(i + 1) % n]
+        d1, d2 = unit((p[0] - a[0], p[1] - a[1])), unit((c[0] - p[0], c[1] - p[1]))
+        n1, n2 = (-d1[1], d1[0]), (-d2[1], d2[0])
+        k = max(.35, 1 + n1[0] * n2[0] + n1[1] * n2[1])
+        out.append((p[0] + b * (n1[0] + n2[0]) / k, p[1] + b * (n1[1] + n2[1]) / k))
+    return out
+
+
+def slab(m, fr, pts, t, mat, b=.012, d=0.0, edge=None, col=(1, 1, 1), fan=False):
+    """A plate t thick with a bevelled front edge; its back lies d in front of the drawing. pts run counter-clockwise. A shape
+    that isn't convex is filled from its middle (fan)."""
+    b = min(b, t * .8)
+    n = len(pts)
+    back = [at(fr, *p, d) for p in pts]
+    mid = [at(fr, *p, d + t - b) for p in pts]
+    top = [at(fr, *p, d + t) for p in inset(pts, b)]
+    for i in range(n):
+        j = (i + 1) % n
+        m.face([back[i], back[j], mid[j], mid[i]], mat, col)
+        m.face([mid[i], mid[j], top[j], top[i]], edge or mat, col)
+    if fan:
+        c = tuple(sum(p[k] for p in top) / n for k in range(3))
+        for i in range(n):
+            m.face([top[i], top[(i + 1) % n], c], mat, col)
+    else:
+        m.face(top, mat, col)
+
+
+def stud(m, fr, a, b, d, r=.014, mat="VN_STEEL"):
+    """A rivet: six-sided, a flat top smaller than its foot."""
+    lo = [at(fr, a + r * math.cos(TAU * k / 6), b + r * math.sin(TAU * k / 6), d) for k in range(6)]
+    hi = [at(fr, a + .62 * r * math.cos(TAU * k / 6), b + .62 * r * math.sin(TAU * k / 6), d + .55 * r) for k in range(6)]
+    for k in range(6):
+        m.face([lo[k], lo[(k + 1) % 6], hi[(k + 1) % 6], hi[k]], mat)
+    m.face(hi, mat)
+
+
+def studs(m, fr, x0, x1, z0, z1, d, step=.34, off=.05, **kw):
+    """Rivets round a plate, off metres in from its edge."""
+    nx, nz = max(1, round((x1 - x0 - 2 * off) / step)), max(1, round((z1 - z0 - 2 * off) / step))
+    for i in range(nx + 1):
+        x = x0 + off + (x1 - x0 - 2 * off) * i / nx
+        stud(m, fr, x, z0 + off, d, **kw)
+        stud(m, fr, x, z1 - off, d, **kw)
+    for i in range(1, nz):
+        z = z0 + off + (z1 - z0 - 2 * off) * i / nz
+        stud(m, fr, x0 + off, z, d, **kw)
+        stud(m, fr, x1 - off, z, d, **kw)
+
+
+def plates(m, r, fr, x0, x1, z0, z1, mats, biggest=1.5, gap=.014, deep=(.02, .06), rivets=.35, keep=None):
+    """Plating over a dark core: the area is split again and again into plates of different size and height, some with cut
+    corners, some smaller with a hatch or slots on them. keep(x, z) false leaves the core bare there."""
+    w, h = x1 - x0, z1 - z0
+    if w > biggest or h > biggest * 1.5:
+        s = r.uniform(.36, .64)
+        if w * 1.4 > h:
+            c = x0 + w * s
+            a, b = (x0, c, z0, z1), (c, x1, z0, z1)
+        else:
+            c = z0 + h * s
+            a, b = (x0, x1, z0, c), (x0, x1, c, z1)
+        for q in (a, b):
+            plates(m, r, fr, *q, mats, biggest, gap, deep, rivets, keep)
+        return
+    if keep and not keep((x0 + x1) / 2, (z0 + z1) / 2):
+        return
+    x0, x1, z0, z1 = x0 + gap / 2, x1 - gap / 2, z0 + gap / 2, z1 - gap / 2
+    t = r.uniform(*deep)
+    mat = r.choices([a for a, _ in mats], [b for _, b in mats])[0]
+    cut = min(w, h) * .22 if r.random() < .3 and min(w, h) > .3 else 0
+    slab(m, fr, rect(x0, x1, z0, z1, cut, r.choice(("a", "b", "c", "d", "ac", "bd", "cd"))), t, mat, .012)
+    if min(w, h) > .42 and r.random() < rivets * 2 and not cut:
+        studs(m, fr, x0, x1, z0, z1, t, r.uniform(.24, .4), .045, r=.012)
+    k = r.random()
+    if min(w, h) > .5 and k < .3:  # a hatch with a handle
+        a, b = x0 + w * .22, z0 + h * .25
+        slab(m, fr, rect(a, a + w * .5, b, b + h * .42, .05), .014, mat, .008, t)
+        slab(m, fr, rect(a + w * .4, a + w * .46, b + h * .14, b + h * .28), .03, "VN_STEEL", .008, t + .014)
+    elif min(w, h) > .45 and k < .48:  # vent slots
+        for i in range(5):
+            z = z0 + h * (.3 + .09 * i)
+            slab(m, fr, rect(x0 + w * .25, x1 - w * .25, z, z + h * .045), .012, "DARK", .003, t)
+
+
+def block(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
+    bevel_box(m, x0, x1, y0, y1, z0, z1, mat, min(b, .45 * min(x1 - x0, y1 - y0, z1 - z0)))
+
+
+def prism(m, pts, z0, z1, mat, b=.02, base=None):
+    """Upright block over a plan drawing (counter-clockwise from above)."""
+    slab(m, flat(z0), pts, z1 - z0, mat, b)
+    if base:
+        m.face([(x, y, z0) for x, y in pts][::-1], base)
+
+
+def sweep(m, path, size, mat, x=0.0, chamfer=.3, joints=0):
+    """Beam along a path in the Y-Z plane; size gives (width, depth) at each point. Eight-sided."""
+    rings = []
+    for i, (y, z) in enumerate(path):
+        a, c = path[max(0, i - 1)], path[min(len(path) - 1, i + 1)]
+        ty, tz = unit((c[0] - a[0], c[1] - a[1]))
+        w, h = size[i][0] / 2, size[i][1] / 2
+        k = chamfer * min(w, h) * 2
+        sec = [(-w + k, -h), (w - k, -h), (w, -h + k), (w, h - k), (w - k, h), (-w + k, h), (-w, h - k), (-w, -h + k)]
+        rings.append([(x + p, y + tz * q * -1, z + ty * q) for p, q in sec])
+    for a, b in zip(rings, rings[1:]):
+        for k in range(8):
+            q = (k + 1) % 8
+            m.face([a[k], b[k], b[q], a[q]], mat)
+    m.face(rings[0], mat)
+    m.face(rings[-1][::-1], mat)
+    return rings
+
+
+STAR = [(0, 1.30), (-.15, .15), (-.66, 0), (-.15, -.15), (0, -1.55), (.15, -.15), (.66, 0), (.15, .15)]
+
+
+def star(m, fr, x, z, s, t=.03, mat="VN_GOLD", d=0.0, ring=True):
+    """The Concord's orbit star: four long points, a ring open at the bottom, a small moon on it."""
+    slab(m, fr, [(x + s * a, z + s * b) for a, b in STAR], t, mat, t * .7, d, fan=True)
+    if not ring:
+        return
+    a0, a1, n = math.radians(-90 + 32), math.radians(270 - 32), 40
+    for i in range(n):
+        g, h = a0 + (a1 - a0) * i / n, a0 + (a1 - a0) * (i + 1) / n
+        q = [(x + s * k * math.cos(e), z + s * k * math.sin(e)) for k, e in ((.84, g), (1.0, g), (1.0, h), (.84, h))]
+        slab(m, fr, q, t * .7, mat, .001, d)
+    g = math.radians(50)
+    if s > 1.5:  # let into a floor: a disc
+        slab(m, fr, [(x + .92 * s * math.cos(g) + .17 * s * math.cos(TAU * k / 24), z + .92 * s * math.sin(g) + .17 * s * math.sin(TAU * k / 24)) for k in range(24)], t, mat, .008, d)
+        return
+    c = at(fr, x + .92 * s * math.cos(g), z + .92 * s * math.sin(g), d + t * .6)
+    m.ball(*c, .15 * s, .15 * s, .15 * s, mat, 12, 8)
+
+
+# Letters as signmakers bend them: tubes along strokes, on a grid 4 wide and 6 high.
+TUBES = {"H": [[(0, 0), (0, 6)], [(4, 0), (4, 6)], [(0, 3), (4, 3)]], "A": [[(0, 0), (0, 4.5), (1.3, 6), (2.7, 6), (4, 4.5), (4, 0)], [(0, 2.4), (4, 2.4)]],
+         "R": [[(0, 0), (0, 6), (3, 6), (4, 5.1), (4, 3.8), (3, 3), (0, 3)], [(2, 3), (4, 0)]],
+         "B": [[(0, 0), (0, 6), (3, 6), (3.9, 5.2), (3.9, 3.9), (3, 3.1), (0, 3.1)], [(3, 3.1), (4, 2.2), (4, .9), (3, 0), (0, 0)]],
+         "O": [[(1.1, 0), (0, 1.1), (0, 4.9), (1.1, 6), (2.9, 6), (4, 4.9), (4, 1.1), (2.9, 0), (1.1, 0)]],
+         "U": [[(0, 6), (0, 1.1), (1.1, 0), (2.9, 0), (4, 1.1), (4, 6)]], "W": [[(0, 6), (.9, 0), (2, 3.6), (3.1, 0), (4, 6)]], "L": [[(0, 6), (0, 0), (4, 0)]],
+         "I": [[(2, 0), (2, 6)]], "N": [[(0, 0), (0, 6), (4, 0), (4, 6)]], "T": [[(0, 6), (4, 6)], [(2, 0), (2, 6)]], "E": [[(4, 6), (0, 6), (0, 0), (4, 0)], [(0, 3), (3, 3)]],
+         "S": [[(4, 5.2), (3, 6), (1, 6), (0, 5.1), (0, 3.9), (1, 3.1), (3, 2.9), (4, 2.1), (4, .9), (3, 0), (1, 0), (0, .8)]], "K": [[(0, 0), (0, 6)], [(4, 6), (0, 2.8)], [(1.3, 3.7), (4, 0)]],
+         "D": [[(0, 0), (0, 6), (2.6, 6), (4, 4.6), (4, 1.4), (2.6, 0), (0, 0)]], "P": [[(0, 0), (0, 6), (3, 6), (4, 5.1), (4, 3.8), (3, 3), (0, 3)]],
+         "G": [[(4, 5), (3, 6), (1.1, 6), (0, 4.9), (0, 1.1), (1.1, 0), (3, 0), (4, 1.1), (4, 2.8), (2.4, 2.8)]], "C": [[(4, 5), (3, 6), (1.1, 6), (0, 4.9), (0, 1.1), (1.1, 0), (3, 0), (4, 1)]],
+         "0": [[(1.1, 0), (0, 1.1), (0, 4.9), (1.1, 6), (2.9, 6), (4, 4.9), (4, 1.1), (2.9, 0), (1.1, 0)]], "1": [[(1, 4.8), (2, 6), (2, 0)], [(1, 0), (3, 0)]],
+         "2": [[(0, 5), (1, 6), (3, 6), (4, 5), (4, 4), (0, 0), (4, 0)]], "3": [[(0, 5.2), (1, 6), (3, 6), (4, 5), (4, 3.9), (3, 3), (1.4, 3)], [(3, 3), (4, 2.1), (4, 1), (3, 0), (1, 0), (0, .8)]],
+         "4": [[(3, 0), (3, 6), (0, 1.8), (4, 1.8)]], "7": [[(0, 6), (4, 6), (1.4, 0)]], ":": [[(2, 1.4), (2, 1.9)], [(2, 4.1), (2, 4.6)]], "-": [[(.8, 3), (3.2, 3)]]}
+
+
+def tube_text(m, fr, text, x, z, h, mat, r=.03, d=.08, back=None, n=6):
+    """Written from x to the right, z the foot of the letters; back also lays a wider dark trough behind every stroke."""
+    s = h / 6
+    for ch in text:
+        for stroke in TUBES.get(ch, ()):
+            pts = [(x + s * a, z + s * b) for a, b in stroke]
+            m.tube([at(fr, a, b, d) for a, b in pts], r, mat, n)
+            if back:
+                for p, q in zip(pts, pts[1:]):
+                    e = unit((q[0] - p[0], q[1] - p[1]))
+                    k = (-e[1], e[0])
+                    w = max(2.6 * r, .1 * h)
+                    p2, q2 = add(p, e, -w), add(q, e, w)
+                    slab(m, fr, [add(p2, k, -w), add(q2, k, -w), add(q2, k, w), add(p2, k, w)], d * .55, back, .012)
+        x += s * (5.5 if ch != " " else 3.5)
+    return x
+
+
+def text_wide(text, h):
+    return sum(h / 6 * (5.5 if ch != " " else 3.5) for ch in text) - 1.5 * h / 6
+
+
+def pane(m, fr, x0, x1, z0, z1, d=0.0, mat="LITWIN"):
+    """Window glass with a room behind it; LITWIN wants metres from the middle and from the floor."""
+    c = (x0 + x1) / 2
+    m.face([at(fr, x0, z0, d), at(fr, x1, z0, d), at(fr, x1, z1, d), at(fr, x0, z1, d)], mat, uv=[(x0 - c, .7), (x1 - c, .7), (x1 - c, .7 + z1 - z0), (x0 - c, .7 + z1 - z0)])
+
+
+def lit_door(m, fr, x, w, h, d=0.0, frame="VN_BONE", leaf="VN_GREY", cut=.3):
+    """Double door set in a deep casing with cut upper corners: three panes a leaf, kick plates, handles, a lamp slot above."""
+    a = w / 2
+    path = [(-a, 0), (-a, h - cut), (-a + cut, h), (a - cut, h), (a, h - cut), (a, 0)]
+    out = [(-a - .2, 0), (-a - .2, h - cut + .08), (-a + cut - .08, h + .2), (a - cut + .08, h + .2), (a + .2, h - cut + .08), (a + .2, 0)]
+    for i in range(5):
+        q = [path[i], out[i], out[i + 1], path[i + 1]]
+        slab(m, fr, [(x + p, z) for p, z in q[::-1]], .2, frame, .035, d)
+        slab(m, fr, [(x + p * .97, z * .985) for p, z in (path[i + 1], out[i + 1], out[i], path[i])][::1], .02, "VN_GOLD", .005, d + .2) if i in (1, 3) else None
+    for s in (-1, 1):
+        x0, x1 = sorted((x + s * .012, x + s * a))
+        top = h - cut * 1.05
+        slab(m, fr, rect(x0, x1, .03, top), .05, leaf, .012, d)
+        pw = x1 - x0
+        for k, (z0, z1) in enumerate(((.95, 1.5), (1.56, 2.1), (2.16, top - .1))):
+            if z1 - z0 > .15:
+                pane(m, fr, x0 + pw * .16, x1 - pw * .16, z0, z1, d + .054)
+                for q in (rect(x0 + pw * .1, x0 + pw * .16, z0 - .03, z1 + .03), rect(x1 - pw * .16, x1 - pw * .1, z0 - .03, z1 + .03), rect(x0 + pw * .1, x1 - pw * .1, z0 - .05, z0), rect(x0 + pw * .1, x1 - pw * .1, z1, z1 + .05)):
+                    slab(m, fr, q, .035, "VN_STEEL", .008, d + .05)
+        slab(m, fr, rect(x0 + .05, x1 - .05, .08, .38), .014, "VN_STEEL", .004, d + .05)
+        hx = x + s * .1
+        m.tube([at(fr, hx, .85, d + .05), at(fr, hx, .85, d + .12), at(fr, hx, 1.25, d + .12), at(fr, hx, 1.25, d + .05)], .014, "RAILBRASS", 6)
+    slab(m, fr, rect(x - a + cut, x + a - cut, h + .03, h + .1), .015, "PANELGLASS", .004, d + .2)
+
+
+def bulkhead_lamp(m, fr, a, b, d, mat="LANTERNGLASS", s=1.0):
+    """Oval ship's lamp in a wire cage."""
+    slab(m, fr, rect(a - .1 * s, a + .1 * s, b - .16 * s, b + .16 * s, .05 * s), .03, "VN_STEEL", .01, d)
+    c = at(fr, a, b, d + .05)
+    n = cross(fr[1], fr[2])
+    m.ball(*c, .065 * s + .02 * abs(n[0]), .065 * s + .02 * abs(n[1]), .115 * s, mat, 10, 8)
+    for k in (-1, 0, 1):
+        m.tube([at(fr, a - .085 * s, b + .07 * s * k, d + .03), at(fr, a - .05 * s, b + .07 * s * k, d + .125), at(fr, a + .05 * s, b + .07 * s * k, d + .125), at(fr, a + .085 * s, b + .07 * s * k, d + .03)], .005, "IRON", 4)
+    m.tube([at(fr, a, b - .14 * s, d + .03), at(fr, a, b - .06 * s, d + .13), at(fr, a, b + .06 * s, d + .13), at(fr, a, b + .14 * s, d + .03)], .005, "IRON", 4)
+
+
+def pipe_run(m, r, fr, x0, x1, z, d=.07, rad=.03, mat="PIPE", step=1.1):
+    m.tube([at(fr, x0, z, d), at(fr, x1, z, d)], rad, mat, 7)
+    n = max(1, int((x1 - x0) / step))
+    for i in range(n):
+        x = x0 + (x1 - x0) * (i + .5) / n
+        slab(m, fr, rect(x - .025, x + .025, z - rad * 1.6, z + rad * 1.6), d + rad * 1.2, "VN_STEEL", .006)
+
+
+def between(m, start, fn):
+    """Moves everything added since `start` (a vertex count) with fn(x, y, z)."""
+    m.v[start:] = [tuple(fn(*p)) for p in m.v[start:]]
+
+
+def hull(m, pts, z0, z1):
+    """One solid shape of the piece, by hand: a plan drawing (convex) from z0 to z1. A piece with any hull gets only these; hull(m, [], 0, 0)
+    alone means nobody bumps into it. The measured shapes of the export would shut gates and passages."""
+    if not hasattr(m, "hulls"):
+        m.hulls = []
+    if pts:
+        m.hulls.append([round(c, 2) for z in (z0, z1) for x, y in pts for c in (x, y, z)])
+
+
+def oblong_hull(m, x0, x1, y0, y1, z0, z1):
+    hull(m, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1)
+
+
+def turn_about(deg, x=0.0, y=0.0):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return lambda px, py, pz: (x + c * (px - x) - s * (py - y), y + s * (px - x) + c * (py - y), pz)
+
+
+def cloth_panel(m, fr, x0, x1, z0, z1, mat="VN_CRIMSON", emblem=True, d=.1, sag=.03, seed=1, col=(1, 1, 1)):
+    """Cloth stretched between two metal rails, laced to them; faint folds, never a fringe."""
+    r = random.Random(seed)
+    ph = r.uniform(0, 6)
+    w, h = x1 - x0, z1 - z0
+
+    def p(u, v):
+        f = sag * math.sin(math.pi * v) * (math.sin(u * 9 + ph) * .5 + math.sin(u * 23 + 2 * ph + 2 * v) * .35) + .006 * math.sin(v * 21 + ph) + .011 * math.sin(u * 61 + 3 * v) * (2 * v - 1) ** 2
+        return at(fr, x0 + w * u, z0 + h * v, d + f)
+    m.grid(p, 40, 16, mat, col)
+    for z in (z0 - .05, z1 + .05):
+        m.tube([at(fr, x0 - .12, z, d), at(fr, x1 + .12, z, d)], .035, "VN_GOLD", 10)
+        for x in (x0 - .12, x1 + .12):
+            m.ball(*at(fr, x, z, d), .05, .05, .05, "VN_GOLD", 8, 6)
+        for x in (x0 + .12, x1 - .12):  # brackets into the wall
+            slab(m, fr, rect(x - .03, x + .03, z - .05, z + .05), d + .02, "VN_STEEL", .008)
+        n = int(w / .16)
+        for i in range(n):  # lacing
+            x = x0 + w * (i + .5) / n
+            e = z0 if z < z0 else z1
+            m.tube([at(fr, x, e, d), at(fr, x + .02, z + (.04 if z < z0 else -.04), d + .035)], .006, "ROPE", 4)
+    if emblem:
+        s = min(w * .52, h * .22)
+        star(m, fr, (x0 + x1) / 2, (z0 + z1) / 2 + .1 * s, s, .012, "VN_GOLD", d + sag * .75)
+
+
+def crate(m, r, x, y, z, w, d, h, mat="VN_GREY"):
+    """Strong box with corner posts, ribs, latches."""
+    block(m, x - w / 2 + .02, x + w / 2 - .02, y - d / 2 + .02, y + d / 2 - .02, z + .03, z + h - .02, mat, .015)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            cx, cy = x + sx * (w / 2 - .04), y + sy * (d / 2 - .04)
+            block(m, cx - .04, cx + .04, cy - .04, cy + .04, z, z + h, "VN_DARKM", .012)
+    for fr, ww in ((front(y - d / 2 + .02, x), w), (((x, y + d / 2 - .02, 0), (-1, 0, 0), Z), w), (left(x - w / 2 + .02, y), d), (right(x + w / 2 - .02, y), d)):
+        for k in (-1, 0, 1):
+            slab(m, fr, rect(k * ww * .27 - .025, k * ww * .27 + .025, z + .08, z + h - .1), .02, mat, .008)
+        slab(m, fr, rect(-ww / 2 + .1, ww / 2 - .1, z + h * .72, z + h * .75), .008, "DARK", .002)
+        for k in (-1, 1):
+            slab(m, fr, rect(k * ww * .14 - .035, k * ww * .14 + .035, z + h * .66, z + h * .82, .012), .035, "VN_STEEL", .008)

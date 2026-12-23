@@ -131,6 +131,9 @@ int main(int argc, char** argv) {
         }
         j["water"].push_back(pts);
     }
+    for (const Lot& l : o.lots) {
+        j["lots"].push_back({{"x", r3(l.x)}, {"y", r3(l.y)}, {"yaw", r3(l.yaw)}, {"w", l.w}, {"d", l.d}, {"storeys", l.storeys}});
+    }
     j["closedRoutes"] = o.closedRoutes;
     for (const Commons& c : o.commons) {
         j["commons"].push_back({{"id", c.id}, {"x", c.x}, {"y", c.y}, {"yaw", c.yaw}, {"inner", c.inner}, {"ringway", c.ringway},

@@ -65,6 +65,11 @@ bool readLayoutTile(const std::string& text, Input& in) {
             in.water.push_back(readPoints(w));
         }
     }
+    if (t.contains("venues") && t["venues"].is_array()) {
+        for (const nlohmann::json& v : t["venues"]) {
+            in.venues.push_back({v.value("id", ""), v.value("type", ""), v.value("x", 0.0), v.value("y", 0.0), v.value("yaw", 0.0)});
+        }
+    }
     return true;
 }
 
