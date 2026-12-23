@@ -65,7 +65,7 @@ namespace
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
 		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, TEXT("Pawns.BodyBuilds"),
-		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
+		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
 
 	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
@@ -85,6 +85,7 @@ namespace
 		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
 		{"Surface detail", TEXT("Gfx.SurfaceDetail"), 2, "grain, dents, seams, screws and nails on what you build, from new; Low leaves out the small dents"},
 		{"Base wear", TEXT("Gfx.BaseWear"), 2, "rain streaks, moss, rust, scuffs and soot on your buildings as they age; Low is fainter"},
+		{"Moving cloth", TEXT("Gfx.Cloth"), 2, "flags, banners, awnings and washing blow in the wind; High really simulates the nearest, and people brush them aside; Off they hang still"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)

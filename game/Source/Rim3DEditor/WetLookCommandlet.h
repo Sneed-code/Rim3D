@@ -31,4 +31,7 @@ class UWetLookCommandlet : public UCommandlet
 public:
 	UWetLookCommandlet();
 	virtual int32 Main(const FString& Params) override;
+
+	/** Makes MPC_Weather and T_WeatherCover where they are not there yet, for a step that needs them earlier (ClothArt). */
+	static bool MakeWeather();
 };

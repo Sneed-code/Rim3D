@@ -790,7 +790,7 @@
       "name": "solid-shapes",
       "what": "Real collision on every building model, split from its own shape into tight convex pieces; only new or reimported models after the first run (docs/design/solids.md)",
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art"],
+      "after": ["placeholder-art", "gun-art", "concord-art", "codex-art", "power-art", "cloth-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
     },
     {
@@ -854,10 +854,20 @@
       "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/ConcordShuttle", "-ship=concord_shuttle", "-folder=/Game/Rim3D/Generated/ConcordShuttle", "-first=CS_White", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
+      "name": "cloth-art",
+      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; only what changed (docs/design/cloth.md)",
+      "inputs": ["data/defs/Rules/ClothRules.json", "assets/cloth_pieces.json", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothShader.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothVertex.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothPixel.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl"],
+      "after": ["placeholder-art", "codex-art", "gun-art", "district-art", "imperial-art", "foliage-materials", "makehuman-garments", "suit-art"],
+      "makes": ["game/Content/Rim3D/Generated/Cloth"],
+      "run": [{"commandlet": "ClothArt", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "building-detail",
       "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
       "inputs": ["data/defs/Things/*.json"],
-      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes", "cloth-art"],
       "run": [{"commandlet": "BuildingDetail", "args": ["-nullrhi"]}]
     },
     {
@@ -866,7 +876,7 @@
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "harpy-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
-                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
+                "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],

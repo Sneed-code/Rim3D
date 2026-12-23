@@ -224,9 +224,11 @@ namespace
 	}
 
 	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. The
-	 *  touches live in it too, as a material may read two collections at most. */
+	 *  touches live in it too, as a material may read two collections at most; so does the loose cloth's clock (ClothShared.h,
+	 *  UClothSubsystem), hanging still until the game says otherwise. */
 	UMaterialParameterCollection* FolWindCollection()
 	{
+		FolCollection(TEXT("MPC_Wind"), {TEXT("ClothGo")}, FLinearColor(0.0f, 0.0f, 1.0f, 0.0f));
 		return FolCollection(TEXT("MPC_Wind"), {TEXT("WindA"), TEXT("WindB")}, FLinearColor(0.0f, 1.0f, 0.6f, 0.0f));
 	}
 
