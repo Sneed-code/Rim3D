@@ -22,6 +22,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/LairLife.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Loot.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Monsters.h"
@@ -1002,11 +1003,13 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
         ColonistGenOptions options;
         options.category = "Raider";
         options.traitPoints = sim_.scenarioTraitPoints();
+        const std::string lineage = person->text("lineage", "Baseline");
+        options.women = womenOnlyLineage(defs, lineage);
         if (!generateColonist(defs, seed, false, who, ignored, options)) {
             things.destroy(pawn);
             return kNoEntity;
         }
-        sim_.giveLooks(pawn, seed, who.female, "Baseline");
+        sim_.giveLooks(pawn, seed, who.female, lineage);
         reg.emplace<Colonist>(pawn, std::move(who));
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
         if (const size_t n = person->count("weapons"); n > 0) {

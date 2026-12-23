@@ -5,6 +5,8 @@ wall height; running into a flat bench or table slides you over it. Medium falls
 fall damage. Climbing and jumping drain stamina, climbing fast; at most two walls high, cliffs too; run out and you fall.
 Not on trees. Fluid, natural, seamless: no clipping, nothing jarring."
 
+How high a fall hurts or kills, and what softens it, is one rule for everybody: `falls.md`.
+
 ## How Unreal 5 does it, and how we do
 
 Epic's **Game Animation Sample** (GASP, which we already use for locomotion) has a traversal system: a trace in front of

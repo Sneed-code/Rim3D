@@ -62,6 +62,8 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 
+#include "HarpyArt.h"
+#include "HarpyMaterials.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
 #include "PawnLooks.h"
@@ -2683,7 +2685,10 @@ namespace
 	// 30 and 31): the skin is cut away where a worn garment covers it. Added once; true if the material changed.
 	// The cut (HLSL): a worn garment's bit set in the cover texel hides the skin there. A texture smaller than 64 texels is
 	// no cover (the parameter's default, the engine's Black, has alpha 1, which read as bits 24-31 everywhere).
+	// A harpy's shin (HarpyArt.h, docs/design/harpies.md): the natural foot goes, and clothes that end at the scales hide no
+	// skin around their hem.
 	const TCHAR* const MhGarmentCoverCode = TEXT(
+		"if (Line > 1.0 && Rest.z < Line + 8.5) return Rest.z < Line - 3.0 ? 0.0 : 1.0;\n"
 		"uint worn = (uint)round(Low) | ((uint)round(High) << 16);\n"
 		"if (worn == 0) return 1.0;\n"
 		"uint2 size; Tex.GetDimensions(size.x, size.y);\n"
@@ -2692,6 +2697,19 @@ namespace
 		"uint4 b = (uint4)round(Tex.Load(int3(px, 0)) * 255.0);\n"
 		"uint bits = b.r | (b.g << 8) | (b.b << 16) | (b.a << 24);\n"
 		"return (bits & worn) != 0 ? 0.0 : 1.0;\n");
+
+	void MhAddHarpyPins(UMaterial* Material, UMaterialExpressionCustom* Cut)
+	{
+		if (Cut->Inputs.Num() > 4)
+		{
+			return;
+		}
+		Cut->Inputs.SetNum(6);
+		Cut->Inputs[4].InputName = TEXT("Rest");
+		Cut->Inputs[5].InputName = TEXT("Line");
+		Cut->Inputs[4].Input.Connect(0, HarpyMaterials::RestPosition(Material, -1400, 4600));
+		Cut->Inputs[5].Input.Connect(0, HarpyMaterials::Number(Material, TEXT("HarpyLine"), HarpyBodyLineIndex, -1400, 4700));
+	}
 
 	bool MhAddGarmentCover(UMaterial* Material)
 	{
@@ -2710,6 +2728,8 @@ namespace
 					if (Old && Old->Description == TEXT("GarmentCover") && Old->Code != MhGarmentCoverCode)
 					{
 						Old->Code = MhGarmentCoverCode;
+						MhAddHarpyPins(Material, Old);
+						HarpyMaterials::AddSkin(Material);
 						UMaterialEditingLibrary::RecompileMaterial(Material);
 						MhSave(Material);
 						return true;
@@ -2746,6 +2766,8 @@ namespace
 		Cut->Inputs[1].Input.Connect(0, CoverUV);
 		Cut->Inputs[2].Input.Connect(0, Low);
 		Cut->Inputs[3].Input.Connect(0, High);
+		MhAddHarpyPins(Material, Cut);
+		HarpyMaterials::AddSkin(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
 		{
@@ -2940,6 +2962,7 @@ namespace
 		PuffOffset->Inputs[2].Input.Connect(0, WaistWorld);
 		UMaterialEditingLibrary::ConnectMaterialProperty(PuffOffset, TEXT(""), MP_WorldPositionOffset);
 		MhAddWetness(Material, 0.45f, 0.35f);
+		HarpyMaterials::AddWornCut(Material);  // on a harpy, nothing worn goes below the scales
 		Material->PostEditChange();
 		MhSave(Material);
 		return Material;

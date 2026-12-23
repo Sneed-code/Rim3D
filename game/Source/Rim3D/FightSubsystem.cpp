@@ -3370,12 +3370,14 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 		return;
 	}
 	// The sim's height, kept over the drawn ground.
-	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y);
-	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, 0);
+	const int32 Level = colony::Map::footLevel(Event.cell.level);
+	const float GroundM = Bridge->GetSim()->map().heightAt(Event.x, Event.y, Level);
+	const FVector Ground = Bridge->SimToWorld(Event.x, Event.y, Level);
 	const FVector At = Ground + FVector(0.0, 0.0, FMath::Max(0.0f, Event.z - GroundM) * 100.0f);
 	const FString What = UTF8_TO_TCHAR(Event.message.c_str());
 	const bool bGround = What == TEXT("ground");
 	const bool bWall = What == TEXT("wall");
+	const bool bWater = What == TEXT("water");  // fallen into deep water (falls.md)
 	const bool bJaws = What == TEXT("jaws") || What == TEXT("shake") || What == TEXT("snap");
 	const float Hard = FMath::Clamp(Event.amount / 14.0f, 0.0f, 1.0f);  // metres a second, for the ones that strike something
 	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
@@ -3392,7 +3394,7 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
 	if (Sounds && (!bJaws || What == TEXT("snap")))
 	{
-		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
 		if (Event.amount > 1.5f || bJaws)
 		{
 			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);

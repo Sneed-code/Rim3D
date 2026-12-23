@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -41,6 +42,13 @@ struct PlantRecord {
     uint32_t damage = 0;    // hit points lost to blows, shots and blasts (docs/design/structure-damage.md)
 };
 
+// A tree of a floating top that isn't as the map was made: its number in SkyRocks::trees() and the hit points it lost,
+// or -1 once it is gone.
+struct SkyTreeRecord {
+    int tree = 0;
+    int damage = 0;
+};
+
 // The plant layer: at most one plant per cell, kept as flat arrays (type, growth, age) because a
 // 1 km map holds hundreds of thousands of them (docs/design/plants.md). Plants are not things.
 //
@@ -56,13 +64,13 @@ public:
     // Fertility of the ground in a cell (1.0 is plain soil; 0 where nothing can grow).
     float fertility(CellPos c) const;
 
-    bool has(CellPos c) const { return kind_[indexOf(c)] != 0; }
+    bool has(CellPos c) const { return c.level == kTopLevel ? topTree(c) != nullptr : kind_[indexOf(c)] != 0; }
     // The plant's def, or an invalid DefId if the cell has none.
     DefId defAt(CellPos c) const;
     // 0 to 1; 0 if the cell has no plant.
     float growth(CellPos c) const { return static_cast<float>(growthPpm(c)) / static_cast<float>(kPlantFullGrowth); }
-    uint32_t growthPpm(CellPos c) const { return growth_[indexOf(c)]; }
-    uint32_t ageHours(CellPos c) const { return age_[indexOf(c)]; }
+    uint32_t growthPpm(CellPos c) const { return c.level == kTopLevel ? (has(c) ? kPlantFullGrowth : 0) : growth_[indexOf(c)]; }
+    uint32_t ageHours(CellPos c) const { return c.level == kTopLevel ? 0 : age_[indexOf(c)]; }
     bool mature(CellPos c) const { return has(c) && growthPpm(c) >= kPlantFullGrowth; }
     // Hours a plant of this def lives (grow days times its lifespan factor, in game hours).
     uint32_t lifespanHours(DefId def) const;
@@ -118,10 +126,23 @@ public:
     // The largest RimWorld `pathCost` among the tree defs, in its ticks (42 for every tree); 0 with no trees.
     double treePathCostTicks() const { return treePathCost_; }
 
+    // The trees standing on the floating tops (docs/design/sky-rocks.md): made with the rocks, full grown, never growing
+    // back. The queries above, `damage` and `remove` go for them too, on Map::kSkyLevel, by any cell the trunk covers.
+    // `woods` says which plant def each SkyTree::kind counts as. Call it once the map has its rocks.
+    void attachTopTrees(Map* map, const std::vector<DefId>& woods);
+    // Every cell the tree's foot covers, the one it is marked and cut by first; empty with no tree of a top there.
+    std::vector<CellPos> topTreeCells(CellPos c) const;
+    // Whether tree number `tree` of SkyRocks::trees() still stands; goes up with topTreeChanges.
+    bool topTreeStands(int tree) const { return static_cast<size_t>(tree) < topTrees_.size() && !topTrees_[static_cast<size_t>(tree)].gone; }
+    uint64_t topTreeChanges() const { return topTreeChanges_; }
+    std::vector<SkyTreeRecord> topTreeRecords() const;
+    // False, with every tree standing, if a record is not of a tree of this map.
+    bool restoreTopTrees(const std::vector<SkyTreeRecord>& records);
+
     size_t count() const { return count_; }
     size_t countOf(DefId def) const;
     // Fingerprint of the layer; kept up to date as plants change, so asking costs nothing.
-    uint64_t hash() const { return hash_ ^ static_cast<uint64_t>(count_); }
+    uint64_t hash() const { return hash_ ^ static_cast<uint64_t>(count_) ^ topHash_; }
 
     // For saves: every plant in cell order, and a way to put them back.
     std::vector<PlantRecord> records() const;
@@ -143,6 +164,16 @@ private:
         float trunkRadius = 0.25f;  // visual.stem.radius (trees)
         float trunkHeight = 3.0f;   // visual.stem.height (trees)
     };
+
+    static constexpr int kTopLevel = 4;  // Map::kSkyLevel
+    struct TopTree {
+        DefId def;
+        float x = 0.0f, y = 0.0f, radius = 0.0f, height = 0.0f;
+        int damage = 0;
+        bool gone = false;
+    };
+    const TopTree* topTree(CellPos c) const;
+    void setTopTree(int tree, int damage);  // -1: gone
 
     size_t indexOf(CellPos c) const;
     float fertilityAtIndex(size_t i) const;
@@ -168,6 +199,10 @@ private:
     Map* trunks_ = nullptr;  // the same map, written to (attachTrunks)
     bool bulkTrunks_ = false;  // writing many trunks at once: the steps between them are worked out after
     double treePathCost_ = 0.0;
+    Map* tops_ = nullptr;
+    std::vector<TopTree> topTrees_;
+    std::map<int, int> topCells_;  // cell index to tree
+    uint64_t topTreeChanges_ = 0;
     std::vector<Kind> kinds_;
     std::vector<int> kindOfDef_;  // by DefId.value: index into kinds_, or -1
     double growthTuning_ = 1.0;
@@ -180,6 +215,7 @@ private:
     std::vector<uint16_t> damage_;  // hit points lost, 0 for most
     size_t count_ = 0;
     uint64_t hash_ = 0;
+    uint64_t topHash_ = 0;  // 0 while every tree of the tops is whole
     std::function<double(size_t)> modifier_;
     std::function<bool(size_t)> anytime_;
     std::function<float(size_t)> fertilityOverride_;

@@ -275,6 +275,14 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
+    // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
+    // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
+    PawnFlew,
+    // Nests (docs/design/harpies.md "Nests"): `thing` who, `cell` the nest, `count` its id, `message` "roused" (its flock came
+    // out at somebody), "captive" (`thing` was brought to it) or "freed".
+    NestNews,
+    ColonistStranded,  // `thing` is on a floating rock at `cell` with no way down (docs/design/sky-rocks.md "Stranded")
 };
 
 // What stopped a projectile (ProjectileHit).

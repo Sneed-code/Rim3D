@@ -26,7 +26,7 @@ public:
         }
         const Position& at = jobs.things().registry().get<Position>(pawn);
         for (const CellPos& cell : rooms->roofWork()) {
-            if (cell.level != at.level || (rooms->roofMark(cell) == RoofMark::Build) != build_) {
+            if (jobs.offLevel(cell.level, at.level) || (rooms->roofMark(cell) == RoofMark::Build) != build_) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;

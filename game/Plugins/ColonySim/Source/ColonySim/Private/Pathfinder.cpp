@@ -99,7 +99,7 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal, FactionId avoid) {
     r.path.clear();
     if (start == goal) {
         r.status = PathStatus::Found;
-    } else if (!map_.regions().canReach(start, goal)) {
+    } else if (!map_.regions().canWalk(start, goal)) {
         r.status = PathStatus::Failed;
         ++stats_.refused;
     } else {
@@ -390,7 +390,7 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
 
 bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     Regions& regions = map_.regions();
-    if (!regions.canReach(start, goal)) {  // rebuilds dirty blocks first
+    if (!regions.canWalk(start, goal)) {  // rebuilds dirty blocks first
         return false;
     }
     regionsChangeCount_ = regions.changeCount();

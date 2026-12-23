@@ -261,8 +261,8 @@ bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool through
         return true;
     }
 
-    const float eyeA = map_.groundHeight(a) + eyeHeight(from.stance);
-    const float eyeB = map_.groundHeight(b) + eyeHeight(to.stance);
+    const float eyeA = map_.groundHeight(a) + eyeHeight(from.stance) + from.lift;
+    const float eyeB = map_.groundHeight(b) + eyeHeight(to.stance) + to.lift;
     const auto heightAt = [&](float t) { return eyeA + (eyeB - eyeA) * t; };
 
     // Walk the cells the line crosses (Amanatides and Woo). t runs from 0 at `from` to 1 at `to`.

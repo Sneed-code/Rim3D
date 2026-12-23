@@ -215,8 +215,22 @@ void Rooms::rebuild() {
             }
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
-        if (room.bounds.level >= Map::kLevels) {
-            room.openToAir = true;  // ground on a floating rock, shut in by trees or ore, or the insect lair: never a room to roof
+        if (room.bounds.level == Map::kDeepLevel) {
+            room.openToAir = true;  // the insect lair: never a room to roof
+        } else if (room.bounds.level == Map::kSkyLevel) {
+            // On a floating rock: a glade shut in by trees, or by lumps of ore alone, is no room.
+            bool built = false;
+            for (const CellPos& c : cellsOf(room)) {
+                for (const auto& n : kRoomsNeighbours) {
+                    const CellPos side{c.x + n[0], c.y + n[1], c.level};
+                    if ((n[0] != 0 && n[1] != 0) || !map_.inBounds(side)) {
+                        continue;
+                    }
+                    built = built || (map_.buildingAt(side) != kNoEntity && roofHolderAt(side));
+                    room.openToAir = room.openToAir || (map_.passage(side) == Passage::Blocked && map_.buildingAt(side) == kNoEntity);
+                }
+            }
+            room.openToAir = room.openToAir || !built;
         }
         if (room.bounds.level > 0) {
             // An upper room that reaches the edge of its floor is open to the air.
@@ -246,6 +260,28 @@ void Rooms::levelRooms() {
     std::vector<CellPos> cells;
     std::vector<float> bases;
     for (const Room& room : rooms_) {
+        if (room.bounds.level == Map::kSkyLevel && !room.outdoors()) {
+            // On a floating rock nothing is dug: the floor is filled up to the walls' height, and the walls with it if the
+            // rock stands higher inside.
+            float base = std::nanf("");
+            cells.clear();
+            for (const CellPos& c : cellsOf(room)) {
+                for (int dy = -1; dy <= 1; ++dy) {
+                    for (int dx = -1; dx <= 1; ++dx) {
+                        const CellPos side{c.x + dx, c.y + dy, c.level};
+                        if (map_.inBounds(side) && ((dx == 0 && dy == 0) || map_.buildingAt(side) != kNoEntity)) {
+                            cells.push_back(side);
+                            base = std::fmax(base, std::fmax(map_.skyBase(side), map_.skyCellTop(side)));
+                        }
+                    }
+                }
+            }
+            base = std::ceil(base * 100.0f - 0.01f) * 0.01f;
+            if (std::any_of(cells.begin(), cells.end(), [&](const CellPos& c) { return !(std::fabs(map_.skyBase(c) - base) < 0.005f); })) {
+                map_.fillSky(cells, base);
+            }
+            continue;
+        }
         if (room.bounds.level != 0 || room.outdoors()) {
             continue;
         }
@@ -645,7 +681,7 @@ int Rooms::paintRoofArea(CellRect rect, RoofMark mark) {
 bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& marks) {
     const uint64_t perLevel = static_cast<uint64_t>(map_.width()) * static_cast<uint64_t>(map_.height());
     for (size_t i = 0; i < marks.size(); ++i) {
-        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kLevels) || marks[i].second == RoofMark::None ||
+        if (marks[i].first >= perLevel * static_cast<uint64_t>(Map::kSkyLevel + 1) || marks[i].second == RoofMark::None ||
             (i > 0 && marks[i - 1].first >= marks[i].first)) {
             return false;
         }

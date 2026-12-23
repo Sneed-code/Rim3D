@@ -18,11 +18,14 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
+#include "SoundSubsystem.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyDress.h"
 #include "ColonySim/SkyMesh.h"
@@ -152,7 +155,8 @@ namespace
 		}
 	}
 
-	void SkyTube(const colony::SkyStrand& Strand, FSkySurface& Out)
+	/** A root or vine as a tube. UV1 is what the wind does with it (the plants' material, Strand 1): how far a point swings, in cm, and its own pace. */
+	void SkyTube(const colony::SkyRocks& Sky, const colony::SkyStrand& Strand, FSkySurface& Out)
 	{
 		const int32 Points = static_cast<int32>(Strand.path.size());
 		if (Points < 2)
@@ -173,6 +177,8 @@ namespace
 			const std::array<float, 4>& P = Strand.path[static_cast<size_t>(FMath::Clamp(I, 0, Points - 1))];
 			return FVector(P[0] * 100.0, P[1] * 100.0, P[2] * 100.0);
 		};
+		const std::vector<float> Play = colony::skyStrandPlay(Sky, Strand);
+		const double Pace = FMath::Frac((At(0).X + At(0).Y) * 0.0137);
 		const int32 First = Out.Positions.Num();
 		FVector Side = FVector::ZeroVector;
 		double Along = 0.0;
@@ -194,7 +200,7 @@ namespace
 				Out.Positions.Add(Middle + N * (Radius * Lobe));
 				Out.Normals.Add(N);
 				Out.UV0.Add(FVector2D(static_cast<double>(S) / Sides * Turns, Along / 0.9));
-				Out.UV1.Add(FVector2D::ZeroVector);
+				Out.UV1.Add(FVector2D(Play[static_cast<size_t>(I)] * 100.0, Pace));
 				Out.UV2.Add(FVector2D::ZeroVector);
 				Out.Colors.Add(FColor::White);
 			}
@@ -228,6 +234,7 @@ struct FSkyRockBuild
 	int32 Strands = 0;
 	TArray<TArray<FTransform>> Scans;   // per scan
 	TArray<TArray<FTransform>> Plants;  // per plant and model
+	TArray<TArray<int32>> PlantTrees;   // beside each of them: the sim's tree it is, else -1
 	TArray<colony::SkyMist> Mist;
 };
 
@@ -238,6 +245,7 @@ namespace
 		TSharedPtr<FSkyRockBuild, ESPMode::ThreadSafe> Out = MakeShared<FSkyRockBuild, ESPMode::ThreadSafe>();
 		Out->Scans.SetNum(static_cast<int32>(In.Rules.scans.size()));
 		Out->Plants.SetNum(PlantCount);
+		Out->PlantTrees.SetNum(PlantCount);
 		colony::SkyDress Dress;
 		if (Id < 0)
 		{
@@ -284,10 +292,11 @@ namespace
 			const FVector Y = (SkyDir(Piece.out) - Z * FVector::DotProduct(SkyDir(Piece.out), Z)).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
 			const FQuat Turn(FMatrix(FVector::CrossProduct(Y, Z), Y, Z, FVector::ZeroVector));
 			Out->Plants[PlantFirst[Piece.kind] + Piece.model].Add(FTransform(Turn.GetNormalized(), SkyCm(Piece.at), FVector(Piece.sx, Piece.sy, Piece.sz)));
+			Out->PlantTrees[PlantFirst[Piece.kind] + Piece.model].Add(Piece.tree);
 		}
 		for (const colony::SkyStrand& Strand : Dress.strands)
 		{
-			SkyTube(Strand, Out->Roots);
+			SkyTube(In.Sky, Strand, Out->Roots);
 		}
 		Out->Strands = static_cast<int32>(Dress.strands.size());
 		for (const colony::SkyMist& Bank : Dress.mist)
@@ -320,6 +329,28 @@ TStatId USkyRocksSubsystem::GetStatId() const
 	RETURN_QUICK_DECLARE_CYCLE_STAT(USkyRocksSubsystem, STATGROUP_Tickables);
 }
 
+bool USkyRocksSubsystem::IsShownAt(const UWorld* World, const FVector& MapPoint)
+{
+	const USkyRocksSubsystem* Sky = World ? World->GetSubsystem<USkyRocksSubsystem>() : nullptr;
+	if (!Sky || !Sky->Holder)
+	{
+		return false;
+	}
+	const FRock* Best = nullptr;
+	double Nearest = 1.0e30;
+	for (const FRock& Rock : Sky->Rocks)
+	{
+		// In radii off its middle, so a fragment beside a big one keeps its own.
+		const double Off = Rock.Id < 0 || Rock.bDistant ? 1.0e30 : FVector2D::Distance(FVector2D(Rock.Middle), FVector2D(MapPoint * 100.0)) / FMath::Max(1.0, Rock.RadiusCm);
+		if (Off < Nearest)
+		{
+			Nearest = Off;
+			Best = &Rock;
+		}
+	}
+	return !Best || !Best->bHidden;
+}
+
 bool USkyRocksSubsystem::AreShown(const UWorld* World)
 {
 	const USkyRocksSubsystem* Sky = World ? World->GetSubsystem<USkyRocksSubsystem>() : nullptr;
@@ -338,6 +369,13 @@ void USkyRocksSubsystem::Reset()
 	Shared.Reset();
 	Rocks.Reset();
 	Ores.Reset();
+	Trees.Reset();
+	Toppling.Reset();
+	Undergrowth.Reset();
+	MadeGround = nullptr;
+	SeenFelled = 0;
+	SeenFill = 0;
+	SeenRocks = 0;
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
 	BuiltFoliage = -1;
@@ -388,7 +426,8 @@ void USkyRocksSubsystem::LoadMeshes()
 	}
 	SkinMaterial = LoadObject<UMaterialInterface>(nullptr, SkySkinPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	RootMaterial = nullptr;
-	// The strangler fig's own bark, held still: the plants' wind bends by the height over a plant's foot, which a root has not.
+	// The strangler fig's own bark. The plants' wind bends by the height over a plant's foot, which a root has not: it goes by
+	// how far each point of it hangs free instead (Strand).
 	for (int32 Plant = 0; Plant < PlantFirst.Num() && !RootMaterial; ++Plant)
 	{
 		UStaticMesh* Fig = Shared->Rules.plants[static_cast<size_t>(Plant)].species == "StranglerFig" ? PlantMeshes[PlantFirst[Plant]].Get() : nullptr;
@@ -402,6 +441,8 @@ void USkyRocksSubsystem::LoadMeshes()
 				{
 					Still->SetScalarParameterValue(Bend, 0.0f);
 				}
+				Still->SetScalarParameterValue(TEXT("Strand"), 1.0f);
+				Still->SetScalarParameterValue(TEXT("Wind Amount"), 1.0f);
 				RootMaterial = Still;
 				break;
 			}
@@ -541,6 +582,7 @@ void USkyRocksSubsystem::Upload(const FSkyRockBuild& Build, FRock& Rock)
 		}
 		Component->MarkRenderStateDirty();
 		Rock.Parts.Add(Component);
+		return TPair<UInstancedStaticMeshComponent*, TArray<int32>>(Component, Added);
 	};
 	const std::array<float, 3>& Color = Shared->Rules.color;
 	const float Look[SkyLookFloats] = {0.45f, 0.1f, Color[0], Color[1], Color[2], Shared->Rules.pull, -1.0e6f};
@@ -564,8 +606,26 @@ void USkyRocksSubsystem::Upload(const FSkyRockBuild& Build, FRock& Rock)
 		{
 			if (Build.Plants[Model].Num() > 0 && PlantMeshes[Model])
 			{
-				Instances(PlantMeshes[Model], Build.Plants[Model], SkyGoneAtM(Group), !Rock.bDistant && (Group <= colony::SkyDressRules::Small || Group == colony::SkyDressRules::Drape), nullptr);
+				const TPair<UInstancedStaticMeshComponent*, TArray<int32>> Put = Instances(PlantMeshes[Model], Build.Plants[Model], SkyGoneAtM(Group), !Rock.bDistant && (Group <= colony::SkyDressRules::Small || Group == colony::SkyDressRules::Drape), nullptr);
 				Stats.Plants += Build.Plants[Model].Num();
+				for (int32 I = 0; !Rock.bDistant && I < Put.Value.Num(); ++I)
+				{
+					const int32 Tree = Build.PlantTrees[Model][I];
+					const FVector At = Build.Plants[Model][I].GetLocation() * 0.01;
+					if (Tree >= 0)
+					{
+						Trees.Add({Put.Key, Put.Value[I], Tree});
+						continue;
+					}
+					// What grows on the walkable tops, not down the faces.
+					const colony::CellPos Cell{FMath::FloorToInt32(At.X), FMath::FloorToInt32(At.Y), colony::Map::kSkyLevel};
+					const colony::Map& Map = BuiltSim->map();
+					if (Group >= colony::SkyDressRules::Small && Map.inBounds(Cell) && Map.terrain(Cell) != colony::Terrain::Air &&
+						FMath::Abs(At.Z - Map.skyCellTop(Cell)) < 2.0)
+					{
+						Undergrowth.Add(Map.index(Cell), {Put.Key, Put.Value[I], -1});
+					}
+				}
 			}
 		}
 	}
@@ -657,6 +717,164 @@ void USkyRocksSubsystem::UpdateOres()
 	}
 }
 
+void USkyRocksSubsystem::UpdateTrees(float DeltaTime)
+{
+	const colony::Plants& Plants = BuiltSim->plants();
+	const auto Gone = [this](const FStander& Who)
+	{
+		// Shrunk away, not removed: the others keep their numbers.
+		Who.Component->UpdateInstanceTransform(Who.Instance, FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), false, true, true);
+	};
+	if (Plants.topTreeChanges() != SeenFelled || SeenRocks != Rocks.Num())
+	{
+		// What was already down when its rock was put up is only left out; what falls now, falls.
+		const bool bLive = Plants.topTreeChanges() != SeenFelled && SeenRocks == Rocks.Num();
+		SeenFelled = Plants.topTreeChanges();
+		SeenRocks = Rocks.Num();
+		for (int32 I = Trees.Num() - 1; I >= 0; --I)
+		{
+			if (Plants.topTreeStands(Trees[I].Tree))
+			{
+				continue;
+			}
+			FTopple Fall;
+			Fall.Who = Trees[I];
+			Trees.RemoveAtSwap(I);
+			++Stats.Felled;
+			if (bLive && Fall.Who.Component->GetInstanceTransform(Fall.Who.Instance, Fall.From))
+			{
+				const double Way = FMath::Frac(static_cast<double>(Fall.Who.Tree) * 0.618034) * 2.0 * UE_DOUBLE_PI;
+				Fall.Axis = FVector(FMath::Cos(Way), FMath::Sin(Way), 0.0);
+				if (USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>())
+				{
+					Sounds->PlayCue(TEXT("Tree_Fall"), BuiltOrigin + Fall.From.GetLocation());
+				}
+				Toppling.Add(Fall);
+			}
+			else
+			{
+				Gone(Fall.Who);
+			}
+		}
+		Stats.Trees = Trees.Num();
+	}
+	for (int32 I = Toppling.Num() - 1; I >= 0; --I)
+	{
+		FTopple& Fall = Toppling[I];
+		Fall.Age += DeltaTime;
+		constexpr float DownS = 2.6f;
+		constexpr float LiesS = 1.2f;
+		if (Fall.Age > DownS + LiesS)
+		{
+			Gone(Fall.Who);
+			Toppling.RemoveAtSwap(I);
+			continue;
+		}
+		if (Fall.Age <= DownS + DeltaTime)
+		{
+			// Slow to go, then faster and faster, as a real one.
+			const float T = FMath::Min(1.0f, Fall.Age / DownS);
+			const FQuat Lean(Fall.Axis, FMath::DegreesToRadians(88.0f * T * T * T));
+			FTransform Now = Fall.From;
+			Now.SetRotation(Lean * Fall.From.GetRotation());
+			Fall.Who.Component->UpdateInstanceTransform(Fall.Who.Instance, Now, false, true, true);
+		}
+	}
+}
+
+void USkyRocksSubsystem::UpdateMadeGround()
+{
+	const colony::Map& Map = BuiltSim->map();
+	const bool bNew = Map.skyFillChanges() != SeenFill;
+	if (!bNew && (SeenRocks == Rocks.Num() || Map.skyFill().cells.empty()))
+	{
+		return;  // (UpdateTrees, after this, notes the rocks seen)
+	}
+	SeenFill = Map.skyFillChanges();
+	// No grass comes up through what was laid.
+	for (const auto& [Cell, Cm] : Map.skyFill().cells)
+	{
+		TArray<FStander> Under;
+		Undergrowth.MultiFind(Cell, Under);
+		for (const FStander& Who : Under)
+		{
+			Who.Component->UpdateInstanceTransform(Who.Instance, FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), false, true, true);
+			++Stats.Cleared;
+		}
+		Undergrowth.Remove(Cell);
+	}
+	if (!bNew)
+	{
+		return;
+	}
+	// Its top follows the sim's own heights; where it ends over the edge or against lower rock, a face down into the rock.
+	TSet<int32> Cells;
+	const int32 W = Map.width();
+	for (const auto& [Corner, Cm] : Map.skyFill().corners)
+	{
+		for (const int32 Cell : {Corner, Corner - 1, Corner - W, Corner - W - 1})
+		{
+			if (Cell >= 0 && Cell < W * Map.height() && FMath::Abs(Cell % W - Corner % W) <= 1 &&
+				Map.terrain(colony::CellPos{Cell % W, Cell / W, colony::Map::kSkyLevel}) != colony::Terrain::Air)
+			{
+				Cells.Add(Cell);
+			}
+		}
+	}
+	FSkySurface Out;
+	const auto At = [&Map](int32 X, int32 Y)
+	{
+		return FVector(X * 100.0, Y * 100.0, Map.heightAt(static_cast<float>(X), static_cast<float>(Y), colony::Map::kSkyLevel) * 100.0 + 0.5);
+	};
+	const auto Quad = [&Out](const FVector& A, const FVector& B, const FVector& C, const FVector& D, float Soil)
+	{
+		// Unreal's front is clockwise.
+		const FVector N = FVector::CrossProduct(D - A, B - A).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		const int32 First = Out.Positions.Num();
+		const FLinearColor Tint = FMath::Lerp(FLinearColor(0.8f, 0.78f, 0.74f), FLinearColor(0.72f, 0.86f, 0.6f), Soil) * 0.5f;
+		FColor Color = FLinearColor(Tint.R, Tint.G, Tint.B, 0.0f).ToFColor(false);
+		Color.A = 0;
+		for (const FVector& P : {A, B, C, D})
+		{
+			Out.Positions.Add(P);
+			Out.Normals.Add(N);
+			Out.UV0.Add(FVector2D(P.X * 0.01, P.Y * 0.01));
+			Out.UV1.Add(FVector2D(0.0, 1.0 - Soil));
+			Out.UV2.Add(FVector2D::ZeroVector);
+			Out.Colors.Add(Color);
+		}
+		Out.Triangles.Append({First, First + 1, First + 2, First, First + 2, First + 3});
+	};
+	for (const int32 Cell : Cells)
+	{
+		const int32 X = Cell % W;
+		const int32 Y = Cell / W;
+		const FVector P[4] = {At(X, Y), At(X, Y + 1), At(X + 1, Y + 1), At(X + 1, Y)};
+		Quad(P[0], P[1], P[2], P[3], 1.0f);
+		const int32 Beside[4] = {Cell - 1, Cell + W, Cell + 1, Cell - W};
+		for (int32 Side = 0; Side < 4; ++Side)
+		{
+			if (!Cells.Contains(Beside[Side]))
+			{
+				const FVector& A = P[Side];
+				const FVector& B = P[(Side + 1) % 4];
+				const FVector Down(0.0, 0.0, 250.0);
+				Quad(B, A, A - Down, B - Down, 0.0f);
+			}
+		}
+	}
+	Stats.MadeCells = Cells.Num();
+	if (!MadeGround)
+	{
+		MadeGround = NewMesh(TEXT("SkyMadeGround"), true);
+	}
+	MadeGround->ClearAllMeshSections();
+	if (Out.Positions.Num() > 0)
+	{
+		SkyPutUp(MadeGround, 0, Out, SkinMaterial);
+	}
+}
+
 void USkyRocksSubsystem::UpdateViews()
 {
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -668,6 +886,10 @@ void USkyRocksSubsystem::UpdateViews()
 	const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
 	const FVector Ahead = PC->PlayerCameraManager->GetCameraRotation().Vector();
 	const bool bLookingDown = Overseer && Overseer->IsOverseerCamera() && Ahead.Z < -0.2;
+	// What the overseer looks at, map cm: raised among the rocks, one lower than that is not in the way, nor the one it is on.
+	const AOverseerPawn* Body = Cast<AOverseerPawn>(PC->GetViewTarget());
+	const FVector Focus = Body ? Body->GetFocus() - BuiltOrigin : FVector::ZeroVector;
+	const bool bRaised = Body && Body->IsRaised();
 	HiddenNow = 0;
 	for (FRock& Rock : Rocks)
 	{
@@ -684,12 +906,14 @@ void USkyRocksSubsystem::UpdateViews()
 			Rock.ShownLevel = Want;
 		}
 		bool bHide = false;
-		if (bLookingDown && !Rock.bDistant && Eye.Z > Rock.BottomCm)
+		const double LowCm = bRaised ? FMath::Max(Rock.BottomCm, Focus.Z) : Rock.BottomCm;
+		const bool bLookedAt = bRaised && Focus.Z > Rock.BottomCm && FVector2D::Distance(FVector2D(Focus), FVector2D(Rock.Middle)) < Rock.RadiusCm + 2000.0;
+		if (bLookingDown && !Rock.bDistant && !bLookedAt && Eye.Z > LowCm && Rock.TopCm > LowCm)
 		{
 			// Where the look passes through the rock's heights: within its breadth and some more, it is in the way.
 			const double High = FMath::Min(Eye.Z, Rock.TopCm);
 			const FVector2D Enter = FVector2D(Eye + Ahead * ((High - Eye.Z) / Ahead.Z));
-			const FVector2D Leave = FVector2D(Eye + Ahead * ((Rock.BottomCm - Eye.Z) / Ahead.Z));
+			const FVector2D Leave = FVector2D(Eye + Ahead * ((LowCm - Eye.Z) / Ahead.Z));
 			const FVector2D Near = FMath::ClosestPointOnSegment2D(FVector2D(Rock.Middle), Enter, Leave);
 			bHide = FVector2D::Distance(Near, FVector2D(Rock.Middle)) < Rock.RadiusCm * 1.15 + 1500.0;
 		}
@@ -759,5 +983,7 @@ void USkyRocksSubsystem::Tick(float DeltaTime)
 		}
 	}
 	UpdateOres();
+	UpdateMadeGround();
+	UpdateTrees(DeltaTime);
 	UpdateViews();
 }

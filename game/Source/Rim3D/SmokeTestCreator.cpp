@@ -22,6 +22,7 @@
 
 #include "CreatorPeople.h"
 #include "CreatorWeapons.h"
+#include "HarpyArt.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnExpressions.h"
@@ -50,7 +51,7 @@
 
 namespace
 {
-	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow };
+	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy };
 	// Drow skin: a range of its own, from a light ash violet through slate and midnight purple to obsidian (the slider
 	// picks along it).
 	const FLinearColor CreatorDrowSkins[] = {FLinearColor(0.47f, 0.43f, 0.52f), FLinearColor(0.34f, 0.30f, 0.40f), FLinearColor(0.25f, 0.20f, 0.32f),
@@ -311,7 +312,7 @@ namespace
 	const char* const CreatorLiveEmotions[] = {"off", "neutral", "happiness", "anger", "sadness", "contempt", "surprise", "fear", "disgust"};
 	enum { CreatorUnitEyeLeftClosure = 0, CreatorUnitEyeRightClosure = 3,
 		CreatorUnitMouthOpen = 20, CreatorUnitMouthPursing = 24 };
-	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow"};
+	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)"};
 
 	/**
 	 * Face and body variety (sneed 2026-11-25, widened 2026-11-26: "all the diversity of body faces types etc so we have
@@ -615,6 +616,9 @@ namespace
 		float FurShade = 0.25f;        // -1 darker .. 1 lighter than the hair
 		float Wet = 0.0f;              // 0 dry .. 1 soaked (skin, hair and jewellery darker and glossier)
 		float ElfEars = 0.0f;          // long pointed ears (Drow)
+		FHarpyLook Harpy;              // wings, bird legs and swept ears on this same person (women only)
+		float LegLength = 1.0f;        // times the body's own, thigh and shin alike
+		float ArmLength = 1.0f;
 		float DrowTone = 0.35f;        // along CreatorDrowSkins, light .. obsidian
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
@@ -905,7 +909,10 @@ namespace
 	/** A kind's look on top of the person's gender: the inhuman parts, a build and a skin colour. Body sliders reset. */
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
+		Kind = Kind == ECreatorKind::Harpy && !P.bFemale ? ECreatorKind::Baseline : Kind;  // no male harpies (sneed 2026-12-23)
 		P.Kind = Kind;
+		P.Harpy.bOn = Kind == ECreatorKind::Harpy;
+		P.LegLength = P.ArmLength = 1.0f;
 		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = P.LabiaThick = 0.0f;
 		P.Pigment = 0.5f;
 		P.ImpEars = P.ImpFace = P.OrcFace = P.OrcBody = P.Horns = P.Tusks = P.Tail = P.ElfEars = 0.0f;
@@ -944,6 +951,10 @@ namespace
 			P.bOwnIris = true;
 			P.Iris[0] = 0.85f, P.Iris[1] = 0.05f, P.Iris[2] = 0.04f;
 			P.IrisStrength = 1.0f;
+		}
+		else if (Kind == ECreatorKind::Harpy)
+		{
+			P.Muscle = 0.4f;
 		}
 		else if (Kind == ECreatorKind::Orcoid)
 		{
@@ -1153,6 +1164,8 @@ namespace
 		const float EarKeep = P.EarCover == 2 ? 0.0f : (P.EarCover == 1 ? 0.35f : 1.0f);
 		Set(TEXT("ImpEars"), P.ImpEars * EarKeep);
 		Set(TEXT("ElfEars"), P.ElfEars * EarKeep);
+		const bool bHarpy = P.Harpy.bOn && P.bFemale;
+		Set(TEXT("HarpyEars"), bHarpy ? P.Harpy.Ears * EarKeep : 0.0f);
 		Set(TEXT("ImpFace"), P.ImpFace);
 		Set(TEXT("OrcFace"), P.OrcFace);
 		Set(TEXT("OrcBody"), P.OrcBody);
@@ -1189,6 +1202,7 @@ namespace
 			Anim->SetBodySoftness(P.Weight, P.Muscle, P.Older);
 			// The tail bones swing only under a tail on show (the imp's, or the Beast-Strain's furred one on the same bones).
 			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast ? 1.0f : P.Tail);
+			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength);
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
@@ -1493,6 +1507,10 @@ namespace
 		// The panel's colour is as seen (sRGB); the skin material takes it linear, as FSimPawnLooks::Skin is.
 		const FLinearColor Skin = FLinearColor::FromSRGBColor(FLinearColor(P.Skin[0], P.Skin[1], P.Skin[2]).ToFColor(false));
 		Mesh->SetCustomPrimitiveDataVector3(PawnLooksSkinDataIndex, FVector(Skin.R, Skin.G, Skin.B));
+		// Last, on the finished body: a harpy's legs and wings (nothing is done when nothing changed).
+		FHarpyLook Bird = P.Harpy;
+		Bird.bOn = bHarpy;
+		Pawn.SetHarpy(Bird);
 	}
 
 	/** The game's animation clips (assets/animations.json, made by the MakeHumanArt commandlet with -Clips): A_<name>. */
@@ -1574,6 +1592,8 @@ namespace
 	{
 		P.bFemale = bFemale;
 		P.HairStyle = -1;
+		P.Harpy.bOn = P.Harpy.bOn && bFemale;
+		P.Kind = P.Kind == ECreatorKind::Harpy && !bFemale ? ECreatorKind::Baseline : P.Kind;
 		P.Looks.bFemale = bFemale;
 		P.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		Pawns.SetLooksOverride(P.Thing, P.Looks);
@@ -2470,6 +2490,11 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						}
 						if (ImGui::RadioButton(CreatorKindNames[k], static_cast<int32>(P.Kind) == k))
 						{
+							if (static_cast<ECreatorKind>(k) == ECreatorKind::Harpy && !P.bFemale)
+							{
+								CreatorSetGender(P, true, *Pawns);
+								++State->BaseSwitches;
+							}
 							CreatorSetKind(P, static_cast<ECreatorKind>(k));
 						}
 					}
@@ -2490,6 +2515,23 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 							CreatorDrowSkin(P);
 						}
 						ImGui::SliderFloat("Red of the eyes", &P.IrisStrength, 0.2f, 1.0f, "%.2f");
+					}
+					if (P.Harpy.bOn)
+					{
+						ImGui::SeparatorText("Harpy");
+						if (ImGui::Button("Another harpy"))
+						{
+							P.Harpy = HarpyRandomLook(FMath::Rand());
+							P.Harpy.bOn = true;
+						}
+						for (const FHarpySlider& Slider : HarpySliders)
+						{
+							ImGui::SliderFloat(TCHAR_TO_UTF8(Slider.Label), &(P.Harpy.*Slider.Value), Slider.Min, Slider.Max, "%.2f");
+						}
+						for (const FHarpyColour& Colour : HarpyColours)
+						{
+							ImGui::ColorEdit3(TCHAR_TO_UTF8(Colour.Label), &(P.Harpy.*Colour.Value).R);
+						}
 					}
 					ImGui::SeparatorText("Headgear test");
 					ImGui::RadioButton("No headgear", &P.EarCover, 0);
@@ -2512,6 +2554,8 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 				if (ImGui::BeginTabItem("Body"))
 				{
 					ImGui::SliderFloat("Height", &P.Height, 0.75f, 1.15f, "%.2f");
+					ImGui::SliderFloat("Leg length", &P.LegLength, 0.9f, 1.15f, "%.2f");
+					ImGui::SliderFloat("Arm length", &P.ArmLength, 0.9f, 1.12f, "%.2f");
 					ImGui::SliderFloat("Older", &P.Older, 0.0f, 1.0f, "%.2f");
 					ImGui::SliderFloat("Thin / heavy", &P.Weight, -1.0f, 1.0f, "%.2f");
 					ImGui::SliderFloat("Soft / muscular", &P.Muscle, -1.0f, 1.0f, "%.2f");
@@ -2950,6 +2994,7 @@ namespace
 			FRandomStream Random(Seed);
 			CreatorRandomize(Person, Random);
 		}
+		Person.Harpy = HarpyRandomLook(Seed);  // the harpy she would be; only a look that says harpy=1 turns it on
 		Person.Looks.bFemale = bFemale;
 		Person.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		return Person;
@@ -3034,6 +3079,19 @@ namespace
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
 			P.FaceShape[f] = FMath::Clamp(Look.Get(CreatorFaceShapes[f].Key, P.FaceShape[f]), -1.0f, 1.0f);
+		}
+		P.LegLength = FMath::Clamp(Look.Get(TEXT("legLength"), P.LegLength), 0.9f, 1.15f);
+		P.ArmLength = FMath::Clamp(Look.Get(TEXT("armLength"), P.ArmLength), 0.9f, 1.12f);
+		P.Harpy.bOn = P.bFemale && Look.Get(TEXT("harpy"), 0.0f) > 0.5f;
+		for (const FHarpySlider& Slider : HarpySliders)
+		{
+			P.Harpy.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.Harpy.*Slider.Value), Slider.Min, Slider.Max);
+		}
+		for (const FHarpyColour& Colour : HarpyColours)
+		{
+			FLinearColor& Value = P.Harpy.*Colour.Value;
+			const FString Key(Colour.Key);
+			Value = FLinearColor(Look.Get(*(Key + TEXT("R")), Value.R), Look.Get(*(Key + TEXT("G")), Value.G), Look.Get(*(Key + TEXT("B")), Value.B));
 		}
 		P.Ethnicity = FMath::RoundToInt(Look.Get(TEXT("ethnicity"), static_cast<float>(P.Ethnicity)));
 		P.EthAfrican = FMath::Clamp(Look.Get(TEXT("ethAfrican"), P.EthAfrican), 0.0f, 1.0f);
@@ -3233,6 +3291,21 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{
 		Keep(CreatorFaceShapes[f].Key, P.FaceShape[f]);
+	}
+	Keep(TEXT("legLength"), P.LegLength);
+	Keep(TEXT("armLength"), P.ArmLength);
+	Keep(TEXT("harpy"), P.Harpy.bOn ? 1.0f : 0.0f);
+	for (const FHarpySlider& Slider : HarpySliders)
+	{
+		Keep(Slider.Key, P.Harpy.*Slider.Value);
+	}
+	for (const FHarpyColour& Colour : HarpyColours)
+	{
+		const FString Key(Colour.Key);
+		const FLinearColor& Value = P.Harpy.*Colour.Value;
+		Keep(*(Key + TEXT("R")), Value.R);
+		Keep(*(Key + TEXT("G")), Value.G);
+		Keep(*(Key + TEXT("B")), Value.B);
 	}
 	Keep(TEXT("ethnicity"), static_cast<float>(P.Ethnicity));
 	Keep(TEXT("ethAfrican"), P.EthAfrican);

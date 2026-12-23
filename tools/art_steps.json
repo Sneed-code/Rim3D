@@ -104,7 +104,7 @@
       "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py", "tools/makehuman/mh_long_ears.py"],
       "needs": ["blender", "internet"],
       "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
@@ -115,10 +115,11 @@
       "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json", "tools/harpy/scraps.py", "tools/harpy/breech_skin.json",
                  "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
-              "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
+              "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg",
+              "assets/raw/harpy"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_garments.py"]}]
@@ -195,7 +196,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/concord_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
@@ -512,7 +513,7 @@
     {
       "name": "makehuman-garments",
       "what": "Bring the fitted clothes, artificial limbs and stump ends into the game",
-      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp"],
+      "inputs": ["assets/makehuman_garments.json", "assets/makehuman_limbs.json", "game/Source/Rim3DEditor/MakeHumanArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h"],
       "after": ["garments-fit", "stumps-fit"],
       "coveredBy": ["makehuman-bodies"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-Garments", "-nullrhi"]}]
@@ -615,10 +616,21 @@
       "makes": ["game/Content/Rim3D/Generated/Guns"],
       "run": [{"commandlet": "GunArt", "args": ["-nullrhi"]}]
     },
+    {"name": "harpy-nest", "what": "Turn the harpies' nest into a game file in Blender", "inputs": ["tools/codex_prep.py", "assets/harpy_nest_art.json"], "raw": ["assets/raw/harpy/nest"], "needs": ["blender"], "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "assets/raw/harpy/nest", "-List=assets/harpy_nest_art.json"]}]},
+    {"name": "harpy-nest-art", "what": "The harpies' nest", "inputs": ["assets/harpy_nest_art.json"], "after": ["lamp-art", "harpy-nest"], "raw": ["assets/raw/codex/Harpy_Nest"], "commandletSource": "GunArt", "run": [{"commandlet": "GunArt", "args": ["-List=assets/harpy_nest_art.json", "-nullrhi"]}]},
+    {
+      "name": "harpy-art",
+      "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
+      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
+      "after": ["makehuman-bodies", "makehuman-garments"],
+      "raw": ["assets/raw/harpy"],
+      "makes": ["game/Content/Rim3D/Generated/Harpy"],
+      "run": [{"commandlet": "HarpyArt", "args": ["-nullrhi"]}]
+    },
     {
       "name": "suit-art",
       "what": "Bring the Concord's suits into the game on the body's own skeleton",
-      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp"],
+      "inputs": ["game/Source/Rim3DEditor/SuitArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h"],
       "after": ["concord-pack", "makehuman-bodies"],
       "raw": ["assets/raw/suits"],
       "makes": ["game/Content/Rim3D/Generated/Suits"],
@@ -891,7 +903,7 @@
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "makehuman-garments", "harpy-art", "harpy-nest-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",
                  "game/Source/Rim3DEditor/MicroSurfaceShader.hlsl", "assets/micro_surfaces.json"],

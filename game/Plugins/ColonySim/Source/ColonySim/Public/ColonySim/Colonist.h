@@ -66,6 +66,7 @@ struct ColonistGenOptions {
     int traitPoints = -1;
     int age = 0;
     bool noTraits = false;
+    bool women = false;  // women only (a pawn kind of a `womenOnly` lineage: the harpies)
 };
 
 // Makes one adult colonist from `seed` alone: the same seed and defs give the same colonist, and

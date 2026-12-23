@@ -152,6 +152,7 @@ struct ThingView {
     // who that is (`mountedBy`).
     Entity mount = kNoEntity;
     Entity mountedBy = kNoEntity;
+    bool stranded = false;  // on a floating rock with no way down, and the player was told (sky-rocks.md)
     uint8_t rideSeat = 0;
     float twist = 0.0f;
     float rideWind = 1.0f;
@@ -490,6 +491,29 @@ struct ThingView {
     Entity heldBy = kNoEntity;
     int grabStep = 0;
     Entity grabPrey = kNoEntity;
+    // On its own wings (docs/design/flight.md), from the crouch before the leap to the touch-down; z is where its feet are.
+    struct Flying {
+        bool on = false;
+        uint8_t phase = 0;      // FlightPhase
+        int step = 0;           // steps in it
+        float lift = 0.0f;      // metres over the ground under it
+        float vx = 0.0f;        // metres a second
+        float vy = 0.0f;
+        float vz = 0.0f;
+        float yaw = 0.0f;       // radians, from x toward y
+        float bank = 0.0f;      // radians, right wing down
+        float pitch = 0.0f;     // radians: 0 upright, 1.4 lying on the air
+        float flap = 0.0f;      // 0 gliding to 1 all it has
+        float beat = 0.0f;      // where in a stroke, 0 to 1
+        float spread = 0.0f;    // 0 folded to 1 full
+        float stamina = 1.0f;
+        uint8_t attack = 0;     // FlightAttack
+        int strikeIn = 0;       // steps to a dive's blow
+        uint8_t blow = 0;       // FlightAttack: its last blow...
+        int sinceBlow = -1;     // ...and the steps since; -1 when that is long ago
+        Entity prey = kNoEntity;
+    };
+    Flying flying;
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
     // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
@@ -841,6 +865,8 @@ struct AircraftView {
     Entity rider = kNoEntity;
     uint32_t faction = 1;
     Entity target = kNoEntity;
+    bool workUse = true;   // colonists may take it to get to work...
+    bool forWork = false;  // ...if it is a machine for that at all (WorkFlights.h)
 };
 
 struct ShuttleView {
@@ -1404,8 +1430,20 @@ struct SiteView {
     std::vector<std::string> read;  // what those read so far say, in the order of the way in
 };
 
+// A nest of a people that lives on the map (docs/design/harpies.md "Nests").
+struct NestView {
+    uint32_t id = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;       // metres above sea
+    float radius = 3.0f;
+    int home = 0;         // how many are in it, out of sight
+    std::vector<Entity> captives;
+};
+
 struct Snapshot {
     BinderView binders;
+    std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
     // run (with a day longer than 48 minutes the calendar stands still on some steps).

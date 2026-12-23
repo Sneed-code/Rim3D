@@ -13,6 +13,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Outland.h"
@@ -22,6 +23,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <entt/entity/registry.hpp>
 
@@ -173,6 +175,12 @@ float rideLift(const entt::registry& reg, Entity pawn) {
     }
     if (const Held* held = reg.try_get<Held>(pawn)) {
         return held->z;  // in a beast's jaws (thrown-bodies.md)
+    }
+    if (const Flight* flight = reg.try_get<Flight>(pawn); flight != nullptr && flight->phase != FlightPhase::Ground) {
+        return flight->lift;  // on the wing (flight.md)
+    }
+    if (const CraftFare* fare = reg.try_get<CraftFare>(pawn); fare != nullptr && fare->seat != CraftFare::kNoSeat) {
+        return fare->lift;  // aboard a craft (WorkFlights.h)
     }
     const Rider* r = reg.try_get<Rider>(pawn);
     return r != nullptr ? r->lift : 0.0f;

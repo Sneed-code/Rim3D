@@ -25,6 +25,7 @@
 #include "ColonyHudStyle.h"
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
+#include "HarpyArt.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
@@ -1954,6 +1955,8 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Slider(TEXT("Height"), TEXT("height"), Look.bFemale ? 0.86f : 0.92f, Look.bFemale ? 1.04f : 1.12f);
+	Slider(TEXT("Leg length"), TEXT("legLength"), 0.93f, 1.10f);
+	Slider(TEXT("Arm length"), TEXT("armLength"), 0.94f, 1.08f);
 	Slider(TEXT("Thin to heavy"), TEXT("weight"), -0.8f, 0.9f);
 	Slider(TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, 0.8f);
 	if (Look.bFemale)
@@ -2006,6 +2009,34 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			const FString FaceKey = CreatorPeople::FaceShapeKey(FaceIndex);
 			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
+		}
+	}
+	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md): every slider here still applies.
+	if (Look.bFemale && ImGui::CollapsingHeader("Harpy"))
+	{
+		bool bHarpy = Full.Get(TEXT("harpy"), 0.0f) > 0.5f;
+		if (ImGui::Checkbox("Wings, talons and long ears", &bHarpy))
+		{
+			Look.Values.Add(TEXT("harpy"), bHarpy ? 1.0f : 0.0f);
+			bLive = bSend = true;
+		}
+		if (bHarpy)
+		{
+			for (const FHarpySlider& Part : HarpySliders)
+			{
+				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+			}
+			for (const FHarpyColour& Part : HarpyColours)
+			{
+				const FString Prefix(Part.Key);
+				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				{
+					NgSetColour(Look, Part.Key, Colour);
+					bLive = true;
+				}
+				bSend |= ImGui::IsItemDeactivatedAfterEdit();
+			}
 		}
 	}
 	const float Swatch = 26.0f * Scale;

@@ -137,6 +137,7 @@ void UTreeFallSubsystem::PlayEventForTest(const colony::Event& Event)
 void UTreeFallSubsystem::OnSimEvent(const colony::Event& Event)
 {
 	if (Event.type != colony::EventType::PlantRemoved || (Event.message != "felled" && Event.message != "broken") ||
+		Event.cell.level != 0 ||  // the floating rocks fell their own (USkyRocksSubsystem)
 		(Event.x == 0.0f && Event.y == 0.0f) || GTreeFallEnabled.GetValueOnGameThread() == 0)
 	{
 		return;

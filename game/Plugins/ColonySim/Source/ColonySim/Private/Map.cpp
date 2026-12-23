@@ -273,6 +273,10 @@ Map::Map(const MapSettings& settings)
 
 Map::~Map() = default;
 
+namespace {
+constexpr uint8_t kMapSkyTreeDm = 25;  // how tall a trunk on a floating top is for sight and cover
+}
+
 // The floating rocks, last of all, over the finished land; their tops become the sky level.
 void Map::raiseSkyRocks(const MapSettings& settings) {
     if (settings.skyRules == nullptr || !(settings.skyRocks > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= settings.skyRocks) {
@@ -303,7 +307,7 @@ void Map::raiseSkyRocks(const MapSettings& settings) {
             UpperChunk& chunk = upperChunkFor(c);
             if (ground == 5) {
                 chunk.passage[upperSlot(c)] = Passage::Blocked;  // a tree
-                chunk.obstacle[upperSlot(c)] = 25;
+                chunk.obstacle[upperSlot(c)] = kMapSkyTreeDm;
             }
         }
     }
@@ -491,6 +495,92 @@ float Map::skyHeight(CellPos c) const {
     }
     const float z = skyCorner_[static_cast<size_t>(index(c))];
     return std::isnan(z) ? heightAt(static_cast<float>(c.x), static_cast<float>(c.y), kSkyLevel) : z;
+}
+
+float Map::skyNatural(int corner) const {
+    const auto it = skyRock_.find(corner);
+    return it != skyRock_.end() ? it->second : skyCorner_.empty() ? std::nanf("") : skyCorner_[static_cast<size_t>(corner)];
+}
+
+float Map::skyBase(CellPos c) const {
+    const auto it = c.level == kSkyLevel && inBounds(c) ? skyFill_.cells.find(index(c)) : skyFill_.cells.end();
+    return it != skyFill_.cells.end() ? static_cast<float>(it->second) * 0.01f : std::nanf("");
+}
+
+float Map::skyCellTop(CellPos c) const {
+    float top = std::nanf("");
+    for (int cy = c.y; cy <= std::min(c.y + 1, height_ - 1); ++cy) {
+        for (int cx = c.x; cx <= std::min(c.x + 1, width_ - 1); ++cx) {
+            top = std::fmax(top, skyNatural(cy * width_ + cx));
+        }
+    }
+    return top;
+}
+
+void Map::fillSky(const std::vector<CellPos>& cells, float base) {
+    if (!hasSkyLevel() || !std::isfinite(base)) {
+        return;
+    }
+    const int cm = static_cast<int>(std::lround(base * 100.0f));
+    const float z = static_cast<float>(cm) * 0.01f;
+    for (const CellPos& c : cells) {
+        if (c.level != kSkyLevel || !inBounds(c) || skyTerrain_[static_cast<size_t>(index(c))] == Terrain::Air) {
+            continue;
+        }
+        skyFill_.cells[index(c)] = cm;
+        for (int cy = c.y; cy <= std::min(c.y + 1, height_ - 1); ++cy) {
+            for (int cx = c.x; cx <= std::min(c.x + 1, width_ - 1); ++cx) {
+                const int corner = cy * width_ + cx;
+                float& now = skyCorner_[static_cast<size_t>(corner)];
+                if (!(z > now + 0.004f)) {
+                    continue;  // the rock, or a higher filling beside it, stands above; or off the rock (NaN)
+                }
+                skyRock_.emplace(corner, now);
+                skyFill_.corners[corner] = cm;
+                now = z;
+            }
+        }
+    }
+    ++skyFillChanges_;
+}
+
+bool Map::restoreSkyFill(const SkyFill& fill) {
+    const int count = hasSkyLevel() ? width_ * height_ : 0;
+    const auto known = [count](const std::map<int, int>& at) { return at.empty() || (at.begin()->first >= 0 && at.rbegin()->first < count); };
+    if (!known(fill.corners) || !known(fill.cells)) {
+        return false;
+    }
+    for (const auto& [corner, cm] : fill.corners) {
+        if (std::isnan(skyCorner_[static_cast<size_t>(corner)])) {
+            return false;
+        }
+    }
+    for (const auto& [corner, own] : skyRock_) {
+        skyCorner_[static_cast<size_t>(corner)] = own;
+    }
+    skyRock_.clear();
+    for (const auto& [corner, cm] : fill.corners) {
+        float& now = skyCorner_[static_cast<size_t>(corner)];
+        skyRock_.emplace(corner, now);
+        now = static_cast<float>(cm) * 0.01f;
+    }
+    skyFill_ = fill;
+    ++skyFillChanges_;
+    return true;
+}
+
+void Map::setSkyTree(CellPos c, bool standing) {
+    if (c.level != kSkyLevel || !surface(c)) {
+        return;
+    }
+    UpperChunk& chunk = upperChunkFor(c);
+    if (chunk.building[upperSlot(c)] != kNoEntity) {
+        return;  // loading: what was built there since is up already
+    }
+    chunk.passage[upperSlot(c)] = standing ? Passage::Blocked : Passage::Open;
+    chunk.obstacle[upperSlot(c)] = standing ? kMapSkyTreeDm : uint8_t{0};
+    noteWalkable(c);
+    ++buildingChanges_;
 }
 
 void Map::setSkyCell(CellPos c, Terrain terrain, float metres) {

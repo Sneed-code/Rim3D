@@ -19,6 +19,7 @@
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionObjectPositionWS.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureSampleParameter2D.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -49,6 +50,8 @@ namespace
 	// 2. branches bob: the further out from the trunk and the higher, the more (Branch), each part at its own phase;
 	// 3. leaves flutter: a small fast shiver on leaf materials (Leaf).
 	// Hang 1 turns it upside down for vines, held at their top (O) and swinging below it.
+	// Strand 1 is a root or vine drawn as one long tube (the floating rocks'): S.x is how far that point of it swings in a
+	// fresh breeze, in cm, S.y its own pace.
 	// P is the pixel's world position, O the plant's foot, T the time, Up the plant's local up in world space (its
 	// length is the instance's scale), H its height in cm unscaled. Returns the offset in world cm.
 	const TCHAR* const FolWindCode = TEXT(
@@ -56,6 +59,13 @@ namespace
 		"if (s <= 0.0001) return float3(0, 0, 0);\n"
 		"float2 dir = A.xy;\n"
 		"float2 side = float2(-dir.y, dir.x);\n"
+		"if (Strand > 0.5) {\n"
+		"  float sg = saturate(0.5 + 0.5 * sin(dot(P.xy, dir) * B.x - A.w));\n"
+		"  float sp = min(s * (1.0 + B.y * sg * sg * sg), 3.0) * S.x;\n"
+		"  float sf = 0.7 + 0.6 * S.y;\n"
+		"  float sw = 0.7 * sin(T * sf + S.y * 6.28 - P.z * 0.002) + 0.3 * sin(T * sf * 2.3 + S.y * 11.0 - P.z * 0.004);\n"
+		"  return float3(dir * (sp * (0.5 + 0.5 * sw)) + side * (sp * 0.35 * sin(T * sf * 0.8 + S.y * 9.0)), 0.0);\n"
+		"}\n"
 		"float Hc = max(H * max(length(Up), 0.01), 10.0);\n"
 		"float h = max((P.z - O.z) * (1.0 - 2.0 * Hang), 0.0);\n"
 		"float hn = saturate(h / Hc);\n"
@@ -270,6 +280,10 @@ namespace
 		FolInput(Wind, TEXT("Leaf"), FolScalar(Material, TEXT("Leaf"), 1.0f, Y + 540));
 		FolInput(Wind, TEXT("Amount"), FolScalar(Material, TEXT("Wind Amount"), 1.0f, Y + 600));
 		FolInput(Wind, TEXT("Hang"), FolScalar(Material, TEXT("Hang"), 0.0f, Y + 660));
+		FolInput(Wind, TEXT("Strand"), FolScalar(Material, TEXT("Strand"), 0.0f, Y + 720));
+		auto* Swing = Cast<UMaterialExpressionTextureCoordinate>(UMaterialEditingLibrary::CreateMaterialExpression(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -800, Y + 780));
+		Swing->CoordinateIndex = 1;
+		FolInput(Wind, TEXT("S"), Swing);
 		return Wind;
 	}
 

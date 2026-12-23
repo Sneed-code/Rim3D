@@ -479,7 +479,7 @@ void FighterSystem::rideShoot(Entity pawn, Fighter& f) {
         }
         ++sightChecks_;
         const Viewpoint eye{pos.x, pos.y, 0, Stance::Standing};
-        const Viewpoint them{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance};
+        const Viewpoint them{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
         r.trigger = map_.cover().lineOfSight(eye, them) && !friendInLine(pawn, pos.x, pos.y, 0, Stance::Standing, *target);
         f.canFire = r.trigger;
         return;
@@ -503,7 +503,7 @@ void FighterSystem::rideShoot(Entity pawn, Fighter& f) {
     }
     ++sightChecks_;
     const Viewpoint eye{pos.x, pos.y, pos.level, Stance::Standing};
-    const Viewpoint them{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance};
+    const Viewpoint them{target->x, target->y, target->level, target->able ? Stance::Standing : target->stance, target->lift};
     if (!map_.cover().lineOfSight(eye, them) || !shotClearsGround(pawn, pos.x, pos.y, pos.level, Stance::Standing, *target) ||
         friendInLine(pawn, pos.x, pos.y, pos.level, Stance::Standing, *target)) {
         return;

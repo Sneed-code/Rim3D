@@ -820,6 +820,10 @@ void UTerrainSubsystem::SetPlantClearings(const TArray<FVector4f>& InClearings)
 
 void UTerrainSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (Event.cell.level == colony::Map::kSkyLevel)
+	{
+		return;  // on a floating rock: not this ground (USkyRocksSubsystem)
+	}
 	switch (Event.type)
 	{
 		case colony::EventType::CellMined: MarkCellDirty(Event.cell); break;

@@ -11,6 +11,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/InsectLair.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Movement.h"
@@ -326,6 +327,9 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
     for (const auto [entity, pos, mover] : reg.view<const Position, const Mover>().each()) {
         if (reg.all_of<Mount>(entity)) {
             continue;  // under a rider, who is the one that moves (riding.md)
+        }
+        if (aloftNow(reg, entity)) {
+            continue;  // on the wing: FlightSystem moves it, over everyone's heads (flight.md)
         }
         Agent agent;
         agent.entity = entity;

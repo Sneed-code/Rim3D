@@ -462,6 +462,9 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterNoticed: return "ClusterNoticed";
         case EventType::ClusterWoke: return "ClusterWoke";
         case EventType::ClusterBeaten: return "ClusterBeaten";
+        case EventType::PawnFlew: return "PawnFlew";
+        case EventType::NestNews: return "NestNews";
+        case EventType::ColonistStranded: return "ColonistStranded";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";

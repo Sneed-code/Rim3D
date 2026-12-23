@@ -79,6 +79,7 @@ class JobSystem;
 class Lights;
 class Windows;
 class MeleeSystem;
+class FallRule;
 class ParkourSystem;
 class ToppleSystem;
 class CoverTaker;
@@ -124,6 +125,9 @@ class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlightSystem;
+class WorkFlights;
+class NestSystem;
 class QuestSystem;
 class ShipSystem;
 class StarshipSystem;
@@ -599,6 +603,9 @@ public:
     // Vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
     ParkourSystem& parkour() { return *parkour_; }
     const ParkourSystem& parkour() const { return *parkour_; }
+    // How badly a fall hurts (docs/design/falls.md).
+    FallRule& falls() { return *falls_; }
+    const FallRule& falls() const { return *falls_; }
     ToppleSystem& topple() { return *topple_; }  // knock-overs (docs/design/solids.md)
     const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
@@ -690,6 +697,12 @@ public:
     // Riding animals and ground vehicles (docs/design/riding.md).
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
+    NestSystem& nests() { return *nests_; }
+    const NestSystem& nests() const { return *nests_; }
+    FlightSystem& flight() { return *flight_; }
+    const FlightSystem& flight() const { return *flight_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -922,6 +935,7 @@ private:
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     void stepTowns();
@@ -1020,6 +1034,9 @@ private:
     // The mounts and vehicles a raid brings (its faction's `raidMounts`).
     void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
     void setUpRiding();
+    void setUpFlight();  // SimWings.cpp
+    void showFlight(Entity entity, ThingView& view) const;
+    void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
@@ -1168,6 +1185,9 @@ private:
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
+    std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
@@ -1203,6 +1223,7 @@ private:
     std::vector<Checkpoint> checkpoints_;
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
+    std::unique_ptr<FallRule> falls_;
     std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)

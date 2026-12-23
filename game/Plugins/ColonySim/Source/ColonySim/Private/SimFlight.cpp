@@ -181,6 +181,12 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
     }
     if (const auto* air = std::get_if<AircraftCommand>(&command)) {
         bool ok = true;
+        const Aircraft* flown = aircraft_->find(air->id);
+        if (flown != nullptr && flown->order == AircraftOrder::Ferry && air->action != AircraftAction::Spawn && air->action != AircraftAction::Remove &&
+            air->action != AircraftAction::Dismount && air->action != AircraftAction::WorkUse) {
+            commandFailed(id, "it is taking people to work");  // there are people in it (WorkFlights.h)
+            return;
+        }
         switch (air->action) {
             case AircraftAction::Spawn: {
                 uint32_t made = 0;
@@ -219,6 +225,12 @@ void Sim::applyFlightCommand(const Command& command, uint64_t id) {
                 break;
             case AircraftAction::Guard:  // a robot's post, facing `yaw` (robots.md)
                 ok = aircraft_->guard(air->id, air->x, air->y, air->yaw, error);
+                break;
+            case AircraftAction::WorkUse:  // colonists may take it to get to work: `yaw` 1 yes, 0 no
+                ok = aircraft_->setWorkUse(air->id, air->yaw != 0.0f);
+                if (!ok) {
+                    error = "no such aircraft";
+                }
                 break;
             case AircraftAction::Travel:
                 ok = startShuttleTrip(air->id, air->map, air->tile, error);
