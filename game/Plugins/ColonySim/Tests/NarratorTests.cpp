@@ -7,6 +7,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <doctest.h>
 
@@ -275,6 +276,31 @@ TEST_CASE("Narrator: diseases come as often as the biome says, and only the kind
     CHECK(sleeping);
 }
 
+TEST_CASE("Narrator: the first raid is one or two drifters with a club or a knife, early, once") {
+    int alone = 0;
+    for (const uint64_t seed : {uint64_t{1}, uint64_t{2}, uint64_t{3}, uint64_t{4}}) {
+        CAPTURE(seed);
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 96;
+        settings.flatMap = true;
+        Sim sim(settings, narratorTestDefs());
+        NARRATOR_REQUIRE(sim.things().spawn("Human", CellPos{48, 48, 0}) != kNoEntity);
+        std::string error;
+        CHECK(sim.narrator().fire("FirstRaid", 0.0f, error));
+        NARRATOR_REQUIRE(sim.raids().state().squads.size() == 1);
+        const Squad& squad = sim.raids().state().squads.front();
+        CHECK(squad.faction == "Drifters");
+        CHECK(squad.started >= 1);
+        CHECK(squad.started <= 2);
+        alone += squad.started == 1 ? 1 : 0;
+    }
+    CHECK(alone >= 1);
+    // By chance it never comes: only the narrator's own look at the days sends it.
+    auto sim = narratorTestSim();
+    CHECK(sim->narrator().weight("FirstRaid") == doctest::Approx(0.0f));
+}
+
 TEST_CASE("Narrator: threat points follow the difficulty and the narrator; wealth counts the colonists") {
     auto sim = narratorTestSim();
     NARRATOR_REQUIRE(sim->setupErrors().empty());
@@ -288,13 +314,11 @@ TEST_CASE("Narrator: threat points follow the difficulty and the narrator; wealt
     sim->submit(SetNarratorCommand{"Orrin", "LosingIsFun"});
     sim->step();
     CHECK(narratorTestEvent(*sim, EventType::CommandFailed) == nullptr);
-    // Losing is fun's adaptation impact 0.4 blends the start factor 0.8 toward 1: 0.92.
-    const float adapted = 0.92f / 0.8f;
-    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * adapted).epsilon(0.01));
+    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f).epsilon(0.01));
     sim->submit(SetNarratorCommand{"Maren", ""});  // keeps the difficulty
     sim->step();
     CHECK(sim->narrator().state().difficulty == "LosingIsFun");
-    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * adapted * 0.85f).epsilon(0.01));
+    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * 0.85f).epsilon(0.01));
     sim->submit(SetNarratorCommand{"Orrin", "Peaceful"});
     sim->step();
     CHECK(sim->narrator().threatPoints() == doctest::Approx(35.0f));  // 0.1 of it is under the minimum

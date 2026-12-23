@@ -4039,6 +4039,9 @@ void saveQuests(Ar& ar, QuestSystemState& q) {
         ar.value("launched", quest.launched);
         ar.value("count", quest.count);
         ar.value("points", quest.points);
+        if (ar.sectionVersion() >= 4) {  // 4: how much effort a quest asks
+            ar.value("effort", quest.effort);
+        }
         ar.text("faction", quest.faction);
         ar.value("squad", quest.squad);
         ar.list("people", quest.people, [&](Entity& p) { ar.value(nullptr, p); });
@@ -5305,7 +5308,7 @@ void saveSections(Ar& ar, SaveData& d) {
     if (Ar::kReading || !d.towns.empty()) {
         ar.section("towns", 1, [&] { ar.text("brain", d.towns); });
     }
-    ar.section("quests", 3, [&] { saveQuests(ar, d.quests); });
+    ar.section("quests", 4, [&] { saveQuests(ar, d.quests); });
     ar.section("inspirations", 1, [&] {
         saveParts(ar, "inspired", e, &SaveEntity::inspired, [&](Inspired& i) {
             ar.text("def", i.def);
@@ -8514,6 +8517,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
         loaded.sim->shareStarshipDeck(sim);
+        loaded.sim->shareThreat(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});

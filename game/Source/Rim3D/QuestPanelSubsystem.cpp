@@ -4,6 +4,9 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 
 #include <imgui.h>
 
@@ -11,6 +14,8 @@
 
 #include "ColonyHudSubsystem.h"
 #include "CrashIntroSubsystem.h"
+#include "HudLayout.h"
+#include "KeyBindings.h"
 #include "OverseerMapSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -131,6 +136,18 @@ namespace
 	}
 
 	const ImVec4 QpGrey(0.7f, 0.7f, 0.7f, 1.0f);
+
+	// Whether the list on the right side shows, kept over games in GameUserSettings.ini.
+	constexpr const TCHAR* QpPrefsSection = TEXT("Rim3D.Quests");
+
+	/** "Hard: bring a few people.   Pays you 20 XP." Nothing for a quest that asks nothing. */
+	void QpEffortLine(const colony::QuestView& Quest)
+	{
+		if (Quest.effort > 0)
+		{
+			QpTextColored(ColonyHud::Ember(), FString::Printf(TEXT("%s: %s.   %d XP for you."), *QpCapital(Quest.effortName), UTF8_TO_TCHAR(Quest.effortWho.c_str()), Quest.xp));
+		}
+	}
 }
 
 // ---- Setup -------------------------------------------------------------------------------------
@@ -148,6 +165,10 @@ TStatId UQuestPanelSubsystem::GetStatId() const
 void UQuestPanelSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
+	if (GConfig)
+	{
+		GConfig->GetBool(QpPrefsSection, TEXT("ListShown"), bListShown, GGameUserSettingsIni);
+	}
 	if (USimSubsystem* Bridge = Collection.InitializeDependency<USimSubsystem>())
 	{
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &UQuestPanelSubsystem::OnSimEvent);
@@ -464,13 +485,17 @@ void UQuestPanelSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && Rim3DKeys::WasPressed(PC, ERim3DAction::QuestList))
+	{
+		const ImGui::FScopedContext KeyContext;
+		if (!KeyContext || !ImGui::GetIO().WantTextInput)
+		{
+			SetListShown(!bListShown);
+		}
+	}
 	if (!IsOverseerActive())
 	{
 		DrawWalking(*Bridge, DeltaTime);
-		return;
-	}
-	if (!bOpen)
-	{
 		return;
 	}
 	IConsoleVariable* ShowUi = IConsoleManager::Get().FindConsoleVariable(TEXT("Overseer.UI"));
@@ -478,7 +503,129 @@ void UQuestPanelSubsystem::Tick(float DeltaTime)
 	{
 		return;
 	}
-	DrawWindow(*Bridge);
+	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+	if (!Hud || !Hud->IsGameMenuOpen())
+	{
+		DrawList(*Bridge, false);
+	}
+	if (bOpen)
+	{
+		DrawWindow(*Bridge);
+	}
+}
+
+// ---- The list on the right side (sneed 2026-12-23) ---------------------------------------------
+
+void UQuestPanelSubsystem::SetListShown(bool bShown)
+{
+	bListShown = bShown;
+	if (GConfig && !FString(FCommandLine::Get()).Contains(TEXT("-SmokeTest=")))
+	{
+		GConfig->SetBool(QpPrefsSection, TEXT("ListShown"), bListShown, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void UQuestPanelSubsystem::DrawListQuest(const USimSubsystem& Bridge, const colony::QuestView& Quest, float Scale)
+{
+	QpTextWrapped(ColonyHud::Accent(), Quest.xp > 0 ? FString::Printf(TEXT("%s  (%d XP)"), *QpCapital(Quest.label), Quest.xp) : QpCapital(Quest.label));
+	++Stats.ListQuests;
+	if (!Quest.options.empty())
+	{
+		QpTextWrapped(ColonyHud::Ember(), TEXT("Waits for your answer: open Quests in the overseer view."));
+		return;
+	}
+	for (const colony::QuestView::Step& Step : Quest.steps)
+	{
+		// Done ones stay, ticked off, so you see how far you are.
+		const FString Count = Step.need > 1 && !Step.done ? FString::Printf(TEXT("  %d/%d"), Step.have, Step.need) : FString();
+		QpTextWrapped(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
+			FString::Printf(TEXT("%s %s%s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str()), *Count));
+		++Stats.ListSteps;
+	}
+	if (const FString Where = Quest.siteName.empty() ? FString() : WhereIs(Bridge, Quest); !Where.IsEmpty())
+	{
+		QpTextColored(QpGrey, Where);
+	}
+	if (Quest.deadline > 0)
+	{
+		QpTextColored(QpGrey, FString::Printf(TEXT("%s left"), *QpSpan(FMath::Max<int64>(0, Quest.deadline - Bridge.GetGameSeconds()))));
+	}
+	ImGui::Dummy(ImVec2(1.0f, 3.0f * Scale));
+}
+
+void UQuestPanelSubsystem::DrawList(USimSubsystem& Bridge, bool bWalking)
+{
+	const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
+	const int32 Active = CountActive();
+	Stats.ListQuests = 0;
+	Stats.ListSteps = 0;
+	if (Active == 0 || (!bListShown && bWalking))
+	{
+		return;
+	}
+	const ImGui::FScopedContext ScopedContext;
+	if (!ScopedContext)
+	{
+		return;
+	}
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	if (Viewport->Size.x <= 0.0f || Viewport->Size.y <= 0.0f)
+	{
+		return;
+	}
+	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
+	ColonyHud::ApplyFrameStyle(Scale);
+	HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Quests, Scale);
+	ImGui::SetNextWindowBgAlpha(bWalking ? 0.45f : 0.8f);
+	if (bListShown)
+	{
+		const float Width = 330.0f * Scale;
+		ImGui::SetNextWindowSizeConstraints(ImVec2(Width, 0.0f), ImVec2(Width, Viewport->Size.y * 0.42f));
+	}
+	if (ImGui::Begin("##QuestList", nullptr, bWalking ? QpFlags() | ImGuiWindowFlags_NoInputs : QpFlags() | ImGuiWindowFlags_NoBringToFrontOnFocus))
+	{
+		HudLayout::ReportRight(HudLayout::ERightSlot::Quests);
+		const FString Key = Rim3DKeys::GetKeyLabel(ERim3DAction::QuestList);
+		if (bWalking)
+		{
+			QpTextColored(QpGrey, FString::Printf(TEXT("Quests   %s hides them"), *Key));
+		}
+		else
+		{
+			// The heading is the button: one click folds the list away, another brings it back.
+			if (ImGui::SmallButton(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s Quests (%d)###QuestListToggle"), bListShown ? TEXT("-") : TEXT("+"), Active))))
+			{
+				SetListShown(!bListShown);
+			}
+			ColonyHud::Tip(FString::Printf(TEXT("Show or hide this list. Key: %s"), *Key));
+			if (bListShown)
+			{
+				ImGui::SameLine();
+				if (ImGui::SmallButton("Open all"))
+				{
+					SetOpen(true);
+				}
+			}
+		}
+		if (bListShown)
+		{
+			++Stats.TrackerFrames;
+			// Your story first, then what else is under way.
+			const uint32 ChapterId = GetChapter() ? GetChapter()->id : 0;
+			for (const bool bChapter : {true, false})
+			{
+				for (const colony::QuestView& Quest : Quests)
+				{
+					if (Quest.state == QuestActive && (Quest.id == ChapterId) == bChapter)
+					{
+						DrawListQuest(Bridge, Quest, Scale);
+					}
+				}
+			}
+		}
+	}
+	ImGui::End();
 }
 
 void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
@@ -518,7 +665,7 @@ void UQuestPanelSubsystem::DrawWindow(USimSubsystem& Bridge)
 			return;
 		}
 		ImGui::SameLine();
-		if (ImGui::SmallButton(bTuning ? "Back to the quests" : "Tune side quests"))
+		if (ImGui::SmallButton(bTuning ? "Back to the quests" : "Difficulty and tuning"))
 		{
 			bTuning = !bTuning;
 		}
@@ -603,9 +750,15 @@ void UQuestPanelSubsystem::DrawQuest(USimSubsystem& Bridge, const colony::QuestV
 	}
 	if (Quest.state == QuestOffered || Quest.state == QuestActive)
 	{
+		QpEffortLine(Quest);
 		if (Def && !Quest.errand)
 		{
 			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Def->text("text").c_str()));
+			for (const colony::QuestView::Step& Step : Quest.steps)
+			{
+				QpTextWrapped(Step.done ? ColonyHud::Good() : ColonyHud::TextMain(),
+					FString::Printf(TEXT("%s  %s"), Step.done ? TEXT("[x]") : TEXT("[  ]"), UTF8_TO_TCHAR(Step.label.c_str())));
+			}
 		}
 		// What comes of it.
 		const colony::Def* Faction = Def ? Sim.defs().find("Factions", Def->text("faction", "Pirate")) : nullptr;
@@ -694,10 +847,9 @@ void UQuestPanelSubsystem::DrawErrand(const colony::QuestView& Quest, int64 Now,
 		return;
 	}
 	QpTextWrapped(ColonyHud::TextMain(), UTF8_TO_TCHAR(Quest.text.c_str()));
-	const TCHAR* Danger = Quest.points < 180.0f ? TEXT("a little") : Quest.points < 400.0f ? TEXT("a fair bit") : Quest.points < 650.0f ? TEXT("a lot") : TEXT("bring everyone");
 	QpTextColored(QpGrey, Quest.goodwill > 0
-		? FString::Printf(TEXT("For %s (goodwill +%d).   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill, Danger)
-		: FString::Printf(TEXT("For %s.   Danger: %s."), UTF8_TO_TCHAR(Quest.giver.c_str()), Danger));
+		? FString::Printf(TEXT("For %s (goodwill +%d)."), UTF8_TO_TCHAR(Quest.giver.c_str()), Quest.goodwill)
+		: FString::Printf(TEXT("For %s."), UTF8_TO_TCHAR(Quest.giver.c_str())));
 	if (Quest.state != QuestActive)
 	{
 		return;
@@ -806,31 +958,6 @@ void UQuestPanelSubsystem::DrawPlaces(USimSubsystem& Bridge, float Scale)
 	}
 }
 
-void UQuestPanelSubsystem::DrawErrandLines(const USimSubsystem& Bridge)
-{
-	for (const colony::QuestView& Quest : Bridge.GetCurrentSnapshot().quests)
-	{
-		if (!Quest.errand || Quest.state != QuestActive)
-		{
-			continue;
-		}
-		QpTextColored(ColonyHud::Accent(), QpCapital(Quest.label));
-		if (!Quest.options.empty())
-		{
-			QpTextColored(ColonyHud::Ember(), TEXT("Waits for your answer: overseer view, Quests."));
-			continue;
-		}
-		for (const colony::QuestView::Step& Step : Quest.steps)
-		{
-			if (!Step.done)
-			{
-				QpText(UTF8_TO_TCHAR(Step.label.c_str()));
-				break;
-			}
-		}
-	}
-}
-
 void UQuestPanelSubsystem::MarkPlaces()
 {
 #if QUEST_PANEL_TRAVEL_MARKS
@@ -891,6 +1018,7 @@ void UQuestPanelSubsystem::DrawStory(USimSubsystem& Bridge, float Scale)
 		ImGui::SeparatorText("Your story");
 		const colony::Def* Def = Bridge.GetSim()->defs().find("Quests", Chapter->kind);
 		QpTextColored(ColonyHud::Accent(), FString::Printf(TEXT("Chapter %d: %s"), Chapter->chapter, *QpCapital(Chapter->label)));
+		QpEffortLine(*Chapter);
 		if (Def)
 		{
 			QpTextWrapped(QpGrey, UTF8_TO_TCHAR(Def->text("text").c_str()));
@@ -1016,8 +1144,8 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const colony::Def* Page = PageLeft > 0.0f ? Bridge.GetSim()->defs().find("StoryLogs", PageName) : nullptr;
 	PageLeft = FMath::Max(0.0f, PageLeft - DeltaTime);
 	const std::vector<colony::QuestView>& Quests = Bridge.GetCurrentSnapshot().quests;
-	const bool bErrand = std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return Quest.errand && Quest.state == QuestActive; });
-	if (!Chapter && !Page && !bErrand)
+	const bool bAny = std::any_of(Quests.begin(), Quests.end(), [](const colony::QuestView& Quest) { return Quest.state == QuestActive; });
+	if (!Page && !bAny)
 	{
 		return;
 	}
@@ -1034,11 +1162,18 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 	const float Scale = FMath::Clamp(Viewport->Size.y / 1080.0f, 1.0f, 2.0f);
 	ColonyHud::ApplyFrameStyle(Scale);
 	const ImGuiWindowFlags Flags = QpFlags() | ImGuiWindowFlags_NoInputs;
-	if (Chapter || bErrand)
+	if (bAny)
 	{
 		if (Chapter)
 		{
 			DrawMarker(Bridge, *Chapter, Scale);
+		}
+		for (const colony::QuestView& Quest : Quests)
+		{
+			if (Quest.story && Quest.chapter == 0 && Quest.state == QuestActive && !Quest.siteName.empty())
+			{
+				DrawMarker(Bridge, Quest, Scale);  // a place somebody came upon, like the insects' hole
+			}
 		}
 		for (const colony::KnownPlaceView& Place : Bridge.GetCurrentSnapshot().knownPlaces)
 		{
@@ -1047,31 +1182,10 @@ void UQuestPanelSubsystem::DrawWalking(USimSubsystem& Bridge, float DeltaTime)
 				DrawPlaceMarker(Bridge, Place.name, Place.x, Place.y, Place.radius, Scale);
 			}
 		}
-		// What to do next, under the health and stamina bars.
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + 12.0f * Scale, Viewport->Pos.y + 110.0f * Scale), ImGuiCond_Always);
-		ImGui::SetNextWindowBgAlpha(0.45f);
-		if (ImGui::Begin("##StoryTracker", nullptr, Flags))
-		{
-			if (Chapter)
-			{
-				QpTextColored(ColonyHud::Accent(), QpCapital(Chapter->label));
-				for (const colony::QuestView::Step& Step : Chapter->steps)
-				{
-					if (!Step.done)
-					{
-						QpText(Step.need > 1 ? FString::Printf(TEXT("%s  %d/%d"), UTF8_TO_TCHAR(Step.label.c_str()), Step.have, Step.need) : FString(UTF8_TO_TCHAR(Step.label.c_str())));
-					}
-				}
-				const FString Where = WhereIs(Bridge, *Chapter);
-				if (!Where.IsEmpty())
-				{
-					QpTextColored(QpGrey, Where);
-				}
-			}
-			DrawErrandLines(Bridge);
-			++Stats.TrackerFrames;
-		}
-		ImGui::End();
+	}
+	if (!Page)  // the page she holds up takes the right side while it is there
+	{
+		DrawList(Bridge, true);
 	}
 	if (Page)
 	{

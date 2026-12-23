@@ -73,6 +73,7 @@ namespace
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
 			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
 			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
+			{ERim3DAction::QuestList, TEXT("QuestList"), TEXT("Quest list on the right side (show / hide)"), TEXT("View"), EKeys::Semicolon},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
 			{ERim3DAction::FreeHandLook, TEXT("FreeHandLook"), TEXT("Look around (hold)"), TEXT("Free hand"), EKeys::RightMouseButton},

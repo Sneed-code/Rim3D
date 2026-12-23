@@ -84,6 +84,29 @@ void sitesReplace(std::string& text, const std::string& what, const std::string&
     }
 }
 
+// A machine that has been through a crash: hit all over until each part of it is down to about `share` of its strength.
+void sitesWear(HealthSystem& health, Entity pawn, float share, Rng& rng) {
+    const DefId bullet = health.damageTypeId("Bullet");
+    const int zones = static_cast<int>(health.zoneNames(pawn).size());
+    if (!bullet.valid() || zones == 0) {
+        return;
+    }
+    std::vector<int> partOf(static_cast<size_t>(zones), -1);  // a part on the outside of each zone
+    for (int part = 0; part < 200 && health.hasPart(pawn, part); ++part) {
+        const int zone = health.partZone(pawn, part);
+        if (zone >= 0 && zone < zones && partOf[static_cast<size_t>(zone)] < 0) {
+            partOf[static_cast<size_t>(zone)] = part;
+        }
+    }
+    for (int zone = 0; zone < zones; ++zone) {
+        const int part = partOf[static_cast<size_t>(zone)];
+        const float target = std::clamp(share + 0.2f * (rng.unit() - 0.5f), 0.25f, 1.0f);
+        for (int hit = 0; part >= 0 && hit < 40 && health.zoneHealth(pawn, zone) > target && !health.incapacitated(pawn); ++hit) {
+            health.applyHit(pawn, bullet, std::max(1.0f, health.partZoneHp(pawn, part) * 0.06f), part);
+        }
+    }
+}
+
 }  // namespace
 
 struct SiteSystem::Rules {
@@ -910,13 +933,25 @@ void SiteSystem::man(Site& site) {
     };
     std::vector<Choice> choices;
     const bool insects = site.guards == "Chitinid";
-    if (insects || site.guards == "Remnant") {
-        const char* list = insects ? "insects" : "machines";
-        for (size_t i = 0; i < r.def->count(list); ++i) {
-            const Def* d = defs.find("Things", r.def->textAt(list, i));
+    // A side with machines of its own (Factions `siteGuards`), and how worn they are.
+    const Def* side = defs.find("Factions", site.guards);
+    const bool ownMachines = side != nullptr && side->count("siteGuards.machines") > 0;
+    int most = std::min(r.maxGuards, static_cast<int>(site.posts.size()));
+    if (insects || site.guards == "Remnant" || ownMachines) {
+        const Def& from = ownMachines ? *side : *r.def;
+        const char* list = ownMachines ? "siteGuards.machines" : insects ? "insects" : "machines";
+        // A half-broken one is worth half.
+        const float worth = ownMachines && side->count("siteGuards.health") > 1
+                                ? static_cast<float>(side->numberAt("siteGuards.health", 0) + side->numberAt("siteGuards.health", 1)) * 0.5f
+                                : 1.0f;
+        for (size_t i = 0; i < from.count(list); ++i) {
+            const Def* d = defs.find("Things", from.textAt(list, i));
             if (d != nullptr) {
-                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("race.combatPower", 60.0)))});
+                choices.push_back(Choice{d->defName(), std::max(20.0f, static_cast<float>(d->number("race.combatPower", 60.0)) * worth)});
             }
+        }
+        if (ownMachines) {
+            most = std::min(most, std::max(1, static_cast<int>(side->number("siteGuards.most", most))));
         }
     } else {
         // The place's own garrison if its kind names one, else whoever that side sends to such places.
@@ -935,19 +970,27 @@ void SiteSystem::man(Site& site) {
         return;
     }
     if (site.points <= 0.0f) {
-        site.points = std::clamp(sim_.raids_->threatPoints() * r.pointsFactor, r.minPoints, r.maxPoints);
+        // One a quest asked for is a quest; the others are finds along the way.
+        site.points = site.key.empty() ? std::clamp(sim_.raids_->threatPoints() * r.pointsFactor, r.minPoints, r.maxPoints)
+                                       : std::min(sim_.raids_->questPoints(), r.maxPoints);
     }
     float left = site.points;
     Rng rng(site.seed ^ 0x6D616EULL);
-    const int most = std::min(r.maxGuards, static_cast<int>(site.posts.size()));
     while (static_cast<int>(site.guardList.size()) < most) {
         std::vector<const Choice*> can;
         const Choice* cheapest = &choices.front();
+        const Choice* dearest = nullptr;
         for (const Choice& c : choices) {
             cheapest = c.cost < cheapest->cost ? &c : cheapest;
             if (c.cost <= left) {
                 can.push_back(&c);
+                dearest = dearest == nullptr || c.cost > dearest->cost ? &c : dearest;
             }
+        }
+        // There is only room for so many: where the points would be left over, better ones come instead of more.
+        const float each = left / static_cast<float>(most - static_cast<int>(site.guardList.size()));
+        if (dearest != nullptr) {
+            std::erase_if(can, [&](const Choice* c) { return c->cost < each && c->cost < dearest->cost; });
         }
         if (can.empty() && !site.guardList.empty()) {
             break;
@@ -1017,6 +1060,11 @@ Entity SiteSystem::makeGuard(const Site& site, const SiteGuard& guard, uint64_t 
     } else {
         reg.emplace_or_replace<Faction>(pawn, Faction{sim_.raids_->factionId(site.guards)});
         carry(machineWeapon(defs.get(reg.get<Thing>(pawn).def), pawn), std::string());
+        if (const Def* side = defs.find("Factions", site.guards); side != nullptr && side->count("siteGuards.health") > 1) {
+            const float low = static_cast<float>(side->numberAt("siteGuards.health", 0));
+            const float high = static_cast<float>(side->numberAt("siteGuards.health", 1));
+            sitesWear(*sim_.health_, pawn, low + (high - low) * rng.unit(), rng);
+        }
     }
     // At its post and at ease until it sees or hears something (stealth.md), like a settlement's guard.
     Fighter& f = sim_.fighters_->enlist(pawn, "defending");

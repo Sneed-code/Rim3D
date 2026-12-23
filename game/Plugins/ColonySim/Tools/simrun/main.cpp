@@ -57,6 +57,7 @@
 #include "HouseScenario.h"
 #include "PowerScenario.h"
 #include "WorldMap.h"
+#include "DifficultyTable.h"
 #include "RaidSoak.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Breeding.h"
@@ -182,6 +183,8 @@ struct Options {
     bool battleOrders = false;  // --orders: print what the commanders say
     int battleSteps = 3600;  // --steps N: at most this long each
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
+    int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
     std::string narrator;    // --narrator NAME: a SetNarratorCommand at the first step (T1)
@@ -319,6 +322,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.battleSteps = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
             out.raidSoak = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
+            out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
+            out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
             out.raidStrategy = argv[++i];
         } else if (std::strcmp(arg, "--raid") == 0 && hasValue) {
@@ -1037,6 +1044,11 @@ int main(int argc, char** argv) {
     // The power check (E5): its own small map and script; 3 days unless --days says.
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
+    }
+
+    // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.difficultyTable > 0) {
+        return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }
 
     // The raid soak (F7): firefights and raids over many seeds, from --seed on.

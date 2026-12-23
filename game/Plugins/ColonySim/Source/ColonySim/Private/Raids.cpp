@@ -85,9 +85,20 @@ void raidReadRules(const DefDatabase& defs, RaidRules& r) {
     }
     const auto num = [&](const char* key, float& out) { out = static_cast<float>(def->number(key, out)); };
     const auto whole = [&](const char* key, int& out) { out = static_cast<int>(def->integer(key, out)); };
-    raidReadCurve(*def, "wealthPoints", r.wealthPoints);
-    raidReadCurve(*def, "pointsPerColonist", r.pointsPerColonist);
-    raidReadCurve(*def, "daysPassedFactor", r.daysPassedFactor);
+    num("difficulty.base", r.base);
+    num("difficulty.perLevel", r.perLevel);
+    num("difficulty.perDay", r.perDay);
+    num("difficulty.questLevelShare", r.questLevelShare);
+    num("difficulty.eventLevelShare", r.eventLevelShare);
+    num("difficulty.perPerson", r.perPerson);
+    num("difficulty.mechFighterPower", r.mechFighterPower);
+    raidReadCurve(*def, "difficulty.wealthPerHead", r.wealthPerHead);
+    raidReadCurve(*def, "difficulty.gearCost", r.gearCost);
+    num("plansMinPoints", r.plansMinPoints);
+    num("cleverAtPoints", r.cleverAtPoints);
+    r.base = std::max(1.0f, r.base);
+    r.mechFighterPower = std::max(1.0f, r.mechFighterPower);
+    r.cleverAtPoints = std::max(1.0f, r.cleverAtPoints);
     num("buildingWealthFactor", r.buildingWealthFactor);
     num("threatScale", r.threatScale);
     raidReadCurve(*def, "adaptGrowth", r.adaptGrowth);
@@ -255,9 +266,13 @@ RaidSystem::RaidSystem(Things& things, Map& map, Rooms& rooms, CombatSystem& com
     raidReadRules(defs_, rules_);
     marketValue_.assign(defs_.size(), 0.0f);
     armor_.assign(defs_.size(), 0.0f);
+    fighterPower_.assign(defs_.size(), 0.0f);
     for (const DefId id : defs_.idsOfKind("Things")) {
         const Def& def = defs_.get(id);
         marketValue_[id.value] = static_cast<float>(def.number("stats.marketValue", 0.0));
+        if (def.text("race.intelligence") == "Mechanoid") {
+            fighterPower_[id.value] = static_cast<float>(def.number("race.combatPower", 0.0));
+        }
         if (def.has("apparel")) {
             // Armour's sharp mitigation, 50% counting like an old armor rating of 1 (docs/design/armour.md).
             armor_[id.value] = static_cast<float>(def.number("gear.mitigation.sharp", 0.0)) / 50.0f;
@@ -398,13 +413,70 @@ int RaidSystem::colonistCount() const {
     return count;
 }
 
+RaidSystem::Threat RaidSystem::threat(bool quest) const {
+    const entt::registry& reg = things_.registry();
+    const auto tuned = [&](const char* key, float usual) { return threatTuning_ ? threatTuning_(key, usual) : usual; };
+    Threat t;
+    t.level = level_ ? std::max(1, level_()) : 1;
+    t.wealth = colonyWealth();
+    // Who can fight, and with what. Whole numbers are added up, so the registry's order (not the same after a load)
+    // makes no difference.
+    int64_t people = 0;
+    int64_t mechPower = 0;
+    int64_t gear = 0;
+    for (const auto [pawn, thing] : reg.view<const Thing>().each()) {
+        if (thing.category != ThingCategory::Pawn || fighters_.factionOf(pawn) != kPlayerFaction || !things_.spawned(pawn)) {
+            continue;
+        }
+        const Health* h = reg.try_get<Health>(pawn);
+        if (h != nullptr && h->dead) {
+            continue;
+        }
+        if (thing.def.value < fighterPower_.size() && fighterPower_[thing.def.value] > 0.0f) {
+            mechPower += static_cast<int64_t>(fighterPower_[thing.def.value]);
+        } else if (reg.all_of<Colonist>(pawn)) {
+            ++people;
+        }
+    }
+    for (const auto [item, by, thing] : reg.view<const EquippedBy, const Thing>().each()) {
+        if (thing.def.value < marketValue_.size() && reg.valid(by.pawn) && reg.all_of<Colonist>(by.pawn) &&
+            fighters_.factionOf(by.pawn) == kPlayerFaction) {
+            gear += static_cast<int64_t>(marketValue_[thing.def.value]);
+        }
+    }
+    t.fighters = static_cast<float>(people) + static_cast<float>(mechPower) / rules_.mechFighterPower;
+    t.gearEach = people > 0 ? static_cast<float>(gear) / static_cast<float>(people) : 0.0f;
+
+    t.base = std::max(1.0f, tuned("threat.base", rules_.base));
+    const float share = std::clamp(tuned(quest ? "threat.questLevelShare" : "threat.eventLevelShare", quest ? rules_.questLevelShare : rules_.eventLevelShare), 0.0f, 1.0f);
+    t.levelPart = share * tuned("threat.perLevel", rules_.perLevel) * static_cast<float>(t.level - 1);
+    // What the colony is worth in the same measure: its people, each counting for more the richer it is. The base stands
+    // for the first of them, so a lone castaway adds nothing.
+    const float perHead = t.fighters > 0.0f ? t.wealth / t.fighters : 0.0f;
+    const float colony = t.fighters * tuned("threat.perPerson", rules_.perPerson) * raidCurve(rules_.wealthPerHead, perHead);
+    t.colonyPart = (1.0f - share) * std::max(0.0f, colony - t.base);
+    const float days = static_cast<float>(static_cast<double>(now()) / static_cast<double>(kSecondsPerDay));
+    t.dayFactor = 1.0f + tuned("threat.perDay", rules_.perDay) * days;
+    if (!quest) {
+        // After deaths and downed people the events ease off until the colony is back on its feet (RimWorld's adaptation,
+        // only ever as a relief).
+        const float usual = 1.0f + (raidCurve(rules_.adaptFactor, 0.0f) - 1.0f) * adaptImpact_;
+        t.relief = std::min(1.0f, adaptationFactor() / std::max(0.01f, usual));
+    }
+    t.difficulty = (t.base + t.levelPart + t.colonyPart) * t.dayFactor * t.relief;
+    t.enemyCost = raidCurve(rules_.gearCost, t.gearEach);
+    // A difficulty of rules_.base is always one enemy, also when the player raises the base in the menu.
+    t.points = t.difficulty / rules_.base * t.enemyCost * rules_.threatScale;
+    return t;
+}
+
 float RaidSystem::threatPoints(float scale) const {
-    const float wealth = colonyWealth();
-    const float pawnPoints = static_cast<float>(colonistCount()) * raidCurve(rules_.pointsPerColonist, wealth);
-    float points = raidCurve(rules_.wealthPoints, wealth) + pawnPoints;
-    const float days = static_cast<float>(now()) / static_cast<float>(kSecondsPerDay);
-    points *= rules_.threatScale * raidCurve(rules_.daysPassedFactor, days) * adaptationFactor() * scale;
-    return std::clamp(points, rules_.minPoints, rules_.maxPoints);
+    const float tune = threatTuning_ ? threatTuning_("events.factor", 1.0f) : 1.0f;
+    return std::clamp(threat(false).points * scale * tune, rules_.minPoints, rules_.maxPoints);
+}
+
+float RaidSystem::questPoints() const {
+    return std::clamp(threat(true).points * questScale_, rules_.minPoints, rules_.maxPoints);
 }
 
 // ---- Commands ---------------------------------------------------------------------------------
@@ -1696,6 +1768,16 @@ RaidStrategy RaidSystem::pickStrategy(float points, const std::string& faction) 
     }
     if (points < rules_.dropPodsMinPoints) {
         weight[static_cast<int>(RaidStrategy::DropPods)] = 0.0f;
+    }
+    // A handful of ragged raiders just comes at you; the bigger the raid, the cleverer.
+    if (points < rules_.plansMinPoints) {
+        weight[static_cast<int>(RaidStrategy::Thieves)] = 0.0f;
+        weight[static_cast<int>(RaidStrategy::Kidnappers)] = 0.0f;
+        weight[static_cast<int>(RaidStrategy::Sappers)] = weight[static_cast<int>(RaidStrategy::Assault)] > 0.0f ? 0.0f : weight[static_cast<int>(RaidStrategy::Sappers)];
+    }
+    const float clever = std::clamp(points / rules_.cleverAtPoints, 0.5f, 2.0f);
+    for (const RaidStrategy s : {RaidStrategy::Sappers, RaidStrategy::DropPods, RaidStrategy::Siege}) {
+        weight[static_cast<int>(s)] *= clever;
     }
     bool loose = false;
     for (const auto [item, thing, pos, stack] : reg.view<const Thing, const Position, const StackCount>().each()) {

@@ -537,14 +537,22 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::Accent(), "What raids are scaled to");
-		ImGui::Text("Colony wealth: %.0f", N.wealth);
-		ImGui::Text("Threat points now: %.0f", N.threatPoints);
-		ImGui::Text("Adapted for: %.1f days", Sim.raids().state().adaptDays);
+		// The parts of the sum (docs/design/difficulty.md); the settings' Difficulty page changes them.
+		const colony::RaidSystem::Threat T = Sim.raids().threat(false);
+		ImGui::Text("Difficulty now: %.0f", T.difficulty);
+		ImGui::BulletText("the start: %.0f", T.base);
+		ImGui::BulletText("your level %d: +%.1f", T.level, T.levelPart);
+		ImGui::BulletText("%.0f fighters and a wealth of %.0f: +%.1f", T.fighters, T.wealth, T.colonyPart);
+		ImGui::BulletText("the days gone by: x%.2f", T.dayFactor);
+		if (T.relief < 0.995f)
+		{
+			ImGui::BulletText("a rest after your losses: x%.2f", T.relief);
+		}
+		ImGui::Text("That is about %.0f attackers as well armed as your people.", FMath::Max(1.0f, FMath::RoundToFloat(N.threatPoints / FMath::Max(1.0f, T.enemyCost))));
 		ImGui::PushTextWrapPos(0.0f);
 		ImGui::TextColored(ColonyHud::TextFaint(),
-			"Raids, packs and machine clusters get bigger with your wealth (buildings, items, weapons and armour count most), "
-			"how many colonists you have, and how long things have gone well; they ease off after you lose people. "
-			"Each threat buys its attackers with these points.");
+			"For raids, packs and machine clusters your colony counts most, for quests your level does. "
+			"Better armed attackers come in smaller numbers. Change it all under Settings, Difficulty.");
 		ImGui::PopTextWrapPos();
 		const int64 NextThreat = Sim.narrator().nextThreatAt();
 		if (NextThreat >= 0)

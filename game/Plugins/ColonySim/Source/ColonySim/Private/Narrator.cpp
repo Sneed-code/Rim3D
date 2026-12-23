@@ -152,6 +152,7 @@ NarratorSystem::NarratorSystem(RaidSystem& raids, const DefDatabase& defs, const
         state_.difficulty = rules_.defaultDifficulty;
     }
     setWorker("RaidEnemy", [this](IncidentFiring& f) { return raidWorker(f); });
+    setWorker("FirstRaid", [this](IncidentFiring& f) { return firstRaidWorker(f); });
 }
 
 NarratorSystem::~NarratorSystem() = default;
@@ -215,6 +216,7 @@ void NarratorSystem::applyAdaptation() {
     const Def* d = state_.difficulty.empty() ? nullptr : defs_.find("Difficulties", state_.difficulty);
     raids_.setAdaptation(d != nullptr ? static_cast<float>(d->number("adaptationGrowth", 1.0)) : 1.0f,
                          d != nullptr ? static_cast<float>(d->number("adaptationImpact", 1.0)) : 1.0f);
+    raids_.setQuestScale(threatScale());
 }
 
 float NarratorSystem::diseaseFrequency() const {
@@ -439,6 +441,7 @@ void NarratorSystem::checkIncidents() {
     const int64_t t = now();
     state_.wealth = raids_.colonyWealth();
     state_.points = threatPoints();
+    checkFirstRaid();
     // Orrin and Maren: the big threats come on a cycle, `onDays` with threats then `offDays` calm.
     if (n->cycle) {
         const auto length = static_cast<int64_t>(static_cast<double>(n->onDays + n->offDays) * static_cast<double>(kSecondsPerDay));
@@ -532,6 +535,42 @@ bool NarratorSystem::fire(const std::string& name, float points, std::string& er
         return false;
     }
     return happen(*inc, points, true, error);
+}
+
+// The very first raid is one ragged soul with a club, within the def's `days` (docs/design/difficulty.md): sooner or later in
+// them by chance, and never in a game that has seen a raid already.
+void NarratorSystem::checkFirstRaid() {
+    const Incident* first = incident("FirstRaid");
+    if (first == nullptr || peace_ || lastFired("FirstRaid") >= 0 || lastFired("RaidEnemy") >= 0 || raids_.colonistCount() < first->minColonists) {
+        return;
+    }
+    const Def& def = defs_.get(first->def);
+    const float from = static_cast<float>(def.numberAt("days", 0, 3.0));
+    const float to = std::max(from, static_cast<float>(def.numberAt("days", 1, 6.0)));
+    if (day() < from || day() > to + 1.0f) {
+        return;  // a game from before there was one, or one whose raid found no way in
+    }
+    const float left = to - day();
+    const float checkDays = static_cast<float>(rules_.checkSeconds) / static_cast<float>(kSecondsPerDay);
+    if (left <= checkDays || rng_.unit() < checkDays / left) {
+        std::string error;
+        happen(*first, 0.0f, false, error);
+    }
+}
+
+bool NarratorSystem::firstRaidWorker(IncidentFiring& f) {
+    const Def* def = defs_.find("Incidents", "FirstRaid");
+    const float points = rng_.range(static_cast<float>(def->numberAt("raidPoints", 0, 20.0)), static_cast<float>(def->numberAt("raidPoints", 1, 40.0)));
+    if (!raids_.startRaid(def->text("faction", "Drifters"), points, -1, f.error)) {
+        return false;
+    }
+    const Squad& squad = raids_.state().squads.back();
+    f.points = points;
+    f.squad = squad.id;
+    f.hasCell = true;
+    f.cell = squad.entry;
+    f.text = squad.started == 1 ? def->text("one") : def->text("more");
+    return true;
 }
 
 bool NarratorSystem::raidWorker(IncidentFiring& f) {

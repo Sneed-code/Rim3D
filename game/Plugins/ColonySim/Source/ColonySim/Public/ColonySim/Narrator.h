@@ -215,6 +215,8 @@ private:
     void planCycle(int64_t start);
     void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
+    void checkFirstRaid();
+    bool firstRaidWorker(IncidentFiring& firing);
     int64_t now() const;
     float day() const;
 

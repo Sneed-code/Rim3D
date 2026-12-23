@@ -130,6 +130,7 @@
 #include "WoundViews.h"
 
 #include <algorithm>
+#include <set>
 #include <type_traits>
 #include <variant>
 #include <chrono>
@@ -992,13 +993,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (const Def* scenario = settings_.scenario.empty() ? nullptr : defs_->find("Scenarios", settings_.scenario)) {
         quests_->setStory(scenario->text("story"));
     }
-    quests_->setCropCounter([this] {
-        int sown = 0;
-        for (const GrowingZone& zone : farming_->zones()) {
-            sown += static_cast<int>(std::count_if(zone.cells.begin(), zone.cells.end(), [&](CellPos c) { return plants_->has(c) && plants_->defAt(c) == zone.crop; }));
-        }
-        return sown;
-    });
+    quests_->setHomeCounter([this](const std::string& what) { return homeCount(what); });
     quests_->setXpGiver([this](int64_t amount) {
         const entt::registry& reg = things_->registry();
         for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
@@ -1019,6 +1014,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             }
         }
     });
+    raids_->setLevel([this] { return mainLevel(); });
+    raids_->setThreatTuning([this](const char* key, float usual) { return quests_->tuned(key, usual); });
     // Talents she only remembers once a chapter of the story is done (the def's `story`).
     talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
     // The story's places are the site system's (Sites.h): the home map's tile, or one some hops away.
@@ -1055,6 +1052,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             out.y = status->y;
             out.radius = status->radiusM;
             out.home = world_ == nullptr || status->tile == world_->startTile();
+            out.found = status->found;
             out.entered = status->entered;
             out.cleared = status->cleared;
             out.cluesRead = status->cluesRead;
@@ -4559,6 +4557,84 @@ void Sim::pruneDesignations() {
     }
 }
 
+// How much of a thing the colony's first quest asks for there is (docs/design/story.md).
+int Sim::homeCount(const std::string& what) const {
+    const entt::registry& reg = things_->registry();
+    if (what == "Crops") {
+        // Growing cells with something in them that feeds people.
+        int growing = 0;
+        for (const GrowingZone& zone : farming_->zones()) {
+            const DefId food = zone.crop.valid() ? defs_->idOf("Things", defs_->get(zone.crop).text("plant.harvestedThingDef")) : DefId{};
+            if (!food.valid() || defs_->get(food).number("stats.nutrition", 0.0) <= 0.0) {
+                continue;
+            }
+            growing += static_cast<int>(std::count_if(zone.cells.begin(), zone.cells.end(), [&](CellPos c) { return plants_->has(c) && plants_->defAt(c) == zone.crop; }));
+        }
+        return growing;
+    }
+    if (what == "Bedrooms") {
+        // Sleeping places in bedrooms: rooms of their own, shut in and roofed all over.
+        int places = 0;
+        for (const auto [building, thing, foot] : reg.view<const Thing, const Footprint>().each()) {
+            if (!thing.def.valid() || reg.any_of<Unowned, ConstructionSite>(building) || !defs_->get(thing.def).flag("building.bed")) {
+                continue;
+            }
+            const CellRect rect = foot.rect();
+            const RoomId id = rooms_->roomAtLast(CellPos{rect.minX, rect.minY, rect.level});
+            if (id != kNoRoom && rooms_->room(id).role == RoomRole::Bedroom && !rooms_->room(id).outdoors()) {
+                places += std::max(1, static_cast<int>(defs_->get(thing.def).integer("building.sleepingSlots", 1)));
+            }
+        }
+        return places;
+    }
+    if (what == "Storage") {
+        // Cells to store things in that have a roof over them: stockpiles, and the shelves and racks outside them.
+        std::set<int> cells;
+        const auto add = [&](CellPos c) {
+            if (map_.roof(c) != Roof::None) {
+                cells.insert(map_.index(c));
+            }
+        };
+        for (const StockpileZone& zone : zones_->stockpiles()) {
+            std::for_each(zone.cells.begin(), zone.cells.end(), add);
+        }
+        for (const Entity shelf : jobs_->storageBuildings()) {
+            if (reg.any_of<Unowned, ConstructionSite>(shelf)) {
+                continue;
+            }
+            const CellRect rect = reg.get<Footprint>(shelf).rect();
+            for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {
+                for (int x = rect.minX; x < rect.minX + rect.sizeX; ++x) {
+                    add(CellPos{x, y, rect.level});
+                }
+            }
+        }
+        return static_cast<int>(cells.size());
+    }
+    return 0;
+}
+
+int Sim::mainLevel() const {
+    const auto levelOn = [](const Sim& sim) {
+        for (const auto [pawn, colonist] : sim.things_->registry().view<const Colonist>().each()) {
+            if (colonist.protagonist) {
+                return sim.talents_->pointsEarned(pawn) + 1;  // a talent point a level
+            }
+        }
+        return 0;
+    };
+    int level = levelOn(*this);
+    for (const OtherMap& map : otherMaps_) {
+        level = std::max(level, levelOn(*map.sim));
+    }
+    return std::max(1, level);
+}
+
+void Sim::shareThreat(const Sim& home) {
+    raids_->setLevel([&home] { return home.mainLevel(); });
+    raids_->setThreatTuning([&home](const char* key, float usual) { return home.quests_->tuned(key, usual); });
+}
+
 void Sim::writeQuests(Snapshot& out) const {
     out.quests.clear();
     for (const Quest& quest : quests_->state().quests) {
@@ -4572,6 +4648,12 @@ void Sim::writeQuests(Snapshot& out) const {
         view.deadline = quest.deadline;
         view.people = quest.count;
         view.points = quest.points;
+        if (const QuestRules::Effort* effort = quests_->effortOf(quest)) {
+            view.effort = quest.effort;
+            view.effortName = effort->label;
+            view.effortWho = effort->who;
+            view.xp = quests_->xpOf(quest);
+        }
         for (const Quest::Reward& reward : quest.rewards) {
             const int n = static_cast<int>(std::lround(static_cast<float>(reward.count) * quest.errand.payFactor));
             if (n > 0) {
@@ -6203,6 +6285,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         n.difficulty = narrator_->difficultyDef();
         n.wealth = state.wealth;
         n.threatPoints = state.points;
+        n.questPoints = state.points > 0.0f ? quests_->questPointsFor(2) : 0.0f;
         n.incidents = state.incidents;
         n.conditions.clear();
         for (const NatureCondition& c : nature_->active()) {

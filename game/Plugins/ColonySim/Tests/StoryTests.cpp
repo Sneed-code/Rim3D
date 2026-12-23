@@ -5,10 +5,13 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Sites.h"
@@ -153,49 +156,57 @@ TEST_CASE("story: the first chapter begins by itself, and only where the scenari
     CHECK(plain.quests().state().quests.empty());
 }
 
-TEST_CASE("story: a base is counted: roofed beds, a fire, sown crops") {
+TEST_CASE("story: a colony is counted: beds in bedrooms, storage under a roof, food growing") {
     auto sim = storySim();
     storyRun(*sim, 1);
     const Quest* chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
+    CHECK(chapter->effort == 1);
+    CHECK(sim->quests().xpOf(*chapter) == 5);
     Things& things = sim->things();
-    const DefId wood = sim->defs().idOf("Things", "WoodLog");
-    CHECK(wood.valid());
-    // Two people's worth out of the rain doesn't count until there is a roof; a wreck's things never do.
+    const auto steps = [&] { return sim->quests().storySteps(*chapter); };
+    CHECK(steps()[0].need == sim->raids().colonistCount());
+    CHECK(steps()[1].need == 20);
+    CHECK(steps()[2].need == 100);
+    // A double bed outdoors is no bedroom.
     const Entity twin = things.spawn("DoubleBed", CellPos{30, 30, 0});
-    const Entity bed = things.spawn("Bed", CellPos{36, 30, 0});
-    STORY_REQUIRE(twin != kNoEntity && bed != kNoEntity);
-    CHECK(sim->quests().storySteps(*chapter)[0].have == 0);
-    // Walls all round: a closed room is roofed.
-    for (int x = 28; x <= 40; ++x) {
-        CHECK(things.spawn("Wall", CellPos{x, 28, 0}) != kNoEntity);
-        CHECK(things.spawn("Wall", CellPos{x, 35, 0}) != kNoEntity);
-    }
-    for (int y = 29; y < 35; ++y) {
-        CHECK(things.spawn("Wall", CellPos{28, y, 0}) != kNoEntity);
-        CHECK(things.spawn("Wall", CellPos{40, y, 0}) != kNoEntity);
-    }
-    sim->rooms().setInstantRoofs(true);  // in play, people build it
-    sim->rooms().update();
-    // Counted every ten game seconds.
+    STORY_REQUIRE(twin != kNoEntity);
+    CreateStockpileCommand pile;
+    pile.area = CellRect{44, 44, 6, 4, 0};
+    sim->submit(pile);
     const auto again = [&] {
-        storyRun(*sim, 11);
+        storyRun(*sim, 11);  // counted every ten game seconds
         chapter = sim->quests().storyQuest();
         return chapter != nullptr;
     };
-    things.registry().emplace_or_replace<Unowned>(bed);
     STORY_REQUIRE(again());
-    CHECK(sim->quests().storySteps(*chapter)[0].have == 2);
-    CHECK_FALSE(sim->quests().storySteps(*chapter)[0].done);
-    CHECK(sim->quests().storySteps(*chapter)[1].have == 0);
-    things.registry().remove<Unowned>(bed);
-    CHECK(things.spawn("Campfire", CellPos{50, 30, 0}) != kNoEntity);
+    CHECK(steps()[0].have == 0);
+    CHECK(steps()[1].have == 0);
+    // Walls all round both, and a roof.
+    const auto wallIn = [&](int x0, int y0, int x1, int y1) {
+        for (int x = x0; x <= x1; ++x) {
+            CHECK(things.spawn("Wall", CellPos{x, y0, 0}) != kNoEntity);
+            CHECK(things.spawn("Wall", CellPos{x, y1, 0}) != kNoEntity);
+        }
+        for (int y = y0 + 1; y < y1; ++y) {
+            CHECK(things.spawn("Wall", CellPos{x0, y, 0}) != kNoEntity);
+            CHECK(things.spawn("Wall", CellPos{x1, y, 0}) != kNoEntity);
+        }
+    };
+    wallIn(28, 28, 34, 35);
+    wallIn(43, 43, 50, 48);
+    sim->rooms().setInstantRoofs(true);  // in play, people build it
+    sim->rooms().update();
     STORY_REQUIRE(again());
-    CHECK(sim->quests().storySteps(*chapter)[0].have == 3);
-    CHECK(sim->quests().storySteps(*chapter)[0].done);
-    CHECK(sim->quests().storySteps(*chapter)[1].have == 1);
-    CHECK(sim->quests().storySteps(*chapter)[2].have == 0);
-    CHECK(sim->quests().storySteps(*chapter)[2].need == 20);
+    CHECK(steps()[0].have == 2);  // two sleep in it
+    CHECK_FALSE(steps()[0].done);
+    CHECK(steps()[1].have == 20);
+    CHECK(steps()[1].done);
+    // Somebody else's bed doesn't count.
+    things.registry().emplace_or_replace<Unowned>(twin);
+    STORY_REQUIRE(again());
+    CHECK(steps()[0].have == 0);
+    CHECK(steps()[2].have == 0);
 }
 
 TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next chapter") {
@@ -217,7 +228,7 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     const Entity her = storyMainCharacter(*sim);
     STORY_REQUIRE(her != kNoEntity);
     STORY_REQUIRE(sim->talents().state(her) != nullptr);
-    CHECK(sim->talents().state(her)->xp >= 100);
+    CHECK(sim->talents().state(her)->xp == 5);  // a quick quest (docs/design/difficulty.md)
 
     const Quest* chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
@@ -260,13 +271,15 @@ TEST_CASE("story: from the base to the wreck, its logs, the scouts and the next 
     STORY_REQUIRE(scouts != quests.end());
     CHECK(scouts->state == QuestState::Active);
     CHECK(scouts->faction == "Vigil");
-    CHECK(scouts->points >= 180.0f);
+    CHECK(scouts->points >= 90.0f);
+    CHECK(sim->talents().state(her)->xp == 15);
     CHECK(scouts->launchAt >= sim->time().seconds + 47 * kSecondsPerHour);
     chapter = sim->quests().storyQuest();
     STORY_REQUIRE(chapter != nullptr);
     CHECK(chapter->kind == "Story_ColdDeck");
     STORY_REQUIRE(places.asked.count("story.cold_deck") == 1);
     CHECK_FALSE(places.asked["story.cold_deck"].home);
+    CHECK(places.asked["story.cold_deck"].threatPoints == doctest::Approx(sim->quests().questPointsFor(3)).epsilon(0.05));
     // An everyday quest can still be taken with the story and its scouts under way.
     uint32_t id = 0;
     std::string error;
@@ -362,6 +375,79 @@ TEST_CASE("story: the real wreck lies on the home map, is read on foot, and the 
         CHECK(loaded.sim->stateHash() == sim.stateHash());
         CHECK(loaded.sim->quests().storyDone("Story_LongMercy"));
     }
+}
+
+TEST_CASE("story: the wreck is held by a few of the ship's own machines, half broken") {
+    SimSettings settings;
+    settings.seed = 42;
+    settings.mapSize = 512;
+    settings.scenario = "CrashLanded";
+    settings.world.enabled = true;
+    Sim sim(settings, storyDefs());
+    STORY_REQUIRE(sim.setupErrors().empty());
+    const Entity her = storyMainCharacter(sim);
+    const auto site = [&]() -> const Site* {
+        for (const Site& s : sim.sites().sites()) {
+            if (s.key == "story.long_mercy") {
+                return &s;
+            }
+        }
+        return nullptr;
+    };
+    STORY_REQUIRE(her != kNoEntity && site() != nullptr);
+    CHECK(site()->guards == "ShipSecurity");
+    storyRun(sim, 120);  // out of the pod
+    Position& at = sim.things().registry().get<Position>(her);
+    at.x = static_cast<float>(site()->entrance.x) + 0.5f;
+    at.y = static_cast<float>(site()->entrance.y) + 0.5f;
+    for (int i = 0; i < 30 && !site()->awake; ++i) {
+        sim.step();
+    }
+    STORY_REQUIRE(site()->awake);
+    CHECK(site()->guardList.size() >= 1);
+    CHECK(site()->guardList.size() <= 5);
+    int standing = 0;
+    for (const SiteGuard& guard : site()->guardList) {
+        CHECK(guard.kind == "Mech_Militor");
+        STORY_REQUIRE(guard.pawn != kNoEntity);
+        standing += sim.health().incapacitated(guard.pawn) ? 0 : 1;
+        CHECK(sim.health().zoneHealth(guard.pawn, 0) < 0.85f);
+        CHECK(sim.fighters().factionOf(guard.pawn) != kPlayerFaction);
+    }
+    CHECK(standing == static_cast<int>(site()->guardList.size()));  // worn, not down
+}
+
+TEST_CASE("story: the insects' hole becomes a quest once somebody has found it") {
+    auto sim = storySim();
+    StoryPlaces places;
+    places.attach(*sim);
+    storyRun(*sim, 61);
+    const auto lair = [&]() -> const Quest* {
+        for (const Quest& q : sim->quests().state().quests) {
+            if (q.kind == "Place_InsectLair") {
+                return &q;
+            }
+        }
+        return nullptr;
+    };
+    CHECK(lair() == nullptr);
+    CHECK(places.asked.count("lair.home") == 0);  // the map makes it, nobody asks for it
+    StorySiteState hole;
+    hole.home = hole.placed = true;
+    places.made["lair.home"] = hole;
+    storyRun(*sim, 61);
+    CHECK(lair() == nullptr);
+    places.made["lair.home"].found = true;
+    storyRun(*sim, 61);
+    STORY_REQUIRE(lair() != nullptr);
+    CHECK(lair()->effort == 4);
+    CHECK(sim->quests().xpOf(*lair()) == 40);
+    CHECK(sim->quests().storyQuest()->kind == "Story_PlaceToStand");  // the story goes on beside it
+    places.made["lair.home"].entered = true;
+    places.made["lair.home"].cleared = true;
+    storyRun(*sim, 80);
+    CHECK(sim->quests().storyDone("Place_InsectLair"));
+    CHECK(sim->talents().state(storyMainCharacter(*sim))->xp == 40);
 }
 
 TEST_CASE("story: the scouts can really be sent, by the story alone") {

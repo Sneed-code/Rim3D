@@ -65,6 +65,19 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
         }
         knobs_.push_back(std::move(k));
     }
+    for (size_t i = 0; i < menu->count("presets"); ++i) {
+        const std::string at = "presets." + std::to_string(i) + ".";
+        QuestPreset preset;
+        preset.label = menu->text((at + "label").c_str());
+        preset.help = menu->text((at + "help").c_str());
+        for (const std::string& key : menu->keys((at + "values").c_str())) {
+            // The knobs' names have dots in them, so the def writes them with a slash.
+            std::string name = key;
+            std::replace(name.begin(), name.end(), '/', '.');
+            preset.set.push_back(QuestTune{name, static_cast<float>(menu->number((at + "values." + key).c_str(), 0.0))});
+        }
+        presets_.push_back(std::move(preset));
+    }
     // How often something comes up against the others of its kind.
     const auto often = [&](const std::string& key, const std::string& group, const std::string& label, const std::string& help, float usual) {
         QuestKnob k;
@@ -139,6 +152,11 @@ QuestTuning::QuestTuning(const DefDatabase& defs) {
             }
         }
     }
+}
+
+bool QuestTuning::matches(const std::vector<QuestTune>& set, const QuestPreset& preset) const {
+    return std::all_of(preset.set.begin(), preset.set.end(),
+                       [&](const QuestTune& t) { return std::abs(value(set, t.key, t.value) - t.value) < 1.0e-4f; });
 }
 
 const QuestKnob* QuestTuning::knob(const std::string& key) const {

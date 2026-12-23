@@ -23,6 +23,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -141,29 +142,60 @@ void raidTestHeal(Sim& sim, Entity pawn) {
 
 }  // namespace
 
-TEST_CASE("Raids: raid points follow RimWorld's wealth and colonist curves") {
-    auto sim = raidTestSim();
-    RAID_REQUIRE(sim->setupErrors().empty());
-    const float wealth = sim->raids().colonyWealth();
-    // Crashlanded: silver, steel, wood, components, medicine and meals, plus the six colonists at
-    // 1,750 each (T1: the wiki counts creatures): a little over 14,000, where wealth points start.
-    CHECK(wealth > 4000.0f + 6 * 1750.0f);
-    CHECK(wealth < 20000.0f);
-    // The wiki's curves: wealth points from 0 at 14,000 to 2,400 at 400,000; 15 points a colonist
-    // up to 10,000, rising to 140 at 400,000. Then day 0 (x0.7) and adaptation 0.8.
-    const float wealthPoints = std::max(0.0f, (wealth - 14000.0f) / 386000.0f * 2400.0f);
-    const float perColonist = 15.0f + (wealth - 10000.0f) / 390000.0f * 125.0f;
-    CHECK(sim->raids().threatPoints() == doctest::Approx((wealthPoints + 6 * perColonist) * 0.7 * 0.8).epsilon(0.001));
-
-    // Rich colony, later: 400,000 wealth gives 2,400 points plus 140 a colonist.
+TEST_CASE("Raids: difficulty is the base in full, then shares of level and colony, then the days") {
     SimSettings settings;
     settings.seed = 3;
     settings.mapSize = 64;
     settings.flatMap = true;
-    Sim rich(settings, raidTestDefs());
-    rich.things().spawn("Silver", CellPos{10, 10, 0}, 400);
-    CHECK(rich.raids().colonyWealth() == doctest::Approx(400.0f));
-    CHECK(rich.raids().threatPoints() == doctest::Approx(35.0f));  // the minimum
+    Sim sim(settings, raidTestDefs());
+    RaidSystem& raids = sim.raids();
+    int level = 1;
+    raids.setLevel([&level] { return level; });
+    std::map<std::string, float> knobs;
+    raids.setThreatTuning([&knobs](const char* key, float usual) { return knobs.count(key) != 0 ? knobs[key] : usual; });
+
+    // Nobody but somebody with nothing, at level 1: 10, one ragged attacker.
+    CHECK(raids.threat(false).difficulty == doctest::Approx(10.0f).epsilon(0.001));
+    CHECK(raids.threat(true).difficulty == doctest::Approx(10.0f).epsilon(0.001));
+    CHECK(raids.threat(false).points == doctest::Approx(raids.threat(false).enemyCost).epsilon(0.001));
+    // sneed's example: at level 11 a quest is 10 + 2/3 of 10 = 16.66, an event 13.33.
+    level = 11;
+    CHECK(raids.threat(true).difficulty == doctest::Approx(16.667f).epsilon(0.001));
+    CHECK(raids.threat(false).difficulty == doctest::Approx(13.333f).epsilon(0.001));
+
+    // Ten well-off people: what they add counts 2/3 in events and 1/3 in quests.
+    for (int i = 0; i < 10; ++i) {
+        const Entity pawn = sim.things().spawn("Human", CellPos{20 + i, 20, 0});
+        REQUIRE(pawn != kNoEntity);
+        sim.things().registry().emplace_or_replace<Colonist>(pawn);
+    }
+    const float bare = raids.threat(false).colonyPart;
+    sim.things().spawn("Gold", CellPos{10, 10, 0}, 8000);
+    const RaidSystem::Threat event = raids.threat(false);
+    const RaidSystem::Threat quest = raids.threat(true);
+    CHECK(event.fighters == doctest::Approx(10.0f));
+    CHECK(event.colonyPart > bare);
+    CHECK(event.colonyPart == doctest::Approx(2.0f * quest.colonyPart).epsilon(0.01));
+    CHECK(quest.levelPart == doctest::Approx(2.0f * event.levelPart).epsilon(0.01));
+    // About six or seven attackers for ten people (sneed, 12-23), more as the days pass.
+    CHECK(event.difficulty > 45.0f);
+    CHECK(event.difficulty < 75.0f);
+
+    // Better gear on your people: dearer enemies, not more of them.
+    const float before = event.enemyCost;
+    for (const auto [pawn, colonist] : sim.things().registry().view<const Colonist>().each()) {
+        sim.combat().equip(pawn, sim.things().make(sim.defs().idOf("Things", "Gun_ChargeRifle")));
+    }
+    CHECK(raids.threat(false).enemyCost > before);
+
+    // The player's settings.
+    const float usual = raids.threatPoints();
+    knobs["events.factor"] = 2.0f;
+    CHECK(raids.threatPoints() == doctest::Approx(2.0f * usual).epsilon(0.001));
+    knobs["threat.eventLevelShare"] = 1.0f;
+    knobs["threat.perLevel"] = 3.0f;
+    CHECK(raids.threat(false).difficulty == doctest::Approx(40.0f).epsilon(0.001));
+    CHECK(raids.threat(false).colonyPart == doctest::Approx(0.0f));
 }
 
 TEST_CASE("Raids: a raid buys pirates with its points and walks in at the edge") {

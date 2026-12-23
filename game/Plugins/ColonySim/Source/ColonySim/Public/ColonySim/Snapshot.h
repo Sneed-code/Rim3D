@@ -877,6 +877,10 @@ struct QuestView {
     int64_t deadline = 0;
     int people = 0;
     float points = 0.0f;
+    int effort = 0;           // 1 to 5, or 0 for one that asks nothing (docs/design/difficulty.md)
+    std::string effortName;   // "hard"
+    std::string effortWho;    // who to bring
+    int xp = 0;               // what the main character gets for it
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
     bool story = false;
@@ -1283,6 +1287,7 @@ struct NarratorView {
     DefId difficulty;
     float wealth = 0.0f;
     float threatPoints = 0.0f;
+    float questPoints = 0.0f;      // the same for a quest of fair effort
     uint32_t incidents = 0;
     std::vector<NarratorConditionView> conditions;  // T2: the spells in force now
 };

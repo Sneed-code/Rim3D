@@ -826,7 +826,7 @@ TEST_CASE("quest tuning: every quest, twist, enemy, place and ending has a knob,
     }
     CHECK(keys.count("kind.Story_PlaceToStand") == 0);
     CHECK(sim.quests().tuned("offers.gapDays") == doctest::Approx(3.0f));
-    CHECK(sim.quests().tuned("enemies.most") == doctest::Approx(900.0f));
+    CHECK(sim.quests().tuned("enemies.most") == doctest::Approx(3000.0f));
 
     // Junk is dropped, values are held to their range, usual ones aren't kept, the last word counts.
     const std::vector<QuestTune> tidy = tuning.tidy({{"pay.factor", 2.0f}, {"nonsense", 1.0f}, {"pay.factor", 99.0f}, {"offers.gapDays", 3.0f}, {"foe.Pirate", 0.0f}});
@@ -841,6 +841,53 @@ TEST_CASE("quest tuning: every quest, twist, enemy, place and ending has a knob,
     CHECK(back[0].value == tidy[0].value);
     CHECK(!questTuningRead("pay.factor = lots", back, error));
     CHECK(!error.empty());
+}
+
+TEST_CASE("quest tuning: presets are known knobs, normal is the game as shipped, one click changes the threat") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    const QuestTuning& tuning = sim.quests().tuning();
+    ERRAND_REQUIRE(tuning.presets().size() == 5);
+    float last = 0.0f;
+    for (const QuestPreset& p : tuning.presets()) {
+        INFO(p.label);
+        CHECK(!p.set.empty());
+        for (const QuestTune& t : p.set) {
+            INFO(t.key);
+            const QuestKnob* knob = tuning.knob(t.key);
+            ERRAND_REQUIRE(knob != nullptr);
+            CHECK(t.value >= knob->low);
+            CHECK(t.value <= knob->high);
+        }
+        CHECK(tuning.tidy(p.set).empty() == (p.label == "Normal"));
+        CHECK(tuning.matches(tuning.tidy(p.set), p));
+        CHECK(tuning.matches({}, p) == (p.label == "Normal"));
+        sim.submit(QuestTuningCommand{p.set});
+        sim.step();
+        const float now = sim.raids().threat(false).difficulty;
+        CHECK(now > last);
+        last = now;
+    }
+}
+
+TEST_CASE("quests: effort sets the enemies and the experience, and comes with the days") {
+    Sim sim(errandTestSettings(), errandTestDefs());
+    const QuestRules& rules = sim.quests().rules();
+    ERRAND_REQUIRE(rules.efforts.size() == 5);
+    const int xp[5] = {5, 10, 20, 40, 80};
+    for (int e = 1; e <= 5; ++e) {
+        CHECK(rules.efforts[static_cast<size_t>(e) - 1].xp == xp[e - 1]);
+        CHECK((e == 1 || sim.quests().questPointsFor(e) >= sim.quests().questPointsFor(e - 1)));
+    }
+    CHECK(sim.quests().questPointsFor(5) > 2.0f * sim.quests().questPointsFor(2));
+    // On the first day a hunt is quick or fair, whatever its kind allows.
+    for (uint32_t i = 0; i < 10; ++i) {
+        const Quest q = errandTestDraw(sim, "Errand_Hunt", 7000 + i);
+        CHECK(q.effort >= 1);
+        CHECK(q.effort <= 2);
+        CHECK(sim.quests().xpOf(q) == xp[q.effort - 1]);
+    }
+    const Quest barter = errandTestDraw(sim, "Errand_Barter", 7100);
+    CHECK(barter.effort == 1);
 }
 
 TEST_CASE("quest tuning: the settings do what they say") {

@@ -16,6 +16,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Errands.h"
 #include "ColonySim/Quests.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Trade.h"
@@ -481,6 +482,11 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		{
 			Fail(TEXT("quests_tune: the settings did not go back to normal and in again from their text"));
 		}
+		const float Usual = Bridge()->GetColonySim()->raids().threat(false).difficulty;
+		if (!Menu->SetPreset("Brutal") || Bridge()->GetColonySim()->raids().threat(false).difficulty <= Usual || !Menu->SetPreset("Normal"))
+		{
+			Fail(TEXT("quests_tune: the Brutal preset does not make raids harder"));
+		}
 		const int32 Before = Quests()->CountOffered();
 		Menu->OfferNow("Errand_Hunt");
 		if (Quests()->CountOffered() != Before + 1)
@@ -497,4 +503,42 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		}
 	};
 	Phases.Add(MoveTemp(Tune));
+
+	// 8. The list on the right side: the story's first chapter stands in it with its steps, and hiding it empties it.
+	const TSharedRef<int32> Frames = MakeShared<int32>(0);
+	FPhase List;
+	List.Name = TEXT("quests_list");
+	List.WarmupSeconds = 1.0f;
+	List.MeasureSeconds = 0.5f;
+	List.Setup = [=, this]()
+	{
+		Quests()->SetTuning(false);
+		Quests()->SetOpen(false);
+		Quests()->SetListShown(true);
+		*Frames = Quests()->GetStats().TrackerFrames;
+	};
+	List.Verify = [=, this]()
+	{
+		const FQuestPanelStats& Drawn = Quests()->GetStats();
+		if (Drawn.TrackerFrames <= *Frames || Drawn.ListQuests != Quests()->CountActive() || (Quests()->GetChapter() && Drawn.ListSteps < 1))
+		{
+			Fail(FString::Printf(TEXT("quests_list: %d quests and %d steps in the list for %d under way"), Drawn.ListQuests, Drawn.ListSteps, Quests()->CountActive()));
+		}
+	};
+	Phases.Add(MoveTemp(List));
+
+	FPhase Hidden;
+	Hidden.Name = TEXT("quests_list_hidden");
+	Hidden.WarmupSeconds = 1.0f;
+	Hidden.MeasureSeconds = 0.5f;
+	Hidden.Setup = [=, this]() { Quests()->SetListShown(false); };
+	Hidden.Verify = [=, this]()
+	{
+		if (Quests()->GetStats().ListQuests != 0)
+		{
+			Fail(TEXT("quests_list_hidden: the list still shows quests"));
+		}
+		Quests()->SetListShown(true);
+	};
+	Phases.Add(MoveTemp(Hidden));
 }
