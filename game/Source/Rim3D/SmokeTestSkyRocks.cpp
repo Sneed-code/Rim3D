@@ -10,6 +10,7 @@
 #include "WaterfallSubsystem.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
 

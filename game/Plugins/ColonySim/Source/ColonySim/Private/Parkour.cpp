@@ -12,6 +12,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
@@ -1491,7 +1492,7 @@ void ParkourSystem::step(int64_t now) {
     order_.clear();
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
         const float v2 = mover.vx * mover.vx + mover.vy * mover.vy;
-        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond)) {
+        if (v2 >= (rules_.vaultMinSpeed / kParkourStepsPerSecond) * (rules_.vaultMinSpeed / kParkourStepsPerSecond) && !aloftNow(reg, pawn)) {
             order_.push_back(pawn);
         }
     }

@@ -65,5 +65,12 @@
     "genes": ["FastWoundHealing", "SlowRunner", "UVSensitivity", "StrongMelee", "Nearsighted", "DarkVision",
               "IndoorDweller", "GreatMining", "LightGraySkin"],
     "unverified": ["genes"]
+  },
+  {
+    "defName": "Harpy", "source": "sneed", "label": "Harpy",
+    "description": "Winged women with a bird's shins and talons. There are no male harpies.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1, "womenOnly": true,
+    "genes": ["HarpyBody"],
+    "note": "Flight and foot attacks come with the gene's `flight` block (docs/design/flight.md)."
   }
 ]

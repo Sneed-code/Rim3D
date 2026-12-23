@@ -534,12 +534,23 @@ bool NarratorSystem::fire(const std::string& name, float points, std::string& er
     return happen(*inc, points, true, error);
 }
 
+// Some peoples keep to their own country (Factions `biomes`: the feral harpies to the tropics); the rest go everywhere.
+bool NarratorSystem::livesHere(const Def& faction) const {
+    const size_t n = faction.count("biomes");
+    for (size_t i = 0; i < n; ++i) {
+        if (biome_ != nullptr && faction.textAt("biomes", i) == biome_->defName()) {
+            return true;
+        }
+    }
+    return n == 0;
+}
+
 bool NarratorSystem::raidWorker(IncidentFiring& f) {
     // A faction that is the colony's enemy (always, or by goodwill at -75 or less) and has raiders to send.
     std::vector<const Def*> factions;
     for (const DefId id : defs_.idsOfKind("Factions")) {
         const Def& def = defs_.get(id);
-        if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0) {
+        if ((def.flag("permanentEnemy") || (hostile_ && hostile_(def.defName()))) && def.flag("canRaid") && def.count("pawnKinds") > 0 && livesHere(def)) {
             factions.push_back(&def);
         }
     }

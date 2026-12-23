@@ -42,6 +42,7 @@
 #include "ColonySim/BaseWear.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
@@ -125,6 +126,7 @@
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Letters.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/Nests.h"
 #include "ColonySim/NatureEvents.h"
 #include "MovementSystem.h"
 #include "WoundViews.h"
@@ -814,7 +816,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     commander_ = std::make_unique<CommanderSystem>(*things_, map_, *fighters_, *health_, *squads_, *raids_, *defs_, time_, settings.seed);
     commander_->setEventLog(&events_);
     raids_->setCommander(commander_.get());
-    raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, joinerLineage(seed)); });
+    raids_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female, const std::string& lineage) {
+        giveLooks(pawn, seed, female, lineage.empty() ? joinerLineage(seed) : lineage);
+    });
     monsters_ = std::make_unique<MonsterSystem>(*things_, map_, *combat_, *health_, *fighters_, *raids_, *animals_, *defs_, time_, rng_);
     prisoners_ = std::make_unique<PrisonerSystem>(*things_, map_, *combat_, *health_, *jobs_, *fighters_, *raids_, *defs_, time_, rng_);
     prisoners_->setEventLog(&events_);
@@ -1870,12 +1874,12 @@ void Sim::wireFacilities() {
     facilities_->setLinks(std::move(links));
     jobs_->setFacilities(facilities_.get());
     jobs_->setBurials(burials_.get());
-    needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
                           [this](Entity bed) { return facilities_->sleepHunger(bed); });
-    health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
-    drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
-    mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
+    health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
     mood_->addSituation("friendUnburied", [this](Entity pawn) { return facilities_->friendUnburied(pawn) ? 0 : -1; });
@@ -4325,6 +4329,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
+    { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
+    { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -5042,6 +5048,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.hang.fy = hang->fy;
                 view.hang.shimmy = hang->shimmy * static_cast<float>(kStepsPerRealSecondAt1x);
                 view.z = hang->edgeZ - parkour_->rules().hangM;
+            } else if (aloftNow(reg, entity)) {
+                view.z = reg.get<Flight>(entity).z;
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
                 view.z = perch->z;
@@ -5071,7 +5079,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.jumpPackFuel = cap > 0.0f ? std::clamp(left / cap, 0.0f, 1.0f) : 0.0f;
                 view.jumpPackJumps = cost > 0.0f ? static_cast<int>(std::floor(left / cost + 1.0e-3f)) : 0;
             }
-            if (view.level == 0 && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
+            if (view.level == 0 && !aloftNow(reg, entity) && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
                 const WaterContact water = waterContactAt(map_, view.x, view.y, 0, bodyHeightM(entity));
                 view.waterDepth = water.depth;
                 view.swimming = water.swimming();
@@ -5700,7 +5708,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Thrown* t = reg.try_get<Thrown>(entity)) {
             view.thrown = true;
-            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y));
+            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y, pos.level));
             view.thrownVx = t->vx;
             view.thrownVy = t->vy;
             view.thrownVz = t->vz;
@@ -5710,6 +5718,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.heldBy = held->by;
             view.thrownLift = held->z;
         }
+        showFlight(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = grab->step;
             view.grabPrey = grab->prey;
@@ -6012,6 +6021,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
     }
+    showNests(out);
     out.skyFalls.clear();
     for (const SkyFall& f : clusters_->falls()) {
         SkyFallView view;
@@ -6303,6 +6313,7 @@ uint64_t Sim::stateHash() const {
     pods_->hashState(h);
     sites_->hashState(h);
     clusters_->hashState(h);
+    nests_->hashState(h);
     hashOtherMaps(h);
     hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));
@@ -6814,6 +6825,7 @@ uint64_t Sim::stateHash() const {
         inspirations_->hashThing(e, h);
         riding_->hashThing(e, h);
         thrown_->hashThing(e, h);
+        flight_->hashThing(e, h);
     }
     riding_->hashState(h);
     apparel_->hashState(h);

@@ -120,6 +120,8 @@ class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlightSystem;
+class NestSystem;
 class QuestSystem;
 class ShipSystem;
 class StarshipSystem;
@@ -672,6 +674,10 @@ public:
     // Riding animals and ground vehicles (docs/design/riding.md).
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
+    NestSystem& nests() { return *nests_; }
+    const NestSystem& nests() const { return *nests_; }
+    FlightSystem& flight() { return *flight_; }
+    const FlightSystem& flight() const { return *flight_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -904,6 +910,7 @@ private:
     bool lootCore(Entity pawn, Entity wreck, std::string& error);
     void autoPickUp();                                                          // Inventory.cpp
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
     void stepTowns();
@@ -995,6 +1002,9 @@ private:
     // The mounts and vehicles a raid brings (its faction's `raidMounts`).
     void mountRaiders(const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad);
     void setUpRiding();
+    void setUpFlight();  // SimWings.cpp
+    void showFlight(Entity entity, ThingView& view) const;
+    void showNests(Snapshot& out) const;
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
@@ -1141,6 +1151,8 @@ private:
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md

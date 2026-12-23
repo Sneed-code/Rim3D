@@ -215,6 +215,7 @@ private:
     void planCycle(int64_t start);
     void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
+    bool livesHere(const Def& faction) const;
     int64_t now() const;
     float day() const;
 

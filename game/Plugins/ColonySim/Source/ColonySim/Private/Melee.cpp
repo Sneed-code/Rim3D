@@ -10,6 +10,7 @@
 #include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Hold.h"
@@ -18,6 +19,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -96,6 +98,7 @@ void meleeReadRules(const DefDatabase& defs, MeleeRules& r) {
     num("shoulderBelowEye", r.shoulderBelowEye);
     num("strikeDepth", r.strikeDepth);
     num("reachSlack", r.reachSlack);
+    num("reachUp", r.reachUp);
     num("closeIn", r.closeIn);
     num("standGround", r.standGround);
     num("windupShare", r.windupShare);
@@ -570,6 +573,26 @@ const MeleeSystem::Tool* MeleeSystem::toolOf(Entity pawn, const Melee& m) const 
     return set != nullptr && m.tool < set->tools.size() ? &set->tools[m.tool] : nullptr;
 }
 
+bool MeleeSystem::passingBlow(Entity pawn, DefId& type, float& power, float& penetration) const {
+    bool weapon = false;
+    const ToolSet* set = toolsOf(pawn, weapon);
+    if (set == nullptr || !weapon) {
+        return false;
+    }
+    const Tool* best = nullptr;
+    for (const Tool& tool : set->tools) {
+        if (best == nullptr || tool.power > best->power) {
+            best = &tool;
+        }
+    }
+    const Entity item = things_.registry().get<Gear>(pawn).weapon;
+    const float blow = swingDamage(pawn) * combat_.meleeDamageFactor(item, best->damageType) * combat_.traitMeleeDamage(pawn);
+    type = best->damageType;
+    power = best->power * blow;
+    penetration = best->penetration * blow;
+    return true;
+}
+
 float MeleeSystem::reach(Entity pawn, bool fists) const {
     bool weapon = false;
     const ToolSet* set = toolsOf(pawn, weapon, fists);
@@ -618,6 +641,9 @@ bool MeleeSystem::inReach(Entity pawn, Entity target, bool fists) const {
     const float dx = b.x - a.x;
     const float dy = b.y - a.y;
     const float r = engageDistance(pawn, target, fists) + rules_.reachSlack;
+    if (std::fabs(rideLift(reg, pawn) - rideLift(reg, target)) > rules_.reachUp && (aloftNow(reg, pawn) || aloftNow(reg, target))) {
+        return false;  // over its head on the wing (flight.md)
+    }
     return a.level == b.level && dx * dx + dy * dy <= r * r;
 }
 

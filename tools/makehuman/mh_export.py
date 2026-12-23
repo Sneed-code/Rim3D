@@ -44,7 +44,7 @@ def log(*a):
 
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, add_twist_bones, follow_soft_bones, follow_skin_weights, add_tail, add_tusks, dump_vertices,  # noqa: E402
+from mh_common import (add_hair_bones, fit_garments, make_rule_garments, lengthen_tops, follow_skin_morphs, export_garments, bake_garment_cover, feather_hair_ends, add_cat_claws, add_cat_ears, flatten_human_ears, make_fur_textures, add_jewellery, write_body_areas, make_wrinkle_map, round_hair_ends, add_genital_bone, add_horns, add_morphs, add_soft_bones, add_body_soft_bones, add_twist_bones, follow_soft_bones, follow_skin_weights, add_tail, add_tusks, dump_vertices,  # noqa: E402
                        fuller_labia, innie_labia, labia_thick, add_labia_bones, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
@@ -303,6 +303,10 @@ try:
     # The Beast-Strain's head: no human ears (the creator's CatHead morph).
     if cfg.get("flatten_ears"):
         flatten_human_ears(rig, body, log=log)
+    # The harpy's: the person's own ears drawn out into long points (the creator's HarpyEars morph).
+    if cfg.get("long_ears"):
+        from mh_long_ears import draw_out_ears
+        draw_out_ears(rig, body, log=log, **cfg["long_ears"])
     # Soft tissue bones for jiggle (buttocks; the skeleton has the breast bones) and natural pubic hair.
     if cfg.get("soft_bones", True):
         add_soft_bones(rig, body, log=log)
@@ -312,6 +316,7 @@ try:
     # limb instead of at one joint ("twist_bones": false to leave them out).
     if cfg.get("twist_bones", True):
         add_twist_bones(rig, [body] + list(garments or []), log=log)
+    garments = list(garments or []) + make_rule_garments(rig, body, cfg.get("garments", []), log=log)
     # Garments were fitted before the soft bones existed: they take the skin's soft-bone weights, so they jiggle with it.
     if garments:
         lengthen_tops(body, garments, log=log)
@@ -392,6 +397,9 @@ try:
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
+        if limbs:
+            from mh_limbs import add_own_keys
+            add_own_keys(limbs, log=log)
         follow_skin_morphs(body, garments, log=log)  # (a limb's morphs are its own fits to each variant body: add_morphs)
         # Corrective morphs that keep the cloth outside the skin at bent joints (mh_bend_shapes.py; the game weights
         # them from the pawn's joints, GarmentBends.h).

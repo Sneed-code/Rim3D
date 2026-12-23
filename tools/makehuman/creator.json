@@ -535,6 +535,11 @@
         "CatHead": {
           "flatten_ears": true
         },
+        "HarpyEars": {
+          "long_ears": {
+            "length": 0.165
+          }
+        },
         "ElfEars": {
           "targets": {
             "l-ear-shape-pointed": 1.6,
@@ -5632,6 +5637,11 @@
         },
         "CatHead": {
           "flatten_ears": true
+        },
+        "HarpyEars": {
+          "long_ears": {
+            "length": 0.165
+          }
         },
         "ElfEars": {
           "targets": {

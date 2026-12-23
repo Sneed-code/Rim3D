@@ -1,0 +1,151 @@
+// The flight pose on a pawn's bones and on its wings (docs/design/flight.md).
+#include "PawnFlightNode.h"
+
+#include "Animation/AnimNodeBase.h"
+#include "AnimationRuntime.h"
+#include "BoneContainer.h"
+#include "BonePose.h"
+
+namespace
+{
+	/** The pose's frame (x to the body's left, y behind it, z up, metres) to a mesh's component space (cm, facing +y). */
+	FQuat PawnFlightTurn(const colony::PoseTurn& T)
+	{
+		return FQuat(-T.x, T.y, -T.z, T.w).GetNormalized();
+	}
+
+	FVector PawnFlightAt(const colony::PoseVec& V)
+	{
+		return FVector(V.x, -V.y, V.z) * 100.0;
+	}
+
+	/** The same for the right wing, which is given as a left one. */
+	FQuat PawnFlightMirrored(const FQuat& T)
+	{
+		return FQuat(T.X, -T.Y, -T.Z, T.W);
+	}
+}
+
+void FPawnFlightNode::Setup(const FReferenceSkeleton& Ref)
+{
+	bRest = true;
+	for (int32 I = 0; I < colony::kPoseBones; ++I)
+	{
+		Bones[I].BoneName = FName(colony::poseBoneName(I));
+		const int32 Bone = Ref.FindBoneIndex(Bones[I].BoneName);
+		if (Bone == INDEX_NONE)
+		{
+			bRest = false;
+			return;
+		}
+		const FTransform Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(Ref, Bone);
+		RestTurn[I] = Rest.GetRotation();
+		RestAt[I] = Rest.GetLocation();
+	}
+	const double RigHips = 100.0 * static_cast<double>(colony::FlightPoser::jointAtRest(0).z);
+	Size = RigHips > 1.0 ? RestAt[0].Z / RigHips : 1.0;
+}
+
+void FPawnFlightNode::InitializeBoneReferences(const FBoneContainer& RequiredBones)
+{
+	for (FBoneReference& Bone : Bones)
+	{
+		Bone.Initialize(RequiredBones);
+	}
+}
+
+bool FPawnFlightNode::IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones)
+{
+	return bRest && Bones[0].IsValidToEvaluate(RequiredBones);
+}
+
+void FPawnFlightNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms)
+{
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	FQuat Turn[colony::kPoseBones];
+	FVector At[colony::kPoseBones];
+	for (int32 I = 0; I < colony::kPoseBones; ++I)
+	{
+		const int32 Parent = colony::poseBoneParent(I);
+		Turn[I] = PawnFlightTurn(Pose.bone[static_cast<size_t>(I)]);
+		At[I] = Parent < 0 ? PawnFlightAt(Pose.hips) * Size : At[Parent] + Turn[Parent].RotateVector(RestAt[I] - RestAt[Parent]);
+		if (!Bones[I].IsValidToEvaluate(Container))
+		{
+			continue;  // a far level of detail without it
+		}
+		const FCompactPoseBoneIndex Index = Bones[I].GetCompactPoseIndex(Container);
+		FTransform Bone = Output.Pose.GetComponentSpaceTransform(Index);
+		Bone.SetRotation((Turn[I] * RestTurn[I]).GetNormalized());
+		Bone.SetLocation(At[I]);
+		OutBoneTransforms.Add(FBoneTransform(Index, Bone));
+	}
+	OutBoneTransforms.Sort(FCompareBoneTransformIndex());
+}
+
+void FHarpyWingAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
+{
+	FAnimInstanceProxy::PreUpdate(Instance, DeltaSeconds);
+	if (const UHarpyWingAnimInstance* Owner = Cast<UHarpyWingAnimInstance>(Instance))
+	{
+		Wings[0] = Owner->Wings[0];
+		Wings[1] = Owner->Wings[1];
+	}
+}
+
+bool FHarpyWingAnimProxy::Evaluate(FPoseContext& Output)
+{
+	Output.ResetToRefPose();
+	const FBoneContainer& Container = Output.Pose.GetBoneContainer();
+	const colony::WingPose& Rest = colony::FlightPoser::wingAtRest();
+	FCSPose<FCompactPose> Posed;
+	Posed.InitPose(Output.Pose);
+	TArray<FBoneTransform> Moved;
+	Moved.Reserve(2 * colony::kWingBones);
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		for (int32 I = 0; I < colony::kWingBones; ++I)
+		{
+			const FName Name(*FString::Printf(TEXT("%s%s"), UTF8_TO_TCHAR(colony::wingBoneName(I)), Side == 0 ? TEXT("_l") : TEXT("_r")));
+			const int32 MeshBone = Container.GetPoseBoneIndexForBoneName(Name);
+			if (MeshBone == INDEX_NONE)
+			{
+				continue;
+			}
+			const FCompactPoseBoneIndex Index = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshBone));
+			if (!Index.IsValid())
+			{
+				continue;
+			}
+			// How far it is from where it was built, spread flat; so the bone's own axes don't matter.
+			const auto Slot = static_cast<size_t>(I);
+			FQuat Turn = PawnFlightTurn(Wings[Side].turn[Slot] * Rest.turn[Slot].back());
+			FVector Move = PawnFlightAt(Wings[Side].at[Slot]) - PawnFlightAt(Rest.at[Slot]);
+			if (Side == 1)
+			{
+				Turn = PawnFlightMirrored(Turn);
+				Move.X = -Move.X;
+			}
+			FTransform Bone = Posed.GetComponentSpaceTransform(Index);
+			Bone.SetRotation((Turn * Bone.GetRotation()).GetNormalized());
+			Bone.AddToTranslation(Move);
+			Moved.Add(FBoneTransform(Index, Bone));
+		}
+	}
+	if (!Moved.IsEmpty())
+	{
+		Moved.Sort(FCompareBoneTransformIndex());
+		Posed.SafeSetCSBoneTransforms(Moved);
+	}
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(Posed), Output.Pose);
+	return true;
+}
+
+FAnimInstanceProxy* UHarpyWingAnimInstance::CreateAnimInstanceProxy()
+{
+	return new FHarpyWingAnimProxy(this);
+}
+
+void UHarpyWingAnimInstance::DestroyAnimInstanceProxy(FAnimInstanceProxy* Proxy)
+{
+	delete static_cast<FHarpyWingAnimProxy*>(Proxy);
+}

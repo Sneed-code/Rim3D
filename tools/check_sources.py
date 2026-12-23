@@ -21,6 +21,7 @@ OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/desig
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
+    "Gun_DroppedStone": "a stone a flyer lets go, thrown by the sim and never held (Rules/FlightRules stone)",
     "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN,
     "ShipStructuralBeam": OLD_SHIP, "ShipCryptosleepCasket": OLD_SHIP, "ShipReactor": OLD_SHIP, "ShipEngine": OLD_SHIP,
     "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,

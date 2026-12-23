@@ -74,9 +74,27 @@ std::vector<Entity> genesColonists(const Sim& sim) {
 
 }  // namespace
 
+TEST_CASE("genes: harpies are women only, whoever asks") {
+    const auto defs = genesTestDefs();
+    PawnLooks looks;
+    std::string error;
+    CHECK(generateLooks(*defs, 5, true, "Harpy", looks, error));
+    CHECK(looks.lineage == "Harpy");
+    CHECK(lineageGeneWith(*defs, *defs->find("Lineages", "Harpy"), "visual.harpyParts") != nullptr);
+    // A man who would be one (a scenario's lineage, a gender changed on the character screen) is a baseline human.
+    CHECK(generateLooks(*defs, 5, false, "Harpy", looks, error));
+    CHECK(looks.lineage == "Baseline");
+    CHECK_FALSE(setLineage(*defs, "Harpy", looks, error));
+    CHECK(looks.lineage == "Baseline");
+    CHECK_FALSE(error.empty());
+    looks.female = true;
+    CHECK(setLineage(*defs, "Harpy", looks, error));
+    CHECK(looks.lineage == "Harpy");
+}
+
 TEST_CASE("genes: every lineage's genes exist, the baseline only learns faster, and the effects add up") {
     const auto defs = genesTestDefs();
-    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain"}) {
+    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy"}) {
         PawnGenes genes;
         std::string error;
         CHECK_MESSAGE(makeGenes(*defs, lineage, genes, error), lineage << ": " << error);
