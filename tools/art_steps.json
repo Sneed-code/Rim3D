@@ -390,6 +390,22 @@
       "run": [{"commandlet": "AnimalRagdolls", "args": ["-nullrhi"]}]
     },
     {
+      "name": "bird-prep",
+      "what": "Cut the free crow into one wingbeat and three ways of sitting (assets/raw/birds, docs/design/birds.md)",
+      "inputs": ["tools/animals/bird_prep.py", "assets/bird_art.json"],
+      "needs": ["blender"],
+      "makes": ["assets/raw/birds/SM_Bird_Crow_Fly00.glb", "assets/raw/birds/SM_Bird_Crow_Sit0.glb"],
+      "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/animals/bird_prep.py", "--"]}]
+    },
+    {
+      "name": "bird-art",
+      "what": "Background birds",
+      "inputs": ["assets/bird_art.json", "game/Source/Rim3DEditor/BirdArtCommandlet.cpp"],
+      "after": ["bird-prep"],
+      "raw": ["assets/raw/birds"],
+      "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "pawn-looks",
       "what": "MetaHuman body looks",
       "run": [{"commandlet": "PawnLooks", "args": ["-nullrhi"]}]
