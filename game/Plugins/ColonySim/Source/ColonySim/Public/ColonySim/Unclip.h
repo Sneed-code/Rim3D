@@ -62,9 +62,10 @@ struct BoneTube {
 };
 
 // Tubes for every bone that carries at least `least` of the skin's points: along the longest way through them, as many side
-// by side as the shape is wider than deep (four at most), each end as thick as the skin there leaves room for.
+// by side as the shape is wider than deep (four at most), each end as thick as the skin there leaves room for. A bone whose
+// skin stands out more than `far` from them is measured in halves, then quarters.
 COLONY_API std::vector<BoneTube> measure(const std::vector<int>& parent, const std::vector<Frame>& rest, const std::vector<Skin>& skin,
-                                          int least = 12);
+                                          int least = 12, double far = 0.05);
 
 // ---- 2. Solving
 

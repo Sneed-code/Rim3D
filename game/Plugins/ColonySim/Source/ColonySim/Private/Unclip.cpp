@@ -153,7 +153,141 @@ Contact contact(const Tube& p, const Tube& q) {
     return best;
 }
 
-std::vector<BoneTube> measure(const std::vector<int>& parent, const std::vector<Frame>& rest, const std::vector<Skin>& skin, int least) {
+namespace {
+
+// Tubes for one lot of skin that hangs on a bone running `ahead` (zero: it ends there), and how far off them the skin is.
+struct Fit {
+    std::vector<Tube> tubes;
+    double off = 0.0;  // nine tenths of the skin is nearer than this
+    V3 mid;
+    V3 split;  // its longest way
+};
+Fit unclipFit(const std::vector<V3>& pts, const V3& ahead) {
+    Fit fit;
+    V3 mid;
+    for (const V3& p : pts) {
+        mid = add(mid, mul(p, 1.0 / static_cast<double>(pts.size())));
+    }
+    V3 axis[3];
+    unclipAxes(pts, mid, axis);
+    double lo[3];
+    double hi[3];
+    for (int i = 0; i < 3; ++i) {
+        std::vector<double> along;
+        along.reserve(pts.size());
+        for (const V3& p : pts) {
+            along.push_back(dot(sub(p, mid), axis[i]));
+        }
+        lo[i] = unclipShare(along, 0.02);
+        hi[i] = unclipShare(along, 0.98);
+    }
+    V3 centre = mid;
+    double half[3];
+    for (int i = 0; i < 3; ++i) {
+        centre = add(centre, mul(axis[i], 0.5 * (lo[i] + hi[i])));
+        half[i] = 0.5 * (hi[i] - lo[i]);
+    }
+    int run = 0;
+    if (dot(ahead, ahead) > 1e-12) {
+        for (int i = 1; i < 3; ++i) {
+            run = std::abs(dot(ahead, axis[i])) > std::abs(dot(ahead, axis[run])) ? i : run;
+        }
+    } else {
+        run = half[1] > half[0] ? (half[2] > half[1] ? 2 : 1) : (half[2] > half[0] ? 2 : 0);
+    }
+    int deep = (run + 1) % 3;
+    int broad = (run + 2) % 3;
+    if (half[deep] > half[broad]) {
+        std::swap(deep, broad);
+    }
+    const double thin = std::max(half[deep], 1e-6);
+    const bool across = half[broad] > half[run];
+    const V3 along = axis[across ? broad : run];
+    const V3 wide = axis[across ? run : broad];
+    const double longHalf = half[across ? broad : run];
+    const double wideHalf = half[across ? run : broad];
+    const int count = static_cast<int>(unclipClamp(std::floor(wideHalf / thin + 0.5), 1.0, 4.0));
+    std::vector<Tube> tubes;
+    for (int i = 0; i < count; ++i) {
+        const double side = count == 1 ? 0.0 : std::max(0.0, wideHalf - thin) * (2.0 * i / (count - 1) - 1.0);
+        const V3 c = add(centre, mul(wide, side));
+        const double reach = std::max(0.0, longHalf - thin);
+        tubes.push_back(Tube{sub(c, mul(along, reach)), add(c, mul(along, reach)), thin, thin});
+    }
+    // Each end as thick as the skin nearest to it leaves room for.
+    std::vector<std::array<std::vector<double>, 2>> room(tubes.size());
+    for (const V3& p : pts) {
+        size_t nearest = 0;
+        double best = kNever;
+        double where = 0.0;
+        for (size_t i = 0; i < tubes.size(); ++i) {
+            const V3 line = sub(tubes[i].b, tubes[i].a);
+            const double sq = dot(line, line);
+            const double t = sq > 1e-12 ? unclipClamp(dot(sub(p, tubes[i].a), line) / sq, 0.0, 1.0) : 0.5;
+            const double d = length(sub(p, unclipMix(tubes[i].a, tubes[i].b, t)));
+            if (d < best) {
+                best = d;
+                nearest = i;
+                where = t;
+            }
+        }
+        if (where <= 0.6) {
+            room[nearest][0].push_back(best);
+        }
+        if (where >= 0.4) {
+            room[nearest][1].push_back(best);
+        }
+    }
+    for (size_t i = 0; i < tubes.size(); ++i) {
+        Tube t = tubes[i];
+        if (room[i][0].size() + room[i][1].size() < 6) {
+            continue;  // no skin of its own there
+        }
+        const double a = room[i][0].size() >= 3 ? unclipShare(room[i][0], 0.25) : thin;
+        const double b = room[i][1].size() >= 3 ? unclipShare(room[i][1], 0.25) : thin;
+        t.ra = std::min(a, 1.25 * thin);
+        t.rb = std::min(b, 1.25 * thin);
+        fit.tubes.push_back(t);
+    }
+    std::vector<double> off;
+    off.reserve(pts.size());
+    for (const V3& p : pts) {
+        double nearest = kNever;
+        for (const Tube& t : fit.tubes) {
+            const V3 line = sub(t.b, t.a);
+            const double sq = dot(line, line);
+            const double u = sq > 1e-12 ? unclipClamp(dot(sub(p, t.a), line) / sq, 0.0, 1.0) : 0.5;
+            nearest = std::min(nearest, length(sub(p, unclipMix(t.a, t.b, u))) - (t.ra + (t.rb - t.ra) * u));
+        }
+        off.push_back(nearest);
+    }
+    fit.off = unclipShare(off, 0.9);
+    fit.mid = centre;
+    fit.split = axis[0];
+    return fit;
+}
+
+// Skin its tubes leave far out (the barrel of a big beast, a skull with its snout) is halved along its longest way and
+// each half measured for itself.
+void unclipSplit(const std::vector<V3>& pts, const V3& ahead, size_t least, int halvings, double far, std::vector<Tube>& out) {
+    const Fit fit = unclipFit(pts, ahead);
+    if (halvings > 0 && fit.off > far) {
+        std::vector<V3> half[2];
+        for (const V3& p : pts) {
+            half[dot(sub(p, fit.mid), fit.split) > 0.0 ? 1 : 0].push_back(p);
+        }
+        if (half[0].size() >= least && half[1].size() >= least) {
+            unclipSplit(half[0], ahead, least, halvings - 1, far, out);
+            unclipSplit(half[1], ahead, least, halvings - 1, far, out);
+            return;
+        }
+    }
+    out.insert(out.end(), fit.tubes.begin(), fit.tubes.end());
+}
+
+}  // namespace
+
+std::vector<BoneTube> measure(const std::vector<int>& parent, const std::vector<Frame>& rest, const std::vector<Skin>& skin, int least, double far) {
     std::vector<std::vector<V3>> of(rest.size());
     for (const Skin& s : skin) {
         if (s.bone >= 0 && static_cast<size_t>(s.bone) < rest.size()) {
@@ -166,29 +300,6 @@ std::vector<BoneTube> measure(const std::vector<int>& parent, const std::vector<
         if (pts.size() < static_cast<size_t>(std::max(4, least))) {
             continue;
         }
-        V3 mid;
-        for (const V3& p : pts) {
-            mid = add(mid, mul(p, 1.0 / static_cast<double>(pts.size())));
-        }
-        V3 axis[3];
-        unclipAxes(pts, mid, axis);
-        double lo[3];
-        double hi[3];
-        for (int i = 0; i < 3; ++i) {
-            std::vector<double> along;
-            along.reserve(pts.size());
-            for (const V3& p : pts) {
-                along.push_back(dot(sub(p, mid), axis[i]));
-            }
-            lo[i] = unclipShare(along, 0.02);
-            hi[i] = unclipShare(along, 0.98);
-        }
-        V3 centre = mid;
-        double half[3];
-        for (int i = 0; i < 3; ++i) {
-            centre = add(centre, mul(axis[i], 0.5 * (lo[i] + hi[i])));
-            half[i] = 0.5 * (hi[i] - lo[i]);
-        }
         // The way the bone itself runs: towards its children that carry skin. Its thickness is measured across that way, so a
         // slice of a back is as thick as the back is deep, however short the slice.
         V3 ahead;
@@ -197,69 +308,10 @@ std::vector<BoneTube> measure(const std::vector<int>& parent, const std::vector<
                 ahead = add(ahead, sub(rest[k].at, rest[bone].at));
             }
         }
-        int run = 0;
-        if (dot(ahead, ahead) > 1e-12) {
-            for (int i = 1; i < 3; ++i) {
-                run = std::abs(dot(ahead, axis[i])) > std::abs(dot(ahead, axis[run])) ? i : run;
-            }
-        } else {
-            run = half[1] > half[0] ? (half[2] > half[1] ? 2 : 1) : (half[2] > half[0] ? 2 : 0);
-        }
-        int deep = (run + 1) % 3;
-        int broad = (run + 2) % 3;
-        if (half[deep] > half[broad]) {
-            std::swap(deep, broad);
-        }
-        const double thin = std::max(half[deep], 1e-6);
-        const bool across = half[broad] > half[run];
-        const V3 along = axis[across ? broad : run];
-        const V3 wide = axis[across ? run : broad];
-        const double longHalf = half[across ? broad : run];
-        const double wideHalf = half[across ? run : broad];
-        const int count = static_cast<int>(unclipClamp(std::floor(wideHalf / thin + 0.5), 1.0, 4.0));
         std::vector<Tube> tubes;
-        for (int i = 0; i < count; ++i) {
-            const double side = count == 1 ? 0.0 : std::max(0.0, wideHalf - thin) * (2.0 * i / (count - 1) - 1.0);
-            const V3 c = add(centre, mul(wide, side));
-            const double reach = std::max(0.0, longHalf - thin);
-            tubes.push_back(Tube{sub(c, mul(along, reach)), add(c, mul(along, reach)), thin, thin});
-        }
-        // Each end as thick as the skin nearest to it leaves room for.
-        std::vector<std::array<std::vector<double>, 2>> room(tubes.size());
-        for (const V3& p : pts) {
-            size_t nearest = 0;
-            double best = kNever;
-            double where = 0.0;
-            for (size_t i = 0; i < tubes.size(); ++i) {
-                const V3 line = sub(tubes[i].b, tubes[i].a);
-                const double sq = dot(line, line);
-                const double t = sq > 1e-12 ? unclipClamp(dot(sub(p, tubes[i].a), line) / sq, 0.0, 1.0) : 0.5;
-                const double d = length(sub(p, unclipMix(tubes[i].a, tubes[i].b, t)));
-                if (d < best) {
-                    best = d;
-                    nearest = i;
-                    where = t;
-                }
-            }
-            if (where <= 0.6) {
-                room[nearest][0].push_back(best);
-            }
-            if (where >= 0.4) {
-                room[nearest][1].push_back(best);
-            }
-        }
-        for (size_t i = 0; i < tubes.size(); ++i) {
-            Tube t = tubes[i];
-            if (room[i][0].size() + room[i][1].size() < 6) {
-                continue;  // no skin of its own there
-            }
-            const double a = room[i][0].size() >= 3 ? unclipShare(room[i][0], 0.25) : thin;
-            const double b = room[i][1].size() >= 3 ? unclipShare(room[i][1], 0.25) : thin;
-            t.ra = std::min(a, 1.25 * thin);
-            t.rb = std::min(b, 1.25 * thin);
-            t.a = toLocal(rest[bone], t.a);
-            t.b = toLocal(rest[bone], t.b);
-            out.push_back(BoneTube{static_cast<int>(bone), t});
+        unclipSplit(pts, ahead, static_cast<size_t>(std::max(4, least)), 4, far, tubes);
+        for (const Tube& t : tubes) {
+            out.push_back(BoneTube{static_cast<int>(bone), Tube{toLocal(rest[bone], t.a), toLocal(rest[bone], t.b), t.ra, t.rb}});
         }
     }
     return out;
@@ -324,6 +376,13 @@ namespace {
 // out. An allowance rather than a weight, so that a hand sliding along a thigh comes out of it little by little.
 double unclipSocket(int link, double along, const Tuning& t) {
     return link > 0 ? 0.0 : 0.25 * t.unit * (1.0 - unclipClamp((along - t.socket) / 0.3, 0.0, 1.0));
+}
+
+// A limb whose very root is inside something (a hip between a beast's teeth) can't leave it there: as deep as the root is,
+// fading out along the first bone.
+double unclipRooted(const V3& root, double r, const Tube& in, double along) {
+    const double depth = along < 1.0 ? contact(Tube{root, root, r, r}, in).depth : 0.0;
+    return std::max(0.0, depth) * (1.0 - unclipClamp(along, 0.0, 1.0));
 }
 
 double unclipFloorDepth(const Tube& t, const Floor& f, double& along) {
@@ -396,7 +455,13 @@ double clipping(const Rig& rig, const std::vector<Tube>& own, const std::vector<
         int at = n;
         for (const Other& o : others) {
             for (int j = 0; j < o.count; ++j, ++at) {
-                note(contact(own[static_cast<size_t>(i)], o.tubes[j]).depth - skin, i, at);
+                const Tube& t = own[static_cast<size_t>(i)];
+                const Contact c = contact(t, o.tubes[j]);
+                if (c.depth - skin > worst) {
+                    const bool b = rig.along(i, 1.0) < rig.along(i, 0.0);
+                    const double socket = limb >= 0 && rig.linkOf(i) == 0 ? unclipRooted(b ? t.b : t.a, b ? t.rb : t.ra, o.tubes[j], rig.along(i, c.onP)) : 0.0;
+                    note(c.depth - skin - socket, i, at);
+                }
             }
         }
         if (dot(floor.n, floor.n) > 0.5) {
@@ -723,7 +788,11 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             if (hit.depth <= c.allow) {
                 continue;
             }
-            const double depth = hit.depth - c.allow - (q ? unclipSocket(p.link, p.alongA + (p.alongB - p.alongA) * hit.onP, tuning) : 0.0) -
+            const double along = p.alongA + (p.alongB - p.alongA) * hit.onP;
+            const double socket = q                ? unclipSocket(p.link, along, tuning)
+                                  : p.link == 0 ? unclipRooted(at[static_cast<size_t>(first[static_cast<size_t>(p.limb)])], p.at.ra, *c.fixed, along)
+                                                : 0.0;
+            const double depth = hit.depth - c.allow - socket -
                                  (q && q->limb >= 0 ? unclipSocket(q->link, q->alongA + (q->alongB - q->alongA) * hit.onQ, tuning) : 0.0);
             Touch& t = worstOf[static_cast<size_t>(p.limb)];
             if (depth > t.depth) {
@@ -842,15 +911,26 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         // animation afresh, and then round the trunk by its nearer and its further side.
         std::vector<V3> best = now;
         const std::vector<Touch> stuck = worstOf;
-        for (int way = farthest > 0.0 ? 0 : 1; way < 3 && left > 0.02 * tuning.unit; ++way) {
+        std::vector<double> depth(limbs.size());
+        for (size_t l = 0; l < limbs.size(); ++l) {
+            depth[l] = stuck[l].depth;
+        }
+        for (int way = farthest > 0.0 ? 0 : 1; way < 4 && left > 0.02 * tuning.unit; ++way) {
             now = at;
             for (size_t l = 0; way > 0 && l < limbs.size(); ++l) {
                 const Column* c = stuck[l].pair ? stuck[l].pair->round : nullptr;
-                if (!c || !c->on || !limbs[l].turns) {
-                    continue;
-                }
                 const size_t from = static_cast<size_t>(first[l]);
                 const size_t end = static_cast<size_t>(first[l + 1]) - 1;
+                if (way == 3 && depth[l] > 0.02 * tuning.unit && columns[0].on) {
+                    // Straight out the way the body itself lies: the legs of someone held in jaws, out past the teeth.
+                    const V3 out = mul(columns[0].way, dot(sub(at[from], columns[0].mid), columns[0].way) >= 0.0 ? 1.0 : -1.0);
+                    for (size_t j = from + 1; j <= end; ++j) {
+                        now[j] = add(now[j - 1], mul(out, bone[j]));
+                    }
+                }
+                if (way == 3 || !c || !c->on || !limbs[l].turns) {
+                    continue;
+                }
                 const V3 side = normal(cross(sub(at[end], at[from]), c->way));
                 const double on = dot(sub(at[from + 1], c->mid), side) >= 0.0 ? 1.0 : -1.0;
                 for (size_t j = from + 1; j <= end; ++j) {
@@ -858,10 +938,14 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 }
             }
             start = now;
-            const double then = settle();
-            if (then < left - 0.015 * tuning.unit) {
-                left = then;
-                best = now;
+            settle();
+            left = 0.0;
+            for (size_t l = 0; l < limbs.size(); ++l) {
+                if (worstOf[l].depth < depth[l] - 0.015 * tuning.unit) {
+                    depth[l] = worstOf[l].depth;
+                    std::copy(now.begin() + first[l], now.begin() + first[l + 1], best.begin() + first[l]);
+                }
+                left = std::max(left, depth[l]);
             }
         }
         now = best;

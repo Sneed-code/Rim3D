@@ -67,14 +67,16 @@ int uc_tubes(const Body* b, int* bone, int* limb, double* tubes) {
 }
 void uc_reset(Body* b) { b->solver.reset(); }
 // pose: bones x 12, changed in place. others: n x 8. floor: 1 for the ground at z 0. out: before, after, moved, tests.
-void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out) {
+void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws) {
+    Tuning tuning;
+    tuning.up = jaws ? colony::arm::V3{} : tuning.up;  // held in the air, a body is free to go any way
     std::vector<Frame> p;
     for (size_t i = 0; i < b->parent.size(); ++i) {
         p.push_back(frameOf(pose + 12 * i));
     }
     const std::vector<Tube> t = tubesOf(others, n);
     const std::vector<Other> o{Other{t.data(), n, share, trunk}};
-    const Report r = b->solver.step(b->rig, b->parent, p, o, floor ? Floor{{}, {0, 0, 1}} : Floor{}, seconds);
+    const Report r = b->solver.step(b->rig, b->parent, p, o, floor ? Floor{{}, {0, 0, 1}} : Floor{}, seconds, tuning);
     for (size_t i = 0; i < p.size(); ++i) {
         const Frame& f = p[i];
         const double v[12] = {f.at.x, f.at.y, f.at.z, f.x.x, f.x.y, f.x.z, f.y.x, f.y.y, f.y.z, f.z.x, f.z.y, f.z.z};
@@ -99,9 +101,15 @@ void uc_place(const Body* b, const double* pose, double* tubes) {
         }
     }
 }
-double uc_clip(const Body* b, const double* own, const double* others, int n, int floor, int* worst) {
+double uc_clip(const Body* b, const double* own, const double* others, int n, int floor, int* worst, int limbs) {
+    std::vector<Tube> mine = tubesOf(own, static_cast<int>(b->rig.tubes().size()));
+    for (size_t i = 0; i < mine.size() && limbs; ++i) {  // the limbs alone: the trunk out of the way
+        if (b->rig.limbOf(static_cast<int>(i)) < 0) {
+            mine[i] = Tube{{1e6, 0, 0}, {1e6, 0, 0}, 0, 0};
+        }
+    }
     const std::vector<Tube> t = tubesOf(others, n);
-    return clipping(b->rig, tubesOf(own, static_cast<int>(b->rig.tubes().size())), {Other{t.data(), n, 1.0, nullptr}}, floor ? Floor{{}, {0, 0, 1}} : Floor{}, Tuning{}, worst,
+    return clipping(b->rig, mine, {Other{t.data(), n, 1.0, nullptr}}, floor ? Floor{{}, {0, 0, 1}} : Floor{}, Tuning{}, worst,
                     worst + 1);
 }
 }
