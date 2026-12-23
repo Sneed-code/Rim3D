@@ -236,7 +236,9 @@ TEST_CASE("Home map: open, dry, level ground to build on, room for the ship and 
 TEST_CASE("Home map: the ship the colony came on lies on the spot the plan keeps for it, and she can be walked to") {
     for (const int size : {1000, 500}) {
         CAPTURE(size);
-        const Sim& sim = homeSim(size);
+        SimSettings settings = homeSettings(42, size);
+        settings.scenario = "CrashLanded";  // the one with the story
+        const Sim sim(settings, homeDefs());
         const PlanArea* spot = sim.map().plan() != nullptr ? sim.map().plan()->area("ship") : nullptr;
         const auto& sites = sim.sites().sites();
         const auto wreck = std::find_if(sites.begin(), sites.end(), [](const Site& s) { return s.key == "story.long_mercy"; });
