@@ -74,7 +74,7 @@ void leg_bend(void* b, int leg, int count, float* joints) {
     for (int i = 0; i < count; ++i) {
         j.push_back({joints[i * 3], joints[i * 3 + 1], joints[i * 3 + 2]});
     }
-    static_cast<Bridge*>(b)->gait.bend(static_cast<size_t>(leg), j);
+    static_cast<Bridge*>(b)->gait.bend(static_cast<size_t>(leg), j, &static_cast<Bridge*>(b)->ground);
     for (int i = 0; i < count; ++i) {
         joints[i * 3] = j[static_cast<size_t>(i)].x;
         joints[i * 3 + 1] = j[static_cast<size_t>(i)].y;

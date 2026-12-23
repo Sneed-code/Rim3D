@@ -379,7 +379,49 @@ void LegGait::follow(float seconds, const LegFrame& body, const Ground& ground, 
     last_ = body;
 }
 
-void LegGait::bend(size_t leg, std::vector<LegVec>& joints) const {
+LegVec LegGait::layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const {
+    const LegVec up = last_.up;
+    const auto over = [&](LegVec p, LegVec& floor) {
+        floor = p;
+        return ground(floor, floor) ? legDot(p - floor, up) : 1e9f;
+    };
+    // The floor under its toes, all round.
+    const float e = size_ * rules_.footShare;
+    LegVec mid, front, rear, left, right;
+    const float high = over(tip, mid);
+    if (high > size_ || over(tip + last_.forward * e, front) > 1e8f || over(tip - last_.forward * e, rear) > 1e8f ||
+        over(tip + last_.left * e, left) > 1e8f || over(tip - last_.left * e, right) > 1e8f) {
+        return ankleWay;
+    }
+    const float gx = std::clamp(legDot(front - rear, up) / (2.0f * e), -1.2f, 1.2f);
+    const float gy = std::clamp(legDot(left - right, up) / (2.0f * e), -1.2f, 1.2f);
+    // In a hollow the toes touch before the middle does.
+    const float hollow = std::max(legDot(front + rear - mid * 2.0f, up), legDot(left + right - mid * 2.0f, up)) * 0.5f;
+    tip = tip + up * std::max(0.0f, std::max(hollow, 0.0f) - high);
+    const LegVec normal = legUnit(up - last_.forward * gx - last_.left * gy, up);
+    // Standing it lies on the slope as it lies on even ground at rest; in the air it is the clip's.
+    const LegChain& own = legs_[leg];
+    const LegVec rest = own.rest[own.rest.size() - 2] - own.rest.back();
+    const LegVec even = legUnit(last_.forward * rest.x + last_.left * rest.y + up * rest.z, ankleWay);
+    LegVec axis = legCross(up, normal);
+    const float s = legLength(axis);
+    const LegVec laid = s > 1e-5f ? legTurn(even, axis * (1.0f / s), s, legDot(up, normal)) : even;
+    const float slope = std::hypot(gx, gy);
+    const float share = std::clamp(slope * 4.0f, 0.0f, 1.0f) * std::clamp(1.0f - high / (size_ * 0.12f), 0.0f, 1.0f);
+    LegVec way = legUnit(ankleWay + (laid - ankleWay) * share, laid);
+    // And no part of it goes through what is behind it.
+    for (int i = 0; i < 8; ++i) {
+        LegVec floor;
+        const float girth = size_ * rules_.girthShare;
+        if (over(tip + way * (ankle * 0.5f), floor) >= girth * 0.5f && over(tip + way * ankle, floor) >= girth) {
+            break;
+        }
+        way = legUnit(way + normal * 0.3f, normal);
+    }
+    return way;
+}
+
+void LegGait::bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground) const {
     if (leg >= feet_.size() || joints.size() < 3) {
         return;
     }
@@ -411,18 +453,54 @@ void LegGait::bend(size_t leg, std::vector<LegVec>& joints) const {
         }
     }
     // Then fold or open it to the right length, a pass from the foot and one from the hip (FABRIK).
-    for (int pass = 0; pass < 14; ++pass) {
-        if (legLength(joints.back() - target) < whole * 0.0008f) {
+    const auto solve = [&](const auto& foot, const auto& keep) {
+        for (int pass = 0; pass < 14; ++pass) {
+            if (pass > 0 && legLength(joints.back() - target) < whole * 0.0008f) {
+                break;
+            }
+            joints.back() = target;
+            for (size_t i = joints.size() - 1; i-- > 0;) {
+                joints[i] = joints[i + 1] + legUnit(joints[i] - joints[i + 1], want * -1.0f) * lengths[i];
+                if (i + 2 == joints.size()) {
+                    foot(joints[i]);
+                } else if (i > 0) {
+                    keep(joints[i], joints[i + 1]);
+                }
+            }
+            joints.front() = hip;
+            for (size_t i = 0; i + 1 < joints.size(); ++i) {
+                joints[i + 1] = joints[i] + legUnit(joints[i + 1] - joints[i], want) * lengths[i];
+            }
+        }
+    };
+    solve([](LegVec&) {}, [](LegVec&, LegVec) {});
+    if (ground == nullptr || leg >= legs_.size()) {
+        return;
+    }
+    const LegVec up = last_.up;
+    const float ankle = lengths.back();
+    const LegVec way2 = layFoot(leg, legUnit(joints[joints.size() - 2] - joints.back(), up), ankle, target, *ground);
+    const float girth = size_ * rules_.girthShare;
+    const auto short01 = [&](LegVec p, float room) {  // how far this place is short of its room over the ground
+        LegVec floor = p;
+        return (*ground)(floor, floor) ? room - legDot(p - floor, up) : 0.0f;
+    };
+    for (int go = 0; go < 3; ++go) {
+        solve([&](LegVec& joint) { joint = target + way2 * ankle; },
+              [&](LegVec& joint, LegVec below) {
+                  // Every joint further up stays over the ground too, and so does the middle of the bone under it.
+                  const float more = std::max(short01(joint, girth * 1.6f), 2.0f * short01((joint + below) * 0.5f, girth * 1.6f));
+                  joint = more > 0.0f ? joint + up * more : joint;
+              });
+        // A leg pulled too long to go round a hump goes over it: the foot rather comes off a little than sinks in.
+        float sunk = short01(joints.back(), 0.0f);
+        for (size_t i = 1; i + 1 < joints.size(); ++i) {
+            sunk = std::max({sunk, short01(joints[i], girth * (i + 2 == joints.size() ? 0.7f : 1.3f)), short01((joints[i] + joints[i + 1]) * 0.5f, girth * (i + 2 == joints.size() ? 0.35f : 1.2f))});
+        }
+        if (sunk < size_ * 0.004f) {
             break;
         }
-        joints.back() = target;
-        for (size_t i = joints.size() - 1; i-- > 0;) {
-            joints[i] = joints[i + 1] + legUnit(joints[i] - joints[i + 1], want * -1.0f) * lengths[i];
-        }
-        joints.front() = hip;
-        for (size_t i = 0; i + 1 < joints.size(); ++i) {
-            joints[i + 1] = joints[i] + legUnit(joints[i + 1] - joints[i], want) * lengths[i];
-        }
+        target = target + up * std::min(sunk, size_ * 0.2f);
     }
 }
 

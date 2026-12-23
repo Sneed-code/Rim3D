@@ -28,6 +28,10 @@ size (a bump that troubles a spider is nothing to a thrumbo), and slope counts t
 All numbers are in `LegGaitRules`; nothing is random (which foot slips follows from its step count). Two ways in:
 
 - `step`: the rule makes the steps itself (hive insects, legs listed in `rig.legs`).
+- Up close `bend` gets the ground too: a standing foot lies to the slope under its toes, and no part of the leg goes through a
+  hump (knees go round or over it, the foot comes off a little rather than sinks in). `footShare` and `girthShare` are the
+  foot's reach and the leg's thickness. Measured on the warrior over broken ground: at most 15 cm deep before, now a claw tip
+  of 1 to 4 cm.
 - `follow`: the clip keeps its own walk and the rule lays it on the ground. For everything else. On an even floor it changes
   nothing. A two-legged body stays upright and lets its hips down to the lower foot instead of tilting. The clip plays a
   little faster on rough ground, for the shorter steps.

@@ -320,3 +320,45 @@ TEST_CASE("Leg gait: legs are found in any skeleton by shape: a dog, a man, a si
     }
     CHECK(findLegs(snake).empty());
 }
+
+TEST_CASE("Leg gait: no part of a leg goes into the ground, however broken it is, and bones keep their length") {
+    const LegGait::Ground ground = [](LegVec near, LegVec& out) {
+        out = {near.x, near.y, 1.4f * gaitBumps(near.x, near.y)};
+        return true;
+    };
+    for (const int pairs : {2, 3, 4}) {
+        CAPTURE(pairs);
+        const std::vector<LegChain> legs = gaitLegs(pairs);
+        LegGait gait;
+        gait.init(legs, LegGaitRules{});
+        gait.reset(gaitAt(0, 0, 0), ground);
+        float deepest = 0.0f, deepestWithout = 0.0f, stretched = 0.0f;
+        for (int i = 1; i <= 600; ++i) {
+            gait.step(1.0f / 60.0f, gaitAt(0.9f * static_cast<float>(i) / 60.0f, 0, 0), ground);
+            for (size_t l = 0; l < gait.count(); ++l) {
+                std::vector<LegVec> clip;
+                for (const LegVec& j : legs[l].rest) {
+                    clip.push_back(gait.frame().toWorld(j));
+                }
+                const auto sunk = [&](const LegGait::Ground* with) {
+                    std::vector<LegVec> joints = clip;
+                    gait.bend(l, joints, with);
+                    float worst = 0.0f;
+                    for (size_t j = 0; j + 1 < joints.size(); ++j) {
+                        stretched = std::max(stretched, std::fabs(gaitGap(joints[j], joints[j + 1]) - gaitGap(clip[j], clip[j + 1])));
+                        for (int k = 0; k <= 4; ++k) {
+                            const LegVec p = joints[j] + (joints[j + 1] - joints[j]) * (0.25f * static_cast<float>(k));
+                            worst = std::max(worst, 1.4f * gaitBumps(p.x, p.y) - p.z);
+                        }
+                    }
+                    return worst;
+                };
+                deepest = std::max(deepest, sunk(&ground));
+                deepestWithout = std::max(deepestWithout, sunk(nullptr));
+            }
+        }
+        CAPTURE(deepestWithout);
+        CHECK(deepest < 0.02f);
+        CHECK(stretched < 0.001f);
+    }
+}

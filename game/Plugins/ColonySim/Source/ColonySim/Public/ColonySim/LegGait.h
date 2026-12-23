@@ -61,6 +61,8 @@ struct LegGaitRules {
     float holdShare = 0.20f;      // how far round its place a foot looks for a better hold
     float slipSlope = 0.42f;      // a hold steeper than this may give way
     float slipShare = 0.10f;      // the way a foot slips
+    float footShare = 0.10f;      // how far a foot's toes or claws reach round its tip
+    float girthShare = 0.06f;     // how thick a leg is by the foot: this much room between its middle and the ground, 1.6 times that higher up
 };
 
 // One leg, front pair first. `rest`: its joints from the hip to the tip of the foot in the body's space, as it stands.
@@ -112,15 +114,17 @@ public:
     // The body's place, laid to the ground and leaning over its feet: draw the model here, then bend the legs.
     const LegFrame& frame() const { return drawn_; }
     const LegFoot& foot(size_t leg) const { return feet_[leg]; }
-    // How far through its longest stretch a leg is allowed to go: 1, straight.
     // Bends a leg: `joints` (world, hip to foot tip, as the clip has them in the drawn frame) go to reach its foot.
     // The hip stays, lengths stay, and it bends the way the clip had it.
-    void bend(size_t leg, std::vector<LegVec>& joints) const;
+    // With `ground` the leg keeps out of it: the foot lies to the slope it stands on and no part of the leg goes through a hump.
+    void bend(size_t leg, std::vector<LegVec>& joints, const Ground* ground = nullptr) const;
     float size() const { return size_; }
 
 private:
     bool mayLift(size_t leg) const;
     void lift(size_t leg, LegVec to, float seconds);
+    // How the foot of a bent leg lies on the ground: moves its tip up where its toes would sink, returns the way to the ankle.
+    LegVec layFoot(size_t leg, LegVec ankleWay, float ankle, LegVec& tip, const Ground& ground) const;
     LegVec findHold(LegVec at, const LegFrame& now, const Ground& ground) const;
     void feelGround(float unevenness, float slope, float dt);
     void layBody(const LegFrame& now, const Ground& ground, const std::vector<LegVec>& stand, const std::vector<bool>& down, float tilt, float dt);

@@ -186,7 +186,7 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 		}
 		Joints.push_back(LegPlantToSolver(Component.TransformPosition(Bones.Last().TransformPosition(Leg.Tip)) - Origin));
 		const std::vector<colony::LegVec> Had = Joints;
-		Gait.bend(static_cast<size_t>(L), Joints);
+		Gait.bend(static_cast<size_t>(L), Joints, bCareful ? &Height : nullptr);
 		if (bHold)
 		{
 			// A leg the strike lifts well off the ground is the clip's own while it is up (the front pair of a spider): its
