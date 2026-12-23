@@ -8,6 +8,7 @@
 #include "IAssetTools.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceConstant.h"
 #include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionConstant.h"
@@ -29,7 +30,10 @@
 #include "Serialization/JsonSerializer.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
+#include "UObject/StrongObjectPtr.h"
+#include "UObject/UObjectGlobals.h"
 
+#include "MicroSurface.h"
 #include "WetnessShared.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogWetLook, Log, All);
@@ -212,6 +216,14 @@ namespace
 			Parameter.DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
 			bChanged = true;
 		}
+		if (!Collection->GetParameterId(WetnessShared::MicroParam).IsValid())
+		{
+			// On until the game says otherwise: the title and the creator have no colony to ask.
+			FCollectionScalarParameter& Parameter = Collection->ScalarParameters.AddDefaulted_GetRef();
+			Parameter.ParameterName = WetnessShared::MicroParam;
+			Parameter.DefaultValue = 1.0f;
+			bChanged = true;
+		}
 		if (bChanged)
 		{
 			Collection->PostEditChange();
@@ -368,9 +380,14 @@ namespace
 		return FString(Material->bTangentSpaceNormal ? WetLookWearInTangent : WetLookWearInWorld) + Wear.Code;
 	}
 
-	/** The shader's Flat input: 1 a plain surface, 0 a model, -1 a model whose material has its own detail. */
-	float WetLookFlatness(const UMaterial* Material)
+	/** The shader's Flat input: 1 a plain surface, 0 a model, -1 a model whose material has its own detail (the grain
+	 *  every model shares counts: never two kinds of detail on one thing). */
+	float WetLookFlatness(const UMaterial* Material, bool bMicro)
 	{
+		if (bMicro)
+		{
+			return -1.0f;
+		}
 		const FString Name = Material->GetOutermost()->GetName();
 		for (const TCHAR* Own : WetLookOwnDetail)
 		{
@@ -459,7 +476,7 @@ namespace
 	 *  (output 3) with the detail new builds have and the
 	 *  marks of the weather, feet, hands and fire on them. Does nothing on anything but a marked piece of a base. */
 	UMaterialExpressionCustom* WetLookWearNode(UMaterial* Material, const FWetLookWear& Wear, UMaterialParameterCollection* Collection,
-		UMaterialExpression* Colour, const FExpressionInput& Rough, const FExpressionInput& Metal, const FExpressionInput& Normal)
+		UMaterialExpression* Colour, const FExpressionInput& Rough, const FExpressionInput& Metal, const FExpressionInput& Normal, bool bMicro)
 	{
 		auto* Node = WetLookCustom(Material, TEXT("Wear"), CMOT_Float3, *WetLookWearCodeFor(Material, Wear), -300, -1100);
 		WetLookInputNode(Node, TEXT("Base"), Colour);
@@ -467,7 +484,7 @@ namespace
 		WetLookInput(Node, TEXT("Metal"), Metal);
 		WetLookInput(Node, TEXT("Nrm"), Normal);
 		auto* Flat = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -1700, -1960));
-		Flat->R = WetLookFlatness(Material);
+		Flat->R = WetLookFlatness(Material, bMicro);
 		WetLookInputNode(Node, TEXT("Flat"), Flat);
 		WetLookInputNode(Node, TEXT("P"), WetLookNode(Material, UMaterialExpressionWorldPosition::StaticClass(), -1700, -1900));
 		WetLookInputNode(Node, TEXT("N"), WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -1700, -1840));
@@ -569,8 +586,66 @@ namespace
 		return Rewired > 0;
 	}
 
+	/** What feeds a material output, or a node with its constant. */
+	FExpressionInput WetLookScalarSource(UMaterial* Material, const FScalarMaterialInput& From, float Default, int32 Y)
+	{
+		if (From.Expression)
+		{
+			return From;
+		}
+		auto* Constant = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -700, Y));
+		Constant->R = From.UseConstant ? From.Constant : Default;
+		FExpressionInput In;
+		In.Connect(0, Constant);
+		return In;
+	}
+
+	/** What feeds the normal, or a node with the flat one. */
+	FExpressionInput WetLookNormalSource(UMaterial* Material)
+	{
+		const UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
+		if (Data->Normal.Expression)
+		{
+			return Data->Normal;
+		}
+		FExpressionInput In;
+		if (Material->bTangentSpaceNormal)
+		{
+			auto* Straight = Cast<UMaterialExpressionConstant3Vector>(WetLookNode(Material, UMaterialExpressionConstant3Vector::StaticClass(), -700, 1300));
+			Straight->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
+			In.Connect(0, Straight);
+		}
+		else
+		{
+			In.Connect(0, WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -700, 1300));
+		}
+		return In;
+	}
+
+	/** Whether a material gets the grain every model shares (docs/design/micro-surfaces.md). */
+	bool WetLookTakesMicro(const UMaterial* Material, const MicroSurface::FLibrary& Micro)
+	{
+		return Micro.IsReady() && !Micro.Leaves(Material->GetOutermost()->GetName());
+	}
+
+	/** Puts the grain between the material's own maps and its outputs; null if it has no colour to work on. */
+	UMaterialExpressionCustom* WetLookAddMicro(UMaterial* Material, const MicroSurface::FLibrary& Micro, UMaterialParameterCollection* Collection)
+	{
+		const UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
+		if (!Data || !Data->BaseColor.Expression)
+		{
+			return nullptr;
+		}
+		const FExpressionInput Rough = WetLookScalarSource(Material, Data->Roughness, 0.5f, 1500);
+		const FExpressionInput Metal = WetLookScalarSource(Material, Data->Metallic, 0.0f, 1400);
+		const FExpressionInput Normal = WetLookNormalSource(Material);
+		return MicroSurface::AddNode(Material, Micro, Collection, Micro.RuleFor(Material->GetOutermost()->GetName()), Material->bUsedWithSkeletalMesh,
+			Data->BaseColor, Rough, Metal, Normal);
+	}
+
 	/** Darker and glossier by the wet amount: wraps whatever feeds BaseColor and Roughness. */
-	bool WetLookWrap(UMaterial* Material, EWetLookMode Mode, UMaterialParameterCollection* Collection, UTexture2D* Cover, const FWetLookWear& Wear)
+	bool WetLookWrap(UMaterial* Material, EWetLookMode Mode, UMaterialParameterCollection* Collection, UTexture2D* Cover, const FWetLookWear& Wear,
+		const MicroSurface::FLibrary& Micro)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
 		if (!Data || !Data->BaseColor.Expression)
@@ -598,17 +673,21 @@ namespace
 		}
 		WetLookPlaceInputs(Material, Amount, Mode, Collection, Cover, 1700);
 
-		// The roughness as it was (a constant if nothing fed it).
+		// The colour, roughness and normal as they were, with the grain every model shares on them.
+		FExpressionInput BaseIn = Data->BaseColor;
 		FExpressionInput RoughIn;
-		if (Data->Roughness.Expression)
+		FExpressionInput NormalIn;
+		UMaterialExpressionCustom* Grain = WetLookTakesMicro(Material, Micro) ? WetLookAddMicro(Material, Micro, Collection) : nullptr;
+		if (Grain)
 		{
-			RoughIn = Data->Roughness;
+			BaseIn = FExpressionInput();
+			BaseIn.Connect(0, Grain);
+			RoughIn.Connect(1, Grain);
+			NormalIn.Connect(2, Grain);
 		}
 		else
 		{
-			auto* Constant = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -700, 1500));
-			Constant->R = Data->Roughness.UseConstant ? Data->Roughness.Constant : 0.5f;
-			RoughIn.Connect(0, Constant);
+			RoughIn = WetLookScalarSource(Material, Data->Roughness, 0.5f, 1500);
 		}
 
 		auto* Colour = WetLookCustom(Material, TEXT("Colour"), CMOT_Float3, WetLookColourCode, -150, -700);
@@ -616,7 +695,7 @@ namespace
 		{
 			// Cracks under the wet: a damaged building's colour first, then the water on it.
 			auto* Damage = WetLookCustom(Material, TEXT("Damage"), CMOT_Float3, WetLookDamageCode, -450, -900);
-			WetLookInput(Damage, TEXT("Base"), Data->BaseColor);
+			WetLookInput(Damage, TEXT("Base"), BaseIn);
 			WetLookInputNode(Damage, TEXT("P"), WetLookNode(Material, UMaterialExpressionWorldPosition::StaticClass(), -900, -900));
 			WetLookInputNode(Damage, TEXT("N"), WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -900, -840));
 			auto* D = Cast<UMaterialExpressionPerInstanceCustomData>(WetLookNode(Material, UMaterialExpressionPerInstanceCustomData::StaticClass(), -900, -780));
@@ -626,33 +705,12 @@ namespace
 			if (Wear.IsReady() && WetLookTakesWear(Material))
 			{
 				// The marks of age over the cracks and under the wet.
-				FExpressionInput MetalIn;
-				if (Data->Metallic.Expression)
+				const FExpressionInput MetalIn = WetLookScalarSource(Material, Data->Metallic, 0.0f, 1400);
+				if (!Grain)
 				{
-					MetalIn = Data->Metallic;
+					NormalIn = WetLookNormalSource(Material);
 				}
-				else
-				{
-					auto* Constant = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -700, 1400));
-					Constant->R = Data->Metallic.UseConstant ? Data->Metallic.Constant : 0.0f;
-					MetalIn.Connect(0, Constant);
-				}
-				FExpressionInput NormalIn;
-				if (Data->Normal.Expression)
-				{
-					NormalIn = Data->Normal;
-				}
-				else if (Material->bTangentSpaceNormal)
-				{
-					auto* Straight = Cast<UMaterialExpressionConstant3Vector>(WetLookNode(Material, UMaterialExpressionConstant3Vector::StaticClass(), -700, 1300));
-					Straight->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
-					NormalIn.Connect(0, Straight);
-				}
-				else
-				{
-					NormalIn.Connect(0, WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -700, 1300));
-				}
-				UMaterialExpressionCustom* Worn = WetLookWearNode(Material, Wear, Collection, Damage, RoughIn, MetalIn, NormalIn);
+				UMaterialExpressionCustom* Worn = WetLookWearNode(Material, Wear, Collection, Damage, RoughIn, MetalIn, NormalIn, Grain != nullptr);
 				WetLookInputNode(Colour, TEXT("Base"), Worn);
 				RoughIn = FExpressionInput();
 				RoughIn.Connect(1, Worn);
@@ -662,11 +720,19 @@ namespace
 			else
 			{
 				WetLookInputNode(Colour, TEXT("Base"), Damage);
+				if (Grain)
+				{
+					UMaterialEditingLibrary::ConnectMaterialProperty(Grain, TEXT("OutNormal"), MP_Normal);
+				}
 			}
 		}
 		else
 		{
-			WetLookInput(Colour, TEXT("Base"), Data->BaseColor);
+			WetLookInput(Colour, TEXT("Base"), BaseIn);
+			if (Grain)
+			{
+				UMaterialEditingLibrary::ConnectMaterialProperty(Grain, TEXT("OutNormal"), MP_Normal);
+			}
 		}
 		WetLookInput(Colour, TEXT("Rough"), RoughIn);
 		WetLookInputNode(Colour, TEXT("A"), Amount);
@@ -734,11 +800,21 @@ namespace
 				return false;
 			}
 		}
-		const UMaterialExpressionCustom* Damage = Cast<UMaterialExpressionCustom>(Base->Expression);
-		if (Damage && Damage->Description.StartsWith(WetLookTag))
+		const UMaterialExpressionCustom* Damage = WetLookFind(Material, TEXT("Damage"));
+		if (Damage && Base->Expression == Damage)
 		{
 			Base = WetLookInputOf(Damage, TEXT("Base"));
 			if (!Base)
+			{
+				return false;
+			}
+		}
+		if (const UMaterialExpressionCustom* Grain = WetLookFind(Material, TEXT("Micro")); Grain && Base->Expression == Grain)
+		{
+			Base = WetLookInputOf(Grain, TEXT("Base"));
+			Rough = WetLookInputOf(Grain, TEXT("Rough"));
+			Normal = WetLookInputOf(Grain, TEXT("Nrm"));
+			if (!Base || !Rough || !Normal)
 			{
 				return false;
 			}
@@ -775,6 +851,14 @@ namespace
 				{
 					Remove.Add(From);
 				}
+			}
+		}
+		// The grain's nodes feed each other (rest pose, its change over a pixel), so they go by their mark.
+		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
+		{
+			if (Expression && Expression->Desc == MicroSurface::NodeTag)
+			{
+				Remove.Add(Expression.Get());
 			}
 		}
 		Remove.Remove(OldBase.Expression);
@@ -840,13 +924,123 @@ namespace
 		return PackageName.Contains(TEXT("/Clothes/")) || Asset.StartsWith(TEXT("M_Pawn")) ? EWetLookMode::Worn : EWetLookMode::World;
 	}
 
+	/** True when the material has the grain it should have (without its layers whatever is there stays). */
+	bool WetLookMicroCurrent(const UMaterial* Material, const MicroSurface::FLibrary& Micro)
+	{
+		if (!Micro.IsReady())
+		{
+			return true;
+		}
+		const UMaterialExpressionCustom* Grain = WetLookFind(Material, TEXT("Micro"));
+		return WetLookTakesMicro(Material, Micro) ? Grain && Grain->Code == Micro.CodeFor(Material) : Grain == nullptr;
+	}
+
+	/** The grain alone, for people's materials that have their own wet look (the MakeHuman clothes and limbs). */
+	bool WetLookMicroOnly(UMaterial* Material, const MicroSurface::FLibrary& Micro, UMaterialParameterCollection* Collection)
+	{
+		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
+		if (!Data)
+		{
+			return false;
+		}
+		if (const UMaterialExpressionCustom* Old = WetLookFind(Material, TEXT("Micro")); Old && Data->BaseColor.Expression == Old)
+		{
+			const FExpressionInput Base = *WetLookInputOf(Old, TEXT("Base"));
+			const FExpressionInput Rough = *WetLookInputOf(Old, TEXT("Rough"));
+			const FExpressionInput Normal = *WetLookInputOf(Old, TEXT("Nrm"));
+			Data->BaseColor.Connect(Base.OutputIndex, Base.Expression);
+			Data->Roughness.Connect(Rough.OutputIndex, Rough.Expression);
+			Data->Normal.Connect(Normal.OutputIndex, Normal.Expression);
+		}
+		TArray<UMaterialExpression*> Gone;
+		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
+		{
+			if (Expression && Expression->Desc == MicroSurface::NodeTag)
+			{
+				Gone.Add(Expression.Get());
+			}
+		}
+		for (UMaterialExpression* Expression : Gone)
+		{
+			UMaterialEditingLibrary::DeleteMaterialExpression(Material, Expression);
+		}
+		UMaterialExpressionCustom* Grain = WetLookAddMicro(Material, Micro, Collection);
+		if (!Grain)
+		{
+			return false;
+		}
+		UMaterialEditingLibrary::ConnectMaterialProperty(Grain, TEXT(""), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Grain, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Grain, TEXT("OutNormal"), MP_Normal);
+		return true;
+	}
+
+	/** Tells the instances the list names what they are made of (cloth, wood, stone); the rest work it out per pixel. */
+	void WetLookMicroInstances(IAssetRegistry& Registry, const MicroSurface::FLibrary& Micro, bool bListOnly, int32& Set, int32& Failed)
+	{
+		FARFilter Filter;
+		Filter.PackagePaths.Add(FName(WetLookGeneratedRoot));
+		Filter.bRecursivePaths = true;
+		Filter.ClassPaths.Add(UMaterialInstanceConstant::StaticClass()->GetClassPathName());
+		TArray<FAssetData> Instances;
+		Registry.GetAssets(Filter, Instances);
+		int32 Loaded = 0;
+		for (const FAssetData& Asset : Instances)
+		{
+			const FString Name = Asset.PackageName.ToString();
+			const MicroSurface::FRule* Rule = Micro.Leaves(Name) ? nullptr : Micro.RuleFor(Name);
+			if (!Rule)
+			{
+				continue;
+			}
+			// Each brings its textures along: let go of them now and then.
+			if (++Loaded % 100 == 0)
+			{
+				CollectGarbage(RF_NoFlags);
+			}
+			UMaterialInstanceConstant* Instance = Cast<UMaterialInstanceConstant>(Asset.GetAsset());
+			if (!Instance)
+			{
+				continue;
+			}
+			bool bChanged = false;
+			const TPair<FName, float> Wanted[] = {{MicroSurface::BodyParam, Rule->Body}, {MicroSurface::BareParam, Rule->Bare}, {MicroSurface::AmountParam, Rule->Amount}};
+			for (const TPair<FName, float>& Want : Wanted)
+			{
+				float Now = 0.0f;
+				// False for materials without the grain (glass, glows): nothing to set.
+				if (Instance->GetScalarParameterValue(FMaterialParameterInfo(Want.Key), Now) && !FMath::IsNearlyEqual(Now, Want.Value))
+				{
+					bChanged = true;
+					if (!bListOnly)
+					{
+						Instance->SetScalarParameterValueEditorOnly(FMaterialParameterInfo(Want.Key), Want.Value);
+					}
+				}
+			}
+			if (bChanged)
+			{
+				++Set;
+				if (!bListOnly)
+				{
+					Instance->PostEditChange();
+					Failed += WetLookSave(Instance) ? 0 : 1;
+				}
+			}
+		}
+	}
+
 	/** True when a wrapped material is wrapped as wanted: the right mode, and in the world the damage look and this wear too. */
-	bool WetLookWrapCurrent(const UMaterial* Material, EWetLookMode Mode, const FWetLookWear& Wear)
+	bool WetLookWrapCurrent(const UMaterial* Material, EWetLookMode Mode, const FWetLookWear& Wear, const MicroSurface::FLibrary& Micro)
 	{
 		const UMaterialExpressionCustom* Amount = WetLookFind(Material, TEXT("Amount"));
 		if (!Amount)
 		{
 			return true;  // ground-style (own wetness masked by roofs): nothing to bring up to date
+		}
+		if (!WetLookMicroCurrent(Material, Micro))
+		{
+			return false;
 		}
 		const bool bWorn = Amount->Code == WetLookWornCode;
 		if (bWorn != (Mode == EWetLookMode::Worn))
@@ -917,6 +1111,14 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 	}
 
 	const FWetLookWear Wear = WetLookMakeWear();
+	FString WhyNoMicro;
+	const MicroSurface::FLibrary Micro = MicroSurface::Load(WhyNoMicro);
+	// The instances' clean-up below must not free it.
+	const TStrongObjectPtr<UTexture2DArray> KeepMicro(Micro.Layers);
+	if (!Micro.IsReady())
+	{
+		UE_LOG(LogWetLook, Warning, TEXT("Models get no close-up grain: %s"), *WhyNoMicro);
+	}
 
 	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	Registry.SearchAllAssets(true);
@@ -934,19 +1136,21 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 	int32 Done = 0;
 	int32 Redone = 0;
 	int32 Failed = 0;
+	int32 Grained = 0;
+	int32 Named = 0;
 
 	// The plain colour material (in the weather folder, which the scan below leaves alone).
 	bool bSolidMade = false;
 	if (UMaterial* Solid = bListOnly ? nullptr : WetLookSolidMaterial(bSolidMade))
 	{
-		const bool bCurrent = !bSolidMade && WetLookAlreadyDone(Solid) && WetLookWrapCurrent(Solid, EWetLookMode::World, Wear);
+		const bool bCurrent = !bSolidMade && WetLookAlreadyDone(Solid) && WetLookWrapCurrent(Solid, EWetLookMode::World, Wear, Micro);
 		if (!bCurrent)
 		{
 			if (!bSolidMade && WetLookAlreadyDone(Solid))
 			{
 				WetLookUnwrap(Solid);
 			}
-			WetLookWrap(Solid, EWetLookMode::World, Collection, Cover, Wear);
+			WetLookWrap(Solid, EWetLookMode::World, Collection, Cover, Wear, Micro);
 			UMaterialEditingLibrary::RecompileMaterial(Solid);
 			Failed += WetLookSave(Solid) ? 0 : 1;
 			UE_LOG(LogWetLook, Display, TEXT("%s: %s, wet by the weather"), WetnessShared::SolidPath, bSolidMade ? TEXT("made") : TEXT("brought up to date"));
@@ -955,6 +1159,21 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 	for (const FAssetData& Asset : Found)
 	{
 		const FString Name = Asset.PackageName.ToString();
+		if (Micro.IsReady() && Micro.WornOnly.Contains(FPackageName::GetShortName(Name)))
+		{
+			UMaterial* Worn = Cast<UMaterial>(Asset.GetAsset());
+			if (Worn && !WetLookMicroCurrent(Worn, Micro) && (bListOnly || WetLookMicroOnly(Worn, Micro, Collection)))
+			{
+				++Grained;
+				UE_LOG(LogWetLook, Display, TEXT("%s: close-up grain"), *Name);
+				if (!bListOnly)
+				{
+					UMaterialEditingLibrary::RecompileMaterial(Worn);
+					Failed += WetLookSave(Worn) ? 0 : 1;
+				}
+			}
+			continue;
+		}
 		if (WetLookSkipped(Name))
 		{
 			++Skipped;
@@ -975,7 +1194,7 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		const EWetLookMode Mode = WetLookModeFor(Name);
 		if (WetLookAlreadyDone(Material))
 		{
-			if (WetLookWrapCurrent(Material, Mode, Wear))
+			if (WetLookWrapCurrent(Material, Mode, Wear, Micro))
 			{
 				++Done;
 				continue;
@@ -1011,7 +1230,7 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		else
 		{
 			What = Mode == EWetLookMode::Worn ? TEXT("wet by its wearer") : TEXT("wet by the weather");
-			bChanged = bListOnly ? Material->GetEditorOnlyData()->BaseColor.Expression != nullptr : WetLookWrap(Material, Mode, Collection, Cover, Wear);
+			bChanged = bListOnly ? Material->GetEditorOnlyData()->BaseColor.Expression != nullptr : WetLookWrap(Material, Mode, Collection, Cover, Wear, Micro);
 			(Mode == EWetLookMode::Worn ? ByWearer : ByWeather) += bChanged ? 1 : 0;
 		}
 		if (!bChanged)
@@ -1029,6 +1248,11 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		{
 			++Failed;
 		}
+	}
+	if (Micro.IsReady())
+	{
+		WetLookMicroInstances(Registry, Micro, bListOnly, Named, Failed);
+		UE_LOG(LogWetLook, Display, TEXT("Close-up grain: %d worn materials, %d instances told what they are made of"), Grained, Named);
 	}
 	UE_LOG(LogWetLook, Display, TEXT("WetLook%s: %d by the weather, %d by the wearer, %d redone, %d ground-style masked, %d done before, %d skipped, %d failed"),
 		bListOnly ? TEXT(" (list only)") : TEXT(""), ByWeather, ByWearer, Redone, Masked, Done, Skipped, Failed);

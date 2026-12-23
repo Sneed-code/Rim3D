@@ -27,7 +27,7 @@ namespace
 		TEXT("Wear on bases (rain streaks, moss, rust, scuffs, soot): 0 Off, 1 Low (faint), 2 High (as strong as the weather makes it)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GBaseWearDetail(
 		TEXT("Gfx.SurfaceDetail"), 2,
-		TEXT("Surface detail of what is built, from new: 0 Off, 1 Low (grain, tone, seams), 2 High (also dents and scratches that catch the light)."), ECVF_Default);
+		TEXT("Surface detail of what is built, from new: 0 Off, 1 Low (grain, tone, seams), 2 High (also dents and scratches that catch the light). Also the close-up grain of every model."), ECVF_Default);
 	TAutoConsoleVariable<float> GBaseWearStrength(
 		TEXT("Wear.Strength"), 1.0f, TEXT("Multiplies the wear drawn on bases, for looking at (1 normal, 0 to 2)."), ECVF_Default);
 
@@ -232,6 +232,7 @@ void UBaseWearSubsystem::PushParameters()
 	{
 		// Where cell (0, 0) lies is in CoverMap, which UWetnessSubsystem keeps up to date.
 		Instance->SetVectorParameterValue(WetnessShared::WearMapParam, FLinearColor(Strength, static_cast<float>(Stride), Detail, 0.0f));
+		Instance->SetScalarParameterValue(WetnessShared::MicroParam, Detail);
 		WrittenDetail = Detail;
 		WrittenStrength = Strength;
 		WrittenStride = Stride;

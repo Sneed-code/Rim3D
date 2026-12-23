@@ -1,0 +1,51 @@
+{
+ "comment": "The close-up grain every model shares (docs/design/micro-surfaces.md). surfaces: one layer each of the texture array TA_Micro, in this order; the shader knows them by number. metres: how much one repeat covers. bump, tone: ambientCG scans (CC0). bumpFrom: normal (the scan's own bumps) or colour (made from its light and dark, where its bumps are nearly flat). slope: how steep the bumps are on average. toneDepth, roughDepth: how far light and dark, and the gloss, move. rules: for each material (its package name, * is anything) the first rule that fits says what its parts that are not metal (body) and its bare metal (bare) are made of, and amount how strong (1 when left out). What no rule names is worked out per pixel: smooth metal is machined, rough metal cast, black and dull is rubber, the rest is paint. left: materials that take no grain, with the reason; wornOnly: people's materials under MakeHuman that do.",
+ "size": 1024,
+ "surfaces": [
+  {"name": "cast", "metres": 0.17, "bump": "Rubber004", "bumpFrom": "normal", "tone": "Metal046B", "slope": 0.085, "toneDepth": 0.55, "roughDepth": 0.5},
+  {"name": "machined", "metres": 0.2, "bump": "Metal009", "bumpFrom": "colour", "tone": "Metal009", "slope": 0.06, "toneDepth": 0.45, "roughDepth": 0.55},
+  {"name": "forged", "metres": 0.4, "bump": "Leather014", "bumpFrom": "normal", "tone": "Metal003", "slope": 0.11, "toneDepth": 0.6, "roughDepth": 0.6},
+  {"name": "sheet", "metres": 0.45, "bump": "Metal046A", "bumpFrom": "normal", "tone": "Metal011", "slope": 0.045, "toneDepth": 0.5, "roughDepth": 0.6},
+  {"name": "painted", "metres": 0.16, "bump": "Leather026", "bumpFrom": "normal", "tone": "Metal061A", "slope": 0.05, "toneDepth": 0.3, "roughDepth": 0.35},
+  {"name": "rubber", "metres": 0.14, "bump": "Leather025", "bumpFrom": "normal", "tone": "Rubber004", "slope": 0.07, "toneDepth": 0.4, "roughDepth": 0.35},
+  {"name": "plastic", "metres": 0.1, "bump": "Plastic004", "bumpFrom": "normal", "tone": "Plastic018B", "slope": 0.08, "toneDepth": 0.2, "roughDepth": 0.4},
+  {"name": "ceramic", "metres": 0.3, "bump": "Metal041A", "bumpFrom": "colour", "tone": "Metal061A", "slope": 0.03, "toneDepth": 0.3, "roughDepth": 0.4},
+  {"name": "canvas", "metres": 0.14, "bump": "Fabric066", "bumpFrom": "normal", "tone": "Fabric066", "slope": 0.26, "toneDepth": 0.6, "roughDepth": 0.25},
+  {"name": "twill", "metres": 0.16, "bump": "Fabric077", "bumpFrom": "normal", "tone": "Fabric077", "slope": 0.26, "toneDepth": 0.6, "roughDepth": 0.25},
+  {"name": "finecloth", "metres": 0.12, "bump": "Fabric035", "bumpFrom": "normal", "tone": "Fabric036", "slope": 0.18, "toneDepth": 0.45, "roughDepth": 0.2},
+  {"name": "knit", "metres": 0.2, "bump": "Fabric019", "bumpFrom": "normal", "tone": "Fabric019", "slope": 0.34, "toneDepth": 0.6, "roughDepth": 0.2},
+  {"name": "leather", "metres": 0.2, "bump": "Leather037", "bumpFrom": "normal", "tone": "Leather028", "slope": 0.2, "toneDepth": 0.5, "roughDepth": 0.5},
+  {"name": "wood", "metres": 0.5, "bump": "Wood049", "bumpFrom": "normal", "tone": "Wood049", "slope": 0.08, "toneDepth": 0.4, "roughDepth": 0.4},
+  {"name": "ballistic", "metres": 0.12, "bump": "Fabric061", "bumpFrom": "normal", "tone": "Fabric061", "slope": 0.26, "toneDepth": 0.5, "roughDepth": 0.25},
+  {"name": "stone", "metres": 0.6, "bump": "Concrete034", "bumpFrom": "normal", "tone": "Concrete046", "slope": 0.2, "toneDepth": 0.6, "roughDepth": 0.4}
+ ],
+ "rules": [
+  {"match": ["*/MeatOrgans/*", "*/Meat/*", "*/Organ*", "*/Hive*", "*/VatBody*", "*/SX_Leaves*", "*/InsectJelly*", "*/Meal*", "*/Raw*", "*/Potted*"], "amount": 0},
+  {"match": ["*_SweaterKnit_*", "*_SweaterFisherman_*", "*_CardiganLong_*", "*_KnitHat_*", "*_Beanie_*"], "body": "knit"},
+  {"match": ["*_Jeans*", "*_PantsCargo_*", "*_Trousers_*", "*_UniformJacket_*", "*_FlatCap_*", "*_PatrolCap_*", "*_WinterCoat_*"], "body": "twill"},
+  {"match": ["*_TacticalVest_*"], "body": "ballistic"},
+  {"match": ["*_HelmetM1_*", "*_HelmetKZ45_*", "*_PithHelmet_*"], "body": "painted"},
+  {"match": ["*_FishingHat_*", "*_VikingPants_*", "*_VikingTunic_*", "*_PantsWool_*", "*_SherpaHat_*", "*_TunicMycenaean_*"], "body": "canvas"},
+  {"match": ["*/MI_MHG_*", "*/M_MH_Garment*", "*/Clothes/*"], "body": "finecloth"},
+  {"match": ["*/MakeHuman*Limb*", "*/M_MH_Limb*"], "body": "plastic", "bare": "machined"},
+  {"match": ["*/Apparel_FlakVest*", "*/Apparel_FlakJacket*", "*/Apparel_FlakPants*", "*/Apparel_PackJump/*", "*/Apparel_Bandolier*", "*/Tool_MedKit*"], "body": "ballistic"},
+  {"match": ["*/CowboyHat*", "*/Leather/*", "*/Apparel_WarMask*", "*/Apparel_TribalHeaddress*", "*/Book*"], "body": "leather"},
+  {"match": ["*/Bedroll*", "*/DoubleBedroll*", "*/Sandbags*", "*/Tool_SowingBag*", "*/Shroud*", "*/AnimalSleepingBox*", "*/AnimalBed*", "*/RD_F_Trash_Bags*", "*/Wastepack*"], "body": "canvas"},
+  {"match": ["*/Bed/*", "*/DoubleBed/*", "*/RoyalBed*", "*/HospitalBed*", "*/SX_BedOld*", "*/Cloth*", "*/Curtains*", "*/Drape*", "*/DevilstrandCloth*", "*/Synthread*", "*/Hyperweave*", "*/Couch*", "*/Armchair*", "*/Ottoman*", "*/Apparel_Blindfold*", "*/ClothesFolded*"], "body": "finecloth"},
+  {"match": ["*/Rug*", "*/Wool*"], "body": "knit"},
+  {"match": ["*/AltarSmall*", "*/Bookcase*", "*/ButcherTable*", "*/ChessTable*", "*/CoffeeTable*", "*/CraftingSpot*", "*/DiningChair*", "*/Door/*", "*/Dresser*", "*/EndTable*", "*/FenceGate*", "*/FermentingBarrel*", "*/GibbetCage*", "*/GameOfUrBoard*", "*/GrandfatherClock*", "*/Harp*", "*/Ladder/*", "*/Lectern*", "*/PaintingFancy*", "*/Pew*", "*/Piano*", "*/Shelf*", "*/SimpleResearchBench*", "*/StonecutterTable*", "*/Stool*", "*/SX_DresserOld*", "*/SX_EndTableOld*", "*/SX_PewOld*", "*/Table1x*", "*/Table2x*", "*/Table3x*", "*/TailorBenchHand*", "*/Tool_Ukulele*", "*/WallLadderWood*", "*/WoodLog*", "*/WoodenFoot*", "*/WoodenHand*", "*/Limb_PegLeg*", "*/Limb_WoodenArm*", "*/RF_P_Pallet*", "*/RD_F_Pallet_Stack*", "*/RD_F_Crates_Market*", "*/BuildSite_*Timber*", "*/WallKit_Wood*", "*/GrandThrone*", "*/Throne*", "*/Gun_ShortBow*", "*/Gun_RecurveBow*", "*/Gun_Greatbow*", "*/MeleeClub*"], "body": "wood"},
+  {"match": ["*/Blocks*", "*/Chunk*", "*/Brazier*", "*/Column*", "*/Grave*", "*/Sarcophagus*", "*/Sculpture*", "*/SlabBed*", "*/FloorVase*", "*/PlanterLong*", "*/WallKit_Granite*", "*/WallKit_Limestone*", "*/WallKit_Marble*", "*/WallKit_Sandstone*", "*/WallKit_Slate*", "*/RD_K_*", "*/RD_F_Planter_Concrete*", "*/RD_F_Bench_Concrete*", "*/RD_S_Barrier_Jersey*", "*/RD_S_Bollard_Concrete*", "*/MassGrave*", "*/Skullspike*", "*/BuildSite_*Stone*", "*/BuildSite_*Masonry*", "*/ST_BeamStone*", "*/ST_CeilStone*", "*/ST_CeilConcrete*"], "body": "stone"},
+  {"match": ["*/BiosculpterPod*", "*/GrowthVat*", "*/CryptosleepCasket*", "*/ShipCryptosleepCasket*", "*/DeathrestCasket*", "*/VitalsMonitor*", "*/MechSerum*", "*/PlantPot*", "*/SubcoreRipscanner*", "*/SubcoreSoftscanner*"], "body": "ceramic"},
+  {"match": ["*/DeskComputer*", "*/FlatscreenTelevision*", "*/MegascreenTelevision*", "*/TubeTelevision*", "*/Loudspeaker*", "*/SideTableRadio*", "*/ServerRack*", "*/CommsConsole*", "*/RF_P_Console*", "*/RF_P_Chair*", "*/SP_P_Chair*", "*/SP_P_Console*", "*/MedicineIndustrial*", "*/Neurotrainer*"], "body": "plastic"},
+  {"match": ["*/Campfire*", "*/FueledSmithy*", "*/Sword*", "*/MeleeGladius*", "*/MeleeAxe*", "*/MeleeMace*", "*/MeleeWarhammer*", "*/Darktorch*", "*/WallTorchLamp*", "*/TorchLamp*", "*/TrapSpike*"], "bare": "forged"}
+ ],
+ "left": [
+  {"match": ["*/Trees/*", "*/Foliage/*", "*/Plants/*", "*/Animals/*", "*/Pawns/*"], "why": "living things have their own scans"},
+  {"match": ["*/Terrain/*", "*/Water/*", "*/Sky/*", "*/Blood/*", "*/Fights/*", "*/Weather/*"], "why": "ground, water and effects"},
+  {"match": ["*/Surfaces/*"], "why": "walls and floors have their own scans at real size and the base wear's surface detail"},
+  {"match": ["*M_RockPBR*"], "why": "scanned rock, with its own close-up layer"},
+  {"match": ["*/District/*"], "why": "photo scans laid at real size"},
+  {"match": ["*/Imperial/*", "*M_SuitPlate*"], "why": "the imperial ship and the suits lay the same grain on in their own materials"}
+ ],
+ "wornOnly": ["M_MH_Garment", "M_MH_Limb", "M_MH_Metal"]
+}
