@@ -59,6 +59,10 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    route was being worked out could also refuse to load; the route now starts again.
 28. A load redid a half-done route search before mined rock, roads and fires were back, so the loaded game began it again
    and drifted. It is redone last now (`Pathfinder::redoSearch`).
+29. Somebody climbing out of a stream against the current crept 4 cm a second, so a horse resting in the way held them for hours on the
+   way to dinner. Walking through the others now lasts long enough to get a metre on, and the current alone leaves 6% of the pace.
+30. A step that ended with toxic buildup or cold going up a stage walked one more step at the old pace, a loaded game did not: they
+   drifted apart. Paces and senses are worked out at the step's end now (`HealthSystem::settlePending`); going down still waits.
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.
