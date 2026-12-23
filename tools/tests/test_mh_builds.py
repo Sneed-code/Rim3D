@@ -12,6 +12,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 sys.path.insert(0, os.path.join(ROOT, "tools", "makehuman"))
 import mh_build_keys  # noqa: E402
 import mh_muscle_map  # noqa: E402
+import mh_muscles  # noqa: E402
 import mh_smooth  # noqa: E402
 import suit_builds  # noqa: E402
 
@@ -69,11 +70,15 @@ class Builds(unittest.TestCase):
         self.assertEqual(suit_builds.part_of("thigh_r")[0], 3)
         self.assertEqual(suit_builds.part_of("spine_03"), (4, False))
 
-    def test_the_muscle_list_is_the_sculptors(self):
-        muscles = json.loads(read("assets", "mh_builds", "muscles.json"))
-        self.assertGreater(len(muscles), 30)
-        for m in muscles.values():
-            self.assertGreaterEqual(len(m["verts"]), 2)
+    def test_the_laid_out_muscles_are_the_list(self):
+        figure = mh_muscles.Figure.load(mh_muscle_map.MUSCLES)
+        self.assertEqual(set(figure.patches), set(mh_muscles.MUSCLES))
+        for name in ("Biceps", "PecLower", "Lat", "CalfInner"):
+            grid = figure.patches[name]
+            middle = grid[mh_muscles.ALONG // 2, mh_muscles.ACROSS // 2][None]
+            edge = grid[mh_muscles.ALONG // 2, 0][None]
+            self.assertGreater(figure.one(name, middle)[0][0], 0.6, name)      # thick in the middle ...
+            self.assertLess(figure.one(name, edge)[0][0], 0.2, name)           # ... and gone at its border
 
     def test_no_muscle_is_a_flat_map(self):
         n = 5
@@ -82,8 +87,7 @@ class Builds(unittest.TestCase):
         quads += [(i * n + n + j, i * n + n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1)]
         t = np.array(quads)
         p = np.c_[g[:, 0], np.zeros(len(g)), g[:, 1]]
-        nrm = np.tile([0.0, -1.0, 0.0], (len(g), 1))
-        out, mask, _ = mh_muscle_map.make_map(g[t], p[t], nrm[t], [], 64)
+        out, mask, _ = mh_muscle_map.make_map(g[t], p[t], p[t], np.zeros(t.shape), None, 64)
         self.assertTrue(mask.mean() > 0.95)
         self.assertTrue(np.allclose(out, [0.5, 0.5, 1.0]))
 

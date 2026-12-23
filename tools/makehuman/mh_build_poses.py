@@ -26,11 +26,13 @@ BODIES = {
     "massive and obese": {"Massive": 0.85, "Obese": 0.75},
 }
 OVER = 0.006                 # metres a coat or a shirt keeps off the trousers under it
-LEAST, MOST = 0.003, 0.007   # metres the cloth keeps off the skin: as much as at rest, between these
+LEAST, MOST = 0.004, 0.008   # metres the cloth keeps off the skin: as much as at rest, between these
 COAT_LIFT = 0.07             # ... of a coat, which has the trousers' lift to clear as well
 LIFT = 0.035                 # metres: no point is lifted further than this
 SWEEPS = 4                   # following the spots under the cloth, cheap
 EXACT = 2                    # then looking for skin that still comes through, as build_check.py does
+WIDE = 12                    # ... easing those lifts far into the cloth around: narrow ones leave a shoulder crumpled
+SETTLE = 1                   # rounds of evening out at the end
 
 
 class Fit:
@@ -378,12 +380,15 @@ def lift(fit, bits, keys, log=print):
                                 push[bigger] = more[bigger]
                     if not push.any():
                         continue
-                    push = near.spread(np.einsum("nij,nj->ni", back, push))
+                    push = near.spread(np.einsum("nij,nj->ni", back, push), 3 if sweep < SWEEPS else WIDE)
                     for k, w in shares.items():
                         new = lifted[k] + push * w
                         size = np.linalg.norm(new, axis=1)
                         lifted[k] = new * np.minimum(1.0, most / np.maximum(size, 1e-12))[:, None]
                         fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
+        for k in keys:          # the last spots leave small dents and peaks
+            lifted[k] = near.eased(lifted[k], SETTLE)
+            fit.d[tag + "/key/" + k] = ((0 if start[k] is None else start[k]) + lifted[k]).astype(np.float32)
         done[g] = lifted
         if legwear(fit, g):
             trousers[g] = lifted
