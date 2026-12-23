@@ -137,6 +137,32 @@ bool Areas::allows(Entity pawn, CellPos cell) const {
     return id == kNoArea || contains(id, cell);
 }
 
+void Areas::setMapSize(int width, int height) {
+    mapWidth_ = width;
+    mapHeight_ = height;
+}
+
+void Areas::setWorkHalf(int half) {
+    if (half != workHalf_) {
+        workHalf_ = half;
+        ++changeCount_;
+    }
+}
+
+bool Areas::inWorkSquare(CellPos cell) const {
+    // The cells from middle - half up to, not with, middle + half.
+    return workHalf_ <= 0 || (cell.x >= mapWidth_ / 2 - workHalf_ && cell.x < mapWidth_ / 2 + workHalf_ && cell.y >= mapHeight_ / 2 - workHalf_ &&
+                              cell.y < mapHeight_ / 2 + workHalf_);
+}
+
+bool Areas::allowsWork(Entity pawn, CellPos cell) const {
+    if (assigned_.empty()) {
+        return inWorkSquare(cell);
+    }
+    const AreaId id = areaOf(pawn);
+    return id == kNoArea ? inWorkSquare(cell) : contains(id, cell) && (id != kHomeArea || inWorkSquare(cell));
+}
+
 std::vector<CellPos> Areas::cellsIn(AreaId id) const {
     std::vector<CellPos> cells;
     if (const std::set<uint64_t>* set = cellsOf(id)) {
@@ -156,6 +182,7 @@ AreasSaved Areas::saved() const {
         out.areas[i].cells = cellsIn(areas_[i].id);
     }
     out.assigned = assigned_;
+    out.workHalf = workHalf_;
     return out;
 }
 
@@ -185,6 +212,7 @@ bool Areas::restore(const AreasSaved& saved, std::string& error) {
     }
     std::sort(assigned_.begin(), assigned_.end());
     nextId_ = saved.nextId;
+    workHalf_ = saved.workHalf;
     homeStale_ = true;
     ++changeCount_;
     return true;
@@ -222,6 +250,7 @@ void Areas::hashState(StateHasher& h) const {
             h.add(k);
         }
     }
+    h.add(static_cast<uint64_t>(workHalf_));
     h.add(static_cast<uint64_t>(assigned_.size()));
     for (const auto& p : assigned_) {
         h.add(static_cast<uint64_t>(entt::to_integral(p.first)));

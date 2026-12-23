@@ -403,12 +403,12 @@ void USmokeTestSubsystem::BuildFightsPhases()
 			return;
 		}
 		AimAt(State->Target);
-		// Every frame is the trigger (guns don't reload: a hidden cooldown refills the gun's shots, sneed's cooldown bursts).
+		// Every frame is the trigger (a gun that runs dry reloads by itself, docs/design/reloading.md).
 		F->Fire();
 		State->MaxTracers = FMath::Max(State->MaxTracers, F->GetActiveTracers());
 		State->MaxParticles = FMath::Max(State->MaxParticles, F->GetActiveParticles());
 		const colony::ThingView* Me = Snapshot(State->Protagonist);
-		State->bReloadSeen = State->bReloadSeen || (Me && Me->refillSteps > 0 && Me->refillLeft > 0);
+		State->bReloadSeen = State->bReloadSeen || (Me && ((Me->refillSteps > 0 && Me->refillLeft > 0) || Me->reloading));
 	}, [=, this]()
 	{
 		UFightSubsystem* F = Fight();

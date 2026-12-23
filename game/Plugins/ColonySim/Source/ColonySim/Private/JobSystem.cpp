@@ -1903,7 +1903,8 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
                                                                  : c.target.cell;
         // Rock can't be walked into: the pawn works from a cell next to it.
-        if (areas_ != nullptr && !areas_->allows(pawn, targetCell)) {
+        // The player's own order may lie outside the work square, not outside the pawn's area.
+        if (areas_ != nullptr && !(ordered ? areas_->allows(pawn, targetCell) : areas_->allowsWork(pawn, targetCell))) {
             continue;
         }
         CellPos stand;
@@ -2754,8 +2755,12 @@ JobSystem::StepResult JobSystem::place(Entity pawn, Job& job, std::string& why) 
 // Construction (docs/design/construction.md). Work steps use `job.walk` as "started": 0 until the
 // pawn's first second of work, which sends the PawnAction.
 
+float JobSystem::talentFactor(Entity pawn, const char* stat) const {
+    return talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, stat)) : 1.0f;
+}
+
 float JobSystem::constructionSpeed(Entity pawn, const char* skillName) const {
-    const float talent = talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "buildSpeed")) : 1.0f;
+    const float talent = talentFactor(pawn, "buildSpeed");
     return construction_.skillSpeed(pawn, skillName) * health_.capacityValue(pawn, "Manipulation") * workFactor(pawn) * talent *
            static_cast<float>(gather_.constructionSpeed) * static_cast<float>(toolkitFactor(pawn));
 }

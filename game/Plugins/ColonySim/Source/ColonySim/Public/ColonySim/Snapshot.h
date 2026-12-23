@@ -329,6 +329,10 @@ struct ThingView {
     int rounds = 0;
     int magazineSize = 0;
     bool reloading = false;
+    // The reload under way (docs/design/reloading.md): its steps left and in all, and whether the gun had run dry.
+    int reloadLeft = 0;
+    int reloadTotal = 0;
+    bool reloadEmpty = false;
     // sneed's cooldown bursts (docs/design/aiming.md): shots left in the gun's store of `shotStoreSize`, and the steps
     // until it is full again of the `refillSteps` it started at (both 0 when full). For the player's yellow bar.
     int shotStore = 0;
@@ -1339,6 +1343,10 @@ struct TalentView {
     float barrier = 0.0f;               // damage the barrier still swallows, and what it held at first
     float barrierFull = 0.0f;
     bool killStreak = false;            // the moment after a kill in which some talents count
+    int traitPoints = 0;                // one a level, only counted so far
+    float hpFactor = 1.0f;              // times her base hit points at this level
+    float chargedJump = 1.0f;           // how many times its usual height a fully charged jump goes (1: no charging)
+    bool darkVision = false;            // sees better in the dark, and the night vision key works
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.

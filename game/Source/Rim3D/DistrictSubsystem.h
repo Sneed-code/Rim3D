@@ -67,6 +67,10 @@ public:
 	const TArray<FBox>& GetScreens() const { return Screens; }
 	UMaterialInstanceDynamic* GetScreenMaterial() const { return ScreenMaterial; }
 	int32 GetGeneration() const { return Generation; }
+	/** Every lamp, sign and lit room of the city follows the sun. The railway's do too (RailwaySubsystem), also where no city is drawn. */
+	void TurnLampsWithSun();
+	/** 0 by day .. 1 after dark, as last turned. */
+	float GetNight() const { return Night; }
 
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
@@ -87,8 +91,6 @@ private:
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
 	/** Shows the viewed map's city, and takes it away when another map is viewed. */
 	void FollowMap();
-	/** Every lamp, sign and lit room of the city follows the sun. */
-	void TurnLampsWithSun();
 
 	UPROPERTY()
 	TObjectPtr<AActor> Stage;

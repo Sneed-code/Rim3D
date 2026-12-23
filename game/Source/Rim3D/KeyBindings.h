@@ -69,6 +69,8 @@ enum class ERim3DAction : uint8
 	TalentMove2,
 	TalentMove3,
 	TalentMove4,
+	FlyMode,         // F4 (sneed 2026-12-23): fly anywhere through everything, and back to your colonist (fly-mode.md)
+	NightVision,
 	Count
 };
 
@@ -94,6 +96,8 @@ namespace Rim3DKeys
 	 *  up over the walking view (UProtagonistSubsystem::OpenBuildUi): the mouse places walls and nobody walks or punches. */
 	RIM3D_API void SetGameKeysBlocked(bool bBlocked);
 	RIM3D_API bool AreGameKeysBlocked();
+	/** While the camera flies free (UFlyModeSubsystem) every action but FlyMode says no; it reads the keys it needs itself. */
+	RIM3D_API void SetFlying(bool bFlying);
 
 	/** Lock-on focus on or off (the focus thread's setting; saved, on by default). */
 	RIM3D_API bool IsLockOnFocusEnabled();

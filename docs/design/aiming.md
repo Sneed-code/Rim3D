@@ -62,8 +62,11 @@ crouched behind a 0.9 m crest put 0 of 34 shots into the crest and hit 28; aimed
 
 ## Cooldown bursts (sneed, 2026-11-17)
 
-sneed found the guns too slow and jarring, so guns no longer reload. `CombatRules` `cooldownBursts`
-(`shotsFactor` 3, `gapFactor` 0.5, `reloads` false) turns every gun's burst into a **store of shots**:
+**Guns with a magazine reload again since 2026-12-23 ([reloading.md](reloading.md)).** They keep the shots, gaps and
+damage below, but not the store or its refill, which are now for turrets, bows, machines and guns without a magazine.
+
+sneed found the guns too slow and jarring. `CombatRules` `cooldownBursts`
+(`shotsFactor` 3, `gapFactor` 0.5) turns every gun's burst into a **store of shots**:
 
 - **Three times the shots.** The store holds the def's `burstShotCount` times 3: autopistol 3 (it
   fired one), assault rifle 9, LMG 18, minigun 75. Guns marked `keepBurst` keep their own count:
@@ -81,9 +84,6 @@ sneed found the guns too slow and jarring, so guns no longer reload. `CombatRule
   until the store is empty. A fighter fires all that is left in the store as one burst (after its
   aiming time, as before), then waits for the refill (`shotReadyIn` counts it, so it ducks back into
   cover).
-- **No reloads.** `magazineSize` and `reloadTime` stay in the defs but are not read while `reloads`
-  is false: the snapshot's `magazineSize` is 0, `Reload` is refused, and the reload paths below are
-  idle.
 - **Turrets** get the same shots and gaps; their cooldown counts from the burst's first shot.
 - **Ranged damage is halved for now** to make up for it: `data/tuning.json` multiplies every
   projectile's `damageAmountBase` by 0.5 (bullets, arrows, the pila; explosions keep theirs).
@@ -163,35 +163,9 @@ tall (hitbox_view 184 against 163). That only touches fighters' shots and melee;
 real game through the sim's looks, the sim should scale by the chosen mesh's height. Not yet: fighters' shots and melee still use the stock hitboxes posed
 by stance only (a baked per-clip pose for them is a later step), and the drawn capsules are round where a chest is flat.
 
-## Magazines and reloading (off while cooldown bursts are on)
+## Magazines and reloading
 
-Each gun has `magazineSize` rounds and a `reloadTime` in steps (ours, roughly real guns at
-RimWorld's pace):
-
-| Gun | Rounds | Reload |
-| --- | --- | --- |
-| revolver | 6 | 120 steps (4 s) |
-| autopistol | 15 | 60 (2 s) |
-| bolt-action rifle | 5 | 105 (3.5 s) |
-| pump shotgun | 6 | 150 (5 s) |
-| assault rifle | 30 | 75 (2.5 s) |
-
-A gun without `magazineSize` never reloads. The rounds left are a `Magazine` component on the gun
-item, added the first time it fires: a gun keeps its count when it is dropped and picked up.
-
-- **Running dry.** The shot that empties the magazine ends the burst there, and the trigger goes to
-  `Reloading`: the gun's cooldown, then `reloadTime` times the skill factor. A revolver at skill 0
-  is ready again 48 + 156 steps after its sixth shot, at skill 20 after 48 + 84. A `PawnAction`
-  `Reload` event goes out when it starts (`target` the gun); `shotReadyIn` counts down the whole
-  wait, and the snapshot has `rounds`, `magazineSize` and `reloading`. `Shoot` is refused with
-  "reloading" meanwhile. A downed pawn's reload stops and goes on when it gets up.
-- **Reloading early.** `CombatSystem::reload` (the `Reload` command, the protagonist's reload key
-  once U11 binds it) starts one when the trigger is ready or cooling down and the magazine isn't
-  full; during a cooldown the reload is added to what is left of it.
-- **Fighters reload in cover.** Between shots, at its spot, with no shot to take, a fighter tops
-  up: when it knows of enemies, below half a magazine (`reloadBelow`), when it knows of none,
-  whenever it isn't full. Reloading counts as not ready, so a fighter that stepped out to shoot steps
-  back into cover and crouches while it reloads. Walking doesn't stop a reload.
+Moved to [reloading.md](reloading.md).
 
 ## Sidestepping slow projectiles
 
@@ -236,7 +210,7 @@ within the noise of the machine).
 - Diving away from grenades is F9's ([explosives.md](explosives.md)); dodging bullets by going prone is not.
 - Reacting to a target that pops up from cover: the fighter AI shoots at where an enemy will
   show itself (fighters.md), so it has no separate "it just appeared" moment yet.
-- Unreal: a reload animation and sound for `Reload`, a sidestep for `Dodge`, the reload key (U11).
+- Unreal: a sidestep for `Dodge`.
 
 ## The centre dot only with a ranged weapon (sneed, 2026-12-07)
 

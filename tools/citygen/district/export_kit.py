@@ -210,6 +210,7 @@ def main():
         rows = json.load(open(a.catalogue))["pieces"] if a.keep else {}
         for f in glob.glob(os.path.join(a.out, "catalogue.*.json")):
             rows.update(json.load(open(f)))
+        rows = {k: v for k, v in rows.items() if k in kit.all_pieces()}  # what the kit no longer makes is gone here too
         head = {"about": "Made by tools/citygen/district/export_kit.py; do not edit.", "screen": SCREEN}
         with open(a.catalogue, "w") as f:
             f.write(json.dumps(head)[:-1] + ', "pieces": {\n' + ",\n".join("%s: %s" % (json.dumps(k), json.dumps(rows[k], separators=(",", ":"))) for k in sorted(rows)) + "\n}}\n")

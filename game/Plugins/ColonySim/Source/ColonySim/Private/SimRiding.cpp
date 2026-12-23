@@ -40,6 +40,7 @@ void Sim::setUpRiding() {
     // Everyone flung through the air (docs/design/thrown-bodies.md).
     thrown_ = std::make_unique<ThrowSystem>(*things_, map_, *combat_, *health_, *aircraft_, *fighters_, *defs_, time_);
     thrown_->setEventLog(&events_);
+    thrown_->setFalls(falls_.get());
     thrown_->setBump([this](Entity body, Entity building, float dx, float dy, float speed) {
         const Thing* thing = things_->registry().try_get<Thing>(body);
         if (thing != nullptr && things_->exists(building) && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {

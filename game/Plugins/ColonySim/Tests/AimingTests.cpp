@@ -39,8 +39,8 @@ using namespace colony;
 namespace {
 
 // The game's real data plus a slow test projectile and the gun that fires it (no arrows or
-// grenades are written yet), and three guns that still reload (`reloads`: sneed's cooldown bursts took magazines off
-// every real gun). These tests check docs/design/aiming.md.
+// grenades are written yet), and two guns without a magazine, which have the hidden store of shots that turrets and
+// machines still use (sneed's cooldown bursts). These tests check docs/design/aiming.md.
 std::shared_ptr<const DefDatabase> aimTestDefs() {
     static const std::shared_ptr<const DefDatabase> defs = [] {
         namespace fs = std::filesystem;
@@ -67,9 +67,8 @@ std::shared_ptr<const DefDatabase> aimTestDefs() {
             {"defName": "AimTestSlowGun", "category": "Item", "stackLimit": 1,
              "stats": {"rangedWeaponCooldown": 30, "accuracyTouch": 0.8, "accuracyShort": 0.8, "accuracyMedium": 0.8, "accuracyLong": 0.8},
              "verbs": [{"range": 30, "warmupTime": 9, "burstShotCount": 1, "defaultProjectile": "AimTestSlowShot"}]},
-            {"defName": "AimTestRevolver", "parent": "Gun_Revolver", "reloads": true},
-            {"defName": "AimTestAssaultRifle", "parent": "Gun_AssaultRifle", "reloads": true},
-            {"defName": "AimTestBoltActionRifle", "parent": "Gun_BoltActionRifle", "reloads": true}
+            {"defName": "AimTestStorePistol", "parent": "Gun_Autopistol", "magazineSize": 0},
+            {"defName": "AimTestStoreRifle", "parent": "Gun_AssaultRifle", "magazineSize": 0}
         ])"});
         std::ifstream tuningFile(root / "tuning.json", std::ios::binary);
         std::stringstream tuning;
@@ -174,7 +173,7 @@ double aimTestHitRate(int skill, bool walking, int shots) {
 
 TEST_CASE("Aiming: guns and rules have magazines, reload times and skill curves") {
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 10, 10, "AimTestRevolver");
+    const Entity pawn = aimTestPawn(*sim, 10, 10, "Gun_Revolver");
     CHECK(sim->combat().magazineSize(pawn) == 6);
     CHECK(sim->combat().roundsLeft(pawn) == 6);
     aimTestSkill(*sim, pawn, 0);
@@ -183,7 +182,7 @@ TEST_CASE("Aiming: guns and rules have magazines, reload times and skill curves"
     CHECK(sim->combat().reactionSteps(pawn) == 5);
     aimTestSkill(*sim, pawn, 10);
     CHECK(sim->combat().reactionSteps(pawn) == 10);
-    const Entity rifleman = aimTestPawn(*sim, 12, 10, "AimTestAssaultRifle");
+    const Entity rifleman = aimTestPawn(*sim, 12, 10, "Gun_AssaultRifle");
     CHECK(sim->combat().magazineSize(rifleman) == 30);
     CHECK(sim->combat().magazineSize(aimTestPawn(*sim, 14, 10)) == 0);  // no gun
 }
@@ -191,7 +190,7 @@ TEST_CASE("Aiming: guns and rules have magazines, reload times and skill curves"
 TEST_CASE("Aiming: a gun runs dry, reloads by itself, faster with skill, and keeps its rounds") {
     for (const int skill : {0, 20}) {
         auto sim = aimTestSim();
-        const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestRevolver");
+        const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_Revolver");
         aimTestSkill(*sim, pawn, skill);
         int fired = 0;
         int64_t emptyAt = -1;
@@ -214,8 +213,8 @@ TEST_CASE("Aiming: a gun runs dry, reloads by itself, faster with skill, and kee
         CHECK(reloadEvent);
         CHECK(sim->combat().reloading(pawn));
         CHECK(sim->combat().roundsLeft(pawn) == 0);
-        // Cooldown 48 steps, then 120 x 1.3 at skill 0 or x 0.7 at skill 20.
-        const int expected = 48 + (skill == 0 ? 156 : 84);
+        // The gun settles 6 steps, then 120 x 1.3 at skill 0 or x 0.7 at skill 20.
+        const int expected = 6 + (skill == 0 ? 156 : 84);
         CHECK(sim->combat().shotReadyIn(pawn) == expected);
         sim->submit(ShootCommand{pawn, kNoEntity, 60.5f, 40.5f, 1.0f, true});
         sim->step();
@@ -238,7 +237,7 @@ TEST_CASE("Aiming: a gun runs dry, reloads by itself, faster with skill, and kee
 
     // A reload on order: refused while full, done after one shot; the gun keeps its count.
     auto sim = aimTestSim();
-    const Entity a = aimTestPawn(*sim, 20, 40, "AimTestBoltActionRifle");
+    const Entity a = aimTestPawn(*sim, 20, 40, "Gun_BoltActionRifle");
     sim->submit(ReloadCommand{a});
     sim->step();
     bool failed = false;
@@ -340,7 +339,7 @@ TEST_CASE("Aiming: a fighter waits its reaction time before shooting a new targe
 
 TEST_CASE("Aiming: a drafted fighter tops up its magazine when there is nothing to shoot") {
     auto sim = aimTestSim();
-    const Entity colonist = aimTestPawn(*sim, 30, 40, "AimTestAssaultRifle");
+    const Entity colonist = aimTestPawn(*sim, 30, 40, "Gun_AssaultRifle");
     const Entity gun = sim->things().registry().get<Gear>(colonist).weapon;
     sim->things().registry().emplace<Magazine>(gun, Magazine{20});
     sim->submit(DraftCommand{colonist, true});
@@ -385,8 +384,8 @@ TEST_CASE("Aiming: a fighter sidesteps a slow projectile but not a bullet") {
 
 TEST_CASE("Aiming: magazines, reloads and reaction times survive a save and load") {
     auto sim = aimTestSim();
-    const Entity colonist = aimTestPawn(*sim, 30, 40, "AimTestRevolver");
-    const Entity raider = aimTestPawn(*sim, 45, 40, "AimTestAssaultRifle");
+    const Entity colonist = aimTestPawn(*sim, 30, 40, "Gun_Revolver");
+    const Entity raider = aimTestPawn(*sim, 45, 40, "Gun_AssaultRifle");
     sim->submit(SetFactionCommand{raider, 2});
     sim->submit(DraftCommand{colonist, true});
     bool sawReload = false;
@@ -430,7 +429,7 @@ std::vector<int> aimTestShotSteps(Sim& sim, Entity pawn, int steps, bool player)
 
 }  // namespace
 
-TEST_CASE("Cooldown bursts: three times the shots, snipers one, no magazines, half the ranged damage") {
+TEST_CASE("Cooldown bursts: three times the shots, bows one, half the ranged damage") {
     auto sim = aimTestSim();
     int stored = 0, size = 0, left = 0, from = 0;
     const auto storeOf = [&](const char* gun, int x) {
@@ -441,13 +440,10 @@ TEST_CASE("Cooldown bursts: three times the shots, snipers one, no magazines, ha
         CHECK(left == 0);
         return size;
     };
-    CHECK(storeOf("Gun_Autopistol", 10) == 3);     // fired one
-    CHECK(storeOf("Gun_AssaultRifle", 12) == 9);   // fired three
-    CHECK(storeOf("Gun_Revolver", 14) == 3);
-    CHECK(storeOf("Gun_BoltActionRifle", 16) == 1);  // snipers keep one shot
-    CHECK(storeOf("Gun_SniperRifle", 18) == 1);
+    CHECK(storeOf("AimTestStorePistol", 10) == 3);  // fired one
+    CHECK(storeOf("AimTestStoreRifle", 12) == 9);   // fired three
     CHECK(storeOf("Gun_RecurveBow", 20) == 1);
-    const Entity pawn = aimTestPawn(*sim, 22, 10, "Gun_AssaultRifle");
+    const Entity pawn = aimTestPawn(*sim, 22, 10, "AimTestStoreRifle");
     sim->submit(ReloadCommand{pawn});
     sim->step();
     CHECK(!sim->combat().reloading(pawn));
@@ -456,9 +452,9 @@ TEST_CASE("Cooldown bursts: three times the shots, snipers one, no magazines, ha
     CHECK(bullet.number("projectile.damageAmountBase") == doctest::Approx(6.0));
 }
 
-TEST_CASE("Cooldown bursts: the player's autopistol fires every half cooldown and never runs dry") {
+TEST_CASE("Cooldown bursts: a pistol without a magazine fires every half cooldown and never runs dry") {
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_Autopistol");
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestStorePistol");
     const std::vector<int> at = aimTestShotSteps(*sim, pawn, 300, true);
     AIM_REQUIRE(at.size() >= 10);
     // Cooldown 30, so a shot every 15 steps (the gap), on and on: the store refills 30 steps after its first shot.
@@ -469,7 +465,7 @@ TEST_CASE("Cooldown bursts: the player's autopistol fires every half cooldown an
 
 TEST_CASE("Cooldown bursts: the cooldown counts from the first shot and later shots don't add to it") {
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestStoreRifle");
     int stored = 0, size = 0, left = 0, from = 0;
     // One shot: the cooldown (51 steps) starts.
     sim->submit(ShootCommand{pawn, kNoEntity, 80.5f, 40.5f, 1.0f, true});
@@ -503,9 +499,9 @@ TEST_CASE("Cooldown bursts: the cooldown counts from the first shot and later sh
     CHECK(snap.find(pawn)->shotStoreSize == 9);
 }
 
-TEST_CASE("Cooldown bursts: held down, the assault rifle fires nine quick shots, then waits for the refill") {
+TEST_CASE("Cooldown bursts: held down, a rifle without a magazine fires nine quick shots, then waits for the refill") {
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestStoreRifle");
     const std::vector<int> at = aimTestShotSteps(*sim, pawn, 120, true);
     AIM_REQUIRE(at.size() >= 10);
     // Gap 5 halved: 3 steps (2.5 rounded up).
@@ -524,12 +520,9 @@ TEST_CASE("Cooldown bursts: a sniper rifle fires one shot a cooldown; a fighter 
         AIM_REQUIRE(at.size() >= 3);
         CHECK(at[1] - at[0] == 45);
         CHECK(at[2] - at[1] == 45);
-        Snapshot snap;
-        sim->writeSnapshot(snap);
-        CHECK(snap.find(pawn)->shotStoreSize == 1);
     }
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestStoreRifle");
     const std::vector<int> at = aimTestShotSteps(*sim, pawn, 140, false);
     AIM_REQUIRE(at.size() == 9);  // one order: the whole store, after the warm-up
     CHECK(at.front() >= 29);
@@ -539,7 +532,7 @@ TEST_CASE("Cooldown bursts: a sniper rifle fires one shot a cooldown; a fighter 
 
 TEST_CASE("Cooldown bursts: the gun's store survives a save and load") {
     auto sim = aimTestSim();
-    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "AimTestStoreRifle");
     aimTestShotSteps(*sim, pawn, 12, true);
     int stored = 0, size = 0, left = 0, from = 0;
     AIM_REQUIRE(sim->combat().shotStore(pawn, stored, size, left, from));
@@ -555,6 +548,174 @@ TEST_CASE("Cooldown bursts: the gun's store survives a save and load") {
     sim->stepMany(100);
     loaded.sim->stepMany(100);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
+
+// --- Magazines and reloading (sneed 2026-12-15, docs/design/reloading.md) ---
+
+namespace {
+
+// Orders a reload and counts the steps until the gun is ready again.
+int aimTestReloadSteps(Sim& sim, Entity pawn) {
+    sim.submit(ReloadCommand{pawn});
+    sim.step();
+    int steps = 1;
+    while (sim.combat().reloading(pawn) && steps < 2000) {
+        sim.step();
+        ++steps;
+    }
+    return steps;
+}
+
+void aimTestRounds(Sim& sim, Entity pawn, int rounds) {
+    sim.things().registry().emplace_or_replace<Magazine>(sim.things().registry().get<Gear>(pawn).weapon, Magazine{rounds});
+}
+
+}  // namespace
+
+TEST_CASE("Reloading: held down, the assault rifle fires its whole magazine at one pace, then reloads by itself") {
+    auto sim = aimTestSim();
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    aimTestSkill(*sim, pawn, 10);
+    const std::vector<int> at = aimTestShotSteps(*sim, pawn, 240, true);
+    AIM_REQUIRE(at.size() > 30);
+    for (size_t i = 1; i < 30; ++i) {
+        CHECK(at[i] - at[i - 1] == 3);  // the gap of 5, halved
+    }
+    CHECK(at[30] - at[29] >= 60);  // the magazine is empty: a reload
+    CHECK(at[30] - at[29] <= 100);
+}
+
+TEST_CASE("Reloading: with rounds left it is quicker than from empty, and the new magazine is in before the hands are back") {
+    auto sim = aimTestSim();
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    aimTestSkill(*sim, pawn, 10);
+    aimTestRounds(*sim, pawn, 12);
+    const int tactical = aimTestReloadSteps(*sim, pawn);
+    CHECK(sim->combat().roundsLeft(pawn) == 30);
+    aimTestRounds(*sim, pawn, 0);
+    const int empty = aimTestReloadSteps(*sim, pawn);
+    CHECK(empty > tactical);
+
+    aimTestRounds(*sim, pawn, 12);
+    sim->submit(ReloadCommand{pawn});
+    sim->step();
+    int left = 0, total = 0;
+    bool dry = true, perRound = true;
+    AIM_REQUIRE(sim->combat().reloadInfo(pawn, left, total, dry, perRound));
+    CHECK(!dry);
+    CHECK(!perRound);
+    while (sim->combat().roundsLeft(pawn) == 12) {
+        sim->step();
+        AIM_REQUIRE(sim->combat().reloadInfo(pawn, left, total, dry, perRound));
+    }
+    CHECK(sim->combat().roundsLeft(pawn) == 30);
+    CHECK(static_cast<double>(total - left) / total == doctest::Approx(0.65).epsilon(0.05));
+}
+
+TEST_CASE("Reloading: shells go in one at a time, and the trigger ends it with what is in") {
+    auto sim = aimTestSim();
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_PumpShotgun");
+    aimTestSkill(*sim, pawn, 10);
+    aimTestRounds(*sim, pawn, 1);
+    sim->submit(ReloadCommand{pawn});
+    sim->step();
+    int seen = 1;
+    for (int i = 0; i < 400 && sim->combat().roundsLeft(pawn) < 3; ++i) {
+        sim->step();
+        CHECK(sim->combat().roundsLeft(pawn) <= seen + 1);
+        seen = std::max(seen, sim->combat().roundsLeft(pawn));
+    }
+    AIM_REQUIRE(sim->combat().roundsLeft(pawn) == 3);
+    CHECK(sim->combat().reloading(pawn));
+    sim->submit(ShootCommand{pawn, kNoEntity, 60.5f, 40.5f, 1.0f, true});
+    sim->stepMany(2);
+    CHECK(!sim->combat().reloading(pawn));
+    CHECK(sim->combat().roundsLeft(pawn) == 2);
+}
+
+TEST_CASE("Reloading: the bolt-action takes a clip from empty and single rounds otherwise") {
+    auto sim = aimTestSim();
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_BoltActionRifle");
+    aimTestSkill(*sim, pawn, 10);
+    aimTestRounds(*sim, pawn, 0);
+    sim->submit(ReloadCommand{pawn});
+    sim->step();
+    while (sim->combat().roundsLeft(pawn) == 0 && sim->combat().reloading(pawn)) {
+        sim->step();
+    }
+    CHECK(sim->combat().roundsLeft(pawn) == 5);  // all of it at once
+    sim->stepMany(200);
+    aimTestRounds(*sim, pawn, 4);
+    const int one = aimTestReloadSteps(*sim, pawn);
+    aimTestRounds(*sim, pawn, 2);
+    const int three = aimTestReloadSteps(*sim, pawn);
+    CHECK(three > 2 * one);
+}
+
+TEST_CASE("Reloading: machines feed from their own body, people reload the same gun") {
+    auto sim = aimTestSim();
+    const Entity man = aimTestPawn(*sim, 20, 40, "Gun_Minigun");
+    CHECK(sim->combat().magazineSize(man) == 250);
+    const Entity mech = sim->things().spawn("Mech_Lancer", CellPos{30, 40, 0});
+    sim->combat().equip(mech, sim->things().make(sim->defs().idOf("Things", "Gun_Minigun")));
+    CHECK(sim->combat().magazineSize(mech) == 0);
+    int stored = 0, size = 0, left = 0, from = 0;
+    CHECK(sim->combat().shotStore(mech, stored, size, left, from));
+    CHECK(size > 1);
+}
+
+TEST_CASE("Reloading: another weapon drops the reload, a stun only pauses it") {
+    auto sim = aimTestSim();
+    const Entity pawn = aimTestPawn(*sim, 20, 40, "Gun_AssaultRifle");
+    aimTestSkill(*sim, pawn, 10);
+    entt::registry& reg = sim->things().registry();
+    aimTestRounds(*sim, pawn, 5);
+    sim->submit(ReloadCommand{pawn});
+    sim->stepMany(20);
+    int left = 0, total = 0, before = 0;
+    bool dry = false, perRound = false;
+    AIM_REQUIRE(sim->combat().reloadInfo(pawn, before, total, dry, perRound));
+    reg.emplace_or_replace<Stunned>(pawn, Stunned{10});
+    sim->stepMany(8);
+    AIM_REQUIRE(sim->combat().reloadInfo(pawn, left, total, dry, perRound));
+    CHECK(left >= before - 1);
+    sim->stepMany(200);
+    CHECK(sim->combat().roundsLeft(pawn) == 30);
+
+    aimTestRounds(*sim, pawn, 5);
+    const Entity rifle = reg.get<Gear>(pawn).weapon;
+    const Entity pistol = sim->things().spawn("Gun_Autopistol", CellPos{21, 40, 0});
+    AIM_REQUIRE(sim->combat().carryWeapon(pawn, pistol));
+    AIM_REQUIRE(reg.get<Gear>(pawn).weapon == rifle);
+    sim->submit(ReloadCommand{pawn});
+    sim->stepMany(10);
+    CHECK(sim->combat().reloading(pawn));
+    sim->submit(SwitchWeaponCommand{pawn, WeaponSlot::Sidearm});
+    sim->stepMany(90);
+    CHECK(!sim->combat().reloading(pawn));
+    CHECK(reg.get<Gear>(pawn).weapon != rifle);
+    CHECK(reg.get<Magazine>(rifle).rounds == 5);
+}
+
+TEST_CASE("Reloading: a reload under way, one round at a time or by magazine, survives a save") {
+    for (const char* gun : {"Gun_AssaultRifle", "Gun_PumpShotgun"}) {
+        auto sim = aimTestSim();
+        const Entity pawn = aimTestPawn(*sim, 20, 40, gun);
+        aimTestRounds(*sim, pawn, 2);
+        sim->submit(ReloadCommand{pawn});
+        sim->stepMany(30);
+        AIM_REQUIRE(sim->combat().reloading(pawn));
+        SaveLoadResult loaded = loadSim(saveSim(*sim), aimTestDefs());
+        AIM_REQUIRE(loaded.sim != nullptr);
+        CHECK(loaded.sim->stateHash() == sim->stateHash());
+        for (int i = 0; i < 150; ++i) {
+            sim->step();
+            loaded.sim->step();
+            CHECK(loaded.sim->combat().roundsLeft(pawn) == sim->combat().roundsLeft(pawn));
+        }
+        CHECK(!sim->combat().reloading(pawn));
+        CHECK(loaded.sim->stateHash() == sim->stateHash());
+    }
 }
 
 // --- Shots go where the crosshair is (sneed 2026-11-18, docs/design/aiming.md) ---

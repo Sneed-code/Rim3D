@@ -15,6 +15,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <cstdint>
 #include <string>
@@ -1083,6 +1084,12 @@ struct FastTravelCommand {
     float y = 0.0f;
 };
 
+// Puts the player's character at a place it has been to (FastTravel.h, docs/design/fast-travel.md), on whatever map, at once:
+// `point` a TravelPoint's id, 0 the colony. The colony sim's, whichever map is viewed. Fails in a fight, downed, on the road.
+struct TravelToPointCommand {
+    uint32_t point = 0;
+};
+
 // Ends a night skip or a fast travel now. A fast travel then leaves the colonist where it is.
 struct CancelSkipCommand {};
 
@@ -1161,6 +1168,12 @@ struct GearChoiceCommand {
 struct HideGearCommand {
     Entity pawn = kNoEntity;
     bool hide = true;
+};
+
+// The work square (docs/design/areas.md): people on foot take work only within `half` metres of the map's middle each
+// way. 0, or half the map or more: the whole map. Fails under AreaRules workHalfLeastM.
+struct SetWorkSquareCommand {
+    int half = 0;
 };
 
 // The day length (docs/design/day-length.md): `minutes` real minutes a game day lasts at 1x, 48 to 120. Walking,
@@ -1252,8 +1265,14 @@ struct UnstuckCommand {
 // The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
 // ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
 // of stamina (Unreal then doesn't jump).
+// With `charge` over 0 (the jump key held, 0 to 1) and the high jump talent it is a leap the sim moves (ParkourSystem::leap):
+// up to the talent's height, on along (dx, dy) at `speed` metres a real second (0: straight up, or onto what is just ahead).
 struct JumpCommand {
     Entity pawn = kNoEntity;
+    float charge = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float speed = 0.0f;
 };
 
 // The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,
@@ -1489,6 +1508,19 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The developer menu that makes events happen (DevEvents.h, docs/design/dev-events.md). Fire: the event `key` of
+// Sim::devEventList() now, with `points` (0: the usual size) and as `wish` asks; `start`: a side quest begins as if the player
+// had said yes. Clear: everything left of the event `record` is gone. ClearEnemies: so is every enemy on the map.
+enum class DevEventAction : uint8_t { Fire, Clear, ClearEnemies };
+struct DevEventCommand {
+    DevEventAction action = DevEventAction::Fire;
+    std::string key;
+    float points = 0.0f;
+    SpawnWish wish;
+    bool start = false;
+    uint32_t record = 0;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1657,7 +1689,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

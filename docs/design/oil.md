@@ -54,7 +54,7 @@ Made by Claude in Blender, on the robotics kit's tools (`tools/robotics/rflib.py
     python3 -I tools/oil/export_oil.py <tex> <Rim3D_Codex>      GLBs, OI_Textures, facts, the pump jack's stroke
     python3 tools/oil/wire.py <Rim3D_Codex>                     visuals in Things/Oil.json, entries in assets/codex_art.json
 
-A pipe's middle is 0.30 m over the ground, 4.30 m on a support; pieces are 1 m, made along x, and meet at the cell's edge.
+A pipe's middle is 0.30 m over the ground, 4.0 m on a support; pieces are 1 m, made along x, and meet at the cell's edge.
 
 ## Known limits
 

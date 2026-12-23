@@ -281,6 +281,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildDistrictPhases();
 	}
+	else if (TestName == TEXT("railway"))
+	{
+		BuildRailwayPhases();
+	}
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
@@ -393,9 +397,17 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildAboardPhases();
 	}
+	else if (TestName == TEXT("flymode"))
+	{
+		BuildFlyModePhases();
+	}
 	else if (TestName == TEXT("devtravel"))
 	{
 		BuildDevTravelPhases();
+	}
+	else if (TestName == TEXT("devevents"))
+	{
+		BuildDevEventPhases();
 	}
 	else if (TestName == TEXT("landers"))
 	{

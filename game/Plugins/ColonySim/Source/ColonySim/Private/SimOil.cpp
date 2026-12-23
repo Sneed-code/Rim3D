@@ -6,6 +6,7 @@
 #include "ColonySim/Filth.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flood.h"
+#include "ColonySim/MapPlan.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Sim.h"
@@ -63,9 +64,13 @@ bool Sim::hasOilField() const {
 }
 
 void Sim::placeOilField() {
-    if (hasOilField() && oil_->patches().empty()) {
-        oil_->placeField(splitMix64(settings_.seed ^ 0x6F696CULL), !settings_.world.visit);
+    if (!hasOilField() || !oil_->patches().empty()) {
+        return;
     }
+    // The hand-planned start map keeps a place for it (docs/design/start-location.md); elsewhere the seed finds one.
+    const PlanArea* const kept = map_.plan() != nullptr ? map_.plan()->area("oil") : nullptr;
+    const CellPos spot = kept != nullptr ? CellPos{static_cast<int>(kept->x), static_cast<int>(kept->y), 0} : CellPos{};
+    oil_->placeField(splitMix64(settings_.seed ^ 0x6F696CULL), !settings_.world.visit, kept != nullptr ? &spot : nullptr);
 }
 
 // A rider with chemfuel in the bag tops the tank up as they go, as a jump pack is.

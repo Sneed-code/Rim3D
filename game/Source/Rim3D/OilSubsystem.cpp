@@ -34,7 +34,7 @@ namespace
 	const TCHAR* const OilTarPath = TEXT("/Game/Rim3D/Generated/Oil/Materials/MI_OI_Tar.MI_OI_Tar");
 	const TCHAR* const OilCrustPath = TEXT("/Game/Rim3D/Generated/Oil/Materials/MI_OI_Crust.MI_OI_Crust");
 
-	constexpr double OilRaisedCm = 400.0;       // a raised pipe runs this much higher than one on the ground (tools/oil/pipes.py)
+	constexpr double OilRaisedCm = 370.0;       // a raised pipe (4.0 m up) runs this much higher than one on the ground (tools/oil/pipes.py)
 	constexpr double OilPipeCm = 30.0;          // the middle of a pipe over the ground
 	constexpr double OilFlatCm = 2.5;           // an elbow's arms may differ this much in height
 	constexpr double OilSeenM = 140.0;          // spray and vapour are made within this distance

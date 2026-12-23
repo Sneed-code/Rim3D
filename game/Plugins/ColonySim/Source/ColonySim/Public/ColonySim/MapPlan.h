@@ -1,0 +1,67 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+
+#include <array>
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace colony {
+
+class DefDatabase;
+
+// What a hand-planned map is told about a place on it (docs/design/start-location.md). The generator still makes the
+// ground from its noise; an area only leans the noise one way, so its edge wanders like any other.
+enum class PlanKind : uint8_t {
+    Open,    // flat meadow with few trees: room to build and farm
+    Hills,   // rolling hills, their tops bare rock with ore
+    Range,   // a mountain range
+    Lake,    // a lake
+    Jungle,  // flat, thick jungle
+    Keep     // open, and nothing of the generator's stands on it: kept for something placed on purpose
+};
+
+struct PlanArea {
+    std::string name;
+    PlanKind kind = PlanKind::Open;
+    float x = 0.0f, y = 0.0f;    // the middle, map metres
+    float rx = 1.0f, ry = 1.0f;  // half the size each way, metres
+    float slope = 0.0f;          // the ellipse leans: y rises by this much for each metre of x
+    float soft = 0.4f;           // the lean fades out over this share of the size past the edge
+};
+
+// A map drawn by hand in broad strokes: named areas and the way its river takes. Read from a MapPlans def, whose
+// numbers are metres on a map `sizeM` across, and laid on a map of any size.
+class COLONY_API MapPlan {
+public:
+    // Null when there is no such def.
+    static std::shared_ptr<const MapPlan> read(const DefDatabase& defs, const std::string& name, int width, int height);
+
+    const PlanArea* area(const std::string& name) const;
+    const std::vector<PlanArea>& areas() const { return areas_; }
+    // The river's way through the map, from where it comes in to where it leaves (neither end is in it).
+    const std::vector<std::array<float, 2>>& river() const { return river_; }
+
+    // How much an area leans a noise field up or down at a point.
+    float hillLean(float x, float y) const;
+    float mountainLean(float x, float y) const;
+    float lakeLean(float x, float y) const;
+    // 0..1: how much of a clearing the point is (1 no trees but the odd one).
+    float openAt(float x, float y) const;
+    // True where nothing of the generator's may stand (a Keep area or the landing's own meadow).
+    bool keepClear(float x, float y) const;
+
+    float hillShare = -1.0f;      // of the map, in place of the world tile's; under 0 leaves that
+    float mountainShare = -1.0f;
+    float marsh = -1.0f;
+
+private:
+    static float shareIn(const PlanArea& a, float x, float y);
+
+    std::vector<PlanArea> areas_;
+    std::vector<std::array<float, 2>> river_;
+};
+
+}  // namespace colony

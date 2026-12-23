@@ -506,6 +506,9 @@ void UPanelsSubsystem::OnSimEvent(const colony::Event& Event)
 		case colony::EventType::QuestChoice:
 			AddAlert(TEXT("A choice waits"), TEXT("QuestChoice"), FString::Printf(TEXT("%s: open Quests to answer."), *PCapital(Event.message)), 0);
 			break;
+		case colony::EventType::TravelPointFound:
+			AddAlert(TEXT("Fast travel"), TEXT("TravelPointFound"), FString::Printf(TEXT("%s: you can fast travel here from the world map now."), *PCapital(Event.message)), 3);
+			break;
 		case colony::EventType::SiteClaimed:
 		{
 			// Its words are with the rest of the quests' (QuestTexts); the event's message is the place's key.

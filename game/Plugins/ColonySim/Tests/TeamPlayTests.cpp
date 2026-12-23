@@ -359,9 +359,17 @@ TEST_CASE("Team play: a grenadier flushes a lone enemy dug in behind sandbags it
     reg.get<Position>(t.raider2).x = 10.5f;  // one raider, alone behind the bags
     reg.get<Position>(t.raider2).y = 10.5f;
     const Entity grenadier = t.colonists[1];
-    reg.get<Position>(grenadier).y = 49.5f;  // within a frag's 12.9 m throw of the bags, and held there (a draft leash)
-    reg.get<Fighter>(grenadier).anchor = CellPos{43, 49, 0};
+    reg.get<Position>(grenadier).y = 50.5f;  // well within a frag's 12.9 m throw of the bags, and held there (a draft leash)
+    reg.get<Fighter>(grenadier).anchor = CellPos{43, 50, 0};
     reg.get<Fighter>(grenadier).leash = 1.0f;
+    Fighter& dugIn = reg.get_or_emplace<Fighter>(t.raider);  // and the raider stays behind its bags
+    dugIn.anchor = cellOf(reg.get<Position>(t.raider));
+    dugIn.leash = 1.0f;
+    for (const size_t i : {size_t{0}, size_t{2}}) {  // his friends keep back too: they would rush it as it reloads
+        Fighter& f = reg.get<Fighter>(t.colonists[i]);
+        f.anchor = cellOf(reg.get<Position>(t.colonists[i]));
+        f.leash = 3.0f;
+    }
     sim.explosives().give(grenadier, sim.defs().idOf("Things", "Grenade_Frag"), 2);
     int thrown = 0;
     int shotAt = 0;

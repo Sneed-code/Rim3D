@@ -163,7 +163,9 @@ private:
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
 	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
 	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
+	void BuildFlyModePhases();      // SmokeTestFlyMode.cpp (docs/design/fly-mode.md)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildDevEventPhases();     // SmokeTestDevEvents.cpp (docs/design/dev-events.md)
 	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
 	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
@@ -186,6 +188,7 @@ private:
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
+	void BuildRailwayPhases();      // SmokeTestRailway.cpp (the port town's stop, quay and a train, then Thalassa's station, docs/design/railway.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
 	void StartPhase(int32 Index);
 	void FinishPhase();

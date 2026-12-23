@@ -190,7 +190,7 @@ namespace
 		// Also while a shot waits for the body to turn to it, or a bow is drawn (sneed 2026-12-03: never shooting facing away).
 		const UFightSubsystem* TurnFight = World ? World->GetSubsystem<UFightSubsystem>() : nullptr;
 		return Player && !Player->IsFirstPerson() && !Now.downed && Now.rollPhase == 0 && Player->HasGunDrawn() &&
-			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (TurnFight && TurnFight->IsTurningToShoot()));
+			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (Now.magazineSize > 0 && Now.shotReadyIn > 0 && !Now.reloading) || (TurnFight && TurnFight->IsTurningToShoot()));
 	}
 	// The hit layer (docs/design/body-health.md part E). A leg limps from 85% health down, fully at 35% and less.
 	constexpr float PawnLimpFrom = 0.85f;
@@ -4941,6 +4941,14 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 				}
 				break;
 			}
+			case TraverseKind::Leap:  // a charged jump: the usual jump's take-off, then the fall loop below once it is at its end
+			{
+				float LeapFrom = 0.0f;
+				TraverseClip = PawnJumpStartFor(Body, T.speed * 100.0f, LeapFrom);
+				TraverseFrom = LeapFrom;
+				TraverseTo = TraverseClip ? TraverseClip->GetPlayLength() : 0.0f;
+				break;
+			}
 			case TraverseKind::Drop:
 			case TraverseKind::Jet:  // a jump pack's leap: the fall loop through the air, the pack's flames under it
 				TraverseClip = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall"));
@@ -5109,6 +5117,32 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 	const FRotator Facing = GetActorRotation();
+	if (T.kind == TraverseKind::Leap)
+	{
+		// Up with the take-off clip at its own pace, the rest of the way with the fall loop; the sim's arc has the body.
+		if (TraversePart < 1)
+		{
+			TraversePart = 0;
+			const float LeapAt = TraverseFrom + Time;
+			if (TraverseMontage.IsValid() && LeapAt < TraverseTo - 0.12f)
+			{
+				Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
+				Anim->Montage_SetPosition(TraverseMontage.Get(), LeapAt);
+			}
+			else if (UAnimSequence* LeapFall = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall")))
+			{
+				TraversePart = 1;
+				TraverseClip = LeapFall;
+				PlayTraverseClip(TraverseClip, 0.25f, 1000);
+			}
+		}
+		if (TraversePart == 1 && TraverseMontage.IsValid())
+		{
+			Anim->Montage_SetPlayRate(TraverseMontage.Get(), 1.0f);
+		}
+		TraverseOffset = FVector::ZeroVector;
+		return;
+	}
 	if (T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet)
 	{
 		// Falling, or a jump pack's leap (aircraft.md): the loop plays on its own; the body is where the sim's fall has it.

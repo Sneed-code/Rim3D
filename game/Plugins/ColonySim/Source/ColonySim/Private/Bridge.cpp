@@ -33,6 +33,8 @@ const char* bridgeLateCommandName() {
         return "RestoreZone";
     } else if constexpr (std::is_same_v<Type, ShieldCommand>) {
         return "Shield";
+    } else if constexpr (std::is_same_v<Type, SetWorkSquareCommand>) {
+        return "SetWorkSquare";
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         return "SetDayLength";
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -55,8 +57,12 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
+        return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
@@ -582,6 +588,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipStarted: return "SkipStarted";
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
+        case EventType::TravelPointFound: return "TravelPointFound";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";
@@ -598,6 +605,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnGibbed: return "PawnGibbed";
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
+        case EventType::Train: return "Train";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::PersonTraded: return "PersonTraded";

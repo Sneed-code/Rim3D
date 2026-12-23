@@ -3,6 +3,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -63,6 +64,7 @@ const char* caravanStateName(CaravanState state) {
 
 CaravanRules CaravanRules::read(const DefDatabase& defs) {
     CaravanRules r;
+    r.tileScale = worldTileScale(defs);
     const Def* rules = defs.find("Rules", "CaravanRules");
     if (rules == nullptr) {
         return r;
@@ -187,7 +189,7 @@ double CaravanSystem::stepSeconds(int from, int to, int season) const {
     if (dir < 0 || d <= 0.0) {
         return -1.0;
     }
-    double seconds = rimWorldTicksToSeconds(rules_.ticksPerTile) * d;
+    double seconds = rimWorldTicksToSeconds(rules_.ticksPerTile) * rules_.tileScale * d;
     if (dir % 2 == 1) {
         seconds *= rules_.diagonalFactor;
     }
@@ -314,7 +316,7 @@ double CaravanSystem::travelSeconds(int from, int to, double speed) const {
         moving += stepSeconds(at, next, time_.season());
         at = next;
     }
-    moving /= speed;
+    moving /= speed * realTimeRate();
     // Hour by hour from now: it moves in the hours it doesn't rest.
     const auto rests = [&](int64_t hour) {
         const int h = static_cast<int>(hour % 24);
@@ -343,6 +345,8 @@ double CaravanSystem::travelSeconds(int from, int to, double speed) const {
     }
     return total;
 }
+
+double CaravanSystem::realTimeRate() const { return static_cast<double>(time_.dayMinutes) / static_cast<double>(kBaseDayMinutes); }
 
 int CaravanSystem::season() const { return time_.season(); }
 
@@ -909,7 +913,7 @@ void CaravanSystem::stepWorld(Caravan& c) {
     if (c.state != CaravanState::Travelling || c.path.empty() || c.cost <= 0.0) {
         return;
     }
-    c.progress += speedFactor(c);  // one game second at the load's speed; 0 when overloaded
+    c.progress += speedFactor(c) * realTimeRate();  // one calendar second at the load's speed; 0 when overloaded
     if (c.progress < c.cost) {
         return;
     }

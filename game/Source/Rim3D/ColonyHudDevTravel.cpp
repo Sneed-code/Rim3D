@@ -9,6 +9,8 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "FlyModeSubsystem.h"
+#include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "WorldScreenSubsystem.h"
@@ -111,19 +113,46 @@ bool UColonyHudSubsystem::DevTravelTo(int32 Tile)
 	{
 		return false;
 	}
+	// Flying: back to the colonist for the jump, then on flying over the new place.
+	UFlyModeSubsystem* Fly = GetWorld()->GetSubsystem<UFlyModeSubsystem>();
+	const bool bFlying = Fly && Fly->IsOn();
+	if (bFlying)
+	{
+		Fly->SetOn(false);
+	}
 	DevTravelWhyNot = Bridge->DevTravel(Tile);
+	if (bFlying)
+	{
+		Fly->ResumeSoon();
+	}
 	if (!DevTravelWhyNot.IsEmpty())
 	{
 		return false;
 	}
-	// There: nothing in the way of looking round.
+	CloseScreensOnArrival();
+	return true;
+}
+
+bool UColonyHudSubsystem::FastTravelTo(uint32 Point, FString& WhyNot)
+{
+	USimSubsystem* Bridge = GetBridge();
+	WhyNot = Bridge ? Bridge->FastTravel(Point) : FString(TEXT("There is no game running."));
+	if (!WhyNot.IsEmpty())
+	{
+		return false;
+	}
+	CloseScreensOnArrival();
+	return true;
+}
+
+void UColonyHudSubsystem::CloseScreensOnArrival()
+{
 	if (UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>(); Protagonist && Protagonist->IsBuildUiOpen())
 	{
 		Protagonist->CloseBuildUi();
 	}
 	CloseTabs();
 	SetGameMenuOpen(false);
-	return true;
 }
 
 void UColonyHudSubsystem::DrawDevSwitches(float Width)
@@ -146,12 +175,25 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		ToggleDevOption(false);
 	}
 	ColonyHud::Tip(TEXT("No raids, no attacks, no angry animals, and enemy towns receive you like friends. Off puts it all back as it was"));
+	const FString FlyLabel = FString::Printf(TEXT("Fly anywhere (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::FlyMode));
+	UFlyModeSubsystem* Fly = GetWorld()->GetSubsystem<UFlyModeSubsystem>();
+	if (Fly && DevRow(Fly->IsOn() ? TEXT("Stop flying") : *FlyLabel, Width, Fly->IsOn()))
+	{
+		SetGameMenuOpen(false);
+		Fly->SetOn(!Fly->IsOn());
+	}
+	ColonyHud::Tip(TEXT("The camera leaves your colonist and flies through everything, as fast as you like. Your colonist waits where it stands"));
 	if (DevRow(TEXT("Travel anywhere"), Width))
 	{
 		DevTravelWhyNot.Reset();
 		GameMenuPage = 3;
 	}
 	ColonyHud::Tip(TEXT("Your main character is in any town or on any tile at once, and home again"));
+	if (DevRow(TEXT("Spawn an event"), Width))
+	{
+		OpenDevEvents();
+	}
+	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
 }
 
 void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc)
@@ -179,6 +221,10 @@ void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, 
 		{
 			UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 			SetGameMenuOpen(false);
+			if (UFlyModeSubsystem* Fly = GetWorld()->GetSubsystem<UFlyModeSubsystem>())
+			{
+				Fly->SetOn(false);  // the map needs the mouse and the view it opens over
+			}
 			// Walking, the world map lies over the walking view as the build screen does; it frees the mouse.
 			if (Protagonist && Protagonist->IsDirectMode() && !Protagonist->OpenBuildUi())
 			{

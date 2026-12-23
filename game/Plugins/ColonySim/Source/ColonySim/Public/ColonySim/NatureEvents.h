@@ -72,6 +72,8 @@ public:
     // The spells in force now.
     std::vector<NatureCondition> active() const;
     bool isActive(const std::string& incident) const;
+    // The spell is over now. False if it wasn't on.
+    bool endNow(const std::string& incident);
 
     NatureState state() const;
     void restore(const NatureState& state);

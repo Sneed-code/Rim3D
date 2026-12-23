@@ -32,6 +32,7 @@ cancels; "Reset all keys to default" puts them back). Code reads keys only throu
 | N | sleep here at night |
 | I | inventory |
 | B | the build screen: the overseer's bar over this view with Build open, the mouse places plans; B or Esc back ([handson.md](handson.md)) |
+| F4 | fly anywhere through everything, and back to your colonist (sneed 2026-12-23, [fly-mode.md](fly-mode.md)) |
 | O | overseer view and back (in the overseer view it takes control of the selected colonist). Was Tab, which is now focus |
 | B (overseer) | open or close the Build tab (sneed 2026-12-07) |
 | Y (overseer) | plans as see-through blue ghosts (at the start) or plain white outlines (sneed 2026-12-07) |

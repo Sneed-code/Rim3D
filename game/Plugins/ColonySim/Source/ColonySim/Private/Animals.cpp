@@ -557,8 +557,25 @@ bool AnimalSystem::pickGroundCell(Rng& rng, bool clearOfColonists, CellPos& out)
 bool AnimalSystem::pickEdgeCell(Rng& rng, CellPos& out) const {
     const int w = map_.width();
     const int h = map_.height();
-    for (int tries = 0; tries < 20; ++tries) {
-        const int side = static_cast<int>(rng.below(4));
+    if (wish_ != nullptr && wish_->hasCell) {
+        for (int ring = 0; ring <= 20; ++ring) {
+            for (int dy = -ring; dy <= ring; ++dy) {
+                for (int dx = -ring; dx <= ring; ++dx) {
+                    const CellPos c{wish_->cell.x + dx, wish_->cell.y + dy, 0};
+                    if (std::max(std::abs(dx), std::abs(dy)) == ring && map_.inBounds(c) && map_.walkable(c)) {
+                        out = c;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+    // Its sides are bottom, top, left, right; the wish's north, east, south, west.
+    static const int kSideOf[4] = {1, 3, 0, 2};
+    const int asked = wish_ != nullptr && wish_->edge >= 0 && wish_->edge < 4 ? kSideOf[wish_->edge] : -1;
+    for (int tries = 0; tries < (asked >= 0 ? 80 : 20); ++tries) {
+        const int side = asked >= 0 ? asked : static_cast<int>(rng.below(4));
         const int along = static_cast<int>(rng.below(static_cast<uint32_t>(side < 2 ? w : h)));
         for (int in = 0; in < 6; ++in) {
             CellPos c{};

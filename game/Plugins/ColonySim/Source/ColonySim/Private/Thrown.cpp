@@ -6,6 +6,7 @@
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -95,6 +96,8 @@ ThrowSpot throwJawsAt(const Position& at, const Posture& facing, const GrabSpec:
 
 // The body parts a held person can be bitten in: the middle, which the grip is on, and what the shaking tears at.
 constexpr const char* kThrowBiteParts[] = {"torso", "torso", "torso", "left arm", "right arm", "left leg", "right leg"};
+constexpr float kThrowSink = 1.0f;       // metres a second a body sinks at...
+constexpr float kThrowWaterKeep = 0.8f;  // ...and of its way ahead it keeps each step in the water
 constexpr float kThrowDropMost = 3.0f;  // metres a second a body keeps of the jaws' own swing when it falls out of them
 
 }  // namespace
@@ -295,6 +298,7 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     bool walled = false;
     Entity met = kNoEntity;
     float hurtBy = 0.0f;
+    bool killed = false;
     if (level > 1.0e-4f) {
         // The way ahead, as far as its own body reaches past its middle: a wall, a tree, furniture as high as it flies.
         const float reach = level + rules_.bodyRadius;
@@ -409,7 +413,18 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
                 ++impacts_;
                 tell(body, kNoEntity, "ground", speed, wasZ);
                 hurtBy = std::max(hurtBy, impactDamage(speed));
+                killed = falls_ != nullptr && falls_->deadly(body, speed * speed / (2.0f * kThrowG));
             }
+        }
+        if (falls_ != nullptr && falls_->softAt(pos.x, pos.y, pos.level) && t.z < map_.heightAt(pos.x, pos.y) + map_.waterDepthAt(pos.x, pos.y)) {
+            // Into deep water, which takes the whole fall: from there it only sinks.
+            const float speed = std::fabs(t.vz) * kThrowSteps;
+            if (speed > 2.0f * kThrowSink) {
+                tell(body, kNoEntity, "water", speed, t.z);
+            }
+            t.vx *= kThrowWaterKeep;
+            t.vy *= kThrowWaterKeep;
+            t.vz = std::max(t.vz, -kThrowSink / kThrowSteps);
         }
     }
     const float moving = std::sqrt(t.vx * t.vx + t.vy * t.vy + t.vz * t.vz) * kThrowSteps;
@@ -445,6 +460,9 @@ void ThrowSystem::flyStep(Entity body, Rng& rng) {
     reg.get<Thrown>(body) = t;
     if (hurtBy > 0.0f) {
         hurt(body, hurtBy, t.by, rng);
+        if (killed && reg.valid(body)) {
+            health_.kill(body, DeathCause::Wounds);
+        }
         if (!reg.valid(body) || !reg.all_of<Thrown>(body)) {
             return;
         }
@@ -786,6 +804,39 @@ void ThrowSystem::near(const Ram& ram, float reach, Entity skip) {
         }
     }
     std::sort(near_.begin(), near_.end());
+}
+
+void ThrowSystem::trainStep(const std::vector<TrainRam>& cars, Rng& rng) {
+    if (cars.empty()) {
+        return;
+    }
+    entt::registry& reg = things_.registry();
+    bodies_.clear();
+    for (const auto [e, pos, posture] : reg.view<const Position, const Posture>().each()) {
+        (void)posture;
+        if (pos.level == 0 && things_.spawned(e)) {
+            bodies_.push_back(e);
+        }
+    }
+    for (const TrainRam& car : cars) {
+        Ram ram;
+        ram.x = car.x;
+        ram.y = car.y;
+        ram.vx = car.dirX * car.speed;
+        ram.vy = car.dirY * car.speed;
+        ram.dirX = car.dirX;
+        ram.dirY = car.dirY;
+        ram.half = car.half;
+        ram.wide = car.wide;
+        ram.kg = car.kg;
+        near(ram, ram.half + 1.5f, kNoEntity);
+        const std::vector<Entity> met = near_;
+        for (const Entity e : met) {
+            if (reg.valid(e)) {
+                strike(ram, e, rng);
+            }
+        }
+    }
 }
 
 void ThrowSystem::vehicleStep(Rng& rng) {

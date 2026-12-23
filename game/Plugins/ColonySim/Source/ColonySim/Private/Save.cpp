@@ -822,6 +822,8 @@ struct SaveData {
     RidingSaved riding;                // section "riding" (docs/design/riding.md)
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     DevOptions dev;                    // in the same section
+    DevEventState devEvents;           // section "devEvents": what the developer menu made (docs/design/dev-events.md)
+    std::vector<std::pair<Entity, uint32_t>> devSpawned;
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -852,6 +854,7 @@ struct SaveData {
     AssaultState assault;              // section "assault" (assault.md)
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
+    FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1645,6 +1648,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             }
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
+            if (ar.sectionVersion() >= 15) {  // "commands" section 15: the charged jump
+                ar.value("charge", c.charge);
+                ar.value("dx", c.dx);
+                ar.value("dy", c.dy);
+                ar.value("speed", c.speed);
+            }
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, CoverCommand>) {
@@ -1674,7 +1683,7 @@ void saveTradeLine(Ar& ar, TradeLine& l) {
 }
 
 template <typename Type>
-inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
+inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, StartVisitCommand> || std::is_same_v<Type, TradeCommand> ||
                                             std::is_same_v<Type, AdjustGoodwillCommand> || std::is_same_v<Type, GiftCommand> || std::is_same_v<Type, AssaultCommand> ||
                                             std::is_same_v<Type, TradePersonCommand> ||
                                             std::is_same_v<Type, CommsCommand> || std::is_same_v<Type, ScannerCommand> ||
@@ -1682,9 +1691,10 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, SetOutfitFightGearCommand> || std::is_same_v<Type, HideGearCommand> ||
                                             std::is_same_v<Type, GearChoiceCommand> || std::is_same_v<Type, RestoreZoneCommand> ||
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
+                                            std::is_same_v<Type, SetWorkSquareCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
-                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
+                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
                                              std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
@@ -1696,7 +1706,19 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
 // The trade commands, apart from saveCommand's long chain (MSVC stops at 128 nested else-ifs).
 template <typename Ar, typename Type>
 void saveTradeCommand(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, StartVisitCommand>) {
+    if constexpr (std::is_same_v<Type, DevEventCommand>) {
+        ar.value("action", c.action);
+        ar.text("key", c.key);
+        ar.value("points", c.points);
+        ar.text("faction", c.wish.faction);
+        ar.text("way", c.wish.way);
+        ar.value("edge", c.wish.edge);
+        ar.value("here", c.wish.hasCell);
+        ar.group("cell", [&] { saveCell(ar, c.wish.cell); });
+        ar.value("start", c.start);
+        ar.value("record", c.record);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(DevEventAction::ClearEnemies), "the save file has a bad event command");
+    } else if constexpr (std::is_same_v<Type, StartVisitCommand>) {
         auto* visit = &c;
         ar.text("faction", visit->faction);
         ar.text("kind", visit->kind);
@@ -1760,8 +1782,12 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.value("priority", c.priority);
         ar.list("disallowed", c.disallowed, [&](std::string& name) { ar.text(nullptr, name); });
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
+    } else if constexpr (std::is_same_v<Type, SetWorkSquareCommand>) {
+        ar.value("half", c.half);
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        ar.value("point", c.point);
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         ar.value("tile", c.tile);
         ar.group("cell", [&] { saveCell(ar, c.cell); });
@@ -2888,6 +2914,13 @@ void saveShooterPart(Ar& ar, Shooter& sh) {
         ar.value("throwStage", sh.throwStage);
         ar.require(sh.throwStage <= 3, "the save file has a bad throw");
     }
+    if (ar.sectionVersion() >= 9) {  // real magazines
+        ar.value("reloadFrom", sh.reloadFrom);
+        ar.value("reloadHad", sh.reloadHad);
+        ar.require(sh.reloadFrom >= 0 && sh.reloadHad >= 0, "the save file has a bad reload");
+    } else if (sh.phase == ShotPhase::Reloading) {
+        sh.reloadFrom = sh.stepsLeft;
+    }
 }
 
 template <typename Ar>
@@ -2930,7 +2963,7 @@ template <typename Ar>
 void saveTraversePart(Ar& ar, Traverse& t) {
     ar.value("kind", t.kind);
     ar.value("landing", t.landing);
-    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Jet) && t.kind != TraverseKind::None &&
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Leap) && t.kind != TraverseKind::None &&
                    static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
                "the save file has a bad parkour move");
     ar.value("x0", t.x0);
@@ -4690,7 +4723,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -4741,7 +4774,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("mood", 1, [&] {
         saveParts(ar, "mood", e, &SaveEntity::mood, [&](Mood& m) { saveMoodPart(ar, m); });
     });
-    ar.section("combat", 8, [&] {
+    ar.section("combat", 9, [&] {
         saveParts(ar, "posture", e, &SaveEntity::posture, [&](Posture& p) { savePosturePart(ar, p); });
         saveParts(ar, "gear", e, &SaveEntity::gear, [&](Gear& g) { saveGearPart(ar, g); });
         saveParts(ar, "equippedBy", e, &SaveEntity::equippedBy, [&](EquippedBy& b) { saveEquippedByPart(ar, b); });
@@ -5259,7 +5292,7 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("fuel", 1, [&] {
         saveParts(ar, "fuel", e, &SaveEntity::fuel, [&](Fuel& f) { saveFuelPart(ar, f); });
     });
-    ar.section("areas", 1, [&] {
+    ar.section("areas", 2, [&] {
         ar.value("nextId", d.areas.nextId);
         ar.list("areas", d.areas.areas, [&](Area& a) {
             ar.value("id", a.id);
@@ -5270,6 +5303,10 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("pawn", p.first);
             ar.value("area", p.second);
         });
+        if (ar.sectionVersion() >= 2) {  // older saves have no work square: the whole map
+            ar.value("workHalf", d.areas.workHalf);
+            ar.require(d.areas.workHalf >= 0 && d.areas.workHalf <= 100000, "the save file has a bad work square");
+        }
     });
     ar.section("departments", 1, [&] { saveDepartmentsSection(ar, d); });
     ar.section("deep", 2, [&] {
@@ -5545,6 +5582,38 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("leftAt", m.leftAt);
             });
         }
+    });
+    ar.section("devEvents", 1, [&] {  // what the developer menu made (docs/design/dev-events.md)
+        const auto cells = [&](const char* name, std::vector<CellPos>& list) {
+            ar.list(name, list, [&](CellPos& c) { saveCell(ar, c); });
+        };
+        const auto numbers = [&](const char* name, std::vector<uint32_t>& list) {
+            ar.list(name, list, [&](uint32_t& n) { ar.value(nullptr, n); });
+        };
+        ar.value("next", d.devEvents.next);
+        ar.list("records", d.devEvents.records, [&](DevEventRecord& r) {
+            ar.value("id", r.id);
+            ar.text("key", r.key);
+            ar.text("label", r.label);
+            ar.value("at", r.at);
+            numbers("squads", r.squads);
+            numbers("visits", r.visits);
+            numbers("quests", r.quests);
+            numbers("clusters", r.clusters);
+            numbers("falls", r.falls);
+            ar.list("disasters", r.disasters, [&](int& n) { ar.value(nullptr, n); });
+            ar.list("weather", r.weather, [&](std::string& name) { ar.text(nullptr, name); });
+            ar.list("mad", r.mad, [&](Entity& who) { ar.value(nullptr, who); });
+            ar.list("ill", r.ill, [&](Entity& who) { ar.value(nullptr, who); });
+            ar.text("disease", r.disease);
+            cells("blighted", r.blighted);
+            cells("plants", r.plants);
+            ar.text("plant", r.plant);
+        });
+        ar.list("spawned", d.devSpawned, [&](std::pair<Entity, uint32_t>& s) {
+            ar.value("thing", s.first);
+            ar.value("event", s.second);
+        });
     });
     ar.section("roads", 1, [&] {  // built roads and their damage (docs/design/roads.md)
         const auto point = [&](RoadVec& p) {
@@ -6157,6 +6226,20 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
+    });
+    ar.section("fastTravel", 1, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
+        ar.value("nextId", d.fastTravel.nextId);
+        ar.value("foughtAt", d.fastTravel.foughtAt);
+        ar.list("points", d.fastTravel.points, [&](TravelPoint& p) {
+            ar.value("id", p.id);
+            ar.value("kind", p.kind);
+            ar.value("tile", p.tile);
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.text("name", p.name);
+            ar.value("foundAt", p.foundAt);
+            ar.require(p.id != kBasePoint && p.id < d.fastTravel.nextId && static_cast<int>(p.kind) <= static_cast<int>(TravelPointKind::Site),
+                       "the save file has a bad fast travel point");
+        });
     });
     // New sections go here, at the end.
 }
@@ -7870,6 +7953,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         const auto talents = from.talents_->states().find(idOf[i].first);
         if (talents != from.talents_->states().end()) {
             to.talents_->states()[there] = talents->second;
+            to.talents_->applyLevel(there);  // before the refresh below
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -8087,7 +8171,13 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roomTemperatures = sim.temperature_->roomTemperatures();
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
+    d.devEvents = sim.devEvents_;
+    for (const auto [e, spawned] : sim.things_->registry().view<const DevSpawned>().each()) {
+        d.devSpawned.emplace_back(e, spawned.event);
+    }
+    std::sort(d.devSpawned.begin(), d.devSpawned.end());
     d.dev = sim.dev_;
+    d.fastTravel = sim.fastTravel_;
     d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -8278,6 +8368,41 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.farming_->restore(d.farming, error)) {
         return false;
+    }
+    {
+        // Before the bodies are worked out: her level gives hit points and some talents change what wounds do to her.
+        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
+        sim.talents_->states().clear();
+        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
+            if (!sim.things_->exists(d.talentPawns[i])) {
+                continue;
+            }
+            TalentState state;
+            state.xp = std::max<int64_t>(0, d.talentXp[i]);
+            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
+                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
+                if (talent != nullptr && d.talentRanks[i][k] > 0) {
+                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
+                }
+            }
+            if (i < d.talentMoments.size()) {
+                const SaveData::TalentMoment& moment = d.talentMoments[i];
+                for (size_t k = 0; k < moment.moves.size(); ++k) {
+                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
+                    if (talent != nullptr && talent->isMove) {
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                    }
+                }
+                state.barrier = moment.barrier;
+                state.killLeft = moment.killLeft;
+                state.stillFor = moment.stillFor;
+                state.lastX = moment.lastX;
+                state.lastY = moment.lastY;
+                state.hurt = moment.hurt;
+            }
+            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
+            sim.talents_->applyLevel(d.talentPawns[i], false);
+        }
     }
     sim.health_->refreshAll();
     if (!sim.sites_->restoreGround(d.sites, error)) {
@@ -8642,39 +8767,6 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             sim.drugs_->states()[saved.pawn] = std::move(state);
         }
     }
-    {
-        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
-        sim.talents_->states().clear();
-        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
-            if (!sim.things_->exists(d.talentPawns[i])) {
-                continue;
-            }
-            TalentState state;
-            state.xp = std::max<int64_t>(0, d.talentXp[i]);
-            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
-                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
-                if (talent != nullptr && d.talentRanks[i][k] > 0) {
-                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
-                }
-            }
-            if (i < d.talentMoments.size()) {
-                const SaveData::TalentMoment& moment = d.talentMoments[i];
-                for (size_t k = 0; k < moment.moves.size(); ++k) {
-                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
-                    if (talent != nullptr && talent->isMove) {
-                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
-                    }
-                }
-                state.barrier = moment.barrier;
-                state.killLeft = moment.killLeft;
-                state.stillFor = moment.stillFor;
-                state.lastX = moment.lastX;
-                state.lastY = moment.lastY;
-                state.hurt = moment.hurt;
-            }
-            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
-        }
-    }
     sim.time_.seconds = d.seconds;
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
@@ -8759,7 +8851,20 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.godMode_ = d.godMode;
+    sim.devEvents_ = d.devEvents;
+    for (const auto& [e, event] : d.devSpawned) {
+        if (sim.things_->registry().valid(e)) {
+            sim.things_->registry().emplace_or_replace<DevSpawned>(e, DevSpawned{event});
+        }
+    }
     sim.dev_ = d.dev;
+    for (const TravelPoint& p : d.fastTravel.points) {
+        if (p.tile >= 0 && (sim.world_ == nullptr || p.tile >= sim.world_->tileCount())) {
+            error = "the save has a fast travel point off the world";
+            return false;
+        }
+    }
+    sim.fastTravel_ = std::move(d.fastTravel);
     sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();

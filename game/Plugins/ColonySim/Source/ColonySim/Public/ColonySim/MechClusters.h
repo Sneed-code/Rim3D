@@ -154,6 +154,9 @@ public:
     // A Remnant machine with its weapon, on its feet and with nothing to do yet.
     Entity makeMachine(DefId def, CellPos cell, uint32_t cluster);
 
+    // These clusters and these falls (by id) are off the books at once (dev tools; what stands on the map is the caller's).
+    void forgetAll(const std::vector<uint32_t>& ids, const std::vector<uint32_t>& falls);
+
     // Wakes a cluster now. `why` ends the sentence "The remnant cluster is awake: ...".
     void wake(uint32_t id, const char* why);
     // The combat hurt hook, and the one for a building shot to pieces. What follows (waking, a capsule opening) comes with

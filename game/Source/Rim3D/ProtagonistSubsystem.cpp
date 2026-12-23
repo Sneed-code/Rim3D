@@ -24,6 +24,7 @@
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -199,6 +200,11 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 }
 
 bool UProtagonistSubsystem::IsDirectMode() const
+{
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld());
+}
+
+bool UProtagonistSubsystem::HasBodyInHand() const
 {
 	return bDirect && IsValid(Body.Get());
 }
@@ -486,6 +492,10 @@ void UProtagonistSubsystem::OnBeforeStep()
 		// No jump or push kept for when it gets off. On a horse W is the way the view looks and the horse comes round to it;
 		// in a machine it is along the nose.
 		(void)Body->TakeJumpRequest();
+		float RiderCharge = 0.0f;
+		FVector2D RiderWay = FVector2D::ZeroVector;
+		float RiderSpeed = 0.0f;
+		(void)Body->TakeLeapRequest(RiderCharge, RiderWay, RiderSpeed);
 		(void)Body->TakePushIntent();
 		if (Rider->riding != 0 && Rider->rideSeat > 0)
 		{
@@ -558,6 +568,14 @@ void UProtagonistSubsystem::OnBeforeStep()
 	if (Body->TakeJumpRequest())
 	{
 		Bridge->Submit(colony::JumpCommand{Controlled});
+	}
+	// The jump key held and let go with the high jump talent: the sim moves the leap itself.
+	float JumpCharge = 0.0f;
+	FVector2D JumpWay = FVector2D::ZeroVector;
+	float JumpSpeed = 0.0f;
+	if (Body->TakeLeapRequest(JumpCharge, JumpWay, JumpSpeed))
+	{
+		Bridge->Submit(colony::JumpCommand{Controlled, JumpCharge, static_cast<float>(JumpWay.X), static_cast<float>(JumpWay.Y), JumpSpeed});
 	}
 	// Pushed into a face or off an edge: the place pushed for, so the sim sees the push (a climb, a mantle or a drop).
 	const FVector2D Push = Body->TakePushIntent();
@@ -919,6 +937,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		{
 			++ReconcileCount;
 		}
+	}
+	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
+	if (UFlyModeSubsystem::IsFlying(GetWorld()))
+	{
+		return;
 	}
 	// Sleep (docs/design/needs.md "The protagonist sleeps the night away"): N lies down where you stand, F on a bed is
 	// the hands-on layer's; the movement keys, N or Esc get up again.
@@ -1409,6 +1432,17 @@ void UProtagonistSubsystem::DrawHud(USimSubsystem& Bridge)
 	const ImVec2 Centre(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y * 0.5f);
 	ImDrawList* Draw = ImGui::GetForegroundDrawList();
 	DrawCrosshair(Bridge, Draw, Centre, Scale);
+	if (const float HeldJump = Body ? Body->GetJumpCharge() : -1.0f; HeldJump >= 0.0f)
+	{
+		// The high jump charging: a short bar under the crosshair, bright once it is full.
+		const float HalfWide = 46.0f * Scale;
+		const float BarTop = Centre.y + 64.0f * Scale;
+		const ImVec2 BarA(Centre.x - HalfWide, BarTop);
+		const ImVec2 BarB(Centre.x + HalfWide, BarTop + 6.0f * Scale);
+		Draw->AddRectFilled(BarA, BarB, IM_COL32(8, 14, 12, 190));
+		Draw->AddRectFilled(BarA, ImVec2(BarA.x + 2.0f * HalfWide * HeldJump, BarB.y),
+			ImGui::GetColorU32(HeldJump >= 1.0f ? ColonyHud::Ember() : ColonyHud::Accent()));
+	}
 	// No "take over" over a colonist in the crosshair (sneed 2026-11-29: "remove the T take over from the game"); the
 	// overseer view picks who you play.
 

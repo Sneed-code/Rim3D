@@ -334,8 +334,10 @@
     "side": 0.02
    }
   ],
-  "magazineSize": 9999,
-  "reloadTime": 30,
+  "magazineSize": 36,
+  "reloadTime": 84,
+  "reloadTactical": 72,
+  "reloadFamily": "RifleMag",
   "mechOnly": true,
   "unverified": [],
   "ours": [
@@ -343,7 +345,7 @@
   ],
   "visual": {
    "sound": {
-    "shot": "Shot_Charge"
+    "shot": "AG_Shot_PulseLaser"
    },
    "plasma": true
   }
