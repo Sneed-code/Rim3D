@@ -328,6 +328,9 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	float CurlAdded[2] = {0.0f, 0.0f};   // mean degrees of curl added per finger last solve (-1 no hand frame, -2 no finger bones)
 	float ShortBy[2] = {0.0f, 0.0f};
 	bool bSolved[2] = {false, false};
+	/** How much of its goal each arm took in the pose now drawn (tests): 0 when it had none, so an old solve is never read
+	 *  as this one. */
+	float SolvedAlpha[2] = {0.0f, 0.0f};
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
@@ -551,6 +554,9 @@ public:
 	bool GetSolvedArm(bool bRight, colony::arm::ArmAngles& Out, float& OutShortBy) const;
 	/** What the goal's hand turn asked of the arm before the wrist's limits (degrees; tests' notes), and the fingers' added curl. */
 	bool GetWantedArm(bool bRight, colony::arm::ArmAngles& Out, float& OutCurl, float& OutSwivel) const;
+	/** How much of its goal an arm took in the pose now drawn (0 none, 1 all of it): the goal set this frame is only solved
+	 *  with the next pose. */
+	float GetSolvedAlpha(bool bRight) const;
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;

@@ -324,7 +324,7 @@
     0,
     0
    ]
-  },
+  , "places": {"ready": {"anchor": "Underarm", "at": [22.8, 5.3, -27.8], "under": [13.2, 15.3, -17.7], "turn": [0, 0, 8.3]}, "aim": {"anchor": "Shoulder", "point": "Stock", "at": [-8.5, -5.6, -9.9], "turn": [0, 1.6, -10]}}},
   "stats": {
    "mass": 3.4,
    "marketValue": 530,
