@@ -100,7 +100,7 @@ def main():
             limits = [-yaw[1], -yaw[0]]
         at, turn, size, mirror = place(m)
         assert not mirror, tag
-        mounts.append({"name": tag, "gun": n, "at": at, "turn": turn, "size": size, "yaw": limits, "pitch": list(pitch), "pilot": tag in ("Roof", "Missiles", "Chin")})
+        mounts.append({"name": tag, "gun": n, "at": at, "turn": turn, "size": size, "yaw": limits, "pitch": list(pitch), "pilot": tag in ("Roof", "Missiles", "Chin"), "guards": tag == "Chin"})
     write("Ships", [{"defName": "Starship", "label": "colony starship", "source": "Rim3D", "visual": {"sound": {"loop": "IS_Engine_Loop"}}, "size": [28, 70, 16],
                      "guns": mounts, "blocks": [list(b) for b in BLOCKS], "pieces": placed,
                      "ours": ["everything: sneed's flyable ship of 2026-12-23 (docs/design/starship.md)"],

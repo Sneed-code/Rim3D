@@ -823,6 +823,7 @@ def ramp():
 def pod():
     """A swinging engine round its joint: bow end -y, fire out of +y. Eight-sided armour with cut corners, a fan, a bare middle."""
     k = kit("Pod")
+    k.up = Vector((0, -1, 0))                                                           # it stands on its fire when the shuttle is down
     oct_ = lambda y, q: [(q * math.cos(math.tau * (i + .5) / 8), y, q * math.sin(math.tau * (i + .5) / 8)) for i in range(8)]  # noqa: E731
     ap = math.cos(math.pi / 8)
     r = .72 / ap

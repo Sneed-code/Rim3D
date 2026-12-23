@@ -98,6 +98,7 @@ class Kit:
         self.fine = 1.0                                                                 # sheets this many times finer (rooms, seen from close)
         self.pfine = 1.0                                                                # plates count as this many times bigger, so a small craft gets finer rivets, seams and runs
         self.boltr = .028
+        self.up = None                                                                  # a Vector: which way is up for grain and rain runs, for a part that stands turned
         self.swap = {}                                                                  # material names to use in place of others
         self.nrm = {}
         self.soot = None                                                                # function (point) -> 0..1, blackened by fire or dust
@@ -139,7 +140,11 @@ class Kit:
                 continue
             n = newell(P)
             s = (1.0 if m.startswith("CS_") else self.fine) / TILE.get(m, 6.0)              # CS_ sheets are drawn at a small craft's real size
-            if abs(n.z) > .85:
+            if self.up and abs(n.dot(self.up)) < .85:
+                w = (self.up - n * n.dot(self.up)).normalized()
+                u = w.cross(n)
+                self.uv.append([(p.dot(u) * s + uvo[0], p.dot(w) * s + uvo[1]) for p in P])
+            elif abs(n.z) > .85:
                 self.uv.append([(p.x * s + uvo[0], p.y * s + uvo[1]) for p in P])
             else:
                 u = Vector((-n.y, n.x, 0)).normalized()
@@ -235,7 +240,7 @@ class Kit:
         size, spread = (size[0] * 1.3, size[1] * 1.35), spread * .5                      # fewer, calmer plates: the detail sheet does the rest
         P = [Vector(p) for p in P]
         n = newell(P)
-        up = Vector((0, 0, 1)) if abs(n.z) < .93 else Vector(axis or (0, 1, 0))
+        up = self.up if self.up and abs(n.dot(self.up)) < .93 else Vector((0, 0, 1)) if abs(n.z) < .93 else Vector(axis or (0, 1, 0))
         B = basis(P[0], n, up)
         Bi = B.inverted()
         Q = [(Bi @ p).to_2d() for p in P]

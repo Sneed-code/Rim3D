@@ -108,6 +108,8 @@ public:
     ShipBattery& battery() { return battery_; }
     // Whether a gun answers to the pilot when somebody flies it (the others always choose their own targets).
     bool pilotGun(size_t gun) const { return gun < pilotGuns_.size() && pilotGuns_[gun]; }
+    // A pilot's gun that looks after itself while the pilot isn't shooting (the chin gun: only it can fire straight down).
+    bool guardGun(size_t gun) const { return gun < guardGuns_.size() && guardGuns_[gun]; }
     DefId gunItem(size_t gun) const { return gunItems_[gun]; }  // the RimWorld gun it shoots like
     DefId craftDef() const { return craftDef_; }
 
@@ -148,6 +150,7 @@ private:
     StarshipState state_;
     ShipBattery battery_;
     std::vector<bool> pilotGuns_;
+    std::vector<bool> guardGuns_;
     std::vector<DefId> gunItems_;
     DefId craftDef_;
     std::vector<Event>* events_ = nullptr;

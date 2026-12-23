@@ -2,6 +2,8 @@
 """Imperial ship: the two shared detail sheets that every armour plate reads, so detail costs texture reads and no triangles.
 
     python3 tools/imperial/make_detail.py <scan folder> <out folder>
+    python3 tools/imperial/make_detail.py <scan folder> <out folder> SS_Detail     # the colony starship's: seams and screws along
+                                                                                  # the rims only (its hatches are modelled), 4K
 
 IS_Detail (2K, 4 x 4 pictures of 4 x 4 m): things worked into a plate: inner seams, rivets, hatches, vents, weld patches.
 The material lays one picture on a plate from its corners inwards (nine-slice), so nothing is ever stretched.
@@ -16,7 +18,9 @@ import numpy as np
 from PIL import Image
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-C, M = 512, 4.0                                                          # pixels and metres a cell
+OWN = sys.argv[3] if len(sys.argv) > 3 else None
+KINDS = (0, 1, 2, 12, 15, 2, 0, 1, 12, 2, 15, 0, 1, 2, 0, 12) if OWN else range(16)
+C, M = 1024 if OWN else 512, 4.0                                                          # pixels and metres a cell
 PX = C / M
 yy, xx = np.mgrid[0:C, 0:C].astype(np.float32)
 xx, yy = (xx + .5) / PX, M - (yy + .5) / PX                              # metres, y up the plate
@@ -106,8 +110,8 @@ class Cell:
 
 def cells():
     out = []
-    for i in range(16):
-        c = Cell(i)
+    for n, i in enumerate(KINDS):
+        c = Cell(n)
         e = M - .1
         if i == 0:
             c.corners()
@@ -189,8 +193,10 @@ def main():
         msk[y:y + C, x:x + C] = np.stack([c.dark, c.bare, c.rust], -1)
     to8 = lambda a: Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8))      # noqa: E731
     os.makedirs(OUT, exist_ok=True)
-    to8(nor).save(f"{OUT}/IS_Detail_nor.png")
-    to8(msk).save(f"{OUT}/IS_Detail_msk.png")
+    to8(nor).save(f"{OUT}/{OWN or 'IS_Detail'}_nor.png")
+    to8(msk).save(f"{OUT}/{OWN or 'IS_Detail'}_msk.png")
+    if OWN:
+        return
 
     def scan(name, key):
         im = Image.open(glob.glob(f"{SRC}/{name}/*_{key}.jpg")[0]).convert("L").resize((N, N), Image.LANCZOS)

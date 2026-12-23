@@ -478,9 +478,13 @@ namespace
 		"float w = edge * saturate(Noise.Rough(p * 4.5) * 4.0 - 1.5);\n"
 		"c = lerp(c, EdgeColour.rgb, w * 0.75);\n"
 		"bump += db * isp;\n"
+		// Grain so fine that it only shows from close (SS_Fine: red and green bumps, blue how light, alpha how rough).
+		"float4 fine = Texture2DSampleGrad(Fine, FineSampler, UV * 3.37, UVx * 3.37, UVy * 3.37);\n"
+		"c *= lerp(1.0, fine.b * 2.0, FineOn);\n"
+		"bump += (fine.rg * 2.0 - 1.0) * 0.45 * FineOn;\n"
 		"bump.y = -bump.y;\n"  // both pictures have green up, Unreal wants it down
 		"OutNormal = normalize(float3(bump, 1.0));\n"
-		"OutRough = saturate(orm.g);\n"
+		"OutRough = saturate(orm.g + (fine.a - 0.5) * 0.6 * FineOn);\n"
 		"OutMetal = saturate(max(orm.b, max(w * 0.7, chip * 0.8)));\n"
 		"float heat = 1.0 - Heat;\n"
 		"OutGlow = float3(1.0, 0.13, 0.015) * heat * heat * heat * saturate(slow * 4.0 - 1.2) * HotGlow;\n"
@@ -507,6 +511,8 @@ namespace
 	UMaterial* ImperialArtSurface(FImperialArtLook& Look);
 	UMaterial* ImperialArtGlowMaster(UTexture2D* Picture);
 	UMaterial* ImperialArtJetMaster(UTexture2D* Fire);
+	UMaterial* ImperialArtGlassMaster(UTexture2D* Pane);
+	UMaterial* ImperialArtMarkMaster(UTexture2D* Marks);
 
 	struct FImperialArtLook
 	{
@@ -514,8 +520,12 @@ namespace
 		TMap<FString, UTexture2D*> Textures;
 		UMaterial* Surface = nullptr;
 		UMaterial* Glow = nullptr;
+		UMaterial* Glass = nullptr;  // see-through panes (IS_GlassClear), made when a model has them
+		UMaterial* Marks = nullptr;  // soot, oil and writing laid over the plates (SS_Marks)
 		FString First = TEXT("IS_White");  // the sheet the master material starts with
 		FString Wear = TEXT("IS_Wear");
+		FString Detail = TEXT("IS_Detail");
+		FString Fine;  // a grain sheet for close up, or none
 		int32 Failures = 0;
 
 		/** A sheet of make_sheets.py (jpg) or make_detail.py (png) by its name. */
@@ -563,6 +573,10 @@ namespace
 
 		UMaterialInstanceConstant* Instance(const FString& Slot, UMaterial* Master)
 		{
+			if (!Master)
+			{
+				return nullptr;
+			}
 			IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 			UMaterialInstanceConstantFactoryNew* Factory = NewObject<UMaterialInstanceConstantFactoryNew>();
 			Factory->InitialParent = Master;
@@ -589,9 +603,11 @@ namespace
 		Code.Texture(TEXT("Col"), Look.Sheet(Look.First + TEXT("_col"), false, false), SAMPLERTYPE_Color);
 		Code.Texture(TEXT("Orm"), Look.Sheet(Look.First + TEXT("_orm"), false, true), SAMPLERTYPE_Masks);
 		Code.Texture(TEXT("Nor"), Look.Sheet(Look.First + TEXT("_nor"), true, false), SAMPLERTYPE_Normal);
-		Code.Texture(TEXT("DetailMask"), Look.Sheet(TEXT("IS_Detail_msk"), false, true), SAMPLERTYPE_Masks);
-		Code.Texture(TEXT("DetailNormal"), Look.Sheet(TEXT("IS_Detail_nor"), true, false), SAMPLERTYPE_Normal);
+		Code.Texture(TEXT("DetailMask"), Look.Sheet(Look.Detail + TEXT("_msk"), false, true), SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("DetailNormal"), Look.Sheet(Look.Detail + TEXT("_nor"), true, false), SAMPLERTYPE_Normal);
 		Code.Texture(TEXT("Wear"), Look.Sheet(Look.Wear, false, true), SAMPLERTYPE_Masks);
+		Code.Texture(TEXT("Fine"), Look.Sheet(Look.Fine.IsEmpty() ? Look.Wear : Look.Fine, false, true), SAMPLERTYPE_Masks);
+		Code.Scalar(TEXT("FineOn"), Look.Fine.IsEmpty() ? 0.0f : 1.0f);
 		Code.Vector(TEXT("EdgeColour"), FLinearColor(0.42f, 0.42f, 0.42f));
 		Code.Add(TEXT("Up"), ImperialArtNode<UMaterialExpressionVertexNormalWS>(Material, -1000, Code.Row));
 		Code.Scalar(TEXT("SmallCraft"), 0.0f);
@@ -690,8 +706,83 @@ namespace
 		return Material;
 	}
 
+	// One sheet laid once over each pane (tools/starship/marks.py, SS_Glass): red the black rim baked on the glass, green dust, blue
+	// scratches, alpha chips. What is behind is dimmed by the tint and covered by the dirt; the mirror image comes on top of both.
+	const TCHAR* const ImperialArtGlassCode = TEXT(
+		"float4 s = Texture2DSample(Pane, PaneSampler, UV);\n"
+		"float dust = saturate(s.g * Vertex.r * 0.75);\n"
+		"float film = saturate(dust + s.b * 0.30 + s.a);\n"
+		"OutOpacity = lerp(lerp(Tint, 1.0, film), 1.0, s.r);\n"
+		"OutRough = lerp(0.03 + dust * 0.5, 0.18, s.r);\n"
+		"return lerp(float3(0.40, 0.37, 0.31) * film, float3(0.012, 0.012, 0.013), s.r);\n");
+
+	UMaterial* ImperialArtGlassMaster(UTexture2D* Pane)
+	{
+		UMaterial* Material = Pane ? ImperialArtMaster(TEXT("M_ImperialGlass")) : nullptr;
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->BlendMode = BLEND_AlphaComposite;  // colour is laid on as it is, so the mirror image keeps its full strength
+		Material->TranslucencyLightingMode = TLM_SurfacePerPixelLighting;
+		Material->bScreenSpaceReflections = true;
+		FImperialArtCode Code(Material, TEXT("Imperial glass"), ImperialArtGlassCode, -600);
+		ImperialArtCoordinates(Code, 0, TEXT("UV"), nullptr, nullptr);
+		Code.Add(TEXT("Vertex"), ImperialArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Pane"), Pane, SAMPLERTYPE_Masks);
+		Code.Scalar(TEXT("Tint"), 0.24f);
+		Code.Output(TEXT("OutOpacity"), CMOT_Float1);
+		Code.Output(TEXT("OutRough"), CMOT_Float1);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutRough"), MP_Roughness);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutOpacity"), MP_Opacity);
+		return Material;
+	}
+
+	// Soot, oil, mud and stencils cut out of the plates under them (tools/starship/hull.py, lay_marks). A mask with scattered dots
+	// instead of true see-through: that way they are lit like the hull, cost next to nothing and work in Nanite.
+	const TCHAR* const ImperialArtMarkCode = TEXT(
+		"float4 s = Texture2DSample(Marks, MarksSampler, UV);\n"
+		"OutCover = s.a * Vertex.r;\n"
+		"return s.rgb;\n");
+
+	UMaterial* ImperialArtMarkMaster(UTexture2D* Marks)
+	{
+		UMaterial* Material = Marks ? ImperialArtMaster(TEXT("M_ImperialMarks")) : nullptr;
+		if (!Material)
+		{
+			return nullptr;
+		}
+		Material->BlendMode = BLEND_Masked;
+		Material->DitherOpacityMask = true;
+		FImperialArtCode Code(Material, TEXT("Imperial marks"), ImperialArtMarkCode, -600);
+		ImperialArtCoordinates(Code, 0, TEXT("UV"), nullptr, nullptr);
+		Code.Add(TEXT("Vertex"), ImperialArtNode<UMaterialExpressionVertexColor>(Material, -1000, Code.Row));
+		Code.Texture(TEXT("Marks"), Marks, SAMPLERTYPE_Color);
+		Code.Output(TEXT("OutCover"), CMOT_Float1);
+		Code.Finish();
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("return"), MP_BaseColor);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Code.Node, TEXT("OutCover"), MP_OpacityMask);
+		auto* Rough = ImperialArtNode<UMaterialExpressionScalarParameter>(Material, -400, 300);
+		Rough->ParameterName = TEXT("Roughness");
+		Rough->DefaultValue = 0.62f;
+		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
+		return Material;
+	}
+
 	UMaterialInstanceConstant* ImperialArtSlot(FImperialArtLook& Look, const FString& Slot)
 	{
+		if (Slot == TEXT("IS_GlassClear") || Slot == TEXT("SS_Marks"))
+		{
+			UMaterialInstanceConstant* const Out = Look.Instance(Slot, Slot == TEXT("SS_Marks") ? Look.Marks : Look.Glass);
+			if (Out)
+			{
+				UMaterialEditingLibrary::UpdateMaterialInstance(Out);
+				Look.Failures += ImperialArtSave(Out) ? 0 : 1;
+			}
+			return Out;
+		}
 		struct FGlow
 		{
 			const TCHAR* Slot;
@@ -845,7 +936,7 @@ namespace
 			ImperialArtFill(*Mesh->CreateMeshDescription(Lod), Parts, Names);
 			Mesh->CommitMeshDescription(Lod);
 		}
-		Mesh->NaniteSettings.bEnabled = Levels == 1;
+		Mesh->NaniteSettings.bEnabled = Levels == 1 && Mesh->GetMaterialIndex(TEXT("IS_GlassClear")) == INDEX_NONE;  // Nanite can't draw what is seen through
 		Mesh->Build(true);
 		Mesh->PostEditChange();
 		Look.Failures += ImperialArtSave(Mesh) ? 0 : 1;
@@ -927,11 +1018,13 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 	Look.Sheets = Kit / TEXT("tex");
 	FParse::Value(*Params, TEXT("first="), Look.First);
 	FParse::Value(*Params, TEXT("wear="), Look.Wear);
+	FParse::Value(*Params, TEXT("detail="), Look.Detail);
+	FParse::Value(*Params, TEXT("fine="), Look.Fine);
 	UTexture2D* const Fire = Look.Sheet(TEXT("IS_Jet"), false, true);
 	UTexture2D* const Screens = IFileManager::Get().FileExists(*(Look.Sheets / TEXT("IS_Display.jpg"))) || IFileManager::Get().FileExists(*(Look.Sheets / TEXT("IS_Display.png")))
 		? Look.Sheet(TEXT("IS_Display"), false, false)
 		: Look.Sheet(Look.First + TEXT("_col"), false, false);  // a ship without pictured screens
-	for (const FString& Needed : {Look.First + TEXT("_col"), Look.First + TEXT("_orm"), Look.First + TEXT("_nor"), FString(TEXT("IS_Detail_msk")), FString(TEXT("IS_Detail_nor")), Look.Wear})
+	for (const FString& Needed : {Look.First + TEXT("_col"), Look.First + TEXT("_orm"), Look.First + TEXT("_nor"), Look.Detail + TEXT("_msk"), Look.Detail + TEXT("_nor"), Look.Wear})
 	{
 		if (!Look.Sheet(Needed, Needed.EndsWith(TEXT("_nor")), !Needed.EndsWith(TEXT("_nor")) && !Needed.EndsWith(TEXT("_col"))))
 		{
@@ -944,6 +1037,16 @@ int32 UImperialArtCommandlet::Main(const FString& Params)
 	}
 	Look.Surface = ImperialArtSurface(Look);
 	Look.Glow = ImperialArtGlowMaster(Screens);
+	if (IFileManager::Get().FileExists(*(Look.Sheets / TEXT("SS_Glass.png"))))
+	{
+		Look.Glass = ImperialArtGlassMaster(Look.Sheet(TEXT("SS_Glass"), false, true));
+		Look.Failures += Look.Glass && ImperialArtFinish(Look.Glass) ? 0 : 1;
+	}
+	if (IFileManager::Get().FileExists(*(Look.Sheets / TEXT("SS_Marks.png"))))
+	{
+		Look.Marks = ImperialArtMarkMaster(Look.Sheet(TEXT("SS_Marks"), false, false));
+		Look.Failures += Look.Marks && ImperialArtFinish(Look.Marks) ? 0 : 1;
+	}
 	UMaterial* const Jet = ImperialArtJetMaster(Fire);
 	for (UMaterial* Master : {Look.Surface, Look.Glow, Jet})
 	{

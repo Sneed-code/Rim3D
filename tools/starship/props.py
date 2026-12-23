@@ -141,7 +141,7 @@ def slab(name="SS_Slab"):
 
 def hull_plate(name="SS_ItemPlate"):
     k = Kit(name)
-    k.fine = 4
+    k.fine = 2.7
     k.prism([(-.45, -.24), (-.39, -.3), (.39, -.3), (.45, -.24), (.45, .24), (.39, .3), (-.39, .3), (-.45, .24)], 0, .022, STEEL, .004)
     k.prism([(-.44, -.235), (-.385, -.29), (.385, -.29), (.44, -.235), (.44, .235), (.385, .29), (-.385, .29), (-.44, .235)], .022, .036, DARK, .002)
     k.prism([(-.45, -.24), (-.39, -.3), (.39, -.3), (.45, -.24), (.45, .24), (.39, .3), (-.39, .3), (-.45, .24)], .036, .055, H, .005)
@@ -153,7 +153,7 @@ def hull_plate(name="SS_ItemPlate"):
 
 def heat_tile(name="SS_ItemTile"):
     k = Kit(name)
-    k.fine = 6
+    k.fine = 4
     k.prism([(-.15, -.15), (.15, -.15), (.15, .15), (-.15, .15)], .012, .08, TILE, .012)
     k.prism([(-.135, -.135), (.135, -.135), (.135, .135), (-.135, .135)], 0, .014, PALE, .003)
     return k
@@ -161,7 +161,7 @@ def heat_tile(name="SS_ItemTile"):
 
 def turbopump(name="SS_ItemPump"):
     k = Kit(name)
-    k.fine = 4
+    k.fine = 2.7
     for x in (-.17, .17):
         k.box((x, 0, .03), (.06, .42, .06), DARK, .008)
     k.box((0, 0, .075), (.42, .2, .03), STEEL, .006)
@@ -187,7 +187,7 @@ def turbopump(name="SS_ItemPump"):
 
 def fuel_rod(name="SS_ItemRod"):
     k = Kit(name)
-    k.fine = 6
+    k.fine = 4
     with k.at(T(-.45, 0, .05) @ R(0, 90, 0)):
         k.lathe([(0, 0), (.03, 0), (.035, .01), (.035, .05), (.047, .055), (.047, .1), (.036, .11), (.036, .79), (.047, .8), (.047, .845), (.035, .85), (.035, .88), (.02, .9), (0, .9)],
                 [STEEL, STEEL, STEEL, STEEL, P, STEEL, H, STEEL, P, STEEL, STEEL, STEEL, STEEL], 20, cap=False)
@@ -205,7 +205,7 @@ def fuel_rod(name="SS_ItemRod"):
 def coil(name="SS_ItemCoil"):
     """A ring of voidstone wedges bound with windings; the same rings stand open in the ship's drive."""
     k = Kit(name)
-    k.fine = 5
+    k.fine = 3.3
     n = 9
     for i in range(n):
         a0, a1 = math.tau * (i + .05) / n, math.tau * (i + .95) / n
@@ -229,7 +229,7 @@ def coil(name="SS_ItemCoil"):
 def chart(name="SS_ItemChart"):
     """An old data slab in a worn leather and brass folder, a few lit points of its last map still on the glass."""
     k = Kit(name)
-    k.fine = 14
+    k.fine = 9.3
     k.prism([(-.09, -.06), (-.08, -.07), (.08, -.07), (.09, -.06), (.09, .06), (.08, .07), (-.08, .07), (-.09, .06)], 0, .02, DARK, .003)
     k.prism([(-.08, -.06), (.08, -.06), (.08, .06), (-.08, .06)], .02, .026, CU, .002)
     k.box((0, 0, .0265), (.144, .104, .003), "IS_Glass", 0)
@@ -247,7 +247,7 @@ def chart(name="SS_ItemChart"):
 def cryo(name="SS_ItemCryo"):
     """A steel flask with a sight glass."""
     k = Kit(name)
-    k.fine = 9
+    k.fine = 6
     k.lathe([(0, 0), (.05, 0), (.057, .008), (.057, .05), (.052, .056)], [STEEL, STEEL, P, STEEL], 28, cap=False)
     k.lathe([(.047, .056), (.047, .175)], "IS_Cyan", 28, cap=False)
     for i in range(6):

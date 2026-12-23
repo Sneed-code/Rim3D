@@ -21,9 +21,13 @@ LIT = {"IS_Lit": ((1.0, .50, .15), 3.0), "IS_LitBig": ((1.0, .42, .10), 1.5), "I
        "IS_Hot": ((1.0, .22, .04), 5.0), "IS_Jet": ((.42, .8, 1.0), 60.0), "IS_Plasma": ((.02, .17, 1.0), 3.4), "IS_JetRim": ((.3, .65, 1.0), 5.0), "IS_Screen": ((.25, .75, 1.0), 2.0)}
 
 
+DETAIL = ["IS_Detail"]                                                                  # the shared detail sheet
+SKIP = set()                                                                            # materials another ship's scene makes itself
+
+
 def materials(tex):
     for m in bpy.data.materials:
-        if m.name.startswith("FLAME"):
+        if m.name.startswith("FLAME") or m.name in SKIP:
             continue
         m.use_nodes = True
         t = m.node_tree
@@ -150,7 +154,7 @@ def materials(tex):
             return n.outputs[0]
 
         dm, wm = new("ShaderNodeSeparateColor"), new("ShaderNodeSeparateColor")
-        link(sheet("IS_Detail_msk", duv), dm.inputs[0])
+        link(sheet(DETAIL[0] + "_msk", duv), dm.inputs[0])
         link(sheet("IS_Wear", wuv), wm.inputs[0])
         blot = wm.outputs[1]
         ed = mth("MINIMUM", mth("MINIMUM", pu, mth("SUBTRACT", pw, pu)), mth("MINIMUM", pv, mth("SUBTRACT", ph, pv)))
@@ -216,7 +220,7 @@ def materials(tex):
         dn = new("ShaderNodeNormalMap")                                                 # the detail picture's own bumps on top
         dn.uv_map = "Plate"
         link(isp, dn.inputs["Strength"])
-        link(sheet("IS_Detail_nor", duv), dn.inputs["Color"])
+        link(sheet(DETAIL[0] + "_nor", duv), dn.inputs["Color"])
         va, vb = new("ShaderNodeVectorMath"), new("ShaderNodeVectorMath")
         g3 = new("ShaderNodeNewGeometry")
         va.operation, vb.operation = "SUBTRACT", "ADD"

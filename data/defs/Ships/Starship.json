@@ -6,13 +6,13 @@
   "visual": {"sound": {"loop": "IS_Engine_Loop"}},
   "size": [28, 70, 16],
   "guns": [
-   {"name": "Roof", "gun": "SS_GunHeavy", "at": [0.0, 21.8, 11.45], "turn": [-1.5, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-5, 55], "pilot": true},
-   {"name": "Missiles", "gun": "SS_GunMissile", "at": [0.0, 60.2, 10.75], "turn": [2.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [0, 70], "pilot": true},
-   {"name": "Chin", "gun": "SS_GunAuto", "at": [0.0, 6.6, 3.75], "turn": [0.0, -180.0, 0.0], "size": 1.0, "yaw": [-110, 110], "pitch": [-5, 45], "pilot": true},
-   {"name": "ShoulderPort", "gun": "SS_GunAuto", "at": [9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-30, 150], "pitch": [-10, 60], "pilot": false},
-   {"name": "PointPort", "gun": "SS_GunPoint", "at": [10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false},
-   {"name": "ShoulderStarboard", "gun": "SS_GunAuto", "at": [-9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-150, 30], "pitch": [-10, 60], "pilot": false},
-   {"name": "PointStarboard", "gun": "SS_GunPoint", "at": [-10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false}
+   {"name": "Roof", "gun": "SS_GunHeavy", "at": [0.0, 21.8, 11.45], "turn": [-1.5, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-5, 55], "pilot": true, "guards": false},
+   {"name": "Missiles", "gun": "SS_GunMissile", "at": [0.0, 60.2, 10.75], "turn": [2.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [0, 70], "pilot": true, "guards": false},
+   {"name": "Chin", "gun": "SS_GunAuto", "at": [0.0, 6.6, 3.75], "turn": [0.0, -180.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-5, 88], "pilot": true, "guards": true},
+   {"name": "ShoulderPort", "gun": "SS_GunAuto", "at": [9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-30, 150], "pitch": [-10, 60], "pilot": false, "guards": false},
+   {"name": "PointPort", "gun": "SS_GunPoint", "at": [10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false, "guards": false},
+   {"name": "ShoulderStarboard", "gun": "SS_GunAuto", "at": [-9.0, 17.9, 8.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-150, 30], "pitch": [-10, 60], "pilot": false, "guards": false},
+   {"name": "PointStarboard", "gun": "SS_GunPoint", "at": [-10.55, 45.4, 11.0], "turn": [0.0, 0.0, 0.0], "size": 1.0, "yaw": [-180, 180], "pitch": [-10, 80], "pilot": false, "guards": false}
   ],
   "blocks": [
    [-4.2, 2, 3.6, 4.2, 12, 6.6],

@@ -22,6 +22,8 @@ imp = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(imp)
 imp.ship = hull                                                                          # its piece() and gun() now make our pieces
 imp.LIT["IS_Void"] = ((.22, .36, 1.0), 1.6)
+imp.DETAIL[0] = "SS_Detail"
+imp.SKIP |= {"SS_Marks", "IS_GlassClear"}
 imp.LIT["IS_Lit"] = ((1.0, .62, .28), 5.0)
 
 
@@ -34,6 +36,91 @@ def sheets(tex):
         for n in m.node_tree.nodes if m.node_tree else ():
             if n.type == "TEX_IMAGE" and n.image and n.image.name.startswith("IS_Wear"):
                 n.image = new
+        if m.name.startswith("SS_") and m.name not in imp.SKIP:
+            grain(m, tex)
+    marks(tex)
+
+
+def picture(t, tex, file, plain=True):
+    n = t.nodes.new("ShaderNodeTexImage")
+    n.image = bpy.data.images.load(f"{tex}/{file}.png", check_existing=True)
+    n.image.alpha_mode = "CHANNEL_PACKED"
+    if plain:
+        n.image.colorspace_settings.name = "Non-Color"
+    return n
+
+
+def grain(m, tex):
+    """SS_Fine over a surface: 1.2 m a repeat, by the same coordinates as its sheet."""
+    t = m.node_tree
+    N, K = t.nodes.new, t.links.new
+    b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
+    uv, mp, im, sep = N("ShaderNodeUVMap"), N("ShaderNodeVectorMath"), picture(t, tex, "SS_Fine"), N("ShaderNodeSeparateColor")
+    uv.uv_map, mp.operation = "UVMap", "SCALE"
+    mp.inputs["Scale"].default_value = 3.37
+    K(uv.outputs[0], mp.inputs[0])
+    K(mp.outputs[0], im.inputs[0])
+    K(im.outputs[0], sep.inputs[0])
+
+    def mth(op, a, c, d=None):
+        n = N("ShaderNodeMath")
+        n.operation = op
+        for i, v in enumerate((a, c, d)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            elif v is not None:
+                K(v, n.inputs[i])
+        return n.outputs[0]
+
+    k = N("ShaderNodeMix")
+    k.data_type, k.blend_type = "RGBA", "MULTIPLY"
+    k.inputs[0].default_value = 1
+    tone = mth("MULTIPLY", sep.outputs[2], 2.0)
+    c = N("ShaderNodeCombineColor")
+    for i in range(3):
+        K(tone, c.inputs[i])
+    K(b.inputs["Base Color"].links[0].from_socket, k.inputs[6])
+    K(c.outputs[0], k.inputs[7])
+    K(k.outputs[2], b.inputs["Base Color"])
+    K(mth("MULTIPLY_ADD", mth("SUBTRACT", im.outputs[1], .5), .6, b.inputs["Roughness"].links[0].from_socket), b.inputs["Roughness"])
+    flat, nm, add, g, sub, nn = N("ShaderNodeCombineColor"), N("ShaderNodeNormalMap"), N("ShaderNodeVectorMath"), N("ShaderNodeNewGeometry"), N("ShaderNodeVectorMath"), N("ShaderNodeVectorMath")
+    flat.inputs[2].default_value = 1
+    for i in range(2):
+        K(sep.outputs[i], flat.inputs[i])
+    K(flat.outputs[0], nm.inputs["Color"])
+    nm.uv_map = "UVMap"
+    nm.inputs["Strength"].default_value = .45
+    sub.operation, add.operation, nn.operation = "SUBTRACT", "ADD", "NORMALIZE"
+    K(nm.outputs[0], sub.inputs[0])
+    K(g.outputs["Normal"], sub.inputs[1])
+    K(b.inputs["Normal"].links[0].from_socket, add.inputs[0])
+    K(sub.outputs[0], add.inputs[1])
+    K(add.outputs[0], nn.inputs[0])
+    K(nn.outputs[0], b.inputs["Normal"])
+
+
+def marks(tex):
+    """Soot, oil, mud and writing: SS_Marks over what lies under it, as strong as the vertex colour's red."""
+    m = bpy.data.materials.get("SS_Marks")
+    if not m:
+        return
+    m.use_nodes = True
+    t = m.node_tree
+    t.nodes.clear()
+    N, K = t.nodes.new, t.links.new
+    o, mx, tr, b, im, uv, look, sep, a = (N("ShaderNodeOutputMaterial"), N("ShaderNodeMixShader"), N("ShaderNodeBsdfTransparent"), N("ShaderNodeBsdfPrincipled"), picture(t, tex, "SS_Marks", False),
+                                          N("ShaderNodeUVMap"), N("ShaderNodeVertexColor"), N("ShaderNodeSeparateColor"), N("ShaderNodeMath"))
+    uv.uv_map, look.layer_name, a.operation = "UVMap", "Look", "MULTIPLY"
+    K(uv.outputs[0], im.inputs[0])
+    K(im.outputs[0], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = .62
+    K(look.outputs[0], sep.inputs[0])
+    K(im.outputs[1], a.inputs[0])
+    K(sep.outputs[0], a.inputs[1])
+    K(a.outputs[0], mx.inputs[0])
+    K(tr.outputs[0], mx.inputs[1])
+    K(b.outputs[0], mx.inputs[2])
+    K(mx.outputs[0], o.inputs[0])
 
 
 R, S, T = hull.R, hull.S, hull.T
@@ -41,36 +128,65 @@ R, S, T = hull.R, hull.S, hull.T
 VIEWS = {  # eye, target, lens angle across
     "quarter": ((38, -22, 15), (0, 31, 6.2), 52), "side": ((104, 34, 9), (0, 35, 7.2), 42), "low": ((19, -13, 1.7), (0, 24, 8), 66),
     "rear": ((30, 98, 9), (1, 50, 6.5), 52), "ramp": ((9, 84, 1.7), (0, 58, 6), 60), "top": ((40, 0, 48), (0, 35, 5), 58), "front": ((3, -34, 4), (0, 20, 7), 50),
-    "bridge": ((13, -5, 10.5), (0, 8.5, 8.6), 48), "drive": ((24, 36, 12), (4, 47, 7.8), 52), "engine": ((27, 76, 6), (9, 56, 7.4), 48), "door": ((22, 24, 5), (6, 28.5, 7), 58)}
+    "bridge": ((9.5, -3.5, 10.2), (0.6, 6.4, 8.9), 44), "skin": ((13, 11.5, 6.4), (5.5, 13.5, 6.2), 52), "door": ((15.5, 26.5, 4.6), (7, 30, 6.4), 58), "jets": ((11, 0, 4.6), (4.0, 4.2, 5.4), 46), "bell": ((17, 72, 5), (11, 61, 7), 60), "drive": ((24, 36, 12), (4, 47, 7.8), 52), "engine": ((27, 76, 6), (9, 56, 7.4), 48)}
 
 
-def glass(clay=False):
-    """The bridge panes: thin, a little dirty, one sees the consoles behind them."""
-    m = bpy.data.materials.get("IS_Glass")
-    if not m or clay:
+def glass(tex):
+    """The bridge panes: thick greenish glass that mirrors the sky by angle, with a black baked rim, dust, dried rain, the clean half
+    round of the wiper and hairline scratches (SS_Glass, once over each pane). One sees the lit cab behind it."""
+    m = bpy.data.materials.get("IS_GlassClear")
+    if not m:
         return
     m.use_nodes = True
     t = m.node_tree
     t.nodes.clear()
     N, K = t.nodes.new, t.links.new
-    o, mx, tr, gl, lw = N("ShaderNodeOutputMaterial"), N("ShaderNodeMixShader"), N("ShaderNodeBsdfTransparent"), N("ShaderNodeBsdfPrincipled"), N("ShaderNodeLayerWeight")
-    nz, g, r, mm = N("ShaderNodeTexNoise"), N("ShaderNodeNewGeometry"), N("ShaderNodeMapRange"), N("ShaderNodeMath")
-    tr.inputs[0].default_value = (.50, .58, .56, 1)
-    gl.inputs["Base Color"].default_value = (.03, .035, .035, 1)
-    gl.inputs["Roughness"].default_value = .07
-    lw.inputs[0].default_value = .35
-    nz.inputs["Scale"].default_value, nz.inputs["Detail"].default_value = 1.6, 6
-    K(g.outputs["Position"], nz.inputs["Vector"])
-    K(nz.outputs[0], r.inputs[0])
-    for i, v in ((1, .45), (2, .8), (3, .12), (4, .5)):
-        r.inputs[i].default_value = v
-    mm.operation, mm.use_clamp = "ADD", True
-    K(lw.outputs["Fresnel"], mm.inputs[0])
-    K(r.outputs[0], mm.inputs[1])
-    K(mm.outputs[0], mx.inputs[0])
-    K(tr.outputs[0], mx.inputs[1])
-    K(gl.outputs[0], mx.inputs[2])
-    K(mx.outputs[0], o.inputs[0])
+    uv, im, sep, look, lsep = N("ShaderNodeUVMap"), picture(t, tex, "SS_Glass"), N("ShaderNodeSeparateColor"), N("ShaderNodeVertexColor"), N("ShaderNodeSeparateColor")
+    uv.uv_map, look.layer_name = "UVMap", "Look"
+    K(uv.outputs[0], im.inputs[0])
+    K(im.outputs[0], sep.inputs[0])
+    K(look.outputs[0], lsep.inputs[0])
+
+    def mth(op, a, c, d=None):
+        n = N("ShaderNodeMath")
+        n.operation, n.use_clamp = op, True
+        for i, v in enumerate((a, c, d)):
+            if isinstance(v, (int, float)):
+                n.inputs[i].default_value = v
+            elif v is not None:
+                K(v, n.inputs[i])
+        return n.outputs[0]
+
+    def mix(f, a, c):
+        n = N("ShaderNodeMixShader")
+        K(f, n.inputs[0])
+        K(a, n.inputs[1])
+        K(c, n.inputs[2])
+        return n.outputs[0]
+
+    tr, gl, film, rim, fr = N("ShaderNodeBsdfTransparent"), N("ShaderNodeBsdfGlossy"), N("ShaderNodeBsdfDiffuse"), N("ShaderNodeBsdfPrincipled"), N("ShaderNodeFresnel")
+    tr.inputs[0].default_value = (.70, .80, .76, 1)
+    gl.inputs[0].default_value = (.95, .98, 1, 1)
+    fr.inputs[0].default_value = 1.75                                                     # both faces of the pane mirror
+    dust = mth("MULTIPLY", sep.outputs[1], mth("MULTIPLY", lsep.outputs[0], .75))
+    K(mth("MULTIPLY_ADD", dust, .55, .018), gl.inputs["Roughness"])
+    film.inputs[0].default_value = (.40, .37, .31, 1)
+    rim.inputs["Base Color"].default_value = (.012, .012, .013, 1)
+    rim.inputs["Roughness"].default_value = .16
+    s = mix(mth("ADD", dust, mth("ADD", mth("MULTIPLY", sep.outputs[2], .30), im.outputs[1])), tr.outputs[0], film.outputs[0])
+    s = mix(fr.outputs[0], s, gl.outputs[0])
+    s = mix(sep.outputs[0], s, rim.outputs[0])
+    K(s, N("ShaderNodeOutputMaterial").inputs[0])
+
+
+def cab_lamps(at):
+    """What the lamp strips on the cab's ceiling throw on the desks."""
+    for x in (-1.7, 1.7):
+        la = bpy.data.lights.new("Cab", "AREA")
+        la.shape, la.size, la.size_y, la.energy, la.color = "RECTANGLE", .3, 3.2, 95, (1, .80, .58)
+        o = bpy.data.objects.new("Cab", la)
+        o.matrix_world = at @ T(x, 8.6, 10.02)
+        bpy.context.scene.collection.objects.link(o)
 
 
 AIM = {"Roof": (14, 7), "Missiles": (0, 24), "Chin": (10, 4), "ShoulderPort": (28, 6), "ShoulderStarboard": (-20, 5), "PointPort": (60, 25), "PointStarboard": (-50, 20)}
@@ -82,6 +198,8 @@ def ship(at=None, only=None, sections=None, guns=True):
     for n, m, sect in pieces:
         if (not only or n == only) and (sections is None or sect in sections):
             imp.put(imp.piece(n)[0], at @ m, n)
+            if n == "SS_Bridge":
+                cab_lamps(at)
     if guns and not only:
         for n, m, _, _, tag in gs:
             y, p = AIM[tag]
@@ -113,7 +231,7 @@ def main():
             b.inputs["Base Color"].default_value = (v, v, v, 1)
     else:
         sheets(a.tex)
-        glass()
+        glass(a.tex)
     tri = sum(v[1] if isinstance(v, tuple) else sum(q[3] for q in v.values()) for v in imp.CACHE.values())
     print("own triangles", tri, "built in", round(time.time() - t0), "s", flush=True)
     su = bpy.data.lights.new("sun", "SUN")

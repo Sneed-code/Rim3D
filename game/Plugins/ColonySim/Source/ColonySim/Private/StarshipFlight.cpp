@@ -152,7 +152,7 @@ void Sim::stepStarshipGuns(Sim& at, const Aircraft& ship) {
         }
         const ShipTarget aim = target(ship.input.aimX, ship.input.aimY, ship.input.aimZ);
         for (size_t gun = 0; gun < guns.gunCount(); ++gun) {
-            if (powered && ship.rider != kNoEntity && starship_->pilotGun(gun)) {
+            if (powered && ship.rider != kNoEntity && starship_->pilotGun(gun) && (pilotFires || !starship_->guardGun(gun))) {
                 if (pilotFires && guns.canHit(gun, aim)) {
                     guns.aim(gun, aim);
                 } else {
@@ -368,7 +368,9 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
         t.def = defs_->get(ship->def).defName();
         t.hp = ship->hp;
         t.wayY = 1.0f;
-        const std::vector<Entity> inside = shuttlePassengers(ship->id, s.craftMap, kNoEntity);
+        // Off the ground nobody can still climb in: only who went aboard before comes along.
+        const bool stands = ship->phase == AircraftPhase::Parked || ship->phase == AircraftPhase::Spooling;
+        const std::vector<Entity> inside = stands ? shuttlePassengers(ship->id, s.craftMap, kNoEntity) : std::vector<Entity>{};
         if (!at.aircraft_->ascend(ship->id, error)) {
             return false;
         }
@@ -421,7 +423,7 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
                 }
             }
             for (const Entity mine : places) {
-                raids_->removeForGood(mine);
+                things_->registry().destroy(mine);  // only the place kept for them, no pawn
             }
         }
         if (from != nullptr && from->things_->exists(e)) {
@@ -438,7 +440,7 @@ bool Sim::starshipCommand(const StarshipCommand& c, std::string& error) {
             }
         }
         for (const Entity mine : places) {
-            raids_->removeForGood(mine);
+            things_->registry().destroy(mine);  // only the place kept for them, no pawn
         }
         std::vector<Entity> inside;
         for (const auto [e, colonist, pos] : deck->things_->registry().view<const Colonist, const Position>().each()) {

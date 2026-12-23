@@ -20,7 +20,8 @@ import decks  # noqa: E402  (tools/imperial, on the path through hull)
 import furniture as fur  # noqa: E402
 import passages  # noqa: E402
 import roomkit  # noqa: E402
-from roomkit import COOL, lamp, wall  # noqa: E402
+from roomkit import COOL, lamp  # noqa: E402
+import parts  # noqa: E402  (tools/starship)
 
 CREW, BRIDGE = 3.4, 4.65                                                                # how high the decks lie over the hold's floor
 VIOLET = (.42, .50, 1.0)
@@ -40,6 +41,59 @@ def floor_z(y):
     return BRIDGE
 
 
+def wall(k, a, b, h, mat=H, base=.9, z0=0.0, size=(1.3, 2.4), ribs=0.0, doors=()):
+    """The lined wall, with what a working ship has on it: cables in saddles under the ceiling and boxes they run through, small
+    parts above head height of the furniture, boot marks along the foot, hand marks at the doors, runs from the cornice."""
+    roomkit.wall(k, a, b, h, mat, base, z0, size, ribs, doors)
+    a, b = Vector((*a[:2], z0)), Vector((*b[:2], z0))
+    d, L, g = (b - a).normalized(), (b - a).length, k.rng
+    n = d.cross(Vector((0, 0, 1)))
+    runs, x = [], 0.0
+    for m in sorted(doors):
+        runs.append((x, m - roomkit.DOOR_W / 2))
+        x = m + roomkit.DOOR_W / 2
+    runs.append((x, L))
+    k.wall = True
+    with k.at(basis(a, n)):
+        top = h - .42
+        lines = [(top - i * .055, g.uniform(.011, .021), g.choice(("SS_Rubber", "SS_Rubber", CU, STEEL, DARK))) for i in range(g.randint(2, 5))]
+        for y, r, m in lines:
+            k.tube([(.05 + (L - .1) * i / 12, y + g.uniform(-.006, .006), .095) for i in range(13)], r, m, 7)
+        for i in range(max(1, int(L / .8))):
+            k.box((.4 + i * .8, top - (len(lines) - 1) * .0275, .085), (.03, len(lines) * .055 + .05, .05), STEEL, .006)
+        for x0, x1 in runs:
+            if x1 - x0 < .7:
+                continue
+            x = x0 + g.uniform(.35, .8)
+            while x < x1 - .3:
+                with k.at(T(x, g.uniform(1.62, max(1.63, h - .82)), .055)):
+                    f = g.choices((parts.panel, parts.conduit, parts.sockets, parts.louvre, parts.mend, parts.exchanger, parts.fan), (22, 14, 14, 12, 8, 6, 5))[0]
+                    f(k, mat, .5, .5) if f is parts.conduit else f(k, mat, .5)
+                if g.random() < .5:                                                       # a feed down from the cables
+                    k.tube([(x, top, .10), (x + .03, top - .12, .085), (x + .02, 1.95, .075)], .013, g.choice(("SS_Rubber", CU)), 6)
+                    k.box((x, top, .10), (.13, .16, .08), DARK, .01)
+                x += g.uniform(1.1, 2.3)
+            for i in range(max(1, int((x1 - x0) / 1.1))):
+                k.mark("scuffs", (x0 + .5 + i * 1.1 + g.uniform(-.2, .2), .22), (1.5, .75), g.uniform(.55, 1.0))
+                if g.random() < .45:
+                    k.mark(g.choice(("water", "rust", "oil_thin", "water")), (x0 + .4 + i * 1.1, h - .3), (g.uniform(.5, 1.0), g.uniform(.7, 1.5)), g.uniform(.5, .9), top=True)
+        for m in doors:
+            for s in (-1, 1):
+                k.mark("scuffs", (m + s * (roomkit.DOOR_W / 2 + .2), 1.15), (.6, .9), .8)
+
+
+def tread(k, x0, y0, x1, y1, z=0.0, much=1.0):
+    """The floor where it is walked on: bright scratches and dirt down the middle, spots of oil and spilt drink here and there."""
+    g = k.rng
+    with k.at(T(0, 0, z)):
+        n = max(2, int((x1 - x0) * (y1 - y0) / 4.5 * much))
+        for i in range(n):
+            x, y = (x0 + x1) / 2 + g.gauss(0, .22) * (x1 - x0), (y0 + y1) / 2 + g.gauss(0, .30) * (y1 - y0)
+            f = g.choices(("scuffs", "mud", "grease", "oil"), (10, 4, 4, 1))[0]
+            q = g.uniform(1.0, 2.2) if f != "oil" else .9
+            k.mark(f, (x, y), (q, q), g.uniform(.35, .75) if f == "mud" else g.uniform(.6, 1.0), turn=g.uniform(0, 360) if f != "mud" else 0.0, depth=.08)
+
+
 def rect(x0, y0, x1, y1):
     return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
 
@@ -47,6 +101,7 @@ def rect(x0, y0, x1, y1):
 def lay(k, x0, y0, x1, y1, z=0.0, mat=DECK):
     with k.at(T(0, 0, z)):
         roomkit.floor(k, rect(x0, y0, x1, y1), mat, (1.0, 2.0), [(DARK, .12), (RAW, .10)])
+    tread(k, x0, y0, x1, y1, z)
 
 
 def roof(k, x0, y0, x1, y1, z):
@@ -61,6 +116,16 @@ def lined(k, x0, y0, x1, y1, h, z=0.0, doors=(), mat=H, skip=()):
             continue
         way = [abs(c - (a[1] if side[0] == "x" else a[0])) for s, c in doors if s == side]
         wall(k, a, b, h, mat, .8, z0=z, size=(1.1, 1.9), doors=way)
+    seal(k, x0, y0, x1, y1, z, h)
+
+
+def seal(k, x0, y0, x1, y1, z, h):
+    """Dark strips over the seams of walls with ceiling and floor, so that nothing outside shines through."""
+    for lo, hi in ((z + h - .04, z + h + .22), (z - .25, z - .035)):
+        P_ = [(x0 - .02, y0 - .02), (x1 + .02, y0 - .02), (x1 + .02, y1 + .02), (x0 - .02, y1 + .02)]
+        for a, b in zip(P_, P_[1:] + P_[:1]):
+            k.add([(*a, lo), (*b, lo), (*b, hi), (*a, hi)], [(0, 1, 2, 3), (3, 2, 1, 0)], DARK, .3)
+
 
 
 def ribs(k, x0, x1, ys, h, z=0.0):
@@ -81,7 +146,7 @@ def ribs(k, x0, x1, ys, h, z=0.0):
 
 def light(k, x, y, z, L=1.2, watts=90, along=True):
     with k.at(T(0, 0, z)):
-        decks.strip(k, (x, y, -.05), L, watts, along)
+        decks.strip(k, (x, y, -.05), L, watts * 1.35, along)
 
 
 def fix(k, x, y, z, face, f, *a):
@@ -125,7 +190,7 @@ def load(k, x, y, a, b, c, mat, turn=0.0, z=0.0):
 def hold():
     """12 x 7 m, 4.6 m high: the ramp's flap at the stern, room for a car on the deck between lashing rails, cargo down one side."""
     k = hull.Kit("SS_InHold")
-    k.fine = 2.4
+    k.fine = 1.6
     x0, y0, x1, y1, h = -3.5, 52, 3.5, 64, 4.6
     lay(k, x0, y0, x1, y1)
     roof(k, x0, y0, x1, y1, h)
@@ -183,7 +248,7 @@ def hold():
 def reactor():
     """11 x 9 m: the reactor in its magnets in the middle, the Threshold drive's three wound hoops round the room, consoles."""
     k = hull.Kit("SS_InReactor")
-    k.fine = 2.4
+    k.fine = 1.6
     x0, y0, x1, y1, h = -4.5, 40, 4.5, 51, 4.6
     lay(k, x0, y0, x1, y1)
     roof(k, x0, y0, x1, y1, h)
@@ -255,6 +320,11 @@ def treads(k, y0, y1, z0, z1, w):
         k.box((0, y, z), (w, abs(y1 - y0) / n + .05, .05), DECK, .008)
         k.box((0, y + abs(y1 - y0) / n / 2, z - .01), (w, .025, .065), RAW, .004)
         k.box((0, y - abs(y1 - y0) / n / 2, z + .09), (w - .1, .015, .17), DARK, 0)
+    lo = min(z0, z1) - .25                                                              # closed underneath and in front, or light comes up through it
+    k.add([(-1.7, y0 + .3, lo), (1.7, y0 + .3, lo), (1.7, y1 - .2, lo), (-1.7, y1 - .2, lo)], [(0, 1, 2, 3)], DARK, .3)
+    for x in (-1.62, 1.62):
+        k.add([(x, y0 + .3, lo), (x, y1 - .2, lo), (x, y1 - .2, max(z0, z1) + .1), (x, y0 + .3, max(z0, z1) + .1)], [(0, 1, 2, 3)], DARK, .3)
+    k.box((0, y0 + .02, z0 - .02), (3.2, .10, .06), STEEL, .01)
     for s in (-1, 1):
         k.bar((s * w / 2, y0 + .1, z0 - .06), (s * w / 2, y1 - .1, z1 - .06), .07, .30, P, .012)
         k.bar((s * (w / 2 + .06), y0, z0 + .95), (s * (w / 2 + .06), y1, z1 + .95), .05, .05, STEEL, .01)
@@ -267,7 +337,7 @@ def treads(k, y0, y1, z0, z1, w):
 def stairs():
     """From the reactor up to the crew deck: 5 m of open steps between pipes and cable trays, a landing at the foot."""
     k = hull.Kit("SS_InStairs")
-    k.fine = 2.4
+    k.fine = 1.6
     h = CREW + 2.75
     lay(k, -1.5, 37.9, 1.5, 39)
     roof(k, -1.5, 33, 1.5, 39, h)
@@ -288,7 +358,7 @@ def stairs():
 def steps():
     """Seven steps from the crew deck up to the bridge."""
     k = hull.Kit("SS_InSteps")
-    k.fine = 2.4
+    k.fine = 1.6
     for a, b in (((-1.5, 11), (-1.5, 13)), ((1.5, 13), (1.5, 11))):
         wall(k, a, b, BRIDGE + 2.2, H, .8, z0=CREW - .3, size=(1.1, 1.9))
     roof(k, -1.5, 11, 1.5, 13, BRIDGE + 2.2)
@@ -306,18 +376,19 @@ DOORS = [(1.5, 27, 1), (1.5, 17, 1), (-1.5, 28, -1), (-1.5, 18, -1)]            
 def crew():
     """The crew deck's passage, 3 m wide, 20 m long, with a door to each room."""
     k = hull.Kit("SS_InPassage")
-    k.fine = 2.6
+    k.fine = 1.7
     z = CREW
     lay(k, -1.5, 13, 1.5, 33, z)
     roof(k, -1.5, 13, 1.5, 33, z + HC)
     wall(k, (-1.5, 13), (-1.5, 33), HC, H, .8, z0=z, size=(1.1, 1.9), doors=[y - 13 for x, y, _ in DOORS if x < 0])
     wall(k, (1.5, 33), (1.5, 13), HC, H, .8, z0=z, size=(1.1, 1.9), doors=[33 - y for x, y, _ in DOORS if x > 0])
+    seal(k, -1.5, 13, 1.5, 33, z, HC)
     k.box((0, 23, z + .012), (1.0, 19.6, .02), STEEL, .004)                              # grating down the middle
     for i in range(98):
         k.box((0, 13.3 + i * .2, z + .024), (.92, .05, .02), DARK, 0)
     ribs(k, -1.5, 1.5, (13.2, 15.3, 19.6, 22.0, 24.5, 30.0, 32.8), HC, z)
     for y in (14.3, 17.5, 20.8, 23.2, 27.5, 31.4):
-        light(k, 0, y, z + HC - .04, 1.0, 62)
+        light(k, 0, y, z + HC - .04, 1.0, 120)
     fix(k, 1.38, 22.6, z + 1.45, (-1, 0, 0), board, 1.3, .9)
     fix(k, -1.38, 24.0, z + 1.45, (1, 0, 0), fur.locker)
     fix(k, 1.38, 30.6, z + 1.45, (-1, 0, 0), fur.locker)
@@ -381,7 +452,7 @@ def casket(k, n):
 def cryo():
     """The cryo bay: twenty caskets in two rows, coolant along the roof, a tank and a desk."""
     k = hull.Kit("SS_InCryo")
-    k.fine = 2.6
+    k.fine = 1.7
     x0, y0, x1, y1 = 2.5, 21, 6.5, 33
     z, s, out = shell(k, x0, y0, x1, y1, 27)
     n = 0
@@ -398,7 +469,7 @@ def cryo():
         for i in range(6):
             k.cyl((x, y0 + 1 + i * 2, z + HC - .28), (x, y0 + 1.1 + i * 2, z + HC - .28), r + .03, DARK, 14, ch=.006)
     for y in (22.2, 24.9, 27.6, 30.3, 32.4):
-        light(k, 4.55, y, z + HC - .10, 1.0, 55)
+        light(k, 4.55, y, z + HC - .10, 1.0, 75)
         lamp(k, (4.5, y, z + .5), .6, 1.2, (0, 0, 1), 10, COOL)
     return k
 
@@ -406,7 +477,7 @@ def cryo():
 def quarters():
     """Berths for twelve, lockers, a table with stools."""
     k = hull.Kit("SS_InQuarters")
-    k.fine = 2.6
+    k.fine = 1.7
     x0, y0, x1, y1 = -6.5, 23, -2.5, 33
     z, s, out = shell(k, x0, y0, x1, y1, 28)
     for i in range(4):
@@ -433,14 +504,14 @@ def quarters():
         with k.at(T(.1, -.15, .772) @ R(0, 0, 30)):
             fur.slate(k)
     for y in (24.6, 28, 31.4):
-        light(k, -4.3, y, z + HC - .10, 1.0, 62)
+        light(k, -4.3, y, z + HC - .10, 1.0, 115)
     return k
 
 
 def mess():
     """Galley: paste machine, counter with a stove, one table, stools, a window."""
     k = hull.Kit("SS_InMess")
-    k.fine = 2.6
+    k.fine = 1.7
     x0, y0, x1, y1 = 2.5, 14, 6.5, 20
     z, s, out = shell(k, x0, y0, x1, y1, 17)
     with k.at(T(3.5, y1 - .55, z) @ R(0, 0, 0)):
@@ -482,14 +553,14 @@ def mess():
             k.bar((x, 0, 0), (x, 0, 2.0), .05, .34, DARK, .008)
     port_hole(k, out, s, 16.4, z)
     for x, y in ((4.2, 15.4), (4.2, 18.4)):
-        light(k, x, y, z + HC - .10, 1.0, 66)
+        light(k, x, y, z + HC - .10, 1.0, 110)
     return k
 
 
 def medbay():
     """Two operating beds with lamps on arms, a cabinet of medicine, a wash basin, a monitor rack."""
     k = hull.Kit("SS_InMedbay")
-    k.fine = 2.6
+    k.fine = 1.7
     x0, y0, x1, y1 = -6.5, 14, -2.5, 22
     z, s, out = shell(k, x0, y0, x1, y1, 18)
     for y in (16.0, 19.9):
@@ -535,7 +606,7 @@ def medbay():
         k.tube([(0, .22, .92), (0, .22, 1.12), (0, .10, 1.16), (0, .06, 1.1)], .014, CU, 8)
     port_hole(k, out, s, 18.0, z)
     for y in (15.6, 18, 20.4):
-        light(k, -4.2, y, z + HC - .10, 1.0, 66)
+        light(k, -4.2, y, z + HC - .10, 1.0, 100)
     return k
 
 
@@ -563,35 +634,50 @@ def shard(k):
 def bridge():
     """The bridge behind its slanted panes: two at the controls in front, a desk each side, the ship's mind in the middle aft."""
     k = hull.Kit("SS_InBridge")
-    k.fine = 2.6
+    k.fine = 1.7
     z, h = BRIDGE, 2.25
-    lo = [(3.25, 3.0), (4.15, 6.0), (4.5, 11.0)]
-    hi = [(2.6, 4.3), (3.45, 7.0), (3.9, 11.0)]
-    ring_ = lambda q, zz: [(x, y, zz) for x, y in q[::-1]] + [(-x, y, zz) for x, y in q]   # noqa: E731
-    P_ = [(x, y) for x, y, _ in ring_(lo, 0)]
+    fs = [i / 24 for i in range(-24, 25)]
+    ring_ = lambda q, zz: [Vector((*hull.cab_curve(q, f), zz)) for f in fs]                 # noqa: E731
+    LO = [(x * .975, 3.0 + (y - 3.38) * .877) for x, y in hull.CAB_LO]                      # the same bend as outside, a wall's thickness in
+    HI = [(x * .985, 4.4 + (y - 5.18) * .902) for x, y in hull.CAB_HI]
+    A, B = ring_(LO, z), ring_(HI, z + h)
+    MID = [(a[0] + (b[0] - a[0]) * .36, a[1] + (b[1] - a[1]) * .36) for a, b in zip(LO, HI)]
+    S_ = ring_(MID, z + .81)
     with k.at(T(0, 0, z)):
-        roomkit.floor(k, P_, DECK, (1.0, 2.0), [(DARK, .14), (RAW, .08)])
-    A, S_, B = ring_(lo, z), ring_(lo, z + .85), ring_(hi, z + h)
-    roomkit.ceiling(k, [(x, y) for x, y, _ in B], z + h, DARK)
-    for i in range(5):
-        a, b, c, d = Vector(A[i]), Vector(A[i + 1]), Vector(S_[i + 1]), Vector(S_[i])
-        nn = -(b - a).cross(d - a).normalized()
-        k.add([b - nn * .05 - Vector((0, 0, .2)), a - nn * .05 - Vector((0, 0, .2)), d - nn * .05, c - nn * .05], [(0, 1, 2, 3)], DARK, .3)      # nothing shines in at the seams
-        k.plates([b, a, d, c], H, (1.0, 1.2), t=(.03, .07), detail=.4, mats=MIXED)
-        k.bar(a + nn * .04 + Vector((0, 0, .06)), b + nn * .04 + Vector((0, 0, .06)), .22, .16, STEEL, .02)
-        k.bar(a + nn * .02, d + nn * .02, .24, .20, RAW, .03, nn)
-        k.bar(d + nn * .06, c + nn * .06, .20, .10, STEEL, .02)
-        e, f = Vector(B[i + 1]), Vector(B[i])
-        m = {0: 4, 1: 2, 2: 4, 3: 2, 4: 4}[i]
-        for j in range(m):
-            q = [d.lerp(c, j / m), d.lerp(c, (j + 1) / m), f.lerp(e, (j + 1) / m), f.lerp(e, j / m)]
-            if i in (0, 4) and (j == 0 if i == 0 else j == m - 1):
-                k.plates(q[::-1], H, (1, 1.4), t=(.03, .06), detail=.3, mats=MIXED)
-            else:
-                k.add(q[::-1], [(0, 1, 2, 3)], "IS_Glass", .5)
-        for j in range(m + 1):
-            k.bar(d.lerp(c, j / m), f.lerp(e, j / m), .16 if j in (0, m) else .10, .16, RAW if j in (0, m) else STEEL, .02, nn)
-        k.bar(f + nn * .04, e + nn * .04, .18, .16, RAW, .02)
+        roomkit.floor(k, [(p.x, p.y) for p in A], DECK, (1.0, 2.0), [(DARK, .14), (RAW, .08)])
+    tread(k, -3, 4, 3, 11, z)
+    roomkit.ceiling(k, [(p.x, p.y) for p in B], z + h, DARK)
+    for f0, f1 in hull.cab_panes():
+        i0, i1 = round((f0 + 1) * 24), round((f1 + 1) * 24)
+        for i in range(i0, i1):                                                           # wall under the panes, bent
+            a, b, c, d = A[i + 1], A[i], S_[i], S_[i + 1]
+            nn = hull.islib.newell([a, b, c, d])
+            if nn.y * (a.y - 8) + nn.x * a.x > 0:
+                a, b, c, d, nn = b, a, d, c, -nn
+            k.add([p - nn * .05 for p in (b, a, d, c)], [(0, 1, 2, 3), (3, 2, 1, 0)], DARK, .3)      # nothing shines in at the seams
+            k.plate([a, b, c, d], .03, RAW if i % 9 == 4 else H, .008, .5 + k.rng.uniform(-.06, .06))
+            k.bar(a + nn * .04 + Vector((0, 0, .06)), b + nn * .04 + Vector((0, 0, .06)), .16, .12, STEEL, .02, (0, 0, 1))
+            k.bar(d + nn * .07, c + nn * .07, .22, .05, STEEL, .012, (0, 0, 1))
+            e, f = B[i], B[i + 1]
+            w = (f - e).normalized() * .02
+            k.bar(e - w + nn * .03, f + w + nn * .03, .16, .16, RAW, .02, (0, 0, 1))
+            up = Vector((0, 0, .3))
+            k.add([e - nn * .04, f - nn * .04, f - nn * .04 + up, e - nn * .04 + up], [(0, 1, 2, 3), (3, 2, 1, 0)], DARK, .3)
+        G, nn = hull.cab_grid(MID, HI, z + .81, z + h, f0, f1, bow=.05)
+        if f1 in (hull.cab_panes()[0][1], 1.0):
+            q = [G[0][0], G[0][-1], G[-1][-1], G[-1][0]]
+            q = q if hull.islib.newell(q).dot(nn) < 0 else q[::-1]
+            k.plates(q, H, (1, 1.4), t=(.03, .06), detail=.3, mats=MIXED)
+        else:
+            hull.cab_glass(k, G, nn, .42, inside=True)
+            hull.cab_seal(k, G, -nn)
+    for f in [a for a, _ in hull.cab_panes()] + [1.0]:                                     # posts, with a grip on every other one
+        a, b = Vector((*hull.cab_curve(MID, f), z + .81)), Vector((*hull.cab_curve(HI, f), z + h))
+        o = (Vector((0, 8.0, a.z)) - a).normalized()
+        k.bar(a + o * .02, b + o * .02, .13, .15, RAW, .02, o)
+        k.bar(a + o * .10, b + o * .10, .07, .02, STEEL, .005, o)
+        p, q = a.lerp(b, .3) + o * .10, a.lerp(b, .55) + o * .10
+        k.tube([p, p + o * .07, q + o * .07, q], .014, "SS_Rubber", 7)
     # aft wall with the way down in its middle
     wall(k, (-4.5, 11), (4.5, 11), h, H, .8, z0=z, size=(1.0, 1.4), doors=(4.5,))
     # two pilots, side desks, seats

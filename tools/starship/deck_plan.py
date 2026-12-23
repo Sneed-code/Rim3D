@@ -111,6 +111,8 @@ def plan(got):
     d, top, ins = D.plan(got)
     d["ship"] = "starship"
     d["pieces"] = [p for p in d["pieces"] if p["model"] != "IS_fighter"]
+    # the two doors on the middle line are one cell wide: the cells beside it are mostly frame
+    d["doors"] = [q for q in d["doors"] if q["along"] == "y" or q["cell"][0] == int(D.OX)]
     d["door"] = dict(sill="SS_InDoorSill", leaf="SS_InDoorLeaf")
     # rows of cells along the ship: from y to y (map), the deck's height at the first and the last
     d["heights"] = [[1 + D.OY, 11 + D.OY, rooms.BRIDGE, rooms.BRIDGE], [11 + D.OY, 13 + D.OY, rooms.BRIDGE, rooms.CREW], [13 + D.OY, 33 + D.OY, rooms.CREW, rooms.CREW],
@@ -136,7 +138,7 @@ def shot(view, tex, out, width, spp):
         imp.put(got["SS_InDoorLeaf"][0].mesh(), T(0, 0, up) @ m, "leaf")
     imp.LIT.update({"IS_LitBig": ((1.0, .80, .55), 2.4), "IS_Lit": ((1.0, .62, .28), 3.5), "IS_Cyan": ((.25, .8, 1.0), 2.5), "IS_Void": ((.22, .36, 1.0), 3.0)})
     scene.sheets(tex)
-    scene.glass()
+    scene.glass(tex)
     sc = bpy.context.scene
     for q, sx, sy, d, w, c in near:
         if (q - Vector(eye)).length > 17:

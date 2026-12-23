@@ -790,7 +790,7 @@
       "raw": ["{codex}/Starship"],
       "needs": ["codex"],
       "makes": ["game/Content/Rim3D/Generated/Starship"],
-      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-nullrhi"]}]
+      "run": [{"commandlet": "ImperialArt", "args": ["-kit={codex}/Starship", "-ship=starship", "-folder=/Game/Rim3D/Generated/Starship", "-first=SS_Hull", "-wear=SS_Wear", "-detail=SS_Detail", "-fine=SS_Fine", "-nullrhi"]}]
     },
     {
       "name": "concord-shuttle-art",
