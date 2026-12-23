@@ -80,6 +80,14 @@ is gone; made ground is a mesh of its own, and small plants on it go. No new art
 
 Console: `SkyRocks.Enable`, `SkyRocks.Mist`, `SkyRocks.CullScale`. Smoke test `skyrocks`. Tests: `SkyRocksTests.cpp`, `SkyTopsTests.cpp`.
 
+## Ways up and home
+
+`WayOver` (`WayOver.h`) is a means of getting where no path leads: `has`, `reaches`, `setOut`, `travel`, `busy`, `comeDown`. The job
+system tries them in the order they were added (`JobSystem::addWay`): own wings (`FlightSystem`), a glider (down only), a free
+craft. While it decides for a pawn, `Regions::canReach` counts what the pawn's means reach, so whoever has none is never
+offered work up there and nothing fails. With nothing left to do on a top a colonist goes home (`thinkHome`, job `GoOver`): to its own bed,
+or the middle of the colony. Nobody jumps to get home.
+
 ## Looking round them
 
 `AOverseerPawn`: hold **Z** to raise the view and **X** to sink it (Shift faster), to any height up to 600 m, everywhere. Raised, it may

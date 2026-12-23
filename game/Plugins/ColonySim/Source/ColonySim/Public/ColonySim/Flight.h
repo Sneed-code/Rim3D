@@ -6,6 +6,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/WayOver.h"
 
 #include <cstdint>
 #include <functional>
@@ -157,7 +158,7 @@ struct FlightRules {
     std::string stone;            // the Things def it drops stones as
 };
 
-class COLONY_API FlightSystem {
+class COLONY_API FlightSystem : public WayOver {
 public:
     FlightSystem(Things& things, Map& map, CombatSystem& combat, MeleeSystem& melee, HealthSystem& health, ThrowSystem& thrown,
                  const DefDatabase& defs, const GameTime& time);
@@ -178,6 +179,13 @@ public:
     const Flight* of(Entity pawn) const;
     bool canFly(Entity pawn) const { return specOf(pawn) != nullptr; }
     bool aloft(Entity pawn) const;
+
+    // Its own wings as a way over (WayOver.h).
+    bool has(Entity pawn) override { return canFly(pawn); }
+    bool reaches(Entity pawn, CellPos from, CellPos to) override;
+    bool setOut(Entity pawn, CellPos to, CellPos& walk) override;
+    bool busy(Entity pawn) const override { return aloft(pawn); }
+    void comeDown(Entity pawn) override { settle(pawn); }
     // Under the open sky, with room to leave the ground, able and not worn out.
     bool canTakeOff(Entity pawn) const;
     bool carries(Entity pawn, Entity prey) const;
@@ -185,10 +193,11 @@ public:
     // An errand of its own between the ground and a floating top (docs/design/flight.md "Up for work"). What it can reach
     // with a full breath; false without wings.
     bool airReach(Entity pawn, AirReach& out) const;
+    bool reachesBy(const AirReach& reach, CellPos from, CellPos to) const;
     // Plans the trip to `to`: false if it can't walk there from any open spot near it, or has no way up now. Then, each step
     // until it is false: rests until it has the breath, leaps, flies and comes down (it may be a little beside the place).
     bool planTrip(Entity pawn, CellPos to);
-    bool travel(Entity pawn);
+    bool travel(Entity pawn) override;
     // The nearest walkable cell under the open sky from which `near` can be walked to. False if there is none about.
     bool openSpot(CellPos near, CellPos& out) const;
     bool skyOver(CellPos c) const;

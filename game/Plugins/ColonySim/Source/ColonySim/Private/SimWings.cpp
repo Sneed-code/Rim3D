@@ -8,6 +8,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
@@ -16,6 +17,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <memory>
 
 namespace colony {
@@ -108,7 +110,39 @@ void Sim::setUpFlight() {
         return top;
     });
     fighters_->setFlight(flight_.get(), &rng_);
-    jobs_->setFlight(flight_.get());
+    jobs_->addWay(flight_.get());
+    jobs_->setHome([this](Entity pawn, CellPos& home) {
+        // Its own bed wherever that is, else the open ground nearest the middle of the colony.
+        const Entity bed = jobs_->bedOf(pawn);
+        if (bed != kNoEntity && things_->spawned(bed)) {
+            home = cellOf(things_->registry().get<Position>(bed));
+            if (home.level == Map::kSkyLevel) {
+                return true;
+            }
+        } else {
+            float x = 0.0f;
+            float y = 0.0f;
+            if (!raids_->colonyMiddle(x, y)) {
+                return false;
+            }
+            home = CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+        }
+        home.level = 0;
+        Regions& regions = map_.regions();
+        for (int r = 0; r <= 40; ++r) {
+            for (int dy = -r; dy <= r; ++dy) {
+                for (int dx = -r; dx <= r; dx += std::abs(dy) == r ? 1 : std::max(1, 2 * r)) {
+                    const CellPos c{home.x + dx, home.y + dy, 0};
+                    CellPos open;
+                    if (map_.inBounds(c) && map_.walkable(c) && regions.groupCellCount(regions.groupAt(c)) > 200 && flight_->openSpot(c, open)) {
+                        home = open;
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    });
     raids_->setLifter([this](Entity raider, Entity captive) {
         if (flight_->canFly(raider)) {
             flight_->take(raider, captive, true);

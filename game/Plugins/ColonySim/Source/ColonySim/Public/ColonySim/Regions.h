@@ -55,6 +55,13 @@ struct AirReach {
     float mostM = 500.0f;  // or further off along the ground
 };
 
+// Where the pawn being decided for gets by other means than its feet (WayOver.h).
+class AirAsk {
+public:
+    virtual ~AirAsk() = default;
+    virtual bool reaches(CellPos from, CellPos to) const = 0;
+};
+
 class COLONY_API Regions {
 public:
     static constexpr int kBlockSize = 16;  // metres; a region never crosses a block boundary
@@ -70,12 +77,12 @@ public:
     uint32_t groupAt(CellPos c);
     // True if a pawn can walk from `from` to `to`: both have regions in the same group.
     bool canWalk(CellPos from, CellPos to);
-    // The same, or by air to or from a floating top while a flyer decides (setAir). Everybody else only walks, so what they
+    // The same, or by air to or from a floating top while one with the means decides (setAir). Everybody else only walks, so what they
     // can't get to is never offered to them.
     bool canReach(CellPos from, CellPos to) { return canWalk(from, to) || (air_ != nullptr && canFly(from, to)); }
-    // Whoever decides for one with wings sets its reach for as long as that takes (JobSystem); null: on foot.
-    void setAir(const AirReach* air) { air_ = air; }
-    const AirReach* air() const { return air_; }
+    // Whoever decides for one with wings, a glider or a craft to take sets it for as long as that takes (JobSystem); null: on foot.
+    void setAir(const AirAsk* air) { air_ = air; }
+    const AirAsk* air() const { return air_; }
 
     // The region of a cell as of the last rebuild, without rebuilding: for hot loops (the
     // pathfinder) that call update() first. kNoRegion off the map or on a cell that can't be walked.
@@ -131,7 +138,7 @@ private:
     bool canFly(CellPos from, CellPos to);
 
     const Map& map_;
-    const AirReach* air_ = nullptr;
+    const AirAsk* air_ = nullptr;
     int blocksX_ = 0;
     int blocksY_ = 0;
     int blocks_ = 0;
