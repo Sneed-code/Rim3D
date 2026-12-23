@@ -17,6 +17,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -433,6 +434,28 @@ TEST_CASE("Trade: a group of visitors stays a while, wanders near the spot and g
     TRD_REQUIRE(restored);
     sim.stepMany(4000);
     CHECK(sim.trade().find(id) == nullptr);
+}
+
+TEST_CASE("Trade: a save whose visit names a trader who has left still loads") {
+    Sim sim = trdSim();
+    uint32_t id = 0;
+    std::string error;
+    const bool started = sim.trade().startVisit("FrayCompact", VisitKind::Caravan, "BulkGoods", 0, id, error);
+    TRD_REQUIRE(started);
+    TradeState state = sim.trade().state();
+    const Entity gone = state.visits[0].trader;
+    sim.things().destroy(gone);
+    std::vector<Entity>& members = state.visits[0].members;
+    members.erase(std::remove(members.begin(), members.end(), gone), members.end());
+    state.visits[0].trader = gone;  // as games saved in those seconds had it
+    const bool restored = sim.trade().restore(state, error);
+    TRD_REQUIRE(restored);
+    SaveLoadResult loaded = loadSim(saveSim(sim), trdDefs());
+    if (!loaded.error.empty()) MESSAGE(loaded.error);
+    TRD_REQUIRE(loaded.sim != nullptr);
+    const Visit* visit = loaded.sim->trade().find(id);
+    TRD_REQUIRE(visit != nullptr);
+    CHECK(visit->trader == kNoEntity);
 }
 
 TEST_CASE("Trade: a visit, its stock and goodwill save and load, and the loaded game goes on the same") {
