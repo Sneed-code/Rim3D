@@ -610,6 +610,7 @@ const char* eventTypeName(EventType type) {
         case EventType::AssaultArrived: return "AssaultArrived";
         case EventType::AssaultEnded: return "AssaultEnded";
         case EventType::AllyNews: return "AllyNews";
+        case EventType::TileCrossed: return "TileCrossed";
     }
     return "?";
 }

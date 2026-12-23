@@ -841,6 +841,7 @@ struct SaveData {
     bool hasNature = false;            // section "nature" (T2)
     NatureState nature;
     std::vector<SaveOtherMap> maps;    // section "maps" (W5)
+    std::vector<SleepingMap> asleep;
     std::vector<ShuttleTrip> shuttleTrips;  // section "shuttleTrips" (outland.md step 3)
     std::vector<std::pair<std::string, std::string>> fallDefs;  // of clusters.falls: the def and stuff names
     ClusterState clusters;             // section "clusters": Remnant clusters (docs/design/mech-clusters.md)
@@ -5313,7 +5314,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("endsAt", i.endsAt);
         });
     });
-    ar.section("world", 3, [&] {
+    ar.section("world", 4, [&] {
         ar.value("enabled", d.world.enabled);
         ar.value("seed", d.world.seed);
         ar.value("width", d.world.width);
@@ -5328,6 +5329,9 @@ void saveSections(Ar& ar, SaveData& d) {
         } else {
             d.world.generator = World::kNoiseGenerator;
         }
+        if (ar.sectionVersion() >= 4) {  // one connected world
+            ar.value("joined", d.world.joined);
+        }
     });
     ar.section("caravans", 1, [&] { saveCaravans(ar, d); });
     ar.section("pods", 1, [&] { savePods(ar, d); });
@@ -5336,12 +5340,21 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("at", d.moodWealthAt);
     });
     ar.section("travel", 1, [&] { saveTravel(ar, d.travel); });
-    ar.section("maps", 1, [&] {
+    ar.section("maps", 2, [&] {
         ar.list("maps", d.maps, [&](SaveOtherMap& m) {
             ar.value("tile", m.tile);
             ar.value("madeAt", m.madeAt);
             ar.list("save", m.save, [&](uint8_t& b) { ar.value(nullptr, b); });
         });
+        if (ar.sectionVersion() >= 2) {  // joined tiles nobody is near (docs/design/joined-world.md)
+            ar.list("asleep", d.asleep, [&](SleepingMap& m) {
+                ar.value("tile", m.tile);
+                ar.value("madeAt", m.madeAt);
+                ar.value("seconds", m.seconds);
+                ar.value("hash", m.hash);
+                ar.list("save", m.save, [&](uint8_t& b) { ar.value(nullptr, b); });
+            });
+        }
         saveParts(ar, "away", e, &SaveEntity::away, [&](AwayPawn& a) {
             ar.value("tile", a.tile);
             ar.value("there", a.there);
@@ -8119,6 +8132,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     for (const OtherMap& m : sim.otherMaps_) {
         d.maps.push_back(SaveOtherMap{m.tile, m.madeAt, saveSim(*m.sim)});
     }
+    d.asleep = sim.sleepingMaps();
     for (const ShuttleTrip& t : sim.shuttleTrips_) {
         d.shuttleTrips.push_back(t);
     }
@@ -8507,7 +8521,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     for (SaveOtherMap& m : d.maps) {
-        SaveLoadResult loaded = loadSim(m.save, sim.defs_);
+        LandPlace place;
+        int size = 0;
+        if (sim.tilePlace(m.tile, place.x, place.y, size)) {
+            place.land = sim.outerLand_.get();
+        }
+        SaveLoadResult loaded = loadSim(m.save, sim.defs_, place);
         if (!loaded.sim) {
             error = "the save's map of world tile " + std::to_string(m.tile) + " doesn't load: " + loaded.error;
             return false;
@@ -8518,6 +8537,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->allies_->setOwner(sim.allies_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
+    sim.sleeping_ = std::move(d.asleep);
     sim.shuttleTrips_ = std::move(d.shuttleTrips);
     if (!sim.sites_->restore(std::move(d.sites), error)) {
         return false;
@@ -8834,7 +8854,7 @@ std::vector<uint8_t> saveSim(const Sim& sim) {
     return saveEncode(data);
 }
 
-SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs) {
+SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs, const LandPlace& place) {
     SaveLoadResult result;
     SaveData data;
     if (!saveDecode(bytes, data, result.error)) {
@@ -8854,6 +8874,15 @@ SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const 
         result.warnings.push_back("this save was made by sim " + data.simVersion + ", this is " + kSimVersion);
     }
 
+    if (data.world.joined && data.world.visit) {
+        if (place.land == nullptr) {
+            result.error = "the map of a joined tile only loads with the colony it belongs to";
+            return result;
+        }
+        data.settings.land = place.land;
+        data.settings.landX = place.x;
+        data.settings.landY = place.y;
+    }
     std::unique_ptr<Sim> sim = SimSaveAccess::makeEmpty(data, std::move(defs), result.error);
     if (!sim || !SimSaveAccess::restore(*sim, data, result.error)) {
         return result;

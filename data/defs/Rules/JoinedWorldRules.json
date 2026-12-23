@@ -1,0 +1,15 @@
+[
+ {
+  "defName": "JoinedWorldRules",
+  "source": "ours (sneed 2026-12-23: one connected world, the tiles only a grid on it; docs/design/joined-world.md)",
+  "mapSize": 1000,
+  "prepareM": 250,
+  "prepareSeconds": 8,
+  "joinM": 100,
+  "sleepM": 300,
+  "crossM": 2,
+  "catchUpDays": 15,
+  "ours": ["mapSize", "prepareM", "prepareSeconds", "joinM", "sleepM", "crossM", "catchUpDays"],
+  "notes": "Only used in a game made with world.joined. RimWorld has separate maps with loading between them. The tile's width is WorldTravelRules tileMetres. mapSize: cells a side of the detailed map in each tile (smaller leaves plain land between them). prepareM and prepareSeconds: how near somebody of the player's is, and how many seconds of their own speed sooner, when the map starts to be made on a worker thread; joinM: when it is there whatever it takes. sleepM: with nobody nearer it sleeps. crossM: how far inside the next map a pawn goes over to it. catchUpDays: the most growing made up for after a sleep."
+ }
+]

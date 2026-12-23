@@ -106,12 +106,7 @@ double outerHillAmp(double hills) {
 
 }  // namespace
 
-void OuterLand::setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
-                      const OuterLandSettings& settings) {
-    settings_ = settings;
-    width_ = map.width();
-    height_ = map.height();
-    seed_ = outerHash(seed ^ 0x4F757465724C616EULL);
+void OuterLand::copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell) {
     const int w = width_;
     const int h = height_;
     const size_t cells = static_cast<size_t>(w) * static_cast<size_t>(h);
@@ -121,13 +116,17 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
     mapWater_.assign(cells, kOuterNaN);
     mapKind_.assign(cells, 0);
     mapFertility_.assign(cells, 1.0f);
-    std::vector<uint8_t> treeCell(cells, 0);
+    mapRockTop_.assign(cells, 0.0f);
+    if (treeCell != nullptr) {
+        treeCell->assign(cells, 0);
+    }
     for (int y = 0; y < h; ++y) {
         for (int x = 0; x < w; ++x) {
             const CellPos c{x, y, 0};
             const size_t i = static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x);
             const Terrain t = map.terrain(c);
-            mapGround_[i] = map.groundHeight(c) + (t == Terrain::Rock ? map.rockHeight(c) : 0.0f);
+            mapRockTop_[i] = t == Terrain::Rock ? map.rockHeight(c) : 0.0f;
+            mapGround_[i] = map.groundHeight(c) + mapRockTop_[i];
             const float surface = map.waterSurface(c);
             const bool wet = t == Terrain::Water || t == Terrain::ShallowWater;
             mapWater_[i] = wet ? surface : kOuterNaN;
@@ -138,10 +137,37 @@ void OuterLand::setup(const Map& map, const Plants* plants, const World* world, 
                                                                                 : 0);
             if (plants) {
                 mapFertility_[i] = plants->fertility(c);
-                treeCell[i] = plants->isTree(c) ? 1 : 0;
+                if (treeCell != nullptr) {
+                    (*treeCell)[i] = plants->isTree(c) ? 1 : 0;
+                }
             }
         }
     }
+}
+
+void OuterLand::setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y) {
+    settings_ = parent.settings_;
+    width_ = map.width();
+    height_ = map.height();
+    seed_ = parent.seed_;
+    plain_ = parent.plain_;
+    seaLevel_ = parent.seaLevel_;
+    parent_ = &parent;
+    parentX_ = x;
+    parentY_ = y;
+    copyMap(map, plants, nullptr);
+}
+
+void OuterLand::setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
+                      const OuterLandSettings& settings) {
+    settings_ = settings;
+    width_ = map.width();
+    height_ = map.height();
+    seed_ = outerHash(seed ^ 0x4F757465724C616EULL);
+    const int w = width_;
+    const int h = height_;
+    std::vector<uint8_t> treeCell;
+    copyMap(map, plants, &treeCell);
 
     // The edge, side by side. Cell (along, depth) of a side in map cells.
     const auto cellOf = [w, h](int side, int along, int depth, int& cx, int& cy) {
@@ -526,7 +552,8 @@ bool OuterLand::regionAt(double x, double y, double outside, Far& out, double& s
     // 4 m block, eased in over a metre of hill), its lakes at the water table, beaches round them.
     const MapGenLand g = region_.at(x, y);
     out = Far{};
-    out.ground = g.ground + std::max(kOuterRockTopM * g.rock, g.mountainM);
+    out.rockTop = std::max(kOuterRockTopM * g.rock, g.mountainM);
+    out.ground = g.ground + out.rockTop;
     out.rock = g.rock;
     const float above = g.ground - g.waterTable;
     out.sand = static_cast<float>(outerSmooth(1.6, 0.6, above));
@@ -553,6 +580,7 @@ OuterLandPoint OuterLand::mapPoint(int x, int y) const {
     p.rock = kind == 2 ? 1.0f : 0.0f;
     p.gravel = kind == 3 ? 1.0f : 0.0f;
     p.fertility = mapFertility_[i];
+    p.rockTop = mapRockTop_[i];
     p.trees = 0.0f;
     p.outside = 0.0f;
     return p;
@@ -567,6 +595,11 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     }
     if (x >= 0.0 && y >= 0.0 && x < width_ && y < height_) {
         return mapPoint(static_cast<int>(x), static_cast<int>(y));
+    }
+    if (parent_ != nullptr) {
+        OuterLandPoint out = parent_->at(x + parentX_, y + parentY_);
+        out.outside = static_cast<float>(outsideDistance(x, y));
+        return out;
     }
     double outside = 0.0;
     int side = 0;
@@ -584,6 +617,7 @@ OuterLandPoint OuterLand::at(double x, double y) const {
         }
         f.ground = outerLerp(f.ground, region.ground, t);
         f.rock = outerLerp(f.rock, region.rock, t);
+        f.rockTop = outerLerp(f.rockTop, region.rockTop, t);
         f.sand = outerLerp(f.sand, region.sand, t);
         f.snow = outerLerp(f.snow, 0.0f, t);
         f.fertility = outerLerp(f.fertility, region.fertility, t);
@@ -599,6 +633,7 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     p.sand = outerLerp(n.sand, f.sand, wc);
     p.rock = outerLerp(n.rock, f.rock, wc);
     p.gravel = outerLerp(n.gravel, 0.0f, wc);
+    p.rockTop = std::max(0.0f, outerLerp(kOuterRockTopM * n.rock, f.rockTop, w));
     p.snow = static_cast<float>(f.snow * w);
     p.fertility = outerLerp(n.fertility, f.fertility, wc);
     p.trees = outerLerp(n.trees, f.trees, wc);
@@ -606,6 +641,7 @@ OuterLandPoint OuterLand::at(double x, double y) const {
     p.waterLevel = kOuterNaN;
     p.shoreLevel = kOuterNaN;
 
+    const float open = p.ground;  // before a river's banks are laid
     // A river or lake that meets the edge runs on, wandering and narrowing to nothing.
     if (outside < settings_.riverReachM && n.waterDist < settings_.riverWanderM + 30.0) {
         const double wander = (outerFbm(seed_ + 31 + static_cast<uint64_t>(side), outside / 260.0, 0.5, 3) - 0.5) * 2.0 *
@@ -647,8 +683,11 @@ OuterLandPoint OuterLand::at(double x, double y) const {
             }
         }
     }
-    // A lake of the map's country (its water table), clear of the map's own edge band.
-    if (lakeLevel == lakeLevel && !p.hasWater() && p.ground < lakeLevel && outside > blend) {
+    // A lake of the map's country (its water table), clear of the map's own edge band, or running on from water at the edge
+    // (else a bar of dry sand lay across it where the band ends).
+    const bool lakeRunsOn = n.water > 0.5f && open < lakeLevel;
+    if (lakeLevel == lakeLevel && !p.hasWater() && (lakeRunsOn || (p.ground < lakeLevel && outside > blend))) {
+        p.ground = std::min(p.ground, lakeRunsOn ? open : p.ground);
         p.waterLevel = lakeLevel;
         p.trees = 0.0f;
     }
@@ -663,6 +702,9 @@ OuterLandPoint OuterLand::at(double x, double y) const {
 bool OuterLand::treeAt(int cellX, int cellY, uint32_t* variant) const {
     if (width_ <= 0 || (cellX >= 0 && cellY >= 0 && cellX < width_ && cellY < height_)) {
         return false;
+    }
+    if (parent_ != nullptr) {
+        return parent_->treeAt(cellX + parentX_, cellY + parentY_, variant);
     }
     // Only the middle cell of each block can hold a tree.
     const auto floorDiv = [](int v, int d) { return v >= 0 ? v / d : -((-v + d - 1) / d); };

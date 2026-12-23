@@ -105,6 +105,11 @@ struct MapSettings {
     // wading shelf, then the slope down to the sea.
     bool coastReefs = true;
     MapWorldRiver worldRiver{};
+    // A tile of the joined world (docs/design/joined-world.md): the ground is this land's, with the map's corner at
+    // (landX, landY) on it, and nothing above applies. Borrowed for generation only.
+    const OuterLand* land = nullptr;
+    int landX = 0;
+    int landY = 0;
 };
 
 // The hill share for a world tile's hilliness (ours: sneed's 15% for flat, a little more for hillier tiles).
@@ -706,6 +711,7 @@ private:
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;
     void carveRivers();
+    void cutFromLand(const OuterLand& land, int landX, int landY);  // JoinedGround.cpp
     void carveWorldRiver(const MapWorldRiver& river);
     void addWetlands();
     void shapeCoast();

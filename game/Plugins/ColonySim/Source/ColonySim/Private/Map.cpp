@@ -242,11 +242,13 @@ Map::Map(const MapSettings& settings)
       // Maps under 400 m have no room for a range and a colony (they still see the distant ranges past the edge).
       mountains_(std::min(settings.width, settings.height) >= kMountainMapMin ? settings.mountains : 0.0f) {
     solids_->resize(width_, height_);
-    if (!settings.flat && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
+    if (!settings.flat && settings.land == nullptr && settings.terrainRules != nullptr && std::min(width_, height_) >= kMountainMapMin) {
         coast_ = mapCoastFor(settings.terrainRules->coastShape, settings.coastDeg, settings.coastShare, settings.terrainRules->coastKeepMiddleM,
                              width_, height_, seed_, settings.coastReefs, settings.terrainRules->coastCoolShelfShare);
     }
-    if (!settings.flat) {
+    if (!settings.flat && settings.land != nullptr) {
+        cutFromLand(*settings.land, settings.landX, settings.landY);
+    } else if (!settings.flat) {
         generate(settings.terrainRules, settings.worldRiver);
     }
 }

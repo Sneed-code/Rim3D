@@ -68,6 +68,7 @@
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Travel.h"
@@ -297,6 +298,9 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
                            Hilliness hilliness, const TerrainRules& rules, const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     simCoast(map, settings, site, rules);
+    map.land = settings.land;
+    map.landX = settings.landX;
+    map.landY = settings.landY;
     map.terrainRules = rules.names.empty() ? nullptr : &rules;
     map.hills = mapHillShare(static_cast<int>(hilliness));
     map.mountains = mapMountainShare(static_cast<int>(hilliness));
@@ -447,6 +451,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       time_(),
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
+    if (settings_.land != nullptr) {
+        plants_->followLand(*settings_.land, settings_.landX, settings_.landY);
+    }
     if (!settings_.flatMap) {
         // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
         auto made = std::make_unique<Procgen>(*defs_, map_.seed());
@@ -1593,7 +1600,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     outland_ = std::make_unique<OutlandSystem>(*things_, map_, pathfinder_, *health_, *defs_);
     if (!settings_.flatMap && std::min(map_.width(), map_.height()) >= 192) {
         outerLand_ = std::make_unique<OuterLand>();
-        outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        if (settings_.land != nullptr) {
+            outerLand_->setupWithin(map_, plants_.get(), *settings_.land, settings_.landX, settings_.landY);
+        } else {
+            outerLand_->setup(map_, plants_.get(), world_.get(), site_ ? site_->tile : -1, site_ ? site_->mapSeed : settings_.seed, OuterLandSettings{});
+        }
         map_.setOuterLand(outerLand_.get(), outland_->rules().reachM);
     }
     outland_->setBusy([this](Entity pawn) {
@@ -4446,6 +4457,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     narrator_->postpone(travel_->takeHold());  // a skip that ended (here or by a command) held the narrator back
     { SimLap lap(profile_, "sites"); sites_->step(); }
     { SimLap lap(profile_, "otherMaps"); stepOtherMaps(); }  // W5: in step with the colony's clock
+    if (joined()) {
+        SimLap lap(profile_, "joined");
+        stepJoined();
+    }
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }

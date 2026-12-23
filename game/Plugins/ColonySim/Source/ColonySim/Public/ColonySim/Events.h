@@ -272,6 +272,8 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    TileCrossed,     // one connected world (docs/design/joined-world.md): the pawn that was `target` on the map of tile `count` (-1 the
+                     // colony's) walked on as `thing` on the map of tile `amount`, at `cell`; the same person, in stride
 };
 
 // What stopped a projectile (ProjectileHit).

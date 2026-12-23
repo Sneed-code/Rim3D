@@ -38,7 +38,13 @@ struct SaveLoadResult {
 // Fails, with a message, on a damaged or truncated file, a format this build can't read, a
 // def that no longer exists, or a map generator that now gives a different map.
 // The loaded sim's events are empty: Unreal rebuilds its view from a snapshot.
-COLONY_API SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs);
+// `place`: the land a joined tile's map was cut out of (docs/design/joined-world.md); the colony's sim gives it for its other maps.
+struct LandPlace {
+    const OuterLand* land = nullptr;
+    int x = 0;
+    int y = 0;
+};
+COLONY_API SaveLoadResult loadSim(const std::vector<uint8_t>& bytes, std::shared_ptr<const DefDatabase> defs, const LandPlace& place = {});
 
 // A readable JSON dump for debugging: the same content as the binary save, with names. Not a
 // save format; nothing reads it back.

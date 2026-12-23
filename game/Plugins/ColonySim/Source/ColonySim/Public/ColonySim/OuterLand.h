@@ -74,6 +74,8 @@ struct OuterLandPoint {
     float fertility = 1.0f;
     // How wooded it is: the share of cells with a tree, as the map's edge has it (far land scaled from the edge's mean).
     float trees = 0.0f;
+    // Of `ground`, the metres that are rock standing on it (a rock cell's block, a mountain).
+    float rockTop = 0.0f;
     // Metres outside the map (0 on it).
     float outside = 0.0f;
     // Near a river or lake running on past the edge: metres from its water line (negative in the water) and its
@@ -89,6 +91,9 @@ public:
     // then the land round is the map's own kind of plain and hills, with no sea).
     void setup(const Map& map, const Plants* plants, const World* world, int tile, uint64_t seed,
                const OuterLandSettings& settings = {});
+    // The land round a map that was itself cut out of `parent` with its corner at (x, y) there (docs/design/joined-world.md):
+    // on the map its own ground, off it the parent's, so every tile stands in one and the same land. `parent` must outlive it.
+    void setupWithin(const Map& map, const Plants* plants, const OuterLand& parent, int x, int y);
     bool ready() const { return width_ > 0; }
 
     // The ground at a point in map metres (the map's corner is 0, 0). On the map it is the map's own ground as setup saw
@@ -135,6 +140,7 @@ private:
     };
     struct Far {
         float ground, sand, rock, snow, fertility, trees;
+        float rockTop;
         bool sea;
     };
 
@@ -146,8 +152,12 @@ private:
     bool regionAt(double x, double y, double outside, Far& out, double& share, float& lake) const;
     void tileValues(double tx, double ty, float& elevation, float& hills, float& rain, float& temperature) const;
     OuterLandPoint mapPoint(int x, int y) const;
+    void copyMap(const Map& map, const Plants* plants, std::vector<uint8_t>* treeCell);
 
     OuterLandSettings settings_;
+    const OuterLand* parent_ = nullptr;
+    int parentX_ = 0;
+    int parentY_ = 0;
     int width_ = 0;
     int height_ = 0;
     uint64_t seed_ = 0;
@@ -176,6 +186,7 @@ private:
     std::vector<float> mapWater_;
     std::vector<uint8_t> mapKind_;  // 0 soil, 1 sand, 2 rock, 3 gravel, 4 water
     std::vector<float> mapFertility_;
+    std::vector<float> mapRockTop_;
 };
 
 }  // namespace colony

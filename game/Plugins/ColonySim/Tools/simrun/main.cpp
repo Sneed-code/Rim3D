@@ -28,6 +28,8 @@
 //   simrun --shopfronts out.json [--shopfronts-in frontages.json | --shopfronts-street HA[:40]] [--seed 42] [--hour 20]
 //          (signs, shop fronts and graffiti for a street's frontages as JSON; docs/design/shop-fronts.md)
 //   simrun --shoprow row.json [--seed 42] [--shoprow-lots 5]   (a shop row from the Shop Row kit as JSON; docs/design/shop-row.md)
+//   simrun --joined [--seed 42] [--size 1000] [--battle 100] [--png joined.png]   (one connected world: a walk into the next tile and
+//                                     home, what live tiles cost; --joined-walk [--budget MS] stops after the walk; docs/design/joined-world.md)
 //   simrun --world world.png [--seed 42] [--world-size 120x60] [--world-scale 40] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
 //   simrun --seed 42 --on-world [--world-tile N] [--world-size WxH] --start Crashlanded --days 1   (the game on a world, W2:
 //                                     the start tile's biome, climate and map seed; prints the tile; docs/design/world-map.md)
@@ -53,6 +55,7 @@
 #include "CrowdScenario.h"
 #include "BattleScenario.h"
 #include "MountedBattle.h"
+#include "JoinedScenario.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
@@ -154,6 +157,8 @@ struct Options {
     std::string shopFronts;        // --shopfronts FILE: dress frontages with shop fronts, signs and graffiti, write JSON
     std::string shopFrontsIn;      // --shopfronts-in FILE: the frontages (else a test street)
     std::string shopFrontsStreet = "HA:30";  // --shopfronts-street DISTRICT[:COUNT]
+    bool joined = false;   // --joined: the one connected world's walk and costs (docs/design/joined-world.md)
+    bool joinedQuick = false;
     std::string worldPng;  // --world FILE: make the world map of --seed and draw it (docs/design/world-map.md)
     int worldWidth = 0;    // --world-size WxH (0: the def's)
     int worldHeight = 0;
@@ -233,6 +238,9 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.reroll = argv[++i];
         } else if (std::strcmp(arg, "--scenario") == 0 && hasValue) {
             out.scenario = argv[++i];
+        } else if (std::strcmp(arg, "--joined") == 0 || std::strcmp(arg, "--joined-walk") == 0) {
+            out.joined = true;
+            out.joinedQuick = std::strcmp(arg, "--joined-walk") == 0;
         } else if (std::strcmp(arg, "--perf") == 0) {
             out.perf = true;
         } else if (std::strcmp(arg, "--mounted-battle") == 0 && hasValue) {
@@ -1053,6 +1061,14 @@ int main(int argc, char** argv) {
         return mountedbattle::run(options.seed, options.sizeGiven ? options.size : 256, options.mountedBattle, 1500, defs);
     }
 
+    if (options.joined) {
+        if (!defs) {
+            std::fprintf(stderr, "--joined needs the game's defs\n");
+            return 2;
+        }
+        return joinedscenario::run(options.seed, options.sizeGiven ? options.size : 1000, options.battle > 0 ? options.battle : 100, options.budget,
+                                   options.joinedQuick, options.png, defs);
+    }
     // The sim cost check (S9): 1 km, one game day, unless the options say.
     if (options.battle > 0) {
         if (!defs) {

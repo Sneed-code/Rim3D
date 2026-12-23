@@ -13,6 +13,7 @@
 namespace colony {
 
 class TerrainDress;
+class OuterLand;
 
 class Map;
 
@@ -122,6 +123,10 @@ public:
     size_t countOf(DefId def) const;
     // Fingerprint of the layer; kept up to date as plants change, so asking costs nothing.
     uint64_t hash() const { return hash_ ^ static_cast<uint64_t>(count_); }
+
+    // A tile of the joined world (docs/design/joined-world.md): its trees are the ones the land it was cut out of has there
+    // (OuterLand::treeAt, drawn from afar), in place of its own. Before attachTrunks.
+    void followLand(const OuterLand& land, int landX, int landY);
 
     // For saves: every plant in cell order, and a way to put them back.
     std::vector<PlantRecord> records() const;

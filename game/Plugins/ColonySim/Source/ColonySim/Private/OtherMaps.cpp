@@ -11,6 +11,7 @@
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/JoinedWorld.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Quests.h"
 #include "ColonySim/Random.h"
@@ -91,71 +92,98 @@ std::string Sim::placeName(int tile) const {
     return def != nullptr ? def->label() : biome;
 }
 
-OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
-    OtherMap* map = nullptr;
-    for (OtherMap& m : otherMaps_) {
-        if (m.tile == tile) {
-            map = &m;
-        }
+// The tile's own map: its site's seed, biome and climate, at the colony's time of year and day. A tile of the joined world
+// (JoinedWorld.cpp) is cut out of the colony's land.
+SimSettings Sim::otherMapSettings(int tile) const {
+    const OtherMapRules rules = OtherMapRules::read(*defs_);
+    SimSettings s;
+    s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
+    s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
+    s.pathBudget = settings_.pathBudget;
+    s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
+    s.wildAnimals = settings_.wildAnimals;
+    s.world = settings_.world;
+    s.world.startTile = tile;
+    s.world.visit = true;
+    s.world.joined = false;
+    s.startSecond = time_.seconds;
+    s.dayMinutes = time_.dayMinutes;
+    const char* const aboard = shipDeckAt(*world_, *defs_, tile);
+    if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
+        s.mapSize = shipDeckMapSize(*defs_, aboard);
+        s.flatMap = true;
+        s.wildAnimals = 0;
+    } else if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
+        s.mapSize = CityRules::read(*defs_).mapSize;
+        s.flatMap = true;
+        s.wildAnimals = 0;
+    } else if (tilePlace(tile, s.landX, s.landY, s.mapSize)) {
+        s.world.joined = true;
+        s.land = outerLand_.get();
+        s.startSecond = 0;  // made ahead, at no particular time: set right when it is let in
     }
-    if (map == nullptr) {
-        // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
-        const OtherMapRules rules = OtherMapRules::read(*defs_);
-        SimSettings s;
-        s.seed = splitMix64(settings_.seed ^ 0x6F746865726D6170ULL ^ (static_cast<uint64_t>(tile) << 24));
-        s.mapSize = world_->tile(tile).settlement != kNoSettlement ? rules.settlementMapSize : rules.mapSize;
-        s.pathBudget = settings_.pathBudget;
-        s.checkpointEvery = 0;  // the colony's checkpoints take in its hash
-        s.wildAnimals = settings_.wildAnimals;
-        s.world = settings_.world;
-        s.world.startTile = tile;
-        s.world.visit = true;
-        s.startSecond = time_.seconds;
-        s.dayMinutes = time_.dayMinutes;
-        if (tile == cityTile(*world_, *defs_)) {  // Thalassa: a district to walk in, on flat paving (CityGround.h)
-            s.mapSize = CityRules::read(*defs_).mapSize;
-            s.flatMap = true;
-            s.wildAnimals = 0;
-        }
-        const char* const aboard = shipDeckAt(*world_, *defs_, tile);
-        if (aboard != nullptr) {  // a ship's inside (ShipDeck.h)
-            s.mapSize = shipDeckMapSize(*defs_, aboard);
-            s.flatMap = true;
-            s.wildAnimals = 0;
-            if (s.mapSize == 0) {
-                error = "the ship's deck plan can't be read";
-                return nullptr;
-            }
-        }
-        auto sim = std::make_unique<Sim>(s, defs_);
-        if (!sim->setupErrors().empty() || sim->site() == nullptr) {
-            error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
-            return nullptr;
-        }
-        // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
-        sim->trade_->setGoodwillOwner(trade_.get());
-        sim->allies_->setOwner(allies_.get());
-        sim->shareStarshipDeck(*this);
-        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
-        sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
-        sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
+    return s;
+}
+
+// What another map thinks with the colony: its factions' goodwill, its allies, the story.
+void Sim::linkOtherMap(Sim& map) {
+    map.trade_->setGoodwillOwner(trade_.get());
+    map.allies_->setOwner(allies_.get());
+    map.shareStarshipDeck(*this);
+    map.talents_->setStoryGate([quests = quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
+}
+
+void Sim::adoptOtherMap(int tile, int64_t madeAt, std::unique_ptr<Sim> sim, bool fresh) {
+    linkOtherMap(*sim);
+    sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
+    sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
+    if (fresh) {
         std::string unbuilt;
         sim->buildSettlement(unbuilt);
-        if (aboard != nullptr) {
+        if (shipDeckAt(*world_, *defs_, tile) != nullptr) {
             sim->furnishShipDeck();
         } else {
             buildAskedSites(tile, *sim);
         }
-        otherMaps_.push_back(OtherMap{tile, time_.seconds, std::move(sim)});
-        map = &otherMaps_.back();
+    }
+    const int size = sim->map_.width();
+    otherMaps_.push_back(OtherMap{tile, madeAt, std::move(sim)});
+    if (fresh) {
         Event made;
         made.type = EventType::OtherMapMade;
-        made.count = s.mapSize;
+        made.count = size;
         made.amount = static_cast<float>(tile);
         made.message = placeName(tile);
         events_.push_back(std::move(made));
     }
-    return map;
+}
+
+OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
+    const auto find = [&]() -> OtherMap* {
+        const auto at = std::find_if(otherMaps_.begin(), otherMaps_.end(), [&](const OtherMap& m) { return m.tile == tile; });
+        return at != otherMaps_.end() ? &*at : nullptr;
+    };
+    if (OtherMap* there = find()) {
+        return there;
+    }
+    const SimSettings s = otherMapSettings(tile);
+    if (s.mapSize == 0) {
+        error = "the ship's deck plan can't be read";
+        return nullptr;
+    }
+    if (s.land != nullptr) {
+        if (letInMap(tile) == nullptr) {
+            error = "the map of that tile can't be made";
+        }
+        return find();
+    }
+    auto sim = std::make_unique<Sim>(s, defs_);
+    if (!sim->setupErrors().empty() || sim->site() == nullptr) {
+        error = "the map of that tile can't be made" + (sim->setupErrors().empty() ? std::string() : ": " + sim->setupErrors().front());
+        return nullptr;
+    }
+    adoptOtherMap(tile, time_.seconds, std::move(sim), true);
+    return find();
 }
 
 // The starship is the colony's wherever it stands, and its inside thinks with the colony: one tree of research, worked on at
@@ -404,6 +432,14 @@ void Sim::hashOtherMaps(StateHasher& h) const {
         h.add(m.tile);
         h.add(m.madeAt);
         h.add(m.sim->stateHash());
+    }
+    if (settings_.world.joined) {
+        for (const SleepingMap& m : sleepingMaps()) {
+            h.add(m.tile);
+            h.add(m.madeAt);
+            h.add(m.seconds);
+            h.add(m.hash);
+        }
     }
     const entt::registry& reg = things_->registry();
     for (const Entity e : otherMapsAway(reg)) {
