@@ -34,6 +34,7 @@
     {"paths": ["game/Source/Rim3D/*ImperialDeck*", "game/Source/Rim3D/*Aboard*", "game/Plugins/ColonySim/Source/*ShipDeck*", "data/ships/imperial_deck.json", "data/defs/PlaceKinds/*"], "smokes": ["aboard"]},
     {"paths": ["game/Source/Rim3D/*FlyMode*"], "smokes": ["flymode"]},
     {"paths": ["game/Source/Rim3D/*DevTravel*", "game/Plugins/ColonySim/Source/*DevTravel*", "game/Plugins/ColonySim/Source/*FastTravel*", "game/Source/Rim3D/*District*", "game/Source/Rim3D/*ArenaShow*", "game/Plugins/ColonySim/Source/*Arena.*", "game/Plugins/ColonySim/Source/*CityGround*"], "smokes": ["devtravel"]},
+    {"paths": ["game/Source/Rim3D/*DevEvents*", "game/Plugins/ColonySim/Source/*DevEvents*", "game/Plugins/ColonySim/Source/*SpawnWish*"], "smokes": ["devevents"]},
     {"paths": ["game/Source/Rim3D/*Allies*", "game/Plugins/ColonySim/Source/*Allies*"], "smokes": ["allies"]},
     {"paths": ["game/Source/Rim3D/*SkyFall*", "game/Source/Rim3D/*SmokeTestClusters*", "game/Plugins/ColonySim/Source/*MechCluster*", "game/Plugins/ColonySim/Source/*SkyFallPath*"], "smokes": ["clusters"]},
     {"paths": ["game/Source/Rim3D/*TravelPanel*", "game/Source/Rim3D/*DefensePanel*", "game/Source/Rim3D/*WorldScreen*", "game/Source/Rim3D/*SmokeTestScreens*"], "smokes": ["screens"]},

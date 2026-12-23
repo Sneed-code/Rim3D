@@ -189,6 +189,11 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		GameMenuPage = 3;
 	}
 	ColonyHud::Tip(TEXT("Your main character is in any town or on any tile at once, and home again"));
+	if (DevRow(TEXT("Spawn an event"), Width))
+	{
+		OpenDevEvents();
+	}
+	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
 }
 
 void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc)

@@ -15,6 +15,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <cstdint>
 #include <string>
@@ -1501,6 +1502,19 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The developer menu that makes events happen (DevEvents.h, docs/design/dev-events.md). Fire: the event `key` of
+// Sim::devEventList() now, with `points` (0: the usual size) and as `wish` asks; `start`: a side quest begins as if the player
+// had said yes. Clear: everything left of the event `record` is gone. ClearEnemies: so is every enemy on the map.
+enum class DevEventAction : uint8_t { Fire, Clear, ClearEnemies };
+struct DevEventCommand {
+    DevEventAction action = DevEventAction::Fire;
+    std::string key;
+    float points = 0.0f;
+    SpawnWish wish;
+    bool start = false;
+    uint32_t record = 0;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1670,7 +1684,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
-                             TravelToPointCommand>;
+                             TravelToPointCommand, DevEventCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

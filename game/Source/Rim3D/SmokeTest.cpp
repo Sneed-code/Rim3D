@@ -397,6 +397,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildDevTravelPhases();
 	}
+	else if (TestName == TEXT("devevents"))
+	{
+		BuildDevEventPhases();
+	}
 	else if (TestName == TEXT("landers"))
 	{
 		BuildLandersPhases();
