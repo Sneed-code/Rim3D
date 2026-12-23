@@ -60,7 +60,10 @@ public:
 	/** Asks to control this colonist at the start of the next frame (safe to call from a UI button). */
 	void RequestControl(colony::Entity Pawn) { RequestedControl = Pawn; }
 
+	/** The player walks a colonist and looks through its camera. False while the camera flies free (fly-mode.md). */
 	bool IsDirectMode() const;
+	/** A colonist is under direct control, also while the camera flies free of it and it stands still. */
+	bool HasBodyInHand() const;
 	/** The death screen is up: the protagonist died, the camera stays on the body in slow motion and grey, Space loads the
 	 *  newest save (docs/design/protagonist.md "Death"). */
 	bool IsDeathScreenUp() const { return bDead; }

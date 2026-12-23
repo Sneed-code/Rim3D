@@ -24,6 +24,7 @@
 #include "DebugScenes.h"
 #include "AircraftSubsystem.h"
 #include "FightSubsystem.h"
+#include "FlyModeSubsystem.h"
 #include "OverseerPawn.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -199,6 +200,11 @@ AProtagonistPawn* UProtagonistSubsystem::GetBody() const
 }
 
 bool UProtagonistSubsystem::IsDirectMode() const
+{
+	return HasBodyInHand() && !UFlyModeSubsystem::IsFlying(GetWorld());
+}
+
+bool UProtagonistSubsystem::HasBodyInHand() const
 {
 	return bDirect && IsValid(Body.Get());
 }
@@ -919,6 +925,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 		{
 			++ReconcileCount;
 		}
+	}
+	// The camera flies free (docs/design/fly-mode.md): the colonist stands where it is, its keys and its HUD wait.
+	if (UFlyModeSubsystem::IsFlying(GetWorld()))
+	{
+		return;
 	}
 	// Sleep (docs/design/needs.md "The protagonist sleeps the night away"): N lies down where you stand, F on a bed is
 	// the hands-on layer's; the movement keys, N or Esc get up again.
