@@ -4,7 +4,7 @@ import math
 from mathutils import Matrix, Vector
 from kit import AX, MIRROR, R, T, box, cut, cyl, lathe, moved, prism, tube
 from family import antenna, guts, hoses, joint, mirror, piston, super_surface, vent
-from war import arm, armour, barrel, bird_leg, bird_pair, facet, fins, machine, redeye, slab
+from war import arm, armour, barrel, bird_leg, bird_pair, facet, fin, fins, machine, redeye, slab
 
 TORSO = [(-.24, [(0, 2.12), (.09, 2.12), (.17, 2.04), (.11, 1.82), (.05, 1.66), (0, 1.65)]),
          (-.06, [(0, 2.20), (.14, 2.19), (.26, 2.09), (.16, 1.80), (.065, 1.55), (0, 1.54)]),
@@ -13,7 +13,7 @@ TORSO = [(-.24, [(0, 2.12), (.09, 2.12), (.17, 2.04), (.11, 1.82), (.05, 1.66), 
 
 
 def build():
-    M = machine("Mech_Regent", chips=.045, mud=.4, dirt=.85, glow=dict(scan="Metal032", tile=1.0, tint=(96, 120, 34), detail=.1, rough=.12, rvar=.1, bump=0.0, emit=(58, 84, 10)))
+    M = machine("Mech_Regent", mud=.4, glow=dict(scan="Metal032", tile=1.0, tint=(96, 120, 34), detail=.1, rough=.12, rvar=.1, bump=0.0, emit=(58, 84, 10)))
     h = M.part("Hips", (0, 0, 1.40))
     h.add(prism([(-.11, 1.36), (-.07, 1.27), (.07, 1.27), (.12, 1.35), (.11, 1.45), (.05, 1.50), (-.06, 1.50), (-.11, 1.45)], .17, .008, 2), None, "frame")
     h.cyl(.060, .32, (0, 0, 1.40), "y", "gun", .005, 30)
@@ -33,7 +33,14 @@ def build():
             p.add(slab(q, .012, .003, .10, (1, 0, 0)), m, "armour" if i != 1 else "paint2")
             for s in (-1, 1):
                 p.bolt(m @ T(o + .014, s * w * ww * .36, z0 - .04) @ AX["x"], .0065, .006)
-            p.add(box((.004, w * ww * .5, .008), 0), m @ T(o + .022, 0, z0 - L * k * .6), "soot")
+            # on each leaf a stepped inner panel, slots, and a rib: the middle ones carry a louvre
+            zz, ln = z0 - L * k * .52, L * k
+            q = [(o + .020, w * ww * .27, zz + ln * .22), (o + .020, -w * ww * .27, zz + ln * .22), (o + .024, -w * ww * tip * .23, zz - ln * .24), (o + .024, w * ww * tip * .23, zz - ln * .24)]
+            p.add(slab(q, .005, .0015, .14, (1, 0, 0)), m, ("armour", "gun", "armour")[i])
+            for j in range(4 if i == 1 else 2):
+                p.add(box((.006, w * ww * tip * .34, .0055), 0), m @ T(o + .027, 0, zz + ln * (.10 - .085 * j)) @ R("y", 25), "soot" if i != 1 else "steel")
+            for s in (-1, 1):
+                p.add(prism([(0, 0), (.010, -.006), (.010, -ln * .62), (0, -ln * .68)], .007, .0015, 1), m @ T(o + .012, s * w * ww * .40 * (1 if i < 2 else .8), z0 - ln * .20), "armour" if i != 1 else "paint2")
             z0 = z1
     # ---- torso ----
     t = M.part("Torso", (0, 0, 1.56), "Hips")
@@ -62,8 +69,7 @@ def build():
     for s in (-1, 1):
         for k, (y, a, L) in enumerate(((.10, 10, .40), (.19, 26, .30))):
             m = T(-.13 + .03 * k, s * y, 2.12) @ R("x", -s * a) @ R("y", -14)
-            t.add(prism([(-.05, 0), (.07, 0), (.045, L * .6), (-.035, L), (-.055, L * .96), (-.045, L * .4)], .016, .004, 2), m, "armour")
-            t.add(prism([(.072, .02), (.047, L * .6), (-.035, L), (.030, L * .58), (.055, .02)], .009, .001, 1), m, "steel")
+            fin(t, m, .125, L, .026, .20)
     for s in (-1, 1):
         fins(t, T(-.262, s * .055, 1.95) @ R("y", -98), .20, .075, 8, .035)
         hoses(t, [(-.18, s * .05, 2.10), (-.20, s * .055, 2.22), (-.13, s * .045, 2.30), (-.05, s * .030, 2.31)], .009, 2, ribs=.011)

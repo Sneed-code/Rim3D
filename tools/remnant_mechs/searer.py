@@ -2,9 +2,9 @@
 crystal that draws a cutting beam across a line of people. 2.1 m tall."""
 import math
 from mathutils import Vector
-from kit import AX, R, T, box, cut, cyl, lathe, moved, prism
+from kit import AX, R, T, box, cut, cyl, lathe, moved, prism, tube
 from family import eye, guts, hoses, joint, mirror, piston, super_surface, vent
-from war import arm, armour, barrel, bird_leg, bird_pair, facet, fins, machine, redeye, slab
+from war import arm, armour, barrel, bird_leg, bird_pair, facet, fins, machine, lid, redeye, slab
 
 TORSO = [(-.22, [(0, 1.66), (.09, 1.66), (.17, 1.60), (.13, 1.45), (.06, 1.34), (0, 1.33)]),
          (-.08, [(0, 1.73), (.15, 1.72), (.25, 1.62), (.17, 1.42), (.075, 1.25), (0, 1.24)]),
@@ -24,17 +24,23 @@ def cage(p, c, h, t, mat, taper=.72, long=1.25):
                 v0.insert(a, -1), v1.insert(a, 1)
                 m, L = aim(V(*v0), V(*v1))
                 p.add(box((t, t, L), t * .16, 2), m @ T(0, 0, L / 2), mat)
+                for w in (0, 90) if t > .02 else ():  # a groove milled in each side, sleeves and a pin
+                    p.add(box((t * 1.03, t * .30, L * .50), t * .04, 1), m @ T(0, 0, L / 2) @ R("z", w), "soot")
+                for w in (.20, .80):
+                    p.add(box((t * 1.24, t * 1.24, L * .05), t * .1, 1), m @ T(0, 0, L * w), "paint2" if t > .02 else "gun")
     for x in (-1, 1):
         for y in (-1, 1):
             for z in (-1, 1):
-                p.add(box((t * 1.6,) * 3, t * .3, 2), T(*V(x, y, z)), "steel")
+                p.add(box((t * 1.6,) * 3, t * .3, 2), T(*V(x, y, z)), "gun")
+                for ax, k in (("x", x), ("y", y), ("z", z)):
+                    p.bolt(T(*V(x, y, z)) @ AX[ax if k > 0 else "-" + ax] @ T(0, 0, t * .82), t * .34, t * .2)
 
 
 HEADMOVE = T(.08, 0, -.01)
 
 
 def build():
-    M = machine("Mech_Searer", chips=.06, mud=.35)
+    M = machine("Mech_Searer", mud=.35)
     h = M.part("Hips", (0, 0, 1.04))
     h.add(prism([(-.12, 1.00), (-.08, .92), (.08, .90), (.14, .98), (.13, 1.08), (.06, 1.13), (-.07, 1.13), (-.13, 1.08)], .17, .008, 2), None, "frame")
     h.cyl(.062, .30, (0, 0, 1.03), "y", "gun", .005, 30)
@@ -43,6 +49,9 @@ def build():
     h.add(slab([(-.140, .075, 1.09), (-.140, -.075, 1.09), (-.130, -.045, .90), (-.130, .045, .90)], .014, .005, .15, (-1, 0, 0)), None, "armour")
     for s in (-1, 1):
         h.add(slab([(-.09, s * .100, 1.10), (.10, s * .100, 1.10), (.07, s * .092, .96), (-.06, s * .092, .96)], .010, .003, .15, (0, s, 0)), None, "paint2")
+        lid(h, T(.01, s * .108, 1.045) @ AX["y" if s > 0 else "-y"], .080, .070, .006, "gun")
+    lid(h, T(.176, 0, 1.005) @ R("y", 84.5) @ R("z", 90), .072, .100, .007, "paint2")
+    lid(h, T(-.150, 0, 1.010) @ R("y", -93) @ R("z", 90), .070, .090, .006, "gun")
     t = M.part("Torso", (0, 0, 1.17), "Hips")
     facet(t, TORSO)
     armour(t, TORSO, [(0, 0), (0, 1), (0, 2), (0, 3), (1, 3), (2, 2), (2, 3)], .016, .007, bolt=.0065)
@@ -75,6 +84,7 @@ def build():
     for s in (-1, 1):
         hd.add(prism([(-.07, 1.80), (.08, 1.80), (.075, 1.93), (.045, 1.99), (-.035, 1.99), (-.065, 1.92)], .030, .006, 2), T(0, s * .235, 0), "armour")
         hd.add(prism([(-.06, 1.80), (.07, 1.80), (.07, 1.86), (-.06, 1.86)], .14, .005, 1), T(0, s * .165, 0), "frame")
+        lid(hd, T(.003, s * .251, 1.855) @ AX["y" if s > 0 else "-y"], .085, .070, .006, "paint2", 2)
         joint(hd, (.005, s * .235, 1.95), .046, .062, bolts=6)
     em = M.part("Emitter", (.005, 0, 1.95), "Head")
     c = (.05, 0, 1.95)
@@ -91,8 +101,16 @@ def build():
         em.add(lathe([(r, -.007), (r * 1.22, -.007), (r * 1.22, .007), (r, .007), (r, -.007)], 28), T(x, 0, 1.95) @ AX["x"], "brass")
     # four blades that throw the beam
     for a in (0, 90, 180, 270):
-        em.add(prism([(-.13, .205), (.10, .200), (.40, .085), (.47, .050), (.455, .045), (.30, .085), (.06, .160), (-.13, .180)], .030, .004, 2), T(.02, 0, 1.95) @ R("x", a + 45), "armour")
-        em.add(prism([(.26, .108), (.45, .053), (.448, .045), (.26, .094)], .012, .001, 1), T(.02, 0, 1.95) @ R("x", a + 45), "steel")
+        # each a black carrier with two lapped plates, a cooling pipe, pins and a steel lip
+        B = T(.02, 0, 1.95) @ R("x", a + 45)
+        em.add(prism([(-.13, .200), (.10, .195), (.40, .082), (.465, .050), (.455, .045), (.30, .080), (.06, .155), (-.13, .175)], .020, .003, 2), B, "gun")
+        em.add(prism([(-.14, .214), (.05, .211), (.09, .196), (.09, .182), (-.14, .196)], .038, .004, 2), B, "armour")
+        em.add(prism([(.10, .204), (.27, .143), (.29, .118), (.10, .182)], .032, .004, 2), B, "armour")
+        em.add(prism([(.29, .130), (.42, .078), (.43, .064), (.30, .108)], .026, .003, 2), B, "paint2")
+        em.add(tube([(-.10, .016, .170), (.06, .016, .150), (.20, .015, .108), (.31, .012, .074)], .0045, 7, 4), B, "steel")
+        for x, z in ((-.10, .190), (.05, .182), (.14, .172), (.25, .134)):
+            em.add(cyl(.0055, .044, .001, 8), B @ T(x, 0, z) @ AX["y"], "steel")
+        em.add(prism([(.26, .108), (.45, .053), (.448, .045), (.26, .094)], .012, .001, 1), B, "steel")
     em.lathe([(.034, 0), (.050, 0), (.056, .012), (.056, .04), (.046, .055), (.034, .055), (.034, 0)], (.30, 0, 1.95), "x", "soot", 26)
     for s in (-1, 1):
         redeye(em, T(-.02, s * .135, 2.135) @ R("y", 70), .020)

@@ -3,7 +3,7 @@ closing shutters, then burns it with an unbroken stutter of beams. 1.55 m tall."
 import math
 from kit import AX, R, T, box, cut, cyl, lathe, moved, prism, tube
 from family import guts, hoses, joint, lens, piston, super_surface, vent
-from war import armour, around, endcap, facet, fins, machine, redeye, same_leg, slab, walking_leg
+from war import armour, around, endcap, facet, fins, lid, machine, redeye, same_leg, slab, walking_leg
 from kit import MIRROR
 
 HULL = [(-.42, [(0, .98), (.09, .97), (.17, .91), (.16, .87), (.07, .79), (0, .78)]),
@@ -13,7 +13,7 @@ HULL = [(-.42, [(0, .98), (.09, .97), (.17, .91), (.16, .87), (.07, .79), (0, .7
 
 
 def build():
-    M = machine("Mech_Gazer", chips=.06, mud=.32)
+    M = machine("Mech_Gazer", mud=.32, glow=dict(scan="Metal046B", tile=.2, tint=(40, 22, 16), detail=.9, rough=.3, rvar=.5, bump=.0001, emit=(20, 4, 2)))
     M.legs = {}
     h = M.part("Hips", (0, 0, .85))
     facet(h, HULL)
@@ -40,6 +40,7 @@ def build():
     for s in (-1, 1):  # the fork
         hd.add(prism([(-.12, 1.15), (.10, 1.15), (.10, 1.28), (.07, 1.40), (-.03, 1.40), (-.10, 1.28)], .032, .007, 2), T(-.02, s * .385, 0), "armour")
         hd.add(box((.16, .26, .05), .008, 2), T(-.02, s * .265, 1.185), "frame")
+        lid(hd, T(-.03, s * .402, 1.225) @ AX["y" if s > 0 else "-y"], .11, .075, .007, "paint2", 2)
         joint(hd, (.0, s * .385, 1.33), .050, .075, bolts=7)
         hoses(hd, [(-.08, s * .20, 1.20), (-.20, s * .24, 1.22), (-.24, s * .20, 1.32), (-.20, s * .12, 1.36)], .011, 2, ribs=.012)
     # ---- the eye: a stepped drum, a lens as wide as a man's chest, eight shutters ----
@@ -56,9 +57,18 @@ def build():
             e.bolt(m @ T(.086, y, .349), .006, .005)
     e.add(lathe([(.278, .05), (.262, .075), (.262, .10), (.245, .105), (.240, .07), (.240, .05)], 56), C, "steel")
     e.add(lathe([(0, .120), (.06, .117), (.12, .106), (.18, .086), (.225, .062), (.238, .05), (0, .045)], 56), C, "glass")
-    e.add(lathe([(.080, .1185), (.092, .1165), (.092, .110), (.080, .110), (.080, .1185)], 48), C, "eye")
-    e.add(lathe([(.155, .1000), (.163, .0970), (.163, .090), (.155, .090), (.155, .1000)], 48), C, "eye")
-    e.add(lathe([(0, .128), (.028, .125), (.040, .118), (.040, .105), (0, .105)], 32), C, "eye")
+    # in the glass: an iris of lapped blades round a hot core, and a ring of short glowing marks between milled ribs
+    for k in range(12):
+        e.add(slab([(.050, -.012, .1235), (.050, .014, .1235), (.112, .040, .1125), (.118, -.010, .1115)], .003, .0008, 0, (0, 0, 1)), C @ R("z", 30 * k) @ R("x", 5), "gun")
+    e.add(lathe([(.046, .1215), (.050, .1265), (.056, .1255), (.056, .118), (.046, .118), (.046, .1215)], 40), C, "steel")
+    e.add(lathe([(0, .133), (.018, .131), (.034, .126), (.046, .119), (.046, .105), (0, .105)], 32), C, "glow")
+    for k in range(24):
+        m = C @ R("z", 15 * k)
+        e.add(box((.005, .026, .005), .001, 1), m @ T(.1585, 0, .0985) @ R("y", 20), "eye" if k % 6 else "steel")
+        e.add(box((.052, .004, .006), .001, 1), m @ R("z", 7.5) @ T(.158, 0, .0985) @ R("y", 20), "gun")
+    e.add(lathe([(.126, .1105), (.130, .1125), (.135, .1105), (.135, .102), (.126, .102), (.126, .1105)], 56), C, "steel")
+    e.add(lathe([(.184, .0905), (.188, .0915), (.194, .0880), (.194, .080), (.184, .080), (.184, .0905)], 56), C, "steel")
+    M.heat = [("glow", (.128, 0, 1.33), .050)]
     for k in range(16):  # small lenses round the rim
         m = C @ R("z", 22.5 * k + 11.25) @ T(.306, 0, .142)
         e.add(lathe([(0, .012), (.008, .010), (.014, .003), (.016, 0), (.020, 0), (.020, -.01), (0, -.01)], 14), m, "glass" if k % 4 else "eye")
@@ -71,6 +81,12 @@ def build():
         p.add(slab([(0, .100, .0), (0, -.100, .0), (.16, -.066, .070), (.36, -.006, .075), (.36, .006, .075), (.16, .066, .070)], .014, .004, 0, (-.4, 0, 1)), m, "armour")
         p.add(slab([(.02, .050, .012), (.02, -.050, .012), (.15, -.030, .070), (.15, .030, .070)], .022, .004, .12, (-.4, 0, 1)), m, "paint2" if k % 2 else "armour")
         p.add(prism([(.02, -.012), (.30, .052), (.30, .060), (.02, .010)], .012, .002, 1), m, "steel")
+        for s in (-1, 1):  # a rib along each edge, a slot and pins
+            p.add(slab([(.03, s * .088, .014), (.03, s * .074, .014), (.17, s * .046, .082), (.17, s * .058, .080)], .010, .002, 0, (-.4, 0, 1)), m, "armour")
+            p.bolt(m @ T(.012, s * .070, .022) @ R("y", -24), .0062, .005)
+            p.bolt(m @ T(.19, s * .032, .088) @ R("y", -8), .0045, .004)
+        p.add(box((.06, .010, .006), .001, 1), m @ T(.085, 0, .066) @ R("y", -24), "soot")
+        p.add(slab([(.20, -.022, .084), (.20, .022, .084), (.32, .006, .088), (.32, -.006, .088)], .007, .002, .05, (-.1, 0, 1)), m, "gun")
         p.add(cyl(.011, .20, .002, 12), m @ AX["y"], "steel")
     # sensors on top, and the drum's cooling loop
     e.add(box((.14, .16, .055), .010, 2), T(-.03, 0, 1.70), "frame")

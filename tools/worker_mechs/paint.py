@@ -1,7 +1,9 @@
 """Texture a machine: blender -b --factory-startup -P paint.py -- <module> <out dir> <texture dir> [size]
 
 Every surface is a photo scan (ambientCG, CC0) laid on by position from three sides, so no seams show, then worn by what the
-shape says: paint chips on real edges, dirt in real corners, dust on what faces up, mud low down. Writes the GLB and
+shape says: paint chips on real edges, dirt in real corners, dust on what faces up, mud low down. A machine with `layered` set
+is painted clean first (soft patches, a tone of its own for every piece, rubbed edges) and `wear` 0..1 lays chips, hits and dirt on
+top, only where something causes them; it has to look good at 0. Writes the GLB and
 T_<Name>_BaseColor / _Normal / _ORM / _Emissive, and a .blend that rig.py turns into the moving model. Grew out of tools/robots/paint.py.
 """
 import importlib
@@ -15,6 +17,10 @@ import bmesh
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy import ndimage as nd
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 import kit
 
 mod, OUT, TEX = sys.argv[sys.argv.index("--") + 1:][:3]
@@ -48,6 +54,36 @@ for n, p in M.parts.items():
     b.data.uv_layers.new(name="UVMap")
     b.pass_index = obs[n].pass_index
     uniq[n] = (b, keep)
+def shrink_buried(objects, reach):
+    """UV islands whose faces mostly look at something within `reach` metres are scaled down."""
+    dirs = np.random.default_rng(3).normal(size=(7, 3))
+    dirs /= np.linalg.norm(dirs, axis=1, keepdims=True)
+    P, F, at = [], [], 0
+    for o in objects:
+        co = np.empty(len(o.data.vertices) * 3, np.float32); o.data.vertices.foreach_get("co", co)
+        P.append(co.reshape(-1, 3)); F += [tuple(v + at for v in f.vertices) for f in o.data.polygons]; at += len(o.data.vertices)
+    tree = BVHTree.FromPolygons(np.concatenate(P).tolist(), F)
+    for o in objects:
+        me = o.data; nl = len(me.loops)
+        uv = np.empty(nl * 2, np.float32); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
+        lv_ = np.empty(nl, int); me.loops.foreach_get("vertex_index", lv_)
+        _, key = np.unique(np.c_[lv_, np.round(uv * 1e6).astype(np.int64)], axis=0, return_inverse=True); key = key.ravel()
+        st = np.empty(len(me.polygons), int); to = st.copy(); me.polygons.foreach_get("loop_start", st); me.polygons.foreach_get("loop_total", to)
+        n = key.max() + 1
+        _, lab = connected_components(coo_matrix((np.ones(nl), (key, key[np.repeat(st, to)])), (n, n)), False)
+        isle = lab[key]
+        c = np.empty(len(me.polygons) * 3, np.float32); me.polygons.foreach_get("center", c); c = c.reshape(-1, 3)
+        nn = np.empty(len(me.polygons) * 3, np.float32); me.polygons.foreach_get("normal", nn); nn = nn.reshape(-1, 3)
+        ar = np.empty(len(me.polygons), np.float32); me.polygons.foreach_get("area", ar)
+        shut = np.zeros(len(me.polygons), np.float32)
+        for i in range(len(shut)):
+            v = Vector(nn[i]); q = Vector(c[i]) + v * 0.0004
+            shut[i] = sum(tree.ray_cast(q, (v * 1.05 + Vector(d)).normalized(), reach)[0] is not None for d in dirs) / len(dirs)
+        fi = isle[st]; m = lab.max() + 1
+        hid = np.bincount(fi, ar * (shut > 0.8), m) / np.maximum(np.bincount(fi, ar, m), 1e-12) > 0.85
+        mid = np.stack([np.bincount(isle, uv[:, k], m) / np.maximum(np.bincount(isle, minlength=m), 1) for k in (0, 1)], 1)
+        k = np.where(hid, 0.33, 1.0)[isle][:, None]
+        me.uv_layers[0].data.foreach_set("uv", (mid[isle] + (uv - mid[isle]) * k).astype(np.float32).ravel())
 def select(os_):
     for o in bpy.context.selected_objects: o.select_set(False)
     for o in os_: o.select_set(True)
@@ -59,7 +95,12 @@ bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
 bpy.ops.uv.select_all(action="SELECT")
 bpy.ops.uv.average_islands_scale()
-bpy.ops.uv.pack_islands(rotate=True, rotate_method="AXIS_ALIGNED", scale=True, margin_method="FRACTION", margin=1.6 / N * 2, shape_method="AABB")
+if getattr(M, "layered", False):  # what lies buried or face to face with a neighbour gets a third of the pixels: the rest is for what one sees
+    bpy.ops.object.mode_set(mode="OBJECT")
+    shrink_buried(B, 0.022)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.uv.select_all(action="SELECT")
+bpy.ops.uv.pack_islands(rotate=True, rotate_method="AXIS_ALIGNED", scale=True, margin_method="FRACTION", margin=(1.0 if getattr(M, "layered", False) else 3.2) / N, shape_method="CONVEX" if getattr(M, "layered", False) else "AABB")
 bpy.ops.object.mode_set(mode="OBJECT")
 say("unwrapped")
 def loops(me):
@@ -111,6 +152,13 @@ select(B)
 bpy.ops.object.join()
 B = [bpy.context.view_layer.objects.active]
 B[0].data.update()
+# and a number of its own for every loose piece, so that no two neighbours get quite the same coat
+_v = np.empty(len(B[0].data.loops), int); B[0].data.loops.foreach_get("vertex_index", _v)
+_s, _t = loops(B[0].data)
+_n = len(B[0].data.vertices)
+_, _lab = connected_components(coo_matrix((np.ones(len(_v)), (_v, _v[np.repeat(_s, _t)])), (_n, _n)), False)
+at = B[0].data.attributes.new("piece", "FLOAT", "FACE")
+at.data.foreach_set("value", np.random.default_rng(5).random(_lab.max() + 1)[_lab[_v[_s]]].astype(np.float32))
 
 # ---- bake position, normal, surface, and the corner and edge masks ----
 sc.render.engine = "CYCLES"
@@ -136,7 +184,8 @@ def bake(kind, size, samples):
             c = nt.nodes.new("ShaderNodeCombineColor"); o = nt.nodes.new("ShaderNodeAttribute"); o.attribute_name = "part"
             c.inputs[0].default_value = i / 64
             ln(o.outputs["Fac"], c.inputs[1])
-            c.inputs[2].default_value = 1
+            q = nt.nodes.new("ShaderNodeAttribute"); q.attribute_name = "piece"
+            ln(q.outputs["Fac"], c.inputs[2])
             ln(c.outputs[0], em.inputs[0])
         else:
             c = nt.nodes.new("ShaderNodeCombineColor")
@@ -156,7 +205,7 @@ def bake(kind, size, samples):
 ids = bake("ids", N, 1)
 have = ids[..., 3] > 0.5
 mat = np.where(have, np.rint(ids[..., 0] * 64), 255).astype(np.uint8)
-prt = np.rint(ids[..., 1] * 256).astype(np.uint8); del ids
+prt = np.rint(ids[..., 1] * 256).astype(np.uint8); own = ids[..., 2].ravel()[np.flatnonzero(have)].copy(); del ids
 P = bake("pos", N, 1)[..., :3].copy()
 NR = bake("nrm", N, 1)[..., :3].copy()
 # plates that tear off step aside while the corners are found, or what is under them would be painted as one dark corner
@@ -256,6 +305,11 @@ for a, b, amount in getattr(M, "soft", []):
 say("surfaces laid")
 # colour drifts: sun-faded tops, darker patches
 up = np.clip(NR[:, 2], 0, 1)
+layered = getattr(M, "layered", False)
+if layered:  # each piece a little lighter or darker, warmer or colder, duller or glossier than the next
+    k = (own - 0.5) * 2; k2 = (own * 7.13 % 1 - 0.5) * 2; k3 = (own * 3.71 % 1 - 0.5) * 2
+    C *= (1 + 0.10 * k)[:, None] * (1 + 0.022 * k2[:, None] * np.array((1, 0.1, -1.2), np.float32))
+    Ro = np.clip(Ro + 0.055 * k3 + 0.10 * (low - 0.5) + 0.06 * (midn - 0.5), 0.05, 1)
 C *= (1 + 0.16 * (low - 0.5) + 0.10 * (midn - 0.5))[:, None]
 C = mix(C, C * 1.22 + 0.012, up * paint * 0.6)
 # the machine's own frame (x forward, y left) from Blender's (nose to -Y)
@@ -298,7 +352,63 @@ if hot:
     for a0, a1, tint, k in ((0.10, 0.35, (1.10, 0.86, 0.58), 0.8), (0.40, 0.62, (0.66, 0.52, 0.50), 0.8), (0.62, 0.80, (0.62, 0.74, 0.96), 0.7)):
         C = mix(C, C * np.array(tint, np.float32), step(t, a0, a1) * k * m1)
     k = step(t, 0.72, 1.0) * 0.8 * (0.6 + 0.8 * midn).clip(0, 1); C = mix(C, np.full_like(C, 0.012), k); Ro = mix(Ro, np.full_like(Ro, 0.9), k)
+# heat inside something: (surface, middle, reach). White in the middle, orange, then a dull red under a dark crust that breaks up.
+for mn, q, reach in getattr(M, "heat", []):
+    s = np.flatnonzero(mt == kit.MI[mn])
+    d = np.linalg.norm(mp[s] - np.array(q, np.float32), axis=1) / reach
+    s, d = s[d < 1.4], d[d < 1.4]
+    cell = 0.55 * noise(reach * 0.16, s, 21) + 0.30 * noise(reach * 0.07, s, 22) + 0.15 * noise(reach * 0.03, s, 23)
+    crack = 1 - np.abs(2 * noise(reach * 0.22, s, 24) - 1)
+    t = np.clip(0.98 - d + 1.1 * (cell - 0.5) + 0.25 * (crack - 0.6), 0, 1)
+    ramp = lin(np.array([(10, 2, 1), (52, 6, 2), (112, 16, 4), (168, 44, 10), (208, 96, 34), (236, 168, 100)], np.float32) / 255)
+    x = t * 5; i = np.minimum(x.astype(int), 4)
+    E[s] = mix(ramp[i], ramp[i + 1], x - i) * (0.55 + 0.45 * step(cell, 0.35, 0.6))[:, None]
+    C[s] = mix(np.full((len(s), 3), 0.03, np.float32), E[s] * 0.5, t); Ro[s] = 0.75 - 0.3 * t; H[s] += 0.004 * reach * cell
 base = [C.copy(), Ro.copy(), Me.copy(), H.copy()]
+def wear_layer(a):
+    """The clean coat, then `a` (0 to 1) of wear: chips at edges, more of them at the feet and round vents and muzzles, a few hits,
+    grease in corners, mud on the feet. Never across the middle of a plate without a hit."""
+    C, Ro, Me, H = [x.copy() for x in base]
+    grit = tri(scan("Rust004", "Color", True), 0.45); grit = (grit - grit.mean()) / (grit.std() + 1e-6)
+    im13 = tri(scan("SurfaceImperfections013", "Opacity", True), 0.8); im7 = tri(scan("SurfaceImperfections007", "Opacity", True), 0.6)
+    e = step(edge, 0.10, 0.55); bare = (Me > 0.5) & (paint < 0.5)
+    # clean: the coat is thin and rubbed on edges, joints are a shade darker, handled metal shines on its corners
+    C = mix(C, C * 1.10 + 0.02, e * paint * 0.7); Ro = np.clip(Ro - 0.07 * e + 0.10 * (im7 - im7.mean()) + 0.06 * (im13 - im13.mean()), 0.05, 1)
+    C *= (1 - 0.30 * step(crev, 0.30, 0.95))[:, None]
+    C = np.where(bare[:, None], C * (1 + 0.55 * e)[:, None], C)
+    for n in getattr(M, "under", []):
+        k = (pt == list(M.parts).index(n) + 1) * np.isin(mt, [kit.MI[q] for q in ("frame", "gun", "castiron")])
+        C = mix(C, C * 0.6, k * 0.6)
+    if a <= 0:
+        return C, Ro, Me, H
+    z = P[:, 2]; mud = M.info_mud
+    cause = 0.8 * step(z, mud * 1.6, mud * 0.2)
+    for q, reach in [(q, 0.35) for _, q in M.muzzles] + [(q, 0.6) for q in M.fx.get("exhaust", [])]:
+        cause = np.maximum(cause, 1 - np.linalg.norm(mp - np.array(q, np.float32), axis=1) / reach)
+    steel = lin(tri(scan("Metal032", "Color"), 0.5)); steel = np.repeat(steel.mean(1, keepdims=True), 3, 1) * 0.62
+    primer = np.broadcast_to(lin(np.array((74, 66, 58), np.float32) / 255), C.shape)
+    # hits: a few places on the outer plates where something struck
+    g = np.random.default_rng(11); pool = np.flatnonzero((mt == kit.MI["armour"]) & (ao > 0.7) & (edge < 0.2))
+    hit = np.zeros(len(vi), np.float32); size = getattr(M, "hit_size", 0.035)
+    for i in g.choice(pool, int(round(getattr(M, "hits", 14) * a * 2)), replace=False):
+        r = size * g.uniform(0.5, 1.3); way = g.normal(size=3); way /= np.linalg.norm(way)
+        d = P - P[i]; along_ = d @ way.astype(np.float32); d = np.sqrt(np.maximum((d * d).sum(1) - 0.75 * along_ * along_, 0)) / r
+        hit = np.maximum(hit, (1.25 - d + 0.18 * grit).clip(0, 1) * (np.abs(NR @ NR[i]) > 0.7))
+    k = e * 0.66 + 0.15 * grit + 0.30 * cause * (0.35 + 0.65 * e) + 0.34 * (low - 0.5) + 0.40 * (a - 0.35)
+    ch = np.maximum(step(k, 0.58, 0.63), step(hit, 0.42, 0.52)) * paint
+    ring = np.maximum(step(k, 0.50, 0.58), step(hit, 0.12, 0.30)) * paint
+    C = mix(C, primer, ring * 0.8); Ro = mix(Ro, np.full_like(Ro, 0.62), ring)
+    C = mix(C, steel, ch); Me = mix(Me, np.ones_like(Me), ch); Ro = mix(Ro, 0.36 + 0.10 * grit.clip(-1, 2), ch); H -= ch * 0.00009 + hit * 0.0006 * paint
+    sc1 = step(tri(scan("Scratches004", "Opacity", True), 0.55), 0.5, 0.9) * step(low, 0.55, 0.75) * a
+    C = mix(C, C * 0.72 + 0.03, sc1 * paint); Ro = np.clip(Ro - 0.08 * sc1, 0.05, 1)
+    soil = lin(tri(scan("Ground054", "Color"), 0.6)); soil = soil / soil.mean() * lin(np.array(pal["soil"], np.float32) / 255)
+    leak = tri(scan("Leaking005", "Opacity", True), 0.55)
+    d = 0.55 * step(1 - ao, 0.55, 1.0) + 0.75 * step(crev, 0.45, 0.95) * (0.4 + 0.6 * midn)
+    d += 0.42 * step(leak, 0.35, 0.95) * (1 - up) * step(low, 0.5, 0.75) + 0.16 * up * im13
+    d = d * a * 1.5 + step(z, mud, 0.0) * (0.15 + 0.75 * step(low * 0.45 + midn * 0.55, 0.42, 0.62)) * min(1, a * 2)
+    d = np.clip(d, 0, 0.9) * np.where(np.isin(mt, [kit.MI[m] for m in ("glass", "glow", "lamp", "eye")]), 0.1, 1)
+    C = mix(C, soil, d); Ro = mix(Ro, np.full_like(Ro, 0.86), d); Me = mix(Me, np.zeros_like(Me), d); H += d * 0.00012 * (0.5 + fine)
+    return C, Ro, Me, H
 def wear(chips, dirt, seed=0):
     C, Ro, Me, H = [x.copy() for x in base]
     sc1 = tri(scan("Scratches004", "Opacity", True), 0.55, turn=seed * .31); im7 = tri(scan("SurfaceImperfections007", "Opacity", True), 0.6); im13 = tri(scan("SurfaceImperfections013", "Opacity", True), 0.8)
@@ -346,7 +456,7 @@ def save(a, tag, size=N):
     if size != N: im = im.resize((size, size), Image.LANCZOS)
     im.save(f"{OUT}/T_{name}_{tag}.png", compress_level=3)
 def fill(a): return a[near[0], near[1]]
-C1, R1, M1, H1 = wear(getattr(M, "chips", 0.0), getattr(M, "dirt", 1.0))
+C1, R1, M1, H1 = wear_layer(float(os.environ.get("WEAR", M.wear))) if layered else wear(getattr(M, "chips", 0.0), getattr(M, "dirt", 1.0))
 aoo = np.clip(0.25 + 0.75 * ao ** 1.2, 0, 1) * (1 - 0.35 * step(crev, 0.4, 0.95))
 def normals(H):
     h = fill(sheet(H)); gy, gx = np.gradient(h / TEXEL)

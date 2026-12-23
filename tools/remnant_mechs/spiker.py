@@ -13,7 +13,7 @@ HULL = [(-.21, [(0, .42), (.05, .415), (.10, .37), (.09, .30), (.04, .26), (0, .
 
 
 def build():
-    M = machine("Mech_Spiker", chips=.05, mud=.22)
+    M = machine("Mech_Spiker", mud=.22)
     M.legs = {}
     h = M.part("Hips", (0, 0, .35))
     facet(h, HULL)

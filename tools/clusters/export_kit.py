@@ -32,7 +32,7 @@ def textures(tex, out):
         if f.startswith("T_RC_") and f.endswith(".png"):
             shutil.copyfile(os.path.join(tex, f), os.path.join(d, f))
     for name, (c, _) in rflib.GLOW.items():
-        if name.startswith("RC_"):
+        if name.startswith("RC_") and not os.path.exists(f"{d}/T_{name}_Emissive.png"):   # an even light; the hot ones have pictures
             for kind in ("BaseColor", "Emissive"):
                 RF.png(f"{d}/T_{name}_{kind}.png", [RF.srgb(v) for v in c])
             RF.png(f"{d}/T_{name}_ORM.png", (255, 128, 0))

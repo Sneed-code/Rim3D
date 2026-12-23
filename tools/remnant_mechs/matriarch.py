@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 from kit import AX, MIRROR, R, T, box, cut, cyl, lathe, loft, moved, prism, tube
 from family import guts, hoses, joint, on_shell, piston, shell_bolts, shell_plate, super_surface, vent
-from war import armour, around, barrel, endcap, facet, fins, machine, redeye, same_leg, slab, walking_leg
+from war import armour, around, barrel, endcap, facet, fin, lid, machine, redeye, same_leg, slab, walking_leg
 
 BELLY = [(-3.25, .10, 1.62, 1.84), (-3.05, .42, 1.30, 2.12), (-2.60, .78, 1.02, 2.50), (-2.00, .98, .84, 2.74), (-1.40, .96, .82, 2.70), (-.90, .70, 1.00, 2.42), (-.60, .42, 1.22, 2.10)]
 THORAX = [(-.62, [(0, 2.16), (.22, 2.14), (.44, 1.96), (.42, 1.62), (.22, 1.34), (0, 1.32)]),
@@ -14,7 +14,7 @@ THORAX = [(-.62, [(0, 2.16), (.22, 2.14), (.44, 1.96), (.42, 1.62), (.22, 1.34),
 
 
 def build():
-    M = machine("Mech_Matriarch", chips=.05, mud=.7, dirt=.95,
+    M = machine("Mech_Matriarch", mud=.7,
                 glow=dict(scan="Leaking005", tile=.6, tint=(120, 52, 16), detail=.9, rough=.22, rvar=.4, bump=.0003, emit=(120, 40, 8), veins=.09))
     M.legs = {}
     h = M.part("Hips", (0, 0, 1.75))
@@ -47,12 +47,33 @@ def build():
         p.add(shell_plate(g, x0, x1, 40, 140, 0, .040, .010, 8, 26, .05), None, "armour")
         shell_bolts(p, g, [(x1 - .07, a) for a in (50, 70, 90, 110, 130)], .0, .015, .012)
         p.add(shell_plate(g, x0 + .10, x1 - .16, 82, 98, .022, .03, .006, 5, 4, .12), None, "paint2")
+        p.add(shell_plate(g, x0 + .15, x1 - .21, 86, 94, .034, .03, .005, 4, 3, .16), None, "gun")
+        for a in (56, 72, 108, 124):  # pressed ribs that run down the back, and a lid that sits elsewhere on every plate
+            p.add(shell_plate(g, x0 + .08, x1 - .12, a - .9, a + .9, .012, .02, .004, 6, 1), None, "armour")
+        a = (60, 112, 58, 116, 62)[i]
+        p.add(shell_plate(g, x0 + .16, x0 + .36, a, a + 8, .016, .03, .005, 3, 4, .16), None, "paint2" if i % 2 else "armour")
+        for a in (48, 132):  # screws along the seam to the next plate
+            shell_bolts(p, g, [(x0 + (x1 - x0) * (k + .5) / 7, a) for k in range(7)], .0, .008, .007)
         for s in (0, 1):
             n = M.part(f"Shed_Rib{i + 1}{'LR'[s]}", tuple(f((x0 + x1) / 2, 10 if not s else 170)[0]), "Belly", shed=(.25, .65, .45, .8, .55)[i] - .05 * s)
             a0, a1 = (6, 36) if not s else (144, 174)
             n.add(shell_plate(g, x0 + .03, x1 - .03, a0, a1, 0, .034, .009, 8, 10, .10), None, "armour")
             a0, a1 = (-28, 1) if not s else (179, 208)
             n.add(shell_plate(g, x0 + .10, x1 - .06, a0, a1, -.012, .028, .008, 8, 8, .14), None, "paint2")
+            # the dark plate: a raised lid with a louvre and a row of screws; the white one: a rib and a small lid
+            d = 1 if not s else -1
+            c = (lambda a: a if not s else 180 - a)
+            q = sorted((c(-23), c(-6)))
+            n.add(shell_plate(g, x0 + .17, x1 - .13, q[0], q[1], .004, .03, .006, 4, 5, .16), None, "gun")
+            for k in range(4):
+                u = sorted((c(-20 + 3.4 * k), c(-18.6 + 3.4 * k)))
+                n.add(shell_plate(g, x0 + .20, x1 - .16, u[0], u[1], .013, .02, .002, 2, 1), None, "paint2")
+            q = sorted((c(13), c(20)))
+            n.add(shell_plate(g, x0 + .12, x0 + .30, q[0], q[1], .012, .03, .005, 3, 4, .16), None, "armour" if i % 2 else "paint2")
+            for a in (26, 31):
+                q = sorted((c(a - 1), c(a + 1)))
+                n.add(shell_plate(g, x0 + .10, x1 - .14, q[0], q[1], .010, .02, .004, 4, 1), None, "armour")
+            shell_bolts(n, g, [(x, c(a)) for x in (x0 + .13, x1 - .09) for a in (-25, -3)], -.008, .010, .008)
             shell_bolts(n, g, [(x, a) for x in (x0 + .12, x1 - .10) for a in ((11, 31) if not s else (149, 169))], 0, .013, .010)
     # the hatch: four petals round a dark throat at the very end
     P = T(-3.16, 0, 1.72) @ AX["-x"]
@@ -66,6 +87,9 @@ def build():
         m = T(-3.24, 0, 1.72) @ R("x", -a)
         p.add(slab([(0, .24, .28), (0, -.24, .28), (-.16, -.13, .10), (-.23, 0, .015), (-.16, .13, .10)], .034, .008, .06, (-1, 0, .7)), m, "armour")
         p.add(slab([(-.03, .11, .27), (-.03, -.11, .27), (-.15, -.05, .12), (-.15, .05, .12)], .055, .008, .12, (-1, 0, .7)), m, "paint2")
+        p.add(prism([(0, .24), (0, .20), (-.20, .035), (-.225, .05)], .030, .004, 1), m @ T(-.045, 0, .01), "steel")
+        for y, z in ((.17, .245), (-.17, .245), (.07, .10), (-.07, .10)):
+            p.bolt(m @ T(-.045 - (.28 - z) * .62, y, z) @ R("y", -55), .011, .009)
         p.add(cyl(.026, .40, .004, 14), m @ T(0, 0, .30) @ AX["y"], "steel")
         M.spins[f"Petal{k + 1}"] = (0, ca, -sa)
     M.part("Fx_Birth", (-3.6, 0, 1.4), "Belly")
@@ -84,11 +108,18 @@ def build():
         for k, (x, z, r) in enumerate(((1.80, 1.655, .042), (1.68, 1.70, .034), (1.70, 1.60, .026), (1.57, 1.68, .024))):
             y = .205 if x > 1.75 else .245 if x > 1.6 else .285
             redeye(hd, T(x, s * y, z) @ R("z", s * 62) @ R("y", 90), r)
-        hd.add(prism([(-.10, 0), (.10, 0), (-.05, .10), (-.42, .34), (-.46, .34), (-.20, .10)], .05, .010, 2), T(1.44, s * .17, 1.96) @ R("x", -s * 22), "armour")
+        fin(hd, T(1.46, s * .16, 1.985) @ R("x", -s * 22) @ R("y", -38), .20, .42, .050, .34)
     for n, s in (("JawL", 1), ("JawR", -1)):
         p = M.part(n, (1.78, s * .13, 1.53), "Head")
         joint(p, (1.78, s * .13, 1.53), .060, .10, ax="z", bolts=5)
-        p.add(prism([(0, -.05), (.18, -.10), (.42, -.06), (.60, .10), (.62, .14), (.40, .035), (.18, .02), (0, .05)], .075, .010, 2), T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90), "armour")
+        p.add(prism([(0, -.05), (.18, -.10), (.42, -.06), (.60, .10), (.62, .14), (.40, .035), (.18, .02), (0, .05)], .066, .010, 2), T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90), "gun")
+        for f in (-1, 1):  # two lapped plates over each cheek of the jaw, a rib and pins
+            q = T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90) @ T(0, f * .033, 0)
+            p.add(slab([(.03, 0, -.045), (.18, 0, -.088), (.27, 0, -.075), (.27, 0, .010), (.17, 0, .008), (.03, 0, .036)], .012, .003, .06, (0, f, 0)), q, "armour")
+            p.add(slab([(.285, 0, -.070), (.42, 0, -.046), (.54, 0, .052), (.50, 0, .072), (.40, 0, .020), (.285, 0, .012)], .010, .003, .06, (0, f, 0)), q, "armour")
+            p.add(slab([(.08, 0, -.045), (.19, 0, -.066), (.24, 0, -.055), (.22, 0, -.020), (.09, 0, -.010)], .020, .003, .10, (0, f, 0)), q, "paint2")
+            for x, z in ((.06, .008), (.25, -.045), (.32, -.028), (.46, .022)):
+                p.bolt(q @ T(x, f * .013, z) @ AX["y" if f > 0 else "-y"], .008, .007)
         p.add(prism([(.30, .015), (.42, .055), (.62, .145), (.56, .09), (.42, .03)], .030, .003, 1), T(1.78, s * .13, 1.53) @ R("x", 90 if s < 0 else -90), "steel")
         for k in range(3):
             p.add(lathe([(.020, 0), (.012, .04), (0, .07)], 8), T(1.78 + .16 + .10 * k, s * (.13 - .02 + .015 * k), 1.53) @ AX["-y" if s > 0 else "y"], "steel")
@@ -100,6 +131,7 @@ def build():
     t.lathe([(0, 0), (.20, 0), (.215, .018), (.215, .06), (.17, .08), (0, .08)], (.28, 0, 2.51), "z", "steel", 36)
     for s in (-1, 1):
         t.add(prism([(-.20, 2.56), (.20, 2.56), (.15, 2.74), (.06, 2.85), (-.06, 2.85), (-.16, 2.76)], .046, .010, 2), T(.28, s * .18, 0), "armour")
+        lid(t, T(.28, s * .204, 2.615) @ AX["y" if s > 0 else "-y"], .17, .075, .009, "paint2")
         joint(t, (.29, s * .18, 2.75), .062, .08, bolts=6)
     t.add(box((.28, .34, .07), .012, 2), T(.27, 0, 2.60), "frame")
     g = M.part("Gun", (.29, 0, 2.75), "TurretYaw")

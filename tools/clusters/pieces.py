@@ -2,7 +2,8 @@
 
 One family: a burnt heat-shield foot on splayed legs, a faceted body of dark plates bolted over a black frame, hoses, cooling
 gills, and a small red light where it watches. Whitish worn armour like the machines that come with them, and every large plate gets
-its fittings by one rule (`dress`). Only the outline changes with the job. Front towards -Y, metres.
+its fittings by one rule (`dress`). No bare simple shapes: a standing blade is a `fin`, a rib is `lapped`, a turned body carries
+`strakes` or plates, a glowing mouth has a `hearth` in it. Only the outline changes with the job. Front towards -Y, metres.
 """
 import math
 import os
@@ -15,12 +16,12 @@ import rflib  # noqa: E402
 from rflib import Piece, R, T  # noqa: E402
 
 SHELL, IRON, STEEL, HOSE, BRONZE, CHAR = "RC_Shell", "RC_Iron", "RC_Steel", "RC_Hose", "RC_Bronze", "RC_Char"
-COLD, PALE, EMBER, LENS = "RC_Cold", "RC_Pale", "RC_Ember", "RC_Lens"
+COLD, PALE, EMBER, LENS, CINDER = "RC_Cold", "RC_Pale", "RC_Ember", "RC_Lens", "RC_Cinder"
 rflib.MATS.update({SHELL: (3, 5, "stand"), SHELL + "Edge": (3, 5, "stand"), IRON: (1.5, 1.5, "box"), STEEL: (1, 1, "grain"), HOSE: (.5, .5, "box"),
-                   BRONZE: (1, 1, "grain"), CHAR: (1, 1, "box"), COLD: (1, 1, "box"), PALE: (1, 1, "box"), EMBER: (1, 1, "box"), LENS: (1, 1, "box")})
+                   BRONZE: (1, 1, "grain"), CHAR: (1, 1, "box"), COLD: (1, 1, "box"), PALE: (1, 1, "box"), EMBER: (1, 1, "box"), CINDER: (1, 1, "box"), LENS: (1, 1, "box")})
 rflib.EDGE[SHELL] = SHELL + "Edge"
 rflib.EDGE[IRON] = STEEL
-rflib.GLOW.update({COLD: ((.95, .07, .03), 2.6), PALE: ((.62, .78, .95), 2.5), EMBER: ((1.0, .30, .07), 3.0)})
+rflib.GLOW.update({COLD: ((.95, .07, .03), 2.6), PALE: ((.62, .78, .95), 2.5), EMBER: ((1.0, .30, .07), 3.0), CINDER: ((.42, .035, .008), 1.0)})
 rflib.FLAT.update({LENS: ((.006, .008, .012), .04)})
 SPIN = {}  # piece -> {part: axis}
 cos, sin, pi = math.cos, math.sin, math.pi
@@ -149,6 +150,135 @@ def dress(p, q, n, thick):
             p.box((0, 0, .002), (.07, .035, .006), BRONZE, .002)
 
 
+def inset(prof, d):
+    """A closed outline moved in by d all round."""
+    P = [Vector((x, z)) for x, z in prof]
+    n = len(P)
+    if sum(P[i].x * P[(i + 1) % n].y - P[(i + 1) % n].x * P[i].y for i in range(n)) < 0:
+        P = P[::-1]
+    out = []
+    for i in range(n):
+        e1, e2 = (P[i] - P[i - 1]).normalized(), (P[(i + 1) % n] - P[i]).normalized()
+        h = Vector((-e1.y, e1.x)) + Vector((-e2.y, e2.x))
+        out.append(P[i] + h / max(.5, h.length_squared / 2) * d)
+    return [(q.x, q.y) for q in out]
+
+
+def lapped(p, prof, depth, m=None, d=.02, mat=SHELL, bolts=()):
+    """A flat part made in layers: a plate, a black web let into each side of it, a steel strip in that, and pins right through."""
+    with p.at(m or Matrix.Identity(4)):
+        p.prism(prof, depth * .74, mat, None, min(.012, depth * .14))
+        p.prism(inset(prof, d), depth * .90, IRON, None, min(.006, depth * .1))
+        p.prism(inset(prof, d * 1.75), depth * 1.06, mat, None, min(.006, depth * .1))
+        for x, z in bolts:
+            for e in (-1, 1):
+                p.cyl((x, e * depth * .40, z), (x, e * depth * .60, z), depth * .15 + .004, STEEL, 10)
+                p.bolt((x, e * depth * .60, z), (0, e, 0), depth * .08 + .003, IRON)
+
+
+def fin(p, w, h, t=None):
+    """A blade of armour standing up z and facing x, `w` across y: a bolted shoe with two cheeks, a curved tapering blade with a
+    steel cutting edge down each side, a shorter plate lapped on its face, a stiffened back and a slot."""
+    t = t or max(.012, w * .13)
+    k = t / .034
+    half = lambda u: w / 2 * (1.0 + .16 * sin(pi * min(1, u * 1.6)) - .90 * u ** 1.9)
+    bend = lambda u: -h * .20 * u * u                       # the tip curls inward
+    n = 8
+    sec = lambda u, a, b, f: [(bend(u) + t * f * x * (1 - .55 * u), y * half(u), h * u) for x, y in ((.5, -a), (.5, a), (0, b), (-.5, a), (-.5, -a), (0, -b))]
+    us = [i / n * .985 for i in range(n + 1)]
+    p.rings([sec(u, .72, .97, 1.0) for u in us], SHELL)
+    for e in (-1, 1):                                       # the cutting edges, in three lengths
+        for u0, u1 in ((.10, .40), (.43, .70), (.73, .97)):
+            rs = []
+            for i in range(4):
+                u = u0 + (u1 - u0) * i / 3
+                c = [(bend(u) + t * x * (1 - .55 * u), e * half(u) * y, h * u) for x, y in ((.20, .86), (0, 1.05), (-.20, .86))]
+                rs.append(c if e > 0 else c[::-1])
+            p.rings(rs, STEEL)
+    q = lambda u, y, x: Vector((bend(u) + t * x * (1 - .55 * u), half(u) * y, h * u))
+    plate(p, [q(.05, -.56, .5), q(.05, .56, .5), q(.46, .50, .5), q(.46, -.50, .5)], t * .42, SHELL + "Edge", t * .12, False, t * .1)
+    plate(p, [q(.50, -.44, .5), q(.50, .44, .5), q(.74, .30, .5), q(.74, -.30, .5)], t * .30, IRON, t * .1, False, t * .1)
+    for i in range(3):                                      # slots through the lapped plate
+        a, b = q(.16 + .08 * i, -.26, .95), q(.16 + .08 * i, .26, .95)
+        p.cyl(a, b, t * .13, HOSE, 6, ch=0)
+    for y in (-.42, .42):
+        for u in (.10, .40):
+            p.bolt(q(u, y, .92), (1, 0, .1), .0075 * k + .002, STEEL)
+    for y in (-.34, 0, .34):                                # ribs down the back
+        p.tube([q(u, y * (1 - .25 * u), -.52) for u in (.04, .3, .55, .8)], t * .16, IRON, 6)
+    p.box((0, 0, -h * .02), (t * 3.4, w * 1.12, h * .09), IRON, t * .2)
+    for e in (-1, 1):
+        p.prism([(-t * 1.5, 0), (t * 1.5, 0), (t * .9, h * .13), (-t * .2, h * .20), (-t * 1.2, h * .12)], w * .07, IRON, T(0, e * w * .50, 0), t * .1)
+        p.bolt((t * 1.2, e * w * .34, h * .03), (0, 0, 1), .009 * k + .002, STEEL)
+        p.cyl((0, e * w * .50, h * .07), (0, e * w * .57, h * .07), t * .30, STEEL, 10)
+
+
+def strakes(p, prof, n, w, t, mat=IRON, turn=0.0, m=None, bolts=True):
+    """n ribs lying along a turned body's profile [(r, z)...], `w` wide and `t` proud, a bolt at each end."""
+    with p.at(m or Matrix.Identity(4)):
+        for i in range(n):
+            with p.at(R(0, 0, 360 * i / n + turn)):
+                rs = []
+                for j, (r_, z) in enumerate(prof):
+                    a, b = prof[max(0, j - 1)], prof[min(len(prof) - 1, j + 1)]
+                    d = Vector((b[0] - a[0], b[1] - a[1])).normalized()
+                    o = Vector((d.y, -d.x))                 # out from the surface
+                    k = .55 if j in (0, len(prof) - 1) else 1.0
+                    lo, hi = Vector((r_, z)) - o * t * .4, Vector((r_, z)) + o * t * k
+                    rs.append([(lo.x, -w / 2, lo.y), (hi.x, -w * .36, hi.y), (hi.x, w * .36, hi.y), (lo.x, w / 2, lo.y)])
+                p.rings(rs, mat)
+                if bolts:
+                    for j in (0, -1):
+                        a, b = prof[j], prof[1 if j == 0 else -2]
+                        c = Vector(a).lerp(Vector(b), .22)
+                        d = (Vector(prof[-1]) - Vector(prof[0])).normalized()
+                        o = Vector((d.y, -d.x))
+                        c = c + o * t * .9
+                        p.bolt((c.x, 0, c.y), (o.x, 0, o.y), min(w * .30, .014), STEEL)
+
+
+def collar(p, r, z, w, t, m=None, n=3, mat=STEEL):
+    """A clamp band round a turned body: a stepped ring in n lengths, with an ear, a bolt and a nut at every joint."""
+    with p.at(m or Matrix.Identity(4)):
+        p.lathe([(r - t * .3, z - w / 2), (r + t * .7, z - w / 2), (r + t, z - w * .30), (r + t, z + w * .30), (r + t * .7, z + w / 2), (r - t * .3, z + w / 2)], mat, 28, cap=(False, False))
+        p.lathe([(r + t, z - w * .12), (r + t * 1.35, z - w * .08), (r + t * 1.35, z + w * .08), (r + t, z + w * .12)], IRON, 28, cap=(False, False))
+        for i in range(n):
+            with p.at(R(0, 0, 360 * i / n + 20)):
+                for e in (-1, 1):
+                    p.box((r + t * 1.7, e * t * 1.1, z), (t * 2.6, t * .9, w * .86), IRON, t * .15)
+                p.cyl((r + t * 2.1, -t * 2.6, z), (r + t * 2.1, t * 2.6, z), t * .42, STEEL, 8)
+                p.cyl((r + t * 2.1, t * 1.6, z), (r + t * 2.1, t * 2.3, z), t * .85, STEEL, 6)
+
+
+def hearth(p, r, back, m=None, bars=6):
+    """What burns in a mouth of radius r, z of m looking out, the mouth's lip at z 0: rows of scorched tiles, a ring of raked vanes, a
+    crust of clinker over a dull red bed that is only hot in the middle, and a cast grating in front of it."""
+    with p.at(m or Matrix.Identity(4)):
+        n = 14
+        for row, (z, k) in enumerate(((-.24, .97), (-.50, .90), (-.74, .82))):
+            for i in range(n):
+                with p.at(R(0, 0, 360 / n * (i + .5 * (row % 2))) @ T(r * k, 0, z * back)):
+                    p.box((0, 0, 0), (r * .07, r * k * 5.2 / n, back * .20), CHAR if (i + row) % 5 else IRON, r * .014, rot=(0, -12, 0))
+        for i in range(12):
+            with p.at(R(0, 0, 30 * i) @ T(r * .62, 0, -.80 * back) @ R(32, 0, 0)):
+                p.box((0, 0, 0), (r * .30, r * .04, back * .16), IRON, r * .01)
+        p.lathe([(r * .80, -1.0 * back), (r * .52, -.96 * back), (r * .30, -.90 * back)], CINDER, 28, cap=(False, False))
+        p.lathe([(r * .32, -.92 * back), (r * .20, -.86 * back), (r * .02, -.83 * back)], EMBER, 20, cap=(False, True))
+        g = p.rng
+        for i in range(34):                                 # clinker, thicker toward the rim
+            a, u = g.uniform(0, 2 * pi), g.uniform(.12, .74)
+            c = g.uniform(.05, .11) * r * (.6 + u)
+            with p.at(T(r * u * cos(a), r * u * sin(a), -back * (.84 + .15 * u)) @ R(g.uniform(0, 60), g.uniform(0, 60), g.uniform(0, 90))):
+                p.box((0, 0, 0), (c * 1.5, c, c * .8), CHAR, c * .2)
+        for i in range(bars):
+            a = 2 * pi * i / bars
+            pts = [(r * (u * cos(a) - v * sin(a)), r * (u * sin(a) + v * cos(a)), z * back) for u, v, z in ((.98, 0, -.12), (.74, .10, -.04), (.46, .14, .0), (.16, .07, .03))]
+            p.tube(pts, r * .040, IRON, 8)
+            p.box((r * .93 * cos(a), r * .93 * sin(a), -.10 * back), (r * .14, r * .20, r * .10), IRON, r * .02, rot=(0, 0, math.degrees(a)))
+        p.lathe([(r * .60, -.05 * back), (r * .66, -.05 * back), (r * .65, .02 * back), (r * .61, .02 * back)], IRON, 28, cap=(False, False))
+        p.lathe([(r * .16, -.02 * back), (r * .18, .04 * back), (r * .12, .09 * back), (r * .06, .10 * back)], STEEL, 14)
+
+
 def crest(p, rx, ry, z, n=8, turn=22.5, high=.34, wide=.26, lean=.45, skip=()):
     """Blades of armour standing round a collar, like the hoods and lids of the machines: the Remnant's outline."""
     for i in range(n):
@@ -158,11 +288,7 @@ def crest(p, rx, ry, z, n=8, turn=22.5, high=.34, wide=.26, lean=.45, skip=()):
         c, s = cos(a), sin(a)
         grow = high * p.rng.uniform(.75, 1.15)
         with p.at(T(rx * c, ry * s, z) @ R(0, 0, math.degrees(math.atan2(s / ry, c / rx))) @ R(0, math.degrees(lean), 0)):
-            for k, mat, off, size in ((1.0, SHELL, 0, 1.0), (.62, IRON, -.045, .8)):
-                w = wide * size / 2
-                p.prism([(-w, 0), (w, 0), (w * .86, grow * k * .55), (w * .10, grow * k), (-w * .10, grow * k), (-w * .86, grow * k * .55)], .034, mat, T(off, 0, -.02) @ R(90, 0, 90), .008)
-            p.bolt((.02, -wide * .28, .05), (1, 0, 0), .014, STEEL)
-            p.bolt((.02, wide * .28, .05), (1, 0, 0), .014, STEEL)
+            fin(p, wide, grow)
 
 
 def cut(q, t0, t1, axis):
@@ -295,8 +421,22 @@ def drum(p, a, b, r, mat=SHELL, bands=3):
     for i in range(bands):
         z = d + (L - 2 * d) * (i + .5) / bands
         p.lathe([(r * .99, z - .035), (r + .018, z - .03), (r + .018, z + .03), (r * .99, z + .035)], STEEL, 24, m, (False, False))
+    for z in (d * 1.02, L - d * 1.02):                      # the welded end caps: a flange, its bolts, ribs over the dome
+        p.lathe([(r * .98, z - r * .06), (r * 1.045, z - r * .05), (r * 1.045, z + r * .05), (r * .98, z + r * .06)], IRON, 24, m, (False, False))
+        for i in range(10):
+            a = 2 * pi * i / 10
+            with p.at(m):
+                p.bolt((r * 1.04 * cos(a), r * 1.04 * sin(a), z), (cos(a), sin(a), 0), r * .045, STEEL)
+    strakes(p, [(r * .30, L - d * .10), (r * .62, L - d * .26), (r * .90, L - d * .64)], 5, r * .10, r * .05, IRON, 0, m, False)
+    strakes(p, [(r * .90, d * .64), (r * .62, d * .26), (r * .30, d * .10)], 5, r * .10, r * .05, IRON, 36, m, False)
     with p.at(m):
         p.cyl((0, 0, L - .02), (0, 0, L + .08), r * .16, BRONZE, 12)
+        p.cyl((0, 0, L + .02), (0, 0, L + .045), r * .27, STEEL, 6)
+        for k in (-1, 1):                                   # a filler neck with its gauge, a plate riveted on, on the sides that show
+            with p.at(T(0, k * r, L * .5) @ R(-90 * k, 0, 0)):
+                p.box((0, 0, .004), (r * .62, L * .16, .014), IRON, .004)
+                p.box((0, 0, .012), (r * .48, L * .11, .012), SHELL + "Edge", .003)
+                p.lathe([(r * .15, .01), (r * .15, .05), (r * .19, .055, STEEL), (r * .19, .075, STEEL), (r * .10, .08, LENS)], BRONZE, 14, T(r * .02, L * .02, 0))
 
 
 # ---- the causers ---------------------------------------------------------------------------------------------------------------------
@@ -306,12 +446,17 @@ def toxic_spewer():
     plated(p, [(2.05, 1.62, .48), (2.12, 1.7, 1.0), (1.55, 1.25, 1.62), (1.12, 1.0, 1.72)], 12, 15, thick=.07, gill={(0, 2), (0, 3), (0, 8), (0, 9), (1, 8), (1, 9)})
     crest(p, 1.50, 1.22, 1.60, 12, 15, .62, .46, 14, skip={0, 5, 6, 11})
     # The throat: a flared stack with a scorched, encrusted mouth, and five small ones round it.
-    p.lathe([(.98, 1.6), (.96, 1.85, IRON), (.74, 2.1), (.66, 2.55, STEEL), (.70, 2.6), (.74, 2.95, STEEL), (.92, 3.16), (.98, 3.2, CHAR), (.90, 3.2, CHAR), (.72, 2.95, CHAR), (.60, 2.5, CHAR), (.55, 1.9, HOSE)],
+    p.lathe([(.98, 1.6), (.96, 1.85, IRON), (.74, 2.1), (.66, 2.55, STEEL), (.70, 2.6), (.74, 2.95, STEEL), (.92, 3.16), (.98, 3.2, CHAR), (.90, 3.2, CHAR), (.72, 2.95, CHAR), (.64, 2.56, HOSE)],
             SHELL, 24, cap=(True, True))
+    plated(p, [(.755, .755, 2.63), (.775, .775, 2.92)], 12, 0, .02, .022, split=.3, core=False)
+    plated(p, [(.80, .80, 2.98), (.955, .955, 3.16)], 12, 15, .03, .016, split=0, core=False, mat=CHAR)
+    collar(p, .70, 2.585, .09, .035, None, 4)
+    hearth(p, .62, .42, T(0, 0, 3.02), 6)
     for k in range(12):
         a = 2 * pi * k / 12
         c, s = cos(a), sin(a)
         p.box((.80 * c, .80 * s, 2.32), (.30, .05, .62), IRON, .008, rot=(0, -14, math.degrees(a)))
+        p.box((.86 * c, .86 * s, 2.28), (.24, .075, .34), SHELL + "Edge", .008, rot=(0, -14, math.degrees(a)))
         p.bolt((.70 * c, .70 * s, 2.78), (c, s, 0), .02, STEEL)
     for k in range(6):
         a = 2 * pi * (k + .5) / 6
@@ -350,8 +495,19 @@ def resonance_suppressor():
             p.rings([[(wide * x * a, y * a * (.7 + .5 * wide), z) for x, y in blade] for a, z in ((.90, -.030), (1.0, -.012), (1.0, .012), (.90, .030))],
                     [SHELL + "Edge", SHELL, SHELL + "Edge", SHELL])
             p.lathe([(.17, -.10), (.19, -.03), (.19, .03), (.17, .10)], BRONZE if i % 3 == 0 else IRON, 14)
-            for e in (-1, 1):
-                p.cyl((e * wide * .55, 0, -.09), (e * wide * .55, 0, .09), .02, STEEL, 8)
+            for e in (-1, 1):                               # a raised web, a slot, a steel tip and a pinned sleeve on each half
+                g = .7 + .5 * wide
+                web = [(e * x * wide, y * g) for x, y in ((.24, -.075), (.60, -.100), (.80, -.050), (.80, .050), (.60, .100), (.24, .075))]
+                web = web if e > 0 else web[::-1]
+                p.rings([[(x, y, z) for x, y in web] for z in (-.042, .042)], IRON)
+                p.rings([[(x, y, z) for x, y in inset(web, .022)] for z in (-.050, .050)], SHELL)
+                p.box((e * wide * .44, 0, 0), (wide * .16, .030, .108), HOSE, .008)
+                nose = [(e * x * wide, y * g) for x, y in ((.80, -.105), (1.035, 0), (.80, .105), (.90, 0))]
+                p.rings([[(x, y, z) for x, y in (nose if e > 0 else nose[::-1])] for z in (-.020, .020)], STEEL)
+                p.cyl((e * wide * .58, 0, -.10), (e * wide * .58, 0, .10), .020, STEEL, 10)
+                p.cyl((e * wide * .58, 0, -.066), (e * wide * .58, 0, .066), .036, IRON, 12)
+                for y in (-.075, .075):
+                    p.bolt((e * wide * .28, y * g * .72, .050), (0, 0, 1), .010, STEEL)
     tip = foot_at + lean * 3.1
     with p.at(T(*tip) @ q):
         p.lathe([(.10, -.06), (.13, 0), (.10, .10), (.03, .32), (.004, .5)], STEEL, 12)
@@ -374,8 +530,11 @@ def climate_adjuster():
     plated(p, [(2.0, 2.0, .48), (2.08, 2.08, 1.75), (1.9, 1.9, 2.15)], 8, 22.5, thick=.07, gill={(0, 0), (0, 2), (0, 4), (0, 6)}, split=.6)
     # The fan's ring: a thick duct with guide vanes and a guard of heavy bars.
     p.lathe([(1.78, 2.1), (1.86, 2.2, SHELL + "Edge"), (1.86, 2.95), (1.78, 3.06, SHELL + "Edge"), (1.60, 3.06, SHELL + "Edge"), (1.52, 2.96, IRON), (1.50, 2.3, IRON), (1.46, 2.12, HOSE)], SHELL, 40, cap=(False, True))
+    plated(p, [(1.875, 1.875, 2.24), (1.875, 1.875, 2.92)], 16, 11.25, .10, .035, split=.35, core=False)
+    strakes(p, [(1.50, 3.065), (1.62, 3.095), (1.80, 3.095), (1.90, 3.03)][::-1], 32, .05, .02, STEEL, 5.6)
     for k in range(16):
         a = 2 * pi * k / 16
+        p.box((1.95 * cos(a), 1.95 * sin(a), 2.55), (.09, .05, .44), STEEL, .01, rot=(0, 0, math.degrees(a)))
         p.box((1.90 * cos(a), 1.90 * sin(a), 2.55), (.12, .09, .66), IRON, .014, rot=(0, 0, math.degrees(a)))
         p.bolt((1.97 * cos(a), 1.97 * sin(a), 2.75), (cos(a), sin(a), 0), .02, STEEL)
     for k in range(5):
@@ -432,6 +591,18 @@ def defoliator():
             z = Vector((0, 0, .92 + 1.68 * t))
             v += [tuple(z + c * r - s * w), tuple(z + c * (r + .05 * (1 - t) + .012)), tuple(z + c * r + s * w), tuple(z + c * (r - .035 * (1 - t) - .006))]
         f = [(i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j) for i in range(n - 1) for j in range(4)] + [(32, 33, 34, 35), (3, 2, 1, 0)]
+        V = [Vector(q) for q in v]
+        edge = lambda i, j, o=0.0: V[i * 4 + j] + (V[i * 4 + 1] - V[i * 4 + 3]).normalized() * o
+        for j in (0, 2):                                    # a steel cutting edge in lengths, a spine and pinned ribs outside
+            for i0, i1 in ((0, 3), (3, 6), (6, 8)):
+                a_, b_ = edge(i0, j).lerp(edge(i0 + 1, j), .08), edge(i1, j).lerp(edge(i1 - 1, j), .08)
+                p.tube([a_] + [edge(i, j) for i in range(i0 + 1, i1)] + [b_], .013 - .001 * i0, STEEL, 8)
+        p.tube([edge(i, 1, .006) for i in range(7)], .016, IRON, 8)
+        for i in range(1, 6):
+            for j in (0, 2):
+                a_, b_ = edge(i, 1, .004), edge(i, j).lerp(edge(i, 1), .22)
+                p.cyl(a_, b_, .009, IRON, 6)
+                p.bolt(b_, edge(i, 1) - edge(i, 3), .009, STEEL)
         p.add(v, f, [SHELL + "Edge" if (j % 4) in (1, 0) and i % 2 else SHELL for i in range(n - 1) for j in range(4)] + [SHELL, SHELL])
         a = 2 * pi * (k + .5) / 3
         # Roots driven into the ground.
@@ -491,6 +662,12 @@ def beacon():
             plate(p, [Vector((0, -.05, 0)), Vector((0, .05, 0)), Vector((0, .10, .30)), Vector((0, -.10, .30))], .014, SHELL, .006, False, .014)
             plate(p, [Vector((0, .05, 0)), Vector((0, -.05, 0)), Vector((0, -.10, .30)), Vector((0, .10, .30))], .010, STEEL, .004, False, .012)
             p.cyl((.02, 0, .0), (.02, 0, .28), .010, STEEL, 8)
+            plate(p, [Vector((.015, -.036, .04)), Vector((.015, .036, .04)), Vector((.015, .068, .20)), Vector((.015, -.068, .20))], .008, IRON, .003, False, .006)
+            for i in range(4):
+                p.cyl((.027, -.030 - .006 * i, .07 + .03 * i), (.027, .030 + .006 * i, .07 + .03 * i), .0035, STEEL, 6)
+            for e in (-1, 1):
+                p.cyl((0, e * .072, .02), (0, e * .108, .27), .006, STEEL, 6)
+                p.bolt((.015, e * .078, .265), (1, 0, 0), .006, STEEL)
     p.lathe([(.034, 1.44), (.05, 1.47, STEEL), (.05, 1.51, PALE), (.05, 1.60, PALE), (.05, 1.605, STEEL), (.03, 1.65)], STEEL, 16)
     p.cyl((0, 0, 1.64), (0, 0, 1.82), .006, STEEL, 6)
     hoses(p, [((.15, .12, .36), (.04, .03, .72))], .014, .05)
@@ -533,8 +710,12 @@ def countdown():
                 p.box((.186 * cos(a), .186 * sin(a), z + .046), (.012, .022, .044), PALE if lit else LENS, .002, rot=(0, 0, math.degrees(a)))
     for k in range(3):
         a = 2 * pi * k / 3 + .4
-        p.box((.225 * cos(a), .225 * sin(a), .77), (.035, .07, .66), SHELL, .008, rot=(0, 0, math.degrees(a)))
+        with p.at(R(0, 0, math.degrees(a)) @ T(.228, 0, 0) @ R(0, 0, 90)):
+            lapped(p, [(-.038, .43), (.038, .43), (.046, .50), (.034, .60), (.034, .94), (.046, 1.04), (.038, 1.10), (-.038, 1.10), (-.046, 1.04), (-.034, .94), (-.034, .60), (-.046, .50)], .036, None, .010, bolts=((0, .50), (0, 1.03)))
     p.lathe([(.25, 1.05), (.27, 1.07, SHELL + "Edge"), (.27, 1.11), (.20, 1.17), (.04, 1.19)], SHELL, 12)
+    plated(p, [(.262, .262, 1.115), (.198, .198, 1.172)], 6, 0, .014, .012, split=0, core=False)
+    strakes(p, [(.274, 1.062), (.276, 1.115)], 12, .022, .010, IRON, 15, None, False)
+    p.lathe([(.10, 1.17), (.10, 1.20, STEEL), (.075, 1.215), (.05, 1.215, COLD), (.045, 1.20, LENS)], IRON, 16)
     p.hull([tuple(c) for z, r in ((0, .33), (1.15, .27)) for c in ring(r, r, z, 8)])
     return p
 
@@ -555,9 +736,14 @@ def low_shield():
     coil(p, .20, .50, 1.02, 7, .026)
     for k in range(4):         # squat ribs that spread the field sideways
         with p.at(R(0, 0, 45 + 90 * k)):
-            p.prism([(.24, .42), (.36, .42), (.40, .70), (.36, 1.04), (.24, 1.12), (.24, 1.04), (.30, .96), (.33, .70), (.29, .48), (.24, .48)], .07, SHELL, None, .008)
+            lapped(p, [(.24, .42), (.36, .42), (.40, .70), (.36, 1.04), (.24, 1.12), (.24, 1.04), (.30, .96), (.33, .70), (.29, .48), (.24, .48)], .07, None, .013, bolts=((.33, .47), (.365, .70), (.32, 1.03)))
+            p.tube([(.415, .018, .50), (.425, .018, .70), (.395, .018, .98)], .008, HOSE, 6)
             p.bolts([(.375, 0, .60), (.375, 0, .84)], (1, 0, 0), .010, STEEL)
     p.lathe([(.12, 1.06), (.34, 1.10, SHELL + "Edge"), (.36, 1.15), (.32, 1.24, STEEL), (.24, 1.30, COLD), (.225, 1.315, STEEL), (.15, 1.40), (.03, 1.46)], SHELL, 24)
+    plated(p, [(.352, .352, 1.155), (.322, .322, 1.235)], 12, 0, .010, .012, split=0, core=False)
+    strakes(p, [(.345, 1.105), (.372, 1.15)], 24, .018, .010, IRON, 0, None, False)
+    strakes(p, [(.225, 1.325), (.15, 1.40), (.05, 1.45)], 6, .030, .014, IRON, 15)
+    p.lathe([(.05, 1.44), (.055, 1.47), (.03, 1.49), (.012, 1.49)], STEEL, 12)
     hoses(p, [((.28, .20, .34), (.13, .08, .52)), ((-.28, .20, .34), (-.13, .08, .52))], .018, .06)
     p.hull([tuple(c) for z, r in ((0, .42), (1.2, .38), (1.45, .15)) for c in ring(r, r, z, 8, 22.5)])
     return p
@@ -570,9 +756,14 @@ def high_shield():
     coil(p, .165, .52, 1.42, 11, .022)
     for k in range(4):         # tall fins, and a cup turned at the sky
         with p.at(R(0, 0, 45 + 90 * k)):
-            p.prism([(.21, .42), (.33, .42), (.26, 1.30), (.36, 1.86), (.30, 1.90), (.18, 1.40)], .05, SHELL, None, .008)
+            lapped(p, [(.21, .42), (.33, .42), (.26, 1.30), (.36, 1.86), (.30, 1.90), (.18, 1.40)], .056, None, .012, bolts=((.27, .52), (.245, .90), (.225, 1.32), (.30, 1.74)))
+            for z in (.62, .74, .86, .98):
+                p.box((.262 - .05 * (z - .62), 0, z), (.05, .070, .030), STEEL, .004)
             p.bolts([(.30, 0, .70), (.27, 0, 1.10)], (1, 0, 0), .009, STEEL)
     p.lathe([(.07, 1.62), (.10, 1.70, IRON), (.26, 1.86), (.36, 2.04, SHELL + "Edge"), (.37, 2.07, SHELL + "Edge"), (.35, 2.07, STEEL), (.24, 1.93, STEEL), (.08, 1.84, STEEL)], SHELL, 24)
+    plated(p, [(.272, .272, 1.875), (.358, .358, 2.025)], 12, 0, .012, .012, split=0, core=False)
+    strakes(p, [(.10, 1.715), (.18, 1.78), (.25, 1.85)], 12, .018, .010, IRON, 0)
+    strakes(p, [(.355, 2.062), (.24, 1.94), (.10, 1.86)], 12, .012, .010, IRON, 15, None, False)
     p.lathe([(.06, 1.82), (.05, 2.02, COLD), (.045, 2.10, STEEL), (.01, 2.20)], STEEL, 14)
     hoses(p, [((.28, .20, .34), (.12, .08, .60)), ((-.28, .20, .34), (-.12, .08, .60))], .018, .06)
     p.hull([tuple(c) for z, r in ((0, .42), (.5, .34), (1.4, .24)) for c in ring(r, r, z, 8, 22.5)])
@@ -588,6 +779,8 @@ def node():
         p.lathe([(.022, -.015), (.036, -.01), (.036, .01), (.022, .015)], STEEL, 12, T((.01, .015, -.02)[i], (.005, .01, .0)[i], z), (False, False))
     with p.at(T(0, -.03, 1.22) @ R(18, 0, 0)):
         p.lathe([(.024, -.02), (.07, .01, STEEL), (.075, .03), (.055, .04, PALE), (.055, .12, PALE), (.045, .145, STEEL), (.075, .15, SHELL + "Edge"), (.07, .17), (.01, .21)], SHELL, 16)
+        strakes(p, [(.078, .152), (.070, .175), (.02, .212)], 6, .014, .006, IRON, 0, None, False)
+        p.cyl((0, 0, .20), (0, 0, .30), .004, STEEL, 6)
         for k in range(4):
             a = pi / 4 + pi / 2 * k
             p.cyl((.064 * cos(a), .064 * sin(a), .03), (.064 * cos(a), .064 * sin(a), .155), .006, STEEL, 6)
@@ -599,7 +792,11 @@ def power_cell():
     p = Piece("UnstablePowerCell", (1, 1))
     pedestal(p, .36, .32, 4, .08, 8)
     # The cell itself, swollen and split, glowing through its cracks; a cage that has been bent outwards by it.
-    p.lathe([(.16, .32), (.20, .36, EMBER), (.225, .52, EMBER), (.24, .68, EMBER), (.22, .84, EMBER), (.18, .98), (.10, 1.02)], IRON, 20)
+    p.lathe([(.16, .32), (.20, .36, CINDER), (.225, .52, EMBER), (.24, .68, EMBER), (.22, .84, CINDER), (.18, .98), (.10, 1.02)], IRON, 20)
+    for k in range(26):    # clinker on the hot core, so the cracks glow unevenly
+        a, z = p.rng.uniform(0, 2 * pi), p.rng.uniform(.38, .94)
+        c = p.rng.uniform(.012, .030)
+        p.box((.226 * cos(a), .226 * sin(a), z), (c * .7, c * 1.4, c), CHAR, c * .2, rot=(p.rng.uniform(-30, 30), 0, math.degrees(a)))
     for k in range(9):
         if k == 4:
             continue           # one plate blew off
@@ -609,6 +806,14 @@ def power_cell():
         for (r0, z0), (r1, z1) in zip(rs, rs[1:]):
             plate(p, [Vector((r0 * cos(a0), r0 * sin(a0), z0 + .006)), Vector((r0 * cos(a1), r0 * sin(a1), z0 + .006)), Vector((r1 * cos(a1), r1 * sin(a1), z1 - .006)),
                       Vector((r1 * cos(a0), r1 * sin(a0), z1 - .006))], .016, IRON, .005, False, .008)
+            a, rr, zz = (a0 + a1) / 2, (r0 + r1) / 2 + .016, (z0 + z1) / 2
+            tip = math.degrees(math.atan2(r0 - r1, z1 - z0))
+            with p.at(T(rr * cos(a), rr * sin(a), zz) @ R(0, 0, math.degrees(a)) @ R(0, -tip, 0)):   # a stepped lid, screws and a slot on each
+                p.box((0, 0, 0), (.012, .085, (z1 - z0) * .56), IRON, .003)
+                p.box((.007, 0, 0), (.006, .050, (z1 - z0) * .30), STEEL if (k + int(z0 * 10)) % 3 == 0 else HOSE, .002)
+                for e in (-1, 1):
+                    for g in (-1, 1):
+                        p.bolt((.006, e * .034, g * (z1 - z0) * .22), (1, 0, 0), .0045, STEEL)
     for k in range(4):
         a = pi / 4 + pi / 2 * k
         b = .35 + .03 * p.rng.random()
@@ -616,6 +821,7 @@ def power_cell():
     p.lathe([(.12, 1.00), (.22, 1.04, SHELL + "Edge"), (.23, 1.09), (.16, 1.14), (.05, 1.16)], SHELL, 12)
     for z in (.50, .82):
         p.lathe([(.345, z - .02), (.365, z - .015), (.365, z + .015), (.345, z + .02)], STEEL, 24, cap=(False, False))
+    strakes(p, [(.235, 1.055), (.225, 1.10), (.16, 1.145), (.07, 1.165)], 8, .024, .012, IRON, 22.5)
     p.lathe([(.05, 1.14), (.05, 1.18, BRONZE), (.02, 1.22)], BRONZE, 12)
     hoses(p, [((.05, .02, 1.17), (.33, .15, .34)), ((-.05, .0, 1.17), (-.34, .10, .34))], .020, .16)
     p.hull([tuple(c) for z, r in ((0, .40), (.66, .38), (1.15, .2)) for c in ring(r, r, z, 8, 22.5)])
@@ -631,6 +837,26 @@ def turntable(p, r, z):
         p.bolt((r * .95 * cos(a), r * .95 * sin(a), z + .105), (0, 0, 1), .014, STEEL)
 
 
+class PieceAt:
+    """A piece seen through a frame of its own: corners go in placed by m (for the plate rules, which work on points)."""
+    def __init__(self, p, m):
+        self.p, self.m = p, m
+
+    def __getattr__(self, k):
+        return getattr(self.p, k)
+
+    def add(self, v, f, m, *a, **k):
+        with self.p.at(self.m):
+            self.p.add(v, f, m, *a, **k)
+
+    def bolt(self, c, n, *a):
+        with self.p.at(self.m):
+            self.p.bolt(c, n, *a)
+
+    def at(self, m):
+        return self.p.at(self.m @ m)
+
+
 def barrel(p, at, tilt, prof, seg=24):
     """A gun barrel: profile along its own length, pointing to the front, `tilt` degrees up."""
     with p.at(T(*at) @ R(90 - tilt, 0, 0)):
@@ -643,12 +869,25 @@ def mortar():
     plated(p, [(.70, .70, .32), (.72, .72, .55), (.56, .56, .68)], 8, 22.5, thick=.045, gill={(0, 1), (0, 3), (0, 5)})
     turntable(p, .50, .66)
     for e in (-1, 1):
-        p.prism([(-.34, .74), (.30, .74), (.26, 1.06), (.08, 1.26), (-.10, 1.26), (-.30, 1.0)], .10, SHELL, T(e * .33, 0, 0) @ R(0, 0, 90), .012)
+        lapped(p, [(-.34, .74), (.30, .74), (.26, 1.06), (.08, 1.26), (-.10, 1.26), (-.30, 1.0)], .10, T(e * .33, 0, 0) @ R(0, 0, 90), .035, bolts=((-.27, .80), (.24, .80), (-.24, .98), (.20, 1.02)))
+        with p.at(T(e * .385, 0, .86) @ R(0, 90 * e, 0)):       # a louvred lid between the feet of it, and a cap on the trunnion
+            p.box((0, 0, .004), (.14, .26, .016), IRON, .004)
+            for i in range(4):
+                p.box((-.045 + .03 * i, 0, .014), (.016, .20, .010), SHELL + "Edge", .002, rot=(0, 25, 0))
+        p.lathe([(.115, .0), (.125, .015), (.09, .035, IRON), (.045, .035, IRON), (.040, .02, HOSE)], STEEL, 20, T(e * .425, 0, 1.06) @ R(0, 90 * e, 0))
+        for i in range(8):
+            p.bolt((e * .455, .092 * cos(pi / 4 * i), 1.06 + .092 * sin(pi / 4 * i)), (e, 0, 0), .009, IRON)
         p.cyl((e * .24, 0, 1.06), (e * .43, 0, 1.06), .11, STEEL, 20)
         p.bolts([(e * .39, .18, .84), (e * .39, -.18, .84), (e * .39, .16, 1.02)], (e, 0, 0), .014, STEEL)
         p.cyl((e * .24, -.36, .82), (e * .20, -.42, 1.28), .030, STEEL, 10)
     barrel(p, (0, .26, .88), 62, [(.12, -.10), (.24, -.06, IRON), (.26, .10, IRON), (.26, .30, STEEL), (.215, .34, SHELL), (.205, .62, STEEL), (.225, .64, STEEL), (.225, .70, IRON), (.19, .72, SHELL),
                                     (.185, .84, STEEL), (.215, .86, CHAR), (.215, .96, CHAR), (.165, .96, CHAR), (.15, .60, HOSE)])
+    tube = T(0, .26, .88) @ R(28, 0, 0)
+    plated(PieceAt(p, tube), [(.212, .212, .37), (.206, .206, .60)], 8, 22.5, .014, .014, split=0, core=False)
+    strakes(p, [(.265, .11), (.268, .29)], 12, .034, .016, IRON, 0, tube)
+    strakes(p, [(.192, .725), (.188, .835)], 12, .022, .012, IRON, 15, tube, False)
+    collar(p, .222, .67, .075, .018, tube, 4)
+    strakes(p, [(.217, .865), (.217, .955)], 16, .026, .012, IRON, 0, tube, False)
     for k in range(3):         # its shells, on the carousel behind
         x = -.24 + .24 * k
         p.cyl((x, .46, .72), (x, .46, .98), .08, IRON, 14)
@@ -667,7 +906,10 @@ def inferno():
     turntable(p, .40, .90)
     with p.at(T(0, .10, 0)):
         plated(p, [(.36, .52, 1.02), (.46, .62, 1.12), (.46, .60, 1.42), (.30, .42, 1.56)], 8, 22.5, .012, .035, gill={(1, 3), (1, 0)})
-    barrel(p, (0, -.36, 1.28), 0, [(.10, -.10), (.19, -.05, IRON), (.19, .10, STEEL), (.13, .13, IRON), (.12, .46, STEEL), (.17, .50, CHAR), (.21, .74, CHAR), (.22, .76, CHAR), (.18, .76, CHAR), (.11, .5, CHAR), (.09, .3, EMBER)])
+    barrel(p, (0, -.36, 1.28), 0, [(.10, -.10), (.19, -.05, IRON), (.19, .10, STEEL), (.13, .13, IRON), (.12, .46, STEEL), (.17, .50, CHAR), (.21, .74, CHAR), (.22, .76, CHAR), (.18, .76, CHAR), (.17, .50, HOSE)])
+    hearth(p, .165, .26, T(0, -.36, 1.28) @ R(90, 0, 0) @ T(0, 0, .74), 5)
+    strakes(p, [(.176, .505), (.212, .73)], 12, .030, .014, IRON, 0, T(0, -.36, 1.28) @ R(90, 0, 0))
+    collar(p, .192, .025, .06, .014, T(0, -.36, 1.28) @ R(90, 0, 0), 4)
     for k in range(6):         # ribs of the scorched throat
         z = .18 + .045 * k
         with p.at(T(0, -.36, 1.28) @ R(90, 0, 0)):
@@ -691,10 +933,14 @@ def slugger():
     plated(p, [(.15, .22, .72), (.20, .30, .78), (.20, .29, .96), (.12, .18, 1.04)], 8, 22.5, .008, .022, split=.2, gill={(1, 3), (1, 0)})
     # Two rails with the coils between them: long for its size.
     for e in (-1, 1):
-        p.box((e * .042, -.62, .88), (.026, .86, .07), SHELL, .006)
+        lapped(p, [(-1.04, .848), (-.22, .838), (-.20, .860), (-.20, .912), (-.96, .915), (-1.05, .895)], .028, T(e * .042, 0, 0) @ R(0, 0, 90), .010, bolts=((-.28, .876), (-.98, .880)))
+        p.tube([(e * .062, -.24, .925), (e * .066, -.50, .930), (e * .060, -.90, .925)], .007, HOSE, 6)
     for i in range(7):
         p.box((0, -.34 - .10 * i, .88), (.13 - .006 * i, .032, .11 - .005 * i), BRONZE if i % 2 else IRON, .006)
     p.box((0, -1.06, .88), (.11, .05, .10), STEEL, .008)
+    for e in (-1, 1):      # the brake: a slotted fork round the muzzle
+        p.prism([(-1.12, .845), (-1.02, .835), (-1.02, .925), (-1.12, .915), (-1.15, .895), (-1.15, .865)], .020, IRON, T(e * .058, 0, 0) @ R(0, 0, 90), .003)
+        p.bolts([(e * .069, -1.05, .855), (e * .069, -1.05, .905)], (e, 0, 0), .007, STEEL)
     slit(p, (0, -.32, .88), (0, -1.0, .88), COLD, .009)
     p.box((0, .33, .86), (.20, .14, .16), IRON, .012)
     eye(p, (0, -.26, 1.00), 0, .024)

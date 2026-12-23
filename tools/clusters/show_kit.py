@@ -2,7 +2,7 @@
 
     python3 -I tools/clusters/show_kit.py <textures> <scans> <out.jpg> sheet <piece> [...]        pieces in a row, eye level
     python3 -I tools/clusters/show_kit.py <textures> <scans> <out.jpg> one <piece> [yaw]          one piece from close by
-env: W, H (pixels), SPP.
+env: W, H (pixels), SPP, GRAIN (the folder tools/micro_surfaces.py --png wrote: the game's close-up grain on everything).
 """
 import math
 import os
@@ -152,6 +152,21 @@ def render(out):
     bpy.ops.render.render(write_still=True)
 
 
+def finish(tex):
+    """The hot surfaces get their own pictures, and all of the kit the game's grain."""
+    for m in bpy.data.materials:
+        f = f"{tex}/T_{m.name}_Emissive.png"
+        if m.name.startswith("RC_") and os.path.exists(f):
+            nt = m.node_tree
+            t = nt.nodes.new("ShaderNodeTexImage")
+            t.image = bpy.data.images.load(f)
+            nt.links.new(t.outputs[0], nt.nodes["Principled BSDF"].inputs["Emission Color"])
+        if m.name.startswith("RC_") and m.name not in rflib.GLOW and os.environ.get("GRAIN"):
+            sys.path.insert(0, os.path.join(HERE, "..", "worker_mechs"))
+            import grain
+            grain.lay(m, os.environ["GRAIN"])
+
+
 def main():
     tex, src, out, mode = sys.argv[1:5]
     rflib.TEX = tex
@@ -178,6 +193,7 @@ def main():
         place(n, 0, 0, float(sys.argv[6]) if len(sys.argv) > 6 else 25)
         camera((0, -(1.35 * w + .8), 1.65), (0, 0, .30 * w + .15), 32)
     sky(src)
+    finish(tex)
     render(out)
 
 

@@ -4,7 +4,7 @@ import math
 from mathutils import Vector
 from kit import AX, MIRROR, R, T, box, cut, cyl, lathe, moved, prism, tube
 from family import guts, hoses, joint, piston, super_surface, vent
-from war import armour, around, barrel, endcap, facet, fins, machine, redeye, same_leg, slab, walking_leg
+from war import armour, around, barrel, claw, endcap, facet, fin, fins, lid, machine, mouth, redeye, same_leg, walking_leg
 
 HULL = [(-1.55, [(0, 2.10), (.22, 2.08), (.42, 1.92), (.38, 1.70), (.18, 1.52), (0, 1.50)]),
         (-.95, [(0, 2.62), (.36, 2.56), (.78, 2.20), (.72, 1.72), (.34, 1.34), (0, 1.32)]),
@@ -14,7 +14,8 @@ HULL = [(-1.55, [(0, 2.10), (.22, 2.08), (.42, 1.92), (.38, 1.70), (.18, 1.52), 
 
 
 def build():
-    M = machine("Mech_Furnace", chips=.07, mud=.8, dirt=.95)
+    M = machine("Mech_Furnace", mud=.8,
+                glow=dict(scan="Metal046B", tile=.4, tint=(40, 22, 16), detail=.9, rough=.6, rvar=.5, bump=.0004, emit=(20, 4, 2)))
     M.legs = {}
     h = M.part("Hips", (0, 0, 1.9))
     facet(h, HULL)
@@ -33,9 +34,7 @@ def build():
     for k, (x, z, b) in enumerate(((-1.15, 2.42, .52), (-.80, 2.68, .74), (-.42, 2.86, .92))):
         for s in (-1, 1):
             m = T(x, s * (.17 + .05 * k), z) @ R("x", -s * (12 + 5 * k)) @ R("y", -26)
-            h.add(prism([(-.20, -.10), (.20, -.10), (.13, b * .5), (-.14, b), (-.20, b * .98), (-.13, b * .45)], .034, .006, 2), m, "armour")
-            h.add(prism([(-.215, 0), (-.135, b * .45), (-.205, b * .98), (-.150, b), (-.09, b * .45), (-.165, 0)], .016, .002, 1), m, "steel")
-            h.add(box((.44, .10, .10), .012, 2), m @ T(0, 0, -.05), "gun")
+            fin(h, m, .42, b, .062, .22)
     # exhausts: four pipes, burnt, raked back
     for s in (-1, 1):
         for k in (0, 1):
@@ -54,19 +53,16 @@ def build():
         for k in range(5):
             c.add(lathe([(r - .03, -.012), (r + .012, -.010), (r + .012, .010), (r - .03, .012)], 56), X @ T(0, 0, z + (k - 2) * .028), "brass" if k % 2 else "gun")
     for k in range(6):  # six jaws round the mouth
-        m = T(*C) @ R("x", 60 * k + 30)
-        c.add(prism([(.02, .56), (.34, .60), (.66, .55), (.90, .43), (.92, .39), (.66, .43), (.34, .48), (.02, .48)], .24, .016, 2), m, "armour")
-        c.add(prism([(.10, .605), (.36, .635), (.62, .59), (.62, .565), (.36, .60), (.10, .58)], .13, .008, 2), m, "paint2")
-        for x in (.14, .30, .52):
-            for y in (-.09, .09):
-                c.bolt(m @ T(x, y, .60 if x < .5 else .585), .015, .012)
-        c.add(prism([(.62, .43), (.905, .388), (.90, .378), (.62, .41)], .15, .004, 1), m, "steel")
-    # the sun inside, behind a cage of eight bars
-    from kit import lathe as la
-    c.add(la([(0, .52), (.10, .50), (.19, .44), (.245, .35), (.26, .26), (.245, .18), (0, .15)], 40), X, "eye")
-    for k in range(8):
-        c.add(tube([(1.18 + .02, .34 * math.sin(k * math.pi / 4), 1.86 + .34 * math.cos(k * math.pi / 4)), (1.44, .32 * math.sin(k * math.pi / 4), 1.86 + .32 * math.cos(k * math.pi / 4)), (1.60, .17 * math.sin(k * math.pi / 4), 1.86 + .17 * math.cos(k * math.pi / 4)), (1.64, .05 * math.sin(k * math.pi / 4), 1.86 + .05 * math.cos(k * math.pi / 4))], .016, 8, 4), None, "gun")
-    c.add(la([(0, 0), (.075, 0), (.085, .015), (.085, .05), (.05, .075), (0, .08)], 24), T(1.60, 0, 1.86) @ AX["x"], "gun")
+        claw(c, T(*C) @ R("x", 60 * k + 30) @ T(.10, 0, .590), .90, .27, .165)
+        c.add(prism([(-.10, -.13), (.10, -.10), (.10, .10), (-.10, .13)], .10, .012, 2), X @ R("z", 60 * k + 90) @ T(.56, 0, .10) @ AX["y"], "frame")
+    for k in range(18):  # the lip: heat blocks with a gap between them, a bolt in every other one, a dark groove inside
+        m = X @ R("z", 20 * k + 10) @ T(.462, 0, .672)
+        c.add(prism([(-.040, -.060), (.044, -.066), (.044, .066), (-.040, .060)], .026, .006, 2), m @ AX["-y"], "gun" if k % 3 else "castiron")
+        c.bolt(m @ T(0, 0, .013), .013 if k % 2 else .009, .010)
+    c.add(lathe([(.412, .668), (.418, .682), (.424, .682), (.426, .668)], 56), X, "steel")
+    # the sun inside: far back behind a grating, a ring of vanes and coils, cracked and hottest in the middle
+    mouth(c, T(1.60, 0, 1.86) @ AX["x"], .405, .50)
+    M.heat = [("glow", (1.16, 0, 1.86), .34)]
     for s in (-1, 1):  # feed pipes as thick as an arm
         hoses(h, [(.55, s * .60, 1.40), (.85, s * .82, 1.36), (1.12, s * .78, 1.50), (1.16, s * .60, 1.66)], .040, 2, ribs=.03)
         hoses(h, [(.60, s * .42, 2.66), (.92, s * .62, 2.62), (1.14, s * .62, 2.40), (1.16, s * .50, 2.22)], .034, 2, ribs=.03)
@@ -78,8 +74,7 @@ def build():
     facet(hd, H2)
     armour(hd, H2, [(0, 0), (1, 0), (0, 1), (1, 1), (0, 2)], .030, .010, bolt=.010, lift=.006)
     for s in (-1, 1):
-        hd.add(prism([(-.14, -.05), (.16, -.06), (.10, .08), (-.16, .30), (-.52, .52), (-.76, .56), (-.50, .40), (-.24, .16)], .075, .012, 2), T(.88, s * .33, 2.82) @ R("x", -s * 24), "armour")
-        hd.add(prism([(-.30, .325), (-.52, .455), (-.76, .56), (-.52, .49), (-.28, .37)], .082, .003, 1), T(.88, s * .33, 2.82) @ R("x", -s * 24), "steel")
+        fin(hd, T(.92, s * .32, 2.84) @ R("x", -s * 24) @ R("y", -44), .30, .74, .078, .34)
         for k in range(3):
             redeye(hd, T(1.20 - .13 * k, s * (.275 + .040 * k), 2.665) @ R("z", s * 38) @ R("y", 88), .030 - .004 * k)
     vent(hd, T(1.352, 0, 2.63) @ R("y", 90) @ R("z", 90), .20, .09, 4, .02)
@@ -90,6 +85,7 @@ def build():
     t.lathe([(0, 0), (.25, 0), (.27, .02), (.27, .07), (.22, .10), (0, .10)], (.10, 0, 3.05), "z", "steel", 40)
     for s in (-1, 1):
         t.add(prism([(-.24, 3.12), (.26, 3.12), (.20, 3.34), (.08, 3.48), (-.08, 3.48), (-.20, 3.36)], .060, .012, 2), T(.10, s * .225, 0), "armour")
+        lid(t, T(.10, s * .256, 3.205) @ AX["y" if s > 0 else "-y"], .22, .11, .012, "paint2")
         joint(t, (.12, s * .225, 3.36), .080, .10, bolts=7)
     t.add(box((.34, .42, .09), .015, 2), T(.08, 0, 3.17), "frame")
     g = M.part("Gun", (.12, 0, 3.36), "TurretYaw")
