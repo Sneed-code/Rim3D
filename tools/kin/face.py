@@ -42,6 +42,7 @@ def teeth(G):
     cen={c:p[t[tl==c]].reshape(-1,3) for c in parts}
     for c in parts:
         q=t[tl==c]; u,inv=np.unique(q,return_inverse=True); P=p[u]; low=ns['jw'][u].mean()>.5; kind='tongue' if c==31 else 'gum' if c in(20,21) else 'tooth'
+        if np.abs(P).max()>14: continue   # its claws are among the same parts
         out.append(dict(p=f(P*[1,1,1])*[.86,1,1]+[0,.30,.12 if not low else .02],f=inv.reshape(-1,3),low=low,kind=kind))
     return out
 def jawmove(G,J,mix):

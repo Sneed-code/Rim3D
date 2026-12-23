@@ -15,7 +15,7 @@ import sys
 import bpy
 import numpy as np
 
-KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0}
+KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0}
 # Added to the kind: where on the pawn a piece is, for what is worn over it (a closed helmet, gloves, boots, a bulky suit).
 PLACE = {"body": 0.0, "head": 10.0, "tail": 20.0, "hands": 30.0, "feet": 40.0}
 # Locks kept at each level of detail; the fewer, the wider.
@@ -325,12 +325,18 @@ def assemble(body, kin, coat, name, share):
         n0 = len(out.uv)
         out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, np.c_[0.4 * np.ones(len(p)), np.zeros(len(p)), wisp, np.zeros(len(p))], up, bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p)})
         out.uv[n0][:, 4] = np.where(wisp > 0.5, KIND["wisp"], KIND["lock"]) + PLACE["head"]
-    # Teeth and tongue: the lower ones swing with the jaw.
+    # Teeth: the lower ones swing with the jaw.
     if share > LODS[2]:
         seat, one = point(kin["corner"] / 100 + c if np.abs(kin["corner"]).max() > 1 else kin["corner"] + c)
         teeth = kin["teeth"].astype(np.float64)
         out.add(teeth, kin["teeth_t"], 0, seat[:1], one[:1], (0.5, 0.5), kin["lock_uv"][:1] * 0, "mouth", 0.0, np.c_[kin["teeth_c"], np.ones(len(teeth))], bones=head_only(len(teeth)), place="head",
                 extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64)})
+        # The tongue: at rest on the floor of the mouth, and its poses as shapes of its own (tools/kin/tongue.py).
+        tongue = kin["tongue"].astype(np.float64)
+        quads = [tuple(f) for f in kin["tongue_f"]] + [tuple(f) for f in kin["tongue_ends"]]
+        moves = {"KinTongue" + k: kin["tongue_" + k].astype(np.float64) for k in ("Reach", "Hang", "Up", "Side")}
+        out.add(tongue, quads, 0, seat[:1], one[:1], np.c_[kin["tongue_x"], kin["tongue_t"]], kin["lock_uv"][:1] * 0, "tongue", kin["tongue_t"], np.c_[kin["tongue_c"], np.ones(len(tongue))],
+                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **moves})
     claw = kin["claw"].astype(np.float64)
     each = len(claw) // len(kin["claw_bone"])
     for k, bone in enumerate(kin["claw_bone"] if share > LODS[-1] else ()):
@@ -407,6 +413,7 @@ def write(body, kin, pieces, name, path):
     softer[kin["KinHead_i"]] = -kin["KinHead_d"]
     body.keys["KinSofter"] = softer
     extras.add("KinSofter")
+    inside = np.isin(np.round(d["uv"][:, 4] % 10), (KIND["mouth"], KIND["tongue"]))
     for key in list(body.keys) + sorted(extras - set(body.keys)):
         if key.startswith(("Kin", "Pubic", "Genital", "Labia")) and key not in extras:
             continue
@@ -421,6 +428,8 @@ def write(body, kin, pieces, name, path):
                 if key in own_move:
                     full[start:start + len(part)] = own_move[key]
                 start += len(part)
+        if key.startswith("Face_") and key not in extras:
+            full[inside] = 0    # a smile pulls the lips, not the teeth
         if np.abs(full).max() < (STILL_FACE if key.startswith("Face_") else STILL):
             continue
         block = obj.shape_key_add(name=key, from_mix=False)

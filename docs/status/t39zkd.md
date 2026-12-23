@@ -10,11 +10,14 @@ Branch on top of `claude/project-thread-mks6fz-empire` and the harpies (x9nzvn);
 - **Fox-kin and one eye rule** (sneed: "do a fox-kin variety", "are the eyes realistic i cant tell?"): fox head from a real fox model, tall ears,
   black stockings, thick white-tipped tail, four coats. All kin eyes now have fibres, two colours, a dark rim, a wet dome and dark moist lids;
   slit pupils on the fox, round on the others (`docs/design/kin.md`, Eyes).
+- **Tongues** (sneed: "do those furries have long tongues? need panting animations ... licking"): long tongue that moves, panting when spent or
+  hot, licking the lips and a hand, all by one rule (`kin.md`, Tongue). Found on the way: three of the leopard's claws floated behind every
+  panther-kin, and a smile would have pulled the teeth along with the mouth's corner; both fixed.
 - **Fox model is private use only (CC BY-NC):** swap it before selling or sharing a game with fox-kin.
 - **Checked in the cloud:** sim build and tests, `check_defs`, `uecheck`, the parts build in Blender for both bodies. **Never compiled in Unreal; seen only in Blender pictures.**
 - **Needs on the PC:** `assets/raw/kin` (not in Git; `t39zkd/kin_pack.zip` in the project files), then creator-bodies, garments-fit,
   kin-parts, makehuman-bodies, makehuman-garments, kin-art, suit-art. The long ones are the harpies' too: run them once for both.
-- **Look at first in Unreal:** the kin's eyes (new part of the eye material: pupil upright, iris filling the eye), coat close up and at 10 m, lids over the eyes, mouth while talking, locks at collars and cuffs, claws on a
+- **Look at first in Unreal:** the tongue while panting (stand a kin in the heat or sprint it) and the hand at the mouth; the kin's eyes (new part of the eye material: pupil upright, iris filling the eye), coat close up and at 10 m, lids over the eyes, mouth while talking, locks at collars and cuffs, claws on a
   gun grip, tail under coats and when sitting, headgear over the ears, cost of a crowd of kin.
 - **Shared code touched:** the skin material (`AddFur`), `PawnActor` (kin parts follow the body's shapes), and `CreatorApply` now calls
   `SetHarpy`: on the harpy branch nothing called it, so harpies would not have shown.

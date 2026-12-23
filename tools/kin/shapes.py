@@ -16,11 +16,15 @@ def write(sex,folder='.'):
     out['faces']=np.array(sparse_keys)
     e=D['eyes_co']; out['eyes']=e; out['eyes_d']=(eyes_of_kin(G)/100+c-e).astype('f4')
     out['c']=c; out['nose']=(F['nose']*near).astype('f4'); out['pad']=np.maximum(ph,pf).astype('f4'); out['bare']=np.maximum(F['bare'],HOLE).astype('f4'); out['corner']=G['corner']; out['nz']=G['nz']; out['ny']=G['ny']
-    # the animal's teeth and tongue in place, and the skin on the way to them
-    te=teeth(G); P=[];T_=[];low=[];col=[];n=0
+    # the animal's teeth in place, and the skin on the way to them
+    te=[q for q in teeth(G) if q['kind']!='tongue']; P=[];T_=[];low=[];col=[];n=0
     kc=dict(tooth=(.72,.66,.52),gum=(.20,.07,.07),tongue=(.42,.13,.13))
     for q in te: P.append(q['p']/100+c); T_.append(q['f']+n); low.append(np.full(len(q['p']),q['low'])); col.append(q['c'] if 'c' in q else np.ones((len(q['p']),1))*kc[q['kind']]); n+=len(q['p'])
     out.update(teeth=np.vstack(P).astype('f4'),teeth_t=np.vstack(T_).astype('i4'),teeth_low=np.concatenate(low),teeth_c=np.vstack(col).astype('f4')); h=hinge(G,1.); q=np.vstack(P)*100-c*100; out['teeth_open']=((h(q)-q)*out['teeth_low'][:,None]/100).astype('f4')
+    # the tongue and how it gets from its rest, on a shut jaw, to each pose on that pose's own open one (the open jaw takes it part of the way)
+    from tongue import tongue,JAW
+    to=tongue(G,te,sex); out.update(tongue=(to['p']/100+c).astype('f4'),tongue_f=np.array([f for f in to['f'] if len(f)==4]),tongue_ends=np.array([f for f in to['f'] if len(f)>4]),tongue_c=to['c'].astype('f4'),tongue_t=to['t'].astype('f4'),tongue_x=to['x'].astype('f4'),tongue_open=(to['open']/100).astype('f4'),tongue_Side=(to['side']/100).astype('f4'))
+    for k,jaw in JAW.items(): out['tongue_'+k]=((to['poses'][k]-to['p']-jaw*to['open'])/100).astype('f4')
     w=sex=='CreatorFemale'; Q,EF,o_,vv,aa,up,can_=[EAR[k] for k in('Q','F','out','v','a','up','canal')]; out.update(hole=np.where(HOLE>0)[0].astype('i4'),ear=(Q/100+c).astype('f4'),ear_f=np.array(EF),ear_out=o_,ear_canal=can_.astype('f4'),ear_v=vv,ear_a=aa,ear_up=up)
     cp,cf=paws.claws(t1+t2); out.update(claw=(cp/100).astype('f4'),claw_f=np.array(cf),claw_bone=np.array([('ball_' if x[3].startswith('toe') else x[3]+'_03_')+x[4] for x in t1+t2]))
     out['whiskers']=(whiskers(G,np.random.default_rng(3),w)/100+c).astype('f4')

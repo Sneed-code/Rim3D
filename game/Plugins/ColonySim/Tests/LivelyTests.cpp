@@ -234,6 +234,85 @@ TEST_CASE("BodyLife: nothing is added to a body that lies limp, and paused time 
     CHECK(f.life.size() == 0);
 }
 
+TEST_CASE("BodyLife: an animal's kin pants when spent or hot, a person never does") {
+    LivelyField f;
+    const size_t person = f.add(20.5f, 20.5f);
+    const size_t kin = f.add(30.5f, 20.5f);
+    f.bodies[kin].tongue = true;
+    f.snap.outdoorTemperature = 18.0f;
+    f.run(4.0f);
+    CHECK(f.life.pantOf(f.bodies[kin].id) < 0.05f);
+    const auto most = [&f](size_t i, float seconds) {
+        float out = 0.0f;
+        float before = f.pose(i).tongueHang + f.pose(i).tongueReach;
+        for (int k = 0; k < static_cast<int>(seconds * 60.0f); ++k) {
+            f.run(1.0f / 61.0f);
+            const BodyLifePose& p = f.pose(i);
+            const float sum = p.tongueReach + p.tongueHang + p.tongueUp;
+            CHECK(sum <= 1.001f);
+            CHECK(std::min({p.tongueReach, p.tongueHang, p.tongueUp}) >= 0.0f);
+            CHECK(std::fabs(p.tongueSide) <= 1.0f);
+            CHECK(std::fabs(sum - before) < 0.25f);  // no jumps
+            before = sum;
+            out = std::max(out, p.tongueHang);
+        }
+        return out;
+    };
+    // Hot.
+    f.snap.outdoorTemperature = 45.0f;
+    CHECK(most(kin, 8.0f) > 0.7f);
+    f.view(kin).job = JobType::Ingest;  // a full mouth
+    f.run(1.0f);
+    CHECK(f.pose(kin).tongueHang < 0.1f);
+    f.view(kin).job = JobType::None;
+    f.snap.outdoorTemperature = 18.0f;
+    f.run(15.0f);
+    CHECK(f.life.pantOf(f.bodies[kin].id) < 0.05f);
+    // Spent.
+    for (const size_t i : {person, kin}) f.view(i).sprinting = true;
+    CHECK(most(kin, 25.0f) > 0.6f);
+    CHECK(f.life.pantOf(f.bodies[person].id) == doctest::Approx(0.0f));
+    CHECK(f.pose(person).tongueHang == doctest::Approx(0.0f));
+}
+
+TEST_CASE("BodyLife: a kin licks its lips now and then and after a meal, and its hand only when it is free") {
+    LivelyField f;
+    const size_t kin = f.add(20.5f, 20.5f);
+    f.bodies[kin].tongue = true;
+    f.snap.outdoorTemperature = 18.0f;
+    f.view(kin).job = JobType::Ingest;
+    f.run(2.0f);
+    CHECK(f.pose(kin).tongueUp < 0.01f);
+    f.view(kin).job = JobType::None;
+    float up = 0.0f;
+    float left = 0.0f;
+    float right = 0.0f;
+    for (int k = 0; k < 150; ++k) {
+        f.run(1.0f / 61.0f);
+        up = std::max(up, f.pose(kin).tongueUp);
+        left = std::max(left, f.pose(kin).tongueSide);
+        right = std::min(right, f.pose(kin).tongueSide);
+    }
+    CHECK(up > 0.95f);
+    CHECK(left > 0.5f);
+    CHECK(right < -0.5f);
+    // Its hand is busy: never. Free: within a few minutes, for some seconds, and it lets go at once when it moves off.
+    const auto groomed = [&f, kin](float seconds) {
+        float most = 0.0f;
+        for (int k = 0; k < static_cast<int>(seconds * 30.0f) && most < 0.999f; ++k) {
+            f.run(0.5f / 30.0f, 30.0f);
+            most = std::max(most, f.pose(kin).groom);
+        }
+        return most;
+    };
+    CHECK(groomed(400.0f) == doctest::Approx(0.0f));
+    f.bodies[kin].handFree = true;
+    CHECK(groomed(400.0f) > 0.99f);
+    f.bodies[kin].vx = 1.4f;
+    f.run(0.9f);
+    CHECK(f.pose(kin).groom < 0.01f);
+}
+
 TEST_CASE("PlantTouch: grass parts round a walker and closes behind it, with no jumps") {
     PlantTouch touch;
     std::vector<PlantToucher> bodies{{7, 10.0f, 10.0f, 0.0f, 0.5f, 1.8f}};
