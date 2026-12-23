@@ -14,6 +14,7 @@
 namespace colony {
 
 class DefDatabase;
+class FallRule;
 class HealthSystem;
 class Map;
 class MeleeSystem;
@@ -323,6 +324,10 @@ public:
     uint64_t hardLandings() const { return hardLandings_; }
     // A fall that ends in a hard landing (the Sim hurts the body and knocks it flat): the pawn, how far it fell (m), and
     // the way it was going (a unit vector, or nought).
+    // Who falls how hard (Falls.h). Unset: hardFromM for everybody, and water is no softer.
+    void setFalls(const FallRule* falls) { falls_ = falls; }
+    // Sends a body tumbling with this level speed, metres a second (Thrown.h). Unset: nobody steps off a floating rock.
+    void setTumble(std::function<bool(Entity, float, float)> fn) { tumble_ = std::move(fn); }
     void setHardLanding(std::function<void(Entity, float, float, float)> fn) { hardLanding_ = std::move(fn); }
     uint64_t rolls() const { return rolls_; }
     uint64_t fallsOff() const { return fallsOff_; }
@@ -342,6 +347,9 @@ private:
                     float edge, int64_t now, bool apply = true);
     bool startDrop(Entity pawn, float x, float y, float z, int level, float ux, float uy, float speed, int64_t now,
                    bool letGo);
+    void dropTo(Entity pawn, float x, float y, float z, float x1, float y1, float landZ, int landLevel, bool floor, float speed, int64_t now,
+                bool letGo);
+    bool stepOffRock(Entity pawn, const Position& pos, float z, float ux, float uy, float speed);
     void startLand(Entity pawn, Traverse& t, int64_t now);
     void advance(Entity pawn, Traverse& t, int64_t now);
     void finish(Entity pawn, const Traverse& t);
@@ -362,6 +370,8 @@ private:
     MeleeSystem& melee_;
     HealthSystem& health_;
     ParkourRules rules_;
+    const FallRule* falls_ = nullptr;
+    std::function<bool(Entity, float, float)> tumble_;
     int64_t now_ = 0;
     std::vector<Entity> order_;
     uint64_t vaults_ = 0;

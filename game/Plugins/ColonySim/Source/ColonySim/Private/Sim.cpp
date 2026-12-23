@@ -37,6 +37,7 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/FieldCare.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/BaseWear.h"
@@ -1178,6 +1179,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (at == nullptr || thing == nullptr || !map_.solids().any(at->level)) {
             return;
         }
+    falls_ = std::make_unique<FallRule>(*defs_, map_);
+    parkour_->setFalls(falls_.get());
         const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
         const Entity struck = map_.solids().firstHitFrom(at->x, at->y, at->x + dx, at->y + dy, kPawnRadius * kSolidBodyShare, at->level);
         if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
@@ -2182,7 +2185,8 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
         return;
     }
     const ParkourRules& rules = parkour_->rules();
-    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - rules.hardFromM);
+    const FallHurt fall = falls_->hurt(pawn, height);
+    const float amount = fall.blunt;
     const DefId blunt = health_->damageTypeId("Blunt");
     if (blunt.valid() && amount > 0.0f) {
         const std::vector<BodyPartInfo> parts = health_->bodyParts(reg.get<Thing>(pawn).def);
@@ -2202,6 +2206,9 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
     from.x = at.x - ux;
     from.y = at.y - uy;
     combat_->knockDown(pawn, from, amount, std::max(1, static_cast<int>(std::lround(rules.hardLandDownSeconds * 30.0f))));
+    if (fall.deadly) {
+        health_->kill(pawn, DeathCause::Wounds);
+    }
 }
 
 void Sim::applySleepCommand(const SleepCommand& sleep, uint64_t id) {
