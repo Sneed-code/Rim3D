@@ -1,10 +1,15 @@
 // The cloth rule without Unreal (docs/design/cloth.md):
 //   cloth --stats [hang] [substeps]    simulates every hang, prints stretch, lean and cost, and fails when something is off
 //   cloth --film <out.bin> [hang]      the far films as the game keeps them (three floats a point)
-//   cloth --scene <scene.json> <film.bin> <out.bin>
-//                                      poses of pieces and worn cloth over time, for tools/cloth/film.py
+//   cloth --dress <model> <in> <out> [detail]
+//                                      a model's cloth as the game dresses it (assets/cloth_pieces.json); files as readModel has them
+//   cloth --crease <size> <out.bin>    the tile of small creases, floats
+//   cloth --scene <scene.json> <film.bin> <out>
+//                                      dressed models and worn cloth moving in the wind, for tools/cloth/film.py: the models as
+//                                      <out>.<n>, the points of their cloth and of what is worn, frame by frame, as <out>
 
 #include "ColonySim/ClothMotion.h"
+#include "ColonySim/ClothPiece.h"
 #include "ColonySim/ClothVec.h"
 
 #include <algorithm>
@@ -42,6 +47,61 @@ void toolSpread(int count, const std::function<void(int)>& work) {
     }
 }
 
+// A model as tools/cloth/model.py writes it: parts, each a name, points of 18 floats (ModelPoint) and corners.
+bool readModel(const char* file, std::vector<ModelPart>& out) {
+    std::ifstream in(file, std::ios::binary);
+    const auto number = [&in] {
+        int32_t n = 0;
+        in.read(reinterpret_cast<char*>(&n), 4);
+        return static_cast<size_t>(std::max(n, 0));
+    };
+    out.resize(number());
+    for (ModelPart& part : out) {
+        part.slot.resize(number());
+        in.read(part.slot.data(), static_cast<std::streamsize>(part.slot.size()));
+        part.points.resize(number());
+        in.read(reinterpret_cast<char*>(part.points.data()), static_cast<std::streamsize>(part.points.size() * sizeof(ModelPoint)));
+        part.corners.resize(number());
+        in.read(reinterpret_cast<char*>(part.corners.data()), static_cast<std::streamsize>(part.corners.size() * sizeof(int)));
+    }
+    return static_cast<bool>(in) && !out.empty();
+}
+void writeModel(const std::string& file, const std::vector<ModelPart>& parts) {
+    std::ofstream out(file, std::ios::binary);
+    const auto number = [&out](size_t n) {
+        const int32_t value = static_cast<int32_t>(n);
+        out.write(reinterpret_cast<const char*>(&value), 4);
+    };
+    number(parts.size());
+    for (const ModelPart& part : parts) {
+        number(part.slot.size());
+        out.write(part.slot.data(), static_cast<std::streamsize>(part.slot.size()));
+        number(part.points.size());
+        out.write(reinterpret_cast<const char*>(part.points.data()), static_cast<std::streamsize>(part.points.size() * sizeof(ModelPoint)));
+        number(part.corners.size());
+        out.write(reinterpret_cast<const char*>(part.corners.data()), static_cast<std::streamsize>(part.corners.size() * sizeof(int)));
+    }
+}
+
+std::vector<PieceFound> dressAll(const Rules& rules, const std::string& name, std::vector<ModelPart>& parts, int detail) {
+    std::ifstream in(COLONY_DATA_DIR "/../assets/cloth_pieces.json", std::ios::binary);
+    std::ostringstream text;
+    text << in.rdbuf();
+    std::vector<PieceRule> pieces;
+    std::string error;
+    if (!readPieceRules(text.str(), pieces, error)) {
+        std::printf("cloth_pieces.json: %s\n", error.c_str());
+        return {};
+    }
+    std::vector<PieceFound> found;
+    size_t from = 0;
+    while (const PieceRule* rule = pieceRuleFor(pieces, name, from)) {
+        const std::vector<PieceFound> more = dressModel(*rule, rules, parts, detail);
+        found.insert(found.end(), more.begin(), more.end());
+    }
+    return found;
+}
+
 // The weather and the pieces of a scene file, run as the game does: the film for all, the nearest `live` pieces simulated.
 // Writes for every frame every piece's points in its own frame, then every worn piece's in the world.
 int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile, const char* filmFile, const char* outFile) {
@@ -64,24 +124,55 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
     }
     const float fps = scene.value("fps", 24.0f);
     const int frames = scene.value("frames", 24), before = scene.value("before", 0), substeps = scene.value("substeps", 10);
+    // Every model once, then every place it stands.
+    struct Stood {
+        size_t model = 0;
+        Standing at;
+        std::vector<uint64_t> keys;
+    };
+    std::vector<std::vector<ModelPart>> models;
+    std::vector<std::vector<PieceFound>> found;
+    std::vector<Stood> stood;
     std::vector<Live::Want> wants;
-    for (const ToolJson& one : scene["pieces"]) {
-        Live::Want want;
-        want.key = wants.size() + 1;
-        want.piece.hang = rules.hang(one["hang"].get<std::string>());
-        if (want.piece.hang < 0) {
-            std::printf("no hang %s\n", one["hang"].get<std::string>().c_str());
+    for (const ToolJson& one : scene["models"]) {
+        std::vector<ModelPart> parts;
+        const std::string name = one["mesh"].get<std::string>();
+        if (!readModel(one["file"].get<std::string>().c_str(), parts)) {
+            std::printf("cannot read %s\n", name.c_str());
             return 1;
         }
-        const Hang& hang = rules.hangs[static_cast<size_t>(want.piece.hang)];
-        want.piece.width = one.value("width", hang.width);
-        want.piece.height = one.value("height", hang.height);
-        want.piece.scale = one.value("scale", 1.0f);
-        want.piece.yaw = one.value("yaw", 0.0f);
-        want.piece.seed = one.value("seed", 0.0f);
-        want.piece.outdoors = one.value("outdoors", true);
-        want.piece.pivot = toolVec(one["pivot"]);
-        wants.push_back(want);
+        found.push_back(dressAll(rules, name, parts, 0));
+        std::printf("%s: %zu pieces\n", name.c_str(), found.back().size());
+        writeModel(std::string(outFile) + "." + std::to_string(models.size()), parts);
+        for (const ToolJson& place : one["at"]) {
+            Stood now;
+            now.model = models.size();
+            now.at.at = toolVec(place["pivot"]);
+            now.at.yaw = place.value("yaw", 0.0f);
+            now.at.scale = place.value("scale", 1.0f);
+            now.at.open = place.value("open", 1.0f);
+            for (const PieceFound& piece : found.back()) {
+                Live::Want want;
+                want.key = wants.size() + 1;
+                want.piece.hang = piece.hang;
+                want.piece.width = piece.width;
+                want.piece.height = piece.height;
+                want.piece.scale = now.at.scale;
+                want.piece.yaw = now.at.yaw + piece.yaw;
+                want.piece.seed = pieceSeed(piece.width, piece.height);
+                want.piece.open = now.at.open;
+                want.piece.pivot = now.at.at;
+                const float c = std::cos(now.at.yaw), si = std::sin(now.at.yaw);
+                want.piece.origin = {now.at.at.x + (piece.top.x * c - piece.top.y * si) * now.at.scale,
+                                     now.at.at.y + (piece.top.x * si + piece.top.y * c) * now.at.scale, now.at.at.z + piece.top.z * now.at.scale};
+                now.keys.push_back(want.key);
+                if (place.value("near", false)) {
+                    wants.push_back(want);
+                }
+            }
+            stood.push_back(now);
+        }
+        models.push_back(std::move(parts));
     }
     std::vector<Capsule> bodies;
     for (const ToolJson& one : scene["bodies"]) {
@@ -144,36 +235,36 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
             continue;
         }
         std::vector<Vec> all;
-        for (const Live::Want& want : wants) {
-            const Piece& piece = want.piece;
-            Sheet flat;
-            Hang hang = rules.hangs[static_cast<size_t>(piece.hang)];
-            hang.drop *= piece.height / hang.height;
-            hang.width = piece.width;
-            hang.height = piece.height;
-            flat.hang(hang, *rules.fabric(hang.fabric), shape.cols, shape.rows, 1U);
-            const Live::Slot* near = nullptr;
-            for (const Live::Slot& slot : live.slots()) {
-                near = slot.key == want.key ? &slot : near;
-            }
-            for (int j = 0; j < shape.rows; ++j) {
-                for (int i = 0; i < shape.cols; ++i) {
-                    const size_t n = static_cast<size_t>(j * shape.cols + i);
-                    Vec off = pose(rules, motion, piece, weather, static_cast<float>(i) / static_cast<float>(shape.cols - 1),
-                                   static_cast<float>(j) / static_cast<float>(shape.rows - 1));
-                    if (near) {
-                        off = mix(off, near->off[n], near->share);
+        for (const Stood& one : stood) {
+            std::vector<const ModelPoint*> points;
+            for (const ModelPart& part : models[one.model]) {
+                for (const ModelPoint& point : part.points) {
+                    if (point.cloth[2] >= kPieceMark - 0.5f) {
+                        points.push_back(&point);
                     }
-                    all.push_back(flat.flat()[n] + off);
                 }
             }
+            const size_t base = all.size();
+            all.resize(base + points.size());
+            toolSpread(4, [&](int first) {
+                for (size_t n = static_cast<size_t>(first); n < points.size(); n += 4) {
+                    const Live::Slot* near = nullptr;
+                    for (const Live::Slot& slot : live.slots()) {
+                        if (slot.key != 0 && distance(slot.piece.pivot, one.at.at) < 0.01f && slot.piece.width == points[n]->cloth[4] && slot.piece.height == points[n]->cloth[5]) {
+                            near = &slot;
+                        }
+                    }
+                    Vec normal;
+                    all[base + n] = drape(rules, motion, weather, near, one.at, *points[n], normal);
+                }
+            });
         }
         for (const Sheet& sheet : worn) {
             all.insert(all.end(), sheet.points().begin(), sheet.points().end());
         }
         out.write(reinterpret_cast<const char*>(all.data()), static_cast<std::streamsize>(all.size() * sizeof(Vec)));
     }
-    std::printf("%d frames, %zu pieces, %zu worn, %.2f ms a frame on 4 threads\n", frames, wants.size(), worn.size(), spent / static_cast<double>(frames + before));
+    std::printf("%d frames, %zu near pieces, %zu worn, %.2f ms a frame on 4 threads\n", frames, wants.size(), worn.size(), spent / static_cast<double>(frames + before));
     return 0;
 }
 
@@ -191,6 +282,26 @@ int main(int argc, char** argv) {
         return 1;
     }
     const std::string what = argc > 1 ? argv[1] : "--stats";
+    if (what == "--dress" && argc > 4) {
+        std::vector<ModelPart> parts;
+        if (!readModel(argv[3], parts)) {
+            std::printf("cannot read %s\n", argv[3]);
+            return 1;
+        }
+        for (const PieceFound& piece : dressAll(rules, argv[2], parts, argc > 5 ? std::atoi(argv[5]) : 0)) {
+            std::printf("%s: %s %.2f x %.2f m, turned %.0f, top (%.2f %.2f %.2f)%s\n", argv[2], rules.hangs[static_cast<size_t>(piece.hang)].name.c_str(), static_cast<double>(piece.width),
+                        static_cast<double>(piece.height), static_cast<double>(piece.yaw * 57.2958f), static_cast<double>(piece.top.x), static_cast<double>(piece.top.y),
+                        static_cast<double>(piece.top.z), piece.fresh ? ", new sheet" : "");
+        }
+        writeModel(argv[4], parts);
+        return 0;
+    }
+    if (what == "--crease" && argc > 3) {
+        const std::vector<float> tile = creaseTile(std::atoi(argv[2]), 5U);
+        std::ofstream out(argv[3], std::ios::binary);
+        out.write(reinterpret_cast<const char*>(tile.data()), static_cast<std::streamsize>(tile.size() * sizeof(float)));
+        return 0;
+    }
     if (what == "--scene" && argc > 4) {
         return runScene(rules, shape, argv[2], argv[3], argv[4]);
     }

@@ -75,6 +75,9 @@ struct Hang {
     std::vector<Vec> boxes;  // Lie::Over: pairs of middle and half size
 };
 
+// Where the point (u, v) of a cloth is when it is stretched flat on its frame.
+COLONY_API Vec flatOf(const Hang& hang, float u, float v);
+
 struct Capsule {
     Vec a, b;
     float ra = 0.1f, rb = 0.1f;
@@ -104,8 +107,8 @@ struct Wind {
 };
 COLONY_API Vec windAt(const Wind& wind, const Vec& at, float time);
 
-// Metres per second at the weather's strength 1 (UWindSubsystem's Wind.MetresPerSecond).
-constexpr float kWindMetres = 6.0f;
+// Metres per second at the weather's strength 1: UWindSubsystem's 6, less what houses and ground take from it down here.
+constexpr float kWindMetres = 4.2f;
 
 class COLONY_API Sheet {
 public:

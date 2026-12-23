@@ -56,9 +56,10 @@ struct Piece {
     int hang = 0;
     float width = 1.0f, height = 1.0f;  // its own size, in its model's metres
     float scale = 1.0f;                 // of the instance
-    Vec pivot;                          // the instance's place, metres
+    Vec pivot;                          // the instance's place, metres: which gust it feels
+    Vec origin;                         // the middle of its own top edge, metres: only live cloth needs it, to know what is near
     float yaw = 0.0f;                   // its turn, radians
-    bool outdoors = true;
+    float open = 1.0f;                  // how open to the sky it is, 0 to 1: still under a roof
     float seed = 0.0f;                  // tells cloths of one model apart
 };
 
@@ -67,6 +68,9 @@ COLONY_API float gustAt(const Weather& weather, float x, float y);
 COLONY_API float pushOn(const Rules& rules, const Piece& piece, const Weather& weather);
 // Where the point (u, v) of the cloth is, from its place in the flat frame; the piece's own metres.
 COLONY_API Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const Weather& weather, float u, float v);
+
+// The same for a piece at rest in still air.
+COLONY_API Vec restOf(const Rules& rules, const Motion& motion, const Piece& piece, float u, float v);
 
 // Near cloth: the pieces closest to the eye are simulated as they hang, with the bodies about them. A slot holds one piece; its
 // share eases in and out over the far film.

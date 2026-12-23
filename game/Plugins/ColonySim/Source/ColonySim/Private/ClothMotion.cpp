@@ -48,8 +48,8 @@ Vec filmWind(const Hang& hang, float strength) {
     if (hang.swivel) {
         return {speed, 0.0f, 0.0f};
     }
-    // Along a wall the wind slides and tugs; anything free takes it nearly square, never quite.
-    const float turn = hang.wall >= 0.0f ? 1.05f : 0.35f;
+    // Along a wall the wind slides past and lifts it off; anything free takes it nearly square, never quite.
+    const float turn = hang.wall >= 0.0f ? 1.72f : 0.35f;
     return {speed * std::sin(turn), speed * std::cos(turn), hang.lie == Lie::Out ? 0.12f * speed : 0.0f};
 }
 
@@ -141,14 +141,11 @@ float gustAt(const Weather& w, float x, float y) {
 float pushOn(const Rules& rules, const Piece& piece, const Weather& weather) {
     const Hang& hang = rules.hangs[static_cast<size_t>(piece.hang)];
     const Fabric* fabric = rules.fabric(hang.fabric);
-    if (!piece.outdoors) {
-        return 0.0f;
-    }
     float along = 0.0f, into = 0.0f;
     motionTurn(piece, weather, along, into);
     const float edge = hang.swivel ? 1.0f : 0.5f + 0.5f * std::fabs(into);
     const float heavy = 1.0f / std::sqrt(1.0f + (fabric ? fabric->soak : 0.0f) * std::clamp(weather.wet, 0.0f, 1.0f));
-    return weather.strength * (1.0f + weather.gustShare * gustAt(weather, piece.pivot.x, piece.pivot.y)) * edge * heavy;
+    return weather.strength * piece.open * (1.0f + weather.gustShare * gustAt(weather, piece.pivot.x, piece.pivot.y)) * edge * heavy;
 }
 
 Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const Weather& weather, float u, float v) {
@@ -191,6 +188,12 @@ Vec pose(const Rules& rules, const Motion& motion, const Piece& piece, const Wea
         const Vec bent = lean - still;
         off = still + Vec{bent.x, bent.y * side, bent.z} + (all - lean) * swing;
     }
+    return {off.x * piece.width / hang.width, off.y * piece.height / hang.height, off.z * piece.height / hang.height};
+}
+
+Vec restOf(const Rules& rules, const Motion& motion, const Piece& piece, float u, float v) {
+    const Hang& hang = rules.hangs[static_cast<size_t>(piece.hang)];
+    const Vec off = motionSample(motion, piece.hang, 0, motion.shape.frames, u, v);
     return {off.x * piece.width / hang.width, off.y * piece.height / hang.height, off.z * piece.height / hang.height};
 }
 
@@ -288,7 +291,7 @@ void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bo
         const float real = piece.scale;
         const float c = std::cos(piece.yaw), s = std::sin(piece.yaw);
         const auto into = [&](const Vec& p) {
-            const Vec q = p - piece.pivot;
+            const Vec q = p - piece.origin;
             return Vec{q.x * c + q.y * s, -q.x * s + q.y * c, q.z};
         };
         Shapes shapes;
@@ -302,7 +305,7 @@ void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bo
         // The film's own eddies, on a clock that runs on; the gust and the wind's turn are the weather's.
         const Hang& hang = rules_->hangs[static_cast<size_t>(piece.hang)];
         Wind wind;
-        const float gust = piece.outdoors ? 1.0f + weather.gustShare * gustAt(weather, piece.pivot.x, piece.pivot.y) : 0.0f;
+        const float gust = piece.open * (1.0f + weather.gustShare * gustAt(weather, piece.pivot.x, piece.pivot.y));
         const float speed = weather.strength * gust * kWindMetres;
         wind.velocity = {speed * (weather.dirX * c + weather.dirY * s), speed * (-weather.dirX * s + weather.dirY * c),
                          hang.lie == Lie::Out ? 0.12f * speed : 0.0f};

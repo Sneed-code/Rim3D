@@ -12,7 +12,7 @@ namespace {
 
 constexpr float kClothGravity = 9.81f;
 constexpr float kClothAir = 1.2f;       // kg per cubic metre
-constexpr float kClothPush = 1.15f;     // pressure of the wind square on
+constexpr float kClothPush = 1.0f;     // pressure of the wind square on
 constexpr float kClothMost = 1.015f;
 constexpr float kClothThrow = 1500.0f;  // m/s2 per metre of face
 constexpr float kClothRub = 0.06f;      // and along it
@@ -33,6 +33,20 @@ float clothUnit(uint32_t seed, uint32_t n) {
 }
 
 }  // namespace
+
+Vec flatOf(const Hang& hang, float u, float v) {
+    const float x = (u - 0.5f) * hang.width;
+    if (hang.lie == Lie::Out) {
+        const float main = 1.0f - hang.valance;
+        const float slope = hang.height * main;
+        const float s = std::min(v / main, 1.0f);
+        return {x, -s * std::sqrt(std::max(0.01f, slope * slope - hang.drop * hang.drop)), -s * hang.drop - std::max(0.0f, v - main) * hang.height};
+    }
+    if (hang.lie == Lie::Over) {
+        return {x, (0.5f - v) * hang.height, 0.0f};
+    }
+    return {x, 0.0f, -v * hang.height};
+}
 
 Vec windAt(const Wind& wind, const Vec& at, float time) {
     const float speed = length(wind.velocity);
@@ -206,7 +220,7 @@ void Sheet::hang(const Hang& hang, const Fabric& fabric, int cols, int rows, uin
     const size_t count = static_cast<size_t>(cols_) * static_cast<size_t>(rows_);
     const float longer = 1.0f + hang.slack;
     const float du = hang.width * (hang.lie == Lie::Down ? 1.0f / std::max(hang.gather, 0.1f) : longer) / static_cast<float>(cols_ - 1);
-    const float dv = hang.height * (hang.lie == Lie::Out ? longer : 1.0f) / static_cast<float>(rows_ - 1);
+    const float dv = hang.height * (hang.lie == Lie::Over ? 1.0f : longer) / static_cast<float>(rows_ - 1);
     build(du, dv, seed, hang.rips);
     reachOwn_ = 0.8f * std::min(du, dv);
 
@@ -214,31 +228,40 @@ void Sheet::hang(const Hang& hang, const Fabric& fabric, int cols, int rows, uin
     p_.assign(count, {});
     flat_.assign(count, {});
     const float narrow = hang.width / static_cast<float>(cols_ - 1);
-    const float pleat = 0.5f * std::sqrt(std::max(0.0f, du * du - narrow * narrow));
-    const float reachOut = std::sqrt(std::max(0.01f, hang.height * (1.0f - hang.valance) * hang.height * (1.0f - hang.valance) - hang.drop * hang.drop));
+    // Pushed together along its top it stands in pleats: it goes out and back in runs of two to four points, uneven as a hand
+    // leaves them, no further from point to point than the cloth is long.
+    const float pleat = std::sqrt(std::max(0.0f, du * du - narrow * narrow));
+    std::vector<float> pleats(static_cast<size_t>(cols_), 0.0f);
+    {
+        const bool bEven = hang.gather < 0.8f;
+        float way = 1.0f, deep = 1.0f;
+        int run = 0;
+        uint32_t turnNo = 0;
+        for (size_t i = 1; i < pleats.size(); ++i) {
+            if (run-- <= 0) {
+                way = -way;
+                run = bEven ? 1 : 1 + static_cast<int>(3.0f * clothUnit(seed, 300U + turnNo));
+                deep = (bEven ? 0.85f : 0.45f) + (bEven ? 0.15f : 0.55f) * clothUnit(seed, 330U + turnNo);
+                ++turnNo;
+            }
+            // Never far from the line it hangs on.
+            if (std::fabs(pleats[i - 1] + way * pleat) > 3.0f * pleat) {
+                way = -way;
+            }
+            pleats[i] = pleats[i - 1] + way * pleat * deep;
+        }
+    }
     for (int j = 0; j < rows_; ++j) {
         for (int i = 0; i < cols_; ++i) {
             const float u = static_cast<float>(i) / static_cast<float>(cols_ - 1);
             const float v = static_cast<float>(j) / static_cast<float>(rows_ - 1);
-            const float x = (u - 0.5f) * hang.width;
-            Vec flat;
-            if (hang.lie == Lie::Out) {
-                const float main = 1.0f - hang.valance;
-                const float s = std::min(v / main, 1.0f);
-                flat = {x, -s * reachOut, -s * hang.drop - std::max(0.0f, v - main) * hang.height};
-            } else if (hang.lie == Lie::Over) {
-                flat = {x, (0.5f - v) * hang.height, 0.0f};
-            } else {
-                flat = {x, 0.0f, -v * hang.height};
-            }
+            const Vec flat = flatOf(hang, u, v);
             const size_t n = static_cast<size_t>(at(i, j));
             flat_[n] = flat;
             Vec start = flat;
             if (hang.lie == Lie::Down) {
                 start.z -= hang.sag * 4.0f * u * (1.0f - u);
-                // Pleats: three points a side, uneven as a hand pushes them.
-                const int turn = (i / 2) % 2;
-                start.y += (turn ? 1.0f : -1.0f) * pleat * (0.6f + 0.4f * clothUnit(seed, 300U + static_cast<uint32_t>(i / 2)));
+                start.y += pleats[static_cast<size_t>(i)];
             }
             const float bump = 0.004f;
             start.y += bump * (clothUnit(seed, 1000U + static_cast<uint32_t>(n)) - 0.5f);

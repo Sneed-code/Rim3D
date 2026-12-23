@@ -50,6 +50,12 @@ target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_S
 add_executable(district Tools/district/main.cpp)
 target_link_libraries(district PRIVATE colonysim colonysim_thirdparty)
 
+# The cloth rule: checks every hang, makes the films and the poses for pictures (docs/design/cloth.md).
+find_package(Threads REQUIRED)
+add_executable(cloth Tools/cloth/main.cpp)
+target_link_libraries(cloth PRIVATE colonysim colonysim_thirdparty Threads::Threads)
+target_compile_definitions(cloth PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
 enable_testing()
 add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
