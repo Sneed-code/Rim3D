@@ -50,6 +50,12 @@ def agx(c):
     return np.clip(v @ back.T, 0, 1)
 
 
+def soft(a):
+    """Blurred by a pixel: a hair of root has one depth and the sky behind it another."""
+    a = np.pad(a, 1, mode="edge")
+    return sum(a[1 + y:a.shape[0] - 1 + y, 1 + x:a.shape[1] - 1 + x] * (2 - abs(x)) * (2 - abs(y)) for x in (-1, 0, 1) for y in (-1, 0, 1)) / 16
+
+
 def main():
     dump, path = ARGV[0], ARGV[1]
     j, cam = json.load(open(f"{dump}/rocks.json")), json.load(open(path.replace(".exr", ".json")))
@@ -66,6 +72,12 @@ def main():
     px = (np.arange(w) + 0.5 - w / 2) / w * 36 / cam["lens"]
     py = (h / 2 - np.arange(h) - 0.5) / w * 36 / cam["lens"]
     ray = ahead + px[None, :, None] * right + py[:, None, None] * up
+    pano = path.split("/")[-1].startswith("pano")
+    if pano:
+        lon, lat = (np.arange(w) + 0.5 - w / 2) / w * 2 * np.pi, (h / 2 - np.arange(h) - 0.5) / h * np.pi
+        level = np.array([ahead[0], ahead[1], 0]) / np.hypot(ahead[0], ahead[1])
+        beside = np.cross((0, 0, 1), level)
+        ray = (np.cos(lat)[:, None, None] * (np.cos(lon)[None, :, None] * level + np.sin(lon)[None, :, None] * beside) + np.sin(lat)[:, None, None] * np.array([0, 0, 1.0])).astype("f")
     long = np.linalg.norm(ray, axis=-1)
     ray /= long[..., None]
     sky = depth > 5e4
@@ -81,12 +93,12 @@ def main():
     tau = through(1 / reach, 100.0, 900.0) + through(1 / 5200.0, 40.0, 55.0)
     rgb = np.where(sky[..., None], rgb * (0.95, 1.12, 1.12), rgb)  # the photographed sky is a cold one
     tau = np.where(sky, tau * np.clip(1 - ray[..., 2] * 2.2, 0.0, 1) , tau)
-    sun = np.array([-0.45, -0.65, 0.61])
+    sun = np.array(cam.get("sun", [-0.45, 0.65, 0.61]))
     glow = np.clip(ray @ sun, 0, 1)[..., None] ** 4
     air = np.array([0.74, 0.86, 0.97]) * (1.25 - 0.2 * glow) + np.array([1.0, 0.86, 0.66]) * 0.55 * glow
-    lift = np.exp(-np.maximum(tau, 0))[..., None]
+    lift = soft(np.exp(-np.maximum(tau, 0)))[..., None]
     leaf = np.clip((rgb[..., 1:2] - np.maximum(rgb[..., 0:1], rgb[..., 2:3])) / (rgb[..., 1:2] + 1e-4) * 4, 0, 1) * ~sky[..., None]
-    rgb = rgb * (1 + leaf * np.array([0.35, 0.42, 0.0]))  # sun through the leaves, which the preview's flat ones miss
+    rgb = rgb * (1 + leaf * np.array([0.24, 0.26, 0.0]))  # sun through the leaves, which the preview's flat ones miss
     rgb = rgb * lift + air * (1 - lift)
     # Banks of mist, from the furthest to the nearest. Soft balls of it, torn by noise.
     banks = [m for d in j["dress"].values() for m in d["mist"]]
@@ -115,7 +127,12 @@ def main():
             torn = fbm(q / (radius * np.array([0.30, 0.30, 0.13 if height < radius * 0.5 else 0.5])) + (x, 0, 0), 5)
             total += np.clip(1 - e, 0, 1) ** 2 * np.clip((torn - 0.46) * 4.5, 0, 1.5) * (s1 - s0) / steps
         cover = 1 - np.exp(-total / radius * thick * 1.0 * arg("--mist", 1.0))
-        rgb[ys, xs] += (np.array([0.80, 0.87, 0.93]) - rgb[ys, xs]) * cover[:, None]
+        bank = np.zeros((h, w), "f")
+        bank[ys, xs] = cover
+        rgb += (np.array([0.86, 0.93, 0.98]) - rgb) * soft(bank)[..., None]
+    if pano:  # light for another scene: as it is, no film look
+        half = np.dstack([rgb, np.ones((h, w), "f")]).astype(np.float16)
+        OpenEXR.File({"compression": OpenEXR.ZIP_COMPRESSION, "type": OpenEXR.scanlineimage}, {"RGB": half[..., :3].copy()}).write(arg("--out", path.replace(".exr", ".jpg")).replace(".jpg", "_light.exr"))
     rgb *= 2 ** arg("--exposure", 0.8)
     out = (agx(rgb) * 255 + np.random.default_rng(1).random(rgb.shape)).clip(0, 255).astype("u1")
     Image.fromarray(out).save(arg("--out", path.replace(".exr", ".jpg")), quality=93)

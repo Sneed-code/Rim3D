@@ -10,6 +10,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/SkyDress.h"
@@ -309,6 +310,23 @@ TEST_CASE("sky rocks: what they wear is the same every time, sits on the rock, a
         }
     }
     CHECK(strands > 20);
+}
+
+TEST_CASE("sky rocks: a clearing shut in by trees up there is no room, and gets no roof") {
+    auto sim = skySim();
+    SKY_REQUIRE(sim != nullptr);
+    sim->step();
+    int rooms = 0;
+    for (const Room& room : sim->rooms().rooms()) {
+        if (room.bounds.level == Map::kSkyLevel) {
+            ++rooms;
+            CHECK(room.outdoors());
+        }
+    }
+    CHECK(rooms > 0);
+    for (const auto& mark : sim->rooms().roofMarks()) {
+        CHECK(mark.first < static_cast<uint64_t>(sim->map().width()) * static_cast<uint64_t>(sim->map().height()) * Map::kLevels);
+    }
 }
 
 TEST_CASE("sky rocks: every plant and ore they name exists") {

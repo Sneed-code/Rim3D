@@ -295,6 +295,15 @@ private:
         });
     }
 
+    // In front of falling water, all the way down: nothing grows out into it.
+    bool inWater(const SkyVec& p, float reach) const {
+        return std::any_of(rocks_.falls().begin(), rocks_.falls().end(), [&](const SkyWater& f) {
+            const float side = -(p[0] - f.x) * f.ny + (p[1] - f.y) * f.nx;
+            const float out = (p[0] - f.x) * f.nx + (p[1] - f.y) * f.ny;
+            return f.rock == id_ && std::fabs(side) < f.widthM * 0.6f + reach && out > -5.0f && p[2] < f.z + 6.0f && p[2] > f.z - f.dropM * 0.7f;
+        });
+    }
+
     bool plant(SkyDressRules::Group group, const SkyVec& at, const SkyVec& out, const SkyVec& up, float scale, uint32_t pick) {
         const auto [first, last] = rules_.group[static_cast<size_t>(group)];
         float whole = 0.0f;
@@ -367,7 +376,7 @@ private:
             const float patch = skyPatch(seed_ ^ 0x6EE4u, s.at, 9.0f);
             const float strands = skyPatch(seed_ ^ 0x4A46u, s.at, 7.0f);  // what hangs, hangs in bunches
             if (s.n[2] > 0.55f) {
-                if (inStream(s.at) || nearNest(s.at, 0.0f)) {
+                if (inStream(s.at) || nearNest(s.at, -1.6f) || (nearNest(s.at, 0.0f) && pick % 3u != 0u)) {
                     continue;
                 }
                 const bool top = s.at[2] > brow;
@@ -376,9 +385,12 @@ private:
                     plant(top && !fragment ? SkyDressRules::Floor : SkyDressRules::Ledge, s.at, level, up, 0.7f + 0.7f * static_cast<float>(pick % 1000u) * 0.001f, pick);
                 }
                 // Little trees on ledges and on fragments; the walkable tops' are the sim's.
-                if ((fragment ? rock_.radiusM > 2.0f : !top) && roll > 0.9f && patch > 0.38f && trunks.take(s.at, fragment ? 2.0f : 4.5f)) {
+                if ((fragment ? rock_.radiusM > 2.0f : !top) && roll > 0.9f && patch > 0.38f && !inWater(s.at, 3.5f) && trunks.take(s.at, fragment ? 2.0f : 4.5f)) {
                     plant(SkyDressRules::Small, s.at, level, {0.0f, 0.0f, 1.0f}, fragment ? std::min(1.0f, 0.25f + rock_.radiusM * 0.11f) : 0.6f + 0.5f * patch, pick ^ 1u);
                 }
+                continue;
+            }
+            if (inWater(s.at, 0.4f)) {
                 continue;
             }
             const float drop = s.at[2] - lowest(s.at[0], s.at[1]);
@@ -386,7 +398,7 @@ private:
             // and leave the rock bare between them.
             const float upper = std::clamp((s.at[2] - rocks_.beltM(id_)) / std::max(1.0f, rock_.topM - rocks_.beltM(id_)), -0.5f, 1.0f);
             const float mantle = skyPatch(seed_ ^ 0xD4A9u, {s.at[0], s.at[1], s.at[2] * 0.45f}, 12.0f) + 0.42f * (upper - 0.55f) + 0.25f * std::max(0.0f, s.n[2]);
-            if (s.n[2] > -0.35f && mantle > 0.56f && !inFall(s.at, 2.0f) && drapes.take(s.at, fragment ? 0.6f : 1.25f + 2.0f * std::max(0.0f, 0.75f - mantle))) {
+            if (s.n[2] > -0.35f && mantle > 0.56f && !inWater(s.at, 1.8f) && drapes.take(s.at, fragment ? 0.6f : 1.25f + 2.0f * std::max(0.0f, 0.75f - mantle))) {
                 const float size = fragment ? std::min(0.9f, 0.3f + rock_.radiusM * 0.09f) : 0.75f + 0.85f * static_cast<float>(pick % 983u) * 0.001f;
                 const SkyVec up = skyNorm(skyAdd({0.0f, 0.0f, 1.0f}, s.n, 0.75f));
                 plant(SkyDressRules::Drape, skyAdd(s.at, s.n, -0.05f), level, up, size, pick);
@@ -415,7 +427,22 @@ private:
             const float sheet = skyPatch(seed_ ^ 0x1331u, s.at, 14.0f) + 0.35f * (high - 0.5f);
             if (s.n[2] > -0.5f && sheet > 0.51f && roll * per < rules_.wallPerM2 * 9.0f * (sheet - 0.46f) && climbers.take(s.at, 0.7f)) {
                 const SkyVec flat = skyNorm({s.n[0], s.n[1], std::clamp(s.n[2], -0.2f, 0.2f)});
-                plant(SkyDressRules::Wall, skyAdd(s.at, s.n, 0.04f), flat, skyNorm(skyCross(flat, skyNorm(skyCross({0.0f, 0.0f, 1.0f}, flat)))), fragment ? 0.6f : 1.2f + 1.6f * static_cast<float>(pick % 997u) * 0.001f, pick);
+                const SkyVec up = skyNorm(skyCross(flat, skyNorm(skyCross({0.0f, 0.0f, 1.0f}, flat))));
+                // As far up as there is rock behind it to hold on to.
+                float room = 0.0f;
+                while (room < 12.0f && solid(skyAdd(skyAdd(s.at, up, room + 0.8f), flat, -0.7f)) > 0.0f) {
+                    room += 0.8f;
+                }
+                const float size = fragment ? 0.6f : 1.2f + 1.6f * static_cast<float>(pick % 997u) * 0.001f;
+                if (room >= 0.8f && plant(SkyDressRules::Wall, skyAdd(s.at, s.n, 0.04f), flat, up, size, pick)) {
+                    SkyPiece& p = out_.plants.back();
+                    if (rules_.plants[p.kind].tallM * size > room + 0.4f) {
+                        // Too little wall for it: ivy, that lies close, and no more than fits.
+                        p.kind = static_cast<uint16_t>(rules_.group[SkyDressRules::Wall].first);
+                        p.model = static_cast<uint8_t>(p.model % rules_.plants[p.kind].models);
+                        p.sx = p.sy = p.sz = std::min(size, (room + 0.4f) / rules_.plants[p.kind].tallM);
+                    }
+                }
             }
         }
     }
@@ -479,7 +506,7 @@ private:
             const float patch = skyPatch(seed_ ^ 0x7007u, s.at, 13.0f);
             const bool brim = s.n[2] > 0.15f && s.n[2] < 0.85f && high > 0.45f;
             const bool under = s.n[2] < -0.2f;
-            if ((!brim && !under) || patch < 0.53f || inStream(s.at) || !apart.take(s.at, fragment ? 0.4f : 0.9f)) {
+            if ((!brim && !under) || patch < 0.53f || inStream(s.at) || inWater(s.at, 1.0f) || !apart.take(s.at, fragment ? 0.4f : 0.9f)) {
                 continue;
             }
             ++made;
@@ -566,6 +593,7 @@ SkyDressRules SkyDressRules::read(const DefDatabase& defs) {
             p.age = d->textAt(row.c_str(), 1);
             p.models = std::max(1, static_cast<int>(d->numberAt(row.c_str(), 2, 1.0)));
             p.weight = static_cast<float>(d->numberAt(row.c_str(), 3, 1.0));
+            p.tallM = static_cast<float>(d->numberAt(row.c_str(), 4, 1.0));
             r.plants.push_back(std::move(p));
         }
         r.group[g].second = r.plants.size();

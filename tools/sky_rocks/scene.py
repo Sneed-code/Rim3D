@@ -13,6 +13,7 @@ import importlib.util
 import json
 import math
 import os
+import struct
 import random
 import sys
 
@@ -37,6 +38,7 @@ def load(name, path):
     return module
 
 
+LAND, SUN = [], []
 DUMP, OUT, ASSETS, LIB = ARGV[0], ARGV[1], arg("--assets"), arg("--lib")
 sys.path.insert(0, os.path.join(ROOT, "tools", "plants"))
 import render as plants  # noqa: E402
@@ -57,7 +59,7 @@ def scene():
     c = s.cycles
     c.device, c.samples, c.use_adaptive_sampling, c.adaptive_threshold = "CPU", int(arg("--samples", 32)), True, 0.05
     c.use_denoising, c.denoiser = True, "OPENIMAGEDENOISE"
-    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 4, 2, 1, 2, 12
+    c.max_bounces, c.diffuse_bounces, c.glossy_bounces, c.transmission_bounces, c.transparent_max_bounces = 4, 2, 1, 2, 64
     c.caustics_reflective = c.caustics_refractive = False
     w, h = (int(v) for v in arg("--size", "1280x800").split("x"))
     s.render.resolution_x, s.render.resolution_y = w, h
@@ -66,6 +68,7 @@ def scene():
     s.view_layers[0].use_pass_z = True
     el, az = (math.radians(float(v)) for v in arg("--sun", "38,215").split(","))
     toward = Vector((math.cos(el) * math.sin(az), math.cos(el) * math.cos(az), math.sin(el)))  # Blender's world
+    SUN[:] = [toward.x, -toward.y, toward.z]  # in the map's axes, for haze.py
     light = bpy.data.lights.new("Sun", "SUN")
     light.energy, light.angle, light.color = 4.2, 0.01, (1.0, 0.93, 0.82)
     o = bpy.data.objects.new("Sun", light)
@@ -168,6 +171,22 @@ def dress_plant(me, names):
             me.materials[k] = plants.material(f"{kind}:{tex}" + (f":{tint}" if tint else ""), f"{LIB}/textures")
 
 
+def slots(key, names):
+    """A plant mesh's materials in the order of its own file: the far ones leave some out."""
+    path = f"{LIB}/meshes/{key}.glb"
+    if not os.path.exists(path):
+        return names
+    with open(path, "rb") as f:
+        n = struct.unpack("<5I", f.read(20))[3]
+        g = json.loads(f.read(n))
+    seen = []
+    for part in g["meshes"][0]["primitives"]:
+        name = g["materials"][part["material"]]["name"]
+        if name not in seen:
+            seen.append(name)
+    return seen
+
+
 def plant_mesh(species, age, model, lod, models):
     entry = models[species]["ages"][age][model]["mesh"]
     key = f"{entry}_LOD{lod}"
@@ -178,7 +197,7 @@ def plant_mesh(species, age, model, lod, models):
         with bpy.data.libraries.load(kept) as (_, dst):
             dst.meshes = [key]
         me = dst.meshes[0]
-        dress_plant(me, models[species]["ages"][age][model]["materials"])
+        dress_plant(me, slots(key, models[species]["ages"][age][model]["materials"]))
         MESHES[key] = me
         return me
     path = f"{LIB}/meshes/{key}.glb"
@@ -201,7 +220,7 @@ def plant_mesh(species, age, model, lod, models):
         me.materials[k] = None
     os.makedirs(os.path.dirname(kept), exist_ok=True)
     bpy.data.libraries.write(kept, {me})
-    dress_plant(me, models[species]["ages"][age][model]["materials"])
+    dress_plant(me, slots(key, models[species]["ages"][age][model]["materials"]))
     MESHES[key] = me
     return me
 
@@ -270,6 +289,14 @@ def root_material():
     return n.mat
 
 
+def rapids(path):
+    """Where a stream's bed turns steep for good: from there it is white water."""
+    k = len(path) - 1
+    while k > 0 and path[k - 1][2] - path[k][2] > 0.3 * math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]):
+        k -= 1
+    return k
+
+
 def falls(j):
     """The falling water: one sheet that breaks into strands and spray as it drops, two layers of it, and its stream."""
     for index, f in enumerate(j["falls"]):
@@ -277,6 +304,19 @@ def falls(j):
         for layer, spread in enumerate((1.0, 1.45, 1.9)):
             rows, cols = 90, 16
             co, at = [], []
+            # First down the steep end of its bed, over the brow, then free.
+            bed, down = f["path"][rapids(f["path"]):], 0.0
+            for k in range(len(bed) - 1):
+                (ax, ay, az), (bx, by, bz) = bed[k], bed[k + 1]
+                along = math.hypot(bx - ax, by - ay) or 1.0
+                tx, ty = (bx - ax) / along, (by - ay) / along
+                for c in range(cols + 1):
+                    side = (c / cols - 0.5) * f["w"] * (0.95 + 0.12 * layer)
+                    lift = 0.12 + 0.1 * layer + 0.12 * math.sin(2.7 * side + 1.9 * k)
+                    co.append((ax - ty * side + tx * lift, -(ay + tx * side + ty * lift), az + lift * 0.6))
+                    at.append((side, down, abs(c / cols - 0.5) * 2, 0.0))
+                down += math.dist(bed[k], bed[k + 1])
+            before = len(co) // (cols + 1)
             for r in range(rows + 1):
                 s = r / rows
                 out = 0.15 + 0.12 * layer + (f["out"] + 1.6) * min(1.0, (time * s / 1.1)) ** 0.8
@@ -285,7 +325,8 @@ def falls(j):
                     side = u * f["w"] * spread * (1 + (0.5 + 0.6 * layer) * s)
                     ripple = 0.18 * math.sin(3 * side + 5 * layer + 9 * s) * (0.3 + s)
                     co.append((f["x"] + f["nx"] * (out + ripple) - f["ny"] * side, -(f["y"] + f["ny"] * (out + ripple) + f["nx"] * side), f["z"] + 0.1 - drop * s ** 1.7))
-                    at.append((side, drop * s ** 1.7, abs(u) * 2, s))
+                    at.append((side, down + drop * s ** 1.7, abs(u) * 2, s))
+            rows += before
             me = bpy.data.meshes.new("fall")
             me.from_pydata(co, [], [(r * (cols + 1) + c, r * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c + 1, (r + 1) * (cols + 1) + c) for r in range(rows) for c in range(cols)])
             me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool))
@@ -297,7 +338,7 @@ def falls(j):
             n.link(n.math("MULTIPLY", n.attr("fall_down"), 0.16), vec.inputs[1])
             n.link(3.7 * layer + 11.0 * index, vec.inputs[2])
             streak = n.noise(1.0, 9, vec.outputs[0])
-            thin = n.math("ADD", 0.34 + 0.09 * layer, n.math("ADD", n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.25), n.math("MULTIPLY", n.attr("fall_s"), 0.16)))
+            thin = n.math("ADD", 0.30 + 0.09 * layer, n.math("ADD", n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.25), n.math("MULTIPLY", n.attr("fall_s"), 0.16)))
             alpha = n.math("MULTIPLY", n.ramp(n.math("SUBTRACT", streak, thin), -0.05, 0.2), n.ramp(n.attr("fall_s"), 0.55, 1.0, 0.95 - 0.2 * layer, 0.12))
             n.link((0.86, 0.91, 0.93), n.bsdf.inputs["Base Color"])
             n.link(0.5, n.bsdf.inputs["Roughness"])
@@ -307,11 +348,11 @@ def falls(j):
             me.materials.append(n.mat)
             link(me, Matrix(), "fall")
         # The stream on the top, a hand over its bed.
-        path = np.array(f["path"], "f")
+        path = np.array(f["path"][:rapids(f["path"]) + 1], "f")
         if len(path) > 1:
             t = np.gradient(path[:, :2], axis=0)
             t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-6)
-            half = f["w"] * 0.55
+            half = f["w"] * 0.85
             left = np.stack([path[:, 0] - t[:, 1] * half, -(path[:, 1] + t[:, 0] * half), path[:, 2] + 0.12], -1)
             right = np.stack([path[:, 0] + t[:, 1] * half, -(path[:, 1] - t[:, 0] * half), path[:, 2] + 0.12], -1)
             me = bpy.data.meshes.new("stream")
@@ -328,6 +369,8 @@ def falls(j):
             link(me, Matrix(), "stream")
 
 
+
+
 def land(size, level, models):
     """A stand-in for the map under the rocks: karst hills under jungle. In the game this is the map itself."""
     rng = np.random.default_rng(3)
@@ -341,11 +384,12 @@ def land(size, level, models):
         d = np.hypot(x - size / 2, y - size / 2)
         for k in range(150):
             a, r = hill[k, 0] * 2 * math.pi, 380 + 7000 * hill[k, 1] ** 1.4
-            cx, cy, w, h = size / 2 + r * math.cos(a), size / 2 + r * math.sin(a), 60 + 170 * hill[k, 2], 40 + 190 * hill[k, 3]
+            cx, cy, w, h = size / 2 + r * math.cos(a), size / 2 + r * math.sin(a), 60 + 170 * hill[k, 2], (40 + 190 * hill[k, 3]) * min(1.0, 0.25 + r / 2600)
             z = np.maximum(z, h * np.exp(-(((x - cx) ** 2 + (y - cy) ** 2) / w ** 2) ** 1.6) + z * 0.3)
         return level + z * np.clip(d / 500, 0.25, 1)
 
     hill = rng.random((150, 4))
+    LAND[:] = [height]
     z = height(x, y)
     me = bpy.data.meshes.new("land")
     idx = np.arange(n * n).reshape(n, n)
@@ -370,9 +414,26 @@ def land(size, level, models):
     a = rng.random(count) * 2 * math.pi
     px, py = size / 2 + r * np.cos(a), size / 2 + r * np.sin(a)
     pz = height(px, py)
+    open_ = [float(v) for v in arg("--lawn", "1e9,1e9,0").split(",")]
     for k in range(count):
+        if math.hypot(px[k] - open_[0], py[k] - open_[1]) < 38:
+            continue
         s, age, v = (low if k % 5 < 3 else kinds)[int(rng.integers(6))]
         link(plant_mesh(s, age, v, 3, models), Matrix.LocRotScale((px[k], -py[k], pz[k] - 1), mathutils.Euler((0, 0, rng.random() * 6.28)), (0.8 + 0.6 * rng.random(),) * 3), "canopy")
+
+
+def lawn(at, models):
+    """Grass and ferns on the stand-in ground round a point (x, y, the clear radius in the middle), for a view at eye level."""
+    rng = np.random.default_rng(11)
+    ground = LAND[0]
+    kinds = [("MatGrass", 4), ("TuftGrass", 4), ("MatGrass", 4), ("TuftGrass", 4), ("SwordFern", 2), ("ShieldFern", 4), ("ShrubRoundleaf", 2)]
+    for k in range(26000):
+        r, a = at[2] + 75 * rng.random() ** 1.7, rng.random() * 2 * math.pi
+        x, y = at[0] + r * math.cos(a), at[1] + r * math.sin(a)
+        s, n = kinds[int(rng.integers(4 if r < 14 or rng.random() < 0.8 else 7))]
+        lod = 0 if r < 9 else 1 if r < 22 else 2
+        z = float(ground(np.array([x]), np.array([y]))[0])
+        link(plant_mesh(s, "grown", int(rng.integers(n)), lod, models), Matrix.LocRotScale((x, -y, z - 0.02), mathutils.Euler((0, 0, rng.random() * 6.28)), (0.7 + 0.8 * rng.random(),) * 3), "lawn")
 
 
 def person(at):
@@ -394,6 +455,18 @@ def main():
     j = json.load(open(f"{DUMP}/rocks.json"))
     models = json.load(open(os.path.join(ROOT, "data/defs/Rules/PlantModels.json")))[0]["species"]
     views = [(a.split(":")[0], [float(v) for v in a.split(":")[1].split(",")]) for a in ARGV[2:] if ":" in a and "," in a]
+    if arg("--film"):  # NAME:FRAMES: a flight through all the views, smooth, one picture a frame
+        name, frames = arg("--film").split(":")
+        keys = np.array([v + [30.0] * (7 - len(v)) for _, v in views])
+        keys = np.concatenate([2 * keys[:1] - keys[1:2], keys, 2 * keys[-1:] - keys[-2:-1]])
+        views = []
+        for f in range(int(frames)):
+            t = f / (int(frames) - 1) * (len(keys) - 3)
+            k = min(int(t), len(keys) - 4)
+            t -= k
+            a, b, c, d = keys[k:k + 4]
+            views.append((f"{name}{f:04d}", list(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))))
+        s.render.use_persistent_data = True
     eyes = np.array([v[:3] for _, v in views], "f")
     only = set(int(v) for v in arg("--rocks").split(",")) if arg("--rocks") else None
     scans = json.load(open(os.path.join(ROOT, "data/defs/Rules/CliffScans.json")))[0]["scans"]
@@ -445,9 +518,25 @@ def main():
     falls(j)
     if "--no-land" not in ARGV:
         land(j["size"], 17.0, models)
+    if arg("--lawn"):
+        lawn([float(v) for v in arg("--lawn").split(",")], models)
+    for name, v in views:
+        if name.startswith("pano"):  # its height is over the ground, and it looks level
+            v[2] += float(LAND[0](np.array([v[0]]), np.array([v[1]]))[0])
+            v[5] = v[2]
     if arg("--person"):
         person([float(v) for v in arg("--person").split(",")])
     print("SCENE scans", counts[0], "plants", counts[1], "roots", len(roots), "meshes", len(MESHES), flush=True)
+    if arg("--save"):  # the dressed rocks as a file for another scene, their pictures inside; never for the public repo
+        most = int(arg("--save-px", 1024))
+        bpy.data.orphans_purge(do_recursive=True)
+        for image in bpy.data.images:
+            if image.size[0] > most:
+                image.scale(most, max(1, image.size[1] * most // image.size[0]))
+            if image.size[0]:
+                image.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(arg("--save")), compress=True)
+        return
     cam = bpy.data.cameras.new("C")
     cam.clip_start, cam.clip_end = 0.05, 40000
     o = bpy.data.objects.new("C", cam)
@@ -458,12 +547,17 @@ def main():
     s.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
     s.render.image_settings.color_depth = "32"
     for name, v in views:
+        if arg("--film") and os.path.exists(f"{OUT}/{name}.json"):
+            continue  # already flown
         o.location = (v[0], -v[1], v[2])
         o.rotation_euler = (Vector((v[3], -v[4], v[5])) - o.location).to_track_quat("-Z", "Y").to_euler()
         cam.lens = v[6] if len(v) > 6 else 30
+        if name.startswith("pano"):  # all round, the look in the middle
+            cam.type = "PANO"
+            cam.panorama_type = "EQUIRECTANGULAR"
         s.render.filepath = f"{OUT}/{name}.exr"
         bpy.ops.render.render(write_still=True)
-        json.dump({"eye": v[:3], "look": v[3:6], "lens": cam.lens, "size": [s.render.resolution_x, s.render.resolution_y]}, open(f"{OUT}/{name}.json", "w"))
+        json.dump({"eye": v[:3], "look": v[3:6], "lens": cam.lens, "size": [s.render.resolution_x, s.render.resolution_y], "sun": SUN}, open(f"{OUT}/{name}.json", "w"))
         print("SHOT", name, flush=True)
 
 
