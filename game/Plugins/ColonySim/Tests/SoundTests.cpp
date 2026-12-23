@@ -807,6 +807,30 @@ TEST_CASE("sound: people lying downed beg and groan; mechanoids and chitinids ha
     CHECK(soundDownedVoice(*scyther, SoundGender::Unknown).empty());
 }
 
+TEST_CASE("sound: the hive queen has a voice of her own, and her call is heard") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    const Def* queen = db.find("Things", "Chitinid_Queen");
+    const Def* hive = db.find("Things", "Hive");
+    if (queen == nullptr || hive == nullptr) { CHECK(false); return; }
+    CHECK(soundSlot(*queen, "idle") == "Queen_Idle");
+    CHECK(soundSlot(*queen, "hurt") == "Queen_Hurt");
+    CHECK(soundSlot(*queen, "death") == "Queen_Death");
+    CHECK(soundSlot(*hive, "life") == "Hive_Hum");
+    Event e;
+    e.type = EventType::MoundNews;
+    e.message = "queencall";
+    e.def = queen->id();
+    std::vector<SoundPlay> out;
+    soundForEvent(db, e, {}, out);
+    CHECK(out.size() == 1);
+    if (!out.empty()) CHECK(out.front().cue == "Queen_Call");
+    out.clear();
+    e.message = "grown";
+    soundForEvent(db, e, {}, out);
+    CHECK(out.empty());
+}
+
 TEST_CASE("sound: a corpse makes no vocals when shot or hit, but the blow itself still sounds (sneed 2026-11-22)") {
     DefDatabase db;
     if (!soundTestLoad(db)) { CHECK(false); return; }

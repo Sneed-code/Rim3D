@@ -43,8 +43,19 @@ every clip and rolls onto its new lowest point when the front drops (checked fra
 `simrun --home --size 1000 --lair-json FILE`, then `tools/lairkit/lair_scene.py` in Blender: what is drawn is what the game draws.
 These pictures found faults no test had: guards inside the queen, a square block over the mouth, ribs ending in mid-air.
 
+## What one hears
+
+- Every sound is cut from real insect recordings (`assets/sound_picks.json`, CC0): bees piping inside a hive (a microphone on
+  its wall), a hissing cockroach, a swarm of roaches walking. Slowed three to four times they are the queen's size.
+- `Queen_Call` with the `queencall` news (heard 220 m off; dull through the earth from above), `Queen_Idle`, `Queen_Hurt`,
+  `Queen_Death`. The other insects keep their own.
+- Ears inside the lair (`InsectLair::under`) are in a cave: the bed is `Amb_Nest`, not the forest above; rain is dull, the
+  echo long. A sound on the ground and ears in the lair, or the other way, are three walls apart, one near the mouth.
+- Brood mounds hum (`visual.sound.life`: a building that sounds as long as it stands), heard within 14 m.
+
 ## Not done
 
-- Never compiled in Unreal. No smoke test yet, no sound of her call, no rain running into the crater.
+- Never compiled in Unreal. No smoke test yet, no rain running into the crater. Nobody has listened to the sounds yet: they
+  were checked by level and spectrum only.
 - Walls can't be dug. The mounds are the ordinary Hive model.
 - In a fight insects that move may still overlap one another.

@@ -72,3 +72,10 @@ About 5% of a normal map is rough enough to notice. Slope ahead and ground type 
   about 340 to 730 pixels a metre on the same 4K sheet (nine tenths of the sheet had been empty).
 
 Weakest: the edges of the ravager's plates are still a little angular from 30 cm away.
+
+## Faces (`tools/insects/eyes.py`, last part of the `insect-shells` step)
+
+Runs on the painted models. Compound eyes with a real honeycomb set in a rim of shell, three small eyes on the crown, quick flicks of
+the feelers and short glances in the idle clip. It also tidies what one sees at arm's length: the queen's neck is a folded sleeve of skin
+that stays under her hood and bends with the head, flakes of flesh lying on a shell are taken off, and shoulder flesh that stuck out
+through its shell is drawn in under it.

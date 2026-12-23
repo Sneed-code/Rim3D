@@ -34,6 +34,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
@@ -304,12 +305,23 @@ namespace
 		int32 Level = 0;
 		if (const colony::Sim* Sim = Bridge.GetSim())
 		{
+			// Down in the insect lair (docs/design/insect-lair.md).
+			if (Sim->map().hasDeepLevel() && Sim->map().lair().under(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(Local.Z)))
+			{
+				return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), colony::Map::kDeepLevel};
+			}
 			const float Ground = Sim->map().heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y));
 			// On a floating rock (docs/design/sky-rocks.md): its own top.
 			const float TopM = Sim->map().hasSkyLevel() ? Sim->map().skyRocks().topAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(Local.Z) + 1.0f) : -1.0e9f;
 			Level = static_cast<float>(Local.Z) - TopM < 4.0f ? colony::Map::kSkyLevel : FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
 		}
 		return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
+	}
+
+	/** The roof over the ears: the earth when they are in the insect lair, else what stands on the ground there. */
+	colony::Roof SoundRoofOver(const colony::Map& Map, const colony::CellPos& Ear)
+	{
+		return Ear.level == colony::Map::kDeepLevel ? colony::Roof::Thick : Map.roof(colony::CellPos{Ear.x, Ear.y, 0});
 	}
 }
 
@@ -886,7 +898,13 @@ void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 	if (Play.hasPos)
 	{
 		Location = Source->GetWorldOrigin() + FVector(Play.x * 100.0, Play.y * 100.0, Play.z * 100.0 + 50.0);
-		if (Play.z <= 0.01f && Source->GetSim())
+		const colony::Sim* Sim = Source->GetSim();
+		if (Sim && (Play.cell.level == colony::Map::kDeepLevel || Play.cell.level == colony::Map::kSkyLevel))
+		{
+			// In the insect lair or on a floating rock: a level is no height there.
+			Location.Z = Source->SimToWorld(Play.x, Play.y, Play.cell.level).Z + 50.0;
+		}
+		else if (Play.z <= 0.01f && Sim && !(Sim->map().hasDeepLevel() && Sim->map().lair().under(Play.x, Play.y, Play.z)))
 		{
 			Location.Z = Source->SimToWorld(Play.x, Play.y, 0).Z + 50.0;
 		}
@@ -1527,7 +1545,7 @@ void USoundSubsystem::UpdateEnvironment(const colony::Sim& Sim)
 	int32 Place = 0;
 	if (bEarsOnMap)
 	{
-		const colony::Roof Roof = Sim.map().roof(colony::CellPos{EarCell.x, EarCell.y, 0});
+		const colony::Roof Roof = SoundRoofOver(Sim.map(), EarCell);
 		Place = Roof == colony::Roof::Thick ? 2 : Roof == colony::Roof::Thin ? 1 : 0;
 	}
 	if (GSoundEcho.GetValueOnGameThread() == 0)
@@ -1726,6 +1744,13 @@ int32 USoundSubsystem::OcclusionAt(const FVector& Location) const
 	{
 		return 0;
 	}
+	if ((From.level == colony::Map::kDeepLevel) != (EarCell.level == colony::Map::kDeepLevel))
+	{
+		// One on the ground and one in the insect lair: through the earth, or up the tunnel when both are near its mouth.
+		const colony::CellPos Mouth = Map.lair().entrance();
+		const auto Off = [&Mouth](const colony::CellPos& C) { return FMath::Max(FMath::Abs(C.x - Mouth.x), FMath::Abs(C.y - Mouth.y)); };
+		return Off(From) < 20 && Off(EarCell) < 20 ? 1 : 3;
+	}
 	int32 Count = 0;
 	// Walls and shut doors on the line between, not the ends themselves.
 	const int32 DX = EarCell.x - From.x;
@@ -1752,7 +1777,7 @@ int32 USoundSubsystem::OcclusionAt(const FVector& Location) const
 	}
 	// Under a roof at one end and not the other: through the roof or the walls of the room.
 	const colony::CellPos EarGround{EarCell.x, EarCell.y, FMath::Min(EarCell.level, From.level)};
-	if ((Map.roof(From) != colony::Roof::None) != (Map.roof(EarGround) != colony::Roof::None))
+	if (From.level != colony::Map::kDeepLevel && (Map.roof(From) != colony::Roof::None) != (Map.roof(EarGround) != colony::Roof::None))
 	{
 		++Count;
 	}
@@ -1775,6 +1800,7 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 		Slots.Open = UTF8_TO_TCHAR(colony::soundSlot(D, "open").c_str());
 		Slots.Close = UTF8_TO_TCHAR(colony::soundSlot(D, "close").c_str());
 		Slots.Loop = UTF8_TO_TCHAR(colony::soundSlot(D, "loop").c_str());
+		Slots.Life = UTF8_TO_TCHAR(colony::soundSlot(D, "life").c_str());
 		Slots.Idle = UTF8_TO_TCHAR(colony::soundSlot(D, "idle").c_str());
 		Slots.Step = D.kind() == "Terrain" ? FString(UTF8_TO_TCHAR(colony::soundStepCue(*Source->GetDefs(), Def).c_str())) : FString();
 		Slots.Flyby = UTF8_TO_TCHAR(colony::soundSlot(D, "flyby").c_str());
@@ -2021,7 +2047,7 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 			continue;
 		}
 		const FDefSounds& Slots = SoundsOfDef(View.def);
-		if (Slots.Open.IsEmpty() && Slots.Loop.IsEmpty())
+		if (Slots.Open.IsEmpty() && Slots.Loop.IsEmpty() && Slots.Life.IsEmpty())
 		{
 			continue;
 		}
@@ -2038,6 +2064,11 @@ void USoundSubsystem::UpdateLoops(const colony::Snapshot& Snap, const USimSubsys
 				PlayCue(*Cue, Location);
 			}
 			Was = View.doorOpen;
+		}
+		// What lives sounds as long as it stands (the brood mounds hum), heard only close by.
+		if (const FCue* Life = Slots.Life.IsEmpty() ? nullptr : FindCue(Slots.Life); Life && FVector::DistSquared(Location, Ears) < FMath::Square(Life->RangeM * 100.0f))
+		{
+			KeepLoop(Slots.Life, SoundKey(ESoundKey::Building, SoundEntityId(View.id)), Location, colony::kNoEntity, false, 1.0f);
 		}
 		// Machines hum while they run, fires crackle while they have fuel.
 		const bool bPowerOk = View.power == colony::PowerState::None || View.power == colony::PowerState::Powered;
@@ -2223,8 +2254,12 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		const char* Slot = Hour >= 6 && Hour < 20 ? "day" : "night";
 		if (bEarsOnMap)
 		{
-			const colony::Roof Roof = Sim.map().roof(colony::CellPos{EarCell.x, EarCell.y, 0});
-			if (Roof == colony::Roof::Thick)
+			const colony::Roof Roof = SoundRoofOver(Sim.map(), EarCell);
+			if (EarCell.level == colony::Map::kDeepLevel)
+			{
+				Slot = "nest";
+			}
+			else if (Roof == colony::Roof::Thick)
 			{
 				Slot = "cave";
 			}
@@ -2241,6 +2276,10 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		if (Picked.empty())
 		{
 			Picked = colony::soundSlot(*Biome, Slot);
+		}
+		if (bEarsOnMap && EarCell.level == colony::Map::kDeepLevel)
+		{
+			Picked = "Amb_Nest";  // the hive all round, the same in every land
 		}
 		Bed = UTF8_TO_TCHAR(Picked.c_str());
 	}
@@ -2477,7 +2516,7 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 			else if (bWeather && bEarsOnMap && Source && Source->GetSim())
 			{
 				// Rain and wind outside are muffled indoors.
-				Sound.Occlusion = Source->GetSim()->map().roof(colony::CellPos{EarCell.x, EarCell.y, 0}) != colony::Roof::None ? 2 : 0;
+				Sound.Occlusion = SoundRoofOver(Source->GetSim()->map(), EarCell) != colony::Roof::None ? 2 : 0;
 			}
 		}
 		float Distance = 1.0f;

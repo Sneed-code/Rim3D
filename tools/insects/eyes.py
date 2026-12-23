@@ -30,7 +30,8 @@ FACES = {
     "Chitinid_Razorwing": dict(at=(0.42, 0.10), long=0.44, wide=0.25, bulge=0.17, looks=(0.95, 0.25, 0.15), lies=(0.25, -1), crown=0.10, small=0.050,
                                tint=(0.62, 1.10, 0.75)),
 }
-FACES["Chitinid_Queen"] = FACES["Chitinid_Ravager"]
+# The queen lowers her head from under a hood, so one sees in: from, to (metres along the body), how high its middle is there.
+FACES["Chitinid_Queen"] = dict(FACES["Chitinid_Ravager"], neck=((-0.62, 1.72), (-1.27, 1.55)))
 
 
 def picture(name, data, plain=False):
@@ -107,8 +108,8 @@ def paint(wide_share, tint):
     return srgb, np.dstack([1 - 0.55 * np.exp(-(((r - RIM - 0.012) / 0.02) ** 2)), rough, np.zeros_like(rough)]), n * 0.5 + 0.5
 
 
-def material(name, wide_share, tint):
-    base, orm, normal = paint(wide_share, tint)
+def material(name, pictures):
+    base, orm, normal = pictures
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -215,6 +216,138 @@ class Patch:
             self.shells.update(range(first, len(self.f)))
 
 
+def limb(mesh, arm):
+    """Every face's place, its bone (the heaviest of its first corner), and whether it is flesh."""
+    names = {g.index: g.name for g in mesh.vertex_groups}
+    flesh = {i for i, m in enumerate(mesh.data.materials) if m.name.endswith("_Soft")}
+    own = [names[max(v.groups, key=lambda g: g.weight).group] if v.groups else "" for v in mesh.data.vertices]
+    return [(mesh.matrix_world @ p.center, own[p.vertices[0]], p.material_index in flesh) for p in mesh.data.polygons]
+
+
+def scraps(mesh, arm, faces, points):
+    """Flakes of flesh that came to lie on the outside of a shell."""
+    shell = [p for p, f in zip(mesh.data.polygons, faces) if not f[2]]
+    tree = BVHTree.FromPolygons(points, [p.vertices[:] for p in shell])
+    out = []
+    for i, (c, bone, soft) in enumerate(faces):
+        if not soft or bone not in arm.data.bones:
+            continue
+        near, normal, _, d = tree.find_nearest(c, 0.03)
+        if near is None:
+            continue
+        b = arm.data.bones[bone]
+        a, z = arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local
+        t = max(0.0, min(1.0, (c - a).dot(z - a) / max(1e-9, (z - a).length_squared)))
+        away = (c - a.lerp(z, t)).normalized()
+        if normal.dot(away) > 0.35 and (c - near).dot(normal) > 0.0005:
+            out.append(i)
+    return out
+
+
+def tuck(mesh, arm, faces, points):
+    """Flesh whose corners stuck out through the shell over it is drawn in under it, seen from the bone it is on."""
+    shell = {}
+    for p, (_, bone, soft) in zip(mesh.data.polygons, faces):
+        if not soft:
+            shell.setdefault(bone, []).append(p.vertices[:])
+    trees = {}
+    back = mesh.matrix_world.inverted()
+    moved = set()
+    for p, (_, bone, soft) in zip(mesh.data.polygons, faces):
+        if not soft or bone not in arm.data.bones or bone not in shell or not bone.startswith("Shoulder"):  # the closed balls only
+            continue
+        if bone not in trees:
+            b = arm.data.bones[bone]
+            trees[bone] = BVHTree.FromPolygons(points, shell[bone]), arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local
+        tree, a, z = trees[bone]
+        for i in p.vertices:
+            if i in moved:
+                continue
+            c = points[i]
+            t = max(0.15, min(0.85, (c - a).dot(z - a) / max(1e-9, (z - a).length_squared)))
+            mid = a.lerp(z, t)
+            way = c - mid
+            hit = tree.ray_cast(mid, way.normalized(), way.length * 1.08)
+            if hit[0] is not None and way.length > 1e-5:
+                points[i] = mid + way.normalized() * hit[3] * 0.90
+                mesh.data.vertices[i].co = back @ points[i]
+                moved.add(i)
+    return len(moved)
+
+
+def neck_picture():
+    """Skin between the plates: dark, damp folds, paler where they are stretched, with fine creases along."""
+    rng = np.random.default_rng(11)
+    v, u = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
+    soft, fine, dust = grain(rng, 8), grain(rng, 60), grain(rng, 240)
+    fold = 0.5 + 0.5 * np.cos(2 * math.pi * NECK_FOLDS * (v + 0.004 * soft))
+    crease = np.sin(2 * math.pi * 70 * u + 3 * soft + 2 * fine) * (0.5 + 0.5 * grain(rng, 20))
+    pits = smooth(0.5, 0.8, grain(rng, 110))
+    tone = (0.30 + 0.75 * fold + 0.16 * soft + 0.18 * fine + 0.12 * dust + 0.12 * crease) * (1 - 0.35 * pits)
+    base = np.array((0.105, 0.062, 0.042), np.float32) * np.clip(tone, 0.08, None)[..., None]
+    height = 0.004 * crease + 0.004 * fine + 0.0025 * dust - 0.006 * pits
+    gy, gx = np.gradient(height, 2 / SIZE)
+    n = np.dstack([-gx, -gy, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    srgb = np.where(base <= 0.0031308, base * 12.92, 1.055 * np.clip(base, 1e-6, None) ** (1 / 2.4) - 0.055)
+    return srgb, np.dstack([0.35 + 0.65 * fold, 0.42 + 0.10 * fine + 0.08 * dust + 0.10 * fold, np.zeros_like(fold)]), n * 0.5 + 0.5
+
+
+NECK_FOLDS = 9
+
+
+def neck(mesh, faces, points, ends, rings=109, sides=96):
+    """A folded sleeve of skin from inside the hood to inside the back of the head: it always stays under the hood's shell.
+    Gives its points, faces, pictures' places, and how far along each point is (0 on the body, 1 on the head)."""
+    trees = {}
+    for bone in ("Thorax", "Head"):
+        trees[bone] = BVHTree.FromPolygons(points, [p.vertices[:] for p, f in zip(mesh.data.polygons, faces) if f[1] == bone and not f[2]])
+    a, b = (Vector((0, y, z)) for y, z in ends)
+    room = np.full((rings, sides), np.nan)
+    for i in range(rings):
+        mid = a.lerp(b, i / (rings - 1))
+        for k in range(sides):
+            t = 2 * math.pi * k / sides
+            way = Vector((math.cos(t), 0, math.sin(t)))
+            hits = [h[3] for h in (tree.ray_cast(mid, way) for tree in trees.values()) if h[0] is not None]
+            if hits:
+                room[i, k] = min(hits)
+    start, end = np.nanmedian(room[:6], axis=0), np.nanmedian(room[-6:], axis=0)
+    for q in (start, end):
+        q[np.isnan(q)] = np.nanmedian(q)
+
+    def round_off(q):
+        for _ in range(30):
+            q = (np.roll(q, 1) + q * 2 + np.roll(q, -1)) / 4
+        return q
+    start, end = round_off(start) * 0.93, round_off(end) * 0.93
+    v, f, uv, along = [], [], [], []
+    for i in range(rings):
+        s = i / (rings - 1)
+        mid = a.lerp(b, s)
+        share = s * s * (3 - 2 * s)
+        ripple = 0.024 * (math.cos(2 * math.pi * NECK_FOLDS * s) - 1)
+        for k in range(sides + 1):
+            t = 2 * math.pi * (k % sides) / sides
+            r = start[k % sides] * (1 - share) + end[k % sides] * share + ripple
+            near = room[max(0, i - 3):i + 4, [(k + q) % sides for q in (-2, -1, 0, 1, 2)]]
+            if not np.isnan(near).all():
+                r = min(r, float(np.nanmin(near)) - 0.012 + ripple * 0.5)
+            v.append(mid + Vector((math.cos(t), 0, math.sin(t))) * r)
+            uv.append((k / sides, s))
+            along.append(share)
+    w = sides + 1
+    for i in range(rings - 1):
+        for k in range(sides):
+            q = i * w + k
+            f.append((q, q + 1, q + w + 1, q + w))
+    middle = a.lerp(b, 0.5)
+    q = f[len(f) // 2]
+    if (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(v[q[0]] - middle) < 0:
+        f = [q[::-1] for q in f]
+    return v, f, uv, along
+
+
 def feeler(arm, side):
     """The feeler's first bone: some have one, some two."""
     return next(b for b in ("Antenna" + side, "Antenna" + side + "1") if b in arm.data.bones)
@@ -319,6 +452,16 @@ def main():
         patch.dome(tree, hit[0], hit[1] if hit[1].z > 0 else -hit[1], slope, r * 1.35, r * 1.35, r * 0.9, rings=16, sides=36)
     # Nothing of the head comes up through an eye: spikes, hairs and flesh under it go.
     gone = [p.index for p in mesh.data.polygons if head[p.vertices[0]] and any(all(c(points[i]) for i in p.vertices) for c in patch.under)]
+    faces = limb(mesh, arm)
+    flakes = scraps(mesh, arm, faces, points)
+    print("FLAKES", len(flakes), "TUCKED", tuck(mesh, arm, faces, points))
+    gone += flakes
+    skin = None
+    if "neck" in face:
+        skin = neck(mesh, faces, points, face["neck"])
+        low, high = face["neck"][1][0] - 0.08, face["neck"][0][0]
+        gone += [i for i, (c, bone, soft) in enumerate(faces) if soft and bone in ("Thorax", "Head") and low < c.y < high and abs(c.x) < 0.62]
+    gone = sorted(set(gone))
     bm = bmesh.new()
     bm.from_mesh(mesh.data)
     bm.faces.ensure_lookup_table()
@@ -326,14 +469,21 @@ def main():
     bm.to_mesh(mesh.data)
     bm.free()
     me = bpy.data.meshes.new("eyes")
+    eyes, eyed = len(patch.v), len(patch.f)
+    if skin:
+        patch.v += skin[0]
+        patch.f += [[eyes + i for i in q] for q in skin[1]]
+        patch.uv += skin[2]
     me.from_pydata([world.inverted() @ v for v in patch.v], [], patch.f)
-    me.materials.append(material(name + "_Eyes", face["wide"] / face["long"], face["tint"]))
+    me.materials.append(material(name + "_Eyes", paint(face["wide"] / face["long"], face["tint"])))
     own = next(m for m in mesh.data.materials if m.name.endswith("_Chitin"))
     me.materials.append(own)
+    if skin:
+        me.materials.append(material(name + "_Neck", neck_picture()))
     layer = me.uv_layers.new(name=mesh.data.uv_layers.active.name)
     for poly in me.polygons:
         poly.use_smooth = True
-        poly.material_index = 1 if poly.index in patch.shells else 0
+        poly.material_index = 2 if poly.index >= eyed else 1 if poly.index in patch.shells else 0
         for li in poly.loop_indices:
             layer.data[li].uv = patch.uv[me.loops[li].vertex_index]
     for kind in mesh.data.color_attributes:  # the body's tints: without them the new parts come out black
@@ -346,7 +496,10 @@ def main():
     o.matrix_world = world.copy()
     for g in mesh.vertex_groups:
         o.vertex_groups.new(name=g.name)
-    o.vertex_groups["Head"].add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    o.vertex_groups["Head"].add(list(range(eyes)), 1.0, "REPLACE")
+    for i in range(eyes, len(me.vertices)):  # the neck bends between the body and the head
+        o.vertex_groups["Head"].add([i], skin[3][i - eyes], "REPLACE")
+        o.vertex_groups["Thorax"].add([i], 1 - skin[3][i - eyes], "REPLACE")
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     mesh.select_set(True)

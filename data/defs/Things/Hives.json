@@ -11,6 +11,7 @@
   "passability": "Impassable",
   "fillPercent": 0.5,
   "visual": { "mesh": "/Game/Rim3D/Generated/Buildings/Hive/SM_Hive.SM_Hive",
+   "sound": {"life": "Hive_Hum"},
    "parts": [
     {
      "shape": "cylinder",

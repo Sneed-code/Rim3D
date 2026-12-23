@@ -160,6 +160,11 @@ public:
     CellRect bounds() const { return bounds_; }
     // Cells an egg clutch, a cocoon, a comb or a rib of resin fills, and how tall it is (Cover.h): nobody walks through them.
     const std::vector<std::pair<CellPos, uint8_t>>& solids() const { return solids_; }
+    // Whether a point (metres; `z` in the ground's own heights) is in the lair's air, under the earth: what is heard there is
+    // the nest, not the forest above it.
+    bool under(float x, float y, float z) const {
+        return !empty() && in(x, y) > 0.0f && z > floorAt(x, y) - 1.0f && z < ceilingAt(x, y) + 1.0f;
+    }
     // The chamber a place is in, or -1.
     int roomAt(float x, float y) const;
 

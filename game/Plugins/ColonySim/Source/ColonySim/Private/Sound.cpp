@@ -790,6 +790,12 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             out.push_back(p);
             break;
         }
+        case EventType::MoundNews:
+            // The queen calls her hive to her (docs/design/insect-lair.md "The queen").
+            if (e.message == "queencall") {
+                out.push_back(soundOn("Queen_Call", e.thing));
+            }
+            break;
         case EventType::RaidArrived: {
             SoundPlay p;
             p.cue = "Raid_Horn";

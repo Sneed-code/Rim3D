@@ -24,3 +24,8 @@ then stay to loot longer than the check waits (they do leave).
 
 PC checks for the lair: walk down the hole and up again; the earth and boulders over the mouth leave no gap; the tunnel's skin meets the
 crater's floor; Page Down view; frame rate in the queen's hall; `insect-shells` now also makes the queen.
+
+Later on 12-23: big insects queue and make room in a fight instead of standing in each other (`bodyAheadM`, `bodySideM`, `insect-motion.md`);
+real compound eyes and moving feelers (`tools/insects/eyes.py`, inside `insect-shells`); the queen's voice and the nest's hum from real
+recordings (`python tools/sound_assets.py --freesound` fetches them, as always). Our hive code is now `MoundSystem` / `Mounds.h`
+(`sim.mounds()`, `MoundNews`), because the harpies own `NestSystem`. Holds 7hxvjo at 7b036527e. PC check: her call, near and from above.

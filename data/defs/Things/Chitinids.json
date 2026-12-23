@@ -292,9 +292,9 @@
   ],
   "visual": {
    "sound": {
-    "idle": "Animal_Chitinid_Idle",
-    "hurt": "Animal_Chitinid_Hurt",
-    "death": "Animal_Chitinid_Death",
+    "idle": "Queen_Idle",
+    "hurt": "Queen_Hurt",
+    "death": "Queen_Death",
     "burning": "Pawn_Burning"
    }
   }

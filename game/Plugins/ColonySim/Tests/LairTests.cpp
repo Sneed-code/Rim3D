@@ -18,6 +18,8 @@
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+#include "ColonySim/Soundscape.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -177,6 +179,25 @@ TEST_CASE("the insect lair: its hole goes where the start map wants it") {
     LAIR_REQUIRE(map.hasDeepLevel());
     CHECK(map.lair().entrance().x == 256);
     CHECK(map.lair().entrance().y == 90);
+}
+
+TEST_CASE("the insect lair: down there one hears a cave, not the forest above it") {
+    const std::unique_ptr<Sim> sim = lairSim();
+    LAIR_REQUIRE(sim->map().hasDeepLevel());
+    const InsectLair& lair = sim->map().lair();
+    const LairRoom& hall = lair.queenRoom();
+    const CellPos in = lairFree(sim->map(), lairCell(hall));
+    const float x = static_cast<float>(in.x) + 0.5f;
+    const float y = static_cast<float>(in.y) + 0.5f;
+    const float ears = lair.floorAt(x, y) + 1.7f;
+    const float above = sim->map().heightAt(x, y) + 1.7f;
+    CHECK(lair.under(x, y, ears));
+    CHECK(!lair.under(x, y, above));
+    CHECK(!lair.under(-20.0f, -20.0f, ears));
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    CHECK(sampleSoundscape(*sim, snap, x, y, ears).value(SoundscapeInput::Cave) == doctest::Approx(1.0f));
+    CHECK(sampleSoundscape(*sim, snap, x, y, above).value(SoundscapeInput::Cave) == doctest::Approx(0.0f));
 }
 
 TEST_CASE("the insect lair: one walks down the hole and up again") {
