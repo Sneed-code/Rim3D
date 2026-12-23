@@ -13,11 +13,11 @@ def ear(height=6.2,width=5.6,rnd=.55,cup=1.0,seat=(5.0,3.4,7.2),lean=26,turn=28,
     N[N[...,1]>0]*=-1
     e=np.clip((1-np.abs(a))*6,0,1)*np.clip((1-v)*8,0,1); G=lambda q,m,s_: np.exp(-((q-m)/s_)**2)
     # thick and fleshy low down, a thin rim; two folds of gristle running up the inside, one across; the canal going in between them
-    fl=.45*(1-v)**2.2+.85*(1-v)**.9*(G(a,.50,.12)+.85*G(a,-.46,.11))+.55*G(v,.47,.05)*G(a,.02,.30)+.35*G(v,.62,.04)*G(a,.1,.25)-.10*G(a,0,.2)*(1-v)
+    fl=.45*(1-v)**2.2+.85*(1-v)**.9*(G(a,.50,.12)+.85*G(a,-.46,.11))+.55*G(v,.62,.05)*G(a,.02,.30)+.35*G(v,.75,.04)*G(a,.1,.22)-.10*G(a,0,.2)*(1-v)
     rim=.10*G(np.maximum(np.abs(a),v),.93,.05); I=P+N*((thick+fl*width/6+rim)*np.sqrt(e))[...,None]
-    can=G(v,.27,.12)*G(a,-.03,.27); can=np.clip(can*1.35,0,1)**1.5; I+=can[...,None]*np.array([-.15,.9,-1.5])*width/6
+    can=G(v,.43,.12)*G(a,-.02,.25); can=np.clip(can*1.35,0,1)**1.5; I+=can[...,None]*np.array([-.15,.9,-1.5])*width/6
     pk=G(v,.24,.08)*G(a,.93,.10); P=P+N*(.0*pk)[...,None]; I=I+N*(.22*pk)[...,None]        # the small pocket at the outer edge
-    sh=np.clip(can*1.5+.75*np.clip(1-v/.62,0,1)*G(a,0,.42)+.25*G(a,.24,.07)*(1-v)+.25*G(a,-.22,.07)*(1-v),0,1); ear.canal=np.r_[np.zeros(can.size),sh.ravel()]
+    sh=np.clip(can*1.9+.75*np.clip(1-v/.70,0,1)*G(a,0,.42)+.25*G(a,.24,.07)*(1-v)+.25*G(a,-.22,.07)*(1-v),0,1); ear.canal=np.r_[np.zeros(can.size),sh.ravel()]
     pts=np.vstack([P.reshape(-1,3),I.reshape(-1,3)]); n=nv*na; F=[]
     for i in range(nv-1):
         for j in range(na-1):
