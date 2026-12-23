@@ -55,8 +55,17 @@ The seventh section makes it a ship, but the reactor is cold. "Start the reactor
 "To orbit" costs 900 fuel and takes the crew and whoever stands near, up to 20. From orbit it can land on any tile
 (200 fuel) or run the Threshold drive: whoever is aboard is gone to another star and the ending is shown. Those left behind play on.
 
+## Drawn
+
+- `UStarshipSubsystem` reads `data/ships/starship.json` (written by `tools/starship/export_models.py --join`): which model stands where,
+  and which section it belongs to. While it is built only the finished sections stand, on the keel and frames; the frames go when the plating is on.
+- The guns turn as the sim says, the engines burn by how it flies, the legs fold. From far off one light model stands for the whole ship.
+- Piloting: the camera stands well behind it, the crosshair's point in the world is what the guns aim at, holding U goes to orbit.
+- The Ship window shows the sections and what is missing, the tanks, the hull, the reactor's warm-up, and the buttons.
+- Meshes: art step `starship-art`, from the kit folder `Rim3D_Codex\Starship` (`models/`, `tex/`).
+
 ## Not done
 
-- Raiders don't shoot at it yet, and its guns can't be shot off.
-- Unreal side: the dock's stages, the ship's guns and flames, the ship window and keys, the ending screen for the jump.
+- Nothing of the Unreal side has been compiled or seen in the game.
+- Raiders don't shoot at it yet, its guns can't be shot off, and its landing legs aren't solid.
 - The inside, to walk. How the story reaches it (who comes, what is said) is the story's.
