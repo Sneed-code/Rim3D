@@ -891,7 +891,7 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
 }
 
-bool ASimAnimalActor::GetMouth(FVector& OutHinge, FVector& OutRight) const
+bool ASimAnimalActor::GetMouth(FTransform& OutMouth, FVector2D& OutLips) const
 {
 	const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
 	const int32 Head = Mesh && !Model.MouthHead.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.MouthHead) : INDEX_NONE;
@@ -907,10 +907,11 @@ bool ASimAnimalActor::GetMouth(FVector& OutHinge, FVector& OutRight) const
 	}
 	const bool bEased = Eased && Eased->IsVisible();
 	const FTransform HeadNow = bEased ? Eased->GetBoneTransformByName(Model.MouthHead, EBoneSpaces::WorldSpace) : Body->GetSocketTransform(Model.MouthHead);
-	OutHinge = bEased ? Eased->GetBoneLocationByName(Model.MouthJaw, EBoneSpaces::WorldSpace) : Body->GetSocketLocation(Model.MouthJaw);
-	// What was to its right in its rest pose, turned as its head has turned since.
-	const FVector RestRight = FRotator(0.0, Model.YawOffset, 0.0).Quaternion().UnrotateVector(FVector::RightVector);
-	OutRight = (HeadNow.GetRotation() * Rest.Inverse()).RotateVector(RestRight).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+	const FVector Hinge = bEased ? Eased->GetBoneLocationByName(Model.MouthJaw, EBoneSpaces::WorldSpace) : Body->GetSocketLocation(Model.MouthJaw);
+	// The head's own ahead, right and up in the rest pose (which may look aside: the T-rex's does), turned as it has turned since.
+	const FQuat RestMouth = FRotator(0.0, Model.YawOffset, 0.0).Quaternion().Inverse() * FRotator(Model.MouthTipDeg, Model.MouthTurnDeg, 0.0).Quaternion();
+	OutMouth = FTransform((HeadNow.GetRotation() * Rest.Inverse() * RestMouth).GetNormalized(), Hinge);
+	OutLips = Model.MouthLipsM * (100.0 * DrawScale);
 	return true;
 }
 
@@ -1044,14 +1045,14 @@ void ASimAnimalActor::DrawGrab(const USimSubsystem& Bridge, const colony::ThingV
 		}
 		EaseLeft = FMath::Max(EaseLeft, GapeAge >= 0.0f ? 0.001f : 0.0f);  // drawn until the mouth is shut
 	}
-	FVector Hinge;
-	FVector Right;
-	if (FMath::Abs(Open) > 0.05f && GetMouth(Hinge, Right))
+	FTransform Mouth;
+	FVector2D Lips;
+	if (FMath::Abs(Open) > 0.05f && GetMouth(Mouth, Lips))
 	{
 		// Turned about the hinge: about the way to its right, its front goes down, away from the snout.
 		const FTransform Jaw = Eased->GetBoneTransformByName(Model.MouthJaw, EBoneSpaces::WorldSpace);
 		FTransform Turned = Jaw;
-		Turned.SetRotation((FQuat(Right, FMath::DegreesToRadians(Open)) * Jaw.GetRotation()).GetNormalized());
+		Turned.SetRotation((FQuat(Mouth.GetUnitAxis(EAxis::Y), FMath::DegreesToRadians(Open)) * Jaw.GetRotation()).GetNormalized());
 		Eased->SetBoneTransformByName(Model.MouthJaw, Turned, EBoneSpaces::WorldSpace);
 	}
 }

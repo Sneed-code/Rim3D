@@ -79,8 +79,8 @@ Measured: held 82 steps, up to 4.9 m, thrown 12 m, about 80 damage in all in the
   1. The clip tips the head on its side for the bite (`tilt`, `nod` in `act`), so a standing person fits between the jaws.
      Biting from above puts the chest inside the snout whatever else is done.
   2. The hips and chest lie across the mouth as it is DRAWN (`GetMouth`, `JawsAcross`), so the body turns with the head.
-  3. The thighs leave the mouth sideways, within 16 degrees of straight across it (`KeepThighsInLane`; the angle is from the
-     no-clipping rule's own check of this clip). Below the knee the legs are free.
+  3. The thighs leave the mouth through the gap between the lips, side by side, within 10 degrees (`KeepThighsInLane`; found by
+     the no-clipping rule's own check of this clip). Below the knee the legs are free.
   4. The jaw opens by how thick the body is, from its height and weight (`DrawGrab`).
 - **Out of a grab, on time or cut short**, the beast eases for 0.45 s from the pose it is in into its next clip, and its jaws part
   for a moment if it drops someone. This and the jaw are drawn on a poseable copy of the body (`Eased`), only while needed. A
@@ -101,7 +101,9 @@ The method, in order. Only steps 1 to 3 are work; the rest is data.
 3. **The track**: `tools/animals/grip_track.py` plays the clip in Blender and prints it. Check the lowest point is about a body's middle
    (0.8 to 1 m) when the jaws shut.
 4. **The def**: a `grab` block with that `track`, the clip's moments and the throw.
-5. **`mouth`** in `assets/animal_art.json`: the names of its head and jaw bones.
+5. **`mouth`** in `assets/animal_art.json`: the names of its head and jaw bones; `turn` and `tip`, how many degrees that head looks
+   to the right and up in the model's rest pose (the T-rex's looks 23 degrees aside; read it off the head bone's matrix in the
+   GLB); `lips`, the gap the legs leave by, in metres at the model's own size: to each side of the middle, over the jaw's hinge.
 6. **Check and look at it** with a real physics ragdoll before Unreal: the preview tools (MuJoCo, Blender) are in the project files,
    `7n9xzd/grab-film-tools/`. They use the same rule but another physics engine, so limbs move a little differently in the game. `check.py` there
    measures how deep the person's skin goes into the animal's, through the hold, for four body sizes. T-rex: 10 to 15 cm at worst,

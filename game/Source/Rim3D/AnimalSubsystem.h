@@ -100,6 +100,12 @@ struct FSimAnimalModel
 	 *  "The grab"): the held body lies across them as they are drawn, and they open to its size. */
 	FName MouthHead;
 	FName MouthJaw;
+	/** How that head is turned in the model's rest pose, in degrees: to the right (`turn`) and up (`tip`). */
+	float MouthTurnDeg = 0.0f;
+	float MouthTipDeg = 0.0f;
+	/** Where the gap between its lips is (`lips`), in metres at the model's own size: how far to each side of the middle, and
+	 *  how far over the hinge of the jaw, by the head's own up. Zero: unknown. */
+	FVector2D MouthLipsM = FVector2D::ZeroVector;
 	FName RideBone;
 	FVector RideSeatM = FVector::ZeroVector;
 	FVector RideFootM = FVector::ZeroVector;
