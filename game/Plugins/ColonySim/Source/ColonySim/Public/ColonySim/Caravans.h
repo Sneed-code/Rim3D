@@ -55,7 +55,7 @@ struct CaravanMember {
 struct CaravanWalker {
     Entity pawn = kNoEntity;
     uint8_t walk = 0;   // 0 not yet asked, 1 waiting for a path, 2 walking, 3 off the map, 4 walking out past the edge
-    uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: steps in a row it found no way on
+    uint8_t repaths = 0;  // walk 2: paths asked again; walk 4: up 2 for a step that got it no closer, down 1 for one that did
     PathTicket path;    // while `walk` is 1
 };
 

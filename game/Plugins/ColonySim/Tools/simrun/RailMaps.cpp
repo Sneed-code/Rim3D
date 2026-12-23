@@ -133,6 +133,13 @@ int run(unsigned long long seed, const std::string& dir, bool check, std::shared
             }
         }
     }
+    // The traveller stands about in towns that may be at war with the colony.
+    for (const colony::GodModeAction guard : {colony::GodModeAction::SafeOn, colony::GodModeAction::PeaceOn}) {
+        colony::GodModeCommand on;
+        on.action = guard;
+        sim.submit(on);
+    }
+    sim.step();
     int failures = 0;
     for (const int tile : tiles) {
         colony::GodModeCommand go;
@@ -144,7 +151,11 @@ int run(unsigned long long seed, const std::string& dir, bool check, std::shared
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         const colony::Sim* there = sim.otherMap(tile);
         if (there == nullptr) {
-            std::printf("tile %d: no map\n", tile);
+            std::string why;
+            for (const colony::Event& e : sim.events()) {
+                why = e.type == colony::EventType::CommandFailed ? e.message : why;
+            }
+            std::printf("tile %d: no map (%s)\n", tile, why.c_str());
             ++failures;
             continue;
         }
