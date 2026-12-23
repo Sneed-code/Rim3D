@@ -206,6 +206,10 @@ a third, arms close to the body, feet close together. The person nearest the cam
 People: the game's own bodies and clothes, posed (`people.py`). Armoured guards: `concord_guards.py` poses the finished armour of
 `tools/imperial` (janissary job). When only one corner of a picture changed, render it with `--border` and put it in with `paste.py`: 7 minutes instead of 25.
 
+Close-up grain comes by itself: the game lays scanned grain over every model (`micro-surfaces.md`). Spend a model's own pictures on
+what is hand-sized or larger (panels, seams, wear, tone), run `tools/check_surfaces.py` on it, and keep dirt out of the
+picture unless the thing is always dirty: painted-in rust can't be cleaned.
+
 ## 9. Machine notes
 
 - Blender as a Python module in the cloud: one scene render at a time (8 GB). Load time 50 s, 16 samples at 1200 x 675 takes

@@ -464,6 +464,15 @@
       "reinstall": "as above"
     },
     {
+      "name": "Close-up grain for every model (ambientCG)",
+      "source": "https://ambientcg.com scans named in assets/micro_surfaces.json",
+      "licence": "CC0 (public domain)",
+      "version": "as downloaded 2026-12-23, 1K",
+      "installedTo": "game/Content/ThirdParty/MicroSurfaces/micro.bin (not in Git), imported to /Game/Rim3D/Generated/Weather/TA_Micro by the WetLook commandlet",
+      "usedFor": "the grain of metal, paint, rubber, cloth, leather, wood and stone on every model (docs/design/micro-surfaces.md)",
+      "reinstall": "python tools/micro_surfaces.py, then the WetLook commandlet (tools/update.py does both)"
+    },
+    {
       "name": "Shared wear for furniture and machines (ambientCG)",
       "source": "https://ambientcg.com scans named in tools/prop_detail.py",
       "licence": "CC0 (public domain)",

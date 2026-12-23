@@ -304,6 +304,7 @@ def wear(chips, dirt, seed=0):
     sc1 = tri(scan("Scratches004", "Opacity", True), 0.55, turn=seed * .31); im7 = tri(scan("SurfaceImperfections007", "Opacity", True), 0.6); im13 = tri(scan("SurfaceImperfections013", "Opacity", True), 0.8)
     grit = tri(scan("Rust004", "Color", True), 0.45, turn=seed * .17); grit = (grit - grit.mean()) / (grit.std() + 1e-6)
     steel = lin(tri(scan("Metal032", "Color"), 0.5)) * 0.62
+    if getattr(M, "grey_chips", False): steel = np.repeat(steel.mean(1, keepdims=True), 3, 1)  # that scan is a little blue
     # chips: where edges stick out, broken up by the grit
     e = step(edge, 0.10, 0.55)
     ch = step(e * 0.85 + 0.17 * grit + 0.30 * (low - 0.5) + chips, 0.62, 0.70) * paint
