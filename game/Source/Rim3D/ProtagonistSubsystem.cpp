@@ -477,6 +477,13 @@ void UProtagonistSubsystem::OnBeforeStep()
 		--UnstuckSkipMoves;
 		return;
 	}
+	// Under a glider: the keys steer it (UGliderSubsystem sends that), nothing here moves the body.
+	if (const colony::ThingView* Flyer = Bridge->GetCurrentSnapshot().find(Controlled); Flyer && Flyer->gliding.on)
+	{
+		(void)Body->TakeJumpRequest();
+		(void)Body->TakePushIntent();
+		return;
+	}
 	// A jump pack burst asked for in the air (T again, docs/design/aircraft.md).
 	FVector2D JetTo;
 	if (Body->TakeJetRequest(JetTo))
@@ -902,7 +909,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
 		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
-			View->hang.on || View->cover.on);
+			View->hang.on || View->cover.on || View->gliding.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets
 		// the local body walk on, and the sim hands the swing to the upper body when that move comes in (freeFeetToWalk).

@@ -1281,7 +1281,8 @@ struct JetJumpCommand {
 
 // Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md). Open: the player's colonist, falling, pulls out the best
 // glider in its bag. Fold: puts it away in the air. Steer: until the next one, the way to go (x, y; nought for straight on) and
-// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up.
+// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up;
+// with a `key`, a new glider of that def goes into its bag first.
 // Tune: a number of the developer settings (`key`, `value`); an empty key puts them all back.
 enum class GliderAction : uint8_t { Open, Fold, Steer, Jump, Tune };
 struct GliderCommand {

@@ -323,6 +323,10 @@ public:
 	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
 	float GetFlightWeight() const { return FlightBody; }
+	/** How much it hangs from its glider now (0 to 1), and whether that has its model and its moving cloth. */
+	float GetGliderWeight() const { return GliderWeight; }
+	bool HasGliderModel() const { return GliderFrame && GliderSailStill; }
+	bool HasLiveSail() const { return GliderSailLive != nullptr; }
 	bool GetTalonHold(FVector& OutMiddle, FVector& OutAcross) const;
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
@@ -605,6 +609,35 @@ private:
 	colony::FlightPoseIn FlightLast;
 	colony::FlightPose FlightPose;
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
+	// Under a glider (PawnGlider.cpp, docs/design/gliders.md).
+	bool PlaceUnderGlider(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, const FVector& Feet, bool bAtOnce, float DeltaTime);
+	void HoldGlider();
+	void MakeGlider(const FString& Def);
+	void DestroyGlider();
+	void PoseGliderSail(const FString& DataRoot, float Air, float Torn, float Slack);
+	void PlayLightLanding(float SpeedMps);
+	UPROPERTY(Transient)
+	TObjectPtr<USceneComponent> GliderRoot;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderFrame;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> GliderSailStill;
+	UPROPERTY(Transient)
+	TObjectPtr<class UProceduralMeshComponent> GliderSailLive;
+	FString GliderDef;            // which one hangs over it now
+	float GliderWeight = 0.0f;    // how much the body hangs from it
+	float GliderOpen = 0.0f;
+	float GliderBank = 0.0f;
+	float GliderLean = 0.0f;
+	float GliderAir = 0.0f;
+	float GliderTorn = 0.0f;
+	float GliderClock = 0.0f;
+	bool bGliderCanopy = false;
+	bool bGliderFlare = false;
+	bool bGliderHeld = false;
+	bool bGliderLanded = false;
+	FVector2D GliderSwing = FVector2D::ZeroVector;      // degrees: back and forth, side to side
+	FVector2D GliderSwingRate = FVector2D::ZeroVector;
 	/** The body and wings in the air (PawnHarpy.cpp); true while the flight pose has any of it. */
 	bool UpdateFlight(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before, bool bAtOnce, float DeltaTime);
 	void DestroyHarpy();

@@ -626,6 +626,26 @@ void ULettersSubsystem::DrawEventsWindow(USimSubsystem& Bridge, float Scale)
 			Bridge.Submit(colony::StartVisitCommand{"Concord", "Caravan", "", colony::kShuttleEdge});
 		}
 		ImGui::Separator();
+		ImGui::TextColored(ColonyHud::Accent(), "From the air, under parachutes and gliders");
+		int32 DropColumn = 0;
+		for (const colony::DefId Id : Defs.idsOfKind("Factions"))
+		{
+			const colony::Def& Side = Defs.get(Id);
+			if (Side.text("paradrop.craft", "").empty())
+			{
+				continue;
+			}
+			if (DropColumn++ % 3 != 0)
+			{
+				ImGui::SameLine();
+			}
+			const FString Label = LettersCapital(Side.label()) + TEXT("##drop") + FString(UTF8_TO_TCHAR(Side.defName().c_str()));
+			if (ImGui::Button(TCHAR_TO_UTF8(*Label), ImVec2(170.0f * Scale, 0.0f)))
+			{
+				Bridge.Submit(colony::StartRaidCommand{Side.defName(), 0.0f, colony::kRaidByDrop});
+			}
+		}
+		ImGui::Separator();
 		ImGui::TextColored(ColonyHud::TextFaint(), "%s or Esc closes this", TCHAR_TO_UTF8(*Rim3DKeys::GetKeyLabel(ERim3DAction::EventsWindow)));
 	}
 	ImGui::End();

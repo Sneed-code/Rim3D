@@ -229,6 +229,7 @@ EVENT_CUES = {
     "Voice_TestSpeech",  # Unreal, Developer options "Say a test line" and the newgame smoke (lip sync)
     "Amb_ShipInterior", "Mus_TitleSpace",  # Unreal, the title screen's ship (SoundSubsystem UpdateBeds)
     "Amb_Waterfall",  # Unreal, UWaterfallSubsystem (docs/design/mountains.md)
+    "Glide_Open", "Glide_Air", "Glide_Cloth",  # Unreal, UGliderSubsystem (docs/design/gliders.md)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone
     "Hit_Wood_Flesh", "Hit_Wood_Wood", "Hit_Wood_Steel", "Hit_Wood_Stone",
     "Hit_Sharp_Steel", "Hit_Sharp_Stone", "Hit_Sharp_Wood", "Hit_Sharp_Dirt", "Hit_Blunt_Steel", "Hit_Blunt_Stone", "Hit_Blunt_Wood", "Hit_Blunt_Dirt", "Hit_Blunt_Flesh",

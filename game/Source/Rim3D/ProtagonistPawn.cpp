@@ -84,6 +84,7 @@ namespace
 	constexpr double ProtagonistMinCameraHeight = 30.0;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
+	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
 	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
 	constexpr double ProtagonistEyeForward = 12.0;
@@ -268,7 +269,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -454,7 +455,7 @@ void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
 		return;
 	}
 	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
-	if (!View || View->traverse.kind != colony::TraverseKind::None || bClimbing || bSimLed)
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || bClimbing || bSimLed)
 	{
 		return;
 	}
@@ -1164,6 +1165,10 @@ void AProtagonistPawn::UpdateCamera()
 		// Aimed (over the shoulder): the camera comes in close behind and to the right of the colonist.
 		const FVector Pivot = SmoothFeet + FVector(0.0, 0.0, ProtagonistPivotHeight * BodyScale);
 		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend) * FMath::Lerp(1.0f, ProtagonistExecuteArmShare, ExecBlend);
+		// Under a glider (docs/design/gliders.md): further back, so the wing overhead is in the view.
+		const USimPawnSubsystem* GlidePawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* GlideActor = GlidePawns && Thing != colony::kNoEntity ? GlidePawns->FindPawn(Thing) : nullptr;
+		EffectiveArm *= FMath::Lerp(1.0f, ProtagonistGliderArm, FMath::SmoothStep(0.0f, 1.0f, GlideActor ? GlideActor->GetGliderWeight() : 0.0f));
 		const FVector Right = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::RightVector);
 		// A gun may ask for its own shoulder offset (guns.json "aimCamera": the rocket launcher sits in front of the
 		// usual one); it eases over when the gun changes.

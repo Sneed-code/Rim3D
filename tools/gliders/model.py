@@ -4,7 +4,8 @@ frames tubes along lines, so a coarser copy is the same sums with fewer points.
     blender -b --python tools/gliders/model.py -- <folder of textures.py's pictures> <out folder> [name...]
 
 For each kind: <Name>_Frame.glb (poles, lines, handles), <Name>_Sail.glb (the cloth at rest) and <Name>.glb (packed up, as it lies on
-the ground), with their pictures inside; and <Name>_Sail.json, the sail's grid for the game, which moves it in the wind (GliderPose.h).
+the ground), with their pictures inside; and <Name>_Sail.json, the sail's grid for the game, which moves it in the wind (PawnGlider.cpp):
+copy it to data/gliders/<Name>.json. And for Unreal <Part>/<Part>_Game.fbx, which goes to assets/raw/codex/ (assets/codex_art.json).
 Metres, z up, the nose towards -Y. The origin is between the hands that hold it.
 """
 import json
@@ -723,6 +724,11 @@ if __name__ == "__main__":
             ob = to_blender(m, name + ("_" + part if part else ""), tex)
             path = os.path.join(out, ob.name + ".glb")
             bpy.ops.export_scene.gltf(filepath=path, export_image_format="JPEG", export_image_quality=92, export_yup=True)
+            os.makedirs(os.path.join(out, ob.name), exist_ok=True)
+            bpy.ops.object.select_all(action="DESELECT")
+            ob.select_set(True)
+            bpy.ops.export_scene.fbx(filepath=os.path.join(out, ob.name, ob.name + "_Game.fbx"), use_selection=True, object_types={"MESH"},
+                                     mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, path_mode="STRIP", use_tspace=True)
             tris = 2 * len(m.f)
             print(ob.name, tris, "triangles", round(os.path.getsize(path) / 1e6, 1), "MB", flush=True)
         grid_file(name, os.path.join(out, name + "_Sail.json"))

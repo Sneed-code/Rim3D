@@ -277,6 +277,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildFlightPhases();
 	}
+	else if (TestName == TEXT("gliders"))
+	{
+		BuildGliderPhases();
+	}
 	else if (TestName == TEXT("skyrocks"))
 	{
 		BuildSkyRocksPhases();

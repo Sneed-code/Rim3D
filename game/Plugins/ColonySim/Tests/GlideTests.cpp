@@ -594,3 +594,36 @@ TEST_CASE("glider: a colonist up on a floating rock goes home by it, and never w
     }
     CHECK(sim->glide().opened() == 1);
 }
+
+TEST_CASE("glider: the settings page's jump puts a new one in the bag, falls as any fall is drawn, and opens at a word") {
+    GlideTestStage s("Glider_Cloth");
+    s.reg().emplace_or_replace<PlayerControl>(s.pawn);
+    s.sim->submit(GliderCommand{GliderAction::Jump, s.pawn, 0.0f, 0.0f, 80.0f, "WoodLog"});
+    s.sim->step();
+    CHECK(s.g() == nullptr);
+    s.sim->submit(GliderCommand{GliderAction::Jump, s.pawn, 0.0f, 0.0f, 80.0f, "Glider_Delta"});
+    s.sim->step();
+    s.sim->step();
+    GLIDE_REQUIRE(s.g() != nullptr);
+    const auto shown = [&s]() {
+        Snapshot shot;
+        s.sim->writeSnapshot(shot);
+        const ThingView* v = shot.find(s.pawn);
+        return v != nullptr ? *v : ThingView{};
+    };
+    const ThingView falling = shown();
+    CHECK(falling.gliding.on);
+    CHECK(falling.gliding.open == 0.0f);
+    CHECK(falling.traverse.kind == TraverseKind::Drop);
+    s.sim->submit(GliderCommand{GliderAction::Open, s.pawn, 0.0f, 0.0f, 0.0f, {}});
+    for (int i = 0; i < 40; ++i) {
+        s.sim->step();
+    }
+    const ThingView open = shown();
+    CHECK(open.gliding.open == doctest::Approx(1.0f));
+    CHECK(open.traverse.kind == TraverseKind::None);
+    CHECK(s.sim->defs().get(open.gliding.def).defName() == "Glider_Delta");  // the better of the two in its bag
+    s.run();
+    CHECK_FALSE(s.dead());
+    CHECK(s.hurt() == 0.0f);
+}

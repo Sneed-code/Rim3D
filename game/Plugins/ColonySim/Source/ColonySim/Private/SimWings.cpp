@@ -233,6 +233,23 @@ void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {
         return;
     }
     if (command.action == GliderAction::Jump) {
+        if (!command.key.empty()) {
+            const DefId kind = defs_->idOf("Things", command.key);
+            if (!glide_->isGlider(kind)) {
+                commandFailed(id, "there is no such glider");
+                return;
+            }
+            if (!things_->spawned(command.pawn)) {
+                commandFailed(id, "it can't jump");
+                return;
+            }
+            const Entity pack = things_->spawn(kind, CellPos{static_cast<int>(reg.get<Position>(command.pawn).x), static_cast<int>(reg.get<Position>(command.pawn).y), 0});
+            if (pack != kNoEntity) {
+                things_->despawn(pack);
+                reg.get_or_emplace<Gear>(command.pawn).inventory.push_back(pack);
+                reg.emplace_or_replace<EquippedBy>(pack, EquippedBy{command.pawn});
+            }
+        }
         const Position at = reg.get<Position>(command.pawn);
         if (!std::isfinite(command.x + command.y + command.value) || command.value < 0.0f ||
             !glide_->jump(command.pawn, at.x + command.x, at.y + command.y, map_.heightAt(at.x, at.y, at.level) + command.value, 0.0f, 0.0f, 0.0f, 0, 0.0f)) {
@@ -279,6 +296,12 @@ void Sim::showGlide(Entity entity, ThingView& view) const {
     if (const GliderSpec* s = glide_->specOf(entity)) {
         out.def = s->def;
         out.canopy = s->canopy;
+    }
+    if (g->phase == GlidePhase::Falling && !g->runs) {
+        // Nothing open yet: drawn as any other fall. No landing of its own: the fall rule says how it ends.
+        view.traverse.kind = TraverseKind::Drop;
+        view.traverse.landing = LandingKind::Hard;
+        view.traverse.started = time_.steps - g->step;
     }
 }
 

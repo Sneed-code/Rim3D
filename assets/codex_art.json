@@ -30168,6 +30168,162 @@
     "normalOpenGL": true,
     "nanite": true
    }
+  },
+  {
+   "def": "Glider_Cloth",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Cloth",
+    "fbx": "assets/raw/codex/Glider_Cloth/Glider_Cloth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Cloth_Sail",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Cloth_Sail",
+    "fbx": "assets/raw/codex/Glider_Cloth_Sail/Glider_Cloth_Sail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Cloth_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Cloth_Frame",
+    "fbx": "assets/raw/codex/Glider_Cloth_Frame/Glider_Cloth_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Delta",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Delta",
+    "fbx": "assets/raw/codex/Glider_Delta/Glider_Delta_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Delta_Sail",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Delta_Sail",
+    "fbx": "assets/raw/codex/Glider_Delta_Sail/Glider_Delta_Sail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Delta_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Delta_Frame",
+    "fbx": "assets/raw/codex/Glider_Delta_Frame/Glider_Delta_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Canopy",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Canopy",
+    "fbx": "assets/raw/codex/Glider_Canopy/Glider_Canopy_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Canopy_Sail",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Canopy_Sail",
+    "fbx": "assets/raw/codex/Glider_Canopy_Sail/Glider_Canopy_Sail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Canopy_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Canopy_Frame",
+    "fbx": "assets/raw/codex/Glider_Canopy_Frame/Glider_Canopy_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Parachute_Round",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Parachute_Round",
+    "fbx": "assets/raw/codex/Parachute_Round/Parachute_Round_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Parachute_Round_Sail",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Parachute_Round_Sail",
+    "fbx": "assets/raw/codex/Parachute_Round_Sail/Parachute_Round_Sail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Parachute_Round_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Parachute_Round_Frame",
+    "fbx": "assets/raw/codex/Parachute_Round_Frame/Parachute_Round_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
   }
  ]
 }

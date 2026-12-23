@@ -24,6 +24,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "GliderSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
@@ -1342,6 +1343,11 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
 			DrawDevSwitches(Width);
+			if (Row(TEXT("Gliders and parachutes...")))
+			{
+				GameMenuPage = 4;
+			}
+			ColonyHud::Tip(TEXT("Every number of the gliders and the wind they fly in, and a jump to try them"));
 			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
 			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
 			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
@@ -1382,6 +1388,23 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		else if (GameMenuPage == 3)
 		{
 			DrawDevTravelPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 4)
+		{
+			ColonyHud::Title(TEXT("Gliders and parachutes"));
+			ImGui::Separator();
+			if (UGliderSubsystem* Gliders = GetWorld()->GetSubsystem<UGliderSubsystem>())
+			{
+				if (Gliders->DrawSettings(Bridge, Width))
+				{
+					SetGameMenuOpen(false);
+				}
+			}
+			ImGui::Separator();
+			if (Row(TEXT("Back")) || bEsc)
+			{
+				GameMenuPage = 2;
+			}
 		}
 		else
 		{

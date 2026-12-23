@@ -4198,6 +4198,11 @@ bool UFightSubsystem::Roll(const FVector2D& Input)
 	{
 		return false;
 	}
+	// In the air there is nothing to dive off, and holding the key pulls out a glider (UGliderSubsystem).
+	if (View->gliding.on || View->thrown || View->traverse.kind != colony::TraverseKind::None)
+	{
+		return false;
+	}
 	// The keys are relative to the view; the sim wants a direction on the map (x east, y south as the map has it).
 	const double Yaw = FMath::DegreesToRadians(static_cast<double>(Protagonist->GetBody()->GetYaw()));
 	const FVector2D Ahead(FMath::Cos(Yaw), FMath::Sin(Yaw));

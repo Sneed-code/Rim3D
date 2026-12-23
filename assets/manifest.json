@@ -525,6 +525,15 @@
       "installedTo": "data/defs/FlightClips/FlightClips.json (as bone turns, in Git)",
       "usedFor": "docs/design/flight.md \"The body in the air\"",
       "reinstall": "tools/harpy/flight_clips.py"
+    },
+    {
+      "name": "Gliders and parachutes (our own models)",
+      "source": "tools/gliders/textures.py and model.py; cloth, wood, leather and rope start from Poly Haven rough_linen, stretch_poplin, fabric_leather_02 and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-23",
+      "installedTo": "assets/raw/codex/GL_Textures and assets/raw/codex/<Glider_Cloth, Glider_Delta, Glider_Canopy, Parachute_Round, each also _Sail and _Frame>/ (not in Git, in the project files rzdgv5/glider_pack.zip), then /Game/Rim3D/Generated/Buildings by the codex-art step",
+      "usedFor": "docs/design/gliders.md",
+      "reinstall": "unzip glider_pack.zip at the repo root, or run the two scripts again"
     }
   ]
 }
