@@ -80,12 +80,17 @@ std::shared_ptr<const MapPlan> MapPlan::read(const DefDatabase& defs, const std:
         a.rx = std::max(1.0f, num("rx", 1.0) * sx);
         a.ry = std::max(1.0f, num("ry", 1.0) * sy);
         a.slope = num("slope", 0.0) * sy / sx;
+        a.walled = def->flag((at + "walled").c_str(), false);
         a.soft = std::max(0.01f, num("soft", 0.4));
         plan->areas_.push_back(std::move(a));
     }
     for (size_t i = 0; i + 1 < def->count("river"); i += 2) {
         plan->river_.push_back({static_cast<float>(def->numberAt("river", i)) * sx, static_cast<float>(def->numberAt("river", i + 1)) * sy});
     }
+    plan->rollM_ = static_cast<float>(def->number("rollM", 0.0)) * std::sqrt(std::min(sx, sy));  // lower on a small map, not as steep as the scale would make it
+    plan->rollWide_ = std::max(20.0f, static_cast<float>(def->number("rollWideM", 150.0)) * std::min(sx, sy));
+    plan->size_ = static_cast<float>(std::min(width, height));
+    plan->greenTops_ = static_cast<float>(def->number("greenTops", 0.0));
     plan->hillShare = static_cast<float>(def->number("hillShare", -1.0));
     plan->mountainShare = static_cast<float>(def->number("mountainShare", -1.0));
     plan->marsh = static_cast<float>(def->number("marsh", -1.0));
@@ -121,6 +126,9 @@ float MapPlan::shareIn(const PlanArea& a, float x, float y) {
 float MapPlan::hillLean(float x, float y) const {
     float lean = 0.0f;
     for (const PlanArea& a : areas_) {
+        if ((a.kind == PlanKind::Open || a.kind == PlanKind::Keep) && !a.walled) {
+            continue;  // hillShareAt levels the hills there, softly
+        }
         lean += kMapPlanLeans[static_cast<size_t>(a.kind)].hill * shareIn(a, x, y);
     }
     return lean;
@@ -153,6 +161,68 @@ float MapPlan::openAt(float x, float y) const {
         }
     }
     return open > 0.0f ? open : -jungle;
+}
+
+float MapPlan::rollAt(float x, float y) const {
+    if (rollM_ <= 0.0f) {
+        return 0.0f;
+    }
+    const float n = 0.7f * mapPlanNoise(x / rollWide_ + 11.0f, y / rollWide_ + 23.0f, 71) +
+                    0.3f * mapPlanNoise(x / rollWide_ * 2.3f + 5.0f, y / rollWide_ * 2.3f + 3.0f, 72);
+    const float t = std::clamp((n - 0.38f) / 0.42f, 0.0f, 1.0f);
+    float roll = rollM_ * t * t * (3.0f - 2.0f * t);
+    if (roll <= 0.0f) {
+        return 0.0f;
+    }
+    // Eased down to nothing toward every flat place and the river.
+    const float ease = 0.055f * size_;
+    float level = 1.0f;
+    const auto keepFlat = [&level, ease](float metresOff) {
+        const float k = std::clamp(metresOff / ease, 0.0f, 1.0f);
+        level = std::min(level, k * k * (3.0f - 2.0f * k));
+    };
+    for (const PlanArea& a : areas_) {
+        if (a.kind == PlanKind::Open || a.kind == PlanKind::Keep || a.kind == PlanKind::Lake) {
+            const float dx = x - a.x;
+            const float dy = y - a.y - a.slope * dx;
+            const float d = std::sqrt(dx * dx / (a.rx * a.rx) + dy * dy / (a.ry * a.ry));
+            keepFlat((d - 1.0f - 0.5f * a.soft) * std::min(a.rx, a.ry));
+        }
+    }
+    for (size_t i = 0; i + 1 < river_.size(); ++i) {
+        const float lx = river_[i + 1][0] - river_[i][0];
+        const float ly = river_[i + 1][1] - river_[i][1];
+        const float on = std::clamp(((x - river_[i][0]) * lx + (y - river_[i][1]) * ly) / std::max(1.0f, lx * lx + ly * ly), 0.0f, 1.0f);
+        const float ex = x - river_[i][0] - lx * on;
+        const float ey = y - river_[i][1] - ly * on;
+        keepFlat(std::sqrt(ex * ex + ey * ey) - 0.028f * size_);
+    }
+    return roll * level;
+}
+
+float MapPlan::greenTopAt(float x, float y) const {
+    if (greenTops_ <= 0.0f) {
+        return 0.0f;
+    }
+    const float n = 0.6f * mapPlanNoise(x / 26.0f + 7.0f, y / 26.0f + 13.0f, 81) + 0.4f * mapPlanNoise(x / 7.0f + 3.0f, y / 7.0f + 5.0f, 82);
+    const float t = std::clamp((n - 0.28f) / 0.3f, 0.0f, 1.0f);
+    return greenTops_ * t * t * (3.0f - 2.0f * t);
+}
+
+float MapPlan::hillShareAt(float x, float y) const {
+    const float ease = 0.05f * size_;
+    float level = 1.0f;
+    for (const PlanArea& a : areas_) {
+        if ((a.kind != PlanKind::Open && a.kind != PlanKind::Keep) || a.walled) {
+            continue;
+        }
+        const float dx = x - a.x;
+        const float dy = y - a.y - a.slope * dx;
+        const float d = std::sqrt(dx * dx / (a.rx * a.rx) + dy * dy / (a.ry * a.ry));
+        const float k = std::clamp((d - 1.0f) * std::min(a.rx, a.ry) / ease, 0.0f, 1.0f);
+        level = std::min(level, k * k * (3.0f - 2.0f * k));
+    }
+    return level;
 }
 
 bool MapPlan::keepClear(float x, float y) const {
