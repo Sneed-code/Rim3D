@@ -21,3 +21,4 @@ Built in the cloud by Claude; design in `docs/design/imperial-ship.md`, style fo
   marks on shoulders and belts became the same emblem. The three faction icons no longer show crowns or purple. Models in project files `v4wpke/`
   (same names, fresh checksums), ship kit packed again, ready pieces for other places in `bhmdtz/emblem/`. Not seen in Unreal: the Nanite pieces grew by
   up to 115,000 triangles a room, the far ship did not.
+- `ShipPart` in ShipGuns.h is now `ShipHullPart` (it clashed with the enum in Ship.h in Unreal's joined files; same name as on mks6fz-empire).
