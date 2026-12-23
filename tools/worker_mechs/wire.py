@@ -105,7 +105,8 @@ def sounds(model, m):
     return {"states": {**{k: f"{model}_{v}" for k, v in own.items()}, **{k: SHARED + v for k, v in common.items()}}, "events": ev, "fx": sorted(b for b in bones if b.startswith("Fx_"))}
 
 
-BREACHER = {"states": {}, "fx": [], "events": [{"role": "Mine", "t": t, "cue": f"Mech_Tunneler_{c}", "bone": b} for t, c, b in
+# It has no voice of its own yet, so it hums like the termite, the other heavy machine that breaks walls.
+BREACHER = {"states": {"stunned": "Mech_Termite_StunnedLoop", "idleLoop": "Mech_Termite_IdleLoop"}, "fx": [], "events": [{"role": "Mine", "t": t, "cue": f"Mech_Tunneler_{c}", "bone": b} for t, c, b in
                                              ((.14, "Bore", "ClawTipL"), (.19, "Rubble", "ClawTipR"), (1.34, "Bore", "ClawTipR"), (1.39, "Rubble", "ClawTipL"))]}
 
 
