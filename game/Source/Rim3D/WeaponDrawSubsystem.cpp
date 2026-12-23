@@ -131,6 +131,10 @@ namespace
 
 	// A sidearm is drawn at half the rifle-sized gun the defs share.
 	constexpr float WeaponSidearmScale = 0.55f;
+	// A gun shot from the hip stays up at the eye this long after the shot (real seconds).
+	constexpr float WeaponHipShotSeconds = 1.0f;
+	// The gun goes with the view's own aim once it is this near to it (after a reload it comes up to it first).
+	constexpr float WeaponAimCaughtUp = 0.35f;
 	// A held weapon whose grip is drawn further than this from its hand (cm, for a 1.80 m man) for this long (real
 	// seconds) is floating: it goes back on the hand's own grip for WeaponForceHandSeconds.
 	constexpr double WeaponFloatCm = 22.0;
@@ -235,6 +239,7 @@ void UWeaponDrawSubsystem::OnSimEvent(const colony::Event& Event)
 			if (FPawnWeapons* Shooter = Weapons.Find(entt::to_integral(Event.thing)))
 			{
 				++Shooter->RecoilShots;
+				++Shooter->ShotsSeen;
 			}
 			break;
 		case colony::EventType::WeaponSwitched:
@@ -871,6 +876,7 @@ void UWeaponDrawSubsystem::Tick(float DeltaTime)
 		ShieldPawn = colony::kNoEntity;
 	}
 	UpdatePlayerInput();
+	UpdateDroppedMagazines();
 
 	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	if (!Pawns)
@@ -999,7 +1005,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	const UFreeHandSubsystem* FreeHand = GetWorld()->GetSubsystem<UFreeHandSubsystem>();
 	// Climbing (a wall's face, a ladder, a parkour climb or hang) puts it away too (sneed 2026-12-09: "when you climb you
 	// holster whatever you're holding").
-	const bool bClimbing = View.wallClimb || (View.climb > 0.0f && View.ladder) || View.hang.on || View.gliding.open > 0.0f ||
+	const bool bClimbing = View.wallClimb || (View.climb > 0.0f && View.ladder) || View.onPole || View.hang.on || View.gliding.open > 0.0f ||
 		View.traverse.kind == colony::TraverseKind::Climb || View.traverse.kind == colony::TraverseKind::Mantle ||
 		View.traverse.kind == colony::TraverseKind::HangUp || View.traverse.kind == colony::TraverseKind::HangDown ||
 		View.traverse.kind == colony::TraverseKind::DownFace;
@@ -1130,6 +1136,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	FTransform HandsWeapon;
 	float HandsSize = Gear.size;
 	bool bAnyPinned = false;
+	if (Pawn.Reload.bOn && (InHands < 0 || Incoming >= 0))
+	{
+		StopReloadDraw(Pawn.Reload);
+	}
 	for (int32 Slot = 0; Slot < GWeaponDisplaySlots; ++Slot)
 	{
 		FDisplayed& Shown = Pawn.Slots[Slot];
@@ -1182,6 +1192,27 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		}
 		// The defs' guns share one shape, so a sidearm without a model of its own is drawn at half size.
 		const float Size = Gear.size * (!Art && Slot == static_cast<int32>(colony::WeaponSlot::Sidearm) ? WeaponSidearmScale : 1.0f);
+
+		// Its reload, or the bolt worked after a shot (WeaponDrawReload.cpp): the clock and the hands' places first.
+		const bool bReloadSlot = Slot == InHands && Incoming < 0 && IsGun(Def) && Hold.grip == colony::HoldGrip::Gun;
+		if (bReloadSlot)
+		{
+			if (!Pawn.Reload.bParts)
+			{
+				// Where the other hand holds it at rest, seated on the model as below: the reload starts and ends there.
+				HoldDraw::FPoints GripPoints = HoldDraw::PointsOf(Hold, HasShieldOnArm(View));
+				if (GripPoints.bOff && Hold.hasOff && GWeaponArmClear.GetValueOnGameThread() != 0)
+				{
+					HoldDraw::SeatOffOnShape(HoldDraw::WeaponShape(Shown.Component.Get()), GripPoints.Off);
+				}
+				Pawn.ReloadGripAt = GripPoints.bOff ? GripPoints.Off : GripPoints.Main;
+			}
+			UpdateReloadDraw(Actor, View, Pawn, Pawn.ReloadGripAt);
+		}
+		else if (Slot == InHands && Pawn.Reload.bOn)
+		{
+			StopReloadDraw(Pawn.Reload);
+		}
 
 		// 0 holstered to 1 in the hands.
 		float InHand = Slot == InHands ? 1.0f : 0.0f;
@@ -1309,8 +1340,14 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 			}
 			// A gun's shape goes to the arm solver, so both elbows swing round it, never through it (sneed 2026-11-30).
 			const FMakeHumanShape* GunShape = Hold.grip == colony::HoldGrip::Gun && GWeaponArmClear.GetValueOnGameThread() != 0 ? &HoldDraw::WeaponShape(Body) : nullptr;
+			// Reloading, the other hand goes where the reload has it (a one-armed pawn or a shield arm has none to spare).
+			if (bReloadSlot && Pawn.Reload.bOn && Pawn.Reload.Gun && !HasShieldOnArm(View) && Actor.GetSeveredShown() == 0)
+			{
+				Points.Off = Pawn.Reload.Pose.HandAt;
+				Points.bOff = Points.bOff || Pawn.Reload.Pose.GripShare < 1.0f;
+			}
 			// Its support hand on the model, not in the air beside it (a hand-set point that misses a fat drum or tube).
-			if (GunShape && Points.bOff && Hold.hasOff)
+			else if (GunShape && Points.bOff && Hold.hasOff)
 			{
 				const float OffZ = Points.Off.Z;
 				if (HoldDraw::SeatOffOnShape(*GunShape, Points.Off))
@@ -1476,6 +1513,10 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 				Part->SetVisibility(bShow && !bHolsterHidden);
 			}
 		}
+		if (bReloadSlot && Pawn.Reload.bOn)
+		{
+			DrawReloadParts(Actor, View, Pawn, Shown, Art, bShow && !bHolsterHidden);
+		}
 		// A minigun's barrels spin up while it fires and run down after (docs/design/neon-assets.md "Minigun").
 		for (int32 P = 0; Art && bShow && P < Shown.Parts.Num() && P < Shown.PartDefs.Num(); ++P)
 		{
@@ -1515,7 +1556,16 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 	Pawn.bPinned = bAnyPinned;
 	// The other hand on a two-handed grip, while the weapon is held up (not through a reload, which moves the hand
 	// itself), when it isn't held at a place (that puts both hands on already).
-	const bool bOff = !bAnyPinned && bShow && bHandsHold && HandsHold.hasOff && !View.reloading && Height > 0.9f && Pawn.RestBlend <= 0.5f;
+	const bool bReloadHand = !bAnyPinned && bHandsHold && Pawn.Reload.bOn && Pawn.Reload.Gun && !HasShieldOnArm(View) && Actor.GetSeveredShown() == 0 &&
+		HandsHold.hand == colony::HoldHand::Right;
+	if (bReloadHand)
+	{
+		// Crouched or lying the reload moves the hand the same way.
+		HandsHold.off = colony::HoldPoint{static_cast<float>(Pawn.Reload.Pose.HandAt.X), static_cast<float>(Pawn.Reload.Pose.HandAt.Y), static_cast<float>(Pawn.Reload.Pose.HandAt.Z)};
+		HandsHold.hasOff = HandsHold.hasOff || Pawn.Reload.Pose.GripShare < 1.0f;
+	}
+	const bool bOff = !bAnyPinned && bShow && bHandsHold && HandsHold.hasOff && Pawn.RestBlend <= 0.5f &&
+		(bReloadHand ? Pawn.Reload.Pose.HandOn > 0.5f : !View.reloading && Height > 0.9f);
 	Pawn.OffHand = FMath::FInterpConstantTo(Pawn.OffHand, bOff ? 1.0f : 0.0f, FrameDelta, 5.0f);
 	if (Mesh && !bAnyPinned && (Pawn.OffHand > 0.0f || Pawn.bOffHandSet))
 	{
@@ -1525,7 +1575,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 		Pawn.bOffHandSet = Pawn.OffHand > 0.0f;
 	}
 
-	UpdateStance(Actor, View, Pawn, bShow && bHands && bStanding, bControlled);
+	UpdateStance(Actor, View, Pawn, bShow && bHands && (bStanding || View.reloading), bControlled);
 	UpdateShield(Actor, View, Pawn, bShow && !View.hideGear, Height, Gear);
 	UpdateOffHandWeapon(Actor, View, Pawn, bShow && bHands && !bWorkLoop && InHands >= 0 && Pawn.Ready > 0.5f, Gear.size);
 }
@@ -1613,7 +1663,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	{
 		// Shooting from the hip raises the gun to the eye too (the cooldown starts at the first shot), so the arms
 		// always follow the shots instead of the gun staying at the ready.
-		AimWant = FMath::Max(Body->GetAimBlend(), View.refillLeft > 0 ? 1.0f : 0.0f);
+		const float* HipShot = LastShotAt.Find(entt::to_integral(View.id));
+		const bool bJustShot = HipShot && GetWorld()->GetTimeSeconds() - *HipShot < WeaponHipShotSeconds;
+		AimWant = FMath::Max(Body->GetAimBlend(), View.refillLeft > 0 || bJustShot ? 1.0f : 0.0f);
 		AimPitch = Body->GetPitch();
 	}
 	else if (bGun && View.fightTarget != colony::kNoEntity)
@@ -1632,7 +1684,13 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// A pistol comes up a little slower (sneed 2026-12-07: "pistols still twitch when I move to aim them"): the one hand
 	// swings from the chest to the eye over about a fifth of a second, not an eighth.
 	const float AimRate = Body ? (bGun && Hold.hands == 1 ? 5.0f : 8.0f) : 4.0f;
-	Pawn.AimBlend = Body && AimWant <= Body->GetAimBlend() ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
+	// The gun comes down off the eye to be reloaded, and back up after.
+	if (bGun && View.reloading)
+	{
+		AimWant = 0.0f;
+	}
+	const bool bWithView = Body && AimWant <= Body->GetAimBlend() && !View.reloading && FMath::Abs(Pawn.AimBlend - AimWant) < WeaponAimCaughtUp;
+	Pawn.AimBlend = bWithView ? AimWant : FMath::FInterpConstantTo(Pawn.AimBlend, AimWant, FrameDelta, AimRate);
 	Pawn.BlockBlend = FMath::FInterpConstantTo(Pawn.BlockBlend, !bGun && (View.blocking || View.shieldUp) ? 1.0f : 0.0f, FrameDelta, 6.0f);
 	// A swing whose clip moves the arm frees the main hand (the weapon stays in it). A swing with no clip on the body
 	// (no measured clip for it, or a body that can't play one) moves the weapon itself along the procedural swing
@@ -1669,7 +1727,9 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 	// weapon stays in the hand that holds it, as the rest stance's own fist has it (sneed 2026-12-03: "I'm not actually
 	// holding the zeushammer").
 	const bool bRestFist = !bGun && Hold.hands == 2 && Hold.rest.set && Pawn.RestBlend > 0.5f;
-	const bool bHandsFree = bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) || bRestFist;
+	// Through a reload the gun rides in the hand of the captured motion (docs/design/reloading.md).
+	const bool bReloadRide = bGun && Pawn.Reload.bOn && !Pawn.Reload.bCycle && Pawn.Reload.bRide && Pawn.Reload.BodyClip.IsValid();
+	const bool bHandsFree = bReloadRide || bClipSwing || (bFullBodyClip && !bRideClip && !bFinisher) || bRestFist;
 	Pawn.HandFree = FMath::FInterpConstantTo(Pawn.HandFree, bHandsFree ? 1.0f : 0.0f, FrameDelta, bHandsFree || View.blocking || View.shieldUp ? 8.0f : WeaponHandsBackRate);
 	Pawn.SwingBlend = FMath::FInterpConstantTo(Pawn.SwingBlend, bWeaponSwing ? 1.0f : 0.0f, FrameDelta, 10.0f);
 
@@ -1998,9 +2058,20 @@ bool UWeaponDrawSubsystem::PinWeapon(ASimPawnActor& Actor, const colony::ThingVi
 		PinFailReason = TEXT("the hands could not be pinned");
 		return false;
 	}
+	// The hand that holds the gun goes to the bolt and back; the gun stays where it is, on the other.
+	if (bGun && Pawn.Reload.bOn && Pawn.Reload.Gun && Pawn.Reload.Pose.BoltHand > 0.0f)
+	{
+		FTransform Gun = PinAt;
+		Gun.SetScale3D(FVector(Size));
+		const FTransform OffWorld = Pinned.OffInMain * Pinned.MainHand;
+		Pinned.MainHand.AddToTranslation(Gun.TransformVector(Pawn.Reload.Pose.BoltAt - Points.Main) * Pawn.Reload.Pose.BoltHand);
+		Pinned.WeaponInHand = Gun.GetRelativeTransform(Pinned.MainHand);
+		Pinned.OffInMain = OffWorld.GetRelativeTransform(Pinned.MainHand);
+	}
 	// The block's second hand (blockOff) only as far as the block is up.
 	const bool bBlockOffGrip = !Hold.hasOff && Hold.hasBlockOff && Points.bOff && !bGun;
-	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha;
+	const float ReloadHandOn = bGun && Pawn.Reload.bOn && Pawn.Reload.Gun ? Pawn.Reload.Pose.HandOn : 1.0f;
+	const float OffAlpha = bBlockOffGrip ? Alpha * MeleePose::EaseInOut(FMath::Clamp(Pawn.BlockBlend, 0.0f, 1.0f)) : Alpha * ReloadHandOn;
 	// Riding a clip, the goals turn with the neck in the very pose the arms are solved in (no frame behind a roll).
 	const EMakeHumanGoalSpace GoalSpace = Pawn.ClipRide > 0.0f ? EMakeHumanGoalSpace::AnchorFull : EMakeHumanGoalSpace::Anchor;
 	// Carried under the right arm, the left elbow comes in against the body's side, a little back (sneed 2026-12-03:
@@ -2298,6 +2369,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	UAnimSequence* Clip = nullptr;
 	float Weight = 0.0f;
 	float HoldAt = -1.0f;
+	float ReloadAt = -1.0f;
 	float Upright = -1.0f;
 	colony::WeaponHold Hold;
 	if (bShow && GWeaponStances.GetValueOnGameThread() != 0 && !Actor.IsJumping() && View.climbing == 0 && (!RideDraw::Rides(View) || RideDraw::HasGunUp(*GetWorld(), *Bridge, View)) && HoldOf(Defs, View.weapon, Hold))
@@ -2317,7 +2389,10 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		}
 		if (View.reloading)
 		{
-			Clip = HoldDraw::StyleClip(Defs, Hold, "reload", "stance");
+			// The captured reload for this kind of gun, timed to the gun's own (docs/design/reloading.md).
+			Clip = Pawn.Reload.bOn ? Pawn.Reload.BodyClip.Get() : nullptr;
+			ReloadAt = Clip ? Pawn.Reload.BodyClipTime : -1.0f;
+			Clip = Clip ? Clip : HoldDraw::StyleClip(Defs, Hold, "reload", "stance");
 		}
 		else if (View.blocking || View.shieldUp)
 		{
@@ -2358,7 +2433,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 		{
 			Weight *= 0.5f;
 		}
-		if (Actor.GetStanceHeight() < 0.9f)
+		if (Actor.GetStanceHeight() < 0.9f && ReloadAt < 0.0f)
 		{
 			Weight *= 0.6f;  // crouched: the arms only
 		}
@@ -2382,6 +2457,7 @@ void UWeaponDrawSubsystem::UpdateStance(ASimPawnActor& Actor, const colony::Thin
 	}
 	Anim->SetUpperUpright(Upright);
 	Anim->SetUpperStance(Clip, Clip ? Weight : 0.0f, 0.2f, HoldAt >= 0.0f ? 3.5f : 5.0f, HoldAt);
+	Anim->SetUpperTime(ReloadAt);
 	Pawn.Notes.bStance = true;
 	Pawn.Notes.Stance = Clip ? Clip->GetFName() : FName();
 	Pawn.Notes.StanceWant = Weight;

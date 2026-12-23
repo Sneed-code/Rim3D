@@ -19,6 +19,7 @@ class Rng;
 class Floors;
 class Things;
 class UpperFloors;
+class OilSystem;
 class PitchedRoofs;
 
 // Building: blueprints, frames, materials, finished buildings and taking them down. See
@@ -134,6 +135,7 @@ public:
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }
     // Pitched roofs (docs/design/pitched-roofs.md): told when a roof tile is planned, cancelled or taken down.
     void setPitchedRoofs(PitchedRoofs* roofs) { pitchedRoofs_ = roofs; }
+    void setOil(const OilSystem* oil) { oil_ = oil; }  // tar patches and water pumps (Oil.h)
     bool isUpperFloor(DefId def) const;
     // The material a ceiling planned under a roof or at the head of stairs is made of: theirs if a ceiling can be, else wood.
     DefId ceilingStuffFor(DefId stuff) const;
@@ -168,6 +170,8 @@ public:
         Rot4 rot = Rot4::North;
     };
     const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    // Goes up whenever a plan is placed, moved on or goes.
+    uint64_t siteChanges() const { return siteChanges_; }
     void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
     // Once a step: plans the deferred ones whose floors were laid.
     void stepDeferred();
@@ -405,6 +409,7 @@ private:
     bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
     bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
+    const OilSystem* oil_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated
     std::unordered_map<uint64_t, Entity> floorSiteAt_;  // floor plans by packed cell

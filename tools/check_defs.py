@@ -196,6 +196,29 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 
 
 # Cues the sim plays for an event with no def to name them (Sound.cpp, docs/design/sound.md).
+def check_gun_reloads(defs_by_kind):
+    """assets/gun_reloads.json (tools/astra_guns/gun_reloads.py, docs/design/reloading.md): its guns, body motions and
+    sound cues are the defs' own. Returns the problems and the cues it plays."""
+    path = Path(__file__).resolve().parents[1] / "assets" / "gun_reloads.json"
+    if not path.exists():
+        return [], set()
+    book = json.loads(path.read_text(encoding="utf-8"))
+    things, cues = defs_by_kind.get("Things", {}), set(defs_by_kind["SoundCues"])
+    problems, used = [], {"AG_Mag_Pouch"}
+    for name, gun in book["guns"].items():
+        if name not in things:
+            problems.append(f"gun_reloads.json: '{name}' is no gun")
+        used.update(cue for clip in gun["clips"].values() for _, cue in clip.get("sounds", []))
+        if "drop" in gun:
+            used.update(cue for cue in cues if cue.startswith(f"AG_MagDrop_{gun['drop']}_"))
+    problems.extend(f"gun_reloads.json: no sound cue '{cue}'" for cue in sorted(used - cues))
+    for name, entry in things.items():
+        family = entry[1].get("reloadFamily")
+        if family is not None and family not in book["bodies"]:
+            problems.append(f"{entry[0]}: '{name}' reloads like '{family}', which gun_reloads.json has no body motion for")
+    return problems, used
+
+
 def mech_sound_cues():
     """Cues assets/mech_sounds.json names (tools/astra_mechs/wire_mechs.py): played by the war machines' actors."""
     path = Path(__file__).resolve().parents[1] / "assets" / "mech_sounds.json"
@@ -213,6 +236,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
+    "Shot_Rifle", "Shot_Pistol",
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
     "Drip_Loop", "Frame_Bolt", "GlassFrame_Collapse", "Glass_Blade", "Glass_BlastShatter", "Glass_BulletBreak", "Glass_BulletCrack",
     "Glass_Crack", "Glass_Repair", "Glass_SmashLarge", "Glazing_Fit", "Irrigator_Break", "Rain_OnGlass_Loop", "RoofVent_Close",
@@ -404,6 +429,12 @@ def check_sound_cues(defs_by_kind):
                 problems.append(f"{file}: SoundCues '{name}' with far needs farFrom (metres)")
             else:
                 used.add(far)
+        also = entry.get("alsoPlays")
+        if also is not None:  # a second cue started with this one (a shot's outdoor tail)
+            if also not in cues:
+                problems.append(f"{file}: SoundCues '{name}' alsoPlays names unknown SoundCues def '{also}'")
+            else:
+                used.add(also)
         tone = entry.get("tone")
         if not isinstance(tone, dict) or tone.get("wave") not in ("sine", "square", "saw", "noise") or not tone.get("hz") or not tone.get("seconds"):
             problems.append(f"{file}: SoundCues '{name}' needs tone {{wave, hz, seconds}}")
@@ -598,6 +629,9 @@ def main() -> int:
         sound_problems, used = check_sound_cues(defs_by_kind)
         problems.extend(sound_problems)
         used = used | mech_sound_cues()  # the war machines' clip and state sounds (Unreal plays them)
+        reload_problems, reload_cues = check_gun_reloads(defs_by_kind)
+        problems.extend(reload_problems)
+        used = used | reload_cues
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

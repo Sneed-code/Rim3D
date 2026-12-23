@@ -543,16 +543,49 @@
    ]
   },
   "Gun_ChainShotgun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Bolt_P",
+    "RL_Handle_P"
+   ]
   },
   "Gun_ChargeRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Handle_P"
+   ]
   },
   "Gun_HeavySMG": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Bolt_P",
+    "RL_Handle_P"
+   ]
   },
   "Gun_MachinePistol": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Slide_P"
+   ]
   },
   "Gun_RecurveBow": {
    "kind": "gun",
@@ -564,16 +597,47 @@
    ]
   },
   "Gun_Revolver": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Crane_P",
+    "RL_Rounds_P",
+    "RL_Casings_P"
+   ]
   },
   "Gun_SniperRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Bolt_P"
+   ]
   },
   "Gun_ChargeLance": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Handle_P"
+   ]
   },
   "Gun_NeedleGun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Handle_P",
+    "RL_Bolt_P"
+   ]
   },
   "Vent": {
    "kind": "building",
@@ -652,18 +716,28 @@
   },
   "Gun_Minigun": {
    "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
    "parts": [
     "Barrels",
-    "Trigger"
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Belt_P",
+    "RL_Handle_P",
+    "RL_Bolt_P"
    ]
   },
   "Gun_LMG": {
    "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
    "parts": [
     "Trigger",
-    "Bipod",
-    "AmmoBox",
-    "FeedCover"
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Belt_P",
+    "RL_Cover_P",
+    "RL_Bolt_P",
+    "RL_Handle_P"
    ]
   },
   "Mech_Scyther": {
@@ -980,15 +1054,6 @@
     0.06
    ]
   },
-  "Chemfuel": {
-   "kind": "item",
-   "def": "Chemfuel",
-   "size": [
-    0.362,
-    0.191,
-    0.354
-   ]
-  },
   "Kibble": {
    "kind": "item",
    "def": "Kibble",
@@ -1098,7 +1163,14 @@
    ]
   },
   "Gun_DoomsdayLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Bolt_P",
+    "RL_Round_P"
+   ]
   },
   "Gun_Greatbow": {
    "kind": "gun",
@@ -1110,7 +1182,14 @@
    ]
   },
   "Gun_EMPLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Breech_P",
+    "RL_Round_P"
+   ]
   },
   "Gun_ShortBow": {
    "kind": "gun",
@@ -1791,7 +1870,14 @@
    ]
   },
   "Gun_HeavyChargeBlaster": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Handle_P"
+   ]
   },
   "Apparel_PlateArmor": {
    "kind": "item",
@@ -2488,13 +2574,33 @@
    "kind": "creature"
   },
   "Gun_TechShotgun": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger"
+   ]
   },
   "Gun_HellcatRifle": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Bolt_P",
+    "RL_Handle_P"
+   ]
   },
   "Gun_ToxbombLauncher": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Breech_P",
+    "RL_Round_P"
+   ]
   },
   "Melee_Ikwa": {
    "kind": "gun"
@@ -3453,7 +3559,15 @@
    "turn": "x+90"
   },
   "Gun_Incinerator": {
-   "kind": "gun"
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Coupler_P",
+    "RL_Valve_P"
+   ]
   },
   "Chitinid_Tunnelwyrm": {
    "kind": "creature"
@@ -10507,6 +10621,308 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "RC_Textures"
+  },
+  "Gun_AssaultRifle": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "Magazine",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Bolt_P",
+    "RL_Handle_P"
+   ]
+  },
+  "Gun_Autopistol": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Magazine",
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Rounds_P",
+    "RL_Slide_P"
+   ]
+  },
+  "Gun_BoltActionRifle": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Bolt",
+    "Trigger",
+    "RL_Core",
+    "RL_Bolt_P",
+    "RL_Clip_P",
+    "RL_Round_P",
+    "RL_Rounds_P"
+   ]
+  },
+  "Gun_GrenadeLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Breech_P",
+    "RL_Round_P"
+   ]
+  },
+  "Gun_IncendiaryLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Breech_P",
+    "RL_Round_P"
+   ]
+  },
+  "Gun_PulseLaser": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Magazine_P",
+    "RL_Handle_P"
+   ]
+  },
+  "Gun_PumpShotgun": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Pump",
+    "Trigger",
+    "RL_Core",
+    "RL_Pump_P",
+    "RL_Bolt_P",
+    "RL_Gate_P",
+    "RL_Round_P"
+   ]
+  },
+  "Gun_SmokeLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Breech_P",
+    "RL_Round_P"
+   ]
+  },
+  "Gun_TripleRocketLauncher": {
+   "kind": "gun",
+   "astra": "tools/astra_guns/install_guns.py makes this from Astra's rigged gun",
+   "parts": [
+    "Trigger",
+    "RL_Core",
+    "RL_Cover1_P",
+    "RL_Round1_P",
+    "RL_Cover2_P",
+    "RL_Round2_P",
+    "RL_Cover3_P",
+    "RL_Round3_P"
+   ]
+  },
+  "PowerPost": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "UtilityPole": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "PowerPylon": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireBracket": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastHead": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastPipe": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastFoot": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireGrip": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireTornEnd": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "Chemfuel": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "CrudeOil": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "CrudeTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelPump": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "FuelTankSmall": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "GasPowerPlant": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "GasTank": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Arm": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Cap": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Cradle": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Elbow": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Flange": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Hub": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_HubTop": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Mouth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Post": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Riser": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Straight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_P_Valve": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "OI_P_Valve_Wheel"
+   ]
+  },
+  "OI_TarBubble": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OI_TarLumps": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "OilRefinery": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "OilRefinery_Glass"
+   ]
+  },
+  "Plastic": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
+  },
+  "PumpJack": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures",
+   "parts": [
+    "PumpJack_Beam",
+    "PumpJack_Crank",
+    "PumpJack_Pitman",
+    "PumpJack_Rod",
+    "PumpJack_Cable"
+   ]
+  },
+  "WaterPump": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "OI_Textures"
   }
  },
  "buildings": [
@@ -11814,17 +12230,6 @@
     "fbx": "assets/raw/codex/MealNutrientPaste/MealNutrientPaste_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MealNutrientPaste",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Chemfuel",
-   "credit": "Codex (our own model)",
-   "art": {
-    "name": "Chemfuel",
-    "fbx": "assets/raw/codex/Chemfuel/Chemfuel_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Chemfuel",
     "normalOpenGL": true
    }
   },
@@ -30321,6 +30726,465 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/GL_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PowerPost",
+    "fbx": "assets/raw/codex/PowerPost/PowerPost_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "UtilityPole",
+    "fbx": "assets/raw/codex/UtilityPole/UtilityPole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PowerPylon",
+    "fbx": "assets/raw/codex/PowerPylon/PowerPylon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireBracket",
+    "fbx": "assets/raw/codex/WireBracket/WireBracket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastHead",
+    "fbx": "assets/raw/codex/WireMastHead/WireMastHead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastPipe",
+    "fbx": "assets/raw/codex/WireMastPipe/WireMastPipe_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastFoot",
+    "fbx": "assets/raw/codex/WireMastFoot/WireMastFoot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireGrip",
+    "fbx": "assets/raw/codex/WireGrip/WireGrip_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireTornEnd",
+    "fbx": "assets/raw/codex/WireTornEnd/WireTornEnd_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Chemfuel",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Chemfuel",
+    "fbx": "assets/raw/codex/Chemfuel/Chemfuel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CrudeOil",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "CrudeOil",
+    "fbx": "assets/raw/codex/CrudeOil/CrudeOil_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "CrudeTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "CrudeTank",
+    "fbx": "assets/raw/codex/CrudeTank/CrudeTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelPump",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelPump",
+    "fbx": "assets/raw/codex/FuelPump/FuelPump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelTank",
+    "fbx": "assets/raw/codex/FuelTank/FuelTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FuelTankSmall",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FuelTankSmall",
+    "fbx": "assets/raw/codex/FuelTankSmall/FuelTankSmall_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GasPowerPlant",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GasPowerPlant",
+    "fbx": "assets/raw/codex/GasPowerPlant/GasPowerPlant_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GasTank",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GasTank",
+    "fbx": "assets/raw/codex/GasTank/GasTank_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Arm",
+    "fbx": "assets/raw/codex/OI_P_Arm/OI_P_Arm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Cap",
+    "fbx": "assets/raw/codex/OI_P_Cap/OI_P_Cap_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Cradle",
+    "fbx": "assets/raw/codex/OI_P_Cradle/OI_P_Cradle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Elbow",
+    "fbx": "assets/raw/codex/OI_P_Elbow/OI_P_Elbow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Flange",
+    "fbx": "assets/raw/codex/OI_P_Flange/OI_P_Flange_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Hub",
+    "fbx": "assets/raw/codex/OI_P_Hub/OI_P_Hub_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_HubTop",
+    "fbx": "assets/raw/codex/OI_P_HubTop/OI_P_HubTop_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipeUnderground",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Mouth",
+    "fbx": "assets/raw/codex/OI_P_Mouth/OI_P_Mouth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipePost",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Post",
+    "fbx": "assets/raw/codex/OI_P_Post/OI_P_Post_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Riser",
+    "fbx": "assets/raw/codex/OI_P_Riser/OI_P_Riser_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Straight",
+    "fbx": "assets/raw/codex/OI_P_Straight/OI_P_Straight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PipeValve",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_P_Valve",
+    "fbx": "assets/raw/codex/OI_P_Valve/OI_P_Valve_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/OI_P_Valve/OI_P_Valve_Wheel_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_TarBubble",
+    "fbx": "assets/raw/codex/OI_TarBubble/OI_TarBubble_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Pipe",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OI_TarLumps",
+    "fbx": "assets/raw/codex/OI_TarLumps/OI_TarLumps_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "OilRefinery",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "OilRefinery",
+    "fbx": "assets/raw/codex/OilRefinery/OilRefinery_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/OilRefinery/OilRefinery_Glass_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "Plastic",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Plastic",
+    "fbx": "assets/raw/codex/Plastic/Plastic_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PumpJack",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PumpJack",
+    "fbx": "assets/raw/codex/PumpJack/PumpJack_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true,
+    "partFbx": [
+     "assets/raw/codex/PumpJack/PumpJack_Beam_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Crank_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Pitman_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Rod_Game.fbx",
+     "assets/raw/codex/PumpJack/PumpJack_Cable_Game.fbx"
+    ]
+   }
+  },
+  {
+   "def": "WaterPump",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WaterPump",
+    "fbx": "assets/raw/codex/WaterPump/WaterPump_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/OI_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

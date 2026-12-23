@@ -31,10 +31,20 @@ struct QuestKnob {
     float usual = 0.0f;  // what the game ships with
 };
 
+// A named set of knobs, one click ("Hard"). Knobs it doesn't name stay as they are.
+struct QuestPreset {
+    std::string label;
+    std::string help;
+    std::vector<QuestTune> set;
+};
+
 class COLONY_API QuestTuning {
 public:
     explicit QuestTuning(const DefDatabase& defs);
     const std::vector<QuestKnob>& knobs() const { return knobs_; }
+    const std::vector<QuestPreset>& presets() const { return presets_; }
+    // All of this preset's knobs stand at its values. The first preset that does is the one the menu lights up.
+    bool matches(const std::vector<QuestTune>& set, const QuestPreset& preset) const;
     const QuestKnob* knob(const std::string& key) const;
     // The value in force: what was set, else the usual one, else `fallback` (no such knob).
     float value(const std::vector<QuestTune>& set, const std::string& key, float fallback) const;
@@ -43,6 +53,7 @@ public:
 
 private:
     std::vector<QuestKnob> knobs_;
+    std::vector<QuestPreset> presets_;
 };
 
 // The settings as text, a "key = value" line each: what the menu keeps in a file and copies to the clipboard.

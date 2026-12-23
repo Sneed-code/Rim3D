@@ -134,6 +134,11 @@ void itemTipWeapon(const Sim& sim, Entity thing, const Def& def, ItemTip& tip) {
             if (cycleSeconds > 0.0) {
                 tip.lines.push_back({"(" + itemTipNum(damage * shots / cycleSeconds, 1) + " damage per second)", "", TipTone::White});
             }
+            // How many it holds and how long a new magazine takes, run dry (docs/design/reloading.md).
+            if (const int holds = static_cast<int>(def.number("magazineSize", 0.0)); holds > 0) {
+                tip.lines.push_back({"Magazine " + std::to_string(holds),
+                                     "Reload " + itemTipShort(def.number("reloadTime", 0.0) / kItemTipStepsPerSecond) + " s", TipTone::White});
+            }
             if (bullet != nullptr && bullet->number("projectile.armorPenetrationBase", 0.0) > 0.0) {
                 tip.lines.push_back({"Armour penetration " + itemTipNum(100.0 * bullet->number("projectile.armorPenetrationBase", 0.0) *
                                                                           combat.rangedDamageFactor(thing), 0) + "%",

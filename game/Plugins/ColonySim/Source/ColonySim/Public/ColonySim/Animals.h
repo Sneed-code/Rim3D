@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/SpawnWish.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Clock.h"
@@ -281,6 +282,10 @@ public:
     AnimalSystem& operator=(const AnimalSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Whom to ask where animals come in while a developer event is being made (SpawnWish.h).
+    void setWish(const SpawnWish* wish) { wish_ = wish; }
+    // A mad or angry animal is itself again. False if it was calm.
+    bool calm(Entity animal);
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
     const AnimalRules& rules() const { return rules_; }
@@ -509,6 +514,7 @@ private:
                      std::vector<Entity>* placed = nullptr, int64_t stayFor = -1);
     bool pickGroundCell(Rng& rng, bool clearOfColonists, CellPos& out) const;
     bool pickEdgeCell(Rng& rng, CellPos& out) const;
+    const SpawnWish* wish_ = nullptr;
     void rebuildLeaders();
     // Animal ways (AnimalWays.cpp).
     float walkPace(const Kind& kind, const Animal& a, float distance, float food, float cap) const;

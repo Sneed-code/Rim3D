@@ -33,6 +33,8 @@ const char* bridgeLateCommandName() {
         return "RestoreZone";
     } else if constexpr (std::is_same_v<Type, ShieldCommand>) {
         return "Shield";
+    } else if constexpr (std::is_same_v<Type, SetWorkSquareCommand>) {
+        return "SetWorkSquare";
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         return "SetDayLength";
     } else if constexpr (std::is_same_v<Type, SleepCommand>) {
@@ -55,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, DevEventCommand>) {
+        return "DevEvent";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
     } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
@@ -63,6 +67,8 @@ const char* bridgeLateCommandName() {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, WireCommand>) {
+        return "Wire";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
         return "Road";
     } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
@@ -468,6 +474,9 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnFlew: return "PawnFlew";
         case EventType::NestNews: return "NestNews";
         case EventType::ColonistStranded: return "ColonistStranded";
+        case EventType::WireStrung: return "WireStrung";
+        case EventType::WireBroke: return "WireBroke";
+        case EventType::WireShock: return "WireShock";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";
@@ -607,6 +616,7 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnGibbed: return "PawnGibbed";
         case EventType::ShuttleDeparted: return "ShuttleDeparted";
         case EventType::ShuttleLanded: return "ShuttleLanded";
+        case EventType::Train: return "Train";
         case EventType::ShuttleLost: return "ShuttleLost";
         case EventType::BurrowDived: return "BurrowDived";
         case EventType::PersonTraded: return "PersonTraded";

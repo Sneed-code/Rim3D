@@ -12,6 +12,7 @@
 
 #include "MeleePose.h"
 
+#include "GunReloads.h"
 #include "HoldDraw.h"
 
 #include "WeaponDrawSubsystem.generated.h"
@@ -216,6 +217,12 @@ public:
 	/** For the player's colonist: why the weapon in its hands was or wasn't held at its place this frame (smoke tests). */
 	FString GetPinDebug() const;
 	float GetFinisherShort() const { return FinisherShort; }
+	/** Reloads (docs/design/reloading.md) seen begin, those drawn with the gun in its moving pieces, their sounds, and
+	 *  empty magazines let fall. */
+	int32 GetReloadsDrawn() const { return ReloadsDrawn; }
+	int32 GetReloadsInParts() const { return ReloadsInParts; }
+	int32 GetReloadSoundsPlayed() const { return ReloadSoundsPlayed; }
+	int32 GetMagazinesDropped() const { return MagazinesDropped; }
 	float GetMaxStepsBehind() const { return MaxStepsBehind; }
 
 protected:
@@ -354,6 +361,10 @@ private:
 		colony::GunRecoilState Recoil;
 		float RecoilSteppedAt = -1.0f;
 		int32 RecoilShots = 0;
+		/** Every shot seen from it (a pump or bolt is worked after each), and its reload as drawn (WeaponDrawReload.cpp). */
+		int32 ShotsSeen = 0;
+		FReloadDraw Reload;
+		FVector ReloadGripAt = FVector::ZeroVector;
 		/** A bow up (aimed or drawn), eased 0 to 1, and the pitch its upper body leans to (degrees, up positive). */
 		float BowUp = 0.0f;
 		float BowPitch = 0.0f;
@@ -479,6 +490,37 @@ private:
 	bool IsThrowClip(const colony::ThingView& View) const;
 	/** Sets a displayed weapon up as a bow if its model has a string and an arrow part (MakeDisplayed). */
 	void SetUpBow(ASimPawnActor& Actor, FDisplayed& Shown, const FGunRangeGun& Art);
+	/** The reload as drawn (WeaponDrawReload.cpp): its clock, the hands' places and its sounds, before the weapon is placed;
+	 *  then the gun in its moving pieces, once it is. */
+	void UpdateReloadDraw(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const FVector& GripAt);
+	void DrawReloadParts(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, FDisplayed& Shown, const FGunRangeGun* Art, bool bVisible);
+	static void StopReloadDraw(FReloadDraw& Draw);
+	/** An empty magazine let go of: it falls, clatters and lies there a while. Drawn only. */
+	struct FDroppedMagazine
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Component;
+		FString Kind;
+		int32 Level = 0;
+		FVector Middle = FVector::ZeroVector;  // of the model, in its own frame
+		FVector ThinAxis = FVector::RightVector;
+		float HalfThick = 1.0f;
+		double Scale = 1.0;
+		FVector Position = FVector::ZeroVector;
+		FVector Velocity = FVector::ZeroVector;
+		FQuat Turn = FQuat::Identity;
+		FVector Spin = FVector::ZeroVector;
+		double Floor = 0.0;
+		float Age = 0.0f;
+		bool bLanded = false;
+		bool bRest = false;
+	};
+	TArray<FDroppedMagazine> DroppedMagazines;
+	void DropMagazine(ASimPawnActor& Actor, const colony::ThingView& View, const UStaticMeshComponent& From, const FString& Kind);
+	void UpdateDroppedMagazines();
+	int32 ReloadsDrawn = 0;
+	int32 ReloadsInParts = 0;
+	int32 ReloadSoundsPlayed = 0;
+	int32 MagazinesDropped = 0;
 	int32 PilaBackShownNow = 0;
 	int32 PilaBackShownLast = 0;
 	int32 PilaAimFrames = 0;

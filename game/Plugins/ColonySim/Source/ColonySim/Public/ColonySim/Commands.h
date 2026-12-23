@@ -15,6 +15,7 @@
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
+#include "ColonySim/SpawnWish.h"
 
 #include <cstdint>
 #include <string>
@@ -1035,7 +1036,8 @@ struct RerollColonistCommand {
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
 // The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
-// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands). "start" is the "Start now" of an
+// accepted quest: it is under way from now on and no event comes on top of it.
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1167,6 +1169,12 @@ struct GearChoiceCommand {
 struct HideGearCommand {
     Entity pawn = kNoEntity;
     bool hide = true;
+};
+
+// The work square (docs/design/areas.md): people on foot take work only within `half` metres of the map's middle each
+// way. 0, or half the map or more: the whole map. Fails under AreaRules workHalfLeastM.
+struct SetWorkSquareCommand {
+    int half = 0;
 };
 
 // The day length (docs/design/day-length.md): `minutes` real minutes a game day lasts at 1x, 48 to 120. Walking,
@@ -1516,6 +1524,19 @@ struct GodModeCommand {
     std::string recipe;
 };
 
+// The developer menu that makes events happen (DevEvents.h, docs/design/dev-events.md). Fire: the event `key` of
+// Sim::devEventList() now, with `points` (0: the usual size) and as `wish` asks; `start`: a side quest begins as if the player
+// had said yes. Clear: everything left of the event `record` is gone. ClearEnemies: so is every enemy on the map.
+enum class DevEventAction : uint8_t { Fire, Clear, ClearEnemies };
+struct DevEventCommand {
+    DevEventAction action = DevEventAction::Fire;
+    std::string key;
+    float points = 0.0f;
+    SpawnWish wish;
+    bool start = false;
+    uint32_t record = 0;
+};
+
 // The player's combat settings (sneed 2026-12-18, Settings > Controls). `recoveryTurnLock`: a pawn locked on with melee
 // stops turning at its swing's hit until the recovery ends (Elden Ring's commitment; CombatSystem::recoveryTurnLock).
 struct SetCombatOptionsCommand {
@@ -1529,6 +1550,16 @@ struct SetCombatOptionsCommand {
 // be taken up. Crossing: a zebra crossing on `segment` at (x, y). Repair: the segment's craters and badly cracked cells
 // are taken up and planned again. AutoRepair: `on` says whether craters are planned again by themselves (the default).
 enum class RoadAction : uint8_t { Plan, Remove, Crossing, Repair, AutoRepair };
+// Hanging wires (docs/design/power-wires.md): Place plans one from the pole, machine or wall in `a` to the one in `b`;
+// Remove drops a plan, or has a strung wire taken down; Keep takes that order back.
+enum class WireAction : uint8_t { Place, Remove, Keep };
+struct WireCommand {
+    WireAction action = WireAction::Place;
+    CellPos a;
+    CellPos b;
+    uint32_t wire = 0;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1685,7 +1716,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
-                             TravelToPointCommand, GliderCommand>;
+                             TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

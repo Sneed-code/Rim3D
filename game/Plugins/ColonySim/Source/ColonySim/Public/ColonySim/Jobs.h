@@ -171,6 +171,8 @@ inline constexpr uint8_t kDoBillDepositStep = 3;
 // Refuel has four: go to the fuel, pick it up, carry it beside the building, put it in (the work
 // takes FuelSystem::kRefuelWorkSeconds). The pawn carries the fuel from the third on.
 inline constexpr uint8_t kRefuelPickUpStep = 1;
+// StringWire: the first three as Refuel, then up the first end (the copper goes into the wire there), over to the other, up it.
+inline constexpr uint8_t kWireFirstEndStep = 3;
 // RepairGear has four as well: go to the gear, pick it up, carry it beside the bench, work. `thing` is the gear, `site` the
 // bench, `cell` where the pawn stands, `bill` 0 for a repair or the upgrade part's def id + 1 for a fitting.
 inline constexpr uint8_t kGearPickUpStep = 1;
@@ -222,6 +224,8 @@ struct HandsOnTarget {
 class ApparelSystem;
 class BillSystem;
 class Burials;
+class Wires;
+struct WirePose;
 class Facilities;
 class SpecialWork;
 class Breeding;
@@ -617,6 +621,13 @@ public:
     void setFacilities(Facilities* facilities) { facilities_ = facilities; }
     Facilities* facilities() const { return facilities_; }
     // Filling graves in, funerals (BurialJobs.cpp, docs/design/burials.md).
+    // Hanging wires (WireJobs.cpp, docs/design/power-wires.md).
+    void setWires(Wires* wires) { wires_ = wires; }
+    Wires* wires() const { return wires_; }
+    // Told when a pawn stops half-way up a pole.
+    void setOffPole(std::function<void(Entity, const WirePose&)> fn) { offPole_ = std::move(fn); }
+    // Where a pawn on a pole or a ladder at a wire's end is.
+    WirePose wirePose(Entity pawn) const;
     void setBurials(Burials* burials) { burials_ = burials; }
     Burials* burials() const { return burials_; }
     // Sends a pawn to stand at a graveside in `cell` until the funeral is over. False if it can't go.
@@ -990,6 +1001,12 @@ private:
     bool failCheckFacility(Entity pawn, Job& job, std::string& why);
     StepResult facilityUse(Entity pawn, Job& job, std::string& why);
     StepResult facilityPut(Entity pawn, Job& job, std::string& why);
+    // Wires (WireJobs.cpp): `bill` the wire's id, `site` the building at its first end, `cell` where the pawn stands at the
+    // end it is at, `thing` the copper until it is in the wire.
+    static int wireEndOf(const Job& job);  // 0 or 1 while it works at an end, else -1
+    bool failCheckWire(Entity pawn, Job& job, std::string& why);
+    StepResult wireWork(Entity pawn, Job& job, std::string& why);
+    StepResult wireGoTo(Entity pawn, Job& job, std::string& why);
     // Burials (BurialJobs.cpp). GraveWork: `thing` the grave, `cell` beside it. Funeral: `site` the grave, `cell` where it stands.
     bool failCheckGrave(Entity pawn, Job& job, std::string& why);
     StepResult graveWork(Entity pawn, Job& job, std::string& why);
@@ -1293,6 +1310,8 @@ private:
     TransportPodSystem* pods_ = nullptr;
     Facilities* facilities_ = nullptr;
     Burials* burials_ = nullptr;
+    Wires* wires_ = nullptr;
+    std::function<void(Entity, const WirePose&)> offPole_;
     SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
@@ -1333,6 +1352,8 @@ void addEarthWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that fills graves in, digs them up and lights pyres (BurialJobs.cpp).
 void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that strings, mends and takes down hanging wires (WireJobs.cpp).
+void addWireWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);

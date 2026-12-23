@@ -107,7 +107,9 @@ void Procgen::planRuins(Map& map) {
         grid.heights_[i] = map.groundHeight(c);
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None ? 1 : 0;
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;  // no ruin on the railway
+        // No ruin where the map's plan keeps the ground free.
+        grid.roadMask_[i] = map.plan() != nullptr && map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) ? 1 : 0;
     }
     plan_ = ruins::generateMapRuins(grid, rules, splitMix64(seed_ ^ kProcgenRuinSalt));
 
@@ -458,8 +460,15 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.runoff[i] = map.runoff(c);
         in.fertility[i] = plants.fertility(c);
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
-        // No jungle under a mountain or in a cave.
-        in.footprintMask[i] = map.roof(c) != Roof::None ? 1 : 0;
+        // No jungle under a mountain, in a cave or on the railway.
+        in.footprintMask[i] = map.roof(c) != Roof::None || map.onRailway(c) ? 1 : 0;
+    }
+    if (map.plan() != nullptr) {
+        in.open.resize(cells);
+        for (size_t i = 0; i < cells; ++i) {
+            const CellPos c = map.cellAt(static_cast<int>(i));
+            in.open[i] = static_cast<int8_t>(std::lround(100.0f * map.plan()->openAt(static_cast<float>(c.x), static_cast<float>(c.y))));
+        }
     }
     const auto keepClear = [&](int x, int y) {
         if (map.inBounds(CellPos{x, y, 0})) {
@@ -493,6 +502,18 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         const CellPos c{p.cellX, p.cellY, 0};
         if (!map.inBounds(c) || taken[static_cast<size_t>(map.index(c))] != 0) {
             continue;
+        }
+        if (p.isTree && !in.open.empty()) {
+            // A planned clearing keeps a tree here and there; the lair's and the ship's own ground none.
+            const size_t cell = static_cast<size_t>(map.index(c));
+            const uint64_t roll = splitMix64(in.seed ^ (0x6F70656EULL + static_cast<uint64_t>(cell))) % 100;
+            const PlanArea* landing = map.plan()->area("landing");
+            const bool kept = map.plan()->keepClear(static_cast<float>(c.x), static_cast<float>(c.y)) &&
+                              (landing == nullptr || std::fabs(static_cast<float>(c.x) - landing->x) > 1.5f * landing->rx ||
+                               std::fabs(static_cast<float>(c.y) - landing->y) > 1.5f * landing->ry);
+            if (kept || static_cast<int>(roll) < std::min<int>(in.open[cell], 94)) {
+                continue;
+            }
         }
         taken[static_cast<size_t>(map.index(c))] = 1;
         PlantRecord r;

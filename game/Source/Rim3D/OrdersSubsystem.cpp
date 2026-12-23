@@ -42,6 +42,7 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
+#include "WireSubsystem.h"
 
 #include "ColonySim/BuildPlanner.h"
 #include "ColonySim/Roads.h"
@@ -911,8 +912,20 @@ bool UOrdersSubsystem::SelectBuilding(const FString& DefName, const FString& Stu
 	return true;
 }
 
+bool UOrdersSubsystem::IsWireTool() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	return Tool == EOrderTool::Build && !bInstantBuild && MoveThing == colony::kNoEntity && BuildDef.valid() && Bridge && Bridge->GetSim() &&
+		colony::buildToolOf(Bridge->GetSim()->defs(), Bridge->GetSim()->defs().get(BuildDef).defName()) == colony::BuildTool::StringWire;
+}
+
 void UOrdersSubsystem::RotateBuilding()
 {
+	if (UWireSubsystem* Wires = IsWireTool() ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr)
+	{
+		Wires->NextPole();  // a wire has no turn: which pole goes on open ground
+		return;
+	}
 	BuildRot = static_cast<colony::Rot4>((static_cast<uint8>(BuildRot) + 1) % 4);
 }
 
@@ -1191,6 +1204,10 @@ FString UOrdersSubsystem::GetBuildSummary() const
 
 bool UOrdersSubsystem::PlaceAtHover()
 {
+	if (UWireSubsystem* Wires = IsWireTool() ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr)
+	{
+		return Wires->Click();
+	}
 	if (Tool != EOrderTool::Build || !bHasHover)
 	{
 		return false;
@@ -1382,6 +1399,10 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 			return true;
 		}
 	}
+	if (UWireSubsystem* Wires = IsWireTool() ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr; Wires && Wires->EndLine())
+	{
+		return true;  // right click ends the line of wires; with none started it puts the tool away
+	}
 	if (Tool != EOrderTool::None || bDragging)
 	{
 		CancelTool();
@@ -1501,7 +1522,7 @@ namespace
 			{TEXT("Repair"), TEXT("repairing")}, {TEXT("MoveBuildings"), TEXT("moving")}, {TEXT("BuildRoofs"), TEXT("building the roof")},
 			{TEXT("RemoveRoofs"), TEXT("removing the roof")}, {TEXT("ConstructFinishFrames"), TEXT("constructing")},
 			{TEXT("ConstructDeliverResources"), TEXT("bringing materials for")}, {TEXT("Deconstruct"), TEXT("deconstructing")},
-			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("Earthworks"), TEXT("digging")},
+			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("StringWires"), TEXT("wiring")}, {TEXT("Earthworks"), TEXT("digging")},
 			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
 			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("Strip"), TEXT("stripping")},
@@ -1635,7 +1656,7 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 {
 	Out.Reset();
 	const USimSubsystem* Bridge = GetBridge();
-	if (Tool != EOrderTool::Build || !BuildDef.valid() || !bHasHover || !Bridge || !Bridge->GetSim())
+	if (Tool != EOrderTool::Build || !BuildDef.valid() || !bHasHover || !Bridge || !Bridge->GetSim() || IsWireTool())
 	{
 		return;
 	}
@@ -1651,7 +1672,19 @@ void UOrdersSubsystem::GetBuildOrigins(TArray<colony::CellPos>& Out) const
 	}
 	// A line, a room's outline or a filled rectangle from where the drag started (BuildPlanner::dragCells, the sim's own shapes).
 	const colony::CellPos From = bDragging ? DragStart : Hover;
-	for (colony::CellPos Cell : colony::BuildPlanner::dragCells(From, Hover, BuildShape, Foot.sizeX, Foot.sizeY))
+	std::vector<colony::CellPos> Cells = colony::BuildPlanner::dragCells(From, Hover, BuildShape, Foot.sizeX, Foot.sizeY);
+	const colony::Sim& PlanSim = *GetBridge()->GetSim();
+	if (PlanSim.defs().get(BuildDef).kind() == "Things" && PlanSim.oil().isPipe(BuildDef))
+	{
+		// Raised and buried pipes stand only here and there along the drag (BuildPlanner::pipeRun).
+		const std::vector<colony::PlannedSpot> Run = colony::BuildPlanner(PlanSim).pipeRun(PlanSim.defs().get(BuildDef).defName(), Cells);
+		Cells.clear();
+		for (const colony::PlannedSpot& Spot : Run)
+		{
+			Cells.push_back(Spot.cell);
+		}
+	}
+	for (colony::CellPos Cell : Cells)
 	{
 		if (Out.Num() >= OrdMaxBuildOrigins)
 		{
@@ -1745,6 +1778,11 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 	{
 		case EOrderTool::Build:
 		{
+			if (UWireSubsystem* Wires = IsWireTool() ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr)
+			{
+				Wires->Click();
+				break;
+			}
 			TArray<colony::CellPos> Origins;
 			GetBuildOrigins(Origins);
 			if (MoveThing != colony::kNoEntity)
@@ -1778,8 +1816,27 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 			const std::string DefName = Bridge->GetSim()->defs().get(BuildDef).defName();
 			const std::string StuffName = BuildStuff.valid() ? Bridge->GetSim()->defs().get(BuildStuff).defName() : std::string();
 			int32 Skipped = 0;
+			// A pipe run brings its own valves, supports and ways to face (BuildPlanner::pipeRun).
+			std::vector<colony::PlannedSpot> PipeSpots;
+			if (Bridge->GetSim()->oil().isPipe(BuildDef) && !Origins.IsEmpty())
+			{
+				PipeSpots = colony::BuildPlanner(*Bridge->GetSim()).preview(DefName, StuffName, DragStart, Origins.Last(), BuildRot, BuildShape).spots;
+			}
+			for (const colony::PlannedSpot& Spot : PipeSpots)
+			{
+				if (!Spot.whyNot.empty())
+				{
+					++Skipped;
+					continue;
+				}
+				Submit(colony::PlaceBlueprintCommand{Spot.defName.empty() ? DefName : Spot.defName, StuffName, Spot.cell, Spot.turn < 0 ? BuildRot : static_cast<colony::Rot4>(Spot.turn)});
+			}
 			for (const colony::CellPos& Origin : Origins)
 			{
+				if (!PipeSpots.empty())
+				{
+					break;
+				}
 				if (!CanPlace(BuildDef, Origin, BuildRot))
 				{
 					++Skipped;
@@ -1939,6 +1996,10 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				}
 			}
 			RememberPlans(*Bridge, CancelledPlans);  // Ctrl+Z puts them back
+			if (UWireSubsystem* Wires = CommandsSent == SentBefore ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr; Wires && Wires->RemoveAimed())
+			{
+				break;  // a hanging wire under the cursor
+			}
 			Say(CommandsSent > SentBefore ? FString(TEXT("Cancelled")) : FString(TEXT("Nothing to cancel there")));
 			break;
 		}
@@ -1983,6 +2044,10 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				{
 					Submit(colony::DeconstructCommand{View.id});
 				}
+			}
+			if (UWireSubsystem* Wires = CommandsSent == SentBefore ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr; Wires && Wires->RemoveAimed())
+			{
+				break;  // a hanging wire under the cursor
 			}
 			Say(CommandsSent > SentBefore ? FString(TEXT("Marked to take down")) : FString(TEXT("No building there")));
 			break;
@@ -4096,6 +4161,10 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	DrawSquadPanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
 	DrawWallCounts(Bridge);
+	if (const UWireSubsystem* Wires = IsWireTool() ? GetWorld()->GetSubsystem<UWireSubsystem>() : nullptr)
+	{
+		Wires->DrawHint();
+	}
 	DrawCoolerArrows(Bridge);
 }
 

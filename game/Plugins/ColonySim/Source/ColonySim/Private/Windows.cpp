@@ -40,6 +40,9 @@ BuildTool buildToolOf(const DefDatabase& defs, const std::string& defName) {
     if (tool == "AutoCeiling") {
         return BuildTool::AutoCeiling;
     }
+    if (tool == "StringWire") {
+        return BuildTool::StringWire;
+    }
     if (tool == "RemoveCeiling") {
         return BuildTool::RemoveCeiling;
     }

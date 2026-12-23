@@ -42,7 +42,7 @@ namespace
 			{ERim3DAction::Interact, TEXT("Interact"), TEXT("Interact: pick up, work, use"), TEXT("Hands"), EKeys::F},
 			{ERim3DAction::PutDown, TEXT("PutDown"), TEXT("Put down what you hold; carry a downed person (and set them down)"), TEXT("Hands"), EKeys::X},
 			{ERim3DAction::Capture, TEXT("Capture"), TEXT("Capture: carry off the downed enemy you stand over"), TEXT("Hands"), EKeys::Y},
-			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::R},
+			{ERim3DAction::Rescue, TEXT("Rescue"), TEXT("Rescue: carry off the downed friend you stand over"), TEXT("Hands"), EKeys::Y},
 			{ERim3DAction::EquipWeapon, TEXT("EquipWeapon"), TEXT("Equip the nearest weapon"), TEXT("Hands"), EKeys::E},
 			{ERim3DAction::SwitchWeapon, TEXT("SwitchWeapon"), TEXT("Switch weapon"), TEXT("Fighting"), EKeys::Q},
 			{ERim3DAction::Reload, TEXT("Reload"), TEXT("Reload"), TEXT("Fighting"), EKeys::R},
@@ -51,7 +51,7 @@ namespace
 			{ERim3DAction::Prone, TEXT("Prone"), TEXT("Lie prone (on / off)"), TEXT("Fighting"), EKeys::Z},
 			{ERim3DAction::Patch, TEXT("Patch"), TEXT("Patch a bleeding wound"), TEXT("Fighting"), EKeys::H},
 			{ERim3DAction::Grenade, TEXT("Grenade"), TEXT("Throw a grenade (hold to aim; at the locked-on enemy in third person)"), TEXT("Fighting"), EKeys::G},
-			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade"), TEXT("Fighting"), EKeys::R},
+			{ERim3DAction::NextGrenade, TEXT("NextGrenade"), TEXT("Next kind of grenade, while holding one"), TEXT("Fighting"), EKeys::R},
 			{ERim3DAction::Attack, TEXT("Attack"), TEXT("Shoot / swing (hold for a heavy swing)"), TEXT("Fighting"), EKeys::LeftMouseButton},
 			{ERim3DAction::AimBlock, TEXT("AimBlock"), TEXT("Aim / block (hold)"), TEXT("Fighting"), EKeys::RightMouseButton},
 			{ERim3DAction::Thrust, TEXT("Thrust"), TEXT("Thrust (melee weapon)"), TEXT("Fighting"), EKeys::MiddleMouseButton},
@@ -75,6 +75,7 @@ namespace
 			{ERim3DAction::FlyMode, TEXT("FlyMode"), TEXT("Fly anywhere, through everything (on / off)"), TEXT("View"), EKeys::F4},
 			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
 			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
+			{ERim3DAction::QuestList, TEXT("QuestList"), TEXT("Quest list on the right side (show / hide)"), TEXT("View"), EKeys::Semicolon},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
 			{ERim3DAction::FreeHandGrip, TEXT("FreeHandGrip"), TEXT("Grip (hold)"), TEXT("Free hand"), EKeys::LeftMouseButton},
 			{ERim3DAction::FreeHandLook, TEXT("FreeHandLook"), TEXT("Look around (hold)"), TEXT("Free hand"), EKeys::RightMouseButton},
@@ -135,7 +136,8 @@ namespace
 				const TCHAR* Id;
 				FKey Old;
 			} KeyBindMoved[] = {
-				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},  // sneed 2026-12-07: rescue is R
+				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::U},
+				{ERim3DAction::Rescue, TEXT("Rescue"), EKeys::R},  // sneed 2026-12-15: R reloads, Y rescues and captures
 				{ERim3DAction::Jump, TEXT("Jump"), EKeys::SpaceBar},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::MiddleMouseButton},
 				{ERim3DAction::RollDash, TEXT("RollDash"), EKeys::T},

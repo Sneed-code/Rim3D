@@ -159,4 +159,4 @@ With the high jump talent (`talents.md`) a held jump is flown by the sim like a 
 take-off to the landing, with every step of the way tried for walls, trees and ceilings, the body's shoulders too. Running it goes as
 far as the run would carry it, shorter if it can't pass or land there; standing it looks for a top up to `leapStandReachM` ahead, else goes up on the
 spot. It may peak up to `leapGrabM` higher than the jump to get over or onto an edge. It lands running, or rolls, crouches or lands hard as from
-any fall; `hardFrom(pawn)` is `hardFromM` plus the talent's metres. In Unreal: the usual jump's take-off, then the fall loop.
+any fall; `hardFrom(pawn)` is the fall rule's safe height plus the talent's metres (`falls.md`), and deep water is soft. In Unreal: the usual jump's take-off, then the fall loop.

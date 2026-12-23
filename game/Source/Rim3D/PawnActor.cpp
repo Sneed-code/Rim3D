@@ -196,7 +196,7 @@ namespace
 		// Also while a shot waits for the body to turn to it, or a bow is drawn (sneed 2026-12-03: never shooting facing away).
 		const UFightSubsystem* TurnFight = World ? World->GetSubsystem<UFightSubsystem>() : nullptr;
 		return Player && !Player->IsFirstPerson() && !Now.downed && Now.rollPhase == 0 && Player->HasGunDrawn() &&
-			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (TurnFight && TurnFight->IsTurningToShoot()));
+			(Player->GetAimBlend() > 0.05f || Now.refillLeft > 0 || (Now.magazineSize > 0 && Now.shotReadyIn > 0 && !Now.reloading) || (TurnFight && TurnFight->IsTurningToShoot()));
 	}
 	// The hit layer (docs/design/body-health.md part E). A leg limps from 85% health down, fully at 35% and less.
 	constexpr float PawnLimpFrom = 0.85f;
@@ -409,7 +409,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	bool bDrawnLocalNow = false;
 	FVector SimToLocal = FVector::ZeroVector;
 	if (const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f &&
+		Protagonist && Protagonist->IsDirectMode() && Protagonist->GetControlled() == Thing && Now.rollPhase == 0 && Now.climb <= 0.0f && !Now.onPole &&
 		Now.traverse.kind == colony::TraverseKind::None && !PawnMotionHolds(Now))
 	{
 		if (const AProtagonistPawn* Player = Protagonist->GetBody(); Player && Player->GetSimLevel() == Now.level && !Player->IsClimbing())
@@ -5925,7 +5925,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -5957,6 +5957,23 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 			else
 			{
 				Want = PawnMixamoClip(TEXT("Traversal"), TEXT("BracedHang"));
+			}
+		}
+		else if (Now.onPole && Now.poleMove != 0)
+		{
+			// Up or down a power pole's rungs or a ladder leant on it (power-wires.md), at the pace the sim climbs; off in a
+			// hurry (an alarm, an order) it slides: hands and feet round it, still.
+			Want = PawnMixamoClip(TEXT("Traversal"), TEXT("ClimbingLadder"));
+			bVertical = true;
+			if (Now.poleMove == 2)
+			{
+				HoldShare = 0.0f;
+			}
+			else
+			{
+				bReverse = Now.poleMove < 0;
+				const colony::Sim* PoleSim = Bridge.GetSim();
+				SpeedCm = PoleSim ? PoleSim->wires().rules().climbPerStep * colony::kStepsPerRealSecondAt1x * 100.0f : 50.0f;
 			}
 		}
 		else if (Now.climb > 0.0f && Now.ladder)

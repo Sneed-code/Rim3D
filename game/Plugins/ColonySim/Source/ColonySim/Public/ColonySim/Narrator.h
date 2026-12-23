@@ -16,15 +16,17 @@ namespace colony {
 class RaidSystem;
 class StateHasher;
 struct GameTime;
+struct SpawnWish;
 
 // The narrator, its incidents and threat points (task T1). See docs/design/narrator.md.
 //
 // A narrator (Orrin, Maren or Jinx: RimWorld's Cassandra, Phoebe and Randy) decides when something
-// happens to the colony. Every incident check (RimWorld's 1,000 ticks, 24 game minutes) it rolls each
-// incident category against the narrator's mean days between (`mtbDays`); Orrin and Maren also send
-// their big threats on an on/off cycle. Within a category an incident is picked by weight among those
-// that can happen now (earliest day passed, cooldown over, enough colonists, and something that can
-// carry it out). A threat gets threat points: the colony's raid points (wealth and colonists by
+// happens to the colony. Two clocks run (sneed 2026-12-23, docs/design/narrator.md "When things happen"): a hostile event about
+// every two days and a friendly one about every day. When one is due, an incident of that side is drawn by weight among those
+// that can happen now (earliest day passed, cooldown over, enough colonists, and something that can carry it out); how the
+// categories weigh against each other is RimWorld's (`mtbDays`, `threatCycle`). While something is under way (an attack, a
+// quest, the main character away: `setHold`) both clocks stand still; the time held builds up and is caught up afterwards at a
+// faster tick, never more than `overhang` faster. A threat gets threat points: the colony's raid points (wealth and colonists by
 // RimWorld's curves, RaidSystem::threatPoints) times the difficulty's threat scale and the narrator's
 // points factor. Each incident that happens says so in a Letter event.
 //
@@ -85,8 +87,13 @@ struct NarratorState {
     std::string difficulty;  // Difficulties defName
     uint64_t rngState = 0;
     uint64_t rngIncrement = 0;
-    int64_t cycleStart = -1;          // game second the current threat cycle began (-1: none yet)
-    std::vector<int64_t> threats;     // big threats still to come in this cycle, game seconds, in order
+    int64_t checkedAt = -1;           // game second the clocks last ran
+    double hostileLeft = -1.0;        // seconds until the next event of each side, at the ordinary tick; -1: not drawn yet
+    double friendlyLeft = -1.0;
+    double held = 0.0;                // seconds of events held off and not caught up yet
+    int64_t quietUntil = 0;           // the last event still counts as under way until then
+    int64_t restUntil = 0;            // nothing hostile before then: the breather after what held the events
+    bool waiting = false;             // something held the events at the last check
     std::vector<IncidentFired> fired; // by incident name
     uint32_t incidents = 0;           // incidents that happened so far
     float wealth = 0.0f;              // the colony's wealth and threat points at the last check
@@ -104,6 +111,15 @@ struct NarratorRules {
     std::vector<Point> populationIntentByDay{{0, 0.0f}, {10, 1.0f}};
     float minIncidentChanceFactor = 0.05f;
     int checkSeconds = 1440;  // RimWorld's storyteller tick: every 1,000 ticks
+    // When things happen (`pace`), sneed's own numbers; the player's settings multiply them (QuestTuning.h, "events.").
+    float hostileDays = 2.0f;
+    float friendlyDays = 1.0f;
+    float overhang = 0.5f;        // held-off events tick at most this much faster
+    float buildUpDays = 2.0f;     // days held for that much
+    float breatherHours = 8.0f;   // nothing hostile this soon after what held them
+    float hostileHours = 4.0f;    // an event counts as under way at least this long
+    float friendlyHours = 1.0f;
+    float retryHours = 6.0f;      // nothing could happen: look again then
 };
 
 class COLONY_API NarratorSystem {
@@ -124,6 +140,14 @@ public:
     void setBiome(const std::string& biome);
     const NarratorRules& rules() const { return rules_; }
 
+    // Something is under way that no event may come on top of (Sim::eventsHeld).
+    void setHold(std::function<bool()> hold) { hold_ = std::move(hold); }
+    // The player's settings: "events.hostileRate", "events.friendlyRate", "events.overhang", "events.breatherHours" and
+    // "incident.<defName>", each with what it is when untouched.
+    void setTuning(std::function<float(const std::string&, float)> tuning) { tuning_ = std::move(tuning); }
+    // The last event is not over yet, as far as the clock knows (raids and quests are the Sim's to say).
+    bool eventFresh() const { return now() < state_.quietUntil; }
+
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
     void setWorker(const std::string& incident, IncidentWorker worker);
     // When and how often quest offers come, as the player tuned it (QuestTuning.h).
@@ -140,9 +164,12 @@ public:
     bool setNarrator(const std::string& narrator, const std::string& difficulty, std::string& error);
     // Makes an incident happen now, whatever its timing (`points` 0: the colony's threat points).
     bool fire(const std::string& incident, float points, std::string& error);
+    // What the developer menu asked of the event being made right now, or null (SpawnWish.h).
+    const SpawnWish* wish() const;
+    // The points it would come with now if nobody says (0 for an incident without), Jinx's random factor not included.
+    float usualPoints(const std::string& incident) const;
 
-    // The clock has just advanced: on every incident check, rolls the categories and sends the
-    // cycle's big threats that are due.
+    // The clock has just advanced: on every incident check, runs the two clocks and makes what is due happen.
     void step();
     // Holds the narrator back: everything it planned or remembers moves `seconds` later, as if the time had not
     // passed (a night skip or fast travel, P5). Threats due in the skipped time come after it, not all at once.
@@ -159,8 +186,14 @@ public:
     NarratorState state() const;
     DefId narratorDef() const;
     DefId difficultyDef() const;
-    // Game second of the next big threat the cycle has planned, -1 if none.
-    int64_t nextThreatAt() const { return state_.threats.empty() ? -1 : state_.threats.front(); }
+    // Game second the next hostile (friendly) event is due if nothing holds it, -1 if none.
+    int64_t nextThreatAt() const {
+        const int64_t due = dueAt(state_.hostileLeft, "events.hostileRate");
+        return due >= 0 && due < state_.restUntil ? state_.restUntil : due;
+    }
+    int64_t nextFriendlyAt() const { return dueAt(state_.friendlyLeft, "events.friendlyRate"); }
+    // How much faster the clocks tick now than they would, 0 to `overhang`.
+    float buildUp() const;
 
     // After loading a save. False if it names a narrator, difficulty or incident the defs don't have.
     bool restore(NarratorState state, std::string& error);
@@ -185,14 +218,12 @@ private:
     struct Narrator {
         DefId def;
         std::string name;
-        bool cycle = false;
-        float onDays = 0.0f;
-        float offDays = 0.0f;
-        int perCycleMin = 1;
-        int perCycleMax = 1;
-        float firstThreatDay = 0.0f;
-        float minSpacingDays = 0.0f;  // big threats of one cycle at least this far apart
-        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0};  // 0: never by chance
+        float firstThreatDay = 0.0f;   // no big threat sooner
+        // RimWorld's mean days between; a big threat's of a narrator with a cycle is the cycle's. Only how they compare counts.
+        float mtbDays[kIncidentCategoryCount] = {0, 0, 0, 0, 0, 0};  // 0: never
+        float hostilePace = 1.0f;      // times the days between
+        float friendlyPace = 1.0f;
+        float spread = 0.25f;          // each wait is this much longer or shorter, by chance
         float pointsFactor = 1.0f;
         bool randomPoints = false;
         float randomPointsMin = 1.0f;
@@ -207,15 +238,23 @@ private:
     const Incident* incident(const std::string& name) const;
     bool canHappen(const Incident& incident) const;
     int64_t lastFired(const std::string& name) const;
-    // Picks an incident of the category by weight and makes it happen; false if none could.
-    bool fireCategory(IncidentCategory category);
+    static bool isHostile(const Incident& incident);
+    // How often a category comes for this narrator, colony and difficulty: once in so many days, as a rate.
+    float categoryRate(const Narrator& narrator, IncidentCategory category) const;
+    // Picks a hostile or a friendly incident by weight and makes it happen; false if none could.
+    bool fireSide(const Narrator& narrator, bool hostile);
+    double drawWait(const Narrator& narrator, bool hostile);
+    int64_t dueAt(double left, const char* rate) const;
+    float tuned(const std::string& key, float usual) const { return tuning_ ? tuning_(key, usual) : usual; }
     bool happen(const Incident& incident, float points, bool forced, std::string& error);
     float pointsFor(const Incident& incident, float points, bool roll);
     void applyAdaptation();
-    void planCycle(int64_t start);
     void checkIncidents();
     bool raidWorker(IncidentFiring& firing);
     bool livesHere(const Def& faction) const;
+    bool checkFirstRaid();
+    bool firstDaysQuiet();
+    bool firstRaidWorker(IncidentFiring& firing);
     int64_t now() const;
     float day() const;
 
@@ -237,6 +276,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
     std::function<bool(const std::string&)> hostile_;
+    std::function<bool()> hold_;
+    std::function<float(const std::string&, float)> tuning_;
 };
 
 COLONY_API const char* letterKindName(LetterKind kind);

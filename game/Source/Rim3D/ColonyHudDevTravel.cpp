@@ -183,12 +183,22 @@ void UColonyHudSubsystem::DrawDevSwitches(float Width)
 		Fly->SetOn(!Fly->IsOn());
 	}
 	ColonyHud::Tip(TEXT("The camera leaves your colonist and flies through everything, as fast as you like. Your colonist waits where it stands"));
+	if (DevRow(TEXT("How often events come..."), Width))
+	{
+		OpenSettingsPage(TEXT("Difficulty"));
+	}
+	ColonyHud::Tip(TEXT("How often raids and friendly events come, how likely each kind is, and how hard the game gets"));
 	if (DevRow(TEXT("Travel anywhere"), Width))
 	{
 		DevTravelWhyNot.Reset();
 		GameMenuPage = 3;
 	}
 	ColonyHud::Tip(TEXT("Your main character is in any town or on any tile at once, and home again"));
+	if (DevRow(TEXT("Spawn an event"), Width))
+	{
+		OpenDevEvents();
+	}
+	ColonyHud::Tip(TEXT("Raids, visitors, quests, weather and everything else that can happen: now, from whom, how big and where you like, and cleared away again"));
 }
 
 void UColonyHudSubsystem::DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc)

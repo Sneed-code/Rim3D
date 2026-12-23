@@ -1,0 +1,548 @@
+// Developer options > Spawn an event (sneed 2026-12-23, docs/design/dev-events.md): any event, quest, story chapter or Remnant
+// commander the data has, now, with who sends it, how, how big and where, and away with it again. The sim keeps the list and does
+// the work (DevEvents.h); this shows it and sends the commands.
+
+#include "ColonyHudSubsystem.h"
+
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+#include <imgui.h>
+
+#include "ColonyHudStyle.h"
+#include "SimPicking.h"
+#include "SimSubsystem.h"
+
+#include "ColonySim/Clock.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/DevEvents.h"
+#include "ColonySim/Grid.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
+
+#include <utility>
+#include <vector>
+
+namespace
+{
+	FString DevEventText(const std::string& Value)
+	{
+		return FString(UTF8_TO_TCHAR(Value.c_str()));
+	}
+
+	FString DevEventCapital(const std::string& Value)
+	{
+		const FString Plain = DevEventText(Value);
+		return Plain.Left(1).ToUpper() + Plain.Mid(1);
+	}
+
+	/** Quests and the story are the colony's, whichever map is looked at. */
+	bool DevEventIsColonys(const std::string& Key)
+	{
+		return Key.rfind("quest:", 0) == 0 || Key.rfind("story:", 0) == 0;
+	}
+
+	FString DevEventAgo(int64 Seconds)
+	{
+		const int64 Minutes = FMath::Max<int64>(0, Seconds) / 60;
+		return Minutes < 1 ? FString(TEXT("just now"))
+			: Minutes < 60 ? FString::Printf(TEXT("%lld min ago"), Minutes)
+						   : FString::Printf(TEXT("%.1f hours ago"), static_cast<double>(Minutes) / 60.0);
+	}
+
+	const TCHAR* const kDevEventPlaces[] = {TEXT("Anywhere"), TEXT("North"), TEXT("East"), TEXT("South"), TEXT("West"), TEXT("Where I look")};
+	constexpr int32 kDevEventLook = 5;
+}
+
+void UColonyHudSubsystem::OpenDevEvents()
+{
+	SetGameMenuOpen(true);
+	DevEventSaid.Reset();
+	GameMenuPage = 4;
+}
+
+void UColonyHudSubsystem::PickDevEvent(const FString& Key)
+{
+	if (DevEventPicked == Key)
+	{
+		return;
+	}
+	DevEventPicked = Key;
+	DevEventFaction.Reset();
+	DevEventWay.Reset();
+	DevEventPlace = 0;
+	DevEventSize = 1.0f;
+	bDevEventStart = true;
+	DevEventSaid.Reset();
+}
+
+bool UColonyHudSubsystem::DevEventLookCell(int32& OutX, int32& OutY) const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !PC)
+	{
+		return false;
+	}
+	FVector Eye;
+	FRotator Way;
+	PC->GetPlayerViewPoint(Eye, Way);
+	const FSimPick Pick = SimPicking::PickGroundFromRay(*Bridge, Eye, Way.Vector(), 0);
+	if (Pick.IsValid())
+	{
+		OutX = Pick.Cell.x;
+		OutY = Pick.Cell.y;
+	}
+	else
+	{
+		// At the sky, or off the map: 40 m ahead.
+		const FVector Ahead = Eye + Way.Vector().GetSafeNormal2D() * 4000.0 - Bridge->GetWorldOrigin();
+		OutX = FMath::FloorToInt32(Ahead.X / 100.0);
+		OutY = FMath::FloorToInt32(Ahead.Y / 100.0);
+	}
+	return Bridge->GetSim()->map().inBounds(colony::CellPos{OutX, OutY, 0});
+}
+
+bool UColonyHudSubsystem::FireDevEvent()
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim || DevEventPicked.IsEmpty())
+	{
+		return false;
+	}
+	colony::DevEventCommand Command;
+	Command.key = TCHAR_TO_UTF8(*DevEventPicked);
+	std::string Label;
+	for (const colony::DevEventInfo& Info : Sim->devEventList())
+	{
+		if (Info.key != Command.key)
+		{
+			continue;
+		}
+		Label = Info.label;
+		Command.start = Info.canStart && bDevEventStart;
+		// The usual size is left to the game, narrator and all.
+		Command.points = Info.points > 0.0f && !FMath::IsNearlyEqual(DevEventSize, 1.0f, 0.01f) ? FMath::Max(1.0f, Info.points * DevEventSize) : 0.0f;
+		if (!Info.factions.empty())
+		{
+			Command.wish.faction = TCHAR_TO_UTF8(*DevEventFaction);
+		}
+		if (!Info.ways.empty())
+		{
+			Command.wish.way = TCHAR_TO_UTF8(*DevEventWay);
+		}
+		if (Info.edge && DevEventPlace >= 1 && DevEventPlace <= 4)
+		{
+			Command.wish.edge = DevEventPlace - 1;
+		}
+		if (Info.spot && DevEventPlace == kDevEventLook)
+		{
+			int32 X = 0;
+			int32 Y = 0;
+			if (!DevEventLookCell(X, Y))
+			{
+				DevEventSaid = TEXT("You are looking off the map. Look at some ground and try again.");
+				bDevEventFailed = true;
+				return false;
+			}
+			Command.wish.hasCell = true;
+			Command.wish.cell = colony::CellPos{X, Y, 0};
+		}
+	}
+	const bool bColonys = DevEventIsColonys(Command.key);
+	const FString Why = Bridge->DevEvent(std::move(Command), bColonys);
+	bDevEventFailed = !Why.IsEmpty();
+	DevEventSaid = bDevEventFailed ? TEXT("It didn't happen: ") + Why : TEXT("Done: ") + DevEventText(Label) + TEXT(". Go back to the game to watch it.");
+	return !bDevEventFailed;
+}
+
+void UColonyHudSubsystem::ClearDevEnemies()
+{
+	if (USimSubsystem* Bridge = GetBridge())
+	{
+		colony::DevEventCommand Command;
+		Command.action = colony::DevEventAction::ClearEnemies;
+		const FString Why = Bridge->DevEvent(std::move(Command), false);
+		bDevEventFailed = !Why.IsEmpty();
+		DevEventSaid = bDevEventFailed ? Why : FString(TEXT("Every enemy on this map is gone."));
+	}
+}
+
+void UColonyHudSubsystem::ClearDevEvents(uint32 Only)
+{
+	USimSubsystem* Bridge = GetBridge();
+	if (!Bridge)
+	{
+		return;
+	}
+	const auto ClearOn = [&](const colony::Sim* Map, bool bColony)
+	{
+		std::vector<uint32_t> Ids;
+		for (const colony::DevEventRecord& Record : Map->devEventRecords())
+		{
+			Ids.push_back(Record.id);
+		}
+		for (const uint32_t Id : Ids)
+		{
+			colony::DevEventCommand Command;
+			Command.action = colony::DevEventAction::Clear;
+			Command.record = Id;
+			Bridge->DevEvent(std::move(Command), bColony);  // one that ended meanwhile says so, which is fine
+		}
+	};
+	if (Only != 0)
+	{
+		colony::DevEventCommand Command;
+		Command.action = colony::DevEventAction::Clear;
+		Command.record = Only & 0x7fffffffu;
+		const FString Why = Bridge->DevEvent(std::move(Command), (Only & 0x80000000u) != 0);
+		bDevEventFailed = !Why.IsEmpty();
+		DevEventSaid = bDevEventFailed ? Why : FString(TEXT("Cleared."));
+		return;
+	}
+	const colony::Sim* Viewed = Bridge->GetSim();
+	const colony::Sim* Colony = Bridge->GetColonySim();
+	if (Viewed && Viewed != Colony)
+	{
+		ClearOn(Viewed, false);
+	}
+	if (Colony)
+	{
+		ClearOn(Colony, true);
+	}
+	bDevEventFailed = false;
+	DevEventSaid = TEXT("Everything you spawned is cleared.");
+}
+
+void UColonyHudSubsystem::DrawDevEventChoices(const colony::DevEventInfo& Info, bool bPeace, float Width)
+{
+	const float Gap = ImGui::GetStyle().ItemSpacing.x;
+	// A row of buttons to choose from, as many side by side as fit.
+	float Left = 0.0f;
+	const auto Choice = [&](const FString& Label, bool bOn, const TCHAR* Id)
+	{
+		const FTCHARToUTF8 Shown(*Label);
+		const float Wide = ImGui::CalcTextSize(Shown.Get()).x + 2.0f * ImGui::GetStyle().FramePadding.x;
+		if (Left > 0.0f && Left + Gap + Wide <= Width)
+		{
+			ImGui::SameLine();
+			Left += Gap + Wide;
+		}
+		else
+		{
+			Left = Wide;
+		}
+		return ColonyHud::Button(Label + TEXT("##") + Id, bOn);
+	};
+	const auto Ask = [&](const TCHAR* Question)
+	{
+		ImGui::Spacing();
+		ColonyHud::TextColored(ColonyHud::Accent(), Question);
+		Left = 0.0f;
+	};
+
+	ColonyHud::Title(DevEventCapital(Info.label));
+	ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Width);
+	if (!Info.note.empty())
+	{
+		ColonyHud::TextColored(ColonyHud::TextDim(), DevEventText(Info.note));
+	}
+	if (!Info.why.empty())
+	{
+		ColonyHud::TextColored(ColonyHud::Warn(), DevEventCapital(Info.why) + TEXT("."));
+	}
+	ImGui::PopTextWrapPos();
+
+	const colony::DevEventFaction* From = nullptr;
+	if (!Info.factions.empty())
+	{
+		Ask(TEXT("Who"));
+		if (Choice(TEXT("Anyone who would"), DevEventFaction.IsEmpty(), TEXT("who")))
+		{
+			DevEventFaction.Reset();
+		}
+		for (const colony::DevEventFaction& Faction : Info.factions)
+		{
+			const FString Name = DevEventText(Faction.faction);
+			if (Choice(DevEventCapital(Faction.label), DevEventFaction == Name, *Name))
+			{
+				DevEventFaction = Name;
+			}
+			ColonyHud::Tip(Faction.hostile ? TEXT("Hostile to the colony now") : TEXT("Not hostile to the colony now"));
+			if (DevEventFaction == Name)
+			{
+				From = &Faction;
+			}
+		}
+	}
+	if (!Info.ways.empty())
+	{
+		Ask(TEXT("How"));
+		if (Choice(TEXT("As the game would"), DevEventWay.IsEmpty(), TEXT("how")))
+		{
+			DevEventWay.Reset();
+		}
+		for (const auto& [Way, WayLabel] : Info.ways)
+		{
+			const FString Name = DevEventText(Way);
+			const bool bCraft = Way == "Landers" || Way == "Shuttle";
+			if (bCraft && From && !From->landers)
+			{
+				if (DevEventWay == Name)
+				{
+					DevEventWay.Reset();
+				}
+				continue;  // they have nothing to fly
+			}
+			if (Choice(DevEventText(WayLabel), DevEventWay == Name, *Name))
+			{
+				DevEventWay = Name;
+			}
+		}
+	}
+	if (Info.points > 0.0f)
+	{
+		Ask(TEXT("How big"));
+		const std::pair<const TCHAR*, float> Sizes[] = {
+			{TEXT("Half"), 0.5f}, {TEXT("As the game would"), 1.0f}, {TEXT("Double"), 2.0f}, {TEXT("5 times"), 5.0f}, {TEXT("10 times"), 10.0f}};
+		for (const auto& [SizeLabel, Times] : Sizes)
+		{
+			if (Choice(SizeLabel, FMath::IsNearlyEqual(DevEventSize, Times, 0.01f), TEXT("size")))
+			{
+				DevEventSize = Times;
+			}
+		}
+		ImGui::SetNextItemWidth(Width);
+		ImGui::SliderFloat("##devEventSize", &DevEventSize, 0.1f, 20.0f, "%.1f times", ImGuiSliderFlags_Logarithmic);
+		const float Points = Info.points * DevEventSize;
+		FString About = FString::Printf(TEXT("%.0f threat points"), Points);
+		if (From && From->power > 0.0f)
+		{
+			const int32 Heads = FMath::Max(1, FMath::RoundToInt32(Points / From->power));
+			About += Heads == 1 ? FString(TEXT(", about 1 attacker")) : FString::Printf(TEXT(", about %d attackers"), Heads);
+		}
+		ColonyHud::TextColored(ColonyHud::TextFaint(), About);
+	}
+	if (Info.edge || Info.spot)
+	{
+		Ask(TEXT("Where"));
+		for (int32 Place = 0; Place <= kDevEventLook; ++Place)
+		{
+			const bool bOffered = Place == 0 || (Place == kDevEventLook ? Info.spot : Info.edge);
+			if (bOffered && Choice(kDevEventPlaces[Place], DevEventPlace == Place, TEXT("where")))
+			{
+				DevEventPlace = Place;
+			}
+			if (bOffered && Place == kDevEventLook)
+			{
+				ColonyHud::Tip(TEXT("The ground in the middle of your view, behind this menu, or the nearest place there with room"));
+			}
+		}
+	}
+	if (Info.canStart)
+	{
+		Ask(TEXT("How far"));
+		if (Choice(TEXT("Start it at once"), bDevEventStart, TEXT("start")))
+		{
+			bDevEventStart = true;
+		}
+		ColonyHud::Tip(TEXT("As if you had said yes, and the attack it warns of comes right away"));
+		if (Choice(TEXT("Only offer it"), !bDevEventStart, TEXT("offer")))
+		{
+			bDevEventStart = false;
+		}
+	}
+	ImGui::Spacing();
+	if (bPeace && Info.threat)
+	{
+		ColonyHud::TextColored(ColonyHud::Warn(), TEXT("\"Nobody turns hostile\" is on, so this can't happen."));
+		if (DevRow(TEXT("Let them be hostile again"), Width))
+		{
+			ToggleDevOption(false);
+		}
+	}
+	else if (Info.why.empty())
+	{
+		if (DevRow(TEXT("Make it happen now"), Width, true) && FireDevEvent())
+		{
+			// Stays open, to add another.
+		}
+		if (DevRow(TEXT("Make it happen and go watch"), Width) && FireDevEvent())
+		{
+			SetGameMenuOpen(false);
+		}
+	}
+}
+
+void UColonyHudSubsystem::DrawDevEventsPage(USimSubsystem& Bridge, float Width, bool bEsc)
+{
+	const float Scale = Width / 340.0f;
+	const float ListWidth = 250.0f * Scale;
+	const float SideWidth = 430.0f * Scale;
+	const float Whole = ListWidth + SideWidth + ImGui::GetStyle().ItemSpacing.x;
+	ColonyHud::Title(TEXT("Spawn an event"));
+	ImGui::Separator();
+	// The sliders for how often the game sends events by itself, where that page is part of the game.
+	const TCHAR* OftenPage = TEXT("Difficulty");
+	if (SettingsPages.ContainsByPredicate([OftenPage](const FSettingsPage& Page) { return Page.Name == OftenPage; }) &&
+		DevRow(TEXT("How often events come..."), Whole))
+	{
+		OpenSettingsPage(OftenPage);
+	}
+	const colony::Sim* Sim = Bridge.GetSim();
+	const colony::Sim* Colony = Bridge.GetColonySim();
+	if (Sim && Colony && Sim->time().steps > 0)
+	{
+		const std::vector<colony::DevEventInfo> List = Sim->devEventList();
+		const float Height = ImGui::GetMainViewport()->Size.y * 0.5f;
+		const colony::DevEventInfo* Picked = nullptr;
+		ImGui::BeginGroup();
+		ImGui::SetNextItemWidth(ListWidth);
+		ImGui::InputTextWithHint("##devEventSearch", "Search", DevEventSearch, sizeof(DevEventSearch));
+		const FString Search = FString(UTF8_TO_TCHAR(DevEventSearch)).TrimStartAndEnd();
+		if (ImGui::BeginChild("##DevEventList", ImVec2(ListWidth, Height - ImGui::GetFrameHeightWithSpacing())))
+		{
+			const float RowWidth = ImGui::GetContentRegionAvail().x;
+			std::string Group;
+			for (const colony::DevEventInfo& Info : List)
+			{
+				const FString Key = DevEventText(Info.key);
+				if (Key == DevEventPicked)
+				{
+					Picked = &Info;
+				}
+				const FString Label = DevEventCapital(Info.label);
+				if (!Search.IsEmpty() && !Label.Contains(Search) && !DevEventText(Info.group).Contains(Search))
+				{
+					continue;
+				}
+				if (Info.group != Group)
+				{
+					Group = Info.group;
+					ImGui::Spacing();
+					ColonyHud::TextColored(ColonyHud::Accent(), DevEventText(Group));
+				}
+				if (!Info.why.empty())
+				{
+					ImGui::PushStyleColor(ImGuiCol_Text, ColonyHud::TextFaint());
+				}
+				const bool bPressed = ColonyHud::Button(Label + TEXT("##") + Key, Key == DevEventPicked, ImVec2(RowWidth, 0.0f));
+				if (!Info.why.empty())
+				{
+					ImGui::PopStyleColor();
+				}
+				if (bPressed)
+				{
+					PickDevEvent(Key);
+					Picked = &Info;
+				}
+			}
+			if (Group.empty())
+			{
+				ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("Nothing by that name."));
+			}
+		}
+		ImGui::EndChild();
+		ImGui::EndGroup();
+		ImGui::SameLine();
+		if (ImGui::BeginChild("##DevEventSide", ImVec2(SideWidth, Height)))
+		{
+			const float Inner = ImGui::GetContentRegionAvail().x;
+			if (Picked)
+			{
+				DrawDevEventChoices(*Picked, Colony->devOptions().peace, Inner);
+			}
+			else
+			{
+				ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Inner);
+				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Pick an event on the left. It happens on the map you are looking at. Quests and the story belong to your colony."));
+				ImGui::PopTextWrapPos();
+			}
+		}
+		ImGui::EndChild();
+		if (!DevEventSaid.IsEmpty())
+		{
+			ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + Whole);
+			ColonyHud::TextColored(bDevEventFailed ? ColonyHud::Warn() : ColonyHud::Good(), DevEventSaid);
+			ImGui::PopTextWrapPos();
+		}
+
+		ImGui::Separator();
+		// What it made and is still there, newest first.
+		struct FRow
+		{
+			const colony::Sim* Map;
+			const colony::DevEventRecord* Record;
+			bool bColony;
+		};
+		TArray<FRow> Rows;
+		for (const colony::Sim* Map : {Sim, Colony})
+		{
+			if (Map == Colony && Sim == Colony && !Rows.IsEmpty())
+			{
+				break;  // looked at already
+			}
+			for (auto It = Map->devEventRecords().rbegin(); It != Map->devEventRecords().rend(); ++It)
+			{
+				Rows.Add(FRow{Map, &*It, Map == Colony});
+			}
+		}
+		uint32 Clear = 0;
+		if (!Rows.IsEmpty())
+		{
+			ColonyHud::TextColored(ColonyHud::Accent(), TEXT("What you spawned"));
+			const float RowHeight = ImGui::GetFrameHeightWithSpacing();
+			if (ImGui::BeginChild("##DevEventMade", ImVec2(Whole, RowHeight * static_cast<float>(FMath::Min(Rows.Num(), 5)))))
+			{
+				for (const FRow& Row : Rows)
+				{
+					const uint32 Tagged = Row.Record->id | (Row.bColony ? 0x80000000u : 0u);
+					ImGui::PushID(static_cast<int>(Tagged));
+					if (ColonyHud::Button(TEXT("Clear")))
+					{
+						Clear = Tagged;
+					}
+					ImGui::PopID();
+					ImGui::SameLine();
+					ColonyHud::Text(DevEventCapital(Row.Record->label));
+					ImGui::SameLine();
+					const FString LeftOver = DevEventText(Row.Map->devEventLeft(*Row.Record));
+					ColonyHud::TextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("%s%s%s"), *LeftOver, LeftOver.IsEmpty() ? TEXT("") : TEXT(", "),
+						*DevEventAgo(Row.Map->time().seconds - Row.Record->at)));
+				}
+			}
+			ImGui::EndChild();
+		}
+		const float Half = (Whole - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+		bool bClearAll = false;
+		if (!Rows.IsEmpty())
+		{
+			bClearAll = DevRow(TEXT("Clear everything you spawned"), Half);
+			ColonyHud::Tip(TEXT("People, animals, machines, camps, fires in the sky, weather and sickness from these events. What your colony has put away or wears stays"));
+			ImGui::SameLine();
+		}
+		if (DevRow(TEXT("Remove every enemy on this map"), Rows.IsEmpty() ? Whole : Half))
+		{
+			ClearDevEnemies();
+		}
+		else if (bClearAll)
+		{
+			ClearDevEvents(0);
+		}
+		else if (Clear != 0)
+		{
+			ClearDevEvents(Clear);
+		}
+		ColonyHud::Tip(TEXT("Raiders, hives, mad animals and machines on the map you look at, wherever they came from. The fallen stay"));
+	}
+	else
+	{
+		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("There is no game running."));
+	}
+	ImGui::Separator();
+	if (DevRow(TEXT("Back"), Whole) || bEsc)
+	{
+		GameMenuPage = 2;
+	}
+}

@@ -886,7 +886,8 @@ void SkyRocks::addRoots(const std::function<float(int, int)>& landTop, int mapWi
     }
 }
 
-void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int mapHeight, const std::function<float(int, int)>& landTop, Tops& tops) {
+void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int mapHeight, const std::function<float(int, int)>& landTop, Tops& tops,
+                     const SkyRockPlan& plan) {
     *this = SkyRocks{};
     tops = Tops{};
     const float w = static_cast<float>(mapWidth);
@@ -926,6 +927,22 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
         return std::none_of(rocks_.begin(), rocks_.end(), [&](const SkyRock& r) { return skyDist(x, y, r.x, r.y) < r.radiusM + radius + gap; });
     };
 
+    // Over none of the ground the plan keeps clear, with room for the water that falls off a rock's edge.
+    const auto offKept = [&](float x, float y, float radius) {
+        if (!plan.keepClear) {
+            return true;
+        }
+        const float reach = radius + 8.0f;
+        for (float dy = -reach; dy <= reach; dy += 3.0f) {
+            for (float dx = -reach; dx <= reach; dx += 3.0f) {
+                if (dx * dx + dy * dy <= reach * reach && plan.keepClear(x + dx, y + dy)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    };
+
     // The biggest: off the map's middle, where a colony lands, over low land.
     const float mainRadius = std::clamp(rules.mainPerMap * side, rules.mainMin, rules.mainMax) * rng.range(0.92f, 1.06f);
     {
@@ -938,12 +955,16 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
             const float at = rng.range(rules.awayMin, rules.awayMax) * away;
             const float x = w * 0.5f + dir[0] * at;
             const float y = h * 0.5f + dir[1] * at;
-            const float score = inside(x, y, mainRadius * 1.1f) ? land(x, y, mainRadius * 1.1f) + rng.range(0.0f, 12.0f) : 1.0e8f;
+            const float score = inside(x, y, mainRadius * 1.1f) && offKept(x, y, mainRadius * 1.3f) ? land(x, y, mainRadius * 1.1f) + rng.range(0.0f, 12.0f) : 1.0e8f;
             if (score < best) {
                 best = score;
                 bestX = x;
                 bestY = y;
             }
+        }
+        if (plan.hasMain) {
+            bestX = plan.mainX;
+            bestY = plan.mainY;
         }
         place(bestX, bestY, mainRadius, mainRadius * rng.range(1.65f, 2.0f), rng.range(rules.mainClearMin, rules.mainClearMax), 0.0f, SkyRockKind::Main);
     }
@@ -957,7 +978,7 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
             const float at = main.radiusM + radius * 1.25f + rng.range(rules.gapMin, rules.gapMax);
             const float x = main.x + dir[0] * at;
             const float y = main.y + dir[1] * at;
-            if (inside(x, y, radius * 1.3f) && freeOf(x, y, radius * 1.25f, 3.0f)) {
+            if (inside(x, y, radius * 1.3f) && freeOf(x, y, radius * 1.25f, 3.0f) && offKept(x, y, radius * 1.25f)) {
                 const float height = radius * rng.range(1.9f, 2.7f);
                 place(x, y, radius, height, rules.clearM + 4.0f, main.topM - height - rng.range(4.0f, 46.0f), SkyRockKind::Isle);
                 break;
@@ -971,7 +992,7 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
         for (int i = 0; i < 60; ++i) {
             const float x = rng.range(0.0f, w);
             const float y = rng.range(0.0f, h);
-            if (inside(x, y, radius * 1.3f) && freeOf(x, y, radius * 1.25f, 30.0f) && skyDist(x, y, w * 0.5f, h * 0.5f) > radius + 40.0f) {
+            if (inside(x, y, radius * 1.3f) && freeOf(x, y, radius * 1.25f, 30.0f) && skyDist(x, y, w * 0.5f, h * 0.5f) > radius + 40.0f && offKept(x, y, radius * 1.25f)) {
                 const float height = radius * rng.range(1.9f, 2.7f);
                 place(x, y, radius, height, rules.clearM + 4.0f, rng.range(80.0f, std::max(81.0f, rules.looseTopMax - height)), SkyRockKind::Isle);
                 break;
@@ -991,7 +1012,7 @@ void SkyRocks::build(const SkyRockRules& rules, uint64_t seed, int mapWidth, int
             const float at = host.radiusM + radius + 1.5f + 34.0f * rng.unit() * rng.unit();
             const float x = about ? host.x + dir[0] * at : rng.range(0.0f, w);
             const float y = about ? host.y + dir[1] * at : rng.range(0.0f, h);
-            if (!inside(x, y, radius * 1.4f) || !freeOf(x, y, radius * 1.3f, 1.0f)) {
+            if (!inside(x, y, radius * 1.4f) || !freeOf(x, y, radius * 1.3f, 1.0f) || !offKept(x, y, radius * 1.3f)) {
                 continue;
             }
             const float height = radius * rng.range(1.5f, 2.6f);

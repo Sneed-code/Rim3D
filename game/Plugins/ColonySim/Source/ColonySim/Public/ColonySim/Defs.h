@@ -114,6 +114,7 @@ public:
     const std::string& dataRoot() const { return dataRoot_; }
 
 private:
+    static void defsAddPlastic(DefDatabase& out);
     struct Lookup;
     std::vector<Def> defs_;
     std::unique_ptr<Lookup> lookup_;

@@ -4,6 +4,7 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/SpawnWish.h"
 #include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
@@ -28,6 +29,7 @@ class JobSystem;
 class Map;
 class Rng;
 class Rooms;
+class RoomStats;
 class StateHasher;
 class Things;
 struct GameTime;
@@ -199,12 +201,20 @@ struct RaidRules {
     struct Point {
         float x, y;
     };
-    // RimWorld's raid points (wiki "Raid points"): wealth points by storyteller wealth, points per
-    // colonist by wealth, the difficulty's threat scale, the days-passed factor, the adaptation
-    // factor, and the limits.
-    std::vector<Point> wealthPoints{{0, 0}, {14000, 0}, {400000, 2400}, {700000, 3600}, {1000000, 4200}};
-    std::vector<Point> pointsPerColonist{{0, 15}, {10000, 15}, {400000, 140}, {1000000, 200}};
-    std::vector<Point> daysPassedFactor{{10, 0.7f}, {40, 1.0f}};
+    // sneed's rule (docs/design/difficulty.md): the base always counts in full (one raider who is no better armed than
+    // the colony's own people), then come a share of what the main character's level adds and a share of what the
+    // colony's people and wealth add, and all of it grows a little every day.
+    float base = 10.0f;               // the difficulty of one such enemy
+    float perLevel = 1.0f;            // added by every level above the first
+    float perDay = 0.01f;             // of the whole, for every day passed; not compounding
+    float questLevelShare = 2.0f / 3.0f;  // the level's part in quests; the colony's part is the rest
+    float eventLevelShare = 1.0f / 3.0f;  // the same in events that come by themselves
+    float perPerson = 6.8f;           // difficulty of one of your people at a wealth of 10,000 a head
+    float mechFighterPower = 60.0f;   // so much combatPower of the colony's mechs counts as one of its people
+    std::vector<Point> wealthPerHead{{0, 0.4f}, {2500, 0.5f}, {6000, 0.85f}, {10000, 1.0f}, {20000, 1.15f}, {50000, 1.4f}, {150000, 1.8f}};
+    std::vector<Point> gearCost{{0, 40}, {300, 45}, {650, 55}, {1000, 65}, {1750, 85}, {5000, 140}, {12000, 200}};  // raid points of an enemy as well equipped as your people, by the market value one of them wears and carries
+    float plansMinPoints = 90.0f;     // smaller raids just attack: no thieving, kidnapping or digging
+    float cleverAtPoints = 600.0f;    // at this many points sappers, drop pods and sieges come at their usual weights; bigger raids try them more
     float buildingWealthFactor = 0.5f;
     float threatScale = 1.0f;
     // Adaptation: AdaptDays go up every `adaptGrowthHours` by the step list's value for where they
@@ -313,6 +323,16 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
     void setPeace(bool on) { peace_ = on; }
+    // What the developer menu asked of the event being made right now, or null (SpawnWish.h). The caller keeps it alive.
+    void setWish(const SpawnWish* wish) { wish_ = wish; }
+    const SpawnWish* wish() const { return wish_; }
+    // The squads are off the map's books at once, with whatever raid was still to come for them (their pawns are the caller's).
+    void dropSquads(const std::vector<uint32_t>& ids);
+    void dropPending() { state_.pending.clear(); }
+    // It lets go of what it stole or whom it carries off, where it stands.
+    void dropLoot(Entity pawn);
+    // It is gone from the game with all it wears and carries.
+    void removeForGood(Entity pawn);
     // What a siege needs to build its camp, man its mortars and load them (null: sieges can't start).
     void setSiegeParts(Construction* construction, ArtillerySystem* artillery, FuelSystem* fuel) {
         construction_ = construction;
@@ -382,10 +402,35 @@ public:
     // (its adaptationGrowth and adaptationImpact; the narrator sets them with the difficulty).
     float adaptationFactor() const;
     void setAdaptation(float growth, float impact);
-    // The raid points a raid would get now (wiki "Raid points"), between minPoints and maxPoints.
+    // How hard the next event or quest is and why (docs/design/difficulty.md). Every number that goes into it.
+    struct Threat {
+        int level = 1;            // the main character's
+        float wealth = 0.0f;      // colonyWealth
+        float fighters = 0.0f;    // colonists, plus the colony's mechs by their combat power
+        float gearEach = 0.0f;    // market value a colonist wears and carries, on average
+        float base = 0.0f;        // counts in full
+        float levelPart = 0.0f;   // what the levels add, after its share
+        float colonyPart = 0.0f;  // what people and wealth add, after its share
+        float dayFactor = 1.0f;
+        float relief = 1.0f;      // under 1 for a while after losses (events only)
+        float difficulty = 0.0f;  // (base + levelPart + colonyPart) x dayFactor x relief; `base` of it is one enemy
+        float enemyCost = 0.0f;   // raid points of one enemy as well equipped as the colony's people
+        float points = 0.0f;      // before the limits
+    };
+    Threat threat(bool quest) const;
+    // The raid points an event that comes by itself gets now, between minPoints and maxPoints.
     float threatPoints() const { return threatPoints(1.0f); }
     // The same with another factor before the limits: the narrator's difficulty and points factor (T1).
     float threatPoints(float scale) const;
+    // The raid points a quest of ordinary effort gets now: led by the main character's level more than by wealth, and
+    // times the game difficulty's threat scale.
+    float questPoints() const;
+    void setQuestScale(float scale) { questScale_ = scale; }
+    // What things without a market value of their own are worth: their recipe and materials (most guns and armour).
+    void setValues(const RoomStats* values);
+    // The main character's level, and the player's changes to the rules above (key, usual value).
+    void setLevel(std::function<int()> level) { level_ = std::move(level); }
+    void setThreatTuning(std::function<float(const char*, float)> tuning) { threatTuning_ = std::move(tuning); }
     // The player's living colonists on the map.
     int colonistCount() const;
 
@@ -394,6 +439,8 @@ public:
     // (0 north, 1 east, 2 south, 3 west, -1 any, kRaidByLander by its landers). With -1 an assault of a faction that has
     // landers comes down in them at its chance: the squad exists at once, its people step out when they touch down.
     bool startRaid(const std::string& faction, float points, int edge, std::string& error);
+    // Exactly `count` of a faction's cheapest raiders, coming straight in from any side: a quest's pursuers.
+    bool startParty(const std::string& faction, int count, std::string& error);
     // F12: the same with a strategy. `hour` 0 to 23.99 waits for that hour of the day (a raid at night; the
     // next one, today or tomorrow), -1 comes now. Fails when the strategy has nothing to work with (thieves
     // with no loose items, kidnappers with no colonist, sappers with no wall in the way are fine).
@@ -434,7 +481,6 @@ public:
     // A pawn walks off the map for good (its gear goes with it): a PawnLeftMap event, then it is destroyed.
     void leaveMap(Entity pawn);
     // Takes a pawn off the map with all it has, without a word.
-    void removeForGood(Entity pawn);
     // Call before a thing is destroyed: it leaves its squad.
     void forget(Entity thing);
     // A Faction id for a Factions def: the same def always gets the same id.
@@ -486,6 +532,7 @@ private:
     int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     // Every other free cell round `from`, nearest first.
     std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;
+    int party_ = 0;  // while startParty runs: how many come, whatever the points
     void enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell);
     void thinkSquad(Squad& squad);
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
@@ -515,7 +562,6 @@ private:
     void startAssault(Squad& squad, const char* why);
     void siegeEvent(const Squad& squad, std::string message);
     CellRect buildRect(const SiegeBuild& build) const;
-    void dropLoot(Entity pawn);
     void flee(Entity pawn, Squad& squad);
     bool findBreach(const Squad& squad, CellPos from, CellPos& wall, CellPos& approach) const;
     bool blockedFromColony(CellPos from, CellPos target) const;
@@ -551,10 +597,17 @@ private:
     RaidState state_;
     float adaptGrowthRate_ = 1.0f;  // the difficulty's, not saved
     float adaptImpact_ = 1.0f;
-    std::vector<float> marketValue_;  // per def id
+    std::vector<float> marketValue_;  // per def id, without the stuff it is made of
+    const RoomStats* values_ = nullptr;
+    float valueOf(Entity thing, DefId def) const;
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
+    std::vector<float> fighterPower_;  // per def id: race.combatPower of mechs
+    float questScale_ = 1.0f;          // the difficulty's threatScale; the narrator sets it, not saved
+    std::function<int()> level_;
+    std::function<float(const char*, float)> threatTuning_;
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
+    const SpawnWish* wish_ = nullptr;  // only while a developer event is being made
     std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
     std::function<bool(CellPos)> unsafe_;

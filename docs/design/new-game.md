@@ -1,5 +1,8 @@
 # Title screen and new game
 
+Since 2026-12-23 a new game starts on the fixed home tile (`docs/design/start-location.md`): the scenario page goes straight to the people. Under *Map size and
+world* the player can tick a random world (then "Choose landing site" is back) and pick a 500, 750 or 1000 m map (1000 by default).
+
 sneed (2026-11-21): a title screen with saves and scenarios, nicer than RimWorld's. One scenario for now, **Crash
 landed**; character creation with the 3D person; humans only (other races shown, locked); one difficulty, "standard",
 not shown; world generation with a landing site (tropical only for now). Later the same day: creation in **two parts**

@@ -70,6 +70,7 @@ enum class ERim3DAction : uint8
 	TalentMove3,
 	TalentMove4,
 	FlyMode,         // F4 (sneed 2026-12-23): fly anywhere through everything, and back to your colonist (fly-mode.md)
+	QuestList,       // ; (sneed 2026-12-23): the quest list on the right side, show or hide
 	NightVision,
 	Count
 };

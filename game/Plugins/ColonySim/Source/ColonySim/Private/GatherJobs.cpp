@@ -2,6 +2,7 @@
 // plants, and the skill maths behind them.
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Wires.h"
 
 #include "ColonySim/Bills.h"
 #include "ColonySim/Colonist.h"
@@ -208,6 +209,8 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::GraveWork:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
+        case JobType::StringWire:
+        case JobType::WireWork: return wirePose(pawn).working;
         default: return false;
     }
 }

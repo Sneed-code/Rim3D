@@ -1,4 +1,5 @@
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Narrator.h"
@@ -7,6 +8,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Things.h"
 
 #include <doctest.h>
 
@@ -14,6 +16,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -125,93 +128,156 @@ const Event* narratorTestEvent(const Sim& sim, EventType type) {
     return nullptr;
 }
 
+const std::vector<std::string>& narratorTestKinds() {
+    static const std::vector<std::string> kinds = {"RaidEnemy", "MadAnimal", "Blight", "VisitorGroup", "ResourcePodCrash", "AnimalSelfTame"};
+    return kinds;
+}
+
+// The days hostile (friendly) events came on, of the kinds above.
+std::vector<double> narratorTestSide(const NarratorTestRun& run, bool hostile) {
+    std::vector<double> out;
+    for (const auto& [name, day] : run.came) {
+        if ((name == "RaidEnemy" || name == "MadAnimal" || name == "Blight") == hostile) {
+            out.push_back(day);
+        }
+    }
+    return out;
+}
+
 }  // namespace
 
-TEST_CASE("Narrator: off until one is picked, then Orrin's big threats come on his cycle") {
-    NarratorTestRun run({"RaidEnemy"});
+TEST_CASE("Narrator: off until one is picked, then a hostile event about every two days and a friendly one daily") {
+    NarratorTestRun run(narratorTestKinds());
     NARRATOR_REQUIRE(run.sim->setupErrors().empty());
     CHECK(run.narrator.state().narrator.empty());
     CHECK(run.narrator.state().difficulty == "StriveToSurvive");
     run.run(20.0);
     CHECK(run.came.empty());  // no narrator: nothing comes by itself
+    CHECK(run.narrator.nextThreatAt() == -1);
 
     std::string error;
     CHECK_FALSE(run.narrator.setNarrator("Cassandra", "", error));
     CHECK(error.find("no narrator") != std::string::npos);
     CHECK_FALSE(run.narrator.setNarrator("Orrin", "Hard", error));
     NARRATOR_REQUIRE(run.narrator.setNarrator("Orrin", "", error));
-    run.run(61.0);
-    const std::vector<double> raids = run.daysOf("RaidEnemy");
-    // Turned on at day 20, past his first threat day: a cycle of 4.6 days on and 6.0 off from then,
-    // one or two big threats (at least 1.9 days apart) in each "on" part: six cycles fit before day 81.
-    NARRATOR_REQUIRE(raids.size() >= 6);
-    CHECK(raids.size() <= 12);
-    for (const double day : raids) {
-        const double inCycle = std::fmod(day - 20.0, 10.6);
-        CHECK(day >= 20.0 - 0.02);
-        CHECK(inCycle <= 4.6 + 0.02);
+    run.run(200.0);
+    const std::vector<double> hostile = narratorTestSide(run, true);
+    const std::vector<double> friendly = narratorTestSide(run, false);
+    CHECK(hostile.size() >= 88);
+    CHECK(hostile.size() <= 112);
+    CHECK(friendly.size() >= 175);
+    CHECK(friendly.size() <= 225);
+    // Orrin keeps a steady rhythm: never two hostile events close together, and nothing on top of anything else.
+    for (size_t i = 1; i < hostile.size(); ++i) {
+        CHECK(hostile[i] - hostile[i - 1] >= 1.2);
+        CHECK(hostile[i] - hostile[i - 1] <= 3.2);
     }
-    // Each one says so in a ThreatBig letter with its threat points.
-    NARRATOR_REQUIRE(!run.events.empty());
-    CHECK(run.events[0].type == EventType::Letter);
-    CHECK(run.events[0].count == static_cast<int>(LetterKind::ThreatBig));
-    CHECK(run.events[0].amount >= 35.0f);
-    CHECK(run.narrator.state().incidents == raids.size());
+    for (size_t i = 1; i < run.came.size(); ++i) {
+        CHECK(run.came[i].second - run.came[i - 1].second >= 1.0 / 24.0);
+    }
+    // Raids are part of it, not all of it.
+    CHECK(run.daysOf("RaidEnemy").size() >= 20);
+    CHECK(run.daysOf("RaidEnemy").size() < hostile.size());
+    // Each one says so in a letter; a raid's is red and has its threat points.
+    bool red = false;
+    for (const Event& e : run.events) {
+        CHECK(e.type == EventType::Letter);
+        if (e.count == static_cast<int>(LetterKind::ThreatBig)) {
+            red = true;
+            CHECK(e.amount >= 35.0f);
+        }
+    }
+    CHECK(red);
+    CHECK(run.narrator.state().incidents == run.came.size());
 }
 
-TEST_CASE("Narrator: Orrin's big threats are always at least 1.9 days apart") {
-    // RimWorld's minSpacingDays: two threats of one cycle never land on the colony together.
-    NarratorTestRun run({"RaidEnemy"});
+TEST_CASE("Narrator: nothing comes while something is under way; it builds up, comes faster after a breather, and is capped") {
+    NarratorTestRun run(narratorTestKinds());
+    bool held = false;
+    run.narrator.setHold([&held] { return held; });
     std::string error;
     NARRATOR_REQUIRE(run.narrator.setNarrator("Orrin", "", error));
-    run.run(400.0);
-    const std::vector<double> raids = run.daysOf("RaidEnemy");
-    NARRATOR_REQUIRE(raids.size() >= 40);
-    const double check = static_cast<double>(run.narrator.rules().checkSeconds) / static_cast<double>(kSecondsPerDay);
-    double closest = 1e9;
-    int pairs = 0;  // cycles that brought two
-    for (size_t i = 1; i < raids.size(); ++i) {
-        closest = std::min(closest, raids[i] - raids[i - 1]);
-        pairs += raids[i] - raids[i - 1] < 4.6 ? 1 : 0;
-    }
-    CHECK(closest >= 1.9 - check - 1e-6);
-    CHECK(pairs >= 5);  // still one or two a cycle
+    run.run(30.0);
+    held = true;
+    const size_t before = run.came.size();
+    run.run(1.0);
+    CHECK(run.narrator.buildUp() > 0.2f);
+    CHECK(run.narrator.buildUp() < 0.4f);
+    run.run(19.0);
+    CHECK(run.came.size() == before);
+    CHECK(run.narrator.buildUp() == doctest::Approx(0.5f));  // sneed: half as fast again at most, however long it was
+    held = false;
+    const double over = static_cast<double>(run.time.seconds) / static_cast<double>(kSecondsPerDay);
+    run.run(4.0);
+    const std::vector<double> hostile = narratorTestSide(run, true);
+    const auto next = std::find_if(hostile.begin(), hostile.end(), [&](double d) { return d > over; });
+    NARRATOR_REQUIRE(next != hostile.end());
+    CHECK(*next - over >= 8.0 / 24.0);  // the breather
+    CHECK(run.narrator.buildUp() < 0.35f);
+    run.run(30.0);
+    CHECK(run.narrator.buildUp() < 0.1f);  // caught up
+    // Sixty-four days without those twenty held ones, at one every two days: no flood came of them.
+    CHECK(narratorTestSide(run, true).size() <= 35);
 }
 
-TEST_CASE("Narrator: from the start, Orrin's first raid comes on day 11 and Maren's on day 13") {
-    NarratorTestRun orrin({"RaidEnemy"});
+TEST_CASE("Narrator: the player's settings change how often events come, and which") {
+    const auto count = [](const std::map<std::string, float>& set, const char* only) {
+        NarratorTestRun run(narratorTestKinds());
+        run.narrator.setTuning([&set](const std::string& key, float usual) {
+            const auto it = set.find(key);
+            return it != set.end() ? it->second : usual;
+        });
+        std::string error;
+        CHECK(run.narrator.setNarrator("Orrin", "", error));
+        run.run(20.0);
+        run.came.clear();
+        run.run(100.0);
+        return std::string(only) == "hostile"    ? narratorTestSide(run, true).size()
+               : std::string(only) == "friendly" ? narratorTestSide(run, false).size()
+                                                 : run.daysOf(only).size();
+    };
+    const size_t usual = count({}, "hostile");
+    CHECK(count({{"events.hostileRate", 0.0f}}, "hostile") == 0);
+    CHECK(count({{"events.hostileRate", 2.0f}}, "hostile") > usual + usual / 2);
+    CHECK(count({{"events.friendlyRate", 0.0f}}, "friendly") == 0);
+    CHECK(count({{"events.friendlyRate", 0.0f}}, "hostile") >= usual - 5);
+    CHECK(count({{"incident.RaidEnemy", 0.0f}}, "RaidEnemy") == 0);
+    CHECK(count({{"incident.RaidEnemy", 0.0f}}, "hostile") > usual / 2);  // others come instead
+    CHECK(count({{"incident.Blight", 0.0f}, {"incident.MadAnimal", 0.0f}}, "RaidEnemy") > count({}, "RaidEnemy"));
+}
+
+TEST_CASE("Narrator: no big raid before day 11 with Orrin and day 13 with Maren, who sends fewer") {
+    NarratorTestRun orrin(narratorTestKinds());
     std::string error;
     NARRATOR_REQUIRE(orrin.narrator.setNarrator("Orrin", "", error));
-    orrin.run(20.0);
-    const std::vector<double> o = orrin.daysOf("RaidEnemy");
-    NARRATOR_REQUIRE(!o.empty());
-    CHECK(o[0] >= 11.0);
-    CHECK(o[0] <= 15.6 + 0.02);
-    CHECK(o.size() <= 2);
-
-    NarratorTestRun maren({"RaidEnemy"});
+    orrin.run(120.0);
+    NarratorTestRun maren(narratorTestKinds());
     NARRATOR_REQUIRE(maren.narrator.setNarrator("Maren", "", error));
-    maren.run(60.0);
+    maren.run(120.0);
+    const std::vector<double> o = orrin.daysOf("RaidEnemy");
     const std::vector<double> m = maren.daysOf("RaidEnemy");
-    NARRATOR_REQUIRE(!m.empty());
+    NARRATOR_REQUIRE(!o.empty() && !m.empty());
+    CHECK(o[0] >= 11.0);
     CHECK(m[0] >= 13.0);
-    CHECK(m[0] <= 21.0 + 0.02);
-    // One in each 8 days on, every 16 days: three before day 61.
-    CHECK(m.size() >= 3);
-    CHECK(m.size() <= 4);
+    CHECK(narratorTestSide(maren, true).size() < narratorTestSide(orrin, true).size());
 }
 
-TEST_CASE("Narrator: Jinx rolls every category on its own, and earliest days and cooldowns hold") {
+TEST_CASE("Narrator: Jinx has no rhythm, and earliest days and cooldowns hold") {
     NarratorTestRun run({"RaidEnemy", "MadAnimal", "Aurora", "Eclipse"});
     std::string error;
     NARRATOR_REQUIRE(run.narrator.setNarrator("Jinx", "", error));
     run.run(300.0);
-    // Big threats: a mean 5 days between from day 5, about 59 in 295 days.
     const std::vector<double> raids = run.daysOf("RaidEnemy");
-    CHECK(raids.size() >= 35);
-    CHECK(raids.size() <= 90);
-    NARRATOR_REQUIRE(!raids.empty());
+    NARRATOR_REQUIRE(raids.size() >= 60);
     CHECK(raids[0] >= 5.0);
+    double closest = 1e9;
+    double longest = 0.0;
+    for (size_t i = 1; i < raids.size(); ++i) {
+        closest = std::min(closest, raids[i] - raids[i - 1]);
+        longest = std::max(longest, raids[i] - raids[i - 1]);
+    }
+    CHECK(closest < 1.0);
+    CHECK(longest > 3.5);
     // Mad animals: never before day 3, never within 15 days of the last one.
     const std::vector<double> mad = run.daysOf("MadAnimal");
     NARRATOR_REQUIRE(mad.size() >= 5);
@@ -219,18 +285,11 @@ TEST_CASE("Narrator: Jinx rolls every category on its own, and earliest days and
     for (size_t i = 1; i < mad.size(); ++i) {
         CHECK(mad[i] - mad[i - 1] >= 15.0 - 0.001);
     }
-    // Misc (mean 1.35 days) is shared between the two that can happen: both come, 10 days apart at least.
     const std::vector<double> aurora = run.daysOf("Aurora");
-    const std::vector<double> eclipse = run.daysOf("Eclipse");
     CHECK(aurora.size() >= 8);
-    CHECK(eclipse.size() >= 8);
+    CHECK(run.daysOf("Eclipse").size() >= 8);
     for (size_t i = 1; i < aurora.size(); ++i) {
         CHECK(aurora[i] - aurora[i - 1] >= 10.0 - 0.001);
-    }
-    // Nothing without a worker ever came.
-    for (const auto& [name, day] : run.came) {
-        CHECK((name == "RaidEnemy" || name == "MadAnimal" || name == "Aurora" || name == "Eclipse"));
-        (void)day;
     }
     // Jinx scales each threat's points by 0.5 to 1.5: they are not all the same.
     float lo = 1e9f;
@@ -244,35 +303,63 @@ TEST_CASE("Narrator: Jinx rolls every category on its own, and earliest days and
     CHECK(hi > lo);
 }
 
-TEST_CASE("Narrator: diseases come as often as the biome says, and only the kinds it has") {
+TEST_CASE("Narrator: diseases weigh what the biome says, and only the kinds it has come") {
     // They came every 8 days on average whatever the biome, malaria in the tundra too: most of a colony was ill by day 12.
-    const std::vector<std::string> kinds = {"Disease_Flu",      "Disease_Plague",   "Disease_Malaria", "Disease_SleepingSickness",
-                                            "Disease_GutWorms", "Disease_MuscleParasites"};
+    const std::vector<std::string> kinds = {"RaidEnemy",        "Disease_Flu",      "Disease_Plague",
+                                            "Disease_Malaria",  "Disease_GutWorms", "Disease_SleepingSickness",
+                                            "Disease_MuscleParasites"};
     const auto count = [&](const char* biome, bool& malaria, bool& sleeping) {
         // An empty field: the wealth is counted at every check, and thousands of days are needed.
         NarratorTestRun run(kinds, std::make_unique<Sim>(SimSettings{7, 32, 0, 0, true}, narratorTestDefs()));
+        const Entity one = run.sim->things().spawn("Human", CellPos{16, 16, 0});  // nobody raids an empty field
+        run.sim->things().registry().emplace_or_replace<Colonist>(one);
         run.narrator.setBiome(biome);
         std::string error;
         CHECK(run.narrator.setNarrator("Orrin", "", error));
-        run.run(6000.0);
+        run.run(3000.0);
         malaria = !run.daysOf("Disease_Malaria").empty();
         sleeping = !run.daysOf("Disease_SleepingSickness").empty();
-        return static_cast<int>(run.came.size());
+        return static_cast<int>(run.came.size() - run.daysOf("RaidEnemy").size());
     };
     bool malaria = false;
     bool sleeping = false;
-    // Tundra: an outbreak every 80 days, 47% of them of a kind the game has: about 35 in 6000 days.
+    // Tundra: an outbreak every 80 days, 47% of them of a kind the game has, against a raid every 7: about one event in 25.
     const int tundra = count("Tundra", malaria, sleeping);
-    CHECK(tundra >= 18);
-    CHECK(tundra <= 56);
+    CHECK(tundra >= 30);
+    CHECK(tundra <= 100);
     CHECK_FALSE(malaria);
     CHECK_FALSE(sleeping);
-    // Tropical rainforest: every 35 days, 71%: about 122.
+    // Tropical rainforest: every 35 days, 71%: about one in eight.
     const int tropics = count("TropicalRainforest", malaria, sleeping);
-    CHECK(tropics >= 85);
-    CHECK(tropics <= 160);
+    CHECK(tropics >= 2 * tundra);
+    CHECK(tropics <= 300);
     CHECK(malaria);
     CHECK(sleeping);
+}
+
+TEST_CASE("Narrator: the first raid is one or two drifters with a club or a knife, early, once") {
+    int alone = 0;
+    for (const uint64_t seed : {uint64_t{1}, uint64_t{2}, uint64_t{3}, uint64_t{4}}) {
+        CAPTURE(seed);
+        SimSettings settings;
+        settings.seed = seed;
+        settings.mapSize = 96;
+        settings.flatMap = true;
+        Sim sim(settings, narratorTestDefs());
+        NARRATOR_REQUIRE(sim.things().spawn("Human", CellPos{48, 48, 0}) != kNoEntity);
+        std::string error;
+        CHECK(sim.narrator().fire("FirstRaid", 0.0f, error));
+        NARRATOR_REQUIRE(sim.raids().state().squads.size() == 1);
+        const Squad& squad = sim.raids().state().squads.front();
+        CHECK(squad.faction == "Drifters");
+        CHECK(squad.started >= 1);
+        CHECK(squad.started <= 2);
+        alone += squad.started == 1 ? 1 : 0;
+    }
+    CHECK(alone >= 1);
+    // By chance it never comes: only the narrator's own look at the days sends it.
+    auto sim = narratorTestSim();
+    CHECK(sim->narrator().weight("FirstRaid") == doctest::Approx(0.0f));
 }
 
 TEST_CASE("Narrator: threat points follow the difficulty and the narrator; wealth counts the colonists") {
@@ -288,13 +375,11 @@ TEST_CASE("Narrator: threat points follow the difficulty and the narrator; wealt
     sim->submit(SetNarratorCommand{"Orrin", "LosingIsFun"});
     sim->step();
     CHECK(narratorTestEvent(*sim, EventType::CommandFailed) == nullptr);
-    // Losing is fun's adaptation impact 0.4 blends the start factor 0.8 toward 1: 0.92.
-    const float adapted = 0.92f / 0.8f;
-    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * adapted).epsilon(0.01));
+    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f).epsilon(0.01));
     sim->submit(SetNarratorCommand{"Maren", ""});  // keeps the difficulty
     sim->step();
     CHECK(sim->narrator().state().difficulty == "LosingIsFun");
-    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * adapted * 0.85f).epsilon(0.01));
+    CHECK(sim->narrator().threatPoints() == doctest::Approx(base * 2.2f * 0.85f).epsilon(0.01));
     sim->submit(SetNarratorCommand{"Orrin", "Peaceful"});
     sim->step();
     CHECK(sim->narrator().threatPoints() == doctest::Approx(35.0f));  // 0.1 of it is under the minimum

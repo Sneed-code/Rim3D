@@ -139,6 +139,9 @@ public:
 	/** Fast travel (docs/design/fast-travel.md): the main character is at this TravelPoint at once (0: the colony), and the view
 	 *  with it. Empty when it worked, else why not, in plain words. */
 	FString FastTravel(uint32 Point);
+	/** The developer menu's events (docs/design/dev-events.md) on the viewed map, or the colony's own. At once, paused or not.
+	 *  Empty when it worked, else why not, in plain words. */
+	FString DevEvent(colony::DevEventCommand Command, bool bOnColony);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;

@@ -14,6 +14,7 @@
    "mass": 135
   },
   "aircraft": {
+   "fuel": {"tank": 15, "perMinute": 0.35},
    "rideable": true,
    "ground": true,
    "lean": true,
@@ -83,6 +84,7 @@
    "mass": 650
   },
   "aircraft": {
+   "fuel": {"tank": 40, "perMinute": 1.0},
    "rideable": true,
    "ground": true,
    "maxHp": 320,
@@ -151,6 +153,7 @@
    "mass": 2400
   },
   "aircraft": {
+   "fuel": {"tank": 60, "perMinute": 1.4},
    "rideable": true,
    "ground": true,
    "maxHp": 700,

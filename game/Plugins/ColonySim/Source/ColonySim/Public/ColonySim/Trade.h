@@ -268,6 +268,18 @@ public:
     // (goodwill drops to `hostileAtOrBelow`, as RimWorld's Faction.Notify_MemberCaptured), which sends its visits away.
     void noteArrested(Entity pawn);
 
+    // ---- One traveller (Travellers.h) ----
+    // One of a faction's people walks in alone, waits near the colony for `hours` and then goes; kNoEntity if nobody can.
+    Entity sendTraveller(const std::string& faction, float hours, std::string& error);
+    // A pawn already on the map becomes a visitor of `faction` by itself for `hours`.
+    void hostAlone(const std::string& faction, Entity pawn, float hours);
+    // It is in no visit any more; a visit of nobody else is over without a word.
+    void takeOut(Entity pawn);
+    // It stands with this visit's people and leaves with them. False if there is no such visit.
+    bool joinVisit(uint32_t visit, Entity pawn);
+    // Its visit, if it has one, sets off home now.
+    void sendHome(Entity pawn);
+
     // ---- Visits ----
     // A visit of `faction` walks in at `edge` (0 north, 1 east, 2 south, 3 west, -1 any) or, for a ship, arrives. With
     // shuttles, `edge` kShuttleEdge brings visitors or a caravan by shuttle, and -1 does so at LandingRules' chance.
@@ -278,6 +290,8 @@ public:
                     std::string& error);
     const Visit* find(uint32_t id) const;
     const TradeState& state() const { return state_; }
+    // These visits are off the books at once, no hard feelings (their pawns are the caller's).
+    void dropVisits(const std::vector<uint32_t>& ids);
     // A city's crowd places (CityGround.h): its people start at them and walk from one to another. Not saved: the Sim gives
     // them again when it is made. Empty: a settlement's people walk about at random.
     static constexpr int kCrowdRangeM = 80;  // ours: how far from the square they are used

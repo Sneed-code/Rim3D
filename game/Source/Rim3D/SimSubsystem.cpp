@@ -825,6 +825,30 @@ void USimSubsystem::StepOnce()
 	}
 }
 
+FString USimSubsystem::DevEvent(colony::DevEventCommand Command, bool bOnColony)
+{
+	if (!Sim || Sim->time().steps == 0)
+	{
+		return TEXT("There is no game running.");
+	}
+	const bool bHere = bOnColony || ViewedTile < 0 || ViewedSim() == Sim.get();
+	const uint64 Id = bHere ? Sim->submit(std::move(Command)) : Sim->submit(colony::MapCommand{ViewedTile, colony::commandToText(Command)});
+	for (int32 Step = 0; Step < (bHere ? 1 : 2); ++Step)  // another map takes its orders a step later
+	{
+		StepOnce();
+		const colony::Sim* There = bHere ? Sim.get() : ViewedSim();
+		for (const colony::Event& Event : There->events())
+		{
+			if (Event.type == colony::EventType::CommandFailed && (!bHere || Event.command == Id))
+			{
+				const FString Why = UTF8_TO_TCHAR(Event.message.c_str());
+				return Why.IsEmpty() ? FString(TEXT("That didn't work.")) : Why.Left(1).ToUpper() + Why.Mid(1) + TEXT(".");
+			}
+		}
+	}
+	return FString();
+}
+
 FString USimSubsystem::DevTravel(int32 Tile)
 {
 	if (!Sim || !Sim->world() || Sim->time().steps == 0)
@@ -1328,6 +1352,11 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	if (Newest->podLift > 0.0f || (Older && Older->podLift > 0.0f))
 	{
 		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
+	}
+	// On a power pole, or a ladder leant on one (power-wires.md): the feet that high over the ground.
+	if (Newest->poleLift > 0.0f || (Older && Older->poleLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->poleLift, Newest->poleLift, BlendAlpha) : Newest->poleLift) * 100.0f;
 	}
 	// In a beast's jaws or flung through the air (thrown-bodies.md): the middle of the body, that high over the ground.
 	if (Newest->thrownLift > 0.0f || (Older && Older->thrownLift > 0.0f))

@@ -156,3 +156,4 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   game itself and tune ours (0.08 a day per degree, recovery 0.9 a day); add mechanites, organ decay and animal diseases.
 - Main story, chapters 4 to 6 (`docs/design/story.md`, 2026-12-22): the Vigil's listening post, the door under the hill (a Sleeper core
   that knows the player), getting off world with a choice at the end; the Vigil coming with squads, a siege and an army.
+- Work square (sneed 2026-12-23): pawns with a vehicle or on rail reach work past it (`Areas::allowsWork`, `docs/design/areas.md`).

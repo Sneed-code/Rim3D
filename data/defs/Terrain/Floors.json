@@ -255,6 +255,44 @@
   ]
  },
  {
+  "defName": "RailBallast",
+  "visual": {
+   "sound": {
+    "step": "Step_Dirt"
+   },
+   "noTile": true
+  },
+  "parent": "FloorBase",
+  "label": "rail ballast",
+  "stats": {
+   "beauty": -1,
+   "cleanliness": -1
+  },
+  "note": "The railway's broken stone, laid by map generation with the track (docs/design/railway.md). Ours: RimWorld has no railways. No cost, so it is not on the Floors menu.",
+  "ours": [
+   "everything"
+  ]
+ },
+ {
+  "defName": "RailPlatform",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "noTile": true
+  },
+  "parent": "FloorBase",
+  "label": "station platform",
+  "stats": {
+   "beauty": 0,
+   "cleanliness": 0
+  },
+  "note": "The paving of a station's platforms, laid by map generation (docs/design/railway.md). Ours: RimWorld has no railways. No cost, so it is not on the Floors menu.",
+  "ours": [
+   "everything"
+  ]
+ },
+ {
   "defName": "BrokenAsphalt",
   "visual": {
    "sound": {

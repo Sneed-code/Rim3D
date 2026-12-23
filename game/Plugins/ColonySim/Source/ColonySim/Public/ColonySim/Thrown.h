@@ -159,6 +159,16 @@ public:
     // Each step, after movement and the vehicles: grabs, vehicles into people, bodies in the air.
     void step(Rng& rng);
 
+    // A train's car, nobody's vehicle, at this speed (metres a second): whoever is in its way is struck as by any vehicle.
+    struct TrainRam {
+        float x = 0.0f, y = 0.0f;
+        float dirX = 1.0f, dirY = 0.0f;  // the way it goes
+        float speed = 0.0f;
+        float half = 0.0f, wide = 0.0f;
+        float kg = 0.0f;
+    };
+    void trainStep(const std::vector<TrainRam>& cars, Rng& rng);
+
     void hashThing(Entity e, StateHasher& h) const;
 
     uint64_t flings() const { return flings_; }

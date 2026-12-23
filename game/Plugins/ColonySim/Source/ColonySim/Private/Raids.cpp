@@ -27,11 +27,13 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/Travellers.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -92,9 +94,20 @@ void raidReadRules(const DefDatabase& defs, RaidRules& r) {
     }
     const auto num = [&](const char* key, float& out) { out = static_cast<float>(def->number(key, out)); };
     const auto whole = [&](const char* key, int& out) { out = static_cast<int>(def->integer(key, out)); };
-    raidReadCurve(*def, "wealthPoints", r.wealthPoints);
-    raidReadCurve(*def, "pointsPerColonist", r.pointsPerColonist);
-    raidReadCurve(*def, "daysPassedFactor", r.daysPassedFactor);
+    num("difficulty.base", r.base);
+    num("difficulty.perLevel", r.perLevel);
+    num("difficulty.perDay", r.perDay);
+    num("difficulty.questLevelShare", r.questLevelShare);
+    num("difficulty.eventLevelShare", r.eventLevelShare);
+    num("difficulty.perPerson", r.perPerson);
+    num("difficulty.mechFighterPower", r.mechFighterPower);
+    raidReadCurve(*def, "difficulty.wealthPerHead", r.wealthPerHead);
+    raidReadCurve(*def, "difficulty.gearCost", r.gearCost);
+    num("plansMinPoints", r.plansMinPoints);
+    num("cleverAtPoints", r.cleverAtPoints);
+    r.base = std::max(1.0f, r.base);
+    r.mechFighterPower = std::max(1.0f, r.mechFighterPower);
+    r.cleverAtPoints = std::max(1.0f, r.cleverAtPoints);
     num("buildingWealthFactor", r.buildingWealthFactor);
     num("threatScale", r.threatScale);
     raidReadCurve(*def, "adaptGrowth", r.adaptGrowth);
@@ -262,9 +275,13 @@ RaidSystem::RaidSystem(Things& things, Map& map, Rooms& rooms, CombatSystem& com
     raidReadRules(defs_, rules_);
     marketValue_.assign(defs_.size(), 0.0f);
     armor_.assign(defs_.size(), 0.0f);
+    fighterPower_.assign(defs_.size(), 0.0f);
     for (const DefId id : defs_.idsOfKind("Things")) {
         const Def& def = defs_.get(id);
         marketValue_[id.value] = static_cast<float>(def.number("stats.marketValue", 0.0));
+        if (def.text("race.intelligence") == "Mechanoid") {
+            fighterPower_[id.value] = static_cast<float>(def.number("race.combatPower", 0.0));
+        }
         if (def.has("apparel")) {
             // Armour's sharp mitigation, 50% counting like an old armor rating of 1 (docs/design/armour.md).
             armor_[id.value] = static_cast<float>(def.number("gear.mitigation.sharp", 0.0)) / 50.0f;
@@ -280,6 +297,31 @@ int64_t RaidSystem::now() const {
 
 // ---- Raid points ------------------------------------------------------------------------------
 
+void RaidSystem::setValues(const RoomStats* values) {
+    values_ = values;
+    for (const DefId id : defs_.idsOfKind("Things")) {
+        if (values != nullptr && marketValue_[id.value] <= 0.0f && !defs_.get(id).has("stats.marketValue")) {
+            marketValue_[id.value] = values->itemMarketValue(id);
+        }
+    }
+}
+
+// One of a thing, with the stuff it is made of.
+float RaidSystem::valueOf(Entity thing, DefId def) const {
+    float value = def.value < marketValue_.size() ? marketValue_[def.value] : 0.0f;
+    if (values_ == nullptr) {
+        return value;
+    }
+    const entt::registry& reg = things_.registry();
+    if (reg.all_of<BuiltOf>(thing)) {
+        return values_->marketValueOf(thing);
+    }
+    if (const MadeOf* made = reg.try_get<MadeOf>(thing); made != nullptr && made->stuff.valid() && !defs_.get(def).has("stats.marketValue")) {
+        value += values_->itemStuffCount(def) * marketValue_[made->stuff.value];
+    }
+    return value;
+}
+
 float RaidSystem::colonyWealth(float buildingFactor) const {
     const entt::registry& reg = things_.registry();
     double items = 0.0;
@@ -289,7 +331,7 @@ float RaidSystem::colonyWealth(float buildingFactor) const {
     std::sort(all.begin(), all.end());
     for (const Entity e : all) {
         const Thing& thing = reg.get<Thing>(e);
-        const float value = thing.def.value < marketValue_.size() ? marketValue_[thing.def.value] : 0.0f;
+        const float value = valueOf(e, thing.def);
         if (value <= 0.0f) {
             continue;
         }
@@ -398,20 +440,77 @@ int RaidSystem::colonistCount() const {
     int count = 0;
     for (const auto [pawn, colonist] : reg.view<const Colonist>().each()) {
         const Health* h = reg.try_get<Health>(pawn);
-        if (things_.spawned(pawn) && fighters_.factionOf(pawn) == kPlayerFaction && (h == nullptr || !h->dead)) {
+        if (things_.spawned(pawn) && fighters_.factionOf(pawn) == kPlayerFaction && (h == nullptr || !h->dead) && !reg.all_of<HouseGuest>(pawn)) {
             ++count;
         }
     }
     return count;
 }
 
+RaidSystem::Threat RaidSystem::threat(bool quest) const {
+    const entt::registry& reg = things_.registry();
+    const auto tuned = [&](const char* key, float usual) { return threatTuning_ ? threatTuning_(key, usual) : usual; };
+    Threat t;
+    t.level = level_ ? std::max(1, level_()) : 1;
+    t.wealth = colonyWealth();
+    // Who can fight, and with what. Whole numbers are added up, so the registry's order (not the same after a load)
+    // makes no difference.
+    int64_t people = 0;
+    int64_t mechPower = 0;
+    int64_t gear = 0;
+    for (const auto [pawn, thing] : reg.view<const Thing>().each()) {
+        if (thing.category != ThingCategory::Pawn || fighters_.factionOf(pawn) != kPlayerFaction || !things_.spawned(pawn) || reg.all_of<HouseGuest>(pawn)) {
+            continue;
+        }
+        const Health* h = reg.try_get<Health>(pawn);
+        if (h != nullptr && h->dead) {
+            continue;
+        }
+        if (thing.def.value < fighterPower_.size() && fighterPower_[thing.def.value] > 0.0f) {
+            mechPower += static_cast<int64_t>(fighterPower_[thing.def.value]);
+        } else if (reg.all_of<Colonist>(pawn)) {
+            ++people;
+        }
+    }
+    for (const auto [item, by, thing] : reg.view<const EquippedBy, const Thing>().each()) {
+        if (thing.def.value < marketValue_.size() && reg.valid(by.pawn) && reg.all_of<Colonist>(by.pawn) &&
+            fighters_.factionOf(by.pawn) == kPlayerFaction) {
+            gear += static_cast<int64_t>(valueOf(item, thing.def));
+        }
+    }
+    t.fighters = static_cast<float>(people) + static_cast<float>(mechPower) / rules_.mechFighterPower;
+    t.gearEach = people > 0 ? static_cast<float>(gear) / static_cast<float>(people) : 0.0f;
+
+    t.base = std::max(1.0f, tuned("threat.base", rules_.base));
+    const float share = std::clamp(tuned(quest ? "threat.questLevelShare" : "threat.eventLevelShare", quest ? rules_.questLevelShare : rules_.eventLevelShare), 0.0f, 1.0f);
+    t.levelPart = share * tuned("threat.perLevel", rules_.perLevel) * static_cast<float>(t.level - 1);
+    // What the colony is worth in the same measure: its people, each counting for more the richer it is. The base stands
+    // for the first of them, so a lone castaway adds nothing.
+    const float perHead = t.fighters > 0.0f ? t.wealth / t.fighters : 0.0f;
+    const float colony = t.fighters * tuned("threat.perPerson", rules_.perPerson) * raidCurve(rules_.wealthPerHead, perHead);
+    t.colonyPart = (1.0f - share) * std::max(0.0f, colony - t.base);
+    const float days = static_cast<float>(static_cast<double>(now()) / static_cast<double>(kSecondsPerDay));
+    t.dayFactor = 1.0f + tuned("threat.perDay", rules_.perDay) * days;
+    if (!quest) {
+        // After deaths and downed people the events ease off until the colony is back on its feet (RimWorld's adaptation,
+        // only ever as a relief).
+        const float usual = 1.0f + (raidCurve(rules_.adaptFactor, 0.0f) - 1.0f) * adaptImpact_;
+        t.relief = std::min(1.0f, adaptationFactor() / std::max(0.01f, usual));
+    }
+    t.difficulty = (t.base + t.levelPart + t.colonyPart) * t.dayFactor * t.relief;
+    t.enemyCost = raidCurve(rules_.gearCost, t.gearEach);
+    // A difficulty of rules_.base is always one enemy, also when the player raises the base in the menu.
+    t.points = t.difficulty / rules_.base * t.enemyCost * rules_.threatScale;
+    return t;
+}
+
 float RaidSystem::threatPoints(float scale) const {
-    const float wealth = colonyWealth();
-    const float pawnPoints = static_cast<float>(colonistCount()) * raidCurve(rules_.pointsPerColonist, wealth);
-    float points = raidCurve(rules_.wealthPoints, wealth) + pawnPoints;
-    const float days = static_cast<float>(now()) / static_cast<float>(kSecondsPerDay);
-    points *= rules_.threatScale * raidCurve(rules_.daysPassedFactor, days) * adaptationFactor() * scale;
-    return std::clamp(points, rules_.minPoints, rules_.maxPoints);
+    const float tune = threatTuning_ ? threatTuning_("events.factor", 1.0f) : 1.0f;
+    return std::clamp(threat(false).points * scale * tune, rules_.minPoints, rules_.maxPoints);
+}
+
+float RaidSystem::questPoints() const {
+    return std::clamp(threat(true).points * questScale_, rules_.minPoints, rules_.maxPoints);
 }
 
 // ---- Commands ---------------------------------------------------------------------------------
@@ -459,6 +558,13 @@ bool RaidSystem::findEntry(int edge, CellPos& target, CellPos& entry, std::strin
 
 bool RaidSystem::startRaid(const std::string& faction, float points, int edge, std::string& error) {
     return startRaid(faction, points, edge, RaidStrategy::Assault, -1.0f, error);
+}
+
+bool RaidSystem::startParty(const std::string& faction, int count, std::string& error) {
+    party_ = std::max(1, count);
+    const bool started = startRaid(faction, rules_.minPoints, -1, RaidStrategy::Assault, -1.0f, error);
+    party_ = 0;
+    return started;
 }
 
 bool RaidSystem::readPawnKind(const std::string& name, PawnKind& out, std::string& error) const {
@@ -522,6 +628,11 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
         order.useZone = false;
         order.minM = rules.raidMinM;
         order.maxM = rules.raidMaxM;
+        if (wish_ != nullptr && wish_->hasCell) {
+            order.nearX = raidCentre(wish_->cell.x);
+            order.nearY = raidCentre(wish_->cell.y);
+            order.nearest = true;
+        }
         order.mustReach = true;
         order.reach = squad.target;
         order.stayS = rules.raidStayS;
@@ -532,7 +643,11 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
         uint32_t id = 0;
         std::string why;
         if (!landing_->land(order, id, why)) {
-            break;
+            // Asked for from the developer menu: look over the whole map before giving up.
+            order.nearest = wish_ != nullptr && !order.nearest;
+            if (!order.nearest || !landing_->land(order, id, why)) {
+                break;
+            }
         }
         if (sent == 0) {
             entry = landing_->door(*landing_->find(id));
@@ -642,6 +757,10 @@ void RaidSystem::disembark(const Shuttle& lander) {
         squad.nextThink = now();
         return;
     }
+}
+
+void RaidSystem::dropSquads(const std::vector<uint32_t>& ids) {
+    std::erase_if(state_.squads, [&](const Squad& s) { return std::find(ids.begin(), ids.end(), s.id) != ids.end(); });
 }
 
 void RaidSystem::landerLost(const Shuttle& lander) {
@@ -758,7 +877,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         }
     }
     // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
-    const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault &&
+    const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault && (edge == kRaidByLander || wish_ == nullptr || !wish_->hasCell) &&
                           (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
     // Or out of the sky by parachute, when it is strong enough to have the craft for it.
     const bool byDrop = dropper && !byLander && strategy == RaidStrategy::Assault &&
@@ -800,7 +919,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     }
     std::vector<size_t> chosen;
     float left = points;
-    for (int guard = 0; guard < 500; ++guard) {
+    for (int guard = 0; guard < 500 && party_ == 0; ++guard) {
         float total = 0.0f;
         for (size_t i = 0; i < kinds.size(); ++i) {
             total += kinds[i].combatPower <= left ? weights[i] : 0.0f;
@@ -830,7 +949,7 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 cheapest = i;
             }
         }
-        chosen.push_back(cheapest);
+        chosen.assign(static_cast<size_t>(std::max(1, party_)), cheapest);
     }
 
     Squad squad;
@@ -875,14 +994,16 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     // Cells for them: round the target for drop pods, else around the entry, a metre apart (every other cell).
     std::vector<CellPos> cells;
     if (strategy == RaidStrategy::DropPods) {
-        const float tx = raidCentre(target.x);
-        const float ty = raidCentre(target.y);
+        const bool there = wish_ != nullptr && wish_->hasCell;  // right where the player pointed
+        const float tx = raidCentre(there ? wish_->cell.x : target.x);
+        const float ty = raidCentre(there ? wish_->cell.y : target.y);
+        const float nearest = there ? 0.0f : rules_.dropMinDistance;
         for (size_t i = 0; i < chosen.size(); ++i) {
             for (int attempt = 0; attempt < 120; ++attempt) {
                 const float dx = (rng_.unit() * 2.0f - 1.0f) * rules_.dropMaxDistance;
                 const float dy = (rng_.unit() * 2.0f - 1.0f) * rules_.dropMaxDistance;
                 const float d = std::sqrt(dx * dx + dy * dy);
-                if (d < rules_.dropMinDistance || d > rules_.dropMaxDistance) {
+                if (d < nearest || d > rules_.dropMaxDistance) {
                     continue;
                 }
                 const CellPos c{static_cast<int>(std::floor(tx + dx)), static_cast<int>(std::floor(ty + dy)), 0};
@@ -1099,6 +1220,12 @@ uint32_t RaidSystem::startSkirmish(const std::string& faction, const std::vector
 bool RaidSystem::pickEntry(int edge, CellPos target, bool needReach, CellPos& entry) {
     const int w = map_.width();
     const int h = map_.height();
+    if (wish_ != nullptr && wish_->hasCell) {
+        return nearestFree(raidCentre(wish_->cell.x), raidCentre(wish_->cell.y), 0, needReach ? target : CellPos{-1, -1, 0}, 20, entry);
+    }
+    if (wish_ != nullptr && wish_->edge >= 0 && edge < 0) {
+        edge = wish_->edge;
+    }
     const int firstSide = edge >= 0 ? edge : static_cast<int>(rng_.below(4));
     Regions& regions = map_.regions();
     for (int attempt = 0; attempt < (edge >= 0 ? 40 : 160); ++attempt) {
@@ -1808,6 +1935,16 @@ RaidStrategy RaidSystem::pickStrategy(float points, const std::string& faction) 
     }
     if (points < rules_.dropPodsMinPoints) {
         weight[static_cast<int>(RaidStrategy::DropPods)] = 0.0f;
+    }
+    // A handful of ragged raiders just comes at you; the bigger the raid, the cleverer.
+    if (points < rules_.plansMinPoints) {
+        weight[static_cast<int>(RaidStrategy::Thieves)] = 0.0f;
+        weight[static_cast<int>(RaidStrategy::Kidnappers)] = 0.0f;
+        weight[static_cast<int>(RaidStrategy::Sappers)] = weight[static_cast<int>(RaidStrategy::Assault)] > 0.0f ? 0.0f : weight[static_cast<int>(RaidStrategy::Sappers)];
+    }
+    const float clever = std::clamp(points / rules_.cleverAtPoints, 0.5f, 2.0f);
+    for (const RaidStrategy s : {RaidStrategy::Sappers, RaidStrategy::DropPods, RaidStrategy::Siege}) {
+        weight[static_cast<int>(s)] *= clever;
     }
     bool loose = false;
     for (const auto [item, thing, pos, stack] : reg.view<const Thing, const Position, const StackCount>().each()) {

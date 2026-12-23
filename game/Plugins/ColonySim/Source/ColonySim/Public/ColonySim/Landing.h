@@ -108,6 +108,7 @@ struct ShuttleOrder {
     float maxM = 0.0f;
     bool mustReach = false;       // only where its people can walk to `reach`
     CellPos reach;
+    bool nearest = false;         // the clear spot closest to (nearX, nearY), wherever that is, instead of a random one
     int stayS = 0;                // seconds it stands before it lifts off by itself, 0: until told
 };
 
@@ -175,6 +176,8 @@ public:
     bool land(uint32_t visit, std::vector<ShuttlePassenger> passengers, float nearX, float nearY, uint32_t& id, std::string& error);
     // Sends a landed shuttle up; it leaves the map when the ascent ends. False if it is not landed.
     bool depart(uint32_t id);
+    // It was never there: gone without a crash, with whoever is still aboard (dev tools).
+    bool cancel(uint32_t id);
 
     const Shuttle* find(uint32_t id) const;
     // The shuttle that brought a visit, or null.

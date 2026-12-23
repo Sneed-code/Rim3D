@@ -604,6 +604,11 @@ void UColonyHudSubsystem::ReopenLanding(USimSubsystem& Bridge)
 		MainMenuPage = 1;
 		return;
 	}
+	if (!bNewRandomWorld)
+	{
+		MainMenuPage = 1;  // the start is fixed: nothing to choose on the world map
+		return;
+	}
 	Bridge.ApplyPregameCommands();  // the edits so far are in the colony that may be kept
 	WorldScreen->ReopenNewGame(NewScenarioBiomes(Bridge));
 	bAwaitingLanding = true;
@@ -1525,8 +1530,10 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 		}
 		ImGui::NewLine();
 		// Difficulty: only the standard one for now, and it is not shown (sneed, 2026-11-21).
-		if (ImGui::CollapsingHeader("World seed and map size"))
+		if (ImGui::CollapsingHeader("Map size and world"))
 		{
+			// The start is the same every game; the seed makes the people, the animals and what happens.
+			ImGui::Checkbox("A random world (choose where you land)", &bNewRandomWorld);
 			ImGui::SetNextItemWidth(160.0f * Scale);
 			ImGui::InputInt("##seed", &NewSeed);
 			NewSeed = FMath::Max(NewSeed, 0);
@@ -1535,7 +1542,7 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 			{
 				NewSeed = FMath::RandRange(1, 999999);
 			}
-			const int32 Sizes[] = {256, 500, 1024};
+			const int32 Sizes[] = {500, 750, 1000};
 			for (const int32 MapSize : Sizes)
 			{
 				if (NgButton(FString::Printf(TEXT("%d m"), MapSize), NewMapSize == MapSize))
@@ -1566,9 +1573,9 @@ void UColonyHudSubsystem::DrawScenarioPage(USimSubsystem& Bridge, float Scale)
 	const float BackEnd = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
 	NgSteps(0, BackEnd, FooterRight - 260.0f * Scale);
 	ImGui::SameLine(FooterRight - 260.0f * Scale);
-	if ((NgButton(TEXT("Choose landing site"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
+	if ((NgButton(bNewRandomWorld ? TEXT("Choose landing site") : TEXT("Next"), false, ImVec2(260.0f * Scale, 0.0f), true) || ColonyHud::EnterPressed()) && Picked)
 	{
-		StartNewColony(true);
+		StartNewColony(bNewRandomWorld);
 	}
 	NgEndPanel();
 }

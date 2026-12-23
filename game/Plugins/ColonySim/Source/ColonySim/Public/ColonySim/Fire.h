@@ -134,6 +134,9 @@ public:
     // such a cell only from a cell that is sheltered too. Not saved.
     void setShelter(std::function<bool(CellPos)> shelter) { shelter_ = std::move(shelter); }
 
+    // Told of a building or an item before the flames destroy it (drums burst: Oil.h).
+    void setBurntUp(std::function<void(Entity)> hook) { burntUpHook_ = std::move(hook); }
+
     // One game second, `now` the game second. The sim's event list (set with setEventLog) holds this step's
     // events from `from` on: explosions of Burn damage start fires, new buildings widen the home area.
     // The pass over the fires runs every `passSeconds`.
@@ -261,6 +264,7 @@ private:
     DefId burnType_;
     DefId ashKind_;
     std::function<float(Entity)> pawnFactor_;
+    std::function<void(Entity)> burntUpHook_;
     std::function<bool(CellPos)> shelter_;
     std::function<bool(Entity, DefId, float, Rng&)> pawnHurt_;
     std::vector<Event>* events_ = nullptr;

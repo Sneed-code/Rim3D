@@ -11,10 +11,12 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Melee.h"
+#include "ColonySim/Oil.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Rooms.h"
@@ -278,6 +280,13 @@ struct ThingView {
     // Buildings that burn fuel (docs/design/fuel.md): items of fuel in it of `fuelCapacity` (0 for a
     // building with none), whether colonists refuel it by themselves, and a fill order from the player.
     float fuel = 0.0f;
+    // Oil works (docs/design/oil.md): 0 to 1, how hard a pump jack, pump, refinery or gas plant works now, and how much of a
+    // refinery's gas goes up its flare.
+    float oilFlow = 0.0f;
+    float oilFlare = 0.0f;
+    uint8_t pipeArms = 0;   // OilPart::arms: bit per side something joins (1 north, 2 east, 4 south, 8 west), 16 a buried or raised link
+    uint8_t pipeSpan = 0;   // a raised pipe: metres to the next support north or east of it
+    bool valveShut = false;
     float fuelCapacity = 0.0f;
     bool autoRefuel = false;
     bool fillOrdered = false;
@@ -322,6 +331,10 @@ struct ThingView {
     int rounds = 0;
     int magazineSize = 0;
     bool reloading = false;
+    // The reload under way (docs/design/reloading.md): its steps left and in all, and whether the gun had run dry.
+    int reloadLeft = 0;
+    int reloadTotal = 0;
+    bool reloadEmpty = false;
     // sneed's cooldown bursts (docs/design/aiming.md): shots left in the gun's store of `shotStoreSize`, and the steps
     // until it is full again of the `refillSteps` it started at (both 0 when full). For the player's yellow bar.
     int shotStore = 0;
@@ -398,6 +411,8 @@ struct ThingView {
     // Slaves (docs/design/prisoners.md, Slaves): the colony's slave, and its suppression (0 to 1; low means it may rebel).
     // The player frees one with SetPrisonerModeCommand "Emancipate" or "Release".
     bool slave = false;
+    bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
+    bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;
@@ -694,6 +709,11 @@ struct ThingView {
     float podStepOut = 1.0f;
     // How high over the ground it is drawn (metres): on the pod's floor inside, coming down the ramp, 0 off its foot.
     float podLift = 0.0f;
+    // On a pole or a ladder at a hanging wire's end (docs/design/power-wires.md): the feet that high over the ground (x, y are
+    // already against it, facingX/Y towards it), `poleMove` 1 climbing, -1 coming down, 0 at work, 2 sliding down in a hurry.
+    float poleLift = 0.0f;
+    bool onPole = false;
+    int8_t poleMove = 0;
     Entity pod = kNoEntity;
     bool opened = false;
     // The magnet gauntlets (docs/design/magnet-gauntlets.md): the thing held in their field (invalid: none), how many and
@@ -852,6 +872,7 @@ struct SeveredPieceView {
 // cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
 // whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
 struct AircraftView {
+    float fuel = -1.0f;   // 0 to 1 of its chemfuel tank, -1 for a machine that needs none
     uint32_t id = 0;
     DefId def;
     float x = 0.0f;
@@ -935,9 +956,14 @@ struct QuestView {
     int64_t deadline = 0;
     int people = 0;
     float points = 0.0f;
+    int effort = 0;           // 1 to 5, or 0 for one that asks nothing (docs/design/difficulty.md)
+    std::string effortName;   // "hard"
+    std::string effortWho;    // who to bring
+    int xp = 0;               // what the main character gets for it
     std::vector<std::pair<std::string, int>> rewards;
     // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
     bool story = false;
+    bool main = false;  // of the main line; everything else is a side quest
     int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
     struct Step {
         std::string label;
@@ -948,6 +974,10 @@ struct QuestView {
     std::vector<Step> steps;
     // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
     // colony's own map (`siteHome`), its middle and radius in metres.
+    // Under way now, so no event comes on top of it; or it can be made so with QuestCommand "start" ("Start now").
+    bool started = false;
+    bool canStart = false;
+    std::string startWhy;  // why not, when it is one that has a "Start now"
     int siteTile = -1;
     std::string siteName;
     bool siteHome = false;
@@ -1345,7 +1375,14 @@ struct NarratorView {
     DefId difficulty;
     float wealth = 0.0f;
     float threatPoints = 0.0f;
+    float questPoints = 0.0f;      // the same for a quest of fair effort
     uint32_t incidents = 0;
+    // When things happen (docs/design/narrator.md): game second the next event of each side is due if nothing holds it (-1
+    // none), what holds them now in plain words (empty: nothing), and how much faster they tick after having been held.
+    int64_t nextHostileAt = -1;
+    int64_t nextFriendlyAt = -1;
+    std::string heldBy;
+    float buildUp = 0.0f;
     std::vector<NarratorConditionView> conditions;  // T2: the spells in force now
 };
 
@@ -1477,6 +1514,12 @@ struct NestView {
     std::vector<Entity> captives;
 };
 
+// A builder at a hanging wire: carrying its free end, or on the pole or ladder at an end of it.
+struct WireHandView {
+    Entity pawn = kNoEntity;
+    WirePose pose;
+};
+
 struct Snapshot {
     BinderView binders;
     std::vector<NestView> nests;
@@ -1489,6 +1532,8 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<WireView> wires;        // hanging power wires, by id (docs/design/power-wires.md)
+    std::vector<WireHandView> wireHands;  // the builders at them
     std::vector<SkyFallView> skyFalls;  // coming down now, by landing
     std::vector<ClusterView> clusters;
     std::vector<SiteView> sites;    // places to explore found on this map
@@ -1551,6 +1596,8 @@ struct Snapshot {
     uint64_t landingZoneChanges = ~0ULL;
     std::vector<ShuttleView> shuttles;
     std::vector<AirdropView> airdrops;
+    std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
+    std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the

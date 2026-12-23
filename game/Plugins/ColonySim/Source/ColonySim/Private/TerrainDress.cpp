@@ -1,6 +1,7 @@
 #include "ColonySim/TerrainDress.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/MapPlan.h"
 #include "ColonySim/Random.h"
 #include "TerrainField.h"
 
@@ -1624,10 +1625,11 @@ void TerrainDress::rebuild(const Map& map, int cx, int cy) {
             const float wet = terrainDressUnit(
                 std::max(1.0f - static_cast<float>(site.wetDist) / reach, r.tableWet * terrainDressUnit(1.0f - depth / r.tableDepthM)) +
                 std::max(flow * r.flowWet, channel));
-            const float bare =
-                terrainDressUnit(std::max(solid ? r.rockBase : 0.0f, steep) + r.highBare * terrainDressUnit(depth / r.highM));
             const float shelf = solid ? 1.0f - terrainRamp(grade / r.shelfGrade) : 1.0f;
-            const float moss = shelf * terrainDressUnit(shade + wet * r.wetMoss + foot * r.footMoss + channel * r.gullyMoss);
+            const float green = solid && map.plan() != nullptr ? shelf * map.plan()->greenTopAt(static_cast<float>(x), static_cast<float>(y)) : 0.0f;
+            const float bare = (1.0f - green) *
+                               terrainDressUnit(std::max(solid ? r.rockBase : 0.0f, steep) + r.highBare * terrainDressUnit(depth / r.highM));
+            const float moss = std::max(0.7f * green, shelf * terrainDressUnit(shade + wet * r.wetMoss + foot * r.footMoss + channel * r.gullyMoss));
             const float fern = shelf * wet * std::lerp(1.0f - r.fernShade, 1.0f, shade);
             const float grass = shelf * (1.0f - bare) * (1.0f - r.grassShade * shade);
             const float scree = terrainDressUnit(fan + steep * r.slopeScree);

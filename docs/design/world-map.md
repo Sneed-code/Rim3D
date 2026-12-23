@@ -1,5 +1,7 @@
 # World map
 
+New games start on one fixed world, the home world (generator 3): `docs/design/start-location.md`. What follows is how random worlds are made.
+
 The planet the colony sits on: a grid of tiles with biome, climate, hills, rivers, roads and faction settlements, and the choice of a start tile. Sim only (`World.h`, `World.cpp`, defs in `data/defs/WorldGen/`, tests `WorldTests`). Caravans, other maps, quests and the Unreal screen come later.
 
 ## Shape
@@ -65,3 +67,5 @@ Directions: north on the world map is y 0 on the local map, as for roads and the
 ## Next
 
 The S8 map generator reading `Sim::site()` for hills, rivers, roads and terrain; tile-by-tile faction goodwill and events; caravans travelling the roads (W4, [caravans.md](caravans.md)); other maps made when visited (W5, [other-maps.md](other-maps.md): a visited tile's map is a sim made with `world.visit`, whose start tile may hold a settlement). Faction relations to tiles (who owns what) are static for now.
+
+Railway, its stops, the port and the roads that join every town (2026-12-23): [railway.md](railway.md).

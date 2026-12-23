@@ -34,6 +34,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
@@ -129,6 +130,8 @@ enum class JobStepKind : uint8_t {
     FacilityPut,      // put the carried body or person in
     GraveDig,         // fill the grave in, dig it up or light the pyre (BurialJobs.cpp)
     FuneralStand,     // stand at the graveside
+    WireAtEnd,        // up a wire's end, fasten it, down again (WireJobs.cpp)
+    WireGoTo,         // to its other end, paying it out
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
@@ -206,6 +209,10 @@ constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, Jo
 constexpr JobStepKind kJobsGoOverSteps[] = {JobStepKind::GotoCell};
 constexpr JobStepKind kJobsSpecialSteps[] = {JobStepKind::GotoCell, JobStepKind::SpecialStep};
 constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepKind::FacilityUse};
+constexpr JobStepKind kJobsStringWireSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
+                                                JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
+static_assert(kWireFirstEndStep == 3, "the StringWire steps moved");
+constexpr JobStepKind kJobsWireWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
 constexpr JobStepKind kJobsFuneralSteps[] = {JobStepKind::WalkToSpot, JobStepKind::FuneralStand};
 constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
@@ -290,6 +297,8 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::Special: return {kJobsSpecialSteps, static_cast<int>(std::size(kJobsSpecialSteps))};
         case JobType::GoOver: return {kJobsGoOverSteps, static_cast<int>(std::size(kJobsGoOverSteps))};
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
+        case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
+        case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
         case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
         case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
         case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
@@ -346,6 +355,7 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
         case JobStepKind::GraveDig:
+        case JobStepKind::WireAtEnd:
         case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
         case JobStepKind::SpecialStep:
@@ -428,6 +438,8 @@ const char* jobTypeName(JobType type) {
         case JobType::GoOver: return "GoOver";
         case JobType::CarryToFacility: return "CarryToFacility";
         case JobType::GraveWork: return "GraveWork";
+        case JobType::StringWire: return "StringWire";
+        case JobType::WireWork: return "WireWork";
         case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
@@ -870,6 +882,15 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::UnloadBag:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
             return 1;
+        case JobType::StringWire:
+        case JobType::WireWork: {
+            int n = 0;
+            out[n++] = keyOf(JobTarget{job.site, CellPos{}}, 1);
+            if (job.thing != kNoEntity) {
+                out[n++] = keyOf(JobTarget{job.thing, CellPos{}});
+            }
+            return n;
+        }
         case JobType::RearmTrap:
         case JobType::RepairBuilding:
         case JobType::UprightBuilding:
@@ -2021,7 +2042,8 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
                                                                  : c.target.cell;
         // Rock can't be walked into: the pawn works from a cell next to it.
-        if (areas_ != nullptr && !areas_->allows(pawn, targetCell)) {
+        // The player's own order may lie outside the work square, not outside the pawn's area.
+        if (areas_ != nullptr && !(ordered ? areas_->allows(pawn, targetCell) : areas_->allowsWork(pawn, targetCell))) {
             continue;
         }
         CellPos stand;
@@ -2460,6 +2482,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
         return failCheckFacility(pawn, job, why);
     }
+    if (job.type == JobType::StringWire || job.type == JobType::WireWork) {
+        return failCheckWire(pawn, job, why);
+    }
     if (job.type == JobType::GraveWork) {
         return failCheckGrave(pawn, job, why);
     }
@@ -2735,6 +2760,10 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return facilityUse(pawn, job, why);
         case JobStepKind::FacilityPut:
             return facilityPut(pawn, job, why);
+        case JobStepKind::WireAtEnd:
+            return wireWork(pawn, job, why);
+        case JobStepKind::WireGoTo:
+            return wireGoTo(pawn, job, why);
         case JobStepKind::GraveDig:
             return graveWork(pawn, job, why);
         case JobStepKind::FuneralStand:
@@ -3258,6 +3287,12 @@ void JobSystem::endJob(Entity pawn, JobEnd end, const std::string& why) {
     entt::registry& reg = things_.registry();
     const Job job = reg.get<Worker>(pawn).job;
     release(pawn, job);
+    if (end != JobEnd::Done && wires_ != nullptr) {
+        // Off a pole or a ladder half-way: down, by its hands or like a stone.
+        if (const WirePose pose = wirePose(pawn); pose.at && pose.lift > 0.3f && offPole_) {
+            offPole_(pawn, pose);
+        }
+    }
     if (job.handsOn == 2 && jobIsGather(job.type) && designations_.at(job.cell) != DesignationKind::None) {
         // The player made this mark just to work by hand; if the work didn't finish, it goes again.
         designations_.set(job.cell, DesignationKind::None);
@@ -3525,6 +3560,15 @@ bool JobSystem::afterLoad(std::string& error) {
                                                                                                               : kGearPickUpStep;
             if (job.thing == kNoEntity || (job.step > pickUpStep) != carries) {
                 error = "the save has a carrying job that doesn't match what the pawn carries";
+                return false;
+            }
+        }
+        if (job.type == JobType::StringWire) {
+            const Carrying* carrying = reg.try_get<Carrying>(pawn);
+            const bool carries = carrying != nullptr && carrying->thing == job.thing;
+            if ((job.step <= kRefuelPickUpStep && (carries || job.thing == kNoEntity)) ||
+                (job.step == kRefuelPickUpStep + 1 && !carries) || (job.step >= kWireFirstEndStep && job.thing != kNoEntity && !carries)) {
+                error = "the save has a wire job that doesn't match what the pawn carries";
                 return false;
             }
         }

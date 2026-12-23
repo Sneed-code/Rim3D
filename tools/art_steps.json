@@ -188,9 +188,34 @@
       ]
     },
     {
+      "name": "astra-guns",
+      "what": "Put the 26 guns Astra remade (2026-12-20) where the Codex models go, as the moving parts the game draws",
+      "inputs": ["tools/astra_guns/install_guns.py"],
+      "raw": ["{codex}/_backlog"],
+      "needs": ["blender", "codex"],
+      "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/astra_guns/install_guns.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "astra-gun-sounds",
+      "what": "Put the gun sounds Astra made (shots, distant shots, tails, actions, casings) into the game",
+      "inputs": ["tools/astra_guns/install_sounds.py", "data/defs/SoundCues/GunsAstra.json"],
+      "raw": ["{codex}/_backlog/Guns_Sounds_A", "{codex}/_backlog/Guns_Sounds_B", "{codex}/_backlog/Guns_Sounds_Shared"],
+      "needs": ["codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [{"python": ["tools/astra_guns/install_sounds.py", "{codex}"]}]
+    },
+    {
+      "name": "astra-polish",
+      "what": "Put Astra's finished final-quality redos (the wall kits) where the Codex models go",
+      "inputs": ["tools/astra_polish/install_polish.py"],
+      "raw": ["{codex}/_polish"],
+      "needs": ["codex"],
+      "run": [{"python": ["tools/astra_polish/install_polish.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs", "worker-mechs"],
+      "after": ["astra-mechs", "worker-mechs", "astra-guns", "astra-polish"],
       "inputs": ["tools/lamps/*", "tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
@@ -278,6 +303,15 @@
       "what": "Plant and rock materials",
       "after": ["tree-art"],
       "run": [{"commandlet": "FoliageMaterials", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "wire-art",
+      "what": "Hanging power wires: the stranded copper and how it sags and swings (docs/design/power-wires.md)",
+      "after": ["foliage-materials"],
+      "inputs": ["game/Source/Rim3DEditor/WireShader.hlsl", "game/Source/Rim3DEditor/WireArtCommandlet.cpp", "game/Source/Rim3D/WireShared.h"],
+      "needs": ["codex"],
+      "makes": ["game/Content/Rim3D/Generated/Wires"],
+      "run": [{"commandlet": "WireArt", "args": ["-maps={codex}/BS_Textures", "-AllowCommandletRendering"]}]
     },
     {
       "name": "plant-art",
@@ -897,7 +931,7 @@
       "name": "wet-look",
       "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["lamp-art", "placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
-                "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
+                "water-art", "wire-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
                 "makehuman-garments", "harpy-art", "harpy-nest-art", "kin-art", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
                 "robot-art", "suit-art", "concord-art", "wear-textures", "micro-surfaces", "cloth-art"],
       "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json",

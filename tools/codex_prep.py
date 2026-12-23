@@ -52,6 +52,8 @@ CONFIG = os.path.join(ROOT, "assets", "codex_art.json")
 ANIM_OUT = os.path.join(ROOT, "game", "Content", "Rim3D", "Generated", "PropAnims")
 # Everything transform_all did to the model since import (stand up, centre), so animation deltas can follow it.
 FRAME = [mathutils.Matrix.Identity(4)]
+# (sharedSlots folder, slot) whose maps this run has written.
+SHARED_WRITTEN = set()
 
 
 def drop_islands(name, meshes, cut):
@@ -759,7 +761,9 @@ def prep(src_root, name, entry):
             slot = re.sub(r"\.\d+$", "", m.name)
             shared_dir = os.path.join(OUT, shared)
             os.makedirs(shared_dir, exist_ok=True)
-            done = os.path.exists(os.path.join(shared_dir, f"T_{slot}_BaseColor.png"))
+            # Written by the first piece of this run that uses the material (not "the file exists": a redone kit,
+            # tools/astra_polish, keeps its material names, so files from an earlier run would hide its new maps).
+            done = (shared, slot) in SHARED_WRITTEN
             # A kit whose GLBs carry only material names (the robotics facility) has its maps in <src>/<folder>/ beside them.
             given = [f for f in sorted(os.listdir(os.path.join(src_root, shared))) if re.fullmatch(rf"T_{re.escape(slot)}_(BaseColor|Normal|ORM|Emissive)\.png", f)] \
                 if os.path.isdir(os.path.join(src_root, shared)) else []
@@ -771,6 +775,7 @@ def prep(src_root, name, entry):
                 files = [f[len(f"T_{slot}_"):-4] for f in given]
             else:
                 files = [] if done else write_textures(m, slot, shared_dir, look)
+            SHARED_WRITTEN.add((shared, slot))
             slots[slot] = {"from": m.name, "maps": sorted(files), "shared": shared}
             m.name = slot
             continue

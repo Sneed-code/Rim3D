@@ -14,10 +14,14 @@
 #include "SimSubsystem.h"
 #include "TravelPanelSubsystem.h"
 
+#include "ColonySim/Oil.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Railway.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/World.h"
 #include "ColonySim/WorldPicture.h"
+#include "ColonySim/WorldRailMap.h"
 
 #include <algorithm>
 #include <cmath>
@@ -551,6 +555,20 @@ TArray<FString> UWorldScreenSubsystem::DescribeTile(int32 Tile) const
 	{
 		Lines.Add(FString::Printf(TEXT("Road: %s"), UTF8_TO_TCHAR(colony::roadKindName(T.road))));
 	}
+	if (const USimSubsystem* const OilBridge = GetBridge(); OilBridge && OilBridge->GetSim() && colony::oilFieldOnTile(*World, OilBridge->GetSim()->defs(), Tile))
+	{
+		Lines.Add(TEXT("Oil field: three tar patches"));
+	}
+	if (T.rail)
+	{
+		const auto Stop = std::find_if(World->railStops().begin(), World->railStops().end(), [Tile](const colony::WorldRailStop& S) { return S.tile == Tile; });
+		Lines.Add(Stop == World->railStops().end() ? TEXT("Railway: runs through, no stop")
+			: Stop->city ? TEXT("Railway: the main station") : TEXT("Railway: a station"));
+		if (Stop != World->railStops().end() && Stop->port)
+		{
+			Lines.Add(TEXT("Port: ships and trains meet here"));
+		}
+	}
 	if (T.settlement != colony::kNoSettlement)
 	{
 		const colony::WorldSettlement& S = World->settlements()[static_cast<size_t>(T.settlement)];
@@ -952,6 +970,57 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					}
 				}
 			}
+			// The railway: a dark line with light gaps, as maps draw them, bent through the hexagons beside the road.
+			{
+				const std::vector<std::vector<colony::WorldRailPoint>> Rails = colony::worldRailCurves(*World);
+				const auto At = [&](const colony::WorldRailPoint& P) { return ImVec2(Left + P.x * TileSize, Top + P.y * TileSize); };
+				const float RailThick = FMath::Max(2.5f, TileSize * 0.10f);
+				for (int32 Pass = 0; Pass < 2; ++Pass)
+				{
+					for (const std::vector<colony::WorldRailPoint>& Line : Rails)
+					{
+						if (!OnScreen(At(Line.front())) && !OnScreen(At(Line.back())))
+						{
+							continue;
+						}
+						for (size_t I = 0; I + 1 < Line.size(); ++I)
+						{
+							if (Pass == 0)
+							{
+								Draw->AddLine(At(Line[I]), At(Line[I + 1]), IM_COL32(16, 16, 20, 255), RailThick);
+							}
+							else if ((I & 1) == 0)
+							{
+								Draw->AddLine(At(Line[I]), At(Line[I + 1]), IM_COL32(236, 232, 220, 255), RailThick * 0.42f);
+							}
+						}
+					}
+				}
+				// Trains on their way, where the timetable has them (TrainSystem uses the same one).
+				const USimSubsystem* const Trips = GetBridge();
+				if (!bPreview && !bNewGame && Trips && Trips->GetSim() && Trips->GetSim()->world() == World && TileSize > 10.0f * Scale)
+				{
+					if (!RailTimes.IsValid() || RailTimesOf != World || RailTimesGeneration != SimGeneration)
+					{
+						RailTimes = MakeShared<colony::RailTimetable>(*World, colony::RailRules::read(Trips->GetSim()->defs()));
+						RailTimesOf = World;
+						RailTimesGeneration = SimGeneration;
+					}
+					std::vector<colony::RailTimetable::OnMap> Running;
+					RailTimes->onMap(Trips->GetSim()->time().steps, Running);
+					for (const colony::RailTimetable::OnMap& Train : Running)
+					{
+						const colony::WorldRailPoint A = colony::worldRailSign(*World, Train.tileA);
+						const colony::WorldRailPoint B = colony::worldRailSign(*World, Train.tileB);
+						const ImVec2 C = At(colony::WorldRailPoint{A.x + (B.x - A.x) * Train.share, A.y + (B.y - A.y) * Train.share});
+						if (std::fabs(A.x - B.x) <= 1.5f && OnScreen(C))
+						{
+							Draw->AddCircleFilled(C, RailThick * 0.95f, IM_COL32(16, 16, 20, 255));
+							Draw->AddCircleFilled(C, RailThick * 0.60f, IM_COL32(150, 28, 34, 255));
+						}
+					}
+				}
+			}
 			// Settlements: a dark-ringed red marker with a light middle; named once there is room.
 			const bool bNames = TileSize >= 30.0f * Scale;
 			for (const colony::WorldSettlement& Settlement : World->settlements())
@@ -985,6 +1054,45 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 					const ImVec2 At(C.x - TextSize.x * 0.5f, C.y + Radius + 2.0f);
 					Draw->AddText(ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 200), Name);
 					Draw->AddText(At, IM_COL32(245, 235, 220, 255), Name);
+				}
+			}
+			// Stations: a white sign on the line over the town; an anchor's blue one at the port.
+			for (const colony::WorldRailStop& Stop : World->railStops())
+			{
+				const colony::WorldRailPoint P = colony::worldRailSign(*World, Stop.tile);
+				const float Half = FMath::Max(3.0f, TileSize * (Stop.city ? 0.17f : 0.13f));
+				const ImVec2 C(Left + P.x * TileSize + TileSize * 0.27f, Top + P.y * TileSize - TileSize * 0.10f);
+				if (!OnScreen(C))
+				{
+					continue;
+				}
+				const ImU32 Ink = IM_COL32(20, 22, 28, 255);
+				Draw->AddRectFilled(ImVec2(C.x - Half - 1.5f, C.y - Half - 1.5f), ImVec2(C.x + Half + 1.5f, C.y + Half + 1.5f), Ink, Half * 0.4f);
+				Draw->AddRectFilled(ImVec2(C.x - Half, C.y - Half), ImVec2(C.x + Half, C.y + Half),
+					Stop.port ? IM_COL32(150, 196, 232, 255) : IM_COL32(240, 236, 226, 255), Half * 0.3f);
+				if (Half < 5.0f)
+				{
+					continue;
+				}
+				const float Pen = FMath::Max(1.0f, Half * 0.16f);
+				if (Stop.port)
+				{
+					// An anchor: ring, shank, stock, flukes.
+					Draw->AddCircle(ImVec2(C.x, C.y - Half * 0.58f), Half * 0.16f, Ink, 12, Pen);
+					Draw->AddLine(ImVec2(C.x, C.y - Half * 0.42f), ImVec2(C.x, C.y + Half * 0.66f), Ink, Pen);
+					Draw->AddLine(ImVec2(C.x - Half * 0.32f, C.y - Half * 0.20f), ImVec2(C.x + Half * 0.32f, C.y - Half * 0.20f), Ink, Pen);
+					Draw->AddBezierQuadratic(ImVec2(C.x - Half * 0.62f, C.y + Half * 0.16f), ImVec2(C.x - Half * 0.42f, C.y + Half * 0.68f),
+						ImVec2(C.x, C.y + Half * 0.68f), Ink, Pen, 8);
+					Draw->AddBezierQuadratic(ImVec2(C.x + Half * 0.62f, C.y + Half * 0.16f), ImVec2(C.x + Half * 0.42f, C.y + Half * 0.68f),
+						ImVec2(C.x, C.y + Half * 0.68f), Ink, Pen, 8);
+				}
+				else
+				{
+					// A train from the front: its body, window and lamps over two rails.
+					Draw->AddRectFilled(ImVec2(C.x - Half * 0.46f, C.y - Half * 0.66f), ImVec2(C.x + Half * 0.46f, C.y + Half * 0.36f), Ink, Half * 0.24f);
+					Draw->AddRectFilled(ImVec2(C.x - Half * 0.30f, C.y - Half * 0.46f), ImVec2(C.x + Half * 0.30f, C.y - Half * 0.10f), IM_COL32(200, 214, 222, 255));
+					Draw->AddLine(ImVec2(C.x - Half * 0.30f, C.y + Half * 0.42f), ImVec2(C.x - Half * 0.52f, C.y + Half * 0.78f), Ink, Pen);
+					Draw->AddLine(ImVec2(C.x + Half * 0.30f, C.y + Half * 0.42f), ImVec2(C.x + Half * 0.52f, C.y + Half * 0.78f), Ink, Pen);
 				}
 			}
 			const float Stroke = FMath::Max(1.0f, Scale);
@@ -1077,6 +1185,10 @@ void UWorldScreenSubsystem::DrawScreen(USimSubsystem& Bridge)
 			ImGui::Separator();
 			ImGui::TextUnformatted("Red markers: settlements (grey, crossed: ruins you took). Blue: rivers.");
 			ImGui::TextUnformatted("Brown to black lines: roads.");
+			if (!World->rails().empty())
+			{
+				ImGui::TextUnformatted("Black and white line: the railway. Signs: its stations, blue with an anchor at the port.");
+			}
 			if (World->startTile() >= 0 && !bPreview)
 			{
 				ImGui::TextUnformatted("Yellow hexagon: the colony's tile.");
