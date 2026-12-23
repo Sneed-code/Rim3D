@@ -41,6 +41,7 @@ namespace
 
 void USmokeTestSubsystem::BuildProfilePhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FCpSmokeState> State = MakeShared<FCpSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Profile = [this]() { return GetWorld()->GetSubsystem<UCharacterProfileSubsystem>(); };
@@ -259,6 +260,10 @@ void USmokeTestSubsystem::BuildProfilePhases()
 				}
 			}
 		};
+		if (Page == ECharacterPage::Gear)
+		{
+			Phase.Ready = [=]() { return Profile()->HasPortrait(); };
+		}
 		Phases.Add(MoveTemp(Phase));
 	}
 

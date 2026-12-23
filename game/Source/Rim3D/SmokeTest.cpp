@@ -1375,6 +1375,8 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 {
 	PhaseIndex = Index;
 	PhaseTime = 0.0f;
+	ReadyWaitStart = 0.0;
+	bPhaseReady = false;
 	bScreenshotTaken = false;
 	Samples.Reset();
 	if (TestName == TEXT("crowd"))
@@ -1428,9 +1430,24 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 	}
 
 	const FPhase& Phase = Phases[PhaseIndex];
+	if (MaxPhaseStep > 0.0f && DeltaTime > MaxPhaseStep)
+	{
+		PhaseTime -= DeltaTime - MaxPhaseStep;
+	}
 	if (Phase.OnFrame)
 	{
 		Phase.OnFrame();
+	}
+	if (Phase.Ready && !bPhaseReady && PhaseTime >= Phase.WarmupSeconds)
+	{
+		const double Now = FPlatformTime::Seconds();
+		ReadyWaitStart = ReadyWaitStart > 0.0 ? ReadyWaitStart : Now;
+		if (!Phase.Ready() && Now - ReadyWaitStart < kReadyWait)
+		{
+			PhaseTime = Phase.WarmupSeconds;
+			return;
+		}
+		bPhaseReady = true;
 	}
 	if (PhaseTime < Phase.WarmupSeconds)
 	{

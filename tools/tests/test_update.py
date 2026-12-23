@@ -190,6 +190,56 @@ class Fingerprints(unittest.TestCase):
         self.assertGreater(len(names), 100)
         self.assertFalse([n for n in names if n.startswith("_") or n == "Megascans"])
 
+    def test_raw_subdirs_see_a_kits_shared_maps(self):
+        repo, codex, step = self._codex()
+        (repo / "assets" / "art.json").write_text('{"prep": {"Mortar": {"sharedSlots": "Kit_Textures"}}}', encoding="utf-8")
+        (codex / "Kit_Textures").mkdir()
+        before = update.fingerprint(step, repo)
+        (codex / "Kit_Textures" / "T_Steel_ORM.png").write_bytes(b"x")
+        self.assertNotEqual(before, update.fingerprint(step, repo))
+
+    def test_cache_skip_from_a_list_that_cannot_be_read_keeps_nothing(self):
+        repo, _, _ = self._codex()
+        step = {"name": "a", "cacheDirs": ["out"], "cacheSkipFrom": ["assets/art.json"]}
+        self.assertIn("out/Mortar/*", update.cache_skips(step, repo))
+        (repo / "assets" / "art.json").write_text("not json", encoding="utf-8")
+        self.assertEqual(update.cache_skips(step, repo), ["*"])
+
+    def test_codex_models_cache_leaves_out_what_other_steps_write(self):
+        """codex-models keeps two whole folders; every other step that uses codex_prep writes there too, so its models
+        must be left out (cacheSkipFrom; a restored copy would put old ones back), and none of codex-models' own may be."""
+        import fnmatch
+        import json
+        root = Path(__file__).resolve().parents[2]
+        steps = json.loads((root / "tools" / "art_steps.json").read_text(encoding="utf-8"))["steps"]
+        mine = next(s for s in steps if s["name"] == "codex-models")
+        skips = update.cache_skips(mine, root)
+        self.assertNotIn("*", skips)
+        own_folder = {"power-models"}  # borrows codex_prep's helpers, writes to assets/raw/power
+
+        def skipped(path):
+            return any(fnmatch.fnmatchcase(path, g) for g in skips)
+
+        def outputs(table):
+            for name, entry in table.items():
+                yield f"assets/raw/codex/{name}/{name}_Game.fbx"
+                yield f"game/Content/Rim3D/Generated/PropAnims/{name}.json"
+                if entry.get("sharedSlots"):
+                    yield f"assets/raw/codex/{entry['sharedSlots']}/T_A_ORM.png"
+
+        def prep(path):
+            return json.loads((root / path).read_text(encoding="utf-8")).get("prep", {})
+
+        for path in outputs(prep("assets/codex_art.json")):
+            self.assertFalse(skipped(path), f"{path} would be missing from the cache")
+        for step in steps:
+            if step is mine or step["name"] in own_folder or "tools/codex_prep.py" not in step.get("inputs", []):
+                continue
+            lists = [p for p in step["inputs"] if p.startswith("assets/") and p.endswith(".json")]
+            self.assertTrue(lists, f"{step['name']} uses codex_prep without its own list")
+            for path in (p for one in lists for p in outputs(prep(one))):
+                self.assertTrue(skipped(path), f"{step['name']}: {path} is not in codex-models' cacheSkipFrom")
+
     def test_command_changes_the_fingerprint(self):
         a = update.fingerprint({"name": "a", "run": [{"python": ["x.py"]}]})
         b = update.fingerprint({"name": "a", "run": [{"python": ["x.py", "--cut"]}]})

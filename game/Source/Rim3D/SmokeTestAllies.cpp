@@ -30,6 +30,7 @@ namespace
 
 void USmokeTestSubsystem::BuildAlliesPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FAlliesSmokeState> State = MakeShared<FAlliesSmokeState>();
 	const auto AddPhase = [this](const TCHAR* Name, TFunction<void()> Setup, float Warm, float Measure, TFunction<void()> Check)
 	{
@@ -102,6 +103,7 @@ void USmokeTestSubsystem::BuildAlliesPhases()
 			Fail(TEXT("allies_marks: no blue mark was drawn over the friends"));
 		}
 	});
+	Phases.Last().Ready = [=]() { return Fight()->GetAllyMarksDrawn() > State->MarksBefore; };
 
 	AddPhase(TEXT("allies_window"), [=]() { Trade()->SetFactionsOpen(true); }, 1.0f, 1.0f, [=, this]()
 	{
