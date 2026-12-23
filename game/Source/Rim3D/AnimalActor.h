@@ -77,9 +77,10 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
-	/** Its mouth as it is drawn (world), for whoever it holds: the hinge of its jaw, and to the right across it, which tips
-	 *  over with its head. False for a model with no `mouth` in the art table. */
-	bool GetMouth(FVector& OutHinge, FVector& OutRight) const;
+	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
+	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
+	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
+	bool GetMouth(FTransform& OutMouth, FVector2D& OutLips) const;
 	/** The clip playing now (null before the first update). */
 	/** About how long the drawn body is, nose to tail, in cm (for the tests). */
 	float GetDrawLengthCm() const;

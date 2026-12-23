@@ -6934,7 +6934,10 @@ namespace
 	constexpr float PawnTossLeadSpeed = 2600.0f;
 	/** How high a lying body's hips are over the ground (cm). */
 	constexpr float PawnTossLyingCm = 13.0f;
-	constexpr float PawnTossLaneCosine = 0.96f;    // in the jaws a thigh lies within about 16 degrees of straight across them
+	/** In the jaws a thigh points at the gap between the lips, within about 10 degrees, and the two lie this far to each side of
+	 *  one another's middle (cm, at average size). Found with tools/clipping on the no-clipping branch. */
+	constexpr float PawnTossLaneCosine = 0.985f;
+	constexpr double PawnTossThighsApartCm = 9.0;
 
 	/** The limbs that kick and flail, how hard (radians a second), how often (per second) and when each starts. */
 	struct FPawnTossLimb
@@ -7075,11 +7078,11 @@ FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::Thi
 {
 	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
 	const ASimAnimalActor* Holder = Animals ? Animals->FindAnimal(Now.heldBy) : nullptr;
-	FVector Hinge;
-	FVector Right;
-	if (Holder && Holder->GetMouth(Hinge, Right))
+	FTransform Mouth;
+	FVector2D Lips;
+	if (Holder && Holder->GetMouth(Mouth, Lips))
 	{
-		return Right;
+		return Mouth.GetUnitAxis(EAxis::Y);
 	}
 	FVector Beast;
 	if (Bridge.GetBlendedLocation(Now.heldBy, Beast))
@@ -7161,30 +7164,52 @@ void ASimPawnActor::KeepThighsInLane(const USimSubsystem& Bridge, const colony::
 	{
 		return;
 	}
-	// The hips hang on the far side of the bite from the chest, so the legs go out that way. Below the knee they are free.
-	const FVector Lane = JawsAcross(Bridge, Now, Middle) * -TossSide;
-	const TPair<const TCHAR*, const TCHAR*> Thighs[] = {{TEXT("thigh_l"), TEXT("calf_l")}, {TEXT("thigh_r"), TEXT("calf_r")}};
-	for (const TPair<const TCHAR*, const TCHAR*>& Thigh : Thighs)
+	const USimAnimalSubsystem* Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+	const ASimAnimalActor* Holder = Animals ? Animals->FindAnimal(Now.heldBy) : nullptr;
+	FTransform Mouth;
+	FVector2D Lips = FVector2D::ZeroVector;
+	const bool bMouth = Holder && Holder->GetMouth(Mouth, Lips) && Lips.X > 0.0;
+	// The hips hang on the far side of the bite from the chest, so both legs go out that way. Below the knee they are free.
+	const double Side = -TossSide;
+	const FVector Straight = JawsAcross(Bridge, Now, Middle) * Side;
+	const TCHAR* const Thighs[] = {TEXT("thigh_l"), TEXT("thigh_r")};
+	const TCHAR* const Knees[] = {TEXT("calf_l"), TEXT("calf_r")};
+	const FVector Roots[] = {Body->GetSocketLocation(Thighs[0]), Body->GetSocketLocation(Thighs[1])};
+	const bool bLeftAhead = bMouth && Mouth.InverseTransformPositionNoScale(Roots[0]).X >= Mouth.InverseTransformPositionNoScale(Roots[1]).X;
+	for (int32 I = 0; I < 2; ++I)
 	{
-		FBodyInstance* Part = Body->GetBodyInstance(FName(Thigh.Key));
+		FBodyInstance* Part = Body->GetBodyInstance(FName(Thighs[I]));
 		if (!Part || !Part->IsInstanceSimulatingPhysics())
 		{
 			continue;
 		}
-		const FVector Along = (Body->GetSocketLocation(FName(Thigh.Value)) - Body->GetSocketLocation(FName(Thigh.Key))).GetSafeNormal();
+		FVector Lane = Straight;
+		if (bMouth)
+		{
+			// Toward the gap between the lips, which is lower than the hips lie; the two side by side, never one on the other.
+			const FVector From = Mouth.InverseTransformPositionNoScale(Roots[I]);
+			const double Beside = PawnTossThighsApartCm * GetBodyScale() * ((I == 0) == bLeftAhead ? 1.0 : -1.0);
+			const double Out = FMath::Max(Lips.X, From.Y * Side + PawnTossThighsApartCm);  // hips out past the lips already: still outward
+			Lane = Mouth.TransformVectorNoScale(FVector(Beside, Out * Side - From.Y, Lips.Y - From.Z)).GetSafeNormal(UE_SMALL_NUMBER, Straight);
+		}
+		const FVector Along = (Body->GetSocketLocation(Knees[I]) - Roots[I]).GetSafeNormal();
 		const double Cosine = FVector::DotProduct(Along, Lane);
 		if (Along.IsNearlyZero() || Cosine >= PawnTossLaneCosine)
 		{
 			continue;
 		}
-		// Turned back toward the lane by the shortest way (any way, if it points right against it), and not on past its edge.
+		// Turned back to the edge of the lane by the shortest way (any way, if it points right against it), within the frame: a
+		// slower pull lags behind the shaking and lets the leg through the lip.
 		const FVector Axis = FVector::CrossProduct(Along, Lane).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
 		const double Over = FMath::Acos(FMath::Clamp(Cosine, -1.0, 1.0)) - FMath::Acos(static_cast<double>(PawnTossLaneCosine));
-		const double Want = FMath::Min(Over * FMath::Min(18.0, 1.0 / DeltaTime), 20.0);
+		const double Want = FMath::Min(Over / DeltaTime, 30.0);
 		const double Has = FVector::DotProduct(Part->GetUnrealWorldAngularVelocityInRadians(), Axis);
 		if (Has < Want)
 		{
-			Part->SetAngularVelocityInRadians(Axis * (Want - Has), true);
+			// About the hip, not about its own middle, or the joint would eat half of it.
+			const FVector Turn = Axis * (Want - Has);
+			Part->SetAngularVelocityInRadians(Turn, true);
+			Part->SetLinearVelocity(FVector::CrossProduct(Turn, Part->GetCOMPosition() - Roots[I]), true);
 		}
 	}
 }

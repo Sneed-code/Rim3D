@@ -203,6 +203,13 @@ void USimAnimalSubsystem::LoadArtTable()
 					{
 						Ride.MouthHead = FName(*HeadBone);
 						Ride.MouthJaw = FName(*JawBone);
+						(*Mouth)->TryGetNumberField(TEXT("turn"), Ride.MouthTurnDeg);
+						(*Mouth)->TryGetNumberField(TEXT("tip"), Ride.MouthTipDeg);
+						const TArray<TSharedPtr<FJsonValue>>* Lips = nullptr;
+						if ((*Mouth)->TryGetArrayField(TEXT("lips"), Lips) && Lips->Num() == 2)
+						{
+							Ride.MouthLipsM = FVector2D((*Lips)[0]->AsNumber(), (*Lips)[1]->AsNumber());
+						}
 					}
 				}
 				ImportRides.Add(ModelName, Ride);
@@ -539,6 +546,9 @@ const FSimAnimalModel* USimAnimalSubsystem::LoadModel(FName ModelName)
 			Model.GallopFrom = Ride->GallopFrom;
 			Model.MouthHead = Ride->MouthHead;
 			Model.MouthJaw = Ride->MouthJaw;
+			Model.MouthTurnDeg = Ride->MouthTurnDeg;
+			Model.MouthTipDeg = Ride->MouthTipDeg;
+			Model.MouthLipsM = Ride->MouthLipsM;
 		}
 		if (ImportTacks.Contains(ModelName))
 		{
