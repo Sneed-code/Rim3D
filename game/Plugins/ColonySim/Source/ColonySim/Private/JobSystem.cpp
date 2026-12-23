@@ -1,3 +1,4 @@
+#include "ColonySim/GlideWay.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Outland.h"
@@ -2763,6 +2764,23 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
             if (!found) {
                 why = "it found no way there";
                 return StepResult::Failed;
+            }
+            if (glideWay_ != nullptr && job.repaths < maxRepaths_ && mover.path.size() > 12 && mover.path.back() == goal && glideWay_->has(pawn)) {
+                // From up here a glide may be quicker than the way round and down (gliders.md section 4).
+                float metres = 0.0f;
+                for (size_t i = 1; i < mover.path.size(); ++i) {
+                    metres += std::hypot(static_cast<float>(mover.path[i].x - mover.path[i - 1].x), static_cast<float>(mover.path[i].y - mover.path[i - 1].y));
+                }
+                const CellPos at = cellOf(reg.get<Position>(pawn));
+                CellPos edge;
+                if (glideWay_->shortcut(pawn, goal, metres, mover.pace * 30.0f, edge)) {
+                    Mover& still = reg.get<Mover>(pawn);
+                    still.path.clear();
+                    still.next = 0;
+                    job.path = edge == at ? PathTicket{} : pathfinder_.request(at, edge);
+                    job.walk = edge == at ? 3 : 1;
+                    return StepResult::Running;
+                }
             }
             jobsStartWalk(map_, reg.get<Position>(pawn), mover);
             job.walk = 2;

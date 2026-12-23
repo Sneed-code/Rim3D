@@ -901,6 +901,19 @@ struct ShuttleView {
     bool gunBusy = false;  // it has a target
 };
 
+// A craft flying over with paratroopers (docs/design/gliders.md section 5): off the map at both ends of its line.
+struct AirdropView {
+    uint32_t id = 0;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;      // above sea level
+    float yaw = 0.0f;    // the way it flies, radians from x toward y
+    float speed = 0.0f;  // metres a second
+    std::string craft;   // its Things def
+    std::string faction;
+    int aboard = 0;      // yet to jump
+};
+
 // What a faction thinks of the colony: goodwill from -100 to 100 and its relation (0 hostile, 1 neutral, 2 ally).
 struct GoodwillView {
     std::string faction;
@@ -1530,6 +1543,7 @@ struct Snapshot {
     std::vector<CellPos> landingZone;
     uint64_t landingZoneChanges = ~0ULL;
     std::vector<ShuttleView> shuttles;
+    std::vector<AirdropView> airdrops;
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the

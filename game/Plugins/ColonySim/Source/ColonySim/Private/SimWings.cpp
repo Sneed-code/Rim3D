@@ -2,10 +2,12 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Falls.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
 #include "ColonySim/Glide.h"
+#include "ColonySim/GlideWay.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
@@ -133,6 +135,12 @@ void Sim::setUpFlight() {
     glide_->setTrees(trees);
     fighters_->setFlight(flight_.get(), &rng_);
     jobs_->addWay(flight_.get());
+    glideWay_ = std::make_unique<GlideWay>(*things_, map_, *glide_);
+    jobs_->addWay(glideWay_.get());
+    jobs_->setGlide(glide_.get(), glideWay_.get());
+    airdrop_ = std::make_unique<AirdropSystem>(*things_, map_, *glide_, *defs_, time_, rng_);
+    airdrop_->setMaker([this](const AirdropRun& run, const std::string& kind, CellPos cell) { return raids_->paratrooper(run.squad, kind, cell); });
+    raids_->setAirdrop(airdrop_.get());
     jobs_->setHome([this](Entity pawn, CellPos& home) {
         // Its own bed wherever that is, else the open ground nearest the middle of the colony.
         const Entity bed = jobs_->bedOf(pawn);

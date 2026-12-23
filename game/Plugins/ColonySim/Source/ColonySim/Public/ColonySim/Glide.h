@@ -70,6 +70,7 @@ struct Gliding {
     float openBelow = 0.0f;  // Falling: it opens this many metres over what is under it at the latest...
     int openAfter = 0;      // ...or after this many steps, if that comes first (0: only the height counts)
     int8_t way = 1;         // which way round it circles
+    bool runs = false;      // Falling: over the brow on its feet yet, not in the air
 };
 
 // One kind of glider (a Things def's `glider`).
@@ -190,9 +191,13 @@ public:
     // Off an edge or out of a craft at (x, y, z) with this speed over the ground (metres a second). With a glider it opens after
     // `openAfter` steps, or at `openBelow` metres over what is under it if that comes first. False if it can't be in the air.
     bool jump(Entity pawn, float x, float y, float z, float vx, float vy, float vz, int openAfter, float openBelow);
+    // A few running steps off the edge under its feet that way, for (goalX, goalY), and out with it.
+    bool leap(Entity pawn, float dirX, float dirY, float goalX, float goalY);
 
     // The wind at a place and height above sea.
     WindHere windAt(float x, float y, float z) const;
+    // The highest solid thing at or under a height: ground, floors, roofs, tops of walls, floating rock.
+    float solidUnder(float x, float y, float under) const { return topAt(x, y, under); }
     // Whether a glide from a height over (x, y) comes clear to the goal in still air with this many metres ahead for each one
     // down: over the ground, roofs and rocks all the way, and not more than tripM.
     bool clearTo(float x, float y, float z, float goalX, float goalY, float goalZ, float ratio) const;

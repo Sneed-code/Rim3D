@@ -53,6 +53,7 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Gas.h"
@@ -820,6 +821,7 @@ struct SaveData {
     uint32_t nextStockOrder = 1;
     BaseWearState baseWear;            // section "baseWear": how the base has aged (docs/design/base-wear.md)
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
+    AirdropSaved airdrops;             // section "airdrops": paratroopers' craft (docs/design/gliders.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
     RidingSaved riding;                // section "riding" (docs/design/riding.md)
@@ -5484,6 +5486,30 @@ void saveSections(Ar& ar, SaveData& d) {
             }
         });
     });
+    ar.section("airdrops", 1, [&] {  // craft over the map with paratroopers (docs/design/gliders.md)
+        ar.value("nextId", d.airdrops.nextId);
+        ar.list("runs", d.airdrops.runs, [&](AirdropRun& r) {
+            ar.value("id", r.id);
+            ar.text("craft", r.craft);
+            ar.text("gear", r.gear);
+            ar.text("faction", r.faction);
+            ar.value("squad", r.squad);
+            ar.value("startX", r.startX);
+            ar.value("startY", r.startY);
+            ar.value("dirX", r.dirX);
+            ar.value("dirY", r.dirY);
+            ar.value("z", r.z);
+            ar.value("speed", r.speed);
+            ar.value("zoneX", r.zoneX);
+            ar.value("zoneY", r.zoneY);
+            ar.value("startStep", r.startStep);
+            ar.value("firstJump", r.firstJump);
+            ar.value("gap", r.gap);
+            ar.value("endStep", r.endStep);
+            ar.value("jumped", r.jumped);
+            ar.list("kinds", r.kinds, [&](std::string& kind) { ar.text(nullptr, kind); });
+        });
+    });
     ar.section("severed", 1, [&] {  // cut-off limbs and heads lying about (docs/design/body-health.md part F)
         ar.value("nextId", d.severed.nextId);
         ar.list("pieces", d.severed.pieces, [&](SeveredPiece& p) {
@@ -5830,6 +5856,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("goalZ", g.goalZ);
             ar.value("openBelow", g.openBelow);
             ar.value("openAfter", g.openAfter);
+            ar.value("runs", g.runs);
             ar.value("way", g.way);
             ar.require(static_cast<int>(g.phase) < kGlidePhases && (g.way == 1 || g.way == -1) &&
                            std::isfinite(g.z + g.lift + g.vx + g.vy + g.vz + g.air + g.sink + g.yaw + g.bank + g.lean + g.open) &&
@@ -8167,6 +8194,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.podNextGroup = sim.pods_->nextGroupId();
     d.podNextFlight = sim.pods_->nextFlightId();
     d.glideTunes = sim.glide_->tunes();
+    d.airdrops = sim.airdrop_->saved();
     d.moodWealth = sim.mood_->wealth();
     d.moodWealthAt = sim.mood_->wealthAt();
     d.travel = sim.travel_->state();
@@ -8904,7 +8932,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.grime_->restore(d.grime, error) || !sim.baseWear_->restore(d.baseWear, error)) {
         return false;
     }
-    if (!sim.landing_->restore(d.landing, error)) {
+    if (!sim.landing_->restore(d.landing, error) || !sim.airdrop_->restore(d.airdrops, error)) {
         return false;
     }
     sim.godMode_ = d.godMode;

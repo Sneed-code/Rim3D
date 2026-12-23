@@ -34,6 +34,8 @@ constexpr float kGlideStepUp = 0.5f;      // a rise it lands on rather than stri
 constexpr float kGlideStandSpeed = 1.2f;  // m/s over the ground: slower, it comes down on the spot
 constexpr float kGlideRollSpeed = 6.5f;   // faster, it has to roll
 constexpr float kGlideCanopyRoll = 2.0f;  // a parachutist's landing fall
+constexpr int kGlideRunSteps = 14;        // from the edge to the pull
+constexpr int kGlideRunMost = 50;         // a longer run than this over a brow, and it has tripped
 constexpr float kGlideSlopeReach = 9.0f;  // metres either side the lie of the land is felt over
 
 float glideLen(float x, float y) { return std::sqrt(x * x + y * y); }
@@ -437,7 +439,23 @@ bool GlideSystem::jump(Entity pawn, float x, float y, float z, float vx, float v
     return true;
 }
 
+bool GlideSystem::leap(Entity pawn, float dirX, float dirY, float goalX, float goalY) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Position>(pawn) || gliderOf(pawn) == kNoEntity) {
+        return false;
+    }
+    const Position pos = reg.get<Position>(pawn);
+    const float z = map_.heightAt(pos.x, pos.y, pos.level);
+    if (!jump(pawn, pos.x, pos.y, z + 0.05f, dirX * rules_.jumpAhead, dirY * rules_.jumpAhead, rules_.jumpUp, kGlideRunSteps, 0.0f)) {
+        return false;
+    }
+    reg.get<Gliding>(pawn).runs = true;
+    aimFor(pawn, goalX, goalY, map_.heightAt(goalX, goalY));
+    return true;
+}
+
 void GlideSystem::pull(Entity pawn, Gliding& g) {
+    g.runs = false;
     g.phase = GlidePhase::Opening;
     g.step = 0;
     g.open = 0.0f;
@@ -575,7 +593,9 @@ void GlideSystem::choose(Entity pawn, Gliding& g, const GliderSpec& s, const Pos
         const float dy = g.goalY - pos.y;
         const float d = glideLen(dx, dy);
         const float h = std::max(0.0f, g.z - g.goalZ);
-        const float ring = std::max(5.0f, 2.2f * speed / std::max(0.2f, s.turnRate));
+        // How fast it can come round, which its speed and the most it banks say.
+        const float round = std::max(0.2f, std::min(s.turnRate, 0.9f * kGlideG * std::tan(rules_.bankMost) / std::max(2.5f, now)));
+        const float ring = std::max(5.0f, 1.3f * speed / round);
         if (d > 0.5f) {
             course = std::atan2(dy, dx);
         }
@@ -583,15 +603,17 @@ void GlideSystem::choose(Entity pawn, Gliding& g, const GliderSpec& s, const Pos
         const float makes = std::max(0.5f, speed + with);
         const float down = h / sink;
         const float there = d / makes;
-        if (down > there * 1.25f + 2.5f && !s.canopy) {
-            if (d > ring * 1.6f) {
-                lean = std::clamp((down / std::max(0.5f, there) - 1.25f) * 1.5f, 0.0f, 1.0f);  // height to spare: faster
-            } else {
-                // Over it, and too high: round and down.
-                const float a = std::atan2(pos.y - g.goalY, pos.x - g.goalX) + static_cast<float>(g.way) * 0.7f;
-                course = std::atan2(g.goalY + ring * std::sin(a) - pos.y, g.goalX + ring * std::cos(a) - pos.x);
-                lean = h > 25.0f ? 1.0f : 0.0f;
-            }
+        // The turn towards it costs time too; what is left over after that can be braked away.
+        const float turn = std::fabs(glideWrap(course - g.yaw)) / round;
+        if (!s.canopy && d <= ring * 1.8f && down > there * 1.35f + turn + 0.8f) {
+            // Over it, and too high: round and down.
+            const float a = std::atan2(pos.y - g.goalY, pos.x - g.goalX) + static_cast<float>(g.way) * 0.7f;
+            course = std::atan2(g.goalY + ring * std::sin(a) - pos.y, g.goalX + ring * std::cos(a) - pos.x);
+            lean = down > 14.0f ? 1.0f : -0.5f;
+        } else if (!s.canopy && d > ring * 1.8f && down > there * 1.25f + 2.5f) {
+            lean = std::clamp((down / std::max(0.5f, there) - 1.25f) * 1.5f, 0.0f, 1.0f);  // height to spare: faster
+        } else if (!s.canopy && with > -0.3f * speed && down > there * 1.05f) {
+            lean = -std::clamp((down / std::max(0.5f, there) - 1.05f) * 2.0f, 0.0f, 1.0f);  // a little too high: slower
         } else if (with < -0.5f * speed) {
             lean = 0.6f;  // against a wind that would hold it where it is
         }
@@ -786,6 +808,13 @@ void GlideSystem::fall(Entity pawn, Gliding& g) {
     g.z = nz;
     const float floor = std::max(topAt(at.x, at.y, g.z + kGlideStepUp + 0.5f), map_.heightAt(at.x, at.y) + map_.waterDepthAt(at.x, at.y));
     const float room = g.z - floor;
+    if (g.runs && room < 1.0f && g.step < kGlideRunMost) {
+        if (room < 0.05f) {  // over the brow on its feet
+            g.z = floor + 0.05f;
+            g.vz = std::max(g.vz, 0.0f);
+        }
+        return;
+    }
     const bool due = (g.openAfter > 0 && g.step >= g.openAfter) || (g.openBelow > 0.0f && room <= g.openBelow);
     if (due && g.step > 2) {
         if (const Entity item = gliderOf(pawn); item != kNoEntity && room > 0.3f) {
@@ -1027,6 +1056,7 @@ void GlideSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(g->openBelow);
     h.add(g->openAfter);
     h.add(static_cast<int>(g->way));
+    h.add(g->runs);
 }
 
 void GlideSystem::hashState(StateHasher& h) const {

@@ -1,16 +1,23 @@
 // Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md): how far they go and how fast they come down, opening
 // and folding, the wind, the landing, holes and fire, and what the save keeps.
 
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Clock.h"
+#include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Glide.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Raids.h"
+#include "ColonySim/Regions.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -21,6 +28,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -456,4 +464,133 @@ TEST_CASE("glider: the snapshot shows it to the screen") {
         }
     }
     CHECK(seen);
+}
+
+TEST_CASE("paratroopers: a faction's craft flies over, everybody jumps, and they come down unhurt, spread out near the colony") {
+    for (const char* faction : {"Pirate", "Concord"}) {
+        GlideTestStage s(nullptr, 256, false);
+        const Entity colonist = s.pawn;
+        s.reg().emplace_or_replace<Faction>(colonist, Faction{kPlayerFaction});
+        s.sim->submit(StartRaidCommand{faction, 1500.0f, kRaidByDrop});
+        s.sim->step();
+        GLIDE_REQUIRE(!s.sim->raids().state().squads.empty());
+        GLIDE_REQUIRE(!s.sim->airdrop().runs().empty());
+        const int all = s.sim->raids().state().squads.back().started;
+        CHECK(all >= 2);
+        CHECK(s.sim->raids().state().squads.back().aboard == all);
+        CHECK(s.sim->raids().state().squads.back().members.empty());
+        const CellPos target = s.sim->raids().state().squads.back().target;
+        int most = 0;
+        bool saved = false;
+        std::vector<Position> landed;
+        std::vector<Entity> seen;
+        for (int i = 0; i < 30 * 90; ++i) {
+            s.sim->step();
+            int up = 0;
+            for (const Entity e : s.reg().view<Gliding>()) {
+                up += e != kNoEntity ? 1 : 0;
+                if (std::find(seen.begin(), seen.end(), e) == seen.end()) {
+                    seen.push_back(e);
+                }
+            }
+            most = std::max(most, up);
+            if (up >= 2 && !saved) {
+                saved = true;
+                const std::vector<uint8_t> bytes = saveSim(*s.sim);
+                SaveLoadResult back = loadSim(bytes, glideTestDefs());
+                GLIDE_REQUIRE(back.sim != nullptr);
+                CHECK(back.sim->stateHash() == s.sim->stateHash());
+                CHECK(saveSim(*back.sim) == bytes);
+            }
+            for (const Entity e : seen) {
+                if (s.reg().valid(e) && !s.reg().all_of<Gliding>(e) && s.reg().all_of<Position>(e) && !s.reg().all_of<Mount>(e)) {
+                    if (landed.size() < seen.size() && std::none_of(landed.begin(), landed.end(), [&](const Position& p) { return p.level == static_cast<int>(entt::to_integral(e)); })) {
+                        Position mark = s.reg().get<Position>(e);
+                        CHECK(std::hypot(mark.x - static_cast<float>(target.x), mark.y - static_cast<float>(target.y)) < 130.0f);
+                        CHECK_FALSE(s.reg().get<Health>(e).dead);
+                        mark.level = static_cast<int>(entt::to_integral(e));
+                        landed.push_back(mark);
+                    }
+                }
+            }
+        }
+        CHECK(static_cast<int>(seen.size()) == all);
+        CHECK(static_cast<int>(landed.size()) == all);
+        CHECK(most >= 2);
+        CHECK(saved);
+        CHECK(s.sim->airdrop().runs().empty());
+        float wide = 0.0f;
+        for (const Position& a : landed) {
+            for (const Position& b : landed) {
+                wide = std::max(wide, std::hypot(a.x - b.x, a.y - b.y));
+            }
+        }
+        CHECK(wide > 5.0f);
+        CHECK(wide < 160.0f);
+    }
+    std::string error;
+    GlideTestStage clan(nullptr, 160);
+    CHECK_FALSE(clan.sim->raids().startRaid("ClanFierce", 500.0f, kRaidByDrop, error));
+    CHECK(error.find("no craft") != std::string::npos);
+}
+
+TEST_CASE("glider: a colonist up on a floating rock goes home by it, and never without one") {
+    std::unique_ptr<Sim> sim;
+    CellPos top{-1, -1, 0};
+    for (uint64_t seed = 3; seed < 12 && top.x < 0; ++seed) {
+        SimSettings settings{seed, 384, 0, 0, false};
+        settings.scenario = "TitleBackdrop";
+        settings.world.enabled = true;
+        settings.ruins = false;
+        sim = std::make_unique<Sim>(settings, glideTestDefs());
+        if (!sim->map().hasSkyLevel()) {
+            continue;
+        }
+        for (int y = 8; y < 376 && top.x < 0; ++y) {
+            for (int x = 8; x < 376 && top.x < 0; ++x) {
+                const CellPos c{x, y, Map::kSkyLevel};
+                Regions& regions = sim->editMap().regions();
+                if (sim->map().walkable(c) && sim->map().obstacleDm(c) == 0 && regions.groupCellCount(regions.groupAt(c)) > 400) {
+                    top = c;
+                }
+            }
+        }
+    }
+    GLIDE_REQUIRE(top.x >= 0);
+    entt::registry& reg = sim->things().registry();
+    for (const bool with : {false, true}) {
+        const Entity pawn = sim->things().spawn("Human", top);
+        GLIDE_REQUIRE(pawn != kNoEntity);
+        reg.emplace<Colonist>(pawn);
+        sim->jobs().addWorker(pawn);
+        if (with) {
+            const Entity item = sim->things().spawn("Glider_Cloth", top);
+            sim->things().despawn(item);
+            reg.get_or_emplace<Gear>(pawn).inventory.push_back(item);
+        }
+        CellPos ground{-1, -1, 0};
+        for (int r = 30; r < 120 && ground.x < 0; r += 6) {
+            for (int k = 0; k < 16 && ground.x < 0; ++k) {
+                const CellPos c{top.x + static_cast<int>(static_cast<float>(r) * std::cos(0.39f * static_cast<float>(k))),
+                                top.y + static_cast<int>(static_cast<float>(r) * std::sin(0.39f * static_cast<float>(k))), 0};
+                if (sim->map().inBounds(c) && sim->map().walkable(c) && sim->editMap().regions().groupCellCount(sim->editMap().regions().groupAt(c)) > 5000) {
+                    ground = c;
+                }
+            }
+        }
+        GLIDE_REQUIRE(ground.x >= 0);
+        CHECK(sim->jobs().wayOver(pawn, ground) == with);
+        CHECK_FALSE((sim->editMap().regions().canWalk(top, ground)));
+        for (int i = 0; i < 30 * 240 && reg.valid(pawn) && reg.get<Position>(pawn).level == Map::kSkyLevel; ++i) {
+            sim->step();
+        }
+        CHECK((reg.get<Position>(pawn).level == 0) == with);
+        for (int i = 0; i < 30 * 120 && sim->glide().of(pawn) != nullptr; ++i) {
+            sim->step();
+        }
+        CHECK(sim->glide().of(pawn) == nullptr);
+        CHECK_FALSE(reg.get<Health>(pawn).dead);
+        sim->things().destroy(pawn);
+    }
+    CHECK(sim->glide().opened() == 1);
 }

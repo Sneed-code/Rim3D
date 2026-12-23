@@ -45,7 +45,9 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Glide.h"
+#include "ColonySim/GlideWay.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
@@ -4391,6 +4393,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
+    airdrop_->step();  // troops out of the craft overhead
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
@@ -6080,6 +6083,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.shuttles.push_back(view);
     }
+    out.airdrops.clear();
+    for (const AirdropRun& run : airdrop_->runs()) {
+        AirdropView view;
+        view.id = run.id;
+        airdrop_->place(run, view.x, view.y);
+        view.z = run.z;
+        view.yaw = std::atan2(run.dirY, run.dirX);
+        view.speed = run.speed;
+        view.craft = run.craft;
+        view.faction = run.faction;
+        view.aboard = static_cast<int>(run.kinds.size()) - run.jumped;
+        out.airdrops.push_back(std::move(view));
+    }
     if (out.landingZoneChanges != landing_->zoneChanges()) {
         out.landingZoneChanges = landing_->zoneChanges();
         out.landingZone = landing_->zoneCells();
@@ -6910,6 +6926,7 @@ uint64_t Sim::stateHash() const {
         flight_->hashThing(e, h);
         glide_->hashThing(e, h);
     }
+    airdrop_->hashState(h);
     glide_->hashState(h);  // nothing unless the developer settings changed a number
     riding_->hashState(h);
     apparel_->hashState(h);

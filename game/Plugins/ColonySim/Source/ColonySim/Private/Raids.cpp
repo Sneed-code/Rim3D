@@ -1,4 +1,6 @@
 #include "ColonySim/Raids.h"
+
+#include "ColonySim/Airdrop.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/MechClusters.h"
@@ -541,6 +543,45 @@ int RaidSystem::sendLanders(const Squad& squad, std::vector<std::string>& kinds,
     return sent;
 }
 
+// All of them, in as many craft as it takes: nobody walks in beside a drop.
+int RaidSystem::sendDrop(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry) {
+    if (airdrop_ == nullptr || landing_ == nullptr) {
+        return 0;
+    }
+    const LandingRules& rules = landing_->rules();
+    const int sent = airdrop_->send(squad.faction, squad.id, kinds, squad.target, rules.raidMinM, rules.raidMaxM, entry);
+    kinds.erase(kinds.begin(), kinds.begin() + sent);
+    return sent;
+}
+
+bool RaidSystem::dropping(uint32_t squad) const {
+    return airdrop_ != nullptr && std::any_of(airdrop_->runs().begin(), airdrop_->runs().end(), [&](const AirdropRun& r) { return r.squad == squad; });
+}
+
+Entity RaidSystem::paratrooper(uint32_t squadId, const std::string& kindName, CellPos cell) {
+    for (Squad& squad : state_.squads) {
+        if (squad.id != squadId) {
+            continue;
+        }
+        squad.aboard = std::max(0, squad.aboard - 1);
+        const size_t before = squad.members.size();
+        PawnKind kind;
+        std::string ignored;
+        if (squad.state != SquadState::Rout && !squad.standDown && !peace_ && readPawnKind(kindName, kind, ignored)) {
+            enlistRaider(squad, kind, cell);
+        }
+        if (squad.members.size() == before) {
+            squad.started = std::max(static_cast<int>(squad.members.size()), squad.started - 1);  // stays aboard and goes home
+            return kNoEntity;
+        }
+        const Entity pawn = squad.members.back();
+        std::sort(squad.members.begin(), squad.members.end());
+        squad.nextThink = now();
+        return pawn;
+    }
+    return kNoEntity;
+}
+
 void RaidSystem::enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell) {
     entt::registry& reg = things_.registry();
     const Entity pawn = makeRaider(kind.race, cell, squad, kind.defName, squad.strategy == RaidStrategy::Kidnappers);
@@ -623,8 +664,10 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         return false;
     }
     const ShuttleCraft* lander = landing_ != nullptr && landing_->available() ? landing_->factionCraft(faction, "raid") : nullptr;
-    if (edge < (lander != nullptr ? kRaidByLander : -1) || edge > 3) {
-        error = edge == kRaidByLander ? "the " + factionDef->label() + " have no landers" : "the edge must be -1 (any) or 0 to 3";
+    AirdropStyle drop;
+    const bool dropper = airdrop_ != nullptr && airdrop_->style(faction, drop);
+    if (edge < -1 ? !((edge == kRaidByLander && lander != nullptr) || (edge == kRaidByDrop && dropper)) : edge > 3) {
+        error = edge == kRaidByDrop ? "the " + factionDef->label() + " have no craft to jump from" : edge == kRaidByLander ? "the " + factionDef->label() + " have no landers" : "the edge must be -1 (any) or 0 to 3";
         return false;
     }
     if (!(points >= 0.0f) || points > 1e6f) {
@@ -717,14 +760,17 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     // By its own landers: always when asked for, else an assault from anywhere at the faction's chance.
     const bool byLander = lander != nullptr && strategy == RaidStrategy::Assault &&
                           (edge == kRaidByLander || (edge == -1 && rng_.unit() < landing_->factionChance(faction, "raid", 0.5f)));
+    // Or out of the sky by parachute, when it is strong enough to have the craft for it.
+    const bool byDrop = dropper && !byLander && strategy == RaidStrategy::Assault &&
+                        (edge == kRaidByDrop || (edge == -1 && drop.chance > 0.0f && (points > 0.0f ? points : threatPoints()) >= drop.minPoints && rng_.unit() < drop.chance));
     // A people that lives here sets out from its own nest.
     CellPos nest;
-    const bool fromNest = strategy != RaidStrategy::DropPods && !byLander && homes_ && homes_(faction, target, nest);
+    const bool fromNest = strategy != RaidStrategy::DropPods && !byLander && !byDrop && homes_ && homes_(faction, target, nest);
     if (fromNest) {
         entry = nest;
         found = true;
     }
-    if (!found && !byLander) {
+    if (!found && !byLander && !byDrop) {
         error = "no way in from that edge to the colony";
         return false;
     }
@@ -806,14 +852,14 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         squad.giveUpAt = siege.endsAt + static_cast<int64_t>(rules_.giveUpHoursMax * hourSeconds);
         squad.siege = std::move(siege);
     }
-    if (byLander) {
+    if (byLander || byDrop) {
         std::vector<std::string> aboard;
         for (const size_t which : chosen) {
             aboard.push_back(kinds[which].defName);
         }
-        squad.aboard = sendLanders(squad, aboard, squad.entry);
-        if (squad.aboard == 0 && edge == kRaidByLander) {
-            error = "nowhere clear for their landers";
+        squad.aboard = byDrop ? sendDrop(squad, aboard, squad.entry) : sendLanders(squad, aboard, squad.entry);
+        if (squad.aboard == 0 && edge < -1) {
+            error = byDrop ? "nowhere open enough for them to jump" : "nowhere clear for their landers";
             return false;
         }
         chosen.erase(chosen.begin(), chosen.begin() + squad.aboard);
