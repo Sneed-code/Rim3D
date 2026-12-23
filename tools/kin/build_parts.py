@@ -297,11 +297,12 @@ def assemble(body, kin, coat, name, share):
         back = np.full(len(ear), -1)
         back[mine] = np.arange(len(mine))
         quads = [back[f] for f in kin["ear_f"] if back[f].min() >= 0]
-        root, _ = point(ear[mine][kin["ear_v"][mine] < 0.08])
-        root = np.unique(root)
+        # The skin round its foot, not the points that went down behind the canal (they move with the head's shape as no ear does).
+        foot = ear[mine][(kin["ear_out"][mine] > 0.5) & (kin["ear_v"][mine] < 0.25)]
+        root = np.setdiff1d(np.unique(point(foot)[0]), kin["hole"])
         rng_root = rng.choice(root, 3) if len(root) >= 3 else np.repeat(root[:1], 3)
         inside = (1 - kin["ear_out"][mine]) * (1 + kin["ear_canal"][mine])     # past 1: how deep in the canal
-        base = ear[mine][kin["ear_v"][mine] < 0.08].mean(0)
+        base = foot.mean(0)
 
         def flat(q, turn=np.radians(-62)):
             """Under a hat the ears lie back against the skull."""

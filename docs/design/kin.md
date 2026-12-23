@@ -19,7 +19,10 @@ A pawn, woman or man, with a layer on top. Body, age, weight, build, clothes, ge
 | Ears, teeth, tongue, claws, whiskers, tail, longer locks | One mesh per kin and body on the body's skeleton (`tools/kin/build_parts.py`). Every piece knows the spot of skin it grows on and takes that skin's weights and its move under every slider and face unit |
 | Skin | Nose, lips, eyelids, pads, ears' insides and bare skin take the kin's own skin colour (dark grey, black, brown, pinkish) |
 
-The ears are cupped shells with thickness, two folds of gristle inside and a dark canal going in (`ears.py`).
+The ears grow out of the skull (`ears.py`, one rule for any head): where the cup meets the skull its inner skin turns down into a funnel, a low
+lip laid on the skull closes the front, and the skull's own skin under it is drawn away behind the canal (part of `Kin<Kin>Head`). Skull fur
+runs up to the lip and stops. `earclay.py` shows the ears of every head plain and close up: no skull may show inside. `fatclay.py` shows the
+heads on the fattest and most muscular bodies (`builds.py` first, with MakeHuman's data).
 
 **Motion:** the parts follow the body's own skeleton, so locks and tail jiggle and swing with the settings every pawn has; nothing is special to kin.
 

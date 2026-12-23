@@ -10,7 +10,7 @@ def go(tag,scan=True):
     if scan:
         Z=np.load(SRC+'skin.npz'); t=Z['t']; one('cl_'+KIN+'_scan',dict(scan=(Z['p'],t,(.4,.38,.36))))
     for sex in('CreatorFemale','CreatorMale'):
-        G=settle(design(sex)); Y=over_eye(G,G['Y']); Q,EF,*_=animal_ear(sex=='CreatorFemale'); q2,f2=other(Q,EF)
+        G=settle(design(sex)); EAR,DENT,_=ear_of(G,sex=='CreatorFemale'); Y=over_eye(G,G['Y'])+DENT; Q,EF=EAR['Q'],EAR['F']; q2,f2=other(Q,EF)
         P=dict(body=(Y/100,[q for q in G['F'] if G['near'][q].all()],(.4,.38,.36)),ears=(Q/100,EF,(.4,.38,.36)),ears2=(q2/100,f2,(.4,.38,.36)))
         for i,(v,f,c) in enumerate(eyeballs(G)): P['eye%d'%i]=(v/100,f,(.7,.55,.1))
         one('cl_%s_%s'%(KIN,sex[7]),P)

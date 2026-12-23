@@ -1,5 +1,5 @@
 """A whole kin: the pawn's body with its own sliders, the animal's head, paws, tail and coat, dressed and posed for a picture."""
-from pan1 import *; from face import settle,carry,moved,teeth,jawmove; from expr import MIX
+from pan1 import *; from ears import seated; from face import settle,carry,moved,teeth,jawmove; from expr import MIX
 import paws,os
 BUILD={'CreatorFemale':{'ShapeWaistLo':.4,'ShapeHipsHi':.35,'ShapeThighsHi':.35,'Muscular':.25},
        'CreatorMale':{'Muscular':.5,'ShapeShouldersHi':.3,'ShapeNeckHi':.5,'ShapeWaistLo':.3}}
@@ -100,7 +100,7 @@ def animalface(col,X,w,K,coat):
     else: m=np.clip(lum(so)/.24,.25,2.2); r=np.array(K['base'])*(1-.55*ss(1.2,1.9,m))*np.minimum(m,1.15)+np.array(K['pale'])*.75*ss(1.2,1.9,m)
     out[i]=out[i]*(1-f)+r*f; return out
 def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,seed=3,dens=1.,hboost=3.,mix=None,probe=False):
-    rng=np.random.default_rng(seed); w=sex=='CreatorFemale'; K=COATS[coat]; G=settle(design(sex)); MV=moved(G,carry(G),mix) if mix else 0; te=teeth(G) if mix and mix.get('jawOpen') else []; jm=jawmove(G,None,mix) if te else None; F0=fields(G,sex); G['Y']=over_eye(G,G['Y']+MV); D=G['D']; T,A=G['T'],G['A']; c=G['c']*100; V0=D['body_co'].astype(float)*100; g=list(D['body_g']); W=D['body_w']; bh={q:x*100 for q,x in zip(D['bones'],D['bh'])}
+    rng=np.random.default_rng(seed); w=sex=='CreatorFemale'; K=COATS[coat]; G=settle(design(sex)); MV=moved(G,carry(G),mix) if mix else 0; te=teeth(G) if mix and mix.get('jawOpen') else []; jm=jawmove(G,None,mix) if te else None; F0=fields(G,sex); EAR,DENT,HOLE=ear_of(G,w); F0['bare']=np.maximum(F0['bare'],HOLE); F0['L']=F0['L']*np.minimum(*[.55+.45*ss(.2,2.4,cKDTree(EAR['loop']*[s_,1,1]).query(G['Y'])[0]) for s_ in(1,-1)]); G['Y']=over_eye(G,G['Y']+MV)+DENT; D=G['D']; T,A=G['T'],G['A']; c=G['c']*100; V0=D['body_co'].astype(float)*100; g=list(D['body_g']); W=D['body_w']; bh={q:x*100 for q,x in zip(D['bones'],D['bh'])}
     pr=preset(D,'body_',BUILD[sex]); hy,pad,t1=paws.hands(V0,W,g,bh,None); fy,pad2,t2=paws.feet(V0,A,bh,W,g); pad=np.maximum(pad,pad2)
     face=G['near']*ss(-11,-7,G['V'][:,2]); P0=V0+pr*(1-face[:,None])+(G['Y']-G['V'])+(hy-V0)+(fy-V0)+(paws.build(V0,W,g,bh,KIN,w)-V0); N=vnorm(P0,T)
     Fh=F0; d,L,bare=bodyfields(sex,D,P0,N,pad,c); q=ss(-19,-12,G['V'][:,2])*G['near']; q=np.maximum(q,ss(-15,-11,G['V'][:,2])); q1=q[:,None]
@@ -128,7 +128,7 @@ def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,se
         pale=np.maximum(pale,(1-F_)*np.maximum.reduce([tr*ss(.35,.95,-N[:,1])*np.exp(-(P0[:,0]/9)**2)*.9,np.exp(-((vz+13)/6)**2)*ss(0,.8,-N[:,1]),fine*.55,.5*ss(0,.9,-N[:,1])*(1-tr)*(vz<-20)]))
         back=(1-F_)*ss(.1,.9,N[:,1])*(tr+.5*th)
         dark=np.clip(np.maximum.reduce([F_*bridge*.75,F_*fore*.65,rim_*.95,back*.85,F_*ss(5,8,vy)*.7,(1-F_)*ss(-20,-14,vz)*ss(0,.7,N[:,1])*.8]),0,1)*(1-pale)
-    if probe: return dict(G=G,P0=P0,N=N,L=L,d=d,bare=bare,lift=lift,pad=pad,pale=pale,dark=dark,ci=ci,size=size_,solid=solid,hz=hz,V0=V0,W=W,g=gl,bh=bh,T=T,Fh=Fh)
+    if probe: return dict(EAR=EAR,G=G,P0=P0,N=N,L=L,d=d,bare=bare,lift=lift,pad=pad,pale=pale,dark=dark,ci=ci,size=size_,solid=solid,hz=hz,V0=V0,W=W,g=gl,bh=bh,T=T,Fh=Fh)
     S={}
     def add(n_,v,f,**kw):
         S[n_+'_v']=np.asarray(v)/100; a=np.empty(len(f),object); a[:]=[tuple(q) for q in f]; S[n_+'_f']=a
@@ -177,21 +177,23 @@ def kin(sex,coat='black',iris=(.50,.40,.07),n=450000,p={},clothes=(),box=None,se
     if inhead:
         for i,(v,f,cc) in enumerate(eyeballs(G,iris if KIN!='wolf' else (.46,.27,.05),pupil=.38)): add('eye%d'%i,hd(v),f,c=cc)
         for i,q_ in enumerate(te): add('t%d'%i,hd(jm(q_['p']) if q_['low'] else q_['p']),q_['f'].tolist(),c=np.ones((len(q_['p']),1))*np.array(dict(tooth=(.72,.66,.52),gum=(.20,.07,.07),tongue=(.42,.13,.13))[q_['kind']]))
-        Q,EF,out,vv,aa,up=animal_ear(w); can_=ear.canal
+        Q,EF,out,vv,aa,up,can_=[EAR[k] for k in('Q','F','out','v','a','up','canal')]
         for s_ in(1,-1):
             q_,f=(Q,EF) if s_>0 else other(Q,EF); et=tri(f); u=up*[s_,1,1]; en=vnorm(q_,et); en*=np.where((en[:,1]>0)==(out>.5),1,-1)[:,None]*1.; ed=unit(np.ones((len(q_),1))*u); ed=unit(ed-(ed*en).sum(1)[:,None]*en); inw=unit(ed*.7+unit(np.array([-s_*.35,-.35,.9]))*.6)
-            spot=np.exp(-(aa/.5)**2-((vv-.5)/.2)**2)*(coat!='black' and KIN!='wolf'); ec_=(np.array(K['spot']) if KIN!='wolf' else .45*np.array(K['spot'])+.55*np.array(K['warm']))*(1-spot[:,None])+spot[:,None]*np.array(K['pale']); qp,en=hd(q_,en); _,ed=hd(q_,ed); _,inw=hd(q_,inw)
-            add('ear%d'%(s_>0),qp,f,c=np.where(out[:,None]>.5,ec_,(np.array(K['skin'])*1.6+[.03,.012,.01])*(1-.75*ss(.55,.08,vv))[:,None]*(1-.985*can_[:,None])))
-            rim=ss(.75,1.0,np.maximum(np.abs(aa),vv)); fo=dict(L=.36+.15*rim-.10*vv,d=ed,N=en,bare=np.where(out>.5,0,1.),lift=.08*np.ones(len(q_))); m_=int(max(n*dens*.05,9000)); c1,l1,k1,b1=grow_fur(qp,et,fo,m_,rng); CC.append(c1); BB.append((ec_[et[k1]]*b1[...,None]).sum(1)*rng.lognormal(0,.22,(len(c1),1))); WW.append(np.ones(len(c1)))
-            fi=dict(L=(1.3+2.2*np.abs(aa)**2*(1-vv))*(1-.72*vv),d=inw,N=en,bare=np.where(out<.5,np.maximum(np.clip(.36-.62*np.abs(aa)-.15*(1-vv),0,.45),ss(.55,.9,can_)),1.),lift=.30*np.ones(len(q_))); c2,l2,_,_=grow_fur(qp,et,fi,int(m_*.8),rng,clump=.6); CC.append(c2); BB.append((np.array([.10,.08,.068]) if coat=='black' else np.array(K['pale']))*rng.lognormal(0,.25,(len(c2),1))); WW.append(np.full(len(c2),1.2))
+            spot=np.exp(-(aa/.5)**2-((vv-.5)/.2)**2)*(coat!='black' and KIN!='wolf'); ec_=(np.array(K['spot']) if KIN!='wolf' else .45*np.array(K['spot'])+.55*np.array(K['warm']))*(1-spot[:,None])+spot[:,None]*np.array(K['pale']); qp,en=hd(q_,en); _,ed=hd(q_,ed); ok_=np.where((HOLE==0)&G['near'])[0]; ni=ok_[cKDTree(P[ok_]).query(qp,k=4)[1]]; low_=ss(.42,.10,vv)[:,None]; ec_=ec_*(1-low_)+low_*vc[ni].mean(1)/.6; fr_=((EAR['front']>0)&(out>.5))[:,None]; ed=np.where(fr_,unit(d[ni].mean(1)-(d[ni].mean(1)*en).sum(1)[:,None]*en),ed); _,inw=hd(q_,inw)
+            add('ear%d'%(s_>0),qp,f,c=np.where(out[:,None]>.5,ec_,(np.array(K['skin'])*1.6+[.03,.012,.01])*(1-.30*ss(.55,.08,vv))[:,None]*(1-.985*can_[:,None])))
+            rim=ss(.75,1.0,np.maximum(np.abs(aa),vv)); fo=dict(w=1+3.*fr_[:,0],L=np.where(fr_[:,0],np.clip(L[ni].mean(1),.35,.9),.36+.15*rim-.10*vv),d=ed,N=en,bare=np.where(out>.5,0,1.),lift=.08*np.ones(len(q_))); m_=int(max(n*dens*.05,9000)); c1,l1,k1,b1=grow_fur(qp,et,fo,m_,rng); CC.append(c1); BB.append((ec_[et[k1]]*b1[...,None]).sum(1)*rng.lognormal(0,.22,(len(c1),1))); WW.append(np.ones(len(c1)))
+            fi=dict(L=(1.3+2.2*np.abs(aa)**2*(1-vv))*(1-.72*vv),d=inw,N=en,bare=np.where((out<.5)&(EAR['front']<.5),np.maximum(np.clip(.36-.62*np.abs(aa)-.15*(1-vv),0,.45),ss(.15,.5,can_)),1.),lift=.30*np.ones(len(q_))); c2,l2,_,_=grow_fur(qp,et,fi,int(m_*.8),rng,clump=.6); CC.append(c2); BB.append((np.array([.10,.08,.068]) if coat=='black' else np.array(K['pale']))*rng.lognormal(0,.25,(len(c2),1))); WW.append(np.full(len(c2),1.2))
         S['wh_p']=hd(whiskers(G,rng,w))/100; S['wh_c']=np.ones((len(S['wh_p']),3))*.6
     cp_,cf=paws.claws(t1+t2); own=[f'{q_}_{sd}' for q_,sd in [(x[3],x[4]) for x in t1+t2]]; cw=np.zeros((len(cp_),len(gl))); per=len(cp_)//len(t1+t2)
     for i,x in enumerate(t1+t2): cw[i*per:(i+1)*per,gl.index(('ball_' if x[3].startswith('toe') else x[3]+'_03_')+x[4])]=1
     add('claw',pose(cp_,cw,g,S_),cf,c=np.ones((len(cp_),1))*np.array([.035,.028,.024] if coat in('black',) else [.16,.12,.09]))
     S['fur_p']=np.vstack(CC)/100; S['fur_c']=np.vstack(BB); S['fur_w']=np.concatenate(WW)*np.where(S['fur_p'][:,0,2]*100>c[2]-9,.72,1); print(sex,'hairs',len(S['fur_p']),'verts under cloth',hid.sum())
     return S,mats,hd([[0,0,0]])[0]/100
-def animal_ear(w):
-    return ear(6.9 if w else 6.2,6.6 if w else 6.6,rnd=.8,seat=(5.4,4.4,4.6) if w else (6.2,4.6,3.7),lean=36,turn=30,back=6) if KIN!='wolf' else ear(9.4 if w else 9.8,7.4 if w else 8.0,rnd=.20,cup=1.0,seat=(4.9,4.8,3.9) if w else (5.6,5.0,3.5),lean=20,turn=20,back=4)
+def ear_of(G,w):
+    "the kin's left ear on this head, how the skull opens under both, and where its fur stops"
+    E=np.array(G['A'].tocoo().nonzero()).T; use=(G['near']&(G['V'][:,2]>-3)&(G['ear']==0)&~G['ins'])
+    return seated(KIN,w,G['Y'],G['T'],vnorm(G['Y'],G['T']),use,E[E[:,0]<E[:,1]])
 def whiskers(G,rng,w):
     Y=G['Y']; out=[]; t=cKDTree(Y)
     for s_ in(1,-1):
@@ -210,7 +212,7 @@ def job(name,sex,coat,what,views,spp=40,mix='rest',res=None,iris=(.50,.40,.07)):
     "write one picture's scene: what = full, bust, hand or foot"
     sex={'f':'CreatorFemale','m':'CreatorMale'}[sex]; q=dict(p=dict(POSE[sex]),clothes=WEAR[sex],coat=coat,mix=MIX[mix],iris=iris); w=sex=='CreatorFemale'
     if what=='full': S,m,e=kin(sex,n=700000,**q); V_=dict(front=(18,2),back=(160,4)); J=dict(at=[0,.05,.80 if w else .88],dist=4.6,lens=70,res=[640,1000],hair=dict(fur=dict(rad=.00020),wh=dict(rad=.0003)))
-    elif what=='bust': S,m,e=kin(sex,n=520000,box=[[-.45,-.6,1.02],[.45,.6,2.2]],**q); V_=dict(ear2=(22,-4,.30,(e[0]+.06,e[1]+.045,e[2]+.055)),ear=(-6,8,.42,(e[0]+.055,e[1]+.03,e[2]+.06)),front=(-14,2),q=(38,4),side=(80,3),face=(20,1,.80,(e[0],e[1]+.02,e[2]-.025)),face2=(-32,1,.80,(e[0],e[1]+.02,e[2]-.025))); J=dict(at=[0,e[1]+.03,e[2]-.07],dist=1.35,lens=85,res=[800,900],hair=dict(fur=dict(rad=.000075),wh=dict(rad=.00012,rough=.2)))
+    elif what=='bust': S,m,e=kin(sex,n=520000,box=[[-.45,-.6,1.02],[.45,.6,2.2]],**q); V_=dict(ear3=(48,12,.34,(e[0]+.06,e[1]+.045,e[2]+.055)),ear2=(22,-4,.30,(e[0]+.06,e[1]+.045,e[2]+.055)),ear=(-6,8,.42,(e[0]+.055,e[1]+.03,e[2]+.06)),front=(-14,2),q=(38,4),side=(80,3),face=(20,1,.80,(e[0],e[1]+.02,e[2]-.025)),face2=(-32,1,.80,(e[0],e[1]+.02,e[2]-.025))); J=dict(at=[0,e[1]+.03,e[2]-.07],dist=1.35,lens=85,res=[800,900],hair=dict(fur=dict(rad=.000075),wh=dict(rad=.00012,rough=.2)))
     elif what=='hand': S,m,e=kin(sex,n=160000,box=[[.25,-.6,.6],[.75,.3,1.15]],**q); c_=S['body_v'][np.array(sorted({i for f in S['body_f'] for i in f}))]; c_=c_[c_[:,0]>c_[:,0].max()-.14].mean(0); V_=dict(back=(75,35),palm=(-75,-10)); J=dict(at=list(map(float,c_)),dist=.72,lens=85,res=[700,700],hair=dict(fur=dict(rad=.00006)))
     else: S,m,e=kin(sex,n=160000,box=[[0,-.6,-.1],[.4,.3,.3]],**q); V_=dict(foot=(25,28)); J=dict(at=[.17,-.12,.05],dist=.85,lens=85,res=[700,700],hair=dict(fur=dict(rad=.00006)))
     np.savez(name+'_s.npz',**S); ms=dict(body=dict(bump=900,sub=2),eye0=dict(coat=1.,rough=.3),eye1=dict(coat=1.,rough=.3),ear0=dict(rough=.6,sub=1),ear1=dict(rough=.6,sub=1),claw=dict(rough=.3),tail=dict(rough=.6),**m,**{'t%d'%i:dict(rough=.22) for i in range(60)}); ms={k:x for k,x in ms.items() if k+'_v' in S}

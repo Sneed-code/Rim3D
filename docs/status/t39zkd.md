@@ -5,7 +5,8 @@ Branch on top of `claude/project-thread-mks6fz-empire` and the harpies (x9nzvn);
 - **What:** any pawn, woman or man, can be a panther-kin or wolf-kin: animal head with the full set of face units, short fur in the
   skin, ears, tail, claws, paws, own skin tones; eight coats; sliders and colours on the character screens. Two lineages (looks only).
 - **Second art pass** (sneed: "blocky", "they need ear canals"): heads nearer the scans, real ears, bodies of their own, longer fur.
-- **Merged in:** the body builds (3ior03 as of 9a3f759a). Its next final commit has to be merged before the bodies are remade.
+- **Merged in:** the finished body builds (3ior03, 97b91c95). Heads looked at on the obese and massive bodies: necks join.
+- **Ears, third pass** (sneed: "no canal tho. just the skull"): the skull opens under each ear into a lip and a funnel.
 - **Checked in the cloud:** sim build and tests, `check_defs`, `uecheck`, the parts build in Blender for both bodies. **Never compiled in Unreal; seen only in Blender pictures.**
 - **Needs on the PC:** `assets/raw/kin` (not in Git; `t39zkd/kin_pack.zip` in the project files), then creator-bodies, garments-fit,
   kin-parts, makehuman-bodies, makehuman-garments, kin-art, suit-art. The long ones are the harpies' too: run them once for both.
