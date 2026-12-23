@@ -161,7 +161,7 @@ TEST_CASE("the same settlement is always laid out the same way") {
     CHECK(settlementCount(*a, "Wall") == settlementCount(*b, "Wall"));
 }
 
-TEST_CASE("a tribe's settlement has no wall round it") {
+TEST_CASE("a peaceful clan's village has walls of its own and no wall round it") {
     Sim colony(settlementColonySettings(), settlementDefs());
     const int fray = settlementTileOf(colony, "FrayCompact");
     const int clan = settlementTileOf(colony, "ClanGentle");
@@ -169,8 +169,10 @@ TEST_CASE("a tribe's settlement has no wall round it") {
     SETTLEMENT_REQUIRE(clan >= 0);
     auto walled = settlementMap(colony, fray);
     auto tribe = settlementMap(colony, clan);
-    CHECK(settlementCount(*tribe, "Wall") > 0);
-    CHECK(settlementCount(*tribe, "Wall") < settlementCount(*walled, "Wall"));
+    CHECK(settlementCount(*walled, "Wall") > 0);
+    CHECK(settlementCount(*tribe, "Wall") == 0);  // mat, cane and mud (docs/design/faction-towns.md)
+    CHECK(settlementCount(*tribe, "TW_WallMat") + settlementCount(*tribe, "TW_WallBamboo") + settlementCount(*tribe, "TW_WallMud") > 150);
+    CHECK(settlementCount(*tribe, "TW_Palisade") == 0);
     const Visit* visit = settlementVisit(*tribe);
     SETTLEMENT_REQUIRE(visit != nullptr);
     CHECK(visit->trader != kNoEntity);

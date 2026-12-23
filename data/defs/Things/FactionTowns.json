@@ -1,0 +1,1058 @@
+[
+ {
+  "defName": "TW_WallMud",
+  "visual": {
+   "surface": "wall_town_mud",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "daubed wall",
+  "description": "Clay pressed onto sticks by hand. The hands still show.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0.3
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallMat",
+  "visual": {
+   "surface": "wall_town_mat",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "mat wall",
+  "description": "Split cane woven tight over poles. It keeps out rain and very little else.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 1.2
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallBamboo",
+  "visual": {
+   "surface": "wall_town_bamboo",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "bamboo wall",
+  "description": "Whole canes lashed side by side.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 195,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallScrap",
+  "visual": {
+   "surface": "wall_town_scrap",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sheet-iron wall",
+  "description": "Roofing iron from somebody else's roof.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallContainer",
+  "visual": {
+   "surface": "wall_town_container",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "container wall",
+  "description": "The side of a freight container, cut to fit and welded badly.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 400,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallPlank",
+  "visual": {
+   "surface": "wall_town_plank",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "scrap-plank wall",
+  "description": "Boards of every length, nailed over the gaps between other boards.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 195,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallConcord",
+  "visual": {
+   "surface": "wall_town_concord",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "Concord panel wall",
+  "description": "White ceramic plate over a steel frame, made on one world and bolted up on hundreds.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 560,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Palisade",
+  "visual": {
+   "surface": "wall_town_logs",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "palisade",
+  "description": "Trunks set in a ditch and sharpened.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.8
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartScrap",
+  "visual": {
+   "surface": "wall_town_rust",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "scrap rampart",
+  "description": "Car bodies, plate and roofing iron, welded into something that stops bullets.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 400,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartConcord",
+  "visual": {
+   "surface": "wall_town_concrete",
+   "link": {
+    "thickness": 0.5
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.45,
+      0.38
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "Concord rampart",
+  "description": "Cast concrete faced with armour plate. It leans on nobody.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 840,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WatchTower",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WatchTower/SM_TW_WatchTower.SM_TW_WatchTower",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "watch platform",
+  "description": "A platform on poles, a ladder, and somebody who sees you first.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WatchScrap",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WatchScrap/SM_TW_WatchScrap.SM_TW_WatchScrap",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "scrap watchtower",
+  "description": "Scaffold pipe and a sheet-iron box, with a view of the road.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WatchConcord",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WatchConcord/SM_TW_WatchConcord.SM_TW_WatchConcord",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "Concord watchtower",
+  "description": "A slim white tower with a gallery of armoured glass.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 900,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Totem_A",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Totem_A/SM_TW_Totem_A.SM_TW_Totem_A",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "ancestor post",
+  "description": "Faces cut one above the other. The lowest is the oldest.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Totem_B",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Totem_B/SM_TW_Totem_B.SM_TW_Totem_B",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hornbill post",
+  "description": "A carved post with outspread wings on top.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LogBench",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LogBench/SM_TW_LogBench.SM_TW_LogBench",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "log seat",
+  "description": "Half a trunk, flat side up, worn smooth.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.25,
+  "stats": {
+   "maxHitPoints": 90,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_DryingRack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_DryingRack/SM_TW_DryingRack.SM_TW_DryingRack",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "drying rack",
+  "description": "Strips of meat and split fish out of reach of the dogs.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 60,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Jars",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Jars/SM_TW_Jars.SM_TW_Jars",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "clay jars",
+  "description": "Water, palm oil, and one nobody opens.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Baskets",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Baskets/SM_TW_Baskets.SM_TW_Baskets",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "baskets",
+  "description": "Woven baskets of roots and grain.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 40,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WoodPile",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_WoodPile/SM_TW_WoodPile.SM_TW_WoodPile",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "woodpile",
+  "description": "Firewood split and stacked for the wet months.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TrophyPole",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TrophyPole/SM_TW_TrophyPole.SM_TW_TrophyPole",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "trophy pole",
+  "description": "Skulls and torn helmets on a crossbar, turned to face whoever comes.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 80,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_ScrapHeap",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_ScrapHeap/SM_TW_ScrapHeap.SM_TW_ScrapHeap",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "scrap heap",
+  "description": "Everything that might be worth something, in one pile.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BurnBarrel",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BurnBarrel/SM_TW_BurnBarrel.SM_TW_BurnBarrel",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "burn barrel",
+  "description": "A drum with holes punched in it and a fire that never quite goes out.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else.",
+  "glower": {
+   "radius": 8.0,
+   "lift": 1.1,
+   "color": [
+    0.85,
+    0.5,
+    0.22
+   ]
+  }
+ },
+ {
+  "defName": "TW_OilDrums",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_OilDrums/SM_TW_OilDrums.SM_TW_OilDrums",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "oil drums",
+  "description": "Four drums. Three are empty.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_TyreStack",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_TyreStack/SM_TW_TyreStack.SM_TW_TyreStack",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "tyre stack",
+  "description": "Bald tyres, good for cover and for burning.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 100,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Wreck",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Wreck/SM_TW_Wreck.SM_TW_Wreck",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "stripped car",
+  "description": "No wheels, no engine, no glass. A cat lives in it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   2,
+   4
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 350,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Monument",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Monument/SM_TW_Monument.SM_TW_Monument",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "orbit monument",
+  "description": "A bronze ring round a star of polished stone: the Concord's mark, and the hour, for anyone who can read it.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "stats": {
+   "maxHitPoints": 600,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_LampPylon",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_LampPylon/SM_TW_LampPylon.SM_TW_LampPylon",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "lamp pylon",
+  "description": "A white pylon with a warm light in its head.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.3,
+  "stats": {
+   "maxHitPoints": 150,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else.",
+  "glower": {
+   "radius": 10.0,
+   "lift": 3.0,
+   "color": [
+    0.95,
+    0.8,
+    0.55
+   ]
+  }
+ },
+ {
+  "defName": "TW_BannerMast",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BannerMast/SM_TW_BannerMast.SM_TW_BannerMast",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "banner mast",
+  "description": "A steel mast with a long crimson cloth.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.2,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 0.3
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_StonePlanter",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_StonePlanter/SM_TW_StonePlanter.SM_TW_StonePlanter",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "stone planter",
+  "description": "Clipped green in a trough of white stone.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 220,
+   "flammability": 0.1
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SupplyCrate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SupplyCrate/SM_TW_SupplyCrate.SM_TW_SupplyCrate",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "supply crate",
+  "description": "A sealed Concord crate, stencilled and counted.",
+  "source": "ours (docs/design/faction-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ }
+]

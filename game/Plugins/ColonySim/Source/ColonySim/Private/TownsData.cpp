@@ -211,6 +211,11 @@ std::string TownBrain::saveText() const {
         j["mapW"] = t.mapW;
         j["mapH"] = t.mapH;
         j["visit"] = t.visit;
+        if (!t.style.empty()) {
+            j["style"] = t.style;
+            j["styleSeed"] = std::to_string(t.styleSeed);
+            j["styleWall"] = {t.wallX, t.wallY, t.wallW, t.wallH};
+        }
         j["offered"] = townCounts(t.offered);
         j["offeredSilver"] = t.offeredSilver;
         j["nextResident"] = t.nextResident;
@@ -310,6 +315,14 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
         t.mapW = static_cast<int>(townInt(j, "mapW"));
         t.mapH = static_cast<int>(townInt(j, "mapH"));
         t.visit = static_cast<uint32_t>(townInt(j, "visit"));
+        t.style = townStr(j, "style");
+        t.styleSeed = townU64(j, "styleSeed");
+        if (const TownJson& w = townArr(j, "styleWall"); w.size() == 4 && w[0].is_number() && w[1].is_number() && w[2].is_number() && w[3].is_number()) {
+            t.wallX = w[0].get<int>();
+            t.wallY = w[1].get<int>();
+            t.wallW = w[2].get<int>();
+            t.wallH = w[3].get<int>();
+        }
         t.offered = townReadCounts(j, "offered");
         t.offeredSilver = static_cast<int>(townInt(j, "offeredSilver"));
         t.nextResident = static_cast<uint32_t>(townInt(j, "nextResident", 1));

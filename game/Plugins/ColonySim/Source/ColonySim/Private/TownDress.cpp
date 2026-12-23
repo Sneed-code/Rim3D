@@ -1,0 +1,452 @@
+// The looks of a faction's town by rules (docs/design/faction-towns.md).
+#include "ColonySim/TownDress.h"
+
+#include "ColonySim/Map.h"
+#include "ColonySim/Random.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Things.h"
+#include "ColonySim/TownGen.h"
+#include "ColonySim/Towns.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+// The sim builds without exceptions, so the JSON library must not throw (see Replay.cpp).
+#ifndef JSON_NOEXCEPTION
+#define JSON_NOEXCEPTION
+#endif
+#include "nlohmann/json.hpp"
+
+namespace colony {
+
+namespace {
+
+// Names are prefixed because Unreal's unity builds merge .cpp files together.
+using TownDressJson = nlohmann::json;
+
+const TownDressJson& townDressAt(const TownDressJson& j, const std::string& key) {
+    static const TownDressJson none;
+    if (!j.is_object()) {
+        return none;
+    }
+    const auto it = j.find(key);
+    return it != j.end() ? *it : none;
+}
+// The kind's own entry, or the one for every kind.
+const TownDressJson& townDressFor(const TownDressJson& j, const std::string& kind) {
+    const TownDressJson& own = townDressAt(j, kind);
+    return own.is_null() ? townDressAt(j, "default") : own;
+}
+std::string townDressText(const TownDressJson& j, const std::string& key) {
+    const TownDressJson& v = townDressAt(j, key);
+    return v.is_string() ? v.get<std::string>() : std::string();
+}
+float townDressNum(const TownDressJson& j, const std::string& key, float fallback) {
+    const TownDressJson& v = townDressAt(j, key);
+    return v.is_number() ? v.get<float>() : fallback;
+}
+
+uint64_t townDressHash(uint64_t seed, const std::string& text, uint64_t salt) {
+    uint64_t h = splitMix64(seed ^ salt);
+    for (const char c : text) {
+        h = splitMix64(h ^ static_cast<uint64_t>(static_cast<unsigned char>(c)));
+    }
+    return h;
+}
+uint64_t townDressRoll(uint64_t seed, int x, int y, uint64_t salt) {
+    return splitMix64(seed ^ salt ^ (static_cast<uint64_t>(static_cast<uint32_t>(x)) << 32) ^ static_cast<uint32_t>(y));
+}
+float townDressShare(uint64_t roll) { return static_cast<float>(roll >> 40) / 16777216.0f; }
+
+const TownDressJson& townDressPick(const TownDressJson& list, uint64_t roll) {
+    static const TownDressJson none;
+    if (!list.is_array() || list.empty()) {
+        return none;
+    }
+    float total = 0.0f;
+    for (const TownDressJson& e : list) total += townDressNum(e, "weight", 1.0f);
+    float at = townDressShare(roll) * total;
+    for (const TownDressJson& e : list) {
+        at -= townDressNum(e, "weight", 1.0f);
+        if (at < 0.0f) return e;
+    }
+    return list.back();
+}
+
+const TownDressJson& townDressFace(const TownDressJson& dress, const std::string& kind, uint64_t seed, const std::string& plot) {
+    return townDressPick(townDressFor(townDressAt(dress, "faces"), kind), townDressHash(seed, plot, 0x66616365ULL));
+}
+
+// One of a list of names.
+std::string townDressName(const TownDressJson& list, uint64_t roll) {
+    if (!list.is_array() || list.empty()) {
+        return std::string();
+    }
+    const TownDressJson& e = list[static_cast<size_t>(roll % list.size())];
+    return e.is_string() ? e.get<std::string>() : std::string();
+}
+
+// A side of a building: the way out of it, and the yaw of a piece whose front looks that way.
+struct TownDressSide {
+    int outX, outY;    // out of the building
+    int leftX, leftY;  // to the left as one looks at the side from outside, in cells. On screen east is to the left of south.
+    float yaw;
+};
+constexpr TownDressSide kTownDressSides[4] = {{0, -1, 1, 0, 0.0f}, {1, 0, 0, 1, 90.0f}, {0, 1, -1, 0, 180.0f}, {-1, 0, 0, -1, 270.0f}};  // S E N W
+
+constexpr float kTownDressFace = 0.125f;  // from the middle of a wall's cell to its face
+
+class TownDresser {
+public:
+    TownDresser(const TownDressJson& dress, const TownDressPlan& plan, const TownDressSight& sight) : dress_(dress), plan_(plan), sight_(sight) {}
+
+    std::vector<SiteDressPiece> run() {
+        for (const TownDressHouse& h : plan_.houses) {
+            if (h.rect.sizeX >= 3 && h.rect.sizeY >= 3) {
+                walls(h);
+                roof(h);
+            }
+        }
+        rampart();
+        return std::move(out_);
+    }
+
+private:
+    void put(const std::string& mesh, float x, float y, float z, float yaw, bool overhead = false, float tall = 1.0f) {
+        if (mesh.empty()) {
+            return;
+        }
+        SiteDressPiece p;
+        p.mesh = mesh;
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        p.yaw = yaw;
+        p.overhead = overhead;
+        p.tall = tall;
+        out_.push_back(std::move(p));
+    }
+
+    // The cell at step `i` along side `s` of a rect, from its left end as seen from outside.
+    static CellPos cellOn(const CellRect& r, int s, int i) {
+        const int x1 = r.minX + r.sizeX - 1, y1 = r.minY + r.sizeY - 1;
+        switch (s) {
+            case 0: return CellPos{x1 - i, r.minY, 0};
+            case 1: return CellPos{x1, y1 - i, 0};
+            case 2: return CellPos{r.minX + i, y1, 0};
+            default: return CellPos{r.minX, r.minY + i, 0};
+        }
+    }
+    static int lengthOf(const CellRect& r, int s) { return s % 2 == 0 ? r.sizeX : r.sizeY; }
+
+    void onFace(const std::string& mesh, CellPos c, int s, float z = 0.0f) {
+        const TownDressSide& side = kTownDressSides[s];
+        put(mesh, static_cast<float>(c.x) + 0.5f + static_cast<float>(side.outX) * kTownDressFace,
+            static_cast<float>(c.y) + 0.5f + static_cast<float>(side.outY) * kTownDressFace, z, side.yaw);
+    }
+
+    void walls(const TownDressHouse& h) {
+        const TownDressJson& face = townDressFace(dress_, h.kind, plan_.seed, h.id);
+        const TownDressJson& pieces = townDressAt(face, "pieces");
+        const std::string window = townDressText(face, "window");
+        const std::string corner = townDressText(face, "corner");
+        const std::string door = [&] {
+            const TownDressJson& d = townDressFor(townDressAt(dress_, "door"), h.kind);
+            return d.is_string() ? d.get<std::string>() : std::string();
+        }();
+        const int every = std::max(2, static_cast<int>(townDressNum(dress_, "windowEvery", 4.0f)));
+        for (int s = 0; s < 4; ++s) {
+            const int n = lengthOf(h.rect, s);
+            const int shift = static_cast<int>(townDressRoll(plan_.seed, h.rect.minX + s, h.rect.minY, 0x77696EULL) % static_cast<uint64_t>(every));
+            for (int i = 0; i < n; ++i) {
+                const CellPos c = cellOn(h.rect, s, i);
+                if (sight_.door(c.x, c.y)) {
+                    onFace(door, c, s);
+                    continue;
+                }
+                if (!sight_.wall(c.x, c.y)) continue;
+                if (i == 0) {
+                    // Each corner once, on the side it is the left end of: the piece wraps round to the next side.
+                    put(corner, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, 0.0f, kTownDressSides[s].yaw);
+                }
+                if (i == 0 || i == n - 1) continue;
+                const uint64_t roll = townDressRoll(plan_.seed, c.x, c.y, 0x77616C6CULL);
+                const bool beside = sight_.door(c.x + kTownDressSides[s].leftX, c.y + kTownDressSides[s].leftY) ||
+                                    sight_.door(c.x - kTownDressSides[s].leftX, c.y - kTownDressSides[s].leftY);
+                const bool win = !beside && !window.empty() && i % every == shift && i > 1 && i < n - 2;
+                onFace(win ? window : townDressName(pieces, roll), c, s);
+                if (win || beside) continue;
+                extra("hang", c, s, 0x68616E67ULL);
+                extra("foot", c, s, 0x666F6F74ULL);
+            }
+        }
+    }
+
+    void extra(const char* list, CellPos c, int s, uint64_t salt) {
+        const TownDressJson& groups = townDressAt(dress_, list);
+        if (!groups.is_array()) return;
+        for (size_t g = 0; g < groups.size(); ++g) {
+            const uint64_t roll = townDressRoll(plan_.seed, c.x, c.y, salt + g);
+            if (townDressShare(roll) < townDressNum(groups[g], "chance", 0.0f)) {
+                onFace(townDressName(townDressAt(groups[g], "pieces"), splitMix64(roll)), c, s);
+                return;
+            }
+        }
+    }
+
+    // ---- roofs ----
+    // A roof is laid from the outside in: a tile at `along` metres from the left end of a side and `in` metres from its
+    // outer edge. It is there while the cell under it (the nearest one of the room, over a wall) is roofed.
+    struct RoofSide {
+        const CellRect* r;
+        int s;
+    };
+    bool covered(const CellRect& r, float x, float y) const {
+        const int cx = std::clamp(static_cast<int>(std::floor(x)), r.minX + 1, r.minX + r.sizeX - 2);
+        const int cy = std::clamp(static_cast<int>(std::floor(y)), r.minY + 1, r.minY + r.sizeY - 2);
+        return sight_.roofed(cx, cy);
+    }
+    void tile(const std::string& mesh, const RoofSide& on, float along, float in, float z, float turn = 0.0f, float tall = 1.0f) {
+        const TownDressSide& side = kTownDressSides[on.s];
+        const CellRect& r = *on.r;
+        const float x0 = static_cast<float>(on.s == 0 || on.s == 1 ? r.minX + r.sizeX : r.minX);
+        const float y0 = static_cast<float>(on.s == 1 || on.s == 2 ? r.minY + r.sizeY : r.minY);
+        const float x = x0 - static_cast<float>(side.leftX) * along - static_cast<float>(side.outX) * in;
+        const float y = y0 - static_cast<float>(side.leftY) * along - static_cast<float>(side.outY) * in;
+        // The middle of the tile says which cell it lies over.
+        if (covered(r, x - static_cast<float>(side.outX) * 0.5f, y - static_cast<float>(side.outY) * 0.5f)) {
+            put(mesh, x, y, z, side.yaw + turn, true, tall);
+        }
+    }
+
+    // Boards from the wall's top up to the slope: whole metres and a rest.
+    void boards(const std::string& mesh, const RoofSide& on, float along, float up) {
+        float z = kTownWallTop;
+        for (; up >= 1.0f; up -= 1.0f, z += 1.0f) tile(mesh, on, along, kTownFillIn, z);
+        if (up > 0.01f) tile(mesh, on, along, kTownFillIn, z, 0.0f, up);
+    }
+
+    void roof(const TownDressHouse& h) {
+        const TownDressJson& look = townDressPick(townDressFor(townDressAt(dress_, "roofs"), h.kind), townDressHash(plan_.seed, h.id, 0x726F6F66ULL));
+        const std::string kind = townDressText(look, "kind");
+        const std::string set = townDressText(look, "set");
+        const float rise = townDressNum(look, "rise", 0.5f);
+        const CellRect& r = h.rect;
+        if (kind == "Hip" || kind == "Gable") {
+            // The long sides carry the ridge; a square one runs front to back.
+            const bool alongX = r.sizeX > r.sizeY || (r.sizeX == r.sizeY && (h.facing == 'E' || h.facing == 'W'));
+            const int half = (alongX ? r.sizeY : r.sizeX) / 2;
+            const int length = alongX ? r.sizeX : r.sizeY;
+            const float top = kTownWallTop + static_cast<float>(half) * rise;
+            for (int s = 0; s < 4; ++s) {
+                const RoofSide on{&r, s};
+                const int n = lengthOf(r, s);
+                const bool main = (s % 2 == 0) == alongX;
+                if (kind == "Gable" && !main) {
+                    // The end: boards up to the slope, a slanted one on top.
+                    for (int i = 0; i < n; ++i) {
+                        const int up = std::min(i, n - 1 - i);
+                        const float mid = static_cast<float>(i) + 0.5f;
+                        boards(set + "_Fill", on, mid, static_cast<float>(up) * rise);
+                        tile(set + (i < half ? "_Tri_L" : "_Tri_R"), on, mid, kTownFillIn, kTownWallTop + static_cast<float>(up) * rise);
+                    }
+                    continue;
+                }
+                for (int k = 0; k < half; ++k) {
+                    const float z = kTownWallTop + static_cast<float>(k) * rise;
+                    const int cut = kind == "Hip" ? k : 0;
+                    if (kind == "Hip") {
+                        tile(set + "_Hip", on, static_cast<float>(k) + 0.5f, static_cast<float>(k), z);
+                    } else {
+                        tile(set + "_Verge_L", on, 0.0f, static_cast<float>(k), z);
+                        tile(set + "_Verge_R", on, static_cast<float>(n), static_cast<float>(k), z);
+                    }
+                    const int from = kind == "Hip" ? cut + 1 : 0, to = kind == "Hip" ? n - cut - 1 : n;
+                    for (int i = from; i < to; ++i) {
+                        slope(set, on, static_cast<float>(i) + 0.5f, static_cast<float>(k), z);
+                    }
+                }
+                for (int i = 0; i < n; ++i) {
+                    tile(set + "_Eave", on, static_cast<float>(i) + 0.5f, 0.0f, kTownWallTop);
+                }
+                if (kind == "Hip") {
+                    tile(set + "_EaveHip", on, 0.0f, 0.0f, kTownWallTop);
+                } else {
+                    tile(set + "_EaveVerge_L", on, 0.0f, 0.0f, kTownWallTop);
+                    tile(set + "_EaveVerge_R", on, static_cast<float>(n), 0.0f, kTownWallTop);
+                }
+            }
+            // The ridge, and what stands on its ends.
+            const RoofSide on{&r, alongX ? 0 : 1};
+            const int from = kind == "Hip" ? half : 0, to = kind == "Hip" ? length - half : length;
+            for (int i = from; i < to; ++i) {
+                tile(set + "_Ridge", on, static_cast<float>(i) + 0.5f, static_cast<float>(half), top);
+            }
+            const float end = kind == "Hip" ? 0.0f : kTownVerge;
+            tile(set + "_Finial", on, static_cast<float>(from) - end, static_cast<float>(half), top, 90.0f);
+            if (to > from) tile(set + "_Finial", on, static_cast<float>(to) + end, static_cast<float>(half), top, 270.0f);
+        } else if (kind == "Shed") {
+            // High over the front door, low at the back.
+            const int front = h.facing == 'S' ? 0 : h.facing == 'E' ? 1 : h.facing == 'N' ? 2 : 3;
+            const RoofSide back{&r, (front + 2) % 4};
+            const int n = lengthOf(r, back.s), deep = lengthOf(r, (back.s + 1) % 4);
+            for (int i = 0; i < n; ++i) {
+                const float mid = static_cast<float>(i) + 0.5f;
+                for (int k = 0; k < deep; ++k) slope(set, back, mid, static_cast<float>(k), kTownWallTop + static_cast<float>(k) * rise);
+                tile(set + "_Eave", back, mid, 0.0f, kTownWallTop);
+                tile(set + "_Top", back, mid, static_cast<float>(deep), kTownWallTop + static_cast<float>(deep) * rise);
+                boards(set + "_Fill", RoofSide{&r, front}, mid, static_cast<float>(deep) * rise);
+            }
+            for (int k = 0; k < deep; ++k) {
+                const float z = kTownWallTop + static_cast<float>(k) * rise;
+                tile(set + "_Verge_L", back, 0.0f, static_cast<float>(k), z);
+                tile(set + "_Verge_R", back, static_cast<float>(n), static_cast<float>(k), z);
+                // The sides under the slope: on the one to the left of the back the low end is on the right.
+                const RoofSide left{&r, (back.s + 1) % 4}, right{&r, (back.s + 3) % 4};
+                const float a = static_cast<float>(deep - k) - 0.5f, b = static_cast<float>(k) + 0.5f;
+                boards(set + "_Fill", left, a, static_cast<float>(k) * rise);
+                boards(set + "_Fill", right, b, static_cast<float>(k) * rise);
+                tile(set + "_Tri_R", left, a, kTownFillIn, z);
+                tile(set + "_Tri_L", right, b, kTownFillIn, z);
+            }
+        } else if (kind == "Flat") {
+            const RoofSide on{&r, 0};
+            for (int y = 0; y < r.sizeY; ++y) {
+                for (int x = 0; x < r.sizeX; ++x) {
+                    tile(set + "_Flat", on, static_cast<float>(x) + 0.5f, static_cast<float>(y), kTownWallTop);
+                    if (x > 1 && y > 1 && x < r.sizeX - 2 && y < r.sizeY - 2) onRoof(on, x, y, kTownWallTop);
+                }
+            }
+            for (int s = 0; s < 4; ++s) {
+                const RoofSide edge{&r, s};
+                for (int i = 1; i < lengthOf(r, s) - 1; ++i) {
+                    tile(set + "_Parapet", edge, static_cast<float>(i) + 0.5f, 0.0f, kTownWallTop);
+                }
+                tile(set + "_ParapetCorner", edge, 0.0f, 0.0f, kTownWallTop);
+            }
+            const TownDressJson& tops = townDressAt(dress_, "top");
+            if (const std::string crown = townDressText(tops, h.kind); !crown.empty()) {
+                const float cx = static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f, cy = static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f;
+                if (covered(r, cx, cy)) {
+                    put(crown, cx, cy, kTownWallTop, h.facing == 'S' ? 0.0f : h.facing == 'E' ? 90.0f : h.facing == 'N' ? 180.0f : 270.0f, true);
+                }
+            }
+        }
+    }
+
+    // A roof tile, and now and then something lying on it (a tyre holding the sheet down).
+    void slope(const std::string& set, const RoofSide& on, float along, float in, float z) {
+        const size_t before = out_.size();
+        const uint64_t roll = townDressRoll(plan_.seed, on.r->minX * 64 + static_cast<int>(along * 2.0f), on.r->minY * 64 + static_cast<int>(in) + on.s * 4096, 0x74696C65ULL);
+        tile(set + (roll % 3 == 0 ? "_Slope_B" : "_Slope"), on, along, in, z);
+        if (out_.size() == before) return;
+        const TownDressJson& groups = townDressAt(dress_, "roofTop");
+        if (!groups.is_array()) return;
+        for (const TownDressJson& g : groups) {
+            if (townDressShare(splitMix64(roll)) < townDressNum(g, "chance", 0.0f)) {
+                tile(townDressName(townDressAt(g, "pieces"), splitMix64(roll ^ 77)), on, along, in, z);
+                return;
+            }
+        }
+    }
+    void onRoof(const RoofSide& on, int x, int y, float z) {
+        const TownDressJson& groups = townDressAt(dress_, "roofTop");
+        if (!groups.is_array() || x % 3 != 0 || y % 3 != 0) return;  // never two side by side
+        const uint64_t roll = townDressRoll(plan_.seed, on.r->minX + x, on.r->minY + y, 0x746F70ULL);
+        for (const TownDressJson& g : groups) {
+            if (townDressShare(roll) < townDressNum(g, "chance", 0.0f) * 9.0f) {
+                tile(townDressName(townDressAt(g, "pieces"), splitMix64(roll)), on, static_cast<float>(x) + 0.5f, static_cast<float>(y), z);
+                return;
+            }
+        }
+    }
+
+    // ---- the town wall ----
+    void rampart() {
+        const TownDressJson& ramp = townDressAt(dress_, "rampart");
+        if (plan_.wall.sizeX < 3 || plan_.wall.sizeY < 3 || !ramp.is_object()) return;
+        const TownDressJson& pieces = townDressAt(ramp, "pieces");
+        const std::string corner = townDressText(ramp, "corner");
+        for (int s = 0; s < 4; ++s) {
+            const int n = lengthOf(plan_.wall, s);
+            for (int i = 0; i < n - 1; ++i) {  // a side's last cell is the next side's first
+                const CellPos c = cellOn(plan_.wall, s, i);
+                if (!sight_.wall(c.x, c.y)) continue;
+                const std::string name = i == 0 ? corner : townDressName(pieces, townDressRoll(plan_.seed, c.x, c.y, 0x72616D70ULL));
+                put(name, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, 0.0f, kTownDressSides[s].yaw);
+            }
+        }
+        if (plan_.gate.sizeX > 0) {
+            // The gate hangs on the wall at both its sides and falls with either.
+            const int y = plan_.gate.minY;
+            if (sight_.wall(plan_.gate.minX - 1, y) && sight_.wall(plan_.gate.minX + plan_.gate.sizeX, y)) {
+                put(townDressText(ramp, "gate"), static_cast<float>(plan_.gate.minX) + static_cast<float>(plan_.gate.sizeX) * 0.5f, static_cast<float>(y) + 0.5f, 0.0f, 0.0f);
+            }
+        }
+    }
+
+    static constexpr float kTownFillIn = 0.375f;  // from the building's edge to the walls' faces
+    static constexpr float kTownVerge = 0.4f;     // how far a roof stands out over its ends
+
+    const TownDressJson& dress_;
+    const TownDressPlan& plan_;
+    const TownDressSight& sight_;
+    std::vector<SiteDressPiece> out_;
+};
+
+}  // namespace
+
+std::string townWallOf(const std::string& styleJson, const std::string& kind, uint64_t seed, const std::string& plot) {
+    const TownDressJson style = TownDressJson::parse(styleJson, nullptr, false);
+    if (style.is_discarded()) {
+        return std::string();
+    }
+    const std::string own = townDressText(townDressFace(townDressAt(style, "dress"), kind, seed, plot), "wall");
+    return own.empty() ? townDressText(style, "wall") : own;
+}
+
+std::vector<SiteDressPiece> dressTown(const DefDatabase& defs, const TownDressPlan& plan, const TownDressSight& sight) {
+    const TownDressJson style = TownDressJson::parse(townStyleJson(defs, plan.style), nullptr, false);
+    if (style.is_discarded() || !sight.wall || !sight.door || !sight.roofed) {
+        return {};
+    }
+    return TownDresser(townDressAt(style, "dress"), plan, sight).run();
+}
+
+std::vector<SiteDressPiece> dressTown(const Sim& sim, const Town& town) {
+    if (town.style.empty() || !town.onMap) {
+        return {};
+    }
+    TownDressPlan plan;
+    plan.style = town.style;
+    plan.seed = town.styleSeed;
+    plan.wall = CellRect{town.mapX + town.wallX, town.mapY + town.wallY, town.wallW, town.wallH, 0};
+    for (const TownSite& s : town.sites) {
+        const CellRect r{town.mapX + s.x, town.mapY + s.y, s.w, s.h, 0};
+        if (s.kind == TownSiteKind::Gate) {
+            plan.gate = r;
+        } else if (s.kind != TownSiteKind::Field && s.kind != TownSiteKind::Square && s.kind != TownSiteKind::Yard && s.kind != TownSiteKind::Tower) {
+            plan.houses.push_back(TownDressHouse{s.plot, townSiteKindName(s.kind), r, s.facing.empty() ? 'S' : s.facing[0]});
+        }
+    }
+    const Map& map = sim.map();
+    const auto& reg = sim.things().registry();
+    const auto is = [&](int x, int y, bool door) {
+        const CellPos c{x, y, 0};
+        const Entity e = map.inBounds(c) ? map.buildingAt(c) : kNoEntity;
+        const Thing* thing = e != kNoEntity ? reg.try_get<Thing>(e) : nullptr;
+        if (thing == nullptr) {
+            return false;
+        }
+        const Def& def = sim.defs().get(thing->def);
+        return door ? def.text("thingClass") == "Building_Door" : def.text("thingClass") != "Building_Door" && def.has("visual.link") && def.number("fillPercent") > 0.9;
+    };
+    TownDressSight sight;
+    sight.door = [is](int x, int y) { return is(x, y, true); };
+    sight.wall = [is](int x, int y) { return is(x, y, false); };
+    sight.roofed = [&sim](int x, int y) { return sim.map().inBounds(CellPos{x, y, 0}) && sim.map().roof(CellPos{x, y, 0}) != Roof::None; };
+    return dressTown(sim.defs(), plan, sight);
+}
+
+}  // namespace colony
