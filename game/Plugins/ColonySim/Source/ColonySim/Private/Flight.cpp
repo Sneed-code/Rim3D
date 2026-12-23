@@ -18,6 +18,7 @@
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <algorithm>
 #include <cmath>
@@ -121,7 +122,11 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
         return false;
     }
     const Flight* f = reg.try_get<Flight>(pawn);
-    return f != nullptr && f->phase != FlightPhase::Ground;
+    if (f != nullptr && f->phase != FlightPhase::Ground) {
+        return true;
+    }
+    const CraftFare* fare = reg.try_get<CraftFare>(pawn);
+    return fare != nullptr && fare->seat != CraftFare::kNoSeat;  // aboard a craft
 }
 
 FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, MeleeSystem& melee, HealthSystem& health, ThrowSystem& thrown,
@@ -207,7 +212,10 @@ const Flight* FlightSystem::of(Entity pawn) const {
     return reg.valid(pawn) ? reg.try_get<Flight>(pawn) : nullptr;
 }
 
-bool FlightSystem::aloft(Entity pawn) const { return aloftNow(things_.registry(), pawn); }
+bool FlightSystem::aloft(Entity pawn) const {
+    const Flight* f = of(pawn);
+    return f != nullptr && f->phase != FlightPhase::Ground;
+}
 
 bool FlightSystem::carries(Entity pawn, Entity prey) const {
     const Flight* f = of(pawn);

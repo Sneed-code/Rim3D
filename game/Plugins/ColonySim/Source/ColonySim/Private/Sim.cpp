@@ -123,6 +123,7 @@
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/WorkTools.h"
+#include "ColonySim/WorkFlights.h"
 #include "ColonySim/Zones.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Letters.h"
@@ -4349,7 +4350,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
@@ -5070,7 +5071,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.hang.fy = hang->fy;
                 view.hang.shimmy = hang->shimmy * static_cast<float>(kStepsPerRealSecondAt1x);
                 view.z = hang->edgeZ - parkour_->rules().hangM;
-            } else if (aloftNow(reg, entity)) {
+            } else if (flight_->aloft(entity)) {
                 view.z = reg.get<Flight>(entity).z;
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
@@ -5983,6 +5984,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;
+        view.workUse = a.workUse;
+        view.forWork = workFlights_->suits(a);
         out.aircraft.push_back(view);
         // The rider sits on its seat.
         if (a.rider != kNoEntity) {
@@ -6006,6 +6009,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     writeRiders(out);
+    workFlights_->writeView(out);
     out.shuttles.clear();
     for (const Shuttle& s : landing_->shuttles()) {
         ShuttleView view;
@@ -6856,7 +6860,9 @@ uint64_t Sim::stateHash() const {
         riding_->hashThing(e, h);
         thrown_->hashThing(e, h);
         flight_->hashThing(e, h);
+        workFlights_->hashThing(e, h);
     }
+    workFlights_->hashState(h);
     riding_->hashState(h);
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay

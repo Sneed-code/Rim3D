@@ -122,6 +122,7 @@ class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
 class FlightSystem;
+class WorkFlights;
 class NestSystem;
 class QuestSystem;
 class ShipSystem;
@@ -682,6 +683,8 @@ public:
     const NestSystem& nests() const { return *nests_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -1156,6 +1159,7 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)

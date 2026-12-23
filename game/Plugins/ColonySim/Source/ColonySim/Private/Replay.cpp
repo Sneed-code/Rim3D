@@ -2321,7 +2321,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AircraftAction::Guard)) {
+            if (action < 0 || action > static_cast<int>(AircraftAction::WorkUse)) {
                 return r.fail(where + ".action is not an aircraft action");
             }
             if ((j.contains("tile") && !r.integer(j, "tile", c.tile, where)) || (j.contains("map") && !r.integer(j, "map", c.map, where))) {

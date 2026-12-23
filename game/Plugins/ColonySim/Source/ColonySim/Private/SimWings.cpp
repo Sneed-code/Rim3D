@@ -14,6 +14,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <algorithm>
 #include <cmath>
@@ -111,6 +112,12 @@ void Sim::setUpFlight() {
     });
     fighters_->setFlight(flight_.get(), &rng_);
     jobs_->addWay(flight_.get());
+    // Then a craft that is free (WorkFlights.h).
+    workFlights_ = std::make_unique<WorkFlights>(*things_, map_, *aircraft_, *health_, *jobs_, time_);
+    workFlights_->setEventLog(&events_);
+    workFlights_->setPutDown([this](Entity pawn, float x, float y, float z) { putRiderDown(pawn, x, y, z); });
+    jobs_->addWay(workFlights_.get());
+    jobs_->setCalls([this](Entity pawn, CellPos& to) { return workFlights_->called(pawn, to); });
     jobs_->setHome([this](Entity pawn, CellPos& home) {
         // Its own bed wherever that is, else the open ground nearest the middle of the colony.
         const Entity bed = jobs_->bedOf(pawn);
