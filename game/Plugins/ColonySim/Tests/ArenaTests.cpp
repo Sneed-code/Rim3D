@@ -130,6 +130,35 @@ TEST_CASE("bouts run on by themselves: blows are counted, someone wins, nobody d
     CHECK(oddsMoved);
 }
 
+TEST_CASE("a blow in the pit is pulled before it kills, a blow from anyone else is not") {
+    auto sim = arenaSim(5);
+    for (int i = 0; i < 9000 && sim->arena().state().phase != ArenaPhase::Round; ++i) {
+        sim->step();
+    }
+    const ArenaState& s = sim->arena().state();
+    ARENA_NEED(s.phase == ArenaPhase::Round);
+    const Entity red = s.stable[static_cast<size_t>(s.red)].pawn;
+    const Entity blue = s.stable[static_cast<size_t>(s.blue)].pawn;
+    CHECK(sim->arena().bout(red, blue));
+    CHECK(sim->arena().bout(blue, red));
+    for (const ArenaFighter& f : s.stable) {
+        CHECK(sim->arena().bout(red, f.pawn) == (f.pawn == blue));
+    }
+    const DefId club = arenaDefs()->find("DamageTypes", "Blunt")->id();
+    const int head = sim->combat().hitboxPart(red, "head");
+    ARENA_NEED(head >= 0);
+    HealthSystem& health = sim->health();
+    health.pullBlows(true);
+    for (int i = 0; i < 5; ++i) {
+        health.applyHit(red, club, 500.0f, head);
+    }
+    health.pullBlows(false);
+    CHECK(!sim->things().registry().get<Health>(red).dead);
+    CHECK(health.incapacitated(red));
+    health.applyHit(blue, club, 500.0f, sim->combat().hitboxPart(blue, "head"));
+    CHECK(sim->things().registry().get<Health>(blue).dead);
+}
+
 TEST_CASE("a bout goes on after saving and loading in the middle of a round") {
     auto sim = arenaSim(8);
     for (int i = 0; i < 9000 && !(sim->arena().state().phase == ArenaPhase::Round && sim->arena().state().points[0] + sim->arena().state().points[1] > 0); ++i) {

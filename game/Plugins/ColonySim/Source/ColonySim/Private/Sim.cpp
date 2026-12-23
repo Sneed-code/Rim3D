@@ -1145,6 +1145,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     if (city_) {
         arena_->setSpots(city_->arena);
     }
+    melee_->setPulled([this](Entity attacker, Entity victim) { return arena_->bout(attacker, victim); });
     melee_->setEventLog(&events_);
     // Elden Ring style melee (souls-combat.md): rolls and raised guards ask the melee system first (stamina, attacks).
     combat_->setRollGate([this](Entity pawn, std::string* why) { return melee_->soulsRollGate(pawn, why); });

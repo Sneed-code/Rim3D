@@ -285,6 +285,27 @@ int meleeWindup(int cooldown, int minWindup, float windupShare) {
 
 constexpr float kMotionStepSecondsMelee = 1.0f / 30.0f;  // a step's real seconds: Mover speeds are metres per step
 
+// Tells the health system for the length of one blow that it must not kill (a bout in the arena).
+class MeleePulledBlow {
+public:
+    MeleePulledBlow(HealthSystem& health, bool on) : health_(health), on_(on) {
+        if (on_) {
+            health_.pullBlows(true);
+        }
+    }
+    ~MeleePulledBlow() {
+        if (on_) {
+            health_.pullBlows(false);
+        }
+    }
+    MeleePulledBlow(const MeleePulledBlow&) = delete;
+    MeleePulledBlow& operator=(const MeleePulledBlow&) = delete;
+
+private:
+    HealthSystem& health_;
+    bool on_;
+};
+
 bool meleeAble(const entt::registry& reg, Entity pawn) {
     const Health* h = reg.try_get<Health>(pawn);
     // A stunned (X2) or knocked-down (poise, part C) pawn can't swing, block or dodge.
@@ -1867,7 +1888,8 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         }
     }
     // An impale (sneed 2026-11-28) is the blow that kills: through the chest, its own share of the weapon's blow.
-    const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale
+    const MeleeFinisher* impale = m.finisher != 0 && m.finisher <= rules_.finishers.size() && rules_.finishers[m.finisher - 1].impale &&
+                                              !(pulled_ && pulled_(pawn, m.target))
                                       ? &rules_.finishers[m.finisher - 1]
                                       : nullptr;
     if (impale != nullptr) {
@@ -2115,6 +2137,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     }
     if (hit.kind == ProjectileHitKind::Pawn) {
         const Entity victim = hit.thing;
+        const MeleePulledBlow pulled(health_, pulled_ && pulled_(pawn, victim));
         Melee* vm = reg.try_get<Melee>(victim);
         const Position& vp = reg.get<Position>(victim);
         const Posture& vpost = reg.get<Posture>(victim);
