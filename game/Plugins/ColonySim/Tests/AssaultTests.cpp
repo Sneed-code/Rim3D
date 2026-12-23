@@ -350,7 +350,7 @@ TEST_CASE("Assault: an allied faction's military aid fights on the colony's side
     for (const WorldSettlement& w : colony.world()->settlements()) {
         const Def* def = colony.defs().find("Factions", w.faction);
         if (ally.empty() && !colony.trade().hostile(w.faction) && def != nullptr && def->count("pawnKinds") > 0 &&
-            !def->flag("permanentEnemy")) {
+            !def->flag("permanentEnemy") && !colony.trade().neverHostile(w.faction)) {
             ally = w.faction;
         }
     }
@@ -415,7 +415,8 @@ TEST_CASE("Assault: attacking a settlement at peace makes its faction an enemy")
     std::string faction;
     for (const WorldSettlement& w : colony.world()->settlements()) {
         const Def* def = colony.defs().find("Factions", w.faction);
-        if (tile < 0 && !colony.trade().hostile(w.faction) && def != nullptr && def->count("pawnKinds") > 0) {
+        if (tile < 0 && !colony.trade().hostile(w.faction) && def != nullptr && def->count("pawnKinds") > 0 &&
+            !colony.trade().neverHostile(w.faction)) {
             tile = w.tile;
             faction = w.faction;
         }
