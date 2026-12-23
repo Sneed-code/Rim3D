@@ -16,6 +16,7 @@ It is cosmetic: Unreal draws it, the sim never sees it. RimWorld has nothing lik
    - Out of a trunk is out from its line, never along it. A limb stays on the side it took. If stuck it tries afresh, then round either side.
    - A hand holds its place as long as the elbow can clear the arm; a hand on a grip, a rein or a tool never moves (`fixed`).
    - An arm that reaches for somebody's back goes round them. Two trunks in one place step apart, level (at most 20 cm).
+   - A free hand that touches somebody lies flat along them, as far as its curled fingers stay out.
    - Someone held in jaws has their legs led out along the gap between the jaws (`gripped`, `lane`): each thigh slopes from the hip to the gap between the lips (`gap`, `open`, `lips`),
      two legs side by side, never through the snout above it.
    - No limb moves off its animation faster than 2 m/s, and it eases back in 0.2 s, so nothing pops.

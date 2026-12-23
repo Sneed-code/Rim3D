@@ -184,6 +184,62 @@ TEST_CASE("Unclip: an arm run through someone goes round them") {
     CHECK(one.deep(pose, others) < 0.02);
 }
 
+TEST_CASE("Unclip: a hand that stands out from what it touches lies down on it") {
+    Doll doll;
+    // A broad back beside the hand, turned 20 degrees from it, the wrist against it.
+    const V3 along{std::cos(0.35), -std::sin(0.35), 0.0};
+    const V3 off{std::sin(0.35), std::cos(0.35), 0.0};
+    const V3 wrist = doll.rest[5].at;
+    const V3 mid = arm::sub(wrist, arm::mul(off, 0.2 + 0.042));
+    const Tube back{arm::sub(mid, arm::mul(along, 0.05)), arm::add(mid, arm::mul(along, 0.4)), 0.2, 0.2};
+    const std::vector<unclip::Other> others{{&back, 1, 1.0, nullptr}};
+    std::vector<Frame> pose;
+    for (int i = 0; i < 40; ++i) {
+        pose = doll.rest;
+        doll.solver.step(doll.rig, doll.parent, pose, others, unclip::Floor{}, 1.0 / 30.0);
+    }
+    CHECK(arm::dot(pose[5].x, off) < 0.7 * arm::dot(doll.rest[5].x, off));
+    CHECK(unclipApart(pose[5], doll.rest[5]) < 0.02);
+    CHECK(doll.deep(pose, others) < 0.005);
+    for (int i = 0; i < 60; ++i) {  // and stands as animated again once the back is gone
+        pose = doll.rest;
+        doll.solver.step(doll.rig, doll.parent, pose, {}, unclip::Floor{}, 1.0 / 30.0);
+    }
+    CHECK(arm::dot(pose[5].x, doll.rest[5].x) > 0.95);
+}
+
+TEST_CASE("Unclip: a leg held between jaws leaves by the gap between the lips") {
+    // The trunk lies along x in the mouth; the leg starts above the gap and points up through the upper lip.
+    unclip::Rig rig;
+    const std::vector<int> parent{-1, 0, 1, 2};
+    const std::vector<Frame> rest{unclipAt(0, 0, 0), unclipAt(0.1, 0, 0), unclipAt(0.5, 0, 0), unclipAt(0.9, 0, 0)};
+    const std::vector<unclip::BoneTube> tubes{{0, {{-0.6, 0, 0}, {-0.4, 0, 0}, 0.12, 0.12}}, {0, {{-0.4, 0, 0}, {-0.2, 0, 0}, 0.12, 0.12}}, {0, {{-0.2, 0, 0}, {0.05, 0, 0}, 0.12, 0.12}},
+                                              {1, {{0, 0, 0}, {0.4, 0, 0}, 0.07, 0.06}},
+                                              {2, {{0, 0, 0}, {0.4, 0, 0}, 0.05, 0.04}}, {3, {{0, 0, 0}, {0.1, 0, 0}, 0.04, 0.04}}};
+    rig.build(parent, rest, tubes, {unclip::Limb{{1, 2, 3}, 0.3, false, true}});
+    const V3 up = arm::normal(V3{0.8, 0.0, 0.6});
+    std::vector<Frame> pose = rest;
+    for (size_t k = 1; k < 4; ++k) {
+        pose[k].at = arm::add(rest[1].at, arm::mul(up, 0.4 * static_cast<double>(k - 1)));
+        pose[k].x = up;
+        pose[k].z = arm::cross(up, V3{0, 1, 0});
+    }
+    unclip::Tuning tuning;
+    tuning.shift = 0.0;
+    tuning.gripped = 0.985;
+    tuning.lane = {1, 0, 0};
+    tuning.open = {0, 0, 1};
+    tuning.gap = {0, 0, -0.15};
+    tuning.lips = 0.42;
+    unclip::Solver solver;
+    const Tube snout{{0.0, 0.0, 0.2}, {0.35, 0.0, 0.2}, 0.1, 0.1};
+    solver.step(rig, parent, pose, {{&snout, 1, 1.0, nullptr}}, unclip::Floor{}, 1.0 / 30.0, tuning);
+    const V3 thigh = arm::normal(arm::sub(pose[2].at, pose[1].at));
+    const V3 wanted = arm::normal(V3{0.32, 0.0, -0.15});
+    CHECK(arm::dot(thigh, wanted) > 0.98);
+    CHECK(arm::length(arm::sub(pose[2].at, pose[1].at)) == doctest::Approx(0.4).epsilon(0.01));
+}
+
 TEST_CASE("Unclip: a hand on a grip stays on it") {
     Doll doll;
     // The hand in front of the chest, the elbow pressed into the ribs.

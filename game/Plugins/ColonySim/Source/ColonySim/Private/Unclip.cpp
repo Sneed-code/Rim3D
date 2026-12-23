@@ -473,7 +473,8 @@ double clipping(const Rig& rig, const std::vector<Tube>& own, const std::vector<
 }
 
 bool Solver::idle() const {
-    return dot(shift_, shift_) < 1e-12 && std::all_of(offset_.begin(), offset_.end(), [](const V3& o) { return dot(o, o) < 1e-12; });
+    const auto still = [](const V3& o) { return dot(o, o) < 1e-12; };
+    return still(shift_) && std::all_of(lay_.begin(), lay_.end(), still) && std::all_of(offset_.begin(), offset_.end(), still);
 }
 
 Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<Frame>& pose, const std::vector<Other>& others, const Floor& floor,
@@ -581,6 +582,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
     if (offset_.size() != joints) {
         offset_.assign(joints, V3{});
     }
+    lay_.resize(limbs.size());
     for (size_t l = 0; l < limbs.size(); ++l) {
         const std::vector<int>& b = limbs[l].bones;
         const int up = parent[static_cast<size_t>(b[0])];
@@ -1072,7 +1074,98 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             }
         }
     }
-    if (report.moved > 0.0) {
+    // A free hand that lies on somebody lies flat: turned at the wrist until its fingers run along what they touch, instead
+    // of standing out from a back or digging into it.
+    bool laid = false;
+    for (size_t l = 0; l < limbs.size() && !others.empty() && !(tuning.gripped > 0.0); ++l) {
+        if (!turnsEnd(l)) {
+            continue;
+        }
+        const std::vector<int>& b = limbs[l].bones;
+        const V3 wrist = now[static_cast<size_t>(first[l + 1]) - 1];
+        V3 tip = wrist;
+        for (const Piece& p : pieces) {
+            for (const V3& e : {p.now.a, p.now.b}) {
+                tip = p.limb == static_cast<int>(l) && p.own >= 0 && p.link + 1 == static_cast<int>(b.size()) && length(sub(e, wrist)) > length(sub(tip, wrist)) ? e : tip;
+            }
+        }
+        const V3 way = sub(tip, wrist);
+        const V3 middle = add(wrist, mul(way, 0.5));
+        const double lies = 0.06 * tuning.unit;
+        double nearest = lies;
+        V3 off;
+        for (const Other& o : others) {
+            for (int i = 0; i < o.count; ++i) {
+                const Tube& t = o.tubes[i];
+                const V3 line = sub(t.b, t.a);
+                const double u = unclipClamp(dot(sub(middle, t.a), line) / std::max(dot(line, line), 1e-12), 0.0, 1.0);
+                const V3 from = sub(middle, add(t.a, mul(line, u)));
+                const double gap = length(from) - (t.ra + (t.rb - t.ra) * u) - 0.02 * tuning.unit;
+                if (gap < nearest && dot(from, from) > 1e-12) {
+                    nearest = gap;
+                    off = normal(from);
+                }
+            }
+        }
+        V3 want;
+        if (nearest < lies && dot(way, way) > 1e-4 * tuning.unit * tuning.unit) {
+            const V3 straight = normal(way);
+            const V3 flat = sub(straight, mul(off, dot(straight, off)));
+            if (dot(flat, flat) > 0.01) {
+                const V3 axis = cross(straight, normal(flat));
+                const double sine = length(axis);
+                const double angle = std::min(std::asin(std::min(sine, 1.0)), 1.0) * std::min(1.0, 2.0 * (1.0 - std::max(nearest, 0.0) / lies));
+                want = sine > 1e-6 ? mul(axis, angle / sine) : V3{};
+                // Only as far as the fingers, curled as they are, stay out of everything.
+                const auto deep = [&](double part) {
+                    const double turned = length(want) * part;
+                    const V3 round = turned > 1e-9 ? normal(want) : V3{0.0, 0.0, 1.0};
+                    const auto about = [&](const V3& e) {
+                        const V3 r = sub(e, wrist);
+                        return add(wrist, add(mul(r, std::cos(turned)), add(mul(cross(round, r), std::sin(turned)), mul(round, dot(round, r) * (1.0 - std::cos(turned))))));
+                    };
+                    double worst = 0.5 * skin;
+                    for (const Piece& p : pieces) {
+                        if (p.limb != static_cast<int>(l) || p.link + 1 != static_cast<int>(b.size())) {
+                            continue;
+                        }
+                        const Tube t{about(p.now.a), about(p.now.b), p.now.ra, p.now.rb};
+                        for (const Other& o : others) {
+                            for (int i = 0; i < o.count; ++i) {
+                                worst = std::max(worst, contact(t, o.tubes[i]).depth);
+                            }
+                        }
+                        for (const Piece& q : pieces) {
+                            worst = q.limb != static_cast<int>(l) ? std::max(worst, contact(t, q.now).depth) : worst;
+                        }
+                    }
+                    return worst;
+                };
+                const double least = deep(0.0);
+                double part = 1.0;
+                while (part > 0.0 && deep(part) > least + 1e-9) {
+                    part -= 0.25;
+                }
+                want = mul(want, std::max(part, 0.0));
+            }
+        }
+        const int up = parent[static_cast<size_t>(b[0])];
+        const Frame root = up >= 0 ? pose[static_cast<size_t>(up)] : Frame{};
+        V3& lay = lay_[l];
+        lay = add(lay, mul(sub(V3{dot(want, root.x), dot(want, root.y), dot(want, root.z)}, lay), known ? unclipClamp(seconds / 0.12, 0.0, 1.0) : 1.0));
+        const double by = length(lay);
+        if (by < 1e-4) {
+            lay = V3{};
+            continue;
+        }
+        const V3 k = mul(add(mul(root.x, lay.x), add(mul(root.y, lay.y), mul(root.z, lay.z))), 1.0 / by);
+        Frame& f = pose[static_cast<size_t>(b.back())];
+        for (V3* v : {&f.x, &f.y, &f.z}) {
+            *v = add(mul(*v, std::cos(by)), add(mul(cross(k, *v), std::sin(by)), mul(k, dot(k, *v) * (1.0 - std::cos(by)))));
+        }
+        laid = true;
+    }
+    if (report.moved > 0.0 || laid) {
         std::vector<char> named(pose.size(), 0);
         for (const Limb& limb : limbs) {
             for (const int b : limb.bones) {

@@ -162,6 +162,7 @@ public:
                 double seconds, const Tuning& tuning = Tuning{}, const std::vector<Held>& held = {});
     void reset() {
         offset_.clear();
+        lay_.clear();
         shift_ = V3{};
         wedged_ = false;
     }
@@ -170,6 +171,7 @@ public:
 private:
     V3 shift_;
     bool wedged_ = false;  // an arm still between two trunks
+    std::vector<V3> lay_;  // each limb's end, turned to lie on what it touches (axis times angle, in the same space)
     std::vector<V3> offset_;  // each joint's, from where the animation has it, in the space of the limb's root's parent
 };
 
