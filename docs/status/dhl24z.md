@@ -29,6 +29,11 @@ the shapes etc." and "workflows you learn form this are retained". Branch `claud
   (`city-buildings.md`); the layout tools still call its plot `Palace`.
 - Last look pass: spires stand on lit stepped buildings so their sweeping feet show, tarpaulin roofs with seams, folds and hems, smaller stones
   with worn joints. Far versions capped, pieces nobody can get near left out: triangles halved on High and Ultra.
+- **Finer shared pieces (12-23)**: windows with moulded frames, bars, sills and a real room behind the glass (three small kinds chosen by rule), cast lamp
+  posts, caged lamps, pear bulbs, a clock with a glass dial, figures and shaped hands. `tools/citygen/district/detail.py` holds the shapes, each drawn
+  anew for every detail level, so triangles round you stay the same; about 290 more draws. Far blocks have lit windows in the game now (they had none).
+- **Slave market (12-23)**: buying and selling people for any trader who deals in them, and a market one block from the square with cells, a stage and
+  a dealer. `docs/design/slave-market.md`. Fixed on the way: trades and gifts struck on another map went to the home colony.
 - **Ready for its first PC test: `docs/setup/district-pc-test.md`** (order, pack, cost, what only Unreal can prove).
 - Not done: entering buildings, shop signs and water in the Unreal view, people sitting or serving in their places.
 - Reads the layout of city branch gklgn0 and the highways of 3divcl; shop signs from 72cfxk.

@@ -224,7 +224,8 @@ def main():
     rows = {}
     for name in names[part::parts]:
         made = pieces[name]
-        ob = (made() if callable(made) else made).build(name)
+        shape = made() if callable(made) else made
+        ob = shape.build(name)
         bpy.context.scene.collection.objects.link(ob)
         bpy.context.view_layer.update()
         ob.data.calc_loop_triangles()
@@ -244,7 +245,7 @@ def main():
         mats = [m.name for m in ob.data.materials]
         b = box([tuple(v.co) for v in ob.data.vertices])
         rows[name] = {"box": [round(c, 2) for c in b], "tris": tris, "slots": mats, "nanite": not any(m.split("@")[0] in SEE_THROUGH for m in mats) and tris[0] > 300,
-                      "solid": solids(ob.data)}
+                      "solid": shape.hulls if hasattr(shape, "hulls") else solids(ob.data)}
         bpy.data.objects.remove(ob)
         for m in list(bpy.data.meshes):
             bpy.data.meshes.remove(m)

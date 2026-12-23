@@ -26,8 +26,8 @@ void slaveSide(Emit& e, int first, int finish, Rng& rng) {
         const double x = kCellWide * (i + 0.5);
         e.piece("DX_HoldingCell", x, 0.0, 0.0, rng).lit = 1.0f;
         e.piece("DX_CellNumber" + std::to_string(first + i), x - 0.45, -0.15, 3.43, rng);
-        e.light("bulb", x, 2.1, 2.7, 2500, 34);
-        e.light("lantern", x + 0.74, -0.35, 3.4, 2300, 14);
+        e.light("bulb", x, 2.1, 2.7, 2500, 85);
+        e.light("lantern", x + 0.74, -0.35, 3.3, 2300, 24);
         e.person("captive", x + 0.35, 1.4 + 0.5 * rng.unit(), 0.02, -25.0 + 50.0 * rng.unit(), rng);
         if (chance(rng, 0.4)) {
             const char* const wares[] = {"wooden_crate_01", "SR_PotGroup", "Barrel_01", "potted_plant_02"};
@@ -76,7 +76,7 @@ void slaveSide(Emit& e, int first, int finish, Rng& rng) {
     e.piece("SR_Aerial", 1.0 + 12.0 * rng.unit(), 1.5, roof, rng, 360.0 * rng.unit());
     for (double x = 0.6 + rng.unit(); x < len - 0.3; x += 0.9 + 1.7 * rng.unit()) {
         hangingPlant(e, x, -0.06, roof + 0.95, 0.0, chance(rng, 0.3) ? 3.4 + 2.0 * rng.unit() : 1.1 + 1.6 * rng.unit(), rng);
-        if (chance(rng, 0.45)) {
+        if (chance(rng, 0.16)) {
             hangingPlant(e, x + 0.4, -1.18, z0 + 0.2, 0.0, 0.6 + 0.8 * rng.unit(), rng);
         }
     }
@@ -124,7 +124,7 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed) {
     for (const double x : {-3.45, 3.45}) {
         for (const double y : {-0.26, 5.26}) {
             e.piece("DX_CageLamp", kMid + x, y, 4.44, rng).lit = 1.0f;
-            e.light("lantern", kMid + x, y + (y < 0.0 ? -0.35 : 0.35), 4.1, 2350, 45);
+            e.light("lantern", kMid + x, y + (y < 0.0 ? -0.35 : 0.35), 4.1, 2350, 24);
         }
     }
     for (const double x : {-2.4, 0.0, 2.4}) {
@@ -151,10 +151,10 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed) {
         e.light("bulb", kMid - 6.1 + 1.75 * i, courtEnd - 4.0, 4.1, 2600, 40);
     }
     for (const double x : {-2.4, 0.8}) {
-        e.light("lantern", kMid + x, courtEnd - 2.2, 9.2, 2700, 14);
+        e.light("lantern", kMid + x, courtEnd - 2.2, 9.2, 2700, 6);
     }
     e.person("captive", kMid - 1.4, stage + 1.5, 0.9, 6.0, rng);
-    e.person("vendor", kMid + 3.9, stage + 1.35, 0.9, -12.0, rng);
+    e.person("stand", kMid + 3.9, stage + 1.35, 0.9, -12.0, rng);
     e.person("dealer", kMid, stage - 1.6, 0.0, 0.0, rng);
     for (const double x : {-8.0, 8.0}) {
         e.person("warden", kMid + x, stage - 0.9, 0.0, 0.0, rng);
@@ -194,9 +194,9 @@ void dressSlaveMarket(const Lot& yard, Output& out, std::uint64_t seed) {
         }
     }
     // Bulbs on wires from gallery to gallery.
-    for (int i = 0; i < 4; ++i) {
-        const double y0 = kWingDeep + 1.6 + 3.1 * i;
-        const double y1 = y0 + 1.2 - 2.4 * rng.unit();
+    for (int i = 0; i < 4; ++i) {  // over the front half, so they leave the board free
+        const double y0 = kWingDeep + 1.4 + 1.9 * i;
+        const double y1 = y0 + 0.8 - 1.6 * rng.unit();
         const double x0 = kSideDeep + 0.2;
         const double x1 = kSlaveYardWide - kSideDeep - 0.2;
         const double z = 7.0;

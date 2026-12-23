@@ -187,6 +187,8 @@ def gate():
             a = TAU * k / 6
             c, sn = math.cos(a), math.sin(a)
             m.tube([(.15 * c, y + .15 * sn, 4.72), (.155 * c, y + .155 * sn, 4.45), (.05 * c, y + .05 * sn, 4.31)], .006, "IRON", 5)
+    # What one bumps into: the two sides with the folded leaves. Measuring would close the arch.
+    m.hulls = [[c for x in sorted((s * (half - .24), s * W)) for y in (-.15, D + .15) for z in (0, 6.3) for c in (round(x, 2), y, z)] for s in (-1, 1)]
     return m
 
 

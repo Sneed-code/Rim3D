@@ -315,7 +315,7 @@ def people_rows(d, lib, eye):
     """Turns "somebody browses here" into one of the posed bodies for that action."""
     names = sorted(n for n in lib.where if n.startswith("P_"))
     alias = {"browse": ["browse", "stand"], "vendor": ["vendor", "stand"], "cook": ["cook", "vendor"], "lean": ["lean", "stand"], "chat": ["chat", "stand"], "stand": ["stand"],
-             "walk": ["walk"], "sit": ["sit"], "captive": ["stand", "lean"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
+             "walk": ["walk"], "sit": ["sit"], "captive": ["stand"], "dealer": ["vendor", "stand"], "warden": ["guard", "stand"]}
     out = {}
     for x, y, z, yaw, action, seed in d.get("people", []):
         if math.hypot(x - eye[0], y - eye[1]) < 4.6 and abs(z - eye[2]) < 2.5:
