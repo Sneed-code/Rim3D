@@ -23,8 +23,8 @@ with them and with real lamps fitted to all its models, so only the new district
   `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
 - **Mech clusters** (`r1vdkm` 25712dd0) are in too: `r1vdkm/RemnantCluster.tar.gz` and `r1vdkm/RemnantMechs.tar` (third version) into `Rim3D_Codex`;
   smokes `clusters mechs`. Joined on purpose: flying machines and landed shuttles leave a sleeping cluster alone.
-- **Lamps** (`23sno8` b87f6c57) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
-  import (towns, mech clusters, Concord shuttle) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
+- **Lamps** (`23sno8` 933514d9) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
+  import (towns, mech clusters, Concord shuttle, starship) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
 - **All of these packs lie ready in project files `mks6fz-pc3/`** (12-23), lamps already fitted: `a/` = new folders for `Rim3D_Codex` (towns, mech clusters,
   Concord shuttle, starship, lamp kit), `b/` = newer versions of three folders the PC has, `district/` = the city district with stadium and garrison
   (`pack.py --unpack`); `A.sums` and `B.sums` check every file. The district pack replaces `dhl24z/city-district-pack-2`.
