@@ -67,3 +67,8 @@ getting up, no jump between clips, feet on the ground when asleep and dead, no r
 **Joined with the animals branch** (dogs, cats, petting, `StrayPet`): the test "Jinx sends the good news by himself over a year"
 now uses seed 22. With seed 21 the new event changed the draw and only three kinds of good news came in that year; seeds 19, 20, 22
 and 23 had five to eight, so the events themselves work.
+
+**Stronger raptor attacks** (2026-12-23): the raptors spring at people and knock them down (`pounce` on their defs, `Fighters`
+`spring`, `landPounce`), and have seven attack clips, two or more for each weapon; the T-rex has a third. Nothing new in the save
+file. Look at in Unreal: the leap's clip against the ground it covers (`PounceClipRate`), the landing beside the fallen person, the
+mauling bite reaching them.
