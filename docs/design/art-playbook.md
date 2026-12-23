@@ -178,6 +178,14 @@ All scripts are in `tools/citygen/district/`; its README has the commands.
    Models must carry their materials' names (`export_materials="EXPORT"`, never "PLACEHOLDER"); the exporter and the import both check.
 6. `pack.py` lists and packs what the PC needs. The art step `district-art` and the smoke test `district` do the rest on the PC.
 
+Lessons from the stadium and garrison (branch 380k98):
+- A round building is one bay piece repeated: choose the outer radius so an end bay is exactly as wide as a straight one, and one set of
+  wall, stand and roof pieces serves both.
+- The measured solid closes every arch. Pieces one walks through get hand-made hulls, and a test walks through them.
+- A big place must clear its own approach: a pole or a parked car always lands right before the gate.
+- Try a scan on a big pale wall before settling: one "plaster" read as green camouflage at 30 m.
+- Seated crowds: 12 different figures of 700 triangles, blocks filled 45 to 85 %, nobody above the tunnel mouth.
+
 Crowds look alive through clothes, not faces: 28 different walkers, 60 % shorts or wraps, sandals on 9 of 10, small faded prints on
 a third, arms close to the body, feet close together. The person nearest the camera does something (the cook at the wok).
 

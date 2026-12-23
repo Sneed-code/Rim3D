@@ -62,3 +62,7 @@ decks, same seed same result, walkway kept clear).
 - `people` (60) of its people are living pawns. They start in the crowd places within 80 m of the square and walk from one to the next.
 - Arrival is where the square opens under the raised road. Unreal draws the same scene over the map (`UDistrictSubsystem::FollowMap`).
 - Not done: going into buildings, water, breaking things, people sitting or serving in their places, streets past the map's edge.
+
+## Big single places
+
+Stadium, garrison and the like stand on their own ground inside the district: `city-venues.md`.

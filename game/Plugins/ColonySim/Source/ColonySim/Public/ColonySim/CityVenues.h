@@ -1,7 +1,7 @@
 // Venues: single big places of the city, each on its own oblong of ground (stadium, garrison; later ones the same way).
 // A scene file lists them under "venues" ({"id", "type", "x", "y", "yaw"}); streets stop at their ground, no house stands on it, and one
 // function per type puts the pieces, people and lamps there. To add a type: write its function (CityVenue<Name>.cpp), give it a
-// row in the table in CityVenues.cpp, and its pieces a function in tools/citygen/district/venues_kit.py.
+// row in the table in CityVenues.cpp, and its pieces a function in tools/citygen/district/venue_<name>.py.
 // Design: docs/design/city-venues.md
 #pragma once
 
