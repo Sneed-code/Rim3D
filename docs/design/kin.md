@@ -66,7 +66,9 @@ points), the rest reads the finished mesh.
 ## Tools
 
 `shapes.py` (head, hands and feet on the body), `face.py` (face units), `parts.py` (ears, tail, locks), `coat.py` (masks) made the raw
-files; they are workshop scripts with paths of the cloud machine they ran on. `clay.py` puts plain heads next to the real animal, front, three-quarter and side: look there before drawing fur. `body.py` and `furrend.py` draw full hair pictures;
+files; `foxload.py`, `foxn.py` (and `leon.py`, `dogn.py`) read each animal's own model; `eyes.py` is the eye rule; they are workshop scripts with paths of the cloud machine they ran on. `clay.py` puts plain heads next to the real animal, front, three-quarter and side: look there before drawing fur.
+`backclay.py` does the same from behind; `design.py` smooths the back of every kin's skull into the neck, and only the plain view from behind shows a ledge
+there. `body.py` and `furrend.py` draw full hair pictures;
 `gv.sh` and `gameview.py` draw the game's own cheaper fur without Unreal (same maths as `KinMaterials.h`: change both).
 
 ## Sources
