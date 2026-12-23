@@ -65,3 +65,5 @@ Directions: north on the world map is y 0 on the local map, as for roads and the
 ## Next
 
 The S8 map generator reading `Sim::site()` for hills, rivers, roads and terrain; tile-by-tile faction goodwill and events; caravans travelling the roads (W4, [caravans.md](caravans.md)); other maps made when visited (W5, [other-maps.md](other-maps.md): a visited tile's map is a sim made with `world.visit`, whose start tile may hold a settlement). Faction relations to tiles (who owns what) are static for now.
+
+Railway, its stops, the port and the roads that join every town (2026-12-23): [railway.md](railway.md).

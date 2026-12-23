@@ -91,7 +91,7 @@ def ring(m, r, fr, half, spring, rise, wide, t, n=15, mat="VN_BONE", key=True, d
         slab(m, fr, rect(a, b, spring - .025, spring + .012), t + .08, "VN_GOLD", .008, d)
 
 
-def rail_section(m, x0, x1, y, top, head="VN_STEEL", foot="RUST"):
+def rail_section(m, x0, x1, y, top, head="VN_RAIL", foot="RUST"):
     """One rail: foot, web, a head worn bright, .165 high."""
     pts = [(-.07, 0), (.07, 0), (.07, .012), (.012, .03), (.009, .115), (.034, .13), (.036, .155), (.026, .165), (-.026, .165), (-.036, .155), (-.034, .13), (-.009, .115), (-.012, .03), (-.07, .012)]
     z = top - .165

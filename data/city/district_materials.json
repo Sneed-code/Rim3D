@@ -1688,6 +1688,24 @@
   "sheet": false,
   "spec": 0.5
  },
+ "VN_ENAMEL": {
+  "base": false,
+  "grime": 0.2,
+  "kind": "scan_mat",
+  "metal": 0.1,
+  "name": "VN_ENAMEL",
+  "palette": null,
+  "rough": 0.62,
+  "sid": "painted_concrete_02",
+  "spec": 0.4,
+  "strength": 0.25,
+  "tile": 1.7,
+  "tint": [
+   6.4,
+   6.1,
+   5.6
+  ]
+ },
  "VN_FAN": {
   "colour": [
    0.45,
@@ -2042,6 +2060,24 @@
   ],
   "wet": 0.072
  },
+ "VN_RAIL": {
+  "base": false,
+  "grime": 0.12,
+  "kind": "scan_mat",
+  "metal": 0.95,
+  "name": "VN_RAIL",
+  "palette": null,
+  "rough": 0.42,
+  "sid": "concrete_wall_008",
+  "spec": 0.4,
+  "strength": 0.15,
+  "tile": 0.5,
+  "tint": [
+   1.5,
+   1.52,
+   1.6
+  ]
+ },
  "VN_REDPAINT": {
   "base": false,
   "grime": 0.3,
@@ -2209,6 +2245,24 @@
    0.72,
    0.7,
    0.68
+  ]
+ },
+ "VN_SLAB": {
+  "base": true,
+  "grime": 0.5,
+  "kind": "scan_mat",
+  "metal": 0.0,
+  "name": "VN_SLAB",
+  "palette": null,
+  "rough": 0.85,
+  "sid": "concrete_pavement_02",
+  "spec": 0.4,
+  "strength": 0.8,
+  "tile": 2.6,
+  "tint": [
+   0.6,
+   0.66,
+   0.74
   ]
  },
  "VN_STATUE": {

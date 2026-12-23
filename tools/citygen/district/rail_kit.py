@@ -159,14 +159,14 @@ def crossing_sign():
     """The warning post beside a road over the line: crossed boards, two red lamps, a bell."""
     m = Mesh()
     prism(m, octagon(.25), 0, .2, "CONC", .04)
-    m.tube([(0, 0, .15), (0, 0, 3.7)], .055, "VN_WHITE", 10)
+    m.tube([(0, 0, .15), (0, 0, 3.7)], .055, "VN_ENAMEL", 10)
     for k in range(3):
         m.tube([(0, 0, .7 + .8 * k), (0, 0, 1.0 + .8 * k)], .058, "BANNER", 10)
     fr = front(-.07, 0, 3.15)
     for s in (-1, 1):
         c, q = math.cos(.62), s * math.sin(.62)
         k0 = len(m.v)
-        slab(m, fr, rect(-.62, .62, -.09, .09), .02, "VN_WHITE", .005, .0 if s < 0 else .022)
+        slab(m, fr, rect(-.62, .62, -.09, .09), .02, "VN_ENAMEL", .005, .0 if s < 0 else .022)
         for e in (-1, 1):
             slab(m, fr, rect(*sorted((e * .36, e * .58)), -.06, .06), .004, "BANNER", .001, .02 if s < 0 else .042)
         between(m, k0, lambda x, y, z, c=c, q=q: (x * c - (z - 3.15) * q, y, 3.15 + x * q + (z - 3.15) * c))
@@ -210,7 +210,7 @@ def signal():
                 f = [(q * math.cos(a), q * math.sin(a), 0), (q * math.cos(b), q * math.sin(b), 0), (q * math.cos(b), q * math.sin(b), .24), (q * math.cos(a), q * math.sin(a), .24)]
                 m.face(f if q > .125 else f[::-1], "VN_DARKM")
         between(m, k0, lambda a, b, c, z=z: (a, -.24 - c, z + b))
-    slab(m, front(-.17), rect(-.16, .16, 2.4, 2.75, .03), .02, "VN_WHITE", .005)
+    slab(m, front(-.17), rect(-.16, .16, 2.4, 2.75, .03), .02, "VN_ENAMEL", .005)
     tube_text(m, front(-.19), "T4", -.1, 2.49, .17, "DARK", .012, .006, n=4)
     block(m, .55, 1.25, -.25, .25, -.1, 1.25, "VN_GREY", .03)
     slab(m, front(-.25, .9), rect(-.3, .3, .1, 1.15, .03), .02, "VN_GREY", .006)
@@ -367,7 +367,7 @@ def car(nose):
                     continue
                 if glass is not None and z_lo < zc < z_hi:
                     continue
-                mat = "VN_GREY" if zc < .62 else "VN_GOLD" if 1.36 < zc < 1.40 or 1.58 < zc < 1.62 else "VN_REDPAINT" if 1.40 < zc < 1.58 else "VN_DARKM" if z_lo < zc < z_hi else "VN_WHITE"
+                mat = "VN_GREY" if zc < .62 else "VN_GOLD" if 1.36 < zc < 1.40 or 1.58 < zc < 1.62 else "VN_REDPAINT" if 1.40 < zc < 1.58 else "VN_DARKM" if z_lo < zc < z_hi else "VN_ENAMEL"
                 put(a, b, z0, z1, mat, col=(tone, tone, tone))
         for a, b in win:  # glass set back in a rubber seal, a hopper light at the top
             room = (win.index((a, b)) // 2) % 7 + 1
@@ -380,7 +380,7 @@ def car(nose):
         for d in doors:
             for k in (-1, 1):  # two leaves in a recess, a tall pane each
                 a, b = sorted((d + k * .012, d + k * dw))
-                put(a, b, .62, 2.62, "VN_WHITE", -.07, (.95, .95, .95))
+                put(a, b, .62, 2.62, "VN_ENAMEL", -.07, (.95, .95, .95))
                 p, q = a + .14, b - .14
                 put(p, q, 1.3, 2.4, "LITWIN", -.055, uv=[(0 + 8, .5), (.4 + 8, .5), (.4 + 8, 1.6), (0 + 8, 1.6)])
                 for q0, q1, w0, w1 in ((p - .04, q + .04, 1.26, 1.3), (p - .04, q + .04, 2.4, 2.44), (p - .04, p, 1.3, 2.4), (q, q + .04, 1.3, 2.4)):
@@ -410,7 +410,7 @@ def car(nose):
                 put(x - .005, x + .005, z0, z1, "DARK", .001)
             for z in [.68 + .11 * k for k in range(6)] + [2.7, 2.8]:
                 for k in (-.035, .035):
-                    m.ball(*pt(x + k, z), .011, .007, .011, "VN_WHITE", 5, 4)
+                    m.ball(*pt(x + k, z), .011, .007, .011, "VN_ENAMEL", 5, 4)
         text = "104" if nose else "207"
         fr = front(-1.462) if s < 0 else back(1.462)
         u = (-3.0 if s < 0 else 1.7)
@@ -464,7 +464,7 @@ def car(nose):
             s0 = (i + .5) / N
             for k in range(q - 1):
                 e = min(k, q - 2 - k)  # 0 the skirt .. 8 the roof's middle
-                mat = "VN_GREY" if e == 0 else "VN_WHITE"
+                mat = "VN_GREY" if e == 0 else "VN_ENAMEL"
                 if e == 2:
                     mat = "VN_REDPAINT"
                 if s0 > .40 and e >= 5:
@@ -475,12 +475,12 @@ def car(nose):
         for i in (0, 5, 6, N):  # frames round the screen, seams
             m.tube([tuple(p) for p in rows[i]], .012 if i != 6 else .024, "DARK" if i != 6 else "VN_GOLD", 5)
         for k in (5, q - 6):
-            m.tube([tuple(rows[i][k]) for i in range(6, N + 1)], .026, "VN_WHITE", 6)
-        m.tube([tuple(rows[i][q // 2]) for i in range(6, N + 1)], .03, "VN_WHITE", 6)
+            m.tube([tuple(rows[i][k]) for i in range(6, N + 1)], .026, "VN_ENAMEL", 6)
+        m.tube([tuple(rows[i][q // 2]) for i in range(6, N + 1)], .03, "VN_ENAMEL", 6)
         front_ = rows[N]
         c = (L + .13, 0, 1.25)
         for k in range(q - 1):
-            m.face([front_[k], front_[k + 1], c], "VN_WHITE" if 1 < k < q - 3 else "VN_GREY")
+            m.face([front_[k], front_[k + 1], c], "VN_ENAMEL" if 1 < k < q - 3 else "VN_GREY")
         fr = right(L + .12)
         emblem(m, fr, 0, 1.62, .3, .02)
         for s in (-1, 1):
@@ -514,15 +514,15 @@ def edge():
     r = random.Random(261)
     m = Mesh()
     T = .38
-    m.box(-2, 2, .06, 5, -.1, T - .04, "CONC", skip="-z")
+    m.box(-2, 2, .06, 5, -.1, T - .04, "VN_SLAB", skip="-z")
     fr = front(.06)
     for i in range(2):
         x = -1 + 2 * i
-        slab(m, fr, rect(x - .99, x + .99, -.1, T - .1), .05, "CONC", .012, col=r.choice(STONE))
-        slab(m, flat(T - .1, x, 0), rect(-.99, .99, -.06, .7, .02), .1 + r.uniform(-.006, .006), "CONC", .03, col=r.choice(STONE))
+        slab(m, fr, rect(x - .99, x + .99, -.1, T - .1), .05, "VN_SLAB", .012, col=r.choice(STONE))
+        slab(m, flat(T - .1, x, 0), rect(-.99, .99, -.06, .7, .02), .1 + r.uniform(-.006, .006), "VN_SLAB", .03, col=r.choice(STONE))
         for j in range(3):
             a, b = .71 + 1.43 * j, .71 + 1.43 * (j + 1)
-            slab(m, flat(T - .06, x, 0), rect(-.99, .99, a + .01, b - .01, r.choice((0, 0, .08)), r.choice("abcd")), .06 + r.uniform(-.01, .008), "CONC", .012, col=r.choice(STONE))
+            slab(m, flat(T - .06, x, 0), rect(-.99, .99, a + .01, b - .01, r.choice((0, 0, .08)), r.choice("abcd")), .06 + r.uniform(-.01, .008), "VN_SLAB", .012, col=r.choice(STONE))
     for i in range(7):
         a = -2 + .57 * i
         w = r.uniform(.3, .55)
@@ -538,11 +538,11 @@ def ramp():
     for i in range(n):
         a, b = 3 * i / n, 3 * (i + 1) / n
         za, zb = .38 * (1 - a / 3), .38 * (1 - b / 3)
-        m.face([(a, 0, za), (b, 0, zb), (b, 5, zb), (a, 5, za)], "CONC")
+        m.face([(a, 0, za), (b, 0, zb), (b, 5, zb), (a, 5, za)], "VN_SLAB")
         m.box(a + .02, a + .06, .1, 4.9, za - .02, za + .008, "CONCDARK", skip="-z")
     for y, s in ((0, 1), (5, -1)):
         f = [(0, y, -.1), (3, y, -.1), (3, y, 0), (0, y, .38)]
-        m.face(f if s > 0 else f[::-1], "CONC")
+        m.face(f if s > 0 else f[::-1], "VN_SLAB")
     for x, z in ((.1, .37), (1.5, .19), (2.9, .01)):
         m.tube([(x, .12, z - .1), (x, .12, z + .95)], .024, "RUST", 6)
     for k in (.5, .95):
@@ -617,7 +617,7 @@ def name_board():
         m.box(x - .05, x + .05, -.05, .05, -.1, 2.5, "RUST")
         oblong_hull(m, x - .08, x + .08, -.08, .08, 0, 2.5)
     for i in range(4):
-        block(m, -1.6, 1.6, -.085, -.055, 1.6 + .19 * i, 1.785 + .19 * i, "VN_WHITE", .006)
+        block(m, -1.6, 1.6, -.085, -.055, 1.6 + .19 * i, 1.785 + .19 * i, "VN_ENAMEL", .006)
     for z in (1.58, 2.36):
         block(m, -1.64, 1.64, -.1, -.05, z - .03, z + .03, "VN_NAVY", .008)
     for x in (-1.45, 1.45):
@@ -654,7 +654,7 @@ def quay():
         slab(m, flat(-.32, x, 0), rect(-.793, .793, -.08, .95), .32 + r.uniform(-.006, .006), "VN_BONE", .05, col=r.choice(STONE))
     for i in range(4):
         for j in range(3):
-            slab(m, flat(-.06, -3 + 2 * i, 0), rect(-.99, .99, .96 + 1.68 * j + .01, .96 + 1.68 * (j + 1) - .01), .06 + r.uniform(-.008, .006), "CONC", .014, col=r.choice(STONE))
+            slab(m, flat(-.06, -3 + 2 * i, 0), rect(-.99, .99, .96 + 1.68 * j + .01, .96 + 1.68 * (j + 1) - .01), .06 + r.uniform(-.008, .006), "VN_SLAB", .014, col=r.choice(STONE))
     for x in (-2.8, 0, 2.8):  # fenders: lorry tyres on chains
         for k in range(2):
             c = (x + r.uniform(-.05, .05), -.2, -1.0 - 1.15 * k)
@@ -680,7 +680,7 @@ def quay():
     for y in (1.6,):
         for s in (-1, 1):
             m.box(-4, 4, y + s * .07 - .03, y + s * .07 + .03, -.03, .004, "RUST", skip="-z")
-        m.box(-4, 4, y - .03, y + .03, -.03, .006, "VN_STEEL", skip="-z")
+        m.box(-4, 4, y - .03, y + .03, -.03, .006, "VN_RAIL", skip="-z")
     oblong_hull(m, -4, 4, -.05, 6, -5, 0)
     oblong_hull(m, -1.8, -1.2, .25, .85, 0, .6)
     return m
@@ -778,10 +778,10 @@ def port_crane():
     block(m, -1.6, 1.6, 3.6, 4.7, z1 - .3, z1 + 1.7, "RUST", .06)  # counterweight
     tube_text(m, back(4.7, 0, 0), "3 T", -.8, z1 + .4, .7, "VN_LINE", .05, .02, n=5)
     k0 = len(m.v)
-    block(m, .5, 1.75, -2.2, -1.0, z1 + .3, z1 + 2.4, "VN_WHITE", .03)  # the driver's cab
+    block(m, .5, 1.75, -2.2, -1.0, z1 + .3, z1 + 2.4, "VN_ENAMEL", .03)  # the driver's cab
     for fr, a, b in ((front(-2.2), .6, 1.65), (right(1.75), -2.1, -1.1), (left(.5), 1.1, 2.1)):
         pane(m, fr, a, b, z1 + 1.15, z1 + 2.2, .004, "PANE")
-        slab(m, fr, rect((a + b) / 2 - .02, (a + b) / 2 + .02, z1 + 1.15, z1 + 2.2), .03, "VN_WHITE", .006)
+        slab(m, fr, rect((a + b) / 2 - .02, (a + b) / 2 + .02, z1 + 1.15, z1 + 2.2), .03, "VN_ENAMEL", .006)
     block(m, .4, 1.85, -2.35, -.95, z1 + 2.4, z1 + 2.47, "VN_GREY", .02)
     tip = (0, -21.5, z1 + 17.5)
     for s in (-1, 1):
@@ -909,9 +909,9 @@ def ship():
             for i in range(nu):
                 p = [f(i / nu, j / nv), f((i + 1) / nu, j / nv), f((i + 1) / nu, (j + 1) / nv), f(i / nu, (j + 1) / nv)]
                 z = (p[0][2] + p[2][2]) / 2
-                m.face(p if s < 0 else p[::-1], "RUST" if z < .3 else "VN_WHITE" if .3 < z < .5 else "VN_NAVY", smooth=True)
+                m.face(p if s < 0 else p[::-1], "RUST" if z < .3 else "VN_ENAMEL" if .3 < z < .5 else "VN_NAVY", smooth=True)
                 if j == nv - 1:
-                    m.face([(a, b * .985, c) for a, b, c in (p[::-1] if s < 0 else p)], "VN_WHITE")
+                    m.face([(a, b * .985, c) for a, b, c in (p[::-1] if s < 0 else p)], "VN_ENAMEL")
         for v in (.32, .52, .72, .9):  # plate laps with rivets
             m.tube([f(i / 60, v) for i in range(61)], .022, "VN_NAVY" if v > .45 else "RUST", 4)
         m.tube([f(i / 60, 1) for i in range(61)], .06, "PLANKS", 6)
@@ -921,6 +921,16 @@ def ship():
             lathe(m, 0, 0, 0, [(.2, 0), (.2, .05), (.15, .05), (.14, .02), (.0, .02)], "RAILBRASS", 18)
             m.face([(.14 * math.cos(TAU * k / 14), .14 * math.sin(TAU * k / 14), .026) for k in range(14)], "PANE")
             between(m, k0, lambda a, b, c, p=p, s=s: (p[0] + a, p[1] + s * (c - .02), p[2] + b)) if i not in (3, 6) else between(m, k0, lambda a, b, c: (p[0], p[1] * .5, p[2]))
+    stern = [[side_(s)(0, j / 14) for j in range(15)] for s in (-1, 1)]
+    for j in range(14):  # the flat stern: its plates, her name and home port
+        q = [stern[1][j], stern[0][j], stern[0][j + 1], stern[1][j + 1]]
+        z = (q[0][2] + q[2][2]) / 2
+        m.face(q, "RUST" if z < .3 else "VN_ENAMEL" if .3 < z < .5 else "VN_NAVY")
+    for s in (-1, 1):
+        m.tube([(x - .01, y, z) for x, y, z in stern[(s + 1) // 2]], .05, "VN_NAVY", 6)
+    m.tube([(x - .01, y, z) for x, y, z in (stern[0][14], stern[1][14])], .06, "PLANKS", 6)
+    tube_text(m, left(-L - .02), "PATIENCE", -1.35, 1.75, .42, "VN_ENAMEL", .03, .008)
+    tube_text(m, left(-L - .02), "SALTREACH", -.86, 1.2, .24, "VN_ENAMEL", .018, .006)
     n = 40
     for i in range(n):
         a, b = -1 + 2 * i / n, -1 + 2 * (i + 1) / n
@@ -933,16 +943,16 @@ def ship():
             y = x0 + (x1 - x0) * (k + .5) / 6
             m.tube([(y, -1.98, z + .7), (y, -1.4, z + 1.12), (y, 0, z + 1.17), (y, 1.4, z + 1.12), (y, 1.98, z + .7)], .018, "ROPE", 5)
     x = 6.4
-    lathe(m, x, 0, z, [(.3, 0), (.24, .2), (.2, 4), (.13, 9.0), (.18, 9.05), (.18, 9.2), (.0, 9.3)], "VN_WHITE", 16)
+    lathe(m, x, 0, z, [(.3, 0), (.24, .2), (.2, 4), (.13, 9.0), (.18, 9.05), (.18, 9.2), (.0, 9.3)], "VN_ENAMEL", 16)
     for s in (-1, 1):
-        m.tube([(x + s * .3, 0, z + 1.2), (x + s * 5.0, s * 1.2, z + 7.2)], .09, "VN_WHITE", 8)
+        m.tube([(x + s * .3, 0, z + 1.2), (x + s * 5.0, s * 1.2, z + 7.2)], .09, "VN_ENAMEL", 8)
         m.tube([(x, 0, z + 8.8), (x + s * 5.0, s * 1.2, z + 7.2)], .015, "IRON", 4)
         m.tube([(x + s * 5.0, s * 1.2, z + 7.2), (x + s * 5.0, s * 1.2, z + 2.2)], .012, "IRON", 4)
         for q in (-1, 1):
             m.tube([(x, 0, z + 8.6), (x + q * 1.6, s * 3.5, z + .4)], .015, "IRON", 4)
     # Deckhouse aft: two storeys, the bridge, boats, the funnel.
     for x0, x1, w, z0, z1 in ((-14.4, -4.6, 2.9, z, z + 2.4), (-12.6, -6.2, 2.5, z + 2.5, z + 4.8)):
-        block(m, x0, x1, -w, w, z0, z1, "VN_WHITE", .05)
+        block(m, x0, x1, -w, w, z0, z1, "VN_ENAMEL", .05)
         block(m, x0 - .4, x1 + .4, -w - .45, w + .45, z1, z1 + .1, "PLANKS", .02)
         for s in (-1, 1):
             fr = front(-w) if s < 0 else back(w)
@@ -958,10 +968,33 @@ def ship():
                     slab(m, fr, rect(a - .05, b + .15, z0 + .12, z0 + 2.0, .06), .05, "PLANKS", .01)
             y = s * (w + .42)
             for zz in (.5, 1.0):
-                m.tube([(x0 - .35, y, z1 + .1 + zz), (x1 + .35, y, z1 + .1 + zz)], .018, "VN_WHITE", 5)
+                m.tube([(x0 - .35, y, z1 + .1 + zz), (x1 + .35, y, z1 + .1 + zz)], .018, "VN_ENAMEL", 5)
             for i in range(10):
                 q = x0 - .35 + (x1 - x0 + .7) * i / 9
-                m.tube([(q, y, z1 + .05), (q, y, z1 + 1.12)], .02, "VN_WHITE", 5)
+                m.tube([(q, y, z1 + .05), (q, y, z1 + 1.12)], .02, "VN_ENAMEL", 5)
+    # The deckhouse's back: a storm door, portholes, a ladder to the bridge deck, pipes, a locker, a hose reel, a life ring.
+    fr = left(-14.4)
+    slab(m, fr, rect(-.42, .42, z + .12, z + 1.95, .08), .06, "PLANKS", .012)
+    slab(m, fr, rect(-.5, .5, z + 1.98, z + 2.08), .16, "VN_ENAMEL", .01)
+    for a in (-2.1, -1.1, 1.1, 2.1):
+        k0 = len(m.v)
+        lathe(m, 0, 0, 0, [(.23, 0), (.23, .05), (.17, .05), (.16, .02), (.0, .02)], "RAILBRASS", 18)
+        m.face([(.16 * math.cos(TAU * k / 14), .16 * math.sin(TAU * k / 14), .026) for k in range(14)], "PANE")
+        between(m, k0, lambda p, q, c, a=a: (-14.4 - c, a + p, z + 1.5 + q))
+    for y in (.62, .98):
+        m.tube([(-14.62, y, z + .1), (-14.62, y, z + 3.4)], .02, "VN_ENAMEL", 5)
+    for i in range(10):
+        m.tube([(-14.62, .62, z + .3 + .3 * i), (-14.62, .98, z + .3 + .3 * i)], .014, "VN_ENAMEL", 5)
+    for y, q in ((-2.72, .05), (2.7, .035), (2.58, .025)):
+        m.tube([(-14.47, y, z + .05), (-14.47, y, z + 2.38)], q, "VN_ENAMEL", 7)
+    block(m, -15.2, -14.5, -2.4, -1.0, z, z + .7, "PLANKS", .03)
+    fr = left(-12.6)
+    slab(m, fr, rect(-1.9, -1.1, z + 2.7, z + 4.5, .08), .05, "PLANKS", .012)
+    pane(m, fr, .3, 1.3, z + 3.5, z + 4.2, .01)
+    for q in (rect(.22, 1.38, z + 3.42, z + 3.5), rect(.22, 1.38, z + 4.2, z + 4.28), rect(.22, .3, z + 3.5, z + 4.2), rect(1.3, 1.38, z + 3.5, z + 4.2)):
+        slab(m, fr, q, .035, "RAILBRASS", .006)
+    m.grid(lambda u, v: (-12.68 - .05 * math.sin(TAU * v), -.4 + (.3 + .06 * math.cos(TAU * v)) * math.cos(TAU * u), z + 3.7 + (.3 + .06 * math.cos(TAU * v)) * math.sin(TAU * u)), 24, 8, "BANNER")
+    m.tube([(-12.66, 2.2, z + 2.6), (-12.66, 2.2, z + 4.7)], .04, "VN_ENAMEL", 7)
     fr = right(-6.2)
     for i in range(5):
         a = -2.2 + .9 * i
@@ -972,20 +1005,20 @@ def ship():
     lathe(m, -10.4, 0, zt + 2.5, [(.805, 0), (.805, .6), (.865, .66), (.8, .75)], "IRON", 28)
     lathe(m, -10.4, 0, zt + 1.7, [(.79, 0), (.8, .02), (.8, .18), (.79, .2)], "VN_GOLD", 28)
     for s in (-1, 1):  # ventilators and boats
-        m.tube([(-8.0, s * 1.4, zt), (-8.0, s * 1.4, zt + 1.1), (-7.9, s * 1.4, zt + 1.4), (-7.6, s * 1.4, zt + 1.5)], [.16, .16, .22, .34], "VN_WHITE", 14)
+        m.tube([(-8.0, s * 1.4, zt), (-8.0, s * 1.4, zt + 1.1), (-7.9, s * 1.4, zt + 1.4), (-7.6, s * 1.4, zt + 1.5)], [.16, .16, .22, .34], "VN_ENAMEL", 14)
         k0 = len(m.v)
-        m.grid(lambda u, v: (2.4 * (2 * u - 1), .75 * math.sin(math.pi * min(1, max(0, u))) ** .55 * math.cos(math.pi * v), .8 - .75 * math.sin(math.pi * v) * math.sin(math.pi * u) ** .4), 24, 12, "VN_WHITE")
+        m.grid(lambda u, v: (2.4 * (2 * u - 1), .75 * math.sin(math.pi * min(1, max(0, u))) ** .55 * math.cos(math.pi * v), .8 - .75 * math.sin(math.pi * v) * math.sin(math.pi * u) ** .4), 24, 12, "VN_ENAMEL")
         m.grid(lambda u, v: (2.4 * (2 * u - 1), .75 * math.sin(math.pi * u) ** .55 * (1 - 2 * v), .82 + .14 * math.sin(math.pi * v)), 24, 6, "TARP")
         between(m, k0, lambda a, b, c, s=s: (-12.4 + a, s * 2.9 + b, zt + .25 + c))
         for q in (-14.0, -10.8):
-            m.tube([(q, s * 2.4, zt - .1), (q, s * 2.5, zt + 1.7), (q, s * 2.8, zt + 2.0), (q, s * 3.0, zt + 1.9)], .045, "VN_WHITE", 6)
+            m.tube([(q, s * 2.4, zt - .1), (q, s * 2.5, zt + 1.7), (q, s * 2.8, zt + 2.0), (q, s * 3.0, zt + 1.9)], .045, "VN_ENAMEL", 6)
             m.tube([(q, s * 3.0, zt + 1.9), (q, s * 2.95, zt + 1.05)], .012, "ROPE", 4)
-    m.tube([(-8.8, 0, zt), (-8.8, 0, zt + 4.2)], .05, "VN_WHITE", 7)
-    m.tube([(-8.8, -1.0, zt + 3.0), (-8.8, 1.0, zt + 3.0)], .025, "VN_WHITE", 5)
+    m.tube([(-8.8, 0, zt), (-8.8, 0, zt + 4.2)], .05, "VN_ENAMEL", 7)
+    m.tube([(-8.8, -1.0, zt + 3.0), (-8.8, 1.0, zt + 3.0)], .025, "VN_ENAMEL", 5)
     venue_lamps.beacon(m, -8.8, 0, zt + 4.2, 1.5)
     block(m, 12.4, 13.6, -.7, .7, 3.3, 4.0, "IRON", .06)
     m.tube([(13.0, -1.1, 3.8), (13.0, 1.1, 3.8)], .26, "IRON", 14)
-    m.tube([(15.6, 0, 3.8), (15.6, 0, 5.6)], .035, "VN_WHITE", 6)
+    m.tube([(15.6, 0, 3.8), (15.6, 0, 5.6)], .035, "VN_ENAMEL", 6)
     hull(m, [(-L, -W * .7), (-L + 3, -W), (6, -W), (13, -W * .75), (L + 1, 0), (13, W * .75), (6, W), (-L + 3, W), (-L, W * .7)], -2, 3.2)
     return m
 
@@ -998,20 +1031,24 @@ def apron(rail):
     for i in range(4):
         for j in range(4):
             a, b = 9 * j / 4, 9 * (j + 1) / 4
-            slab(m, flat(-.06, -3 + 2 * i, 0), rect(-.99, .99, a + .012, b - .012, r.choice((0, 0, 0, .12)), r.choice("abcd")), .06 + r.uniform(-.009, .005), "CONC", .014, col=r.choice(STONE))
+            slab(m, flat(-.06, -3 + 2 * i, 0), rect(-.99, .99, a + .012, b - .012, r.choice((0, 0, 0, .12)), r.choice("abcd")), .06 + r.uniform(-.009, .005), "VN_SLAB", .014, col=r.choice(STONE))
     if rail:
         y = 3.6
         for s in (-1, 1):
             m.box(-4, 4, y + s * .07 - .03, y + s * .07 + .03, -.03, .004, "RUST", skip="-z")
-        m.box(-4, 4, y - .03, y + .03, -.03, .006, "VN_STEEL", skip="-z")
+        m.box(-4, 4, y - .03, y + .03, -.03, .006, "VN_RAIL", skip="-z")
     else:
         m.box(-4, 4, 1.0, 1.24, -.03, .002, "DARK", skip="-z")
         for i in range(40):
             m.box(-4 + .2 * i + .03, -4 + .2 * i + .13, 1.0, 1.24, -.02, .005, "IRON", skip="-z")
-    for _ in range(3):  # a patch of oil, a hoop of old wire
-        x, y = r.uniform(-3, 3), r.uniform(1.5, 8)
-        k = [(x + r.uniform(.2, .5) * math.cos(TAU * i / 9), y + r.uniform(.2, .5) * math.sin(TAU * i / 9), .0065) for i in range(9)]
-        m.face(k, "VN_OIL")
+    for _ in range(3):  # oil that dripped from a lorry: a stain with drops round it
+        x, y, big = r.uniform(-3, 3), r.uniform(1.5, 8), r.uniform(.12, .3)
+        spots = [(x, y, big)] + [(x + r.gauss(0, .5), y + r.gauss(0, .3), big * r.uniform(.08, .35)) for _ in range(12)]
+        for px, py, q in spots:
+            p1, p2, p3 = (r.uniform(0, TAU) for _ in range(3))
+            n = 26 if q > .1 else 10
+            m.face([(px + 1.5 * q * w * math.cos(a), py + q * w * math.sin(a), .0068) for a, w in
+                    ((TAU * i / n, 1 + .22 * math.sin(2 * TAU * i / n + p1) + .13 * math.sin(3 * TAU * i / n + p2) + .07 * math.sin(7 * TAU * i / n + p3)) for i in range(n))], "VN_OIL")
     oblong_hull(m, -4, 4, 0, 9, -.3, 0)
     return m
 
@@ -1127,11 +1164,11 @@ def boat():
             for i in range(30):
                 p = [f(i / 30, j / 9), f((i + 1) / 30, j / 9), f((i + 1) / 30, (j + 1) / 9), f(i / 30, (j + 1) / 9)]
                 z = (p[0][2] + p[2][2]) / 2
-                m.face(p if s < 0 else p[::-1], "BANNER" if z < .02 else "VN_WHITE" if j < 7 else "VN_NAVY", smooth=True)
+                m.face(p if s < 0 else p[::-1], "BANNER" if z < .02 else "VN_ENAMEL" if j < 7 else "VN_NAVY", smooth=True)
                 if j > 5:
                     m.face([(a, b * .95, c) for a, b, c in (p[::-1] if s < 0 else p)], "PAINTWOOD")
         for j in range(1, 9):
-            m.tube([f(i / 30, j / 9) for i in range(31)], .012, "VN_WHITE" if j < 7 else "VN_NAVY", 4)
+            m.tube([f(i / 30, j / 9) for i in range(31)], .012, "VN_ENAMEL" if j < 7 else "VN_NAVY", 4)
         m.tube([f(i / 30, 1) for i in range(31)], .05, "PLANKS", 6)
         for u in (.3, .55):
             c = f(u, .75)
@@ -1140,7 +1177,7 @@ def boat():
     for i in range(24):
         a, b = -1 + 2 * i / 24, -1 + 2 * (i + 1) / 24
         m.face([(L * a, -half(a) * .93, .45), (L * b, -half(b) * .93, .45), (L * b, half(b) * .93, .45), (L * a, half(a) * .93, .45)], "PLANKS")
-    block(m, -1.3, .7, -.85, .85, .45, 2.2, "VN_WHITE", .05)
+    block(m, -1.3, .7, -.85, .85, .45, 2.2, "VN_ENAMEL", .05)
     block(m, -1.5, .95, -1.0, 1.0, 2.2, 2.27, "PLANKS", .02)
     for fr, a, b in ((right(.7), -.7, .7), (front(-.85), -1.1, .5), (back(.85), -.5, 1.1)):
         for k in range(2):

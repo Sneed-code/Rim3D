@@ -181,7 +181,7 @@ district::Output railTrack(const Map& map, const DefDatabase& defs, const Floors
         for (float s = from + kPanel * 0.5f; s < to; s += kPanel) {
             const RailFrame f = railFrameAt(r, s, 0.0f);
             const RailPose pose = r.at(s);
-            const float pitch = std::atan(pose.slope) * kRailDressDeg;
+            const float pitch = -std::atan(pose.slope) * kRailDressDeg;  // as in the city: turned from up towards ahead
             const CellPos c{static_cast<int>(std::floor(f.x)), static_cast<int>(std::floor(f.y)), 0};
             const bool inside = map.inBounds(c);
             const size_t i = static_cast<size_t>(std::clamp(s / kRailStepM, 0.0f, static_cast<float>(r.deck.size() - 1)));

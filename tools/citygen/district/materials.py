@@ -1308,6 +1308,9 @@ def build_all(night=1.0, wet=.6):
     # The railway and its stations (venue_station.py, rail_kit.py).
     scan_mat("VN_BALLAST", "gravel_stones", 1.1, (.78, .74, .70), rough=1.0, grime=.35, strength=1.0)
     scan_mat("VN_SETT", "concrete_wall_007", .8, (.72, .70, .68), rough=.75, grime=.5, strength=.9)
+    scan_mat("VN_ENAMEL", "painted_concrete_02", 1.7, (6.4, 6.1, 5.6), rough=.62, metal=.1, grime=.2, strength=.25)  # white paint that is looked after: trains, ships
+    scan_mat("VN_SLAB", "concrete_pavement_02", 2.6, (.60, .66, .74), rough=.85, grime=.5, strength=.8, base=True)
+    scan_mat("VN_RAIL", "concrete_wall_008", .5, (1.5, 1.52, 1.6), rough=.42, metal=.95, grime=.12, strength=.15)  # where wheels keep the steel bright
     scan_mat("VN_OIL", "dirty_concrete", .8, (.13, .11, .09), rough=.7, grime=.2, strength=.8)
     scan_mat("VN_GOLDPAINT", "painted_concrete_02", .9, (1.25, .86, .30), rough=.8, grime=.6)
     scan_mat("VN_LINE", "painted_concrete_02", 1.1, (1.5, 1.46, 1.36), rough=.8, grime=.8)
