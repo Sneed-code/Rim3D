@@ -53,7 +53,7 @@ Only garments with bones: a cape that is a stiff model on a bone (the first jani
 ## Setting and cost
 
 `Gfx.Cloth`: Off hangs still with its folds, Low the films, High (default) also near cloth and clothes. Near cloth is worked out beside the game on other cores and shown a frame later. Measured in the
-cloud on one 2.x GHz core: about 1.1 ms for each cloth for each 1/60 s; so 12 cloths and 6 garments are about 20 ms of work, spread over the cores (about 2 ms of waiting on a 12 core
+cloud on one 2.x GHz core: about 1.5 ms for each cloth for each 1/60 s; so 12 cloths and 6 garments are about 26 ms of work, spread over the cores (about 2 to 3 ms on a 12 core
 PC, **not measured in Unreal yet**). `Cloth.Dump` says what it costs. The material reads about 47 picture samples for each point of a cloth; nothing for models without cloth.
 
 ## Checks
