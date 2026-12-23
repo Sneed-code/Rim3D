@@ -8,7 +8,7 @@ if not os.path.exists(SO) or any(os.path.getmtime(s)>os.path.getmtime(SO) for s 
     subprocess.check_call(['g++','-std=c++20','-O2','-shared','-fPIC','-I'+SIM+'/Public',*SRC,'-o',SO])
 L=ctypes.CDLL(SO); D=np.ctypeslib.ndpointer('f8',flags='C'); N=np.ctypeslib.ndpointer('i4',flags='C'); I_=ctypes.c_int; V=ctypes.c_void_p; F=ctypes.c_double
 L.uc_body.restype=V; L.uc_body.argtypes=[I_,N,D,I_,D,N,N,D]; L.uc_tubes.argtypes=[V,N,N,D]; L.uc_reset.argtypes=[V]; L.uc_place.argtypes=[V,D,D]
-L.uc_step.argtypes=[V,D,D,ctypes.c_char_p,I_,F,I_,F,D,I_]; L.uc_clip.argtypes=[V,D,D,I_,I_,N,I_]; L.uc_clip.restype=F
+L.uc_step.argtypes=[V,D,D,ctypes.c_char_p,I_,F,I_,F,D,I_,D]; L.uc_clip.argtypes=[V,D,D,I_,I_,N,I_]; L.uc_clip.restype=F
 NONE=np.zeros((0,8))
 class Solid:
     """A skeleton (parents, resting joints and turns) with its skin: tubes measured, limbs named."""
@@ -23,8 +23,8 @@ class Solid:
     @staticmethod
     def back(P): return np.transpose(P[:,3:].reshape(-1,3,3),(0,2,1)).copy(),P[:,:3].copy()
     def tubes(s,P): t=np.zeros((len(s.bone),8)); L.uc_place(s.p,P,t); return t
-    def step(s,P,others=NONE,share=1.,floor=False,dt=1/30,trunk=None,free=False):
-        P=P.copy(); o=np.zeros(4); L.uc_step(s.p,P,np.ascontiguousarray(others,'f8'),trunk and bytes(bytearray(trunk)),len(others),share,floor,dt,o,free); return P,o
+    def step(s,P,others=NONE,share=1.,floor=False,dt=1/30,trunk=None,jaws=None):
+        P=P.copy(); o=np.zeros(4); L.uc_step(s.p,P,np.ascontiguousarray(others,'f8'),trunk and bytes(bytearray(trunk)),len(others),share,floor,dt,o,jaws is not None,np.zeros(3) if jaws is None else np.ascontiguousarray(jaws,'f8')); return P,o
     def clip(s,P,others=NONE,floor=False,limbs=False):
         w=np.full(2,-1,'i4'); d=L.uc_clip(s.p,s.tubes(P),np.ascontiguousarray(others,'f8'),len(others),floor,w,limbs); return d,int(w[0]),int(w[1])
 def person(b):

@@ -67,9 +67,10 @@ int uc_tubes(const Body* b, int* bone, int* limb, double* tubes) {
 }
 void uc_reset(Body* b) { b->solver.reset(); }
 // pose: bones x 12, changed in place. others: n x 8. floor: 1 for the ground at z 0. out: before, after, moved, tests.
-void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws) {
+void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws, const double* lane) {
     Tuning tuning;
-    tuning.up = jaws ? colony::arm::V3{} : tuning.up;  // held in the air, a body is free to go any way
+    tuning.gripped = jaws ? 0.96 : 0.0;
+    tuning.lane = {lane[0], lane[1], lane[2]};
     std::vector<Frame> p;
     for (size_t i = 0; i < b->parent.size(); ++i) {
         p.push_back(frameOf(pose + 12 * i));

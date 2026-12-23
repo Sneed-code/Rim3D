@@ -86,6 +86,8 @@ struct Tuning {
     double speed = 2.0;       // the fastest a joint is moved off its animation (m/s): what comes on suddenly is eased
     double farthest = 1.2;    // the most a joint is moved, as a share of its limb's length
     double shift = 0.20;      // the most a whole body steps back, level, when its trunk is in somebody else's (0: seated, held)
+    double gripped = 0.0;     // held round the middle by jaws: the legs leave them within this (a cosine) of `lane`
+    V3 lane;                  // the way between those jaws, from side to side; zero for the way the body lies
     V3 up{0.0, 0.0, 1.0};
     int rounds = 18;
     double unit = 1.0;        // 100 when the caller counts in centimetres

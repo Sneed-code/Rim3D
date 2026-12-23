@@ -739,8 +739,8 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                 pairs.push_back(p.limb >= 0 ? Pair{i, j, nullptr, allow, 1.0, 0.0, round, nullptr} : Pair{j, i, nullptr, allow, 1.0, 0.0, round, nullptr});
             }
         }
-        if (p.limb < 0) {
-            continue;
+        if (p.limb < 0 || (tuning.gripped > 0.0 && p.link == 0 && limbs[static_cast<size_t>(p.limb)].folds && !limbs[static_cast<size_t>(p.limb)].turns)) {
+            continue;  // (a thigh between jaws is led out by its cone below: a lip above it would push it up through the snout)
         }
         for (size_t k = 0; k < others.size(); ++k) {
             const Other& o = others[k];
@@ -860,6 +860,31 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         }
         return worst;
     };
+    // Held round the middle by jaws, a leg leaves them along the gap between them and is free beyond them: its first bone keeps
+    // within a cone about that way, and the rest hangs from there as it did.
+    const auto leadOut = [&] {
+        for (size_t l = 0; tuning.gripped > 0.0 && columns[0].on && l < limbs.size(); ++l) {
+            const size_t from = static_cast<size_t>(first[l]);
+            const size_t end = static_cast<size_t>(first[l + 1]) - 1;
+            if (!limbs[l].folds || limbs[l].turns || end < from + 2 || bone[from + 1] < 0.2 * tuning.unit) {
+                continue;
+            }
+            const V3 lane = dot(tuning.lane, tuning.lane) > 0.5 ? tuning.lane : columns[0].way;
+            const V3 out = mul(lane, dot(sub(at[from], columns[0].mid), lane) >= 0.0 ? 1.0 : -1.0);
+            const V3 has = normal(sub(now[from + 1], now[from]));
+            const double c = dot(has, out);
+            if (c >= tuning.gripped) {
+                continue;
+            }
+            V3 aside = sub(has, mul(out, c));
+            aside = dot(aside, aside) > 1e-8 ? normal(aside) : normal(cross(out, V3{0.3, 0.5, 0.8}));
+            const V3 knee = add(now[from], mul(add(mul(out, tuning.gripped), mul(aside, std::sqrt(1.0 - tuning.gripped * tuning.gripped))), bone[from + 1]));
+            const V3 by = sub(knee, now[from + 1]);
+            for (size_t j = from + 1; j <= end; ++j) {
+                now[j] = add(now[j], by);
+            }
+        }
+    };
     const auto settle = [&] {
         lengths();
         carryAll();
@@ -873,6 +898,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             if (look(true) < 1e-3 * tuning.unit) {
                 break;
             }
+            leadOut();
             lengths();
             carryAll();
         }
@@ -905,6 +931,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
         }
     };
     roundTrunk();
+    leadOut();
     double left = settle();
     if (left > 0.02 * tuning.unit) {
         // The way it went leads nowhere (an arm run right through a chest, elbow before it and hand behind): from the
@@ -937,6 +964,7 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
                     now[j] = add(at[j], mul(side, (way == 1 ? on : -on) * 0.7 * reach[l]));
                 }
             }
+            leadOut();
             start = now;
             settle();
             left = 0.0;
