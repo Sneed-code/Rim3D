@@ -127,9 +127,12 @@ TEST_CASE("Fighters reload: in a battle they do it behind their cover, and frien
                 ++ranDry;
                 continue;
             }
+            if (reg.get<Fighter>(e.thing).known.empty()) {
+                continue;  // nobody left to hide from: it tops up where it stands
+            }
             ++early;
             crouched += reg.get<Posture>(e.thing).stance == Stance::Crouching ? 1 : 0;
-            if (share < dry || reg.get<Fighter>(e.thing).known.empty()) {
+            if (share < dry) {
                 continue;
             }
             const Position& at = reg.get<Position>(e.thing);

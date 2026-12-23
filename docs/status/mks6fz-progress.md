@@ -14,6 +14,8 @@ On top of `mks6fz-empire`, never inside it. Its PR comes after empire's, when th
 - **Clashes solved:** the lists of keys (`KeyBindings.h`) and of smokes (`smoke_map.json`); both sides kept; the bigger
   magazine talent now counts in every gun's real magazine (`combatGunOf`).
 - **World generators:** 1 noise, 2 planet with the first factions, 3 the home world, 4 planet with all factions. The home world has all factions round its own five towns.
+- **The cruiser's crew are elite now** (factions) and everybody reloads: a dozen riflemen without armour lose the fight aboard, in marine armour with
+  charge rifles they take the ship with 11 of 12 up (ShipDeckTests).
 - **Changed while merging:** the wreck of the Long Mercy lies on the place the start map keeps for the ship (`holds` on the area); shots at
   somebody up a power pole go up there; a torn wire lies on the floor under its end; poles never need plastic.
 - **Smokes:** quests, trade_gift, wires, oil, power, flymode, devtravel, screens, profile, hud, load, parkour, horizon, orders, jump, saves, devevents, railway, gunrange, melee. `flymode` and devtravel's two fast travel phases are new.
