@@ -206,7 +206,7 @@ def under(s, pane):
 def on_plate(s, walls):
     """Which way a ball looks that sits on or half in a plate: straight off the plate's face. None if there is no plate."""
     r, at = max(s["size"]) / 2, np.array(s["at"])
-    best = (1.3 * r, None)
+    best = (0.9 * r, None)  # it must cut into the plate; a lantern near a wall hangs or stands
     for a, e, f in walls:
         n = np.cross(e, f)
         area = np.linalg.norm(n, axis=1)
