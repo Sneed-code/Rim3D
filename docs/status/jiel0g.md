@@ -12,3 +12,5 @@ Branch `claude/project-thread-jiel0g`, on top of `mks6fz-empire` (2c23d137): **t
 **Never compiled in Unreal, never seen in the game.** Shown only on MakeHuman bodies in cloud previews, which run the same C++
 rule. Only Unreal can prove: which way the nod and the head's side tip go, palms on backs (hand bone turn), sleeves and
 hair where arms lie on them, the medic's hands on a patient in a ragdoll pose.
+
+**Tests:** all Linux and Windows parts and the replay compare pass on cb2554b9 (run 51211853119); only notes changed after.
