@@ -170,6 +170,50 @@ namespace
 	TArray<FStrandHairHeld> GStrandHairHeldGrooms;
 }
 
+namespace
+{
+	/** A style's share of the head-travel airflow (assets/hair_physics.json "travelAir", style name -> scale of
+	 *  Pawns.StrandHairInertia; 1 when not listed). Read once. A groom GA_<base>_<style> matches by its style part. */
+	float StrandHairTravelAirScale(const UGroomAsset* Groom)
+	{
+		static TMap<FString, float> Scales;
+		static bool bRead = false;
+		if (!bRead)
+		{
+			bRead = true;
+			FString Text;
+			TSharedPtr<FJsonObject> Root;
+			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/hair_physics.json")));
+			const TSharedPtr<FJsonObject>* Travel = nullptr;
+			if (FFileHelper::LoadFileToString(Text, *File) && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Root) && Root.IsValid() &&
+				Root->TryGetObjectField(TEXT("travelAir"), Travel))
+			{
+				for (const auto& Pair : (*Travel)->Values)
+				{
+					double Value = 1.0;
+					if (Pair.Value.IsValid() && Pair.Value->TryGetNumber(Value))
+					{
+						Scales.Add(TEXT("_") + FString(Pair.Key), static_cast<float>(Value));
+					}
+				}
+			}
+		}
+		if (!Groom)
+		{
+			return 1.0f;
+		}
+		const FString Name = Groom->GetName();
+		for (const TPair<FString, float>& Pair : Scales)
+		{
+			if (Name.EndsWith(Pair.Key))
+			{
+				return FMath::Clamp(Pair.Value, 0.0f, 1.0f);
+			}
+		}
+		return 1.0f;
+	}
+}
+
 void StrandHairHold(UGroomAsset* Groom)
 {
 	if (!Groom)
@@ -1629,7 +1673,9 @@ void UStrandHairSubsystem::Tick(float DeltaTime)
 			}
 			if (!bStill && Speed < 1200.0f && Turn < 720.0f)
 			{
-				const double Share = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f);
+				const UGroomComponent* Worn = Wearer.Strands.Get();
+				const double Share = FMath::Clamp(GStrandHairInertia.GetValueOnGameThread(), 0.0f, 1.0f) *
+					StrandHairTravelAirScale(Worn ? static_cast<const UGroomAsset*>(Worn->GroomAsset) : nullptr);
 				TargetAir = ((Wearer.LastHead - HeadAt) * (Share / DeltaTime)).GetClampedToMaxSize(60.0);
 			}
 		}

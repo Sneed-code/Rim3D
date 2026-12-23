@@ -40,3 +40,9 @@ limits: [hair-physics.md](../design/hair-physics.md), Astra's report `tools/astr
 - Smokes it triggers: load (reliable), newgame (reliable; timeout 480 -> 660 s, it took 440), hair (61 of 64 phases
   passed in test 3; timeout 840 s). Hair checks are frame-rate safe: face cover is a median, the spin filter is per
   second, hitches only drop airflow, never reset.
+
+## 2026-12-23: test 4 + live PC slot
+
+- Test 4: newgame crashed (groom freed while its strand data streamed in, during a 5 s hitch): grooms are now held 60 s.
+- Live slot: low ponytail made still (hair_physics.json "still"), layered gets no head-travel air ("travelAir").
+- Smoke: hair scenes take at most 0.1 s of their clock per frame (MaxFrameStep), -HairOnly= filter for tuning runs.

@@ -609,3 +609,15 @@ is within 25 degrees of upright and turning under 90 degrees a second (rolls, ra
 hair-grooms), so changing them re-imports the grooms in minutes and never regrows the hair. Its `bend`
 entries win over `hair_grooms.json`. The low ponytail is a rope like the braid ([0.5, 1.0]): tied at the
 nape, its loose back hair must not swing round the head onto the face.
+
+## Live PC findings (2026-12-23, PR 652)
+
+- With physics off every style is clear of the face: all face cover comes from the simulation.
+- Low ponytail: simulated, its crown strands creep forward over the face standing still (16-52 %); wind, head-travel
+  air and stiffness are not the cause (stiffer was worse). It is listed `still` in `assets/hair_physics.json` (physics
+  off, no regrow) until its own job finds why. Gravity is already turned into the head's frame by Unreal's solver graph:
+  turning it in code as well blew hair sideways off the head.
+- Layered: bowing, the head-travel airflow pushed it over the face (10 % -> 1.6 % without it): `travelAir` 0 for it.
+- Groom streaming reads (HairStrandsDatas.cpp FHairStreamingRequest) capture the asset's bulk data and nothing cancels
+  them when a groom is swapped or freed: the game keeps every groom it loads or swaps off for 60 s
+  (`Pawns.StrandHairHoldSeconds`, `StrandHairHold`).
