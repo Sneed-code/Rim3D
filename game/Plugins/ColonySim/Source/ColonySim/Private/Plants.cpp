@@ -1,4 +1,5 @@
 #include "ColonySim/Plants.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/TerrainDress.h"
 
 #include "ColonySim/Clock.h"
@@ -160,6 +161,10 @@ float Plants::fertility(CellPos c) const {
 }
 
 DefId Plants::defAt(CellPos c) const {
+    if (c.level == kTopLevel) {
+        const TopTree* tree = topTree(c);
+        return tree != nullptr ? tree->def : DefId{};
+    }
     const uint16_t k = kind_[indexOf(c)];
     return k == 0 ? DefId{} : kinds_[static_cast<size_t>(k) - 1].def;
 }
@@ -231,6 +236,9 @@ void Plants::setDamage(size_t i, uint16_t damage) {
 }
 
 int Plants::maxHitPoints(CellPos c) const {
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        return kinds_[static_cast<size_t>(kindOfDef(tree->def))].maxHitPoints;
+    }
     if (!map_.onGround(c) || !has(c)) {
         return 0;
     }
@@ -239,10 +247,19 @@ int Plants::maxHitPoints(CellPos c) const {
 
 int Plants::hitPoints(CellPos c) const {
     const int most = maxHitPoints(c);
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        return std::max(0, most - tree->damage);
+    }
     return most <= 0 ? 0 : std::max(0, most - static_cast<int>(damage_[indexOf(c)]));
 }
 
 bool Plants::damage(CellPos c, int amount) {
+    if (const TopTree* tree = c.level == kTopLevel && amount > 0 ? topTree(c) : nullptr) {
+        const int now = tree->damage + amount;
+        const bool dead = now >= maxHitPoints(c);
+        setTopTree(topCells_.at(map_.index(c)), dead ? -1 : now);
+        return dead;
+    }
     if (amount <= 0 || !map_.onGround(c) || !has(c)) {
         return false;
     }
@@ -257,6 +274,9 @@ bool Plants::damage(CellPos c, int amount) {
 }
 
 bool Plants::isTree(CellPos c) const {
+    if (c.level == kTopLevel) {
+        return has(c);
+    }
     return map_.onGround(c) && has(c) && kinds_[static_cast<size_t>(kind_[indexOf(c)]) - 1].isTree;
 }
 
@@ -306,6 +326,13 @@ bool Plants::trunkOf(CellPos c, float& x, float& y, float& radius, float& height
     if (!isTree(c)) {
         return false;
     }
+    if (const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr) {
+        x = tree->x;
+        y = tree->y;
+        radius = tree->radius;
+        height = tree->height;
+        return true;
+    }
     const size_t i = indexOf(c);
     const Kind& k = kinds_[static_cast<size_t>(kind_[i]) - 1];
     stemPoint(static_cast<int>(i), c.x, c.y, x, y);
@@ -315,7 +342,114 @@ bool Plants::trunkOf(CellPos c, float& x, float& y, float& radius, float& height
     return true;
 }
 
+// ---- Trees of the floating tops ----------------------------------------------------------------
+
+const Plants::TopTree* Plants::topTree(CellPos c) const {
+    if (topCells_.empty() || !map_.surface(c)) {
+        return nullptr;
+    }
+    const auto it = topCells_.find(map_.index(c));
+    return it == topCells_.end() || topTrees_[static_cast<size_t>(it->second)].gone ? nullptr : &topTrees_[static_cast<size_t>(it->second)];
+}
+
+void Plants::attachTopTrees(Map* map, const std::vector<DefId>& woods) {
+    static_assert(kTopLevel == Map::kSkyLevel);
+    tops_ = map;
+    topTrees_.clear();
+    topCells_.clear();
+    topHash_ = 0;
+    if (map == nullptr || !map->hasSkyLevel()) {
+        return;
+    }
+    for (const SkyTree& t : map->skyRocks().trees()) {
+        const DefId def = t.kind < woods.size() ? woods[t.kind] : DefId{};
+        const int k = kindOfDef(def);
+        TopTree tree;
+        tree.def = def;
+        tree.x = t.x;
+        tree.y = t.y;
+        tree.radius = t.trunkM;
+        tree.height = k < 0 ? 3.0f : kinds_[static_cast<size_t>(k)].trunkHeight * t.scale;
+        tree.gone = k < 0;  // data without such a plant: it stands there, and can't be felled
+        const int number = static_cast<int>(topTrees_.size());
+        topTrees_.push_back(tree);
+        const CellPos foot{static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y)), kTopLevel};
+        const int wide = t.kind == 0 ? 1 : 0;  // as the map lays it: the giant's roots take the cells round it
+        for (int dy = -wide; dy <= wide && k >= 0; ++dy) {
+            for (int dx = -wide; dx <= wide; ++dx) {
+                const CellPos c{foot.x + dx, foot.y + dy, kTopLevel};
+                if (map_.surface(c) && map_.passage(c) == Passage::Blocked && map_.buildingAt(c) == kNoEntity) {
+                    topCells_.emplace(map_.index(c), number);
+                }
+            }
+        }
+    }
+}
+
+std::vector<CellPos> Plants::topTreeCells(CellPos c) const {
+    std::vector<CellPos> out;
+    const TopTree* tree = c.level == kTopLevel ? topTree(c) : nullptr;
+    if (tree == nullptr) {
+        return out;
+    }
+    const int number = topCells_.at(map_.index(c));
+    const CellPos foot{static_cast<int>(std::floor(tree->x)), static_cast<int>(std::floor(tree->y)), kTopLevel};
+    out.push_back(foot);
+    for (int dy = -1; dy <= 1; ++dy) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const CellPos n{foot.x + dx, foot.y + dy, kTopLevel};
+            const auto it = map_.inBounds(n) ? topCells_.find(map_.index(n)) : topCells_.end();
+            if (it != topCells_.end() && it->second == number && !(n == foot)) {
+                out.push_back(n);
+            }
+        }
+    }
+    return out;
+}
+
+void Plants::setTopTree(int number, int damage) {
+    TopTree& tree = topTrees_[static_cast<size_t>(number)];
+    const auto mixed = [&] { return tree.gone || tree.damage != 0 ? splitMix64((static_cast<uint64_t>(number) << 32) ^ (tree.gone ? 0xFFFFFFFFULL : static_cast<uint64_t>(tree.damage))) : 0; };
+    const CellPos foot{static_cast<int>(std::floor(tree.x)), static_cast<int>(std::floor(tree.y)), kTopLevel};
+    const std::vector<CellPos> cells = topTreeCells(foot);
+    topHash_ ^= mixed();
+    tree.gone = damage < 0;
+    tree.damage = std::max(0, damage);
+    topHash_ ^= mixed();
+    if (tree.gone) {
+        for (const CellPos& c : cells) {
+            tops_->setSkyTree(c, false);
+        }
+        ++topTreeChanges_;
+    }
+}
+
+std::vector<SkyTreeRecord> Plants::topTreeRecords() const {
+    std::vector<SkyTreeRecord> out;
+    for (size_t i = 0; i < topTrees_.size(); ++i) {
+        const TopTree& tree = topTrees_[i];
+        if (kindOfDef(tree.def) >= 0 && (tree.gone || tree.damage > 0)) {
+            out.push_back({static_cast<int>(i), tree.gone ? -1 : tree.damage});
+        }
+    }
+    return out;
+}
+
+bool Plants::restoreTopTrees(const std::vector<SkyTreeRecord>& records) {
+    for (const SkyTreeRecord& r : records) {
+        if (r.tree < 0 || static_cast<size_t>(r.tree) >= topTrees_.size() || topTrees_[static_cast<size_t>(r.tree)].gone || r.damage < -1) {
+            return false;
+        }
+        setTopTree(r.tree, r.damage);
+    }
+    return true;
+}
+
 void Plants::remove(CellPos c) {
+    if (c.level == kTopLevel && topTree(c) != nullptr) {
+        setTopTree(topCells_.at(map_.index(c)), -1);
+        return;
+    }
     if (map_.onGround(c)) {
         set(indexOf(c), 0, 0, 0);
     }

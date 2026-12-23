@@ -521,6 +521,15 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setWeather(weather_.get());
     combat_->setPlants(plants_.get());
     plants_->attachTrunks(&map_);  // trunks are solid: walkers steer round them, paths avoid them
+    if (map_.hasSkyLevel()) {
+        std::vector<DefId> woods;  // what each kind of tree on a floating top counts as
+        if (const Def* sky = defs_->find("Rules", "SkyRocks")) {
+            for (size_t i = 0; i < sky->count("trees"); ++i) {
+                woods.push_back(defs_->idOf("Things", sky->textAt("trees", i)));
+            }
+        }
+        plants_->attachTopTrees(&map_, woods);
+    }
     if (procgen_) {
         procgen_->placeSolids(map_);
     }
@@ -1170,6 +1179,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
     parkour_->setRules(parkourRulesFrom(*defs_));
+    falls_ = std::make_unique<FallRule>(*defs_, map_);
+    parkour_->setFalls(falls_.get());
     topple_ = std::make_unique<ToppleSystem>(*things_, map_, *defs_);
     jobs_->setTopple(topple_.get());
     combat_->motion().setSolidHit([this](Entity pawn, float dx, float dy) {
@@ -1179,8 +1190,6 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (at == nullptr || thing == nullptr || !map_.solids().any(at->level)) {
             return;
         }
-    falls_ = std::make_unique<FallRule>(*defs_, map_);
-    parkour_->setFalls(falls_.get());
         const float speed = std::sqrt(dx * dx + dy * dy) * static_cast<float>(kStepsPerRealSecondAt1x);
         const Entity struck = map_.solids().firstHitFrom(at->x, at->y, at->x + dx, at->y + dy, kPawnRadius * kSolidBodyShare, at->level);
         if (struck != kNoEntity && speed >= static_cast<float>(topple_->numbers().minBumpSpeed)) {
@@ -2197,6 +2206,9 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
             }
         }
     }
+    if (fall.deadly) {
+        health_->kill(pawn, DeathCause::Wounds);
+    }
     if (health_->incapacitated(pawn)) {
         return;  // the fall put it down for good: no getting up
     }
@@ -2206,9 +2218,6 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
     from.x = at.x - ux;
     from.y = at.y - uy;
     combat_->knockDown(pawn, from, amount, std::max(1, static_cast<int>(std::lround(rules.hardLandDownSeconds * 30.0f))));
-    if (fall.deadly) {
-        health_->kill(pawn, DeathCause::Wounds);
-    }
 }
 
 void Sim::applySleepCommand(const SleepCommand& sleep, uint64_t id) {
@@ -2841,6 +2850,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             if (PawnLooks* looks = things_->registry().try_get<PawnLooks>(thing)) {
                 looks->name = randomFirstName(*defs_, looksSeed, looks->female);  // so the HP bar and the kill feed name it
             }
+        }
+        if (thing != kNoEntity && spawn->cell.level == Map::kSkyLevel && map_.buildingAt(spawn->cell) == thing) {
+            // Put down on a floating top: on level ground, as a built one.
+            construction_->evenTop(footprintRect(spawn->cell, static_cast<int>(defs_->get(def).number("size.0", 1.0)), static_cast<int>(defs_->get(def).number("size.1", 1.0)), spawn->rot));
         }
     } else if (const auto* destroy = std::get_if<DestroyThingCommand>(&command)) {
         if (!things_->exists(destroy->thing) || !things_->registry().all_of<Thing>(destroy->thing)) {
@@ -3611,7 +3624,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                     suits = kind == DesignationKind::CutPlant ? (!designate->treesOnly || plantDef.flag("plant.isTree")) : plantDef.has("plant.harvestedThingDef");
                 }
                 if (suits) {
-                    designations_->set(kind == DesignationKind::RemoveCeiling ? CellPos{x, y, 0} : c, kind);
+                    // A tree of a floating top is marked once, however many cells its foot covers.
+                    const std::vector<CellPos> foot = kind == DesignationKind::CutPlant || kind == DesignationKind::HarvestPlant ? plants_->topTreeCells(c) : std::vector<CellPos>();
+                    designations_->set(kind == DesignationKind::RemoveCeiling ? CellPos{x, y, 0} : (foot.empty() ? c : foot.front()), kind);
                     ++marked;
                 }
             }
@@ -6113,7 +6128,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.floors.clear();
         for (const auto& [index, def] : floors_->all()) {
             const auto stuff = floors_->allStuff().find(index);
-            out.floors.push_back(FloorView{map_.cellAt(index), def, stuff == floors_->allStuff().end() ? DefId{} : stuff->second});
+            out.floors.push_back(FloorView{map_.surfaceCell(index), def, stuff == floors_->allStuff().end() ? DefId{} : stuff->second});
         }
     }
     if (out.filthChanges != filth_->changes()) {
@@ -6302,6 +6317,14 @@ uint64_t Sim::stateHash() const {
     h.add(stats_.failedJobs);
     h.add(stats_.repaths);
     h.add(plants_->hash());
+    if (!map_.skyFill().cells.empty()) {
+        for (const auto* made : {&map_.skyFill().corners, &map_.skyFill().cells}) {
+            for (const auto& [at, cm] : *made) {
+                h.add(at);
+                h.add(cm);
+            }
+        }
+    }
     h.add(weather_->hash());
     h.add(mineables_->hash());
     deepResources_->hashState(h);

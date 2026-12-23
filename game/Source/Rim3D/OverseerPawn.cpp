@@ -21,6 +21,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogOverseerInput, Log, All);
 
@@ -84,9 +85,94 @@ void AOverseerPawn::StepLevel(int32 Delta)
 {
 	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr)
 	{
+		if (const USimSubsystem* Bridge = GetBridge(); Delta > 0 && Bridge && Bridge->GetSim() && Bridge->GetSim()->map().hasSkyLevel())
+		{
+			// Over the highest storey anybody has built, and the empty one above it that may be built next: the floating rocks.
+			int32 Highest = 0;
+			for (const colony::CellPos& Floor : Bridge->GetSim()->map().upperFloorCells())
+			{
+				Highest = FMath::Max(Highest, Floor.level);
+			}
+			if (Levels->GetViewLevel() >= FMath::Min(Highest + 1, colony::Map::kLevels - 1))
+			{
+				GoToTops();
+				return;
+			}
+		}
+		if (Delta < 0 && bRaised)
+		{
+			GoToGround();
+			return;
+		}
 		Levels->StepViewLevel(Delta);
 		KeepFocusOnMap();
 	}
+}
+
+bool AOverseerPawn::GoToTops()
+{
+	const USimSubsystem* Bridge = GetBridge();
+	ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	if (!Bridge || !Bridge->GetSim() || !Levels || !Bridge->GetSim()->map().hasSkyLevel())
+	{
+		return false;
+	}
+	const colony::Map& Map = Bridge->GetSim()->map();
+	const FVector Local = (Focus - Bridge->GetWorldOrigin()) / 100.0;
+	const colony::CellPos Under{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), colony::Map::kSkyLevel};
+	if (!Map.inBounds(Under) || Map.terrain(Under) == colony::Terrain::Air)
+	{
+		// None overhead: the nearest one with a top to stand on.
+		double Nearest = 1.0e30;
+		for (const colony::SkyRock& Rock : Map.skyRocks().rocks())
+		{
+			const double Off = FVector2D::Distance(FVector2D(Local), FVector2D(Rock.x, Rock.y)) - Rock.radiusM;
+			const colony::CellPos Middle{FMath::FloorToInt32(Rock.x), FMath::FloorToInt32(Rock.y), colony::Map::kSkyLevel};
+			if (Off < Nearest && Rock.kind != colony::SkyRockKind::Fragment && Map.inBounds(Middle) && Map.terrain(Middle) != colony::Terrain::Air)
+			{
+				Nearest = Off;
+				Focus = Bridge->SimToWorld(Rock.x, Rock.y, colony::Map::kSkyLevel);
+			}
+		}
+		if (Nearest > 1.0e29)
+		{
+			return false;
+		}
+	}
+	Levels->SetViewLevel(colony::Map::kSkyLevel);
+	bRaised = true;
+	bRidesTop = true;
+	RaisedCm = Focus.Z;
+	KeepFocusOnMap();
+	return true;
+}
+
+void AOverseerPawn::GoToGround()
+{
+	bRaised = false;
+	bRidesTop = false;
+	Tilt = FMath::Max(Tilt, kMinTilt);
+	if (ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr; Levels && Levels->GetViewLevel() == colony::Map::kSkyLevel)
+	{
+		Levels->SetViewLevel(0);
+	}
+	KeepFocusOnMap();
+}
+
+void AOverseerPawn::Raise(double Metres)
+{
+	if (!bRaised)
+	{
+		if (Metres <= 0.0)
+		{
+			return;
+		}
+		bRaised = true;
+		RaisedCm = Focus.Z;
+	}
+	bRidesTop = false;
+	RaisedCm += Metres * 100.0;
+	KeepFocusOnMap();
 }
 
 void AOverseerPawn::Tick(float DeltaTime)
@@ -127,6 +213,16 @@ void AOverseerPawn::Tick(float DeltaTime)
 		if (Right != 0.0 || Forward != 0.0)
 		{
 			Pan(Right, Forward, DeltaTime, Down(EKeys::LeftShift, EKeys::RightShift));
+		}
+		// Z up, X down, faster from further off, as panning. Ctrl + Z is undo, and X belongs to a selected building (take it apart).
+		if (!Down(EKeys::LeftControl, EKeys::RightControl))
+		{
+			const UOrdersSubsystem* Claims = GetWorld()->GetSubsystem<UOrdersSubsystem>();
+			const double Rise = (PC->IsInputKeyDown(EKeys::Z) ? 1.0 : 0.0) - (PC->IsInputKeyDown(EKeys::X) && !(Claims && Claims->SelectionClaimsKey(EKeys::X)) ? 1.0 : 0.0);
+			if (Rise != 0.0)
+			{
+				Raise(Rise * (static_cast<double>(Distance) * 0.006 + 6.0) * (Down(EKeys::LeftShift, EKeys::RightShift) ? 3.0 : 1.0) * DeltaTime);
+			}
 		}
 		const float Turn = (PC->IsInputKeyDown(EKeys::E) ? 1.0f : 0.0f) - (PC->IsInputKeyDown(EKeys::Q) ? 1.0f : 0.0f);
 		if (Turn != 0.0f)
@@ -198,7 +294,7 @@ void AOverseerPawn::Pan(double Right, double Forward, float DeltaTime, bool bFas
 void AOverseerPawn::Rotate(float YawDegrees, float TiltDegrees)
 {
 	Yaw = FRotator::NormalizeAxis(Yaw + YawDegrees);
-	Tilt = FMath::Clamp(Tilt + TiltDegrees, kMinTilt, kMaxTilt);
+	Tilt = FMath::Clamp(Tilt + TiltDegrees, bRaised ? kMinRaisedTilt : kMinTilt, kMaxTilt);
 }
 
 void AOverseerPawn::Zoom(float Notches)
@@ -209,6 +305,25 @@ void AOverseerPawn::Zoom(float Notches)
 void AOverseerPawn::FocusOn(const FVector& WorldLocation)
 {
 	Focus = WorldLocation;
+	// On a floating rock: up there; anywhere else back to the ground.
+	const USimSubsystem* Bridge = GetBridge();
+	if (Bridge && Bridge->GetSim() && Bridge->GetSim()->map().hasSkyLevel())
+	{
+		const colony::Map& Map = Bridge->GetSim()->map();
+		const FVector Local = (WorldLocation - Bridge->GetWorldOrigin()) / 100.0;
+		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), colony::Map::kSkyLevel};
+		if (Map.inBounds(Cell) && Map.terrain(Cell) != colony::Terrain::Air &&
+			Local.Z > Map.heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), colony::Map::kSkyLevel) - 5.0)
+		{
+			GoToTops();
+			return;
+		}
+	}
+	if (bRaised)
+	{
+		GoToGround();
+		return;
+	}
 	KeepFocusOnMap();
 }
 
@@ -241,13 +356,47 @@ void AOverseerPawn::KeepFocusOnMap()
 	const float Reach = FMath::Max(Map.outerReach(), OverseerCameraReachM);
 	const float XMetres = FMath::Clamp(static_cast<float>((Focus.X - Origin.X) / 100.0), -Reach, static_cast<float>(Map.width() - 1) + Reach);
 	const float YMetres = FMath::Clamp(static_cast<float>((Focus.Y - Origin.Y) / 100.0), -Reach, static_cast<float>(Map.height() - 1) + Reach);
-	const ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
-	Focus = Bridge->SimToWorld(XMetres, YMetres, Levels ? Levels->GetViewLevel() : 0);
+	ULevelsSubsystem* Levels = GetWorld() ? GetWorld()->GetSubsystem<ULevelsSubsystem>() : nullptr;
+	const int32 ViewLevel = Levels ? Levels->GetViewLevel() : 0;
+	if (bRaised && !Map.hasSkyLevel() && ViewLevel == colony::Map::kSkyLevel)
+	{
+		Levels->SetViewLevel(0);  // a map without them was loaded
+	}
+	Focus = Bridge->SimToWorld(XMetres, YMetres, ViewLevel == colony::Map::kSkyLevel ? 0 : ViewLevel);
 	const bool bOff = XMetres < 0.0f || YMetres < 0.0f || XMetres >= Map.width() || YMetres >= Map.height();
 	if (const colony::OuterLand* Far = Bridge->GetSim()->outerLand(); Far && bOff && !Map.inOuterReach(XMetres, YMetres))
 	{
 		const colony::OuterLandPoint Point = Far->at(XMetres, YMetres);
 		Focus.Z = Origin.Z + (FMath::IsNaN(Point.waterLevel) ? Point.ground : FMath::Max(Point.ground, Point.waterLevel)) * 100.0;
+	}
+	if (bRaised)
+	{
+		const double GroundCm = Focus.Z;
+		// The top under the focus: ridden after Page Up, passed freely with Z and X. Past the brow the height is kept.
+		const colony::CellPos Cell{FMath::FloorToInt32(XMetres), FMath::FloorToInt32(YMetres), colony::Map::kSkyLevel};
+		const bool bTop = Map.inBounds(Cell) && Map.terrain(Cell) != colony::Terrain::Air;
+		const double TopCm = bTop ? Bridge->SimToWorld(XMetres, YMetres, colony::Map::kSkyLevel).Z : 0.0;
+		if (bTop && bRidesTop)
+		{
+			RaisedCm = TopCm;
+		}
+		RaisedCm = FMath::Min(RaisedCm, GroundCm + kMaxRaiseM * 100.0);
+		if (RaisedCm <= GroundCm)
+		{
+			bRaised = false;
+			bRidesTop = false;
+			Tilt = FMath::Max(Tilt, kMinTilt);
+		}
+		Focus.Z = FMath::Max(RaisedCm, GroundCm);
+		// Clicks and tools go to the top from a little under it upward, to the ground from lower down.
+		if (Levels && bTop && bRaised && RaisedCm > TopCm - 500.0)
+		{
+			Levels->SetViewLevel(colony::Map::kSkyLevel);
+		}
+		else if (Levels && ViewLevel == colony::Map::kSkyLevel && (!bRaised || (bTop && RaisedCm <= TopCm - 500.0)))
+		{
+			Levels->SetViewLevel(0);
+		}
 	}
 }
 
@@ -279,6 +428,16 @@ void AOverseerPawn::PlaceBody()
 			const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
 			const double Block = TerrainDraw::MountainTopCm(Map, Cell);
 			Location.Z = FMath::Max(Location.Z, GroundZ + Block + 150.0);
+			// Nor into the floating rock looked at: up over its hills. (Another one in the way is hidden: USkyRocksSubsystem.)
+			const double UpM = (Location.Z - Bridge->GetWorldOrigin().Z) / 100.0;
+			if (bRaised && Map.hasSkyLevel() && Map.skyRocks().solidAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(UpM)))
+			{
+				const float Top = Map.skyRocks().topAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), 1.0e6f);
+				if (FMath::IsFinite(Top) && Top - UpM < 60.0)
+				{
+					Location.Z = Bridge->GetWorldOrigin().Z + Top * 100.0 + 150.0;
+				}
+			}
 		}
 	}
 	SetActorLocationAndRotation(Location, Look);

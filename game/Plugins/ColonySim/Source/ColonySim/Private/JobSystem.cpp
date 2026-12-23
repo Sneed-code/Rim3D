@@ -1,4 +1,5 @@
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Flight.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/Outland.h"
 
@@ -1057,6 +1058,62 @@ bool JobSystem::canReach(CellPos from, CellPos to) const {
     return map_.regions().canReach(from, to);
 }
 
+bool JobSystem::offLevel(int there, int here) const {
+    return there != here && (map_.regions().air() == nullptr || (there != Map::kSkyLevel && here != Map::kSkyLevel) || (there != 0 && here != 0));
+}
+
+namespace {
+
+// For as long as it decides for one pawn: how far its wings take it (none for most).
+class JobsAirScope {
+public:
+    JobsAirScope(Regions& regions, const FlightSystem* flight, Entity pawn, bool tops) : regions_(regions) {
+        if (tops && flight != nullptr && flight->airReach(pawn, reach_)) {
+            regions_.setAir(&reach_);
+        }
+    }
+    ~JobsAirScope() { regions_.setAir(nullptr); }
+    JobsAirScope(const JobsAirScope&) = delete;
+    JobsAirScope& operator=(const JobsAirScope&) = delete;
+
+private:
+    Regions& regions_;
+    AirReach reach_;
+};
+
+}  // namespace
+
+void JobSystem::setOut(Entity pawn, Job& job, CellPos goal) {
+    const CellPos at = cellOf(things_.registry().get<Position>(pawn));
+    Regions& regions = map_.regions();
+    if (flight_ != nullptr && regions.air() != nullptr && !regions.canWalk(at, goal) && regions.canReach(at, goal) && flight_->planTrip(pawn, goal)) {
+        CellPos open;
+        if (flight_->skyOver(at)) {
+            job.path = PathTicket{};
+            job.walk = 3;
+            return;
+        }
+        if (flight_->openSpot(at, open)) {
+            goal = open;  // out from under the roof first
+        }
+    }
+    job.path = pathfinder_.request(at, goal);
+    job.walk = 1;
+}
+
+JobSystem::StepResult JobSystem::flyThere(Entity pawn, Job& job, std::string& why) {
+    if (flight_ != nullptr && flight_->travel(pawn)) {
+        return StepResult::Running;
+    }
+    if (job.repaths >= maxRepaths_) {
+        why = "it couldn't get up there";
+        return StepResult::Failed;
+    }
+    ++job.repaths;
+    job.walk = 0;  // down again: the step goes on from here, on foot
+    return StepResult::Running;
+}
+
 // ---- Storage --------------------------------------------------------------------------------
 
 int JobSystem::stackLimit(DefId def) const {
@@ -1649,6 +1706,7 @@ void JobSystem::step() {
         if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
             continue;
         }
+        const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
         reg.get<Mover>(pawn).hold = false;
         autoEatFromBag(pawn);  // the protagonist snacks from its bag, steered or not
         // It is being carried to a prison bed by a warden (an arrest): the warden's job moves it.
@@ -1770,6 +1828,11 @@ void JobSystem::step() {
             !jobsPatientWork(defs_.get(job.workType).defName())) {
             endJob(pawn, JobEnd::Interrupted, canUseHands(pawn) ? "it is too ill to work" : "it can't use its hands");
         }
+        // Up in the air with no errand there (its job ended on the way): down first, then it thinks.
+        if (flight_ != nullptr && flight_->aloft(pawn) && (reg.get<Worker>(pawn).job.type == JobType::None || reg.get<Worker>(pawn).job.walk != 3)) {
+            flight_->settle(pawn);
+            continue;
+        }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
             const bool machine = reg.all_of<ColonyMech>(pawn);  // no wants of its own
             for (const ThinkNode node : kThinkList) {
@@ -1814,6 +1877,17 @@ bool JobSystem::thinkWork(Entity pawn, Job& out) {
     return thinkWorkPass(pawn, out, false);
 }
 
+namespace {
+
+constexpr float kJobsFlightFar = 60.0f * 60.0f;  // square metres: how much further off work counts that has to be flown to (ours)
+
+int jobsCandidateLevel(const entt::registry& reg, const WorkCandidate& c) {
+    const Position* pos = c.target.thing != kNoEntity && reg.valid(c.target.thing) ? reg.try_get<Position>(c.target.thing) : nullptr;
+    return pos != nullptr ? pos->level : c.target.cell.level;
+}
+
+}  // namespace
+
 bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork, int onlyWork) {
     entt::registry& reg = things_.registry();
     // RimWorld's work needs working hands and a clear head: without them the job would stand at no speed for good.
@@ -1822,6 +1896,7 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
     if (settings == nullptr) {
         return false;
     }
+    const int here = reg.get<Position>(pawn).level;
     for (int priority = 1; priority <= kMaxPriority; ++priority) {
         // Every scanner of every work type at this priority offers its targets; the nearest wins,
         // whichever work type it is (game design doc: within a priority, closer jobs first), except that
@@ -1841,6 +1916,9 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
                     const size_t first = candidates_.size();
                     workTypes_[w].givers[g]->scan(*this, pawn, candidates_);
                     for (size_t i = first; i < candidates_.size(); ++i) {
+                        if (map_.regions().air() != nullptr && jobsCandidateLevel(reg, candidates_[i]) != here) {
+                            candidates_[i].distSq += kJobsFlightFar;  // what lies on its own level first
+                        }
                         candidates_[i].workType = static_cast<uint16_t>(w);
                         candidates_[i].giver = static_cast<uint16_t>(g);
                     }
@@ -2102,6 +2180,7 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
         error = "that pawn is drafted or steered";
         return false;
     }
+    const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
     // The closest work to the click wins (only the chosen task's, when the menu named one).
     std::vector<WorkCandidate> found;
     collectWorkHere(pawn, cell, task, found);
@@ -2440,6 +2519,9 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
     if (job.step >= steps.count) {
         return StepResult::Next;
     }
+    if (job.walk == 3) {
+        return flyThere(pawn, job, why);
+    }
     switch (steps.steps[job.step]) {
         case JobStepKind::Wait:
             return now() >= job.until ? StepResult::Next : StepResult::Running;
@@ -2613,8 +2695,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
     Mover& mover = reg.get<Mover>(pawn);
     switch (job.walk) {
         case 0:
-            job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
-            job.walk = 1;
+            setOut(pawn, job, goal);
             return StepResult::Running;
         case 1: {
             if (pathfinder_.status(job.path) == PathStatus::Queued) {
@@ -2647,8 +2728,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
                 }
                 ++job.repaths;
                 ++stats_.repaths;
-                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
-                job.walk = 1;
+                setOut(pawn, job, goal);
                 return StepResult::Running;
             }
             if (!mover.arrived()) {
@@ -2659,8 +2739,7 @@ JobSystem::StepResult JobSystem::walkTo(Entity pawn, Job& job, CellPos goal, std
                 // walk from here, so the next step doesn't fail for want of a cell (C25's moved landing found it).
                 ++job.repaths;
                 ++stats_.repaths;
-                job.path = pathfinder_.request(cellOf(reg.get<Position>(pawn)), goal);
-                job.walk = 1;
+                setOut(pawn, job, goal);
                 return StepResult::Running;
             }
             return StepResult::Next;
@@ -3252,6 +3331,7 @@ bool JobSystem::orderHaul(Entity pawn, Entity thing, std::string& error) {
         error = "another pawn is already using it";
         return false;
     }
+    const JobsAirScope air(map_.regions(), flight_, pawn, map_.hasSkyLevel());
     if (!canReach(cellOf(reg.get<Position>(pawn)), cellOf(reg.get<Position>(thing)))) {
         error = "the pawn can't reach it";
         return false;

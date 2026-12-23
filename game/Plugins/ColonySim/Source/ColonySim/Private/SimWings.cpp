@@ -1,6 +1,7 @@
 // Creatures on their own wings, the Sim's side (docs/design/flight.md): what the flight rule asks of the map, and the snapshot.
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Parkour.h"
@@ -107,6 +108,7 @@ void Sim::setUpFlight() {
         return top;
     });
     fighters_->setFlight(flight_.get(), &rng_);
+    jobs_->setFlight(flight_.get());
     raids_->setLifter([this](Entity raider, Entity captive) {
         if (flight_->canFly(raider)) {
             flight_->take(raider, captive, true);

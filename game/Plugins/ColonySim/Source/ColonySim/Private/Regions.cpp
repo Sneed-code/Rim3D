@@ -62,9 +62,23 @@ uint32_t Regions::groupAt(CellPos c) {
     return id == kNoRegion ? kNoGroup : regions_[id].group;
 }
 
-bool Regions::canReach(CellPos from, CellPos to) {
+bool Regions::canWalk(CellPos from, CellPos to) {
     const uint32_t group = groupAt(from);
     return group != kNoGroup && group == groupAt(to);
+}
+
+bool Regions::canFly(CellPos from, CellPos to) {
+    if ((from.level != Map::kSkyLevel && to.level != Map::kSkyLevel) || !map_.surface(from) || !map_.surface(to)) {
+        return false;
+    }
+    // Shut in at either end, it would find no open air to leave from or come down in.
+    constexpr int kRegionsAirCells = 12;
+    if (groupCellCount(groupAt(from)) < kRegionsAirCells || groupCellCount(groupAt(to)) < kRegionsAirCells) {
+        return false;
+    }
+    const float along = std::hypot(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y));
+    const float rise = std::max(0.0f, map_.groundHeight(to) - map_.groundHeight(from));
+    return along <= air_->mostM && rise * air_->risePerM + along * air_->alongPerM <= air_->breath;
 }
 
 const std::vector<RegionId>& Regions::regionsInBlock(int blockX, int blockY, int level) {

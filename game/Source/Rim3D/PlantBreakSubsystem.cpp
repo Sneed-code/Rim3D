@@ -132,7 +132,7 @@ void UPlantBreakSubsystem::PlayEventForTest(const colony::Event& Event)
 
 void UPlantBreakSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	if (Event.type != colony::EventType::PlantRemoved || GPlantBreakEnabled.GetValueOnGameThread() == 0 ||
+	if (Event.type != colony::EventType::PlantRemoved || Event.cell.level != 0 || GPlantBreakEnabled.GetValueOnGameThread() == 0 ||
 		(Event.message != "cut" && Event.message != "harvested" && Event.message != "broken"))
 	{
 		return;

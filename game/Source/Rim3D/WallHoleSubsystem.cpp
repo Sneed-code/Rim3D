@@ -936,7 +936,7 @@ float UWallHoleSubsystem::FloorUnder(const FVector& At, int32 Level) const
 	const FVector Local = (At - Sim->GetWorldOrigin()) * 0.01;
 	const int32 X = FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.X)), 0, Map.width() - 1);
 	const int32 Y = FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1);
-	int32 L = FMath::Clamp(Level, 0, colony::Map::kLevels - 1);
+	int32 L = FMath::Clamp(Level, 0, Map.levels() - 1);
 	// Down through open air to the first floor (an upper floor, or the ground).
 	while (L > 0 && Map.terrain(colony::CellPos{X, Y, L}) == colony::Terrain::Air)
 	{

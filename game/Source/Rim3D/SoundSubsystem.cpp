@@ -37,6 +37,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Sound.h"
 #include "ColonySim/Soundscape.h"
@@ -304,7 +305,9 @@ namespace
 		if (const colony::Sim* Sim = Bridge.GetSim())
 		{
 			const float Ground = Sim->map().heightAt(static_cast<float>(Local.X), static_cast<float>(Local.Y));
-			Level = FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
+			// On a floating rock (docs/design/sky-rocks.md): its own top.
+			const float TopM = Sim->map().hasSkyLevel() ? Sim->map().skyRocks().topAt(static_cast<float>(Local.X), static_cast<float>(Local.Y), static_cast<float>(Local.Z) + 1.0f) : -1.0e9f;
+			Level = static_cast<float>(Local.Z) - TopM < 4.0f ? colony::Map::kSkyLevel : FMath::Clamp(FMath::FloorToInt((static_cast<float>(Local.Z) - Ground + 0.5f) / colony::Map::kLevelHeightM), 0, colony::Map::kLevels - 1);
 		}
 		return colony::CellPos{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), Level};
 	}
@@ -1792,7 +1795,7 @@ FString USoundSubsystem::SurfaceAt(const FVector& Location, int32 Level)
 	const colony::Map& Map = Sim.map();
 	const FVector Local = (Location - Source->GetWorldOrigin()) * 0.01;
 	colony::CellPos Cell{FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.X)), 0, Map.width() - 1),
-		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, colony::Map::kLevels - 1)};
+		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, Map.levels() - 1)};
 	while (Cell.level > 0 && Map.terrain(Cell) == colony::Terrain::Air)
 	{
 		--Cell.level;

@@ -284,7 +284,7 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 
 	const FVector Origin = Source->GetWorldOrigin();
 	// Upstairs, on its level's floor (3 m a level).
-	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, (GroundM + static_cast<float>(FMath::Max(0, Level)) * colony::Map::kLevelHeightM) * 100.0);
+	const FVector Centre = Origin + FVector(MapX * 100.0, MapY * 100.0, (Level == colony::Map::kSkyLevel ? Sim->map().heightAt(MapX, MapY, Level) : GroundM + static_cast<float>(FMath::Max(0, Level)) * colony::Map::kLevelHeightM) * 100.0);
 
 	FWreck Ruin;
 	Ruin.Level = Level;

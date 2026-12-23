@@ -1466,6 +1466,7 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 			ImGui::TextUnformatted("middle-drag orbit   click select");
 			ImGui::TextUnformatted("F centre   Home reset   Esc deselect");
 			ImGui::TextUnformatted("Page Up / Page Down level above / below");
+			ImGui::TextUnformatted("Z / X raise / sink the view");
 			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s take control of the selected colonist"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode))));
 			ImGui::TextUnformatted("R draft colonist / turn building   right click order");
 		}

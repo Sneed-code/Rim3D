@@ -552,7 +552,7 @@ int32 UBuildingSubsystem::GetChunkInstances(int32 ChunkX, int32 ChunkY) const
 		return 0;
 	}
 	int32 Count = 0;
-	for (int32 Level = 0; Level < colony::Map::kLevels; ++Level)
+	for (int32 Level = 0; Level < colony::Map::kAllLevels; ++Level)
 	{
 		Count += Chunks[ChunkIndex(Level, ChunkX, ChunkY)].Instances;
 	}
@@ -562,7 +562,7 @@ int32 UBuildingSubsystem::GetChunkInstances(int32 ChunkX, int32 ChunkY) const
 int32 UBuildingSubsystem::GetLevelInstances(int32 Level, bool bVisibleOnly) const
 {
 	int32 Count = 0;
-	if (!bBuilt || Level < 0 || Level >= colony::Map::kLevels)
+	if (!bBuilt || Level < 0 || Level >= colony::Map::kAllLevels)
 	{
 		return 0;
 	}
@@ -809,7 +809,7 @@ bool UBuildingSubsystem::GetPlacedTransform(colony::DefId Def, colony::CellPos C
 	const colony::Map& Map = BuiltSim->map();
 	const colony::CellRect Rect = colony::footprintRect(Cell, FMath::RoundToInt32(Look->FootprintCm.X / 100.0f), FMath::RoundToInt32(Look->FootprintCm.Y / 100.0f), Rot);
 	// The lowest ground under the footprint, as the built building stands (an upper floor runs 3 m a level above it).
-	const int32 Level = FMath::Clamp(Cell.level, 0, colony::Map::kLevels - 1);
+	const int32 Level = FMath::Clamp(Cell.level, 0, Map.levels() - 1);
 	float Base = 1.0e9f;
 	for (int32 Y = Rect.minY; Y <= Rect.minY + Rect.sizeY; ++Y)
 	{
@@ -2033,7 +2033,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 				continue;
 			}
 		}
-		if (DefLook->bConform && Level == 0)
+		if (DefLook->bConform && (Level == 0 || Level == colony::Map::kSkyLevel))
 		{
 			// Sandbags and the like lean with the slope (docs/design/earthworks.md): the plane through the footprint's four
 			// outer corners, centred at their mean height.
@@ -2055,7 +2055,7 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 			Location.Z = (H00 + H10 + H01 + H11) * 25.0f;
 			Placed = FTransform(FRotationMatrix::MakeFromZX(Up, Forward).Rotator(), Location);
 		}
-		if (View.stage != colony::ConstructionStage::Built && Level == 0 && BuiltSim->defs().get(View.def).flag("building.floorPlan"))
+		if (View.stage != colony::ConstructionStage::Built && (Level == 0 || Level == colony::Map::kSkyLevel) && BuiltSim->defs().get(View.def).flag("building.floorPlan"))
 		{
 			// A floor's plan lies just over the highest corner of its cell: drawn at the lowest one, its thin slab sat in the
 			// ground and flickered against it, cell by cell (sneed 2026-12-03, floors planned on levelled earth). The slab's
@@ -2784,6 +2784,7 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 	TMap<uint64, int32> LookAt;
 	TArray<FFloorLook> FloorLooks;
 	std::vector<colony::draw::Tile> Tiles;
+	const int32 TopsAt = (Map.height() / 16 + 2) * 16;
 	Tiles.reserve(Snapshot.floors.size());
 	int32 Count = 0;
 	// Finished roads are drawn whole by URoadSubsystem (kerbs, pavements, lines): their laid floors are not drawn again.
@@ -2805,7 +2806,7 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 		{
 			for (int32 X = Floor.cell.x; X <= Floor.cell.x + 1; ++X)
 			{
-				Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), 0}));
+				Top = FMath::Max(Top, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), Floor.cell.level}));
 			}
 		}
 		const int64 Key = (static_cast<int64>(Floor.def.value) << 32) | static_cast<int64>(Floor.stuff.valid() ? Floor.stuff.value + 1 : 0);
@@ -2815,7 +2816,8 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 		{
 			Look = &LookAt.Add(LookKey, FloorLooks.Add({Key, static_cast<float>(FMath::RoundToInt32(Top * 1000.0f)) * 0.001f}));
 		}
-		Tiles.push_back({Floor.cell.x, Floor.cell.y, static_cast<uint64_t>(*Look)});
+		// One tile to a cell when they are merged: the floors on the floating tops are laid out past the map's end.
+		Tiles.push_back({Floor.cell.x, Floor.cell.y + (Floor.cell.level == colony::Map::kSkyLevel ? TopsAt : 0), static_cast<uint64_t>(*Look)});
 		++Count;
 	}
 	TMap<int64, TArray<FTransform>> Batches;
@@ -2823,7 +2825,7 @@ void UBuildingSubsystem::RebuildFloors(const colony::Snapshot& Snapshot)
 	for (const colony::draw::TileRect& Rect : Rects)
 	{
 		const FFloorLook& Look = FloorLooks[static_cast<int32>(Rect.look)];
-		const FVector At((static_cast<double>(Rect.x) + Rect.w * 0.5) * 100.0, (static_cast<double>(Rect.y) + Rect.h * 0.5) * 100.0, Look.TopM * 100.0f);
+		const FVector At((static_cast<double>(Rect.x) + Rect.w * 0.5) * 100.0, (static_cast<double>(Rect.y >= TopsAt ? Rect.y - TopsAt : Rect.y) + Rect.h * 0.5) * 100.0, Look.TopM * 100.0f);
 		Batches.FindOrAdd(Look.Key).Add(FTransform(FQuat::Identity, At, FVector(Rect.w, Rect.h, 1.0)));
 	}
 	for (TPair<int64, TObjectPtr<UInstancedStaticMeshComponent>>& Pair : FloorComponents)
@@ -2896,7 +2898,7 @@ void UBuildingSubsystem::DrawBlueprintOutlines(const colony::Snapshot& Snapshot)
 				Base = FMath::Max(Base, Map.groundHeight(colony::CellPos{FMath::Clamp(X, 0, Map.width() - 1), FMath::Clamp(Y, 0, Map.height() - 1), View.level}));
 			}
 		}
-		const double Z0 = Origin.Z + Base * 100.0 + colony::Map::kLevelHeightM * 100.0 * View.level + 3.0;
+		const double Z0 = Origin.Z + Base * 100.0 + 3.0;
 		// A floor's plan is a flat square; a building's a box as tall as it will stand (at least knee high).
 		const double Height = View.floor.valid() ? 0.0 : FMath::Max(40.0, static_cast<double>(GetDrawnHeightCm(View.def)));
 		const double X0 = Origin.X + MinX * 100.0 + 2.0;

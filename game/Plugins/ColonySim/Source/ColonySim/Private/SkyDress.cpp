@@ -335,10 +335,13 @@ private:
     }
 
     void trees() {
-        for (const SkyTree& t : rocks_.trees()) {
+        for (size_t i = 0; i < rocks_.trees().size(); ++i) {
+            const SkyTree& t = rocks_.trees()[i];
             if (t.rock == id_) {
                 const float yaw = t.yawDeg * kSkyTurn / 360.0f;
-                plant(static_cast<SkyDressRules::Group>(t.kind), {t.x, t.y, t.z}, {std::cos(yaw), std::sin(yaw), 0.0f}, {0.0f, 0.0f, 1.0f}, t.scale, (static_cast<uint32_t>(t.pick) << 8) | t.kind);
+                if (plant(static_cast<SkyDressRules::Group>(t.kind), {t.x, t.y, t.z}, {std::cos(yaw), std::sin(yaw), 0.0f}, {0.0f, 0.0f, 1.0f}, t.scale, (static_cast<uint32_t>(t.pick) << 8) | t.kind)) {
+                    out_.plants.back().tree = static_cast<int>(i);
+                }
             }
         }
     }
@@ -693,6 +696,46 @@ SkyDress skyRootDress(const SkyRocks& rocks, const SkyDressRules& rules) {
         }
     }
     return out;
+}
+
+std::vector<float> skyStrandPlay(const SkyRocks& rocks, const SkyStrand& strand) {
+    constexpr float kOnRockM = 0.35f;
+    constexpr float kPlayPerM = 0.035f;
+    constexpr float kPlayMost = 0.6f;
+    const size_t n = strand.path.size();
+    std::vector<float> play(n, 0.0f);
+    std::vector<SkyRock> near;
+    for (const SkyRock& rock : rocks.rocks()) {
+        for (const std::array<float, 4>& p : strand.path) {
+            if (std::hypot(p[0] - rock.x, p[1] - rock.y) < rock.radiusM + 1.0f && p[2] < rock.topM + 1.0f && p[2] > rock.bottomM - 1.0f) {
+                near.push_back(rock);
+                break;
+            }
+        }
+    }
+    const auto held = [&](size_t i) {
+        const std::array<float, 4>& p = strand.path[i];
+        for (const SkyRock& rock : near) {
+            if (rocks.field(rock.id, rocks.column(rock.id, p[0], p[1]), p[2]) > -kOnRockM - p[3]) {
+                return true;
+            }
+        }
+        return false;
+    };
+    const auto step = [&](size_t a, size_t b) {
+        return std::hypot(strand.path[a][0] - strand.path[b][0], strand.path[a][1] - strand.path[b][1], strand.path[a][2] - strand.path[b][2]);
+    };
+    float free = 0.0f;
+    for (size_t i = 0; i < n; ++i) {
+        free = i == 0 || held(i) ? 0.0f : free + step(i, i - 1);  // the first point is where it grows from
+        play[i] = free;
+    }
+    free = 1.0e6f;  // the far end hangs free unless it reaches rock
+    for (size_t k = n; k-- > 0;) {
+        free = play[k] <= 0.0f ? 0.0f : (k + 1 < n ? free + step(k, k + 1) : free);
+        play[k] = std::min(kPlayMost, kPlayPerM * std::min(play[k], free)) / (1.0f + 8.0f * strand.path[k][3]);
+    }
+    return play;
 }
 
 }  // namespace colony

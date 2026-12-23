@@ -35,11 +35,32 @@ all work there with the code every level uses. The way up is by air: a rider lan
 A place up there shut in by trees or ore counts as outdoors: it never becomes a room and gets no roof. A ridden craft may
 climb to 40 m over the highest rock on such a map (the skyrider's own ceiling is 30 m over the ground).
 
-Not possible, on purpose or for now:
+**The edge.** A walk stops at it, a run goes over. The fall is a real one by the one rule of `falls.md`: from 50 m up it
+kills, over deep water it doesn't. Shot down or flung off is the same rule (`Thrown`).
 
-- No building on tops, and the trees there can't be felled.
-- Walkers and the player stop at the edge; nobody falls off, and thrown bodies are not used up there.
+## Building on the tops
+
+Everything that stands on the ground can be built on a top, but no upper storeys and no stairs. `Construction::whyNotOnTop`
+says why not: a tree in the way (fell it first), or more than 2 m from the lowest to the highest rock under it (ours).
+The rock is never dug: when a building or floor is finished, earth and stone are laid under it up to the highest rock in
+its footprint, level with what already stands beside it (`Construction::evenTop`, `Map::fillSky`), and a room's floor is
+filled to its walls. That made ground is the sim's own height for walking, shots and drawing, kept in saves with the
+felled trees (section `skyTops`). Rooms, roofs, light, power, wind and sun openness work up there as on the ground: whatever
+keeps one entry per cell goes by `Map::surfaceIndex` (ground cells first, then the tops'). Trees or ore alone still shut in
+no room.
+
+**Trees.** `Plants` answers for the rocks' trees on level 4: kapok, cloud laurel, cecropia and tree fern (`trees` in
+`SkyRocks.json`), with their own wood and hit points. A giant takes nine cells and is felled from any side. Felled, they
+don't grow back.
+
+**Work.** Marks, plans and items on the tops are offered only to who can get there: whoever is up there, and flyers
+(`flight.md` "Up for work"). Nobody else is asked, so no job fails.
+
+Not possible for now:
+
+- Fires don't spread up there, and nothing is sown (no growing zones on tops).
 - Craft without a rider ignore the rocks and are only sent where the sky over the spot is open. A ridden craft is stopped.
+  Colonists don't take a craft up for work by themselves.
 
 ## The dressing
 
@@ -54,10 +75,18 @@ wear only a coarse skin with great streaks, and a forest that runs down over the
 the terrain's own material; scans are Nanite; small plants go at 160 to 900 m and are thinned by the foliage quality setting.
 Rocks and big plants cast shadows, giants don't. The falls are drawn by
 `UWaterfallSubsystem`, from where the stream's bed turns steep. In the overseer's view a rock
-between the camera and the ground is hidden but keeps its shadow, and clicks go through it; from the side, orders can be given
-on tops. No new art step: every mesh and material is one another system already makes.
+between the camera and what is looked at is hidden but keeps its shadow, and clicks go through it. A felled tree falls over and
+is gone; made ground is a mesh of its own, and small plants on it go. No new art step: every mesh and material is one another system already makes.
 
-Console: `SkyRocks.Enable`, `SkyRocks.Mist`, `SkyRocks.CullScale`. Smoke test `skyrocks`. Tests: `SkyRocksTests.cpp`.
+Console: `SkyRocks.Enable`, `SkyRocks.Mist`, `SkyRocks.CullScale`. Smoke test `skyrocks`. Tests: `SkyRocksTests.cpp`, `SkyTopsTests.cpp`.
+
+## Looking round them
+
+`AOverseerPawn`: hold **Z** to raise the view and **X** to sink it (Shift faster), to any height up to 600 m, everywhere. Raised, it may
+look up as well as down, and the height is kept while panning. **Page Up** from the empty storey over the highest one built goes to the
+rock overhead or the nearest one, and the view then rides its top; **Page Down**, or X down to the ground, comes back. From
+5 m under a top upward, clicks and building tools work on the top (`ULevelsSubsystem::GetViewLevel` is 4), lower down on the ground.
+Ctrl+Z is still undo, and X still takes a selected building apart.
 
 ## Preview in the cloud
 

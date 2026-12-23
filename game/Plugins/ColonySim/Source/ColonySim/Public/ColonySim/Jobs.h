@@ -229,6 +229,7 @@ class UpperFloors;
 class FuelSystem;
 class TransportPodSystem;
 class DefDatabase;
+class FlightSystem;
 class DrugSystem;
 class Farming;
 class RepairSystem;
@@ -645,6 +646,10 @@ public:
     ApparelSystem* apparel() const { return apparel_; }
     // Work slows in the dark (docs/design/light.md). Null: it doesn't.
     void setLights(const Lights* lights) { lights_ = lights; }
+    // Those with wings go up to the floating tops and down again for work (docs/design/flight.md "Up for work").
+    void setFlight(FlightSystem* flight) { flight_ = flight; }
+    // While deciding for a pawn: work on another level isn't looked at, but between the ground and a top for one that flies.
+    bool offLevel(int there, int here) const;
     void setWindows(Windows* windows) { windows_ = windows; }  // docs/design/windows.md
     const Windows* windows() const { return windows_; }
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }  // the "Remove ceiling" marks (WindowGiver)
@@ -663,6 +668,8 @@ public:
     // own town for a town's worker.
     bool townBlocks(Entity pawn, CellPos cell) const;
     bool canReach(CellPos from, CellPos to) const;
+    // Sets out for `goal` on foot (job.walk 1), or by air if that is the only way and it has wings (3).
+    void setOut(Entity pawn, Job& job, CellPos goal);
     // Is the target somewhere a fire has made too hot for this pawn to go for a job of its own?
     bool tooHotToWork(Entity pawn, const JobTarget& target) const;
 
@@ -1030,6 +1037,7 @@ private:
     void endJob(Entity pawn, JobEnd end, const std::string& why);
     bool failCheck(Entity pawn, Job& job, std::string& why);
     StepResult runStep(Entity pawn, Job& job, std::string& why);
+    StepResult flyThere(Entity pawn, Job& job, std::string& why);
     StepResult walkTo(Entity pawn, Job& job, CellPos goal, std::string& why);
     StepResult pickUp(Entity pawn, Job& job, std::string& why);
     StepResult place(Entity pawn, Job& job, std::string& why);
@@ -1103,6 +1111,7 @@ private:
     const NeedRules& rules_;
     const GameTime& time_;
     const Lights* lights_ = nullptr;
+    FlightSystem* flight_ = nullptr;
     Windows* windows_ = nullptr;
     UpperFloors* upperFloors_ = nullptr;
     int emergencyWork_ = -1;  // the Doctor work type's index, found on first use (thinkEmergency)
