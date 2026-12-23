@@ -12,7 +12,7 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
   Attacks: talon dive, spear or club pass, grab and drop, stones. A def with only `flight.height` (the hunter drone) just hovers.
 - **New: scraps** (hide, cloth, bone, feather) made on any body by one rule, `tools/harpy/scraps.py`; ordinary clothes fit too.
 - **New in the game's drawing:** `PawnFlightNode` (body and wings in the air), men held in the talons, `NestSubsystem`. Smoke `flight`.
-- **Checked in the cloud:** the full sim build and all 2,838 tests (8 failed at first, fixed and run again alone), `check_defs`, `uecheck`,
+- **Checked in the cloud:** the full sim build and all 2,856 tests, on top of empire 61a048b6 and the floating mountains 8d98c70e, `check_defs`, `uecheck`,
   all sim files compiled as one, the nest through `codex_prep.py` and `check_surfaces.py`, the scraps on bodies of several builds.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
