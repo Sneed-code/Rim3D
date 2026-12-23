@@ -84,6 +84,7 @@ namespace
 	constexpr double ProtagonistMinCameraHeight = 30.0;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
+	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
 	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
 	constexpr double ProtagonistEyeForward = 12.0;
@@ -268,7 +269,7 @@ bool AProtagonistPawn::Jump()
 	// none in the middle of a vault or a climb. The sim spends it when the JumpCommand this sets up reaches it.
 	if (const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing))
 	{
-		if (View->traverse.kind != colony::TraverseKind::None || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
+		if (View->traverse.kind != colony::TraverseKind::None || View->gliding.on || (Bridge->GetCurrentSnapshot().souls && View->stamina <= 0.0f))
 		{
 			return false;
 		}
@@ -403,6 +404,79 @@ bool AProtagonistPawn::TakeJetRequest(FVector2D& OutTarget)
 	return bOut;
 }
 
+namespace
+{
+	/** Held shorter than this the jump key is a tap (the usual jump); the charge is full this much later (real seconds). */
+	constexpr float ProtagonistJumpTap = 0.16f;
+	constexpr float ProtagonistJumpFull = 0.45f;
+}
+
+float AProtagonistPawn::GetJumpCharge() const
+{
+	return JumpHeld < ProtagonistJumpTap ? -1.0f : FMath::Clamp((JumpHeld - ProtagonistJumpTap) / ProtagonistJumpFull, 0.0f, 1.0f);
+}
+
+void AProtagonistPawn::TickJumpKey(const APlayerController* PC, float DeltaTime)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	if (!PC || !Bridge || !Bridge->GetSim() || Rim3DKeys::AreGameKeysBlocked() || Bridge->GetSpeed() == 0)
+	{
+		JumpHeld = -1.0f;
+		return;
+	}
+	if (JumpHeld < 0.0f)
+	{
+		if (!Rim3DKeys::WasPressed(PC, ERim3DAction::Jump))
+		{
+			return;
+		}
+		bool bCanCharge = false;
+		for (const colony::TalentView& Talents : Bridge->GetCurrentSnapshot().talents)
+		{
+			bCanCharge = bCanCharge || (Talents.pawn == Thing && Talents.chargedJump > 1.0f);
+		}
+		if (!bCanCharge)
+		{
+			Jump();  // nothing to charge: up at the press, as ever
+			return;
+		}
+		JumpHeld = 0.0f;
+	}
+	if (Rim3DKeys::IsDown(PC, ERim3DAction::Jump))
+	{
+		JumpHeld += DeltaTime;
+		return;
+	}
+	const float Charge = GetJumpCharge();
+	JumpHeld = -1.0f;
+	if (Charge < 0.0f)
+	{
+		Jump();
+		return;
+	}
+	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Thing);
+	if (!View || View->traverse.kind != colony::TraverseKind::None || View->gliding.on || bClimbing || bSimLed)
+	{
+		return;
+	}
+	const double YawRad = FMath::DegreesToRadians(static_cast<double>(Yaw));
+	const bool bOnTheMove = Velocity.SizeSquared() > 0.25;
+	bLeapWanted = true;
+	LeapCharge = FMath::Max(0.05f, Charge);
+	LeapWay = bOnTheMove ? Velocity.GetSafeNormal() : FVector2D(FMath::Cos(YawRad), FMath::Sin(YawRad));
+	LeapSpeed = bOnTheMove ? static_cast<float>(Velocity.Size()) : 0.0f;
+}
+
+bool AProtagonistPawn::TakeLeapRequest(float& OutCharge, FVector2D& OutWay, float& OutSpeed)
+{
+	const bool bOut = bLeapWanted;
+	OutCharge = LeapCharge;
+	OutWay = LeapWay;
+	OutSpeed = LeapSpeed;
+	bLeapWanted = false;
+	return bOut;
+}
+
 bool AProtagonistPawn::TakeJumpRequest()
 {
 	const bool bOut = bJumpWanted;
@@ -429,6 +503,8 @@ void AProtagonistPawn::Begin(colony::Entity InThing, const FVector2D& SimPositio
 	ClimbWait = 0.0f;
 	bPerched = false;
 	bJumpWanted = false;
+	bLeapWanted = false;
+	JumpHeld = -1.0f;
 	PushIntent = FVector2D::ZeroVector;
 	Velocity = FVector2D::ZeroVector;
 	CruiseSpeed = InCruiseSpeed > 0.1f ? InCruiseSpeed : 4.6f;
@@ -533,10 +609,7 @@ void AProtagonistPawn::Tick(float DeltaTime)
 				bCrouched = false;
 			}
 		}
-		if (!bUnstucking && WasPressed(PC, ERim3DAction::Jump))
-		{
-			Jump();
-		}
+		TickJumpKey(bUnstucking ? nullptr : PC, DeltaTime);
 		// K (sneed 2026-12-03: "I can't get my jet pack to work, T just makes me roll"): a jump pack burst to the crosshair,
 		// from the ground or in the air. Shift+K is the gun range's kestrel, not a burst.
 		if (!bUnstucking && WasPressed(PC, ERim3DAction::JetPack) && !PC->IsInputKeyDown(EKeys::LeftShift) && !PC->IsInputKeyDown(EKeys::RightShift))
@@ -1092,6 +1165,10 @@ void AProtagonistPawn::UpdateCamera()
 		// Aimed (over the shoulder): the camera comes in close behind and to the right of the colonist.
 		const FVector Pivot = SmoothFeet + FVector(0.0, 0.0, ProtagonistPivotHeight * BodyScale);
 		EffectiveArm = FMath::Lerp(ArmLength, FMath::Min(ArmLength, ProtagonistAimArm), Blend) * FMath::Lerp(1.0f, ProtagonistExecuteArmShare, ExecBlend);
+		// Under a glider (docs/design/gliders.md): further back, so the wing overhead is in the view.
+		const USimPawnSubsystem* GlidePawns = GetWorld() ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* GlideActor = GlidePawns && Thing != colony::kNoEntity ? GlidePawns->FindPawn(Thing) : nullptr;
+		EffectiveArm *= FMath::Lerp(1.0f, ProtagonistGliderArm, FMath::SmoothStep(0.0f, 1.0f, GlideActor ? GlideActor->GetGliderWeight() : 0.0f));
 		const FVector Right = FRotator(0.0, Yaw, 0.0).RotateVector(FVector::RightVector);
 		// A gun may ask for its own shoulder offset (guns.json "aimCamera": the rocket launcher sits in front of the
 		// usual one); it eases over when the gun changes.

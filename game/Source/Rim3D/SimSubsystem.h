@@ -136,6 +136,9 @@ public:
 	/** Developer travel (docs/design/dev-travel.md): the main character is on this world tile at once, under 0 home, and the
 	 *  view with it. Runs one step, paused or not. Empty when it worked, else why not, in plain words. */
 	FString DevTravel(int32 Tile);
+	/** Fast travel (docs/design/fast-travel.md): the main character is at this TravelPoint at once (0: the colony), and the view
+	 *  with it. Empty when it worked, else why not, in plain words. */
+	FString FastTravel(uint32 Point);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;
@@ -278,6 +281,8 @@ private:
 	const colony::Sim* ViewedSim() const;
 	colony::Sim* ViewedSimMutable();
 	void FollowProtagonist();
+	/** Sends a command that moves the main character, runs one step and has the view follow. Why it failed, or empty. */
+	FString TravelNow(colony::Command Travel);
 	void HandleEvents();
 	/** The viewed map's state, with the colony's quests. */
 	void WriteViewedSnapshot(colony::Snapshot& Out) const;

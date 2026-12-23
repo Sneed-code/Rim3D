@@ -63,6 +63,7 @@ namespace
 			{ERim3DAction::TalentMove2, TEXT("TalentMove2"), TEXT("Talent move: biology"), TEXT("Fighting"), EKeys::Two},
 			{ERim3DAction::TalentMove3, TEXT("TalentMove3"), TEXT("Talent move: psy"), TEXT("Fighting"), EKeys::Three},
 			{ERim3DAction::TalentMove4, TEXT("TalentMove4"), TEXT("Talent move: engineering"), TEXT("Fighting"), EKeys::Four},
+			{ERim3DAction::NightVision, TEXT("NightVision"), TEXT("Night vision on / off (the dark vision talent)"), TEXT("Fighting"), EKeys::Five},
 			{ERim3DAction::PowersWindow, TEXT("PowersWindow"), TEXT("Powers and machines"), TEXT("Other"), EKeys::CapsLock},
 			{ERim3DAction::SleepHere, TEXT("SleepHere"), TEXT("Sleep here"), TEXT("Other"), EKeys::N},
 			{ERim3DAction::Unstuck, TEXT("Unstuck"), TEXT("Unstuck (stand still 5 s)"), TEXT("Other"), EKeys::F12},
@@ -71,6 +72,7 @@ namespace
 			{ERim3DAction::BuildMode, TEXT("BuildMode"), TEXT("Build"), TEXT("Other"), EKeys::B},
 			{ERim3DAction::EventsWindow, TEXT("EventsWindow"), TEXT("Events: the narrator, what raids scale to, recent events"), TEXT("Other"), EKeys::L},
 			{ERim3DAction::SwitchMode, TEXT("SwitchMode"), TEXT("Overseer view and back"), TEXT("View"), EKeys::O},
+			{ERim3DAction::FlyMode, TEXT("FlyMode"), TEXT("Fly anywhere, through everything (on / off)"), TEXT("View"), EKeys::F4},
 			{ERim3DAction::ToggleRoofs, TEXT("ToggleRoofs"), TEXT("Roofs, ceilings and upper floors in the overseer view (show / hide)"), TEXT("View"), EKeys::Backslash},
 			{ERim3DAction::ToggleResources, TEXT("ToggleResources"), TEXT("Resource outlines in the overseer view: ore and geysers blue, things to grab red, gear yellow (show / hide)"), TEXT("View"), EKeys::U},
 			{ERim3DAction::FreeHandToggle, TEXT("FreeHandToggle"), TEXT("Free hand mode (on / off)"), TEXT("Free hand"), EKeys::J},
@@ -244,11 +246,21 @@ namespace
 {
 	// The build screen over the walking view (UProtagonistSubsystem::OpenBuildUi): the body's keys are off, B still closes it.
 	bool bKeyBindGameBlocked = false;
+	// The camera flies free of the body (UFlyModeSubsystem).
+	bool bKeyBindFlying = false;
 
 	TSet<int32> KeyBindSuppressed;
 
 	bool KeyBindIsBlocked(ERim3DAction Action)
 	{
+		if (Action == ERim3DAction::FlyMode)
+		{
+			return false;
+		}
+		if (bKeyBindFlying)
+		{
+			return true;
+		}
 		if (KeyBindSuppressed.Contains(static_cast<int32>(Action)))
 		{
 			return true;
@@ -343,7 +355,12 @@ namespace Rim3DKeys
 
 	bool AreGameKeysBlocked()
 	{
-		return bKeyBindGameBlocked;
+		return bKeyBindGameBlocked || bKeyBindFlying;
+	}
+
+	void SetFlying(bool bFlying)
+	{
+		bKeyBindFlying = bFlying;
 	}
 
 	bool IsLockOnFocusEnabled()

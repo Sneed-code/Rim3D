@@ -1083,6 +1083,12 @@ struct FastTravelCommand {
     float y = 0.0f;
 };
 
+// Puts the player's character at a place it has been to (FastTravel.h, docs/design/fast-travel.md), on whatever map, at once:
+// `point` a TravelPoint's id, 0 the colony. The colony sim's, whichever map is viewed. Fails in a fight, downed, on the road.
+struct TravelToPointCommand {
+    uint32_t point = 0;
+};
+
 // Ends a night skip or a fast travel now. A fast travel then leaves the colonist where it is.
 struct CancelSkipCommand {};
 
@@ -1252,8 +1258,14 @@ struct UnstuckCommand {
 // The player's colonist jumps (Space; the jump itself is drawn by Unreal, docs/design/parkour.md): it costs
 // ParkourRules `jumpStamina`. Fails if the pawn isn't under direct control, is downed, is mid-vault or climb, or is out
 // of stamina (Unreal then doesn't jump).
+// With `charge` over 0 (the jump key held, 0 to 1) and the high jump talent it is a leap the sim moves (ParkourSystem::leap):
+// up to the talent's height, on along (dx, dy) at `speed` metres a real second (0: straight up, or onto what is just ahead).
 struct JumpCommand {
     Entity pawn = kNoEntity;
+    float charge = 0.0f;
+    float dx = 0.0f;
+    float dy = 0.0f;
+    float speed = 0.0f;
 };
 
 // The player's colonist fires its jump pack (sneed 2026-12-02, docs/design/aircraft.md "Jump pack"): a 0.5 s spool-up,
@@ -1267,11 +1279,26 @@ struct JetJumpCommand {
     float y = 0.0f;
 };
 
+// Gliders and parachutes (sneed 2026-12-23, docs/design/gliders.md). Open: the player's colonist, falling, pulls out the best
+// glider in its bag. Fold: puts it away in the air. Steer: until the next one, the way to go (x, y; nought for straight on) and
+// the lean (`value`, 1 forward to -1 back). Jump: off (x, y) metres away over an edge, for tests and scenes: `value` metres up;
+// with a `key`, a new glider of that def goes into its bag first.
+// Tune: a number of the developer settings (`key`, `value`); an empty key puts them all back.
+enum class GliderAction : uint8_t { Open, Fold, Steer, Jump, Tune };
+struct GliderCommand {
+    GliderAction action = GliderAction::Open;
+    Entity pawn = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float value = 0.0f;
+    std::string key;
+};
+
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
 // gets off (it sets down first). Guard: robot `id` keeps to the post (x, y), facing `yaw` (robots.md). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard };
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard, WorkUse };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1657,7 +1684,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
                              SpecialOrderCommand,
                              ClaimPlaceCommand, QuestTuningCommand,
-                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand>;
+                             SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
+                             TravelToPointCommand, GliderCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

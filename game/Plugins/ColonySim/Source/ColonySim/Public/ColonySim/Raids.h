@@ -13,6 +13,7 @@
 
 namespace colony {
 
+class AirdropSystem;
 class LandingSystem;
 struct Shuttle;
 class ArtillerySystem;
@@ -190,6 +191,8 @@ struct RaidState {
 
 // `edge` for a raid that comes by its faction's landers (Factions `landers.raid`).
 inline constexpr int kRaidByLander = -2;
+// ...and for one that jumps out of its faction's craft high overhead (Factions `paradrop`, gliders.md section 5).
+inline constexpr int kRaidByDrop = -3;
 
 // The numbers (RaidRules in data/defs/Rules/RaidRules.json).
 struct RaidRules {
@@ -452,11 +455,16 @@ public:
 
     // Landers: who they land with, and the people of one that touched down or was lost on the way.
     void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void setAirdrop(AirdropSystem* airdrop) { airdrop_ = airdrop; }
+    // One of a squad's people out of a craft overhead, enlisted and armed; kNoEntity when it is all over and it stays in its seat.
+    bool dropping(uint32_t squad) const;  // its craft are on their way over
+    Entity paratrooper(uint32_t squad, const std::string& kind, CellPos cell);
     void disembark(const Shuttle& lander);
     void landerLost(const Shuttle& lander);
 
 private:
     LandingSystem* landing_ = nullptr;
+    AirdropSystem* airdrop_ = nullptr;
 
     struct PawnKind {
         std::string defName;
@@ -474,6 +482,7 @@ private:
     // Reads a PawnKinds def; false with `error` when a raider can't be made of it.
     bool readPawnKind(const std::string& name, PawnKind& out, std::string& error) const;
     // Sends as many of `kinds` as fit down in landers and takes them off the list; returns how many are on their way.
+    int sendDrop(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
     // Every other free cell round `from`, nearest first.
     std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;

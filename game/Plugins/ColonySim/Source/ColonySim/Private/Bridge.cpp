@@ -57,6 +57,8 @@ const char* bridgeLateCommandName() {
         return "GodMode";
     } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
         return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        return "TravelToPoint";
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
@@ -91,6 +93,8 @@ const char* bridgeLateCommandName() {
         return "Jump";
     } else if constexpr (std::is_same_v<Type, SlideCommand>) {
         return "Slide";
+    } else if constexpr (std::is_same_v<Type, GliderCommand>) {
+        return "Glider";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         return "JetJump";
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
@@ -406,6 +410,7 @@ bool commandFromName(const std::string& name, Command& out) {
 
 const char* eventTypeName(EventType type) {
     switch (type) {
+        case EventType::PawnGlided: return "PawnGlided";
         case EventType::ThingSpawned: return "ThingSpawned";
         case EventType::ThingDespawned: return "ThingDespawned";
         case EventType::ThingDestroyed: return "ThingDestroyed";
@@ -462,6 +467,7 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterBeaten: return "ClusterBeaten";
         case EventType::PawnFlew: return "PawnFlew";
         case EventType::NestNews: return "NestNews";
+        case EventType::ColonistStranded: return "ColonistStranded";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";
@@ -584,6 +590,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SkipStarted: return "SkipStarted";
         case EventType::SkipEnded: return "SkipEnded";
         case EventType::OtherMapMade: return "OtherMapMade";
+        case EventType::TravelPointFound: return "TravelPointFound";
         case EventType::OtherMapEntered: return "OtherMapEntered";
         case EventType::OtherMapLeft: return "OtherMapLeft";
         case EventType::SiegeChanged: return "SiegeChanged";

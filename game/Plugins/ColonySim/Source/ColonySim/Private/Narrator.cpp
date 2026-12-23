@@ -582,7 +582,7 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
                 case RaidStrategy::Assault: break;
             }
             f.text = "Raid: " + std::to_string(squad.started) + (one ? " raider from the " : " raiders from the ") + faction.label() +
-                     (one ? " has" : " have") + " come to attack the colony." + (squad.aboard > 0 ? " Their landers are coming down." : how);
+                     (one ? " has" : " have") + " come to attack the colony." + (squad.aboard > 0 ? (raids_.dropping(squad.id) ? " They are jumping out of the sky by parachute." : " Their landers are coming down.") : how);
             return true;
         }
         f.error = error;

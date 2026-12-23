@@ -152,6 +152,10 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["order"] = static_cast<int>(draftOrder->order);
         return j;
     }
+    if (const auto* travel = std::get_if<TravelToPointCommand>(&logged.command)) {
+        j["point"] = travel->point;
+        return j;
+    }
     if (const auto* claim = std::get_if<ClaimPlaceCommand>(&logged.command)) {
         j["tile"] = claim->tile;
         j["cell"] = {claim->cell.x, claim->cell.y, claim->cell.level};
@@ -284,6 +288,21 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     }
     if (const auto* jump = std::get_if<JumpCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(jump->pawn);
+        if (jump->charge > 0.0f) {
+            j["charge"] = jump->charge;
+            j["dx"] = jump->dx;
+            j["dy"] = jump->dy;
+            j["speed"] = jump->speed;
+        }
+        return j;
+    }
+    if (const auto* glider = std::get_if<GliderCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(glider->action);
+        j["pawn"] = entt::to_integral(glider->pawn);
+        j["x"] = glider->x;
+        j["y"] = glider->y;
+        j["value"] = glider->value;
+        j["key"] = glider->key;
         return j;
     }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
@@ -927,6 +946,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
+                                          std::is_same_v<Type, TravelToPointCommand> ||
                                           std::is_same_v<Type, QuestTuningCommand> ||
                                           std::is_same_v<Type, SquadCommand> ||
                                           std::is_same_v<Type, CommanderCommand> ||
@@ -939,7 +959,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SetRoofAreaCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
-                                          std::is_same_v<Type, JetJumpCommand> ||
+                                          std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
                                           std::is_same_v<Type, RideCommand> ||
@@ -2302,6 +2322,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = c;
             return true;
         }
+        if (type == "Glider") {
+            GliderCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) || !r.number(j, "value", c.value, where) || !r.text(j, "key", c.key, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GliderAction::Tune)) {
+                return r.fail(where + " has a bad glider action");
+            }
+            c.action = static_cast<GliderAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "JetJump") {
             JetJumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2321,7 +2357,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.number(j, "yaw", c.yaw, where) || !r.integer(j, "faction", c.faction, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AircraftAction::Guard)) {
+            if (action < 0 || action > static_cast<int>(AircraftAction::WorkUse)) {
                 return r.fail(where + ".action is not an aircraft action");
             }
             if ((j.contains("tile") && !r.integer(j, "tile", c.tile, where)) || (j.contains("map") && !r.integer(j, "map", c.map, where))) {
@@ -2425,6 +2461,10 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             JumpCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             if (!r.integer(j, "pawn", pawn, where)) {
+                return false;
+            }
+            if (j.contains("charge") && (!r.number(j, "charge", c.charge, where) || !r.number(j, "dx", c.dx, where) ||
+                                         !r.number(j, "dy", c.dy, where) || !r.number(j, "speed", c.speed, where))) {
                 return false;
             }
             c.pawn = static_cast<Entity>(pawn);
@@ -2840,6 +2880,14 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.building = static_cast<Entity>(building);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "TravelToPoint") {
+            TravelToPointCommand c;
+            if (!r.integer(j, "point", c.point, where)) {
+                return false;
+            }
+            out.command = c;
             return true;
         }
         if (type == "ClaimPlace") {

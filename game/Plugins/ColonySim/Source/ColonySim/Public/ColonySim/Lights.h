@@ -101,7 +101,7 @@ public:
 
 private:
     void rebuild();
-    bool blocked(int x0, int y0, int x1, int y1) const;
+    bool blocked(int x0, int y0, int x1, int y1, int level) const;
     void lightThroughWindows();
 
     Map& map_;
@@ -115,7 +115,7 @@ private:
     LightNumbers numbers_;
     std::function<bool(Entity)> active_;
     std::vector<uint8_t> lightDef_;  // per def id: 1 if it has glower
-    std::vector<float> lamp_;        // per cell
+    std::vector<float> lamp_;        // per cell (Map::surfaceIndex)
     std::vector<int> touched_;       // cells lamp_ is non-zero in, to clear
     WindowNumbers windowNumbers_;
     std::vector<float> window_;        // per cell: share of the sky let in by windows

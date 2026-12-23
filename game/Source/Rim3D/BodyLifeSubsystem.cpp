@@ -33,7 +33,7 @@ namespace
 	{
 		return Actor.IsRagdoll() || Actor.IsGibbed() || View.dead || View.downed || View.crawling || View.asleep || View.lovin || View.inPod || View.swimming ||
 			View.carriedBy != colony::kNoEntity || View.posture == colony::PawnPosture::Lie || View.rollPhase != 0 || View.meleeFinisher != 0 ||
-			View.traverse.kind != colony::TraverseKind::None || View.hang.on || View.wallClimb || View.climbing != 0 || Actor.IsInWholeBodyClip() ||
+			View.traverse.kind != colony::TraverseKind::None || View.hang.on || View.gliding.on || View.wallClimb || View.climbing != 0 || Actor.IsInWholeBodyClip() ||
 			Actor.IsWallClimbing() || Actor.IsTraversing() || Actor.IsJumping() || View.stance == colony::Stance::Prone;
 	}
 

@@ -17,7 +17,9 @@ class USimSubsystem;
  * Keys: W A S D or the arrows pan (Shift is faster), Q and E turn, the mouse wheel zooms, holding
  * the middle button and moving the mouse turns and tilts, Home resets the view, F centres on the
  * selection, Esc clears the selection, the left button selects (a pawn, thing or ground cell),
- * Page Up and Page Down choose the level looked at (the ones above are cut away, docs/design/levels-draw.md).
+ * Page Up and Page Down choose the level looked at (the ones above are cut away, docs/design/levels-draw.md); one more Page
+ * Up goes to the floating rocks (docs/design/sky-rocks.md "Looking round them"). Holding Z raises the view and X sinks it, to
+ * any height, and raised it may look up as well as down; sunk to the ground it rides the ground again.
  * The methods below are what the keys call, so tests can drive the camera without a keyboard.
  */
 UCLASS()
@@ -45,6 +47,14 @@ public:
 	void ResetView();
 	/** Jumps to where the camera is easing to, and puts the body there now. */
 	void SnapCamera();
+	/** Raises (positive) or sinks the point looked at by metres, freely, never under the ground; back on the ground it rides it. */
+	void Raise(double Metres);
+	/** Held off the ground: on a floating rock, or anywhere in the air. */
+	bool IsRaised() const { return bRaised; }
+	/** Off to the nearest floating rock's top. False if the map has none. */
+	bool GoToTops();
+	/** Back down to the ground. */
+	void GoToGround();
 	/** Looks at the level above (+1) or below (-1), the focus rising or falling with it (Page Up, Page Down). */
 	void StepLevel(int32 Delta);
 
@@ -63,6 +73,8 @@ public:
 	static constexpr float kMaxDistance = 30000.0f;
 	static constexpr float kMinTilt = 8.0f;  // low enough to look out at the horizon and the sky (sneed 2026-12-07)
 	static constexpr float kMaxTilt = 89.0f;
+	static constexpr float kMinRaisedTilt = -65.0f;  // raised it may look up at a rock from under it
+	static constexpr double kMaxRaiseM = 600.0;
 
 private:
 	void OnSelectPressed();
@@ -91,6 +103,9 @@ private:
 	float TargetDistance = 4500.0f;
 	float Yaw = 0.0f;
 	float Tilt = 55.0f;
+	bool bRaised = false;
+	bool bRidesTop = false;  // follows the top under it; false once Z or X has been used
+	double RaisedCm = 0.0;   // world height of the focus while raised
 	FVector2D LastMouse = FVector2D::ZeroVector;
 	bool bHadMouse = false;
 };

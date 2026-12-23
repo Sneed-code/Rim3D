@@ -87,6 +87,8 @@ public:
 	bool IsWreck(uint32 Id) const;
 	/** Where its nose gun points now (degrees to port), for a craft that has one. */
 	float GetGunYaw(uint32 Id) const;
+	/** Craft flying over with paratroopers drawn now. */
+	int32 GetAirdropsDrawn() const { return AirdropsDrawn; }
 	int32 GetFlamesDrawn() const { return FlamesDrawn; }
 	int32 GetDustDrawn() const { return Dust.Num(); }
 	/** The strongest grass push written this frame (0 to 1). */
@@ -233,6 +235,7 @@ private:
 	TArray<FDustPuff> Dust;
 	float DustCarry = 0.0f;
 	int32 FlamesDrawn = 0;
+	int32 AirdropsDrawn = 0;
 	float WashStrength = 0.0f;
 	float RealClock = 0.0f;
 	float DebugClock = 0.0f;

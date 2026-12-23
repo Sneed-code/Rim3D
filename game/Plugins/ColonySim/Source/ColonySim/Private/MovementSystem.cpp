@@ -366,7 +366,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const Health* health = reg.try_get<Health>(a.entity);
             const PawnGenes* genes = reg.try_get<PawnGenes>(a.entity);
             const GeneEffects* fx = genes != nullptr ? &genes->effects : nullptr;
-            const float lightFactor = lights_ != nullptr ? geneLightFactor(fx, lights_->moveSpeedAt(here)) : 1.0f;  // dark vision
+            const float lightFactor = lights_ != nullptr ? (darkSight_ && darkSight_(a.entity) ? 1.0f : geneLightFactor(fx, lights_->moveSpeedAt(here))) : 1.0f;  // dark vision
             const float weatherFactor = weather_ != nullptr ? weather_->moveFactorAt(here) : 1.0f;
             const float geneSpeed = fx != nullptr ? fx->moveSpeed / static_cast<float>(kStepsPerRealSecondAt1x) : 0.0f;
             const float traitSpeed = traits_ != nullptr ? traits_->of(a.entity).moveSpeedStep : 0.0f;

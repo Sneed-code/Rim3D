@@ -834,6 +834,16 @@ FString USimSubsystem::DevTravel(int32 Tile)
 	colony::GodModeCommand Travel;
 	Travel.action = colony::GodModeAction::Travel;
 	Travel.recipe = std::to_string(Tile < 0 ? Sim->world()->startTile() : Tile);
+	return TravelNow(std::move(Travel));
+}
+
+FString USimSubsystem::FastTravel(uint32 Point)
+{
+	return Sim ? TravelNow(colony::TravelToPointCommand{Point}) : FString(TEXT("There is no game running."));
+}
+
+FString USimSubsystem::TravelNow(colony::Command Travel)
+{
 	const uint64 Id = Submit(std::move(Travel));
 	SetFollowProtagonist(true);  // the view goes along, whatever was looked at before
 	StepOnce();                  // at once, paused or not
@@ -1240,7 +1250,7 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
-		std::holds_alternative<colony::StarshipCommand>(Command) ||
+		std::holds_alternative<colony::StarshipCommand>(Command) || std::holds_alternative<colony::TravelToPointCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
 	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
 	if (ViewedTile >= 0 && ViewedSim() != Sim.get())
@@ -1301,7 +1311,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	// A thing that appeared this step has no earlier position to blend from.
 	const colony::ThingView* Older = Previous.find(Thing);
 	// A parkour move or a perch on a top surface (docs/design/parkour.md) has heights of its own: drawn from the sim's.
-	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.flying.on || V.riding != 0 || V.mount != colony::kNoEntity; };
+	const auto Parkour = [](const colony::ThingView& V) { return V.traverse.kind != colony::TraverseKind::None || V.perched || V.hang.on || V.flying.on || V.gliding.on || V.riding != 0 || V.mount != colony::kNoEntity; };
 	if (Older && (Older->level != Newest->level || Older->climb > 0.0f || Newest->climb > 0.0f || Parkour(*Older) || Parkour(*Newest)))
 	{
 		// On stairs or a ladder, or just off them: between the two places drawn.
@@ -1329,7 +1339,7 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 
 FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 {
-	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.flying.on || View.riding != 0 || View.mount != colony::kNoEntity) && Sim)
+	if ((View.traverse.kind != colony::TraverseKind::None || View.perched || View.hang.on || View.flying.on || View.gliding.on || View.riding != 0 || View.mount != colony::kNoEntity) && Sim)
 	{
 		// On its own wings (flight.md), riding a drone (its seat, aircraft.md), mid-vault, -climb, -fall or -roll, standing on a wall's top or a roof, or hanging from an edge (its feet hangM
 		// under it, though its level is the top's): the sim's own height for the feet,

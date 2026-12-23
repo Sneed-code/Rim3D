@@ -3,38 +3,33 @@
     "defName": "TalentRules",
     "source": "ours",
     "xpFirstPoint": 100,
-    "xpGrowthPerPoint": 25,
-    "maxPoints": 40,
+    "xpGrowthPerPoint": 0,
+    "maxPoints": 99,
+    "hpPerLevel": 0.02,
+    "traitPointsPerLevel": 1,
+    "note": "sneed 2026-12-23: levels 1 to 100, always 100 XP a level, +2% of base hit points, 1 talent point and 1 trait point a level (trait points are only counted for now). XP comes from quests only for now: jobXp and combatXp are there for later and give nothing.",
     "minFactor": 0.1,
     "killSeconds": 6,
     "stillSeconds": 1,
     "hurtBelow": 0.5,
     "trees": [
-      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: aim, fast guns, plating."},
-      {"name": "Biology", "label": "biology", "description": "The body they rebuilt: speed, strength, healing."},
+      {"name": "Cybernetics", "label": "cybernetics", "description": "The machine in you: repair, sight, aim, fast guns."},
+      {"name": "Biology", "label": "biology", "description": "The body they rebuilt: leaps, speed, strength, healing."},
       {"name": "Psy", "label": "psy", "description": "The mind behind the wall: calm, foresight, will."},
-      {"name": "Engineering", "label": "engineering", "description": "Weapons made to your measure: rounds, recoil, blasts."}
+      {"name": "Engineering", "label": "engineering", "description": "Made to your measure: work, rounds, recoil, blasts."}
     ],
-    "jobXp": {
-      "HaulToCell": 1,
-      "DeliverResources": 1,
-      "BuildFrame": 6,
-      "Deconstruct": 3,
-      "Mine": 3,
-      "CutPlant": 2,
-      "HarvestPlant": 2,
-      "DoBill": 5,
-      "Research": 12
-    },
+    "jobXp": {},
     "combatXp": {
-      "shot": 1,
-      "meleeHit": 2
+      "shot": 0,
+      "meleeHit": 0
     },
     "ours": [
       "combatXp",
       "xpFirstPoint",
       "xpGrowthPerPoint",
       "maxPoints",
+      "hpPerLevel",
+      "traitPointsPerLevel",
       "trees",
       "minFactor",
       "killSeconds",

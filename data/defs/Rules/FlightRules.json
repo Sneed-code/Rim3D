@@ -8,6 +8,7 @@
     "dropHeight": 7.0, "dropSteps": 240, "struggle": 0.10, "letGo": 14.0,
     "falterDamage": 10.0, "falterSteps": 24, "fallDamage": 26.0,
     "cooldown": 150, "cooldownMore": 120, "tired": 0.22, "rested": 0.75, "landClear": 14.0, "preyMost": 2,
+    "workBreath": 0.8, "workTrip": 500,
     "stone": "Gun_DroppedStone",
     "ours": ["everything"]
   }

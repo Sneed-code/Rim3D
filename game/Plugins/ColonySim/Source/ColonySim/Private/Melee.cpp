@@ -1922,7 +1922,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
         blow *= impale->damage;
     }
     const float power = tool->power * blow;
-    const float penetration = tool->penetration * blow;
+    const float penetration = combat_.pierce(pawn, tool->penetration * blow);
     const Position& pos = reg.get<Position>(pawn);
     const float ox = pos.x;
     const float oy = pos.y;

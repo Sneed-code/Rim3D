@@ -1,4 +1,5 @@
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 
 #include "ColonySim/Animals.h"
 #include "ColonySim/BodyMass.h"
@@ -8,14 +9,17 @@
 #include "ColonySim/Genes.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Riding.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Thrown.h"
+#include "ColonySim/WorkFlights.h"
 
 #include <algorithm>
 #include <cmath>
@@ -35,6 +39,9 @@ constexpr float kFlightKickOff = 3.4f;  // m/s up it gets from kicking somebody
 constexpr float kFlightHighest = 1.0e6f;
 constexpr int kFlightDiveMost = 240;    // steps a dive may last
 constexpr int kFlightLandMost = 1200;   // and a landing before it looks for another place
+constexpr int kFlightSpotCells = 60;       // how far round a place open ground is looked for
+constexpr float kFlightTripBreath = 0.6f;  // the least breath it sets out with on an errand: it may have to go round a rock
+constexpr float kFlightLandFrom = 25.0f;  // metres off at which it picks its spot to come down
 constexpr float kFlightBodyUp = 0.9f;   // the middle of a body over its feet
 
 float flightLen(float x, float y) { return std::sqrt(x * x + y * y); }
@@ -115,8 +122,15 @@ bool aloftNow(const entt::registry& reg, Entity pawn) {
     if (!reg.valid(pawn)) {
         return false;
     }
+    if (reg.all_of<Gliding>(pawn)) {
+        return true;  // under a glider or a parachute (gliders.md)
+    }
     const Flight* f = reg.try_get<Flight>(pawn);
-    return f != nullptr && f->phase != FlightPhase::Ground;
+    if (f != nullptr && f->phase != FlightPhase::Ground) {
+        return true;
+    }
+    const CraftFare* fare = reg.try_get<CraftFare>(pawn);
+    return fare != nullptr && fare->seat != CraftFare::kNoSeat;  // aboard a craft
 }
 
 FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, MeleeSystem& melee, HealthSystem& health, ThrowSystem& thrown,
@@ -157,6 +171,8 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("tired", r.tired);
         num("rested", r.rested);
         num("landClear", r.landClear);
+        num("workBreath", r.workBreath);
+        num("workTrip", r.workTrip);
         whole("preyMost", r.preyMost);
         r.stone = d->text("stone");
         r.cooldownMore = std::max(1, r.cooldownMore);
@@ -201,7 +217,10 @@ const Flight* FlightSystem::of(Entity pawn) const {
     return reg.valid(pawn) ? reg.try_get<Flight>(pawn) : nullptr;
 }
 
-bool FlightSystem::aloft(Entity pawn) const { return aloftNow(things_.registry(), pawn); }
+bool FlightSystem::aloft(Entity pawn) const {
+    const Flight* f = of(pawn);
+    return f != nullptr && f->phase != FlightPhase::Ground;
+}
 
 bool FlightSystem::carries(Entity pawn, Entity prey) const {
     const Flight* f = of(pawn);
@@ -216,7 +235,7 @@ float FlightSystem::topAt(float x, float y, float under) const {
 
 // On the ground, or on top of a floating rock: not in a room upstairs.
 bool FlightSystem::underSky(const Position& pos) const {
-    return pos.level == 0 || map_.heightAt(pos.x, pos.y, pos.level) > map_.heightAt(pos.x, pos.y) + 20.0f;
+    return pos.level == 0 || (pos.level == Map::kSkyLevel && map_.surface(cellOf(pos)) && map_.roof(cellOf(pos)) == Roof::None);
 }
 
 bool FlightSystem::openSky(float x, float y) const { return topAt(x, y, map_.heightAt(x, y) + 30.0f) <= map_.heightAt(x, y) + 0.4f; }
@@ -360,7 +379,7 @@ bool FlightSystem::land(Entity pawn, float x, float y, int level) {
             const float px = x + static_cast<float>(ring) * 1.5f * std::cos(a);
             const float py = y + static_cast<float>(ring) * 1.5f * std::sin(a);
             const CellPos c{static_cast<int>(std::floor(px)), static_cast<int>(std::floor(py)), level};
-            if (!map_.walkable(c) || map_.obstacleDm(c) != 0 || map_.isDoor(c) || (level == 0 && !openSky(px, py)) ||
+            if (!map_.walkable(c) || map_.obstacleDm(c) != 0 || map_.isDoor(c) || !skyOver(c) || (level == 0 && !openSky(px, py)) ||
                 !combat_.motion().fits(pawn, px, py, level)) {
                 continue;
             }
@@ -373,6 +392,219 @@ bool FlightSystem::land(Entity pawn, float x, float y, int level) {
         }
     }
     return false;
+}
+
+// ---- Errands of its own ---------------------------------------------------------------------------------------------
+
+bool FlightSystem::skyOver(CellPos c) const {
+    return map_.surface(c) && map_.roof(c) == Roof::None && (c.level != 0 || openSky(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f));
+}
+
+bool FlightSystem::airReach(Entity pawn, AirReach& out) const {
+    const FlightSpec* spec = specOf(pawn);
+    if (spec == nullptr) {
+        return false;
+    }
+    // As `spend` counts it: climbing is all it can do, level flight the share of that its glide costs it.
+    const FlightPower p = flightPower(*spec, rules_, 0.0f);
+    const float level = flightDragPower(p.best, 1.0f, p.best, spec->glideRatio) / std::max(1.0f, p.full);
+    out.risePerM = 1.0f / std::max(1.0f, spec->climb * spec->tireSeconds);
+    out.alongPerM = level * std::sqrt(level) / std::max(1.0f, p.best * spec->tireSeconds);
+    out.breath = rules_.workBreath;
+    out.mostM = rules_.workTrip;
+    return true;
+}
+
+bool FlightSystem::reachesBy(const AirReach& reach, CellPos from, CellPos to) const {
+    const float along = std::hypot(static_cast<float>(to.x - from.x), static_cast<float>(to.y - from.y));
+    const float rise = std::max(0.0f, map_.groundHeight(to) - map_.groundHeight(from));
+    return along <= reach.mostM && rise * reach.risePerM + along * reach.alongPerM <= reach.breath;
+}
+
+bool FlightSystem::reaches(Entity pawn, CellPos from, CellPos to) {
+    AirReach reach;
+    return airReach(pawn, reach) && reachesBy(reach, from, to);
+}
+
+bool FlightSystem::setOut(Entity pawn, CellPos to, CellPos& walk) {
+    const CellPos at = cellOf(things_.registry().get<Position>(pawn));
+    if (!planTrip(pawn, to)) {
+        return false;
+    }
+    walk = at;
+    if (!skyOver(at)) {
+        CellPos open;
+        if (!openSpot(at, open)) {
+            return false;
+        }
+        walk = open;  // out from under the roof first
+    }
+    return true;
+}
+
+bool FlightSystem::openSpot(CellPos near, CellPos& out) const {
+    if (!map_.surface(near)) {
+        return false;
+    }
+    Regions& regions = map_.regions();
+    for (int r = 0; r <= kFlightSpotCells; ++r) {
+        float best = 1.0e9f;
+        for (int dy = -r; dy <= r; ++dy) {
+            const int stride = std::abs(dy) == r ? 1 : std::max(1, 2 * r);
+            for (int dx = -r; dx <= r; dx += stride) {
+                const CellPos c{near.x + dx, near.y + dy, near.level};
+                const float d = static_cast<float>(dx * dx + dy * dy);
+                if (d < best && map_.walkable(c) && map_.obstacleDm(c) == 0 && !map_.isDoor(c) && regions.canWalk(near, c) && skyOver(c)) {
+                    best = d;
+                    out = c;
+                }
+            }
+        }
+        if (best < 1.0e8f) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool FlightSystem::planTrip(Entity pawn, CellPos to) {
+    entt::registry& reg = things_.registry();
+    const FlightSpec* spec = specOf(pawn);
+    CellPos spot;
+    if (spec == nullptr || !things_.spawned(pawn) || aloft(pawn) || !openSpot(to, spot)) {
+        return false;
+    }
+    if (!reg.all_of<Flight>(pawn)) {
+        Flight fresh;
+        fresh.stones = spec->stones;
+        fresh.way = (entt::to_integral(pawn) & 1U) != 0U ? int8_t{1} : int8_t{-1};
+        reg.emplace<Flight>(pawn, fresh);
+    }
+    reg.get<Flight>(pawn).trip = spot;
+    return true;
+}
+
+bool FlightSystem::rockUnder(float x, float y, float z) const {
+    const float top = map_.hasSkyLevel() ? map_.skyRocks().topAt(x, y, z + 1.0f) : std::nanf("");
+    return std::isfinite(top) && top > map_.heightAt(x, y) + 10.0f;
+}
+
+bool FlightSystem::travel(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    Flight* f = reg.try_get<Flight>(pawn);
+    if (f == nullptr) {
+        return false;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const CellPos to = f->trip;
+    const float x = static_cast<float>(to.x) + 0.5f;
+    const float y = static_cast<float>(to.y) + 0.5f;
+    if (f->phase == FlightPhase::Ground) {
+        if (map_.regions().canWalk(cellOf(pos), to)) {
+            return false;  // down, and on its feet from here
+        }
+        const CellPos at = cellOf(pos);
+        AirReach reach;
+        if (!skyOver(at) || !airReach(pawn, reach)) {
+            return false;
+        }
+        const float rise = std::max(0.0f, map_.groundHeight(to) - map_.groundHeight(at));
+        const float need = rise * reach.risePerM + flightLen(x - pos.x, y - pos.y) * reach.alongPerM + rules_.tired;
+        if (f->stamina < std::clamp(need, kFlightTripBreath, 0.97f)) {
+            return true;  // gets its breath back first
+        }
+        return takeOff(pawn, x, y);
+    }
+    if (f->phase != FlightPhase::Fly && f->phase != FlightPhase::Circle && f->phase != FlightPhase::Hover) {
+        return true;  // leaping, or coming down
+    }
+    const float ground = map_.heightAt(x, y, to.level);
+    if (to.level == 0 && rockUnder(x, y, f->z)) {
+        // Bound for a place under a rock it is over: out past the rock's side first, and down there.
+        // The place chosen is kept until it is no longer good: this is worked out seldom.
+        const auto clear = [&](float px, float py) {
+            constexpr float kWide = 24.0f;  // room to turn while it goes down
+            if (px < 2.0f || py < 2.0f || px > static_cast<float>(map_.width() - 2) || py > static_cast<float>(map_.height() - 2) || rockUnder(px, py, f->z)) {
+                return false;
+            }
+            for (int k = 0; k < 8; ++k) {
+                const float a = 2.0f * kFlightPi * static_cast<float>(k) / 8.0f;
+                if (rockUnder(px + kWide * std::cos(a), py + kWide * std::sin(a), f->z)) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        float overX = f->goalX;
+        float overY = f->goalY;
+        if (!clear(overX, overY)) {
+            float best = 1.0e18f;
+            for (int ring = 1; ring <= 28; ++ring) {
+                for (int k = 0; k < 24; ++k) {
+                    const float a = 2.0f * kFlightPi * static_cast<float>(k) / 24.0f;
+                    const float px = x + 10.0f * static_cast<float>(ring) * std::cos(a);
+                    const float py = y + 10.0f * static_cast<float>(ring) * std::sin(a);
+                    const float d = flightLen(px - pos.x, py - pos.y) + 0.5f * 10.0f * static_cast<float>(ring);
+                    if (d < best && clear(px, py)) {
+                        best = d;
+                        overX = px;
+                        overY = py;
+                    }
+                }
+            }
+        }
+        f->goalX = overX;
+        f->goalY = overY;
+        f->goalZ = map_.heightAt(overX, overY) + specOf(pawn)->cruiseHeight;
+        // High enough for the hills of the rock it still has to cross.
+        for (int i = 0; i <= 12; ++i) {
+            const float t = static_cast<float>(i) / 12.0f;
+            const float top = map_.skyRocks().topAt(pos.x + (overX - pos.x) * t, pos.y + (overY - pos.y) * t, f->z + 40.0f);
+            if (std::isfinite(top) && rockUnder(pos.x, pos.y, f->z)) {
+                f->goalZ = std::max(f->goalZ, top + 6.0f);
+            }
+        }
+        f->speed = 0.0f;
+        phase(*f, flightLen(overX - pos.x, overY - pos.y) < 15.0f ? FlightPhase::Hover : FlightPhase::Fly);  // over it: straight down
+        return true;
+    }
+    if (flightLen(x - pos.x, y - pos.y) < kFlightLandFrom && f->z > ground - 0.5f && land(pawn, x, y, to.level)) {
+        return true;
+    }
+    f->goalX = x;
+    f->goalY = y;
+    f->goalZ = ground + specOf(pawn)->cruiseHeight * 0.5f;
+    f->speed = 0.0f;
+    phase(*f, FlightPhase::Fly);
+    return true;
+}
+
+void FlightSystem::settle(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    Flight* f = reg.try_get<Flight>(pawn);
+    if (f == nullptr || (f->phase != FlightPhase::Fly && f->phase != FlightPhase::Circle && f->phase != FlightPhase::Hover)) {
+        return;
+    }
+    const Position& pos = reg.get<Position>(pawn);
+    const CellPos rock{cellOf(pos).x, cellOf(pos).y, Map::kSkyLevel};
+    const CellPos under{rock.x, rock.y, 0};
+    if (map_.hasSkyLevel() && map_.walkable(rock) && map_.groundHeight(rock) < f->z + 0.5f && land(pawn, pos.x, pos.y, Map::kSkyLevel)) {
+        return;
+    }
+    if (!rockUnder(pos.x, pos.y, f->z) && land(pawn, pos.x, pos.y, 0)) {
+        return;
+    }
+    // Over a lake or a wood: on toward the nearest open ground.
+    for (int r = 1; r <= kFlightSpotCells; ++r) {
+        for (int k = 0; k < 16; ++k) {
+            const float a = 2.0f * kFlightPi * static_cast<float>(k) / 16.0f;
+            const CellPos c{under.x + static_cast<int>(std::lround(4.0f * static_cast<float>(r) * std::cos(a))), under.y + static_cast<int>(std::lround(4.0f * static_cast<float>(r) * std::sin(a))), 0};
+            if (map_.walkable(c) && map_.obstacleDm(c) == 0 && skyOver(c) && !rockUnder(static_cast<float>(c.x), static_cast<float>(c.y), f->z)) {
+                flyTo(pawn, static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, 6.0f);
+                return;
+            }
+        }
+    }
 }
 
 int FlightSystem::hunters(Entity target) const {
@@ -1086,7 +1318,16 @@ void FlightSystem::move(Entity pawn, Flight& f, const FlightSpec& spec, float lo
             f.goalY = at.y;
             f.goalLevel = 0;
             f.goalZ = map_.heightAt(at.x, at.y);
-            if (openSky(at.x, at.y) && combat_.motion().fits(pawn, at.x, at.y, 0)) {
+            const CellPos rockCell{static_cast<int>(std::floor(at.x)), static_cast<int>(std::floor(at.y)), Map::kSkyLevel};
+            if (map_.hasSkyLevel() && rockUnder(at.x, at.y, f.z)) {
+                // On a floating rock: it stands there where it can, else clings to the slope until it has some breath.
+                if (map_.walkable(rockCell) && combat_.motion().fits(pawn, at.x, at.y, Map::kSkyLevel)) {
+                    f.goalLevel = Map::kSkyLevel;
+                    touchDown(pawn, f);
+                    return;
+                }
+                f.stamina = rules_.tired;
+            } else if (openSky(at.x, at.y) && combat_.motion().fits(pawn, at.x, at.y, 0)) {
                 touchDown(pawn, f);
                 return;
             }
@@ -1163,7 +1404,13 @@ void FlightSystem::step(Rng& rng) {
             }
         }
         if (aloftHere) {
-            const float load = f.prey != kNoEntity && reg.valid(f.prey) ? kgOf(f.prey) : 0.0f;
+            float load = f.prey != kNoEntity && reg.valid(f.prey) ? kgOf(f.prey) : 0.0f;
+            if (const Carrying* held = reg.try_get<Carrying>(e); held != nullptr && reg.valid(held->thing) && reg.all_of<Thing>(held->thing)) {
+                const StackCount* stack = reg.try_get<StackCount>(held->thing);
+                const double each = defs_.get(reg.get<Thing>(held->thing).def).number("stats.mass", 0.0);
+                load += static_cast<float>(each) * static_cast<float>(stack != nullptr ? stack->count : 1);
+                load = std::min(load, 0.75f * spec->liftKg);  // slow, but it gets off the ground
+            }
             move(e, f, *spec, load, rng);
             if (!reg.valid(e) || !reg.all_of<Flight>(e)) {
                 continue;
@@ -1213,6 +1460,9 @@ void FlightSystem::hashThing(Entity e, StateHasher& h) const {
     h.add(f->stones);
     h.add(f->falter);
     h.add(static_cast<uint64_t>(f->attacks));
+    h.add(f->trip.x);
+    h.add(f->trip.y);
+    h.add(f->trip.level);
 }
 
 }  // namespace colony

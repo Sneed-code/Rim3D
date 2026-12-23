@@ -3,12 +3,19 @@
 // way are hidden; that everything of them is drawn, and that a point on a top is where the sim has it.
 #include "SmokeTest.h"
 
+#include "LevelsSubsystem.h"
+#include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkyRocksSubsystem.h"
 #include "SkySubsystem.h"
 #include "WaterfallSubsystem.h"
 
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+
+#include "ColonySim/Commands.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Sim.h"
@@ -25,6 +32,7 @@ namespace
 		double RadiusCm = 0.0;
 		double TopCm = 0.0;
 		double BottomCm = 0.0;
+		colony::CellPos Hut{-1, -1, 0};
 	};
 }
 
@@ -237,4 +245,88 @@ void USmokeTestSubsystem::BuildSkyRocksPhases()
 		}
 	};
 	Phases.Add(Above);
+
+	// 7. The overseer gone up to the tops (Page Up), a hut stood on the rock: it is seen, on ground made level, and nothing hides it.
+	FPhase Tops;
+	Tops.Name = TEXT("skyrocks_tops");
+	Tops.WarmupSeconds = 5.0f;
+	Tops.MeasureSeconds = 2.0f;
+	Tops.Setup = [=, this]()
+	{
+		UOverseerSubsystem* O = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		if (!O)
+		{
+			return;
+		}
+		O->EnterOverseerMode();
+		const colony::Map& M = Map();
+		// Somewhere with room for it.
+		for (int32 Y = 6; Y < M.height() - 6 && State->Hut.x < 0; ++Y)
+		{
+			for (int32 X = 6; X < M.width() - 6 && State->Hut.x < 0; ++X)
+			{
+				bool bRoom = true;
+				for (int32 K = 0; K < 49 && bRoom; ++K)
+				{
+					bRoom = M.walkable(colony::CellPos{X + K % 7, Y + K / 7, colony::Map::kSkyLevel});
+				}
+				if (bRoom)
+				{
+					State->Hut = colony::CellPos{X + 1, Y + 1, colony::Map::kSkyLevel};
+				}
+			}
+		}
+		if (State->Hut.x < 0)
+		{
+			Fail(TEXT("skyrocks_tops: no room for a hut on any top"));
+			return;
+		}
+		for (int32 K = 0; K < 25; ++K)
+		{
+			if (K % 5 == 0 || K % 5 == 4 || K / 5 == 0 || K / 5 == 4)
+			{
+				Bridge()->Submit(colony::SpawnThingCommand{K == 2 ? "Door" : "Wall", colony::CellPos{State->Hut.x + K % 5, State->Hut.y + K / 5, State->Hut.level}, 1});
+			}
+		}
+		if (AOverseerPawn* Body = O->GetOverseerPawn())
+		{
+			if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+			{
+				PC->SetViewTarget(Body);
+			}
+			Body->ResetView();
+			Body->FocusOn(Bridge()->SimToWorld(State->Hut.x + 2.5f, State->Hut.y + 2.5f, State->Hut.level));
+			Body->SnapCamera();
+		}
+	};
+	Tops.Verify = [=, this]()
+	{
+		UOverseerSubsystem* O = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		AOverseerPawn* Body = O ? O->GetOverseerPawn() : nullptr;
+		const ULevelsSubsystem* Levels = GetWorld()->GetSubsystem<ULevelsSubsystem>();
+		if (!Body || !Levels || !Body->IsRaised() || Levels->GetViewLevel() != colony::Map::kSkyLevel)
+		{
+			Fail(TEXT("skyrocks_tops: the overseer is not up on the rock"));
+			return;
+		}
+		const FVector Middle = Bridge()->SimToWorld(State->Hut.x + 2.5f, State->Hut.y + 2.5f, State->Hut.level);
+		if (FMath::Abs(Body->GetFocus().Z - Middle.Z) > 50.0 || !USkyRocksSubsystem::IsShownAt(GetWorld(), (Middle - SkyRocksSmokeOrigin) / 100.0))
+		{
+			Fail(TEXT("skyrocks_tops: the rock looked at is hidden, or the view is not at its height"));
+		}
+		PhaseNumbers.Add(TEXT("madeCells"), Sky()->GetStats().MadeCells);
+		PhaseNumbers.Add(TEXT("topTrees"), Sky()->GetStats().Trees);
+		if (Map().skyFill().cells.empty() || Sky()->GetStats().MadeCells < 16 || Sky()->GetStats().Trees < 1)
+		{
+			Fail(FString::Printf(TEXT("skyrocks_tops: %d cells of made ground and %d trees drawn"), Sky()->GetStats().MadeCells, Sky()->GetStats().Trees));
+		}
+		// Sunk with X it comes back down to the ground.
+		Body->Raise(-1000.0);
+		if (Body->IsRaised() || Levels->GetViewLevel() != 0)
+		{
+			Fail(TEXT("skyrocks_tops: the view did not come down to the ground again"));
+		}
+		O->LeaveOverseerMode();
+	};
+	Phases.Add(Tops);
 }

@@ -38,12 +38,16 @@
 #include "ColonySim/Defense.h"
 #include "ColonySim/Farming.h"
 #include "ColonySim/FieldCare.h"
+#include "ColonySim/Falls.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Filth.h"
 #include "ColonySim/BaseWear.h"
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Airdrop.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/GlideWay.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Traits.h"
@@ -123,6 +127,7 @@
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/WorkTools.h"
+#include "ColonySim/WorkFlights.h"
 #include "ColonySim/Zones.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Letters.h"
@@ -458,6 +463,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       time_(),
       rng_(splitMix64(settings.seed ^ 0x7061776EULL)),
       groundHash_(map_.contentHash()) {
+    fastTravelRules_ = FastTravelRules::read(*defs_);
     if (!settings_.flatMap) {
         // Caves, crash gouges and the jungle: part of the land, so a loaded game makes them again from the seed.
         auto made = std::make_unique<Procgen>(*defs_, map_.seed());
@@ -521,6 +527,15 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     combat_->setWeather(weather_.get());
     combat_->setPlants(plants_.get());
     plants_->attachTrunks(&map_);  // trunks are solid: walkers steer round them, paths avoid them
+    if (map_.hasSkyLevel()) {
+        std::vector<DefId> woods;  // what each kind of tree on a floating top counts as
+        if (const Def* sky = defs_->find("Rules", "SkyRocks")) {
+            for (size_t i = 0; i < sky->count("trees"); ++i) {
+                woods.push_back(defs_->idOf("Things", sky->textAt("trees", i)));
+            }
+        }
+        plants_->attachTopTrees(&map_, woods);
+    }
     if (procgen_) {
         procgen_->placeSolids(map_);
     }
@@ -629,6 +644,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     lights_->setWeather(weather_.get());
     jobs_ = std::make_unique<JobSystem>(map_, *things_, pathfinder_, *zones_, *construction_, *plants_, *mineables_,
                                         *designations_, *defs_, *health_, *needs_, time_, stats_, events_);
+    movement_->setDarkSight([this](Entity pawn) { return talents_->statAdded(pawn, "darkVision") > 0.0; });
     movement_->setSpeedFactor([this](Entity pawn) { return pawnMoveFactor(pawn); });
     // The race's body size, cached per def (2026-12-21: melee reach asks it per pair every step; the json lookup was
     // a tenth of a big fight's cost).
@@ -1181,6 +1197,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     fighters_->setMelee(melee_.get());
     parkour_ = std::make_unique<ParkourSystem>(map_, *things_, *melee_, *health_);
     parkour_->setRules(parkourRulesFrom(*defs_));
+    falls_ = std::make_unique<FallRule>(*defs_, map_);
+    parkour_->setFalls(falls_.get());
     topple_ = std::make_unique<ToppleSystem>(*things_, map_, *defs_);
     jobs_->setTopple(topple_.get());
     combat_->motion().setSolidHit([this](Entity pawn, float dx, float dy) {
@@ -1200,6 +1218,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         topple_->blast(ex.x, ex.y, ex.level, ex.radius, ex.damage, time_.steps);
         starshipOwner().starshipBlast(*this, ex);
     });
+    falls_->setSpare([this](Entity pawn) { return static_cast<float>(talents_->statAdded(pawn, "fallSafe")); });
     parkour_->setHardLanding([this](Entity pawn, float height, float ux, float uy) { hardLanding(pawn, height, ux, uy); });
     gaitRules_ = gaitRulesFrom(*defs_);
     coverTaker_ = std::make_unique<CoverTaker>(map_, *things_, *health_, *combat_);
@@ -1928,7 +1947,7 @@ const PawnGenes* Sim::genesOf(Entity pawn) const {
 
 float Sim::geneDebuff(Entity pawn) const {
     const PawnGenes* genes = genesOf(pawn);
-    return genes != nullptr ? genes->effects.debuffFactor : 1.0f;
+    return (genes != nullptr ? genes->effects.debuffFactor : 1.0f) * static_cast<float>(talents_->statFactor(pawn, "badEffects"));  // the resilient talent
 }
 
 bool Sim::sunlit(Entity pawn, const GeneEffects& fx) const {
@@ -2197,7 +2216,8 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
         return;
     }
     const ParkourRules& rules = parkour_->rules();
-    const float amount = rules.hardLandDamage + rules.hardLandDamagePerM * std::max(0.0f, height - rules.hardFromM);
+    const FallHurt fall = falls_->hurt(pawn, height);
+    const float amount = fall.blunt;
     const DefId blunt = health_->damageTypeId("Blunt");
     if (blunt.valid() && amount > 0.0f) {
         const std::vector<BodyPartInfo> parts = health_->bodyParts(reg.get<Thing>(pawn).def);
@@ -2207,6 +2227,9 @@ void Sim::hardLanding(Entity pawn, float height, float ux, float uy) {
                 health_->applyHit(pawn, blunt, amount * share, static_cast<int>(i));
             }
         }
+    }
+    if (fall.deadly) {
+        health_->kill(pawn, DeathCause::Wounds);
     }
     if (health_->incapacitated(pawn)) {
         return;  // the fall put it down for good: no getting up
@@ -2337,7 +2360,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     }
     // Jump packs and flying machines (docs/design/aircraft.md); a rider's walking moves are the machine's.
-    if (std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
+    if (std::holds_alternative<GliderCommand>(command) || std::holds_alternative<JetJumpCommand>(command) || std::holds_alternative<AircraftCommand>(command) ||
         std::holds_alternative<PilotCommand>(command)) {
         if (const auto* early = std::get_if<PilotCommand>(&command); early != nullptr && riding_->boarding(early->pawn)) {
             return;  // not in the saddle yet
@@ -2735,6 +2758,13 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
         return;
     }
+    if (const auto* point = std::get_if<TravelToPointCommand>(&command)) {
+        std::string why;
+        if (!travelToPoint(point->point, why)) {
+            commandFailed(id, why);
+        }
+        return;
+    }
     if (const auto* place = std::get_if<ClaimPlaceCommand>(&command)) {
         const bool here = place->tile < 0 || world_ == nullptr || place->tile == world_->startTile();
         Sim* map = here ? this : otherMap(place->tile);
@@ -2849,6 +2879,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             if (PawnLooks* looks = things_->registry().try_get<PawnLooks>(thing)) {
                 looks->name = randomFirstName(*defs_, looksSeed, looks->female);  // so the HP bar and the kill feed name it
             }
+        }
+        if (thing != kNoEntity && spawn->cell.level == Map::kSkyLevel && map_.buildingAt(spawn->cell) == thing) {
+            // Put down on a floating top: on level ground, as a built one.
+            construction_->evenTop(footprintRect(spawn->cell, static_cast<int>(defs_->get(def).number("size.0", 1.0)), static_cast<int>(defs_->get(def).number("size.1", 1.0)), spawn->rot));
         }
     } else if (const auto* destroy = std::get_if<DestroyThingCommand>(&command)) {
         if (!things_->exists(destroy->thing) || !things_->registry().all_of<Thing>(destroy->thing)) {
@@ -3308,6 +3342,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, "that pawn isn't under direct control");
         } else if (health_->incapacitated(move->pawn)) {
             commandFailed(id, "that colonist is downed or dead");
+        } else if (reg.all_of<Gliding>(move->pawn)) {
+            // Under a glider: GliderCommand steers it; the same, no failure.
         } else if (combat_->rollLocked(move->pawn) || reg.any_of<Stunned, Casting>(move->pawn) ||
                    (combat_->motion().holdsBody(move->pawn) &&
                     !melee_->freeFeetToWalk(move->pawn, std::hypot(move->x - reg.get<Position>(move->pawn).x,
@@ -3427,6 +3463,15 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
     } else if (const auto* jump = std::get_if<JumpCommand>(&command)) {
         if (!things_->exists(jump->pawn) || !things_->registry().all_of<PlayerControl>(jump->pawn)) {
             commandFailed(id, "that pawn isn't under direct control");
+        } else if (const double high = talents_->statFactor(jump->pawn, "jumpHeight"); jump->charge > 0.0f && high > 1.0) {
+            const PawnGenes* jumpGenes = genesOf(jump->pawn);
+            const float height = parkour_->rules().jumpHeightM * (jumpGenes != nullptr ? jumpGenes->effects.jumpHeight : 1.0f) *
+                                 (1.0f + static_cast<float>(high - 1.0) * std::clamp(jump->charge, 0.0f, 1.0f));
+            if (!parkour_->leap(jump->pawn, height, jump->dx, jump->dy, jump->speed, time_.steps, error)) {
+                commandFailed(id, error);
+            } else {
+                coverTaker_->leave(jump->pawn);
+            }
         } else if (!parkour_->jump(jump->pawn, error)) {
             commandFailed(id, error);
         } else {
@@ -3619,7 +3664,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                     suits = kind == DesignationKind::CutPlant ? (!designate->treesOnly || plantDef.flag("plant.isTree")) : plantDef.has("plant.harvestedThingDef");
                 }
                 if (suits) {
-                    designations_->set(kind == DesignationKind::RemoveCeiling ? CellPos{x, y, 0} : c, kind);
+                    // A tree of a floating top is marked once, however many cells its foot covers.
+                    const std::vector<CellPos> foot = kind == DesignationKind::CutPlant || kind == DesignationKind::HarvestPlant ? plants_->topTreeCells(c) : std::vector<CellPos>();
+                    designations_->set(kind == DesignationKind::RemoveCeiling ? CellPos{x, y, 0} : (foot.empty() ? c : foot.front()), kind);
                     ++marked;
                 }
             }
@@ -4124,7 +4171,9 @@ void Sim::step() {
     }
 }
 
-void Sim::refreshHomeRange() {
+void Sim::refreshHomeRange() { areas_->setHomeRange(homeRangeCells(), map_.width(), map_.height()); }
+
+std::vector<uint8_t> Sim::homeRangeCells() const {
     const int w = map_.width();
     const int h = map_.height();
     std::vector<uint8_t> cells(static_cast<size_t>(w) * static_cast<size_t>(h), 0);
@@ -4169,7 +4218,7 @@ void Sim::refreshHomeRange() {
             stamp(c.x, c.y);
         }
     }
-    areas_->setHomeRange(std::move(cells), w, h);
+    return cells;
 }
 
 void Sim::setDayMinutes(int minutes) {
@@ -4342,9 +4391,11 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); aircraft_->step(time_.steps); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
+    airdrop_->step();  // troops out of the craft overhead
+    { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
@@ -4478,6 +4529,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (!shuttleTrips_.empty()) {
         stepShuttleTrips();  // trips by flying machine between maps (outland.md step 3)
     }
+    stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
@@ -4830,6 +4882,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.barrier = state != nullptr ? state->barrier : 0.0f;
         view.barrierFull = talents_->barrierFull(pawn);
         view.killStreak = state != nullptr && state->killLeft > 0;
+        view.traitPoints = talents_->traitPoints(pawn);
+        view.hpFactor = static_cast<float>(talents_->hpFactor(pawn));
+        view.chargedJump = static_cast<float>(talents_->statFactor(pawn, "jumpHeight"));
+        view.darkVision = talents_->statAdded(pawn, "darkVision") > 0.0;
         out.talents.push_back(std::move(view));
     }
     for (const ResearchProject& project : research_->projects()) {
@@ -4860,7 +4916,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             const CaravanRules& rules = caravans_->rules();
             const int restHours = (rules.restToHour - rules.restFromHour + 24) % 24;  // 22 to 6: 8
             const double movingSeconds = static_cast<double>(24 - restHours) * static_cast<double>(kSecondsPerHour);
-            v.tilesPerDay = static_cast<float>(movingSeconds * speed / c.cost);
+            v.tilesPerDay = static_cast<float>(movingSeconds * speed * caravans_->realTimeRate() / c.cost);
         }
         out.caravans.push_back(v);
     }
@@ -5064,7 +5120,9 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.hang.fy = hang->fy;
                 view.hang.shimmy = hang->shimmy * static_cast<float>(kStepsPerRealSecondAt1x);
                 view.z = hang->edgeZ - parkour_->rules().hangM;
-            } else if (aloftNow(reg, entity)) {
+            } else if (const Gliding* glide = reg.try_get<Gliding>(entity)) {
+                view.z = glide->z;
+            } else if (flight_->aloft(entity)) {
                 view.z = reg.get<Flight>(entity).z;
             } else if (const Perch* perch = reg.try_get<Perch>(entity)) {
                 view.perched = true;
@@ -5740,6 +5798,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.thrownLift = held->z;
         }
         showFlight(entity, view);
+        showGlide(entity, view);
         if (const Grab* grab = reg.try_get<Grab>(entity)) {
             view.grabStep = grab->step;
             view.grabPrey = grab->prey;
@@ -5983,6 +6042,8 @@ void Sim::writeSnapshot(Snapshot& out) const {
         view.rider = a.rider;
         view.faction = a.faction;
         view.target = a.target;
+        view.workUse = a.workUse;
+        view.forWork = workFlights_->suits(a);
         out.aircraft.push_back(view);
         // The rider sits on its seat.
         if (a.rider != kNoEntity) {
@@ -6006,6 +6067,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     writeRiders(out);
+    workFlights_->writeView(out);
     out.shuttles.clear();
     for (const Shuttle& s : landing_->shuttles()) {
         ShuttleView view;
@@ -6029,6 +6091,19 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.gunBusy = s.guns.front().hasTarget;
         }
         out.shuttles.push_back(view);
+    }
+    out.airdrops.clear();
+    for (const AirdropRun& run : airdrop_->runs()) {
+        AirdropView view;
+        view.id = run.id;
+        airdrop_->place(run, view.x, view.y);
+        view.z = run.z;
+        view.yaw = std::atan2(run.dirY, run.dirX);
+        view.speed = run.speed;
+        view.craft = run.craft;
+        view.faction = run.faction;
+        view.aboard = static_cast<int>(run.kinds.size()) - run.jumped;
+        out.airdrops.push_back(std::move(view));
     }
     if (out.landingZoneChanges != landing_->zoneChanges()) {
         out.landingZoneChanges = landing_->zoneChanges();
@@ -6128,7 +6203,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         out.floors.clear();
         for (const auto& [index, def] : floors_->all()) {
             const auto stuff = floors_->allStuff().find(index);
-            out.floors.push_back(FloorView{map_.cellAt(index), def, stuff == floors_->allStuff().end() ? DefId{} : stuff->second});
+            out.floors.push_back(FloorView{map_.surfaceCell(index), def, stuff == floors_->allStuff().end() ? DefId{} : stuff->second});
         }
     }
     if (out.filthChanges != filth_->changes()) {
@@ -6306,6 +6381,7 @@ uint64_t Sim::stateHash() const {
             h.add(m.leftAt);
         }
     }
+    hashFastTravel(h);
     if (stockpileCell_) {
         simHashCell(h, *stockpileCell_);
     }
@@ -6317,6 +6393,14 @@ uint64_t Sim::stateHash() const {
     h.add(stats_.failedJobs);
     h.add(stats_.repaths);
     h.add(plants_->hash());
+    if (!map_.skyFill().cells.empty()) {
+        for (const auto* made : {&map_.skyFill().corners, &map_.skyFill().cells}) {
+            for (const auto& [at, cm] : *made) {
+                h.add(at);
+                h.add(cm);
+            }
+        }
+    }
     h.add(weather_->hash());
     h.add(mineables_->hash());
     deepResources_->hashState(h);
@@ -6853,7 +6937,12 @@ uint64_t Sim::stateHash() const {
         riding_->hashThing(e, h);
         thrown_->hashThing(e, h);
         flight_->hashThing(e, h);
+        glide_->hashThing(e, h);
+        workFlights_->hashThing(e, h);
     }
+    airdrop_->hashState(h);
+    glide_->hashState(h);  // nothing unless the developer settings changed a number
+    workFlights_->hashState(h);
     riding_->hashState(h);
     apparel_->hashState(h);
     parkour_->hash(h);  // adds nothing while nobody vaults, climbs or stands on a top, so older hashes stay

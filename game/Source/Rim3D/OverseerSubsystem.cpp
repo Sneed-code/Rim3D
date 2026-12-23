@@ -27,6 +27,7 @@
 
 #include "BuildingSubsystem.h"
 #include "FacilityPanel.h"
+#include "FlyModeSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
@@ -215,7 +216,7 @@ AOverseerPawn* UOverseerSubsystem::GetOverseerPawn() const
 
 bool UOverseerSubsystem::IsOverseerActive() const
 {
-	return (bActive || bUiOverDirect) && IsValid(Pawn.Get());
+	return (bActive || bUiOverDirect) && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
 }
 
 bool UOverseerSubsystem::IsUiOverDirectView() const
@@ -225,7 +226,7 @@ bool UOverseerSubsystem::IsUiOverDirectView() const
 
 bool UOverseerSubsystem::IsOverseerCamera() const
 {
-	return bActive && IsValid(Pawn.Get());
+	return bActive && IsValid(Pawn.Get()) && !UFlyModeSubsystem::IsFlying(GetWorld());
 }
 
 bool UOverseerSubsystem::MakeCameraPawn()
@@ -1466,6 +1467,7 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 			ImGui::TextUnformatted("middle-drag orbit   click select");
 			ImGui::TextUnformatted("F centre   Home reset   Esc deselect");
 			ImGui::TextUnformatted("Page Up / Page Down level above / below");
+			ImGui::TextUnformatted("Z / X raise / sink the view");
 			ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("%s take control of the selected colonist"), *Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode))));
 			ImGui::TextUnformatted("R draft colonist / turn building   right click order");
 		}

@@ -1,0 +1,38 @@
+[
+  {
+    "defName": "GlideRules",
+    "source": "sneed 2026-12-23 (docs/design/gliders.md): same slowed fall for every glider, simple 1.5 m ahead for 1 m down, modern 4, opened with at least 2 m under the feet, gusts push it. RimWorld has no gliders, so the rest is ours. The numbers the developer settings show can be changed while a game runs.",
+    "sinkMps": 3.0,
+    "farther": 1.0,
+    "minOpenM": 2.0,
+    "openSeconds": 0.35,
+    "bite": 14.0,
+    "windMps": 2.5,
+    "gusts": 0.45,
+    "gustM": 45.0,
+    "slopeLift": 0.8,
+    "diveSpeed": 1.7,
+    "diveSink": 2.6,
+    "brakeSpeed": 0.6,
+    "brakeSink": 0.85,
+    "bankMost": 0.65,
+    "bankRate": 1.8,
+    "speedSeconds": 0.8,
+    "flareSink": 1.0,
+    "flareSpeed": 0.42,
+    "tearPerHit": 0.06,
+    "tearSink": 1.6,
+    "tearGlide": 0.6,
+    "burnSeconds": 7.0,
+    "lookSeconds": 2.4,
+    "reactSteps": 12,
+    "jumpAhead": 3.6,
+    "jumpUp": 1.6,
+    "tripM": 600.0,
+    "tripSpare": 0.8,
+    "worthSeconds": 6.0,
+    "ours": [
+      "everything but sinkMps being shared, the ratios and minOpenM"
+    ]
+  }
+]

@@ -511,6 +511,13 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.flying.yaw) * Alpha);
 		bHoldFacing = true;
 	}
+	else if (Now.gliding.on && !bRagdoll)
+	{
+		// Under a glider, or jumping off with one (docs/design/gliders.md): the way its nose points.
+		const float From = Before && Before->gliding.on ? Before->gliding.yaw : Now.gliding.yaw;
+		Yaw = FMath::RadiansToDegrees(From + FMath::FindDeltaAngleRadians(From, Now.gliding.yaw) * Alpha);
+		bHoldFacing = true;
+	}
 	else if (Now.atGraveside && !bRagdoll && !Now.downed && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
 		// At a funeral: standing still, facing the grave (docs/design/burials.md).
@@ -698,7 +705,17 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 			RideTwist = 0.0f;
 			SeatRiseCm = 0.0;
 		}
-		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+		const bool bHeldGlider = GliderWeight > 0.0f && Now.gliding.on;
+		if (!PlaceUnderGlider(Bridge, Now, Before, Location, bTeleported, DeltaTime))
+		{
+			SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
+		}
+		else if (Before && Before->gliding.on && Before->gliding.open > 0.0f && !Now.gliding.on && !Now.downed && !Now.dead && !bGliderLanded)
+		{
+			PlayLightLanding(FMath::Max(1.0f, GliderAir * 0.3f));  // its feet touch: the usual light landing
+			bGliderLanded = true;
+		}
+		bGliderLanded = bGliderLanded && !bHeldGlider;
 	}
 	UpdateSuitBody(Bridge.GetDefs().get(), SeatAnim && SeatAnim->IsSeated() ? colony::SuitPlace::Seated : (Now.posture == colony::PawnPosture::Lie ? colony::SuitPlace::Lying : colony::SuitPlace::Standing),
 		DeltaTime, bTeleported);
@@ -708,6 +725,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	HoldGlider();
 	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
@@ -4938,6 +4956,16 @@ void ASimPawnActor::PlayTraverseClip(UAnimSequence* Clip, float BlendIn, int32 L
 	ActionEndSeconds = 0.0;
 }
 
+void ASimPawnActor::PlayLightLanding(float SpeedMps)
+{
+	USimPawnAnimInstance* Anim = GetAnim();
+	UAnimSequence* Land = Anim ? PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Land_%s_Light_Lfoot"), PawnJumpGait(SpeedMps * 100.0f))) : nullptr;
+	if (Land)
+	{
+		Anim->PlaySlotAnimationAsDynamicMontage(Land, FAnimSlotGroup::DefaultSlotName, 0.1f, PawnJumpLandBlendOut, 1.0f, 1, -1.0f, PawnLandingOf(Land).Fold);
+	}
+}
+
 void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before)
 {
 	using colony::TraverseKind;
@@ -4960,11 +4988,7 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 			if (Anim && !bRagdoll && TraverseKindShown == static_cast<uint8>(TraverseKind::Drop) &&
 				TraverseLandingShown == static_cast<uint8>(LandingKind::Light))
 			{
-				if (UAnimSequence* Land = PawnJumpAnimation(FString::Printf(TEXT("M_Neutral_Jump_F_Land_%s_Light_Lfoot"), PawnJumpGait(TraverseSpeedShown * 100.0f))))
-				{
-					Anim->PlaySlotAnimationAsDynamicMontage(Land, FAnimSlotGroup::DefaultSlotName, 0.1f, PawnJumpLandBlendOut, 1.0f, 1, -1.0f,
-						PawnLandingOf(Land).Fold);
-				}
+				PlayLightLanding(TraverseSpeedShown);
 			}
 			// A landing's clip goes on placing the body from its pose while it fades out (RefreshTraverseSetBack): its
 			// hips travel metres in the clip, so its set-back is metres too (PC smoke 2026-11-29: 9.7 m at the roll's end).
@@ -5099,6 +5123,14 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 					TraverseGrab = bMantle ? TraverseTo : FMath::Max(TraverseFrom + 0.1f, PawnWallClimbGrab * Length);
 					TraverseTo = FMath::Max(TraverseTo, TraverseGrab + 0.1f);
 				}
+				break;
+			}
+			case TraverseKind::Leap:  // a charged jump: the usual jump's take-off, then the fall loop below once it is at its end
+			{
+				float LeapFrom = 0.0f;
+				TraverseClip = PawnJumpStartFor(Body, T.speed * 100.0f, LeapFrom);
+				TraverseFrom = LeapFrom;
+				TraverseTo = TraverseClip ? TraverseClip->GetPlayLength() : 0.0f;
 				break;
 			}
 			case TraverseKind::Drop:
@@ -5269,6 +5301,32 @@ void ASimPawnActor::UpdateTraverse(const USimSubsystem& Bridge, const colony::Th
 		return;
 	}
 	const FRotator Facing = GetActorRotation();
+	if (T.kind == TraverseKind::Leap)
+	{
+		// Up with the take-off clip at its own pace, the rest of the way with the fall loop; the sim's arc has the body.
+		if (TraversePart < 1)
+		{
+			TraversePart = 0;
+			const float LeapAt = TraverseFrom + Time;
+			if (TraverseMontage.IsValid() && LeapAt < TraverseTo - 0.12f)
+			{
+				Anim->Montage_SetPlayRate(TraverseMontage.Get(), 0.0f);
+				Anim->Montage_SetPosition(TraverseMontage.Get(), LeapAt);
+			}
+			else if (UAnimSequence* LeapFall = PawnJumpAnimation(TEXT("M_Neutral_Jump_Loop_Fall")))
+			{
+				TraversePart = 1;
+				TraverseClip = LeapFall;
+				PlayTraverseClip(TraverseClip, 0.25f, 1000);
+			}
+		}
+		if (TraversePart == 1 && TraverseMontage.IsValid())
+		{
+			Anim->Montage_SetPlayRate(TraverseMontage.Get(), 1.0f);
+		}
+		TraverseOffset = FVector::ZeroVector;
+		return;
+	}
 	if (T.kind == TraverseKind::Drop || T.kind == TraverseKind::Jet)
 	{
 		// Falling, or a jump pack's leap (aircraft.md): the loop plays on its own; the body is where the sim's fall has it.
@@ -5867,7 +5925,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -5879,7 +5937,12 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	{
 		const colony::HangView& H = Now.hang;
 		const colony::CoverView& C = Now.cover;
-		if (H.on)
+		if (Now.gliding.on)
+		{
+			// Under a glider: the free hang, its hands brought onto the bar (HoldGlider). Jumping off: the walk or the fall.
+			Want = Now.gliding.open > 0.0f ? PawnMixamoClip(TEXT("Traversal"), TEXT("HangingIdle")) : nullptr;
+		}
+		else if (H.on)
 		{
 			// Hanging from an edge: braced (feet on the face) or free (legs down); shimmying along it at the sim's pace.
 			if (H.freeHang)
@@ -6017,7 +6080,12 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 		// The standing fidgets (a yawn, a swat at the bugs) are still clips too: their steps never carry the body off.
 		const bool bTravels = !bEveryday || SpeedCm > 0.0f || Want->GetPathName().Contains(TEXT("/Mixamo/Idle/"));
 		MoveLoopFull = bTravels ? FVector(-Travel.X, -Travel.Y, (bVertical || Now.climb > 0.0f) ? -Travel.Z : 0.0) * Height : FVector::ZeroVector;
-		if (Now.hang.on && Bridge.GetSim())
+		if (Now.gliding.on && Bridge.GetSim())
+		{
+			// Its hands at the bar, which is as far over the sim's feet as an edge is.
+			MoveLoopFull.Z = Bridge.GetSim()->parkour().rules().hangM * 100.0f - PawnMixamoLimbZ(*Want, At, true) * Height;
+		}
+		else if (Now.hang.on && Bridge.GetSim())
 		{
 			// Hanging: the hands on the edge (the sim has the feet hangM under it), whatever height the clip hangs at. By
 			// the clip's weight like the rest: the move into the hang (placed by its hands the same way) fades out under

@@ -149,6 +149,10 @@ public:
     static constexpr int kWallStoreys = 3;
     bool isWallDef(DefId def) const;
     bool stackedWall(DefId def, CellPos c) const;
+    // Why `d` can't stand on a floating rock's top there (docs/design/sky-rocks.md), empty if it can as far as the rock goes.
+    std::string whyNotOnTop(const Def& d, const CellRect& rect) const;
+    // Lays stone and earth under what is built or planned round `rect` on a floating top until it stands on one level.
+    void evenTop(const CellRect& rect);
     bool finishedWallAt(CellPos c) const;
     // The wall top a pawn standing at `stand` (its work cell) climbs onto to build or mend the stacked wall at
     // `target`: a finished storey beside it, or under it, whose column's foot is next to `stand`. False if none.

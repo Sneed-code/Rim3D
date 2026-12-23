@@ -46,6 +46,22 @@ struct Region {
     std::vector<RegionLink> links;  // sorted by `other`
 };
 
+// How far a creature with wings of its own gets to or from the floating tops (Map::kSkyLevel; docs/design/flight.md "Up for
+// work"): each metre up and each metre along takes its share of a full breath, and it wants to keep some.
+struct AirReach {
+    float risePerM = 0.0f;
+    float alongPerM = 0.0f;
+    float breath = 0.8f;   // it sets out for nothing dearer
+    float mostM = 500.0f;  // or further off along the ground
+};
+
+// Where the pawn being decided for gets by other means than its feet (WayOver.h).
+class AirAsk {
+public:
+    virtual ~AirAsk() = default;
+    virtual bool reaches(CellPos from, CellPos to) const = 0;
+};
+
 class COLONY_API Regions {
 public:
     static constexpr int kBlockSize = 16;  // metres; a region never crosses a block boundary
@@ -60,7 +76,13 @@ public:
     // The reachability group of a cell; kNoGroup if it has no region.
     uint32_t groupAt(CellPos c);
     // True if a pawn can walk from `from` to `to`: both have regions in the same group.
-    bool canReach(CellPos from, CellPos to);
+    bool canWalk(CellPos from, CellPos to);
+    // The same, or by air to or from a floating top while one with the means decides (setAir). Everybody else only walks, so what they
+    // can't get to is never offered to them.
+    bool canReach(CellPos from, CellPos to) { return canWalk(from, to) || (air_ != nullptr && canFly(from, to)); }
+    // Whoever decides for one with wings, a glider or a craft to take sets it for as long as that takes (JobSystem); null: on foot.
+    void setAir(const AirAsk* air) { air_ = air; }
+    const AirAsk* air() const { return air_; }
 
     // The region of a cell as of the last rebuild, without rebuilding: for hot loops (the
     // pathfinder) that call update() first. kNoRegion off the map or on a cell that can't be walked.
@@ -113,7 +135,10 @@ private:
     void linkLevels();
     void relabelGroups();
 
+    bool canFly(CellPos from, CellPos to);
+
     const Map& map_;
+    const AirAsk* air_ = nullptr;
     int blocksX_ = 0;
     int blocksY_ = 0;
     int blocks_ = 0;

@@ -34,6 +34,9 @@ DEFINE_LOG_CATEGORY_STATIC(LogShuttle, Log, All);
 
 namespace
 {
+	constexpr uint8 ShuttlePhaseFlyover = 5;              // not one of the sim's: a craft flying over with paratroopers
+	constexpr uint32 ShuttleAirdropBit = 0x80000000u;     // its key among the shuttles drawn
+
 	TAutoConsoleVariable<int32> GShuttleEnable(
 		TEXT("Shuttle.Enable"), 1, TEXT("1 draws the sim's shuttles (model, flight, flames, dust), 0 draws none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GShuttleDust(
@@ -937,6 +940,18 @@ void UShuttleSubsystem::PoseShuttle(FShuttle& S, const colony::ShuttleView& View
 		S.Pose.Lift = 0.0f;
 		S.Pose.Rear = FMath::Sin(S.HoverSeconds * 19.0f) * FMath::Sin(S.HoverSeconds * 7.0f) > 0.1f ? 0.7f : 0.1f;
 	}
+	else if (S.Phase == ShuttlePhaseFlyover)
+	{
+		// Paratroopers' craft: level and steady, everything stowed but the door they leave by.
+		S.Pose = FShuttlePose();
+		S.Pose.Gear = 0.0f;
+		S.Pose.Nacelles = 0.0f;
+		S.Pose.Rear = 1.0f;
+		S.Pose.Lift = 0.15f;
+		S.Pose.Door = 1.0f;
+		S.Pose.PitchDeg = 0.6f * FMath::Sin(S.HoverSeconds * 0.7f);
+		S.Pose.RollDeg = 1.1f * FMath::Sin(S.HoverSeconds * 0.53f + S.FlickerSeed);
+	}
 	else if (S.Phase == 4)
 	{
 		S.Pose = FShuttlePose();  // still, on the ground: BurnCraft lays the pieces out
@@ -1254,6 +1269,34 @@ void UShuttleSubsystem::Tick(float DeltaTime)
 			UE_LOG(LogShuttle, Display, TEXT("Shuttle %u: phase %d, progress %.3f, back %.1f m, up %.1f m, gear %.2f, nacelles %.2f, lift %.2f, rear %.2f, door %.2f"),
 				View.id, static_cast<int32>(View.phase), Progress, S.Pose.BackM, S.Pose.UpM, S.Pose.Gear, S.Pose.Nacelles, S.Pose.Lift, S.Pose.Rear, S.Pose.Door);
 		}
+	}
+	// Craft flying over with paratroopers (docs/design/gliders.md): never down, so no dust and no wash.
+	AirdropsDrawn = 0;
+	for (const colony::AirdropView& Over : Current.airdrops)
+	{
+		FShuttle& S = Shuttles.FindOrAdd(ShuttleAirdropBit | Over.id);
+		S.bSeen = true;
+		if (!S.Actor)
+		{
+			S.Craft = UTF8_TO_TCHAR(Over.craft.c_str());
+			MakeShuttle(S, *Source, Sim->defs().idOf("Things", Over.craft).value);
+		}
+		FVector At(Over.x, Over.y, Over.z);
+		for (const colony::AirdropView& Before : Previous.airdrops)
+		{
+			if (Before.id == Over.id)
+			{
+				At = FMath::Lerp(FVector(Before.x, Before.y, Before.z), At, static_cast<double>(Alpha));
+				break;
+			}
+		}
+		colony::ShuttleView Pose;
+		Pose.phase = ShuttlePhaseFlyover;
+		Pose.craft = Over.craft;
+		PoseShuttle(S, Pose, 0.0f, *Source, GameDelta, RealClock);
+		S.Actor->SetActorLocationAndRotation(Source->GetWorldOrigin() + At * 100.0,
+			FRotator(S.Pose.PitchDeg, FMath::RadiansToDegrees(Over.yaw), S.Pose.RollDeg));
+		++AirdropsDrawn;
 	}
 	DebugClock = DebugClock <= 0.0f ? 1.0f : DebugClock - DeltaTime;
 	for (auto It = Shuttles.CreateIterator(); It; ++It)

@@ -1,0 +1,13 @@
+[
+ {
+  "defName": "WorldTravelRules",
+  "source": "ours",
+  "tileMetres": 1000,
+  "enemyRadius": 60,
+  "calmSeconds": 10,
+  "minDistance": 20,
+  "noteSteps": 15,
+  "ours": ["tileMetres", "enemyRadius", "calmSeconds", "minDistance", "noteSteps"],
+  "notes": "sneed 2026-12-23 (docs/design/fast-travel.md). tileMetres: how wide a world tile is; caravans, pods and shuttles take their time from it, so 500 halves every trip. Fast travel is refused while an alert enemy is within enemyRadius metres of the character, or within calmSeconds real seconds of its last blow, shot or wound. minDistance: a point nearer than this on the same map is walked to. noteSteps: how often the sim looks whether the character stands somewhere new."
+ }
+]

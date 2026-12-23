@@ -24,6 +24,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
+#include "GliderSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/CommandLine.h"
@@ -1342,6 +1343,11 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
 			DrawDevSwitches(Width);
+			if (Row(TEXT("Gliders and parachutes...")))
+			{
+				GameMenuPage = 4;
+			}
+			ColonyHud::Tip(TEXT("Every number of the gliders and the wind they fly in, and a jump to try them"));
 			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
 			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
 			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
@@ -1382,6 +1388,23 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		else if (GameMenuPage == 3)
 		{
 			DrawDevTravelPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 4)
+		{
+			ColonyHud::Title(TEXT("Gliders and parachutes"));
+			ImGui::Separator();
+			if (UGliderSubsystem* Gliders = GetWorld()->GetSubsystem<UGliderSubsystem>())
+			{
+				if (Gliders->DrawSettings(Bridge, Width))
+				{
+					SetGameMenuOpen(false);
+				}
+			}
+			ImGui::Separator();
+			if (Row(TEXT("Back")) || bEsc)
+			{
+				GameMenuPage = 2;
+			}
 		}
 		else
 		{
@@ -1508,7 +1531,7 @@ void UColonyHudSubsystem::DrawDateBox(USimSubsystem& Bridge, float Scale)
 			{
 				Pawn->StepLevel(1);
 			}
-			ColonyHud::Tip(TEXT("Look at the level above (Page Up)"));
+			ColonyHud::Tip(TEXT("Look at the level above, then at the floating mountains (Page Up)"));
 			ImGui::SameLine();
 			if (ImGui::SmallButton("Down") && Pawn)
 			{
@@ -1570,7 +1593,7 @@ void UColonyHudSubsystem::UpdateHoverCell(USimSubsystem& Bridge)
 	{
 		return;
 	}
-	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::TopShownLevel(World));
+	const FSimPick Pick = SimPicking::PickGroundFromRay(Bridge, Origin, Direction, ULevelsSubsystem::LookedAtLevel(World));
 	if (Pick.Kind == ESimPickKind::Cell && Bridge.GetSim()->map().inBounds(Pick.Cell))
 	{
 		HoverCell = Pick.Cell;
@@ -1924,6 +1947,7 @@ void UColonyHudSubsystem::DrawKeyListPage(float Scale)
 	ColonyHud::Text(TEXT("WASD  pan the camera        Q / E  turn        wheel  zoom        middle drag  orbit"));
 	ColonyHud::Text(TEXT("Click  select        F  centre on selection        Home  reset view        Esc  deselect"));
 	ColonyHud::Text(TEXT("Page Up / Page Down  level above / below        R  draft colonist / turn building"));
+	ColonyHud::Text(TEXT("Hold Z / X  raise / sink the view freely        Page Up over the top floor  the floating mountains"));
 	ColonyHud::Text(FString::Printf(TEXT("Right click  order a drafted colonist        %s  take control of the selected colonist"),
 		*Rim3DKeys::GetKeyLabel(ERim3DAction::SwitchMode)));
 	ColonyHud::Text(TEXT("Space  pause        1, 2, 3  speed        M  world map"));

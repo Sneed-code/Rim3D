@@ -12,6 +12,7 @@
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Skills.h"
 #include "ColonySim/Recreation.h"
+#include "ColonySim/WayOver.h"
 #include "ColonySim/WorkTools.h"
 #include "ColonySim/Zones.h"
 
@@ -25,6 +26,8 @@
 
 namespace colony {
 
+class GlideSystem;
+class GlideWay;
 // The job system, as RimWorld's: each pawn walks a think list to pick a job, and a job is a short
 // list of steps with fail checks. See docs/design/jobs.md.
 //
@@ -229,6 +232,7 @@ class UpperFloors;
 class FuelSystem;
 class TransportPodSystem;
 class DefDatabase;
+class FlightSystem;
 class DrugSystem;
 class Farming;
 class RepairSystem;
@@ -488,6 +492,7 @@ public:
     SurgerySystem* surgery() const { return surgery_; }
     void setRoomStats(RoomStats* roomStats) { roomStats_ = roomStats; }
     void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    float talentFactor(Entity pawn, const char* stat) const;  // 1 for a pawn with no talents
     // Inspired colonists craft better and tend for free (docs/design/inspirations.md).
     void setInspirations(InspirationSystem* inspirations) { inspirations_ = inspirations; }
     // Hard workers work faster, fast learners learn faster, a great memory forgets slower (docs/design/traits.md).
@@ -645,6 +650,26 @@ public:
     ApparelSystem* apparel() const { return apparel_; }
     // Work slows in the dark (docs/design/light.md). Null: it doesn't.
     void setLights(const Lights* lights) { lights_ = lights; }
+    // A means of getting between the ground and the floating tops (WayOver.h), tried after the ones added before it.
+    void addWay(WayOver* way) { ways_.push_back(way); }
+    const std::vector<WayOver*>& ways() const { return ways_; }
+    // Whether any of them would take the pawn there now, no path leading there.
+    bool wayOver(Entity pawn, CellPos to) const;
+    // Off the ground by one of them.
+    bool underWay(Entity pawn) const;
+    // Where a colonist goes from a floating top when there is nothing left to do (false: it stays).
+    // Gliders (gliders.md section 4): colonists put a spare one in the bag, and leave cliffs by it when that is quicker.
+    void setGlide(GlideSystem* glide, GlideWay* way) {
+        glide_ = glide;
+        glideWay_ = way;
+    }
+    void setHome(std::function<bool(Entity pawn, CellPos& home)> home) { home_ = std::move(home); }
+    bool homeOf(Entity pawn, CellPos& home) const { return home_ && home_(pawn, home); }
+    // The same for one a call has gone out for: it drops what it does and goes to the cell given (a craft waits for it, or it
+    // flies up for somebody who can't get down).
+    void setCalls(std::function<bool(Entity pawn, CellPos& to)> calls) { calls_ = std::move(calls); }
+    // While deciding for a pawn: work on another level isn't looked at, but between the ground and a top for one with a means.
+    bool offLevel(int there, int here) const;
     void setWindows(Windows* windows) { windows_ = windows; }  // docs/design/windows.md
     const Windows* windows() const { return windows_; }
     void setUpperFloors(UpperFloors* floors) { upperFloors_ = floors; }  // the "Remove ceiling" marks (WindowGiver)
@@ -663,6 +688,8 @@ public:
     // own town for a town's worker.
     bool townBlocks(Entity pawn, CellPos cell) const;
     bool canReach(CellPos from, CellPos to) const;
+    // Sets out for `goal` on foot (job.walk 1), or by another means if that is the only way and it has one (3).
+    void setOut(Entity pawn, Job& job, CellPos goal);
     // Is the target somewhere a fire has made too hot for this pawn to go for a job of its own?
     bool tooHotToWork(Entity pawn, const JobTarget& target) const;
 
@@ -825,6 +852,7 @@ private:
     // A colonist with no Mineaxe in its bag fetches the best one lying about (docs/design/work-tools.md): an EquipWeapon
     // job with `count` kJobsTakeTool, which puts it in the bag instead of the hands.
     bool findLooseTool(Entity pawn, Job& out);
+    bool findLooseGlider(Entity pawn, Job& out);
     StepResult warmWait(Entity pawn, Job& job, std::string& why);
     bool thinkWork(Entity pawn, Job& out);
     // thinkWork's scan; `urgentOnly` asks only the emergency work types (doctor, patient...). With `dutyWork` (an
@@ -842,6 +870,7 @@ private:
     // Every few seconds a pawn on a job it may drop (idling, hauling, cleaning, mining...) looks for emergency work:
     // a patient to tend, a downed colonist to carry to a bed.
     void interruptForEmergency(Entity pawn);
+    bool thinkHome(Entity pawn, Job& out);
     bool thinkIdle(Entity pawn, Job& out);
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
@@ -1035,6 +1064,7 @@ private:
     void endJob(Entity pawn, JobEnd end, const std::string& why);
     bool failCheck(Entity pawn, Job& job, std::string& why);
     StepResult runStep(Entity pawn, Job& job, std::string& why);
+    StepResult flyThere(Entity pawn, Job& job, std::string& why);
     StepResult walkTo(Entity pawn, Job& job, CellPos goal, std::string& why);
     StepResult pickUp(Entity pawn, Job& job, std::string& why);
     StepResult place(Entity pawn, Job& job, std::string& why);
@@ -1108,6 +1138,11 @@ private:
     const NeedRules& rules_;
     const GameTime& time_;
     const Lights* lights_ = nullptr;
+    std::vector<WayOver*> ways_;
+    GlideSystem* glide_ = nullptr;
+    GlideWay* glideWay_ = nullptr;
+    std::function<bool(Entity, CellPos&)> home_;
+    std::function<bool(Entity, CellPos&)> calls_;
     Windows* windows_ = nullptr;
     UpperFloors* upperFloors_ = nullptr;
     int emergencyWork_ = -1;  // the Doctor work type's index, found on first use (thinkEmergency)

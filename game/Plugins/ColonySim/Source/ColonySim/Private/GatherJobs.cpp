@@ -160,7 +160,7 @@ float JobSystem::workFactor(Entity pawn) const {
     float lineage = fx != nullptr ? fx->workSpeed : 1.0f;
     if (at != nullptr) {
         const CellPos cell = cellOf(*at);
-        light = geneLightFactor(fx, lights_->workSpeedAt(cell));
+        light = talentFactor(pawn, "darkVision") > 1.0f ? 1.0f : geneLightFactor(fx, lights_->workSpeedAt(cell));
         if (fx != nullptr) {
             const bool sunlit = lights_->skyGlow() > fx->sunAbove && lights_->underOpenSky(cell);
             lineage = geneWorkFactor(*fx, lights_->lightAt(cell), sunlit);
@@ -168,6 +168,7 @@ float JobSystem::workFactor(Entity pawn) const {
     }
     return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
+           talentFactor(pawn, "workSpeed") *  // practised hands
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
 
@@ -322,10 +323,15 @@ int JobSystem::plantYield(Entity pawn, CellPos cell) const {
 }
 
 bool JobSystem::touchCell(CellPos from, CellPos target, CellPos& out) const {
-    const CellPos around[4] = {{target.x, target.y - 1, target.level},
-                               {target.x + 1, target.y, target.level},
-                               {target.x, target.y + 1, target.level},
-                               {target.x - 1, target.y, target.level}};
+    std::vector<CellPos> around = {{target.x, target.y - 1, target.level},
+                                   {target.x + 1, target.y, target.level},
+                                   {target.x, target.y + 1, target.level},
+                                   {target.x - 1, target.y, target.level}};
+    // The giant tree of a floating top stands on nine cells: from beside any of them.
+    const std::vector<CellPos> foot = plants_.topTreeCells(target);
+    for (size_t i = 1; i < foot.size(); ++i) {
+        around.insert(around.end(), {{foot[i].x, foot[i].y - 1, target.level}, {foot[i].x + 1, foot[i].y, target.level}, {foot[i].x, foot[i].y + 1, target.level}, {foot[i].x - 1, foot[i].y, target.level}});
+    }
     bool found = false;
     float best = 0.0f;
     for (const CellPos& n : around) {

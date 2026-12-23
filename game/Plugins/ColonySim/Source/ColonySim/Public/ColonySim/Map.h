@@ -264,6 +264,36 @@ public:
     // The floating rocks: empty() on a map without them.
     const SkyRocks& skyRocks() const { return *sky_; }
     bool hasSkyLevel() const { return levels_ > kSkyLevel; }
+    // Ground under the open sky: level 0, and the floating tops. What keeps one entry per cell of it (floors, light,
+    // felled trees) goes by `surfaceIndex`: the ground's cells first, then the tops'; -1 for a storey or off the map.
+    bool surface(CellPos c) const { return inBounds(c) && (c.level == 0 || (c.level == kSkyLevel && hasSkyLevel())); }
+    int surfaceIndex(CellPos c) const { return surface(c) ? index(c) + (c.level == 0 ? 0 : width_ * height_) : -1; }
+    CellPos surfaceCell(int i) const {
+        const int ground = width_ * height_;
+        return i < ground ? cellAt(i) : cellAt(i - ground, kSkyLevel);
+    }
+    int surfaceCells() const { return width_ * height_ * (hasSkyLevel() ? 2 : 1); }
+
+    // Made ground on a floating top (docs/design/sky-rocks.md "Building on the tops"): the rock isn't dug, stone and earth
+    // are laid on it until what is built stands level. `skyNatural` is the rock's own height at a corner, `skyBase` the
+    // height a cell was made level at; NaN where there is none.
+    float skyNatural(int corner) const;
+    float skyBase(CellPos c) const;
+    // The highest corner of the rock itself in a cell of a top.
+    float skyCellTop(CellPos c) const;
+    // Fills the cells up to `base` metres (whole centimetres). A corner of the rock that stands higher stays as it is.
+    void fillSky(const std::vector<CellPos>& cells, float base);
+    // Every corner made higher (corner, centimetres) and every cell made level (cell index, centimetres), for saves and drawing.
+    struct SkyFill {
+        std::map<int, int> corners;
+        std::map<int, int> cells;
+    };
+    const SkyFill& skyFill() const { return skyFill_; }
+    uint64_t skyFillChanges() const { return skyFillChanges_; }
+    // Puts back a save's. False, changing nothing, if a corner or cell isn't on a top.
+    bool restoreSkyFill(const SkyFill& fill);
+    // The passage of a cell of a top whose tree was felled (or stands again).
+    void setSkyTree(CellPos c, bool standing);
     // The level to read heights at for someone's feet where only the ground and the floating tops matter.
     static constexpr int footLevel(int level) { return level == kSkyLevel ? kSkyLevel : 0; }
     // Whether something on level `a` can meet something on level `b` by their true heights: always on one level, and
@@ -754,6 +784,9 @@ private:
     int levels_ = kLevels;
     std::unique_ptr<SkyRocks> sky_;
     std::vector<float> skyCorner_;     // per ground corner, the floating tops' height, NaN where there is none; empty without them
+    SkyFill skyFill_;
+    std::map<int, float> skyRock_;  // the rock's own height at the corners filled over
+    uint64_t skyFillChanges_ = 0;
     std::vector<Terrain> skyTerrain_;  // per cell, Air off the tops
     uint64_t seed_;
     std::vector<float> groundHeight_;

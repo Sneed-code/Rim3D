@@ -24,6 +24,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Glide.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Trade.h"
@@ -746,6 +747,11 @@ void FighterSystem::step() {
                 f.nextPlan = now();  // out again, it looks round at once
                 continue;
             }
+        }
+        if (reg.all_of<Gliding>(pawn)) {
+            combat_.cancelAim(pawn);
+            f.nextPlan = now();  // both hands full till it is down (gliders.md); then it looks round at once
+            continue;
         }
         if (flight_ != nullptr && flyStep(pawn, f)) {
             continue;  // on the wing, or about to be (flight.md)

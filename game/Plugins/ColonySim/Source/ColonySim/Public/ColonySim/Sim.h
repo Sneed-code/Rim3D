@@ -10,6 +10,7 @@
 #include "ColonySim/Doors.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/FastTravel.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
@@ -79,6 +80,7 @@ class JobSystem;
 class Lights;
 class Windows;
 class MeleeSystem;
+class FallRule;
 class ParkourSystem;
 class ToppleSystem;
 class CoverTaker;
@@ -123,6 +125,10 @@ class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
 class FlightSystem;
+class AirdropSystem;
+class GlideSystem;
+class GlideWay;
+class WorkFlights;
 class NestSystem;
 class QuestSystem;
 class ShipSystem;
@@ -591,6 +597,9 @@ public:
     // Vaults, climbs onto tops, drops and roll landings (docs/design/parkour.md).
     ParkourSystem& parkour() { return *parkour_; }
     const ParkourSystem& parkour() const { return *parkour_; }
+    // How badly a fall hurts (docs/design/falls.md).
+    FallRule& falls() { return *falls_; }
+    const FallRule& falls() const { return *falls_; }
     ToppleSystem& topple() { return *topple_; }  // knock-overs (docs/design/solids.md)
     const ToppleSystem& topple() const { return *topple_; }
     CoverTaker& coverTaker() { return *coverTaker_; }
@@ -683,6 +692,12 @@ public:
     const NestSystem& nests() const { return *nests_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
+    GlideSystem& glide() { return *glide_; }
+    const GlideSystem& glide() const { return *glide_; }
+    AirdropSystem& airdrop() { return *airdrop_; }
+    const AirdropSystem& airdrop() const { return *airdrop_; }
+    WorkFlights& workFlights() { return *workFlights_; }
+    const WorkFlights& workFlights() const { return *workFlights_; }
     RidingSystem& riding() { return *riding_; }
     const RidingSystem& riding() const { return *riding_; }
 
@@ -716,6 +731,10 @@ public:
     const GodModeState& godModeState() const { return godMode_; }
     // Developer options for looking round the world (docs/design/dev-travel.md).
     const DevOptions& devOptions() const { return dev_; }
+    // Fast travel (FastTravel.h), on the colony's sim: the places unlocked, and why the character can't go to one now (empty: it can).
+    const FastTravelState& fastTravel() const { return fastTravel_; }
+    const FastTravelRules& fastTravelRules() const { return fastTravelRules_; }
+    std::string fastTravelProblem(uint32_t point) const;
 
     // Blueprints, frames and taking buildings down (docs/design/construction.md).
     Construction& construction() { return *construction_; }
@@ -991,6 +1010,7 @@ public:
 private:
     // Makes the Home area's cells again (Areas kHomeArea).
     void refreshHomeRange();
+    std::vector<uint8_t> homeRangeCells() const;
     // A caravan formed by colonists on another map; it comes back here once it sets out.
     bool formOnMap(int tile, const std::vector<Entity>& pawns, const std::vector<Entity>& items, int destination,
                    int& formed, std::string& error);
@@ -1020,6 +1040,8 @@ private:
     void writeRiders(Snapshot& out) const;
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
+    void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
     void applyGodModeCommand(const GodModeCommand& command, uint64_t id);
@@ -1038,6 +1060,22 @@ private:
     void shareDevOptions();  // dev_'s switches to this sim's systems
     void stepDevOptions();
     void dropDevMaps();
+    // FastTravel.cpp. The player's own character and the map it stands on (`pawn` none: dead or on the road).
+    struct Traveller {
+        Sim* from = nullptr;
+        int tile = -1;
+        Entity pawn = kNoEntity;
+    };
+    Traveller findTraveller();
+    bool freeTraveller(const Traveller& t, std::string& error);  // off its mount or machine; false: it can't be
+    const TravelPoint* travelPoint(uint32_t id) const;
+    void stepFastTravel();
+    std::string travellerFight(const Traveller& t) const;
+    CellPos arrivalWant(const Traveller& t, const TravelPoint* to) const;
+    bool freeSpotNear(CellPos want, CellPos& spot);
+    void putAt(Entity pawn, CellPos cell);
+    bool travelToPoint(uint32_t point, std::string& error);
+    void hashFastTravel(StateHasher& h) const;
     void godModeGiveWeapons(Entity pawn);
     void godModeTakeWeapons();
     bool godModeMake(Entity building, const std::string& recipe, std::string& error);
@@ -1165,6 +1203,10 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
+    std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
+    std::unique_ptr<GlideWay> glideWay_;
+    std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
+    std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
@@ -1201,6 +1243,7 @@ private:
     std::vector<Checkpoint> checkpoints_;
     std::unique_ptr<MeleeSystem> melee_;  // after the fighters, which hold a pointer to it
     std::unique_ptr<ParkourSystem> parkour_;  // after melee_ (stamina)
+    std::unique_ptr<FallRule> falls_;
     std::unique_ptr<ToppleSystem> topple_;    // knock-overs, after things_ and power_
     std::unique_ptr<CoverTaker> coverTaker_;  // taking cover (take-cover.md)
     std::unique_ptr<PawnCarrier> pawnCarrier_;  // lugging a downed pawn by hand (pawn-carry.md)
@@ -1229,6 +1272,8 @@ private:
     std::vector<int> razedTiles_;   // settlements the colony took, by tile (sorted)
     GodModeState godMode_;
     DevOptions dev_;
+    FastTravelState fastTravel_;      // the colony's sim only
+    FastTravelRules fastTravelRules_;
 };
 
 }  // namespace colony

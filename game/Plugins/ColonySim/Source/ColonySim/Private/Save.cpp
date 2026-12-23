@@ -53,6 +53,9 @@
 #include "ColonySim/Grime.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Flight.h"
+#include "ColonySim/Airdrop.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/WorkFlights.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/Gas.h"
 #include "ColonySim/Flood.h"
@@ -112,6 +115,7 @@
 
 #include <functional>
 #include <algorithm>
+#include <array>
 #include <unordered_map>
 #include <cmath>
 #include <cstdio>
@@ -551,6 +555,9 @@ struct SaveEntity {
     std::optional<Held> held;               // section "thrown"
     std::optional<Grab> grab;               // section "thrown"
     std::optional<Flight> flight;           // section "flight" (flight.md)
+    std::optional<Gliding> gliding;         // section "gliders" (gliders.md)
+    std::optional<CraftFare> fare;          // section "workFlights"
+    std::optional<Stranded> stranded;       // section "workFlights"
     std::optional<RunDown> runDown;         // section "thrown"
     std::optional<Checked> checked;         // section "thrown"
     std::optional<Perch> perch;             // section "parkour"
@@ -744,6 +751,7 @@ struct SaveData {
     std::vector<PodFlight> podFlights;
     int podNextGroup = 1;
     int podNextFlight = 1;
+    std::vector<GlideTune> glideTunes;  // section "gliders"
     float moodWealth = 0.0f;           // section "expectations": the wealth the mood system measured, and when
     int64_t moodWealthAt = -1;
     TravelState travel;                // section "travel" (P5)
@@ -816,10 +824,14 @@ struct SaveData {
     uint32_t nextStockOrder = 1;
     BaseWearState baseWear;            // section "baseWear": how the base has aged (docs/design/base-wear.md)
     GrimeState grime;                  // section "grime": dirt and blood on bodies (docs/design/grime.md)
+    AirdropSaved airdrops;             // section "airdrops": paratroopers' craft (docs/design/gliders.md)
     LandingSaved landing;              // section "landing": the landing zone and shuttles (docs/design/landing.md)
     MechOrder mechOrder = MechOrder::Guard;  // section "facilities": what the colony's machines were told
     RidingSaved riding;                // section "riding" (docs/design/riding.md)
     std::vector<Nest> nests;      // section "nests" (docs/design/harpies.md)
+    WorkFlightsSaved workFlights;  // section "workFlights" (docs/design/sky-rocks.md)
+    std::vector<SkyTreeRecord> topTrees;             // section "skyTops" (docs/design/sky-rocks.md)
+    std::vector<std::array<int, 2>> topCorners, topCells;
     AircraftSaved aircraft;            // section "aircraft": the gunship and the riding drone (docs/design/aircraft.md)
     DevOptions dev;                    // in the same section
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
@@ -852,6 +864,7 @@ struct SaveData {
     AssaultState assault;              // section "assault" (assault.md)
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
+    FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -1271,13 +1284,21 @@ void saveAreaCommand(Ar& ar, Type& c) {
 // The jump pack and flying machine commands (docs/design/aircraft.md), one branch of the tail below.
 template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, JetJumpCommand>) {
+    if constexpr (std::is_same_v<Type, GliderCommand>) {
+        ar.value("action", c.action);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(GliderAction::Tune), "the save file has a bad glider command");
+        ar.value("pawn", c.pawn);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("value", c.value);
+        ar.text("key", c.key);
+    } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("x", c.x);
         ar.value("y", c.y);
     } else if constexpr (std::is_same_v<Type, AircraftCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::Guard), "the save file has a bad aircraft command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AircraftAction::WorkUse), "the save file has a bad aircraft command");
         ar.text("def", c.def);
         ar.value("id", c.id);
         ar.value("pawn", c.pawn);
@@ -1321,7 +1342,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand> ||
-                  std::is_same_v<Type, RideCommand>) {
+                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand>) {
         saveFlightCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
@@ -1645,6 +1666,12 @@ void saveCommandTail(Ar& ar, Type& c) {
             }
         } else if constexpr (std::is_same_v<Type, JumpCommand>) {
             ar.value("pawn", c.pawn);
+            if (ar.sectionVersion() >= 15) {  // "commands" section 15: the charged jump
+                ar.value("charge", c.charge);
+                ar.value("dx", c.dx);
+                ar.value("dy", c.dy);
+                ar.value("speed", c.speed);
+            }
         } else if constexpr (std::is_same_v<Type, SlideCommand>) {
             ar.value("pawn", c.pawn);
         } else if constexpr (std::is_same_v<Type, CoverCommand>) {
@@ -1684,7 +1711,7 @@ inline constexpr bool kSaveIsTradeCommand = std::is_same_v<Type, StartVisitComma
                                             std::is_same_v<Type, ShieldCommand> || std::is_same_v<Type, SetDayLengthCommand> ||
                                             std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, FacilityCommand> ||
                                             std::is_same_v<Type, SpecialOrderCommand> ||
-                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, QuestTuningCommand> ||
+                                             std::is_same_v<Type, ClaimPlaceCommand> || std::is_same_v<Type, TravelToPointCommand> || std::is_same_v<Type, QuestTuningCommand> ||
                                              std::is_same_v<Type, SquadCommand> ||
                                              std::is_same_v<Type, CommanderCommand> || std::is_same_v<Type, AllyCommand> ||
                                             std::is_same_v<Type, SleepCommand> || std::is_same_v<Type, SetLandingZoneCommand> ||
@@ -1762,6 +1789,8 @@ void saveTradeCommand(Ar& ar, Type& c) {
         ar.require(c.kind >= 0 && c.kind <= 2 && c.priority <= StoragePriority::Critical, "the save file has a bad zone to restore");
     } else if constexpr (std::is_same_v<Type, SetDayLengthCommand>) {
         ar.value("minutes", c.minutes);
+    } else if constexpr (std::is_same_v<Type, TravelToPointCommand>) {
+        ar.value("point", c.point);
     } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
         ar.value("tile", c.tile);
         ar.group("cell", [&] { saveCell(ar, c.cell); });
@@ -2412,7 +2441,7 @@ void saveWorkerPart(Ar& ar, SaveWorker& w) {
     ar.value("step", job.step);
     ar.require(job.step < std::max(1, jobStepCount(job.type)), "the save file has a job past its last step");
     ar.value("walk", job.walk);
-    ar.require(job.walk <= 2, "the save file has a bad walk state");
+    ar.require(job.walk <= 3, "the save file has a bad walk state");
     ar.value("repaths", job.repaths);
     ar.value("startedAt", job.startedAt);
     ar.value("until", job.until);
@@ -2938,7 +2967,7 @@ template <typename Ar>
 void saveTraversePart(Ar& ar, Traverse& t) {
     ar.value("kind", t.kind);
     ar.value("landing", t.landing);
-    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Jet) && t.kind != TraverseKind::None &&
+    ar.require(static_cast<int>(t.kind) <= static_cast<int>(TraverseKind::Leap) && t.kind != TraverseKind::None &&
                    static_cast<int>(t.landing) <= static_cast<int>(LandingKind::Hard),
                "the save file has a bad parkour move");
     ar.value("x0", t.x0);
@@ -4698,7 +4727,7 @@ void saveSections(Ar& ar, SaveData& d) {
         ar.value("repaths", d.repaths);
         ar.list("setupErrors", d.setupErrors, [&](std::string& s) { ar.text(nullptr, s); });
     });
-    ar.section("commands", 14, [&] { saveCommandsSection(ar, d); });
+    ar.section("commands", 15, [&] { saveCommandsSection(ar, d); });
     ar.section("things", 1, [&] { saveThingsSection(ar, d); });
     std::vector<SaveEntity>& e = d.entities;
     ar.section("movement", 3, [&] {
@@ -5469,6 +5498,30 @@ void saveSections(Ar& ar, SaveData& d) {
             }
         });
     });
+    ar.section("airdrops", 1, [&] {  // craft over the map with paratroopers (docs/design/gliders.md)
+        ar.value("nextId", d.airdrops.nextId);
+        ar.list("runs", d.airdrops.runs, [&](AirdropRun& r) {
+            ar.value("id", r.id);
+            ar.text("craft", r.craft);
+            ar.text("gear", r.gear);
+            ar.text("faction", r.faction);
+            ar.value("squad", r.squad);
+            ar.value("startX", r.startX);
+            ar.value("startY", r.startY);
+            ar.value("dirX", r.dirX);
+            ar.value("dirY", r.dirY);
+            ar.value("z", r.z);
+            ar.value("speed", r.speed);
+            ar.value("zoneX", r.zoneX);
+            ar.value("zoneY", r.zoneY);
+            ar.value("startStep", r.startStep);
+            ar.value("firstJump", r.firstJump);
+            ar.value("gap", r.gap);
+            ar.value("endStep", r.endStep);
+            ar.value("jumped", r.jumped);
+            ar.list("kinds", r.kinds, [&](std::string& kind) { ar.text(nullptr, kind); });
+        });
+    });
     ar.section("severed", 1, [&] {  // cut-off limbs and heads lying about (docs/design/body-health.md part F)
         ar.value("nextId", d.severed.nextId);
         ar.list("pieces", d.severed.pieces, [&](SeveredPiece& p) {
@@ -5733,7 +5786,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
         });
     });
-    ar.section("flight", 1, [&] {  // creatures on their own wings (docs/design/flight.md)
+    ar.section("flight", 2, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
             ar.value("step", f.step);
@@ -5771,12 +5824,56 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("stones", f.stones);
             ar.value("falter", f.falter);
             ar.value("attacks", f.attacks);
+            if (ar.sectionVersion() >= 2) {
+                ar.value("tripX", f.trip.x);
+                ar.value("tripY", f.trip.y);
+                ar.value("tripLevel", f.trip.level);
+                ar.require(f.trip.level >= 0 && f.trip.level <= Map::kSkyLevel && std::abs(f.trip.x) < 100000 && std::abs(f.trip.y) < 100000, "the save file has a bad flight");
+            }
             ar.require(static_cast<int>(f.phase) < kFlightPhases && static_cast<int>(f.attack) < kFlightAttacks && static_cast<int>(f.blow) < kFlightAttacks && std::isfinite(f.z) &&
                            std::isfinite(f.lift) && std::isfinite(f.vx) && std::isfinite(f.vy) && std::isfinite(f.vz) &&
                            std::isfinite(f.yaw) && std::isfinite(f.bank) && std::isfinite(f.stamina) && std::isfinite(f.goalX) &&
                            std::isfinite(f.goalY) && std::isfinite(f.goalZ) && std::isfinite(f.speed) && std::isfinite(f.circle) &&
                            f.goalLevel >= 0 && f.goalLevel <= Map::kSkyLevel && (f.way == 1 || f.way == -1),
                        "the save file has a bad flyer");
+        });
+    });
+    ar.section("gliders", 1, [&] {  // under gliders and parachutes (docs/design/gliders.md)
+        ar.list("tunes", d.glideTunes, [&](GlideTune& t) {
+            ar.text("key", t.key);
+            ar.value("value", t.value);
+        });
+        saveParts(ar, "gliding", e, &SaveEntity::gliding, [&](Gliding& g) {
+            ar.value("phase", g.phase);
+            ar.value("step", g.step);
+            ar.value("item", g.item);
+            ar.value("z", g.z);
+            ar.value("lift", g.lift);
+            ar.value("vx", g.vx);
+            ar.value("vy", g.vy);
+            ar.value("vz", g.vz);
+            ar.value("air", g.air);
+            ar.value("sink", g.sink);
+            ar.value("yaw", g.yaw);
+            ar.value("bank", g.bank);
+            ar.value("lean", g.lean);
+            ar.value("open", g.open);
+            ar.value("wantX", g.wantX);
+            ar.value("wantY", g.wantY);
+            ar.value("wantLean", g.wantLean);
+            ar.value("byHand", g.byHand);
+            ar.value("hasGoal", g.hasGoal);
+            ar.value("goalX", g.goalX);
+            ar.value("goalY", g.goalY);
+            ar.value("goalZ", g.goalZ);
+            ar.value("openBelow", g.openBelow);
+            ar.value("openAfter", g.openAfter);
+            ar.value("runs", g.runs);
+            ar.value("way", g.way);
+            ar.require(static_cast<int>(g.phase) < kGlidePhases && (g.way == 1 || g.way == -1) &&
+                           std::isfinite(g.z + g.lift + g.vx + g.vy + g.vz + g.air + g.sink + g.yaw + g.bank + g.lean + g.open) &&
+                           std::isfinite(g.wantX + g.wantY + g.wantLean + g.goalX + g.goalY + g.goalZ + g.openBelow),
+                       "the save file has a bad glider");
         });
     });
     ar.section("nests", 1, [&] {  // nests of a people that lives on the map (docs/design/harpies.md)
@@ -5796,7 +5893,22 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(n.home >= 0 && n.home < 1000 && n.cell.level >= 0 && n.cell.level <= Map::kSkyLevel && std::isfinite(n.z) && std::isfinite(n.radius), "the save file has a bad nest");
         });
     });
-    ar.section("aircraft", 3, [&] {  // flying machines (docs/design/aircraft.md)
+    ar.section("skyTops", 1, [&] {  // what was felled and built up on the floating rocks (docs/design/sky-rocks.md)
+        ar.list("trees", d.topTrees, [&](SkyTreeRecord& t) {
+            ar.value("tree", t.tree);
+            ar.value("damage", t.damage);
+        });
+        const auto pairs = [&](const char* name, std::vector<std::array<int, 2>>& of) {
+            ar.list(name, of, [&](std::array<int, 2>& p) {
+                ar.value("at", p[0]);
+                ar.value("cm", p[1]);
+                ar.require(p[1] > -100000 && p[1] < 1000000, "the save file has bad ground on a floating rock");
+            });
+        };
+        pairs("corners", d.topCorners);
+        pairs("cells", d.topCells);
+    });
+    ar.section("aircraft", 4, [&] {  // flying machines (docs/design/aircraft.md)
         ar.value("nextId", d.aircraft.nextId);
         ar.list("aircraft", d.aircraft.aircraft, [&](Aircraft& a) {
             ar.value("id", a.id);
@@ -5822,7 +5934,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("hp", a.hp);
             ar.value("rider", a.rider);
             ar.value("order", a.order);
-            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Guard), "the save file has a bad aircraft order");
+            ar.require(static_cast<int>(a.order) <= static_cast<int>(AircraftOrder::Ferry), "the save file has a bad aircraft order");
             ar.value("cx", a.cx);
             ar.value("cy", a.cy);
             ar.value("padX", a.padX);
@@ -5858,8 +5970,62 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("inBoost", a.input.boost);
                 ar.value("inStep", a.input.step);
             }
+            if (ar.sectionVersion() >= 4) {  // taken to work (sky-rocks.md)
+                ar.value("workUse", a.workUse);
+                ar.value("goalZ", a.goalZ);
+                ar.require(std::isfinite(a.goalZ), "the save file has a bad aircraft");
+            }
             ar.require(std::isfinite(a.x) && std::isfinite(a.y) && std::isfinite(a.z) && std::isfinite(a.hp),
                        "the save file has a bad aircraft");
+        });
+    });
+    ar.section("workFlights", 1, [&] {  // craft taken up to the floating tops (docs/design/sky-rocks.md)
+        const auto place = [&](CellPos& c, const char* what) { ar.require(c.x >= -1 && c.y >= -1 && c.level >= 0 && c.level <= Map::kSkyLevel, what); };
+        ar.list("flights", d.workFlights.flights, [&](WorkFlight& f) {
+            ar.value("craft", f.craft);
+            ar.value("stage", f.stage);
+            ar.require(static_cast<int>(f.stage) <= static_cast<int>(WorkFlightStage::Landing), "the save file has a bad work flight");
+            ar.value("since", f.since);
+            ar.group("pad", [&] { saveCell(ar, f.pad); });
+            place(f.pad, "the save file has a bad work flight");
+            ar.value("yaw", f.yaw);
+            ar.value("up", f.up);
+            ar.value("next", f.next);
+            ar.list("way", f.way, [&](std::array<float, 3>& w) {
+                ar.value("x", w[0]);
+                ar.value("y", w[1]);
+                ar.value("z", w[2]);
+                ar.require(std::isfinite(w[0]) && std::isfinite(w[1]) && std::isfinite(w[2]), "the save file has a bad work flight");
+            });
+            ar.require(f.next >= 0 && f.next < static_cast<int>(f.way.size()), "the save file has a bad work flight");
+        });
+        ar.list("pads", d.workFlights.pads, [&](CraftPad& p) {
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.value("radius", p.radius);
+            place(p.cell, "the save file has a bad landing place");
+        });
+        ar.value("padsAt", d.workFlights.padsAt);
+        ar.list("bases", d.workFlights.bases, [&](CraftBase& b) {
+            ar.value("craft", b.craft);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("yaw", b.yaw);
+            ar.require(std::isfinite(b.x) && std::isfinite(b.y) && std::isfinite(b.yaw), "the save file has a bad parking place");
+        });
+        ar.value("fetcher", d.workFlights.fetcher);
+        ar.value("fetched", d.workFlights.fetched);
+        saveParts(ar, "fares", e, &SaveEntity::fare, [&](CraftFare& f) {
+            ar.value("craft", f.craft);
+            ar.value("seat", f.seat);
+            ar.group("to", [&] { saveCell(ar, f.to); });
+            ar.value("since", f.since);
+            ar.value("job", f.job);
+            ar.value("lift", f.lift);
+            ar.require(std::isfinite(f.lift), "the save file has a bad seat aboard");
+        });
+        saveParts(ar, "stranded", e, &SaveEntity::stranded, [&](Stranded& s) {
+            ar.value("since", s.since);
+            ar.value("told", s.told);
         });
     });
     ar.section("parkour", 2, [&] {  // vaults, climbs and falls under way, and standing on tops (docs/design/parkour.md)
@@ -6186,6 +6352,20 @@ void saveSections(Ar& ar, SaveData& d) {
     ar.section("allies", 1, [&] { saveAllies(ar, d.allies); });  // those who came to help (docs/design/allies.md)
     ar.section("biocode", 1, [&] {  // owner-locked weapons (biocode.md)
         saveParts(ar, "biocode", e, &SaveEntity::biocode, [&](Biocode& lock) { ar.value("owner", lock.owner); });
+    });
+    ar.section("fastTravel", 1, [&] {  // places the character can fast travel to (docs/design/fast-travel.md)
+        ar.value("nextId", d.fastTravel.nextId);
+        ar.value("foughtAt", d.fastTravel.foughtAt);
+        ar.list("points", d.fastTravel.points, [&](TravelPoint& p) {
+            ar.value("id", p.id);
+            ar.value("kind", p.kind);
+            ar.value("tile", p.tile);
+            ar.group("cell", [&] { saveCell(ar, p.cell); });
+            ar.text("name", p.name);
+            ar.value("foundAt", p.foundAt);
+            ar.require(p.id != kBasePoint && p.id < d.fastTravel.nextId && static_cast<int>(p.kind) <= static_cast<int>(TravelPointKind::Site),
+                       "the save file has a bad fast travel point");
+        });
     });
     // New sections go here, at the end.
 }
@@ -6817,6 +6997,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Flight* flight = reg.try_get<Flight>(e)) {
         out.flight = *flight;
+    }
+    if (const Gliding* gliding = reg.try_get<Gliding>(e)) {
+        out.gliding = *gliding;
+    }
+    if (const CraftFare* fare = reg.try_get<CraftFare>(e)) {
+        out.fare = *fare;
+    }
+    if (const Stranded* stranded = reg.try_get<Stranded>(e)) {
+        out.stranded = *stranded;
     }
     if (const RunDown* runDown = reg.try_get<RunDown>(e)) {
         out.runDown = *runDown;
@@ -7644,6 +7833,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.flight) {
         reg.emplace<Flight>(entity, *e.flight);
     }
+    if (e.gliding) {
+        reg.emplace<Gliding>(entity, *e.gliding);
+    }
+    if (e.fare) {
+        reg.emplace<CraftFare>(entity, *e.fare);
+    }
+    if (e.stranded) {
+        reg.emplace<Stranded>(entity, *e.stranded);
+    }
     if (e.runDown) {
         reg.emplace<RunDown>(entity, *e.runDown);
     }
@@ -7899,6 +8097,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         const auto talents = from.talents_->states().find(idOf[i].first);
         if (talents != from.talents_->states().end()) {
             to.talents_->states()[there] = talents->second;
+            to.talents_->applyLevel(there);  // before the refresh below
         }
     }
     for (const auto& [here, there] : idOf) {
@@ -8072,6 +8271,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.podFlights = sim.pods_->flights();
     d.podNextGroup = sim.pods_->nextGroupId();
     d.podNextFlight = sim.pods_->nextFlightId();
+    d.glideTunes = sim.glide_->tunes();
+    d.airdrops = sim.airdrop_->saved();
     d.moodWealth = sim.mood_->wealth();
     d.moodWealthAt = sim.mood_->wealthAt();
     d.travel = sim.travel_->state();
@@ -8116,6 +8317,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.thermostats = sim.temperature_->thermostats();
     d.godMode = sim.godMode_;
     d.dev = sim.dev_;
+    d.fastTravel = sim.fastTravel_;
     d.roads = sim.roads_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -8156,7 +8358,15 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.landing = sim.landing_->saved();
     d.riding = sim.riding_->saved();
     d.nests = sim.nests_->nests();
+    d.topTrees = sim.plants_->topTreeRecords();
+    for (const auto& [corner, cm] : sim.map_.skyFill().corners) {
+        d.topCorners.push_back({corner, cm});
+    }
+    for (const auto& [cell, cm] : sim.map_.skyFill().cells) {
+        d.topCells.push_back({cell, cm});
+    }
     d.aircraft = sim.aircraft_->saved();
+    d.workFlights = sim.workFlights_->saved();
     d.mechOrder = sim.facilities_->mechOrder();
     d.severed = sim.health_->severedSaved();
     d.grime = sim.grime_->state();
@@ -8308,6 +8518,41 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.farming_->restore(d.farming, error)) {
         return false;
     }
+    {
+        // Before the bodies are worked out: her level gives hit points and some talents change what wounds do to her.
+        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
+        sim.talents_->states().clear();
+        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
+            if (!sim.things_->exists(d.talentPawns[i])) {
+                continue;
+            }
+            TalentState state;
+            state.xp = std::max<int64_t>(0, d.talentXp[i]);
+            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
+                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
+                if (talent != nullptr && d.talentRanks[i][k] > 0) {
+                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
+                }
+            }
+            if (i < d.talentMoments.size()) {
+                const SaveData::TalentMoment& moment = d.talentMoments[i];
+                for (size_t k = 0; k < moment.moves.size(); ++k) {
+                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
+                    if (talent != nullptr && talent->isMove) {
+                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
+                    }
+                }
+                state.barrier = moment.barrier;
+                state.killLeft = moment.killLeft;
+                state.stillFor = moment.stillFor;
+                state.lastX = moment.lastX;
+                state.lastY = moment.lastY;
+                state.hurt = moment.hurt;
+            }
+            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
+            sim.talents_->applyLevel(d.talentPawns[i], false);
+        }
+    }
     sim.health_->refreshAll();
     if (!sim.sites_->restoreGround(d.sites, error)) {
         return false;
@@ -8451,6 +8696,17 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             error = "the save has a plant the data files can't place";
             return false;
         }
+        Map::SkyFill fill;
+        for (const std::array<int, 2>& p : d.topCorners) {
+            fill.corners[p[0]] = p[1];
+        }
+        for (const std::array<int, 2>& p : d.topCells) {
+            fill.cells[p[0]] = p[1];
+        }
+        if (!sim.plants_->restoreTopTrees(d.topTrees) || !sim.map_.restoreSkyFill(fill)) {
+            error = "the save has a tree or ground on a floating rock this map doesn't have";
+            return false;
+        }
     }
     // Before the path queue: a half-done search that pays for danger is redone on the saved maps.
     if (!sim.dangerMaps_.loadState(d.danger, error)) {
@@ -8588,6 +8844,10 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.caravans_->restore(std::move(d.caravans), d.caravanNextId, error)) {
         return false;
     }
+    sim.glide_->resetTunes();
+    for (const GlideTune& t : d.glideTunes) {
+        sim.glide_->tune(t.key, t.value);
+    }
     if (!sim.pods_->restore(std::move(d.podGroups), std::move(d.podFlights), d.podNextGroup, d.podNextFlight, error)) {
         return false;
     }
@@ -8671,39 +8931,6 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             sim.drugs_->states()[saved.pawn] = std::move(state);
         }
     }
-    {
-        // Talents of a pawn that is gone, or of a talent the data files dropped, are forgotten.
-        sim.talents_->states().clear();
-        for (size_t i = 0; i < d.talentPawns.size(); ++i) {
-            if (!sim.things_->exists(d.talentPawns[i])) {
-                continue;
-            }
-            TalentState state;
-            state.xp = std::max<int64_t>(0, d.talentXp[i]);
-            for (size_t k = 0; k < d.talentNames[i].size(); ++k) {
-                const TalentDef* talent = sim.talents_->find(d.talentNames[i][k]);
-                if (talent != nullptr && d.talentRanks[i][k] > 0) {
-                    state.ranks[talent->defName] = std::min(d.talentRanks[i][k], talent->maxRank);
-                }
-            }
-            if (i < d.talentMoments.size()) {
-                const SaveData::TalentMoment& moment = d.talentMoments[i];
-                for (size_t k = 0; k < moment.moves.size(); ++k) {
-                    const TalentDef* talent = sim.talents_->find(moment.moves[k]);
-                    if (talent != nullptr && talent->isMove) {
-                        state.moves[moment.moves[k]] = TalentMoveState{std::max(0, moment.active[k]), std::max(0, moment.cooldown[k]), std::max(0, moment.cooldownFrom[k])};
-                    }
-                }
-                state.barrier = moment.barrier;
-                state.killLeft = moment.killLeft;
-                state.stillFor = moment.stillFor;
-                state.lastX = moment.lastX;
-                state.lastY = moment.lastY;
-                state.hurt = moment.hurt;
-            }
-            sim.talents_->states()[d.talentPawns[i]] = std::move(state);
-        }
-    }
     sim.time_.seconds = d.seconds;
     sim.time_.steps = d.steps >= 0 ? d.steps : d.seconds;
     sim.time_.tick = true;
@@ -8784,11 +9011,18 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.grime_->restore(d.grime, error) || !sim.baseWear_->restore(d.baseWear, error)) {
         return false;
     }
-    if (!sim.landing_->restore(d.landing, error)) {
+    if (!sim.landing_->restore(d.landing, error) || !sim.airdrop_->restore(d.airdrops, error)) {
         return false;
     }
     sim.godMode_ = d.godMode;
     sim.dev_ = d.dev;
+    for (const TravelPoint& p : d.fastTravel.points) {
+        if (p.tile >= 0 && (sim.world_ == nullptr || p.tile >= sim.world_->tileCount())) {
+            error = "the save has a fast travel point off the world";
+            return false;
+        }
+    }
+    sim.fastTravel_ = std::move(d.fastTravel);
     sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();
@@ -8803,6 +9037,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }
+    sim.workFlights_->restore(d.workFlights);
     if (!sim.roads_->restore(d.roads, error)) {
         return false;
     }

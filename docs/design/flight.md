@@ -20,6 +20,19 @@ A flyer is a glider with a motor.
 - **Over and round things.** It keeps clear of the ground, roofs, trees and the floating rocks ([sky-rocks.md](sky-rocks.md)). Bound for the top of a
   rock from below, it goes out from under it and climbs round its side. It lands on open ground or on a rock's top, which is a map level.
 
+## Up for work
+
+A colonist with wings goes up to the floating tops for work, and down again, by itself. While the job system decides for it, `Regions`
+is told how far its wings take it (`FlightSystem::airReach`, through `WayOver` in sky-rocks.md "Ways up and home"), so `canReach` is true between the ground and a
+top when the climb and the way together take at most `workBreath` (80 %, ours) of a full breath and it is no more than
+`workTrip` (500 m, ours) off. `canWalk` is the old test, and paths use only that. For everybody else nothing changes: such
+work is never offered, so nothing fails. Work on its own level comes first (60 m in hand, ours).
+
+`JobSystem::setOut` then plans the trip instead of a path (`Job::walk` 3): out from under a roof first, wait for breath,
+leap, fly, land on the nearest open spot the place can be walked to from (`planTrip`, `travel`). What it carries weighs
+on the climb. If its job ends on the way it comes down where it can (`settle`). A place under a rock is reached over a clear spot
+beside the rock, kept until it is below it (`rockUnder`). Out of breath over a rock, it lands on the rock's top and rests.
+
 ## Attacks
 
 | Attack | What happens |

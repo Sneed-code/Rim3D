@@ -272,13 +272,20 @@ enum class EventType : uint8_t {
     ClusterNoticed,
     ClusterWoke,
     ClusterBeaten,
+    TravelPointFound,  // the player's character can fast travel here from now on (docs/design/fast-travel.md): `message` the
+                       // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
     // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
     // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
     // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
     PawnFlew,
+    // Under a glider or a parachute (docs/design/gliders.md): `thing` who, `target` and `def` the glider, `message` "jumps", "opens",
+    // "folds", "bump", "torn", "gives way", "lets go", "nothing to open", "falls", "slips", "water" or "landed"; `amount` metres up
+    // (metres a second for "bump", "water" and "landed", holes for "torn"); (x, y, z) where its feet are.
+    PawnGlided,
     // Nests (docs/design/harpies.md "Nests"): `thing` who, `cell` the nest, `count` its id, `message` "roused" (its flock came
     // out at somebody), "captive" (`thing` was brought to it) or "freed".
     NestNews,
+    ColonistStranded,  // `thing` is on a floating rock at `cell` with no way down (docs/design/sky-rocks.md "Stranded")
 };
 
 // What stopped a projectile (ProjectileHit).

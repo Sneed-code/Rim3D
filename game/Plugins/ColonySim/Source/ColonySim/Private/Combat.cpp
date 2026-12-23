@@ -916,15 +916,32 @@ CombatSystem::~CombatSystem() = default;
 
 namespace {
 
+// The talent for bigger magazines (`magazine`): more rounds in one, rounded; a gun without one gets them in its store.
+void combatMoreRounds(CombatModel::Gun& gun, float factor) {
+    if (factor == 1.0f) {
+        return;
+    }
+    if (gun.magazine > 0) {
+        gun.magazine = std::max(1, static_cast<int>(std::lround(static_cast<float>(gun.magazine) * factor)));
+    } else if (gun.store) {
+        gun.burst = std::max(1, static_cast<int>(std::lround(static_cast<float>(gun.burst) * factor)));
+    }
+}
+
 // The gun of a weapon item with its fitted parts' factors put on (P4, docs/design/repair.md): the def's own gun when it
 // has no parts, else `scratch` changed. Accuracy is not in the copy (the spread asks `WeaponMods` itself).
-const CombatModel::Gun* combatGunOf(const CombatModel& model, const entt::registry& reg, Entity weapon, CombatModel::Gun& scratch) {
+// `store` is its holder's talent for bigger magazines (1 for none).
+const CombatModel::Gun* combatGunOf(const CombatModel& model, const entt::registry& reg, Entity weapon, CombatModel::Gun& scratch, float store) {
     const CombatModel::Gun* base = model.gun(reg.get<Thing>(weapon).def);
     const WeaponMods* mods = base != nullptr ? reg.try_get<WeaponMods>(weapon) : nullptr;
-    if (mods == nullptr) {
+    if (base == nullptr || (mods == nullptr && store == 1.0f)) {
         return base;
     }
     scratch = *base;
+    if (mods == nullptr) {
+        combatMoreRounds(scratch, store);
+        return &scratch;
+    }
     scratch.range *= mods->range;
     if (base->magazine > 0) {
         const int scaled = static_cast<int>(std::lround(static_cast<float>(base->magazine) * mods->magazine));
@@ -942,6 +959,7 @@ const CombatModel::Gun* combatGunOf(const CombatModel& model, const entt::regist
         kick.first *= mods->recoil;
         kick.second *= mods->recoil;
     }
+    combatMoreRounds(scratch, store);
     return &scratch;
 }
 
@@ -1437,7 +1455,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
     float opening = talentFactor(pawn, "openingShot");
     if (opening != 1.0f && shooter != nullptr && shooter->storeGun == weapon && shooter->stored >= 0) {
         CombatModel::Gun moddedGun;
-        const CombatModel::Gun* gun = combatGunOf(*model_, reg, weapon, moddedGun);
+        const CombatModel::Gun* gun = combatGunOf(*model_, reg, weapon, moddedGun, talentFactor(pawn, "magazine"));
         if (gun != nullptr && gun->store && shooter->stored < gun->burst) {
             opening = 1.0f;
         }
@@ -1717,7 +1735,7 @@ bool CombatSystem::shoot(Entity pawn, Entity target, float x, float y, float z, 
         return fail("drawing the next one");
     }
     CombatModel::Gun moddedGun;
-    const CombatModel::Gun& gun = *combatGunOf(*model_, reg, gear->weapon, moddedGun);
+    const CombatModel::Gun& gun = *combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine"));
     if (gun.store) {
         storeFor(s, gear->weapon);
         if (s.stored == 0) {
@@ -1842,7 +1860,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     const Gear* gear = reg.try_get<Gear>(pawn);
     CombatModel::Gun moddedGun;
     const CombatModel::Gun* gun =
-        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun) : nullptr;
+        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine")) : nullptr;
     if (model_->cooldownBursts) {
         if (gun != nullptr && gun->store) {
             storeFor(s, gear->weapon);
@@ -2162,7 +2180,7 @@ bool CombatSystem::shotStore(Entity pawn, int& stored, int& size, int& refillLef
         return false;
     }
     CombatModel::Gun moddedGun;
-    const CombatModel::Gun* gun = combatGunOf(*model_, reg, gear->weapon, moddedGun);
+    const CombatModel::Gun* gun = combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine"));
     if (gun == nullptr || !gun->store) {
         return false;
     }
@@ -2184,7 +2202,7 @@ float CombatSystem::attackTimeFactor(Entity pawn) const {
 void CombatSystem::startReload(Entity pawn, Shooter& s, Entity weapon, int extraSteps) {
     entt::registry& reg = things_.registry();
     CombatModel::Gun moddedGun;
-    const CombatModel::Gun& gun = *combatGunOf(*model_, reg, weapon, moddedGun);
+    const CombatModel::Gun& gun = *combatGunOf(*model_, reg, weapon, moddedGun, talentFactor(pawn, "magazine"));
     const float factor = combatBySkill(model_->reloadFactor, shootingSkill(pawn)) *
                          talentFactor(pawn, "reloadTime") *
                          attackTimeFactor(pawn);
@@ -2219,7 +2237,7 @@ bool CombatSystem::reload(Entity pawn, std::string* why) {
     const Gear* gear = reg.try_get<Gear>(pawn);
     CombatModel::Gun moddedGun;
     const CombatModel::Gun* gun =
-        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun) : nullptr;
+        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine")) : nullptr;
     if (gun == nullptr || gun->magazine <= 0) {
         return fail("that pawn has no gun to reload");
     }
@@ -2253,7 +2271,7 @@ int CombatSystem::roundsLeft(Entity pawn) const {
         return 0;
     }
     CombatModel::Gun moddedGun;
-    const CombatModel::Gun* gun = combatGunOf(*model_, reg, gear->weapon, moddedGun);
+    const CombatModel::Gun* gun = combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine"));
     if (gun == nullptr || gun->magazine <= 0) {
         return 0;
     }
@@ -2266,7 +2284,7 @@ int CombatSystem::magazineSize(Entity pawn) const {
     const Gear* gear = reg.valid(pawn) ? reg.try_get<Gear>(pawn) : nullptr;
     CombatModel::Gun moddedGun;
     const CombatModel::Gun* gun =
-        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun) : nullptr;
+        gear != nullptr && gear->weapon != kNoEntity ? combatGunOf(*model_, reg, gear->weapon, moddedGun, talentFactor(pawn, "magazine")) : nullptr;
     return gun != nullptr ? gun->magazine : 0;
 }
 
@@ -2439,7 +2457,7 @@ int CombatSystem::shotReadyIn(Entity pawn) const {
     const Gear* storeGear = s != nullptr && model_->cooldownBursts ? things_.registry().try_get<Gear>(pawn) : nullptr;
     CombatModel::Gun storeModded;
     const CombatModel::Gun* storeGun = storeGear != nullptr && storeGear->weapon != kNoEntity
-                                           ? combatGunOf(*model_, things_.registry(), storeGear->weapon, storeModded)
+                                           ? combatGunOf(*model_, things_.registry(), storeGear->weapon, storeModded, talentFactor(pawn, "magazine"))
                                            : nullptr;
     if (storeGun != nullptr && storeGun->store) {
         const CombatModel::Gun* gun = storeGun;
@@ -2470,7 +2488,7 @@ int CombatSystem::shotReadyIn(Entity pawn) const {
     const Gear* gear = things_.registry().try_get<Gear>(pawn);
     CombatModel::Gun moddedGun;
     const CombatModel::Gun* gun = gear != nullptr && gear->weapon != kNoEntity
-                                      ? combatGunOf(*model_, things_.registry(), gear->weapon, moddedGun)
+                                      ? combatGunOf(*model_, things_.registry(), gear->weapon, moddedGun, talentFactor(pawn, "magazine"))
                                       : nullptr;
     if (gun == nullptr) {
         return s->stepsLeft;
@@ -2578,7 +2596,7 @@ void CombatSystem::impact(Entity projectile, Projectile& p, const TraceHit& hit)
                 stagger(hit.thing, HitFrom{true, h.x - p.vx, h.y - p.vy});
             }
             const PawnHitResult result = hitPawn(hit.thing, hit.part, bullet.damageType, damage * p.damageFactor,
-                                                 bullet.penetration * p.damageFactor, p.seed, HitFrom{true, h.x - p.vx, h.y - p.vy});
+                                                 pierce(p.launcher, bullet.penetration * p.damageFactor), p.seed, HitFrom{true, h.x - p.vx, h.y - p.vy});
             h.part = result.part;
             const Entity struckGear = result.wear.empty() || result.shieldBlocked ? kNoEntity : result.wear.front().first;
             if (result.deflected) {
@@ -3362,7 +3380,7 @@ void CombatSystem::stagger(Entity pawn, const HitFrom& from) {
     if (!reg.valid(pawn) || model_->staggerSteps <= 0 || health_.incapacitated(pawn)) {
         return;
     }
-    reg.get_or_emplace<Staggered>(pawn).stepsLeft = model_->staggerSteps;
+    reg.get_or_emplace<Staggered>(pawn).stepsLeft = badSteps(pawn, model_->staggerSteps);
     // The blow throws the body back along it, through the world (docs/design/body-motion.md). A roll keeps its own path.
     if (const Position* at = reg.try_get<Position>(pawn); from.known && at != nullptr && !rollLocked(pawn)) {
         motion_->throwBody(pawn, at->x - from.x, at->y - from.y, false, 1.0f, from.blow);
@@ -3393,7 +3411,7 @@ bool CombatSystem::jolt(Entity pawn, int part, DefId damageType, float force, fl
     }
     Poise* poise = reg.try_get<Poise>(pawn);
     // Knock-down: the blow's force beats the pawn's poise, and it isn't still getting over the last one.
-    if (push > model_->poiseBase && (poise == nullptr || poise->immuneLeft <= 0) && !reg.all_of<KnockedDown>(pawn)) {
+    if (push > model_->poiseBase * talentFactor(pawn, "poise") && (poise == nullptr || poise->immuneLeft <= 0) && !reg.all_of<KnockedDown>(pawn)) {
         knockDown(pawn, from, push);
         poise = &reg.get_or_emplace<Poise>(pawn);
         poise->immuneLeft = model_->poiseImmuneSteps;
@@ -3417,6 +3435,7 @@ bool CombatSystem::knockDown(Entity pawn, const HitFrom& from, float push, int s
     if (steps < 0) {
         steps = static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * push));
     }
+    steps = badSteps(pawn, steps);
     reg.emplace<KnockedDown>(pawn, KnockedDown{steps, posture.stance, false, -1});
     posture.stance = Stance::Prone;
     if (Shooter* shooter = reg.try_get<Shooter>(pawn);
@@ -3465,6 +3484,16 @@ float CombatSystem::traitMeleeDamage(Entity pawn) const {
 
 float CombatSystem::talentFactor(Entity pawn, const char* stat) const {
     return talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, stat)) : 1.0f;
+}
+
+int CombatSystem::badSteps(Entity pawn, int steps) const {
+    const float share = talentFactor(pawn, "badEffects");
+    return share == 1.0f || steps <= 0 ? steps : std::max(1, static_cast<int>(std::lround(static_cast<float>(steps) * share)));
+}
+
+float CombatSystem::pierce(Entity attacker, float penetration) const {
+    const float cut = talentFactor(attacker, "armorPiercing") - 1.0f;
+    return cut <= 0.0f || penetration >= 1.0f ? penetration : 1.0f - (1.0f - penetration) * (1.0f - std::min(1.0f, cut));
 }
 
 int CombatSystem::poiseImmuneFor(Entity pawn) const {
@@ -3530,6 +3559,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
     Explosion ex = given;
     ex.level = map_.levelNear(ex.x, ex.y, ex.z, ex.level);  // on a floating rock, or fallen off one
     ex.damage *= talentFactor(given.instigator, "blastDamage");  // the thrower's or shooter's talents
+    ex.penetration = pierce(given.instigator, ex.penetration);
     ExplosionResult result;
     entt::registry& reg = things_.registry();
     if (burstHook_ && ex.radius > 0.0f) {
@@ -3746,7 +3776,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             continue;
         }
         Posture& posture = reg.get<Posture>(pawn);
-        const int steps = static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount));
+        const int steps = badSteps(pawn, static_cast<int>(std::min(model_->knockMaxSteps, model_->knockBaseSteps + model_->knockStepsPerDamage * amount)));
         KnockedDown& knocked = reg.get_or_emplace<KnockedDown>(pawn, KnockedDown{0, posture.stance, false, -1});
         if (knocked.gettingUp) {
             // Thrown down again while getting up: down afresh, the new fall's way.

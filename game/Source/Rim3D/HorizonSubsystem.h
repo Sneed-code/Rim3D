@@ -142,6 +142,8 @@ private:
 	void CollectTiles(const FVector& Camera, TArray<uint64>& Out) const;
 	void CollectBlocks(const FVector& Camera, TArray<uint64>& Out) const;
 	void Refresh(bool bBlocking);
+	void UpdateSpeedLift(const FVector& Camera, float DeltaTime);
+	void DropLeftBehind(const FVector& Camera);
 	void ApplyTile(uint64 Key, FHorizonTileData& Data);
 	void ApplyBlock(uint64 Key, FHorizonBlockData& Data);
 	void RemoveTile(uint64 Key);
@@ -174,6 +176,9 @@ private:
 	TWeakObjectPtr<USimSubsystem> Bridge;
 	FVector BuiltOrigin = FVector::ZeroVector;
 	FVector LastRefreshCamera = FVector(1.0e12);
+	FVector LastTickCamera = FVector(1.0e12);
+	double SpeedLift = 0.0;        // metres the land is drawn as from higher up while the camera flies fast
+	double LastRefreshLift = 0.0;
 	int32 BuiltGeneration = -1;
 	float RefreshTimer = 0.0f;
 	bool bBuilt = false;
