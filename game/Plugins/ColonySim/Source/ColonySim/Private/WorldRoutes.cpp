@@ -350,7 +350,7 @@ struct WorldRouter {
         }
         while (static_cast<int>(w.railStops_.size()) <= wanted) {
             const Way next = nearest(false);
-            if (next.tiles.empty() || next.cost > reach) {
+            if (next.tiles.empty() || (next.cost > reach && w.railStops_.size() > 2)) {  // two towns at least, however far
                 break;
             }
             lay(next.tiles, false);

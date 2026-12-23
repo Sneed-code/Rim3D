@@ -1,9 +1,11 @@
+#include "ColonySim/CityDistrict.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/RailDress.h"
 #include "ColonySim/Railway.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -56,11 +58,12 @@ const std::vector<World>& railWorlds() {
     return worlds;
 }
 
-// The land a tile lies on, by the lowest tile of it.
+// The land a tile lies on that one can walk, by the lowest tile of it.
 std::vector<int> railLands(const World& w) {
     std::vector<int> land(static_cast<size_t>(w.tileCount()), -1);
     for (int i = 0; i < w.tileCount(); ++i) {
-        if (land[static_cast<size_t>(i)] >= 0 || w.tile(i).water) {
+        const auto shut = [&](int t) { return w.tile(t).water || w.tile(t).hilliness == Hilliness::Impassable; };
+        if (land[static_cast<size_t>(i)] >= 0 || shut(i)) {
             continue;
         }
         std::vector<int> open{i};
@@ -70,7 +73,7 @@ std::vector<int> railLands(const World& w) {
             open.pop_back();
             for (int d = 0; d < 6; ++d) {
                 const int n = w.hexNeighbour(at, d);
-                if (n >= 0 && !w.tile(n).water && land[static_cast<size_t>(n)] < 0) {
+                if (n >= 0 && !shut(n) && land[static_cast<size_t>(n)] < 0) {
                     land[static_cast<size_t>(n)] = i;
                     open.push_back(n);
                 }
@@ -99,6 +102,9 @@ Sim* railVisit(Sim& sim, int tile) {
     sim.step();
     return sim.otherMap(tile);
 }
+
+// Where one stands: a bridge's or a quay's deck, or the ground.
+float railStandAt(const Map& map, CellPos c) { return map.hasDeck(c) ? map.deckHeight(c) : map.groundHeight(c); }
 
 }  // namespace
 
@@ -269,7 +275,7 @@ TEST_CASE("railway: over a visited town's map the line is level, gently curved, 
                 const CellPos c{static_cast<int>(p.x), static_cast<int>(p.y), 0};
                 if (map.inBounds(c)) {
                     CHECK(map.walkable(c));
-                    CHECK(std::fabs(map.heightAt(p.x, p.y) - p.z) < 0.7f);
+                    CHECK(std::fabs((map.hasDeck(c) ? map.deckHeight(c) : map.heightAt(p.x, p.y)) - p.z) < 0.7f);
                 }
             }
         }
@@ -310,4 +316,79 @@ TEST_CASE("railway: the same tile gives the same line") {
     CHECK(la.routes.front().z == lb.routes.front().z);
     CHECK(a.contentHash() == b.contentHash());
     CHECK(a.railExits().size() == b.railExits().size());
+}
+
+TEST_CASE("railway: the home world's line keeps off the start tile and its port has a quay with room") {
+    SimSettings s;
+    s.seed = 42;
+    s.mapSize = 192;
+    s.scenario = "Crashlanded";
+    s.world.enabled = true;
+    s.world.generator = World::kHomeGenerator;
+    s.checkpointEvery = 0;
+    const std::unique_ptr<Sim> sim = std::make_unique<Sim>(s, railDefs());
+    RAIL_NEED(sim->world() != nullptr);
+    const World& w = *sim->world();
+    RAIL_NEED(w.homeTile() >= 0 && w.portTile() >= 0);
+    CHECK_FALSE(w.tile(w.homeTile()).rail);
+    RAIL_NEED(!w.railStops().empty());
+    CHECK(w.railStops().front().tile == w.cityTile());
+
+    Sim* port = railVisit(*sim, w.portTile());
+    RAIL_NEED(port != nullptr && port->railway() != nullptr);
+    const RailLayout& rail = *port->railway();
+    RAIL_NEED(rail.port && rail.harbour.any());
+    const RailHarbour& q = rail.harbour;
+    CHECK(q.z > q.water);
+    const Map& map = port->map();
+    int paved = 0;
+    int looked = 0;
+    for (float u = -q.lengthM * 0.5f + 2.0f; u < q.lengthM * 0.5f; u += 4.0f) {
+        for (float v = 2.0f; v < q.deepM - 1.0f; v += 4.0f) {
+            const CellPos c{static_cast<int>(q.x + q.dirX * u - q.dirY * v), static_cast<int>(q.y + q.dirY * u + q.dirX * v), 0};
+            RAIL_NEED(map.inBounds(c));
+            ++looked;
+            paved += std::fabs(railStandAt(map, c) - q.z) < 0.3f ? 1 : 0;
+        }
+    }
+    CHECK(paved * 10 >= looked * 9);
+    CHECK_FALSE(port->trains()->blocked());
+
+    // No line runs over itself: two points far apart along it are never close on the ground.
+    for (const RailRoute& r : rail.routes) {
+        for (size_t i = 0; i < r.x.size(); i += 4) {
+            for (size_t j = i + 40; j < r.x.size(); j += 4) {
+                CHECK(std::hypot(r.x[i] - r.x[j], r.y[i] - r.y[j]) > 14.0f);
+            }
+        }
+    }
+
+    // What stands along the line is the same every time, and leaves the tracks free.
+    const RailRules rules = RailRules::read(*railDefs());
+    const district::Output a = railStands(map, rail, rules, 7);
+    const district::Output b = railStands(map, rail, rules, 7);
+    RAIL_NEED(a.pieces.count("VN_PO_Crane") == 1 && a.pieces.count("VN_RW_Shelter") == 1);
+    CHECK(a.pieces.at("VN_PO_Crane").size() == b.pieces.at("VN_PO_Crane").size());
+    CHECK(a.pieces.at("VN_PO_Crane").front().x == b.pieces.at("VN_PO_Crane").front().x);
+}
+
+TEST_CASE("railway: Thalassa's station stands over its line and trains get through") {
+    SimSettings s;
+    s.seed = 42;
+    s.mapSize = 192;
+    s.scenario = "Crashlanded";
+    s.world.enabled = true;
+    s.world.generator = World::kHomeGenerator;
+    s.checkpointEvery = 0;
+    const std::unique_ptr<Sim> sim = std::make_unique<Sim>(s, railDefs());
+    RAIL_NEED(sim->world() != nullptr && sim->world()->cityTile() >= 0);
+    Sim* city = railVisit(*sim, sim->world()->cityTile());
+    RAIL_NEED(city != nullptr && city->railway() != nullptr && city->trains() != nullptr);
+    CHECK(city->railway()->city);
+    CHECK(city->railway()->station);
+    CHECK_FALSE(city->trains()->blocked());
+    // From the platform one gets out to the street.
+    const RailRoute& line = city->railway()->routes.front();
+    const RailPose stand = line.at(line.stopAt + 5.0f, 7.5f);  // between the clock and a pillar
+    CHECK(city->map().walkable(CellPos{static_cast<int>(stand.x), static_cast<int>(stand.y), 0}));
 }

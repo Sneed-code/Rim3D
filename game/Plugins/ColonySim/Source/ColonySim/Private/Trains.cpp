@@ -178,7 +178,10 @@ int64_t RailTimetable::nextAt(int tile, int64_t step) const {
         const int64_t run = line.calls.back().arrive;
         for (int n = 0; n < line.trains; ++n) {
             const int64_t p = phase(line, n, step);
-            for (const int64_t event : {at->arrive, line.back + run - at->leave}) {
+            // It comes twice on its way there and back; to the ends of the line only once.
+            const int64_t outward = at == line.calls.begin() ? line.back + run : at->arrive;
+            const int64_t inward = at + 1 == line.calls.end() ? at->arrive : line.back + run - at->leave;
+            for (const int64_t event : {outward, inward}) {
                 const int64_t wait = ((event - p) % line.cycle + line.cycle) % line.cycle;
                 best = best < 0 ? wait : std::min(best, wait);
             }
