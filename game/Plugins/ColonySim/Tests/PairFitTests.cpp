@@ -89,6 +89,16 @@ TEST_CASE("Pair fit: in a hug every hand comes to the other's back, whatever the
     }
 }
 
+TEST_CASE("Pair fit: a giant and obese body is given its real room") {
+    const double plain = pairApart(0.36, 1.0, 1.0, 0.0, 0.0);
+    const double heavy = pairApart(0.36, 1.0, 1.0, 1.0, 0.0) - plain;
+    const double huge = pairApart(0.36, 1.0, 1.0, 2.9, 0.0) - plain;
+    CHECK(heavy == doctest::Approx(0.018));
+    CHECK(huge > 0.10);  // it stands out 10 to 12 cm further than an average one
+    CHECK(huge < 0.15);
+    CHECK(pairApart(0.36, 1.0, 1.0, 9.0, 0.0) == doctest::Approx(pairApart(0.36, 1.0, 1.0, 3.0, 0.0)));
+}
+
 TEST_CASE("Pair fit: two of one size who don't touch keep the clip as it is") {
     const Body a = pairStanding(1.0, 0.0, 0.0, 1.0);
     const Body b = pairStanding(1.0, 0.0, 120.0, -1.0);

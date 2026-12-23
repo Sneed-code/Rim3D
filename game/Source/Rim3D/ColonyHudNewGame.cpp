@@ -25,6 +25,8 @@
 #include "ColonyHudStyle.h"
 #include "CreatorPeople.h"
 #include "DebugScenes.h"
+#include "GraphicsOptionsSubsystem.h"
+#include "HarpyArt.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "OverseerSubsystem.h"
@@ -1947,8 +1949,49 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		}
 	}
 	Slider(TEXT("Height"), TEXT("height"), Look.bFemale ? 0.86f : 0.92f, Look.bFemale ? 1.04f : 1.12f);
-	Slider(TEXT("Thin to heavy"), TEXT("weight"), -0.8f, 0.9f);
-	Slider(TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, 0.8f);
+	Slider(TEXT("Leg length"), TEXT("legLength"), 0.93f, 1.10f);
+	Slider(TEXT("Arm length"), TEXT("armLength"), 0.94f, 1.08f);
+	// The new body builds (docs/design/body-builds.md): one tick for everyone, live, to compare with the old bodies (sneed
+	// 2026-12-23). Unticked, the sliders are the old ones too.
+	bool bBuilds = CreatorPeople::BuildsOn();
+	const TCHAR* const BuildsTip = TEXT("Petite to obese to giant, where fat and muscle sit, and clothes and armour that follow. Untick to see everyone with the old bodies; nothing is lost, tick it again to have them back. Also under Settings, Graphics.");
+	if (ImGui::Checkbox("##bodyBuilds", &bBuilds))
+	{
+		CreatorPeople::SetBuildsOn(bBuilds);
+		if (UGraphicsOptionsSubsystem* Graphics = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+		{
+			Graphics->Save();
+		}
+		bLive = true;
+	}
+	ColonyHud::Tip(BuildsTip);
+	ImGui::SameLine();
+	ImGui::AlignTextToFramePadding();
+	ColonyHud::TextColored(NgStyle::Text, TEXT("NEW BODY BUILDS"));
+	ColonyHud::Tip(BuildsTip);
+	if (bBuilds)
+	{
+		Slider(TEXT("Petite to big-boned"), TEXT("frame"), -1.0f, 1.0f);
+	}
+	Slider(bBuilds ? TEXT("Thin to obese") : TEXT("Thin to heavy"), TEXT("weight"), -0.8f, bBuilds ? 2.0f : 0.9f);
+	Slider(bBuilds ? TEXT("Soft to giant muscles") : TEXT("Soft to muscular"), TEXT("muscle"), -0.7f, bBuilds ? 2.0f : 0.8f);
+	// Where it sits only shows on a body that has some.
+	if (bBuilds && Full.Get(TEXT("weight"), 0.0f) > 0.25f)
+	{
+		Slider(TEXT("Fat on the belly"), TEXT("fatBelly"), -1.0f, 1.0f);
+		Slider(TEXT("Fat on the hips and legs"), TEXT("fatHips"), -1.0f, 1.0f);
+		Slider(TEXT("Fat on the chest and arms"), TEXT("fatUpper"), -1.0f, 1.0f);
+	}
+	if (bBuilds && Full.Get(TEXT("muscle"), 0.0f) > 0.25f)
+	{
+		Slider(TEXT("Muscle: chest and back"), TEXT("muscleTorso"), -1.0f, 1.0f);
+		Slider(TEXT("Muscle: arms"), TEXT("muscleArms"), -1.0f, 1.0f);
+		Slider(TEXT("Muscle: legs"), TEXT("muscleLegs"), -1.0f, 1.0f);
+	}
+	if (bBuilds)
+	{
+		Slider(TEXT("Muscles smooth to cut"), TEXT("definition"), -1.0f, 1.0f);
+	}
 	if (Look.bFemale)
 	{
 		Slider(TEXT("Breasts"), TEXT("breasts"), -0.9f, 0.9f);
@@ -1999,6 +2042,34 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 			}
 			const FString FaceKey = CreatorPeople::FaceShapeKey(FaceIndex);
 			Slider(*CreatorPeople::FaceShapeLabel(FaceIndex), *FaceKey, -1.0f, 1.0f);
+		}
+	}
+	// A harpy is this same woman with wings, bird legs and swept ears (docs/design/harpies.md): every slider here still applies.
+	if (Look.bFemale && ImGui::CollapsingHeader("Harpy"))
+	{
+		bool bHarpy = Full.Get(TEXT("harpy"), 0.0f) > 0.5f;
+		if (ImGui::Checkbox("Wings, talons and long ears", &bHarpy))
+		{
+			Look.Values.Add(TEXT("harpy"), bHarpy ? 1.0f : 0.0f);
+			bLive = bSend = true;
+		}
+		if (bHarpy)
+		{
+			for (const FHarpySlider& Part : HarpySliders)
+			{
+				Slider(Part.Label, Part.Key, Part.Min, Part.Max);
+			}
+			for (const FHarpyColour& Part : HarpyColours)
+			{
+				const FString Prefix(Part.Key);
+				float Colour[3] = {Full.Get(*(Prefix + TEXT("R")), 0.5f), Full.Get(*(Prefix + TEXT("G")), 0.5f), Full.Get(*(Prefix + TEXT("B")), 0.5f)};
+				if (ImGui::ColorEdit3(TCHAR_TO_UTF8(Part.Label), Colour, ImGuiColorEditFlags_NoInputs))
+				{
+					NgSetColour(Look, Part.Key, Colour);
+					bLive = true;
+				}
+				bSend |= ImGui::IsItemDeactivatedAfterEdit();
+			}
 		}
 	}
 	const float Swatch = 26.0f * Scale;
@@ -2320,6 +2391,7 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 	{
 		Look.Values.Reset();
 		Look.Seed = FMath::RandRange(1, 0x7ffffff);
+		Look.Values.Add(TEXT("builds"), 1.0f);  // the whole range of builds (looks from before stay as they were)
 		bLive = bSend = true;
 	}
 	if (bLive || bSend)
@@ -2711,6 +2783,7 @@ void UColonyHudSubsystem::DrawPeoplePage(USimSubsystem& Bridge, float Scale)
 			{
 				Look.Seed = static_cast<int32>((Sim->settings().seed * 7919u + static_cast<uint64>(Slot) * 104729u + static_cast<uint64>(PeopleRerolls) * 15485863u) & 0x7fffffff);
 				Look.bFemale = Colonist->female;
+				Look.Values.Add(TEXT("builds"), 1.0f);
 				SubmitPeopleLook(Pawn, Slot, Look);
 			}
 		}

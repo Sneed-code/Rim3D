@@ -1,7 +1,7 @@
 """Dressed MakeHuman bodies of any height and build, for previews in the cloud (setup.sh fetches the CC0 data)."""
-import json, re
+import gzip, json, re
 import numpy as np
-from paths import WORK
+from paths import REPO, WORK
 D=WORK+'/mh/usr/share/makehuman/data/'
 B=np.load(D+'3dobjs/base.npz'); T=np.load(D+'targets.npz'); RIG=json.load(open(D+'rigs/game_engine.mhskel')); WR=json.load(open(D+'rigs/default_weights.mhw'))['weights']
 def tri(v,a,b,c): return {a:max(0,1-2*v),b:1-abs(2*v-1),c:max(0,2*v-1)}
@@ -70,9 +70,17 @@ def fit(kind,name,c,file=None):
         if k in S: p,q,s=S[k]; o[:,a]*=abs(c[p,a]-c[q,a])/s
     v=(c[idx]*w[...,None]).sum(1)+o; W=(WB[idx]*w[...,None]).sum(1); W=np.clip(W,0,None); W/=W.sum(1,keepdims=True)
     R=np.load(d+(file or name)+'.npz'); f,uv,tc,g=topo(R); return dict(v=to(v),W=W,f=f,uv=uv,tc=tc,dir=d,name=file or name),dele
-def body(h=1.0,skin='young_lightskinned_male_diffuse.png',hair='short02',clothes=(),shoes=None,hue=None,**mac):
-    """h: the game's height (times 1.80 m)."""
-    c=coords(**mac); bv=c[:13380]; k=18.0*h/(c[:13378,1].max()-c[:13378,1].min()); c=c*k; c[:,1]-=c[:13378,1].min()
+def build(sex,shares):
+    """The game's body builds (assets/mh_builds, body-builds.md) added up: {'massive': .85, 'obese': .75}."""
+    d=np.zeros((len(B['coord']),3))
+    for n,w in shares.items():
+        r=np.array([[float(x) for x in l.split()] for l in gzip.open(f'{REPO}/assets/mh_builds/{sex}_{n}.target.gz','rt') if l[:1].isdigit()]); d[r[:,0].astype(int)]+=r[:,1:]*w
+    return d
+def girth(b): return (1+1.6*b['obese'] if 'obese' in b else 0)+.8*b.get('massive',0)  # colony::bodyGirth
+def body(h=1.0,skin='young_lightskinned_male_diffuse.png',hair='short02',clothes=(),shoes=None,hue=None,builds=None,**mac):
+    """h: the game's height (times 1.80 m). builds: they move the skin and what lies on it, never a joint, as in the game."""
+    c=coords(**mac); bv=c[:13380]; k=18.0*h/(c[:13378,1].max()-c[:13378,1].min()); low=c[:13378,1].min()*k; c=c*k; c[:,1]-=low; still=c
+    if builds: c=c+build('m' if mac['gender']>.5 else 'f',builds)*k
     F,U,TC,G=topo(B); parts=[]; gone=set()
     for n in list(clothes)+([shoes] if shoes else []):
         p,d=fit('clothes',n,c); p['hue']=hue if n in clothes else None; parts.append(p); gone|=set(d)
@@ -82,5 +90,5 @@ def body(h=1.0,skin='young_lightskinned_male_diffuse.png',hair='short02',clothes
     p,_=fit('hair',hair,c); parts.append(p)
     p,_=fit('eyes','low-poly',c); p['W']=np.eye(len(BONES),dtype='f4')[[BONES.index('head')]*len(p['v'])]; p['tex']=D+'eyes/materials/brown_eye.png'; parts.append(p)
     p,_=fit('eyebrows','eyebrow001',c); p['W']=np.eye(len(BONES),dtype='f4')[[BONES.index('head')]*len(p['v'])]; parts.append(p)
-    J={b:(to(np.mean([c[i] for i in RIG['joints'][RIG['bones'][b]['head']]],0)),to(np.mean([c[i] for i in RIG['joints'][RIG['bones'][b]['tail']]],0))) for b in BONES}
-    return dict(parts=parts,head=np.array([J[b][0] for b in BONES]),tail=np.array([J[b][1] for b in BONES]),h=h,girth=max(-1,min(1,2*mac['weight']-1)))
+    J={b:(to(np.mean([still[i] for i in RIG['joints'][RIG['bones'][b]['head']]],0)),to(np.mean([still[i] for i in RIG['joints'][RIG['bones'][b]['tail']]],0))) for b in BONES}
+    return dict(parts=parts,head=np.array([J[b][0] for b in BONES]),tail=np.array([J[b][1] for b in BONES]),h=h,girth=girth(builds) if builds else max(-1,min(1,2*mac['weight']-1)))

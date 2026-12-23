@@ -22,6 +22,7 @@
 
 #include "CreatorPeople.h"
 #include "CreatorWeapons.h"
+#include "HarpyArt.h"
 #include "MakeHumanAnimInstance.h"
 #include "PawnActor.h"
 #include "PawnExpressions.h"
@@ -39,6 +40,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Apparel.h"
+#include "ColonySim/BodyBuild.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sim.h"
@@ -50,7 +52,7 @@
 
 namespace
 {
-	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow };
+	enum class ECreatorKind : int32 { Baseline, Imp, Orcoid, Beast, Drow, Harpy };
 	// Drow skin: a range of its own, from a light ash violet through slate and midnight purple to obsidian (the slider
 	// picks along it).
 	const FLinearColor CreatorDrowSkins[] = {FLinearColor(0.47f, 0.43f, 0.52f), FLinearColor(0.34f, 0.30f, 0.40f), FLinearColor(0.25f, 0.20f, 0.32f),
@@ -311,7 +313,7 @@ namespace
 	const char* const CreatorLiveEmotions[] = {"off", "neutral", "happiness", "anger", "sadness", "contempt", "surprise", "fear", "disgust"};
 	enum { CreatorUnitEyeLeftClosure = 0, CreatorUnitEyeRightClosure = 3,
 		CreatorUnitMouthOpen = 20, CreatorUnitMouthPursing = 24 };
-	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow"};
+	const char* const CreatorKindNames[] = {"Baseline", "Imp", "Orcoid", "Beast-Strain (cat)", "Drow", "Harpy (women)"};
 
 	/**
 	 * Face and body variety (sneed 2026-11-25, widened 2026-11-26: "all the diversity of body faces types etc so we have
@@ -615,6 +617,22 @@ namespace
 		float FurShade = 0.25f;        // -1 darker .. 1 lighter than the hair
 		float Wet = 0.0f;              // 0 dry .. 1 soaked (skin, hair and jewellery darker and glossier)
 		float ElfEars = 0.0f;          // long pointed ears (Drow)
+		FHarpyLook Harpy;              // wings, bird legs and swept ears on this same person (women only)
+		float LegLength = 1.0f;        // times the body's own, thigh and shin alike
+		float ArmLength = 1.0f;
+		// The build past thin/heavy and soft/muscular (docs/design/body-builds.md): where fat and muscle sit, how cut the
+		// muscles show, small-boned to big-boned. Weight and Muscle go on to 2 (obese, a giant of muscle).
+		float FatBelly = 0.0f;
+		float FatHips = 0.0f;
+		float FatUpper = 0.0f;
+		float MuscleTorso = 0.0f;
+		float MuscleArms = 0.0f;
+		float MuscleLegs = 0.0f;
+		float Definition = 0.0f;
+		float Frame = 0.0f;
+		// What food and work have made of a colonist since (colony::Needs fat and muscle): added when drawn.
+		float FatNow = 0.0f;
+		float MuscleNow = 0.0f;
 		float DrowTone = 0.35f;        // along CreatorDrowSkins, light .. obsidian
 		bool bOwnIris = false;         // the eyes' own iris colour, else the base's
 		float Iris[3] = {0.8f, 0.05f, 0.04f};
@@ -886,6 +904,70 @@ namespace
 		}
 	}
 
+	/** The build sliders beside weight and muscle: their look keys (docs/design/body-builds.md), -1 .. 1, 0 for everyone made
+	 *  before they came in. */
+	struct FCreatorBuildSlider
+	{
+		const TCHAR* Key;
+		const char* Label;
+		float FCreatorPerson::*Value;
+		float colony::BodySliders::*Sim;
+	};
+	const FCreatorBuildSlider CreatorBuildSliders[] = {
+		{TEXT("fatBelly"), "Fat: belly", &FCreatorPerson::FatBelly, &colony::BodySliders::fatBelly},
+		{TEXT("fatHips"), "Fat: hips and legs", &FCreatorPerson::FatHips, &colony::BodySliders::fatHips},
+		{TEXT("fatUpper"), "Fat: chest and arms", &FCreatorPerson::FatUpper, &colony::BodySliders::fatUpper},
+		{TEXT("muscleTorso"), "Muscle: chest and back", &FCreatorPerson::MuscleTorso, &colony::BodySliders::muscleTorso},
+		{TEXT("muscleArms"), "Muscle: arms", &FCreatorPerson::MuscleArms, &colony::BodySliders::muscleArms},
+		{TEXT("muscleLegs"), "Muscle: legs", &FCreatorPerson::MuscleLegs, &colony::BodySliders::muscleLegs},
+		{TEXT("definition"), "Muscle: smooth / cut", &FCreatorPerson::Definition, &colony::BodySliders::definition},
+		{TEXT("frame"), "Petite / big-boned", &FCreatorPerson::Frame, &colony::BodySliders::frame},
+	};
+
+	colony::BodySliders CreatorBodySliders(const FCreatorPerson& P)
+	{
+		colony::BodySliders Out;
+		Out.female = P.bFemale;
+		Out.weight = P.Weight;
+		Out.muscle = P.Muscle;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			Out.*Slider.Sim = P.*Slider.Value;
+		}
+		return Out;
+	}
+
+	TAutoConsoleVariable<int32> GCreatorBodyBuilds(
+		TEXT("Pawns.BodyBuilds"), 1, TEXT("1 draws the new body builds (petite to obese to giant, docs/design/body-builds.md), 0 the old bodies."), ECVF_Default);
+
+	/** The body to draw: with what food and work have made of them, or the old one when the new builds are switched off. */
+	colony::BodySliders CreatorDrawnBody(const FCreatorPerson& P)
+	{
+		colony::BodySliders Out = CreatorBodySliders(P);
+		if (GCreatorBodyBuilds.GetValueOnGameThread() == 0)
+		{
+			return colony::withoutBuilds(Out);
+		}
+		Out.weight = FMath::Clamp(Out.weight + P.FatNow, -1.0f, 2.0f);
+		Out.muscle = FMath::Clamp(Out.muscle + P.MuscleNow, -1.0f, 2.0f);
+		return Out;
+	}
+
+	/** The rarer builds and where a person's fat and muscle sit, from the seed's own second stream: only looks made since
+	 *  they came in ask for it (key "builds"), so everyone older stays who they were. */
+	void CreatorRollBuild(FCreatorPerson& P, int32 Seed)
+	{
+		FRandomStream R(Seed ^ 0x2B1D5EED);
+		colony::BodySliders Body = CreatorBodySliders(P);
+		colony::rollBuild(Body, [&R]() { return R.FRand(); });
+		P.Weight = Body.weight;
+		P.Muscle = Body.muscle;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = Body.*Slider.Sim;
+		}
+	}
+
 	void CreatorSetSkin(FCreatorPerson& P, float R, float G, float B)
 	{
 		P.Skin[0] = R;
@@ -905,7 +987,14 @@ namespace
 	/** A kind's look on top of the person's gender: the inhuman parts, a build and a skin colour. Body sliders reset. */
 	void CreatorSetKind(FCreatorPerson& P, ECreatorKind Kind)
 	{
+		Kind = Kind == ECreatorKind::Harpy && !P.bFemale ? ECreatorKind::Baseline : Kind;  // no male harpies (sneed 2026-12-23)
 		P.Kind = Kind;
+		P.Harpy.bOn = Kind == ECreatorKind::Harpy;
+		P.LegLength = P.ArmLength = 1.0f;
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = 0.0f;
+		}
 		P.Sex = P.Older = P.Breasts = P.Genital = P.Innie = P.LabiaThick = 0.0f;
 		P.Pigment = 0.5f;
 		P.ImpEars = P.ImpFace = P.OrcFace = P.OrcBody = P.Horns = P.Tusks = P.Tail = P.ElfEars = 0.0f;
@@ -944,6 +1033,10 @@ namespace
 			P.bOwnIris = true;
 			P.Iris[0] = 0.85f, P.Iris[1] = 0.05f, P.Iris[2] = 0.04f;
 			P.IrisStrength = 1.0f;
+		}
+		else if (Kind == ECreatorKind::Harpy)
+		{
+			P.Muscle = 0.4f;
 		}
 		else if (Kind == ECreatorKind::Orcoid)
 		{
@@ -1103,7 +1196,6 @@ namespace
 					// Nails, creases, veins, redness, freckles, moles, body hair, age lines (the SkinRules commandlet).
 					Dynamic->SetScalarParameterValue(TEXT("SkinFreckles"), P.Freckles);
 					Dynamic->SetScalarParameterValue(TEXT("SkinMoles"), P.Moles);
-					Dynamic->SetScalarParameterValue(TEXT("SkinVeins"), CreatorVeins(P));
 					Dynamic->SetScalarParameterValue(TEXT("SkinBodyHair"), CreatorBodyHair(P));
 					Dynamic->SetScalarParameterValue(TEXT("SkinFlush"), 1.5f * P.Flush);
 					Dynamic->SetScalarParameterValue(TEXT("SkinNailDirt"), P.NailDirt);
@@ -1111,6 +1203,10 @@ namespace
 					Dynamic->SetScalarParameterValue(TEXT("SkinSeed"), P.SkinSeed);
 					Dynamic->SetScalarParameterValue(TEXT("SkinOil"), 0.4f + 0.8f * Oily);
 					Dynamic->SetVectorParameterValue(TEXT("SkinHairColour"), FLinearColor::FromSRGBColor(FLinearColor(P.Hair[0] * 0.8f, P.Hair[1] * 0.8f, P.Hair[2] * 0.8f).ToFColor(false)));
+					// The muscles' own lines (muscle_normal.png, tools/makehuman/mh_muscle_map.py) and veins, by the build; the veins slider at nothing still means none.
+					const colony::BodySliders Body = CreatorDrawnBody(P);
+					Dynamic->SetScalarParameterValue(TEXT("MuscleDefinition"), colony::muscleDefinition(Body));
+					Dynamic->SetScalarParameterValue(TEXT("SkinVeins"), P.Veins <= 0.0f ? 0.0f : FMath::Max(CreatorVeins(P), colony::veins(Body)));
 				}
 				for (int32 m = 0; m < 4; ++m)
 				{
@@ -1142,10 +1238,14 @@ namespace
 		// ...and a MetaHuman body type's form below it (mh_bodyform.py: f_med_nrw on women, m_med_nrw on men), on our
 		// own skeleton and anatomy.
 		Set(TEXT("MetaHumanBody"), P.bMhMesh ? 1.0f : 0.0f);
-		Set(TEXT("Heavy"), P.Weight);
-		Set(TEXT("Thin"), -P.Weight);
-		Set(TEXT("Muscular"), P.Muscle);
-		Set(TEXT("Soft"), -P.Muscle);
+		// Thin to obese, soft to a giant, where it sits, petite to big-boned (ColonySim/BodyBuild.h). "Less of it here" is a
+		// negative weight, so these are not clamped.
+		const colony::BodySliders Build = CreatorDrawnBody(P);
+		for (const colony::BodyMorph& Morph : colony::bodyMorphs(Build))
+		{
+			Mesh->SetMorphTarget(FName(UTF8_TO_TCHAR(Morph.name)), Morph.weight, false);
+		}
+		Pawn.SetBodyBuild(colony::bodyGirth(Build), colony::clothBend(Build));
 		Set(TEXT("BreastsLarge"), P.bFemale ? P.Breasts : 0.0f);
 		Set(TEXT("BreastsSmall"), P.bFemale ? -P.Breasts : 0.0f);
 		// Headgear that covers the ears tucks pointed ears in: fully covered, back to a human ear's size (nothing pokes out
@@ -1153,6 +1253,8 @@ namespace
 		const float EarKeep = P.EarCover == 2 ? 0.0f : (P.EarCover == 1 ? 0.35f : 1.0f);
 		Set(TEXT("ImpEars"), P.ImpEars * EarKeep);
 		Set(TEXT("ElfEars"), P.ElfEars * EarKeep);
+		const bool bHarpy = P.Harpy.bOn && P.bFemale;
+		Set(TEXT("HarpyEars"), bHarpy ? P.Harpy.Ears * EarKeep : 0.0f);
 		Set(TEXT("ImpFace"), P.ImpFace);
 		Set(TEXT("OrcFace"), P.OrcFace);
 		Set(TEXT("OrcBody"), P.OrcBody);
@@ -1184,11 +1286,13 @@ namespace
 		{
 			Anim->SetSoftTissueEnabled(P.bJiggle);
 			Anim->SetBreastJiggle(P.BreastJiggle);
-			Anim->SetBreastSize(P.bFemale ? P.Breasts : -1.0f, P.Weight);
+			Anim->SetBreastSize(P.bFemale ? P.Breasts : -1.0f, Build.weight);
 			Anim->SetButtSize(P.FaceShape[CreatorShapeIndex(TEXT("bodyButt"))]);
-			Anim->SetBodySoftness(P.Weight, P.Muscle, P.Older);
+			Anim->SetBodySoftness(Build.weight, Build.muscle, P.Older);
 			// The tail bones swing only under a tail on show (the imp's, or the Beast-Strain's furred one on the same bones).
 			Anim->SetTailAmount(P.Kind == ECreatorKind::Beast ? 1.0f : P.Tail);
+			Anim->SetBodyPose(colony::bodyPose(Build));
+			Anim->SetLimbLengths(P.LegLength, bHarpy ? P.Harpy.Shin : 1.0f, P.ArmLength);
 		}
 		Set(TEXT("GenitalLarge"), P.Genital);
 		Set(TEXT("GenitalSmall"), -P.Genital);
@@ -1574,6 +1678,8 @@ namespace
 	{
 		P.bFemale = bFemale;
 		P.HairStyle = -1;
+		P.Harpy.bOn = P.Harpy.bOn && bFemale;
+		P.Kind = P.Kind == ECreatorKind::Harpy && !bFemale ? ECreatorKind::Baseline : P.Kind;
 		P.Looks.bFemale = bFemale;
 		P.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		Pawns.SetLooksOverride(P.Thing, P.Looks);
@@ -2470,6 +2576,11 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						}
 						if (ImGui::RadioButton(CreatorKindNames[k], static_cast<int32>(P.Kind) == k))
 						{
+							if (static_cast<ECreatorKind>(k) == ECreatorKind::Harpy && !P.bFemale)
+							{
+								CreatorSetGender(P, true, *Pawns);
+								++State->BaseSwitches;
+							}
 							CreatorSetKind(P, static_cast<ECreatorKind>(k));
 						}
 					}
@@ -2490,6 +2601,23 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 							CreatorDrowSkin(P);
 						}
 						ImGui::SliderFloat("Red of the eyes", &P.IrisStrength, 0.2f, 1.0f, "%.2f");
+					}
+					if (P.Harpy.bOn)
+					{
+						ImGui::SeparatorText("Harpy");
+						if (ImGui::Button("Another harpy"))
+						{
+							P.Harpy = HarpyRandomLook(FMath::Rand());
+							P.Harpy.bOn = true;
+						}
+						for (const FHarpySlider& Slider : HarpySliders)
+						{
+							ImGui::SliderFloat(TCHAR_TO_UTF8(Slider.Label), &(P.Harpy.*Slider.Value), Slider.Min, Slider.Max, "%.2f");
+						}
+						for (const FHarpyColour& Colour : HarpyColours)
+						{
+							ImGui::ColorEdit3(TCHAR_TO_UTF8(Colour.Label), &(P.Harpy.*Colour.Value).R);
+						}
 					}
 					ImGui::SeparatorText("Headgear test");
 					ImGui::RadioButton("No headgear", &P.EarCover, 0);
@@ -2512,9 +2640,20 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 				if (ImGui::BeginTabItem("Body"))
 				{
 					ImGui::SliderFloat("Height", &P.Height, 0.75f, 1.15f, "%.2f");
+					ImGui::SliderFloat("Leg length", &P.LegLength, 0.9f, 1.15f, "%.2f");
+					ImGui::SliderFloat("Arm length", &P.ArmLength, 0.9f, 1.12f, "%.2f");
 					ImGui::SliderFloat("Older", &P.Older, 0.0f, 1.0f, "%.2f");
-					ImGui::SliderFloat("Thin / heavy", &P.Weight, -1.0f, 1.0f, "%.2f");
-					ImGui::SliderFloat("Soft / muscular", &P.Muscle, -1.0f, 1.0f, "%.2f");
+					bool bBuilds = CreatorPeople::BuildsOn();
+					if (ImGui::Checkbox("New body builds (untick for the old bodies)", &bBuilds))
+					{
+						CreatorPeople::SetBuildsOn(bBuilds);
+					}
+					ImGui::SliderFloat("Thin / heavy / obese", &P.Weight, -1.0f, 2.0f, "%.2f");
+					ImGui::SliderFloat("Soft / muscular / giant", &P.Muscle, -1.0f, 2.0f, "%.2f");
+					for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+					{
+						ImGui::SliderFloat(Slider.Label, &(P.*Slider.Value), -1.0f, 1.0f, "%.2f");
+					}
 					if (P.bFemale)
 					{
 						ImGui::SliderFloat("Breasts", &P.Breasts, -1.0f, 1.0f, "%.2f");
@@ -2582,6 +2721,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 					{
 						FRandomStream R(FPlatformTime::Cycles());
 						CreatorRandomize(P, R);
+						CreatorRollBuild(P, R.GetCurrentSeed());
 					}
 					ImGui::SameLine();
 					if (ImGui::Button("Random body"))
@@ -2593,6 +2733,7 @@ void USmokeTestSubsystem::BuildCreatorPhases()
 						P.Weight = R.FRandRange(-0.8f, 0.8f);
 						P.Muscle = R.FRandRange(-0.6f, 0.8f);
 						P.Breasts = R.FRandRange(-0.8f, 0.8f);
+						CreatorRollBuild(P, R.GetCurrentSeed());
 					}
 					ImGui::EndTabItem();
 				}
@@ -2950,6 +3091,7 @@ namespace
 			FRandomStream Random(Seed);
 			CreatorRandomize(Person, Random);
 		}
+		Person.Harpy = HarpyRandomLook(Seed);  // the harpy she would be; only a look that says harpy=1 turns it on
 		Person.Looks.bFemale = bFemale;
 		Person.Looks.MakeHuman = bFemale ? TEXT("CreatorFemale") : TEXT("CreatorMale");
 		return Person;
@@ -2990,6 +3132,16 @@ namespace
 	}
 }
 
+bool CreatorPeople::BuildsOn()
+{
+	return GCreatorBodyBuilds.GetValueOnGameThread() != 0;
+}
+
+void CreatorPeople::SetBuildsOn(bool bOn)
+{
+	GCreatorBodyBuilds.AsVariable()->Set(bOn ? 1 : 0, ECVF_SetByCode);
+}
+
 bool CreatorPeople::ApplyDefault(bool bFemale, ASimPawnActor& Pawn)
 {
 	FCreatorPerson Person;
@@ -3025,15 +3177,38 @@ namespace
 	FCreatorPerson CreatorLookPerson(const CreatorPeople::FLook& Look)
 	{
 		FCreatorPerson P = CreatorPeopleMake(Look.Seed, Look.bFemale);
+		if (Look.Seed >= 0 && Look.Get(TEXT("builds"), 0.0f) > 0.5f)
+		{
+			CreatorRollBuild(P, Look.Seed);
+		}
+		for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+		{
+			P.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.*Slider.Value), -1.0f, 1.0f);
+		}
 		P.Height = Look.Get(TEXT("height"), P.Height);
 		P.Sex = Look.Get(TEXT("sex"), P.Sex);
 		P.Older = Look.Get(TEXT("older"), P.Older);
 		P.Weight = Look.Get(TEXT("weight"), P.Weight);
 		P.Muscle = Look.Get(TEXT("muscle"), P.Muscle);
+		P.FatNow = Look.Get(TEXT("fatNow"), 0.0f);
+		P.MuscleNow = Look.Get(TEXT("muscleNow"), 0.0f);
 		P.Breasts = P.bFemale ? Look.Get(TEXT("breasts"), P.Breasts) : 0.0f;
 		for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 		{
 			P.FaceShape[f] = FMath::Clamp(Look.Get(CreatorFaceShapes[f].Key, P.FaceShape[f]), -1.0f, 1.0f);
+		}
+		P.LegLength = FMath::Clamp(Look.Get(TEXT("legLength"), P.LegLength), 0.9f, 1.15f);
+		P.ArmLength = FMath::Clamp(Look.Get(TEXT("armLength"), P.ArmLength), 0.9f, 1.12f);
+		P.Harpy.bOn = P.bFemale && Look.Get(TEXT("harpy"), 0.0f) > 0.5f;
+		for (const FHarpySlider& Slider : HarpySliders)
+		{
+			P.Harpy.*Slider.Value = FMath::Clamp(Look.Get(Slider.Key, P.Harpy.*Slider.Value), Slider.Min, Slider.Max);
+		}
+		for (const FHarpyColour& Colour : HarpyColours)
+		{
+			FLinearColor& Value = P.Harpy.*Colour.Value;
+			const FString Key(Colour.Key);
+			Value = FLinearColor(Look.Get(*(Key + TEXT("R")), Value.R), Look.Get(*(Key + TEXT("G")), Value.G), Look.Get(*(Key + TEXT("B")), Value.B));
 		}
 		P.Ethnicity = FMath::RoundToInt(Look.Get(TEXT("ethnicity"), static_cast<float>(P.Ethnicity)));
 		P.EthAfrican = FMath::Clamp(Look.Get(TEXT("ethAfrican"), P.EthAfrican), 0.0f, 1.0f);
@@ -3229,10 +3404,29 @@ CreatorPeople::FLook CreatorPeople::Expanded(const FLook& Look)
 	Keep(TEXT("older"), P.Older);
 	Keep(TEXT("weight"), P.Weight);
 	Keep(TEXT("muscle"), P.Muscle);
+	for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+	{
+		Keep(Slider.Key, P.*Slider.Value);
+	}
 	Keep(TEXT("breasts"), P.Breasts);
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{
 		Keep(CreatorFaceShapes[f].Key, P.FaceShape[f]);
+	}
+	Keep(TEXT("legLength"), P.LegLength);
+	Keep(TEXT("armLength"), P.ArmLength);
+	Keep(TEXT("harpy"), P.Harpy.bOn ? 1.0f : 0.0f);
+	for (const FHarpySlider& Slider : HarpySliders)
+	{
+		Keep(Slider.Key, P.Harpy.*Slider.Value);
+	}
+	for (const FHarpyColour& Colour : HarpyColours)
+	{
+		const FString Key(Colour.Key);
+		const FLinearColor& Value = P.Harpy.*Colour.Value;
+		Keep(*(Key + TEXT("R")), Value.R);
+		Keep(*(Key + TEXT("G")), Value.G);
+		Keep(*(Key + TEXT("B")), Value.B);
 	}
 	Keep(TEXT("ethnicity"), static_cast<float>(P.Ethnicity));
 	Keep(TEXT("ethAfrican"), P.EthAfrican);
@@ -3439,6 +3633,18 @@ void CreatorPeople::RandomBuild(FLook& Look)
 {
 	FCreatorPerson P = CreatorLookPerson(Look);
 	CreatorRandomFace(P, []() { return FMath::FRand(); }, false, true);
+	// Fat, muscle and frame too, the rare builds included.
+	FRandomStream R(FMath::RandRange(1, 0x7ffffff));
+	const auto Spread = [&R]() { return (R.FRand() + R.FRand() + R.FRand() - 1.5f) * 2.0f; };
+	P.Weight = FMath::Clamp((P.bFemale ? -0.15f : 0.0f) + 0.32f * Spread(), -0.8f, 0.9f);
+	P.Muscle = FMath::Clamp(0.3f * Spread(), -0.7f, 0.8f);
+	CreatorRollBuild(P, R.GetCurrentSeed());
+	Look.Values.Add(TEXT("weight"), P.Weight);
+	Look.Values.Add(TEXT("muscle"), P.Muscle);
+	for (const FCreatorBuildSlider& Slider : CreatorBuildSliders)
+	{
+		Look.Values.Add(Slider.Key, P.*Slider.Value);
+	}
 	for (int32 f = 0; f < CreatorFaceShapeCount; ++f)
 	{
 		if (CreatorFaceShapes[f].bBody)

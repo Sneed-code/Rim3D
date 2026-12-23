@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 
 #include "DrawnHit.h"
+#include "HarpyArt.h"
 #include "MeleePose.h"
 #include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
@@ -13,7 +14,10 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
+
+#include <vector>
 
 #include "PawnActor.generated.h"
 
@@ -313,6 +317,20 @@ public:
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
 	 *  wooden, prosthetic or mechanical one (cover bits 27-30), and a broken one hanging limp. */
 	void ApplyLimbs(const colony::ThingView& Now);
+	/** The harpy (docs/design/harpies.md, PawnHarpy.cpp): bird legs and wings on this pawn's own body, and the height the
+	 *  scales start at, below which neither its skin nor anything it wears is drawn. */
+	void SetHarpy(const FHarpyLook& Look);
+	/** The body's build as other systems need it (ColonySim/BodyBuild.h): how far it stands out in front (bodyGirth) and how
+	 *  much deeper its clothes fold (clothBend). */
+	void SetBodyBuild(float Girth, float ClothBend)
+	{
+		BodyGirth = Girth;
+		ClothBendScale = ClothBend;
+	}
+	float GetBodyGirth() const { return BodyGirth.Get(bHasLooks ? Looks.Weight : 0.0f); }
+	const FHarpyLook& GetHarpy() const { return Harpy; }
+	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetHarpyLegs() const { return HarpyLegs; }
+	USkeletalMeshComponent* GetHarpyWings() const { return HarpyWings; }
 	/** The limbs drawn now, by slot (null for none), for the tests. */
 	const TArray<TObjectPtr<USkeletalMeshComponent>>& GetLimbMeshes() const { return LimbMeshes; }
 	/** The trunk burst (the sim's PawnGibbed; body-health.md part F, "Trunks burst"): its chunks are thrown out from
@@ -343,6 +361,10 @@ public:
 	bool GetDrawnHeadCentre(FVector& Out) const;
 	/** The drawn body's joints for the rules of motions for two (world, cm). False without a whole drawn skeleton. */
 	bool GetFitBody(colony::pairfit::Body& Out) const;
+	/** The sliders this body is drawn with, without its face's expression (BodyTubes::Of). */
+	TArray<TPair<FName, float>> GetShapeSliders() const;
+	/** This body as tubes, as drawn now (world, cm; docs/design/no-clipping.md), and which of them are the trunk. False without a measured one. */
+	bool GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const;
 	/** The last pair fit (smoke tests, notes). */
 	const colony::pairfit::Fit& GetPairFit() const { return PairFollow.now(); }
 	/** Where the line From-To first meets the drawn body (the animated mannequin's physics shapes, which every body
@@ -560,6 +582,8 @@ private:
 	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
+	TOptional<float> BodyGirth;
+	float ClothBendScale = 1.0f;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
 	TWeakObjectPtr<const USkeletalMesh> GarmentBendRestMesh;
 	TArray<int32> GarmentBendBones;
@@ -582,6 +606,18 @@ private:
 	uint32 BodyCoverBits = 0;
 	/** The natural limbs' skin hidden under a fitted wooden, prosthetic or mechanical limb (MakeHumanLimbCoverBit + slot). */
 	uint32 LimbCoverBits = 0;
+	FHarpyLook Harpy;
+	TWeakObjectPtr<const USkeletalMesh> HarpyBody;  // the body mesh the parts were hung on
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USkeletalMeshComponent>> HarpyLegs;  // left, right
+	UPROPERTY(Transient)
+	TObjectPtr<USkeletalMeshComponent> HarpyWings;
+	float HarpyWingFold = -1.0f;  // seconds into the wings' clip (HarpyArt.h); -1 not posed yet
+	void DestroyHarpy();
+	void SeatHarpyWings();
+	void PoseHarpyWings(float Fold);
+	void SetHarpyLine(UMeshComponent* Mesh) const;
+	void UpdateHarpy(const colony::ThingView& Now, bool bSeated, float DeltaTime);
 	/** One drawn limb per slot (colony::LimbSlot), the garment it shows and the tiers and broken bits last applied. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USkeletalMeshComponent>> LimbMeshes;
@@ -611,6 +647,8 @@ private:
 	FString AppliedMakeHuman;
 	/** The character screen's look text put on the MakeHuman body (ApplyCreatorLook); cleared when the body is remade. */
 	FString AppliedCreatorLook;
+	/** Whether the new body builds were on when that look was put on (CreatorPeople::BuildsOn): put on again when switched. */
+	bool bAppliedBuilds = true;
 	void ApplyMakeHuman(USimPawnSubsystem& Pawns);
 	bool bHairHidden = false;
 	int32 ApparelRebuilds = 0;
@@ -839,6 +877,8 @@ private:
 	void UpdateKissLean(const USimSubsystem& Bridge, const colony::ThingView& Now, float Delta);
 	/** A motion for two, or a hand on a patient: hands, back and head carried over to the other's body as it is drawn,
 	 *  whatever the two sizes (colony::pairfit, docs/design/pair-motions.md). */
+	/** Tells the body what to stay out of: itself, whoever it is with, what it rides. */
+	void UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now);
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
@@ -853,6 +893,8 @@ private:
 	int32 PainFacesShown = 0;
 	// Live faces (docs/design/faces-mocap.md): facial capture played on the MakeHuman face by the sim's mood, talk,
 	// breaks, fights, pain, sleep and death, near the camera; the fight faces go on top.
+	/** Draws the body with its rounder outline (its second level of detail) near the camera, when it has one. */
+	void UpdateSmoothOutline();
 	void UpdateLiveFace(const colony::ThingView& Now, float GameDelta, float RealDelta);
 	FPawnFacePreview FacePreview;     // the character screen's expression viewer, over everything else while on
 	FPawnFacePlayer LiveFace;
@@ -1086,6 +1128,7 @@ private:
 	float DrawnYaw = 0.0f;
 	/** Riding: degrees its chest is turned from the way its seat points, to shoot (riding.md). */
 	float RideTwist = 0.0f;
+	double SeatRiseCm = 0.0;  // how much higher this body sits than its hip joints alone say, so its rump and belly stay out of the mount
 	float DrawnYawRate = 0.0f;
 	/** The character screen's turntable (SetPreviewSpin), on top of the facing. */
 	float PreviewSpin = 0.0f;

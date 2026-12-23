@@ -6,7 +6,7 @@ universal rules, cheap, efficient, applies to all". So: no clip and no pair of p
 **What was wrong.** The captured clips of a pair fit two people of one size. The game only spaced the two by their mean
 height, so with a tall and a short pawn a hug's hands lay on faces and in heads, a couple's arm went through the shorter
 one's head, and a proposal's hands missed each other. Heights run from 0.88 to 1.05 of 1.80 m; build matters far less
-(1 to 4 cm of girth).
+(1 to 4 cm of girth; 12 cm on a giant and obese body).
 
 **The rule** (`colony::pairfit`, `PairFit.h`; plain C++, tested in `PairFitTests.cpp`):
 
@@ -16,7 +16,7 @@ one's head, and a proposal's hands missed each other. Heights run from 0.88 to 1
 2. *Lean.* The taller of two who hold each other bends from the waist by half the shoulders' difference, 24 degrees at most.
 3. *Eyes.* Both tip their heads by what the difference in height puts between their eyes (28 degrees at most).
 4. *Heads clear.* Two heads in one place part, each to the side it is already on.
-5. *Spacing.* Mean height, plus a little for a heavy body. Pairs that hold each other stand nearer (`closer`): the camera
+5. *Spacing.* Mean height, plus a little for a heavy body and its real room for a giant or obese one (5.5 cm for every step past heavy, `kFitHuge`). Pairs that hold each other stand nearer (`closer`): the camera
    can't see exactly how far apart two bodies are when one hides the other.
 6. *Can't reach.* Short arms round a big body go lower and to the near side; a hand that still can't get there stays with
    the clip rather than point at it.

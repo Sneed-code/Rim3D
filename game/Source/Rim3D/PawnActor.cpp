@@ -14,6 +14,9 @@
 #include "Retargeter/IKRetargeter.h"
 #include "CreatorPeople.h"
 #include "CrowdTiming.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
+#include "BodyTubes.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "GarmentCoverData.h"
@@ -104,6 +107,8 @@ namespace
 		TEXT("1 plays facial capture on MakeHuman faces near the camera (docs/design/faces-mocap.md), 0 still faces."), ECVF_Default);
 	TAutoConsoleVariable<float> GPawnLiveFaceMetres(TEXT("Pawns.LiveFaceMetres"), 15.0f,
 		TEXT("How near the camera (metres) a face plays its facial capture."), ECVF_Default);
+	TAutoConsoleVariable<float> GPawnSmoothOutlineMetres(TEXT("Pawns.SmoothOutlineMetres"), 7.0f,
+		TEXT("How near the camera (metres) a body is drawn with its rounder outline (docs/design/body-builds.md); 0 never."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnLipSync(TEXT("Pawns.LipSync"), 1,
 		TEXT("1 moves a pawn's mouth with whatever voice clip it plays (docs/design/faces-mocap.md \"Lip sync\"), 0 off."), ECVF_Default);
 	TAutoConsoleVariable<int32> GPawnSkin4K(TEXT("Pawns.Skin4K"), 1,
@@ -652,7 +657,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(true, Seat.Hip, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
+			SeatAnim->SetSeat(true, Seat.Hip + SeatUp * SeatRiseCm, Seat.FootL, Seat.FootR, Seat.HandL, Seat.HandR, SeatForward, SeatUp, !RideDraw::HasGunUp(*GetWorld(), Bridge, Now),
 				bClimbs ? ClimbSeated : 1.0f);
 		}
 	}
@@ -666,7 +671,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DrawnYawRate = 0.0f;
 		if (SeatAnim)
 		{
-			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
+			SeatAnim->SetSeat(ClimbSeated > 0.001f, LastSeat.Hip + LastSeat.Frame.GetUnitAxis(EAxis::Z) * SeatRiseCm, LastSeat.Foot[0], LastSeat.Foot[1], LastSeat.Hand[0], LastSeat.Hand[1],
 				LastSeat.Frame.GetUnitAxis(EAxis::X), LastSeat.Frame.GetUnitAxis(EAxis::Z), true, ClimbSeated);
 		}
 	}
@@ -683,6 +688,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			SeatAnim->SetSeat(false);
 			RideTwist = 0.0f;
+			SeatRiseCm = 0.0;
 		}
 		SetActorLocationAndRotation(Location, FRotator(0.0, DrawnYaw + PreviewSpin, 0.0));
 	}
@@ -690,14 +696,17 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		DeltaTime, bTeleported);
 	ApplySevered(Now.severed);
 	ApplyLimbs(Now);
+	UpdateHarpy(Now, SeatAnim && SeatAnim->IsSeated(), DeltaTime);
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
+	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
 	{
 		UpdateTossed(Bridge, Now, Location, DeltaTime, static_cast<float>(FMath::Max(Speed, 0)));
 	}
+	UpdateSmoothOutline();
 	if (bRagdoll)
 	{
 		if (bTossed)
@@ -1604,7 +1613,8 @@ void ASimPawnActor::ApplyLooks(USimPawnSubsystem& Pawns, const FSimPawnLooks& In
 
 void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 {
-	if (Text == AppliedCreatorLook)
+	const bool bBuilds = CreatorPeople::BuildsOn();
+	if (Text == AppliedCreatorLook && bBuilds == bAppliedBuilds)
 	{
 		return;
 	}
@@ -1616,6 +1626,7 @@ void ASimPawnActor::ApplyCreatorLook(const FString& Text)
 	}
 	if (CreatorPeople::Apply(Look, *this))
 	{
+		bAppliedBuilds = bBuilds;
 		AppliedCreatorLook = Text;
 	}
 }
@@ -1658,6 +1669,8 @@ void ASimPawnActor::ApplyMakeHuman(USimPawnSubsystem& Pawns)
 			bHeadwearDrawn = false;
 			GarmentCoverBits = 0;
 			bApparelApplied = false;
+			DestroyHarpy();
+			HarpyBody.Reset();
 			MakeHumanMesh->DestroyComponent();
 			MakeHumanMesh = nullptr;
 		}
@@ -2483,6 +2496,8 @@ bool ASimPawnActor::MakeSuit(USimPawnSubsystem& Pawns, const FSimWornPiece& Piec
 void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::SuitPlace Place, float DeltaTime, bool bAtOnce)
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
+	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
+	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
@@ -2627,6 +2642,7 @@ void ASimPawnActor::ApplyGarments(USimPawnSubsystem& Pawns, const FSimPawnAppare
 			if (WornMeshItems[I] == Piece.Item && WornMeshes.IsValidIndex(I) && WornMeshes[I])
 			{
 				StyleGarment(WornMeshes[I], Piece);
+				SetHarpyLine(WornMeshes[I]);
 				WornMeshes[I]->SetCustomPrimitiveDataFloat(MakeHumanGarmentTuckIndex, Piece.bTuckIn ? WaistTopCm : MakeHumanGarmentNoTuck);
 				// A cut of several garments ("UniformJacket+TacticalVest"): each next one sits a layer further out, so the
 				// vest goes over the jacket instead of through it.
@@ -2731,6 +2747,13 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 			Out.Add(Limb);  // an artificial limb follows the body's build like a garment
 		}
 	}
+	for (USkeletalMeshComponent* Leg : HarpyLegs)
+	{
+		if (Leg)
+		{
+			Out.Add(Leg);
+		}
+	}
 	for (const TWeakObjectPtr<USkeletalMeshComponent>& End : StumpEnds)
 	{
 		if (End.IsValid())
@@ -2742,7 +2765,7 @@ void ASimPawnActor::GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInline
 
 void ASimPawnActor::SyncGarmentMorphs()
 {
-	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && StumpEnds.IsEmpty()))
+	if (!MakeHumanMesh || (WornMeshes.IsEmpty() && LimbMeshes.IsEmpty() && HarpyLegs.IsEmpty() && StumpEnds.IsEmpty()))
 	{
 		return;
 	}
@@ -2975,6 +2998,10 @@ void ASimPawnActor::UpdateGarmentBends()
 	{
 		return;
 	}
+	for (float& Weight : Weights)
+	{
+		Weight *= ClothBendScale;  // a big body's cloth folds deeper (colony::clothBend)
+	}
 	// Set only what changed by more than a hair (each change re-uploads the garment's morphs).
 	bool bChanged = GarmentBendWeights.Num() != colony::bends::kMorphCount;
 	for (int32 I = 0; !bChanged && I < colony::bends::kMorphCount; ++I)
@@ -3165,6 +3192,43 @@ void ASimPawnActor::UpdateFightFace(const USimSubsystem& Bridge, const colony::T
 	if (!bLiveFaceActive && (PainFace != OldPain || AngryFace != OldAngry || (FaceBaseMesh.Get() != MakeHumanMesh.Get() && (PainFace > 0.0f || AngryFace > 0.0f))))
 	{
 		ApplyFightFace();
+	}
+}
+
+void ASimPawnActor::UpdateSmoothOutline()
+{
+	// The body's second level of detail is the same body with a rounder outline (tools/makehuman/mh_smooth.py): near the
+	// camera only, and only with the new bodies switched on (docs/design/body-builds.md).
+	USkeletalMeshComponent* Mesh = MakeHumanMesh.Get();
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Asset || Asset->GetLODNum() < 2)
+	{
+		return;
+	}
+	bool bNear = false;
+	const float Metres = GPawnSmoothOutlineMetres.GetValueOnGameThread();
+	const APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (Metres > 0.0f && Controller && Controller->PlayerCameraManager && CreatorPeople::BuildsOn())
+	{
+		const double Reach = Metres * 100.0 * (Mesh->GetForcedLOD() == 2 ? 1.15 : 1.0);
+		bNear = FVector::DistSquared(Controller->PlayerCameraManager->GetCameraLocation(), Mesh->GetComponentLocation()) < Reach * Reach;
+	}
+	const int32 Wanted = bNear ? 2 : 1;  // counted from 1
+	if (bNear)
+	{
+		// What is hidden on the body (hair under a hat, a skirt's pubic hair) is hidden by level.
+		for (int32 Slot = 0; Slot < Asset->GetMaterials().Num(); ++Slot)
+		{
+			const bool bShown = Mesh->IsMaterialSectionShown(Slot, 0);
+			if (Mesh->IsMaterialSectionShown(Slot, 1) != bShown)
+			{
+				Mesh->ShowMaterialSection(Slot, 0, bShown, 1);
+			}
+		}
+	}
+	if (Mesh->GetForcedLOD() != Wanted)
+	{
+		Mesh->SetForcedLOD(Wanted);
 	}
 }
 
@@ -7394,8 +7458,97 @@ bool ASimPawnActor::GetFitBody(colony::pairfit::Body& Out) const
 	// Ahead = right x up, both along the body itself (it may lie or hang).
 	Out.front = colony::arm::normal(colony::arm::cross(colony::arm::sub(Out.shoulder[1], Out.shoulder[0]), colony::arm::sub(Out.neck, Out.pelvis)));
 	Out.size = 100.0 * GetBodyScale();
-	Out.girth = bHasLooks ? Looks.Weight : 0.0;
+	Out.girth = GetBodyGirth();
 	return true;
+}
+
+TArray<TPair<FName, float>> ASimPawnActor::GetShapeSliders() const
+{
+	TArray<TPair<FName, float>> Out;
+	if (MakeHumanMesh)
+	{
+		for (const TPair<FName, float>& One : MakeHumanMesh->GetMorphTargetCurves())
+		{
+			if (FMath::Abs(One.Value) >= 0.01f && !LiveFaceSet.Contains(One.Key) && !FaceBase.Contains(One.Key))
+			{
+				Out.Add(One);
+			}
+		}
+	}
+	return Out;
+}
+
+bool ASimPawnActor::GetBodyTubes(std::vector<colony::unclip::Tube>& Out, std::vector<unsigned char>& OutTrunk) const
+{
+	const USkeletalMesh* Asset = MakeHumanMesh ? MakeHumanMesh->GetSkeletalMeshAsset() : nullptr;
+	const BodyTubes::FBody* Mine = Asset ? BodyTubes::Of(*Asset, GetShapeSliders()) : nullptr;
+	if (!Mine)
+	{
+		return false;
+	}
+	BodyTubes::PlaceDrawn(*MakeHumanMesh, *Mine, Out);
+	OutTrunk = Mine->Trunk;
+	return !Out.empty();
+}
+
+void ASimPawnActor::UpdateUnclip(const USimSubsystem& Bridge, const colony::ThingView& Now)
+{
+	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	if (!Anim)
+	{
+		return;
+	}
+	FUnclipInput Input;
+	const UWorld* World = GetWorld();
+	const USkeletalMesh* Asset = MakeHumanMesh->GetSkeletalMeshAsset();
+	if (!bRagdoll && World && Asset && UMakeHumanAnimInstance::UnclipReaches(*World, GetActorLocation()))
+	{
+		Input.Body = BodyTubes::Of(*Asset, GetShapeSliders());
+	}
+	if (Input.Body)
+	{
+		// Whoever it holds, hugs, tends or kisses: each gives way by half, but one that lies limp gives none.
+		const colony::MotionView* View = PawnMotionView(Bridge, Now);
+		const colony::Entity With = View && View->with != colony::kNoEntity ? View->with : PawnIsKissing(Bridge, Now) ? Now.talkWith : colony::kNoEntity;
+		const USimPawnSubsystem* Pawns = With != colony::kNoEntity ? World->GetSubsystem<USimPawnSubsystem>() : nullptr;
+		const ASimPawnActor* Partner = Pawns ? Pawns->FindPawn(With) : nullptr;
+		FUnclipInput::FOther Theirs;
+		if (Partner && Partner != this && FVector::DistSquared(Partner->GetActorLocation(), GetActorLocation()) < FMath::Square(300.0) && Partner->GetBodyTubes(Theirs.Tubes, Theirs.Trunk))
+		{
+			Theirs.Share = Partner->bRagdoll ? 1.0 : 0.5;
+			Input.Others.push_back(MoveTemp(Theirs));
+		}
+		// What it rides: legs beside the barrel, not in it. The hips stay in the saddle.
+		const USimAnimalSubsystem* Beasts = Now.mount != colony::kNoEntity ? World->GetSubsystem<USimAnimalSubsystem>() : nullptr;
+		const ASimAnimalActor* Beast = Beasts ? Beasts->FindAnimal(Now.mount) : nullptr;
+		const USkeletalMeshComponent* BeastMesh = Beast ? Beast->GetBody() : nullptr;
+		const USkeletalMesh* BeastAsset = BeastMesh ? BeastMesh->GetSkeletalMeshAsset() : nullptr;
+		if (const BodyTubes::FBody* Mount = BeastAsset ? BodyTubes::Of(*BeastAsset, TArray<TPair<FName, float>>()) : nullptr)
+		{
+			FUnclipInput::FOther Back;
+			BodyTubes::PlaceDrawn(*BeastMesh, *Mount, Back.Tubes);
+			Back.Trunk.assign(Back.Tubes.size(), 0);
+			// A thick body sits higher: measured on what is drawn, less what it is raised by already.
+			std::vector<colony::unclip::Tube> Own;
+			BodyTubes::PlaceDrawn(*MakeHumanMesh, *Input.Body, Own);
+			if (Anim->IsSeated() && LastSeat.bSet && Own.size() == Input.Body->Rig.tubes().size())
+			{
+				const FVector SeatUp = LastSeat.Frame.GetUnitAxis(EAxis::Z);
+				const colony::arm::V3 Down = BodyTubes::V(SeatUp * -SeatRiseCm);
+				for (colony::unclip::Tube& Tube : Own)
+				{
+					Tube.a = colony::arm::add(Tube.a, Down);
+					Tube.b = colony::arm::add(Tube.b, Down);
+				}
+				const double Want = colony::unclip::seatRise(Input.Body->Rig, Own, colony::unclip::Other{Back.Tubes.data(), static_cast<int>(Back.Tubes.size()), 1.0, nullptr},
+					BodyTubes::V(SeatUp), 1.5, 15.0);
+				SeatRiseCm = FMath::FInterpTo(SeatRiseCm, Want, static_cast<double>(World->GetDeltaSeconds()), 4.0);
+			}
+			Input.Others.push_back(MoveTemp(Back));
+		}
+		Input.bMayShift = !Anim->IsSeated() && Now.posture != colony::PawnPosture::Lie;
+	}
+	Anim->SetUnclip(MoveTemp(Input));
 }
 
 void ASimPawnActor::UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta)

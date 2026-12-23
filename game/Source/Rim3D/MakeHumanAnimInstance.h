@@ -10,7 +10,9 @@
 #include "ColonySim/HairStrands.h"
 
 #include "ColonySim/ArmPose.h"
+#include "ColonySim/BodyBuild.h"
 #include "ColonySim/Looks.h"
+#include "UnclipNode.h"
 
 #include "MakeHumanAnimInstance.generated.h"
 
@@ -361,6 +363,36 @@ struct FMakeHumanSuitNode : public FAnimNode_SkeletalControlBase
 	FBoneReference Root;
 	FBoneReference Upper[2], Lower[2], Hand[2], Thigh[2];  // 0 left, 1 right
 	colony::SuitBody Suit;
+	// The body's own proportions (the creator's sliders), times its base's: the legs and arms stretched along their bones, the
+	// feet and hands kept their size and the hips raised by as much as the lower foot went down.
+	FBoneReference Calf[2], Foot[2];
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;  // the shins again, on top (a harpy's)
+	float ArmLength = 1.0f;
+	// The build's own part (colony::BodyPose, docs/design/body-builds.md): the shoulders and hips further apart, the hands' and
+	// feet's size, and how far a hanging arm and a standing leg keep clear of a wide body.
+	colony::BodyPose Build;
+	// The legs keep the clip's footfalls whatever their length: the feet stay where the motion puts them, the hips go as high
+	// as both legs allow and the knees take up the rest. A harpy's foot (docs/design/harpies.md) stands on its toes, the heel
+	// Suit.sole up; its toes and back claw are longer than a human foot, so they are kept from dipping into the ground.
+	FBoneReference Ball[2];
+	bool bHarpyFeet = false;
+	float ToesForwardCm = 0.0f;  // how much further ahead of the ankle than a human's the raised foot's toes stand
+	float ClawBehindCm = 1.0f;   // how far behind the ankle the back claw meets the ground
+	bool bRest = false;          // the rest pose below is known
+	FQuat RestFoot[2] = {FQuat::Identity, FQuat::Identity};  // component space, standing
+	FQuat RestThigh[2] = {FQuat::Identity, FQuat::Identity};
+	FQuat RestBall[2] = {FQuat::Identity, FQuat::Identity};
+	double RestFootZ = 0.0;
+	double RestBallZ = 0.0;
+	double RestHipZ = 0.0;
+	/** The standing pose of the mesh, for the rule above (game thread, once). */
+	void SetRest(const FReferenceSkeleton& Skeleton);
+	/** The legs (thigh, calf, foot; already stretched) bent so the feet land as the clip's do, and the hips' lift that goes with it. */
+	void FitLegs(const FTransform& ClipFootL, const FTransform& ClipFootR, const FTransform& ClipBallL, const FTransform& ClipBallR,
+				 FTransform (&LegT)[2][3], FTransform (&BallT)[2], FVector& Lift) const;
+	bool FitsLegs() const { return bHarpyFeet || LegLength != 1.0f || ShinLength != 1.0f; }
+	bool HasLengths() const { return LegLength != 1.0f || ShinLength != 1.0f || ArmLength != 1.0f; }
 
 	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
 	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
@@ -424,6 +456,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
 	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
+	FUnclipNode Unclip;              // limbs out of this body and the one it is with (after the arms, docs/design/no-clipping.md)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
 
@@ -540,6 +573,14 @@ public:
 	FMakeHumanHandGoal PairHandGoals[2];  // 0 left, 1 right
 	float HeadNod = 0.0f;
 	float HeadAside = 0.0f;
+	/** What to keep out of from now on (docs/design/no-clipping.md), world space; an empty one lets the rule go. */
+	void SetUnclip(FUnclipInput&& InInput) { UnclipInput = MoveTemp(InInput); }
+	const FUnclipInput& GetUnclip() const { return UnclipInput; }
+	/** Whether a body there is near enough to the camera for the rule. */
+	static bool UnclipReaches(const UWorld& World, const FVector& Where);
+	/** The deepest touch as animated and as drawn (cm) and what the rule cost (ms), last frame, for the tests; false while it doesn't run. */
+	bool GetUnclipReport(double& OutBefore, double& OutAfter, double& OutMs) const;
+	FUnclipInput UnclipInput;
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,
@@ -566,6 +607,29 @@ public:
 	void SetSuitBody(const colony::SuitBody& InSuit) { SuitBody = InSuit; }
 	const colony::SuitBody& GetSuitBody() const { return SuitBody; }
 	colony::SuitBody SuitBody;
+	/** The body's own leg, shin and arm lengths (FMakeHumanSuitNode), times its base's. */
+	void SetLimbLengths(float Leg, float Shin, float Arm)
+	{
+		LegLength = FMath::Clamp(Leg, 0.8f, 1.35f);
+		ShinLength = FMath::Clamp(Shin, 0.8f, 1.35f);
+		ArmLength = FMath::Clamp(Arm, 0.8f, 1.25f);
+	}
+	/** The build's joints, hands and feet (FMakeHumanSuitNode). */
+	void SetBodyPose(const colony::BodyPose& InPose) { BodyPose = InPose; }
+	colony::BodyPose BodyPose;
+	float LegLength = 1.0f;
+	float ShinLength = 1.0f;
+	float ArmLength = 1.0f;
+	/** A harpy's feet (FMakeHumanSuitNode): the toes this far ahead of a raised heel, the back claw this far behind it. */
+	void SetHarpyFeet(bool bOn, float ForwardCm, float BehindCm)
+	{
+		bHarpyFeet = bOn;
+		ToesForwardCm = ForwardCm;
+		ClawBehindCm = FMath::Max(BehindCm, 1.0f);
+	}
+	bool bHarpyFeet = false;
+	float ToesForwardCm = 0.0f;
+	float ClawBehindCm = 1.0f;
 	/** Astride a seat (FMakeHumanSeatNode), all in world space: the saddle's top, the foot pads, the hand grips and the
 	 *  seat's forward and up; off with bOn false. Set every frame while riding (ASimPawnActor). */
 	void SetSeat(bool bOn, const FVector& InHip = FVector::ZeroVector, const FVector& InFootL = FVector::ZeroVector, const FVector& InFootR = FVector::ZeroVector,

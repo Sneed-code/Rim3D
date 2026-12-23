@@ -42,7 +42,7 @@ struct Body {
     V3 knee[2];
     V3 front;             // roughly the way it looks (says which side is the front; the joints say exactly where)
     double size = 100.0;  // its height over 1.80 m, times a metre in these units (Unreal: 100 for the 1.80 m man)
-    double girth = 0.0;   // -1 thin .. 1 heavy (PawnLooks::weight)
+    double girth = 0.0;   // -1 thin .. 1 heavy .. 3 giant and obese (bodyGirth)
 };
 
 // The surface at a spot of a body, and the way out of the skin there. False for None.

@@ -1007,6 +1007,10 @@ struct PawnLooksView {
     std::vector<LooksMark> tattoos;
     std::vector<LooksMark> scars;
     std::string creator;  // the character creator's look text (PawnLooks::creator), or empty
+    uint8_t builds = 0;    // PawnLooks::builds
+    // What food and work have made of a colonist (Needs::fat, muscle), in steps of a twentieth: no redress every second.
+    float fatNow = 0.0f;
+    float muscleNow = 0.0f;
     // Every field, so the drawing can keep what it worked out from a look until any of it changes.
     bool operator==(const PawnLooksView&) const = default;
 };

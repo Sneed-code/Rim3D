@@ -3192,9 +3192,14 @@ def _clear_cloth_edges(verts, covered, g, margin=0.03, wide=None, wide_margin=0.
 
 
 def _cover_raster(bits, uv, size, faces, mask):
-    """Sets `mask` in `bits` (size x size, on the body's UVs) under each face (vertex ids, loop ids)."""
+    """Sets `mask` in `bits` (size x size, on the body's UVs) under each face (vertex ids, loop ids). A face with corners on
+    different islands of the skin map is left out: it is a sliver at a seam, but on the map it lies across everything in
+    between (the woman's crotch cut strips of skin off a forearm, the ribs and the thighs with every pair of trousers)."""
     import numpy as np
+    from mh_cover_gaps import at_seam
     for _, loops in faces:
+        if at_seam([uv[k] for k in loops]):
+            continue
         a, b, c = (uv[k] * size for k in loops)
         lo = np.floor(np.minimum(np.minimum(a, b), c)).astype(int)
         hi = np.ceil(np.maximum(np.maximum(a, b), c)).astype(int)

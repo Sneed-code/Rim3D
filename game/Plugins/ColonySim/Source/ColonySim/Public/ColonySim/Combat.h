@@ -5,6 +5,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/WeaponSlot.h"
 
@@ -819,6 +820,7 @@ private:
     const Weather* weather_ = nullptr;
     Plants* plants_ = nullptr;
     const TraitBook* traits_ = nullptr;
+    PhysiqueRules physique_;
     const TalentSystem* talents_ = nullptr;
     const InspirationSystem* inspirations_ = nullptr;
     std::function<void(Entity)> beforeDestroy_;

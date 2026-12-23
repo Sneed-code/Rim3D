@@ -64,7 +64,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable,
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, TEXT("Pawns.BodyBuilds"),
 		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
 	};
 
@@ -398,6 +398,16 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// The new body builds (docs/design/body-builds.md; sneed 2026-12-23: a tick box, to compare with the old bodies): at once.
+	{
+		bool bBuilds = GfxGetInt(TEXT("Pawns.BodyBuilds"), 1) != 0;
+		if (ImGui::Checkbox("New body builds: petite to obese to giant (untick for the old bodies)##Gfx", &bBuilds))
+		{
+			GfxSetInt(TEXT("Pawns.BodyBuilds"), bBuilds ? 1 : 0);
+			bChanged = true;
+		}
+	}
+
 	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
 	{
 		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
@@ -444,6 +454,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
+		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);

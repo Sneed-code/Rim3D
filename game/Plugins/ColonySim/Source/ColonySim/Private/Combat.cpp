@@ -845,6 +845,7 @@ CombatSystem::CombatSystem(Things& things, Map& map, HealthSystem& health)
       model_(std::make_unique<CombatModel>(things.defs(), health)),
       apparelStats_(std::make_unique<ApparelStats>(things.defs())),
       motion_(std::make_unique<BodyMotionSystem>(things, map)) {
+    physique_ = PhysiqueRules::read(things.defs());
     windowLintelDm_ = static_cast<float>(WindowNumbers::read(things.defs()).lintelDm);
     motion_->setMass([this](Entity pawn) { return bodySize_ ? bodySize_(pawn) : 1.0f; });
     motion_->setAble([this](Entity pawn) { return !health_.incapacitated(pawn); });
@@ -3440,6 +3441,7 @@ float CombatSystem::traitMeleeDamage(Entity pawn) const {
     const Health* health = things_.registry().valid(pawn) ? things_.registry().try_get<Health>(pawn) : nullptr;
     return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f) *
            (health != nullptr ? health->meleeFactor : 1.0f) *  // juggernaut serum
+           (things_.registry().valid(pawn) ? physique_.melee(things_.registry().try_get<Needs>(pawn)) : 1.0f) *
            talentFactor(pawn, "meleeDamage");
 }
 
