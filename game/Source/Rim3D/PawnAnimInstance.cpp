@@ -1,5 +1,6 @@
 #include "PawnAnimInstance.h"
 #include "PawnActor.h"
+#include "PawnLifeNode.h"
 
 #include "Animation/AnimInstanceProxy.h"
 #include "Animation/AnimMontage.h"
@@ -754,10 +755,12 @@ struct FSimPawnAnimInstanceProxy : public FAnimInstanceProxy
 protected:
 	virtual void Initialize(UAnimInstance* InAnimInstance) override
 	{
-		// The graph is five native nodes: the hit layer over the upper-body slot (staggers, the player's swings) over
+		// The graph is six native nodes: the life layer (looks, breath, lean) over the hit layer over the upper-body slot (staggers, the player's swings) over
 		// the montage slot (actions, whole-body clips) over the hold layer over the locomotion.
 		HitLayer.Source = &UpperSlot;
 		HitLayer.Proxy = this;
+		LifeLayer.Source = &HitLayer;
+		LifeLayer.Life = &Inputs.Life;
 		UpperSlot.Source = &Slot;
 		UpperSlot.Proxy = this;
 		Slot.Source = &Upper;
@@ -767,7 +770,7 @@ protected:
 		FAnimInstanceProxy::Initialize(InAnimInstance);
 	}
 
-	virtual FAnimNode_Base* GetCustomRootNode() override { return &HitLayer; }
+	virtual FAnimNode_Base* GetCustomRootNode() override { return &LifeLayer; }
 
 	virtual void PreUpdate(UAnimInstance* InAnimInstance, float DeltaSeconds) override
 	{
@@ -860,6 +863,7 @@ public:
 
 private:
 	FSimPawnHitLayerNode HitLayer;
+	FSimPawnLifeNode LifeLayer;
 	FSimPawnUpperSlotNode UpperSlot;
 	FSimPawnSlotNode Slot;
 	FSimPawnUpperNode Upper;

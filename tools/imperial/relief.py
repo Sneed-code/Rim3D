@@ -324,6 +324,28 @@ def orbit(r, ball=True):
     return [g] + ([Point(.92 * r * math.cos(math.radians(40)), .92 * r * math.sin(math.radians(40))).buffer(.15 * r, 8)] if ball else [])
 
 
+ON_MARK = []
+MARKS = []  # every place the emblem stands on: filled while a piece is built, read by new_emblem.py
+
+
+def insignia(part, f, x, y, r, lift, h=.003, kind="free", stand_in=None, mat="brass", step=.006, on_map=None, nr=None, cover=()):
+    """The Concord's emblem (emblem.py) on a map at x, y; r is its ring. The painter only sees a plain stand-in, because the emblem brings its own
+    finished picture: new_emblem.py takes the stand-in off the painted piece and lays the emblem there. kind: "free", "medal" (on its engraved
+    disc) or "cloth" (woven). stand_in: outlines, drawn at once, or None when the caller draws it as a painted mark. on_map and nr: the emblem's
+    own surface and size where they differ from the stand-in's. cover: shapes (bmesh, matrix, slot) that belong to the stand-in."""
+    base = part
+    while hasattr(base, "p") and not hasattr(base, "bm"):
+        base = base.p
+    a = len(base.bm.verts)
+    for s in stand_in or []:
+        emb(part, f, x, y, [s], lift, h, mat, 0, step)
+    for bm, m, slot in cover:
+        part.add(bm, m, slot)
+    MARKS.append(dict(part=base, to=part, old=(a, len(base.bm.verts)), f=on_map or f, under=f, was=r, x=x, y=y, r=nr or r, lift=lift, h=h, kind=kind, painted=stand_in is None))
+    if ON_MARK:
+        ON_MARK[0](MARKS[-1])  # now, not after the build: many maps hang on names that change further down in the script
+
+
 def star8(r):
     """The eight-pointed star of the Concord: four long points, four short, each with a ridge."""
     return [Polygon(star(r * .62, r * .20, 8, 90, None)), Polygon(star(r, r * .17, 4, 90)).buffer(0)]

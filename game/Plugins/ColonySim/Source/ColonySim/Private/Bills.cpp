@@ -140,6 +140,9 @@ BillSystem::BillSystem(Things& things, const DefDatabase& defs) : things_(things
         }
         recipe.growDays = static_cast<float>(def.number("growDays", 1.0));
         recipe.repairAircraft = static_cast<float>(def.number("repairAircraft", 0.0));
+        recipe.starshipSection = def.text("starshipSection");
+        recipe.starshipFuel = static_cast<float>(def.number("starshipFuel", 0.0));
+        recipe.starshipMend = static_cast<float>(def.number("starshipMend", 0.0));
         for (const std::string& name : def.keys("products")) {
             const DefId item = defs_.idOf("Things", name);
             if (item.valid()) {

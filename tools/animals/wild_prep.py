@@ -23,7 +23,8 @@ stray plants, half a million triangles, one long clip, a walk but no idle. Each 
     "act" plays keys over the clip for what a file has no movement for (the T-rex's roar, sleep, flinch and death): see
     act(); the bones it moves are named once in the prep's "rig".
     "hold": bone keeps that bone over one spot (a leap that carries the body off), and with "ahead": [from, to] moves it
-    that far forward in metres instead, by the clip's own way; "reverse": true plays it backwards.
+    that far forward in metres instead, by the clip's own way; "reverse": true plays it backwards. "slow" below 1 is faster;
+    "bold": 1.3 moves the spine, neck and tail (`rig` "bold") that much further; "low": 0.4 makes a leap that much lower.
     {"parts": [clip, clip ...], "join": frames} plays several one after the other, flowing into each other.
   - a clip that carries the body forward is put back on the spot
   - `middle` names a bone of the back to centre it on, sideways
@@ -277,8 +278,9 @@ def aimed(pose, names, pivot, was, now):
         pose[n] = move @ pose[n]
 
 
-def crouched(rig, pose, legs, drop, lean):
-    """Lowers the body by `drop` metres with its feet where they are: the shank of the foot goes flat, the knee forward."""
+def crouched(rig, pose, legs, drop, lean, fore=0.0):
+    """Lowers the body by `drop` metres, and carries it `fore` metres forward, with its feet where they are: the shank of the
+    foot goes flat, the knee forward."""
     feet = {}
     for leg in legs:
         thigh, shin, shank = (rig.bone(n) for n in leg[:3])
@@ -286,7 +288,7 @@ def crouched(rig, pose, legs, drop, lean):
         kept = {n: pose[n].copy() for toe in toes for n in rig.under[toe]}
         feet[thigh] = (shin, shank, toes, kept, pose[shank].translation.copy())
     for n in pose:
-        pose[n] = Matrix.Translation((0.0, 0.0, -drop)) @ pose[n]
+        pose[n] = Matrix.Translation((0.0, -fore, -drop)) @ pose[n]
     for thigh, (shin, shank, toes, kept, ankle) in feet.items():
         toe = kept[toes[0]].translation.copy()
         length = (ankle - toe).length
@@ -299,10 +301,10 @@ def crouched(rig, pose, legs, drop, lean):
         way = ankle - hip
         far = min(way.length, 0.999 * (a + b))
         along = way.normalized()
-        fore = Vector((0.25 if hip.x > 0 else -0.25, -1.0, 0.15))
-        fore = (fore - along * fore.dot(along)).normalized()
+        out = Vector((0.25 if hip.x > 0 else -0.25, -1.0, 0.15))
+        out = (out - along * out.dot(along)).normalized()
         part = (a * a - b * b + far * far) / (2.0 * far)
-        knee = hip + along * part + fore * math.sqrt(max(0.0, a * a - part * part))
+        knee = hip + along * part + out * math.sqrt(max(0.0, a * a - part * part))
         aimed(pose, rig.under[thigh], hip, pose[shin].translation.copy(), knee)
         aimed(pose, rig.under[shin], pose[shin].translation.copy(), pose[shank].translation.copy(), ankle)
         at = pose[shank].translation.copy()
@@ -313,10 +315,11 @@ def crouched(rig, pose, legs, drop, lean):
 
 def act(rig, frames, rules, parts, rate):
     """Plays keys over a clip: {"seconds": n, "keys": {what: [[seconds, value] ...]}}, "moving": true to let the clip run on
-    beneath (else it stands in its first frame). What: "drop" metres the body sinks onto its folding legs, "neck" degrees
+    beneath (else it stands in its first frame). What: "drop" metres the body sinks onto its folding legs, "fore" metres it leans forward over its feet, "neck" degrees
     it bows (below 0 up), "turn" degrees the head goes to its left, "jaw" degrees it opens, "tail" degrees the tail droops,
     "curl" degrees it bends to its left, "roll" degrees the body falls onto its right side, "lift" metres up after all that,
-    "shake" degrees the head and jaw tremble."""
+    "shake" degrees the head and jaw tremble, "arms" degrees both arms swing forward and up (`rig` "arms"), "nod" degrees the head alone bows (below 0 up), "tilt" degrees it
+    lies over on its left cheek (about its own muzzle, spread along the neck): how jaws close on someone who stands."""
     count = int(round(float(rules["seconds"]) * rate))
     keys = rules["keys"]
     neck = [rig.bone(n) for n in parts["neck"]]
@@ -330,12 +333,22 @@ def act(rig, frames, rules, parts, rate):
         at = {k: eased(v, t) for k, v in keys.items()}
         pose = {n: m.copy() for n, m in frames[i % len(frames) if rules.get("moving") else 0].items()}
         shake = at.get("shake", 0.0)
-        if at.get("drop", 0.0) > 0.0:
-            crouched(rig, pose, parts["legs"], at["drop"], min(1.0, at["drop"] / deepest))
+        if at.get("drop", 0.0) > 0.0 or at.get("fore", 0.0):
+            drop = max(0.0, at.get("drop", 0.0))
+            crouched(rig, pose, parts["legs"], drop, min(1.0, drop / deepest), at.get("fore", 0.0))
         for k, n in enumerate(neck):
             here = pose[n].translation.copy()
             turned(pose, rig.under[n], here, "X", share[k] * (at.get("neck", 0.0) + 0.5 * shake * math.sin(2.0 * math.pi * 7.0 * t)))
             turned(pose, rig.under[n], here, "Z", share[k] * (at.get("turn", 0.0) + shake * math.sin(2.0 * math.pi * 4.6 * t)))
+        if at.get("nod", 0.0):
+            turned(pose, rig.under[neck[-1]], pose[neck[-1]].translation.copy(), "X", at["nod"])
+        if at.get("tilt", 0.0):
+            head = neck[-1]
+            stood = frames[0][head].to_3x3().normalized()
+            muzzle = (pose[head].to_3x3().normalized() @ stood.inverted()) @ Vector((0.0, -1.0, 0.0))
+            each = 1.0 / sum(k + 1 for k in range(len(neck)))
+            for k, n in enumerate(neck):  # most of it near the head
+                turned(pose, rig.under[n], pose[n].translation.copy(), muzzle, (k + 1) * each * at["tilt"])
         for n in tail:
             here = pose[n].translation.copy()
             turned(pose, rig.under[n], here, "X", -at.get("tail", 0.0) / len(tail))
@@ -343,12 +356,50 @@ def act(rig, frames, rules, parts, rate):
         side = pose[jaw].to_3x3().col[0].normalized() if parts.get("jawAxis", "X") == "X" else pose[jaw].to_3x3().col[2].normalized()
         opened = at.get("jaw", 0.0) + shake * math.sin(2.0 * math.pi * 9.0 * t)
         turned(pose, rig.under[jaw], pose[jaw].translation.copy(), side, float(parts.get("jawTurn", 1.0)) * opened)
+        for n in parts.get("arms", []) if at.get("arms", 0.0) else []:
+            n = rig.bone(n)
+            turned(pose, rig.under[n], pose[n].translation.copy(), "X", -at["arms"])
         if at.get("roll", 0.0):
             turned(pose, list(pose), Vector((-float(parts["halfWide"]), 0.0, 0.0)), "Y", -at["roll"])
         if at.get("lift", 0.0):
             for n in pose:
                 pose[n] = Matrix.Translation((0.0, 0.0, at["lift"])) @ pose[n]
         out.append(pose)
+    return out
+
+
+def bolder(rig, frames, parts, share, home):
+    """The spine, neck and tail move `share` times as far from the first standing pose as the clip has them; the legs stay."""
+    more = {rig.bone(n) for n in parts["bold"]}
+    out = []
+    for frame in frames:
+        pose = {}
+        for n in rig.names:
+            up = rig.up[n]
+            here = frame[up].inverted() @ frame[n] if up else frame[n]
+            if n in more:
+                stood = home[up].inverted() @ home[n] if up else home[n]
+                at, turned_by, size = here.decompose()
+                rest = stood.decompose()[1]
+                way = rest.inverted() @ turned_by
+                if way.w < 0.0:
+                    way.negate()
+                axis, angle = way.to_axis_angle()
+                here = Matrix.LocRotScale(at, rest @ Quaternion(axis, angle * share), size)
+            pose[n] = pose[up] @ here if up else here
+        out.append(pose)
+    return out
+
+
+def lower(rig, frames, parts, share, home):
+    """A leap only `share` as high: its feet's height over the ground is cut, the pose stays."""
+    toes = [rig.bone(n) for leg in parts["legs"] for n in leg[3:]]
+    ground = min(home[n].translation.z for n in toes)
+    out = []
+    for frame in frames:
+        clear = max(0.0, min(frame[n].translation.z for n in toes) - ground - 0.04)
+        down = Matrix.Translation((0.0, 0.0, -(1.0 - share) * clear))
+        out.append({n: down @ m for n, m in frame.items()})
     return out
 
 
@@ -836,6 +887,10 @@ def prepare(entry):
                 poses, made = gait(rig, poses[0], what["gait"])
             if "fourbeat" in what:
                 poses = fourbeat(rig, poses, what["fourbeat"])
+            if "bold" in what:
+                poses = bolder(rig, poses, prep["rig"], float(what["bold"]), home)
+            if "low" in what:
+                poses = lower(rig, poses, prep["rig"], float(what["low"]), home)
             if "act" in what:
                 poses = act(rig, poses, what["act"], prep["rig"], rate)
             if "hold" in what:

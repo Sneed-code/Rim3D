@@ -343,9 +343,20 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         spreadSpires(in);  // before the houses, which leave the view of the spires free
     }
     Packer packer(in, rules, seed);
+    for (const Commons& c : in.commons) {
+        if (c.ringway && rules.slaveMarket && !out.slaveMarket.built) {
+            Lot& yard = out.slaveMarket.lot;
+            out.slaveMarket.built = packer.claim(kSlaveYardWide, kSlaveYardDeep, 7.0, Vec2{c.x, c.y}, rules.slaveMarketNear, rules.slaveMarketFar, yard);
+            yard.id = "slavemarket";
+            yard.finish = static_cast<int>(seedFor(seed, yard.id) % static_cast<std::uint64_t>(kFinishes));
+        }
+    }
     out.lots = packer.pack();
     for (const Lot& l : out.lots) {
         composeFacade(l, out, seed);
+    }
+    if (out.slaveMarket.built) {
+        dressSlaveMarket(out.slaveMarket.lot, out, seed);
     }
     int order = 0;
     for (const Street& s : in.streets) {
@@ -372,6 +383,13 @@ Output build(const Input& source, const Rules& rules, std::uint64_t seed) {
         const Frame f(c.x, c.y, c.yaw);
         out.ribbons.push_back({"paving", static_cast<float>(c.halfWidth * 2.0), order++, {f.at(-c.halfLength, 0.0), f.at(c.halfLength, 0.0)}});
         dressCommons(c, in, out, seed);
+    }
+    if (out.slaveMarket.built) {
+        const Lot& yard = out.slaveMarket.lot;
+        const Frame f(yard.x, yard.y, yard.yaw);
+        const double mid = kSlaveYardWide * 0.5;
+        out.ribbons.push_back({"commons", 8.0f, order++, {f.at(mid, 0.0), f.at(mid, 6.0)}});
+        out.ribbons.push_back({"commons", static_cast<float>(kSlaveYardWide - 11.0), order++, {f.at(mid, 6.0), f.at(mid, kSlaveYardDeep - 6.0)}});
     }
     if (!ringway) {
         alignVistas(in);

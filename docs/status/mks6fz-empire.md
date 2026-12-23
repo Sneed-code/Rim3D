@@ -5,7 +5,31 @@ In it: `bhmdtz` (imperial cruiser with working guns and rooms), `f103ru` (real a
 `58ea81` and `sqqub6`), `7n9xzd` (riding, shooting from mounts, saddles)
 and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their owner, the Warden robot).
 
-- **Files for the PC first:** `bhmdtz/kit/imperial_ship_kit.tar.xz` (project files) unpacked to `Rim3D_Codex\ImperialShip`; the 38 downloads and
+Added 2026-12-23: `dqshvn` (first combat talent trees, moves on keys 1 to 4), the raptors' leaps and attack clips (`7n9xzd`), background
+crows (`f103ru`, art steps `bird-prep` and `bird-art`), the lab buildings without warning stripes (`qkc8rh`, in `story`). All files for the PC are there.
+
+Added 2026-12-23, second round: the T-rex grab and thrown bodies (`7n9xzd` a68d1f69, with the fixed grab; new save section `thrown`), the slave market, finer
+windows and weathering of the district (`dhl24z` 4a1d14d8), going aboard the imperial ship, its real materials and sashes (`bhmdtz` 254c8ac4),
+close-up grain on every material (`g39irc`), skin rules on every pawn (`d1hzwd`), long-run fixes (`fznncp-empire` cbfac40d), and main with 716 and 726.
+
+Third round (12-23): faction towns (`sodt7p` 3985d3c18) and the Concord shuttle (`gv5x58` 8784a309). The shuttle is built on the
+starship, so the starship (`epkn8q` as of 99b09f94) came in with it; its later work comes when it is final. `check_sources.py` now also
+fails when a section of the starship can't be built.
+
+- **New packs for the PC:** `sodt7p/town-kit.tar.gz` into `Rim3D_Codex`; `gv5x58/kit/` into `Rim3D_Codex\ConcordShuttle`; `epkn8q/kit/` into
+  `Rim3D_Codex\Starship`. New art steps `concord-shuttle-art`, `starship-art`. More smokes: `landers`, `starship`, `buildings`, `sites`.
+- **Mech clusters** (`r1vdkm` 25712dd0) are in too: `r1vdkm/RemnantCluster.tar.gz` and `r1vdkm/RemnantMechs.tar` (third version) into `Rim3D_Codex`;
+  smokes `clusters mechs`. Joined on purpose: flying machines and landed shuttles leave a sleeping cluster alone.
+- **Lamps** (`23sno8` b87f6c57) are in too: `23sno8/RimLamp/` into `Rim3D_Codex\RimLamp`; art step `lamp-art` runs first. The packs with their own
+  import (towns, mech clusters, Concord shuttle) go through `tools/lamps/fit.py <pack> <same pack>` once before their art step; do it in the cloud, before copying.
+- **Not going in here:** body builds, harpies and the kin; they become a third pull request, `bodies`, with the one long body and garment rebuild.
+- **Newer packs than the PC holds (12-23), all four before the PR:** rename the PC's copy to `<name>_old1222` and put the new one in its place,
+  so nothing is overwritten. (1) `dhl24z/city-district-pack-2` to `Rim3D_Codex\CityDistrict` (`pack.py --unpack`). (2) `bhmdtz/kit/imperial_ship_kit.tar.xz`
+  to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.
+- **Art steps that are new or must run again:** `micro-surfaces`, `skin-rules`, `animal-wild-prep` (clip AttackGrab), `wet-look` (every material once).
+- **More smokes:** `aboard`, `creator`, `newgame`. Not compiled in Unreal since ab08e8f2c: compile once in a gap before the PR.
+- The slave market is a second visit with the same settlement at range 0: code that looks for "a settlement on this map" must skip `range == 0`.
+- **Files for the PC first (first round, already there):** `bhmdtz/kit/imperial_ship_kit.tar.xz` (project files) unpacked to `Rim3D_Codex\ImperialShip`; the 38 downloads and
   the `pets` folder of `Desktop\Rim3D_animals_3` into `assets\raw\sketchfab\rim3d-animals-3` of the tested folder (details in `f103ru.md`).
   Project files `dhl24z/city-district-pack/` (0.9 GB) as `district-pc-test.md` says; it also needs the plant library's art step (in `land`).
   Motion captures (project files): every `Mocap/clean/<Name>/<Name>.fbx` and the eight `7n9xzd/clips/*Mirror` to
@@ -14,7 +38,7 @@ and `v4wpke` (the Concord's janissaries: worn suits, weapons locked to their own
   Janissaries (project files, about 1.8 GB): `v4wpke/models/concord` to `Rim3D_Codex\_claude_concord\models`, `v4wpke/suits` to
   `_claude_concord\suits`, `v4wpke/SHA256SUMS.txt` to `_claude_concord`; the robots' pack from `bases` too.
   New art steps: `concord-pack`, `concord-models`, `suit-art`, `concord-art`, `animal-body`, `animal-coat`, `animal-tack`, `district-art`, `animal-wild-prep`, `animal-pet-prep`, `imperial-art`; `animal-art` runs again.
-- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, riding, aircraft, motion, melee, gunrange, jump, roads, suits, holsters.
+- **Smokes:** load, parkour, animals, imperial, hud, devtravel, screens, district, saves, profile, riding, aircraft, motion, melee, gunrange, jump, roads, suits, holsters.
 - **Merged on purpose:** both events of tame animals coming in stay (farm animals from `eetunu`, stray dogs and cats from here); an animal
   going round an enemy, drinking or watching doesn't fall asleep; the AI-made sphynx cat stays out. Save section `animals` is version 4. Thalassa's tile
   is always the district, even when the town rules would give that settlement one of the town layouts; ruins still show as ruins.
@@ -29,4 +53,4 @@ places, go one branch at a time in the order below.
 These combined branches replace the separate ones: open no PR from a branch named here. Each group holds the one before
 it, so they go in one at a time in this order: PR 723, `colony`, `story`, `war`, `bases`, `land`, `empire` (all named
 `claude/project-thread-mks6fz-<group>`). The original branches are untouched; every merge is a merge commit, so git knows
-they are in. **Nothing here has been compiled or seen in Unreal.**
+they are in. **Compiled in Unreal on 12-23 at ab08e8f2c; no smoke has run yet.**

@@ -1,0 +1,74 @@
+"""Measure the solid shapes of the towns' things (TW_*) from their finished GLBs into data/defs/Solids/Solids.json:
+python3 tools/towns/solids.py <kit folder> [out.json]
+
+A thing is cut into level slices, and each slice's solid is the convex hull of the model inside it, so a post on a wide foot
+stays a post on a wide foot. Def frame: metres, x east, y north."""
+import json
+import os
+import sys
+
+import bpy  # first: it brings bmesh with it
+import bmesh
+import numpy as np
+from scipy.spatial import ConvexHull
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
+# Where each thing is cut, in metres over the ground.
+CUTS = {
+    "TW_WatchTower": (3.0, 4.2, 5.4), "TW_WatchScrap": (3.0, 4.2, 5.4), "TW_WatchConcord": (1.0, 3.5, 5.0),
+    "TW_Totem_A": (0.4, 1.9), "TW_Totem_B": (0.4, 1.9), "TW_LogBench": (), "TW_DryingRack": (), "TW_Jars": (0.35,), "TW_Baskets": (0.35,),
+    "TW_WoodPile": (0.5,), "TW_TrophyPole": (0.4, 1.7), "TW_ScrapHeap": (0.4,), "TW_BurnBarrel": (), "TW_OilDrums": (0.95,), "TW_TyreStack": (),
+    "TW_Wreck": (0.45, 0.95), "TW_Monument": (0.25, 0.55, 1.35, 2.2), "TW_LampPylon": (0.4, 2.2), "TW_BannerMast": (0.4, 2.0), "TW_StonePlanter": (0.55,),
+    "TW_SupplyCrate": (), "TW_SkinFrame": (), "TW_SmokeRack": (1.75,), "TW_ToolRack": (0.4,), "TW_Pen": (1.05,), "TW_CrateStack": (0.6,), "TW_Workbench": (0.95,),
+    "TW_Technical": (0.45, 1.05, 1.75), "TW_ScrapSeats": (0.45,), "TW_LightMast": (0.45, 2.5, 5.3),
+    "TW_BedClan": (0.4,), "TW_BedPirate": (0.5,), "TW_BedConcord": (0.45,), "TW_TableClan": (0.68,), "TW_TablePirate": (0.66,), "TW_TableConcord": (0.68,),
+    "TW_SeatClan": (), "TW_SeatPirate": (), "TW_SeatConcord": (0.46,), "TW_SpoolTable": (0.62,), "TW_DrumGrill": (), "TW_Hoist": (0.3, 1.5, 2.3), "TW_TarpStall": (0.9, 1.7),
+}
+
+
+def load(kit, name):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=os.path.join(kit, name, name + ".glb"))
+    bm = bmesh.new()
+    for o in bpy.data.objects:
+        if o.type == "MESH":
+            me = o.data.copy()
+            me.transform(o.matrix_world)
+            bm.from_mesh(me)
+    return bm
+
+
+def hull(q, most=14):
+    v = q[ConvexHull(q).vertices]
+    keep = [int(np.argmax(v[:, 2]))]  # the few corners that hold the most room, picked furthest from each other
+    d = np.linalg.norm(v - v[keep[0]], axis=1)
+    while len(keep) < min(most, len(v)):
+        keep.append(int(np.argmax(d)))
+        d = np.minimum(d, np.linalg.norm(v - v[keep[-1]], axis=1))
+    out = v[keep].round(2)
+    ConvexHull(out)  # still a solid
+    return [float(a) for a in out.reshape(-1)]
+
+
+if __name__ == "__main__":
+    kit = sys.argv[1]
+    path = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "data/defs/Solids/Solids.json")
+    lines = open(os.path.join(ROOT, "data/defs/Solids/Solids.json"), encoding="utf-8").read().split("\n")
+    for name, cuts in CUTS.items():
+        bm = load(kit, name)
+        for z in cuts:
+            bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1))
+        P = np.array([v.co[:] for v in bm.verts]) * (1, -1, 1)  # Blender's -y is the game's north
+        edges = [-1.0, *cuts, 99.0]
+        hulls = []
+        for a, b in zip(edges, edges[1:]):
+            q = P[(P[:, 2] >= a - 1e-4) & (P[:, 2] <= b + 1e-4)]
+            if len(q) >= 4 and np.ptp(q[:, 2]) > 0.04:
+                hulls.append(hull(q))
+        lines = [ln for ln in lines if f'"defName":"{name}"' not in ln]
+        at = next(i for i, ln in enumerate(lines) if '"defName":"' in ln and ln.split('"')[3] > name)
+        lines.insert(at, "  " + json.dumps(dict(defName=name, source="mesh", hulls=hulls), separators=(",", ":")) + ",")
+        print(name, len(hulls), [[round(f(h[i::3]), 2) for i in range(3) for f in (min, max)] for h in hulls], flush=True)
+    text = "\n".join(lines)
+    json.loads(text)
+    open(path, "w", encoding="utf-8").write(text)

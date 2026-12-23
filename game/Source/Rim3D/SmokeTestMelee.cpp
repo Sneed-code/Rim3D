@@ -36,6 +36,7 @@
 
 #include <algorithm>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -153,6 +154,9 @@ namespace
 		int32 HitsAtStart = 0;
 		int32 OnTimeAtStart = 0;
 		int32 LateAtStart = 0;
+		int32 LateSeen = 0;          // late blows counted so far (swing_flow, frame by frame)
+		int32 LateOnSlowFrames = 0;  // of those, the ones a slow frame explains (meleeSlowFrames switch)
+		float BlowFrameSeconds = 0.0f;  // swing_blow: the frame length when the blow was seen
 		int32 UntimedAtStart = 0;
 		int32 StopsAtStart = 0;
 		int32 ImpactsAtStart = 0;
@@ -252,6 +256,32 @@ namespace
 		}
 	}
 
+	// The Crashlanded start gives the protagonist the bolt-action rifle (Scenarios.json giveTo "protagonist"); the melee
+	// smoke starts from empty hands and lays out its own weapons, so that rifle goes.
+	void MeleeSmokeEmptyHands(colony::Sim& Sim, colony::Entity Pawn)
+	{
+		entt::registry& Registry = Sim.things().registry();
+		colony::Gear* Gear = Registry.try_get<colony::Gear>(Pawn);
+		if (!Gear)
+		{
+			return;
+		}
+		std::vector<colony::Entity> Gone = Gear->stowed;
+		Gone.push_back(Gear->weapon);
+		Gone.push_back(Gear->offhand);
+		Gear->weapon = colony::kNoEntity;
+		Gear->offhand = colony::kNoEntity;
+		Gear->stowed.clear();
+		for (const colony::Entity Item : Gone)
+		{
+			if (Item != colony::kNoEntity && Registry.valid(Item))
+			{
+				Gear->inventory.erase(std::remove(Gear->inventory.begin(), Gear->inventory.end(), Item), Gear->inventory.end());
+				Sim.things().destroy(Item);
+			}
+		}
+	}
+
 	void MeleeSmokeSkill(colony::Sim& Sim, colony::Entity Pawn, int Level)
 	{
 		colony::Colonist& Record = Sim.things().registry().get_or_emplace<colony::Colonist>(Pawn);
@@ -342,6 +372,8 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		State->HitsAtStart = W->GetHitsSeen();
 		State->OnTimeAtStart = W->GetHitsOnTime();
 		State->LateAtStart = W->GetHitsLate();
+		State->LateSeen = State->LateAtStart;
+		State->LateOnSlowFrames = 0;
 		State->UntimedAtStart = W->GetHitsUntimed();
 		State->StopsAtStart = W->GetHitStopsPlayed();
 		State->ImpactsAtStart = F->GetImpactsOfKind(colony::ProjectileHitKind::Pawn);
@@ -412,6 +444,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			Fail(TEXT("setup: no protagonist"));
 			return;
 		}
+		MeleeSmokeEmptyHands(*const_cast<colony::Sim*>(B->GetSim()), State->Me);
 		State->Start = FVector2D(Me->x, Me->y);
 		State->Cell = colony::CellPos{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), 0};
 		B->Submit(colony::SpawnThingCommand{"Gun_BoltActionRifle", colony::CellPos{State->Cell.x - 2, State->Cell.y + 4, 0}, 1});
@@ -854,6 +887,7 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			State->bPaused = true;
 			State->bClipSwing = true;
 			State->ClipToHit = ToHit;
+			State->BlowFrameSeconds = RecentFrameSeconds();
 			B->SetSpeed(0);
 			State->WindupZ = static_cast<float>(MeleeSmokeHand(*Actor).Z);
 		}
@@ -883,10 +917,13 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		if (State->bClipSwing)
 		{
 			// The sim times the clip so that its blow falls on the hit step: on screen it must be at its blow, give or take
-			// four steps (0.13 s).
-			if (FMath::Abs(State->ClipToHit) > 0.13f)
+			// four steps (0.13 s: a 30 fps frame and three steps). Switch meleeSlowFrames: a slower frame than that adds what
+			// it is longer by, since the picture is up to a frame behind (busy PC at 8 to 15 fps, 12-19).
+			const float Allowed = SmokeSwitch(TEXT("meleeSlowFrames")) ? FMath::Max(0.13f, 0.1f + State->BlowFrameSeconds) : 0.13f;
+			if (FMath::Abs(State->ClipToHit) > Allowed)
 			{
-				Fail(FString::Printf(TEXT("swing_blow: when the blow landed the attack clip was %.2f s from its own blow (expected within 0.13)"), State->ClipToHit));
+				Fail(FString::Printf(TEXT("swing_blow: when the blow landed the attack clip was %.2f s from its own blow (expected within %.2f; frame %.0f ms)"),
+					State->ClipToHit, Allowed, State->BlowFrameSeconds * 1000.0f));
 			}
 		}
 		else if (State->WindupZ > 115.0f || State->WindupLean < 8.0f)
@@ -948,6 +985,17 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		// With attack clips the whole body swings by its animation: the right hand's travel shows it.
 		State->bClipSwing = State->bClipSwing || Actor->IsInMotionClip();
 		State->MaxHandMove = FMath::Max(State->MaxHandMove, static_cast<float>(FVector::Dist(MeleeSmokeHand(*Actor), State->HandStart)));
+		// A blow counted late on a frame slower than 30 fps, by no more than that frame's steps on top of the 2.5 allowed
+		// (WeaponDrawSubsystem: late = the picture over 2.5 steps behind the sim's hit), is the slow frame, not the swing.
+		if (const UWeaponDrawSubsystem* W = Weapons(); W && W->GetHitsLate() > State->LateSeen)
+		{
+			const float Frame = RecentFrameSeconds();
+			if (Frame > 1.0f / 30.0f && W->GetMaxStepsBehind() <= 2.5f + Frame * colony::kStepsPerRealSecondAt1x)
+			{
+				State->LateOnSlowFrames += W->GetHitsLate() - State->LateSeen;
+			}
+			State->LateSeen = W->GetHitsLate();
+		}
 	}, [=, this]()
 	{
 		UWeaponDrawSubsystem* W = Weapons();
@@ -964,9 +1012,15 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 		// Every blow the body shows a swing for lands on time. A blow can also land while the swinger's body plays no swing
 		// (the sim lets a swing finish though a push threw the swinger into a stagger): no moment to time, but most must have one.
-		if (OnTime < Hits - Untimed || Late > 0 || Untimed * 2 > Hits)
+		// Switch meleeSlowFrames: late blows a slow frame explains are reported, not failed (none at 30 fps or faster).
+		const int32 Excused = SmokeSwitch(TEXT("meleeSlowFrames")) ? FMath::Min(Late, State->LateOnSlowFrames) : 0;
+		if (Excused > 0)
 		{
-			Fail(FString::Printf(TEXT("swing_flow: %d blows landed on time, %d late, %d with no swing on screen (the picture was up to %.1f steps behind), expected all on time"), OnTime, Late, Untimed, W->GetMaxStepsBehind()));
+			Notes.Add(FString::Printf(TEXT("swing_flow: %d late blows came on slow frames (under 30 fps) and are not counted"), Excused));
+		}
+		if (OnTime + Excused < Hits - Untimed || Late - Excused > 0 || Untimed * 2 > Hits)
+		{
+			Fail(FString::Printf(TEXT("swing_flow: %d blows landed on time, %d late (%d of them on slow frames), %d with no swing on screen (the picture was up to %.1f steps behind), expected all on time"), OnTime, Late, Excused, Untimed, W->GetMaxStepsBehind()));
 		}
 		if (W->GetHitStopsPlayed() - State->StopsAtStart < Hits)
 		{
@@ -1053,7 +1107,6 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		}
 	}, 0.5f, 3.5f, [=, this]()
 	{
-		USimSubsystem* B = Bridge();
 		const colony::ThingView* Me = Snapshot(State->Me);
 		ASimPawnActor* Actor = ActorOf(State->Me);
 		if (!Me || !Actor)
@@ -1061,42 +1114,31 @@ void USmokeTestSubsystem::BuildMeleePhases()
 			return;
 		}
 		BodyView(State->Me, 150.0, 170.0, 130.0);
-		if (State->bPaused)
+		// The right mouse with the gladius (sneed 2026-12-02/06, MeleeRules weaponGuard false, melee.md): no melee weapon
+		// is held up to block any more, so the button asks for nothing and the blade stays where it is.
+		if (Me->meleePhase == colony::MeleePhase::Ready)
 		{
-			return;
+			State->bSent = Weapons()->Block() || State->bSent;
 		}
-		if (!State->bSent && Me->meleePhase == colony::MeleePhase::Ready)
-		{
-			State->bSent = Weapons()->Block();
-		}
+		State->bPaused = State->bPaused || Me->blocking;
 		State->MaxBlock = FMath::Max(State->MaxBlock, Actor->GetBlockBlend());
-		if (State->bSent && Me->blocking && Actor->GetBlockBlend() >= 0.99f)
-		{
-			State->bPaused = true;
-			B->SetSpeed(0);
-		}
 	}, [=, this]()
 	{
 		UWeaponDrawSubsystem* W = Weapons();
-		ASimPawnActor* Actor = ActorOf(State->Me);
-		if (!State->bPaused || !Actor)
+		const bool bGuards = Bridge()->GetSim() && Bridge()->GetSim()->melee().weaponGuards(State->Me);
+		if (bGuards)
 		{
-			Fail(FString::Printf(TEXT("block: the blade never came all the way up (most %.2f)"), State->MaxBlock));
-			Bridge()->SetSpeed(1);
-			return;
+			Notes.Add(TEXT("block: MeleeRules let the gladius guard again; this phase checks the 2026-12-02 rule (no weapon guard)"));
 		}
-		FVector Location;
-		FRotator Rotation;
-		Actor->GetMeleeWeaponPose(Location, Rotation);
-		if (W->GetBlockActions() - State->BlocksAtStart < 1)
+		else if (State->bSent || State->bPaused || W->GetBlockActions() - State->BlocksAtStart > 0 || State->MaxBlock > 0.1f)
 		{
-			Fail(TEXT("block: the sim reported no raised weapon (PawnAction Block)"));
+			Fail(FString::Printf(TEXT("block: the gladius was held up to block (asked %d, sim blocking %d, blade up %.2f), but no melee weapon guards since sneed 2026-12-02"),
+				State->bSent ? 1 : 0, State->bPaused ? 1 : 0, State->MaxBlock));
 		}
-		if (FMath::Abs(Location.Y) > 6.0 || Location.Z < 108.0 || FMath::Abs(FRotator::NormalizeAxis(static_cast<float>(Rotation.Yaw)) - 90.0f) > 12.0f)
+		else
 		{
-			Fail(FString::Printf(TEXT("block: the blade is held at %s turned %s, expected across the chest (y near 0, z above 108, turned 90 degrees)"), *Location.ToString(), *Rotation.ToString()));
+			Notes.Add(TEXT("block: the right mouse with the gladius raised nothing (no weapon guard, sneed 2026-12-02)"));
 		}
-		Notes.Add(FString::Printf(TEXT("block: the blade is across the chest at %s"), *Location.ToString()));
 		Bridge()->SetSpeed(1);
 	});
 
@@ -1211,9 +1253,10 @@ void USmokeTestSubsystem::BuildMeleePhases()
 		{
 			Fail(FString::Printf(TEXT("duel: %d sidesteps reported by the sim and %d played on screen"), Dodges, DodgesPlayed));
 		}
-		if (Blocks < 1 || State->MaxBlock < 0.9f)
+		// No melee weapon guards since sneed 2026-12-02 (MeleeRules weaponGuard false): the club and the gladius never go up.
+		if (!Bridge()->GetSim()->melee().weaponGuards(State->Defender) && (Blocks > 0 || State->MaxBlock > 0.1f))
 		{
-			Fail(FString::Printf(TEXT("duel: %d raised weapons reported by the sim, the blade came up %.2f of the way"), Blocks, State->MaxBlock));
+			Fail(FString::Printf(TEXT("duel: %d raised weapons reported by the sim, the blade came up %.2f of the way, but no melee weapon guards since 2026-12-02"), Blocks, State->MaxBlock));
 		}
 		if (W->GetHitsSeen() - State->HitsAtStart + Blocked < 1)
 		{

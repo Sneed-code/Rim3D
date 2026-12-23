@@ -26,9 +26,10 @@ struct FIsmDiff
 
 	/**
 	 * Makes `Component` hold exactly `Transforms` (in its own space). `Values`, if given, is one number for each instance,
-	 * put in its custom data at `ValueIndex`. With `Bases.Incremental 0` it clears and adds everything, as before.
+	 * put in its custom data at `ValueIndex`; `Seconds` is another, put at `SecondIndex`. With `Bases.Incremental 0` it clears and adds everything, as before.
 	 */
-	FResult Apply(UInstancedStaticMeshComponent& Component, const TArray<FTransform>& Transforms, const TArray<float>* Values = nullptr, int32 ValueIndex = 0);
+	FResult Apply(UInstancedStaticMeshComponent& Component, const TArray<FTransform>& Transforms, const TArray<float>* Values = nullptr, int32 ValueIndex = 0,
+		const TArray<float>* Seconds = nullptr, int32 SecondIndex = 0);
 
 	/** Forgets what it knows, for a component cleared or filled by someone else; the next Apply fills it afresh. */
 	void Reset() { Held.Reset(); }
@@ -37,7 +38,7 @@ struct FIsmDiff
 	static bool IsOn();
 
 	/** One number for a whole list, to tell whether it changed at all. */
-	static uint64 HashOf(const TArray<FTransform>& Transforms, const TArray<float>* Values = nullptr);
+	static uint64 HashOf(const TArray<FTransform>& Transforms, const TArray<float>* Values = nullptr, const TArray<float>* Seconds = nullptr);
 
 private:
 	/** The instances now in the component, by what they are (the same thing twice in one place: two ids). */

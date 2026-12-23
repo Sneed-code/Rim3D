@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Imperial ship: composes the tiling texture sheets (2K, 6 m a repeat) from CC0 photo scans (ambientCG).
 
-    python3 tools/imperial/make_sheets.py <scan folder> <out folder>
+    python3 tools/imperial/make_sheets.py <scan folder> <out folder> [sheet ...]
+    SHEET_SIZE=4096 python3 tools/imperial/make_sheets.py <scan folder> <out folder> CS_White CS_Grey CS_Dark     (small craft: 4K, 4 m a repeat)
 
 Each sheet is colour, normal (OpenGL) and ORM (occlusion, roughness, metal). Seams between plates are real shapes in the
 kit, so no sheet draws its own; tone from plate to plate comes from the kit's vertex colours.
@@ -15,7 +16,8 @@ from PIL import Image
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 ONLY = sys.argv[3:]                                                      # names of sheets to remake, all without
-N = 2048
+N = int(os.environ.get("SHEET_N", 2048))                               # 4096 for sheets seen from close
+Q = N / 2048                                                            # every width below is in pixels of a 2K sheet
 
 
 def load(name, key, rep=1, roll=(0, 0), rot=0):
@@ -34,6 +36,7 @@ def lum(a):
 
 def blur(a, s):
     """Tiling Gaussian blur."""
+    s *= Q
     f = np.fft.rfft2(a)
     fy, fx = np.fft.fftfreq(N)[:, None], np.fft.rfftfreq(N)[None]
     return np.fft.irfft2(f * np.exp(-2 * (np.pi * s) ** 2 * (fx ** 2 + fy ** 2)), (N, N)).astype(np.float32)
@@ -45,6 +48,7 @@ def flat(a, s=120):
 
 
 def cloud(seed, s, stretch=1):
+    s *= Q
     r = np.random.default_rng(seed).standard_normal((N, N)).astype(np.float32)
     f = np.fft.rfft2(r)
     fy, fx = np.fft.fftfreq(N)[:, None], np.fft.rfftfreq(N)[None]
@@ -71,6 +75,7 @@ def nrm(name, rep=1, roll=(0, 0)):
 
 
 def from_height(h, k):
+    k *= Q
     return np.stack([-(np.roll(h, -1, 1) - np.roll(h, 1, 1)) * k, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * k], -1)
 
 
@@ -115,12 +120,15 @@ grain = flat(lum(load("MetalPlates013", "Color")), 60)
 hc = -chips * 1.0 - scr * .25
 
 
-def paint(name, rgb, wear=1.0, rough=.5, dirt=(.20, .165, .13)):
+def paint(name, rgb, wear=1.0, rough=.5, dirt=(.20, .165, .13), runs=1.0):
+    """runs: how much of the rain and leak marks is drawn into the sheet (small craft get theirs from the plates' own wear)."""
+    if ONLY and name not in ONLY:
+        return
     c = np.ones((N, N, 3), np.float32) * np.array(rgb, np.float32)
     c = c * (1 + (fine - 1) * .9)[..., None] * (1 + (np.clip(fine2, .6, 1.3) - 1) * .16)[..., None]
     c = c * (1 + cloud(21, 26) * .022 + cloud(22, 140) * .03)[..., None]
     c = mix(c, c * .5 + np.array(dirt, np.float32) * .5, soot * .42 * wear)
-    c = mix(c, np.ones_like(c) * np.array(dirt, np.float32) * .85, np.clip(streak * .55 + drip * .5, 0, .75) * wear)
+    c = mix(c, np.ones_like(c) * np.array(dirt, np.float32) * .85, np.clip(streak * .55 + drip * .5, 0, .75) * wear * runs)
     c = mix(c, steel * .9, np.clip(scr * .75, 0, 1) * wear)
     halo = np.clip(blur(chips, 7) * 1.6, 0, 1)
     c = mix(c, np.array([.33, .17, .085], np.float32) * np.ones_like(c), halo * .5 * wear)
@@ -131,6 +139,8 @@ def paint(name, rgb, wear=1.0, rough=.5, dirt=(.20, .165, .13)):
 
 
 def metal(name, base, tint, k, rough, seed, dark=.5, rep=1, m=1.0):
+    if ONLY and name not in ONLY:
+        return
     a = load(base, "Color", rep)
     d = flat(lum(a), 200)
     c = np.array(tint, np.float32) * np.ones((N, N, 3), np.float32) * (1 + (d - 1) * k)[..., None]
@@ -143,6 +153,11 @@ def metal(name, base, tint, k, rough, seed, dark=.5, rep=1, m=1.0):
 
 
 if __name__ == "__main__":
+    if ONLY and all(n.startswith("CS_") for n in ONLY):
+        paint("CS_White", (.80, .78, .735), .72, .46, runs=.12)
+        paint("CS_Grey", (.40, .405, .41), .75, .45, runs=.15)
+        paint("CS_Dark", (.265, .265, .268), .85, .46, (.14, .115, .09), .2)
+        sys.exit()
     paint("IS_White", (.80, .78, .735), .8, .50)
     paint("IS_Grey", (.40, .405, .41), .8, .47)
     paint("IS_Dark", (.285, .285, .285), .9, .47, (.14, .115, .09))
@@ -155,12 +170,14 @@ if __name__ == "__main__":
     s = load("SolarPanel004", "Color", 4)
     g = step(cloud(41, 160), -.2, 1.8)
     save("IS_Solar", mix(s * np.array([.5, .42, .42]) + .015, np.ones_like(s) * .2, g * .16), nrm("SolarPanel004", 4) * .6, .46 + g * .12 + scr * .1, .0)
-    # crimson banner cloth: woven scan, sun-bleached and sooty in patches
-    w = flat(lum(load("Fabric030", "Color")), 60)
-    c = np.array((.34, .035, .04), np.float32) * np.ones((N, N, 3), np.float32) * (1 + (w - 1) * 1.5)[..., None] * (1 + cloud(51, 90) * .10)[..., None]
-    c = mix(c, np.array((.42, .13, .10), np.float32) * np.ones_like(c), step(patchy(52, 120), .2, 2.2) * .35)
-    c = mix(c, np.array((.07, .035, .028), np.float32) * np.ones_like(c), np.clip(step(patchy(53, 140), .2, 2.0) * .5 + drip * .35, 0, .7))
-    save("IS_Cloth", c, nrm("Fabric030"), np.full((N, N), .88, np.float32), .0)
+    # crimson banner cloth, kept clean: deep dye that took a little unevenly, a brushed nap; its threads are in IS_Micro_Weave
+    nap = cloud(54, 3, 14) * .5 + cloud(55, 9, 8) * .5
+    c = np.array((.38, .026, .033), np.float32) * np.ones((N, N, 3), np.float32) * (1 + cloud(51, 90) * .025 + cloud(56, 24) * .018 + nap * .03)[..., None]
+    c = mix(c, np.array((.30, .014, .032), np.float32) * np.ones_like(c), step(patchy(52, 150), .3, 2.4) * .12)
+    save("IS_Cloth", c, from_height(cloud(57, 22) * .5, 1.0), .80 + nap * .03, .0)
+    # braid of gold thread, sewn on the banners
+    c = np.array((.54, .42, .21), np.float32) * np.ones((N, N, 3), np.float32) * (1 + cloud(51, 90) * .07 + nap * .05)[..., None]
+    save("IS_ClothGold", c, from_height(cloud(57, 22) * .9, 1.0), .46 + nap * .03, .55)
     # seat leather, black-brown and crimson: rubbed paler where people sit, darker in the grain
     for name, rgb, worn, seed in (("IS_Leather", (.105, .085, .075), (.23, .18, .15), 61), ("IS_LeatherRed", (.27, .040, .038), (.42, .13, .10), 63)):
         w = flat(lum(load("Leather026", "Color")), 80)

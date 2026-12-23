@@ -6,6 +6,7 @@ Same rules as kit.py: metres, Z up, fronts look along -Y, materials are only nam
 import math
 import random
 
+import detail
 from kit import Mesh
 
 TAU = 2 * math.pi
@@ -61,10 +62,10 @@ def finial(m, x, y, z, mat, s=1.0):
     lathe(m, x, y, z, [(.2 * s, 0), (.2 * s, .12 * s), (.09 * s, .2 * s), (.24 * s, .5 * s), (.26 * s, .62 * s), (.1 * s, .9 * s), (.12 * s, 1.0 * s), (.01, 1.25 * s)], mat, 10)
 
 
-def arch_wall(m, x0, x1, z0, z1, c, half, spring, y, thick, mat, trim, n=16, steps=((.0, .16, .10), (.16, .3, .17)), key=True):
+def arch_wall(m, x0, x1, z0, z1, c, half, spring, y, thick, mat, trim, n=16, steps=((.0, .16, .10), (.16, .3, .17)), key=True, ends=True):
     """Wall x0..x1, z0..z1 facing -y with one round arch: deep reveal, stepped surround and a keystone."""
-    m.box(x0, c - half, y, y + thick, z0, z1, mat, skip="+z-z")
-    m.box(c + half, x1, y, y + thick, z0, z1, mat, skip="+z-z")
+    m.box(x0, c - half, y, y + thick, z0, z1, mat, skip="+z-z" if ends else "+z-z-x")
+    m.box(c + half, x1, y, y + thick, z0, z1, mat, skip="+z-z" if ends else "+z-z+x")
     zs = z0 + spring
     arc = [(c - half * math.cos(math.pi * k / n), zs + half * math.sin(math.pi * k / n)) for k in range(n + 1)]
     for (ax, az), (bx, bz) in zip(arc, arc[1:]):
@@ -103,8 +104,8 @@ def chandelier(m, x, y, z):
         a = TAU * k / 8
         px, py = x + .42 * math.cos(a), y + .42 * math.sin(a)
         m.tube([(x, y, z + .1), (x + .25 * math.cos(a), y + .25 * math.sin(a), z - .12), (px, py, z)], .018, "HALLGOLD", 4)
-        m.ball(px, py, z + .09, .06, .06, .09, "LAMPGLOW", 6, 4)
-    m.ball(x, y, z - .05, .13, .13, .16, "LAMPGLOW", 8, 5)
+        detail.turned(m, px, py, z, [(.03, 0), (.06, .03), (.075, .09), (.07, .14), (.05, .19), (.055, .2)], "LAMPGLASS", 8)
+    detail.turned(m, x, y, z - .24, [(0, 0), (.02, .02), (.1, .07), (.14, .15), (.13, .24), (.06, .31)], "LAMPGLASS", 12)
 
 
 def bay(m, x0, x1, z, fl, y, depth, lit, upper, open_share=.72):
@@ -129,11 +130,13 @@ def bay(m, x0, x1, z, fl, y, depth, lit, upper, open_share=.72):
     m.box(c - half * .74, c + half * .74, yb - .1, yb, z + dh - .2, z + dh, "DARKWOOD")
     a, b = c - half * .74, c + half * .74
     m.face([(a, yb - .05, z + .02), (b, yb - .05, z + .02), (b, yb - .05, z + dh), (a, yb - .05, z + dh)], "LITWIN" if lit else "DARKWOOD",
-           uv=[(a, 0), (b, 0), (b, dh), (a, dh)])
-    for k in range(1, 4):
-        x = a + (b - a) * k / 4
-        m.box(x - .035, x + .035, yb - .09, yb - .03, z, z + dh, "DARKWOOD")
-    m.box(a, b, yb - .09, yb - .03, z + dh * .36, z + dh * .36 + .1, "DARKWOOD")
+           uv=[(a - c, 0), (b - c, 0), (b - c, min(dh, 2.62)), (a - c, min(dh, 2.62))])
+    for k in range(4):  # four tall leaves, each with a moulded edge, a kick panel and glazing bars
+        x, x1_ = a + (b - a) * k / 4, a + (b - a) * (k + 1) / 4
+        detail.sweep(m, [(x + .004, z), (x1_ - .004, z), (x1_ - .004, z + dh - .2), (x + .004, z + dh - .2)], [(0, 0), (.006, .03), (.05, .03), (.066, .004)], yb - .06, "DARKWOOD")
+        m.box(x + .05, x1_ - .05, yb - .075, yb - .05, z + .05, z + dh * .3, "DARKWOOD")
+        for q in (.36, .58, .8):
+            detail.muntin(m, x + .05, x1_ - .05, z + dh * q - .016, z + dh * q + .016, yb - .055, .025, "DARKWOOD")
     m.face([(x1, y + .7, z + fl - .02), (x0, y + .7, z + fl - .02), (x0, yb, z + fl - .02), (x1, yb, z + fl - .02)], "INTERIOR")
     chandelier(m, c, y + depth * .5, z + fl - 1.9)
     if upper:
@@ -233,9 +236,9 @@ def clock_tower(m, cx, cy, z0):
                 m.smooth.append(sm)
 
     def first(p):
-        arch_wall(p, -h, h, z0 + .3, s1, 0, 1.35, 2.5, -h, .8, "HALL", "HALLTRIM", steps=((0, .2, .12), (.2, .42, .24)))
+        arch_wall(p, -h, h, z0 + .3, s1, 0, 1.35, 2.5, -h, .8, "HALL", "HALLTRIM", steps=((0, .2, .12), (.2, .42, .24)), ends=False)  # the next side covers the end
         p.face([(-1.35, -h + .7, z0 + .3), (1.35, -h + .7, z0 + .3), (1.35, -h + .7, z0 + 4.2), (-1.35, -h + .7, z0 + 4.2)], "LITWIN",
-               uv=[(-1.35, 0), (1.35, 0), (1.35, 3.9), (-1.35, 3.9)])
+               uv=[(-1.35, 0), (1.35, 0), (1.35, 2.62), (-1.35, 2.62)])
         for x in (-.45, .45):
             p.box(x - .06, x + .06, -h + .56, -h + .7, z0 + .3, z0 + 4.1, "HALLTRIM")
         p.box(-1.35, 1.35, -h + .54, -h + .7, z0 + 2.6, z0 + 2.76, "HALLTRIM")
@@ -261,32 +264,17 @@ def clock_tower(m, cx, cy, z0):
                 p.box(x - .5, x + .5, f - .36, f - .28, s1 + .5 + .68 * q, s1 + 1.04 + .68 * q, "HALL")
             p.box(x - .74, x + .74, f - .42, f, s1 + .1, s1 + .45, "HALLTRIM")
             p.box(x - .74, x + .74, f - .42, f, s2 - 1.0, s2 - .62, "HALLTRIM")
-        n = 48
-
-        def ring(r0, r1, y, mat, y1=None):
-            for k in range(n):
-                g = [TAU * q / n for q in (k, k + 1)]
-                q = [(r * math.sin(a), y, zc + r * math.cos(a)) for r, a in ((r0, g[0]), (r1, g[0]), (r1, g[1]), (r0, g[1]))]
-                p.face(q if r0 else q[1:], mat)
-                if y1 is not None:
-                    e = [(r1 * math.sin(a), yy, zc + r1 * math.cos(a)) for a, yy in ((g[0], y), (g[0], y1), (g[1], y1), (g[1], y))]
-                    p.face(e, mat, smooth=True)
-        ring(0, 2.15, f - .1, "CLOCK")
-        ring(2.1, 2.32, f - .3, "HALLGOLD", f)
-        ring(2.32, 2.62, f - .22, "HALLTRIM", f)
-        ring(2.62, 2.85, f - .12, "HALLTRIM", f)
-        ring(1.5, 1.54, f - .115, "DARK")
-        ring(1.98, 2.02, f - .115, "DARK")
-        for k in range(60):
-            a = TAU * k / 60
-            u, v = math.sin(a), math.cos(a)
-            long, w = (1.55, .085) if k % 5 == 0 else (1.86, .02)
-            if k % 15 == 0:
-                w = .12
-            p.face([(u * r + v * d, f - .118, zc + v * r - u * d) for r, d in ((long, -w), (long, w), (1.96, w), (1.96, -w))][::-1], "DARK")
-        for a, l, w in ((4.1, 1.2, .12), (.72, 1.8, .075)):
-            u, v = math.sin(a), math.cos(a)
-            p.face([(u * r + v * d, f - .16, zc + v * r - u * d) for r, d in ((-.35, -w * .6), (-.35, w * .6), (l * .75, w), (l, 0), (l * .75, -w))][::-1], "DARK")
+        # Stone hood and stepped surround, then the clock itself from the shared pieces.
+        detail.turned(p, 0, f, zc, [(2.95, 0), (2.95, .1), (2.9, .14), (2.78, .14), (2.74, .2), (2.62, .22), (2.58, .16), (2.5, .16)], "HALLTRIM", 72, "y")
+        detail.clock_face(p, 0, f - .06, zc, 2.1)
+        arc = [TAU * (q / 24 * .5 - .25) for q in range(25)]
+        p.tube([(3.02 * math.sin(a), f - .16, zc + 3.02 * math.cos(a)) for a in arc], .085, "HALLTRIM", 8)  # drip moulding over the top half
+        for a in (arc[0], arc[-1]):
+            p.ball(3.02 * math.sin(a), f - .17, zc + 3.02 * math.cos(a), .15, .13, .15, "HALLTRIM", 12, 8)
+        for x in (-1.5, 0, 1.5):  # small shaded lamps that wash the stone under the dial
+            p.tube([(x, f - .1, zc - 3.3), (x, f - .5, zc - 3.32), (x, f - .56, zc - 3.24)], .022, "IRON", 7)
+            detail.turned(p, x, f - .56, zc - 3.24, [(.05, 0), (.09, .06), (.1, .12), (.095, .12)], "IRON", 14)
+            detail.turned(p, x, f - .56, zc - 3.16, [(.085, 0), (.06, .025), (0, .035)], "BULBGLASS", 14)
         for sx in (-1, 1):  # carved scrolls in the corners of the clock panel
             for sz in (-1, 1):
                 x, z = sx * 2.35, zc + sz * 2.35
@@ -313,7 +301,12 @@ def clock_tower(m, cx, cy, z0):
             hh = [.75 * math.sqrt(max(0, 1 - (2 * e / n - 1) ** 2)) for e in (q, q + 1)]
             pts = [(cx + 2.5 * math.cos(e), cy + 2.5 * math.sin(e)) for e in t]
             m.face([(*pts[0], zb + 3.7 + hh[0]), (*pts[1], zb + 3.7 + hh[1]), (*pts[1], zb + 5.0), (*pts[0], zb + 5.0)], "HALLTRIM")
-    m.tube([(cx, cy, zb + 1.2), (cx, cy, zb + 4.6)], 1.45, "LITWIN", 16)
+    n0 = len(m.uv)
+    m.grid(lambda u, v: (cx + 1.42 * math.cos(TAU * u), cy + 1.42 * math.sin(TAU * u), zb + 1.2 + 3.4 * v), 32, 6, "BELFRYGLASS")
+    for f in range(n0, len(m.uv)):
+        m.uv[f] = [(m.v[i][0], (m.v[i][2] - zb - 1.2) / 3.4) for i in m.f[f]]
+    for h in (.02, .9, 1.8, 2.7, 3.36):
+        detail.ring(m, cx, cy, zb + 1.2 + h, 1.47, .05 if h in (.02, 3.36) else .028, "HALLTRIM", 32)
     for k in range(16):
         a = TAU * k / 16
         m.bar((cx + 1.5 * math.cos(a), cy + 1.5 * math.sin(a), zb + 1.2), (cx + 1.5 * math.cos(a), cy + 1.5 * math.sin(a), zb + 4.6), .05, "HALLTRIM")
@@ -472,7 +465,7 @@ def podium(m, r, foot, height, storey):
                 w = TAU * r.uniform(.2, .42) / 72
                 k = rr - foot * .11 + .3
                 e = [(k * math.cos(a0 + d * w), k * math.sin(a0 + d * w)) for d in (-1, 1)]
-                m.face([(*e[0], z + each + .3), (*e[1], z + each + .3), (*e[1], z + each + 3.0), (*e[0], z + each + 3.0)], "TERRACEGLOW")
+                m.face([(*e[0], z + each + .3), (*e[1], z + each + .3), (*e[1], z + each + 3.0), (*e[0], z + each + 3.0)], "TOWERGLASS", uv=[(q * 3, lvl), (q * 3 + 2, lvl), (q * 3 + 2, lvl + 1), (q * 3, lvl + 1)])
 
 
 def crown(m, r, H, shaft, t, ends, phase, rib_pt):

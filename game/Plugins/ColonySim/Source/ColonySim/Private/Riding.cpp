@@ -20,6 +20,7 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
 
 #include <entt/entity/registry.hpp>
@@ -167,7 +168,13 @@ void rideSinCos(float angle, float& s, float& c) {
 }
 
 float rideLift(const entt::registry& reg, Entity pawn) {
-    const Rider* r = reg.valid(pawn) ? reg.try_get<Rider>(pawn) : nullptr;
+    if (!reg.valid(pawn)) {
+        return 0.0f;
+    }
+    if (const Held* held = reg.try_get<Held>(pawn)) {
+        return held->z;  // in a beast's jaws (thrown-bodies.md)
+    }
+    const Rider* r = reg.try_get<Rider>(pawn);
     return r != nullptr ? r->lift : 0.0f;
 }
 
@@ -686,8 +693,7 @@ void RidingSystem::throwOff(Entity pawn) {
     }
     const float side = (splitMix64(static_cast<uint64_t>(now()) ^ entt::to_integral(pawn)) & 1u) != 0 ? 1.0f : -1.0f;
     const float speed = r.pace * kRideStepsPerSecond;
-    const float on2 = std::min(2.0f, speed * 0.2f);
-    throw_(pawn, pos.x - r.headY * side + r.headX * on2, pos.y + r.headX * side + r.headY * on2, pos.x - r.headX, pos.y - r.headY, speed);
+    throw_(pawn, pos.x - r.headY * side, pos.y + r.headX * side, pos.x, pos.y, r.headX * speed, r.headY * speed);
     if (Mover* mover = reg.try_get<Mover>(pawn)) {
         rideClearRoute(*mover, reg.get<Position>(pawn));
         mover->gaveUp = true;  // whoever sent it on that way thinks again

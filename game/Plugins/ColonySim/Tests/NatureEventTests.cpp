@@ -311,7 +311,7 @@ TEST_CASE("Nature events: Jinx sends the good news by himself over a year") {
     auto sim = natureTestSim(23, 100);
     sim->submit(SetNarratorCommand{"Jinx", "Peaceful"});
     const std::vector<std::string> good = {"WandererJoin", "ResourcePodCrash", "RefugeePodCrash", "HerdMigration", "AnimalSelfTame",
-                                           "ColdSnap", "HeatWave", "Eclipse", "Aurora", "BerryBloom", "HealrootBloom", "FarmAnimalsWanderIn"};
+                                           "ColdSnap", "HeatWave", "Eclipse", "Aurora", "BerryBloom", "HealrootBloom", "FarmAnimalsWanderIn", "StrayPet"};
     for (int64_t i = 0; i < 40 * 86400; ++i) {
         sim->step();
     }

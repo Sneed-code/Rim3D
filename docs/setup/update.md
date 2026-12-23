@@ -118,6 +118,12 @@ Blender step `cacheDirs` too (the folders it writes into; only files it changed 
 the part of its output whose inputs changed (hair-grow) also needs `"cacheWhole": true`: it keeps every file in its
 `cacheDirs`, because the part it wrote here alone would leave a copy that is further behind with old files under new keys.
 
+**What must not get `cacheDirs`** (looked at 2026-12-23): `codex-art`, `solid-shapes` and `building-detail` all write into
+the same mesh files, and `breakables` and `build-look` also change shared master materials. A copied-back cache of one
+would undo the others' work or skip the material change. `codex-models` is safe: its folders are its own except for the
+models of other steps that use `codex_prep.py`, which `cacheSkipFrom` (their model lists) leaves out. **A new step that uses `codex_prep.py`
+with its own list must add that list there** (`test_update.py` checks it).
+
 ### Only what changed (2026-12-22)
 
 Three slow Blender steps now skip work whose inputs haven't changed, even when update.py runs them:

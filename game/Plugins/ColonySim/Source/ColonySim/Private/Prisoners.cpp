@@ -620,17 +620,36 @@ bool PrisonerSystem::enslave(Entity prisoner, Entity warden) {
     jobs_.interrupt(prisoner, "enslaved");
     reg.remove<Prisoner>(prisoner);
     prisonerLeaveBed(reg, prisoner);
+    makeSlave(prisoner, home);
+    emit(EventType::PrisonerEnslaved, prisoner, warden, reg.get<Slave>(prisoner).suppression, "");
+    return true;
+}
+
+void PrisonerSystem::makeSlave(Entity pawn, uint32_t home) {
+    entt::registry& reg = things_.registry();
     std::string error;
-    fighters_.setFaction(prisoner, kPlayerFaction, error);
-    reg.emplace_or_replace<WorkSettings>(prisoner, jobs_.defaultWorkSettings(prisonerSlaveTags(reg, prisoner, rules_.slaveDisabledWorkTags)));
+    fighters_.setFaction(pawn, kPlayerFaction, error);
+    reg.emplace_or_replace<WorkSettings>(pawn, jobs_.defaultWorkSettings(prisonerSlaveTags(reg, pawn, rules_.slaveDisabledWorkTags)));
     Slave slave;
     slave.suppression = std::clamp(rules_.startSuppression, 0.0f, 1.0f);
     slave.enslavedAt = now();
     slave.nextSuppress = now();
     slave.homeFaction = home;
-    reg.emplace_or_replace<Slave>(prisoner, slave);
-    emit(EventType::PrisonerEnslaved, prisoner, warden, slave.suppression, "");
-    return true;
+    reg.emplace_or_replace<Slave>(pawn, slave);
+}
+
+void PrisonerSystem::takeSlave(Entity pawn, uint32_t home) {
+    if (!things_.registry().all_of<Worker>(pawn)) {
+        jobs_.addWorker(pawn, {}, true);
+    }
+    makeSlave(pawn, home);
+}
+
+void PrisonerSystem::letFrom(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    jobs_.interrupt(pawn, "sold");
+    prisonerLeaveBed(reg, pawn);
+    reg.remove<Prisoner, Slave, WorkSettings, ArrestOrder>(pawn);
 }
 
 bool PrisonerSystem::suppressDue(Entity slave) const {

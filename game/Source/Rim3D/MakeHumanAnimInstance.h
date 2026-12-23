@@ -209,6 +209,24 @@ struct FMakeHumanLimpArmNode : public FAnimNode_SkeletalControlBase
 	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override {}
 };
 
+/** Tips the neck and head towards or clear of someone (docs/design/pair-motions.md), half at each joint; before the arms. */
+USTRUCT()
+struct FMakeHumanNeckNode : public FAnimNode_SkeletalControlBase
+{
+	GENERATED_BODY()
+
+	FBoneReference Neck, Head;
+	float Nod = 0.0f;    // degrees down
+	float Aside = 0.0f;  // degrees to the body's own right
+	FVector Up = FVector::UpVector;  // the body's axes in component space
+	FVector Forward = FVector(0.0, 1.0, 0.0);
+	FVector Right = FVector(-1.0, 0.0, 0.0);
+
+	virtual void EvaluateSkeletalControl_AnyThread(FComponentSpacePoseContext& Output, TArray<FBoneTransform>& OutBoneTransforms) override;
+	virtual bool IsValidToEvaluate(const USkeleton* Skeleton, const FBoneContainer& RequiredBones) override;
+	virtual void InitializeBoneReferences(const FBoneContainer& RequiredBones) override;
+};
+
 /** Where a hand's goal is given (FMakeHumanHandGoal). */
 enum class EMakeHumanGoalSpace : uint8
 {
@@ -310,6 +328,9 @@ struct FMakeHumanArmsNode : public FAnimNode_SkeletalControlBase
 	float CurlAdded[2] = {0.0f, 0.0f};   // mean degrees of curl added per finger last solve (-1 no hand frame, -2 no finger bones)
 	float ShortBy[2] = {0.0f, 0.0f};
 	bool bSolved[2] = {false, false};
+	/** How much of its goal each arm took in the pose now drawn (tests): 0 when it had none, so an old solve is never read
+	 *  as this one. */
+	float SolvedAlpha[2] = {0.0f, 0.0f};
 	/** The goal each hand was solved to (component space) and how far the shoulder was brought forward for it (cm). */
 	FTransform GoalCS[2];
 	float ShoulderReach[2] = {0.0f, 0.0f};
@@ -401,6 +422,7 @@ struct FMakeHumanAnimProxy : public FAnimInstanceProxy
 	FAnimNode_ConvertComponentToLocalSpace ToLocal;
 	FMakeHumanSuitNode Suit;         // a worn suit's larger joints (first: everything after solves on them)
 	FMakeHumanSeatNode Seat;         // astride a seat: hips on the saddle, feet on the pads (before the arms, which take the grips)
+	FMakeHumanNeckNode NeckTip;      // the head towards the other one of a pair, and clear of theirs
 	FMakeHumanArmsNode ArmsIK;       // both hands on weapons and reaches, within human joint limits (Pawns.MakeHumanHandIK)
 	FMakeHumanTwistNode Twist;       // twist bones share their limb's roll (after the arms, so IK turns spread too)
 	bool bPhysics = false;
@@ -504,6 +526,20 @@ public:
 	 *  used instead of whatever else that hand was given (a weapon's off-hand grip, a carry), so the mouse always wins. */
 	void SetFreeHandGoal(bool bRight, const FMakeHumanHandGoal& Goal) { FreeHandGoals[bRight ? 1 : 0] = Goal; }
 	FMakeHumanHandGoal FreeHandGoals[2];  // 0 left, 1 right
+	/** A hand on the other one of a pair (docs/design/pair-motions.md), all in world space: the wrist's place, the way the
+	 *  fingers and the palm look and the way the elbow points. Used instead of the hand's own goal, but free hand mode
+	 *  wins; Alpha 0 lets it go. */
+	void SetPairHand(bool bRight, float Alpha, const FVector& Wrist = FVector::ZeroVector, const FVector& Fingers = FVector::ZeroVector,
+					 const FVector& Palm = FVector::ZeroVector, const FVector& Elbow = FVector::ZeroVector);
+	/** Degrees the head tips down and to its own right (FMakeHumanNeckNode). */
+	void SetHeadTip(float InNod, float InAside)
+	{
+		HeadNod = InNod;
+		HeadAside = InAside;
+	}
+	FMakeHumanHandGoal PairHandGoals[2];  // 0 left, 1 right
+	float HeadNod = 0.0f;
+	float HeadAside = 0.0f;
 	/** The body's up, forward and right in world space, used instead of the owner actor's (the first-person arms face
 	 *  the view, not their holder); off with bOn false. */
 	void SetBodyAxesOverride(bool bOn, const FVector& InUp = FVector::UpVector, const FVector& InForward = FVector::ForwardVector,
@@ -518,6 +554,9 @@ public:
 	bool GetSolvedArm(bool bRight, colony::arm::ArmAngles& Out, float& OutShortBy) const;
 	/** What the goal's hand turn asked of the arm before the wrist's limits (degrees; tests' notes), and the fingers' added curl. */
 	bool GetWantedArm(bool bRight, colony::arm::ArmAngles& Out, float& OutCurl, float& OutSwivel) const;
+	/** How much of its goal an arm took in the pose now drawn (0 none, 1 all of it): the goal set this frame is only solved
+	 *  with the next pose. */
+	float GetSolvedAlpha(bool bRight) const;
 	/** The goal the arm was last solved to, in world space (tests: compared with where the hand is drawn), and how far
 	 *  the shoulder came forward for it (cm, component units). */
 	bool GetSolvedGoal(bool bRight, FTransform& OutGoalWorld, float& OutShoulderReach) const;

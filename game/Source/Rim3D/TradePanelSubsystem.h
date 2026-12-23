@@ -104,6 +104,8 @@ public:
 	bool MakeTrade();
 	/** Sends the GiftCommand for the chosen gift lines, then forgets them. False if there is nothing to send. */
 	bool MakeGift();
+	/** Buys a person who is for sale, or sells one of the colony's prisoners or slaves, at once. False if no trade window is open. */
+	bool TradePerson(colony::Entity Pawn, bool bBuy);
 	/** Goodwill the chosen gift would earn. */
 	float GiftGoodwill() const;
 
@@ -140,6 +142,8 @@ private:
 	void DrawTradeWindow(USimSubsystem& Bridge, const colony::VisitView& Visit, float Scale);
 	/** How many kinds of item the You sell list of a trade window shows (for its height). */
 	int32 CountSellable(USimSubsystem& Bridge, const colony::Visit* SimVisit) const;
+	/** The people for sale (bOurs false) or the colony's own it could sell, each with a price and a button. */
+	void DrawPeople(USimSubsystem& Bridge, const colony::VisitView& Visit, bool bOurs);
 	void DrawGiftWindow(USimSubsystem& Bridge, const colony::VisitView& Visit, float Scale);
 	void DrawFactionsWindow(USimSubsystem& Bridge, float Scale);
 	/** On a settlement's map: its state, the Attack button, the fight's lines and groups on the way, military aid. */

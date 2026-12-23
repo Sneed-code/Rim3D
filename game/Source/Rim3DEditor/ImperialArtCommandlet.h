@@ -11,6 +11,9 @@
  *
  *   UnrealEditor-Cmd.exe Rim3D.uproject -run=ImperialArt -kit=<folder with models/ and tex/> -unattended -nosplash -nullrhi
  *
+ * The colony's starship comes the same way (docs/design/starship.md): -ship=starship -folder=/Game/Rim3D/Generated/Starship
+ * -first=SS_Hull -wear=SS_Wear, its models from tools/starship/export_models.py and its list data/ships/starship.json.
+ *
  * - The models come from tools/imperial/export_models.py (GLB, slots by name), the sheets from make_sheets.py and make_detail.py
  *   (ambientCG scans, CC0); the list of models is data/ships/imperial_cruiser.json. Every piece is a Nanite mesh; the whole ship
  *   as seen from the city (IS_ShipFar) has three detail levels of its own.

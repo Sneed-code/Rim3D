@@ -9,6 +9,7 @@
 #include "Dom/JsonObject.h"
 #include "Engine/SkeletalMesh.h"
 #include "IAssetTools.h"
+#include "LampArt.h"
 #include "Engine/Texture.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceConstant.h"
@@ -86,6 +87,10 @@ namespace
 				UE_LOG(LogAnimalArt, Error, TEXT("%s: cannot import the colour map %s"), *Mesh->GetName(), *Task->Filename);
 				return false;
 			}
+		}
+		if (LampArt::Bind(Mesh))  // a machine's lamps and eyes (docs/design/lamps.md)
+		{
+			AnimalArtSave(Mesh);
 		}
 		for (const FSkeletalMaterial& Slot : Mesh->GetMaterials())
 		{

@@ -42,7 +42,10 @@ public:
     size_t count() const { return marks_.size(); }
     size_t countOf(DesignationKind kind) const;
 
-    // Every mark as (cell index, kind), in cell order.
+    // The index a cell is kept under: the ground's cells, then those of the floating tops (Map::kSkyLevel). -1 for others.
+    int indexOf(CellPos c) const;
+    CellPos cellOf(int index) const;
+    // Every mark as (index, kind), in cell order.
     const std::map<int, DesignationKind>& all() const { return marks_; }
 
     void hashState(StateHasher& h) const;

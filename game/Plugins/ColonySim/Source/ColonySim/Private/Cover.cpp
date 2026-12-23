@@ -3,6 +3,7 @@
 #include "ColonySim/Gas.h"
 
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 
 #include <algorithm>
 
@@ -82,6 +83,9 @@ void Cover::update() {
 
 float Cover::coverHeight(CellPos c, Dir8 d) {
     update();
+    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
+        return static_cast<float>(skyCover(c, static_cast<int>(d))) * 0.1f;
+    }
     if (!map_.onGround(c)) {
         return 0.0f;
     }
@@ -94,6 +98,12 @@ float Cover::coverFraction(CellPos c, Dir8 d, Stance stance) {
 
 const uint8_t* Cover::around(CellPos c) {
     update();
+    if (c.level == Map::kSkyLevel && map_.inBounds(c)) {
+        for (int d = 0; d < kDir8Count; ++d) {
+            skyAround_[static_cast<size_t>(d)] = skyCover(c, d);
+        }
+        return skyAround_.data();
+    }
     return map_.onGround(c) ? &coverDm_[static_cast<size_t>(map_.index(c)) * kDir8Count] : nullptr;
 }
 
@@ -120,6 +130,56 @@ bool Cover::cellBlocks(int x, int y, float heightA, float heightB) const {
     }
     const float top = map_.groundHeight(c) + static_cast<float>(obstacle) * 0.1f;
     return std::min(heightA, heightB) < top;
+}
+
+uint8_t Cover::skyCover(CellPos c, int dir) const {
+    const Dir8Step step = dir8Step(static_cast<Dir8>(dir));
+    const CellPos n{c.x + step.dx, c.y + step.dy, c.level};
+    if (!map_.inBounds(n) || map_.terrain(n) == Terrain::Air) {
+        return 0;
+    }
+    const uint8_t obstacle = map_.obstacleDm(n);
+    if (obstacle == kObstacleTallDm) {
+        return kObstacleTallDm;
+    }
+    const float height = map_.groundHeight(n) + static_cast<float>(obstacle) * 0.1f - map_.groundHeight(c);
+    return static_cast<uint8_t>(std::clamp(std::lround(height * 10.0f), 0L, static_cast<long>(kObstacleTallDm) - 1));
+}
+
+bool Cover::skySight(const Viewpoint& from, const Viewpoint& to) const {
+    const float z0 = map_.heightAt(from.x, from.y, from.level) + eyeHeight(from.stance);
+    const float z1 = map_.heightAt(to.x, to.y, to.level) + eyeHeight(to.stance);
+    const float dx = to.x - from.x;
+    const float dy = to.y - from.y;
+    const float dz = z1 - z0;
+    const float length = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (length < 0.01f) {
+        return true;
+    }
+    const int steps = static_cast<int>(length / 0.7f) + 1;
+    for (int i = 1; i < steps; ++i) {
+        const float t = static_cast<float>(i) / static_cast<float>(steps);
+        const float z = z0 + dz * t;
+        const CellPos up{static_cast<int>(std::floor(from.x + dx * t)), static_cast<int>(std::floor(from.y + dy * t)), Map::kSkyLevel};
+        const CellPos down{up.x, up.y, 0};
+        if (!map_.inBounds(up)) {
+            return false;
+        }
+        // Lumps of ore and whatever stands on the tops, then rock, walls and rises on the ground.
+        if (const uint8_t obstacle = map_.obstacleDm(up); obstacle > 0 && map_.terrain(up) != Terrain::Air) {
+            const float foot = map_.groundHeight(up);
+            if (z > foot - 0.5f && z < foot + (obstacle == kObstacleTallDm ? 2.4f : static_cast<float>(obstacle) * 0.1f)) {
+                return false;
+            }
+        }
+        const uint8_t obstacle = map_.obstacleDm(down);
+        const float top = map_.groundHeight(down) + (map_.terrain(down) == Terrain::Rock ? map_.rockHeight(down) : obstacle == kObstacleTallDm ? Map::kLevelHeightM : static_cast<float>(obstacle) * 0.1f);
+        if (z < top) {
+            return false;
+        }
+    }
+    const float trim = std::min(0.4f, 0.5f / length);
+    return !map_.skyRocks().hit(from.x + dx * trim, from.y + dy * trim, z0 + dz * trim, to.x - dx * trim, to.y - dy * trim, z1 - dz * trim);
 }
 
 float Cover::smokeAlong(const Viewpoint& from, const Viewpoint& to) const {
@@ -170,6 +230,9 @@ bool Cover::lineOfSight(const Viewpoint& from, const Viewpoint& to, bool through
     ++sightQueries_;
     const CellPos a{static_cast<int>(std::floor(from.x)), static_cast<int>(std::floor(from.y)), from.level};
     const CellPos b{static_cast<int>(std::floor(to.x)), static_cast<int>(std::floor(to.y)), to.level};
+    if (map_.hasSkyLevel() && (a.level == Map::kSkyLevel || b.level == Map::kSkyLevel)) {
+        return map_.inBounds(a) && map_.inBounds(b) && skySight(from, to);
+    }
     if (!map_.onGround(a) || !map_.onGround(b)) {
         return false;
     }

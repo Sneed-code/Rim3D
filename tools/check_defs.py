@@ -374,6 +374,15 @@ def check_sound_cues(defs_by_kind):
             problems.append(f"{file}: Recipes '{name}' doneSound names unknown SoundCues def '{cue}'")
         else:
             used.add(cue)
+    # A talent move's sound (move.sound, Sound.cpp TalentMoveUsed).
+    for name, (file, entry) in defs_by_kind.get("Talents", {}).items():
+        cue = (entry.get("move") or {}).get("sound")
+        if cue is None:
+            continue
+        if cue not in cues:
+            problems.append(f"{file}: Talents '{name}' move.sound names unknown SoundCues def '{cue}'")
+        else:
+            used.add(cue)
     # The living soundscape's layers and calls (docs/design/soundscape.md).
     for name, (file, entry) in defs_by_kind.get("Rules", {}).items():
         if name != "Soundscape":

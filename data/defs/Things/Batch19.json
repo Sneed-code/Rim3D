@@ -367,13 +367,11 @@
    "flammability": 0.0,
    "workToBuild": 1
   },
-  "warCluster": {
-   "effect": "resonance drone: mood -22 for one gender within the map, until destroyed"
-  },
+  "warCluster": {"role": "causer", "weight": 1, "condition": "drone", "strength": 1, "effect": "a resonance drone weighs on every man or every woman here (mood -22)"},
   "unverified": [],
   "ours": [
    "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
-   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+   "warCluster: how the cluster rules pick it (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 6x6, 1500 hp, 0% flammable, mechanoid cluster condition causer (resonance drone: mood -22 for one gender within the map, until destroyed). Not buildable (Codex model)."
  },
@@ -397,13 +395,11 @@
    "flammability": 0.0,
    "workToBuild": 1
   },
-  "warCluster": {
-   "effect": "forces fog, foggy rain and storms"
-  },
+  "warCluster": {"fx": {"arcsPerSecond": 3, "height": 2.7}, "role": "causer", "weight": 1, "condition": "weather", "weathers": ["Fog", "FoggyRain", "RainyThunderstorm", "DryThunderstorm"], "effect": "it holds fog, rain or storms over the land"},
   "unverified": [],
   "ours": [
    "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
-   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+   "warCluster: how the cluster rules pick it (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 6x6, 1500 hp, 0% flammable, mechanoid cluster condition causer (forces fog, foggy rain and storms). Not buildable (Codex model)."
  },
@@ -427,13 +423,11 @@
    "flammability": 0.0,
    "workToBuild": 1
   },
-  "warCluster": {
-   "effect": "smoke cuts light by 14%"
-  },
+  "warCluster": {"fx": {"puffsPerSecond": 4, "width": 0.9, "height": 1.9, "tint": [0.07, 0.065, 0.06]}, "role": "causer", "weight": 1, "condition": "sky", "strength": 0.86, "effect": "smoke dims the sun by 14%"},
   "unverified": [],
   "ours": [
    "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
-   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+   "warCluster: how the cluster rules pick it (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 6x5, 1500 hp, 0% flammable, mechanoid cluster condition causer (smoke cuts light by 14%). Not buildable (Codex model)."
  },
@@ -457,13 +451,11 @@
    "flammability": 0.0,
    "workToBuild": 1
   },
-  "warCluster": {
-   "effect": "blocks all sunlight"
-  },
+  "warCluster": {"fx": {"arcsPerSecond": 1.5, "height": 2.8}, "role": "causer", "weight": 1, "condition": "sky", "strength": 0.0, "effect": "no sunlight reaches the ground"},
   "unverified": [],
   "ours": [
    "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
-   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+   "warCluster: how the cluster rules pick it (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 6x4, 1500 hp, 0% flammable, mechanoid cluster condition causer (blocks all sunlight). Not buildable (Codex model)."
  },
@@ -487,13 +479,11 @@
    "flammability": 0.0,
    "workToBuild": 1
   },
-  "warCluster": {
-   "effect": "shuts down electrical devices; EMP blast radius 10 when destroyed"
-  },
+  "warCluster": {"fx": {"arcsPerSecond": 5, "height": 1.7}, "role": "causer", "weight": 1, "condition": "blackout", "effect": "electrical devices are shut down"}, "explosion": {"emp": true, "damageDef": "Bomb", "damage": 0, "armorPenetration": 0.0, "radius": 10}, "explodeWhenDestroyed": true,
   "unverified": [],
   "ours": [
    "visual: the Codex model is drawn 2.5 times its made size to fill the wiki's footprint",
-   "warCluster: comes with remnant clusters; its effect on the map is not simulated yet (BACKLOG)"
+   "warCluster: how the cluster rules pick it (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 6x4, 1500 hp, 0% flammable, mechanoid cluster condition causer (shuts down electrical devices; EMP blast radius 10 when destroyed). Not buildable (Codex model)."
  },
@@ -517,9 +507,7 @@
    "workToBuild": 1,
    "beauty": -20
   },
-  "warCluster": {
-   "effect": "makes one remnant machine a day, four at most"
-  },
+  "warCluster": {"role": "assembler", "cost": 150, "weight": 1, "most": 2, "minPoints": 700, "machinePoints": 200, "effect": "makes one remnant machine a day, four at most"},
   "costs": {
    "ComponentIndustrial": 1,
    "Plasteel": 10
@@ -528,7 +516,7 @@
    "costs: the deconstruct yield, rounded"
   ],
   "ours": [
-   "warCluster: comes with remnant clusters; making machines is not simulated yet (BACKLOG)"
+   "warCluster: comes with remnant clusters; its cost and machinePoints (docs/design/mech-clusters.md)"
   ],
   "note": "Wiki-checked 2026-12-04: 3x3, 260 hp, beauty -20, makes a mechanoid a day (stops after 4); deconstructs to 1.5 components and 10 plasteel. Not buildable (Codex model)."
  },
@@ -595,9 +583,7 @@
    "shootingSkill": 8,
    "muzzleHeight": 1.6
   },
-  "warCluster": {
-   "effect": "a remnant cluster's turret"
-  },
+  "warCluster": {"role": "turret", "cost": 100, "weight": 1, "most": 6, "effect": "a remnant cluster's turret"}, "explosion": {"damageDef": "Bomb", "damage": 50, "armorPenetration": 0.1, "radius": 5.9}, "explodeWhenDamaged": {"belowHealth": 0.2, "chance": 0.5, "delayTicks": 240},
   "unverified": [],
   "ours": [
    "turret: the gun numbers are guesses near the charge rifle"

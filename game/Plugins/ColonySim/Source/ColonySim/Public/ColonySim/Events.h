@@ -66,6 +66,7 @@ enum class EventType : uint8_t {
     WeatherChanged,  // the weather began to change into another kind (docs/design/weather.md)
     SeasonChanged,   // a new season began
     TalentPoint,     // the protagonist earned a talent point (docs/design/talents.md)
+    TalentMoveUsed,  // she used a talent move: `def` the Talents def, `amount` its reach in metres (0 for none), `count` steps it lasts
     AnimalMated,     // a male mated with a female (docs/design/breeding.md)
     AnimalBorn,      // a tame animal was born to a mother, or hatched
     EggLaid,         // a hen laid an egg
@@ -132,6 +133,9 @@ enum class EventType : uint8_t {
     ShipWave,              // a wave of raiders came because of the reactor: `amount` the wave number (the raid's own events follow)
     ShipReactorReady,      // the activation finished: the ship can launch
     ShipReactorLost,       // the reactor was destroyed or taken down: the activation is lost, `message` says which
+    StarshipSectionDone,   // a section of the starship is whole (docs/design/starship.md): `message` its label, `count` its number
+    StarshipChanged,       // `message` "laid down", "finished", "reactor started" (`amount` days), "wave" and "last siege" (`amount` the number), "ready",
+                           // "out of fuel", "limping down", "in orbit" (`amount` people aboard), "coming down" or "jumped" (`amount` people gone); `count` its StarshipStage
     ShipLaunched,          // the ship left and the game is won: `amount` how many pawns went (a PawnLeftMap each)
     PrisonerExecuted,      // a warden executed a prisoner (docs/design/prisoners.md): `thing` the prisoner (dead), `target` the warden, `message` "guilty" or "innocent"
     OrganHarvested,        // an organ was taken from a living pawn: `thing` the victim, `target` the surgeon, `part` the body part, `message` "colonist" or "prisoner" (anyone who is not one of ours)
@@ -223,6 +227,8 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    MechMoveStruck,  // `thing`'s own move struck (docs/design/mech-moves.md): `message` its clip, `count` its MechMoveKind, (x, y, z)
+                     // where, `amount` its reach in metres (a brood: how many came out)
     // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
     FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
     // The main story (docs/design/story.md).
@@ -255,6 +261,20 @@ enum class EventType : uint8_t {
     NestNews,        // a brood mound's nest (docs/design/monsters.md): `message` "stirred" (some come to look at a noise), "angry" (all
                      // of them come), "digging" (insects are tunnelling up at `cell`), "arrived" (they are out, `count` of
                      // them), "destroyed" (a mound is gone, `count` how many are left on the map)
+    BodyThrown,   // a body was flung (thrown-bodies.md): `thing` it, `target` by whom, `amount` metres a second, `message`
+                  // "beast", "vehicle" or "rider"
+    BodyImpact,   // it struck something: `message` "wall" (`target` the building), "ground", "pawn" (`target`), "vehicle"
+                  // or "beast" ran into it (`target` the driver or the beast); in a beast's jaws "jaws", "shake", "dropped"; "snap" a beast's jaws closing on
+                  // air (`thing` the beast); `amount` metres a second (jaws, shake: the damage); (x, y, z) where
+    PersonTraded,    // `thing` was bought by the colony or sold by it (`message` "bought" or "sold") for `amount` silver; `squad` the visit
+                     // (docs/design/slave-market.md); none for `thing` when it was sold away from home
+    // Remnant clusters (docs/design/mech-clusters.md). SkyFallLanded: `thing` (a `def`; none if it broke up) struck the ground at
+    // (x, y, z), `amount` metres from its middle to its edge, `count` 1 if it rode down on another piece. ClusterNoticed: the
+    // sensor `thing` saw `target`; ClusterWoke: at `cell`, `message` why; ClusterBeaten. `count` is the cluster's id in those three.
+    SkyFallLanded,
+    ClusterNoticed,
+    ClusterWoke,
+    ClusterBeaten,
 };
 
 // What stopped a projectile (ProjectileHit).

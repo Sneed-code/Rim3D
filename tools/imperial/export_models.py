@@ -33,6 +33,8 @@ def sources():
                 out[k.name] = k.mesh
     for r, f in inside.ROOMS.items():
         out[f"IS_Room_{r}"] = lambda f=f: f().mesh()
+    for n, f in inside.passages.PIECES.items():                                         # what joins the rooms (deck_plan.py says where)
+        out[n] = lambda f=f: f().mesh()
     return out
 
 
@@ -106,6 +108,7 @@ def one(name, me, out):
 
 def far(out):
     """The whole ship as one light model, guns level."""
+    inside.orn.PLAIN.append(1)
     pieces, guns, _ = ship.layout()
     bm = bmesh.new()
     mats, thinned = [], {}
@@ -146,6 +149,7 @@ def far(out):
         q = thin(me, want, (0, 2.0, 4.5)[n])                                             # small loose parts go first
         got.append(tris(q))
         write(q, "IS_ShipFar", f"{out}/IS_ShipFar_LOD{n}.glb")
+    inside.orn.PLAIN.clear()
     print("IS_ShipFar", got, flush=True)
     return dict(triangles=got)
 

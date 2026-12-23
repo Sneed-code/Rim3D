@@ -199,8 +199,9 @@ WearMarks* BaseWear::piece(CellPos c) {
     if (m.thing != id) {
         m = WearMarks{};
         m.thing = id;
-        // Ruins and wreckage were old before anyone came.
-        if (things_.registry().valid(there) && things_.registry().all_of<Unowned>(there)) {
+        // Ruins and wreckage were old before anyone came, and so were a faction's towns (`mapFeature`).
+        const Thing* what = things_.registry().valid(there) ? things_.registry().try_get<Thing>(there) : nullptr;
+        if (what != nullptr && (things_.registry().all_of<Unowned>(there) || defs_.get(what->def).flag("mapFeature"))) {
             const int key = keyOf(c);
             const WearStuff s = stuffOf(there);
             m.stain = std::clamp(numbers_.ruinStain * (0.6f + 0.6f * baseWearVary(seed_, key, 1)), 0.0f, 1.0f);
@@ -266,8 +267,8 @@ float BaseWear::dampAt(CellPos c) const { return shadeAt(c) * std::min(1.0f, wet
 // ---- Feet, hands and flames ---------------------------------------------------------------------------------------
 
 void BaseWear::passed(CellPos c) {
-    if (!map_.inBounds(c)) {
-        return;
+    if (!map_.inBounds(c) || c.level >= Map::kLevels) {
+        return;  // no paths kept on the floating tops
     }
     if (softGround(c)) {
         float& tread = ground_[keyOf(c)].tread;
@@ -745,7 +746,7 @@ bool BaseWear::restore(const BaseWearState& s, std::string& error) {
         roofs[r.key] = r.age;
     }
     for (const BaseWearState::Walker& wk : s.walkers) {
-        if (wk.key >= cells) {
+        if (wk.key >= map_.width() * map_.height() * map_.levels()) {  // the floating tops too
             error = "the save has a walker off the map";
             return false;
         }

@@ -41,6 +41,11 @@ add_executable(siteplan Tools/siteplan/main.cpp)
 target_link_libraries(siteplan PRIVATE colonysim)
 target_compile_definitions(siteplan PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
+# Plans a faction's town and what it is dressed with, as JSON (docs/design/faction-towns.md).
+add_executable(townplan Tools/townplan/main.cpp)
+target_link_libraries(townplan PRIVATE colonysim)
+target_compile_definitions(townplan PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
 # The living soundscape's check and mixer (docs/design/soundscape.md).
 add_executable(soundscape Tools/soundscape/main.cpp)
 target_link_libraries(soundscape PRIVATE colonysim)
@@ -58,6 +63,7 @@ target_link_libraries(colonysim_tests PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(colonysim_tests PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data"
                            COLONY_TEST_SAVES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/saves")
 add_test(NAME unit COMMAND colonysim_tests)
+add_test(NAME townplan_sound COMMAND townplan all 1 --count 60)
 add_test(NAME siteplan_sound COMMAND siteplan all 1000 --count 1000)
 add_test(NAME simrun_smoke COMMAND simrun --seed 1 --size 64 --days 1 --png ${CMAKE_BINARY_DIR}/smoke.png)
 add_test(NAME simrun_regions COMMAND simrun --seed 1 --size 128 --days 0 --regions ${CMAKE_BINARY_DIR}/regions.png)

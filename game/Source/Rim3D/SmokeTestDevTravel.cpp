@@ -46,6 +46,7 @@ namespace
 
 void USmokeTestSubsystem::BuildDevTravelPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FDevTravelSmokeState> State = MakeShared<FDevTravelSmokeState>();
 	const auto AddPhase = [this](const TCHAR* Name, TFunction<void()> Setup, float Warm, float Measure, TFunction<void()> Check)
 	{

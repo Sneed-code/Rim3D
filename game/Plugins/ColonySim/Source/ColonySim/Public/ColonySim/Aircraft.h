@@ -118,6 +118,13 @@ struct AircraftSpec {
     float gust = 0.0f;
     float drag = 0.3f;
     float bodyRate = 120.0f;
+    // The starship (starship.md): it only sets down where `landLength` x `landWidth` metres are flat and free, people get in
+    // at `mountAt` (forward, left) and from `boardReach` metres round it, and it is never shot to pieces (`tough`).
+    float landLength = 0.0f;
+    float landWidth = 0.0f;
+    float mountAt[2] = {0.0f, 0.0f};
+    float boardReach = 8.0f;
+    bool tough = false;
     int passengers = 0;             // colonists who ride along inside on a trip (the shuttle)
     float maxHp = 300.0f;
     float armor = 0.0f;              // share of each hit's damage stopped (0 to 0.9)
@@ -254,7 +261,10 @@ public:
     AircraftSystem(Things& things, CombatSystem& combat, const DefDatabase& defs, Rng& rng);
 
     // The highest thing to stand on at (x, y): the ground, a roof, a wall's top, a rock top (metres).
-    void setGround(std::function<float(float, float)> ground) { ground_ = std::move(ground); }
+    // The surface under a point, for something at height fromZ (floating rocks count only from beside or above them).
+    void setGround(std::function<float(float, float, float)> ground) { ground_ = std::move(ground); }
+    // Rock hung in the air that a ridden craft can't fly through; unset on maps without any.
+    void setSolid(std::function<bool(float, float, float)> solid) { solid_ = std::move(solid); }
     // The map's size (m): a ground vehicle stops at its edge as at a wall.
     void setBounds(float width, float height) {
         boundW_ = width;
@@ -267,10 +277,12 @@ public:
     // Whether a pawn can get on or keep riding (alive, awake, on the map).
     void setCanRide(std::function<bool(Entity pawn)> canRide) { canRide_ = std::move(canRide); }
     // Puts a rider down beside the machine when it lets it off (Sim finds a standable spot).
-    void setDropRider(std::function<void(Entity pawn, float x, float y)> dropRider) { dropRider_ = std::move(dropRider); }
+    void setDropRider(std::function<void(Entity pawn, float x, float y, float fromZ)> dropRider) { dropRider_ = std::move(dropRider); }
+    // Whether a machine with a `landLength` has room to stand there (metres, radians). Unset: always.
+    void setRoomToLand(std::function<bool(float x, float y, float yaw, float length, float width)> room) { room_ = std::move(room); }
     // Throws a rider off (a ground vehicle tipping over or crashing): put down at (x, y), knocked down away from
-    // (fromX, fromY), hurt by how fast it was going (m/s). Unset: dropRider.
-    void setThrowRider(std::function<void(Entity pawn, float x, float y, float fromX, float fromY, float speed)> throwRider) {
+    // (fromX, fromY), going (vx, vy) metres a second as the vehicle did. Unset: dropRider.
+    void setThrowRider(std::function<void(Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy)> throwRider) {
         throwRider_ = std::move(throwRider);
     }
     // Overturned ground vehicles so far, and riders thrown (tests, smoke).
@@ -286,6 +298,12 @@ public:
     bool guard(uint32_t id, float x, float y, float yaw, std::string& error);
     // Off on a trip: takes off if parked and flies away along (wayX, wayY), rider or not (outland.md step 3).
     bool depart(uint32_t id, float wayX, float wayY, std::string& error);
+    // Straight up and out of the sky, rider or not (the starship, to orbit).
+    bool ascend(uint32_t id, std::string& error);
+    // The autopilot takes it to (x, y) and sets it down there, whoever is at the controls.
+    bool bringDown(uint32_t id, float x, float y, float yaw);
+    // Nobody can take it up while `why` isn't empty (the starship without fuel; told again every step, not saved).
+    void setGrounded(uint32_t id, const std::string& why);
     // A machine arriving from a trip: in the air at (x, y), cruise height, coming in to land at (padX, padY).
     bool arrive(DefId def, float x, float y, float padX, float padY, float hp, uint32_t faction, uint32_t& id, std::string& error);
     // A pawn gets on (it must be near and the machine parked or hovering low) or off.
@@ -306,11 +324,18 @@ public:
     bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id,
                  uint32_t aboard = 0) const;
     void damage(uint32_t id, float amount, Entity by);
+    // A ground vehicle ran into a body and lost `lost` metres a second of its speed: enough of that at once is a crash, as
+    // into a wall (docs/design/thrown-bodies.md).
+    void checkSpeed(uint32_t id, float lost);
     // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
     void repair(uint32_t id, float amount);
 
     // The nearest robot of another side within `range` metres, up and working.
     bool nearestHostile(uint32_t faction, float x, float y, float range, HostileMachine& out) const;
+
+    // The rules it picks targets by (Sim's): an enemy of that side, and nothing in the way.
+    bool hostile(uint32_t faction, Entity pawn) const { return enemy_ && enemy_(faction, pawn); }
+    bool sees(float x0, float y0, float z0, float x1, float y1, float z1) const { return !sees_ || sees_(x0, y0, z0, x1, y1, z1); }
 
     // ---- Reading ----
     const std::vector<Aircraft>& all() const { return aircraft_; }
@@ -376,17 +401,22 @@ private:
     CombatSystem& combat_;
     const DefDatabase& defs_;
     Rng& rng_;
-    std::function<float(float, float)> ground_;
+    std::function<float(float, float, float)> ground_;
+    std::function<bool(float, float, float)> solid_;
+    float seenFrom_ = 0.0f;  // how high the craft being looked after is; 0: the land itself
+    void keepOutOfRock(Aircraft& a, float x, float y, float z);
     float boundW_ = 0.0f;  // 0: no edge
     float boundH_ = 0.0f;
     std::function<bool(uint32_t, Entity)> enemy_;
     std::function<bool(Entity)> canRide_;
     std::function<bool(float, float, float, float, float, float)> sees_;
+    std::function<bool(float, float, float, float, float)> room_;
+    std::map<uint32_t, std::string> grounded_;
     std::vector<EnemyList> enemyLists_;
     Map* map_ = nullptr;
     std::map<uint32_t, std::array<int, 4>> solidAt_;  // where each one's shape stands now, in coarse steps (def last)
-    std::function<void(Entity, float, float)> dropRider_;
-    std::function<void(Entity, float, float, float, float, float)> throwRider_;
+    std::function<void(Entity, float, float, float)> dropRider_;
+    std::function<void(Entity, float, float, float, float, float, float)> throwRider_;
     uint64_t rollovers_ = 0;
     std::vector<Aircraft> aircraft_;
     mutable std::deque<std::pair<DefId, AircraftSpec>> specs_;  // a deque: spec() pointers stay good as it grows

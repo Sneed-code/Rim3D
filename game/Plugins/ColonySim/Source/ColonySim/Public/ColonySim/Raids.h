@@ -13,6 +13,8 @@
 
 namespace colony {
 
+class LandingSystem;
+struct Shuttle;
 class ArtillerySystem;
 class CombatSystem;
 class CommanderSystem;
@@ -143,6 +145,7 @@ struct Squad {
     CellPos target;
     int64_t nextThink = 0;
     std::vector<Entity> members;  // in id order; the dead and those that left are dropped
+    int aboard = 0;         // of `started`, those still in landers on their way down (Landing.h, raids section 5)
     bool standDown = false;  // its fight is over: AllySystem gives its people their orders. Set again by it after a load, so not saved here
 };
 
@@ -184,6 +187,9 @@ struct RaidState {
     int64_t nextAdaptGrowth = 0;  // game second of the next 12-hour growth step
     std::vector<AdaptPawn> adaptPawns;  // in id order
 };
+
+// `edge` for a raid that comes by its faction's landers (Factions `landers.raid`).
+inline constexpr int kRaidByLander = -2;
 
 // The numbers (RaidRules in data/defs/Rules/RaidRules.json).
 struct RaidRules {
@@ -291,6 +297,9 @@ struct RaidRules {
 
 class COLONY_API RaidSystem {
 public:
+    // The colony's middle, as the alarm takes it for "home": the mean position of the colony's buildings (not ruins,
+    // geysers or brood mounds), else of its colonists. False when there are neither.
+    bool colonyMiddle(float& x, float& y) const;
     RaidSystem(Things& things, Map& map, Rooms& rooms, CombatSystem& combat, HealthSystem& health, JobSystem& jobs,
                FighterSystem& fighters, const DefDatabase& defs, const GameTime& time, Rng& rng);
     ~RaidSystem();
@@ -365,7 +374,8 @@ public:
 
     // Commands. False, with a reason in plain words, when they can't be done.
     // A raid of `faction` (a Factions defName) with `points` (0: threatPoints()) walks in at `edge`
-    // (0 north, 1 east, 2 south, 3 west, -1 any).
+    // (0 north, 1 east, 2 south, 3 west, -1 any, kRaidByLander by its landers). With -1 an assault of a faction that has
+    // landers comes down in them at its chance: the squad exists at once, its people step out when they touch down.
     bool startRaid(const std::string& faction, float points, int edge, std::string& error);
     // F12: the same with a strategy. `hour` 0 to 23.99 waits for that hour of the day (a raid at night; the
     // next one, today or tomorrow), -1 comes now. Fails when the strategy has nothing to work with (thieves
@@ -395,9 +405,6 @@ public:
     // Where outsiders walk in: `target` is the player's colonist nearest the middle (else the middle) and `entry` a cell
     // near a map edge (`edge` 0 to 3, or -1 for any) that can reach it. False, with a reason, if there is no way in.
     bool findEntry(int edge, CellPos& target, CellPos& entry, std::string& error);
-    // The colony's middle, as the alarm takes it for "home": the mean position of the colony's buildings (not ruins,
-    // geysers or brood mounds), else of its colonists. False when there are neither.
-    bool colonyMiddle(float& x, float& y) const;
     bool soundAlarm(bool on, std::string& error);
     bool setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error);
     // The room at `cell` is where Shelter colonists go; `clear` takes the mark off.
@@ -429,7 +436,14 @@ public:
     void hashState(StateHasher& h) const;
     void hashThing(Entity e, StateHasher& h) const;
 
+    // Landers: who they land with, and the people of one that touched down or was lost on the way.
+    void setLanding(LandingSystem* landing) { landing_ = landing; }
+    void disembark(const Shuttle& lander);
+    void landerLost(const Shuttle& lander);
+
 private:
+    LandingSystem* landing_ = nullptr;
+
     struct PawnKind {
         std::string defName;
         std::string race;
@@ -443,6 +457,13 @@ private:
         std::vector<Wear> apparel;
     };
 
+    // Reads a PawnKinds def; false with `error` when a raider can't be made of it.
+    bool readPawnKind(const std::string& name, PawnKind& out, std::string& error) const;
+    // Sends as many of `kinds` as fit down in landers and takes them off the list; returns how many are on their way.
+    int sendLanders(const Squad& squad, std::vector<std::string>& kinds, CellPos& entry);
+    // Every other free cell round `from`, nearest first.
+    std::vector<CellPos> cellsFrom(CellPos from, size_t count) const;
+    void enlistRaider(Squad& squad, const PawnKind& kind, CellPos cell);
     void thinkSquad(Squad& squad);
     // A raider of `race` at `cell` for `squad`: a whole person made like a colonist (made again if it won't fight), with
     // looks, faction and Raider; kNoEntity if it can't stand there.

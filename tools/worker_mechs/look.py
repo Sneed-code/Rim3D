@@ -1,6 +1,6 @@
 """Textured pictures of finished machines at eye level (grew out of tools/robots/look.py): blender -b --factory-startup -P look.py -- <shots.json>
 
-shots.json: {"tex": dir, "sky": hdr, "shots": [{"out": png, "size": [w, h], "samples": n, "cam": [x, y, z], "at": [x, y, z], "lens": mm,
+shots.json: {"tex": dir, "sky": hdr, "grain": dir or none, "shots": [{"out": png, "size": [w, h], "samples": n, "cam": [x, y, z], "at": [x, y, z], "lens": mm,
  "sun": [az, el], "machines": [{"blend"|"glb": file, "at": [x, y, z], "yaw": deg, "clip": name, "frame": n, "hide": [parts]}]}]}
 Machine axes here are the kit's: x forward, y left, z up.
 """
@@ -11,6 +11,8 @@ import sys
 import bmesh
 import bpy
 from mathutils import Matrix, Vector, Euler
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import grain  # noqa: E402
 J = json.load(open(sys.argv[sys.argv.index("--") + 1]))
 TEX = J["tex"]
 
@@ -114,6 +116,11 @@ for S in J["shots"]:
         ground(S.get("ground", "Ground054"), 2.2)
     for i, q in enumerate(S["machines"]):
         machine(q, i)
+    for m in list(bpy.data.materials):
+        if m.name.startswith("Mech_") and m.use_nodes:
+            m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = S.get("glow", 1.0)
+            if J.get("grain"):  # the folder tools/micro_surfaces.py --png wrote
+                grain.lay(m, J["grain"])
     cam = bpy.data.objects.new("c", bpy.data.cameras.new("c"))
     sc.collection.objects.link(cam)
     sc.camera = cam

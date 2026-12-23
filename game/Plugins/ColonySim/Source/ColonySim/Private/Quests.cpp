@@ -6,6 +6,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Landing.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Random.h"
@@ -244,7 +245,69 @@ bool QuestSystem::wantedNow(const Def& def) const {
             }
         }
     }
+    // `needsRelation`: {"faction": ..., "min": 0 to 2, "max": 0 to 2} (0 hostile, 1 neutral, 2 ally).
+    if (const std::string faction = def.text("needsRelation.faction"); !faction.empty() && relation_) {
+        const int now = relation_(faction);
+        if (now < static_cast<int>(def.number("needsRelation.min", 0)) || now > static_cast<int>(def.number("needsRelation.max", 2))) {
+            return false;
+        }
+    }
     return true;
+}
+
+bool QuestSystem::sendShuttle(const Quest& quest, const Def& def, int people) {
+    const std::string craft = def.text("shuttle.craft");
+    if (landing_ == nullptr || !landing_->available() || craft.empty()) {
+        return false;
+    }
+    const CellPos centre = colonyCentre();
+    ShuttleOrder order;
+    order.craft = craft;
+    order.faction = def.text("shuttle.faction");
+    order.quest = quest.id;
+    order.passengers.resize(static_cast<size_t>(std::max(0, people)));
+    order.nearX = static_cast<float>(centre.x) + 0.5f;
+    order.nearY = static_cast<float>(centre.y) + 0.5f;
+    order.mustReach = true;
+    order.reach = centre;
+    order.stayS = landing_->rules().dropStayS;
+    uint32_t id = 0;
+    std::string why;
+    return landing_->land(order, id, why);
+}
+
+void QuestSystem::shuttleLanded(uint32_t id, CellPos inside, CellPos door, int people) {
+    Quest* quest = findMutable(id);
+    if (quest == nullptr || quest->state != QuestState::Active) {
+        return;
+    }
+    if (people > 0 && joinMaker_) {
+        std::vector<CellPos> cells;
+        if (!nearbyCells(inside, static_cast<size_t>(people), cells)) {
+            nearbyCells(door, static_cast<size_t>(people), cells);
+        }
+        for (size_t i = 0; i < static_cast<size_t>(people) && i < cells.size(); ++i) {
+            const uint64_t seed = (static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next();
+            const Entity pawn = joinMaker_(cells[i], seed);
+            if (pawn != kNoEntity) {
+                quest->people.push_back(pawn);
+            }
+        }
+        std::sort(quest->people.begin(), quest->people.end());
+        return;
+    }
+    if (payAt(*quest, door)) {
+        finish(*quest, QuestState::Completed, "delivered");
+    } else {
+        finish(*quest, QuestState::Failed, "there was no room for the goods");
+    }
+}
+
+void QuestSystem::shuttleLost(uint32_t id) {
+    Quest* quest = findMutable(id);
+    if (quest != nullptr && quest->state == QuestState::Active) {
+        finish(*quest, QuestState::Failed, "their shuttle was lost");
+    }
 }
 
 std::vector<std::string> QuestSystem::available() const {
@@ -444,11 +507,14 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
         return false;
     }
     const std::string type = def->text("questType");
+    bool flown = false;  // the goods come by shuttle and the quest ends when they are here
     if (type == kQuestRefugees || type == kQuestWanderer) {
-        if (!peopleArrive(*quest, quest->count)) {
+        if (!(type == kQuestRefugees && sendShuttle(*quest, *def, quest->count)) && !peopleArrive(*quest, quest->count)) {
             error = "nobody could reach the colony";
             return false;
         }
+    } else if (type == kQuestStash && sendShuttle(*quest, *def, 0)) {
+        flown = true;
     } else if (type == kQuestStash) {
         if (!pay(*quest)) {
             error = "there is no room to deliver the goods";
@@ -469,7 +535,7 @@ bool QuestSystem::accept(uint32_t id, std::string& error) {
     if (type == kQuestWanderer) {
         pay(*quest);
         finish(*quest, QuestState::Completed, "joined");
-    } else if (type == kQuestStash) {
+    } else if (type == kQuestStash && !flown) {
         finish(*quest, QuestState::Completed, "delivered");
     }
     return true;
@@ -487,6 +553,12 @@ bool QuestSystem::decline(uint32_t id, std::string& error) {
 }
 
 bool QuestSystem::pay(const Quest& quest) {
+    CellPos at = colonyCentre();
+    at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
+    return payAt(quest, at);
+}
+
+bool QuestSystem::payAt(const Quest& quest, CellPos at) {
     size_t cellsNeeded = 0;
     std::vector<std::pair<DefId, int>> stacks;
     for (const Quest::Reward& r : quest.rewards) {
@@ -505,8 +577,6 @@ bool QuestSystem::pay(const Quest& quest) {
     }
     std::vector<CellPos> cells;
     // Round the colony's middle, a few metres out so the goods are not under anyone's feet.
-    CellPos at = colonyCentre();
-    at.x = std::min(map_.width() - 1, at.x + rules_.rewardSpread / 2);
     if (!nearbyCells(at, cellsNeeded, cells)) {
         return false;
     }
@@ -520,7 +590,9 @@ bool QuestSystem::launchRaid(Quest& quest) {
     std::string error;
     const size_t before = raids_.state().squads.size();
     quest.launched = true;
-    if (!raids_.startRaid(quest.faction, quest.points, -1, error) || raids_.state().squads.size() <= before) {
+    const Def* def = defs_.find("Quests", quest.kind);
+    const bool byLander = def != nullptr && def->flag("raidByLander");
+    if (!raids_.startRaid(quest.faction, quest.points, byLander ? kRaidByLander : -1, error) || raids_.state().squads.size() <= before) {
         return false;
     }
     quest.squad = raids_.state().squads.back().id;

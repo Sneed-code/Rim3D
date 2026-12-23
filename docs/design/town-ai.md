@@ -82,6 +82,9 @@ first walks onto one, its map gets the town (`buildSettlement`, on the most open
 base; a map too small for it gets the old base. The Debug page's **Town** scene starts the rainforest colony with the
 trial town east of the landing (`-SimTown=modern_town_a`, `SimSettings::town`, faction `debugFaction`).
 
+The clans', raiders' and Concord's settlements are towns too, planned by their style instead of a layout def:
+[faction-towns.md](faction-towns.md).
+
 ## Saves
 
 `saveText` / `loadText` (format `rim3d-towns`, version 1) hold every town, resident, site, crop planting, order,
@@ -106,3 +109,6 @@ of the gatehouse and every wall tower as the outer line, the town hall as the ke
 is the commander's own. Its people are already the settlement's defenders. While the assault is on the commander places
 everyone who has a post and `stepTowns` leaves them there; when it ends, the brain's plan takes over again. Deaths reach
 the brain through its own check of the map.
+An enemy's town is at war from the moment it is made: everyone in it, workers too, is one of its defenders. When the faction makes
+peace the town downs arms at once (`TownBrain::reportPeace`), its workers go back to work and a styled town's guns fall silent.
+Fighters know whose side a gun is on (`Rigged::side`): they shoot at the other side's working guns, never their own, and leave silent ones.

@@ -1,0 +1,180 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Entity.h"
+#include "ColonySim/Random.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <unordered_map>
+#include <vector>
+
+namespace colony {
+
+class Sim;
+struct Event;
+struct Snapshot;
+struct ThingView;
+
+// The small movements that make a body look alive (docs/design/body-life.md), one rule for everybody: the head turns to
+// what matters near by, a bang makes them duck and look, hard work and wounds make them breathe hard, and the body leans
+// into a slope, the wind and a heavy load. Numbers: data/defs/Rules/BodyLife.json.
+//
+// Cosmetic: it is no part of the sim's state, only reads the sim, and has its own random numbers. Plain C++ so the rules
+// are tested without Unreal; UBodyLifeSubsystem feeds it the bodies near the camera and USimPawnAnimInstance lays the
+// angles over whatever animation plays.
+
+// Why a head is turned, the strongest first.
+enum class LookWhy : uint8_t {
+    Ahead,   // nothing: it follows the animation
+    View,    // the player's own character looks where the player looks
+    Bang,    // a shot, a blast, a crash
+    Threat,  // somebody fighting on another side, close by
+    Talk,    // the one it talks with
+    Suspect, // the spot where it thinks it heard or saw something
+    Body,    // somebody dead or down
+    Passer,  // somebody (or some big beast) going by
+    Glance,  // just looking round
+    Count,
+};
+COLONY_API const char* lookWhyName(LookWhy why);
+
+struct BodyLifeRules {
+    // Looking
+    float headYawMax = 72.0f;     // degrees either side; the chest gives a little of it
+    float headUpMax = 32.0f;
+    float headDownMax = 38.0f;
+    float loseBehind = 115.0f;    // further round than this it doesn't try (a bang and the player's view are clamped instead)
+    float headSpring = 9.0f;      // how briskly the head follows, 1/s
+    float bangSpring = 15.0f;
+    float headRateMax = 330.0f;   // degrees a second
+    float thinkEvery = 0.35f;     // seconds between choices
+    float passerM = 6.0f;         // how near a passer-by is looked at; big beasts up to passerBigM
+    float passerBigM = 16.0f;
+    float passerAgain = 25.0f;    // seconds before the same one is looked at again
+    float bodyM = 5.0f;
+    float threatM = 25.0f;
+    float talkAway = 0.25f;       // the share of a talk spent looking elsewhere
+    float glanceStandMin = 4.0f, glanceStandMax = 11.0f;  // seconds between glances round
+    float glanceWalkMin = 9.0f, glanceWalkMax = 20.0f;
+    // Bangs
+    float shotReachM = 28.0f;     // how far a shot startles
+    float blastReachM = 30.0f;    // plus blastReachPerM for each metre of its radius
+    float blastReachPerM = 8.0f;
+    float crashReachM = 18.0f;    // a building coming down
+    float duckDegrees = 17.0f;    // the back, at a bang right by them; the head goes down duckHead more
+    float duckHead = 11.0f;
+    float duckShoulders = 9.0f;
+    float duckFighter = 0.3f;     // fighters and the drafted
+    float duckMine = 0.0f;        // the body the player drives: it only looks
+    float nerveLoss = 0.45f;      // each bang takes this share of the jump out of the next
+    float nerveSeconds = 14.0f;   // and it comes back over this long
+    // Breath
+    float effortUp = 9.0f, effortDown = 17.0f;  // seconds to get out of breath, and to get it back
+    float breathRest = 0.24f, breathHard = 0.78f;  // breaths a second
+    float breathDegrees = 3.4f;   // the chest's rise and fall when spent
+    float breathShoulders = 3.0f;
+    float spentStoop = 9.0f;      // standing out of breath: bent forward
+    // Leaning
+    float slopeUp = 0.38f;        // degrees of lean per degree of slope climbed
+    float slopeDown = 0.22f;
+    float slopeMost = 11.0f;
+    float windFrom = 6.0f;        // m/s
+    float windDegrees = 0.8f;     // per m/s over it
+    float windMost = 10.0f;
+    float loadFrom = 0.45f;       // share of what it can carry
+    float loadDegrees = 7.0f;     // at a full load
+    float leanSeconds = 0.45f;
+    float aimShare = 0.35f;       // how much of breath and lean is left while it holds an aim
+    // Cold
+    float shiverDegrees = 0.9f;
+    float shiverAtC = 14.0f;      // degrees under its comfort at which it shivers most
+
+    COLONY_API static BodyLifeRules read(const DefDatabase& defs);
+};
+
+// One body near the camera, as it is drawn now. Metres and radians in the sim's frame (yaw 0 along +x, towards +y).
+struct BodyLifeBody {
+    Entity id = kNoEntity;
+    float x = 0.0f, y = 0.0f, z = 0.0f;  // the feet
+    float eyeM = 1.62f;                  // the eyes' height over them
+    float yaw = 0.0f;                    // the way it is drawn facing
+    float vx = 0.0f, vy = 0.0f;          // m/s
+    bool off = false;                    // limp, or a whole-body clip has it: nothing is added
+    bool aiming = false;                 // the weapon is up: the head stays with the sights
+    bool mine = false;                   // the player drives it...
+    bool hasView = false;                // ...and looks this way (yaw, and pitch up)
+    float viewYaw = 0.0f, viewPitch = 0.0f;
+};
+
+// What to add to the animation, degrees.
+struct BodyLifePose {
+    float headYaw = 0.0f;    // towards +y from +x (Unreal's yaw): to its right
+    float headPitch = 0.0f;  // up
+    float lean = 0.0f;       // the back forward: slope, wind, load, duck, stoop
+    float duck = 0.0f;       // the part of `lean` that is a duck: the head goes down with it instead of staying level
+    float leanSide = 0.0f;   // to its right
+    float breath = 0.0f;     // the chest: up and back while it breathes in
+    float shoulders = 0.0f;  // up
+    float shiver = 0.0f;     // a quick turn of the chest one way and back
+};
+
+class COLONY_API BodyLife {
+public:
+    explicit BodyLife(const BodyLifeRules& rules = {}) : rules_(rules) {}
+
+    void clear();
+    // A bang makes everybody within reach look, and duck by how near it is.
+    void hear(const Event& event, const Snapshot& snap);
+    void bang(float x, float y, float z, float reachM, float strength, Entity by = kNoEntity);
+
+    // Moves every body on by `seconds` of the time it is drawn in (0 while paused: nothing moves). Bodies left out are
+    // forgotten after a few seconds.
+    void update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds);
+
+    // Null for a body it does not know.
+    const BodyLifePose* poseOf(Entity id) const;
+    LookWhy whyOf(Entity id) const;
+    // How much out of breath it is, 0 to 1.
+    float effortOf(Entity id) const;
+    float duckOf(Entity id) const;
+    size_t size() const { return states_.size(); }
+
+private:
+    struct Bang {
+        float x, y, z, reach, strength;
+        Entity by;
+        float age;
+    };
+    struct Seen {
+        Entity who;
+        float left;
+    };
+    struct State {
+        BodyLifePose pose;
+        Rng rng{1};
+        LookWhy why = LookWhy::Ahead;
+        Entity at = kNoEntity;                  // whom it looks at (followed as it moves), or
+        float px = 0.0f, py = 0.0f, pz = 0.0f;  // the spot, or
+        float gYaw = 0.0f, gPitch = 0.0f;       // a glance's angles from straight ahead
+        float hold = 0.0f;                      // seconds left before it lets go
+        float think = 0.0f;
+        float glanceIn = 0.0f;
+        float yawRate = 0.0f, pitchRate = 0.0f;
+        float effort = 0.0f, breathPhase = 0.0f, shiverPhase = 0.0f, cold = 0.0f;
+        float slope = 0.0f, wind = 0.0f, windSide = 0.0f, load = 0.0f;
+        float duck = 0.0f, duckWant = 0.0f, duckHold = 0.0f, nerve = 1.0f;
+        float on = 0.0f;  // 0 to 1: how much of it all shows
+        float unseen = 0.0f;
+        std::vector<Seen> seen;
+    };
+    void choose(State& s, const BodyLifeBody& me, const ThingView& view, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies);
+    void turnHead(State& s, const BodyLifeBody& me, const std::vector<BodyLifeBody>& bodies, float seconds);
+
+    BodyLifeRules rules_;
+    std::unordered_map<Entity, State> states_;
+    std::vector<Bang> bangs_;
+};
+
+}  // namespace colony

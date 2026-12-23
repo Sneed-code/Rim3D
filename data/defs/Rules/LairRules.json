@@ -1,0 +1,12 @@
+[
+  {"defName": "LairRules",
+   "source": "ours, docs/design/insect-lair.md (sneed 2026-12-23: a large pre-built insect lair under the home map, with a queen)",
+   "about": "The great insect lair: a hole in the ground a walk from where one lands, and an ant colony's spread of tunnels and chambers under it. Metres.",
+   "minMapM": 384,
+   "hole": {"awayMinM": 170, "awayMaxM": 230, "edgeM": 24, "dryM": 16, "radiusM": 7.5, "floorRadiusM": 3, "depthM": 5.5, "rimM": 1.2, "rimRadiusM": 15, "deadRadiusM": 24, "mouthHalfM": 2.5},
+   "spread": {"halfM": 60, "gapM": 5, "brood": 4, "larder": 3, "den": 3, "midden": 2, "nursery": 2, "pocket": 9, "queenRadiusM": 14, "queenHighM": 11, "loops": 0.35},
+   "tunnels": {"halfMinM": 1.7, "halfMaxM": 2.3, "mainHalfMinM": 2.5, "mainHalfMaxM": 3.1, "shallowM": 7, "deepM": 24, "slopeMost": 0.34},
+   "mounds": {"queen": 5, "brood": 3, "den": 2, "gate": 1, "larder": 1},
+   "dress": {"eggsPer100M2": 9, "glowPer100M2": 2.6, "ribEveryM": 5, "strandPer100M2": 3, "huskPer100M2": 2}
+  }
+]

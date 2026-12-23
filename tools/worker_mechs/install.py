@@ -4,6 +4,7 @@
 
 From <codex>/_claude_workers/ (made in the cloud, copied to the PC once):
   - <Model>/<Model>.glb goes to <codex>/<Model>/, where codex_prep.py reads it (step codex-models);
+  - Mech_Tunneler/Mech_Tunneler.glb (the breacher in its whitish paint, repaint.py) replaces <codex>/Mech_Tunneler/;
   - Sounds/<Cue>/<n>.wav goes to game/Content/ThirdParty/Sounds/astra/<Cue>/, read by SoundSubsystem at start;
 The step then runs tunneler_mine.py, which adds the breacher's mining clip. What is missing is named and fails the step.
 """
@@ -34,6 +35,11 @@ def main() -> int:
                 changed += copy(src / m / f, codex / m / f)
             else:
                 missing.append(f"{m}/{f}")
+    breacher = src / "Mech_Tunneler/Mech_Tunneler.glb"
+    if breacher.exists():
+        changed += copy(breacher, codex / "Mech_Tunneler/Mech_Tunneler.glb")
+    else:  # the older paint still works, so this does not fail the step
+        print("WORKERMECHS no Mech_Tunneler/Mech_Tunneler.glb: the breacher keeps its old yellow paint")
     for c in json.loads((ROOT / "data/defs/SoundCues/WorkerMechs.json").read_text(encoding="utf-8")):
         wavs = sorted((src / "Sounds" / c["defName"]).glob("*.wav"))
         if not wavs:

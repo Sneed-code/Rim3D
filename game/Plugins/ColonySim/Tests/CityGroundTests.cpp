@@ -8,6 +8,7 @@
 #include "ColonySim/OtherMaps.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -155,6 +156,20 @@ TEST_CASE("the district becomes ground to walk on: open square, solid buildings,
     CHECK(reached == open);
     CHECK(open > 384 * 384 / 2);
 
+    // The slave market: a dealer, four guards and ten stalls, each on ground of its own that one can walk to.
+    CITY_NEED(city.hasMarket);
+    CHECK(city.market.guards.size() == 4);
+    CHECK(city.market.stalls.size() == 10);
+    CHECK(regions.canReach(city.arrival, city.market.dealer));
+    CHECK(std::hypot(city.market.dealer.x - city.arrival.x, city.market.dealer.y - city.arrival.y) < 150.0);
+    for (const std::vector<CellPos>* spots : {&city.market.guards, &city.market.stalls}) {
+        for (const CellPos& c : *spots) {
+            CHECK(map.walkable(c));
+            CHECK(regions.canReach(city.market.dealer, c));
+            CHECK(std::hypot(c.x - city.market.dealer.x, c.y - city.market.dealer.y) < 20.0);
+        }
+    }
+
     // The same again, cell for cell.
     Map twin(settings);
     CityGround second;
@@ -191,6 +206,25 @@ TEST_CASE("developer travel to Thalassa lands on the square, among its people, a
     CITY_NEED(people != nullptr);
     CHECK(people->phase == VisitPhase::Staying);
     CHECK(people->members.size() == 60);
+
+    // The slave market is open: ten people in their stalls, a dealer who sells them to the colony on this map.
+    const uint32_t market = map->trade().marketVisit();
+    CITY_NEED(market != 0);
+    const Visit* stalls = map->trade().find(market);
+    CITY_NEED(stalls != nullptr);
+    CHECK(stalls->trader != kNoEntity);
+    CHECK(map->trade().peopleForSale(*stalls).size() == 10);
+    CHECK(stalls->members.size() == 15);
+    const Entity bought = map->trade().peopleForSale(*stalls).front();
+    map->things().spawn("Silver", at, 500);
+    for (int i = 1; i < 20; ++i) {
+        map->things().spawn("Silver", CellPos{at.x + i % 5, at.y + i / 5, 0}, 500);
+    }
+    colony.submit(TradePersonCommand{market, hero, bought, true, tile});
+    colony.step();
+    CHECK(map->prisoners().isSlave(bought));
+    CHECK(map->trade().peopleForSale(*map->trade().find(market)).size() == 9);
+    people = cityPeople(*map);
 
     // An hour of town life: they walk about, nobody ends up inside a wall, nobody is lost.
     std::map<Entity, CellPos> before;

@@ -1,0 +1,52 @@
+[
+ {
+  "defName": "ConcordLander",
+  "label": "Concord lander",
+  "source": "Rim3D",
+  "size": [
+   9,
+   16,
+   5
+  ],
+  "guns": [
+   {
+    "name": "Nose",
+    "gun": "CS_NoseGun",
+    "at": [
+     0.0,
+     -5.75,
+     0.88
+    ],
+    "turn": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "size": 1.0,
+    "yaw": [
+     -110,
+     110
+    ],
+    "pitch": [
+     -30,
+     12
+    ]
+   }
+  ],
+  "blocks": [
+   [
+    -1.4,
+    -7.5,
+    1.0,
+    1.4,
+    7.0,
+    4.1
+   ]
+  ],
+  "pieces": [],
+  "ours": [
+   "everything: tools/imperial/shuttle.py"
+  ],
+  "note": "Only the guns, for LandingSystem::stepGuns; y counts from the middle of the hull, not from the bow."
+ }
+]

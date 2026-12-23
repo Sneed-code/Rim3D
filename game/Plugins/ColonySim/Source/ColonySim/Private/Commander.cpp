@@ -668,7 +668,7 @@ void CommanderSystem::adoptRaids() {
     for (const Squad& squad : raids_.state().squads) {
         const bool assaults = squad.strategy == RaidStrategy::Assault ||
                               (squad.strategy == RaidStrategy::Siege && squad.siege.stage == SiegeStage::Assault);
-        if (!assaults || squad.started < rules_.raidMin || squad.state == SquadState::Rout || !squad.hasTarget || squad.hasBreach ||
+        if (!assaults || squad.aboard > 0 || squad.started < rules_.raidMin || squad.state == SquadState::Rout || !squad.hasTarget || squad.hasBreach ||
             squad.standDown || commandsRaid(squad.id) || std::binary_search(state_.without.begin(), state_.without.end(), squad.side)) {
             continue;
         }

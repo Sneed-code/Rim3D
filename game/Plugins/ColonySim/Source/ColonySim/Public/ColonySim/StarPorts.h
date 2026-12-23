@@ -5,7 +5,9 @@
 #include "ColonySim/Entity.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <utility>
 
 namespace colony {
 
@@ -58,6 +60,9 @@ public:
     // A bill done at the bench: the machine made or mended. False (with `error`) when it couldn't be.
     bool finish(Entity bench, const Recipe& recipe, std::string& error);
 
+    // Whether something that is no machine yet takes a pad's place (the starship being built). Unset: nothing.
+    void setTaken(std::function<bool(float x, float y)> taken) { taken_ = std::move(taken); }
+
     // Machines made and mended so far (tests, smoke).
     uint64_t made() const { return made_; }
     uint64_t mended() const { return mended_; }
@@ -69,6 +74,7 @@ private:
     const Map& map_;
     const DefDatabase& defs_;
     AircraftSystem& aircraft_;
+    std::function<bool(float, float)> taken_;
     uint64_t made_ = 0;
     uint64_t mended_ = 0;
 };

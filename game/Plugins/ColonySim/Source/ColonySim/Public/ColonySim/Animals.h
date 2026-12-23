@@ -24,6 +24,8 @@ struct AnimalCare;
 class CombatSystem;
 struct FireCell;
 class Fire;
+class FighterSystem;
+class ThrowSystem;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -325,6 +327,10 @@ public:
     // The emergence of a burrower knocks down and hurts those over it (docs/design/monsters.md "Burrowers"). Null: it
     // comes up harmlessly.
     void setCombat(CombatSystem* combat) { combat_ = combat; }
+    // Carries a raptor's spring (`pounce`). Null: it runs all the way.
+    void setFighters(FighterSystem* fighters) { fighters_ = fighters; }
+    // Grabs and flings (Thrown.h).
+    void setThrown(ThrowSystem* thrown) { thrown_ = thrown; }
     // Burrowers under the ground now (off the map), in id order.
     std::vector<BurrowView> burrows() const;
     // Whether the animal is in a dive, a tunnel or an emergence (its own moves are the burrow's then).
@@ -448,6 +454,7 @@ private:
         bool predator = false;       // N5: hunts when hungry
         bool tusker = false;         // `race.manhunterOnDamage`
         int roarSteps = 0;           // `race.roarSteps` (ours): how long it stands and roars at a person before it charges
+        bool pounces = false;        // it has a `pounce` block: springs the last metres (FighterSystem::spring)
         double nuzzleHours = 0.0;    // `race.nuzzleMtbHours`: hours between its visits to people to be petted, on average; 0 never
         // Burrowing (`burrow` block, all ours: RimWorld has no burrowers): steps of the Burrow and Emerge clips, the
         // longest tunnel, the wait above ground before the next; metres a step under the ground; the enemy must be at
@@ -518,6 +525,9 @@ private:
     // `strolled`: it has just walked somewhere for no reason, so it stands a while before it does that again.
     void decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool strolled = false);
     bool walkTo(Entity e, Animal& a, const Kind& kind, float x, float y, AnimalMode mode);
+    // Standing in a building or rock (it got past its last wall and stopped there, or the thing was put where it slept): no
+    // walk of its own starts from there, so it goes straight to the nearest free cell. False when it stands free.
+    bool walkOutOfSolid(Entity e, Animal& a, const Kind& kind);
     bool findFood(Entity e, const Kind& kind, Rng& rng, CellPos& out) const;
     bool tryLeave(Entity e, Animal& a, const Kind& kind, Rng& rng);
     void finishEating(Entity e, Animal& a, const Kind& kind);
@@ -575,6 +585,8 @@ private:
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
     CombatSystem* combat_ = nullptr;
+    FighterSystem* fighters_ = nullptr;
+    ThrowSystem* thrown_ = nullptr;
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
     std::vector<float> noise_;      // by DefId.value: a weapon's own `noiseRadius`, 0 for none

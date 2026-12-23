@@ -21,6 +21,7 @@
 #include "DebugScenes.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
+#include "TalentMovesSubsystem.h"
 #include "TitleStage.h"
 
 #include "ColonySim/Colonist.h"
@@ -660,6 +661,7 @@ void USimSubsystem::WriteViewedSnapshot(colony::Snapshot& Out) const
 	if (ViewedSim() != Sim.get())
 	{
 		Sim->writeQuests(Out);  // the quests and the story are the colony's, wherever you are
+		Sim->writeStarship(Out.starship);
 	}
 }
 
@@ -1128,6 +1130,12 @@ static bool SimBridgeWallStoreys(UWorld* World, int32 Storeys)
 
 bool USimSubsystem::HandleKey(const FKey& Key)
 {
+	// On foot a learned talent move has its number key (talents.md); without one the key sets the speed as ever.
+	const UTalentMovesSubsystem* Moves = GetWorld() ? GetWorld()->GetSubsystem<UTalentMovesSubsystem>() : nullptr;
+	if (Moves && Moves->TakesKey(Key))
+	{
+		return false;
+	}
 	// F2 pauses everywhere; Space pauses in the overseer view, but in direct control it is the body's jump (ProtagonistPawn).
 	if (Key == EKeys::F2)
 	{
@@ -1223,10 +1231,28 @@ uint64 USimSubsystem::Submit(colony::Command Command)
 		std::holds_alternative<colony::CancelSkipCommand>(Command) || std::holds_alternative<colony::SetDayLengthCommand>(Command) ||
 		std::holds_alternative<colony::SetNarratorCommand>(Command) || std::holds_alternative<colony::SetResearchCommand>(Command) ||
 		std::holds_alternative<colony::UnlockResearchCommand>(Command) || std::holds_alternative<colony::TradeCommand>(Command) ||
-		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::CommsCommand>(Command) ||
+		std::holds_alternative<colony::GiftCommand>(Command) || std::holds_alternative<colony::TradePersonCommand>(Command) ||
+		std::holds_alternative<colony::CommsCommand>(Command) ||
 		std::holds_alternative<colony::QuestCommand>(Command) || std::holds_alternative<colony::MapCommand>(Command) ||
 		std::holds_alternative<colony::ClaimPlaceCommand>(Command) || std::holds_alternative<colony::QuestTuningCommand>(Command) ||
+		std::holds_alternative<colony::StarshipCommand>(Command) ||
 		std::holds_alternative<colony::AssaultCommand>(Command);  // names its map itself (docs/design/assault.md)
+	// A deal in a town is struck on the viewed map, so it carries that map's tile with it.
+	if (ViewedTile >= 0 && ViewedSim() != Sim.get())
+	{
+		if (colony::TradeCommand* Deal = std::get_if<colony::TradeCommand>(&Command); Deal && Deal->map < 0)
+		{
+			Deal->map = ViewedTile;
+		}
+		if (colony::GiftCommand* Present = std::get_if<colony::GiftCommand>(&Command); Present && Present->map < 0)
+		{
+			Present->map = ViewedTile;
+		}
+		if (colony::TradePersonCommand* Person = std::get_if<colony::TradePersonCommand>(&Command); Person && Person->map < 0)
+		{
+			Person->map = ViewedTile;
+		}
+	}
 	// A shuttle trip starts from the viewed map but is the colony's to run: it carries that map's tile with it.
 	if (colony::AircraftCommand* Air = std::get_if<colony::AircraftCommand>(&Command);
 		Air && Air->action == colony::AircraftAction::Travel)
@@ -1288,6 +1314,11 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	{
 		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
 	}
+	// In a beast's jaws or flung through the air (thrown-bodies.md): the middle of the body, that high over the ground.
+	if (Newest->thrownLift > 0.0f || (Older && Older->thrownLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->thrownLift, Newest->thrownLift, BlendAlpha) : Newest->thrownLift) * 100.0f;
+	}
 	return true;
 }
 
@@ -1347,6 +1378,16 @@ FVector USimSubsystem::GetViewLocation(const colony::ThingView& View) const
 
 FVector USimSubsystem::SimToWorld(float X, float Y, int32 Level) const
 {
+	if (Level == colony::Map::kSkyLevel && Sim)
+	{
+		// On a floating rock (docs/design/sky-rocks.md): its own ground.
+		const float Top = ViewedSim()->map().heightAt(X, Y, Level);
+		if (FMath::IsFinite(Top))
+		{
+			return WorldOrigin + FVector(X * 100.0, Y * 100.0, Top * 100.0);
+		}
+		Level = 0;
+	}
 	const float GroundM = Sim ? SimBridgeGroundHeight(ViewedSim()->map(), X, Y) + (Level == 0 ? SimBridgeRoadRaise(*ViewedSim(), X, Y) : 0.0f) : 0.0f;
 	return WorldOrigin + FVector(X * 100.0, Y * 100.0, (GroundM + Level * SimBridgeLevelHeightM) * 100.0);
 }

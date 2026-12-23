@@ -215,6 +215,9 @@ void Rooms::rebuild() {
             }
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
+        if (room.bounds.level >= Map::kLevels) {
+            room.openToAir = true;  // ground on a floating rock, shut in by trees or ore: never a room to roof
+        }
         if (room.bounds.level > 0) {
             // An upper room that reaches the edge of its floor is open to the air.
             for (const CellPos& c : cellsOf(room)) {
@@ -317,7 +320,7 @@ bool Rooms::roofSupported(CellPos c) const {
     if (!map_.inBounds(c)) {
         return false;
     }
-    if (roofHolderAt(c)) {
+    if (hull_ || roofHolderAt(c)) {
         return true;
     }
     for (const auto& [dx, dy] : supportOffsets_) {

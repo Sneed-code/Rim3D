@@ -270,6 +270,27 @@ TEST_CASE("Disasters: toxic fallout poisons those outside and kills the plants u
     CHECK(now < peak);
 }
 
+TEST_CASE("Disasters: what a step's end does to somebody's health counts from there, as after a load") {
+    // Toxic buildup went up a stage after the health pass: the game's next step still walked at the old pace, a loaded
+    // game's at the new one, and the two drifted apart (soak, 100 people, day 3).
+    const auto sim = disasterSim();
+    disasterRun(*sim, 3);
+    const Entity pawn = disasterColonists(*sim).front();
+    const Health& health = sim->things().registry().get<Health>(pawn);
+    const float well = health.movingFactor;
+    CHECK(sim->health().setEnvironmentSeverity(pawn, sim->defs().idOf("Hediffs", "Hypothermia"), 0.5f));
+    CHECK(health.dirty);
+    CHECK(health.movingFactor == well);
+    sim->health().settlePending();
+    CHECK(health.dirty);  // going down and its message still come in the next step
+    CHECK_FALSE(health.downed);
+    const float cold = health.movingFactor;
+    CHECK(cold < well);
+    const SaveLoadResult loaded = loadSim(saveSim(*sim), disasterDefs());
+    DISASTER_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->things().registry().get<Health>(pawn).movingFactor == cold);
+}
+
 TEST_CASE("Disasters: a flashstorm throws bolts inside its circle") {
     const auto sim = disasterSim();
     const Event* letter = disasterFire(*sim, "Flashstorm");
@@ -527,6 +548,7 @@ TEST_CASE("Disasters: a prison break needs prisoners, an infestation needs a roo
     sim->step();
     CHECK(sim->narrator().hasWorker("Infestation"));
     CHECK(sim->narrator().hasWorker("RemnantCluster"));
+    CHECK(sim->narrator().hasWorker("RemnantRaid"));
 }
 
 TEST_CASE("Disasters: the narrator's infestation comes only from under overhead mountain") {

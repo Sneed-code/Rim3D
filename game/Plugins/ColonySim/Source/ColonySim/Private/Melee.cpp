@@ -1693,7 +1693,7 @@ bool MeleeSystem::shoulder(Entity pawn, float& x, float& y, float& z) const {
     }
     x = pos->x;
     y = pos->y;
-    z = map_.heightAt(pos->x, pos->y) + eyeHeight(posture->stance) - rules_.shoulderBelowEye;
+    z = map_.heightAt(pos->x, pos->y, Map::footLevel(pos->level)) + eyeHeight(posture->stance) - rules_.shoulderBelowEye;
     return true;
 }
 
@@ -1878,7 +1878,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
     const Position& pos = reg.get<Position>(pawn);
     const float ox = pos.x;
     const float oy = pos.y;
-    const float oz = std::max(m.aimZ, map_.heightAt(pos.x, pos.y) + 0.1f);
+    const float oz = std::max(m.aimZ, map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + 0.1f);
     float dx = m.aimX - ox;
     float dy = m.aimY - oy;
     const float flat = std::sqrt(dx * dx + dy * dy);
@@ -2030,7 +2030,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             }
             hit.x = t.x;
             hit.y = t.y;
-            hit.z = map_.heightAt(t.x, t.y) + 0.15f;
+            hit.z = map_.heightAt(t.x, t.y, Map::footLevel(t.level)) + 0.15f;
         }
     }
 
@@ -2065,7 +2065,7 @@ void MeleeSystem::strike(Entity pawn, Melee& m) {
             hit.part = part;
             hit.x = t.x;
             hit.y = t.y;
-            hit.z = map_.heightAt(t.x, t.y) + 0.15f;
+            hit.z = map_.heightAt(t.x, t.y, Map::footLevel(t.level)) + 0.15f;
             ++corpseSureHits_;
         }
     }

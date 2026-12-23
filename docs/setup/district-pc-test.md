@@ -8,12 +8,12 @@ What to do when the PC line is clear, and what to look at. Nothing of the distri
    `district` fails and names them.
 2. Developer travel (branch dugvkj, contained in this one) can go in before or together with it.
 3. Copy the pack: `tools/citygen/district/pack.py --unpack PACK --into Rim3D_Codex/CityDistrict`. Files, sizes and checksums are in
-   `data/city/district_files.json` (1,175 files, 882 MB, packed 443 MB in 26 parts of at most 24 MB; the pack lives only in the
-   cloud container, `/work/pack`, until it is copied); `--check` says whether everything is there. The art step runs that check itself and
+   `data/city/district_files.json` (1,300 files, 918 MB, packed 462 MB in 26 parts of at most 24 MB; in project files
+   `dhl24z/city-district-pack-2/`; the PC still holds the older first pack); `--check` says whether everything is there. The art step runs that check itself and
    stops with the names of what is missing.
 4. Merge main, cloud tests, read every Unreal function both sides changed, then the PR with the smokes `district devtravel`.
 
-The pack holds only what the art step reads: 113 own pieces and 95 ready-made ones at four detail levels, their pictures, 28 scans.
+The pack holds only what the art step reads: 139 own pieces and 98 ready-made ones at four detail levels, their pictures, 28 scans.
 Scans and models from Megascans stay out of Git.
 
 ## Cost, worked out in the cloud
@@ -23,14 +23,17 @@ the library not counted (upper limits; Nanite draws less). Pieces include the pl
 
 | Setting | Pieces round you | Triangles, all round | Draws | Real lamps |
 |---|---|---|---|---|
-| Low | 153,900 | 16.3 M | 1,270 | 16 |
-| Medium | 163,500 | 23.5 M | 1,415 | 48 |
-| High | 195,100 | 43.5 M (93.5 before this pass) | 1,441 | 128 |
-| Ultra | 228,400 | 62.6 M (138.4 before) | 1,445 | 320 |
+| Low | 151,500 | 17.1 M | 1,560 | 16 |
+| Medium | 160,200 | 23.9 M | 1,710 | 48 |
+| High | 191,300 | 43.7 M | 1,760 | 128 |
+| Ultra | 224,500 | 62.6 M | 1,760 | 320 |
 
 The dearest things far off were roof tanks and roof huts, not the towers. Now no far version has more than 800 triangles
 (4,800 for what is over 60 m), and pieces nobody on the map can get near enough to see are left out.
-If a setting is too slow, first look at: the 1,300 to 1,450 draws (kinds times materials), then shadows, then `UR_Tank` and the palms.
+If a setting is too slow, first look at: the 1,560 to 1,760 draws (kinds times materials; the finer windows, lamps and the slave market added about 290), then shadows, then `UR_Tank` and the palms.
+
+**The pack on the PC (12-23) is older than this:** it lacks the finer windows, lamps and clock and the slave market. `Rim3D_Codex/CityDistrict/kit` has to be
+exported and packed again (`export_kit.py`, `pack.py`) before the PC test, or the art step stops at the first missing model.
 
 ## What only Unreal can prove
 
@@ -49,4 +52,4 @@ If a setting is too slow, first look at: the 1,300 to 1,450 draws (kinds times m
 | Palms' trunk lamps | they follow the cloud copy of the palms | the palm mid-square |
 | Walking | the solids are tested in the sim; whether the drawing stands exactly on them is not | smoke `devtravel`, phase `devtravel_city` |
 
-Not in the Unreal view yet: shop signs, water, people sitting or serving; the imperial guards wait for the janissary job.
+Not in the Unreal view yet: shop signs, water, people sitting or serving; the Concord guards (armour on branch v4wpke, worn by living pawns).

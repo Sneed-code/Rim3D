@@ -13,6 +13,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/PawnCarry.h"
@@ -343,6 +344,15 @@ float ParkourSystem::topSurface(CellPos c) const {
 
 ParkourColumn ParkourSystem::column(int x, int y, int level) const {
     ParkourColumn out;
+    if (level == Map::kSkyLevel) {
+        // A floating top: walk on it, and no hopping off its edge.
+        const CellPos c{x, y, level};
+        out.kind = map_.walkable(c) ? ParkourColumn::Kind::Surface : ParkourColumn::Kind::Blocked;
+        out.level = level;
+        out.z = map_.heightAt(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f, level);
+        out.floor = true;
+        return out;
+    }
     for (int lv = level; lv < Map::kLevels; ++lv) {
         const CellPos c{x, y, lv};
         if (!map_.inBounds(c)) {
@@ -393,6 +403,20 @@ ParkourColumn ParkourSystem::column(int x, int y, int level) const {
 bool ParkourSystem::surfaceBelow(float x, float y, float fromZ, int& level, float& z, bool& floor) const {
     const int cx = static_cast<int>(std::floor(x));
     const int cy = static_cast<int>(std::floor(y));
+    if (map_.hasSkyLevel()) {
+        const CellPos c{cx, cy, Map::kSkyLevel};
+        const float rock = map_.skyRocks().topAt(x, y, fromZ + 0.2f);
+        if (rock == rock) {
+            if (rock > fromZ + 0.2f) {
+                return false;  // inside it
+            }
+            const float walk = map_.inBounds(c) && map_.walkable(c) ? map_.heightAt(x, y, Map::kSkyLevel) : rock;
+            level = Map::kSkyLevel;
+            floor = map_.inBounds(c) && map_.walkable(c) && std::fabs(walk - rock) < 2.0f;
+            z = floor ? walk : rock;
+            return true;
+        }
+    }
     for (int lv = Map::kLevels - 1; lv >= 0; --lv) {
         const CellPos c{cx, cy, lv};
         if (!map_.inBounds(c)) {
@@ -710,10 +734,24 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
     (void)level;
     const float mps = std::min(speed * kParkourStepsPerSecond, rules_.dropMaxSpeed);
     // Where it comes down: the run carries it on while it falls (at least clear of the edge).
-    float carry = rules_.dropMinCarryM;
+    float least = rules_.dropMinCarryM;
     int landLevel = 0;
     float landZ = 0.0f;
     bool floor = true;
+    if (!surfaceBelow(x + ux * least, y + uy * least, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
+        // Still over the top it runs off: a long step (a slow frame's half metre from the middle of a wall's top) crosses
+        // the edge from further back than the shortest carry. Without this the drop was refused and the body stood stuck
+        // on the wall while the player's own ran on ahead (parkour smoke, 2026-12-19: a metre, then snapped back).
+        float out = 2.0f;
+        if (std::fabs(ux) > 1.0e-6f) {
+            out = std::min(out, ((ux > 0.0f ? std::floor(x) + 1.0f : std::floor(x)) - x) / ux);
+        }
+        if (std::fabs(uy) > 1.0e-6f) {
+            out = std::min(out, ((uy > 0.0f ? std::floor(y) + 1.0f : std::floor(y)) - y) / uy);
+        }
+        least += std::max(0.0f, out);
+    }
+    float carry = least;
     bool found = false;
     for (int round = 0; round < 3; ++round) {
         if (!surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
@@ -721,7 +759,7 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
         }
         found = true;
         const float fallSeconds = std::sqrt(2.0f * std::max(0.0f, z - landZ) / rules_.gravity);
-        const float want = std::max(rules_.dropMinCarryM, mps * fallSeconds);
+        const float want = std::max(least, mps * fallSeconds);
         if (std::fabs(want - carry) < 0.05f) {
             break;
         }
@@ -731,7 +769,7 @@ bool ParkourSystem::startDrop(Entity pawn, float x, float y, float z, int level,
     while (!found || !surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor)) {
         found = false;
         carry -= 0.2f;
-        if (carry < rules_.dropMinCarryM - 0.01f) {
+        if (carry < least - 0.01f) {
             return false;
         }
         found = surfaceBelow(x + ux * carry, y + uy * carry, z - rules_.stepDownM * 0.5f, landLevel, landZ, floor);

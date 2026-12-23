@@ -6,6 +6,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Regions.h"
 
@@ -224,6 +225,7 @@ void Map::setRockHeight(CellPos c, float metres) {
 Map::Map(const MapSettings& settings)
     : width_(settings.width),
       height_(settings.height),
+      sky_(std::make_unique<SkyRocks>()),
       seed_(settings.seed),
       groundHeight_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), 0.0f),
       terrain_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), Terrain::Soil),
@@ -248,10 +250,90 @@ Map::Map(const MapSettings& settings)
     }
     if (!settings.flat) {
         generate(settings.terrainRules, settings.worldRiver);
+        raiseSkyRocks(settings);
     }
 }
 
 Map::~Map() = default;
+
+// The floating rocks, last of all, over the finished land; their tops become the sky level.
+void Map::raiseSkyRocks(const MapSettings& settings) {
+    if (settings.skyRules == nullptr || !(settings.skyRocks > 0.0f) || mapGenLattice(seed_, 0, 0, 140) >= settings.skyRocks) {
+        return;
+    }
+    SkyRocks::Tops tops;
+    const auto landTop = [this](int x, int y) {
+        const CellPos c{x, y, 0};
+        const float ground = std::max(groundHeight_[static_cast<size_t>(index(c))], waterTable_);
+        return terrain(c) == Terrain::Rock ? ground + rockHeight(c) : ground;
+    };
+    sky_->build(*settings.skyRules, seed_, width_, height_, landTop, tops);
+    if (std::none_of(tops.ground.begin(), tops.ground.end(), [](uint8_t g) { return g != 0; })) {
+        return;
+    }
+    makeSkyLevel();
+    skyCorner_ = std::move(tops.corner);
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
+            const CellPos c{x, y, kSkyLevel};
+            const size_t i = static_cast<size_t>(index(c));
+            const uint8_t ground = tops.ground[i];
+            if (ground == 0) {
+                continue;
+            }
+            // Ore stays plain bare ground here: the Mineables make its cells rock.
+            skyTerrain_[i] = ground == 3 ? Terrain::ShallowWater : ground == 2 || ground == 4 ? Terrain::RoughStone : Terrain::Soil;
+            UpperChunk& chunk = upperChunkFor(c);
+            if (ground == 5) {
+                chunk.passage[upperSlot(c)] = Passage::Blocked;  // a tree
+                chunk.obstacle[upperSlot(c)] = 25;
+            }
+        }
+    }
+}
+
+void Map::makeSkyLevel() {
+    if (hasSkyLevel()) {
+        return;
+    }
+    levels_ = kAllLevels;
+    skyCorner_.assign(groundHeight_.size(), std::nanf(""));
+    skyTerrain_.assign(groundHeight_.size(), Terrain::Air);
+    regions_ = std::make_unique<Regions>(*this);  // with room for the level
+}
+
+int Map::levelNear(float x, float y, float z, int level) const {
+    if (!hasSkyLevel() || (level != 0 && level != kSkyLevel)) {
+        return level;
+    }
+    const float top = sky_->topAt(x, y, z + 3.0f);
+    return top == top && z > top - 3.0f && z < top + 6.0f ? kSkyLevel : 0;
+}
+
+bool Map::openToSky(float x, float y) const {
+    return !hasSkyLevel() || std::isnan(sky_->topAt(x, y, std::numeric_limits<float>::max()));
+}
+
+float Map::skyHeight(CellPos c) const {
+    const float z = skyCorner_[static_cast<size_t>(index(c))];
+    return std::isnan(z) ? heightAt(static_cast<float>(c.x), static_cast<float>(c.y), kSkyLevel) : z;
+}
+
+void Map::setSkyCell(CellPos c, Terrain terrain, float metres) {
+    if (c.x < 0 || c.y < 0 || c.x + 1 >= width_ || c.y + 1 >= height_) {
+        return;
+    }
+    makeSkyLevel();
+    c.level = kSkyLevel;
+    for (int dy = 0; dy <= 1; ++dy) {
+        for (int dx = 0; dx <= 1; ++dx) {
+            skyCorner_[static_cast<size_t>((c.y + dy) * width_ + c.x + dx)] = metres;
+        }
+    }
+    upperChunkFor(c);
+    setTerrain(c, terrain);
+    noteWalkable(c);
+}
 
 Regions& Map::regions() {
     return *regions_;
@@ -263,7 +345,7 @@ Cover& Map::cover() {
 
 Map::UpperChunk& Map::upperChunkFor(CellPos c) {
     if (upper_.empty()) {
-        upper_.resize(static_cast<size_t>(kLevels - 1) * static_cast<size_t>(chunksX_) * static_cast<size_t>(chunksY_));
+        upper_.resize(static_cast<size_t>(kAllLevels - 1) * static_cast<size_t>(chunksX_) * static_cast<size_t>(chunksY_));
     }
     std::unique_ptr<UpperChunk>& chunk = upper_[upperChunkIndex(c)];
     if (!chunk) {
@@ -412,6 +494,10 @@ float Map::waterDepthAt(float x, float y, int level) const {
                 flood = std::max(0.0f, s - heightAt(x, y, level));
             }
         }
+        if (level == kSkyLevel) {
+            const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), level};
+            return inBounds(c) && terrain(c) == Terrain::ShallowWater ? kHandShallowM : 0.0f;  // the streams on the tops
+        }
         if (level != 0) {
             return flood;
         }
@@ -480,7 +566,7 @@ void Map::setLevelCorner(int corner, float metres) {
 }
 
 void Map::noteFlood(CellPos c) {
-    if (flood_ != nullptr) {
+    if (flood_ != nullptr && c.level < kLevels) {  // no flood on the floating tops: it runs off
         flood_->noteCell(c);
     }
 }
@@ -1181,6 +1267,15 @@ void Map::setGroundHeight(CellPos c, float metres) {
 }
 
 void Map::setTerrain(CellPos c, Terrain terrain) {
+    if (c.level == kSkyLevel && inBounds(c)) {
+        Terrain& slot = skyTerrain_[static_cast<size_t>(index(c))];
+        if (slot != terrain) {
+            upperChunkFor(c);
+            slot = terrain;
+            noteWalkable(c);
+        }
+        return;
+    }
     if (c.level != 0 || terrain == Terrain::Air || terrain == Terrain::UpperFloor) {
         return;  // upper floors are laid with setUpperFloor
     }
@@ -2432,6 +2527,24 @@ float Map::heightAt(float x, float y, int level) const {
             return deck;  // a bridge deck is flat
         }
     }
+    if (level == kSkyLevel && !skyCorner_.empty()) {
+        // A floating top; beside one the edge goes on level, and with none about it is the ground.
+        std::array<float, 4> z{};
+        float edge = std::nanf("");
+        for (size_t i = 0; i < 4; ++i) {
+            z[i] = skyCorner_[static_cast<size_t>((i < 2 ? y0 : y1) * width_ + (i % 2 == 0 ? x0 : x1))];
+            edge = std::isnan(edge) ? z[i] : std::isnan(z[i]) ? edge : std::max(edge, z[i]);
+        }
+        if (std::isnan(edge)) {
+            return heightAt(x, y, 0);
+        }
+        for (float& corner : z) {
+            corner = std::isnan(corner) ? edge : corner;
+        }
+        const float nearRow = z[0] + (z[1] - z[0]) * fx;
+        const float farRow = z[2] + (z[3] - z[2]) * fx;
+        return nearRow + (farRow - nearRow) * fy;
+    }
     const auto h = [this](int cx, int cy) { return groundHeight_[static_cast<size_t>(cy * width_ + cx)]; };
     const float top = h(x0, y0) + (h(x1, y0) - h(x0, y0)) * fx;
     const float bottom = h(x0, y1) + (h(x1, y1) - h(x0, y1)) * fx;
@@ -2456,6 +2569,16 @@ uint64_t Map::contentHash() const {
         mix(static_cast<uint64_t>(roof_[i]));
         if (!rockHeight_.empty()) {
             mix(static_cast<uint64_t>(static_cast<int64_t>(std::lround(rockHeight_[i] * 100.0f))));
+        }
+    }
+    if (hasSkyLevel()) {
+        mix(sky_->contentHash());
+        for (size_t i = 0; i < skyTerrain_.size(); ++i) {
+            if (skyTerrain_[i] != Terrain::Air) {
+                mix(static_cast<uint64_t>(i));
+                mix(static_cast<uint64_t>(skyTerrain_[i]));
+                mix(static_cast<uint64_t>(static_cast<int64_t>(std::lround(skyCorner_[i] * 100.0f))));
+            }
         }
     }
     return hash;

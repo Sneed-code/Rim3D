@@ -155,8 +155,17 @@ int32 ULevelsSubsystem::TopShownLevel(const UWorld* World)
 	return Levels ? Levels->GetTopShownLevel() : colony::Map::kLevels - 1;
 }
 
+bool ULevelsSubsystem::IsLevelUnderCut(int32 Level, int32 Top)
+{
+	return Level <= Top || Level == colony::Map::kSkyLevel;
+}
+
 FString ULevelsSubsystem::DescribeLevel(int32 Level)
 {
+	if (Level == colony::Map::kSkyLevel)
+	{
+		return FString(TEXT("Floating rock"));
+	}
 	return Level <= 0 ? FString(TEXT("Ground")) : FString::Printf(TEXT("Level %d"), Level);
 }
 

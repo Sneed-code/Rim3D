@@ -88,7 +88,11 @@ private:
 		/** Seconds into the measuring at which the screenshot is taken; under 0: a second in (or earlier in a short
 		 *  phase). For a phase whose result only shows late (the dismember phase: after the pieces have landed). */
 		float ScreenshotAt = -1.0f;
+		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
+		 *  is missing). For something made some frames later, such as a picture. */
+		TFunction<bool()> Ready;
 	};
+	static constexpr double kReadyWait = 60.0;
 
 	struct FFrameSample
 	{
@@ -157,8 +161,12 @@ private:
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
 	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildAboardPhases();       // SmokeTestAboard.cpp (the imperial cruiser's inside: hangar, every room, home again)
+	void BuildStarshipPhases();     // SmokeTestStarship.cpp (the colony's own starship: dock, sections, flying, guns)
 	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildLandersPhases();      // SmokeTestLanders.cpp (docs/design/concord-shuttle.md)
 	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
+	void BuildClustersPhases();     // SmokeTestClusters.cpp (docs/design/mech-clusters.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp
@@ -175,6 +183,7 @@ private:
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
 	void BuildBattlePhases();       // SmokeTestBattle.cpp (the Debug battle to watch, docs/design/battlefield.md)
+	void BuildSkyRocksPhases();     // SmokeTestSkyRocks.cpp (floating rocks over the tropics, docs/design/sky-rocks.md)
 	void BuildMountainPhases();     // SmokeTestMountains.cpp (mountain ranges, cliffs and waterfalls, docs/design/mountains.md)
 	void BuildDistrictPhases();     // SmokeTestDistrict.cpp (a realistic city district at every graphics setting, docs/design/city-district-rules.md)
 	void BuildHorizonPhases();      // SmokeTestHorizon.cpp (the land past the map's edge, docs/design/outer-land.md)
@@ -182,6 +191,24 @@ private:
 	void FinishPhase();
 	void WriteResultsAndQuit();
 	void Fail(const FString& Message);
+
+	/** Smoke switches (docs/setup/smoke-switches.md): on/off switches for the slow-frame allowances and the battle fps
+	 *  compare, read once per run from %LOCALAPPDATA%\\Rim3D\\SmokeSwitches.json (every copy on the PC shares it). A
+	 *  switch that is missing, or a missing file, is on; false turns that fix off and brings back the old strict check. */
+	void LoadSmokeSwitches();
+	bool SmokeSwitch(const TCHAR* Key) const;
+	/** The longer of this frame and the one before (s): a sim hit or a pose change seen this frame may have come from
+	 *  either, so the slow-frame allowances use the longer. */
+	float RecentFrameSeconds() const { return FMath::Max(LastFrameSeconds, PrevFrameSeconds); }
+	/** How busy the PC was in this phase so far: its mean frame length (the longest frame left out, a build's own hitch)
+	 *  over ReferenceMs, at least 1. Timing checks of our own code (a chunk build, the horizon's first build) scale their
+	 *  limits by it, so a PC running other work at a third of the frame rate gets three times the time. */
+	float PhaseBusyFactor(float ReferenceMs) const;
+	/** The battle smoke's frame rate against main's (SmokeTestBattle.cpp, switch battleFpsCompare): REPORT ONLY, never
+	 *  fails. Every run is written to %LOCALAPPDATA%\\Rim3D\\SmokeFps\\battle.jsonl; a run from a PR's copy on a PC with no
+	 *  builds, Blender or second Unreal running is compared with the newest such run of main, and a drop of over 10% is
+	 *  written into the notes and the log as an FPS WARNING. */
+	void BattleFpsCompare(double AvgFps);
 
 	void ViewFrom(const FVector& Location, const FRotator& Rotation);
 	void ClearSpawned();
@@ -194,6 +221,12 @@ private:
 	TArray<FPhase> Phases;
 	int32 PhaseIndex = -1;
 	float PhaseTime = 0.0f;
+	/** The most phase time one frame may use up (s); 0 = all of it. A frame can freeze for seconds while the PC loads art
+	 *  or builds shaders: without this it swallows a phase of 1 to 3 s whole, before anything was drawn in it. Set by the
+	 *  tests with such short phases; they step the sim themselves, so nothing in them counts real seconds. */
+	float MaxPhaseStep = 0.0f;
+	double ReadyWaitStart = 0.0;
+	bool bPhaseReady = false;
 	bool bScreenshotTaken = false;
 	TArray<FFrameSample> Samples;
 	TArray<TSharedPtr<FJsonValue>> Results;
@@ -204,6 +237,12 @@ private:
 	double StartSeconds = 0.0;
 	double TimeoutSeconds = 300.0;
 	bool bFinished = false;
+	TMap<FString, bool> SmokeSwitches;
+	float LastFrameSeconds = 0.0f;
+	float PrevFrameSeconds = 0.0f;
+	double PhaseFrameSum = 0.0;
+	float PhaseFrameMax = 0.0f;
+	int32 PhaseFrameCount = 0;
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camera;

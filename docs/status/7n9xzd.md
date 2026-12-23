@@ -63,3 +63,32 @@ T-rex". The 75 kg raptor now also comes from `rim3d-animals-3/clean/` (made by `
 running speeds measured, so its feet should no longer slide. One new animal mode, `Roar` (20); the animals branch takes 21 and 22.
 Look at in Unreal (smokes `animals` and `riding`): the bite touching the victim, the roar's sound with the mouth, lying down and
 getting up, no jump between clips, feet on the ground when asleep and dead, no roar or bite with a rider.
+
+**Joined with the animals branch** (dogs, cats, petting, `StrayPet`): the test "Jinx sends the good news by himself over a year"
+now uses seed 22. With seed 21 the new event changed the draw and only three kinds of good news came in that year; seeds 19, 20, 22
+and 23 had five to eight, so the events themselves work.
+
+**Stronger raptor attacks** (2026-12-23): the raptors spring at people and knock them down (`pounce` on their defs, `Fighters`
+`spring`, `landPounce`), and have seven attack clips, two or more for each weapon; the T-rex has a third. Nothing new in the save
+file. Look at in Unreal: the leap's clip against the ground it covers (`PounceClipRate`), the landing beside the fallen person, the
+mauling bite reaching them.
+
+**The T-rex's grab and thrown bodies** (2026-12-23): it takes a pawn in its jaws, lifts, shakes and flings them; people struck by
+vehicles, mounts and charging beasts, and riders thrown off, fly by the same rule; the striker loses speed by weight. How:
+[thrown-bodies.md](../design/thrown-bodies.md). New save section `thrown` version 1, new events `BodyThrown` and `BodyImpact` at the end
+of the list, new def `Rules/ThrowRules`, `grab` on the TRex. The `riding` smoke covers the files. The clip is in the T-rex's
+prepared model, so the art step `animal-wild-prep` must run again.
+
+Only Unreal can prove, most likely to go wrong first:
+
+- the hips following the sim's path while the limbs are physics (jitter, stretching, the body turning over in the jaws)
+- the held pawn between the teeth and not inside the head; the held gun
+- the change from ragdoll to the get-up clip, on grass and on a slope
+- dust, thuds and camera shake: strength
+- a crowd run down at once: frame cost of many live ragdolls
+
+**The bite without clipping, with wounds** (2026-12-23, later): the T-rex tips its head to bite, the body lies across the drawn
+mouth, the jaws open to its size; the bite is a melee blow (45, was 16); a kill or early end drops the body instead of throwing
+it. Fixed on the way: the sim held the body on the other side of the head than the clip has it. No save change. `AttackGrab` changed, so
+`animal-wild-prep` must run again. In Unreal look at: the poseable copy (`Eased`) taking over without a flicker, its eyes and coat
+colour; the easing after a kill; limbs against the head (the shared no-clipping rule isn't in this branch).

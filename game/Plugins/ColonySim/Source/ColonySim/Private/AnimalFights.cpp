@@ -10,6 +10,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 
 #include <algorithm>
 #include <cmath>
@@ -585,6 +586,16 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now + 1;  // the burrow has it (AnimalBurrow.cpp)
         return true;
     }
+    if (fighters_ != nullptr && fighters_->pouncing(e)) {
+        a.nextThink = now + 1;  // in the air: FighterSystem::pounceStep has it
+        return true;
+    }
+    if (thrown_ != nullptr && thrown_->grabbing(e)) {
+        fightStop(mover);  // someone in its jaws, or about to be: ThrowSystem has it
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
+        return true;
+    }
     const Entity enemy = a.enemy;
     const bool valid = enemy != kNoEntity && reg.valid(enemy) && reg.all_of<Position, Posture>(enemy) && things_.spawned(enemy);
     const bool dead = valid && fightDead(reg, enemy);
@@ -628,6 +639,18 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         finish(false);
         return true;
     }
+    // A beast with a `grab` plunges at someone a few metres off, picks them up and flings them (thrown-bodies.md).
+    if (thrown_ != nullptr && isAdult(e) && (melee_ == nullptr || melee_->ready(e)) && thrown_->startGrab(e, enemy)) {
+        fightStop(mover);
+        a.mode = AnimalMode::Fight;
+        a.nextThink = now + 1;
+        return true;
+    }
+    if (reg.any_of<Held, Thrown>(enemy)) {
+        fightStop(mover);  // in another's jaws, or still in the air: it waits
+        a.nextThink = now + 2;
+        return true;
+    }
     const Position& pos = reg.get<Position>(e);
     const Position& target = reg.get<Position>(enemy);
     // Prey keeps running while it is hunted.
@@ -664,6 +687,12 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     const float d = std::sqrt(fightDist2(pos.x, pos.y, target.x, target.y));
     // A burrower far off digs in and comes up beside it instead (AnimalBurrow.cpp).
     if (kind.burrower && target.level == 0 && startDive(e, a, kind, d, now)) {
+        return true;
+    }
+    // A raptor springs the last few metres (`pounce`, animal-fights.md): not the young, not at someone on a horse.
+    if (kind.pounces && fighters_ != nullptr && isAdult(e) && !reg.all_of<Rider>(enemy) && fighters_->spring(e, enemy)) {
+        a.mode = AnimalMode::Chase;
+        a.nextThink = now + 1;
         return true;
     }
     // A hive insect goes round walls, and through a door it can't get past (AnimalTrack.cpp).

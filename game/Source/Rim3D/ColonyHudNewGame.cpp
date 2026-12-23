@@ -10,6 +10,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/PointLight.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -30,7 +31,9 @@
 #include "CrashIntroSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "GraphicsOptionsSubsystem.h"
 #include "SimSubsystem.h"
+#include "SkinDetailSubsystem.h"
 #include "SkySubsystem.h"
 #include "TerrainSubsystem.h"
 #include "TitleStage.h"
@@ -862,6 +865,11 @@ void UColonyHudSubsystem::UpdatePeopleCamera(colony::Entity Pawn)
 		const float Closeness = 1.0f - FMath::Clamp((PeopleDistance - 70.0f) / 300.0f, 0.0f, 1.0f);
 		const float FocusShare = PeopleFocusForTest > -5.0f ? PeopleFocusForTest : 0.05f + 0.7f * Closeness;
 		Focus = FVector(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Bounds.Origin.Z + Bounds.BoxExtent.Z * FocusShare);
+		if (!PeopleBoneForTest.IsNone())
+		{
+			Focus = Mesh->GetBoneLocation(PeopleBoneForTest);
+			PeoplePitch = PeopleBonePitchForTest;
+		}
 	}
 	const float Facing = Actor->GetDrawnYaw() + PeopleViewYaw + PeopleOrbit;
 	const FRotator Around(PeoplePitch, Facing + 180.0f, 0.0f);
@@ -2213,10 +2221,38 @@ void UColonyHudSubsystem::DrawPeopleLooks(const colony::Sim& Sim, colony::Entity
 		MhTick("##mhShapes", TEXT("mhShapes"), TEXT("METAHUMAN FACE SHAPES"), TEXT("Changes how the face is rigged: every expression (yours, the list below, moods in play) moves this same head with MetaHuman's face shapes, copied onto it, instead of the old ones. Subtler and closer to a real face. On by default (sneed 2026-12-10). Untick for the old shapes."), 1.0f);
 		MhTick("##mhRig", TEXT("mhRig"), TEXT("FULL METAHUMAN FACE RIG"), TEXT("MetaHuman's whole face rig on this head: its 175 face controls instead of ARKit's 52 shapes, the 397 corrective shapes MetaHuman adds when controls act together (lips pressed with the jaw open, a smile with the mouth open, the cheek under a squint), the true arcs of the jaw and lids, and every control MetaHuman's own expressions move (lip rolls, nasolabial lines, more). Closest to a real MetaHuman. Off by default (sneed 2026-12-14): tick to compare with the face shapes above."), 0.0f);
 		MhTick("##mhMesh", TEXT("mhMesh"), TEXT("METAHUMAN MESH"), TEXT("A real MetaHuman head (Ada on women, Taro on men: its own mesh, face skin and face shapes) welded onto this body, and the body shaped like a MetaHuman body on our own skeleton. Every slider still changes it. Untick to compare with our own."), 0.0f);
+		// The new skin (sneed 2026-12-23: "tickbox options so i can see before after"): one switch for everybody, live and
+		// kept with the settings, where the same box is; not part of this person's look.
+		bool bSkinDetail = IsSkinDetailOn();
+		const TCHAR* const SkinDetailTip = TEXT("Nails, knuckle and palm creases, veins, redder ears and fingertips, freckles, moles, arm and leg hair, age lines. For everybody at once, and the same box is in Settings. Untick to see the old skin on the same person.");
+		if (ImGui::Checkbox("##skinDetail", &bSkinDetail))
+		{
+			if (IConsoleVariable* SkinVar = IConsoleManager::Get().FindConsoleVariable(SkinDetailVariable))
+			{
+				SkinVar->Set(bSkinDetail ? 1 : 0, ECVF_SetByCode);
+			}
+			if (const UGraphicsOptionsSubsystem* Options = GEngine ? GEngine->GetEngineSubsystem<UGraphicsOptionsSubsystem>() : nullptr)
+			{
+				Options->Save();
+			}
+		}
+		ColonyHud::Tip(SkinDetailTip);
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		ColonyHud::TextColored(NgStyle::Text, TEXT("NEW SKIN DETAIL"));
+		ColonyHud::Tip(SkinDetailTip);
 	}
 	// The scanned skin's dark crease under the lower lip (MetaHuman's scan keeps its shadow in the skin's colour): off
 	// unless picked (sneed 2026-11-30: "lets just have it off by default and have it as a face option that fades it in").
 	Slider(TEXT("Shadow under the lower lip"), TEXT("chinShadow"), 0.0f, 1.0f);
+	// The skin's own marks (docs/design/skin-rules.md): every random person comes with some; these change them.
+	ImGui::BeginDisabled(!IsSkinDetailOn());
+	Slider(TEXT("Freckles"), TEXT("freckles"), 0.0f, 1.0f);
+	Slider(TEXT("Moles"), TEXT("moles"), 0.0f, 1.0f);
+	Slider(TEXT("Veins"), TEXT("veins"), 0.0f, 1.0f);
+	Slider(TEXT("Rosy skin"), TEXT("rosy"), 0.0f, 1.0f);
+	Slider(TEXT("Arm and leg hair"), TEXT("bodyHair"), 0.0f, 1.0f);
+	ImGui::EndDisabled();
 	ImGui::Dummy(ImVec2(1.0f, Gap * 0.5f));
 	NgLabel(TEXT("Body hair below"));
 	static const TCHAR* const PubicNames[] = {TEXT("None"), TEXT("Natural"), TEXT("Trimmed"), TEXT("Shaved")};

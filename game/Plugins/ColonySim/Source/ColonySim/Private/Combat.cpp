@@ -13,6 +13,7 @@
 #include "ColonySim/Inspirations.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/SkyRocks.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Movement.h"
@@ -20,6 +21,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Windows.h"
@@ -1016,7 +1018,7 @@ bool CombatSystem::aimPoint(Entity pawn, float& x, float& y, float& z) const {
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
     const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
-    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
+    const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + rideLift(reg, pawn);
     if (kind == nullptr) {
         x = pos.x;
         y = pos.y;
@@ -1085,7 +1087,7 @@ bool CombatSystem::hitboxesOf(Entity pawn, std::vector<HitboxView>& out) const {
     }
     const Position& pos = reg.get<Position>(pawn);
     const Posture& posture = reg.get<Posture>(pawn);
-    const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
+    const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + rideLift(reg, pawn);
     const float fx = posture.facingX;
     const float fy = posture.facingY;
     const float k = hitboxScale(pawn);
@@ -1181,8 +1183,12 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
             const float tOut = std::min(std::min(nextX, nextY), 1.0f);
             const float z0 = az + dz * tIn;
             const float z1 = az + dz * tOut;
-            const uint8_t obstacle = map_.obstacleDm(c);
-            const bool rock = map_.terrain(c) == Terrain::Rock;
+            uint8_t obstacle = map_.obstacleDm(c);
+            bool rock = map_.terrain(c) == Terrain::Rock;
+            if (map_.hasSkyLevel() && std::min(z0, z1) > map_.groundHeight(c) + (level == Map::kSkyLevel ? 2.4f : (rock ? map_.rockHeight(c) : 0.0f) + 14.0f)) {
+                obstacle = 0;  // far over it, up among the floating rocks
+                rock = false;
+            }
             if (rock) {
                 at(tIn, best);
                 best.kind = ProjectileHitKind::Rock;
@@ -1242,8 +1248,8 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
                     }
                 }
             }
-            const float g0 = map_.heightAt(ax + dx * tIn, ay + dy * tIn);
-            const float g1 = map_.heightAt(ax + dx * tOut, ay + dy * tOut);
+            const float g0 = map_.heightAt(ax + dx * tIn, ay + dy * tIn, Map::footLevel(level));
+            const float g1 = map_.heightAt(ax + dx * tOut, ay + dy * tOut, Map::footLevel(level));
             if (z1 < g1) {
                 const float above0 = z0 - g0;
                 const float above1 = z1 - g1;
@@ -1267,6 +1273,18 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
         }
     }
 
+    // The floating rocks (docs/design/sky-rocks.md). It sets off a little clear of the one it is fired from.
+    if (world && map_.hasSkyLevel()) {
+        const float whole = std::sqrt(dx * dx + dy * dy + dz * dz);
+        const float skip = std::min(0.5f, 0.4f / std::max(0.4f, whole));
+        float t = 0.0f;
+        if (map_.skyRocks().hit(ax + dx * skip, ay + dy * skip, az + dz * skip, bx, by, bz, &t) && skip + t * (1.0f - skip) < best.t) {
+            at(skip + t * (1.0f - skip), best);
+            best.kind = ProjectileHitKind::Rock;
+            best.thing = kNoEntity;
+        }
+    }
+
     // Pawns' hitboxes, nearer than whatever the line met above. Ties go to the lower id so the
     // registry's order can't matter.
     const entt::registry& reg = things_.registry();
@@ -1276,7 +1294,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     const float cullReach = traceReach();
     const float cullReach2 = cullReach * cullReach;
     const auto testPawn = [&](Entity pawn, const Thing& thing, const Position& pos, const Posture& posture) {
-        if (pawn == skipPawn || pawn == skipMount || pos.level != level) {
+        if (pawn == skipPawn || pawn == skipMount || (pos.level != level && !(map_.hasSkyLevel() && Map::levelsMeet(pos.level, level)))) {
             return;
         }
         // Crowd cull (2026-12-21): the same closest-approach test as below with the largest hitbox any body has
@@ -1301,7 +1319,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
         }
         const CombatModel::Pose& pose = kind->poses[static_cast<int>(combatStanceOf(reg, pawn))];
         const float k = hitboxScale(pawn);
-        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
+        const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + rideLift(reg, pawn);
         const float fx = posture.facingX;
         const float fy = posture.facingY;
         // A player's shot at a drawn body part (DrawnAim): passing near the spot the crosshair was on hits that part.
@@ -1414,14 +1432,23 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
         shooter->speedFactor = 1.0f;
     }
-    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
+    // The first shot from a full gun, for the talent about it (a gun without a store is always full).
+    float opening = talentFactor(pawn, "openingShot");
+    if (opening != 1.0f && shooter != nullptr && shooter->storeGun == weapon && shooter->stored >= 0) {
+        CombatModel::Gun moddedGun;
+        const CombatModel::Gun* gun = combatGunOf(*model_, reg, weapon, moddedGun);
+        if (gun != nullptr && gun->store && shooter->stored < gun->burst) {
+            opening = 1.0f;
+        }
+    }
+    const float damageFactor = opening * rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
         const float done = std::min(1.0f, (charge - 1.0f) / (chargedGun->chargeDamage - 1.0f));
         pelletSlopeScale = 1.0f + (chargedGun->chargeSlope - 1.0f) * done;
     }
-    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
+    return launch(pawn, weaponDef, pos.x, pos.y, map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + rideLift(reg, pawn) + muzzle, pos.level, cellOf(pos), x, y, z,
                   spreadSlope, rng, kickUp, kickSide, &reg.get<Posture>(pawn), damageFactor, pelletSlopeScale, speedScale, player);
 }
 
@@ -1915,7 +1942,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
             const Position& tp = reg.get<Position>(s.drawn.pawn);
             s.aimX = tp.x + s.drawn.dx;
             s.aimY = tp.y + s.drawn.dy;
-            s.aimZ = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.drawn.pawn) + s.drawn.up;
+            s.aimZ = map_.heightAt(tp.x, tp.y, Map::footLevel(tp.level)) + rideLift(reg, s.drawn.pawn) + s.drawn.up;
         }
     }
     // Cooldown bursts: a fighter's burst stops when a friend comes into the line, during the aim or between shots (bodies
@@ -1956,14 +1983,14 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         float muzzle = 0.0f;
         float chest = 0.0f;
         shotHeights(pawn, combatStanceOf(reg, pawn), muzzle, chest);
-        const float mz = map_.heightAt(pos.x, pos.y) + muzzle;
+        const float mz = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + muzzle;
         const CellPos from{static_cast<int>(std::floor(pos.x)), static_cast<int>(std::floor(pos.y)), pos.level};
         const auto blocked = [&](float z) {
             const TraceHit hit = trace(pos.x, pos.y, mz, fx, fy, z, pos.level, pawn, from, false);
             return hit.kind == ProjectileHitKind::Ground || hit.kind == ProjectileHitKind::Rock;
         };
         const Position& tp = reg.get<Position>(s.target);
-        const float top = map_.heightAt(tp.x, tp.y) + rideLift(reg, s.target) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
+        const float top = map_.heightAt(tp.x, tp.y, Map::footLevel(tp.level)) + rideLift(reg, s.target) + bodyHeight(combatStanceOf(reg, s.target)) - kCombatAimTopMargin;
         if (blocked(fz)) {
             for (float z = fz + kCombatAimRaiseStep; z <= top; z += kCombatAimRaiseStep) {
                 if (!blocked(z)) {
@@ -2325,14 +2352,14 @@ BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, 
         if (vx * vx + vy * vy < kCombatBounceStopSpeed * kCombatBounceStopSpeed) {
             vx = vy = 0.0f;
         }
-        const float level0 = map_.heightAt(x, y) + 0.1f;
+        const float level0 = map_.heightAt(x, y, Map::footLevel(level)) + 0.1f;
         if ((vx != 0.0f || vy != 0.0f) && !blocked(x + vx, y + vy, level0)) {
             x += vx;
             y += vy;
         } else {
             vx = vy = 0.0f;
         }
-        z = map_.heightAt(x, y) + 0.02f;
+        z = map_.heightAt(x, y, Map::footLevel(level)) + 0.02f;
         impactSpeed = into;
         return BounceResult::Bounced;
     }
@@ -2340,7 +2367,7 @@ BounceResult CombatSystem::flyBouncing(float& x, float& y, float& z, float& vx, 
     vy = flipY ? -vy * rules.restitution : vy * keep;
     vz = flipZ ? -vz * rules.restitution : vz * keep;
     if (flipZ && ground) {
-        z = std::max(z, map_.heightAt(x, y) + 0.02f);
+        z = std::max(z, map_.heightAt(x, y, Map::footLevel(level)) + 0.02f);
     }
     impactSpeed = into;
     return BounceResult::Bounced;
@@ -2379,7 +2406,8 @@ bool CombatSystem::leadPointFrom(float fromX, float fromY, DefId weapon, Entity 
     const float speed = model_->bullet(gun->projectile)->speed;
     const float x0 = x;
     const float y0 = y;
-    const float ground0 = map_.heightAt(x0, y0);
+    const int foot = Map::footLevel(reg.get<Position>(target).level);
+    const float ground0 = map_.heightAt(x0, y0, foot);
     for (int i = 0; i < 2; ++i) {
         const float dx = x - fromX;
         const float dy = y - fromY;
@@ -2387,7 +2415,7 @@ bool CombatSystem::leadPointFrom(float fromX, float fromY, DefId weapon, Entity 
         x = x0 + mover->vx * t * lead;
         y = y0 + mover->vy * t * lead;
     }
-    z += map_.heightAt(x, y) - ground0;
+    z += map_.heightAt(x, y, foot) - ground0;
     return true;
 }
 
@@ -3124,6 +3152,9 @@ void CombatSystem::step(Rng& rng) {
     }
     std::sort(scratch_.begin(), scratch_.end());
     for (const Entity pawn : scratch_) {
+        if (reg.any_of<Held, Thrown>(pawn)) {
+            continue;  // in a beast's jaws or the air: ThrowSystem has it, and says when it lies still
+        }
         KnockedDown& k = reg.get<KnockedDown>(pawn);
         if (k.side < 0 && !k.gettingUp) {
             k.side = motion_->knockdownSide(pawn);
@@ -3413,7 +3444,7 @@ bool CombatSystem::knockDown(Entity pawn, const HitFrom& from, float push, int s
         e.amount = static_cast<float>(steps);
         e.x = at.x;
         e.y = at.y;
-        e.z = map_.heightAt(at.x, at.y);
+        e.z = map_.heightAt(at.x, at.y, Map::footLevel(at.level));
         e.cell = cellOf(at);
         e.message = "poise";
         events_->push_back(std::move(e));
@@ -3495,6 +3526,7 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
 
 ExplosionResult CombatSystem::explode(const Explosion& given) {
     Explosion ex = given;
+    ex.level = map_.levelNear(ex.x, ex.y, ex.z, ex.level);  // on a floating rock, or fallen off one
     ex.damage *= talentFactor(given.instigator, "blastDamage");  // the thrower's or shooter's talents
     ExplosionResult result;
     entt::registry& reg = things_.registry();
@@ -3573,7 +3605,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
         const bool corpse = health != nullptr && health->dead;
         const Position pos = reg.get<Position>(pawn);
         const int stance = static_cast<int>(combatStanceOf(reg, pawn));
-        const float ground = map_.heightAt(pos.x, pos.y) + rideLift(reg, pawn);
+        const float ground = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + rideLift(reg, pawn);
         float chest[3];
         if (!aimPoint(pawn, chest[0], chest[1], chest[2])) {
             continue;
@@ -3758,7 +3790,7 @@ ExplosionResult CombatSystem::explode(const Explosion& given) {
             e.amount = static_cast<float>(knocked.stepsLeft);
             e.x = at.x;
             e.y = at.y;
-            e.z = map_.heightAt(at.x, at.y);
+            e.z = map_.heightAt(at.x, at.y, Map::footLevel(at.level));
             e.cell = cellOf(at);
             events_->push_back(std::move(e));
         }
@@ -4460,7 +4492,7 @@ bool CombatSystem::switchWeapon(Entity pawn, WeaponSlot slot, std::string* why) 
     }
     WeaponSwitch& change = reg.get_or_emplace<WeaponSwitch>(pawn);
     change.to = item;
-    change.stepsLeft = model_->switchSteps[static_cast<int>(slot)];
+    change.stepsLeft = std::max(1, static_cast<int>(std::lround(static_cast<float>(model_->switchSteps[static_cast<int>(slot)]) * talentFactor(pawn, "swapTime"))));
     if (events_ != nullptr) {
         Event e;
         e.type = EventType::PawnAction;

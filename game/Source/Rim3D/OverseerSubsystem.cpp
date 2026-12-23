@@ -453,7 +453,7 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 	TArray<FBoxHit> Hits;
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.level > TopLevel)
+		if (!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel))
 		{
 			continue;
 		}
@@ -651,7 +651,7 @@ bool UOverseerSubsystem::SelectSameKindOnScreen(colony::Entity Thing)
 	Found.Add(Thing);
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.id == Thing || View.def != Clicked->def || View.level > TopLevel || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
+		if (View.id == Thing || View.def != Clicked->def || !ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || IsPlan(View) != IsPlan(*Clicked) || View.dead != Clicked->dead ||
 			(View.category == colony::ThingCategory::Pawn && View.faction != Clicked->faction))
 		{
 			continue;
@@ -1283,6 +1283,13 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						const FString Overlay = FString::Printf(TEXT("%d / %d"), View->hitPoints, View->maxHitPoints);
 						const FTCHARToUTF8 Utf8(*Overlay);
 						ImGui::ProgressBar(static_cast<float>(View->hitPoints) / static_cast<float>(View->maxHitPoints), ImVec2(-1.0f, 0.0f), Utf8.Get());
+					}
+					if (!View->clusterNote.empty() && !View->dead)
+					{
+						// What this piece of a Remnant cluster does to the colony, and whether it is awake.
+						ImGui::PushTextWrapPos(0.0f);
+						ColonyHud::TextColored(ColonyHud::TextDim(), FString(UTF8_TO_TCHAR(View->clusterNote.c_str())));
+						ImGui::PopTextWrapPos();
 					}
 					switch (View->category)
 					{

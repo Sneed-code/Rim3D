@@ -333,7 +333,7 @@ public:
             if (kind != DesignationKind::Mine) {
                 continue;
             }
-            const CellPos cell = jobs.map().cellAt(index);
+            const CellPos cell = jobs.designations().cellOf(index);
             if (cell.level != at.level || !jobs.mineables().has(cell)) {
                 continue;
             }
@@ -366,7 +366,7 @@ public:
             if (kind != DesignationKind::RemoveFloor) {
                 continue;
             }
-            const CellPos cell = jobs.map().cellAt(index);
+            const CellPos cell = jobs.designations().cellOf(index);
             if (cell.level != at.level || !floors->at(cell).valid()) {
                 continue;
             }
@@ -398,7 +398,7 @@ public:
         for (const auto& [index, kind] : jobs.designations().all()) {
             if (kind == DesignationKind::RemoveCeiling && jobs.upperFloors() != nullptr) {
                 // Taken off from the level under it (sneed 2026-12-10): the job's cell is the one below the ceiling.
-                const CellPos column = jobs.map().cellAt(index);
+                const CellPos column = jobs.designations().cellOf(index);
                 const int level = jobs.upperFloors()->ceilingToRemove(column.x, column.y);
                 if (level <= 0 || level - 1 != at.level) {
                     continue;
@@ -412,7 +412,7 @@ public:
             if (kind != DesignationKind::AddWindow && kind != DesignationKind::RemoveWindow) {
                 continue;
             }
-            const CellPos cell = jobs.map().cellAt(index);
+            const CellPos cell = jobs.designations().cellOf(index);
             if (cell.level != at.level ||
                 !(kind == DesignationKind::AddWindow ? windows->whyNotAdd(cell) : windows->whyNotRemove(cell)).empty()) {
                 continue;
@@ -446,7 +446,7 @@ public:
             if (kind != DesignationKind::CutPlant && kind != DesignationKind::HarvestPlant) {
                 continue;
             }
-            const CellPos cell = jobs.map().cellAt(index);
+            const CellPos cell = jobs.designations().cellOf(index);
             if (cell.level != at.level || !jobs.plants().has(cell) ||
                 (kind == DesignationKind::HarvestPlant && !jobs.harvestableNow(cell))) {
                 continue;

@@ -75,6 +75,9 @@ public:
     // the sky's light, by ground cell index; 0 for none. Not saved.
     void setSkyThrough(std::function<float(size_t)> through) { skyThrough_ = std::move(through); }
 
+    // A place whose lamps are part of itself, not things (the imperial ship's deck, ShipDeck.h): no roofed cell is darker than this.
+    void setHouseGlow(float glow) { houseGlow_ = glow; }
+
     // The sun's glow now, from the time of day and the weather. 0 at night, 1 on a clear day.
     float skyGlow() const;
     // The sun's glow on a clear day at an hour of the day (0 to 24, fractions count), with no weather.
@@ -108,6 +111,7 @@ private:
     std::function<float()> skyFloor_;
     std::function<float(size_t)> skyThrough_;
     const Weather* weather_ = nullptr;
+    float houseGlow_ = 0.0f;
     LightNumbers numbers_;
     std::function<bool(Entity)> active_;
     std::vector<uint8_t> lightDef_;  // per def id: 1 if it has glower

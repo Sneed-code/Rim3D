@@ -278,7 +278,7 @@ struct MonsterSystem::Impl {
         std::vector<MonsterKind> kinds;
         for (const DefId id : defs.idsOfKind("Things")) {
             const Def& def = defs.get(id);
-            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0) {
+            if (def.text("race.intelligence") == "Mechanoid" && def.number("race.combatPower") > 0.0 && !def.flag("race.neverRaids")) {
                 kinds.push_back(MonsterKind{def.defName(), static_cast<float>(def.number("race.combatPower")), def.text("race.weapon")});
             }
         }
@@ -320,6 +320,15 @@ struct MonsterSystem::Impl {
 MonsterSystem::MonsterSystem(Things& things, Map& map, CombatSystem& combat, HealthSystem& health, FighterSystem& fighters,
                              RaidSystem& raids, AnimalSystem& animals, const DefDatabase& defs, const GameTime& time, Rng& rng)
     : impl_(new Impl(things, map, combat, health, fighters, raids, animals, defs, time, rng)) {}
+
+std::string machineWeapon(const Def& def, Entity machine) {
+    const size_t n = def.count("race.weapons");
+    if (n == 0) {
+        return def.text("race.weapon");
+    }
+    const uint32_t mixed = static_cast<uint32_t>(entt::to_integral(machine)) * 2654435761U;
+    return def.textAt("race.weapons", (mixed >> 16) % n);
+}
 
 MonsterSystem::~MonsterSystem() {
     delete impl_;
@@ -580,7 +589,7 @@ bool MonsterSystem::remnantCluster(float points, int edge, std::string& error) {
         entt::registry& r = s.things.registry();
         r.emplace_or_replace<Faction>(mech, Faction{side});
         if (!kinds[i].weapon.empty()) {
-            const Entity gun = s.things.spawn(kinds[i].weapon, at);
+            const Entity gun = s.things.spawn(machineWeapon(s.defs.get(r.get<Thing>(mech).def), mech), at);
             if (gun != kNoEntity && !s.combat.equip(mech, gun)) {
                 s.things.destroy(gun);
             }
