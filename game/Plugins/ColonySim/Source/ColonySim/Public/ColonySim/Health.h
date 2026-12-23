@@ -366,6 +366,9 @@ public:
     // loading a save.
     void refresh(Entity pawn);
     void refreshAll();
+    // The end of a step: works out what a change since the health pass (toxic buildup going up a stage) does to pace and
+    // senses, as refreshAll does for a loaded save; going down, dying and their messages still wait for the next step.
+    void settlePending();
 
     bool incapacitated(Entity pawn) const;
     // Body zones (docs/design/body-health.md). The zones of the pawn's body ("Head", "Torso", "Arm", "Leg"... one per
