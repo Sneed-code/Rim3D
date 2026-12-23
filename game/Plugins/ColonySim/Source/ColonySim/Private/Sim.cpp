@@ -31,6 +31,7 @@
 #include "ColonySim/Doors.h"
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Burials.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Binders.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/SpecialWork.h"
@@ -1946,6 +1947,37 @@ void Sim::wireFacilities() {
     facilities_->setLinks(std::move(links));
     jobs_->setFacilities(facilities_.get());
     jobs_->setBurials(burials_.get());
+    wires_ = std::make_unique<Wires>(map_, *things_, *defs_, events_);
+    Wires::Links wiring;
+    wiring.construction = construction_.get();
+    wiring.plants = plants_.get();
+    wiring.power = power_.get();
+    wiring.roads = roads_.get();
+    wiring.pitchedRoofs = pitchedRoofs_.get();
+    wiring.aircraft = aircraft_.get();
+    wiring.fire = fire_.get();
+    wiring.health = health_.get();
+    wiring.stun = [this](Entity pawn, int steps) { resonance_->stun(pawn, steps); };
+    wires_->setLinks(std::move(wiring));
+    wires_->setExcused([this](Entity pawn, uint32_t wire) { return jobs_->wirePose(pawn).wire == wire; });
+    wires_->setTreeHeight([this](DefId tree, int growth) {
+        const float full = tree.valid() ? static_cast<float>(defs_->get(tree).number("visual.stem.height", 3.0)) : 3.0f;
+        return full * (0.2f + 0.8f * static_cast<float>(growth) * 1.0e-6f) * 1.6f;  // the crown stands over the stem
+    });
+    power_->setWires([this](std::vector<WireLink>& out) { wires_->links(out); });
+    jobs_->setWires(wires_.get());
+    jobs_->setOffPole([this](Entity pawn, const WirePose& pose) {
+        // Hurt too badly to hold on: it falls. Anyone else slides down.
+        if (health_->incapacitated(pawn)) {
+            thrown_->fling(pawn, 0.0f, 0.0f, 0.0f, pose.lift + 0.9f, ThrowCause::Beast, kNoEntity);
+        } else if (things_->registry().all_of<Position>(pawn)) {
+            things_->registry().emplace_or_replace<OffPole>(pawn, OffPole{pose.lift, pose.x, pose.y});
+        }
+    });
+    combat_->setWireHook([this](float x0, float y0, float z0, float x1, float y1, float z1, float maxT, float damage) {
+        wires_->shot(x0, y0, z0, x1, y1, z1, maxT, damage);
+    });
+    pathfinder_.setHazards(&wires_->dangerLayer());
     needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn); });
     needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
                           [this](Entity bed) { return facilities_->sleepHunger(bed); });
@@ -2600,6 +2632,18 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             commandFailed(id, error);
         } else {
             fighters_->beginJob(draftOrder->pawn);
+        }
+        return;
+    }
+    if (const auto* wire = std::get_if<WireCommand>(&command)) {
+        std::string why;
+        if (wire->action == WireAction::Place) {
+            const Def* tool = defs_->find("Things", "WireTool");
+            if ((tool != nullptr && !research_->unlocked(*tool, why)) || wires_->place(wire->a, wire->b, why) == 0) {
+                commandFailed(id, why);
+            }
+        } else if (!wires_->remove(wire->wire, wire->action == WireAction::Remove, why)) {
+            commandFailed(id, why);
         }
         return;
     }
@@ -3658,6 +3702,8 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
                 changed.type = EventType::DesignationsChanged;
                 events_.push_back(std::move(changed));
             }
+        } else if (tool == BuildTool::StringWire) {
+            commandFailed(id, "a wire needs two ends");  // WireCommand
         } else if (tool != BuildTool::None) {
             // A build-menu tool (docs/design/windows.md): marks the cell for a builder instead of planning a building.
             const std::string why = tool == BuildTool::AddWindow ? windows_->whyNotMark(place->cell, *construction_) : windows_->whyNotRemove(place->cell);
@@ -4557,6 +4603,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             }
         }
     }
+    { SimLap lap(profile_, "wires"); wires_->step(time_.steps, firstEvent, rng_); }  // shot, burnt, struck, live ends (power-wires.md)
     { SimLap lap(profile_, "suicide"); fighters_->suicideStep(events_, 0); }  // drones whose fuse ran out, or killed, go off
     { SimLap lap(profile_, "apparel"); apparel_->step(time_.seconds, rng_, events_, calendar); }
     { SimLap lap(profile_, "loot"); loot_->step(events_, 0, raids_->state(), time_.seconds); }  // raiders killed this step drop their packs
@@ -5264,6 +5311,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     out.mapWidth = map_.width();
     out.mapHeight = map_.height();
     out.things.clear();
+    out.wireHands.clear();
     // Pawns the player's pawn is focused on: their HP bar (focus.md).
     std::vector<Entity> focusedByPlayer;
     for (const auto [pawn, melee] : things_->registry().view<const Melee>().each()) {
@@ -5819,6 +5867,12 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Worker* worker = reg.try_get<Worker>(entity)) {
             view.job = worker->job.type;
+            if (worker->job.type == JobType::StringWire || worker->job.type == JobType::WireWork) {
+                const WirePose pose = jobs_->wirePose(entity);
+                if (pose.wire != 0) {
+                    out.wireHands.push_back(WireHandView{entity, pose});
+                }
+            }
             view.area = areas_->areaOf(entity);
             view.jobTarget = worker->job.thing;
             view.jobProgress = worker->job.type != JobType::None ? jobs_->jobProgress(entity) : 0.0f;
@@ -6254,6 +6308,21 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.thrownVy = t->vy;
             view.thrownVz = t->vz;
             view.thrownSteps = t->steps;
+        } else if (const OffPole* off = reg.try_get<OffPole>(entity)) {
+            view.onPole = true;
+            view.poleMove = 2;
+            view.poleLift = off->lift;
+            view.x = off->x;
+            view.y = off->y;
+        } else if (!out.wireHands.empty() && out.wireHands.back().pawn == entity && out.wireHands.back().pose.at) {
+            const WirePose& pose = out.wireHands.back().pose;
+            view.onPole = true;
+            view.poleMove = static_cast<int8_t>(pose.climbing ? (pose.up ? 1 : -1) : 0);
+            view.poleLift = pose.lift;
+            view.x = pose.x;
+            view.y = pose.y;
+            view.facingX = pose.faceX;
+            view.facingY = pose.faceY;
         }
         if (const Held* held = reg.try_get<Held>(entity)) {
             view.heldBy = held->by;
@@ -6558,6 +6627,14 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         out.goodwill.push_back(GoodwillView{faction.defName(), trade_->goodwill(faction.defName()),
                                             static_cast<uint8_t>(trade_->relation(faction.defName()))});
+    }
+    wires_->views(out.wires);
+    for (const WireHandView& hand : out.wireHands) {
+        for (WireView& w : out.wires) {
+            if (w.id == hand.pose.wire && hand.pose.carrying) {
+                w.carrier = hand.pawn;
+            }
+        }
     }
     out.skyFalls.clear();
     for (const SkyFall& f : clusters_->falls()) {
@@ -6900,6 +6977,7 @@ uint64_t Sim::stateHash() const {
     zones_->hashState(h);
     floors_->hashState(h);
     roads_->hashState(h);
+    wires_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

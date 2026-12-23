@@ -93,6 +93,13 @@ struct PowerInfo {
     double idleDrain = 0.0;    // W a battery costs its net
 };
 
+// A hanging wire for the grid (Wires.h): two joined places, or, torn, two that aren't.
+struct WireLink {
+    CellPos a;
+    CellPos b;
+    bool joined = false;
+};
+
 class COLONY_API PowerGrid {
 public:
     PowerGrid(Map& map, Things& things, Rooms& rooms, const DefDatabase& defs, std::vector<Event>& events);
@@ -111,6 +118,11 @@ public:
     void setFuel(std::function<bool(Entity)> fuel) { fuel_ = std::move(fuel); }
     // Called after a step in which any building gained or lost power (the light grid rebuilds its lamps).
     void setOnChange(std::function<void()> onChange) { onChange_ = std::move(onChange); }
+
+    // Hanging wires (Wires.h) join the nets too: `links` fills the list each time the nets are made.
+    void setWires(std::function<void(std::vector<WireLink>&)> links) { wires_ = std::move(links); }
+    // The net at a wire's end (a pole, a machine or a wall's bracket), 0 for none.
+    uint32_t wireNetAt(CellPos cell) const;
 
     // Makes the nets again if a building was set or cleared or a switch flicked since the last
     // call. Cheap when nothing changed. The sim calls it at the end of loading and in every step.
@@ -192,6 +204,9 @@ private:
     std::function<double(const GameTime&)> wind_;
     std::function<bool(Entity)> fuel_;
     std::function<void()> onChange_;
+    std::function<void(std::vector<WireLink>&)> wires_;
+    std::vector<WireLink> links_;
+    std::unordered_map<uint64_t, uint32_t> wireNet_;  // by cell; looked up only
 
     bool dirty_ = true;
     bool blackout_ = false;

@@ -10735,6 +10735,60 @@
     "RL_Cover3_P",
     "RL_Round3_P"
    ]
+  },
+  "PowerPost": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "UtilityPole": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "PowerPylon": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireBracket": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastHead": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastPipe": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireMastFoot": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireGrip": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
+  },
+  "WireTornEnd": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "BS_Textures",
+   "lamps": false
   }
  },
  "buildings": [
@@ -30393,6 +30447,114 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/RC_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/RemnantCluster/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PowerPost",
+    "fbx": "assets/raw/codex/PowerPost/PowerPost_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "UtilityPole",
+    "fbx": "assets/raw/codex/UtilityPole/UtilityPole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PowerPylon",
+    "fbx": "assets/raw/codex/PowerPylon/PowerPylon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireBracket",
+    "fbx": "assets/raw/codex/WireBracket/WireBracket_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastHead",
+    "fbx": "assets/raw/codex/WireMastHead/WireMastHead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastPipe",
+    "fbx": "assets/raw/codex/WireMastPipe/WireMastPipe_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireMastFoot",
+    "fbx": "assets/raw/codex/WireMastFoot/WireMastFoot_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireGrip",
+    "fbx": "assets/raw/codex/WireGrip/WireGrip_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "credit": "Claude (our own model with Poly Haven's \"Modular Electricity Poles\" fittings; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "WireTornEnd",
+    "fbx": "assets/raw/codex/WireTornEnd/WireTornEnd_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BS_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/BuildSite/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

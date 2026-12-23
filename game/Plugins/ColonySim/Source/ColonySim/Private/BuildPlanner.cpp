@@ -7,6 +7,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/UpperFloors.h"
 #include "ColonySim/Windows.h"
+#include "ColonySim/Wires.h"
 
 #include <algorithm>
 #include <cctype>
@@ -321,6 +322,14 @@ BuildPreview BuildPlanner::preview(const std::string& defName, const std::string
         // A tool marks cells for a builder: each spot is fine if the sim would take the mark, and it costs nothing.
         const BuildTool tool = buildToolOf(defs, defName);
         const Windows& windows = sim_.windows();
+        if (tool == BuildTool::StringWire) {
+            // Two ends, not a run of cells (docs/design/power-wires.md): from the first click to the cell pointed at.
+            const std::string first = sim_.wires().whyNoEnd(from);
+            PlannedSpot spot{to, from == to || !first.empty() ? first : sim_.wires().plan(from, to).whyNot};
+            out.plannable = spot.whyNot.empty() ? 1 : 0;
+            out.spots.push_back(std::move(spot));
+            return out;
+        }
         for (const CellPos cell : dragCells(from, to, shape)) {
             PlannedSpot spot{cell, {}};
             if (tool == BuildTool::RemoveCeiling) {

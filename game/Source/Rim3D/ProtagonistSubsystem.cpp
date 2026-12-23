@@ -901,7 +901,7 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 	if (Bridge->GetSim()->controlledPawn() == Controlled)
 	{
 		// A parkour move (a vault, a climb, a drop, a roll: docs/design/parkour.md) carries the body like a climb does.
-		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
+		Body->FollowSim(FVector2D(View->x, View->y), View->level, View->climb > 0.0f || View->onPole || View->traverse.kind != colony::TraverseKind::None || RideDraw::Rides(*View),
 			View->hang.on || View->cover.on);
 		Body->SetPerched(View->perched);
 		// The player's own swing from standing carries the whole body (MeleeRules playerStepIn); a walking key during it lets

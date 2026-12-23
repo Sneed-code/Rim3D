@@ -248,6 +248,8 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::Hunt:
         case JobType::HaulCorpse:
         case JobType::GraveWork:
+        case JobType::StringWire:
+        case JobType::WireWork:
         case JobType::CarryToFacility:
             return true;
         default:

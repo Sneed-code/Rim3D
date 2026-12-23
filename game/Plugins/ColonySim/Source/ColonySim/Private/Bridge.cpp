@@ -67,6 +67,8 @@ const char* bridgeLateCommandName() {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, WireCommand>) {
+        return "Wire";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
         return "Road";
     } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
@@ -466,6 +468,9 @@ const char* eventTypeName(EventType type) {
         case EventType::ClusterNoticed: return "ClusterNoticed";
         case EventType::ClusterWoke: return "ClusterWoke";
         case EventType::ClusterBeaten: return "ClusterBeaten";
+        case EventType::WireStrung: return "WireStrung";
+        case EventType::WireBroke: return "WireBroke";
+        case EventType::WireShock: return "WireShock";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";

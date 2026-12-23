@@ -277,6 +277,12 @@ enum class EventType : uint8_t {
     // A train on this map (docs/design/railway.md): `message` "comes" (onto the map or near it), "stands" (at the station) or
     // "leaves"; `cell` where its middle is.
     Train,
+    // Hanging wires (docs/design/power-wires.md). `count` is the wire's id, (x, y, z) where. WireStrung: `amount` its length.
+    // WireBroke: `message` why, `amount` 1 if it was live. WireShock: `thing` was burnt and stunned by a live torn end,
+    // `message` "touch" or "water".
+    WireStrung,
+    WireBroke,
+    WireShock,
 };
 
 // What stopped a projectile (ProjectileHit).

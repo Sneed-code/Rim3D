@@ -11,6 +11,7 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Entity.h"
+#include "ColonySim/Wires.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/JobType.h"
 #include "ColonySim/Looks.h"
@@ -657,6 +658,11 @@ struct ThingView {
     float podStepOut = 1.0f;
     // How high over the ground it is drawn (metres): on the pod's floor inside, coming down the ramp, 0 off its foot.
     float podLift = 0.0f;
+    // On a pole or a ladder at a hanging wire's end (docs/design/power-wires.md): the feet that high over the ground (x, y are
+    // already against it, facingX/Y towards it), `poleMove` 1 climbing, -1 coming down, 0 at work, 2 sliding down in a hurry.
+    float poleLift = 0.0f;
+    bool onPole = false;
+    int8_t poleMove = 0;
     Entity pod = kNoEntity;
     bool opened = false;
     // The magnet gauntlets (docs/design/magnet-gauntlets.md): the thing held in their field (invalid: none), how many and
@@ -1426,6 +1432,12 @@ struct SiteView {
     std::vector<std::string> read;  // what those read so far say, in the order of the way in
 };
 
+// A builder at a hanging wire: carrying its free end, or on the pole or ladder at an end of it.
+struct WireHandView {
+    Entity pawn = kNoEntity;
+    WirePose pose;
+};
+
 struct Snapshot {
     BinderView binders;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
@@ -1437,6 +1449,8 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<WireView> wires;        // hanging power wires, by id (docs/design/power-wires.md)
+    std::vector<WireHandView> wireHands;  // the builders at them
     std::vector<SkyFallView> skyFalls;  // coming down now, by landing
     std::vector<ClusterView> clusters;
     std::vector<SiteView> sites;    // places to explore found on this map

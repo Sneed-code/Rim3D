@@ -164,6 +164,8 @@ public:
         Rot4 rot = Rot4::North;
     };
     const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    // Goes up whenever a plan is placed, moved on or goes.
+    uint64_t siteChanges() const { return siteChanges_; }
     void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
     // Once a step: plans the deferred ones whose floors were laid.
     void stepDeferred();

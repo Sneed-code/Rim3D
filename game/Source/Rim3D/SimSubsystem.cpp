@@ -1353,6 +1353,11 @@ bool USimSubsystem::GetBlendedLocation(colony::Entity Thing, FVector& OutLocatio
 	{
 		OutLocation.Z += (Older ? FMath::Lerp(Older->podLift, Newest->podLift, BlendAlpha) : Newest->podLift) * 100.0f;
 	}
+	// On a power pole, or a ladder leant on one (power-wires.md): the feet that high over the ground.
+	if (Newest->poleLift > 0.0f || (Older && Older->poleLift > 0.0f))
+	{
+		OutLocation.Z += (Older ? FMath::Lerp(Older->poleLift, Newest->poleLift, BlendAlpha) : Newest->poleLift) * 100.0f;
+	}
 	// In a beast's jaws or flung through the air (thrown-bodies.md): the middle of the body, that high over the ground.
 	if (Newest->thrownLift > 0.0f || (Older && Older->thrownLift > 0.0f))
 	{

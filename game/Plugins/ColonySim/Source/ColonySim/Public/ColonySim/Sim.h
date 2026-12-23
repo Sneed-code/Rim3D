@@ -74,6 +74,7 @@ class Areas;
 class DepartmentSystem;
 class StockKeeper;
 struct DepartmentCommand;
+class Wires;
 class Husbandry;
 class InspirationSystem;
 class MentalBreakSystem;
@@ -547,6 +548,9 @@ public:
     Filth& filth() { return *filth_; }
     const Filth& filth() const { return *filth_; }
     // Built city roads and pavements (docs/design/roads.md, RoadCommand).
+    // Hanging power wires (docs/design/power-wires.md, WireCommand).
+    Wires& wires() { return *wires_; }
+    const Wires& wires() const { return *wires_; }
     Roads& roads() { return *roads_; }
     const Roads& roads() const { return *roads_; }
     // How the base's walls, floors, roofs and paths have aged; looks only (docs/design/base-wear.md).
@@ -1241,6 +1245,7 @@ private:
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
+    std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
     std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items

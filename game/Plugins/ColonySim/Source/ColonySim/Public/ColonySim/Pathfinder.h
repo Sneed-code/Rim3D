@@ -130,6 +130,8 @@ public:
     // Extra cost of each ground cell in tenths of a metre (roads: walkers keep to pavements and crossings,
     // docs/design/roads.md); the layer is empty while there is nothing to pay. Set once, before any request.
     void setGroundCosts(const std::vector<uint8_t>* tenths) { groundCosts_ = tenths; }
+    // The same for ground that would hurt (live torn wires, Wires::dangerLayer).
+    void setHazards(const std::vector<uint8_t>* tenths) { hazards_ = tenths; }
     float treeCost() const { return treeCost_; }
     // Danger-aware paths: the shared danger maps (none: no request pays for danger) and the extra metres a cell costs for
     // each point of danger. Set once, before any request. RimWorld: 8 ticks a point over the 13 of a step.
@@ -225,6 +227,7 @@ private:
     bool corridorOnly_ = true;
     float doorCost_ = 3.5f;
     const std::vector<uint8_t>* groundCosts_ = nullptr;
+    const std::vector<uint8_t>* hazards_ = nullptr;
     float treeCost_ = 0.0f;
     const DangerMaps* danger_ = nullptr;
     float dangerCost_ = kDefaultDangerCost;

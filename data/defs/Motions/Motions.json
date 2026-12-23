@@ -4,6 +4,7 @@
   {"defName": "BuildHigh", "order": 10, "jobs": ["BuildFrame"], "high": true, "clip": "HammerHigh", "work": true},
   {"defName": "BuildLow", "order": 11, "jobs": ["BuildFrame", "RemoveFloor", "RepairBuilding"], "clip": "HammerLow", "work": true},
   {"defName": "TakeDown", "order": 10, "jobs": ["Deconstruct", "WindowWork"], "clip": "HammerHigh", "work": true},
+  {"defName": "Wiring", "order": 10, "jobs": ["StringWire", "WireWork"], "clip": "RepairMachine", "work": true, "note": "Fastening a hanging wire up a pole or ladder: both hands busy at chest height (docs/design/power-wires.md)."},
   {"defName": "Roof", "order": 10, "jobs": ["AffectRoof"], "clip": "HammerOverhead", "work": true},
   {"defName": "Dig", "order": 10, "jobs": ["Earthworks"], "clip": "DigSpade", "work": true, "tool": "Shovel", "twoHands": "left"},
   {"defName": "Sweep", "order": 10, "jobs": ["CleanFilth"], "clip": "SweepFloor", "work": true, "tool": "Broom", "twoHands": "left"},

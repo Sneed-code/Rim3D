@@ -229,6 +229,8 @@ public:
 	/** Picks the Build tool for this building def (a Things defName), made of the stuff with the most in stock unless `Stuff` names one. False if the def can't be built. */
 	bool SelectBuilding(const FString& DefName, const FString& Stuff = FString());
 	colony::DefId GetBuildDef() const { return BuildDef; }
+	/** The build menu's hanging wire is in hand: its clicks and its ghost are UWireSubsystem's (docs/design/power-wires.md). */
+	bool IsWireTool() const;
 	/** The crop the Grow tool sows (a Things def such as Plant_Rice); rice until the player picks another. */
 	colony::DefId GetGrowCrop() const { return GrowCrop; }
 	/** Picks the Grow tool's crop by def name; false if it is not a crop the colony may grow. */
