@@ -314,6 +314,9 @@ def rapids(path):
     return k
 
 
+FLOW = []  # how far the water has run, in metres: a film moves it on
+
+
 def falls(j):
     """The falling water: one sheet that breaks into strands and spray as it drops, two layers of it, and its stream."""
     for index, f in enumerate(j["falls"]):
@@ -352,7 +355,9 @@ def falls(j):
             n = Nodes("fall")
             vec = n.new("ShaderNodeCombineXYZ")
             n.link(n.math("MULTIPLY", n.attr("fall_x"), 2.6 + layer), vec.inputs[0])
-            n.link(n.math("MULTIPLY", n.attr("fall_down"), 0.16), vec.inputs[1])
+            run = n.new("ShaderNodeValue")
+            FLOW.append(run.outputs[0])
+            n.link(n.math("MULTIPLY", n.math("SUBTRACT", n.attr("fall_down"), run.outputs[0]), 0.16), vec.inputs[1])
             n.link(3.7 * layer + 11.0 * index, vec.inputs[2])
             streak = n.noise(1.0, 9, vec.outputs[0])
             thin = n.math("ADD", 0.30 + 0.09 * layer, n.math("ADD", n.math("MULTIPLY", n.math("POWER", n.attr("fall_edge"), 3.0), 0.25), n.math("MULTIPLY", n.attr("fall_s"), 0.16)))
@@ -579,7 +584,9 @@ def main():
     s.render.image_settings.media_type = "MULTI_LAYER_IMAGE" if hasattr(s.render.image_settings, "media_type") else s.render.image_settings.file_format
     s.render.image_settings.file_format = "OPEN_EXR_MULTILAYER"
     s.render.image_settings.color_depth = "32"
-    for name, v in views:
+    for shot, (name, v) in enumerate(views):
+        for run in FLOW:
+            run.default_value = shot * 0.4 if arg("--film") else 0.0
         if arg("--film") and os.path.exists(f"{OUT}/{name}.json"):
             continue  # already flown
         o.location = (v[0], -v[1], v[2])
