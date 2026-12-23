@@ -392,7 +392,9 @@ void composeWalkup(const Lot& lot, Emit& e, Rng& rng) {
                 e.piece(walls[pick(rng, 3)] + f, x, 0.13, z, rng, 0, flip);
                 continue;
             }
-            const int w = c == 4 ? 0 : c - 1;
+            // C is a window somebody bricked up: one here and there, never a whole house of them.
+            const bool bricked = c == 3 && (i * 5 + s * 3) % 13 == 0;
+            const int w = c == 4 ? 0 : bricked ? 2 : c == 3 ? (i / 2) % 2 : c - 1;
             e.piece(windows[w] + f, x, 0.13, z, rng).lit = roomLight(rng);
             if (c == 4) {
                 e.piece(chance(rng, 0.6) ? "SR_Balcony_A" : "SR_Balcony_B", x, 0.0, z + 0.2, rng);
@@ -433,16 +435,14 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
     const std::string f = "@" + std::to_string(lot.finish);
     const double h = lot.height();
     if (lot.kind == LotKind::Far) {
-        Instance& far = e.piece("DX_Far" + f, lot.w * 0.5, lot.d * 0.5, 0.0, rng, 0, lot.w, lot.d, h);
-        far.lit = 0.4f + 0.4f * rng.unit();
-        roof(lot, e, rng);
+        farLot(lot, e, rng);
         return;
     }
     // The shell stands behind the dressed front: loggias are 1.4 m deep, shops 3 m.
-    const double front = lot.kind == LotKind::Walkup ? 0.24 : 1.45;
+    const double front = lot.kind == LotKind::Walkup ? 0.5 : 1.45;  // behind the walk-up's window panes, not in front of them
     e.piece("DX_Shell" + f, lot.w * 0.5, (front + lot.d) * 0.5, kGroundStorey, rng, 0, lot.w, lot.d - front, h - kGroundStorey);
     e.piece("DX_Shell" + f, lot.w * 0.5, (3.1 + lot.d) * 0.5, 0.0, rng, 0, lot.w, lot.d - 3.1, kGroundStorey);
-    for (const double x : {0.06, lot.w - 0.06}) {  // party walls closing the front zone
+    for (const double x : {0.05, lot.w - 0.05}) {  // party walls closing the front zone, a finger proud of the shell: no two faces in one plane
         e.piece("DX_Shell" + f, x, 1.6, 0.0, rng, 0, 0.12, 3.1, h);
     }
     // The back and the free sides get plain windows, so no wall ever reads as a cardboard box.
@@ -497,6 +497,33 @@ void composeFacade(const Lot& lot, Output& out, std::uint64_t seed) {
         out.frontages.push_back({lot.id + ".f" + std::to_string(i), lot.street, "HA", p.x, p.y, 0.0, lot.yaw,
                                  static_cast<float>(width), lot.storeys, lot.order * 10 + i});
     }
+}
+
+Output wallSheet(std::uint64_t seed) {
+    Output out;
+    for (int finish = 0; finish < kFinishes; ++finish) {
+        const double y = 60.0 * finish;
+        const auto house = [&](const char* id, LotKind kind, double x, double back, double yaw, int w) {
+            Lot l;
+            l.id = std::string("sheet.") + id;  // the same for every finish, so one mesh fits all eight
+            l.kind = kind;
+            l.x = x;
+            l.y = y + back;
+            l.yaw = yaw;
+            l.w = w;
+            l.d = 12;
+            l.storeys = 4;
+            l.finish = finish;
+            l.joinLeft = l.joinRight = yaw == 0.0;
+            composeFacade(l, out, seed);
+        };
+        house("frame", LotKind::Frame, 0.0, 0.0, 0.0, 24);
+        house("market", LotKind::Market, 24.0, 0.0, 0.0, 15);
+        house("walkup", LotKind::Walkup, 39.0, 0.0, 0.0, 12);
+        house("side", LotKind::Frame, 63.0, 0.0, 90.0, 12);
+        house("back", LotKind::Frame, 75.0, 12.0, 180.0, 12);
+    }
+    return out;
 }
 
 }  // namespace colony::district

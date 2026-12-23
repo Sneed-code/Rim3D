@@ -169,7 +169,7 @@ TEST_CASE("the harbour's stadium and garrison keep off the square, the raised ro
             }
         }
         for (const auto& [name, list] : s.out.pieces) {
-            if (name.rfind("DX_Block", 0) == 0 || name.rfind("DX_Tower", 0) == 0) {
+            if (name.rfind("DX_Slab", 0) == 0 || name.rfind("DX_House", 0) == 0 || name.rfind("DX_Tower", 0) == 0) {
                 for (const Instance& i : list) {
                     CHECK_FALSE(onVenue(v, i.x, i.y));
                 }

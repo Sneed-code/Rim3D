@@ -52,6 +52,8 @@ public:
     // still fit between it and any square. It keeps that ground, and the pavement before `gate` metres of its middle clear.
     bool claim(double w, double d, double gate, Vec2 from, double nearest, double furthest, Lot& out);
     std::vector<Lot> pack();
+    // Houses along the streets between the packed city and the ring's edge (CityDistrictFar.cpp); after pack().
+    void ring(std::vector<Lot>& lots);
     const BoxField& streets() const { return streets_; }
     const BoxField& blocked() const { return blocked_; }
     const BoxField& taken() const { return taken_; }

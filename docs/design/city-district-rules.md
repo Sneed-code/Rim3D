@@ -9,7 +9,7 @@ How a layout tile (streets, plots, elevated roads) becomes a street you can stan
 1. **Street wall.** Both sides of every street are packed with lots 6 to 13 m wide that touch their neighbours. A
    gap (alley) appears about once in ten lots. Nothing stands on a street, a commons, water or under a deck.
 2. **Fill the middle.** Space left inside a block gets back lots, so no block shows bare ground behind its fronts.
-3. **Fronts.** A lot is a Market house, a Frame block, a Walk-up or, away from the focus, a Far shell. Each front is
+3. **Fronts.** A lot is a Market house, a Frame block, a Walk-up or, away from the focus, a Far house (see "The far city"). Each front is
    composed from pieces bay by bay (loggia, balcony, window, louvre, shutter, sheet), with the choice drawn per lot,
    then gets pipes, aircon units, washing, vines, cables and people on balconies.
 4. **Market lane.** A night market plot turns into a 6 m walk between two rows of stalls with a service gap behind.
@@ -25,6 +25,32 @@ How a layout tile (streets, plots, elevated roads) becomes a street you can stan
 
 Numbers are in `Rules` (`District.h`). Tests: `DistrictTests.cpp` (no overlaps, nothing on streets, commons or under
 decks, same seed same result, walkway kept clear).
+
+## The far city (CityDistrictFar.cpp)
+
+sneed 2026-12-23, circling plain white boxes behind the garrison: nothing in the city is a plain box, on any side of any place.
+
+- **Whole models wearing photographs of our own walls.** `wall_sheet.py` photographs the finished fronts (three house types, a free side, a back)
+  in all eight finishes; `far_kit.py` builds 45 street houses (`DX_House<bays>x<storeys>`) and 10 tenement slabs (`DX_Slab...`) that wear them, with
+  real balconies, loggias, parapets, roof huts, tanks, aerials and shrubs. One material, one instance a building; `style` 0 to 7 picks the finish.
+- Every lot beyond `detailRadius` takes the nearest size in bays and storeys and is stretched the rest, never so far that a window looks wrong.
+- Plots of 16 to 59 storeys get slabs (a big plot a whole estate of them); 60 and more stay spires.
+- Past `packRadius` the rows go on along every street, looser, out to `ringRadius` (1,500 m). A place anywhere in the city has city behind it.
+- After dark one room in five is lit, the same rule as near by; by day nothing.
+
+## Green in the streets (CityDistrictGreen.cpp)
+
+The city is wet and warm: plants grow where there is water, soil or nobody to pull them out. All models come from the plant library (branch zpm2gg).
+
+- **Trees somebody planted.** Concrete boxes on the pavement every 9 to 18 m with a fan palm, traveller's palm, sapling or banana and low plants
+  at its foot. Roads of 11 m and wider also get flame trees, sea hibiscus and coconut palms in stone rings at the kerb, with their litter round them.
+  None stands in a gate, a venue's approach, a crossing, a parked car or a lamp post, and nobody walks through one.
+- **Where drain pipes end** there is moss in the corner (`DX_Moss`), often ferns; beside about every third pipe a creeper has climbed the wall.
+- **Weeds in runs** in the kerb's crack and at the foot of the walls, thick in damp stretches and none in between.
+- **Given up plots.** About one in fourteen low, narrow houses fell down long ago (never beside a square or the slave market, never two close
+  together): broken front wall, rubble, a tree, big leaves, creepers up the neighbours' blind walls. They are listed in `Output.gardens`.
+- Own dice throughout, so the streets themselves did not change. Settings: trees and planters stay on Low (seen less far), creepers, moss and hanging
+  plants thin out, weeds and litter go. Numbers in `CityDistrictDetail.cpp`.
 
 ## The square under the highway (ringway commons)
 
