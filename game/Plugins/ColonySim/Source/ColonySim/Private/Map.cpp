@@ -201,6 +201,8 @@ namespace {
 
 float mapPlanHill(const MapPlan* plan, float fx, float fy) { return plan != nullptr ? plan->hillLean(fx, fy) : 0.0f; }
 float mapPlanLake(const MapPlan* plan, float fx, float fy) { return plan != nullptr ? plan->lakeLean(fx, fy) : 0.0f; }
+float mapPlanRoll(const MapPlan* plan, float fx, float fy) { return plan != nullptr ? plan->rollAt(fx, fy) : 0.0f; }
+float mapPlanHillShare(const MapPlan* plan, float fx, float fy) { return plan != nullptr ? plan->hillShareAt(fx, fy) : 1.0f; }
 float mapPlanMountain(const MapPlan* plan, float fx, float fy) { return plan != nullptr ? plan->mountainLean(fx, fy) : 0.0f; }
 
 }  // namespace
@@ -1429,11 +1431,11 @@ std::vector<float> Map::generateFlatLand() {
             const float fy = static_cast<float>(y);
             const size_t i = static_cast<size_t>(y * width_ + x);
             const float roll = 0.75f * mapGenValueNoise(seed_, fx, fy, 220.0f, 60) + 0.25f * mapGenValueNoise(seed_, fx, fy, 90.0f, 61);
-            float ground = kPlainLowM + kPlainRiseM * roll;
+            float ground = kPlainLowM + kPlainRiseM * roll + mapPlanRoll(plan_.get(), fx, fy);
             const float up = mapGenClamp01((hill[i] - hillAt) / kHillRamp);
             if (up > 0.0f) {
                 const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
-                rise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+                rise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail) * mapPlanHillShare(plan_.get(), fx, fy);
                 ground += rise[i];
             }
             const float down = mapGenClamp01((lake[i] - lakeAt) / kLakeRamp);
@@ -1829,7 +1831,7 @@ MapGenField Map::genField() const {
                 const float fx = static_cast<float>(x);
                 const float fy = static_cast<float>(y);
                 const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
-                rise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+                rise[i] = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail) * mapPlanHillShare(plan_.get(), fx, fy);
             }
         }
     }
@@ -1929,11 +1931,11 @@ MapGenLand MapGenField::at(double x, double y) const {
                  mapPlanLake(plan_.get(), fx, fy);
     lake -= mapGenSmooth(mapGenClamp01((hill - (gHillAt - 2.0f * kHillRamp)) / kHillRamp));
     const float roll = 0.75f * mapGenValueNoise(seed_, fx, fy, 220.0f, 60) + 0.25f * mapGenValueNoise(seed_, fx, fy, 90.0f, 61);
-    float ground = kPlainLowM + kPlainRiseM * roll;
+    float ground = kPlainLowM + kPlainRiseM * roll + mapPlanRoll(plan_.get(), fx, fy);
     const float up = mapGenClamp01((hill - gHillAt) / kHillRamp);
     if (up > 0.0f) {
         const float detail = 0.7f * mapGenValueNoise(seed_, fx, fy, 48.0f, 72) + 0.3f * mapGenValueNoise(seed_, fx, fy, 20.0f, 73);
-        out.rise = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail);
+        out.rise = kHillTopM * mapGenSmooth(up) * (0.6f + 0.4f * detail) * mapPlanHillShare(plan_.get(), fx, fy);
         ground += out.rise;
     }
     const float down = mapGenClamp01((lake - gLakeAt) / kLakeRamp);

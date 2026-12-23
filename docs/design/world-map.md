@@ -1,5 +1,7 @@
 # World map
 
+New games start on one fixed world, the home world (generator 3): `docs/design/start-location.md`. What follows is how random worlds are made.
+
 The planet the colony sits on: a grid of tiles with biome, climate, hills, rivers, roads and faction settlements, and the choice of a start tile. Sim only (`World.h`, `World.cpp`, defs in `data/defs/WorldGen/`, tests `WorldTests`). Caravans, other maps, quests and the Unreal screen come later.
 
 ## Shape

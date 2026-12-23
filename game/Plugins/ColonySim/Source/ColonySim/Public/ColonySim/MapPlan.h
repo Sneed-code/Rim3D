@@ -30,6 +30,7 @@ struct PlanArea {
     float rx = 1.0f, ry = 1.0f;  // half the size each way, metres
     float slope = 0.0f;          // the ellipse leans: y rises by this much for each metre of x
     float soft = 0.4f;           // the lean fades out over this share of the size past the edge
+    bool walled = false;         // hills round it stop short as a rock wall, not a slope down to it (the lair's bowl)
 };
 
 // A map drawn by hand in broad strokes: named areas and the way its river takes. Read from a MapPlans def, whose
@@ -50,6 +51,12 @@ public:
     float lakeLean(float x, float y) const;
     // 0..1: how much of a clearing the point is (1 no trees but the odd one).
     float openAt(float x, float y) const;
+    // Metres the soil swells at a point: soft jungle hills to walk over, none on clearings, lakes or by the river.
+    float rollAt(float x, float y) const;
+    // 0..1: how much of a hill may stand at a point, easing down to 0 toward flat places (not walled ones).
+    float hillShareAt(float x, float y) const;
+    // 0..1: how overgrown level rock tops are at a point (looks only): soil, moss and grass gather on them in the wet heat.
+    float greenTopAt(float x, float y) const;
     // True where nothing of the generator's may stand (a Keep area or the landing's own meadow).
     bool keepClear(float x, float y) const;
 
@@ -62,6 +69,10 @@ private:
 
     std::vector<PlanArea> areas_;
     std::vector<std::array<float, 2>> river_;
+    float rollM_ = 0.0f;      // how high the swells stand
+    float rollWide_ = 150.0f;  // how far apart they are, cells
+    float size_ = 1000.0f;
+    float greenTops_ = 0.0f;
 };
 
 }  // namespace colony
