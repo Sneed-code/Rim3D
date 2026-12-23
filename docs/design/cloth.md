@@ -25,8 +25,8 @@ thousands. One plain C++ solver (`ColonySim/Cloth.h`) makes the resting folds, t
 
 ## Far and near
 
-- **Far:** each of the 15 ways of hanging is simulated once at four strengths of wind (0.15, 0.7, 1.5, 2.5) and kept as a 4 second film that repeats (`T_ClothFilm`, 1560 x 1920,
-  24 MB). The material plays the film that fits the wind at that spot (strength, direction, the gust passing, roof, water in the cloth), stretched to the piece's size, each
+- **Far:** each of the 16 ways of hanging is simulated once at four strengths of wind (0.15, 0.7, 1.5, 2.5) and kept as a 4 second film that repeats (`T_ClothFilm`, 1560 x 2048,
+  26 MB). The material plays the film that fits the wind at that spot (strength, direction, the gust passing, roof, water in the cloth), stretched to the piece's size, each
   piece at its own moment. Costs nothing on the processor.
 - **Near:** up to 12 hanging cloths within 16 m (`Cloth.Slots`, `Cloth.Near`) are simulated on 24 x 32 points, starting from what the film shows, and ease in and out over it in
   0.7 s. People's measured bodies ([no-clipping.md](no-clipping.md)) push them aside. `T_ClothLive` carries them to the material, with the frame before for motion blur and upscaling.

@@ -4,6 +4,8 @@
     { "meshes": ["VN_GA_Banner"], "slots": ["VN_CRIMSON"], "along": ["VN_EMBLEMCLOTH", "ROPE"], "hang": "BannerMast", "fresh": true },
     { "meshes": ["VN_GA_Panel", "VN_GA_WallFin"], "slots": ["VN_CRIMSON"], "along": ["VN_EMBLEMCLOTH", "ROPE"], "hang": "BannerTied", "fresh": true },
     { "meshes": ["VN_ST_Banner"], "slots": ["VN_FLAG"], "along": ["CLOTH", "ROPE"], "hang": "BannerMast", "fresh": true },
+    { "meshes": ["VN_ST_Sail*"], "slots": ["VN_SAIL"], "along": ["ROPE"], "hang": "Sail", "smallest": 3.0 },
+    { "meshes": ["DX_MarketGate"], "slots": ["BANNER"], "hang": "BannerWall", "fresh": true },
     { "meshes": ["DX_Cloth*"], "slots": ["CLOTH"], "hang": "Garment" },
     { "meshes": ["DX_Tarp*"], "slots": ["TARP"], "hang": "Tarp" },
     { "meshes": ["TW_BannerMast"], "slots": ["TN_Red"], "along": ["TN_EmblemCloth"], "trim": ["TN_Gold"], "hang": "BannerPole", "fresh": true, "split": false },

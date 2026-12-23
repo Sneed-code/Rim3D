@@ -28,7 +28,8 @@
       { "name": "Garment", "fabric": "laundry", "width": 0.75, "height": 0.9, "lie": "Down", "gather": 0.95, "holds": [ { "side": "Top", "every": 0.36 } ] },
       { "name": "Flap", "fabric": "canvas", "width": 1.2, "height": 2.0, "lie": "Down", "gather": 0.96, "holds": [ { "side": "Top" }, { "side": "Left", "every": 0.5 } ] },
       { "name": "Hide", "fabric": "hide", "width": 1.0, "height": 1.2, "lie": "Down", "gather": 0.94, "holds": [ { "side": "Top", "every": 0.25 } ] },
-      { "name": "Cover", "fabric": "tarp", "width": 2.0, "height": 1.8, "lie": "Over", "tie": -0.5, "mirror": false, "bulky": true, "holds": [], "boxes": [ [ 0, 0, -0.42 ], [ 0.55, 0.42, 0.4 ], [ 0.12, 0.1, -0.12 ], [ 0.26, 0.2, 0.12 ], [ 0, 0, -1.83 ], [ 4, 4, 1 ] ] }
+      { "name": "Cover", "fabric": "tarp", "width": 2.0, "height": 1.8, "lie": "Over", "tie": -0.5, "mirror": false, "bulky": true, "holds": [], "boxes": [ [ 0, 0, -0.42 ], [ 0.55, 0.42, 0.4 ], [ 0.12, 0.1, -0.12 ], [ 0.26, 0.2, 0.12 ], [ 0, 0, -1.83 ], [ 4, 4, 1 ] ] },
+      { "name": "Sail", "fabric": "canvas", "width": 7.6, "height": 11.2, "lie": "Out", "drop": 2.3, "slack": 0.03, "mirror": false, "holds": [ { "side": "Top" }, { "side": "Bottom" }, { "side": "Left", "every": 0.9 }, { "side": "Right", "every": 0.9 } ], "boxes": [ [ 0, -5.48, -1.08 ], [ 4, 0.35, 0.03 ] ] }
     ],
     "motion": { "cols": 24, "rows": 32, "frames": 64, "period": 4.0, "strengths": [ 0.15, 0.7, 1.5, 2.5 ] }
   }

@@ -425,7 +425,7 @@ int main(int argc, char** argv) {
             const Vec low = sheet.points()[static_cast<size_t>((shape.rows - 1) * shape.cols + shape.cols / 2)];
             const std::vector<float> pulls = sheet.strain();
             const float pull = *std::max_element(pulls.begin(), pulls.end());
-            const bool bad = worst > 1.1f || peak > 1.5f || !(length(low) < 10.0f);
+            const bool bad = worst > 1.1f || peak > 1.5f || !(length(low) < 6.0f + hang.height);
             wrong += bad ? 1 : 0;
             std::printf("%-11s %.2f  stretch %.3f (one thread %.2f)  moves %.2f m/s  low middle (%.2f %.2f %.2f)  pull %.0f N/m  %.2f ms a frame%s\n", hang.name.c_str(), static_cast<double>(strength),
                         static_cast<double>(worst), static_cast<double>(peak), static_cast<double>(moved), static_cast<double>(low.x), static_cast<double>(low.y), static_cast<double>(low.z), static_cast<double>(pull), ms,
