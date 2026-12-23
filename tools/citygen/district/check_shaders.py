@@ -12,7 +12,7 @@ import sys
 import tempfile
 
 SOURCE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../game/Source/Rim3DEditor/DistrictArtCommandlet.cpp")
-TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float"}
+TYPES = {"Position": "float3", "Normal": "float3", "Vertex": "float3", "View": "float3", "UV": "float2", "Time": "float", "Age": "float"}
 SIZES = {"CMOT_Float1": "float", "CMOT_Float2": "float2", "CMOT_Float3": "float3", "CMOT_Float4": "float4"}
 HEAD = """struct FMaterialPixelParameters { float TwoSidedSign; };
 float4 Texture2DSample(Texture2D t, SamplerState s, float2 uv) { return t.Sample(s, uv); }
@@ -40,6 +40,7 @@ def main():
         name, code, body = m.groups()
         name += ", far" if on else ""
         args = ["FMaterialPixelParameters Parameters"]
+        body = body.replace("Code.Night();", 'Code.Scalar(TEXT("Night"), 1.0f);')
         for kind, what, rest in re.findall(r"Code\.(Add|Scalar|Vector|Data|Texture|Output)\((?:TEXT\(\"(\w+)\"\)|\*FString::Printf\(TEXT\(\"Paint%d\"\), I\)), ?(.*?)\);", body):
             if kind == "Vector" and not what:
                 args += ["float3 Paint%d" % i for i in range(10)]

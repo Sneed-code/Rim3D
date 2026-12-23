@@ -122,12 +122,16 @@ Close to the camera (within about 10 m), learned on the checkpoint posts, which 
 
 ## 4d. Windows, lamps, clocks and other small lit things
 
+- Most windows are dark: about one in five softly lit at night, none by day (sneed 2026-12-23). An unlit window still shows its room, as plain
+  surfaces under the street's light behind a dusty pane.
 - A lit window is never a glowing square. Draw a room behind the glass by view angle (lamp, wall, curtain, blind, a cupboard), moulded frame, bars with
   bevelled sides, sill with a drip edge. Three kinds of small window picked by bay and storey are enough to break up a wall.
 - A lamp needs glass with a bright core and a dimmer edge, ribs, a guard, a cap and something it hangs on. The glow comes from the core.
 - Turned and swept profiles (`detail.turned`, `detail.sweep`) give round edges for few triangles; a lamp post is 3,400, a window 700 to 1,800.
 - Build each detail level anew from the same code with fewer steps (`detail.LOD`) instead of thinning the fine one: frames stay straight and
   the count far off is the same as for the old flat piece.
+- Age by shape: `detail.wear()` finds sills, slabs and thin edges when a piece is built and stores runoff and rubbed edges in the vertex colours'
+  alpha. One rule ages every piece, for no texture and no draw.
 - A sign's letters stand off the board on pins and have a lamp over them. Boards of figures: single flaps, one letter each.
 
 ## 5. Placing by rules

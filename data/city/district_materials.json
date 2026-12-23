@@ -840,13 +840,13 @@
   "kind": "lit_window",
   "kit_pane": true,
   "name": "LITPANE",
-  "strength": 3.3
+  "strength": 1.1
  },
  "LITWIN": {
   "kind": "lit_window",
   "kit_pane": false,
   "name": "LITWIN",
-  "strength": 3.3
+  "strength": 1.1
  },
  "LOUVRE": {
   "base": false,

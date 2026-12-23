@@ -3,21 +3,11 @@ import math
 import random
 
 import detail
+from detail import bevel_box
 from kit import Mesh
 from landmarks import lathe
 
 TAU = 2 * math.pi
-
-
-def bevel_box(m, x0, x1, y0, y1, z0, z1, mat, b=.02):
-    """A box with its vertical and top edges broken, so light catches them."""
-    p = lambda o, z: [(x0 + o, y0, z), (x1 - o, y0, z), (x1, y0 + o, z), (x1, y1 - o, z), (x1 - o, y1, z), (x0 + o, y1, z), (x0, y1 - o, z), (x0, y0 + o, z)]
-    lo, hi = p(b, z0), p(b, z1 - b)
-    q = [(x + (b if x < (x0 + x1) / 2 else -b), y + (b if y < (y0 + y1) / 2 else -b), z1) for x, y, _ in hi]
-    for a, c in ((lo, hi), (hi, q)):
-        for k in range(8):
-            m.face([a[k], a[(k + 1) % 8], c[(k + 1) % 8], c[k]], mat)
-    m.face(q, mat)
 
 
 def lantern_post():

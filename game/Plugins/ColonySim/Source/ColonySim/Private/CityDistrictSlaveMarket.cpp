@@ -46,7 +46,7 @@ void slaveSide(Emit& e, int first, int finish, Rng& rng) {
             const double x = margin + 1.5 + 3.0 * b;
             const char* const fronts[] = {"DX_DoorWall3", "DX_LoggiaA3", "DX_WindowB3", "DX_LoggiaB3", "DX_WindowA3"};
             Instance& room = e.piece(fronts[(b + s * 2 + first) % 5] + f, x, 0.0, z, rng);
-            room.lit = chance(rng, 0.8) ? 0.4f + 0.6f * rng.unit() : 0.0f;
+            room.lit = roomLight(rng);
             if (s == 0) {  // the gallery the guards walk
                 e.piece("DX_BalconySlab3", x, 0.0, z, rng);
                 for (int k = 0; k < 3; ++k) {

@@ -20,6 +20,10 @@ struct Tier {
 // First match wins. Anything not listed is structure: always there.
 constexpr Tier kTiers[] = {
     {"DX_StringBulb", {0.0f, 0.5f, 1.0f, 1.0f}, {0, 60, 120, 220}},
+    {"DX_BrickPatch", {0.5f, 0.8f, 1.0f, 1.0f}, {50, 80, 140, 240}},
+    {"DX_WallVent", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 35, 60, 100}},
+    {"DX_TiePlate", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 35, 60, 100}},
+    {"DX_Conduit", {0.0f, 0.7f, 1.0f, 1.0f}, {0, 40, 70, 120}},
     {"DX_Steam", {0.0f, 0.6f, 1.0f, 1.0f}, {0, 40, 80, 120}},
     {"DX_VentSteam", {0.0f, 1.0f, 1.0f, 1.0f}, {0, 60, 120, 160}},
     {"DX_Cloth", {0.4f, 0.7f, 1.0f, 1.0f}, {60, 90, 160, 260}},

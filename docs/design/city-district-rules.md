@@ -62,3 +62,20 @@ decks, same seed same result, walkway kept clear).
 - `people` (60) of its people are living pawns. They start in the crowd places within 80 m of the square and walk from one to the next.
 - Arrival is where the square opens under the raised road. Unreal draws the same scene over the map (`UDistrictSubsystem::FollowMap`).
 - Not done: going into buildings, water, breaking things, people sitting or serving in their places, streets past the map's edge.
+
+## Windows and weather (2026-12-23)
+
+- **A window is glass, not a lamp.** Behind every pane is a room worked out per pixel (walls, boards, cupboard, curtains or a blind). It is drawn
+  as plain surfaces under the street's own light, with dust and rain marks on the pane. `roomLight()` (CityDistrictEmit.h) lights about one room in
+  five after dark, softly. Use it for every new building, never a share of your own. Shops, entries and landmarks set `lit` themselves.
+- **By day nothing glows.** `UDistrictSubsystem` turns the number `Night` in `MPC_District` with the sun (6 degrees over the horizon 0, 4 under it 1);
+  every glowing material and every real lamp of the city is multiplied by it.
+- **Weather comes from the shape.** `detail.wear()` runs when a piece is built and writes one number per corner into the alpha of its vertex colours:
+  1 nothing, .8 an edge rubbed bare, .1 to .6 a wall 0 to 3 m under a sill, slab or coping. The surface material turns that into runoff, algae and
+  bare edges, by world position, so no two spots are alike. It costs no texture, no extra piece and no draw. A new piece gets it for nothing if its
+  sills and slabs are real shapes with an underside; give thin edges a bevel under 24 mm (`detail.bevel_box`).
+- **What the years leave** is placed by `wallYears()`: brick patches where render fell off, vents, tie plates, wiring, rain heads. Low shows half the
+  patches and none of the small ones.
+- The player bases' ageing (`docs/design/base-wear.md`, branch bff9x8) is kept by the sim cell by cell and changes with time. The city's is fixed: it is
+  old already. Both use streaks from the top edge and moss from the damp side, so they match.
+

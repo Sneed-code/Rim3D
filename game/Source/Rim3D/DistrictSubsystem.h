@@ -9,6 +9,7 @@ class AActor;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
+class UMaterialParameterCollection;
 class UPointLightComponent;
 class UStaticMesh;
 
@@ -69,6 +70,8 @@ private:
 	UMaterialInterface* Grounded(UMaterialInterface* Material, float GroundZ);
 	/** Shows the viewed map's city, and takes it away when another map is viewed. */
 	void FollowMap();
+	/** Every lamp, sign and lit room of the city follows the sun. */
+	void TurnLampsWithSun();
 
 	UPROPERTY()
 	TObjectPtr<AActor> Stage;
@@ -79,7 +82,12 @@ private:
 	UPROPERTY()
 	TMap<TObjectPtr<UMaterialInterface>, TObjectPtr<UMaterialInstanceDynamic>> OnGround;
 
+	UPROPERTY()
+	TObjectPtr<UMaterialParameterCollection> NightCollection;
+
 	TArray<FLamp> Lamps;
+	/** 0 by day .. 1 after dark. */
+	float Night = 1.0f;
 	FDistrictStats Stats;
 	float SinceLamps = 1.0f;
 	/** The city drawn over a map: its tile (-1: none, or a scene shown by hand) and setting. */

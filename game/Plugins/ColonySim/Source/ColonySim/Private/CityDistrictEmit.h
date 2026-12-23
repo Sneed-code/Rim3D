@@ -61,6 +61,13 @@ inline constexpr double kDeg = 180.0 / 3.14159265358979323846;  // degrees in a 
 
 inline int pick(Rng& rng, int n) { return static_cast<int>(rng.below(static_cast<std::uint32_t>(n))); }
 
+// How lit a room is after dark. Most windows are just windows: about one room in five has somebody in with a lamp on, and that
+// is a soft light. By day nothing glows whatever this says (the game turns all of it down with the sun).
+inline float roomLight(Rng& rng) {
+    const float roll = rng.unit();
+    return roll < 0.2f ? 0.25f + 2.25f * roll : 0.0f;
+}
+
 void composeFacade(const Lot& lot, Output& out, std::uint64_t seed);
 void dressMarket(const Street& lane, const Input& in, const Rules& rules, const Packer& packer, Output& out,
                  std::uint64_t seed);
