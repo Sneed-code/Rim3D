@@ -95,6 +95,51 @@ def run(cfg, work, label):
         raise SystemExit(f"{label} failed")
 
 
+def target_path(name):
+    """A creator.json target name's file, for the face targets linear_morphs.py can use; None otherwise."""
+    if name.startswith("{mhfaces}/"):
+        return os.path.join(REPO, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
+    if name.startswith("{mhrig}/"):
+        return os.path.join(REPO, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
+    if name.startswith("{faceunits}/") and os.environ.get("FACEUNITS_DIR"):
+        import faceunits
+        return faceunits.find(os.environ["FACEUNITS_DIR"], name.split("/", 1)[1])
+    return None
+
+
+def single_target(change):
+    """(file, weight) when a morph is one face target file and nothing else, else None."""
+    targets = change.get("targets") if isinstance(change, dict) else None
+    if not targets or len(targets) != 1 or set(change) - {"targets", "linear"}:
+        return None
+    (name, weight), = targets.items()
+    path = target_path(name)
+    return (path, float(weight)) if path and os.path.exists(path) else None
+
+
+def make_linear(base, linear, morphs, plain_npz):
+    """The "linear" morphs (MetaHuman's face rig, sneed 2026-12-14): learnt from the face morphs just built in Blender and
+    laid on in Python (linear_morphs.py), seconds instead of a Blender build each. If the learnt map does not check out,
+    they are built in Blender after all."""
+    sys.path.insert(0, HERE)
+    import linear_morphs
+    started = time.time()
+    try:
+        training = []
+        for name, change in base["morphs"].items():
+            one = single_target(change)
+            if one and not change.get("linear") and os.path.exists(morphs.get(name, "")):
+                training.append((morphs[name], linear_morphs.read_target(one[0]) * one[1]))
+        lmap = linear_morphs.LinearMap(log=lambda *a: print("  ", *a)).fit(plain_npz, training)
+        for variant, _work, name in linear:
+            path, weight = single_target(base["morphs"][name])
+            lmap.apply(linear_morphs.read_target(path) * weight, variant["dump_vertices"])
+        print(f"  {len(linear)} linear face morphs from {len(training)} built ones in {time.time() - started:.0f} s")
+    except (ValueError, TypeError, OSError) as e:
+        print(f"  linear face morphs did not check out ({e}): building all {len(linear)} in Blender")
+        run_many(linear)
+
+
 def main():
     args = sys.argv[1:]
     config = args[0] if args and args[0].endswith(".json") else os.path.join(HERE, "creator.json")
@@ -129,18 +174,19 @@ def main():
         morphs = {}
         sided = {}
         todo = []
+        linear = []   # face morphs laid on by linear_morphs.py instead of a Blender build each
         for name, change in base["morphs"].items():
             # A one-sided morph ({"from": "<morph>", "side": "l" or "r"}) reuses another morph's build and keeps its change
             # on one side of the face (mh_common.add_morphs): left and right mouth units for facial capture.
             if "from" in change:
                 sided[name] = change
                 continue
-            variant = merge(cfg, {k: v for k, v in change.items() if k != "corrective"})
+            variant = merge(cfg, {k: v for k, v in change.items() if k not in ("corrective", "linear")})
             variant["out"] = os.path.join(work, name, name + ".fbx")   # its skin copies stay out of the way
             variant["dump_vertices"] = os.path.join(work, name + ".npz")
             variant["skin_normal"] = False
             if not (reuse and os.path.exists(variant["dump_vertices"])):
-                todo.append((variant, work, name))
+                (linear if change.get("linear") else todo).append((variant, work, name))
             morphs[name] = variant["dump_vertices"]
         run_many(todo)
         # A corrective morph ({"corrective": [morph, ...], ...its change}) is built with all those morphs' changes at once
@@ -149,11 +195,13 @@ def main():
         # the vulva out along its normals; GenitalInnieLarge tucks them in again). Needs the plain base's vertices.
         correctives = {n: c["corrective"] for n, c in base["morphs"].items() if "corrective" in c}
         plain_npz = os.path.join(work, "_base.npz")
-        if (correctives or base.get("scalp_follow", True)) and not (reuse and os.path.exists(plain_npz)):
+        if (correctives or linear or base.get("scalp_follow", True)) and not (reuse and os.path.exists(plain_npz)):
             plain = dict(cfg, dump_vertices=plain_npz, skin_normal=False)
             plain.pop("morphs", None)
             plain["out"] = os.path.join(work, "_base", "_base.fbx")
             run(plain, work, "_base")
+        if linear:
+            make_linear(base, linear, morphs, plain_npz)
         for name, parts in correctives.items():
             import numpy as np
             plain_data = np.load(plain_npz)
@@ -184,6 +232,12 @@ def main():
         for name, change in sided.items():
             morphs[name] = {"path": morph_file(morphs[change["from"]]), "side": change["side"]}
         cfg["morphs"] = morphs
+        # The MetaHuman head mesh body beside the base (mh_headtopo.py): its head prepared from the DNA file here (system
+        # Python), welded on in the base's own Blender build.
+        if base.get("mhHeadTopology"):
+            sys.path.insert(0, HERE)
+            import mh_headtopo
+            cfg["mh_head_topology"] = mh_headtopo.ensure(base["mhHeadTopology"])
         run(cfg, work, base["name"])
         # The 4K skin beside it, for the creator's switch (skin_4k.py).
         folder = os.path.join(REPO, "game", "Saved", "MakeHuman", base["name"])

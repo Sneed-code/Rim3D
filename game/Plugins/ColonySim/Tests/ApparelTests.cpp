@@ -25,12 +25,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define APPAREL_REQUIRE(...)   \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define APPAREL_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool apparelOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                    \
+        CHECK(apparelOk);                                      \
+        if (!apparelOk) {                                      \
+            return;                                            \
+        }                                                      \
     } while (0)
 
 namespace {

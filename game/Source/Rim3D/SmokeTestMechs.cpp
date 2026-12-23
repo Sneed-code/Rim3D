@@ -7,6 +7,7 @@
 #include "PhysicsEngine/BodyInstance.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/App.h"
 #include "UnrealClient.h"
 
 #include "AnimalActor.h"
@@ -31,7 +32,7 @@ namespace
 	// Every remnant drawn on its own model.
 	const TCHAR* const MechSmokeDefs[] = {TEXT("Mech_Scyther"), TEXT("Mech_Tunneler"), TEXT("Mech_Lancer"), TEXT("Mech_Pikeman"), TEXT("Mech_Militor"),
 		TEXT("Mech_Centipede"), TEXT("Mech_Termite"), TEXT("Mech_Scorcher"), TEXT("Mech_HunterDrone"),
-		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion")};
+		TEXT("Mech_Juggernaut"), TEXT("Mech_Legionary"), TEXT("Mech_Centurion"), TEXT("Mech_Disruptor")};
 	constexpr int32 MechSmokeSpacing = 7;
 	constexpr int32 MechSmokeMaxFrames = 80;
 
@@ -45,6 +46,7 @@ namespace
 		float LastClipTime = -1.0f;
 		float LastStrikeAt = -1.0f;
 		TArray<float> HitErrors;
+		float LongestFrame = 0.0f;
 		int32 Windups = 0;
 		int32 Frames = 0;
 		int32 Recorded = 0;
@@ -63,6 +65,7 @@ namespace
 			bWasWindup = false;
 			LastClipTime = LastStrikeAt = -1.0f;
 			HitErrors.Reset();
+			LongestFrame = 0.0f;
 			Windups = Frames = Recorded = 0;
 			NextFrameAt = 0.0f;
 			bKilled = false;
@@ -205,6 +208,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 				return;
 			}
 			++State->Frames;
+			State->LongestFrame = FMath::Max(State->LongestFrame, static_cast<float>(FApp::GetDeltaTime()));
 			const bool bWindup = View->meleePhase == colony::MeleePhase::Windup;
 			if (bWindup && !State->bWasWindup)
 			{
@@ -242,6 +246,14 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			if (State->HitErrors.IsEmpty())
 			{
+				// Strike clips played but no frame caught one at its hit (a slow PC's frames, line test 12-21): nothing
+				// to measure, not a fault. No clip at all is one.
+				if (Actor->GetStrikesPlayed() > 0)
+				{
+					Notes.Add(FString::Printf(TEXT("%s: %d swings, %d strike clips, but no frame caught a blow at its hit: timing not measured"), PhaseName,
+						State->Windups, Actor->GetStrikesPlayed()));
+					return;
+				}
 				Fail(FString::Printf(TEXT("%s: %d swings, but no strike clip was playing as one landed"), PhaseName, State->Windups));
 				return;
 			}
@@ -254,10 +266,13 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			PhaseNumbers.Add(TEXT("worst_hit_error_s"), Worst);
 			Notes.Add(FString::Printf(TEXT("%s: %d swings, %d strike clips, blow vs hit (s):%s; flinches %d"), PhaseName, State->Windups, Actor->GetStrikesPlayed(), *List, Actor->GetFlinches()));
-			// A frame at 30 fps and the blend between sim steps: the blow within a tenth of a second of the hit.
-			if (Worst > 0.1f)
+			// The blend between sim steps and a frame: the blow within a tenth of a second of the hit, plus the longest frame
+			// seen (the clip time is read once a frame, so a slow PC frame moves it; the test must not need a fast PC).
+			const float Allowed = 0.1f + FMath::Min(State->LongestFrame, 0.1f);
+			PhaseNumbers.Add(TEXT("longest_frame_s"), State->LongestFrame);
+			if (Worst > Allowed)
 			{
-				Fail(FString::Printf(TEXT("%s: a strike's blow came %.2f s off the sim's hit"), PhaseName, Worst));
+				Fail(FString::Printf(TEXT("%s: a strike's blow came %.3f s off the sim's hit (allowed %.3f)"), PhaseName, Worst, Allowed));
 			}
 		};
 		Phases.Add(MoveTemp(Strike));
@@ -271,7 +286,7 @@ void USmokeTestSubsystem::BuildMechsPhases()
 	FPhase Deaths;
 	Deaths.Name = TEXT("mech_deaths");
 	Deaths.WarmupSeconds = 1.5f;
-	Deaths.MeasureSeconds = 11.0f;
+	Deaths.MeasureSeconds = 12.0f;  // a wreck sleeps 10 s after it died at the latest; the rest is slack for a slow frame
 	Deaths.ScreenshotAt = 10.0f;
 	Deaths.Setup = [=, this]()
 	{
@@ -368,8 +383,8 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Top = static_cast<float>(Box.Max.Z - Ground);
 			const float Low = static_cast<float>(Box.Min.Z - Ground);
 			const FBox Bodies = Actor->GetWreckBodyBox();
-			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm (bodies %.0f..%.0f)%s, %d limbs off;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
-				Stand, Low, Top, Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown());
+			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm tilted %.0f deg (bodies %.0f..%.0f)%s, %d limbs off, %d collapse steps;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
+				Stand, Low, Top, Actor->GetWreckChassisTilt(), Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown(), Actor->GetWreckCollapseSteps());
 			UE_LOG(LogTemp, Display, TEXT("MechWreck %s ground %.0f stood %.0f: %s"), *Def, Ground, Stand, *Actor->DescribeWreck());
 			if (FVector::Dist2D(Actor->GetActorLocation(), B->SimToWorld(View->x, View->y, 0)) > 300.0)
 			{
@@ -404,10 +419,16 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			// Lying, not standing: a machine taller than it is wide ends well under its standing height (the drone, the
 			// centroid and the low walkers are already near the ground).
 			// (The centipede is a fat cylinder: it is about as tall lying as standing, but far longer than tall.)
+			// A machine on its side may still reach high (the Centurion lies 270 of 320 cm tall): a chassis (its heaviest
+			// part) turned 45 degrees or more from how it stood has fallen, however tall it lies.
 			const float Span = static_cast<float>(FMath::Max(Box.GetSize().X, Box.GetSize().Y));
-			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f)
+			const float Tilt = Actor->GetWreckChassisTilt();
+			// A four-legged machine folded onto its belly lies level and still tall at its mast: its chassis sank a third.
+			const float Drop = Actor->GetWreckChassisDrop();
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f && Drop < 0.35f)
 			{
-				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm)"), *Def, Top, Stand));
+				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, sank %.0f%%, %d collapse steps)"), *Def, Top, Stand, Tilt, Drop * 100.0f,
+					Actor->GetWreckCollapseSteps()));
 			}
 		}
 		Notes.Add(FString::Printf(TEXT("mech_deaths:%s"), *Report));

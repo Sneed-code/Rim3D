@@ -1,5 +1,6 @@
 {
   "comment": "The one-off art steps tools/update.py runs after a pull and a build (docs/setup/update.md). A step runs again only when one of its inputs changed since it last ran on this PC (the stamps in game/Saved/ArtSteps/stamps.json), when a step it comes 'after' ran in this update, or when something it 'makes' is missing. inputs: files in Git (globs), fingerprinted by their Git blob ids. raw: folders not in Git (downloads, Blender output), fingerprinted by their files' names, sizes and times. A commandlet step's own source files (Rim3DEditor/<Name>Commandlet.cpp/.h and the project headers they include) are inputs too. needs: 'internet', 'blender' or 'codex' (the Codex models folder); {codex} in a command or raw folder is that folder (RIM3D_CODEX overrides it); a step whose need is missing is skipped and tried again next time. Steps that write files in Git (MotionClips, tools/clothes_art.py setting defs) are left out on purpose: their output is committed.",
+  "playFolderOnly": ["game/Saved/Mocap"],
   "steps": [
     {
       "name": "sounds",
@@ -69,18 +70,22 @@
       "run": [{"python": ["tools/title_planet.py"]}]
     },
     {
-      "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "name": "creator-bodies", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale", "game/Saved/MakeHuman/CreatorFemaleMH", "game/Saved/MakeHuman/CreatorMaleMH"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Build the character creator's bodies in Blender",
-      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target"],
+      "inputs": ["tools/makehuman/mh_creator.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/markings.py", "tools/makehuman/skin_4k.py", "tools/makehuman/scalp_follow.py", "tools/makehuman/faceunits.py", "tools/makehuman/creator.json", "assets/mh_faceshapes/*.target", "assets/mh_facerig/*.target", "tools/makehuman/linear_morphs.py", "tools/makehuman/mh_headmesh.py", "assets/mh_headmesh/*.place", "tools/makehuman/mh_headtopo.py", "tools/makehuman/mh_bodyform.py", "tools/makehuman/mh_dna.py"],
       "needs": ["blender", "internet"],
-      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx", "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx"],
       "run": [{"python": ["tools/makehuman/mh_creator.py"]}]
     },
     {
       "name": "garments-fit",
+      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments", "game/Saved/MakeHuman/CreatorMale/Garments"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/Stump_*"], "cacheWhole": true,
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
-                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json"],
+                 "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json",
+                 "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
               "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg"],
       "after": ["creator-bodies"],
@@ -95,15 +100,15 @@
       "run": [{"commandlet": "ScanSkin", "args": ["-Hair", "-nullrhi"]}]
     },
     {
-      "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"],
+      "name": "hair-grow", "cacheDirs": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"], "cacheWhole": true, "runsSideBySide": true,
       "what": "Grow the strand hair on the creator's bodies in Blender",
-      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
+      "inputs": ["tools/makehuman/grow_hair.py", "tools/makehuman/grow_hair_cached.py", "tools/makehuman/hair_keys.py", "tools/makehuman/mh_hair_import.py", "tools/makehuman/hair_styles.json", "assets/hair_grooms.json", "assets/metahuman_hair.json"],
       "after": ["creator-bodies", "metahuman-hair-export"],
       "needs": ["blender"],
       "makes": ["game/Saved/Grooms/CreatorFemale", "game/Saved/Grooms/CreatorMale"],
       "run": [
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbx", "game/Saved/Grooms/CreatorFemale"]},
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/grow_hair_cached.py", "--", "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx", "game/Saved/Grooms/CreatorMale"]}
       ]
     },
     {
@@ -129,10 +134,20 @@
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/shield_real.py", "--", "game/Content/ThirdParty/Shields"]}]
     },
     {
+      "name": "astra-mechs",
+      "what": "Put the 11 war machines Astra remade (2026-12-15) where the Codex models go, and their sounds into the game",
+      "inputs": ["tools/astra_mechs/install_mechs.py", "data/defs/SoundCues/MechsAstra.json"],
+      "needs": ["codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [{"python": ["tools/astra_mechs/install_mechs.py", "{codex}"]}]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
+      "after": ["astra-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
+      "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
@@ -273,11 +288,13 @@
     },
     {
       "name": "scan-skin-bake", "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale", "game/Saved/MakeHuman/CreatorMale"],
+      "cacheSkip": ["game/Saved/MakeHuman/*/Garments/*"],
       "what": "Bake the MetaHuman scanned skin onto the creator's bodies in Blender (lined up by skeleton and face landmarks; skin_scan*.png beside each FBX; a few minutes)",
-      "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "assets/scan_skin.json"],
+      "inputs": ["tools/makehuman/scan_skin.py", "tools/makehuman/scan_skin_blend.py", "tools/makehuman/mh_dna.py", "assets/scan_skin.json"],
       "after": ["creator-bodies", "scan-skin-export"],
       "needs": ["blender", "internet"],
-      "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png"],
+      "makes": ["game/Saved/MakeHuman/CreatorFemale/skin_scan.png", "game/Saved/MakeHuman/CreatorMale/skin_scan.png",
+                "game/Saved/MakeHuman/CreatorFemale/skin_scan_mh.png", "game/Saved/MakeHuman/CreatorMale/skin_scan_mh.png"],
       "run": [{"python": ["tools/makehuman/scan_skin.py"]}]
     },
     {
@@ -285,8 +302,9 @@
       "what": "Bring the creator's bodies and their clothes into the game",
       "inputs": ["assets/makehuman.json"],
       "after": ["creator-bodies", "scan-skin-bake"],
+      "waitsFor": ["garments-fit"],
       "raw": ["game/Saved/MakeHuman"],
-      "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
+      "makes": ["game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMale.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorFemaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/SK_MH_CreatorMaleMH.uasset", "game/Content/Rim3D/Generated/MakeHuman/Garments"],
       "run": [{"commandlet": "MakeHumanArt", "args": ["-nullrhi"]}]
     },
     {
@@ -299,8 +317,9 @@
     },
     {
       "name": "stumps-fit",
+      "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"], "cacheWhole": true,
       "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
-      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py"],
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
@@ -477,6 +496,25 @@
       "inputs": ["data/defs/Solids/*.json", "data/defs/Things/*.json"],
       "after": ["placeholder-art", "gun-art", "codex-art", "power-art"],
       "run": [{"commandlet": "SolidShapes", "args": ["-Collision", "-nullrhi"]}]
+    },
+    {
+      "name": "break-inside-textures",
+      "what": "Download the inside materials of broken things: wood grain and end grain, raw stone, torn steel, foam, cloth, circuit board (ambientCG, CC0)",
+      "inputs": ["tools/breakage/inside_textures.py", "assets/breakage.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/breakage/inside_textures.py"]}]
+    },
+    {
+      "name": "breakables",
+      "what": "Pre-break every building model along its real parts, each part cracked the way its material cracks (Blender), and make the Chaos breaking assets; only new or changed models are redone (docs/design/breakage.md)",
+      "inputs": ["tools/breakage/breakcore.py", "tools/breakage/list_models.py", "tools/breakage/fracture.py", "assets/breakage.json", "data/defs/Things/*.json"],
+      "after": ["break-inside-textures", "placeholder-art", "codex-art", "gun-art", "shuttle-art", "power-art", "solid-shapes"],
+      "needs": ["blender"],
+      "makes": ["game/Content/Rim3D/Generated/Breakable/Materials/M_BreakInside.uasset", "game/Content/Rim3D/Generated/Breakable/Kit_WallBlocks/GC_Kit_WallBlocks.uasset"],
+      "run": [{"python": ["tools/breakage/list_models.py"]},
+              {"commandlet": "BreakArt", "args": ["-Materials", "-Export", "-nullrhi"]},
+              {"blender": ["-b", "--factory-startup", "-P", "tools/breakage/fracture.py", "--"]},
+              {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
       "name": "wet-look",

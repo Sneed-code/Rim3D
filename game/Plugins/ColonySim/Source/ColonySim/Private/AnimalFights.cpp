@@ -474,13 +474,36 @@ bool AnimalSystem::thinkFight(Entity e, Animal& a, const Kind& kind, int64_t now
         if (a.mode == AnimalMode::Sleep) {
             a.mode = AnimalMode::Idle;
         }
-        const Entity target = nearestColonist(e, rules_.manhunterSight);
+        const Entity target = now >= a.huntAfter ? nearestColonist(e, rules_.manhunterSight) : kNoEntity;
         if (target != kNoEntity) {
             beginChase(e, a, kind, target, AnimalTemper::Manhunter, a.temperUntil);
             return chaseStep(e, a, kind, now);
         }
     }
     return false;
+}
+
+// Animals charge in straight lines. A mad one with a wall, a tree or rock in its way goes a few metres to one side of the
+// line and tries from there. It used to try again from the same spot: a squirrel stood in sight of a base for a day, and
+// kept its alarm on (soak, temperate 256 seed 15 day 13).
+void AnimalSystem::goRound(Entity e, Animal& a, const Kind& kind, int64_t now, Entity enemy) {
+    const entt::registry& reg = things_.registry();
+    const Position pos = reg.get<Position>(e);
+    const Position target = reg.get<Position>(enemy);
+    Rng rng = fightRngFor(seed_, e, now);
+    const float ahead = std::atan2(target.y - pos.y, target.x - pos.x);
+    const float side = rng.unit() < 0.5f ? 1.0f : -1.0f;
+    for (const float turn : {0.6f, -0.6f, 1.2f, -1.2f, 1.8f, -1.8f, 2.6f, -2.6f}) {
+        const float angle = ahead + side * turn;
+        for (const float metres : {rng.range(6.0f, 14.0f), 3.0f}) {
+            if (walkAt(e, a, kind, pos.x + std::cos(angle) * metres, pos.y + std::sin(angle) * metres, 1.0f, AnimalMode::Wander)) {
+                // It looks for its enemy again once it is there.
+                a.huntAfter = now + 2 + static_cast<int64_t>(metres / std::max(0.01f, kind.topSpeed));
+                a.nextThink = now + 2;
+                return;
+            }
+        }
+    }
 }
 
 bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now) {
@@ -513,7 +536,8 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
     if (!lost) {
         const Position& p = reg.get<Position>(e);
         const Position& q = reg.get<Position>(enemy);
-        lost = fightDist2(p.x, p.y, q.x, q.y) > rules_.chaseGiveUp * rules_.chaseGiveUp;
+        const float giveUp = a.temper == AnimalTemper::Revenge ? rules_.revengeGiveUp : rules_.chaseGiveUp;
+        lost = fightDist2(p.x, p.y, q.x, q.y) > giveUp * giveUp;
         const Health* h = reg.try_get<Health>(enemy);
         // Revenge is over once the one it fought can't fight on.
         lost = lost || (a.temper == AnimalTemper::Revenge && h != nullptr && h->downed);
@@ -525,6 +549,9 @@ bool AnimalSystem::chaseStep(Entity e, Animal& a, const Kind& kind, int64_t now)
         a.nextThink = now + (cannotReach ? kFightGiveUpWait : 2);
         if (kind.predator && a.temper != AnimalTemper::Manhunter) {
             a.huntAfter = now + rules_.huntCooldown;
+        }
+        if (cannotReach && a.temper == AnimalTemper::Manhunter) {
+            goRound(e, a, kind, now, enemy);
         }
         if (a.temper == AnimalTemper::Hunting || a.temper == AnimalTemper::Revenge) {
             a.temper = AnimalTemper::Calm;

@@ -75,6 +75,10 @@ void JobSystem::loadGatherRules() {
         gather_.plantSpeedBase = rules->number("plants.speedBase", gather_.plantSpeedBase);
         gather_.plantSpeedPerLevel = rules->number("plants.speedPerLevel", gather_.plantSpeedPerLevel);
         gather_.plantXpPerSecond = rules->number("plants.xpPerSecond", gather_.plantXpPerSecond);
+        gather_.miningYieldBase = rules->number("mining.yieldBase", gather_.miningYieldBase);
+        gather_.miningYieldPerLevel = rules->number("mining.yieldPerLevel", gather_.miningYieldPerLevel);
+        gather_.plantYieldBase = rules->number("plants.yieldBase", gather_.plantYieldBase);
+        gather_.plantYieldPerLevel = rules->number("plants.yieldPerLevel", gather_.plantYieldPerLevel);
         if (rules->has("plants.skillCurve.highLevel")) {
             gather_.plantCurveLow = static_cast<int>(rules->integer("plants.skillCurve.lowLevel", gather_.plantCurveLow));
             gather_.plantCurveHigh = static_cast<int>(rules->integer("plants.skillCurve.highLevel", 20));
@@ -116,7 +120,11 @@ int JobSystem::skillLevel(Entity pawn, const char* skill) const {
     return genes != nullptr ? std::max(0, level + geneAptitude(*genes, skill)) : level;
 }
 
-double JobSystem::yieldFactor(int level) const {
+double JobSystem::yieldFactor(int level, bool plants) const {
+    const double perLevel = plants ? gather_.plantYieldPerLevel : gather_.miningYieldPerLevel;
+    if (perLevel >= 0.0) {
+        return std::max(0.0, (plants ? gather_.plantYieldBase : gather_.miningYieldBase) + perLevel * std::max(0, level));
+    }
     if (gather_.yieldByLevel.empty()) {
         return 1.0;
     }
@@ -293,7 +301,7 @@ int JobSystem::plantYield(Entity pawn, CellPos cell) const {
     const double minGrowth = def.number("plant.harvestMinGrowth", 0.65);
     const double along = minGrowth >= 1.0 ? 1.0 : (static_cast<double>(plants_.growth(cell)) - minGrowth) / (1.0 - minGrowth);
     const double byGrowth = gather_.growthYieldFloor + (1.0 - gather_.growthYieldFloor) * std::clamp(along, 0.0, 1.0);
-    const double amount = def.number("plant.harvestYield", 0.0) * byGrowth * yieldFactor(skillLevel(pawn, "Plants"));
+    const double amount = def.number("plant.harvestYield", 0.0) * byGrowth * yieldFactor(skillLevel(pawn, "Plants"), true);
     return std::max(0, static_cast<int>(std::floor(amount + 0.5)));
 }
 
@@ -451,6 +459,11 @@ JobSystem::StepResult JobSystem::goToTouch(Entity pawn, Job& job, std::string& w
     const CellPos from = cellOf(things_.registry().get<Position>(pawn));
     CellPos stand;
     if (!touchCell(from, job.cell, stand)) {
+        // Vaulting over a turret it is for a moment in a cell nobody can walk from: asked again on the far side.
+        const Mover& mover = things_.registry().get<Mover>(pawn);
+        if (job.walk == 2 && !map_.walkable(from) && !mover.arrived() && !mover.gaveUp) {
+            return StepResult::Running;
+        }
         why = "it found no way there";
         return StepResult::Failed;
     }

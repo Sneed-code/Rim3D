@@ -6,6 +6,17 @@
     "feedSeconds": 20,
     "skillChanceBase": 0.5,
     "skillChancePerLevel": 0.05,
+    "tameTiers": {
+      "note": "sneed 2026-12-15: five taming tiers by wildness (a race's tameTier overrides). Base chance 50/40/30/20/10%, times 1 + 0.05 x Animals level (20 doubles it: 100% tier 1, 20% tier 5).",
+      "maxWildness": [0.2, 0.4, 0.6, 0.8],
+      "chance": [0.5, 0.4, 0.3, 0.2, 0.1],
+      "skillPerLevel": 0.05
+    },
+    "tameAttack": {
+      "note": "sneed 2026-12-15: a dangerous animal (a predator, or a race with revengeOnTameFail) attacks after a failed try with 10% chance, divided by 1 + 0.05 x Animals level (5% at 20). The handler runs; the animal gives up 100 m away (AnimalRules revengeGiveUp) or turns on whoever hits it.",
+      "chance": 0.1,
+      "skillPerLevel": 0.05
+    },
     "feedNutritionPerBodySize": 0.15,
     "handReach": 1.6,
     "holdRadius": 6,
@@ -25,6 +36,7 @@
     "huntMinRange": 3,
     "huntSizeExponent": 1.0,
     "huntMaxSeconds": 900,
+    "huntReachSeconds": 7200,
     "huntRepathSeconds": 3,
     "huntAvoidManhunterChance": 0.1,
     "butcherEfficiencyBase": 0.75,
@@ -47,8 +59,8 @@
     ],
     "unverified": ["interactSeconds", "slaughterSeconds", "feedNutritionPerBodySize", "attemptIntervalSeconds", "decayDays",
                    "trainables", "tameXp", "trainXp", "slaughterXp", "butcherXp"],
-    "ours": ["feedSeconds", "skillChanceBase", "skillChancePerLevel", "handReach", "holdRadius", "starveDays", "handFeedBelow",
+    "ours": ["tameTiers", "tameAttack", "feedSeconds", "skillChanceBase", "skillChancePerLevel", "handReach", "holdRadius", "starveDays", "handFeedBelow",
              "workMinFood", "homeRadius", "itemRadius", "feedXp", "repathSeconds", "dietFoods", "huntRangeShare", "huntMinRange", "huntSizeExponent",
-             "huntMaxSeconds", "huntRepathSeconds", "huntAvoidManhunterChance", "fieldButcher", "fieldButcherSeconds"]
+             "huntMaxSeconds", "huntReachSeconds", "huntRepathSeconds", "huntAvoidManhunterChance", "fieldButcher", "fieldButcherSeconds"]
   }
 ]

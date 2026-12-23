@@ -21,12 +21,13 @@
 
 using namespace colony;
 
-#define GT_REQUIRE(...)        \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GT_REQUIRE(...)                                   \
+    do {                                                  \
+        const bool gtOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(gtOk, #__VA_ARGS__);                \
+        if (!gtOk) {                                      \
+            return;                                       \
+        }                                                 \
     } while (0)
 
 // sneed's gun changes of 2026-11-23: tighter minigun and LMG, the chain shotgun's buckshot, slow straight rockets, a slower

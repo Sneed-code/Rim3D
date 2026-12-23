@@ -32,9 +32,10 @@ using namespace colony;
 
 #define DUAL_REQUIRE(...)                                   \
     do {                                                    \
-        const bool dualOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(dualOk_, #__VA_ARGS__);               \
-        if (!dualOk_) {                                     \
+        const bool dualOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(dualOk);                                      \
+        if (!dualOk) {                                      \
             return;                                         \
         }                                                   \
     } while (0)

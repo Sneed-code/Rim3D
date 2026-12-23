@@ -311,7 +311,10 @@ bool JobSystem::failCheckHunt(Entity pawn, Job& job, std::string& why) {
         why = "it has no gun in its hands";
         return false;
     }
-    if (static_cast<double>(now() - job.startedAt) - static_cast<double>(job.progress) > husbandry_->rules().huntMaxSeconds) {
+    // The walk to a far animal has a limit of its own: 15 minutes are 60 m or so, and half the hunts ended on the way.
+    const HusbandryRules& rules = husbandry_->rules();
+    const double limit = job.progress > 0.0f ? rules.huntMaxSeconds : rules.huntReachSeconds;
+    if (static_cast<double>(now() - job.startedAt) - static_cast<double>(job.progress) > limit) {
         why = "it could not bring the animal down";
         return false;
     }
@@ -346,10 +349,10 @@ JobSystem::StepResult JobSystem::huntWork(Entity pawn, Job& job, std::string& wh
     // The time limit counts from the last hit: a hunt that is wearing the animal down goes on (a deer often takes more
     // than 15 minutes, and giving up on it to start again was most of the hunts given up in the year run).
     const int wounds = static_cast<int>(reg.get<Health>(animal).injuries.size());
-    if (wounds != job.count) {
-        job.count = wounds;
+    if (wounds > job.count) {
         job.progress = static_cast<float>(now() - job.startedAt);  // seconds into the hunt of the last hit
     }
+    job.count = wounds;  // (fewer: an old wound has healed)
     const Shooter* shooter = reg.try_get<Shooter>(pawn);
     if (shooter != nullptr && (shooter->phase == ShotPhase::Aiming || shooter->phase == ShotPhase::Firing)) {
         stand();
@@ -366,6 +369,9 @@ JobSystem::StepResult JobSystem::huntWork(Entity pawn, Job& job, std::string& wh
     if (pp.level == ap.level && dx * dx + dy * dy <= shootRange * shootRange &&
         map_.cover().lineOfSight(Viewpoint{pp.x, pp.y, pp.level, Stance::Standing}, Viewpoint{ap.x, ap.y, ap.level, Stance::Standing})) {
         stand();
+        if (job.progress <= 0.0f) {
+            job.progress = std::max(1.0f, static_cast<float>(now() - job.startedAt));  // the first chance of a shot: the clock starts
+        }
         combat_->shoot(pawn, animal, 0.0f, 0.0f, 0.0f, false);  // refused while the gun cools down or reloads: tried again next second
         return StepResult::Running;
     }
@@ -489,6 +495,7 @@ JobSystem::StepResult JobSystem::butcherFinish(Entity pawn, Job& job, std::strin
     const Entity corpse = job.thing;
     if (recipe->cremate) {
         // Ash: no meat, no leather, no butcher's memory.
+        combat_->dropGear(corpse);  // stripped first, as in RimWorld
         things_.destroy(corpse);
         const bool burntLast = bills_->iterationDone(job.site, job.bill);
         Event burnt;
@@ -505,6 +512,7 @@ JobSystem::StepResult JobSystem::butcherFinish(Entity pawn, Job& job, std::strin
     const DefId animalDef = reg.get<Thing>(corpse).def;
     const Husbandry::ButcherYield yield = husbandry_->butcherYield(corpse, butcherEfficiency(pawn));
     // The corpse is gone for good; the meat and leather lie by the pawn, where haulers find them.
+    combat_->dropGear(corpse);  // stripped first, as in RimWorld
     things_.destroy(corpse);
     if (yield.meatCount > 0) {
         dropNewItems(pawn, yield.meat, yield.meatCount, nullptr, nullptr, bill->storeZone);
@@ -572,6 +580,7 @@ JobSystem::StepResult JobSystem::fieldButcherFinish(Entity pawn, Job& job, std::
     const CellPos where = cellOf(reg.get<Position>(corpse));
     const Husbandry::ButcherYield yield = husbandry_->butcherYield(corpse, butcherEfficiency(pawn));
     forget(corpse);
+    combat_->dropGear(corpse);  // stripped first, as in RimWorld
     things_.destroy(corpse);
     if (yield.meatCount > 0) {
         bagNewItems(pawn, yield.meat, yield.meatCount);

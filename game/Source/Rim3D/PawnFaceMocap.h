@@ -27,6 +27,7 @@ public:
 		int32 Frames = 0;
 		TArray<uint8> Data;  // Frames x Channels, 0..255 = 0..1
 		bool bWhole = false; // played as made, mouth too, while not talking (MetaHuman's loops have no talking in them)
+		TArray<int8> Rig;    // MetaHuman's takes: Frames x RigControls, what the curves lost (mh_rig_clips.json, /127)
 	};
 	struct FDrive
 	{
@@ -53,6 +54,42 @@ public:
 	 *  curve 1) instead of the faceunits gain. Done last, so the capture, the made faces, the previews and the fight
 	 *  faces all reach the new shapes the same way. */
 	void ToMetaHumanShapes(const class USkeletalMesh* Mesh, TMap<FName, float>& Weights) const;
+
+	/** MetaHuman's whole face rig on our head (tools/makehuman/mh_facerig.py, assets/face_mocap/mh_rig.json; the
+	 *  "FULL METAHUMAN FACE RIG" tick box, docs/design/faces-mocap.md): a morph per MetaHuman face control
+	 *  (Face_MR_<control>), a morph per corrective expression the controls make together (Face_MC_<n>), in-between
+	 *  shapes for controls that swing in an arc (Face_MI_<control>) and cross shapes for pairs that turn the same joint
+	 *  (Face_MX_<a>_<b>). */
+	struct FRigControl
+	{
+		FName Morph;           // Face_MR_<control>, None if it moves our head too little to have one
+		FName Between;         // Face_MI_<control>, None if it moves in a straight enough line
+	};
+	struct FRigPsd
+	{
+		FName Morph;           // Face_MC_<n>
+		TArray<TPair<int32, float>> In;  // (control, weight): the corrective is the product of control times weight
+	};
+	TArray<FRigControl> RigControls;
+	TArray<TPair<int32, float>> RigArkit[Channels];  // per ARKit curve, the controls it moves and how far (MetaHuman's mapping)
+	TArray<FRigPsd> RigPsds;
+	struct FRigCross
+	{
+		FName Morph;           // Face_MX_<a>_<b>: two controls turning the same joint, both at full, minus each alone
+		int32 A = 0;
+		int32 B = 0;
+	};
+	TArray<FRigCross> RigCross;
+	bool HasRig() const { return RigControls.Num() > 0; }
+	/** Whether a body carries the whole face rig's shapes. */
+	static bool HasMetaHumanRig(const class USkeletalMesh* Mesh);
+	/** "Full MetaHuman face rig" ticked: every ARKit shape in Weights (Face_AK_<curve>) turned into MetaHuman's face
+	 *  controls, plus Extra (per control, what an expression take of MetaHuman's own adds that ARKit has no shape for;
+	 *  may be null), and laid on as MetaHuman's rig does it: each control's shape, its in-between, and every corrective
+	 *  expression the controls make together. Falls back to ToMetaHumanShapes on a body without the rig's shapes. */
+	void ToMetaHumanRig(const class USkeletalMesh* Mesh, TMap<FName, float>& Weights, const TArray<float>* Extra) const;
+	/** The rig's controls for Weights' ARKit shapes (as ToMetaHumanRig works them out), for tests. */
+	void RigControlsFor(const TMap<FName, float>& Weights, const TArray<float>* Extra, TArray<float>& Out) const;
 
 	/** The library, read once from assets/face_mocap (empty if the files are missing). */
 	static const FPawnFaceMocapLibrary& Get();
@@ -90,6 +127,7 @@ public:
 
 private:
 	void Load();
+	void LoadRig(const FString& Folder);
 };
 
 /** One face's player: which clip of which emotion, where in it, the eased curves. */
@@ -107,6 +145,10 @@ struct FPawnFacePlayer
 	void Tick(float Delta, FName WantEmotion, bool bWantTalking, FRandomStream& Random);
 	/** The curves now, times Amount, added into Out (Channels of them). */
 	void AddCurves(float* Out, float Amount) const;
+	/** MetaHuman's take's own controls beyond the curves (FClip::Rig), eased the same, times Amount, added into Out
+	 *  (sized to the rig's controls). */
+	void AddRig(TArray<float>& Out, float Amount) const;
+	TArray<float> Rig;
 };
 
 /**
@@ -131,8 +173,9 @@ struct FPawnFacePreview
 	void Stop();
 	bool IsOn() const { return bOn; }
 	/** Moves on by Delta real seconds and adds the face now: a creator expression's morphs into Out (by morph name), a
-	 *  captured take's curves into Curves (Channels of them). */
-	void Tick(float Delta, TMap<FName, float>& Out, float* Curves);
+	 *  captured take's curves into Curves (Channels of them), and a MetaHuman take's controls beyond the curves into Rig
+	 *  (if given; sized to the rig's controls). */
+	void Tick(float Delta, TMap<FName, float>& Out, float* Curves, TArray<float>* Rig = nullptr);
 	/** Times round so far, and how far into the current one (0 still .. 1 full), for tests. */
 	int32 GetLoops() const { return Loops; }
 	float GetAmount() const { return Amount; }

@@ -577,3 +577,27 @@ waking day, 50% a night, nothing until 0, and the protagonist never sleeps by it
 until 6:00: 7,1,0,0,5,7 = 20 alive (late raid waves on days 47 to 54 wiped two colonies, starvation on two). With pawns up
 once rested (about 4:30): 8,5,5,8,5,6 = 37 alive (39).
 
+## Soak watch (`--scenario year --soak`)
+
+Long unattended runs that look for bugs instead of a healthy ending (`Tools/simrun/SoakWatch.*`). With `--soak` the year run
+keeps going whatever happens to the colony, and every minute and hour it looks for things that should never be: a pawn off
+the map or inside a wall, a job that doesn't move on for two hours, the same job started over and over, somebody starving
+with food about, no sleep for a day, a stack above its limit, an item no one owns or hauls, a site nobody builds, a visit or
+an alarm or a raid that never ends, a fire that never goes out, impossible health numbers. Each kind is reported once with
+the day, the pawn and the place, and counted at the end.
+
+```
+./build/simrun --scenario year --soak --soak-reload 24 --soak-dump /tmp/run1 --biome Desert --size 384 --seed 2 --days 60
+```
+
+- `--soak-reload H`: every H hours the game is saved and loaded, and the loaded copy plays on beside the original with the
+  same commands; their state is compared every minute. The first difference is written out as two readable saves
+  (`run1.diverge.a.json` and `.b.json`), one right after loading as `run1.load.*`.
+- `--soak-dump PATH`: the first time each kind of trouble shows, the game is saved as `PATH.<kind>.save`.
+- `--biome NAME`: starts on a tile of that biome (a `Biomes` def name).
+- `SOAK_COPY_FROM` and `SOAK_FINE_FROM` (environment, game seconds): no copy before, and every step compared after, that
+  time: to find the exact step of a difference in a second run.
+
+The scripted colony is no player: it builds little storage, no coolers without wood, and its deaths of heat, cold and
+raids say little about the game's balance by themselves.
+

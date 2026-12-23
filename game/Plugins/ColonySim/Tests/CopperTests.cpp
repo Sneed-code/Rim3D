@@ -19,12 +19,13 @@
 
 using namespace colony;
 
-#define COPPER_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define COPPER_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool copperOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(copperOk, #__VA_ARGS__);                \
+        if (!copperOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

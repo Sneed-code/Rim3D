@@ -526,9 +526,10 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float wdy = wy - a.y;
             const float wpDist = std::sqrt(wdx * wdx + wdy * wdy);
             float speed = base * walkSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level);
-            if (a.level == 0) {
-                // The current helps a wader or swimmer downstream and holds it back upstream (docs/design/water.md).
-                const WaterContact water = waterContactAt(map, a.x, a.y, 0, bodyHeight);
+            {
+                // The current helps a wader or swimmer downstream and holds it back upstream (docs/design/water.md), on
+                // any storey a flood runs over (flood.md).
+                const WaterContact water = waterContactAt(map, a.x, a.y, a.level, bodyHeight);
                 if (water.carry > 0.0f) {
                     speed = std::max(speed * kMoveCurrentFloor, speed + (water.flowX * ux + water.flowY * uy) * water.carry * kMoveFlowPerStep);
                 }

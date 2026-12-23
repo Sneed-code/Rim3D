@@ -233,16 +233,27 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 			return;
 		}
 		B->SetSpeed(0);
+		// To the morning at once (12-21: a busy PC's frames only reached 08:00 in the phase's 8 s); the stepping below
+		// is left as a backstop and does nothing once it is morning.
+		colony::Sim* MorningSim = const_cast<colony::Sim*>(B->GetSim());
+		for (int32 Chunk = 0; MorningSim->time().hourOfDay() < 10 && Chunk < 200; ++Chunk)
+		{
+			MorningSim->stepMany(600);
+		}
+		B->StepOnce();
 		Listen();
-	}, 8.0f, 0.5f, [=]()
+	}, 8.0f, 0.5f, [=, this]()
 	{
 		USimSubsystem* B = Bridge();
 		if (!B || !B->GetSim())
 		{
 			return;
 		}
+		// Switch levelsMorning (12-19): run the clock on to 10:00 in one frame, so a busy PC's few frames can't leave it
+		// short of the morning (the same steps either way; one long frame). Off: the old 30 ms a frame.
+		const bool bOneGo = SmokeSwitch(TEXT("levelsMorning"));
 		const double Start = FPlatformTime::Seconds();
-		for (int32 Count = 0; B->GetSim()->time().hourOfDay() < 10 && Count < 400 && FPlatformTime::Seconds() - Start < 0.03; ++Count)
+		for (int32 Count = 0; B->GetSim()->time().hourOfDay() < 10 && (bOneGo ? Count < static_cast<int32>(4 * colony::kSecondsPerHour) : Count < 400 && FPlatformTime::Seconds() - Start < 0.03); ++Count)
 		{
 			B->StepOnce();
 		}
@@ -466,8 +477,12 @@ void USmokeTestSubsystem::BuildLevelsPhases()
 
 	// 4b. The ceiling tool picked up while looking at the ground (sneed 2026-12-09: "every ceiling cell is red"): the view
 	// goes up to level 1, a ceiling can be placed there beside the walls, and the view comes back down when it is put away.
+	// Since 12-10 a ceiling goes only over a wall or a closed room (Construction::ceilingOverWalls), so a wall stands under
+	// the test cell (11, 3) east of the house: the ceiling over it is the one placed.
 	AddPhase(TEXT("ceiling-tool"), [=, this]()
 	{
+		Bridge()->Submit(colony::SpawnThingCommand{"Wall", At(11, 3), 1});
+		Bridge()->StepOnce();
 		UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>();
 		if (!Orders || !Orders->SelectBuilding(TEXT("UpperFloor")))
 		{

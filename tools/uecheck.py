@@ -9,6 +9,8 @@ The cloud can't run Unreal's compiler, so this reads the code with a C++ parser 
                          (it compiled on main only because a unity blob happened to include the header earlier);
   unity-clash            two .cpp files of one module that define the same name in an anonymous namespace or as
                          file-static (a unity build pastes them into one file);
+  C2065                  a name a function or lambda uses but only another function or lambda of the file declares
+                         (a merge moved the local; 667);
   braces                 unbalanced { } ( ) [ ] in a file.
 
 Usage:
@@ -310,6 +312,135 @@ class ucShadow:
                 self.expr(c, scopes)
 
 
+# ---------------------------------------------------------------- C2065: a name only another function declares
+
+UC_SCOPES = ("function_definition", "lambda_expression", "compound_statement", "for_statement", "for_range_loop",
+             "if_statement", "while_statement", "switch_statement", "catch_clause")
+# Unreal names a function sees from engine headers (log verbosities and the like)
+UC_UE_GLOBALS = {"Log", "Display", "Warning", "Error", "Fatal", "Verbose", "VeryVerbose", "All", "NoLogging",
+                 "SetColor"}
+UC_DECLS = ("declaration", "parameter_declaration", "optional_parameter_declaration", "variadic_parameter_declaration")
+
+
+def ucScopeNames(scope):
+    """Names a scope declares itself (not inside a nested scope): locals, parameters, loop variables, init-captures."""
+    names = set()
+
+    def walk(n):
+        for c in n.named_children:
+            if c.type in UC_SCOPES:
+                if c.type == "function_definition":  # a local class's method
+                    d = c.child_by_field_name("declarator")
+                    while d is not None and d.type != "function_declarator":
+                        d = d.child_by_field_name("declarator")
+                    if d is not None and d.child_by_field_name("declarator") is not None:
+                        names.add(ucText(d.child_by_field_name("declarator")))
+                continue
+            if c.type in UC_DECLS:
+                for d in c.children_by_field_name("declarator"):
+                    if d.type == "function_declarator":  # `FFoo Name(Arg);` in a body reads as a function declaration
+                        d = d.child_by_field_name("declarator")
+                    nm = ucDeclName(d)
+                    if nm:
+                        names.add(nm)
+            elif c.type == "structured_binding_declarator":
+                names.update(ucBindingNames(c))
+            elif c.type == "field_declaration":  # a local class's members (its own functions use them)
+                for d in c.children_by_field_name("declarator"):
+                    if d.type == "function_declarator":
+                        d = d.child_by_field_name("declarator")
+                    nm = ucDeclName(d)
+                    if nm:
+                        names.add(nm)
+            elif c.type == "lambda_capture_initializer" and c.named_children:
+                names.add(ucText(c.named_children[0]))
+            if c.type == "for_range_loop":
+                continue
+            walk(c)
+    if scope.type == "for_range_loop":
+        d = scope.child_by_field_name("declarator")
+        if d is not None:
+            if d.type == "structured_binding_declarator" or any(
+                    x.type == "structured_binding_declarator" for x in d.named_children):
+                sb = d if d.type == "structured_binding_declarator" else next(
+                    x for x in d.named_children if x.type == "structured_binding_declarator")
+                names.update(ucBindingNames(sb))
+            else:
+                nm = ucDeclName(d)
+                if nm:
+                    names.add(nm)
+    walk(scope)
+    return names
+
+
+def ucOutsideNames(node, out):
+    """Names a function can see without declaring them: everything declared at namespace level (globals, functions,
+    types, enumerators, macros) in any file. Class members are added per function (its own class and bases)."""
+    t = node.type
+    if t == "function_definition":
+        decl = node.child_by_field_name("declarator")
+        while decl is not None and decl.type != "function_declarator":
+            decl = decl.child_by_field_name("declarator")
+        name = decl.child_by_field_name("declarator") if decl is not None else None
+        if name is not None:
+            out.add(ucText(name).split("::")[-1])
+        return
+    if t in ("field_declaration_list",):
+        for c in node.named_children:  # methods, nested types and enumerators of a class are reachable by name too
+            if c.type in ("enum_specifier", "class_specifier", "struct_specifier", "function_definition"):
+                ucOutsideNames(c, out)
+            elif c.type in ("field_declaration", "declaration"):
+                for d in c.children_by_field_name("declarator"):
+                    if d.type == "function_declarator" and d.child_by_field_name("declarator") is not None:
+                        out.add(ucText(d.child_by_field_name("declarator")).split("::")[-1])
+        return
+    if t == "parameter_list":  # a prototype's parameter names are not visible anywhere
+        return
+    if t == "identifier":  # (type names are left out: a local `Mesh` is not excused by some header's struct Mesh)
+        out.add(ucText(node))
+    for c in node.named_children:
+        ucOutsideNames(c, out)
+
+
+def ucUndeclared(path, tree, outside, members_of, report):
+    """C2065: a name used in a function or lambda that no enclosing scope declares, but that another function or
+    lambda of the same file declares as a local. A merge that moves a local into another lambda (667: Asset and Mesh
+    moved into OnFrame while Verify still used them) compiles nowhere, and only the PC compiler would say so."""
+    locals_ = set()
+    uses = []
+
+    def walk(n, stack):
+        if n.type in UC_SCOPES:
+            own = ucScopeNames(n)
+            locals_.update(own)
+            stack = stack + [own]
+        elif n.type == "identifier":
+            p = n.parent
+            if p is not None and p.type == "template_function" and p.parent is not None:
+                p = p.parent  # FMath::Max<int64>(...)
+            if p is not None and p.type not in ("qualified_identifier", "lambda_capture_initializer"):
+                nm = ucText(n)
+                if not any(nm in s for s in stack):
+                    uses.append((n, nm))
+            return
+        for c in n.named_children:
+            walk(c, stack)
+
+    def top(n):
+        for c in n.named_children:
+            if c.type == "function_definition":
+                walk(c, [members_of(c)])
+            else:
+                top(c)
+    top(tree.root_node)
+    seen = set()
+    for n, nm in uses:
+        if nm in locals_ and nm not in outside and (n.start_point[0], nm) not in seen:
+            seen.add((n.start_point[0], nm))
+            report(path, n.start_point[0] + 1, "C2065",
+                   f"'{nm}' is not declared here: only another function or lambda in this file declares it")
+
+
 def ucFunctionClass(fn, file_classes):
     """The class a member function belongs to: `void AFoo::Bar()` or defined inside the class body."""
     decl = fn.child_by_field_name("declarator")
@@ -584,6 +715,19 @@ def ucRun(files=None, only=None):
             cls = ucFunctionClass(fn, classes)
             members = ucAllMembers(cls, classes, near) if cls else set()
             ucShadow(f, members, globals_, report).run(fn)
+    # names only another function declares (C2065)
+    outside = set(UC_UE_GLOBALS)
+    for tree in parsed.values():
+        ucOutsideNames(tree.root_node, outside)
+    for f, tree in parsed.items():
+        near = [{str(f.resolve())}, {str(p) for p in idx.closure(f)}]
+        if f.suffix == ".cpp":
+            near.insert(1, {str(f.with_suffix(".h").resolve())})
+
+        def members_of(fn, near=near):
+            cls = ucFunctionClass(fn, classes)
+            return set(ucAllMembers(cls, classes, near)) if cls else set()
+        ucUndeclared(f, tree, outside, members_of, report)
     # unity clashes, per module
     by_mod = {}
     for f, tree in parsed.items():

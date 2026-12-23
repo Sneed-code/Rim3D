@@ -6,6 +6,8 @@
 #include "ColonySim/Things.h"
 
 #include <algorithm>
+#include <climits>
+#include <cstdlib>
 #include <cmath>
 #include <iterator>
 #include <string>
@@ -65,6 +67,7 @@ RoomNumbers RoomNumbers::read(const DefDatabase& defs) {
     }
     n.roofSupportRadius = static_cast<float>(def->number("roofSupportRadius", n.roofSupportRadius));
     n.ceilingSupportCells = static_cast<int>(def->number("ceilingSupportCells", n.ceilingSupportCells));
+    n.structureSpanCells = std::max(0, static_cast<int>(def->number("structureSpanCells", n.structureSpanCells)));
     n.hugeRoomCells = std::max(1, static_cast<int>(def->integer("hugeRoomCells", n.hugeRoomCells)));
     n.roofWork = std::max(1.0, def->number("roofWork", n.roofWork));
     n.roofCellsPerBuild = std::max(1, static_cast<int>(def->integer("roofCellsPerBuild", n.roofCellsPerBuild)));
@@ -337,12 +340,163 @@ bool Rooms::ceilingSupported(CellPos below, const std::function<bool(CellPos)>* 
             if (!map_.inBounds(n)) {
                 continue;
             }
-            if (roofHolderAt(n) || (plannedHolderAt != nullptr && (*plannedHolderAt)(n))) {
+            // A holder hanging off others reaches that much less far (structure-support.md); a planned one counts as
+            // standing on its own (it waits to be built until it would).
+            if (roofHolderAt(n)) {
+                const int span = holderSpan(n);
+                if (span <= numbers_.structureSpanCells && std::max(std::abs(dx), std::abs(dy)) <= reach - span) {
+                    return true;
+                }
+            } else if (plannedHolderAt != nullptr && (*plannedHolderAt)(n)) {
                 return true;
             }
         }
     }
     return false;
+}
+
+namespace {
+
+uint64_t roomsSpanKey(CellPos c) {
+    return (static_cast<uint64_t>(static_cast<uint32_t>(c.level)) << 48) | (static_cast<uint64_t>(static_cast<uint32_t>(c.y)) << 24) |
+           static_cast<uint64_t>(static_cast<uint32_t>(c.x));
+}
+
+}  // namespace
+
+// Holders upstairs, level by level from the bottom: one over a held holder carries straight down (span of the one
+// below); the rest hang off their level's held ones, one more per cell along a 4-way chain of holders.
+void Rooms::refreshSpans() const {
+    const uint64_t stamp = map_.buildingChanges() * 0x9E3779B97F4A7C15ull ^ map_.upperFloorChanges() * 0xC2B2AE3D27D4EB4Full ^
+                           map_.rockChanges();
+    if (stamp == spanStamp_) {
+        return;
+    }
+    spanStamp_ = stamp;
+    spans_.clear();
+    std::vector<CellPos> holders;
+    for (const CellPos& c : map_.upperFloorCells()) {  // by level, then row: lower levels done first
+        if (roofHolderAt(c)) {
+            holders.push_back(c);
+        }
+    }
+    const auto find = [this](CellPos c) {
+        const uint64_t key = roomsSpanKey(c);
+        const auto it = std::lower_bound(spans_.begin(), spans_.end(), std::make_pair(key, INT32_MIN));
+        return it != spans_.end() && it->first == key ? it->second : kNoSpan;
+    };
+    size_t begin = 0;
+    while (begin < holders.size()) {
+        const int level = holders[begin].level;
+        size_t end = begin;
+        while (end < holders.size() && holders[end].level == level) {
+            ++end;
+        }
+        // Spans on this level, by key; then Dijkstra with unit steps (a bucket queue by span).
+        std::vector<std::pair<uint64_t, int>> here;
+        here.reserve(end - begin);
+        for (size_t i = begin; i < end; ++i) {
+            const CellPos c = holders[i];
+            const CellPos under{c.x, c.y, c.level - 1};
+            int span = kNoSpan;
+            if (roofHolderAt(under)) {
+                span = under.level == 0 ? 0 : find(under);
+                if (span > numbers_.structureSpanCells) {
+                    span = kNoSpan;  // standing on one that is falling
+                }
+            }
+            here.emplace_back(roomsSpanKey(c), span);
+        }
+        std::sort(here.begin(), here.end());
+        const auto at = [&here](CellPos c) -> int* {
+            const uint64_t key = roomsSpanKey(c);
+            const auto it = std::lower_bound(here.begin(), here.end(), std::make_pair(key, INT32_MIN));
+            return it != here.end() && it->first == key ? &it->second : nullptr;
+        };
+        const int limit = numbers_.structureSpanCells + 1;  // nothing past this matters: it falls
+        std::vector<std::vector<CellPos>> buckets(static_cast<size_t>(limit) + 1);
+        for (size_t i = begin; i < end; ++i) {
+            const int span = *at(holders[i]);
+            if (span <= limit) {
+                buckets[static_cast<size_t>(span)].push_back(holders[i]);
+            }
+        }
+        for (int span = 0; span < limit; ++span) {
+            for (size_t k = 0; k < buckets[static_cast<size_t>(span)].size(); ++k) {
+                const CellPos c = buckets[static_cast<size_t>(span)][k];
+                if (*at(c) != span) {
+                    continue;  // reached more cheaply since
+                }
+                constexpr int kDx[4] = {1, -1, 0, 0};
+                constexpr int kDy[4] = {0, 0, 1, -1};
+                for (int d = 0; d < 4; ++d) {
+                    int* next = at(CellPos{c.x + kDx[d], c.y + kDy[d], c.level});
+                    if (next != nullptr && *next > span + 1) {
+                        *next = span + 1;
+                        buckets[static_cast<size_t>(span + 1)].push_back(CellPos{c.x + kDx[d], c.y + kDy[d], c.level});
+                    }
+                }
+            }
+        }
+        for (auto& entry : here) {
+            if (entry.second > numbers_.structureSpanCells) {
+                entry.second = kNoSpan;
+            }
+        }
+        spans_.insert(spans_.end(), here.begin(), here.end());
+        std::sort(spans_.begin(), spans_.end());
+        begin = end;
+    }
+}
+
+int Rooms::holderSpan(CellPos c) const {
+    if (!map_.inBounds(c) || !roofHolderAt(c)) {
+        return kNoSpan;
+    }
+    if (c.level == 0) {
+        return 0;
+    }
+    refreshSpans();
+    const uint64_t key = roomsSpanKey(c);
+    const auto it = std::lower_bound(spans_.begin(), spans_.end(), std::make_pair(key, INT32_MIN));
+    return it != spans_.end() && it->first == key ? it->second : kNoSpan;
+}
+
+int Rooms::plannedSpan(CellPos c) const {
+    if (!map_.inBounds(c)) {
+        return kNoSpan;
+    }
+    if (c.level == 0) {
+        return 0;
+    }
+    const CellPos under{c.x, c.y, c.level - 1};
+    int best = kNoSpan;
+    if (roofHolderAt(under)) {
+        const int span = holderSpan(under);
+        best = span <= numbers_.structureSpanCells ? span : kNoSpan;
+    }
+    constexpr int kDx[4] = {1, -1, 0, 0};
+    constexpr int kDy[4] = {0, 0, 1, -1};
+    for (int d = 0; d < 4; ++d) {
+        const CellPos n{c.x + kDx[d], c.y + kDy[d], c.level};
+        if (map_.inBounds(n) && roofHolderAt(n)) {
+            const int span = holderSpan(n);
+            if (span < numbers_.structureSpanCells) {
+                best = std::min(best, span + 1);
+            }
+        }
+    }
+    return best;
+}
+
+std::vector<CellPos> Rooms::unsupportedStructures() const {
+    std::vector<CellPos> out;
+    for (const CellPos& c : map_.upperFloorCells()) {
+        if (roofHolderAt(c) && holderSpan(c) > numbers_.structureSpanCells) {
+            out.push_back(c);
+        }
+    }
+    return out;
 }
 
 // A thin roof stays while a roof holder is in reach, whether or not the room is kept closed (RimWorld's). With

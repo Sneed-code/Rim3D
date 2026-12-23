@@ -18,6 +18,7 @@
 
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -31,6 +32,23 @@ namespace
 	constexpr double BpMessageSeconds = 5.0;
 
 	FString BpUtf8(const std::string& Text) { return FString(UTF8_TO_TCHAR(Text.c_str())); }
+
+	/** The research a pre-made blueprint still waits for (the star port: flying machines), by its label; empty once done. */
+	FString BpLockedBy(const USimSubsystem* Bridge, const colony::SavedBlueprint& Blueprint)
+	{
+		if (Blueprint.research.empty() || !Bridge || !Bridge->GetSim())
+		{
+			return FString();
+		}
+		const colony::Sim& Sim = *Bridge->GetSim();
+		if (Sim.research().isDone(Blueprint.research))
+		{
+			return FString();
+		}
+		const colony::ResearchProject* Project = Sim.research().find(Blueprint.research);
+		const std::string Label = Project && Project->def.valid() ? Sim.defs().get(Project->def).text("label") : Blueprint.research;
+		return BpUtf8(Label.empty() ? Blueprint.research : Label);
+	}
 }
 
 bool UBlueprintSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
@@ -60,16 +78,39 @@ void UBlueprintSubsystem::Say(const FString& Text)
 	UE_LOG(LogBlueprints, Log, TEXT("%s"), *Text);
 }
 
+FString UBlueprintSubsystem::PresetFolder() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	return Bridge && !Bridge->GetDataRoot().IsEmpty() ? Bridge->GetDataRoot() / TEXT("blueprints") : FString();
+}
+
 void UBlueprintSubsystem::ReloadLibrary()
 {
 	bLibraryRead = true;
 	Library.Reset();
+	ReadFolder(Folder(), false);
+	Library.Sort([](const FSavedBlueprintFile& A, const FSavedBlueprintFile& B) { return A.Stamp > B.Stamp; });
+	// The pre-made ones first, by name.
+	TArray<FSavedBlueprintFile> Saved = MoveTemp(Library);
+	Library.Reset();
+	if (const FString Presets = PresetFolder(); !Presets.IsEmpty())
+	{
+		ReadFolder(Presets, true);
+		Library.Sort([](const FSavedBlueprintFile& A, const FSavedBlueprintFile& B) { return A.Name < B.Name; });
+	}
+	PresetCount = Library.Num();
+	Library.Append(MoveTemp(Saved));
+}
+
+void UBlueprintSubsystem::ReadFolder(const FString& Dir, bool bPresets)
+{
 	TArray<FString> Files;
-	IFileManager::Get().FindFiles(Files, *(Folder() / TEXT("*.json")), true, false);
+	IFileManager::Get().FindFiles(Files, *(Dir / TEXT("*.json")), true, false);
 	for (const FString& File : Files)
 	{
 		FSavedBlueprintFile Entry;
-		Entry.Path = Folder() / File;
+		Entry.bPreset = bPresets;
+		Entry.Path = Dir / File;
 		FString Text;
 		if (!FFileHelper::LoadFileToString(Text, *Entry.Path))
 		{
@@ -85,7 +126,6 @@ void UBlueprintSubsystem::ReloadLibrary()
 		Entry.Stamp = IFileManager::Get().GetTimeStamp(*Entry.Path);
 		Library.Add(MoveTemp(Entry));
 	}
-	Library.Sort([](const FSavedBlueprintFile& A, const FSavedBlueprintFile& B) { return A.Stamp > B.Stamp; });
 }
 
 void UBlueprintSubsystem::StopAll()
@@ -142,7 +182,7 @@ bool UBlueprintSubsystem::ConfirmPending()
 	{
 		ReloadLibrary();
 	}
-	const FString Default = FString::Printf(TEXT("Blueprint %d"), Library.Num() + 1);
+	const FString Default = FString::Printf(TEXT("Blueprint %d"), Library.Num() - PresetCount + 1);
 	FCStringAnsi::Strncpy(NameBuffer, TCHAR_TO_UTF8(*Default), UE_ARRAY_COUNT(NameBuffer));
 	if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && Orders->GetTool() == EOrderTool::BlueprintArea)
 	{
@@ -188,6 +228,11 @@ bool UBlueprintSubsystem::StartPaste(int32 Index)
 {
 	if (!Library.IsValidIndex(Index))
 	{
+		return false;
+	}
+	if (const FString Needs = BpLockedBy(GetBridge(), Library[Index].Blueprint); !Needs.IsEmpty())
+	{
+		Say(FString::Printf(TEXT("%s needs the research \"%s\" first"), *Library[Index].Name, *Needs));
 		return false;
 	}
 	const bool bSame = PasteIndex == Index;
@@ -284,7 +329,9 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 		const colony::DefId Floor = Defs.idOf("Terrain", Command.def);
 		const colony::DefId Thing = Defs.idOf("Things", Command.def);
 		const colony::DefId Stuff = Command.stuff.empty() ? colony::DefId() : Defs.idOf("Things", Command.stuff);
-		const bool bTool = Thing.valid() && Defs.get(Thing).text("category") == "BuildTool";
+		// Upstairs parts of a pre-made blueprint: the floor under them is only planned yet, so the sim decides (it keeps
+		// them until the floor is built).
+		const bool bTool = (Thing.valid() && Defs.get(Thing).text("category") == "BuildTool") || Command.cell.level > Cell.level;
 		const std::string Why = bTool ? std::string() : Floor.valid() ? Construction.whyNotFloorPlan(Floor, Stuff, Command.cell)
 			: Thing.valid() ? Construction.whyNotBlueprint(Thing, Stuff, Command.cell, Command.rot) : std::string("unknown");
 		if (!Why.empty())
@@ -305,7 +352,7 @@ int32 UBlueprintSubsystem::PasteAt(colony::CellPos Cell)
 
 bool UBlueprintSubsystem::DeleteSaved(int32 Index)
 {
-	if (!Library.IsValidIndex(Index))
+	if (!Library.IsValidIndex(Index) || Library[Index].bPreset)
 	{
 		return false;
 	}
@@ -399,6 +446,10 @@ void UBlueprintSubsystem::DrawGhost(USimSubsystem& Bridge)
 	Orders->DrawCellRect(colony::CellRect{Corner.x, Corner.y, PasteShape.sizeX, PasteShape.sizeY, Corner.level}, FColor(90, 170, 255), 2.0f);
 	for (const colony::BlueprintPart& Part : PasteShape.parts)
 	{
+		if (Part.level > 0)
+		{
+			continue;  // upstairs: on floors not built yet; the box shows where the whole thing goes
+		}
 		const colony::CellPos At{Corner.x + Part.x, Corner.y + Part.y, Corner.level};
 		const colony::DefId Floor = Part.floor ? Defs.idOf("Terrain", Part.def) : colony::DefId();
 		const colony::DefId Thing = Part.floor ? colony::DefId() : Defs.idOf("Things", Part.def);
@@ -475,55 +526,44 @@ void UBlueprintSubsystem::DrawPanel()
 			ColonyHud::TextColored(ColonyHud::TextDim(), Message);
 		}
 		ImGui::Separator();
-		if (Library.IsEmpty())
+		const float TileWidth = 150.0f * Scale;
+		if (PresetCount > 0)
+		{
+			// The ones that come with the game (sneed 2026-12-13: "the blueprints UI will have pre-made structures").
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Pre-made"));
+			for (int32 Index = 0; Index < PresetCount; ++Index)
+			{
+				if (Index % 5 != 0)
+				{
+					ImGui::SameLine();
+				}
+				DrawLibraryButton(Index, TileWidth, ButtonHeight, Scale);
+			}
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Saved"));
+		}
+		const int32 SavedCount = Library.Num() - PresetCount;
+		if (SavedCount <= 0)
 		{
 			ColonyHud::TextColored(ColonyHud::TextFaint(), TEXT("No saved blueprints yet"));
 		}
 		// The saved ones: five to a row, newest first, up to 25.
-		const float TileWidth = 150.0f * Scale;
-		const int32 Shown = FMath::Min(Library.Num(), BpMaxShown);
-		for (int32 Index = 0; Index < Shown; ++Index)
+		const int32 Shown = FMath::Min(SavedCount, BpMaxShown);
+		for (int32 Shown0 = 0; Shown0 < Shown; ++Shown0)
 		{
-			if (Index % 5 != 0)
+			if (Shown0 % 5 != 0)
 			{
 				ImGui::SameLine();
 			}
-			const FSavedBlueprintFile& Entry = Library[Index];
-			FString Label = Entry.Name;
-			while (Label.Len() > 1 && ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x > TileWidth - 12.0f * Scale)
+			const int32 CountBefore = Library.Num();
+			DrawLibraryButton(PresetCount + Shown0, TileWidth, ButtonHeight, Scale);
+			if (Library.Num() != CountBefore)
 			{
-				Label.LeftChopInline(1);
+				break;  // one was deleted
 			}
-			const bool bArmed = DeleteArmed == Index && FPlatformTime::Seconds() < DeleteArmedUntil;
-			if (bArmed)
-			{
-				ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
-			}
-			if (ColonyHud::Button(FString::Printf(TEXT("%s##Bp%d"), *Label, Index), PasteIndex == Index, ImVec2(TileWidth, ButtonHeight)))
-			{
-				StartPaste(Index);
-			}
-			if (bArmed)
-			{
-				ImGui::PopStyleColor();
-			}
-			if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
-			{
-				if (bArmed)
-				{
-					DeleteSaved(Index);
-					break;
-				}
-				DeleteArmed = Index;
-				DeleteArmedUntil = FPlatformTime::Seconds() + 4.0;
-				Say(FString::Printf(TEXT("Right click \"%s\" again to delete it"), *Entry.Name));
-			}
-			ColonyHud::Tip(FString::Printf(TEXT("%s: %d things, %d x %d. Click to place it; right click twice deletes it"), *Entry.Name,
-				static_cast<int32>(Entry.Blueprint.parts.size()), Entry.Blueprint.sizeX, Entry.Blueprint.sizeY));
 		}
-		if (Library.Num() > BpMaxShown)
+		if (SavedCount > BpMaxShown)
 		{
-			ColonyHud::TextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("%d more in the Blueprints folder"), Library.Num() - BpMaxShown));
+			ColonyHud::TextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("%d more in the Blueprints folder"), SavedCount - BpMaxShown));
 		}
 	}
 	ImGui::End();
@@ -531,6 +571,59 @@ void UBlueprintSubsystem::DrawPanel()
 	{
 		DrawNaming(Scale);
 	}
+}
+
+void UBlueprintSubsystem::DrawLibraryButton(int32 Index, float TileWidth, float ButtonHeight, float Scale)
+{
+	const FSavedBlueprintFile& Entry = Library[Index];
+	const bool bLocked = !BpLockedBy(GetBridge(), Entry.Blueprint).IsEmpty();
+	FString Label = bLocked ? Entry.Name + TEXT(" (locked)") : Entry.Name;
+	while (Label.Len() > 1 && ImGui::CalcTextSize(TCHAR_TO_UTF8(*Label)).x > TileWidth - 12.0f * Scale)
+	{
+		Label.LeftChopInline(1);
+	}
+	const bool bArmed = DeleteArmed == Index && FPlatformTime::Seconds() < DeleteArmedUntil;
+	if (bArmed)
+	{
+		ImGui::PushStyleColor(ImGuiCol_Button, ColonyHud::EmberDark());
+	}
+	if (ColonyHud::Button(FString::Printf(TEXT("%s##Bp%d"), *Label, Index), PasteIndex == Index, ImVec2(TileWidth, ButtonHeight)))
+	{
+		StartPaste(Index);
+	}
+	if (bArmed)
+	{
+		ImGui::PopStyleColor();
+	}
+	int32 Levels = 1;
+	for (const colony::BlueprintPart& Part : Entry.Blueprint.parts)
+	{
+		Levels = FMath::Max(Levels, Part.level + 1);
+	}
+	const FString Size = FString::Printf(TEXT("%d things, %d x %d%s"), static_cast<int32>(Entry.Blueprint.parts.size()), Entry.Blueprint.sizeX,
+		Entry.Blueprint.sizeY, Levels > 1 ? *FString::Printf(TEXT(", %d levels"), Levels) : TEXT(""));
+	if (const FString Needs = BpLockedBy(GetBridge(), Entry.Blueprint); !Needs.IsEmpty())
+	{
+		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Needs the research \"%s\""), *Entry.Name, *Size, *Needs));
+		return;
+	}
+	if (Entry.bPreset)
+	{
+		ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Click to place it; builders put up the upper floors once the walls below stand"), *Entry.Name, *Size));
+		return;
+	}
+	if (ImGui::IsItemClicked(ImGuiMouseButton_Right))
+	{
+		if (bArmed)
+		{
+			DeleteSaved(Index);
+			return;
+		}
+		DeleteArmed = Index;
+		DeleteArmedUntil = FPlatformTime::Seconds() + 4.0;
+		Say(FString::Printf(TEXT("Right click \"%s\" again to delete it"), *Entry.Name));
+	}
+	ColonyHud::Tip(FString::Printf(TEXT("%s: %s. Click to place it; right click twice deletes it"), *Entry.Name, *Size));
 }
 
 void UBlueprintSubsystem::DrawNaming(float Scale)

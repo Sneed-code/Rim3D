@@ -23,12 +23,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define POWER_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define POWER_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool powerOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(powerOk);                                      \
+        if (!powerOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

@@ -27,12 +27,13 @@
 
 using namespace colony;
 
-#define CARRY_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define CARRY_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool carryOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(carryOk, #__VA_ARGS__);                \
+        if (!carryOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -274,14 +275,15 @@ TEST_CASE("Pawn carry: a dead machine's wreck is solid, isn't carried, and gives
     sim.step();
     CHECK(carrier.carrying(me) == kNoEntity);
     const entt::registry& reg = sim.things().registry();
-    const Gear& before = reg.get<Gear>(me);
-    const size_t bagBefore = before.inventory.size();
+    const Gear* before = reg.try_get<Gear>(me);  // none yet: it carries nothing
+    const size_t bagBefore = before != nullptr ? before->inventory.size() : 0;
     sim.submit(CarryPawnCommand{me, mech, false});
     sim.step();
     CHECK(carrier.carrying(me) == kNoEntity);
     CHECK(reg.all_of<CoreTaken>(mech));
     CHECK(sim.things().spawned(mech));
     CHECK(reg.get<Position>(mech).x == doctest::Approx(wreckX));
+    CARRY_REQUIRE(reg.all_of<Gear>(me));
     const Gear& after = reg.get<Gear>(me);
     CARRY_REQUIRE(after.inventory.size() == bagBefore + 1);
     const Entity core = after.inventory.back();

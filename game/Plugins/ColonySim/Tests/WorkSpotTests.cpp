@@ -17,9 +17,10 @@ using namespace colony;
 
 #define WORKSPOT_REQUIRE(...)                                   \
     do {                                                        \
-        const bool workSpotOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(workSpotOk, #__VA_ARGS__);                \
-        if (!workSpotOk) {                                      \
+        const bool workspotOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                     \
+        CHECK(workspotOk);                                      \
+        if (!workspotOk) {                                      \
             return;                                             \
         }                                                       \
     } while (0)

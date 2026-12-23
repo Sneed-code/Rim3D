@@ -94,6 +94,51 @@ void USimAnimalSubsystem::LoadArtTable()
 		UE_LOG(LogSimAnimals, Error, TEXT("Cannot read %s; animals are drawn as %s"), *File, AnimalFallbackModel);
 		return;
 	}
+	// The Astra war machines' sounds (assets/mech_sounds.json beside it; tools/astra_mechs/wire_mechs.py).
+	{
+		FString SoundText;
+		TSharedPtr<FJsonObject> SoundRoot;
+		const TSharedPtr<FJsonObject>* ByModel = nullptr;
+		if (FFileHelper::LoadFileToString(SoundText, *(FPaths::GetPath(File) / TEXT("mech_sounds.json"))) &&
+			FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(SoundText), SoundRoot) && SoundRoot.IsValid() &&
+			SoundRoot->TryGetObjectField(TEXT("models"), ByModel))
+		{
+			for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ByModel)->Values)
+			{
+				const TSharedPtr<FJsonObject> One = Pair.Value->AsObject();
+				FSimMechSounds& Out = MechSounds.Add(FName(*Pair.Key));
+				if (const TSharedPtr<FJsonObject>* States = nullptr; One->TryGetObjectField(TEXT("states"), States))
+				{
+					for (const TPair<FString, TSharedPtr<FJsonValue>>& State : (*States)->Values)
+					{
+						Out.States.Add(FName(*State.Key), State.Value->AsString());
+					}
+				}
+				if (const TArray<TSharedPtr<FJsonValue>>* Events = nullptr; One->TryGetArrayField(TEXT("events"), Events))
+				{
+					for (const TSharedPtr<FJsonValue>& Value : *Events)
+					{
+						const TSharedPtr<FJsonObject> Ev = Value->AsObject();
+						FSimMechClipSound Clip;
+						Clip.Time = static_cast<float>(Ev->GetNumberField(TEXT("t")));
+						Clip.Cue = Ev->GetStringField(TEXT("cue"));
+						if (FString Bone; Ev->TryGetStringField(TEXT("bone"), Bone))
+						{
+							Clip.Bone = FName(*Bone);
+						}
+						Out.ByRole.FindOrAdd(FName(*Ev->GetStringField(TEXT("role")))).Add(Clip);
+					}
+				}
+				if (const TArray<TSharedPtr<FJsonValue>>* Fx = nullptr; One->TryGetArrayField(TEXT("fx"), Fx))
+				{
+					for (const TSharedPtr<FJsonValue>& Bone : *Fx)
+					{
+						Out.FxBones.Add(FName(*Bone->AsString()));
+					}
+				}
+			}
+		}
+	}
 	if (const TSharedPtr<FJsonObject>* Lengths = nullptr; Root->TryGetObjectField(TEXT("lengthM"), Lengths))
 	{
 		for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*Lengths)->Values)
@@ -143,6 +188,14 @@ void USimAnimalSubsystem::LoadArtTable()
 				if (Rig.Read(**RigJson))
 				{
 					Rigs.Add(ModelName, Rig);
+				}
+			}
+			if (const TSharedPtr<FJsonObject>* ClipRoles = nullptr; Entry->TryGetObjectField(TEXT("clips"), ClipRoles))
+			{
+				TArray<FString>& Roles = ImportRoles.Add(ModelName);
+				for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : (*ClipRoles)->Values)
+				{
+					Roles.Add(Pair.Key);
 				}
 			}
 			if (const TSharedPtr<FJsonObject>* Strikes = nullptr; Entry->TryGetObjectField(TEXT("strikeAt"), Strikes))
@@ -250,6 +303,24 @@ const FSimAnimalModel* USimAnimalSubsystem::GetModelFor(FName DefName, FSimAnima
 		Model.Burrow = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Burrow"));
 		Model.Emerge = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Emerge"));
 		Model.Hit = AnimalLoad<UAnimSequence>(Name, Prefix + TEXT("Hit"));
+		// Every other clip role the import has (the Astra machines), by name; the fixed roles above are left out.
+		Model.Extra.Reset();
+		static const TSet<FString> AnimalFixedRoles = {TEXT("Idle"), TEXT("Walk"), TEXT("Gallop"), TEXT("Eating"), TEXT("Death"),
+			TEXT("Attack"), TEXT("Shoot"), TEXT("AttackL"), TEXT("AttackStab"), TEXT("AttackBite"), TEXT("AttackSlam"), TEXT("Charge"),
+			TEXT("Burrow"), TEXT("Emerge"), TEXT("Hit")};
+		for (const FString& Role : ImportRoles.FindRef(OutArt.Model))
+		{
+			if (AnimalFixedRoles.Contains(Role))
+			{
+				continue;
+			}
+			if (UAnimSequence* Clip = AnimalLoad<UAnimSequence>(Name, Prefix + Role))
+			{
+				Model.Extra.Add(FName(*Role), Clip);
+				KeepAlive.Add(Clip);
+			}
+		}
+		Model.Sounds = MechSounds.FindRef(OutArt.Model);
 		Model.StrikeAt = ImportStrikeAt.FindRef(OutArt.Model);
 		Model.StrikeByTool = ImportStrikes.FindRef(OutArt.Model);
 		if (const TMap<FString, FString>* Paths = ImportAssets.Find(OutArt.Model))

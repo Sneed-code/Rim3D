@@ -36,6 +36,16 @@ struct PathPointView {
     float y = 0.0f;
 };
 
+// One hit on a building that still shows (Holes.h, docs/design/wall-holes.md): where it landed (metres, z absolute), the
+// damage it still shows after repair, and what struck it (a HoleKind). Unreal knocks pieces out of the building by them.
+struct HoleView {
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    int damage = 0;
+    uint8_t kind = 0;
+};
+
 // One thing on the map. Things off the map (e.g. a carried item) are not in the snapshot.
 // How a pawn's body rests (AN1, docs/plans/animation.md "Sim hooks"): on its feet, sitting in a chair, or lying (in a
 // bed, on the ground to sleep, downed or knocked down).
@@ -145,6 +155,9 @@ struct ThingView {
     bool climbUp = false;
     uint32_t firstWaypoint = 0;
     uint32_t waypointCount = 0;
+    // Buildings: the hits that still show in it, `holeCount` from Snapshot::holes[firstHole], oldest first.
+    uint32_t firstHole = 0;
+    uint32_t holeCount = 0;
     Rot4 rotation = Rot4::North;  // buildings
     int sizeX = 1;                // buildings: footprint as placed (rotation already applied)
     int sizeY = 1;
@@ -436,6 +449,15 @@ struct ThingView {
     bool pouncing = false;  // a pouncing machine in the air of its spring (Fighters.h Pounce)
     uint8_t burrowPhase = 0;  // a burrower's BurrowPhase (Animals.h): 1 digging in, 3 bursting up (2, under the ground, is off the map)
     bool magField = false;      // a magnetic field is up round it (the remnant seraph; Sim::magFieldUp)
+    // War machines (docs/design/mech-warfare.md): shut down by an EMP or a hack (Stunned) now; its energy dome's radius
+    // (metres, 0 for none), how full it is (0 to 1; 0 while collapsed) and whether it is up; the thing its hack beam
+    // holds now (kNoEntity none).
+    bool stunned = false;
+    float domeRadius = 0.0f;
+    float domeFill = 0.0f;
+    bool domeUp = false;
+    Entity hackTarget = kNoEntity;
+    int pulseWait = 0;  // a disruptor's steps until it may pulse again: it jumps up the step it pulses (0 for none)
     bool suicideArmed = false;  // a suicide drone armed and diving in, its fuse running (Fighters.h Suicide)
     uint16_t severed = 0;    // the limbs it has lost, SeveredBits (Health.h; body-health.md part F): Unreal hides them and caps the stump
     // Artificial limbs (docs/design/artificial-limbs.md): the LimbTier fitted in each LimbSlot (Health.h; 0 for flesh or none),
@@ -811,6 +833,7 @@ struct BillView {
     int unpauseAt = 0;
     bool satisfied = false;  // an "until you have" bill waiting for the stock to fall to `unpauseAt`
     std::vector<DefId> disallowed;  // ingredient item defs it may not use
+    int ordered = 0;  // Count: the times last ordered; a Count bill at 0 is done (red) and can be ordered again
 };
 
 // One stockpile zone: `cellCount` cells from Snapshot::zoneCells[firstCell].
@@ -1079,6 +1102,7 @@ struct Snapshot {
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
+    std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
     std::vector<BillView> bills;           // the work buildings' bills, see ThingView
     std::vector<ZoneView> zones;           // by id
     std::vector<CellPos> zoneCells;        // the zones' cells, see ZoneView

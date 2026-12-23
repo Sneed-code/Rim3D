@@ -1,6 +1,6 @@
 [
   {
-    "defName": "NutrientPasteDispenser", "parent": "BuildingBase", "label": "nutrient paste dispenser",
+    "defName": "NutrientPasteDispenser", "constructionSkillPrerequisite": 5, "parent": "BuildingBase", "label": "nutrient paste dispenser",
     "size": [3, 4], "passability": "Impassable", "fillPercent": 0.5, "designationCategory": "Production",
     "costs": { "Steel": 125, "ComponentIndustrial": 3 },
     "researchPrerequisite": "NutrientPaste",

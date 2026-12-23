@@ -152,7 +152,23 @@ RESEARCH_GATED_KINDS = ("Things", "Recipes", "Terrain")
 
 
 # Cues the sim plays for an event with no def to name them (Sound.cpp, docs/design/sound.md).
+def mech_sound_cues():
+    """Cues assets/mech_sounds.json names (tools/astra_mechs/wire_mechs.py): played by the war machines' actors."""
+    path = Path(__file__).resolve().parents[1] / "assets" / "mech_sounds.json"
+    if not path.exists():
+        return set()
+    names = set()
+    for model in json.loads(path.read_text(encoding="utf-8"))["models"].values():
+        names.update(model["states"].values())
+        names.update(e["cue"] for e in model["events"])
+    return names
+
+
 EVENT_CUES = {
+    # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)
+    "Drip_Loop", "Frame_Bolt", "GlassFrame_Collapse", "Glass_Blade", "Glass_BlastShatter", "Glass_BulletBreak", "Glass_BulletCrack",
+    "Glass_Crack", "Glass_Repair", "Glass_SmashLarge", "Glazing_Fit", "Irrigator_Break", "Rain_OnGlass_Loop", "RoofVent_Close",
+    "RoofVent_Open", "Shards_Dirt", "Shards_Metal", "Shards_Small", "Shards_Step", "Shards_Stone", "Shards_Wood", "Sprinkler_Loop",
     "MagnetHit_Metal", "MagnetHit_Stone", "MagnetHit_Wood", "MagnetHit_Soft", "MagnetHit_Crate", "Pod_Hatch", "Pod_Fall", "Pod_Thrusters",
     "Pod_Impact", "Meteor_Roar", "Meteor_Impact", "Pod_Reentry", "Pod_SonicBoom",
     "Impact_Armor", "Impact_Building", "Impact_Ground", "Impact_Rock", "Melee_Clang", "Melee_Block", "Block_Shield", "Punch", "Dodge", "Alert_Suspicious", "Alert_Spotted",
@@ -162,6 +178,7 @@ EVENT_CUES = {
     "Work_Tailor", "Work_Research", "Work_Clean", "Work_Tend", "Work_Stonecut", "Work_Butcher", "Work_Eat",
     "Work_Refuel", "Work_Handle", "Work_Chat", "Work_Extinguish",
     "Voice_LovinCouple", "Voice_LovinFem",  # Unreal, from the Lovin event (soundLovinCue)
+    "Voice_TestSpeech",  # Unreal, Developer options "Say a test line" and the newgame smoke (lip sync)
     "Amb_ShipInterior", "Mus_TitleSpace",  # Unreal, the title screen's ship (SoundSubsystem UpdateBeds)
     "Amb_Waterfall",  # Unreal, UWaterfallSubsystem (docs/design/mountains.md)
     # MeleeHit by material (soundMeleeCue): weapon wood or steel on flesh, wood, steel or stone
@@ -179,6 +196,10 @@ EVENT_CUES = {
     "Work_PlantCut", "Work_Sow", "Work_Deconstruct", "Work_Repair", "Work_Drill", "Bed_Creak", "Work_Blowtorch",
     "Work_Build_Wood", "Work_Build_Steel", "Work_Build_Stone", "Work_Build_Electric", "Work_Build_Furniture",
     "Work_Earthworks", "Work_PlantCut_Small", "Work_PlantCut_Medium", "Work_PlantCut_Large",
+    # Steel walls (soundSteelWallCue, Codex Astra 6.3): hits, wrecks; debris landing and groans (Unreal WallHoleSubsystem)
+    "SteelWall_Bullet", "SteelWall_Ricochet", "SteelWall_Pierce", "SteelWall_Blunt", "SteelWall_Blade", "SteelWall_Tear",
+    "SteelWall_Collapse", "SteelWall_Creak", "SteelDebris_Dirt", "SteelDebris_Stone", "SteelDebris_Metal", "SteelDebris_Wood",
+    "SteelDebris_Small",
 }
 
 
@@ -298,6 +319,15 @@ def check_sound_cues(defs_by_kind):
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
                     used.add(cue)
+    # A recipe's finishing sound (doneSound: the star port's machines, Sound.cpp RecipeDone).
+    for name, (file, entry) in defs_by_kind.get("Recipes", {}).items():
+        cue = entry.get("doneSound")
+        if cue is None:
+            continue
+        if not isinstance(cue, str) or cue not in cues:
+            problems.append(f"{file}: Recipes '{name}' doneSound names unknown SoundCues def '{cue}'")
+        else:
+            used.add(cue)
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")
@@ -497,6 +527,7 @@ def main() -> int:
     if CHECK_REFERENCES and "SoundCues" in defs_by_kind:
         sound_problems, used = check_sound_cues(defs_by_kind)
         problems.extend(sound_problems)
+        used = used | mech_sound_cues()  # the war machines' clip and state sounds (Unreal plays them)
         for name in sorted(set(defs_by_kind["SoundCues"]) - used - EVENT_CUES):
             problems.append(f"{defs_by_kind['SoundCues'][name][0]}: SoundCues '{name}' is used by no def and no event")
 

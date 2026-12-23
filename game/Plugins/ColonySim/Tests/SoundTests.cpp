@@ -599,7 +599,14 @@ TEST_CASE("sound: bullets and arrows sound by what they strike") {
     hit.struckStuff = db.idOf("Things", "WoodLog");
     CHECK(soundImpactCue(db, hit) == "Impact_Wood");
     hit.struckStuff = db.idOf("Things", "Steel");
+    {
+        // A steel wall has its own (Codex Astra 6.3's): a clang, now and then a whine off it.
+        const std::string steel = soundImpactCue(db, hit);
+        CHECK((steel == "SteelWall_Bullet" || steel == "SteelWall_Ricochet"));
+    }
+    hit.struckDef = db.idOf("Things", "Door");
     CHECK(soundImpactCue(db, hit) == "Impact_Steel");
+    hit.struckDef = db.idOf("Things", "Wall");
     hit.struckStuff = db.idOf("Things", "BlocksGranite");
     CHECK(soundImpactCue(db, hit) == "Impact_Stone");
     hit.struckStuff = DefId{};
@@ -885,4 +892,76 @@ TEST_CASE("sound: a machine struck rings like steel, by what struck it (sneed 20
     shot.target = machine;
     shot.def = db.idOf("Things", "Bullet_Revolver");
     CHECK(has(cues(shot), "Impact_Steel"));
+}
+
+TEST_CASE("sound: street props ring and break with their own sounds (sneed 2026-12-15)") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    // A bullet on a street light's pole rings like a pole, not a wall.
+    Event hit;
+    hit.type = EventType::ProjectileHit;
+    hit.def = db.idOf("Projectiles", "Bullet_AssaultRifle");
+    hit.hit = ProjectileHitKind::Building;
+    hit.struckDef = db.idOf("Things", "StreetStreetLightSingle");
+    CHECK(hit.struckDef.valid());
+    CHECK(soundImpactCue(db, hit) == "Impact_Pole");
+    // A plain wall keeps its stuff's sound.
+    hit.struckDef = db.idOf("Things", "Wall");
+    hit.struckStuff = db.idOf("Things", "BlocksGranite");
+    CHECK(soundImpactCue(db, hit) == "Impact_Stone");
+    // Wrecked, the lamp head bursts where it stood; a wall wrecked adds nothing of its own.
+    Event wreck;
+    wreck.type = EventType::BuildingWrecked;
+    wreck.def = db.idOf("Things", "StreetStreetLightSingle");
+    wreck.x = 10.0f;
+    wreck.y = 12.0f;
+    const auto plays = soundTestPlay(db, wreck);
+    CHECK(plays.size() == 1);
+    CHECK((!plays.empty() && plays[0].cue == "Lamp_Break"));
+    wreck.def = db.idOf("Things", "Wall");
+    CHECK(soundTestPlay(db, wreck).empty());
+}
+
+TEST_CASE("sound: steel walls ring, tear and crash with their own sounds") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    Event hit;
+    hit.type = EventType::ProjectileHit;
+    hit.def = db.idOf("Projectiles", "Bullet_AssaultRifle");
+    hit.hit = ProjectileHitKind::Building;
+    hit.struckDef = db.idOf("Things", "Wall");
+    hit.struckStuff = db.idOf("Things", "Steel");
+    int ricochets = 0;
+    int bullets = 0;
+    for (int i = 0; i < 200; ++i) {
+        hit.x = 10.0f + static_cast<float>(i) * 0.37f;
+        hit.amount = 12.0f;
+        const std::string cue = soundImpactCue(db, hit);
+        ricochets += cue == "SteelWall_Ricochet" ? 1 : 0;
+        bullets += cue == "SteelWall_Bullet" ? 1 : 0;
+    }
+    CHECK(ricochets > 10);
+    CHECK(ricochets < 80);
+    CHECK(ricochets + bullets == 200);
+    hit.amount = 40.0f;  // a heavy round goes through the 2 cm sheet
+    CHECK(soundImpactCue(db, hit) == "SteelWall_Pierce");
+    hit.def = db.idOf("Projectiles", "Arrow_Recurve");
+    CHECK(soundImpactCue(db, hit) == "SteelWall_Blade");
+    // A stone wall keeps the stone sounds.
+    hit.def = db.idOf("Projectiles", "Bullet_AssaultRifle");
+    hit.amount = 12.0f;
+    hit.struckStuff = db.idOf("Things", "BlocksSandstone");
+    CHECK(soundImpactCue(db, hit) == "Impact_Stone");
+
+    // A wrecked steel wall tears, then crashes down.
+    Event wreck;
+    wreck.type = EventType::BuildingWrecked;
+    wreck.def = db.idOf("Things", "Wall");
+    wreck.message = "Steel";
+    const auto plays = soundTestPlay(db, wreck);
+    if (plays.size() != 2) { CHECK(plays.size() == 2); return; }
+    CHECK(plays[0].cue == "SteelWall_Tear");
+    CHECK(plays[1].cue == "SteelWall_Collapse");
+    wreck.message = "BlocksGranite";
+    CHECK(soundTestPlay(db, wreck).empty());
 }

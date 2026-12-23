@@ -27,8 +27,11 @@
   [0.0, 0.0001, 0.0244, 0.3742, 0.5061, 0.0952]
  ],
  "legendary": 6,
+ "qualityCapBySkill": [[0, 2], [5, 3], [10, 4], [15, 5]],
+ "qualityCapNote": "sneed 2026-12-15: the best a crafter can make by skill level: 0-4 normal, 5-9 good, 10-14 excellent, 15-20 masterwork. Legendary (6) only from schematic upgrades, never from a craft roll or an inspiration.",
  "ours": [
-  "legendary"
+  "legendary",
+  "qualityCapBySkill"
  ]
 }
 ]

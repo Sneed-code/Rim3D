@@ -6,6 +6,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Fighters.h"
 #include "FuelTestHelper.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
@@ -52,10 +53,10 @@ std::shared_ptr<const DefDatabase> huntDefs() {
     return defs;
 }
 
-SimSettings huntSettings(uint64_t seed) {
+SimSettings huntSettings(uint64_t seed, int size = 64) {
     SimSettings s;
     s.seed = seed;
-    s.mapSize = 64;
+    s.mapSize = size;
     s.wildAnimals = 0;
     s.flatMap = true;
     s.checkpointEvery = 0;
@@ -67,7 +68,7 @@ struct HuntFixture {
     Entity colonist = kNoEntity;
 
     // `field`: butchering in the field (the game's default since 2026-12-10); the older tests carry corpses home instead.
-    explicit HuntFixture(uint64_t seed = 5, bool field = false) : sim(huntSettings(seed), huntDefs()) {
+    explicit HuntFixture(uint64_t seed = 5, bool field = false, int size = 64) : sim(huntSettings(seed, size), huntDefs()) {
         sim.husbandry().setFieldButcher(field);
         for (int y = 0; y < sim.map().height(); ++y) {
             for (int x = 0; x < sim.map().width(); ++x) {
@@ -171,6 +172,7 @@ TEST_CASE("Hunting: a hunt mark is for living wild animals only, and replaces a 
     for (int i = 0; i < 200 && !f.hu().isTame(cow); ++i) {
         f.hu().markTame(cow, true, error);
         f.hu().finishTame(pawn, cow, 20);
+        f.sim.step();  // a new second: a new roll
     }
     HUNT_REQUIRE(f.hu().isTame(cow));
     CHECK_FALSE(f.hu().markHunt(cow, true, error));  // tame: slaughter it
@@ -320,9 +322,9 @@ TEST_CASE("Butchering: a bill carries a corpse to the table and cuts it up into 
     f.sim.stepMany(5);
     CHECK(f.onMap("Meat_Deer") == meat);
     CHECK(f.onMap("Leather_Plain") == leather);
-    // The one-time bill is finished.
+    // The one-time bill is done: it stays at 0 (sneed 2026-12-15).
     const BillList* list = f.sim.jobs().bills().billsOf(table);
-    CHECK((list == nullptr || list->bills.empty()));
+    CHECK((list == nullptr || list->bills.empty() || list->bills[0].count == 0));
 }
 
 TEST_CASE("Butchering: the yield follows the butcher's Cooking skill") {
@@ -600,6 +602,10 @@ TEST_CASE("Cremating: the crematorium burns a corpse to nothing, with no meat an
     const Entity deer = f.animal("Deer", CellPos{18, 14, 0});
     HUNT_REQUIRE(oven != kNoEntity && deer != kNoEntity);
     f.kill(deer);
+    // Whatever the corpse still wears or carries is taken off it first and left on the floor.
+    const Entity rifle = f.sim.things().make(f.def("Gun_BoltActionRifle"));
+    f.reg().emplace_or_replace<Gear>(deer).inventory.push_back(rifle);
+    f.reg().emplace<EquippedBy>(rifle, EquippedBy{deer});
     f.sim.submit(AddBillCommand{oven, "CremateCorpse", BillMode::Count, 1});
     f.sim.step();
     CHECK_FALSE(f.sawEvent(EventType::CommandFailed));
@@ -614,6 +620,9 @@ TEST_CASE("Cremating: the crematorium burns a corpse to nothing, with no meat an
     CHECK_FALSE(butchered);
     CHECK(f.onMap("Meat_Deer") == 0);
     CHECK(f.onMap("Leather_Plain") == 0);
+    HUNT_REQUIRE(f.reg().valid(rifle));
+    CHECK(f.sim.things().spawned(rifle));
+    CHECK_FALSE(f.reg().all_of<EquippedBy>(rifle));
 }
 
 TEST_CASE("Hunting: a hunter with a revolver brings a hare down") {
@@ -679,6 +688,34 @@ TEST_CASE("Hunting: a hunt that keeps hitting a deer goes on past the time limit
     // given-up hunt, as the hare test allows for one in eight.
     CHECK(killed >= 7);
     CHECK(gaveUp <= 3);
+}
+
+TEST_CASE("Hunting: the walk to a far animal doesn't use up the hunter's 15 minutes") {
+    // 140 m at a walk take longer than that: half the hunts of a year run ended before the first shot.
+    int givenUpUnshot = 0;
+    int shotAt = 0;
+    for (uint64_t seed = 1; seed <= 4; ++seed) {
+        HuntFixture f(seed, false, 112);
+        const Entity hunter = f.addColonist(CellPos{3, 3, 0}, 8, false);
+        f.sim.combat().equip(hunter, f.sim.things().make(f.def("Gun_Revolver")));
+        const Entity deer = f.animal("Deer", CellPos{104, 104, 0});
+        HUNT_REQUIRE(deer != kNoEntity);
+        std::string error;
+        HUNT_REQUIRE(f.hu().markHunt(deer, true, error));
+        bool shot = false;
+        f.runUntil(2 * kSecondsPerHour, [&] {
+            const Shooter* gun = f.reg().try_get<Shooter>(hunter);
+            shot = shot || (gun != nullptr && gun->phase != ShotPhase::Ready);
+            for (const Event& e : f.sim.events()) {
+                const bool failed = e.type == EventType::JobEnded && e.job == JobType::Hunt && e.message.rfind("failed", 0) == 0;
+                givenUpUnshot += failed && !shot ? 1 : 0;
+            }
+            return shot;
+        });
+        shotAt += shot ? 1 : 0;
+    }
+    CHECK(givenUpUnshot == 0);
+    CHECK(shotAt == 4);
 }
 
 // ---- Butchering in the field (sneed 2026-12-10, docs/design/hunting.md "Butchering in the field") -------------------
@@ -874,4 +911,25 @@ TEST_CASE("Field butchering: animals can't be taken prisoner by a drafted coloni
         refused = refused || (e.type == EventType::CommandFailed && e.message.find("animals") != std::string::npos);
     }
     CHECK(refused);
+}
+
+TEST_CASE("Hunting: after a fight is over a hunter holds fire no differently from the same game loaded") {
+    // Found by the soak runs: the fighters' list of who stands where was kept from the last fight, so a hunter held fire at
+    // animals standing in the line, while the same game loaded from a save (with no list) shot.
+    HuntFixture f;
+    const Entity hunter = f.addColonist(CellPos{10, 30, 0}, 5, true);
+    const Entity near = f.animal("Deer", CellPos{20, 30, 0});
+    const Entity far = f.animal("Deer", CellPos{26, 30, 0});
+    f.sim.submit(DraftCommand{hunter, true});
+    f.sim.stepMany(3);
+    f.sim.submit(DraftCommand{hunter, false});
+    f.sim.stepMany(3);
+    HUNT_REQUIRE(!f.reg().all_of<Fighter>(hunter));
+    // In one row, the near one in the line to the far one (a question about where they stand: no step runs).
+    const Position& h = f.reg().get<Position>(hunter);
+    f.reg().get<Position>(near) = Position{h.x + 8.0f, h.y, 0};
+    f.reg().get<Position>(far) = Position{h.x + 16.0f, h.y, 0};
+    const SaveLoadResult loaded = loadSim(saveSim(f.sim), huntDefs());
+    HUNT_REQUIRE(loaded.sim != nullptr);
+    CHECK(f.sim.fighters().friendInLineNow(hunter, far) == loaded.sim->fighters().friendInLineNow(hunter, far));
 }

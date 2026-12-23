@@ -115,5 +115,8 @@ battle moved from K to End.)
 
 ## Not yet
 
-Building or buying machines, AI pilots for raiders' drones, landing pads as buildings, damage to parts (a shot-off
+Building machines, mending them and landing pads came with the star port (`star-port.md`).
+
+
+Buying machines, AI pilots for raiders' drones, damage to parts (a shot-off
 ring), passengers in the gunship, the gunship's pilot seats drawn with pawns.

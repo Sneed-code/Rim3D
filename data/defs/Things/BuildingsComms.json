@@ -1,6 +1,6 @@
 [
   {
-    "defName": "CommsConsole", "parent": "BuildingBase", "label": "comms console",
+    "defName": "CommsConsole", "constructionSkillPrerequisite": 5, "parent": "BuildingBase", "label": "comms console",
     "description": "A radio and screen for talking to passing trade ships and other factions. Needs power.",
     "size": [3, 2], "fillPercent": 0.5, "designationCategory": "Misc",
     "costs": { "Steel": 120, "ComponentIndustrial": 4 },

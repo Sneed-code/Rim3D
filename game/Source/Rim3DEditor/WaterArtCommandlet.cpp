@@ -32,7 +32,7 @@ namespace
 	const TCHAR* const WaterArtNormalPath = TEXT("/Game/Rim3D/Generated/Terrain/Textures/T_water_normal.T_water_normal");
 	// The default of the wave textures until the game gives its render targets: flat.
 	const TCHAR* const WaterArtBlankPath = TEXT("/Engine/EngineResources/Black.Black");
-	constexpr int32 WaterArtPushes = 16;
+	constexpr int32 WaterArtPushes = 24;  // USimWaterSubsystem's WaterWavePushes
 
 	// What the water mesh gives each vertex (WaterSubsystem.cpp): UV0 = the map position in metres, UV1 = the flow in
 	// metres per real second, UV2.x = the water's depth over the ground in metres (below 0 on the bank above the surface).
@@ -92,7 +92,13 @@ namespace
 	// over open water (WaveMask, the map's open water cells), and the bodies' pushes (Imp0..Imp15: map metres x, y,
 	// radius in metres, push), each a soft round dip.
 	const TCHAR* const WaterArtWaveStepCode = TEXT(
-		"float2 src = UV + Shift.xy;\n"
+		"float2 world = Origin.xy + UV * Origin.z;\n"
+		"float4 mk = Texture2DSampleLevel(Mask, MaskSampler, world / max(MaskSize.xy, 1.0), 0);\n"
+		"float m = mk.r;\n"
+		// The ripples ride the river's current (RiverKit, after Sierra Water's semi-Lagrangian drift): this texel takes the
+		// wave that was upstream of it a step ago. The mask keeps the current in green and blue, 128 + FlowScale per m/s.
+		"float2 vel = (mk.gb * 255.0 - 128.0) / max(FlowScale, 1.0);\n"
+		"float2 src = UV + Shift.xy - vel * DriftDt / max(Origin.z, 1.0);\n"
 		"float t = 1.0 / Res;\n"
 		// Unreal keeps a material's emissive at 0 or more, so a height is kept as (above 0, below 0) in red and green.
 		"float2 s0 = Texture2DSampleLevel(Cur, CurSampler, src, 0).rg; float c = s0.x - s0.y;\n"
@@ -104,8 +110,6 @@ namespace
 		"float l = (s2.x - s2.y) + (s3.x - s3.y) + (s4.x - s4.y) + (s5.x - s5.y) - 4.0 * c;\n"
 		"float h = (2.0 * c - p + K * l) * Damp;\n"
 		"if (src.x < 0.0 || src.y < 0.0 || src.x > 1.0 || src.y > 1.0) { h = 0.0; }\n"
-		"float2 world = Origin.xy + UV * Origin.z;\n"
-		"float m = Texture2DSampleLevel(Mask, MaskSampler, world / max(MaskSize.xy, 1.0), 0).r;\n"
 		"h *= saturate(m * 1.5 - 0.25);\n"
 		"float edge = saturate(min(min(UV.x, UV.y), min(1.0 - UV.x, 1.0 - UV.y)) * Res / 4.0);\n"
 		"h *= edge;\n"
@@ -124,7 +128,8 @@ namespace
 		// broken froth just inside the water line that fades out on both sides, never a solid white line.
 		"float shore = smoothstep(-0.01, 0.03, depth) * (1.0 - smoothstep(0.03, ShoreFoamDepth, depth));\n"
 		"float fast = smoothstep(FastFoamFrom, FastFoamFrom + 0.5, speed);\n"
-		"float amount = saturate(shore * 0.6 + fast * 0.5);\n"
+		// Churn (UV 2.y, RiverKit's surfaceRelief): white water at bow waves, in wakes behind obstacles and over fast shallows.
+		"float amount = saturate(shore * 0.6 + fast * 0.5 + Churn * ChurnFoam);\n"
 		"float foam = amount * smoothstep(0.58, 0.86, noise);\n"
 		"foam = saturate(foam * FoamStrength);\n"
 		"return float4(foam, lerp(Roughness, 0.55, foam), 0.0, 0.0);\n");
@@ -261,6 +266,8 @@ namespace
 
 		auto* FoamNode = MakeCustom(TEXT("WaterFoam"), CMOT_Float4, WaterArtFoamCode, 500);
 		WaterArtInput(FoamNode, TEXT("Depth"), DepthX);
+		WaterArtInput(FoamNode, TEXT("Churn"), WaterArtMask(Material, DepthUV, false, true, 220));
+		WaterArtInput(FoamNode, TEXT("ChurnFoam"), WaterArtScalar(Material, TEXT("ChurnFoam"), 1.2f, 1000));
 		WaterArtInput(FoamNode, TEXT("FoamTile"), WaterArtScalar(Material, TEXT("FoamTile"), 1.7f, 700));
 		WaterArtInput(FoamNode, TEXT("ShoreFoamDepth"), WaterArtScalar(Material, TEXT("ShoreFoamDepth"), 0.15f, 760));
 		WaterArtInput(FoamNode, TEXT("FastFoamFrom"), WaterArtScalar(Material, TEXT("FastFoamFrom"), 0.7f, 820));
@@ -344,6 +351,8 @@ namespace
 		WaterArtInput(Custom, TEXT("Shift"), WaterArtVector(Material, TEXT("Shift"), FLinearColor::Transparent, Y + 180));
 		WaterArtInput(Custom, TEXT("Origin"), WaterArtVector(Material, TEXT("Origin"), FLinearColor(0.0f, 0.0f, 64.0f, 0.0f), Y + 240));
 		WaterArtInput(Custom, TEXT("MaskSize"), WaterArtVector(Material, TEXT("MaskSize"), FLinearColor(1.0f, 1.0f, 0.0f, 0.0f), Y + 300));
+		WaterArtInput(Custom, TEXT("DriftDt"), WaterArtScalar(Material, TEXT("DriftDt"), 0.0f, Y + 360));
+		WaterArtInput(Custom, TEXT("FlowScale"), WaterArtScalar(Material, TEXT("FlowScale"), 40.0f, Y + 420));
 		for (int32 I = 0; I < WaterArtPushes; ++I)
 		{
 			const FString Name = FString::Printf(TEXT("Imp%d"), I);

@@ -19,12 +19,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define ART_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define ART_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool artOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(artOk, #__VA_ARGS__);                \
+        if (!artOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

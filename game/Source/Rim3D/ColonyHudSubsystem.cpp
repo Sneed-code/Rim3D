@@ -1312,6 +1312,18 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 				ToggleGodMode();
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
+			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
+			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
+			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
+			{
+				if (USoundSubsystem* DevSound = GetWorld()->GetSubsystem<USoundSubsystem>())
+				{
+					DevSound->PlayPawnLine(TEXT("Voice_TestSpeech"), Speaker);
+				}
+				SetGameMenuOpen(false);
+			}
+			ColonyHud::Tip(Speaker != colony::kNoEntity ? TEXT("The pawn you control reads 8 seconds of a book aloud; walk the camera up to its face to watch the lips")
+				: TEXT("Take over a pawn first"));
 			if (bGod && DevSim)
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Spawn a vehicle beside you:"));

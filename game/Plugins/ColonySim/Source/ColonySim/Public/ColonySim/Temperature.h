@@ -161,6 +161,7 @@ private:
         // RimWorld's Building_Cooler: it stands in a wall, cools the room in front of it and pushes
         // `exhaustFactor` times that heat into the cell behind; it works less the hotter that side is.
         bool inWall = false;
+        DefId companion;  // a split cooler's outdoor unit (`building.companion`): it works only with that built behind it
         float exhaustFactor = 1.25f;
         float efficiencyHotStartC = 40.0f;
         float efficiencySpanC = 130.0f;
@@ -168,6 +169,8 @@ private:
     };
 
     void syncRooms();
+    // A split cooler's outdoor unit stands finished and whole in the hot-side cell (true for a cooler that needs none).
+    bool companionWorks(const SourceDef& s, CellPos hot) const;
     void storeCells();
     void exchange();
     void exposePawns(int64_t now);

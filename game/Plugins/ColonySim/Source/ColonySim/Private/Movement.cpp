@@ -68,7 +68,10 @@ float groundSpeedFactor(const Map& map, float x, float y, float bodyHeightM, int
                        std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), 0};
     const Terrain t = map.terrain(cell);
     if (level != 0) {
-        return terrainSpeedFactor(t);
+        // Upper storeys: a flooded floor slows like any water (docs/design/flood.md).
+        const Terrain own = map.terrain(CellPos{cell.x, cell.y, level});
+        const WaterBand upper = waterBandFor(map.waterDepthAt(x, y, level), bodyHeightM);
+        return upper >= WaterBand::Waist ? std::min(terrainSpeedFactor(own), waterSpeedFactor(upper)) : terrainSpeedFactor(own);
     }
     if (map.hasDeck(cell)) {
         return terrainSpeedFactor(Terrain::UpperFloor);  // a bridge deck: a built floor, no path cost (RimWorld: move speed 100%)

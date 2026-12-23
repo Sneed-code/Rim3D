@@ -345,6 +345,7 @@ public:
     // Makes a piece of apparel made of `stuff` (invalid: none) of `quality` (-1: normal) in a cell,
     // with its hit points. kNoEntity, with the reason in `why`, if it can't be put there.
     Entity make(DefId def, DefId stuff, int quality, CellPos cell, std::string* why = nullptr);
+    bool conflicts(Entity item, Entity worn) const;
     // Makes an existing item of an apparel def made of `stuff` with this quality, its hit points full.
     bool setMadeOf(Entity item, DefId stuff, int quality, std::string* why = nullptr);
 
@@ -449,7 +450,6 @@ private:
     void takeOwnership(Entity pawn, Entity item);
     float upgradeBonus(const OutfitPolicy& policy, Entity item) const;
     bool isFemale(Entity pawn) const;
-    bool conflicts(Entity item, Entity worn) const;
     int wearRank(DefId def) const;
     void stepDressing();
 

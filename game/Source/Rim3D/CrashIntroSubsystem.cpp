@@ -881,7 +881,9 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			}
 			if (!Faller.bMeteor)
 			{
-				Touchdowns.Add(Seconds);
+				// Its planned touch-down, not the frame it was seen on: a slow PC frame showed two pods 0.5 s apart as
+				// landing together (the newgame smoke's stagger check measured the frames, not the film).
+				Touchdowns.Add(Faller.Start + Faller.Duration);
 			}
 			LastImpactAt = Seconds;
 			if (Faller.bMine && MineImpactAt < 0.0f)

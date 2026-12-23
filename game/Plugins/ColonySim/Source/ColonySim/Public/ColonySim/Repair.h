@@ -79,6 +79,9 @@ struct RepairNumbers {
     float materialRadius = 12.0f;   // metres round the bench the material and the part are taken from
     std::string skill = "Crafting";
     int repairMinSkill = 0;
+    // Each level of the repairer's `costCutSkill` takes `costCutPerLevel` off the material (sneed 2026-12-15).
+    std::string costCutSkill = "Construction";
+    float costCutPerLevel = 0.0f;
 };
 
 class COLONY_API RepairSystem {
@@ -107,7 +110,8 @@ public:
     std::string kindOf(DefId item) const;
     // What it takes to mend the item now: the bigger of its lost hit points and its lost durability (Apparel.h), as a
     // share of a full repair. One repair brings both back to full.
-    RepairCost costOf(Entity item) const;
+    // `cutLevel` is the repairer's level in `costCutSkill`: each takes `costCutPerLevel` off the material (at least 1 is left).
+    RepairCost costOf(Entity item, int cutLevel = 0) const;
     // The parts fitted to a gun, in the order fitted.
     const std::vector<DefId>& fitted(Entity weapon) const;
     // Why the part cannot be fitted to the gun (empty if it can).

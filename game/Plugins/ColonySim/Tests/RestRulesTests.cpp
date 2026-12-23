@@ -26,12 +26,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define REST_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define REST_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool restOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(restOk);                                      \
+        if (!restOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

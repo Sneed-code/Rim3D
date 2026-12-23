@@ -243,6 +243,8 @@ public:
     float bloodRecoveryPerDay = 0.333f;
     float bleedMinForBloodLoss = 0.1f;
     float protagonistFactor = 2.0f;
+    // Memories that speed healing while they last (a Thoughts def's `healFactor`: fine and lavish meals, sneed 2026-12-15).
+    std::vector<std::pair<std::string, float>> healMemories;
     bool innerHurtsOuter = true;
     // Body zones (HealthRules `zones`, docs/design/body-health.md; sneed's numbers).
     std::vector<std::string> zoneBodies = {"Human"};
@@ -615,6 +617,13 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
             kinds[id.value].body = found->second;
             kinds[id.value].healthScale = std::max(0.01f, static_cast<float>(def.number("race.baseHealthScale", 1.0)));
             kinds[id.value].mechanical = def.flag("race.mechanical");
+        }
+    }
+
+    for (const DefId id : defs.idsOfKind("Thoughts")) {
+        const Def& def = defs.get(id);
+        if (const double factor = def.number("healFactor", 0.0); factor > 0.0) {
+            healMemories.emplace_back(def.defName(), static_cast<float>(factor));
         }
     }
 
@@ -2978,6 +2987,22 @@ void HealthSystem::registerSituations(MoodSystem& mood) const {
 
 // ---- Each game second -------------------------------------------------------------------------
 
+float HealthSystem::mealHealFactor(Entity pawn, int64_t now) const {
+    const Mood* mood = model_->healMemories.empty() ? nullptr : things_.registry().try_get<Mood>(pawn);
+    float best = 0.0f;
+    if (mood != nullptr) {
+        for (const Memory& memory : mood->memories) {
+            if (memory.expires <= now) {
+                continue;
+            }
+            for (const auto& [name, factor] : model_->healMemories) {
+                best = memory.def == name ? std::max(best, factor) : best;
+            }
+        }
+    }
+    return 1.0f + best;
+}
+
 void HealthSystem::step(int64_t seconds, uint64_t seed) {
     entt::registry& reg = things_.registry();
     // Severed pieces rot away (looked at once a game minute).
@@ -3120,6 +3145,7 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
             if (const PawnGenes* genes = reg.try_get<PawnGenes>(pawn)) {
                 rate *= genes->effects.woundHealing;
             }
+            rate *= mealHealFactor(pawn, seconds);
             injury.severity -= rate * model_->healFactor;
             if (injury.severity <= 0.0f) {
                 const Injury healed = injury;

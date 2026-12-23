@@ -55,7 +55,7 @@
   "note": "The wiki infobox says beauty 0; kept at 1 because the colony scenario (seed 42) sits on a food-supply edge that this flips (seeds 1 and 9 already fail there). See STATUS."
  },
  {
-  "defName": "StoneTile",
+  "defName": "StoneTile", "constructionSkillPrerequisite": 3,
   "researchPrerequisite": "Stonecutting",
   "parent": "FloorBase",
   "label": "stone tiles",
@@ -179,7 +179,7 @@
   ]
  },
  {
-  "defName": "SterileTile",
+  "defName": "SterileTile", "constructionSkillPrerequisite": 6,
   "researchPrerequisite": "SterileMaterials",
   "parent": "FloorBase",
   "label": "sterile tile",
@@ -204,6 +204,34 @@
     0.92,
     0.93,
     0.95
+   ]
+  }
+ },
+ {
+  "defName": "Concrete",
+  "researchPrerequisite": "Stonecutting",
+  "parent": "FloorBase",
+  "label": "concrete",
+  "costs": {
+   "Steel": 1
+  },
+  "stuff": false,
+  "workToBuild": 144.0,
+  "stats": {
+   "beauty": -1,
+   "cleanliness": 0,
+   "flammability": 0
+  },
+  "note": "Wiki-checked 2026-12-13 (rimworldwiki.com/wiki/Concrete): 1 steel, 100 ticks, beauty -1, Stonecutting. The vehicle workshop's floor (docs/design/vehicle-workshop.md).",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "floorSurface": "floor_concrete",
+   "color": [
+    0.55,
+    0.55,
+    0.54
    ]
   }
  },
@@ -244,5 +272,87 @@
   "unverified": [
    "stats"
   ]
+ },
+ {
+  "defName": "PavedTile",
+  "researchPrerequisite": "Stonecutting",
+  "parent": "FloorBase",
+  "label": "paved tile",
+  "costs": {
+   "Steel": 2
+  },
+  "stuff": false,
+  "workToBuild": 432.0,
+  "stats": {
+   "beauty": 0,
+   "cleanliness": 0,
+   "flammability": 0
+  },
+  "source": "RimWorld wiki (Paved tile, 2026-12-15): 2 steel, 300 ticks, beauty 0, Stonecutting; also the city pavement slabs",
+  "visual": {
+   "sound": {
+    "step": "Step_Concrete"
+   },
+   "floorSurface": "path_slabs",
+   "color": [
+    0.58,
+    0.58,
+    0.56
+   ]
+  }
+ },
+ {
+  "defName": "RoadAsphalt",
+  "parent": "FloorBase",
+  "label": "asphalt",
+  "roadOnly": true,
+  "costs": {
+   "Steel": 1
+  },
+  "stuff": false,
+  "workToBuild": 144.0,
+  "stats": {
+   "beauty": -1,
+   "cleanliness": 0,
+   "flammability": 0
+  },
+  "source": "ours: RimWorld has no laid asphalt; a road's asphalt costs and works like RimWorld's concrete floor (docs/design/roads.md)",
+  "visual": {
+   "sound": {
+    "step": "Step_Asphalt"
+   },
+   "floorSurface": "road_asphalt",
+   "color": [
+    0.2,
+    0.2,
+    0.21
+   ]
+  }
+ },
+ {
+  "defName": "RoadGravel",
+  "parent": "FloorBase",
+  "label": "gravel road",
+  "roadOnly": true,
+  "costs": {},
+  "stuff": false,
+  "workToBuild": 144.0,
+  "stats": {
+   "beauty": -1,
+   "cleanliness": -1,
+   "flammability": 0
+  },
+  "source": "ours: a gravel track (no RimWorld floor); free like packed dirt, the work of a concrete floor",
+  "visual": {
+   "sound": {
+    "step": "Step_Gravel"
+   },
+   "floorSurface": "road_gravel",
+   "color": [
+    0.45,
+    0.42,
+    0.38
+   ]
+  }
  }
 ]

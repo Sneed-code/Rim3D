@@ -222,6 +222,29 @@ float NarratorSystem::diseaseFrequency() const {
     return d != nullptr ? static_cast<float>(d->number("diseaseFrequency", 1.0)) : 1.0f;
 }
 
+void NarratorSystem::setBiome(const std::string& biome) {
+    biome_ = defs_.find("Biomes", biome);
+    diseaseMtbDays_ = 0.0f;
+    if (biome_ == nullptr || !biome_->has("diseases")) {
+        return;
+    }
+    // `diseases` is the wiki's table in percent, and the ones the game doesn't have (mechanites, organ decay, the animals'
+    // own) are part of the 100: their share of the outbreaks doesn't come at all.
+    float share = 0.0f;
+    for (const Incident& inc : incidents_) {
+        share += inc.category == IncidentCategory::Disease ? baseWeight(inc) : 0.0f;
+    }
+    const float days = static_cast<float>(biome_->number("diseaseMtbDays", 0.0));
+    diseaseMtbDays_ = share > 0.0f && days > 0.0f ? days * 100.0f / share : 0.0f;
+}
+
+float NarratorSystem::baseWeight(const Incident& inc) const {
+    if (inc.category != IncidentCategory::Disease || biome_ == nullptr || !biome_->has("diseases")) {
+        return inc.baseChance;
+    }
+    return static_cast<float>(biome_->number(("diseases." + defs_.get(inc.def).text("hediff")).c_str(), 0.0));
+}
+
 float NarratorSystem::threatPoints() const {
     const Narrator* n = narrator();
     return raids_.threatPoints(threatScale() * (n != nullptr ? n->pointsFactor : 1.0f));
@@ -259,7 +282,7 @@ float NarratorSystem::weight(const std::string& name) const {
     if (inc == nullptr || !canHappen(*inc)) {
         return 0.0f;
     }
-    return std::max(0.0f, inc->baseChance * (inc->populationScaled ? populationFactor() : 1.0f));
+    return std::max(0.0f, baseWeight(*inc) * (inc->populationScaled ? populationFactor() : 1.0f));
 }
 
 float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
@@ -435,7 +458,7 @@ void NarratorSystem::checkIncidents() {
             if (frequency <= 0.0f) {
                 continue;
             }
-            mtb /= frequency;
+            mtb = (diseaseMtbDays_ > 0.0f ? diseaseMtbDays_ : mtb) / frequency;
         }
         if (rng_.unit() < checkDays / mtb) {
             fireCategory(category);

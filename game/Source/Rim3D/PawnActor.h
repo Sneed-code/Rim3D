@@ -368,6 +368,8 @@ public:
 	void RefreshMotionSetBack();
 	/** After the pose is worked out: a landing's body placed from the pose as drawn (parkour.md). */
 	void RefreshTraverseSetBack();
+	/** The body's bones are final for this frame: what is placed from the pose as drawn (a landing, a jump's feet). */
+	void OnBonesFinal();
 	/** While an attack clip is on screen: the seconds of the clip still to play before its blow (negative once past it) and
 	 *  the rate it plays at. False when no clip with a blow is playing. */
 	bool GetMotionClipToHit(float& OutSeconds, float& OutRate) const;
@@ -692,21 +694,34 @@ private:
 	float JumpStartLength = 0.0f;
 	bool bJumpFalling = false;
 	/** sneed 2026-11-28 ("whenever I jump the landing is messed up, I float then it glitches; make it 100% fluid"): the
-	 *  jump's timing read off its own clips (PawnJumpClipTimes). The body leaves the ground when the take-off clip's feet
+	 *  jump's timing read off its own clips (PawnJumpTakeOff, PawnLandingOf). The body leaves the ground when the take-off clip's feet
 	 *  do (JumpLiftDelay seconds in), the landing clip starts early enough that its feet touch down the moment the body
 	 *  does (bJumpLanding), and its legs stay the clip's until it has blended back out (JumpLandLegsLeft), so the walk's
 	 *  foot locks don't grab the feet half way. */
 	float JumpLiftDelay = 0.0f;
-	/** The lower foot's height in the mesh's own space when the jump began (cm): the ground the feet come back to. */
+	/** Heights of the lower foot in the mesh's own space (cm): when the jump began, and standing on the ground it comes
+	 *  back to. */
+	double JumpFootStart = 0.0;
 	double JumpFootGround = 0.0;
+	/** How far the body is moved (cm, up) to put the lower foot on the arc or the ground, as last set, and game seconds
+	 *  since the touch-down. */
+	double JumpFeetShift = 0.0;
+	float JumpSinceDown = 0.0f;
 	bool bJumpLanding = false;
 	float JumpLandLegsLeft = 0.0f;
-	/** The landing clip picked for this jump and when in it the feet touch down (seconds at play rate 1). */
+	/** The landing clip picked for this jump and when in it the legs start to fold under the weight (seconds at play rate
+	 *  1): the moment the body reaches the ground. */
 	TWeakObjectPtr<UAnimSequence> JumpLandClip;
-	float JumpLandContact = 0.0f;
+	float JumpLandFold = 0.0f;
+	/** JumpLandFold and JumpFootGround for the landing clip picked. */
+	void SetJumpLanding();
+	/** The shift (cm) that puts the lower foot of the pose the body has now where the jump wants it. */
+	double JumpFeetWanted() const;
+	/** Places the feet with this frame's pose (OnBonesFinal). */
+	void RefreshJumpFeet();
 	/** Seconds of game time the whole arc takes (lift delay plus the flight). */
 	float JumpTotalSeconds() const;
-	void StartJumpLanding(float Lead);
+	void StartJumpLanding(float Lead, float FrameSeconds);
 	/** The height (cm) a cancelled jump was at, eased to nought; and how far into that ease it is (game seconds). */
 	float JumpCancelHeight = 0.0f;
 	float JumpCancelAge = 0.0f;
@@ -781,12 +796,23 @@ private:
 	FName LiveFaceEmotion;            // the creator's pick, else none (the sim decides)
 	bool bMetaHumanFace = false;      // SetMetaHumanFace
 	bool bMetaHumanShapes = false;    // SetMetaHumanShapes
+	bool bMetaHumanHeadMesh = false;  // SetMetaHumanHeadMesh
+	bool bAppliedHeadMesh = false;    // which body ApplyMakeHuman put on (the base's or its MetaHuman-head one)
+	bool bMetaHumanRig = false;       // SetMetaHumanRig
+	void ResetFaceShapes();           // the face's morphs back to 0 after a switch of face shapes
 	bool bLiveFaceTalk = false;
+	float LipSyncShare = 0.0f;
+	float LipSyncJaw = 0.0f;
+	float LipSyncClose = 0.0f;
 public:
 	/** Live faces on or off for this pawn (the Debug creator drives its own faces unless asked), and an emotion to show
 	 *  instead of the sim's (none: the sim's), talking or not. */
 	void SetLiveFace(bool bEnabled, FName Emotion = NAME_None, bool bTalk = false) { bLiveFaceEnabled = bEnabled; LiveFaceEmotion = Emotion; bLiveFaceTalk = bTalk; }
 	bool IsLiveFaceActive() const { return bLiveFaceActive; }
+	/** Lip sync now (the smoke test): how far a voice clip drives the mouth (0 to 1), and the jaw and lip-close curves then. */
+	float GetLipSyncShare() const { return LipSyncShare; }
+	float GetLipSyncJaw() const { return LipSyncJaw; }
+	float GetLipSyncClose() const { return LipSyncClose; }
 	/** The character screen's expression viewer on this face (FPawnFacePreview): a creator expression's units, a captured
 	 *  emotion, or off. It plays in real time, also while the game is paused behind the screen. */
 	void ShowFacePreview(const TArray<TPair<FName, float>>& Units) { FacePreview.ShowUnits(Units); }
@@ -801,6 +827,15 @@ public:
 	 *  this head (Face_MH_<curve>) instead of MakeHuman's faceunits ones. Works with either set of expressions. */
 	void SetMetaHumanShapes(bool bOn);
 	bool HasMetaHumanShapes() const { return bMetaHumanShapes; }
+	/** The character screen's "MetaHuman mesh" tick box: the body with a real MetaHuman head mesh welded on at the neck
+	 *  (SK_MH_<base>MH, tools/makehuman/mh_headtopo.py) in place of the base's own, when it is imported; the same
+	 *  skeleton, morphs and materials, so everything else stays as it is. Changing it puts the body on afresh. */
+	void SetMetaHumanHeadMesh(bool bOn);
+	bool HasMetaHumanHeadMesh() const { return bMetaHumanHeadMesh; }
+	/** "Full MetaHuman face rig" (tick box, look value mhRig; docs/design/faces-mocap.md): MetaHuman's face controls,
+	 *  correctives, in-betweens and cross shapes (FPawnFaceMocapLibrary::ToMetaHumanRig) instead of the face shapes. */
+	void SetMetaHumanRig(bool bOn);
+	bool HasMetaHumanRig() const { return bMetaHumanRig; }
 	void StopFacePreview() { FacePreview.Stop(); }
 	const FPawnFacePreview& GetFacePreview() const { return FacePreview; }
 	const FPawnFacePlayer& GetLiveFace() const { return LiveFace; }
@@ -884,10 +919,11 @@ private:
 	TObjectPtr<UAnimSequence> TraverseLoopClip;
 	TWeakObjectPtr<class UAnimMontage> TraverseMontage;
 	TWeakObjectPtr<class UAnimMontage> LandFadeMontage;  // a finished landing's clip while it fades out
+	FVector LandFadeOffset = FVector::ZeroVector;       // its placing at full weight (actor frame, cm)
 	TWeakObjectPtr<class UAnimMontage> MixamoFadeMontage;  // a finished Mixamo move's clip (a slide, a hang) while it fades out
 	FVector MixamoFadeOffset = FVector::ZeroVector;      // its travel taken out, in full, scaled by its weight as it fades
 	FVector TraverseOffset = FVector::ZeroVector;
-	FDelegateHandle BonesFinalizedHandle;  // RefreshTraverseSetBack, when the body's bones are final
+	FDelegateHandle BonesFinalizedHandle;  // OnBonesFinal, when the body's bones are final
 	FVector TraverseLandCarry = FVector::ZeroVector;  // cm: the hips and lowest joint as the move before a landing left them
 	bool bTraverseLandCarried = false;
 	FVector TraverseLandOffset = FVector::ZeroVector;  // a landing's placing as last worked out from the drawn pose

@@ -195,6 +195,7 @@ private:
     std::vector<RoomStatValues> stats_;              // by room id
     std::vector<uint8_t> hasStats_;                  // by room id
     uint64_t seenVersion_ = 0;
+    uint64_t seenRebuilds_ = 0;  // the room ids `stats_` goes by
     bool built_ = false;
     std::map<uint32_t, BeautyNeed> needs_;  // by entity id
 };

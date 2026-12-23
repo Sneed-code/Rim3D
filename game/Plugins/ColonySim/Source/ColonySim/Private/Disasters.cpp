@@ -277,16 +277,8 @@ void DisasterSystem::emit(int type, const DisasterCondition& c, const char* verb
     events_->push_back(std::move(e));
 }
 
-void DisasterSystem::step() {
+void DisasterSystem::applyConditions() {
     const int64_t now = time_.seconds;
-    for (size_t i = 0; i < state_.active.size();) {
-        if (now >= state_.active[i].endsAt) {
-            emit(static_cast<int>(EventType::DisasterEnded), state_.active[i], "ended");
-            state_.active.erase(state_.active.begin() + static_cast<std::ptrdiff_t>(i));
-        } else {
-            ++i;
-        }
-    }
     power_.setBlackout(isActive(DisasterKind::SolarFlare));
     float scale = 1.0f;
     for (const DisasterCondition& c : state_.active) {
@@ -297,6 +289,19 @@ void DisasterSystem::step() {
         }
     }
     weather_.setGlowScale(scale);
+}
+
+void DisasterSystem::step() {
+    const int64_t now = time_.seconds;
+    for (size_t i = 0; i < state_.active.size();) {
+        if (now >= state_.active[i].endsAt) {
+            emit(static_cast<int>(EventType::DisasterEnded), state_.active[i], "ended");
+            state_.active.erase(state_.active.begin() + static_cast<std::ptrdiff_t>(i));
+        } else {
+            ++i;
+        }
+    }
+    applyConditions();
     for (DisasterCondition& c : state_.active) {
         if (c.kind == DisasterKind::Flashstorm && now >= c.nextStrike) {
             strike(c);
@@ -355,7 +360,7 @@ bool DisasterSystem::isBlighted(CellPos cell) const {
 }
 
 bool DisasterSystem::blightPlant(CellPos cell, DefId crop) {
-    if (!plants_.has(cell) || plants_.defAt(cell) != crop || isBlighted(cell)) {
+    if (!plants_.has(cell) || plants_.defAt(cell) != crop || isBlighted(cell) || (shelter_ && shelter_(cell))) {
         return false;
     }
     const double hours = rng_.range(static_cast<float>(numbers_->blightHours.lo), static_cast<float>(numbers_->blightHours.hi));

@@ -1,5 +1,7 @@
 #include "ColonySim/Water.h"
 
+#include "ColonySim/Flood.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -25,7 +27,7 @@ WaterBand waterBandFor(float depthM, float bodyHeightM) {
 
 WaterContact waterContactAt(const Map& map, float x, float y, int level, float bodyHeightM) {
     WaterContact out;
-    if (level != 0) {
+    if (level != 0 && map.flood() == nullptr) {
         return out;
     }
     out.depth = map.waterDepthAt(x, y, level);
@@ -34,8 +36,14 @@ WaterContact waterContactAt(const Map& map, float x, float y, int level, float b
         return out;
     }
     const CellPos c{std::clamp(static_cast<int>(std::floor(x)), 0, map.width() - 1),
-                    std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), 0};
-    map.flowAt(c, out.flowX, out.flowY);
+                    std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), level};
+    if (level == 0) {
+        map.flowAt(c, out.flowX, out.flowY);
+    }
+    // Moving water deeper than the fixed water there carries with its own current (docs/design/flood.md).
+    if (const Flood* flood = map.flood(); flood != nullptr && (level != 0 || out.depth > map.fixedWaterDepthAt(x, y))) {
+        flood->velocity(c, out.flowX, out.flowY);
+    }
     switch (out.band) {
         case WaterBand::Swimming: out.carry = kWaterCarrySwim; break;
         case WaterBand::Chest: out.carry = kWaterCarryChest; break;

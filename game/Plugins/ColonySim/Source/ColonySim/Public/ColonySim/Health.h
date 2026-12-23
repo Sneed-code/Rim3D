@@ -350,6 +350,9 @@ public:
     // game's seed, which healing's choices are made from (not the shared random stream, so the
     // order pawns are visited in can't matter).
     void step(int64_t seconds, uint64_t seed);
+    // How much faster the pawn's wounds heal now: 1 plus the best `healFactor` of its memories that still last (a fine
+    // meal 1.2, a lavish one 1.35; sneed 2026-12-15).
+    float mealHealFactor(Entity pawn, int64_t now) const;
 
     // Works the derived values out for one pawn or all of them, without events. Called after
     // loading a save.

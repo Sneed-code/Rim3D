@@ -60,6 +60,9 @@ powers and leaves room for our own spells and rituals later.
 - **The Concord.** A star-spanning empire whose founders were attuned. It survived the Hush by
   holding a few Sleeper cores, and rules from them with titles, ceremony, resonance and very good
   weapons. It fills the role of RimWorld's Empire.
+  On this world it holds the **Seven Shores**, seven old sprawl cities on the coast built over Sleeper cores. Each is a
+  vassal city under a count who lives over its core; an exarch rules them all from Basileia and sends the tithe up.
+  The one the player knows best is **Thalassa** (`city-districts.md`).
 - **Settlers and clans.** The **Fray Compact** is a loose union of trading towns; **free holds** are
   rougher, armed homesteads; **clans** live off the land with older tools and can be gentle, fierce
   or savage. Pirates are pirates.

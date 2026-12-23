@@ -19,6 +19,7 @@ std::shared_ptr<const DefDatabase> carryDefs() {
     const std::vector<DefSource> sources = {{"Things", "carry.json", R"([
         {"defName": "Human", "category": "Pawn", "stats": {"moveSpeed": 0.15333, "carryingCapacity": 10}},
         {"defName": "Light", "category": "Item", "stackLimit": 25, "stats": {"mass": 0.5}},
+        {"defName": "Small", "category": "Item", "stackLimit": 10, "stats": {"mass": 0.5}},
         {"defName": "Heavy", "category": "Item", "stackLimit": 10, "stats": {"mass": 4}},
         {"defName": "Plain", "category": "Item", "stackLimit": 75}
     ])"},
@@ -104,4 +105,34 @@ TEST_CASE("Carry: a load bigger than a stock cell spills into the next and keeps
     }
     CHECK(sim.itemsLeft() == 0);
     CHECK(carryTotal(sim, "Heavy") == 3);
+}
+
+TEST_CASE("Carry: a load of several stacks that is dropped lies down as that many piles") {
+    // Found by the soak runs: an interrupted hauler left 115 steel in one pile (stacks hold 75).
+    Sim sim(SimSettings{5, 32, 0, 0, true}, carryDefs());
+    sim.submit(CreateStockpileCommand{CellRect{2, 2, 3, 3, 0}});
+    carrySpawn(sim, "Small", CellPos{20, 10, 0}, 10);
+    carrySpawn(sim, "Small", CellPos{21, 10, 0}, 9);
+    const Entity pawn = carrySpawn(sim, "Human", CellPos{20, 10, 0}, 1);
+    const entt::registry& reg = sim.things().registry();
+    int carried = 0;
+    for (int i = 0; i < 600 && carried < 19; ++i) {
+        sim.step();
+        const Carrying* carrying = reg.try_get<Carrying>(pawn);
+        carried = carrying != nullptr ? reg.get<StackCount>(carrying->thing).count : 0;
+    }
+    CHECK(carried == 19);
+    if (carried != 19) {
+        return;
+    }
+    sim.jobs().interrupt(pawn, "test");
+    CHECK_FALSE(reg.all_of<Carrying>(pawn));
+    CHECK(carryTotal(sim, "Small") == 19);
+    int piles = 0;
+    for (const auto [item, thing, stack, pos] : reg.view<const Thing, const StackCount, const Position>().each()) {
+        ++piles;
+        CHECK(stack.count <= 10);
+        CHECK(sim.things().itemsAt(cellOf(pos)).size() == 1);
+    }
+    CHECK(piles == 2);
 }

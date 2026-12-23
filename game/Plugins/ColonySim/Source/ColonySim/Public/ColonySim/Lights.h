@@ -71,6 +71,9 @@ public:
     // A glow the open sky never falls below, now (T2's aurora lights the night); null: none. Only the light on open
     // ground: the sun's own glow (skyGlow, solar power) is unchanged.
     void setSkyFloor(std::function<float()> floor) { skyFloor_ = std::move(floor); }
+    // A roofed cell that daylight still reaches (a glass house's glass roof, docs/design/glass-houses.md): the share of
+    // the sky's light, by ground cell index; 0 for none. Not saved.
+    void setSkyThrough(std::function<float(size_t)> through) { skyThrough_ = std::move(through); }
 
     // The sun's glow now, from the time of day and the weather. 0 at night, 1 on a clear day.
     float skyGlow() const;
@@ -103,6 +106,7 @@ private:
     const Rooms& rooms_;
     const GameTime& time_;
     std::function<float()> skyFloor_;
+    std::function<float(size_t)> skyThrough_;
     const Weather* weather_ = nullptr;
     LightNumbers numbers_;
     std::function<bool(Entity)> active_;

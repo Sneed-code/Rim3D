@@ -25,10 +25,12 @@ free, then holds update.lock, which keeps the build lane waiting until the updat
 import argparse
 import atexit
 import ctypes
+import fnmatch
 import hashlib
 import json
 import os
 import queue
+import shutil
 import re
 import subprocess
 import sys
@@ -87,6 +89,30 @@ def find_blender():
 
 
 DEFAULT_BLENDER = find_blender()
+
+
+def carry_mpfb(blender):
+    """The MakeHuman add-on (MPFB) was installed for Blender 5.2; a newer Blender has its own add-on folder. Copy it
+    across once so the MakeHuman steps can enable it there (its data stays where 5.2 keeps it, mh_export.py)."""
+    roaming = Path(os.environ.get("APPDATA", "")) / "Blender Foundation" / "Blender"
+    version = re.sub(r"^Blender\s*", "", Path(blender).parent.name)
+    source = roaming / "5.2" / "extensions" / "user_default" / "mpfb"
+    target = roaming / version / "extensions" / "user_default" / "mpfb"
+    if not version or version == "5.2":
+        return
+    import shutil
+    if source.is_dir() and not target.exists():
+        shutil.copytree(source, target, ignore=shutil.ignore_patterns("__pycache__"))
+        say(f"copied the MakeHuman add-on (MPFB) from Blender 5.2 to Blender {version}")
+    # Its user data too (the skins, eyebrows, eyes, clothes it loads, and its settings): a fresh add-on starts empty
+    # and fails on the first asset ("Cannot load empty file name").
+    user = Path("extensions") / ".user" / "user_default" / "mpfb"
+    for part in ("data", "config"):
+        old_dir = roaming / "5.2" / user / part
+        new_dir = roaming / version / user / part
+        if old_dir.is_dir() and not (new_dir.is_dir() and any(new_dir.iterdir())):
+            shutil.copytree(old_dir, new_dir, dirs_exist_ok=True)
+            say(f"copied MPFB's {part} from Blender 5.2 to Blender {version}")
 # Folders outside the repo that steps name as {key} in their commands and raw folders.
 PLACES = {
     "codex": os.environ.get("RIM3D_CODEX", os.path.expanduser(os.path.join("~", "OneDrive", "Documents", "ChatGPT", "Models", "Rim3D_Codex"))),
@@ -101,6 +127,9 @@ STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
 # steps it builds on, in ART_CACHE (shared by the game folder and the PC queue's warm test copy). When the same key
 # comes up again (the warm copy testing a PR, then the game update after the merge), the files are copied back instead
 # of running Blender again. RIM3D_ARTCACHE=off turns it off. The newest ART_CACHE_KEEP keys of each step are kept.
+# A cacheDirs entry may be a glob (stumps-fit: .../Garments/Stump_*), and "cacheSkip" globs leave out files another
+# step writes into the same folder (garments-fit skips the stumps), so two steps can share a folder and still run side
+# by side without one's cache holding the other's files.
 ART_CACHE = Path(os.environ.get("RIM3D_ARTCACHE") or (ROOT.parent / "Rim3D-artcache"))
 ART_CACHE_KEEP = 2
 
@@ -110,6 +139,69 @@ def say(*parts):
 
 
 # ---- The steps and their fingerprints ---------------------------------------------------------------------------
+
+def load_play_only(path=STEPS_FILE):
+    """art_steps.json "playFolderOnly": hand-made inputs under game/Saved that are not in Git and that no step makes
+    (the mocap clips in game/Saved/Mocap). They exist only in sneed's game folder."""
+    try:
+        return list(json.loads(Path(path).read_text(encoding="utf-8")).get("playFolderOnly", []))
+    except (OSError, ValueError):
+        return []
+
+
+def seed_play_only(rels, root=ROOT, play=None):
+    """A test copy gets the play-only folders' files it lacks from the game folder (2026-12-21: test copies never had
+    game/Saved/Mocap, so makehuman-clips emptied the game's animation clips in every copy and still passed). Files
+    already here are never overwritten (a step in this copy may have remade them). Returns the number copied."""
+    root, play = Path(root), Path(play or PLAY_FOLDER)
+    if is_play_folder(root) or not play.is_dir():
+        return 0
+    n = 0
+    for rel in rels:
+        src = play / rel
+        for dirpath, _, files in os.walk(src):
+            for f in files:
+                s = Path(dirpath) / f
+                d = root / rel / s.relative_to(src)
+                if d.exists():
+                    continue
+                try:
+                    d.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(s, d)
+                    n += 1
+                except OSError as e:
+                    say(f"could not copy {s} ({e})")
+    return n
+
+
+def relative_play_only(rels, root=ROOT):
+    """The clip lists in the play-only folders (mixamo.json...) name files by absolute path, so a list copied from
+    another folder points there (2026-12-22: 437 paths into the deleted C:\\Dev\\Rim3D-bodies failed sleep-poses,
+    melee-clips and makehuman-clips). Any absolute path to a file under such a folder becomes relative to the repo (the
+    commandlet reads relative paths from the repo root). Times kept; the first original kept as <file>.before-relative.
+    Returns the number of files changed."""
+    root = Path(root)
+    n = 0
+    for rel in rels:
+        tail = re.escape(rel.replace("\\", "/").strip("/"))
+        pattern = re.compile(r'"(?:[A-Za-z]:)?(?:/|\\\\)[^"]*?(?:/|\\\\)(' + tail.replace("/", r"(?:/|\\\\)") + r'(?:/|\\\\)[^"]*)"')
+        for f in sorted((root / rel).rglob("*.json")) if (root / rel).is_dir() else []:
+            try:
+                text = f.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            new = pattern.sub(lambda m: '"' + re.sub(r"(?:\\\\)+", "/", m.group(1)) + '"', text)
+            if new == text:
+                continue
+            st = f.stat()
+            backup = f.with_name(f.name + ".before-relative")
+            if not backup.exists():
+                shutil.copy2(f, backup)
+            f.write_text(new, encoding="utf-8")
+            os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))
+            n += 1
+    return n
+
 
 def load_steps(path=STEPS_FILE):
     steps = json.loads(Path(path).read_text(encoding="utf-8"))["steps"]
@@ -186,8 +278,29 @@ def expand(text, places=None):
     return text
 
 
-def raw_listing(folders, root=ROOT):
-    """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git)."""
+def raw_subdirs(step, root=ROOT):
+    """A step's "rawSubdirsFrom": {"file": <repo json>, "key": <table>} names the only top-level folders of its raw
+    folders it reads: the table's keys and their "from" (codex_prep reads <Rim3D_Codex>/<Name>/ and nothing else). The
+    rest of such a folder (Megascans, the Astra _backlog/_polish/_cloud work folders) changes all day and made the Codex
+    chain (about 35 min) rerun in every PR test and game update (2026-12-21). None = list everything (also when the file
+    can't be read: then the step reruns rather than being wrongly skipped)."""
+    spec = step.get("rawSubdirsFrom")
+    if not spec:
+        return None
+    try:
+        table = json.loads((Path(root) / spec["file"]).read_text(encoding="utf-8"))[spec["key"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if not isinstance(table, dict):
+        return None
+    names = set(table)
+    names.update(e["from"] for e in table.values() if isinstance(e, dict) and isinstance(e.get("from"), str))
+    return names
+
+
+def raw_listing(folders, root=ROOT, only=None):
+    """Names, sizes and modified times of every file under the folders (downloads and Blender output, not in Git).
+    only: the set of top-level subfolders to list (files right in the folder are always listed); None = all."""
     rows = []
     for folder in folders:
         base = root / expand(folder)
@@ -195,6 +308,8 @@ def raw_listing(folders, root=ROOT):
             rows.append(f"{folder}: missing")
             continue
         for dirpath, dirnames, filenames in os.walk(base):
+            if only is not None and Path(dirpath) == base:
+                dirnames[:] = [d for d in dirnames if d in only]
             dirnames.sort()
             for f in sorted(filenames):
                 p = Path(dirpath) / f
@@ -210,7 +325,8 @@ def raw_listing(folders, root=ROOT):
     return rows
 
 
-def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
+def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS, blobs=None):
+    """blobs: {path: blob id} in place of today's, for files the step lists (a step's fingerprint before a change)."""
     patterns = list(step.get("inputs", []))
     for command in step.get("run", []):
         if "commandlet" in command:
@@ -219,9 +335,11 @@ def fingerprint(step, root=ROOT, source_dirs=SOURCE_DIRS):
         patterns += commandlet_sources(step["commandletSource"], source_dirs, root)
     h = hashlib.sha256()
     h.update(json.dumps(step.get("run"), sort_keys=True).encode())
-    for path, blob in sorted(git_blobs(sorted(set(patterns)), root).items()):
+    found = git_blobs(sorted(set(patterns)), root)
+    found.update({k: v for k, v in (blobs or {}).items() if k in found})
+    for path, blob in sorted(found.items()):
         h.update(f"{path} {blob}\n".encode())
-    for row in raw_listing(step.get("raw", []), root):
+    for row in raw_listing(step.get("raw", []), root, raw_subdirs(step, root)):
         h.update((row + "\n").encode())
     return h.hexdigest()
 
@@ -300,6 +418,42 @@ def run_logged(cmd, log_path, cwd=ROOT):
         finally:
             with RUNNING_LOCK:
                 RUNNING.discard(proc)
+
+
+UNREAL_GAP_S = 15  # an Unreal step starts at least this long after the last one ended
+ZEN_RETRIES = 2
+ZEN_WAIT_S = 30
+ZEN_BUSY = "ZenServerState.cpp"  # with "!m_IsReadOnly": the cache service's state file still held by the editor before
+_LAST_UNREAL_END = [0.0]
+
+
+def zen_busy(log_path):
+    """True when Unreal died at startup because the shared cache (Zen) state file was still held (2026-12-21, PR 715:
+    makehuman-clips crashed 1 s after the previous step's editor had exited)."""
+    try:
+        text = Path(log_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return ZEN_BUSY in text and "m_IsReadOnly" in text
+
+
+def run_unreal_logged(cmd, log_path, cwd=ROOT, sleep=time.sleep):
+    """An Unreal commandlet: started UNREAL_GAP_S after the last one ended, and tried again (ZEN_RETRIES times, ZEN_WAIT_S
+    apart) when it only died on the busy cache state, never on any other failure."""
+    for attempt in range(ZEN_RETRIES + 1):
+        wait = _LAST_UNREAL_END[0] + UNREAL_GAP_S - time.time()
+        if wait > 0:
+            sleep(wait)
+        try:
+            code = run_logged(cmd, log_path, cwd)
+        finally:
+            _LAST_UNREAL_END[0] = time.time()
+        if code == 0 or code in INTERRUPTED_CODES or STOPPING.is_set() or not zen_busy(log_path):
+            return code
+        if attempt < ZEN_RETRIES:
+            say(f"  Unreal's cache was still busy ({Path(log_path).name}): trying again in {ZEN_WAIT_S} s")
+            sleep(ZEN_WAIT_S)
+    return code
 
 
 def stop_running():
@@ -715,8 +869,18 @@ def build(engine, threads=None):
 
 def update(args):
     steps = load_steps()
+    play_only = load_play_only()
+    copied = seed_play_only(play_only)
+    if copied:
+        say(f"copied {copied} hand-made files (game/Saved/Mocap...) from the game folder {PLAY_FOLDER}")
+    fixed = relative_play_only(play_only)
+    if fixed:
+        say(f"made the file paths in {fixed} clip list(s) relative to this folder")
     stamps = load_stamps()
     blender = find_blender()
+    if Path(blender).exists():
+        os.environ["BLENDER"] = blender
+        carry_mpfb(blender)
     engine = os.environ.get("UE_ROOT", args.engine)
     have = {"internet": not args.offline, "blender": Path(blender).exists(), "codex": Path(PLACES["codex"]).exists()}
     prints = {s["name"]: fingerprint(s) for s in steps}
@@ -770,6 +934,16 @@ def stamp_done(stamps, step):
     stamps[step["name"]] = {"done": fingerprint(step), "when": time.strftime("%Y-%m-%d %H:%M")}
 
 
+def missing_makes(step, root=None):
+    """What the step should have made but isn't there (a folder with no files counts as missing)."""
+    out = []
+    for m in step.get("makes", []):
+        p = Path(root or ROOT) / expand(m)
+        if not p.exists() or (p.is_dir() and not any(files for _, _, files in os.walk(p))):
+            out.append(m)
+    return out
+
+
 def uses_unreal(step):
     return any("commandlet" in c for c in step["run"])
 
@@ -781,6 +955,13 @@ def step_ram_gb(step):
     if "blender" in step.get("needs", []):
         kinds.append("blender")  # a Python step that drives Blender (creator-bodies)
     return max(STEP_RAM_GB[k] for k in kinds)
+
+
+def _cache_skipped(step, path):
+    """True if the step's cacheSkip globs leave this path (and everything under it) out of its cache."""
+    p = expand(path).replace("\\", "/").rstrip("/")
+    return any(fnmatch.fnmatchcase(q, expand(g).replace("\\", "/")) for g in step.get("cacheSkip", [])
+               for q in (p, p + "/-"))
 
 
 def _paths_overlap(a_list, b_list):
@@ -802,8 +983,11 @@ def step_deps(steps):
     for i, step in enumerate(steps):
         need = set(step.get("after", [])) | set(step.get("coveredBy", [])) | set(step.get("waitsFor", []))
         for earlier in steps[:i]:
-            if _paths_overlap(step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", []),
-                              earlier.get("makes", []) + earlier.get("cacheDirs", [])):
+            # (a folder one of the two leaves out of its cache with cacheSkip is the other's alone)
+            mine = [p for p in step.get("raw", []) + step.get("makes", []) + step.get("cacheDirs", [])
+                    if not _cache_skipped(earlier, p)]
+            theirs = [p for p in earlier.get("makes", []) + earlier.get("cacheDirs", []) if not _cache_skipped(step, p)]
+            if _paths_overlap(mine, theirs):
                 need.add(earlier["name"])
         if uses_unreal(step):
             if last_unreal:
@@ -831,15 +1015,61 @@ def free_ram_gb():
         return None
 
 
+# A step with "runsSideBySide" (hair-grow: one Blender per creator base) starts its runs together when RAM has room for
+# all of them, each "runGB" (default SIDE_BY_SIDE_GB), above RAM_RESERVE_GB; otherwise one after another, as before.
+# RIM3D_SIDE_BY_SIDE=off turns it off. One hair-grow run peaked at 3.8 GB (2026-12-22, a 60,000-strand long style).
+SIDE_BY_SIDE_GB = 6.0
+
+
+def side_by_side(step, free=None):
+    if not step.get("runsSideBySide") or len(step.get("run", [])) < 2:
+        return False
+    if os.environ.get("RIM3D_SIDE_BY_SIDE", "").lower() == "off":
+        return False
+    free = free_ram_gb() if free is None else free
+    if free is None:
+        return False
+    return free - RAM_RESERVE_GB >= float(step.get("runGB", SIDE_BY_SIDE_GB)) * len(step["run"])
+
+
+def _run_one_command(name, i, command, engine, blender):
+    """(code, log) of one of a step's runs."""
+    log = STATE_DIR / "logs" / f"{name}{'' if i == 0 else '-' + str(i + 1)}.log"
+    if STOPPING.is_set():
+        return None, log
+    if "commandlet" in command:
+        return run_unreal_logged(command_line(command, engine, blender), log), log
+    return run_logged(command_line(command, engine, blender), log), log
+
+
 def _run_step_commands(step, engine, blender, results):
     name = step["name"]
+    if side_by_side(step):
+        say(f"  {name}: its {len(step['run'])} runs side by side (RAM has room; RIM3D_SIDE_BY_SIDE=off stops this)")
+        try:
+            from concurrent.futures import ThreadPoolExecutor
+            with ThreadPoolExecutor(len(step["run"])) as pool:
+                done = list(pool.map(lambda ic: _run_one_command(name, ic[0], ic[1], engine, blender),
+                                     enumerate(step["run"])))
+        except Exception as e:  # noqa: BLE001 - a step that can't start fails; the others carry on
+            results.put((name, "failed", f"could not run: {e}"))
+            return
+        if STOPPING.is_set() or any(code is None or code in INTERRUPTED_CODES for code, _ in done):
+            results.put((name, "interrupted", next((log for code, log in done if code != 0), done[0][1])))
+            return
+        failed = [log for code, log in done if code != 0]
+        results.put((name, "failed", failed[0]) if failed else (name, "ok", None))
+        return
     try:
         for i, command in enumerate(step["run"]):
             log = STATE_DIR / "logs" / f"{name}{'' if i == 0 else '-' + str(i + 1)}.log"
             if STOPPING.is_set():
                 results.put((name, "interrupted", log))
                 return
-            code = run_logged(command_line(command, engine, blender), log)
+            if "commandlet" in command:
+                code = run_unreal_logged(command_line(command, engine, blender), log)
+            else:
+                code = run_logged(command_line(command, engine, blender), log)
             if code in INTERRUPTED_CODES or STOPPING.is_set():
                 results.put((name, "interrupted", log))
                 return
@@ -879,29 +1109,40 @@ def cache_listing(step, root=None):
     """{relative path: (size, mtime_ns)} of every file under the step's cacheDirs."""
     root = Path(root or ROOT)
     out = {}
+    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
     for rel in step.get("cacheDirs", []):
-        base = root / expand(rel)
-        if base.is_file():
-            st = base.stat()
-            out[base.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
-            continue
-        for dirpath, _, files in os.walk(base):
-            for f in files:
-                fp = Path(dirpath) / f
-                try:
-                    st = fp.stat()
-                except OSError:
-                    continue
-                out[fp.relative_to(root).as_posix()] = (st.st_size, st.st_mtime_ns)
+        pattern = expand(rel).replace("\\", "/")
+        bases = sorted(root.glob(pattern)) if any(c in pattern for c in "*?[") else [root / pattern]
+        for base in bases:
+            if base.is_file():
+                walked = [(str(base.parent), [], [base.name])]
+            else:
+                walked = os.walk(base)
+            for dirpath, _, files in walked:
+                for f in files:
+                    fp = Path(dirpath) / f
+                    rp = fp.relative_to(root).as_posix()
+                    if any(fnmatch.fnmatchcase(rp, g) for g in skip):
+                        continue
+                    try:
+                        st = fp.stat()
+                    except OSError:
+                        continue
+                    out[rp] = (st.st_size, st.st_mtime_ns)
     return out
 
 
 def cache_store(step, key, before, root=None, cache=None):
-    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many."""
+    """Keeps the files the step wrote (new or changed since `before`) under the cache key. Returns how many.
+    A step with "cacheWhole" (one that rebuilds only part of its output, like hair-grow) keeps every file in its
+    cacheDirs: what it wrote this time is only the part that changed here, and a copy that is further behind would get
+    the new keys with the old rest (2026-12-22)."""
     root = Path(root or ROOT)
     import shutil
     cache = Path(cache or ART_CACHE)
     after = cache_listing(step, root)
+    if step.get("cacheWhole"):
+        before = {}
     wrote = sorted(f for f, v in after.items() if before.get(f) != v)
     home = cache / step["name"]
     tmp = home / f".{key}.tmp"
@@ -935,7 +1176,9 @@ def cache_relocate(path, root):
 
 
 def cache_restore(step, key, root=None, cache=None):
-    """Copies a cached output back. True if there was one and every 'makes' exists afterwards."""
+    """Copies a cached output back. True if there was one, it has files under every cacheDirs entry, and every 'makes'
+    exists afterwards. Files the step's cacheSkip leaves out are not copied (an entry stored before the skip was added
+    may hold another step's files: copied back they could overwrite that step's newer ones)."""
     root = Path(root or ROOT)
     import shutil
     entry = Path(cache or ART_CACHE) / step["name"] / key
@@ -943,6 +1186,12 @@ def cache_restore(step, key, root=None, cache=None):
         files = json.loads((entry / "manifest.json").read_text(encoding="utf-8"))["files"]
     except (OSError, ValueError, KeyError):
         return False
+    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
+    files = [f for f in files if not any(fnmatch.fnmatchcase(f, g) for g in skip)]
+    for rel in step.get("cacheDirs", []):
+        pattern = expand(rel).replace("\\", "/").rstrip("/")
+        if not any(fnmatch.fnmatchcase(f, pattern) or fnmatch.fnmatchcase(f, pattern + "/*") for f in files):
+            return False  # a partial entry: run the step instead
     try:
         for rel in files:
             dst = root / rel
@@ -1064,6 +1313,13 @@ def run_steps(steps, stamps, prints, decisions, engine, blender, failed, ran, jo
     def finish(name, outcome, log):
         step, started, _ = running.pop(name)
         finished.add(name)
+        if outcome == "ok":
+            gone = missing_makes(step)
+            if gone:
+                # It "passed" but made nothing (2026-12-21: makehuman-clips with no clip files emptied the clips
+                # folder and passed in every test copy): a failure, said out loud.
+                say(f"ERROR: {name} ended well but did not make {gone[0]}" + (f" (+{len(gone) - 1} more)" if len(gone) > 1 else ""))
+                outcome = "failed"
         if outcome == "failed":
             say(f"  {name} FAILED, log: {log}")
         say(f"  {name} {'done' if outcome == 'ok' else 'failed'} in {time.time() - started:.0f} s")

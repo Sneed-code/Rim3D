@@ -1,0 +1,170 @@
+#include "WindSubsystem.h"
+
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Weather.h"
+#include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
+#include "SimSubsystem.h"
+
+DEFINE_LOG_CATEGORY_STATIC(LogWind, Log, All);
+
+namespace
+{
+	const TCHAR* const WindCollectionPath = TEXT("/Game/Rim3D/Generated/Foliage/MPC_Wind.MPC_Wind");
+
+	TAutoConsoleVariable<int32> GWindEnable(
+		TEXT("Wind.Enable"), 1, TEXT("1: plants, smoke, rain and hair move with the weather's wind. 0: everything holds still."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindForce(
+		TEXT("Wind.Force"), -1.0f, TEXT("Show this wind strength instead of the weather's (0 still, 0.6 breezy, 1.4 windy, 2.5 storm). -1: the weather's."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindForceDir(
+		TEXT("Wind.ForceDir"), -1.0f, TEXT("Blow toward this compass angle in degrees (0 along +X, 90 along +Y) instead of the weather's. -1: the weather's."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindPlants(
+		TEXT("Wind.Plants"), 1.0f, TEXT("Times how far plants bend and sway in the wind."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindHair(
+		TEXT("Wind.Hair"), 0.25f, TEXT("Share of the wind's speed that pushes strand hair outdoors (0: hair ignores the wind)."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindMetres(
+		TEXT("Wind.MetresPerSecond"), 6.0f, TEXT("Wind speed in m/s at strength 1 (a fresh breeze); smoke drifts and gusts travel at it."), ECVF_Default);
+	TAutoConsoleVariable<float> GWindGustWave(
+		TEXT("Wind.GustWave"), 26.0f, TEXT("Metres between the gust waves that roll across fields."), ECVF_Default);
+
+	/** How strong a gust passes a point: travelling bands across the wind, broken up sideways. Must match FolWindCode. */
+	float WindGust(const FVector2D& P, const FVector2D& Dir, float K, float Phase)
+	{
+		const FVector2D Side(-Dir.Y, Dir.X);
+		const float Along = static_cast<float>(FVector2D::DotProduct(P, Dir)) * K;
+		const float Across = static_cast<float>(FVector2D::DotProduct(P, Side)) * K * 0.37f;
+		const float Wave = FMath::Clamp(0.5f + 0.5f * FMath::Sin(Along - Phase + 0.8f * FMath::Sin(Across)), 0.0f, 1.0f);
+		return Wave * Wave * Wave;
+	}
+}
+
+void UWindSubsystem::Initialize(FSubsystemCollectionBase& InCollection)
+{
+	Super::Initialize(InCollection);
+	Bridge = InCollection.InitializeDependency<USimSubsystem>();
+}
+
+bool UWindSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId UWindSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UWindSubsystem, STATGROUP_Tickables);
+}
+
+void UWindSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	const float Dt = FMath::Clamp(DeltaTime, 0.0f, 1.0f);  // a slow frame still eases most of the way (no fps dependence)
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+
+	// What the weather says (a gentle breeze along +Y where there is no sim: the title, a test stage).
+	float Want = Sim ? static_cast<float>(Sim->weather().windStrength()) : 0.6f;
+	FVector2D WantDir(0.0, 1.0);
+	if (Sim)
+	{
+		const colony::WindDirection D = Sim->weather().windDirection();
+		WantDir = FVector2D(D.x, D.y);
+	}
+	if (GWindForce.GetValueOnGameThread() >= 0.0f)
+	{
+		Want = GWindForce.GetValueOnGameThread();
+	}
+	if (GWindForceDir.GetValueOnGameThread() >= 0.0f)
+	{
+		const float Radians = FMath::DegreesToRadians(GWindForceDir.GetValueOnGameThread());
+		WantDir = FVector2D(FMath::Cos(Radians), FMath::Sin(Radians));
+	}
+	if (GWindEnable.GetValueOnGameThread() == 0)
+	{
+		Want = 0.0f;
+	}
+	// Eased: the weather's wind changes over hours of game time, which at high speed is seconds, and a forced value
+	// should still come in as a real wind picks up.
+	if (!bStarted)
+	{
+		Strength = Want;
+		Direction = WantDir;
+		bStarted = true;
+	}
+	Strength += (Want - Strength) * FMath::Min(1.0f, Dt / 3.0f);
+	Direction = (Direction + (WantDir - Direction) * FMath::Min(1.0f, Dt / 3.0f)).GetSafeNormal();
+	if (Direction.IsNearlyZero())
+	{
+		Direction = WantDir.GetSafeNormal();
+	}
+
+	// The gust waves travel downwind at the wind's speed.
+	WaveLengthCm = FMath::Max(100.0f, GWindGustWave.GetValueOnGameThread() * 100.0f);
+	const float K = 2.0f * PI / WaveLengthCm;
+	const float SpeedCm = FMath::Max(0.0f, GWindMetres.GetValueOnGameThread()) * 100.0f * FMath::Max(Strength, 0.15f);
+	GustPhase = FMath::Fmod(GustPhase + Dt * SpeedCm * K, 2.0f * PI * 64.0f);
+
+	if (!bLookedForCollection)
+	{
+		bLookedForCollection = true;
+		WindCollection = LoadObject<UMaterialParameterCollection>(nullptr, WindCollectionPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!WindCollection)
+		{
+			UE_LOG(LogWind, Warning, TEXT("%s not found: plants sway the old fixed way. Run the FoliageMaterials commandlet (art step foliage-materials)."), WindCollectionPath);
+		}
+	}
+	if (WindCollection && GetWorld())
+	{
+		if (UMaterialParameterCollectionInstance* Instance = GetWorld()->GetParameterCollectionInstance(WindCollection))
+		{
+			const float Plants = FMath::Max(0.0f, GWindPlants.GetValueOnGameThread());
+			Instance->SetVectorParameterValue(TEXT("WindA"), FLinearColor(static_cast<float>(Direction.X), static_cast<float>(Direction.Y), Strength * Plants, GustPhase));
+			Instance->SetVectorParameterValue(TEXT("WindB"), FLinearColor(K, 0.8f, 1.0f, 0.0f));
+		}
+	}
+}
+
+FVector UWindSubsystem::GetVelocity() const
+{
+	return GetDirection() * (FMath::Max(0.0f, GWindMetres.GetValueOnGameThread()) * 100.0f * Strength);
+}
+
+float UWindSubsystem::GetGustAt(const FVector& World) const
+{
+	return WindGust(FVector2D(World.X, World.Y), Direction, 2.0f * PI / WaveLengthCm, GustPhase);
+}
+
+FVector UWindSubsystem::GetVelocityAt(const FVector& World) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (Sim)
+	{
+		const FVector Origin = Source->GetWorldOrigin();
+		const colony::CellPos Cell{FMath::FloorToInt32((World.X - Origin.X) * 0.01), FMath::FloorToInt32((World.Y - Origin.Y) * 0.01), 0};
+		if (Sim->map().inBounds(Cell) && !Sim->weather().outdoors(Cell))
+		{
+			return FVector::ZeroVector;  // under a roof
+		}
+	}
+	return GetVelocity() * (1.0f + 0.8f * GetGustAt(World));
+}
+
+FVector UWindSubsystem::GetHairWindAt(const FVector& World) const
+{
+	const float Share = FMath::Max(0.0f, GWindHair.GetValueOnGameThread());
+	return Share > 0.0f ? GetVelocityAt(World) * Share : FVector::ZeroVector;
+}
+
+FString UWindSubsystem::GetLevelName() const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+	if (GWindForce.GetValueOnGameThread() < 0.0f && Sim)
+	{
+		return UTF8_TO_TCHAR(colony::windLevelName(Sim->weather().windLevel()));
+	}
+	return Strength >= 1.9f ? TEXT("storm winds") : Strength >= 1.3f ? TEXT("windy") : Strength >= 0.45f ? TEXT("breezy") : TEXT("calm");
+}

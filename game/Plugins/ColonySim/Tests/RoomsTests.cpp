@@ -26,12 +26,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define ROOMS_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define ROOMS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool roomsOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(roomsOk, #__VA_ARGS__);                \
+        if (!roomsOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -416,15 +417,22 @@ TEST_CASE("Doors: a second pawn passes an open door without waiting, and a pawn 
     }
     const Entity door = sim.things().spawn("Door", CellPos{20, 24, 0});
     const Entity first = sim.things().spawn("Human", CellPos{20, 21, 0});
-    const Entity second = sim.things().spawn("Human", CellPos{20, 19, 0});
+    const Entity second = sim.things().spawn("Human", CellPos{22, 22, 0});
     ROOMS_REQUIRE(roomsWalk(sim, first, CellPos{20, 27, 0}) > 0);
     CHECK(roomsDoor(sim, door).open);
     const int hold = roomsDoor(sim, door).hold;
     CHECK(hold > 0);
     // The second pawn reaches the door while it is still open: no wait.
-    const int t = roomsWalk(sim, second, CellPos{20, 27, 0});
-    ROOMS_REQUIRE(t > 0);
-    CHECK(t < 60);  // 8 m at 4.6 m/s is about 54 steps; a wait would add 23
+    std::vector<CellPos> path;
+    ROOMS_REQUIRE(sim.pathfinder().findPath(CellPos{22, 22, 0}, CellPos{21, 27, 0}, path));  // to beside the first
+    const Mover& mover = sim.things().registry().get<Mover>(second);
+    sim.things().registry().get<Mover>(second).walkTo(22.5f, 22.5f, path);
+    for (int i = 0; i < 200 && !mover.arrived(); ++i) {
+        sim.step();
+        const Position& at = sim.things().registry().get<Position>(second);
+        CHECK((at.y > 25.0f || roomsDoor(sim, door).open));
+    }
+    CHECK(mover.arrived());
 
     // A pawn that stands in the doorway keeps it open for as long as it stays.
     const Entity waiter = sim.things().spawn("Human", CellPos{20, 24, 0});

@@ -2,6 +2,7 @@
 #include "ColonySim/Solids.h"
 
 #include "ColonySim/Cover.h"
+#include "ColonySim/Flood.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -240,9 +241,19 @@ void Map::setFlowing(CellPos c, bool present) {
     flowing_[static_cast<size_t>(index(c))] = present ? 1 : 0;
 }
 
+void Map::flowAt(CellPos c, float& vx, float& vy) const {
+    if (flood_ != nullptr && flood_->riverCurrent(c, vx, vy)) {
+        return;
+    }
+    baseFlowAt(c, vx, vy);
+}
+
 void Map::setFlow(CellPos c, float vx, float vy) {
     if (!onGround(c)) {
         return;
+    }
+    if (flood_ != nullptr) {
+        flood_->noteRiver();
     }
     if (flow_.empty()) {
         flow_.assign(static_cast<size_t>(width_) * static_cast<size_t>(height_) * 2, 0);
@@ -325,9 +336,25 @@ std::vector<uint32_t> Map::takeLostDecks() {
 }
 
 float Map::waterDepthAt(float x, float y, int level) const {
-    if (level != 0) {
-        return 0.0f;
+    if (level != 0 || flood_ != nullptr) {
+        // Moving water (docs/design/flood.md) stands over the fixed water or on its own, on any storey.
+        float flood = 0.0f;
+        if (flood_ != nullptr && x >= 0.0f && y >= 0.0f && x < static_cast<float>(width_) && y < static_cast<float>(height_)) {
+            const CellPos c{static_cast<int>(x), static_cast<int>(y), level};
+            const float s = inBounds(c) && !flood_->hidden(c) ? flood_->surface(c) : std::nanf("");
+            if (!std::isnan(s)) {
+                flood = std::max(0.0f, s - heightAt(x, y, level));
+            }
+        }
+        if (level != 0) {
+            return flood;
+        }
+        return std::max(flood, fixedWaterDepthAt(x, y));
     }
+    return fixedWaterDepthAt(x, y);
+}
+
+float Map::fixedWaterDepthAt(float x, float y) const {
     if (inOuterReach(x, y)) {
         const OuterLandPoint p = outer_->at(x, y);
         return std::isnan(p.waterLevel) ? 0.0f : std::max(0.0f, static_cast<float>(p.waterLevel - p.ground));
@@ -379,8 +406,15 @@ void Map::setLevelCorner(int corner, float metres) {
             const CellPos n{c.x + dx, c.y + dy, 0};
             if (inBounds(n)) {
                 cover_->markDirty(n);
+                noteFlood(n);
             }
         }
+    }
+}
+
+void Map::noteFlood(CellPos c) {
+    if (flood_ != nullptr) {
+        flood_->noteCell(c);
     }
 }
 
@@ -433,6 +467,32 @@ void Map::assignBases(const std::vector<CellPos>& cells, float base, bool plan) 
 }
 
 namespace {
+// The lowest corner of a footprint by the lie of the land: corners a structure beside it has already dug to its own base
+// don't count, or a wall built on up a hill cell by cell would never step up and be dug in ever deeper. With no other corner
+// left it is `lowest`.
+float mapNaturalLowest(const Map& map, CellRect rect, float lowest) {
+    float found = 1.0e9f;
+    for (int cy = rect.minY; cy <= rect.minY + rect.sizeY; ++cy) {
+        for (int cx = rect.minX; cx <= rect.minX + rect.sizeX; ++cx) {
+            if (!map.inBounds(CellPos{cx, cy, 0})) {
+                continue;
+            }
+            const float height = map.groundHeight(cx, cy);
+            bool dug = false;
+            for (int y = cy - 1; y <= cy && !dug; ++y) {
+                for (int x = cx - 1; x <= cx && !dug; ++x) {
+                    const CellPos c{x, y, 0};
+                    dug = map.inBounds(c) && !rect.contains(c) && map.levelBase(c) == height;  // NaN (not levelled) equals nothing
+                }
+            }
+            if (!dug) {
+                found = std::min(found, height);
+            }
+        }
+    }
+    return found < 1.0e9f ? found : lowest;
+}
+
 // The base for a footprint: its lowest corner snapped to the step, or a planned base beside it within the join.
 float mapChooseBase(const Map& map, CellRect rect, float natural) {
     const float snapped = std::round(natural / Map::kLevelStepM) * Map::kLevelStepM;
@@ -492,7 +552,7 @@ float Map::levelGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, natural);
+    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
     levelCells(cells, base);
     return base;
 }
@@ -515,7 +575,7 @@ float Map::planGround(CellRect rect) {
     float natural = 0.0f;
     float highest = 0.0f;
     cornerRange(rect, natural, highest);
-    const float base = mapChooseBase(*this, rect, natural);
+    const float base = mapChooseBase(*this, rect, mapNaturalLowest(*this, rect, natural));
     planCells(cells, base);
     return base;
 }
@@ -781,6 +841,7 @@ uint64_t Map::levelHash() const {
 
 void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obstacleDm) {
     ++buildingChanges_;
+    noteFlood(c);
     if (c.level != 0) {
         UpperChunk& chunk = upperChunkFor(c);
         const size_t i = upperSlot(c);
@@ -808,6 +869,7 @@ void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obsta
 }
 
 void Map::setObstacle(CellPos c, uint8_t obstacleDm) {
+    noteFlood(c);  // a door opening or closing
     if (c.level != 0) {
         upperChunkFor(c).obstacle[upperSlot(c)] = obstacleDm;
         return;
@@ -1030,6 +1092,11 @@ void Map::setGroundHeight(CellPos c, float metres) {
     }
     groundHeight_[static_cast<size_t>(index(c))] = metres;
     cover_->markDirty(c);
+    // A height is a corner shared by the four cells round it.
+    noteFlood(c);
+    noteFlood(CellPos{c.x - 1, c.y, 0});
+    noteFlood(CellPos{c.x, c.y - 1, 0});
+    noteFlood(CellPos{c.x - 1, c.y - 1, 0});
 }
 
 void Map::setTerrain(CellPos c, Terrain terrain) {
@@ -1044,6 +1111,7 @@ void Map::setTerrain(CellPos c, Terrain terrain) {
     const uint8_t obstacleBefore = obstacleDm(c);
     const bool wasRock = terrain_[i] == Terrain::Rock;
     terrain_[i] = terrain;
+    noteFlood(c);
     if (wasRock && terrain != Terrain::Rock && roof_[i] == Roof::Thick) {
         hollow_.push_back(static_cast<int>(i));  // mined out under the mountain's roof
         ++rockChanges_;
@@ -1087,11 +1155,45 @@ bool Map::setUpperFloor(CellPos c, bool floor) {
     }
     upperChunkFor(c).floor[upperSlot(c)] = floor ? 1 : 0;
     ++upperFloorChanges_;
+    noteFlood(c);
     regions_->markDirty(c);
     refreshWallClimbs(CellPos{c.x, c.y, c.level - 1}, true);  // the wall under it, and the walls it roofs the front of
     refreshWallClimbs(c, true);                                // a wall standing on this floor, and its neighbours'
     // The cell below gained or lost its roof; rooms below see it through buildingChanges.
     ++buildingChanges_;
+    return true;
+}
+
+DefId Map::upperFloorStyle(CellPos c) const {
+    if (c.level < 1 || !inBounds(c)) {
+        return DefId{};
+    }
+    const UpperChunk* chunk = upperChunk(c);
+    const int value = chunk != nullptr ? chunk->floor[upperSlot(c)] : 0;
+    return value >= 2 && static_cast<size_t>(value - 2) < floorStyles_.size() ? floorStyles_[static_cast<size_t>(value - 2)] : DefId{};
+}
+
+bool Map::setUpperFloorStyle(CellPos c, DefId style) {
+    if (!upperFloor(c)) {
+        return false;
+    }
+    uint8_t value = 1;
+    if (style.valid()) {
+        auto it = std::find(floorStyles_.begin(), floorStyles_.end(), style);
+        if (it == floorStyles_.end()) {
+            if (floorStyles_.size() >= 254) {
+                return false;
+            }
+            floorStyles_.push_back(style);
+            it = floorStyles_.end() - 1;
+        }
+        value = static_cast<uint8_t>(2 + (it - floorStyles_.begin()));
+    }
+    uint8_t& slot = upperChunkFor(c).floor[upperSlot(c)];
+    if (slot != value) {
+        slot = value;
+        ++upperFloorChanges_;
+    }
     return true;
 }
 
@@ -1129,6 +1231,11 @@ uint64_t Map::upperFloorHash() const {
             if (chunk->floor[static_cast<size_t>(i)] != 0) {
                 hash ^= static_cast<uint64_t>(k) * static_cast<uint64_t>(UpperChunk::kCells) + static_cast<uint64_t>(i);
                 hash *= 0x100000001B3ULL;
+                if (const uint8_t value = chunk->floor[static_cast<size_t>(i)]; value >= 2) {
+                    // A floor's look (the def that laid it), by def id, not the order the map met them in.
+                    hash ^= static_cast<uint64_t>(floorStyles_[static_cast<size_t>(value - 2)].value) + 0x51ULL;
+                    hash *= 0x100000001B3ULL;
+                }
             }
         }
     }

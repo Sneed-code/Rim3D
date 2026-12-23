@@ -32,7 +32,7 @@ The snapshot's `ThingView::markHunt` shows the mark.
   Test `Hunting: a hunter with a revolver brings a hare down`: 7 or 8 hares of 8 in three hours (before: 2).
 - The job ends when the animal is dead: `Husbandry::finishHunt` takes the mark off, sets the corpse's `collect` flag, counts it
   (`stats.hunted`) and sends `AnimalHunted`. It fails (and the colonist keeps away from that animal for ten minutes) when the mark is
-  taken off, the gun is gone, no path is found, or **15 minutes (`huntMaxSeconds`, ours) pass without a hit** (each new wound on the animal restarts the clock, `Job::count` the wounds seen and `Job::progress` the seconds into the hunt of the last hit; before, a deer that took longer than 15 minutes was given up and the hunt began again).
+  taken off, the gun is gone, no path is found, or **15 minutes (`huntMaxSeconds`, ours) pass without a hit**, counted from the first chance of a shot; the walk to the animal may take up to two hours (`huntReachSeconds`, ours; before 2026-12-22 it used up the 15 minutes, and half the hunts ended before a shot) (each new wound on the animal restarts the clock, `Job::count` the wounds seen and `Job::progress` the seconds into the hunt of the last hit; before, a deer that took longer than 15 minutes was given up and the hunt began again).
 - **Hunted animals turn on the hunter** through N5, not through anything new here: every bullet that hurts an animal calls
   `AnimalSystem::hurt`, which makes tuskers and predators fight back and lets any hurt animal turn manhunter by its chance
   ([animal-fights.md](animal-fights.md)); the colony alarm then calls the colonists up as for any enemy.
@@ -117,4 +117,4 @@ files load with none). The state hash adds them only when set, so older recordin
 - The butcher spot (70% yield) and tool cabinets next to the table, the mood effects of butchering and eating people, damaged
   corpses giving less (the wiki says 66%, marked "fact check") and rotting corpses.
 - A bill's "store in this stockpile" doesn't move meat and leather: they are carried like any item.
-- A hunted animal that drifts off the map edge stays marked; the hunter gives up after 15 minutes.
+- A hunted animal that drifts off the map edge stays marked; the hunter gives up when its time is up.

@@ -18,13 +18,14 @@ using namespace colony;
 // biome, climate and seed; the world goes in saves and replays.
 
 // Tests build without exceptions, so a failed must-have check ends the test case by returning.
-#define WORLD_SIM_REQUIRE(cond) \
-    do {                        \
-        CHECK(cond);            \
-        if (!(cond)) {          \
-            return;             \
-        }                       \
-    } while (false)
+#define WORLD_SIM_REQUIRE(cond)                          \
+    do {                                                 \
+        const bool worldsimOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(worldsimOk, #cond);                \
+        if (!worldsimOk) {                               \
+            return;                                      \
+        }                                                \
+    } while (0)
 
 namespace {
 

@@ -31,12 +31,14 @@ using namespace colony;
 
 // These tests check docs/design/focus.md: lock-on focus, footwork, blows at the downed and fight responses.
 
-#define FOCUS_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define FOCUS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool focusOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(focusOk);                                      \
+        if (!focusOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

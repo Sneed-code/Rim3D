@@ -13,12 +13,13 @@
 
 using namespace colony;
 
-#define B22_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define B22_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool b22Ok = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(b22Ok, #__VA_ARGS__);                \
+        if (!b22Ok) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

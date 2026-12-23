@@ -44,8 +44,8 @@ def lbf_model():
     return path
 
 
-def blender(mode, base, work):
-    cmd = [BLENDER, "-b", "--factory-startup", "-noaudio", "-P", os.path.join(HERE, "scan_skin_blend.py"), "--", mode, base, work]
+def blender(mode, base, work, *extra):
+    cmd = [BLENDER, "-b", "--factory-startup", "-noaudio", "-P", os.path.join(HERE, "scan_skin_blend.py"), "--", mode, base, work, *extra]
     result = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     lines = [l for l in result.stdout.splitlines() if l.startswith("[scan_skin") or "Error" in l or "Traceback" in l]
     print("\n".join("    " + l for l in lines))
@@ -132,6 +132,25 @@ def main():
         with open(os.path.join(work, f"{base}_landmarks.json"), "w", encoding="utf-8") as f:
             json.dump(found, f)
         blender("bake", base, work)
+        # The "MetaHuman mesh" skin (docs/design/scanned-skin.md): baked again onto the base wearing a MetaHuman's head
+        # (its MetaHumanHead morph), from that MetaHuman's own head.
+        mh = config.get("mhMesh", {}).get(base)
+        if mh:
+            print(f"[scan_skin] {base}: MetaHuman mesh skin from {mh}")
+            blender("bake", base, work, metahuman_dna(mh))
+
+
+def metahuman_dna(name):
+    """A MetaHuman DNA file (Epic's public MetaHuman-DNA-Calibration repository; MetaHuman licence: Unreal projects),
+    fetched into game/Saved/ScanSkin the first time."""
+    path = os.path.join(SCAN, name + ".dna")
+    if not os.path.exists(path) or os.path.getsize(path) < 1_000_000:
+        import urllib.request
+        url = f"https://raw.githubusercontent.com/EpicGames/MetaHuman-DNA-Calibration/main/data/dna_files/{name}.dna"
+        print("[scan_skin] fetching", url)
+        urllib.request.urlretrieve(url, path + ".part")
+        os.replace(path + ".part", path)
+    return path
 
 
 if __name__ == "__main__":

@@ -225,6 +225,7 @@ struct RaidRules {
     float retargetDistance = 8.0f; // the squad's target moves only when the nearest colonist is this far from it
     int edgeDepth = 2;             // cells in from the map edge a raid walks in at
     int alarmThinkEvery = 15;      // game seconds between alarm checks
+    float alarmUnseenHours = 2.0f;  // an alarm nobody sounded by hand ends when no enemy has been seen for this long
     float sightRange = 60.0f;      // a colonist spots an enemy this close with a line of sight
     float keepWorkingRadius = 20.0f;
     float defenseLine = 15.0f;     // a Defender with no spot holds this far from home toward the threat
@@ -245,6 +246,9 @@ struct RaidRules {
     // A colonist whose food falls under this (NeedRules food.ravenousBelow) leaves the alarm's call to eat, and comes
     // back once fed (C25: an infestation kept the alarm on for days and colonists starved at their posts).
     float alarmEatBelow = 0.125f;
+    // One with no rest left leaves it to sleep, until it has this much again (ours).
+    float alarmSleepBelow = 0.001f;
+    float alarmSleptEnough = 0.3f;
     float dropMinDistance = 8.0f;      // pods land this far from the target...
     float dropMaxDistance = 24.0f;     // ...to this far
     float sapDamage = 4.0f;            // hit points a digging raider takes off its wall each second
@@ -301,6 +305,8 @@ public:
     }
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
+    // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
+    void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
     void setTraitPoints(int points) { traitPoints_ = points; }
     // A bullet or blow hurt `victim` (CombatSystem's hurt hook): a routed raider caught by its attacker fights back.
@@ -380,7 +386,7 @@ public:
     // A Faction id for a Factions def: the same def always gets the same id.
     FactionId factionId(const std::string& faction);
     DefenseRole roleOf(Entity pawn) const;
-    // Too hungry to answer the alarm (`RaidRules::alarmEatBelow`): it is let off to eat, unless an enemy that can see it is
+    // Too hungry or tired to answer the alarm (`RaidRules::alarmEatBelow`, `alarmSleepBelow`): it is let off to eat or sleep, unless an enemy that can see it is
     // within `keepWorkingRadius`.
     bool excusedToEat(Entity pawn) const;
 
@@ -472,6 +478,7 @@ private:
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, uint64_t, bool)> looks_;
+    std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;
     std::vector<std::pair<Entity, Entity>> underFire_;  // (colonist, attacker) hurt this step; emptied by takeFire

@@ -224,6 +224,7 @@ JobSystem::StepResult JobSystem::billFinish(Entity pawn, Job& job, std::string& 
         dropNewItems(pawn, product.item, product.count, &used, recipe, storeZone);
         made += product.count;
     }
+    bills_->finished(job.site, *recipe);  // a flying machine made or mended on the star port's pad
     const DefId recipeDef = recipe->def;
     const bool ended = bills_->iterationDone(job.site, job.bill);
     Event event;

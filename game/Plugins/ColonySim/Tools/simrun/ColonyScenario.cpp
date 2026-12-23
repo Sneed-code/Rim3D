@@ -1,4 +1,5 @@
 #include "ColonyScenario.h"
+#include "SoakWatch.h"
 
 #include <chrono>
 
@@ -38,6 +39,7 @@
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/World.h"
 
 #include <algorithm>
 #include <array>
@@ -46,6 +48,7 @@
 #include <cstring>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -324,14 +327,37 @@ void printIllness(const Sim& sim, Entity pawn, const char* prefix) {
 }  // namespace
 
 int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDatabase> defs, bool verbose, bool year, const std::string& narrator,
-        const std::string& start) {
+        const std::string& start, const SoakOptions& soak) {
     SimSettings settings{seed, mapSize, 0, 0};
     settings.scenario = start.empty() ? "Crashlanded" : start;
     // A start with a biome of its own (the tropical CrashlandedRainforest) lands on a world tile of that biome.
     const Def* startDef = defs->find("Scenarios", settings.scenario);
     settings.world.enabled = startDef != nullptr && startDef->text("biome", "TemperateForest") != "TemperateForest";
     settings.wildAnimals = year ? 100 : 0;
+    if (!soak.biome.empty()) {
+        // --biome: the same start on a tile of another biome.
+        StartCriteria criteria;
+        criteria.biome = soak.biome;
+        criteria.seed = seed;
+        settings.world.enabled = true;
+        settings.world.startTile = World::generate(*defs, seed).suggestStartTile(criteria);
+        if (settings.world.startTile < 0) {
+            std::fprintf(stderr, "colony scenario: this world has no start tile of biome %s\n", soak.biome.c_str());
+            return 2;
+        }
+    }
     Sim sim(settings, defs);
+    std::unique_ptr<soakwatch::SoakWatch> watch;
+    if (soak.on) {
+        watch = std::make_unique<soakwatch::SoakWatch>(defs, soak.reloadHours, soak.dumpBase);
+    }
+    // Every command goes to the soak watch's copy too, which must play the same game.
+    const auto order = [&](Command command) {
+        if (watch && watch->copy() != nullptr) {
+            watch->copy()->submit(command);
+        }
+        return sim.submit(std::move(command));
+    };
     if (!sim.setupErrors().empty()) {
         for (const std::string& e : sim.setupErrors()) {
             std::fprintf(stderr, "%s\n", e.c_str());
@@ -387,33 +413,33 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         plan("ButcherTable", "WoodLog", -2, 6);  // outside the west wall, beside the stockpile: hunted animals are cut up here (N2)
     }
     for (const Plan& p : plans) {
-        sim.submit(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
+        order(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
     }
     const CellRect roomRect{origin.x, origin.y, kRoomWidth, kRoomHeight, 0};
     if (!narrator.empty()) {
-        sim.submit(SetNarratorCommand{narrator, ""});  // the year scenario (C25): the narrator sends its incidents
+        order(SetNarratorCommand{narrator, ""});  // the year scenario (C25): the narrator sends its incidents
     }
     if (year) {
         // The player has the colony's research done at the start: hydroponics (and the electricity it needs) is
         // what the greenhouse is made of.
-        sim.submit(UnlockResearchCommand{"Electricity"});
-        sim.submit(UnlockResearchCommand{"Hydroponics"});
-        sim.submit(UnlockResearchCommand{"PassiveCooler"});  // neolithic: the rainforest's heat waves (see the heat plan)
+        order(UnlockResearchCommand{"Electricity"});
+        order(UnlockResearchCommand{"Hydroponics"});
+        order(UnlockResearchCommand{"PassiveCooler"});  // neolithic: the rainforest's heat waves (see the heat plan)
         for (const char* project : {"SolarPanel", "Battery", "GunTurrets"}) {  // the defence plan's gun post
-            sim.submit(UnlockResearchCommand{project});
+            order(UnlockResearchCommand{project});
         }
     }
     if (year) {
         // The year run: a rice field beside the room and a stockpile for its harvest, so the colony can live on.
-        sim.submit(CreateStockpileCommand{CellRect{origin.x - 8, origin.y, 6, 6, 0}});
+        order(CreateStockpileCommand{CellRect{origin.x - 8, origin.y, 6, 6, 0}});
         // Food to last until the first harvest (the script has no hunting yet): 32 stacks of survival meals.
         for (int i = 0; i < 32; ++i) {
-            sim.submit(SpawnThingCommand{"MealSurvivalPack", CellPos{origin.x - 8 + i % 6, origin.y + 1 + i / 6, 0}, 20});
+            order(SpawnThingCommand{"MealSurvivalPack", CellPos{origin.x - 8 + i % 6, origin.y + 1 + i / 6, 0}, 20});
         }
     }
     // A wood floor inside the room (C17): dirt tracked in from the bare ground gets dropped on it,
     // and the colonists clean it.
-    sim.submit(PlaceFloorCommand{CellRect{origin.x + 1, origin.y + 1, kRoomWidth - 2, kRoomHeight - 2, 0}, "WoodFloor"});
+    order(PlaceFloorCommand{CellRect{origin.x + 1, origin.y + 1, kRoomWidth - 2, kRoomHeight - 2, 0}, "WoodFloor"});
 
     // The marks: the nearest rock, trees and berry bushes the colonists can walk up to.
     struct Candidate {
@@ -453,14 +479,14 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     nearest(rock);
     nearest(trees);
     nearest(bushes);
-    if (rock.empty() || trees.empty() || bushes.empty()) {
+    if (!soak.on && (rock.empty() || trees.empty() || bushes.empty())) {  // a desert may have no trees or bushes
         std::fprintf(stderr, "colony scenario: nothing to mine (%zu), chop (%zu) or pick (%zu) within %d cells of the landing\n",
                      rock.size(), trees.size(), bushes.size(), kMarkRadius);
         return 2;
     }
     const auto mark = [&](const std::vector<Candidate>& list, size_t limit, DesignationKind kind) {
         for (size_t i = 0; i < list.size() && i < limit; ++i) {
-            sim.submit(DesignateCommand{CellRect{list[i].cell.x, list[i].cell.y, 1, 1, 0}, kind});
+            order(DesignateCommand{CellRect{list[i].cell.x, list[i].cell.y, 1, 1, 0}, kind});
         }
         return std::min(list.size(), limit);
     };
@@ -504,7 +530,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         }
         for (size_t c = 0; c < crew.size() && c < 2; ++c) {
             const DefenseRole role = c == 0 ? DefenseRole::Medic : DefenseRole::Firefighter;
-            sim.submit(SetDefenseRoleCommand{crew[c], static_cast<uint8_t>(role), false, CellPos{}});
+            order(SetDefenseRoleCommand{crew[c], static_cast<uint8_t>(role), false, CellPos{}});
         }
     }
 
@@ -527,7 +553,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         const char* const loose[] = {"Gun_PumpShotgun", "Gun_Revolver", "Gun_Revolver"};
         int n = 0;
         for (const char* def : loose) {
-            sim.submit(SpawnThingCommand{def, freeCellNear(sim, CellPos{origin.x + 2 + n, origin.y + kRoomHeight + 2, 0}), 1});
+            order(SpawnThingCommand{def, freeCellNear(sim, CellPos{origin.x + 2 + n, origin.y + kRoomHeight + 2, 0}), 1});
             ++n;
         }
     }
@@ -560,7 +586,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             if (health == nullptr || health->dead || gear == nullptr || gear->weapon != kNoEntity || !gear->stowed.empty()) {
                 continue;
             }
-            sim.submit(CarryWeaponCommand{pawn, loose[next++].second});
+            order(CarryWeaponCommand{pawn, loose[next++].second});
             ++handed;
         }
         return handed;
@@ -705,6 +731,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         const auto stepStart = std::chrono::steady_clock::now();
         sim.step();
         const double stepMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - stepStart).count();
+        if (watch) {
+            watch->afterStep(sim);
+        }
         if (stepMs > worstStepMs) {
             worstStepMs = stepMs;
             worstStepAt = i;
@@ -950,15 +979,15 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             if (moundSet != avoidMounds) {
                 if (moundSet.empty()) {
                     if (avoidArea != 0) {
-                        sim.submit(DeleteAreaCommand{avoidArea});
+                        order(DeleteAreaCommand{avoidArea});
                         avoidArea = 0;
                     }
                     avoidMounds = moundSet;
                 } else if (avoidArea == 0 && !avoidAreaAsked) {
-                    sim.submit(CreateAreaCommand{"Away from the hives"});
+                    order(CreateAreaCommand{"Away from the hives"});
                     avoidAreaAsked = true;  // painted once it exists, next time round
                 } else if (avoidArea != 0) {
-                    sim.submit(PaintAreaCommand{avoidArea, CellRect{0, 0, sim.map().width(), sim.map().height(), 0}, true});
+                    order(PaintAreaCommand{avoidArea, CellRect{0, 0, sim.map().width(), sim.map().height(), 0}, true});
                     for (const HiveSpot& h : hives) {
                         const int hx = static_cast<int>(std::floor(h.x));
                         const int hy = static_cast<int>(std::floor(h.y));
@@ -966,7 +995,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         const int y0 = std::max(0, hy - kHiveAvoid);
                         const int x1 = std::min(sim.map().width() - 1, hx + kHiveAvoid);
                         const int y1 = std::min(sim.map().height() - 1, hy + kHiveAvoid);
-                        sim.submit(PaintAreaCommand{avoidArea, CellRect{x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0}, false});
+                        order(PaintAreaCommand{avoidArea, CellRect{x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0}, false});
                     }
                     avoidMounds = moundSet;
                     ++avoidPaints;
@@ -986,7 +1015,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     if (sim.things().spawned(pawn) && sim.fighters().factionOf(pawn) == kPlayerFaction && !reg.all_of<Prisoner>(pawn) &&
                         !reg.all_of<Visitor>(pawn) && sim.areas().areaOf(pawn) != avoidArea &&
                         !(reg.all_of<Health>(pawn) && reg.get<Health>(pawn).dead)) {
-                        sim.submit(AssignAreaCommand{pawn, avoidArea});
+                        order(AssignAreaCommand{pawn, avoidArea});
                     }
                 }
             }
@@ -1022,7 +1051,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 for (const Entity h : hunters) {
                     const Fighter* f = reg.valid(h) ? reg.try_get<Fighter>(h) : nullptr;
                     if (f != nullptr && f->drafted && !sim.health().incapacitated(h)) {
-                        sim.submit(DraftCommand{h, false});
+                        order(DraftCommand{h, false});
                     }
                 }
                 hunters.clear();
@@ -1062,7 +1091,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         for (const Entity h : hunters) {
                             const Fighter* f = reg.try_get<Fighter>(h);
                             if (f == nullptr || !f->drafted) {
-                                sim.submit(DraftCommand{h, true});
+                                order(DraftCommand{h, true});
                             }
                         }
                         hiveHunt = true;
@@ -1102,7 +1131,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             CellPos rally;
                             if (standNear(hive->x + dx / d * back, hive->y + dy / d * back, rally)) {
                                 for (const Entity h : hunters) {
-                                    sim.submit(MoveOrderCommand{h, rally});
+                                    order(MoveOrderCommand{h, rally});
                                 }
                             }
                             hiveHuntRally = hive->e;
@@ -1121,7 +1150,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             }
                             const Fighter* f = reg.try_get<Fighter>(h);
                             if (f != nullptr && f->drafted && f->forcedTarget != best && reg.all_of<Posture>(best)) {
-                                sim.submit(AttackOrderCommand{h, best});
+                                order(AttackOrderCommand{h, best});
                             }
                         }
                     } else if (hive != nullptr) {
@@ -1133,7 +1162,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             CellPos spot;
                             if (standNear(hive->x + dx / d * 5.0f, hive->y + dy / d * 5.0f, spot)) {
                                 for (const Entity h : hunters) {
-                                    sim.submit(MoveOrderCommand{h, spot});
+                                    order(MoveOrderCommand{h, spot});
                                 }
                             }
                             hiveHuntRally = hive->e;
@@ -1146,9 +1175,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                 continue;
                             }
                             if (f->forcedTarget != kNoEntity) {
-                                sim.submit(AttackOrderCommand{h, kNoEntity});
+                                order(AttackOrderCommand{h, kNoEntity});
                             } else if (std::hypot(hp.x - hive->x, hp.y - hive->y) <= 12.0f && sim.combat().shotReadyIn(h) == 0) {
-                                sim.submit(ShootCommand{h, kNoEntity, hive->x, hive->y, sim.map().heightAt(hive->x, hive->y) + 0.4f, false});
+                                order(ShootCommand{h, kNoEntity, hive->x, hive->y, sim.map().heightAt(hive->x, hive->y) + 0.4f, false});
                                 ++hivesShot;
                             }
                         }
@@ -1294,7 +1323,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         std::fprintf(stderr, "rice field at %d,%d\n", site.x, site.y);
                     }
                     fields.push_back(CellRect{site.x, site.y, 14, 10, 0});
-                    sim.submit(CreateGrowingZoneCommand{fields.back(), "Plant_Rice"});
+                    order(CreateGrowingZoneCommand{fields.back(), "Plant_Rice"});
                 }
                 // A healroot patch for herbal medicine, if anyone can sow it (Plants 8): what the wounds are tended with.
                 bool sower = false;
@@ -1309,7 +1338,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 std::vector<CellRect> taken = fields;
                 taken.push_back(shedRing);
                 if (sower && findGreenhouseSite(sim, landing, roomRect, herbs, kHealrootWidth, kHealrootHeight, taken)) {
-                    sim.submit(CreateGrowingZoneCommand{CellRect{herbs.x, herbs.y, kHealrootWidth, kHealrootHeight, 0}, "Plant_Healroot"});
+                    order(CreateGrowingZoneCommand{CellRect{herbs.x, herbs.y, kHealrootWidth, kHealrootHeight, 0}, "Plant_Healroot"});
                     healrootRect = CellRect{herbs.x, herbs.y, kHealrootWidth, kHealrootHeight, 0};
                     if (verbose) {
                         std::fprintf(stderr, "healroot at %d,%d\n", herbs.x, herbs.y);
@@ -1321,30 +1350,38 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 // Winter coming: a campfire in the room (colonists with Hauling keep it in wood), more trees marked for it, and the
                 // stock of warm clothes the script has no way to make yet (cloth is not grown): a parka and a tuque for each.
                 winterReady = true;
-                sim.submit(PlaceBlueprintCommand{"Campfire", "", CellPos{origin.x + 1, origin.y + 1, 0}, Rot4::North});
+                order(PlaceBlueprintCommand{"Campfire", "", CellPos{origin.x + 1, origin.y + 1, 0}, Rot4::North});
                 int marksNow = 0;
                 for (const Candidate& tree : trees) {
                     const DefId plant = sim.plants().defAt(tree.cell);
                     if (marksNow < kWinterTrees && plant.valid() && isTree(sim, plant) && sim.plants().growth(tree.cell) >= 0.95f) {
-                        sim.submit(DesignateCommand{CellRect{tree.cell.x, tree.cell.y, 1, 1, 0}, DesignationKind::CutPlant});
+                        order(DesignateCommand{CellRect{tree.cell.x, tree.cell.y, 1, 1, 0}, DesignationKind::CutPlant});
                         ++marksNow;
                     }
                 }
                 const DefId cloth = defs->idOf("Things", "Cloth");
                 for (size_t k = 0; k < colonists.size() * 2; ++k) {
                     std::string why;
-                    sim.apparel().make(defs->idOf("Things", k % 2 == 0 ? "Apparel_Parka" : "Apparel_Tuque"), cloth, -1,
-                                       freeCellNear(sim, CellPos{origin.x + 2 + static_cast<int>(k), origin.y - 2, 0}), &why);
+                    const CellPos at = freeCellNear(sim, CellPos{origin.x + 2 + static_cast<int>(k), origin.y - 2, 0});
+                    const DefId piece = defs->idOf("Things", k % 2 == 0 ? "Apparel_Parka" : "Apparel_Tuque");
+                    sim.apparel().make(piece, cloth, -1, at, &why);
+                    if (watch && watch->copy() != nullptr) {
+                        watch->copy()->apparel().make(piece, cloth, -1, at, &why);
+                    }
                 }
             }
-            if (year && !shedPlanned && sim.time().day() >= kShedDay) {
-                // The winter larder: a roofed room of steel near the landing with a food stockpile inside.
-                shedPlanned = true;
-                CellPos shedOrigin;
-                if (!findGreenhouseSite(sim, landing, roomRect, shedOrigin, kShedWidth, kShedHeight)) {
-                    std::fprintf(stderr, "colony scenario: no room for the storeroom\n");
+            CellPos shedOrigin;
+            if (year && !shedPlanned && sim.time().day() >= kShedDay &&
+                !findGreenhouseSite(sim, landing, roomRect, shedOrigin, kShedWidth, kShedHeight)) {
+                std::fprintf(stderr, "colony scenario: no room for the storeroom\n");
+                if (!soak.on) {
                     return 2;
                 }
+                shedPlanned = true;  // the bug watch plays on without one
+                shedFiltered = true;
+            } else if (year && !shedPlanned && sim.time().day() >= kShedDay) {
+                // The winter larder: a roofed room of steel near the landing with a food stockpile inside.
+                shedPlanned = true;
                 if (verbose) {
                     std::fprintf(stderr, "storeroom at %d,%d\n", shedOrigin.x, shedOrigin.y);
                 }
@@ -1362,9 +1399,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     shed("Wall", kShedWidth - 1, y);
                 }
                 for (const Plan& p : shedPlans) {
-                    sim.submit(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
+                    order(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
                 }
-                sim.submit(CreateStockpileCommand{CellRect{shedOrigin.x + 1, shedOrigin.y + 1, kShedWidth - 2, kShedHeight - 2, 0},
+                order(CreateStockpileCommand{CellRect{shedOrigin.x + 1, shedOrigin.y + 1, kShedWidth - 2, kShedHeight - 2, 0},
                                                   StoragePriority::Important});
             } else if (shedPlanned && !shedFiltered) {
                 // Food, medicine and components only (in the open the crash site's medicine and components weather away in a
@@ -1376,18 +1413,22 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         const Def& def = defs->get(d);
                         const bool keep = def.has("ingestible") || def.defName().rfind("Medicine", 0) == 0 || def.defName().rfind("Component", 0) == 0;
                         if ((def.text("category") == "Item" && !keep) || def.text("category") == "Pawn") {
-                            sim.submit(SetStockpileAllowedCommand{zone->id, def.defName(), false});
+                            order(SetStockpileAllowedCommand{zone->id, def.defName(), false});
                         }
                     }
                     shedFiltered = true;
                 }
             }
-            if (year && !greenhousePlanned && sim.time().day() >= kGreenhouseDay) {
-                greenhousePlanned = true;
-                if (!findGreenhouseSite(sim, landing, roomRect, greenOrigin, kGreenWidth, kGreenHeight, {shedRect, postRect})) {
-                    std::fprintf(stderr, "colony scenario: no room for the greenhouse\n");
+            if (year && !greenhousePlanned && sim.time().day() >= kGreenhouseDay &&
+                !findGreenhouseSite(sim, landing, roomRect, greenOrigin, kGreenWidth, kGreenHeight, {shedRect, postRect})) {
+                std::fprintf(stderr, "colony scenario: no room for the greenhouse\n");
+                if (!soak.on) {
                     return 2;
                 }
+                greenhousePlanned = true;
+                greenZoneMade = true;  // no basins to wait for
+            } else if (year && !greenhousePlanned && sim.time().day() >= kGreenhouseDay) {
+                greenhousePlanned = true;
                 if (verbose) {
                     std::fprintf(stderr, "greenhouse at %d,%d\n", greenOrigin.x, greenOrigin.y);
                 }
@@ -1418,7 +1459,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 green("StandingLamp", "", 3, 4);
                 green("StandingLamp", "", 5, 4);
                 for (const Plan& p : greenPlans) {
-                    sim.submit(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
+                    order(PlaceBlueprintCommand{p.defName, p.stuff, p.cell, p.rot});
                 }
             }
             if (year && !defencePlanned && shedPlanned && sim.time().day() >= kDefenceDay) {
@@ -1427,7 +1468,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 defencePlanned = true;
                 const auto defence = [&](const char* def, const char* stuff, CellPos c, Rot4 rot = Rot4::North) {
                     defencePlans.push_back(Plan{defs->idOf("Things", def), def, stuff, c, rot});
-                    sim.submit(PlaceBlueprintCommand{def, stuff, c, rot});
+                    order(PlaceBlueprintCommand{def, stuff, c, rot});
                 };
                 // The gun post: a row of conduits along its south edge (y = 0) joining a solar panel (4 by 4, x 3..6, y 1..4),
                 // a battery (x 1, y 1..2) for the nights, and a mini-turret at each end (x 0 and x 9, y 1), 9 m apart.
@@ -1592,7 +1633,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             const CellPos c{x, y, 0};
                             if (sim.map().inBounds(c) && sim.plants().has(c) && sim.farming().zoneAt(c) == kNoGrowingZone &&
                                 sim.designations().at(c) == DesignationKind::None) {
-                                sim.submit(DesignateCommand{CellRect{x, y, 1, 1, 0}, DesignationKind::CutPlant});
+                                order(DesignateCommand{CellRect{x, y, 1, 1, 0}, DesignationKind::CutPlant});
                                 ++firebreakMarks;
                             }
                         }
@@ -1626,7 +1667,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     }
                     int& last = careSet[pawn];
                     if (last != care + 1) {
-                        sim.submit(SetMedicalCareCommand{pawn, care == 2 ? "Best" : care == 1 ? "NoMedicine" : "Herbal"});
+                        order(SetMedicalCareCommand{pawn, care == 2 ? "Best" : care == 1 ? "NoMedicine" : "Herbal"});
                         last = care + 1;
                     }
                 }
@@ -1659,7 +1700,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                 const float each = sim.trade().unitPrice(defs->get(rice), false, improvement);
                                 const int count = each > 0.0f ? std::min(spare, static_cast<int>(static_cast<float>(visit.silver) / each)) : 0;
                                 if (count > 0) {
-                                    sim.submit(TradeCommand{visit.id, negotiator, {}, {TradeLine{"RawRice", count}}, -1});
+                                    order(TradeCommand{visit.id, negotiator, {}, {TradeLine{"RawRice", count}}, -1});
                                     riceSold += count;
                                     if (verbose) {
                                         std::fprintf(stderr, "    trade: sell %d rice to the %s trader\n", count, visit.faction.c_str());
@@ -1688,7 +1729,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                 }
                             }
                             if (!buy.empty()) {
-                                sim.submit(TradeCommand{visit.id, negotiator, buy, {}, -1});
+                                order(TradeCommand{visit.id, negotiator, buy, {}, -1});
                                 if (verbose) {
                                     for (const TradeLine& line : buy) {
                                         std::fprintf(stderr, "    trade: buy %d %s from the %s trader\n", line.count, line.thing.c_str(), visit.faction.c_str());
@@ -1716,7 +1757,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         const int priority = k < kSpecialists ? 1 : (std::strcmp(work, "Doctor") == 0 ? 4 : 0);
                         int& last = workSet[{able[k], work}];
                         if (last != priority + 1) {
-                            sim.submit(SetWorkPriorityCommand{able[k], work, priority});
+                            order(SetWorkPriorityCommand{able[k], work, priority});
                             last = priority + 1;
                         }
                     }
@@ -1729,7 +1770,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     basins += b != kNoEntity ? 1 : 0;  // blueprints and frames are not on the building layer
                 }
                 if (basins == kGreenBasins) {
-                    sim.submit(CreateGrowingZoneCommand{CellRect{greenOrigin.x + 1, greenOrigin.y + 2, kGreenBasins, 1, 0}, "Plant_Rice"});
+                    order(CreateGrowingZoneCommand{CellRect{greenOrigin.x + 1, greenOrigin.y + 2, kGreenBasins, 1, 0}, "Plant_Rice"});
                     greenZoneMade = true;
                     if (verbose) {
                         std::fprintf(stderr, "    greenhouse basins built, rice zone made\n");
@@ -1812,10 +1853,10 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                 for (const ThingView& t : snapshot.things) {
                     if (billedButcher != t.id && t.category == ThingCategory::Building && t.stage == ConstructionStage::Built &&
                         defs->get(t.def).defName() == "ButcherTable") {
-                        sim.submit(AddBillCommand{t.id, "ButcherCorpse", BillMode::Forever, 1});
+                        order(AddBillCommand{t.id, "ButcherCorpse", BillMode::Forever, 1});
                         // Only corpses within 40 m: with no limit the butcher walks across the map to a wolf's kill. People stay
                         // out of the filter, as by default.
-                        sim.submit(SetBillOptionsCommand{t.id, 1, 0, 20, 40.0f, 0, 0, 0, {"Human"}});
+                        order(SetBillOptionsCommand{t.id, 1, 0, 20, 40.0f, 0, 0, 0, {"Human"}});
                         billedButcher = t.id;
                     }
                 }
@@ -1834,7 +1875,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                         const float away = std::hypot(pos.x - static_cast<float>(landing.x), pos.y - static_cast<float>(landing.y));
                         if (care != nullptr && care->markHunt) {
                             if (away > kHuntLeash) {
-                                sim.submit(MarkAnimalCommand{animal, "Hunt", false});  // it ran off: the hunter would follow it for good
+                                order(MarkAnimalCommand{animal, "Hunt", false});  // it ran off: the hunter would follow it for good
                             } else {
                                 ++marked;
                             }
@@ -1847,23 +1888,23 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     }
                     std::sort(prey.begin(), prey.end());
                     for (size_t k = 0; marked < kHuntMarks && k < prey.size(); ++k, ++marked) {
-                        sim.submit(MarkAnimalCommand{prey[k].second, "Hunt", true});
+                        order(MarkAnimalCommand{prey[k].second, "Hunt", true});
                     }
                 }
             }
             if (stove != kNoEntity && stove != billedStove) {
                 // Cook until there are 8 meals on the map, so the stove keeps the colony fed.
-                sim.submit(AddBillCommand{stove, "CookMealSimple", BillMode::UntilHave, year ? 30 : 8});
+                order(AddBillCommand{stove, "CookMealSimple", BillMode::UntilHave, year ? 30 : 8});
                 billedStove = stove;
             }
             if (craftingSpot != kNoEntity && !clubBillAdded) {
                 // One club, made of chopped wood by whoever has Crafting work.
-                sim.submit(AddBillCommand{craftingSpot, "MakeClub", BillMode::Count, 1});
+                order(AddBillCommand{craftingSpot, "MakeClub", BillMode::Count, 1});
                 clubBillAdded = true;
             }
             if (!bedsAssigned && static_cast<int>(beds.size()) >= kBeds && colonists.size() >= static_cast<size_t>(kBeds)) {
                 for (int b = 0; b < kBeds; ++b) {
-                    sim.submit(AssignBedCommand{beds[static_cast<size_t>(b)], colonists[static_cast<size_t>(b)]});
+                    order(AssignBedCommand{beds[static_cast<size_t>(b)], colonists[static_cast<size_t>(b)]});
                 }
                 bedsAssigned = true;
             }
@@ -1905,7 +1946,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                             // Barricades too: the steel is for the turrets, the solar panel and the battery.
                             const bool wall = p.defName == "Wall" || p.defName == "Door" || p.defName == "Barricade";
                             const std::string stuff = wall && p.stuff == "Steel" && steelLeft < kRebuildSteelReserve ? "WoodLog" : p.stuff;
-                            sim.submit(PlaceBlueprintCommand{p.defName, stuff, p.cell, p.rot});
+                            order(PlaceBlueprintCommand{p.defName, stuff, p.cell, p.rot});
                             ++rebuilt;
                         }
                     }
@@ -1919,7 +1960,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                     for (int y = 1; y < kRoomHeight - 1 && coolersPlanned < kHeatCoolers; ++y) {
                         const CellPos c{origin.x + x, origin.y + y, 0};
                         if (sim.map().buildingAt(c) == kNoEntity && sim.construction().siteAt(c) == kNoEntity) {
-                            sim.submit(PlaceBlueprintCommand{"PassiveCooler", "", c, Rot4::North});
+                            order(PlaceBlueprintCommand{"PassiveCooler", "", c, Rot4::North});
                             plans.push_back(Plan{defs->idOf("Things", "PassiveCooler"), "PassiveCooler", "", c, Rot4::North});
                             ++coolersPlanned;
                         }
@@ -2121,6 +2162,10 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         for (const auto& [cause, n] : animalDeaths) {
             std::printf("{\"otherDeaths\":{\"cause\":\"%s\",\"count\":%d}}\n", cause.c_str(), n);
         }
+    }
+
+    if (watch) {
+        watch->report();
     }
 
     // The checks.

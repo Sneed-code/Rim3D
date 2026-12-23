@@ -29,12 +29,13 @@
 
 using namespace colony;
 
-#define DISASTER_REQUIRE(...)  \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define DISASTER_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool disasterOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(disasterOk, #__VA_ARGS__);                \
+        if (!disasterOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {
@@ -464,6 +465,27 @@ TEST_CASE("Disasters: a game with a flare and a storm on saves and loads to the 
     disasterRun(*sim, 400);
     disasterRun(*loaded.sim, 400);
     CHECK(loaded.sim->stateHash() == sim->stateHash());
+}
+
+TEST_CASE("Disasters: a game loaded in the middle of a solar flare stays dark") {
+    // The grid stepped once before the loaded game knew of the flare: the lights came on and the batteries were drained
+    // (soak, tundra 256 seed 4 day 59).
+    const auto sim = disasterSim();
+    const Entity lamp = disasterPowerLine(*sim);
+    disasterRun(*sim, 3);
+    DISASTER_REQUIRE(disasterFire(*sim, "SolarFlare") != nullptr);
+    sim->disasters().begin(DisasterKind::VolcanicWinter, 100.0);
+    disasterRun(*sim, 100);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), disasterDefs());
+    DISASTER_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->power().blackout());
+    CHECK(loaded.sim->weather().skyGlow() == sim->weather().skyGlow());
+    for (int i = 0; i < 3; ++i) {
+        sim->step();
+        loaded.sim->step();
+        CHECK_FALSE(loaded.sim->power().powered(lamp));
+        CHECK(loaded.sim->stateHash() == sim->stateHash());
+    }
 }
 
 TEST_CASE("Disasters: the same seed and commands give the same game") {

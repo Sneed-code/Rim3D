@@ -24,12 +24,13 @@
 
 using namespace colony;
 
-#define BUILDPLAN_REQUIRE(...) \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BUILDPLAN_REQUIRE(...)                                   \
+    do {                                                         \
+        const bool buildplanOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(buildplanOk, #__VA_ARGS__);                \
+        if (!buildplanOk) {                                      \
+            return;                                              \
+        }                                                        \
     } while (0)
 
 namespace {

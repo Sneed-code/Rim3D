@@ -26,12 +26,14 @@
 
 using namespace colony;
 
-#define TOOLS_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TOOLS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool toolsOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(toolsOk);                                      \
+        if (!toolsOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

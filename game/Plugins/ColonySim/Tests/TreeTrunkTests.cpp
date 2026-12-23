@@ -24,12 +24,14 @@ using namespace colony;
 // docs/design/structure-damage.md "Trees in the way" and "Falling trees": tree trunks are solid posts that paths avoid
 // and walkers steer round; a tree taken down says which way it falls.
 
-#define TRUNK_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TRUNK_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool trunkOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(trunkOk);                                      \
+        if (!trunkOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

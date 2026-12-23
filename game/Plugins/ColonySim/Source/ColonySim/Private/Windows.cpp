@@ -61,7 +61,7 @@ Entity Windows::wallAt(CellPos c) const {
     const Thing* thing = reg.try_get<Thing>(wall);
     const Footprint* footprint = reg.try_get<Footprint>(wall);
     if (thing == nullptr || footprint == nullptr || footprint->sizeX != 1 || footprint->sizeY != 1 ||
-        !defs_.get(thing->def).flag("building.takesWindow")) {
+        !(defs_.get(thing->def).flag("building.takesWindow") || defs_.get(thing->def).has("building.glazed"))) {
         return kNoEntity;
     }
     return wall;
@@ -107,7 +107,14 @@ std::string Windows::whyNotRemove(CellPos c) const {
     if (!map_.inBounds(c)) {
         return "off the map";
     }
-    return at(c) == nullptr ? "there is no window there" : std::string();
+    if (at(c) == nullptr) {
+        return "there is no window there";
+    }
+    const Entity wall = wallAt(c);
+    if (defs_.get(things_.registry().get<Thing>(wall).def).has("building.glazed")) {
+        return "a glass house wall is glass; take the wall down instead";  // docs/design/glass-houses.md
+    }
+    return {};
 }
 
 bool Windows::add(CellPos c) {
@@ -147,8 +154,15 @@ void Windows::apply(Entity wall) {
     if (footprint == nullptr || thing == nullptr) {
         return;
     }
-    const uint8_t full = obstacleFromFill(defs_.get(thing->def).number("fillPercent"));
-    footprint->obstacleDm = reg.all_of<Window>(wall) ? numbers_.sillDm : full;
+    const Def& def = defs_.get(thing->def);
+    const uint8_t full = obstacleFromFill(def.number("fillPercent"));
+    // A glass house wall (docs/design/glass-houses.md) is glass from its kick panel up; its upper storeys are all glass.
+    const uint8_t sill = def.has("building.glazed")
+                             ? static_cast<uint8_t>(std::clamp(def.number(footprint->origin.level > 0 ? "building.glazed.upperSillDm" : "building.glazed.sillDm",
+                                                                          footprint->origin.level > 0 ? 1.0 : 6.0),
+                                                               0.0, 250.0))
+                             : numbers_.sillDm;
+    footprint->obstacleDm = reg.all_of<Window>(wall) ? sill : full;
     if (reg.all_of<Position>(wall)) {
         const CellRect rect = footprint->rect();
         for (int y = rect.minY; y < rect.minY + rect.sizeY; ++y) {

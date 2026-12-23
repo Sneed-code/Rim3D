@@ -179,6 +179,28 @@ TEST_CASE("Crafting: recipes find their ingredients by stuff category and make p
     CHECK(!blocks->stuffFromIngredient);
 }
 
+TEST_CASE("Crafting: skill caps quality: normal under 5, good from 5, excellent from 10, masterwork from 15, never legendary") {
+    Sim sim = craftSim();
+    CraftingSystem& crafting = sim.crafting();
+    CHECK(crafting.qualityCap(0) == 2);
+    CHECK(crafting.qualityCap(4) == 2);
+    CHECK(crafting.qualityCap(5) == 3);
+    CHECK(crafting.qualityCap(9) == 3);
+    CHECK(crafting.qualityCap(10) == 4);
+    CHECK(crafting.qualityCap(14) == 4);
+    CHECK(crafting.qualityCap(15) == 5);
+    CHECK(crafting.qualityCap(20) == 5);
+    for (const int skill : {0, 4, 7, 12, 20}) {
+        for (int i = 0; i < 3000; ++i) {
+            const int q = crafting.rollQuality(skill, i % 3);
+            CHECK(q <= crafting.qualityCap(skill));
+            if (q > crafting.qualityCap(skill)) {
+                return;
+            }
+        }
+    }
+}
+
 TEST_CASE("Crafting: the quality table rolls the wiki's shares, never legendary, and a shift raises it") {
     Sim sim = craftSim();
     CraftingSystem& crafting = sim.crafting();
@@ -203,13 +225,20 @@ TEST_CASE("Crafting: the quality table rolls the wiki's shares, never legendary,
             ++counts[q];
         }
         for (int q = 0; q < 6; ++q) {
-            // 20,000 rolls: a share is within 0.012 (3.4 standard errors at the widest) of the table.
-            CHECK_MESSAGE(std::abs(counts[q] / static_cast<double>(rolls) - crafting.qualityChance(skill, q)) < 0.012,
-                          "skill " << skill << " quality " << q);
+            // 20,000 rolls: a share is within 0.012 (3.4 standard errors at the widest) of the table, with what lies above
+            // the skill's cap made at the cap.
+            const int cap = crafting.qualityCap(skill);
+            double expected = q < cap ? crafting.qualityChance(skill, q) : 0.0;
+            for (int above = cap; q == cap && above < 6; ++above) {
+                expected += crafting.qualityChance(skill, above);
+            }
+            CHECK_MESSAGE(std::abs(counts[q] / static_cast<double>(rolls) - expected) < 0.012, "skill " << skill << " quality " << q);
         }
     }
     CHECK(crafting.rollQuality(20, 3) >= 3);
-    CHECK(crafting.rollQuality(0, 10) == 6);
+    // An inspiration's shift never passes the skill's cap, and nothing crafted is legendary (sneed 2026-12-15).
+    CHECK(crafting.rollQuality(0, 10) == 2);
+    CHECK(crafting.rollQuality(20, 10) == 5);
     // Better crafters make better things on average.
     double low = 0.0;
     double high = 0.0;
@@ -310,10 +339,10 @@ TEST_CASE("Crafting: the hand tailor bench is half as fast as a bench at full sp
     const int hand = timeAt("TailorBenchHand");
     CHECK(hand > 0);
     // The electric one has no power in the test, so it can't be compared: the speed factor is what the data says.
-    // A tuque is 1,728 s of work: at crafting 8 (speed 1.0) the hand bench takes about 3,456 s, halved by the tuning's
-    // 2x bench speed (work.craftingSpeed), plus walking.
-    CHECK(hand > 1650);
-    CHECK(hand < 2400);
+    // A tuque is 1,728 s of work: at crafting 8 (speed 1.4, sneed 2026-12-15) the hand bench takes about 2,470 s, halved
+    // by the tuning's 2x bench speed (work.craftingSpeed): about 1,234 s, plus walking.
+    CHECK(hand > 1180);
+    CHECK(hand < 1750);
 }
 
 TEST_CASE("Crafting: the stonecutter turns a chunk into blocks") {
@@ -644,10 +673,10 @@ TEST_CASE("Crafting: the electric tailor bench still works without power, at hal
     sim.submit(UnlockResearchCommand{"ComplexClothing"});
     CRAFT_REQUIRE(table != kNoEntity && craftAdd(sim, table, "Make_Apparel_Tuque", BillMode::Count, 1) != 0);
     const int took = craftRunUntil(sim, 30000, [&] { return craftOnMap(sim, "Apparel_Tuque") == 1; });
-    // A tuque is 1,728 s of work at speed 1.0: with no power the bench runs at half that, like the hand bench, and the
-    // tuning's 2x bench speed (work.craftingSpeed) halves it again.
-    CHECK(took > 1650);
-    CHECK(took < 2400);
+    // A tuque is 1,728 s of work at speed 1.4 (crafting 8): with no power the bench runs at half that, like the hand
+    // bench, and the tuning's 2x bench speed (work.craftingSpeed) halves it again.
+    CHECK(took > 1180);
+    CHECK(took < 1750);
     const SkillRecord* crafting = sim.things().registry().get<Colonist>(pawn).skill("Crafting");
     CRAFT_REQUIRE(crafting != nullptr);
     CHECK((crafting->level > 8 || crafting->xp > 0.0f));

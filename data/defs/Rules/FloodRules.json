@@ -1,0 +1,19 @@
+[
+  {
+    "defName": "FloodRules", "source": "ours (RimWorld has no flowing water; docs/design/flood.md)",
+    "friction": 0.03,
+    "doorSeep": 0.02,
+    "minDepthM": 0.001,
+    "wetDepthM": 0.01,
+    "quietDeltaM": 0.0003,
+    "quietSteps": 60,
+    "soakSoilMmPerHour": 10,
+    "soakSandMmPerHour": 30,
+    "soakGravelMmPerHour": 3,
+    "evaporateMmPerDay": 5,
+    "soakEvery": 60,
+    "floatMinDepthM": 0.15,
+    "driftMinSpeed": 0.15,
+    "note": "Real-world numbers: loam soaks about 10 mm of water an hour, sand about 30, packed gravel a few; open water dries about 5 mm a day in the tropics. Friction settles a sloshing room in a few seconds; a closed door passes 2% of an open edge (its gaps). Water thinner than 1 mm soaks in at once; 1 cm counts as wet (drawn, waded). Things float in 15 cm of water and drift in a current of 0.15 m/s or more."
+  }
+]

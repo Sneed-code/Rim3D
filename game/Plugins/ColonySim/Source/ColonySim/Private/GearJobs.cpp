@@ -108,7 +108,7 @@ JobSystem::StepResult JobSystem::gearWork(Entity pawn, Job& job, std::string& wh
         material = part;
         count = 1;
     } else {
-        const RepairCost cost = repair_->costOf(item);
+        const RepairCost cost = repair_->costOf(item, bills_->skillLevel(pawn, repair_->numbers().costCutSkill));
         if (cost.count <= 0 || !cost.material.valid()) {
             why = "it isn't damaged";
             return StepResult::Failed;
@@ -182,7 +182,7 @@ bool JobSystem::thinkMendWorn(Entity pawn, Job& out) {
     if (piece == kNoEntity) {
         return false;
     }
-    const RepairCost cost = repair_->costOf(piece);
+    const RepairCost cost = repair_->costOf(piece, bills_->skillLevel(pawn, numbers.costCutSkill));
     if (cost.count <= 0 || !cost.material.valid()) {
         return false;
     }

@@ -1000,31 +1000,45 @@ def add_morphs(meshes, morphs, left_sign=1.0, log=print):
     whose vertex count differs (a part that changed) gets no key. A one-sided morph ({"path": ..., "side": "l" or "r"})
     keeps the change only on that side of the body's middle line (blended over 1.5 cm across it), so a symmetric face
     unit (MakeHuman's mouth units) becomes a left and a right one, as ARKit's facial capture has them; `left_sign` is
-    the sign of x on the character's left."""
+    the sign of x on the character's left.
+    A mesh the morph does not move (under 10 microns everywhere) gets no key: Blender still writes an empty key into the
+    FBX, and with the face rig's ~600 morphs on all 47 creator meshes (39,700 keys, 86% of them empty) Unreal's FBX
+    reader crashed on import (2026-12-16). A morph that moves no mesh at all keeps one key, so its name stays."""
     import numpy as np
     for name, value in morphs.items():
         data = np.load(morph_path(value))
         side = value.get("side") if isinstance(value, dict) else None
         made = 0
+        still = []
         for o in meshes:
             if o.name not in data.files or len(data[o.name]) != len(o.data.vertices) * 3:
                 continue
-            if not o.data.shape_keys:
-                o.shape_key_add(name="Basis", from_mix=False)
             target = data[o.name]
+            base = np.empty(len(o.data.vertices) * 3, dtype=np.float32)
+            o.data.vertices.foreach_get("co", base)
             if side:
-                base = np.empty(len(o.data.vertices) * 3, dtype=np.float32)
-                o.data.vertices.foreach_get("co", base)
                 scale = max(o.matrix_world.to_scale().x, 1e-6)
                 half = 0.0075 / scale
                 x = base[0::3] * (left_sign if side == "l" else -left_sign)
                 t = np.clip((x + half) / (2.0 * half), 0.0, 1.0)
                 w = (t * t * (3.0 - 2.0 * t)).repeat(3)
                 target = (base + (target - base) * w).astype(np.float32)
-            key = o.shape_key_add(name=name, from_mix=False)
-            key.data.foreach_set("co", target)
+            scale = max(o.matrix_world.to_scale().x, 1e-6)
+            if float(np.abs(target - base).max(initial=0.0)) * scale < 1e-5:
+                still.append((o, target))
+                continue
+            _add_shape_key(o, name, target)
             made += 1
-        log("morph", name, "on", made, "meshes", "(side " + side + ")" if side else "")
+        if not made and still:
+            _add_shape_key(still[0][0], name, still[0][1])
+        log("morph", name, "on", made, "meshes", "(side " + side + ")" if side else "", "(%d left out: unmoved)" % len(still) if still else "")
+
+
+def _add_shape_key(o, name, target):
+    if not o.data.shape_keys:
+        o.shape_key_add(name="Basis", from_mix=False)
+    key = o.shape_key_add(name=name, from_mix=False)
+    key.data.foreach_set("co", target)
 
 
 def add_tusks(rig, body, length=0.03, radius=0.006, color=(0.78, 0.72, 0.58), inset=0.004, log=print):

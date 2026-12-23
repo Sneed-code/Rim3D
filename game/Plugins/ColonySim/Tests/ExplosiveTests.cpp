@@ -25,12 +25,14 @@
 
 using namespace colony;
 
-#define EXPLO_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define EXPLO_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool exploOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(exploOk);                                      \
+        if (!exploOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

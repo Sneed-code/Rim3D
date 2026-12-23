@@ -2,6 +2,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Holes.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Melee.h"
@@ -9,6 +10,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 
 #include <doctest.h>
@@ -27,12 +29,14 @@ using namespace colony;
 // docs/design/structure-damage.md: melee weapons hurt anything that can take damage (buildings, walls, trees); guns do
 // half to buildings and trees for now (sneed 2026-11-20); tree trunks stop bullets, blows and the player's body.
 
-#define STRUCT_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define STRUCT_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool structOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(structOk);                                      \
+        if (!structOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {
@@ -354,4 +358,50 @@ TEST_CASE("Structure damage: the player can't walk through a tree trunk; it slid
     CHECK(closest >= radius + kPawnRadius - 0.01f);
     // It got past by sliding round, not stuck in front.
     CHECK(sim->things().registry().get<Position>(hero).x > x + 0.5f);
+}
+
+TEST_CASE("Structure damage: shots and blasts on a wall are logged where they landed, shown, saved and mended away (wall-holes.md)") {
+    auto sim = structTestSim();
+    const Entity shooter = structTestPawn(*sim, 20.5f, 30.5f, "Gun_BoltActionRifle");
+    const Entity wall = sim->things().spawn("Wall", CellPos{30, 30, 0});
+    STRUCT_REQUIRE(wall != kNoEntity);
+    Rng rng(4);
+    sim->combat().fire(shooter, 30.5f, 30.5f, sim->map().heightAt(30.5f, 30.5f) + 1.2f, 0.0f, rng);
+    structTestFly(*sim);
+    entt::registry& reg = sim->things().registry();
+    STRUCT_REQUIRE(reg.all_of<BuildingHoles>(wall));
+    const HoleHit shot = reg.get<BuildingHoles>(wall).hits.front();
+    CHECK(shot.kind == HoleKind::Shot);
+    CHECK(shot.x == doctest::Approx(30.0f).epsilon(0.05));  // on the west face, where the shooter stands
+    CHECK(shot.damage == shot.hpBefore - reg.get<HitPoints>(wall).current);
+    Explosion ex;
+    ex.x = 32.5f;
+    ex.y = 30.5f;
+    ex.z = sim->map().heightAt(32.5f, 30.5f) + 0.2f;
+    ex.radius = 3.0f;
+    ex.damage = 10.0f;
+    ex.damageType = sim->defs().idOf("DamageTypes", "Bomb");
+    sim->combat().explode(ex);
+    STRUCT_REQUIRE(reg.get<BuildingHoles>(wall).hits.size() == 2);
+    CHECK(reg.get<BuildingHoles>(wall).hits.back().kind == HoleKind::Blast);
+    sim->step();
+    Snapshot snap;
+    sim->writeSnapshot(snap);
+    const ThingView* view = snap.find(wall);
+    STRUCT_REQUIRE(view != nullptr);
+    CHECK(view->holeCount == 2);
+    CHECK(snap.holes[view->firstHole + 1].kind == static_cast<uint8_t>(HoleKind::Blast));
+
+    SaveLoadResult loaded = loadSim(saveSim(*sim), structTestDefs());
+    STRUCT_REQUIRE(loaded.sim != nullptr);
+    const BuildingHoles* kept = loaded.sim->things().registry().try_get<BuildingHoles>(wall);
+    STRUCT_REQUIRE(kept != nullptr);
+    CHECK(kept->hits.size() == 2);
+    CHECK(kept->hits[0].x == shot.x);
+    CHECK(kept->hits[1].kind == HoleKind::Blast);
+    // Mended whole: the log goes.
+    HitPoints& hp = reg.get<HitPoints>(wall);
+    hp.current = hp.max;
+    Holes::trim(reg, wall, hp.current, hp.max);
+    CHECK_FALSE(reg.all_of<BuildingHoles>(wall));
 }

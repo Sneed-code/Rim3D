@@ -108,6 +108,13 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | gravcore | | lift core | `LiftCore` |
 | vacstone blocks | | voidstone blocks | `BlocksVoidstone` |
 | vacstone chunk | | voidstone chunk | `ChunkVoidstone` |
+| (none: the world's big city, a Concord vassal city) | | Thalassa | `Thalassa` |
+| (none: the seven vassal cities of this world's coast) | | the Seven Shores | |
+| (none: the other six vassal cities) | | Basileia (the exarch's seat), Kyrene, Myra, Sardis, Tarsa, Phocaea | |
+| (none: a count's seat over a city's Sleeper core) | | the Palatine | |
+| stellarch (title) | | exarch | |
+| royal tribute collector | | tithe collector | |
+| tribute (to the Empire) | | tithe | |
 | Basic gravtech | | basic lift tech | `LiftTechBasic` |
 | Standard gravtech | | standard lift tech | `LiftTechStandard` |
 | Advanced gravtech | | advanced lift tech | `LiftTechAdvanced` |

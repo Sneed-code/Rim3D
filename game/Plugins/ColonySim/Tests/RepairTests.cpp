@@ -65,6 +65,8 @@ Entity repairCrafter(Sim& sim, CellPos cell, int level = 8) {
     const Entity pawn = repairSpawn(sim, "Human", cell);
     Colonist colonist;
     colonist.skills.push_back(SkillRecord{"Crafting", level, Passion::None, 0.0f, false});
+    // Construction 0: no cut off the repair material (sneed 2026-12-15, tested on its own below).
+    colonist.skills.push_back(SkillRecord{"Construction", 0, Passion::None, 0.0f, false});
     sim.things().registry().emplace<Colonist>(pawn, std::move(colonist));
     return pawn;
 }
@@ -155,6 +157,9 @@ TEST_CASE("Repair: a damaged flak vest is mended at a tailor bench for half the 
     CHECK(cost.material == repairDef(sim, "Cloth"));
     CHECK(cost.count == 2);
     CHECK(cost.work == doctest::Approx(200.0f));  // 4 kg x 100 work per kg x half
+    // Each Construction level of the repairer takes 2.5% off the material (sneed 2026-12-15): at 20, half.
+    CHECK(sim.repair().costOf(vest, 20).count == 1);
+    CHECK(sim.repair().costOf(vest, 0).count == 2);
 
     sim.submit(RepairGearCommand{vest, true});
     sim.step();

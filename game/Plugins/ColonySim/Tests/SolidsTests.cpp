@@ -28,12 +28,13 @@
 
 using namespace colony;
 
-#define SOLIDS_REQUIRE(...)    \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define SOLIDS_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool solidsOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(solidsOk, #__VA_ARGS__);                \
+        if (!solidsOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

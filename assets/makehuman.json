@@ -24,6 +24,18 @@
       "name": "CreatorMale",
       "fbx": "game/Saved/MakeHuman/CreatorMale/CreatorMale.fbx",
       "comment": "A character creator base with a morph per slider (tools/makehuman/mh_creator.py, creator.json)."
+    },
+    {
+      "name": "CreatorFemaleMH",
+      "fbx": "game/Saved/MakeHuman/CreatorFemaleMH/CreatorFemaleMH.fbx",
+      "variantOf": "CreatorFemale",
+      "comment": "The base with a real MetaHuman head mesh welded on at the neck (tools/makehuman/mh_headtopo.py); the creator's METAHUMAN MESH tick box draws it."
+    },
+    {
+      "name": "CreatorMaleMH",
+      "fbx": "game/Saved/MakeHuman/CreatorMaleMH/CreatorMaleMH.fbx",
+      "variantOf": "CreatorMale",
+      "comment": "The base with a real MetaHuman head mesh welded on at the neck (tools/makehuman/mh_headtopo.py); the creator's METAHUMAN MESH tick box draws it."
     }
   ]
 }

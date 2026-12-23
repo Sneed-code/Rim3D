@@ -402,6 +402,8 @@ public:
     bool assignBed(Entity bed, Entity pawn, std::string& error);
     // The bed a pawn owns, or kNoEntity.
     Entity bedOf(Entity pawn) const;
+    // Every step: takes the dead and the gone off the beds they owned.
+    void freeBedsOfTheDead();
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed
     // when there is a free slot in it, and two colonists who are not partners never share a bed (docs/design/lovin.md).
     void setPartnerOf(std::function<Entity(Entity)> partnerOf) { partnerOf_ = std::move(partnerOf); }
@@ -616,10 +618,13 @@ public:
     const WorkToolRules& workToolRules() const { return workTools_; }
     // Whether the pawn is on the working step of its job (at the rock, plant, frame or ground, not walking there).
     bool atWork(Entity pawn) const;
-    // How fast it cuts and picks: 8% plus 11.5% per Plants level, times Manipulation, at least 10%.
+    // How fast it cuts and picks: 1 + 0.05 per Plants level (WorkRules), times Manipulation, at least 10%.
     // Plant work per second before the tuning's speed-ups (plantWorkFactor): Plants skill by the
     // skill curve, Manipulation, light, health, traits, genes.
     double plantWorkSpeed(Entity pawn) const;
+    // The share of a mineable's or plant's yield a pawn of this level gets: 1 + yieldPerLevel x level from WorkRules
+    // `mining.` / `plants.` (sneed 2026-12-15), else RimWorld's yieldByLevel table.
+    double yieldFactor(int level, bool plants = false) const;
     // The tuning's speed-up for work on this plant def: `work.treeFellingSpeed` for a tree, else `work.plantSpeed`.
     double plantWorkFactor(DefId plant) const;
     // A skill level of a pawn: from its Colonist record, `unskilledLevel` for a pawn with none.
@@ -892,7 +897,6 @@ private:
     StepResult plantWork(Entity pawn, Job& job, std::string& why);
     StepResult sowWork(Entity pawn, Job& job, std::string& why);
     void learnSkill(Entity pawn, const char* skill, double xp);
-    double yieldFactor(int level) const;
     int plantYield(Entity pawn, CellPos cell) const;
     void dropItems(DefId def, int count, CellPos cell);
     void gatherEvent(Entity pawn, PawnAction action, CellPos cell, DefId plant = DefId{}, const char* message = nullptr);
@@ -1061,6 +1065,9 @@ private:
         double overloadMinFactor = 0.2;
         double minFactor = 0.3;
         std::vector<std::pair<std::string, double>> traitKg;
+        // Per skill level (sneed 2026-12-15, Mining): kg more capacity, and this share less of the load's slowdown.
+        std::vector<std::pair<std::string, double>> skillKg;
+        std::vector<std::pair<std::string, double>> skillSlowdownCut;
         struct Lighter {
             std::string skill;
             double perLevel = 0.0;
@@ -1097,6 +1104,11 @@ private:
         double plantSpeedBase = 0.08;
         double plantSpeedPerLevel = 0.115;
         double plantXpPerSecond = 0.059028;
+        // Linear yields (sneed 2026-12-15); a negative per-level means "use yieldByLevel".
+        double miningYieldBase = 1.0;
+        double miningYieldPerLevel = -1.0;
+        double plantYieldBase = 1.0;
+        double plantYieldPerLevel = -1.0;
         // Our skill curve for plant work (WorkRules `plants.skillCurve`, sneed 2026-11-14): when set, speed is
         // `lowFraction` of the level-`highLevel` speed at `lowLevel`, rising evenly to all of it at `highLevel`,
         // scaled so a level-`normalLevel` pawn works at RimWorld's speed for that level. Off (RimWorld's straight

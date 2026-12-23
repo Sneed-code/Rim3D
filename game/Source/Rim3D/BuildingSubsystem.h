@@ -10,6 +10,8 @@
 
 #include "VisualMesh.h"
 
+#include "ColonySim/WallKit.h"
+
 #include "BuildingSubsystem.generated.h"
 
 class AActor;
@@ -126,16 +128,66 @@ public:
 	 *  ground under its footprint). False if the def is not a building with a picture. */
 	/** Where the def's own model sits from its footprint's middle (visual.meshAt, visual.meshYaw), to put before the placed one. */
 	FTransform GetArtOffset(colony::DefId Def) const;
+	/** How much bigger than its file the def's own model is drawn (visual.scale; 1 without a model). */
+	float GetArtScale(colony::DefId Def) const;
 	bool GetPlacedTransform(colony::DefId Def, colony::CellPos Cell, colony::Rot4 Rot, FTransform& OutWorld) const;
 	/** Things not drawn here for now (the crash intro hides the landing pods and ship chunks while their falling stand-ins
 	 *  are drawn, UCrashIntroSubsystem); an empty list shows them all again. */
 	void SetHiddenThings(const TArray<colony::Entity>& Things);
+
+	/** A finished wall with hits showing in it (docs/design/wall-holes.md): what UWallHoleSubsystem needs to draw it. */
+	struct FHoleWall
+	{
+		colony::Entity Thing = colony::kNoEntity;
+		int32 Index = -1;   // in the snapshot's things
+		int32 Link = 0;     // its neighbour bits (BldLinkParts)
+		int32 Window = 0;
+		colony::DefId Def;
+		colony::DefId Stuff;
+		int32 Level = 0;
+		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
+		FTransform Placed;
+	};
+	/** The walls with hits in them as of the last snapshot, by entt id. */
+	const TMap<uint32, FHoleWall>& GetHoledWalls() const { return HoledWalls; }
+	/** The wall's boxes as drawn (cm, its own frame), and its stuff's look: its surface (null: SolidMaterial with the colour). */
+	void GetWallParts(const FHoleWall& Wall, TArray<VisualMesh::FPart>& OutParts);
+	UMaterialInterface* GetStuffSurface(colony::DefId Stuff) { return SurfaceOf(Stuff); }
+	UMaterialInterface* GetSolidMaterial() const { return SolidMaterial; }
+	FLinearColor GetStuffColor(colony::DefId Stuff) const;
+	/** Walls UWallHoleSubsystem draws itself (their whole mesh is left out here); redraws the chunks that changed. */
+	void SetHoleDrawn(const TSet<uint32>& Ids);
+
+	/** A finished wall drawn from a photoreal kit by UWallKitSubsystem (docs/design/wall-kits.md); only its window frame
+	 *  and glass are drawn here. */
+	struct FKitWall
+	{
+		colony::Entity Thing = colony::kNoEntity;
+		int32 Kit = -1;
+		int32 X = 0;
+		int32 Y = 0;
+		int32 Level = 0;
+		colony::DefId Def;
+		colony::DefId Stuff;
+		colony::wallkit::CellSides Sides;
+		int32 OutsideX = 1;  // which face of an east-west wall is outdoors (+1 north): a steel wall's sheet faces it
+		int32 OutsideY = 1;  // +1 east
+		/** Where it stands, in the draw actor's frame (cm): the cell's middle at the wall's foot. */
+		FTransform Placed;
+	};
+	/** The kit walls as of the last snapshot, by entt id, and a count that changes whenever any of them does. */
+	const TMap<uint32, FKitWall>& GetKitWalls() const { return KitWalls; }
+	uint64 GetKitWallsSignature() const { return KitWallsSignature; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
 	TSet<uint32> HiddenThings;  // entt ids
+	TMap<uint32, FHoleWall> HoledWalls;
+	TSet<uint32> HoleDrawn;
+	TMap<uint32, FKitWall> KitWalls;
+	uint64 KitWallsSignature = 0;
 	bool bHiddenChanged = false;
 	/** A moving part of a building's model: the part's name in its PropAnims set and its mesh. */
 	struct FMovingPart
@@ -186,6 +238,9 @@ private:
 		float LinkThicknessCm = 50.0f;
 		/** Walls join it as they join a door (visual.joinsWalls: the cooler and the vent, which stand in a wall line). */
 		bool bJoinsWalls = false;
+		/** Sits in the top third of a wall like a window (visual.wallFitting: the cooler and the vent, sneed 2026-12-15): the wall
+		 *  beside it is drawn through its cell with an opening (GetLook window 3) and its own model fills the opening. */
+		bool bWallFitting = false;
 		/** Has a power part (def `power`): power cables run up to it. */
 		bool bPowered = false;
 		/** A power cable (visual.cable: conduits, switches): a low run with an arm to each powered building beside it. */
@@ -193,6 +248,10 @@ private:
 		float CableThicknessCm = 7.0f;
 		float CableHeightCm = 5.0f;
 		FLinearColor CableColor = FLinearColor(0.12f, 0.12f, 0.13f);
+		/** A cable drawn with models (visual.cableArt, the ribbed power conduit, sneed 2026-12-15): `CableArmMesh` runs from the
+		 *  cell's middle to its edge along +x, once per side it joins; `CableHubMesh` is the coupling in the middle. */
+		UStaticMesh* CableArmMesh = nullptr;
+		UStaticMesh* CableHubMesh = nullptr;
 		FVector2f FootprintCm = FVector2f(100.0f, 100.0f);
 		TArray<VisualMesh::FPart> Parts;
 		bool bHasSliding = false;
@@ -201,6 +260,21 @@ private:
 		 *  slides. HingeCm: the hinge's place along the leaf (the building's own x, cm). */
 		bool bHingedDoor = false;
 		float HingeCm = 0.0f;
+		/** A door model made in two (visual.doorLeaf: the vehicle workshop's): ArtMesh is the frame, LeafMesh the leaf in the
+		 *  same frame, which lifts SlideCm straight up (a roller door, motion "lift"), slides or swings on HingeCm. */
+		UStaticMesh* LeafMesh = nullptr;
+		bool bLiftDoor = false;
+		/** A kit piece's half-built look (visual.frameMesh, docs/design/star-port.md): its bare frame, drawn whole while it is a
+		 *  frame, with the finished model rising round it as the work goes on. */
+		UStaticMesh* FrameMesh = nullptr;
+		/** A kit piece's glass, a part of its own (visual.glassMesh: the star port's control room windows), drawn with the
+		 *  windows' see-through glass and no shadow. */
+		UStaticMesh* GlassPartMesh = nullptr;
+		/** Turned half round more when facing East or West (visual.turnEastWest: the workshop stairs, made facing Blender
+		 *  -Y, climb the way the sim's East or West stairs climb). */
+		bool bTurnEastWest = false;
+		/** The hinge's place across the wall (the building's own y, cm; visual.doorLeaf.hingeY). */
+		float HingeYCm = 0.0f;
 		int32 MaxPieces = 1;
 		float LayerCm = 10.0f;
 		int32 StackLimit = 1;
@@ -300,6 +374,7 @@ private:
 		float SlideCm = 0.0f;
 		float Shown = 0.0f;
 		bool bHinged = false;
+		float HingeYCm = 0.0f;
 		float HingeCm = 0.0f;
 	};
 
@@ -321,12 +396,15 @@ private:
 	void RebuildAll();
 	void ReadDefs(const colony::Sim& Sim);
 	const FDefLook* LookOfDef(colony::DefId Def) const;
+	/** The wall a cooler or vent (visual.wallFitting) sits in: the finished wall beside it along its line, else granite blocks. */
+	void FittingWallOf(const colony::Snapshot& Shot, const colony::ThingView& Fitting, colony::DefId& OutDef, colony::DefId& OutStuff) const;
 	/**
 	 * The index in Looks of this def made of this stuff (invalid for none), made if it is new; -1 if the def has no picture.
 	 * `Link` is a linked def's neighbours (1 north, 2 east, 4 south, 8 west; corners 16 NE, 32 SE, 64 SW, 128 NW); -1 draws its plain parts (the placement ghost).
 	 * `Window` is a linked wall's window (docs/design/windows.md): 0 none, 1 with glass, 2 with the glass broken.
 	 */
-	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0);
+	/** `bKit`: a kit wall's look (UWallKitSubsystem draws what is made of its stuff; only a window's frame and glass stay). */
+	int32 GetLook(colony::DefId Def, colony::DefId Stuff, int32 Link = -1, int32 Window = 0, bool bKit = false);
 	/** The surface material of a stuff (its visual.surface, made by the SurfaceMaterials commandlet); null for none. */
 	UMaterialInterface* SurfaceOf(colony::DefId Stuff);
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<int32>& ThingIndexes, const colony::Snapshot& Snapshot);

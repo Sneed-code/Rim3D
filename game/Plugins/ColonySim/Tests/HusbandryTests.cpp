@@ -27,12 +27,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define HUSB_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define HUSB_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool husbOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(husbOk);                                      \
+        if (!husbOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {
@@ -110,6 +112,7 @@ struct HusbFixture {
         }
         for (int i = 0; i < 200 && !hu().isTame(animal); ++i) {
             hu().finishTame(colonist, animal, 20);
+            sim.step();  // a new second: a new roll
         }
         return hu().isTame(animal);
     }
@@ -153,12 +156,21 @@ TEST_CASE("Husbandry: chances follow skill and wildness, and what can be learned
     CHECK(hu.trainability(muffalo) == 1);
     CHECK(hu.trainability(husky) == 3);
     CHECK(hu.trainability(deer) == 0);
-    // (0.5 + 0.05 x skill) x (1 - wildness)
-    CHECK(hu.tameChance(0, muffalo) == doctest::Approx(0.25));
-    CHECK(hu.tameChance(10, muffalo) == doctest::Approx(0.5));
-    CHECK(hu.tameChance(20, muffalo) == doctest::Approx(0.75));
-    CHECK(hu.tameChance(10, deer) < hu.tameChance(10, muffalo));  // wilder is harder
-    CHECK(hu.tameChance(20, f.animal("TRex", CellPos{50, 50, 0})) < 0.05);
+    // Taming tiers (sneed 2026-12-15): wildness 0.5 is tier 3, 30% base, times 1 + 0.05 x skill.
+    CHECK(hu.tameTier(muffalo) == 3);
+    CHECK(hu.tameChance(0, muffalo) == doctest::Approx(0.3));
+    CHECK(hu.tameChance(10, muffalo) == doctest::Approx(0.45));
+    CHECK(hu.tameChance(20, muffalo) == doctest::Approx(0.6));
+    CHECK(hu.tameChance(10, deer) <= hu.tameChance(10, muffalo));  // wilder is no easier
+    // The tyrannosaurus is tier 5: 10% base, 20% for a master handler; and as a predator, a failed try makes it attack
+    // 10% of the time at Animals 0 and 5% at 20. A deer never attacks.
+    const Entity rex = f.animal("TRex", CellPos{50, 50, 0});
+    CHECK(hu.tameTier(rex) == 5);
+    CHECK(hu.tameChance(0, rex) == doctest::Approx(0.1));
+    CHECK(hu.tameChance(20, rex) == doctest::Approx(0.2));
+    CHECK(hu.tameAttackChance(0, rex) == doctest::Approx(0.1));
+    CHECK(hu.tameAttackChance(20, rex) == doctest::Approx(0.05));
+    CHECK(hu.tameAttackChance(0, deer) == 0.0);
     CHECK(hu.trainChance(10, muffalo) == doctest::Approx(1.0));
     CHECK(hu.trainChance(0, muffalo) == doctest::Approx(0.5));
     CHECK(hu.stepsNeeded(Trainable::Obedience) == 10);
@@ -348,11 +360,17 @@ TEST_CASE("Husbandry: a tame animal eats hay, a hungry one far from food is fed 
     CHECK(f.runUntil(3000, [&] { return f.sim.animals().foodShare(cow) > 0.2f; }));
     CHECK(f.itemsOnMap("Hay") < hay);
 
-    // Out of the animal's own reach, the Handling colonist carries it food.
+    // Out of the animal's own reach, the Handling colonist carries it food (the first cow has eaten most of the hay).
+    f.spawn("Hay", CellPos{12, 10, 0}, 60);
     const Entity cow2 = f.animal("Cow", CellPos{50, 50, 0});
     HUSB_REQUIRE(f.tameNow(cow2));
     f.reg().get<Animal>(cow2).food = 0.0f;
-    CHECK(f.runUntil(6000, [&] { return f.sim.animals().foodShare(cow2) > 0.2f; }));
+    bool fed = false;
+    CHECK(f.runUntil(6000, [&] {
+        fed = fed || f.reg().get<Worker>(f.colonist).job.type == JobType::FeedAnimal;
+        return f.sim.animals().foodShare(cow2) > 0.2f;
+    }));
+    CHECK(fed);
 }
 
 TEST_CASE("Husbandry: a tame animal with no food at all starves after the grace period") {
@@ -525,7 +543,8 @@ TEST_CASE("Husbandry: saving and loading keeps zones, marks, training and the ga
     HUSB_REQUIRE(f.hu().assignZone(husky, zone, error));
     HUSB_REQUIRE(f.hu().markTame(muffalo, true, error));
     f.spawn("Hay", CellPos{14, 10, 0}, 60);
-    f.sim.stepMany(1500);
+    f.sim.stepMany(200);
+    HUSB_REQUIRE(f.hu().care(muffalo)->markTame);  // still marked: the mark goes through the save too
 
     const std::vector<uint8_t> bytes = saveSim(f.sim);
     SaveLoadResult loaded = loadSim(bytes, husbDefs());
@@ -539,7 +558,7 @@ TEST_CASE("Husbandry: saving and loading keeps zones, marks, training and the ga
     CHECK(copy.husbandry().zones().size() == 1);
     CHECK(copy.husbandry().steps(husky, Trainable::Obedience) == f.hu().steps(husky, Trainable::Obedience));
     CHECK(copy.husbandry().care(husky)->zone == zone);
-    CHECK(copy.husbandry().care(muffalo)->markTame);
+    CHECK(copy.husbandry().care(muffalo)->markTame == f.hu().care(muffalo)->markTame);
     CHECK(copy.husbandry().isPen(zone) == f.hu().isPen(zone));
 
     // On from the save the two games stay the same, through taming, walking to the zone and feeding.
@@ -641,7 +660,7 @@ TEST_CASE("Husbandry: an obedient animal follows a drafted colonist, one without
     HusbFixture f;
     const Entity pawn = f.addColonist(CellPos{10, 10, 0}, 10);
     const Entity obedient = f.animal("Husky", CellPos{30, 10, 0});
-    const Entity plain = f.animal("Husky", CellPos{10, 30, 0});
+    const Entity plain = f.animal("Husky", CellPos{10, 45, 0});  // too far to stray near the colonist by itself
     HUSB_REQUIRE(f.tameNow(obedient));
     HUSB_REQUIRE(f.tameNow(plain));
     for (int i = 0; i < 10; ++i) {
@@ -881,6 +900,37 @@ TEST_CASE("Husbandry: a failed taming can turn a cougar on its handler, never a 
         f.hu().finishTame(handler, cow, 0);
         CHECK(f.reg().get<Animal>(cow).temper == AnimalTemper::Calm);
         f.sim.step();
+    }
+}
+
+TEST_CASE("Husbandry: a tame animal finds the gate of its pen from any side, and no way in without one") {
+    // People's paths go over fences, so an animal that didn't stand in front of the gate used to stay outside for good.
+    for (const bool gate : {true, false}) {
+        for (const CellPos from : {CellPos{42, 21, 0}, CellPos{46, 33, 0}, CellPos{33, 46, 0}, CellPos{20, 34, 0}}) {
+            HusbFixture f;
+            f.addColonist(CellPos{5, 5, 0}, 10);
+            husbFenceRing(f, gate);
+            if (!gate) {
+                f.sim.things().spawn("Fence", CellPos{33, 29, 0});  // the ring leaves a gap there
+                f.sim.stepMany(5);
+            }
+            const AnimalZoneId zone = f.hu().createZone(CellRect{30, 30, 7, 7});
+            HUSB_REQUIRE(zone != kNoAnimalZone);
+            const Entity cow = f.animal("Cow", from);
+            HUSB_REQUIRE(f.tameNow(cow));
+            std::string error;
+            HUSB_REQUIRE(f.hu().assignZone(cow, zone, error));
+            bool onFence = false;
+            const bool in = f.runUntil(gate ? 6000 : 1500, [&] {
+                f.sim.animals().addFood(cow, 0.01f);
+                const CellPos c = f.cellOfThing(cow);
+                onFence = onFence || (f.sim.map().isFence(c) && !f.sim.map().isFenceGate(c));
+                return f.hu().zoneAt(c) == zone;
+            });
+            INFO("from ", from.x, ",", from.y);
+            CHECK(in == gate);
+            CHECK_FALSE(onFence);
+        }
     }
 }
 

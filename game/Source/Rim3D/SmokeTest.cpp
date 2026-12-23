@@ -18,6 +18,7 @@
 #include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformFileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/App.h"
@@ -27,6 +28,7 @@
 #include "ProceduralMeshComponent.h"
 #include "RHI.h"
 #include "RenderCore.h"
+#include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "Serialization/JsonWriter.h"
 #include "UnrealClient.h"
@@ -88,6 +90,7 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	UE_LOG(LogSmoke, Display, TEXT("Smoke test '%s' starting"), *TestName);
 	StartSeconds = FPlatformTime::Seconds();
 	FParse::Value(FCommandLine::Get(), TEXT("SmokeTimeout="), TimeoutSeconds);
+	LoadSmokeSwitches();
 
 	FActorSpawnParameters Params;
 	Camera = InWorld.SpawnActor<ACameraActor>(SmokeOrigin, FRotator::ZeroRotator, Params);
@@ -234,6 +237,18 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildMechsPhases();
 	}
+	else if (TestName == TEXT("holes"))
+	{
+		BuildHolesPhases();
+	}
+	else if (TestName == TEXT("walls"))
+	{
+		BuildWallsPhases();
+	}
+	else if (TestName == TEXT("breakage"))
+	{
+		BuildBreakagePhases();
+	}
 	else if (TestName == TEXT("sky"))
 	{
 		BuildSkyPhases();
@@ -249,6 +264,14 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("power"))
 	{
 		BuildPowerPhases();
+	}
+	else if (TestName == TEXT("roads"))
+	{
+		BuildRoadsPhases();
+	}
+	else if (TestName == TEXT("glasshouse"))
+	{
+		BuildGlassHousePhases();
 	}
 	else if (TestName == TEXT("melee"))
 	{
@@ -277,6 +300,14 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("levels"))
 	{
 		BuildLevelsPhases();
+	}
+	else if (TestName == TEXT("workshop"))
+	{
+		BuildWorkshopPhases();
+	}
+	else if (TestName == TEXT("starport"))
+	{
+		BuildStarPortPhases();
 	}
 	else if (TestName == TEXT("clothes"))
 	{
@@ -341,6 +372,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	else if (TestName == TEXT("water"))
 	{
 		BuildWaterPhases();
+	}
+	else if (TestName == TEXT("flood"))
+	{
+		BuildFloodPhases();
 	}
 	else
 	{
@@ -1319,6 +1354,9 @@ void USmokeTestSubsystem::StartPhase(int32 Index)
 {
 	PhaseIndex = Index;
 	PhaseTime = 0.0f;
+	PhaseFrameSum = 0.0;
+	PhaseFrameMax = 0.0f;
+	PhaseFrameCount = 0;
 	bScreenshotTaken = false;
 	Samples.Reset();
 	if (TestName == TEXT("crowd"))
@@ -1350,6 +1388,11 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	PhaseTime += DeltaTime;
+	PrevFrameSeconds = LastFrameSeconds;
+	LastFrameSeconds = DeltaTime;
+	PhaseFrameSum += DeltaTime;
+	PhaseFrameMax = FMath::Max(PhaseFrameMax, DeltaTime);
+	++PhaseFrameCount;
 
 	// Runners jog in circles around the crowd centre.
 	int32 RunnerIndex = 0;
@@ -1393,12 +1436,64 @@ void USmokeTestSubsystem::Tick(float DeltaTime)
 		bScreenshotTaken = true;
 		const FString Path = FPaths::ProjectSavedDir() / TEXT("Smoke") / TestName / (Phase.Name + TEXT(".png"));
 		// The sim tests show the on-screen sim timings and the overseer its ImGui panels, which count as UI.
-		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
+		FScreenshotRequest::RequestScreenshot(Path, TestName == TEXT("sim") || TestName == TEXT("overseer") || TestName == TEXT("saves") || TestName == TEXT("protagonist") || TestName == TEXT("orders") || TestName == TEXT("orders_world") || TestName == TEXT("panels") || TestName == TEXT("hud") || TestName == TEXT("newgame") || TestName == TEXT("trade") || TestName == TEXT("shuttle") || TestName == TEXT("quests") || TestName == TEXT("ship") || TestName == TEXT("worldmap") || TestName == TEXT("fights") || TestName == TEXT("handson") || TestName == TEXT("sky") || TestName == TEXT("melee") || TestName == TEXT("levels") || TestName == TEXT("workshop") || TestName == TEXT("starport") || TestName == TEXT("creator") || (TestName == TEXT("look") && Phase.Name == TEXT("hud")), false);
 	}
 	if (PhaseTime >= Phase.WarmupSeconds + Phase.MeasureSeconds)
 	{
 		FinishPhase();
 	}
+}
+
+void USmokeTestSubsystem::LoadSmokeSwitches()
+{
+	SmokeSwitches.Reset();
+	const FString Path = FPaths::Combine(FPlatformProcess::UserSettingsDir(), TEXT("Rim3D"), TEXT("SmokeSwitches.json"));
+	FString Text;
+	if (!FFileHelper::LoadFileToString(Text, *Path))
+	{
+		return;  // no file: every switch on
+	}
+	TSharedPtr<FJsonObject> Root;
+	const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Text);
+	if (!FJsonSerializer::Deserialize(Reader, Root) || !Root.IsValid())
+	{
+		Notes.Add(FString::Printf(TEXT("Smoke switches: %s is not valid JSON, every switch on"), *Path));
+		return;
+	}
+	FString Off;
+	for (const TPair<FString, TSharedPtr<FJsonValue>>& Pair : Root->Values)
+	{
+		bool bOn = true;
+		if (Pair.Value.IsValid() && Pair.Value->TryGetBool(bOn))
+		{
+			SmokeSwitches.Add(Pair.Key, bOn);
+			if (!bOn)
+			{
+				Off += (Off.IsEmpty() ? TEXT("") : TEXT(", ")) + Pair.Key;
+			}
+		}
+	}
+	if (!Off.IsEmpty())
+	{
+		Notes.Add(FString::Printf(TEXT("Smoke switches off (old strict checks): %s"), *Off));
+		UE_LOG(LogSmoke, Display, TEXT("Smoke switches off: %s"), *Off);
+	}
+}
+
+float USmokeTestSubsystem::PhaseBusyFactor(float ReferenceMs) const
+{
+	if (PhaseFrameCount < 2 || ReferenceMs <= 0.0f)
+	{
+		return 1.0f;
+	}
+	const double MeanMs = (PhaseFrameSum - PhaseFrameMax) / (PhaseFrameCount - 1) * 1000.0;
+	return FMath::Max(1.0f, static_cast<float>(MeanMs / ReferenceMs));
+}
+
+bool USmokeTestSubsystem::SmokeSwitch(const TCHAR* Key) const
+{
+	const bool* On = SmokeSwitches.Find(Key);
+	return On == nullptr || *On;
 }
 
 void USmokeTestSubsystem::FinishPhase()
@@ -1439,6 +1534,10 @@ void USmokeTestSubsystem::FinishPhase()
 	Results.Add(MakeShared<FJsonValueObject>(Result));
 	UE_LOG(LogSmoke, Display, TEXT("Phase %s: %.1f fps, GPU %.1f ms, game %.1f ms"), *Phases[PhaseIndex].Name,
 		AvgFrame > 0.0 ? 1000.0 / AvgFrame : 0.0, SmokePercentile(Gpu, 0.5), SmokePercentile(Game, 0.5));
+	if (TestName == TEXT("battle") && PhaseIndex + 1 >= Phases.Num() && AvgFrame > 0.0)
+	{
+		BattleFpsCompare(1000.0 / AvgFrame);  // report only
+	}
 
 	if (PhaseIndex + 1 < Phases.Num())
 	{

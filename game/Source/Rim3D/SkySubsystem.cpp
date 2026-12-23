@@ -1,4 +1,5 @@
 #include "SkySubsystem.h"
+#include "WindSubsystem.h"
 
 #include "BlastFxSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
@@ -530,6 +531,12 @@ FString USkySubsystem::DescribeClimate(const colony::Sim& Sim)
 	if (Current.valid() && Current.value < Sim.defs().size())
 	{
 		Label = UTF8_TO_TCHAR(Sim.defs().get(Current).label().c_str());
+	}
+	// The wind by name when it is more than a breeze ("18°C, clear, windy").
+	const colony::WindLevel Wind = Weather.windLevel();
+	if (Wind == colony::WindLevel::Windy || Wind == colony::WindLevel::Storm)
+	{
+		Label += FString(TEXT(", ")) + UTF8_TO_TCHAR(colony::windLevelName(Wind));
 	}
 	return FString::Printf(TEXT("%d°C, %s"), FMath::RoundToInt(static_cast<float>(Weather.outdoorTemperature())), *Label);
 }
@@ -1337,7 +1344,12 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 		return;
 	}
 
-	const float Wind = static_cast<float>(Sim.weather().wind());
+	// The weather's wind, eased and turned (UWindSubsystem); rain and snow blow along it.
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const float Wind = WindSource ? WindSource->GetStrength() : static_cast<float>(Sim.weather().wind());
+	const FVector WindDir = WindSource ? WindSource->GetDirection() : FVector(0.0, 1.0, 0.0);
+	const FVector WindSide(-WindDir.Y, WindDir.X, 0.0);
+	const float WindYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(WindDir.Y, WindDir.X))) - 90.0f;
 	RoofedHidden = 0;
 	const double H = SkyPrecipHalfSizeCm;
 	const auto Wrap = [H](double Value, double Centre)
@@ -1376,12 +1388,12 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 		int32 Shown = 0;
 		TArray<FTransform> Transforms;
 		Transforms.Reserve(FMath::Max(Previous, Drops.Num()));
-		const FVector Wind2D(0.0, 1.0, 0.0);
 		for (FDrop& Drop : Drops)
 		{
 			const float Fast = bRain ? SkyRainSpeedCm * (0.85f + 0.3f * Drop.Seed) : SkySnowSpeedCm * (0.7f + 0.6f * Drop.Seed);
 			const float Drift = bRain ? Wind * 160.0f : Wind * 90.0f + FMath::Sin(Drop.Seed * 37.0f + static_cast<float>(FPlatformTime::Seconds()) * (0.8f + Drop.Seed)) * 40.0f;
-			Drop.Position += FVector(bRain ? 0.0 : FMath::Cos(Drop.Seed * 50.0f + static_cast<float>(FPlatformTime::Seconds()) * 0.7f) * 25.0 * Delta, Drift * Delta, -Fast * Delta);
+			const double Wobble = bRain ? 0.0 : FMath::Cos(Drop.Seed * 50.0f + static_cast<float>(FPlatformTime::Seconds()) * 0.7f) * 25.0 * Delta;
+			Drop.Position += WindSide * Wobble + WindDir * (Drift * Delta) + FVector(0.0, 0.0, -Fast * Delta);
 			const double X = Wrap(Drop.Position.X, PrecipCentre.X);
 			const double Y = Wrap(Drop.Position.Y, PrecipCentre.Y);
 			const bool bWrapped = X != Drop.Position.X || Y != Drop.Position.Y;
@@ -1416,7 +1428,8 @@ void USkySubsystem::UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& S
 			const float Distance = static_cast<float>(FVector::Dist(Drop.Position, CameraPosition));
 			const float Near = bRain ? FMath::Clamp((Distance - 250.0f) / 550.0f, 0.0f, 1.0f) : FMath::Clamp((Distance - 100.0f) / 200.0f, 0.0f, 1.0f);
 			const float Size = Near * (bRain ? 1.0f : 0.6f + 0.8f * Drop.Seed);
-			Transforms.Add(FTransform(FRotator(0.0f, 0.0f, Tilt), Drop.Position, FVector(FMath::Max(Size, 0.0001f))));
+			// Leaning downwind: the streak tilts toward its local +Y, turned to where the wind blows.
+			Transforms.Add(FTransform(FRotator(0.0f, WindYaw, Tilt), Drop.Position, FVector(FMath::Max(Size, 0.0001f))));
 		}
 		// Whatever was drawn last frame and is not now goes out of sight.
 		const FTransform Hidden(FRotator::ZeroRotator, FVector::ZeroVector, FVector(0.0001f));

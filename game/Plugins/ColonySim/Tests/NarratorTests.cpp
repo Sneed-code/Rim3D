@@ -17,16 +17,19 @@
 #include <memory>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace colony;
 
-#define NARRATOR_REQUIRE(...)  \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define NARRATOR_REQUIRE(...)                                   \
+    do {                                                        \
+        const bool narratorOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                     \
+        CHECK(narratorOk);                                      \
+        if (!narratorOk) {                                      \
+            return;                                             \
+        }                                                       \
     } while (0)
 
 namespace {
@@ -77,13 +80,14 @@ std::unique_ptr<Sim> narratorTestSim(uint64_t seed = 5, int size = 96) {
 // A narrator on its own clock, over a sim's colony: `days` of incident checks go by in no time.
 // Every incident in `incidents` gets a worker that only writes down when it came.
 struct NarratorTestRun {
-    std::unique_ptr<Sim> sim = narratorTestSim();
+    std::unique_ptr<Sim> sim;
     GameTime time;
     NarratorSystem narrator{sim->raids(), sim->defs(), time, 77};
     std::vector<Event> events;
     std::vector<std::pair<std::string, double>> came;  // incident, day
 
-    explicit NarratorTestRun(const std::vector<std::string>& incidents) {
+    explicit NarratorTestRun(const std::vector<std::string>& incidents, std::unique_ptr<Sim> other = nullptr)
+        : sim(other != nullptr ? std::move(other) : narratorTestSim()) {
         narrator.setEventLog(&events);
         for (const std::string& name : incidents) {
             narrator.setWorker(name, [this, name](IncidentFiring& f) {
@@ -238,6 +242,37 @@ TEST_CASE("Narrator: Jinx rolls every category on its own, and earliest days and
         }
     }
     CHECK(hi > lo);
+}
+
+TEST_CASE("Narrator: diseases come as often as the biome says, and only the kinds it has") {
+    // They came every 8 days on average whatever the biome, malaria in the tundra too: most of a colony was ill by day 12.
+    const std::vector<std::string> kinds = {"Disease_Flu",      "Disease_Plague",   "Disease_Malaria", "Disease_SleepingSickness",
+                                            "Disease_GutWorms", "Disease_MuscleParasites"};
+    const auto count = [&](const char* biome, bool& malaria, bool& sleeping) {
+        // An empty field: the wealth is counted at every check, and thousands of days are needed.
+        NarratorTestRun run(kinds, std::make_unique<Sim>(SimSettings{7, 32, 0, 0, true}, narratorTestDefs()));
+        run.narrator.setBiome(biome);
+        std::string error;
+        CHECK(run.narrator.setNarrator("Orrin", "", error));
+        run.run(6000.0);
+        malaria = !run.daysOf("Disease_Malaria").empty();
+        sleeping = !run.daysOf("Disease_SleepingSickness").empty();
+        return static_cast<int>(run.came.size());
+    };
+    bool malaria = false;
+    bool sleeping = false;
+    // Tundra: an outbreak every 80 days, 47% of them of a kind the game has: about 35 in 6000 days.
+    const int tundra = count("Tundra", malaria, sleeping);
+    CHECK(tundra >= 18);
+    CHECK(tundra <= 56);
+    CHECK_FALSE(malaria);
+    CHECK_FALSE(sleeping);
+    // Tropical rainforest: every 35 days, 71%: about 122.
+    const int tropics = count("TropicalRainforest", malaria, sleeping);
+    CHECK(tropics >= 85);
+    CHECK(tropics <= 160);
+    CHECK(malaria);
+    CHECK(sleeping);
 }
 
 TEST_CASE("Narrator: threat points follow the difficulty and the narrator; wealth counts the colonists") {

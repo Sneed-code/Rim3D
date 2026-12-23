@@ -25,12 +25,14 @@
 
 using namespace colony;
 
-#define COMBAT_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define COMBAT_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool combatOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(combatOk);                                      \
+        if (!combatOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

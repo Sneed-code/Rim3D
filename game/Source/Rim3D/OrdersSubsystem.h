@@ -77,6 +77,8 @@ enum class EOrderTool : uint8
 	BlueprintArea,
 	/** A click: pastes the picked saved blueprint as plans (UBlueprintSubsystem draws its ghost; R turns it). */
 	BlueprintPaste,
+	/** Clicks: the road tools (URoadSubsystem: draw a road through points, add a crossing, repair, remove). */
+	Road,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -343,6 +345,8 @@ public:
 	bool IsDraftMenuOpen() const { return DraftMenu.Num() > 0; }
 	/** Sends a command from another HUD piece (the Allow and Haul tiles), shown at once while paused. */
 	void SubmitCommand(colony::Command Command) { Submit(MoveTemp(Command)); FlushIfPaused(); }
+	/** Shows a short line in the strip over the tiles (other tools: the roads). */
+	void SayText(const FString& Text) { Say(Text); }
 	/** Closes the right-click orders menu; false if none was open. */
 	bool CloseDraftMenu() { const bool bWas = DraftMenu.Num() > 0; DraftMenu.Reset(); return bWas; }
 	/** For the inspect panel: draft button and hint for a selected colonist (inside an ImGui window). */
@@ -462,6 +466,10 @@ private:
 	mutable int64 DragCountFrames = 0;
 	/** A door (or anything) held over a wall: how many cells it is from the wall's corner or end each way along it. */
 	void DrawWallCounts(const USimSubsystem& Bridge) const;
+	/** A cooler's sides (sneed 2026-12-15): a blue arrow out of its cold face into the room it cools and a red one out of the
+	 *  outdoor unit's tile where the heat goes, on the ghost while placing one and on every selected cooler. */
+	void DrawCoolerArrows(const USimSubsystem& Bridge) const;
+	void DrawCoolerArrowsAt(const USimSubsystem& Bridge, const colony::CellPos& Cell, colony::Rot4 Rot) const;
 	/** What Ctrl+Z puts back: a deleted zone, or the plans a cancel took away. */
 	struct FUndoStep
 	{

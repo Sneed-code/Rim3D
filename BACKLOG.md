@@ -1,6 +1,7 @@
 # Backlog
 
 Ideas parked for later. Newest first. Move an item into a stage plan when it's picked up.
+- Water next (sneed 2026-12-14, `docs/design/flood.md` "Not yet"): flash floods and burst pipes as incidents (they add `Flood::addSource`), Niagara spray where water falls or surges into walls and a rushing-water sound, a pool dug into the ground, rain filling low ground, water over wall tops, seepage into caves once levels go underground, drowning and being swept off one's feet, the pathfinder avoiding deep floods, water damage, floods putting out ground fires; real tank/pool/pump models.
 - Batch 19 uses (2026-12-04, `docs/design/codex-models.md` "Batch 19", `vehicles.md` "Not done"): war-cluster effects (psychic droner, weather controller, smoke spewer, sun blocker, EMI dynamo, mech assembler making machines), cryptosleep, the chemreactor's endless chemfuel, dance parties at the lightball and loudspeaker, bong drugs, relics in reliquaries, slab-bed and emanator moods, the animal pulser, serums; quad bike bumps and jumps, skids, passengers, fuel, AI riders; a second chitin colour for the insects' markings; psychic distortion effect uses.
 - Batch 24 decor solids (2026-12-13, `neon-assets.md` "Batch 24"): measure the potted palm, monstera, long planter, floor vase, computer desk, coffee table and radio side table with `-run=SolidShapes -Only=<Name>` once their models are in, and drop their `building.solid: false`.
 - Models still missing or placeholder (sneed 2026-12-06, screenshot 10: "ancient walls... drums harp aren't in"), for the next
@@ -136,7 +137,20 @@ Ideas parked for later. Newest first. Move an item into a stage plan when it's p
   helmet, mech recharger charging, toxbomb gas (drawn as smoke). Hunter-killer drones still follow ground paths (fly over walls).
 - Mech wrecks as a resource (sneed 2026-12-03): cores done 2026-12-10 (F takes the core, shred/smash bills). Still open: rebuilding a mech from its core.
 - Batch 22 (2026-12-11, `docs/design/codex-models.md` "Batch 22"): fly the skyhull (lift engine range, thrusters, chemfuel use, pilot console launch, lift anchor keeping the map), air and vacuum for the vac barrier and oxygen pump, tanks filling and bursting, orbital sites found by the orbital scanner, sources of lift cores and voidstone, wall-mounted things taking no cell and falling when their wall goes, rugs drawn under furniture, more paintings (CC0 artworks on blank frames).
+- City roads follow-ups (2026-12-15, `docs/design/city-roads.md`): generated cities to visit (roads, pavements, street props),
+  vehicles driving lanes, traffic lights cycling, crack and scorch decals on asphalt, use the Astra paint atlas and kerb kit
+  meshes in place of procedural kerbs, tyre and city ambience cues.
+- Schematic upgrades (sneed 2026-12-15): the only way to make an item legendary; crafting caps at masterwork.
 - Frontier Tropical preset buildings (sneed 2026-12-15, `docs/design/preset-buildings.md` "Code tasks"): blueprint
   plinth lift and zones, corrugated roof style (FT_Roof from FT_R_* pieces), shelf storage drawing stored items at Slot
   sockets (mannequin, tank gauge, spill on break, open/close sounds), bunk beds (2 sleepers), stacked hydroponics,
   ceiling fittings over furniture, rebuild plans for destroyed preset parts, FT floor surfaces, moving kit parts.
+- MetaHuman mesh, round 2 (2026-12-16, after the METAHUMAN MESH tick box, `docs/design/makehuman.md`): a head with
+  MetaHuman's own topology round the eyes and mouth (our lids are ~13 points, so close up the lid rim is faceted), as
+  a new base head carrying our sliders by transfer; and, if sneed wants it after comparing, MetaHuman's body form as
+  a creator morph (care for anatomy, clothes fitting and gore).
+
+- City layout B, the Drowned Caldera (tiered crater city, `docs/design/city-layout-b.md`): sneed 2026-12-20 "keep the vertical ring city as an idea if it is cheap in the future"; needs a terrace kit and slope-aware generator. Candidate for a second Seven Shores city.
+
+- From the long soak runs (2026-12-22, `docs/status/kegtlq.md`): look up RimWorld's heatstroke and hypothermia speeds in the
+  game itself and tune ours (0.08 a day per degree, recovery 0.9 a day); add mechanites, organ decay and animal diseases.

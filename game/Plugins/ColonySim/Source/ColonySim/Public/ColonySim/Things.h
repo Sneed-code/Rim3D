@@ -245,6 +245,15 @@ public:
     // Despawns if needed, then destroys the entity.
     COLONY_API void destroy(Entity thing);
 
+    // Wall fittings (a cooler or a vent, `building.holeWhenBroken`; sneed 2026-12-15): beaten down to 0 hit points they are
+    // not destroyed but stay as a hole in the wall's top third. The cell still blocks walking and holds the roof, the
+    // fitting does nothing and lets air through like an open vent, and repairing it (any hit points back) closes the hole.
+    // Damage code calls holeInstead before destroying a building at 0 hit points: true (and the hit points held at 0)
+    // for such a fitting, which must then be left alone.
+    COLONY_API bool holeInstead(Entity building);
+    // A wall fitting that is a hole now (0 hit points).
+    COLONY_API bool holed(Entity building) const;
+
     // Where spawn, despawn and destroy report ThingSpawned, ThingDespawned and ThingDestroyed
     // events; null (the default) reports nothing. The sim points it at its event list.
     void setEventLog(std::vector<Event>* events) { events_ = events; }

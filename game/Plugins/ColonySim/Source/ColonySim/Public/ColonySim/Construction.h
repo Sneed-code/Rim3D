@@ -28,6 +28,14 @@ class PitchedRoofs;
 // through commands (docs/design/bridge.md).
 
 // One material of a site: how many its def costs and how many pawns have delivered.
+// The cell behind a one-cell in-wall building facing `rot` (its back, the hot side of a cooler: TemperatureSystem::sidesOf),
+// where its companion stands (`building.companion`).
+inline CellPos companionCellOf(CellPos cell, Rot4 rot) {
+    const int dx = rot == Rot4::East ? 1 : rot == Rot4::West ? -1 : 0;
+    const int dy = rot == Rot4::North ? 1 : rot == Rot4::South ? -1 : 0;
+    return CellPos{cell.x - dx, cell.y - dy, cell.level};
+}
+
 struct MaterialCount {
     DefId item;
     int needed = 0;
@@ -126,7 +134,8 @@ public:
     // A roof tile may be planned on `c` without a ceiling there yet: the ceiling is planned already, or could be.
     bool roofCeilingPlannable(CellPos c, DefId roofStuff) const;
     // An upper floor's plan that nothing holds up yet (no wall or column in reach below): builders bring nothing to it
-    // and don't build it until one is (sneed 2026-12-05).
+    // and don't build it until one is (sneed 2026-12-05). The same for a wall, column or door upstairs that would hang
+    // too far off the ones already standing (docs/design/structure-support.md).
     bool waitingForSupport(Entity site) const;
     // Walls up to three storeys (sneed 2026-12-13; docs/design/construction.md "Tall walls"): a wall planned on open air
     // right over a wall is that wall's next storey. It waits until the storey under it is finished, and is built by a
@@ -138,6 +147,20 @@ public:
     // The wall top a pawn standing at `stand` (its work cell) climbs onto to build or mend the stacked wall at
     // `target`: a finished storey beside it, or under it, whose column's foot is next to `stand`. False if none.
     bool wallTopPerch(CellPos target, CellPos stand, CellPos& perch) const;
+
+    // Plans upstairs waiting for their floor (the pre-made blueprints, docs/design/blueprints.md "Pre-made"): a building
+    // planned on an upper cell with no floor yet but a ceiling planned there is kept here and planned for real once every
+    // cell of it has its floor. Dropped when its ceiling plan goes, or it can't be planned when the floor is there.
+    struct DeferredPlan {
+        DefId def;
+        DefId stuff;
+        CellPos cell;
+        Rot4 rot = Rot4::North;
+    };
+    const std::vector<DeferredPlan>& deferredPlans() const { return deferred_; }
+    void restoreDeferredPlans(std::vector<DeferredPlan> plans) { deferred_ = std::move(plans); deferredStamp_ = ~uint64_t{0}; }
+    // Once a step: plans the deferred ones whose floors were laid.
+    void stepDeferred();
     // A ceiling goes only on top of walls (sneed 2026-12-10: "ceilings can only be applied from the top of a wall"): the
     // cell under it (`below`) is a wall, column or door, built or planned, or lies inside a ring of them (rock counts).
     // Open ground, even next to a wall, is refused.
@@ -155,6 +178,19 @@ public:
     // Art (`building.art`, docs/design/art.md): sculptures. An artist builds them (Artistic skill, the Art
     // work type), the work follows the stuff's `workToMake` factor, and the finished piece has a quality.
     bool isArt(DefId def) const;
+
+    // Built in stages (`building.phases`, docs/design/glass-houses.md "Building one"): a glass house wall's steel frame
+    // goes up first, then it is glazed. The frame stage is `frameShare` of the work and needs every material but the
+    // glazing ones (glass); the glazing needs them all. A def without phases is one stage.
+    float frameShare(DefId def) const;
+    bool isGlazingMaterial(DefId def, DefId item) const;
+    // How far a site's work may go with what has been delivered: all of it with every material in, the frame stage's
+    // share with every frame material in, else 0.
+    float workCap(const ConstructionSite& site, DefId def) const;
+    // A builder can work on the site now: it is a frame and its work is short of workCap.
+    bool canWork(const ConstructionSite& site, DefId def) const;
+    // The site is (still) in its frame stage: phased and its work short of the frame share.
+    bool framing(const ConstructionSite& site, DefId def) const;
 
     // ---- What a building costs --------------------------------------------------------------
     // True if the def is a Things def of category Building that can be built (it has
@@ -174,6 +210,9 @@ public:
     // it can. The same rule placeBlueprint keeps (research is the caller's: Sim checks it). The build
     // menu's ghosts ask this too (BuildPlanner, docs/design/build-menu.md).
     std::string whyNotBlueprint(DefId def, DefId stuff, CellPos cell, Rot4 rot) const;
+    // A building's companion (`building.companion`, a split cooler's outdoor unit; sneed 2026-12-15): planned with it on
+    // the cell behind (companionCellOf), cancelled and taken down with it. Its plan or building there, or none.
+    Entity companionOf(Entity thing) const;
     // The work-spot part of whyNotBlueprint: the plan's own spot must be free, and it must not block another's.
     std::string whyNotWorkSpot(DefId def, const CellRect& rect, Rot4 rot) const;
     // Wall-mounted things and ceiling lights (batch 22, docs/design/codex-models.md "Batch 22"): a def with
@@ -282,6 +321,12 @@ public:
     // Construction speed from the pawn's Construction skill (`skillSpeedBase` + `skillSpeedPerLevel`
     // x level); `defaultSkillLevel` if it has no skills.
     float skillSpeed(Entity pawn, const char* skillName = "Construction") const;
+    // The pawn's level in a skill (genes included); `defaultSkillLevel` if it has no skills.
+    int skillLevelOf(Entity pawn, const char* skillName = "Construction") const;
+    // The Construction level a building needs to be built (its def's `constructionSkillPrerequisite`, RimWorld's; 0 for
+    // the basic ones), and whether the pawn has it (sneed 2026-12-15).
+    int skillNeeded(DefId def) const;
+    bool skilledEnough(Entity pawn, DefId def) const { return skillLevelOf(pawn) >= skillNeeded(def); }
 
     // After loading a save: rebuilds the cell index from the sites. False, with `error`, if two
     // sites overlap or one stands where a building is.
@@ -319,6 +364,8 @@ private:
     void clearFootprint(Entity building, const CellRect& rect, bool blocksMovement, bool standable);
     int stackLimit(DefId def) const;
 
+    std::vector<float> frameShare_;              // by def: the frame stage's share of the work, 1 for one stage
+    std::vector<std::vector<DefId>> glazing_;    // by def: the glazing materials
     Map& map_;
     Things& things_;
     Plants& plants_;
@@ -327,6 +374,10 @@ private:
     std::vector<Event>& events_;
     ConstructionNumbers numbers_;
     UpperFloors* upperFloors_ = nullptr;
+    std::vector<DeferredPlan> deferred_;
+    uint64_t deferredStamp_ = ~uint64_t{0};
+    bool assumeFloors_ = false;  // whyNotBlueprint: a cell with a ceiling planned counts as floored (deferring)
+    bool ceilingComing(CellPos c) const;
     PitchedRoofs* pitchedRoofs_ = nullptr;
     Floors* floors_ = nullptr;
     std::unordered_map<uint64_t, Entity> siteAt_;  // buildings' plans by packed cell; looked up only, never iterated

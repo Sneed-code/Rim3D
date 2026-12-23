@@ -48,6 +48,104 @@ from mh_common import (add_hair_bones, fit_garments, lengthen_tops, follow_skin_
                        fuller_labia, innie_labia, labia_thick, add_labia_bones, grow_pubic_hair, lower_pubic_hair, make_pigment_mask, make_skin_normal, prepare_for_unreal,
                        write_materials)
 
+def mhmesh_target(basemesh, name, folder):
+    """A MakeHuman target file moving this base mesh's head (as it is now, every shape key on) onto the MetaHuman head
+    assets/mh_headmesh/<name>.place, lined up on this body's own eyes and teeth (mh_headmesh.place_on)."""
+    import numpy as np
+    import mh_headmesh
+    me = basemesh.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    if me.shape_keys:
+        blocks = me.shape_keys.key_blocks
+        keyed = {}
+        for kb in blocks:
+            a = np.empty(n * 3, dtype=np.float64)
+            kb.data.foreach_get("co", a)
+            keyed[kb.name] = a.reshape(n, 3)
+        co = keyed[blocks[0].name].copy()
+        for kb in list(blocks)[1:]:
+            if not kb.mute and kb.value:
+                co += kb.value * (keyed[kb.name] - keyed[kb.relative_key.name])
+    move, s, R = mh_headmesh.place_on(co, os.path.join(repo, "assets", "mh_headmesh", name + ".place"))
+    # Back into MakeHuman's own axes and units, as a target file holds them: R is the base mesh's turn (a quarter turn
+    # between MakeHuman's Y up and Blender's Z up, give or take the head's own tilt) and s its scale (the units).
+    axes = np.round(R)
+    unit = 10.0 ** np.round(np.log10(s))
+    mh = move @ axes / unit
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "_mhmesh_" + name + ".target")
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        for i in np.where(np.abs(mh).max(axis=1) > 1e-6)[0]:
+            f.write(f"{i} {mh[i, 0]:.5f} {mh[i, 1]:.5f} {mh[i, 2]:.5f}\n")
+    log("MetaHuman head", name, f"scale {s:.4f}", f"largest move {np.abs(mh).max():.4f}")
+    return path
+
+
+def mhbody_key(basemesh, rig, name, weight):
+    """The MetaHuman body type <name> (mh_bodyform.py) as a shape key on the base mesh, made after the skeleton is fitted
+    so the skeleton keeps this body's own joints and only the skin takes the MetaHuman's form."""
+    import numpy as np
+    import mh_bodyform
+    body = mh_bodyform.load(mh_bodyform.ensure(name, log=log))
+    me = basemesh.data
+    n = len(me.vertices)
+    co = np.empty(n * 3, dtype=np.float64)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(n, 3)
+    if me.shape_keys:
+        blocks = me.shape_keys.key_blocks
+        basis = np.empty(n * 3, dtype=np.float64)
+        blocks[0].data.foreach_get("co", basis)
+        co = basis.reshape(n, 3).copy()
+        for kb in list(blocks)[1:]:
+            if not kb.mute and kb.value:
+                a = np.empty(n * 3, dtype=np.float64)
+                kb.data.foreach_get("co", a)
+                b = np.empty(n * 3, dtype=np.float64)
+                kb.relative_key.data.foreach_get("co", b)
+                co += kb.value * (a - b).reshape(n, 3)
+    to_mesh = basemesh.matrix_world.inverted() @ rig.matrix_world
+    ours = {b.name: np.array(to_mesh @ b.head_local) for b in rig.data.bones}
+    hips = (ours["thigh_l"] + ours["thigh_r"]) / 2
+    up = ours["neck_01"] - hips
+    axis = int(np.argmax(np.abs(up)))
+    up = np.eye(3)[axis] * np.sign(up[axis])
+    unit = 10.0 ** np.round(np.log10(np.linalg.norm(ours["neck_01"] - (ours["foot_l"] + ours["foot_r"]) / 2) / 130.0))
+    fs = np.empty(len(me.polygons), dtype=np.int64)
+    ft = np.empty(len(me.polygons), dtype=np.int64)
+    lv = np.empty(len(me.loops), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", fs)
+    me.polygons.foreach_get("loop_total", ft)
+    me.loops.foreach_get("vertex_index", lv)
+    # Skin: MakeHuman's "body" group (helper geometry, joint markers and the like follow their nearest skin point).
+    use = np.zeros(n, bool)
+    g = basemesh.vertex_groups.get("body")
+    if g is not None:
+        for v in me.vertices:
+            for e in v.groups:
+                if e.group == g.index and e.weight > 0.5:
+                    use[v.index] = True
+    else:
+        use[:13380] = True
+    keep = use[lv]
+    whole = np.logical_and.reduceat(keep, fs) if len(fs) else np.zeros(0, bool)
+    fs2, ft2 = fs[whole], ft[whole]
+    lv2 = np.concatenate([lv[a:a + t] for a, t in zip(fs2, ft2)])
+    fs2 = np.r_[0, np.cumsum(ft2)[:-1]]
+    move = mh_bodyform.move(co, fs2, ft2, lv2, ours, body, up=up, unit=unit, use=use, log=log)
+    if not me.shape_keys:
+        basemesh.shape_key_add(name="Basis", from_mix=False)
+    basis = np.empty(n * 3, dtype=np.float64)
+    me.shape_keys.key_blocks[0].data.foreach_get("co", basis)
+    kb = basemesh.shape_key_add(name="mhbody_" + name, from_mix=False)
+    kb.data.foreach_set("co", (basis + move.ravel()).astype(np.float32))
+    kb.value = weight
+    log("MetaHuman body", name, f"weight {weight}", f"unit {unit}")
+
+
 try:
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
@@ -77,7 +175,12 @@ try:
         log("basemesh", basemesh.name, len(basemesh.data.vertices))
         # Detail targets (MakeHuman's modelling sliders by name, e.g. "l-ear-shape-pointed"), before the skeleton is
         # fitted to the shape.
-        for name, weight in cfg.get("targets", {}).items():
+        # "{mhmesh}/ada" (mh_headmesh.py): a MetaHuman's head in place of this body's own, lined up on its eyes and teeth
+        # once every other target is on, so it replaces the face rather than adding to it.
+        later = [(n, w) for n, w in cfg.get("targets", {}).items() if n.startswith("{mhmesh}/")]
+        # "{mhbody}/f_med_nrw" (mh_bodyform.py): a MetaHuman body type's form, once the skeleton is fitted.
+        bodies = [(n, w) for n, w in cfg.get("targets", {}).items() if n.startswith("{mhbody}/")]
+        for name, weight in [(n, w) for n, w in cfg.get("targets", {}).items() if not n.startswith(("{mhmesh}/", "{mhbody}/"))]:
             # "folder/name" picks one file under MPFB's targets (the face units come in a set per race).
             # "{faceunits}/jawOpen": one of the ARKit face units (faceunits.py finds it, whatever the pack's layout).
             if name.startswith("{faceunits}/"):
@@ -86,6 +189,9 @@ try:
             # "{mhfaces}/jawOpen": MetaHuman's version of an ARKit shape on the base mesh (mh_faceshapes.py, in Git).
             elif name.startswith("{mhfaces}/"):
                 path = os.path.join(repo, "assets", "mh_faceshapes", name.split("/", 1)[1] + ".target")
+            # "{mhrig}/raw_jawOpen": one control or corrective of MetaHuman's whole face rig (mh_facerig.py, in Git).
+            elif name.startswith("{mhrig}/"):
+                path = os.path.join(repo, "assets", "mh_facerig", name.split("/", 1)[1] + ".target")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -94,11 +200,16 @@ try:
                 TargetService.load_target(basemesh, path, weight=weight, name=name.replace("{", "").replace("}", "").replace("/", "_"))
             else:
                 log("no such target", name)
+        for name, weight in later:
+            path = mhmesh_target(basemesh, name.split("/", 1)[1], os.path.dirname(cfg["out"]))
+            TargetService.load_target(basemesh, path, weight=weight, name="mhmesh_" + name.split("/", 1)[1])
         if cfg.get("targets"):
             log("targets", len(cfg["targets"]))
 
         rig = HumanService.add_builtin_rig(basemesh, cfg.get("rig", "game_engine_with_breast"))
         log("rig", rig.name, len(rig.data.bones))
+        for name, weight in bodies:
+            mhbody_key(basemesh, rig, name.split("/", 1)[1], weight)
 
         proxy = None
         if cfg.get("proxy"):
@@ -362,6 +473,32 @@ try:
     log("done", cfg["out"])
     if garments:
         export_garments(rig, garments, cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments"), log=log)
+    # The same character with a real MetaHuman head mesh welded on at the neck ("mh_head_topology": the prepared head,
+    # tools/makehuman/mh_headtopo.py; mh_creator.py sets it): only the body changes, written as <name>MH/<name>MH.fbx
+    # beside this one for the creator's METAHUMAN MESH tick box.
+    if cfg.get("mh_head_topology") and cfg.get("morphs") and body.data.shape_keys and "MetaHumanHead" in body.data.shape_keys.key_blocks:
+        import shutil
+        import mh_headtopo
+        stem = lambda part: os.path.splitext(os.path.basename(cfg["parts"].get(part, "")))[0].lower()  # noqa: E731
+        meshes = [o for o in export if o != rig and o.type == "MESH"]
+        eyes = next(o for o in meshes if stem("Eyes") and stem("Eyes") in o.name.lower())
+        teeth = next(o for o in meshes if stem("Teeth") and stem("Teeth") in o.name.lower())
+        mh_headtopo.swap_blender(body, eyes, teeth, cfg["mh_head_topology"], log=log)
+        name = os.path.splitext(os.path.basename(cfg["out"]))[0] + "MH"
+        out_mh = os.path.join(os.path.dirname(os.path.dirname(cfg["out"])), name, name + ".fbx")
+        os.makedirs(os.path.dirname(out_mh), exist_ok=True)
+        shutil.copyfile(os.path.join(os.path.dirname(cfg["out"]), "materials.json"), os.path.join(os.path.dirname(out_mh), "materials.json"))
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in export:
+            if o not in garments:
+                o.select_set(True)
+        bpy.ops.export_scene.fbx(filepath=out_mh, use_selection=True, object_types={"ARMATURE", "MESH"},
+                                 apply_scale_options="FBX_SCALE_NONE", add_leaf_bones=False, bake_anim=False,
+                                 mesh_smooth_type="FACE", use_armature_deform_only=True, path_mode="COPY", embed_textures=False,
+                                 axis_forward="-Y", axis_up="Z")
+        log("done", out_mh)
+    elif cfg.get("mh_head_topology"):
+        log("MetaHuman head mesh skipped: no MetaHumanHead morph on the body")
     if cfg.get("save_blend"):
         bpy.ops.wm.save_as_mainfile(filepath=cfg["save_blend"])
 except Exception:

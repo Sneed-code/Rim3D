@@ -27,13 +27,14 @@ using namespace colony;
 // Elden Ring style melee (sneed 2026-11-27, docs/design/souls-combat.md): stamina, poise, light and heavy combos,
 // charged heavies, the guard and its break, staggers and knockdowns that can't be chained.
 
-#define SOULS_REQUIRE(...)                                  \
-    do {                                                    \
-        const bool soulsOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(soulsOk_, #__VA_ARGS__);              \
-        if (!soulsOk_) {                                    \
-            return;                                         \
-        }                                                   \
+#define SOULS_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool soulsOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(soulsOk);                                      \
+        if (!soulsOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

@@ -23,12 +23,14 @@
 
 using namespace colony;
 
-#define SHIELD_REQUIRE(...)   \
-    do {                      \
-        CHECK(__VA_ARGS__);   \
-        if (!(__VA_ARGS__)) { \
-            return;           \
-        }                     \
+#define SHIELD_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool shieldOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(shieldOk);                                      \
+        if (!shieldOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {
@@ -310,7 +312,7 @@ TEST_CASE("Shields: small shields catch fewer hits; blocked hits wear the shield
     CHECK(ApparelStats::condition(sim->things().registry(), shield) < before);
 }
 
-TEST_CASE("Shields: held up, a pawn can't shoot or swing but can reload; the command needs a shield on the arm") {
+TEST_CASE("Shields: held up, a pawn can't shoot or swing; the command needs a shield on the arm") {
     auto sim = shieldTestSim();
     const Entity pawn = shieldPawn(*sim, 20, 20);
     const Entity target = shieldPawn(*sim, 30, 20);
@@ -334,7 +336,7 @@ TEST_CASE("Shields: held up, a pawn can't shoot or swing but can reload; the com
     CHECK_FALSE(sim->melee().ready(pawn));
     CHECK_FALSE(sim->melee().attack(pawn, target, true, &why));
     CHECK(why == "holding up a shield");
-    // One shot fired before raising it leaves the gun to reload while blocking.
+    // It can go up again once the gun's cooldown after a shot is over.
     sim->submit(ShieldCommand{pawn, false});
     sim->step();
     CHECK_FALSE(sim->combat().shieldUp(pawn));
@@ -343,7 +345,7 @@ TEST_CASE("Shields: held up, a pawn can't shoot or swing but can reload; the com
         sim->step();
     }
     SHIELD_REQUIRE(sim->combat().setBlocking(pawn, true, &why));
-    CHECK(sim->combat().reload(pawn, &why));
+    CHECK(sim->combat().shieldUp(pawn));
     // Taking up a two-handed weapon lowers it.
     shieldHold(*sim, pawn, "Gun_AssaultRifle");
     sim->step();

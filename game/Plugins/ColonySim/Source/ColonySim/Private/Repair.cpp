@@ -44,6 +44,8 @@ RepairSystem::RepairSystem(Things& things, ApparelSystem& apparel, CombatSystem&
         numbers_.materialRadius = static_cast<float>(rules->number("materialRadius", numbers_.materialRadius));
         numbers_.skill = rules->text("skill", numbers_.skill);
         numbers_.repairMinSkill = static_cast<int>(rules->integer("minSkill", numbers_.repairMinSkill));
+        numbers_.costCutSkill = rules->text("costCutSkill", numbers_.costCutSkill);
+        numbers_.costCutPerLevel = std::clamp(static_cast<float>(rules->number("costCutPerLevel", 0.0)), 0.0f, 0.05f);
     }
     upgradeOf_.assign(defs_.size(), -1);
     for (const DefId id : defs_.idsOfKind("Things")) {
@@ -180,7 +182,7 @@ const std::vector<DefId>& RepairSystem::fitted(Entity weapon) const {
     return parts != nullptr ? parts->parts : kRepairNoParts;
 }
 
-RepairCost RepairSystem::costOf(Entity item) const {
+RepairCost RepairSystem::costOf(Entity item, int cutLevel) const {
     const entt::registry& reg = things_.registry();
     RepairCost cost;
     const HitPoints* hp = reg.valid(item) ? reg.try_get<HitPoints>(item) : nullptr;
@@ -206,7 +208,8 @@ RepairCost RepairSystem::costOf(Entity item) const {
             : mass * (apparel ? numbers_.apparelMaterialPerKg : numbers_.materialPerKg);
     cost.material = made != nullptr && made->stuff.valid() ? made->stuff
                                                            : defs_.idOf("Things", apparel ? numbers_.apparelMaterial : numbers_.weaponMaterial);
-    const float units = fullMaterial * missing;
+    const float cut = std::max(0.0f, 1.0f - numbers_.costCutPerLevel * static_cast<float>(std::max(0, cutLevel)));
+    const float units = fullMaterial * missing * cut;
     cost.count = std::max(1, static_cast<int>(apparel ? std::floor(units + 1.0e-4f) : std::ceil(units - 1.0e-4f)));
     return cost;
 }

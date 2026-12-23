@@ -19,6 +19,9 @@
 //   simrun --perf [--seed 42] [--size 1024] [--days 1] [--budget MS]   (the sim cost check, S9: 30 colonists, 300 tame animals, crops
 //                                     and rooms; a table of what each system costs per step, exit 1 over --budget; docs/design/sim-cost.md)
 //   simrun --scenario year [--seed 42] [--days 60] [--narrator NAME] [--start CrashlandedRainforest]   (C25: the colony year with the narrator; docs/design/colony-scenario.md)
+//   simrun --scenario year --biome Desert --soak --soak-reload 24 --soak-dump out/desert   (the bug watch: reports stuck and starving
+//                                     pawns, broken numbers and visits that never end; a copy made by saving and loading every
+//                                     24 game hours plays along and must stay the same game; docs/design/colony-scenario.md)
 //   simrun --scenario house [--seed 42] [--days 3] [--png house.png] [--verbose]   (the two-storey house, M4: builds, sleeps and hauls
 //                                     across two levels, writes house-level0.png and house-level1.png; docs/design/house-scenario.md)
 //   simrun --world world.png [--seed 42] [--world-size 120x60] [--check]   (the world map: biomes, rivers, roads, settlements; docs/design/world-map.md)
@@ -121,6 +124,7 @@ struct Options {
     std::string start;  // a Scenarios def; prints the colonists it makes
     std::string reroll;  // with --start: slots to reroll before the game starts, e.g. "0,2"
     std::string scenario;  // "colony": the scripted colony test (C10)
+    colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
     bool power = false;    // --power: the power check (E5)
@@ -218,6 +222,16 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.verbose = true;
         } else if (std::strcmp(arg, "--gather") == 0 && hasValue) {
             out.gather = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--soak") == 0) {
+            out.soak.on = true;
+        } else if (std::strcmp(arg, "--soak-reload") == 0 && hasValue) {
+            out.soak.on = true;
+            out.soak.reloadHours = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--soak-dump") == 0 && hasValue) {
+            out.soak.on = true;
+            out.soak.dumpBase = argv[++i];
+        } else if (std::strcmp(arg, "--biome") == 0 && hasValue) {
+            out.soak.biome = argv[++i];
         } else if (std::strcmp(arg, "--year") == 0) {
             out.year = true;
         } else if (std::strcmp(arg, "--animals") == 0) {
@@ -767,7 +781,7 @@ int main(int argc, char** argv) {
         if (options.scenario == "year") {
             // C25: the year run with the narrator, 60 game days unless --days says otherwise.
             return colonyscenario::run(options.seed, options.size, options.daysGiven ? options.days : 60.0, defs, options.verbose, true,
-                                       options.narrator.empty() ? "Orrin" : options.narrator, options.start);
+                                       options.narrator.empty() ? "Orrin" : options.narrator, options.start, options.soak);
         }
         return colonyscenario::run(options.seed, options.size, options.daysGiven ? options.days : 5.0, defs, options.verbose, options.year);
     }

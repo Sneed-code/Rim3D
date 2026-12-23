@@ -1,0 +1,2868 @@
+[
+  {
+    "name": "WS_P_Forge",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 60000,
+    "parts": [],
+    "empties": [
+      {
+        "name": "SMOKE",
+        "position": [
+          -0.129,
+          0.141,
+          1.851
+        ]
+      }
+    ],
+    "chunks": [
+      {
+        "name": "WS_P_Forge__C01",
+        "centreOfMass": [
+          -0.411,
+          0.1812621,
+          0.5071886
+        ],
+        "volume": 0.00230124,
+        "grossVolume": 0.0113224,
+        "mass": 18.0648,
+        "volume_m3": 0.00230124,
+        "mass_kg": 18.0648
+      },
+      {
+        "name": "WS_P_Forge__C02",
+        "centreOfMass": [
+          0.153,
+          0.1812621,
+          0.5071886
+        ],
+        "volume": 0.00230124,
+        "grossVolume": 0.0113224,
+        "mass": 18.0648,
+        "volume_m3": 0.00230124,
+        "mass_kg": 18.0648
+      },
+      {
+        "name": "WS_P_Forge__C03",
+        "centreOfMass": [
+          -0.2133671,
+          0.118351,
+          0.4350616
+        ],
+        "volume": 0.00464593,
+        "grossVolume": 0.02598739,
+        "mass": 28.6232,
+        "volume_m3": 0.00464593,
+        "mass_kg": 28.6232
+      },
+      {
+        "name": "WS_P_Forge__C04",
+        "centreOfMass": [
+          -0.1096549,
+          0.1053341,
+          0.8142046
+        ],
+        "volume": 0.04634911,
+        "grossVolume": 0.05699245,
+        "mass": 124.3649,
+        "volume_m3": 0.04634911,
+        "mass_kg": 124.3649
+      },
+      {
+        "name": "WS_P_Forge__C05",
+        "centreOfMass": [
+          -0.129,
+          0.2192189,
+          1.0390601
+        ],
+        "volume": 0.04604206,
+        "grossVolume": 0.04693583,
+        "mass": 113.0798,
+        "volume_m3": 0.04604206,
+        "mass_kg": 113.0798
+      },
+      {
+        "name": "WS_P_Forge__C06",
+        "centreOfMass": [
+          -0.129,
+          0.2564744,
+          1.2925
+        ],
+        "volume": 0.02808061,
+        "grossVolume": 0.02808061,
+        "mass": 67.3935,
+        "volume_m3": 0.02808061,
+        "mass_kg": 67.3935
+      },
+      {
+        "name": "WS_P_Forge__C07",
+        "centreOfMass": [
+          -0.1311654,
+          0.0713582,
+          0.9203572
+        ],
+        "volume": 0.00509874,
+        "grossVolume": 0.01853167,
+        "mass": 24.7156,
+        "volume_m3": 0.00509874,
+        "mass_kg": 24.7156
+      },
+      {
+        "name": "WS_P_Forge__C08",
+        "centreOfMass": [
+          -0.129,
+          0.141,
+          1.5659367
+        ],
+        "volume": 0.00891658,
+        "grossVolume": 0.13935567,
+        "mass": 69.9952,
+        "volume_m3": 0.00891658,
+        "mass_kg": 69.9952
+      },
+      {
+        "name": "WS_P_Forge__C09",
+        "centreOfMass": [
+          -0.1455716,
+          0.1376457,
+          2.3047011
+        ],
+        "volume": 0.00713761,
+        "grossVolume": 0.01252121,
+        "mass": 56.0303,
+        "volume_m3": 0.00713761,
+        "mass_kg": 56.0303
+      },
+      {
+        "name": "WS_P_Forge__C10",
+        "centreOfMass": [
+          0.315,
+          -0.291,
+          0.3109834
+        ],
+        "volume": 0.0549398,
+        "grossVolume": 0.0549398,
+        "mass": 37.6812,
+        "volume_m3": 0.0549398,
+        "mass_kg": 37.6812
+      },
+      {
+        "name": "WS_P_Forge__C11",
+        "centreOfMass": [
+          0.3003786,
+          -0.2962082,
+          0.713764
+        ],
+        "volume": 0.0009282,
+        "grossVolume": 0.00538706,
+        "mass": 7.2864,
+        "volume_m3": 0.0009282,
+        "mass_kg": 7.2864
+      },
+      {
+        "name": "WS_P_Forge__C12",
+        "centreOfMass": [
+          -0.2492398,
+          -0.2743492,
+          0.9394333
+        ],
+        "volume": 0.00018231,
+        "grossVolume": 0.00030649,
+        "mass": 1.4312,
+        "volume_m3": 0.00018231,
+        "mass_kg": 1.4312
+      }
+    ],
+    "notes": "Brick hearth with coal bed, riveted uptake, anvil block and long tongs. SMOKE at throat.",
+    "bounds": {
+      "min": [
+        -0.49888,
+        -0.47136,
+        0.0
+      ],
+      "max": [
+        0.49536,
+        0.4808,
+        3.0
+      ]
+    },
+    "tris": 18496,
+    "chunkTris": 18544,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Glow",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      0.99424,
+      0.95216,
+      3.0
+    ],
+    "file": "pieces/WS_P_Forge.glb"
+  },
+  {
+    "name": "WS_P_LiftPost",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 50000,
+    "parts": [
+      {
+        "name": "WS_P_LiftPost_Carriage",
+        "pivot": [
+          0,
+          -0.186,
+          0.24
+        ],
+        "axis": "Z",
+        "motion": "slide +1.8 m"
+      }
+    ],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_LiftPost__C01",
+        "centreOfMass": [
+          -0.1725217,
+          -2.74e-05,
+          0.8769346
+        ],
+        "volume": 0.00543211,
+        "grossVolume": 0.02216657,
+        "mass": 42.6421,
+        "volume_m3": 0.00543211,
+        "mass_kg": 42.6421
+      },
+      {
+        "name": "WS_P_LiftPost__C02",
+        "centreOfMass": [
+          0.1674432,
+          2.64e-05,
+          0.8564972
+        ],
+        "volume": 0.00556499,
+        "grossVolume": 0.02273814,
+        "mass": 43.6851,
+        "volume_m3": 0.00556499,
+        "mass_kg": 43.6851
+      },
+      {
+        "name": "WS_P_LiftPost__C03",
+        "centreOfMass": [
+          -0.1662477,
+          0.0238827,
+          1.5672122
+        ],
+        "volume": 0.01615613,
+        "grossVolume": 0.05390736,
+        "mass": 126.8256,
+        "volume_m3": 0.01615613,
+        "mass_kg": 126.8256
+      },
+      {
+        "name": "WS_P_LiftPost__C04",
+        "centreOfMass": [
+          0.1662477,
+          0.0238827,
+          1.5672122
+        ],
+        "volume": 0.01615613,
+        "grossVolume": 0.05390736,
+        "mass": 126.8256,
+        "volume_m3": 0.01615613,
+        "mass_kg": 126.8256
+      },
+      {
+        "name": "WS_P_LiftPost__C05",
+        "centreOfMass": [
+          0.0067071,
+          0.0353537,
+          1.7248612
+        ],
+        "volume": 0.02548433,
+        "grossVolume": 0.08515289,
+        "mass": 199.0903,
+        "volume_m3": 0.02548433,
+        "mass_kg": 199.0903
+      },
+      {
+        "name": "WS_P_LiftPost__C06",
+        "centreOfMass": [
+          0.288068,
+          -0.0068415,
+          1.3550931
+        ],
+        "volume": 0.00724993,
+        "grossVolume": 0.03687759,
+        "mass": 51.5872,
+        "volume_m3": 0.00724993,
+        "mass_kg": 51.5872
+      },
+      {
+        "name": "WS_P_LiftPost__C07",
+        "centreOfMass": [
+          -0.0304699,
+          -0.2155488,
+          0.5026407
+        ],
+        "volume": 0.00700658,
+        "grossVolume": 0.03384018,
+        "mass": 54.1603,
+        "volume_m3": 0.00700658,
+        "mass_kg": 54.1603
+      },
+      {
+        "name": "WS_P_LiftPost__C08",
+        "centreOfMass": [
+          -0.5183876,
+          -0.6595715,
+          0.2262233
+        ],
+        "volume": 0.00766288,
+        "grossVolume": 0.03600637,
+        "mass": 57.5955,
+        "volume_m3": 0.00766288,
+        "mass_kg": 57.5955
+      },
+      {
+        "name": "WS_P_LiftPost__C09",
+        "centreOfMass": [
+          0.6747606,
+          -0.7667607,
+          0.1905795
+        ],
+        "volume": 0.0062741,
+        "grossVolume": 0.03058521,
+        "mass": 46.6936,
+        "volume_m3": 0.0062741,
+        "mass_kg": 46.6936
+      }
+    ],
+    "notes": "Fixed post occupies one cell. Two 1.4 m arms at \u00b145 degrees overhang into the pit.",
+    "bounds": {
+      "min": [
+        -1.2769494,
+        -1.3689494,
+        0.0
+      ],
+      "max": [
+        1.2769494,
+        0.306,
+        3.2
+      ]
+    },
+    "tris": 17072,
+    "chunkTris": 17120,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      2.553899,
+      1.674949,
+      3.2
+    ],
+    "file": "pieces/WS_P_LiftPost.glb"
+  },
+  {
+    "name": "WS_P_PartsRack",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 50000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_PartsRack__C01",
+        "centreOfMass": [
+          -0.4189046,
+          0.0294614,
+          1.1661641
+        ],
+        "volume": 0.00217406,
+        "grossVolume": 0.01664289,
+        "mass": 17.0039,
+        "volume_m3": 0.00217406,
+        "mass_kg": 17.0039
+      },
+      {
+        "name": "WS_P_PartsRack__C02",
+        "centreOfMass": [
+          0.4189046,
+          0.0294614,
+          1.1661641
+        ],
+        "volume": 0.00217406,
+        "grossVolume": 0.01664289,
+        "mass": 17.0039,
+        "volume_m3": 0.00217406,
+        "mass_kg": 17.0039
+      },
+      {
+        "name": "WS_P_PartsRack__C03",
+        "centreOfMass": [
+          0.0005515,
+          -0.0006142,
+          0.1204064
+        ],
+        "volume": 0.00222246,
+        "grossVolume": 0.0161903,
+        "mass": 17.0517,
+        "volume_m3": 0.00222246,
+        "mass_kg": 17.0517
+      },
+      {
+        "name": "WS_P_PartsRack__C04",
+        "centreOfMass": [
+          0.0005515,
+          -0.0006142,
+          0.5824064
+        ],
+        "volume": 0.00222246,
+        "grossVolume": 0.01619027,
+        "mass": 17.0517,
+        "volume_m3": 0.00222246,
+        "mass_kg": 17.0517
+      },
+      {
+        "name": "WS_P_PartsRack__C05",
+        "centreOfMass": [
+          -0.1273959,
+          -0.0015677,
+          1.0420529
+        ],
+        "volume": 0.00148657,
+        "grossVolume": 0.01077448,
+        "mass": 11.275,
+        "volume_m3": 0.00148657,
+        "mass_kg": 11.275
+      },
+      {
+        "name": "WS_P_PartsRack__C06",
+        "centreOfMass": [
+          0.0615869,
+          -0.0001406,
+          1.3807495
+        ],
+        "volume": 0.00304522,
+        "grossVolume": 0.02165305,
+        "mass": 23.5104,
+        "volume_m3": 0.00304522,
+        "mass_kg": 23.5104
+      },
+      {
+        "name": "WS_P_PartsRack__C07",
+        "centreOfMass": [
+          0.0005515,
+          -0.0006142,
+          1.9684064
+        ],
+        "volume": 0.00222246,
+        "grossVolume": 0.01619034,
+        "mass": 17.0517,
+        "volume_m3": 0.00222246,
+        "mass_kg": 17.0517
+      },
+      {
+        "name": "WS_P_PartsRack__C08",
+        "centreOfMass": [
+          -0.0,
+          -0.0,
+          0.3082473
+        ],
+        "volume": 0.00476078,
+        "grossVolume": 0.05590986,
+        "mass": 5.4273,
+        "volume_m3": 0.00476078,
+        "mass_kg": 5.4273
+      },
+      {
+        "name": "WS_P_PartsRack__C09",
+        "centreOfMass": [
+          -0.0075968,
+          -0.0567217,
+          0.7219173
+        ],
+        "volume": 0.00209063,
+        "grossVolume": 0.03611434,
+        "mass": 16.4114,
+        "volume_m3": 0.00209063,
+        "mass_kg": 16.4114
+      },
+      {
+        "name": "WS_P_PartsRack__C10",
+        "centreOfMass": [
+          0.0006919,
+          -0.0195086,
+          1.1787362
+        ],
+        "volume": 0.00832098,
+        "grossVolume": 0.03683283,
+        "mass": 27.594,
+        "volume_m3": 0.00832098,
+        "mass_kg": 27.594
+      },
+      {
+        "name": "WS_P_PartsRack__C11",
+        "centreOfMass": [
+          -0.1602692,
+          -0.0085313,
+          1.6784239
+        ],
+        "volume": 0.05973895,
+        "grossVolume": 0.07760014,
+        "mass": 55.7093,
+        "volume_m3": 0.05973895,
+        "mass_kg": 55.7093
+      },
+      {
+        "name": "WS_P_PartsRack__C12",
+        "centreOfMass": [
+          -0.0292277,
+          0.009404,
+          2.1814934
+        ],
+        "volume": 0.02475623,
+        "grossVolume": 0.15405713,
+        "mass": 70.7654,
+        "volume_m3": 0.02475623,
+        "mass_kg": 70.7654
+      }
+    ],
+    "notes": "Five stock levels with tread blocks, spares, returnable packing and blank bin labels.",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.3,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.3,
+        2.4000001
+      ]
+    },
+    "tris": 24388,
+    "chunkTris": 24436,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.0,
+      0.6,
+      2.4
+    ],
+    "file": "pieces/WS_P_PartsRack.glb"
+  },
+  {
+    "name": "WS_P_ToolBench",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 50000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_ToolBench__C01",
+        "centreOfMass": [
+          -0.4366511,
+          0.0,
+          0.4013312
+        ],
+        "volume": 0.00176915,
+        "grossVolume": 0.0114156,
+        "mass": 13.8879,
+        "volume_m3": 0.00176915,
+        "mass_kg": 13.8879
+      },
+      {
+        "name": "WS_P_ToolBench__C02",
+        "centreOfMass": [
+          0.4366511,
+          0.0,
+          0.4013312
+        ],
+        "volume": 0.00176915,
+        "grossVolume": 0.0114156,
+        "mass": 13.8879,
+        "volume_m3": 0.00176915,
+        "mass_kg": 13.8879
+      },
+      {
+        "name": "WS_P_ToolBench__C03",
+        "centreOfMass": [
+          -0.0943305,
+          -0.0005271,
+          0.4591392
+        ],
+        "volume": 0.00232849,
+        "grossVolume": 0.01507597,
+        "mass": 18.2786,
+        "volume_m3": 0.00232849,
+        "mass_kg": 18.2786
+      },
+      {
+        "name": "WS_P_ToolBench__C04",
+        "centreOfMass": [
+          0.1881933,
+          -0.0244363,
+          0.3992145
+        ],
+        "volume": 0.00814927,
+        "grossVolume": 0.03259914,
+        "mass": 63.5493,
+        "volume_m3": 0.00814927,
+        "mass_kg": 63.5493
+      },
+      {
+        "name": "WS_P_ToolBench__C05",
+        "centreOfMass": [
+          -0.0,
+          -0.125,
+          0.864039
+        ],
+        "volume": 0.01773919,
+        "grossVolume": 0.01773919,
+        "mass": 10.654,
+        "volume_m3": 0.01773919,
+        "mass_kg": 10.654
+      },
+      {
+        "name": "WS_P_ToolBench__C06",
+        "centreOfMass": [
+          0.0,
+          0.125,
+          0.864039
+        ],
+        "volume": 0.01773919,
+        "grossVolume": 0.01773919,
+        "mass": 10.654,
+        "volume_m3": 0.01773919,
+        "mass_kg": 10.654
+      },
+      {
+        "name": "WS_P_ToolBench__C07",
+        "centreOfMass": [
+          -0.264754,
+          -0.0715526,
+          0.6262211
+        ],
+        "volume": 0.00390934,
+        "grossVolume": 0.01437048,
+        "mass": 15.2397,
+        "volume_m3": 0.00390934,
+        "mass_kg": 15.2397
+      },
+      {
+        "name": "WS_P_ToolBench__C08",
+        "centreOfMass": [
+          -0.254839,
+          0.2194836,
+          1.5783749
+        ],
+        "volume": 0.00470775,
+        "grossVolume": 0.02080995,
+        "mass": 36.6217,
+        "volume_m3": 0.00470775,
+        "mass_kg": 36.6217
+      },
+      {
+        "name": "WS_P_ToolBench__C09",
+        "centreOfMass": [
+          0.2429096,
+          0.2193884,
+          1.6115422
+        ],
+        "volume": 0.00500009,
+        "grossVolume": 0.02203308,
+        "mass": 38.7868,
+        "volume_m3": 0.00500009,
+        "mass_kg": 38.7868
+      },
+      {
+        "name": "WS_P_ToolBench__C10",
+        "centreOfMass": [
+          -0.004438,
+          0.172322,
+          1.9520843
+        ],
+        "volume": 0.00167103,
+        "grossVolume": 0.00309682,
+        "mass": 6.5998,
+        "volume_m3": 0.00167103,
+        "mass_kg": 6.5998
+      },
+      {
+        "name": "WS_P_ToolBench__C11",
+        "centreOfMass": [
+          -0.2050694,
+          0.1328957,
+          1.4632115
+        ],
+        "volume": 0.00096086,
+        "grossVolume": 0.00214598,
+        "mass": 4.8408,
+        "volume_m3": 0.00096086,
+        "mass_kg": 4.8408
+      },
+      {
+        "name": "WS_P_ToolBench__C12",
+        "centreOfMass": [
+          0.0244069,
+          0.0864542,
+          2.1198437
+        ],
+        "volume": 0.00300891,
+        "grossVolume": 0.02720359,
+        "mass": 22.645,
+        "volume_m3": 0.00300891,
+        "mass_kg": 22.645
+      },
+      {
+        "name": "WS_P_ToolBench__C13",
+        "centreOfMass": [
+          0.0,
+          0.13611,
+          1.0571375
+        ],
+        "volume": 0.00127816,
+        "grossVolume": 0.00604974,
+        "mass": 10.0335,
+        "volume_m3": 0.00127816,
+        "mass_kg": 10.0335
+      }
+    ],
+    "notes": "Half-depth tool station with punched board, grinder, six drawers and armoured work light.",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.336,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25236,
+        2.3
+      ]
+    },
+    "tris": 37628,
+    "chunkTris": 37724,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Glow",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.0,
+      0.58836,
+      2.3
+    ],
+    "file": "pieces/WS_P_ToolBench.glb"
+  },
+  {
+    "name": "WS_P_Workbench",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 45000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Workbench__C01",
+        "centreOfMass": [
+          -0.436534,
+          0.0,
+          0.4131413
+        ],
+        "volume": 0.0021571,
+        "grossVolume": 0.0140604,
+        "mass": 16.9332,
+        "volume_m3": 0.0021571,
+        "mass_kg": 16.9332
+      },
+      {
+        "name": "WS_P_Workbench__C02",
+        "centreOfMass": [
+          0.436534,
+          0.0,
+          0.4131413
+        ],
+        "volume": 0.0021571,
+        "grossVolume": 0.0140604,
+        "mass": 16.9332,
+        "volume_m3": 0.0021571,
+        "mass_kg": 16.9332
+      },
+      {
+        "name": "WS_P_Workbench__C03",
+        "centreOfMass": [
+          -0.1201161,
+          0.0069276,
+          0.3910581
+        ],
+        "volume": 0.00294042,
+        "grossVolume": 0.01933531,
+        "mass": 23.0823,
+        "volume_m3": 0.00294042,
+        "mass_kg": 23.0823
+      },
+      {
+        "name": "WS_P_Workbench__C04",
+        "centreOfMass": [
+          0.1868185,
+          -0.0309276,
+          0.3925735
+        ],
+        "volume": 0.0118258,
+        "grossVolume": 0.04848388,
+        "mass": 92.41,
+        "volume_m3": 0.0118258,
+        "mass_kg": 92.41
+      },
+      {
+        "name": "WS_P_Workbench__C05",
+        "centreOfMass": [
+          -0.0,
+          -0.2,
+          0.8640242
+        ],
+        "volume": 0.02853169,
+        "grossVolume": 0.02853169,
+        "mass": 17.1295,
+        "volume_m3": 0.02853169,
+        "mass_kg": 17.1295
+      },
+      {
+        "name": "WS_P_Workbench__C06",
+        "centreOfMass": [
+          -0.0,
+          0.2,
+          0.8640242
+        ],
+        "volume": 0.02853169,
+        "grossVolume": 0.02853169,
+        "mass": 17.1295,
+        "volume_m3": 0.02853169,
+        "mass_kg": 17.1295
+      },
+      {
+        "name": "WS_P_Workbench__C07",
+        "centreOfMass": [
+          -0.264754,
+          -0.1432573,
+          0.6262211
+        ],
+        "volume": 0.00390934,
+        "grossVolume": 0.01437048,
+        "mass": 15.2397,
+        "volume_m3": 0.00390934,
+        "mass_kg": 15.2397
+      },
+      {
+        "name": "WS_P_Workbench__C08",
+        "centreOfMass": [
+          0.129,
+          -0.017,
+          1.061937
+        ],
+        "volume": 0.00490778,
+        "grossVolume": 0.02659873,
+        "mass": 38.5261,
+        "volume_m3": 0.00490778,
+        "mass_kg": 38.5261
+      },
+      {
+        "name": "WS_P_Workbench__C09",
+        "centreOfMass": [
+          0.1496039,
+          -0.2684818,
+          0.9186242
+        ],
+        "volume": 0.00046903,
+        "grossVolume": 0.00050788,
+        "mass": 3.6819,
+        "volume_m3": 0.00046903,
+        "mass_kg": 3.6819
+      },
+      {
+        "name": "WS_P_Workbench__C10",
+        "centreOfMass": [
+          -0.2040294,
+          0.1891067,
+          1.3832484
+        ],
+        "volume": 0.00145866,
+        "grossVolume": 0.00713959,
+        "mass": 10.7361,
+        "volume_m3": 0.00145866,
+        "mass_kg": 10.7361
+      }
+    ],
+    "notes": "Engine block on the bench with open bores, shop rag, vice and articulated task lamp.",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.486,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.3995,
+        1.651
+      ]
+    },
+    "tris": 20824,
+    "chunkTris": 20872,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Glow",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.0,
+      0.8855,
+      1.651
+    ],
+    "file": "pieces/WS_P_Workbench.glb"
+  },
+  {
+    "name": "WS_P_FuelCage",
+    "size": [
+      2,
+      2
+    ],
+    "budget": 60000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_FuelCage__C01",
+        "centreOfMass": [
+          -0.4846393,
+          -0.0156231,
+          0.0670066
+        ],
+        "volume": 0.25948175,
+        "grossVolume": 0.26855544,
+        "mass": 633.2815,
+        "volume_m3": 0.25948175,
+        "mass_kg": 633.2815
+      },
+      {
+        "name": "WS_P_FuelCage__C02",
+        "centreOfMass": [
+          0.487181,
+          0.0157051,
+          0.0670067
+        ],
+        "volume": 0.25810509,
+        "grossVolume": 0.26717878,
+        "mass": 629.9775,
+        "volume_m3": 0.25810509,
+        "mass_kg": 629.9775
+      },
+      {
+        "name": "WS_P_FuelCage__C03",
+        "centreOfMass": [
+          0.9409353,
+          -1e-07,
+          1.2169483
+        ],
+        "volume": 0.00840873,
+        "grossVolume": 0.04655725,
+        "mass": 66.0085,
+        "volume_m3": 0.00840873,
+        "mass_kg": 66.0085
+      },
+      {
+        "name": "WS_P_FuelCage__C04",
+        "centreOfMass": [
+          4e-07,
+          0.9409353,
+          1.2169483
+        ],
+        "volume": 0.00840874,
+        "grossVolume": 0.04655726,
+        "mass": 66.0086,
+        "volume_m3": 0.00840874,
+        "mass_kg": 66.0086
+      },
+      {
+        "name": "WS_P_FuelCage__C05",
+        "centreOfMass": [
+          -0.9409353,
+          -1e-07,
+          1.2169483
+        ],
+        "volume": 0.00840873,
+        "grossVolume": 0.04655725,
+        "mass": 66.0085,
+        "volume_m3": 0.00840873,
+        "mass_kg": 66.0085
+      },
+      {
+        "name": "WS_P_FuelCage__C06",
+        "centreOfMass": [
+          -0.0040093,
+          -0.9448411,
+          1.2493686
+        ],
+        "volume": 0.00792438,
+        "grossVolume": 0.03289977,
+        "mass": 62.2064,
+        "volume_m3": 0.00792438,
+        "mass_kg": 62.2064
+      },
+      {
+        "name": "WS_P_FuelCage__C07",
+        "centreOfMass": [
+          -0.0001142,
+          -0.0071452,
+          0.9516866
+        ],
+        "volume": 0.02066719,
+        "grossVolume": 0.18959123,
+        "mass": 158.9823,
+        "volume_m3": 0.02066719,
+        "mass_kg": 158.9823
+      },
+      {
+        "name": "WS_P_FuelCage__C08",
+        "centreOfMass": [
+          -0.5629473,
+          -0.5415439,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654426,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C09",
+        "centreOfMass": [
+          -0.5630252,
+          0.0314584,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654425,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C10",
+        "centreOfMass": [
+          -0.0001024,
+          -0.5415524,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654425,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C11",
+        "centreOfMass": [
+          -0.0001766,
+          0.0314238,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654425,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C12",
+        "centreOfMass": [
+          0.5627542,
+          -0.5416122,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654425,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C13",
+        "centreOfMass": [
+          0.5626922,
+          0.0313406,
+          0.6191843
+        ],
+        "volume": 0.00391075,
+        "grossVolume": 0.17654428,
+        "mass": 30.6994,
+        "volume_m3": 0.00391075,
+        "mass_kg": 30.6994
+      },
+      {
+        "name": "WS_P_FuelCage__C14",
+        "centreOfMass": [
+          0.0,
+          0.585882,
+          1.0672205
+        ],
+        "volume": 0.01005174,
+        "grossVolume": 0.12387328,
+        "mass": 78.9062,
+        "volume_m3": 0.01005174,
+        "mass_kg": 78.9062
+      },
+      {
+        "name": "WS_P_FuelCage__C15",
+        "centreOfMass": [
+          -0.001131,
+          0.5668093,
+          1.3120502
+        ],
+        "volume": 0.01503833,
+        "grossVolume": 0.28307676,
+        "mass": 41.168,
+        "volume_m3": 0.01503833,
+        "mass_kg": 41.168
+      },
+      {
+        "name": "WS_P_FuelCage__C16",
+        "centreOfMass": [
+          -0.001131,
+          0.5668093,
+          1.3120502
+        ],
+        "volume": 0.00751916,
+        "grossVolume": 0.14153833,
+        "mass": 20.584,
+        "volume_m3": 0.00751916,
+        "mass_kg": 20.584
+      }
+    ],
+    "notes": "Welded mesh store with a fixed latched gate. Six formed drums and two battery shelves.",
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        0.0
+      ],
+      "max": [
+        1.0,
+        1.0,
+        2.4000001
+      ]
+    },
+    "tris": 32552,
+    "chunkTris": 32600,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      2.0,
+      2.0,
+      2.4
+    ],
+    "file": "pieces/WS_P_FuelCage.glb"
+  },
+  {
+    "name": "WS_P_Desk",
+    "size": [
+      2,
+      1
+    ],
+    "budget": 40000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Desk__C01",
+        "centreOfMass": [
+          -0.4928281,
+          0.316118,
+          0.4091916
+        ],
+        "volume": 0.00160822,
+        "grossVolume": 0.01282066,
+        "mass": 12.6246,
+        "volume_m3": 0.00160822,
+        "mass_kg": 12.6246
+      },
+      {
+        "name": "WS_P_Desk__C02",
+        "centreOfMass": [
+          0.4744816,
+          0.3198013,
+          0.411826
+        ],
+        "volume": 0.00167111,
+        "grossVolume": 0.01332296,
+        "mass": 13.1182,
+        "volume_m3": 0.00167111,
+        "mass_kg": 13.1182
+      },
+      {
+        "name": "WS_P_Desk__C03",
+        "centreOfMass": [
+          -0.2344257,
+          0.1908669,
+          0.603628
+        ],
+        "volume": 0.03946997,
+        "grossVolume": 0.05703745,
+        "mass": 50.8365,
+        "volume_m3": 0.03946997,
+        "mass_kg": 50.8365
+      },
+      {
+        "name": "WS_P_Desk__C04",
+        "centreOfMass": [
+          -0.2257205,
+          0.2767101,
+          0.9705776
+        ],
+        "volume": 0.001203,
+        "grossVolume": 0.01187429,
+        "mass": 5.6086,
+        "volume_m3": 0.001203,
+        "mass_kg": 5.6086
+      },
+      {
+        "name": "WS_P_Desk__C05",
+        "centreOfMass": [
+          0.2343081,
+          0.2747156,
+          0.9711581
+        ],
+        "volume": 0.0012068,
+        "grossVolume": 0.01187808,
+        "mass": 5.6384,
+        "volume_m3": 0.0012068,
+        "mass_kg": 5.6384
+      },
+      {
+        "name": "WS_P_Desk__C06",
+        "centreOfMass": [
+          0.0299121,
+          0.071,
+          0.8065103
+        ],
+        "volume": 0.0006418,
+        "grossVolume": 0.0029897,
+        "mass": 5.0381,
+        "volume_m3": 0.0006418,
+        "mass_kg": 5.0381
+      },
+      {
+        "name": "WS_P_Desk__C07",
+        "centreOfMass": [
+          -0.5703528,
+          0.1970908,
+          0.8087989
+        ],
+        "volume": 0.00082108,
+        "grossVolume": 0.00138546,
+        "mass": 1.0713,
+        "volume_m3": 0.00082108,
+        "mass_kg": 1.0713
+      },
+      {
+        "name": "WS_P_Desk__C08",
+        "centreOfMass": [
+          0.5568262,
+          0.2124692,
+          0.8748864
+        ],
+        "volume": 0.00043787,
+        "grossVolume": 0.0064027,
+        "mass": 3.0696,
+        "volume_m3": 0.00043787,
+        "mass_kg": 3.0696
+      },
+      {
+        "name": "WS_P_Desk__C09",
+        "centreOfMass": [
+          0.019,
+          -0.202,
+          0.1671206
+        ],
+        "volume": 0.0006513,
+        "grossVolume": 0.00529535,
+        "mass": 4.0555,
+        "volume_m3": 0.0006513,
+        "mass_kg": 4.0555
+      },
+      {
+        "name": "WS_P_Desk__C10",
+        "centreOfMass": [
+          0.0025611,
+          -0.3584057,
+          0.6779405
+        ],
+        "volume": 0.00153227,
+        "grossVolume": 0.02388326,
+        "mass": 7.7777,
+        "volume_m3": 0.00153227,
+        "mass_kg": 7.7777
+      }
+    ],
+    "notes": "Twin instrument displays, paper stack, radio handset and low operator chair.",
+    "bounds": {
+      "min": [
+        -0.75,
+        -0.4902601,
+        0.0
+      ],
+      "max": [
+        0.75,
+        0.462,
+        1.1900001
+      ]
+    },
+    "tris": 14904,
+    "chunkTris": 14952,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Glow",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.5,
+      0.95226,
+      1.19
+    ],
+    "file": "pieces/WS_P_Desk.glb"
+  },
+  {
+    "name": "WS_P_SolarRow",
+    "size": [
+      2,
+      1
+    ],
+    "budget": 25000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_SolarRow__C01",
+        "centreOfMass": [
+          -0.4998806,
+          0.0660232,
+          0.209315
+        ],
+        "volume": 0.00310828,
+        "grossVolume": 0.02025471,
+        "mass": 24.4,
+        "volume_m3": 0.00310828,
+        "mass_kg": 24.4
+      },
+      {
+        "name": "WS_P_SolarRow__C02",
+        "centreOfMass": [
+          0.5001194,
+          0.0660232,
+          0.209315
+        ],
+        "volume": 0.00310828,
+        "grossVolume": 0.02025471,
+        "mass": 24.4,
+        "volume_m3": 0.00310828,
+        "mass_kg": 24.4
+      },
+      {
+        "name": "WS_P_SolarRow__C03",
+        "centreOfMass": [
+          -0.4991509,
+          0.0053732,
+          0.5175492
+        ],
+        "volume": 0.00410941,
+        "grossVolume": 0.02421922,
+        "mass": 30.7665,
+        "volume_m3": 0.00410941,
+        "mass_kg": 30.7665
+      },
+      {
+        "name": "WS_P_SolarRow__C04",
+        "centreOfMass": [
+          0.5008491,
+          0.0053732,
+          0.5175492
+        ],
+        "volume": 0.00410941,
+        "grossVolume": 0.02421922,
+        "mass": 30.7665,
+        "volume_m3": 0.00410941,
+        "mass_kg": 30.7665
+      },
+      {
+        "name": "WS_P_SolarRow__C05",
+        "centreOfMass": [
+          -0.7406302,
+          -0.0157971,
+          0.5347708
+        ],
+        "volume": 0.00219861,
+        "grossVolume": 0.00970133,
+        "mass": 5.4965,
+        "volume_m3": 0.00219861,
+        "mass_kg": 5.4965
+      },
+      {
+        "name": "WS_P_SolarRow__C06",
+        "centreOfMass": [
+          -0.2650598,
+          0.0062358,
+          0.545045
+        ],
+        "volume": 0.00223743,
+        "grossVolume": 0.00993629,
+        "mass": 5.5936,
+        "volume_m3": 0.00223743,
+        "mass_kg": 5.5936
+      },
+      {
+        "name": "WS_P_SolarRow__C07",
+        "centreOfMass": [
+          0.2560412,
+          -0.0033394,
+          0.54058
+        ],
+        "volume": 0.00216264,
+        "grossVolume": 0.00953756,
+        "mass": 5.4066,
+        "volume_m3": 0.00216264,
+        "mass_kg": 5.4066
+      },
+      {
+        "name": "WS_P_SolarRow__C08",
+        "centreOfMass": [
+          0.730372,
+          -0.0058854,
+          0.5393928
+        ],
+        "volume": 0.00228576,
+        "grossVolume": 0.01010006,
+        "mass": 5.7144,
+        "volume_m3": 0.00228576,
+        "mass_kg": 5.7144
+      }
+    ],
+    "notes": "Two 25 degree arrays with separately fractured laminate, tray and DC tails.",
+    "bounds": {
+      "min": [
+        -0.9995,
+        -0.48,
+        0.0
+      ],
+      "max": [
+        0.9995,
+        0.48,
+        0.7434111
+      ]
+    },
+    "tris": 5064,
+    "chunkTris": 5160,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.999,
+      0.96,
+      0.743411
+    ],
+    "file": "pieces/WS_P_SolarRow.glb"
+  },
+  {
+    "name": "WS_P_Dish",
+    "size": [
+      2,
+      2
+    ],
+    "budget": 50000,
+    "parts": [
+      {
+        "name": "WS_P_Dish_Head",
+        "pivot": [
+          0,
+          0,
+          0.903
+        ],
+        "axis": "Z",
+        "motion": "rotate 360 degrees"
+      }
+    ],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Dish__C01",
+        "centreOfMass": [
+          0.4748537,
+          -0.0005314,
+          0.2497107
+        ],
+        "volume": 0.00230696,
+        "grossVolume": 0.01747232,
+        "mass": 18.1097,
+        "volume_m3": 0.00230696,
+        "mass_kg": 18.1097
+      },
+      {
+        "name": "WS_P_Dish__C02",
+        "centreOfMass": [
+          -0.2369666,
+          0.4115011,
+          0.2497107
+        ],
+        "volume": 0.00230696,
+        "grossVolume": 0.01747233,
+        "mass": 18.1097,
+        "volume_m3": 0.00230696,
+        "mass_kg": 18.1097
+      },
+      {
+        "name": "WS_P_Dish__C03",
+        "centreOfMass": [
+          -0.2378869,
+          -0.4109697,
+          0.2497107
+        ],
+        "volume": 0.00230696,
+        "grossVolume": 0.01747233,
+        "mass": 18.1097,
+        "volume_m3": 0.00230696,
+        "mass_kg": 18.1097
+      },
+      {
+        "name": "WS_P_Dish__C04",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          0.6481955
+        ],
+        "volume": 0.00372247,
+        "grossVolume": 0.05976953,
+        "mass": 29.2214,
+        "volume_m3": 0.00372247,
+        "mass_kg": 29.2214
+      },
+      {
+        "name": "WS_P_Dish__C05",
+        "centreOfMass": [
+          0.0031343,
+          0.1524153,
+          1.174496
+        ],
+        "volume": 0.00397674,
+        "grossVolume": 0.0367691,
+        "mass": 29.5463,
+        "volume_m3": 0.00397674,
+        "mass_kg": 29.5463
+      },
+      {
+        "name": "WS_P_Dish__C06",
+        "centreOfMass": [
+          -0.0,
+          0.0931825,
+          1.3284871
+        ],
+        "volume": 0.00428107,
+        "grossVolume": 0.01243382,
+        "mass": 33.6064,
+        "volume_m3": 0.00428107,
+        "mass_kg": 33.6064
+      },
+      {
+        "name": "WS_P_Dish__C07",
+        "centreOfMass": [
+          -0.0,
+          -0.0218658,
+          1.4151821
+        ],
+        "volume": 0.01180432,
+        "grossVolume": 0.03222425,
+        "mass": 92.6639,
+        "volume_m3": 0.01180432,
+        "mass_kg": 92.6639
+      },
+      {
+        "name": "WS_P_Dish__C08",
+        "centreOfMass": [
+          -0.0,
+          0.0486219,
+          1.362066
+        ],
+        "volume": 0.00226648,
+        "grossVolume": 0.00532478,
+        "mass": 17.7918,
+        "volume_m3": 0.00226648,
+        "mass_kg": 17.7918
+      },
+      {
+        "name": "WS_P_Dish__C09",
+        "centreOfMass": [
+          0.0136017,
+          -0.448776,
+          1.7368822
+        ],
+        "volume": 0.00153955,
+        "grossVolume": 0.00582693,
+        "mass": 10.3208,
+        "volume_m3": 0.00153955,
+        "mass_kg": 10.3208
+      }
+    ],
+    "notes": "1.80 m parabolic reflector on a slewing bearing. Feed supported by three stays.",
+    "bounds": {
+      "min": [
+        -0.913,
+        -0.7991217,
+        0.0
+      ],
+      "max": [
+        0.9133047,
+        0.7991217,
+        2.2
+      ]
+    },
+    "tris": 20996,
+    "chunkTris": 21348,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      1.826305,
+      1.598243,
+      2.2
+    ],
+    "file": "pieces/WS_P_Dish.glb"
+  },
+  {
+    "name": "WS_P_Mast",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 30000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Mast__C01",
+        "centreOfMass": [
+          -0.1421011,
+          -0.001195,
+          0.02
+        ],
+        "volume": 0.00083184,
+        "grossVolume": 0.00681792,
+        "mass": 6.53,
+        "volume_m3": 0.00083184,
+        "mass_kg": 6.53
+      },
+      {
+        "name": "WS_P_Mast__C02",
+        "centreOfMass": [
+          0.1459509,
+          0.0012274,
+          0.02
+        ],
+        "volume": 0.00082127,
+        "grossVolume": 0.00663808,
+        "mass": 6.447,
+        "volume_m3": 0.00082127,
+        "mass_kg": 6.447
+      },
+      {
+        "name": "WS_P_Mast__C03",
+        "centreOfMass": [
+          0.1326313,
+          0.0355477,
+          1.1931905
+        ],
+        "volume": 0.00227228,
+        "grossVolume": 0.00932454,
+        "mass": 17.8374,
+        "volume_m3": 0.00227228,
+        "mass_kg": 17.8374
+      },
+      {
+        "name": "WS_P_Mast__C04",
+        "centreOfMass": [
+          -0.0971009,
+          0.0970882,
+          1.1931903
+        ],
+        "volume": 0.00227228,
+        "grossVolume": 0.00932453,
+        "mass": 17.8374,
+        "volume_m3": 0.00227228,
+        "mass_kg": 17.8374
+      },
+      {
+        "name": "WS_P_Mast__C05",
+        "centreOfMass": [
+          -0.0355304,
+          -0.1326359,
+          1.1931905
+        ],
+        "volume": 0.00227228,
+        "grossVolume": 0.00932454,
+        "mass": 17.8374,
+        "volume_m3": 0.00227228,
+        "mass_kg": 17.8374
+      },
+      {
+        "name": "WS_P_Mast__C06",
+        "centreOfMass": [
+          -0.0,
+          -0.0,
+          2.8286124
+        ],
+        "volume": 0.0016922,
+        "grossVolume": 0.01909179,
+        "mass": 12.4361,
+        "volume_m3": 0.0016922,
+        "mass_kg": 12.4361
+      },
+      {
+        "name": "WS_P_Mast__C07",
+        "centreOfMass": [
+          -0.3038528,
+          -0.0092351,
+          2.1962638
+        ],
+        "volume": 0.00189056,
+        "grossVolume": 0.022341,
+        "mass": 14.0998,
+        "volume_m3": 0.00189056,
+        "mass_kg": 14.0998
+      },
+      {
+        "name": "WS_P_Mast__C08",
+        "centreOfMass": [
+          0.3038532,
+          -0.0092355,
+          2.376263
+        ],
+        "volume": 0.00189056,
+        "grossVolume": 0.02234173,
+        "mass": 14.0998,
+        "volume_m3": 0.00189056,
+        "mass_kg": 14.0998
+      },
+      {
+        "name": "WS_P_Mast__C09",
+        "centreOfMass": [
+          0.0504948,
+          0.1703263,
+          1.2847007
+        ],
+        "volume": 0.00184062,
+        "grossVolume": 0.00737322,
+        "mass": 6.4858,
+        "volume_m3": 0.00184062,
+        "mass_kg": 6.4858
+      }
+    ],
+    "notes": "Three-leg lattice, braced antenna yokes, turnbuckles and aviation light.",
+    "bounds": {
+      "min": [
+        -0.4171982,
+        -0.4180704,
+        0.0
+      ],
+      "max": [
+        0.476,
+        0.4180704,
+        3.2
+      ]
+    },
+    "tris": 8156,
+    "chunkTris": 8204,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Glow",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      0.893198,
+      0.836141,
+      3.2
+    ],
+    "file": "pieces/WS_P_Mast.glb"
+  },
+  {
+    "name": "WS_P_Fan",
+    "size": [
+      2,
+      2
+    ],
+    "budget": 45000,
+    "parts": [
+      {
+        "name": "WS_P_Fan_Rotor",
+        "pivot": [
+          0,
+          -0.417,
+          0.91
+        ],
+        "axis": "Y",
+        "motion": "continuous rotation"
+      }
+    ],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Fan__C01",
+        "centreOfMass": [
+          -0.425965,
+          0.0120106,
+          0.044
+        ],
+        "volume": 0.00597092,
+        "grossVolume": 0.0478806,
+        "mass": 46.8717,
+        "volume_m3": 0.00597092,
+        "mass_kg": 46.8717
+      },
+      {
+        "name": "WS_P_Fan__C02",
+        "centreOfMass": [
+          0.3364863,
+          -0.0094876,
+          0.0349935
+        ],
+        "volume": 0.00759625,
+        "grossVolume": 0.05181943,
+        "mass": 59.6306,
+        "volume_m3": 0.00759625,
+        "mass_kg": 59.6306
+      },
+      {
+        "name": "WS_P_Fan__C03",
+        "centreOfMass": [
+          -0.9122903,
+          -0.0,
+          0.9009262
+        ],
+        "volume": 0.03069542,
+        "grossVolume": 0.11294183,
+        "mass": 209.8185,
+        "volume_m3": 0.03069542,
+        "mass_kg": 209.8185
+      },
+      {
+        "name": "WS_P_Fan__C04",
+        "centreOfMass": [
+          0.9122903,
+          0.0,
+          0.9009262
+        ],
+        "volume": 0.03069542,
+        "grossVolume": 0.11294183,
+        "mass": 209.8185,
+        "volume_m3": 0.03069542,
+        "mass_kg": 209.8185
+      },
+      {
+        "name": "WS_P_Fan__C05",
+        "centreOfMass": [
+          0.0,
+          0.0,
+          1.7769266
+        ],
+        "volume": 0.01163575,
+        "grossVolume": 0.10144897,
+        "mass": 91.3407,
+        "volume_m3": 0.01163575,
+        "mass_kg": 91.3407
+      },
+      {
+        "name": "WS_P_Fan__C06",
+        "centreOfMass": [
+          0.0,
+          -0.5421875,
+          0.91
+        ],
+        "volume": 0.02089601,
+        "grossVolume": 0.08869514,
+        "mass": 164.0336,
+        "volume_m3": 0.02089601,
+        "mass_kg": 164.0336
+      },
+      {
+        "name": "WS_P_Fan__C07",
+        "centreOfMass": [
+          -0.0,
+          0.5727797,
+          0.91
+        ],
+        "volume": 0.03195763,
+        "grossVolume": 0.08312506,
+        "mass": 152.7126,
+        "volume_m3": 0.03195763,
+        "mass_kg": 152.7126
+      },
+      {
+        "name": "WS_P_Fan__C08",
+        "centreOfMass": [
+          0.0048162,
+          -0.1425234,
+          0.9082408
+        ],
+        "volume": 0.00543297,
+        "grossVolume": 0.0467798,
+        "mass": 40.4683,
+        "volume_m3": 0.00543297,
+        "mass_kg": 40.4683
+      },
+      {
+        "name": "WS_P_Fan__C09",
+        "centreOfMass": [
+          0.0,
+          -0.4276775,
+          0.91
+        ],
+        "volume": 0.00631794,
+        "grossVolume": 0.02793009,
+        "mass": 49.5958,
+        "volume_m3": 0.00631794,
+        "mass_kg": 49.5958
+      }
+    ],
+    "notes": "1.4 m front axial impeller. Hub origin, Y drive. Removable rear grille.",
+    "bounds": {
+      "min": [
+        -0.9829228,
+        -0.671,
+        0.0
+      ],
+      "max": [
+        0.9829228,
+        0.663,
+        1.8
+      ]
+    },
+    "tris": 21256,
+    "chunkTris": 21304,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      1.965846,
+      1.334,
+      1.8
+    ],
+    "file": "pieces/WS_P_Fan.glb"
+  },
+  {
+    "name": "WS_P_Tank",
+    "size": [
+      2,
+      2
+    ],
+    "budget": 45000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Tank__C01",
+        "centreOfMass": [
+          -0.48,
+          -0.44,
+          0.2080532
+        ],
+        "volume": 0.00216337,
+        "grossVolume": 0.00887323,
+        "mass": 16.9825,
+        "volume_m3": 0.00216337,
+        "mass_kg": 16.9825
+      },
+      {
+        "name": "WS_P_Tank__C02",
+        "centreOfMass": [
+          -0.48,
+          0.44,
+          0.2080532
+        ],
+        "volume": 0.00216337,
+        "grossVolume": 0.00887323,
+        "mass": 16.9825,
+        "volume_m3": 0.00216337,
+        "mass_kg": 16.9825
+      },
+      {
+        "name": "WS_P_Tank__C03",
+        "centreOfMass": [
+          0.48,
+          -0.44,
+          0.2080532
+        ],
+        "volume": 0.00216337,
+        "grossVolume": 0.00887323,
+        "mass": 16.9825,
+        "volume_m3": 0.00216337,
+        "mass_kg": 16.9825
+      },
+      {
+        "name": "WS_P_Tank__C04",
+        "centreOfMass": [
+          0.48,
+          0.44,
+          0.2080532
+        ],
+        "volume": 0.00216337,
+        "grossVolume": 0.00887323,
+        "mass": 16.9825,
+        "volume_m3": 0.00216337,
+        "mass_kg": 16.9825
+      },
+      {
+        "name": "WS_P_Tank__C05",
+        "centreOfMass": [
+          0.0,
+          0.0,
+          0.5273215
+        ],
+        "volume": 0.04332516,
+        "grossVolume": 0.06795795,
+        "mass": 340.1025,
+        "volume_m3": 0.04332516,
+        "mass_kg": 340.1025
+      },
+      {
+        "name": "WS_P_Tank__C06",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          1.1904897
+        ],
+        "volume": 0.02536491,
+        "grossVolume": 0.02788993,
+        "mass": 199.1146,
+        "volume_m3": 0.02536491,
+        "mass_kg": 199.1146
+      },
+      {
+        "name": "WS_P_Tank__C07",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          1.742389
+        ],
+        "volume": 0.02502296,
+        "grossVolume": 0.02754798,
+        "mass": 196.4302,
+        "volume_m3": 0.02502296,
+        "mass_kg": 196.4302
+      },
+      {
+        "name": "WS_P_Tank__C08",
+        "centreOfMass": [
+          -0.0,
+          -0.0,
+          2.2058116
+        ],
+        "volume": 0.02725202,
+        "grossVolume": 0.04342996,
+        "mass": 213.9283,
+        "volume_m3": 0.02725202,
+        "mass_kg": 213.9283
+      },
+      {
+        "name": "WS_P_Tank__C09",
+        "centreOfMass": [
+          -0.0,
+          -0.927402,
+          1.2739817
+        ],
+        "volume": 0.00449062,
+        "grossVolume": 0.01057708,
+        "mass": 35.2513,
+        "volume_m3": 0.00449062,
+        "mass_kg": 35.2513
+      },
+      {
+        "name": "WS_P_Tank__C10",
+        "centreOfMass": [
+          0.5700035,
+          -0.8165413,
+          1.2366066
+        ],
+        "volume": 0.00324483,
+        "grossVolume": 0.01267951,
+        "mass": 24.7275,
+        "volume_m3": 0.00324483,
+        "mass_kg": 24.7275
+      },
+      {
+        "name": "WS_P_Tank__C11",
+        "centreOfMass": [
+          -0.7128892,
+          -0.652851,
+          1.2061103
+        ],
+        "volume": 0.00149676,
+        "grossVolume": 0.00549919,
+        "mass": 11.7495,
+        "volume_m3": 0.00149676,
+        "mass_kg": 11.7495
+      }
+    ],
+    "notes": "Rolled hollow steel courses with separable welded dome and external access ladder.",
+    "bounds": {
+      "min": [
+        -0.868,
+        -0.9832,
+        0.0
+      ],
+      "max": [
+        0.868,
+        0.868,
+        2.3999996
+      ]
+    },
+    "tris": 27108,
+    "chunkTris": 27876,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.736,
+      1.8512,
+      2.4
+    ],
+    "file": "pieces/WS_P_Tank.glb"
+  },
+  {
+    "name": "WS_P_Hvac",
+    "size": [
+      3,
+      2
+    ],
+    "budget": 70000,
+    "parts": [
+      {
+        "name": "WS_P_Hvac_Fan1",
+        "pivot": [
+          -0.746,
+          0,
+          1.893
+        ],
+        "axis": "Z",
+        "motion": "continuous rotation"
+      },
+      {
+        "name": "WS_P_Hvac_Fan2",
+        "pivot": [
+          0.746,
+          0,
+          1.893
+        ],
+        "axis": "Z",
+        "motion": "continuous rotation"
+      }
+    ],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Hvac__C01",
+        "centreOfMass": [
+          -0.8277647,
+          0.0079986,
+          0.1501607
+        ],
+        "volume": 0.03509063,
+        "grossVolume": 0.48332951,
+        "mass": 275.4615,
+        "volume_m3": 0.03509063,
+        "mass_kg": 275.4615
+      },
+      {
+        "name": "WS_P_Hvac__C02",
+        "centreOfMass": [
+          0.6658106,
+          -0.0025726,
+          0.151139
+        ],
+        "volume": 0.03541188,
+        "grossVolume": 0.48669483,
+        "mass": 277.9833,
+        "volume_m3": 0.03541188,
+        "mass_kg": 277.9833
+      },
+      {
+        "name": "WS_P_Hvac__C03",
+        "centreOfMass": [
+          -0.6458929,
+          0.5678302,
+          0.9918285
+        ],
+        "volume": 0.04057731,
+        "grossVolume": 0.21330467,
+        "mass": 225.9665,
+        "volume_m3": 0.04057731,
+        "mass_kg": 225.9665
+      },
+      {
+        "name": "WS_P_Hvac__C04",
+        "centreOfMass": [
+          0.8477857,
+          0.5875214,
+          1.0002551
+        ],
+        "volume": 0.04025052,
+        "grossVolume": 0.20993935,
+        "mass": 223.4012,
+        "volume_m3": 0.04025052,
+        "mass_kg": 223.4012
+      },
+      {
+        "name": "WS_P_Hvac__C05",
+        "centreOfMass": [
+          -0.746,
+          -0.9410969,
+          1.1149968
+        ],
+        "volume": 0.02707001,
+        "grossVolume": 0.08034816,
+        "mass": 134.0032,
+        "volume_m3": 0.02707001,
+        "mass_kg": 134.0032
+      },
+      {
+        "name": "WS_P_Hvac__C06",
+        "centreOfMass": [
+          0.746,
+          -0.9410969,
+          1.1149968
+        ],
+        "volume": 0.02707001,
+        "grossVolume": 0.08034816,
+        "mass": 134.0032,
+        "volume_m3": 0.02707001,
+        "mass_kg": 134.0032
+      },
+      {
+        "name": "WS_P_Hvac__C07",
+        "centreOfMass": [
+          -0.7459343,
+          0.0,
+          2.0010602
+        ],
+        "volume": 0.02149006,
+        "grossVolume": 0.09633145,
+        "mass": 168.697,
+        "volume_m3": 0.02149006,
+        "mass_kg": 168.697
+      },
+      {
+        "name": "WS_P_Hvac__C08",
+        "centreOfMass": [
+          0.7460656,
+          0.0,
+          2.0010602
+        ],
+        "volume": 0.02149006,
+        "grossVolume": 0.09633145,
+        "mass": 168.697,
+        "volume_m3": 0.02149006,
+        "mass_kg": 168.697
+      },
+      {
+        "name": "WS_P_Hvac__C09",
+        "centreOfMass": [
+          -0.746,
+          0.0,
+          1.9031717
+        ],
+        "volume": 0.00407596,
+        "grossVolume": 0.01602351,
+        "mass": 31.9963,
+        "volume_m3": 0.00407596,
+        "mass_kg": 31.9963
+      },
+      {
+        "name": "WS_P_Hvac__C10",
+        "centreOfMass": [
+          0.746,
+          -0.0,
+          1.9031717
+        ],
+        "volume": 0.00407596,
+        "grossVolume": 0.01602351,
+        "mass": 31.9963,
+        "volume_m3": 0.00407596,
+        "mass_kg": 31.9963
+      },
+      {
+        "name": "WS_P_Hvac__C11",
+        "centreOfMass": [
+          -1.4380033,
+          -0.041897,
+          1.1452517
+        ],
+        "volume": 0.02157788,
+        "grossVolume": 0.09199696,
+        "mass": 160.3396,
+        "volume_m3": 0.02157788,
+        "mass_kg": 160.3396
+      },
+      {
+        "name": "WS_P_Hvac__C12",
+        "centreOfMass": [
+          1.4380033,
+          -0.041897,
+          1.1452517
+        ],
+        "volume": 0.02157788,
+        "grossVolume": 0.09199696,
+        "mass": 160.3396,
+        "volume_m3": 0.02157788,
+        "mass_kg": 160.3396
+      }
+    ],
+    "notes": "Twin independent condenser fans, folded access doors and roof return boots.",
+    "bounds": {
+      "min": [
+        -1.5,
+        -0.99968,
+        0.0
+      ],
+      "max": [
+        1.5,
+        0.999181,
+        2.0999999
+      ]
+    },
+    "tris": 39192,
+    "chunkTris": 39288,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      3.0,
+      1.998861,
+      2.1
+    ],
+    "file": "pieces/WS_P_Hvac.glb"
+  },
+  {
+    "name": "WS_P_Manifold",
+    "size": [
+      2,
+      2
+    ],
+    "budget": 50000,
+    "parts": [],
+    "empties": [
+      {
+        "name": "SMOKE",
+        "position": [
+          -0.5,
+          -0.5,
+          1.2
+        ]
+      }
+    ],
+    "chunks": [
+      {
+        "name": "WS_P_Manifold__C01",
+        "centreOfMass": [
+          -0.6976571,
+          -0.4935045,
+          0.0271706
+        ],
+        "volume": 0.00363936,
+        "grossVolume": 0.01908183,
+        "mass": 28.569,
+        "volume_m3": 0.00363936,
+        "mass_kg": 28.569
+      },
+      {
+        "name": "WS_P_Manifold__C02",
+        "centreOfMass": [
+          -0.2855449,
+          -0.5070475,
+          0.026
+        ],
+        "volume": 0.00334116,
+        "grossVolume": 0.01810217,
+        "mass": 26.2281,
+        "volume_m3": 0.00334116,
+        "mass_kg": 26.2281
+      },
+      {
+        "name": "WS_P_Manifold__C03",
+        "centreOfMass": [
+          -0.5,
+          -0.5,
+          0.5330852
+        ],
+        "volume": 0.01280756,
+        "grossVolume": 0.02384121,
+        "mass": 100.5394,
+        "volume_m3": 0.01280756,
+        "mass_kg": 100.5394
+      },
+      {
+        "name": "WS_P_Manifold__C04",
+        "centreOfMass": [
+          -0.5,
+          -0.5,
+          1.1039626
+        ],
+        "volume": 0.00321771,
+        "grossVolume": 0.02732915,
+        "mass": 25.259,
+        "volume_m3": 0.00321771,
+        "mass_kg": 25.259
+      },
+      {
+        "name": "WS_P_Manifold__C05",
+        "centreOfMass": [
+          0.789246,
+          -0.67,
+          0.263685
+        ],
+        "volume": 0.00408938,
+        "grossVolume": 0.00945342,
+        "mass": 32.1016,
+        "volume_m3": 0.00408938,
+        "mass_kg": 32.1016
+      },
+      {
+        "name": "WS_P_Manifold__C06",
+        "centreOfMass": [
+          0.6889821,
+          -0.33,
+          0.2659049
+        ],
+        "volume": 0.00358289,
+        "grossVolume": 0.00718097,
+        "mass": 28.1257,
+        "volume_m3": 0.00358289,
+        "mass_kg": 28.1257
+      },
+      {
+        "name": "WS_P_Manifold__C07",
+        "centreOfMass": [
+          0.4761568,
+          0.1994018,
+          0.2431829
+        ],
+        "volume": 0.00608676,
+        "grossVolume": 0.05515438,
+        "mass": 47.7811,
+        "volume_m3": 0.00608676,
+        "mass_kg": 47.7811
+      },
+      {
+        "name": "WS_P_Manifold__C08",
+        "centreOfMass": [
+          0.0853861,
+          0.3609831,
+          0.1996699
+        ],
+        "volume": 0.00335619,
+        "grossVolume": 0.01830015,
+        "mass": 26.3461,
+        "volume_m3": 0.00335619,
+        "mass_kg": 26.3461
+      },
+      {
+        "name": "WS_P_Manifold__C09",
+        "centreOfMass": [
+          0.4729957,
+          0.129043,
+          0.4656142
+        ],
+        "volume": 0.00322825,
+        "grossVolume": 0.01756434,
+        "mass": 24.7743,
+        "volume_m3": 0.00322825,
+        "mass_kg": 24.7743
+      },
+      {
+        "name": "WS_P_Manifold__C10",
+        "centreOfMass": [
+          0.0820067,
+          0.1454571,
+          0.5026832
+        ],
+        "volume": 0.00213821,
+        "grossVolume": 0.0077629,
+        "mass": 16.2174,
+        "volume_m3": 0.00213821,
+        "mass_kg": 16.2174
+      },
+      {
+        "name": "WS_P_Manifold__C11",
+        "centreOfMass": [
+          -0.684,
+          0.3047205,
+          0.3838763
+        ],
+        "volume": 0.00619607,
+        "grossVolume": 0.03900237,
+        "mass": 48.1762,
+        "volume_m3": 0.00619607,
+        "mass_kg": 48.1762
+      }
+    ],
+    "notes": "Roof riser aligns with forge XY. Two outlets align with the seven pipe tiles.",
+    "bounds": {
+      "min": [
+        -0.922,
+        -0.922,
+        0.0
+      ],
+      "max": [
+        1.0,
+        0.758,
+        1.2
+      ]
+    },
+    "tris": 37376,
+    "chunkTris": 37424,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      1.922,
+      1.68,
+      1.2
+    ],
+    "file": "pieces/WS_P_Manifold.glb"
+  },
+  {
+    "name": "WS_P_PipeRun",
+    "size": [
+      1,
+      1
+    ],
+    "budget": 12000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_PipeRun__C01",
+        "centreOfMass": [
+          -0.0206244,
+          -0.1086787,
+          0.148517
+        ],
+        "volume": 0.00307622,
+        "grossVolume": 0.00581079,
+        "mass": 24.1484,
+        "volume_m3": 0.00307622,
+        "mass_kg": 24.1484
+      },
+      {
+        "name": "WS_P_PipeRun__C02",
+        "centreOfMass": [
+          0.0237274,
+          0.0942128,
+          0.1356595
+        ],
+        "volume": 0.00264175,
+        "grossVolume": 0.004655,
+        "mass": 20.7378,
+        "volume_m3": 0.00264175,
+        "mass_kg": 20.7378
+      },
+      {
+        "name": "WS_P_PipeRun__C03",
+        "centreOfMass": [
+          -0.1136247,
+          -0.17,
+          0.35
+        ],
+        "volume": 0.00288374,
+        "grossVolume": 0.00288374,
+        "mass": 22.6374,
+        "volume_m3": 0.00288374,
+        "mass_kg": 22.6374
+      },
+      {
+        "name": "WS_P_PipeRun__C04",
+        "centreOfMass": [
+          0.3257366,
+          -0.17,
+          0.35
+        ],
+        "volume": 0.00178929,
+        "grossVolume": 0.00269454,
+        "mass": 14.0459,
+        "volume_m3": 0.00178929,
+        "mass_kg": 14.0459
+      },
+      {
+        "name": "WS_P_PipeRun__C05",
+        "centreOfMass": [
+          -0.1136601,
+          0.17,
+          0.35
+        ],
+        "volume": 0.00169555,
+        "grossVolume": 0.00169555,
+        "mass": 13.3101,
+        "volume_m3": 0.00169555,
+        "mass_kg": 13.3101
+      },
+      {
+        "name": "WS_P_PipeRun__C06",
+        "centreOfMass": [
+          0.3332169,
+          0.17,
+          0.35
+        ],
+        "volume": 0.00091862,
+        "grossVolume": 0.00114073,
+        "mass": 7.2112,
+        "volume_m3": 0.00091862,
+        "mass_kg": 7.2112
+      }
+    ],
+    "notes": "Mating open bores at both X ends. Axes at Y \u00b10.17 and Z 0.35.",
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.36,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.36,
+        0.498
+      ]
+    },
+    "tris": 11104,
+    "chunkTris": 11152,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside"
+    ],
+    "dimensions": [
+      1.0,
+      0.72,
+      0.498
+    ],
+    "file": "pieces/WS_P_PipeRun.glb"
+  },
+  {
+    "name": "WS_P_Crate",
+    "size": [
+      2,
+      1
+    ],
+    "budget": 25000,
+    "parts": [],
+    "empties": [],
+    "chunks": [
+      {
+        "name": "WS_P_Crate__C01",
+        "centreOfMass": [
+          -0.292234,
+          -0.190508,
+          0.0849864
+        ],
+        "volume": 0.03519792,
+        "grossVolume": 0.03586215,
+        "mass": 22.5846,
+        "volume_m3": 0.03519792,
+        "mass_kg": 22.5846
+      },
+      {
+        "name": "WS_P_Crate__C02",
+        "centreOfMass": [
+          0.0,
+          -0.0,
+          0.0849864
+        ],
+        "volume": 0.03519792,
+        "grossVolume": 0.03586215,
+        "mass": 22.5846,
+        "volume_m3": 0.03519792,
+        "mass_kg": 22.5846
+      },
+      {
+        "name": "WS_P_Crate__C03",
+        "centreOfMass": [
+          0.292234,
+          0.190508,
+          0.0849864
+        ],
+        "volume": 0.03519792,
+        "grossVolume": 0.03586215,
+        "mass": 22.5846,
+        "volume_m3": 0.03519792,
+        "mass_kg": 22.5846
+      },
+      {
+        "name": "WS_P_Crate__C04",
+        "centreOfMass": [
+          -0.3927807,
+          -0.2604182,
+          0.4108104
+        ],
+        "volume": 0.04562511,
+        "grossVolume": 0.05603351,
+        "mass": 57.5555,
+        "volume_m3": 0.04562511,
+        "mass_kg": 57.5555
+      },
+      {
+        "name": "WS_P_Crate__C05",
+        "centreOfMass": [
+          0.3634037,
+          0.260578,
+          0.4108691
+        ],
+        "volume": 0.04571733,
+        "grossVolume": 0.05612572,
+        "mass": 57.6109,
+        "volume_m3": 0.04571733,
+        "mass_kg": 57.6109
+      },
+      {
+        "name": "WS_P_Crate__C06",
+        "centreOfMass": [
+          0.0343266,
+          -0.2407168,
+          0.7121039
+        ],
+        "volume": 0.04050438,
+        "grossVolume": 0.04050438,
+        "mass": 24.3026,
+        "volume_m3": 0.04050438,
+        "mass_kg": 24.3026
+      },
+      {
+        "name": "WS_P_Crate__C07",
+        "centreOfMass": [
+          0.0344977,
+          0.2402921,
+          0.7126521
+        ],
+        "volume": 0.04041217,
+        "grossVolume": 0.04041217,
+        "mass": 24.2473,
+        "volume_m3": 0.04041217,
+        "mass_kg": 24.2473
+      },
+      {
+        "name": "WS_P_Crate__C08",
+        "centreOfMass": [
+          -0.5497646,
+          -0.0,
+          0.4317106
+        ],
+        "volume": 0.00163003,
+        "grossVolume": 0.00382566,
+        "mass": 12.7957,
+        "volume_m3": 0.00163003,
+        "mass_kg": 12.7957
+      },
+      {
+        "name": "WS_P_Crate__C09",
+        "centreOfMass": [
+          0.5497646,
+          -0.0,
+          0.4317106
+        ],
+        "volume": 0.00163003,
+        "grossVolume": 0.00382566,
+        "mass": 12.7957,
+        "volume_m3": 0.00163003,
+        "mass_kg": 12.7957
+      },
+      {
+        "name": "WS_P_Crate__C10",
+        "centreOfMass": [
+          0.2170026,
+          -0.2831512,
+          0.7195009
+        ],
+        "volume": 0.00276835,
+        "grossVolume": 0.00383615,
+        "mass": 20.9391,
+        "volume_m3": 0.00276835,
+        "mass_kg": 20.9391
+      }
+    ],
+    "notes": "Board shell, two tension belts, folded weather cover and arrow stencils.",
+    "bounds": {
+      "min": [
+        -1.0,
+        -0.5,
+        0.0
+      ],
+      "max": [
+        1.0,
+        0.5,
+        0.8
+      ]
+    },
+    "tris": 10000,
+    "chunkTris": 10096,
+    "materials": [
+      "WS_P_Alloy",
+      "WS_P_Enamel",
+      "WS_P_Inside",
+      "WS_P_Stock"
+    ],
+    "dimensions": [
+      2.0,
+      1.0,
+      0.8
+    ],
+    "file": "pieces/WS_P_Crate.glb"
+  }
+]

@@ -167,10 +167,12 @@ HandsOnPlan JobSystem::planHandsOn(Entity pawn, Entity thing, CellPos cell) cons
                 }
                 return plan;
             }
-            if (site->stage == ConstructionStage::Frame && site->hasAllMaterials()) {
+            if (construction_.canWork(*site, reg.get<Thing>(thing).def)) {
                 plan.kind = HandsOnKind::Build;
                 plan.label = "build the " + name;
-                if (reservedByOther(JobTarget{thing, CellPos{}}, pawn)) {
+                if (const int needed = construction_.skillNeeded(reg.get<Thing>(thing).def); construction_.skillLevelOf(pawn) < needed) {
+                    plan.error = "building the " + name + " needs Construction " + std::to_string(needed);
+                } else if (reservedByOther(JobTarget{thing, CellPos{}}, pawn)) {
                     plan.error = "another colonist is building it";
                 }
                 return plan;

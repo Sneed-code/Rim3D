@@ -75,6 +75,9 @@ TemperatureSystem::TemperatureSystem(Map& map, Things& things, Rooms& rooms, Hea
         s.isWall = d.flag("building.holdsRoof");
         s.isVent = d.flag("building.vent");
         s.inWall = d.flag("heatPusher.inWall");
+        if (const std::string companion = d.text("building.companion"); !companion.empty()) {
+            s.companion = defs.idOf("Things", companion);
+        }
         s.exhaustFactor = tempFloat(d, "heatPusher.exhaustFactor", s.exhaustFactor);
         s.efficiencyHotStartC = tempFloat(d, "heatPusher.efficiencyHotStartC", s.efficiencyHotStartC);
         s.efficiencySpanC = std::max(1.0f, tempFloat(d, "heatPusher.efficiencySpanC", s.efficiencySpanC));
@@ -390,7 +393,7 @@ void TemperatureSystem::exchange() {
                     }
                     const SourceDef& s = sourceDefs_[reg.get<Thing>(building).def.value];
                     if (s.isWall) {
-                        sum += (s.isVent ? numbers_.vent : numbers_.wall) *
+                        sum += (s.isVent || things_.holed(building) ? numbers_.vent : numbers_.wall) *
                                (temperatureBeyond(CellPos{n.x + side[0], n.y + side[1], n.level}) - t);
                     }
                 }
@@ -425,7 +428,7 @@ void TemperatureSystem::exchange() {
             CellPos hot;
             if (sidesOf(source, cold, hot) && map_.inBounds(cold) && map_.inBounds(hot) &&
                 map_.passage(cold) != Passage::Blocked && map_.passage(hot) != Passage::Blocked &&
-                map_.terrain(cold) != Terrain::Rock && map_.terrain(hot) != Terrain::Rock) {
+                map_.terrain(cold) != Terrain::Rock && map_.terrain(hot) != Terrain::Rock && companionWorks(s, hot)) {
                 id = rooms_.roomAt(cold);
                 if (id != kNoRoom && usesRoomTemperature(list[id])) {
                     const float hotT = temperatureBeyond(hot);
@@ -481,6 +484,15 @@ void TemperatureSystem::exchange() {
 
 bool TemperatureSystem::working(Entity building) const {
     return std::binary_search(working_.begin(), working_.end(), building);
+}
+
+bool TemperatureSystem::companionWorks(const SourceDef& s, CellPos hot) const {
+    if (!s.companion.valid()) {
+        return true;
+    }
+    const Entity unit = map_.buildingAt(hot);
+    const entt::registry& reg = things_.registry();
+    return unit != kNoEntity && reg.valid(unit) && reg.get<Thing>(unit).def == s.companion && !things_.holed(unit);
 }
 
 bool TemperatureSystem::sidesOf(Entity building, CellPos& cold, CellPos& hot) const {

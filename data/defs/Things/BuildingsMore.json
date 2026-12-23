@@ -1,6 +1,6 @@
 [
   {
-    "defName": "Autodoor", "parent": "Door", "label": "autodoor",
+    "defName": "Autodoor", "constructionSkillPrerequisite": 6, "parent": "Door", "label": "autodoor",
     "visual": {
       "mesh": "/Game/Rim3D/Generated/Buildings/Autodoor/SM_Autodoor.SM_Autodoor",
       "doorMotion": "slide",
@@ -37,7 +37,7 @@
     "note": "Wiki-checked 2026-10-28: 50 steel, 600 ticks, 120 HP, not flammable, radius 17.45; 100 W, or 50 W once Advanced lights is researched, which it always is here."
   },
   {
-    "defName": "VitalsMonitor", "parent": "BuildingBase", "label": "vitals monitor",
+    "defName": "VitalsMonitor", "constructionSkillPrerequisite": 8, "parent": "BuildingBase", "label": "vitals monitor",
     "size": [1, 1], "passability": "PassThroughOnly", "fillPercent": 0.2, "designationCategory": "Furniture",
     "costs": { "Steel": 50, "ComponentIndustrial": 3 },
     "researchPrerequisite": "VitalsMonitor",

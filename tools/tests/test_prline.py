@@ -1,6 +1,7 @@
 """Tests for tools/prline/backlog.py: the line works on one PR until it is merged, and only exit 0 is the fast lane."""
 
 import io
+import json
 import os
 import sys
 import tempfile
@@ -11,6 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "prline"))
 import backlog  # noqa: E402
+
+REAL_REQUEUE = backlog.requeueChanged
 
 
 class PrLineTest(unittest.TestCase):
@@ -58,7 +61,11 @@ class PrLineTest(unittest.TestCase):
         self.assertEqual(self.started, [1])  # a failed PR holds the line
         backlog.editTodo(1, status="todo")  # its fix was pushed
         self.step()
-        self.end(1, code=3)  # a crash is no verdict: again at once
+        self.end(1, code=3)  # a crash is no verdict: again, but 10 min later (fix 1)
+        self.step()
+        self.assertEqual(self.started, [1, 1])
+        self.assertGreater(backlog.readTodo()[0]["notBefore"], backlog.time.time() + 500)
+        backlog.editTodo(1, notBefore=0)
         self.step()
         self.assertEqual(self.started, [1, 1, 1])
         self.end(1, "merged")
@@ -193,6 +200,184 @@ class PrLineTest(unittest.TestCase):
     def test_fast_lane_still_waits_for_github(self):
         seen, e = self.runOne("pending", fast=True)
         self.assertEqual((seen, e["status"]), ([], "todo"))
+
+    # ---- line fixes of 2026-12-19 ----
+
+    def gh(self, sha="abc"):
+        """prtest's GitHub and config calls, faked; returns the comments posted."""
+        posted = []
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace(
+            warmCfg=lambda _q: dict(repo="r"), ghJson=lambda *_a: dict(head=dict(sha=sha), state="open"),
+            ghPost=lambda url, _cfg, body: posted.append((url, body)))
+        return posted
+
+    def test_third_crash_comments_and_a_new_commit_requeues(self):
+        posted = self.gh(sha="new")
+        backlog.writeTodo([dict(pr=1, status="running", sha="old", crashes=2)])
+        with redirect_stdout(io.StringIO()):
+            backlog.crashed(1, "worker ended")
+        e = backlog.readTodo()[0]
+        self.assertEqual((e["status"], e["failedSha"]), ("failed", "old"))  # the commit that was under test
+        self.assertEqual(len(posted), 1)
+        self.assertIn("crashed 3 times", posted[0][1]["body"])
+        with redirect_stdout(io.StringIO()):
+            REAL_REQUEUE()  # the real one (setUp fakes it for the scheduler)
+        e = backlog.readTodo()[0]
+        self.assertEqual((e["status"], e["crashes"]), ("todo", 0))
+
+    def test_crash_with_github_away_still_requeues_later(self):
+        self.gh(sha="now")
+        backlog.prtest.ghPost = lambda *_a: (_ for _ in ()).throw(OSError("offline"))
+        backlog.writeTodo([dict(pr=1, status="running", crashes=2)])
+        old_json = backlog.prtest.ghJson
+        backlog.prtest.ghJson = lambda *_a: (_ for _ in ()).throw(OSError("offline"))
+        with redirect_stdout(io.StringIO()):
+            backlog.crashed(1, "worker ended")
+        self.assertEqual(backlog.readTodo()[0]["failedSha"], "unknown")
+        backlog.prtest.ghJson = old_json
+        with redirect_stdout(io.StringIO()):
+            REAL_REQUEUE()
+        self.assertEqual(backlog.readTodo()[0]["failedSha"], "now")  # GitHub back: now a new push requeues it
+
+    def test_a_failed_pr_does_not_hold_back_the_game_update(self):
+        done = self.updates()
+        backlog.writeTodo([dict(pr=1, status="merged"), dict(pr=2, status="failed")])
+        (self.home / "update.due").write_text("1")
+        self.step()
+        self.assertEqual(done, [0])
+        self.assertFalse((self.home / "update.due").exists())
+
+    def test_a_failed_game_update_is_tried_again_in_30_minutes(self):
+        calls = []
+        self.addCleanup(setattr, backlog, "gameUpdate", backlog.gameUpdate)
+        backlog.gameUpdate = lambda _tag: (calls.append(1), (len(calls) > 1, "u.log"))[1]
+        backlog.writeTodo([dict(pr=1, status="merged")])
+        (self.home / "update.due").write_text("1")
+        self.assertFalse(self.step())  # fails (Unreal open)
+        self.assertTrue((self.home / "update.due").exists())  # kept, not dropped
+        self.assertFalse(self.step())  # the line doesn't end while an update is due
+        self.assertEqual(len(calls), 1)  # not before 30 min
+        (self.home / "update.failed").write_text("0")
+        self.step()
+        self.assertEqual(len(calls), 2)
+        self.assertFalse((self.home / "update.due").exists())
+        self.assertFalse((self.home / "update.failed").exists())
+        self.assertTrue(self.step())
+
+    def test_game_update_counts_only_unreal_of_the_game_folder(self):
+        q = self.home / "queue"
+        self.addCleanup(setattr, backlog, "QUEUE", backlog.QUEUE)
+        backlog.QUEUE = str(q)
+        jid = backlog.queueGameUpdate()
+        j = json.loads((q / "pending" / f"{jid}.json").read_text())
+        self.assertEqual((j["kind"], j["cmd"][1:]), ("game-update", [str(self.home / "upd.py"), str(backlog.GAME)]))
+        self.assertEqual(backlog.queueGameUpdate(), jid)  # a pending one is reused
+
+    def mergeOnce(self, why, tries):
+        fails = []
+        backlog.writeTodo([dict(pr=1, status="running", passedSha="abc", mergeTries=tries)])
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace(noChecks=lambda *_a: False, mergePr=lambda *_a, **_kw: (False, why))
+        with redirect_stdout(io.StringIO()):
+            backlog.mergeAndUpdate(1, "pr1", {}, self.home, "b", "abc", {}, lambda n, **_kw: fails.append(n), "melee")
+        return fails, backlog.readTodo()[0]
+
+    def test_a_pass_is_kept_while_github_checks_are_slow(self):
+        fails, e = self.mergeOnce("GitHub's checks still running after 1 min", 60)  # past the first hour
+        self.assertEqual((fails, e["status"], e["passedSha"]), ([], "todo", "abc"))
+        self.assertGreater(e["notBefore"], backlog.time.time() + 500)  # every 10 min now
+        fails, e = self.mergeOnce("GitHub's checks still running after 1 min", 96)  # 7 h: failed, pass still kept
+        self.assertEqual((len(fails), e["passedSha"]), (1, "abc"))
+        fails, e = self.mergeOnce("merge conflict with main: merge main into the branch", 0)
+        self.assertEqual((len(fails), e["passedSha"]), (1, ""))  # a conflict needs a new commit: tested afresh
+
+    def test_git_calls_time_out(self):
+        import subprocess
+        seen = []
+
+        def slow(cmd, cwd=None, check=False, quiet=False, **kw):
+            seen.append(kw.get("timeout"))
+            raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+        self.addCleanup(setattr, backlog, "_prtestRun", backlog._prtestRun)
+        self.addCleanup(setattr, backlog, "subprocess", backlog.subprocess)
+        backlog._prtestRun, backlog.subprocess = slow, subprocess
+        with redirect_stdout(io.StringIO()):
+            r = backlog.runWithTimeout(["git", "fetch"])
+            self.assertEqual((r.returncode, seen), (124, [backlog.GIT_TIMEOUT_S]))
+            with self.assertRaises(RuntimeError):
+                backlog.runWithTimeout(["git", "fetch"], check=True)
+
+    def fakeSched(self, alive):
+        killed, started = [], []
+        (self.home / "sched.pid").write_text("4242")
+        fakes = dict(schedAlive=lambda: alive[0], startSched=lambda: (started.append(1), alive.__setitem__(0, True)),
+                     pcqueue=types.SimpleNamespace(pcqSnapshot=lambda: {4242: (1, 7, 0, 0, "pythonw.exe")},
+                                                   pcqKillPids=lambda pids, _s=None: killed.append(pids),
+                                                   pcqRead=backlog.pcqueue.pcqRead, pcqWrite=backlog.pcqueue.pcqWrite),
+                     BEAT=self.home / "sched.beat")
+        for k, v in fakes.items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        self.addCleanup(setattr, backlog.time, "sleep", backlog.time.sleep)
+        backlog.time.sleep = lambda _s: None
+        return killed, started
+
+    def test_ensure_restarts_a_silent_scheduler_only(self):
+        alive = [True]
+        killed, started = self.fakeSched(alive)
+        backlog.writeTodo([dict(pr=1, status="running")])
+        with redirect_stdout(io.StringIO()):
+            backlog.ensure()  # no heartbeat file: a version-7 scheduler, left alone
+            backlog.beat()
+            backlog.ensure()  # beating: left alone
+            self.assertEqual((killed, started), ([], []))
+            old = backlog.time.time() - 20 * 60
+            os.utime(backlog.BEAT, (old, old))
+            backlog.ensure()
+        self.assertEqual((killed, started), ([{4242: 7}], [1]))  # only the scheduler: the PR's worker keeps going
+        alive[0] = False
+        backlog.writeTodo([dict(pr=1, status="merged")])
+        (self.home / "update.due").write_text("1")
+        with redirect_stdout(io.StringIO()):
+            backlog.ensure()  # nothing to test, but an update is due
+        self.assertEqual(started, [1, 1])
+
+    def test_one_alert_per_problem_and_one_when_fixed(self):
+        alive = [True]
+        self.fakeSched(alive)
+        sent = []
+        self.addCleanup(setattr, backlog, "sendAlert", backlog.sendAlert)
+        backlog.sendAlert = lambda text: sent.append(text) or True
+        backlog.beat()
+        backlog.writeTodo([dict(pr=5, status="failed", note="smoke failed: holes",
+                                failedAt=backlog.time.time() - 40 * 60), dict(pr=6, status="todo")])
+        with redirect_stdout(io.StringIO()):
+            backlog.watch()
+            backlog.watch()  # still held: no second alert
+        self.assertEqual(len(sent), 1)
+        self.assertIn("PR 5 failed", sent[0])
+        backlog.writeTodo([dict(pr=5, status="running"), dict(pr=6, status="todo")])
+        with redirect_stdout(io.StringIO()):
+            backlog.watch()
+            backlog.watch()
+        self.assertEqual(len(sent), 2)
+        self.assertIn("recovered", sent[1])
+        backlog.writeTodo([dict(pr=5, status="failed", failedAt=backlog.time.time() - 5 * 60)])
+        with redirect_stdout(io.StringIO()):
+            backlog.watch()  # failed 5 min ago: its thread is on it, no alert yet
+        self.assertEqual(len(sent), 2)
+
+    def test_no_alerts_at_night(self):
+        self.addCleanup(setattr, backlog, "night", backlog.night)
+        backlog.night = lambda: True
+        backlog.writeTodo([dict(pr=1, status="merged")])
+        (self.home / "update.failed").write_text("0")
+        self.assertIsNone(backlog.lineProblem())
+        backlog.night = lambda: False
+        self.assertIn("game update", backlog.lineProblem())
 
 
 if __name__ == "__main__":

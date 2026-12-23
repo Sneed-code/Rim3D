@@ -86,6 +86,15 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
         rules_.feedSeconds = r->number("feedSeconds", rules_.feedSeconds);
         rules_.skillChanceBase = r->number("skillChanceBase", rules_.skillChanceBase);
         rules_.skillChancePerLevel = r->number("skillChancePerLevel", rules_.skillChancePerLevel);
+        for (size_t i = 0; i < r->count("tameTiers.maxWildness"); ++i) {
+            rules_.tameTierMaxWildness.push_back(r->numberAt("tameTiers.maxWildness", i, 1.0));
+        }
+        for (size_t i = 0; i < r->count("tameTiers.chance"); ++i) {
+            rules_.tameTierChance.push_back(std::clamp(r->numberAt("tameTiers.chance", i, 0.0), 0.0, 1.0));
+        }
+        rules_.tameSkillPerLevel = r->number("tameTiers.skillPerLevel", rules_.tameSkillPerLevel);
+        rules_.tameAttackChance = r->number("tameAttack.chance", rules_.tameAttackChance);
+        rules_.tameAttackSkillPerLevel = r->number("tameAttack.skillPerLevel", rules_.tameAttackSkillPerLevel);
         rules_.feedNutritionPerBodySize = r->number("feedNutritionPerBodySize", rules_.feedNutritionPerBodySize);
         rules_.handReach = r->number("handReach", rules_.handReach);
         rules_.holdRadius = r->number("holdRadius", rules_.holdRadius);
@@ -105,6 +114,7 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
         rules_.huntMinRange = r->number("huntMinRange", rules_.huntMinRange);
         rules_.huntSizeExponent = r->number("huntSizeExponent", rules_.huntSizeExponent);
         rules_.huntMaxSeconds = r->number("huntMaxSeconds", rules_.huntMaxSeconds);
+        rules_.huntReachSeconds = r->number("huntReachSeconds", rules_.huntReachSeconds);
         rules_.huntAvoidManhunterChance = r->number("huntAvoidManhunterChance", rules_.huntAvoidManhunterChance);
         rules_.huntRepathSeconds = r->number("huntRepathSeconds", rules_.huntRepathSeconds);
         rules_.butcherEfficiencyBase = r->number("butcherEfficiencyBase", rules_.butcherEfficiencyBase);
@@ -152,6 +162,9 @@ Husbandry::Husbandry(Things& things, const Map& map, AnimalSystem& animals, Heal
             Kind k;
             k.trainability = husbandryTrainabilityOf(def.text("race.trainability"));
             k.wildness = def.number("race.wildness", 0.5);
+            k.tameTier = static_cast<int>(def.integer("race.tameTier", 0));
+            k.revenge = def.number("race.revengeOnTameFail", 0.0);
+            k.dangerous = def.flag("race.predator") || k.revenge > 0.0;
             k.diet = husbandryDietOf(def.text("race.diet"));
             k.bodySize = static_cast<float>(def.number("race.baseBodySize", 1.0));
             kindOfDef_[id.value] = static_cast<int>(kinds_.size());
@@ -494,8 +507,40 @@ double Husbandry::skillFactor(int skill) const {
     return std::max(0.0, rules_.skillChanceBase + rules_.skillChancePerLevel * static_cast<double>(skill));
 }
 
+int Husbandry::tameTier(Entity animal) const {
+    const size_t tiers = rules_.tameTierChance.size();
+    if (tiers == 0) {
+        return 0;
+    }
+    const Kind* k = kindOf(animal);
+    if (k != nullptr && k->tameTier > 0) {
+        return std::min(k->tameTier, static_cast<int>(tiers));
+    }
+    const double w = k != nullptr ? k->wildness : 1.0;
+    size_t tier = 0;
+    while (tier + 1 < tiers && tier < rules_.tameTierMaxWildness.size() && w > rules_.tameTierMaxWildness[tier]) {
+        ++tier;
+    }
+    return static_cast<int>(tier) + 1;
+}
+
 double Husbandry::tameChance(int skill, Entity animal) const {
+    if (const int tier = tameTier(animal); tier > 0) {
+        const double base = rules_.tameTierChance[static_cast<size_t>(tier - 1)];
+        return std::clamp(base * (1.0 + rules_.tameSkillPerLevel * static_cast<double>(std::max(0, skill))), 0.0, 1.0);
+    }
     return std::clamp(skillFactor(skill) * (1.0 - wildness(animal)), 0.0, 1.0);
+}
+
+double Husbandry::tameAttackChance(int skill, Entity animal) const {
+    const Kind* k = kindOf(animal);
+    if (k == nullptr || !k->dangerous) {
+        return 0.0;
+    }
+    if (rules_.tameAttackChance < 0.0) {
+        return k->revenge;
+    }
+    return std::clamp(rules_.tameAttackChance / (1.0 + rules_.tameAttackSkillPerLevel * static_cast<double>(std::max(0, skill))), 0.0, 1.0);
 }
 
 double Husbandry::trainChance(int skill, Entity animal) const {
@@ -825,10 +870,14 @@ bool Husbandry::finishTame(Entity handler, Entity animal, int skill) {
     }
     ++saved_.stats.tameFailed;
     emit(EventType::AnimalAttemptFailed, animal, handler, "tame", static_cast<float>(chance));
-    // Some animals attack the handler when a try fails (RimWorld's revenge chance on tame fail: wolves, bears, big cats).
-    const double revenge = defs_.get(things_.registry().get<Thing>(animal).def).number("race.revengeOnTameFail", 0.0);
-    if (revenge > 0.0 && static_cast<double>(rng.unit()) < revenge) {
+    // A dangerous animal may attack the handler when a try fails (sneed 2026-12-15: 10% at Animals 0, 5% at 20), and the
+    // handler runs for it rather than fight or be killed.
+    const double attack = tameAttackChance(skill, animal);
+    if (attack > 0.0 && static_cast<double>(rng.unit()) < attack) {
         animals_.enrage(animal, AnimalTemper::Revenge, handler);
+        if (tameAttackHook_) {
+            tameAttackHook_(handler, animal);
+        }
     }
     return false;
 }

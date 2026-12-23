@@ -45,6 +45,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pcqueue  # noqa: E402
 
+PR_LINE_HOME = Path(r"C:\Dev\Rim3D-backlog")  # the PR test line (tools/prline)
+
 
 # Windows: never pop a console window for any child process (UnrealEditor-Cmd, UBT, Blender, git, powershell...).
 if sys.platform == "win32" and not getattr(subprocess.Popen, "_rim3d_nowin", False):
@@ -890,6 +892,19 @@ def queueUpdate(queue, cfg, thread=None):
     return j["id"]
 
 
+def prLineBusy(home=None):
+    """True while the PR test line has PRs to test and game updates are batched (one when the line is empty)."""
+    home = Path(home or PR_LINE_HOME)
+    if (pcqueue.pcqRead(home / "settings.json") or {}).get("updateAfterEachMerge") is True:
+        return False
+    try:
+        todo = json.loads((home / "todo.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    # A failed PR waits on its thread's fix and doesn't hold back the update (line fix 2, 2026-12-19).
+    return any(e.get("status") in ("todo", "running") for e in todo)
+
+
 def mergePr(queue, cfg, j, wait_min=None):
     """Merges a tested PR: waits for GitHub's checks, merges into main, and checks that GitHub shows the PR merged.
     Returns (True, note) only when GitHub says merged; otherwise (False, why) and a loud line in problems.log plus a
@@ -980,6 +995,12 @@ def mergeWhenGreen(queue, job_id):
     say(note)
     if not ok:
         return 1
+    if prLineBusy():
+        # sneed 2026-12-19: one update when the line is empty. An update for a docs/tools PR held up a PR test for over
+        # 25 min; update.due makes the line run it once the last PR is merged.
+        (PR_LINE_HOME / "update.due").write_text(str(j.get("pr")))
+        say("no game update now: the PR test line runs one when it is empty")
+        return 0
     say("game update queued as " + queueUpdate(queue, cfg, j.get("thread")))
     return 0
 

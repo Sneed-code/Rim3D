@@ -605,7 +605,7 @@
   "note": "Wiki-checked 2026-12-04: the mechanoid cluster's auto charge turret, 2x2, 180 hp (Codex model 'charge blaster turret'). Not buildable."
  },
  {
-  "defName": "CryptosleepCasket",
+  "defName": "CryptosleepCasket", "constructionSkillPrerequisite": 8,
   "visual": {
    "mesh": "/Game/Rim3D/Generated/Buildings/CryptosleepCasket/SM_CryptosleepCasket.SM_CryptosleepCasket"
   },

@@ -25,12 +25,13 @@ using namespace colony;
 
 // These tests check docs/design/vanilla-gear.md (the weapons, armor and belts of RimWorld's base game).
 
-#define VGEAR_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define VGEAR_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool vgearOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(vgearOk, #__VA_ARGS__);                \
+        if (!vgearOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {

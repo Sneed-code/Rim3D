@@ -20,12 +20,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define RES_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define RES_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool resOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(resOk, #__VA_ARGS__);                \
+        if (!resOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {
@@ -77,7 +78,7 @@ TEST_CASE("Research: the projects load and a project can only be picked when its
     Sim sim = resSim();
     const ResearchSystem& research = sim.research();
     RES_REQUIRE(research.rules().present);
-    CHECK(research.projects().size() == 85);  // 81 with the magnet gauntlets (2026-12-09)
+    CHECK(research.projects().size() == 86);  // 81 with the magnet gauntlets (2026-12-09)
     CHECK(research.rules().pointsPerSecond() == doctest::Approx(0.00825 / 1.44));
 
     sim.submit(SetResearchCommand{"NoSuchProject"});
@@ -230,7 +231,7 @@ TEST_CASE("Research: the snapshot lists every project") {
     sim.step();
     Snapshot snap;
     sim.writeSnapshot(snap);
-    CHECK(snap.research.size() == 85);
+    CHECK(snap.research.size() == 86);
     int current = 0;
     for (const ResearchView& v : snap.research) {
         const std::string& name = sim.defs().get(v.project).defName();

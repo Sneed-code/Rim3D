@@ -23,13 +23,14 @@ using namespace colony;
 // W4: caravans (docs/design/caravans.md).
 
 // Tests build without exceptions, so a failed must-have check ends the test case by returning.
-#define CARAVAN_REQUIRE(cond) \
-    do {                      \
-        CHECK(cond);          \
-        if (!(cond)) {        \
-            return;           \
-        }                     \
-    } while (false)
+#define CARAVAN_REQUIRE(cond)                           \
+    do {                                                \
+        const bool caravanOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(caravanOk, #cond);                \
+        if (!caravanOk) {                               \
+            return;                                     \
+        }                                               \
+    } while (0)
 
 namespace {
 
@@ -274,13 +275,14 @@ TEST_CASE("Caravans: members walk off the map, travel the world, eat, sleep at n
     bool arrived = false;
     float lastRest = sim.things().registry().get<Needs>(pawns[1]).rest;
     for (int i = 0; i < 3 * kSecondsPerDay && !arrived; ++i) {
+        const int hour = sim.time().hourOfDay();  // a caravan goes by the hour the step starts in
         sim.step();
         c = sim.caravans().find(1);
         CARAVAN_REQUIRE(c != nullptr);
         const float rest = sim.things().registry().get<Needs>(pawns[1]).rest;
         if (c->state == CaravanState::Resting) {
             rested = true;
-            CHECK((sim.time().hourOfDay() >= 22 || sim.time().hourOfDay() < 6));
+            CHECK((hour >= 22 || hour < 6));
             restRose = restRose || rest > lastRest;
         }
         lastRest = rest;

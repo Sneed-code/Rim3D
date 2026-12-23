@@ -6,6 +6,7 @@
 #include "ColonySim/Random.h"
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -41,9 +42,12 @@ public:
     CraftingSystem(Things& things, ApparelSystem& apparel, const Zones& zones, const DefDatabase& defs, uint64_t seed);
 
     // The quality of what a crafter with this skill level makes: 0 awful to 5 masterwork, by the wiki's table
-    // (CraftingRules.qualityChances). `shift` raises the result that many levels, to 6 legendary at most (an
-    // inspiration does: Inspired Creativity, docs/design/inspirations.md).
+    // (CraftingRules.qualityChances). `shift` raises the result that many levels (an inspiration does: Inspired
+    // Creativity, docs/design/inspirations.md), never past the skill's qualityCap.
     int rollQuality(int skillLevel, int shift = 0);
+    // The best quality a crafter of this skill level can make (CraftingRules.qualityCapBySkill, sneed 2026-12-15):
+    // normal under 5, good from 5, excellent from 10, masterwork from 15. Legendary never: only schematic upgrades.
+    int qualityCap(int skillLevel) const;
     // The chance of a quality level (0 to 6) at a skill level, from the table.
     double qualityChance(int skillLevel, int quality) const;
     // Whether things of this item def have a quality: apparel, melee weapons and anything with `hasQuality`.
@@ -78,6 +82,7 @@ private:
     const DefDatabase& defs_;
     Rng rng_;
     std::vector<std::vector<double>> chances_;  // by skill level, then quality 0..5
+    std::vector<std::pair<int, int>> caps_;       // [from skill level, best quality], lowest level first
 };
 
 }  // namespace colony

@@ -17,12 +17,13 @@
 
 using namespace colony;
 
-#define B17_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define B17_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool b17Ok = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(b17Ok, #__VA_ARGS__);                \
+        if (!b17Ok) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 // Batch 17 (sneed 2026-12-02): the remnant borer (RimWorld's termite: a thump cannon that smashes walls), the remnant

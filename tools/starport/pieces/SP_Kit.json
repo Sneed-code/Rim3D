@@ -1,0 +1,6189 @@
+[
+  {
+    "name": "SP_A_Drain",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 1144,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_A_Drain__C01",
+        "centreOfMass": [
+          0.00121,
+          0.0,
+          0.020467
+        ],
+        "volume_m3": 0.0327511,
+        "mass_kg": 94.733,
+        "tris": 308
+      },
+      {
+        "name": "SP_A_Drain__C02",
+        "centreOfMass": [
+          -0.043809,
+          -0.259305,
+          0.045779
+        ],
+        "volume_m3": 0.0113173,
+        "mass_kg": 31.407,
+        "tris": 308
+      },
+      {
+        "name": "SP_A_Drain__C03",
+        "centreOfMass": [
+          0.05257,
+          0.259305,
+          0.045779
+        ],
+        "volume_m3": 0.0113173,
+        "mass_kg": 31.407,
+        "tris": 308
+      },
+      {
+        "name": "SP_A_Drain__C04",
+        "centreOfMass": [
+          -0.4275,
+          -0.0,
+          0.049
+        ],
+        "volume_m3": 0.0003895,
+        "mass_kg": 3.058,
+        "tris": 132
+      },
+      {
+        "name": "SP_A_Drain__C05",
+        "centreOfMass": [
+          0.45,
+          0.0,
+          0.049
+        ],
+        "volume_m3": 0.0002597,
+        "mass_kg": 2.038,
+        "tris": 88
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_A_Drain__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.06
+      ]
+    },
+    "materials": [
+      "SP_KerbConcrete",
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_A_Mat",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 2244,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_A_Mat__C01",
+        "centreOfMass": [
+          0.001198,
+          -0.000951,
+          0.020268
+        ],
+        "volume_m3": 0.0381096,
+        "mass_kg": 299.16,
+        "tris": 660
+      },
+      {
+        "name": "SP_A_Mat__C02",
+        "centreOfMass": [
+          -0.169683,
+          -0.103809,
+          0.049691
+        ],
+        "volume_m3": 0.0029437,
+        "mass_kg": 23.108,
+        "tris": 484
+      },
+      {
+        "name": "SP_A_Mat__C03",
+        "centreOfMass": [
+          -0.070002,
+          -3e-06,
+          0.058
+        ],
+        "volume_m3": 4.62e-05,
+        "mass_kg": 0.363,
+        "tris": 88
+      },
+      {
+        "name": "SP_A_Mat__C04",
+        "centreOfMass": [
+          -0.431738,
+          -0.00817,
+          0.046422
+        ],
+        "volume_m3": 0.0024894,
+        "mass_kg": 19.542,
+        "tris": 220
+      },
+      {
+        "name": "SP_A_Mat__C05",
+        "centreOfMass": [
+          0.346179,
+          0.11023,
+          0.047336
+        ],
+        "volume_m3": 0.0022791,
+        "mass_kg": 17.891,
+        "tris": 176
+      },
+      {
+        "name": "SP_A_Mat__C06",
+        "centreOfMass": [
+          0.238127,
+          0.036511,
+          0.048309
+        ],
+        "volume_m3": 0.003038,
+        "mass_kg": 23.849,
+        "tris": 616
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_A_Mat__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.06
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_D_Inner",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 3528,
+    "parts": [
+      {
+        "name": "SP_D_Inner_Leaf",
+        "pivot": [
+          -0.45,
+          0.0,
+          0.0
+        ],
+        "axis": "Z",
+        "motion": {
+          "leaf": "SP_D_Inner_Leaf",
+          "move": "hinge_z",
+          "angle": 90
+        }
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_D_Inner__C01",
+        "centreOfMass": [
+          -0.333333,
+          -0.0,
+          2.6
+        ],
+        "volume_m3": 0.133127,
+        "mass_kg": 1045.047,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Inner__C02",
+        "centreOfMass": [
+          0.0,
+          0.0,
+          2.6
+        ],
+        "volume_m3": 0.133127,
+        "mass_kg": 1045.047,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Inner__C03",
+        "centreOfMass": [
+          0.333333,
+          0.0,
+          2.6
+        ],
+        "volume_m3": 0.133127,
+        "mass_kg": 1045.047,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Inner__C04",
+        "centreOfMass": [
+          0.475,
+          0.0,
+          1.1
+        ],
+        "volume_m3": 0.0547324,
+        "mass_kg": 429.649,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Inner__C05",
+        "centreOfMass": [
+          -0.475,
+          0.0,
+          1.1
+        ],
+        "volume_m3": 0.0547323,
+        "mass_kg": 429.649,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C01",
+        "centreOfMass": [
+          0.024593,
+          -0.019961,
+          0.458668
+        ],
+        "volume_m3": 0.0712286,
+        "mass_kg": 550.39,
+        "tris": 2192
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C02",
+        "centreOfMass": [
+          -0.0,
+          -3.7e-05,
+          0.660044
+        ],
+        "volume_m3": 0.0565038,
+        "mass_kg": 443.555,
+        "tris": 180
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C03",
+        "centreOfMass": [
+          -0.025865,
+          -0.005661,
+          1.100003
+        ],
+        "volume_m3": 0.0604102,
+        "mass_kg": 474.22,
+        "tris": 224
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C04",
+        "centreOfMass": [
+          0.0,
+          -0.020806,
+          1.312183
+        ],
+        "volume_m3": 0.0737522,
+        "mass_kg": 578.955,
+        "tris": 284
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C05",
+        "centreOfMass": [
+          6.8e-05,
+          -5.6e-05,
+          1.979609
+        ],
+        "volume_m3": 0.0565135,
+        "mass_kg": 443.631,
+        "tris": 248
+      },
+      {
+        "name": "SP_D_Inner_Leaf__C06",
+        "centreOfMass": [
+          0.286033,
+          -0.112973,
+          1.100068
+        ],
+        "volume_m3": 0.0028268,
+        "mass_kg": 22.19,
+        "tris": 180
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "motion": {
+      "leaf": "SP_D_Inner_Leaf",
+      "move": "hinge_z",
+      "angle": 90
+    },
+    "frame": {
+      "name": "SP_D_Inner__Frame",
+      "tris": 616
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.25,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Glass",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_D_Main",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 5120,
+    "parts": [
+      {
+        "name": "SP_D_Main_Leaf",
+        "pivot": [
+          -0.475,
+          0.0,
+          0.0
+        ],
+        "axis": "Z",
+        "motion": {
+          "leaf": "SP_D_Main_Leaf",
+          "move": "hinge_z",
+          "angle": 90
+        }
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_D_Main__C01",
+        "centreOfMass": [
+          -0.331722,
+          -0.043857,
+          2.619227
+        ],
+        "volume_m3": 0.1314804,
+        "mass_kg": 1032.121,
+        "tris": 352
+      },
+      {
+        "name": "SP_D_Main__C02",
+        "centreOfMass": [
+          0.191634,
+          -0.094074,
+          2.097337
+        ],
+        "volume_m3": 0.2009423,
+        "mass_kg": 1577.397,
+        "tris": 216
+      },
+      {
+        "name": "SP_D_Main__C03",
+        "centreOfMass": [
+          0.322339,
+          -0.006218,
+          2.632361
+        ],
+        "volume_m3": 0.1181726,
+        "mass_kg": 927.655,
+        "tris": 224
+      },
+      {
+        "name": "SP_D_Main__C04",
+        "centreOfMass": [
+          -0.200514,
+          -0.282173,
+          1.864199
+        ],
+        "volume_m3": 0.1648252,
+        "mass_kg": 1291.308,
+        "tris": 492
+      },
+      {
+        "name": "SP_D_Main__C05",
+        "centreOfMass": [
+          -0.413964,
+          -0.378278,
+          0.339083
+        ],
+        "volume_m3": 0.0133423,
+        "mass_kg": 104.737,
+        "tris": 264
+      },
+      {
+        "name": "SP_D_Main__C06",
+        "centreOfMass": [
+          0.413963,
+          -0.378278,
+          2.500769
+        ],
+        "volume_m3": 0.0133422,
+        "mass_kg": 104.736,
+        "tris": 264
+      },
+      {
+        "name": "SP_D_Main_Leaf__C01",
+        "centreOfMass": [
+          0.002242,
+          -0.014705,
+          0.413159
+        ],
+        "volume_m3": 0.0731784,
+        "mass_kg": 565.696,
+        "tris": 2148
+      },
+      {
+        "name": "SP_D_Main_Leaf__C02",
+        "centreOfMass": [
+          0.026165,
+          -0.005388,
+          0.718348
+        ],
+        "volume_m3": 0.0664509,
+        "mass_kg": 521.64,
+        "tris": 224
+      },
+      {
+        "name": "SP_D_Main_Leaf__C03",
+        "centreOfMass": [
+          0.0,
+          -3.4e-05,
+          1.149988
+        ],
+        "volume_m3": 0.06236,
+        "mass_kg": 489.526,
+        "tris": 180
+      },
+      {
+        "name": "SP_D_Main_Leaf__C04",
+        "centreOfMass": [
+          -0.020773,
+          -0.022586,
+          1.372332
+        ],
+        "volume_m3": 0.0836993,
+        "mass_kg": 657.04,
+        "tris": 328
+      },
+      {
+        "name": "SP_D_Main_Leaf__C05",
+        "centreOfMass": [
+          6.6e-05,
+          -5.1e-05,
+          2.069604
+        ],
+        "volume_m3": 0.0623696,
+        "mass_kg": 489.601,
+        "tris": 248
+      },
+      {
+        "name": "SP_D_Main_Leaf__C06",
+        "centreOfMass": [
+          0.286033,
+          -0.112973,
+          1.100068
+        ],
+        "volume_m3": 0.0028268,
+        "mass_kg": 22.19,
+        "tris": 180
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "motion": {
+      "leaf": "SP_D_Main_Leaf",
+      "move": "hinge_z",
+      "angle": 90
+    },
+    "frame": {
+      "name": "SP_D_Main__Frame",
+      "tris": 616
+    },
+    "bounds": {
+      "min": [
+        -0.534921,
+        -0.4705,
+        0.0
+      ],
+      "max": [
+        0.534921,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Glass",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_D_Roller",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 2128,
+    "parts": [
+      {
+        "name": "SP_D_Roller_Leaf",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": "Z",
+        "motion": {
+          "leaf": "SP_D_Roller_Leaf",
+          "move": "slide_z",
+          "distance": 2.6
+        }
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_D_Roller__C01",
+        "centreOfMass": [
+          -0.333333,
+          -0.0,
+          2.8
+        ],
+        "volume_m3": 0.0665115,
+        "mass_kg": 522.116,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Roller__C02",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          2.799999
+        ],
+        "volume_m3": 0.0665115,
+        "mass_kg": 522.116,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Roller__C03",
+        "centreOfMass": [
+          0.333333,
+          0.0,
+          2.8
+        ],
+        "volume_m3": 0.0665115,
+        "mass_kg": 522.116,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Roller__C04",
+        "centreOfMass": [
+          -0.0,
+          -0.329187,
+          2.822345
+        ],
+        "volume_m3": 0.0592924,
+        "mass_kg": 462.876,
+        "tris": 148
+      },
+      {
+        "name": "SP_D_Roller__C05",
+        "centreOfMass": [
+          1e-06,
+          -0.396,
+          2.96
+        ],
+        "volume_m3": 0.0077557,
+        "mass_kg": 60.882,
+        "tris": 44
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C01",
+        "centreOfMass": [
+          -0.0,
+          -0.00069,
+          0.207333
+        ],
+        "volume_m3": 0.0564414,
+        "mass_kg": 443.065,
+        "tris": 220
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C02",
+        "centreOfMass": [
+          -0.0,
+          -0.003092,
+          0.589526
+        ],
+        "volume_m3": 0.0580704,
+        "mass_kg": 455.853,
+        "tris": 352
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C03",
+        "centreOfMass": [
+          -0.0,
+          -0.001368,
+          0.980069
+        ],
+        "volume_m3": 0.0569407,
+        "mass_kg": 446.985,
+        "tris": 308
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C04",
+        "centreOfMass": [
+          -0.0,
+          -0.001703,
+          1.365065
+        ],
+        "volume_m3": 0.0571904,
+        "mass_kg": 448.944,
+        "tris": 352
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C05",
+        "centreOfMass": [
+          0.0,
+          -0.00069,
+          1.747781
+        ],
+        "volume_m3": 0.0564414,
+        "mass_kg": 443.065,
+        "tris": 220
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C06",
+        "centreOfMass": [
+          0.0,
+          -0.001031,
+          2.133361
+        ],
+        "volume_m3": 0.0566911,
+        "mass_kg": 445.025,
+        "tris": 264
+      },
+      {
+        "name": "SP_D_Roller_Leaf__C07",
+        "centreOfMass": [
+          0.0,
+          0.0,
+          2.47
+        ],
+        "volume_m3": 0.0372947,
+        "mass_kg": 292.763,
+        "tris": 88
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "motion": {
+      "leaf": "SP_D_Roller_Leaf",
+      "move": "slide_z",
+      "distance": 2.6
+    },
+    "frame": {
+      "name": "SP_D_Roller__Frame",
+      "tris": 616
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.453,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_F_Roof",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 536,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_F_Roof__C01",
+        "centreOfMass": [
+          -0.250026,
+          -0.250026,
+          -0.09998
+        ],
+        "volume_m3": 0.0499247,
+        "mass_kg": 391.909,
+        "tris": 112
+      },
+      {
+        "name": "SP_F_Roof__C02",
+        "centreOfMass": [
+          -0.248861,
+          0.249012,
+          -0.099578
+        ],
+        "volume_m3": 0.0501281,
+        "mass_kg": 393.505,
+        "tris": 200
+      },
+      {
+        "name": "SP_F_Roof__C03",
+        "centreOfMass": [
+          0.249875,
+          -0.249874,
+          -0.09998
+        ],
+        "volume_m3": 0.0499247,
+        "mass_kg": 391.909,
+        "tris": 112
+      },
+      {
+        "name": "SP_F_Roof__C04",
+        "centreOfMass": [
+          0.250026,
+          0.249875,
+          -0.09998
+        ],
+        "volume_m3": 0.0499247,
+        "mass_kg": 391.909,
+        "tris": 112
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_F_Roof__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.2
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.006
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_F_RoofCorner",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 976,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_F_RoofCorner__C01",
+        "centreOfMass": [
+          -0.250026,
+          -0.250026,
+          -0.09998
+        ],
+        "volume_m3": 0.0499247,
+        "mass_kg": 391.909,
+        "tris": 112
+      },
+      {
+        "name": "SP_F_RoofCorner__C02",
+        "centreOfMass": [
+          -0.384292,
+          0.082041,
+          0.047256
+        ],
+        "volume_m3": 0.1529749,
+        "mass_kg": 1194.368,
+        "tris": 332
+      },
+      {
+        "name": "SP_F_RoofCorner__C03",
+        "centreOfMass": [
+          0.014344,
+          -0.338108,
+          0.075838
+        ],
+        "volume_m3": 0.1732367,
+        "mass_kg": 1353.423,
+        "tris": 288
+      },
+      {
+        "name": "SP_F_RoofCorner__C04",
+        "centreOfMass": [
+          0.175908,
+          0.03237,
+          0.01372
+        ],
+        "volume_m3": 0.0709601,
+        "mass_kg": 557.036,
+        "tris": 244
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_F_RoofCorner__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.624,
+        -0.624,
+        -0.2
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.35
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_F_RoofEdge",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 756,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_F_RoofEdge__C01",
+        "centreOfMass": [
+          -0.250026,
+          -0.250026,
+          -0.09998
+        ],
+        "volume_m3": 0.0499247,
+        "mass_kg": 391.909,
+        "tris": 112
+      },
+      {
+        "name": "SP_F_RoofEdge__C02",
+        "centreOfMass": [
+          -0.248861,
+          0.249012,
+          -0.099578
+        ],
+        "volume_m3": 0.0501281,
+        "mass_kg": 393.505,
+        "tris": 200
+      },
+      {
+        "name": "SP_F_RoofEdge__C03",
+        "centreOfMass": [
+          0.082256,
+          -0.384368,
+          0.047146
+        ],
+        "volume_m3": 0.1524864,
+        "mass_kg": 1190.533,
+        "tris": 200
+      },
+      {
+        "name": "SP_F_RoofEdge__C04",
+        "centreOfMass": [
+          0.175908,
+          0.03237,
+          0.01372
+        ],
+        "volume_m3": 0.0709601,
+        "mass_kg": 557.036,
+        "tris": 244
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_F_RoofEdge__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.624,
+        -0.2
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.35
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_K_Corner",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 1360,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_K_Corner__C01",
+        "centreOfMass": [
+          -0.416664,
+          0.001093,
+          0.124653
+        ],
+        "volume_m3": 0.0582024,
+        "mass_kg": 139.699,
+        "tris": 176
+      },
+      {
+        "name": "SP_K_Corner__C02",
+        "centreOfMass": [
+          -0.25,
+          0.001115,
+          0.12463
+        ],
+        "volume_m3": 0.0582,
+        "mass_kg": 139.68,
+        "tris": 16
+      },
+      {
+        "name": "SP_K_Corner__C03",
+        "centreOfMass": [
+          -0.134362,
+          -0.104343,
+          0.315901
+        ],
+        "volume_m3": 0.1107851,
+        "mass_kg": 266.348,
+        "tris": 264
+      },
+      {
+        "name": "SP_K_Corner__C04",
+        "centreOfMass": [
+          -0.031275,
+          -0.09163,
+          0.417699
+        ],
+        "volume_m3": 0.0744816,
+        "mass_kg": 240.605,
+        "tris": 684
+      },
+      {
+        "name": "SP_K_Corner__C05",
+        "centreOfMass": [
+          0.248476,
+          0.000634,
+          0.128178
+        ],
+        "volume_m3": 0.0582851,
+        "mass_kg": 140.348,
+        "tris": 204
+      },
+      {
+        "name": "SP_K_Corner__C06",
+        "centreOfMass": [
+          0.416667,
+          0.001115,
+          0.12463
+        ],
+        "volume_m3": 0.0582,
+        "mass_kg": 139.68,
+        "tris": 16
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_K_Corner__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.05
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.946
+      ]
+    },
+    "materials": [
+      "SP_KerbConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_K_Drain",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 1540,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_K_Drain__C01",
+        "centreOfMass": [
+          -0.416663,
+          -0.067825,
+          0.104875
+        ],
+        "volume_m3": 0.0482024,
+        "mass_kg": 115.699,
+        "tris": 180
+      },
+      {
+        "name": "SP_K_Drain__C02",
+        "centreOfMass": [
+          -0.252528,
+          -0.061918,
+          0.106489
+        ],
+        "volume_m3": 0.048474,
+        "mass_kg": 117.831,
+        "tris": 152
+      },
+      {
+        "name": "SP_K_Drain__C03",
+        "centreOfMass": [
+          -0.088305,
+          -0.056236,
+          0.108076
+        ],
+        "volume_m3": 0.048748,
+        "mass_kg": 119.982,
+        "tris": 284
+      },
+      {
+        "name": "SP_K_Drain__C04",
+        "centreOfMass": [
+          0.055112,
+          0.042079,
+          0.13283
+        ],
+        "volume_m3": 0.0559777,
+        "mass_kg": 176.735,
+        "tris": 532
+      },
+      {
+        "name": "SP_K_Drain__C05",
+        "centreOfMass": [
+          0.251143,
+          -0.054387,
+          0.108592
+        ],
+        "volume_m3": 0.0488393,
+        "mass_kg": 120.699,
+        "tris": 328
+      },
+      {
+        "name": "SP_K_Drain__C06",
+        "centreOfMass": [
+          0.416721,
+          -0.065822,
+          0.105399
+        ],
+        "volume_m3": 0.0482913,
+        "mass_kg": 116.397,
+        "tris": 64
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_K_Drain__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.05
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.303
+      ]
+    },
+    "materials": [
+      "SP_KerbConcrete",
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_K_Edge",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 440,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_K_Edge__C01",
+        "centreOfMass": [
+          -0.416663,
+          -0.067825,
+          0.104875
+        ],
+        "volume_m3": 0.0482024,
+        "mass_kg": 115.699,
+        "tris": 180
+      },
+      {
+        "name": "SP_K_Edge__C02",
+        "centreOfMass": [
+          -0.25,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      },
+      {
+        "name": "SP_K_Edge__C03",
+        "centreOfMass": [
+          -0.083333,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      },
+      {
+        "name": "SP_K_Edge__C04",
+        "centreOfMass": [
+          0.083384,
+          -0.067825,
+          0.104875
+        ],
+        "volume_m3": 0.0482024,
+        "mass_kg": 115.699,
+        "tris": 180
+      },
+      {
+        "name": "SP_K_Edge__C05",
+        "centreOfMass": [
+          0.25,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      },
+      {
+        "name": "SP_K_Edge__C06",
+        "centreOfMass": [
+          0.416667,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_K_Edge__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.05
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.303
+      ]
+    },
+    "materials": [
+      "SP_KerbConcrete",
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_K_Light",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 1384,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_K_Light__C01",
+        "centreOfMass": [
+          -0.416663,
+          -0.067825,
+          0.104875
+        ],
+        "volume_m3": 0.0482024,
+        "mass_kg": 115.699,
+        "tris": 180
+      },
+      {
+        "name": "SP_K_Light__C02",
+        "centreOfMass": [
+          -0.249253,
+          -0.069373,
+          0.106998
+        ],
+        "volume_m3": 0.0482851,
+        "mass_kg": 116.348,
+        "tris": 208
+      },
+      {
+        "name": "SP_K_Light__C03",
+        "centreOfMass": [
+          -0.047764,
+          -0.132769,
+          0.224022
+        ],
+        "volume_m3": 0.0638721,
+        "mass_kg": 201.824,
+        "tris": 500
+      },
+      {
+        "name": "SP_K_Light__C04",
+        "centreOfMass": [
+          0.066007,
+          -0.099986,
+          0.193137
+        ],
+        "volume_m3": 0.055662,
+        "mass_kg": 147.371,
+        "tris": 456
+      },
+      {
+        "name": "SP_K_Light__C05",
+        "centreOfMass": [
+          0.25,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      },
+      {
+        "name": "SP_K_Light__C06",
+        "centreOfMass": [
+          0.416667,
+          -0.06781,
+          0.104843
+        ],
+        "volume_m3": 0.0482,
+        "mass_kg": 115.68,
+        "tris": 20
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_K_Light__Frame",
+      "tris": 248
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.5,
+        -0.05
+      ],
+      "max": [
+        0.5,
+        0.5,
+        0.556
+      ]
+    },
+    "materials": [
+      "SP_KerbConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_P_ACUnit",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 10684,
+    "parts": [
+      {
+        "name": "SP_P_ACUnit_Fan1",
+        "pivot": [
+          -0.46,
+          0.0,
+          0.943
+        ],
+        "axis": "Z",
+        "motion": {
+          "move": "spin_z",
+          "continuous": true
+        }
+      },
+      {
+        "name": "SP_P_ACUnit_Fan2",
+        "pivot": [
+          0.46,
+          0.0,
+          0.943
+        ],
+        "axis": "Z",
+        "motion": {
+          "move": "spin_z",
+          "continuous": true
+        }
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_P_ACUnit__C01",
+        "centreOfMass": [
+          -0.006007,
+          0.01198,
+          0.453486
+        ],
+        "volume_m3": 1.6875884,
+        "mass_kg": 13247.569,
+        "tris": 900
+      },
+      {
+        "name": "SP_P_ACUnit__C02",
+        "centreOfMass": [
+          -0.215805,
+          -0.435377,
+          0.334378
+        ],
+        "volume_m3": 0.0510472,
+        "mass_kg": 400.721,
+        "tris": 1180
+      },
+      {
+        "name": "SP_P_ACUnit__C03",
+        "centreOfMass": [
+          0.364254,
+          0.322276,
+          0.52416
+        ],
+        "volume_m3": 0.0333148,
+        "mass_kg": 261.521,
+        "tris": 1120
+      },
+      {
+        "name": "SP_P_ACUnit__C04",
+        "centreOfMass": [
+          0.330525,
+          -0.39886,
+          0.596166
+        ],
+        "volume_m3": 0.0317107,
+        "mass_kg": 248.929,
+        "tris": 1640
+      },
+      {
+        "name": "SP_P_ACUnit__C05",
+        "centreOfMass": [
+          -0.476325,
+          0.081778,
+          0.820186
+        ],
+        "volume_m3": 0.0298442,
+        "mass_kg": 234.277,
+        "tris": 2512
+      },
+      {
+        "name": "SP_P_ACUnit__C06",
+        "centreOfMass": [
+          0.453872,
+          0.088794,
+          0.816723
+        ],
+        "volume_m3": 0.0291029,
+        "mass_kg": 228.458,
+        "tris": 2280
+      },
+      {
+        "name": "SP_P_ACUnit__C07",
+        "centreOfMass": [
+          0.285967,
+          -0.11502,
+          0.947757
+        ],
+        "volume_m3": 0.004122,
+        "mass_kg": 32.358,
+        "tris": 640
+      },
+      {
+        "name": "SP_P_ACUnit__C08",
+        "centreOfMass": [
+          -0.64656,
+          -0.249917,
+          0.948173
+        ],
+        "volume_m3": 0.002528,
+        "mass_kg": 19.845,
+        "tris": 412
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_ACUnit__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.966,
+        -0.5725,
+        0.0
+      ],
+      "max": [
+        0.966,
+        0.5725,
+        1.0005
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_Antennas",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 5640,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Antennas__C01",
+        "centreOfMass": [
+          -0.013041,
+          -0.022588,
+          0.402447
+        ],
+        "volume_m3": 0.0702986,
+        "mass_kg": 551.844,
+        "tris": 816
+      },
+      {
+        "name": "SP_P_Antennas__C02",
+        "centreOfMass": [
+          -0.01085,
+          0.01798,
+          0.467713
+        ],
+        "volume_m3": 0.0823348,
+        "mass_kg": 646.328,
+        "tris": 1456
+      },
+      {
+        "name": "SP_P_Antennas__C03",
+        "centreOfMass": [
+          0.155344,
+          0.011032,
+          2.815261
+        ],
+        "volume_m3": 0.0098626,
+        "mass_kg": 77.421,
+        "tris": 760
+      },
+      {
+        "name": "SP_P_Antennas__C04",
+        "centreOfMass": [
+          0.022391,
+          0.022391,
+          0.830026
+        ],
+        "volume_m3": 0.0008859,
+        "mass_kg": 6.954,
+        "tris": 340
+      },
+      {
+        "name": "SP_P_Antennas__C05",
+        "centreOfMass": [
+          0.00566,
+          -0.206609,
+          2.204985
+        ],
+        "volume_m3": 0.0076169,
+        "mass_kg": 57.186,
+        "tris": 696
+      },
+      {
+        "name": "SP_P_Antennas__C06",
+        "centreOfMass": [
+          0.210767,
+          0.0,
+          1.539242
+        ],
+        "volume_m3": 0.0137173,
+        "mass_kg": 107.681,
+        "tris": 320
+      },
+      {
+        "name": "SP_P_Antennas__C07",
+        "centreOfMass": [
+          -0.071112,
+          -0.152068,
+          1.782942
+        ],
+        "volume_m3": 0.0158549,
+        "mass_kg": 124.461,
+        "tris": 696
+      },
+      {
+        "name": "SP_P_Antennas__C08",
+        "centreOfMass": [
+          -0.071422,
+          0.049964,
+          1.498891
+        ],
+        "volume_m3": 0.0202401,
+        "mass_kg": 158.885,
+        "tris": 556
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Antennas__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.405247,
+        -0.407262,
+        0.0
+      ],
+      "max": [
+        0.405247,
+        0.407262,
+        4.5
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_Beacon",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 3088,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Beacon__C01",
+        "centreOfMass": [
+          -0.001189,
+          -0.000319,
+          0.06165
+        ],
+        "volume_m3": 0.0083712,
+        "mass_kg": 65.714,
+        "tris": 516
+      },
+      {
+        "name": "SP_P_Beacon__C02",
+        "centreOfMass": [
+          -0.000193,
+          -0.00072,
+          0.218324
+        ],
+        "volume_m3": 0.0101153,
+        "mass_kg": 79.405,
+        "tris": 1412
+      },
+      {
+        "name": "SP_P_Beacon__C03",
+        "centreOfMass": [
+          0.00065,
+          0.002427,
+          0.558599
+        ],
+        "volume_m3": 0.0071026,
+        "mass_kg": 55.755,
+        "tris": 648
+      },
+      {
+        "name": "SP_P_Beacon__C04",
+        "centreOfMass": [
+          0.0,
+          -0.0,
+          0.887606
+        ],
+        "volume_m3": 0.0075219,
+        "mass_kg": 26.706,
+        "tris": 376
+      },
+      {
+        "name": "SP_P_Beacon__C05",
+        "centreOfMass": [
+          0.122276,
+          -0.070596,
+          0.133
+        ],
+        "volume_m3": 3.78e-05,
+        "mass_kg": 0.296,
+        "tris": 68
+      },
+      {
+        "name": "SP_P_Beacon__C06",
+        "centreOfMass": [
+          0.070596,
+          -0.122276,
+          0.133
+        ],
+        "volume_m3": 3.78e-05,
+        "mass_kg": 0.296,
+        "tris": 68
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Beacon__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.161977,
+        -0.163992,
+        0.0
+      ],
+      "max": [
+        0.161977,
+        0.163992,
+        0.9805
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_Chair",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 2396,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Chair__C01",
+        "centreOfMass": [
+          -0.002031,
+          0.010559,
+          0.392505
+        ],
+        "volume_m3": 0.0299304,
+        "mass_kg": 234.954,
+        "tris": 960
+      },
+      {
+        "name": "SP_P_Chair__C02",
+        "centreOfMass": [
+          -0.071582,
+          0.00227,
+          0.120885
+        ],
+        "volume_m3": 0.0028988,
+        "mass_kg": 22.756,
+        "tris": 420
+      },
+      {
+        "name": "SP_P_Chair__C03",
+        "centreOfMass": [
+          -0.109528,
+          -0.155338,
+          0.100075
+        ],
+        "volume_m3": 0.0020768,
+        "mass_kg": 16.303,
+        "tris": 492
+      },
+      {
+        "name": "SP_P_Chair__C04",
+        "centreOfMass": [
+          0.0,
+          -0.015,
+          0.509
+        ],
+        "volume_m3": 0.026772,
+        "mass_kg": 210.16,
+        "tris": 60
+      },
+      {
+        "name": "SP_P_Chair__C05",
+        "centreOfMass": [
+          -0.0,
+          0.235426,
+          0.85778
+        ],
+        "volume_m3": 0.0441277,
+        "mass_kg": 346.403,
+        "tris": 240
+      },
+      {
+        "name": "SP_P_Chair__C06",
+        "centreOfMass": [
+          0.049296,
+          0.13502,
+          0.681733
+        ],
+        "volume_m3": 0.0100566,
+        "mass_kg": 78.944,
+        "tris": 224
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Chair__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.32,
+        -0.355324,
+        0.001014
+      ],
+      "max": [
+        0.346,
+        0.355324,
+        1.186407
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_Console",
+    "size": [
+      2,
+      1
+    ],
+    "tris": 12404,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Console__C01",
+        "centreOfMass": [
+          0.63789,
+          0.011322,
+          0.358786
+        ],
+        "volume_m3": 0.238705,
+        "mass_kg": 1873.6,
+        "tris": 1596
+      },
+      {
+        "name": "SP_P_Console__C02",
+        "centreOfMass": [
+          0.496166,
+          -0.237108,
+          0.476429
+        ],
+        "volume_m3": 0.0164141,
+        "mass_kg": 128.617,
+        "tris": 2020
+      },
+      {
+        "name": "SP_P_Console__C03",
+        "centreOfMass": [
+          0.117587,
+          0.10672,
+          0.96603
+        ],
+        "volume_m3": 0.0427023,
+        "mass_kg": 322.049,
+        "tris": 2048
+      },
+      {
+        "name": "SP_P_Console__C04",
+        "centreOfMass": [
+          -0.678272,
+          0.023517,
+          0.368057
+        ],
+        "volume_m3": 0.2363856,
+        "mass_kg": 1855.627,
+        "tris": 1804
+      },
+      {
+        "name": "SP_P_Console__C05",
+        "centreOfMass": [
+          0.601694,
+          0.254599,
+          1.231874
+        ],
+        "volume_m3": 0.0263311,
+        "mass_kg": 193.769,
+        "tris": 216
+      },
+      {
+        "name": "SP_P_Console__C06",
+        "centreOfMass": [
+          -0.048248,
+          0.019487,
+          0.757199
+        ],
+        "volume_m3": 0.2749398,
+        "mass_kg": 2145.113,
+        "tris": 1312
+      },
+      {
+        "name": "SP_P_Console__C07",
+        "centreOfMass": [
+          -0.527095,
+          0.143887,
+          0.853563
+        ],
+        "volume_m3": 0.0051681,
+        "mass_kg": 40.336,
+        "tris": 1732
+      },
+      {
+        "name": "SP_P_Console__C08",
+        "centreOfMass": [
+          -0.613428,
+          -0.181299,
+          0.801986
+        ],
+        "volume_m3": 0.0062439,
+        "mass_kg": 48.781,
+        "tris": 1676
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Console__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.984,
+        -0.479,
+        0.0
+      ],
+      "max": [
+        0.984,
+        0.47,
+        1.4485
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Screens",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_CrateLarge",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 3696,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_CrateLarge__C01",
+        "centreOfMass": [
+          -0.005621,
+          0.002427,
+          0.248011
+        ],
+        "volume_m3": 0.265634,
+        "mass_kg": 2085.227,
+        "tris": 676
+      },
+      {
+        "name": "SP_P_CrateLarge__C02",
+        "centreOfMass": [
+          0.015056,
+          0.002214,
+          0.50752
+        ],
+        "volume_m3": 0.0667509,
+        "mass_kg": 523.994,
+        "tris": 952
+      },
+      {
+        "name": "SP_P_CrateLarge__C03",
+        "centreOfMass": [
+          0.036935,
+          0.052191,
+          0.609301
+        ],
+        "volume_m3": 0.0035865,
+        "mass_kg": 28.154,
+        "tris": 176
+      },
+      {
+        "name": "SP_P_CrateLarge__C04",
+        "centreOfMass": [
+          -0.329172,
+          -0.135043,
+          0.363261
+        ],
+        "volume_m3": 0.0055608,
+        "mass_kg": 43.652,
+        "tris": 308
+      },
+      {
+        "name": "SP_P_CrateLarge__C05",
+        "centreOfMass": [
+          -0.025143,
+          -0.241831,
+          0.449167
+        ],
+        "volume_m3": 0.0052105,
+        "mass_kg": 40.903,
+        "tris": 468
+      },
+      {
+        "name": "SP_P_CrateLarge__C06",
+        "centreOfMass": [
+          0.284134,
+          0.255564,
+          0.682039
+        ],
+        "volume_m3": 0.0049305,
+        "mass_kg": 38.705,
+        "tris": 336
+      },
+      {
+        "name": "SP_P_CrateLarge__C07",
+        "centreOfMass": [
+          0.003176,
+          -0.000254,
+          0.838493
+        ],
+        "volume_m3": 0.3194613,
+        "mass_kg": 2507.772,
+        "tris": 692
+      },
+      {
+        "name": "SP_P_CrateLarge__C08",
+        "centreOfMass": [
+          -0.21543,
+          -0.324,
+          0.12816
+        ],
+        "volume_m3": 0.0004561,
+        "mass_kg": 3.58,
+        "tris": 88
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_CrateLarge__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.443,
+        -0.38107,
+        0.0
+      ],
+      "max": [
+        0.443,
+        0.38107,
+        1.1085
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_CrateGreen",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_CrateSmall",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 3696,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_CrateSmall__C01",
+        "centreOfMass": [
+          0.000668,
+          -0.001124,
+          0.199366
+        ],
+        "volume_m3": 0.2204161,
+        "mass_kg": 1730.266,
+        "tris": 956
+      },
+      {
+        "name": "SP_P_CrateSmall__C02",
+        "centreOfMass": [
+          -0.38,
+          -0.274,
+          0.0361
+        ],
+        "volume_m3": 0.0010058,
+        "mass_kg": 7.896,
+        "tris": 44
+      },
+      {
+        "name": "SP_P_CrateSmall__C03",
+        "centreOfMass": [
+          -0.34184,
+          -0.285594,
+          0.269653
+        ],
+        "volume_m3": 0.0013095,
+        "mass_kg": 10.279,
+        "tris": 132
+      },
+      {
+        "name": "SP_P_CrateSmall__C04",
+        "centreOfMass": [
+          -0.26768,
+          0.030994,
+          0.098987
+        ],
+        "volume_m3": 0.0016775,
+        "mass_kg": 13.168,
+        "tris": 220
+      },
+      {
+        "name": "SP_P_CrateSmall__C05",
+        "centreOfMass": [
+          -0.079233,
+          -0.072818,
+          0.245647
+        ],
+        "volume_m3": 0.0054263,
+        "mass_kg": 42.597,
+        "tris": 556
+      },
+      {
+        "name": "SP_P_CrateSmall__C06",
+        "centreOfMass": [
+          0.013196,
+          0.012432,
+          0.479727
+        ],
+        "volume_m3": 0.0471337,
+        "mass_kg": 370.0,
+        "tris": 1188
+      },
+      {
+        "name": "SP_P_CrateSmall__C07",
+        "centreOfMass": [
+          0.216082,
+          0.153028,
+          0.435412
+        ],
+        "volume_m3": 0.0037874,
+        "mass_kg": 29.731,
+        "tris": 556
+      },
+      {
+        "name": "SP_P_CrateSmall__C08",
+        "centreOfMass": [
+          0.21,
+          0.13,
+          0.5673
+        ],
+        "volume_m3": 0.000577,
+        "mass_kg": 4.529,
+        "tris": 44
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_CrateSmall__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.443,
+        -0.38107,
+        0.0
+      ],
+      "max": [
+        0.443,
+        0.38107,
+        0.6085
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_Dish",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 9220,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Dish__C01",
+        "centreOfMass": [
+          -0.000499,
+          -0.058944,
+          0.416284
+        ],
+        "volume_m3": 0.1223699,
+        "mass_kg": 960.604,
+        "tris": 1172
+      },
+      {
+        "name": "SP_P_Dish__C02",
+        "centreOfMass": [
+          0.001721,
+          0.000119,
+          0.24323
+        ],
+        "volume_m3": 0.1136197,
+        "mass_kg": 891.915,
+        "tris": 1660
+      },
+      {
+        "name": "SP_P_Dish__C03",
+        "centreOfMass": [
+          -0.103582,
+          -0.058746,
+          1.321726
+        ],
+        "volume_m3": 0.0167873,
+        "mass_kg": 131.78,
+        "tris": 1232
+      },
+      {
+        "name": "SP_P_Dish__C04",
+        "centreOfMass": [
+          0.038379,
+          -0.041761,
+          1.291595
+        ],
+        "volume_m3": 0.0353613,
+        "mass_kg": 277.587,
+        "tris": 1368
+      },
+      {
+        "name": "SP_P_Dish__C05",
+        "centreOfMass": [
+          -0.026454,
+          -0.01132,
+          0.761542
+        ],
+        "volume_m3": 0.0726941,
+        "mass_kg": 570.649,
+        "tris": 1144
+      },
+      {
+        "name": "SP_P_Dish__C06",
+        "centreOfMass": [
+          0.005834,
+          -0.17288,
+          1.475647
+        ],
+        "volume_m3": 0.0257623,
+        "mass_kg": 202.234,
+        "tris": 792
+      },
+      {
+        "name": "SP_P_Dish__C07",
+        "centreOfMass": [
+          0.055726,
+          -0.168456,
+          1.468914
+        ],
+        "volume_m3": 0.0288442,
+        "mass_kg": 226.427,
+        "tris": 1100
+      },
+      {
+        "name": "SP_P_Dish__C08",
+        "centreOfMass": [
+          0.018217,
+          -0.140631,
+          1.456358
+        ],
+        "volume_m3": 0.0226488,
+        "mass_kg": 177.793,
+        "tris": 752
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Dish__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.91071,
+        -0.858831,
+        0.0
+      ],
+      "max": [
+        0.91071,
+        0.493122,
+        2.25949
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_Dome",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4208,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_Dome__C01",
+        "centreOfMass": [
+          -0.000211,
+          -0.000365,
+          0.061115
+        ],
+        "volume_m3": 0.0576114,
+        "mass_kg": 452.181,
+        "tris": 672
+      },
+      {
+        "name": "SP_P_Dome__C02",
+        "centreOfMass": [
+          -0.000155,
+          9e-05,
+          0.23691
+        ],
+        "volume_m3": 0.1199059,
+        "mass_kg": 612.882,
+        "tris": 1656
+      },
+      {
+        "name": "SP_P_Dome__C03",
+        "centreOfMass": [
+          0.006669,
+          0.001787,
+          0.443691
+        ],
+        "volume_m3": 0.0222613,
+        "mass_kg": 30.789,
+        "tris": 360
+      },
+      {
+        "name": "SP_P_Dome__C04",
+        "centreOfMass": [
+          0.00325,
+          0.00325,
+          0.516054
+        ],
+        "volume_m3": 0.0338982,
+        "mass_kg": 46.254,
+        "tris": 448
+      },
+      {
+        "name": "SP_P_Dome__C05",
+        "centreOfMass": [
+          -0.080599,
+          -0.046534,
+          0.538941
+        ],
+        "volume_m3": 0.0011531,
+        "mass_kg": 2.048,
+        "tris": 448
+      },
+      {
+        "name": "SP_P_Dome__C06",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          0.587422
+        ],
+        "volume_m3": 0.0110959,
+        "mass_kg": 14.979,
+        "tris": 156
+      },
+      {
+        "name": "SP_P_Dome__C07",
+        "centreOfMass": [
+          -0.0,
+          0.0,
+          0.636107
+        ],
+        "volume_m3": 0.0119761,
+        "mass_kg": 16.168,
+        "tris": 312
+      },
+      {
+        "name": "SP_P_Dome__C08",
+        "centreOfMass": [
+          0.0,
+          -0.0,
+          0.68196
+        ],
+        "volume_m3": 0.0022697,
+        "mass_kg": 3.064,
+        "tris": 156
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Dome__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.4,
+        -0.4,
+        0.0
+      ],
+      "max": [
+        0.4,
+        0.4,
+        0.725
+      ]
+    },
+    "materials": [
+      "SP_Paint",
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_P_FabBench",
+    "size": [
+      3,
+      1
+    ],
+    "tris": 9344,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_FabBench__C01",
+        "centreOfMass": [
+          0.577663,
+          0.005542,
+          1.37768
+        ],
+        "volume_m3": 0.0783726,
+        "mass_kg": 603.005,
+        "tris": 1248
+      },
+      {
+        "name": "SP_P_FabBench__C02",
+        "centreOfMass": [
+          0.5006,
+          -0.042788,
+          1.474783
+        ],
+        "volume_m3": 0.0397299,
+        "mass_kg": 311.88,
+        "tris": 1256
+      },
+      {
+        "name": "SP_P_FabBench__C03",
+        "centreOfMass": [
+          -1.030094,
+          0.037009,
+          0.511231
+        ],
+        "volume_m3": 0.314667,
+        "mass_kg": 2470.136,
+        "tris": 1232
+      },
+      {
+        "name": "SP_P_FabBench__C04",
+        "centreOfMass": [
+          -0.018483,
+          0.002424,
+          0.891967
+        ],
+        "volume_m3": 0.3903824,
+        "mass_kg": 3064.502,
+        "tris": 712
+      },
+      {
+        "name": "SP_P_FabBench__C05",
+        "centreOfMass": [
+          1.060067,
+          0.00936,
+          0.555191
+        ],
+        "volume_m3": 0.3395616,
+        "mass_kg": 2665.558,
+        "tris": 1768
+      },
+      {
+        "name": "SP_P_FabBench__C06",
+        "centreOfMass": [
+          0.367648,
+          0.066557,
+          0.862556
+        ],
+        "volume_m3": 0.0286212,
+        "mass_kg": 224.676,
+        "tris": 1036
+      },
+      {
+        "name": "SP_P_FabBench__C07",
+        "centreOfMass": [
+          -0.028633,
+          0.38326,
+          1.53233
+        ],
+        "volume_m3": 0.3103459,
+        "mass_kg": 2436.215,
+        "tris": 1320
+      },
+      {
+        "name": "SP_P_FabBench__C08",
+        "centreOfMass": [
+          -0.013079,
+          0.218021,
+          1.870642
+        ],
+        "volume_m3": 0.1198659,
+        "mass_kg": 906.556,
+        "tris": 772
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_FabBench__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -1.5,
+        -0.5013,
+        0.0
+      ],
+      "max": [
+        1.5,
+        0.47,
+        2.2
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Screens",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_CrateGreen",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_GasBottles",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 8332,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_GasBottles__C01",
+        "centreOfMass": [
+          -0.445185,
+          -0.325738,
+          0.679999
+        ],
+        "volume_m3": 0.0055682,
+        "mass_kg": 43.71,
+        "tris": 180
+      },
+      {
+        "name": "SP_P_GasBottles__C02",
+        "centreOfMass": [
+          0.259539,
+          0.108131,
+          1.113658
+        ],
+        "volume_m3": 0.0161162,
+        "mass_kg": 126.512,
+        "tris": 1732
+      },
+      {
+        "name": "SP_P_GasBottles__C03",
+        "centreOfMass": [
+          -0.285671,
+          0.022179,
+          0.714875
+        ],
+        "volume_m3": 0.0793162,
+        "mass_kg": 622.632,
+        "tris": 1048
+      },
+      {
+        "name": "SP_P_GasBottles__C04",
+        "centreOfMass": [
+          0.270408,
+          -0.024184,
+          0.75364
+        ],
+        "volume_m3": 0.0775404,
+        "mass_kg": 608.692,
+        "tris": 1048
+      },
+      {
+        "name": "SP_P_GasBottles__C05",
+        "centreOfMass": [
+          0.15441,
+          -0.007015,
+          1.125378
+        ],
+        "volume_m3": 0.0101371,
+        "mass_kg": 79.576,
+        "tris": 1408
+      },
+      {
+        "name": "SP_P_GasBottles__C06",
+        "centreOfMass": [
+          0.011826,
+          -0.000714,
+          0.708277
+        ],
+        "volume_m3": 0.0765378,
+        "mass_kg": 600.821,
+        "tris": 912
+      },
+      {
+        "name": "SP_P_GasBottles__C07",
+        "centreOfMass": [
+          -0.01452,
+          -0.000424,
+          0.05121
+        ],
+        "volume_m3": 0.0644924,
+        "mass_kg": 506.265,
+        "tris": 408
+      },
+      {
+        "name": "SP_P_GasBottles__C08",
+        "centreOfMass": [
+          -0.175944,
+          -0.009641,
+          1.402025
+        ],
+        "volume_m3": 0.0087931,
+        "mass_kg": 69.026,
+        "tris": 1596
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_GasBottles__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.4785,
+        -0.369,
+        0.0
+      ],
+      "max": [
+        0.4785,
+        0.369,
+        1.686
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_CrateGreen",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_PartsRack",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 7628,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_PartsRack__C01",
+        "centreOfMass": [
+          -0.063493,
+          -0.044898,
+          0.184409
+        ],
+        "volume_m3": 0.0735129,
+        "mass_kg": 577.076,
+        "tris": 492
+      },
+      {
+        "name": "SP_P_PartsRack__C02",
+        "centreOfMass": [
+          -0.001878,
+          0.017007,
+          1.501725
+        ],
+        "volume_m3": 0.0678848,
+        "mass_kg": 532.895,
+        "tris": 1264
+      },
+      {
+        "name": "SP_P_PartsRack__C03",
+        "centreOfMass": [
+          0.058202,
+          -0.018984,
+          1.184037
+        ],
+        "volume_m3": 0.1925197,
+        "mass_kg": 1511.279,
+        "tris": 1264
+      },
+      {
+        "name": "SP_P_PartsRack__C04",
+        "centreOfMass": [
+          -0.123227,
+          0.027635,
+          0.700839
+        ],
+        "volume_m3": 0.0848611,
+        "mass_kg": 666.159,
+        "tris": 1364
+      },
+      {
+        "name": "SP_P_PartsRack__C05",
+        "centreOfMass": [
+          -0.003894,
+          -0.005505,
+          2.039574
+        ],
+        "volume_m3": 0.0362305,
+        "mass_kg": 284.41,
+        "tris": 376
+      },
+      {
+        "name": "SP_P_PartsRack__C06",
+        "centreOfMass": [
+          0.231747,
+          0.179786,
+          1.131153
+        ],
+        "volume_m3": 0.0172295,
+        "mass_kg": 135.252,
+        "tris": 1108
+      },
+      {
+        "name": "SP_P_PartsRack__C07",
+        "centreOfMass": [
+          0.004639,
+          0.000245,
+          0.31761
+        ],
+        "volume_m3": 0.1727063,
+        "mass_kg": 1355.744,
+        "tris": 760
+      },
+      {
+        "name": "SP_P_PartsRack__C08",
+        "centreOfMass": [
+          -0.014543,
+          0.01338,
+          1.019623
+        ],
+        "volume_m3": 0.0416527,
+        "mass_kg": 326.974,
+        "tris": 1000
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_PartsRack__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.4785,
+        -0.369,
+        0.0
+      ],
+      "max": [
+        0.4785,
+        0.369,
+        2.2
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_CrateGreen",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_Radar",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 4024,
+    "parts": [
+      {
+        "name": "SP_P_Radar_Rotor",
+        "pivot": [
+          0.0,
+          0.0,
+          0.83
+        ],
+        "axis": "Z",
+        "motion": {
+          "move": "spin_z",
+          "continuous": true
+        }
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_P_Radar__C01",
+        "centreOfMass": [
+          -0.059913,
+          -7.5e-05,
+          0.133493
+        ],
+        "volume_m3": 0.1444,
+        "mass_kg": 1133.54,
+        "tris": 560
+      },
+      {
+        "name": "SP_P_Radar__C02",
+        "centreOfMass": [
+          -0.018008,
+          8e-05,
+          0.256558
+        ],
+        "volume_m3": 0.1702881,
+        "mass_kg": 1336.761,
+        "tris": 1340
+      },
+      {
+        "name": "SP_P_Radar__C03",
+        "centreOfMass": [
+          -0.030152,
+          -9.6e-05,
+          0.921533
+        ],
+        "volume_m3": 0.0775345,
+        "mass_kg": 608.646,
+        "tris": 672
+      },
+      {
+        "name": "SP_P_Radar__C04",
+        "centreOfMass": [
+          0.000605,
+          -0.061512,
+          1.316322
+        ],
+        "volume_m3": 0.0488664,
+        "mass_kg": 383.601,
+        "tris": 312
+      },
+      {
+        "name": "SP_P_Radar__C05",
+        "centreOfMass": [
+          0.069498,
+          6.4e-05,
+          0.596239
+        ],
+        "volume_m3": 0.1243296,
+        "mass_kg": 975.988,
+        "tris": 556
+      },
+      {
+        "name": "SP_P_Radar__C06",
+        "centreOfMass": [
+          0.257648,
+          -0.149426,
+          1.159636
+        ],
+        "volume_m3": 0.0003199,
+        "mass_kg": 2.511,
+        "tris": 180
+      },
+      {
+        "name": "SP_P_Radar__C07",
+        "centreOfMass": [
+          0.157037,
+          -0.049405,
+          1.674745
+        ],
+        "volume_m3": 0.0194772,
+        "mass_kg": 152.896,
+        "tris": 156
+      },
+      {
+        "name": "SP_P_Radar__C08",
+        "centreOfMass": [
+          0.061383,
+          -0.057786,
+          1.515114
+        ],
+        "volume_m3": 0.0365666,
+        "mass_kg": 287.048,
+        "tris": 248
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_Radar__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -1.2,
+        -0.599412,
+        0.0
+      ],
+      "max": [
+        1.2,
+        0.599412,
+        1.826
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_P_ServerRack",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 11616,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_P_ServerRack__C01",
+        "centreOfMass": [
+          -0.033184,
+          -0.091687,
+          0.242356
+        ],
+        "volume_m3": 0.0872344,
+        "mass_kg": 684.79,
+        "tris": 1232
+      },
+      {
+        "name": "SP_P_ServerRack__C02",
+        "centreOfMass": [
+          0.063377,
+          -0.353938,
+          1.809027
+        ],
+        "volume_m3": 0.0115468,
+        "mass_kg": 90.299,
+        "tris": 1452
+      },
+      {
+        "name": "SP_P_ServerRack__C03",
+        "centreOfMass": [
+          -0.000112,
+          -0.00323,
+          1.071929
+        ],
+        "volume_m3": 1.1082661,
+        "mass_kg": 8699.545,
+        "tris": 1808
+      },
+      {
+        "name": "SP_P_ServerRack__C04",
+        "centreOfMass": [
+          -0.102099,
+          -0.096984,
+          0.897639
+        ],
+        "volume_m3": 0.0265367,
+        "mass_kg": 208.084,
+        "tris": 1888
+      },
+      {
+        "name": "SP_P_ServerRack__C05",
+        "centreOfMass": [
+          -0.093502,
+          -0.375196,
+          0.655393
+        ],
+        "volume_m3": 0.0007097,
+        "mass_kg": 5.571,
+        "tris": 912
+      },
+      {
+        "name": "SP_P_ServerRack__C06",
+        "centreOfMass": [
+          0.261853,
+          0.239503,
+          0.866547
+        ],
+        "volume_m3": 0.0112256,
+        "mass_kg": 87.892,
+        "tris": 672
+      },
+      {
+        "name": "SP_P_ServerRack__C07",
+        "centreOfMass": [
+          0.122712,
+          -0.31372,
+          1.429218
+        ],
+        "volume_m3": 0.0274833,
+        "mass_kg": 215.515,
+        "tris": 1772
+      },
+      {
+        "name": "SP_P_ServerRack__C08",
+        "centreOfMass": [
+          -0.00355,
+          -0.344311,
+          0.630466
+        ],
+        "volume_m3": 0.010678,
+        "mass_kg": 83.479,
+        "tris": 1880
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_P_ServerRack__Frame",
+      "tris": 528
+    },
+    "bounds": {
+      "min": [
+        -0.4785,
+        -0.455545,
+        0.0
+      ],
+      "max": [
+        0.4785,
+        0.369,
+        2.1
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Screens",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  },
+  {
+    "name": "SP_Pad_00",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1260,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_00__C01",
+        "centreOfMass": [
+          -0.629298,
+          -0.660025,
+          -0.119842
+        ],
+        "volume_m3": 0.1744263,
+        "mass_kg": 418.226,
+        "tris": 246
+      },
+      {
+        "name": "SP_Pad_00__C02",
+        "centreOfMass": [
+          -0.667606,
+          -0.01948,
+          -0.118912
+        ],
+        "volume_m3": 0.1488609,
+        "mass_kg": 359.301,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_00__C03",
+        "centreOfMass": [
+          -0.64797,
+          0.645071,
+          -0.120067
+        ],
+        "volume_m3": 0.1736512,
+        "mass_kg": 416.769,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_00__C04",
+        "centreOfMass": [
+          0.049179,
+          -0.670871,
+          -0.118916
+        ],
+        "volume_m3": 0.1494511,
+        "mass_kg": 360.717,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_00__C05",
+        "centreOfMass": [
+          -0.082157,
+          0.022173,
+          -0.12
+        ],
+        "volume_m3": 0.1312392,
+        "mass_kg": 314.974,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_00__C06",
+        "centreOfMass": [
+          0.044519,
+          0.671634,
+          -0.118966
+        ],
+        "volume_m3": 0.156379,
+        "mass_kg": 377.344,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_00__C07",
+        "centreOfMass": [
+          0.689143,
+          -0.656971,
+          -0.119814
+        ],
+        "volume_m3": 0.1514656,
+        "mass_kg": 363.12,
+        "tris": 240
+      },
+      {
+        "name": "SP_Pad_00__C08",
+        "centreOfMass": [
+          0.572848,
+          -0.022619,
+          -0.1191
+        ],
+        "volume_m3": 0.180451,
+        "mass_kg": 435.117,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_00__C09",
+        "centreOfMass": [
+          0.694674,
+          0.640105,
+          -0.120068
+        ],
+        "volume_m3": 0.1587168,
+        "mass_kg": 380.927,
+        "tris": 228
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_00__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_01",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1248,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_01__C01",
+        "centreOfMass": [
+          -0.660875,
+          -0.658207,
+          -0.120013
+        ],
+        "volume_m3": 0.1632414,
+        "mass_kg": 391.692,
+        "tris": 240
+      },
+      {
+        "name": "SP_Pad_01__C02",
+        "centreOfMass": [
+          -0.655902,
+          0.014124,
+          -0.119035
+        ],
+        "volume_m3": 0.1681134,
+        "mass_kg": 405.507,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_01__C03",
+        "centreOfMass": [
+          -0.578129,
+          0.662465,
+          -0.120062
+        ],
+        "volume_m3": 0.1893513,
+        "mass_kg": 454.449,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_01__C04",
+        "centreOfMass": [
+          -0.021149,
+          -0.629146,
+          -0.118968
+        ],
+        "volume_m3": 0.1573305,
+        "mass_kg": 379.628,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_01__C05",
+        "centreOfMass": [
+          0.065344,
+          0.017581,
+          -0.12
+        ],
+        "volume_m3": 0.1463581,
+        "mass_kg": 351.26,
+        "tris": 38
+      },
+      {
+        "name": "SP_Pad_01__C06",
+        "centreOfMass": [
+          0.090194,
+          0.652342,
+          -0.118844
+        ],
+        "volume_m3": 0.1405376,
+        "mass_kg": 339.325,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_01__C07",
+        "centreOfMass": [
+          0.627628,
+          -0.693619,
+          -0.120067
+        ],
+        "volume_m3": 0.1564085,
+        "mass_kg": 375.387,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_01__C08",
+        "centreOfMass": [
+          0.707485,
+          -0.048953,
+          -0.118916
+        ],
+        "volume_m3": 0.1490824,
+        "mass_kg": 359.832,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_01__C09",
+        "centreOfMass": [
+          0.683124,
+          0.651882,
+          -0.120071
+        ],
+        "volume_m3": 0.1535455,
+        "mass_kg": 368.515,
+        "tris": 234
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_01__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_02",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1420,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_02__C01",
+        "centreOfMass": [
+          -0.709768,
+          -0.656842,
+          -0.120072
+        ],
+        "volume_m3": 0.144534,
+        "mass_kg": 346.888,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_02__C02",
+        "centreOfMass": [
+          -0.62346,
+          0.061149,
+          -0.119147
+        ],
+        "volume_m3": 0.1891236,
+        "mass_kg": 455.931,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_02__C03",
+        "centreOfMass": [
+          -0.68081,
+          0.707083,
+          -0.120077
+        ],
+        "volume_m3": 0.1331379,
+        "mass_kg": 319.537,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_02__C04",
+        "centreOfMass": [
+          -0.072207,
+          -0.617575,
+          -0.119073
+        ],
+        "volume_m3": 0.1747363,
+        "mass_kg": 421.402,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_02__C05",
+        "centreOfMass": [
+          0.061107,
+          0.098606,
+          -0.12
+        ],
+        "volume_m3": 0.1717797,
+        "mass_kg": 412.271,
+        "tris": 26
+      },
+      {
+        "name": "SP_Pad_02__C06",
+        "centreOfMass": [
+          -0.006621,
+          0.725543,
+          -0.118785
+        ],
+        "volume_m3": 0.1330021,
+        "mass_kg": 321.24,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_02__C07",
+        "centreOfMass": [
+          0.599688,
+          -0.726615,
+          -0.120069
+        ],
+        "volume_m3": 0.1458368,
+        "mass_kg": 350.015,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_02__C08",
+        "centreOfMass": [
+          0.702134,
+          -0.091328,
+          -0.11906
+        ],
+        "volume_m3": 0.1714824,
+        "mass_kg": 413.592,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_02__C09",
+        "centreOfMass": [
+          0.66327,
+          0.657074,
+          -0.119743
+        ],
+        "volume_m3": 0.1607589,
+        "mass_kg": 385.287,
+        "tris": 418
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_02__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_03",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2108,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_03__C01",
+        "centreOfMass": [
+          -0.637811,
+          -0.658141,
+          -0.120047
+        ],
+        "volume_m3": 0.172289,
+        "mass_kg": 413.533,
+        "tris": 370
+      },
+      {
+        "name": "SP_Pad_03__C02",
+        "centreOfMass": [
+          -0.678712,
+          0.006879,
+          -0.118925
+        ],
+        "volume_m3": 0.1504601,
+        "mass_kg": 363.139,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_03__C03",
+        "centreOfMass": [
+          -0.694898,
+          0.560974,
+          -0.109472
+        ],
+        "volume_m3": 0.0878007,
+        "mass_kg": 220.047,
+        "tris": 408
+      },
+      {
+        "name": "SP_Pad_03__C04",
+        "centreOfMass": [
+          0.074482,
+          -0.650265,
+          -0.119071
+        ],
+        "volume_m3": 0.1774606,
+        "mass_kg": 427.973,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_03__C05",
+        "centreOfMass": [
+          0.025819,
+          -0.008195,
+          -0.12
+        ],
+        "volume_m3": 0.1583841,
+        "mass_kg": 380.122,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_03__C06",
+        "centreOfMass": [
+          -0.011261,
+          0.808791,
+          -0.123034
+        ],
+        "volume_m3": 0.2931186,
+        "mass_kg": 1658.503,
+        "tris": 290
+      },
+      {
+        "name": "SP_Pad_03__C07",
+        "centreOfMass": [
+          0.708904,
+          -0.633894,
+          -0.120071
+        ],
+        "volume_m3": 0.1459894,
+        "mass_kg": 350.378,
+        "tris": 248
+      },
+      {
+        "name": "SP_Pad_03__C08",
+        "centreOfMass": [
+          0.701911,
+          -0.000819,
+          -0.118664
+        ],
+        "volume_m3": 0.12156,
+        "mass_kg": 293.779,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_03__C09",
+        "centreOfMass": [
+          0.642897,
+          0.527054,
+          -0.111985
+        ],
+        "volume_m3": 0.1163567,
+        "mass_kg": 288.581,
+        "tris": 414
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_03__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_10",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1248,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_10__C01",
+        "centreOfMass": [
+          -0.640424,
+          -0.673041,
+          -0.120014
+        ],
+        "volume_m3": 0.1609494,
+        "mass_kg": 386.191,
+        "tris": 240
+      },
+      {
+        "name": "SP_Pad_10__C02",
+        "centreOfMass": [
+          -0.683636,
+          -0.01179,
+          -0.118988
+        ],
+        "volume_m3": 0.1601722,
+        "mass_kg": 386.448,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_10__C03",
+        "centreOfMass": [
+          -0.606928,
+          0.640002,
+          -0.120063
+        ],
+        "volume_m3": 0.1832005,
+        "mass_kg": 439.688,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_10__C04",
+        "centreOfMass": [
+          -0.029968,
+          -0.647139,
+          -0.118846
+        ],
+        "volume_m3": 0.1407135,
+        "mass_kg": 339.747,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_10__C05",
+        "centreOfMass": [
+          0.072331,
+          -0.055629,
+          -0.12
+        ],
+        "volume_m3": 0.1556173,
+        "mass_kg": 373.482,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_10__C06",
+        "centreOfMass": [
+          0.063365,
+          0.649457,
+          -0.119046
+        ],
+        "volume_m3": 0.1695132,
+        "mass_kg": 408.866,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_10__C07",
+        "centreOfMass": [
+          0.640365,
+          -0.67248,
+          -0.120067
+        ],
+        "volume_m3": 0.1689532,
+        "mass_kg": 405.494,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_10__C08",
+        "centreOfMass": [
+          0.673554,
+          0.045036,
+          -0.118942
+        ],
+        "volume_m3": 0.1529967,
+        "mass_kg": 369.227,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_10__C09",
+        "centreOfMass": [
+          0.717909,
+          0.67666,
+          -0.120074
+        ],
+        "volume_m3": 0.1318515,
+        "mass_kg": 316.45,
+        "tris": 228
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_10__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_12",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1836,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_12__C01",
+        "centreOfMass": [
+          -0.637209,
+          -0.692676,
+          -0.12007
+        ],
+        "volume_m3": 0.1637632,
+        "mass_kg": 393.038,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_12__C02",
+        "centreOfMass": [
+          -0.653455,
+          0.018463,
+          -0.118829
+        ],
+        "volume_m3": 0.1778737,
+        "mass_kg": 428.448,
+        "tris": 202
+      },
+      {
+        "name": "SP_Pad_12__C03",
+        "centreOfMass": [
+          -0.646018,
+          0.676723,
+          -0.119941
+        ],
+        "volume_m3": 0.1561519,
+        "mass_kg": 374.563,
+        "tris": 312
+      },
+      {
+        "name": "SP_Pad_12__C04",
+        "centreOfMass": [
+          0.054585,
+          -0.642014,
+          -0.118865
+        ],
+        "volume_m3": 0.1429756,
+        "mass_kg": 345.176,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_12__C05",
+        "centreOfMass": [
+          -0.059532,
+          -0.029634,
+          -0.119616
+        ],
+        "volume_m3": 0.1444803,
+        "mass_kg": 346.181,
+        "tris": 182
+      },
+      {
+        "name": "SP_Pad_12__C06",
+        "centreOfMass": [
+          0.012092,
+          0.675656,
+          -0.118905
+        ],
+        "volume_m3": 0.1479576,
+        "mass_kg": 357.133,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_12__C07",
+        "centreOfMass": [
+          0.654228,
+          -0.675399,
+          -0.119757
+        ],
+        "volume_m3": 0.1533779,
+        "mass_kg": 367.619,
+        "tris": 408
+      },
+      {
+        "name": "SP_Pad_12__C08",
+        "centreOfMass": [
+          0.632743,
+          -0.02196,
+          -0.118954
+        ],
+        "volume_m3": 0.1713215,
+        "mass_kg": 413.03,
+        "tris": 124
+      },
+      {
+        "name": "SP_Pad_12__C09",
+        "centreOfMass": [
+          0.665628,
+          0.643341,
+          -0.120066
+        ],
+        "volume_m3": 0.1678158,
+        "mass_kg": 402.764,
+        "tris": 228
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_12__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_13",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2088,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_13__C01",
+        "centreOfMass": [
+          -0.63352,
+          -0.687007,
+          -0.120047
+        ],
+        "volume_m3": 0.1660894,
+        "mass_kg": 398.654,
+        "tris": 370
+      },
+      {
+        "name": "SP_Pad_13__C02",
+        "centreOfMass": [
+          -0.611902,
+          -0.028257,
+          -0.119072
+        ],
+        "volume_m3": 0.1743719,
+        "mass_kg": 420.527,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_13__C03",
+        "centreOfMass": [
+          -0.695308,
+          0.531797,
+          -0.110953
+        ],
+        "volume_m3": 0.1026949,
+        "mass_kg": 255.793,
+        "tris": 408
+      },
+      {
+        "name": "SP_Pad_13__C04",
+        "centreOfMass": [
+          0.047246,
+          -0.661804,
+          -0.118783
+        ],
+        "volume_m3": 0.1362033,
+        "mass_kg": 328.955,
+        "tris": 200
+      },
+      {
+        "name": "SP_Pad_13__C05",
+        "centreOfMass": [
+          -0.011891,
+          -0.033196,
+          -0.12
+        ],
+        "volume_m3": 0.1315511,
+        "mass_kg": 315.723,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_13__C06",
+        "centreOfMass": [
+          -0.006719,
+          0.823307,
+          -0.123133
+        ],
+        "volume_m3": 0.2712251,
+        "mass_kg": 1605.959,
+        "tris": 296
+      },
+      {
+        "name": "SP_Pad_13__C07",
+        "centreOfMass": [
+          0.660022,
+          -0.635322,
+          -0.120067
+        ],
+        "volume_m3": 0.1727296,
+        "mass_kg": 414.557,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_13__C08",
+        "centreOfMass": [
+          0.603413,
+          0.04905,
+          -0.119008
+        ],
+        "volume_m3": 0.1639852,
+        "mass_kg": 395.599,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_13__C09",
+        "centreOfMass": [
+          0.670084,
+          0.550138,
+          -0.111105
+        ],
+        "volume_m3": 0.1045694,
+        "mass_kg": 260.292,
+        "tris": 408
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_13__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_20",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1420,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_20__C01",
+        "centreOfMass": [
+          -0.671019,
+          -0.642993,
+          -0.120068
+        ],
+        "volume_m3": 0.1688752,
+        "mass_kg": 405.307,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_20__C02",
+        "centreOfMass": [
+          -0.623275,
+          0.057964,
+          -0.118888
+        ],
+        "volume_m3": 0.1455553,
+        "mass_kg": 351.367,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_20__C03",
+        "centreOfMass": [
+          -0.714334,
+          0.646632,
+          -0.120075
+        ],
+        "volume_m3": 0.1482473,
+        "mass_kg": 355.8,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_20__C04",
+        "centreOfMass": [
+          -0.005656,
+          -0.66449,
+          -0.118906
+        ],
+        "volume_m3": 0.1481062,
+        "mass_kg": 357.49,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_20__C05",
+        "centreOfMass": [
+          -0.036192,
+          -0.057892,
+          -0.12
+        ],
+        "volume_m3": 0.1490427,
+        "mass_kg": 357.703,
+        "tris": 26
+      },
+      {
+        "name": "SP_Pad_20__C06",
+        "centreOfMass": [
+          0.022351,
+          0.636334,
+          -0.119184
+        ],
+        "volume_m3": 0.1970689,
+        "mass_kg": 475.0,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_20__C07",
+        "centreOfMass": [
+          0.633016,
+          -0.685062,
+          -0.120068
+        ],
+        "volume_m3": 0.1543691,
+        "mass_kg": 370.492,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_20__C08",
+        "centreOfMass": [
+          0.678365,
+          -0.052844,
+          -0.118967
+        ],
+        "volume_m3": 0.1568721,
+        "mass_kg": 378.528,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_20__C09",
+        "centreOfMass": [
+          0.690871,
+          0.642098,
+          -0.119735
+        ],
+        "volume_m3": 0.1562474,
+        "mass_kg": 374.46,
+        "tris": 412
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_20__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_21",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1836,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_21__C01",
+        "centreOfMass": [
+          -0.646718,
+          -0.721153,
+          -0.120074
+        ],
+        "volume_m3": 0.1386753,
+        "mass_kg": 332.827,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_21__C02",
+        "centreOfMass": [
+          -0.639522,
+          -0.136544,
+          -0.119015
+        ],
+        "volume_m3": 0.1644944,
+        "mass_kg": 396.821,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_21__C03",
+        "centreOfMass": [
+          -0.642678,
+          0.60942,
+          -0.119822
+        ],
+        "volume_m3": 0.1990318,
+        "mass_kg": 477.189,
+        "tris": 414
+      },
+      {
+        "name": "SP_Pad_21__C04",
+        "centreOfMass": [
+          0.074837,
+          -0.666679,
+          -0.118691
+        ],
+        "volume_m3": 0.1720718,
+        "mass_kg": 414.347,
+        "tris": 256
+      },
+      {
+        "name": "SP_Pad_21__C05",
+        "centreOfMass": [
+          -0.010177,
+          0.020032,
+          -0.11955
+        ],
+        "volume_m3": 0.1519792,
+        "mass_kg": 364.046,
+        "tris": 218
+      },
+      {
+        "name": "SP_Pad_21__C06",
+        "centreOfMass": [
+          0.049753,
+          0.643938,
+          -0.118956
+        ],
+        "volume_m3": 0.1551548,
+        "mass_kg": 374.406,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_21__C07",
+        "centreOfMass": [
+          0.704813,
+          -0.628162,
+          -0.120023
+        ],
+        "volume_m3": 0.1477458,
+        "mass_kg": 354.52,
+        "tris": 276
+      },
+      {
+        "name": "SP_Pad_21__C08",
+        "centreOfMass": [
+          0.685712,
+          0.014988,
+          -0.118838
+        ],
+        "volume_m3": 0.1394551,
+        "mass_kg": 336.727,
+        "tris": 76
+      },
+      {
+        "name": "SP_Pad_21__C09",
+        "centreOfMass": [
+          0.661228,
+          0.660349,
+          -0.120071
+        ],
+        "volume_m3": 0.157102,
+        "mass_kg": 377.051,
+        "tris": 228
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_21__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_22",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1476,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_22__C01",
+        "centreOfMass": [
+          -0.671103,
+          -0.642668,
+          -0.119763
+        ],
+        "volume_m3": 0.1647078,
+        "mass_kg": 394.787,
+        "tris": 454
+      },
+      {
+        "name": "SP_Pad_22__C02",
+        "centreOfMass": [
+          -0.671186,
+          0.064628,
+          -0.119034
+        ],
+        "volume_m3": 0.1675594,
+        "mass_kg": 404.177,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_22__C03",
+        "centreOfMass": [
+          -0.633775,
+          0.688229,
+          -0.120071
+        ],
+        "volume_m3": 0.1473386,
+        "mass_kg": 353.619,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_22__C04",
+        "centreOfMass": [
+          -0.015014,
+          -0.666732,
+          -0.118979
+        ],
+        "volume_m3": 0.1588684,
+        "mass_kg": 383.313,
+        "tris": 84
+      },
+      {
+        "name": "SP_Pad_22__C05",
+        "centreOfMass": [
+          0.070445,
+          0.008208,
+          -0.12
+        ],
+        "volume_m3": 0.1985575,
+        "mass_kg": 476.538,
+        "tris": 44
+      },
+      {
+        "name": "SP_Pad_22__C06",
+        "centreOfMass": [
+          0.03507,
+          0.704267,
+          -0.118949
+        ],
+        "volume_m3": 0.1536177,
+        "mass_kg": 370.717,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_22__C07",
+        "centreOfMass": [
+          0.653981,
+          -0.652279,
+          -0.120067
+        ],
+        "volume_m3": 0.1643621,
+        "mass_kg": 394.475,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_22__C08",
+        "centreOfMass": [
+          0.730184,
+          0.038125,
+          -0.118787
+        ],
+        "volume_m3": 0.1333018,
+        "mass_kg": 321.959,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_22__C09",
+        "centreOfMass": [
+          0.691946,
+          0.67167,
+          -0.120073
+        ],
+        "volume_m3": 0.1360641,
+        "mass_kg": 326.56,
+        "tris": 234
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_22__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.062
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_23",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2088,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_23__C01",
+        "centreOfMass": [
+          -0.690119,
+          -0.618554,
+          -0.120044
+        ],
+        "volume_m3": 0.1712082,
+        "mass_kg": 410.939,
+        "tris": 364
+      },
+      {
+        "name": "SP_Pad_23__C02",
+        "centreOfMass": [
+          -0.595969,
+          -0.014839,
+          -0.11884
+        ],
+        "volume_m3": 0.1408182,
+        "mass_kg": 339.998,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_23__C03",
+        "centreOfMass": [
+          -0.608286,
+          0.505009,
+          -0.113095
+        ],
+        "volume_m3": 0.1355473,
+        "mass_kg": 334.639,
+        "tris": 414
+      },
+      {
+        "name": "SP_Pad_23__C04",
+        "centreOfMass": [
+          -0.02653,
+          -0.617427,
+          -0.118977
+        ],
+        "volume_m3": 0.162396,
+        "mass_kg": 391.818,
+        "tris": 212
+      },
+      {
+        "name": "SP_Pad_23__C05",
+        "centreOfMass": [
+          0.052341,
+          0.073346,
+          -0.12
+        ],
+        "volume_m3": 0.1386218,
+        "mass_kg": 332.692,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_23__C06",
+        "centreOfMass": [
+          -0.000318,
+          0.841968,
+          -0.123297
+        ],
+        "volume_m3": 0.2376495,
+        "mass_kg": 1525.378,
+        "tris": 284
+      },
+      {
+        "name": "SP_Pad_23__C07",
+        "centreOfMass": [
+          0.618921,
+          -0.70178,
+          -0.120066
+        ],
+        "volume_m3": 0.1615149,
+        "mass_kg": 387.642,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_23__C08",
+        "centreOfMass": [
+          0.673565,
+          -0.012352,
+          -0.119071
+        ],
+        "volume_m3": 0.1737551,
+        "mass_kg": 419.047,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_23__C09",
+        "centreOfMass": [
+          0.634346,
+          0.567654,
+          -0.110886
+        ],
+        "volume_m3": 0.1019152,
+        "mass_kg": 253.922,
+        "tris": 414
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_23__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_30",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2108,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_30__C01",
+        "centreOfMass": [
+          -0.651917,
+          -0.693325,
+          -0.12006
+        ],
+        "volume_m3": 0.1519307,
+        "mass_kg": 364.656,
+        "tris": 296
+      },
+      {
+        "name": "SP_Pad_30__C02",
+        "centreOfMass": [
+          -0.632587,
+          -0.025897,
+          -0.119107
+        ],
+        "volume_m3": 0.1844365,
+        "mass_kg": 444.715,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_30__C03",
+        "centreOfMass": [
+          -0.667803,
+          0.674373,
+          -0.120046
+        ],
+        "volume_m3": 0.156271,
+        "mass_kg": 375.087,
+        "tris": 390
+      },
+      {
+        "name": "SP_Pad_30__C04",
+        "centreOfMass": [
+          -0.034915,
+          -0.631367,
+          -0.118791
+        ],
+        "volume_m3": 0.1375044,
+        "mass_kg": 332.078,
+        "tris": 212
+      },
+      {
+        "name": "SP_Pad_30__C05",
+        "centreOfMass": [
+          0.001362,
+          0.073473,
+          -0.119988
+        ],
+        "volume_m3": 0.1480071,
+        "mass_kg": 355.233,
+        "tris": 100
+      },
+      {
+        "name": "SP_Pad_30__C06",
+        "centreOfMass": [
+          0.002983,
+          0.684925,
+          -0.118826
+        ],
+        "volume_m3": 0.1380282,
+        "mass_kg": 333.302,
+        "tris": 64
+      },
+      {
+        "name": "SP_Pad_30__C07",
+        "centreOfMass": [
+          0.4971,
+          -0.678579,
+          -0.112116
+        ],
+        "volume_m3": 0.1179863,
+        "mass_kg": 292.46,
+        "tris": 272
+      },
+      {
+        "name": "SP_Pad_30__C08",
+        "centreOfMass": [
+          0.818556,
+          -0.007622,
+          -0.123098
+        ],
+        "volume_m3": 0.2787261,
+        "mass_kg": 1623.961,
+        "tris": 290
+      },
+      {
+        "name": "SP_Pad_30__C09",
+        "centreOfMass": [
+          0.540735,
+          0.646492,
+          -0.111605
+        ],
+        "volume_m3": 0.1105303,
+        "mass_kg": 274.565,
+        "tris": 278
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_30__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Paint",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_31",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2088,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_31__C01",
+        "centreOfMass": [
+          -0.647533,
+          -0.640197,
+          -0.120055
+        ],
+        "volume_m3": 0.1829711,
+        "mass_kg": 439.153,
+        "tris": 302
+      },
+      {
+        "name": "SP_Pad_31__C02",
+        "centreOfMass": [
+          -0.57767,
+          0.026514,
+          -0.118958
+        ],
+        "volume_m3": 0.1592564,
+        "mass_kg": 384.283,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_31__C03",
+        "centreOfMass": [
+          -0.706365,
+          0.62404,
+          -0.12005
+        ],
+        "volume_m3": 0.1550807,
+        "mass_kg": 372.233,
+        "tris": 364
+      },
+      {
+        "name": "SP_Pad_31__C04",
+        "centreOfMass": [
+          0.054604,
+          -0.673085,
+          -0.118879
+        ],
+        "volume_m3": 0.1475472,
+        "mass_kg": 356.181,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_31__C05",
+        "centreOfMass": [
+          0.040246,
+          -0.060337,
+          -0.119987
+        ],
+        "volume_m3": 0.1405803,
+        "mass_kg": 337.409,
+        "tris": 100
+      },
+      {
+        "name": "SP_Pad_31__C06",
+        "centreOfMass": [
+          -0.071292,
+          0.667428,
+          -0.118938
+        ],
+        "volume_m3": 0.1523818,
+        "mass_kg": 367.751,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_31__C07",
+        "centreOfMass": [
+          0.576309,
+          -0.674027,
+          -0.109555
+        ],
+        "volume_m3": 0.0881856,
+        "mass_kg": 220.938,
+        "tris": 272
+      },
+      {
+        "name": "SP_Pad_31__C08",
+        "centreOfMass": [
+          0.822115,
+          0.000318,
+          -0.123123
+        ],
+        "volume_m3": 0.2733224,
+        "mass_kg": 1610.992,
+        "tris": 290
+      },
+      {
+        "name": "SP_Pad_31__C09",
+        "centreOfMass": [
+          0.502223,
+          0.65683,
+          -0.112498
+        ],
+        "volume_m3": 0.1240877,
+        "mass_kg": 307.103,
+        "tris": 278
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_31__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_32",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2088,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_32__C01",
+        "centreOfMass": [
+          -0.685552,
+          -0.611851,
+          -0.120058
+        ],
+        "volume_m3": 0.1612598,
+        "mass_kg": 387.046,
+        "tris": 302
+      },
+      {
+        "name": "SP_Pad_32__C02",
+        "centreOfMass": [
+          -0.695142,
+          0.068995,
+          -0.118862
+        ],
+        "volume_m3": 0.1453482,
+        "mass_kg": 350.903,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_32__C03",
+        "centreOfMass": [
+          -0.654194,
+          0.700924,
+          -0.120046
+        ],
+        "volume_m3": 0.1444036,
+        "mass_kg": 346.608,
+        "tris": 364
+      },
+      {
+        "name": "SP_Pad_32__C04",
+        "centreOfMass": [
+          -0.065421,
+          -0.662158,
+          -0.119009
+        ],
+        "volume_m3": 0.1668752,
+        "mass_kg": 402.568,
+        "tris": 200
+      },
+      {
+        "name": "SP_Pad_32__C05",
+        "centreOfMass": [
+          -0.015832,
+          0.025986,
+          -0.119989
+        ],
+        "volume_m3": 0.1583622,
+        "mass_kg": 380.086,
+        "tris": 106
+      },
+      {
+        "name": "SP_Pad_32__C06",
+        "centreOfMass": [
+          -0.022856,
+          0.656365,
+          -0.118887
+        ],
+        "volume_m3": 0.1457873,
+        "mass_kg": 351.924,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_32__C07",
+        "centreOfMass": [
+          0.522504,
+          -0.64399,
+          -0.112056
+        ],
+        "volume_m3": 0.1169986,
+        "mass_kg": 290.089,
+        "tris": 278
+      },
+      {
+        "name": "SP_Pad_32__C08",
+        "centreOfMass": [
+          0.825486,
+          -0.0051,
+          -0.123172
+        ],
+        "volume_m3": 0.2626416,
+        "mass_kg": 1585.359,
+        "tris": 284
+      },
+      {
+        "name": "SP_Pad_32__C09",
+        "centreOfMass": [
+          0.529554,
+          0.63108,
+          -0.112359
+        ],
+        "volume_m3": 0.121744,
+        "mass_kg": 301.478,
+        "tris": 278
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_32__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_33",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 2940,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_33__C01",
+        "centreOfMass": [
+          -0.662166,
+          -0.660024,
+          -0.120037
+        ],
+        "volume_m3": 0.1613641,
+        "mass_kg": 387.329,
+        "tris": 438
+      },
+      {
+        "name": "SP_Pad_33__C02",
+        "centreOfMass": [
+          -0.701463,
+          0.049703,
+          -0.118913
+        ],
+        "volume_m3": 0.151618,
+        "mass_kg": 365.951,
+        "tris": 206
+      },
+      {
+        "name": "SP_Pad_33__C03",
+        "centreOfMass": [
+          -0.683133,
+          0.59188,
+          -0.108039
+        ],
+        "volume_m3": 0.0771455,
+        "mass_kg": 194.507,
+        "tris": 544
+      },
+      {
+        "name": "SP_Pad_33__C04",
+        "centreOfMass": [
+          0.013367,
+          -0.676587,
+          -0.118945
+        ],
+        "volume_m3": 0.1596374,
+        "mass_kg": 385.23,
+        "tris": 336
+      },
+      {
+        "name": "SP_Pad_33__C05",
+        "centreOfMass": [
+          -0.026341,
+          -0.068598,
+          -0.119989
+        ],
+        "volume_m3": 0.1602938,
+        "mass_kg": 384.721,
+        "tris": 100
+      },
+      {
+        "name": "SP_Pad_33__C06",
+        "centreOfMass": [
+          -0.107904,
+          0.793557,
+          -0.122811
+        ],
+        "volume_m3": 0.2806966,
+        "mass_kg": 1509.242,
+        "tris": 296
+      },
+      {
+        "name": "SP_Pad_33__C07",
+        "centreOfMass": [
+          0.569873,
+          -0.620047,
+          -0.110919
+        ],
+        "volume_m3": 0.1018975,
+        "mass_kg": 253.846,
+        "tris": 278
+      },
+      {
+        "name": "SP_Pad_33__C08",
+        "centreOfMass": [
+          0.822405,
+          0.007497,
+          -0.123148
+        ],
+        "volume_m3": 0.2679653,
+        "mass_kg": 1598.135,
+        "tris": 290
+      },
+      {
+        "name": "SP_Pad_33__C09",
+        "centreOfMass": [
+          0.55751,
+          0.570732,
+          -0.096201
+        ],
+        "volume_m3": 0.0624076,
+        "mass_kg": 165.567,
+        "tris": 452
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_33__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.064
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_Pad_Plain_A",
+    "size": [
+      2,
+      2
+    ],
+    "tris": 1236,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_Pad_Plain_A__C01",
+        "centreOfMass": [
+          -0.617424,
+          -0.645407,
+          -0.120064
+        ],
+        "volume_m3": 0.1896217,
+        "mass_kg": 455.098,
+        "tris": 234
+      },
+      {
+        "name": "SP_Pad_Plain_A__C02",
+        "centreOfMass": [
+          -0.652805,
+          0.044741,
+          -0.119031
+        ],
+        "volume_m3": 0.1667585,
+        "mass_kg": 402.255,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_Plain_A__C03",
+        "centreOfMass": [
+          -0.691105,
+          0.694498,
+          -0.120075
+        ],
+        "volume_m3": 0.1346663,
+        "mass_kg": 323.205,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_Plain_A__C04",
+        "centreOfMass": [
+          0.071661,
+          -0.654084,
+          -0.118968
+        ],
+        "volume_m3": 0.1568759,
+        "mass_kg": 378.537,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_Plain_A__C05",
+        "centreOfMass": [
+          -0.030526,
+          0.078132,
+          -0.12
+        ],
+        "volume_m3": 0.1404443,
+        "mass_kg": 337.066,
+        "tris": 32
+      },
+      {
+        "name": "SP_Pad_Plain_A__C06",
+        "centreOfMass": [
+          -0.054949,
+          0.68665,
+          -0.118837
+        ],
+        "volume_m3": 0.1391221,
+        "mass_kg": 335.928,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_Plain_A__C07",
+        "centreOfMass": [
+          0.71409,
+          -0.664156,
+          -0.120076
+        ],
+        "volume_m3": 0.1393307,
+        "mass_kg": 334.4,
+        "tris": 228
+      },
+      {
+        "name": "SP_Pad_Plain_A__C08",
+        "centreOfMass": [
+          0.596616,
+          -0.034411,
+          -0.119111
+        ],
+        "volume_m3": 0.1819323,
+        "mass_kg": 438.672,
+        "tris": 70
+      },
+      {
+        "name": "SP_Pad_Plain_A__C09",
+        "centreOfMass": [
+          0.637802,
+          0.663944,
+          -0.120067
+        ],
+        "volume_m3": 0.1751165,
+        "mass_kg": 420.286,
+        "tris": 234
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_Pad_Plain_A__Frame",
+      "tris": 320
+    },
+    "bounds": {
+      "min": [
+        -1.0,
+        -1.0,
+        -0.3
+      ],
+      "max": [
+        1.0,
+        1.0,
+        0.061
+      ]
+    },
+    "materials": [
+      "SP_PadConcrete",
+      "SP_Pipes",
+      "SP_Inside",
+      "SP_Black",
+      "SP_Wood"
+    ]
+  },
+  {
+    "name": "SP_W_Corner",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4792,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Corner__C01",
+        "centreOfMass": [
+          -0.000533,
+          -0.009541,
+          0.56723
+        ],
+        "volume_m3": 0.3794444,
+        "mass_kg": 2978.638,
+        "tris": 748
+      },
+      {
+        "name": "SP_W_Corner__C02",
+        "centreOfMass": [
+          -0.001303,
+          -0.056116,
+          2.483511
+        ],
+        "volume_m3": 0.446735,
+        "mass_kg": 3504.3,
+        "tris": 848
+      },
+      {
+        "name": "SP_W_Corner__C03",
+        "centreOfMass": [
+          0.000493,
+          -0.025969,
+          1.816757
+        ],
+        "volume_m3": 0.4100866,
+        "mass_kg": 3219.18,
+        "tris": 836
+      },
+      {
+        "name": "SP_W_Corner__C04",
+        "centreOfMass": [
+          -0.029085,
+          -0.233899,
+          1.072268
+        ],
+        "volume_m3": 0.0328412,
+        "mass_kg": 257.803,
+        "tris": 548
+      },
+      {
+        "name": "SP_W_Corner__C05",
+        "centreOfMass": [
+          -0.331641,
+          -0.002833,
+          1.533636
+        ],
+        "volume_m3": 0.7416451,
+        "mass_kg": 5821.914,
+        "tris": 996
+      },
+      {
+        "name": "SP_W_Corner__C06",
+        "centreOfMass": [
+          0.000261,
+          0.164705,
+          1.30838
+        ],
+        "volume_m3": 0.7500796,
+        "mass_kg": 5888.125,
+        "tris": 816
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Corner__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.522356,
+        -0.453,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.5,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Inner",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 2000,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Inner__C01",
+        "centreOfMass": [
+          1.1e-05,
+          0.020387,
+          0.441855
+        ],
+        "volume_m3": 0.3424552,
+        "mass_kg": 2688.273,
+        "tris": 364
+      },
+      {
+        "name": "SP_W_Inner__C02",
+        "centreOfMass": [
+          0.0,
+          1.2e-05,
+          2.440945
+        ],
+        "volume_m3": 0.3729436,
+        "mass_kg": 2927.607,
+        "tris": 316
+      },
+      {
+        "name": "SP_W_Inner__C03",
+        "centreOfMass": [
+          -1e-05,
+          -6e-06,
+          1.752328
+        ],
+        "volume_m3": 0.3729525,
+        "mass_kg": 2927.677,
+        "tris": 408
+      },
+      {
+        "name": "SP_W_Inner__C04",
+        "centreOfMass": [
+          -1.1e-05,
+          -0.020387,
+          1.191797
+        ],
+        "volume_m3": 0.3424552,
+        "mass_kg": 2688.273,
+        "tris": 364
+      },
+      {
+        "name": "SP_W_Inner__C05",
+        "centreOfMass": [
+          0.000121,
+          -0.228724,
+          1.125277
+        ],
+        "volume_m3": 0.0305241,
+        "mass_kg": 239.614,
+        "tris": 320
+      },
+      {
+        "name": "SP_W_Inner__C06",
+        "centreOfMass": [
+          -0.0,
+          0.228717,
+          2.624012
+        ],
+        "volume_m3": 0.0305152,
+        "mass_kg": 239.544,
+        "tris": 228
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Inner__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.258,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.258,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Pipes",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Jamb",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4660,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Jamb__C01",
+        "centreOfMass": [
+          -0.000578,
+          0.012909,
+          0.457206
+        ],
+        "volume_m3": 0.3499955,
+        "mass_kg": 2747.464,
+        "tris": 776
+      },
+      {
+        "name": "SP_W_Jamb__C02",
+        "centreOfMass": [
+          0.002174,
+          -0.05266,
+          2.492123
+        ],
+        "volume_m3": 0.4425301,
+        "mass_kg": 3471.292,
+        "tris": 848
+      },
+      {
+        "name": "SP_W_Jamb__C03",
+        "centreOfMass": [
+          0.000532,
+          -0.006481,
+          1.753481
+        ],
+        "volume_m3": 0.3804928,
+        "mass_kg": 2986.868,
+        "tris": 820
+      },
+      {
+        "name": "SP_W_Jamb__C04",
+        "centreOfMass": [
+          -0.028886,
+          -0.235663,
+          1.075993
+        ],
+        "volume_m3": 0.0330682,
+        "mass_kg": 259.585,
+        "tris": 636
+      },
+      {
+        "name": "SP_W_Jamb__C05",
+        "centreOfMass": [
+          -0.00065,
+          -0.30523,
+          1.492311
+        ],
+        "volume_m3": 0.3113118,
+        "mass_kg": 2443.798,
+        "tris": 692
+      },
+      {
+        "name": "SP_W_Jamb__C06",
+        "centreOfMass": [
+          0.000565,
+          -0.024978,
+          1.181643
+        ],
+        "volume_m3": 0.346897,
+        "mass_kg": 2723.141,
+        "tris": 888
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Jamb__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.495,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Louvre",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4616,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Louvre__C01",
+        "centreOfMass": [
+          -0.000557,
+          -0.002787,
+          0.510949
+        ],
+        "volume_m3": 0.3633309,
+        "mass_kg": 2852.147,
+        "tris": 864
+      },
+      {
+        "name": "SP_W_Louvre__C02",
+        "centreOfMass": [
+          0.002127,
+          -0.060614,
+          2.457864
+        ],
+        "volume_m3": 0.4524749,
+        "mass_kg": 3549.358,
+        "tris": 892
+      },
+      {
+        "name": "SP_W_Louvre__C03",
+        "centreOfMass": [
+          0.000532,
+          -0.006191,
+          1.754148
+        ],
+        "volume_m3": 0.3802658,
+        "mass_kg": 2985.086,
+        "tris": 732
+      },
+      {
+        "name": "SP_W_Louvre__C04",
+        "centreOfMass": [
+          -0.004157,
+          -0.317634,
+          1.483588
+        ],
+        "volume_m3": 0.229808,
+        "mass_kg": 1803.993,
+        "tris": 740
+      },
+      {
+        "name": "SP_W_Louvre__C05",
+        "centreOfMass": [
+          -0.004206,
+          0.003639,
+          2.183632
+        ],
+        "volume_m3": 0.0481013,
+        "mass_kg": 377.595,
+        "tris": 632
+      },
+      {
+        "name": "SP_W_Louvre__C06",
+        "centreOfMass": [
+          0.000555,
+          -0.031738,
+          1.200763
+        ],
+        "volume_m3": 0.3531107,
+        "mass_kg": 2771.919,
+        "tris": 756
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Louvre__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.476754,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Pipes",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 8904,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Pipes__C01",
+        "centreOfMass": [
+          -0.003039,
+          0.010199,
+          0.463276
+        ],
+        "volume_m3": 0.3527675,
+        "mass_kg": 2769.225,
+        "tris": 1064
+      },
+      {
+        "name": "SP_W_Pipes__C02",
+        "centreOfMass": [
+          -0.0251,
+          -0.101686,
+          2.300868
+        ],
+        "volume_m3": 0.5301607,
+        "mass_kg": 4159.192,
+        "tris": 2324
+      },
+      {
+        "name": "SP_W_Pipes__C03",
+        "centreOfMass": [
+          0.001278,
+          -0.010098,
+          1.747068
+        ],
+        "volume_m3": 0.3847151,
+        "mass_kg": 3020.014,
+        "tris": 1672
+      },
+      {
+        "name": "SP_W_Pipes__C04",
+        "centreOfMass": [
+          0.078976,
+          -0.278782,
+          1.184476
+        ],
+        "volume_m3": 0.0549967,
+        "mass_kg": 431.724,
+        "tris": 1156
+      },
+      {
+        "name": "SP_W_Pipes__C05",
+        "centreOfMass": [
+          0.003699,
+          0.13709,
+          2.458612
+        ],
+        "volume_m3": 0.0365807,
+        "mass_kg": 287.159,
+        "tris": 1644
+      },
+      {
+        "name": "SP_W_Pipes__C06",
+        "centreOfMass": [
+          -0.000803,
+          -0.028568,
+          1.182484
+        ],
+        "volume_m3": 0.3511094,
+        "mass_kg": 2756.209,
+        "tris": 1044
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Pipes__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.537119,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Plain_A",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4268,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Plain_A__C01",
+        "centreOfMass": [
+          -0.000533,
+          -0.009541,
+          0.56723
+        ],
+        "volume_m3": 0.3794444,
+        "mass_kg": 2978.638,
+        "tris": 748
+      },
+      {
+        "name": "SP_W_Plain_A__C02",
+        "centreOfMass": [
+          0.002175,
+          -0.05252,
+          2.493047
+        ],
+        "volume_m3": 0.4424481,
+        "mass_kg": 3470.648,
+        "tris": 804
+      },
+      {
+        "name": "SP_W_Plain_A__C03",
+        "centreOfMass": [
+          0.000493,
+          -0.025969,
+          1.816757
+        ],
+        "volume_m3": 0.4100866,
+        "mass_kg": 3219.18,
+        "tris": 836
+      },
+      {
+        "name": "SP_W_Plain_A__C04",
+        "centreOfMass": [
+          -0.029085,
+          -0.233899,
+          1.072268
+        ],
+        "volume_m3": 0.0328412,
+        "mass_kg": 257.803,
+        "tris": 548
+      },
+      {
+        "name": "SP_W_Plain_A__C05",
+        "centreOfMass": [
+          -0.003144,
+          -0.038507,
+          1.887607
+        ],
+        "volume_m3": 0.0643598,
+        "mass_kg": 505.224,
+        "tris": 560
+      },
+      {
+        "name": "SP_W_Plain_A__C06",
+        "centreOfMass": [
+          0.000521,
+          -0.044348,
+          1.11789
+        ],
+        "volume_m3": 0.3761504,
+        "mass_kg": 2952.78,
+        "tris": 772
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Plain_A__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.453,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Plain_B",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4508,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Plain_B__C01",
+        "centreOfMass": [
+          -0.000556,
+          0.001946,
+          0.517862
+        ],
+        "volume_m3": 0.3638744,
+        "mass_kg": 2856.414,
+        "tris": 748
+      },
+      {
+        "name": "SP_W_Plain_B__C02",
+        "centreOfMass": [
+          0.002044,
+          -0.066045,
+          2.455974
+        ],
+        "volume_m3": 0.4706599,
+        "mass_kg": 3692.11,
+        "tris": 924
+      },
+      {
+        "name": "SP_W_Plain_B__C03",
+        "centreOfMass": [
+          0.000495,
+          -0.025066,
+          1.73619
+        ],
+        "volume_m3": 0.4086225,
+        "mass_kg": 3207.687,
+        "tris": 896
+      },
+      {
+        "name": "SP_W_Plain_B__C04",
+        "centreOfMass": [
+          -0.020346,
+          -0.24715,
+          1.262381
+        ],
+        "volume_m3": 0.0469471,
+        "mass_kg": 368.535,
+        "tris": 608
+      },
+      {
+        "name": "SP_W_Plain_B__C05",
+        "centreOfMass": [
+          -0.004147,
+          0.037922,
+          2.180124
+        ],
+        "volume_m3": 0.0487897,
+        "mass_kg": 382.999,
+        "tris": 560
+      },
+      {
+        "name": "SP_W_Plain_B__C06",
+        "centreOfMass": [
+          0.000544,
+          -0.034259,
+          1.143318
+        ],
+        "volume_m3": 0.3605804,
+        "mass_kg": 2830.556,
+        "tris": 772
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Plain_B__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.453,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Tee",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 4268,
+    "parts": [],
+    "chunks": [
+      {
+        "name": "SP_W_Tee__C01",
+        "centreOfMass": [
+          -0.000533,
+          -0.009541,
+          0.56723
+        ],
+        "volume_m3": 0.3794444,
+        "mass_kg": 2978.638,
+        "tris": 748
+      },
+      {
+        "name": "SP_W_Tee__C02",
+        "centreOfMass": [
+          0.002175,
+          -0.05252,
+          2.493047
+        ],
+        "volume_m3": 0.4424481,
+        "mass_kg": 3470.648,
+        "tris": 804
+      },
+      {
+        "name": "SP_W_Tee__C03",
+        "centreOfMass": [
+          0.000493,
+          -0.025969,
+          1.816757
+        ],
+        "volume_m3": 0.4100866,
+        "mass_kg": 3219.18,
+        "tris": 836
+      },
+      {
+        "name": "SP_W_Tee__C04",
+        "centreOfMass": [
+          -0.029085,
+          -0.233899,
+          1.072268
+        ],
+        "volume_m3": 0.0328412,
+        "mass_kg": 257.803,
+        "tris": 548
+      },
+      {
+        "name": "SP_W_Tee__C05",
+        "centreOfMass": [
+          -0.003144,
+          -0.038507,
+          1.887607
+        ],
+        "volume_m3": 0.0643598,
+        "mass_kg": 505.224,
+        "tris": 560
+      },
+      {
+        "name": "SP_W_Tee__C06",
+        "centreOfMass": [
+          0.000521,
+          -0.044348,
+          1.11789
+        ],
+        "volume_m3": 0.3761504,
+        "mass_kg": 2952.78,
+        "tris": 772
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Tee__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.5,
+        -0.453,
+        0.0
+      ],
+      "max": [
+        0.5,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black",
+      "SP_Enamel"
+    ]
+  },
+  {
+    "name": "SP_W_Window",
+    "size": [
+      1,
+      1
+    ],
+    "tris": 1952,
+    "parts": [
+      {
+        "name": "SP_W_Window_Glass",
+        "pivot": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "axis": null
+      }
+    ],
+    "chunks": [
+      {
+        "name": "SP_W_Window__C01",
+        "centreOfMass": [
+          -0.330067,
+          -0.088898,
+          2.74135
+        ],
+        "volume_m3": 0.064865,
+        "mass_kg": 509.19,
+        "tris": 352
+      },
+      {
+        "name": "SP_W_Window__C02",
+        "centreOfMass": [
+          0.332578,
+          -0.094852,
+          1.625409
+        ],
+        "volume_m3": 0.2430453,
+        "mass_kg": 1907.906,
+        "tris": 260
+      },
+      {
+        "name": "SP_W_Window__C03",
+        "centreOfMass": [
+          0.053122,
+          -0.002457,
+          0.69013
+        ],
+        "volume_m3": 0.2990585,
+        "mass_kg": 2347.61,
+        "tris": 284
+      },
+      {
+        "name": "SP_W_Window__C04",
+        "centreOfMass": [
+          -0.285647,
+          -0.176856,
+          1.685502
+        ],
+        "volume_m3": 0.2721247,
+        "mass_kg": 2069.58,
+        "tris": 504
+      },
+      {
+        "name": "SP_W_Window__C05",
+        "centreOfMass": [
+          -0.321983,
+          -0.306448,
+          0.782194
+        ],
+        "volume_m3": 0.0253103,
+        "mass_kg": 134.657,
+        "tris": 276
+      },
+      {
+        "name": "SP_W_Window__C06",
+        "centreOfMass": [
+          0.321982,
+          -0.306447,
+          2.300623
+        ],
+        "volume_m3": 0.0253102,
+        "mass_kg": 134.656,
+        "tris": 276
+      }
+    ],
+    "notes": "Chunk pivots are in local Blender metres.",
+    "frame": {
+      "name": "SP_W_Window__Frame",
+      "tris": 792
+    },
+    "bounds": {
+      "min": [
+        -0.534921,
+        -0.4705,
+        0.0
+      ],
+      "max": [
+        0.534921,
+        0.25,
+        3.0
+      ]
+    },
+    "materials": [
+      "SP_Clad",
+      "SP_Trim",
+      "SP_Glass",
+      "SP_Lights",
+      "SP_Pipes",
+      "SP_Black"
+    ]
+  }
+]

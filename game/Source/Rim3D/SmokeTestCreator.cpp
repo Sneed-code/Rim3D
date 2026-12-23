@@ -614,6 +614,8 @@ namespace
 		bool bMhEyes = false;          // "MetaHuman eyes" ticked (look value mhEyes): MetaHuman's eye shading on the eyeballs
 		bool bMhFace = false;          // "MetaHuman expressions" ticked (mhFace): MetaHuman's emotion loops on the face
 		bool bMhShapes = false;        // "MetaHuman face shapes" ticked (mhShapes): MetaHuman's shapes wrapped onto the head
+		bool bMhRig = false;           // "Full MetaHuman face rig" ticked (mhRig): MetaHuman's controls and correctives
+		bool bMhMesh = false;          // "MetaHuman mesh" ticked (mhMesh): a MetaHuman's head shape and face skin on ours
 		float BreastJiggle = 0.0f;     // 0 the default (firm) .. 1 looser and bouncier
 		int32 EarCover = 0;            // headgear test: 0 none, 1 covers the top of the ears, 2 covers them fully
 		bool bOwnFurColour = false;
@@ -980,18 +982,34 @@ namespace
 	}
 
 
-	/** The skin material to show: the 2K one (the mesh's own) or the 4K one (MakeHumanArt makes both). */
-	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K)
+	/** The skin material to show: the 2K one (the mesh's own) or the 4K one (MakeHumanArt makes both); with the MetaHuman
+	 *  mesh ticked, the 4K skin baked onto the MetaHuman head (MI_MH_<base>_Skin4KMH, scan_skin.py's mh pass) when there
+	 *  is one, whichever size is picked (its face skin is the point of the tick). */
+	UMaterialInterface* CreatorSkinMaterial(const FString& Base, bool b4K, bool bMhMesh = false)
 	{
 		static TMap<FString, TWeakObjectPtr<UMaterialInterface>> Cache;
-		const FString Name = MakeHumanSkinName(Base) + (b4K ? TEXT("4K") : TEXT(""));
-		if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(Name); Found && Found->IsValid())
+		const auto Load = [](const FString& Name) -> UMaterialInterface*
 		{
-			return Found->Get();
+			if (const TWeakObjectPtr<UMaterialInterface>* Found = Cache.Find(Name); Found && Found->IsValid())
+			{
+				return Found->Get();
+			}
+			if (Cache.Contains(Name) && Name.EndsWith(TEXT("MH")))
+			{
+				return nullptr;  // looked for before and not made
+			}
+			UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/MakeHuman/%s.%s"), *Name, *Name));
+			Cache.Add(Name, Material);
+			return Material;
+		};
+		if (bMhMesh)
+		{
+			if (UMaterialInterface* Mh = Load(MakeHumanSkinName(Base) + TEXT("4KMH")))
+			{
+				return Mh;
+			}
 		}
-		UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/MakeHuman/%s.%s"), *Name, *Name));
-		Cache.Add(Name, Material);
-		return Material;
+		return Load(MakeHumanSkinName(Base) + (b4K ? TEXT("4K") : TEXT("")));
 	}
 
 	/** Puts a person's sliders on its mesh: morphs, height, skin colour (and the 2K or 4K skin). */
@@ -1004,7 +1022,14 @@ namespace
 		}
 		Pawn.SetMetaHumanFace(P.bMhFace);
 		Pawn.SetMetaHumanShapes(P.bMhShapes);
-		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin))
+		Pawn.SetMetaHumanRig(P.bMhRig);
+		Pawn.SetMetaHumanHeadMesh(P.bMhMesh);
+		Mesh = Pawn.GetMakeHumanMesh();  // the tick box may have put the other body on
+		if (!Mesh)
+		{
+			return;
+		}
+		if (UMaterialInterface* Wanted = CreatorSkinMaterial(P.Looks.MakeHuman, b4KSkin, P.bMhMesh))
 		{
 			// The skin as its own instance (for the markings), made again when the 2K / 4K skin is swapped.
 			const TMap<FString, FCreatorArea>& Areas = CreatorAreas(P.Looks.MakeHuman);
@@ -1058,6 +1083,12 @@ namespace
 		const auto Set = [Mesh](const TCHAR* Name, float Value) { Mesh->SetMorphTarget(Name, FMath::Clamp(Value, 0.0f, 1.0f), false); };
 		Set(P.bFemale ? TEXT("Masculine") : TEXT("Feminine"), P.Sex);
 		Set(TEXT("Older"), P.Older);
+		// The MetaHuman head (mh_headmesh.py: Ada's on women, Taro's on men) in place of the base's own face; every face
+		// slider still adds on top of it.
+		Set(TEXT("MetaHumanHead"), P.bMhMesh ? 1.0f : 0.0f);
+		// ...and a MetaHuman body type's form below it (mh_bodyform.py: f_med_nrw on women, m_med_nrw on men), on our
+		// own skeleton and anatomy.
+		Set(TEXT("MetaHumanBody"), P.bMhMesh ? 1.0f : 0.0f);
 		Set(TEXT("Heavy"), P.Weight);
 		Set(TEXT("Thin"), -P.Weight);
 		Set(TEXT("Muscular"), P.Muscle);
@@ -1396,6 +1427,7 @@ namespace
 		{
 			FString Base = Mesh->GetSkeletalMeshAsset() ? Mesh->GetSkeletalMeshAsset()->GetName() : FString();
 			Base.RemoveFromStart(TEXT("SK_MH_"));
+			Base = MakeHumanBaseOf(Base);  // the MetaHuman-layout head wears the base's grown hair
 			// Under a drawn hat or helmet (or with -CreatorHairHat) the under-a-hat version: pressed flat above the brim, hanging below it.
 			FStrandHairTint Tint;
 			Tint.Ombre = P.HairOmbre;
@@ -2968,6 +3000,11 @@ namespace
 		// used for all pawns spawned from now on keep old stuff"): a look without the key (every new person, random or
 		// made) gets MetaHuman's face shapes; an explicit 0 keeps the old faceunits shapes.
 		P.bMhShapes = Look.Get(TEXT("mhShapes"), 1.0f) > 0.5f;
+		// Off unless ticked (sneed 2026-12-14: the face shapes above stay the default; this one is to compare).
+		P.bMhRig = Look.Get(TEXT("mhRig"), 0.0f) > 0.5f;
+		// Off unless ticked (sneed 2026-12-16: "an option to use our current body and then a new one metahuman mesh body so i
+		// can tick and compare").
+		P.bMhMesh = Look.Get(TEXT("mhMesh"), 0.0f) > 0.5f;
 		switch (FMath::RoundToInt(Look.Get(TEXT("pubic"), 0.0f)))  // none unless picked (sneed 2026-11-26: "default the pubic hair as off")
 		{
 		case 0: P.Pubic = 0; break;

@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Artillery.h"
 #include "ColonySim/Defense.h"
@@ -18,6 +19,7 @@
 #include <iterator>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace colony {
 
@@ -573,9 +575,43 @@ void Things::destroy(Entity thing) {
     if (!registry_.valid(thing)) {
         return;
     }
+    // What a pawn still wears, holds or has in its bag goes with it: nothing may be left owned by a pawn that is
+    // gone (such a game could not be loaded again). Whoever wants it to stay drops it first (CombatSystem::dropGear).
+    if (const Gear* gear = registry_.try_get<Gear>(thing)) {
+        std::vector<Entity> items = gear->apparel;
+        items.insert(items.end(), gear->stowed.begin(), gear->stowed.end());
+        items.insert(items.end(), gear->inventory.begin(), gear->inventory.end());
+        items.push_back(gear->weapon);
+        registry_.remove<Gear>(thing);
+        for (const Entity item : items) {
+            const EquippedBy* by = registry_.valid(item) ? registry_.try_get<EquippedBy>(item) : nullptr;
+            if (by != nullptr && by->pawn == thing) {
+                destroy(item);
+            }
+        }
+    }
     despawn(thing);
     report(EventType::ThingDestroyed, thing);
     registry_.destroy(thing);
+}
+
+bool Things::holeInstead(Entity building) {
+    if (!registry_.valid(building) || !registry_.all_of<Thing, Footprint>(building) || registry_.all_of<ConstructionSite>(building) ||
+        !defs_->get(registry_.get<Thing>(building).def).flag("building.holeWhenBroken")) {
+        return false;
+    }
+    if (HitPoints* hp = registry_.try_get<HitPoints>(building)) {
+        hp->current = std::max(hp->current, 0);
+    }
+    return true;
+}
+
+bool Things::holed(Entity building) const {
+    if (!registry_.valid(building) || !registry_.all_of<Thing>(building) || registry_.all_of<ConstructionSite>(building)) {
+        return false;
+    }
+    const HitPoints* hp = registry_.try_get<HitPoints>(building);
+    return hp != nullptr && hp->current <= 0 && defs_->get(registry_.get<Thing>(building).def).flag("building.holeWhenBroken");
 }
 
 void Things::report(EventType type, Entity thing, CellPos cell) {

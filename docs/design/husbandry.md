@@ -29,9 +29,11 @@ A command that can't be done fails with a reason in plain words (a `CommandFaile
 - A colonist with the **Handling** work type does it (the `Tame` task). The scanner lists marked wild
   animals, nearest first; the job fetches hay or other food the animal eats, walks to the animal, works
   `interactSeconds` (389 s) and then rolls.
-- Chance of one attempt: `(0.5 + 0.05 x Animals level) x (1 - wildness)`. Wildness is the animal def's
-  (deer 0.7, muffalo 0.5, cow 0.25). A failed attempt keeps the mark and the colonist tries again;
-  `AnimalAttemptFailed` is sent, and some animals turn on the handler (Revenge on a failed taming, below).
+- Chance of one attempt, by **taming tier** (sneed 2026-12-15, HusbandryRules `tameTiers`): wildness up to 0.2 is
+  tier 1, 0.4 tier 2, 0.6 tier 3, 0.8 tier 4, the rest tier 5 (a race's `tameTier` overrides). Base chance
+  50/40/30/20/10%, times `1 + 0.05 x Animals level`: level 20 doubles it (100% tier 1, 20% tier 5, the tyrannosaurus).
+  Without tiers in the data, RimWorld's `(0.5 + 0.05 x level) x (1 - wildness)`. A failed attempt keeps the mark and
+  the colonist tries again; `AnimalAttemptFailed` is sent, and a dangerous animal may turn on the handler (below).
 - The animal is fed `0.15 x body size` nutrition by the attempt, from one stack of enough food.
 - On success: the animal's side is the player's (`Faction` 1), `Animal::wild` is false, its home is
   where it stands, the mark is gone and `AnimalTamed` is sent. A tame animal that has wandered can't be
@@ -80,6 +82,8 @@ crosses either, wild or tame, and a fleeing animal turns away from them. Only an
 through, as RimWorld's manhunters break through fences. An animal zone never takes a fence cell, so a zone painted over a fence
 ring keeps its inside, and a ring of fence with a gate makes a pen. A tame animal assigned to a pen that is outside it may walk in
 through a gate (`Map::isFenceGate`); once inside the gate is shut to it again.
+Paths are people's and go over fences, so an animal whose path meets a fence or a door looks for its own way round it, within 24 cells
+of the straight way (2026-12-22; before, only an animal standing in front of the gate got in).
 
 ## Animal beds
 
@@ -92,6 +96,12 @@ bonus); on the ground it heals as before. No bed, or no way there: it sleeps whe
 `husbandry` version 4 (`bed`).
 
 ## Revenge on a failed taming
+
+Since 2026-12-15 (sneed, HusbandryRules `tameAttack`): a **dangerous** animal (`race.predator`, or a race with
+`revengeOnTameFail`) attacks after a failed try with chance `0.1 / (1 + 0.05 x Animals level)` (10% at 0, 5% at 20).
+The handler **runs** (`FighterSystem::runAway`: called up as a defender with `panicUntil`, it falls back and doesn't
+fight for `fleeResponseSeconds`, started after the jobs' step). The animal gives up 100 m from its enemy
+(AnimalRules `revengeGiveUp`), or turns on whoever hits it instead. Without `tameAttack` the race's own chance below counts.
 
 `race.revengeOnTameFail` (the wiki's "manhunter chance (taming)": 30% for wolves, bears, the cougar, the rhinoceros and the
 megasloth, 10% for the boomalope and the ostrich, 0 for farm animals; ours for the lion, raptor and tyrannosaurus) is rolled

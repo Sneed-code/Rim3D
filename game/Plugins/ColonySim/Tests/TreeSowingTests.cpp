@@ -147,7 +147,7 @@ TEST_CASE("Tree sowing: a grown tree in the zone is felled for wood") {
         (void)e;
         wood += thing.def == log ? stack.count : 0;
     }
-    CHECK(wood == 46);
+    CHECK(wood == 64);  // 46 at Plants 8 times the yield of 1 + 5% a level (sneed 2026-12-15)
 }
 
 TEST_CASE("Tree sowing: a cocoa tree gives 20 chocolate and is felled by the harvest") {
@@ -165,7 +165,7 @@ TEST_CASE("Tree sowing: a cocoa tree gives 20 chocolate and is felled by the har
         (void)e;
         chocolate += thing.def == item ? stack.count : 0;
     }
-    CHECK(chocolate == 20);  // Plants 8: the full yield
+    CHECK(chocolate == 28);  // Plants 8: 20 times 1.4 (1 + 5% a level, sneed 2026-12-15)
     const Def& cocoa = f.sim.defs().get(f.def("Plant_Cocoa"));
     CHECK(cocoa.number("plant.growDays") == doctest::Approx(16.0));
     CHECK(cocoa.integer("plant.sowMinSkill") == 8);

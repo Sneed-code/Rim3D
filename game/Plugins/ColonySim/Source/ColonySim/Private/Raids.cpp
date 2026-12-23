@@ -32,6 +32,9 @@ namespace colony {
 
 namespace {
 
+// The part of keepWorkingRadius within which an enemy that isn't aiming at it still stops a hungry colonist's meal.
+constexpr float kRaidsEatingRadius = 0.6f;
+
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
 float raidDist(float ax, float ay, float bx, float by) {
@@ -105,6 +108,7 @@ void raidReadRules(const DefDatabase& defs, RaidRules& r) {
     num("retargetDistance", r.retargetDistance);
     whole("edgeDepth", r.edgeDepth);
     whole("alarmThinkEvery", r.alarmThinkEvery);
+    num("alarmUnseenHours", r.alarmUnseenHours);
     num("sightRange", r.sightRange);
     num("keepWorkingRadius", r.keepWorkingRadius);
     num("defenseLine", r.defenseLine);
@@ -684,6 +688,9 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
                 giveGear(pawn, cell, wear.thing, wear.stuff);
             }
         }
+        if (coldDresser_) {
+            coldDresser_(pawn);
+        }
         giveDefaultShield(pawn, cell, faction);
         Fighter& f = fighters_.enlist(pawn, "raiding");
         f.advances = strategy != RaidStrategy::Siege;
@@ -750,7 +757,10 @@ void RaidSystem::giveGear(Entity pawn, CellPos cell, const std::string& thing, c
     if (item == kNoEntity) {
         return;
     }
-    const DefId made = stuff.empty() ? DefId{} : defs_.idOf("Things", stuff);
+    // Clothes its kind names no fabric for are of cloth: without one they would keep neither cold nor blows off.
+    const Def& def = defs_.get(reg.get<Thing>(item).def);
+    const bool plainClothes = stuff.empty() && def.flag("stuffRequired") && def.text("gear.kind") == "Clothing";
+    const DefId made = stuff.empty() && !plainClothes ? DefId{} : defs_.idOf("Things", plainClothes ? "Cloth" : stuff);
     if (made.valid()) {
         // Made of its stuff, with the hit points that gives (docs/design/shields.md).
         reg.emplace_or_replace<MadeOf>(item, MadeOf{made});
@@ -1293,7 +1303,7 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
             continue;  // a cornered raider fights on wherever it stands
         }
         const CellPos c = cellOf(reg.get<Position>(m));
-        if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+        if (atMapEdge(c, w, h)) {
             leaving.push_back(m);
         }
     }
@@ -1759,6 +1769,18 @@ void RaidSystem::stepStrategies() {
                     dropLoot(m);
                     continue;
                 }
+                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot)) {
+                    // It came round and struggles free (RimWorld's kidnap ends once the captive isn't down). Carried on,
+                    // it would walk its own way against the raider's and the two would stay on the map for good.
+                    dropLoot(m);
+                    if (Fighter* captor = reg.try_get<Fighter>(m); captor != nullptr && squad.state != SquadState::Rout) {
+                        captor->mode = FightMode::Fight;  // nothing to run off with any more: it fights on with the rest
+                        captor->hasGoal = false;
+                        fighters_.replan(m);
+                    }
+                    squad.nextThink = now();
+                    continue;
+                }
                 const Position& p = reg.get<Position>(m);
                 if (things_.spawned(r->loot) && reg.all_of<Kidnapped>(r->loot)) {
                     Position& v = reg.get<Position>(r->loot);
@@ -1767,7 +1789,7 @@ void RaidSystem::stepStrategies() {
                     v.level = p.level;
                 }
                 const CellPos c = cellOf(p);
-                if (c.x <= 1 || c.y <= 1 || c.x >= w - 2 || c.y >= h - 2) {
+                if (atMapEdge(c, w, h)) {
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
                 }
@@ -2086,6 +2108,11 @@ void RaidSystem::thinkAlarm() {
         if (!state_.alarm && !state_.suppressed) {
             setAlarm(true, "enemies spotted");
         }
+    } else if (state_.alarm && !state_.manual &&
+               static_cast<double>(now() - state_.threatSeenAt) >= static_cast<double>(rules_.alarmUnseenHours) * static_cast<double>(kSecondsPerHour)) {
+        // Nobody has seen an enemy for hours: back to work, food and bed, and the alarm sounds again when one shows up. In
+        // the soak runs three mad monkeys that never came near kept a colony at its posts for a day, until it dropped.
+        setAlarm(false, "no enemy seen for a while");
     }
     if (!state_.alarm) {
         return;
@@ -2113,7 +2140,15 @@ void RaidSystem::thinkAlarm() {
 bool RaidSystem::excusedToEat(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Needs* needs = reg.try_get<Needs>(pawn);
-    if (needs == nullptr || !(needs->food < rules_.alarmEatBelow)) {
+    if (needs == nullptr) {
+        return false;
+    }
+    const Worker* worker = reg.try_get<Worker>(pawn);
+    const JobType doing = worker != nullptr ? worker->job.type : JobType::None;
+    // Dead on its feet it is let off to sleep in the same way, for a few hours at least: nine mad cobras 70 m out kept the
+    // alarm on for a day, and two colonists stood at their posts with no rest left (soak, tropical swamp 384 seed 6 day 23).
+    const bool tired = needs->rest < (doing == JobType::LayDown ? rules_.alarmSleptEnough : rules_.alarmSleepBelow);
+    if (!(needs->food < rules_.alarmEatBelow) && !tired) {
         return false;
     }
     // Not with an enemy close by that can see it (keepWorkingRadius, the distance a Keep working colonist stops at): in
@@ -2123,6 +2158,9 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     if (at == nullptr) {
         return true;
     }
+    // One already on its way to a meal goes on unless the enemy is much closer (or aims at it): with a single distance a
+    // hungry Medic 20 m from a mad hare was let off and called back every few seconds, 600 times an hour, and never ate.
+    const bool eating = doing == JobType::Ingest || doing == JobType::LayDown;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
         if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
@@ -2132,7 +2170,10 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
         if (const Fighter* theirs = reg.try_get<Fighter>(other); theirs != nullptr && theirs->mode == FightMode::Flee) {
             continue;
         }
-        if (raidDist(p.x, p.y, at->x, at->y) <= rules_.keepWorkingRadius &&
+        const Fighter* aiming = reg.try_get<Fighter>(other);
+        const float radius = eating && !(aiming != nullptr && aiming->target == pawn) ? rules_.keepWorkingRadius * kRaidsEatingRadius
+                                                                                      : rules_.keepWorkingRadius;
+        if (raidDist(p.x, p.y, at->x, at->y) <= radius &&
             map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing})) {
             return false;
         }

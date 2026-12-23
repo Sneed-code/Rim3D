@@ -10,6 +10,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
@@ -27,12 +28,14 @@
 
 using namespace colony;
 
-#define WINDOW_REQUIRE(...)    \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define WINDOW_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool windowOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                   \
+        CHECK(windowOk);                                      \
+        if (!windowOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {
@@ -232,6 +235,9 @@ TEST_CASE("Windows: a bullet breaks the glass and flies on; above the lintel it 
     const Entity target = windowPawn(*sim, 30, 30);
     const Entity wall = sim->things().spawn("Wall", CellPos{20, 30, 0});
     WINDOW_REQUIRE(sim->windows().add(CellPos{20, 30, 0}));
+    for (int x = 10; x <= 30; ++x) {
+        sim->plants().remove(CellPos{x, 30, 0});  // no tree in the line of fire
+    }
     Rng rng(3);
 
     float x = 0.0f, y = 0.0f, z = 0.0f;

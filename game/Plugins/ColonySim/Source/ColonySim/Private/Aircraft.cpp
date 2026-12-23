@@ -1391,6 +1391,15 @@ bool AircraftSystem::hitTest(float x0, float y0, float z0, float x1, float y1, f
     return found;
 }
 
+void AircraftSystem::repair(uint32_t id, float amount) {
+    Aircraft* a = get(id);
+    const AircraftSpec* s = a != nullptr ? spec(a->def) : nullptr;
+    if (s == nullptr || a->phase == AircraftPhase::Crashing || a->phase == AircraftPhase::Wreck || amount <= 0.0f) {
+        return;
+    }
+    a->hp = std::min(s->maxHp, a->hp + amount);
+}
+
 void AircraftSystem::damage(uint32_t id, float amount, Entity by) {
     (void)by;
     Aircraft* a = get(id);

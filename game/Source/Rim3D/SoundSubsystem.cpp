@@ -475,6 +475,9 @@ void USoundSubsystem::LoadCues()
 			// The cut downloads (not in Git), then our own sounds (in Git: sneed's voices).
 			TArray<FString> Paths = SoundWavsIn(FPaths::Combine(CueFolder, Cue.Name));
 			Paths.Append(SoundWavsIn(FPaths::Combine(OwnFolder, Cue.Name)));
+			// The war machines' sounds Astra made (tools/astra_mechs/install_mechs.py; not in Git, and outside `cues`,
+			// which the sounds step cuts afresh).
+			Paths.Append(SoundWavsIn(FPaths::Combine(SoundFolder(), TEXT("astra"), Cue.Name)));
 			for (const FString& Path : Paths)
 			{
 				if (TSharedPtr<const FSoundClip> Clip = SoundLoadWav(Path))
@@ -1092,6 +1095,9 @@ void USoundSubsystem::PlayVoice(const FCue& Cue, const colony::SoundPlay& Play, 
 	Sounds[Index].VoiceOf = Play.entity;
 	Sounds[Index].VoiceKind = Kind;
 	Voice.Sound = Index;  // AddSound and CutSound leave PawnVoices alone, so the reference still holds
+	Voice.SaidClip = Sounds[Index].Clip;
+	Voice.SaidFrom = Now;
+	Voice.SaidPitch = Sounds[Index].Pitch;
 	if (Kind == colony::SoundVoice::Hit)
 	{
 		Voice.LastHitAt = Now;
@@ -1280,6 +1286,53 @@ FString USoundSubsystem::GetPawnVoice(colony::Entity Pawn) const
 		return Sounds[Voice->Sound].Cue->Name;
 	}
 	return FString();
+}
+
+bool USoundSubsystem::PlayPawnLine(const FString& CueName, colony::Entity Pawn)
+{
+	const FCue* Cue = Cues.Find(CueName);
+	if (!Cue || Pawn == colony::kNoEntity)
+	{
+		return false;
+	}
+	FPawnVoice& Voice = PawnVoices.FindOrAdd(SoundEntityId(Pawn));
+	if (Sounds.IsValidIndex(Voice.Sound) && !Sounds[Voice.Sound].bDead && Sounds[Voice.Sound].VoiceOf == Pawn)
+	{
+		CutSound(Voice.Sound);
+	}
+	FVector Location = Ears;
+	EntityLocation(Pawn, Location);
+	const int32 Index = AddSound(*Cue, Location, false, Pawn, 0);
+	// Spoken, not a grunt or scream: any other voice of the pawn's cuts it, as it cuts a moan.
+	Sounds[Index].VoiceOf = Pawn;
+	Sounds[Index].VoiceKind = colony::SoundVoice::Moan;
+	// A line keeps its own pitch (and its timing, which the smoke test's pictures count on).
+	Sounds[Index].EndsAt += (Sounds[Index].Clip ? Sounds[Index].Clip->Seconds() : 0.0) * (1.0 - 1.0 / Sounds[Index].Pitch);
+	Sounds[Index].Pitch = 1.0f;
+	Voice.Sound = Index;
+	Voice.SaidClip = Sounds[Index].Clip;
+	Voice.SaidFrom = Now;
+	Voice.SaidPitch = 1.0f;
+	return true;
+}
+
+bool USoundSubsystem::GetPawnVoiceClip(colony::Entity Pawn, TSharedPtr<const FSoundClip>& OutClip, float& OutSeconds) const
+{
+	// What the pawn said last, whether or not it is heard (out of hearing its sound is dropped, its lips still move);
+	// a newer voice of the pawn's replaces it, as it cuts the sound.
+	const FPawnVoice* Voice = PawnVoices.Find(SoundEntityId(Pawn));
+	if (!Voice || !Voice->SaidClip.IsValid())
+	{
+		return false;
+	}
+	const float Seconds = static_cast<float>((Now - Voice->SaidFrom) * Voice->SaidPitch);
+	if (Seconds > Voice->SaidClip->Seconds() + 0.3f)
+	{
+		return false;
+	}
+	OutClip = Voice->SaidClip;
+	OutSeconds = Seconds;
+	return true;
 }
 
 float USoundSubsystem::DistanceGain(float NearM, float RangeM, float DistanceM)
@@ -1594,6 +1647,26 @@ const USoundSubsystem::FDefSounds& USoundSubsystem::SoundsOfDef(colony::DefId De
 	return DefSounds.Add(Def.value, Slots);
 }
 
+FString USoundSubsystem::SurfaceAt(const FVector& Location, int32 Level)
+{
+	const UWorld* World = GetWorld();
+	const USimSubsystem* Source = World ? World->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Source || !Source->GetSim())
+	{
+		return TEXT("Dirt");
+	}
+	const colony::Sim& Sim = *Source->GetSim();
+	const colony::Map& Map = Sim.map();
+	const FVector Local = (Location - Source->GetWorldOrigin()) * 0.01;
+	colony::CellPos Cell{FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.X)), 0, Map.width() - 1),
+		FMath::Clamp(FMath::FloorToInt32(static_cast<float>(Local.Y)), 0, Map.height() - 1), FMath::Clamp(Level, 0, colony::Map::kLevels - 1)};
+	while (Cell.level > 0 && Map.terrain(Cell) == colony::Terrain::Air)
+	{
+		--Cell.level;
+	}
+	return UTF8_TO_TCHAR(colony::soundSurfaceOfStep(TCHAR_TO_UTF8(*StepCueAt(Sim, Cell))).c_str());
+}
+
 FString USoundSubsystem::StepCueAt(const colony::Sim& Sim, const colony::CellPos& Cell)
 {
 	colony::Terrain Ground = colony::Terrain::Soil;
@@ -1609,6 +1682,17 @@ FString USoundSubsystem::StepCueAt(const colony::Sim& Sim, const colony::CellPos
 	}
 	else
 	{
+		// A walked-over building that names its own step (the star port's pad slabs and kerbs; visual.sound.step).
+		const colony::Entity Over = Sim.map().buildingAt(Cell);
+		const entt::registry& Reg = Sim.things().registry();
+		if (Over != colony::kNoEntity && Reg.valid(Over) && Reg.all_of<colony::Thing>(Over))
+		{
+			const std::string Own = colony::soundSlot(Sim.defs().get(Reg.get<colony::Thing>(Over).def), "step");
+			if (!Own.empty())
+			{
+				return UTF8_TO_TCHAR(Own.c_str());
+			}
+		}
 		const colony::DefId Floor = Sim.floors().at(Cell);
 		if (Floor.valid())
 		{

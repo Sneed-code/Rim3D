@@ -21,12 +21,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define MOOD_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MOOD_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool moodOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(moodOk);                                      \
+        if (!moodOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

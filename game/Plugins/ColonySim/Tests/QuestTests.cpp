@@ -1,6 +1,7 @@
 // Quests (task Q1, docs/design/quests.md).
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -25,12 +26,13 @@
 
 using namespace colony;
 
-#define QUEST_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define QUEST_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool questOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(questOk, #__VA_ARGS__);                \
+        if (!questOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -159,6 +161,14 @@ TEST_CASE("quests: a wanderer who is accepted joins the colony") {
     CHECK(sim->quests().find(id)->state == QuestState::Completed);
     CHECK(questColonists(*sim) == before + 1);
     CHECK(sim->quests().find(id)->people.size() == 1);
+    // And comes dressed.
+    const entt::registry& reg = sim->things().registry();
+    const Entity joined = sim->quests().find(id)->people.front();
+    const Colonist* who = reg.try_get<Colonist>(joined);
+    QUEST_REQUIRE(who != nullptr);
+    const bool nudist = std::any_of(who->traits.begin(), who->traits.end(), [](const TraitRecord& t) { return t.def == "Nudist"; });
+    const Gear* gear = reg.try_get<Gear>(joined);
+    CHECK((nudist || (gear != nullptr && gear->apparel.size() >= 2)));
 }
 
 TEST_CASE("quests: a supply cache is delivered at once") {
@@ -277,6 +287,7 @@ TEST_CASE("quests: saving and loading keeps open and finished quests, and the ga
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, questDefs());
     QUEST_REQUIRE(loaded.sim != nullptr);
+    loaded.sim->setOutdoorOverride(20.0f);  // a test's own, not in the save
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(loaded.sim->quests().state().quests.size() == 3);
     CHECK(loaded.sim->quests().find(id)->people.size() == sim->quests().find(id)->people.size());
@@ -305,6 +316,7 @@ TEST_CASE("quests: a quest whose person is gone saves and loads to the same game
     const std::vector<uint8_t> bytes = saveSim(*sim);
     SaveLoadResult loaded = loadSim(bytes, questDefs());
     QUEST_REQUIRE(loaded.sim != nullptr);
+    loaded.sim->setOutdoorOverride(20.0f);  // a test's own, not in the save
     CHECK(loaded.sim->stateHash() == sim->stateHash());
     CHECK(saveSim(*loaded.sim) == bytes);
     sim->stepMany(600);

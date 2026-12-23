@@ -437,7 +437,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
                                 continue;  // stairs poke a hole in the ceiling (sneed 2026-12-07)
                             }
                             if (sim.map().upperFloor(at(x, y, 1))) {
-                                continue;  // already laid (the stairs' landing, when the stairs were done before the walls)
+                                continue;  // already laid (the stairs' landing, when they stand before the ring)
                             }
                             sim.submit(PlaceBlueprintCommand{"UpperFloor", "WoodLog", at(x, y, 1), Rot4::North});
                         }

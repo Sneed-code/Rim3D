@@ -120,11 +120,18 @@ class PcQueueTest(unittest.TestCase):
         (self.root / "runner.lock").write_text(f"{os.getppid()} x\n")
         self.assertFalse(pcqueue.Runner(self.root, once=True).takeLock())
 
+    def test_reads_job_with_bom(self):
+        # PowerShell's Set-Content/Out-File write UTF-8 with a byte order mark.
+        path = self.root / "bom.json"
+        path.write_bytes(b"\xef\xbb\xbf" + json.dumps({"id": "x"}).encode())
+        self.assertEqual(pcqueue.pcqRead(path), {"id": "x"})
+
     def test_quiet_hours(self):
-        cfg = {"quietStart": "23:30", "quietEnd": "10:00"}
+        cfg = dict(pcqueue.DEFAULTS)  # 23:30 to 09:00
         self.assertTrue(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 23, 45)))
         self.assertTrue(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 3, 0)))
-        self.assertFalse(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 10, 0)))
+        self.assertFalse(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 9, 0)))
+        self.assertTrue(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 8, 59)))
         self.assertFalse(pcqueue.pcqInQuietHours(cfg, datetime(2026, 12, 9, 15, 0)))
 
     def test_cli_add_status_wait(self):

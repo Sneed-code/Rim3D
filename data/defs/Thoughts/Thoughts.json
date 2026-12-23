@@ -45,13 +45,13 @@
   },
   {
     "defName": "AteFineMeal", "label": "ate a fine meal", "source": "RimWorld",
-    "moodOffset": 5, "durationDays": 0.6, "trigger": "AteFineMeal", "notTrait": "Ascetic",
-    "unverified": ["moodOffset", "durationDays"]
+    "moodOffset": 3, "durationDays": 1, "trigger": "AteFineMeal", "notTrait": "Ascetic", "extendsDuration": true, "healFactor": 0.2,
+    "ours": ["moodOffset", "durationDays", "extendsDuration: sneed 2026-12-15, +3 for a day; another fine meal adds a day to what is left", "healFactor: sneed 2026-12-15, wounds heal 20% faster while the memory lasts (Health.cpp)"]
   },
   {
     "defName": "AteLavishMeal", "label": "ate a lavish meal", "source": "RimWorld",
-    "moodOffset": 12, "durationDays": 0.6, "trigger": "AteLavishMeal", "notTrait": "Ascetic",
-    "unverified": ["moodOffset", "durationDays"]
+    "moodOffset": 5, "durationDays": 1, "trigger": "AteLavishMeal", "notTrait": "Ascetic", "extendsDuration": true, "healFactor": 0.35,
+    "ours": ["moodOffset", "durationDays", "extendsDuration: sneed 2026-12-15, +5 for a day; another lavish meal adds a day to what is left", "healFactor: sneed 2026-12-15, wounds heal 35% faster while the memory lasts (Health.cpp)"]
   },
   {
     "defName": "SleptOnGround", "label": "slept on the ground", "source": "RimWorld",

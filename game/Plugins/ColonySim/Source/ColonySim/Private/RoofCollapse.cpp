@@ -68,6 +68,7 @@ void RoofCollapse::step(Rng& rng) {
         rooms_.update();
         bool moved = dropThinRoofs(rng);
         moved = dropThickRoofs(rng) || moved;
+        moved = dropStructures(rng) || moved;
         moved = dropFloors(rng) || moved;
         if (!moved) {
             break;
@@ -126,6 +127,37 @@ bool RoofCollapse::dropFloors(Rng& rng) {
     return any;
 }
 
+bool RoofCollapse::dropStructures(Rng& rng) {
+    const uint64_t buildings = map_.buildingChanges();
+    const uint64_t floors = map_.upperFloorChanges();
+    if (buildings == structureBuildings_ && floors == structureFloors_) {
+        return false;
+    }
+    structureBuildings_ = buildings;
+    structureFloors_ = floors;
+    const std::vector<CellPos> falling = rooms_.unsupportedStructures();
+    std::vector<Entity> gone;
+    for (const CellPos& c : falling) {
+        const Entity building = map_.buildingAt(c);
+        if (building == kNoEntity || std::find(gone.begin(), gone.end(), building) != gone.end()) {
+            continue;
+        }
+        gone.push_back(building);
+        if (beforeDestroy_) {
+            beforeDestroy_(building);
+        }
+        things_.destroy(building);
+        // It comes down on whatever is under it.
+        const CellPos below{c.x, c.y, c.level - 1};
+        if (map_.inBounds(below)) {
+            crush(below, Kind::Structure, rng);
+        } else {
+            report(c, Kind::Structure, 0);
+        }
+    }
+    return !gone.empty();
+}
+
 void RoofCollapse::crush(CellPos c, Kind kind, Rng& rng) {
     entt::registry& reg = things_.registry();
     const bool thick = kind == Kind::Thick;
@@ -139,7 +171,10 @@ void RoofCollapse::crush(CellPos c, Kind kind, Rng& rng) {
             return;
         }
         hp->current -= thingDamage;
-        if (hp->current <= 0) {
+        if (hp->current <= 0 && !things_.holeInstead(thing)) {
+            if (beforeDestroy_) {
+                beforeDestroy_(thing);
+            }
             things_.destroy(thing);
         }
     };
@@ -238,6 +273,9 @@ void RoofCollapse::dropFloor(CellPos c, Rng& rng) {
     // A building on a floor that falls is lost.
     const Entity building = map_.buildingAt(c);
     if (building != kNoEntity) {
+        if (beforeDestroy_) {
+            beforeDestroy_(building);
+        }
         things_.destroy(building);
         ++hurt;
     }
@@ -253,7 +291,7 @@ void RoofCollapse::report(CellPos c, Kind kind, int hurt) {
     Event event;
     event.type = EventType::RoofCollapsed;
     event.cell = c;
-    event.message = kind == Kind::Thin ? "roof" : (kind == Kind::Thick ? "mountain" : "floor");
+    event.message = kind == Kind::Thin ? "roof" : (kind == Kind::Thick ? "mountain" : (kind == Kind::Floor ? "floor" : "structure"));
     event.count = hurt;
     events_->push_back(std::move(event));
 }
@@ -279,7 +317,7 @@ bool RoofCollapse::restore(const RoofCollapseSaved& saved) {
     }
     rooms_.restoreUnsupportedRoofs(saved.pending);
     collapses_ = saved.collapses;
-    thickBuildings_ = thickRock_ = floorBuildings_ = floorChanges_ = ~uint64_t{0};
+    thickBuildings_ = thickRock_ = floorBuildings_ = floorChanges_ = structureBuildings_ = structureFloors_ = ~uint64_t{0};
     return true;
 }
 

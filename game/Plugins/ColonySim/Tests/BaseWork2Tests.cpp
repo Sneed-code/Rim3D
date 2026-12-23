@@ -17,12 +17,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define BW2_REQUIRE(...)       \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BW2_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool bw2Ok = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(bw2Ok, #__VA_ARGS__);                \
+        if (!bw2Ok) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

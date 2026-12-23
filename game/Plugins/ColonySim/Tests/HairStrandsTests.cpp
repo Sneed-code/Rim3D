@@ -7,12 +7,13 @@
 
 using namespace colony;
 
-#define HAIR_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define HAIR_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool hairOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(hairOk, #__VA_ARGS__);                \
+        if (!hairOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 // docs/design/hair-physics.md. sneed (2026-11-19): long hair clipped through the body; hair must obey physics and rest

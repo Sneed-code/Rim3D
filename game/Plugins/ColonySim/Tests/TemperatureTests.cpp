@@ -1,3 +1,4 @@
+#include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Doors.h"
 #include "ColonySim/Health.h"
@@ -25,15 +26,28 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define TEMP_REQUIRE(...)      \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TEMP_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool tempOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(tempOk);                                      \
+        if (!tempOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {
+
+// A split cooler as a player builds it (sneed 2026-12-15): the cooler in the wall and its outdoor unit on the cell behind,
+// which it needs to work (the unit is left out where something already stands there).
+Entity tempCooler(Sim& sim, CellPos cell, Rot4 rot) {
+    const Entity cooler = sim.things().spawn("Cooler", cell, 1, rot);
+    const CellPos behind = companionCellOf(cell, rot);
+    if (cooler != kNoEntity && sim.map().inBounds(behind) && sim.map().buildingAt(behind) == kNoEntity) {
+        sim.things().spawn("CoolerCompressor", behind, 1, rot);
+    }
+    return cooler;
+}
 
 // The game's real data: the climate numbers, the heaters and the hediffs are part of what is tested.
 std::shared_ptr<const DefDatabase> tempDefs() {
@@ -252,7 +266,7 @@ TEST_CASE("Temperature: a heater warms a room to its limit and holds it, a coole
     {
         auto sim = tempSim(40.0f);
         tempRing(*sim, 10, 10, 16, 16, {CellPos{13, 16, 0}});
-        TEMP_REQUIRE(sim->things().spawn("Cooler", CellPos{13, 16, 0}, 1, Rot4::South) != kNoEntity);
+        TEMP_REQUIRE(tempCooler(*sim, CellPos{13, 16, 0}, Rot4::South) != kNoEntity);
         sim->rooms().update();
         tempClock = 0;
         tempHours(*sim, 48.0);
@@ -619,7 +633,7 @@ TEST_CASE("Temperature: a thermostat sets what a heater or cooler holds, and it 
         tempRing(*sim, 10, 10, 16, 16);
         tempRing(*sim, 16, 10, 22, 16, {CellPos{22, 12, 0}});
         heater = sim->things().spawn("Heater", CellPos{12, 12, 0});
-        cooler = sim->things().spawn("Cooler", CellPos{22, 12, 0}, 1, Rot4::West);  // in the east wall, cold side in
+        cooler = tempCooler(*sim, CellPos{22, 12, 0}, Rot4::West);  // in the east wall, cold side in
         sim->rooms().update();
         return sim;
     };
@@ -694,7 +708,7 @@ TEST_CASE("Temperature: a cooler stands in a wall, cools the room it faces and b
     auto sim = tempSim(30.0f);
     tempRing(*sim, 10, 10, 16, 16, {CellPos{16, 13, 0}});
     tempRing(*sim, 16, 10, 22, 16, {CellPos{16, 13, 0}});
-    const Entity cooler = sim->things().spawn("Cooler", CellPos{16, 13, 0}, 1, Rot4::West);
+    const Entity cooler = tempCooler(*sim, CellPos{16, 13, 0}, Rot4::West);
     TEMP_REQUIRE(cooler != kNoEntity);
     sim->rooms().update();
     CellPos cold;
@@ -731,7 +745,7 @@ TEST_CASE("Temperature: a cooler works less the hotter its back, nothing with a 
         auto sim = tempSim(30.0f);
         tempRing(*sim, 10, 10, 16, 16, {CellPos{16, 13, 0}});
         tempRing(*sim, 16, 10, 22, 16, {CellPos{16, 13, 0}});
-        const Entity cooler = sim->things().spawn("Cooler", CellPos{16, 13, 0}, 1, Rot4::West);
+        const Entity cooler = tempCooler(*sim, CellPos{16, 13, 0}, Rot4::West);
         TEMP_REQUIRE(cooler != kNoEntity);
         sim->rooms().update();
         tempClock = 0;
@@ -761,7 +775,7 @@ TEST_CASE("Temperature: a cooler works less the hotter its back, nothing with a 
     {
         auto sim = tempSim(40.0f);
         tempRing(*sim, 10, 10, 16, 16, {CellPos{13, 16, 0}});
-        const Entity cooler = sim->things().spawn("Cooler", CellPos{13, 16, 0}, 1, Rot4::North);
+        const Entity cooler = tempCooler(*sim, CellPos{13, 16, 0}, Rot4::North);
         TEMP_REQUIRE(cooler != kNoEntity);
         sim->rooms().update();
         tempClock = 0;
@@ -773,7 +787,7 @@ TEST_CASE("Temperature: a cooler works less the hotter its back, nothing with a 
     {
         auto sim = tempSim(35.0f);
         tempRing(*sim, 10, 10, 14, 14, {CellPos{12, 14, 0}});
-        const Entity cooler = sim->things().spawn("Cooler", CellPos{12, 14, 0}, 1, Rot4::South);
+        const Entity cooler = tempCooler(*sim, CellPos{12, 14, 0}, Rot4::South);
         TEMP_REQUIRE(cooler != kNoEntity);
         sim->rooms().update();
         std::string why;

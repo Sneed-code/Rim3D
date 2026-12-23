@@ -91,6 +91,11 @@ All in `data/defs/Rules/ParkourRules.json`: RimWorld has no parkour, so they are
   climb back the other way at 12 fps (`parkour_slow`); fails on a hips pop: over 30 cm in a frame, or for a frame slower
   than 40 fps over what a 12 m/s body (the end of a drop off a run) covers in it. A frame is judged by the longer of it
   and the frame before (the smoke may tick before the pawns move, so a hitch's movement shows a frame late).
+- A slow frame's long step off the middle of a wall's top (2026-12-22): `startDrop` looked for the ground only the shortest
+  carry ahead, still over the top, and refused, so the sim's body stood stuck on the wall while the player's own ran a metre
+  ahead and snapped back. It now looks from the edge the run crosses (test in `ParkourTests`).
+- The end of a roll or a landing hands the hips from the placed pose back to the walk over the clip's blend-out, with the
+  bones already final (`LandFadeOffset`), instead of in one frame.
 - Slow frames (2026-12-08): the player's local walk is swept in 10 cm pieces, so a long frame's step goes up to a face
   (its push then climbs) instead of standing still; while the sim carries the body the local place follows the sim's, so
   the walk sent when a move ends doesn't pull it back; a finished move's fading clip is placed at the weight drawn.

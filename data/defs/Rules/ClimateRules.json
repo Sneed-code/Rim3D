@@ -12,11 +12,14 @@
     "windGustDays": 0.25,
     "windGustRange": [0.25, 1.75],
     "windMax": 1.5,
+    "windLevels": [0.45, 1.3, 1.9],
+    "windTurnDays": 1.0,
+    "windWander": 0.125,
     "rainDeteriorationFactor": 5,
     "snowMeltBelow10PerDegreeSquared": 0.058,
     "snowMeltAbove10PerDegree": 0.58,
     "unverified": ["dayCyclePhase", "randomVariationAmplitude", "transitionHours"],
-    "ours": ["windGustDays", "windGustRange", "randomVariationDays", "defaultMeanTemperature", "snowPercentPerHourAtRate1"],
+    "ours": ["windGustDays", "windGustRange", "windLevels", "windTurnDays", "windWander", "randomVariationDays", "defaultMeanTemperature", "snowPercentPerHourAtRate1"],
     "note": "snowSpeed* and the melt numbers are the wiki's Snow page (depth in percent; melt in percent of depth, applied once per game hour here, which is ours). dayCyclePhase is the share of a day added to the time of day before the cosine, so the day is coldest about 04:20 and warmest about 16:20; the wiki doesn't give it."
   }
 ]

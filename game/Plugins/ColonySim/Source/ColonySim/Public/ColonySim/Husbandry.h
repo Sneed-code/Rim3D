@@ -96,6 +96,16 @@ struct HusbandryRules {
     double feedSeconds = 20.0;        // hand-feeding a hungry animal
     double skillChanceBase = 0.5;     // an attempt's chance is (base + perLevel x Animals level) x ...
     double skillChancePerLevel = 0.05;
+    // Taming tiers (sneed 2026-12-15): tier i+1 holds animals of wildness up to tameTierMaxWildness[i] (the last tier
+    // the rest; a race's `tameTier` overrides it) and has base chance tameTierChance[i]. The chance is that times
+    // (1 + tameSkillPerLevel x Animals level): level 20 doubles it. Empty: RimWorld's wildness formula.
+    std::vector<double> tameTierMaxWildness;
+    std::vector<double> tameTierChance;
+    double tameSkillPerLevel = 0.05;
+    // A failed try on a dangerous animal (a predator, or a race with revengeOnTameFail) makes it attack with this
+    // chance, divided by (1 + tameAttackSkillPerLevel x level): 10% at 0, 5% at 20. Negative: the race's own chance.
+    double tameAttackChance = -1.0;
+    double tameAttackSkillPerLevel = 0.05;
     double feedNutritionPerBodySize = 0.15;  // food a taming or training attempt feeds the animal
     double handReach = 1.6;           // metres from the animal a handler works
     double holdRadius = 6.0;          // an animal a handler is walking to stands still within this
@@ -117,7 +127,8 @@ struct HusbandryRules {
     // Small game is a small target: the shooting distance shrinks with the animal's size against a standing man's (the height
     // of the point shooters aim at), to this power. 0 keeps the same distance for every animal (ours).
     double huntSizeExponent = 1.0;
-    double huntMaxSeconds = 900.0;     // a hunt that has not killed its target in this long is given up
+    double huntMaxSeconds = 900.0;     // a hunt without a hit for this long, from the first chance of a shot, is given up
+    double huntReachSeconds = 7200.0;  // ... and one that never got near enough for a shot, after this long (ours)
     double huntAvoidManhunterChance = 0.1;  // hunters skip animals that turn manhunter when hurt at this chance or more (ours)
     double huntRepathSeconds = 3.0;    // a hunter walking at a moving animal looks for a new path this often
     double butcherEfficiencyBase = 0.75;
@@ -162,6 +173,8 @@ public:
     // Called when an animal learns Haul (true) or stops being a hauler (false: released, or dead):
     // the sim makes it a worker of the job system and takes it off again.
     void setHaulerHook(std::function<void(Entity, bool)> hook) { haulerHook_ = std::move(hook); }
+    // Called when a failed taming try makes the animal attack the handler (the handler runs: sneed 2026-12-15).
+    void setTameAttackHook(std::function<void(Entity handler, Entity animal)> hook) { tameAttackHook_ = std::move(hook); }
     const HusbandryRules& rules() const { return rules_; }
 
     // ---- Commands. Each returns false, with a reason in plain words, when it can't be done.
@@ -213,6 +226,10 @@ public:
     uint32_t wantedMask(Entity animal) const;
     // An attempt's chance for a handler of that Animals level: 0 to 1.
     double tameChance(int skill, Entity animal) const;
+    // The taming tier, 1 (easy, 50% base) to 5 (hard, 10%: the tyrannosaurus); 0 when the rules have no tiers.
+    int tameTier(Entity animal) const;
+    // The chance a failed taming try makes the animal attack, for a handler of that Animals level (0: never).
+    double tameAttackChance(int skill, Entity animal) const;
     double trainChance(int skill, Entity animal) const;
     // Nutrition a taming or training attempt feeds the animal.
     double feedNutrition(Entity animal) const;
@@ -299,6 +316,9 @@ private:
     struct Kind {
         int trainability = 0;
         double wildness = 0.0;
+        int tameTier = 0;          // the race's `tameTier`, 0: by wildness
+        bool dangerous = false;    // a predator, or a race with revengeOnTameFail
+        double revenge = 0.0;      // the race's revengeOnTameFail
         int diet = 2;  // index into HusbandryRules::dietFoods
         float bodySize = 1.0f;
     };
@@ -331,6 +351,7 @@ private:
     mutable std::vector<std::pair<AnimalZoneId, bool>> penCache_;
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, bool)> haulerHook_;
+    std::function<void(Entity, Entity)> tameAttackHook_;
 };
 
 }  // namespace colony

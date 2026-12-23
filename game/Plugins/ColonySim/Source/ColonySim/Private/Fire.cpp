@@ -560,7 +560,7 @@ void Fire::burnThings(CellPos c, FireCell& fire, float damage, Rng& rng) {
     if (building != kNoEntity && thingFlammability(building) > 0.0f) {
         if (HitPoints* hp = reg.try_get<HitPoints>(building)) {
             hp->current -= fireRoundRandom(damage, rng);
-            if (hp->current <= 0) {
+            if (hp->current <= 0 && !things_.holeInstead(building)) {
                 burnUp(building);
             }
         }
@@ -640,6 +640,9 @@ void Fire::spreadFrom(CellPos c, const FireCell& fire, int64_t now, int index, s
         }
         if (ember && emberBlocked(c, off[0], off[1])) {
             continue;
+        }
+        if (shelter_ && shelter_(n) && !shelter_(c)) {
+            continue;  // behind glass (docs/design/glass-houses.md)
         }
         const float flam = flammabilityAt(n);
         if (!(flam > 0.0f)) {

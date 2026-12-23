@@ -31,12 +31,13 @@ using namespace colony;
 
 // docs/design/body-motion.md. sneed's rule, which these tests guard: a clip that moves the body moves it through the
 
-#define MOTION_REQUIRE(...)    \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define MOTION_REQUIRE(...)                                   \
+    do {                                                      \
+        const bool motionOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(motionOk, #__VA_ARGS__);                \
+        if (!motionOk) {                                      \
+            return;                                           \
+        }                                                     \
     } while (0)
 
 namespace {

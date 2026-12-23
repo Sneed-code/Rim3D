@@ -21,12 +21,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define WEATHER_REQUIRE(...)   \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define WEATHER_REQUIRE(...)                                   \
+    do {                                                       \
+        const bool weatherOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                    \
+        CHECK(weatherOk);                                      \
+        if (!weatherOk) {                                      \
+            return;                                            \
+        }                                                      \
     } while (0)
 
 namespace {
@@ -502,6 +504,48 @@ TEST_CASE("Weather: wind follows the weather and drifts, and power reads it") {
     Sim bare(weatherSimSettings(6, 64), nullptr);
     bare.stepMany(5 * 3600);
     CHECK(bare.weather().wind() == 1.0);
+}
+
+TEST_CASE("Weather: the wind has a direction that wanders, an uncapped strength and a named level") {
+    auto defs = weatherRealDefs();
+    Sim sim(weatherSimSettings(6, 64), defs);
+    sim.submit(SetWeatherCommand{"Clear", 1000.0f});
+    const WindDirection start = sim.weather().windDirection();
+    double widest = 1.0;  // smallest dot product with the first direction seen
+    bool sawCalmOrBreezy = false;
+    bool sawWindy = false;
+    for (int hour = 0; hour < 6 * 24; ++hour) {
+        sim.stepMany(3600);
+        const WindDirection d = sim.weather().windDirection();
+        CHECK(d.x * d.x + d.y * d.y == doctest::Approx(1.0).epsilon(1e-6));
+        widest = std::min(widest, d.x * start.x + d.y * start.y);
+        const Weather& w = sim.weather();
+        CHECK(w.wind() == doctest::Approx(std::min(w.windStrength(), 1.5)));
+        sawCalmOrBreezy |= w.windLevel() == WindLevel::Calm || w.windLevel() == WindLevel::Breezy;
+        sawWindy |= w.windLevel() == WindLevel::Windy;
+    }
+    // It wanders, but stays within an eighth of a turn either side of where it prevails (a quarter turn at most).
+    CHECK(widest < 0.9999);
+    CHECK(widest > -0.01);
+    CHECK(sawCalmOrBreezy);
+    CHECK(sawWindy);
+    // A thunderstorm's gusts go past the turbines' cap, and its top gusts are a storm.
+    sim.submit(SetWeatherCommand{"RainyThunderstorm", 1000.0f});
+    sim.stepMany(3 * 3600);
+    double strongest = 0.0;
+    for (int hour = 0; hour < 3 * 24; ++hour) {
+        sim.stepMany(3600);
+        strongest = std::max(strongest, sim.weather().windStrength());
+    }
+    CHECK(strongest > 1.6);
+    CHECK(strongest <= 1.5 * 1.75 + 1e-9);
+    CHECK(std::string(windLevelName(WindLevel::Storm)) == "storm winds");
+    // The same seed blows the same way.
+    Sim twin(weatherSimSettings(6, 64), defs);
+    twin.stepMany(3600);
+    Sim other(weatherSimSettings(6, 64), defs);
+    other.stepMany(3600);
+    CHECK(twin.weather().windDirection().x == other.weather().windDirection().x);
 }
 
 TEST_CASE("Weather: rain wears things under the open sky five times as fast, and not otherwise") {

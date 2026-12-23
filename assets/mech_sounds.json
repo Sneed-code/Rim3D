@@ -1,0 +1,8083 @@
+{
+ "note": "Made by tools/astra_mechs/wire_mechs.py from the Astra manifests: per war-machine model, `events` are sounds at a time (s) in a clip (by role) from a bone, `states` the cues the actor plays as its state changes, `fx` its effect bones (Fx_Spark_n, Fx_Smoke_n, Fx_Fire_n, Fx_Leak_n, Fx_Core, Fx_Eye ...).",
+ "models": {
+  "Mech_Reaper": {
+   "states": {
+    "aggro": "Mech_Reaper_Aggro",
+    "alert": "Mech_Reaper_Alert",
+    "hurt": "Mech_Reaper_Hurt",
+    "hurtBad": "Mech_Reaper_HurtBad",
+    "stagger": "Mech_Reaper_Stagger",
+    "stunned": "Mech_Reaper_StunnedLoop",
+    "reboot": "Mech_Reaper_Reboot",
+    "death": "Mech_Reaper_Death",
+    "idleLoop": "Mech_Reaper_IdleLoop",
+    "scan": "Mech_Reaper_Scan",
+    "turn": "Mech_Reaper_Turn",
+    "step": "Mech_Reaper_Step",
+    "stepRun": "Mech_Reaper_StepRun",
+    "servo": "Mech_Reaper_Servo",
+    "servoAim": "Mech_Reaper_Shared_Servo_Generic",
+    "domeUp": "Mech_Reaper_Shared_Shield_Up",
+    "domeLoop": "Mech_Reaper_Shared_Shield_Loop",
+    "domeHit": "Mech_Reaper_Shared_Shield_Hit",
+    "domeDown": "Mech_Reaper_Shared_Shield_Down",
+    "sparks": "Mech_Reaper_Shared_Sparks_Loop",
+    "fire": "Mech_Reaper_Shared_Fire_Loop",
+    "leak": "Mech_Reaper_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Reaper_Shared_ShortCircuit",
+    "plateOff": "Mech_Reaper_Shared_PlateOff",
+    "coreBlast": "Mech_Reaper_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Reaper_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Reaper_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Reaper_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Reaper_Shared_Hit_Heavy",
+    "ricochet": "Mech_Reaper_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Aggro"
+    },
+    {
+     "role": "Attack",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.033,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Attack",
+     "t": 0.167,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.033,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.167,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_L"
+    },
+    {
+     "role": "AttackStab",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "AttackStab",
+     "t": 0.133,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "AttackStab",
+     "t": 0.267,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 0.2,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 0.333,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 0.633,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 0.767,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_L"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 1.067,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Attack_Combo",
+     "t": 1.2,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Attack_Heavy",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Attack_Heavy",
+     "t": 0.867,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Attack_Heavy",
+     "t": 1.0,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Charge",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Charge",
+     "t": 0.167,
+     "cue": "Mech_Reaper_PounceLaunch"
+    },
+    {
+     "role": "Charge",
+     "t": 0.433,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Charge",
+     "t": 0.567,
+     "cue": "Mech_Reaper_BladeHit",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Charge",
+     "t": 0.567,
+     "cue": "Mech_Reaper_PounceLand"
+    },
+    {
+     "role": "Charge",
+     "t": 0.567,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Charge",
+     "t": 0.567,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.2,
+     "cue": "Mech_Reaper_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.267,
+     "cue": "Mech_Reaper_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.3,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.433,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.3,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.433,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Execute_Downed",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Execute_Downed",
+     "t": 0.933,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Execute_Downed",
+     "t": 1.067,
+     "cue": "Mech_Reaper_Execute",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Servo"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Mech_Reaper_StepRun",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.533,
+     "cue": "Mech_Reaper_BladeScrape",
+     "bone": "Fx_BladeTip_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.533,
+     "cue": "Mech_Reaper_StepRun",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 1.533,
+     "cue": "Mech_Reaper_Scan",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Alert"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Death"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.9,
+     "cue": "Mech_Reaper_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Parry",
+     "t": 0.0,
+     "cue": "Mech_Reaper_ServoBig"
+    },
+    {
+     "role": "Parry",
+     "t": 0.133,
+     "cue": "Mech_Reaper_Swing"
+    },
+    {
+     "role": "Parry",
+     "t": 0.267,
+     "cue": "Mech_Reaper_Parry",
+     "bone": "Fx_BladeTip_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.933,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.933,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.4,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.4,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Reaper_Servo"
+    },
+    {
+     "role": "Walk",
+     "t": 0.267,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.767,
+     "cue": "Mech_Reaper_Step",
+     "bone": "Foot_L"
+    }
+   ],
+   "fx": [
+    "Fx_BladeTip_L",
+    "Fx_BladeTip_R",
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_L",
+    "Fx_Fire_R",
+    "Fx_Leak_L",
+    "Fx_Leak_R",
+    "Fx_Smoke_L",
+    "Fx_Smoke_R",
+    "Fx_Spark_ArmL",
+    "Fx_Spark_ArmR",
+    "Fx_Spark_KneeL",
+    "Fx_Spark_KneeR"
+   ]
+  },
+  "Mech_Lancer": {
+   "states": {
+    "aggro": "Mech_Lancer_Aggro",
+    "alert": "Mech_Lancer_Alert",
+    "hurt": "Mech_Lancer_Hurt",
+    "hurtBad": "Mech_Lancer_HurtBad",
+    "stagger": "Mech_Lancer_Stagger",
+    "stunned": "Mech_Lancer_StunnedLoop",
+    "reboot": "Mech_Lancer_Reboot",
+    "death": "Mech_Lancer_Death",
+    "idleLoop": "Mech_Lancer_IdleLoop",
+    "scan": "Mech_Lancer_Scan",
+    "turn": "Mech_Lancer_Turn",
+    "step": "Mech_Lancer_Step",
+    "stepRun": "Mech_Lancer_StepRun",
+    "servo": "Mech_Lancer_Servo",
+    "servoAim": "Mech_Lancer_Shared_Servo_Generic",
+    "domeUp": "Mech_Lancer_Shared_Shield_Up",
+    "domeLoop": "Mech_Lancer_Shared_Shield_Loop",
+    "domeHit": "Mech_Lancer_Shared_Shield_Hit",
+    "domeDown": "Mech_Lancer_Shared_Shield_Down",
+    "sparks": "Mech_Lancer_Shared_Sparks_Loop",
+    "fire": "Mech_Lancer_Shared_Fire_Loop",
+    "leak": "Mech_Lancer_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Lancer_Shared_ShortCircuit",
+    "plateOff": "Mech_Lancer_Shared_PlateOff",
+    "coreBlast": "Mech_Lancer_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Lancer_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Lancer_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Lancer_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Lancer_Shared_Hit_Heavy",
+    "ricochet": "Mech_Lancer_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.067,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Aim",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.467,
+     "cue": "Mech_Lancer_ButtStrike"
+    },
+    {
+     "role": "Death",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.067,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Death",
+     "t": 1.2,
+     "cue": "Mech_Lancer_Shared_WreckCrash_Light",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.067,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.233,
+     "cue": "Mech_Lancer_Shared_WreckCrash_Light",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.267,
+     "cue": "Mech_Lancer_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.633,
+     "cue": "Mech_Lancer_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.033,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.067,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Idle",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Alert"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Kick",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Kick",
+     "t": 0.5,
+     "cue": "Mech_Lancer_Kick",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.033,
+     "cue": "Mech_Lancer_HurtBad"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.067,
+     "cue": "Mech_Lancer_ServoBig"
+    },
+    {
+     "role": "Knockdown",
+     "t": 1.1,
+     "cue": "Mech_Lancer_Shared_WreckCrash_Light",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Lancer_LanceCharge",
+     "bone": "Fx_Charge"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.267,
+     "cue": "Mech_Lancer_LanceShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.333,
+     "cue": "Mech_Lancer_LanceTail",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Charge",
+     "t": 0.0,
+     "cue": "Mech_Lancer_LanceCharge",
+     "bone": "Fx_Charge"
+    },
+    {
+     "role": "Shoot_Charge",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Shoot_Charge",
+     "t": 0.6,
+     "cue": "Mech_Lancer_LanceShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Charge",
+     "t": 0.667,
+     "cue": "Mech_Lancer_LanceTail",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.433,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.767,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.067,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.433,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.767,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.067,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.7,
+     "cue": "Mech_Lancer_Stomp",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Reboot"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.8,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.2,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.4,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.8,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.2,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Vent",
+     "t": 0.033,
+     "cue": "Mech_Lancer_Vent"
+    },
+    {
+     "role": "Vent",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Walk",
+     "t": 0.067,
+     "cue": "Mech_Lancer_Servo"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.933,
+     "cue": "Mech_Lancer_Step",
+     "bone": "Foot_1"
+    }
+   ],
+   "fx": [
+    "Fx_Charge",
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Mech_Dragoon": {
+   "states": {
+    "aggro": "Mech_Dragoon_Aggro",
+    "alert": "Mech_Dragoon_Alert",
+    "hurt": "Mech_Dragoon_Hurt",
+    "hurtBad": "Mech_Dragoon_HurtBad",
+    "stagger": "Mech_Dragoon_Stagger",
+    "stunned": "Mech_Dragoon_StunnedLoop",
+    "reboot": "Mech_Dragoon_Reboot",
+    "death": "Mech_Dragoon_Death",
+    "idleLoop": "Mech_Dragoon_IdleLoop",
+    "scan": "Mech_Dragoon_Scan",
+    "turn": "Mech_Dragoon_Turn",
+    "step": "Mech_Dragoon_Step",
+    "stepRun": "Mech_Dragoon_StepRun",
+    "servo": "Mech_Dragoon_Servo",
+    "servoAim": "Mech_Dragoon_Shared_Servo_Generic",
+    "domeUp": "Mech_Dragoon_Shared_Shield_Up",
+    "domeLoop": "Mech_Dragoon_Shared_Shield_Loop",
+    "domeHit": "Mech_Dragoon_Shared_Shield_Hit",
+    "domeDown": "Mech_Dragoon_Shared_Shield_Down",
+    "sparks": "Mech_Dragoon_Shared_Sparks_Loop",
+    "fire": "Mech_Dragoon_Shared_Fire_Loop",
+    "leak": "Mech_Dragoon_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Dragoon_Shared_ShortCircuit",
+    "plateOff": "Mech_Dragoon_Shared_PlateOff",
+    "coreBlast": "Mech_Dragoon_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Dragoon_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Dragoon_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Dragoon_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Dragoon_Shared_Hit_Heavy",
+    "ricochet": "Mech_Dragoon_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Aggro"
+    },
+    {
+     "role": "Aim",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Scan"
+    },
+    {
+     "role": "Attack",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.167,
+     "cue": "Mech_Dragoon_LegStab",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Attack",
+     "t": 0.8,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.267,
+     "cue": "Mech_Dragoon_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.267,
+     "cue": "Mech_Dragoon_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Deploy",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Deploy"
+    },
+    {
+     "role": "Deploy",
+     "t": 1.2,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Deploy",
+     "t": 1.2,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Deploy",
+     "t": 1.2,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Deploy",
+     "t": 1.2,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Deployed_Idle",
+     "t": 0.933,
+     "cue": "Mech_Dragoon_Alert",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.333,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.333,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Hurt"
+    },
+    {
+     "role": "Hop_Back",
+     "t": 0.067,
+     "cue": "Mech_Dragoon_Hop"
+    },
+    {
+     "role": "Hop_Back",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Hop_Back",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Hop_Back",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Hop_Back",
+     "t": 0.733,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Idle",
+     "t": 1.333,
+     "cue": "Mech_Dragoon_Scan",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.8,
+     "cue": "Mech_Dragoon_Alert",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_HurtBad"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.867,
+     "cue": "Mech_Dragoon_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Rangefinder",
+     "bone": "Fx_Laser"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.333,
+     "cue": "Mech_Dragoon_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_NeedleTail",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Deployed",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Rangefinder",
+     "bone": "Fx_Laser"
+    },
+    {
+     "role": "Shoot_Deployed",
+     "t": 0.533,
+     "cue": "Mech_Dragoon_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Deployed",
+     "t": 0.667,
+     "cue": "Mech_Dragoon_NeedleTail",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.567,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.8,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.3,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.533,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.567,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.8,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.3,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.533,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.7,
+     "cue": "Mech_Dragoon_LegStab",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.4,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.033,
+     "cue": "Mech_Dragoon_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.167,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.167,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.067,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.067,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.667,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.667,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.033,
+     "cue": "Mech_Dragoon_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.167,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.167,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.467,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.067,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.067,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.667,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.667,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Undeploy",
+     "t": 0.0,
+     "cue": "Mech_Dragoon_Undeploy"
+    },
+    {
+     "role": "Undeploy",
+     "t": 1.0,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Undeploy",
+     "t": 1.0,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Undeploy",
+     "t": 1.0,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Undeploy",
+     "t": 1.0,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.633,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.633,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.9,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.9,
+     "cue": "Mech_Dragoon_Step",
+     "bone": "Foot_4"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_Laser",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Leak_3",
+    "Fx_Leak_4",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Mech_Centroid": {
+   "states": {
+    "aggro": "Mech_Centroid_Aggro",
+    "alert": "Mech_Centroid_Alert",
+    "hurt": "Mech_Centroid_Hurt",
+    "hurtBad": "Mech_Centroid_HurtBad",
+    "stagger": "Mech_Centroid_Stagger",
+    "stunned": "Mech_Centroid_StunnedLoop",
+    "reboot": "Mech_Centroid_Reboot",
+    "death": "Mech_Centroid_Death",
+    "idleLoop": "Mech_Centroid_IdleLoop",
+    "scan": "Mech_Centroid_Scan",
+    "turn": "Mech_Centroid_Turn",
+    "step": "Mech_Centroid_Step",
+    "stepRun": "Mech_Centroid_StepRun",
+    "servo": "Mech_Centroid_Servo",
+    "servoAim": "Mech_Centroid_Shared_Servo_Generic",
+    "domeUp": "Mech_Centroid_Shared_Shield_Up",
+    "domeLoop": "Mech_Centroid_Shared_Shield_Loop",
+    "domeHit": "Mech_Centroid_Shared_Shield_Hit",
+    "domeDown": "Mech_Centroid_Shared_Shield_Down",
+    "sparks": "Mech_Centroid_Shared_Sparks_Loop",
+    "fire": "Mech_Centroid_Shared_Fire_Loop",
+    "leak": "Mech_Centroid_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Centroid_Shared_ShortCircuit",
+    "plateOff": "Mech_Centroid_Shared_PlateOff",
+    "coreBlast": "Mech_Centroid_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Centroid_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Centroid_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Centroid_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Centroid_Shared_Hit_Heavy",
+    "ricochet": "Mech_Centroid_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Aggro"
+    },
+    {
+     "role": "Attack",
+     "t": 0.067,
+     "cue": "Mech_Centroid_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Ram"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Attack",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Attack",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 0.067,
+     "cue": "Mech_Centroid_ServoBig"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Crush"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Centroid_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.033,
+     "cue": "Mech_Centroid_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death",
+     "t": 1.467,
+     "cue": "Mech_Centroid_SegmentClank"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Centroid_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.033,
+     "cue": "Mech_Centroid_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.467,
+     "cue": "Mech_Centroid_SegmentClank"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.033,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.1,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Centroid_SegmentClank"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.167,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.167,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.267,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.333,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.367,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.367,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.433,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.433,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.5,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.5,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.533,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.533,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.567,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Centroid_StepRun",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Alert"
+    },
+    {
+     "role": "Ram",
+     "t": 0.067,
+     "cue": "Mech_Centroid_ServoBig"
+    },
+    {
+     "role": "Ram",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Ram"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Ram",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Ram",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Rear_Down",
+     "t": 0.1,
+     "cue": "Mech_Centroid_ServoBig"
+    },
+    {
+     "role": "Rear_Up",
+     "t": 0.1,
+     "cue": "Mech_Centroid_RearUp"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.3,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.0,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.167,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.333,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.5,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.667,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 0.833,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.0,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.167,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.333,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.5,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.667,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Loop",
+     "t": 1.833,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.0,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.167,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.333,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.5,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.667,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 0.833,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.0,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.167,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.333,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_1"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.5,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_2"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.667,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_3"
+    },
+    {
+     "role": "Shoot_Spin",
+     "t": 1.833,
+     "cue": "Mech_Centroid_BlasterShot",
+     "bone": "Muzzle_4"
+    },
+    {
+     "role": "Spin_Down",
+     "t": 0.1,
+     "cue": "Mech_Centroid_SpinDown"
+    },
+    {
+     "role": "Spin_Up",
+     "t": 0.1,
+     "cue": "Mech_Centroid_SpinUp"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Centroid_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.533,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.9,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.033,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.533,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.9,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Centroid_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.033,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.533,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.9,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.033,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.167,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.3,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.4,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.433,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.533,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.667,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.8,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.9,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.933,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 2.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Walk",
+     "t": 0.067,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Walk",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Walk",
+     "t": 0.1,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Centroid_SegmentClank"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Walk",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Walk",
+     "t": 0.233,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Walk",
+     "t": 0.267,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Walk",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.367,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Walk",
+     "t": 0.467,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Walk",
+     "t": 0.467,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Walk",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.5,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Walk",
+     "t": 0.567,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_15"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_12"
+    },
+    {
+     "role": "Walk",
+     "t": 0.633,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.7,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_13"
+    },
+    {
+     "role": "Walk",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Walk",
+     "t": 0.733,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_10"
+    },
+    {
+     "role": "Walk",
+     "t": 0.767,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_11"
+    },
+    {
+     "role": "Walk",
+     "t": 0.833,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_16"
+    },
+    {
+     "role": "Walk",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.867,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Walk",
+     "t": 0.967,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_9"
+    },
+    {
+     "role": "Walk",
+     "t": 0.967,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_14"
+    },
+    {
+     "role": "Walk",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 1.0,
+     "cue": "Mech_Centroid_Step",
+     "bone": "Foot_6"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Smoke_3",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Mech_Militor": {
+   "states": {
+    "aggro": "Mech_Militor_Aggro",
+    "alert": "Mech_Militor_Alert",
+    "hurt": "Mech_Militor_Hurt",
+    "hurtBad": "Mech_Militor_HurtBad",
+    "stagger": "Mech_Militor_Stagger",
+    "stunned": "Mech_Militor_StunnedLoop",
+    "reboot": "Mech_Militor_Reboot",
+    "death": "Mech_Militor_Death",
+    "idleLoop": "Mech_Militor_IdleLoop",
+    "scan": "Mech_Militor_Scan",
+    "turn": "Mech_Militor_Turn",
+    "step": "Mech_Militor_Step",
+    "stepRun": "Mech_Militor_StepRun",
+    "servo": "Mech_Militor_Servo",
+    "domeUp": "Mech_Militor_Shared_Shield_Up",
+    "domeLoop": "Mech_Militor_Shared_Shield_Loop",
+    "domeHit": "Mech_Militor_Shared_Shield_Hit",
+    "domeDown": "Mech_Militor_Shared_Shield_Down",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Militor_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.233,
+     "cue": "Mech_Militor_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.833,
+     "cue": "Mech_Militor_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.033,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.267,
+     "cue": "Mech_Militor_Headbutt"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Militor_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.1,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Militor_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.333,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hop"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.033,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.033,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Dodge_L",
+     "t": 0.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hop"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.033,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.033,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Dodge_R",
+     "t": 0.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.267,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.433,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.567,
+     "cue": "Mech_Militor_StepRun",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.2,
+     "cue": "Mech_Militor_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.0,
+     "cue": "Mech_Militor_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.733,
+     "cue": "Mech_Militor_Scan"
+    },
+    {
+     "role": "Idle",
+     "t": 2.6,
+     "cue": "Mech_Militor_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.4,
+     "cue": "Mech_Militor_Alert"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.067,
+     "cue": "Mech_Militor_HurtBad"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.7,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Reload",
+     "t": 0.133,
+     "cue": "Mech_Militor_Reload"
+    },
+    {
+     "role": "Reload",
+     "t": 0.867,
+     "cue": "Mech_Militor_Pump"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.167,
+     "cue": "Mech_Militor_ShotgunShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.367,
+     "cue": "Mech_Militor_Pump",
+     "bone": "Slide"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.0,
+     "cue": "Mech_Militor_Servo"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.167,
+     "cue": "Mech_Militor_ShotgunShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.367,
+     "cue": "Mech_Militor_Pump",
+     "bone": "Slide"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.6,
+     "cue": "Mech_Militor_ShotgunShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.8,
+     "cue": "Mech_Militor_Pump",
+     "bone": "Slide"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.0,
+     "cue": "Mech_Militor_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.967,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.367,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.0,
+     "cue": "Mech_Militor_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.967,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.367,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.033,
+     "cue": "Mech_Militor_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Militor_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.467,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.7,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.933,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.167,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Militor_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.467,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.7,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.933,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.167,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.4,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.533,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.733,
+     "cue": "Mech_Militor_Step",
+     "bone": "Foot_R"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_L",
+    "Fx_Fire_R",
+    "Fx_Leak_L",
+    "Fx_Leak_R",
+    "Fx_Smoke_L",
+    "Fx_Smoke_R",
+    "Fx_Spark_HipL",
+    "Fx_Spark_HipR",
+    "Fx_Spark_ShinL",
+    "Fx_Spark_ShinR"
+   ]
+  },
+  "Mech_Scorcher": {
+   "states": {
+    "aggro": "Mech_Scorcher_Aggro",
+    "alert": "Mech_Scorcher_Alert",
+    "hurt": "Mech_Scorcher_Hurt",
+    "hurtBad": "Mech_Scorcher_HurtBad",
+    "stagger": "Mech_Scorcher_Stagger",
+    "stunned": "Mech_Scorcher_StunnedLoop",
+    "reboot": "Mech_Scorcher_Reboot",
+    "death": "Mech_Scorcher_Death",
+    "idleLoop": "Mech_Scorcher_IdleLoop",
+    "scan": "Mech_Scorcher_Scan",
+    "turn": "Mech_Scorcher_Turn",
+    "step": "Mech_Scorcher_Step",
+    "stepRun": "Mech_Scorcher_StepRun",
+    "servo": "Mech_Scorcher_Servo",
+    "servoAim": "Mech_Scorcher_Shared_Servo_Generic",
+    "domeUp": "Mech_Scorcher_Shared_Shield_Up",
+    "domeLoop": "Mech_Scorcher_Shared_Shield_Loop",
+    "domeHit": "Mech_Scorcher_Shared_Shield_Hit",
+    "domeDown": "Mech_Scorcher_Shared_Shield_Down",
+    "sparks": "Mech_Scorcher_Shared_Sparks_Loop",
+    "fire": "Mech_Scorcher_Shared_Fire_Loop",
+    "leak": "Mech_Scorcher_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Scorcher_Shared_ShortCircuit",
+    "plateOff": "Mech_Scorcher_Shared_PlateOff",
+    "coreBlast": "Mech_Scorcher_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Scorcher_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Scorcher_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Scorcher_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Scorcher_Shared_Hit_Heavy",
+    "ricochet": "Mech_Scorcher_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Aggro"
+    },
+    {
+     "role": "Aim",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.3,
+     "cue": "Mech_Scorcher_LegSlash",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Attack",
+     "t": 0.3,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Attack",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.467,
+     "cue": "Mech_Scorcher_TankHiss",
+     "bone": "Fx_FuelLeak_1"
+    },
+    {
+     "role": "Death",
+     "t": 0.833,
+     "cue": "Mech_Scorcher_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.467,
+     "cue": "Mech_Scorcher_TankHiss",
+     "bone": "Fx_FuelLeak_1"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.833,
+     "cue": "Mech_Scorcher_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Flame_End",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_FlameEnd"
+    },
+    {
+     "role": "Flame_Loop",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Flame_Start",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Flame_Start",
+     "t": 0.3,
+     "cue": "Mech_Scorcher_FlameStart",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Scorcher_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Scorcher_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.067,
+     "cue": "Mech_Scorcher_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Alert"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_HurtBad"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Pounce"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.767,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.767,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.767,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Pounce",
+     "t": 0.767,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.4,
+     "cue": "Mech_Scorcher_FlameStart",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.033,
+     "cue": "Mech_Scorcher_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.433,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.567,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.733,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.9,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.067,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.2,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.033,
+     "cue": "Mech_Scorcher_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.433,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.567,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.733,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.9,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.067,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.2,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.167,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.167,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.5,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Scorcher_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.5,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.133,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Scorcher_Step",
+     "bone": "Foot_4"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_FuelLeak_1",
+    "Fx_FuelLeak_2",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Leak_3",
+    "Fx_Leak_4",
+    "Fx_Nozzle",
+    "Fx_PilotLight",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Mech_Termite": {
+   "states": {
+    "aggro": "Mech_Termite_Aggro",
+    "alert": "Mech_Termite_Alert",
+    "hurt": "Mech_Termite_Hurt",
+    "hurtBad": "Mech_Termite_HurtBad",
+    "stagger": "Mech_Termite_Stagger",
+    "stunned": "Mech_Termite_StunnedLoop",
+    "reboot": "Mech_Termite_Reboot",
+    "death": "Mech_Termite_Death",
+    "idleLoop": "Mech_Termite_IdleLoop",
+    "scan": "Mech_Termite_Scan",
+    "turn": "Mech_Termite_Turn",
+    "step": "Mech_Termite_Step",
+    "stepRun": "Mech_Termite_StepRun",
+    "servo": "Mech_Termite_Servo",
+    "servoAim": "Mech_Termite_Shared_Servo_Generic",
+    "domeUp": "Mech_Termite_Shared_Shield_Up",
+    "domeLoop": "Mech_Termite_Shared_Shield_Loop",
+    "domeHit": "Mech_Termite_Shared_Shield_Hit",
+    "domeDown": "Mech_Termite_Shared_Shield_Down",
+    "sparks": "Mech_Termite_Shared_Sparks_Loop",
+    "fire": "Mech_Termite_Shared_Fire_Loop",
+    "leak": "Mech_Termite_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Termite_Shared_ShortCircuit",
+    "plateOff": "Mech_Termite_Shared_PlateOff",
+    "coreBlast": "Mech_Termite_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Termite_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Termite_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Termite_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Termite_Shared_Hit_Heavy",
+    "ricochet": "Mech_Termite_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Termite_Aggro"
+    },
+    {
+     "role": "Aim",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.467,
+     "cue": "Mech_Termite_Ram",
+     "bone": "Grinder"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Crush_Downed",
+     "t": 0.9,
+     "cue": "Mech_Termite_Crush",
+     "bone": "Grinder"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Termite_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.933,
+     "cue": "Mech_Termite_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Termite_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.067,
+     "cue": "Mech_Termite_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Deploy",
+     "t": 0.0,
+     "cue": "Mech_Termite_Deploy"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Termite_StepRun",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Hit",
+     "t": 0.0,
+     "cue": "Mech_Termite_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.0,
+     "cue": "Mech_Termite_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.0,
+     "cue": "Mech_Termite_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.0,
+     "cue": "Mech_Termite_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.0,
+     "cue": "Mech_Termite_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.0,
+     "cue": "Mech_Termite_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Termite_Alert"
+    },
+    {
+     "role": "Ram_Charge",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Ram_Charge",
+     "t": 0.8,
+     "cue": "Mech_Termite_Ram",
+     "bone": "Grinder"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.6,
+     "cue": "Mech_Termite_ThumpShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.767,
+     "cue": "Mech_Termite_ShellWhistle",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Heavy",
+     "t": 0.0,
+     "cue": "Mech_Termite_ServoBig"
+    },
+    {
+     "role": "Shoot_Heavy",
+     "t": 0.8,
+     "cue": "Mech_Termite_ThumpShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_Heavy",
+     "t": 0.967,
+     "cue": "Mech_Termite_ShellWhistle",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.0,
+     "cue": "Mech_Termite_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.0,
+     "cue": "Mech_Termite_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.1,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.467,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Termite_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Termite_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Termite_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.367,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.633,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.867,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_6"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_8"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_5"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Termite_Step",
+     "bone": "Foot_7"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4",
+    "Fx_Spark_5",
+    "Fx_Spark_6"
+   ]
+  },
+  "Mech_Juggernaut": {
+   "states": {
+    "aggro": "Mech_Juggernaut_Aggro",
+    "alert": "Mech_Juggernaut_Alert",
+    "hurt": "Mech_Juggernaut_Hurt",
+    "hurtBad": "Mech_Juggernaut_HurtBad",
+    "stagger": "Mech_Juggernaut_Stagger",
+    "stunned": "Mech_Juggernaut_StunnedLoop",
+    "reboot": "Mech_Juggernaut_Reboot",
+    "death": "Mech_Juggernaut_Death",
+    "idleLoop": "Mech_Juggernaut_IdleLoop",
+    "scan": "Mech_Juggernaut_Scan",
+    "turn": "Mech_Juggernaut_Turn",
+    "step": "Mech_Juggernaut_Step",
+    "stepRun": "Mech_Juggernaut_StepRun",
+    "servo": "Mech_Juggernaut_Servo",
+    "servoAim": "Mech_Juggernaut_Shared_Servo_Generic",
+    "domeUp": "Mech_Juggernaut_Shared_Shield_Up",
+    "domeLoop": "Mech_Juggernaut_Shared_Shield_Loop",
+    "domeHit": "Mech_Juggernaut_Shared_Shield_Hit",
+    "domeDown": "Mech_Juggernaut_Shared_Shield_Down",
+    "sparks": "Mech_Juggernaut_Shared_Sparks_Loop",
+    "fire": "Mech_Juggernaut_Shared_Fire_Loop",
+    "leak": "Mech_Juggernaut_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Juggernaut_Shared_ShortCircuit",
+    "plateOff": "Mech_Juggernaut_Shared_PlateOff",
+    "coreBlast": "Mech_Juggernaut_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Juggernaut_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Juggernaut_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Juggernaut_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Juggernaut_Shared_Hit_Heavy",
+    "ricochet": "Mech_Juggernaut_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Aggro",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Aggro",
+     "t": 1.5,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Attack",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.567,
+     "cue": "Mech_Juggernaut_ClawSwing",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Attack",
+     "t": 0.8,
+     "cue": "Mech_Juggernaut_ClawHit",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Attack",
+     "t": 0.933,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.167,
+     "cue": "Mech_Juggernaut_ClawSwing",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.4,
+     "cue": "Mech_Juggernaut_ClawHit",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Charge",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_Leap"
+    },
+    {
+     "role": "Charge",
+     "t": 0.733,
+     "cue": "Mech_Juggernaut_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Charge",
+     "t": 0.733,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Charge",
+     "t": 0.733,
+     "cue": "Mech_Juggernaut_Land",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Charge",
+     "t": 0.8,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Claw_Sweep",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "Claw_Sweep",
+     "t": 0.8,
+     "cue": "Mech_Juggernaut_ClawSwing",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Claw_Sweep",
+     "t": 1.033,
+     "cue": "Mech_Juggernaut_ClawHit",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Claw_Sweep",
+     "t": 1.433,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Juggernaut_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.067,
+     "cue": "Mech_Juggernaut_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Juggernaut_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.733,
+     "cue": "Mech_Juggernaut_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Servo"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.133,
+     "cue": "Mech_Juggernaut_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Juggernaut_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.4,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.633,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.633,
+     "cue": "Mech_Juggernaut_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.9,
+     "cue": "Mech_Juggernaut_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.9,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Grab_Throw",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "Grab_Throw",
+     "t": 0.733,
+     "cue": "Mech_Juggernaut_Grab",
+     "bone": "Grab_R"
+    },
+    {
+     "role": "Grab_Throw",
+     "t": 1.567,
+     "cue": "Mech_Juggernaut_Throw",
+     "bone": "Grab_R"
+    },
+    {
+     "role": "Grab_Throw",
+     "t": 1.9,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 1.633,
+     "cue": "Mech_Juggernaut_Scan",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.6,
+     "cue": "Mech_Juggernaut_Alert",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Roar",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Roar",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Roar",
+     "t": 1.733,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Slam",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "Slam",
+     "t": 1.233,
+     "cue": "Mech_Juggernaut_Slam",
+     "bone": "Fx_SlamPoint"
+    },
+    {
+     "role": "Slam",
+     "t": 1.6,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.1,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.1,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.067,
+     "cue": "Mech_Juggernaut_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.9,
+     "cue": "Mech_Juggernaut_Stomp",
+     "bone": "Fx_StompPoint"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.533,
+     "cue": "Mech_Juggernaut_Stomp",
+     "bone": "Fx_StompPoint"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.733,
+     "cue": "Mech_Juggernaut_VentSteam",
+     "bone": "Fx_Vent_L"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 2.167,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Juggernaut_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Servo"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.033,
+     "cue": "Mech_Juggernaut_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Servo"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.7,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.1,
+     "cue": "Mech_Juggernaut_Servo"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 1.133,
+     "cue": "Mech_Juggernaut_KnuckleStep",
+     "bone": "Foot_4"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_SlamPoint",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4",
+    "Fx_StompPoint",
+    "Fx_Vent_L",
+    "Fx_Vent_R"
+   ]
+  },
+  "Mech_Legionary": {
+   "states": {
+    "aggro": "Mech_Legionary_Aggro",
+    "alert": "Mech_Legionary_Alert",
+    "hurt": "Mech_Legionary_Hurt",
+    "hurtBad": "Mech_Legionary_HurtBad",
+    "stagger": "Mech_Legionary_Stagger",
+    "stunned": "Mech_Legionary_StunnedLoop",
+    "reboot": "Mech_Legionary_Reboot",
+    "death": "Mech_Legionary_Death",
+    "idleLoop": "Mech_Legionary_IdleLoop",
+    "scan": "Mech_Legionary_Scan",
+    "turn": "Mech_Legionary_Turn",
+    "step": "Mech_Legionary_Step",
+    "stepRun": "Mech_Legionary_StepRun",
+    "servo": "Mech_Legionary_Servo",
+    "servoAim": "Mech_Legionary_Shared_Servo_Generic",
+    "domeUp": "Mech_Legionary_Shared_Shield_Up",
+    "domeLoop": "Mech_Legionary_Shared_Shield_Loop",
+    "domeHit": "Mech_Legionary_Shared_Shield_Hit",
+    "domeDown": "Mech_Legionary_Shared_Shield_Down",
+    "sparks": "Mech_Legionary_Shared_Sparks_Loop",
+    "fire": "Mech_Legionary_Shared_Fire_Loop",
+    "leak": "Mech_Legionary_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Legionary_Shared_ShortCircuit",
+    "plateOff": "Mech_Legionary_Shared_PlateOff",
+    "coreBlast": "Mech_Legionary_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Legionary_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Legionary_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Legionary_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Legionary_Shared_Hit_Heavy",
+    "ricochet": "Mech_Legionary_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.667,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Aim",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.067,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.4,
+     "cue": "Mech_Legionary_BarrelClub"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.167,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.267,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Mech_Legionary_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.567,
+     "cue": "Mech_Legionary_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "GetUp",
+     "t": 0.0,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Legionary_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 1.4,
+     "cue": "Mech_Legionary_Scan",
+     "bone": "Fx_Eye"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Alert"
+    },
+    {
+     "role": "Kick",
+     "t": 0.067,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Kick",
+     "t": 0.533,
+     "cue": "Mech_Legionary_Kick"
+    },
+    {
+     "role": "Kick",
+     "t": 0.967,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.0,
+     "cue": "Mech_Legionary_HurtBad"
+    },
+    {
+     "role": "Knockdown",
+     "t": 0.833,
+     "cue": "Mech_Legionary_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Reload",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Reload"
+    },
+    {
+     "role": "Reload",
+     "t": 1.033,
+     "cue": "Mech_Legionary_Servo"
+    },
+    {
+     "role": "Shield_Deploy",
+     "t": 0.0,
+     "cue": "Mech_Legionary_ShieldDeploy",
+     "bone": "Fx_Shield"
+    },
+    {
+     "role": "Shield_Retract",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Shared_Shield_Down",
+     "bone": "Fx_Shield"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.067,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.367,
+     "cue": "Mech_Legionary_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Shoot_AP",
+     "t": 0.067,
+     "cue": "Mech_Legionary_ServoBig"
+    },
+    {
+     "role": "Shoot_AP",
+     "t": 0.467,
+     "cue": "Mech_Legionary_NeedleShot",
+     "bone": "Muzzle"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.067,
+     "cue": "Mech_Legionary_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.533,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.7,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.067,
+     "cue": "Mech_Legionary_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.533,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.7,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.367,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.733,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.1,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.467,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.8,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Legionary_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.367,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.733,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.1,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.467,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.8,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.333,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.933,
+     "cue": "Mech_Legionary_Step",
+     "bone": "Foot_1"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Shield",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Mech_Centurion": {
+   "states": {
+    "aggro": "Mech_Centurion_Aggro",
+    "alert": "Mech_Centurion_Alert",
+    "hurt": "Mech_Centurion_Hurt",
+    "hurtBad": "Mech_Centurion_HurtBad",
+    "stagger": "Mech_Centurion_Stagger",
+    "stunned": "Mech_Centurion_StunnedLoop",
+    "reboot": "Mech_Centurion_Reboot",
+    "death": "Mech_Centurion_Death",
+    "idleLoop": "Mech_Centurion_IdleLoop",
+    "scan": "Mech_Centurion_Scan",
+    "turn": "Mech_Centurion_Turn",
+    "step": "Mech_Centurion_Step",
+    "stepRun": "Mech_Centurion_StepRun",
+    "servo": "Mech_Centurion_Servo",
+    "servoAim": "Mech_Centurion_Shared_Servo_Generic",
+    "domeUp": "Mech_Centurion_ShieldRaise",
+    "domeLoop": "Mech_Centurion_ShieldLoop",
+    "domeHit": "Mech_Centurion_ShieldHit",
+    "domeDown": "Mech_Centurion_ShieldBreak",
+    "sparks": "Mech_Centurion_Shared_Sparks_Loop",
+    "fire": "Mech_Centurion_Shared_Fire_Loop",
+    "leak": "Mech_Centurion_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Centurion_Shared_ShortCircuit",
+    "plateOff": "Mech_Centurion_Shared_PlateOff",
+    "coreBlast": "Mech_Centurion_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Centurion_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Centurion_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Centurion_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Centurion_Shared_Hit_Heavy",
+    "ricochet": "Mech_Centurion_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Aggro"
+    },
+    {
+     "role": "Aggro",
+     "t": 0.6,
+     "cue": "Mech_Centurion_ServoBig",
+     "bone": "Fx_Smoke_L"
+    },
+    {
+     "role": "Aim",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.0,
+     "cue": "Mech_Centurion_BlasterCharge"
+    },
+    {
+     "role": "Attack",
+     "t": 0.5,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_L"
+    },
+    {
+     "role": "Death",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Death",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death",
+     "t": 1.167,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Death",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.233,
+     "cue": "Mech_Centurion_Shared_WreckCrash_Heavy"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.167,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.167,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.3,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.467,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.767,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.767,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.9,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.9,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Gallop",
+     "t": 1.067,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 1.067,
+     "cue": "Mech_Centurion_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Alert"
+    },
+    {
+     "role": "Leg_Swipe",
+     "t": 0.0,
+     "cue": "Mech_Centurion_ServoBig"
+    },
+    {
+     "role": "Leg_Swipe",
+     "t": 0.8,
+     "cue": "Mech_Centurion_LegSwipe",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Leg_Swipe",
+     "t": 1.5,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Shield_Break",
+     "t": 0.0,
+     "cue": "Mech_Centurion_ShieldBreak"
+    },
+    {
+     "role": "Shield_Break",
+     "t": 0.433,
+     "cue": "Mech_Centurion_Shared_ShortCircuit",
+     "bone": "Fx_Stack_L"
+    },
+    {
+     "role": "Shield_Break",
+     "t": 0.567,
+     "cue": "Mech_Centurion_Shared_ShortCircuit",
+     "bone": "Fx_Stack_R"
+    },
+    {
+     "role": "Shield_Raise",
+     "t": 0.0,
+     "cue": "Mech_Centurion_ShieldRaise"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.0,
+     "cue": "Mech_Centurion_BlasterCharge"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.233,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_L"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.0,
+     "cue": "Mech_Centurion_BlasterCharge"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.3,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_L"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.533,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_R"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 0.767,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_L"
+    },
+    {
+     "role": "Shoot_Burst",
+     "t": 1.0,
+     "cue": "Mech_Centurion_BlasterShot",
+     "bone": "Muzzle_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.667,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.933,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.4,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.633,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.667,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.933,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.4,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.633,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.0,
+     "cue": "Mech_Centurion_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.2,
+     "cue": "Mech_Centurion_Stomp",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.933,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Centurion_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.1,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.267,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.6,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.767,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.033,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.433,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.433,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.6,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.833,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.833,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 1.0,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 1.0,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 1.233,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 1.233,
+     "cue": "Mech_Centurion_Servo",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 1.4,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 1.4,
+     "cue": "Mech_Centurion_Step",
+     "bone": "Foot_4"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_L",
+    "Fx_Fire_R",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Leak_3",
+    "Fx_Leak_4",
+    "Fx_ShieldCenter",
+    "Fx_Smoke_L",
+    "Fx_Smoke_R",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4",
+    "Fx_Stack_L",
+    "Fx_Stack_R"
+   ]
+  },
+  "Mech_Disruptor": {
+   "states": {
+    "aggro": "Mech_Disruptor_Aggro",
+    "alert": "Mech_Disruptor_Alert",
+    "hurt": "Mech_Disruptor_Hurt",
+    "hurtBad": "Mech_Disruptor_HurtBad",
+    "stagger": "Mech_Disruptor_Stagger",
+    "stunned": "Mech_Disruptor_StunnedLoop",
+    "reboot": "Mech_Disruptor_Reboot",
+    "death": "Mech_Disruptor_Death",
+    "idleLoop": "Mech_Disruptor_IdleLoop",
+    "scan": "Mech_Disruptor_Scan",
+    "turn": "Mech_Disruptor_Turn",
+    "step": "Mech_Disruptor_Step",
+    "stepRun": "Mech_Disruptor_StepRun",
+    "servo": "Mech_Disruptor_Servo",
+    "servoAim": "Mech_Disruptor_Shared_Servo_Generic",
+    "interference": "Mech_Disruptor_Interference",
+    "domeUp": "Mech_Disruptor_Shared_Shield_Up",
+    "domeLoop": "Mech_Disruptor_Shared_Shield_Loop",
+    "domeHit": "Mech_Disruptor_Shared_Shield_Hit",
+    "domeDown": "Mech_Disruptor_Shared_Shield_Down",
+    "sparks": "Mech_Disruptor_Shared_Sparks_Loop",
+    "fire": "Mech_Disruptor_Shared_Fire_Loop",
+    "leak": "Mech_Disruptor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Disruptor_Shared_ShortCircuit",
+    "plateOff": "Mech_Disruptor_Shared_PlateOff",
+    "coreBlast": "Mech_Disruptor_Shared_CoreBlast",
+    "wreckHeavy": "Mech_Disruptor_Shared_WreckCrash_Heavy",
+    "wreckLight": "Mech_Disruptor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Disruptor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Disruptor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Disruptor_Shared_Ricochet",
+    "empPulse": "Mech_Disruptor_EMPPulse",
+    "empCharge": "Mech_Disruptor_EMPCharge",
+    "hackLock": "Mech_Disruptor_HackLock",
+    "hackLoop": "Mech_Disruptor_HackLoop"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Aggro"
+    },
+    {
+     "role": "Arc_Zap",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_ServoBig"
+    },
+    {
+     "role": "Arc_Zap",
+     "t": 0.6,
+     "cue": "Mech_Disruptor_ArcZap",
+     "bone": "Fx_Arc_L"
+    },
+    {
+     "role": "Arc_Zap",
+     "t": 0.6,
+     "cue": "Mech_Disruptor_ArcZap",
+     "bone": "Fx_Arc_R"
+    },
+    {
+     "role": "Array_Deploy",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_ArrayDeploy"
+    },
+    {
+     "role": "Array_Retract",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_ArrayRetract"
+    },
+    {
+     "role": "Attack",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_ServoBig"
+    },
+    {
+     "role": "Attack",
+     "t": 0.867,
+     "cue": "Mech_Disruptor_Smash",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_ServoBig"
+    },
+    {
+     "role": "AttackL",
+     "t": 0.867,
+     "cue": "Mech_Disruptor_Smash",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Charge",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_ServoBig"
+    },
+    {
+     "role": "Charge",
+     "t": 1.267,
+     "cue": "Mech_Disruptor_Barge",
+     "bone": "Chassis"
+    },
+    {
+     "role": "Death",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Death"
+    },
+    {
+     "role": "Death",
+     "t": 1.467,
+     "cue": "Mech_Disruptor_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 1.467,
+     "cue": "Mech_Disruptor_Shared_WreckCrash_Heavy",
+     "bone": "Fx_Core"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Servo"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Disruptor_StepRun",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.2,
+     "cue": "Mech_Disruptor_StepRun",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Disruptor_StepRun",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.6,
+     "cue": "Mech_Disruptor_StepRun",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Hit",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0.033,
+     "cue": "Mech_Disruptor_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Scan"
+    },
+    {
+     "role": "Idle_Alert",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Alert"
+    },
+    {
+     "role": "Shoot",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_EMPCharge"
+    },
+    {
+     "role": "Shoot",
+     "t": 1.2,
+     "cue": "Mech_Disruptor_EMPPulse",
+     "bone": "Fx_EMP"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.067,
+     "cue": "Mech_Disruptor_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.333,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.067,
+     "cue": "Mech_Disruptor_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.333,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 0.1,
+     "cue": "Mech_Disruptor_ServoBig"
+    },
+    {
+     "role": "Stomp_Downed",
+     "t": 1.167,
+     "cue": "Mech_Disruptor_Stomp",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Stunned_Recover",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Reboot"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Turn"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.233,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.133,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.567,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_L90",
+     "t": 1.567,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Turn"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.233,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 0.667,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.133,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.567,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Turn_R90",
+     "t": 1.567,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_4"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Mech_Disruptor_Servo"
+    },
+    {
+     "role": "Walk",
+     "t": 0.3,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_2"
+    },
+    {
+     "role": "Walk",
+     "t": 0.3,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_3"
+    },
+    {
+     "role": "Walk",
+     "t": 0.9,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_1"
+    },
+    {
+     "role": "Walk",
+     "t": 0.9,
+     "cue": "Mech_Disruptor_Step",
+     "bone": "Foot_4"
+    }
+   ],
+   "fx": [
+    "Fx_Arc_L",
+    "Fx_Arc_R",
+    "Fx_Core",
+    "Fx_EMP",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Fire_2",
+    "Fx_HackBeam",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Leak_3",
+    "Fx_Leak_4",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  }
+ }
+}

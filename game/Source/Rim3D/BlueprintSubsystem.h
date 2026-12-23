@@ -17,6 +17,8 @@ struct FSavedBlueprintFile
 	FString Name;
 	colony::SavedBlueprint Blueprint;
 	FDateTime Stamp;
+	/** A pre-made blueprint shipped with the game (data/blueprints): read only, listed first. */
+	bool bPreset = false;
 };
 
 /**
@@ -29,6 +31,10 @@ struct FSavedBlueprintFile
  * - Up to 25 saved blueprints are buttons in the tab's box, bottom left. Picking one carries its ghost (the BlueprintPaste
  *   tool): R turns it, a click pastes it as plans (the sim checks each as if planned by hand), right click or Esc stops.
  *   Right click on a saved button deletes it (twice to be sure).
+ *
+ * - Pre-made blueprints (data/blueprints/*.json, e.g. the vehicle workshop) are listed first under "Pre-made": pasted
+ *   the same way, never deleted. Their parts can stand on upper levels (BlueprintPart::level): the sim keeps those plans
+ *   until the floor under them is built (Construction::deferredPlans).
  *
  * Nothing here is game state: the files are the player's, the plans go through ordinary PlaceBlueprintCommands.
  */
@@ -43,6 +49,8 @@ public:
 
 	/** Where the files live (Saved/Blueprints). */
 	static FString Folder();
+	/** Where the pre-made ones live (the data folder's blueprints). */
+	FString PresetFolder() const;
 	/** Reads every file in the folder again, newest first. */
 	void ReloadLibrary();
 	const TArray<FSavedBlueprintFile>& GetLibrary() const { return Library; }
@@ -88,8 +96,13 @@ private:
 	/** Fills the stuff of parts saved without one (a laid floor) with one they can be made of. */
 	void FillMissingStuff(const USimSubsystem& Bridge, colony::SavedBlueprint& Blueprint) const;
 	void Say(const FString& Text);
+	/** Adds the blueprint files of `Dir` to the library. */
+	void ReadFolder(const FString& Dir, bool bPresets);
+	/** One button of the panel's list. */
+	void DrawLibraryButton(int32 Index, float TileWidth, float ButtonHeight, float Scale);
 
-	TArray<FSavedBlueprintFile> Library;
+	TArray<FSavedBlueprintFile> Library;  // pre-made first (PresetCount of them), then the saved ones, newest first
+	int32 PresetCount = 0;
 	bool bLibraryRead = false;
 	bool bSetting = false;
 	bool bNaming = false;

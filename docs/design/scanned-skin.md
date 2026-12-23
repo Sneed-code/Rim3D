@@ -109,3 +109,22 @@ padding past the seam got baked in as a band about 8 texels wide, 10-15% less gr
 finds the source seam points (`uv_seam_points`: a point used with two UVs, or on an open edge), bakes a fade
 (`seam_weight`, 0 at the seam to 1 at 8 mm), and scales the scanned detail by it (colour ratio, normal, cavity,
 roughness), so at the seam the MakeHuman skin shows through untouched. About 8% of the skin is touched at all.
+
+**Second pass (sneed 2026-12-16, the line was still there).** Two causes, both fixed in `scan_skin_blend.py`:
+
+- About a hundred of the female anatomy's inner faces are thin slivers on the texture, laid right across the waist
+  and down to both hips. They baked the crotch's colour (and the groin tone step) over those texels: a thin line round
+  the waist and two faint diagonals. `make_target_object` already left out faces with over 12x the usual texture area
+  per body area; it now also leaves out faces with over 12x the usual texture length per body length (5 more faces).
+- Fading the scan's detail out at the MetaHuman's seams left a plain band. `seam_fill` now has each texel near a seam
+  borrow the detail of the nearest clear texel a few texels away (colour, normal, cavity, roughness), and the local
+  tone average skips the padding.
+
+## MetaHuman mesh (sneed 2026-12-16)
+
+With the creator's METAHUMAN MESH box ticked the head takes a real MetaHuman's shape (see `makehuman.md`), and the
+face skin is baked again from that MetaHuman's own head mesh and UVs (`Ada.dna` on women, `Taro.dna` on men, read by
+`mh_dna.py`; `assets/scan_skin.json` "mhMesh"): the bake's MetaHumanHead shape key is on and `fit_face` is skipped,
+since the shapes already match. Output `skin_scan_mh*.png` next to `skin_scan*.png`; the commandlet makes
+`MI_MH_<base>_Skin4KMH`, which the game uses for the ticked look (`CreatorSkinMaterial`). The DNA files are fetched
+from Epic's public MetaHuman-DNA-Calibration repo into `game/Saved/ScanSkin` (never committed).

@@ -29,12 +29,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define BREAK_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BREAK_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool breakOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(breakOk);                                      \
+        if (!breakOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -442,6 +444,28 @@ TEST_CASE("Mental breaks: giving up walks to the map edge and leaves for good") 
     CHECK(sim.mentalBreaks().active(pawn) == false);
 }
 
+TEST_CASE("Mental breaks: what a leaver has in its bag goes with it, and the game loads again") {
+    Sim sim = breakSim();
+    const Entity pawn = breakColonist(sim, CellPos{24, 24, 0});
+    breakColonist(sim, CellPos{20, 20, 0});
+    entt::registry& reg = sim.things().registry();
+    const Entity rifle = sim.things().make(sim.defs().idOf("Things", "Gun_BoltActionRifle"));
+    CHECK(sim.combat().equip(pawn, rifle));
+    const Entity steel = sim.things().make(sim.defs().idOf("Things", "Steel"));
+    reg.get<Gear>(pawn).inventory.push_back(steel);
+    reg.emplace<EquippedBy>(steel, EquippedBy{pawn});
+    sim.step();
+    CHECK(breakStart(sim, pawn, "GiveUp"));
+    BreakLog log;
+    BREAK_REQUIRE(breakRunUntil(sim, log, 4000, [&] { return !sim.things().exists(pawn); }));
+    CHECK_FALSE(reg.valid(rifle));
+    CHECK_FALSE(reg.valid(steel));
+    const SaveLoadResult loaded = loadSim(saveSim(sim), breakDefs());
+    INFO(loaded.error);
+    BREAK_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
+}
+
 TEST_CASE("Mental breaks: a fire-starting spree lights fires near flammable things") {
     Sim sim = breakSim();
     const Entity pawn = breakColonist(sim, CellPos{24, 24, 0});
@@ -521,7 +545,7 @@ TEST_CASE("Mental breaks: only a pyromaniac goes on a fire-starting spree, and i
 TEST_CASE("Mental breaks: a colonist in a break takes no orders, and a drafted one is undrafted") {
     Sim sim = breakSim();
     const Entity pawn = breakColonist(sim, CellPos{24, 24, 0});
-    sim.things().registry().emplace<Posture>(pawn);
+    sim.things().registry().emplace_or_replace<Posture>(pawn);
     sim.step();
     sim.submit(DraftCommand{pawn, true});
     sim.step();

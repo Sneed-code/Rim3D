@@ -190,6 +190,12 @@ TEST_CASE("Crashlanded: the protagonist, five colonists and the starting items")
     const std::vector<Colonist> colonists = colonistsOf(sim);
     CHECK(colonists.size() == 6);
     CHECK(std::count_if(colonists.begin(), colonists.end(), [](const Colonist& c) { return c.protagonist; }) == 1);
+    // You start with nothing learned: every skill at 0 of 20 (sneed 2026-12-15).
+    for (const Colonist& c : colonists) {
+        for (const SkillRecord& skill : c.skills) {
+            CHECK((!c.protagonist || skill.level == 0));
+        }
+    }
     std::set<std::string> names;
     for (const Colonist& c : colonists) names.insert(c.firstName + " " + c.lastName);
     CHECK(names.size() == 6);

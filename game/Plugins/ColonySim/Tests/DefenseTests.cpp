@@ -32,12 +32,14 @@
 
 using namespace colony;
 
-#define DEFN_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define DEFN_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool defnOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(defnOk);                                      \
+        if (!defnOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

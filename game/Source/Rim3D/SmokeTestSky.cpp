@@ -11,6 +11,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "WetnessSubsystem.h"
+#include "WindSubsystem.h"
 #include "SnowSubsystem.h"
 #include "TerrainSubsystem.h"
 
@@ -705,7 +706,108 @@ void USmokeTestSubsystem::BuildSkyPhases()
 	};
 	Phases.Add(MoveTemp(Night));
 
-	// 10. Put everything back to follow the sim and check the level's own sky comes back with Sky.Enable 0.
+	// 10. Wind (docs/design/weather.md "Wind"): the same view of grass and trees held still, then in a storm; then the
+	// weather's own wind, which the wind subsystem follows in strength and direction.
+	const auto Wind = [this]() { return GetWorld()->GetSubsystem<UWindSubsystem>(); };
+	const auto WindView = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const FVector Eye = B->SimToWorld(State->Home.x + 0.5f, State->Home.y + 0.5f, 0) + FVector(0.0, 0.0, 170.0);
+		ViewFrom(Eye, FRotator(-8.0f, 60.0f, 0.0f));
+	};
+	const auto WindPhase = [=, this](const TCHAR* Name, float Force)
+	{
+		FPhase Phase;
+		Phase.Name = Name;
+		Phase.WarmupSeconds = 12.0f;
+		Phase.MeasureSeconds = 3.0f;
+		Phase.ScreenshotAt = 1.0f;
+		Phase.Setup = [=, this]()
+		{
+			Reset();
+			SetClock(15.0f, SkySmokeMidsummer);
+			SetWeather("Clear", 48.0f);
+			SkySmokeSet(TEXT("Wind.ForceDir"), 60.0f);  // blowing away from the camera
+			SkySmokeSet(TEXT("Wind.Force"), Force);
+			WindView();
+		};
+		Phase.Verify = [=, this]()
+		{
+			UWindSubsystem* W = Wind();
+			if (!W)
+			{
+				Fail(FString::Printf(TEXT("%s: UWindSubsystem did not start"), Name));
+				return;
+			}
+			const FVector Dir = W->GetDirection();
+			Notes.Add(FString::Printf(TEXT("%s: wind strength %.2f (forced %.2f) toward (%.2f, %.2f), %.1f m/s, called \"%s\"; plants read it: %d"),
+				Name, W->GetStrength(), Force, Dir.X, Dir.Y, W->GetVelocity().Size() / 100.0, *W->GetLevelName(), W->HasPlantWind() ? 1 : 0));
+			if (!W->HasPlantWind())
+			{
+				Fail(FString::Printf(TEXT("%s: MPC_Wind was not found, so the plants do not follow the wind (art step foliage-materials)"), Name));
+			}
+			if (FMath::Abs(W->GetStrength() - Force) > 0.15f)
+			{
+				Fail(FString::Printf(TEXT("%s: the wind eased to %.2f, wanted %.2f"), Name, W->GetStrength(), Force));
+			}
+			const float Want = FMath::DegreesToRadians(60.0f);
+			if (FVector::DotProduct(Dir, FVector(FMath::Cos(Want), FMath::Sin(Want), 0.0)) < 0.98)
+			{
+				Fail(FString::Printf(TEXT("%s: the wind blows toward (%.2f, %.2f), not 60 degrees"), Name, Dir.X, Dir.Y));
+			}
+		};
+		return Phase;
+	};
+	Phases.Add(WindPhase(TEXT("sky_wind_calm"), 0.0f));
+	Phases.Add(WindPhase(TEXT("sky_wind_storm"), 2.5f));
+
+	FPhase Gale;
+	Gale.Name = TEXT("sky_wind_weather");
+	Gale.WarmupSeconds = 22.0f;  // as sky_rain: three game hours run a few hundred steps a frame
+	Gale.MeasureSeconds = 3.0f;
+	Gale.ScreenshotAt = 1.0f;
+	Gale.Setup = [=, this]()
+	{
+		Reset();
+		SkySmokeSet(TEXT("Wind.Force"), -1.0f);
+		SkySmokeSet(TEXT("Wind.ForceDir"), -1.0f);
+		SetClock(15.0f, SkySmokeMidsummer);
+		SetWeather("RainyThunderstorm", 30.0f);
+		State->StepsWanted = 3 * colony::kSecondsPerHour;
+		WindView();
+	};
+	Gale.OnFrame = [=]() { Advance(); Watch(); };
+	Gale.Verify = [=, this]()
+	{
+		UWindSubsystem* W = Wind();
+		const colony::Sim* Core = SimOf();
+		if (!W || !Core)
+		{
+			Fail(TEXT("sky_wind_weather: no wind subsystem or sim"));
+			return;
+		}
+		const colony::Weather& Weather = Core->weather();
+		const colony::WindDirection D = Weather.windDirection();
+		const FVector Dir = W->GetDirection();
+		Notes.Add(FString::Printf(TEXT("sky_wind_weather: the storm's wind %.2f (%s) toward (%.2f, %.2f); drawn %.2f toward (%.2f, %.2f); readout \"%s\"; %d rain streaks"),
+			Weather.windStrength(), UTF8_TO_TCHAR(colony::windLevelName(Weather.windLevel())), D.x, D.y, W->GetStrength(), Dir.X, Dir.Y,
+			*USkySubsystem::DescribeClimate(*Core), State->MaxRainDrawn));
+		if (State->StepsRun < State->StepsWanted)
+		{
+			Notes.Add(FString::Printf(TEXT("sky_wind_weather: only %lld of %lld steps ran (slow frames); the storm may not be fully in"), State->StepsRun, State->StepsWanted));
+		}
+		if (FMath::Abs(W->GetStrength() - static_cast<float>(Weather.windStrength())) > 0.3f)
+		{
+			Fail(FString::Printf(TEXT("sky_wind_weather: drawn wind %.2f does not follow the weather's %.2f"), W->GetStrength(), Weather.windStrength()));
+		}
+		if (Dir.X * D.x + Dir.Y * D.y < 0.95)
+		{
+			Fail(TEXT("sky_wind_weather: the drawn wind does not blow the weather's way"));
+		}
+	};
+	Phases.Add(MoveTemp(Gale));
+
+	// 11. Put everything back to follow the sim and check the level's own sky comes back with Sky.Enable 0.
 	FPhase Restore;
 	Restore.Name = TEXT("sky_restore");
 	Restore.WarmupSeconds = 2.0f;

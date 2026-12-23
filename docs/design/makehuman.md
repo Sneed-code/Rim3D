@@ -182,6 +182,18 @@ is found leaving out what stands in front of the thighs (`_perineum_heights`), s
 and a swing out against turns (no physics; AnimDynamics let it sag). `-CreatorDemo` (with `-CreatorRecord=<seconds>`)
 moves the sliders by itself for a clip.
 
+## Linear face morphs (sneed 2026-12-14)
+
+A creator morph marked `"linear": true` (one face target file, e.g. MetaHuman's face rig, faces-mocap.md) gets no Blender
+build of its own: `mh_creator.make_linear` learns from the face morphs the build makes anyway (each a single `{mhfaces}/`
+or `{faceunits}/` target, about 100) how every exported point follows the base mesh, and `linear_morphs.LinearMap` lays
+the target on. Per mesh: `sum` (each point a non-negative weighted sum of a few base points, weights summing to 1;
+found by how alike the points moved over the training builds; exact for the anatomy body proxy, eyes, brows, lashes),
+`follow` (the nearest body point, for procedural jewellery and cat ears whose placement is redone per build) or `still`
+(teeth, tongue, tusks; morphs that move the teeth are built in Blender). Checked each build: the body must hit training
+builds left out of the fit within 0.5 mm (measured on the real builds: 0.14 mm; laying on five unseen MetaHuman shapes:
+skin within 0.03 mm), else every linear morph is built in Blender after all. Seconds instead of about an hour.
+
 ## Smoke test `compare`
 
 Three pawns side by side on a cleared flat map in the morning sun: the MakeHuman example woman, a local-only
@@ -449,6 +461,57 @@ has a search box.
 there: nothing is deleted and the set's IK rig and retargeter are reused. New Mixamo downloads go the same way: run
 `mixamo_prep.py` on a folder holding only them (same target rig), copy the prepared FBX next to the others and add
 them to `mixamo.json`, then `-Clips -Only=...` (how the punches went in, 2026-11-17).
+
+## MetaHuman mesh (sneed 2026-12-16)
+
+"in the make a pawn thing you'll have a option to use our current body and then a new one metahuman mesh body so i
+can tick and compare." The creator's METAHUMAN MESH tick box (look key `mhMesh`, default off) turns on one creator
+morph, `MetaHumanHead`: our head moved onto a real MetaHuman's head (Ada on women, Taro on men, from Epic's public DNA
+files). The vertex layout stays MakeHuman's, so every face slider, the Face_MH_ shapes, the face rig, hair fitting and
+gore keep working on it; below the neck the body is unchanged (anatomy, clothes).
+
+- `tools/makehuman/mh_headmesh.py` wraps the MetaHuman head onto ours (nricp with eyelid-edge landmarks, then a
+  Laplacian settle that keeps the eye sockets, ears and lids tidy, fading out down the neck between 5.95 and 6.35 dm),
+  shrinks the eye helpers to MetaHuman's eyeball size and moves lashes and the hair helper with the head. It writes
+  `assets/mh_headmesh/<name>.place`: landmark means plus absolute target places in the base mesh's frame.
+- `mh_export.mhmesh_target` places that onto the base as it stands after the macros (a similarity on the landmarks,
+  so any height, weight or age works) and loads it as the `MetaHumanHead` target (`{mhmesh}/<name>` in
+  `creator.json`).
+- The face skin comes from a second scan bake on the MetaHuman's own head (`scanned-skin.md`).
+- Smoke: `newgame_mhmesh_<woman|man>_<front|three|side>_<ours|mh>` close-ups, which also check the morph weight.
+
+### MetaHuman-layout head and body form (2026-12-16, thread 214sx3)
+
+The `MetaHumanHead` morph alone leaves our ~13-point eyelids and MakeHuman's head layout. With the box ticked the pawn
+now wears a second mesh, `SK_MH_<base>MH`, whose head is the MetaHuman's own (24k points), and the body takes a
+MetaHuman body type's form.
+
+- **Head** (`tools/makehuman/mh_headtopo.py`). `ensure` reads Ada or Taro (`creator.json` `mhHeadTopology`) from Epic's
+  public DNA into `game/Saved/MakeHuman/_mhhead/<name>.npz` (never in Git). At the end of the base build
+  (`mh_export.py`, `cfg["mh_head_topology"]`) the body object's head is swapped: the MetaHuman head is lined up on our eyes
+  and teeth, both meshes are cut along real edge rings round the neck (the MetaHuman's ring ~14 MetaHuman-cm under the
+  eyes, ours the ring wholly under it), a zipper band of triangles joins them, and our neck is pulled onto the
+  MetaHuman's surface (fully at the ring, fading over 7 cm). Every MetaHuman point takes, from the spot on our
+  (MetaHumanHead-shaped) head it lands on: skin weights, texture place in our skin layout (so the scanned skin,
+  pigment, wrinkles and markings all work; faces torn over one of our texture seams take one triangle's places), and
+  every morph. `Face_MH_` shapes are the MetaHuman rig's own on the face, fading to the carried ones down the neck. The
+  `MetaHumanHead` key stays (its base is the point minus the carried move), so with it at 1 the head is exactly the
+  MetaHuman's and nothing at runtime changes. Written as a second FBX, `<Name>MH/<Name>MH.fbx`.
+- **Import** (`MakeHumanArtCommandlet`, `assets/makehuman.json` `variantOf`): the variant goes on the base's skeleton
+  with the base's materials (by slot name) and physics asset.
+- **Pawn** (`ASimPawnActor::SetMetaHumanHeadMesh`, from `CreatorApply`): loads `<base>MH` with the base's retargeter,
+  falling back to the base mesh if it isn't built.
+- **Body form** (`tools/makehuman/mh_bodyform.py`, creator morph `MetaHumanBody`, `{mhbody}/f_med_nrw` or `m_med_nrw`).
+  The engine ships MetaHuman's 18 fixed body types as DNA 2.5 files (`.../MetaHumanCharacter/Content/Optional/Body/
+  FixedCompatibility`; `mh_dna.py` reads 2.5 now). The body is lined up on our trunk and leg joints, the trunk moved and
+  stretched as one onto our hips and neck (its spine bones are laid out differently from ours) and centred front to back
+  on ours, then the limbs are put on our bones one by one (turned and stretched to our length, never thickened), each
+  point by its own skin weights. Our points slide their breast and buttock tips onto the MetaHuman's, land on its
+  surface (nearest spot facing their way), and the move is smoothed (15 passes) so our own detail rides on the new form.
+  It fades out over 8 cm below our `neck_01` joint. Made in `mh_export.mhbody_key` as a shape key on the base mesh
+  right after the skeleton is fitted, so the skeleton stays the base's own.
+- **Known:** our genitals are on the anatomy proxy, not the base mesh, so the form can't flatten them; the body type's
+  arm and leg lengths are ours (proportions come from our sliders).
 
 ## Not done (next, as of 2026-11-14)
 

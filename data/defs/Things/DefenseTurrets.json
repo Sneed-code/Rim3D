@@ -20,7 +20,7 @@
     "note": "Wiki-checked 2026-10-28: range 45.9, minimum 11.9, one shot every 240 ticks, no warm-up, accuracy 22/33/44% and a 95% the wiki does not label (taken as long range)."
   },
   {
-    "defName": "Turret_Autocannon", "parent": "BuildingBase", "label": "autocannon turret", "source": "RimWorld wiki",
+    "defName": "Turret_Autocannon", "constructionSkillPrerequisite": 6, "parent": "BuildingBase", "label": "autocannon turret", "source": "RimWorld wiki",
     "researchPrerequisite": "AutocannonTurret",
     "size": [2, 2], "passability": "Impassable", "fillPercent": 0.5, "designationCategory": "Security",
     "costs": { "Steel": 350, "Plasteel": 40, "ComponentIndustrial": 6 },
@@ -36,7 +36,7 @@
     "note": "Wiki-checked 2026-10-28: 350 steel + 40 plasteel + 6 components, 15000 ticks, 380 HP, 70% flammable, 2x2, 150 W, steel ammunition (holds 180, 90 rounds). The wiki's blast (50 Bomb, 5.9 m) comes 4 s after the turret is damaged below 20%; ours goes off when it is destroyed. Ammunition rides on the fuel system: each shot uses perUse (2) steel."
   },
   {
-    "defName": "Turret_UraniumSlug", "parent": "BuildingBase", "label": "uranium slug turret", "source": "RimWorld wiki",
+    "defName": "Turret_UraniumSlug", "constructionSkillPrerequisite": 6, "parent": "BuildingBase", "label": "uranium slug turret", "source": "RimWorld wiki",
     "researchPrerequisite": "UraniumSlugTurret",
     "size": [2, 2], "passability": "Impassable", "fillPercent": 0.5, "designationCategory": "Security",
     "costs": { "Steel": 300, "Plasteel": 30, "Uranium": 60, "ComponentIndustrial": 6 },

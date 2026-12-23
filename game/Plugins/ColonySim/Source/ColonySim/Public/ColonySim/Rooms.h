@@ -56,6 +56,11 @@ struct COLONY_API RoomNumbers {
     // Cells a ceiling (upper floor) reaches out from a holder on the level below, in a square (sneed 2026-12-07: a column
     // holds 6 cells up, down and to the sides). Ours: RimWorld has no ceilings.
     int ceilingSupportCells = 6;
+    // Structural support, game-wide (sneed 2026-12-13: "no floating structures ... generous but with limits"): a wall,
+    // column or door upstairs must stand on another one, or hang off its own level's ones no further than this many
+    // cells along a chain of them (a lintel over a hole, a short cantilever). Each cell it hangs out also takes one off
+    // how far the ceiling it holds reaches. Ours.
+    int structureSpanCells = 5;
     int hugeRoomCells = 2000;        // a bigger room is the outdoors and is never roofed
     // Work to build or take off one roof cell, in ConstructionRules buildWorkPerSecond units (RimWorld's 1.7 x
     // construction speed a tick): RimWorld's 65 ticks (JobDriver_AffectRoof) x 1.44 game seconds a tick.
@@ -135,6 +140,14 @@ public:
     bool ceilingSupported(CellPos below, const std::function<bool(CellPos)>* plannedHolderAt = nullptr) const;
     // Rock, or a finished building that holds roofs (a wall, a column, a door).
     bool roofHolderAt(CellPos c) const;
+    // How far a holder hangs (docs/design/structure-support.md): 0 on the ground or over a holder that is itself held,
+    // else one more than its nearest held neighbour on its own level (4-way); kNoSpan for no holder or none reached.
+    static constexpr int kNoSpan = 1 << 20;
+    int holderSpan(CellPos c) const;
+    // Holders upstairs that hang further than structureSpanCells: they fall (RoofCollapse). By level, then row.
+    std::vector<CellPos> unsupportedStructures() const;
+    // The span a holder planned (or framed) at `c` would have once built, with the holders standing now.
+    int plannedSpan(CellPos c) const;
 
     // The cells with a thin roof, by level then cell index, and how many times that set has changed.
     const std::vector<CellPos>& thinRoofCells() const { return thinCells_; }
@@ -206,6 +219,9 @@ private:
     RoomNumbers numbers_;
     std::vector<uint8_t> isBed_, isTable_, isChair_, isStove_, holdsRoof_;  // per def id
     std::vector<std::pair<int, int>> supportOffsets_;  // within the support radius, nearest first
+    void refreshSpans() const;
+    mutable std::vector<std::pair<uint64_t, int>> spans_;  // (cell key, span) of holders upstairs, sorted by key
+    mutable uint64_t spanStamp_ = ~uint64_t{0};
 
     bool built_ = false;
     uint64_t regionChanges_ = 0;

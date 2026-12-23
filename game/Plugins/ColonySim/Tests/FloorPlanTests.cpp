@@ -23,12 +23,14 @@
 
 using namespace colony;
 
-#define FLOORPLAN_REQUIRE(...) \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define FLOORPLAN_REQUIRE(...)                                   \
+    do {                                                         \
+        const bool floorplanOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                      \
+        CHECK(floorplanOk);                                      \
+        if (!floorplanOk) {                                      \
+            return;                                              \
+        }                                                        \
     } while (0)
 
 namespace {

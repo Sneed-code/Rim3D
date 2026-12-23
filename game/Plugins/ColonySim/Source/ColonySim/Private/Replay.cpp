@@ -141,6 +141,18 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["recoveryTurnLock"] = options->recoveryTurnLock;
         return j;
     }
+    if (const auto* road = std::get_if<RoadCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(road->action);
+        j["kind"] = road->kind;
+        j["surface"] = road->surface;
+        j["pavement"] = road->pavement;
+        j["points"] = road->points;
+        j["segment"] = road->segment;
+        j["x"] = road->x;
+        j["y"] = road->y;
+        j["on"] = road->on;
+        return j;
+    }
     if (const auto* god = std::get_if<GodModeCommand>(&logged.command)) {
         j["action"] = static_cast<int>(god->action);
         j["pawn"] = entt::to_integral(god->pawn);
@@ -805,7 +817,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> ||
                                           std::is_same_v<Type, DraftOrderCommand> ||
                                           std::is_same_v<Type, MoveBuildingCommand> ||
                                           std::is_same_v<Type, OutingCommand> || std::is_same_v<Type, MapCommand> ||
@@ -2319,6 +2331,31 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             out.command = DraftOrderCommand{static_cast<Entity>(pawn), static_cast<Entity>(target), static_cast<DraftOrder>(order)};
             return true;
         }
+        if (type == "Road") {
+            RoadCommand c;
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.text(j, "kind", c.kind, where) || !r.text(j, "surface", c.surface, where) ||
+                !r.text(j, "pavement", c.pavement, where) || !r.integer(j, "segment", c.segment, where) || !r.number(j, "x", c.x, where) ||
+                !r.number(j, "y", c.y, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(RoadAction::AutoRepair)) {
+                return r.fail(where + ".action must be 0 to 4");
+            }
+            const auto points = j.find("points");
+            if (points == j.end() || !points->is_array()) {
+                return r.fail(where + ".points must be a list of numbers");
+            }
+            for (const ReplayJson& v : *points) {
+                if (!v.is_number()) {
+                    return r.fail(where + ".points must be a list of numbers");
+                }
+                c.points.push_back(v.get<float>());
+            }
+            c.action = static_cast<RoadAction>(action);
+            out.command = std::move(c);
+            return true;
+        }
         if (type == "GodMode") {
             GodModeCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
@@ -2344,7 +2381,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             if (!r.integer(j, "thing", thing, where) || !r.integer(j, "mark", mark, where) || !r.flag(j, "on", c.on, where)) {
                 return false;
             }
-            if (mark < 0 || mark > static_cast<int>(ThingMark::Upright)) {
+            if (mark < 0 || mark > static_cast<int>(ThingMark::GlassRoofDome)) {
                 return r.fail(where + ".mark must be 0 (forbid) or 1 (haul)");
             }
             c.thing = static_cast<Entity>(thing);

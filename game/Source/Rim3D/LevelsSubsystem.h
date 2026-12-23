@@ -8,6 +8,8 @@
 class AActor;
 class UMaterialInterface;
 class UProceduralMeshComponent;
+class UInstancedStaticMeshComponent;
+class UStaticMesh;
 class USimSubsystem;
 namespace colony { class Sim; }
 
@@ -87,7 +89,20 @@ private:
 		uint64 Signature = 0;
 		int32 FloorCells = 0;
 		int32 RoofCells = 0;
+		/** Floors with a look of their own (Map::upperFloorStyle: the workshop's grating, roof sheet) and their rails,
+		 *  one instanced mesh per model. */
+		TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Styled;
 	};
+
+	/** A floor look (a def with building.floorStyle): its tile model (visual.mesh, 1 x 1 m, top at z 0), the rail along
+	 *  its open edges (visual.rail) and whether it is drawn at all (visual.hidden: the shim under upstairs walls). */
+	struct FFloorStyle
+	{
+		UStaticMesh* Tile = nullptr;
+		UStaticMesh* Rail = nullptr;
+		bool bHidden = false;
+	};
+	const FFloorStyle* StyleOf(uint32 DefValue);
 
 	void Teardown();
 	void RebuildAll();
@@ -104,6 +119,9 @@ private:
 	TObjectPtr<UMaterialInterface> SolidMaterial;
 
 	TArray<FChunk> Chunks;
+	TMap<uint32, FFloorStyle> Styles;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> StyleMeshes;
 	int32 ChunksX = 0;
 	int32 ChunksY = 0;
 	int32 ViewLevel = 0;

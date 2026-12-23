@@ -216,6 +216,13 @@ enum class EventType : uint8_t {
     // The crash-landing start (docs/design/crash-landing.md).
     PodOpened,       // the landing pod `thing` blew its hatch open at `cell`
     PodExited,       // `thing` stepped out of the pod `target` and is the player's to order now
+    // War machines' domes, EMP and hacking (docs/design/mech-warfare.md, MechWarfare.h).
+    DomeBlocked,     // `thing`'s dome stopped a shot at (x, y, z): `amount` the damage it soaked, `count` its hit points left
+    DomeBroken,      // `thing`'s dome collapsed (soaked out, or an EMP); (x, y, z) its centre
+    DomeRestored,    // `thing`'s dome is back up; (x, y, z) its centre
+    EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
+                     // grenade), `count` how many machines and turrets it shut down
+    MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
 };
 
 // What stopped a projectile (ProjectileHit).

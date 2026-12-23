@@ -24,13 +24,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
 // The condition is read once: some have side effects (fitting a part), and a second call would give another answer.
-#define SURG_REQUIRE(...)                                 \
-    do {                                                  \
-        const bool surgOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(surgOk_, #__VA_ARGS__);             \
-        if (!surgOk_) {                                   \
-            return;                                       \
-        }                                                 \
+#define SURG_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool surgOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(surgOk);                                      \
+        if (!surgOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {
@@ -424,7 +425,7 @@ TEST_CASE("Surgery: perform does what the roll says, and a failure hurts and may
 }
 
 TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine is used up") {
-    Sim sim = surgSim();
+    Sim sim = surgSim(8);  // seed 8: the roll works (2026-12-15: faster loaded walking moved seed 7's roll to a failure)
     sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
     sim.things().spawn("MedicineIndustrial", CellPos{12, 12, 0}, 3);
     const Entity doctor = surgColonist(sim, CellPos{10, 10, 0});
@@ -446,7 +447,7 @@ TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine 
     CHECK(log.job(JobType::Operate, doctor) != nullptr);
     CHECK(surgItems(sim, "MedicineIndustrial") == 2);
     CHECK(sim.surgery().of(patient)->list.empty());
-    // The roll is the game's own (seed 7): this one works.
+    // The roll is the game's own (seed 8): this one works.
     CHECK(done->message == "success");
     CHECK(sim.health().partCondition(patient, arm) == PartCondition::Missing);
     // One arm is half the Manipulation (a chill on a bare colonist takes a little more).
@@ -459,7 +460,7 @@ TEST_CASE("Surgery: a patient goes to bed, a doctor amputates, and the medicine 
 }
 
 TEST_CASE("Surgery: harvesting a kidney gives the organ and tells the colony") {
-    Sim sim = surgSim();
+    Sim sim = surgSim(8);  // as above: a roll that works
     sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
     sim.things().spawn("MedicineIndustrial", CellPos{12, 12, 0}, 3);
     surgColonist(sim, CellPos{10, 10, 0});

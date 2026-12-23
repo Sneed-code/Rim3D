@@ -17,6 +17,7 @@
       "head": {"color": "synth:Bruce:albedo", "normal": "T_HeadLOD1_Normal", "rough": "T_HeadLOD3_Specular@G", "cavity": "T_Chr0005_Chest_Ca@R"}
     }
   },
+  "mhMesh": {"CreatorFemale": "Ada", "CreatorMale": "Taro"},
   "headSlot": "head",
   "eyeSlots": ["eyeLeft", "eyeRight"],
   "size": 4096,

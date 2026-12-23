@@ -5,51 +5,27 @@
 # changed), but each Blender run only builds the body and its stump ends (mh_stumps_blender.py around mh_export.py): no
 # clothes, no limbs, and the clothes' cover is left alone, so changing the stumps never fits every garment again.
 # Then: UnrealEditor-Cmd game\Rim3D.uproject -run=MakeHumanArt -Garments
-#   python tools/makehuman/mh_stumps_fit.py [base name ...]
+# A base whose stump inputs are unchanged since its last fit is kept as it is (fit_keys.py; --all fits every base again).
+#   python tools/makehuman/mh_stumps_fit.py [--all] [base name ...]
 import copy
 import json
 import os
-import subprocess
+import shutil
 import sys
 import tempfile
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
 sys.path.insert(0, HERE)
-from mh_creator import BLENDER, merge, worker_count  # noqa: E402
-from mh_garments import BODY_ONLY, SKIP_PREFIXES  # noqa: E402
+from mh_creator import merge  # noqa: E402
+from mh_garments import BODY_ONLY, SKIP_PREFIXES, fit_settings, keep_or_fit, read_by, run, run_many  # noqa: E402
 
-
-def run(cfg, work, label):
-    path = os.path.join(work, label + ".json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=1)
-    started = time.time()
-    result = subprocess.run([BLENDER, "-b", "-noaudio", "--python", os.path.join(HERE, "mh_stumps_blender.py"), "--", path],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace")
-    lines = [l for l in result.stdout.splitlines() if l.startswith("[mh_export]") and ("stump" in l or "done" in l or "exported" in l)]
-    print(f"  {label}: exit {result.returncode}, {time.time() - started:.0f} s", *(["\n    " + l for l in lines]), flush=True)
-    if result.returncode != 0:
-        print(result.stdout[-3000:], result.stderr[-3000:])
-        raise SystemExit(f"{label} failed")
-
-
-def run_many(items):
-    n = worker_count(len(items))
-    print(f"  {len(items)} Blender runs, {n} at once", flush=True)
-    if n <= 1:
-        for it in items:
-            run(*it)
-        return
-    from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(n) as pool:
-        for f in [pool.submit(run, *it) for it in items]:
-            f.result()
+STUMPS_BLENDER = os.path.join(HERE, "mh_stumps_blender.py")
 
 
 def main():
-    only = sys.argv[1:]
+    every = "--all" in sys.argv[1:]
+    only = [a for a in sys.argv[1:] if a != "--all"]
     creator = json.load(open(os.path.join(HERE, "creator.json"), encoding="utf-8"))
     spec = json.load(open(os.path.join(REPO, "assets", "makehuman_garments.json"), encoding="utf-8"))
     for base in creator["bases"]:
@@ -77,10 +53,18 @@ def main():
             variant["dump_vertices"] = os.path.join(work, morph + ".npz")
             todo.append((variant, work, morph))
             morphs[morph] = variant["dump_vertices"]
-        run_many(todo)
-        cfg["morphs"] = morphs
-        run(cfg, work, name)
-        print("stump ends of", name, "in", cfg["garments_out"], flush=True)
+        garments_dir = cfg["garments_out"]
+
+        def fit(cfg=cfg, todo=todo, morphs=morphs, work=work, name=name):
+            run_many([it + (STUMPS_BLENDER, garments_dir) for it in todo])
+            cfg["morphs"] = morphs
+            run(cfg, work, name, STUMPS_BLENDER, garments_dir)
+            print("stump ends of", name, "in", cfg["garments_out"], flush=True)
+            return read_by(work, [label for _, _, label in todo] + [name])
+
+        os.makedirs(garments_dir, exist_ok=True)
+        keep_or_fit("stumps", name, garments_dir, fit_settings(cfg, todo), fit, every)
+        shutil.rmtree(work, ignore_errors=True)
 
 
 if __name__ == "__main__":

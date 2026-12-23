@@ -117,6 +117,9 @@ public:
     // Says whether a Factions defName is the colony's enemy by goodwill (C23), so a faction that is not a permanent enemy but has
     // fallen to -75 or less can raid too. Without it only permanent enemies raid.
     void setHostileCheck(std::function<bool(const std::string&)> isHostile) { hostile_ = std::move(isHostile); }
+    // The colony's biome (Biomes defName): how often diseases come (`diseaseMtbDays`) and which (`diseases`), as in RimWorld.
+    // Without one, or with one that doesn't say, they come at the narrator's own rate, whatever kind the incidents weigh.
+    void setBiome(const std::string& biome);
     const NarratorRules& rules() const { return rules_; }
 
     // The worker that carries out an incident (replaces any before it). The raid's is built in.
@@ -191,6 +194,7 @@ private:
     const Narrator* narrator() const;
     float threatScale() const;
     float diseaseFrequency() const;
+    float baseWeight(const Incident& incident) const;
     const Incident* incident(const std::string& name) const;
     bool canHappen(const Incident& incident) const;
     int64_t lastFired(const std::string& name) const;
@@ -209,6 +213,8 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     NarratorRules rules_;
+    const Def* biome_ = nullptr;
+    float diseaseMtbDays_ = 0.0f;  // the biome's, for the diseases the game has; 0: the narrator's own
     std::vector<Incident> incidents_;  // in def order
     std::vector<Narrator> narrators_;  // in def order
     std::vector<std::pair<std::string, IncidentWorker>> workers_;

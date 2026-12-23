@@ -7,6 +7,7 @@
 #include "ColonySim/Random.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -86,6 +87,8 @@ public:
     DisasterSystem& operator=(const DisasterSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Cells blight can't reach (a sealed glass house, docs/design/glass-houses.md). Not saved.
+    void setShelter(std::function<bool(CellPos)> shelter) { shelter_ = std::move(shelter); }
 
     // One game second, after the clock has advanced: ends the conditions that are over and works the rest.
     void step();
@@ -93,6 +96,8 @@ public:
     // Conditions on now.
     const std::vector<DisasterCondition>& active() const { return state_.active; }
     bool isActive(DisasterKind kind) const;
+    // Give the plant at `cell` the blight (if it is a `crop` and nothing shelters it); false if it can't catch it.
+    bool blightPlant(CellPos cell, DefId crop);
     // Plants with the blight now.
     const std::vector<BlightedPlant>& blighted() const { return state_.blighted; }
     // Starts a condition now for `hours` game hours without the narrator (tests, dev tools). False if one of that kind is on.
@@ -101,6 +106,9 @@ public:
     // After loading a save.
     DisasterState state() const;
     void restore(const DisasterState& state);
+    // Tells the power grid and the weather what the conditions that are on do to them. Every step, and once a loaded game's
+    // clock is set: the grid steps before the disasters, and lit up for a second in the middle of a solar flare.
+    void applyConditions();
     void hashState(StateHasher& h) const;
 
 private:
@@ -111,7 +119,6 @@ private:
     void hourly();
     void toxicHour();
     void blightHour();
-    bool blightPlant(CellPos cell, DefId crop);
     bool isBlighted(CellPos cell) const;
     void strike(DisasterCondition& storm);
     std::vector<Entity> colonists() const;
@@ -132,6 +139,7 @@ private:
     const DefDatabase& defs_;
     const GameTime& time_;
     std::vector<Event>* events_ = nullptr;
+    std::function<bool(CellPos)> shelter_;
     Rng rng_;
     DisasterState state_;  // the random stream in it is only filled in by state()
     std::unique_ptr<Numbers> numbers_;

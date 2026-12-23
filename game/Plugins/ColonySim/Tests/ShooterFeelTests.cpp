@@ -25,12 +25,14 @@
 
 using namespace colony;
 
-#define FEEL_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define FEEL_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool feelOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(feelOk);                                      \
+        if (!feelOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

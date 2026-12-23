@@ -25,12 +25,13 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define GAS_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define GAS_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool gasOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(gasOk, #__VA_ARGS__);                \
+        if (!gasOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

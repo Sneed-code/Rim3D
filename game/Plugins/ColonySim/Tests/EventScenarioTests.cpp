@@ -22,12 +22,13 @@
 
 using namespace colony;
 
-#define EVENT_REQUIRE(...)     \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define EVENT_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool eventOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(eventOk, #__VA_ARGS__);                \
+        if (!eventOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 // Second bug hunt: every incident the narrator knows is fired into a running colony, played on for a few hours,

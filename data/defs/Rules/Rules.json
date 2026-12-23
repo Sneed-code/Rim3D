@@ -189,6 +189,8 @@
   },
   {
     "defName": "PawnGenRules", "source": "Rim3D",
+    "protagonistSkillLevel": 0,
+    "protagonistSkillNote": "sneed 2026-12-15: your own colonist starts every skill at 0 of 20.",
     "adultAgeMin": 18,
     "ageGenerationCurve": [[14, 0], [16, 100], [50, 100], [60, 30], [70, 18], [80, 10], [90, 3], [100, 0]],
     "traitCount": [1, 3],
@@ -206,8 +208,8 @@
     "deconstructWorkMax": 4320,
     "deconstructRefundFactor": 0.5,
     "killLeaveFactor": 0.25,
-    "skillSpeedBase": 0.3,
-    "skillSpeedPerLevel": 0.0875,
+    "skillSpeedBase": 1.0,
+    "skillSpeedPerLevel": 0.05,
     "defaultSkillLevel": 8,
     "removeFloorWork": 288,
     "earthWorkPerUnit": 51,
@@ -217,8 +219,9 @@
     "architectLabels": {"Joy": "Recreation"},
     "floorsAlsoIn": "Structure",
     "unverified": ["buildWorkPerSecond", "deconstructWorkPerSecond", "deconstructWorkMin", "deconstructWorkMax",
-                   "deconstructRefundFactor", "killLeaveFactor", "skillSpeedBase", "skillSpeedPerLevel", "removeFloorWork"],
-    "ours": ["defaultSkillLevel", "architectCategories", "architectLabels", "floorsAlsoIn: every laid floor is on the Structure tab too (sneed 2026-11-30)", "earthWorkPerUnit", "betweenWallsCells", "earthMaxM"],
+                   "deconstructRefundFactor", "killLeaveFactor", "removeFloorWork"],
+    "ours": ["skillSpeedBase", "skillSpeedPerLevel: sneed 2026-12-15, 1 + 0.05 x Construction level for building, deconstructing, repairing and sapping",
+             "defaultSkillLevel", "architectCategories", "architectLabels", "floorsAlsoIn: every laid floor is on the Structure tab too (sneed 2026-11-30)", "earthWorkPerUnit", "betweenWallsCells", "earthMaxM"],
     "note": "Earthworks (docs/design/earthworks.md) are ours: RimWorld's ground is flat. One unit is one corner 0.25 m up or down; 51 work is 30 game seconds (1 real second at 1x) at speed 1. The limit is twice a 3 m wall."
   },
   {
@@ -246,6 +249,13 @@
     "note": "Windows in walls (docs/design/windows.md): free, cut and filled in by builders. Heights in decimetres above the ground; work in game seconds at construction speed, like taking up a floor."
   },
   {
+    "defName": "GlassHouseRules", "source": "ours (sneed 2026-12-14: glass houses protect plants and grow them faster; RimWorld has none)",
+    "glazedShare": 0.5, "growthFactor": 1.2, "irrigatedFactor": 1.25, "breachedGrowthFactor": 1.05, "skyShare": 0.9,
+    "gablePitchDeg": 30, "archRiseShare": 0.4, "domeRiseShare": 0.5, "maxRiseM": 6.0, "checkEverySteps": 30, "brokenPaneDamage": 0.2,
+    "ours": ["glazedShare: share of a room's wall cells that must be glass house walls", "growthFactor: sheltered warmth and still air", "irrigatedFactor: on top, with an irrigation unit", "breachedGrowthFactor: with broken panes", "skyShare: daylight through 3 cm glass", "gablePitchDeg, archRiseShare, domeRiseShare (rise over span), maxRiseM: roof shapes", "checkEverySteps", "brokenPaneDamage: a broken pane takes this share of the wall's hit points, so builders come to repair it; mended, it is glazed again"],
+    "note": "docs/design/glass-houses.md. Plants inside a sealed glass house (glazedShare of its walls glass, no broken pane) can't catch fire from outside, can't get blight, are out of the rain and grow growthFactor times as fast (times irrigatedFactor with a running irrigation unit)."
+  },
+  {
     "defName": "PitchedRoofRules", "source": "ours (sneed 2026-12-07: slanted roofs on ceilings; RimWorld has none)",
     "gablePitchDeg": 35, "shedPitchDeg": 18, "maxRiseM": 3.0, "collapseShare": 0.51, "checkEverySteps": 15,
     "ours": ["gablePitchDeg", "shedPitchDeg", "maxRiseM", "collapseShare: sneed's 51%", "checkEverySteps"],
@@ -255,6 +265,7 @@
     "defName": "RoomRules", "source": "RimWorld wiki",
     "roofSupportRadius": 6.9,
     "ceilingSupportCells": 6,
+    "structureSpanCells": 5,
     "hugeRoomCells": 2000,
     "roofWork": 93.6,
     "roofCellsPerBuild": 9,
@@ -266,7 +277,7 @@
       "DiningRoom": { "minTables": 1 }
     },
     "unverified": ["roofSupportRadius"],
-    "ours": ["hugeRoomCells", "roleOrder", "roles", "ceilingSupportCells: a ceiling reaches 6 cells from a wall or column below, in a square (sneed 2026-12-07)"],
+    "ours": ["hugeRoomCells", "roleOrder", "roles", "ceilingSupportCells: a ceiling reaches 6 cells from a wall or column below, in a square (sneed 2026-12-07)", "structureSpanCells: a wall, door or column upstairs not standing on one below hangs off its neighbours at most 5 cells along a chain of them, else it falls (sneed 2026-12-13, structure-support.md)"],
     "note": "roofWork: RimWorld's 65 ticks of roof work (wiki, Constructed roof) x 1.44, done at buildWorkPerSecond (its 1.7 x construction speed); roofCellsPerBuild: one build roofs up to 9 marked cells (wiki)"
   },
   {
@@ -282,16 +293,17 @@
   {
     "defName": "WorkRules", "source": "RimWorld wiki",
     "mining": {
-      "speedBase": 0.04, "speedPerLevel": 0.12,
+      "speedBase": 1.0, "speedPerLevel": 0.05,
+      "yieldBase": 1.0, "yieldPerLevel": 0.025,
       "hitDamage": 80, "hitSeconds": 144,
       "xpPerSecond": 0.048611,
       "rockTypesPerMap": [2, 3],
       "orePerTenThousandRockCells": 6
     },
     "plants": {
-      "speedBase": 0.08, "speedPerLevel": 0.115,
-      "xpPerSecond": 0.059028,
-      "skillCurve": { "lowLevel": 1, "lowFraction": 0.3333, "highLevel": 20, "normalLevel": 8 }
+      "speedBase": 1.0, "speedPerLevel": 0.05,
+      "yieldBase": 1.0, "yieldPerLevel": 0.05,
+      "xpPerSecond": 0.059028
     },
     "construction": { "xpPerSecond": 0.173611 },
     "yieldByLevel": [0.6, 0.7, 0.8, 0.85, 0.9, 0.925, 0.95, 0.975, 1.0, 1.01, 1.02,
@@ -299,12 +311,17 @@
     "growthYieldFloor": 0.5,
     "unskilledSkillLevel": 8,
     "unverified": ["mining.hitDamage", "mining.hitSeconds", "mining.xpPerSecond", "plants.xpPerSecond", "construction.xpPerSecond", "yieldByLevel", "growthYieldFloor"],
-    "ours": ["mining.rockTypesPerMap", "mining.orePerTenThousandRockCells", "unskilledSkillLevel", "plants.skillCurve"]
+    "ours": ["mining.rockTypesPerMap", "mining.orePerTenThousandRockCells", "unskilledSkillLevel", "mining.speedBase", "mining.speedPerLevel",
+             "mining.yieldBase", "mining.yieldPerLevel", "plants.speedBase", "plants.speedPerLevel", "plants.yieldBase", "plants.yieldPerLevel"],
+    "skillNote": "sneed 2026-12-15: every work skill is linear, 1 + 0.05 x level (level 20 works twice as fast as level 0). Mining yield +2.5% a level, plant yield +5% a level (yieldByLevel is the fallback table when these are missing). Earthworks go at Mining speed."
   },
   {
     "defName": "CarryRules", "source": "Rim3D (sneed 2026-11-14), docs/design/inventory.md",
     "protagonistFactor": 2.0,
     "traitKg": { "Tough": 15, "Brawler": 10 },
+    "skillKgPerLevel": { "Mining": 2 },
+    "skillSlowdownCutPerLevel": { "Mining": 0.02 },
+    "skillNote": "sneed 2026-12-15: each Mining level carries 2 kg more and takes 2% off the slowdown a load gives (level 20: +40 kg, 40% less slowdown).",
     "lighter": {
       "Mining": { "perLevel": 0.025, "items": "mined" },
       "Plants": { "perLevel": 0.025, "items": "grown" },
@@ -407,12 +424,12 @@
     "defName": "BillRules", "source": "RimWorld wiki",
     "maxBillsPerBuilding": 15,
     "maxBillCount": 9999,
-    "skillSpeedBase": 0.6,
+    "skillSpeedBase": 1.0,
     "skillSpeedPerLevel": 0.05,
     "defaultSkillLevel": 8,
     "maxIngredientStacks": 8,
-    "unverified": ["maxBillsPerBuilding", "skillSpeedBase", "skillSpeedPerLevel"],
-    "ours": ["maxBillCount", "defaultSkillLevel", "maxIngredientStacks"]
+    "unverified": ["maxBillsPerBuilding"],
+    "ours": ["skillSpeedBase", "skillSpeedPerLevel: sneed 2026-12-15, 1 + 0.05 x level for cooking, crafting and every bill", "maxBillCount", "defaultSkillLevel", "maxIngredientStacks"]
   },
   {
     "defName": "QualityRules", "source": "RimWorld wiki",

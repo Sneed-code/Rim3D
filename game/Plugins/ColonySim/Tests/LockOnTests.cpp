@@ -30,12 +30,13 @@ using namespace colony;
 
 // These tests check docs/design/lock-on.md: Elden Ring style lock-on (sneed 2026-11-18).
 
-#define LOCK_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define LOCK_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool lockOk = static_cast<bool>(__VA_ARGS__); \
+        CHECK_MESSAGE(lockOk, #__VA_ARGS__);                \
+        if (!lockOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

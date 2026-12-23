@@ -20,13 +20,14 @@ using namespace colony;
 
 // W6: a settlement on its map (docs/design/settlements.md).
 
-#define SETTLEMENT_REQUIRE(cond) \
-    do {                         \
-        CHECK((cond));           \
-        if (!(cond)) {           \
-            return;              \
-        }                        \
-    } while (false)
+#define SETTLEMENT_REQUIRE(cond)                           \
+    do {                                                   \
+        const bool settlementOk = static_cast<bool>(cond); \
+        CHECK_MESSAGE(settlementOk, #cond);                \
+        if (!settlementOk) {                               \
+            return;                                        \
+        }                                                  \
+    } while (0)
 
 namespace {
 

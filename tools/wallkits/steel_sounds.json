@@ -1,0 +1,277 @@
+{
+  "SteelWall_Bullet": {
+    "files": [
+      "SteelWall_Bullet/SteelWall_Bullet_1.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_2.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_3.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_4.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_5.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_6.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_7.wav",
+      "SteelWall_Bullet/SteelWall_Bullet_8.wav"
+    ],
+    "seconds": [
+      1.2007708,
+      0.6636875,
+      1.3574583,
+      0.7552708,
+      1.0308542,
+      1.1844167,
+      0.8479792,
+      1.304
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Ricochet": {
+    "files": [
+      "SteelWall_Ricochet/SteelWall_Ricochet_1.wav",
+      "SteelWall_Ricochet/SteelWall_Ricochet_2.wav",
+      "SteelWall_Ricochet/SteelWall_Ricochet_3.wav",
+      "SteelWall_Ricochet/SteelWall_Ricochet_4.wav"
+    ],
+    "seconds": [
+      0.7733958,
+      0.968125,
+      0.9280208,
+      0.894375
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Pierce": {
+    "files": [
+      "SteelWall_Pierce/SteelWall_Pierce_1.wav",
+      "SteelWall_Pierce/SteelWall_Pierce_2.wav",
+      "SteelWall_Pierce/SteelWall_Pierce_3.wav",
+      "SteelWall_Pierce/SteelWall_Pierce_4.wav"
+    ],
+    "seconds": [
+      0.9336458,
+      1.0056458,
+      0.9606458,
+      0.9055625
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Blunt": {
+    "files": [
+      "SteelWall_Blunt/SteelWall_Blunt_1.wav",
+      "SteelWall_Blunt/SteelWall_Blunt_2.wav",
+      "SteelWall_Blunt/SteelWall_Blunt_3.wav",
+      "SteelWall_Blunt/SteelWall_Blunt_4.wav",
+      "SteelWall_Blunt/SteelWall_Blunt_5.wav"
+    ],
+    "seconds": [
+      1.5737292,
+      1.2878333,
+      1.5625,
+      1.4663333,
+      1.9528542
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Blade": {
+    "files": [
+      "SteelWall_Blade/SteelWall_Blade_1.wav",
+      "SteelWall_Blade/SteelWall_Blade_2.wav",
+      "SteelWall_Blade/SteelWall_Blade_3.wav",
+      "SteelWall_Blade/SteelWall_Blade_4.wav"
+    ],
+    "seconds": [
+      1.1353125,
+      0.9959792,
+      1.2047292,
+      1.0743333
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Tear": {
+    "files": [
+      "SteelWall_Tear/SteelWall_Tear_1.wav",
+      "SteelWall_Tear/SteelWall_Tear_2.wav",
+      "SteelWall_Tear/SteelWall_Tear_3.wav",
+      "SteelWall_Tear/SteelWall_Tear_4.wav"
+    ],
+    "seconds": [
+      2.2072083,
+      1.9137708,
+      1.7946458,
+      2.2302292
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Collapse": {
+    "files": [
+      "SteelWall_Collapse/SteelWall_Collapse_1.wav",
+      "SteelWall_Collapse/SteelWall_Collapse_2.wav",
+      "SteelWall_Collapse/SteelWall_Collapse_3.wav"
+    ],
+    "seconds": [
+      2.4618542,
+      3.1270208,
+      2.2334583
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelWall_Creak": {
+    "files": [
+      "SteelWall_Creak/SteelWall_Creak_1.wav",
+      "SteelWall_Creak/SteelWall_Creak_2.wav",
+      "SteelWall_Creak/SteelWall_Creak_3.wav"
+    ],
+    "seconds": [
+      2.1268958,
+      2.6016042,
+      2.3935417
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelDebris_Dirt": {
+    "files": [
+      "SteelDebris_Dirt/SteelDebris_Dirt_1.wav",
+      "SteelDebris_Dirt/SteelDebris_Dirt_2.wav",
+      "SteelDebris_Dirt/SteelDebris_Dirt_3.wav",
+      "SteelDebris_Dirt/SteelDebris_Dirt_4.wav"
+    ],
+    "seconds": [
+      0.3684375,
+      0.3140208,
+      0.3458542,
+      0.4092292
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelDebris_Stone": {
+    "files": [
+      "SteelDebris_Stone/SteelDebris_Stone_1.wav",
+      "SteelDebris_Stone/SteelDebris_Stone_2.wav",
+      "SteelDebris_Stone/SteelDebris_Stone_3.wav",
+      "SteelDebris_Stone/SteelDebris_Stone_4.wav"
+    ],
+    "seconds": [
+      0.87675,
+      0.7870417,
+      0.774625,
+      0.8848542
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelDebris_Metal": {
+    "files": [
+      "SteelDebris_Metal/SteelDebris_Metal_1.wav",
+      "SteelDebris_Metal/SteelDebris_Metal_2.wav",
+      "SteelDebris_Metal/SteelDebris_Metal_3.wav",
+      "SteelDebris_Metal/SteelDebris_Metal_4.wav"
+    ],
+    "seconds": [
+      1.1630833,
+      1.151625,
+      1.3692708,
+      1.3143125
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelDebris_Wood": {
+    "files": [
+      "SteelDebris_Wood/SteelDebris_Wood_1.wav",
+      "SteelDebris_Wood/SteelDebris_Wood_2.wav",
+      "SteelDebris_Wood/SteelDebris_Wood_3.wav",
+      "SteelDebris_Wood/SteelDebris_Wood_4.wav"
+    ],
+    "seconds": [
+      0.53325,
+      0.4704792,
+      0.4433333,
+      0.4752292
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  },
+  "SteelDebris_Small": {
+    "files": [
+      "SteelDebris_Small/SteelDebris_Small_1.wav",
+      "SteelDebris_Small/SteelDebris_Small_2.wav",
+      "SteelDebris_Small/SteelDebris_Small_3.wav",
+      "SteelDebris_Small/SteelDebris_Small_4.wav",
+      "SteelDebris_Small/SteelDebris_Small_5.wav",
+      "SteelDebris_Small/SteelDebris_Small_6.wav"
+    ],
+    "seconds": [
+      0.6813125,
+      0.86875,
+      1.0315625,
+      0.815375,
+      0.8988542,
+      1.3407292
+    ],
+    "peakDb": [
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999,
+      -0.9999
+    ]
+  }
+}

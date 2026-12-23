@@ -20,6 +20,9 @@ else()
 endif()
 
 file(GLOB_RECURSE SIM_SOURCES CONFIGURE_DEPENDS Source/ColonySim/Private/*.cpp)
+# RiverKit (Public/RiverKit) is a self-contained water library kept in one folder so it can be copied to other games.
+file(GLOB RIVERKIT_SOURCES CONFIGURE_DEPENDS Source/ColonySim/Public/RiverKit/*.cpp)
+list(APPEND SIM_SOURCES ${RIVERKIT_SOURCES})
 list(FILTER SIM_SOURCES EXCLUDE REGEX ".*ColonySimModule\\.cpp$")
 add_library(colonysim STATIC ${SIM_SOURCES})
 target_include_directories(colonysim PUBLIC Source/ColonySim/Public)
@@ -31,7 +34,7 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 

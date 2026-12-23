@@ -24,13 +24,14 @@
 
 using namespace colony;
 
-#define AIR_REQUIRE(...)                                 \
-    do {                                                 \
+#define AIR_REQUIRE(...)                                   \
+    do {                                                   \
         const bool airOk = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(airOk, #__VA_ARGS__);              \
-        if (!airOk) {                                    \
-            return;                                      \
-        }                                                \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(airOk);                                      \
+        if (!airOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

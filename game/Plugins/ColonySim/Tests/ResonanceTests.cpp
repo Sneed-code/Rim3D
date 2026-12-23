@@ -26,13 +26,14 @@
 using namespace colony;
 
 // Evaluates once: some checks cast a power.
-#define RESO_REQUIRE(...)                                  \
-    do {                                                   \
-        const bool resoOk = static_cast<bool>(__VA_ARGS__);  \
-        CHECK_MESSAGE(resoOk, #__VA_ARGS__);               \
-        if (!resoOk) {                                     \
-            return;                                        \
-        }                                                  \
+#define RESO_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool resoOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(resoOk);                                      \
+        if (!resoOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {

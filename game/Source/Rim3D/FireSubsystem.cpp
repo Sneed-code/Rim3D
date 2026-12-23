@@ -1,4 +1,5 @@
 #include "FireSubsystem.h"
+#include "WindSubsystem.h"
 
 #include "LiveFireSubsystem.h"
 
@@ -617,7 +618,9 @@ void UFireSubsystem::Emit(const TArray<FEmitter>& Emitters, float Delta, const F
 	const int32 Max = FMath::Max(0, GFireMaxParticles.GetValueOnGameThread());
 	const bool bSmoke = GFireSmoke.GetValueOnGameThread() != 0;
 	const USimSubsystem* Source = Bridge.Get();
-	const float Wind = Source && Source->GetSim() ? static_cast<float>(Source->GetSim()->weather().wind()) : 1.0f;
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const float Wind = WindSource ? WindSource->GetStrength() : (Source && Source->GetSim() ? static_cast<float>(Source->GetSim()->weather().wind()) : 1.0f);
+	const FVector WindDir = WindSource ? WindSource->GetDirection() : FVector(0.0, 1.0, 0.0);
 	// How many to make this frame from a rate per second: the whole part, and the rest by chance.
 	const auto Count = [this, Delta](float PerSecond)
 	{
@@ -668,7 +671,7 @@ void UFireSubsystem::Emit(const TArray<FEmitter>& Emitters, float Delta, const F
 			FParticle Ember;
 			Ember.Kind = EFireParticle::Ember;
 			Ember.Position = Start() + FVector(0.0, 0.0, 20.0 * Emitter.Scale);
-			Ember.Velocity = FVector(Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(-40.0f, 40.0f) + Wind * 35.0f, Random.FRandRange(90.0f, 210.0f));
+			Ember.Velocity = FVector(Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(-40.0f, 40.0f), Random.FRandRange(90.0f, 210.0f)) + WindDir * (Wind * 35.0f);
 			Ember.Life = Random.FRandRange(1.1f, 2.4f);
 			Ember.SizeCm = Random.FRandRange(0.8f, 1.6f);
 			Ember.Seed = Random.FRand();
@@ -681,7 +684,7 @@ void UFireSubsystem::Emit(const TArray<FEmitter>& Emitters, float Delta, const F
 				FParticle Smoke;
 				Smoke.Kind = EFireParticle::Smoke;
 				Smoke.Position = Start() + FVector(0.0, 0.0, 40.0 * Emitter.Scale);
-				Smoke.Velocity = FVector(Random.FRandRange(-10.0f, 10.0f), Random.FRandRange(-10.0f, 10.0f) + Wind * 30.0f, Random.FRandRange(65.0f, 110.0f));
+				Smoke.Velocity = FVector(Random.FRandRange(-10.0f, 10.0f), Random.FRandRange(-10.0f, 10.0f), Random.FRandRange(65.0f, 110.0f)) + WindDir * (Wind * 30.0f);
 				Smoke.Life = Random.FRandRange(3.0f, 4.8f);
 				Smoke.SizeCm = Random.FRandRange(7.0f, 11.0f) * (0.6f + 0.4f * FMath::Min(Size, 1.75f));
 				Smoke.Seed = Random.FRand();
@@ -693,7 +696,9 @@ void UFireSubsystem::Emit(const TArray<FEmitter>& Emitters, float Delta, const F
 
 void UFireSubsystem::MoveParticles(float Delta)
 {
-	const float Wind = Bridge.IsValid() && Bridge->GetSim() ? static_cast<float>(Bridge->GetSim()->weather().wind()) : 1.0f;
+	const UWindSubsystem* WindSource = GetWorld() ? GetWorld()->GetSubsystem<UWindSubsystem>() : nullptr;
+	const float Wind = WindSource ? WindSource->GetStrength() : (Bridge.IsValid() && Bridge->GetSim() ? static_cast<float>(Bridge->GetSim()->weather().wind()) : 1.0f);
+	const FVector WindDir = WindSource ? WindSource->GetDirection() : FVector(0.0, 1.0, 0.0);
 	for (int32 Index = Particles.Num() - 1; Index >= 0; --Index)
 	{
 		FParticle& P = Particles[Index];
@@ -707,7 +712,14 @@ void UFireSubsystem::MoveParticles(float Delta)
 		switch (P.Kind)
 		{
 			case EFireParticle::Smoke:
-				P.Velocity.Y += (Wind * 55.0f - P.Velocity.Y) * FMath::Min(1.0f, 0.5f * Delta);
+			{
+				// Carried downwind, easing in (the gust passing it pushes harder).
+				const float Gust = WindSource ? 1.0f + 0.8f * WindSource->GetGustAt(P.Position) : 1.0f;
+				const FVector Flat(P.Velocity.X, P.Velocity.Y, 0.0);
+				const FVector Push = (WindDir * (Wind * 55.0f * Gust) - Flat) * FMath::Min(1.0f, 0.5f * Delta);
+				P.Velocity.X += Push.X;
+				P.Velocity.Y += Push.Y;
+			}
 				break;
 			case EFireParticle::Ember:
 				P.Velocity.X += FMath::Sin((P.Age + P.Seed * 7.0f) * 6.0f) * 90.0f * Delta;

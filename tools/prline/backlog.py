@@ -5,7 +5,8 @@ fix is pushed. Number tweaks (tools/fastlane.py says which) skip the copy and th
 Runs from C:\\Dev\\Rim3D-backlog; the repo's tools/prline is the source. A higher VERSION there installs itself.
 
   backlog.py add <pr> [smoke ...]   puts a PR at the end of the line (quote a smoke with options: "sky -SmokePhases=a+b")
-  backlog.py ensure         starts the scheduler if it isn't running (the PC queue's hourly job)
+  backlog.py ensure         starts the scheduler if it isn't running, restarts it if its heartbeat is 15 min old
+  backlog.py watch          ensure + the alert check (the PC queue's 15-minute task runs it; no Claude involved)
   backlog.py wait <n>       blocks until events.log has more than n lines, prints the new ones
   backlog.py sched          the scheduler (start it with ensure); works todo.json until nothing is left
   backlog.py one <pr>       one PR (started by the scheduler)
@@ -33,13 +34,19 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 7  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 8  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
 RESUME = datetime.time(9, 0)
 NOWIN = 0x08000000
 CHECKS_FAILED = "GitHub's checks failed"
+BEAT = HOME / "sched.beat"  # the scheduler's heartbeat (file time), written every loop (fix 3, 2026-12-19)
+CRASH_WAIT_S = 600  # fix 1: a crashed worker is retried after 10 min, so a short GitHub or network blip can't use up the tries
+UPDATE_RETRY_S = 1800  # fix 4: a failed game update (Unreal open, a blip) is tried again every 30 min, never dropped
+STALE_BEAT_S = 900  # fix 3: `ensure` restarts a scheduler whose heartbeat is older than this
+GIT_TIMEOUT_S = 1800  # fix 3: no git call may hang forever (a clone gets this long; the scheduler's own calls less)
+ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
 
 def now():
@@ -70,6 +77,25 @@ def compileNoMutex(warm, logf):
 
 
 prtest.Warm.compile = compileNoMutex
+
+_prtestRun = prtest.run
+
+
+def runWithTimeout(cmd, cwd=None, check=False, quiet=False, **kw):
+    """Fix 3 (2026-12-19): prtest's git calls had no timeout, so one hung fetch froze the line with no sign. A git call
+    that times out now counts as failed (exit 124), like any other failed git call."""
+    if cmd and Path(str(cmd[0])).stem.lower() == "git" and "timeout" not in kw:
+        kw["timeout"] = GIT_TIMEOUT_S
+    try:
+        return _prtestRun(cmd, cwd=cwd, check=check, quiet=quiet, **kw)
+    except subprocess.TimeoutExpired:
+        log(f"timed out after {kw.get('timeout')} s: {' '.join(map(str, cmd))[:200]}")
+        if check:
+            raise RuntimeError(f"{' '.join(map(str, cmd))} timed out")
+        return subprocess.CompletedProcess(cmd, 124, "", "timed out")
+
+
+prtest.run = runWithTimeout
 
 
 def event(msg):
@@ -230,15 +256,45 @@ def writeTodo(todo):
 
 
 def crashed(pr, why):
-    """A worker that ended or hung without a result is no verdict on the PR: twice again by itself, then failed."""
+    """A worker that ended or hung without a result is no verdict on the PR: twice again by itself, then failed.
+    Fix 1 (2026-12-19): the tries are 10 min apart (they came within a minute, so one GitHub blip used all three), and
+    the last one comments on the PR (wakes its thread) and sets failedSha, so a new push puts it back in line. Before,
+    it was failed with no comment and no failedSha: nothing ever requeued it and the line stood still for good."""
     e = next(x for x in readTodo() if x["pr"] == pr)
     n = e.get("crashes", 0) + 1
     if n <= 2:
-        editTodo(pr, status="todo", note=why, crashes=n, notBefore=0)
-        log(f"PR {pr}: {why}; trying again ({n} of 2)")
-    else:
-        setStatus(pr, "failed", why)
-        event(f"PR {pr} FAILED: {why}, log {HOME / 'logs' / f'pr{pr}.log'}")
+        editTodo(pr, status="todo", note=why, crashes=n, notBefore=time.time() + CRASH_WAIT_S)
+        log(f"PR {pr}: {why}; trying again in {CRASH_WAIT_S // 60} min ({n} of 2)")
+        return
+    sha = e.get("sha") or ""
+    try:
+        cfg = prtest.warmCfg(QUEUE)
+        if not sha:
+            sha = prtest.ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{pr}", cfg)["head"]["sha"]
+        comment(pr, cfg, f"the test crashed 3 times ({why})", dict(sha=sha, log=str(HOME / "logs" / f"pr{pr}.log")),
+                hint="If nothing in this PR explains the crash, run `python C:\\Dev\\Rim3D-backlog\\backlog.py add "
+                     f"{pr}` on the PC to put it back in line; a new commit also does.")
+    except Exception as ex:  # noqa: BLE001 - GitHub away: the alert check still sees the line held by a failed PR
+        log(f"PR {pr}: could not read or comment on GitHub ({ex})")
+    editTodo(pr, failedSha=sha or "unknown")
+    setStatus(pr, "failed", why)
+    event(f"PR {pr} FAILED: {why}, log {HOME / 'logs' / f'pr{pr}.log'}")
+
+
+def beat():
+    """The scheduler's heartbeat: `ensure` restarts a scheduler that stops beating, the alert check reports one."""
+    try:
+        BEAT.write_text(stamp(), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def beatAge():
+    """Seconds since the scheduler's last heartbeat; None when it has never written one (a version before 8)."""
+    try:
+        return time.time() - BEAT.stat().st_mtime
+    except OSError:
+        return None
 
 
 def waiting(pr=None):
@@ -255,6 +311,8 @@ def setStatus(pr, status, note=""):
         for e in todo:
             if e["pr"] == pr:
                 e["status"], e["note"] = status, note
+                if status == "failed":
+                    e["failedAt"] = time.time()  # the alert check: held by a failed PR for 30+ min
         writeTodo(todo)
 
 
@@ -267,7 +325,7 @@ def editTodo(pr, **kw):
         writeTodo(todo)
 
 
-def comment(pr, cfg, note, extra):
+def comment(pr, cfg, note, extra, hint=None):
     """A failed PR gets a comment, which wakes the thread that owns it; a new commit is then retested by itself."""
     lines = [l[:300] for l in extra.get("errors") or []]
     for f in [extra.get("log")] + list((extra.get("logs") or {}).values()):
@@ -279,7 +337,8 @@ def comment(pr, cfg, note, extra):
             lines += [l[:300] for l in text if "ERROR" in l or "CRASH" in l or "failed" in l.lower()][:8]
     body = (f"**PC test failed** ({extra.get('sha', '')[:8]}): {note}\n\n```\n" + "\n".join(lines[:25]) + "\n```\n"
             "Logs are in `C:\\Dev\\Rim3D-backlog\\results`. Fix it and push to this PR's branch: the backlog runner on the PC "
-            "sees the new commit, retests, merges and updates the game by itself. Don't queue a test.")
+            "sees the new commit, retests, merges and updates the game by itself. Don't queue a test."
+            + (f"\n\n{hint}" if hint else ""))
     try:
         prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/issues/{pr}/comments", cfg, {"body": body})
     except Exception as ex:  # noqa: BLE001
@@ -292,6 +351,13 @@ def requeueChanged():
     for e in readTodo():
         if e["status"] != "failed" or not e.get("failedSha"):
             continue
+        if e["failedSha"] == "unknown":  # GitHub was away when it failed: the commit it failed on is the one there now
+            try:
+                p = prtest.ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{e['pr']}", cfg)
+                editTodo(e["pr"], failedSha=p["head"]["sha"])
+            except Exception as ex:  # noqa: BLE001
+                log(f"GitHub not reachable: {ex}")
+            continue
         try:
             p = prtest.ghJson(f"https://api.github.com/repos/{cfg['repo']}/pulls/{e['pr']}", cfg)
         except Exception as ex:  # noqa: BLE001
@@ -299,9 +365,9 @@ def requeueChanged():
             return
         if p.get("merged") or p.get("state") != "open":
             setStatus(e["pr"], "merged" if p.get("merged") else "skipped", "outside the runner")
-        elif p["head"]["sha"] != e["failedSha"]:
+        elif p["head"]["sha"] != e["failedSha"] and e["failedSha"] != "unknown":
             log(f"PR {e['pr']} has a new commit: back in line")
-            editTodo(e["pr"], status="todo", note="", failedSha="", slowRetries=0)
+            editTodo(e["pr"], status="todo", note="", failedSha="", slowRetries=0, crashes=0, mergeTries=0)
 
 
 def safeDelete(path):
@@ -391,14 +457,28 @@ def relocate(copy):
             os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns))  # same time: not a changed input of the art steps
 
 
+def queueGameUpdate():
+    """Fix 4 (2026-12-19): the line's game update runs update.py through upd.py, so "Unreal is open" counts only an
+    editor or game of C:\\Dev\\Rim3D itself. Plain update.py counted any UnrealEditor on the PC (a test copy's smoke,
+    another project) and gave up. A pending game update is reused, as prtest.queueUpdate does."""
+    for p in sorted((Path(QUEUE) / "pending").glob("*.json")):
+        j = pcqueue.pcqRead(p) or {}
+        if j.get("kind") == "game-update":
+            return j["id"]
+    j = pcqueue.pcqMakeJob(QUEUE, "update-main", ["python", str(HOME / "upd.py"), str(GAME)], str(GAME),
+                           kind="game-update", lane="build", timeoutMin=240, thread="PR backlog")
+    return j["id"]
+
+
 def gameUpdate(tag):
     """The game update goes through the PC queue: it pauses itself at 22:45 and goes on at 9 am. Waits for its end."""
-    jid = prtest.queueUpdate(QUEUE, prtest.warmCfg(QUEUE), "PR backlog")
+    jid = queueGameUpdate()
     log(f"game update queued as {jid}")
     done = Path(QUEUE) / "done" / f"{jid}.json"
     seen = time.time()
     while True:
         waiting()
+        beat()  # the scheduler waits here for hours at times: it is alive, not stuck
         if done.exists() or any((Path(QUEUE) / d / f"{jid}.json").exists() for d in ("pending", "running")):
             seen = time.time()
         elif time.time() - seen > 300:
@@ -483,6 +563,7 @@ def one(pr):
         return 0
     branch, sha = p["head"]["ref"], p["head"]["sha"]
     log(f"PR {pr} {branch} {sha[:8]} in {copy}")
+    editTodo(pr, sha=sha)  # the commit under test: a crash fails this one (fix 1)
 
     waitDay("setup")
     if e.get("passedSha") == sha:  # passed earlier, only the merge was held up
@@ -613,11 +694,19 @@ def mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note):
                                               require=e.get("require")), wait_min=13 if none else 1)
     if not ok:
         tries = next(x for x in readTodo() if x["pr"] == pr).get("mergeTries", 0)
-        if tries < 60 and ("still running" in why or "push to main refused" in why):
-            editTodo(pr, status="todo", note=why, mergeTries=tries + 1, notBefore=time.time() + 60)
-            log(f"passed, merge again in a minute ({why})")
+        waitOnly = "still running" in why or "push to main refused" in why
+        if waitOnly and tries < 60 + 36:
+            # Fix 6 (2026-12-19): a passed PR only waiting on GitHub keeps its pass. Every minute for the first hour, then
+            # every 10 min for 6 more hours; it merges the moment GitHub is green, with no retest. Main may move
+            # meanwhile, as it already could in the first hour; the merge itself still refuses a conflict.
+            wait = 60 if tries < 60 else 600
+            editTodo(pr, status="todo", note=why, mergeTries=tries + 1, notBefore=time.time() + wait)
+            log(f"passed, merge again in {wait // 60} min ({why})")
             return 0
-        editTodo(pr, passedSha="")
+        if not waitOnly:
+            editTodo(pr, passedSha="")  # a conflict or a red check: the fix is a new commit, which is tested afresh
+        # GitHub still not green after 7 h: failed, but the pass is kept; `backlog.py add` or the checks going green and
+        # a re-add merges it straight away (one() sees passedSha == the PR's commit).
         return fail(f"passed with {note}; {why}", sha=sha)
     setStatus(pr, "merged", "passed with " + note)
     event(f"PR {pr} MERGED (passed with {note})")
@@ -659,7 +748,10 @@ def sched():
             return 0
         (HOME / "sched.pid").write_text(str(os.getpid()))
     procs, hang, state = {}, HangCheck(), dict(start=0.0, look=0.0)
+    global GIT_TIMEOUT_S
+    GIT_TIMEOUT_S = 300  # the scheduler's own git calls are fetches and shows: keep them well inside STALE_BEAT_S
     while True:
+        beat()
         try:
             if schedStep(procs, hang, state):
                 return 0
@@ -724,12 +816,20 @@ def schedStep(procs, hang, state):
     # the line until its fix is pushed (requeueChanged), then it is tested again at once.
     todo = [x for x in left[:1] if x["status"] == "todo" and x.get("notBefore", 0) < time.time()]
     each = setting("updateAfterEachMerge", False) is True
-    if (each or not left) and not procs and not adopted and (HOME / "update.due").exists():
-        (HOME / "update.due").unlink()
+    # Fix 2 (2026-12-19): only PRs still to test count as "not empty". A failed PR waits on its thread's fix, maybe for
+    # hours, and held back the update of everything merged before it.
+    waitingPrs = [x for x in left if x["status"] in ("todo", "running")]
+    due = (HOME / "update.due").exists()
+    if (each or not waitingPrs) and not procs and not adopted and due and time.time() >= updateNextTry():
         ok, ulog = gameUpdate("line")  # the line waits for it: one job at a time on the PC
         event(f"game update: {'ok' if ok else 'FAILED, log ' + str(ulog)}")
+        if ok:
+            (HOME / "update.due").unlink(missing_ok=True)
+            (HOME / "update.failed").unlink(missing_ok=True)
+        else:  # fix 4: kept and tried again in 30 min (Unreal open, a blip), never dropped; the alert check sees it
+            (HOME / "update.failed").write_text(f"{time.time() + UPDATE_RETRY_S}\n{ulog}", encoding="utf-8")
         return False
-    if not left and not procs and not adopted:
+    if not left and not procs and not adopted and not due:
         setArtSource(None)
         event("backlog: nothing left to run")
         return True
@@ -745,6 +845,14 @@ def schedStep(procs, hang, state):
         state["start"] = time.time()
         log(f"started PR {e['pr']}")
     return False
+
+
+def updateNextTry():
+    """When a failed game update may run again (0: no failed one)."""
+    try:
+        return float((HOME / "update.failed").read_text(encoding="utf-8").split()[0])
+    except (OSError, ValueError, IndexError):
+        return 0.0
 
 
 def schedAlive():
@@ -782,13 +890,83 @@ def add(pr, smokes):
 
 
 def ensure():
-    """Starts the scheduler if it isn't running and something is left (the PC queue's daily jobs call this)."""
-    if schedAlive() or not any(x["status"] in ("todo", "running", "failed") for x in readTodo()):
-        print("scheduler running, or nothing left")
+    """Starts the scheduler if it isn't running and something is left (a PR, or a game update still due).
+    Fix 3 (2026-12-19): the PC queue's 15-minute task calls this (through `watch`), and a scheduler that is alive but
+    hasn't beaten for 15 min is stopped and started again. Only the scheduler: a PR's worker is its own process, keeps
+    running and is picked up by the new scheduler (schedStep "adopted"), so a test in progress is never cut."""
+    work = any(x["status"] in ("todo", "running", "failed") for x in readTodo()) or (HOME / "update.due").exists()
+    if schedAlive():
+        age = beatAge()
+        if age is None or age < STALE_BEAT_S:  # no beat file: a version-7 scheduler, which installs 8 by itself
+            print("scheduler running")
+            return 0
+        try:
+            pid = int((HOME / "sched.pid").read_text().strip())
+            snap = pcqueue.pcqSnapshot() or {}
+            if pid in snap:
+                pcqueue.pcqKillPids({pid: snap[pid][1]}, snap)
+        except (OSError, ValueError):
+            pass
+        (HOME / "sched.pid").unlink(missing_ok=True)
+        event(f"scheduler silent for {age / 60:.0f} min: restarted it")
+    elif not work:
+        print("nothing left")
         return 0
     startSched()
     time.sleep(5)
-    print("scheduler was not running: started", schedAlive())
+    print("scheduler started", schedAlive())
+    return 0
+
+
+def lineProblem():
+    """Fix 7 (2026-12-19): what is wrong with the line right now, in plain words for sneed, or None. Only in PC hours."""
+    if night():
+        return None
+    todo = readTodo()
+    left = [x for x in todo if x["status"] in ("todo", "failed", "running")]
+    if left:
+        if not schedAlive():
+            return "the PR test line has stopped and could not be started again"
+        age = beatAge()
+        if age is not None and age > ALERT_AFTER_S:
+            return f"the PR test line has been silent for {age / 60:.0f} minutes"
+        first = left[0]
+        if first["status"] == "failed" and time.time() - first.get("failedAt", time.time()) > ALERT_AFTER_S:
+            return (f"PR {first['pr']} failed {(time.time() - first['failedAt']) / 60:.0f} minutes ago and is holding "
+                    f"the line ({first.get('note', '')[:150]}); its thread has not pushed a fix yet")
+    if (HOME / "update.failed").exists():
+        return "the game update after the last merges failed; the line tries again every 30 minutes"
+    return None
+
+
+def sendAlert(text):
+    """Through a GitHub Actions run (.github/workflows/pc-line-alert.yml), which comments on the "PC line alerts" issue
+    and @-mentions Sneed-code. The PC posts as sneed's own account, and GitHub never notifies anyone of their own
+    @-mention, so the bot has to say it. True when GitHub took it."""
+    try:
+        cfg = prtest.warmCfg(QUEUE)
+        prtest.ghPost(f"https://api.github.com/repos/{cfg['repo']}/dispatches", cfg,
+                      {"event_type": "pc-line-alert", "client_payload": {"text": text[:1500]}})
+        return True
+    except Exception as ex:  # noqa: BLE001 - tried again at the next 15-minute look
+        log(f"alert not sent ({ex})")
+        return False
+
+
+def watch():
+    """The PC queue's 15-minute task: restart a dead or silent line, then ONE alert per problem and ONE when it is fixed.
+    A plain script: no Claude is woken and it costs no tokens."""
+    ensure()
+    state = pcqueue.pcqRead(HOME / "alert.json") or {}
+    problem = lineProblem()
+    if problem and not state.get("open"):
+        if sendAlert(f"PC line problem: {problem}. ({stamp()} on the PC)"):
+            event(f"ALERT sent: {problem}")
+            pcqueue.pcqWrite(HOME / "alert.json", {"open": problem, "since": time.time()})
+    elif not problem and state.get("open") and not night():
+        if sendAlert(f"PC line recovered: it is running again. Earlier problem: {state['open']} ({stamp()} on the PC)"):
+            event("ALERT cleared: the line recovered")
+            pcqueue.pcqWrite(HOME / "alert.json", {})
     return 0
 
 
@@ -820,6 +998,10 @@ if __name__ == "__main__":
         sys.exit(sched())
     if cmd == "ensure":
         sys.exit(ensure())
+    if cmd == "watch":  # started windowless every 15 min: its words go to watch.log
+        sys.stdout = open(HOME / "watch.log", "a", encoding="utf-8", buffering=1)
+        sys.stderr = sys.stdout
+        sys.exit(watch())
     if cmd == "one":
         sys.exit(one(sys.argv[2]))
     if cmd == "add":

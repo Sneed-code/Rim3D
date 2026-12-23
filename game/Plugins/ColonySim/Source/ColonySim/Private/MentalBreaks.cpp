@@ -957,8 +957,10 @@ void MentalBreakSystem::tickAttack(Entity pawn, MentalBreaker& b, int64_t now, R
     HitPoints& hp = reg.get<HitPoints>(target);
     hp.current -= rules_.smashDamage;
     if (hp.current <= 0) {
-        jobs_.forget(target);
-        things_.destroy(target);
+        if (!things_.holeInstead(target)) {
+            jobs_.forget(target);
+            things_.destroy(target);
+        }
         b.target = kNoEntity;
         ++b.done;
         if (b.state == BreakState::Tantrum && b.done >= rules_.tantrumMaxSmashes) {
@@ -1222,6 +1224,8 @@ void MentalBreakSystem::leaveColony(Entity pawn, MentalBreaker& b) {
     }
     if (const Gear* gear = reg.try_get<Gear>(pawn)) {
         belongings.insert(belongings.end(), gear->apparel.begin(), gear->apparel.end());
+        belongings.insert(belongings.end(), gear->stowed.begin(), gear->stowed.end());
+        belongings.insert(belongings.end(), gear->inventory.begin(), gear->inventory.end());
         if (gear->weapon != kNoEntity) {
             belongings.push_back(gear->weapon);
         }

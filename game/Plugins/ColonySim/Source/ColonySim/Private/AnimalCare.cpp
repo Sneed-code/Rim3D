@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <vector>
 
 namespace colony {
 
@@ -42,6 +43,55 @@ CellPos animalCareRingCell(CellPos centre, int r, int t) {
 
 float animalCareDist2(float ax, float ay, float bx, float by) {
     return (ax - bx) * (ax - bx) + (ay - by) * (ay - by);
+}
+
+constexpr int kAnimalCareDetour = 24;  // cells round the straight way in which an animal looks for a gap or a gate (ours)
+
+// The pathfinder is people's: it goes over fences and through doors. This is the way round them for an animal, the
+// cells after `from` up to `to` with the fewest steps; `gates`: a fence gate is opened for it. Empty: there is none near.
+std::vector<CellPos> animalCareWayRound(const Map& map, CellPos from, CellPos to, bool gates) {
+    std::vector<CellPos> way;
+    if (from.level != to.level || !map.inBounds(from) || !map.inBounds(to)) {
+        return way;
+    }
+    const int x0 = std::max(0, std::min(from.x, to.x) - kAnimalCareDetour);
+    const int y0 = std::max(0, std::min(from.y, to.y) - kAnimalCareDetour);
+    const int w = std::min(map.width() - 1, std::max(from.x, to.x) + kAnimalCareDetour) - x0 + 1;
+    const int h = std::min(map.height() - 1, std::max(from.y, to.y) + kAnimalCareDetour) - y0 + 1;
+    const auto open = [&](int x, int y) {
+        const CellPos c{x0 + x, y0 + y, from.level};
+        return x >= 0 && y >= 0 && x < w && y < h && map.walkable(c) && (!map.blocksAnimals(c) || (gates && map.isFenceGate(c)));
+    };
+    constexpr int kSides[8][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+    const int start = (from.y - y0) * w + from.x - x0;
+    const int goal = (to.y - y0) * w + to.x - x0;
+    std::vector<int> cameFrom(static_cast<size_t>(w) * static_cast<size_t>(h), -1);
+    std::vector<int> queue{start};
+    cameFrom[static_cast<size_t>(start)] = start;
+    for (size_t head = 0; head < queue.size() && cameFrom[static_cast<size_t>(goal)] < 0; ++head) {
+        const int x = queue[head] % w;
+        const int y = queue[head] / w;
+        for (const auto& side : kSides) {
+            const int nx = x + side[0];
+            const int ny = y + side[1];
+            // (Not past a corner: a diagonal step needs both cells beside it.)
+            if (!open(nx, ny) || (side[0] != 0 && side[1] != 0 && (!open(x, ny) || !open(nx, y)))) {
+                continue;
+            }
+            int& before = cameFrom[static_cast<size_t>(ny * w + nx)];
+            if (before < 0) {
+                before = queue[head];
+                queue.push_back(ny * w + nx);
+            }
+        }
+    }
+    if (cameFrom[static_cast<size_t>(goal)] >= 0) {
+        for (int at = goal; at != start; at = cameFrom[static_cast<size_t>(at)]) {
+            way.push_back(CellPos{x0 + at % w, y0 + at / w, from.level});
+        }
+        std::reverse(way.begin(), way.end());
+    }
+    return way;
 }
 
 }  // namespace
@@ -303,18 +353,20 @@ bool AnimalSystem::pollPath(Entity e, Animal& a, const Kind& kind, AnimalCare& c
     }
     // A tame animal outside its own zone is let in through a fence gate (the handler opening it, as RimWorld's roping).
     const bool outsideZone = care.zone != kNoAnimalZone && husbandry_->zoneAt(cellOf(reg.get<Position>(e))) != care.zone;
-    for (const CellPos& step : route) {
-        if (outsideZone && map_.isFenceGate(step)) {
-            continue;
-        }
-        if (map_.blocksAnimals(step)) {  // animals can't open doors or cross fences: the way is shut
+    const Position& pos = reg.get<Position>(e);
+    const bool shut = std::any_of(route.begin(), route.end(), [&](const CellPos& step) {
+        return map_.blocksAnimals(step) && !(outsideZone && map_.isFenceGate(step));
+    });
+    if (shut) {  // animals can't open doors or cross fences: round them, if there is a way
+        route = animalCareWayRound(map_, cellOf(pos), care.pathGoal, outsideZone);
+        if (route.empty()) {
             care.noPathUntil = now + static_cast<int64_t>(husbandry_->rules().repathSeconds);
             a.mode = AnimalMode::Idle;
             return true;
         }
+    } else {
+        smoothPath(map_, pos.x, pos.y, route, pos.level);
     }
-    const Position& pos = reg.get<Position>(e);
-    smoothPath(map_, pos.x, pos.y, route, pos.level);
     Mover& mover = reg.get<Mover>(e);
     mover.metresPerStep = kind.topSpeed * rules_.wanderSpeed;
     mover.walkTo(pos.x, pos.y, std::move(route));

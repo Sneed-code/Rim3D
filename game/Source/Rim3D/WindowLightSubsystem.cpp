@@ -24,7 +24,7 @@ namespace
 		TEXT("Candelas of a window's daylight at a clear noon: bright sky plus sunlit ground seen through the opening."), ECVF_Default);
 	constexpr int32 WinLightPool = 48;
 	constexpr float WinLightReachCm = 1000.0f;
-	constexpr float WinWallHalfCm = 25.0f;
+	constexpr float WinWallHalfCm = 12.5f;  // walls are 25 cm thick (wall-kits.md)
 	const FLinearColor WinSkyColor(0.92f, 0.96f, 1.0f);
 }
 

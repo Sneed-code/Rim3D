@@ -25,12 +25,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define REC_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define REC_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool recOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(recOk);                                      \
+        if (!recOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {

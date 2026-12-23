@@ -1,4 +1,5 @@
 #include "OrdersSubsystem.h"
+#include "RoadSubsystem.h"
 #include "BuildIntoBar.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
@@ -41,9 +42,11 @@
 #include "VisualMesh.h"
 
 #include "ColonySim/BuildPlanner.h"
+#include "ColonySim/Roads.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Farming.h"
+#include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
@@ -291,6 +294,7 @@ namespace
 			case EOrderTool::RoofArea: return TEXT("Add roof area");
 			case EOrderTool::NoRoofArea: return TEXT("No roof area");
 			case EOrderTool::ClearRoofArea: return TEXT("Remove roof area");
+			case EOrderTool::Road: return TEXT("Roads");
 			default: return TEXT("Build");
 		}
 	}
@@ -322,6 +326,7 @@ namespace
 			case EOrderTool::Slaughter: return TEXT("Slaughter");
 			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
 			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
+			case EOrderTool::Road: return TEXT("Road");
 			case EOrderTool::RoofArea: return TEXT("RoofArea");
 			case EOrderTool::NoRoofArea: return TEXT("NoRoofArea");
 			case EOrderTool::ClearRoofArea: return TEXT("ClearRoofArea");
@@ -371,6 +376,12 @@ namespace
 	{
 		const FTCHARToUTF8 Utf8(*Text);
 		ImGui::TextUnformatted(Utf8.Get(), Utf8.Get() + Utf8.Length());
+	}
+	/** A road tile is lit when the road tool in hand does what it does (and draws its kind). */
+	bool OrdRoadTileActive(UWorld* World, ERoadToolMode Mode, const FString& Kind)
+	{
+		const URoadSubsystem* Roads = World ? World->GetSubsystem<URoadSubsystem>() : nullptr;
+		return Roads && Roads->GetMode() == Mode && (Mode != ERoadToolMode::Draw || Roads->GetKind() == Kind);
 	}
 }
 
@@ -1306,6 +1317,15 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 	const FSimPick Pick = PickGroundAt(Screen);
 	UE_LOG(LogOrders, Log, TEXT("Left press at (%.0f, %.0f): tool %s, ground %s"), Screen.X, Screen.Y, OrdToolName(Tool),
 		Pick.Kind == ESimPickKind::Cell ? *FString::Printf(TEXT("cell %d, %d, %d"), Pick.Cell.x, Pick.Cell.y, Pick.Cell.level) : TEXT("none"));
+	if (Tool == EOrderTool::Road && Pick.Kind == ESimPickKind::Cell)
+	{
+		// The road tools take clicks, not drags (docs/design/roads.md).
+		if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>())
+		{
+			Roads->HandleClick(Pick);
+		}
+		return true;
+	}
 	if (Pick.Kind == ESimPickKind::Cell)
 	{
 		BeginDrag(Pick.Cell);
@@ -1333,6 +1353,14 @@ bool UOrdersSubsystem::HandleLeftReleased(const FVector2D& Screen)
 
 bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 {
+	if (Tool == EOrderTool::Road)
+	{
+		// Right click finishes the road being drawn; with no point down it puts the tool away.
+		if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>(); Roads && Roads->Finish())
+		{
+			return true;
+		}
+	}
 	if (Tool != EOrderTool::None || bDragging)
 	{
 		CancelTool();
@@ -1519,7 +1547,7 @@ bool UOrdersSubsystem::OpenWorkMenu(USimSubsystem& Bridge, const TArray<const co
 
 bool UOrdersSubsystem::HandleRotateOrDraftKey()
 {
-	// A selected colonist (Draft R) or building (Repair R) takes R before the ghost does (sneed 2026-12-05); the Turn (R)
+	// A selected colonist (Draft R) takes R before the ghost does (repair is Y since 2026-12-15) (sneed 2026-12-05); the Turn (R)
 	// button on the Build strip still turns it.
 	if (Tool == EOrderTool::Build && !SelectionClaimsKey(EKeys::R))
 	{
@@ -2076,6 +2104,35 @@ namespace
 		bool bColonist = false;
 	};
 
+	/** The glass house a selected, finished glass wall or door belongs to (docs/design/glass-houses.md), or null. */
+	const colony::GlassHouse* OrdGlassHouseOf(const USimSubsystem& Bridge, const colony::ThingView* View)
+	{
+		const colony::Sim* Sim = Bridge.GetSim();
+		if (!View || !Sim || View->category != colony::ThingCategory::Building || View->stage != colony::ConstructionStage::Built)
+		{
+			return nullptr;
+		}
+		const colony::GlassHouses& Houses = Sim->glassHouses();
+		if (!Houses.isGlazed(View->def) && !Houses.isGlassDoor(View->def))
+		{
+			return nullptr;
+		}
+		return Houses.houseOfWallOrFloor(colony::CellPos{FMath::FloorToInt32(View->x), FMath::FloorToInt32(View->y), 0});
+	}
+
+	/** The roof shape after `Style` when the player cycles them: gable, arch, dome. */
+	colony::ThingMark OrdNextGlassRoof(colony::GlassRoofStyle Style, FString& OutName)
+	{
+		switch (Style)
+		{
+			case colony::GlassRoofStyle::Gable: OutName = TEXT("arched"); return colony::ThingMark::GlassRoofArch;
+			case colony::GlassRoofStyle::Arch: OutName = TEXT("dome"); return colony::ThingMark::GlassRoofDome;
+			case colony::GlassRoofStyle::Dome: break;
+		}
+		OutName = TEXT("gable");
+		return colony::ThingMark::GlassRoofGable;
+	}
+
 	FOrdSelectedCounts OrdCountSelected(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things)
 	{
 		FOrdSelectedCounts Out;
@@ -2145,7 +2202,13 @@ bool UOrdersSubsystem::SelectionClaimsKey(const FKey& Key) const
 	}
 	if (Key == EKeys::R)
 	{
-		return Counts.Repairable > 0 || Counts.bColonist;
+		return Counts.bColonist;
+	}
+	if (Key == EKeys::Y)
+	{
+		// Repair is Y (sneed 2026-12-15): R and E turn a thing being moved, and Y only belongs to the selection when it
+		// can be repaired (otherwise Y is the overseer's blueprint outlines).
+		return Counts.Repairable > 0;
 	}
 	if (Key == EKeys::M)
 	{
@@ -2184,7 +2247,7 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		{
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
-			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::Y);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
@@ -2243,8 +2306,8 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		Gizmo.bOn = bAllOn;
 		Gizmo.Badge = bAllOn ? BuildIntoBar::EBadge::Tick : BuildIntoBar::EBadge::Cross;
 		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
-		Tip(bAllOn ? FString(TEXT("Repair on (R): a builder mends it whenever it is damaged. R turns it off"))
-			: FString(TEXT("Repair off (R): left damaged. R has builders mend it again")));
+		Tip(bAllOn ? FString(TEXT("Repair on (Y): a builder mends it whenever it is damaged. Y turns it off"))
+			: FString(TEXT("Repair off (Y): left damaged. Y has builders mend it again")));
 		if (bClicked || bRepairKey)
 		{
 			ToggleRepair(Bridge, Things);
@@ -2269,6 +2332,24 @@ void UOrdersSubsystem::DrawSelectedGizmos(USimSubsystem& Bridge, const TArray<co
 		}
 	}
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
+	{
+		// A glass house's roof shape (docs/design/glass-houses.md): each click turns it to the next, gable, arch, dome.
+		FString Next;
+		const colony::ThingMark Mark = OrdNextGlassRoof(House->style, Next);
+		Gizmo = BuildIntoBar::FGizmo();
+		Gizmo.Id = "selglassroof";
+		Gizmo.Icon = HudIcons::Get(TEXT("order_roof_area"), Size);
+		Gizmo.Label = TEXT("Roof shape");
+		const bool bClicked = BuildIntoBar::GizmoTile(Gizmo, Size, Scale, Count);
+		Tip(FString::Printf(TEXT("Roof shape: %s now. Click for a %s roof (the glass and frame are rebuilt in place)"),
+			UTF8_TO_TCHAR(colony::glassRoofStyleName(House->style)), *Next));
+		if (bClicked)
+		{
+			Submit(colony::ThingMarkCommand{Only->id, Mark, true});
+			FlushIfPaused();
+		}
+	}
 	if (Only && Counts.bMovable)
 	{
 		Gizmo = BuildIntoBar::FGizmo();
@@ -2324,7 +2405,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		{
 			bCancelKey = PC->WasInputKeyJustPressed(EKeys::C);
 			bDeconstructKey = PC->WasInputKeyJustPressed(EKeys::X);
-			bRepairKey = PC->WasInputKeyJustPressed(EKeys::R);
+			bRepairKey = PC->WasInputKeyJustPressed(EKeys::Y);
 			bMoveKey = PC->WasInputKeyJustPressed(EKeys::M) && !PC->IsInputKeyDown(EKeys::LeftControl) && !PC->IsInputKeyDown(EKeys::RightControl);
 			bUprightKey = PC->WasInputKeyJustPressed(EKeys::U);
 		}
@@ -2359,7 +2440,7 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 		ImGui::SameLine();
 		const bool bAllOn = RepairOn == Repairable;
 		// "Auto repair" with its icon, lit while on (sneed 2026-12-07); on by itself for everything the colony builds.
-		if (HudIcons::Button(HudIcons::Get(TEXT("order_auto_repair"), ImGui::GetFrameHeight()), TEXT("Auto repair (R)##SelRepair"), bAllOn, Size) || bRepairKey)
+		if (HudIcons::Button(HudIcons::Get(TEXT("order_auto_repair"), ImGui::GetFrameHeight()), TEXT("Auto repair (Y)##SelRepair"), bAllOn, Size) || bRepairKey)
 		{
 			ToggleRepair(Bridge, Things);
 		}
@@ -2379,6 +2460,18 @@ void UOrdersSubsystem::DrawSelectedOrders(USimSubsystem& Bridge, const TArray<co
 	}
 	// Move: one building at a time, one that can be taken up (furniture, benches, machines; not walls or doors).
 	const colony::ThingView* Only = Things.Num() == 1 ? Snapshot.find(Things[0]) : nullptr;
+	if (const colony::GlassHouse* House = OrdGlassHouseOf(Bridge, Only))
+	{
+		ImGui::SameLine();
+		FString Next;
+		const colony::ThingMark Mark = OrdNextGlassRoof(House->style, Next);
+		if (ColonyHud::Button(TEXT("Roof shape##SelGlassRoof"), false, Size))
+		{
+			Submit(colony::ThingMarkCommand{Only->id, Mark, true});
+			FlushIfPaused();
+		}
+		ColonyHud::Tip(FString::Printf(TEXT("Glass house roof: %s now. Click for a %s roof"), UTF8_TO_TCHAR(colony::glassRoofStyleName(House->style)), *Next));
+	}
 	if (Only && Counts.bMovable)
 	{
 		ImGui::SameLine();
@@ -3952,6 +4045,72 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	DrawZonePanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
 	DrawWallCounts(Bridge);
+	DrawCoolerArrows(Bridge);
+}
+
+void UOrdersSubsystem::DrawCoolerArrowsAt(const USimSubsystem& Bridge, const colony::CellPos& Cell, colony::Rot4 Rot) const
+{
+	const colony::CellPos Hot = colony::companionCellOf(Cell, Rot);
+	const colony::CellPos Cold{2 * Cell.x - Hot.x, 2 * Cell.y - Hot.y, Cell.level};
+	const FVector Dir(static_cast<double>(Cold.x - Cell.x), static_cast<double>(Cold.y - Cell.y), 0.0);
+	const FVector Side(-Dir.Y, Dir.X, 0.0);
+	// A flat arrow lying 25 cm over the ground in the middle of `At`, pointing along Dir: shaft and head, drawn three times
+	// a little apart so it reads as a thick band from the overseer's height.
+	const auto Arrow = [&](const colony::CellPos& At, const FColor& Color)
+	{
+		const FVector Mid = (OrdCorner(Bridge, At.x, At.y, At.level) + OrdCorner(Bridge, At.x + 1, At.y + 1, At.level)) * 0.5 + FVector(0.0, 0.0, 25.0);
+		const FVector Tail = Mid - Dir * 35.0;
+		const FVector Tip = Mid + Dir * 35.0;
+		for (int32 Offset = -1; Offset <= 1; ++Offset)
+		{
+			const FVector Shift = Side * (2.0 * Offset);
+			DrawDebugLine(GetWorld(), Tail + Shift, Tip + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+			DrawDebugLine(GetWorld(), Tip + Shift, Tip - Dir * 18.0 + Side * 16.0 + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+			DrawDebugLine(GetWorld(), Tip + Shift, Tip - Dir * 18.0 - Side * 16.0 + Shift, Color, false, -1.0f, SDPG_Foreground, 4.0f);
+		}
+	};
+	if (Bridge.GetSim()->map().inBounds(Cold))
+	{
+		Arrow(Cold, FColor(60, 150, 255));  // cooled air into the room
+	}
+	if (Bridge.GetSim()->map().inBounds(Hot))
+	{
+		Arrow(Hot, FColor(240, 60, 40));  // the heat out of the outdoor unit
+	}
+}
+
+void UOrdersSubsystem::DrawCoolerArrows(const USimSubsystem& Bridge) const
+{
+	if (!Bridge.GetSim())
+	{
+		return;
+	}
+	const colony::DefDatabase& Defs = Bridge.GetSim()->defs();
+	if (Tool == EOrderTool::Build && bHasHover && BuildDef.valid() && Defs.get(BuildDef).flag("heatPusher.inWall"))
+	{
+		TArray<colony::CellPos> Origins;
+		GetBuildOrigins(Origins);
+		for (const colony::CellPos& Origin : Origins)
+		{
+			DrawCoolerArrowsAt(Bridge, Origin, BuildRot);
+		}
+	}
+	const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+	if (!Overseer)
+	{
+		return;
+	}
+	TArray<colony::Entity> Things;
+	Overseer->GetSelectedThings(Things);
+	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
+	for (const colony::Entity Thing : Things)
+	{
+		const colony::ThingView* View = Snapshot.find(Thing);
+		if (View && View->category == colony::ThingCategory::Building && Defs.get(View->def).flag("heatPusher.inWall"))
+		{
+			DrawCoolerArrowsAt(Bridge, colony::CellPos{FMath::FloorToInt32(View->x), FMath::FloorToInt32(View->y), View->level}, View->rotation);
+		}
+	}
 }
 
 void UOrdersSubsystem::SetBuildMenuOpen(bool bOpen)
@@ -4168,6 +4327,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		ImGui::InputTextWithHint("##BuildSearch", "Search", BuildSearch, sizeof(BuildSearch));
 		TArray<FString> Categories = {TEXT("Orders"), TEXT("Zone")};
 		Categories.Append(BuildCategories);
+		Categories.Add(TEXT("Roads"));
 		// Only the categories there are (an odd count leaves the last cell of the grid empty, not drawn).
 		const int32 Slots = Categories.Num();
 		const float CellWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
@@ -4209,6 +4369,9 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		const FBuildOption* Option = nullptr;
 		/** The wall, dragged as a 45 degree line (the "Diagonal wall" tile, sneed 2026-11-30). */
 		bool bDiagonal = false;
+		/** A road tool: the kind drawn (empty for the crossing, repair and remove tools) and what a click does. */
+		FString RoadKind;
+		ERoadToolMode RoadMode = ERoadToolMode::Draw;
 	};
 	TArray<FTile> Tiles;
 	const auto AddTool = [&Tiles](const TCHAR* Label, EOrderTool ForTool, const TCHAR* Tip)
@@ -4264,6 +4427,23 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Remove roof area"), EOrderTool::ClearRoofArea, TEXT("Drag over roof area cells to take the marks off (built roofs stay)"));
 		AddTool(TEXT("No roof area"), EOrderTool::NoRoofArea, TEXT("Drag a no-roof area: builders take built roofs off and closed rooms there stay open to the sky"));
 	}
+	else if (OpenCategory == TEXT("Roads"))
+	{
+		// City roads and pavements (sneed 2026-12-15, docs/design/roads.md): one tile per road kind, then the road tools.
+		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
+		for (const colony::RoadKindInfo& RoadKind : Sim.roads().kinds())
+		{
+			const colony::Def& KindDef = Sim.defs().get(RoadKind.def);
+			AddTool(*OrdCapital(KindDef.label()), EOrderTool::Road, UTF8_TO_TCHAR(KindDef.text("description").c_str()));
+			Tiles.Last().RoadKind = UTF8_TO_TCHAR(KindDef.defName().c_str());
+		}
+		AddTool(TEXT("Zebra crossing"), EOrderTool::Road, TEXT("Click on a road: a zebra crossing there, the kerbs dropped"));
+		Tiles.Last().RoadMode = ERoadToolMode::Crossing;
+		AddTool(TEXT("Repair road"), EOrderTool::Road, TEXT("Click on a road: its craters and cracked patches are dug up and laid again"));
+		Tiles.Last().RoadMode = ERoadToolMode::Repair;
+		AddTool(TEXT("Remove road"), EOrderTool::Road, TEXT("Click on a road: it is taken away and its floors taken up"));
+		Tiles.Last().RoadMode = ERoadToolMode::Remove;
+	}
 	else if (!OpenCategory.IsEmpty())
 	{
 		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
@@ -4302,6 +4482,25 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 			else if (SelectBuilding(Tile.Option->DefName) && Tile.bDiagonal)
 			{
 				BuildShape = colony::DragShape::Diagonal;
+			}
+		}
+		else if (Tile.TileTool == EOrderTool::Road)
+		{
+			URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>();
+			const bool bSame = Roads && Tool == EOrderTool::Road && Roads->GetMode() == Tile.RoadMode &&
+				(Tile.RoadMode != ERoadToolMode::Draw || Roads->GetKind() == Tile.RoadKind);
+			if (bSame || !Roads)
+			{
+				SetTool(EOrderTool::None);
+			}
+			else
+			{
+				if (Tile.RoadMode == ERoadToolMode::Draw)
+				{
+					Roads->SetKind(Tile.RoadKind);
+				}
+				Roads->SetMode(Tile.RoadMode);
+				SetTool(EOrderTool::Road);
 			}
 		}
 		else
@@ -4373,7 +4572,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 				const bool bLocked = Tile.Option && !Tile.Option->Locked.IsEmpty();
 				const bool bActive = Tile.Option ? (Tool == EOrderTool::Build && (BuildDef == Tile.Option->Def || (Tile.Option->bFloorGroup && IsFloorGroupDef(BuildDef))) &&
 					(Tile.Option->DefName != TEXT("Wall") || (BuildShape == colony::DragShape::Diagonal) == Tile.bDiagonal))
-					: (Tool == Tile.TileTool && Tool != EOrderTool::None);
+					: (Tool == Tile.TileTool && Tool != EOrderTool::None && (Tool != EOrderTool::Road || OrdRoadTileActive(GetWorld(), Tile.RoadMode, Tile.RoadKind)));
 				ImGui::PushID(Index);
 				const ImVec2 Min = ImGui::GetCursorScreenPos();
 				if (bLocked)
@@ -4688,6 +4887,14 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 					{
 						ColonyHud::Tip(TEXT("Not enough on the map yet: builders wait for more, as in RimWorld"));
 					}
+				}
+			}
+			else if (Tool == EOrderTool::Road)
+			{
+				ColonyHud::Title(TEXT("Roads"));
+				if (URoadSubsystem* Roads = GetWorld()->GetSubsystem<URoadSubsystem>())
+				{
+					Roads->DrawToolContents(Scale);
 				}
 			}
 			else if (Tool == EOrderTool::Grow)

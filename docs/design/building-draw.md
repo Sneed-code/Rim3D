@@ -199,14 +199,16 @@ material slot for the parts made of stuff (`VisualMesh::MakeMesh`'s `StuffMateri
 colour material. A stuff with no surface, or a surface not made on this machine, is drawn in its plain colour as before
 (with a warning in the log). Ghosts put the ghost material on every slot. Real meshes (A1) do not take the stuff yet (L7).
 
-**Joined walls.** A def with `visual.link` (`Wall`, `AncientWall`; `thickness` in metres, 0.5) is drawn as a post in the
+**Joined walls.** A def with `visual.link` (`Wall`, `LogWall`, `AncientWall`; `thickness` in metres: 0.25 since
+2026-12-14, sneed: "25cm walls for wood, stone") is drawn as a post in the
 middle of its cell with an arm out to each side where there is another linked building, a door or natural rock: straight,
 corner, T, cross and end pieces all come from that one rule, so no piece meshes are needed. Each piece has a base course
 35 cm high and 4 cm wider on each side (shade 0.72) and an 8 cm cap 2.5 cm wider (shade 0.85). The neighbours are worked out
 from the snapshot on every refresh and folded into the chunk's signature, so a wall going up next door rebuilds the chunk.
 A linked building is never turned (its arms point at the map's neighbours). One mesh is made per def, stuff and neighbour set
 (at most 16 a stuff). The placement ghost of the architect menu still shows the whole cell. Door frames (lintel and jambs) are
-as deep as a wall now, 0.5 m.
+as deep as a wall, 0.25 m. A finished wall whose def and stuff have a photoreal kit (`wall-kits.md`) is drawn piece by
+piece by `UWallKitSubsystem` instead; this subsystem then draws only its window frame and glass.
 
 **Diagonal walls** (2026-11-30): a linked wall with a linked wall on a corner, and neither cell between them linked, grows
 a diagonal arm toward that corner (bits `BldLinkNE`, `SE`, `SW`, `NW`; 70.7 cm, turned 45 degrees); a cell with only

@@ -268,6 +268,8 @@ public:
     // never its own shooter's machine.
     bool hitTest(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float& t, uint32_t& id) const;
     void damage(uint32_t id, float amount, Entity by);
+    // Mends a machine by `amount` hit points, up to its most (the star port's repair bill, star-port.md).
+    void repair(uint32_t id, float amount);
 
     // ---- Reading ----
     const std::vector<Aircraft>& all() const { return aircraft_; }

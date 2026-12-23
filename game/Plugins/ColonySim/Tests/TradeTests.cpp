@@ -17,6 +17,7 @@
 
 #include <doctest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -26,12 +27,14 @@ using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure. The expression is
 // evaluated twice, so it must have no effects.
-#define TRD_REQUIRE(...)       \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define TRD_REQUIRE(...)                                   \
+    do {                                                   \
+        const bool trdOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                \
+        CHECK(trdOk);                                      \
+        if (!trdOk) {                                      \
+            return;                                        \
+        }                                                  \
     } while (0)
 
 namespace {
@@ -373,13 +376,18 @@ TEST_CASE("Trade: a trade caravan walks in with a trader and guards, nobody shoo
     const bool restored = sim.trade().restore(state, error);
     TRD_REQUIRE(restored);
     bool left = false;
+    bool ghost = false;
     for (int i = 0; i < 4000 && sim.trade().find(id) != nullptr; ++i) {
         sim.step();
+        // A trader who has walked off is no longer named by the visit, not even until its next look: the loader refuses such a save.
+        const Visit* leaving = sim.trade().find(id);
+        ghost = ghost || (leaving != nullptr && leaving->trader != kNoEntity && !reg.valid(leaving->trader));
         for (const Event& e : sim.events()) {
             left = left || e.type == EventType::VisitLeft;
         }
     }
     CHECK(left);
+    CHECK_FALSE(ghost);
     CHECK(sim.trade().find(id) == nullptr);
     CHECK_FALSE(reg.valid(trader));
     CHECK(reg.view<Visitor>().empty());
@@ -422,6 +430,28 @@ TEST_CASE("Trade: a group of visitors stays a while, wanders near the spot and g
     TRD_REQUIRE(restored);
     sim.stepMany(4000);
     CHECK(sim.trade().find(id) == nullptr);
+}
+
+TEST_CASE("Trade: a save whose visit names a trader who has left still loads") {
+    Sim sim = trdSim();
+    uint32_t id = 0;
+    std::string error;
+    const bool started = sim.trade().startVisit("FrayCompact", VisitKind::Caravan, "BulkGoods", 0, id, error);
+    TRD_REQUIRE(started);
+    TradeState state = sim.trade().state();
+    const Entity gone = state.visits[0].trader;
+    sim.things().destroy(gone);
+    std::vector<Entity>& members = state.visits[0].members;
+    members.erase(std::remove(members.begin(), members.end(), gone), members.end());
+    state.visits[0].trader = gone;  // as games saved in those seconds had it
+    const bool restored = sim.trade().restore(state, error);
+    TRD_REQUIRE(restored);
+    SaveLoadResult loaded = loadSim(saveSim(sim), trdDefs());
+    if (!loaded.error.empty()) MESSAGE(loaded.error);
+    TRD_REQUIRE(loaded.sim != nullptr);
+    const Visit* visit = loaded.sim->trade().find(id);
+    TRD_REQUIRE(visit != nullptr);
+    CHECK(visit->trader == kNoEntity);
 }
 
 TEST_CASE("Trade: a visit, its stock and goodwill save and load, and the loaded game goes on the same") {
@@ -545,6 +575,8 @@ TEST_CASE("Trade: releasing a prisoner and killing a visitor move the faction's 
     reg.emplace<Prisoner>(prisoner);
     CHECK(sim.trade().factionOf(prisoner) == "FrayCompact");
     TRD_REQUIRE(sim.prisoners().release(prisoner, kNoEntity));
+    std::vector<Event> happened = sim.events();  // done between two steps, so the trade system is told here
+    sim.trade().step(happened);
     sim.step();
     CHECK(sim.trade().goodwill("FrayCompact") == 12.0f);
     // An executed one angers it.
@@ -564,7 +596,8 @@ TEST_CASE("Trade: releasing a prisoner and killing a visitor move the faction's 
         sim.health().applyDamage(victim, sim.health().damageTypeId("Cut"), 200.0f, static_cast<int>(torso - labels.begin()), rng);
     }
     TRD_REQUIRE(reg.get<Health>(victim).dead);
-    sim.stepMany(2);
+    happened = sim.events();
+    sim.trade().step(happened);
     CHECK(sim.trade().goodwill("FrayCompact") == -23.0f);
 
     // At -75 the faction is hostile: its group leaves, nobody new comes, and it can raid.

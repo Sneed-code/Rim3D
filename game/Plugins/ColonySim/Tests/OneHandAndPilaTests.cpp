@@ -28,9 +28,10 @@ using namespace colony;
 
 #define ONEHAND_REQUIRE(...)                                   \
     do {                                                       \
-        const bool oneHandOk_ = static_cast<bool>(__VA_ARGS__); \
-        CHECK_MESSAGE(oneHandOk_, #__VA_ARGS__);               \
-        if (!oneHandOk_) {                                     \
+        const bool onehandOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                    \
+        CHECK(onehandOk);                                      \
+        if (!onehandOk) {                                      \
             return;                                            \
         }                                                      \
     } while (0)

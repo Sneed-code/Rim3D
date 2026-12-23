@@ -528,10 +528,14 @@ void FighterSystem::replan(Entity pawn) {
 
 void FighterSystem::step() {
     entt::registry& reg = things_.registry();
+    // The lists of this step, emptied also when nobody fights: friendInLineNow asks them for a hunter or a colonist defending
+    // itself, and an old list from the last fight made hunters hold fire at animals standing where a loaded game shot.
+    pawns_.clear();
+    incoming_.clear();
+    blasts_.clear();
     if (reg.view<Fighter>().empty()) {
         return;
     }
-    pawns_.clear();
     for (const auto [e, thing, pos, posture] : reg.view<const Thing, const Position, const Posture>().each()) {
         if (thing.category != ThingCategory::Pawn) {
             continue;
@@ -763,7 +767,24 @@ bool FighterSystem::fleeResponse(FightResponse response) {
 }
 
 bool FighterSystem::panicked(Entity pawn, const Fighter& f) const {
-    return melee_ != nullptr && now() < f.cowerUntil && fleeResponse(melee_->responseOf(pawn));
+    return (now() < f.panicUntil) || (melee_ != nullptr && now() < f.cowerUntil && fleeResponse(melee_->responseOf(pawn)));
+}
+
+void FighterSystem::runAway(Entity pawn, float seconds) {
+    entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !things_.spawned(pawn) || health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn)) {
+        return;
+    }
+    const bool fresh = !reg.all_of<Fighter>(pawn);
+    Fighter& f = enlist(pawn, "running from an animal");
+    if (fresh) {
+        f.defending = true;
+        f.leash = 0.0f;
+    }
+    const int64_t until = now() + static_cast<int64_t>(std::lround(seconds * 30.0f));
+    f.panicUntil = std::max(f.panicUntil, until);
+    f.cowerUntil = std::max(f.cowerUntil, until);
+    f.nextPlan = now();
 }
 
 FightResponse FighterSystem::responseOf(Entity pawn) const {
@@ -1697,7 +1718,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     f.fallingBack = false;
     const CellPos at = cellOf(Position{self.x, self.y, self.level});
     const CellPos goal = f.hasGoal ? f.goal : at;
-    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= 3 && std::abs(c.y - goal.y) <= 3; };
+    const auto nearGoal = [&](CellPos c) { return c.level == goal.level && std::abs(c.x - goal.x) <= kGoalSlack && std::abs(c.y - goal.y) <= kGoalSlack; };
     if (f.hasSpot && nearGoal(f.spot) && (f.walk != 0 || at == f.spot)) {
         return;
     }
@@ -1715,7 +1736,7 @@ void FighterSystem::planGoal(Entity pawn, Fighter& f, const PawnInfo& self) {
     Regions& regions = map_.regions();
     bool found = false;
     CellPos best = goal;
-    for (int r = 0; r <= 3 && !found; ++r) {
+    for (int r = 0; r <= kGoalSlack && !found; ++r) {
         for (int dy = -r; dy <= r && !found; ++dy) {
             for (int dx = -r; dx <= r; ++dx) {
                 if (std::max(std::abs(dx), std::abs(dy)) != r) {
@@ -3136,6 +3157,9 @@ void FighterSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(f->fallingBack);
         if (f->cowerUntil > 0) {
             h.add(f->cowerUntil);
+        }
+        if (f->panicUntil > 0) {
+            h.add(f->panicUntil);
         }
         h.add(f->nextPlan);
         h.add(static_cast<int>(f->walk));

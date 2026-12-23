@@ -22,12 +22,14 @@
 using namespace colony;
 
 // Exceptions are off, so doctest's REQUIRE can't be used: check, and leave the test on failure.
-#define BUILD_REQUIRE(...)     \
-    do {                       \
-        CHECK((__VA_ARGS__));  \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define BUILD_REQUIRE(...)                                   \
+    do {                                                     \
+        const bool buildOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                  \
+        CHECK(buildOk);                                      \
+        if (!buildOk) {                                      \
+            return;                                          \
+        }                                                    \
     } while (0)
 
 namespace {
@@ -349,9 +351,9 @@ TEST_CASE("Construction: a better skill builds faster") {
     const int unskilled = timeFor(0);
     BUILD_REQUIRE(skilled > 0);
     BUILD_REQUIRE(unskilled > 0);
-    // 0.3 against 2.05 of construction speed on the work; the tuning's 2x building speed halves the work, so the
-    // same walk to the steel weighs more.
-    CHECK(unskilled > 2 * skilled);
+    // 1 against 2 of construction speed on the work (sneed 2026-12-15: 1 + 5% a level); the tuning's 2x building speed
+    // halves the work, so the same walk to the steel weighs more.
+    CHECK(unskilled > 1.2 * skilled);
 }
 
 TEST_CASE("Construction: cancelling a frame gives back what was delivered") {
@@ -949,7 +951,7 @@ TEST_CASE("Repair: a constructor puts a damaged wall's hit points back, at RimWo
     }
 
     // On again: the pawn walks over and repairs it. 20 points take 80 + 19 x 20 = 460 ticks of work at 1.7 a tick:
-    // 271 ticks, 390 game seconds at construction speed 1 (a little more with the walk).
+    // 271 ticks, 390 game seconds at construction speed 1; the unskilled pawn counts as level 8, speed 1.4: about 280.
     sim.submit(SetRepairCommand{wall, true});
     bool sawRepair = false;
     const int steps = buildRunUntil(sim, 3000, [&] {
@@ -957,7 +959,7 @@ TEST_CASE("Repair: a constructor puts a damaged wall's hit points back, at RimWo
         return reg.get<HitPoints>(wall).current == 300;
     });
     CHECK(sawRepair);
-    CHECK(steps > 300);
+    CHECK(steps > 200);
     CHECK(steps < 1200);
 
     sim.submit(SetRepairCommand{pawn, false});  // not a building

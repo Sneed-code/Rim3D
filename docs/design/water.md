@@ -4,6 +4,9 @@ sneed (2026-11-16): water and swimming are part of the game, and should look and
 water, not a flat coloured floor that bodies clip through. Rivers flow, bodies wade and swim, and the
 water reacts to them. It must stay light on the PC.
 
+Moving water (floods, burst tanks and pools, a river let in through a dug bank, water on upper floors) is its own
+layer over this one: [flood.md](flood.md).
+
 The sim decides where water is, how deep, how fast it flows and what it does to bodies. Unreal draws
 a surface from that and makes it react to what moves in it. Nothing in the drawing changes the game.
 

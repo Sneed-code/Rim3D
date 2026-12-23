@@ -14,6 +14,8 @@ public class Rim3DEditor : ModuleRules
 			"Core", "CoreUObject", "Engine", "UnrealEd", "PhysicsUtilities", "AssetTools", "AssetRegistry",
 			"Json", "MeshDescription", "SkeletalMeshDescription", "StaticMeshDescription", "RigLogicModule", "MaterialEditor", "ImageCore", "RHI", "InterchangePipelines", "InterchangeCore", "ImageWrapper",
 			"Rim3D",
+			// BreakArt: the pre-broken models (docs/design/breakage.md).
+			"GeometryCollectionEngine", "Chaos", "ChaosSolverEngine",
 			// SolidShapes: convex pieces from each building model (docs/design/solids.md), defs read through the sim.
 			"GeometryCore", "PhysicsCore", "ColonySim",
 		});

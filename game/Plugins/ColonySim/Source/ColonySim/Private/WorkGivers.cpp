@@ -172,7 +172,8 @@ public:
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
             // A door planned over a wall gets nothing until the wall is down (RimWorld's blocking thing).
             if (s.hasAllMaterials() || jobs.deliveryReservedByOther(site, pawn) || jobs.construction().replacing(site) != kNoEntity ||
-                jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site)) {
+                jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
+                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
                 return;
             }
             CellPos stand;
@@ -244,9 +245,10 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         reg.view<const ConstructionSite, const Position>().each([&](Entity site, const ConstructionSite& s, const Position& pos) {
-            if (s.stage != ConstructionStage::Frame || !s.hasAllMaterials() ||
+            if (!jobs.construction().canWork(s, reg.get<Thing>(site).def) ||
                 jobs.construction().isArt(reg.get<Thing>(site).def) != wantsArt() || jobs.construction().replacing(site) != kNoEntity ||
-                jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site)) {
+                jobs.construction().waitingForSupport(site) || jobs.construction().waitingForFloorRemoval(site) ||
+                !jobs.construction().skilledEnough(pawn, reg.get<Thing>(site).def)) {  // RimWorld's constructionSkillPrerequisite
                 return;
             }
             CellPos stand;
@@ -593,7 +595,7 @@ public:
         const BillSystem& bills = jobs.bills();
         for (const Bill& bill : list->bills) {
             const Recipe* recipe = bills.recipe(bill.recipe);
-            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill)) {
+            if (recipe == nullptr || recipe->work <= 0.0f || !bills.shouldDo(bill) || !bills.gateOpen(building, *recipe)) {
                 continue;
             }
             const int skill = bills.skillLevel(pawn, recipe->skill);
@@ -1072,7 +1074,9 @@ public:
         for (const auto& [index, piles] : filth->all()) {
             (void)piles;
             const CellPos cell = jobs.map().cellAt(index);
-            if (cell.level != at.level || !rooms->indoors(cell)) {
+            // Not what ended up inside a wall (soot, or a wall built over it): nobody can stand there, and a colonist kept
+            // trying it every second, a quarter of a million times in one soak run.
+            if (cell.level != at.level || !rooms->indoors(cell) || !jobs.map().walkable(cell)) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
@@ -1281,6 +1285,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         const CellPos from = cellOf(at);
         const int skill = jobs.bills().skillLevel(pawn, repair->numbers().skill);
+        const int cutLevel = jobs.bills().skillLevel(pawn, repair->numbers().costCutSkill);
         Entity best = kNoEntity;
         float bestDist = 0.0f;
         uint32_t bestBill = 0;
@@ -1291,7 +1296,7 @@ public:
             uint32_t bill = 0;
             bool ok = false;
             if (reg.all_of<RepairMark>(item) && skill >= repair->repairMinSkill()) {
-                const RepairCost cost = repair->costOf(item);
+                const RepairCost cost = repair->costOf(item, cutLevel);
                 ok = cost.count > 0 && repair->stockNear(cost.material, benchCell, benchPos.level) >= cost.count;
             }
             if (!ok && fits) {

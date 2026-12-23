@@ -29,12 +29,14 @@
 
 using namespace colony;
 
-#define RAID_REQUIRE(...)      \
-    do {                       \
-        CHECK(__VA_ARGS__);    \
-        if (!(__VA_ARGS__)) {  \
-            return;            \
-        }                      \
+#define RAID_REQUIRE(...)                                   \
+    do {                                                    \
+        const bool raidOk = static_cast<bool>(__VA_ARGS__); \
+        INFO(#__VA_ARGS__);                                 \
+        CHECK(raidOk);                                      \
+        if (!raidOk) {                                      \
+            return;                                         \
+        }                                                   \
     } while (0)
 
 namespace {
@@ -719,8 +721,88 @@ TEST_CASE("Raids: a colonist too hungry to stand at its post leaves the alarm to
     r.y = a.y;
     reg.get<Needs>(hungry).food = 0.05f;
     CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    // On its way to a meal already, an enemy 16 m off that isn't aiming at it doesn't call it back (a hungry Medic 20 m from
+    // a mad hare turned round every few seconds and never ate); one that aims at it does, and so does one close by.
+    r.x = a.x + 16.0f;
+    reg.get<Fighter>(raiders[0]).target = kNoEntity;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    Job& job = reg.get<Worker>(hungry).job;
+    const JobType before = job.type;
+    job.type = JobType::Ingest;
+    CHECK(sim->raids().excusedToEat(hungry));
+    reg.get<Fighter>(raiders[0]).target = hungry;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    reg.get<Fighter>(raiders[0]).target = kNoEntity;
+    r.x = a.x + 6.0f;
+    CHECK_FALSE(sim->raids().excusedToEat(hungry));
+    job.type = before;
     r = away;  // far off again: let off to eat
     CHECK(sim->raids().excusedToEat(hungry));
+}
+
+TEST_CASE("Raids: a colonist with no rest left leaves the alarm to sleep, and is not called back at once") {
+    auto sim = raidTestSim(21, 160);
+    const std::vector<Entity> colonists = raidTestColonists(*sim);
+    RAID_REQUIRE(colonists.size() == 6);
+    for (const Entity c : colonists) {
+        raidTestArm(*sim, c);
+    }
+    sim->stepMany(5);
+    sim->submit(SoundAlarmCommand{true});
+    sim->stepMany(40);
+    entt::registry& reg = sim->things().registry();
+    const Entity tired = colonists[1];  // the first is the player's own, who never tires
+    RAID_REQUIRE(reg.all_of<Fighter>(tired));
+    reg.get<Needs>(tired).food = 0.9f;
+    reg.get<Needs>(tired).rest = 0.05f;
+    CHECK_FALSE(sim->raids().excusedToEat(tired));  // tired, but it still stands
+    reg.get<Needs>(tired).rest = 0.0f;
+    sim->stepMany(120);
+    CHECK_FALSE(reg.all_of<Fighter>(tired));
+    CHECK(reg.get<Worker>(tired).job.type == JobType::LayDown);
+    sim->stepMany(3600);
+    CHECK(reg.get<Worker>(tired).job.type == JobType::LayDown);  // an hour on it still sleeps
+    CHECK(reg.get<Needs>(tired).rest > 0.01f);
+    reg.get<Needs>(tired).rest = 0.5f;
+    sim->stepMany(40);
+    CHECK(reg.all_of<Fighter>(tired));
+}
+
+TEST_CASE("Raids: an alarm with no enemy seen for hours ends, so nobody stands guard until it drops") {
+    // Three mad monkeys that stood in a far corner kept a colony at its posts for a day, until it dropped.
+    auto sim = raidTestSim(21, 160);
+    const std::vector<Entity> colonists = raidTestColonists(*sim);
+    RAID_REQUIRE(colonists.size() == 6);
+    entt::registry& reg = sim->things().registry();
+    sim->submit(StartRaidCommand{"Pirate", 40.0f, 3});
+    sim->step();
+    const std::vector<Entity> raiders = raidTestRaiders(*sim);
+    RAID_REQUIRE(!raiders.empty());
+    const Position& a = reg.get<Position>(colonists[0]);
+    for (const Entity raider : raiders) {
+        reg.get<Position>(raider).x = a.x + 8.0f;
+        reg.get<Position>(raider).y = a.y;
+    }
+    for (int i = 0; i < 60 && !sim->raids().state().alarm; ++i) {
+        sim->step();
+    }
+    RAID_REQUIRE(sim->raids().state().alarm);
+    // They keep to a corner nobody can see from then on.
+    const int64_t from = sim->time().seconds;
+    while (sim->raids().state().alarm && sim->time().seconds < from + 4 * kSecondsPerHour) {
+        for (const Entity raider : raiders) {
+            if (reg.valid(raider)) {
+                reg.get<Position>(raider).x = 1.5f;
+                reg.get<Position>(raider).y = 1.5f;
+            }
+        }
+        sim->step();
+    }
+    CHECK_FALSE(sim->raids().state().alarm);
+    CHECK(sim->time().seconds >= from + kSecondsPerHour);  // not at the first moment they are out of sight
+    for (const Entity c : colonists) {
+        CHECK_FALSE((reg.valid(c) && reg.all_of<Fighter>(c) && reg.get<Fighter>(c).defending));
+    }
 }
 
 TEST_CASE("Raids: a colonist resting in bed to get over an illness stays in bed when the alarm sounds") {
@@ -847,6 +929,32 @@ TEST_CASE("Raids: a routed raider caught by an enemy at its heels turns and figh
     }
     CHECK(reg.valid(caught));
     CHECK(reg.get<Fighter>(caught).mode == FightMode::Fight);
+}
+
+TEST_CASE("Raids: a big raid that runs leaves the map to the last one") {
+    // They all run for the same bit of the edge. The ones behind stop a few cells short of it and must be gone too: they
+    // used to stand there for ever, and the raid never ended.
+    SimSettings settings;
+    settings.seed = 41;
+    settings.mapSize = 128;
+    settings.flatMap = true;
+    Sim sim(settings, raidTestDefs());
+    sim.submit(StartRaidCommand{"Pirate", 3000.0f, 0});
+    sim.step();
+    const std::vector<Entity> raiders = raidTestRaiders(sim);
+    RAID_REQUIRE(raiders.size() >= 30);
+    sim.stepMany(60);
+    for (size_t i = 0; i < (raiders.size() + 1) / 2; ++i) {
+        sim.submit(DamagePawnCommand{raiders[i], "Bullet", 500.0f, 0});
+    }
+    sim.stepMany(3000);
+    const entt::registry& reg = sim.things().registry();
+    int running = 0;
+    for (const Entity e : raiders) {
+        const Fighter* f = reg.valid(e) && sim.things().spawned(e) ? reg.try_get<Fighter>(e) : nullptr;
+        running += f != nullptr && f->mode == FightMode::Flee && !sim.health().incapacitated(e) ? 1 : 0;
+    }
+    CHECK(running == 0);
 }
 
 TEST_CASE("Raids: a routed raider walled in with no way off the map fights instead") {
