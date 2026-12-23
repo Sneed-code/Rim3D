@@ -13,6 +13,7 @@
 #include "ColonySim/ClothPiece.h"
 #include "ColonySim/ClothText.h"
 #include "ColonySim/ClothVec.h"
+#include "ColonySim/ClothWorn.h"
 
 #include <algorithm>
 #include <chrono>
@@ -194,6 +195,39 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
         worn.emplace_back();
         worn.back().wear(points, reach, fabric ? *fabric : Fabric{}, one["cols"].get<int>(), one["rows"].get<int>(), one.value("round", false));
     }
+    // Whole garments, each moved by its shell.
+    struct Dressed {
+        std::vector<Vec> points;
+        WornShell shell;
+        std::vector<Vec> carried, off;
+        Sheet sheet;
+    };
+    std::vector<Dressed> shells;
+    for (const ToolJson& one : scene.value("shells", ToolJson::array())) {
+        std::ifstream from(one["points"].get<std::string>(), std::ios::binary | std::ios::ate);
+        Dressed now;
+        now.points.resize(static_cast<size_t>(std::max<std::streamoff>(from.tellg(), 0)) / sizeof(Vec));
+        from.seekg(0);
+        from.read(reinterpret_cast<char*>(now.points.data()), static_cast<std::streamsize>(now.points.size() * sizeof(Vec)));
+        std::vector<WornPoint> garment(now.points.size());
+        for (size_t n = 0; n < garment.size(); ++n) {
+            garment[n].at = now.points[n];
+            garment[n].bones[0] = 0;
+            garment[n].weights[0] = 1.0f;
+        }
+        WornRule rule;
+        rule.fabric = one["fabric"].get<std::string>();
+        rule.all = !one.contains("below");
+        rule.below = one.value("below", 0.0f);
+        now.shell = WornShell::make(garment, rule, one.value("hips", 0.94f), 24, 32);
+        // It stands still: one bone, the way the wearer stands.
+        const float c = std::cos(one.value("yaw", 0.0f)), si = std::sin(one.value("yaw", 0.0f));
+        now.shell.carry({{{c, si, 0.0f}, {-si, c, 0.0f}, {0.0f, 0.0f, 1.0f}, toolVec(one["pivot"])}}, now.carried);
+        const Fabric* fabric = rules.fabric(rule.fabric);
+        now.sheet.wear(now.carried, now.shell.reach, fabric ? *fabric : Fabric{}, now.shell.cols, now.shell.rows, true);
+        std::printf("shell of %zu points: %.2f to %.2f m\n", now.points.size(), static_cast<double>(now.shell.bottom), static_cast<double>(now.shell.top));
+        shells.push_back(std::move(now));
+    }
     Live live;
     live.start(rules, motion, std::min(scene.value("live", 0), static_cast<int>(wants.size())));
     std::ofstream out(outFile, std::ios::binary);
@@ -232,6 +266,20 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
                 sheet.step(1.0f / (3.0f * fps), t + static_cast<float>(k) / (3.0f * fps), air, shapes, weather.wet, substeps);
             }
         });
+        toolSpread(static_cast<int>(shells.size()), [&](int n) {
+            Dressed& one = shells[static_cast<size_t>(n)];
+            const Vec at = one.carried[0];
+            Wind air;
+            const float speed = weather.strength * (1.0f + weather.gustShare * gustAt(weather, at.x, at.y)) * kWindMetres;
+            air.velocity = {speed * weather.dirX, speed * weather.dirY, 0.0f};
+            for (int k = 0; k < 3; ++k) {
+                one.sheet.step(1.0f / (3.0f * fps), t + static_cast<float>(k) / (3.0f * fps), air, shapes, weather.wet, substeps);
+            }
+            one.off.resize(one.carried.size());
+            for (size_t k = 0; k < one.off.size(); ++k) {
+                one.off[k] = one.sheet.points()[k] - one.carried[k];
+            }
+        });
         spent += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         if (f < 0) {
             continue;
@@ -263,6 +311,20 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
         }
         for (const Sheet& sheet : worn) {
             all.insert(all.end(), sheet.points().begin(), sheet.points().end());
+        }
+        for (size_t n = 0; n < shells.size(); ++n) {
+            const Dressed& one = shells[n];
+            const ToolJson& said = scene["shells"][n];
+            const float c = std::cos(said.value("yaw", 0.0f)), si = std::sin(said.value("yaw", 0.0f));
+            const Vec pivot = toolVec(said["pivot"]);
+            for (const Vec& p : one.points) {
+                float u = 0.0f, v = 0.0f;
+                Vec now = Vec{p.x * c - p.y * si, p.x * si + p.y * c, p.z} + pivot;
+                if (one.shell.where(p, u, v)) {
+                    now = now + wornAt(one.shell, one.off, u, v);
+                }
+                all.push_back(now);
+            }
         }
         out.write(reinterpret_cast<const char*>(all.data()), static_cast<std::streamsize>(all.size() * sizeof(Vec)));
     }
@@ -313,6 +375,7 @@ int main(int argc, char** argv) {
         };
         std::ofstream out(argv[2], std::ios::binary);
         out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
+        std::ofstream(std::string(argv[2]) + ".worn", std::ios::binary) << wornCode(shape, file("ClothWorn.hlsl"));
         return 0;
     }
     if (what == "--scene" && argc > 4) {

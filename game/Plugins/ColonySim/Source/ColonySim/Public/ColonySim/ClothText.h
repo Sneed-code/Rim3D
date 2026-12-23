@@ -11,7 +11,9 @@ namespace colony::cloth {
 
 // Room in the live picture. Its first two rows say what is in the slots, a point each: place (cm) and share, then size. Under them
 // each slot has the motion's rows; the left half is now, the right half a frame ago (what moved, for the picture's own smoothing).
+// The first few slots are for what people wear (ClothWorn.hlsl), the rest for what hangs.
 constexpr int kLiveSlots = 24;
+constexpr int kWornSlots = 6;
 constexpr int kLiveTop = 2;
 
 inline std::string shaderNumber(float value) {
@@ -67,5 +69,8 @@ inline std::string vertexCode(const Rules& rules, const MotionShape& shape, cons
     out += shaderTables(rules) + shader + "\n};\n" + body;
     return out;
 }
+
+// And of the garments' point node: `body` is ClothWorn.hlsl.
+inline std::string wornCode(const MotionShape& shape, const std::string& body) { return shaderDefines(shape) + body; }
 
 }  // namespace colony::cloth

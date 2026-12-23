@@ -310,6 +310,18 @@ def main():
         thick.thickness = 0.006
         moving.append((o, at, np.ones(cols * rows, bool), None))
         at += cols * rows
+    for one in SCENE.get("shells", []):  # a dressed person: a .blend with all that is on them, the loose garment called "Shell"
+        with bpy.data.libraries.load(one["blend"]) as (theirs, ours):
+            ours.objects = [name for name in theirs.objects if name in one["objects"]]
+        for o in ours.objects:
+            scene.collection.objects.link(o)
+            if o.name.startswith("Shell"):
+                count = len(o.data.vertices)
+                moving.append((o, at, np.ones(count, bool), None))
+                at += count
+            else:
+                o.location = one["pivot"]
+                o.rotation_euler[2] = one.get("yaw", 0.0)
     for one in SCENE.get("extras", []):  # finished things: a GLB with its own pictures, a plane of ground
         if "glb" in one:
             before = set(bpy.data.objects)

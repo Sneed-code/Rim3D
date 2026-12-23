@@ -4,6 +4,7 @@
 #include "ColonySim/ClothPiece.h"
 #include "ColonySim/ClothText.h"
 #include "ColonySim/ClothVec.h"
+#include "ColonySim/ClothWorn.h"
 
 #include <doctest.h>
 
@@ -494,4 +495,133 @@ TEST_CASE("Cloth: the tile of small creases repeats and is not flat") {
     CHECK(low == 0.0f);
     CHECK(high == 1.0f);
     CHECK(across <= inside);
+}
+
+TEST_CASE("Cloth: a coarser version of a model feels the same wind at the same moment as the fine one") {
+    std::vector<PieceRule> pieces;
+    std::string error;
+    PieceRule rule;
+    rule.mesh = "Thing";
+    rule.slots = {"RED"};
+    rule.hang = "Banner";
+    rule.fresh = true;
+    std::vector<ModelPart> fine{clothQuad("RED", 1.0f, 2.0f, 0.0f)}, coarse{clothQuad("RED", 1.02f, 1.97f, 0.0f)};
+    const std::vector<PieceFound> first = dressModel(rule, clothRules(), fine, 0), second = dressModel(rule, clothRules(), coarse, 2);
+    CLOTH_REQUIRE(first.size() == 1);
+    CLOTH_REQUIRE(second.size() == 1);
+    CHECK(first[0].width != second[0].width);
+    samePieces(first, second, coarse);
+    for (const ModelPoint& point : coarse[0].points) {
+        CHECK(point.cloth[2] == fine[0].points[0].cloth[2]);
+        CHECK(point.cloth[4] == first[0].width);
+        CHECK(point.cloth[5] == first[0].height);
+    }
+}
+
+namespace {
+// A coat from the belt to the knees: a lining, a cloth outside it, and one slit down the front.
+std::vector<WornPoint> clothCoat() {
+    std::vector<WornPoint> out;
+    for (int layer = 0; layer < 2; ++layer) {
+        for (int i = 2; i < 98; ++i) {
+            for (int j = 0; j <= 40; ++j) {
+                const float turn = 6.2831853f * static_cast<float>(i) / 100.0f - 1.5707963f, down = static_cast<float>(j) / 40.0f;
+                const float r = 0.17f + 0.08f * down + 0.02f * static_cast<float>(layer);
+                WornPoint p;
+                p.at = {r * std::cos(turn), r * std::sin(turn), 1.0f - 0.6f * down};
+                p.bones[0] = 0;
+                p.weights[0] = 1.0f - 0.5f * down;
+                p.bones[1] = 1;
+                p.weights[1] = 0.5f * down;
+                out.push_back(p);
+            }
+        }
+    }
+    return out;
+}
+}  // namespace
+
+TEST_CASE("Cloth: a coat's tails blow and swing over the legs, and stay sewn at the belt") {
+    std::vector<WornRule> rules;
+    std::string error;
+    CLOTH_REQUIRE(readWornRules(clothText("/../assets/cloth_pieces.json"), rules, error));
+    CLOTH_REQUIRE(wornRuleFor(rules, "SK_ConcordGuard_Cloth") != nullptr);
+    CHECK(wornRuleFor(rules, "SK_MH_WinterCoat_CreatorMale") != nullptr);
+    CHECK(wornRuleFor(rules, "SK_MH_JeansStraight") == nullptr);
+    CHECK(clothRules().fabric(wornRuleFor(rules, "SK_ConcordGuard_Cloth")->fabric) != nullptr);
+    CHECK_FALSE(readWornRules("{}", rules, error));
+
+    WornRule rule;
+    rule.fabric = "wool";
+    const std::vector<WornPoint> coat = clothCoat();
+    const WornShell shell = WornShell::make(coat, rule, 0.95f, 24, 32);
+    CLOTH_REQUIRE(shell.cols == 24);
+    CHECK(shell.top == doctest::Approx(1.0f));
+    CHECK(shell.bottom == doctest::Approx(0.4f));
+    // Nothing loose: too little of it is under the line.
+    WornRule low = rule;
+    low.all = false;
+    low.below = -0.52f;
+    CHECK(WornShell::make(coat, low, 0.95f, 24, 32).cols == 0);
+
+    const std::vector<WornBone> still{WornBone{}, WornBone{}};
+    std::vector<Vec> carried;
+    shell.carry(still, carried);
+    const auto run = [&](float speed, float& hem, float& belt) {
+        Sheet sheet;
+        sheet.wear(carried, shell.reach, *clothRules().fabric("wool"), shell.cols, shell.rows, true);
+        Shapes legs;
+        for (const float side : {-0.1f, 0.1f}) {
+            legs.capsules.push_back({{side, 0.0f, 0.1f}, {side, 0.0f, 0.95f}, 0.07f, 0.09f});
+        }
+        Wind wind;
+        wind.velocity = {speed, 0.0f, 0.0f};
+        for (int k = 0; k < 150; ++k) {
+            sheet.step(1.0f / 60.0f, static_cast<float>(k) / 60.0f, wind, legs, 0.0f, 10);
+        }
+        std::vector<Vec> off(carried.size());
+        hem = belt = 0.0f;
+        for (size_t n = 0; n < off.size(); ++n) {
+            off[n] = sheet.points()[n] - carried[n];
+            CLOTH_REQUIRE(std::isfinite(length(off[n])));
+            if (n < 24) {
+                belt = std::max(belt, length(off[n]));
+            }
+            if (n >= off.size() - 24) {
+                hem += off[n].x / 24.0f;
+            }
+            for (const Capsule& leg : legs.capsules) {
+                const Vec& p = sheet.points()[n];
+                const float along = std::clamp((p.z - 0.1f) / 0.85f, 0.0f, 1.0f);
+                if (shell.reach[n] > 0.0f) {
+                    CHECK(distance(p, {leg.a.x, 0.0f, 0.1f + 0.85f * along}) > 0.07f + 0.02f * along - 0.012f);
+                }
+            }
+        }
+        // The lining never comes through the cloth over it: both move by the same, so their gap keeps.
+        for (size_t n = 0; n < coat.size() / 2; n += 37) {
+            const WornPoint &in = coat[n], &outside = coat[n + coat.size() / 2];
+            float u0 = 0.0f, v0 = 0.0f, u1 = 0.0f, v1 = 0.0f;
+            const bool bIn = shell.where(in.at, u0, v0), bOut = shell.where(outside.at, u1, v1);
+            CHECK(bIn == bOut);
+            if (bIn) {
+                CHECK(distance(in.at + wornAt(shell, off, u0, v0), outside.at + wornAt(shell, off, u1, v1)) == doctest::Approx(0.02f).epsilon(0.05));
+            }
+        }
+        std::vector<Vec> turns;
+        wornTurns(shell, carried, sheet.points(), turns);
+        CHECK(length(turns[0]) < 0.5f);
+    };
+    float calmHem = 0.0f, stormHem = 0.0f, belt = 0.0f;
+    run(0.0f, calmHem, belt);
+    CHECK(belt < 1e-4f);
+    CHECK(std::fabs(calmHem) < 0.04f);
+    run(9.0f, stormHem, belt);
+    CHECK(belt < 1e-4f);
+    CHECK(stormHem > calmHem + 0.05f);
+    // Three numbers in one, as the picture carries them.
+    const int bits = static_cast<int>(wornPack({1.0f, -2.0f, 0.5f}));
+    CHECK(static_cast<float>((bits & 255) - 128) / 63.5f == doctest::Approx(1.0f).epsilon(0.02));
+    CHECK(static_cast<float>(((bits >> 8) & 255) - 128) / 63.5f == doctest::Approx(-2.0f).epsilon(0.02));
+    CHECK(static_cast<float>(((bits >> 16) & 255) - 128) / 63.5f == doctest::Approx(0.5f).epsilon(0.02));
 }

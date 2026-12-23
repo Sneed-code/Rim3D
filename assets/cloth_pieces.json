@@ -12,5 +12,11 @@
     { "meshes": ["PR_Line_Flags_*"], "slots": ["TN_Tarp", "TN_Hide", "TN_Faded", "TN_Cloth"], "hang": "Pennant" },
     { "meshes": ["PR_Line_Wash_*", "PR_Hang_Washing"], "slots": ["TN_Tarp", "TN_Hide", "TN_Faded", "TN_Cloth", "TN_Linen"], "hang": "Garment" },
     { "meshes": ["PR_Awn_Tarp"], "slots": ["TN_Tarp"], "hang": "Awning", "split": false }
+  ],
+  "wornComment": "Garments that are loose near the camera (docs/design/cloth.md, Worn). garments: mesh names, * stands for anything; fabric: of ClothRules.json; below: loose from this many metres over the hips down (left out: the whole mesh is loose cloth, from its own top edge); widest: metres from the body's middle, further out is a sleeve or a hand. The garments themselves are not changed.",
+  "worn": [
+    { "garments": ["*Concord*_Cloth*"], "fabric": "wool" },
+    { "garments": ["*CardiganLong*", "*WinterCoat*"], "fabric": "wool", "below": -0.04, "widest": 0.34 },
+    { "garments": ["*VikingTunic*", "*TunicMycenaean*"], "fabric": "linen", "below": 0.0, "widest": 0.34 }
   ]
 }

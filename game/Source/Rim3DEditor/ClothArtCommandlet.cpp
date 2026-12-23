@@ -23,7 +23,9 @@
 #include "Materials/MaterialExpressionConstant.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionPreviousFrameSwitch.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObject.h"
 #include "Materials/MaterialExpressionTransform.h"
@@ -50,6 +52,7 @@
 #include "UObject/UObjectGlobals.h"
 
 #include "ClothShared.h"
+#include "MakeHumanArt.h"
 #include "WetLookCommandlet.h"
 #include "WetnessShared.h"
 
@@ -476,6 +479,76 @@ namespace
 		return Out;
 	}
 
+	/** Lets a garments' master material (skeletal) move its loose part with the wearer's shell (ColonySim/ClothWorn.h). Does
+	 *  nothing on what is not loose: the slot in its custom primitive data is 0. False if it has it already. */
+	bool ClothArtGarments(UMaterial* Material, const FString& Code, UTexture2D* Live)
+	{
+		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
+		UMaterialExpressionCustom* Points = nullptr;
+		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
+		{
+			UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression.Get());
+			if (Custom && Custom->Description == TEXT("ClothWorn"))
+			{
+				Points = Custom;
+			}
+		}
+		if (!Data || (Points && Points->Code == Code))
+		{
+			return false;
+		}
+		if (Points)
+		{
+			Points->Code = Code;
+			return true;
+		}
+		Points = ClothArtCustom(Material, TEXT("ClothWorn"), Code, TEXT("Turn"), -1700, 3000);
+		auto* Slot = ClothArtNode<UMaterialExpressionScalarParameter>(Material, -2100, 3000);
+		Slot->ParameterName = TEXT("ClothSlot");
+		Slot->DefaultValue = 0.0f;
+		Slot->bUseCustomPrimitiveData = true;
+		Slot->PrimitiveDataIndex = ClothShared::WornSlotDataIndex;
+		ClothArtInput(Points, TEXT("Slot"), Slot);
+		ClothArtInput(Points, TEXT("Rest"), ClothArtNode<UMaterialExpressionPreSkinnedPosition>(Material, -2100, 3080));
+		auto* Now = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3160);
+		Now->R = 0.0f;
+		auto* Before = ClothArtNode<UMaterialExpressionConstant>(Material, -2400, 3220);
+		Before->R = 1.0f;
+		auto* Past = ClothArtNode<UMaterialExpressionPreviousFrameSwitch>(Material, -2100, 3160);
+		Past->CurrentFrame.Connect(0, Now);
+		Past->PreviousFrame.Connect(0, Before);
+		ClothArtInput(Points, TEXT("Past"), Past);
+		ClothArtInput(Points, TEXT("Near"), ClothArtTexture(Material, Live, -2100, 3240));
+		Points->RebuildOutputs();
+		if (Data->WorldPositionOffset.Expression)
+		{
+			auto* Both = ClothArtNode<UMaterialExpressionAdd>(Material, -1300, 2900);
+			Both->A.Connect(Data->WorldPositionOffset.OutputIndex, Data->WorldPositionOffset.Expression);
+			Both->B.Connect(0, Points);
+			Data->WorldPositionOffset.Connect(0, Both);
+		}
+		else
+		{
+			Data->WorldPositionOffset.Connect(0, Points);
+		}
+		if (Data->Normal.Expression && Material->bTangentSpaceNormal)
+		{
+			auto* Turn = ClothArtNode<UMaterialExpressionVertexInterpolator>(Material, -1300, 3100);
+			Turn->Input.Connect(1, Points);
+			auto* Facing = ClothArtNode<UMaterialExpressionCustom>(Material, -1000, 3100);
+			Facing->Description = TEXT("ClothWornNormal");
+			Facing->OutputType = CMOT_Float3;
+			Facing->Code = TEXT("return dot(Turn, Turn) < 0.000001 ? Nrm : normalize(mul(Parameters.TangentToWorld, mul(Nrm, Parameters.TangentToWorld) + Turn));");
+			Facing->Inputs.Reset();
+			FCustomInput& Nrm = Facing->Inputs.AddDefaulted_GetRef();
+			Nrm.InputName = TEXT("Nrm");
+			Nrm.Input = Data->Normal;
+			ClothArtInput(Facing, TEXT("Turn"), Turn);
+			Data->Normal.Connect(0, Facing);
+		}
+		return true;
+	}
+
 	// ---- models --------------------------------------------------------------------------------------------------------
 
 	std::vector<ClothRule::ModelPart> ClothArtRead(const FMeshDescription& Mesh)
@@ -717,12 +790,13 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 	const FString Shader = ClothArtText(Shaders / TEXT("ClothShader.hlsl"));
 	const FString PointBody = ClothArtText(Shaders / TEXT("ClothVertex.hlsl"));
 	const FString SurfaceBody = ClothArtText(Shaders / TEXT("ClothPixel.hlsl"));
+	const FString WornBody = ClothArtText(Shaders / TEXT("ClothWorn.hlsl"));
 	ClothRule::Rules Rules;
 	ClothRule::MotionShape Shape;
 	std::vector<ClothRule::PieceRule> Pieces;
 	std::string Error;
 	if (!ClothRule::readRules(ClothArtUtf8(RulesText), Rules, Error) || !ClothRule::readMotionShape(ClothArtUtf8(RulesText), Shape) ||
-		!ClothRule::readPieceRules(ClothArtUtf8(PiecesText), Pieces, Error) || Shader.IsEmpty() || PointBody.IsEmpty() || SurfaceBody.IsEmpty())
+		!ClothRule::readPieceRules(ClothArtUtf8(PiecesText), Pieces, Error) || Shader.IsEmpty() || PointBody.IsEmpty() || SurfaceBody.IsEmpty() || WornBody.IsEmpty())
 	{
 		UE_LOG(LogClothArt, Error, TEXT("The cloth rules, the list of pieces or the shader text cannot be read: %s"), UTF8_TO_TCHAR(Error.c_str()));
 		return 1;
@@ -826,6 +900,19 @@ int32 UClothArtCommandlet::Main(const FString& Params)
 		Cloths += Made->GetArrayField(TEXT("pieces")).Num();
 		++Done;
 		UE_LOG(LogClothArt, Display, TEXT("%s: %d cloths"), *Mesh->GetName(), Made->GetArrayField(TEXT("pieces")).Num());
+	}
+
+	// What people wear: only the masters, so no garment is made again.
+	const FString WornCode = UTF8_TO_TCHAR(ClothRule::wornCode(Shape, ClothArtUtf8(WornBody)).c_str());
+	for (const FString& Path : {FString(MakeHumanGarmentFolder) / TEXT("M_MH_Garment.M_MH_Garment"), FString(MakeHumanSuitFolder) / TEXT("M_SuitPlate.M_SuitPlate")})
+	{
+		UMaterial* const Master = LoadObject<UMaterial>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Master && ClothArtGarments(Master, WornCode, Look.Live))
+		{
+			UMaterialEditingLibrary::RecompileMaterial(Master);
+			Look.Failures += ClothArtSave(Master) ? 0 : 1;
+			UE_LOG(LogClothArt, Display, TEXT("%s: its loose clothes can move"), *Path);
+		}
 	}
 
 	const TSharedRef<FJsonObject> Root = MakeShared<FJsonObject>();

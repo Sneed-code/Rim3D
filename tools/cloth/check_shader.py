@@ -43,12 +43,22 @@ def main():
         path = os.path.join(folder, "v.hlsl")
         subprocess.run([tool, "--shader", path], check=True)
         vertex = open(path).read()
+        worn = open(path + ".worn").read()
     good = compile_text(dxc, "points", "vs_6_6", COMMON + "float3 Node(" + VERTEX_INPUTS + ")\n{\n" + vertex + """
 }
 void main(float2 C1 : TEXCOORD1, float2 C2 : TEXCOORD2, float2 C3 : TEXCOORD3, float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : TEXCOORD0)
 {
     float3 T = 0;
     Out = float4(Node(C1, C2, C3, P, V.xyz, X.xyz, Y.xyz, Z.xyz, A, B, V.w, M, Cover, S, G, X.w, Film, S, Near, S, T), 1);
+    Turn = T;
+}
+""")
+    good &= compile_text(dxc, "points of what is worn", "vs_6_6", COMMON + "float3 Node(float Slot, float3 Rest, float Past, Texture2D Near, SamplerState NearSampler, inout float3 Turn)\n{\n" + worn + """
+}
+void main(float3 P : POSITION, out float4 Out : SV_Position, out float3 Turn : TEXCOORD0)
+{
+    float3 T = 0;
+    Out = float4(Node(X.w, P, Y.w, Near, S, T), 1);
     Turn = T;
 }
 """)

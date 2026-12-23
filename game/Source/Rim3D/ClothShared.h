@@ -23,4 +23,8 @@ namespace ClothShared
 	inline const TCHAR* const MaterialSuffix = TEXT("_Cloth");
 	/** The mesh's texture coordinates the cloth's numbers are in (ColonySim/ClothPiece.h): this one and the next two. */
 	constexpr int32 FirstCoordinate = 1;
+	/** Custom primitive data slot of a worn mesh's place in the live picture and one, 0 for none (ClothWorn.hlsl). */
+	constexpr int32 WornSlotDataIndex = 34;
+	/** Which models have cloth and which garments are loose, from the repository's folder. */
+	inline const TCHAR* const PiecesFile = TEXT("../assets/cloth_pieces.json");
 }

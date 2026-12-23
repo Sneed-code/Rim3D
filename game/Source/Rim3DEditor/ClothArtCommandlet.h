@@ -16,6 +16,8 @@
  *   sheet with a hem where the model only had a plain one. A model that is not on this PC is passed over.
  * - Gives that cloth its own copy of its material, moved by the film and the live picture, with small creases and the hem's
  *   stitches. The shared materials are left as they are.
+ * - Lets the garments' two master materials move their loose part (coat tails, skirts) with the wearer's shell; the garments
+ *   themselves are not touched.
  *
  * Runs after every step that imports those models and before BuildingDetail, SolidShapes and WetLook. A model already done is
  * skipped, so it can be run again at any time.
