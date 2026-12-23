@@ -794,9 +794,17 @@ void CaravanSystem::stepOutside() {
                 leaveMap(c, w);
                 continue;
             }
-            if (walkOutside_(w.pawn, tx, ty)) {
-                w.repaths = 0;
-            } else if (++w.repaths >= kCaravanOutsideBlocked) {
+            // Only getting closer counts: at deep water one can step from side to side for good, and the caravan never left.
+            const float before = dx * dx + dy * dy;
+            const bool stepped = walkOutside_(w.pawn, tx, ty);
+            const float rx = tx - pos.x;
+            const float ry = ty - pos.y;
+            if (stepped && rx * rx + ry * ry < before) {
+                w.repaths = static_cast<uint8_t>(std::max(0, w.repaths - 1));
+                continue;
+            }
+            w.repaths = static_cast<uint8_t>(w.repaths + 2);
+            if (w.repaths >= kCaravanOutsideBlocked * 2) {
                 leaveMap(c, w);  // no way on out there (trees, water): it goes from here
             }
         }
