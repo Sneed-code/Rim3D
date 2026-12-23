@@ -132,6 +132,7 @@ struct FlightRules {
     float slopeMost = 1.15f;      // radians: the steepest dive
     float tuckedDrag = 0.35f;     // of its drag with its wings drawn in
     float strikeReach = 1.0f;     // metres its feet or blade pass them within
+    float passBeside = 0.6f;      // metres to the side it passes them with a hand's weapon
     int aimSteps = 9;             // steps before the blow its path is set: then it can be sidestepped
     float speedPower = 0.045f;    // a blow is this much harder for every m/s over a run
     float runSpeed = 5.0f;

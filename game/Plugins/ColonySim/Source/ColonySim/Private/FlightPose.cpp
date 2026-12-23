@@ -463,7 +463,9 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         WingShape s = drawn < 0.5f ? wingMix(kWingSpread, kWingHalf, drawn * 2.0f) : wingMix(kWingHalf, kWingStoop, drawn * 2.0f - 1.0f);
         const float stroke = (0.95f + 0.15f * slow) * effort;
         const float lag = std::cos(2.0f * kPosePi * round - 0.55f) - wave;  // the hand comes after the arm
-        const float high = 0.10f + 0.22f * brake + 0.10f * crouch;
+        // The wing over whom she strikes in passing is held up clear of their head (the weapon is in the right hand).
+        const float clear = blade && side == 1 ? 0.95f * strike : 0.0f;
+        const float high = 0.10f + 0.22f * brake + 0.10f * crouch + clear;
         const float arm = high + stroke * (wave * 0.86f + 0.02f) + 0.45f * crouch;
         const std::array<float, 3> raised{arm * 0.72f, arm, arm + stroke * lag * 0.75f + 0.06f * open};
         // Down: the leading edge dips and the tips bend up under the load. Up: the other way.

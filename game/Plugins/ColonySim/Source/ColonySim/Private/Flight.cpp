@@ -140,6 +140,7 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("slopeMost", r.slopeMost);
         num("tuckedDrag", r.tuckedDrag);
         num("strikeReach", r.strikeReach);
+        num("passBeside", r.passBeside);
         whole("aimSteps", r.aimSteps);
         num("speedPower", r.speedPower);
         num("runSpeed", r.runSpeed);
@@ -683,6 +684,11 @@ void FlightSystem::diveStep(Entity pawn, Flight& f, const FlightSpec& spec, floa
         const float t = std::min(1.5f, d / level);
         f.aimX = at.x + (mover != nullptr ? mover->vx * kFlightSteps * t : 0.0f);
         f.aimY = at.y + (mover != nullptr ? mover->vy * kFlightSteps * t : 0.0f);
+        if (f.attack == FlightAttack::Weapon) {
+            // Past them on her left, so that the hand with the weapon reaches them and her body doesn't fly through theirs.
+            f.aimX += std::sin(f.yaw) * rules_.passBeside;
+            f.aimY -= std::cos(f.yaw) * rules_.passBeside;
+        }
         const bool lying = health_.incapacitated(target) || reg.all_of<KnockedDown>(target);
         // Talons go for the chest, a hand's weapon for the head with the feet passing beside it, a grab for the shoulders.
         const float up = lying ? 0.35f : (f.attack == FlightAttack::Grab ? 1.35f : (f.attack == FlightAttack::Weapon ? 0.95f : 1.05f));

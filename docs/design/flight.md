@@ -25,7 +25,7 @@ A flyer is a glider with a motor.
 | Attack | What happens |
 |---|---|
 | Talons | A dive, feet first. Its momentum is shared by weight: the target is knocked away, the flyer loses speed |
-| Weapon | It sweeps past and strikes with what is in its hand, harder the faster it goes |
+| Weapon | It sweeps past beside the target (`passBeside`, 0.6 m to its left, so the weapon hand is next to them and no body goes through another), the near wing held up clear, and strikes with what is in its hand, harder the faster it goes |
 | Grab | It takes hold, lifts, and lets go at 7 m or after 8 s. The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
 | Stones | Dropped from above, led by the target's walk |
 

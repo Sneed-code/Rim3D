@@ -259,10 +259,14 @@ TEST_CASE("flight: a dive strikes home, and the speed of it carries her up again
         FLIGHT_REQUIRE(sim->flight().dive(h, man, attack));
         float fastest = 0.0f;
         float low = 100.0f;
+        float nearest = 100.0f;
         int bad = 0;
         for (int i = 0; i < 240 && sim->flight().of(h)->phase == FlightPhase::Dive; ++i) {
             sim->step();
             const Flight& f = *sim->flight().of(h);
+            const auto& her = sim->things().registry().get<Position>(h);
+            const auto& him = sim->things().registry().get<Position>(man);
+            nearest = std::min(nearest, std::hypot(her.x - him.x, her.y - him.y));
             fastest = std::max(fastest, std::sqrt(f.vx * f.vx + f.vy * f.vy + f.vz * f.vz));
             low = std::min(low, f.lift);
             bad += f.lift < 0.2f ? 1 : 0;
@@ -272,6 +276,10 @@ TEST_CASE("flight: a dive strikes home, and the speed of it carries her up again
         hurt += flightTestHurt(*sim, man);
         CHECK(bad == 0);
         CHECK(low < 2.0f);
+        if (attack == FlightAttack::Weapon) {
+            CHECK(nearest > 0.45f);  // beside him, not through him, and still in reach
+            CHECK(nearest < 1.6f);
+        }
         CHECK(fastest > 13.0f);
         CHECK(fastest < 24.1f);
         float after = 0.0f;
@@ -795,4 +803,14 @@ TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs u
     poser.pose(in, pose);
     const PoseVec shaft = pose.bone[static_cast<size_t>(PoseBone::HandR)].turn(PoseVec{0.39f, -0.84f, 0.38f});
     CHECK(shaft.y < -0.7f);
+
+    // Striking in passing, the wing over whoever is struck is held up out of their way; the weapon is in the right hand.
+    in = FlightPoseIn{};
+    in.armed = 1.0f;
+    in.attack = FlightAttack::Weapon;
+    in.blow = 0.0f;
+    poser.pose(in, pose);
+    const PoseTurn& back = pose.bone[static_cast<size_t>(PoseBone::Spine3)];
+    const PoseVec right = pose.wing[1].at[2];  // given as a left one
+    CHECK(back.turn(PoseVec{-right.x, right.y, right.z}).z > 0.35f);  // the blow rolls her right side down, the wing stays up
 }
