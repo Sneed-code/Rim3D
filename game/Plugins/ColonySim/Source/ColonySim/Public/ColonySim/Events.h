@@ -224,6 +224,11 @@ enum class EventType : uint8_t {
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
     AnimalNuzzled,   // the tame animal `thing` came to `target` to be petted, at `cell` (docs/design/animal-ways.md)
+    BodyThrown,   // a body was flung (thrown-bodies.md): `thing` it, `target` by whom, `amount` metres a second, `message`
+                  // "beast", "vehicle" or "rider"
+    BodyImpact,   // it struck something: `message` "wall" (`target` the building), "ground", "pawn" (`target`), "vehicle"
+                  // or "beast" ran into it (`target` the driver or the beast); in a beast's jaws "jaws", "shake", "dropped"; "snap" a beast's jaws closing on
+                  // air (`thing` the beast); `amount` metres a second (jaws, shake: the damage); (x, y, z) where
 };
 
 // What stopped a projectile (ProjectileHit).

@@ -36,6 +36,9 @@ player's reins, getting on and off, trips), `FighterRiding.cpp` (fighting from t
 - **Raids.** A faction's `raidMounts` says which share comes mounted: horses for pirates, outlanders and clans; motorcycles
   and buggies for pirates and outlanders in raids of 900 points and up.
 
+A mount or vehicle that runs into someone flings them and loses speed by their weight; one that stops dead throws its
+riders: [thrown-bodies.md](thrown-bodies.md).
+
 ## Shooting
 
 - From an animal, a passenger seat, or a wheel whose machine has no gun, the pawn shoots its own gun, never a melee weapon.
