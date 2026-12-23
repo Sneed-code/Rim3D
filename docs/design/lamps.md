@@ -26,6 +26,10 @@ another way: `python3 tools/lamps/fit.py <in.glb or folder> <out>`; running it t
 2. Run `find.py <model>`: it says what it takes it for. Wrong? Add a line to `rules.json`, never a special case in code.
 3. Run `fit.py`. A lamp sunk into its plate is brought out by itself; one behind a grille stays. A bulb under its own glass cover gets no extra holder.
 
+Lamps already modelled with a bowl, a bulb and round glass (`lampPanes` in the rules, the starship's) keep their body: only the glass becomes
+the kit's lens, so they know day, night and broken. The stadium's and garrison's own lamps (VN_MIRROR, VN_BULB, VN_LENS) are left alone.
+Rooms inside a craft (`SS_In*`, `CS_Cabin*`) are left alone too, because their lamps burn by day.
+
 A floodlight must look down or level. The fitter follows the face as modelled, it does not turn lamps.
 
 ## The lens
