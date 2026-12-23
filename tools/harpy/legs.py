@@ -113,6 +113,55 @@ def raise_ankle(p, ankle, settings=None, amount=1.0):
     return p + (q - p) * amount
 
 
+def prop_heel(p, ankle, settings=None, amount=1.0):
+    """The heel held up by the back claw, like a high heel: the front toes as raise_ankle has them, but the hind toe stays up on the
+    shank, bends over and stands its claw straight down on the ground under the heel (sneed's drawing, 2026-12-23)."""
+    s = {**DEFAULTS, **(settings or {})}
+    p = np.asarray(p, float)
+    hind = toe_place(next(t for t in TOES if t["name"] == "back"), s)
+    ahead, base = hind["ahead"], 0.044
+    foot = np.array([ankle[0], ankle[1] - 0.024])
+    side = np.array([-ahead[1], ahead[0]])
+    x, y = (p[:, :2] - foot) @ ahead, (p[:, :2] - foot) @ side
+    z = p[:, 2] - ankle[2]
+    # Down and ahead, as raise_ankle; at the back the shank holds on longer, so the toe there keeps its root high.
+    down = np.clip((0.086 - z) / 0.066, 0, 1) ** 1.1
+    down = np.maximum(down, smoothstep(0.045, 0.070, -x) * (1 - smoothstep(0.040, 0.065, z)))
+    held = np.interp(z, (-0.052, -0.030, 0.000, 0.020, 0.090), (1.0, 0.76, 0.28, 0.10, 0.0))
+    back = smoothstep(-0.015, 0.032, x)
+    toe = smoothstep(base - 0.006, base + 0.010, x) * (1 - smoothstep(0.028, 0.040, z))
+    down = down + (held - down) * back
+    down = down + (PROP_ROOT - down) * toe
+    q = p.copy()
+    middle = 4 * down * (1 - down) * (1 - toe) * (1 - 0.6 * back)
+    q[:, :2] += (np.asarray(ankle)[:2] - p[:, :2]) * (0.22 * middle)[:, None]
+    q[:, 1] += 0.020 * smoothstep(0.0, 0.03, p[:, 1] - ankle[1]) * np.exp(-((z - 0.076) / 0.020) ** 2)
+    # The hind toe along a bent line: out from the shank, over the knuckle and down; the claw's own hook ends it upright.
+    t = np.linspace(0, 0.30, 301)
+    turn = np.radians(PROP_BEND[0] * smoothstep(0.004, 0.062, t) - PROP_BEND[1] * smoothstep(0.075, 0.135, t))
+    step = (t[1] - t[0]) * (PROP_LONG[0] + (PROP_LONG[1] - PROP_LONG[0]) * smoothstep(0.065, 0.085, t))
+    line = np.stack([np.cumsum(np.cos(turn)) * step, -np.cumsum(np.sin(turn)) * step], 1)
+    at = np.clip(x - base, 0, 0.30)
+    # Stouter than the flat foot's: it carries her. Its knuckle sits in the shank.
+    stout = 1.10 + 0.28 * smoothstep(0.070, 0.095, at)
+    over = (p[:, 2] - PROP_MID) * stout
+    wide = y * (stout - 1)
+    bx = base - 0.012 + np.interp(at, t, line[:, 0]) + np.interp(at, t, np.sin(turn)) * over
+    bz = PROP_MID + np.interp(at, t, line[:, 1]) + np.interp(at, t, np.cos(turn)) * over
+    q[:, :2] += ((bx - x) * toe)[:, None] * ahead
+    q[:, :2] += (wide * toe)[:, None] * side
+    q[:, 2] += (bz - p[:, 2]) * toe
+    q[:, 1] -= FORWARD * down
+    q[:, 2] -= PROP_RAISE * down
+    return p + (q - p) * amount
+
+
+# Where on the shank the propping toe roots (share of the way down), its middle line's height at rest, its and its claw's length
+# against the flat foot's, and its turn down and the claw's back out (degrees).
+PROP_ROOT, PROP_MID, PROP_LONG, PROP_BEND = 0.06, 0.045, (0.46, 1.08), (86, 30)
+PROP_RAISE = 0.168
+
+
 def catmull(points, step=0.0012):
     """A smooth line through the points (columns past the third, such as the radius, are carried along)."""
     p = np.asarray(points, float)

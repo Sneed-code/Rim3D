@@ -39,12 +39,28 @@ joints through three shapes: `HarpyToesOpen` (flat, spread), `HarpyToesGrip` (ha
 foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg (`UpdateHarpy`); foot attacks can use
 the same three.
 
-## Two kinds of foot
+## Three kinds of foot
 
-`harpyAnkle` goes from 0, flat on the ground, to 1, the foot of a bird of prey: the heel off the ground, a slim shank down to the
-toes, and a bigger claw behind (sneed 2026-12-23). Half of all random harpies have each kind. It is one more shape of the same leg
-(`HarpyAnkleRaised`, `raise_ankle` in `legs.py`), not a second model. The knee still bends as a human's, so every motion works; the
-pawn stands higher by the one rule thick soles already use (`SuitBody::sole`, `HarpyAnkleRaiseCm`).
+`harpyAnkle` goes from 0, flat on the ground, to 1, the foot of a bird of prey: the heel off the ground and a slim shank down to the
+toes. With the heel up, `harpyClawHeel` picks the back claw: 0 behind the foot (`HarpyAnkleRaised`, 11.5 cm up), 1 straight down under
+the ankle, holding it up like a high heel (`HarpyClawHeel`, 16.8 cm; sneed 2026-12-23). Random harpies have the three kinds equally
+often. They are shapes of the same leg (`raise_ankle` and `prop_heel` in `legs.py`), not more models. The pawn stands higher through
+`SuitBody::sole` (`FHarpyLook::HeelCm`).
+
+## Walking with motion capture
+
+Every clip is a human's, with a short flat foot. One rule in the animation (`FMakeHumanSuitNode::FitLegs`) fits it to longer legs and to
+these feet, for every clip and slider, and for plain pawns with a leg slider:
+
+- The foot lands where the clip puts it; the heel's height and the longer shin go above that. The hips go as high as both legs reach
+  and the knees take up the rest, bending the way the clip bends them.
+- The back claw is longer than a heel, so the foot comes down no steeper than the claw allows; the front toes stay along the ground
+  until the foot is high enough for them to hang.
+- It fades out as the hips come down to sit or lie.
+
+Measured on a recorded walk (CMU motion capture database, subject 7, used for the test only, not in the game): without the rule all
+three feet went 20 to 25 cm into the ground and slid 16 to 48 cm a step; with it at most 3 cm and 6 to 11 cm, the same as the human
+foot of that clip. Not yet measured: running, stairs, crouching.
 
 ## Making the art
 
