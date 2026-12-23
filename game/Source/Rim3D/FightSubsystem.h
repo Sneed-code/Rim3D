@@ -381,6 +381,8 @@ public:
 	int32 GetSurfaceDusts() const { return SurfaceDusts; }
 	void SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::Entity Attacker, colony::Entity Target, const FVector& At,
 		const FVector& Direction, int32 Part, float Amount, float Stopped = 0.0f);
+	/** What a creature's own weight adds to its blow: the short stop, the rock of the one struck, dust off the ground. */
+	void SpawnBlowWeight(colony::Entity Attacker, colony::Entity Target, const FVector& Direction, float Amount);
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;

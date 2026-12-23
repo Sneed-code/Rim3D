@@ -15,12 +15,54 @@ One rule for every insect, any number of legs. The clip gives the pose; the rule
 
 Limits: feet know the ground's height, not loose stones on it. The sim keeps insects on the floor, so nothing climbs walls.
 
+## Rough ground (any creature or machine on legs)
+
+The ground itself changes the walk. `LegGait` measures how uneven it is by where the feet stand, against the creature's own
+size (a bump that troubles a spider is nothing to a thrumbo), and slope counts too. By that one number, 0 to 1:
+
+- steps get shorter (to 38%), higher and slower to come down, and a foot reaches its place early and feels its way down;
+- each foot looks round the place it meant to go for a leveler hold, and swings over what stands in its way;
+- the body tilts with the slope, bobs harder and rises over what is under its belly;
+- now and then a foot on a steep hold slips, and the body drops towards it.
+
+All numbers are in `LegGaitRules`; nothing is random (which foot slips follows from its step count). Two ways in:
+
+- `step`: the rule makes the steps itself (hive insects, legs listed in `rig.legs`).
+- `follow`: the clip keeps its own walk and the rule lays it on the ground. For everything else. On an even floor it changes
+  nothing. A two-legged body stays upright and lets its hips down to the lower foot instead of tilting. The clip plays a
+  little faster on rough ground, for the shorter steps.
+
+`findLegs` finds the legs of any skeleton by its shape, no names or data needed. Tried on 11 of our models (yak, cougar, thrumbo,
+scyther, lancer, juggernaut, termite, scorcher, warrior, ravager, stalker): right on all. The ravager's and razorwing's striking arms
+count as legs by shape, which is why the insects keep their lists. War and worker machines use it in the game now, up close.
+Living animals are drawn without the poseable copy it needs, so their legs do not adapt yet: switch them on after a look in the game.
+People keep their own foot code.
+
+Cost: full care (holds, slips) only at Near detail; Mid has steps and tilt only; further off nothing.
+
+The sim agrees: `footingSpeedFactor` slows every walker on foot by bumps and side slope over a step of its own (at most 30%).
+About 5% of a normal map is rough enough to notice. Slope ahead and ground type already counted. Paths are planned without it.
+
+## Hits (`StrikeDrive`)
+
+- The body draws back and sinks, drives in over planted feet, fastest as the blow lands, sinks in a little further, then gathers
+  itself, slower the heavier it is. It never drives further than the room before the one it strikes.
+- The clip nearly stops for 0.06 s when a blow connects.
+- The sim drives the one struck back by the root of the two weights (`SoulsRules`: `pushWeightMost`, `pushBigRatio`). Near equals
+  keep the push as it was, so duels between people are unchanged.
+- The one struck rocks by the same share; an attacker over 120 kg beats dust from the ground. Blood is the usual.
+- `strikeAt` in `animal_art.json` says when each clip's claw lands (measured from the claw's own speed).
+
 ## Looks (art step `insect-shells`)
 
 - `surface.py` gives any model a shell: scanned leather grain, growth rings, pits, pale worn edges, dirt in the joints,
   dust on what faces up, bristles. `round=1` rounds a blocky model without more triangles; every shell is laid out afresh so
-  no part is smeared. 4K for the warrior and ravager, 2K for the rest. It keeps skeleton, clips and material names, and stays near grey so the hive's colour tints it.
+  no part is smeared. 4K for the warrior, ravager and tunnelwyrm, 2K for the rest. It keeps skeleton, clips and material names, and stays near grey so the hive's colour tints it.
 - `stalker.py` makes the chitinid stalker from a scanned Goliath birdeater (CC BY, credited in `animal_art.json`), with all its
   movements (kept in `stalker_clips.npz`; `remake` works them out again). It replaces the stand-in beetle.
 
-Weakest: the ravager (open plates underneath and round the mouth) and the weight of a hit; both need a better model or motion capture.
+- `flesh=1` fills hollow plates and open joints with soft flesh, one lump per bone, so nothing stretches and no black holes show.
+- The skin is cut into few large pieces and packed tight; parts nobody sees get a third of the room. This took the ravager from
+  about 340 to 730 pixels a metre on the same 4K sheet (nine tenths of the sheet had been empty).
+
+Weakest: the edges of the ravager's plates are still a little angular from 30 cm away.

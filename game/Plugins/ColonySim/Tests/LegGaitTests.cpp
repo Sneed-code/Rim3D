@@ -165,3 +165,158 @@ TEST_CASE("Leg gait: in a strike the feet hold while the body goes forward over 
         }
     }
 }
+
+namespace {
+float gaitBumps(float x, float y) { return 0.10f * std::sin(x * 4.1f) * std::sin(y * 3.7f + 0.4f) + 0.07f * std::sin(x * 7.3f + y * 5.9f); }
+}  // namespace
+
+TEST_CASE("Leg gait: rough ground makes steps shorter and higher, by the ground alone, and the feet clear it") {
+    const auto run = [](float rough, int pairs, int& steps, float& highest, int& slips, float& roughness, float& under) {
+        const auto ground = [rough](LegVec near, LegVec& out) {
+            out = {near.x, near.y, rough * gaitBumps(near.x, near.y)};
+            return true;
+        };
+        LegGait gait;
+        gait.init(gaitLegs(pairs), LegGaitRules{});
+        gait.reset(gaitAt(0, 0, 0), ground);
+        steps = 0;
+        highest = 0.0f;
+        under = 0.0f;
+        roughness = 0.0f;
+        for (int i = 1; i <= 900; ++i) {
+            gait.step(1.0f / 60.0f, gaitAt(0.9f * static_cast<float>(i) / 60.0f, 0, 0), ground);
+            for (size_t l = 0; l < gait.count(); ++l) {
+                const LegFoot& f = gait.foot(l);
+                const float over = f.at.z - rough * gaitBumps(f.at.x, f.at.y);
+                steps += f.landed ? 1 : 0;
+                highest = std::max(highest, over);
+                under = std::min(under, over);
+                CHECK(gaitGap(f.at, gait.frame().toWorld(gaitLegs(pairs)[l].rest.back())) < gait.size() * 1.3f);
+            }
+            roughness += gait.roughness() / 900.0f;
+        }
+        slips = gait.slips();
+    };
+    for (const int pairs : {1, 2, 3, 4}) {
+        CAPTURE(pairs);
+        int steps[2], slips[2];
+        float high[2], rough[2], under[2];
+        run(0.0f, pairs, steps[0], high[0], slips[0], rough[0], under[0]);
+        run(1.0f, pairs, steps[1], high[1], slips[1], rough[1], under[1]);
+        CHECK(rough[0] < 0.01f);
+        CHECK(slips[0] == 0);
+        CHECK(static_cast<float>(steps[1]) > 1.05f * static_cast<float>(steps[0]));  // the same way in more, shorter steps
+        CHECK(high[1] > 1.3f * high[0]);
+        CHECK(under[1] > -0.08f);  // no foot through the ground
+        if (pairs > 1) {
+            CHECK(rough[1] > 0.3f);
+            CHECK(slips[1] > 0);
+            CHECK(slips[1] * 8 < steps[1]);  // now and then
+        }
+        int again = 0, slipsAgain = 0;
+        float a = 0.0f, b = 0.0f, c = 0.0f;
+        run(1.0f, pairs, again, a, slipsAgain, b, c);
+        CHECK(again == steps[1]);
+        CHECK(slipsAgain == slips[1]);
+    }
+}
+
+TEST_CASE("Leg gait: a clip's own walk stays as it is on an even floor and lies on the ground where it isn't") {
+    for (const int pairs : {1, 2}) {
+        CAPTURE(pairs);
+        const std::vector<LegChain> legs = gaitLegs(pairs);
+        std::vector<LegVec> clip;
+        for (const LegChain& leg : legs) {
+            clip.push_back(leg.rest.back());
+        }
+        clip[0].x += 0.2f;
+        clip[0].z += 0.15f;
+        LegGait gait;
+        gait.init(legs, LegGaitRules{});
+        const auto flat = [](LegVec near, LegVec& out) {
+            out = {near.x, near.y, 0.0f};
+            return true;
+        };
+        const auto slope = [](LegVec near, LegVec& out) {
+            out = {near.x, near.y, near.x * 0.35f};
+            return true;
+        };
+        for (int i = 0; i < 60; ++i) {
+            gait.follow(1.0f / 60.0f, gaitAt(0, 0, 0), flat, clip);
+        }
+        for (size_t l = 0; l < clip.size(); ++l) {
+            CHECK(gaitGap(gait.foot(l).at, clip[l]) < 1e-4f);
+        }
+        CHECK(gaitGap(gait.frame().at, {0, 0, 0}) < 1e-4f);
+        CHECK(gait.frame().up.z == doctest::Approx(1.0f));
+        for (int i = 0; i < 120; ++i) {
+            gait.follow(1.0f / 60.0f, gaitAt(0, 0, 0), slope, clip);
+        }
+        CHECK(gait.foot(1).at.z == doctest::Approx(gait.foot(1).at.x * 0.35f).epsilon(0.01));
+        CHECK(gait.foot(0).at.z > gait.foot(0).at.x * 0.35f + 0.14f);
+        CHECK(gait.stride() < 0.95f);
+        if (pairs == 2) {
+            CHECK(gait.frame().forward.z > 0.25f);
+        } else {
+            CHECK(gait.frame().forward.z < 0.1f);  // on two legs it stays upright
+        }
+    }
+}
+
+TEST_CASE("Leg gait: legs are found in any skeleton by shape: a dog, a man, a six-legged one; none in a snake") {
+    // A dog: toes, a tail that hangs down the middle, a head.
+    std::vector<LegBone> dog = {{-1, {0, 0, 0.5f}}, {0, {0.3f, 0, 0.55f}}, {1, {0.5f, 0, 0.7f}}, {2, {0.7f, 0, 0.8f}}, {0, {-0.2f, 0, 0.5f}}, {4, {-0.5f, 0, 0.3f}}, {5, {-0.6f, 0, 0.05f}}};
+    for (const float x : {0.3f, -0.2f}) {
+        for (const float y : {0.1f, -0.1f}) {
+            const int hip = static_cast<int>(dog.size());
+            dog.push_back({x > 0 ? 1 : 0, {x, y, 0.45f}});
+            dog.push_back({hip, {x + 0.02f, y, 0.25f}});
+            dog.push_back({hip + 1, {x, y, 0.05f}});
+            dog.push_back({hip + 2, {x + 0.05f, y + 0.02f, 0.01f}});
+            dog.push_back({hip + 2, {x + 0.05f, y - 0.02f, 0.01f}});
+        }
+    }
+    const std::vector<LegFound> four = findLegs(dog);
+    CHECK(four.size() == 4);
+    if (four.size() != 4) {
+        return;
+    }
+    CHECK(four[0].bones == std::vector<int>{7, 8, 9});
+    CHECK(four[0].leftSide);
+    CHECK(four[0].pair == 0);
+    CHECK(four[3].pair == 1);
+    CHECK_FALSE(four[3].leftSide);
+    // A man: arms end at the hip's height.
+    std::vector<LegBone> man = {{-1, {0, 0, 1.0f}}, {0, {0, 0, 1.4f}}, {1, {0, 0, 1.75f}}};
+    for (const float y : {0.12f, -0.12f}) {
+        const int at = static_cast<int>(man.size());
+        man.push_back({0, {0, y, 0.95f}});
+        man.push_back({at, {0.02f, y, 0.5f}});
+        man.push_back({at + 1, {-0.02f, y, 0.08f}});
+        man.push_back({at + 2, {0.12f, y, 0.02f}});
+        man.push_back({1, {0, y * 2.0f, 1.45f}});
+        man.push_back({at + 4, {0, y * 2.5f, 1.1f}});
+        man.push_back({at + 5, {0.05f, y * 2.5f, 0.8f}});
+    }
+    const std::vector<LegFound> two = findLegs(man);
+    CHECK(two.size() == 2);
+    if (two.size() != 2) {
+        return;
+    }
+    CHECK(two[0].bones == std::vector<int>{3, 4, 5, 6});
+    // A six-legged one, made like the gait's own.
+    std::vector<LegBone> six = {{-1, {0, 0, 0.6f}}};
+    for (const LegChain& leg : gaitLegs(3)) {
+        int parent = 0;
+        for (const LegVec& j : leg.rest) {
+            six.push_back({parent, j});
+            parent = static_cast<int>(six.size()) - 1;
+        }
+    }
+    CHECK(findLegs(six).size() == 6);
+    std::vector<LegBone> snake;
+    for (int i = 0; i < 12; ++i) {
+        snake.push_back({i - 1, {static_cast<float>(-i) * 0.1f, 0.03f * std::sin(static_cast<float>(i)), 0.03f}});
+    }
+    CHECK(findLegs(snake).empty());
+}

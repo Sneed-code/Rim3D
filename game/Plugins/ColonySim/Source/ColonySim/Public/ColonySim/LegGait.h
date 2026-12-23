@@ -16,6 +16,11 @@ namespace colony {
 // A model's own clip still plays underneath. The solver takes the joints as the clip has them this frame and only changes
 // where the feet are, so in a lunge the body goes forward over feet that hold.
 //
+// The ground changes the walk (docs/design/insect-motion.md "Rough ground"): how uneven it is under the feet, measured by the
+// feet themselves against the creature's own size, makes steps shorter, higher and slower, sends each foot to the best hold
+// near where it wanted to go, and now and then a foot slips on a bad one and the body drops over it. A creature whose clip
+// already walks well (four-legged animals, machines, people) uses `follow` instead of `step`: its own steps, laid on the ground.
+//
 // Any length unit, z up, one unit throughout. No randomness, no clock of its own.
 
 struct LegVec {
@@ -47,6 +52,15 @@ struct LegGaitRules {
     float swingOfCycle = 0.42f;   // and no more than this share of the time the body takes over one stride
     float tiltRate = 9.0f;        // how fast the body follows the slope, per second
     float tiltMostDeg = 42.0f;
+    // Rough ground. Roughness is 0 on an even floor (level or not) to 1.
+    float roughFull = 0.075f;     // feet standing this share of the size off one plane (root mean square) are on the roughest
+    float roughSlope = 0.9f;      // and a slope this steep (rise over run) counts the same
+    float roughReach = 0.38f;     // steps this much shorter on the roughest
+    float roughLift = 1.1f;       // and this much higher
+    float roughSlow = 0.45f;      // and each this much slower to come down
+    float holdShare = 0.20f;      // how far round its place a foot looks for a better hold
+    float slipSlope = 0.42f;      // a hold steeper than this may give way
+    float slipShare = 0.10f;      // the way a foot slips
 };
 
 // One leg, front pair first. `rest`: its joints from the hip to the tip of the foot in the body's space, as it stands.
@@ -62,6 +76,9 @@ struct LegFoot {
     float swing = -1.0f;          // 0 to 1 through a step, -1 planted
     float seconds = 0.1f;         // how long this step takes
     bool landed = false;          // came down in this update (for a sound, dust or a footprint)
+    LegVec hold;                  // how far from its place it goes for a better hold (world)
+    LegVec slide;                 // slipping on a bad hold: this much more to go
+    int steps = 0;                // taken so far
 };
 
 class COLONY_API LegGait {
@@ -79,6 +96,19 @@ public:
     // `hold` keeps every foot planted that can reach (a strike). Afterwards `frame()` is where to draw the body.
     void step(float seconds, const LegFrame& body, const Ground& ground, bool hold = false);
 
+    // The same for a creature whose clip does the walking: `clipFeet` are its feet as the clip has them now, in the body's
+    // space. Each keeps its own place and height over the ground there, higher where it is rough; the body lies to the ground
+    // and rises over what is under it. On an even floor this changes nothing.
+    void follow(float seconds, const LegFrame& body, const Ground& ground, const std::vector<LegVec>& clipFeet);
+
+    // 0 to 1: how rough the ground under it is now, and what is left of its stride (a clip plays that much faster for its pace).
+    float roughness() const { return rough_; }
+    float stride() const { return 1.0f - rules_.roughReach * rough_; }
+    // Feet that gave way so far.
+    int slips() const { return slips_; }
+    // Whether feet look for a hold and slip: up close only, the rest is cheap.
+    void setCareful(bool on) { careful_ = on; }
+
     // The body's place, laid to the ground and leaning over its feet: draw the model here, then bend the legs.
     const LegFrame& frame() const { return drawn_; }
     const LegFoot& foot(size_t leg) const { return feet_[leg]; }
@@ -91,6 +121,9 @@ public:
 private:
     bool mayLift(size_t leg) const;
     void lift(size_t leg, LegVec to, float seconds);
+    LegVec findHold(LegVec at, const LegFrame& now, const Ground& ground) const;
+    void feelGround(float unevenness, float slope, float dt);
+    void layBody(const LegFrame& now, const Ground& ground, const std::vector<LegVec>& stand, const std::vector<bool>& down, float tilt, float dt);
 
     std::vector<LegChain> legs_;
     std::vector<LegFoot> feet_;
@@ -103,6 +136,23 @@ private:
     float swayX_ = 0.0f, swayY_ = 0.0f, dip_ = 0.0f, dipSpeed_ = 0.0f;
     LegVec speed_;               // smoothed, per second
     float turn_ = 0.0f;          // radians a second, smoothed
+    float rough_ = 0.0f, clear_ = 0.0f;
+    int slips_ = 0;
+    bool careful_ = true;
 };
+
+// Finds the legs of any skeleton by its shape alone (its bones at rest, parents before children, any order of names): a limb
+// on one side whose end is by the ground and whose top is well off it. Hip to foot, front pair first, left before right.
+struct LegBone {
+    int parent = -1;
+    LegVec at;                    // at rest in the body's space: x ahead, y left, z up from the ground
+};
+struct LegFound {
+    std::vector<int> bones;
+    LegVec tip;                   // where the foot meets the ground
+    bool leftSide = false;
+    int pair = 0;
+};
+COLONY_API std::vector<LegFound> findLegs(const std::vector<LegBone>& bones);
 
 }  // namespace colony

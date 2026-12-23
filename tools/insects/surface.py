@@ -3,8 +3,8 @@ from photo-scanned leather, growth rings, pale worn edges, dirt in the joints, t
 belly, bristles on legs and plate edges. Keeps the model's shape, UVs, skeleton, clips and material names (the game tints
 `*_Chitin` with the hive's colour, so the shell stays near grey).
 
-blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6] [round=0]
-Scans (CC0, ambientCG): Leather021 (grain), Leather037 (pebbles), 1K JPG, each in a folder of its name."""
+blender -b -P tools/insects/surface.py -- <in.glb> <out.glb> <scan folder> [size=2048] [hairs=1400] [own=0] [gain=1.6] [round=0] [flesh=0]
+Scans (CC0, ambientCG): Leather021 (grain), Leather037 (pebbles), Rust004 (blotches and pitting), 1K JPG, each in a folder of its name."""
 import io
 import math
 import os
@@ -15,6 +15,9 @@ import zipfile
 
 import bpy
 import mathutils
+import numpy as np
+from bpy_extras import mesh_utils
+from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
 SRC, OUT, SCANS = ARGS[:3]
@@ -25,6 +28,7 @@ SIZE = int(OPT.get("size", 2048))
 HAIRS = int(OPT.get("hairs", 1400))
 OWN = float(OPT.get("own", 0))  # keep this much of the model's own colour (a real animal's photographs), this bright
 ROUND = int(OPT.get("round", 0))  # 1: a coarse model gets a rounder skin, same number of triangles
+FLESH = int(OPT.get("flesh", 0))  # 1: fills hollow plates and open tube ends with flesh
 OWN_GAIN = float(OPT.get("gain", 1.6))
 
 
@@ -94,17 +98,17 @@ def fetch(name):
     return folder
 
 
-def scan(n, name, kind, where, scale):
+def scan(n, name, kind, where, scale, colour=False):
     folder = fetch(name)
     path = next(os.path.join(folder, f) for f in sorted(os.listdir(folder)) if f.endswith(f"_{kind}.jpg"))
     img = bpy.data.images.load(path, check_existing=True)
-    img.colorspace_settings.name = "Non-Color"
+    img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
     tex = n.add("ShaderNodeTexImage", image=img, projection="BOX", projection_blend=0.35)
     m = n.add("ShaderNodeMapping")
     m.inputs["Scale"].default_value = (scale,) * 3
     n.link(where, m.inputs[0])
     n.link(m.outputs[0], tex.inputs[0])
-    return n.ramp(tex.outputs[0], 0.0, 1.0)
+    return tex.outputs[0] if colour else n.ramp(tex.outputs[0], 0.0, 1.0)
 
 
 def shell(mat, length, soft):
@@ -135,6 +139,8 @@ def shell(mat, length, soft):
     edge = n.math("MULTIPLY", n.ramp(dot.outputs["Value"], 0.80, 0.985, 1.0, 0.0), n.ramp(hollow, 0.1, 0.6, 1.0, 0.0))
     grain = scan(n, "Leather021", "Displacement", where, 3.2 / size)
     pebble = scan(n, "Leather037", "Displacement", where, 2.1 / size)
+    blotch = scan(n, "Rust004", "Color", where, 1.9 / size, True)
+    pitting = scan(n, "Rust004", "Displacement", where, 1.9 / size)
     broad = noise(4.0, 5.0, 0.55, 0.6)
     fine = noise(26.0, 8.0, 0.7)
     # Growth rings: lines that follow the shell round, uneven, stronger in some places.
@@ -175,6 +181,11 @@ def shell(mat, length, soft):
                 base = n.mix(OWN, base, n.mix(1.0, had_colour, (OWN_GAIN,) * 3, "MULTIPLY"))
             else:
                 base = n.mix(0.55, base, n.mix(1.0, base, n.mix(n.ramp(grey.outputs[0], 0.05, 0.6), (0.22, 0.20, 0.20), (2.1, 1.9, 1.7)), "MULTIPLY"))
+        if OWN == 0:  # a photographed surface's own blotches, pits and stains, not drawn ones
+            stain = n.add("ShaderNodeHueSaturation", Saturation=0.45, Value=5.2)
+            n.link(blotch, stain.inputs["Color"])
+            base = n.mix(0.8, base, n.mix(1.0, base, stain.outputs[0], "MULTIPLY"))
+            base = n.mix(0.55, base, n.mix(1.0, base, n.mix(n.ramp(grain, 0.3, 0.75), (0.45, 0.42, 0.40), (1.9, 1.8, 1.7)), "MULTIPLY"))
         base = n.mix(n.math("MULTIPLY", rings, 0.45), base, (0.015, 0.012, 0.012))
         base = n.mix(n.math("MULTIPLY", pits, 0.6), base, (0.012, 0.01, 0.01))
         base = n.mix(n.math("MULTIPLY", scratch, 0.30), base, (0.62, 0.54, 0.44))
@@ -195,6 +206,7 @@ def shell(mat, length, soft):
 
     height = n.math("MULTIPLY", grain, 0.55)
     height = n.math("ADD", height, n.math("MULTIPLY", pebble, 0.30))
+    height = n.math("ADD", height, n.math("MULTIPLY", pitting, 0.7))
     height = n.math("ADD", height, n.math("MULTIPLY", rings, -0.55))
     height = n.math("ADD", height, n.math("MULTIPLY", pits, -0.9))
     height = n.math("ADD", height, n.math("MULTIPLY", broad, 0.45))
@@ -215,6 +227,193 @@ def shell(mat, length, soft):
         bsdf.inputs[name].default_value = v
     # The occlusion goes to its own sheet through an unlit copy.
     return {"base": base, "rough": rough, "ao": ao.outputs["AO"], "bsdf": bsdf}
+
+
+def flesh(mesh, cells=46):
+    """Fills what is hollow: under a plate and in the open end of a limb one saw nothing but a black hole. For every bone's own
+    skin, the space that skin closes in on most sides becomes a lump of soft flesh just under it. It moves with that one
+    bone, so nothing stretches."""
+    soft = next((i for i, m in enumerate(mesh.data.materials) if m is not None and "Soft" in m.name), None)
+    if soft is None:
+        return
+    me = mesh.data
+    me.calc_loop_triangles()
+    co = np.empty(len(me.vertices) * 3, np.float32)
+    me.vertices.foreach_get("co", co)
+    co = co.reshape(-1, 3)
+    owner = np.array([max(v.groups, key=lambda g: g.weight).group if v.groups else -1 for v in me.vertices])
+    tris = np.array([t.vertices[:] for t in me.loop_triangles])
+    ways = [(x, y, z) for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
+    made = []
+    for bone in np.unique(owner):
+        name = mesh.vertex_groups[int(bone)].name if bone >= 0 else ""
+        mine = tris[(owner[tris] == bone).all(1)]
+        if len(mine) < 40 or any(k in name for k in ("Wing", "Elytron", "Antenna")):
+            continue
+        a, b, c = (co[mine[:, i]] for i in range(3))
+        lo, hi = np.minimum(np.minimum(a, b), c).min(0), np.maximum(np.maximum(a, b), c).max(0)
+        step = float((hi - lo).max()) / cells
+        dims = np.ceil((hi - lo) / step).astype(int) + 5
+        skin = np.zeros(dims, bool)
+        fine = int(np.ceil(np.sqrt(max(((b - a) ** 2).sum(1).max(), ((c - a) ** 2).sum(1).max())) / step * 1.5)) + 1
+        for i in range(fine + 1):
+            for j in range(fine + 1 - i):
+                p = a + (b - a) * (i / fine) + (c - a) * (j / fine)
+                at = ((p - lo) / step).astype(int) + 2
+                skin[at[:, 0], at[:, 1], at[:, 2]] = True
+        shut = np.zeros(dims, np.int8)
+        for way in ways:  # which cells see the skin this way
+            back = tuple(slice(max(0, -w), n - max(0, w)) for w, n in zip(way, dims))
+            ahead = tuple(slice(max(0, w), n - max(0, -w)) for w, n in zip(way, dims))
+            seen = skin.copy()
+            for _ in range(int(dims.max())):
+                seen[back] |= seen[ahead].copy()
+            shut += seen
+        inside = (shut >= 15) & ~skin
+        for axis in range(3):  # a cell clear of the skin
+            inside &= ~np.roll(skin, 1, axis) & ~np.roll(skin, -1, axis)
+        if inside.sum() < 30:
+            continue
+        ids, vs, fs = {}, [], []
+        corner = {0: ((0, 0, 0), (0, 1, 0), (0, 1, 1), (0, 0, 1)), 1: ((0, 0, 0), (0, 0, 1), (1, 0, 1), (1, 0, 0)), 2: ((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))}
+        for axis in range(3):
+            for way in (1, -1):
+                for cell in np.argwhere(inside & ~np.roll(inside, -way, axis)):
+                    quad = []
+                    for k in corner[axis]:
+                        q = list(cell + k)
+                        q[axis] = cell[axis] + (1 if way > 0 else 0)
+                        q = tuple(int(x) for x in q)
+                        if q not in ids:
+                            ids[q] = len(vs)
+                            vs.append(tuple(lo + (np.array(q) - 2) * step))
+                        quad.append(ids[q])
+                    fs.append(quad if way > 0 else quad[::-1])
+        lump = bpy.data.meshes.new("flesh")
+        lump.from_pydata(vs, [], fs)
+        for m in me.materials:
+            lump.materials.append(m)
+        lump.uv_layers.new(name=me.uv_layers.active.name)
+        o = bpy.data.objects.new("flesh", lump)
+        bpy.context.scene.collection.objects.link(o)
+        o.matrix_world = mesh.matrix_world.copy()
+        bpy.ops.object.select_all(action="DESELECT")
+        o.select_set(True)
+        bpy.context.view_layer.objects.active = o
+        ease = o.modifiers.new("ease", "SMOOTH")
+        ease.factor, ease.iterations = 0.5, 7
+        bpy.ops.object.modifier_apply(modifier=ease.name)
+        thin = o.modifiers.new("thin", "DECIMATE")
+        thin.ratio = min(1.0, 350 / max(1, 2 * len(fs)))
+        bpy.ops.object.modifier_apply(modifier=thin.name)
+        for p in o.data.polygons:
+            p.material_index = soft
+            p.use_smooth = True
+        o.vertex_groups.new(name=name).add(range(len(o.data.vertices)), 1.0, "REPLACE")
+        made.append(o)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in made + [mesh]:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
+    if made:
+        bpy.ops.object.join()
+    print("SURFACE flesh in", len(made), "parts")
+
+
+def unwrap(mesh, slot):
+    """Cuts the skin into few, large, smooth-edged pieces: every face goes to the one of six sides that the skin round it
+    faces, crumbs join the piece they touch, and each piece is laid flat from its side."""
+    me = mesh.data
+    uv = me.uv_layers.active.data
+    mine = [p.index for p in me.polygons if p.material_index == slot]
+    place = {f: i for i, f in enumerate(mine)}
+    by_edge = {}
+    for f in mine:
+        for e in me.polygons[f].edge_keys:
+            by_edge.setdefault(e, []).append(place[f])
+    pairs = np.array([(fs[0], g) for fs in by_edge.values() for g in fs[1:]], int).reshape(-1, 2)
+    own = np.array([me.polygons[f].normal[:] for f in mine])
+    area = np.array([me.polygons[f].area for f in mine])[:, None]
+    round_it = own * area
+    for _ in range(8):
+        total = round_it.copy()
+        np.add.at(total, pairs[:, 0], round_it[pairs[:, 1]])
+        np.add.at(total, pairs[:, 1], round_it[pairs[:, 0]])
+        round_it = total / np.maximum(np.linalg.norm(total, axis=1, keepdims=True), 1e-12) * area
+    sides = np.array([(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)], float)
+    like = round_it / np.maximum(np.linalg.norm(round_it, axis=1, keepdims=True), 1e-12) @ sides.T
+    face = own @ sides.T
+    like = np.where(face > 0.25, like, like - 3)  # never from behind or edge on
+    label = like.argmax(1)
+    near = [[] for _ in mine]
+    for i, j in pairs:
+        near[i].append(j)
+        near[j].append(i)
+    for _ in range(6):
+        piece = np.full(len(mine), -1)
+        lists = []
+        for i in range(len(mine)):
+            if piece[i] >= 0:
+                continue
+            piece[i] = len(lists)
+            group = [i]
+            for k in group:
+                for j in near[k]:
+                    if piece[j] < 0 and label[j] == label[i]:
+                        piece[j] = piece[i]
+                        group.append(j)
+            lists.append(group)
+        moved = 0
+        for group in sorted(lists, key=len):
+            if len(group) > 24:
+                break
+            votes = {}
+            for k in group:
+                for j in near[k]:
+                    if piece[j] != piece[k]:
+                        votes[label[j]] = votes.get(label[j], 0) + 1
+            for side in sorted(votes, key=votes.get, reverse=True):
+                if (face[group, side] > 0.2).all():
+                    label[group] = side
+                    moved += 1
+                    break
+        if not moved:
+            break
+    flat = {0: (1, 2, 1), 1: (1, 2, -1), 2: (0, 2, -1), 3: (0, 2, 1), 4: (0, 1, 1), 5: (0, 1, -1)}
+    for i, f in enumerate(mine):
+        x, y, way = flat[int(label[i])]
+        for li in me.polygons[f].loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv[li].uv = (co[x] * way + 7.0 * float(label[i]), co[y] + 0.0)
+    return len(lists)
+
+
+def lay_out(mesh, slot, tree):
+    """Fills the sheet: a part nobody sees (shut in by other skin) gets a third of the room, the rest shares what is left."""
+    me = mesh.data
+    layer = me.uv_layers.active.data
+    ways = [mathutils.Vector(w).normalized() for w in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1), (1, 1, -1), (-1, 1, -1), (1, -1, -1), (-1, -1, -1))]
+    for island in mesh_utils.mesh_linked_uv_islands(me):
+        if me.polygons[island[0]].material_index != slot:
+            continue
+        seen = 0
+        look = island[:: max(1, len(island) // 6)]
+        for f in look:
+            p = me.polygons[f]
+            out = [w for w in ways if w.dot(p.normal) > 0.2]
+            seen += sum(1 for w in out if tree.ray_cast(p.center + p.normal * 0.004, w, 3.0)[0] is None) > 0
+        if seen == 0:
+            for f in island:
+                for li in me.polygons[f].loop_indices:
+                    layer[li].uv *= 0.33
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="FACE")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    mesh.active_material_index = slot
+    bpy.ops.object.material_slot_select()  # this sheet's own faces only (uv.select_all would take the whole mesh)
+    bpy.context.scene.tool_settings.use_uv_select_sync = True
+    bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=0.0007, shape_method="CONVEX")
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def reshape(mesh, mats, rounder):
@@ -245,19 +444,19 @@ def reshape(mesh, mats, rounder):
         for p in mesh.data.polygons:
             p.use_smooth = True
         bpy.ops.object.shade_smooth_by_angle(angle=math.radians(55))
+    if FLESH:
+        flesh(mesh)
     old = mesh.data.uv_layers.active
     old.active_render = True
     old_name = old.name
     new = mesh.data.uv_layers.new(name="shell", do_init=True)
     mesh.data.uv_layers.active = new
+    tree = BVHTree.FromPolygons([v.co for v in mesh.data.vertices], [tuple(p.vertices) for p in mesh.data.polygons])
     for slot, m in enumerate(mesh.data.materials):
         if m not in mats:
             continue
-        for p in mesh.data.polygons:
-            p.select = p.material_index == slot
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.uv.smart_project(angle_limit=math.radians(62), island_margin=0.0025, correct_aspect=False)
-        bpy.ops.object.mode_set(mode="OBJECT")
+        unwrap(mesh, slot)
+        lay_out(mesh, slot, tree)
     return old_name
 
 
@@ -266,7 +465,7 @@ def bake(mesh, mats):
     s.render.engine = "CYCLES"
     s.cycles.samples = int(OPT.get("samples", 1))
     s.cycles.use_denoising = False
-    s.render.bake.margin = 6
+    s.render.bake.margin = 4
     s.render.bake.use_selected_to_active = False
     bpy.ops.object.select_all(action="DESELECT")
     mesh.select_set(True)
@@ -283,7 +482,8 @@ def bake(mesh, mats):
         undo = []
         for m, made in mats.items():
             t = m.node_tree
-            img = bpy.data.images.new(f"{m.name}_{what}", SIZE, SIZE, alpha=False)
+            room = SIZE if m.name.endswith("_Chitin") else SIZE // 2  # flesh and wings need less
+            img = bpy.data.images.new(f"{m.name}_{what}", room, room, alpha=False)
             img.colorspace_settings.name = "sRGB" if what == "base" else "Non-Color"
             node = t.nodes.new("ShaderNodeTexImage")
             node.image = img

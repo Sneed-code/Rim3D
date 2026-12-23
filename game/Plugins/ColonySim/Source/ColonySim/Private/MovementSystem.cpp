@@ -540,7 +540,8 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             const float wdx = wx - a.x;
             const float wdy = wy - a.y;
             const float wpDist = std::sqrt(wdx * wdx + wdy * wdy);
-            float speed = base * walkSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level);
+            float speed = base * walkSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level) *
+                          footingSpeedFactor(map, a.x, a.y, ux, uy, bodyHeight, a.level);
             {
                 // The current helps a wader or swimmer downstream and holds it back upstream (docs/design/water.md), on
                 // any storey a flood runs over (flood.md).

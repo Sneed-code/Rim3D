@@ -15,12 +15,13 @@ V = mathutils.Vector
 
 def library():
     out = os.path.join(tempfile.gettempdir(), "rim3d_legbridge.so")
-    src = [os.path.join(HERE, "legbridge.cpp"), os.path.join(SIM, "Private/LegGait.cpp")]
-    dep = src + [os.path.join(SIM, "Public/ColonySim/LegGait.h")]
+    src = [os.path.join(HERE, "legbridge.cpp"), os.path.join(SIM, "Private/LegGait.cpp"), os.path.join(SIM, "Private/StrikeDrive.cpp")]
+    dep = src + [os.path.join(SIM, "Public/ColonySim", h) for h in ("LegGait.h", "StrikeDrive.h")]
     if not os.path.exists(out) or os.path.getmtime(out) < max(map(os.path.getmtime, dep)):
         subprocess.run(["g++", "-std=c++20", "-O2", "-shared", "-fPIC", "-I", os.path.join(SIM, "Public"), *src, "-o", out], check=True)
     lib = ctypes.CDLL(out)
     lib.leg_new.restype = ctypes.c_void_p
+    lib.leg_rough.restype = lib.leg_size.restype = ctypes.c_float
     return lib
 
 
@@ -138,6 +139,18 @@ class Walker:
             for b in bones:
                 arm.pose.bones[b].matrix = want[b]
                 view_layer.update()
+
+    def drive(self, t, hit_at, room, kg):
+        """The body's weight in a blow, as the game lays it on (StrikeDrive.h): pass to `pose` as `extra`."""
+        out = (ctypes.c_float * 3)()
+        self.lib.strike_body(*(ctypes.c_float(v) for v in (t, hit_at, self.lib.leg_size(self.h), room, kg)), out)
+        return mathutils.Matrix.Translation((0, -out[0] / self.scale, out[1] / self.scale)) @ mathutils.Matrix.Rotation(-math.radians(out[2]), 4, "X")
+
+    def roughness(self):
+        return self.lib.leg_rough(self.h)
+
+    def slips(self):
+        return self.lib.leg_slips(self.h)
 
     def bones(self):
         return [b for c in self.chains for b in c]

@@ -1,6 +1,7 @@
 // The game's own foot solver (ColonySim/LegGait.h) as a small library the Blender scripts call, so a film shows what the
-// game does. Built by gait.py: g++ -O2 -shared -fPIC legbridge.cpp LegGait.cpp.
+// game does. Built by gait.py: g++ -O2 -shared -fPIC legbridge.cpp LegGait.cpp StrikeDrive.cpp.
 #include "ColonySim/LegGait.h"
+#include "ColonySim/StrikeDrive.h"
 
 #include <vector>
 
@@ -79,5 +80,30 @@ void leg_bend(void* b, int leg, int count, float* joints) {
         joints[i * 3 + 1] = j[static_cast<size_t>(i)].y;
         joints[i * 3 + 2] = j[static_cast<size_t>(i)].z;
     }
+}
+float leg_rough(void* b) { return static_cast<Bridge*>(b)->gait.roughness(); }
+int leg_slips(void* b) { return static_cast<Bridge*>(b)->gait.slips(); }
+float leg_size(void* b) { return static_cast<Bridge*>(b)->gait.size(); }
+// The body's place in a strike (StrikeDrive.h): ahead, up, nose up in degrees.
+void strike_body(float t, float hitAt, float size, float room, float kg, float* out) {
+    const StrikeBody s = strikeBody(t, hitAt, size, room, kg);
+    out[0] = s.ahead;
+    out[1] = s.up;
+    out[2] = s.pitchDeg;
+}
+// The legs findLegs sees in a skeleton: writes each one's bones after its count, returns how many legs.
+int legs_find(int count, const int* parents, const float* at, int* out) {
+    std::vector<LegBone> bones;
+    for (int i = 0; i < count; ++i) {
+        bones.push_back({parents[i], {at[i * 3], at[i * 3 + 1], at[i * 3 + 2]}});
+    }
+    const std::vector<LegFound> legs = findLegs(bones);
+    for (const LegFound& leg : legs) {
+        *out++ = static_cast<int>(leg.bones.size());
+        for (const int b : leg.bones) {
+            *out++ = b;
+        }
+    }
+    return static_cast<int>(legs.size());
 }
 }

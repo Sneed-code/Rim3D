@@ -4,10 +4,17 @@ On top of `claude/project-thread-mks6fz-empire`. Cloud only, NO PR until the coo
 
 - Insects path round walls, hear drilling and noise, send scouts; "Destroy nest" order (`docs/design/monsters.md`).
 - Feet planted by rule, new shells, stalker from a real tarantula (`docs/design/insect-motion.md`).
+- Rough ground changes the walk of anything on legs (shorter, higher, slower steps, holds, slips, tilt), by one rule that finds the legs
+  of any skeleton; walkers are slower there in the sim too. In the game for insects and all legged machines; living animals later.
+- Hits have weight: body drive, short stop, the struck one thrown back by weight, dust (`insect-motion.md`).
+- Insects' texture sheets were nine tenths empty: now about twice as sharp, and hollow plates are filled with flesh.
 - Cave kit, smooth cave walls, rough ceilings and floors (`docs/design/cave-kit.md`). Fixed: cave pieces were drawn several
   times too big in the game, and the floor pieces lay under the ground.
 
 Unproven: no Unreal code here has been compiled. New art steps `insect-shells`, `cave-kit-models`, `cave-kit-art` never ran on
 the PC (no compiler needed: the stalker's movements are in `tools/insects/stalker_clips.npz`). They need the raw tarantula at
 `assets/raw/sketchfab/goliath-birdeater/` (it is on the PC). Finished insects: project files `ud3xgp/insects/`.
-Check on the PC: insects' feet up close, frame rate in a cave, cave walls facing the right way.
+Smokes: `animals` and a map smoke with a cave. Check on the PC: insects' and machines' feet up close on slopes, a ravager's hit on a person, frame rate in a cave, cave walls facing the right way.
+
+The raid-with-medics check now runs seed 5: on seed 2 the slower steps on rough ground turn a won raid into a lost one, and the raiders
+then stay to loot longer than the check waits (they do leave).

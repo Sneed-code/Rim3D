@@ -33,9 +33,54 @@ namespace
 	}
 }
 
+bool FSimLegPlant::InitFound(const USkeletalMesh& Mesh, const FTransform& Relative)
+{
+	Legs.Reset();
+	Gait = colony::LegGait();
+	bFollows = true;
+	DrawnScale = Relative.GetScale3D().GetAbsMax();
+	const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
+	const TArray<FTransform>& Local = Ref.GetRefBonePose();
+	TArray<FTransform> Rest;
+	Rest.SetNum(Local.Num());
+	std::vector<colony::LegBone> Bones;
+	for (int32 Bone = 0; Bone < Local.Num(); ++Bone)
+	{
+		const int32 Parent = Ref.GetParentIndex(Bone);
+		Rest[Bone] = Parent == INDEX_NONE ? Local[Bone] * Relative : Local[Bone] * Rest[Parent];
+		Bones.push_back(colony::LegBone{Parent, LegPlantToSolver(Rest[Bone].GetLocation())});
+	}
+	std::vector<colony::LegChain> Chains;
+	for (const colony::LegFound& Found : colony::findLegs(Bones))
+	{
+		FLeg Leg;
+		colony::LegChain Chain;
+		for (const int Bone : Found.bones)
+		{
+			Leg.Bones.Add(Ref.GetBoneName(Bone));
+			Chain.rest.push_back(Bones[static_cast<size_t>(Bone)].at);
+		}
+		Leg.Tip = Rest[Found.bones.back()].InverseTransformPosition(LegPlantFromSolver(Found.tip));
+		Chain.rest.push_back(Found.tip);
+		Chain.leftSide = Found.leftSide;
+		Chain.pair = Found.pair;
+		if (Chain.rest.size() < 3)
+		{
+			Legs.Reset();
+			return false;
+		}
+		Chains.push_back(MoveTemp(Chain));
+		Legs.Add(MoveTemp(Leg));
+	}
+	Gait.init(MoveTemp(Chains), colony::LegGaitRules{});
+	UE_LOG(LogSimLegPlant, Log, TEXT("%s: %d legs found"), *Mesh.GetName(), Legs.Num());
+	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
+}
+
 bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh& Mesh, const FTransform& Relative)
 {
 	Legs.Reset();
+	bFollows = false;
 	DrawnScale = Relative.GetScale3D().GetAbsMax();
 	const FReferenceSkeleton& Ref = Mesh.GetRefSkeleton();
 	const TArray<FTransform>& Local = Ref.GetRefBonePose();
@@ -86,8 +131,9 @@ bool FSimLegPlant::Init(const TArray<FSimLegChain>& InLegs, const USkeletalMesh&
 	return Gait.ready() && Gait.count() == static_cast<size_t>(Legs.Num());
 }
 
-void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FRotator& Jolt, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta)
+void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor, const FTransform& Lean, TFunctionRef<double(double, double)> Ground, bool bHold, bool bTeleported, float GameDelta, bool bCareful)
 {
+	Gait.setCareful(bCareful);
 	// The solver works in floats, in the world's cm: from the world's origin that is fine to a few hundredths of a mm per km.
 	const FVector Origin = FVector::ZeroVector;
 	const colony::LegGait::Ground Height = [&Ground](colony::LegVec Near, colony::LegVec& Out)
@@ -101,15 +147,27 @@ void FSimLegPlant::Apply(UPoseableMeshComponent& Posed, const FTransform& Actor,
 	{
 		Gait.reset(Body, Height);
 	}
-	else
+	else if (!bFollows)
 	{
 		Gait.step(FMath::Min(GameDelta, 0.25f), Body, Height, bHold);
+	}
+	if (bFollows)
+	{
+		// Where the clip has the feet now, in the body's own space.
+		const FTransform Even = Posed.GetRelativeTransform() * Actor;
+		std::vector<colony::LegVec> ClipFeet;
+		for (const FLeg& Leg : Legs)
+		{
+			const FTransform Foot = Posed.GetBoneTransformByName(Leg.Bones.Last(), EBoneSpaces::ComponentSpace);
+			ClipFeet.push_back(Body.toBody(LegPlantToSolver(Even.TransformPosition(Foot.TransformPosition(Leg.Tip)) - Origin)));
+		}
+		Gait.follow(FMath::Min(GameDelta, 0.25f), Body, Height, ClipFeet);
 	}
 	const colony::LegFrame& Drawn = Gait.frame();
 	const FVector Forward = LegPlantFromSolver(Drawn.forward);
 	const FVector Up = LegPlantFromSolver(Drawn.up);
 	const FTransform DrawnActor(FRotationMatrix::MakeFromXZ(Forward, Up).ToQuat(), LegPlantFromSolver(Drawn.at) + Origin);
-	Posed.SetWorldTransform(Posed.GetRelativeTransform() * FTransform(Jolt) * DrawnActor);
+	Posed.SetWorldTransform(Posed.GetRelativeTransform() * Lean * DrawnActor);
 
 	const FTransform Component = Posed.GetComponentTransform();
 	WorstMissCm = 0.0f;

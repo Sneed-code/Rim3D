@@ -1183,7 +1183,7 @@ void RidingSystem::handsOnReins(Entity pawn, Rider& r) {
     }
     const float perStep = 1.0f / (kRideStepsPerSecond * kRideStepsPerSecond);
     r.pace = rideApproach(r.pace, want, (want > r.pace ? rules_.accel : rules_.brake) * perStep);
-    const float step = r.pace * walkSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY);
+    const float step = r.pace * walkSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY) * footingSpeedFactor(map_, pos.x, pos.y, r.headX, r.headY);
     float vx = r.headX * step;
     float vy = r.headY * step;
     const float radius = rules_.bodyRadius * 0.8f;

@@ -2,6 +2,8 @@
 // combos, charged heavies, running, jumping, rolling and guard-counter attacks, a guard that eats stamina and breaks.
 // MeleeSystem's own swings, strikes and defences stay in Melee.cpp; this file holds what SoulsRules adds on top of them.
 
+#include "ColonySim/BodyMass.h"
+#include "ColonySim/StrikeDrive.h"
 #include "ColonySim/Melee.h"
 
 #include "ColonySim/Apparel.h"
@@ -211,6 +213,8 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("advanceStep", r.advanceStep);
     num("advanceShare", r.advanceShare);
     num("pushMaxBodySize", r.pushMaxBodySize);
+    num("pushWeightMost", r.pushWeightMost);
+    num("pushBigRatio", r.pushBigRatio);
     whole("shoveSteps", r.shoveSteps);
     num("thrustLunge", r.thrustLunge);
     num("thrustRoom", r.thrustRoom);
@@ -362,6 +366,12 @@ float MeleeSystem::bodySizeOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Thing* t = reg.valid(pawn) ? reg.try_get<Thing>(pawn) : nullptr;
     return t != nullptr && t->def.valid() ? static_cast<float>(defs_.get(t->def).number("race.baseBodySize", 1.0)) : 1.0f;
+}
+
+float MeleeSystem::bodyKg(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Thing* t = reg.valid(pawn) ? reg.try_get<Thing>(pawn) : nullptr;
+    return t != nullptr && t->def.valid() ? bodyMassKg(defs_.get(t->def)) : 70.0f;
 }
 
 bool MeleeSystem::humanlike(Entity pawn) const {
@@ -2354,11 +2364,23 @@ void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
 // pushMaxBodySize) the kind's `push` steps, eased over shoveSteps; a bigger one doesn't move. The thrust drives it
 // thrustPushBase plus thrustPushPerMetre for each metre it lunged: from close a quick shove, from further the body is
 // carried back with the attacker (who follows it) and staggers at the end. Not a body that is down, dead or knocked down.
+float MeleeSystem::pushWeight(Entity attacker, Entity victim) const {
+    const float attackerKg = bodyKg(attacker);
+    const float victimKg = bodyKg(victim);
+    if (bodySizeOf(victim) > souls_.pushMaxBodySize && attackerKg < souls_.pushBigRatio * victimKg) {
+        return 0.0f;
+    }
+    return strikeWeight(attackerKg, victimKg, souls_.pushWeightMost);
+}
+
 void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
     entt::registry& reg = things_.registry();
     if (!souls_.enabled || !reg.valid(victim) || victim == attacker || !things_.spawned(victim) || !reg.all_of<Position>(victim) ||
-        !reg.all_of<Position>(attacker) || soulsDeadBody(reg, victim) || health_.incapacitated(victim) || reg.all_of<KnockedDown>(victim) ||
-        bodySizeOf(victim) > souls_.pushMaxBodySize) {
+        !reg.all_of<Position>(attacker) || soulsDeadBody(reg, victim) || health_.incapacitated(victim) || reg.all_of<KnockedDown>(victim)) {
+        return;
+    }
+    const float weight = pushWeight(attacker, victim);
+    if (weight <= 0.0f) {
         return;
     }
     const Position& a = reg.get<Position>(attacker);
@@ -2374,6 +2396,7 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
         metres = std::min(souls_.thrustPushMax, souls_.thrustPushBase + souls_.thrustPushPerMetre * closed);
         drag = closed >= souls_.thrustDragFrom;
     }
+    metres *= weight;
     if (metres <= 1e-3f) {
         return;
     }

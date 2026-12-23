@@ -93,6 +93,8 @@ public:
 
 	/** A war machine knocked by a blow or a shot (sneed 2026-12-03): its body rocks away from the hit and settles. */
 	void Jolt(const FVector& Direction, float Strength);
+	/** Its own blow struck something: the clip nearly stops for a moment (StrikeDrive.h). */
+	void LandBlow() { SinceStruck = 0.0f; }
 	/** The Astra machines' extra clips and the clips with sounds keyed to them (for the smokes). */
 	int32 GetExtraClipCount() const { return Model.Extra.Num(); }
 	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
@@ -236,6 +238,8 @@ private:
 	/** The rock from blows (degrees pitch and roll) and how fast it swings back (Jolt). */
 	FVector2D JoltAngle = FVector2D::ZeroVector;
 	FVector2D JoltSpeed = FVector2D::ZeroVector;
+	/** Real seconds since its blow struck something (negative: none lately). */
+	float SinceStruck = -1.0f;
 	/** A rigged machine's pose cross-fade (sneed 2026-12-03: "they don't move properly"): the posed bones (component
 	 *  space) when its clip last changed, faded out over MachinePoseBlendSeconds so a walk never snaps to a stand. */
 	TArray<FTransform> BlendFrom;
