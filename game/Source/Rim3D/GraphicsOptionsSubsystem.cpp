@@ -8,6 +8,7 @@
 #include "Scalability.h"
 
 #include "ColonyHudStyle.h"
+#include "SkinDetailSubsystem.h"
 
 #include <imgui.h>
 
@@ -63,7 +64,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable,
 		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
 	};
 
@@ -406,6 +407,15 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
+	// The skin rules (docs/design/skin-rules.md), also in the character screen; off is the old skin exactly.
+	{
+		bool bSkinDetail = IsSkinDetailOn();
+		if (ImGui::Checkbox("New skin detail (nails, creases, veins, freckles; untick for the old skin)##Gfx", &bSkinDetail))
+		{
+			GfxSetInt(SkinDetailVariable, bSkinDetail ? 1 : 0);
+			bChanged = true;
+		}
+	}
 	// The wet muddy ground: Off, Low or High each.
 	ImGui::Separator();
 	ImGui::TextUnformatted("Ground and weather (each can be turned off for speed)");
@@ -433,6 +443,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
+		GfxSetInt(SkinDetailVariable, 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);

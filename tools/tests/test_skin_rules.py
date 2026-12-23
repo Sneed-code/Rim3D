@@ -48,6 +48,18 @@ class SkinRules(unittest.TestCase):
                 j = right[np.abs(m.p[right] - m.p[i] * [-1, 1, 1]).sum(1).argmin()]
                 self.assertAlmostEqual(uv[i][0], mirror - uv[int(j)][0], places=3)
 
+    def test_the_lip_mask_sits_on_the_inner_edge_of_the_lips(self):
+        r = self.rules
+        lips = r.lip_edge(self.mesh, 1024)
+        at = lambda u, v: lips[int(v * 1024), int(u * 1024)]
+        self.assertGreater(at(0.9091, 0.5170), 0.95)      # the opening
+        self.assertLess(at(0.8970, 0.5170), 0.35)         # the upper lip's outside
+        self.assertEqual(at(0.8850, 0.5170), 0.0)         # the skin above it
+        self.assertEqual(at(0.5, 0.5), -1.0)              # everywhere else it is body hair
+        box = re.search(r"abs\(UV - float2\(([^)]*)\)\) < float2\(([^)]*)\)", self.shader)
+        (cu, cv), (hu, hv) = ([float(x) for x in g.split(",")] for g in box.groups())
+        np.testing.assert_allclose([cu - hu, cv - hv, cu + hu, cv + hv], r.MOUTH, atol=1e-6)
+
     def test_nails_are_painted_on_the_nail_plates_and_nowhere_near_the_wrist(self):
         for draw, group, joint in ((self.rules.draw_hand, "fingernails", "l-hand"), (self.rules.draw_foot, "toenails", "l-ankle")):
             s, out, palm, own = draw(self.mesh, 512)

@@ -460,7 +460,7 @@
       "after": ["makehuman-bodies"],
       "makes": ["game/Saved/SkinRules/hand_n.png", "game/Saved/SkinRules/hand_m.png", "game/Saved/SkinRules/body.png", "game/Saved/SkinRules/tile.png",
                 "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandN.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_HandM.uasset",
-                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset"],
+                "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Body.uasset", "game/Content/Rim3D/Generated/MakeHuman/T_MH_SkinRules_Tile.uasset", "game/Content/Rim3D/Generated/MakeHuman/MPC_MH_SkinDetail.uasset"],
       "run": [{"python": ["tools/makehuman/skin_rules.py"]}, {"commandlet": "SkinRules", "args": ["-nullrhi"]}]
     },
     {
