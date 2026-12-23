@@ -109,6 +109,7 @@
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Monsters.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/StockKeeper.h"
 #include "ColonySim/Things.h"
@@ -295,7 +296,7 @@ void simCoast(MapSettings& map, const SimSettings& settings, const std::optional
 }
 
 MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const std::string& biomeName, const DefDatabase& defs,
-                           Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules,
+                           Hilliness hilliness, const TerrainRules& rules, const SkyRockRules& skyRules, const LairRules& lairRules,
                            const std::optional<WorldSite>& site) {
     MapSettings map{settings.mapSize, settings.mapSize, mapSeed, settings.flatMap};
     simCoast(map, settings, site, rules);
@@ -316,6 +317,10 @@ MapSettings simMapSettings(const SimSettings& settings, uint64_t mapSeed, const 
         map.marsh = static_cast<float>(biome->number("mapGen.marsh", 1.0));
         map.skyRocks = static_cast<float>(biome->number("mapGen.skyRocks", 0.0));
         map.skyRules = skyRules.on ? &skyRules : nullptr;
+    }
+    if (settings.insectLair && lairRules.on && !settings.flatMap && !settings.world.visit && settings.mapSize >= lairRules.minMap) {
+        map.lairRules = &lairRules;
+        map.lairAt = settings.lairAt;
     }
     return map;
 }
@@ -440,7 +445,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
       // On a world the start tile seeds the map, so the same world and tile always give the same map.
       terrainRules_(std::make_unique<TerrainRules>(TerrainRules::read(*defs_))),
       map_(simMapSettings(settings, site_ ? site_->mapSeed : splitMix64(settings.seed ^ 0x6D6170ULL), biome_, *defs_,
-                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), site_)),
+                         site_ ? site_->hilliness : Hilliness::Flat, *terrainRules_, SkyRockRules::read(*defs_), LairRules::read(*defs_), site_)),
       terrainDress_(simTerrainDress(map_, *terrainRules_, *defs_, biome_)),
       pathfinder_(map_),
       dangerMaps_(map_),
@@ -462,6 +467,18 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         if (made->shapeLand(map_, *mineables_, *plants_, *terrainDress_, biome_)) {
             procgen_ = std::move(made);
             groundHash_ = map_.contentHash();
+        }
+    }
+    if (map_.hasDeepLevel()) {  // nothing grows round the insect lair's hole (clearsGround reaches no further than its dead ground)
+        const CellPos hole = map_.lair().entrance();
+        const int reach = static_cast<int>(std::ceil(map_.lair().deadRadius())) + 1;
+        for (int y = hole.y - reach; y <= hole.y + reach; ++y) {
+            for (int x = hole.x - reach; x <= hole.x + reach; ++x) {
+                const CellPos c{x, y, 0};
+                if (map_.inBounds(c) && map_.lair().clearsGround(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f)) {
+                    plants_->remove(c);
+                }
+            }
         }
     }
     time_.seconds = settings_.startSecond;
@@ -1293,6 +1310,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     narrator_->setBiome(biome_);
     letters_ = std::make_unique<LetterSystem>(*things_, *defs_, time_);
     loot_ = std::make_unique<LootSystem>(*things_, map_, *defs_, settings.seed);
+    lair_ = std::make_unique<LairSystem>(*things_, map_, *health_, *fighters_, *animals_, *monsters_, *loot_, *defs_, time_, rng_);
+    lair_->setEventLog(&events_);
+    monsters_->setLed([this](Entity e) { return lair_ != nullptr && lair_->owns(e); });
     loot_->setAllies([this](FactionId f) { return fighters_->alliedWithPlayer(f); });
     narrator_->setWorker("ResourcePodCrash", [this](IncidentFiring& f) {
         // Lands near the colony: the middle of the player's colonists, else of the map.
@@ -3313,7 +3333,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             // Lifting a body onto the back or setting it down (pawn-carry.md): standing still; no failure.
         } else if (jobs_->sleepingByHand(move->pawn)) {
             // Asleep (SleepCommand): lying still until morning or SleepCommand{wake}; the same, no failure.
-        } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level)) {
+        } else if (reg.get<Mover>(move->pawn).climbing(reg.get<Position>(move->pawn).level) && !map_.mouthCell(cellOf(reg.get<Position>(move->pawn)))) {
             // Climbing (U17): the movement system takes it up or down; the same, no failure.
         } else if (parkour_->busy(move->pawn)) {
             // Vaulting, climbing, falling or landing (parkour.md): the move carries the body; the same, no failure. Hanging
@@ -3409,6 +3429,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
             }
             pos.x += moveX;
             pos.y += moveY;
+            pos.level = map_.levelStanding(pos.x, pos.y, pos.level);
             mover.vx = moveX;
             mover.vy = moveY;
             // Pushed into a face or a low block: a climb, a mantle or a vault (parkour.md).
@@ -4367,7 +4388,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         }
     }
     { SimLap lap(profile_, "clusters"); clusters_->step(); }  // Remnant clusters fall, sleep, wake and work (mech-clusters.md)
-    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); nests_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
+    { SimLap lap(profile_, "monsters"); monsters_->step(events_, 0); nests_->step(events_, 0); lair_->step(events_, 0); }  // mounds make jelly, brood and spread; insects hunt (docs/design/monsters.md)
     {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
@@ -4968,7 +4989,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             // stands to the cell at the other end (docs/design/levels.md).
             if (mover->climbing(pos.level)) {
                 const CellPos to = mover->path[mover->next];
-                if (const LevelLink* link = map_.levelLinkBetween(cellOf(pos), to)) {
+                if (const LevelLink* link = map_.levelLinkBetween(cellOf(pos), to); link != nullptr && !link->level) {
                     const float t = std::clamp(mover->climbed / link->length, 0.0f, 1.0f);
                     const float tx = static_cast<float>(to.x) + 0.5f;
                     const float ty = static_cast<float>(to.y) + 0.5f;
@@ -5715,7 +5736,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
         if (const Thrown* t = reg.try_get<Thrown>(entity)) {
             view.thrown = true;
-            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y));
+            view.thrownLift = std::max(0.0f, t->z - map_.heightAt(view.x, view.y, Map::footLevel(view.level)));
             view.thrownVx = t->vx;
             view.thrownVy = t->vy;
             view.thrownVz = t->vz;
@@ -6310,6 +6331,7 @@ uint64_t Sim::stateHash() const {
     squads_->hashState(h);
     commander_->hashState(h);
     nests_->hashState(h);
+    lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
     quests_->hashState(h);

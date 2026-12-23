@@ -369,6 +369,9 @@ void BaseWear::syncPieces() {
             continue;
         }
         const CellRect r = print.rect();
+        if (r.level >= Map::kLevels) {
+            continue;  // a brood mound in the insect lair, or a thing on a floating rock: no colony's base
+        }
         for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
             for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
                 piece(CellPos{x, y, r.level});
@@ -432,6 +435,9 @@ void BaseWear::hour(float rainRate, float outdoorC) {
             const Entity entity = static_cast<Entity>(id);
             const float cap = sootCap_[reg.get<Thing>(entity).def.value];
             const CellRect r = reg.get<Footprint>(entity).rect();
+            if (r.level >= Map::kLevels) {
+                continue;
+            }
             for (int y = r.minY - 1; y <= r.minY + r.sizeY; ++y) {
                 for (int x = r.minX - 1; x <= r.minX + r.sizeX; ++x) {
                     if (WearMarks* m = piece(CellPos{x, y, r.level})) {

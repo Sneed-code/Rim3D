@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -93,6 +94,23 @@ struct COLONY_API LairRules {
     int queenMounds = 5, broodMounds = 3, denMounds = 2, gateMounds = 1, larderMounds = 1;
     float eggsPer100M2 = 9.0f, glowPer100M2 = 2.6f, ribEveryM = 5.0f, strandPer100M2 = 3.0f, huskPer100M2 = 2.0f;
 
+    // Who lives in it (LairSystem).
+    float foundM = 32.0f;       // somebody this near the hole has found it
+    float wakeM = 45.0f;        // and this near it is filled: its insects are chosen then
+    float points = 3600.0f;     // worth of its insects by race.combatPower, until the quests say better
+    int insectsMin = 26, insectsMost = 64;
+    float noticeM = 15.0f;      // an insect goes for somebody it sees this near...
+    float feelM = 6.0f;         // ...or feels walking this near, round a corner too
+    float callM = 12.0f;        // and those this near it come along
+    float outsideM = 40.0f;     // how far out of the hole they follow
+    double hatchSeconds = 40.0; // the queen's brood, one at a time, while somebody is down there
+    double regrowDays = 0.2;    // one more this often while nobody is, up to what it was
+    float queenLeashM = 3.0f;   // how far from the middle of her hall she goes: she is too heavy to walk about
+    float queenReachM = 8.5f;   // somebody this near the middle she strikes at herself; for the rest she calls
+    std::vector<std::string> guards, tenders, sleepers;  // Things defs, more of one kind by naming it more than once
+    std::string queen = "Chitinid_Queen";
+    std::string loot = "AncientDanger", deadLoot = "RuinStash";  // LootTables: in the queen's hall, and elsewhere
+
     static LairRules read(const DefDatabase& defs);
 };
 
@@ -139,6 +157,10 @@ public:
     float ceilingAt(float x, float y) const;  // the floor's height where there is no room
     bool floorCell(int x, int y) const;       // a cell one can stand in
     CellRect bounds() const { return bounds_; }
+    // Cells an egg clutch, a cocoon, a comb or a rib of resin fills, and how tall it is (Cover.h): nobody walks through them.
+    const std::vector<std::pair<CellPos, uint8_t>>& solids() const { return solids_; }
+    // The chamber a place is in, or -1.
+    int roomAt(float x, float y) const;
 
     uint64_t contentHash() const;
 
@@ -151,11 +173,13 @@ private:
     void digFields(const LairRules& rules, uint64_t seed);
     bool closeStray();
     void dress(const LairRules& rules, uint64_t seed);
+    void fillSolids();
 
     std::vector<LairRoom> rooms_;
     std::vector<LairTunnel> tunnels_;
     std::vector<LairProp> props_;
     std::vector<CellPos> seam_;
+    std::vector<std::pair<CellPos, uint8_t>> solids_;
     CellPos entrance_{-1, -1, 0};
     int mouthX_ = 1, mouthY_ = 0;
     int queen_ = 0;

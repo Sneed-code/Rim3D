@@ -140,7 +140,7 @@ public:
 
 private:
     void computeCell(int index);
-    bool cellBlocks(int x, int y, float heightA, float heightB) const;
+    bool cellBlocks(int x, int y, float heightA, float heightB, int level) const;
     // Sight and cover on the floating tops (docs/design/sky-rocks.md), worked out when asked: few ever stand there.
     bool skySight(const Viewpoint& from, const Viewpoint& to) const;
     uint8_t skyCover(CellPos c, int dir) const;

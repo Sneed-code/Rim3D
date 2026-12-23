@@ -11,6 +11,7 @@
 
 namespace colony {
 
+struct Position;
 class AnimalSystem;
 class DefDatabase;
 class FighterSystem;
@@ -130,7 +131,7 @@ private:
     void endRaid();
     bool canGo(Entity pawn) const;
     bool insect(Entity e) const;
-    Entity hiveOf(const std::vector<Entity>& hives, float x, float y, float range) const;
+    Entity hiveOf(const std::vector<Entity>& hives, const Position& at, float range) const;
     std::vector<Entity> insectsOf(const std::vector<Entity>& hives, Entity hive) const;
     Entity personNear(CellPos cell, float range) const;
     void news(const char* what, Entity thing, CellPos cell, int count);

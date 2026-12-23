@@ -3,6 +3,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Things.h"
 
@@ -609,8 +610,11 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
         }
         TraceHit hit;
         float impactSpeed = 0.0f;
+        const float wasX = g.x;
+        const float wasY = g.y;
         const BounceResult result = combat_.flyBouncing(g.x, g.y, g.z, g.vx, g.vy, g.vz, g.level, g.thrower, g.startCell,
                                                         1.0f, bounce, hit, impactSpeed);
+        g.level = map_.levelAcross(wasX, wasY, g.x, g.y, g.level);
         bool burst = result == BounceResult::Pawn || result == BounceResult::Gone;
         if (result == BounceResult::Pawn) {
             g.x = hit.x;
@@ -663,6 +667,7 @@ void ExplosiveSystem::flyOrBlow(Entity grenade, Rng& rng) {
             }
         }
         if (!landed) {
+            g.level = map_.levelAcross(g.x, g.y, nx, ny, g.level);
             g.x = nx;
             g.y = ny;
             g.z = nz;

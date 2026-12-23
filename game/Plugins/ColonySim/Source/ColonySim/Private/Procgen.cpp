@@ -7,6 +7,7 @@
 #include "ColonySim/ForestGen.h"
 #include "ColonySim/Holes.h"
 #include "ColonySim/Loot.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Movement.h"
@@ -107,7 +108,8 @@ void Procgen::planRuins(Map& map) {
         grid.heights_[i] = map.groundHeight(c);
         grid.moisture_[i] = static_cast<float>(map.runoff(c)) / 255.0f;
         grid.waterMask_[i] = t == Terrain::Water || t == Terrain::ShallowWater || t == Terrain::Marsh ? 1 : 0;
-        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None ? 1 : 0;
+        const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);  // the insect lair's hole
+        grid.cliffMask_[i] = t == Terrain::Rock || map.roof(c) != Roof::None || nest ? 1 : 0;
     }
     plan_ = ruins::generateMapRuins(grid, rules, splitMix64(seed_ ^ kProcgenRuinSalt));
 
@@ -460,7 +462,8 @@ void Procgen::growForest(Map& map, Plants& plants, const TerrainDress& terrain, 
         in.fertility[i] = plants.fertility(c);
         in.cover[i] = forest::ForestCover{cover.bareRock, cover.scree, cover.moss, cover.fern, cover.grass, cover.wet};
         // No jungle under a mountain or in a cave.
-        in.footprintMask[i] = map.roof(c) != Roof::None ? 1 : 0;
+        const bool nest = map.lair().clearsGround(static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f);
+        in.footprintMask[i] = map.roof(c) != Roof::None || nest ? 1 : 0;
     }
     const auto keepClear = [&](int x, int y) {
         if (map.inBounds(CellPos{x, y, 0})) {

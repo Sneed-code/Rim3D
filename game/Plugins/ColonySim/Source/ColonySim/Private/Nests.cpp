@@ -139,12 +139,12 @@ void NestSystem::news(const char* what, Entity thing, CellPos cell, int count) {
 }
 
 // The mound nearest to a place, within `range` metres.
-Entity NestSystem::hiveOf(const std::vector<Entity>& hives, float x, float y, float range) const {
+Entity NestSystem::hiveOf(const std::vector<Entity>& hives, const Position& at, float range) const {
     const entt::registry& reg = things_.registry();
     Entity best = kNoEntity;
     for (const Entity hive : hives) {
         const Position& p = reg.get<Position>(hive);
-        const float d = nestDist(p.x, p.y, x, y);
+        const float d = map_.apart(p.x, p.y, p.level, at.x, at.y, at.level);
         if (d <= range) {
             range = d;
             best = hive;
@@ -159,7 +159,7 @@ std::vector<Entity> NestSystem::insectsOf(const std::vector<Entity>& hives, Enti
     std::vector<Entity> out;
     for (const auto [e, animal, pos] : reg.view<const Animal, const Position>().each()) {
         if (animal.wild && insect(e) && things_.spawned(e) && !health_.incapacitated(e) &&
-            hiveOf(hives, pos.x, pos.y, rules_.angryLeash) == hive) {
+            hiveOf(hives, pos, rules_.angryLeash) == hive) {
             out.push_back(e);
         }
     }
@@ -193,7 +193,7 @@ void NestSystem::hear(const std::vector<Entity>& hives, CellPos at, float loudne
     const entt::registry& reg = things_.registry();
     for (const Entity hive : hives) {
         const Position& p = reg.get<Position>(hive);
-        const float d = nestDist(p.x, p.y, static_cast<float>(at.x) + 0.5f, static_cast<float>(at.y) + 0.5f);
+        const float d = map_.apart(p.x, p.y, p.level, static_cast<float>(at.x) + 0.5f, static_cast<float>(at.y) + 0.5f, at.level);
         if (d >= range) {
             continue;
         }
@@ -215,7 +215,7 @@ void NestSystem::anger(const std::vector<Entity>& hives, Entity hive, Entity tar
     int out = 0;
     for (const Entity other : hives) {
         const Position& p = reg.get<Position>(other);
-        if (nestDist(p.x, p.y, at.x, at.y) > rules_.nestRange) {
+        if (map_.apart(p.x, p.y, p.level, at.x, at.y, at.level) > rules_.nestRange) {
             continue;
         }
         NestHive& h = entry(other);
@@ -510,7 +510,14 @@ void NestSystem::step(const std::vector<Event>& events, size_t from) {
     const size_t count = events.size();  // (news goes into the same list)
     for (size_t i = from; i < count; ++i) {
         const Event& ev = events[i];
-        const CellPos at{static_cast<int>(std::floor(ev.x)), static_cast<int>(std::floor(ev.y)), 0};
+        CellPos at{static_cast<int>(std::floor(ev.x)), static_cast<int>(std::floor(ev.y)), 0};
+        if (map_.hasDeepLevel() && (ev.type == EventType::ShotFired || ev.type == EventType::Explosion)) {
+            // Down in the lair, or over it? Sound only gets from one to the other through the mouth.
+            const Position* where = reg.valid(ev.thing) ? reg.try_get<Position>(ev.thing) : nullptr;
+            if (ev.cell.level == Map::kDeepLevel || (where != nullptr && where->level == Map::kDeepLevel)) {
+                at.level = Map::kDeepLevel;
+            }
+        }
         if (ev.type == EventType::ShotFired && list()) {
             hear(hives, at, rules_.shot, animals_.hearingOf(ev.def));
         } else if (ev.type == EventType::Explosion && list()) {
@@ -523,7 +530,7 @@ void NestSystem::step(const std::vector<Event>& events, size_t from) {
             // One of them hurt by a person: the nest is out (RimWorld's hive defence).
             const Animal* a = reg.try_get<Animal>(ev.thing);
             const Position& p = reg.get<Position>(ev.thing);
-            const Entity hive = hiveOf(hives, p.x, p.y, rules_.angryLeash);
+            const Entity hive = hiveOf(hives, p, rules_.angryLeash);
             const bool byPerson = a != nullptr && a->wild && a->enemy != kNoEntity && reg.valid(a->enemy) && !reg.all_of<Animal>(a->enemy);
             if (hive != kNoEntity && byPerson && mood(hive) != 2) {
                 anger(hives, hive, a->enemy);

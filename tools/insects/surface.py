@@ -16,7 +16,6 @@ import zipfile
 import bpy
 import mathutils
 import numpy as np
-from bpy_extras import mesh_utils
 from mathutils.bvhtree import BVHTree
 
 ARGS = sys.argv[sys.argv.index("--") + 1:]
@@ -229,6 +228,90 @@ def shell(mat, length, soft):
     return {"base": base, "rough": rough, "ao": ao.outputs["AO"], "bsdf": bsdf}
 
 
+def brood(mat, eggs=0.055):
+    """The queen's sac (tools/insects/queen.py): wet skin stretched thin over eggs. Pale where it is tightest, amber and creased at
+    the folds, veins over the sides, the eggs a shade darker through it. The model's first UVs say how near a fold we are."""
+    n = Nodes(mat)
+    bsdf = next(x for x in n.n if x.type == "BSDF_PRINCIPLED")
+    tex = n.add("ShaderNodeTexCoord")
+    where = tex.outputs["Object"]
+    uv = n.add("ShaderNodeSeparateXYZ")
+    n.link(tex.outputs["UV"], uv.inputs[0])
+    fold, high = uv.outputs[0], uv.outputs[1]  # 1 in a fold, 1 on top of the back
+
+    def noise(scale, detail=6.0, rough=0.6, distort=0.0):
+        x = n.add("ShaderNodeTexNoise", Scale=scale, Detail=detail, Roughness=rough, Distortion=distort)
+        n.link(where, x.inputs["Vector"])
+        return x.outputs[0]
+
+    def cells(scale, wobble, feature):
+        """Cells with a wavering outline, for veins and eggs."""
+        push = n.add("ShaderNodeTexNoise", Scale=scale * 1.7, Detail=3.0)
+        n.link(where, push.inputs["Vector"])
+        part = n.add("ShaderNodeVectorMath", operation="SCALE")
+        n.link(push.outputs["Color"], part.inputs[0])
+        part.inputs["Scale"].default_value = wobble
+        at = n.add("ShaderNodeVectorMath", operation="ADD")
+        n.link(where, at.inputs[0])
+        n.link(part.outputs[0], at.inputs[1])
+        v = n.add("ShaderNodeTexVoronoi", feature=feature, Scale=scale)
+        n.link(at.outputs[0], v.inputs["Vector"])
+        return v.outputs["Distance"]
+
+    ao = n.add("ShaderNodeAmbientOcclusion", samples=6)
+    ao.inputs["Distance"].default_value = 0.22
+    hollow = n.ramp(ao.outputs["AO"], 0.25, 0.9, 1.0, 0.0)
+    grain = scan(n, "Leather021", "Displacement", where, 2.6)
+    pebble = scan(n, "Leather037", "Displacement", where, 1.7)
+    broad, middle, fine = noise(0.9, 5.0, 0.55, 0.5), noise(4.5, 7.0, 0.62, 0.8), noise(34.0, 8.0, 0.7)
+    side = n.ramp(high, 0.2, 0.75, 1.0, 0.15)
+    big = n.math("MULTIPLY", n.ramp(cells(1.9, 0.30, "DISTANCE_TO_EDGE"), 0.004, 0.030, 1.0, 0.0), n.ramp(broad, 0.38, 0.60))
+    small = n.math("MULTIPLY", n.ramp(cells(6.5, 0.11, "DISTANCE_TO_EDGE"), 0.006, 0.050, 1.0, 0.0), n.ramp(middle, 0.40, 0.62))
+    vein = n.math("MULTIPLY", n.math("MAXIMUM", big, n.math("MULTIPLY", small, 0.6)), side)
+    egg = n.ramp(cells(1.0 / (2 * eggs), 0.02, "F1"), 0.16, 0.44, 1.0, 0.0)
+    egg = n.math("MULTIPLY", n.math("MULTIPLY", egg, n.ramp(middle, 0.34, 0.56)), n.ramp(fold, 0.35, 0.85, 1.0, 0.0))
+    # Fine creases run along the body, away from each fold.
+    crease = n.add("ShaderNodeMapping")
+    crease.inputs["Scale"].default_value = (26.0, 2.4, 26.0)
+    n.link(where, crease.inputs[0])
+    lines = n.add("ShaderNodeTexNoise", Scale=1.0, Detail=5.0, Roughness=0.65)
+    n.link(crease.outputs[0], lines.inputs["Vector"])
+    creases = n.math("MULTIPLY", n.ramp(lines.outputs[0], 0.40, 0.62), n.ramp(fold, 0.25, 0.95, 0.12, 1.0))
+
+    base = n.mix(n.ramp(broad, 0.32, 0.68), (0.50, 0.315, 0.165), (0.66, 0.50, 0.33))
+    base = n.mix(n.ramp(middle, 0.42, 0.66, 0.0, 0.45), base, (0.42, 0.20, 0.095))
+    base = n.mix(n.math("MULTIPLY", egg, 0.42), base, (0.34, 0.165, 0.055))
+    base = n.mix(n.ramp(fold, 0.45, 1.0, 0.0, 0.72), base, (0.225, 0.098, 0.040))
+    base = n.mix(n.math("MULTIPLY", creases, 0.34), base, (0.20, 0.085, 0.036))
+    base = n.mix(n.math("MULTIPLY", vein, 0.62), base, (0.17, 0.040, 0.030))
+    base = n.mix(n.ramp(fine, 0.60, 0.74, 0.0, 0.35), base, (0.80, 0.66, 0.48))
+    base = n.mix(n.ramp(n.math("ADD", pebble, n.math("MULTIPLY", middle, 0.6)), 0.55, 1.05, 0.0, 0.30), base, (0.26, 0.13, 0.055))
+    # Where it drags, soil sticks to the wet skin.
+    up = n.add("ShaderNodeSeparateXYZ")
+    n.link(where, up.inputs[0])
+    low = n.math("MULTIPLY", n.ramp(n.math("ADD", up.outputs[2], n.math("MULTIPLY", middle, 0.5)), 0.28, 0.72, 1.0, 0.0), n.ramp(fine, 0.36, 0.58, 0.25, 1.0))
+    base = n.mix(n.math("MULTIPLY", low, 0.75), base, (0.075, 0.048, 0.030))
+    base = n.mix(n.math("MULTIPLY", hollow, 0.55), base, (0.07, 0.030, 0.016))
+    rough = n.ramp(middle, 0.35, 0.65, 0.17, 0.34)
+    rough = n.math("ADD", rough, n.math("MULTIPLY", creases, 0.12))
+    rough = n.math("ADD", rough, n.math("MULTIPLY", low, 0.40))
+    rough = n.math("ADD", rough, n.math("MULTIPLY", fine, 0.10), clamp=True)
+    height = n.math("ADD", n.math("MULTIPLY", grain, 0.40), n.math("MULTIPLY", pebble, 0.45))
+    height = n.math("ADD", height, n.math("MULTIPLY", creases, -1.5))
+    height = n.math("ADD", height, n.math("MULTIPLY", vein, 0.9))
+    height = n.math("ADD", height, n.math("MULTIPLY", egg, 1.3))
+    height = n.math("ADD", height, n.math("MULTIPLY", low, 0.8))
+    bump = n.add("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.9
+    bump.inputs["Distance"].default_value = 0.0075
+    n.link(height, bump.inputs["Height"])
+    n.link(base, bsdf.inputs["Base Color"])
+    n.link(rough, bsdf.inputs["Roughness"])
+    n.link(bump.outputs[0], bsdf.inputs["Normal"])
+    bsdf.inputs["Metallic"].default_value = 0.0
+    return {"base": base, "rough": rough, "ao": ao.outputs["AO"], "bsdf": bsdf}
+
+
 def flesh(mesh, cells=46):
     """Fills what is hollow: under a plate and in the open end of a limb one saw nothing but a black hole. For every bone's own
     skin, the space that skin closes in on most sides becomes a lump of soft flesh just under it. It moves with that one
@@ -236,6 +319,7 @@ def flesh(mesh, cells=46):
     soft = next((i for i, m in enumerate(mesh.data.materials) if m is not None and "Soft" in m.name), None)
     if soft is None:
         return
+    sac = any(m is not None and m.name.endswith("_Brood") for m in mesh.data.materials)  # the queen's is a closed skin
     me = mesh.data
     me.calc_loop_triangles()
     co = np.empty(len(me.vertices) * 3, np.float32)
@@ -248,7 +332,7 @@ def flesh(mesh, cells=46):
     for bone in np.unique(owner):
         name = mesh.vertex_groups[int(bone)].name if bone >= 0 else ""
         mine = tris[(owner[tris] == bone).all(1)]
-        if len(mine) < 40 or any(k in name for k in ("Wing", "Elytron", "Antenna")):
+        if len(mine) < 40 or any(k in name for k in ("Wing", "Elytron", "Antenna")) or (sac and "Abdomen" in name):
             continue
         a, b, c = (co[mine[:, i]] for i in range(3))
         lo, hi = np.minimum(np.minimum(a, b), c).min(0), np.maximum(np.maximum(a, b), c).max(0)
@@ -388,14 +472,40 @@ def unwrap(mesh, slot):
     return len(lists)
 
 
+def islands(me, slot):
+    """The sheet's pieces: faces of `slot` that share a corner on it."""
+    uv = me.uv_layers.active.data
+    parent = {}
+
+    def top(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    first = {}
+    for p in me.polygons:
+        if p.material_index != slot:
+            continue
+        parent[p.index] = p.index
+        for li in p.loop_indices:
+            key = (me.loops[li].vertex_index, round(uv[li].uv.x, 5), round(uv[li].uv.y, 5))
+            if key in first:
+                parent[top(p.index)] = top(first[key])
+            else:
+                first[key] = p.index
+    out = {}
+    for i in parent:
+        out.setdefault(top(i), []).append(i)
+    return out.values()
+
+
 def lay_out(mesh, slot, tree):
     """Fills the sheet: a part nobody sees (shut in by other skin) gets a third of the room, the rest shares what is left."""
     me = mesh.data
     layer = me.uv_layers.active.data
     ways = [mathutils.Vector(w).normalized() for w in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1), (1, 1, 1), (-1, 1, 1), (1, -1, 1), (-1, -1, 1), (1, 1, -1), (-1, 1, -1), (1, -1, -1), (-1, -1, -1))]
-    for island in mesh_utils.mesh_linked_uv_islands(me):
-        if me.polygons[island[0]].material_index != slot:
-            continue
+    for island in islands(me, slot):
         seen = 0
         look = island[:: max(1, len(island) // 6)]
         for f in look:
@@ -416,34 +526,39 @@ def lay_out(mesh, slot, tree):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def reshape(mesh, mats, rounder):
-    """Even sheets and, for a coarse model, a rounder shape: welds the skin, rounds it,
-    then lays the shell out afresh so that every part gets the same share of the sheet and nothing is smeared."""
+def rounder(mesh):
+    """Welds a coarse model's skin and rounds it, with as many triangles as it had."""
     bpy.ops.object.select_all(action="DESELECT")
     mesh.select_set(True)
     bpy.context.view_layer.objects.active = mesh
     had = sum(len(p.vertices) - 2 for p in mesh.data.polygons)
-    if rounder:
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.mesh.remove_doubles(threshold=1e-5)
-        bpy.ops.object.mode_set(mode="OBJECT")
-        if mesh.data.has_custom_normals:
-            bpy.ops.mesh.customdata_custom_splitnormals_clear()
-        sub = mesh.modifiers.new("round", "SUBSURF")
-        sub.levels = 1
-        sub.boundary_smooth = "PRESERVE_CORNERS"
-        while mesh.modifiers[0] != sub:
-            bpy.ops.object.modifier_move_up(modifier=sub.name)
-        bpy.ops.object.modifier_apply(modifier=sub.name)
-        thin = mesh.modifiers.new("thin", "DECIMATE")  # and back to the count it had: triangles go where the curves are
-        thin.ratio = min(1.0, had / sum(len(p.vertices) - 2 for p in mesh.data.polygons))
-        while mesh.modifiers[0] != thin:
-            bpy.ops.object.modifier_move_up(modifier=thin.name)
-        bpy.ops.object.modifier_apply(modifier=thin.name)
-        for p in mesh.data.polygons:
-            p.use_smooth = True
-        bpy.ops.object.shade_smooth_by_angle(angle=math.radians(55))
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.remove_doubles(threshold=1e-5)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if mesh.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    sub = mesh.modifiers.new("round", "SUBSURF")
+    sub.levels = 1
+    sub.boundary_smooth = "PRESERVE_CORNERS"
+    while mesh.modifiers[0] != sub:
+        bpy.ops.object.modifier_move_up(modifier=sub.name)
+    bpy.ops.object.modifier_apply(modifier=sub.name)
+    thin = mesh.modifiers.new("thin", "DECIMATE")  # and back to the count it had: triangles go where the curves are
+    thin.ratio = min(1.0, had / sum(len(p.vertices) - 2 for p in mesh.data.polygons))
+    while mesh.modifiers[0] != thin:
+        bpy.ops.object.modifier_move_up(modifier=thin.name)
+    bpy.ops.object.modifier_apply(modifier=thin.name)
+    for p in mesh.data.polygons:
+        p.use_smooth = True
+    bpy.ops.object.shade_smooth_by_angle(angle=math.radians(55))
+
+
+def reshape(mesh, mats):
+    """Even sheets: lays the shell out afresh so that every part gets the same share of the sheet and nothing is smeared."""
+    bpy.ops.object.select_all(action="DESELECT")
+    mesh.select_set(True)
+    bpy.context.view_layer.objects.active = mesh
     if FLESH:
         flesh(mesh)
     old = mesh.data.uv_layers.active
@@ -471,26 +586,25 @@ def bake(mesh, mats):
     mesh.select_set(True)
     bpy.context.view_layer.objects.active = mesh
     sheets = {}
-    others = [m for m in mesh.data.materials if m not in mats]
-    spare = {}
-    for m in others:  # kept as they are: they bake into a throwaway picture
-        node = m.node_tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.new("spare", 16, 16)
-        m.node_tree.nodes.active = node
-        spare[m] = node
-    for what in ("base", "orm", "normal"):
-        undo = []
-        for m, made in mats.items():
-            t = m.node_tree
-            room = SIZE if m.name.endswith("_Chitin") else SIZE // 2  # flesh and wings need less
-            img = bpy.data.images.new(f"{m.name}_{what}", room, room, alpha=False)
+    for mine in mats:  # one material at a time: two big sheets at once take more memory than most machines have
+        spare = {}
+        for m in mesh.data.materials:  # the rest bake into a throwaway picture
+            if m is not mine:
+                node = m.node_tree.nodes.new("ShaderNodeTexImage")
+                node.image = bpy.data.images.new("spare", 16, 16)
+                m.node_tree.nodes.active = node
+                spare[m] = node
+        made, t = mats[mine], mine.node_tree
+        room = SIZE if mine.name.endswith(("_Chitin", "_Brood")) else SIZE // 2  # flesh and wings need less
+        for what in ("base", "orm", "normal"):
+            img = bpy.data.images.new(f"{mine.name}_{what}", room, room, alpha=False)
             img.colorspace_settings.name = "sRGB" if what == "base" else "Non-Color"
             node = t.nodes.new("ShaderNodeTexImage")
             node.image = img
             t.nodes.active = node
-            sheets[(m, what)] = img
+            sheets[(mine, what)] = img
+            out = next(x for x in t.nodes if x.type == "OUTPUT_MATERIAL" and x.is_active_output)
             if what != "normal":
-                out = next(x for x in t.nodes if x.type == "OUTPUT_MATERIAL" and x.is_active_output)
                 emit = t.nodes.new("ShaderNodeEmission")
                 if what == "base":
                     t.links.new(made["base"], emit.inputs[0])
@@ -501,12 +615,12 @@ def bake(mesh, mats):
                     c.inputs[2].default_value = 0.0
                     t.links.new(c.outputs[0], emit.inputs[0])
                 t.links.new(emit.outputs[0], out.inputs[0])
-                undo.append((t, made["bsdf"], out))
-        bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT", use_clear=True)
-        for t, bsdf, out in undo:
-            t.links.new(bsdf.outputs[0], out.inputs[0])
-    for m, node in spare.items():
-        m.node_tree.nodes.remove(node)
+            bpy.ops.object.bake(type="NORMAL" if what == "normal" else "EMIT", use_clear=True)
+            img.pack()
+            t.links.new(made["bsdf"].outputs[0], out.inputs[0])
+            print("SURFACE baked", mine.name, what, flush=True)
+        for m, node in spare.items():
+            m.node_tree.nodes.remove(node)
     return sheets
 
 
@@ -519,7 +633,6 @@ def finish(m, base, orm, normal):
     t.links.new(b.outputs[0], out.inputs[0])
     pic = {}
     for k, i in (("base", base), ("orm", orm), ("normal", normal)):
-        i.pack()
         pic[k] = t.nodes.new("ShaderNodeTexImage")
         pic[k].image = i
     t.links.new(pic["base"].outputs[0], b.inputs["Base Color"])
@@ -541,7 +654,10 @@ def bristles(mesh, count, length):
     legs = [g.index for g in mesh.vertex_groups if any(k in g.name.lower() for k in ("femur", "tibia", "tarsus", "coxa", "leg", "arm", "patella", "palp", "tip", "chelic"))]
     leg = set(legs)
     faces, weights = [], []
+    bare = {i for i, m in enumerate(me.materials) if m is not None and m.name.endswith("_Brood")}
     for p in me.polygons:
+        if p.material_index in bare:
+            continue
         v = me.vertices[p.vertices[0]]
         top = max(v.groups, key=lambda g: g.weight, default=None)
         w = p.area * (5.0 if top is not None and top.group in leg else (0.9 if p.normal.z < 0.1 else 0.22))
@@ -617,16 +733,42 @@ def main():
     arm.data.pose_position = "REST"
     meshes = [o for o in bpy.data.objects if o.type == "MESH"]
     bpy.context.view_layer.update()
+    sacs = [m for m in meshes if any(x is not None and x.name.endswith("_Brood") for x in m.data.materials)]
+    for mesh in meshes:
+        if ROUND and mesh not in sacs:  # the queen's sac is round from the start
+            rounder(mesh)
+    if sacs and len(meshes) > 1:
+        body = next(m for m in meshes if m not in sacs)
+        bpy.ops.object.select_all(action="DESELECT")
+        for m in sacs + [body]:
+            m.select_set(True)
+        bpy.context.view_layer.objects.active = body
+        bpy.ops.object.join()
+        for i, m in enumerate(body.data.materials):  # the import made a second copy of a material both parts have
+            first = next(k for k, other in enumerate(body.data.materials) if other.name.split(".")[0] == m.name.split(".")[0])
+            if first != i:
+                for p in body.data.polygons:
+                    if p.material_index == i:
+                        p.material_index = first
+        used = {p.material_index for p in body.data.polygons}
+        for i in sorted(set(range(len(body.data.materials))) - used, reverse=True):
+            body.data.materials.pop(index=i)
+        for m in body.data.materials:
+            m.name = m.name.split(".")[0]
+        meshes = [body]
     for mesh in meshes:
         dims = max((mesh.matrix_world.to_scale().x * d for d in mesh.dimensions))
         length = max(dims, 0.3) if len(meshes) == 1 else max(max(m.dimensions) for m in meshes)
         mats = {}
         for m in mesh.data.materials:
-            if m is not None and m not in mats and ("Chitin" in m.name or "Soft" in m.name):
+            if m is not None and m not in mats and m.name.endswith("_Brood"):
+                mats[m] = brood(m)
+            elif m is not None and m not in mats and ("Chitin" in m.name or "Soft" in m.name):
                 mats[m] = shell(m, min(length, 2.6), "Soft" in m.name)
         if not mats:
             continue
-        old = reshape(mesh, mats, ROUND)
+        old = reshape(mesh, mats)
+        print("SURFACE laid out", flush=True)
         sheets = bake(mesh, mats)
         mesh.data.uv_layers.remove(mesh.data.uv_layers[old])
         mesh.data.uv_layers.active.active_render = True

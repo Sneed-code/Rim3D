@@ -21,6 +21,7 @@ OLD_SHIP = "RimWorld's ship of loose parts, replaced by the starship (docs/desig
 SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/design/imperial-ship.md)"
 
 EXCEPTIONS = {
+    "Chitinid_Queen": "she lives in the great insect lair, made with the map (LairRules, docs/design/insect-lair.md)",
     "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN,
     "ShipStructuralBeam": OLD_SHIP, "ShipCryptosleepCasket": OLD_SHIP, "ShipReactor": OLD_SHIP, "ShipEngine": OLD_SHIP,
     "ShipComputerCore": OLD_SHIP, "ShipSensorCluster": OLD_SHIP,

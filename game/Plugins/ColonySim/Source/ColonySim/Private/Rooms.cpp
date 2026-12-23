@@ -216,7 +216,7 @@ void Rooms::rebuild() {
         }
         room.listedCells = static_cast<uint32_t>(cells_.size()) - room.firstCell;
         if (room.bounds.level >= Map::kLevels) {
-            room.openToAir = true;  // ground on a floating rock, shut in by trees or ore: never a room to roof
+            room.openToAir = true;  // ground on a floating rock, shut in by trees or ore, or the insect lair: never a room to roof
         }
         if (room.bounds.level > 0) {
             // An upper room that reaches the edge of its floor is open to the air.

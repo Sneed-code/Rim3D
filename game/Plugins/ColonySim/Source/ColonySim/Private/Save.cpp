@@ -42,6 +42,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/Disasters.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/LairLife.h"
 #include "ColonySim/Nests.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
@@ -775,6 +776,9 @@ struct SaveData {
     AnimalSaved animals;               // section "animals": the system's own state
     RaidState raids;                   // section "raids" (F6)
     CommanderState commander;          // section "commander" (docs/design/commander.md)
+    bool insectLair = false;          // section "lair" (docs/design/insect-lair.md); older saves have none
+    CellPos lairAt{-1, -1, 0};
+    LairState lair;
     NestState nests;                   // section "nests" (docs/design/monsters.md)
     SquadLayerState squads;            // section "squads": the RTS command layer (docs/design/squads.md)
     QuestSystemState quests;           // section "quests" (Q1)
@@ -6063,6 +6067,21 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("again", t.again);
         });
     });
+    ar.section("lair", 1, [&] {  // the great insect lair: whether this map has one, and who lives in it (docs/design/insect-lair.md)
+        LairState& s = d.lair;
+        ar.value("on", d.insectLair);
+        ar.group("at", [&] { saveCell(ar, d.lairAt); });
+        ar.value("found", s.found);
+        ar.value("entered", s.entered);
+        ar.value("filled", s.filled);
+        ar.value("cleared", s.cleared);
+        ar.value("queen", s.queen);
+        ar.value("points", s.points);
+        ar.value("garrison", s.garrison);
+        ar.value("nextHatch", s.nextHatch);
+        ar.value("nextCall", s.nextCall);
+        ar.list("brood", s.brood, [&](Entity& member) { ar.value(nullptr, member); });
+    });
     ar.section("danger", 1, [&] {  // each side's danger map (docs/design/danger-paths.md)
         ar.value("changes", d.danger.changes);
         ar.list("maps", d.danger.maps, [&](DangerSavedMap& m) {
@@ -6222,6 +6241,8 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
                                               std::string& error) {
     SimSettings settings = data.settings;
     settings.wildAnimals = data.wildAnimals;  // saved in the animals section, not the sim section
+    settings.insectLair = data.insectLair;
+    settings.lairAt = data.lairAt;
     settings.world = data.world;              // and the world in its own
     auto sim = std::unique_ptr<Sim>(new Sim(settings, std::move(defs), Sim::EmptyStart{}));
     if (sim->worldHash_ != data.worldHash) {
@@ -8126,6 +8147,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.squads = sim.squads_->state();
     d.commander = sim.commander_->state();
     d.nests = sim.nests_->state();
+    d.insectLair = sim.settings_.insectLair;
+    d.lairAt = sim.settings_.lairAt;
+    d.lair = sim.lair_->state();
     d.quests = sim.quests_->state();
     d.sites = sim.sites_->state();
     d.clusters = sim.clusters_->state();
@@ -8485,6 +8509,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     if (!sim.nests_->restore(std::move(d.nests), error)) {
+        return false;
+    }
+    if (!sim.lair_->restore(std::move(d.lair), error)) {
         return false;
     }
     for (Visit& visit : d.trade.visits) {

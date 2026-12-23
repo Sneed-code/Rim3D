@@ -197,7 +197,7 @@ bool AnimalSystem::trackChase(Entity e, Animal& a, const Kind& kind, Entity enem
     const CellPos goal = cellOf(target);
     const float gx = static_cast<float>(goal.x) + 0.5f;
     const float gy = static_cast<float>(goal.y) + 0.5f;
-    if (straightWalkIsClear(map_, pos.x, pos.y, gx, gy, kPawnRadius, pos.level) && !animalLineCrossesDoor(map_, pos.x, pos.y, gx, gy, pos.level)) {
+    if (goal.level == pos.level && straightWalkIsClear(map_, pos.x, pos.y, gx, gy, kPawnRadius, pos.level) && !animalLineCrossesDoor(map_, pos.x, pos.y, gx, gy, pos.level)) {
         dropTrack(e);
         return false;
     }

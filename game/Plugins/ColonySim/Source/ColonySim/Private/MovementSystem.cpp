@@ -9,6 +9,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
 #include "ColonySim/Movement.h"
@@ -441,11 +442,12 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
 
         // Up or down stairs or a ladder: the pawn stays in the cell in front of it, out of everyone's
         // way, while `climbed` counts up the climb's length; then it stands at the other end.
-        if (mover.climbing(a.level)) {
+        const LevelLink* climbLink = mover.climbing(a.level) ? map.levelLinkBetween(here, mover.path[mover.next]) : nullptr;
+        if (mover.climbing(a.level) && (climbLink == nullptr || !climbLink->level)) {
             a.newVx = 0.0f;
             a.newVy = 0.0f;
             const CellPos to = mover.path[mover.next];
-            const LevelLink* link = map.levelLinkBetween(here, to);
+            const LevelLink* link = climbLink;
             if (link == nullptr) {
                 // The stairs are gone: the walk is given up and the job thinks again.
                 mover.path.clear();
@@ -1075,6 +1077,7 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
         } else {
             pos.x = a.x + a.newVx;
             pos.y = a.y + a.newVy;
+            pos.level = map.levelStanding(pos.x, pos.y, pos.level);  // through the lair's mouth
         }
         mover.vx = a.newVx;
         mover.vy = a.newVy;

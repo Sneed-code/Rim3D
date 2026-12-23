@@ -172,6 +172,30 @@ LairRules LairRules::read(const DefDatabase& defs) {
     r.ribEveryM = std::max(1.0f, num("dress.ribEveryM", r.ribEveryM));
     r.strandPer100M2 = num("dress.strandPer100M2", r.strandPer100M2);
     r.huskPer100M2 = num("dress.huskPer100M2", r.huskPer100M2);
+    r.foundM = num("life.foundM", r.foundM);
+    r.wakeM = num("life.wakeM", r.wakeM);
+    r.points = num("life.points", r.points);
+    r.insectsMin = whole("life.insectsMin", r.insectsMin);
+    r.insectsMost = whole("life.insectsMost", r.insectsMost);
+    r.noticeM = num("life.noticeM", r.noticeM);
+    r.feelM = num("life.feelM", r.feelM);
+    r.callM = num("life.callM", r.callM);
+    r.outsideM = num("life.outsideM", r.outsideM);
+    r.hatchSeconds = std::max(1.0, d->number("life.hatchSeconds", r.hatchSeconds));
+    r.regrowDays = std::max(0.01, d->number("life.regrowDays", r.regrowDays));
+    r.queenLeashM = num("life.queenLeashM", r.queenLeashM);
+    r.queenReachM = num("life.queenReachM", r.queenReachM);
+    const auto names = [&](const char* path, std::vector<std::string>& out) {
+        for (size_t i = 0; i < d->count(path); ++i) {
+            out.push_back(d->textAt(path, i));
+        }
+    };
+    names("life.guards", r.guards);
+    names("life.tenders", r.tenders);
+    names("life.sleepers", r.sleepers);
+    r.queen = d->text("life.queen", r.queen);
+    r.loot = d->text("life.loot", r.loot);
+    r.deadLoot = d->text("life.deadLoot", r.deadLoot);
     return r;
 }
 
@@ -299,6 +323,7 @@ bool InsectLair::plan(const LairRules& rules, uint64_t seed, const Land& land, C
             digFields(rules, s);
             if (closeStray()) {
                 dress(rules, s);
+                fillSolids();
                 return true;
             }
         }
@@ -754,7 +779,7 @@ void InsectLair::digFields(const LairRules& rules, uint64_t seed) {
         for (int k = 0; k < columns; ++k) {
             for (int tries = 0; tries < 30; ++tries) {
                 const std::array<float, 2> way = lairDirection(rng);
-                const float out = rng.range(columns > 1 ? 0.5f : 0.3f, 0.66f);
+                const float out = columns > 1 ? rng.range(0.66f, 0.76f) : rng.range(0.3f, 0.66f);  // the queen needs the middle of her hall
                 const float along = way[0] * out * r.rx;
                 const float across = way[1] * out * r.ry;
                 const float x = r.x + r.ux * along - r.uy * across;
@@ -1006,6 +1031,104 @@ void InsectLair::dress(const LairRules& rules, uint64_t seed) {
             }
         }
     }
+}
+
+// What stands fills its cells, so nobody walks through an egg. Whatever would shut a way off is left out of the lair.
+void InsectLair::fillSolids() {
+    solids_.clear();
+    const auto slot = [this](int x, int y) {
+        return static_cast<size_t>(y - bounds_.minY) * static_cast<size_t>(bounds_.sizeX) + static_cast<size_t>(x - bounds_.minX);
+    };
+    std::vector<uint8_t> filled(cell_.size(), 0);
+    const auto isOpen = [&](int x, int y) { return floorCell(x, y) && filled[slot(x, y)] == 0; };
+    // The open cells round a block of cells hang together without it: then nothing behind it is cut off.
+    const auto ringHolds = [&](const std::vector<CellPos>& cells) {
+        int x0 = cells.front().x, x1 = x0, y0 = cells.front().y, y1 = y0;
+        for (const CellPos& c : cells) {
+            x0 = std::min(x0, c.x - 2);
+            x1 = std::max(x1, c.x + 2);
+            y0 = std::min(y0, c.y - 2);
+            y1 = std::max(y1, c.y + 2);
+        }
+        std::vector<CellPos> open;
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = x0; x <= x1; ++x) {
+                if (isOpen(x, y)) {
+                    open.push_back(CellPos{x, y, 0});
+                }
+            }
+        }
+        if (open.empty()) {
+            return false;
+        }
+        std::vector<CellPos> reached{open.front()};
+        for (size_t head = 0; head < reached.size(); ++head) {
+            const CellPos at = reached[head];
+            for (const CellPos& c : open) {
+                if (std::abs(c.x - at.x) + std::abs(c.y - at.y) == 1 && std::find(reached.begin(), reached.end(), c) == reached.end()) {
+                    reached.push_back(c);
+                }
+            }
+        }
+        return reached.size() == open.size();
+    };
+    std::erase_if(props_, [&](const LairProp& p) {
+        // Its half width as Unreal draws it (docs/design/insect-lair.md "What stands in it") and its height in decimetres.
+        float half = 0.0f;
+        uint8_t tall = 0;
+        switch (p.kind) {
+            case LairPropKind::Eggs: half = 0.55f * p.scale; tall = 7; break;
+            case LairPropKind::Cocoon: half = 0.45f * p.scale; tall = 14; break;
+            case LairPropKind::Comb: half = 0.5f * p.scale; tall = 14; break;
+            case LairPropKind::Resin: half = 0.4f * p.scale; tall = 20; break;
+            case LairPropKind::Mound: half = 0.5f; break;  // a building: it blocks its cell itself
+            default: return false;
+        }
+        std::vector<CellPos> cells;
+        for (int y = static_cast<int>(std::floor(p.y - half)); y <= static_cast<int>(std::floor(p.y + half)); ++y) {
+            for (int x = static_cast<int>(std::floor(p.x - half)); x <= static_cast<int>(std::floor(p.x + half)); ++x) {
+                const float gx = std::max({static_cast<float>(x) - p.x, 0.0f, p.x - static_cast<float>(x + 1)});
+                const float gy = std::max({static_cast<float>(y) - p.y, 0.0f, p.y - static_cast<float>(y + 1)});
+                if (isOpen(x, y) && std::sqrt(gx * gx + gy * gy) < half - 0.12f) {
+                    if (pastSeam(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) < 2.5f) {
+                        return true;  // not in the mouth
+                    }
+                    cells.push_back(CellPos{x, y, 0});
+                }
+            }
+        }
+        if (cells.empty()) {
+            return false;
+        }
+        for (const CellPos& c : cells) {
+            filled[slot(c.x, c.y)] = 1;
+        }
+        if (!ringHolds(cells)) {
+            for (const CellPos& c : cells) {
+                filled[slot(c.x, c.y)] = 0;
+            }
+            return true;
+        }
+        if (tall > 0) {
+            for (const CellPos& c : cells) {
+                solids_.emplace_back(c, tall);
+            }
+        }
+        return false;
+    });
+    // Nothing the dead carried lies inside an egg.
+    std::erase_if(props_, [&](const LairProp& p) {
+        return p.kind == LairPropKind::Loot && !isOpen(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)));
+    });
+}
+
+int InsectLair::roomAt(float x, float y) const {
+    for (const LairRoom& r : rooms_) {
+        if (lairInEllipse(r, x, y) > 0.0f) {
+            return r.id;
+        }
+    }
+    return -1;
 }
 
 float InsectLair::craterGround(int x, int y, float ground) const {

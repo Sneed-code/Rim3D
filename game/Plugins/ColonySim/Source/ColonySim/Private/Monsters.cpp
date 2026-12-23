@@ -54,6 +54,7 @@ struct MonsterSystem::Impl {
     const GameTime& time;
     Rng& rng;
     const NestSystem* nests = nullptr;
+    std::function<bool(Entity)> led;
     DefId hiveDef;
     DefId jellyDef;
     std::vector<DefId> insectDefs;
@@ -238,6 +239,9 @@ struct MonsterSystem::Impl {
         const entt::registry& reg = things.registry();
         for (const auto [e, animal, thing] : reg.view<const Animal, const Thing>().each()) {
             (void)animal;
+            if (led && led(e)) {
+                continue;
+            }
             if (std::find(insectDefs.begin(), insectDefs.end(), thing.def) != insectDefs.end() && things.spawned(e) &&
                 !health.incapacitated(e)) {
                 ++n;
@@ -346,6 +350,10 @@ float MonsterSystem::threatPoints() const {
     return impl_->raids.threatPoints();
 }
 
+void MonsterSystem::setLed(std::function<bool(Entity)> led) {
+    impl_->led = std::move(led);
+}
+
 void MonsterSystem::setNests(const NestSystem* nests) {
     impl_->nests = nests;
 }
@@ -382,7 +390,7 @@ int MonsterSystem::emerge(CellPos cell, float points, int most) {
     return out;
 }
 
-Entity MonsterSystem::spawnHive(CellPos cell) {
+Entity MonsterSystem::spawnHive(CellPos cell, bool props) {
     Impl& s = *impl_;
     if (!s.hiveDef.valid() || !s.map.walkable(cell) || s.map.obstacleDm(cell) != 0) {
         return kNoEntity;
@@ -391,19 +399,19 @@ Entity MonsterSystem::spawnHive(CellPos cell) {
     if (hive != kNoEntity) {
         s.things.registry().emplace_or_replace<Unowned>(hive);  // no home area round it: colonists have no business there
     }
-    if (hive == kNoEntity || s.propDefs.empty() || s.propsPerHive <= 0) {
+    if (hive == kNoEntity || !props || s.propDefs.empty() || s.propsPerHive <= 0) {
         return hive;
     }
     // Its props, on open ground round it (their own random stream, so the hive's other choices don't change).
-    Rng props(splitMix64(static_cast<uint64_t>(entt::to_integral(hive)) ^ 0x50524F50ull), 23);
+    Rng propRng(splitMix64(static_cast<uint64_t>(entt::to_integral(hive)) ^ 0x50524F50ull), 23);
     const int reach = std::max(2, static_cast<int>(std::ceil(s.propRadius)));
     for (int i = 0; i < s.propsPerHive; ++i) {
-        const DefId def = s.propDefs[props.below(static_cast<uint32_t>(s.propDefs.size()))];
+        const DefId def = s.propDefs[propRng.below(static_cast<uint32_t>(s.propDefs.size()))];
         const Def& d = s.defs.get(def);
         const int sx = std::max(1, static_cast<int>(d.number("size.0", 1.0)));
         const int sy = std::max(1, static_cast<int>(d.number("size.1", 1.0)));
-        const int dx = static_cast<int>(props.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
-        const int dy = static_cast<int>(props.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        const int dx = static_cast<int>(propRng.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
+        const int dy = static_cast<int>(propRng.below(static_cast<uint32_t>(2 * reach + 1))) - reach;
         if (std::abs(dx) <= 1 && std::abs(dy) <= 1) {
             continue;  // the mound's own cell and the ring round it stay clear, for its insects and jelly
         }
@@ -621,9 +629,23 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
     if (!s.time.tick || s.time.seconds % kMonsterCheckEvery != 0) {  // by the calendar, once a second at most
         return;
     }
-    const std::vector<Entity> hives = s.hives();
+    std::vector<Entity> hives = s.hives();
     const std::vector<Entity> colony = s.colonists();
     const entt::registry& reg = s.things.registry();
+    if (s.map.hasDeepLevel()) {
+        // The great lair's mounds: jelly only. The rest is LairSystem's.
+        std::erase_if(hives, [&](Entity hive) {
+            const Position& hp = reg.get<Position>(hive);
+            if (hp.level != Map::kDeepLevel) {
+                return false;
+            }
+            const uint64_t h = splitMix64(static_cast<uint64_t>(entt::to_integral(hive)) + 0x51ull);
+            if (s.due(h, 1, s.jellyDaysMin, s.jellyDaysMax) && s.jelliesAround(cellOf(hp)) < s.jellyCap) {
+                s.dropJelly(cellOf(hp), static_cast<int>(s.jellyAmount), true);
+            }
+            return true;
+        });
+    }
     size_t insects = hives.empty() ? 0 : s.insectCount();
     size_t total = hives.size();
     for (const Entity hive : hives) {
@@ -650,19 +672,19 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
     // hive (docs/design/colony-scenario.md "Sixth pass"). With no mound left they hunt within 60 m of themselves.
     if (!colony.empty()) {
         entt::registry& wreg = s.things.registry();
-        const auto moundDist = [&](float x, float y) {
+        const auto moundDist = [&](float x, float y, int level) {
             float best = 1e9f;
             for (const Entity hive : hives) {
                 const Position& hp = reg.get<Position>(hive);
-                best = std::min(best, monsterDist(x, y, hp.x, hp.y));
+                best = std::min(best, s.map.apart(x, y, level, hp.x, hp.y, hp.level));
             }
             return best;
         };
         // A nest that is angry follows further (Nests.h).
-        const auto inLeash = [&](float x, float y) {
+        const auto inLeash = [&](float x, float y, int level) {
             for (const Entity hive : hives) {
                 const Position& hp = reg.get<Position>(hive);
-                if (monsterDist(x, y, hp.x, hp.y) <= (s.nests != nullptr ? s.nests->leashOf(hive, kMonsterLeash) : kMonsterLeash)) {
+                if (s.map.apart(x, y, level, hp.x, hp.y, hp.level) <= (s.nests != nullptr ? s.nests->leashOf(hive, kMonsterLeash) : kMonsterLeash)) {
                     return true;
                 }
             }
@@ -670,7 +692,7 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
         };
         for (const auto [e, animal, thing] : wreg.view<Animal, const Thing>().each()) {
             if (std::find(s.insectDefs.begin(), s.insectDefs.end(), thing.def) == s.insectDefs.end() || !s.things.spawned(e) ||
-                s.health.incapacitated(e)) {
+                s.health.incapacitated(e) || (s.led && s.led(e))) {
                 continue;
             }
             if (!hives.empty() && animal.temper == AnimalTemper::Manhunter) {
@@ -679,11 +701,11 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
                 bool near = false;
                 for (const Entity c : colony) {
                     const Position& q = reg.get<Position>(c);
-                    near = near || inLeash(q.x, q.y);
+                    near = near || inLeash(q.x, q.y, q.level);
                 }
                 if (animal.enemy != kNoEntity && reg.valid(animal.enemy) && reg.all_of<Position>(animal.enemy)) {
                     const Position& q = reg.get<Position>(animal.enemy);
-                    near = near && inLeash(q.x, q.y);
+                    near = near && inLeash(q.x, q.y, q.level);
                 }
                 if (!near) {
                     animal.temperUntil = s.time.seconds;
@@ -702,9 +724,9 @@ void MonsterSystem::step(const std::vector<Event>& events, size_t from) {
                 continue;
             }
             const Position& tp = reg.get<Position>(target);
-            if (hives.empty() ? d <= kMonsterWakeRange : moundDist(tp.x, tp.y) <= kMonsterDefendRange) {
+            if (hives.empty() ? d <= kMonsterWakeRange : moundDist(tp.x, tp.y, tp.level) <= kMonsterDefendRange) {
                 s.animals.enrage(e, AnimalTemper::Manhunter, target);
-            } else if (!errand && !hives.empty() && animal.temper == AnimalTemper::Calm && moundDist(pos.x, pos.y) > kMonsterHomeRange) {
+            } else if (!errand && !hives.empty() && animal.temper == AnimalTemper::Calm && moundDist(pos.x, pos.y, pos.level) > kMonsterHomeRange) {
                 Entity home = hives.front();
                 float best = 1e9f;
                 for (const Entity hive : hives) {

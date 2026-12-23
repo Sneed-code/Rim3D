@@ -213,5 +213,90 @@
     "burning": "Pawn_Burning"
    }
   }
+ },
+ {
+  "defName": "Chitinid_Queen",
+  "naturalMitigation": {
+   "blunt": 22,
+   "sharp": 40,
+   "elemental": 0
+  },
+  "parent": "AnimalBase",
+  "label": "brood queen",
+  "source": "Rim3D",
+  "description": "The mother of the nest: as long as a truck, plated from her crown to her swollen brood sac. She hardly walks, but her two front claws reach far, and when she screams every insect in the lair comes.",
+  "stats": {
+   "comfyTemperatureMin": -40,
+   "comfyTemperatureMax": 60,
+   "moveSpeed": 0.07,
+   "marketValue": 0
+  },
+  "race": {
+   "body": "QuadrupedAnimal",
+   "hitboxes": "LargeQuadrupedHitboxes",
+   "bodyRadiusM": 1.1,
+    "baseBodySize": 4.0,
+   "massKg": 1900,
+   "baseHealthScale": 9.0,
+   "lifeExpectancy": 60,
+   "diet": "Carnivore",
+   "foodPerDay": 0.1,
+   "wildness": 1.0,
+   "trainability": "None",
+   "lifeStages": [
+    {
+     "stage": "adult",
+     "minAgeYears": 0,
+     "bodySizeFactor": 1.0,
+     "healthScaleFactor": 1.0,
+     "foodFactor": 1.0
+    }
+   ],
+   "combatPower": 900,
+   "chitinid": true,
+   "tracker": true
+  },
+  "tools": [
+   {
+    "label": "left scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 26,
+    "cooldownTime": 110,
+    "armorPenetration": 0.4
+   },
+   {
+    "label": "right scythe claw",
+    "capacities": [
+     "Cut"
+    ],
+    "power": 26,
+    "cooldownTime": 110,
+    "armorPenetration": 0.4
+   },
+   {
+    "label": "mandibles",
+    "capacities": [
+     "Bite"
+    ],
+    "power": 20,
+    "cooldownTime": 90,
+    "armorPenetration": 0.3,
+    "chanceFactor": 0.5
+   }
+  ],
+  "unverified": [],
+  "ours": [
+   "everything: the queen of the great insect lair (sneed 2026-12-23, docs/design/insect-lair.md); numbers set above the chitinid ravager's"
+  ],
+  "visual": {
+   "sound": {
+    "idle": "Animal_Chitinid_Idle",
+    "hurt": "Animal_Chitinid_Hurt",
+    "death": "Animal_Chitinid_Death",
+    "burning": "Pawn_Burning"
+   }
+  }
  }
 ]

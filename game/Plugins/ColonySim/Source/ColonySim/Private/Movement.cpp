@@ -109,15 +109,15 @@ float walkSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, 
 float footingSpeedFactor(const Map& map, float x, float y, float dirX, float dirY, float bodyHeightM, int level) {
     const CellPos cell{std::clamp(static_cast<int>(std::floor(x)), 0, map.width() - 1),
                        std::clamp(static_cast<int>(std::floor(y)), 0, map.height() - 1), 0};
-    if (level != 0 || map.hasDeck(cell)) {
+    if ((level != 0 && level < Map::kSkyLevel) || (level == 0 && map.hasDeck(cell))) {
         return 1.0f;  // a built floor
     }
     const float step = 0.35f * std::clamp(bodyHeightM / 1.8f, 0.4f, 3.0f);
-    const float here = map.heightAt(x, y);
-    const float ahead = map.heightAt(x + dirX * step, y + dirY * step);
-    const float behind = map.heightAt(x - dirX * step, y - dirY * step);
-    const float left = map.heightAt(x - dirY * step, y + dirX * step);
-    const float right = map.heightAt(x + dirY * step, y - dirX * step);
+    const float here = map.heightAt(x, y, Map::footLevel(level));
+    const float ahead = map.heightAt(x + dirX * step, y + dirY * step, Map::footLevel(level));
+    const float behind = map.heightAt(x - dirX * step, y - dirY * step, Map::footLevel(level));
+    const float left = map.heightAt(x - dirY * step, y + dirX * step, Map::footLevel(level));
+    const float right = map.heightAt(x + dirY * step, y - dirX * step, Map::footLevel(level));
     const float bumps = (std::fabs(ahead + behind - 2.0f * here) + std::fabs(left + right - 2.0f * here)) / step;
     const float aside = std::fabs(left - right) / (2.0f * step);
     return 1.0f - (1.0f - kFootingLeast) * std::clamp(bumps + aside - 0.12f, 0.0f, 1.0f);
@@ -163,7 +163,7 @@ bool pawnFitsCells(const Map& map, float x, float y, float radius, int level) {
     const int maxY = static_cast<int>(std::floor(y + radius));
     for (int cy = minY; cy <= maxY; ++cy) {
         for (int cx = minX; cx <= maxX; ++cx) {
-            if (map.walkable(CellPos{cx, cy, level})) {
+            if (map.walkable(CellPos{cx, cy, level}) || map.mouthCell(CellPos{cx, cy, level})) {
                 continue;
             }
             // The point of the blocked cell nearest the pawn's centre must be out of reach.
