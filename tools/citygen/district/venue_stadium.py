@@ -177,7 +177,7 @@ def pit():
         # rounded oblong by arc length: straight sides and two half circles
         x, y = oblong(u, 17.8 * v, st)
         d = math.hypot(x, y)
-        h = .075 + .018 * math.sin(d * 5.2 + math.sin(g * 3)) * min(1, max(0, d - 6) / 3) * (1 if v < .96 else 0)
+        h = .075 + .018 * math.sin(d * 5.2 + math.sin(g * 3)) * min(1, max(0, d - 6) / 3) * (min(1, 6 * v) if v < .96 else 0)  # flat on the long axis, where the two sides meet
         for a, b, s, k in q:
             e = ((x - a) ** 2 + (y - b) ** 2) / (s * s)
             if e < 4:
