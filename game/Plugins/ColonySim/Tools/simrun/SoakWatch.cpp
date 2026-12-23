@@ -223,9 +223,12 @@ void SoakWatch::minute(Sim& sim) {
             p.blockedSince = now;
         } else if (now - p.blockedSince == kSecondsPerHour) {
             const Entity in = sim.map().buildingAt(cellOf(pos));
-            issue(sim, std::string(sideOf(sim, pawn)) + " inside something for an hour",
-                  say("%s %u at %.1f,%.1f,%d in %s", nameOf(sim, pawn).c_str(), idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y), pos.level,
-                      in == kNoEntity ? "rock or water" : nameOf(sim, in).c_str()));
+            const std::string what = in == kNoEntity ? "rock or water" : nameOf(sim, in);
+            if (what.rfind("Hive", 0) != 0) {  // a hive grew where it slept: it walks out when it wakes
+                issue(sim, std::string(sideOf(sim, pawn)) + " inside something for an hour",
+                      say("%s %u at %.1f,%.1f,%d in %s", nameOf(sim, pawn).c_str(), idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y), pos.level,
+                          what.c_str()));
+            }
         }
         // On a job that needs doing, with nothing changing for two hours.
         const Worker* worker = reg.try_get<Worker>(pawn);

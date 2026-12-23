@@ -669,6 +669,9 @@ public:
     // Gathering (GatherJobs.cpp, docs/design/mining.md). Whether a pawn can use its hands for
     // mining and cutting: its Manipulation capacity is above 0.
     bool canUseHands(Entity pawn) const;
+    // Hands that work and a clear enough head. In RimWorld somebody this ill lies there; here it stays up, and as a doctor it
+    // held its patient for three hours at a tenth of the speed (soak, 384 seed 7 day 4).
+    bool fitToWork(Entity pawn) const;
     // Whether a designated plant can be harvested now: its def gives something and it has grown
     // to `plant.harvestMinGrowth`.
     bool harvestableNow(CellPos cell) const;

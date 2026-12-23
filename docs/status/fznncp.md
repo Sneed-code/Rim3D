@@ -63,6 +63,8 @@ fix that needs the places to explore, on `mks6fz-story`). Sim only, no Unreal co
    way to dinner. Walking through the others now lasts long enough to get a metre on, and the current alone leaves 6% of the pace.
 30. A step that ended with toxic buildup or cold going up a stage walked one more step at the old pace, a loaded game did not: they
    drifted apart. Paces and senses are worked out at the step's end now (`HealthSystem::settlePending`); going down still waits.
+31. Somebody poisoned to the brink (consciousness under 0.3: RimWorld lays them down, here they stay up) went on working at a tenth of
+   the speed; as a doctor they held their patient for three hours. They do nobody's work now (`JobSystem::fitToWork`).
 
 **For later tasks:** a new job giver outside the think list must ask `takesOrders` first, and `Fighter` too unless it calls
 `FighterSystem::beginJob`. A new component on a pawn must be written in `Save.cpp` and in the state hash.

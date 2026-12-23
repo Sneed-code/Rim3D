@@ -1764,11 +1764,11 @@ void JobSystem::step() {
             interruptForCold(pawn);
             interruptForEmergency(pawn);
         }
-        // Its hands gave out over the work (frozen stiff, both arms gone): it lets go instead of standing there at no speed.
+        // Its hands or its head gave out over the work (frozen stiff, both arms gone, poisoned to the brink): it lets go instead of standing there at no speed.
         if (const Job& job = reg.get<Worker>(pawn).job;
-            job.type != JobType::None && job.workType.valid() && reg.all_of<Colonist>(pawn) && !canUseHands(pawn) &&
+            job.type != JobType::None && job.workType.valid() && reg.all_of<Colonist>(pawn) && !fitToWork(pawn) &&
             !jobsPatientWork(defs_.get(job.workType).defName())) {
-            endJob(pawn, JobEnd::Interrupted, "it can't use its hands");
+            endJob(pawn, JobEnd::Interrupted, canUseHands(pawn) ? "it is too ill to work" : "it can't use its hands");
         }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
             const bool machine = reg.all_of<ColonyMech>(pawn);  // no wants of its own
@@ -1816,8 +1816,8 @@ bool JobSystem::thinkWork(Entity pawn, Job& out) {
 
 bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork, int onlyWork) {
     entt::registry& reg = things_.registry();
-    // RimWorld's work needs working hands: without them the job would stand at no speed for good.
-    const bool noHands = reg.all_of<Colonist>(pawn) && !canUseHands(pawn);
+    // RimWorld's work needs working hands and a clear head: without them the job would stand at no speed for good.
+    const bool unfit = reg.all_of<Colonist>(pawn) && !fitToWork(pawn);
     const WorkSettings* settings = reg.try_get<WorkSettings>(pawn);
     if (settings == nullptr) {
         return false;
@@ -1834,7 +1834,7 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
                                         ? static_cast<int>(w) == dutyWork && priority == 1 && pass == 0
                                         : entry.priority == priority && (workTypes_[w].naturalPriority >= kJobsUrgentWorkFrom) == (pass == 0);
                 if (entry.disabled || !wanted || (onlyWork >= 0 && static_cast<int>(w) != onlyWork) ||
-                    (noHands && !jobsPatientWork(workTypes_[w].defName))) {
+                    (unfit && !jobsPatientWork(workTypes_[w].defName))) {
                     continue;
                 }
                 for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
