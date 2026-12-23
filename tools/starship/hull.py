@@ -18,7 +18,7 @@ from islib import R, S, T, basis  # noqa: E402
 import parts  # noqa: E402
 
 islib.TILE.update({n: 4.0 for n in ("SS_Hull", "SS_Primer", "SS_Raw", "SS_Pale", "SS_Teal", "SS_Dark", "SS_Steel", "SS_Scorch", "SS_Void", "SS_Bronze", "IS_White", "IS_Grey", "IS_Gold", "IS_Dark",
-                                "IS_Steel", "IS_Bronze")} | {"SS_Tile": 6.0, "SS_Deck": 3.4, "IS_Deck": 3.4, "SS_Rubber": 1.0})        # 4K sheets over 4 m: about 1000 pixels a metre
+                                "IS_Steel", "IS_Bronze")} | {"SS_Tile": 6.0, "SS_Deck": 3.4, "IS_Deck": 3.4, "SS_Rubber": 1.0, "SS_Linen": 3.0, "SS_Wool": 2.0})        # 4K sheets over 4 m: about 1000 pixels a metre
 KEEP = {"IS_Lit", "IS_LitBig", "IS_Cyan", "IS_Red", "IS_Glass", "IS_Screen", "IS_Hot", "IS_Void"}
 CELLS = {n: i for i, n in enumerate(("soot", "soot_wide", "burn", "oil", "oil_thin", "rust", "water", "grease", "mud", "scuffs", "number", "text", "lift", "corners", "soot_thin", "wash"))}      # SS_Marks, marks.py
 KEEP.add("IS_GlassClear")
