@@ -1124,7 +1124,7 @@ Entity RaidSystem::makeRaider(const std::string& race, CellPos cell, const Squad
     // A whole person, made like a colonist; raiders who won't fight are made again.
     const uint64_t base = splitMix64((static_cast<uint64_t>(rng_.next()) << 32) ^ rng_.next());
     const Def* kindDef = defs_.find("PawnKinds", kind);
-    const std::string lineage = kindDef != nullptr ? kindDef->text("lineage") : std::string();
+    const std::string lineage = troopLineage(defs_, squad.faction, kindDef);
     Colonist person;
     for (uint64_t tries = 0; tries < 20; ++tries) {
         std::string ignored;

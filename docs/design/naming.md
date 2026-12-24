@@ -88,7 +88,9 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | pirates | `Pirate` | pirates (kept) | `Pirate` |
 
 Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Seven Shores and the Breakaway (modern), the Red Ledger (mercenaries), the Gorewired
-(cyberpsychotic cannibals), the Party Line (cultists), survivors. Who they are: [factions.md](factions.md).
+(cyberpsychotic cannibals), the Party Line (cultists), survivors. Who they are: [factions.md](factions.md). The races' own peoples: the Third Shift (drow), the Ninth Dock
+(orcoids), the Stokehold (impids), the Ropewalk (cat-strain), the Gamekeepers (panther-kin), the Overland Post (wolf-kin), the Sixpenny Fair (fox-kin), the Sluice Board
+(lizard-kin): [race-towns.md](race-towns.md).
 
 ### Places, powers and lore words
 

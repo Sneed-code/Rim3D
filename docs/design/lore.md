@@ -71,6 +71,10 @@ powers and leaves room for our own spells and rituals later.
 - **The Red Ledger.** Soldiers for hire. They take a contract, do that one thing and leave; who paid is never said.
 - **The Gorewired.** People who had more and more machine put into them until nothing held it together. They hunt in packs, feel no fear and eat what they kill.
 - **The Party Line.** Exchange operators who answered a dead telephone line, and the people they rang afterwards. Somebody polite on the other end has told them, part by part, how to build a door. They come at night and carry people off to test it with ([party-line.md](party-line.md)).
+- **The races' own peoples** ([race-towns.md](race-towns.md)). Each kept the job it had when the ships stopped coming.
+  The **Third Shift** still mines at night and waits for somebody to relieve it. The **Ninth Dock** loads and breaks ships and has not seen one since. The **Stokehold** keeps the
+  first fire going and lends nobody a light. The **Ropewalk** makes rope and sleeps above it. The **Gamekeepers** guard the deer of a landlord who died in his bath. The **Overland
+  Post** will deliver a letter to an address that burnt down, and wait there for a signature. The **Sixpenny Fair** sells you a thing twice. The **Sluice Board** votes before it opens a gate.
 - **Survivors.** Others who came down here with nothing. They want to be left alone.
 - **The Vigil.** A secret order inside the Concord. It hunts whatever the Sleepers have touched, people included, and takes
   them to the **Still House**. Most of the Concord has never heard of it. The main story ([story.md](story.md)) is about

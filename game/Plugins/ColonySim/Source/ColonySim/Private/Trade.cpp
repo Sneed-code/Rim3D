@@ -12,6 +12,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landing.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
@@ -814,12 +815,14 @@ bool TradeSystem::spawnPawn(Visit& visit, const KindInfo& kind, VisitorRole role
     std::string ignored;
     ColonistGenOptions options;
     options.traitPoints = traitPoints_;
+    const std::string lineage = troopLineage(defs_, visit.faction, kind.def);
+    options.women = womenOnlyLineage(defs_, lineage);
     if (!generateColonist(defs_, base, false, person, ignored, options)) {
         things_.destroy(pawn);
         return false;
     }
     if (looks_) {
-        looks_(pawn, base, person.female);
+        looks_(pawn, base, person.female, lineage);
     }
     const TroopSpec troops = readTroops(defs_.find("Factions", visit.faction), kind.def);
     const bool soldier = troops.any() && (role == VisitorRole::Guard || defending);
@@ -917,7 +920,7 @@ bool TradeSystem::startVisit(const std::string& faction, VisitKind kind, const s
         return false;
     }
     if (relation(faction) == Relation::Hostile) {
-        error = "the " + factionDef->label() + " are hostile to the colony";
+        error = (factionDef->label().rfind("the ", 0) == 0 ? "" : "the ") + factionDef->label() + " are hostile to the colony";
         return false;
     }
     if (factionDef->flag("neverHostile") && goodwill(faction) <= rules_.shunsAtOrBelow) {

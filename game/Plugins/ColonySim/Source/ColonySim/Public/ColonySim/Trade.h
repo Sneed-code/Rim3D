@@ -257,7 +257,7 @@ public:
     // It can't be made the colony's enemy (Factions `neverHostile`, `noReputation`): only its people on the map strike back.
     bool neverHostile(const std::string& faction) const;
     // Gives a new visitor its looks (Sim::giveLooks): pawn, seed, female.
-    void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
+    void setLooksMaker(std::function<void(Entity, uint64_t seed, bool female, const std::string& lineage)> maker) { looks_ = std::move(maker); }
     // Dresses a new visitor for the weather once it has its kind's clothes on (Sim::dressForCold).
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
@@ -514,7 +514,7 @@ private:
     float disadvantage_ = 0.0f;
     std::vector<Event>* events_ = nullptr;
     bool peace_ = false;
-    std::function<void(Entity, uint64_t, bool)> looks_;
+    std::function<void(Entity, uint64_t, bool, const std::string&)> looks_;
     std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;
     std::function<bool(Entity)> running_;

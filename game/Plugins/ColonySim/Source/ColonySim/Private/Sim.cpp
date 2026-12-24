@@ -968,7 +968,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
-    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, "Baseline"); });
+    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female, const std::string& lineage) {
+        giveLooks(pawn, seed, female, lineage.empty() ? "Baseline" : lineage);
+    });
     raids_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     trade_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     raids_->setTraitPoints(scenarioTraitPoints());

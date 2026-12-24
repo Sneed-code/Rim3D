@@ -25,6 +25,10 @@ CUTS = {
     "TW_SeatClan": (), "TW_SeatPirate": (), "TW_SeatConcord": (0.46,), "TW_SpoolTable": (0.62,), "TW_DrumGrill": (), "TW_Hoist": (0.3, 1.5, 2.3), "TW_TarpStall": (0.9, 1.7),
     "TW_LinePole": (0.2, 5.1), "TW_CableDrum": (), "TW_HornTower": (0.15, 4.0, 5.1), "TW_LineBooth": (2.3,), "TW_Switchboard": (0.8,), "TW_BackChair": (0.47,),
     "TW_LineDoor": (0.2, 0.46, 3.0, 5.4),
+    # the races' towns
+    "TW_Headframe": (0.5, 2.2, 4.4), "TW_OreTub": (0.45,), "TW_DockCrane": (0.35, 1.6, 2.4, 3.6), "TW_Bollard": (), "TW_BottleKiln": (1.2, 3.0, 4.6), "TW_CoalHeap": (0.5,),
+    "TW_ShipMast": (0.4, 1.2, 2.4, 4.0), "TW_RopeReel": (0.4,), "TW_HighSeat": (0.6, 2.6), "TW_NoticeBoard": (0.7,), "TW_Milestone": (0.4,), "TW_PostStand": (0.7,),
+    "TW_Wagon": (0.9, 1.4), "TW_SwingBoat": (0.4, 1.6), "TW_AuctionStand": (0.8, 1.7), "TW_SluiceGate": (0.6, 1.4), "TW_SunSlab": (0.3,),
 }
 # One can walk through these: over their first slices only what lies between each pair of x counts, a solid for each.
 SIDES = {"TW_LineDoor": (2, ((-9.0, -1.0), (0.95, 9.0)))}

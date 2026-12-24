@@ -84,7 +84,7 @@ settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the pl
 
 About 400 models, made by `tools/towns/` (`line.py` for the Party Line, `wear.py` for its headset and back rig, `clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
 carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
-roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `TW_` things with a def. All are one metre wide.
+roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `RT_<Race>_` the races' towns ([race-towns.md](race-towns.md)), `TW_` things with a def. All are one metre wide.
 
 - A wall piece has the wall's outer face at y = 0 and its front to -Y. Corner and town wall pieces stand on the cell's middle.
 - A roof piece has its lower outer edge at the origin and rises to +Y. Suffixes: `_Slope`, `_Eave`, `_Hip`, `_EaveHip`, `_Verge_L/R`,

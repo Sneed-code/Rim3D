@@ -40,7 +40,11 @@ P.add_argument("--fill", type=float, default=0, help="watts of soft light above 
 A = P.parse_args()
 D = json.load(open(A.plan))
 N = D["size"][0]
-CLAN = D["style"].startswith("Clan")
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "data", "defs", "Rules", "TownStyles.json"), encoding="utf-8") as f:
+    STYLES = json.load(f)[0]["styles"]
+    STYLE = {**STYLES.get(STYLES.get(D["style"], {}).get("base", ""), {}), **STYLES.get(D["style"], {})}
+RACE = D["style"] in ("ThirdShift", "NinthDock", "Stokehold", "Ropewalk", "Gamekeepers", "OverlandPost", "SixpennyFair", "SluiceBoard")
+CLAN = D["style"].startswith("Clan") or RACE and D["style"] not in ("ThirdShift", "NinthDock", "Stokehold", "SixpennyFair")  # things grow between the houses
 bpy.ops.wm.read_factory_settings(use_empty=True)
 SC = bpy.context.scene
 COL = SC.collection
@@ -254,7 +258,10 @@ def cube(lo, hi, material):
 G = D["ground"]
 WALLS = {"TW_WallMud": "TN_Mud", "TW_WallMat": "TN_Mat", "TW_WallBamboo": "TN_Cane", "TW_WallScrap": "TN_Iron", "TW_WallContainer": "TN_Box", "TW_WallPlank": "TN_Wood", "TW_WallConcord": "TN_White",
          "TW_Palisade": "TN_Bark", "TW_RampartScrap": "TN_Rust", "TW_RampartConcord": "TN_Concrete",
-         "TW_WallTar": "TN_Tar", "TW_WallTile": "TN_Tile", "TW_RampartLine": "TN_Concrete"}
+         "TW_WallTar": "TN_Tar", "TW_WallTile": "TN_Tile", "TW_RampartLine": "TN_Concrete",
+         "TW_WallRubble": "TN_Rubble", "TW_WallLogs": "TN_Bark", "TW_WallBrick": "TN_Brick", "TW_WallFramed": "TN_Lime", "TW_WallBoards": "TN_Silver", "TW_WallShow": "TN_PaintRed",
+         "TW_WallSilt": "TN_Silt", "TW_RampartRubble": "TN_Rubble", "TW_RampartLogs": "TN_Bark", "TW_RampartBrick": "TN_Brick", "TW_RampartPark": "TN_Beam", "TW_RampartShow": "TN_Wood",
+         "TW_RampartDyke": "TN_Field"}
 
 
 def cell(x, y):
@@ -358,6 +365,9 @@ def ground_material():
         wild, way, plaza = ("aerial_grass_rock", 5.0), ("brown_mud_dry", 3.0), ("dirt_floor", 3.0)
     if hard:
         wild, way, plaza = ("aerial_grass_rock", 5.0), ("concrete_tiles_02", 3.2), ("marble_01", 3.0)
+    if RACE:
+        lies = {"RoadGravel": ("gravel_ground_01", 2.6), "PackedDirt": ("brown_mud_dry", 3.0), "Concrete": ("concrete_floor_02", 3.0), "FlagstoneTile": ("stone_floor", 2.4)}
+        way, plaza = lies[STYLE["laneFloor"]], lies[STYLE["squareFloor"]]
     out = {}
     for part in ("Diffuse", "nor_gl", "arm"):
         a = mix(sep.outputs[2], tex(*wild[:1], part, wild[1]), tex("brown_mud_dry", part, 2.4))
@@ -498,6 +508,8 @@ for p in D["plots"]:
     x, y, w, h = p["rect"]
     if w > 5 and h > 3 and not far(x + w / 2, y + h / 2):
         plain, own = FLOORS.get(D["style"], ("TN_Mud", {"hall": "TN_Wood", "trade": "TN_Wood"}))
+        if RACE:
+            plain, own = {"WoodFloor": "TN_Wood", "Concrete": "TN_Concrete"}.get(STYLE.get("floor"), "TN_Mud"), {}
         what = own.get(p["id"].split("_")[0], plain)
         f = os.path.join(A.sheets, f"T_{what}_")
         m = pictures("floor" + what, f + "BaseColor.png", f + "Normal.png", f + "ORM.png", 1.6 if what == "TN_White" else 2.0, tint=(0.5, 0.47, 0.43) if what == "TN_Concrete" else (0.62, 0.64, 0.66) if what == "TN_White" else (1, 1, 1))

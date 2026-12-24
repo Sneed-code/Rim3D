@@ -615,18 +615,25 @@ struct WorldBuilder {
             w.tiles_[static_cast<size_t>(c)].settlement = static_cast<int32_t>(w.settlements_.size());
             w.settlements_.push_back(s);
         }
+        const bool wideCast = w.generator_ != World::kNoiseGenerator && w.generator_ != World::kFirstCastPlanet;
+        if (wideCast) {
+            ownPlaces("homes", candidates, used);
+        }
         roads();
-        if (w.generator_ != World::kNoiseGenerator && w.generator_ != World::kFirstCastPlanet) {
-            hideouts(candidates, used);
+        if (wideCast) {
+            ownPlaces("hideouts", candidates, used);
         }
     }
 
-    // Those who live where nobody goes (`hideouts` of a faction): far from the start, off every road, a few tiles from
-    // everybody else's town and `apart` from each other. By the seed's own hash, so that nothing else moves for them.
-    void hideouts(const std::vector<int>& candidates, std::set<std::string>& used) {
+    // Peoples with places of their own, by name (`homes` or `hideouts` of a faction), a few tiles from everybody else's town
+    // and `apart` from each other. `homes`: a race's towns, in its `biomes` where there is room, the first (its one full town)
+    // within `reach` tiles of the start if it can be; roads lead there. `hideouts`: far from the start and off every road. By the
+    // seed's own hash, so that nobody else's town moves for them.
+    void ownPlaces(const std::string& what, const std::vector<int>& candidates, std::set<std::string>& used) {
         for (const DefId id : defs.idsOfKind("Factions")) {
             const Def& f = defs.get(id);
-            const size_t names = f.count("hideouts.names");
+            const auto at = [&what](const char* field) { return what + "." + field; };
+            const size_t names = f.count(at("names").c_str());
             if (names == 0) {
                 continue;
             }
@@ -634,38 +641,59 @@ struct WorldBuilder {
             for (const char c : f.defName()) {
                 hide = splitMix64(hide ^ static_cast<uint64_t>(static_cast<unsigned char>(c)));
             }
-            const int least = static_cast<int>(f.numberAt("hideouts.count", 0, 3.0)), most = static_cast<int>(f.numberAt("hideouts.count", 1, 3.0));
+            const int least = static_cast<int>(f.numberAt(at("count").c_str(), 0, 3.0)), most = static_cast<int>(f.numberAt(at("count").c_str(), 1, 3.0));
             const int count = least + static_cast<int>(splitMix64(hide) % static_cast<uint64_t>(std::max(1, most - least + 1)));
-            const int room = static_cast<int>(f.number("hideouts.homeRoom", 9.0)), apart = static_cast<int>(f.number("hideouts.apart", 7.0));
-            std::vector<std::pair<uint64_t, int>> order;
+            const int room = static_cast<int>(f.number(at("homeRoom").c_str(), 9.0)), apart = static_cast<int>(f.number(at("apart").c_str(), 7.0));
+            const int reach = static_cast<int>(f.number(at("reach").c_str(), 0.0));
+            const auto liked = [&](int c) {
+                const WorldTile& t = w.tiles_[static_cast<size_t>(c)];
+                const std::string biome = t.biome != kNoBiome ? w.biomes_[static_cast<size_t>(t.biome)] : std::string();
+                for (size_t i = 0; i < f.count(at("biomes").c_str()); ++i) {
+                    if (f.textAt(at("biomes").c_str(), i) == biome) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            struct Place {
+                int rank;  // 0: the right country
+                uint64_t roll;
+                int tile;
+            };
+            std::vector<Place> order;
             for (const int c : candidates) {
                 const WorldTile& t = w.tiles_[static_cast<size_t>(c)];
                 if (t.road == RoadKind::None && t.settlement == kNoSettlement && t.hilliness < Hilliness::Mountainous && (w.homeTile_ < 0 || distance(w.homeTile_, c) >= room)) {
-                    order.push_back({splitMix64(hide ^ (static_cast<uint64_t>(c) << 16)), c});
+                    order.push_back({f.count(at("biomes").c_str()) == 0 || liked(c) ? 0 : 1, splitMix64(hide ^ (static_cast<uint64_t>(c) << 16)), c});
                 }
             }
-            std::sort(order.begin(), order.end());
+            std::sort(order.begin(), order.end(), [](const Place& a, const Place& b) {
+                return a.rank != b.rank ? a.rank < b.rank : a.roll != b.roll ? a.roll < b.roll : a.tile < b.tile;
+            });
             std::vector<int> own;
-            for (const auto& [roll, c] : order) {
-                (void)roll;
-                if (static_cast<int>(own.size()) >= count) {
-                    break;
-                }
-                const bool near = std::any_of(w.settlements_.begin(), w.settlements_.end(), [&, at = c](const WorldSettlement& s) { return distance(s.tile, at) < 2; }) ||
-                                  std::any_of(own.begin(), own.end(), [&, at = c](int o) { return distance(o, at) < apart; });
-                if (near) {
-                    continue;
-                }
+            const auto settle = [&](int c) {
+                const bool near = std::any_of(w.settlements_.begin(), w.settlements_.end(), [&](const WorldSettlement& s) { return distance(s.tile, c) < 2; }) ||
+                                  std::any_of(own.begin(), own.end(), [&](int o) { return distance(o, c) < apart; });
                 WorldSettlement s;
                 s.tile = c;
                 s.faction = f.defName();
-                s.name = f.textAt("hideouts.names", own.size() % names);
-                if (!used.insert(s.name).second) {
-                    continue;
+                s.name = f.textAt(at("names").c_str(), own.size() % names);
+                if (near || !used.insert(s.name).second) {
+                    return;
                 }
                 own.push_back(c);
                 w.tiles_[static_cast<size_t>(c)].settlement = static_cast<int32_t>(w.settlements_.size());
                 w.settlements_.push_back(s);
+            };
+            for (const Place& p : order) {
+                if (own.empty() && count > 0 && reach > 0 && w.homeTile_ >= 0 && distance(w.homeTile_, p.tile) <= reach) {
+                    settle(p.tile);
+                }
+            }
+            for (const Place& p : order) {
+                if (static_cast<int>(own.size()) < count) {
+                    settle(p.tile);
+                }
             }
         }
     }

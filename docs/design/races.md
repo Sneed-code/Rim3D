@@ -44,7 +44,8 @@ Dark thought's `lightBelow` condition has no code); when it is, dark vision shou
 
 The player's colonist and the starting colonists are always baseline humans (sneed). Joiners (wanderers, refugees) and
 raiders roll their race from `GeneRules.joinerLineageWeights` (baseline 60, Impid 10, Orcoid 10, drow 10, cat-strain 10;
-ours), with a random stream of their own from their seed so nothing else in the game changes. Traders stay baseline.
+ours), with a random stream of their own from their seed so nothing else in the game changes. Traders stay baseline, unless their faction
+is a people of one race (`lineage`, [race-towns.md](race-towns.md)): then everybody of theirs is.
 `CrashlandedMixed` (a test scenario) still rolls RimWorld's lineages for its starting colonists.
 
 ## Drow at night (sneed's question)
@@ -93,5 +94,5 @@ variable `Pawns.RaceLooks`. Off draws the old tint, tubes and tail, and the four
 **Cover:** a closed helmet hides head parts and presses the ears flat, a hat hides horns and lays long ears back, gloves and shoes hide
 hands' and feet's own shapes with their claws (`UpdateRaceCover`).
 
-Not in it: voices, face expressions of their own (they use the human ones on their own faces), and hit boxes: a small impid is hit as
-any pawn is. Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.
+Not in it: voices, and face expressions of their own (they use the human ones on their own faces). Hit boxes, reach and eye height follow the drawn
+size (`visual.size` of the lineage, [race-towns.md](race-towns.md)). Cloth for these bodies is fitted by the same `Build`/`Race` shapes; tails come out over trousers, not through a hole in them.

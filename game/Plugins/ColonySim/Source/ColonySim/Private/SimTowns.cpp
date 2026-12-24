@@ -1218,8 +1218,8 @@ TownPlan Sim::townPlanOf(int settlement) const {
     const uint64_t seed = splitMix64(world_->seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
     const int room = std::min(map_.width(), map_.height()) - 2 * 8;  // cells kept free at the map's edge
     int largest = townTierFor(*defs_, style, seed);
-    if (const Def* faction = defs_->find("Factions", home.faction); faction != nullptr && faction->has("hideouts")) {
-        // People who hide: their first place is their one full town, the others are outposts.
+    if (const Def* faction = defs_->find("Factions", home.faction); faction != nullptr && (faction->has("hideouts") || faction->has("homes"))) {
+        // Peoples with places of their own: the first is their one full town, the others are outposts.
         const std::vector<WorldSettlement>& all = world_->settlements();
         const bool first = std::none_of(all.begin(), all.begin() + settlement, [&](const WorldSettlement& s) { return s.faction == home.faction; });
         const int top = townTiers(*defs_, style) - 1;
