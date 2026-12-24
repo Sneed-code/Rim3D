@@ -174,7 +174,7 @@
     {"defName": "Motion_TwoHand_Slash1", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.666667, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
     {"defName": "Motion_TwoHand_Slash2", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordCuts", "from": 0.1, "hitSeconds": 0.833333, "to": 1.2, "note": "Foot clearance on GreatSwordGreatSwordSlash2."},
     {"defName": "Motion_TwoHand_Slash3", "kind": "Attack", "anim": "Mixamo/Melee/A_LowSweep", "from": 0.233333, "hitSeconds": 0.933333, "to": 1.833333, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
-    {"defName": "Motion_TwoHand_Attack", "kind": "Attack", "anim": "Mixamo/Melee/A_GuardChop", "from": 0.0, "hitSeconds": 0.533333, "to": 0.833333, "note": "Great sword overhead with the arms rising from the preceding cut's guard."},
+    {"defName": "Motion_TwoHand_Attack", "kind": "Attack", "anim": "Mixamo/Melee/A_GuardChop", "from": 0.0, "hitSeconds": 0.5, "to": 0.833333, "note": "Great sword overhead with the arms rising from the preceding cut's guard."},
     {
       "defName": "Motion_Unarmed_Jab",
       "anim": "Mixamo/Fighting/A_LeadJabInPlace",
@@ -293,7 +293,7 @@
       "hitSeconds": 1.25
     },
     {"defName": "Motion_Hammer_Sweep", "anim": "Mixamo/Melee/A_RisingCut", "kind": "Attack", "from": 0.0, "to": 0.9333, "hitSeconds": 0.76, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
-    {"defName": "Motion_Hammer_Overhead", "kind": "Attack", "anim": "Mixamo/Melee/A_RisingCut", "from": 0.933333, "hitSeconds": 1.5, "to": 1.8, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
+    {"defName": "Motion_Hammer_Overhead", "kind": "Attack", "anim": "Mixamo/Melee/A_RisingCut", "from": 0.933333, "hitSeconds": 1.466667, "to": 1.8, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
     {"defName": "Motion_Hammer_LowSweep", "anim": "Mixamo/Melee/A_LowSweep", "kind": "Attack", "from": 0.1, "to": 1.8333, "hitSeconds": 0.92, "note": "Great sword capture with foot clearance and a wrist roll through the sweep."},
     {"defName": "Motion_Hammer_Heavy", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordStep", "from": 0.0, "hitSeconds": 0.666667, "to": 1.266667, "note": "Foot clearance on GreatSwordGreatSwordSlash."},
     {"defName": "Motion_Hammer_LeapSlam", "kind": "Attack", "anim": "Mixamo/Melee/A_SwordLanding", "from": 0.2, "hitSeconds": 1.133333, "to": 2.166667, "note": "Foot clearance on GreatSwordGreatSwordJumpAttack."},

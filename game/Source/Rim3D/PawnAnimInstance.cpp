@@ -23,6 +23,8 @@
 #include "PoseSearch/PoseSearchTrajectoryLibrary.h"
 #if WITH_EDITOR
 #include "PoseSearch/PoseSearchDerivedData.h"
+
+#include "ColonySim/FootPlant.h"
 #endif
 
 namespace
@@ -663,6 +665,14 @@ private:
 	 *  (actor yaw, degrees), each foot's place (world), and the step under way (the foot, its time, where from, the
 	 *  feet's yaw then, and whether it is the first of the two). */
 	bool bWantFootLock = false;
+	/** The fight's feet (docs/design/melee-feet.md): wanted (set in the update), the rule itself, and where the ankles
+	 *  were drawn last (world), which it takes hold from. */
+	bool bWantPlant = false;
+	colony::FootPlant Plant;
+	FVector AnkleShown[2] = {FVector::ZeroVector, FVector::ZeroVector};
+	bool bAnkleShown = false;
+	FVector PlantOrigin = FVector::ZeroVector;
+	void PlantFight(FCompactPose& Pose, const FTransform& ToWorld, float Dt);
 	/** The body's turn rate (degrees a second, smoothed), its yaw last update, and whether the feet pivot with it. */
 	float TurnRate = 0.0f;
 	float TurnYawLast = 0.0f;
@@ -859,6 +869,9 @@ protected:
 		Out.FootHold = HitLayer.FootHold;
 		Out.bFootStepping = HitLayer.bStepping;
 		Out.FootSteps = HitLayer.FootSteps;
+		Out.bFeetPlanted = HitLayer.Plant.active();
+		Out.PlantHeldMask = HitLayer.Plant.active() ? (HitLayer.Plant.held(0) ? 1 : 0) | (HitLayer.Plant.held(1) ? 2 : 0) : 0;
+		Out.PlantSteps = HitLayer.Plant.steps();
 		Out.WalkLock = HitLayer.WalkLockWeight;
 		Out.WalkFeetHeld = HitLayer.WalkFeetHeld;
 		Out.WalkHeldMask = HitLayer.WalkLockWeight >= 0.999f ? HitLayer.WalkHeldMask : 0;
@@ -1861,6 +1874,9 @@ void FSimPawnHitLayerNode::Forget()
 	bSecondStepDue = false;
 	FootHold = 0.0f;
 	bStepping = false;
+	bWantPlant = false;
+	Plant.forget();
+	bAnkleShown = false;
 }
 
 void FSimPawnHitLayerNode::CacheBones_AnyThread(const FAnimationCacheBonesContext& Context)
@@ -1986,6 +2002,12 @@ void FSimPawnHitLayerNode::Update_AnyThread(const FAnimationUpdateContext& Conte
 
 	// Standing feet and turns are worked out in Evaluate, where the feet are known.
 	bWantFootLock = Proxy->bStandingIdleNow && In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
+	bWantPlant = In.bPlantFeet;
+	if (In.bTeleported)
+	{
+		Plant.forget();
+		bAnkleShown = false;
+	}
 	bWantWalkLock = In.bStandTwist && !In.bLegsFromClip && !In.bTurnFeet && !bPivoting;
 
 	// The springs, in steps short enough to stay steady on a slow frame.
@@ -2114,6 +2136,15 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	const FTransform& ToWorld = Output.AnimInstanceProxy->GetComponentTransform();
 	const bool bLegs = PawnBoneValid(Pose, Pelvis) && PawnBoneValid(Pose, Thigh[0]) && PawnBoneValid(Pose, Thigh[1]) && PawnBoneValid(Pose, Calf[0]) &&
 		PawnBoneValid(Pose, Calf[1]) && PawnBoneValid(Pose, Foot[0]) && PawnBoneValid(Pose, Foot[1]);
+	// A fight's feet first: the pose they leave is the one the walking and standing holds take over from.
+	if (!bLegs)
+	{
+		Plant.forget();
+	}
+	else if (bWantPlant || Plant.active())
+	{
+		PlantFight(Pose, ToWorld, Dt);
+	}
 	const float BodyYaw = Proxy->Inputs.Yaw;
 	WalkLockWeight = PawnApproach(WalkLockWeight, bWantWalkLock && bLegs ? 1.0f : 0.0f, Dt / PawnWalkLockBlend);
 	const float WalkShow = PawnSmooth(WalkLockWeight);
@@ -2512,6 +2543,61 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 		FootTurn[0] = FootTurn[1] = 0.0f;
 		FootTurnRate[0] = FootTurnRate[1] = 0.0f;
 		FootTurnWanted[0] = FootTurnWanted[1] = 0.0f;
+	}
+	bAnkleShown = bLegs;
+	for (int32 Side = 0; bLegs && Side < 2; ++Side)
+	{
+		AnkleShown[Side] = ToWorld.TransformPosition(PawnBonePlace(Pose, Foot[Side]));
+	}
+}
+
+void FSimPawnHitLayerNode::PlantFight(FCompactPose& Pose, const FTransform& ToWorld, float Dt)
+{
+	const auto Out = [](const FVector& V) { return colony::LegVec{static_cast<float>(V.X), static_cast<float>(V.Y), static_cast<float>(V.Z)}; };
+	// World places are far from nought and the rule counts in floats: it is given them from the body's own spot. The spot
+	// it began at stays the origin while it works, or the held feet would move with it.
+	if (!Plant.active())
+	{
+		PlantOrigin = ToWorld.GetLocation();
+	}
+	colony::FootPlantIn In;
+	const bool bBalls = PawnBoneValid(Pose, Ball[0]) && PawnBoneValid(Pose, Ball[1]);
+	double Legs = 0.0;
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const FVector HipAt = ToWorld.TransformPosition(PawnBonePlace(Pose, Thigh[Side]));
+		const FVector KneeAt = ToWorld.TransformPosition(PawnBonePlace(Pose, Calf[Side]));
+		const FVector AnkleAt = ToWorld.TransformPosition(PawnBonePlace(Pose, Foot[Side]));
+		const double Leg = FVector::Dist(HipAt, KneeAt) + FVector::Dist(KneeAt, AnkleAt);
+		In.hip[Side] = Out(HipAt - PlantOrigin);
+		In.ankle[Side] = Out(AnkleAt - PlantOrigin);
+		In.ball[Side] = bBalls ? Out(ToWorld.TransformPosition(PawnBonePlace(Pose, Ball[Side])) - PlantOrigin) : In.ankle[Side];
+		In.leg[Side] = static_cast<float>(Leg);
+		Legs += Leg;
+	}
+	In.size = static_cast<float>(FMath::Max(1.0, Legs * 0.5));
+	if (!Plant.active())
+	{
+		if (!bWantPlant)
+		{
+			return;
+		}
+		const colony::LegVec Before[2] = {Out(AnkleShown[0] - PlantOrigin), Out(AnkleShown[1] - PlantOrigin)};
+		// The feet as they were drawn last frame, unless the body has been moved since (loaded, set down elsewhere).
+		const bool bNear = bAnkleShown && FVector::DistSquared(AnkleShown[0], PlantOrigin + FVector(In.ankle[0].x, In.ankle[0].y, In.ankle[0].z)) < FMath::Square(80.0) &&
+			FVector::DistSquared(AnkleShown[1], PlantOrigin + FVector(In.ankle[1].x, In.ankle[1].y, In.ankle[1].z)) < FMath::Square(80.0);
+		Plant.begin(In, bNear ? Before : nullptr);
+	}
+	Plant.step(In, Dt, bWantPlant);
+	if (Plant.drop() > 0.0f && PawnBoneValid(Pose, Pelvis))
+	{
+		const FVector Down = ToWorld.InverseTransformVector(FVector(0.0, 0.0, -static_cast<double>(Plant.drop())));
+		Pose[Pelvis].AddToTranslation(PawnParentRotation(Pose, Pelvis).UnrotateVector(Down));
+	}
+	for (int32 Side = 0; Side < 2; ++Side)
+	{
+		const colony::LegVec& To = Plant.ankle(Side);
+		PawnReachLeg(Pose, Thigh[Side], Calf[Side], Foot[Side], ToWorld.InverseTransformPosition(PlantOrigin + FVector(To.x, To.y, To.z)));
 	}
 }
 

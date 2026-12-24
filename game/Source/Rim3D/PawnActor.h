@@ -990,6 +990,8 @@ private:
 	bool bMotionUpper = false;
 	/** The sim's clip now is a stagger or flinch (it leaves the arms be, like a hit react). */
 	bool bMotionReaction = false;
+	/** That clip keeps to its feet (a blow, a stagger, a dodge): they hold and step (docs/design/melee-feet.md). */
+	bool bMotionOnFeet = false;
 	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
 	float UpperArmsKept = 0.0f;
 	/** The last stagger or flinch played on the upper body, kept while it fades out (its arms stay kept till it is gone). */

@@ -76,6 +76,10 @@ struct FSimPawnAnimInputs
 	/** A whole-body clip still shows (blending out after the sim's clip ended, or a crouching action): the legs are
 	 *  the clip's, so neither the feet holds nor the hips' pull to the sim's position may act on them. */
 	bool bLegsFromClip = false;
+	/** A fighter's whole-body clip on the ground (a blow, a stagger, a dodge): each foot that is down stays where it came
+	 *  down and steps after the body when the sim carries it further than the clip does (colony::FootPlant,
+	 *  docs/design/melee-feet.md). */
+	bool bPlantFeet = false;
 	// --- The hit layer (docs/design/body-health.md part E), on top of whatever animation plays. ---
 	/** Hits since the animation last took them: it empties the list when it has. */
 	TArray<FSimPawnKick, TInlineAllocator<4>> Kicks;
@@ -150,6 +154,10 @@ struct FSimPawnAnimStats
 	/** Standing feet: how much the hold on them shows (0 to 1), whether a foot is stepping round now, steps so far. */
 	float FootHold = 0.0f;
 	bool bFootStepping = false;
+	/** The fight's feet (colony::FootPlant): whether they are at work, which are held (bit 0 left, 1 right) and steps taken. */
+	bool bFeetPlanted = false;
+	int32 PlantHeldMask = 0;
+	int32 PlantSteps = 0;
 	int32 FootSteps = 0;
 	/** The settle layer (docs/design/body-motion.md "Settling"): settles started by kind, the biggest jumps it caught, and
 	 *  how much of a held pose shows now. */

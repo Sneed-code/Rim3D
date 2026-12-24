@@ -85,6 +85,24 @@ def stretch(frames, steps):
     return result
 
 
+def retime(frames, marks):
+    """Play the take through `marks` (new frame, old frame) at an easy, never reversing pace (monotone cubic): slow into a
+    thrust, quick through it, and a beat held at full stretch, inside the same length."""
+    x, y = zip(*marks)
+    d = [(y[i + 1] - y[i]) / (x[i + 1] - x[i]) for i in range(len(x) - 1)]
+    m = [d[0]] + [2 * a * b / (a + b) if a * b > 0 else 0.0 for a, b in zip(d, d[1:])] + [d[-1]]
+    out = []
+    for f in range(x[-1] + 1):
+        i = max(k for k in range(len(d)) if x[k] <= f)
+        h = x[i + 1] - x[i]
+        t = (f - x[i]) / h
+        at = (y[i] * (1 + 2 * t) * (1 - t)**2 + m[i] * h * t * (1 - t)**2 + y[i + 1] * t * t * (3 - 2 * t) - m[i + 1] * h * t * t * (1 - t))
+        j = min(int(at), len(frames) - 2)
+        (p, a), (q, b) = frames[j], frames[j + 1]
+        out.append((p.lerp(q, at - j), {k: r.slerp(b[k], at - j) for k, r in a.items()}))
+    return out + frames[y[-1] + 1:]
+
+
 def smooth(frames):
     # A one-frame radius rounds off changes of pace at the splices. Leave
     # the striking arms alone so a quick swing still passes through its mark.
@@ -189,6 +207,44 @@ def soften_steps(frames, stop=None):
     return result
 
 
+def cut_through(frames, local, keys):
+    """The great sword's overhead was performed as a cut that stops in guard, the point still above the head. Put the
+    trunk behind it: from the waist up everything pitches over as one piece (so both hands stay on the grip) and the
+    knees give a little, over feet that stay where they were. `keys`: frame, degrees, metres the hips sink."""
+    share = {"Spine": 0.35, "Spine1": 0.7, "Neck": 0.75, "Head": 0.45}
+    out = []
+    for i, (pos, turns) in enumerate(frames):
+        a, b = next(((a, b) for a, b in zip(keys, keys[1:]) if a[0] <= i < b[0]), (None, None))
+        if a is None:
+            degrees, sink = keys[-1][1:] if i >= keys[-1][0] else (0.0, 0.0)
+        else:
+            t = (i - a[0]) / (b[0] - a[0])
+            t = t * t * (3 - 2 * t)
+            degrees, sink = a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t
+        turns = turns.copy()
+        for key in turns:
+            part = key.split(":")[-1]
+            if key == HIP or any(leg in part for leg in ("Leg", "Foot", "Toe", "Glute")):
+                continue
+            turns[key] = Quaternion((1, 0, 0), math.radians(degrees * share.get(part, 1.0))) @ turns[key]
+        low = pos.copy()
+        low.z -= sink
+        for side in ("Left", "Right"):
+            thigh, shin, foot = ("mixamorig:" + side + part for part in ("UpLeg", "Leg", "Foot"))
+            hip = turns[HIP] @ local[thigh].translation
+            upper, lower = turns[thigh] @ local[shin].translation, turns[shin] @ local[foot].translation
+            goal = pos + hip + upper + lower - (low + hip)
+            line = goal.normalized()
+            pole = (upper - line * upper.dot(line)).normalized()
+            d = min(goal.length, (upper.length + lower.length) * 0.9995)
+            along = (d * d + upper.length_squared - lower.length_squared) / (2 * d)
+            knee = line * along + pole * max(0.0, upper.length_squared - along * along)**0.5
+            turns[thigh] = upper.rotation_difference(knee) @ turns[thigh]
+            turns[shin] = lower.rotation_difference(line * d - knee) @ turns[shin]
+        out.append((low, turns))
+    return out
+
+
 def lead_edge(frames, rig, contacts):
     """Roll the wrist towards the travel of the edge at contact. Keep the
     blade axis and the arm fixed. Fade over six frames either side."""
@@ -288,7 +344,7 @@ def main():
     recoveries = {
         "SwordStep": take(src, "GreatSwordGreatSwordSlash"),
         "SwordLanding": take(src, "GreatSwordGreatSwordJumpAttack"),
-        "SpearStep": take(src, "SpearStabLow"),
+        "SpearStep": retime(take(src, "SpearStabLow"), ((0, 0), (22, 22), (30, 26), (34, 29), (38, 38), (42, 40), (54, 54))),
         "AxeCuts": take(src, "ProMeleeAxeStandingMeleeComboAttackVer2"),
         "BladeCuts": soften_steps(step, 78),
         "SwordCuts": high,
@@ -301,6 +357,17 @@ def main():
         "ClubSweep": take(src, "ProMeleeAxeStandingMeleeAttackHorizontal"),
     }
 
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.render.fps = 30
+    with bpy.data.libraries.load(str(args.rig_dir / "Rig.blend")) as (data, objects):
+        objects.objects = list(data.objects)
+    rig = next(o for o in objects.objects if o and o.type == "ARMATURE")
+    bpy.context.scene.collection.objects.link(rig)
+    shared = rig.data.bones
+    joints = {b.name: b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local for b in shared}
+    recoveries["RisingCut"] = cut_through(recoveries["RisingCut"], joints,
+                                          ((33, 0.0, 0.0), (43, 27.0, 0.045), (47, 30.0, 0.05), (54, 14.0, 0.02)))
+
     # The standalone overhead starts halfway through Slash4. Approach the
     # raised pose from the previous cut's guard, retaining the stepping legs.
     chop = recoveries["RisingCut"][29:]
@@ -312,12 +379,6 @@ def main():
                 turns[key] = original[key]
     recoveries["GuardChop"] = [(p, r) for (p, _), (_, r) in zip(chop, pickup)]
 
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.context.scene.render.fps = 30
-    with bpy.data.libraries.load(str(args.rig_dir / "Rig.blend")) as (data, objects):
-        objects.objects = list(data.objects)
-    rig = next(o for o in objects.objects if o and o.type == "ARMATURE")
-    bpy.context.scene.collection.objects.link(rig)
     rest = {b.name: b.matrix_local.to_quaternion().to_matrix() for b in rig.data.bones}
 
     # A right cut and its left-handed counterpart, then the axe overhead.
