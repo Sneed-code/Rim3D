@@ -206,6 +206,7 @@ private:
 	bool bAsked = false;          // a lift was asked for; the sim hasn't answered yet
 	float AskedFor = 0.0f;
 	float HoldAt = 6.0f;          // metres off
+	float Rise = 0.0f;            // metres over the chest it has been raised to
 	int64 AimedStep = -1;
 	TArray<FCandidate> Candidates;
 	colony::Entity Chosen = colony::kNoEntity;

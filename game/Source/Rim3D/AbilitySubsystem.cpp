@@ -568,6 +568,7 @@ void UAbilitySubsystem::ReadMouse(const APlayerController& PC, const colony::Abi
 		{
 			HoldAt = FMath::Clamp(static_cast<float>(FVector::Dist(ToWorld(Me->x, Me->y, Me->z + 1.4f), Best->At)) * 0.01f, 3.0f, 14.0f);
 		}
+		Rise = 0.7f;
 		Send(colony::AbilityAction::Grab, Chosen);
 		++Stats.Grabs;
 		bAsked = true;
@@ -689,8 +690,13 @@ void UAbilitySubsystem::Aim()
 	const colony::Snapshot& Now = Source->GetCurrentSnapshot();
 	const FVector Way = Walker->GetViewDirection().GetSafeNormal();
 	const FVector Chest(Me->x, Me->y, Me->z + 1.4f);
-	// Above the line of sight, so what hangs there never covers what it is aimed at.
-	HoldWant = Chest + Way * HoldAt + FVector(0.0, 0.0, 0.45 + Grip->half);
+	// Lifted to a point, then aimed: looking up raises it, looking down again leaves it up there and only takes the aim along, or
+	// there would be no height to slam it from. It follows the view round, always above the line of sight.
+	Rise = FMath::Max(Rise, static_cast<float>(Way.Z) * HoldAt);
+	Rise = FMath::Min(Rise, HoldAt * 0.95f);
+	const FVector Flat = FRotator(0.0, Walker->GetYaw(), 0.0).Vector();
+	const double Away = FMath::Max(1.6, FMath::Sqrt(FMath::Max(0.0, static_cast<double>(HoldAt * HoldAt - Rise * Rise))));
+	HoldWant = Chest + Flat * Away + FVector(0.0, 0.0, Rise + 0.45 + Grip->half);
 
 	const FVector Eye = (Walker->GetViewLocation() + Way * Walker->GetEffectiveArmLength() - Source->GetWorldOrigin()) / 100.0;
 	const colony::CellPos Own{FMath::FloorToInt32(Me->x), FMath::FloorToInt32(Me->y), Me->level};
@@ -1793,7 +1799,7 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 			AbilityText(Draw, C.bCan ? FString(TEXT("hold the left button to lift")) : C.Why, 15.0f * Scale, ImVec2(At.x, At.y - 14.0f * Scale), C.bCan ? Dim : Bad, 0.5f);
 		}
 		AbilityText(Draw, FString::Printf(TEXT("%s or right button: never mind"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
-			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 14.0f * Scale), Dim, 0.5f);
+			ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f);
 		return;
 	}
 	// How long the hold lasts: a ring round the crosshair that runs out, red over its last second.
@@ -1831,6 +1837,6 @@ void UAbilitySubsystem::DrawReadout(const colony::AbilityView& Mine)
 		AbilityText(Draw, Hurt, 14.0f * Scale, ImVec2(At.x, At.y + 17.0f * Scale), Dim, 0.5f);
 	}
 	AbilityText(Draw, FString::Printf(TEXT("let go: throw    right button: set down    wheel: nearer or farther    %s: drop"), *Rim3DKeys::GetKeyLabel(ERim3DAction::Ability0)), 14.0f * Scale,
-		ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 14.0f * Scale), Dim, 0.5f);
+		ImVec2(Middle.x, Viewport->Pos.y + Viewport->Size.y - BarRoom - 18.0f * Scale), Dim, 0.5f);
 	(void)Mine;
 }

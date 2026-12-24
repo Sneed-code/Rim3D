@@ -11,7 +11,7 @@ It isn't tied to a talent or the story yet: turn it on under Developer options, 
 |---|---|
 | Press 0 | Takes aim. What you could lift within 20 m gets a thin outline and its weight; too heavy or fixed goes red with the reason |
 | Hold the left button | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now |
-| Look, wheel | Moves it about; nearer or farther (2 to 20 m) |
+| Look, wheel | It follows your view round. Looking up raises it, and it stays up when you look down again to aim, so there is height to slam from. Wheel: nearer or farther (2 to 20 m) |
 | Let go of the left button | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
 | Right button | Sets it down softly |
 | 0 again | Drops it where it hangs |
