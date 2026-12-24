@@ -209,6 +209,12 @@ void UClothSubsystem::Stirred(float Seconds)
 	PassingBodies.clear();
 }
 
+const colony::cloth::Fabric* UClothSubsystem::GetFabricOf(int32 Tear) const
+{
+	const char* const Name = colony::cloth::fabricOfTear(Tear);
+	return Name ? Rules.fabric(Name) : nullptr;
+}
+
 // ---- which garments -----------------------------------------------------------------------------------------------------
 
 UClothSubsystem::FDressed* UClothSubsystem::DressedOf(const USkeletalMesh& Mesh, const ASimPawnActor& Wearer)

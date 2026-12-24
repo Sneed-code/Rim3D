@@ -73,6 +73,8 @@ public:
 	double GetLiveSeconds() const { return StepSeconds; }
 	/** How far the point that moved most since the frame before did, metres: the smokes see by it that cloth moves. */
 	float GetMostMoved() const { return MostMoved; }
+	/** The material of a garment by how it tears (goreshape::TearKind); null: plate, or the rules were not found. */
+	const colony::cloth::Fabric* GetFabricOf(int32 Tear) const;
 	/** The models with cloth, for a check that hangs a few up. */
 	TArray<FSoftObjectPath> GetModels() const;
 	FString Describe() const;
