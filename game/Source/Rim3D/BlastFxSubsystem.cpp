@@ -26,6 +26,7 @@
 #include "LooseSubsystem.h"
 
 #include "BlastFxData.h"
+#include "ClothSubsystem.h"
 #include "FxArtData.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -465,6 +466,10 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
 		{
 			PiecesThrown += Loose->Blast(Centre, RadiusM);
+		}
+		if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
+		{
+			Cloth->Blast(Centre, RadiusM);
 		}
 		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)

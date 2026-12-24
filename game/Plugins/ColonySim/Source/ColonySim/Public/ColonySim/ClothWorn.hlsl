@@ -10,11 +10,11 @@ if (first < 0)
 {
 	return float3(0.0f, 0.0f, 0.0f);
 }
-int count = int(Near.Load(int3(first, 0, 0)).y + 0.5f);  // its shells, limbs first, side by side
+int count = int(fmod(Near.Load(int3(first, 0, 0)).y + 0.5f, 8.0f));  // its shells, limbs first, side by side
 float3 p = Rest * 0.01f;
 for (int s = first; s < first + min(count, 5); ++s)
 {
-	float4 head = Near.Load(int3(s, 0, 0));    // the widest, how many shells, columns + 64 rows, share
+	float4 head = Near.Load(int3(s, 0, 0));    // the widest, how many shells + 8 mm from fold to fold, columns + 64 rows, share
 	float4 place = Near.Load(int3(s, 1, 0));   // a place on its axis, the top along it
 	float4 up = Near.Load(int3(s, 2, 0));      // the axis, the bottom along it
 	float4 ahead = Near.Load(int3(s, 3, 0));   // where its first column is, and past which x it begins

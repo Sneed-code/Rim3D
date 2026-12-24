@@ -126,6 +126,16 @@ struct Wind {
     uint32_t seed = 1;
     std::vector<Gust> gusts;
 };
+// A blow or a bullet: what lies within `radius` of `at` moves off at up to `speed` (m/s), once.
+struct Blow {
+    Vec at, speed;
+    float radius = 0.2f;
+};
+// What stirs the cloth of a place besides the wind and the bodies: gusts while they last, blows since the last step. World.
+struct Stir {
+    std::vector<Gust> gusts;
+    std::vector<Blow> blows;
+};
 COLONY_API Vec windAt(const Wind& wind, const Vec& at, float time);
 
 // Metres per second at the weather's strength 1: UWindSubsystem's 6, less what houses and ground take from it down here.

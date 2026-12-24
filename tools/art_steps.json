@@ -984,10 +984,11 @@
     },
     {
       "name": "cloth-art",
-      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; only what changed (docs/design/cloth.md)",
+      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; clothes move, wrinkle and tear; only what changed (docs/design/cloth.md)",
       "inputs": ["data/defs/Rules/ClothRules.json", "assets/cloth_pieces.json", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothShader.hlsl",
                  "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothVertex.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothPixel.hlsl",
-                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl"],
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWrinkle.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothFolds.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothDamage.hlsl"],
       "after": ["placeholder-art", "codex-art", "gun-art", "district-art", "imperial-art", "foliage-materials", "makehuman-garments", "suit-art"],
       "makes": ["game/Content/Rim3D/Generated/Cloth"],
       "run": [{"commandlet": "ClothArt", "args": ["-nullrhi"]}]

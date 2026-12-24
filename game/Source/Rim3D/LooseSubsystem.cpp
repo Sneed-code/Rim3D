@@ -28,6 +28,7 @@
 #include "ColonySim/Things.h"
 
 #include "BuildingSubsystem.h"
+#include "ClothSubsystem.h"
 #include "IsmDiff.h"
 #include "SeveredPieceActor.h"
 #include "SimSubsystem.h"
@@ -1012,7 +1013,17 @@ void ULooseSubsystem::Tick(float DeltaTime)
 	std::vector<colony::loose::Pusher> Pushers;
 	Pushers.swap(ExtraPushers);
 	Walkers(Snapshot, Pushers);
+	const size_t OnFoot = Pushers.size();
 	Vehicles(Snapshot, Pushers);
+	// Flags, awnings and clothes feel them go by too.
+	if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
+	{
+		for (size_t N = OnFoot; N < Pushers.size(); ++N)
+		{
+			const colony::loose::Pusher& Big = Pushers[N];
+			Cloth->Passing(ToWorld(Big.at), FVector(Big.speed.x, Big.speed.y, Big.speed.z) * 100.0, Big.facing, Big.half * 100.0f, Big.wide * 100.0f, Big.high * 100.0f);
+		}
+	}
 	Swings(Snapshot);
 	Rule->step(Seconds, Pushers);
 	Rule->moved([this](colony::loose::Id Id) { Follow(Id); });

@@ -366,9 +366,9 @@ int32 USimPawnSubsystem::RandomPersonSeed(const colony::PawnLooksView& View)
 namespace
 {
 	/** How torn a piece with this share of its hit points looks: whole above 70%, in tatters at none, in sixteenths. */
-	float PawnWearOf(float HitPointShare)
+	float PawnWearOf(float Whole)
 	{
-		const float Wear = FMath::Clamp((0.7f - HitPointShare) / 0.7f, 0.0f, 1.0f);
+		const float Wear = FMath::Clamp((0.7f - Whole) / 0.7f, 0.0f, 1.0f);
 		return FMath::RoundToFloat(Wear * 16.0f) * (1.0f / 16.0f);
 	}
 
@@ -414,7 +414,7 @@ uint64 USimPawnSubsystem::ApparelKey(const colony::Snapshot& Snapshot, const col
 			Mix(entt::to_integral(Piece->item));
 			Mix(Piece->def.value);
 			Mix(Piece->stuff.value);
-			Mix(static_cast<uint64>(PawnWearOf(Piece->hitPointShare) * 16.0f + 0.5f));
+			Mix(static_cast<uint64>(PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare)) * 16.0f + 0.5f));
 		}
 	}
 	return Key;
@@ -478,7 +478,7 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 		Worn.Item = static_cast<uint32>(entt::to_integral(Piece->item));
 		Worn.Def = Piece->def.value;
 		Worn.Stuff = Piece->stuff.value;
-		Worn.Wear = PawnWearOf(Piece->hitPointShare);
+		Worn.Wear = PawnWearOf(FMath::Min(Piece->durability, Piece->hitPointShare));
 		Worn.bHidesHair = Def.flag("apparel.hidesHair", false);
 		bool bOverLegs = false;
 		bool bUnderShell = false;

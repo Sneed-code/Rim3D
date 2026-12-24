@@ -6,7 +6,7 @@
 //   cloth --dress <model> <in> <out> [detail]
 //                                      a model's cloth as the game dresses it (assets/cloth_pieces.json); files as readModel has them
 //   cloth --crease <size> <out.bin>    the tile of small creases, floats
-//   cloth --shader <out.hlsl>          the text of the cloth materials' point node, for tools/cloth/check_shader.py
+//   cloth --shader <out.hlsl>          the text of the cloth materials' nodes, for tools/cloth/check_shader.py
 //   cloth --people, --torn, --damage <scene.json> <out.bin>
 //                                      clothes on people, cloth on torn pieces, holes and wear (worn.cpp), for tools/cloth/people.py
 //   cloth --scene <scene.json> <film.bin> <out>
@@ -464,6 +464,7 @@ int main(int argc, char** argv) {
         out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
         std::ofstream(std::string(argv[2]) + ".worn", std::ios::binary) << wornCode(shape, file("ClothWorn.hlsl"));
         std::ofstream(std::string(argv[2]) + ".damage", std::ios::binary) << damageCode(file("ClothDamage.hlsl"));
+        std::ofstream(std::string(argv[2]) + ".wrinkle", std::ios::binary) << wrinkleCode(shape, file("ClothDamage.hlsl"), file("ClothFolds.hlsl"), file("ClothWrinkle.hlsl"));
         return 0;
     }
     if ((what == "--people" || what == "--torn" || what == "--damage") && argc > 3) {
