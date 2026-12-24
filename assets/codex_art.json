@@ -13263,6 +13263,311 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "TN_Textures"
+  },
+  "Jetty": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "FishTrap": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "FishNet": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "Slipway": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "Boat_Dugout": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Paddle"
+   ]
+  },
+  "Boat_Fishing": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Rudder",
+    "Propeller",
+    "Helm",
+    "Glass"
+   ]
+  },
+  "Boat_Cargo": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Propeller",
+    "Rudder",
+    "Helm",
+    "Glass"
+   ]
+  },
+  "Fish_BlueCrab": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Carp": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Catfish": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Flathead": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_GoldlineBream": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Grouper": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_MottledEel": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Mullet": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Octopus": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_ParadiseFish": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Parrotfish": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Perch": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Piranha": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_RiverPrawn": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Sardine": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Snapper": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_SpanishMackerel": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_SpinyLobster": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Stingray": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_TigerPrawn": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_Trevally": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "Fish_YellowfinTuna": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "MassageTable": {
+   "kind": "building",
+   "def": "MassageTable",
+   "turn": "none",
+   "keepOrigin": true
+  },
+  "PL_Coping_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutBoth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutLeft": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutRight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Corner_In": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Corner_Out": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Drain": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Inlet": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Ladder": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Skimmer": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Steps": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "TradeWagon": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures",
+   "parts": [
+    "WheelFL",
+    "WheelFR",
+    "WheelRL",
+    "WheelRR",
+    "Glass"
+   ]
+  },
+  "Cargo_Sacks": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Crates": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Barrels": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Bales": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Timber": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Metal": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "PackLoad": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Harness": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "GoodsCar": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
   }
  },
  "buildings": [
@@ -39571,6 +39876,832 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/TN_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Jetty",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Jetty",
+    "fbx": "assets/raw/codex/Jetty/Jetty_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FishTrap",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FishTrap",
+    "fbx": "assets/raw/codex/FishTrap/FishTrap_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FishNet",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FishNet",
+    "fbx": "assets/raw/codex/FishNet/FishNet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Slipway",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Slipway",
+    "fbx": "assets/raw/codex/Slipway/Slipway_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Dugout",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Dugout",
+    "fbx": "assets/raw/codex/Boat_Dugout/Boat_Dugout_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Dugout",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Dugout_Paddle",
+    "fbx": "assets/raw/codex/Boat_Dugout/Boat_Dugout_Paddle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Rudder",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Rudder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Propeller",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Propeller_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Helm",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Helm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Glass",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Propeller",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Propeller_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Rudder",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Rudder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Helm",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Helm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Glass",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Fish_BlueCrab",
+   "credit": "タイワンガザミ ♂ Blue Manna Crab, Portunus pelagicus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/6ba084804376461ca7efc1293364f047 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_BlueCrab",
+    "fbx": "assets/raw/codex/Fish_BlueCrab/Fish_BlueCrab_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_BlueCrab",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Carp",
+   "credit": "コイ 鯉 Carp, Cyprinus carpio by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/744c5a1c3a4d4a73aeed6c19fa94c4a0 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Carp",
+    "fbx": "assets/raw/codex/Fish_Carp/Fish_Carp_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Carp",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Catfish",
+   "credit": "ナマズ ♂ Japanese common catfish, Silurus asotus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/c7b7b06dcd864db6843f8d2b3bee3f8a (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Catfish",
+    "fbx": "assets/raw/codex/Fish_Catfish/Fish_Catfish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Catfish",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Flathead",
+   "credit": "ワニゴチ Bartail Flathead, Inegocia ochiaii by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/9b1e0eab2771492dbdc07880d6fbf4f5 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Flathead",
+    "fbx": "assets/raw/codex/Fish_Flathead/Fish_Flathead_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Flathead",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_GoldlineBream",
+   "credit": "ヘダイ Goldlined Seabream, Rhabdosargus sarba by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/95740da82a1a4f928c928be424eecded (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_GoldlineBream",
+    "fbx": "assets/raw/codex/Fish_GoldlineBream/Fish_GoldlineBream_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_GoldlineBream",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Grouper",
+   "credit": "マハタ Sevenband Grouper, E. septemfasciatus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/edd5fda5a44c4acdbae1f1241b80dcc9 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Grouper",
+    "fbx": "assets/raw/codex/Fish_Grouper/Fish_Grouper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Grouper",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_MottledEel",
+   "credit": "オオウナギ Giant Mottled Eel, Anguilla marmorata by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/13fbb800af904775929190b4ab92c34d (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_MottledEel",
+    "fbx": "assets/raw/codex/Fish_MottledEel/Fish_MottledEel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_MottledEel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Mullet",
+   "credit": "ボラ Striped mullet, Mugil cephalus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/133e3a2555fd4e0ca627bd8f043df12e (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Mullet",
+    "fbx": "assets/raw/codex/Fish_Mullet/Fish_Mullet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Mullet",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Octopus",
+   "credit": "マダコ ♂ Common Octopus, Octopus vulgaris by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/db7cab212b95485d8257deaf951e3706 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Octopus",
+    "fbx": "assets/raw/codex/Fish_Octopus/Fish_Octopus_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Octopus",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_ParadiseFish",
+   "credit": "タイワンキンギョ  Paradise Fish, Macropodus opercularis by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/f05f406d534d437aa3c614424904ffc0 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_ParadiseFish",
+    "fbx": "assets/raw/codex/Fish_ParadiseFish/Fish_ParadiseFish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_ParadiseFish",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Parrotfish",
+   "credit": "アオブダイ ♂ Knobsnout Parrotfish, Scarus ovifrons by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/dac672386dd741af8485fcab811b9db4 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Parrotfish",
+    "fbx": "assets/raw/codex/Fish_Parrotfish/Fish_Parrotfish_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Parrotfish",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Perch",
+   "credit": "Yellow Bass - Morone mississippiensis by MTSUichthyology, CC-BY 4.0, https://sketchfab.com/3d-models/908d991cc9da4441be7e9293be18a1f9 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Perch",
+    "fbx": "assets/raw/codex/Fish_Perch/Fish_Perch_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Perch",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Piranha",
+   "credit": "Piranha - Pygocentrus sp. by MTSUichthyology, CC-BY 4.0, https://sketchfab.com/3d-models/accc2bd2b38b49358350fb55ef34ef81 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Piranha",
+    "fbx": "assets/raw/codex/Fish_Piranha/Fish_Piranha_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Piranha",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_RiverPrawn",
+   "credit": "テナガエビ ♂ Oriental River Prawn, M. nipponense by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/0d66e1233f1a4c2e83c098de2ff97aa8 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_RiverPrawn",
+    "fbx": "assets/raw/codex/Fish_RiverPrawn/Fish_RiverPrawn_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_RiverPrawn",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Sardine",
+   "credit": "ウルメイワシ Big-eye Sardine, Etrumeus teres by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/3020f73fd53c41eb9237a40dbf0941b0 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Sardine",
+    "fbx": "assets/raw/codex/Fish_Sardine/Fish_Sardine_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Sardine",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Snapper",
+   "credit": "ヨコスジフエダイ Spotstripe Snapper, Lutjanus ophuyseni by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/d253b4e2651644e0aadc7a17b955c051 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Snapper",
+    "fbx": "assets/raw/codex/Fish_Snapper/Fish_Snapper_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Snapper",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_SpanishMackerel",
+   "credit": "サワラ Spanish Mackerel, Scomberomorus niphonius by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/517178970aec4501a1e5cb7c8d21d14b (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_SpanishMackerel",
+    "fbx": "assets/raw/codex/Fish_SpanishMackerel/Fish_SpanishMackerel_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_SpanishMackerel",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_SpinyLobster",
+   "credit": "イセエビ ♀ Japanese Spiny Lobster, P. japonicus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/29a12f949a53493698568cd76baea8cc (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_SpinyLobster",
+    "fbx": "assets/raw/codex/Fish_SpinyLobster/Fish_SpinyLobster_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_SpinyLobster",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Stingray",
+   "credit": "アカエイ Red stingray, Dasyatis akajei by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/493bf6de7b89426a8c82f559d35d9df9 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Stingray",
+    "fbx": "assets/raw/codex/Fish_Stingray/Fish_Stingray_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Stingray",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_TigerPrawn",
+   "credit": "クマエビ Green tiger prawn, Penaeus semisulcatus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/af273265e0324bc4a645ebad96c254df (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_TigerPrawn",
+    "fbx": "assets/raw/codex/Fish_TigerPrawn/Fish_TigerPrawn_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_TigerPrawn",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_Trevally",
+   "credit": "ギンガメアジ Bigeye Trevally, Caranx sexfasciatus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/e2f17dae7d524e05be9d82bd877bfced (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_Trevally",
+    "fbx": "assets/raw/codex/Fish_Trevally/Fish_Trevally_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_Trevally",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "Fish_YellowfinTuna",
+   "credit": "キハダ Yellowfin Tuna, Thunnus albacares by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/d4eeea976932414d91fc786ce6cec547 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_YellowfinTuna",
+    "fbx": "assets/raw/codex/Fish_YellowfinTuna/Fish_YellowfinTuna_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_YellowfinTuna",
+    "normalOpenGL": true
+   }
+  },
+  {
+   "def": "MassageTable",
+   "credit": "Claude (our own model), scans ambientCG CC0",
+   "art": {
+    "name": "MassageTable",
+    "fbx": "assets/raw/codex/MassageTable/MassageTable_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/MassageTable",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_A",
+    "fbx": "assets/raw/codex/PL_Coping_A/PL_Coping_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_B",
+    "fbx": "assets/raw/codex/PL_Coping_B/PL_Coping_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_C",
+    "fbx": "assets/raw/codex/PL_Coping_C/PL_Coping_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutBoth",
+    "fbx": "assets/raw/codex/PL_Coping_CutBoth/PL_Coping_CutBoth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutLeft",
+    "fbx": "assets/raw/codex/PL_Coping_CutLeft/PL_Coping_CutLeft_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutRight",
+    "fbx": "assets/raw/codex/PL_Coping_CutRight/PL_Coping_CutRight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Corner_In",
+    "fbx": "assets/raw/codex/PL_Corner_In/PL_Corner_In_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Corner_Out",
+    "fbx": "assets/raw/codex/PL_Corner_Out/PL_Corner_Out_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Drain",
+    "fbx": "assets/raw/codex/PL_Drain/PL_Drain_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Inlet",
+    "fbx": "assets/raw/codex/PL_Inlet/PL_Inlet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Ladder",
+    "fbx": "assets/raw/codex/PL_Ladder/PL_Ladder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Skimmer",
+    "fbx": "assets/raw/codex/PL_Skimmer/PL_Skimmer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Steps",
+    "fbx": "assets/raw/codex/PL_Steps/PL_Steps_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelFL",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelFR",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelRL",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelRL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelRR",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelRR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_Glass",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Sacks",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Sacks",
+    "fbx": "assets/raw/codex/Cargo_Sacks/Cargo_Sacks_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Crates",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Crates",
+    "fbx": "assets/raw/codex/Cargo_Crates/Cargo_Crates_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Barrels",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Barrels",
+    "fbx": "assets/raw/codex/Cargo_Barrels/Cargo_Barrels_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Bales",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Bales",
+    "fbx": "assets/raw/codex/Cargo_Bales/Cargo_Bales_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Timber",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Timber",
+    "fbx": "assets/raw/codex/Cargo_Timber/Cargo_Timber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Metal",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Metal",
+    "fbx": "assets/raw/codex/Cargo_Metal/Cargo_Metal_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PackLoad",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PackLoad",
+    "fbx": "assets/raw/codex/PackLoad/PackLoad_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Harness",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Harness",
+    "fbx": "assets/raw/codex/Harness/Harness_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GoodsCar",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GoodsCar",
+    "fbx": "assets/raw/codex/GoodsCar/GoodsCar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

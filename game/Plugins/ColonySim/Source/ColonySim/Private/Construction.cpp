@@ -5,6 +5,7 @@
 #include "ColonySim/Floors.h"
 #include "ColonySim/Genes.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Oil.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Random.h"
@@ -956,6 +957,7 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
                 }
             } else if (!buildingFitsCell(map_, d, c) && !(assumeFloors_ && ceilingComing(c))) {
                 return bridgeKindOf(d) == BridgeKind::Light   ? "a bridge goes on shallow water, marsh or mud, not " + constructionCellText(c)
+                       : bridgeKindOf(d) == BridgeKind::Jetty ? "a jetty goes over water up to 5 metres deep, not " + constructionCellText(c)
                        : bridgeKindOf(d) != BridgeKind::None ? "a heavy bridge goes on shallow water, marsh, mud or a river, not " + constructionCellText(c)
                                                              : "can't build on " + constructionCellText(c);
             }
@@ -986,6 +988,11 @@ std::string Construction::whyNotBlueprint(DefId def, DefId stuff, CellPos cell, 
     }
     if (const std::string why = whyNotMounted(d, rect, rot); !why.empty()) {
         return why;
+    }
+    if (fishing_ != nullptr) {
+        if (const std::string why = fishing_->whyNotTrap(def, rect); !why.empty()) {
+            return why;
+        }
     }
     if (oil_ != nullptr && !upperFloor) {
         if (const std::string why = oil_->whyNotBuild(def, rect, rot); !why.empty()) {

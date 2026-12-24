@@ -160,6 +160,7 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::AffectRoof:
 		case JobType::StringWire:
 		case JobType::WireWork:
+		case JobType::HangBunting:
 		case JobType::WindowWork: return EWork::BuildHigh;
 		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;

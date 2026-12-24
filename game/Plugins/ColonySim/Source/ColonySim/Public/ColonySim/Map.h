@@ -394,6 +394,24 @@ public:
     // A solid that is not a plant (a wreck, a cave column) standing where plants put trunks: the cell's trunk is never
     // thinner than this. Set once when the map is made (Procgen::placeSolids).
     void setStandingSolid(CellPos c, float radius);
+    // Broken away again: walkers and paths go through.
+    void clearStandingSolid(CellPos c);
+    bool hasStandingSolid(CellPos c) const { return c.level == 0 && inBounds(c) && standing_.count(index(c)) != 0; }
+
+    // What breaks underground (docs/design/insect-lair.md "Everything breaks"). `digDeep` opens a wall cell of the insect
+    // lair: floor to stand on, and the earth behind it turns to wall. False if it is no wall.
+    bool digDeep(CellPos c);
+    // Whether a wall cell of the lair may be opened: not what holds up the way in, nor right under the ground.
+    bool canDigDeep(CellPos c) const;
+    void breakLairProp(size_t prop);
+    // How badly blasts and picks have scarred a cell of a cave or of the lair, 0 to 255: from kScarLoose on, what hung or
+    // lay there loose is gone. Kept for the ground and the lair; saved.
+    static constexpr int kScarLoose = 128;
+    uint8_t scar(CellPos c) const;
+    void addScar(CellPos c, int amount);
+    const std::map<int, uint8_t>& scars() const { return scars_; }  // cell index, the lair's after the ground's
+    bool restoreScars(const std::map<int, uint8_t>& scars);
+
     bool hasTrunk(CellPos c) const {
         return c.level == 0 && !trunk_.empty() && inBounds(c) && trunk_[static_cast<size_t>(index(c))] != 0;
     }
@@ -627,6 +645,21 @@ public:
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
 
+    // Dug pools (docs/design/pools.md): a ground cell whose floor was dug out and tiled. Its bottom is a plane, `floor` metres
+    // high at the cell's middle and leaning by `slopeX` and `slopeY` a metre; the ground round it, whose edge stands at `rim`,
+    // stays as it was. heightAt gives the bottom there. PoolSystem sets and clears these; nothing else should.
+    struct PoolFloor {
+        float floor = 0.0f;
+        float slopeX = 0.0f;
+        float slopeY = 0.0f;
+        float rim = 0.0f;
+        bool operator==(const PoolFloor&) const = default;
+    };
+    bool hasPool(CellPos c) const { return c.level == 0 && !poolOf_.empty() && poolOf_[static_cast<size_t>(index(c))] != 0; }
+    const PoolFloor& poolFloor(CellPos c) const { return pools_[poolOf_[static_cast<size_t>(index(c))] - 1]; }  // only where hasPool
+    void setPool(CellPos c, const PoolFloor& pool);
+    void clearPool(CellPos c);
+
     // Water as a surface (docs/design/water.md). The height in metres of the water's surface over a
     // ground cell, NaN where there is none. Lakes, rivers and their shallow rims share one water
     // table on a generated map (kWaterTableShare of the top height, 13.2 m); water put down by hand
@@ -843,6 +876,7 @@ private:
     void shapeTerrain(const TerrainRules& rules, const std::vector<float>& rise);
     void noteTerrain(CellPos c);
     std::vector<uint8_t> runoff_;
+    std::map<int, uint8_t> scars_;
     std::map<int, uint8_t> standing_;  // cells with a standing solid, its radius in centimetres
     std::vector<uint64_t> terrainBlocks_;
     uint64_t terrainRevision_ = 0;
@@ -895,6 +929,9 @@ private:
     std::vector<MapRailExit> railExits_;
     std::vector<uint8_t> railGround_;
     size_t deckCount_ = 0;
+    std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
+    std::vector<PoolFloor> pools_;
+    std::vector<uint32_t> poolsFree_;  // places in pools_ let go
     std::vector<uint8_t> geyser_;  // 1 where a steam geyser vents
     std::vector<uint8_t> flowing_;  // 1 where the water moves (a river)
     std::vector<int16_t> flow_;     // per ground cell: x then y flow in cm/s; empty until a river is made

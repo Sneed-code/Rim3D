@@ -67,7 +67,7 @@ struct ProcgenTestLand {
         floors = std::make_unique<Floors>(*map, *defs);
         CHECK(procgen.shapeLand(*map, *mineables, *plants, *terrain, biome));
         plants->attachTrunks(map.get());
-        procgen.placeSolids(*map);
+        procgen.placeSolids(*map, *mineables);
         procgen.dress().refreshAll(*map, *plants, *floors);
     }
 };

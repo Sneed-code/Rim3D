@@ -63,6 +63,14 @@ Plants also do not slow or block pawns yet: the path layer ignores `pathCost` fr
 `Plant_TreeOak`'s `PassThroughOnly` is not enforced until C3 or the next movement task decides how
 trees stand in the way.
 
+## Growing back
+
+In growing hours a bare cell that nature would have a plant in may sprout one (`Plants::sprout`): which cells carry a
+plant is fixed by the seed, so rock and bare patches stay bare. A cell waits a day on average for grass
+(`PlantRules.regrowHours` 24); kinds that live longer come up less often, so in the long run each has its usual share.
+Nothing sprouts below 5 or above 50 degrees, under a roof, on floors, roads, fields and stockpiles, and no trees within
+2 cells of a building or floor (`Sim::sproutAllowed`). Added 2026-12-24 for [wildlife.md](wildlife.md).
+
 ## Numbers and the state hash
 
 Growth is in millionths of full growth (`uint32`), age in game hours, so the layer saves and hashes

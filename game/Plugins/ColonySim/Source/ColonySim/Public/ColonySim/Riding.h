@@ -79,6 +79,12 @@ struct Mount {
     Entity rider = kNoEntity;
 };
 
+// On an animal that is led along by a convoy (Convoys.h `visit`), with a Mount that names who walks in front: nobody rides it,
+// and it is moved by the convoy alone. Made again from the convoys when a save is loaded.
+struct Led {
+    uint32_t visit = 0;
+};
+
 // On a pawn climbing down: it stands beside the mount already, and stays there until this is over. Every field is saved.
 struct GotOff {
     Entity mount = kNoEntity;

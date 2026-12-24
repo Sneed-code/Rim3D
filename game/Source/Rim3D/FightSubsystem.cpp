@@ -1816,6 +1816,8 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 						Actor->PushRagdollMomentum(Dir + FVector::UpVector * 0.2f, Tracer.MomentumKgMs);
 						++RagdollHitPushes;
 					}
+					// Feathers fly from a winged body, more for a harder hit.
+					Actor->SprayFeathers(At, Dir, Tracer.Amount);
 					// The soft flesh where it landed jiggles, the living and the dead alike (sneed 2026-11-27).
 					Actor->KickFlesh(At, Dir.GetSafeNormal() * FMath::Clamp(Tracer.Amount * FightFleshKickPerDamage, FightFleshKickMin, FightFleshKickMax), FightFleshKickRadius);
 				}

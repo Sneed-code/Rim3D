@@ -16,6 +16,8 @@
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -319,6 +321,12 @@ public:
 	/** Dismemberment (body-health.md part F): the limbs and head the sim says are gone (SeveredBits) are folded away on
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
+	/** The wings in `Fresh` (SeveredBits) fold away and leave a raw, dripping stump on the back (flight.md "Losing a wing"). */
+	void ApplyTornWings(uint16 Fresh);
+	/** That wing itself, thrown clear with a burst of its feathers. */
+	void ThrowTornWing(uint16 Bit);
+	/** Feathers out of its wings, more for a harder blow. Nothing without wings. */
+	void SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff = false, bool bSharp = true) const;
 	uint16 GetSeveredShown() const { return SeveredShown; }
 	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
@@ -853,6 +861,7 @@ private:
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
+	bool bWingWhole = false;  // for a moment: a wing already folded away is read whole for the piece that flies off
 	int32 SeveredCaps = 0;
 	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;
@@ -994,6 +1003,21 @@ private:
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
+	struct FPoolHold
+	{
+		colony::SwimStroke Move = colony::SwimStroke::None;  // the move it is at now
+		colony::PoolMove Rule;                               // the last one, kept: the sim it came from may go
+		FVector Origin = FVector::ZeroVector;                // the edge stones' top
+		FVector Ahead = FVector::ForwardVector;              // the way the clip faces
+		double Seconds = 0.0;
+		double Size = 1.0;
+		float Shown = 0.0f;   // the clip's weight
+		float Weight = 0.0f;
+	};
+	FPoolHold PoolHold;
+	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
+	void HoldPoolEdge(float GameDelta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -1249,6 +1273,9 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;

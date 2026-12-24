@@ -57,8 +57,10 @@
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
+#include "WildlifeScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
+#include "EconomyRun.h"
 #include "FactionRaids.h"
 #include "RaidSoak.h"
 #include "RailMaps.h"
@@ -154,6 +156,8 @@ struct Options {
     colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
+    int wildlife = -1;  // --wildlife <heads hunted a day>
+    bool wildNumbers = false;
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
     int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
@@ -197,6 +201,7 @@ struct Options {
     float factionPoints = 900.0f;  // --faction-points P
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     int difficultyTable = 0;  // --difficulty-table N: raids of N seeds a colony
+    int economyDays = 0;  // --economy N: the towns' trade alone, for N days
     int difficultyFights = 0;  // --fights N: and N of them fought out
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
@@ -204,6 +209,7 @@ struct Options {
     std::string difficulty;  // --difficulty NAME: with it
     std::string dressJson, region;
     bool lair = false;     // --lair: the great insect lair under the map (docs/design/insect-lair.md)
+    std::vector<colony::CellPos> lairBlasts;  // --lair-blast: a mortar shell's burst down there, before it is written
     std::string lairJson;  // --lair-json: its drawn shape, its pieces, who is in it, and the ground round its hole
     std::string png;
     std::string regionsPng;
@@ -317,6 +323,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.year = true;
         } else if (std::strcmp(arg, "--animals") == 0) {
             out.animals = std::max(out.animals, 100);
+        } else if (std::strcmp(arg, "--wildlife") == 0 && hasValue) {
+            out.wildlife = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--wild-numbers") == 0) {
+            out.wildNumbers = true;
         } else if (std::strcmp(arg, "--fire") == 0) {
             out.fire = true;
         } else if (std::strcmp(arg, "--farm") == 0 && hasValue) {
@@ -350,6 +360,8 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--difficulty-table") == 0 && hasValue) {
             out.difficultyTable = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--economy") == 0 && hasValue) {
+            out.economyDays = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--fights") == 0 && hasValue) {
             out.difficultyFights = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -381,6 +393,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else if (std::strcmp(arg, "--lair-json") == 0 && hasValue) {
             out.lair = true;
             out.lairJson = argv[++i];
+        } else if (std::strcmp(arg, "--lair-blast") == 0 && hasValue) {
+            colony::CellPos at{0, 0, colony::Map::kDeepLevel};
+            if (std::sscanf(argv[++i], "%d,%d", &at.x, &at.y) != 2) {
+                return false;
+            }
+            out.lairBlasts.push_back(at);
         } else if (std::strcmp(arg, "--dress-json") == 0 && hasValue) {
             out.dressJson = argv[++i];
         } else if (std::strcmp(arg, "--region") == 0 && hasValue) {
@@ -416,7 +434,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--mounted-battle N] [--rail DIR] [--lair-blast X,Y]... [--world FILE [--world-size WxH] [--world-scale N]] [--home] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE] [--visit-dress FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--coast DEG[,SHARE]] [--dress-json FILE --region X,Y,W,H [--dig X,Y,W,H]...] [--lair [--lair-json FILE]] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -652,11 +670,17 @@ bool writeLairJson(colony::Sim& sim, const std::string& path) {
         out << "],\"" << name << "\":[";
         comma = "";
         for (const colony::LairPiece& q : list) {
-            out << comma << "[" << std::quoted(q.name) << ',' << q.x << ',' << q.y << ',' << q.z << ',' << q.yawDeg << ',' << q.scale << ',' << q.scaleUp << ',' << q.room << ']';
+            out << comma << "[" << std::quoted(q.name) << ',' << q.x << ',' << q.y << ',' << q.z << ',' << q.yawDeg << ',' << q.scale << ',' << q.scaleUp << ',' << q.room << ',' << q.upX << ',' << q.upY << ']';
             comma = ",";
         }
     };
     pieces("pieces", colony::lairPieces(lair));
+    std::vector<colony::LairPiece> litter;
+    for (const colony::CellRect& b : colony::lairBlocks(lair)) {
+        const std::vector<colony::LairPiece> here = colony::lairLitter(lair, b);
+        litter.insert(litter.end(), here.begin(), here.end());
+    }
+    pieces("litter", litter);
     pieces("boulders", colony::lairMouthRocks(map));
     out << "],\"lid\":[";
     comma = "";
@@ -1234,11 +1258,25 @@ int main(int argc, char** argv) {
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.
+    if (options.wildlife >= 0) {
+        wildlifescenario::Options w;
+        w.seed = options.seed;
+        w.size = options.size;
+        w.days = options.daysGiven ? options.days : 60.0;
+        w.hunted = options.wildlife;
+        w.home = options.home;
+        w.numbers = options.wildNumbers;
+        w.percent = options.animals > 0 ? options.animals : 100;
+        return wildlifescenario::run(w, defs);
+    }
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
     }
 
     // How big raids and quests come out for colonies of every size (docs/design/difficulty.md).
+    if (options.economyDays > 0) {
+        return economyrun::run(options.seed, options.economyDays, options.verbose, defs);
+    }
     if (options.difficultyTable > 0) {
         return difficultytable::run(options.seed, options.difficultyTable, options.difficultyFights, defs);
     }
@@ -2351,6 +2389,16 @@ int main(int argc, char** argv) {
                 }
             }
         }
+    }
+    for (const colony::CellPos& at : options.lairBlasts) {
+        colony::Explosion blast;
+        blast.x = static_cast<float>(at.x) + 0.5f;
+        blast.y = static_cast<float>(at.y) + 0.5f;
+        blast.level = at.level;
+        blast.radius = 2.9f;
+        blast.damage = 60.0f;
+        blast.damageType = sim.defs().idOf("DamageTypes", "Bomb");
+        sim.combat().explode(blast);
     }
     if (!options.lairJson.empty() && !writeLairJson(sim, options.lairJson)) {
         std::fprintf(stderr, "no insect lair on this map, or could not write %s\n", options.lairJson.c_str());

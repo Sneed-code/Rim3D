@@ -60,6 +60,7 @@ FName ASimAnimalActor::WorkRole(const colony::ThingView& Now, float Moving) cons
 		case colony::JobType::BuildFrame: Wanted = Now.workHigh ? TEXT("Work_High") : TEXT("Work"); break;
 		case colony::JobType::Deconstruct:
 		case colony::JobType::WindowWork:
+		case colony::JobType::HangBunting:
 		case colony::JobType::StringWire:
 		case colony::JobType::WireWork:
 		case colony::JobType::AffectRoof: Wanted = TEXT("Work_High"); break;

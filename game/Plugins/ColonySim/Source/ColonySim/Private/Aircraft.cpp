@@ -89,6 +89,23 @@ AircraftSpec AircraftSpec::read(const Def& def, const DefDatabase& defs) {
     s.fuelTank = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.tank", 0.0)));
     s.fuelPerMinute = std::max(0.0f, static_cast<float>(def.number("aircraft.fuel.perMinute", 0.0)));
     s.robot = def.flag("aircraft.robot", false);
+    if (def.has("aircraft.boat")) {
+        const auto num = [&def](const char* key, float was, float least) {
+            return std::max(least, static_cast<float>(def.number(key, was)));
+        };
+        s.boat = true;
+        s.ground = true;  // ridden and aimed from like any vehicle; only how it moves is its own
+        s.paddled = def.flag("aircraft.boat.paddled");
+        s.draft = num("aircraft.boat.draft", s.draft, 0.1f);
+        s.length = num("aircraft.boat.length", s.length, 1.0f);
+        s.beam = num("aircraft.boat.beam", s.beam, 0.4f);
+        s.freeboard = num("aircraft.boat.freeboard", s.freeboard, 0.1f);
+        s.pivot = num("aircraft.boat.pivot", s.pivot, 0.0f);
+        s.windage = num("aircraft.boat.windage", s.windage, 0.0f);
+        s.bowLift = num("aircraft.boat.bowLift", s.bowLift, 0.0f);
+        s.strokeRate = num("aircraft.boat.strokeRate", s.strokeRate, 0.0f);
+        s.hold = num("aircraft.boat.hold", s.hold, 0.0f);
+    }
     s.rotor = def.flag("aircraft.rotor", false);
     s.tiltingFans = def.has("aircraft.tiltRate");
     s.leash = static_cast<float>(def.number("aircraft.leash", s.leash));
@@ -610,7 +627,9 @@ void AircraftSystem::letRiderOff(Aircraft& a) {
             dropRider_(rider, a.x + sy * s->mountAt[0] + sx * s->mountAt[1], a.y - sx * s->mountAt[0] + sy * s->mountAt[1], a.z);
             return;
         }
-        dropRider_(rider, a.x + sx * 1.4f, a.y + sy * 1.4f, a.z);
+        const AircraftSpec* hull = spec(a.def);
+        const float out = hull != nullptr && hull->boat ? hull->beam * 0.5f + 0.5f : 1.4f;
+        dropRider_(rider, a.x + sx * out, a.y + sy * out, a.z);
     }
 }
 
@@ -1056,6 +1075,17 @@ void AircraftSystem::crash(Aircraft& a) {
         return;
     }
     const AircraftSpec* gs = spec(a.def);
+    if (gs != nullptr && gs->boat) {
+        // Holed for good: those aboard are in the water, and it goes down (sink()).
+        a.hp = std::min(a.hp, 0.0f);
+        a.firing = false;
+        a.target = kNoEntity;
+        if (a.rider != kNoEntity) {
+            letRiderOff(a);
+        }
+        setPhase(a, AircraftPhase::Crashing);
+        return;
+    }
     if (gs != nullptr && gs->ground) {
         // A ground vehicle shot to pieces: the rider is thrown, the fuel goes up, the wreck stays where it is.
         if (a.rider != kNoEntity) {
@@ -1192,7 +1222,11 @@ void AircraftSystem::step(int64_t now) {
             continue;
         }
         if (s.ground && a.phase != AircraftPhase::Wreck) {
-            drive(a, s, now);
+            if (s.boat) {
+                sail(a, s, now);
+            } else {
+                drive(a, s, now);
+            }
             if (a.rider != kNoEntity && things_.registry().valid(a.rider)) {
                 if (Position* pos = things_.registry().try_get<Position>(a.rider)) {
                     pos->x = a.x;

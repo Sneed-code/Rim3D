@@ -27,6 +27,22 @@ struct FGoreOutline
 	float Radius[Bins] = {};
 	float Height[Bins] = {};
 	bool bValid = false;
+	/** How high the face itself stands inside the edge, ring by ring from the middle (Rings) to the edge, where that was measured. */
+	static constexpr int32 Rings = 9;
+	float Inner[Rings + 1][Bins] = {};
+	bool bInner = false;
+
+	/** The face's height a share `F` of the way out at angle Theta. */
+	float InnerAt(float F, float Theta) const
+	{
+		const float B = FMath::Fmod(Theta / (2.0f * PI) * Bins - 0.5f + 4.0f * Bins, static_cast<float>(Bins));
+		const int32 I0 = FMath::FloorToInt32(B) % Bins;
+		const int32 I1 = (I0 + 1) % Bins;
+		const float T = B - FMath::FloorToFloat(B);
+		const float K = FMath::Clamp(F, 0.0f, 1.0f) * Rings;
+		const int32 R0 = FMath::Min(FMath::FloorToInt32(K), Rings - 1);
+		return FMath::Lerp(FMath::Lerp(Inner[R0][I0], Inner[R0][I1], T), FMath::Lerp(Inner[R0 + 1][I0], Inner[R0 + 1][I1], T), K - R0);
+	}
 
 	/** The edge at angle Theta (radians from the front), between the bins on either side. */
 	void At(float Theta, float& OutRadius, float& OutHeight) const
@@ -60,6 +76,9 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	const FVector& Front, float RadiusCm, EGoreStumpKind Kind, const FLinearColor& Skin, int32 Seed, float ClothOuter = 1.0f, float DomeCm = -1.0f,
 	const FGoreOutline* Outline = nullptr);
 
+/** M_GoreCut, the torn flesh of every cut and chunk (else M_Gore, else M_BloodDrop: whichever BloodArt has made). */
+UMaterialInterface* GoreCutMaterial();
+
 /** A loose chunk of a body that burst (body-health.md part F, "Trunks burst"). */
 enum class EGoreGibKind : uint8
 {
@@ -70,8 +89,8 @@ enum class EGoreGibKind : uint8
 };
 
 /**
- * One gib: a lumpy closed mesh about `SizeCm` across (a rib or shard that long), centred on its owner's root, in M_Gore
- * vertex colours like the stumps. Attached to `Parent` with no collision (the owner's own sphere does the physics).
+ * One gib: a torn scrap about `SizeCm` across (a rib or shard that long; GoreCutShapes.h makeScrap), centred on its owner's
+ * root, flat side down, in M_GoreCut like the stumps. Attached to `Parent` with no collision (the owner's own sphere does the physics).
  * Faces wound clockwise as seen from outside (Unreal's front). Cosmetic.
  */
 UProceduralMeshComponent* GoreMakeGibChunk(AActor* Owner, USceneComponent* Parent, EGoreGibKind Kind, float SizeCm, const FLinearColor& Skin, int32 Seed);

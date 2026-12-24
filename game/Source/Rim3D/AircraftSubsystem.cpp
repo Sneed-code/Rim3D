@@ -19,6 +19,7 @@
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
+#include "BoatSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
@@ -44,6 +45,7 @@ namespace
 
 	const TCHAR* const AircraftSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const AircraftDustMaterialPath = TEXT("/Game/Rim3D/Generated/Vehicles/M_JetDust.M_JetDust");
+	const TCHAR* const AircraftGlassPath = TEXT("/Game/Rim3D/Generated/Buildings/M_WindowGlass.M_WindowGlass");
 	const TCHAR* const AircraftArtRoot = TEXT("/Game/Rim3D/Generated/Buildings");
 	constexpr float AircraftPuffRadiusCm = 50.0f;
 	constexpr int32 AircraftDustMax = 220;
@@ -362,6 +364,18 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 			Part.Pivot->SetRelativeLocation(Part.PivotCm);
 			Part.Pivot->RegisterComponent();
 			Part.Mesh = AircraftMeshComponent(M.Actor, Part.Pivot, Mesh);
+			if (PC.Role == TEXT("glass"))
+			{
+				// A cabin's panes, in the windows' see-through glass (boats.md).
+				if (UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, AircraftGlassPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					for (int32 Slot = 0; Slot < Part.Mesh->GetNumMaterials(); ++Slot)
+					{
+						Part.Mesh->SetMaterial(Slot, Glass);
+					}
+				}
+				Part.Mesh->SetCastShadow(false);
+			}
 			Part.Mesh->SetRelativeLocation(-PC.PivotCm);
 			if (!PC.bHasPivot)
 			{
@@ -589,6 +603,11 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		{
 			Angle = FMath::Fmod(M.SpinAngle * (Part.Rpm / 60.0f), 360.0f);
 		}
+		else if (Part.Role == TEXT("stroke"))
+		{
+			// A paddle: forward and back with the strokes, still when nobody pulls.
+			Angle = Part.Full * FMath::Sin(M.Clock * 3.4f) * FMath::Clamp(View.spin * 1.6f, 0.0f, 1.0f);
+		}
 		else if (Part.Role == TEXT("gear"))
 		{
 			Angle = FMath::Lerp(Part.Full, Part.Rest, FMath::Clamp(Gear, 0.0f, 1.0f));
@@ -779,10 +798,12 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 			}
 		}
 	}
-	bWantsInteract = bRides || Near != 0 || NearBeast != colony::kNoEntity;
+	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
+	const bool bFishes = Boats && Boats->WantsInteract();  // F lets the boat's net out, or casts: E gets off then (boats.md)
+	bWantsInteract = (bRides && !bFishes) || Near != 0 || NearBeast != colony::kNoEntity;
 	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
 	const bool bOff = bRides && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
-	if (!bWantsInteract || !(bOff || Rim3DKeys::WasPressed(PC, ERim3DAction::Interact)) || Source.GetSpeed() == 0)
+	if (!(bOff || (bWantsInteract && Rim3DKeys::WasPressed(PC, ERim3DAction::Interact))) || Source.GetSpeed() == 0)
 	{
 		return;
 	}

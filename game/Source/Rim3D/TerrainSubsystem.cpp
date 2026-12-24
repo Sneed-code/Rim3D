@@ -516,7 +516,8 @@ namespace
 			return Map.hasDeepLevel() && (Map.lair().mouthRock(X, Y)
 				|| (Map.lair().onSeam(X, Y) && Map.lair().pastSeam(static_cast<float>(X) + 0.5f, static_cast<float>(Y) + 0.5f) > 0.0f));
 		};
-		const auto HasGround = [&](int32 X, int32 Y) { return !IsRock(X, Y) && !LairInner(X, Y); };
+		// Where a swimming pool is dug, its own tiled bottom is drawn (UPoolSubsystem).
+		const auto HasGround = [&](int32 X, int32 Y) { return !IsRock(X, Y) && !LairInner(X, Y) && !Map.hasPool(colony::CellPos{X, Y, 0}); };
 		for (int32 VY = 0; VY < FineY; ++VY)
 		{
 			for (int32 VX = 0; VX < FineX; ++VX)
@@ -997,7 +998,12 @@ void UTerrainSubsystem::OnSimEvent(const colony::Event& Event)
 	}
 	switch (Event.type)
 	{
-		case colony::EventType::CellMined: MarkCellDirty(Event.cell); break;
+		case colony::EventType::CellMined:
+			if (Event.cell.level != colony::Map::kDeepLevel)  // down there it is UInsectLairSubsystem's
+			{
+				MarkCellDirty(Event.cell);
+			}
+			break;
 		case colony::EventType::PlantRemoved:
 		case colony::EventType::PlantHarvested: MarkPlantDirty(Event.cell); break;
 		case colony::EventType::PlantSown: MarkPlantDirty(Event.cell); break;

@@ -24,7 +24,10 @@ struct ProcPiece {
         Ground,    // lies in the open: gone while a building or floor is on its cell
         Tree,      // grows on or hangs from the tree in cell `holder`: gone with it
         Building,  // sits on the building in cell `holder` (rebar on a broken wall): gone with it
-        Fixed,     // a solid wreck or cave column: gone only while a building is on its cell
+        Fixed,     // a solid wreck: gone only while a building is on its cell
+        Column,    // dripstone standing in a cave: gone once it is broken (Map::hasStandingSolid)
+        Cave,      // lies or hangs loose in a cave: gone with its roof, a building or floor on its cell, or a blast (Map::scar)
+        Rock,      // the face of the rock in cell `holder`: gone with it
     };
     uint16_t kind = 0;
     Hold hold = Hold::Ground;
@@ -37,7 +40,7 @@ struct ProcPiece {
     // then picks the model for the spot (PlantLibrary, by dressDrawName); `kind` is what is drawn without it.
     uint8_t draw = 0;
     PlantAttach attach = PlantAttach::Ground;  // how it is held; TrunkSide faces outward along yawDeg
-    int32_t holder = -1;  // cell index, for Tree and Building
+    int32_t holder = -1;  // cell index, for Tree, Building and Rock
     float x = 0.0f;
     float y = 0.0f;
     float z = 0.0f;

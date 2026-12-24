@@ -17,14 +17,17 @@ from mathutils import Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform, intersect_point_tri
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from solid import floors, solid  # noqa: E402
+
 SRC, OUT = sys.argv[sys.argv.index("--") + 1:][:2]
 SIZE = 1024
 RIM = 0.80  # the share of the round patch that is eye; the rest is the rim of shell round it
 # Where the eye sits and how big, in lengths of the head: back from the feeler's root, up (and `out` to the side), half long, half wide, how far it bulges;
-# the way it looks (out, ahead, up); which way it lies (ahead, up); `boss`: a boss of shell over a hole; the crown eyes' place (back from the feelers' roots) and size; its colour.
+# the way it looks (out, ahead, up); which way it lies (ahead, up); `boss`: a boss of shell over a hole; the crown eyes' place (back from the feelers' roots) and size; `solid`: its plates are thickened and its open limb ends closed; its colour.
 FACES = {
     "Chitinid_Ravager": dict(at=(0.185, 0.035), long=0.175, wide=0.120, bulge=0.085, looks=(0.86, 0.30, 0.42), lies=(1, -0.42), crown=0.18, small=0.026,
-                             tint=(1.0, 1.0, 1.0)),
+                             solid=True, tint=(1.0, 1.0, 1.0)),
     "Chitinid_Warrior": dict(at=(0.16, 0.20), out=0.42, long=0.190, wide=0.125, bulge=0.085, looks=(0.62, 0.55, 0.55), lies=(1, -0.30), crown=-0.03, small=0.026, boss=(0.35, 0.55, 0.29, 0.21), brow=(-0.1, 0.10),
                              tint=(0.62, 0.50, 0.55)),
     "Chitinid_Razorwing": dict(at=(0.42, 0.10), long=0.44, wide=0.25, bulge=0.17, looks=(0.95, 0.25, 0.15), lies=(0.25, -1), crown=0.10, small=0.050,
@@ -688,6 +691,10 @@ def main():
     added.append((*horns[:4], "_Feeler"))
     gone += inner[4] + horns[4]
     print("FLAKES", len(flakes), "LEGS", len(inner[1]), "FEELERS", len(horns[1]))
+    if face.get("solid"):
+        floor = floors(mesh)
+        print("FLOORS", len(floor))
+        gone = [i for i in gone if i not in floor]
     gone = sorted(set(gone))
     bm = bmesh.new()
     bm.from_mesh(mesh.data)
@@ -695,6 +702,8 @@ def main():
     bmesh.ops.delete(bm, geom=[bm.faces[i] for i in gone], context="FACES")
     bm.to_mesh(mesh.data)
     bm.free()
+    if face.get("solid"):
+        solid(mesh, arm)
     me = bpy.data.meshes.new("eyes")
     eyes, eyed = len(patch.v), len(patch.f)
     slots = ["", "", "_Neck", "_Feeler"]

@@ -280,7 +280,7 @@ enum class EventType : uint8_t {
                        // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
     // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
     // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
-    // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
+    // "falls"; "wing hurt" and "wing off" (`part` 0 left, 1 right, `amount` the damage, `def` its type); `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
     PawnFlew,
     // Under a glider or a parachute (docs/design/gliders.md): `thing` who, `target` and `def` the glider, `message` "jumps", "opens",
     // "folds", "bump", "torn", "gives way", "lets go", "nothing to open", "falls", "slips", "water" or "landed"; `amount` metres up
@@ -301,6 +301,11 @@ enum class EventType : uint8_t {
     WireShock,
     RaidDeed,        // a raid with a goal of its own did something about it (docs/design/factions.md): `squad`, `thing` who, `target` to what,
                      // `def` its def, `cell` where, `message` "spotted", "charge", "blown", "ate", "scouted" or "done"
+    FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
+    WildlifeNews,    // how a kind of wild animal is doing round here (docs/design/wildlife.md): `def` the kind, `count` heads left, `message`
+                     // "gone", "nearly gone", "few left", "back", "herds coming", "herds going" or "in the crops" (`cell` where)
+    ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
+                     // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
 };
 
 // What stopped a projectile (ProjectileHit).

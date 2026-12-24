@@ -2,6 +2,7 @@
 #include "ColonySim/InsectLair.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/LairMesh.h"
 #include "ColonySim/Random.h"
 
 #include <algorithm>
@@ -332,6 +333,14 @@ bool InsectLair::plan(const LairRules& rules, uint64_t seed, const Land& land, C
             if (closeStray()) {
                 dress(rules, s);
                 fillSolids();
+                easeEarth();
+                lairPlaceSacs(*this, props_);
+                for (LairProp& p : props_) {
+                    p.deep = std::max(0.0f, in(p.x, p.y));
+                    p.held = (p.nx != 0.0f || p.ny != 0.0f) && behind(p) < 0.0f;
+                }
+                cut_.clear();
+                blocks_.assign(static_cast<size_t>(bounds_.sizeX / kLairBlock + 1) * static_cast<size_t>(bounds_.sizeY / kLairBlock + 1), 1u);
                 return true;
             }
         }
@@ -1083,7 +1092,7 @@ void InsectLair::fillSolids() {
         }
         return reached.size() == open.size();
     };
-    std::erase_if(props_, [&](const LairProp& p) {
+    std::erase_if(props_, [&](LairProp& p) {
         // Its half width as Unreal draws it (docs/design/insect-lair.md "What stands in it") and its height in decimetres.
         float half = 0.0f;
         uint8_t tall = 0;
@@ -1121,6 +1130,8 @@ void InsectLair::fillSolids() {
             return true;
         }
         if (tall > 0) {
+            p.firstSolid = static_cast<int>(solids_.size());
+            p.solidCount = static_cast<int>(cells.size());
             for (const CellPos& c : cells) {
                 solids_.emplace_back(c, tall);
             }
@@ -1131,6 +1142,166 @@ void InsectLair::fillSolids() {
     std::erase_if(props_, [&](const LairProp& p) {
         return p.kind == LairPropKind::Loot && !isOpen(static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)));
     });
+}
+
+// The floor's height deep in the earth, where nothing was dug yet: an even slope from one chamber's floor to the next, so whoever
+// digs there has ground to stand on.
+void InsectLair::easeEarth() {
+    const auto slot = [this](int i, int j) { return static_cast<size_t>(j) * static_cast<size_t>(across_) + static_cast<size_t>(i); };
+    std::vector<uint8_t> known(floor_.size(), 0);
+    std::vector<std::pair<int, int>> open;
+    for (int j = 0; j < down_; ++j) {
+        for (int i = 0; i < across_; ++i) {
+            if (in_[slot(i, j)] > -1.5f) {
+                known[slot(i, j)] = 1;
+                open.emplace_back(i, j);
+            }
+        }
+    }
+    static constexpr int kStep[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    std::vector<std::pair<int, int>> earth;
+    for (size_t head = 0; head < open.size(); ++head) {
+        const std::pair<int, int> at = open[head];
+        for (const auto& s : kStep) {
+            const int i = at.first + s[0];
+            const int j = at.second + s[1];
+            if (i >= 0 && j >= 0 && i < across_ && j < down_ && known[slot(i, j)] == 0) {
+                known[slot(i, j)] = 1;
+                floor_[slot(i, j)] = floor_[slot(at.first, at.second)];
+                open.emplace_back(i, j);
+                earth.emplace_back(i, j);
+            }
+        }
+    }
+    for (int round = 0; round < 60; ++round) {
+        for (const auto& [i, j] : earth) {
+            float sum = 0.0f;
+            float many = 0.0f;
+            for (const auto& s : kStep) {
+                if (i + s[0] >= 0 && j + s[1] >= 0 && i + s[0] < across_ && j + s[1] < down_) {
+                    sum += floor_[slot(i + s[0], j + s[1])];
+                    many += 1.0f;
+                }
+            }
+            floor_[slot(i, j)] = sum / many;
+        }
+    }
+}
+
+bool InsectLair::canDig(int x, int y) const {
+    constexpr int kEdge = 3;
+    if (x < bounds_.minX + kEdge || y < bounds_.minY + kEdge || x >= bounds_.minX + bounds_.sizeX - kEdge || y >= bounds_.minY + bounds_.sizeY - kEdge) {
+        return false;
+    }
+    const float away = lairDist(static_cast<float>(x), static_cast<float>(y), static_cast<float>(entrance_.x), static_cast<float>(entrance_.y));
+    return away > holeRadius_ + 3.0f && pastSeam(static_cast<float>(x) + 0.5f, static_cast<float>(y) + 0.5f) > static_cast<float>(kLairStub);
+}
+
+bool InsectLair::dug(int x, int y) const {
+    return floorCell(x, y) && cell_[static_cast<size_t>(y - bounds_.minY) * static_cast<size_t>(bounds_.sizeX) + static_cast<size_t>(x - bounds_.minX)] == 2;
+}
+
+void InsectLair::dig(int x, int y) {
+    if (rooms_.empty() || !canDig(x, y) || floorCell(x, y)) {
+        return;
+    }
+    cell_[static_cast<size_t>(y - bounds_.minY) * static_cast<size_t>(bounds_.sizeX) + static_cast<size_t>(x - bounds_.minX)] = 2;
+    // A rough-edged hole a little wider than its cell. The deepest of all holes counts, so the order they were dug in doesn't.
+    constexpr float kIn = 0.62f;
+    const float cx = static_cast<float>(x) + 0.5f;
+    const float cy = static_cast<float>(y) + 0.5f;
+    const int ci = static_cast<int>((cx - static_cast<float>(bounds_.minX)) / kLairSampleM);
+    const int cj = static_cast<int>((cy - static_cast<float>(bounds_.minY)) / kLairSampleM);
+    for (int j = std::max(0, cj - 5); j <= std::min(down_ - 1, cj + 5); ++j) {
+        for (int i = std::max(0, ci - 5); i <= std::min(across_ - 1, ci + 5); ++i) {
+            const float sx = static_cast<float>(bounds_.minX) + static_cast<float>(i) * kLairSampleM;
+            const float sy = static_cast<float>(bounds_.minY) + static_cast<float>(j) * kLairSampleM;
+            const float ox = std::max(0.0f, std::fabs(sx - cx) - 0.5f);
+            const float oy = std::max(0.0f, std::fabs(sy - cy) - 0.5f);
+            const float out = std::sqrt(ox * ox + oy * oy);
+            const float hole = kIn - out - (out > 0.0f ? 0.12f + 0.12f * lairNoise(seed_ ^ 0xE1ULL, sx, sy, 0.8f) : 0.0f);
+            const size_t s = static_cast<size_t>(j) * static_cast<size_t>(across_) + static_cast<size_t>(i);
+            if (hole > in_[s]) {
+                if (in_[s] <= 0.0f) {  // earth till now: a low rough gallery, not a hall
+                    high_[s] = std::min(high_[s], 2.75f);
+                    half_[s] = std::min(half_[s], 0.8f);
+                }
+                in_[s] = hole;
+            }
+        }
+    }
+    touch(x, y);
+}
+
+// How far in from the wall the place is that a prop leans on: earth, until it is dug.
+float InsectLair::behind(const LairProp& p) const {
+    const float back = p.deep + 0.45f;
+    return in(p.x - p.nx * back, p.y - p.ny * back);
+}
+
+bool InsectLair::wallGone(size_t prop) const {
+    return prop < props_.size() && props_[prop].held && behind(props_[prop]) > 0.12f;
+}
+
+void InsectLair::breakProp(size_t prop) {
+    if (prop < props_.size() && !props_[prop].gone) {
+        props_[prop].gone = true;
+        ++propsVersion_;
+    }
+}
+
+void InsectLair::touch(int x, int y) {
+    // A block draws a little over its edge, and what it draws looks a few cells round: 3 m.
+    constexpr int kReach = 3;
+    const int across = bounds_.sizeX / kLairBlock + 1;
+    for (int j = std::max(0, y - kReach - bounds_.minY) / kLairBlock; j <= std::min(bounds_.sizeY, y + kReach - bounds_.minY) / kLairBlock; ++j) {
+        for (int i = std::max(0, x - kReach - bounds_.minX) / kLairBlock; i <= std::min(bounds_.sizeX, x + kReach - bounds_.minX) / kLairBlock; ++i) {
+            ++blocks_[static_cast<size_t>(j) * static_cast<size_t>(across) + static_cast<size_t>(i)];
+        }
+    }
+}
+
+uint32_t InsectLair::blockVersion(const CellRect& block) const {
+    const int across = bounds_.sizeX / kLairBlock + 1;
+    const size_t at = static_cast<size_t>((block.minY - bounds_.minY) / kLairBlock) * static_cast<size_t>(across) + static_cast<size_t>((block.minX - bounds_.minX) / kLairBlock);
+    return at < blocks_.size() ? blocks_[at] : 0u;
+}
+
+void InsectLair::setCut(int x, int y, uint8_t cut) {
+    if (rooms_.empty() || x < bounds_.minX || y < bounds_.minY || x >= bounds_.minX + bounds_.sizeX || y >= bounds_.minY + bounds_.sizeY) {
+        return;
+    }
+    if (cut_.empty()) {
+        cut_.assign(cell_.size(), 0);
+    }
+    uint8_t& slot = cut_[static_cast<size_t>(y - bounds_.minY) * static_cast<size_t>(bounds_.sizeX) + static_cast<size_t>(x - bounds_.minX)];
+    // Drawn in four steps, so that a burst of shots doesn't draw it anew for every bullet.
+    const bool seen = slot / 64 != cut / 64;
+    slot = cut;
+    if (seen) {
+        touch(x, y);
+    }
+}
+
+uint8_t InsectLair::cutOf(int x, int y) const {
+    if (cut_.empty() || x < bounds_.minX || y < bounds_.minY || x >= bounds_.minX + bounds_.sizeX || y >= bounds_.minY + bounds_.sizeY) {
+        return 0;
+    }
+    return cut_[static_cast<size_t>(y - bounds_.minY) * static_cast<size_t>(bounds_.sizeX) + static_cast<size_t>(x - bounds_.minX)];
+}
+
+float InsectLair::cutAt(float x, float y) const {
+    if (cut_.empty()) {
+        return 0.0f;
+    }
+    const float gx = x - 0.5f;
+    const float gy = y - 0.5f;
+    const int i = static_cast<int>(std::floor(gx));
+    const int j = static_cast<int>(std::floor(gy));
+    const float tx = gx - static_cast<float>(i);
+    const float ty = gy - static_cast<float>(j);
+    const auto at = [this](int a, int b) { return static_cast<float>(cutOf(a, b) / 64 * 64) / 192.0f; };
+    return lairMix(lairMix(at(i, j), at(i + 1, j), tx), lairMix(at(i, j + 1), at(i + 1, j + 1), tx), ty);
 }
 
 int InsectLair::roomAt(float x, float y) const {

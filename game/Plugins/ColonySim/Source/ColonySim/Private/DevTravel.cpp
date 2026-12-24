@@ -2,6 +2,7 @@
 // tile at once and home again, can't be hurt, and nobody turns hostile. The commands are GodModeCommand's SafeOn to Travel.
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -22,6 +23,7 @@
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/TransportPods.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 
 #include <algorithm>
@@ -62,6 +64,7 @@ void Sim::shareDevOptions() {
     narrator_->setPeace(dev_.peace);
     trade_->setPeace(dev_.peace);
     allies_->setPeace(dev_.peace);
+    convoys_->setPeace(dev_.peace);
 }
 
 void Sim::setDevOptions(bool safe, bool peace) {
@@ -302,6 +305,7 @@ void Sim::dropDevMaps() {
             used = used || !site.key.empty() || site.claimed;
         }
         if (!used) {
+            wildlife_->mapDropped(entry.tile);
             otherMaps_.erase(map);
         }
     }

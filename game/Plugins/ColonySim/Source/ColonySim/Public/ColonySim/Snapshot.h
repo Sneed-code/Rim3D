@@ -1,5 +1,7 @@
 #pragma once
 
+#include "ColonySim/Boats.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Arena.h"
 #include "ColonySim/Api.h"
@@ -611,6 +613,10 @@ struct ThingView {
     // and whether it is past their shoulders, so they swim (a swim animation, the body floating at the surface).
     float waterDepth = 0.0f;
     bool swimming = false;
+    // Swimming for fun (docs/design/pools.md): what it does in the water (SwimStroke in Pools.h, 0 none), and whether it has
+    // its swimwear on instead of its clothes (from the edge until it is out again).
+    uint8_t swimStroke = 0;
+    bool swimwear = false;
     // Pawns: dirt and blood on the body, its clothes and its melee weapon (docs/design/grime.md), each 0 clean to 1.
     // The blood is the Filth def `bloodFilth` (its `look` has the wet and dry colours) and `bloodAge` game seconds old
     // (it dries from wet to dry over Blood.DryMinutes); the weapon's likewise. A def that is not valid: no blood.
@@ -859,6 +865,43 @@ struct VisitView {
     std::vector<PersonForSaleView> people;
 };
 
+// Goods of the towns on their way over this map (docs/design/convoys.md, Convoys.h). Its people and goods are the visit `visit`.
+// Unreal draws the wagons (a pack animal and a truck are drawn as what they are) and the packs from `load`.
+struct ConvoyCarrierView {
+    uint8_t kind = 0;           // 0 a pack animal, 1 a drawn wagon, 2 a truck, 3 a car of a goods train, 255 not on the map
+    Entity beast = kNoEntity;
+    uint32_t craft = 0;
+    int car = -1;
+    float x = 0.0f;             // metres; of a wagon, its middle
+    float y = 0.0f;
+    float dirX = 1.0f;
+    float dirY = 0.0f;
+    float rolled = 0.0f;        // metres its wheels have turned
+    bool loaded = false;
+};
+struct ConvoyView {
+    uint32_t visit = 0;
+    uint8_t way = 0;            // ConvoyWay
+    uint8_t phase = 0;          // ConvoyPhase
+    std::string faction;
+    std::string from;           // the towns' names
+    std::string to;
+    float x = 0.0f;             // who walks in front, or where that one was last
+    float y = 0.0f;
+    Entity trader = kNoEntity;  // whom to talk to
+    int guards = 0;             // able people with it
+    float worth = 0.0f;
+    int pay = 0;                // for guarding it
+    bool hired = false;
+    bool hostile = false;
+    bool gives = false;         // they would hand the goods over now
+    bool robbers = false;       // some are on the map
+    std::string held;           // why it can't be unloaded, empty when it can
+    int64_t goesAt = 0;         // game second it goes on; 0: it isn't standing
+    std::vector<std::string> load;  // Things, the most worth first
+    std::vector<ConvoyCarrierView> carriers;
+};
+
 // A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
@@ -880,6 +923,57 @@ struct SeveredPieceView {
 // points (`yaw` radians, along (cos, sin) on the map), its pitch and roll (degrees), the fan rings' tilt (0 level to 1
 // cruise), the gear (1 down), the fans' spin (0 to 1), the turret's yaw off the nose and the gun's pitch (radians),
 // whether its gun fired this step, its phase (an AircraftPhase), hit points left (0 to 1), its rider and side.
+// Fishing and boats (docs/design/fishing.md, boats.md).
+struct FishingGroundView {
+    uint32_t id = 0;
+    CellRect rect;
+    bool on = true;
+    float keep = 0.5f;           // stops at this share of the most
+    float full = 0.0f;           // the water's fish now, of the most
+    WaterKind water = WaterKind::Pond;
+    std::vector<DefId> kinds;    // the commonest first, up to five
+};
+struct FishingLineView {
+    Entity pawn = kNoEntity;
+    float x = 0.0f;              // the float
+    float y = 0.0f;
+    bool bite = false;           // strike now
+    int steps = 0;               // since it was cast
+};
+struct ShoalView {
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+struct FishTrapView {
+    Entity trap = kNoEntity;
+    int held = 0;
+    int holds = 0;
+};
+struct BoatView {                // with its AircraftView of the same id
+    uint32_t craft = 0;
+    BoatTask task = BoatTask::None;
+    bool work = true;
+    float water = 0.0f;          // aboard: 1 sinks it
+    float surface = 0.0f;        // still water's height here
+    float waves = 0.0f;          // their height (boatWave)
+    float holdKg = 0.0f;
+    float holdMost = 0.0f;
+    BoatGoods hold;
+    BoatGoods wanted;
+    float goalX = 0.0f;
+    float goalY = 0.0f;
+};
+struct WatersView {
+    std::vector<FishingGroundView> grounds;
+    std::vector<FishingLineView> lines;
+    std::vector<ShoalView> shoals;
+    std::vector<FishTrapView> traps;
+    std::vector<BoatView> boats;
+    float windX = 0.0f;
+    float windY = 0.0f;
+};
+
 struct AircraftView {
     float fuel = -1.0f;   // 0 to 1 of its chemfuel tank, -1 for a machine that needs none
     uint32_t id = 0;
@@ -1535,8 +1629,32 @@ struct WireHandView {
     WirePose pose;
 };
 
+// A feast, wedding or holiday being made ready, held or cleared away (docs/design/gatherings.md): what Unreal puts round it.
+struct GatherPoleView {
+    CellPos cell;
+    bool up = false;
+    int32_t next = -1;  // the pole its bunting runs to, an index here; -1 none
+};
+struct GatherPlateView {
+    CellPos cell;  // of a table
+    DefId def;
+    int32_t nth = 0;  // the how manieth on this cell
+};
+struct GatheringView {
+    uint32_t id = 0;  // 0: none
+    DefId def;        // Gatherings def
+    uint8_t state = 0;  // GatherState
+    uint8_t act = 0;    // GatherAct, while `underway`
+    bool underway = false;
+    bool evening = false;  // the lanterns are lit
+    CellPos floor;
+    std::vector<GatherPoleView> poles;
+    std::vector<GatherPlateView> plates;
+};
+
 struct Snapshot {
     BinderView binders;
+    GatheringView gathering;
     std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
@@ -1613,6 +1731,7 @@ struct Snapshot {
     std::vector<AirdropView> airdrops;
     std::vector<OilLeak> oilLeaks;        // broken pipes and open ends that pour now
     std::vector<TarPatch> tar;            // the oil field's pools (docs/design/oil.md)
+    WatersView waters;
     std::vector<AircraftView> aircraft;  // flying machines, by id (docs/design/aircraft.md)
     std::vector<SeveredPieceView> severedPieces;  // by id
     // The colony alarm (docs/design/raids.md): on, and whether the player sounded it (only the
@@ -1628,6 +1747,7 @@ struct Snapshot {
     std::vector<std::vector<Entity>> controlGroups;
     ArenaView arena;                       // the city's bout on now (docs/design/arena.md); `open` false without one
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
+    std::vector<ConvoyView> convoys;       // goods wagons and goods trains here now (docs/design/convoys.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
     std::vector<StoryPlaceView> storyPlaces;

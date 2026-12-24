@@ -16,6 +16,7 @@
 namespace colony {
 
 class TalentSystem;
+class StateHasher;
 class HealthModel;
 class MoodSystem;
 class Things;
@@ -147,6 +148,19 @@ enum SeveredBit : uint16_t {
     // The trunk itself burst into gibs (sneed, 2026-11-22: overkill on a corpse carries until it is fully gibbed): the
     // body is gone; every other bit is set with it. Never on its own piece (the gibs are drawn, not kept).
     kSeveredTrunk = 1u << 9,
+    // The wings of a body that has them (Wings). They lie about like a limb.
+    kSeveredLeftWing = 1u << 10,
+    kSeveredRightWing = 1u << 11,
+};
+inline constexpr uint16_t kSeveredWings = kSeveredLeftWing | kSeveredRightWing;
+
+// On a body with wings of its own (flight.md "Losing a wing") once a wing was hurt. They are no parts of the RimWorld body it
+// has, so nothing counts them among its hit points: a blow that meets one hurts the body under it less. Every field is saved.
+struct Wings {
+    float hurt[2] = {0.0f, 0.0f};  // hit points gone, left then right; as many as it has and it is broken: no flying till it mends
+    bool lost[2] = {false, false};
+    int64_t hurtAt = -1;           // game second of the last blow to either
+    uint32_t hits = 0;             // blows that could have met one so far: their rolls
 };
 
 // A piece the killing blow took off a body (body-health.md part F): it lies where it fell until it has rotted away
@@ -329,6 +343,13 @@ public:
     // `tear` (a blast at a corpse): on a dead body all of it piles past 0, whatever hit points the zone had left.
     bool applyHit(Entity pawn, DefId damageType, float amount, int part, bool tear = false);
     // A dead body with zones (not the protagonist's) still takes bullets, blows and blasts (sneed, 2026-11-19).
+    // How much of what strikes its trunk or arms meets a wing, 0 for a body without any (FlightSystem::wingShare).
+    void setWings(std::function<float(Entity pawn)> share) { wingShare_ = std::move(share); }
+    // Whether both its wings are on and neither is broken. True for a body whose wings were never hurt.
+    bool wingsWhole(Entity pawn) const;
+    // Hit points of its two wings together.
+    float wingHitPoints(Entity pawn) const;
+    void hashWings(Entity pawn, StateHasher& h) const;
     bool takesCorpseHits(Entity pawn) const;
     // Takes off the piece body part `part` is on, as dismemberment would (the head for a part of the head; an arm or a
     // leg whole, or below the elbow or knee for a part there): the zeushammer's execution and head smash (sneed
@@ -579,6 +600,7 @@ private:
     std::function<bool(Entity)> paused_;
     TalentSystem* talents_ = nullptr;
     std::function<bool(Entity)> safe_;
+    std::function<float(Entity)> wingShare_;
     bool pulledBlow_ = false;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
@@ -586,6 +608,12 @@ private:
     std::vector<size_t> healable_;  // scratch for step: the injuries that can heal
     std::function<void(Entity, HealthMods&)> mods_;
     std::vector<DroppedPart> droppedParts_;
+
+    // A blow of `amount` at `part`: whether a wing took it, and what it leaves for the body under it.
+    bool hitWing(Entity pawn, Health& health, int part, DefId damageType, float& amount);
+    uint16_t severedLimbs(Entity pawn) const;  // severed() without the wings
+    void healWings(Entity pawn, Health& health, int64_t seconds);
+    void dropPiece(Entity pawn, uint16_t bit);
 
     // Works out pain, bleeding, capacities and what they mean (the death cause and whether the
     // pawn should be downed) into `health`'s derived fields. Changes nothing else.

@@ -41,6 +41,7 @@ Which clip plays for what is data: `data/defs/Motions/Motions.json` (one def per
 - **Nothing plays** for a pawn that is moving, hurt and down, drafted, fighting, in cover, climbing, swimming, riding,
   carried or stunned: it leaves the clip that very step and the clip fades out over its `fadeOut`. The body the player
   drives plays clips but is never moved or turned.
+- **Sitting at a table to chat** (`SitAtTable`) is SeatedIdle, hands on the table; a chair anywhere else keeps SofaSit.
 - **Unreal shows it.** `ASimPawnActor::UpdateMotionCue` runs one `colony::MotionTrack` per pawn: entry clip, main clip,
   exit clip, each starting where the last left off. Work with a tool goes through `UWorkToolSubsystem` (`"work": true`).
   A clip whose asset is missing falls back to the motion the game had before. Console: `Work.Mocap 0` turns the work
@@ -89,6 +90,10 @@ holds the tool.
   body is laid down. The old bend of the back only adds the last lean.
 - `"when": "sheltering"`: Cower, the unarmed once they stand in their alarm shelter (they count as drafted: this one motion
   is let through).
+- `"when": "petting"`: PetAnimal, someone with nothing to do whom a tame dog or cat has come to (animal-ways.md "Being
+  petted"). The body goes `apart` (at 1.80 m) from the animal's middle line, the clip runs on the animal's clock, and
+  `strokes` say when which hand lies on its back; how high that is comes from the animal's measured tubes
+  (`pairfit::strokeFit`), so a cat, a pup and a big dog all work. For a low one the back bends further.
 - `"when": "couple"`: PairCuddle, spouses or lovers side by side on one couch in their free time.
 - `hediffs` + `fromSeverity` (+ `every`): idle and drunk sways (alcohol from 0.4, "drunk"); food poisoning or a pounding
   hangover is sick for 9 s about every minute and a half. Only to look at: vomiting as a job is not built.
@@ -157,7 +162,25 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 15 | Getting on and off a horse (asked for by the riding work) | nothing | MountHorse, DismountHorse |
 | 16 | Training an animal (points at the floor, palm up for stay, two pats) | OfferFeed | TrainAnimal |
 | 17 | Handing food or a thing over (`FeedPawn`, giving) | nothing | HandOver |
-| 18 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+| 18 | Petting a dog or cat: kneels, strokes a back 0.45 m high, pats with the other hand, stands up | nothing | PetAnimal |
+| 19 | Sitting at a table, hands resting on it | nothing | SeatedIdle (loop) |
+| 20 | Operating (remake: patient and surgeon close together; the surgeon stands at the patient's head) | the old clip had them too far apart | PairSurgery (loop; table top 0.75 m real, PairSurgeryPartner lies on it) |
+| 21 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+
+### From real recordings (2026-12-24)
+
+The CMU motion capture library (free for any use) has whole people and pairs; look there before filming. `tools/mocap/cmu_take.py`
+fetches a take and writes it where `clip_clean.py` looks (`cmu_<take>` in `assets/mocap_clips.json`); fingers are not recorded.
+
+| Clip | What | Take |
+| --- | --- | --- |
+| DanceCharleston, DanceTwist, DanceStep, DanceSalsa, DanceSalsaLead | dancing alone, loops (the last has a deep lunge) | 103_03, 141_12, 111_05, 61_12, 60_02 |
+| DrinkStanding | takes a bottle or cup, drinks it standing, right hand | 79_33 |
+| PlayViolin, PlayDrums | playing on one's feet, loops | 80_36, 80_13 |
+| GiveSpeech | talking to a crowd with the right hand, loop | 80_14 |
+| Cheer | throws the arms up, glad, several times | 79_69 |
+
+The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py pairs`: 8 to 18 cm of clipping between different body sizes.
 
 Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
 kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin

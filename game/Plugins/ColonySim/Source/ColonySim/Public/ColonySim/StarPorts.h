@@ -51,6 +51,8 @@ public:
     // A machine of any side on the pad (parked, landing or taking off), or null.
     const Aircraft* onPad(const StarPad& pad) const;
     // Where a robotics facility's cell sets a finished robot down, facing its way out (robots.md); false for other benches.
+    bool slipway(Entity bench, float& x, float& y, float& yaw) const;
+    const Aircraft* boatAt(float x, float y) const;
     bool robotOutput(Entity bench, float& x, float& y, float& yaw) const;
     // Turns that spot into the robot's first post: the nearest free place in rows before it.
     void robotPost(Entity bench, float& x, float& y, float yaw) const;

@@ -16,10 +16,13 @@
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 
+#include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Defs.h"
+#include "ColonySim/Events.h"
 #include "ColonySim/InsectLair.h"
 #include "ColonySim/LairMesh.h"
 #include "ColonySim/Map.h"
@@ -41,6 +44,7 @@ struct FLairBlockBuild
 	TArray<int32> Triangles;
 	TArray<int32> Film;  // of a growth: the thin skins between its tendons
 	bool bGrowth = false;
+	std::vector<colony::LairPiece> Litter;  // what lies about in the block, with its skin
 };
 
 namespace
@@ -50,6 +54,7 @@ namespace
 
 	constexpr float InsectLairVoxel = 0.4f;
 	constexpr float InsectLairGrowthVoxel = 0.26f;
+	constexpr int32 InsectLairThreads = 3;  // blocks worked out at once after a change
 	constexpr float InsectLairGrowthSeenCm = 11000.0f;
 	const TCHAR* const InsectLairHidePath = TEXT("/Game/Rim3D/Generated/Lair/M_LairHide.M_LairHide");
 	const TCHAR* const InsectLairFilmPath = TEXT("/Game/Rim3D/Generated/Lair/M_LairFilm.M_LairFilm");
@@ -154,10 +159,18 @@ void UInsectLairSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Bridge = Collection.InitializeDependency<USimSubsystem>();
+	if (USimSubsystem* Sim = Bridge.Get())
+	{
+		EventHandle = Sim->OnSimEvent.AddUObject(this, &UInsectLairSubsystem::OnSimEvent);
+	}
 }
 
 void UInsectLairSubsystem::Deinitialize()
 {
+	if (USimSubsystem* Sim = Bridge.Get())
+	{
+		Sim->OnSimEvent.Remove(EventHandle);
+	}
 	Reset();
 	Super::Deinitialize();
 }
@@ -191,7 +204,12 @@ void UInsectLairSubsystem::Reset()
 	LampPod.Reset();
 	LampNow.Reset();
 	Pods.Reset();
+	PodOut.Reset();
 	PodCold.Reset();
+	Blocks.Reset();
+	Placed.Reset();
+	LitterKinds.Reset();
+	PropsSeen = 0;
 	Pending.Reset();  // what is still being worked out holds its own copy of the lair, and is dropped when done
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -225,36 +243,161 @@ void UInsectLairSubsystem::RebuildAll()
 	Holder->SetActorLabel(TEXT("InsectLair"));
 #endif
 	SkinMaterial = LoadObject<UMaterialInterface>(nullptr, InsectLairSkinPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
-	// A copy for the threads, so a new game can't take it away.
-	const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> Lair = MakeShared<const colony::InsectLair, ESPMode::ThreadSafe>(Sim.map().lair());
-	for (const colony::CellRect& Block : colony::lairBlocks(*Lair))
-	{
-		Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairSkin(colony::lairMesh(*Lair, Block, InsectLairVoxel)); }));
-	}
 	HideMaterial = LoadObject<UMaterialInterface>(nullptr, InsectLairHidePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	FilmMaterial = LoadObject<UMaterialInterface>(nullptr, InsectLairFilmPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
-	if (HideMaterial && FilmMaterial)
-	{
-		for (const colony::CellRect& Block : colony::lairBlocks(*Lair))
-		{
-			Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairGrown(colony::lairGrowth(*Lair, Block, InsectLairGrowthVoxel)); }));
-		}
-	}
-	else
+	if (!HideMaterial || !FilmMaterial)
 	{
 		UE_LOG(LogInsectLair, Warning, TEXT("Insect lair: no hide material (run the lair-hide-art step); its walls stay bare earth"));
 	}
-	Stats.BlocksWanted = Pending.Num() + 1;
+	FindBlocks(Sim.map().lair());
+	// A copy for the threads, so a new game can't take it away, nor somebody digging change it under their hands.
+	const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> Lair = MakeShared<const colony::InsectLair, ESPMode::ThreadSafe>(Sim.map().lair());
+	for (int32 I = 0; I < Blocks.Num(); ++I)
+	{
+		StartBlock(I, Lair);
+	}
+	Stats.BlocksWanted = Blocks.Num();
 	Upload(*InsectLairSkin(colony::lairMouthLid(Sim.map())));  // the earth over the way in
 	PlacePieces(Sim.map());
 }
 
-void UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
+void UInsectLairSubsystem::FindBlocks(const colony::InsectLair& Lair)
+{
+	for (const colony::CellRect& Rect : colony::lairBlocks(Lair))
+	{
+		if (!Blocks.ContainsByPredicate([&Rect](const FBlock& Known) { return Known.MinX == Rect.minX && Known.MinY == Rect.minY; }))
+		{
+			FBlock& Block = Blocks.AddDefaulted_GetRef();
+			Block.MinX = Rect.minX;
+			Block.MinY = Rect.minY;
+			Block.SizeX = Rect.sizeX;
+			Block.SizeY = Rect.sizeY;
+			Block.Version = MAX_uint32;  // not drawn yet
+		}
+	}
+}
+
+void UInsectLairSubsystem::StartBlock(int32 Index, const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe>& Lair)
+{
+	FBlock& Block = Blocks[Index];
+	const colony::CellRect Rect{Block.MinX, Block.MinY, Block.SizeX, Block.SizeY};
+	Block.Version = Lair->blockVersion(Rect);
+	Block.bWorking = true;
+	const bool bHide = HideMaterial != nullptr && FilmMaterial != nullptr;
+	const auto Work = [Lair, Rect, bHide]() -> FBlockPair
+	{
+		FBlockPair Out;
+		Out.Key = InsectLairSkin(colony::lairMesh(*Lair, Rect, InsectLairVoxel));
+		Out.Key->Litter = colony::lairLitter(*Lair, Rect);
+		if (bHide)
+		{
+			Out.Value = InsectLairGrown(colony::lairGrowth(*Lair, Rect, InsectLairGrowthVoxel));
+		}
+		return Out;
+	};
+	// The whole lair may wait its turn at the start of a game. A change is waited for by somebody with a pick in hand: its own
+	// thread, because Unreal's distance field builds can hold the pool for many seconds.
+	const bool bFirst = !Block.Skin.IsValid() && !Block.Grown.IsValid();
+	Pending.Emplace(Index, Async(bFirst ? EAsyncExecution::ThreadPool : EAsyncExecution::Thread, Work));
+}
+
+bool UInsectLairSubsystem::IsUpToDate() const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (!IsBuilt() || !Source || Source->GetSim() != BuiltSim)
+	{
+		return false;
+	}
+	if (!Holder)
+	{
+		return true;
+	}
+	const colony::InsectLair& Lair = BuiltSim->map().lair();
+	for (const FBlock& Block : Blocks)
+	{
+		if (Block.Version != Lair.blockVersion(colony::CellRect{Block.MinX, Block.MinY, Block.SizeX, Block.SizeY}))
+		{
+			return false;
+		}
+	}
+	return PropsSeen == Lair.propsVersion();
+}
+
+void UInsectLairSubsystem::UpdateChanged(const colony::InsectLair& Lair)
+{
+	if (PropsSeen != Lair.propsVersion())
+	{
+		PropsSeen = Lair.propsVersion();
+		for (int32 I = Placed.Num() - 1; I >= 0; --I)
+		{
+			const FPlaced Piece = Placed[I];
+			if (Piece.Prop < 0 || static_cast<size_t>(Piece.Prop) >= Lair.props().size() || !Lair.props()[static_cast<size_t>(Piece.Prop)].gone)
+			{
+				continue;
+			}
+			// Shrunk to nothing rather than taken out, which would renumber the others.
+			if (UInstancedStaticMeshComponent* Component = Piece.Component.Get())
+			{
+				FTransform At;
+				Component->GetInstanceTransform(Piece.Instance, At);
+				At.SetScale3D(FVector::ZeroVector);
+				Component->UpdateInstanceTransform(Piece.Instance, At, false, true, true);
+			}
+			if (PodOut.IsValidIndex(Piece.Pod))
+			{
+				PodOut[Piece.Pod] = true;
+			}
+			++Stats.PiecesGone;
+			Placed.RemoveAtSwap(I);
+		}
+	}
+	if (Pending.Num() >= InsectLairThreads)
+	{
+		return;
+	}
+	TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe> Copy;
+	bool bLooked = false;
+	for (int32 I = 0; I < Blocks.Num() && Pending.Num() < InsectLairThreads; ++I)
+	{
+		if (Blocks[I].bWorking || Blocks[I].Version == Lair.blockVersion(colony::CellRect{Blocks[I].MinX, Blocks[I].MinY, Blocks[I].SizeX, Blocks[I].SizeY}))
+		{
+			continue;
+		}
+		if (!bLooked)
+		{
+			bLooked = true;
+			FindBlocks(Lair);  // a tunnel may be dug into a part that had nothing in it
+			Copy = MakeShared<const colony::InsectLair, ESPMode::ThreadSafe>(Lair);
+		}
+		StartBlock(I, Copy);
+	}
+}
+
+void UInsectLairSubsystem::OnSimEvent(const colony::Event& Event)
+{
+	// What bursts, bursts wet; earth and stone crumble. The things it leaves fall out of the cell by themselves.
+	const USimSubsystem* Source = Bridge.Get();
+	UBlastFxSubsystem* Blast = GetWorld() ? GetWorld()->GetSubsystem<UBlastFxSubsystem>() : nullptr;
+	if (Event.type != colony::EventType::CellMined || Event.cell.level != colony::Map::kDeepLevel || !Source || !Source->GetSim() || !Blast || !Holder)
+	{
+		return;
+	}
+	const std::string& Name = Source->GetSim()->defs().get(Event.def).defName();
+	const bool bNest = Name.starts_with("Nest_");
+	const bool bDry = Name == "Nest_Bones" || Name == "Nest_Husks" || Name == "Nest_Root";
+	const EImpactDust Dust = !bNest ? EImpactDust::Soil : bDry ? EImpactDust::Wood : EImpactDust::Slime;
+	const FVector Foot = Source->SimToWorld(static_cast<float>(Event.cell.x) + 0.5f, static_cast<float>(Event.cell.y) + 0.5f, Event.cell.level);
+	for (int32 I = 0; I < (bNest ? 2 : 3); ++I)
+	{
+		Blast->AddSurfaceImpact(Foot + FVector(0.0, 0.0, 35.0 + 60.0 * I), FVector::UpVector, FVector::UpVector, bNest ? 1.4f : 1.8f, Dust);
+	}
+}
+
+UProceduralMeshComponent* UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
 {
 	if (Build.Triangles.IsEmpty() && Build.Film.IsEmpty())
 	{
-		++Stats.Blocks;
-		return;
+		return nullptr;
 	}
 	const double Start = FPlatformTime::Seconds();
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder, MakeUniqueObjectName(Holder, UProceduralMeshComponent::StaticClass(), TEXT("LairSkin")));
@@ -298,19 +441,18 @@ void UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
 			Mesh->CreateMeshSection(1, Positions, Triangles, Normals, UV0, UV1, None, None, Colors, TArray<FProcMeshTangent>(), false);
 			Mesh->SetMaterial(1, FilmMaterial);
 		}
-		++Stats.Blocks;
 		Stats.GrowthTriangles += (Build.Triangles.Num() + Build.Film.Num()) / 3;
 		Stats.SlowestUploadMs = FMath::Max(Stats.SlowestUploadMs, (FPlatformTime::Seconds() - Start) * 1000.0);
-		return;
+		return Mesh;
 	}
 	Mesh->CreateMeshSection(0, Build.Positions, Build.Triangles, Build.Normals, Build.UV0, Build.UV1, Build.UV2, TArray<FVector2D>(), Build.Colors, TArray<FProcMeshTangent>(), false);
 	if (SkinMaterial)
 	{
 		Mesh->SetMaterial(0, SkinMaterial);
 	}
-	++Stats.Blocks;
 	Stats.Triangles += Build.Triangles.Num() / 3;
 	Stats.SlowestUploadMs = FMath::Max(Stats.SlowestUploadMs, (FPlatformTime::Seconds() - Start) * 1000.0);
+	return Mesh;
 }
 
 UInstancedStaticMeshComponent* UInsectLairSubsystem::NewPieces(UStaticMesh* Mesh, bool bShadow, float CullCm)
@@ -352,18 +494,28 @@ void UInsectLairSubsystem::PlacePieces(const colony::Map& Map)
 		const bool bSmall = Piece.kind == colony::LairPropKind::Husks || Piece.kind == colony::LairPropKind::Bones || Piece.kind == colony::LairPropKind::Glow;
 		const FVector At(Piece.x * 100.0, Piece.y * 100.0, Piece.z * 100.0);
 		const FRotator Turn(0.0, Piece.yawDeg, 0.0);
+		FPlaced Known;
+		Known.Prop = Piece.prop;
 		if (UInstancedStaticMeshComponent* Component = Find(UTF8_TO_TCHAR(Piece.name.c_str()), !bSmall, bSmall ? 9000.0f : 16000.0f))
 		{
-			Component->AddInstance(FTransform(Turn, At, FVector(Piece.scale, Piece.scale * FlipY, Piece.scaleUp)));
+			Known.Component = Component;
+			Known.Instance = Component->AddInstance(FTransform(Turn, At, FVector(Piece.scale, Piece.scale * FlipY, Piece.scaleUp)));
 			++Stats.Pieces;
 		}
 		if (Piece.kind == colony::LairPropKind::Glow)
 		{
 			// A little in front of the cluster, or its own skin would shade it.
+			Known.Pod = Pods.Num();
+			PodOut.Add(false);
 			Pods.Add(Origin + At + Turn.RotateVector(FVector(0.0, -45.0, 0.0)) + FVector(0.0, 0.0, 25.0));
 			PodCold.Add(Piece.cold);
 		}
+		if (Known.Prop >= 0)
+		{
+			Placed.Add(Known);
+		}
 	}
+	PropsSeen = Lair.propsVersion();
 	Stats.Pods = Pods.Num();
 	if (UInstancedStaticMeshComponent* Boulders = Find(TEXT("Talus_BoulderBig"), true, 60000.0f))
 	{
@@ -380,6 +532,62 @@ void UInsectLairSubsystem::PlacePieces(const colony::Map& Map)
 			Boulders->SetCustomData(Instance, TArrayView<const float>(Look, 7), true);
 			++Stats.Pieces;
 		}
+	}
+}
+
+void UInsectLairSubsystem::PlaceLitter(FBlock& Block, const FLairBlockBuild& Build)
+{
+	constexpr float SeenCm = 4500.0f;
+	// What lay there before is shrunk away and its instance used again: taking one out would renumber the others.
+	for (const TPair<FString, int32>& Old : Block.Litter)
+	{
+		FLitterKind* Kind = LitterKinds.Find(Old.Key);
+		if (UInstancedStaticMeshComponent* Component = Kind ? Kind->Component.Get() : nullptr)
+		{
+			Component->UpdateInstanceTransform(Old.Value, FTransform(FQuat::Identity, FVector::ZeroVector, FVector::ZeroVector), false, true, true);
+			Kind->Free.Add(Old.Value);
+			--Stats.Litter;
+		}
+	}
+	Block.Litter.Reset();
+	for (const colony::LairPiece& Piece : Build.Litter)
+	{
+		const FString Name = UTF8_TO_TCHAR(Piece.name.c_str());
+		FLitterKind* Kind = LitterKinds.Find(Name);
+		if (!Kind)
+		{
+			Kind = &LitterKinds.Add(Name);
+			UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Buildings/%s/SM_%s.SM_%s"), *Name, *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Mesh)
+			{
+				Kind->Component = NewPieces(Mesh, false, SeenCm);
+			}
+			else
+			{
+				++Stats.KindsMissing;
+				UE_LOG(LogInsectLair, Warning, TEXT("Insect lair: no mesh %s (run the lair-kit-art step); it is left out"), *Name);
+			}
+		}
+		UInstancedStaticMeshComponent* Component = Kind->Component.Get();
+		if (!Component)
+		{
+			continue;
+		}
+		// It lies with the floor. Its front came through the import turned to +Y, as the big pieces'.
+		const FQuat Lean = FQuat::FindBetweenNormals(FVector::UpVector, FVector(Piece.upX, Piece.upY, 1.0).GetSafeNormal());
+		const FTransform At(Lean * FRotator(0.0, Piece.yawDeg, 0.0).Quaternion(), FVector(Piece.x, Piece.y, Piece.z) * 100.0, FVector(Piece.scale, -Piece.scale, Piece.scaleUp));
+		int32 Instance = INDEX_NONE;
+		if (!Kind->Free.IsEmpty())
+		{
+			Instance = Kind->Free.Pop();
+			Component->UpdateInstanceTransform(Instance, At, false, true, true);
+		}
+		else
+		{
+			Instance = Component->AddInstance(At);
+		}
+		Block.Litter.Emplace(Name, Instance);
+		++Stats.Litter;
 	}
 }
 
@@ -421,7 +629,7 @@ void UInsectLairSubsystem::UpdateLights(float DeltaTime)
 	for (int32 I = 0; I < Pods.Num(); ++I)
 	{
 		const double D = FVector::DistSquared(Pods[I], Eye);
-		if (D < Reach * Reach)
+		if (!PodOut[I] && D < Reach * Reach)
 		{
 			Near.Add({D, I});
 		}
@@ -543,14 +751,37 @@ void UInsectLairSubsystem::Tick(float DeltaTime)
 	}
 	for (int32 I = 0; I < Pending.Num(); ++I)
 	{
-		if (Pending[I].IsReady())
+		if (Pending[I].Value.IsReady())
 		{
-			const TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> Build = Pending[I].Get();
+			const FBlockPair Build = Pending[I].Value.Get();
+			FBlock& Block = Blocks[Pending[I].Key];
 			Pending.RemoveAtSwap(I);
-			Upload(*Build);
+			Block.bWorking = false;
+			// The old one goes in the same frame, so there is never a hole in the wall nor two of it.
+			UProceduralMeshComponent* const Before[2] = {Block.Skin.Get(), Block.Grown.Get()};
+			Stats.Redrawn += Before[0] || Before[1] ? 1 : 0;
+			Stats.Blocks += Before[0] || Before[1] ? 0 : 1;
+			Block.Skin = Upload(*Build.Key);
+			PlaceLitter(Block, *Build.Key);
+			Block.Grown = Build.Value ? Upload(*Build.Value) : nullptr;
+			for (UProceduralMeshComponent* Old : Before)
+			{
+				if (Old)
+				{
+					for (int32 Section = 0; Section < Old->GetNumSections(); ++Section)
+					{
+						if (const FProcMeshSection* Gone = Old->GetProcMeshSection(Section))
+						{
+							(Old == Before[0] ? Stats.Triangles : Stats.GrowthTriangles) -= Gone->ProcIndexBuffer.Num() / 3;
+						}
+					}
+					Old->DestroyComponent();
+				}
+			}
 			break;  // one a frame
 		}
 	}
+	UpdateChanged(Source->GetSim()->map().lair());
 	SinceScan += DeltaTime;
 	UpdateLights(DeltaTime);
 	UpdateGroundHidden();

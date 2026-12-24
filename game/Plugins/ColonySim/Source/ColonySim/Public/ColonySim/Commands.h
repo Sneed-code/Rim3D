@@ -574,6 +574,23 @@ struct InteractCommand {
     int outcome = -1;
 };
 
+// The player's word on concubines (docs/design/concubines.md): suggests that `asker` asks `other` to be concubine and
+// partner, or, with `end`, that the two part. A suggestion only: the asker must want to and the other answers for
+// itself. Fails, saying why, if either is not a free adult of a clear mind, or the asker doesn't want to.
+struct SuggestConcubineCommand {
+    Entity asker = kNoEntity;
+    Entity other = kNoEntity;
+    bool end = false;
+};
+
+// Offers a woman the concubine role (docs/design/concubines.md "The role"), or takes it that she gives it up (`on` false).
+// She takes or turns down the offer by her own mind; giving it up always works. Fails, saying why, if she isn't a free
+// adult woman in a state to answer, or said no not long ago.
+struct ConcubineRoleCommand {
+    Entity pawn = kNoEntity;
+    bool on = true;
+};
+
 // The protagonist's dodge roll (P2, docs/design/shooter-feel.md): a start-up, a roll of a few metres
 // in the direction (dx, dy) (any length; not a number, or zero, is a backstep away from where the
 // pawn faces) in which bullets pass through the pawn for a short window, then a recovery in which it
@@ -1567,6 +1584,21 @@ struct WireCommand {
     uint32_t wire = 0;
 };
 
+// Fishing and boats (docs/design/fishing.md, boats.md), one command for them all. `action`: "ground" marks `rect` for fishing;
+// "removeGround" and "setGround" (x: 1 on, 0 off; y: the share of the fish to leave) for the ground with id `boat`; "cast" (to
+// x, y), "strike" and "reel" for the player's own line; for the boat `boat`: "sail" to x, y, "stop", "work" (value 1: the
+// colony's fishers may take it out), "load" (`value` of `item`, 0 no more), "unload".
+struct WaterOrderCommand {
+    std::string action;
+    Entity pawn = kNoEntity;
+    uint32_t boat = 0;
+    CellRect rect;
+    float x = 0.0f;
+    float y = 0.0f;
+    int value = 0;
+    std::string item;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1664,6 +1696,17 @@ struct AllyCommand {
     int size = 1;
 };
 
+// Goods on the road (docs/design/convoys.md, Convoys.h). `visit` is the convoy, `pawn` one of the colony's near it. "hail": it
+// stops to talk, again: it goes on. "guard": the colony takes the job. "demand": hand it over. "attack". "unload": the goods come
+// off its `carrier`, once nobody defends it. `map` as in AllyCommand.
+struct ConvoyCommand {
+    int map = -1;
+    std::string action;
+    uint32_t visit = 0;
+    Entity pawn = kNoEntity;
+    int carrier = 0;
+};
+
 // A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
 // splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
 // way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
@@ -1675,6 +1718,20 @@ struct CommanderCommand {
     CellPos cell;
     std::string style;
     uint32_t side = 0;
+};
+
+// Feasts, weddings and holidays (docs/design/gatherings.md). `id` is the gathering's. Plan: `text` a Gatherings kind, `other` the
+// faction to ask along. CallOff, PutOff (a day). Invite: `other` a faction, empty for nobody. Place: `thing` a table or campfire.
+// Toast: `thing` the one the player walks raises a cup. Option: `text` holidays, weddings, harvest or guests, `on`. Now: `text`
+// is held at once with a full table (the developer menu).
+enum class GatheringAction : uint8_t { Plan, CallOff, PutOff, Invite, Place, Toast, Option, Now };
+struct GatheringCommand {
+    GatheringAction action = GatheringAction::Plan;
+    uint32_t id = 0;
+    std::string text;
+    std::string other;
+    Entity thing = kNoEntity;
+    bool on = false;
 };
 
 // New commands go at the end: a save names a command by its place in this list.
@@ -1698,7 +1755,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SpendTalentPointCommand, UseTalentMoveCommand, AddTalentXpCommand, RearmTrapCommand,
                              CarryWeaponCommand, SwitchWeaponCommand, CreateGrowingZoneCommand,
                              RemoveGrowingZoneCellsCommand, SetGrowingZoneCropCommand, IgniteCommand,
-                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SetPrisonerModeCommand,
+                             SetHomeAreaCommand, SetMedicalCareCommand, InteractCommand, SuggestConcubineCommand, ConcubineRoleCommand, SetPrisonerModeCommand,
                              SetPrisonBedCommand, PlaceUpperFloorCommand, SetRefuelCommand, SetBillOptionsCommand,
                              MoveBillCommand, StartMentalBreakCommand, EndMentalBreakCommand,
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
@@ -1724,7 +1781,8 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              ClaimPlaceCommand, QuestTuningCommand,
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
-                             SlaveCommand>;
+                             SlaveCommand,
+                             WaterOrderCommand, GatheringCommand, ConvoyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

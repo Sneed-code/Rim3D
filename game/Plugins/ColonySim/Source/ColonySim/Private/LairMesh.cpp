@@ -41,11 +41,67 @@ float lairMeshNoise(float x, float y, float z, float size) {
     return out;
 }
 
+// Broken earth: each clod came away as a whole and left its own flat, tilted face, 0 to 1 deep.
+float lairMeshClod(float x, float y, float z) {
+    constexpr float kSize = 0.95f;
+    const float qx = x / kSize;
+    const float qy = y / kSize;
+    const float qz = z / (kSize * 0.75f);
+    const int ix = static_cast<int>(std::floor(qx));
+    const int iy = static_cast<int>(std::floor(qy));
+    const int iz = static_cast<int>(std::floor(qz));
+    float nearest = 1.0e9f;
+    float deep = 0.0f;
+    for (int k = 0; k < 27; ++k) {
+        const int cx = ix + k % 3 - 1;
+        const int cy = iy + (k / 3) % 3 - 1;
+        const int cz = iz + k / 9 - 1;
+        const float dx = static_cast<float>(cx) + lairMeshHash(cx, cy, cz) - qx;
+        const float dy = static_cast<float>(cy) + lairMeshHash(cy + 71, cz, cx) - qy;
+        const float dz = static_cast<float>(cz) + lairMeshHash(cz, cx + 37, cy) - qz;
+        const float d = dx * dx + dy * dy + dz * dz;
+        if (d < nearest) {
+            nearest = d;
+            const float tilt = lairMeshHash(cx + 5, cy, cz + 13) - 0.5f;
+            const float turn = lairMeshHash(cx, cy + 9, cz + 29) - 0.5f;
+            deep = lairMeshHash(cx + 113, cy, cz) + 0.5f * (tilt * (dx + dy) + turn * dz);
+        }
+    }
+    return std::clamp(deep, 0.0f, 1.0f);
+}
+
 struct LairColumn {
     float floor = 0.0f;
     float ceiling = 0.0f;
     float deep = 0.0f;
+    float torn = 0.0f;  // dug or blasted here: broken faces, not scoops
+    float most = 9.0f;  // how far open it may look: a wall one cell thick stays a wall
 };
+
+LairColumn lairMeshColumn(const InsectLair& lair, float x, float y) {
+    LairColumn c{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)};
+    // The face of a dug wall stands in earth nobody has touched: look a step round for what was dug.
+    constexpr float kStep = 0.8f;
+    const float cut = std::max({lair.cutAt(x, y), lair.cutAt(x - kStep, y), lair.cutAt(x + kStep, y), lair.cutAt(x, y - kStep), lair.cutAt(x, y + kStep)});
+    c.torn = std::min(1.0f, cut * 1.6f);
+    if (c.torn > 0.05f && c.deep > -1.2f) {
+        // The hive's walls arch down to the floor; a broken one stands up straight, and it is the clods that shape its face.
+        c.ceiling = std::max(c.ceiling, c.floor + c.torn * (2.15f + 0.5f * lairMeshNoise(x, y, 3.0f, 1.6f)));
+    }
+    const int cx = static_cast<int>(std::floor(x));
+    const int cy = static_cast<int>(std::floor(y));
+    if (c.torn > 0.05f && !lair.floorCell(cx, cy)) {
+        const float tx = x - static_cast<float>(cx);
+        const float ty = y - static_cast<float>(cy);
+        if (lair.floorCell(cx - 1, cy) && lair.floorCell(cx + 1, cy)) {
+            c.most = std::min(c.most, 0.30f - std::min(tx, 1.0f - tx));
+        }
+        if (lair.floorCell(cx, cy - 1) && lair.floorCell(cx, cy + 1)) {
+            c.most = std::min(c.most, 0.30f - std::min(ty, 1.0f - ty));
+        }
+    }
+    return c;
+}
 
 // Earth above 0, open below. The walls are dug in scoops: only ever a little further out than the shape one walks in.
 float lairMeshField(const LairColumn& c, float x, float y, float z) {
@@ -62,9 +118,14 @@ float lairMeshField(const LairColumn& c, float x, float y, float z) {
     const float scoop = lairMeshNoise(x, y, z * 1.25f, 1.7f);
     const float claw = lairMeshNoise(x * 1.0f, y * 1.0f, z * 0.45f, 0.62f);
     const float bite = std::clamp((scoop - 0.32f) * 2.6f, 0.0f, 1.0f);  // scoops with an edge between them, not waves
-    const float out = up * (0.40f * bite * bite * (3.0f - 2.0f * bite) + 0.15f * claw);
+    float out = up * (0.40f * bite * bite * (3.0f - 2.0f * bite) + 0.15f * claw);
+    if (c.torn > 0.05f) {
+        // Clods have come out of it, some deep and some hardly: broken faces with ledges between them.
+        const float broken = up * (0.95f * lairMeshClod(x, y, z) + 0.12f * claw);
+        out += c.torn * (broken - out);
+    }
     // Above the floor's edge the wall is a face, not a line where floor and ceiling touch: that is what `deep` is for.
-    const float wall = -(c.deep + out);
+    const float wall = -std::min(c.deep + out, c.most);
     const float roof = z - (c.ceiling + out);
     return std::max({c.floor - z, c.deep > 0.0f ? roof : std::max(wall, roof), wall});
 }
@@ -231,7 +292,7 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
             const float x = x0 + voxel * static_cast<float>(i);
             const float y = y0 + voxel * static_cast<float>(j);
             LairColumn& c = columns[static_cast<size_t>(j) * row + static_cast<size_t>(i)];
-            c = LairColumn{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)};
+            c = lairMeshColumn(lair, x, y);
             if (c.deep > -1.2f) {
                 low = std::min(low, c.floor);
                 high = std::max(high, std::max(c.floor + 2.0f, c.ceiling));
@@ -249,10 +310,8 @@ LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel) {
         [&](float x, float y) { return lair.pastSeam(x, y) >= -0.55f; });
 }
 
-namespace {
-
-// Sacs of cold light in the hive's hide, high on the walls where it breeds: clusters, never in a walker's way.
-void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
+// Clusters in the hive's hide, never in a walker's way.
+void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& out) {
     const CellRect b = lair.bounds();
     const size_t before = out.size();
     for (size_t r = 0; r < lair.rooms().size(); ++r) {
@@ -275,7 +334,7 @@ void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
                 continue;
             }
             float z = lair.floorAt(x, y) + 2.45f + 1.1f * lairMeshHash(k, static_cast<int>(r), 83);
-            for (int step = 0; step < 30 && lairMeshField(LairColumn{lair.floorAt(x, y), lair.ceilingAt(x, y), lair.in(x, y)}, x, y, z) < 0.0f; ++step) {
+            for (int step = 0; step < 30 && lairMeshField(lairMeshColumn(lair, x, y), x, y, z) < 0.0f; ++step) {
                 x -= gx / len * 0.08f;
                 y -= gy / len * 0.08f;
             }
@@ -283,40 +342,52 @@ void lairSacs(const InsectLair& lair, std::vector<LairPiece>& out) {
                 continue;  // that was the ceiling, not a wall
             }
             z = std::max(z, lair.floorAt(x, y) + 2.3f);  // the floor may climb toward the wall
-            LairPiece q;
+            LairProp q;
             q.kind = LairPropKind::Glow;
             q.cold = true;
-            q.name = std::string("LK_sac_") + static_cast<char>('A' + k % 3);
             q.x = x;
             q.y = y;
             q.z = z;
             q.room = static_cast<int>(r);
+            q.nx = gx / len;
+            q.ny = gy / len;
             q.scale = 0.75f + 0.55f * lairMeshHash(k, static_cast<int>(r), 84);
-            q.scaleUp = q.scale;
-            q.yawDeg = std::atan2(gy, gx) * 57.29578f + 90.0f;
-            const bool apart = std::none_of(out.begin() + static_cast<std::ptrdiff_t>(before), out.end(), [&](const LairPiece& o) {
+            q.seed = static_cast<uint32_t>(k);
+            const bool apart = std::none_of(out.begin() + static_cast<std::ptrdiff_t>(before), out.end(), [&](const LairProp& o) {
                 return (o.x - q.x) * (o.x - q.x) + (o.y - q.y) * (o.y - q.y) < 1.5f * 1.5f;
             });
             if (apart) {
-                out.push_back(std::move(q));
+                out.push_back(q);
                 ++made;
             }
         }
     }
 }
 
-}  // namespace
+bool lairOpenAt(const InsectLair& lair, float x, float y, float z) { return lairMeshField(lairMeshColumn(lair, x, y), x, y, z) < 0.0f; }
+
+float lairRoofAt(const InsectLair& lair, float x, float y) {
+    const LairColumn c = lairMeshColumn(lair, x, y);
+    float z = c.ceiling;
+    while (z < c.ceiling + 0.8f && lairMeshField(c, x, y, z) < 0.0f) {
+        z += 0.05f;
+    }
+    return z;
+}
 
 std::vector<LairPiece> lairPieces(const InsectLair& lair) {
     std::vector<LairPiece> out;
     out.reserve(lair.props().size());
-    for (const LairProp& p : lair.props()) {
-        if (p.kind == LairPropKind::Mound || p.kind == LairPropKind::Loot || p.kind == LairPropKind::Column) {
+    for (size_t i = 0; i < lair.props().size(); ++i) {
+        const LairProp& p = lair.props()[i];
+        if (p.gone || p.kind == LairPropKind::Mound || p.kind == LairPropKind::Loot || p.kind == LairPropKind::Column) {
             continue;  // buildings, items, and part of the lair's own shape
         }
         LairPiece q;
         q.kind = p.kind;
-        q.name = std::string("LK_") + lairPropName(p.kind) + "_" + static_cast<char>('A' + static_cast<int>(p.seed % 3u));
+        q.cold = p.cold;
+        q.prop = static_cast<int>(i);
+        q.name = std::string("LK_") + (p.cold ? "sac" : lairPropName(p.kind)) + "_" + static_cast<char>('A' + static_cast<int>(p.seed % 3u));
         q.x = p.x;
         q.y = p.y;
         q.z = p.z;
@@ -331,7 +402,7 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
         const float high = lair.ceilingAt(p.x, p.y) - p.z;
         if (p.kind == LairPropKind::Strand || p.kind == LairPropKind::Root) {
             // Hangs from the ceiling: its top at the origin, a metre long as made; never into a walker's head.
-            q.z = p.z + high + 0.25f;
+            q.z = std::max(p.z + high, lairRoofAt(lair, p.x, p.y) + 0.02f);
             q.scaleUp = std::clamp((high - 2.1f) * (0.35f + 0.5f * static_cast<float>(p.seed % 97u) / 97.0f) + 0.25f, 0.3f, 5.0f);
         } else if (p.kind == LairPropKind::Resin) {
             // Grows up the wall and over: made 2.5 m tall.
@@ -339,7 +410,6 @@ std::vector<LairPiece> lairPieces(const InsectLair& lair) {
         }
         out.push_back(std::move(q));
     }
-    lairSacs(lair, out);
     return out;
 }
 

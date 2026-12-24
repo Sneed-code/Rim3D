@@ -338,7 +338,9 @@ public:
                 continue;
             }
             const CellPos cell = jobs.designations().cellOf(index);
-            if (jobs.offLevel(cell.level, at.level) || !jobs.mineables().has(cell)) {
+            // One walks into the insect lair from the ground: a mark there sends somebody down.
+            const bool walkIn = (cell.level == Map::kDeepLevel && at.level == 0) || (cell.level == 0 && at.level == Map::kDeepLevel);
+            if ((jobs.offLevel(cell.level, at.level) && !walkIn) || !jobs.mineables().has(cell)) {
                 continue;
             }
             const float dx = static_cast<float>(cell.x) + 0.5f - at.x;
@@ -1580,13 +1582,17 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addHusbandryWorkGivers(givers);
     addHuntWorkGivers(givers);
     addPrisonerWorkGivers(givers);
+    addAttendantWorkGivers(givers);
     givers.push_back(std::make_unique<RefuelGiver>());
     addPodWorkGivers(givers);
     addEarthWorkGivers(givers);
     addRoofWorkGivers(givers);
     addFacilityWorkGivers(givers);
     addBurialWorkGivers(givers);
+    addGatherPrepGivers(givers);
     addWireWorkGivers(givers);
+    addWaterWorkGivers(givers);
+    addPoolWorkGivers(givers);
     givers.push_back(std::make_unique<RepairGearGiver>("RepairWeapons", "Weapons"));
     givers.push_back(std::make_unique<RepairGearGiver>("RepairApparel", "Apparel"));
     return givers;

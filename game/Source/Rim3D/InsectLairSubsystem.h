@@ -15,6 +15,7 @@ class USimSubsystem;
 class UStaticMesh;
 namespace colony { class InsectLair; class Map; class Sim; }
 struct FLairBlockBuild;
+namespace colony { struct Event; }
 
 /** What the insect lair has drawn (smoke test `insectlair`). */
 struct FInsectLairStats
@@ -28,6 +29,9 @@ struct FInsectLairStats
 	int64 Triangles = 0;
 	int64 GrowthTriangles = 0;  // what the hive has grown over it
 	double SlowestUploadMs = 0.0;
+	int32 Litter = 0;        // small pieces underfoot
+	int32 Redrawn = 0;       // blocks drawn anew because somebody dug or tore something there
+	int32 PiecesGone = 0;    // broken
 	bool bGroundHidden = false;  // the overseer looks down into it
 };
 
@@ -39,7 +43,10 @@ struct FInsectLairStats
  * - what the hive has grown over all that (`colony::lairGrowth`): a wet hide with ropes, tendons and films, on M_LairHide;
  * - what the hive put in it, from the lair kit (`colony::lairPieces`): eggs, cocoons, combs, resin, shells, bones, pods, roots;
  * - the boulders round its mouth;
+ * - the small stuff underfoot (`colony::lairLitter`): crumbled earth, bits of shell, slime puddles, hair roots;
  * - light: every pod glows, and the ones nearest to the camera have a real lamp in them.
+ * What is dug away, torn off or broken in play (insect-lair.md "Everything breaks") goes from the picture the same second: only
+ * the blocks the sim says have changed are worked out again, a few at a time.
  * The brood mounds are buildings and the insects creatures, drawn as everywhere.
  * When the overseer looks at the lair's level (Page Down from the ground, once somebody has been in it) the ground and all on
  * it is hidden, and since the skin has one side only, one sees into every chamber through its ceiling.
@@ -58,6 +65,8 @@ public:
 
 	/** Whether all of the map's lair is up (true on a map without one). */
 	bool IsBuilt() const { return BuiltSim != nullptr && Pending.IsEmpty(); }
+	/** Whether it shows the lair as it is this moment, with all that was dug and broken. */
+	bool IsUpToDate() const;
 	const FInsectLairStats& GetStats() const { return Stats; }
 	void RebuildAll();
 
@@ -66,7 +75,35 @@ protected:
 
 private:
 	void Reset();
-	void Upload(const FLairBlockBuild& Build);
+	/** One block of the lair and what is up of it. */
+	struct FBlock
+	{
+		int32 MinX = 0, MinY = 0, SizeX = 0, SizeY = 0;
+		uint32 Version = 0;    // of the sim's block, as drawn or being worked out
+		bool bWorking = false;
+		TWeakObjectPtr<UProceduralMeshComponent> Skin, Grown;
+		TArray<TPair<FString, int32>> Litter;  // which instances of which small pieces lie in it
+	};
+	/** One kind of the small stuff underfoot: all of it in the lair, and the instances no block uses now. */
+	struct FLitterKind
+	{
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		TArray<int32> Free;
+	};
+	/** A piece somebody may break: which instance shows it, and its light. */
+	struct FPlaced
+	{
+		int32 Prop = -1;
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+		int32 Instance = -1;
+		int32 Pod = -1;
+	};
+	void FindBlocks(const colony::InsectLair& Lair);
+	void StartBlock(int32 Index, const TSharedPtr<const colony::InsectLair, ESPMode::ThreadSafe>& Lair);
+	void UpdateChanged(const colony::InsectLair& Lair);
+	void PlaceLitter(FBlock& Block, const FLairBlockBuild& Build);
+	void OnSimEvent(const colony::Event& Event);
+	UProceduralMeshComponent* Upload(const FLairBlockBuild& Build);
 	void PlacePieces(const colony::Map& Map);
 	void UpdateLights(float DeltaTime);
 	void UpdateGroundHidden();
@@ -83,8 +120,16 @@ private:
 	TObjectPtr<UMaterialInterface> FilmMaterial = nullptr;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UPointLightComponent>> Lamps;
-	TArray<TFuture<TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>>> Pending;
+	/** A block's skin and what grows on it, worked out together so that they always fit each other. */
+	using FBlockPair = TPair<TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>, TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe>>;
+	TArray<TPair<int32, TFuture<FBlockPair>>> Pending;
+	TArray<FBlock> Blocks;
+	TArray<FPlaced> Placed;
+	TMap<FString, FLitterKind> LitterKinds;
+	uint32 PropsSeen = 0;
+	FDelegateHandle EventHandle;
 	TArray<FVector> Pods;       // world places of the pods' light
+	TArray<bool> PodOut;        // its pod is broken
 	TArray<bool> PodCold;       // a wall sac's pale green light, not a pod's amber
 	TArray<int32> LampPod;      // which pod a lamp stands in, -1 none
 	TArray<float> LampNow;      // how bright it is, 0 to 1: lamps fade, they don't jump

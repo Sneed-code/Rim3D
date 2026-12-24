@@ -9,12 +9,17 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (49b91b59); no PR until t
   `GrownMaterials::AddGore` in its own materials, if it has any.
 - **Found on the way:** shoulder and hip stumps on obese and massive bodies stood out up to 14 cm like a log, for every race; now they lean against
   the body (`mh_stumps.py`).
+- **Second pass** (sneed: "feathers spray off", "is that gore cut off as realistic as it can be", "review the existing gore too"): a harpy can lose a wing, live, and
+  never fly again (sim, tested; new save section `wings`); feathers on hits; torn cut ends in place of flat discs on pieces, heads and living stumps; burst trunks
+  torn open with guts, ribs and scraps, and the hollow hip piece closed; soft pieces slap and slide; later bursts in a crowd get lighter.
+  Lizard-kin checked: nothing of their own needed.
 - **Checked:** pictures drawn in Blender with the game's own shader code and cut maths; `uecheck`, defs and tool tests. **Never compiled in Unreal.**
 - **Needs on the PC:** art steps `stumps-fit` (needs `assets/raw/kin`), makehuman-bodies, makehuman-garments, kin-art, harpy-art, blood-art; run them
-  with the bodies group's own art run. Smoke: `gore`.
-- **Look at first in Unreal:** blood on a kin's face, a cut arm on a giant kin, a kin and a harpy burst by a blast (limp tail, wings), cost of the extra materials.
+  with the bodies group's own art run. Smokes: `gore`, `flight`.
+- **Look at first in Unreal:** a cut arm's stump up close (does the torn face sit on the skin collar, is the old wound hidden), a harpy losing a wing, the frame
+  rate with ten bursts at once, blood on a kin's face, a cut arm on a giant kin, a kin and a harpy burst by a blast (limp tail, wings), cost of the extra materials.
 - **Shared code touched:** `SkinBloodMaterial.h` (blood stays the top layer), `SeveredPieceActor`, `GoreTorso`, `GrimeSubsystem`, `mh_stumps.py`.
-- **Not in:** a wing or tail lost while the pawn lives (needs a body part in the sim, and loss of flight).
+- **Not in:** a tail lost while the pawn lives.
 - **When packing with the new races** (n528qn, races-look): one clash in `PawnActor.h` (keep both sides). Their horns, tails and tusks count as grown parts by
   themselves; add `GrownMaterials::AddGore(Material, nullptr)` last in `RaceArtSolid` (RaceArtCommandlet.cpp), `RaceSkin` for a race in
   `GetSkinColour`, and in MakeHumanArtCommandlet keep `SkinBloodMaterial::PutOnTop` after `RaceMaterials::AddSkin`. Lizard-kin that use KinSolid/KinFur need nothing.

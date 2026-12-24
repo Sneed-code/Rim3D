@@ -546,7 +546,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		Body->SetRelativeLocation(BodyOffset(FRotator(0.0, Model.YawOffset, 0.0).Quaternion()));
 	}
 
-	if (Now.mountedBy != colony::kNoEntity)
+	if (Now.mountedBy != colony::kNoEntity || bCarries)
 	{
 		UpdateRideBack(DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
 	}

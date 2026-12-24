@@ -34,6 +34,9 @@ struct FTradePanelQuote
 	bool bAnything = false;
 	/** Why the deal can't be made, in plain words; empty when it can. */
 	FString Problem;
+	/** What each chosen thing comes to in silver, by def name. */
+	TMap<FString, double> BuyLines;
+	TMap<FString, double> SellLines;
 };
 
 /** What the trade panel drew and did (smoke test `trade`). */

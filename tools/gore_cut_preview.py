@@ -37,6 +37,7 @@ static float saturate(float v) { return std::min(1.0f, std::max(0.0f, v)); }
 static float smoothstep(float a, float b, float v) { float t = saturate((v - a) / (b - a)); return t * t * (3 - 2 * t); }
 static float3 normalize(float3 v) { float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z); return v * (1.0f / std::max(l, 1e-6f)); }
 using std::sin; using std::sqrt; using std::max; using std::min;
+static const float Px = 0.013f, Seed = 0.0f;   // the material's own inputs: a pixel's size in cm, the pawn's number
 static float3 shade(float2 P, float2 T, float3 VC, float Out) {
 float3 SK(0.62f, 0.42f, 0.33f);
 BODY

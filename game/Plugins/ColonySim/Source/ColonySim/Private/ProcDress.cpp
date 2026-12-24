@@ -89,6 +89,11 @@ void ProcDress::refresh(Chunk& chunk, const Map& map, const Plants& plants, cons
             case ProcPiece::Hold::Tree: hide = !plants.isTree(map.cellAt(p.holder)); break;
             case ProcPiece::Hold::Building: hide = map.buildingAt(map.cellAt(p.holder)) == kNoEntity; break;
             case ProcPiece::Hold::Fixed: hide = map.buildingAt(own) != kNoEntity; break;
+            case ProcPiece::Hold::Column: hide = map.buildingAt(own) != kNoEntity || !map.hasStandingSolid(own); break;
+            case ProcPiece::Hold::Cave:
+                hide = map.buildingAt(own) != kNoEntity || floors.at(own).valid() || map.roof(own) == Roof::None || map.scar(own) >= Map::kScarLoose;
+                break;
+            case ProcPiece::Hold::Rock: hide = map.terrain(map.cellAt(p.holder)) != Terrain::Rock; break;
         }
         if ((chunk.hidden[i] != 0) != hide) {
             chunk.hidden[i] = hide ? 1 : 0;

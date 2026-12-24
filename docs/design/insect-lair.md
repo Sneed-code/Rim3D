@@ -46,6 +46,44 @@ lair gets its own and nothing is saved.
   `tools/lairkit/hide_tex.py` (art step `lair-hide-tex`: scanned willow bark and leather, plus sinews, veins and pores by rule).
 - Sacs of cold green light (`LK_sac_*`, `LairPiece::cold`) sit high on the walls where the hive breeds, against the pods' amber.
 
+Where the hide runs out it is thin and full of earth, so it has no edge; its grain is laid on twice, large and 4.3 times smaller.
+
+## Underfoot (`lairLitter`, cosmetic)
+
+Small pieces of the lair kit, strewn a block at a time by rule from the lair's shape: earth crumbled off the walls (`LK_crumbs`) and
+fallen heaps against their foot (`LK_heap`), bits of shed shell where they sleep and eat (`LK_shreds`), slime run together where they
+breed (`LK_puddle`), warts of the hide (`LK_warts`), hair roots through the ceiling near the top (`LK_hair`). They lie with the
+floor's slope, never in a cell where something stands, low enough to walk over. Seen to 45 m, no shadows.
+
+## Everything breaks
+
+sneed, 12-24: "i assume its all destructible too etc can be mined / damaged". It is, by pick, bullet and blast:
+
+| What | How | What is left |
+|---|---|---|
+| The nest's earth walls (`Rock_NestEarth`, 400 hit points) | mining mark or pick, blasts, slowly by bullets | a passage with its own floor and ceiling; the earth behind can be dug in turn |
+| Eggs, wrapped bodies, combs, resin ribs, shells, bones, strings, glowing pods, wall sacs, roots (`Nest_*`) | the same; a few shots do | the cell is free, a pod's light goes out, combs give jelly |
+| Hide, ropes, skins | dug or blasted off, worn by shots (`Map::scar`) | bare earth |
+| Dripstone columns in caves (`Rock_CaveColumn`) | the same | open floor |
+| Rock faces, ledges and spikes in caves | go with the rock cell behind them, or in a blast | nothing hangs in the air |
+| Mountain rock and ore | pick as before; now blasts and, slowly, bullets too | rough stone floor |
+| Brood mounds, the queen | as any building or creature | |
+
+Not breakable: the earth round the way in (`kLairStub`; it holds up the crater), earth with less than 4.5 m of roof over the new
+floor, the outer edge of the nest, solid wrecks and mine timber.
+
+- A cell's own rule: what leans on a wall falls when the wall behind it is gone (`Mineables::dropUnheld`).
+- RimWorld has no such walls, so their hit points are ours. Bombs hurt rock by its building, impassable and wall factors, guns by
+  their building factor; rock behind rock is safe.
+- The lair's shape is made again from the seed on loading, then dug again from the missing rock records. Save section "caves" keeps
+  the scars and says that a save knows of all this; older saves load with everything whole.
+- Drawn: `InsectLair::blockVersion` goes up where something changed, and only those 24 m blocks are worked out again, on their own
+  threads, skin, hide and litter together; what was there goes in the same frame. Broken pieces shrink to nothing.
+- A broken wall is drawn as torn clods, not as the hive's smooth scoops (`lairMeshClod`, where `cutAt` says so), with more rubble under it.
+  A wall one cell thick between two diggings stays drawn as a wall (tested).
+- By hand: a pick, blade or gun in your own hands finds nest walls, eggs, sacs and columns; `mineable.reachM` is how high each can be hit.
+- Marks: Mine works when looking into the nest (Page Down); somebody on the ground walks in to dig.
+
 ## The mouth (`lairMouthLid`, `lairMouthRocks`)
 One rounded mass of earth, meshed like the lair itself, with the tunnel cut through it; its boulders are each sunk about a third into its
 surface and clear of the way in (tested).
@@ -75,4 +113,4 @@ These pictures found faults no test had: guards inside the queen, a square block
 
 - Never compiled in Unreal. No smoke test yet, no rain running into the crater. Nobody has listened to the sounds yet: they
   were checked by level and spectrum only.
-- Walls can't be dug. The mounds are the ordinary Hive model.
+- The mounds are the ordinary Hive model.
