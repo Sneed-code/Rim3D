@@ -169,6 +169,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("shieldRoom", r.shieldRoom);
     num("shieldPushPerStep", r.shieldPushPerStep);
     num("fightRoom", r.fightRoom);
+    num("blowRoom", r.blowRoom);
     num("fightPushPerStep", r.fightPushPerStep);
     num("chargeShare", r.chargeShare);
     whole("minChargeSteps", r.minChargeSteps);
@@ -211,6 +212,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
     num("lungeChaseShare", r.lungeChaseShare);
     whole("aiLungeGapSteps", r.aiLungeGapSteps);
     num("advanceStep", r.advanceStep);
+    r.plantedFootwork = def->flag("plantedFootwork", r.plantedFootwork);
     num("advanceShare", r.advanceShare);
     num("pushMaxBodySize", r.pushMaxBodySize);
     num("pushWeightMost", r.pushWeightMost);
@@ -315,6 +317,7 @@ void soulsReadRules(const DefDatabase& defs, SoulsRules& r) {
         ms.stringPauseSteps = std::max(0, static_cast<int>(def->number((base + "stringPauseSteps").c_str(), ms.stringPauseSteps)));
         ms.stringResetSteps = std::max(0, static_cast<int>(def->number((base + "stringResetSteps").c_str(), ms.stringResetSteps)));
         ms.lightAdvance = static_cast<float>(def->number((base + "lightAdvance").c_str(), ms.lightAdvance));
+        ms.blowRoom = static_cast<float>(def->number((base + "blowRoom").c_str(), ms.blowRoom));
         ms.lightSpeed = std::max(0.1f, static_cast<float>(def->number((base + "lightSpeed").c_str(), ms.lightSpeed)));
         ms.stringChainShare = std::min(1.0f, static_cast<float>(def->number((base + "stringChainShare").c_str(), ms.stringChainShare)));
         ms.stringBlendSteps = std::max(0, static_cast<int>(def->number((base + "stringBlendSteps").c_str(), ms.stringBlendSteps)));
@@ -1124,7 +1127,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
                 combat_.motion().shiftClip(pawn, 0.0f, 1);  // the carry is laid on step by step, from this step
                 // The short jab and spear thrust have no leap to carry the lunge. The travelling leap clips
                 // keep their airborne legs, then hand over on the ground if there is a drag.
-                if (thrust && own < souls_.advanceStep && m.advanceLeft > 0.0f) {
+                if (!souls_.plantedFootwork && thrust && own < souls_.advanceStep && m.advanceLeft > 0.0f) {
                     combat_.motion().setLayers(pawn, true, false);
                 }
             }
@@ -1151,7 +1154,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
                 shift = std::clamp(want, -souls_.executeMaxBack, souls_.executeMaxIn);
                 const float rest = std::clamp(want - shift, -souls_.executeVictimPull, souls_.executeVictimPull);
                 if (std::fabs(rest) > 0.02f && combat_.motion().moving(target)) {
-                    combat_.motion().shiftClip(target, rest, 0.0f, std::max(3, windup * 2 / 3), true);
+                    combat_.motion().shiftClip(target, rest, 0.0f, std::max(3, windup * 2 / 3), !souls_.plantedFootwork);
                 }
             }
             // Over most of the wind-up, so the carry is a lean into the blow, not a glide (sneed 2026-11-28: "moves weird").
@@ -1163,7 +1166,7 @@ bool MeleeSystem::soulsStart(Entity pawn, Entity target, bool player, SoulsAttac
                 // A correction on the ground big enough to read as a glide (over 15 cm) is walked: the legs take the
                 // alignment steps under the wind-up. Jumping blows keep their own airborne arc.
                 const bool grounded = kind != SoulsAttack::Jump && kind != SoulsAttack::JumpHeavy && kind != SoulsAttack::RunningHeavy;
-                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, grounded && std::fabs(shift) > 0.15f);
+                combat_.motion().shiftClip(pawn, shift, 0.0f, steps, !souls_.plantedFootwork && grounded && std::fabs(shift) > 0.15f);
             }
         }
         if (kind == SoulsAttack::Running) {
@@ -1511,9 +1514,9 @@ bool MeleeSystem::soulsReact(Entity attacker, const Melee& m, Entity victim, boo
     if (!combat_.motion().play(victim, id, vp.facingX, vp.facingY, steps, false)) {
         return false;
     }
-    combat_.motion().setLayers(victim, !stagger, false);
+    combat_.motion().setLayers(victim, !stagger && !souls_.plantedFootwork, false);
     if (!stagger) {
-        // Only the chest takes the flinch. The shove moves the feet, without the clip's second step and return.
+        // The shove alone moves the body, without the clip's own step and return: the feet give ground under it.
         reg.get<BodyMotion>(victim).scale = 0.0f;
     }
     return true;
@@ -2356,7 +2359,15 @@ float MeleeSystem::soulsAdvanceRoom(Entity pawn, const Melee& m) const {
     }
     const BodyMotionSystem& motion = combat_.motion();
     const float bodyExtra = std::max(0.0f, motion.bodyRadius(m.target) - kPawnRadius);
-    const float room = (m.kind == SoulsAttack::Thrust ? souls_.thrustRoom : souls_.fightRoom) + bodyExtra;
+    float room = m.kind == SoulsAttack::Thrust ? souls_.thrustRoom : souls_.fightRoom;
+    if (const BodyMotion* bm = reg.try_get<BodyMotion>(pawn)) {
+        if (const MotionClip* c = motion.clip(bm->clip); c != nullptr && c->handsAhead > 0.0f) {
+            const SoulsMoveset* ms = soulsSetFor(pawn, m.kind);
+            const float beyond = ms != nullptr && ms->blowRoom >= 0.0f ? ms->blowRoom : souls_.blowRoom;
+            room = std::max(room, std::min(c->handsAhead * bm->scale + beyond, reach(pawn) - souls_.idealInset));
+        }
+    }
+    room += bodyExtra;
     const float d = std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
     return std::max(0.0f, d - room);
 }
@@ -2400,7 +2411,7 @@ void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
     // An extra step or a clip checked by the target needs the real gait underneath. Hand the legs over once
     // and keep them through recovery. The sim still owns travel and collision (freeFeet stays false).
     const bool dragging = m.kind == SoulsAttack::Thrust && m.phase == MeleePhase::Recovery;
-    if ((soulsGroundedKind(m.kind) || dragging) && std::fabs(move) > 1e-5f) {
+    if (!souls_.plantedFootwork && (soulsGroundedKind(m.kind) || dragging) && std::fabs(move) > 1e-5f) {
         bm->upper = true;
     }
     if (move < -1e-5f) {
@@ -2420,7 +2431,7 @@ void MeleeSystem::soulsAdvanceCarry(Entity pawn, Melee& m) {
         // when it actually moves (a wall or a close target may have swallowed the step).
         // Keep leaping thrusts whole. The jab and spear thrust are grounded.
         const bool shortThrust = m.kind == SoulsAttack::Thrust && m.advanceLeft > souls_.thrustLunge * 0.5f;
-        if (m.advanceLeft > 0.15f && (soulsGroundedKind(m.kind) || shortThrust)) {
+        if (!souls_.plantedFootwork && m.advanceLeft > 0.15f && (soulsGroundedKind(m.kind) || shortThrust)) {
             bm->upper = true;
         }
         m.advanceLeft = std::max(0.0f, m.advanceLeft - move);
@@ -2498,7 +2509,7 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
         // A guard or poise break already travels a full step in the direction of its stagger. Adding a second
         // shove translated both planted feet, and a thrust scheduled a second stumble after the first.
         const MotionClip* playing = combat_.motion().clip(busy->clip);
-        if (playing != nullptr && playing->name.starts_with("Motion_Stagger") && !busy->upper) {
+        if (playing != nullptr && playing->name.starts_with("Motion_Stagger") && !busy->upper && busy->scale > 0.0f) {
             return;
         }
     }
@@ -2509,7 +2520,7 @@ void MeleeSystem::soulsPushBack(Entity attacker, Melee& m, Entity victim) {
         vm.shoveSteps = 0;
     } else {
         // In a clip of its own (its swing, a stagger, a flinch): laid over it, step by step (soulsShoves).
-        if (vm.phase != MeleePhase::Ready && (soulsGroundedKind(vm.kind) || vm.kind == SoulsAttack::None) &&
+        if (!souls_.plantedFootwork && vm.phase != MeleePhase::Ready && (soulsGroundedKind(vm.kind) || vm.kind == SoulsAttack::None) &&
             vm.finisher == 0 && !vm.low && busy->clip.valid()) {
             busy->upper = true;
         }

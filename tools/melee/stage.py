@@ -13,6 +13,7 @@ FPS = 60
 N = len(BONES)
 # PawnActor.cpp PawnMotion*: seconds.
 IN, FOLLOW, CARRY_ON, FLOW, OUT, SETTLE = .15, .16, .08, .24, .25, .6
+TURN, YAW, LAG = np.radians(720), 20., np.radians(30)  # PawnTurnRate, PawnDrawnYawRate, PawnDrawnYawMaxLag
 UPPER = [b for b in range(N) if any(k in BONES[b] for k in ("spine", "neck", "head", "clavicle", "arm", "hand", "thumb", "index", "middle", "ring", "pinky"))]
 RIG = np.load(WORK + "/clips/Rig.npz")
 RN = {str(n): i for i, n in enumerate(RIG["names"])}
@@ -61,13 +62,14 @@ class Body:
                         nx = f"{base[:-1]}{int(base[-1]) + 1}_{sd}"
                         A = between(A @ (H[I[nx]] - H[i]), H0[RN[MAP[nx]]] - H0[s.src[i]]) @ A if nx in I else s.A[I[f"{base[:-1]}2_{sd}"]]
             s.A.append(A)
+        s.flat = [H[I[f"{b}_{d}"]][2] for b in ("foot", "ball") for d in "lr"]
         s.k = H[I["pelvis"]][2] / H0[RN["Hips"]][2]
         s.leg = [np.linalg.norm(H[I[f"thigh_{d}"]] - H[I[f"calf_{d}"]]) + np.linalg.norm(H[I[f"calf_{d}"]] - H[I[f"foot_{d}"]]) for d in "lr"]
 
     def clip(s, n):
         """Turns relative to the parent, frames x bones, and the hips' path (metres on this body)."""
         if n not in s.clips:
-            z = np.load(f"{WORK}/clips/{n}.npz"); names = {str(x): i for i, x in enumerate(z["names"])}; R = z["R"].astype("f8"); D = np.empty((len(R), N, 3, 3))
+            f = f"{WORK}/clips/{n}.npz"; z = np.load(f if os.path.exists(f) else f.replace("InPlace", "")); names = {str(x): i for i, x in enumerate(z["names"])}; R = z["R"].astype("f8"); D = np.empty((len(R), N, 3, 3))
             for i in range(N):
                 D[:, i] = R[:, names[str(RIG["names"][s.src[i]])]] @ RIG["R0"][s.src[i]].T @ s.A[i] if s.src[i] >= 0 else (np.eye(3) if PAR[i] < 0 else D[:, PAR[i]])
             L = D.copy()
@@ -89,12 +91,11 @@ class Body:
             X[n] = hip if n == ip else (hip * [1, 1, 0] if p < 0 else X[p] + D[p] @ (H[n] - H[p]))
         return D, X
 
-    def leg_to(s, D, X, side, ankle):
-        """Two-bone reach that keeps the way the knee points and the foot's own turn."""
+    def leg_to(s, D, X, side, ankle, knee_way):
+        """Two-bone reach, the knee the way given, that keeps the foot's own turn."""
         a, k, f = (I[f"{b}_{'lr'[side]}"] for b in ("thigh", "calf", "foot")); ball = I[f"ball_{'lr'[side]}"]
         l1, l2 = np.linalg.norm(X[k] - X[a]), np.linalg.norm(X[f] - X[k]); v = ankle - X[a]; d = min(np.linalg.norm(v), (l1 + l2) * .9995); u = v / np.linalg.norm(v)
-        bend = (X[k] - X[a]) - u * ((X[k] - X[a]) @ u)
-        if np.linalg.norm(bend) < 1e-3: bend = D[a] @ np.array([0, -1., 0]); bend -= u * (bend @ u)
+        bend = knee_way - u * (knee_way @ u)
         bend /= np.linalg.norm(bend); c = (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d); c = max(-1, min(1, c))
         knee = X[a] + u * (l1 * c) + bend * (l1 * np.sqrt(1 - c * c)); foot = X[a] + u * d
         D[a] = between(X[k] - X[a], knee - X[a]) @ D[a]; D[k] = between(X[f] - X[k], foot - knee) @ D[k]
@@ -118,11 +119,11 @@ class Feet:
     def __init__(s):
         Feet.lib = Feet.lib or planter(); s.p = ctypes.c_void_p(Feet.lib.plant_new())
 
-    def __call__(s, points, leg, size, dt, on, begin=None):
-        buf = (ctypes.c_float * 18)(*np.asarray(points, "f4").ravel()); lg = (ctypes.c_float * 2)(*leg); out = (ctypes.c_float * 10)()
+    def __call__(s, points, leg, flat, size, dt, on, begin=None):
+        buf = (ctypes.c_float * 24)(*np.asarray(points, "f4").ravel()); lg = (ctypes.c_float * 2)(*leg); fl = (ctypes.c_float * 4)(*flat); out = (ctypes.c_float * 16)()
         bg = (ctypes.c_float * 6)(*np.asarray(begin, "f4").ravel()) if begin is not None else None
-        Feet.lib.plant_step(s.p, buf, lg, ctypes.c_float(size), ctypes.c_float(dt), int(on), bg, out)
-        o = np.array(out); return o[:6].reshape(2, 3), o[6], bool(o[7]), int(o[8]), int(o[9])
+        Feet.lib.plant_step(s.p, buf, lg, fl, ctypes.c_float(size), ctypes.c_float(dt), int(on), bg, out)
+        o = np.array(out); return o[:6].reshape(2, 3), o[6], bool(o[7]), int(o[8]), int(o[9]), o[10:].reshape(2, 3)
 
 
 IDLE = {"one": "ProSwordAndShieldSwordAndShieldIdle", "two": "GreatSwordGreatSwordIdle", "axe": "ProMeleeAxeStandingIdle", "fist": "BoxingGuard"}
@@ -148,7 +149,7 @@ class Fighter:
     """What PawnActor and the anim instance do with one body, frame by frame."""
 
     def __init__(s, body, weapon, table, feet=True):
-        s.b = body; s.idle = stance(weapon); s.table = table; s.on = feet; s.feet = Feet() if feet else None; s.m = []; s.cur = None; s.time = 0.; s.T = 0.; s.last = None; s.active = False; s.left = 0.; s.out = []
+        s.b = body; s.idle = stance(weapon); s.table = table; s.on = feet; s.feet = Feet() if feet else None; s.m = []; s.cur = None; s.time = 0.; s.T = 0.; s.last = None; s.active = False; s.left = 0.; s.out = []; s.yaw = None
 
     def frame(s, row, before, u, dt):
         name, t, rate, upper = row[4], row[5], row[6], row[7]
@@ -189,7 +190,7 @@ class Fighter:
         at = np.array(row[:2]) if before is None else np.array(before[:2]) * (1 - u) + np.array(row[:2]) * u
         w = np.array(row[2:4]) if before is None else np.array(before[2:4]) * (1 - u) + np.array(row[2:4]) * u
         # The sim's x east, y south; here y north. A clip faces -y.
-        yaw = np.arctan2(-w[1], w[0]) + np.pi / 2; ca, sa = np.cos(yaw), np.sin(yaw); R = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]])
+        yaw = s.turned(np.arctan2(-w[1], w[0]) + np.pi / 2, dt); ca, sa = np.cos(yaw), np.sin(yaw); R = np.array([[ca, -sa, 0], [sa, ca, 0], [0, 0, 1]])
         D = R @ D; X = X @ R.T + [at[0], -at[1], 0]
         info = dict(name=name, t=t, raw=X[[I["foot_l"], I["foot_r"]]].copy(), low=[X[I[f"foot_{d}"]][2] for d in "lr"], ball=[X[I[f"ball_{d}"]][2] for d in "lr"], phase=row[9])
         if s.on:
@@ -197,13 +198,21 @@ class Fighter:
             want = legs > 0 and not any(k in kind for k in ("Roll", "Knock", "GetUp")) if s.cur else (s.left > 0)
             s.left = .6 if s.cur and legs > 0 else max(0, s.left - dt)
             if want or s.active:
-                p = [X[I[f"{b}_{d}"]] for b in ("foot", "ball", "thigh") for d in "lr"]
-                A, drop, s.active, held, steps = s.feet(p, s.b.leg, sum(s.b.leg) / 2, dt, want, s.last if not s.active else None)
+                p = [X[I[f"{b}_{d}"]] for b in ("foot", "ball", "thigh", "calf") for d in "lr"]
+                A, drop, s.active, held, steps, K = s.feet(p, s.b.leg, s.b.flat, sum(s.b.leg) / 2, dt, want, s.last if not s.active else None)
                 X[1:] -= [0, 0, drop]
-                for d in (0, 1): s.b.leg_to(D, X, d, A[d])
+                for d in (0, 1): s.b.leg_to(D, X, d, A[d], K[d])
                 s.fix(D, X); info["held"] = held; info["steps"] = steps; info["drop"] = drop
         s.last = X[[I["foot_l"], I["foot_r"]]].copy()
         info.update(X=X, D=D, at=at, w=w); s.out.append(info)
+
+    def turned(s, want, dt):
+        """PawnActor's facing: turned at PawnTurnRate and drawn as a damped spring after it (PawnDrawnYawRate)."""
+        d = lambda a: (a + np.pi) % (2 * np.pi) - np.pi
+        if s.yaw is None: s.yaw = s.drawn = want; s.spin = 0.
+        s.yaw += np.clip(d(want - s.yaw), -TURN * dt, TURN * dt)
+        for _ in range(4): s.spin += (YAW * YAW * d(s.yaw - s.drawn) - 2 * YAW * s.spin) * dt / 4; s.drawn += s.spin * dt / 4
+        s.drawn = s.yaw + np.clip(d(s.drawn - s.yaw), -LAG, LAG); return s.drawn
 
     def fix(s, D, X):
         H = s.b.b["head"]

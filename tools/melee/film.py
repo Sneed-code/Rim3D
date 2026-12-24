@@ -72,7 +72,10 @@ for k, t in enumerate(when):
     for q in range(use):
         o = F[q].out[f]; figs[q].set(o["D"], o["X"])
         if arms[q]:
-            p, x = grip(o["X"]); h = o["X"]; z = h[I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
+            p, x = grip(o["X"]); h = o["X"]
+            if "Spear" in j["weapons"][q] and np.linalg.norm(h[I["hand_l"]] - p) > .3:  # both hands are on a shaft (the game's hold)
+                x = (h[I["hand_l"]] + h[I["middle_01_l"]]) / 2 - p; x /= np.linalg.norm(x)
+            z = h[I["hand_r"]] - p; z = z - x * (z @ x); z /= np.linalg.norm(z); y = np.cross(z, x)
             # The cutting edge leads the knuckles.
             M = Matrix(((x[0], z[0], y[0], p[0]), (x[1], z[1], y[1], p[1]), (x[2], z[2], y[2], p[2]), (0, 0, 0, 1)))
             for m in arms[q]: m.matrix_world = M

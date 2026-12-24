@@ -444,6 +444,7 @@ public:
 	bool IsInMotionClip() const { return MotionClipDef != MAX_uint32; }
 	/** A sim clip on the whole body (an attack, a stagger, a get-up, a roll): small hit flinches stay off it. */
 	bool IsInWholeBodyClip() const { return IsInMotionClip() && !bMotionUpper; }
+	bool IsMotionReaction() const { return IsInMotionClip() && bMotionReaction; }
 	bool IsMotionClipUpper() const { return IsInMotionClip() && bMotionUpper; }
 	FVector GetMotionOffset() const { return MotionOffset; }
 	float GetLegsClipWeight() const { return LegsClipWeight; }

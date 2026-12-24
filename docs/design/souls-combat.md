@@ -32,8 +32,8 @@ floor gets a small lift from two-bone IK when the opposite foot is supporting th
 impact time stay put. `assets/motion_clips.json` records the contact in the **source** timeline and
 `MotionClips.json` records it relative to the cut.
 
-An added step, a running carry or a large ground correction into a critical hit now uses walking legs under the
-attack. The sim still owns the feet. A blocked step cannot turn into player movement. On a light string the
+An added step or a ground correction keeps the clip's whole body, on planted feet that step (2026-12-24,
+`melee-feet.md`; it was walking legs under the attack). A running carry still runs. The sim still owns the feet. A blocked step cannot turn into player movement. On a light string the
 next clip starts advancing on the tick that started it, before the new countdown. Include that tick when fitting
 contact, then fit the remaining frames to the recovery steps. Extra wind-up for a crossfade used to slow the
 recovery too, leaving part of the swing unplayed. A save during a held impale or charge can restore the paused
@@ -368,9 +368,10 @@ hits as you move, a larger area for a more organic attack." Numbers: `SoulsRules
   the recovery. So the legs do the footwork the clip has, the upper body does the swing, and the extra few centimetres a
   step are carried, never snapped. The player's grounded attacks no longer stay put (`playerStaysPut` off): they step
   like everyone else's. A body driven back is moved by the sim the same way: standing or guarding with nothing playing,
-  a plain eased push. During a swing or flinch the legs walk the push. A full stagger uses only its own step.
+  a plain eased push. During a swing or flinch the planted feet step after the push (`melee-feet.md`). A full stagger
+  uses only its own step.
   A raised shield stays up and a swing goes on.
-- **Never into a body.** The step stops at the target's fighting room (`fightRoom`, plus a bigger body's girth); what it
+- **Never into a body.** The step stops at the room its blow needs (`melee-feet.md`), at least `fightRoom`, plus a bigger body's girth; what it
   couldn't go is kept, so when the blow drives the target back the attacker follows it in. The clip's own step is held
   at that room too. A big body (body size over `pushMaxBodySize`, 1.6: an elephant, a rhino, a T-rex, a centipede) isn't
   pushed at all, so the attacker ends its step against it.
@@ -622,7 +623,7 @@ two hand strong weapons the sharp / weapon face faces the direction of swing."
 Every pawn, not just the player, reacts to the kind of blow that hit it (`swingReactions`). Each attack clip names its swing
 in `clipSwings` (forehand, backhand, overhead, rising, thrust, low); attacks without a clip fall back on their kind
 (`kindSwing`). From in front, an idle fighter who keeps poise takes a short upper-body reaction. One step of
-push uses the swing's flinch. Two steps use its larger stagger over walking legs. Both end within the existing
+push uses the swing's flinch. Two steps use its larger stagger, on planted feet that step after the push. Both end within the existing
 12-step stun. The legs follow only the shove, so the hips never take a second step back to the old pose.
 Side and rear hits follow their incoming direction.
 

@@ -1765,7 +1765,7 @@ void USmokeTestSubsystem::PopGuardFrame(float FrameSeconds)
 				{
 					const bool bWork = TestName == TEXT("handson") && Prot && Prot->GetControlled() == View.id;
 					ReactionMeter->Add(static_cast<uint32>(View.id), *BodyPawn, View.motionPush || View.staggeredFor > 0 ||
-						View.motionUpper || View.knockedDown || (TestName == TEXT("motion") && Phase.Name.StartsWith(TEXT("Motion_Stagger"))),
+						View.motionUpper || BodyPawn->IsMotionReaction() || View.knockedDown || (TestName == TEXT("motion") && Phase.Name.StartsWith(TEXT("Motion_Stagger"))),
 						bWork, PhaseTime - Phase.WarmupSeconds, DeltaTime);
 				}
 			}

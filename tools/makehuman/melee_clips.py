@@ -209,8 +209,8 @@ def soften_steps(frames, stop=None):
 
 def cut_through(frames, local, keys):
     """The great sword's overhead was performed as a cut that stops in guard, the point still above the head. Put the
-    trunk behind it: from the waist up everything pitches over as one piece (so both hands stay on the grip) and the
-    knees give a little, over feet that stay where they were. `keys`: frame, degrees, metres the hips sink."""
+    trunk behind it: the waist and chest pitch over, both arms stay out as one piece (both hands stay on the grip,
+    and end ahead of the thighs, not in them) and the knees give a little, over feet that stay where they were. `keys`: frame, degrees, metres the hips sink."""
     share = {"Spine": 0.35, "Spine1": 0.7, "Neck": 0.75, "Head": 0.45}
     out = []
     for i, (pos, turns) in enumerate(frames):
@@ -226,7 +226,9 @@ def cut_through(frames, local, keys):
             part = key.split(":")[-1]
             if key == HIP or any(leg in part for leg in ("Leg", "Foot", "Toe", "Glute")):
                 continue
-            turns[key] = Quaternion((1, 0, 0), math.radians(degrees * share.get(part, 1.0))) @ turns[key]
+            arm = any(piece in part for piece in ("Shoulder", "Arm", "Hand"))
+            pitch = degrees * share.get(part, -0.1 if arm else 1.0)
+            turns[key] = Quaternion((1, 0, 0), math.radians(pitch)) @ turns[key]
         low = pos.copy()
         low.z -= sink
         for side in ("Left", "Right"):
@@ -366,7 +368,7 @@ def main():
     shared = rig.data.bones
     joints = {b.name: b.parent.matrix_local.inverted() @ b.matrix_local if b.parent else b.matrix_local for b in shared}
     recoveries["RisingCut"] = cut_through(recoveries["RisingCut"], joints,
-                                          ((33, 0.0, 0.0), (43, 27.0, 0.045), (47, 30.0, 0.05), (54, 14.0, 0.02)))
+                                          ((33, 0.0, 0.0), (43, 22.0, 0.03), (47, 24.0, 0.03), (54, 12.0, 0.01)))
 
     # The standalone overhead starts halfway through Slash4. Approach the
     # raised pose from the previous cut's guard, retaining the stepping legs.

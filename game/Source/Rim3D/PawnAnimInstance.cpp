@@ -2551,6 +2551,17 @@ void FSimPawnHitLayerNode::Evaluate_AnyThread(FPoseContext& Output)
 	}
 }
 
+/** Where a bone is on the body standing in its rest pose, soles on the ground (mesh space). */
+static FVector PawnRestPlace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
+{
+	FTransform At = FTransform::Identity;
+	for (FCompactPoseBoneIndex It = Bone; It.GetInt() != INDEX_NONE; It = Pose.GetParentBoneIndex(It))
+	{
+		At = At * Pose.GetRefPose(It);
+	}
+	return At.GetLocation();
+}
+
 void FSimPawnHitLayerNode::PlantFight(FCompactPose& Pose, const FTransform& ToWorld, float Dt)
 {
 	const auto Out = [](const FVector& V) { return colony::LegVec{static_cast<float>(V.X), static_cast<float>(V.Y), static_cast<float>(V.Z)}; };
@@ -2570,9 +2581,15 @@ void FSimPawnHitLayerNode::PlantFight(FCompactPose& Pose, const FTransform& ToWo
 		const FVector AnkleAt = ToWorld.TransformPosition(PawnBonePlace(Pose, Foot[Side]));
 		const double Leg = FVector::Dist(HipAt, KneeAt) + FVector::Dist(KneeAt, AnkleAt);
 		In.hip[Side] = Out(HipAt - PlantOrigin);
+		In.knee[Side] = Out(KneeAt - PlantOrigin);
 		In.ankle[Side] = Out(AnkleAt - PlantOrigin);
 		In.ball[Side] = bBalls ? Out(ToWorld.TransformPosition(PawnBonePlace(Pose, Ball[Side])) - PlantOrigin) : In.ankle[Side];
 		In.leg[Side] = static_cast<float>(Leg);
+		// How high a foot that stands flat has them, on the ground the body stands on.
+		const double AnkleFlat = PawnRestPlace(Pose, Foot[Side]).Z;
+		const double BallFlat = bBalls ? PawnRestPlace(Pose, Ball[Side]).Z : AnkleFlat;
+		In.flatAnkle[Side] = static_cast<float>(ToWorld.TransformPosition(FVector(0.0, 0.0, AnkleFlat)).Z - PlantOrigin.Z);
+		In.flatBall[Side] = static_cast<float>(ToWorld.TransformPosition(FVector(0.0, 0.0, BallFlat)).Z - PlantOrigin.Z);
 		Legs += Leg;
 	}
 	In.size = static_cast<float>(FMath::Max(1.0, Legs * 0.5));
@@ -2597,7 +2614,9 @@ void FSimPawnHitLayerNode::PlantFight(FCompactPose& Pose, const FTransform& ToWo
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
 		const colony::LegVec& To = Plant.ankle(Side);
-		PawnReachLeg(Pose, Thigh[Side], Calf[Side], Foot[Side], ToWorld.InverseTransformPosition(PlantOrigin + FVector(To.x, To.y, To.z)));
+		const colony::LegVec& Knee = Plant.knee(Side);
+		const FVector Pole = ToWorld.InverseTransformVectorNoScale(FVector(Knee.x, Knee.y, Knee.z));
+		PawnReachLeg(Pose, Thigh[Side], Calf[Side], Foot[Side], ToWorld.InverseTransformPosition(PlantOrigin + FVector(To.x, To.y, To.z)), &Pole);
 	}
 }
 

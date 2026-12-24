@@ -6,12 +6,14 @@
 // Presses: L light, H heavy, T thrust, RL running light, RH running heavy, J jump, JH jump heavy, B block (held 20
 // steps), rollF rollB rollL rollR, walkF walkB (20 steps), waitN. Each is sent as soon as the last blow has landed (the
 // way a player chains), waitN counts steps with nothing pressed first. --foe-play the same for the other one.
+#include "ColonySim/Apparel.h"
 #include "ColonySim/BodyMotion.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Melee.h"
 #include "ColonySim/Movement.h"
@@ -111,7 +113,8 @@ void act(Sim& sim, Player& p, Entity foe) {
         }
         return;
     }
-    if (sim.melee().winding(p.pawn)) {
+    const Melee* now = reg.try_get<Melee>(p.pawn);
+    if (now != nullptr && (now->phase == MeleePhase::Windup || now->buffered != SoulsAttack::None)) {
         return;  // chained as the blow lands, not mashed
     }
     SoulsPress press;

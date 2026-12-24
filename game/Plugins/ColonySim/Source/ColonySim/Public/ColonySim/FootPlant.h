@@ -17,8 +17,8 @@ namespace colony {
 
 struct FootPlantRules {
     // Shares of the leg's length (0.9 m for a 1.80 m man).
-    float contactShare = 0.035f;   // an ankle or ball this close above the lowest it has been is down
-    float riseShare = 0.022f;      // ... that lowest creeps up this much a second (a clip that stands a little higher)
+    float contactShare = 0.035f;   // an ankle or ball this close above its place on a standing foot is down
+    float leapShare = 0.09f;       // both feet higher than this: a leap, nobody holds the ground
     float stepShare = 0.15f;       // a held foot this far from where the clip has it steps
     float stepShareFast = 0.05f;   // the same for the first step once the body is carried on at `fastShare` or more
     float fastShare = 0.7f;        // a second
@@ -35,7 +35,9 @@ struct FootPlantRules {
 
 struct FootPlantIn {
     LegVec ankle[2], ball[2];      // where the clip has them now (world)
-    LegVec hip[2];
+    LegVec hip[2], knee[2];
+    // How high the ankle and the ball are on a foot that stands flat on the ground here (the body's rest pose).
+    float flatAnkle[2] = {0.0f, 0.0f}, flatBall[2] = {0.0f, 0.0f};
     float leg[2] = {0.9f, 0.9f};   // thigh and shin together
     float size = 0.9f;
 };
@@ -51,6 +53,9 @@ public:
     // Where each ankle goes (world), and how far the hips sink.
     const LegVec& ankle(int side) const { return foot_[side].shown; }
     float drop() const { return drop_; }
+    // The way each knee points from the line of hip to ankle now (a unit way across it): the clip's own, swung over with
+    // the leg, and toward the toes where the clip's leg is straight. A knee never folds back.
+    const LegVec& knee(int side) const { return foot_[side].knee; }
     // Whether the foot is held to the ground now, and steps taken so far.
     bool held(int side) const { return foot_[side].mode == Mode::Held; }
     bool stepping(int side) const { return foot_[side].mode == Mode::Step; }
@@ -62,8 +67,8 @@ private:
     struct Foot {
         Mode mode = Mode::Clip;
         LegVec shown, was, plant, from, gap, gapSpeed, speed;
-        LegVec lastBall;
-        float low = 0.0f, lowBall = 0.0f;
+        LegVec knee{0.0f, 1.0f, 0.0f};
+        LegVec toe;                // the ball from the ankle last frame, in the clip
         float t = 0.0f, seconds = 0.2f, lift = 0.0f;
         float fade = 0.0f;         // of the gap, 1 to 0
     };

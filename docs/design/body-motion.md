@@ -41,7 +41,8 @@ never moved. The creator's fight demo did the same with its own offsets.
    except for the player's own swings, which leave the feet free (below).
 
 Unreal reads `motionClip`, `motionTime` and `motionRate` from the snapshot and plays that clip at
-that time, root motion dropped. The actor follows the sim, which follows the same path, so feet stay planted. If the
+that time, root motion dropped. The actor follows the sim, which follows the same path, so feet stay planted. Where the sim
+carries a fighter further or less far than its clip walks, the feet hold and step (`melee-feet.md`). If the
 sim was stopped by a wall the body stops there and the clip plays on against it.
 
 ## What uses it

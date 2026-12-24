@@ -287,7 +287,7 @@ TEST_CASE("Hit reactions: an idle target flinches for just the short stun while 
     CHECK(sim->melee().flinches() > before);
     CHECK(sim->melee().soulsStunned(foe));
     const BodyMotion& flinch = sim->things().registry().get<BodyMotion>(foe);
-    CHECK(flinch.upper);
+    CHECK_FALSE(flinch.upper);  // the whole body takes it, and its planted feet give ground
     CHECK(flinch.scale == 0.0f);
     const int length = sim->melee().souls().flinchStunSteps;
     CHECK(flinch.rate * static_cast<float>(length) / 30.0f == doctest::Approx(sim->combat().motion().clip(flinch.clip)->seconds));
@@ -369,7 +369,8 @@ TEST_CASE("Hit reactions: an unbroken heavy hit walks the push under a stumble, 
     }
     STRING_REQUIRE(stringTestClip(*sim, foe).starts_with("Motion_Stagger"));
     auto& reg = sim->things().registry();
-    CHECK(reg.get<BodyMotion>(foe).upper);
+    CHECK_FALSE(reg.get<BodyMotion>(foe).upper);
+    CHECK(reg.get<BodyMotion>(foe).scale == 0.0f);  // the shove alone moves it
     CHECK(reg.get<Melee>(foe).shoveSteps > 0);
     CHECK_FALSE(sim->melee().exposed(foe));
     sim->stepMany(sim->melee().souls().flinchStunSteps);
@@ -387,7 +388,7 @@ TEST_CASE("Hit reactions: a bullet cannot steal an attack clip or stop its clock
     sim->stepMany(3);
     auto& reg = sim->things().registry();
     const BodyMotion before = reg.get<BodyMotion>(hero);
-    CHECK(before.upper);  // the extra advance uses walking legs, never player steering
+    CHECK_FALSE(before.upper);  // the extra advance steps the clip's own planted feet, never player steering
     CHECK_FALSE(before.freeFeet);
     sim->combat().stagger(hero, HitFrom{true, 30.0f, 30.5f, false});
     CHECK(sim->combat().staggeredFor(hero) > 0);
@@ -525,7 +526,7 @@ TEST_CASE("Two-handed strings: a blow from another animation flows in over extra
     CHECK(stringTestClip(*sim, hero).empty());
 }
 
-TEST_CASE("Attack footwork: the legs step an added advance without giving movement back to the player") {
+TEST_CASE("Attack footwork: an added advance keeps the whole body in the blow without giving movement back to the player") {
     for (const char* weapon : {"Melee_Gladius", "Melee_Longsword"}) {
         CAPTURE(weapon);
         auto sim = stringTestSim(14);
@@ -535,7 +536,7 @@ TEST_CASE("Attack footwork: the legs step an added advance without giving moveme
         const BodyMotion* motion = sim->things().registry().try_get<BodyMotion>(hero);
         STRING_REQUIRE(motion != nullptr);
         CHECK(motion->pushMetres > 0.0f);
-        CHECK(motion->upper);
+        CHECK_FALSE(motion->upper);
         CHECK_FALSE(motion->freeFeet);
         sim->stepMany(sim->things().registry().get<Melee>(hero).stepsLeft);
         const BodyMotion* recovery = sim->things().registry().try_get<BodyMotion>(hero);
@@ -543,6 +544,46 @@ TEST_CASE("Attack footwork: the legs step an added advance without giving moveme
         CHECK_FALSE(recovery->upper);
         CHECK_FALSE(recovery->freeFeet);
     }
+}
+
+TEST_CASE("Room for the blow: a blow lands with the blade on the body, the hands short of it, inside the reach") {
+    for (const char* weapon : {"Melee_Gladius", "Melee_Longsword", "Melee_Zeushammer", "Melee_Spear"}) {
+        CAPTURE(weapon);
+        auto sim = stringTestSim(31);
+        const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, weapon);
+        const Entity foe = stringTestDummy(*sim, 30.3f, 30.5f);
+        auto& reg = sim->things().registry();
+        STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+        sim->stepMany(reg.get<Melee>(hero).stepsLeft - 1);
+        const MotionClip* clip = sim->combat().motion().clip(stringTestClip(*sim, hero));
+        STRING_REQUIRE(clip != nullptr);
+        CHECK(clip->handsAhead > 0.3f);
+        const float apart = reg.get<Position>(foe).x - reg.get<Position>(hero).x;
+        CHECK(apart > clip->handsAhead * reg.get<BodyMotion>(hero).scale + 0.2f);
+        CHECK(apart < sim->melee().reach(hero));
+    }
+}
+
+TEST_CASE("The spear: a string of three thrusts, each reaching the body the last one drove back") {
+    auto sim = stringTestSim(32);
+    const Entity hero = stringTestHero(*sim, 28.5f, 30.5f, "Melee_Spear");
+    const Entity foe = stringTestDummy(*sim, 30.6f, 30.5f);
+    CHECK(sim->melee().hasMoveset(hero));
+    int hits = 0;
+    int presses = 0;
+    for (int s = 0; s < 300; ++s) {
+        const Melee* m = sim->things().registry().try_get<Melee>(hero);
+        if (presses < 3 && (m == nullptr || m->phase == MeleePhase::Ready || (m->phase == MeleePhase::Recovery && m->buffered == SoulsAttack::None))) {
+            STRING_REQUIRE(stringTestPress(*sim, hero, foe));
+            ++presses;
+        }
+        sim->step();
+        for (const Event& e : sim->events()) {
+            hits += e.type == EventType::MeleeHit && e.thing == hero && e.target == foe ? 1 : 0;
+        }
+    }
+    CHECK(presses == 3);
+    CHECK(hits == 3);
 }
 
 TEST_CASE("Two-handed heavies: a stepping diagonal for blades at its own pace, the hammer's slam twice a light blow's length") {
