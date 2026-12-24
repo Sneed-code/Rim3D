@@ -6,3 +6,4 @@ extra style beside the others: `tools/makehuman/hair_lifelike.py`, `grow_lifelik
 Unreal, no existing style changed.** Pictures and film are Blender renders. Design, costs (estimates) and the steps to put it
 in the game: "Lifelike long hair" in [hair-physics.md](../design/hair-physics.md). No PR until the line is clear and sneed
 has seen it.
+Film and render scripts, the groom file, pictures: project files `rweamw/`.

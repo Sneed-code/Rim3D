@@ -644,8 +644,8 @@ change to `grow_hair.py` or `check_hair.py` makes every style on both bodies gro
 
 **The film's movement is a stand-in.** It was worked out by a small solver outside Unreal (gravity, length, touching the moving
 skin and top, neighbours that keep together). Unreal's own hair physics moves the same guides in the game and will not match it
-exactly. Measured on every third frame against the real triangles, 24,000 points a frame: under 0.03 percent of the points inside
-the body in most frames, 0.17 percent at worst, in the deep bow where hair is pinched between arm and ribs.
+exactly. Measured on all 192 frames against the real triangles, 24,000 points a frame: under 0.05 percent of the points inside
+the body in nine frames of ten, 0.17 percent at worst, in the deep bow where hair is pinched between arm and ribs.
 
 **Detail by distance (a plan, costs are ESTIMATES until measured in Unreal).** The basis is one MetaHuman groom with physics
 in close-up, measured at 9 to 13 ms (2026-11-20).
