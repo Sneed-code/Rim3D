@@ -1149,7 +1149,7 @@ float ASeveredPieceActor::MeasureSkinLengthCm(int32& OutVertices) const
 	return Points.IsEmpty() ? -1.0f : static_cast<float>(FBox(Points).GetSize().GetMax());
 }
 
-void ASeveredPieceActor::GetSkinPoints(TArray<FVector>& Out, int32 Stride) const
+void ASeveredPieceActor::GetSkinPoints(TArray<FVector>& Out, int32 Stride, TArray<FName>* OutBones) const
 {
 	for (const TObjectPtr<UPoseableMeshComponent>& Held : Meshes)
 	{
@@ -1192,6 +1192,8 @@ void ASeveredPieceActor::GetSkinPoints(TArray<FVector>& Out, int32 Stride) const
 				const FVector3f Ref = Positions.VertexPosition(V);
 				FVector3f Sum = FVector3f::ZeroVector;
 				float Total = 0.0f;
+				float Most = 0.0f;
+				int32 MostBone = 0;
 				for (uint32 K = 0; K < Influences; ++K)
 				{
 					const float W = static_cast<float>(Weights.GetBoneWeight(V, K));
@@ -1202,9 +1204,18 @@ void ASeveredPieceActor::GetSkinPoints(TArray<FVector>& Out, int32 Stride) const
 					}
 					Sum += FVector3f(Skin[Section.BoneMap[Local]].TransformPosition(Ref)) * W;
 					Total += W;
+					if (W > Most)
+					{
+						Most = W;
+						MostBone = Section.BoneMap[Local];
+					}
 				}
 				if (Total > 0.0f)
 				{
+					if (OutBones)
+					{
+						OutBones->Add(Mesh->GetBoneName(MostBone));
+					}
 					Out.Add(ToWorld.TransformPosition(FVector(Sum / Total)));
 				}
 			}
@@ -1232,34 +1243,109 @@ void ASeveredPieceActor::Land(const FVector& At)
 	}
 }
 
-void ASeveredPieceActor::SwingJoints()
+UPoseableMeshComponent* ASeveredPieceActor::FindMeshWith(FName Bone) const
 {
-	const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
-	if (!Loose || Joints.IsEmpty())
+	for (const FBone& One : LimpBones)
 	{
-		return;
+		if (One.Name == Bone && One.Mesh.IsValid())
+		{
+			return One.Mesh.Get();
+		}
 	}
-	const FVector Behind = Loose->GetFlop(LooseId);
-	double Now = 0.0;
-	for (const FJoint& Joint : Joints)
+	return nullptr;
+}
+
+uint32 ASeveredPieceActor::TakeLimp(ULooseSubsystem& Loose)
+{
+	const FTransform ToOwn = GetActorTransform().Inverse();
+	// One skeleton for all its meshes (the skin's, a sleeve's, a glove's have the same names): each bone once, where it stands.
+	std::vector<colony::loose::Bone> Skeleton;
+	TMap<FName, int32> Known;
+	for (const FBone& One : LimpBones)
 	{
-		UPoseableMeshComponent* Mesh = Joint.Mesh.Get();
-		if (!Mesh)
+		const UPoseableMeshComponent* Mesh = One.Mesh.Get();
+		if (!Mesh || Known.Contains(One.Name))
 		{
 			continue;
 		}
-		// How much of the swing is about the joint's own axis: an elbow bends one way only, and only so far.
-		const FVector Axis = (Mesh->GetRelativeTransform().GetRotation() * Joint.Rest.GetRotation()).RotateVector(Joint.Axis);
-		Now = FMath::Clamp(FVector::DotProduct(Behind, Axis), -SeveredRelaxRad * 0.9, 0.9);
-		if (FMath::Abs(Now - Bent) < 0.01 && (Now != 0.0 || Bent == 0.0))
-		{
-			return;
-		}
-		FTransform To = Joint.Rest;
-		To.SetRotation((Joint.Rest.GetRotation() * FQuat(Joint.Axis, Now)).GetNormalized());
-		Mesh->SetBoneTransformByName(Joint.Bone, To, EBoneSpaces::ComponentSpace);
+		const int32* Up = Known.Find(One.Parent);
+		colony::loose::Bone Bone;
+		Bone.name = TCHAR_TO_UTF8(*One.Name.ToString());
+		Bone.parent = Up ? *Up : Skeleton.empty() ? -1 : 0;
+		const FVector At = ToOwn.TransformPosition(Mesh->GetComponentTransform().TransformPosition(One.Rest.GetLocation())) * 0.01;
+		Bone.at = {static_cast<float>(At.X), static_cast<float>(At.Y), static_cast<float>(At.Z)};
+		Known.Add(One.Name, static_cast<int32>(Skeleton.size()));
+		Skeleton.push_back(std::move(Bone));
 	}
-	Bent = Now;
+	if (Skeleton.empty())
+	{
+		return Loose.Take(this, colony::loose::Kind::Flesh, 0.0f, Velocity, Spin);
+	}
+	TArray<FVector> Points;
+	TArray<FName> Of;
+	GetSkinPoints(Points, 3, &Of);
+	for (int32 I = 0; I < Points.Num(); ++I)
+	{
+		const int32* Bone = Known.Find(Of[I]);
+		const FVector P = ToOwn.TransformPosition(Points[I]) * 0.01;
+		Skeleton[static_cast<size_t>(Bone ? *Bone : 0)].skin.push_back({static_cast<float>(P.X), static_cast<float>(P.Y), static_cast<float>(P.Z)});
+	}
+	TArray<int32> PartOf;
+	const uint32 Id = Loose.TakeJointed(this, Skeleton, colony::loose::Kind::Flesh, 0.0f, Velocity, Spin, PartOf);
+	if (Id == 0)
+	{
+		return 0;
+	}
+	Hinges.Reset();
+	TMap<FName, FTransform> RestOf;
+	const UPoseableMeshComponent* Last = nullptr;
+	for (FBone& One : LimpBones)
+	{
+		if (One.Mesh.Get() != Last)
+		{
+			RestOf.Reset();
+			Last = One.Mesh.Get();
+		}
+		const int32* Bone = Known.Find(One.Name);
+		const int32* Up = Known.Find(One.Parent);
+		One.Part = Bone && PartOf.IsValidIndex(*Bone) ? PartOf[*Bone] : 0;
+		One.ParentPart = Up && PartOf.IsValidIndex(*Up) ? PartOf[*Up] : 0;
+		RestOf.Add(One.Name, One.Rest);
+		if (const FTransform* Above = RestOf.Find(One.Parent); Above && One.Part != One.ParentPart)
+		{
+			One.ParentRest = *Above;
+			Hinges.Add(One);
+		}
+	}
+	return Id;
+}
+
+void ASeveredPieceActor::BendJoints(const ULooseSubsystem& Loose)
+{
+	for (int32 I = 0; I < Hinges.Num(); ++I)
+	{
+		const FBone& Hinge = Hinges[I];
+		UPoseableMeshComponent* Mesh = Hinge.Mesh.Get();
+		const int32 Index = Mesh ? Mesh->GetBoneIndex(Hinge.Name) : INDEX_NONE;
+		FTransform Part;
+		FTransform Above;
+		if (Index == INDEX_NONE || !Mesh->BoneSpaceTransforms.IsValidIndex(Index) || !Loose.GetPartMove(LooseId, Hinge.Part, Part) ||
+			!Loose.GetPartMove(LooseId, Hinge.ParentPart, Above))
+		{
+			continue;
+		}
+		// Both bones as the piece was made, moved with their parts in the piece's own space, back in the mesh's: only the way the one
+		// stands on the other is set, all below it follows.
+		const FTransform Own = Mesh->GetRelativeTransform();
+		const FTransform Now = (Hinge.Rest * Own * Part).GetRelativeTransform(Own);
+		const FTransform Under = (Hinge.ParentRest * Own * Above).GetRelativeTransform(Own);
+		Mesh->BoneSpaceTransforms[Index] = Now.GetRelativeTransform(Under);
+		if (I + 1 == Hinges.Num() || Hinges[I + 1].Mesh != Hinge.Mesh)
+		{
+			// (The mesh's own call for the last of them, so that it knows it has been posed again.)
+			Mesh->SetBoneTransformByName(Hinge.Name, Now, EBoneSpaces::ComponentSpace);
+		}
+	}
 }
 
 void ASeveredPieceActor::Tick(float DeltaSeconds)
@@ -1277,7 +1363,7 @@ void ASeveredPieceActor::Tick(float DeltaSeconds)
 			}
 			if (!bAtRest)
 			{
-				LooseId = Loose->Take(this, colony::loose::Kind::Flesh, 0.0f, Velocity, Spin);
+				LooseId = TakeLimp(*Loose);
 			}
 		}
 		if (LooseId != 0)
@@ -1286,8 +1372,12 @@ void ASeveredPieceActor::Tick(float DeltaSeconds)
 			{
 				Land(GetActorLocation());
 			}
+			const bool bWasAtRest = bAtRest;
 			bAtRest = Loose->IsStill(LooseId);
-			SwingJoints();
+			if (!bAtRest || !bWasAtRest)
+			{
+				BendJoints(*Loose);
+			}
 			return;
 		}
 	}
@@ -2142,9 +2232,9 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				PieceCS[i] = Folded;
 			}
 			Copy->SetBoneTransformByName(Name, PieceCS[i], EBoneSpaces::ComponentSpace);
-			if (const FVector Bend = InPiece[i] && i != CutIndex && bCutNow ? SeveredBendAxis(Skeleton, i) : FVector::ZeroVector; !Bend.IsZero())
+			if (InPiece[i] && bCutNow)
 			{
-				Piece->AddJoint(Copy, Name, PieceCS[i], Bend);
+				Piece->AddBone(Copy, Name, i == CutIndex ? NAME_None : Skeleton.GetBoneName(Skeleton.GetParentIndex(i)), PieceCS[i]);
 			}
 		}
 		// The skin's own end on the piece as it is posed here (the parent flattened, the body's other bones folded, the
@@ -2259,6 +2349,10 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 		Copy->SetupAttachment(Piece->GetRootComponent());
 		Copy->RegisterComponent();
 		Copy->SetWorldTransform(Part->GetComponentTransform());
+		if (UPoseableMeshComponent* Skin = Held == Bone ? nullptr : Piece->FindMeshWith(Held))
+		{
+			Copy->AttachToComponent(Skin, FAttachmentTransformRules::KeepWorldTransform, Held);  // (it goes with the hand that wears it)
+		}
 		UE_LOG(LogTemp, Log, TEXT("Severed piece 0x%x: worn %s (%s)"), Bit, *Part->GetName(), *Part->GetStaticMesh()->GetName());
 	}
 	if (Piece->GetMeshCount() == 0)

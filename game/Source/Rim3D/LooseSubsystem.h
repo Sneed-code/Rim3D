@@ -51,6 +51,26 @@ public:
 	uint32 Take(AActor* Thing, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FRotator& Spin);
 	/** One mesh that Unreal's physics has just been given: taken over with the speed, spin and weight it has. False: left to it. */
 	bool TakePart(UStaticMeshComponent* Part, colony::loose::Kind Kind);
+	/** A whole actor that bends at its joints: `Bones`, its skeleton with the skin on each (metres, the actor's own space). The rule
+	 *  finds the joints and their limits by itself. `OutPartOf`: which of its parts each bone went to (GetPartMove). The actor's
+	 *  root goes with the first part. */
+	uint32 TakeJointed(AActor* Thing, const std::vector<colony::loose::Bone>& Bones, colony::loose::Kind Kind, float Kg, const FVector& Velocity,
+		const FRotator& Spin, TArray<int32>& OutPartOf);
+	/** How a part has moved against the first one since it was taken in, in the actor's own space (cm). */
+	bool GetPartMove(uint32 Id, int32 Part, FTransform& Out) const;
+	/**
+	 * A body that lies limp on Unreal's physics bodies (the dead and the downed, animals, machine wrecks), taken over in the pose it
+	 * has: from now on the rule moves those physics bodies, until it has lain still for a while and is handed back. A wheel, a boot
+	 * or a blast then moves it as it moves everything else loose. Its joints are read from its own skeleton. `Home`: where the sim
+	 * has it (the rule's metres).
+	 */
+	bool TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind Kind, float Kg, const FVector2D& Home);
+	/** Whether the rule moves this body now: its owner leaves it alone then. */
+	bool HoldsLimp(const USkeletalMeshComponent* Mesh) const;
+	/** How a ground vehicle rides on what its wheels stand on: how far its body is up (cm) and leaned, to be added where it is drawn. */
+	bool GetRide(uint32 Craft, float& OutUpCm, FRotator& OutLean) const;
+	/** How far a wheel at (`X`, `Y`) cm of its frame stands from where the body holds it, cm. */
+	float GetWheelLift(uint32 Craft, float X, float Y) const;
 	/** It is no longer loose, or shrinks away: it stays where it is. */
 	void Release(uint32 Id);
 
@@ -130,6 +150,28 @@ private:
 		float ReachM = 2.0f;
 	};
 
+	/** A limp body the rule moves, and where each of its physics bodies stood on its part. */
+	struct FLimpBody
+	{
+		FName Bone;
+		int32 Part = 0;
+		FTransform On;
+	};
+	struct FLimp
+	{
+		TWeakObjectPtr<USkeletalMeshComponent> Mesh;
+		TArray<FLimpBody> Bodies;
+		float Still = 0.0f;
+	};
+	/** A ground vehicle on its springs. */
+	struct FRide
+	{
+		colony::loose::Ride Ride;
+		std::vector<float> Lifts;
+		std::vector<float> Radii;  // metres
+		bool bSeen = false;
+	};
+
 	void OnSimEvent(const colony::Event& Event);
 	bool IsCurrent() const;
 	void Rebuild();
@@ -143,6 +185,14 @@ private:
 	void Vehicles(const colony::Snapshot& Snapshot, std::vector<colony::loose::Pusher>& Out);
 	void Swings(const colony::Snapshot& Snapshot);
 	void Follow(uint32 Id);
+	void FollowLimp(uint32 Id, const FLimp& Limp);
+	/** The dead and the downed that lie by a vehicle. */
+	void TakeLimpsNear(const colony::Snapshot& Snapshot, const FVector& AtMetres, float Metres);
+	/** Hands back what has lain still; `bAll`: everything (the game is over). */
+	void DropLimps(float Seconds, bool bAll);
+	void StepRides(float Seconds);
+	/** A part's place in the world, cm, no scale. */
+	bool PartAt(uint32 Id, int32 Part, FTransform& Out) const;
 	void Prune(const colony::Snapshot& Snapshot);
 	std::shared_ptr<const colony::loose::Shape> ShapeOf(UStaticMesh* Mesh);
 	std::shared_ptr<const colony::loose::Shape> MeasureActor(const AActor& Thing, int32& Cost) const;
@@ -157,6 +207,8 @@ private:
 	colony::loose::Rules Rules;
 	TMap<uint32, FHeld> Held;
 	TMap<uint32, FItem> Items;
+	TMap<uint32, FLimp> Limps;
+	TMap<uint32, FRide> Rides;
 	TMap<TWeakObjectPtr<const USceneComponent>, uint32> Parts;
 	TMap<TWeakObjectPtr<UStaticMesh>, std::shared_ptr<const colony::loose::Shape>> Shapes;
 	TMap<int32, float> BodyKg;

@@ -13,6 +13,26 @@
     "fullAwake": 24, "maxAwake": 64, "maxThings": 900,
     "fullMetres": 14, "nearMetres": 45, "maxSpeed": 14,
     "shotNs": 0.55, "shotMaxNs": 40, "blowNs": 1.6, "kickNs": 14, "blastNs": 1300,
-    "footForce": 260, "leash": 0.36
+    "footForce": 260, "leash": 0.36,
+    "jointedFull": 48, "jointedAwake": 120, "sink": 0.2,
+    "joints": [
+      { "words": ["twist", "roll", "corrective", "helper", "metacarpal", "ik", "eye", "tongue", "root", "nub"], "way": "fixed" },
+      { "words": ["finger", "thumb", "index", "middle", "ring", "pinky", "pinkie", "toe", "toes", "ball", "digit", "claw"], "way": "finger", "bend": 95 },
+      { "words": ["forearm", "lowerarm", "elbow", "radius", "ulna"], "way": "hinge", "bend": 145 },
+      { "words": ["calf", "shin", "knee", "lowerleg", "tibia", "hock", "cannon"], "way": "hinge", "bend": 140 },
+      { "words": ["hand", "wrist", "paw"], "bend": 65, "twist": 70 },
+      { "words": ["foot", "ankle", "hoof", "fetlock"], "bend": 38, "twist": 12 },
+      { "words": ["clavicle", "shoulder", "scapula", "collar"], "bend": 18, "twist": 8 },
+      { "words": ["upperarm", "humerus", "arm"], "bend": 85, "twist": 45 },
+      { "words": ["thigh", "upperleg", "upleg", "femur", "hip"], "bend": 65, "twist": 25 },
+      { "words": ["leg"], "bend": 60, "twist": 20 },
+      { "words": ["neck", "head"], "bend": 38, "twist": 38 },
+      { "words": ["jaw", "mouth"], "way": "hinge", "bend": 32 },
+      { "words": ["spine", "chest", "back", "torso", "pelvis", "hips", "belly", "body"], "bend": 18, "twist": 12 },
+      { "words": ["tail"], "bend": 38, "twist": 12 },
+      { "words": ["wing", "feather"], "bend": 60, "twist": 30 },
+      { "words": ["ear", "ears", "trunk", "antenna", "tentacle", "strap", "hair"], "bend": 45, "twist": 15 },
+      { "words": ["piston", "strut", "ram"], "bend": 8, "twist": 4 }
+    ]
   }
 ]
