@@ -93,9 +93,9 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, con
             continue;
         }
         std::vector<BoltVec> run{here};
-        // A thicket is drawn a little coarser branch by branch, so it costs no more than a usual one.
-        const float finest = 0.5f * std::max(1.0f, 1.5f * style.forks);
-        boltSplit(rng, here, here + way * length, style.rough + 0.02f, finest, 0.012f, 9, run);
+        // A thicket is drawn a little coarser far up, where nobody can tell, so it costs no more than a usual one.
+        const float perHeight = 0.014f * std::max(1.0f, style.forks);
+        boltSplit(rng, here, here + way * length, style.rough + 0.02f, 0.5f, perHeight, 9, run);
         BoltStrand strand;
         strand.depth = depth;
         const float thick = p.width * (depth == 1 ? 0.30f + 0.35f * small : 0.55f);
