@@ -6897,6 +6897,8 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const Bed* bed = reg.try_get<Bed>(e)) {
         out.bed = *bed;
+        // An owner destroyed this very step is struck off in the next one, and by loading (Sim::stateHash skips them too).
+        std::erase_if(out.bed->owners, [&](Entity owner) { return !reg.valid(owner); });
     }
     if (const Colonist* colonist = reg.try_get<Colonist>(e)) {
         out.colonist = *colonist;
