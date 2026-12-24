@@ -20,5 +20,12 @@ Fixed, each with a test:
 8. A body let go on a wide roof or a mountain's top stayed there for good. It walks (or crawls) to the nearest edge now.
 9. Somebody who fell onto a mountain ended up inside the rock for good. They lie on its top now, then get down (8).
 10. A weapon swing in the same moment the pawn left the map crashed the game.
+11. The nests deep in the insect lair counted as enemies beside whoever stood on the ground above: nobody was rescued or tended there.
+12. Road damage was counted differently in a loaded game (the check only, not the roads).
+13. A patient stayed held in place for hours when the doctor was sent off the map in the middle of a bandage.
+14. Somebody on an upper floor with no way down starved up there. They let themselves down at the edge (docs/design/levels.md).
+15. A road or railway cut through a mountain got its rock roof back after loading.
+16. What the player set by hand for the main character's work was forgotten when saving while they were on another map.
+17. The old holders of a claimed place came to take it back in the middle of another attack.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
