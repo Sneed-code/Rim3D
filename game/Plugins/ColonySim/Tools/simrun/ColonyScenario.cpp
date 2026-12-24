@@ -760,6 +760,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
             stepSum += stepMs;
             if (stepMs > 80.0 && slow[5] <= 60) {
                 std::fprintf(stderr, "SLOW step %lld (day %lld): %.0f ms\n", static_cast<long long>(i), static_cast<long long>(i / kSecondsPerDay), stepMs);
+                for (size_t k = sim.commandLog().size(); k > 0 && sim.commandLog()[k - 1].step + 2 >= sim.time().steps; --k) {
+                    std::fprintf(stderr, "SLOW   order %s\n", commandName(sim.commandLog()[k - 1].command));
+                }
                 for (size_t k = 0; k < stepLaps.names.size(); ++k) {
                     if (stepLaps.ms[k] > 20.0) {
                         std::fprintf(stderr, "SLOW   %s %.0f ms\n", stepLaps.names[k], stepLaps.ms[k]);
