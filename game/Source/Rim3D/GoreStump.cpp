@@ -6,6 +6,7 @@
 #include "HAL/IConsoleManager.h"
 #include "ProceduralMeshComponent.h"
 
+#include "GoreClothTear.h"
 #include "GoreCutShapes.h"
 #include "GoreOrganShapes.h"
 
@@ -19,55 +20,67 @@ namespace
 		TEXT("On a clothed limb, how far (limb radii) the stump's face stands out past the cut, in front of the sleeve or trouser leg's own end, ")
 		TEXT("with the soaked cloth hanging back over the gap. Only where the meshes' bulge past the cut could not be measured."), ECVF_Default);
 
-	/** A shape of GoreCutShapes.h as one mesh section with what M_GoreCut reads: the cut's own plane in cm (UV0), the tissue
-	 *  (UV1), the skin's colour (UV2 red and green, UV3 blue). Unreal draws a triangle's front where its corners run clockwise. */
-	UProceduralMeshComponent* GoreShapeComponent(AActor* Owner, const goreshape::Mesh& Shape, const FLinearColor& Skin)
+	/** A cut's own frame: Z out of it, X towards the front. */
+	FQuat GoreStumpTurn(const FVector& Outward, const FVector& Front)
 	{
-		const int32 Count = static_cast<int32>(Shape.P.size());
-		TArray<FVector> Points;
-		TArray<FVector> Normals;
-		TArray<FColor> Colours;
-		TArray<FVector2D> Plane;
-		TArray<FVector2D> Tissue;
-		TArray<FVector2D> SkinRG;
-		TArray<FVector2D> SkinB;
-		TArray<int32> Triangles;
-		Points.Reserve(Count);
-		Normals.Reserve(Count);
-		Colours.Reserve(Count);
-		Plane.Reserve(Count);
-		Tissue.Reserve(Count);
-		for (int32 i = 0; i < Count; ++i)
+		const FVector Out = Outward.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+		FVector Ahead = Front - Out * FVector::DotProduct(Front, Out);
+		if (Ahead.SizeSquared() < 1e-4)
 		{
-			const goreshape::V3& Point = Shape.P[i];
-			const goreshape::V3& Normal = Shape.N[i];
-			const goreshape::C4& Colour = Shape.C[i];
-			Points.Add(FVector(Point.x, Point.y, Point.z));
-			Normals.Add(FVector(Normal.x, Normal.y, Normal.z));
-			Colours.Add(FLinearColor(Colour.r, Colour.g, Colour.b, Colour.a).ToFColor(false));
-			Plane.Add(FVector2D(Shape.U[i], Shape.V[i]));
-			Tissue.Add(FVector2D(Shape.Part[i], Shape.Share[i]));
+			Ahead = FVector::CrossProduct(Out, FMath::Abs(Out.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector);
 		}
-		SkinRG.Init(FVector2D(Skin.R, Skin.G), Count);
-		SkinB.Init(FVector2D(Skin.B, 0.0f), Count);
-		Triangles.Reserve(static_cast<int32>(Shape.T.size()));
-		for (size_t i = 0; i + 2 < Shape.T.size(); i += 3)
-		{
-			Triangles.Append({Shape.T[i], Shape.T[i + 2], Shape.T[i + 1]});
-		}
-		UProceduralMeshComponent* Made = NewObject<UProceduralMeshComponent>(Owner);
-		Made->bUseAsyncCooking = false;
-		Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Made->SetCanEverAffectNavigation(false);
-		Made->bReceivesDecals = false;
-		Made->SetCastShadow(true);
-		Made->CreateMeshSection(0, Points, Triangles, Normals, Plane, Tissue, SkinRG, SkinB, Colours, TArray<FProcMeshTangent>(), false);
-		if (UMaterialInterface* Flesh = GoreCutMaterial())
-		{
-			Made->SetMaterial(0, Flesh);
-		}
-		return Made;
+		return FRotationMatrix::MakeFromZX(Out, Ahead).ToQuat();
 	}
+}
+
+/** A shape of GoreCutShapes.h as one mesh section with what M_GoreCut reads: the cut's own plane in cm (UV0), the tissue
+ *  (UV1), the skin's colour (UV2 red and green, UV3 blue). Unreal draws a triangle's front where its corners run clockwise. */
+UProceduralMeshComponent* GoreShapeComponent(AActor* Owner, const goreshape::Mesh& Shape, const FLinearColor& Skin, UMaterialInterface* Material)
+{
+	const int32 Count = static_cast<int32>(Shape.P.size());
+	TArray<FVector> Points;
+	TArray<FVector> Normals;
+	TArray<FColor> Colours;
+	TArray<FVector2D> Plane;
+	TArray<FVector2D> Tissue;
+	TArray<FVector2D> SkinRG;
+	TArray<FVector2D> SkinB;
+	TArray<int32> Triangles;
+	Points.Reserve(Count);
+	Normals.Reserve(Count);
+	Colours.Reserve(Count);
+	Plane.Reserve(Count);
+	Tissue.Reserve(Count);
+	for (int32 i = 0; i < Count; ++i)
+	{
+		const goreshape::V3& Point = Shape.P[i];
+		const goreshape::V3& Normal = Shape.N[i];
+		const goreshape::C4& Colour = Shape.C[i];
+		Points.Add(FVector(Point.x, Point.y, Point.z));
+		Normals.Add(FVector(Normal.x, Normal.y, Normal.z));
+		Colours.Add(FLinearColor(Colour.r, Colour.g, Colour.b, Colour.a).ToFColor(false));
+		Plane.Add(FVector2D(Shape.U[i], Shape.V[i]));
+		Tissue.Add(FVector2D(Shape.Part[i], Shape.Share[i]));
+	}
+	SkinRG.Init(FVector2D(Skin.R, Skin.G), Count);
+	SkinB.Init(FVector2D(Skin.B, 0.0f), Count);
+	Triangles.Reserve(static_cast<int32>(Shape.T.size()));
+	for (size_t i = 0; i + 2 < Shape.T.size(); i += 3)
+	{
+		Triangles.Append({Shape.T[i], Shape.T[i + 2], Shape.T[i + 1]});
+	}
+	UProceduralMeshComponent* Made = NewObject<UProceduralMeshComponent>(Owner);
+	Made->bUseAsyncCooking = false;
+	Made->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Made->SetCanEverAffectNavigation(false);
+	Made->bReceivesDecals = false;
+	Made->SetCastShadow(true);
+	Made->CreateMeshSection(0, Points, Triangles, Normals, Plane, Tissue, SkinRG, SkinB, Colours, TArray<FProcMeshTangent>(), false);
+	if (UMaterialInterface* Flesh = Material ? Material : GoreCutMaterial())
+	{
+		Made->SetMaterial(0, Flesh);
+	}
+	return Made;
 }
 
 UMaterialInterface* GoreCutMaterial()
@@ -133,15 +146,38 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	UProceduralMeshComponent* Stump = GoreShapeComponent(Owner, goreshape::makeCutFace(Cut), Skin);
 	Stump->SetupAttachment(Parent, Socket);
 	Stump->RegisterComponent();
-	const FVector Out = Outward.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
-	FVector Ahead = Front - Out * FVector::DotProduct(Front, Out);
-	if (Ahead.SizeSquared() < 1e-4)
-	{
-		Ahead = FVector::CrossProduct(Out, FMath::Abs(Out.Z) < 0.9 ? FVector::UpVector : FVector::ForwardVector);
-	}
-	Stump->SetWorldLocationAndRotation(At, FRotationMatrix::MakeFromZX(Out, Ahead).ToQuat());
+	Stump->SetWorldLocationAndRotation(At, GoreStumpTurn(Outward, Front));
 	Stump->SetWorldScale3D(FVector::OneVector);
 	return Stump;
+}
+
+UMaterialInterface* GoreFrayMaterial()
+{
+	return LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Rim3D/Generated/Blood/M_ClothFray.M_ClothFray"), nullptr, LOAD_NoWarn | LOAD_Quiet);
+}
+
+UProceduralMeshComponent* GoreMakeTornCuff(AActor* Owner, USceneComponent* Parent, FName Socket, const FVector& At, const FVector& Outward, const FVector& Front,
+	const FGoreOutline& Outline, float OutCm, int32 Tear, const FLinearColor& Cloth, float Scale, int32 Seed)
+{
+	UMaterialInterface* Material = GoreFrayMaterial();
+	if (!Owner || !Parent || !Material || !Outline.bValid || Tear < 1)
+	{
+		return nullptr;
+	}
+	const auto Edge = [&Outline, OutCm](float Theta, float& OutRadius, float& OutHeight)
+	{
+		Outline.At(Theta, OutRadius, OutHeight);
+		OutRadius += OutCm;
+	};
+	const goreshape::Mesh Shape = goreshape::makeTornCuff(Edge, static_cast<goreshape::TearKind>(FMath::Min(Tear, 4)), goreshape::C4(Cloth.R, Cloth.G, Cloth.B, 0.7f),
+		FMath::Clamp(Scale, 0.5f, 1.5f), static_cast<uint32>(Seed));
+	UProceduralMeshComponent* Cuff = GoreShapeComponent(Owner, Shape, FLinearColor::White, Material);
+	Cuff->SetCullDistance(6000.0f);
+	Cuff->SetupAttachment(Parent, Socket);
+	Cuff->RegisterComponent();
+	Cuff->SetWorldLocationAndRotation(At, GoreStumpTurn(Outward, Front));
+	Cuff->SetWorldScale3D(FVector::OneVector);
+	return Cuff;
 }
 
 UProceduralMeshComponent* GoreMakeGibChunk(AActor* Owner, USceneComponent* Parent, EGoreGibKind Kind, float SizeCm, const FLinearColor& Skin, int32 Seed)
