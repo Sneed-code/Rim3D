@@ -86,5 +86,7 @@ plate; feelers are tapered, ringed and haired.
 ## A shell of its own for each kind (`look=` in `tools/insects/surface.py`)
 Colours, bands, dust, pores, scars and shine per kind in the `LOOKS` table: queen (chestnut, fine lines, dark red veins), ravager (iron
 black, scarred), warrior (sand with dark bands), razorwing (black and burnt orange), wyrm (pale, caked with earth).
+- Solid shoulder shields: the ravager's and queen's plates are closed bodies with a rolled edge, never one-sided sheets that show a hollow.
+
 LESSON: the speckle that covered every shell was not colour. Bumps finer than the texture's own dots were baked with one sample, which
 gives random normals and glitter. Look at the NORMAL sheet itself; keep bumps broader than two dots and bake normals with several samples.

@@ -89,23 +89,30 @@ class Lair:
             at.attribute_name = "grown"
             thick, rope, wet = split(at.outputs["Color"])[:3]
             data = split(tex("Data", "Non-Color"))
+            fine = split(tex("Data", "Non-Color", tile / 4.3))  # the same grain again, small: pores and threads close by
             colour = tex("Color", "sRGB")
+            colour = mix(0.75, colour, mix(1.0, colour, mix(fine[1], (0.55, 0.52, 0.50, 1), (1.45, 1.42, 1.38, 1)), "MULTIPLY"))
             colour = mix(number("MULTIPLY", rope, 0.45), colour, mix(1.0, colour, (2.0, 1.55, 1.35, 1), "MULTIPLY"))
             pool = number("MULTIPLY", wet, number("SUBTRACT", 1.35, data[1]))  # slime lies in the hollows, cords stand out of it
             colour = mix(number("MULTIPLY", pool, 0.62), colour, (0.115, 0.128, 0.040, 1))
+            # Where it runs out it is thin, torn and full of earth, so it has no edge.
+            low = number("SUBTRACT", 1.0, number("DIVIDE", thick, 0.10))
+            end = number("SUBTRACT", number("MULTIPLY", low, 1.9), number("MULTIPLY", data[1], 0.9))
+            colour = mix(end, colour, mix(data[1], (0.040, 0.024, 0.014, 1), (0.130, 0.082, 0.050, 1)))
+            pool = number("MULTIPLY", pool, number("SUBTRACT", 1.0, end))
             link(colour, b.inputs["Base Color"])
             rough = n.new("ShaderNodeMix")
             link(pool, rough.inputs[0])
             link(data[0], rough.inputs[2])
             rough.inputs[3].default_value = 0.05
-            link(rough.outputs[0], b.inputs["Roughness"])
+            link(number("ADD", rough.outputs[0], number("MULTIPLY", end, 0.40)), b.inputs["Roughness"])
             b.inputs["Subsurface Weight"].default_value = 0.12
             b.inputs["Subsurface Radius"].default_value = (0.05, 0.02, 0.012)
-            b.inputs["Coat Weight"].default_value = 0.55
+            link(number("MULTIPLY", number("SUBTRACT", 1.0, end), 0.55), b.inputs["Coat Weight"])
             b.inputs["Coat Roughness"].default_value = 0.09
             bump = n.new("ShaderNodeBump")
             bump.inputs["Distance"].default_value = 0.075
-            link(data[1], bump.inputs["Height"])
+            link(number("ADD", number("MULTIPLY", data[1], 0.80), number("MULTIPLY", fine[1], 0.20)), bump.inputs["Height"])
             soft = n.new("ShaderNodeMix")  # slime fills the relief up
             link(pool, soft.inputs[0])
             soft.inputs[2].default_value, soft.inputs[3].default_value = 1.0, 0.35
@@ -211,13 +218,16 @@ class Lair:
     def pieces(self, near=None, reach=40.0, lamp=22.0, colour=(1.0, 0.62, 0.22), lamps=14, cold=(0.42, 1.0, 0.55)):
         """The kit's pieces, and a lamp in the pods nearest to `near`, as the game has them."""
         n, pods = 0, []
-        for name, x, y, z, yaw, across, up, _ in self.d["pieces"]:
+        for name, x, y, z, yaw, across, up, _, lean_x, lean_y in self.d["pieces"] + self.d.get("litter", []):
             x, y = x - self.ox, y - self.oy
             if near and math.dist((x, y), near[:2]) > reach:
                 continue
             me = self.load(name, os.path.join(self.kit, name, name + ".glb"))
             if me:
-                self.put(me, x, y, z, yaw, across, up)
+                o = self.put(me, x, y, z, yaw, across, up)
+                if lean_x or lean_y:  # it lies with the floor
+                    level = mathutils.Matrix.Rotation(math.radians(yaw), 3, "Z")
+                    o.rotation_euler = (mathutils.Vector((0, 0, 1)).rotation_difference(mathutils.Vector((lean_x, lean_y, 1))).to_matrix() @ level).to_euler()
                 n += 1
             if "_glow_" in name or "_sac_" in name:
                 r = math.radians(yaw)
@@ -233,7 +243,7 @@ class Lair:
         return n
 
     def boulders(self, meshes):
-        for i, (_, x, y, z, yaw, across, up, _room) in enumerate(self.d["boulders"]):
+        for i, (_, x, y, z, yaw, across, up, *_more) in enumerate(self.d["boulders"]):
             me = meshes[i % len(meshes)]
             co = [v.co for v in me.vertices]
             lo = mathutils.Vector(min(c[a] for c in co) for a in range(3))

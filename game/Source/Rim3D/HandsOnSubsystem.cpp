@@ -158,25 +158,33 @@ FHandsOnTarget UHandsOnSubsystem::FindTarget(const USimSubsystem& Bridge, const 
 	}
 
 	// Rocks and plants: march along the ray, a cell column at a time, until it is inside one.
+	const int32 RockLevel = GroundLevel == colony::Map::kDeepLevel ? GroundLevel : 0;
 	double BestT = TNumericLimits<double>::Max();
 	colony::CellPos Found;
 	for (double T = Start; T < MarchEnd; T += 10.0)
 	{
 		const FVector Point = Origin + Direction * T;
 		const FVector Local = (Point - Bridge.GetWorldOrigin()) / 100.0;
-		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
+		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), RockLevel};
 		if (!Map.inBounds(Cell))
 		{
 			continue;
 		}
-		const double GroundZ = Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), 0).Z;
-		if (Sim->mineables().has(Cell) && Point.Z <= GroundZ + Map.rockHeight(Cell) * 100.0 + 1.0)
+		const double GroundZ = Bridge.SimToWorld(static_cast<float>(Local.X), static_cast<float>(Local.Y), RockLevel).Z;
+		// What stands in a cave or in the insect lair (eggs, pods, dripstone) reaches as high as its def says; the lair's walls go
+		// all the way up.
+		const colony::DefId Rock = Sim->mineables().defAt(Cell);
+		const double RockCm = !Rock.valid() ? 0.0
+			: Sim->mineables().isStanding(Rock) ? Sim->defs().get(Rock).number("mineable.reachM", 1.3) * 100.0
+			: RockLevel == colony::Map::kDeepLevel ? 1.0e6
+												   : Map.rockHeight(Cell) * 100.0;
+		if (Rock.valid() && Point.Z <= GroundZ + RockCm + 1.0)
 		{
 			BestT = T;
 			Found = Cell;
 			break;
 		}
-		if (Sim->plants().has(Cell))
+		if (RockLevel == 0 && Sim->plants().has(Cell))
 		{
 			const double Height = Sim->defs().get(Sim->plants().defAt(Cell)).flag("plant.isTree") ? HandsTreeCm : HandsBushCm;
 			if (Point.Z <= GroundZ + Height)
