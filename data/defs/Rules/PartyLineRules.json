@@ -31,7 +31,7 @@
     },
     "stages": [
       {"at": 0.3, "text": "{name} keeps breaking off in the middle of a job to listen, and then answers. It isn't fading by itself any more. A doctor could seal the ear."},
-      {"at": 0.55, "text": "{name} has forgotten {who}'s name and asked for it twice today. {name} knew the number of beds in this colony without counting."},
+      {"at": 0.55, "text": "{name} can't think of {who}'s name and asked for it twice today. {name} knew the number of beds in this colony without counting."},
       {"at": 0.8, "text": "{name} has started ringing the others. Anyone alone in the dark near {name} may get a call now. Seal the ear soon, or {name} will go to them."}
     ],
     "strangerName": "the cook",

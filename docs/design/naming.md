@@ -180,3 +180,9 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
 | (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
+
+## Words to stay away from in game text
+
+sneed, 2026-12-23: "dont use claude brain or generic terms". Not in names, letters or descriptions, whatever the subject:
+vesper, whisper, veil, hollow, ember, echo, void, shroud, pale, ancient, shadow, silence, silent, abyss, tapestry, testament, crimson, obsidian, eternal, beneath, hush, choir, dread, tendril, eldritch, chosen, ascend, vessel, harvest, bloom, hum, thrum, shimmer, forgotten, nameless, relic, sigil, weave, woven. (The Hush is a name in the setting and stays.)
+Also no "not X but Y", no lists of three for the rhythm, no one-line prophecies. Write what somebody does with their hands, and with which object.

@@ -325,7 +325,7 @@ TEST_CASE("defs: medicine and disease data (D7)") {
     int artificial = 0;
     for (const DefId id : db.idsOfKind("Hediffs")) {
         const Def& h = db.get(id);
-        if (h.text("hediffClass") != "AddedPart") continue;
+        if (h.text("hediffClass") != "AddedPart" || h.text("addedPart.item").empty()) continue;  // a sealed ear is only wax
         ++artificial;
         CHECK_MESSAGE(db.find("Things", h.text("addedPart.item").c_str()) != nullptr, h.defName());
         CHECK_MESSAGE(db.find("BodyParts", h.text("addedPart.part").c_str()) != nullptr, h.defName());

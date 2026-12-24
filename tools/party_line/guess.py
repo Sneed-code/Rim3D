@@ -104,21 +104,37 @@ WET = []                                                      # (centre, radius)
 RED = []                                                      # (centre, radius): knuckles, elbows, rims
 
 
+def on_skin(c, way, far, lift=0.0):
+    """The point where the flesh round c ends, looking along `way`: veins and tendons lie on it, not in the air beside it."""
+    way = unit(way)
+    for r in np.arange(far, 0.0, -STEP * 0.5):
+        i = tuple(int(round(q)) for q in (V(c) + way * r - LO) / STEP)
+        if F[i] <= 0:
+            return V(c) + way * (r + lift)
+    return V(c) + way * far * 0.7
+
+
 # ---- the trunk: a bellows, because all it was ever told of a chest is that air goes in and voices come out ----
 spine = bend([(0, 0.66, 1.30), (0, 0.42, 1.46), (0, 0.10, 1.56), (0, -0.20, 1.66), (0, -0.36, 1.82)], 8)
 rads = np.interp(np.linspace(0, 1, len(spine)), (0, 0.2, 0.5, 0.78, 1), (0.10, 0.155, 0.175, 0.235, 0.13))
 chain(spine, rads, 0.05)
-for i in range(3, len(spine) - 5):       # ribs show through on both sides, one more on the left
+ARCS = []
+for i in range(3, len(spine) - 5, 2):       # ribs show through on both sides, one more on the left
     for s in (-1, 1):
-        if s == 1 and i == 6:
+        if s == 1 and i == 7:
             continue
         c, r = spine[i], rads[i]
-        arc = [c + V((s * math.sin(a) * r * 1.00, 0.05 * a - 0.03, math.cos(a) * r * 1.02)) for a in np.linspace(0.25, 2.35, 9)]
-        chain(arc, [0.013 + 0.004 * math.sin(j) for j in range(9)], 0.016)
+        arc = [on_skin(c + V((0, 0.05 * a - 0.03, 0)), (s * math.sin(a), 0, math.cos(a)), r * 1.7, -0.004) for a in np.linspace(0.25, 2.35, 12)]
+        ARCS.append((arc, [0.013 + 0.003 * math.sin(j) for j in range(12)]))
+for arc, thick in ARCS:
+    chain(arc, thick, 0.012)
 for i in range(1, len(spine) - 3, 2):    # and its backbone
-    ball(spine[i] + V((0, 0.0, rads[i] * 0.98)), (0.022, 0.034, 0.030), 0.03)
-# Seven folds round the throat of the bellows, and three slits it speaks through.
-for i in range(7):
+    top = on_skin(spine[i], (0, 0, 1), rads[i] * 1.8, -0.006)
+    ball(top, (0.022, 0.030, 0.026), 0.016)
+    for s in (-1, 1):                    # and a small wing of bone each side of it
+        chain([top + V((s * 0.012, 0.005, -0.004)), on_skin(spine[i] + V((0, 0.02, 0)), (s * 0.42, 0, 1), rads[i] * 1.8, -0.004)], [0.010, 0.006], 0.014)
+# Folds round the throat of the bellows, and three slits it speaks through.
+for i in range(2, 7):
     c = V((0, -0.245 - 0.012 * i, 1.44 + 0.052 * i))
     w = 0.205 - 0.010 * abs(i - 2)
     fold = [c + V((math.sin(a) * w, 0.17 - math.cos(a) * 0.235, 0.02 * math.cos(2 * a + i))) for a in np.linspace(-1.15, 1.15, 13)]
@@ -206,9 +222,10 @@ def limb(pts, rads_, seed, k=0.035):
         ball(belly - n * ra * 0.30 + m * ra * 0.2 + d * 0.06, (ra * 0.60, ra * 0.60, long * 0.23), 0.03, T)
         for q in (-1, 1):
             off = (n * q * 0.55 + m * 0.62)
-            cone(a + d * 0.40 + off * ra * 0.92, b - d * 0.02 + off * rb * 1.06, 0.0085, 0.0075, 0.010)
+            line = [on_skin(a + d * t, off, ra * 1.6, -0.0015) for t in np.linspace(0.40, 0.97, 9)]
+            chain(line, np.linspace(0.0085, 0.0075, 9), 0.010)
             cone(a + d * 0.42 + (off * 0.4 + m * 0.5) * ra * 1.25, b - d * 0.06 + (off * 0.4 + m * 0.5) * rb * 1.30, 0.006, 0.005, 0.014, op=cut)
-        way = [a + d * t + (m * math.cos(2.2 * t + seed) + n * math.sin(3.1 * t + seed)) * (ra + (rb - ra) * t) * 0.97 + V([r.uniform(-1, 1) for _ in range(3)]) * 0.007 for t in np.linspace(0.08, 0.96, 12)]
+        way = [on_skin(a + d * t, m * math.cos(2.2 * t + seed) + n * math.sin(3.1 * t + seed) + V([r.uniform(-1, 1) for _ in range(3)]) * 0.12, ra * 1.7, 0.0) for t in np.linspace(0.08, 0.96, 12)]
         chain(bend(way, 3), [0.0052] * (11 * 3 + 1), 0.005)
         if i:
             ball(a, (rads_[i] * 1.14,) * 3, 0.03)
@@ -270,8 +287,20 @@ chain(bend([ear(0.030, 0.150, 0.006), ear(-0.040, 0.108, 0.014), ear(-0.105, 0.0
 ball(ear(-0.022, -0.146, 0.040), (0.040, 0.032, 0.030), 0.025, T)                              # antitragus
 ball(ear(0.098, -0.050, 0.036), (0.036, 0.058, 0.038), 0.030, T)                               # tragus
 ball(ear(-0.058, -0.248, 0.010), (0.078, 0.082, 0.032), 0.035, T)                              # the lobe
+for q, (u, w_) in enumerate(((-0.10, 0.030), (-0.035, 0.022), (0.035, 0.026), (0.10, 0.020))):   # behind it: folds from the rim down to the neck, a vein beside each
+    fold, vein = [], []
+    for t in np.linspace(0, 1, 12):
+        c = ear(u * (1 - 0.55 * t) + 0.012 * math.sin(5 * t + q), 0.13 - 0.34 * t, -0.090)
+        if F[tuple(int(round(g)) for g in (c - LO) / STEP)] > -0.02:
+            continue
+        fold.append(on_skin(c, T @ V((u * 1.5, 0.45 - 0.7 * t, -1.0)), 0.30, -0.006))
+        vein.append(on_skin(c + T @ V((0.028 + 0.012 * math.sin(9 * t + q), 0, 0)), T @ V((u * 1.5 + 0.2, 0.45 - 0.7 * t, -1.0)), 0.30, 0.0))
+    chain(fold, [w_ * (0.6 + 0.4 * math.sin(3.0 * t)) * 0.62 for t in np.linspace(0.1, 1, len(fold))], 0.018)
+    chain(bend(vein, 3), [0.0045] * (3 * len(vein)), 0.005)
 for q in (0.4, 0.9, 1.5, 2.2):                                                                 # the skin gathers where it joins the neck
-    chain(bend([ear(0.10, -0.18 - 0.03 * q, -0.02 - 0.05 * q), ear(0.02, -0.27 - 0.012 * q, 0.0 - 0.05 * q), ear(-0.08, -0.29, -0.03 - 0.05 * q)], 5), [0.010] * 11, 0.014)
+    fold = [c for c in bend([ear(0.10, -0.18 - 0.03 * q, -0.02 - 0.05 * q), ear(0.02, -0.27 - 0.012 * q, 0.0 - 0.05 * q), ear(-0.08, -0.29, -0.03 - 0.05 * q)], 5)
+            if F[tuple(int(round(g)) for g in (c - LO) / STEP)] < 0.012]
+    chain(fold, [0.010] * len(fold), 0.014)
 # Where the hole should be is a mouth. It knew that people have one, and that it is near the telephone.
 M = V((0.012, -0.012))
 chain([ear(M[0], M[1], w) for w in (0.09, 0.02, -0.06, -0.12)], (0.092, 0.079, 0.074, 0.050), 0.018, op=cut)
