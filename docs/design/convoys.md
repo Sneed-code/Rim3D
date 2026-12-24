@@ -42,19 +42,25 @@ sentences: `Rules/ConvoyRules.json`; Unreal: `ConvoySubsystem`; tests: `Tests/Co
 ## Models
 
 `tools/wagon/`: `make_textures.py` (sackcloth, canvas, leather from Poly Haven scans, muddy wood and iron over the boats' and the robotics
-facility's sheets), `wagon.py` (all shapes), `look.py` (previews), `export_wagon.py`, `wire.py`.
+facility's sheets), `wagon.py` (all shapes but what animals wear), `look.py` (previews), `export_wagon.py`, `wire.py`.
 
 - `TradeWagon` with four turning wheels; `Cargo_Sacks, _Crates, _Barrels, _Bales, _Timber, _Metal`, two to a wagon, chosen by what is
-  aboard (`cargo` in the rules); `PackLoad` on pack animals; `Harness` on the horse between the shafts (`backs`: how high and half how wide each
-  animal's back is); `GoodsCar`, 24 m, the two open cars in every train, 32 places for loads.
+  aboard (`cargo` in the rules);
+  `GoodsCar`, 24 m, the two open cars in every train, 32 places for loads.
 - Origins and hubs are written at the top of `wagon.py` and `ConvoySubsystem.cpp`; change both.
 - A truck is the technical as it is; its bed holds the gun, so it tows its goods on `TruckTrailer` with the same cargo pieces. The axle follows the
-  hook round corners, the wheels stand on the ground, the eye stays on the hook; it can't bend past 62 degrees. Only a picture: the sim knows the truck.
-- What horses wear is laid on the horse itself: `tools/wagon/horse_fit.py measure` takes the furthest its coat reaches while it stands, walks and trots,
-  the pieces are built on that, and `horse_fit.py test` finds anything inside the horse in any frame. In the game they hang on the bone of its back.
+  hook round corners, the wheels stand on the ground, the eye stays on the hook; it can't bend past 50 degrees. Only a picture: the sim knows the truck.
+- The hook is found on the truck's own model as it is drawn (`UAircraftSubsystem::GetTowHook`: the rearmost thing low down in its middle), and written
+  to the log once ("a trailer hangs ..."). 2.60 m behind its middle is only for a model that can't be read.
+- **What animals wear is fitted to each one's own body by one rule.** `tools/wagon/worn.py` has the shapes (`PackLoad`, `Harness`), all placed by
+  measures of the body: where the legs begin, how long the trunk is, how far the skin or coat reaches at every angle. `fit_packs.py -- <Model> <WG_Textures>`
+  measures the model, lays the pieces on it, gives soft parts the skin's own movement and stiff parts the back's, walks the animal through its clips
+  (idle, walk, trot, gallop) and says how deep anything goes in; over 15 mm it prints `PACKS WARNING`.
+- A new pack animal needs one thing: `"packs": ["PackLoad"]` in its line of `assets/animal_art.json`, and a line in the art step `convoy-packs`. In the
+  game the piece is drawn on the animal's own pose, like a saddle (`ASimAnimalActor::SetGoods`). Muffalo and yak share the buffalo's model.
 
 ## Limits
 
-Maps under 256 m have no world roads, so everything comes with pack animals there. At most two at once on a map. Boats carry no goods between towns yet. The breast band lies on the shoulder that is ahead, so it stands off the other one by a few centimetres. Packs on muffalo, yak, camel and elephant are the horse's made
-wider, never checked on those models. A trailer goes when its truck leaves the convoy. A goods train is only met where the map has a stop, or
+Maps under 256 m have no world roads, so everything comes with pack animals there. At most two at once on a map. Boats carry no goods between towns yet. Camel, buffalo and elephant packs were tried in the cloud on
+stand-in bodies only (their models are on the PC); the art step fits them to the real ones. A trailer goes when its truck leaves the convoy. A goods train is only met where the map has a stop, or
 when something stops it. Guards don't mount up; everybody goes at the animals' pace.

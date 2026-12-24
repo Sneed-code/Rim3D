@@ -36,7 +36,7 @@ def main():
     m = load("assets/manifest.json")
     m["assets"] = [a for a in m["assets"] if a["name"] != TITLE]
     m["assets"].append({"name": TITLE, "source": "tools/wagon/ (wagon.py, make_textures.py) with the boats' and the robotics facility's shared surfaces; from Poly Haven and ambientCG scans",
-                        "licence": "ours; the scans CC0", "version": "2026-12-24", "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
+                        "licence": "ours; the scans CC0", "version": "2026-12-24", "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
                         "usedFor": "docs/design/convoys.md", "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"})
     with open(os.path.join(ROOT, "assets/manifest.json"), "w") as f:
         f.write(json.dumps(m, indent=2, ensure_ascii=False) + "\n")

@@ -11702,13 +11702,7 @@
    "keepOrigin": true,
    "sharedSlots": "WG_Textures"
   },
-  "PackLoad": {
-   "kind": "building",
-   "turn": "none",
-   "keepOrigin": true,
-   "sharedSlots": "WG_Textures"
-  },
-  "Harness": {
+  "GoodsCar": {
    "kind": "building",
    "turn": "none",
    "keepOrigin": true,
@@ -33998,32 +33992,6 @@
    "art": {
     "name": "Cargo_Metal",
     "fbx": "assets/raw/codex/Cargo_Metal/Cargo_Metal_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/WG_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "PackLoad",
-   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
-   "art": {
-    "name": "PackLoad",
-    "fbx": "assets/raw/codex/PackLoad/PackLoad_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/WG_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "Harness",
-   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
-   "art": {
-    "name": "Harness",
-    "fbx": "assets/raw/codex/Harness/Harness_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WG_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
