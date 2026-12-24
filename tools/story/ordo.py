@@ -10,6 +10,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lab_grave"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lab import AX, SURFACES, Matrix, R, T, Vector, bmesh, box, bpy, curve, cyl, frame, kit, lathe, noise, np, prism, strand, tube  # noqa: E402
+from hair import Comb  # noqa: E402
 from human import Human  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
 from scipy.spatial import cKDTree  # noqa: E402
@@ -17,7 +18,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 NEW = {
     "skin": dict(scan="Leather026", tile=0.055, tint=(186, 146, 126), detail=0.10, rough=0.56, rvar=0.30, bump=0.00006),
     "lip": dict(scan="Leather026", tile=0.05, tint=(140, 78, 74), detail=0.12, rough=0.36, rvar=0.3, bump=0.00012),
-    "hair": dict(scan="Fabric030", tile=0.03, tint=(74, 65, 58), detail=0.9, rough=0.42, rvar=0.4, bump=0.00016),
+    "hair": dict(scan="Fabric030", tile=0.03, tint=(46, 38, 32), detail=0.9, rough=0.42, rvar=0.4, bump=0.00016),
     "wool": dict(scan="Fabric030", tile=0.14, tint=(86, 90, 92), detail=1.0, rough=0.93, bump=0.0004),
     "lining": dict(scan="Fabric030", tile=0.10, tint=(74, 32, 30), detail=0.9, rough=0.70, bump=0.0002),
     "shirt": dict(scan="Fabric030", tile=0.08, tint=(184, 178, 164), detail=0.7, rough=0.90, bump=0.0002),
@@ -258,8 +259,8 @@ def cull(M, names, reach):
 
 
 # ---- her ----
-def head(M, H):
-    p = M.part("Head", NECK)
+def skull(H):
+    """Her head and neck as one skin, before anything is cut into it."""
     pts, faces = H.mesh("body", H.P[:, 2] > 1.085)
     bm = bmesh.new()
     vs = [bm.verts.new(v) for v in pts]
@@ -268,7 +269,12 @@ def head(M, H):
     # only the neck and head: the shoulders are under the coat
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if (abs(v.co.y) > .062 and v.co.z < 1.20) or v.co.z < 1.10 + max(0, .09 - v.co.x) * .0], context="VERTS")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    bm = smooth(bm)
+    return smooth(bm)
+
+
+def head(M, H):
+    p = M.part("Head", NECK)
+    bm = skull(H)
     solid = BVHTree.FromBMesh(bm)
     # the jaw, hung like a puppet's: straight cuts down from the corners of the mouth
     w = .0305
@@ -303,21 +309,6 @@ def head(M, H):
     # eyes sit in dark cups; lids are her skin's own
     for s in (-1, 1):
         p.add(lathe([(.0178, -.002), (.0186, -.012), (.012, -.021), (0, -.024)], 22), T(EYE[0] - .001, s * EYE[1], EYE[2]) @ AX["x"], "rubber")
-        # brows: short hairs laid outwards, going thin at the end
-        g = random.Random(11 + s)
-        for k in range(58):
-            t = k / 63
-            y = .0125 + .037 * t
-            z = 1.3225 + .0105 * math.sin(min(1, t * 1.25) * 1.9) - .006 * t + g.uniform(-.0022, .0022) * (1 - .6 * t)
-            hit = solid.ray_cast(Vector((.30, s * y, z)), Vector((-1, 0, 0)))
-            if hit[0] is None:
-                continue
-            q = hit[0] + hit[1] * .0004
-            d = Vector((-.10 - .5 * t, s * 1, (.75 - 1.25 * t) + g.uniform(-.2, .2))).normalized() * g.uniform(.0065, .0095)
-            e = q + d
-            hit = solid.find_nearest(e)
-            e = hit[0] + hit[1] * .0006
-            p.add(strand([(*q, .00030), (*(q.lerp(e, .5) + hit[1] * .0007), .00027), (*e, .0001)], 4, 2), None, "hair")
     for s in (-1, 1):  # upper lashes, short and painted-looking
         for k in range(24):
             t = k / 23
@@ -366,13 +357,22 @@ def eyeball(e, m, r=.0152):
     e.add(cyl(r * .20, .0004, 0, 20), m @ T(0, 0, r * math.cos(a(23.5)) - .0011), "glass")
 
 
+def side(solid, x, z):
+    """How far out the left side of her head is there."""
+    hit = solid.ray_cast(Vector((x, .3, z)), Vector((0, -1, 0)))[0]
+    return hit.y if hit is not None else .03
+
+
+def opened(solid):
+    """What turns the hatch's door on its rear hinge."""
+    at = Vector((HATCH[0][0], side(solid, HATCH[0][0], sum(HATCH[1]) / 2) + .002, 0))
+    return T(*at) @ R("z", 97) @ T(*-at)
+
+
 def hatch(p, door, solid):
     (x0, x1), (z0, z1) = HATCH
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-
-    def y_at(x, z):
-        hit = solid.ray_cast(Vector((x, .3, z)), Vector((0, -1, 0)))[0]
-        return hit.y if hit is not None else .03
+    y_at = lambda x, z: side(solid, x, z)
     # a steel rim that follows the skull
     ring = [(x0, z0), (cx, z0), (x1, z0), (x1, cz), (x1, z1), (cx, z1), (x0, z1), (x0, cz)]
     path = []
@@ -423,8 +423,7 @@ def hatch(p, door, solid):
         p.add(tube(q, .0009, 6, 5), None, ("cable", "lining", "brass", "cable", "white")[k])
         p.add(cyl(.0006, .004, 0, 6), frame(q[-1], q[-1] - q[-2], (0, 1, 0)), "brass")
     # the piece of her head that belongs there, open on its hinge like a cupboard: hair outside, pressed steel inside
-    at = Vector((x0, y_at(x0, cz) + .002, cz))
-    swing = T(*at) @ R("z", 97) @ T(*-at)
+    swing = opened(solid)
     inner = door.copy()
     middle = Vector((cx, y_at(cx, cz), cz))
     for v in inner.verts:
@@ -434,36 +433,17 @@ def hatch(p, door, solid):
     for k in range(3):
         z = z0 + (z1 - z0) * (.25 + .25 * k)
         p.add(tube([(x, y_at(x, z) - .0052, z) for x in np.linspace(x0 + .008, x1 - .008, 7)], .0018, 6, 2), swing, "steel")
-    for k in range(15):
-        z = z0 + .002 + (z1 - z0 - .004) * k / 14
-        p.add(strand([(x, y_at(x, z + (x - x0) * .10 - .003) + .0026, z + (x - x0) * .10 - .003, .0026 * min(1, (x1 - x) / .012 + .15)) for x in np.linspace(x1 - .001, x0 + .001, 9)], 7, 2, squash=.6), swing, "hair")
     for z in (z0 + .010, z1 - .010):
         p.add(cyl(.0026, .010, .0004, 12), T(x0, y_at(x0, z) + .003, z), "steel")
 
 
 def hair(p, solid):
-    """Put up: locks laid back from the hairline over the skull to a knot, and none of them across the hatch."""
-    g = random.Random(4)
+    """What is under her hair: a close dark cap up to the hairline, and the two pins of the knot. The hair itself is hair.py's."""
     (x0, x1), (z0, z1) = HATCH
-    knot = Vector((-.046, 0, 1.388))
-    mid = Vector((.055, 0, 1.325))
-
-    def on(v, lift):
-        d = (v - mid).normalized()
-        hit = solid.ray_cast(mid + d * .3, -d)
-        return hit[0] + hit[1] * lift if hit[0] is not None else mid + d * .09
-    knot = on(knot, .010)
-    # the hairline from under the right ear over the forehead to under the left
-    line = [(.052, -.075, 1.262), (.070, -.077, 1.314), (.106, -.073, 1.318), (.119, -.068, 1.330), (.136, -.060, 1.344), (.156, -.044, 1.358), (.169, -.022, 1.367), (.172, 0, 1.364),
-            (.169, .022, 1.367), (.156, .044, 1.358), (.136, .060, 1.344), (.119, .068, 1.330), (.106, .073, 1.318), (.070, .077, 1.314), (.052, .075, 1.262)]
-    L = curve(line, 8)
-    # a close cap of hair under the locks
+    comb = Comb(solid)
     bm = bmesh.new()
-    rows = []
-    for i, a in enumerate(L):
-        a = Vector(a)
-        rows.append([bm.verts.new(on(a.lerp(knot, t) if 0 < t < 1 else (a if t == 0 else knot), .0022)) for t in np.linspace(0, .97, 22)])
-    for r0, r1 in zip(rows, rows[1:]):
+    rows = [[bm.verts.new(comb.spot(u, t, .0007)) for t in np.linspace(.035, 1, 26)] for u in np.linspace(0, 1, 160, endpoint=False)]
+    for r0, r1 in zip(rows, rows[1:] + rows[:1]):
         for a, b, c, d in zip(r0, r0[1:], r1[1:], r1):
             bm.faces.new((a, b, c, d))
     for at, n in (((x0 - .001, 0, 0), (1, 0, 0)), ((x1 + .001, 0, 0), (1, 0, 0)), ((0, 0, z0 - .001), (0, 0, 1)), ((0, 0, z1 + .001), (0, 0, 1))):
@@ -471,51 +451,10 @@ def hair(p, solid):
     taken(bm, lambda f: (lambda c: c.y > .03 and x0 - .001 < c.x < x1 + .001 and z0 - .001 < c.z < z1 + .001)(f.calc_center_median()))
     bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    p.add(shell(bm, .002), None, "hair")
-    # the nape: short locks brought up from the neck
-    starts = [Vector(a) for a in L[::1]] + [Vector((.04 - .085 * math.sin(math.pi * k / 23), .072 * math.cos(math.pi * k / 23), 1.262 - .010 * math.sin(math.pi * k / 23))) for k in range(24)]
-    for i, a in enumerate(starts * 4):
-        second = i >= 2 * len(starts)
-        a = a + Vector((g.uniform(-.003, .003), g.uniform(-.003, .003), g.uniform(-.002, .002)))
-        if second:
-            a = a.lerp(knot, g.uniform(.12, .35))
-        end = knot + Vector((g.uniform(-.004, .010), g.uniform(-.020, .020), g.uniform(-.018, .018)))
-        sag = g.uniform(-.006, .006)
-        pts, n = [], 9
-        for k in range(n):
-            t = k / (n - 1)
-            q = a.lerp(end, t) + Vector((0, sag * math.sin(math.pi * t), sag * math.sin(math.pi * t)))
-            q = on(q, (.0028 + (.0022 if second else 0)) + .0085 * math.sin(math.pi * min(1, t * 1.05)))
-            if q.y > .03 and x0 - .006 < q.x < x1 + .006 and z0 - .007 < q.z < z1 + .007:
-                break
-            pts.append((*q, (.0027 if not second else .0021) * (.35 + .65 * math.sin(math.pi * min(.5, .12 + t))) * g.uniform(.85, 1.15)))
-        if len(pts) > 2:
-            if len(pts) < n:
-                pts[-1] = (*pts[-1][:3], .0008)
-            p.add(strand(pts, 6, 3, squash=.62), None, "hair")
-    # the knot: strands wound round each other, two pins through it
-    for s in range(9):
-        pts = []
-        for k in range(15):
-            t = k / 14
-            a = 2 * math.pi * (s / 9 + t * 1.15)
-            b = .7 * math.pi * (t - .5) + s * .7
-            r = .0195 + .004 * math.sin(3 * a + s)
-            pts.append((knot.x - .016 + .012 * math.sin(b) - .006 * math.cos(b), knot.y + r * math.cos(a), knot.z + r * math.sin(a), .0068 * (.6 + .4 * math.sin(math.pi * t))))
-        p.add(strand(pts, 8, 3, squash=.8), None, "hair")
-    p.add(kit.moved(ball(.019, 18), T(*(knot + Vector((-.014, 0, 0)))) @ kit.S(.8, 1, 1)), None, "hair")
+    p.add(shell(bm, .0010), None, "hair")
     for a in (28, -35):
-        p.add(tube([knot + Vector((-.020, .046 * math.cos(math.radians(a)) * s, .046 * math.sin(math.radians(a)) * s)) for s in (-1, 0, 1)], .0014, 8, 3), None, "brass")
-    # and what has come loose
-    for k in range(26):
-        a = Vector(L[g.randrange(len(L))]).lerp(knot, g.uniform(0, .7))
-        d = (a - mid).normalized()
-        b = a + Vector((g.uniform(-.02, .015), g.uniform(-.014, .014), g.uniform(-.035, .014)))
-        q0, q1, q2 = on(a, .003), on(a.lerp(b, .5), g.uniform(.008, .013)), on(b, g.uniform(.005, .014))
-        if min((q - Vector((.066, .075, 1.37))).length for q in (q0, q1, q2)) < .045 or q2.x > .16:
-            continue
-        p.add(strand([(*q0, .0005), (*q1, .00045), (*q2, .00015)], 4, 5), None, "hair")
-        del d
+        w = comb.side * math.cos(math.radians(a)) + comb.up * math.sin(math.radians(a))
+        p.add(tube([comb.knot + comb.out * .010 + w * .040 * s for s in (-1, 0, 1)], .0013, 8, 3), None, "brass")
 
 
 def forearm(p, H, wrist, elbow, side):

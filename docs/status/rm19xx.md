@@ -13,5 +13,5 @@ Design: `docs/design/scenes.md`, `story.md`, `talents.md`, `explore-sites.md`.
 - Models: `tools/story/`. **Before the PC test** unpack `9fzws3/ordo-models.tar.gz` (project files) into `Rim3D_Codex`; art steps
   codex-models and codex-art make the rest. Six new sounds are in Git (`Scene_*`), the sound step picks them up.
 - Smokes: quests load. Look at: `Scene.Play OrdoHistoria` from start to end; does her moving copy stand exactly where the still one
-  was; arms against the chair's arms; the camera near walls; hold Space; Esc in the middle; a save made just after.
+  was; arms against the chair's arms; the camera near walls; hold Space; Esc in the middle; her hair from 5 m (thin threads may shimmer; the fallback mesh must not be bald); a save made just after.
 - Voices: each line can name a sound with `voice`.

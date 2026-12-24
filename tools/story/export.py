@@ -13,6 +13,9 @@ import numpy as np
 from mathutils import Matrix, Vector
 from scipy.spatial import ConvexHull
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import hair  # noqa: E402
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 src = sys.argv[sys.argv.index("--") + 1]
 B = lambda v: Vector((v[1], -v[0], v[2]))  # stage (x forward, y left) to Blender's (nose to -Y)
@@ -39,6 +42,16 @@ def load():
     return found
 
 
+def lay_hair(on):
+    """Her hair is thousands of strands and has a small sheet of its own, so it never goes through the painter."""
+    o = hair.build(src)
+    for q in bpy.data.objects:  # the importer leaves everything selected
+        q.select_set(q in (on, o))
+    bpy.context.view_layer.objects.active = on
+    bpy.ops.object.join()
+    on.select_set(False)
+
+
 def write(name):
     os.makedirs(f"{src}/{name}", exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=f"{src}/{name}/{name}.glb", export_format="GLB", export_image_format="AUTO", export_yup=True)
@@ -50,9 +63,11 @@ print(sorted(F))
 for (model, part), o in F.items():
     o.name = part if model == "OrdoFigure" else "Body_Cabinet"
     assert part in parts, part
+lay_hair(F[("OrdoFigure", "Head")])
 write("OrdoHistoriaParts")
 
 F = load()
+lay_hair(F[("OrdoFigure", "Head")])
 first = {k: v for k, v in scene["shots"][0]["tracks"].items() if k.startswith("pose:")}
 
 

@@ -57,6 +57,9 @@ rest our own; surfaces from ambientCG (CC0). A woman of about 45 made of silicon
 bolted chair and wired by the collar to the cabinet of her records. The hatch in the left side of her head stands open and most
 of what was in it is gone: her core can't be mended or put to other use. She is an adult and is dressed for a schoolroom.
 
+Her hair is `tools/story/hair.py`: about 6,000 strands as real threads combed from the hairline into the knot, laid on after the paint
+with a sheet of their own (`OrdoHair`). They are 1.2 million triangles of the head and rely on Nanite; never bake them.
+
 ## A new scene
 
 1. Copy the file, give it a new `defName`, change `speakers`, `places`, `sounds` and `shots`.
