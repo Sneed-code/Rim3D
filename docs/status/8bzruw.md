@@ -30,4 +30,6 @@ Smokes: gore, melee, fire, gunrange, buildings, mechs. `Loose.Stats 1` shows cou
 10. **Wheels and ride**: each ground vehicle's wheels are found (`GetWheels`; without any, four corners are guessed), climb and come
     down again, never hang in the air when parked; riders and mounted guns rock along. Craft in flight are untouched.
 
-Cloud: every sim unit test passes with the rule in (22 of its own at that run, one more added since and passing); the replay and `simrun` checks were not run again (the sim never reads the rule).
+Cloud (0960c609): clean full build; all 48 replay, save and `simrun` checks and all unit tests but one pass. The one is a speed check of
+the ground from the branches below (`Terrain rules: dry plots`, seed 7): 1% over its limit, 2.30 s against 2.29 s, also when run alone.
+It uses nothing of this rule. The base alone was not measured.
