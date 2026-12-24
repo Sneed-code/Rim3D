@@ -46,5 +46,7 @@ Fixed, each with a test:
     a building site or a meal beside it until they died. A shock throws them clear now and they keep away from what lies there.
 29. People went one after another to help the wounded who lay under the gun of an old ruin and were shot down there (7 of 14 in the
     jungle game). They keep out of its sights now unless the player orders it; behind a wall the wounded are fetched (docs/design/field-care.md).
+30. The game crashed when a gun turret's target got into a vehicle or was carried off while the gun warmed up (1 km game, day 1).
+    The main game holds the same fault.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
