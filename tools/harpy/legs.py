@@ -52,8 +52,9 @@ def toe_place(toe, s):
                 length=toe["length"] * s["toeLength"] * s["footSize"], root=toe["root"] * thick, tip=toe["tip"] * thick)
 
 
-def pose_toes(p, ankle, settings, curl, spread=0.0):
-    """The toes bent at their joints: curl degrees at each joint (down is +), spread degrees between them. p: points, metres."""
+def pose_toes(p, ankle, settings, curl, spread=0.0, only=None):
+    """The toes bent at their joints: curl degrees at each joint (down is +), spread degrees between them. p: points, metres.
+    only: the name of the one toe that moves; the toes' moves by themselves add up to all of them at once."""
     s = {**DEFAULTS, **(settings or {})}
     foot = np.array([ankle[0], ankle[1] - 0.024])
     p = np.asarray(p, float)
@@ -65,6 +66,8 @@ def pose_toes(p, ankle, settings, curl, spread=0.0):
     share /= share.sum(0)
     out = p.copy()
     for k, (toe, t) in enumerate(zip(TOES, places)):
+        if only and toe["name"] != only:
+            continue
         m = share[k] > 1e-3
         side = np.array([-t["ahead"][1], t["ahead"][0]])
         rest = q[m] @ t["ahead"]

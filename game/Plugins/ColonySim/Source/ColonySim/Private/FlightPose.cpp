@@ -2,6 +2,7 @@
 #include "ColonySim/FlightPose.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Snapshot.h"
 
@@ -40,6 +41,27 @@ constexpr PoseJoint kPoseRig[kPoseBones] = {
 
 // The way a shaft lies in the closed right hand, towards the thumb, with the body at rest.
 constexpr PoseVec kPoseFist{0.39f, -0.84f, 0.38f};
+
+// The toes as tools/harpy/build_leg.py makes them: the way each points from straight ahead (radians, outward), where its joints
+// and its claw's point are from the foot's middle and how high they are (metres).
+struct PoseToeRig {
+    float angle;
+    int joints;
+    std::array<float, 4> at;
+    std::array<float, 4> high;
+};
+constexpr std::array<PoseToeRig, kPoseToes> kToeRig{{
+    {0.042f, 3, {0.115f, 0.195f, 0.266f, 0.394f}, {0.057f, 0.039f, 0.027f, 0.002f}},
+    {-0.461f, 2, {0.121f, 0.226f, 0.340f, 0.0f}, {0.048f, 0.026f, 0.002f, 0.0f}},
+    {0.517f, 3, {0.100f, 0.170f, 0.235f, 0.350f}, {0.056f, 0.038f, 0.026f, 0.002f}},
+    {3.351f, 2, {0.096f, 0.150f, 0.242f, 0.0f}, {0.040f, 0.025f, 0.002f, 0.0f}},
+}};
+constexpr float kToeClawBack = 0.055f;    // how high a claw's back is, and how far along it
+constexpr float kToeClawAt = 0.6f;
+constexpr float kToeMiddle = -0.024f;     // the foot's middle from the ankle
+constexpr float kToeShut = 0.698f;        // radians a joint bends to be shut (HarpyToesCurl)...
+constexpr float kToeSpread = 0.192f;      // ...and back to be spread (HarpyToesOpen)
+constexpr float kToeReach = 0.22f;        // metres the end of a toe goes down for being shut, near flat
 
 int poseAt(PoseBone b) { return static_cast<int>(b); }
 
@@ -85,6 +107,41 @@ PoseTurn poseSwing(const PoseVec& from, const PoseVec& to) {
     const PoseVec b = poseUnit(to);
     const PoseVec c = poseCross(a, b);
     return poseUnit(PoseTurn{c.x, c.y, c.z, 1.0f + poseDot(a, b) + 1.0e-6f});
+}
+// How far under the ankle the lowest place of a foot is, against the ground (its upward direction `up`): the sole's two ends, and with
+// a bird's toes their joints and ends, bent as they are.
+float poseFootLow(const PoseTurn& sole, const PoseVec& up, float way, float heel, float ahead, const ToePose* toes) {
+    const float ankle = 0.067f + heel;
+    float low = std::min(poseDot(sole.turn(PoseVec{0.0f, 0.03f, -ankle}), up), poseDot(sole.turn(PoseVec{0.0f, -0.15f, -ankle}), up));
+    if (!toes) {
+        return low;
+    }
+    for (size_t k = 0; k < kToeRig.size(); ++k) {
+        const PoseToeRig& toe = kToeRig[k];
+        const float bend = (*toes)[k] * ((*toes)[k] > 0.0f ? kToeShut : kToeSpread);
+        const float side = way * std::sin(toe.angle);
+        const float on = -std::cos(toe.angle);
+        float x = toe.at[0];
+        float z = toe.high[0];
+        const auto place = [&](float along, float high) { return poseDot(sole.turn(PoseVec{side * along, kToeMiddle - ahead + on * along, high - ankle}), up); };
+        for (int i = 1; i <= toe.joints; ++i) {
+            const auto n = static_cast<size_t>(i);
+            const float c = std::cos(bend * static_cast<float>(i));
+            const float d = std::sin(bend * static_cast<float>(i));
+            const float along = toe.at[n] - toe.at[n - 1];
+            const float drop = toe.high[n] - toe.high[n - 1];
+            const bool claw = i == toe.joints;
+            if (claw) {  // shut, its back is what comes down first
+                const float back = kToeClawBack - toe.high[n - 1];
+                low = std::min(low, place(x + c * along * kToeClawAt + d * back, z + c * back - d * along * kToeClawAt));
+            }
+            x += c * along + d * drop;
+            z += c * drop - d * along;
+            const float pad = claw ? 0.0f : toe.high[n];  // the underside, square under the joint
+            low = std::min(low, place(x - d * pad, z - c * pad));
+        }
+    }
+    return low;
 }
 // The turn whose own axes are x, y, z (unit, square to each other).
 PoseTurn poseAxes(const PoseVec& x, const PoseVec& y, const PoseVec& z) {
@@ -377,6 +434,34 @@ const char* wingBoneName(int bone) {
 
 void FlightPoser::foldedWing(float tight, WingPose& out) { wingBones(wingMix(kWingFolded, kWingTight, poseClamp(tight, 0.0f, 1.0f)), out); }
 
+namespace {
+
+// Where the ankles are, from under the hips, when it stands: this far to the side and more with longer legs, and behind.
+constexpr float kStandApart = 0.120f;
+constexpr float kStandLegs = 0.067f;
+constexpr float kStandBehind = 0.025f;
+
+// Bends a leg so that its ankle comes to `ankle` (from the hips), the knee to the leg's own front, the foot turned as it was.
+void poseReach(FlightPose& pose, int thigh, const std::array<float, 2>& legs, PoseVec& ankle) {
+    const auto up = static_cast<size_t>(thigh);
+    const PoseVec hip = pose.bone[0].turn(kPoseRig[up].at - kPoseRig[0].at);
+    const PoseVec upper = pose.bone[up].turn(kPoseRig[up + 1].at - kPoseRig[up].at) * legs[0];
+    const PoseVec shin = pose.bone[up + 1].turn(kPoseRig[up + 2].at - kPoseRig[up + 1].at) * legs[1];
+    const float a = poseLen(upper);
+    const float b = poseLen(shin);
+    const PoseVec to = ankle - hip;
+    const float far = poseClamp(poseLen(to), 0.3f * (a + b), 0.9995f * (a + b));
+    const PoseVec way = poseUnit(to);
+    ankle = hip + way * far;
+    const float along = (a * a - b * b + far * far) / (2.0f * far);
+    const PoseVec front = pose.bone[up].turn(PoseVec{0.0f, -1.0f, 0.0f}) + pose.bone[up + 1].turn(PoseVec{0.0f, -1.0f, 0.0f});
+    const PoseVec knee = way * along + poseUnit(front - way * poseDot(front, way)) * std::sqrt(std::max(0.0f, a * a - along * along));
+    pose.bone[up] = poseSwing(upper, knee) * pose.bone[up];
+    pose.bone[up + 1] = poseSwing(shin, way * far - knee) * pose.bone[up + 1];
+}
+
+}  // namespace
+
 void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // How much of a strike it is now: the body comes round for it, the blow falls, the body goes back to flying.
     const bool feet = in.attack == FlightAttack::Talons || in.attack == FlightAttack::Grab;
@@ -444,7 +529,27 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     local[4] = poseX(nod * 0.45f);
     local[5] = poseX(nod * 0.55f);
 
+    // What the toes do: closed in flight, wide open before a blow, shut on whom it holds; the fluid flight has them by themselves
+    // near the ground.
+    for (size_t side = 0; side < 2; ++side) {
+        for (size_t k = 0; k < static_cast<size_t>(kPoseToes); ++k) {
+            float shut = swing.on ? poseMix(0.72f, 0.78f, prone) : poseMix(0.35f, 0.6f, prone);
+            if (swing.toes) {
+                shut = swing.toe[side][k];
+            } else if (!swing.on) {
+                shut = poseMix(shut, 0.0f, std::max(crouch, grounded));
+                shut = poseMix(shut, -0.7f, landing);
+            }
+            if (feet) {
+                const float grips = in.attack == FlightAttack::Grab ? 0.95f : 0.55f;
+                shut = poseMix(shut, poseMix(-1.0f, grips, poseEase(in.blow, -0.02f, 0.10f)), strike);
+            }
+            out.toe[side][k] = poseMix(shut, 0.95f, carries);
+        }
+    }
+
     // ---- The legs: trailing, hanging, reaching for the ground, or kicking as somebody really did ----
+    std::array<float, 2> pitched{};  // how far each heel is over its toes
     for (int side = 0; side < 2; ++side) {
         const float way = side == 0 ? 1.0f : -1.0f;
         const size_t thigh = side == 0 ? 10 : 18;
@@ -488,7 +593,10 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         }
         toward(0.12f, 0.10f, 1.05f, 0.03f, thrust);
         if (swing.on) {
-            ankle = poseMix(ankle, -(hip + knee + lean), grounded * (1.0f - thrust));  // flat, whatever the legs do over them
+            // The feet hang from the ankles until they touch, whatever the legs do over them, and then lie down flat.
+            const auto foot = static_cast<size_t>(side);
+            ankle = poseMix(ankle, swing.heel[foot] - (hip + knee + lean), std::max(grounded, landing) * (1.0f - thrust));
+            pitched[foot] = hip + knee + lean + ankle;
         }
         const PoseTurn rule[4] = {poseY(-way * wide) * poseX(hip), poseX(knee), poseX(ankle), poseX(0.25f * prone)};
         for (size_t i = 0; i < 4; ++i) {
@@ -568,17 +676,35 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     }
 
     // ---- Where the hips are: over the ground while it stands on it, in reach of whom it strikes, else at their own height ----
+    const float shins = swing.on ? in.shin : 1.0f;
+    const std::array<float, 2> legs{2.0f * in.legs / (1.0f + shins), 2.0f * in.legs / (1.0f + shins) * shins};  // thigh and shin
     std::array<PoseVec, 2> ankleAt{};
-    float lowest = 1.0f;
+    std::array<float, 2> stands{};  // how high the hips are when this foot stands on the ground
+    const float planted = swing.plant * grounded * (1.0f - strike) * (1.0f - carries);
+    const PoseVec above = swing.on ? poseUnit(in.ground) : PoseVec{0.0f, 0.0f, 1.0f};
     for (int side = 0; side < 2; ++side) {
         const int thigh = side == 0 ? 10 : 18;
+        const float way = side == 0 ? 1.0f : -1.0f;
         PoseVec at = out.bone[0].turn(kPoseRig[thigh].at - kPoseRig[0].at);
         for (int i = thigh; i < thigh + 2; ++i) {
-            at = at + out.bone[static_cast<size_t>(i)].turn(kPoseRig[i + 1].at - kPoseRig[i].at) * in.legs;
+            at = at + out.bone[static_cast<size_t>(i)].turn(kPoseRig[i + 1].at - kPoseRig[i].at) * legs[static_cast<size_t>(i - thigh)];
         }
-        ankleAt[static_cast<size_t>(side)] = at;
-        const PoseTurn& sole = out.bone[static_cast<size_t>(thigh) + 2];
-        lowest = std::min(lowest, at.z + std::min(sole.turn(PoseVec{0.0f, 0.03f, -0.067f - in.heel}).z, sole.turn(PoseVec{0.0f, -0.15f, -0.067f - in.heel}).z));
+        const auto foot = static_cast<size_t>(side);
+        PoseTurn& sole = out.bone[static_cast<size_t>(thigh) + 2];
+        if (planted > 0.0f) {
+            // On the ground as it lies there, however the shin leans, and in its place while the heel rolls over the toes.
+            const PoseTurn lies = poseSwing(PoseVec{0.0f, 0.0f, 1.0f}, above);
+            const PoseTurn flat = poseBlend(sole, lies * poseX(pitched[foot]), planted);
+            PoseTurn& ball = out.bone[static_cast<size_t>(thigh) + 3];
+            ball = flat * sole.back() * ball;
+            sole = flat;
+            const PoseVec rolls{0.0f, -0.20f - in.ahead, -0.067f - in.heel};
+            const PoseVec moved = lies.turn(rolls) - lies.turn(poseX(pitched[foot]).turn(rolls));
+            at.x = poseMix(at.x, way * (kStandApart + kStandLegs * in.legs) + moved.x, planted);
+            at.y = poseMix(at.y, kStandBehind + moved.y, planted);
+        }
+        ankleAt[foot] = at;
+        stands[foot] = -(poseDot(at, above) + poseFootLow(sole, above, way, in.heel, in.ahead, swing.on ? &out.toe[foot] : nullptr)) / above.z;
     }
     const PoseVec middle = (ankleAt[0] + ankleAt[1]) * 0.5f;
     PoseVec hips{0.0f, 0.0f, 0.02f + 0.76f * in.legs + in.heel - 0.045f * push};
@@ -586,7 +712,18 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     if (feet) {
         hips = hips + (PoseVec{0.0f, -0.62f, 0.0f} - middle - hips) * strike;
     }
-    hips.z = poseMix(hips.z, -lowest, grounded) + swing.above + swing.bob;
+    // Both feet on the ground: one leg gives where the ground, or the other foot's heel, is higher.
+    const float higher = std::max(stands[0], stands[1]);
+    const float lower = std::min(stands[0], stands[1]);
+    if (planted > 0.0f) {
+        for (int side = 0; side < 2; ++side) {
+            const auto foot = static_cast<size_t>(side);
+            const int thigh = side == 0 ? 10 : 18;
+            ankleAt[foot].z += (stands[foot] - lower) * planted;
+            poseReach(out, thigh, legs, ankleAt[foot]);
+        }
+    }
+    hips.z = poseMix(hips.z, poseMix(higher, lower, planted), grounded) + swing.above + swing.bob;
     out.hips = hips;
     out.foot[0] = hips + ankleAt[0];
     out.foot[1] = hips + ankleAt[1];
@@ -640,21 +777,20 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
         const float folded = (1.0f - poseEase(in.spread, 0.02f, swing.on ? poseMix(0.34f, 0.90f, grounded) : 0.34f)) * (1.0f - strike);
         wingBones(folded > 0.0f ? wingMix(s, kWingFolded, folded) : s, out.wing[static_cast<size_t>(side)]);
     }
-
-    // ---- The toes: closed in flight, wide open before a blow or the ground, shut on whom it holds ----
-    float toes = poseMix(0.35f, 0.6f, prone);
-    toes = poseMix(toes, 0.0f, std::max(crouch, grounded));
-    toes = poseMix(toes, -0.7f, landing);
-    if (feet) {
-        const float shut = in.attack == FlightAttack::Grab ? 0.95f : 0.55f;
-        toes = poseMix(toes, poseMix(-1.0f, shut, poseEase(in.blow, -0.02f, 0.10f)), strike);
-    }
-    out.toes = poseMix(toes, 0.95f, carries);
 }
 
 // ---- The fluid flight ----
 
 namespace {
+
+constexpr float kFlowHang = 0.55f;     // radians a foot hangs from its ankle, and the heel is up when the toes touch
+constexpr float kFlowShut = 0.75f;     // the toes in the air
+constexpr float kFlowOpens = 0.42f;    // ...and just before they touch
+constexpr float kFlowRoll = 0.42f;     // seconds from the toes' touch to the heel's
+constexpr float kFlowSecond = 0.06f;   // seconds the right foot is behind the left
+// Seconds after the foot's touch each toe lies down, and into the leap it lets go of the ground (PoseToe).
+constexpr std::array<float, kPoseToes> kFlowLies{0.0f, 0.06f, 0.13f, 0.22f};
+constexpr std::array<float, kPoseToes> kFlowLeaves{0.29f, 0.26f, 0.23f, 0.14f};
 
 constexpr float kFlowStep = 1.0f / 60.0f;  // the springs are worked out in steps no longer than this
 constexpr float kFlowLongest = 0.25f;      // seconds: after a longer look away it starts from where it is
@@ -807,6 +943,29 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
     swing.behind = 1.12f + 0.14f * stroke(2U);
     swing.bank = hangs_.at;
     swing.legs = poseClamp((slope_.at - 0.35f * pitch_.at - trails_.at) * 0.5f, -0.20f, 0.20f);
+    // The feet hang with the toes curled down. The toes open a little for the ground, touch it first, and lie down one after
+    // another while the heel comes down behind them; for a leap the heel goes first and the middle toe last.
+    swing.toes = leaping || ground || in.phase == FlightPhase::Land;
+    swing.plant = leaping ? 1.0f - poseEase(leap_, 0.22f, 0.40f) : swing.toes ? 1.0f : 0.0f;
+    const float near = 1.0f - poseEase(height_, 0.05f, 0.55f);
+    for (size_t side = 0; side < 2; ++side) {
+        const float since = landed_ - kFlowSecond * static_cast<float>(side);  // the foot's own time on the ground
+        const float down = leaping ? 1.0f - poseEase(leap_, 0.12f, 0.30f) : landed_ >= 0.0f ? poseEase(since, 0.0f, kFlowRoll) : 0.0f;
+        swing.heel[side] = kFlowHang * (1.0f - down);
+        for (size_t k = 0; k < static_cast<size_t>(kPoseToes); ++k) {
+            const bool hind = k == static_cast<size_t>(PoseToe::Hind);
+            // Lying on the ground: bent back while the heel is up, and as the ground goes; the hind toe hangs until the heel is down.
+            const float rest = poseClamp(in.toes + (hind ? 0.0f : in.falls[side] / kToeReach), -1.0f, 1.0f);
+            const float lies = rest + (1.0f - down) * (hind ? 0.35f : -1.0f - std::min(rest, 0.0f));
+            if (leaping) {
+                swing.toe[side][k] = poseMix(lies, kFlowShut, poseEase(leap_ - kFlowLeaves[k], 0.0f, 0.28f));
+                continue;
+            }
+            const float own = since - kFlowLies[k];
+            const float gives = landed_ >= 0.0f ? 0.16f * poseEase(own, 0.14f, 0.30f) * (1.0f - poseEase(own, 0.30f, 0.70f)) : 0.0f;  // spread under the weight
+            swing.toe[side][k] = poseMix(poseMix(kFlowShut, kFlowOpens, near), std::max(-1.0f, lies - gives), landed_ >= 0.0f ? poseEase(own, 0.0f, 0.27f) : 0.0f);
+        }
+    }
     const float size = 0.96f + 0.09f * stroke(3U);
     for (size_t side = 0; side < 2; ++side) {
         const float way = side == 0 ? 1.0f : -1.0f;
@@ -852,7 +1011,11 @@ void FlightFlow::settle(const FlightPoseIn& in, FlightPose& pose, float seconds)
             wing.at[end] = wing.at[root] + wing.turn[root].turn(PoseVec{0.0f, 1.0f, 0.0f}) * (kWingFeather[g] * 0.5f);
         }
     }
-    pose.toes = poseMix(last_.toes, pose.toes, flowShare(0.05f * free, seconds));
+    for (size_t side = 0; side < 2; ++side) {
+        for (size_t k = 0; k < static_cast<size_t>(kPoseToes); ++k) {
+            pose.toe[side][k] = poseMix(last_.toe[side][k], pose.toe[side][k], flowShare(0.05f * free, seconds));
+        }
+    }
     last_ = pose;
 }
 
@@ -902,6 +1065,25 @@ FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, fl
         out.blow = std::fabs(b.blow - a.blow) < 0.3f ? poseMix(a.blow, b.blow, t) : b.blow;
     }
     return out;
+}
+
+void flightPoseGround(const Map& map, float x, float y, int level, float yaw, FlightPoseIn& in) {
+    constexpr float kHeel = 0.30f;   // metres behind the feet...
+    constexpr float kClaws = 0.33f;  // ...and ahead of them where the ground counts
+    constexpr float kApart = 0.17f;  // from the middle to a foot
+    constexpr float kSteepest = 0.7f;
+    const float ahead[2] = {std::cos(yaw), std::sin(yaw)};
+    const float left[2] = {ahead[1], -ahead[0]};
+    const auto high = [&](float on, float aside) { return map.heightAt(x + ahead[0] * on + left[0] * aside, y + ahead[1] * on + left[1] * aside, level); };
+    // The lie of the ground goes by what is under the feet and behind them, so that past an edge the toes find nothing and shut.
+    const float under = high(0.0f, 0.0f);
+    const float climbs = poseClamp((under - high(-kHeel, 0.0f)) / kHeel, -kSteepest, kSteepest);
+    const float leans = poseClamp((high(0.0f, kApart) - high(0.0f, -kApart)) / (2.0f * kApart), -kSteepest, kSteepest);
+    in.ground = poseUnit(PoseVec{-leans, climbs, 1.0f});
+    for (size_t side = 0; side < 2; ++side) {
+        const float aside = side == 0 ? kApart : -kApart;
+        in.falls[side] = poseClamp(under + climbs * kClaws + leans * aside - high(kClaws, aside), -kToeReach, kToeReach);
+    }
 }
 
 }  // namespace colony
