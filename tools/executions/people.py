@@ -14,7 +14,7 @@ MOVES = {m["name"]: m for m in json.load(open(REPO + "/data/defs/Rules/Execution
 # People for the film, all of them grown and shod: height, sex, weight, muscle, clothes, shoes, hair, skin.
 FILM = dict(
     hunter=(1.0, 1., .5, .7, "male_casualsuit01", "shoes02", "short04", "middleage_lightskinned_male_diffuse"), drifter=(1.02, 1., .45, .55, "male_casualsuit05", "shoes04", "short01", "middleage_lightskinned_male_diffuse2"),
-    smith=(1.04, 1., .75, .85, "male_casualsuit03", "shoes01", "short02", "middleage_darkskinned_male_diffuse"), scout=(.96, 0., .4, .6, "female_casualsuit02", "shoes05", "ponytail01", "middleage_lightskinned_female_diffuse"),
+    smith=(1.04, 1., .75, .85, "male_casualsuit03", "shoes01", "short02", "middleage_darkskinned_male_diffuse"), scout=(.96, 0., .4, .6, "female_casualsuit01", "shoes05", "ponytail01", "middleage_lightskinned_female_diffuse"),
     widow=(.96, 0., .45, .5, "female_casualsuit01", "shoes06", "bob01", "middleage_darkskinned_female_diffuse"), grey=(.99, 1., .55, .5, "male_casualsuit02", "shoes03", "short01", "old_lightskinned_male_diffuse"),
     runner=(.97, 0., .4, .6, "female_casualsuit01", "shoes03", "braid01", "middleage_lightskinned_female_diffuse2"))
 

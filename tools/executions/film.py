@@ -62,7 +62,7 @@ def wall_at(y, turn=0., long=14., gap=None):
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.scale = (long, .3, 3.2); o.rotation_euler = (0, 0, turn); o.location = Matrix.Rotation(turn, 3, "Z") @ Vector((0, y, 1.0)); o.data.materials.append(scan("castle_brick_07", 1.)); bpy.ops.object.transform_apply(scale=True); return o
 
 
-pair = Haul(a.move, *a.who.split(",")) if a.move.endswith(".log") else Pair(a.move, *a.who.split(",")); wall_at(5.5, .12); wall_at(7.5, -1.35); wall_at(-8., .2, 9.)
+pair = Haul(a.move, *a.who.split(",")) if a.move.endswith(".log") else Pair(a.move, *a.who.split(",")); [wall_at(*w) for w in ((5.5, .12), (7.5, -1.35), (-8., .2, 9.)) if pair.name != "Haul"]
 if a.wall: wall_at(*map(float, a.wall.split(",")), 9.)
 GROUND = [o for o in sc.objects if o.type == "MESH"]
 
