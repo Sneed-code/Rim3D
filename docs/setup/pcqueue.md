@@ -174,6 +174,25 @@ green checks and queues the update (`docs/setup/fastlane.md`).
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 
+**A PC in use (line version 9, sneed 2026-12-24):** a test must stand normal programs being open.
+- Before a smoke with under 14 GB free the line waits up to 4 min for OUR OWN leftovers (Unreal, compilers, Blender) to close. It
+  never closes anything and never waits for sneed's programs.
+- Each smoke's log line says how much memory was free before and at the least, and how long the game stood still.
+- A smoke that FAILS and in which the game froze for 5 s or more (Unreal's "very large delta" after the first phase), or that
+  left under 1.5 GB free, runs once more; the second result counts. The first log is kept as `<name>-first.log`, and the merge note says
+  "ran twice". A fail without a freeze, and a crash, stay fails. No check got looser.
+- After a fix, the smokes that failed last time run first; if one fails again the rest are skipped and the PR goes back.
+- Otherwise `load` runs first, then the smokes no merged PR ever passed, then the proven ones.
+- **A fix keeps the PR's copy.** The new commit is merged into the copy of the last test, so only changed code compiles and only art
+  whose inputs changed is remade. A new copy is made as before when the files wouldn't come out exactly as in a new one, when an art
+  step's outputs changed, or when an art step fails in the kept copy. (727, 12-24: compile 13 min and 32 art steps 53 min, the same each time.)
+
+**Before a branch with new models goes in the line**, run `python tools\pack_files.py --ref origin/<branch>` on the PC: it names every
+source file the branch's art steps need that isn't there. It only looks. The branch's own list is `assets/pc_files.txt` (bytes, place,
+pack): add a line for every file that isn't in Git. The line runs the same look in the first minute of every test and gives the PR back
+with the list of what is missing, before anything is built (what main lacks too is only noted in the log). Put the files there, then
+`backlog.py add <PR number>` again.
+
 **Self-healing and alerts (line version 8, 2026-12-19):**
 - A worker that crashes is retried twice, 10 min apart; the third crash comments on the PR (wakes its thread) and a new
   commit, or `backlog.py add <N>` again, puts it back in line.
