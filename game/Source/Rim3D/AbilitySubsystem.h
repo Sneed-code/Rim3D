@@ -59,6 +59,7 @@ struct FAbilityStats
 	int32 FlungDrawn = 0;      // frames x things in the air
 	int32 Grabs = 0;
 	int32 Throws = 0;
+	int32 Drags = 0;
 	int32 Impacts = 0;
 	int32 CommandsSent = 0;
 };
@@ -69,9 +70,10 @@ struct FAbilityStats
  *
  * - The bar at the foot of the screen while you walk your character: abilities by their number key and the talent moves
  *   (UTalentMovesSubsystem gives its tiles), with cost, cooldown and psy. Nothing shows until something is known.
- * - Telekinesis: its key (0) takes aim. What could be lifted gets a thin outline and its weight; the left button held lifts
- *   what the crosshair is on, the view steers it, the wheel brings it nearer or sends it off, letting go hurls it where the
- *   crosshair is, the right button sets it down, the key again lets it drop. The curved path, where it strikes and what
+ * - Telekinesis: its key (0) takes aim. What could be lifted gets a thin outline and its weight; a click lifts what the
+ *   crosshair is on and the view steers it, the wheel brings it nearer or sends it off. The jump key drags it instead: the keys
+ *   that walk and the wheel move it slowly any way, the jump key again leaves it there. The left button hurls it where the crosshair
+ *   is, the right one at whom you are locked on to, the ability's key sets it down. The curved path, where it strikes and what
  *   that does are the sim's own (AbilitySystem::path).
  * - Things in the air (Snapshot::flung), the bent air round what is held, pebbles and dust, the caster's arm, blows and sounds.
  *
@@ -90,7 +92,7 @@ public:
 
 	/** Aiming or holding: the mouse buttons and the wheel are the ability's. */
 	bool IsAiming() const { return bAiming; }
-	/** Presses the ability's key: starts to aim, or stops; with something held lets go of it. False: not known. */
+	/** Presses the ability's key: starts to aim, or stops; with something held sets it down. False: not known. */
 	bool PressAbility(int32 Slot);
 	/** The wheel while something is held or aimed for; true if it was used. */
 	bool HandleWheel(float Notches);
@@ -103,12 +105,19 @@ public:
 	bool GrabForTest(colony::Entity What);
 	void AimForTest(const FVector& Hold, const FVector& At);
 	void ThrowForTest();
+	void DragForTest(bool bOn, const FVector& Way);
 	const FAbilityStats& GetStats() const { return Stats; }
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+	enum class EMindThrow : uint8
+	{
+		None,
+		Cursor,
+		Focus,
+	};
 	struct FCandidate
 	{
 		colony::Entity Thing = colony::kNoEntity;
@@ -178,6 +187,9 @@ private:
 	void LookRound(const colony::AbilityView& Mine);
 	void Aim();
 	void SendAim(bool bThrow);
+	void SendDrag(bool bOn, const FVector& Way);
+	void Drag(const APlayerController& PC, const colony::MindGripView& Grip, float Passed);
+	void TakeKeys(bool bJump, bool bMove);
 	void Send(colony::AbilityAction Action, colony::Entity Target);
 
 	bool EnsureScene();
@@ -185,7 +197,7 @@ private:
 	void DrawGrips(const USimSubsystem& Source, float DeltaTime);
 	void MoveArm(FGripLook& Look, colony::Entity Caster, float DeltaTime);
 	void MovePebbles(FGripLook& Look, float DeltaTime);
-	void DrawPath();
+	void DrawPath(FName Key, const colony::ThrowPath& Way, float Strength);
 	void DrawMarks();
 	void MarkParts(const FCandidate& Candidate, int32 Stencil);
 	void MarkPart(UPrimitiveComponent* Part, int32 Stencil);
@@ -201,8 +213,11 @@ private:
 
 	bool bAiming = false;
 	int32 AimSlot = 0;
-	bool bPressed = false;        // the left button lifted something and is still down
-	bool bThrowWhenLoose = false; // let go while it still strained: it goes as soon as it hangs free
+	EMindThrow Throwing = EMindThrow::None;  // clicked; it goes as soon as it hangs free
+	bool bDragging = false;       // the keys that walk and the wheel move it
+	float Climb = 0.0f;           // metres the wheel still has to lift it
+	bool bJumpTaken = false;
+	bool bMoveTaken = false;
 	bool bAsked = false;          // a lift was asked for; the sim hasn't answered yet
 	float AskedFor = 0.0f;
 	float HoldAt = 6.0f;          // metres off
@@ -215,6 +230,11 @@ private:
 	float NoteFor = 0.0f;
 	colony::ThrowPath Path;
 	bool bPath = false;
+	colony::ThrowPath FocusPath;  // where the right button would send it
+	bool bFocusPath = false;
+	colony::Entity FocusLock = colony::kNoEntity;
+	bool bFocusChosen = false;    // locked on to, not only near the crosshair
+	FVector FocusPoint = FVector::ZeroVector;
 	FVector HoldWant = FVector::ZeroVector;   // metres
 	FVector AimPoint = FVector::ZeroVector;   // metres, or a direction when open
 	bool bOpen = false;

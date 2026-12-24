@@ -2409,7 +2409,7 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 !r.flag(j, "open", c.open, where)) {
                 return false;
             }
-            if (action < 0 || action > static_cast<int>(AbilityAction::Drop)) {
+            if (action < 0 || action > static_cast<int>(AbilityAction::Drag)) {
                 return r.fail(where + " has a bad ability action");
             }
             c.action = static_cast<AbilityAction>(action);

@@ -1343,7 +1343,7 @@ template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, AbilityCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AbilityAction::Drop), "the save file has a bad ability command");
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AbilityAction::Drag), "the save file has a bad ability command");
         ar.value("pawn", c.pawn);
         ar.text("key", c.key);
         ar.value("target", c.target);
@@ -6276,6 +6276,12 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("lock", g.lock);
             ar.value("health", g.health);
             ar.value("last", g.last);
+            ar.value("drag", g.drag);
+            ar.value("dragX", g.dragX);
+            ar.value("dragY", g.dragY);
+            ar.value("dragZ", g.dragZ);
+            ar.value("placed", g.placed);
+            ar.require(std::isfinite(g.dragX + g.dragY + g.dragZ), "the save file has a bad grip");
             ar.require(static_cast<int>(g.phase) <= static_cast<int>(GripPhase::Lower) && std::isfinite(g.x + g.y + g.z + g.vx + g.vy + g.vz + g.kg) &&
                            std::isfinite(g.wantX + g.wantY + g.wantZ + g.aimX + g.aimY + g.aimZ),
                        "the save file has a bad grip");

@@ -10,15 +10,19 @@ It isn't tied to a talent or the story yet: turn it on under Developer options, 
 | Do | What happens |
 |---|---|
 | Press 0 | Takes aim. What you could lift within 20 m gets a thin outline and its weight; too heavy or fixed goes red with the reason |
-| Hold the left button | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now |
+| Click | It strains, comes loose, hangs and lags behind your aim. The 20 psy go now. No need to keep the button down |
 | Look, wheel | It follows your view round. Looking up raises it, and it stays up when you look down again to aim, so there is height to slam from. Wheel: nearer or farther (2 to 20 m) |
-| Let go of the left button | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
-| Right button | Sets it down softly |
-| 0 again | Drops it where it hangs |
+| Left click | Hurls it where the crosshair is: floor, wall, ceiling, sky, a person |
+| Right click | Hurls it at whom you are locked on to, wherever you look (within 24 m); without a lock, at whoever is nearest the crosshair |
+| Space | Drags it instead: W A S D move it over the ground as you look, wheel up and down raises and lowers it, and you stand still. Space again leaves it hanging there; then throw it from there |
+| 0 again, Esc | Sets it down gently |
+
+Dragging speed goes by weight: 400 / kg metres a second, so 1.33 at 300 kg and 4 at 100 kg, 8 at most (`dragKgSpeed`, `dragTop`). The
+hold time runs on while you drag.
 
 Held 5 seconds up to 75 kg, 3 at 300 kg, evenly between. Then 15 seconds until the next. A stun, a stagger, a knockdown or one
-hard blow (12 damage) breaks the hold. Whom the character is locked on to, or anyone close to the crosshair, draws the throw to
-them, with the drop allowed for. The curve, the place it strikes and the damage shown are worked out by the same code as the throw.
+hard blow (12 damage) breaks the hold. A throw at a person allows for the drop and for how they
+move. With somebody locked on to, a second, fainter guide shows where the right button would send it. The curve, the place it strikes and the damage shown are worked out by the same code as the throw.
 
 ## The one law (sim)
 

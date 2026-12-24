@@ -15,15 +15,18 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"float Hash(float2 p) { float3 q = frac(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, float3(q.y, q.z, q.x) + 33.33); return frac((q.x + q.y) * q.z); }\n"
 	"float Soft(float2 p) { float2 i = floor(p); float2 f = frac(p); f = f * f * (3.0 - 2.0 * f); return lerp(lerp(Hash(i), Hash(i + float2(1.0, 0.0)), f.x), lerp(Hash(i + float2(0.0, 1.0)), Hash(i + float2(1.0, 1.0)), f.x), f.y); }\n"
 	"float Cloud(float2 p) { float s = 0.0; float a = 0.5; for (int i = 0; i < 4; ++i) { s += a * Soft(p); p = float2(p.x * 1.6 + p.y * 1.2, p.y * 1.6 - p.x * 1.2) + 3.7; a *= 0.5; } return s; }\n"
+	// How big a pixel is in the piece's own measure: no thread is drawn thinner, or far off they would crumble to dots.
+	"float Px;\n"
+	"float Grain(float Part, float2 P) { float2 w = fwidth(P); return Part < 0.5 ? w.y * 0.75 : min(w.x, w.y) * 0.8 + max(w.x, w.y) * 0.12; }\n"
 	// A thread: a bright core as wide as w and a faint glow round it.
-	"float Thread(float d, float w) { d = abs(d) / w; return exp(-d * d) + 0.10 / (1.0 + d * d * 0.35); }\n"
+	"float Thread(float d, float w) { d = abs(d) / max(w, Px); return exp(-d * d) + 0.10 / (1.0 + d * d * 0.35); }\n"
 	"float Zig(float x, float s) { float i = floor(x); return lerp(Hash(float2(i, s)), Hash(float2(i + 1.0, s)), frac(x)) * 2.0 - 1.0; }\n"
 	// The colour of something that hot, 0 to 1: soot red, orange, straw, white.
 	"float3 Heat(float t) { return float3(smoothstep(0.02, 0.42, t) * 1.7, smoothstep(0.22, 0.85, t) * 1.05, smoothstep(0.62, 1.15, t) * 0.8); }\n"
 	// One nerve of the braid: how far across it runs and (z) whether it passes in front or behind.
 	"float2 Nerve(float u, float k, float T, float room) { float s = u * (1.15 + 0.23 * k) + k * 2.39 - T * (1.5 + 0.35 * k); float stray = Soft(float2(u * 1.9 - T * 1.3, k * 7.0)) - 0.5; return float2((sin(s) * (0.42 + 0.09 * k) + stray * 0.8) * room, 0.55 + 0.45 * cos(s)); }\n"
 	"float4 MindWay(float u, float v, float share, float T, float Charge) {\n"
-	"  float room = lerp(0.95, 0.30, smoothstep(0.0, 0.9, share)) * (0.88 + 0.12 * sin(u * 3.1 - T * 4.0));\n"
+	"  float room = lerp(0.95, 0.40, smoothstep(0.0, 0.9, share)) * (0.88 + 0.12 * sin(u * 3.1 - T * 4.0));\n"
 	"  float3 c = float3(0.0, 0.0, 0.0); float cover = 0.0;\n"
 	"  float3 deep = float3(0.30, 0.10, 1.0); float3 ice = float3(0.78, 0.86, 1.0); float3 rose = float3(0.95, 0.35, 0.85);\n"
 	"  for (int i = 0; i < 6; ++i) {\n"
@@ -46,7 +49,7 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	// The air itself, veined and drifting.
 	"  float2 q = float2(u * 1.3 - T * 1.2, v * 1.6); float warp = Cloud(q * 1.7 + 4.0); float veil = Cloud(q + warp * 1.8); float vein = pow(saturate(1.0 - abs(veil - 0.47) * 9.0), 3.0);\n"
 	"  float body = exp(-v * v / (room * room) * 2.6);\n"
-	"  c += deep * body * (0.12 * veil + 0.34 * vein); cover += body * (0.34 * veil + 0.10 * vein);\n"
+	"  c += deep * body * (0.12 * veil + 0.34 * vein); cover += body * (0.62 * veil + 0.10 * vein);\n"
 	"  return float4(c, saturate(cover * 0.75));\n"
 	"}\n"
 	"float4 FireWay(float u, float v, float share, float T, float Charge) {\n"
@@ -94,8 +97,8 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	// Outside it roots creep off over the ground.
 	"  float root = pow(saturate(1.0 - abs(Cloud(d * 3.6 + r * 1.1 + 20.0) - 0.47) * 13.0), 3.0) * smoothstep(0.66, 0.74, r) * smoothstep(1.0, 0.72, r); c += deep * root * 1.0; cover += root * 0.25;\n"
 	// A dark, still middle with a rim of light.
-	"  float pupil = smoothstep(0.27, 0.17, r) * round; cover += pupil * 0.38; c += ice * Thread(r - 0.235 - 0.03 * (Soft(d * 3.0 + T) - 0.5), 0.010) * round * (0.5 + 0.5 * Soft(d * 2.0 - T * 1.5));\n"
-	"  float haze = exp(-(r - 0.62) * (r - 0.62) * 26.0) * Cloud(p * 3.0 + T * 0.3); c += deep * haze * 0.22; cover += haze * 0.18;\n"
+	"  float pupil = smoothstep(0.27, 0.17, r) * round; cover += pupil * 0.50; c += ice * Thread(r - 0.235 - 0.03 * (Soft(d * 3.0 + T) - 0.5), 0.010) * round * (0.5 + 0.5 * Soft(d * 2.0 - T * 1.5));\n"
+	"  float haze = exp(-(r - 0.62) * (r - 0.62) * 26.0) * Cloud(p * 3.0 + T * 0.3); c += deep * haze * 0.30; cover += haze * 0.75;\n"
 	"  return float4(c, saturate(cover)) * smoothstep(1.0, 0.86, r);\n"
 	"}\n"
 	"float4 FireSeal(float2 p, float T, float Charge, float round) {\n"
@@ -121,7 +124,7 @@ inline const TCHAR* const SpellGuideFunctions = TEXT(
 	"float4 Draw(float Part, float Look, float2 P, float Share, float T, float Charge, float Reach, float Fade) {\n"
 	"  float4 o = float4(0.0, 0.0, 0.0, 0.0);\n"
 	"  if (Part < 0.5) { float v = P.y; if (Look < 0.5) { o = MindWay(P.x, v, Share, T, Charge); } else if (Look < 1.5) { o = FireWay(P.x, v, Share, T, Charge); } else { o = StormWay(P.x, v, Share, T, Charge); }\n"
-	"    o *= smoothstep(1.0, 0.72, abs(v)) * smoothstep(0.0, 0.7, P.x) * lerp(0.55, 1.0, Share); }\n"
+	"    o *= smoothstep(1.0, 0.72, abs(v)) * smoothstep(0.0, 0.7, P.x) * lerp(0.55, 1.0, Share) * smoothstep(1.0, 0.93, Share + 0.05 * abs(v)); }\n"
 	"  else { float round = Part < 1.5 ? 1.0 : 0.0; if (Look < 0.5) { o = MindSeal(P, T, Charge, round); } else if (Look < 1.5) { o = FireSeal(P, T, Charge, round); } else { o = StormSeal(P, T, Charge, round); } }\n"
 	// Out of reach: the colour goes out of it and it gutters.
 	"  float grey = dot(o.xyz, float3(0.3, 0.5, 0.2)); float3 dead = grey * float3(1.0, 0.22, 0.16); o.xyz = lerp(dead * (0.45 + 0.3 * Soft(float2(T * 9.0, 1.0))), o.xyz, Reach);\n"
