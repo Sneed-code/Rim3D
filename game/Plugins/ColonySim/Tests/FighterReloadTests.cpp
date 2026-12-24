@@ -90,62 +90,65 @@ TEST_CASE("Fighters reload: shells go in one by one until there are enough to sh
 }
 
 TEST_CASE("Fighters reload: in a battle they do it behind their cover, and friends side by side not all at once") {
-    SimSettings settings;
-    settings.seed = 42;
-    settings.flatMap = true;
-    settings.scenario = kBattlefieldScenario;
-    settings.mapSize = battlefieldMapSize(*reloadTestDefs());
-    Sim sim(settings, reloadTestDefs());
-    BattlefieldCounts counts;
-    const std::string error = setUpBattlefield(sim, settings.seed, counts, 14);
-    CHECK(error == "");
-    if (!error.empty()) {
-        return;
-    }
-    const float radius = sim.fighters().rules().reloadCoverRadius;
-    const float dry = sim.fighters().rules().reloadDry;
-    const entt::registry& reg = sim.things().registry();
+    // Three battles: one alone gives four or five early reloads, and any change to a fight tips it.
     int early = 0;
     int ranDry = 0;
     int crouched = 0;
     int together = 0;
-    std::vector<Entity> busy;  // reloading before this step
-    for (int i = 0; i < 3000; ++i) {
-        busy.clear();
-        for (const Entity e : reg.view<const Fighter>()) {
-            if (sim.combat().reloading(e) && !sim.health().incapacitated(e)) {
-                busy.push_back(e);
-            }
+    for (const uint64_t seed : {uint64_t{42}, uint64_t{43}, uint64_t{44}}) {
+        SimSettings settings;
+        settings.seed = seed;
+        settings.flatMap = true;
+        settings.scenario = kBattlefieldScenario;
+        settings.mapSize = battlefieldMapSize(*reloadTestDefs());
+        Sim sim(settings, reloadTestDefs());
+        BattlefieldCounts counts;
+        const std::string error = setUpBattlefield(sim, settings.seed, counts, 14);
+        CHECK(error == "");
+        if (!error.empty()) {
+            return;
         }
-        sim.step();
-        for (const Event& e : sim.events()) {
-            if (e.type != EventType::PawnAction || e.action != PawnAction::Reload || !reg.valid(e.thing) || !reg.all_of<Fighter, Faction>(e.thing)) {
-                continue;
+        const float radius = sim.fighters().rules().reloadCoverRadius;
+        const float dry = sim.fighters().rules().reloadDry;
+        const entt::registry& reg = sim.things().registry();
+        std::vector<Entity> busy;  // reloading before this step
+        for (int i = 0; i < 3000; ++i) {
+            busy.clear();
+            for (const Entity e : reg.view<const Fighter>()) {
+                if (sim.combat().reloading(e) && !sim.health().incapacitated(e)) {
+                    busy.push_back(e);
+                }
             }
-            const float share = static_cast<float>(sim.combat().roundsLeft(e.thing)) / static_cast<float>(std::max(1, sim.combat().magazineSize(e.thing)));
-            if (share <= 0.0f) {
-                ++ranDry;
-                continue;
+            sim.step();
+            for (const Event& e : sim.events()) {
+                if (e.type != EventType::PawnAction || e.action != PawnAction::Reload || !reg.valid(e.thing) || !reg.all_of<Fighter, Faction>(e.thing)) {
+                    continue;
+                }
+                const float share = static_cast<float>(sim.combat().roundsLeft(e.thing)) / static_cast<float>(std::max(1, sim.combat().magazineSize(e.thing)));
+                if (share <= 0.0f) {
+                    ++ranDry;
+                    continue;
+                }
+                if (reg.get<Fighter>(e.thing).known.empty()) {
+                    continue;  // nobody left to hide from: it tops up where it stands
+                }
+                ++early;
+                crouched += reg.get<Posture>(e.thing).stance == Stance::Crouching ? 1 : 0;
+                if (share < dry) {
+                    continue;
+                }
+                const Position& at = reg.get<Position>(e.thing);
+                together += std::any_of(busy.begin(), busy.end(), [&](Entity other) {
+                    const Position& p = reg.get<Position>(other);
+                    return other != e.thing && reg.get<Faction>(other).id == reg.get<Faction>(e.thing).id &&
+                           std::hypot(p.x - at.x, p.y - at.y) < radius - 0.5f;
+                }) ? 1 : 0;
             }
-            if (reg.get<Fighter>(e.thing).known.empty()) {
-                continue;  // nobody left to hide from: it tops up where it stands
-            }
-            ++early;
-            crouched += reg.get<Posture>(e.thing).stance == Stance::Crouching ? 1 : 0;
-            if (share < dry) {
-                continue;
-            }
-            const Position& at = reg.get<Position>(e.thing);
-            together += std::any_of(busy.begin(), busy.end(), [&](Entity other) {
-                const Position& p = reg.get<Position>(other);
-                return other != e.thing && reg.get<Faction>(other).id == reg.get<Faction>(e.thing).id &&
-                       std::hypot(p.x - at.x, p.y - at.y) < radius - 0.5f;
-            }) ? 1 : 0;
         }
     }
     MESSAGE(early << " reloads with rounds left (" << crouched << " crouched, " << together << " beside a friend at it), " << ranDry << " run dry");
-    CHECK(early >= 5);
-    CHECK(ranDry >= 1);
+    CHECK(early >= 9);
+    CHECK(ranDry >= 3);
     CHECK(crouched * 10 >= early * 9);
     CHECK(together * 10 <= early);
 }
