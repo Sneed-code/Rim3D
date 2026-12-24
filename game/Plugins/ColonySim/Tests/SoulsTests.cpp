@@ -1022,6 +1022,44 @@ TEST_CASE("Souls (tactical): a raised shield keeps a body 0.8 m off, eased apart
     CHECK(std::fabs(reg.get<Position>(friendBehind).x - bx) < 0.2f);
 }
 
+TEST_CASE("Souls (tactical): a raised shield eases a crowd apart the same way whatever order the bodies are kept in") {
+    // A loaded game keeps its bodies in another order; the crowd ended up a millimetre elsewhere (soak, swamp seed 939).
+    const auto play = [](bool turned) {
+        auto sim = soulsTestSim(47);
+        entt::registry& reg = sim->things().registry();
+        const Entity bearer = soulsTestPawn(*sim, 30.5f, 30.5f, "Melee_Gladius");
+        soulsTestShield(*sim, bearer);
+        const Entity foes[] = {soulsTestPawn(*sim, 31.0f, 30.4f, nullptr), soulsTestPawn(*sim, 30.95f, 30.9f, nullptr),
+                               soulsTestPawn(*sim, 30.9f, 30.05f, nullptr)};
+        if (turned) {
+            for (int i = 2; i >= 0; --i) {
+                const Position pos = reg.get<Position>(foes[i]);
+                const Thing thing = reg.get<Thing>(foes[i]);
+                reg.remove<Position, Thing>(foes[i]);
+                reg.emplace<Thing>(foes[i], thing);
+                reg.emplace<Position>(foes[i], pos);
+            }
+        }
+        std::vector<float> places;
+        for (int s = 0; s < 8; ++s) {
+            soulsTestFace(*sim, bearer, 1.0f, 0.0f);
+            Blocking up;
+            up.hasDir = true;
+            reg.emplace_or_replace<Blocking>(bearer, up);
+            sim->step();
+        }
+        for (const Entity e : {bearer, foes[0], foes[1], foes[2]}) {
+            places.push_back(reg.get<Position>(e).x);
+            places.push_back(reg.get<Position>(e).y);
+        }
+        CHECK(sim->melee().shieldPushes() > 0);
+        return places;
+    };
+    const std::vector<float> one = play(false);
+    const std::vector<float> other = play(true);
+    CHECK(one == other);
+}
+
 TEST_CASE("Souls: two fighters engaged with each other keep their fighting room; the player's walk stops at it") {
     auto sim = soulsTestSim(45);
     const Entity hero = soulsTestHero(*sim, 30.5f, 30.5f, "Melee_Gladius");
