@@ -8227,6 +8227,22 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.sites_->restoreGround(d.sites, error)) {
         return false;
     }
+    // The rock as it was mined, before the buildings: one may stand where rock was.
+    if (d.hasRock) {
+        std::vector<MineableRecord> records;
+        for (size_t i = 0; i < d.mineables.cells.size(); ++i) {
+            if (d.mineables.defIndex[i] >= d.mineables.defs.size() || d.mineables.hitPoints[i] > 65535) {
+                error = "the save has rock of an unknown kind";
+                return false;
+            }
+            const DefId def = sim.defs_->idOf("Things", d.mineables.defs[d.mineables.defIndex[i]]);
+            records.push_back(MineableRecord{static_cast<int>(d.mineables.cells[i]), def, static_cast<uint16_t>(d.mineables.hitPoints[i])});
+        }
+        if (!sim.mineables_->restore(records)) {
+            error = "the save has rock the data files can't place";
+            return false;
+        }
+    }
     // Upper floors before the buildings that stand on them.
     for (const CellPos& c : d.upperFloors) {
         if (!sim.map_.setUpperFloor(c, true)) {
@@ -8402,19 +8418,6 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
 
     if (d.hasRock) {
-        std::vector<MineableRecord> records;
-        for (size_t i = 0; i < d.mineables.cells.size(); ++i) {
-            if (d.mineables.defIndex[i] >= d.mineables.defs.size() || d.mineables.hitPoints[i] > 65535) {
-                error = "the save has rock of an unknown kind";
-                return false;
-            }
-            const DefId def = sim.defs_->idOf("Things", d.mineables.defs[d.mineables.defIndex[i]]);
-            records.push_back(MineableRecord{static_cast<int>(d.mineables.cells[i]), def, static_cast<uint16_t>(d.mineables.hitPoints[i])});
-        }
-        if (!sim.mineables_->restore(records)) {
-            error = "the save has rock the data files can't place";
-            return false;
-        }
         std::vector<std::pair<int, DesignationKind>> marks;
         for (size_t i = 0; i < d.designations.cells.size(); ++i) {
             if (d.designations.kinds[i] > static_cast<uint8_t>(DesignationKind::RemoveCeiling)) {
