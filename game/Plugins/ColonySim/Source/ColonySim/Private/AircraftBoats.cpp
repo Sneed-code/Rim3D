@@ -215,10 +215,11 @@ void AircraftSystem::sail(Aircraft& a, const AircraftSpec& s, int64_t now) {
     const float bite = std::max(s.pivot, std::min(1.0f, std::fabs(ahead) / std::max(0.5f, 0.35f * s.maxSpeed)));
     a.steer = boatTo(a.steer, wantTurn * boatRad(35.0f), boatRad(70.0f) * kBoatDt);
     const float turn = a.steer / boatRad(35.0f) * boatRad(s.turnRate) * bite * swamped;
-    // Under way the current and the wind carry it; with nobody at the helm it lies at anchor.
+    // Under way the current and the wind carry it; with nobody at the helm, or the helm held down, it lies at anchor.
+    const bool anchored = !crewed || (fresh && throttle <= 0.1f && a.input.up < -0.5f);
     float driftX = 0.0f;
     float driftY = 0.0f;
-    if (crewed && map_ != nullptr) {
+    if (!anchored && map_ != nullptr) {
         map_->flowAt(CellPos{static_cast<int>(std::floor(a.x)), static_cast<int>(std::floor(a.y)), 0}, driftX, driftY);
         driftX += windX_ * s.windage;
         driftY += windY_ * s.windage;

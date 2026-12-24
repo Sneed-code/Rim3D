@@ -223,6 +223,9 @@ TEST_CASE("Boats: a crew goes out to the ground, fills the hold and brings the c
     bool fishing = false;
     bool home = false;
     float farthest = 0.0f;
+    float drift = 0.0f;  // how far it is carried off while they fish, at anchor in wind and current
+    float fromX = -1.0f;
+    float fromY = -1.0f;
     int most = 0;
     for (int i = 0; i < 90000 && boatTestAshore(*sim, nullptr) < 5; ++i) {
         sim->step();
@@ -231,6 +234,14 @@ TEST_CASE("Boats: a crew goes out to the ground, fills the hold and brings the c
             continue;
         }
         fishing = fishing || b->task == BoatTask::Fishing;
+        if (const Aircraft* a = sim->aircraft().find(id); b->task != BoatTask::Fishing) {
+            fromX = -1.0f;
+        } else if (fromX < 0.0f) {
+            fromX = a->x;
+            fromY = a->y;
+        } else {
+            drift = std::max(drift, std::hypot(a->x - fromX, a->y - fromY));
+        }
         home = home || b->task == BoatTask::Home;
         farthest = std::max(farthest, sim->aircraft().find(id)->x);
         int held = 0;
@@ -242,6 +253,7 @@ TEST_CASE("Boats: a crew goes out to the ground, fills the hold and brings the c
     }
     CHECK(fishing);
     CHECK(home);
+    CHECK(drift < 4.0f);
     CHECK(farthest > 60.0f);
     CHECK(most > 5);
     CHECK(boatTestAshore(*sim, nullptr) >= 5);

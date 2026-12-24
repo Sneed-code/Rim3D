@@ -15,7 +15,7 @@ The last two need Boatbuilding. All are built and mended on a **slipway**, whose
 ## The rules
 
 - **Floating**: the hull rides the water's real height with the same waves the picture shows, heels in a turn, drifts with the
-  current and the wind, and runs aground where it draws more than there is. In a flood it goes where the water goes.
+  current and the wind (at anchor when nobody steers, or a crew is fishing), and runs aground where it draws more than there is. In a flood it goes where the water goes.
 - **Damage**: a badly damaged hull takes in water, faster the worse it is, and sits lower until it goes under. A crew aboard bails and keeps
   a small leak in check. A sunk boat takes its hold with it; the people swim for the shore. The slipway mends and pumps dry.
 - **Work trips**: a boat with "fish with this boat" on goes out with one or two fishers to the best ground it can reach, fishes until

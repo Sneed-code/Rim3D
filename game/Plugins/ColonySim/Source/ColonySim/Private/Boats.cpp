@@ -26,6 +26,7 @@ constexpr float kWayPi = 3.14159265358979f;
 constexpr int kBoatStillSteps = 150;        // five seconds nowhere with the throttle open: back off
 constexpr int kBoatBackSteps = 75;
 constexpr int kBoatMaxTries = 6;
+constexpr int64_t kBoatLongestWay = 9000;     // five minutes under way: it isn't getting there
 constexpr int64_t kBoatRestSteps = 5400;    // after a trip that came to nothing
 constexpr int kBoatUnloadSteps = 12;        // between two stacks going ashore
 constexpr int kBoatFishFrom = 5;            // hours
@@ -546,6 +547,7 @@ bool BoatSystem::setCourse(BoatState& b, const Aircraft& a, const AircraftSpec& 
 void BoatSystem::hold(const Aircraft& a) {
     AircraftInput in;
     in.steerYaw = a.yaw;
+    in.up = -1.0f;  // anchor down: a river would carry it off its ground while they fish
     in.step = time_.steps;
     std::string ignored;
     aircraft_.pilot(a.rider, in, ignored);
@@ -583,7 +585,9 @@ bool BoatSystem::follow(BoatState& b, const Aircraft& a, const AircraftSpec& s) 
     const float dy = y - a.y;
     const float d = std::sqrt(dx * dx + dy * dy);
     const float speed = std::sqrt(a.vx * a.vx + a.vy * a.vy);
-    if (last && d < std::max(1.2f, s.length * 0.2f)) {
+    // The longer it circles its berth, the sooner near is near enough.
+    const float patience = std::min(4.0f, 1.0f + static_cast<float>(time_.steps - b.since) / 900.0f);
+    if (last && d < std::max(1.2f, s.length * 0.2f) * patience) {
         hold(a);
         return speed < 0.5f;
     }
@@ -840,7 +844,8 @@ void BoatSystem::step() {
         if (const Rider* r = reg.try_get<Rider>(a->rider); r == nullptr || r->boarding > 0) {
             continue;
         }
-        if (b.tries > kBoatMaxTries) {
+        const bool under = b.task == BoatTask::ToGround || b.task == BoatTask::Home;
+        if (b.tries > kBoatMaxTries || (under && time_.steps - b.since > kBoatLongestWay)) {
             if (b.task == BoatTask::ToGround) {
                 goHome(b, *a, *s);
             } else if (b.task != BoatTask::Leave) {
