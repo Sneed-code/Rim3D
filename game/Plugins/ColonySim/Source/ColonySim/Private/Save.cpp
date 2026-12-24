@@ -847,6 +847,7 @@ struct SaveData {
     FishingSaved fishing;              // section "waters" (docs/design/fishing.md, boats.md)
     std::vector<BoatSaved> boats;
     std::vector<CellPos> geyserCells;  // section "vents": where steam vents, also with nothing standing there for a moment
+    bool ventsSaved = false;           // the save has that section
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -7459,7 +7460,10 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
     // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
-    ar.section("vents", 1, [&] { ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); }); });
+    ar.section("vents", 1, [&] {
+        d.ventsSaved = true;
+        ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); });
+    });
     // New sections go here, at the end.
 }
 
@@ -10054,6 +10058,16 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.construction_->afterLoad(error)) {
         return false;
+    }
+    if (d.ventsSaved) {  // exactly those: a geyser put down on ground without a vent has none after loading either
+        for (int y = 0; y < sim.map_.height(); ++y) {
+            for (int x = 0; x < sim.map_.width(); ++x) {
+                const CellPos c{x, y, 0};
+                if (sim.map_.geyser(c) && std::find(d.geyserCells.begin(), d.geyserCells.end(), c) == d.geyserCells.end()) {
+                    sim.map_.setGeyser(c, false);
+                }
+            }
+        }
     }
     if (!sim.jobs_->afterLoad(error)) {
         return false;
