@@ -528,6 +528,15 @@ TEST_CASE("Convoys: robbers come for it, and its people fight on the colony's si
         if (c == nullptr) {
             break;
         }
+        if (c->phase == ConvoyPhase::Lost && c->freight == 0 && c->spoils.empty()) {
+            // Gone on, or carried off. A robber lying knocked out doesn't hold it (it stood "on its way" for 17 hours here); one on
+            // its feet runs.
+            for (const Entity e : c->gang) {
+                const Fighter* f = sim.things().registry().try_get<Fighter>(e);
+                CHECK((sim.health().incapacitated(e) || f == nullptr || f->mode == FightMode::Flee));
+            }
+            break;
+        }
         if (c->phase == ConvoyPhase::Fighting && !fought) {
             fought = true;
             CHECK(sim.convoys().beside(faction));

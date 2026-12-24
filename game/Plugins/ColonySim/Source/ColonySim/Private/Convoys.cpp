@@ -50,6 +50,7 @@ constexpr float kConvoyOutM = 0.1f;          // metres a step the column goes on
 constexpr float kConvoyEdgeM = 3.0f;         // this near the edge of the map somebody is off it
 constexpr float kConvoyGangM = 55.0f;        // robbers this near: the guards see them
 constexpr int64_t kConvoyQuiet = 300;        // seconds without a fight: it is over
+constexpr int kConvoyGangBeaten = 1000;       // gangSize once they have been beaten off: whoever of them gets up again runs
 constexpr int64_t kConvoyLostStays = kSecondsPerDay;
 
 float convoyDist(float ax, float ay, float bx, float by) { return std::sqrt((ax - bx) * (ax - bx) + (ay - by) * (ay - by)); }
@@ -1794,6 +1795,7 @@ void ConvoySystem::fight(Convoy& c) {
             hurtFeelings(c, rules_.helpGoodwill, rules_.helpGoodwill * 0.5f, "you kept robbers off their goods");
         }
         tell(c, helped ? "saved" : "heldAlone", 1.0f);
+        c.gangSize = kConvoyGangBeaten;
     }
     trade_.convoyArms(c.visit, false);
     c.phase = c.way == ConvoyWay::Train ? ConvoyPhase::Halted : ConvoyPhase::Rolling;
@@ -2264,7 +2266,8 @@ void ConvoySystem::think(Convoy& c) {
 
 // Whether there is nothing of it left to do here.
 bool ConvoySystem::finished(Convoy& c) {
-    if (!c.gang.empty()) {
+    // Robbers on their feet hold it, not one lying there knocked out (the goods waited hours for that one).
+    if (std::any_of(c.gang.begin(), c.gang.end(), [this](Entity e) { return things_.spawned(e) && !health_.incapacitated(e); })) {
         return false;
     }
     if (c.phase == ConvoyPhase::Lost) {
@@ -2346,6 +2349,13 @@ void ConvoySystem::step() {
         if (over && c.gang.empty()) {
             state_.convoys.erase(state_.convoys.begin() + static_cast<std::ptrdiff_t>(i));
         } else {
+            if (over && c.phase != ConvoyPhase::Lost) {
+                // Gone on, but robbers still lie here: kept with nothing in it, so that they run when they get up.
+                c.phase = ConvoyPhase::Lost;
+                c.spoils.clear();
+                c.lootSince = 0;
+                c.quietSince = t;
+            }
             ++i;
         }
     }
