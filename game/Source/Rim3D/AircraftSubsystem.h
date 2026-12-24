@@ -171,10 +171,10 @@ private:
 	void ClearAll();
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
+	mutable TMap<FString, FVector> TowHooks;  // by model, zero for one without
 	TMap<FString, FMachineConfig> Configs;  // by def name
 	bool bConfigRead = false;
 	TMap<uint32, FMachine> Machines;
-	mutable TMap<FString, FVector> TowHooks;  // by model, zero for one without
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
 	UPROPERTY()

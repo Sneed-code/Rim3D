@@ -32,5 +32,5 @@ sneed 2026-12-24 ("do 1 - 3", number 2). On top of mks6fz-more. Cloud only, no P
   Packs and harness are skinned to each animal's own body by one rule (`tools/wagon/fit_packs.py`, `ASimAnimalActor::SetGoods`). Maps under 256 m have no world roads, so everything comes with pack animals there.
 - **Merging with the connected world** (mks6fz-world), not built together yet. `Trains`: keep both sides; `show()` stays, `update` goes through it, and
   `along(pass)` must return the world branch's `along(route, pass.s, pace)` (times `pace` for the speed). `OtherMaps`: keep the `convoys_->setEconomy(...)`
-  line for joined tiles too. A load leaves one tile and is met again on the next by itself (`EconomyFreight::at`). `ConvoySubsystem` draws moving things
+  line for joined tiles too. `UAircraftSubsystem::GetTowHook` should ask that branch's `FindMachine(Id)`, not `Machines.Find(Id)`. A load leaves one tile and is met again on the next by itself (`EconomyFreight::at`). `ConvoySubsystem` draws moving things
   only and drops them by itself at the swap: watch one wagon over the line in `joinedwalk`.
