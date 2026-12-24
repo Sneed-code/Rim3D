@@ -427,6 +427,9 @@ TownSpec TownBrain::specFromLayout(const std::string& layoutText, uint64_t seed,
     }
     spec.templateId = townStr(root, "id");
     spec.name = spec.templateId;
+    if (const auto people = root.find("people"); people != root.end() && people->is_number()) {
+        spec.people = std::max(0, people->get<int>());
+    }
     auto rectOf = [](const TownJson& j, TownSite& s) {
         auto it = j.find("rect");
         if (it == j.end() || !it->is_array() || it->size() != 4) return false;

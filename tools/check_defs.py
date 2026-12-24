@@ -24,6 +24,14 @@ ROOT = Path(ARGS[0]) if ARGS else Path(__file__).resolve().parent.parent / "data
 # of list x, "x{}" takes the keys of object x, and "**" is the node plus every node nested in its
 # "parts" lists (the body tree).
 REFERENCES = [
+    ("Customs", "defName", "Factions"),
+    ("Customs", "brings[].thing", "Things"),
+    ("Customs", "minds[].things[]", "Things"),
+    ("Customs", "dress[].thing", "Things"),
+    ("Customs", "dress[].stuff", "Things"),
+    ("Customs", "holidays[].dress[].thing", "Things"),
+    ("Customs", "holidays[].dress[].stuff", "Things"),
+    ("Customs", "dead.things[]", "Things"),
     ("Things", "plant.harvestedThingDef", "Things"),
     ("Things", "hold.style", "HoldStyles"),
     ("Things", "mineable.dropDef", "Things"),

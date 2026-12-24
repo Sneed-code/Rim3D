@@ -34,7 +34,7 @@ raid's budget one of them takes). `tactics` 0 just comes at you, 1 uses memory a
 | Free hold (`FreeHold`) | industrial | war | mirror of the Compact: hard scavengers |
 | The Breakaway (`Breakaway`) | modern | war | deserters of the Shores with army tactics; from day 8 |
 | **Pirates** (`Pirate`) | modern | always | from day 12 |
-| **The Hollow Choir** (`HollowChoir`), cultists | modern | always | from day 15 |
+| **The Party Line** (`PartyLine`), cultists | modern | always | from day 15 |
 | **The Red Ledger** (`RedLedger`), mercenaries | modern | always | from day 18; the most skilled |
 | **The Gorewired** (`Gorewired`), cyberpsychotic cannibals | modern | always | from day 22; cost 1.2 a head |
 
@@ -52,7 +52,7 @@ Older saves: a world made before this cast keeps who lived where (`firstCastWeig
 - **Mercenaries have one job**: blow up one thing (reactor, workshop, generator, battery, gun: `RaidRules.sabotage`). The letter names it. Charge set, they leave, also
   when the thing is gone before they reach it.
 - **The Gorewired hunt.** They never flee, never regroup and don't fear losses. They go for whoever is alone, and eat the fallen where they lie.
-- **The Hollow Choir takes people.** They come at night without a letter, unseen until somebody is near (20 m at night, 34 by day) or they are hit, use sleeping and blinding gas,
+- **The Party Line takes people.** They come at night without a letter, unseen until somebody is near (20 m at night, 34 by day) or they are hit, use sleeping and blinding gas,
   carry off whoever is down and go. Room is left for psy powers and monsters: sneed is still thinking.
 - The others fight, besiege, dig, steal or kidnap by their own weights.
 

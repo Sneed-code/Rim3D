@@ -433,6 +433,8 @@ public:
         homes_ = std::move(homes);
         keeper_ = std::move(keeper);
     }
+    // Those who keep whom they carried off somewhere else (Caller.h): true when they have taken the captive over.
+    void setTaker(std::function<bool(const std::string& faction, Entity captive)> taker) { taker_ = std::move(taker); }
     // One of `faction` of this PawnKinds def, armed and dressed as its raiders are, in no squad. Not a fighter yet.
     Entity makeKeeper(const std::string& faction, const std::string& kind, CellPos cell);
     // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
@@ -705,6 +707,7 @@ private:
     std::function<bool(Entity)> wings_;
     std::function<bool(const std::string&, CellPos, CellPos&)> homes_;
     std::function<bool(const std::string&, CellPos, Entity)> keeper_;
+    std::function<bool(const std::string&, Entity)> taker_;
     std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;

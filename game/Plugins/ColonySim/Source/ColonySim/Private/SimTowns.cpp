@@ -1217,7 +1217,15 @@ TownPlan Sim::townPlanOf(int settlement) const {
     // The world and the tile decide its size and its streets: it is the same town at every visit.
     const uint64_t seed = splitMix64(world_->seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
     const int room = std::min(map_.width(), map_.height()) - 2 * 8;  // cells kept free at the map's edge
-    for (int tier = townTierFor(*defs_, style, seed); tier >= 0; --tier) {
+    int largest = townTierFor(*defs_, style, seed);
+    if (const Def* faction = defs_->find("Factions", home.faction); faction != nullptr && faction->has("hideouts")) {
+        // People who hide: their first place is their one full town, the others are outposts.
+        const std::vector<WorldSettlement>& all = world_->settlements();
+        const bool first = std::none_of(all.begin(), all.begin() + settlement, [&](const WorldSettlement& s) { return s.faction == home.faction; });
+        const int top = townTiers(*defs_, style) - 1;
+        largest = first ? top : std::min(largest, top - 1);
+    }
+    for (int tier = largest; tier >= 0; --tier) {
         const TownPlan plan = planTown(*defs_, style, tier, seed);
         if (plan.size > 0 && plan.size <= room) {
             return plan;

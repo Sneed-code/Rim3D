@@ -138,6 +138,8 @@ class GlideSystem;
 class GlideWay;
 class WorkFlights;
 class NestSystem;
+class CustomsSystem;
+class CallerSystem;
 class QuestSystem;
 class ShipSystem;
 class StarshipSystem;
@@ -733,6 +735,10 @@ public:
     const ThrowSystem& thrown() const { return *thrown_; }
     NestSystem& nests() { return *nests_; }
     const NestSystem& nests() const { return *nests_; }
+    CustomsSystem& customs() { return *customs_; }  // docs/design/customs.md
+    const CustomsSystem& customs() const { return *customs_; }
+    CallerSystem& caller() { return *caller_; }  // docs/design/party-line.md
+    const CallerSystem& caller() const { return *caller_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
     GlideSystem& glide() { return *glide_; }
@@ -990,6 +996,8 @@ private:
     void autoPickUp();                                                          // Inventory.cpp
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class CustomsSystem;  // what each faction likes, says and keeps (Customs.h)
+    friend class CallerSystem;   // the Party Line's calls (Caller.h)
     friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
@@ -1290,6 +1298,8 @@ private:
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
     std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
+    std::unique_ptr<CustomsSystem> customs_;     // customs.md
+    std::unique_ptr<CallerSystem> caller_;       // party-line.md
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
     std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
