@@ -19,8 +19,11 @@ Design: `docs/design/harpies.md`, `docs/design/flight.md`.
   broken poise, a second's hold and a slow climb, others go after the harpy (docs/design/flight.md "Soft flight", harpies.md "Carrying off").
   Save section `flight` is now 2. All 2,862 sim tests, `check_defs`, `uecheck` and the one-file compile pass; not compiled in Unreal.
 - **12-24, one more pass:** a third, most fluid flight beside the other two (flight.md "Fluid flight"), for lift-off, flying, turning, attacks, carrying,
-  dropping, being hit and landing. Settings has a three-way choice; the soft one stays the default until sneed picks. Presentation only: no save or sim
+  dropping, being hit and landing. Settings has a three-way choice; the fluid one is the default (sneed 12-24). Presentation only: no save or sim
   change. Film: `x9nzvn/harpy7_soft_fluid.mp4`. Look at first in Unreal: the landing going over into the standing animation.
+- **12-24, the toes:** on landing the toes hang curled, touch first and lie down one after another; the reverse on lift-off; slopes and edges by the same
+  rule. **`HarpyLeg_Worn.glb` in `harpy_pack.zip` is new** (three shapes for each toe instead of three for all): with the old one the toes don't move, so
+  unpack the pack again before makehuman-bodies. Film: `x9nzvn/harpy8_toes.mp4`.
 - **Never compiled in Unreal; seen only in Blender pictures.** The scraps have not been through the whole garments step.
 - **Needs on the PC:** `assets/raw/harpy` (not in Git; `x9nzvn/harpy_pack.zip` in the project files, unpacked into `assets/raw/`), then the
   art steps creator-bodies, garments-fit, makehuman-bodies, makehuman-garments, harpy-art, harpy-nest, harpy-nest-art and suit-art.

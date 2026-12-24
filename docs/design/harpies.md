@@ -35,9 +35,9 @@ Leg and arm length (`legLength`, `armLength`) are new sliders for **every** pawn
 ## Toes
 
 Each toe is a chain of joints with a knuckle, a pad and a narrow waist between (`TOES` in `tools/harpy/legs.py`). They bend at those
-joints through three shapes: `HarpyToesOpen` (flat, spread), `HarpyToesGrip` (half closed), `HarpyToesCurl` (closed). In the game a
-foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg (`UpdateHarpy`); foot attacks can use
-the same three.
+joints through three shapes for each toe: `HarpyToeMiddleOpen` (flat, spread), `...Grip` (half closed), `...Curl` (closed), and the same for
+`Inner`, `Outer` and `Hind`. In the game a foot's toes close as it leaves the ground and open as it lands, whatever clip moves the leg
+(`UpdateHarpy`); in the air, taking off and landing the flight pose has each toe by itself (`FlightPose::toe`, `flight.md` "Fluid flight").
 
 ## Three kinds of foot
 

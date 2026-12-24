@@ -419,7 +419,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	}
 	// How a harpy flies (docs/design/flight.md "Soft flight", "Fluid flight"); each is kept exactly as it was made.
 	{
-		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 1), 0, 2);
+		int32 FlightStyle = FMath::Clamp(GfxGetInt(SoftFlightVariable, 2), 0, 2);
 		ImGui::TextUnformatted("Harpy flight:");
 		ImGui::SameLine();
 		bool bFlightStyle = GfxRadio("First##GfxFlight", FlightStyle, 0);
@@ -461,7 +461,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 	{
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
-		GfxSetInt(SoftFlightVariable, 1);
+		GfxSetInt(SoftFlightVariable, 2);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);
