@@ -55,6 +55,21 @@ COLONY_API const char* wingBoneName(int bone);
 struct WingPose {
     std::array<PoseVec, kWingBones> at{};     // from the wing's root on the back
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
+    std::array<float, kWingBones> drawn{};    // how much of the bone's length is drawn in (0 none): feathers slid under each other (packWing)
+};
+
+// How a wing on the ground is folded, part by part: 0 folded behind the back, 1 pulled in tight, below 0 a little open (-1 half
+// spread). The parts needn't go together (WingRest, RestPose.h).
+struct WingFold {
+    std::array<float, 3> arm{};
+    std::array<float, 8> guide{};
+};
+// What a folded wing does to fit where its owner sits or lies; as it stands here nothing.
+struct WingPack {
+    float length = 1.0f;  // of the feathers (or fingers), the rest slid in under the arm
+    float flat = 1.0f;    // how far it stands off the back, times itself
+    float across = 1.0f;  // how far to the side, the same way
+    float rise = 1.0f;    // how far the arm stands up over the shoulder, the same way: its bones slide into each other
 };
 
 // A bird's foot: which toe, in the order of tools/harpy/legs.py.
@@ -146,6 +161,11 @@ public:
     static const WingPose& wingAtRest();
     // On the ground: folded behind the back (0) to pulled in tight (1).
     static void foldedWing(float tight, WingPose& out);
+    static void foldedWing(const WingFold& fold, WingPose& out);
+    // Fits any folded wing into less room (sneed 2026-12-24: "retract them fully" to sit, sleep and so on).
+    static void packWing(const WingPack& pack, WingPose& wing);
+    // How far each guide reaches from its root, metres.
+    static float guideLength(int guide);
     // Where a bone's joint is on the rig at rest, metres.
     static PoseVec jointAtRest(int bone);
 

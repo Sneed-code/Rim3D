@@ -1736,7 +1736,7 @@ void ASimPawnActor::ApplyTornWings(uint16 Fresh)
 			continue;
 		}
 		bWingWhole = true;  // where the shoulder stands, before it is folded in
-		PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+		PoseHarpyWings();
 		const FVector Joint = HarpyWings->GetBoneLocation(Shoulder, EBoneSpaces::WorldSpace);
 		const FVector Out = (HarpyWings->GetBoneLocation(Next, EBoneSpaces::WorldSpace) - Joint).GetSafeNormal(UE_SMALL_NUMBER, -GetActorForwardVector());
 		bWingWhole = false;
@@ -1751,7 +1751,7 @@ void ASimPawnActor::ApplyTornWings(uint16 Fresh)
 		SeveredDrip(GetWorld(), At, Out, MakeHumanMesh, GSeveredDripSeconds.GetValueOnGameThread());
 		SeveredSoak(GetWorld(), MakeHumanMesh, Joint, Out, 4.2f * Scale, Thing);
 	}
-	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+	PoseHarpyWings();
 }
 
 void ASimPawnActor::ThrowTornWing(uint16 Bit)
@@ -1762,13 +1762,12 @@ void ASimPawnActor::ThrowTornWing(uint16 Bit)
 		return;
 	}
 	const bool bLeft = Bit == colony::kSeveredLeftWing;
-	const float Fold = HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold;
 	bWingWhole = true;
-	PoseHarpyWings(Fold);
+	PoseHarpyWings();
 	const FVector Joint = HarpyWings->GetBoneLocation(bLeft ? TEXT("wing_01_l") : TEXT("wing_01_r"), EBoneSpaces::WorldSpace);
 	AGoreGibActor* Wing = GoreTearWing(GetWorld(), *HarpyWings, *Skin, bLeft, GetBodyScale(), GetSkinColour(), static_cast<int32>(entt::to_integral(Thing)) * 17 + Bit);
 	bWingWhole = false;
-	PoseHarpyWings(Fold);
+	PoseHarpyWings();
 	const FVector Away = Wing ? (Wing->GetActorLocation() - Joint).GetSafeNormal(UE_SMALL_NUMBER, -GetActorForwardVector()) : -GetActorForwardVector();
 	if (Wing)
 	{

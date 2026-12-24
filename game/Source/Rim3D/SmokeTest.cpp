@@ -415,6 +415,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildHorizonPhases();
 	}
+	else if (TestName == TEXT("rest"))
+	{
+		BuildRestPhases();
+	}
 	else if (TestName == TEXT("flight"))
 	{
 		BuildFlightPhases();

@@ -25,8 +25,6 @@
 
 namespace
 {
-	/** Seconds the wings take from one fold to the next. */
-	constexpr float PawnHarpyFoldSeconds = 0.7f;
 	/** How far a foot comes off the ground (cm) until its toes have closed, how far they close, and how quickly (per second). */
 	constexpr float PawnHarpyLiftCm = 14.0f;
 	constexpr float PawnHarpyLiftedToes = 0.85f;
@@ -200,7 +198,7 @@ void ASimPawnActor::DestroyHarpy()
 		HarpyWings->DestroyComponent();
 		HarpyWings = nullptr;
 	}
-	HarpyWingFold = -1.0f;
+	bRestWings = false;
 }
 
 void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
@@ -321,25 +319,26 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 		}
 	}
 	SeatHarpyWings();
-	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+	PoseHarpyWings();
 }
 
-void ASimPawnActor::PoseHarpyWings(float Fold)
+void ASimPawnActor::PoseHarpyWings()
 {
 	UHarpyWingAnimInstance* Anim = HarpyWings ? Cast<UHarpyWingAnimInstance>(HarpyWings->GetAnimInstance()) : nullptr;
 	if (!Anim)
 	{
 		return;
 	}
-	HarpyWingFold = Fold;
 	if (FlightWeight > 0.0f)
 	{
 		Anim->Wings[0] = FlightPose.wing[0];
 		Anim->Wings[1] = FlightPose.wing[1];
+		WingsAtRest.over(Anim->Wings[0]);  // off before they were quite out
+		WingsAtRest.over(Anim->Wings[1]);
 	}
 	else
 	{
-		colony::FlightPoser::foldedWing(Fold - HarpyWingsFolded, Anim->Wings[0]);
+		WingsAtRest.pose(Anim->Wings[0]);
 		Anim->Wings[1] = Anim->Wings[0];
 	}
 	Anim->bLost[0] = (SeveredShown & colony::kSeveredLeftWing) != 0 && !bWingWhole;
@@ -494,7 +493,7 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 	}
 	if (HarpyWings)
 	{
-		PoseHarpyWings(HarpyWingsFolded);
+		PoseHarpyWings();
 	}
 	return bFlies;
 }
@@ -543,14 +542,5 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool
 				PawnHarpySetToe(*HarpyLegs[Side], Toe, FlightFlow.started() && Flies >= 1.0f ? Goal : FMath::FInterpTo(Shut, Goal, DeltaTime, PawnHarpyToeSpeed));
 			}
 		}
-	}
-	if (!HarpyWings || FlightWeight > 0.0f)
-	{
-		return;
-	}
-	const float Target = bTight ? HarpyWingsTight : HarpyWingsFolded;
-	if (HarpyWingFold != Target)
-	{
-		PoseHarpyWings(FMath::FInterpConstantTo(HarpyWingFold, Target, DeltaTime, 1.0f / PawnHarpyFoldSeconds));
 	}
 }

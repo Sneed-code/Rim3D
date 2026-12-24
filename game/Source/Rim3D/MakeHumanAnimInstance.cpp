@@ -278,6 +278,126 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		OutBoneTransforms.Add(FBoneTransform(Index[i], Moved));
 	}
 	LargestAngle = FMath::Max(LargestAngle, FMath::Abs(TipAngle));
+	LayDown(Output, Component, Dt, OutBoneTransforms);
+}
+
+void FMakeHumanTailNode::LayDown(FComponentSpacePoseContext& Output, const FTransform& Component, float Dt, TArray<FBoneTransform>& Tail)
+{
+	bLaid = false;
+	const FBoneContainer& Container = Output.Pose.GetPose().GetBoneContainer();
+	const FReferenceSkeleton& Ref = Container.GetReferenceSkeleton();
+	const auto Joint = [&](const TCHAR* Name, FVector& Out)
+	{
+		const int32 Bone = Ref.FindBoneIndex(FName(Name));
+		const FCompactPoseBoneIndex Compact = Bone == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Bone));
+		if (!Compact.IsValid())
+		{
+			return false;
+		}
+		Out = Output.Pose.GetComponentSpaceTransform(Compact).GetLocation();
+		return true;
+	};
+	FVector Pelvis, Chest, Hip[2], Knee[2], Ankle[2];
+	if (!Rest.bOn || Tail.Num() != colony::kTailBones || !Joint(TEXT("pelvis"), Pelvis) || !Joint(TEXT("spine_03"), Chest) || !Joint(TEXT("thigh_l"), Hip[0]) ||
+		!Joint(TEXT("thigh_r"), Hip[1]) || !Joint(TEXT("calf_l"), Knee[0]) || !Joint(TEXT("calf_r"), Knee[1]) || !Joint(TEXT("foot_l"), Ankle[0]) || !Joint(TEXT("foot_r"), Ankle[1]))
+	{
+		bLaidStarted = false;
+		return;
+	}
+	// The rule's frame (RestPose.h): x to a sitter's left, y behind, z up, metres.
+	const auto Into = [&](const FVector& P)
+	{
+		const FVector L = Rest.Frame.InverseTransformPositionNoScale(Component.TransformPosition(P));
+		return colony::PoseVec{static_cast<float>(-L.Y * 0.01), static_cast<float>(-L.X * 0.01), static_cast<float>(L.Z * 0.01)};
+	};
+	const auto Back = [&](const colony::PoseVec& P)
+	{
+		return Component.InverseTransformPosition(Rest.Frame.TransformPositionNoScale(FVector(-P.y, -P.x, P.z) * 100.0));
+	};
+	if (!bLaidStarted)
+	{
+		Laid.start(Rest.Seed);
+		bLaidStarted = true;
+	}
+	else if ((Rest.bFixed || bLastFixed) && !Rest.Frame.Equals(LastFrame, 0.01))
+	{
+		// Another chair, or none any more: the tail stays where it is in the world.
+		const FVector Left = Rest.Frame.InverseTransformVectorNoScale(LastFrame.TransformVectorNoScale(FVector(0.0, -1.0, 0.0)));
+		const float Half = 0.5f * static_cast<float>(FMath::Atan2(-Left.X, -Left.Y));
+		const FVector Was = Rest.Frame.InverseTransformPositionNoScale(LastFrame.GetLocation()) * 0.01;
+		Laid.carry(colony::PoseTurn{0.0f, 0.0f, FMath::Sin(Half), FMath::Cos(Half)}, colony::PoseVec{static_cast<float>(-Was.Y), static_cast<float>(-Was.X), static_cast<float>(Was.Z)});
+	}
+	LastFrame = Rest.Frame;
+	bLastFixed = Rest.bFixed;
+	colony::TailBody Body;
+	Body.pelvis = Into(Pelvis);
+	Body.chest = Into(Chest);
+	for (size_t Side = 0; Side < 2; ++Side)
+	{
+		Body.hip[Side] = Into(Hip[Side]);
+		Body.knee[Side] = Into(Knee[Side]);
+		Body.ankle[Side] = Into(Ankle[Side]);
+	}
+	std::array<FVector, colony::kTailPoints> Before;
+	for (int32 I = 0; I < colony::kTailPoints; ++I)
+	{
+		const auto Slot = static_cast<size_t>(I);
+		Before[Slot] = I < colony::kTailBones ? Tail[I].Transform.GetLocation() : Tail.Last().Transform.TransformPosition(Rest.End);
+		Body.tail[Slot] = Into(Before[Slot]);
+	}
+	const bool bRests = Rest.bRests || (Rest.bMay && colony::TailRest::resting(Body));
+	const BodyTubes::FBody* Own = Bodies ? Bodies->Body : nullptr;
+	if (Own && (bRests || Laid.weight() > 0.0f) && static_cast<int32>(Own->Parent.size()) == Ref.GetNum())
+	{
+		const double Metres = 0.01 * Component.GetScale3D().GetAbsMax();
+		const auto Add = [&](const FVector& A, const FVector& B, double Ra, double Rb, bool bRoot)
+		{
+			const colony::PoseVec P = Into(A);
+			const colony::PoseVec Q = Into(B);
+			colony::TailBody::Part Part;
+			Part.tube = colony::unclip::Tube{{P.x, P.y, P.z}, {Q.x, Q.y, Q.z}, Ra * Metres, Rb * Metres};
+			Part.root = bRoot;
+			Body.parts.push_back(Part);
+		};
+		const std::vector<colony::unclip::BoneTube>& Tubes = Own->Rig.tubes();
+		for (size_t I = 0; I < Tubes.size(); ++I)
+		{
+			const FCompactPoseBoneIndex Compact = Container.MakeCompactPoseIndex(FMeshPoseBoneIndex(Tubes[I].bone));
+			if (!Compact.IsValid())
+			{
+				continue;  // left out at this level of detail: a finger
+			}
+			const FString Name = Ref.GetBoneName(Tubes[I].bone).ToString();
+			const colony::unclip::Frame Bone = BodyTubes::FrameOf(Output.Pose.GetComponentSpaceTransform(Compact));
+			Add(BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.a)), BodyTubes::F(colony::unclip::toWorld(Bone, Tubes[I].tube.b)), Tubes[I].tube.ra, Tubes[I].tube.rb,
+				Name == TEXT("pelvis") || Name == TEXT("spine_01") || Name == TEXT("spine_02"));
+		}
+		for (const FUnclipInput::FOther& One : Bodies->Others)
+		{
+			for (const colony::unclip::Tube& Tube : One.Tubes)
+			{
+				Add(BodyTubes::F(Tube.a), BodyTubes::F(Tube.b), Tube.ra, Tube.rb, false);
+			}
+		}
+	}
+	std::array<colony::PoseVec, colony::kTailPoints> At;
+	if (!Laid.step(Body, Rest.Shape, Rest.Seat, bRests, Rest.bAsleep, {Rest.Room[0], Rest.Room[1]}, Rest.Rules, Dt, At))
+	{
+		return;
+	}
+	bLaid = true;
+	FQuat Turn = FQuat::Identity;
+	FVector From = Before[0];
+	for (int32 I = 0; I < colony::kTailBones; ++I)
+	{
+		const auto Slot = static_cast<size_t>(I);
+		const FVector Next = Back(At[Slot + 1]);
+		const FVector Was = Turn.RotateVector(Before[Slot + 1] - Before[Slot]);
+		Turn = (FQuat::FindBetweenVectors(Was, Next - From) * Turn).GetNormalized();
+		Tail[I].Transform.SetLocation(From);
+		Tail[I].Transform.SetRotation((Turn * Tail[I].Transform.GetRotation()).GetNormalized());
+		From = Next;
+	}
 }
 
 void FMakeHumanHairNode::UpdateInternal(const FAnimationUpdateContext& Context)
@@ -3067,6 +3187,7 @@ void FMakeHumanAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 	{
 		Unclip.Forget();
 	}
+	Tail.Bodies = Unclip.Input.Body ? &Unclip.Input : nullptr;
 	// Long hair: fully simulated near the camera, only pushed out of the body further off, as animated beyond that.
 	int32 HairMode = FMath::Clamp(GMakeHumanHair.GetValueOnGameThread(), 0, 2);
 	if (HairMode == 2 && HairDistance > GMakeHumanHairSimFar.GetValueOnGameThread())
@@ -3127,11 +3248,36 @@ void UMakeHumanAnimInstance::SetTailAmount(float Amount)
 	GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount = FMath::Clamp(Amount, 0.0f, 1.0f);
 }
 
+float UMakeHumanAnimInstance::GetTailAmount() const
+{
+	return GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount;
+}
+
 void UMakeHumanAnimInstance::SetTailMood(float Wag, float Low)
 {
 	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
 	Tail.Wag = FMath::Clamp(Wag, 0.0f, 1.0f);
 	Tail.Low = FMath::Clamp(Low, 0.0f, 1.0f);
+}
+
+void UMakeHumanAnimInstance::SetTailRest(const FTailRestInput& InRest)
+{
+	GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Rest = InRest;
+}
+
+bool UMakeHumanAnimInstance::GetTailRest(TArray<FVector>& OutJoints) const
+{
+	OutJoints.Reset();
+	const FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	for (const FBoneReference& Bone : Tail.Bones)
+	{
+		if (Mesh)
+		{
+			OutJoints.Add(Mesh->GetBoneLocation(Bone.BoneName, EBoneSpaces::WorldSpace));
+		}
+	}
+	return Tail.bLaid;
 }
 
 void UMakeHumanAnimInstance::SetBreastJiggle(float Amount)

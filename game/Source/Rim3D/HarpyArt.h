@@ -26,10 +26,9 @@ inline constexpr float HarpyAnkleForwardCm = 10.0f;
 inline constexpr float HarpyBehindFlatCm = 23.5f;
 inline constexpr float HarpyBehindRaisedCm = 19.0f;
 inline constexpr float HarpyBehindClawHeelCm = 6.0f;
-/** The bone the wings hang on, and where the wings' clip has them (seconds): the game sets the time, it never plays. */
+/** The bone the wings hang on. */
 inline const TCHAR* const HarpyWingBone = TEXT("spine_03");
-inline constexpr float HarpyWingsSpread = 0.0f;
-inline constexpr float HarpyWingsFolded = 1.0f;
+/** How long the wings' own clip is (seconds: spread, folded, pulled in tight), which the art step checks; the game poses them by rule. */
 inline constexpr float HarpyWingsTight = 2.0f;
 
 /** Custom primitive data on the body's skin: the scale line (cm up the body at rest; 0, never set, is no harpy) and the scales'
