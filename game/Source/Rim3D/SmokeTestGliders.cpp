@@ -29,6 +29,7 @@ namespace
 		int32 Hung = 0;         // frames drawn hanging from it, with its model
 		int32 Live = 0;         // ...and its cloth moving
 		int32 Heard = 0;
+		int32 Folding = 0;      // frames drawn putting it away on the ground
 		float Fastest = 0.0f;
 		int32 Jumpers = 0;      // the most paratroopers in the air at once
 		int32 JumpersHung = 0;
@@ -54,7 +55,7 @@ void USmokeTestSubsystem::BuildGliderPhases()
 	};
 
 	bool bFirst = true;
-	for (const TCHAR* Kind : {TEXT("Glider_Cloth"), TEXT("Glider_Delta"), TEXT("Glider_Canopy"), TEXT("Parachute_Round")})
+	for (const TCHAR* Kind : {TEXT("Glider_Cloth"), TEXT("Glider_Patched"), TEXT("Glider_Delta"), TEXT("Glider_Canopy"), TEXT("Parachute_Round")})
 	{
 		const FString Def = Kind;
 		const bool bStart = bFirst;
@@ -109,6 +110,7 @@ void USmokeTestSubsystem::BuildGliderPhases()
 			State->Hung = 0;
 			State->Live = 0;
 			State->Heard = 0;
+			State->Folding = 0;
 			State->Fastest = 0.0f;
 			colony::GliderCommand Up;
 			Up.action = colony::GliderAction::Jump;
@@ -120,6 +122,9 @@ void USmokeTestSubsystem::BuildGliderPhases()
 		Fly.OnFrame = [=, this]()
 		{
 			const colony::ThingView* View = Bridge()->GetCurrentSnapshot().find(State->Pilot);
+			const USimPawnSubsystem* Drawn = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			const ASimPawnActor* Flier = Drawn && View ? Drawn->FindPawn(View->id) : nullptr;
+			State->Folding += Flier && !View->gliding.on && Flier->GetGliderFold() >= 0.0f ? 1 : 0;
 			if (!View || !View->gliding.on)
 			{
 				return;
@@ -186,6 +191,10 @@ void USmokeTestSubsystem::BuildGliderPhases()
 			else if (View->gliding.on)
 			{
 				Fail(FString::Printf(TEXT("%s: still in the air"), *Def));
+			}
+			else if (State->Folding == 0)
+			{
+				Fail(FString::Printf(TEXT("%s: it was never put away"), *Def));
 			}
 		};
 		Phases.Add(Down);

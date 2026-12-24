@@ -76,6 +76,11 @@ Entity flightTestHarpy(Sim& sim, float x, float y, const char* kind = "HarpySpea
     return e;
 }
 
+// Reeling, as from a broken poise, for `steps`.
+void flightTestReel(Sim& sim, Entity pawn, int steps) {
+    sim.things().registry().get_or_emplace<Melee>(pawn).stunUntil = sim.time().steps + steps;
+}
+
 // Set on whoever it finds, as a raider is.
 void flightTestRouse(Sim& sim, Entity harpy, CellPos goal) {
     Fighter& f = sim.fighters().enlist(harpy, "raiding");
@@ -305,6 +310,8 @@ TEST_CASE("flight: she takes a man in her feet, lifts him and lets him fall; one
         man = flightTestMan(*sim, 100.5f, 80.5f);
         flightTestSet(*sim, h, 65.0f, 80.5f, 16.0f, 11.0f);
         reg.get<Flight>(h).stamina = 1.0f;
+        CHECK_FALSE(sim->flight().dive(h, man, FlightAttack::Grab));  // on his feet and in balance: not him
+        flightTestReel(*sim, man, 240);
         FLIGHT_REQUIRE(sim->flight().dive(h, man, FlightAttack::Grab));
         for (int i = 0; i < 240 && sim->flight().of(h)->phase == FlightPhase::Dive; ++i) {
             sim->step();
@@ -324,6 +331,34 @@ TEST_CASE("flight: she takes a man in her feet, lifts him and lets him fall; one
     float highest = 0.0f;
     int held = 0;
     const float before = flightTestHurt(*sim, man);
+    // A second over him before she can leave with him, then up at half of what she could do, for ten seconds or so.
+    const FlightRules& rules = sim->flight().rules();
+    const Position from = reg.get<Position>(h);
+    CHECK(sim->flight().gripping(h));
+    for (int i = 0; i < rules.gripSteps - 1 && sim->flight().carries(h, man); ++i) {
+        sim->flight().flyTo(h, 120.0f, 80.0f, 13.0f);
+        sim->step();
+    }
+    FLIGHT_REQUIRE(sim->flight().carries(h, man));
+    const float stayed = std::hypot(reg.get<Position>(h).x - from.x, reg.get<Position>(h).y - from.y);
+    CHECK(stayed < 3.0f);
+    CHECK(sim->flight().of(h)->lift < 1.4f);
+    CHECK(std::hypot(sim->flight().of(h)->vx, sim->flight().of(h)->vy) < 1.0f);
+    float fastest = 0.0f;
+    float climbed = 0.0f;
+    int slow = 0;
+    for (; slow < rules.gripSlowSteps + 5 && sim->flight().carries(h, man) && sim->time().steps < sim->flight().of(h)->heavyUntil; ++slow) {
+        sim->flight().flyTo(h, 20.0f, 80.0f, 13.0f);
+        sim->step();
+        fastest = std::max(fastest, std::hypot(sim->flight().of(h)->vx, sim->flight().of(h)->vy));
+        climbed = std::max(climbed, sim->flight().of(h)->vz);
+    }
+    const FlightSpec& spec = *sim->flight().specOf(h);
+    MESSAGE("stayed within ", stayed, " m; hauled for ", static_cast<float>(slow) / 30.0f, " s at up to ", fastest, " m/s, ", climbed, " m/s up");
+    CHECK(slow > 200);
+    CHECK(fastest > 4.0f);
+    CHECK(fastest < spec.glideSpeed * 0.85f);
+    CHECK(climbed < spec.climb * 0.4f);
     for (int i = 0; i < 900 && sim->flight().carries(h, man); ++i) {
         if (sim->flight().of(h)->phase == FlightPhase::Fly) {
             const Position& p = reg.get<Position>(h);
@@ -338,7 +373,7 @@ TEST_CASE("flight: she takes a man in her feet, lifts him and lets him fall; one
         }
     }
     MESSAGE("held ", static_cast<float>(held) / 30.0f, " s, up to ", highest, " m");
-    CHECK(held > 30);
+    CHECK(slow + held > 240);
     CHECK(highest > 1.5f);
     CHECK(reg.all_of<Thrown>(man));  // falling, like any body in the air
     for (int i = 0; i < 300 && reg.valid(man) && reg.all_of<Thrown>(man); ++i) {
@@ -396,7 +431,7 @@ TEST_CASE("flight: left to herself she fights from the air, in more ways than on
     int stones = 0;
     int lifts = 0;
     int dives = 0;
-    for (uint64_t seed = 1; seed <= 4; ++seed) {
+    for (uint64_t seed = 1; seed <= 8; ++seed) {
         auto sim = flightTestSim(seed);
         entt::registry& reg = sim->things().registry();
         for (int i = 0; i < 3; ++i) {
@@ -589,6 +624,91 @@ TEST_CASE("nests: harpies carry off a man, never a woman, keep him alive, and he
     CHECK_FALSE(reg.all_of<Visitor>(man));
 }
 
+TEST_CASE("nests: a man reeling in the fight is snatched up for good, and his people go after her") {
+    int taken = 0;
+    int freed = 0;
+    for (uint64_t seed = 42; seed <= 47; ++seed) {
+        auto sim = flightTestJungle(seed);
+        entt::registry& reg = sim->things().registry();
+        sim->nests().place(CellPos{24, 96, 0}, 3.0f);
+        std::vector<Entity> people;
+        for (const auto [e, who, pos] : reg.view<Colonist, const Position>().each()) {
+            (void)pos;
+            if (sim->fighters().factionOf(e) == kPlayerFaction && !who.protagonist) {
+                people.push_back(e);
+            }
+        }
+        std::sort(people.begin(), people.end());
+        FLIGHT_REQUIRE(people.size() >= 3);
+        const Entity man = people[0];
+        reg.get<Colonist>(man).female = false;
+        reg.get<Colonist>(man).age = 30;
+        for (size_t i = 0; i < people.size(); ++i) {
+            Position& p = reg.get<Position>(people[i]);
+            p.x = i == 0 ? 100.5f : 106.5f + static_cast<float>(i);
+            p.y = 96.5f + 3.0f * static_cast<float>(i % 3);
+            if (i > 0) {
+                reg.get<Colonist>(people[i]).female = true;  // nobody else they would take
+                const Entity gun = sim->things().spawn("Gun_Revolver", cellOf(p));
+                sim->submit(EquipCommand{people[i], gun});
+            }
+        }
+        sim->submit(StartStrategyRaidCommand{"HarpyFeral", 130.0f, -1, "Assault", -1.0f});
+        sim->step();
+        FLIGHT_REQUIRE(!sim->raids().state().squads.empty() && !sim->raids().state().squads.back().members.empty());
+        // One of them over him, and he is off balance.
+        Entity h = kNoEntity;
+        for (int i = 0; i < 1800 && h == kNoEntity && !sim->raids().state().squads.empty(); ++i) {
+            sim->step();
+            for (const Squad& squad : sim->raids().state().squads) {
+                for (const Entity m : squad.members) {
+                    h = sim->flight().aloft(m) && sim->flight().of(m)->phase == FlightPhase::Fly ? m : h;
+                }
+            }
+        }
+        FLIGHT_REQUIRE(h != kNoEntity && reg.valid(man));
+        bool lifted = false;
+        for (int tries = 0; tries < 6 && !lifted; ++tries) {
+            flightTestSet(*sim, h, 65.0f, 96.5f, 16.0f, 11.0f);
+            reg.get<Position>(man).x = 100.5f;
+            reg.get<Position>(man).y = 96.5f;
+            flightTestReel(*sim, man, 240);
+            if (sim->flight().dive(h, man, FlightAttack::Grab)) {
+                for (int i = 0; i < 240 && sim->flight().of(h)->phase == FlightPhase::Dive; ++i) {
+                    sim->step();
+                }
+            }
+            lifted = sim->flight().carries(h, man);
+        }
+        if (!lifted) {
+            continue;
+        }
+        sim->stepMany(29);
+        FLIGHT_REQUIRE(reg.valid(h) && reg.valid(man));
+        if (!reg.all_of<Kidnapped>(man)) {
+            continue;  // she was shot off him first
+        }
+        ++taken;
+        CHECK(captiveOf(reg, h) == man);
+        CHECK(sim->flight().of(h)->dropAt == 0);
+        sim->stepMany(60);
+        int after = 0;
+        for (size_t i = 1; i < people.size(); ++i) {
+            const Fighter* f = reg.valid(people[i]) ? reg.try_get<Fighter>(people[i]) : nullptr;
+            after += f != nullptr && f->target == h ? 1 : 0;
+        }
+        const bool still = reg.valid(man) && reg.all_of<Kidnapped>(man);
+        CHECK((after > 0 || !still));
+        for (int i = 0; i < 3000 && reg.valid(man) && reg.all_of<Kidnapped>(man); ++i) {
+            sim->step();
+        }
+        const bool gone = !reg.valid(man) || sim->nests().holds(man);
+        freed += gone ? 0 : 1;
+        MESSAGE("seed ", seed, ": ", after, " after her; ", std::string(gone ? "carried home" : "set free"));
+    }
+    CHECK(taken >= 1);
+}
+
 TEST_CASE("nests: harpies raid only their own country, and no wall keeps them out") {
     auto sim = flightTestJungle(42);
     const Def* people = sim->defs().find("Factions", "HarpyFeral");
@@ -744,7 +864,8 @@ float flightTestApart(const PoseTurn& a, const PoseTurn& b) {
 TEST_CASE("flight pose: whatever she does, every bone is a real turn and nothing jumps from one moment to the next") {
     const FlightPoser poser(*flightTestDefs());
     for (const FlightAttack attack : {FlightAttack::None, FlightAttack::Talons, FlightAttack::Weapon, FlightAttack::Grab}) {
-        for (const float armed : {0.0f, 1.0f}) {
+        for (const int kind : {0, 1, 2, 3}) {
+            const float armed = kind % 2 == 1 ? 1.0f : 0.0f;
             FlightPose before;
             float most = 0.0f;
             for (int i = 0; i <= 480; ++i) {
@@ -752,6 +873,8 @@ TEST_CASE("flight pose: whatever she does, every bone is a real turn and nothing
                 FlightPoseIn in;
                 in.armed = armed;
                 in.beat = std::fmod(t * 2.4f, 1.0f);
+                in.soft = kind >= 2;
+                in.time = t;
                 in.flap = 0.5f + 0.5f * std::sin(t);
                 in.bank = 0.6f * std::sin(t * 1.3f);
                 in.slope = 0.7f * std::sin(t * 0.9f);
@@ -779,6 +902,62 @@ TEST_CASE("flight pose: whatever she does, every bone is a real turn and nothing
             CHECK(most < 0.6f);  // radians in a 120th of a second: a kick is quick, a jump is not one
         }
     }
+}
+
+TEST_CASE("flight pose: the soft beat runs out along the wing, slower, and gliding the wings are as they always were") {
+    const FlightPoser poser(*flightTestDefs());
+    FlightPoseIn in;
+    in.pitch = 1.42f;
+    in.flap = 0.0f;
+    // Against her chest: the wings hang from it, and only the body under them is looser.
+    for (const float bank : {0.0f, 0.4f}) {
+        in.bank = bank;
+        in.beat = 0.3f;
+        in.soft = false;
+        FlightPose first;
+        poser.pose(in, first);
+        in.soft = true;
+        FlightPose soft;
+        poser.pose(in, soft);
+        const auto chest = static_cast<size_t>(PoseBone::Spine3);
+        float most = 0.0f;
+        for (size_t side = 0; side < 2; ++side) {
+            for (size_t b = 0; b < soft.wing[side].turn.size(); ++b) {
+                most = std::max(most, flightTestApart(first.bone[chest] * first.wing[side].turn[b], soft.bone[chest] * soft.wing[side].turn[b]));
+            }
+        }
+        CHECK(most < 0.05f);
+    }
+    // Beating: every place further out reaches its highest later.
+    in.bank = 0.0f;
+    in.flap = 1.0f;
+    std::array<int, 3> top{};
+    std::array<float, 3> high{-9.0f, -9.0f, -9.0f};
+    const std::array<size_t, 3> places{1, 3 + 8 + 4, 3 + 8 + 7};  // the arm's middle joint, two feather ends
+    for (int i = 0; i < 100; ++i) {
+        in.beat = std::fmod(0.7f + static_cast<float>(i) / 100.0f, 1.0f);
+        FlightPose pose;
+        poser.pose(in, pose);
+        for (size_t k = 0; k < places.size(); ++k) {
+            const float z = pose.wing[0].turn[places[k]].turn(PoseVec{0.0f, 1.0f, 0.0f}).z + pose.wing[0].at[places[k]].z;
+            if (z > high[k]) {
+                high[k] = z;
+                top[k] = i;
+            }
+        }
+    }
+    MESSAGE("highest at ", top[0], ", ", top[1], ", ", top[2], " hundredths");
+    CHECK(top[1] > top[0]);
+    CHECK(top[2] > top[1]);
+    float beat = 0.0f;
+    float rounds = 0.0f;
+    for (int i = 0; i < 300; ++i) {
+        const float next = softBeat(beat, 1.0f, 1.0f / 30.0f);
+        rounds += next >= beat ? next - beat : next + 1.0f - beat;
+        beat = next;
+    }
+    CHECK(rounds > 15.0f);  // in ten seconds; the sim's own beats 28 times
+    CHECK(rounds < 21.0f);
 }
 
 TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs under her, and a shaft points where she goes") {

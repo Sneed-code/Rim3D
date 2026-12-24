@@ -30614,6 +30614,45 @@
    }
   },
   {
+   "def": "Glider_Patched",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Patched",
+    "fbx": "assets/raw/codex/Glider_Patched/Glider_Patched_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Patched_Sail",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Patched_Sail",
+    "fbx": "assets/raw/codex/Glider_Patched_Sail/Glider_Patched_Sail_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Glider_Patched_Frame",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Glider_Patched_Frame",
+    "fbx": "assets/raw/codex/Glider_Patched_Frame/Glider_Patched_Frame_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/GL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Gliders/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
    "def": "Glider_Delta",
    "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
    "art": {

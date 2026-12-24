@@ -73,7 +73,16 @@ struct FlightPoseIn {
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
     float legs = 1.0f;     // its legs' length, times the rig's
     float heel = 0.0f;     // metres its heels stand off the ground at rest
+    // The soft flight (flight.md "Soft flight"): the beat rolls out along the wing as a wave and the body hangs loose under
+    // it. False: the first flight, to the last bit. Whoever draws it soft keeps its own slower beat (softBeat) for `beat`,
+    // and `time` for the slow drift of the limbs.
+    bool soft = false;
+    float time = 0.0f;  // seconds, of any clock that runs on
 };
+
+// The soft flight's beat `seconds` later (0 to 1, like FlightPoseIn::beat): about two thirds of the sim's, whose own is
+// what her sounds and her strength go by.
+COLONY_API float softBeat(float beat, float flap, float seconds);
 
 struct FlightPose {
     std::array<PoseTurn, kPoseBones> bone{};  // each bone's whole turn (not against its parent)

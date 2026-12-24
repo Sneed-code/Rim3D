@@ -725,7 +725,7 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 	UpdateFightFace(Bridge, Now, DeltaTime * Speed);
 	UpdateKissLean(Bridge, Now, DeltaTime);
 	UpdatePairFit(Bridge, Now, DeltaTime * Speed);
-	HoldGlider();
+	HoldGlider(Bridge, Now, Location, DeltaTime);
 	UpdateUnclip(Bridge, Now);
 	UpdateLiveFace(Now, DeltaTime * Speed, DeltaTime);
 	if (bTossed || Now.thrown || Now.heldBy != colony::kNoEntity)
@@ -3483,7 +3483,8 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 			const int32 Shut = Library.ChannelIndex(TEXT("mouthClose"));
 			if (Jaw != INDEX_NONE)
 			{
-				Curves[Jaw] = FMath::Max(Curves[Jaw], Life.tongueReach * KinTongueReach.Jaw + Life.tongueHang * KinTongueHang.Jaw + Life.tongueUp * KinTongueUp.Jaw);
+				// The pose's jaw is how far the shape itself is on, so the curve's own gain is taken out.
+				Curves[Jaw] = FMath::Max(Curves[Jaw], (Life.tongueReach * KinTongueReach.Jaw + Life.tongueHang * KinTongueHang.Jaw + Life.tongueUp * KinTongueUp.Jaw) / FMath::Max(Library.Gain[Jaw], 0.1f));
 			}
 			if (Shut != INDEX_NONE)
 			{
@@ -3498,6 +3499,25 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	for (float& Curve : Curves)
 	{
 		Curve = FMath::Clamp(Curve, 0.0f, 1.0f);
+	}
+	if (const int32 Jaw = Kin.Kin > 0 && KinHeadWeight > 0.0f ? Library.ChannelIndex(TEXT("jawOpen")) : INDEX_NONE; Jaw != INDEX_NONE)
+	{
+		// A long muzzle opens wide enough at the shape's own full move; the gain that helps a person's mouth would unhinge it.
+		Curves[Jaw] = FMath::Min(Curves[Jaw], 1.05f / FMath::Max(Library.Gain[Jaw], 0.1f));
+	}
+	// Its ears: by how it feels (colony::BodyLife), in the expression viewer by the face shown. Under a hat they lie flat already.
+	float Ears[2] = {0.0f, 0.0f};
+	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && KinEarCover == 0 && !bHeadwearDrawn)
+	{
+		if (bPreview)
+		{
+			Ears[0] = Ears[1] = KinEarsForFace(Curves);
+		}
+		else if (GetAnim())
+		{
+			Ears[0] = GetAnim()->Inputs.Life.earLeft;
+			Ears[1] = GetAnim()->Inputs.Life.earRight;
+		}
 	}
 	if (LipSyncShare > 0.0f)
 	{
@@ -3537,6 +3557,13 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	{
 		Mesh->SetMorphTarget(KinTongueSide, TongueSide, false);  // either way, so not held to 0 and up like the rest
 		LiveFaceSet.Add(KinTongueSide, TongueSide);
+	}
+	if (Ears[0] != 0.0f || Ears[1] != 0.0f)
+	{
+		Mesh->SetMorphTarget(KinEarBackL, Ears[0], false);
+		Mesh->SetMorphTarget(KinEarBackR, Ears[1], false);
+		LiveFaceSet.Add(KinEarBackL, Ears[0]);
+		LiveFaceSet.Add(KinEarBackR, Ears[1]);
 	}
 	// The skin's wrinkles (custom primitive data 8 to 11: forehead, brow furrow, smile, nose) from the face as it is now,
 	// as the creator works them out.
@@ -7846,7 +7873,7 @@ void ASimPawnActor::UpdateKissLean(const USimSubsystem& Bridge, const colony::Th
 	const FVector Forward = GetActorForwardVector().GetSafeNormal2D();
 	const FVector Pivot = Spine->GetSocketLocation(TEXT("spine_01"));
 	const double Radius = FMath::Max(20.0, FVector::Dist(Pivot, MyHead));
-	const double Gap = FMath::Clamp(static_cast<double>(GPawnKissGapCm.GetValueOnGameThread()), 5.0, 40.0) * FMath::Clamp(GetBodyScale(), 0.8f, 1.2f);
+	const double Gap = FMath::Clamp(static_cast<double>(GPawnKissGapCm.GetValueOnGameThread()), 5.0, 40.0) * FMath::Clamp(GetBodyScale(), 0.8f, 1.2f) + GetMuzzleReach() + Partner->GetMuzzleReach();
 	const double Along = FVector::DotProduct(TheirHead - MyHead, Forward);  // how far ahead their head is
 	const double Above = MyHead.Z - TheirHead.Z;                            // how much higher mine is
 	const double TallShare = FMath::Clamp(0.5 + Above / 40.0, 0.2, 0.8);   // the taller one closes more of the gap

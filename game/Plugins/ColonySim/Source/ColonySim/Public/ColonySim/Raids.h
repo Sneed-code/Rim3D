@@ -145,6 +145,8 @@ struct Raider {
 struct Kidnapped {
     Entity by = kNoEntity;
 };
+// Whom of another side `pawn` is carrying off now, on foot or in its feet on the wing; kNoEntity: nobody.
+COLONY_API Entity captiveOf(const entt::registry& reg, Entity pawn);
 
 // How a squad feels about the fight (architecture.md, "Morale and squads").
 enum class SquadState : uint8_t {
@@ -306,6 +308,7 @@ struct RaidRules {
     float grabReach = 1.6f;            // metres from the loot or the downed colonist a raider can lift it
     float stealMass = 40.0f;           // kilograms of items a thief carries off
     float kidnapRange = 90.0f;         // a kidnapper goes for downed colonists this close
+    float rescueRange = 45.0f;         // armed colonists this close to one being carried off drop what they do and go after them
     float seizeRange = 12.0f;          // and stops fighting to lift one this close
     // Sieges (docs/design/sieges.md). The unverified ones are recalled RimWorld numbers, the rest ours.
     float weightSiege = 8.0f;
@@ -424,6 +427,8 @@ public:
     void setLeaves(std::function<void(Entity)> leaves) { leaves_ = std::move(leaves); }
     // A kidnapper has hold of its captive (one with wings takes them up in its feet: flight.md).
     void setLifter(std::function<void(Entity, Entity)> lifter) { lifter_ = std::move(lifter); }
+    // Whom one with wings has snatched up in the fight: kNoEntity for nobody (flight.md).
+    void setSnatched(std::function<Entity(Entity)> snatched) { snatched_ = std::move(snatched); }
     // Whether it has wings of its own: then no wall and no gap in the ground stops it.
     void setWings(std::function<bool(Entity)> wings) { wings_ = std::move(wings); }
     // A people that lives on this map (Nests.h): where its raid nearest `from` sets out from and goes home to, and what it does
@@ -616,6 +621,11 @@ private:
     bool pickWayIn(const std::string& faction, int edge, CellPos target, CellPos& entry);
     bool pickEntry(int edge, CellPos target, bool needReach, CellPos& entry);
     void stepStrategies();
+    // Whether a people carries this one off (Factions `takes`), and never the protagonist or somebody already taken.
+    bool mayTake(const std::string& takes, Entity pawn) const;
+    void abduct(Entity pawn, Entity captive, Squad& squad);
+    // Everybody near who answers an attack goes after whoever carries `captive` off.
+    void callRescue(Entity captor, Entity captive);
     void thinkBreach(Squad& squad);
     void thinkLoot(Squad& squad);
     void thinkKidnap(Squad& squad);
@@ -702,6 +712,7 @@ private:
     std::function<void(const std::vector<Entity>&, const std::string&, float, uint32_t)> mounts_;
     std::function<void(Entity)> leaves_;
     std::function<void(Entity, Entity)> lifter_;
+    std::function<Entity(Entity)> snatched_;
     std::function<bool(Entity)> wings_;
     std::function<bool(const std::string&, CellPos, CellPos&)> homes_;
     std::function<bool(const std::string&, CellPos, Entity)> keeper_;

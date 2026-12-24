@@ -37,7 +37,7 @@ struct LegFrame {
     LegVec left{0.0f, 1.0f, 0.0f};
     LegVec up{0.0f, 0.0f, 1.0f};
     LegVec toWorld(LegVec p) const { return at + forward * p.x + left * p.y + up * p.z; }
-    LegVec toBody(LegVec w) const;
+    COLONY_API LegVec toBody(LegVec w) const;
 };
 
 struct LegGaitRules {
