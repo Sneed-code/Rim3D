@@ -1,4 +1,6 @@
 #include "FightSubsystem.h"
+
+#include "GameClock.h"
 #include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
@@ -3584,7 +3586,7 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 		LastKicked.Reset();
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (auto It = LastKicked.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid() || Now - It.Value() > 2.0)
