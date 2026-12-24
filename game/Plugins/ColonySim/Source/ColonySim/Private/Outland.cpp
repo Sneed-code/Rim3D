@@ -540,6 +540,14 @@ void OutlandSystem::walkOut(Entity pawn, Outing& o, float speed) {
     }
     float tx = o.tx;
     float ty = o.ty;
+    const int at = outlandSides(map_, pos.x, pos.y);
+    const int left = o.edge.x < 0 ? 0 : (o.edge.x == 0 ? 1 : 0) | (o.edge.x == map_.width() - 1 ? 2 : 0) | (o.edge.y == 0 ? 4 : 0) | (o.edge.y == map_.height() - 1 ? 8 : 0);
+    if (at == 0 && left != 0 && (left & outlandSides(map_, tx, ty)) == 0) {
+        // Still on the map, at another side than the one it is sent to: over the edge first, then round. In a straight line it went
+        // back across the whole map and stood at the rock there until it starved (soak, tundra 300 seed 1159 day 2).
+        tx = (left & 1) != 0 ? -kOutlandPocketOutM : (left & 2) != 0 ? static_cast<float>(map_.width()) + kOutlandPocketOutM : pos.x;
+        ty = (left & 4) != 0 ? -kOutlandPocketOutM : (left & 8) != 0 ? static_cast<float>(map_.height()) + kOutlandPocketOutM : pos.y;
+    }
     outlandRoundCorner(map_, pos, outlandSides(map_, tx, ty), tx, ty);
     if (steer(pawn, tx, ty, speed)) {
         o.blocked = 0;
@@ -642,10 +650,19 @@ void OutlandSystem::step(int64_t now) {
                 }
                 break;
             }
-            case OutingLeg::Out:
+            case OutingLeg::Out: {
                 mover.path.clear();
                 walkOut(pawn, o, speed);
+                // Starving or dead tired on the way: home, however far it got (it may be going to and fro before something).
+                float food = 1.0f;
+                float rest = 1.0f;
+                if (o.leg == OutingLeg::Out && needs_ && needs_(pawn, food, rest) && (food <= 0.0f || rest <= 0.0f) &&
+                    !(drafted_ && drafted_(pawn))) {
+                    startHome(pawn, o, CellPos{-1, -1, 0});
+                    o.byItself = true;
+                }
                 break;
+            }
             case OutingLeg::Waiting: {
                 mover.vx = 0.0f;
                 mover.vy = 0.0f;
