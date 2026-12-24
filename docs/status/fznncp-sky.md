@@ -73,5 +73,7 @@ Fixed, each with a test:
 43. Where roads cut each other, a loaded game gave some cells to another of the roads, so other paving was planned there.
 44. A blown-up road cell that got other paving, which a road planned later wanted, stayed broken until the game was loaded; and a road that
     was taken away left its kind behind, so the loaded game counted as another one.
+45. A raised shield eases the bodies in front of it apart one after the other, in the order the game happens to keep them, which is another
+    one after loading: a crowded fight went differently. In id order now.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
