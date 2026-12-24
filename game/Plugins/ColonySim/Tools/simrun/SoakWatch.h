@@ -46,6 +46,8 @@ private:
         int64_t blockedSince = -1;
         int jobsThisHour = 0;
         std::map<int, int> jobKinds;
+        std::vector<std::string> hurts;  // its last injuries, newest last
+        std::string lastEnd;  // the last job it ended, and how
     };
     struct Day {
         size_t things = 0;
@@ -67,6 +69,7 @@ private:
     std::unique_ptr<colony::Sim> copy_;
     std::vector<uint8_t> lastSave_;  // what the last copy was loaded from
     int64_t copyFrom_ = 0;
+    int64_t copyFor_ = 0;
     int64_t fineFrom_ = -1;
     int64_t keepAt_ = -1;
     int saveTroubles_ = 0;

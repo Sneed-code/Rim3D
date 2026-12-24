@@ -311,6 +311,13 @@ bool parseOptions(int argc, char** argv, Options& out) {
         } else if (std::strcmp(arg, "--soak-dump") == 0 && hasValue) {
             out.soak.on = true;
             out.soak.dumpBase = argv[++i];
+        } else if (std::strcmp(arg, "--soak-systems") == 0) {
+            out.soak.on = true;
+            out.soak.systems = true;
+        } else if (std::strcmp(arg, "--soak-people") == 0 && hasValue) {
+            out.soak.people = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--soak-raids") == 0 && hasValue) {
+            out.soak.raidEvery = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--biome") == 0 && hasValue) {
             out.soak.biome = argv[++i];
         } else if (std::strcmp(arg, "--year") == 0) {

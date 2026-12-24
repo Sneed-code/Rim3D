@@ -9,6 +9,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
@@ -20,6 +21,10 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#ifdef COLONY_HASH_TRACE
+#include "ColonySim/Hash.h"
+#include <execinfo.h>
+#endif
 #include <fstream>
 
 namespace soakwatch {
@@ -27,6 +32,44 @@ namespace soakwatch {
 using namespace colony;
 
 namespace {
+
+// Built with COLONY_HASH_TRACE: prints where in the code the state hash of the two games first goes apart.
+#ifdef COLONY_HASH_TRACE
+void soakTraceStack(uint64_t value) {
+    void* frames[24];
+    const int n = backtrace(frames, 24);
+    std::fprintf(stderr, "  hash adds %llu (as int %lld) at:", static_cast<unsigned long long>(value), static_cast<long long>(value));
+    for (int i = 0; i < n; ++i) {
+        std::fprintf(stderr, " %p", frames[i]);
+    }
+    std::fprintf(stderr, "\n");
+}
+void soakTraceHash(const Sim& a, const Sim& b) {
+    std::vector<uint64_t> ta;
+    std::vector<uint64_t> tb;
+    (void)b.stateHash();  // what is worked out once (the world, the ground) is done before the lists are compared
+    StateHasher::trace = &ta;
+    (void)a.stateHash();
+    StateHasher::trace = &tb;
+    (void)b.stateHash();
+    size_t at = 0;
+    while (at < ta.size() && at < tb.size() && ta[at] == tb[at]) {
+        ++at;
+    }
+    std::fprintf(stderr, "  hash goes apart at %zu of %zu and %zu\n", at, ta.size(), tb.size());
+    StateHasher::traceStop = at;
+    StateHasher::traceHook = soakTraceStack;
+    for (const Sim* s : {&a, &b}) {
+        ta.clear();
+        StateHasher::trace = &ta;
+        (void)s->stateHash();
+    }
+    StateHasher::trace = nullptr;
+    StateHasher::traceHook = nullptr;
+}
+#else
+void soakTraceHash(const Sim&, const Sim&) {}
+#endif
 
 std::string say(const char* format, ...) {
     char text[400];
@@ -78,6 +121,10 @@ SoakWatch::SoakWatch(std::shared_ptr<const DefDatabase> defs, int reloadHours, s
     }
     if (const char* fine = std::getenv("SOAK_FINE_FROM")) {
         fineFrom_ = std::atoll(fine);
+    }
+    // SOAK_COPY_HOURS: the copy plays along only this many game hours after each load (the rest of the time runs twice as fast).
+    if (const char* hours = std::getenv("SOAK_COPY_HOURS")) {
+        copyFor_ = std::atoll(hours) * kSecondsPerHour;
     }
     // SOAK_KEEP_AT: a game second to write a save at, to play on from by hand.
     if (const char* keep = std::getenv("SOAK_KEEP_AT")) {
@@ -140,14 +187,42 @@ void SoakWatch::runCopy(Sim& sim) {
     }
     if (copy_) {
         copy_->step();
+        if (fineFrom_ >= 0 && now >= fineFrom_) {
+            // Every step: the first moment two pawns think differently, even when it is gone again by the next step.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                if (!copy_->things().registry().valid(pawn) || sim.mood().target(pawn, now) == copy_->mood().target(pawn, now)) {
+                    continue;
+                }
+                std::fprintf(stderr, "step %lld: mood target of %u: %f, in the copy %f\n", static_cast<long long>(now), idOf(pawn),
+                             static_cast<double>(sim.mood().target(pawn, now)), static_cast<double>(copy_->mood().target(pawn, now)));
+            }
+        }
         if ((now % 60 == 0 || (fineFrom_ >= 0 && now >= fineFrom_)) && copy_->stateHash() != sim.stateHash()) {
             issue(sim, "save copy went its own way", say("(%lld s after loading)", static_cast<long long>(now % (reloadHours_ * kSecondsPerHour))));
             if (!dumpBase_.empty() && saveTroubles_ == 0) {
                 std::ofstream(dumpBase_ + ".diverge.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".diverge.b.json") << saveToJson(*copy_);
             }
+            // Moods often show it first: what each game thinks of the first pawn whose mood differs.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                const entt::registry& other = copy_->things().registry();
+                if (!other.valid(pawn) || !other.all_of<Mood>(pawn) || other.get<Mood>(pawn).level == mood.level) {
+                    continue;
+                }
+                for (const Sim* game : {static_cast<const Sim*>(&sim), static_cast<const Sim*>(copy_.get())}) {
+                    std::string text;
+                    for (const ThoughtView& t : game->mood().thoughts(pawn, now)) {
+                        text += say(" %s %+.1f", t.def.c_str(), static_cast<double>(t.offset));
+                    }
+                    std::fprintf(stderr, "  mood of %u, %s: target %f %s\n", idOf(pawn), game == &sim ? "game" : "copy",
+                                 static_cast<double>(game->mood().target(pawn, now)), text.c_str());
+                }
+                break;
+            }
             ++saveTroubles_;
             copy_.reset();  // until the next load
+        } else if (copyFor_ > 0 && now % (reloadHours_ * kSecondsPerHour) >= copyFor_) {
+            copy_.reset();
         }
     }
     if (now % (reloadHours_ * kSecondsPerHour) == 0) {
@@ -162,7 +237,8 @@ void SoakWatch::runCopy(Sim& sim) {
         }
         if (loaded.sim->stateHash() != sim.stateHash()) {
             issue(sim, "save differs right after loading", "state hash");
-            if (!dumpBase_.empty() && saveTroubles_ == 0) {
+            soakTraceHash(sim, *loaded.sim);
+            if (!dumpBase_.empty()) {
                 std::ofstream(dumpBase_ + ".load.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".load.b.json") << saveToJson(*loaded.sim);
             }
@@ -180,6 +256,21 @@ void SoakWatch::runCopy(Sim& sim) {
 void SoakWatch::events(const Sim& sim) {
     const entt::registry& reg = sim.things().registry();
     for (const Event& e : sim.events()) {
+        if ((e.type == EventType::PawnInjured || e.type == EventType::PawnPartLost) && reg.valid(e.thing) && reg.all_of<Colonist>(e.thing)) {
+            std::vector<std::string>& hurts = pawns_[e.thing].hurts;
+            const std::vector<std::string> labels = sim.health().partLabels(reg.get<Thing>(e.thing).def);
+            const Worker* worker = reg.try_get<Worker>(e.thing);
+            hurts.push_back(say("day %lld %02lld:%02lld %s %.1f %s (%s%s)", static_cast<long long>(sim.time().seconds / kSecondsPerDay), static_cast<long long>(sim.time().seconds % kSecondsPerDay / 3600),
+                                static_cast<long long>(sim.time().seconds % 3600 / 60), e.def.valid() ? std::string(defs_->get(e.def).defName()).c_str() : "?",
+                                static_cast<double>(e.amount), e.part >= 0 && static_cast<size_t>(e.part) < labels.size() ? labels[static_cast<size_t>(e.part)].c_str() : "?",
+                                worker != nullptr ? jobTypeName(worker->job.type) : "-", reg.all_of<Fighter>(e.thing) ? ", fighting" : ""));
+            if (hurts.size() > 6) {
+                hurts.erase(hurts.begin());
+            }
+        }
+        if (e.type == EventType::JobEnded) {
+            pawns_[e.thing].lastEnd = std::string(jobTypeName(e.job)) + ": " + e.message;
+        }
         if (e.type == EventType::JobStarted) {
             Pawn& p = pawns_[e.thing];
             ++p.jobsThisHour;
@@ -198,6 +289,9 @@ void SoakWatch::events(const Sim& sim) {
             ++jobFails_[who + " " + jobTypeName(e.job) + ": " + e.message + about];
         } else if (e.type == EventType::PawnDied && reg.valid(e.thing) && std::string(sideOf(sim, e.thing)) == "colonist") {
             issue(sim, "colonist died of " + e.message, say("%u", static_cast<unsigned>(entt::to_integral(e.thing))));
+            for (const std::string& hurt : pawns_[e.thing].hurts) {
+                std::fprintf(stderr, "    hurt: %s\n", hurt.c_str());
+            }
         }
     }
 }
@@ -245,7 +339,7 @@ void SoakWatch::minute(Sim& sim) {
             const ConstructionSite* site = reg.try_get<ConstructionSite>(job.thing);
             fp = blend(fp, site != nullptr ? static_cast<uint64_t>(site->workDone * 1000.0f) : 0);
         }
-        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate ||
+        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate || job.type == JobType::Special ||
                            job.type == JobType::BedRest || job.type == JobType::SeekWarmth || health->downed;
         if (still || fp != p.still) {
             p.still = fp;
@@ -340,7 +434,7 @@ void SoakWatch::hour(Sim& sim) {
                 }
             }
             issue(sim, say("%s keeps restarting %s", sideOf(sim, it->first), jobTypeName(static_cast<JobType>(kind))),
-                  say("%u: %d jobs in an hour, %d of them that", idOf(it->first), p.jobsThisHour, most));
+                  say("%u: %d jobs in an hour, %d of them that; the last to end was %s", idOf(it->first), p.jobsThisHour, most, p.lastEnd.c_str()));
         }
         p.jobsThisHour = 0;
         p.jobKinds.clear();

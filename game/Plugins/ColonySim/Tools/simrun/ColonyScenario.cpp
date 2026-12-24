@@ -1,4 +1,5 @@
 #include "ColonyScenario.h"
+#include "SoakSystems.h"
 #include "SoakWatch.h"
 
 #include <chrono>
@@ -321,6 +322,9 @@ void printIllness(const Sim& sim, Entity pawn, const char* prefix) {
     std::snprintf(part, sizeof(part), " blood loss %.2f, %zu injuries, %s", static_cast<double>(report.bloodLoss), report.injuries.size(),
                   report.downed ? "down" : "up");
     line += part;
+    for (const std::string& missing : report.missingParts) {
+        line += ", no " + missing;
+    }
     std::fprintf(stderr, "%s colonist %u:%s\n", prefix, static_cast<unsigned>(entt::to_integral(pawn)), line.c_str());
 }
 
@@ -728,12 +732,19 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     std::map<std::string, int> huntFailures;  // year run: hunts given up, by the animal's def       // year run: stacks lost to rot or the weather, by def and how
     double worstStepMs = 0.0;
     int64_t worstStepAt = 0;
+    std::unique_ptr<soaksystems::SoakSystems> systems;
+    if (soak.systems) {
+        systems = std::make_unique<soaksystems::SoakSystems>(seed, landing, soak.people, soak.raidEvery, order);
+    }
     for (int64_t i = 0; i < steps; ++i) {
         const auto stepStart = std::chrono::steady_clock::now();
         sim.step();
         const double stepMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - stepStart).count();
         if (watch) {
             watch->afterStep(sim);
+        }
+        if (systems) {
+            systems->play(sim);
         }
         if (stepMs > worstStepMs) {
             worstStepMs = stepMs;
@@ -2167,6 +2178,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
 
     if (watch) {
         watch->report();
+        if (systems) {
+            systems->report();
+        }
     }
 
     // The checks.
