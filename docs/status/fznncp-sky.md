@@ -36,5 +36,7 @@ Fixed, each with a test:
 22. One animal far off sent everybody who came to help the wounded back to the shelter, again and again, until the wounded had bled
     to death. Helpers and unarmed people turn back only within 20 m of it now (docs/design/raids.md).
 23. A save listed a bed's owner who had died in that very second (harmless; the loaded game wrote another file).
+24. A lair insect out at the hole's mouth went for somebody a little too far out, let go, and went for them again every few seconds;
+    the colony's alarm went on and off with it all night, waking sleepers and turning back whoever helped the wounded.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
