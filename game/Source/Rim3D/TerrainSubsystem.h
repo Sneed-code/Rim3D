@@ -87,7 +87,7 @@ struct FTerrainEdgeKind
 
 /**
  * Draws the sim's ground and plants (docs/design/terrain.md). One actor holds a mesh component per
- * 32 m chunk of the map: the ground (a vertex per cell corner, rock cells as solid blocks, mined
+ * 32 m chunk of the map: the ground (the sim's curve, one to four vertices to a metre by how near it is, rock cells as solid blocks, mined
  * rock as rough stone) and, in a second section, the roofs (the mountain's thick roof over mined-out
  * rock, the thin roof over built rooms). Plants are instanced meshes, one component per chunk and
  * plant kind, read straight from `sim.plants()`.
@@ -158,6 +158,8 @@ public:
 	/** Vertices in a chunk's ground and roof sections; 0 if there is no such chunk. */
 	int32 GetChunkGroundVertices(int32 ChunkX, int32 ChunkY) const;
 	int32 GetChunkRoofVertices(int32 ChunkX, int32 ChunkY) const;
+	/** Pieces to a metre a chunk's ground is drawn with now: what lies on the ground (snow) is split the same way. */
+	int32 GetChunkSplit(int32 ChunkX, int32 ChunkY) const;
 	/** Plant instances in a chunk, all kinds. */
 	int32 GetChunkPlantInstances(int32 ChunkX, int32 ChunkY) const;
 	/** Whether the roof sections are visible right now. */
@@ -201,6 +203,9 @@ private:
 		int32 PlantCount = 0;
 		int32 CoverCount = 0;
 		uint64 PlantSignature = 0;
+		/** Pieces to a metre its ground is drawn with now (1, 2 or 4), and the most its curves need (0: not worked out). */
+		int32 Split = 1;
+		int32 NeedSplit = 0;
 		bool bGroundDirty = false;
 		bool bPlantsDirty = false;
 	};
@@ -227,6 +232,8 @@ private:
 	void GatherCover(const colony::Map& Map, const colony::Plants& Plants, colony::CellPos Cell, bool bHasPlant, TArray<TArray<FTransform>>& Out) const;
 	void GatherRocks(const colony::Map& Map, colony::CellPos Cell, TArray<TArray<FTransform>>& Out) const;
 	void ScanPlants();
+	/** Draws the ground near the camera finer, so its curves show (docs/design/smooth-ground.md): at most one chunk a frame. */
+	void UpdateGroundDetail();
 	void UpdateRoofVisibility(bool bForce);
 	bool WantRoofs() const;
 	int32 ChunkIndex(int32 ChunkX, int32 ChunkY) const { return ChunkY * ChunksX + ChunkX; }

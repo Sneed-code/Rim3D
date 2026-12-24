@@ -661,7 +661,7 @@ TEST_CASE("Fighters: over a low crest a fighter shoots from where its shots clea
     // shot goes from the lower muzzle to the chest and into the ground.
     auto sim = fightTestSim();
     for (int x = 0; x < sim->map().width(); ++x) {
-        sim->editMap().setGroundHeight(CellPos{x, 45, 0}, 1.03f);
+        sim->editMap().setGroundHeight(CellPos{x, 45, 0}, 1.545f);  // the smooth ground makes it a crest of 1.03 m
     }
     const Entity fighter = fightTestPawn(*sim, 40, 40, "Gun_BoltActionRifle");
     const Entity enemy = fightTestPawn(*sim, 40, 72, "Gun_Revolver");  // out of its own range: it walks in

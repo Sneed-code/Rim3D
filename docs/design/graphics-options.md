@@ -33,6 +33,7 @@ options hold across maps).
 | Ray reconstruction | `Gfx.RayReconstruction` | on, off (DLSS with ray tracing only) | off |
 | Frame generation | `Gfx.FrameGeneration` | on, off (DLSS only) | off |
 | Ground detail, Puddles, Mud tracks, Ground cover, Rain haze | `Gfx.GroundDetail`, `Gfx.Puddles`, `Gfx.MudTracks`, `Gfx.GroundCover`, `Gfx.RainHaze` | Off, Low, High each ([ground-surface.md](ground-surface.md)) | High |
+| Smooth ground | `Gfx.SmoothGround` | Off (one step a metre), Low (fine steps, nearer only), High ([smooth-ground.md](smooth-ground.md)) | High |
 | Surface detail | `Gfx.SurfaceDetail` | Off, Low (grain, tone, seams), High (also dents and scratches that catch the light) ([base-wear.md](base-wear.md)) | High |
 | Base wear | `Gfx.BaseWear` | Off, Low (about half as strong), High ([base-wear.md](base-wear.md)) | High |
 | Moving cloth | `Gfx.Cloth` | Off (hangs still, with its folds), Low (blows in the wind), High (the nearest really simulated, people brush it aside, coat tails swing) ([cloth.md](cloth.md)) | High |

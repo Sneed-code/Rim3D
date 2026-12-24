@@ -459,6 +459,13 @@ bool writeDressJson(const colony::Sim& sim, const std::string& path, const std::
             if (std::isnan(z)) out << "null"; else out << z;
         }
     }
+    // The ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
+        }
+    }
     out << "],\"cells\":[";
     first = true;
     for (int y = y0; y < y0 + h; ++y) {
@@ -657,6 +664,13 @@ bool writeLairJson(colony::Sim& sim, const std::string& path) {
     for (int y = y0; y <= y0 + h; ++y) {
         for (int x = x0; x <= x0 + w; ++x) {
             out << (x > x0 || y > y0 ? "," : "") << map.groundHeight(x, y);
+        }
+    }
+    // The same ground as it is drawn and walked on (Map::heightAt), four points to a metre.
+    out << "],\"fine\":[";
+    for (int y = 0; y <= h * 4; ++y) {
+        for (int x = 0; x <= w * 4; ++x) {
+            out << (x > 0 || y > 0 ? "," : "") << map.heightAt(static_cast<float>(x0) + 0.25f * static_cast<float>(x), static_cast<float>(y0) + 0.25f * static_cast<float>(y));
         }
     }
     out << "],\"rock\":[";

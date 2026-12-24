@@ -358,26 +358,11 @@ float terrainDressCorner(const Map& map, int x, int y) {
     return count > 0 ? total / static_cast<float>(count) : 0.0f;
 }
 
-// Lower and upper height bounds across both possible quad triangulations.
-// Always brackets bilinear interpolation: lo <= bilerp <= hi.
-void terrainDressQuadRange(float h00, float h10, float h01, float h11, float fx, float fy, float& lo, float& hi) {
-    const float triA =
-        fx >= fy ? h00 + (h10 - h00) * fx + (h11 - h10) * fy : h00 + (h11 - h01) * fx + (h01 - h00) * fy;
-    const float triB = fx + fy <= 1.0f ? h00 + (h10 - h00) * fx + (h01 - h00) * fy
-                                       : h11 + (h01 - h11) * (1.0f - fx) + (h10 - h11) * (1.0f - fy);
-    lo = std::min(triA, triB);
-    hi = std::max(triA, triB);
-}
-
+// The ground is one curved surface (Map::heightAt); a coarser mesh far off lies within a centimetre or so of it.
 void terrainDressGroundRange(const Map& map, float x, float y, float& lo, float& hi) {
-    const float cx = std::clamp(x, 0.0f, static_cast<float>(map.width() - 1));
-    const float cy = std::clamp(y, 0.0f, static_cast<float>(map.height() - 1));
-    const int x0 = static_cast<int>(cx);
-    const int y0 = static_cast<int>(cy);
-    const int x1 = std::min(x0 + 1, map.width() - 1);
-    const int y1 = std::min(y0 + 1, map.height() - 1);
-    terrainDressQuadRange(map.groundHeight(x0, y0), map.groundHeight(x1, y0), map.groundHeight(x0, y1), map.groundHeight(x1, y1),
-                          cx - static_cast<float>(x0), cy - static_cast<float>(y0), lo, hi);
+    const float ground = map.heightAt(std::clamp(x, 0.0f, static_cast<float>(map.width() - 1)), std::clamp(y, 0.0f, static_cast<float>(map.height() - 1)));
+    lo = ground - 0.01f;
+    hi = ground + 0.01f;
 }
 
 bool terrainDressRockTopRange(const Map& map, float x, float y, float& lo, float& hi) {
@@ -389,10 +374,10 @@ bool terrainDressRockTopRange(const Map& map, float x, float y, float& lo, float
     if (!terrainDressRock(map, {x0, y0})) {
         return false;
     }
-    const float fx = std::clamp(x - static_cast<float>(x0), 0.0f, 1.0f);
-    const float fy = std::clamp(y - static_cast<float>(y0), 0.0f, 1.0f);
-    terrainDressQuadRange(terrainDressCorner(map, x0, y0), terrainDressCorner(map, x0 + 1, y0), terrainDressCorner(map, x0, y0 + 1),
-                          terrainDressCorner(map, x0 + 1, y0 + 1), fx, fy, lo, hi);
+    static const TerrainDress plain;
+    const float top = plain.rockTop(map, x, y);
+    lo = top - 0.01f;
+    hi = top + 0.01f;
     return true;
 }
 
@@ -695,7 +680,7 @@ bool terrainDressSeat(const Map& map, const TerrainRules& r, const TerrainDressS
                     return false;
                 }
                 if (map.groundWalkable(gc)) {
-                    pz = std::min(pz, map.groundHeight(gc) + r.showM - maxTopRz);
+                    pz = std::min(pz, map.heightAt(static_cast<float>(gc.x), static_cast<float>(gc.y)) + r.showM - maxTopRz);
                 }
             }
         }
@@ -1188,7 +1173,7 @@ struct TerrainDressWriter {
         for (int y = bedY0; y <= bedY1; ++y) {
             for (int x = bedX0; x <= bedX1; ++x) {
                 if (map.onGround({x, y})) {
-                    const float gh = map.groundHeight(x, y);
+                    const float gh = map.heightAt(static_cast<float>(x), static_cast<float>(y));
                     minPoolGround = std::min(minPoolGround, gh);
                     if (map.groundWalkable({x, y})) {
                         z = std::min(z, gh + r.showM);
@@ -1249,7 +1234,7 @@ bool terrainDressShorePiece(TerrainDressWriter& w, const TerrainRules::ShoreProp
     for (int gy = gy0; gy <= gy1; ++gy) {
         for (int gx = gx0; gx <= gx1; ++gx) {
             if (map.groundWalkable({gx, gy})) {
-                z = std::min(z, map.groundHeight(gx, gy) + w.r.showM - height);  // the 15 cm walkable limit
+                z = std::min(z, map.heightAt(static_cast<float>(gx), static_cast<float>(gy)) + w.r.showM - height);  // the 15 cm walkable limit
             }
         }
     }
