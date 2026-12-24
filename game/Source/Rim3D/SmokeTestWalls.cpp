@@ -276,8 +276,8 @@ void USmokeTestSubsystem::BuildWallsPhases()
 		{
 			return;
 		}
-		Notes.Add(FString::Printf(TEXT("walls_shots: %d kit pieces drawn broken, %d walls drawn from cut pieces, %d cut pieces gone"), K->GetStats().Hidden,
-			H->GetStats().Walls, H->GetStats().PiecesGone));
+		Notes.Add(FString::Printf(TEXT("walls_shots: %d kit pieces drawn broken, %d walls drawn from cut pieces, %d cut pieces gone, %d wall kits cut"), K->GetStats().Hidden,
+			H->GetStats().Walls, H->GetStats().PiecesGone, H->GetStats().KitsMade));
 		PhaseNumbers.Add(TEXT("walls_hidden"), K->GetStats().Hidden);
 		State->HiddenAfterShots = K->GetStats().Hidden;
 		if (K->GetStats().Hidden == 0)
