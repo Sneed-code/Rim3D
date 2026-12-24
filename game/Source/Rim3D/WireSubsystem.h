@@ -17,6 +17,7 @@ class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UStaticMesh;
 class USimSubsystem;
+namespace colony { class Sim; }
 
 /** What the `wires` smoke test asks about. */
 struct FWireStats

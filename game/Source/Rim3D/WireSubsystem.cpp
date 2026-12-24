@@ -455,7 +455,7 @@ void UWireSubsystem::StepRopes(const USimSubsystem& Bridge, float Seconds)
 	const FVector Origin = Bridge.GetWorldOrigin();
 	const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0);
 	const FVector Eye = Camera ? Camera->GetCameraLocation() : FVector::ZeroVector;
-	const UPawnSubsystem* Pawns = GetWorld()->GetSubsystem<UPawnSubsystem>();
+	const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>();
 	UBlastFxSubsystem* Fx = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
 	// What the rope in hand comes down on: an upper floor under its fastened end, else the ground.
