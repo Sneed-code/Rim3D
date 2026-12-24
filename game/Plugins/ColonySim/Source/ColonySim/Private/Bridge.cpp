@@ -465,6 +465,7 @@ const char* eventTypeName(EventType type) {
         case EventType::BodyImpact: return "BodyImpact";
         case EventType::Mind: return "Mind";
         case EventType::ThingImpact: return "ThingImpact";
+        case EventType::Spell: return "Spell";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";

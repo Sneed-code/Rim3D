@@ -2876,6 +2876,9 @@ bool FighterSystem::jukeAim(Entity pawn, Fighter& f) {
 
 namespace {
 
+// How far round a body sees what is in front of it, degrees: enough to notice somebody swelling a ball of fire at them.
+constexpr float kFightEyes = 200.0f;
+
 // Sixteen directions, evenly round: the dive looks for a safe place along each.
 constexpr float kFightRing[16][2] = {{1.0f, 0.0f},         {0.9239f, 0.3827f},   {0.7071f, 0.7071f},   {0.3827f, 0.9239f},
                                      {0.0f, 1.0f},         {-0.3827f, 0.9239f},  {-0.7071f, 0.7071f},  {-0.9239f, 0.3827f},
@@ -2967,7 +2970,7 @@ bool FighterSystem::seesCharge(Entity pawn, const GrenadeDanger& b) const {
     const Posture& posture = reg.get<Posture>(pawn);
     const float dx = b.seeX - pos.x;
     const float dy = b.seeY - pos.y;
-    if (dx * dx + dy * dy > stealth_.closeSense * stealth_.closeSense && !stealthInCone(posture.facingX, posture.facingY, dx, dy, stealth_.alertedConeDegrees)) {
+    if (dx * dx + dy * dy > stealth_.closeSense * stealth_.closeSense && !stealthInCone(posture.facingX, posture.facingY, dx, dy, kFightEyes)) {
         return false;
     }
     const float eyes = map_.heightAt(pos.x, pos.y, Map::footLevel(pos.level)) + eyeHeight(posture.stance);

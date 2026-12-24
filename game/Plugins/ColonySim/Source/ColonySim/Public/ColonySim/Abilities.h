@@ -30,7 +30,7 @@ struct GameTime;
 //
 // Holding is concentration: a stun, a stagger, a knockdown or one hard blow breaks it and whatever hung there falls.
 
-enum class AbilityKind : uint8_t { Telekinesis };
+enum class AbilityKind : uint8_t { Telekinesis, Fireball, Thunderbolt };  // the last two: Spells.h
 
 // One Abilities def.
 struct AbilityDef {
@@ -134,6 +134,17 @@ public:
     bool grant(Entity pawn, const std::string& ability, std::string& why);
     void take(Entity pawn, const std::string& ability);
 
+    // What every ability shares: whether they can start it now (else why not), its cost, the wait after it, and keeping their
+    // mind on it: not once stunned, thrown, staggered or hurt by `breakBlow` or more in one step (`health`: theirs a step ago).
+    bool ready(Entity pawn, const AbilityDef& ability, std::string& why) const;
+    void pay(Entity pawn, const AbilityDef& ability);
+    void giveBack(Entity pawn, const AbilityDef& ability);
+    void rest(Entity pawn, const AbilityDef& ability);
+    bool composed(Entity pawn, float breakBlow, float& health) const;
+    float hitPoints(Entity pawn) const;
+    // One thing at a time: whether they are in the middle of something else of the mind (SpellSystem).
+    void setBusy(std::function<bool(Entity)> hook) { busy_ = std::move(hook); }
+
     // Developer: nothing costs psy, nothing has to wait.
     bool freePsy = false;
     bool noWait = false;
@@ -178,7 +189,6 @@ private:
     void carry(MindGrip& g, const AbilityDef& a, Rng& rng);
     void end(MindGrip g, float vx, float vy, float vz, const char* what);
     void tell(const MindGrip& g, const char* what, float amount);
-    float hitPoints(Entity pawn) const;
 
     Things& things_;
     Map& map_;
@@ -193,6 +203,7 @@ private:
     std::map<Entity, AbilityState> states_;
     std::vector<MindGrip> grips_;  // by caster
     std::vector<Event>* events_ = nullptr;
+    std::function<bool(Entity)> busy_;
 };
 
 }  // namespace colony

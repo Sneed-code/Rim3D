@@ -262,6 +262,7 @@ private:
     int foamKind_ = -1;                   // Filth kind index of `FireFoam`
     std::function<bool(Entity)> running_;
     DefId burnType_;
+    std::vector<float> blastIgnites_;  // by DamageTypes def: the chance a blast of it lights what is in its reach
     DefId ashKind_;
     std::function<float(Entity)> pawnFactor_;
     std::function<void(Entity)> burntUpHook_;

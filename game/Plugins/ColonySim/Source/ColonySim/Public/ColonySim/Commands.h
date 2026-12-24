@@ -1603,7 +1603,10 @@ struct WaterOrderCommand {
 // "power:X" given at once and taken back; Options: x 1 for no psy cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
 // with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
 // a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go.
-enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop };
+// Spells (Spells.h): Cast starts the one `key` aimed there (the thunderbolt's spot is fixed by it), Aim moves a fireball's aim,
+// Release lets it go now (with a last aim), PutOut thinks better of it and loses nothing.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop, Cast = 9, Release, PutOut };
+inline constexpr bool abilityActionOk(int action) { return action >= 0 && action <= static_cast<int>(AbilityAction::PutOut) && action != 8; }
 struct AbilityCommand {
     AbilityAction action = AbilityAction::Grab;
     Entity pawn = kNoEntity;

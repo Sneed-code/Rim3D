@@ -40,6 +40,8 @@
 #include "ColonySim/Sound.h"
 #include "ColonySim/Weather.h"
 
+#include <string>
+
 DEFINE_LOG_CATEGORY_STATIC(LogBlastFx, Log, All);
 
 namespace
@@ -404,7 +406,8 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const float RadiusM = FMath::Max(Event.amount, 0.5f);
 	const FVector Centre = BlastSimToWorld(*Source, Event.x, Event.y, Event.z);
 	const colony::DefId Type = Event.def;
-	const bool bFire = Type.valid() && Source->GetDefs() && Source->GetDefs()->get(Type).text("mix.sub") == "Fire";
+	const std::string Element = Type.valid() && Source->GetDefs() ? Source->GetDefs()->get(Type).text("mix.sub") : std::string();
+	const bool bFire = Element == "Fire";
 	// A smoke or tox shell: a pop and a cloud, nothing thrown, no fireball, no scorch (docs/design/gas.md). The cloud that
 	// stays is the sim's gas, drawn each frame by UpdateGas.
 	if (const int32 BurstGas = GasBurstKind(*Source, Event); BurstGas != 0)
@@ -486,8 +489,9 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		PushPhysicsBodies(Centre, Reach + 250.0, Speed);
 	}
 
-	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above.
-	if (!EnsureScene())
+	// The rest is art: without it (-run=BlastArt not run) the bodies are still thrown, above. Lightning is no ball of fire: its
+	// light, its sparks and its burn are ULightningBoltSubsystem's.
+	if (Element == "Electric" || !EnsureScene())
 	{
 		return;
 	}

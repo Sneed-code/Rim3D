@@ -4782,8 +4782,10 @@ void CombatSystem::needHands(Entity pawn) {
     if (const Melee* m = reg.try_get<Melee>(pawn); m != nullptr && m->phase != MeleePhase::Ready) {
         return;  // the blow it is in the middle of comes first
     }
-    if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn)) {
-        change->to = kNoEntity;  // the one on its way to the hands stays where it was
+    HandsFree hands;
+    if (WeaponSwitch* change = reg.try_get<WeaponSwitch>(pawn); change != nullptr && change->stepsLeft > 0) {
+        hands.weapon = change->to;  // the one on its way to the hands stays where it was, and comes back after
+        change->to = kNoEntity;
         change->stepsLeft = 0;
     }
     cancelAim(pawn);
@@ -4793,7 +4795,6 @@ void CombatSystem::needHands(Entity pawn) {
         s->stepsLeft = 0;
         s->reloadFrom = 0;
     }
-    HandsFree hands;
     hands.keep = kHandsKeepSteps;
     const Gear* gear = reg.try_get<Gear>(pawn);
     if (gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) {

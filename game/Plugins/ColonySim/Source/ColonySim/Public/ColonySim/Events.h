@@ -310,6 +310,9 @@ enum class EventType : uint8_t {
     ThingImpact,     // a flung thing struck something: `thing` it, `def` its def, `target` what, `amount` metres a second, `count` its weight
                      // in kilograms, (x, y, z) where, `message` "ground", "wall", "pawn", "loose", "roof", "water" or "rest" (it lies
                      // still), `part` what it is made of (FlungStuff)
+    Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
+                     // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
+                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "out" (thought better of it) or "broken" (concentration lost)
 };
 
 // What stopped a projectile (ProjectileHit).

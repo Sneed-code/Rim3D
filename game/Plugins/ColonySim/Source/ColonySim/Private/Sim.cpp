@@ -104,6 +104,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Towns.h"
@@ -4855,7 +4856,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
-    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); }  // what minds hold up (abilities.md)
+    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); spells_->step(rng_); }  // what minds hold up, and spells (abilities.md)
     { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
@@ -6449,6 +6450,10 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.switchSlot = static_cast<uint8_t>(target);
                 view.switchStepsLeft = combat_->switchStepsLeft(entity);
             }
+            if (const HandsFree* hands = reg.try_get<HandsFree>(entity)) {
+                view.hands = hands->putLeft > 0 ? 1 : 2;
+                view.handsStepsLeft = hands->putLeft;
+            }
         }
         if (const Gear* gear = reg.try_get<Gear>(entity)) {
             view.firstApparel = static_cast<uint32_t>(out.apparel.size());
@@ -7054,6 +7059,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
     }
     showNests(out);
     writeAbilities(out);
+    writeSpells(out);
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {
         for (WireView& w : out.wires) {
@@ -7431,6 +7437,7 @@ uint64_t Sim::stateHash() const {
     wires_->hashState(h);
     flung_->hashState(h);
     abilities_->hashState(h);
+    spells_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);
