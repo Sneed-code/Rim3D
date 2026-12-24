@@ -143,6 +143,8 @@ struct FlightRules {
     float letGo = 14.0f;          // damage taken since it took hold that makes it open its feet
     float falterDamage = 10.0f;   // a blow or shot this hard makes its wings miss...
     int falterSteps = 24;         // ...for this long
+    float wingShareFolded = 0.15f;  // of what strikes its trunk or arms meets a wing...
+    float wingShareSpread = 0.55f;  // ...with them spread
     float fallDamage = 26.0f;     // and one this hard knocks it out of the air
     int cooldown = 150;           // steps between its attacks...
     int cooldownMore = 120;       // ...and up to this many more
@@ -172,7 +174,10 @@ public:
     // Its wings: null for a creature without any.
     const FlightSpec* specOf(Entity pawn) const;
     const Flight* of(Entity pawn) const;
-    bool canFly(Entity pawn) const { return specOf(pawn) != nullptr; }
+    // With wings that bear it: one torn off or broken, and it walks (Health's Wings).
+    bool canFly(Entity pawn) const;
+    // How much of what strikes its trunk or arms meets a wing: little folded, much spread; 0 without wings.
+    float wingShare(Entity pawn) const;
     bool aloft(Entity pawn) const;
     // Under the open sky, with room to leave the ground, able and not worn out.
     bool canTakeOff(Entity pawn) const;

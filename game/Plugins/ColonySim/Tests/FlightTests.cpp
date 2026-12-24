@@ -814,3 +814,64 @@ TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs u
     const PoseVec right = pose.wing[1].at[2];  // given as a left one
     CHECK(back.turn(PoseVec{-right.x, right.y, right.z}).z > 0.35f);  // the blow rolls her right side down, the wing stays up
 }
+
+TEST_CASE("flight: a wing hacked off is a wound she lives with, but she never flies again") {
+    auto sim = flightTestSim();
+    const entt::registry& reg = sim->things().registry();
+    const DefId cut = sim->defs().idOf("DamageTypes", "Cut");
+    const DefId blunt = sim->defs().idOf("DamageTypes", "Blunt");
+    const auto lost = [&](Entity e) { return reg.all_of<Wings>(e) && (reg.get<Wings>(e).lost[0] || reg.get<Wings>(e).lost[1]); };
+    // Small cuts to the trunk until one is off: most of each blow goes into the wing it meets.
+    int survived = 0;
+    int flew = 0;
+    Entity one = kNoEntity;
+    for (int n = 0; n < 12; ++n) {
+        const Entity h = flightTestHarpy(*sim, 20.5f + 8.0f * static_cast<float>(n), 60.5f);
+        FLIGHT_REQUIRE(h != kNoEntity);
+        FLIGHT_REQUIRE(flightTestUp(*sim, h, 60.5f, 120.5f));
+        flightTestSet(*sim, h, 20.5f + 8.0f * static_cast<float>(n), 60.5f, 12.0f, 10.0f);
+        ++flew;
+        for (int i = 0; i < 40 && !lost(h) && !reg.get<Health>(h).dead && !reg.get<Health>(h).downed; ++i) {
+            sim->health().applyHit(h, cut, 14.0f, 0);
+        }
+        if (!lost(h) || reg.get<Health>(h).dead) {
+            continue;
+        }
+        ++survived;
+        one = h;
+        CHECK((sim->health().severed(h) & kSeveredWings) != 0);
+        CHECK_FALSE(sim->flight().canFly(h));
+        sim->step();
+        CHECK_FALSE(sim->flight().aloft(h));  // out of the air at once, a thrown body like any other
+        CHECK(reg.all_of<Thrown>(h));
+    }
+    CHECK(flew == 12);
+    CHECK(survived >= 4);
+    FLIGHT_REQUIRE(one != kNoEntity);
+    CHECK_FALSE(sim->health().severedPieces().empty());
+    // Saved and loaded, it is still off, and the two go on alike.
+    SaveLoadResult back = loadSim(saveSim(*sim), flightTestDefs());
+    FLIGHT_REQUIRE(back.sim != nullptr);
+    Sim* const again = back.sim.get();
+    CHECK(again->stateHash() == sim->stateHash());
+    for (int i = 0; i < 300; ++i) {
+        sim->step();
+        again->step();
+    }
+    CHECK(again->stateHash() == sim->stateHash());
+    CHECK_FALSE(sim->flight().canTakeOff(one));
+
+    // A blunt blow breaks one, and it mends.
+    const Entity h = flightTestHarpy(*sim, 60.5f, 100.5f);
+    FLIGHT_REQUIRE(h != kNoEntity);
+    for (int i = 0; i < 400 && sim->flight().canFly(h) && !reg.get<Health>(h).dead; ++i) {
+        sim->health().applyHit(h, blunt, 4.0f, 0);
+        sim->health().patchUp(h);
+    }
+    CHECK_FALSE(sim->flight().canFly(h));
+    CHECK_FALSE(lost(h));
+    // A man has none to lose.
+    const Entity man = flightTestMan(*sim, 100.5f, 100.5f);
+    sim->health().applyHit(man, cut, 14.0f, 0);
+    CHECK_FALSE(reg.all_of<Wings>(man));
+}

@@ -152,6 +152,8 @@ FlightSystem::FlightSystem(Things& things, Map& map, CombatSystem& combat, Melee
         num("falterDamage", r.falterDamage);
         whole("falterSteps", r.falterSteps);
         num("fallDamage", r.fallDamage);
+        num("wingShareFolded", r.wingShareFolded);
+        num("wingShareSpread", r.wingShareSpread);
         whole("cooldown", r.cooldown);
         whole("cooldownMore", r.cooldownMore);
         num("tired", r.tired);
@@ -201,6 +203,16 @@ const Flight* FlightSystem::of(Entity pawn) const {
     return reg.valid(pawn) ? reg.try_get<Flight>(pawn) : nullptr;
 }
 
+bool FlightSystem::canFly(Entity pawn) const { return specOf(pawn) != nullptr && health_.wingsWhole(pawn); }
+
+float FlightSystem::wingShare(Entity pawn) const {
+    if (specOf(pawn) == nullptr) {
+        return 0.0f;
+    }
+    const Flight* f = of(pawn);
+    return rules_.wingShareFolded + (rules_.wingShareSpread - rules_.wingShareFolded) * (f != nullptr && f->phase != FlightPhase::Ground ? f->spread : 0.0f);
+}
+
 bool FlightSystem::aloft(Entity pawn) const { return aloftNow(things_.registry(), pawn); }
 
 bool FlightSystem::carries(Entity pawn, Entity prey) const {
@@ -225,7 +237,7 @@ float FlightSystem::kgOf(Entity pawn) const { return bodyMassKg(defs_.get(things
 
 float FlightSystem::hitPoints(Entity pawn) const {
     const size_t parts = health_.bodyParts(things_.registry().get<Thing>(pawn).def).size();
-    float sum = 0.0f;
+    float sum = health_.wingHitPoints(pawn);
     for (size_t i = 0; i < parts; ++i) {
         sum += health_.partHitPoints(pawn, static_cast<int>(i));
     }
@@ -262,7 +274,7 @@ void FlightSystem::tell(Entity pawn, Entity target, const char* what, float amou
 
 bool FlightSystem::canTakeOff(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    if (specOf(pawn) == nullptr || !things_.spawned(pawn) || !reg.all_of<Position, Mover, Posture, Health>(pawn) || health_.incapacitated(pawn) ||
+    if (!canFly(pawn) || !things_.spawned(pawn) || !reg.all_of<Position, Mover, Posture, Health>(pawn) || health_.incapacitated(pawn) ||
         reg.any_of<Rider, Mount, Held, Thrown, KnockedDown, Stunned>(pawn)) {
         return false;
     }
@@ -1148,7 +1160,8 @@ void FlightSystem::step(Rng& rng) {
             const float lost = std::max(0.0f, f.hitPoints - now2);
             f.hitPoints = now2;
             f.gripHurt += lost;
-            const bool off = health_.incapacitated(e) || reg.any_of<Stunned, KnockedDown, Thrown, Held>(e) || lost >= rules_.fallDamage;
+            const bool off = health_.incapacitated(e) || reg.any_of<Stunned, KnockedDown, Thrown, Held>(e) || lost >= rules_.fallDamage ||
+                             !health_.wingsWhole(e);
             if (off) {
                 if (aloftHere) {
                     fall(e, f);

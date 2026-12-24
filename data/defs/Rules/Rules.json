@@ -129,6 +129,12 @@
         "arm": { "whole": "Arm", "lower": "Hand", "lowerAlso": ["Radius"] },
         "leg": { "whole": "Leg", "lower": "Foot", "lowerAlso": ["Tibia"] },
         "head": "Head"
+      },
+      "wing": {
+        "note": "sneed 2026-12-24 (a harpy may lose a wing, live and fly no more): a wing has an arm's hit points; a blow that meets one leaves bodyShare of itself for the body under it; past its hit points it is broken until it mends, and a cut or shot past overkillShare more takes it off, with a wound of lossWound in the back",
+        "hitPoints": 30,
+        "bodyShare": 0.4,
+        "lossWound": 12
       }
     },
     "unverified": ["bloodLossPerDayPerBleedRate", "bloodLossRecoveryPerDay", "bleedRateMinForBloodLoss", "innerInjuryAlsoHurtsOuter"],

@@ -6,7 +6,7 @@
     "crouchSteps": 9, "leapUp": 4.2, "leapAhead": 3.5, "airborne": 3.0,
     "slopeMost": 1.15, "tuckedDrag": 0.35, "strikeReach": 1.0, "passBeside": 0.6, "aimSteps": 9, "speedPower": 0.045, "runSpeed": 5.0, "knockForce": 14.0,
     "dropHeight": 7.0, "dropSteps": 240, "struggle": 0.10, "letGo": 14.0,
-    "falterDamage": 10.0, "falterSteps": 24, "fallDamage": 26.0,
+    "falterDamage": 10.0, "falterSteps": 24, "fallDamage": 26.0, "wingShareFolded": 0.15, "wingShareSpread": 0.55,
     "cooldown": 150, "cooldownMore": 120, "tired": 0.22, "rested": 0.75, "landClear": 14.0, "preyMost": 2,
     "stone": "Gun_DroppedStone",
     "ours": ["everything"]

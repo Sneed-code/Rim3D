@@ -89,6 +89,8 @@ void FHarpyWingAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 	{
 		Wings[0] = Owner->Wings[0];
 		Wings[1] = Owner->Wings[1];
+		bLost[0] = Owner->bLost[0];
+		bLost[1] = Owner->bLost[1];
 	}
 }
 
@@ -103,6 +105,7 @@ bool FHarpyWingAnimProxy::Evaluate(FPoseContext& Output)
 	Moved.Reserve(2 * colony::kWingBones);
 	for (int32 Side = 0; Side < 2; ++Side)
 	{
+		FVector Shoulder = FVector::ZeroVector;
 		for (int32 I = 0; I < colony::kWingBones; ++I)
 		{
 			const FName Name(*FString::Printf(TEXT("%s%s"), UTF8_TO_TCHAR(colony::wingBoneName(I)), Side == 0 ? TEXT("_l") : TEXT("_r")));
@@ -128,6 +131,13 @@ bool FHarpyWingAnimProxy::Evaluate(FPoseContext& Output)
 			FTransform Bone = Posed.GetComponentSpaceTransform(Index);
 			Bone.SetRotation((Turn * Bone.GetRotation()).GetNormalized());
 			Bone.AddToTranslation(Move);
+			if (bLost[Side])
+			{
+				// All of it into the joint: bone 0 is the shoulder's, and comes first.
+				Shoulder = I == 0 ? Bone.GetLocation() : Shoulder;
+				Bone.SetLocation(Shoulder);
+				Bone.SetScale3D(FVector(0.0005));
+			}
 			Moved.Add(FBoneTransform(Index, Bone));
 		}
 	}
