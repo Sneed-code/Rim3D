@@ -17,6 +17,7 @@
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -968,7 +969,7 @@ void UColonyHudSubsystem::DrawMedicalScreen(USimSubsystem& Bridge, float Scale)
 	if (PatientPicked != colony::kNoEntity && Sim.healthReport(PatientPicked, Report))
 	{
 		const colony::ThingView* View = Snapshot.find(PatientPicked);
-		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) : FString(TEXT("Patient")));
+		ColonyHud::Heading(View ? HudScrPawnName(Sim, *View) + JobTitleText::After(Sim, View->id) : FString(TEXT("Patient")));
 		ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Pain %.0f%%   Blood lost %.0f%%   Bleeding %.0f%% a day"), Report.pain * 100.0f,
 			Report.bloodLoss * 100.0f, Report.bleedPerDay * 100.0f));
 		if (ImGui::BeginChild("##HudMedicalReport", ImVec2(600.0f * Scale, ImGui::GetMainViewport()->Size.y * 0.22f), ImGuiChildFlags_Borders))

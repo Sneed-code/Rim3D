@@ -43,6 +43,7 @@
 #include "DebugScenes.h"
 
 #include "GraphicsOptionsSubsystem.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
@@ -1815,6 +1816,11 @@ void UColonyHudSubsystem::DrawInfoWindow(USimSubsystem& Bridge, float Scale)
 						if (const colony::Colonist* Colonist = Sim.colonistOf(View->id))
 						{
 							HudStatRow(TEXT("Age"), FString::FromInt(Colonist->age), Row);
+							const FString JobTitle = JobTitleText::Of(Sim, View->id);
+							if (!JobTitle.IsEmpty())
+							{
+								HudStatRow(TEXT("Job"), JobTitle, Row);
+							}
 							if (!Colonist->workGroup.empty())
 							{
 								HudStatRow(TEXT("Work group"), UTF8_TO_TCHAR(Colonist->workGroup.c_str()), Row);

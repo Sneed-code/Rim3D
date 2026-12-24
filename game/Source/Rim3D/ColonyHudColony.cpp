@@ -10,6 +10,7 @@
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 #include "OverseerSubsystem.h"
 #include "SimPicking.h"
 #include "SimSubsystem.h"
@@ -651,7 +652,7 @@ void UColonyHudSubsystem::DrawDepartmentPage(const colony::Sim& Sim, const colon
 			ImGui::PushID(static_cast<int32>(entt::to_integral(Pawn)));
 			ImGui::TableNextRow();
 			ImGui::TableNextColumn();
-			if (ImGui::Selectable(TCHAR_TO_UTF8(*ColonyTabPerson(Sim, Pawn)), false, ImGuiSelectableFlags_None, ImVec2(210.0f * Scale, 0.0f)))
+			if (ImGui::Selectable(TCHAR_TO_UTF8(*(ColonyTabPerson(Sim, Pawn) + JobTitleText::After(Sim, Pawn))), false, ImGuiSelectableFlags_None, ImVec2(300.0f * Scale, 0.0f)))
 			{
 				if (const colony::Position* At = Sim.things().registry().try_get<colony::Position>(Pawn))
 				{

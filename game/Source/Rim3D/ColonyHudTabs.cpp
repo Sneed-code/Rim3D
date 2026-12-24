@@ -11,6 +11,7 @@
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
@@ -189,7 +190,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 				ImGui::PushID(HudTabId(View.id));
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
-				HudTabNameButton(GetWorld(), HudTabPawnName(Sim, View), View.id, 150.0f * Scale);
+				HudTabNameButton(GetWorld(), HudTabPawnName(Sim, View) + JobTitleText::After(Sim, View.id), View.id, 230.0f * Scale);
 
 				// Outfit.
 				ImGui::TableNextColumn();

@@ -18,6 +18,7 @@
 #include "HudIcons.h"
 #include "HudLayout.h"
 #include "ItemIconTile.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 #include "OrdersSubsystem.h"
 #include "OverseerSubsystem.h"
@@ -502,12 +503,29 @@ void UPanelsSubsystem::DrawPawnInspect(USimSubsystem& Bridge, const colony::Thin
 	if (ImGui::Begin("##PawnInspect", nullptr, PiFlags()))
 	{
 		++Stats.ColonistPanelFrames;
-		// "Sass, Colonist" large, with the info button at the right.
+		// "Sass, farmer" large, with the info button at the right.
 		ColonyHud::PushLarge();
 		PiText(PiName(Colonist, false));
 		ImGui::SameLine(0.0f, 0.0f);
-		PiText(View.dead ? TEXT(", dead") : TEXT(", colonist"), ColonyHud::TextDim());
-		ColonyHud::PopLarge();
+		// What they are by the work they do most (sneed 2026-12-24, job-titles.md): "Sass, farmer".
+		const FString JobTitle = JobTitleText::After(Sim, View.id);
+		const FString After = View.dead ? FString(TEXT(", dead")) : JobTitle.IsEmpty() ? FString(TEXT(", colonist")) : JobTitle;
+		// A long one ("Montgomery, slave animal handler") in ordinary letters, so it never runs under the buttons.
+		const float AfterRoom = Width - ImGui::GetCursorPosX() - ImGui::CalcTextSize(" i  x ").x - 40.0f * Scale;
+		const bool bLargeAfter = ImGui::CalcTextSize(TCHAR_TO_UTF8(*After)).x <= AfterRoom;
+		if (!bLargeAfter)
+		{
+			ColonyHud::PopLarge();
+		}
+		PiText(After, ColonyHud::TextDim());
+		if (bLargeAfter)
+		{
+			ColonyHud::PopLarge();
+		}
+		if (!View.dead && !JobTitle.IsEmpty())
+		{
+			ColonyHud::Tip(JobTitleText::Tip());
+		}
 		// Right-aligned inside the box's padding: both small buttons and the gap between them.
 		{
 			const ImGuiStyle& Style = ImGui::GetStyle();
@@ -886,6 +904,8 @@ void UPanelsSubsystem::DrawPawnBio(USimSubsystem& Bridge, const colony::ThingVie
 	const float Grow = FMath::Max(1.0f, ColonyHud::TextGrow());
 	ColonyHud::PushLarge();
 	PiText(PiName(Colonist, true));
+	ImGui::SameLine(0.0f, 0.0f);
+	PiText(JobTitleText::After(Sim, View.id), ColonyHud::TextDim());
 	ColonyHud::PopLarge();
 	PiText(FString::Printf(TEXT("%s, age %d"), Colonist.female ? TEXT("Female") : TEXT("Male"), Colonist.age));
 	ImGui::Dummy(ImVec2(1.0f, 6.0f * Scale));
