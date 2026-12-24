@@ -149,6 +149,7 @@ void clearOf(Weapon& weapon, double reach, double behind, double thick, const st
     }
     const double fist = 0.09 * unit;
     const double give = 0.004 * unit;
+    thick += 0.02 * unit;  // a tube is drawn inside the skin and cloth it stands for
     const auto part = [&](double from, double to, double half) {
         return unclip::Tube{fitAdd(weapon.grip, fitMul(weapon.way, from)), fitAdd(weapon.grip, fitMul(weapon.way, to)), half, half};
     };

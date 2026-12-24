@@ -6,6 +6,13 @@ SIDE = {"L": "Left", "R": "Right"}
 RADIUS = {"Hips": .1, "Spine": .1, "Spine1": .1, "Spine2": .11, "Neck": .06, "Head": .085, "Arm": .06, "ForeArm": .04, "Hand": .028, "Leg": .055, "Foot": .055, "ToeBase": .025, "UpLeg": .08}
 RAD = np.array([next((r for k, r in (("ToeBase", .025), ("UpLeg", .08), ("ForeArm", .04), ("HandMiddle1", .02), ("Hand", 0.03 if len(n) < 10 else 0.), ("Shoulder", .06), ("Arm", .06), ("Leg", .055), ("Foot", .055), ("Head", .085), ("Neck", .06), ("Hips", .1), ("Spine", .1)) if k in n), 0.) for n in NAMES])
 SOLID = [i for i in range(N) if RAD[i] > 0]
+LIMBS = {q for S in ("Left", "Right") for k in ("Arm", "UpLeg") for q in BRANCH[J[S + k]]}
+
+
+def up_off(D, X, i, j, least):
+    """Turns a bone up about its near joint until the far one is off the ground."""
+    v = X[j] - X[i]; up = least - X[j][2]
+    if up > 0: long = np.linalg.norm(v); z = min(v[2] + up, long * .97); flat = np.array([v[0], v[1], 0]); n = max(1e-3, np.linalg.norm(flat)); swing(D, X, i, between(v, flat / n * np.sqrt(long * long - z * z) + [0, 0, z]))
 FLIP = [J[("Right" + n[4:]) if n.startswith("Left") else ("Left" + n[5:]) if n.startswith("Right") else n] for n in NAMES]
 MX = np.diag([-1., 1, 1])
 
@@ -167,11 +174,17 @@ class Actor:
             s.lean += np.stack([np.convolve(np.pad(wide[:, a] * (.9, .9, 1.)[a], 24, "edge"), w, "valid") for a in range(3)], 1); s.lean[:, 2] = np.clip(s.lean[:, 2], -.34, .03); s.lean[:, :2] = np.clip(s.lean[:, :2], -.16, .16)
         return s
 
+    def rests(s, X):
+        """How far the pose is under the ground. Someone who lies, or is rolled over, rests on the trunk: not up on an arm or a knee."""
+        deep = max(RAD[i] - X[i][2] for i in SOLID)
+        if not s.lying: return deep
+        flat = smooth((.9 - abs(unit(X[J["Neck"]] - X[0])[2])) / .3); return deep * (1 - flat) + flat * max(RAD[i] - X[i][2] for i in SOLID if i not in LIMBS)
+
     def once(s, n):
         s.D, s.X, s.miss, s.W, s.short = [], [], [], [], []
         raw = [s.pose(i / FPS) for i in range(n)]
         if s.ground:
-            lift = np.array([max(RAD[i] - X[i][2] for i in SOLID) for _, X in raw]); w = np.exp(-.5 * (np.arange(-9, 10) / 2.) ** 2); lift = np.convolve(np.pad(lift, 9, "edge"), w / w.sum(), "valid")
+            lift = np.array([s.rests(X) for _, X in raw]); w = np.exp(-.5 * (np.arange(-9, 10) / 2.) ** 2); lift = np.convolve(np.pad(lift, 9, "edge"), w / w.sum(), "valid")
         for i, (D, X) in enumerate(raw):
             t = i / FPS; miss = 0.; X += s.lean[i]; s.far = np.zeros(3)
             if s.ground: X[:, 2] += lift[i]
@@ -184,6 +197,7 @@ class Actor:
                 if v[3] > 0: m = s.hand_to(D, X, sd, v[:3], w=v[3]); miss = max(miss, m * (v[3] > .95))
             if s.blade: miss = max(miss, s.hold(D, X, t))
             for sd in "LR":  # hands never sink into the ground
+                if s.lying: up_off(D, X, J[SIDE[sd] + "Arm"], J[SIDE[sd] + "ForeArm"], .05); up_off(D, X, J[SIDE[sd] + "UpLeg"], J[SIDE[sd] + "Leg"], .05); up_off(D, X, J[SIDE[sd] + "Leg"], J[SIDE[sd] + "Foot"], .05)
                 h = J[SIDE[sd] + "Hand"]; low = min(X[k][2] for k in BRANCH[h])
                 if low < .03: reach(D, X, J[SIDE[sd] + "Arm"], J[SIDE[sd] + "ForeArm"], h, X[h] + [0, 0, .03 - low], np.array([0, 0, 1.]))
             s.D.append(D); s.X.append(X); s.miss.append(miss); s.short.append(s.far)

@@ -83,7 +83,7 @@ def data():
         m = f(); hauls = m["name"].startswith(("Grab", "Drag")); n, T, K, V = m["name"], m["seconds"], m["killer"], m["victim"]; k, v = own_frame(K, T, "Exec" + n, takes), own_frame(V, T, "Exec" + n + "Victim", takes)
         # Seen towards the victim's head (+x): ahead x, right -y; a body's turn: 0 looks along -y, which is to the right.
         side = lambda r: np.array([[t, x * UP, -y * UP, 90 - a] for t, x, y, a in r]); L, back = moves.LEN[m["kind"]], moves.BACK[m["kind"]]
-        kills = KILLS.get(n); beats = [dict(at=round(t, 3), cue=c, **({"kill": True} if c == kills else {}), **({"sever": True} if c == "sever" else {})) for t, c in m["events"]]
+        kills = KILLS.get(n); beats = [dict(at=round(t, 3), cue=c, **({"kill": True} if c == kills else {}), **({"sever": True} if c == "sever" or (n, c) == ("TwoBluntLong", "crush") else {})) for t, c in m["events"]]
         rows = np.arange(0, T + 1e-6, 1 / RATE); near = np.arange(0, T, 1 / FPS); room = set(); path = []
         armed = m["kind"] != "Fist"; touch = {"weapon": [], "left": [], "right": []}
         for t in rows:

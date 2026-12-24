@@ -86,6 +86,9 @@ struct Tuning {
     double speed = 2.0;       // the fastest a joint is moved off its animation (m/s): what comes on suddenly is eased
     double farthest = 1.2;    // the most a joint is moved, as a share of its limb's length
     double shift = 0.20;      // the most a whole body steps back, level, when its trunk is in somebody else's (0: seated, held)
+    double margin = 0.0;      // others count as this much thicker (m): a tube is drawn inside the skin it stands for, and two in a struggle show it
+    double lift = 0.0;        // the most a kneeling or lying body is raised off the floor by its own thickness (m; 0: never) ...
+    double squash = 0.03;     // ... past what flesh on the ground flattens
     double gripped = 0.0;     // held round the middle by jaws: the legs leave them within this (a cosine) of `lane`
     V3 lane;                  // the way between those jaws, from side to side; zero for the way the body lies
     // Where the lips let a leg out: `gap` is a point half way between the lips in the middle of the mouth, `open` the way
@@ -99,6 +102,14 @@ struct Tuning {
     int rounds = 18;
     double unit = 1.0;        // 100 when the caller counts in centimetres
 };
+
+// Two who struggle on the ground (executions.md): drawn into and off one another quicker than people who chat, closer, and lying.
+inline void struggle(Tuning& t) {
+    t.speed = 4.0;
+    t.margin = 0.035;
+    t.lift = 0.20;
+    t.shift = 0.40;
+}
 
 // A body as it is built: which tubes belong to which limb, and which tubes rest in each other by nature.
 class COLONY_API Rig {
@@ -164,12 +175,14 @@ public:
         offset_.clear();
         lay_.clear();
         shift_ = V3{};
+        lift_ = 0.0;
         wedged_ = false;
     }
     bool idle() const;
 
 private:
     V3 shift_;
+    double lift_ = 0.0;
     bool wedged_ = false;  // an arm still between two trunks
     std::vector<V3> lay_;  // each limb's end, turned to lie on what it touches (axis times angle, in the same space)
     std::vector<V3> offset_;  // each joint's, from where the animation has it, in the space of the limb's root's parent

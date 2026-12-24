@@ -1,4 +1,5 @@
 // The game's own no-clipping rule (Unclip.cpp) for check.py: bodies in, poses in, poses out.
+#include <cstdlib>
 #include <cmath>
 #include <vector>
 
@@ -78,7 +79,12 @@ void uc_fixed(Body* b, unsigned limbs, double speed) {
 void uc_step(Body* b, double* pose, const double* others, const unsigned char* trunk, int n, double share, int floor, double seconds, double* out, int jaws, const double* lane) {
     Tuning tuning;
     tuning.fixed = b->fixed;
-    tuning.speed = b->speed > 0.0 ? b->speed : tuning.speed;
+    if (b->speed > 0.0) {
+        struggle(tuning);
+        if (const char* m = std::getenv("MARGIN")) {
+            tuning.margin = std::atof(m);
+        }
+    }
     tuning.gripped = jaws ? (lane[9] > 0.0 ? 0.985 : 0.96) : 0.0;
     tuning.lane = {lane[0], lane[1], lane[2]};
     tuning.gap = {lane[3], lane[4], lane[5]};

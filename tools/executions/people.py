@@ -113,7 +113,7 @@ SPEED = float(os.environ.get("SPEED", 4))  # these two are drawn into and off on
 class Pair:
     def __init__(s, move, killer="man", victim="tallman", arm=None):
         s.m = MOVES[move]; s.name = move; s.k, s.v = Person(killer), Person(victim); s.size = (s.k.h + s.v.h) / 2; s.kind = TRACKS[move]["kind"]; s.arm = arm or ARMS[s.kind]
-        s.frame = (np.zeros(3), np.array([1., 0, 0]), np.array([0, -1., 0]), Z, 1., s.size); s.T = s.m["seconds"]; s.cues = {}; s.frames = []; s.tubes = None
+        s.frame = (np.zeros(3), np.array([1., 0, 0]), np.array([0, -1., 0]), Z, 1., s.size); s.T = s.m["seconds"]; s.cues = {}; s.frames = []; s.tubes = None; s.up = np.zeros(3)
         for b in s.m["beats"]: s.cues.setdefault(b["cue"], b["at"])
 
     def place(s, keys, t): a, r, turn = spot(keys, t); return (a * s.size, -r * s.size), np.radians(90 - turn)
@@ -138,7 +138,8 @@ class Pair:
             t = i / fps; o = s.raw(t); P = [S[0].pose(*o["K"]), S[1].pose(*o["V"])]; T = [q.tubes(p) for q, p in zip(S, P)]; other = last or T; W = s.weapon_tube(o, None); into = o["touching"] > .05; Q = []
             S[0].fixed([k for k, sd in enumerate("lr") if (sd == "r" and o["weapon"] is not None) or o["two"] > .5 and sd == "l" or o["hand"][sd][0] > .5], SPEED); S[1].fixed([], SPEED)
             for k in (0, 1):
-                X = [other[1 - k]] + ([W] if k == 0 or not into else []); tr = [int(q < 0) for q in S[1 - k].limb] + [0] * sum(len(x) for x in X[1:]); q, r = S[k].step(P[k], np.concatenate(X), 1. if k == 0 and t > limp else .5, floor=True, dt=1 / fps, trunk=tr); Q.append(q); o.setdefault("moved", []).append(float(r[2]))
+                X = [other[1 - k]] + ([W] if k == 0 or not into else []); tr = [int(q < 0) for q in S[1 - k].limb] + [0] * sum(len(x) for x in X[1:]); q, r = S[k].step(P[k], np.concatenate(X), (1. - k) if t > limp else .5, floor=True, dt=1 / fps, trunk=tr); Q.append(q); o.setdefault("moved", []).append(float(r[2]))
+            s.up = np.array([0, 0, Q[1][I['pelvis'], 2] - P[1][I['pelvis'], 2]])  # a thick body lies higher
             last = [q.tubes(p) for q, p in zip(S, Q)]; o["K"], o["V"] = S[0].back(Q[0]), S[1].back(Q[1])
             if o["weapon"] is not None:  # the game clears it of both bodies as they were last drawn: here, as they are now
                 g, x, slid = o["weapon"]; own = last[0][s.tubes[0][1]]
@@ -154,7 +155,7 @@ class Pair:
     def raw(s, t):
         """Both bodies (D, X), the weapon (grip, way) and how far short the hands fall, all metres."""
         t = min(max(t, 0), s.T); n = "Exec" + s.name; V = s.v.pose(n + "Victim", t, *s.place(s.m["victim"], t)); K = s.k.pose(n, t, *s.place(s.m["killer"], t))
-        J = np.array([V[1][I[BACK[b]]] for b in TRACK_BONES]); reach, behind, off = s.arm; f = fit(n, t, s.frame, J, reach, behind); miss = {}
+        J = np.array([V[1][I[BACK[b]]] for b in TRACK_BONES]) + s.up; reach, behind, off = s.arm; f = fit(n, t, s.frame, J, reach, behind); miss = {}
         if f["on"]:
             slid = f["slide"]; f = fit(n, t, s.frame, J, reach + slid, behind - slid); s.slid = slid
             if s.tubes:  # out of its bearer's trunk, legs and head, and out of the victim where it isn't cutting

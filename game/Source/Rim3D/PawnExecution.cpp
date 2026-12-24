@@ -93,7 +93,7 @@ void ASimPawnActor::AddExecutionInput(const colony::ThingView& Now, FUnclipInput
 		return;
 	}
 	Input.Speed = PawnExecutionClearSpeed;
-	Input.bMayShift = bKiller;
+	Input.bMayShift = true;
 	if (!Input.Others.empty() && Now.executionDone)
 	{
 		Input.Others.front().Share = bKiller ? 1.0 : 0.0;  // the dead give no way
