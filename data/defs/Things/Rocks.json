@@ -52,17 +52,17 @@
   },
   {
     "defName": "StandingBase", "abstract": true, "parent": "MineableBase", "source": "ours",
-    "note": "Something in a cave that a pick, a shot or a blast breaks. `standing`: the cell it is in is open ground, not rock.",
+    "note": "Something in a cave that a pick, a shot or a blast breaks. `standing`: the cell it is in is open ground, not rock. `reachM`: how high over the floor one can aim at it.",
     "mineable": { "standing": true }
   },
-  { "defName": "Rock_CaveColumn", "parent": "StandingBase", "label": "dripstone column", "mineable": { "hitPoints": 400 } },
-  { "defName": "Nest_Eggs", "parent": "StandingBase", "label": "insect eggs", "mineable": { "hitPoints": 60 } },
-  { "defName": "Nest_Cocoon", "parent": "StandingBase", "label": "cocoon", "mineable": { "hitPoints": 80 } },
-  { "defName": "Nest_Comb", "parent": "StandingBase", "label": "jelly comb", "mineable": { "hitPoints": 120, "dropDef": "InsectJelly", "dropCount": 5 } },
-  { "defName": "Nest_Resin", "parent": "StandingBase", "label": "resin rib", "mineable": { "hitPoints": 200 } },
-  { "defName": "Nest_Husks", "parent": "StandingBase", "label": "shed shells", "mineable": { "hitPoints": 30 } },
-  { "defName": "Nest_Bones", "parent": "StandingBase", "label": "bones", "mineable": { "hitPoints": 50 } },
-  { "defName": "Nest_Strand", "parent": "StandingBase", "label": "slime strings", "mineable": { "hitPoints": 20 } },
-  { "defName": "Nest_Glow", "parent": "StandingBase", "label": "glowing sacs", "mineable": { "hitPoints": 25 } },
-  { "defName": "Nest_Root", "parent": "StandingBase", "label": "hanging roots", "mineable": { "hitPoints": 60 } }
+  { "defName": "Rock_CaveColumn", "parent": "StandingBase", "label": "dripstone column", "mineable": { "hitPoints": 400, "reachM": 3.0 } },
+  { "defName": "Nest_Eggs", "parent": "StandingBase", "label": "insect eggs", "mineable": { "hitPoints": 60, "reachM": 0.6 } },
+  { "defName": "Nest_Cocoon", "parent": "StandingBase", "label": "cocoon", "mineable": { "hitPoints": 80, "reachM": 2.0 } },
+  { "defName": "Nest_Comb", "parent": "StandingBase", "label": "jelly comb", "mineable": { "hitPoints": 120, "reachM": 1.8, "dropDef": "InsectJelly", "dropCount": 5 } },
+  { "defName": "Nest_Resin", "parent": "StandingBase", "label": "resin rib", "mineable": { "hitPoints": 200, "reachM": 3.0 } },
+  { "defName": "Nest_Husks", "parent": "StandingBase", "label": "shed shells", "mineable": { "hitPoints": 30, "reachM": 0.4 } },
+  { "defName": "Nest_Bones", "parent": "StandingBase", "label": "bones", "mineable": { "hitPoints": 50, "reachM": 0.5 } },
+  { "defName": "Nest_Strand", "parent": "StandingBase", "label": "slime strings", "mineable": { "hitPoints": 20, "reachM": 3.5 } },
+  { "defName": "Nest_Glow", "parent": "StandingBase", "label": "glowing sacs", "mineable": { "hitPoints": 25, "reachM": 3.2 } },
+  { "defName": "Nest_Root", "parent": "StandingBase", "label": "hanging roots", "mineable": { "hitPoints": 60, "reachM": 3.5 } }
 ]

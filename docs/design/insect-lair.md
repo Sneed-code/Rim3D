@@ -79,6 +79,9 @@ floor, the outer edge of the nest, solid wrecks and mine timber.
   the scars and says that a save knows of all this; older saves load with everything whole.
 - Drawn: `InsectLair::blockVersion` goes up where something changed, and only those 24 m blocks are worked out again, on their own
   threads, skin, hide and litter together; what was there goes in the same frame. Broken pieces shrink to nothing.
+- A broken wall is drawn as torn clods, not as the hive's smooth scoops (`lairMeshClod`, where `cutAt` says so), with more rubble under it.
+  A wall one cell thick between two diggings stays drawn as a wall (tested).
+- By hand: a pick, blade or gun in your own hands finds nest walls, eggs, sacs and columns; `mineable.reachM` is how high each can be hit.
 - Marks: Mine works when looking into the nest (Page Down); somebody on the ground walks in to dig.
 
 ## The mouth (`lairMouthLid`, `lairMouthRocks`)

@@ -53,6 +53,8 @@ struct LairPiece {
 };
 // Puts sacs of cold light high on the walls where the hive breeds: the last part of a lair's plan.
 void lairPlaceSacs(const InsectLair& lair, std::vector<LairProp>& props);
+// Whether the drawn lair is open air at this point: what is solid must look solid.
+COLONY_API bool lairOpenAt(const InsectLair& lair, float x, float y, float z);
 // Where the ceiling is drawn at a place: its scoops go a little over InsectLair::ceilingAt.
 float lairRoofAt(const InsectLair& lair, float x, float y);
 COLONY_API std::vector<LairPiece> lairPieces(const InsectLair& lair);

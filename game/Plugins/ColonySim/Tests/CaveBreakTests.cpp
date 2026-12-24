@@ -537,3 +537,24 @@ TEST_CASE("the insect lair: what lies about underfoot lies on its floor, clear o
     }
     CHECK(all < 2500);
 }
+
+TEST_CASE("everything breaks: a wall one cell thick between two dug galleries is still drawn") {
+    const std::unique_ptr<Sim> sim = breakSim();
+    const Map& map = sim->map();
+    BREAK_REQUIRE(map.hasDeepLevel());
+    const InsectLair& lair = map.lair();
+    const BreakWay way = breakWay(map, 5);
+    BREAK_REQUIRE(way.from.x >= 0);
+    // The middle column of a cell is earth from the floor up when nothing is open there.
+    const auto drawnOpen = [&](CellPos c) {
+        const float x = static_cast<float>(c.x) + 0.5f;
+        const float y = static_cast<float>(c.y) + 0.5f;
+        return lairOpenAt(lair, x, y, lair.floorAt(x, y) + 1.3f);
+    };
+    BREAK_REQUIRE(sim->mineables().hit(way.at(1), 1000));
+    CHECK(drawnOpen(way.at(1)));
+    BREAK_REQUIRE(sim->mineables().hit(way.at(3), 1000));
+    CHECK(drawnOpen(way.at(3)));
+    CHECK(!map.walkable(way.at(2)));
+    CHECK(!drawnOpen(way.at(2)));
+}

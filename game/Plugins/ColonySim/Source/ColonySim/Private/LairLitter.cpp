@@ -104,7 +104,7 @@ std::vector<LairPiece> lairLitter(const InsectLair& lair, const CellRect& block)
             // Underfoot one thing a cell.
             const float pick = litterHash(x, y, 8);
             const float drift = litterDrift(px, py, 3.1f, 9);
-            if (deep < 1.1f && litterHash(x, y, 10) < 0.09f + 0.30f * torn) {
+            if (deep < 1.1f && litterHash(x, y, 10) < 0.09f + 0.60f * torn) {
                 // Earth come down: its back stands in the wall. Where that is, the way in from the wall tells.
                 const float gx = lair.in(px + 0.4f, py) - lair.in(px - 0.4f, py);
                 const float gy = lair.in(px, py + 0.4f) - lair.in(px, py - 0.4f);
@@ -120,8 +120,8 @@ std::vector<LairPiece> lairLitter(const InsectLair& lair, const CellRect& block)
                 }
             }
             if (torn > 0.35f) {
-                if (pick < 0.65f) {
-                    put("crumbs", px, py, z, yaw, size, true);
+                if (pick < 0.9f) {
+                    put("crumbs", px, py, z, yaw, size * 1.35f, true);
                 }
                 continue;
             }
