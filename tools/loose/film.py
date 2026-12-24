@@ -122,7 +122,7 @@ def motion():
     return M
 
 
-CUTS = [('drop', 0, 3.4), ('kick_head', 2.05, 4.0), ('kick_arm', 2.05, 3.7), ('kick_crate', 2.05, 3.5), ('kick_rifle', 2.05, 3.7), ('shot', 2.2, 6.2), ('car', 2.25, 4.8)]
+CUTS = [('drop', 0, 3.4), ('kick_head', 2.1, 3.8), ('kick_arm', 2.1, 3.4), ('kick_crate', 2.1, 3.1), ('kick_rifle', 2.1, 3.4), ('shot', 2.35, 5.9), ('car', 2.3, 4.5)]
 
 
 def frames(): return [(t, f) for t, a, b in CUTS for f in range(int(a * FPS), int(b * FPS))]
@@ -168,7 +168,7 @@ class Set:
                 v = Vector(rng.normal(0, .9, 3)) - way * 1.2 + Vector((0, 0, 1.6)); k = t - hits[0] if hits else -1; p = hit - way * .1 + v * k - Vector((0, 0, 4.9 * k * k)); o.location = p if k >= 0 and p.z > .004 else (0, 0, -9); o.rotation_euler = v * k * 9
 
 
-def settings(w=832, h=468, samples=8):
+def settings(w=832, h=468, samples=6):
     sc = bpy.context.scene; r = sc.render; r.engine = 'CYCLES'; sc.cycles.samples = samples; sc.cycles.use_denoising = True; sc.cycles.denoising_quality = 'BALANCED'; sc.cycles.denoising_prefilter = 'FAST'; sc.cycles.max_bounces = 3; sc.cycles.use_adaptive_sampling = True; r.use_persistent_data = True; r.resolution_x = w; r.resolution_y = h; r.resolution_percentage = 100
     r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 93; sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = 'AgX - Medium High Contrast'; r.threads_mode = 'FIXED'; r.threads = int(os.environ.get('LOOSE_THREADS', '2'))
 

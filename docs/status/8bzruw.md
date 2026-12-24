@@ -21,3 +21,5 @@ Smokes: gore, melee, fire, gunrange, buildings, mechs. `Loose.Stats 1` shows cou
 6. **Vehicles**: drive through debris and heads at 10 m/s; nothing goes through the body or is thrown over 14 m/s.
 7. **Joints**: elbows and knees bend the right way on every build, also on a severed left arm.
 8. `gore` with 50 bodies: pieces past the limit of 900 stay lying where they are, none jump or vanish.
+
+Cloud: every sim unit test passes with the rule in (22 of its own at that run, one more added since and passing); the replay and `simrun` checks were not run again (the sim never reads the rule).
