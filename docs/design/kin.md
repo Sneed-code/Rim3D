@@ -58,6 +58,37 @@ One rule for every kin (`eyes.py`, and the same maths in `MhKinEyeCode`, MakeHum
   `T_Kin<Kin>Fur`).
 - A kin always uses our own eye material, also with "MetaHuman eyes" ticked: MetaHuman's has no slit pupil and a person's small iris.
 
+## Scales: the lizard-kin
+
+sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go over it as a skin tone". A kin like the others (row 4 of `Kins`,
+`bScales`), with these differences:
+
+- **The body is the pawn's own**, not reshaped: no `KinLizardBody`. Head, hands (`KinLizardHands`: broader fingertips with claws) and feet
+  (`KinLizardFeet`) are shapes. No hair of any kind (`CreatorHairless`), fur locks, whiskers or outer ears; an eardrum lies in the skin.
+- **Head** (`lizd.py`): the pawn's head points laid on a scanned living agama lizard, half of them within about half a millimetre. Long mouth line,
+  heavy brow, nostrils high on the snout. The eyes look 42 (woman) or 44 (man) degrees outwards; looking about turns the iris from there.
+- **Scales** (`lizard.py`): about 82,000 on a woman, 86,000 on a man, big and small mixed, each one placed by rule: size, height, overlap and direction come from where it is on the
+  body (broad keeled plates on back and outer limbs, a finer belly, beads on face, eyelids and at every joint). They are painted, not modelled: one
+  4096 sheet per body, `T_KinLizardScales_<body>` (R a number per scale, G height, 1 = 0.2 cm, B light), read by the same skin material
+  with `KinScales` 1. `KinCoat` holds the markings as for a wolf: each scale takes one colour or the other, as a hair does.
+- **Horn** (part kind 8): crest from crown to nape, spikes behind the jaw, a comb down the tail, in the colour of the scales they stand on.
+- **Tail:** heavy at the root, on the tail bones all kin use, with the tile `KinScales.png` (made by `build_parts.py`).
+- **Tongue:** dark, narrow and forked, same poses and rules. Teeth: small, and none may poke through the closed lips (`within`).
+- **Colours:** green, sand, black (red eyes), rainbow agama (slate blue with a rust head) and gold. Pupil: a tall slit that opens in the dark.
+- Make the raw files: `KIN=lizard python3 lizard.py <folder>` (about a minute a body), then `preview.sh` as for every kin.
+
+### Frill (women)
+
+A short frill stands round a lizard-kin woman's head from jaw to jaw over the crown: 15 bony spines with thin skin between them.
+
+- **Shape** (`frill.py`): four poses of the same points. Folded flat along the head is the parts' own shape; the shapes `KinFrillHalf` and `KinFrillOpen`
+  spread it; `KinEarsFlat` presses it down under any headgear, as it does ears. Spines are kind 8 (horn), the skin is kind 9 in `KinArtSolid`.
+- **Mood** (`frill` in `data/defs/Rules/BodyLife.json`, `moveEars` and `animalFrillFor` in `colony::BodyLife`, `pose.frill` 0 to 1): spreads fast in anger, fear and
+  surprise, folds slowly, lies flat when calm, sad or asleep, and quivers in between.
+- **Skin** (`T_KinWeb.png`: veins, height, thickness): light comes through it, so `M_KinSolid` is two-sided foliage with a zero colour for everything else.
+- **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
+- Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
+
 ## Emotes
 
 sneed, 2026-12-23: "i assume furry emotes will work?"
@@ -72,25 +103,6 @@ sneed, 2026-12-23: "i assume furry emotes will work?"
   (`moveEars`, numbers under `ears`), shapes `KinEarBackL/R` on the parts (the foot of the ear stays put), `SetTailMood` on the tail's swish.
   The creator's expressions lay the ears by `animalEarsFor`.
 - `faces.py` then `FACES=faces/all.json ... tongue_film.py` draws all 39 (27 made, 12 captured) on a kin: do it after any change to a head.
-
-## Scales: the lizard-kin
-
-sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go over it as a skin tone". A kin like the others (row 4 of `Kins`,
-`bScales`), with these differences:
-
-- **The body is the pawn's own**, not reshaped: no `KinLizardBody`. Head, hands (`KinLizardHands`: broader fingertips with claws) and feet
-  (`KinLizardFeet`) are shapes. No hair of any kind (`CreatorHairless`), fur locks, whiskers or outer ears; an eardrum lies in the skin.
-- **Head** (`lizd.py`): the pawn's head points laid on a scanned living agama lizard, half of them within about half a millimetre. Long mouth line,
-  heavy brow, nostrils high on the snout. The eyes look 42 (woman) or 44 (man) degrees outwards; looking about turns the iris from there.
-- **Scales** (`lizard.py`): about 88,000 on a woman, 92,000 on a man, each one placed by rule: size, height, overlap and direction come from where it is on the
-  body (broad keeled plates on back and outer limbs, a finer belly, beads on face, eyelids and at every joint). They are painted, not modelled: one
-  4096 sheet per body, `T_KinLizardScales_<body>` (R a number per scale, G height, 1 = 0.2 cm, B light), read by the same skin material
-  with `KinScales` 1. `KinCoat` holds the markings as for a wolf: each scale takes one colour or the other, as a hair does.
-- **Horn** (part kind 8): crest from crown to nape, spikes behind the jaw, a comb down the tail, in the colour of the scales they stand on.
-- **Tail:** heavy at the root, on the tail bones all kin use, with the tile `KinScales.png` (made by `build_parts.py`).
-- **Tongue:** dark, narrow and forked, same poses and rules. Teeth: small, and none may poke through the closed lips (`within`).
-- **Colours:** green, sand, black (red eyes) and rainbow agama (slate blue with a rust head). Pupil: a tall slit that opens in the dark.
-- Make the raw files: `KIN=lizard python3 lizard.py <folder>` (about a minute a body), then `preview.sh` as for every kin.
 
 ## Tongue
 
@@ -116,8 +128,7 @@ sneed, 2026-12-23: "do those furries have long tongues? need panting animations 
 1. A free, real animal head (never AI-made), and a row for its tongue in `tongue.py`. Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
    the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
 2. A row in `Kins` in `KinArt.h` (with its pupil) and its coats in `PawnKin.cpp`.
-3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `stumps-fit`, `kin-art`.
-4. Gore (wounds, stumps, limp tail, bursting) comes by rule: [body-health.md](body-health.md), Grown parts. New materials of its own need `GrownMaterials::AddGore`.
+3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `kin-art`.
 
 **Another game:** the layer needs a body mesh with a known skin sheet and face units; what has to be fitted again is `mh_kin.py` (body
 points), the rest reads the finished mesh.

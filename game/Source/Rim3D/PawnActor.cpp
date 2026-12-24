@@ -3501,16 +3501,19 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 	}
 	// Its ears: by how it feels (colony::BodyLife), in the expression viewer by the face shown. Under a hat they lie flat already.
 	float Ears[2] = {0.0f, 0.0f};
+	float Frill = 0.0f;
 	if (Kin.Kin > 0 && KinHeadWeight > 0.0f && KinEarCover == 0 && !bHeadwearDrawn)
 	{
 		if (bPreview)
 		{
 			Ears[0] = Ears[1] = KinEarsForFace(Curves);
+			Frill = KinFrillForFace(Curves);
 		}
 		else if (GetAnim())
 		{
 			Ears[0] = GetAnim()->Inputs.Life.earLeft;
 			Ears[1] = GetAnim()->Inputs.Life.earRight;
+			Frill = GetAnim()->Inputs.Life.frill;
 		}
 	}
 	if (LipSyncShare > 0.0f)
@@ -3558,6 +3561,13 @@ void ASimPawnActor::UpdateLiveFace(const colony::ThingView& Now, float GameDelta
 		Mesh->SetMorphTarget(KinEarBackR, Ears[1], false);
 		LiveFaceSet.Add(KinEarBackL, Ears[0]);
 		LiveFaceSet.Add(KinEarBackR, Ears[1]);
+	}
+	if (Frill > 0.0f)
+	{
+		Mesh->SetMorphTarget(KinFrillHalf, KinFrillHalfFor(Frill), false);
+		Mesh->SetMorphTarget(KinFrillOpen, KinFrillOpenFor(Frill), false);
+		LiveFaceSet.Add(KinFrillHalf, KinFrillHalfFor(Frill));
+		LiveFaceSet.Add(KinFrillOpen, KinFrillOpenFor(Frill));
 	}
 	// The skin's wrinkles (custom primitive data 8 to 11: forehead, brow furrow, smile, nose) from the face as it is now,
 	// as the creator works them out.
