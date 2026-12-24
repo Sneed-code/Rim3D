@@ -567,6 +567,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             // charge whine, sneed 2026-12-01).
             const Def* weapon = soundDef(db, e.def);
             const std::string cue = weapon != nullptr ? soundSlot(*weapon, "swing") : std::string();
+            // A creature with a strain of its own in every blow (`effort`: the Guess).
+            if (const std::string own = soundSlotOr(soundDefOfEntity(db, defOf, e.thing), "effort", ""); !own.empty()) out.push_back(soundOn(own, e.thing));
             if (!cue.empty()) out.push_back(soundOn(cue, e.thing));
             const std::string heavy = weapon != nullptr && e.count >= 1 ? soundSlot(*weapon, "swingHeavy") : std::string();
             if (!heavy.empty() && db.find("SoundCues", heavy) != nullptr) out.push_back(soundOn(heavy, e.thing));

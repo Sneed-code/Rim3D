@@ -85,7 +85,8 @@ Everything is one rule, in the game and in the film: the foot solver of the hive
 slides more than 4 mm, a hand sinks more than 12 mm, a joint jumps or limbs go more than 14 mm into one another; `pack.py` the GLB; `film.py` the film.
 **On the PC**: `party-guess.tar.gz` goes into `Rim3D_Codex`, then the steps codex-models and animal-art.
 
-Its voice is made (cues `Guess_Idle`, `Guess_Hurt`, `Guess_Death` and more, branch `hewip4`, docs/design/voices.md there). Until both branches are together it has the
-hive insects'; then set `visual.sound` idle, hurt and death in `Things/PartyLine.json` to those three.
+Its voice (cues `Guess_Idle`, `Guess_Hurt`, `Guess_Pain` when it goes down, `Guess_Effort` with every blow, `Guess_Death`) is made on branch
+`hewip4` (docs/design/voices.md there). Each slot lists its own cue first and the hive insects' after it, so it uses its own as soon as
+both branches are together. `Guess_Anger` and `Guess_Fear` have no moment in the game yet.
 
 Tests: `Tests/CustomsTests.cpp`. Bench: `./build/simrun --faction-raids N --raid-faction PartyLine`.

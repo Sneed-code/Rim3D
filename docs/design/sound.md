@@ -25,6 +25,9 @@ A def names its cues under `visual.sound.<slot>`. Inheritance merges it like the
 so a base def sets a default and a child overrides one slot. `tools/check_defs.py` fails on a cue
 that is not in `SoundCues`, and on a cue nothing uses (events below count as users).
 
+A slot may also be a list of cues, best first: the first that exists plays (settled once, when the defs load). It lets a
+creature name sounds that come on another branch, with a stand-in until then.
+
 | Def kind | Slots |
 | --- | --- |
 | Gun (Things) | `shot` per gun, `reload`, `switch` (on `GunBase`). Turrets: `shot` on the turret's gun def |
@@ -34,7 +37,7 @@ that is not in `SoundCues`, and on a cue nothing uses (events below count as use
 | Door | `open`, `close` |
 | Work buildings and benches | `work` (a smithy rings, a stove sizzles) |
 | Power, climate and fire buildings | `loop` while running (generator, heater, wind turbine, campfire, torch) |
-| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed` (humans), `burning` |
+| Human and animal pawns | `idle` (animals), `hurt`, `death`, `downed`, `effort` (with every blow it strikes), `burning` |
 | Weathers | `loop` (rain, heavy rain, wind, blizzard), `thunder` |
 | Biomes | `day`, `night` (ambience beds), `indoor`, `cave` |
 

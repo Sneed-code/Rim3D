@@ -399,6 +399,12 @@ def check_sound_cues(defs_by_kind):
                     continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
                     continue
+                if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
+                    known = [c for c in cue if isinstance(c, str) and c in cues]
+                    used.update(known)
+                    if not all(isinstance(c, str) for c in cue) or not known and slot != "effort":
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} lists no SoundCues def that exists")
+                    continue
                 if not isinstance(cue, str) or cue not in cues:
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:

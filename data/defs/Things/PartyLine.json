@@ -73,9 +73,11 @@
   },
   "visual": {
    "sound": {
-    "idle": "Animal_Chitinid_Idle",
-    "hurt": "Animal_Chitinid_Hurt",
-    "death": "Animal_Chitinid_Death",
+    "idle": ["Guess_Idle", "Animal_Chitinid_Idle"],
+    "hurt": ["Guess_Hurt", "Animal_Chitinid_Hurt"],
+    "downed": ["Guess_Pain", "Animal_Chitinid_Hurt"],
+    "effort": ["Guess_Effort"],
+    "death": ["Guess_Death", "Animal_Chitinid_Death"],
     "burning": "Pawn_Burning",
     "flesh": "Hit_Blade_Flesh"
    }
