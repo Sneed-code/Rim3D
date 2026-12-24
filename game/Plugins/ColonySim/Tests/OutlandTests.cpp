@@ -644,3 +644,58 @@ TEST_CASE("outland: nobody walks home into a pocket in the rock at the edge, and
         CHECK(home);
     }
 }
+
+TEST_CASE("outland: somebody sent past a side that is all rock leaves by another side and goes round, not back over the map") {
+    // From the edge cell it went in a straight line to where it was sent, right back across the map, and stood before the rock there until
+    // it starved (soak, tundra 300 seed 1159 day 2).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    float wx = 0.0f;
+    float wy = 0.0f;
+    OUTLAND_REQUIRE(outlandOpenPoint(sim, 6.0f, wx, wy));
+    const int row = static_cast<int>(wy);
+    const int w = sim.map().width();
+    // Rock along the north, the east and the south, and in the west as far as the open row.
+    for (int y = 0; y < w; ++y) {
+        for (int x = 0; x < w; ++x) {
+            if (y < 12 || y >= w - 2 || x >= w - 2 || (y < row && x < 40)) {
+                sim.editMap().setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+            }
+        }
+    }
+    float tx = 0.0f;
+    const float ty = -9.5f;
+    for (int x = 200; x < 250 && tx <= 0.0f; ++x) {
+        tx = swimmerFitsAt(sim.map(), static_cast<float>(x) + 0.5f, ty, kPawnRadius, 0) ? static_cast<float>(x) + 0.5f : 0.0f;
+    }
+    OUTLAND_REQUIRE(tx > 0.0f);
+    entt::registry& reg = sim.things().registry();
+    reg.get<Position>(pawn) = Position{5.5f, wy, 0};
+    reg.get<Needs>(pawn).food = 1.0f;
+    reg.get<Needs>(pawn).rest = 1.0f;
+    const uint64_t id = sim.submit(OutingCommand{pawn, tx, ty});
+    sim.step();
+    OUTLAND_REQUIRE(!outlandFailed(sim, id));
+    bool there = false;
+    bool deep = false;  // back over the map
+    for (int i = 0; i < 8000 && !there; ++i) {
+        sim.step();
+        const Position& p = reg.get<Position>(pawn);
+        const bool off = OutlandSystem::offMap(sim.map(), p.x, p.y);
+        deep = deep || (!off && p.x > 20.0f);
+        there = off && std::hypot(p.x - tx, p.y - ty) < 3.0f;
+    }
+    CHECK(there);
+    CHECK_FALSE(deep);
+
+    // Starving on the way out it turns round, wherever it is.
+    sim.submit(OutingCommand{pawn, wx, wy});
+    sim.stepMany(200);
+    reg.get<Needs>(pawn).food = 0.0f;
+    sim.step();
+    const Outing* o = reg.try_get<Outing>(pawn);
+    OUTLAND_REQUIRE(o != nullptr);
+    CHECK(o->leg == OutingLeg::Home);
+}
