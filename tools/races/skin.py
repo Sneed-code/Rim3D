@@ -71,7 +71,9 @@ class Sheet:
         uv = np.asarray(human.uv, "f4").copy()
         uv[:, 1] = 1 - uv[:, 1]
         im = np.zeros((size, size, data.shape[1]), "f4")
+        way = np.zeros((size, size, 6), "f4")        # how the surface runs on along the sheet's u and (upwards) v
         have = np.zeros((size, size), bool)
+        corner, share = np.zeros((size, size, 3), "i4"), np.zeros((size, size, 3), "f4")
         for q, t in zip(f, human.uv_faces):
             for a in ((0, 1, 2), (0, 2, 3)):
                 T, D = uv[t[list(a)]] * size - 0.5, data[q[list(a)]]
@@ -84,15 +86,23 @@ class Sheet:
                     continue
                 y, x = np.mgrid[lo[1]:hi[1], lo[0]:hi[0]]
                 dx, dy = x - T[0, 0], y - T[0, 1]
+                E1, E2 = c[q[a[1]]] - c[q[a[0]]], c[q[a[2]]] - c[q[a[0]]]
+                run = np.r_[E1 * e2[1] - E2 * e1[1], E1 * e2[0] - E2 * e1[0]] / det * size     # d/du, and d/dv up the sheet
                 b1, b2 = (dx * e2[1] - dy * e2[0]) / det, (dy * e1[0] - dx * e1[1]) / det
                 b0 = 1 - b1 - b2
                 ok = np.minimum(np.minimum(b0, b1), b2) > -1e-4 - 0.75 / max(np.sqrt(abs(det)), 1)
                 ok &= ~have[y, x] | (np.minimum(np.minimum(b0, b1), b2) >= 0)
                 if ok.any():
                     im[y[ok], x[ok]] = b0[ok, None] * D[0] + b1[ok, None] * D[1] + b2[ok, None] * D[2]
+                    way[y[ok], x[ok]] = run
+                    corner[y[ok], x[ok]], share[y[ok], x[ok]] = q[list(a)], np.clip(np.stack([b0[ok], b1[ok], b2[ok]], 1), 0, 1)
                     have[y[ok], x[ok]] = True
         self.have = have
         at = im[have]
+        self.way, self.corner, self.share = way[have].reshape(-1, 2, 3), corner[have], share[have]
+        self.share /= self.share.sum(1, keepdims=True)
+        y, x = np.nonzero(have)
+        self.at = np.stack([(x + 0.5) / size, 1 - (y + 0.5) / size], 1)
         self.p, self.n = at[:, :3].astype("f8"), at[:, 3:6]
         self.lips, self.ears, self.fnail, self.tnail = (at[:, 6 + k] for k in range(4))
         self.q = self.head.to(self.p).astype("f4")
@@ -122,6 +132,7 @@ class Sheet:
         back /= np.linalg.norm(back)
         back = back if back[2] > 0 else -back
         side = np.c_[np.sign(self.p[:, 0]) * self.n[:, 0], self.n[:, 1:]] @ back
+        self.on_arm = step(0.0, 0.28, self.arm + 0.05 * noise(self.p, 0.03, 90, 2))
         self.palm = np.where(hand, step(0.05, -0.45, side), 0)
         self.sole = np.where((self.leg > 0.95), step(-0.35, -0.75, self.n[:, 2]), 0)
         self.knuckle = np.zeros(len(self.p))
@@ -205,17 +216,17 @@ def patchy(s, m, cell, seed, hard=0.10):
 
 # ---------------------------------------------------------------- the races: (R, G, B, A) by texel
 def orc(s):
-    leather, own = s.cells(0.0050, 1)
-    fine, _ = s.cells(0.0024, 2)
+    leather, own = s.cells(0.0066, 1)
+    fine, _ = s.cells(0.0022, 2)
     back = step(0.1, 0.8, -s.front) * (1 - s.on_head * 0.3)
-    outer = step(0.0, 0.7, np.sign(s.p[:, 0]) * s.n[:, 0]) * (s.arm > 0)
+    outer = step(0.0, 0.7, np.sign(s.p[:, 0]) * s.n[:, 0]) * s.on_arm
     shoulder = step(s.joint["upperarm_l"][2] - 0.10, s.joint["upperarm_l"][2] + 0.09, s.p[:, 2]) * (1 - s.on_head)
     brow = bump(s.near([(0, -0.8, 2.4), (3.0, -0.4, 2.6), (5.2, 2.0, 2.2)]), 1.1)
     socket = bump(s.near([(1.6, 0.4, -0.4), (3.2, 0.2, -0.8), (4.6, 1.4, -0.4)]), 1.1)
     crown = step(2.0, 9.0, s.q[:, 2] + 0.35 * s.q[:, 1]) * s.on_head
     dark = np.clip(0.50 * back + 0.42 * outer + 0.45 * shoulder + 0.6 * brow + 0.65 * socket + 0.45 * crown + 0.42 * step(0.85, 1.25, s.arm) + 0.45 * step(0.6, 1, s.leg), 0, 1)
     dark = 0.62 * patchy(s, dark * 0.78, 0.045, 5) + 0.30 * patchy(s, dark * 0.62 + 0.12, 0.013, 6) + 0.25 * socket + 0.30 * s.knuckle
-    belly = step(0.2, 0.9, s.front) * (1 - s.on_head) * (s.arm < 0.02) + 0.65 * (s.arm > 0) * (1 - outer) * 0.8
+    belly = step(0.2, 0.9, s.front) * (1 - s.on_head) * (1 - s.on_arm) + 0.52 * s.on_arm * (1 - outer)
     jaw = step(-6.0, -10.5, s.q[:, 2]) * step(8.0, 3.0, s.q[:, 1]) * s.on_head
     pale = np.clip(0.75 * belly + 0.55 * jaw + 0.9 * s.palm + 0.9 * s.sole, 0, 1)
     pale = 0.65 * patchy(s, pale * 0.8, 0.035, 9) * pale + 0.35 * pale
@@ -223,9 +234,12 @@ def orc(s):
     blood = np.clip(0.95 * s.lips + 0.45 * nose + 0.45 * s.ears * step(0.4, 0.9, noise(s.p, 0.03, 3) * 0.3 + 0.6) + 0.5 * s.knuckle + 0.35 * socket + 0.25 * s.palm, 0, 1)
     f = folds(s, ((FOREHEAD, 0.95), (FROWN, 1.0), (NOSE, 0.85), (SMILE, 0.9), (CROW, 0.7), (BAGS, 0.75), (CHIN, 0.7), (NECK, 0.8)), 0.16)
     f = np.maximum(f, 0.55 * folds(s, ((FOREHEAD, 0.95), (FROWN, 1.0), (NOSE, 0.85), (SMILE, 0.9), (NECK, 0.8)), 0.42))
-    much = np.clip(0.35 + 0.5 * back + 0.5 * shoulder + 0.5 * outer + 0.3 * s.on_head, 0, 1) * (1 - 0.8 * s.lips) * (1 - 0.6 * belly)
-    plate = step(0.02, 0.34, leather) * (0.80 + 0.2 * own)
-    relief = 0.5 + 0.24 * much * (plate - 0.62) + 0.10 * (step(0.02, 0.4, fine) - 0.6) - 0.40 * f + 0.05 * noise(s.p, 0.02, 4, 2)
+    nape = step(5.0, 10.0, s.q[:, 1]) * step(-3.0, -8.0, s.q[:, 2]) * step(-26, -16, s.q[:, 2])
+    much = np.clip(0.06 + 0.55 * back * (1 - s.on_head) + 0.6 * shoulder + 0.55 * outer + 0.7 * nape + 0.35 * brow, 0, 1) * (1 - 0.8 * s.lips) * (1 - 0.6 * belly)
+    much = much * (0.45 + 0.55 * patchy(s, np.full(len(s.p), 0.62), 0.05, 7, 0.25))
+    plate = step(0.0, 0.55, leather + 0.10 * noise(s.p, 0.003, 8)) * (0.70 + 0.3 * own)
+    pore = step(0.02, 0.45, fine) - 0.62
+    relief = 0.5 + 0.19 * much * (plate - 0.60) + 0.085 * pore * (0.6 + 0.4 * noise(s.p, 0.018, 13)) - 0.40 * f + 0.07 * noise(s.p, 0.012, 4, 3)
     return dark, blood, pale, relief
 
 
@@ -233,7 +247,7 @@ def imp(s):
     scale, own = s.cells(0.0040, 11)
     fine, _ = s.cells(0.0021, 12)
     # soot from the hands up the arms and from the feet up the legs, its edge in tongues like something burnt
-    lick = 0.16 * noise(s.p * np.array([1, 1, 0.45]), 0.030, 14, 3)
+    lick = 0.20 * noise(s.p * np.array([1, 1, 0.45]), 0.030, 14, 4, 0.6)
     hands = step(0.62, 1.02, s.arm + lick) * (s.arm > 0)
     feet = step(0.58, 0.96, s.leg + lick) * (s.leg > 0)
     tips = s.ears * step(6.5, 13.0, np.abs(s.q[:, 0]) * 0.3 + s.q[:, 1] * 0.35 + s.q[:, 2] + 4 + 6 * lick)
@@ -244,14 +258,14 @@ def imp(s):
     dark = np.clip(np.maximum(hands, feet) * 0.95 + 0.9 * tips + 0.75 * patchy(s, ridge * 0.9, 0.006, 21) + 0.62 * np.clip(socket, 0, 1) + 0.6 * patchy(s, spine * 0.9, 0.012, 22) + 0.45 * patchy(s, shoulder * 0.62, 0.010, 23), 0, 1)
     freckle = patchy(s, 0.17 + 0.16 * step(0.3, 0.6, s.arm) + 0.10 * shoulder, 0.0048, 24, 0.05) * (1 - s.lips)
     dark = np.maximum(dark, 0.40 * freckle)
-    throat = step(0.1, 0.8, s.front) * (1 - s.on_head) * (s.arm < 0.03) * step(0.9, 0.3, s.leg) + 0.6 * step(-6.5, -11.0, s.q[:, 2]) * s.on_head * step(8, 3, s.q[:, 1])
+    throat = step(0.1, 0.8, s.front) * (1 - s.on_head) * (1 - s.on_arm) * step(0.9, 0.3, s.leg) + 0.6 * step(-6.5, -11.0, s.q[:, 2]) * s.on_head * step(8, 3, s.q[:, 1])
     pale = np.clip(throat, 0, 1)
-    pale = pale * (0.35 + 0.5 * patchy(s, pale * 0.8, 0.03, 25)) + 0.35 * bump(s.near([(4.6, 2.4, -2.4), (6.0, 4.0, -1.2)]), 0.8)
+    pale = pale * (0.15 + 0.45 * patchy(s, pale * 0.75, 0.03, 25)) + 0.35 * bump(s.near([(4.6, 2.4, -2.4), (6.0, 4.0, -1.2)]), 0.8)
     blood = np.clip(0.9 * s.lips + 0.6 * s.ears * (1 - tips) + 0.5 * bump(s.near([(0, -2.2, -3.2), (0.9, -1.4, -3.5)]), 1.0) + 0.45 * bump(s.near([(3.6, 1.0, -3.6), (4.8, 2.4, -4.0)]), 1.3), 0, 1)
     f = folds(s, ((FROWN, 0.8), (SMILE, 0.45), (CROW, 0.45), (BAGS[:1], 0.4), (NECK, 0.35)), 0.13)
     much = np.clip(0.16 + 1.0 * np.maximum(hands, feet) + 0.9 * ridge + 0.7 * spine + 0.6 * shoulder, 0, 1) * (1 - 0.9 * s.lips) * (1 - 0.7 * np.maximum(s.palm, s.sole))
     plate = step(0.02, 0.30, scale) * (0.75 + 0.25 * own)
-    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
+    relief = 0.5 + 0.30 * much * (plate - 0.6) + 0.06 * noise(s.p, 0.010, 26, 3) + 0.085 * (step(0.02, 0.4, fine) - 0.6) - 0.34 * f + 0.35 * s.knuckle * 0.2
     return dark, blood, pale, relief
 
 
@@ -270,7 +284,7 @@ def drow(s):
     pale = np.clip(0.55 * bone + 0.75 * s.palm + 0.75 * s.sole + 0.26 * step(0.3, 0.9, s.front) * (1 - s.on_head) + 0.16 * patchy(s, np.full(len(s.p), 0.40), 0.028, 37), 0, 1)
     blood = np.clip(0.85 * s.lips + 0.75 * s.ears * (1 - tips) + 0.4 * bump(s.near([(0, -2.3, -3.2), (1.0, -1.3, -3.5)]), 0.8) + 0.55 * s.knuckle + 0.35 * bump(s.near([(3.9, 1.2, -3.0), (5.0, 2.6, -3.0)]), 1.2) + 0.3 * under, 0, 1)
     f = folds(s, ((FROWN[:1], 0.25), (SMILE, 0.28), (CROW, 0.18), (BAGS[:1], 0.25), (NECK, 0.25)), 0.12)
-    relief = 0.5 + 0.050 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
+    relief = 0.5 + 0.04 * noise(s.p, 0.011, 38, 3) + 0.085 * (step(0.02, 0.45, fine) - 0.6) * (1 - 0.7 * s.lips) - 0.26 * f + 0.03 * vein
     return dark, blood, pale, relief
 
 
@@ -293,14 +307,14 @@ def ash(s):
     fine, _ = s.cells(0.0036, 62)
     line = step(0.075, 0.0, crack + 0.05 * noise(s.p, 0.006, 63))
     where = np.clip(0.55 * step(0.2, 0.9, s.arm) + 0.55 * step(0.3, 0.9, s.leg) + 0.5 * step(0.2, 0.8, -s.front) * (1 - s.on_head) + 0.30 * step(4.0, 8.5, s.q[:, 2]) * s.on_head + 0.10, 0, 1)
-    broken = patchy(s, where * 0.75, 0.045, 64)
+    broken = patchy(s, where * 0.75, 0.045, 64, 0.30)
     socket = bump(s.near([(1.4, 0.4, 0.2), (3.1, 0.2, 0.6), (4.8, 1.4, 0.2)]), 0.8) + bump(s.near([(1.7, 0.2, -0.8), (3.2, 0.0, -1.1), (4.6, 1.2, -0.6)]), 0.8)
     hollow = bump(s.near([(4.4, 2.6, -4.2), (4.6, 3.4, -6.2)]), 1.4) + bump(s.near([(5.6, 4.0, 2.6), (5.7, 4.2, 4.6)]), 1.2)
-    dark = np.clip(0.55 * line * broken + 0.65 * np.clip(socket, 0, 1) + 0.35 * hollow + 0.45 * step(1.2, 1.9, s.arm) + 0.35 * s.lips + 0.28 * patchy(s, np.full(len(s.p), 0.40), 0.016, 65), 0, 1)
-    pale = np.clip(0.55 * patchy(s, np.full(len(s.p), 0.36) + 0.18 * step(0.3, 0.9, s.n[:, 2]), 0.020, 66) + 0.4 * s.palm + 0.25 * broken * own, 0, 1)
+    dark = np.clip(0.55 * line * broken + 0.65 * np.clip(socket, 0, 1) + 0.35 * hollow + 0.45 * step(1.2, 1.9, s.arm) + 0.35 * s.lips + 0.24 * patchy(s, np.full(len(s.p), 0.40), 0.012, 65, 0.22), 0, 1)
+    pale = np.clip(0.42 * patchy(s, np.full(len(s.p), 0.38) + 0.18 * step(0.3, 0.9, s.n[:, 2]), 0.011, 66, 0.24) + 0.4 * s.palm + 0.25 * broken * own, 0, 1)
     blood = np.clip(0.35 * s.lips + 0.35 * s.ears + 0.55 * bump(s.near([(1.6, 0.0, -0.5), (3.2, -0.1, -0.75), (4.5, 1.1, -0.3)]), 0.35) + 0.25 * s.knuckle, 0, 1)
     f = folds(s, ((FOREHEAD, 0.45), (FROWN, 0.6), (SMILE, 0.8), (CROW, 0.6), (BAGS, 0.8), (NECK, 0.6)), 0.13)
-    relief = 0.5 - 0.22 * line * broken + 0.09 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
+    relief = 0.5 - 0.22 * line * broken + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
     return dark, blood, pale, relief
 
 
@@ -321,20 +335,20 @@ def frost(s):
     fine, own = s.cells(0.0032, 91)
     chap = bump(s.near([(3.4, 0.6, -3.0), (5.2, 2.6, -2.6)]), 1.6)
     nose = bump(s.near([(0, -2.2, -3.2), (1.2, -1.0, -3.7)]), 1.3)
-    blood = np.clip(0.6 * s.lips + 0.75 * patchy(s, chap * 0.85, 0.008, 92) + 0.75 * nose + 0.8 * s.ears + 0.6 * s.knuckle + 0.3 * step(1.2, 1.7, s.arm), 0, 1)
+    blood = np.clip(0.6 * s.lips + 0.30 * patchy(s, chap * 0.62, 0.006, 92) + 0.12 * chap + 0.45 * nose + 0.8 * s.ears + 0.6 * s.knuckle + 0.3 * step(1.2, 1.7, s.arm), 0, 1)
     dark = np.clip(0.30 * patchy(s, np.full(len(s.p), 0.36), 0.02, 93) + 0.45 * step(1.1, 1.6, s.arm) * (1 - s.palm) + 0.4 * step(0.4, 1, s.toes), 0, 1)
     pale = np.clip(0.35 * patchy(s, np.full(len(s.p), 0.42), 0.026, 94) + 0.4 * s.palm, 0, 1)
     f = folds(s, ((FOREHEAD, 0.6), (FROWN, 0.6), (SMILE, 0.7), (CROW, 0.9), (BAGS, 0.6), (NECK, 0.5)), 0.14)
-    relief = 0.5 + 0.10 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
+    relief = 0.5 + 0.055 * (step(0.02, 0.4, fine) - 0.6) - 0.36 * f
     return dark, blood, pale, relief
 
 
 RULES = dict(orc=orc, imp=imp, drow=drow, delver=delver, ash=ash, war=war, frost=frost)
 # As the game has them (RaceArt.h): the skin as made (the person's own slider), its dark, its pale, how blood tints it. sRGB.
 COLOURS = {
-    "orc": dict(skin=(0.43, 0.45, 0.33), dark=(0.23, 0.255, 0.185), pale=(0.57, 0.545, 0.42), blood=(1.18, 0.70, 0.66), relief=0.9, rough=1.05),
-    "imp": dict(skin=(0.56, 0.235, 0.17), dark=(0.135, 0.095, 0.09), pale=(0.68, 0.39, 0.27), blood=(1.25, 0.62, 0.50), relief=0.8, rough=0.95),
-    "drow": dict(skin=(0.325, 0.285, 0.345), dark=(0.165, 0.135, 0.185), pale=(0.455, 0.415, 0.475), blood=(1.30, 0.80, 1.02), relief=0.5, rough=0.92),
+    "orc": dict(skin=(0.43, 0.45, 0.33), dark=(0.23, 0.255, 0.185), pale=(0.57, 0.545, 0.42), blood=(1.18, 0.70, 0.66), relief=0.9, rough=1.22),
+    "imp": dict(skin=(0.49, 0.185, 0.15), dark=(0.125, 0.085, 0.083), pale=(0.60, 0.31, 0.225), blood=(1.12, 0.62, 0.56), relief=0.8, rough=1.08),
+    "drow": dict(skin=(0.325, 0.285, 0.345), dark=(0.165, 0.135, 0.185), pale=(0.455, 0.415, 0.475), blood=(1.30, 0.80, 1.02), relief=0.6, rough=1.10),
     "delver": dict(skin=(0.62, 0.59, 0.575), dark=(0.36, 0.33, 0.32), pale=(0.70, 0.68, 0.66), blood=(1.22, 0.78, 0.74), relief=0.8, rough=1.05),
     "ash": dict(skin=(0.44, 0.45, 0.465), dark=(0.21, 0.215, 0.235), pale=(0.60, 0.60, 0.60), blood=(1.25, 0.72, 0.72), relief=0.8, rough=1.12),
     "war": dict(skin=(0.72, 0.565, 0.47), dark=(0.45, 0.33, 0.28), pale=(0.80, 0.66, 0.57), blood=(1.16, 0.80, 0.74), relief=0.7, rough=1.0),

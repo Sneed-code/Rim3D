@@ -116,7 +116,8 @@
         "tail": {
           "length": 0.8,
           "radius": 0.028,
-          "bones": 7
+          "bones": 7,
+          "rise": 0.003
         },
         "tusks": {
           "length": 0.036,
@@ -170,7 +171,8 @@
           "tail": {
             "length": 0.8,
             "radius": 0.022,
-            "taper": 0.3
+            "taper": 0.3,
+            "rise": 0.003
           }
         },
         "hair_bones": true,
@@ -280,7 +282,8 @@
           "tail": {
             "length": 0.004,
             "radius": 0.002,
-            "bones": 7
+            "bones": 7,
+            "rise": 0.003
           }
         },
         "OrcFace": {
@@ -5302,7 +5305,8 @@
         "tail": {
           "length": 0.8,
           "radius": 0.028,
-          "bones": 7
+          "bones": 7,
+          "rise": 0.0153
         },
         "tusks": {
           "length": 0.036,
@@ -5364,7 +5368,8 @@
           "tail": {
             "length": 0.8,
             "radius": 0.022,
-            "taper": 0.3
+            "taper": 0.3,
+            "rise": 0.0153
           }
         },
         "hair_bones": true,
@@ -5464,7 +5469,8 @@
           "tail": {
             "length": 0.004,
             "radius": 0.002,
-            "bones": 7
+            "bones": 7,
+            "rise": 0.0153
           }
         },
         "OrcFace": {

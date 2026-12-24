@@ -87,7 +87,7 @@ RACES = {
                  "mouth-scale-horiz-incr": 0.75, "mouth-lowerlip-volume-decr": 0.4, "mouth-upperlip-volume-decr": 0.4,
                  "mouth-angles-up": 0.35, "forehead-temple-incr": 0.5, "eyebrows-angle-up": 0.6,
                  **both("cheek-bones-incr", 1.0), **both("cheek-volume-decr", 0.9), **both("cheek-inner-decr", 0.6),
-                 **both("cheek-trans-up", 0.4), **both("eye-scale-incr", 0.75), **both("eye-corner2-up", 1.0),
+                 **both("cheek-trans-up", 0.4), **both("eye-height2-decr", 0.4), **both("eye-scale-incr", 0.6), **both("eye-corner2-up", 1.0),
                  **both("eye-corner1-down", 0.35), **both("ear-shape-pointed", 0.7), **both("ear-scale-incr", 0.5)},
         "body": {"neck-scale-horiz-decr": 0.6, "neck-scale-depth-decr": 0.3, "torso-scale-depth-decr": 0.3,
                  **both("lowerarm-scale-horiz-decr", 0.4), **both("lowerleg-scale-horiz-decr", 0.4), "measure-waist-circ-decr": 0.5},
@@ -119,22 +119,22 @@ RACES = {
                  "nose-scale-horiz-decr": 0.6, "nose-width1-decr": 0.4, "nose-width2-decr": 0.5, "nose-hump-decr": 0.2,
                  "nose-flaring-decr": 0.3, "nose-greek-incr": 0.35, "mouth-lowerlip-volume-incr": 0.45,
                  "mouth-upperlip-volume-incr": 0.45, "mouth-cupidsbow-incr": 0.5, "mouth-scale-horiz-decr": 0.15,
-                 "eyebrows-angle-up": 0.75, "eyebrows-trans-up": 0.3,
+                 "eyebrows-angle-up": 0.45, **both("eye-height1-decr", 0.5), **both("eye-height2-decr", 0.9), **both("eye-height3-decr", 0.7),
                  **both("cheek-bones-incr", 0.8), **both("cheek-volume-decr", 0.75), **both("cheek-trans-up", 0.6),
-                 **both("eye-scale-incr", 0.35), **both("eye-corner2-up", 0.8), **both("eye-corner1-down", 0.2),
+                 **both("eye-scale-incr", 0.2), **both("eye-corner2-up", 0.9), **both("eye-corner1-down", 0.2),
                  **both("ear-shape-pointed", 0.8)},
         "body": {"neck-scale-horiz-decr": 0.7, "neck-scale-depth-decr": 0.4, "torso-scale-depth-decr": 0.25,
                  "measure-waist-circ-decr": 0.4, **both("lowerarm-scale-horiz-decr", 0.3)},
         "hands": {**both("hand-fingers-length-incr", 0.9), **both("hand-fingers-diameter-decr", 0.6)},
         "feet": {**both("foot-scale-horiz-decr", 0.5)},
         "bones": [
-            push((4.4, 1.4, 2.4), (1.4, 1.8, 0.8), (0.10, -0.30, 0.28)),    # the brow's outer end high
-            push((5.7, 3.2, -1.7), (1.5, 2.2, 0.9), (0.38, -0.42, 0.25)),   # cheekbones
+            push((4.4, 1.4, 2.4), (1.4, 1.8, 0.8), (0.10, -0.30, 0.12)),    # the brow's outer end high
+            push((5.7, 3.2, -1.7), (1.8, 2.4, 1.2), (0.30, -0.38, 0.20)),   # cheekbones
             push((4.7, 3.4, -5.0), (1.6, 2.6, 1.7), (-0.55, 0.30, 0)),      # hollow under them
             push((5.8, 7.6, -7.0), (2.4, 3.4, 2.8), (-0.40, 0, 0.15)),      # a fine jaw
             push((0, 0.8, -10.6), (1.8, 2.4, 1.6), (0, -0.30, -0.35)),
         ],
-        "ears": {"length": 0.118, "up": 24.0, "back": 60.0, "slim": 0.55},
+        "ears": {"length": 0.104, "up": 27.0, "back": 58.0, "slim": 0.34},
         "f": {"soft": 0.85, "builds": {"Thin": 0.35, "Muscular": 0.25}},
         "builds": {"Thin": 0.35, "Muscular": 0.4},
     },
@@ -288,11 +288,13 @@ def shapes(human, race, sex):
         out[part] = mh_builds.metres(d)
     head = Head(human, p)
     q = pushed(head, p + out["head"], r["bones"], r.get("soft", 1.0))
+    before = q.copy()        # the long ears are a part of their own: a hat that comes down over them takes them off
     if r.get("ears"):
         joint = p[human.joint_verts["head"]].mean(0)
         skin = q[:mh_builds.SKIN]
         q[:mh_builds.SKIN] = long_ears(skin, np.array([joint[0], joint[1], joint[2] + out["head"][human.joint_verts["head"]].mean(0)[2]]), **r["ears"])
-    out["head"] = q - p
+    out["ears"] = q - before
+    out["head"] = before - p
     # Nothing of the head's reaches the shoulders, and the body's ends under the jaw.
     neck, top = p[human.joint_verts["neck_01"]].mean(0)[2], p[human.joint_verts["head"]].mean(0)[2]
     fade = np.clip((p[:, 2] - neck) / (top - neck), 0, 1)
@@ -301,9 +303,17 @@ def shapes(human, race, sex):
     return out
 
 
+def morph(race, part):
+    """The creator morph's name (creator.json, RaceArt.h)."""
+    return "Race" + race.capitalize() + part.capitalize()
+
+
 def main(data):
     human = mh_builds.Human(data)
     os.makedirs(OUT, exist_ok=True)
+    for sex in "fm":        # the plain skin the parts were made on, to find the same place on the finished body
+        skin = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))[:mh_builds.SKIN]
+        np.savez_compressed(os.path.join(OUT, f"skin_{sex}.npz"), p=skin.astype("f4"))
     for race in RACES:
         for sex in "fm":
             for part, d in shapes(human, race, sex).items():
