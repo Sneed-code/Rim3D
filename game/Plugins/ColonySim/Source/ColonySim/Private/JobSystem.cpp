@@ -2826,7 +2826,7 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
         case JobStepKind::ChatWork:
             return chatWork(pawn, job, why);
         case JobStepKind::AttendInvite:
-            return attendInvite(pawn, job);
+            return attendInvite(pawn, job, why);
         case JobStepKind::AttendWork:
             return attendWork(pawn, job, why);
         case JobStepKind::HuntWork:

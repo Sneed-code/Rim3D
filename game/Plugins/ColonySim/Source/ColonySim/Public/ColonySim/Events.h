@@ -234,6 +234,8 @@ enum class EventType : uint8_t {
     // The main story (docs/design/story.md).
     StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
     StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
+    PersonaSpoke,    // the ship's persona said something (docs/design/persona.md): `def` its Personas def, `message` the id of its words there
+                     // (personaWords), `count` 1 when it spoke up by itself, 0 when it was asked
     // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
     // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
     // `cell` is then 0, 0.
@@ -304,6 +306,15 @@ enum class EventType : uint8_t {
     FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
     WildlifeNews,    // how a kind of wild animal is doing round here (docs/design/wildlife.md): `def` the kind, `count` heads left, `message`
                      // "gone", "nearly gone", "few left", "back", "herds coming", "herds going" or "in the crops" (`cell` where)
+    Mind,            // an ability at work (docs/design/abilities.md): `thing` who, `target` what they hold, `def` its def, (x, y, z) where,
+                     // `count` its weight in kilograms, `message` "strain", "lift", "throw" (`amount` metres a second), "lower", "down",
+                     // "drop" (let go on purpose), "spent" (held as long as it can be) or "broken" (concentration lost)
+    ThingImpact,     // a flung thing struck something: `thing` it, `def` its def, `target` what, `amount` metres a second, `count` its weight
+                     // in kilograms, (x, y, z) where, `message` "ground", "wall", "pawn", "loose", "roof", "water" or "rest" (it lies
+                     // still), `part` what it is made of (FlungStuff)
+    ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
+                     // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
+    ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
 };
 
 // What stopped a projectile (ProjectileHit).
@@ -476,7 +487,8 @@ struct Event {
     // `thing` and `def`; `target` the pawn struck (or the one aimed at if none was), `hit` Pawn, Armor
     // (deflected), Building or None, `part` and `amount` as for ProjectileHit, (x, y, z) where the
     // strike ended. Health events follow a hit. MeleeSwing `count`: 1 a heavy blow, 2 an execution (sneed 2026-12-01),
-    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off).
+    // else 0; MeleeHit `count` 3: the execution's blow (it kills; the head comes off), 4: a critical blow (a riposte, a backstab, a
+    // stab at one on the ground) or one that downed or killed whom it struck.
     // RaidArrived: `squad` its id, `message` the Factions def, `count` its pawns, `amount` its raid
     // points, `cell` where it walked in. SquadChanged: `squad`, `message` the new state ("Advance",
     // "Hold", "FallBack", "Rout", or "gave up" for a rout because time ran out), `count` its pawns.

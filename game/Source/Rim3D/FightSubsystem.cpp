@@ -1,8 +1,11 @@
 #include "FightSubsystem.h"
+
+#include "GameClock.h"
 #include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
 
+#include "AbilitySubsystem.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 
@@ -46,6 +49,7 @@
 
 #include "ColonyHudStyle.h"
 #include "KeyBindings.h"
+#include "LooseSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -290,36 +294,7 @@ namespace
 		}
 		// The ground: its floor, else its terrain.
 		const FVector Local = (At - Bridge->GetWorldOrigin()) / 100.0;
-		const colony::CellPos Cell{FMath::FloorToInt32(Local.X), FMath::FloorToInt32(Local.Y), 0};
-		if (!Sim->map().inBounds(Cell))
-		{
-			return EImpactDust::Soil;
-		}
-		if (const colony::DefId Floor = Sim->floors().at(Cell); Floor.valid())
-		{
-			const std::string Step = colony::soundStepCue(*Defs, Floor);
-			if (Step == "Step_Wood")
-			{
-				return EImpactDust::Wood;
-			}
-			if (Step == "Step_Metal")
-			{
-				return EImpactDust::Metal;
-			}
-			return EImpactDust::Stone;
-		}
-		switch (Sim->map().terrain(Cell))
-		{
-			case colony::Terrain::Sand: return EImpactDust::Sand;
-			case colony::Terrain::Rock:
-			case colony::Terrain::RoughStone: return EImpactDust::Stone;
-			case colony::Terrain::Water:
-			case colony::Terrain::ShallowWater: return EImpactDust::Water;
-			case colony::Terrain::Marsh:
-			case colony::Terrain::Mud: return EImpactDust::Mud;
-			case colony::Terrain::UpperFloor: return EImpactDust::Wood;
-			default: return EImpactDust::Soil;
-		}
+		return UBlastFxSubsystem::DustOf(*Bridge, static_cast<float>(Local.X), static_cast<float>(Local.Y), 0);
 	}
 
 	void FightText(const FString& Text)
@@ -1168,6 +1143,7 @@ void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float S
 			}
 		}
 		Plate->SetRestAxis(FVector::UpVector);  // it comes to rest lying flat
+		Plate->SetMade(colony::loose::Kind::Metal);
 		Plate->Throw(Out * Random.FRandRange(350.0f, 650.0f), FRotator(Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-360.0f, 360.0f)),
 			static_cast<float>(PlateScale.Z) * 50.0f + 0.5f, false);
 		Plate->SetLifeSpan(45.0f);
@@ -2088,6 +2064,7 @@ void UFightSubsystem::SpawnWoodChips(const FVector& At, const FVector& Back, int
 			}
 		}
 		Chip->SetRestAxis(FVector::UpVector);
+		Chip->SetMade(colony::loose::Kind::Wood);
 		Chip->Throw(Out * Random.FRandRange(250.0f, 600.0f), FRotator(Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-600.0f, 600.0f)),
 			0.3f, false);
 		Chip->SetLifeSpan(25.0f);
@@ -3243,9 +3220,13 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 	{
 		const FVector Dir = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		const float Speed = FMath::Clamp(260.0f + 12.0f * FMath::Max(Amount, 0.0f), 260.0f, 700.0f);
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			SeveredPiecesPushed += Loose->Blow(At, 35.0f, Dir + FVector(0.0, 0.0, 0.3), FMath::Max(4.0f, Amount) * Loose->GetRules().blowNs);
+		}
 		for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 		{
-			if (ASeveredPieceActor* Piece = Pair.Value.Get(); Piece && FVector::Dist(Piece->GetActorLocation(), At) < Piece->GetReachCm() + 25.0f)
+			if (ASeveredPieceActor* Piece = Pair.Value.Get(); Piece && !Piece->IsLoose() && FVector::Dist(Piece->GetActorLocation(), At) < Piece->GetReachCm() + 25.0f)
 			{
 				Piece->Push(Dir * Speed + FVector(0.0, 0.0, Speed * 0.4f), At);
 				++SeveredPiecesPushed;
@@ -3414,10 +3395,21 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
 	if (Sounds && (!bJaws || What == TEXT("snap")))
 	{
-		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
-		if (Event.amount > 1.5f || bJaws)
+		const FString Under = bGround ? Sounds->SurfaceAt(At, Level) : FString();
+		const TCHAR* Cue = bGround ? (Under == TEXT("Stone") ? TEXT("Hit_Blunt_Stone") : Under == TEXT("Wood") ? TEXT("Hit_Blunt_Wood") : Under == TEXT("Steel") ? TEXT("Hit_Blunt_Steel") : TEXT("Hit_Blunt_Dirt")) : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		if (bJaws)
 		{
 			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);
+		}
+		else if (Event.amount > 1.5f)
+		{
+			// A body of about 75 kg: louder the harder it lands, and always a body under it.
+			const float Energy = 6.1f * Event.amount;
+			Sounds->PlayBlow(Cue, At, Energy, 75.0f);
+			if (bGround || bWall)
+			{
+				Sounds->PlayBlow(TEXT("Flesh_Blunt"), At, Energy, 75.0f, 0.7f);
+			}
 		}
 	}
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())
@@ -3551,12 +3543,17 @@ void UFightSubsystem::NoteExecution(colony::Entity Attacker, colony::Entity Vict
 
 void UFightSubsystem::PushSeveredPieces(const FVector& From, const FVector& To, const FVector& Dir, float Damage)
 {
+	// The first loose thing in its way takes it, whatever it is, by its own shape and weight.
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Shot(From, To, Damage))
+	{
+		++SeveredPiecesPushed;
+	}
 	// A bullet whose line passes through a severed limb or head knocks it along (cosmetic: the sim's bullet goes on to
 	// what it hit). A rifle round sends a forearm about 2.5 m/s; more damage, harder.
 	for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 	{
 		ASeveredPieceActor* Piece = Pair.Value.Get();
-		if (!Piece)
+		if (!Piece || Piece->IsLoose())
 		{
 			continue;
 		}
@@ -3579,12 +3576,14 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 	UWorld* World = GetWorld();
 	TArray<AGoreGibActor*> Gibs;
 	AGoreGibActor::GetLive(World, Gibs);
+	// What the one rule for loose things moves is walked into and struck there, by its weight (ULooseSubsystem).
+	Gibs.RemoveAll([](const AGoreGibActor* Gib) { return Gib->IsLoose(); });
 	TArray<AGoreRopeActor*> Ropes;
 	AGoreRopeActor::GetLive(World, Ropes);
 	TArray<ASeveredPieceActor*> Pieces;
 	for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 	{
-		if (Pair.Value.IsValid())
+		if (Pair.Value.IsValid() && !Pair.Value->IsLoose())
 		{
 			Pieces.Add(Pair.Value.Get());
 		}
@@ -3595,7 +3594,7 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 		LastKicked.Reset();
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (auto It = LastKicked.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid() || Now - It.Value() > 2.0)
@@ -4580,6 +4579,9 @@ void UFightSubsystem::DrawHud()
 	const bool bMeleeWeapon = View && !bGun && View->weapon.valid() && Bridge->GetDefs();
 	const FString Slots = View && Weapons ? Weapons->DescribeCarried(*View) : FString();
 	const bool bBleeding = View && View->patchZone < 0 && !View->downed && !View->dead && Sim.health().worstBleedingZone(Pawn) >= 0;
+	// The abilities' bar stands at the foot of the screen; everything else down there goes above it (docs/design/abilities.md).
+	const UAbilitySubsystem* Abilities = GetWorld()->GetSubsystem<UAbilitySubsystem>();
+	const float BarRoom = Abilities ? Abilities->GetBarRoom() : 0.0f;
 	const bool bGunBox = View && !Protagonist->IsBuildUiOpen() && (bGun || bMeleeWeapon || EquipMessageSeconds > 0.0f || View->grenades > 0 || View->patchZone >= 0 || bBleeding || !Slots.IsEmpty());
 	// Riding a drone: its keys instead of the gun's (sneed 2026-12-03, aircraft.md).
 	// On a horse, or in a seat where it shoots its own gun, the gun's box stays and the riding keys go above it (riding.md).
@@ -4589,7 +4591,7 @@ void UFightSubsystem::DrawHud()
 	if (bRides && !Protagonist->IsBuildUiOpen())
 	{
 		const float RideLift = bRiding || !bGunBox ? 0.0f : 90.0f * Scale;  // over the gun's box
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - RideLift - BarRoom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightRide", nullptr, PanelFlags))
 		{
@@ -4636,7 +4638,7 @@ void UFightSubsystem::DrawHud()
 	}
 	if (bGunBox && !bRiding)
 	{
-		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+		ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Viewport->Size.y - Margin - BarRoom), ImGuiCond_Always, ImVec2(0.5f, 1.0f));
 		ImGui::SetNextWindowBgAlpha(0.6f);
 		if (ImGui::Begin("##FightGun", nullptr, PanelFlags))
 		{

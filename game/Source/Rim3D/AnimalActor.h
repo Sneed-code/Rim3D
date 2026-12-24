@@ -77,6 +77,10 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** What to hang a pack or a harness on (docs/design/convoys.md): the drawn body, the bone of its back a saddle rides on, and
+	 *  where that bone is at rest in the actor's space at the drawn size. What is attached there never lags behind the clip.
+	 *  Null for a model that has no such bone. */
+	USceneComponent* GetPackBone(FName& OutBone, FTransform& OutRest) const;
 	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
 	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
 	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
@@ -182,6 +186,7 @@ private:
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
+	float StrikeHitIn = -1.0f;  // game seconds to the hit when the strike was last drawn, < 0 not yet
 	/** Whether a one-shot clip (strike, shot, leap, flinch) is playing out over the usual pose. */
 	bool bOneShot = false;
 	/** Picks the strike clip for the sim's tool and when in it the blow lands. */
@@ -409,6 +414,10 @@ public:
 	float GetWreckChassisTilt() const;
 	// How far its heaviest part sank since it died, as a share of how high it was (0 standing, 1 on the slab).
 	float GetWreckChassisDrop() const;
+	/** How far (cm) the lowest point of its heaviest part is over the slab it fell on; a large number if it can't be told. */
+	float GetWreckChassisClearance() const;
+	/** Its heaviest part lies on the ground: nothing holds it up any more. */
+	bool IsWreckChassisDown() const;
 	/** Times a still-standing wreck was helped down (its legs gave way). */
 	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;

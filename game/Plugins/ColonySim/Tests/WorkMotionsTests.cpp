@@ -98,7 +98,13 @@ const WorkMotion* motionNamed(const char* name) {
 
 TEST_CASE("Everyday motions: every motion in the defs is read, with its clips") {
     const MotionBook& book = motionTestBook();
-    CHECK(book.motions.size() == motionDefs()->idsOfKind("Motions").size());
+    // All but those whose clip is still to be filmed: its take is listed with 0 seconds.
+    size_t filmed = 0;
+    for (const DefId id : motionDefs()->idsOfKind("Motions")) {
+        const Def* take = motionDefs()->find("MotionTakes", motionDefs()->get(id).text("clip"));
+        filmed += take == nullptr || take->number("seconds", 0.0) > 0.0 ? 1 : 0;
+    }
+    CHECK(book.motions.size() == filmed);
     for (const WorkMotion& m : book.motions) {
         CAPTURE(m.name);
         const Def& def = motionDefs()->get(m.def);

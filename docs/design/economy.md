@@ -29,6 +29,7 @@ and `simrun --economy N` for long runs.
 - A full town's traders also bring more of a thing, an empty town's less.
 - A town your colony razes is out of it. A line blocked on a visited map stops the trains.
 - Far towns are only these numbers: about 0.1 ms a game day for the whole world. Saved in section `economy`; an older save starts it fresh.
+- Loads can be met on the way, guarded and robbed: [convoys.md](convoys.md).
 - Raid sizes use the plain market value, so prices don't change them.
 
 ## Checks: `simrun --economy N [--verbose]`
@@ -51,5 +52,5 @@ Measured 2026-12-24, 24 worlds of 480 days:
 A town's own shops (`TownBrain::buyFromTown`, `sellToTown`) are not connected to anything the player can do yet. Whoever connects them must
 charge by this economy too, or buying in the shop and selling to the trader next door makes money from nothing.
 
-Freight wagons and goods trains as things you can meet or rob on the map; orders from towns ("bring us medicine") as quests, for which
+Orders from towns ("bring us medicine") as quests, for which
 `tips` says what a town lacks.

@@ -639,7 +639,7 @@ HealthModel::HealthModel(const DefDatabase& database) : defs(database) {
         if (found != bodyIndex.end()) {
             kinds[id.value].body = found->second;
             kinds[id.value].healthScale = std::max(0.01f, static_cast<float>(def.number("race.baseHealthScale", 1.0)));
-            kinds[id.value].mechanical = def.flag("race.mechanical");
+            kinds[id.value].mechanical = def.flag("race.mechanical") || def.flag("race.unfeeling");  // unfeeling: the Guess (party-line.md)
         }
     }
 

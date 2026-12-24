@@ -9,7 +9,7 @@ On top of `mks6fz-empire`, never inside it. Its PR comes when the coordinator sa
   - Cloth read a third parameter collection, and Unreal draws a material with three in its plain default look. Its clock (`ClothGo`) now lives in MPC_Wind.
   - The kin's fur pictures use the engine's shared samplers: the skin material may have 16 of its own, and the skin rules, muscles and scales are in it too.
   - Veins: the person's slider and the muscular build together (the stronger one); the slider at nothing still means none.
-- **PC files first:** `t39zkd/kin_pack.zip` (the one of 12-24, 25,400,621 bytes or newer; the parts build needs its new raw files) to `assets/raw/kin`; `x9nzvn/harpy_pack.zip` (docs/status/x9nzvn.md); the packs in `mks6fz-empire.md`.
+- **PC files first:** `t39zkd/kin_pack.zip` (the one of 12-24, 25,400,621 bytes or newer; the parts build needs its new raw files) to `assets/raw/kin`; `x9nzvn/harpy_pack.zip` (the one of 12-24 3:32pm, 73,432,934 bytes or newer, with toe shapes; docs/status/x9nzvn.md); the packs in `mks6fz-empire.md`.
 - **Art steps, long:** creator-bodies, garments-fit, stumps-fit, kin-parts, suit-builds, makehuman-bodies, skin-rules, makehuman-garments, harpy-art, kin-art,
   suit-art, foliage-materials, cloth-art, metahuman-eyes, wet-look.
 - **Smokes:** newgame, creator, profile, flight, melee, motion, riding, sky, hud, load.

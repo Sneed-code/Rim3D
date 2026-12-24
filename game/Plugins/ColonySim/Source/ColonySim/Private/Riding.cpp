@@ -38,6 +38,7 @@ namespace {
 constexpr float kRideStepsPerSecond = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kRidePi = 3.14159265f;
 constexpr float kRideGravity = 9.81f;
+constexpr float kRideConvoySpeed = 4.4f;     // m/s: a truck with the towns' goods (Convoys.h)
 constexpr int kRideInputSteps = 6;        // the player's hands count for this many steps after the last PilotCommand
 constexpr int kRideMountUpSteps = 1800;   // a pawn on its way to a mount forgets it after this long
 constexpr int kRideStuckSteps = 60;       // a driver held up this long backs off...
@@ -1010,7 +1011,7 @@ void RidingSystem::prepare() {
         lookForTrips();
     }
     order_.clear();
-    for (const auto [e, m] : reg.view<const Mount>().each()) {
+    for (const auto [e, m] : reg.view<const Mount>(entt::exclude<Led>).each()) {
         const Rider* up = of(m.rider);
         if (up == nullptr || up->mount != e) {
             order_.push_back(e);  // its rider is gone from the game (destroyed, not killed)
@@ -1340,6 +1341,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
         const float dist = std::max(0.1f, std::sqrt(dx * dx + dy * dy));
         const bool flat = f != nullptr && (f->fallingBack || f->mode == FightMode::Flee);
         want = flat && s.boostSpeed > 0.0f ? s.boostSpeed : s.maxSpeed;
+        if (reg.all_of<Visitor>(pawn)) {
+            want = std::min(want, kRideConvoySpeed);  // goods on the road, with others behind
+        }
         const float brake = 0.6f * s.brake;
         const float off = std::fabs(rideAngleTo(a.yaw, std::atan2(dy, dx)));
         if (off > 0.15f) {

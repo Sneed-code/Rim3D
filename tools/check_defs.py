@@ -11,6 +11,7 @@ An optional argument checks another folder instead of data/defs (the importer's 
 with --no-references because their small samples leave references dangling).
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -121,6 +122,11 @@ REFERENCES = [
     ("Incidents", "leaves", "Things"),
     ("Incidents", "animals[]", "Things"),
     ("Quests", "after", "Quests"),
+    ("Quests", "persona", "Personas"),
+    ("Quests", "teaches[]", "Research"),
+    ("Personas", "topics[].starts", "Quests"),
+    ("Personas", "guide[].quest", "Quests"),
+    ("Things", "use.becomes", "Things"),
     ("Quests", "foes[]", "Factions"),
     ("Quests", "places[]", "SiteKinds"),
     ("Quests", "cargo[].thing", "Things"),
@@ -251,6 +257,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # telekinesis (UAbilitySubsystem plays these, docs/design/abilities.md)
+    "Mind_Break", "Mind_Hold", "Mind_Loose", "Mind_Strain", "Mind_Throw", "Mind_Thud",
     # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
     "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
@@ -371,6 +379,9 @@ def check_garment_cuts(defs_by_kind):
         for name, (file, entry) in kind_defs.items():
             visual = entry.get("visual")
             cuts = visual.get("cuts") if isinstance(visual, dict) else None
+            tear = visual.get("tear") if isinstance(visual, dict) else None
+            if tear is not None and tear not in ("Woven", "Knit", "Leather", "Plate"):  # how it tears (PawnTearOf)
+                problems.append(f"{file}: {kind} '{name}' visual.tear must be Woven, Knit, Leather or Plate")
             if cuts is None:
                 continue
             if not isinstance(cuts, list) or not all(isinstance(c, str) and c for c in cuts):
@@ -408,6 +419,12 @@ def check_sound_cues(defs_by_kind):
                     continue
                 if cue == "":  # an empty slot clears what the parent gives (a bow throws no spent case)
                     continue
+                if isinstance(cue, list):  # best first: the first that exists plays, so some may be missing
+                    known = [c for c in cue if isinstance(c, str) and c in cues]
+                    used.update(known)
+                    if not all(isinstance(c, str) for c in cue) or not known and slot != "effort":
+                        problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} lists no SoundCues def that exists")
+                    continue
                 if not isinstance(cue, str) or cue not in cues:
                     problems.append(f"{file}: {kind} '{name}' visual.sound.{slot} names unknown SoundCues def '{cue}'")
                 else:
@@ -439,6 +456,19 @@ def check_sound_cues(defs_by_kind):
                 problems.append(f"{file}: Soundscape '{rule.get('id')}' names unknown SoundCues def '{rule.get('cue')}'")
             else:
                 used.add(rule["cue"])
+    # The voices of the races (docs/design/voices.md, soundRaceCue): a Voices def has its lineage's name, and its cues follow
+    # from both. The Guess's cues wait for the Guess (docs/design/party-line.md).
+    lineages = defs_by_kind.get("Lineages", {})
+    for name, (file, entry) in defs_by_kind.get("Voices", {}).items():
+        if entry.get("abstract"):
+            continue
+        if name not in lineages:
+            problems.append(f"{file}: Voices '{name}' is not the name of a Lineages def")
+        used.update(cue for cue in cues if re.fullmatch(rf"Voice_{name}_[FM]_(Hurt|Pain|Death|Downed|Anger|Fear|Attack|Strong|Vicious|Block)", cue))
+    for name, (file, entry) in lineages.items():
+        if entry.get("voice") is not None and entry["voice"] not in defs_by_kind.get("Voices", {}):
+            problems.append(f"{file}: Lineages '{name}' voice names unknown Voices def '{entry['voice']}'")
+    used.update(cue for cue in cues if cue.startswith("Guess_"))
     for name, (file, entry) in cues.items():
         far = entry.get("far")
         if far is not None:  # the distant layer a shot or a blast turns into (sound.md "Distance layers")

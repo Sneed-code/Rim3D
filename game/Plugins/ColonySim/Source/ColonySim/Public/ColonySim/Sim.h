@@ -125,6 +125,7 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class TownChildren;
 class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
@@ -142,7 +143,11 @@ class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlungSystem;
+class AbilitySystem;
 class Economy;
+class ConvoySystem;
+struct ConvoyView;
 class FlightSystem;
 class AirdropSystem;
 class GlideSystem;
@@ -390,6 +395,7 @@ public:
     void writeSnapshot(Snapshot& out) const;
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
+    void personaHears();  // tells the ship's persona what happened this step
     int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
@@ -692,6 +698,9 @@ public:
     const CommanderSystem& commander() const { return *commander_; }
     AllySystem& allies() { return *allies_; }
     const AllySystem& allies() const { return *allies_; }
+    // The goods the towns send each other, met on this map (docs/design/convoys.md).
+    ConvoySystem& convoys() { return *convoys_; }
+    const ConvoySystem& convoys() const { return *convoys_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -737,11 +746,14 @@ public:
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
     // What the world's towns make, use and charge (docs/design/economy.md): the colony's sim with a world, else null.
     const Economy* economy() const { return economy_.get(); }
+    Economy* economy() { return economy_.get(); }
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
+    // The big city's children (docs/design/town-children.md); null on every other map.
+    const TownChildren* townChildren() const { return children_.get(); }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
@@ -770,6 +782,10 @@ public:
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
     // Riding animals and ground vehicles (docs/design/riding.md).
+    AbilitySystem& abilities() { return *abilities_; }
+    const AbilitySystem& abilities() const { return *abilities_; }
+    FlungSystem& flung() { return *flung_; }
+    const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
     NestSystem& nests() { return *nests_; }
@@ -1106,6 +1122,7 @@ private:
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
+    void viewConvoys(std::vector<ConvoyView>& out) const;  // Convoys.h, for the snapshot
     bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
     void stepAssault();
     void razeSettlement(int tile);
@@ -1156,6 +1173,11 @@ private:
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    // SimAbilities.cpp (docs/design/abilities.md).
+    void setUpAbilities();
+    void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
+    bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
+    void writeAbilities(Snapshot& out) const;
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1341,11 +1363,14 @@ private:
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
+    std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
+    std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;
@@ -1413,6 +1438,7 @@ private:
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back

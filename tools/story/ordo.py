@@ -730,15 +730,23 @@ def drawer(p, y, z, w, h, g, x=-.292):
     p.add(pull, T(x + out + .0060, y, z - h * .22) @ AX["x"] @ kit.S(.75, 1.7, 1), "brass")
 
 
-def cabinet(scale=3):
-    """`scale`: what make.py is told to paint it at."""
-    M = kit.Model("OrdoCabinet")
-    M.palette = dict(NEW)
-    M.info_mud, M.lift = 0.02, 0.0
-    M.muzzles, M.fx, M.hits, M.layered, M.wear = [], {}, 0, True, 0
-    PULLS.clear()
-    p = M.part("Body")
-    g = random.Random(21)
+def greasy(scale):
+    """For M.soft: where hands went, once every drawer is in place."""
+    hands = cKDTree(np.array(PULLS))
+
+    def handled(P, N, noise_, step):
+        """Grease round every pull, scuffs from shoes low down, dust in the corners of what nobody opened."""
+        at = np.stack([-P[:, 1], P[:, 0], P[:, 2]], 1) / scale
+        near = hands.query(at, distance_upper_bound=.06)[0]
+        rub = np.exp(-(np.minimum(near, .06) / .017) ** 2) * (.35 + .65 * noise_(.03 * scale, 1))
+        feet = step(at[:, 2], .46, .14) * step(noise_(.05 * scale, 2), .48, .72) * .6
+        old = step(noise_(.22 * scale, 3), .52, .74) * step(noise_(.012 * scale, 4), .35, .7) * .22
+        return np.clip(np.maximum(.60 * rub, feet) + old, 0, .75)
+    return handled
+
+
+def carcass(p, g):
+    """The cabinet itself: its case, and in both side bays drawers, a grille and reels. The middle bay is left open."""
     X0, X1, WY, TOP = -.95, -.30, .94, 2.16
     # carcass: back, sides with raised panels, plinth, cornice
     p.add(box((.03, WY * 2, TOP - .10), .004, 2), T(X0 + .015, 0, TOP / 2 + .02), "green")
@@ -785,21 +793,24 @@ def cabinet(scale=3):
             else:
                 spools(p, y0, y1, z, z + h, g)
             z += h
+
+
+def cabinet(scale=3):
+    """`scale`: what make.py is told to paint it at."""
+    M = kit.Model("OrdoCabinet")
+    M.palette = dict(NEW)
+    M.info_mud, M.lift = 0.02, 0.0
+    M.muzzles, M.fx, M.hits, M.layered, M.wear = [], {}, 0, True, 0
+    PULLS.clear()
+    p = M.part("Body")
+    g = random.Random(21)
+    carcass(p, g)
     niche(p, g)
     top_works(p, g)
     chair(p, g)
     cull(M, ("Body",), .60)
 
-    hands = cKDTree(np.array(PULLS))
-
-    def handled(P, N, noise_, step):
-        """Grease round every pull, scuffs from shoes low down, dust in the corners of what nobody opened."""
-        at = np.stack([-P[:, 1], P[:, 0], P[:, 2]], 1) / scale
-        near = hands.query(at, distance_upper_bound=.06)[0]
-        rub = np.exp(-(np.minimum(near, .06) / .017) ** 2) * (.35 + .65 * noise_(.03 * scale, 1))
-        feet = step(at[:, 2], .46, .14) * step(noise_(.05 * scale, 2), .48, .72) * .6
-        old = step(noise_(.22 * scale, 3), .52, .74) * step(noise_(.012 * scale, 4), .35, .7) * .22
-        return np.clip(np.maximum(.60 * rub, feet) + old, 0, .75)
+    handled = greasy(scale)
     M.soft = [("cream", "handled", handled), ("green", "handled", handled)]
     M.relief = .7
     M.cap = 170000

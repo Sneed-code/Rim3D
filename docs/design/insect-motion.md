@@ -15,6 +15,12 @@ One rule for every insect, any number of legs. The clip gives the pose; the rule
 
 Limits: feet know the ground's height, not loose stones on it. The sim keeps insects on the floor, so nothing climbs walls.
 
+## A creature with rules of its own
+
+`rig.gait` beside `rig.legs` sets any `LegGaitRules` value by name; none of the insects has it. `rig.carry` says which bones bend into turns and whip on stops, where
+its neck is, how fingers close, how fast it turns and blends, and whether its feet go on top of low things (`climbs`). A `tip` of three numbers is metres ahead, to the
+left and up. `flatFoot` is for feet that are hands or paws: the whole hand keeps its lie while it stands. The Guess is the first ([party-line.md](party-line.md)).
+
 ## Rough ground (any creature or machine on legs)
 
 The ground itself changes the walk. `LegGait` measures how uneven it is by where the feet stand, against the creature's own

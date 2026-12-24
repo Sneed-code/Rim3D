@@ -268,6 +268,17 @@ namespace goreshape
 		const float ragged = rand.range(0.0f, 9.0f), lop = rand.range(-0.35f, 0.35f);
 		const float start = curl > 0.0f ? 0.35f : -0.1f;
 		const float wide = 0.5f * goreshape::length(foot.back() - foot.front());
+		// A torn edge's zigzag must not run on through the whole flap, or it stands in pleats like a fan: gone a little way out.
+		std::vector<V3> line = foot, side = away;
+		for (int pass = 0; pass < 2 * half; ++pass)
+		{
+			const std::vector<V3> l = line, a = side;
+			for (size_t i = 1; i + 1 < line.size(); ++i)
+			{
+				line[i] = l[i - 1] * 0.25f + l[i] * 0.5f + l[i + 1] * 0.25f;
+				side[i] = normalize(a[i - 1] * 0.25f + a[i] * 0.5f + a[i + 1] * 0.25f);
+			}
+		}
 		cutRings(m, rows, cols, [&](int r, int c)
 		{
 			const bool top = c < half;
@@ -276,12 +287,14 @@ namespace goreshape
 			const float t = static_cast<float>(r) / (rows - 1);
 			// Narrower and torn towards its tip, the tip off to one side.
 			const float own = std::pow(clamp01(1.0f - std::pow(std::fabs(u - lop * (1.0f - std::fabs(u))), 3.0f)), 0.6f) *
-				(0.68f + 0.20f * std::sin(u * 3.0f + ragged) + 0.12f * std::sin(u * 7.0f + 2.0f * ragged));
+				(0.68f + 0.20f * std::sin(u * 3.0f + ragged) + 0.12f * std::sin(u * 7.0f + 2.0f * ragged)) *
+				(0.70f + 0.30f * noise(V3(u * wide * 1.6f + 20.0f * ragged, 0.0f, 0.0f), 91u) + 0.25f * noise(V3(u * wide * 4.5f, 20.0f * ragged, 0.0f), 92u));
 			const float reach = t * length * std::fmax(own, 0.03f);
 			const int mid = half / 2;
-			const V3& a = away[static_cast<size_t>(k)];
+			const float smooth = clamp01(t * 4.0f);
+			const V3 a = normalize(away[static_cast<size_t>(k)] * (1.0f - smooth) + side[static_cast<size_t>(k)] * smooth);
 			// Walked along the curl.
-			V3 p = foot[static_cast<size_t>(k)];
+			V3 p = foot[static_cast<size_t>(k)] * (1.0f - smooth) + line[static_cast<size_t>(k)] * smooth;
 			V3 dir = out;
 			for (int s = 0; s < 5; ++s)
 			{

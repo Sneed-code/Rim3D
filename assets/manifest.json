@@ -109,6 +109,15 @@
       "reinstall": "copy the finished models from the project files qkc8rh/models/ to Rim3D_Codex, or run tools/lab_grave/make.py again"
     },
     {
+      "name": "Town children (MakeHuman data, Poly Haven fabrics, CMU motion capture)",
+      "source": "head, arms and the baby and child shapes: https://github.com/makehumancommunity/mpfb2 (src/mpfb/data); fabrics: https://polyhaven.com; movement: http://mocap.cs.cmu.edu as GLB from https://huggingface.co/datasets/codepawl/cmu-mocap-glb",
+      "licence": "CC0 (MakeHuman data, Poly Haven); CMU: free for any use, may not be resold as motion data",
+      "version": "as downloaded 2026-12-24",
+      "installedTo": "assets/raw/children/Child_*.glb on sneed's PC (not in Git)",
+      "usedFor": "docs/design/town-children.md",
+      "reinstall": "copy project files au80ad/children to assets/raw/children, or tools/children/make_children.py; then the art step child-art"
+    },
+    {
       "name": "Ordo Historia scans (ambientCG, MakeHuman)",
       "source": "https://ambientcg.com, the surfaces named in tools/story/ordo.py and tools/worker_mechs/kit.py, 2k JPG; head and hands: MakeHuman's base.obj, default weights and four body targets, https://github.com/makehumancommunity/makehuman",
       "licence": "CC0 (public domain), both",
@@ -605,7 +614,6 @@
       "reinstall": "project files 3rk0iu/boats-pack.tar.gz.part-*, or tools/boats/fish_prep.py on the downloaded scans"
     },
     {
-
       "name": "CMU motion capture: swimming, getting in and out of a pool",
       "source": "mocap.cs.cmu.edu, swimmers of subjects 79, 80, 125 and 126, and the climbing and sitting takes behind PoolClimbOut, PoolLadderUp, PoolLadderDown and EdgeSitKick (as FBX from huggingface.co/datasets/gbionics/cmu-fbx)",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
@@ -622,6 +630,15 @@
       "installedTo": "Rim3D_Codex/PL_* and assets/raw/pools (not in Git, in the project files puuo1a/pool-pack.tar.gz), then the codex-models, codex-art, garments-fit and makehuman-garments steps",
       "usedFor": "docs/design/pools.md",
       "reinstall": "unpack pool-pack.tar.gz, or run the scripts in tools/pools again"
+    },
+    {
+      "name": "Goods wagons, their loads and the open goods car (our own models)",
+      "source": "tools/wagon/ (wagon.py, make_textures.py) with the boats' and the robotics facility's shared surfaces; from Poly Haven and ambientCG scans",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/<TradeWagon, GoodsCar, TruckTrailer, PackLoad, Harness, Cargo_*, WG_Textures>, then the codex-models and codex-art steps",
+      "usedFor": "docs/design/convoys.md",
+      "reinstall": "unpack project files dprq3q/wagons-pack.tar.gz into Rim3D_Codex, or run the scripts again"
     }
   ]
 }

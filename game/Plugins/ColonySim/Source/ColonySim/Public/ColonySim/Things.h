@@ -225,7 +225,7 @@ public:
 
     // Items lying in a cell, in entity id order. Usually none or one (one stack per cell is the
     // storage rule), but spawning can put more in one cell.
-    const std::vector<Entity>& itemsAt(CellPos cell) const;
+    COLONY_API const std::vector<Entity>& itemsAt(CellPos cell) const;
     // Goes up whenever an item is put on the map or taken off it, so a system that reads what lies
     // in cells can tell its picture is stale (RoomStats).
     uint64_t itemChanges() const { return itemChanges_; }

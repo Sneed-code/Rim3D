@@ -99,7 +99,9 @@ void UColonyHudSubsystem::DrawFeastsPage(const colony::Sim& Sim, float Scale)
 	{
 		ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Nothing planned."));
 	}
-	for (const colony::Gathering& Each : State.book)
+	// A copy: a button here steps the sim at once while the game is paused, and that step may change the book.
+	const std::vector<colony::Gathering> Book = State.book;
+	for (const colony::Gathering& Each : Book)
 	{
 		ImGui::PushID(static_cast<int>(Each.id));
 		const FString Title = FeastPageText(Each.title);

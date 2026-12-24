@@ -101,6 +101,7 @@ def frame(front, up):
 
 HARD = {"nail": [], "tooth": [], "brass": [], "cord": [], "hair": []}      # lists of (points, faces)
 WET = []                                                      # (centre, radius): spit and raw skin
+JOINTS = {}                                                   # name: the joints of a limb or finger, for its skeleton (body.py)
 RED = []                                                      # (centre, radius): knuckles, elbows, rims
 
 
@@ -174,6 +175,7 @@ def hand(wrist, palm_to, up, fingers, spread, reach, lift, curl, seed):
         ball(knuckle + u * 0.006, (0.0195, 0.0195, 0.0170), 0.012)
         RED.append((knuckle + u * 0.012, 0.024))
         p, d = knuckle, unit(out + u * math.tan(lift))
+        joints = [p]
         rad = 0.0150 * size
         for j, part in enumerate((0.078, 0.058, 0.044)):
             e = p + d * part * size * reach
@@ -187,6 +189,8 @@ def hand(wrist, palm_to, up, fingers, spread, reach, lift, curl, seed):
             turn = curl * r.uniform(0.85, 1.15)
             d = unit(d * math.cos(turn) - np.cross(ax, d) * math.sin(turn))
             p, rad = e, rad * 0.90
+            joints.append(p)
+        JOINTS[f"finger{seed}_{i}"] = joints
         ends.append((p, d))
         # The nail, on the back of the last bone, grown too long.
         b = unit(np.cross(np.cross(d, u), d))
@@ -209,6 +213,7 @@ def limb(pts, rads_, seed, k=0.035):
     """An arm with an elbow too many: bones, muscle, two tendons, a vein that wanders."""
     r = random.Random(seed)
     pts = [V(p, float) for p in pts]
+    JOINTS[f"limb{seed}"] = pts
     for i in range(len(pts) - 1):
         a, b, ra, rb = pts[i], pts[i + 1], rads_[i], rads_[i + 1]
         d = b - a
@@ -385,8 +390,15 @@ goal = ear(0.14, -0.045, 0.085)
 way = unit(goal - hold)
 HARD["brass"].append(turned(hold - way * 0.080, way, [(0.001, 0), (0.017, 0.002), (0.021, 0.010), (0.019, 0.060), (0.022, 0.105), (0.040, 0.135), (0.047, 0.155), (0.047, 0.166), (0.040, 0.170), (0.020, 0.162), (0.001, 0.160)]))
 back = hold - way * 0.080
-HARD["cord"] += [turned(a, b - a, [(0.0042, 0), (0.0042, np.linalg.norm(b - a) * 1.04)], 8) for a, b in
-                 (lambda q: list(zip(q[:-1], q[1:])))(bend([back, back + V((0.05, -0.03, -0.10)), (0.36, -0.80, 1.60), (0.30, -0.62, 1.10), (0.42, -0.70, 0.45), (0.36, -0.95, 0.03), (0.1, -1.2, 0.008)], 12))]
+# Its cord is torn off: it leads nowhere, and whips behind when the thing runs.
+CORD = bend([back, back + V((0.05, -0.03, -0.10)), (0.35, -0.83, 1.72), (0.33, -0.78, 1.42), (0.36, -0.80, 1.12)], 9)
+HARD["cord"] += [turned(a, b - a, [(0.0052, 0), (0.0052, np.linalg.norm(b - a) * 1.04)], 8) for a, b in zip(CORD[:-1], CORD[1:])]
+for i in range(9):                                                                              # the wires in it, fanned out where it tore
+    g = 0.7 * i
+    end = CORD[-1] + V((0.030 * math.cos(g), 0.030 * math.sin(g), -0.035 - 0.02 * (i % 3)))
+    HARD["brass"].append(turned(CORD[-1], end - CORD[-1], [(0.0013, -0.004), (0.0013, np.linalg.norm(end - CORD[-1]))], 5))
+JOINTS["cord"], JOINTS["spine"], JOINTS["neck"] = CORD, spine, neck
+JOINTS["mouth"] = [ear(M[0], M[1], 0.01), ear(M[0] + 0.077, M[1], 0.01), ear(M[0], M[1] + 0.070, 0.01), ear(M[0], M[1], 0.11)]     # its middle, right, up, front
 for i, (u, v, big) in enumerate(((-0.100, -0.262, 0.019), (-0.072, -0.292, 0.024), (-0.034, -0.300, 0.017), (-0.165, 0.090, 0.018), (-0.160, 0.130, 0.018), (-0.147, 0.168, 0.018), (-0.126, 0.205, 0.021))):
     HARD["brass"].append(ring(ear(u * 1.03, v * 1.02 - (big * 0.75 if i < 3 else 0), 0.030 if i > 2 else 0.012), T[:, 0] + T[:, 1] * 0.3 * (i % 3) if i < 3 else T @ unit((v, -u, 0.25 * (i % 2))), big, 0.0028))
 
@@ -418,6 +430,7 @@ deep = ndimage.maximum_filter(inside, size=5)
 idx = tuple(np.clip(((P - LO) / STEP).astype(int).T, 0, V(SIZE)[:, None] - 1))
 np.savez_compressed(sys.argv[1] + "/Guess.npz", P=P.astype(np.float32), F=tris.astype(np.int32), red=soft(RED), wet=np.clip(soft(WET) + soft(TONGUE), 0, 1), tongue=soft(TONGUE),
                     mouth=soft([(ear(M[0], M[1], -0.06), 0.085)]), deep=deep[idx], ear=soft([(ear(0, 0, 0.0), 0.30)]), lips=soft([(p, 0.022) for p in lips]),
+                    **{f"J_{k}": np.array(v, np.float32) for k, v in JOINTS.items()},
                     **{f"{k}_P": np.concatenate([p for p, _ in v]) for k, v in HARD.items()},
                     **{f"{k}_F": np.array([list(f) + [-1] * (10 - len(f)) for i, (_, fs) in enumerate(v) for f in [tuple(x + sum(len(q) for q, _ in v[:i]) for x in f) for f in fs]], np.int32) for k, v in HARD.items()})
 print(len(P), "points", P.min(0).round(2), P.max(0).round(2))

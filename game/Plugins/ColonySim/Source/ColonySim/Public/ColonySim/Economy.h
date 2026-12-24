@@ -55,6 +55,13 @@ struct EconomyFreight {
     bool train = false;
     int64_t arrives = 0;     // game day
     std::vector<std::pair<int32_t, float>> goods;  // kind, amount
+    // Met on the road (Convoys.h, docs/design/convoys.md).
+    uint32_t id = 0;         // 0: from a save of before they could be met; nobody meets it
+    int64_t left = 0;        // the game day it set out
+    int32_t at = 0;          // it is at least this far along its way (an index into Economy::route)
+    int32_t held = -1;       // the world tile on whose map it is real people and real goods; -1 it is only these numbers
+    int32_t met = -1;        // the last world tile it was met on
+    bool guarded = false;    // the colony took the job of guarding it
 };
 
 struct EconomyNews {
@@ -67,6 +74,7 @@ struct EconomyState {
     std::vector<EconomyTown> towns;
     std::vector<EconomyTrouble> troubles;
     std::vector<EconomyFreight> freight;
+    uint32_t nextFreight = 1;
     std::vector<EconomyNews> news;        // the newest last, at most kEconomyNews; not in the state hash
 };
 
@@ -190,6 +198,22 @@ public:
     // Goods on the way to a town, in words: "steel and copper by train from Thalassa".
     std::vector<std::string> coming(int town) const;
 
+    // ---- Met on the road (Convoys.h) ----
+    // The world tiles a load goes over, both ends counted: along the roads where that is quicker, or the railway. Empty: no way.
+    const std::vector<int>& route(int from, int to, bool train) const;
+    // How far along its route a load is at this game second (an index into it), and the tile. -1: it hasn't set out, or has arrived.
+    int placeOf(const EconomyFreight& f, int64_t second) const;
+    const EconomyFreight* freight(uint32_t id) const;
+    // It is on that tile's map now, and only a map can bring it on: nothing arrives by the calendar until `letGo`.
+    void hold(uint32_t id, int tile);
+    // It goes on by numbers from `at` along its route.
+    void letGo(uint32_t id, int at);
+    void setGuarded(uint32_t id, bool on);
+    // It got there on a map before the calendar said so.
+    void deliver(uint32_t id);
+    // This share of what it still carries was taken on the road. The town that waited feels it; `news` ("{town}") goes round.
+    void rob(uint32_t id, float share, const std::string& news);
+
     // After loading. False if it doesn't fit this world or the rules.
     bool restore(EconomyState state, std::string& error);
     void hashState(StateHasher& h) const;
@@ -229,6 +253,8 @@ private:
     void send(int64_t day, bool railShut);
     void arrive(int64_t day);
     void produce(int64_t day);
+    void takeIn(const EconomyFreight& f);
+    EconomyFreight* load(uint32_t id);
     const EconomyTrouble* troubleBehind(int town, int good, int arrow) const;
 
     const World& world_;
@@ -243,6 +269,9 @@ private:
     std::vector<int> razed_;     // sorted tiles
     bool telling_ = false;       // not while warming up
     mutable std::map<std::string, int> goodOf_;
+    mutable std::map<std::pair<int, int>, std::vector<int>> routes_;  // by tiles; worked out when somebody asks
+    mutable std::map<std::pair<int, int>, bool> roads_;               // the world's roads, tile to tile
+    mutable bool roadsKnown_ = false;
 };
 
 }  // namespace colony

@@ -123,6 +123,7 @@ void UBoatSubsystem::Order(USimSubsystem& Bridge, const char* Action, uint32 Boa
 		Command.pawn = Protagonist->GetControlled();
 	}
 	Bridge.Submit(std::move(Command));
+	bOrdered = true;
 }
 
 const colony::ThingView* UBoatSubsystem::Mine(const USimSubsystem& Bridge) const
@@ -700,4 +701,11 @@ void UBoatSubsystem::Tick(float DeltaTime)
 	{
 		DrawPanel(*Bridge);
 	}
+	// While the game is paused one step carries the order out at once, as the other windows do; only now, for the panel draws from
+	// the snapshot that a step replaces.
+	if (bOrdered && Bridge->GetSpeed() == 0)
+	{
+		Bridge->StepOnce();
+	}
+	bOrdered = false;
 }

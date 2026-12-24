@@ -11,7 +11,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <numeric>
+#include <queue>
 
 namespace colony {
 
@@ -661,16 +663,11 @@ void Economy::produce(int64_t day) {
 void Economy::arrive(int64_t day) {
     std::vector<EconomyFreight> still;
     for (EconomyFreight& f : state_.freight) {
-        if (f.arrives > day) {
+        if (f.arrives > day || f.held >= 0) {
             still.push_back(std::move(f));
             continue;
         }
-        if (!open(f.to)) {
-            continue;  // nobody left to take it in
-        }
-        for (const auto& [good, amount] : f.goods) {
-            push(f.to, good, amount, f.train ? PriceCause::Train : PriceCause::Caravan, f.from);
-        }
+        takeIn(f);
     }
     state_.freight = std::move(still);
 }
@@ -744,6 +741,7 @@ void Economy::send(int64_t day, bool railShut) {
             f.to = where->town;
             f.train = train;
             f.arrives = day + where->days;
+            f.left = day;
             for (const Load& l : best) {
                 push(i, l.good, -l.amount, PriceCause::SentOut, where->town);
                 f.goods.emplace_back(l.good, l.amount);
@@ -752,6 +750,7 @@ void Economy::send(int64_t day, bool railShut) {
                 }
             }
             if (!robbed) {
+                f.id = state_.nextFreight++;
                 state_.freight.push_back(std::move(f));
                 continue;
             }
@@ -768,6 +767,170 @@ void Economy::send(int64_t day, bool railShut) {
                 tell(day, words(rules_.why.count("robbedNews") != 0 ? rules_.why.at("robbedNews") : std::string(), f.to, -1));
             }
         }
+    }
+}
+
+// ---- Met on the road -------------------------------------------------------------------------------------------------
+
+void Economy::takeIn(const EconomyFreight& f) {
+    if (!open(f.to)) {
+        return;  // nobody left to take it in
+    }
+    for (const auto& [good, amount] : f.goods) {
+        push(f.to, good, amount, f.train ? PriceCause::Train : PriceCause::Caravan, f.from);
+    }
+}
+
+EconomyFreight* Economy::load(uint32_t id) {
+    const auto it = std::find_if(state_.freight.begin(), state_.freight.end(), [id](const EconomyFreight& f) { return id != 0 && f.id == id; });
+    return it != state_.freight.end() ? &*it : nullptr;
+}
+
+const EconomyFreight* Economy::freight(uint32_t id) const { return const_cast<Economy*>(this)->load(id); }
+
+const std::vector<int>& Economy::route(int from, int to, bool train) const {
+    static const std::vector<int> kNone;
+    if (from < 0 || to < 0 || from >= orbit() || to >= orbit() || from == to) {
+        return kNone;
+    }
+    const int a = towns_[static_cast<size_t>(from)].tile;
+    const int b = towns_[static_cast<size_t>(to)].tile;
+    // By rail and by road between the same two towns are two ways.
+    const auto [slot, fresh] = routes_.try_emplace(std::pair<int, int>{train ? -1 - a : a, b});
+    std::vector<int>& way = slot->second;
+    if (!fresh) {
+        return way;
+    }
+    if (train) {
+        for (const std::vector<int>& line : world_.railLines()) {
+            const auto ia = std::find(line.begin(), line.end(), a);
+            const auto ib = std::find(line.begin(), line.end(), b);
+            if (ia == line.end() || ib == line.end()) {
+                continue;
+            }
+            if (ia < ib) {
+                way.assign(ia, ib + 1);
+            } else {
+                way.assign(ib, ia + 1);
+                std::reverse(way.begin(), way.end());
+            }
+            return way;
+        }
+        return way;
+    }
+    if (!roadsKnown_) {
+        roadsKnown_ = true;
+        for (const WorldRoad& r : world_.roads()) {
+            roads_[{std::min(r.tileA, r.tileB), std::max(r.tileA, r.tileB)}] = true;
+        }
+    }
+    // Dijkstra, no further round than twice the straight way; ties go to the lower tile, so it is the same everywhere.
+    const float most = 2.0f * distance(a, b) + 6.0f;
+    std::map<int, std::pair<float, int>> best;  // cost, where from
+    using Entry = std::pair<float, int>;
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
+    best[a] = {0.0f, -1};
+    open.push({0.0f, a});
+    const float road = rules_.tilesPerDay / std::max(rules_.tilesPerDay, rules_.roadTilesPerDay);
+    while (!open.empty()) {
+        const auto [cost, tile] = open.top();
+        open.pop();
+        if (cost > best[tile].first) {
+            continue;
+        }
+        if (tile == b) {
+            break;
+        }
+        for (int d = 0; d < 8; ++d) {
+            const int next = world_.neighbour(tile, d);
+            if (next < 0 || !world_.canVisit(next) || distance(a, next) + distance(next, b) > most) {
+                continue;
+            }
+            const bool slant = World::kNeighbourDx[d] != 0 && World::kNeighbourDy[d] != 0;
+            const bool paved = roads_.count({std::min(tile, next), std::max(tile, next)}) != 0;
+            const float hills = 1.0f + 0.35f * static_cast<float>(world_.tile(next).hilliness);
+            const float total = cost + (slant ? 1.414f : 1.0f) * (paved ? road : hills);
+            const auto known = best.find(next);
+            if (known == best.end() || total < known->second.first) {
+                best[next] = {total, tile};
+                open.push({total, next});
+            }
+        }
+    }
+    if (best.count(b) != 0) {
+        for (int t = b; t >= 0; t = best[t].second) {
+            way.push_back(t);
+        }
+        std::reverse(way.begin(), way.end());
+    }
+    return way;
+}
+
+int Economy::placeOf(const EconomyFreight& f, int64_t second) const {
+    const std::vector<int>& way = route(f.from, f.to, f.train);
+    if (way.size() < 2 || f.id == 0) {
+        return -1;
+    }
+    // It sets out some time in the morning and is there by the end of its last day.
+    const int64_t leaves = f.left * kSecondsPerDay + static_cast<int64_t>(5 + f.id % 5) * kSecondsPerHour + static_cast<int64_t>(f.id * 37 % 60) * 60;
+    const int64_t there = std::max(leaves + 1, f.arrives * kSecondsPerDay);
+    if (second < leaves && f.at == 0) {
+        return -1;
+    }
+    const double share = std::clamp(static_cast<double>(second - leaves) / static_cast<double>(there - leaves), 0.0, 1.0);
+    const int last = static_cast<int>(way.size()) - 1;
+    return std::min(last, std::max(static_cast<int>(share * static_cast<double>(last) + 0.5), f.at));
+}
+
+void Economy::hold(uint32_t id, int tile) {
+    if (EconomyFreight* f = load(id)) {
+        f->held = tile;
+        f->met = tile;
+    }
+}
+
+void Economy::letGo(uint32_t id, int at) {
+    if (EconomyFreight* f = load(id)) {
+        f->held = -1;
+        f->at = std::max(f->at, at);
+    }
+}
+
+void Economy::setGuarded(uint32_t id, bool on) {
+    if (EconomyFreight* f = load(id)) {
+        f->guarded = on;
+    }
+}
+
+void Economy::deliver(uint32_t id) {
+    if (const EconomyFreight* f = load(id)) {
+        takeIn(*f);
+        std::erase_if(state_.freight, [id](const EconomyFreight& g) { return g.id == id; });
+    }
+}
+
+void Economy::rob(uint32_t id, float share, const std::string& news) {
+    EconomyFreight* f = load(id);
+    if (f == nullptr) {
+        return;
+    }
+    share = std::clamp(share, 0.0f, 1.0f);
+    for (auto& [good, amount] : f->goods) {
+        // What it would have brought never comes, and the town knows why it is short.
+        EconomyShelf& shelf = state_.towns[static_cast<size_t>(f->to)].shelves[static_cast<size_t>(good)];
+        const float felt = -amount * share / usual(f->to, good);
+        if (std::abs(felt) >= std::abs(shelf.push)) {
+            shelf.push = felt;
+            shelf.cause = PriceCause::Robbed;
+            shelf.from = f->to;
+        }
+        amount *= 1.0f - share;
+    }
+    if (!news.empty()) {
+        tell(state_.day, words(news, f->to, -1));
+    }
+    if (share >= 0.999f) {
+        std::erase_if(state_.freight, [id](const EconomyFreight& g) { return g.id == id; });
     }
 }
 
@@ -900,12 +1063,18 @@ bool Economy::restore(EconomyState state, std::string& error) {
         for (const auto& g : f.goods) {
             good = good && g.first >= 0 && g.first < static_cast<int>(rules_.goods.size());
         }
-        if (!good) {
+        if (!good || (f.id != 0 && f.id >= state.nextFreight)) {
             error = "the save file has bad goods on their way to a town";
             return false;
         }
     }
     state_ = std::move(state);
+    for (EconomyFreight& f : state_.freight) {
+        if (f.id == 0) {  // a save from before they could be met on the road
+            f.id = state_.nextFreight++;
+            f.left = std::max<int64_t>(0, state_.day - 1);
+        }
+    }
     return true;
 }
 
@@ -921,6 +1090,10 @@ void Economy::hashState(StateHasher& h) const {
     for (const EconomyFreight& f : state_.freight) {
         h.add(static_cast<uint64_t>(f.to));
         h.add(f.arrives);
+        h.add(static_cast<uint64_t>(f.id));
+        h.add(static_cast<int64_t>(f.at));
+        h.add(static_cast<int64_t>(f.held));
+        h.add(static_cast<uint64_t>(f.guarded ? 1 : 0));
         for (const auto& g : f.goods) {
             h.add(g.second);
         }

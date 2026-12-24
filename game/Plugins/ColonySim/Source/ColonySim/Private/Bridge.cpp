@@ -85,6 +85,8 @@ const char* bridgeLateCommandName() {
         return "Assault";
     } else if constexpr (std::is_same_v<Type, AllyCommand>) {
         return "Ally";
+    } else if constexpr (std::is_same_v<Type, ConvoyCommand>) {
+        return "Convoy";
     } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
         return "Commander";
     } else if constexpr (std::is_same_v<Type, SquadCommand>) {
@@ -105,6 +107,8 @@ const char* bridgeLateCommandName() {
         return "Slide";
     } else if constexpr (std::is_same_v<Type, GliderCommand>) {
         return "Glider";
+    } else if constexpr (std::is_same_v<Type, AbilityCommand>) {
+        return "Ability";
     } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
         return "SlaveOrder";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
@@ -461,6 +465,8 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnKnockedDown: return "PawnKnockedDown";
         case EventType::BodyThrown: return "BodyThrown";
         case EventType::BodyImpact: return "BodyImpact";
+        case EventType::Mind: return "Mind";
+        case EventType::ThingImpact: return "ThingImpact";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";
@@ -534,6 +540,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SiteClueRead: return "SiteClueRead";
         case EventType::SiteItemTaken: return "SiteItemTaken";
         case EventType::SiteThingUsed: return "SiteThingUsed";
+        case EventType::PersonaSpoke: return "PersonaSpoke";
         case EventType::SiteCleared: return "SiteCleared";
         case EventType::SiteClaimed: return "SiteClaimed";
         case EventType::QuestChoice: return "QuestChoice";
@@ -644,6 +651,8 @@ const char* eventTypeName(EventType type) {
         case EventType::AllyNews: return "AllyNews";
         case EventType::MoundNews: return "MoundNews";
         case EventType::WildlifeNews: return "WildlifeNews";
+        case EventType::ConvoyNews: return "ConvoyNews";
+        case EventType::ShieldShoved: return "ShieldShoved";
     }
     return "?";
 }

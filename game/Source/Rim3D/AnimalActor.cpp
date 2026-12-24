@@ -95,6 +95,9 @@ namespace
 	constexpr float WreckStandingShare = 0.7f;
 	constexpr float WreckFallenTiltDeg = 45.0f;        // ... or its chassis turned at least this far from upright: fallen
 	constexpr float WreckFallenDrop = 0.35f;           // ... or its chassis sank this share of its height (a quad on its belly)
+	constexpr float WreckChassisDownCm = 12.0f;        // ... or its chassis itself lies on the ground (cm over the slab)
+	constexpr int32 WreckTearLegsStep = 3;             // from this collapse step the legs that still prop it up tear off
+	constexpr float WreckPropCm = 45.0f;               // a part this low (its middle, cm) carries weight
 	constexpr float WreckSplayFeet = 110.0f;           // cm/s: a collapse pushes its feet out from under it, more each step
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
@@ -415,7 +418,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	else if (Moving > AnimalTurnSpeed)
 	{
 		const float Wanted = Velocity.Rotation().Yaw;
-		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, AnimalTurnRate * DeltaTime * FMath::Max(Speed, 1));
+		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, FMath::Max(AnimalTurnRate, Model.Rig.LegCarry.TurnDeg) * DeltaTime * FMath::Max(Speed, 1));
 	}
 	else if (bTeleported && FMath::Abs(Now.facingX) + FMath::Abs(Now.facingY) > 0.1f)
 	{
@@ -446,7 +449,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			WantYaw = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		}
 		TurnLeftDeg = FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, WantYaw));
-		Yaw = FMath::FixedTurn(Yaw, WantYaw, MachineTurnInPlaceRate * DeltaTime * FMath::Max(Speed, 1));
+		Yaw = FMath::FixedTurn(Yaw, WantYaw, FMath::Max(MachineTurnInPlaceRate, Model.Rig.LegCarry.TurnDeg) * DeltaTime * FMath::Max(Speed, 1));
 	}
 	// Swimming: the body floats with its back at the surface (docs/design/water.md, W4).
 	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing)) : 0.0f, DeltaTime, bTeleported);
@@ -510,7 +513,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
-	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
+	if (((Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh) || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
 	{
 		return;
 	}
@@ -569,6 +572,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			// Last frame's clip pose, then the path, the turret and the gun on top of it.
 			// Its last pose, before this frame's clip goes on, is where a new clip fades in from.
 			const int32 Bones = Posed->GetNumBones();
+			const float BlendSeconds = Model.Rig.LegCarry.BlendSeconds > 0.0f ? Model.Rig.LegCarry.BlendSeconds : MachinePoseBlendSeconds;
 			if (bPoseChanged && !bTeleported)
 			{
 				BlendFrom.SetNum(Bones);
@@ -576,14 +580,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 				{
 					BlendFrom[B] = Posed->GetBoneTransformByName(Posed->GetBoneName(B), EBoneSpaces::ComponentSpace);
 				}
-				BlendLeft = MachinePoseBlendSeconds;
+				BlendLeft = BlendSeconds;
 			}
 			bPoseChanged = false;
 			Posed->CopyPoseFromSkeletalComponent(Body);
 			if (BlendLeft > 0.0f && BlendFrom.Num() == Bones)
 			{
 				BlendLeft = FMath::Max(0.0f, BlendLeft - DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
-				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - BlendLeft / MachinePoseBlendSeconds, 2.0f);
+				const float A = 1.0f - FMath::InterpEaseInOut(0.0f, 1.0f, 1.0f - FMath::Min(1.0f, BlendLeft / BlendSeconds), 2.0f);
 				TArray<FTransform> Wanted;
 				Wanted.SetNum(Bones);
 				for (int32 B = 0; B < Bones; ++B)
@@ -612,7 +616,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					// The hive insects step by rule; any other thing on legs keeps its clip's steps, laid on the ground.
 					if (Model.Rig.Legs.Num() > 0)
 					{
-						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform());
+						Feet.Init(Model.Rig.Legs, Model.Rig.Arms, *Model.Mesh, Posed->GetRelativeTransform(), Model.Rig.LegCarry);
 					}
 					else if (Model.Rig.Segments.Num() == 0)
 					{
@@ -624,14 +628,25 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 					const auto Ground = [&](double X, double Y)
 					{
 						// A foot's own bit of ground: the sim's height field a little to the side of where the creature is.
-						return Bridge.SimToWorld(Now.x + static_cast<float>((X - Location.X) / 100.0), Now.y + static_cast<float>((Y - Location.Y) / 100.0), Now.level).Z;
+						const float SimX = Now.x + static_cast<float>((X - Location.X) / 100.0);
+						const float SimY = Now.y + static_cast<float>((Y - Location.Y) / 100.0);
+						double Top = Bridge.SimToWorld(SimX, SimY, Now.level).Z;
+						const colony::Sim* Sim = Model.Rig.LegCarry.bClimbs ? Bridge.GetSim() : nullptr;
+						const colony::CellPos Cell{FMath::FloorToInt32(SimX), FMath::FloorToInt32(SimY), Now.level};
+						if (Sim && Sim->map().inBounds(Cell))
+						{
+							// Its hands go on top of whatever is low enough to go over: a crate, sandbags, a bench.
+							const uint8 Dm = Sim->map().obstacleDm(Cell);
+							Top += Dm < 20 ? Dm * 10.0 : 0.0;
+						}
+						return Top;
 					};
-					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit);
+					const bool bStrike = bOneShot && (Pose == ESimAnimalPose::Attack || Pose == ESimAnimalPose::Hit || Feet.HasHands());
 					// The weight of its blow (StrikeDrive.h): the body draws back, drives in over its planted feet and gathers
 					// itself, but never into the one it strikes.
 					FTransform Lean(FRotator(JoltAngle.X, 0.0, JoltAngle.Y));
 					const UAnimSingleNodeInstance* Blow = Body ? Body->GetSingleNodeInstance() : nullptr;
-					if (bOneShot && Pose == ESimAnimalPose::Attack && StrikeAtClip > 0.0f && Blow && !Feet.IsFollowing())
+					if (bOneShot && Pose == ESimAnimalPose::Attack && StrikeAtClip > 0.0f && Blow && !Feet.IsFollowing() && !Feet.HasHands())
 					{
 						const float SizeCm = Feet.GetSizeCm();
 						float Room = 0.5f * SizeCm;
@@ -684,7 +699,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 
-	if (Now.lifeStage < 0)
+	if (Now.lifeStage < 0 && !Model.Rig.LegCarry.bFlesh)
 	{
 		UpdateMachine(Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)), bTeleported);
 	}
@@ -838,6 +853,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			}
 			PlayOneShot(Clip, ESimAnimalPose::Attack);
 			StrikeAtClip = StrikeAt;
+			StrikeHitIn = -1.0f;
 		}
 		else if (bShot && !(bOneShot && Pose == ESimAnimalPose::Attack))
 		{
@@ -884,16 +900,25 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		const bool bWindingUp = Pose == ESimAnimalPose::Attack && StrikeAtClip >= 0.0f && Now.meleePhase == colony::MeleePhase::Windup;
 		if (bWindingUp)
 		{
+			// Driven by the sim's time to the hit, not by the frame's length: a slow frame, or the sim catching up after
+			// one, otherwise carried the blade past the end of its stroke before the hit came (0.25 s early, PC test of
+			// PR 727, 2026-12-24).
 			// The blow lands on the sim's hit step: the clip is paced so the blade reaches the end of its stroke as the
 			// hit comes (a long wind-up draws the blade back slowly, a quick one snaps it), then plays on at its own pace.
 			const float HitIn = FMath::Max((static_cast<float>(Now.meleeStepsLeft) - Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x), 0.02f);
 			// The draw-back takes up the spare time; the stroke itself (its last part) goes at about its own pace.
 			const float Stroke = 0.4f * StrikeAtClip;
-			const float Rate = At < StrikeAtClip - Stroke && HitIn > Stroke + 0.02f ? (StrikeAtClip - Stroke - At) / (HitIn - Stroke) : (StrikeAtClip - At) / HitIn;
-			Single->SetPlayRate(FMath::Clamp(Rate, 0.0f, 3.0f));
+			const float HitWas = StrikeHitIn >= 0.0f ? FMath::Max(StrikeHitIn, HitIn) : HitIn;
+			StrikeHitIn = HitIn;
+			const bool bDrawBack = At < StrikeAtClip - Stroke && HitWas > Stroke + 0.02f;
+			const float Rate = bDrawBack ? (StrikeAtClip - Stroke - At) / (HitWas - Stroke) : (StrikeAtClip - At) / HitWas;
+			const float Next = bDrawBack && HitIn < Stroke ? StrikeAtClip - HitIn : At + FMath::Clamp(Rate, 0.0f, 3.0f) * (HitWas - HitIn);
+			Single->SetPlayRate(0.0f);
+			Single->SetPosition(FMath::Min(Next, FMath::Max(At, StrikeAtClip)), false);
 		}
 		else
 		{
+			StrikeHitIn = -1.0f;
 			// A leap lasts as long as the sim carries it; the rest of the clip, its landing, goes at its own pace.
 			Single->SetPlayRate(Playing && Playing == Model.Charge && Now.pouncing ? PounceRate : Pose == ESimAnimalPose::Attack ? colony::strikeClipRate(SinceStruck) : 1.0f);
 		}
@@ -1017,6 +1042,29 @@ void ASimAnimalActor::UpdateRideBack(float GameDelta)
 	const float Share = 1.0f - FMath::Exp(-22.0f * GameDelta);
 	RideBack.SetRotation(FQuat::Slerp(RideBack.GetRotation(), Move.GetRotation(), Share));
 	RideBack.SetTranslation(FMath::Lerp(RideBack.GetTranslation(), Move.GetTranslation(), static_cast<double>(Share)));
+}
+
+USceneComponent* ASimAnimalActor::GetPackBone(FName& OutBone, FTransform& OutRest) const
+{
+	const USkeletalMesh* Mesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+	const int32 Bone = Mesh && !Model.RideBone.IsNone() ? Mesh->GetRefSkeleton().FindBoneIndex(Model.RideBone) : INDEX_NONE;
+	if (Bone == INDEX_NONE)
+	{
+		return nullptr;
+	}
+	const FReferenceSkeleton& Ref = Mesh->GetRefSkeleton();
+	OutRest = FTransform::Identity;
+	for (int32 I = Bone; I != INDEX_NONE; I = Ref.GetParentIndex(I))
+	{
+		OutRest = OutRest * Ref.GetRefBonePose()[I];
+	}
+	OutRest = OutRest * Body->GetRelativeTransform();
+	OutBone = Model.RideBone;
+	if (Eased && Eased->IsVisible())
+	{
+		return Eased;
+	}
+	return Body;
 }
 
 bool ASimAnimalActor::GetMouth(FTransform& OutMouth, FVector2D& OutLips) const
@@ -2083,7 +2131,27 @@ bool ASimAnimalActor::IsWreckStillStanding() const
 	// A four-legged machine whose legs folded lies on its belly, level and still tall at its mast (the Disruptor): its
 	// chassis has sunk.
 	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg &&
-		GetWreckChassisDrop() < WreckFallenDrop;
+		GetWreckChassisDrop() < WreckFallenDrop && !IsWreckChassisDown();
+}
+
+float ASimAnimalActor::GetWreckChassisClearance() const
+{
+	const FBodyInstance* Chassis = !bWreckRagdoll || !Body || WreckChassisBone.IsNone() ? nullptr : Body->GetBodyInstance(WreckChassisBone);
+	if (!Chassis || !Chassis->IsValidBodyInstance() || !Chassis->IsInstanceSimulatingPhysics())
+	{
+		return 1.0e6f;
+	}
+	// Its own shape's point nearest to one far below it is its lowest. (Its bounds would not do: the box round a tilted
+	// part reaches well past it.)
+	const FVector Below = Chassis->GetBodyBounds().GetCenter() - FVector(0.0, 0.0, 5000.0);
+	FVector Lowest = FVector::ZeroVector;
+	float Squared = 0.0f;
+	return Chassis->GetSquaredDistanceToBody(Below, Squared, Lowest) ? static_cast<float>(Lowest.Z) - WreckGroundZ() : 1.0e6f;
+}
+
+bool ASimAnimalActor::IsWreckChassisDown() const
+{
+	return GetWreckChassisClearance() < WreckChassisDownCm;
 }
 
 float ASimAnimalActor::GetWreckChassisDrop() const
@@ -2258,8 +2326,42 @@ void ASimAnimalActor::CollapseWreck()
 			}
 		}
 	}
-	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened; %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
-		WreckCollapseSteps, WreckRagdollSeconds, Loosened, *DescribeWreck());
+	// Still propped up on what is left of its legs (the Disruptor, one leg folded under its hull: PC test of PR 727,
+	// 2026-12-24): those legs tear off under its weight and its hull comes down.
+	int32 Torn = 0;
+	if (WreckCollapseSteps >= WreckTearLegsStep && !WreckChassisBone.IsNone())
+	{
+		const double PropZ = WreckGroundZ() + WreckPropCm;
+		TArray<FName> Props;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && Instance->BodySetup.IsValid() &&
+				Instance->GetUnrealWorldTransform().GetLocation().Z < PropZ)
+			{
+				Props.Add(Instance->BodySetup->BoneName);
+			}
+		}
+		TArray<FName> Tear;
+		for (const FConstraintInstance* Joint : Body->Constraints)
+		{
+			if (!Joint || Joint->IsTerminated() || Joint->GetParentBoneName() != WreckChassisBone)
+			{
+				continue;
+			}
+			const FName Hip = Joint->GetChildBoneName();
+			if (Props.ContainsByPredicate([this, Hip](const FName& Low) { return Low == Hip || Body->BoneIsChildOf(Low, Hip); }))
+			{
+				Tear.Add(Hip);
+			}
+		}
+		for (const FName& Hip : Tear)
+		{
+			Body->BreakConstraint(FVector::ZeroVector, Body->GetBoneLocation(Hip), Hip);
+			++Torn;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened, %d legs torn off, chassis %.0f cm up; %s"),
+		Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckCollapseSteps, WreckRagdollSeconds, Loosened, Torn, GetWreckChassisClearance(), *DescribeWreck());
 }
 
 void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over)

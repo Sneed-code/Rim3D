@@ -14,6 +14,7 @@
 #include "ColonySim/Grid.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Plants.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -42,6 +43,7 @@ namespace
 
 void USmokeTestSubsystem::BuildLandersPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Shuttle = [this]() { return GetWorld()->GetSubsystem<UShuttleSubsystem>(); };
 	const auto Overseer = [this]() { return GetWorld()->GetSubsystem<UOverseerSubsystem>(); };
@@ -128,6 +130,19 @@ void USmokeTestSubsystem::BuildLandersPhases()
 			return;
 		}
 		B->SetSpeed(0);
+		// The flat map is full of trees, and a lander sets down only where nothing taller than grass stands.
+		colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetColonySim());
+		for (int32 Y = 0; Y < Options.MapSize; ++Y)
+		{
+			for (int32 X = 0; X < Options.MapSize; ++X)
+			{
+				const colony::CellPos Cell{X, Y, 0};
+				if (Sim->plants().has(Cell) && Sim->defs().get(Sim->plants().defAt(Cell)).defName() != "Plant_Grass")
+				{
+					Sim->plants().remove(Cell);
+				}
+			}
+		}
 		if (IConsoleVariable* const Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
 		{
 			Hour->Set(12.0f, ECVF_SetByCode);
@@ -150,6 +165,9 @@ void USmokeTestSubsystem::BuildLandersPhases()
 
 	AddPhase(TEXT("landers_air"), [=]()
 	{
+		// Friends until here, for the envoy and the trader. A lander's gun fires only at enemies.
+		Bridge()->Submit(colony::AdjustGoodwillCommand{"Concord", -200.0f});
+		Bridge()->StepOnce();
 		Send(colony::StartRaidCommand{"Concord", 1500.0f, colony::kRaidByLander}, 0, 0.7f, TEXT("landers_air"));
 		Aim(3.0f);
 	}, [=]() { CheckCraft(TEXT("landers_air"), "Shuttle_ConcordLander", false); });

@@ -21,6 +21,7 @@ namespace
 
 void USmokeTestSubsystem::BuildClustersPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const auto AddPhase = [this](const TCHAR* Name, TFunction<void()> Setup, float Warm, float Measure, TFunction<void()> Check)
 	{
 		FPhase Phase;

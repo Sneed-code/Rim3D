@@ -28,6 +28,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -895,8 +896,12 @@ TEST_CASE("flight pose: whatever she does, every bone is a real turn and nothing
                         CHECK(std::fabs(wing.at[b].x) + std::fabs(wing.at[b].y) + std::fabs(wing.at[b].z) < 6.0f);
                     }
                 }
-                CHECK(pose.toes >= -1.001f);
-                CHECK(pose.toes <= 1.001f);
+                for (const ToePose& foot : pose.toe) {
+                    for (const float toe : foot) {
+                        CHECK(toe >= -1.001f);
+                        CHECK(toe <= 1.001f);
+                    }
+                }
                 before = pose;
             }
             CHECK(most < 0.6f);  // radians in a 120th of a second: a kick is quick, a jump is not one
@@ -958,6 +963,276 @@ TEST_CASE("flight pose: the soft beat runs out along the wing, slower, and glidi
     }
     CHECK(rounds > 15.0f);  // in ten seconds; the sim's own beats 28 times
     CHECK(rounds < 21.0f);
+}
+
+namespace {
+
+// A whole flight as the sim shows one: up, along, a turn, a kick in passing, someone in her feet and dropped, down again.
+FlightPoseIn flightTestShown(float t) {
+    const auto over = [t](float from, float to) { return std::clamp((t - from) / (to - from), 0.0f, 1.0f); };
+    FlightPoseIn in;
+    in.armed = 1.0f;
+    in.legs = 1.16f;
+    in.beat = std::fmod(t * 2.4f, 1.0f);
+    in.lift = t < 0.8f ? 0.0f : 12.0f * over(0.8f, 5.0f) - 11.88f * over(13.0f, 17.0f);
+    in.spread = over(0.5f, 0.8f);
+    in.flap = t < 0.8f ? 0.0f : t < 5.0f ? 1.0f : t < 8.0f ? 0.0f : t < 14.0f ? 0.7f : 0.8f;
+    in.pitch = 1.2f * over(2.0f, 5.0f) - 1.1f * over(12.0f, 15.0f);
+    in.slope = t > 1.0f && t < 5.0f ? 0.4f : t > 13.0f && t < 17.0f ? -0.5f : 0.0f;
+    in.bank = t > 5.5f && t < 7.5f ? 0.6f : 0.0f;
+    in.carries = t > 9.0f && t < 11.0f ? 1.0f : 0.0f;
+    if (t > 7.5f && t < 9.4f) {
+        in.attack = FlightAttack::Talons;
+        in.blow = t - 8.5f;
+    }
+    in.phase = FlightPhase::Fly;
+    in.seconds = t;
+    if (t < 0.5f || t >= 17.0f) {
+        in = FlightPoseIn{};
+        in.phase = FlightPhase::Ground;
+        in.lift = in.spread = 0.0f;
+        in.armed = 1.0f;
+        in.legs = 1.16f;
+    } else if (t < 2.0f) {
+        in.phase = FlightPhase::TakeOff;
+        in.seconds = t - 0.5f;
+    } else if (t > 13.0f) {
+        in.phase = FlightPhase::Land;
+    }
+    return in;
+}
+
+float flightTestLowestFoot(const FlightPose& pose) { return std::min(pose.foot[0].z, pose.foot[1].z); }
+
+}  // namespace
+
+TEST_CASE("flight pose: in the fluid flight everything eases into the next thing, from the leap to standing with folded wings") {
+    const FlightPoser poser(*flightTestDefs());
+    for (const int rate : {120, 60, 20}) {
+        const float dt = 1.0f / static_cast<float>(rate);
+        FlightFlow flow;
+        FlightFlow twin;
+        flow.start(7);
+        twin.start(7);
+        FlightPose before;
+        float turned = 0.0f;
+        float tip = 0.0f;
+        float sway = 0.0f;
+        float crouched = 9.0f;
+        float bent = 9.0f;
+        for (int i = 0; i <= 19 * rate; ++i) {
+            const float t = static_cast<float>(i) * dt;
+            if (i == 12 * rate) {
+                flow.hit(1.0f, 1.0f);
+                twin.hit(1.0f, 1.0f);
+            }
+            FlightPoseIn in = flightTestShown(t);
+            FlightPoseIn same = in;
+            const float lift = in.lift;
+            const bool blow = in.attack != FlightAttack::None;
+            flow.follow(in, dt);
+            twin.follow(same, dt);
+            FlightPose pose;
+            FlightPose other;
+            poser.pose(in, pose);
+            flow.settle(in, pose, dt);
+            poser.pose(same, other);
+            twin.settle(same, other, dt);
+            CHECK(pose.hips.z == other.hips.z);  // nothing by chance
+            for (size_t b = 0; b < pose.bone.size(); ++b) {
+                CHECK(flightTestTurnLength(pose.bone[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                turned = i > 0 && !blow ? std::max(turned, flightTestApart(before.bone[b], pose.bone[b])) : turned;
+            }
+            for (size_t side = 0; side < 2; ++side) {
+                for (size_t b = 0; b < pose.wing[side].turn.size(); ++b) {
+                    CHECK(flightTestTurnLength(pose.wing[side].turn[b]) == doctest::Approx(1.0f).epsilon(0.001));
+                }
+                const PoseVec& a = before.wing[side].at[kWingBones - 1];
+                const PoseVec& b = pose.wing[side].at[kWingBones - 1];
+                tip = i > 0 ? std::max(tip, std::sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z))) : tip;
+            }
+            if (t > 0.5f && t < 0.75f) {
+                crouched = std::min(crouched, pose.hips.z);
+                CHECK(flightTestLowestFoot(pose) + lift > -0.01f);
+            }
+            if (t > 17.1f) {
+                bent = std::min(bent, pose.hips.z);
+                CHECK(flightTestLowestFoot(pose) > -0.01f);
+                CHECK_MESSAGE(flightTestLowestFoot(pose) < 0.42f, "at ", t);  // the ankle, over the claws it comes down on
+            }
+            if (t > 12.0f && t < 12.6f) {
+                const PoseVec side = pose.bone[static_cast<size_t>(PoseBone::Spine3)].turn(PoseVec{1.0f, 0.0f, 0.0f});
+                sway = std::max(sway, std::fabs(side.z));
+            }
+            before = pose;
+        }
+        MESSAGE(rate, " a second: most ", turned, " rad a frame, tips ", tip, " m; hips ", crouched, " crouched, ", bent, " landing, ", before.hips.z, " standing; hit ", sway);
+        CHECK(turned * static_cast<float>(rate) < 25.0f);
+        CHECK(tip * static_cast<float>(rate) < 26.0f);
+        CHECK(crouched < before.hips.z - 0.2f);
+        CHECK(bent < before.hips.z - 0.12f);
+        CHECK(sway > 0.2f);
+        CHECK(flow.landed() > 1.5f);
+        WingPose folded;
+        FlightPoser::foldedWing(0.0f, folded);
+        CHECK(flightTestApart(folded.turn[kWingBones - 1], before.wing[0].turn[kWingBones - 1]) < 0.05f);
+    }
+}
+
+namespace {
+
+// How high the lower end of a foot's sole is over the ground.
+float flightTestSole(const FlightPoseIn& in, const FlightPose& pose, size_t side) {
+    const PoseTurn& turn = pose.bone[static_cast<size_t>(side == 0 ? PoseBone::FootL : PoseBone::FootR)];
+    float low = 9.0f;
+    for (const float along : {0.03f, -0.15f}) {
+        const PoseVec p = turn.turn(PoseVec{0.0f, along, -0.067f - in.heel});
+        const PoseVec at{pose.foot[side].x + p.x, pose.foot[side].y + p.y, pose.foot[side].z + p.z};
+        low = std::min(low, at.x * in.ground.x + at.y * in.ground.y + at.z * in.ground.z);
+    }
+    return low;
+}
+
+}  // namespace
+
+TEST_CASE("flight pose: her toes hang curled, touch first and lie down one after another, and leave the ground the other way round") {
+    const FlightPoser poser(*flightTestDefs());
+    for (const float slope : {0.0f, 0.4f, -0.3f}) {
+        FlightFlow flow;
+        flow.start(3);
+        std::array<std::array<float, kPoseToes>, 2> lies{};
+        std::array<float, kPoseToes> left{};
+        FlightPose before;
+        for (int i = 0; i <= 19 * 60; ++i) {
+            const float t = static_cast<float>(i) / 60.0f;
+            FlightPoseIn in = flightTestShown(t);
+            in.shin = 1.11f;
+            const float size = std::sqrt(1.0f + slope * slope + 0.04f);
+            in.ground = PoseVec{0.2f / size, slope / size, 1.0f / size};
+            const float lift = in.lift;
+            flow.follow(in, 1.0f / 60.0f);
+            FlightPose pose;
+            poser.pose(in, pose);
+            flow.settle(in, pose, 1.0f / 60.0f);
+            const bool down = t >= 17.0f && flow.landed() >= 0.0f;
+            for (size_t side = 0; side < 2; ++side) {
+                if (t < 0.75f || down) {
+                    CHECK(flightTestSole(in, pose, side) + lift > -0.005f);  // never through the ground
+                }
+                for (size_t k = 0; k < lies[side].size(); ++k) {
+                    const float toe = pose.toe[side][k];
+                    if (i > 0 && (t < 7.4f || t > 9.6f)) {  // not in the kick, which is quick
+                        CHECK_MESSAGE(std::fabs(toe - before.toe[side][k]) < 0.18f, "at ", t);
+                    }
+                    if (t > 15.5f && t < 16.6f) {
+                        CHECK(toe > 0.6f);  // on her way down they are curled
+                    }
+                    if (down && lies[side][k] <= 0.0f && toe < 0.15f) {
+                        lies[side][k] = t;
+                    }
+                    if (side == 0 && t > 0.5f && t < 2.0f && left[k] <= 0.0f && toe > 0.45f) {
+                        left[k] = t;
+                    }
+                }
+            }
+            if (down && flow.landed() < 0.02f) {
+                CHECK(in.swing.heel[0] > 0.5f);  // the heels are still up when the claws touch
+            }
+            if (t > 18.5f || t < 0.4f) {
+                // She stands: both soles flat on the ground as it lies, in their places.
+                for (size_t side = 0; side < 2; ++side) {
+                    CHECK(std::fabs(flightTestSole(in, pose, side)) < 0.004f);
+                    const PoseVec up = pose.bone[static_cast<size_t>(side == 0 ? PoseBone::FootL : PoseBone::FootR)].turn(PoseVec{0.0f, 0.0f, 1.0f});
+                    CHECK(up.x * in.ground.x + up.y * in.ground.y + up.z * in.ground.z > 0.999f);
+                    CHECK(pose.toe[side][0] == doctest::Approx(0.0f).epsilon(0.01));
+                }
+            }
+            before = pose;
+        }
+        for (const auto& foot : lies) {
+            MESSAGE("toes down at ", foot[0], ", ", foot[1], ", ", foot[2], ", hind ", foot[3], "; off at ", left[0], ", ", left[1], ", ", left[2], ", hind ", left[3]);
+            CHECK(foot[0] > 17.0f);
+            CHECK(foot[1] > foot[0]);
+            CHECK(foot[2] > foot[1]);
+            CHECK(foot[3] > foot[2]);
+        }
+        CHECK(lies[1][0] > lies[0][0]);  // one foot, then the other
+        CHECK(left[3] > 0.5f);
+        CHECK(left[2] > left[3]);
+        CHECK(left[1] > left[2]);
+        CHECK(left[0] > left[1]);
+    }
+}
+
+TEST_CASE("flight pose: the feet go by the ground there is, and the toes shut round an edge") {
+    SimSettings settings;
+    settings.seed = 11;
+    settings.mapSize = 128;
+    const Sim sim(settings, flightTestDefs());
+    const Map& map = sim.map();
+    float steepest = 0.0f;
+    for (int i = 0; i < 400; ++i) {
+        const float x = 10.0f + static_cast<float>((i * 37) % 107) + 0.3f;
+        const float y = 10.0f + static_cast<float>((i * 53) % 103) + 0.6f;
+        const float yaw = 0.7f * static_cast<float>(i);
+        FlightPoseIn in;
+        flightPoseGround(map, x, y, 0, yaw, in);
+        const float under = map.heightAt(x, y);
+        for (size_t side = 0; side < 2; ++side) {
+            // Where the ends of her toes are, from the lie of the ground and how far it falls away there: the ground itself.
+            const float left = side == 0 ? 0.17f : -0.17f;
+            const float there = map.heightAt(x + 0.33f * std::cos(yaw) + left * std::sin(yaw), y + 0.33f * std::sin(yaw) - left * std::cos(yaw));
+            const float lies = under - (in.ground.x * left - in.ground.y * 0.33f) / in.ground.z;
+            if (in.ground.z > 0.9f && std::fabs(in.falls[side]) < 0.2f) {
+                CHECK(lies - in.falls[side] == doctest::Approx(there).epsilon(0.0005));
+            }
+        }
+        steepest = std::max(steepest, 1.0f - in.ground.z);
+    }
+    CHECK(steepest > 0.005f);
+
+    // Standing at an edge: the front toes close round it, the hind toe lies flat, and bent back they lie against a step.
+    const FlightPoser poser(*flightTestDefs());
+    for (const float falls : {0.15f, -0.1f}) {
+        FlightFlow flow;
+        flow.start(1);
+        FlightPoseIn in;
+        in.phase = FlightPhase::Ground;
+        in.lift = in.spread = 0.0f;
+        in.falls = {falls, 0.0f};
+        flow.follow(in, 0.0f);
+        FlightPose pose;
+        poser.pose(in, pose);
+        CHECK((falls > 0.0f ? pose.toe[0][0] > 0.6f : pose.toe[0][0] < -0.4f));
+        CHECK(pose.toe[0][3] == doctest::Approx(0.0f));
+        CHECK(pose.toe[1][0] == doctest::Approx(0.0f));
+    }
+}
+
+TEST_CASE("flight pose: no two strokes of the fluid flight are quite the same, and two flyers beat each their own way") {
+    std::array<std::vector<float>, 2> took;
+    for (size_t who = 0; who < 2; ++who) {
+        FlightFlow flow;
+        flow.start(static_cast<uint32_t>(11 + who));
+        float beat = 0.0f;
+        int frames = 0;
+        for (int i = 0; i < 120 * 12; ++i) {
+            FlightPoseIn in;
+            in.flap = 0.9f;
+            flow.follow(in, 1.0f / 120.0f);
+            ++frames;
+            if (in.beat < beat) {
+                took[who].push_back(static_cast<float>(frames) / 120.0f);
+                frames = 0;
+            }
+            beat = in.beat;
+        }
+        FLIGHT_REQUIRE(took[who].size() > 12);
+        const auto [least, most] = std::minmax_element(took[who].begin() + 1, took[who].end());
+        CHECK(*most > *least * 1.05f);
+        CHECK(*most < *least * 1.35f);
+    }
+    CHECK(took[0] != took[1]);
 }
 
 TEST_CASE("flight pose: a kick reaches ahead of her, whoever she carries hangs under her, and a shaft points where she goes") {

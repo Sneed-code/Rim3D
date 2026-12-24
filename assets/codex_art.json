@@ -740,6 +740,10 @@
     "RL_Handle_P"
    ]
   },
+  "PartyGuess": {
+   "kind": "creature",
+   "lamps": false
+  },
   "Mech_Scyther": {
    "kind": "creature"
   },
@@ -10930,76 +10934,6 @@
    "keepOrigin": true,
    "sharedSlots": "OI_Textures"
   },
-  "OrdoHistoria": {
-   "kind": "building",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Body": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Body",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Head": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Head",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_EyeL": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "EyeL",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_EyeR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "EyeR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_Jaw": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "Jaw",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_ArmR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "ArmR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
-  "OrdoHistoria_ForearmR": {
-   "kind": "building",
-   "from": "OrdoHistoriaParts",
-   "only": "ForearmR",
-   "keepOrigin": true,
-   "turn": "none",
-   "lamps": false,
-   "sharedSlots": "OH_Textures"
-  },
   "Apparel_LineSet": {
    "kind": "building",
    "keepOrigin": true,
@@ -11641,6 +11575,160 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "PL_Textures"
+  },
+  "ShipCore": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCoreEmpty": {
+   "kind": "building",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Body": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Body",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_LidL": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "LidL",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_LidR": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "LidR",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Core": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Core",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_ArmLow": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "ArmLow",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_ArmHigh": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "ArmHigh",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "ShipCore_Eye": {
+   "kind": "building",
+   "from": "ShipCoreParts",
+   "only": "Eye",
+   "keepOrigin": true,
+   "turn": "none",
+   "lamps": false,
+   "sharedSlots": "SC_Textures"
+  },
+  "TradeWagon": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures",
+   "parts": [
+    "WheelFL",
+    "WheelFR",
+    "WheelRL",
+    "WheelRR",
+    "Glass"
+   ]
+  },
+  "Cargo_Sacks": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Crates": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Barrels": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Bales": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Timber": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Cargo_Metal": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "PackLoad": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "Harness": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
+  },
+  "TruckTrailer": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures",
+   "parts": [
+    "WheelL",
+    "WheelR"
+   ]
+  },
+  "GoodsCar": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures"
   }
  },
  "buildings": [
@@ -31969,110 +32057,6 @@
    }
   },
   {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria",
-    "fbx": "assets/raw/codex/OrdoHistoria/OrdoHistoria_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Body",
-    "fbx": "assets/raw/codex/OrdoHistoria_Body/OrdoHistoria_Body_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Head",
-    "fbx": "assets/raw/codex/OrdoHistoria_Head/OrdoHistoria_Head_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_EyeL",
-    "fbx": "assets/raw/codex/OrdoHistoria_EyeL/OrdoHistoria_EyeL_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_EyeR",
-    "fbx": "assets/raw/codex/OrdoHistoria_EyeR/OrdoHistoria_EyeR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_Jaw",
-    "fbx": "assets/raw/codex/OrdoHistoria_Jaw/OrdoHistoria_Jaw_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_ArmR",
-    "fbx": "assets/raw/codex/OrdoHistoria_ArmR/OrdoHistoria_ArmR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
-   "def": "OrdoHistoria",
-   "credit": "Claude (our own model; head and hands from the MakeHuman base mesh, CC0; scanned surfaces from ambientCG, CC0)",
-   "art": {
-    "name": "OrdoHistoria_ForearmR",
-    "fbx": "assets/raw/codex/OrdoHistoria_ForearmR/OrdoHistoria_ForearmR_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/OH_Textures",
-    "sharedMaterialDir": "/Game/Rim3D/Generated/OrdoHistoria/Materials",
-    "normalOpenGL": true,
-    "nanite": true
-   }
-  },
-  {
    "def": "Apparel_LineSet",
    "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
    "art": {
@@ -33744,6 +33728,357 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/PL_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore",
+    "fbx": "assets/raw/codex/ShipCore/ShipCore_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCoreEmpty",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCoreEmpty",
+    "fbx": "assets/raw/codex/ShipCoreEmpty/ShipCoreEmpty_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Body",
+    "fbx": "assets/raw/codex/ShipCore_Body/ShipCore_Body_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_LidL",
+    "fbx": "assets/raw/codex/ShipCore_LidL/ShipCore_LidL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_LidR",
+    "fbx": "assets/raw/codex/ShipCore_LidR/ShipCore_LidR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Core",
+    "fbx": "assets/raw/codex/ShipCore_Core/ShipCore_Core_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_ArmLow",
+    "fbx": "assets/raw/codex/ShipCore_ArmLow/ShipCore_ArmLow_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_ArmHigh",
+    "fbx": "assets/raw/codex/ShipCore_ArmHigh/ShipCore_ArmHigh_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "ShipCore",
+   "credit": "Claude (our own model; scanned surfaces from ambientCG, CC0)",
+   "art": {
+    "name": "ShipCore_Eye",
+    "fbx": "assets/raw/codex/ShipCore_Eye/ShipCore_Eye_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/SC_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/ShipCore/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelFL",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelFL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelFR",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelFR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelRL",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelRL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_WheelRR",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_WheelRR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TradeWagon",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TradeWagon_Glass",
+    "fbx": "assets/raw/codex/TradeWagon/TradeWagon_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Sacks",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Sacks",
+    "fbx": "assets/raw/codex/Cargo_Sacks/Cargo_Sacks_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Crates",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Crates",
+    "fbx": "assets/raw/codex/Cargo_Crates/Cargo_Crates_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Barrels",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Barrels",
+    "fbx": "assets/raw/codex/Cargo_Barrels/Cargo_Barrels_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Bales",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Bales",
+    "fbx": "assets/raw/codex/Cargo_Bales/Cargo_Bales_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Timber",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Timber",
+    "fbx": "assets/raw/codex/Cargo_Timber/Cargo_Timber_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Cargo_Metal",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Cargo_Metal",
+    "fbx": "assets/raw/codex/Cargo_Metal/Cargo_Metal_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PackLoad",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PackLoad",
+    "fbx": "assets/raw/codex/PackLoad/PackLoad_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Harness",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Harness",
+    "fbx": "assets/raw/codex/Harness/Harness_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer_WheelL",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_WheelL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer_WheelR",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_WheelR_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "GoodsCar",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "GoodsCar",
+    "fbx": "assets/raw/codex/GoodsCar/GoodsCar_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

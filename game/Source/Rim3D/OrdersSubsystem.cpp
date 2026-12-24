@@ -40,6 +40,7 @@
 #include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "BoatSubsystem.h"
+#include "ConvoySubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
@@ -52,6 +53,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
@@ -1347,6 +1349,10 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 	if (UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>(); Boats && Tool == EOrderTool::None && IsOverseerActive() && Boats->HandleClick(PickGroundAt(Screen)))
 	{
 		return true;  // a boat, or the place it is to sail to (docs/design/boats.md)
+	}
+	if (UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>(); Convoys && Tool == EOrderTool::None && IsOverseerActive() && Convoys->HandleClick(PickGroundAt(Screen)))
+	{
+		return true;  // goods on the road (docs/design/convoys.md)
 	}
 	if (Tool == EOrderTool::None || !IsOverseerActive())
 	{
@@ -3224,8 +3230,10 @@ void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 	DrawSquadToggle(Bridge);
 }
 
-void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
+void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& Seen)
 {
+	// A copy: a button here steps the sim at once while the game is paused, and that rewrites the snapshot Seen is in.
+	const colony::ThingView View = Seen;
 	if (View.category != colony::ThingCategory::Pawn || View.faction != 1 || View.dead)
 	{
 		return;

@@ -77,6 +77,7 @@ private:
 	bool bWantsInteract = false;
 	FVector2D CastAt = FVector2D::ZeroVector;  // where the player stood when the line went out
 	uint32 Selected = 0;
+	mutable bool bOrdered = false;             // since the last tick
 	bool bSailPick = false;                    // the next click on the map is where it goes
 	int32 LoadCount = 50;
 	char LoadSearch[48] = {};

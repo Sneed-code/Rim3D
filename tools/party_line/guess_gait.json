@@ -1,0 +1,8 @@
+{
+ "reachShare": 0.34, "reachFast": 0.86, "paceFast": 9.0, "restShare": 0.20,
+ "liftShare": 0.17, "swayShare": 0.03, "dipShare": 0.02,
+ "swingMost": 0.13, "swingLeast": 0.045, "swingOfCycle": 0.44, "overlapFrom": 0.62,
+ "tiltRate": 15.0, "crouchShare": 0.40, "footShare": 0.10, "holdShare": 0.24, "girthShare": 0.045,
+ "flatFoot": 1, "footTiltDeg": 38, "lookAhead": 0.14, "clearMost": 0.9,
+ "surgeRate": 24.0, "surgeDamp": 0.52, "surgePitchDeg": 1.9, "leanDeg": 20.0, "roughSlow": 0.15
+}

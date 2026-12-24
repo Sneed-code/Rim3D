@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "ConvoySubsystem.h"
 #include "HudIcons.h"
 
 #include "OverseerSubsystem.h"
@@ -172,6 +173,7 @@ namespace
 			case 1: return "trade caravan";
 			case 2: return "trade ship";
 			case 3: return "town";
+			case 4: return "goods wagons";
 			default: return "visitors";
 		}
 	}
@@ -654,7 +656,10 @@ void UTradePanelSubsystem::Tick(float DeltaTime)
 			Close();
 		}
 	}
-	if (!IsOverseerActive() || GTradeShowUi.GetValueOnGameThread() == 0)
+	// Beside a goods wagon the deal is made on foot (UConvoySubsystem has the mouse out then).
+	const UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
+	const bool bOnFoot = !IsOverseerActive() && OpenVisit != 0 && Convoys && Convoys->GetSelected() == OpenVisit;
+	if ((!IsOverseerActive() && !bOnFoot) || GTradeShowUi.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
@@ -682,8 +687,11 @@ void UTradePanelSubsystem::DrawAll(USimSubsystem& Bridge)
 	ColonyHud::ApplyFrameStyle(Scale);
 	const float Margin = 12.0f * Scale;
 
-	DrawStrip(Bridge, Scale, Margin);
-	DrawAssaultStrip(Bridge, Scale, Margin);
+	if (IsOverseerActive())
+	{
+		DrawStrip(Bridge, Scale, Margin);
+		DrawAssaultStrip(Bridge, Scale, Margin);
+	}
 	if (const colony::VisitView* Visit = FindVisit(OpenVisit))
 	{
 		if (bGiftMode)
@@ -695,7 +703,7 @@ void UTradePanelSubsystem::DrawAll(USimSubsystem& Bridge)
 			DrawTradeWindow(Bridge, *Visit, Scale);
 		}
 	}
-	if (bFactionsOpen)
+	if (bFactionsOpen && IsOverseerActive())
 	{
 		DrawFactionsWindow(Bridge, Scale);
 	}

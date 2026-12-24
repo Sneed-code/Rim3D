@@ -1,7 +1,9 @@
 #include "HandsOnSubsystem.h"
 
+#include "AbilitySubsystem.h"
 #include "AircraftSubsystem.h"
 #include "BoatSubsystem.h"
+#include "ConvoySubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -608,7 +610,8 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
 	// So does a line in the water, or water within a cast's reach with nothing to pick up under the crosshair (boats.md).
 	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
-	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract());
+	const UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();  // the goods wagons' master (convoys.md)
+	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract()) || (Convoys && Convoys->WantsInteract());
 	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
@@ -655,8 +658,9 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 
 	// Bottom middle, stacked from the bottom up (sneed 2026-11-25: the F box goes to the bottom middle): the weapon box
 	// (UFightSubsystem), what is carried, then what F would do and the work in progress.
+	const UAbilitySubsystem* Abilities = GetWorld()->GetSubsystem<UAbilitySubsystem>();
 	const float GunTop = Fight ? Fight->GetBottomBoxTop() : 0.0f;
-	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin;
+	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin - (Abilities ? Abilities->GetBarRoom() : 0.0f);
 
 	// A person on the back, or one in reach to pick up (pawn-carry.md).
 	const FString PutKey = Rim3DKeys::GetKeyLabel(ERim3DAction::PutDown);

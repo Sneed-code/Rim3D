@@ -4,6 +4,7 @@
 #include "ColonySim/Fishing.h"
 #include "ColonySim/AnimalLook.h"
 #include "ColonySim/Arena.h"
+#include "ColonySim/TownChildren.h"
 #include "ColonySim/Api.h"
 #include "ColonySim/Gait.h"
 #include "ColonySim/Cover.h"
@@ -507,6 +508,7 @@ struct ThingView {
     float thrownVz = 0.0f;
     int thrownSteps = 0;
     Entity heldBy = kNoEntity;
+    bool mindHeld = false;  // `heldBy` holds it with the mind (abilities.md): it hangs free in the air, going thrownV
     int grabStep = 0;
     Entity grabPrey = kNoEntity;
     // On its own wings (docs/design/flight.md), from the crouch before the leap to the touch-down; z is where its feet are.
@@ -865,6 +867,43 @@ struct VisitView {
     std::vector<PersonForSaleView> people;
 };
 
+// Goods of the towns on their way over this map (docs/design/convoys.md, Convoys.h). Its people and goods are the visit `visit`.
+// Unreal draws the wagons (a pack animal and a truck are drawn as what they are) and the packs from `load`.
+struct ConvoyCarrierView {
+    uint8_t kind = 0;           // 0 a pack animal, 1 a drawn wagon, 2 a truck, 3 a car of a goods train, 255 not on the map
+    Entity beast = kNoEntity;
+    uint32_t craft = 0;
+    int car = -1;
+    float x = 0.0f;             // metres; of a wagon, its middle
+    float y = 0.0f;
+    float dirX = 1.0f;
+    float dirY = 0.0f;
+    float rolled = 0.0f;        // metres its wheels have turned
+    bool loaded = false;
+};
+struct ConvoyView {
+    uint32_t visit = 0;
+    uint8_t way = 0;            // ConvoyWay
+    uint8_t phase = 0;          // ConvoyPhase
+    std::string faction;
+    std::string from;           // the towns' names
+    std::string to;
+    float x = 0.0f;             // who walks in front, or where that one was last
+    float y = 0.0f;
+    Entity trader = kNoEntity;  // whom to talk to
+    int guards = 0;             // able people with it
+    float worth = 0.0f;
+    int pay = 0;                // for guarding it
+    bool hired = false;
+    bool hostile = false;
+    bool gives = false;         // they would hand the goods over now
+    bool robbers = false;       // some are on the map
+    std::string held;           // why it can't be unloaded, empty when it can
+    int64_t goesAt = 0;         // game second it goes on; 0: it isn't standing
+    std::vector<std::string> load;  // Things, the most worth first
+    std::vector<ConvoyCarrierView> carriers;
+};
+
 // A shuttle (docs/design/landing.md). `phase` is a ShuttlePhase (0 descending, 1 landed, 2 ascending, 3 crashing, 4 wreck) and `progress` runs 0 to
 // 1 through it (1 while landed). (x, y) is the footprint's middle in metres and `ground` the ground height there; `rot` is the
 // Rot4 (0 North: the nose points to +y, the door is on the -x side). `building` is the impassable Things building it stands
@@ -1108,6 +1147,22 @@ struct StoryLogView {
     std::string name;
     int64_t at = 0;
     bool read = false;
+};
+
+// The ship's persona once the player has it (docs/design/persona.md, Persona.h). Its words are in its def: personaWords(def, id).
+struct PersonaView {
+    DefId def;  // a Personas def; invalid before it is found
+    int64_t since = 0;
+    int unheard = 0;  // said by itself and not looked at yet
+    struct Said {
+        std::string id;
+        int64_t at = 0;
+        bool heard = false;
+    };
+    std::vector<Said> said;           // oldest first
+    std::vector<std::string> topics;  // what it can be asked now
+    std::string next;                 // its words on what to do next
+    uint32_t nextQuest = 0;           // the quest they are about (QuestView::id); 0 for none
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -1486,6 +1541,59 @@ struct TalentMoveView {
 };
 
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.
+// A loose thing in the air or held up by a mind (docs/design/abilities.md). It has no ThingView meanwhile.
+struct FlungView {
+    Entity thing = kNoEntity;
+    DefId def;
+    DefId stuff;             // what it is made of, invalid for none
+    int count = 1;
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle, metres, z above sea level
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float qw = 1.0f, qx = 0.0f, qy = 0.0f, qz = 0.0f;  // from how it stands facing North
+    float wx = 0.0f, wy = 0.0f, wz = 0.0f;  // radians a second
+    float hx = 0.0f, hy = 0.0f, hz = 0.0f;  // half its size
+    float kg = 0.0f;
+    bool held = false;
+};
+
+// Somebody holding something with the mind now.
+struct MindGripView {
+    Entity caster = kNoEntity;
+    Entity what = kNoEntity;
+    DefId ability;
+    bool person = false;
+    uint8_t phase = 0;       // GripPhase: 0 straining to come loose, 1 held, 2 drawn back, 3 being set down
+    float phaseT = 0.0f;     // 0 to 1 through the strain or the draw
+    float holdLeft = 0.0f;   // real seconds at 1x
+    float holdMost = 0.0f;
+    float kg = 0.0f;
+    float half = 0.35f;      // about half its size, metres
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float throwSpeed = 0.0f;
+};
+
+// What a person can do with a key (docs/design/abilities.md), for the bar.
+struct AbilityView {
+    struct One {
+        DefId def;
+        std::string name;
+        std::string label;
+        std::string description;
+        int slot = 0;
+        float psy = 0.0f;
+        float range = 0.0f;
+        float cooldownLeft = 0.0f;  // real seconds at 1x
+        float cooldownFrom = 0.0f;
+        bool ready = false;         // no wait and enough psy
+    };
+    Entity pawn = kNoEntity;
+    float psy = 0.0f;
+    float psyMost = 100.0f;
+    std::vector<One> known;
+    std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
+};
+
 struct TalentView {
     Entity pawn = kNoEntity;
     int64_t xp = 0;
@@ -1668,6 +1776,11 @@ struct Snapshot {
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet
     std::vector<ResearchView> research;    // every project, in def order
     std::vector<TalentView> talents;       // see TalentView
+    std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
+    std::vector<FlungView> flung;          // loose things in the air
+    std::vector<MindGripView> grips;       // held by a mind
+    bool freePsy = false;                  // developer: abilities cost nothing...
+    bool noAbilityWait = false;            // ...and need no waiting
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;
@@ -1708,13 +1821,16 @@ struct Snapshot {
     std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
     std::vector<ArmyView> armies;
     std::vector<std::vector<Entity>> controlGroups;
+    std::vector<TownChildView> children;   // the city's children out of doors: no pawns, only drawn (docs/design/town-children.md)
     ArenaView arena;                       // the city's bout on now (docs/design/arena.md); `open` false without one
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
+    std::vector<ConvoyView> convoys;       // goods wagons and goods trains here now (docs/design/convoys.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
     std::vector<StoryPlaceView> storyPlaces;
     std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
     std::vector<StoryLogView> storyLogs;   // in the order they were found
+    PersonaView persona;
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView

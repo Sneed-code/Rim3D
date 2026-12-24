@@ -8,6 +8,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Needs.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Social.h"
@@ -16,12 +17,14 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <utility>
 
 namespace colony {
 
 namespace {
 
 constexpr float kAttendReach = 1.8f;
+constexpr float kAttendBedM = 0.45f;  // a bed without `visual.sleepHeight`
 
 float attendDistSq(const Position& a, const Position& b) {
     const float dx = a.x - b.x;
@@ -77,19 +80,82 @@ bool JobSystem::failCheckAttend(Entity pawn, Job& job, std::string& why) {
     return true;
 }
 
-// The nearest free seat of the service's best kind with room for her beside it. A stool: on any side. Something one lies on, its
-// head end at the far end of its footprint: at the left of whoever lies on it face down.
+// Where to stand beside something one lies on, in the middle of its length first: at the side of its local -x or +x (`sides`: which
+// have a motion). `column`: the lying one's place across it; the other has to be next to that.
+bool JobSystem::attendBeside(Entity pawn, const Footprint& footprint, int column, const bool (&sides)[2], bool preferPlus, CellPos& stand) const {
+    const CellRect rect = footprint.rect();
+    const CellPos hers = cellOf(things_.registry().get<Position>(pawn));
+    for (const bool plus : {preferPlus, !preferPlus}) {
+        if (!sides[plus ? 1 : 0] || column != (plus ? footprint.sizeX - 1 : 0)) {
+            continue;
+        }
+        for (int k = 0; k < footprint.sizeY; ++k) {
+            const int along = (footprint.sizeY / 2 + k) % footprint.sizeY;
+            float x = 0.0f;
+            float y = 0.0f;
+            footprintPoint(rect, footprint.sizeX, footprint.sizeY, footprint.rotation, plus ? static_cast<float>(footprint.sizeX) + 0.5f : -0.5f,
+                           static_cast<float>(along) + 0.5f, x, y);
+            const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), rect.level};
+            if (map_.inBounds(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && !reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
+                canReach(hers, c)) {
+                stand = c;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// The nearest free place of the service's best kind with room beside it for whoever does it. A stool: on any side; a chair:
+// behind its back; a table or their own bed: on a side there is a motion for.
 bool JobSystem::attendSeat(Entity pawn, Entity client, int service, Entity& seat, CellPos& seatCell, CellPos& stand) const {
     const entt::registry& reg = things_.registry();
+    const AttendantService& serves = attendants_->rules().services[static_cast<size_t>(service)];
     const Position& at = reg.get<Position>(client);
     const CellPos from = cellOf(at);
     const CellPos hers = cellOf(reg.get<Position>(pawn));
-    const float range = attendants_->rules().seatRange;
-    for (const DefId kind : attendants_->rules().services[static_cast<size_t>(service)].seats) {
+    const float range = serves.seatRange >= 0.0f ? serves.seatRange : attendants_->rules().seatRange;
+    // On the front one day, on the back another, where there is room on both sides.
+    const bool preferPlus = ((static_cast<uint64_t>(entt::to_integral(client)) * 0x9E3779B9ULL + static_cast<uint64_t>(time_.seconds / kSecondsPerDay)) & 1U) != 0;
+    for (const AttendantSeat& kind : serves.seats) {
+        if (!kind.kind.valid()) {
+            // Their own bed, with nobody asleep in it: not a bunk, and at a height one can lean over.
+            const Entity bed = bedOf(client);
+            CellPos slot;
+            if (bed == kNoEntity || reg.all_of<Unowned>(bed) || !bedSlotCell(bed, client, slot)) {
+                continue;
+            }
+            const Def& def = defs_.get(reg.get<Thing>(bed).def);
+            const double height = def.number("visual.sleepHeight", static_cast<double>(kAttendBedM));
+            const float dx = static_cast<float>(slot.x) + 0.5f - at.x;
+            const float dy = static_cast<float>(slot.y) + 0.5f - at.y;
+            if (def.flag("building.bunk") || height < 0.35 || height > 0.75 || slot.level != from.level || dx * dx + dy * dy > range * range ||
+                reservedByOther(JobTarget{kNoEntity, slot}, client) || !canReach(from, slot)) {
+                continue;
+            }
+            const std::vector<Entity>& owners = reg.get<Bed>(bed).owners;
+            if (std::any_of(owners.begin(), owners.end(), [&](Entity owner) {
+                    const Worker* other = reg.valid(owner) ? reg.try_get<Worker>(owner) : nullptr;
+                    return other != nullptr && jobIsLyingDown(other->job) && other->job.thing == bed;
+                })) {
+                continue;
+            }
+            const Footprint& footprint = reg.get<Footprint>(bed);
+            // Their place across it goes by the order of the owners, as they sleep in it (SimMotions.cpp).
+            const int column = static_cast<int>(std::find(owners.begin(), owners.end(), client) - owners.begin()) % footprint.sizeX;
+            if (attendBeside(pawn, footprint, column, kind.sides, preferPlus, stand)) {
+                seat = bed;
+                seatCell = slot;
+                return true;
+            }
+            continue;
+        }
+        const Def& def = defs_.get(kind.kind);
+        const bool anySide = def.flag("visual.seatAnyWay");
         float best = range * range;
         bool found = false;
         for (const auto [thing, info, footprint] : reg.view<const Thing, const Footprint>().each()) {
-            if (info.def != kind || !things_.spawned(thing) || reg.any_of<Toppled, Unowned>(thing)) {
+            if (info.def != kind.kind || !things_.spawned(thing) || reg.any_of<Toppled, Unowned>(thing)) {
                 continue;
             }
             const CellRect rect = footprint.rect();
@@ -101,29 +167,33 @@ bool JobSystem::attendSeat(Entity pawn, Entity client, int service, Entity& seat
                 !canReach(from, on)) {
                 continue;
             }
-            std::vector<CellPos> beside;
-            if (footprint.sizeX == footprint.sizeY) {
-                beside = {CellPos{on.x + 1, on.y, on.level}, CellPos{on.x - 1, on.y, on.level}, CellPos{on.x, on.y + 1, on.level},
-                          CellPos{on.x, on.y - 1, on.level}};
+            bool room = false;
+            CellPos where;
+            if (footprint.sizeX != footprint.sizeY) {
+                room = attendBeside(pawn, footprint, 0, kind.sides, preferPlus, where);
             } else {
-                for (int i = 0; i < footprint.sizeY; ++i) {
+                // Behind the back first; that is the only place at a chair with one.
+                for (const auto& [lx, ly] : {std::pair<float, float>{0.5f, -0.5f}, {1.5f, 0.5f}, {-0.5f, 0.5f}, {0.5f, 1.5f}}) {
                     float x = 0.0f;
                     float y = 0.0f;
-                    footprintPoint(rect, footprint.sizeX, footprint.sizeY, footprint.rotation, static_cast<float>(footprint.sizeX) + 0.5f,
-                                   static_cast<float>(i) + 0.5f, x, y);
-                    beside.push_back(CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), on.level});
+                    footprintPoint(rect, footprint.sizeX, footprint.sizeY, footprint.rotation, lx, ly, x, y);
+                    const CellPos c{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), rect.level};
+                    if (map_.inBounds(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && !reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
+                        canReach(hers, c)) {
+                        room = true;
+                        where = c;
+                    }
+                    if (room || !anySide) {
+                        break;
+                    }
                 }
             }
-            for (const CellPos& c : beside) {
-                if (map_.inBounds(c) && map_.walkable(c) && map_.buildingAt(c) == kNoEntity && !reservedByOther(JobTarget{kNoEntity, c}, pawn) &&
-                    canReach(hers, c)) {
-                    found = true;
-                    best = dist;
-                    seat = thing;
-                    seatCell = on;
-                    stand = c;
-                    break;
-                }
+            if (room) {
+                found = true;
+                best = dist;
+                seat = thing;
+                seatCell = on;
+                stand = where;
             }
         }
         if (found) {
@@ -131,6 +201,30 @@ bool JobSystem::attendSeat(Entity pawn, Entity client, int service, Entity& seat
         }
     }
     return false;
+}
+
+bool JobSystem::massageFits(Entity giver, Entity client) const {
+    const int service = attendants_ != nullptr ? attendants_->casualFor(giver, client) : -1;
+    Entity seat = kNoEntity;
+    CellPos seatCell;
+    CellPos stand;
+    return service >= 0 && !reservedByOther(JobTarget{client, CellPos{}}, giver) && attendSeat(giver, client, service, seat, seatCell, stand);
+}
+
+bool JobSystem::startMassage(Entity giver, Entity client) {
+    if (!massageFits(giver, client)) {
+        return false;
+    }
+    if (things_.registry().get<Worker>(giver).job.type != JobType::None) {
+        endJob(giver, JobEnd::Interrupted, "off to give a massage");
+    }
+    Job job;
+    job.type = JobType::Attend;
+    job.site = client;
+    job.count = attendants_->casualFor(giver, client);
+    job.cell = cellOf(things_.registry().get<Position>(client));
+    startJob(giver, std::move(job));
+    return true;
 }
 
 // The free chair nearest to them, for her to sit on.
@@ -163,7 +257,7 @@ bool JobSystem::attendChair(Entity pawn, Entity client, Entity& chair, CellPos& 
     return found;
 }
 
-JobSystem::StepResult JobSystem::attendInvite(Entity pawn, Job& job) {
+JobSystem::StepResult JobSystem::attendInvite(Entity pawn, Job& job, std::string& why) {
     entt::registry& reg = things_.registry();
     const AttendantRules& rules = attendants_->rules();
     const AttendantService& service = rules.services[static_cast<size_t>(job.count)];
@@ -179,6 +273,9 @@ JobSystem::StepResult JobSystem::attendInvite(Entity pawn, Job& job) {
         startParty(job.site, seatCell, time_.seconds + static_cast<int64_t>(rules.inviteSeconds) + service.seconds, 0.0f, ignored, seat)) {
         job.thing = seat;
         job.cell = stand;
+    } else if (service.casual) {
+        why = "there is no place for it now";
+        return StepResult::Failed;
     } else if (service.sits && attendChair(pawn, job.site, seat, seatCell)) {
         job.chair = seat;
         job.cell = seatCell;

@@ -24,8 +24,8 @@ const DefDatabase& filmDefs() {
     return *defs;
 }
 
-Film filmOrdo() {
-    const Def* def = filmDefs().find("Scenes", "OrdoHistoria");
+Film filmCore() {
+    const Def* def = filmDefs().find("Scenes", "ShipCore");
     return def != nullptr ? readFilm(*def) : Film{};
 }
 
@@ -42,16 +42,16 @@ TEST_CASE("film: every scene in the data can be played: lines fit, are readable,
         }
     }
     CHECK(scenes >= 1);
-    const Film film = filmOrdo();
-    CHECK(film.shots.size() == 11);
-    CHECK(film.seconds == doctest::Approx(157.0f));
+    const Film film = filmCore();
+    CHECK(film.shots.size() == 9);
+    CHECK(film.seconds == doctest::Approx(104.0f));
     // The player's character says nothing (sneed 2026-12-24).
-    CHECK(film.speakers.size() == 2);
+    CHECK(film.speakers.size() == 3);
     CHECK(film.speaker("you") == nullptr);
 }
 
-TEST_CASE("film: the camera stays in the room and out of her, whatever the room") {
-    const Film film = filmOrdo();
+TEST_CASE("film: the camera stays in the room and out of the machine, whatever the room") {
+    const Film film = filmCore();
     for (const FilmStage& stage : {FilmStage{}, FilmStage{-1.0f, 3.2f, 1.5f, -1.4f, 2.8f, 0.3f}, FilmStage{-1.0f, 8.0f, 6.0f, -1.0f, 2.6f, 0.3f}}) {
         for (float at = 0.0f; at < film.seconds; at += 0.1f) {
             const FilmView view = filmView(film, at, stage, FilmPlaces{});
@@ -73,34 +73,32 @@ TEST_CASE("film: the camera stays in the room and out of her, whatever the room"
     }
 }
 
-TEST_CASE("film: the same picture twice, a camera that drops with her, light that goes out in the middle of a word") {
-    const Film film = filmOrdo();
+TEST_CASE("film: a camera that drops with her, light that goes out and stays out, a core that is lifted and then gone") {
+    const Film film = filmCore();
     const FilmStage stage;
     const auto start = [&](size_t shot) { return film.shots[shot].start; };
-    const FilmView third = filmView(film, start(2) + 0.01f, stage, FilmPlaces{});
-    const FilmView fifth = filmView(film, start(4) + 0.01f, stage, FilmPlaces{});
-    CHECK(third.camera.x == doctest::Approx(fifth.camera.x).epsilon(0.001));
-    CHECK(third.fov == doctest::Approx(fifth.fov));
-    CHECK(third.fov == doctest::Approx(23.9f).epsilon(0.01));
-
+    CHECK(filmView(film, start(5) + 0.01f, stage, FilmPlaces{}).fov == doctest::Approx(23.9f).epsilon(0.01));
     FilmPlaces down;
     down.face.z = 1.0f;
-    CHECK(filmView(film, start(7) + 5.0f, stage, down).camera.z < filmView(film, start(7) + 5.0f, stage, FilmPlaces{}).camera.z - 0.5f);
+    CHECK(filmView(film, start(5) + 5.0f, stage, down).camera.z < filmView(film, start(5) + 5.0f, stage, FilmPlaces{}).camera.z - 0.5f);
 
-    // Counting: she stops dead, and two seconds later it all comes back.
-    CHECK(filmTrack(film, "light", start(3) + 12.0f) > 0.6f);
-    CHECK(filmTrack(film, "light", start(3) + 13.0f) == doctest::Approx(0.0f));
-    CHECK(filmTrack(film, "light", start(3) + 16.9f) > 0.6f);
-    CHECK(filmTrack(film, "sound:notes", start(7) + 3.0f) == doctest::Approx(1.0f));
-    CHECK(filmTrack(film, "sound:notes", start(8) + 6.0f) == doctest::Approx(0.0f));
-    CHECK(filmTrack(film, "sound:notes", film.seconds) == doctest::Approx(0.0f));  // carried on through the shots after
+    // The shutters stand open and the core is up before anybody reaches for it.
+    CHECK(filmTrack(film, "pose:Core:rise", start(6)) == doctest::Approx(0.0f));
+    CHECK(filmTrack(film, "pose:Core:rise", start(6) + 10.0f) == doctest::Approx(0.17f));
+    CHECK(filmTrack(film, "pose:LidL:roll", start(6) + 10.0f) > 90.0f);
+    CHECK(filmTrack(film, "pose:Core:out", start(6) + 11.9f) == doctest::Approx(0.0f));
+    // Then it is hers: gone from the housing, and the housing is dead.
+    CHECK(filmTrack(film, "pose:Core:out", start(7) + 0.1f) > 50.0f);
+    CHECK(filmTrack(film, "light", start(6) + 10.0f) > 0.9f);
+    CHECK(filmTrack(film, "light", start(7) + 1.0f) == doctest::Approx(0.0f));
+    CHECK(filmTrack(film, "light", film.seconds) == doctest::Approx(0.0f));  // carried on through the shot after
     CHECK(filmTrack(film, "fade", film.seconds) == doctest::Approx(1.0f));
     CHECK(filmTrack(film, "nothing", 5.0f, 0.4f) == doctest::Approx(0.4f));
-    CHECK(filmView(film, film.seconds + 50.0f, stage, FilmPlaces{}).shot == 10);
+    CHECK(filmView(film, film.seconds + 50.0f, stage, FilmPlaces{}).shot == 8);
 }
 
-TEST_CASE("film: words beat while she speaks, not for the narrator; cues come once each") {
-    const Film film = filmOrdo();
+TEST_CASE("film: words beat while it speaks, not for the narrator; cues come once each") {
+    const Film film = filmCore();
     float most = 0.0f;
     float narrator = 0.0f;
     for (float at = 0.0f; at < film.seconds; at += 0.02f) {
@@ -127,12 +125,12 @@ TEST_CASE("film: words beat while she speaks, not for the narrator; cues come on
 }
 
 TEST_CASE("film: what is wrong with a scene is said in words") {
-    Film film = filmOrdo();
+    Film film = filmCore();
     film.shots[0].lines[0].seconds = 60.0f;
     film.shots[1].lines[0].who = "nobody";
     film.shots[2].look.near = "moon";
-    film.shots[3].cues[0].what = "explode";
-    film.shots[4].lines[1].seconds = 0.3f;
+    film.shots[4].cues[0].what = "explode";
+    film.shots[3].lines[1].seconds = 0.3f;
     const std::vector<std::string> problems = filmProblems(film);
     CHECK(problems.size() == 5);
     CHECK(std::any_of(problems.begin(), problems.end(), [](const std::string& p) { return p.find("runs over the end") != std::string::npos; }));

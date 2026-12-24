@@ -61,18 +61,6 @@ def fan():
     return out
 
 
-def notes():
-    seconds = 8.0
-    t = np.arange(int(seconds * RATE)) / RATE
-    first = 0.5 + 0.5 * np.cos(2 * np.pi * t / seconds)
-    first = first ** 0.8
-    out = np.zeros_like(t)
-    for pitch, level in ((55.0, first), (65.375, (1 - (0.5 + 0.5 * np.cos(2 * np.pi * t / seconds))) ** 0.8)):
-        for k, a in ((1, 1.0), (2, 0.42), (3, 0.16), (4, 0.07), (5, 0.03)):
-            out += level * a * (np.sin(2 * np.pi * pitch * k * t) + 0.6 * np.sin(2 * np.pi * (pitch * k + 0.375) * t))
-    return out * (1 + 0.05 * noise(seconds, 1, 7))
-
-
 def room():
     seconds = 16.0
     out = 0.35 * noise(seconds, 30, 160, 1.0) + 0.05 * noise(seconds, 1800, 6500, 0.4)  # air in the hull, jungle a long way off
@@ -112,7 +100,6 @@ def push():
 
 if __name__ == "__main__":
     save("Scene_Fan", fan(), 0.7)
-    save("Scene_Notes", notes(), 0.75)
     save("Scene_Room", room(), 0.6)
     save("Scene_Relay", relay(), 0.8)
     save("Scene_Knee", knee(), 0.85)

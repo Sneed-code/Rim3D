@@ -1,4 +1,6 @@
 #include "BlastFxSubsystem.h"
+
+#include "GameClock.h"
 #include "WindSubsystem.h"
 
 #include "GoreOrgans.h"
@@ -21,6 +23,7 @@
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "LiveFireSubsystem.h"
+#include "LooseSubsystem.h"
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
@@ -36,6 +39,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Sound.h"
 #include "ColonySim/Weather.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogBlastFx, Log, All);
@@ -361,7 +365,7 @@ bool UBlastFxSubsystem::ThrowNewRagdoll(ASimPawnActor& Actor, double Seconds)
 	{
 		return false;
 	}
-	const double WallNow = FPlatformTime::Seconds();
+	const double WallNow = GameClock::Seconds();
 	FVector Lying = Actor.GetActorLocation();
 	Actor.GetRagdollPelvis(Lying);
 	for (int32 I = RecentBlasts.Num() - 1; I >= 0; --I)
@@ -425,7 +429,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f);
 		const double Reach = RadiusM * 120.0;
 		// Remembered a moment for the bodies it kills: they go limp only when the next snapshot says so.
-		const double WallNow = FPlatformTime::Seconds();
+		const double WallNow = GameClock::Seconds();
 		RecentBlasts.RemoveAll([WallNow](const FRecentBlast& B) { return WallNow - B.At > 2.0; });
 		RecentBlasts.Add(FRecentBlast{Centre, Reach, Speed, WallNow});
 		if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
@@ -458,13 +462,18 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 				}
 			}
 		}
-		// Severed limbs and heads fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
+		// Everything loose by the one rule, each by its weight and how much of the wave it catches (docs/design/loose-things.md).
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			PiecesThrown += Loose->Blast(Centre, RadiusM);
+		}
+		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
 		{
 			ASeveredPieceActor* Piece = *It;
 			const FVector Offset = Piece->GetActorLocation() - (Centre - FVector(0.0, 0.0, 40.0));
 			const double Away = Offset.Size();
-			if (Away >= Reach + 100.0)
+			if (Away >= Reach + 100.0 || Piece->IsLoose())
 			{
 				continue;
 			}
@@ -2217,6 +2226,98 @@ void UBlastFxSubsystem::AddFieldRipple(const FVector& At, const FVector& Dir)
 {
 	SpawnFx(EFx::MagneticField, At, 90.0f, 0.35f, FLinearColor(0.55f, 0.8f, 1.0f), 1.6f);
 	SpawnFx(EFx::ElectricArc, At, 70.0f, 0.25f, FLinearColor(0.7f, 0.85f, 1.0f), 1.4f, FVector::CrossProduct(Dir, FVector::UpVector), 1.6f);
+}
+
+EImpactDust UBlastFxSubsystem::DustOf(const USimSubsystem& Source, float X, float Y, int32 Level)
+{
+	const colony::Sim* Sim = Source.GetSim();
+	if (!Sim)
+	{
+		return EImpactDust::Soil;
+	}
+	const colony::CellPos Cell{FMath::FloorToInt32(X), FMath::FloorToInt32(Y), Level};
+	if (!Sim->map().inBounds(Cell))
+	{
+		return EImpactDust::Soil;
+	}
+	if (const colony::DefId Floor = Sim->floors().at(Cell); Floor.valid())
+	{
+		const std::string Step = colony::soundStepCue(Sim->defs(), Floor);
+		if (Step == "Step_Wood")
+		{
+			return EImpactDust::Wood;
+		}
+		if (Step == "Step_Metal")
+		{
+			return EImpactDust::Metal;
+		}
+		return EImpactDust::Stone;
+	}
+	switch (Sim->map().terrain(Cell))
+	{
+		case colony::Terrain::Sand: return EImpactDust::Sand;
+		case colony::Terrain::Rock:
+		case colony::Terrain::RoughStone: return EImpactDust::Stone;
+		case colony::Terrain::Water:
+		case colony::Terrain::ShallowWater: return EImpactDust::Water;
+		case colony::Terrain::Marsh:
+		case colony::Terrain::Mud: return EImpactDust::Mud;
+		case colony::Terrain::UpperFloor: return EImpactDust::Wood;
+		default: return EImpactDust::Soil;
+	}
+}
+
+void UBlastFxSubsystem::AddHazeRing(const FVector& At, float FromCm, float ToCm, float Seconds, float Strong)
+{
+	if (!EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() - 60)
+	{
+		return;
+	}
+	FSprite& Ring = Add(EKind::Haze);
+	Ring.Position = At;
+	Ring.StartCm = FromCm * 2.0f;
+	Ring.EndCm = ToCm * 2.0f;
+	Ring.Life = Seconds;
+	Ring.FadeIn = 0.0f;
+	Ring.Opacity = Strong;
+}
+
+void UBlastFxSubsystem::AddLiftDust(const FVector& Ground, float RadiusCm, float Strength, float DeltaTime, float& Debt)
+{
+	if (Strength <= 0.01f || DeltaTime <= 0.0f || !EnsureScene() || Sprites.Num() >= GBlastMaxSprites.GetValueOnGameThread() / 2)
+	{
+		return;
+	}
+	const USimSubsystem* Source = Bridge.Get();
+	const FVector Metres = Source ? (Ground - Source->GetWorldOrigin()) / 100.0 : FVector::ZeroVector;
+	const FImpactDustLook Look = BlastImpactLook(Source ? DustOf(*Source, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 0) : EImpactDust::Soil);
+	Debt = FMath::Min(Debt + DeltaTime * 26.0f * Strength, 8.0f);
+	while (Debt >= 1.0f)
+	{
+		Debt -= 1.0f;
+		const float Angle = Random.FRand() * 2.0f * PI;
+		const float Out = RadiusCm * FMath::Sqrt(Random.FRand());
+		const FVector Flat(FMath::Cos(Angle), FMath::Sin(Angle), 0.0);
+		const bool bPuff = Random.FRand() < 0.35f;
+		FSprite& Bit = Add(EKind::Smoke);
+		Bit.Position = Ground + Flat * Out + FVector(0.0, 0.0, 3.0);
+		// Up, and drawn in toward the middle as it goes.
+		Bit.Velocity = FVector(0.0, 0.0, Random.FRandRange(18.0f, 60.0f)) - Flat * (Out * Random.FRandRange(0.15f, 0.45f)) + Random.VRand() * 6.0f;
+		Bit.Drag = 0.5f;
+		Bit.Gravity = bPuff ? -4.0f : -22.0f;
+		Bit.Wind = bPuff ? 0.5f : 0.1f;
+		Bit.StartCm = bPuff ? Random.FRandRange(10.0f, 20.0f) : Random.FRandRange(0.8f, 2.4f);
+		Bit.EndCm = bPuff ? Random.FRandRange(45.0f, 80.0f) : Bit.StartCm * 1.2f;
+		Bit.Life = Random.FRandRange(0.9f, 1.7f);
+		Bit.FadeIn = 0.15f;
+		Bit.Opacity = bPuff ? 0.16f * Look.Opacity * FMath::Min(1.0f, Strength) : 0.85f;
+		Bit.FrameFrom = bPuff ? 10.0f : 3.0f;
+		Bit.FrameTo = bPuff ? 55.0f : 12.0f;
+		Bit.Roll = Random.FRandRange(0.0f, 360.0f);
+		Bit.Spin = Random.FRandRange(-20.0f, 20.0f);
+		Bit.Flip = static_cast<float>(Random.RandRange(0, 3));
+		Bit.Tint = (bPuff ? Look.Dust : Look.Grit) * Random.FRandRange(0.85f, 1.1f);
+	}
 }
 
 void UBlastFxSubsystem::AddFieldBubble(const FVector& Centre, float RadiusCm, float DeltaTime, float& Debt)

@@ -251,6 +251,7 @@
       "what": "Check the Concord's finished suits, weapons and robot and lay them out for the import",
       "inputs": ["tools/imperial/install_pack.py", "assets/concord_art.json"],
       "raw": ["{codex}/_claude_concord"],
+      "makes": ["assets/raw/concord", "assets/raw/suits"],
       "needs": ["codex"],
       "run": [{"python": ["tools/imperial/install_pack.py", "{codex}/_claude_concord"]}]
     },
@@ -335,6 +336,13 @@
       "what": "Overseer outlines of people and buildings hidden behind trees",
       "makes": ["game/Content/Rim3D/Generated/Overseer"],
       "run": [{"commandlet": "SeeThroughArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "mind-art",
+      "what": "Telekinesis: bent air, outlines and the aim's flight path",
+      "inputs": ["game/Source/Rim3D/MindArtData.h"],
+      "makes": ["game/Content/Rim3D/Generated/Mind"],
+      "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
       "name": "water-art",
@@ -470,6 +478,14 @@
       "after": ["bird-prep"],
       "raw": ["assets/raw/birds"],
       "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "child-art", "cacheDirs": ["game/Content/Rim3D/Generated/Children"],
+      "what": "The four children of Thalassa with their movements (docs/design/town-children.md)",
+      "inputs": ["assets/town_children.json", "game/Source/Rim3DEditor/ChildArtCommandlet.cpp"],
+      "raw": ["assets/raw/children"],
+      "makes": ["game/Content/Rim3D/Generated/Children"],
+      "run": [{"commandlet": "ChildArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "pawn-looks",
@@ -936,7 +952,7 @@
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
       "inputs": ["game/Source/Rim3DEditor/BloodArtCommandlet.cpp", "game/Source/Rim3DEditor/SkinBloodMaterial.h",
-                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
+                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/GoreFrayShader.h", "game/Source/Rim3DEditor/GoreOrganShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
       "after": ["makehuman-bodies", "makehuman-garments"],
       "makes": ["game/Content/Rim3D/Generated/Blood"],
       "run": [{"commandlet": "BloodArt", "args": ["-force", "-nullrhi"]}]

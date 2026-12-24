@@ -43,7 +43,14 @@ struct Attended {
     int64_t nextMassage = 0;   // from when they are due the service that comes seldom (`everyDays`)
 };
 
-// One thing she does for people (AttendantRules.services).
+// Where somebody goes to be looked after.
+struct AttendantSeat {
+    DefId kind;            // a Things def; not valid: their own bed
+    bool sides[2] = {true, true};  // a bed or table: there is a motion with the other at its local -x side, at its +x side
+};
+
+// One thing done for people (AttendantRules.services): by who holds the role, as her work, or `casual`: a good turn between
+// any two free adults who get on.
 struct AttendantService {
     DefId talk;                // the Interactions def that shows on the two (never rolled as small talk: weight 0)
     std::string name;
@@ -57,7 +64,11 @@ struct AttendantService {
     float liftHours = -1.0f;   // how long the work speed lasts; -1: AttendantRules.liftHours
     bool steadyLift = false;   // the work speed is the same whoever does it; else it grows with her quality
     float everyDays = 0.0f;    // over 0: seldom, this many days apart for one person, and then before the others
-    std::vector<DefId> seats;  // Things the one looked after goes to for it, the best first; none near: where they are
+    std::vector<AttendantSeat> seats;  // where the one looked after goes for it, the best first; none near: where they are
+    bool casual = false;       // never her work: SocialSystem starts it now and then, and only with a seat for it
+    float quality = 1.0f;      // times the quality of whoever does it
+    float minOpinion = -1000.0f;   // both have to think at least this well of each other (over AttendantRules.minOpinion)
+    float seatRange = -1.0f;   // metres; -1: AttendantRules.seatRange
     bool sits = false;         // she takes any free chair near them herself
 };
 
@@ -116,6 +127,9 @@ public:
     int serviceFor(Entity attendant, Entity client) const;
     // The same, for the one under way.
     bool stillWanted(Entity attendant, Entity client, int service) const;
+    // The casual service `giver` could do for `client` now, or -1: both free adults, idle, fond of each other, and the last one
+    // has worn off. Not for who holds the role: she does it as her work, and better.
+    int casualFor(Entity giver, Entity client) const;
     float quality(Entity attendant) const;
     // The service is done: what it gives.
     void finish(Entity attendant, Entity client, int service);
@@ -125,7 +139,7 @@ public:
     void hashThing(Entity e, StateHasher& h) const;
 
 private:
-    bool clientOk(Entity attendant, Entity client) const;
+    bool clientOk(Entity attendant, Entity client, float minOpinion) const;
     double unit(Entity pawn, uint64_t salt) const;
     void setRole(Entity pawn, bool on, const char* message);
 

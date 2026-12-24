@@ -38,12 +38,19 @@ namespace
 	constexpr float PawnFlightOutSeconds = 0.28f;
 	constexpr float PawnFlightFoldSeconds = 0.8f;
 	constexpr float PawnFlightCarrySpeed = 6.0f;
+	/** The fluid flight: into its crouch, how long the landing keeps the body while it stands still, and the wings' folding. */
+	constexpr float PawnFluidInSeconds = 0.16f;
+	constexpr float PawnFluidStandSeconds = 0.55f;
+	constexpr float PawnFluidFoldSeconds = 1.1f;
+	constexpr float PawnFluidStill = 0.2f;  // m/s
+	constexpr float PawnFluidGroundLift = 1.5f;  // metres up from which her feet go by how the ground lies
 	/** Steps of the sim to a second, and the longest look back the beat makes up for. */
 	constexpr double PawnFlightStepsPerSecond = 30.0;
 	constexpr double PawnFlightLongestLook = 0.25;
 
-	TAutoConsoleVariable<int32> GPawnSoftFlight(SoftFlightVariable, 1,
-		TEXT("1: harpies fly with slower wing beats that roll out along the wing like a wave, the body loose under them (docs/design/flight.md); 0: the first flight exactly. Live."), ECVF_Default);
+	TAutoConsoleVariable<int32> GPawnSoftFlight(SoftFlightVariable, 2,
+		TEXT("How harpies fly (docs/design/flight.md). 0: the first flight exactly; 1: slower wing beats that roll out along the wing like a wave, the body loose under them; ")
+		TEXT("2: the fluid one, every kind of flying easing into the next, with a leap and a landing of its own. Live."), ECVF_Default);
 
 	/** The one poser (it holds the captured moves), made again when the game's data is. Game thread. */
 	const colony::FlightPoser* PawnFlightPoser(const std::shared_ptr<const colony::DefDatabase>& Defs)
@@ -58,17 +65,31 @@ namespace
 		return Poser.get();
 	}
 
-	/** The toes from flat and spread (-1) through as built (0) to closed (1): two steps to closed, so they bend round a curve. */
-	void PawnHarpySetToes(USkeletalMeshComponent& Leg, float Toes)
+	/** A toe's three shapes (tools/harpy/build_leg.py), in the order of colony::PoseToe. */
+	struct FPawnHarpyToe
 	{
-		Leg.SetMorphTarget(TEXT("HarpyToesOpen"), FMath::Clamp(-Toes, 0.0f, 1.0f), false);
-		Leg.SetMorphTarget(TEXT("HarpyToesGrip"), FMath::Max(1.0f - FMath::Abs(Toes * 2.0f - 1.0f), 0.0f), false);
-		Leg.SetMorphTarget(TEXT("HarpyToesCurl"), FMath::Clamp(Toes * 2.0f - 1.0f, 0.0f, 1.0f), false);
+		FName Open, Grip, Curl;
+	};
+	const FPawnHarpyToe PawnHarpyToeNames[colony::kPoseToes] = {
+		{TEXT("HarpyToeMiddleOpen"), TEXT("HarpyToeMiddleGrip"), TEXT("HarpyToeMiddleCurl")},
+		{TEXT("HarpyToeInnerOpen"), TEXT("HarpyToeInnerGrip"), TEXT("HarpyToeInnerCurl")},
+		{TEXT("HarpyToeOuterOpen"), TEXT("HarpyToeOuterGrip"), TEXT("HarpyToeOuterCurl")},
+		{TEXT("HarpyToeHindOpen"), TEXT("HarpyToeHindGrip"), TEXT("HarpyToeHindCurl")},
+	};
+
+	/** One toe from bent back (-1) through flat (0) to closed (1): two steps to closed, so it bends round a curve. */
+	void PawnHarpySetToe(USkeletalMeshComponent& Leg, int32 Toe, float Shut)
+	{
+		const FPawnHarpyToe& Names = PawnHarpyToeNames[Toe];
+		Leg.SetMorphTarget(Names.Open, FMath::Clamp(-Shut, 0.0f, 1.0f), false);
+		Leg.SetMorphTarget(Names.Grip, FMath::Max(1.0f - FMath::Abs(Shut * 2.0f - 1.0f), 0.0f), false);
+		Leg.SetMorphTarget(Names.Curl, FMath::Clamp(Shut * 2.0f - 1.0f, 0.0f, 1.0f), false);
 	}
 
-	float PawnHarpyToes(const USkeletalMeshComponent& Leg)
+	float PawnHarpyToe(const USkeletalMeshComponent& Leg, int32 Toe)
 	{
-		return 0.5f * Leg.GetMorphTarget(TEXT("HarpyToesGrip")) + Leg.GetMorphTarget(TEXT("HarpyToesCurl")) - Leg.GetMorphTarget(TEXT("HarpyToesOpen"));
+		const FPawnHarpyToe& Names = PawnHarpyToeNames[Toe];
+		return 0.5f * Leg.GetMorphTarget(Names.Grip) + Leg.GetMorphTarget(Names.Curl) - Leg.GetMorphTarget(Names.Open);
 	}
 
 	struct FPawnHarpyColours
@@ -294,7 +315,10 @@ void ASimPawnActor::SetHarpy(const FHarpyLook& Look)
 	SyncGarmentMorphs();
 	for (USkeletalMeshComponent* Leg : HarpyLegs)
 	{
-		PawnHarpySetToes(*Leg, Harpy.Toes);
+		for (int32 Toe = 0; Toe < colony::kPoseToes; ++Toe)
+		{
+			PawnHarpySetToe(*Leg, Toe, Harpy.Toes);
+		}
 	}
 	SeatHarpyWings();
 	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
@@ -370,11 +394,32 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 	{
 		return false;
 	}
+	const int32 Style = GPawnSoftFlight.GetValueOnGameThread();
+	const bool bFluid = Style >= 2;
 	const float Target = bFlies ? 1.0f : 0.0f;
-	FlightBody = bAtOnce ? Target : FMath::FInterpConstantTo(FlightBody, Target, DeltaTime, 1.0f / (bFlies ? PawnFlightInSeconds : PawnFlightOutSeconds));
-	FlightWeight = bAtOnce || bFlies ? Target : FMath::FInterpConstantTo(FlightWeight, Target, DeltaTime, 1.0f / PawnFlightFoldSeconds);
+	// The fluid flight comes down with a landing of its own, which has the body until it is over or the pawn does something else.
+	const bool bUp = !bRagdoll && !Now.dead && !Now.downed && Now.posture == colony::PawnPosture::Stand;
+	const bool bSettles = bFluid && !bFlies && bUp && FlightFlow.started() && FlightFlow.landed() < PawnFluidStandSeconds && FMath::Square(Now.vx) + FMath::Square(Now.vy) < FMath::Square(PawnFluidStill / static_cast<float>(PawnFlightStepsPerSecond));
+	if (!bSettles || bAtOnce)
+	{
+		FlightBody = bAtOnce ? Target : FMath::FInterpConstantTo(FlightBody, Target, DeltaTime, 1.0f / (bFlies ? (bFluid ? PawnFluidInSeconds : PawnFlightInSeconds) : PawnFlightOutSeconds));
+	}
+	FlightWeight = bAtOnce || bFlies ? Target : FMath::FInterpConstantTo(FlightWeight, Target, DeltaTime, 1.0f / (bFluid ? PawnFluidFoldSeconds : PawnFlightFoldSeconds));
+	// By the sim's own time, so the wings keep still while the game is paused and beat faster when it runs faster.
+	const double Clock = (static_cast<double>(Bridge.GetSteps()) + Bridge.GetBlendAlpha()) / PawnFlightStepsPerSecond;
+	const float Since = FlightClock < 0.0 ? 0.0f : static_cast<float>(FMath::Clamp(Clock - FlightClock, 0.0, PawnFlightLongestLook));
 	const colony::FlightPoser* Poser = PawnFlightPoser(Bridge.GetDefs());
 	UMakeHumanAnimInstance* Anim = MakeHumanMesh ? Cast<UMakeHumanAnimInstance>(MakeHumanMesh->GetAnimInstance()) : nullptr;
+	// The ground her feet reach for, where and which way she is drawn.
+	const auto Ground = [this, &Bridge, &Now](colony::FlightPoseIn& In)
+	{
+		if (In.lift < PawnFluidGroundLift && Bridge.GetSim())
+		{
+			const FVector Here = (GetActorLocation() - Bridge.GetWorldOrigin()) / 100.0;
+			const FVector Ahead = GetActorForwardVector();
+			colony::flightPoseGround(Bridge.GetSim()->map(), static_cast<float>(Here.X), static_cast<float>(Here.Y), Now.level, static_cast<float>(FMath::Atan2(Ahead.Y, Ahead.X)), In);
+		}
+	};
 	if (bFlies && Poser)
 	{
 		colony::FlightPoseIn In = Before ? colony::flightPoseBetween(*Before, Now, Bridge.GetBlendAlpha()) : colony::flightPoseIn(Now);
@@ -382,12 +427,22 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.carries = FlightCarries;
 		In.armed = Now.weapon.valid() ? 1.0f : 0.0f;
 		In.legs = Anim ? Anim->LegLength * 0.5f * (1.0f + Anim->ShinLength) : 1.0f;
+		In.shin = Anim ? Anim->ShinLength : 1.0f;
 		In.heel = Harpy.bOn ? 0.01f * Harpy.HeelCm() : 0.0f;
-		// Both by the sim's own time, so the wings keep still while the game is paused and beat faster when it runs faster.
-		const double Clock = (static_cast<double>(Bridge.GetSteps()) + Bridge.GetBlendAlpha()) / PawnFlightStepsPerSecond;
-		FlightBeat = FlightClock < 0.0 ? In.beat : colony::softBeat(FlightBeat, In.flap, static_cast<float>(FMath::Clamp(Clock - FlightClock, 0.0, PawnFlightLongestLook)));
+		In.ahead = Harpy.bOn ? 0.01f * Harpy.ForwardCm() : 0.0f;
+		In.toes = Harpy.bOn ? Harpy.Toes : 0.0f;
+		FlightBeat = FlightClock < 0.0 ? In.beat : colony::softBeat(FlightBeat, In.flap, Since);
 		FlightClock = Clock;
-		if (GPawnSoftFlight.GetValueOnGameThread() != 0)
+		if (bFluid)
+		{
+			if (!FlightFlow.started())
+			{
+				FlightFlow.start(static_cast<uint32>(Now.id));
+			}
+			Ground(In);
+			FlightFlow.follow(In, Since);
+		}
+		else if (Style != 0)
 		{
 			In.soft = true;
 			In.beat = FlightBeat;
@@ -395,6 +450,30 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		}
 		FlightLast = In;
 		Poser->pose(In, FlightPose);
+		if (bFluid)
+		{
+			FlightFlow.settle(In, FlightPose, Since);
+		}
+	}
+	else if (Poser && bFluid && FlightFlow.started() && FlightWeight > 0.0f)
+	{
+		// Down again: the knees take the weight, the wings close and the pawn stands up.
+		FlightClock = Clock;
+		colony::FlightPoseIn In;
+		In.phase = colony::FlightPhase::Ground;
+		// The actor itself is still on its way down during the step it lands in.
+		In.lift = Before && Before->flying.on ? Before->flying.lift * (1.0f - Bridge.GetBlendAlpha()) : 0.0f;
+		In.spread = 0.0f;
+		In.armed = FlightLast.armed;
+		In.legs = FlightLast.legs;
+		In.shin = FlightLast.shin;
+		In.heel = FlightLast.heel;
+		In.ahead = FlightLast.ahead;
+		In.toes = FlightLast.toes;
+		Ground(In);
+		FlightFlow.follow(In, Since);
+		Poser->pose(In, FlightPose);
+		FlightFlow.settle(In, FlightPose, Since);
 	}
 	else if (Poser)
 	{
@@ -404,6 +483,10 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.spread *= FMath::SmoothStep(0.0f, 1.0f, FlightWeight);
 		In.flap *= FlightWeight;
 		Poser->pose(In, FlightPose);
+	}
+	if (FlightWeight <= 0.0f || !bFluid)
+	{
+		FlightFlow.start(static_cast<uint32>(Now.id));
 	}
 	if (Anim)
 	{
@@ -443,20 +526,22 @@ void ASimPawnActor::UpdateHarpy(const colony::ThingView& Now, bool bSeated, bool
 		const FName Foot = Side == 0 ? TEXT("foot_l") : TEXT("foot_r");
 		const int32 Bone = BodyMesh->GetRefSkeleton().FindBoneIndex(Foot);
 		float Target = PawnHarpySlackToes;
-		if (bFlies)
-		{
-			Target = FlightPose.toes;
-		}
-		else if (!bTight && Bone != INDEX_NONE)
+		// The fluid flight has the toes for as long as it has the feet, each by itself and already eased.
+		const float Flies = FlightFlow.started() ? FMath::SmoothStep(0.0f, 1.0f, FlightBody) : bFlies ? 1.0f : 0.0f;
+		if (!bTight && Bone != INDEX_NONE)
 		{
 			const double Rest = FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone).GetLocation().Z;
 			const double Lift = MakeHumanMesh->GetSocketTransform(Foot, RTS_Component).GetLocation().Z - Rest - Harpy.HeelCm();
 			Target = FMath::Lerp(Harpy.Toes, FMath::Max(PawnHarpyLiftedToes, Harpy.Toes), FMath::Clamp(static_cast<float>(Lift) / PawnHarpyLiftCm, 0.0f, 1.0f));
 		}
-		const float Toes = PawnHarpyToes(*HarpyLegs[Side]);
-		if (FMath::Abs(Toes - Target) > 0.01f)
+		for (int32 Toe = 0; Toe < colony::kPoseToes; ++Toe)
 		{
-			PawnHarpySetToes(*HarpyLegs[Side], FMath::FInterpTo(Toes, Target, DeltaTime, PawnHarpyToeSpeed));
+			const float Shut = PawnHarpyToe(*HarpyLegs[Side], Toe);
+			const float Goal = Flies > 0.0f ? FMath::Lerp(Target, FlightPose.toe[Side][Toe], Flies) : Target;
+			if (FMath::Abs(Shut - Goal) > 0.01f)
+			{
+				PawnHarpySetToe(*HarpyLegs[Side], Toe, FlightFlow.started() && Flies >= 1.0f ? Goal : FMath::FInterpTo(Shut, Goal, DeltaTime, PawnHarpyToeSpeed));
+			}
 		}
 	}
 	if (!HarpyWings || FlightWeight > 0.0f)

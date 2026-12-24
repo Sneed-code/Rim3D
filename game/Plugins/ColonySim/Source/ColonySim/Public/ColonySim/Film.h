@@ -121,7 +121,7 @@ struct Film {
     float skipHold = 0.6f;  // seconds a key is held to skip it
     float aspect = 2.39f;   // the picture's shape between the black bars; 0 for none
 
-    const FilmSpeaker* speaker(const std::string& key) const;
+    COLONY_API const FilmSpeaker* speaker(const std::string& key) const;
 };
 
 // The room round it, in stage metres: the camera keeps out of the walls.
