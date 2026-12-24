@@ -196,7 +196,7 @@
       "needs": ["blender", "codex"],
       "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
       "cacheWhole": true,
-      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json"],
+      "cacheSkipFrom": ["assets/robots_art.json", "assets/rock_kit.json", "assets/cliff_scans_art.json", "assets/terrain_props_art.json", "assets/harpy_nest_art.json", "assets/concord_art.json", "assets/cave_kit_art.json", "assets/lair_kit_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
     },
     {
