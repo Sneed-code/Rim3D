@@ -182,7 +182,7 @@ TEST_CASE("glider: off a 50 metre cliff a cloth one lands about 75 metres out, u
 }
 
 TEST_CASE("glider: pulled out low in a deadly fall it still holds before the ground") {
-    for (const char* def : {"Glider_Cloth", "Glider_Delta", "Glider_Canopy", "Parachute_Round"}) {
+    for (const char* def : {"Glider_Cloth", "Glider_Patched", "Glider_Delta", "Glider_Canopy", "Parachute_Round"}) {
         for (const float below : {2.0f, 3.0f, 8.0f, 30.0f}) {
             GlideTestStage s(def);
             GLIDE_REQUIRE(s.off(100.0f, 128.0f, 160.0f, 0.0f, 0, below, 1.0f));

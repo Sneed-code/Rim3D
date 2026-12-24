@@ -2,7 +2,7 @@
 
 Branch `claude/project-thread-mks6fz-sky`. Holds `mks6fz-bodies` (body builds, no clipping, cloth, kin, moving eyes, flying harpies),
 `mks6fz-progress` (levels, quests, start map, railway, reloading, wires, oil), floating rocks 7hxvjo `7b036527e` and gliders
-rzdgv5 `3d5be9a71` (the factions from progress jump out of aircraft too), insects, caves and the great insect lair ud3xgp `581b9248f`. No PR until the coordinator says so. **Never compiled in Unreal.**
+rzdgv5 `7ba20750e` (with the patched glider, which needs the glider_pack.zip of 12-24; the factions from progress jump out of aircraft too), insects, caves and the great insect lair ud3xgp `581b9248f`. No PR until the coordinator says so. **Never compiled in Unreal.**
 
 Settled while joining:
 

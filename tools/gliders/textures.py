@@ -1,6 +1,6 @@
 """The pictures for the gliders and parachutes (docs/design/gliders.md section 7), painted straight in the cloth's own
 measurements, so no baking: every sail is a flat sheet in metres, and its panels, seams, stitches, patches, hems and creases lie where
-they are sewn. Cloth and wood start from CC0 scans (Poly Haven rough_linen, stretch_poplin, fabric_leather_02; ambientCG Rope001,
+they are sewn. Cloth and wood start from CC0 scans (Poly Haven rough_linen, stretch_poplin, fabric_leather_02; hessian_230, bark_willow; ambientCG Rope001,
 Metal009, Fabric004, Bamboo001A), whose folder is given.
 
     python3 tools/gliders/textures.py <scans folder> <out folder> [name...]
@@ -11,12 +11,14 @@ import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 F = np.float32
 SCANS = {
     "linen": ("rough_linen_Diffuse.jpg", "rough_linen_Displacement.jpg", 0.42),
     "poplin": ("stretch_poplin_Diffuse.jpg", "stretch_poplin_Displacement.jpg", 0.30),
+    "sack": ("hessian_230_Diffuse.jpg", "hessian_230_Displacement.jpg", 0.45),
+    "bark": ("bark_willow_Diffuse.jpg", "bark_willow_Displacement.jpg", 0.55),
     "leather": ("fabric_leather_02_Diffuse.jpg", "fabric_leather_02_Displacement.jpg", 0.50),
     "rope": ("Rope001/Rope001_2K-JPG_Color.jpg", "Rope001/Rope001_2K-JPG_Displacement.jpg", 0.08),
     "alu": ("Metal009/Metal009_2K-JPG_Color.jpg", "Metal009/Metal009_2K-JPG_Displacement.jpg", 0.30),
@@ -77,7 +79,7 @@ class Sheet:
             out.append(a[j, i])
         tone = lin(out[0])
         tone = tone / np.maximum(tone.mean((0, 1)), 1e-4)
-        if name in ("linen", "poplin"):  # the scan's own dye goes, its threads stay
+        if name in ("linen", "poplin", "sack"):  # the scan's own dye goes, its threads stay
             tone = tone.mean(2, keepdims=True).repeat(3, 2)
         b = out[1]
         b = (b - b.mean()) / max(1e-3, 2.2 * b.std())
@@ -233,6 +235,251 @@ def cloth_sail(scans, out):
     s.col += (hexc("4a3a28") - s.col) * (0.35 * soil)[..., None]
     s.rough[:] = 0.88 - 0.06 * s.cloud(0.3) + 0.04 * np.clip(bump, -1, 1)
     s.save(out, "GL_ClothSail")
+
+
+class Lines:
+    """Threads laid one by one on a sheet, as a hand does it: each a line in metres, thick in the middle."""
+
+    def __init__(self, s, fine=2):
+        self.s, self.fine = s, fine
+        self.img = Image.new("L", (s.w * fine, s.h * fine), 0)
+        self.draw = ImageDraw.Draw(self.img)
+
+    def line(self, pts, thick):
+        k = self.s.px * self.fine
+        self.draw.line([(float(x) * k, float(y) * k) for x, y in pts], fill=255, width=max(1, int(round(thick * k))), joint="curve")
+
+    def mask(self):
+        return np.asarray(self.img.resize((self.s.w, self.s.h), Image.BOX), F) / 255
+
+
+def scrap_sail(scans, out):
+    """The patched glider's sail: whatever cloth there was. Sacks, a tent, shirts, a blanket, each cut as it came, laid over the next
+    one and sewn down by hand with twine; faded by its own years of sun, stained by its own past."""
+    s = Sheet(scans, 3.9, 1.95, 4096, 2048, 77)
+    rng = np.random.default_rng(2024)
+    # Cut up like crazy patchwork: the widest piece is parted again and again by a line that is never quite square.
+    whole = [(0, 0), (3.9, 0), (3.9, 1.95), (0, 1.95)]
+
+    def cut(poly, at, n):
+        a, b = [], []
+        for i, p in enumerate(poly):
+            q = poly[(i + 1) % len(poly)]
+            dp, dq = (p[0] - at[0]) * n[0] + (p[1] - at[1]) * n[1], (q[0] - at[0]) * n[0] + (q[1] - at[1]) * n[1]
+            (a if dp >= 0 else b).append(p)
+            if (dp >= 0) != (dq >= 0):
+                t = dp / (dp - dq)
+                m = (p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t)
+                a.append(m)
+                b.append(m)
+        return a, b
+
+    def area(poly):
+        x, y = np.array(poly).T
+        return 0.5 * abs(np.dot(x, np.roll(y, 1)) - np.dot(y, np.roll(x, 1)))
+
+    pieces, seams = [whole], []
+    while len(pieces) < 27:
+        pieces.sort(key=area)
+        poly = pieces.pop(-1 if rng.random() < 0.8 else -2)
+        pts = np.array(poly)
+        size = pts.max(0) - pts.min(0)
+        turn = (0 if size[0] > size[1] * rng.uniform(0.8, 1.25) else np.pi / 2) + rng.normal(0, 0.17)
+        n = (np.cos(turn), np.sin(turn))
+        along = pts @ np.array(n)
+        t = along.min() + (along.max() - along.min()) * rng.uniform(0.33, 0.67)
+        at = pts.mean(0) + np.array(n) * (t - pts.mean(0) @ np.array(n))
+        a, b = cut(poly, at, n)
+        if len(a) < 3 or len(b) < 3:
+            pieces.append(poly)
+            continue
+        ends = [p for p in a if any(abs(p[0] - q[0]) + abs(p[1] - q[1]) < 1e-9 for q in b)]
+        seams.append((np.array(ends[0]), np.array(ends[-1]), n))
+        pieces += [a, b]
+    # name, dye, scan, how strongly its weave shows, metres of scan, shine
+    kinds = [("sack", "9d8258", "sack", 1.35, 0.29, 0.93), ("sack", "a8916c", "sack", 1.35, 0.29, 0.93), ("sheet", "b3a78c", "linen", 1.4, 0.40, 0.90),
+             ("tent", "6a674d", "poplin", 1.8, 0.50, 0.84), ("blue", "616a6e", "linen", 1.6, 0.36, 0.90), ("sheet", "a99f8a", "poplin", 1.8, 0.45, 0.88),
+             ("blanket", "64503f", "sack", 1.1, 0.25, 0.95), ("tent", "7b7455", "poplin", 1.9, 0.50, 0.84), ("check", "8f8674", "linen", 1.5, 0.30, 0.90),
+             ("ochre", "94794d", "linen", 1.6, 0.40, 0.90), ("red", "76503f", "poplin", 1.7, 0.42, 0.88), ("grey", "77736a", "linen", 1.6, 0.42, 0.90)]
+    # Neighbours never of one cloth: the first kind that is not near.
+    mids = np.array([np.mean(np.array(p), 0) for p in pieces])
+    kind = np.full(len(pieces), -1)
+    for i in np.argsort(-np.array([area(p) for p in pieces])):
+        near = [kind[j] for j in np.argsort(np.hypot(*(mids - mids[i]).T))[1:8] if kind[j] >= 0]
+        free = [k for k in range(len(kinds)) if k not in near and kinds[k][0] not in [kinds[j][0] for j in near[:4]]] or [k for k in range(len(kinds)) if k not in near]
+        weight = np.array([1.6 if kinds[k][0] in ("sack", "sheet") else 0.45 if kinds[k][0] == "red" else 1.0 for k in free])
+        kind[i] = rng.choice(free, p=weight / weight.sum())
+    order = rng.permutation(len(pieces))  # which lies over which
+    wavy = (0.010 * (s.cloud(0.16) - 0.5) + 0.006 * (s.cloud(0.03) - 0.5) + 0.003 * (s.cloud(0.006) - 0.5),
+            0.010 * (s.cloud(0.16) - 0.5) + 0.006 * (s.cloud(0.03) - 0.5) + 0.003 * (s.cloud(0.006) - 0.5))
+    px, py = s.x + wavy[0], s.y + wavy[1]
+    laps = {}
+    for rank, i in enumerate(order):
+        pts = np.array(pieces[i])
+        mid = pts.mean(0)
+        over = 0.018 + 0.010 * rng.random()  # it reaches this far past its seam, over the ones under it
+        d = np.full((s.h, s.w), -9.0, F)
+        for a, b in zip(pts, np.roll(pts, -1, 0)):
+            e = b - a
+            n = np.array([e[1], -e[0]]) / max(np.hypot(*e), 1e-9)
+            if n @ (mid - a) > 0:
+                n = -n
+            rim = min(a[0], b[0]) < 1e-6 and max(a[0], b[0]) < 1e-6 or min(a[0], b[0]) > 3.8999 or max(a[1], b[1]) < 1e-6 or min(a[1], b[1]) > 1.9499
+            d = np.maximum(d, (px - a[0]) * n[0] + (py - a[1]) * n[1] - (0.2 if rim else over))
+        m = 1 - step(d, -0.0007, 0.0007)
+        name, dye, scan, strong, metres, dull = kinds[kind[i]]
+        turn = rng.uniform(-0.25, 0.25) + (np.pi / 2 if rng.random() < 0.4 else 0)
+        c, q = np.cos(turn), np.sin(turn)
+        u, v = (s.x - mid[0]) * c + (s.y - mid[1]) * q, -(s.x - mid[0]) * q + (s.y - mid[1]) * c
+        box = np.where(m.any(0))[0][[0, -1]], np.where(m.any(1))[0][[0, -1]]
+        win = np.s_[box[1][0]:box[1][1] + 1, box[0][0]:box[0][1] + 1]
+        tone, bump = s.scan(scan, u[win] + 9.1 + i, v[win] + 5.3 + i, metres=metres)
+        base = hexc(dye)
+        base = base * (1 + rng.uniform(-0.12, 0.12)) * (1 + rng.uniform(-0.035, 0.035, 3).astype(F))
+        # faded by its own sun: towards pale, uneven, least where it once lay folded or under another piece
+        pale = 0.12 + 0.36 * rng.random() + 0.24 * (s.cloud(0.45, i)[win] - 0.5) + 0.20 * (s.cloud(0.07, i)[win] - 0.5) + 0.12 * (s.cloud(0.02, i)[win] - 0.5)
+        grey = base.mean() * 0.45 + np.array([0.52, 0.47, 0.38], F) * 0.42
+        colour = base + (grey - base) * np.clip(pale, 0, 0.8)[..., None]
+        if name == "check":  # an old shirt's checks, nearly washed out
+            for w, k in ((u[win], 0.032), (v[win], 0.032)):
+                line = step(np.abs(np.mod(w / k, 1) - 0.5) * 2, 0.42, 0.5)
+                colour = colour * (1 - 0.20 * line * (1 - 0.6 * np.clip(pale, 0, 1)))[..., None]
+        cloth = colour * (1 + (tone - 1) * strong)
+        mw = m[win][..., None]
+        s.col[win] += (cloth - s.col[win]) * mw
+        lift = 0.0009 + 0.0004 * rng.random()
+        deep = {"sack": 0.0009, "linen": 0.00045, "poplin": 0.00025}[scan]
+        s.high[win] = s.high[win] * (1 - 0.55 * m[win]) + m[win] * (lift + deep * bump)
+        s.rough[win] += (dull - s.rough[win]) * m[win]
+        under = np.exp(-(np.maximum(d, 0) / 0.0045) ** 2) * (1 - m)  # the shadow under its edge
+        s.occ *= 1 - 0.45 * under
+        s.shade(1 - 0.26 * under)
+        rim = np.exp(-((d + 0.003) / 0.003) ** 2) * m  # the raw edge, worn pale and thin
+        s.shade(1 + 0.16 * rim)
+        laps[int(i)] = (rank, over, hexc(dye))
+    # Frayed threads out of the raw edges, and the sewing: big uneven stitches with twine, over the edge and back.
+    fray, twine, dark = Lines(s), Lines(s), Lines(s)
+    holes = Lines(s)
+
+    def sew(a, b, side, over, use):
+        long = np.hypot(*(b - a))
+        if long < 0.05:
+            return
+        e, n = (b - a) / long, side
+        t = rng.uniform(0, 0.02)
+        gap = rng.uniform(0.016, 0.027)
+        lean = rng.uniform(-0.007, 0.010)
+        while t < long:
+            jag = rng.normal(0, 0.0022, 4)
+            inner = a + e * (t + jag[0]) + n * (over - 0.013 + jag[1])
+            outer = a + e * (t + lean + jag[2]) + n * (over + 0.007 + jag[3])
+            if rng.random() > 0.035:  # one has gone here and there
+                use.line([inner, (inner + outer) / 2 + e * rng.normal(0, 0.0008), outer], rng.uniform(0.0017, 0.0026))
+                for h in (inner, outer):
+                    holes.line([h - n * 0.0012, h + n * 0.0012], 0.0028)
+            t += gap * rng.uniform(0.7, 1.35)
+
+    for (a, b, n) in seams:
+        n = np.array(n)
+        steps = max(2, int(np.hypot(*(b - a)) / 0.05))
+        # what lies on top changes from piece to piece along a long seam
+        run, last = a, None
+        for k in range(steps + 1):
+            p = a + (b - a) * k / steps
+            who = []
+            for sgn in (1, -1):
+                q = p + (b - a) * (0.5 / steps if k < steps else -0.5 / steps) + n * sgn * 0.03
+                dist = [max([-9.0] + [((q - np.array(pp[j])) @ (lambda e: np.array([e[1], -e[0]]) / max(np.hypot(*e), 1e-9))(np.array(pp[(j + 1) % len(pp)]) - np.array(pp[j]))) *
+                             (1 if (lambda e: np.array([e[1], -e[0]]))(np.array(pp[(j + 1) % len(pp)]) - np.array(pp[j])) @ (np.mean(np.array(pp), 0) - np.array(pp[j])) < 0 else -1)
+                             for j in range(len(pp))]) for pp in pieces]
+                who.append(int(np.argmin(dist)))
+            now = (who[0], who[1]) if laps[who[0]][0] > laps[who[1]][0] else (who[1], who[0])
+            side = -1 if now[0] == who[0] else 1
+            if last is not None and (now, side) != last or k == steps:
+                (top, _), sd = last if last is not None else (now, side)
+                sew(run, p, n * sd, laps[top][1], twine if rng.random() < 0.62 else dark)
+                run = p
+            last = (now, side)
+            for _ in range(22):  # the fringe
+                q = a + (b - a) * min(1, max(0, (k + rng.random()) / steps)) + n * side * (laps[now[0]][1] - 0.002)
+                far = rng.exponential(0.006) + 0.002
+                bend = (b - a) / max(np.hypot(*(b - a)), 1e-9) * rng.normal(0, 0.004)
+                fray.line([q, q + n * side * far * 0.6 + bend * 0.4, q + n * side * far + bend], 0.0006)
+    m = fray.mask()
+    s.col += (hexc("b9a988") * 0.9 - s.col) * (0.75 * m)[..., None]
+    s.high += 0.0004 * m
+    m = holes.mask()
+    s.shade(1 - 0.55 * m)
+    s.high -= 0.0008 * m
+    for lines, colour in ((twine, hexc("cdbd98")), (dark, hexc("3c322a"))):
+        m = lines.mask()
+        soft = np.asarray(Image.fromarray(m).resize((s.w // 4, s.h // 4), Image.BOX).resize((s.w, s.h), Image.BICUBIC), F)
+        s.high -= 0.0016 * soft * (1 - m)  # the twine pulls the cloth in
+        s.occ *= 1 - 0.35 * soft * (1 - m)
+        s.col += (colour * (0.85 + 0.3 * s.cloud(0.02))[..., None] - s.col) * (m * 0.95)[..., None]
+        s.high += 0.0016 * m
+    # Later mends on top, of leather and sacking, where it rubs and where it tore
+    leather = hexc("5a3b24")
+    for x, y, w, h, t, k, c in ((0.12, 0.07, 0.26, 0.19, 0.06, "leather", leather), (1.93, 0.07, 0.30, 0.18, -0.05, "leather", leather * 0.85),
+                                (3.79, 0.06, 0.25, 0.20, 0.03, "leather", leather * 1.15), (1.97, 1.83, 0.25, 0.22, 0.08, "leather", leather),
+                                (1.18, 1.36, 0.19, 0.15, 0.22, "sack", hexc("8d7147")), (2.71, 0.92, 0.14, 0.21, -0.3, "linen", hexc("6b5a48")), (3.24, 1.51, 0.16, 0.12, 0.14, "sack", hexc("a5906b"))):
+        s.patch(x, y, w, h, t, c, k, THREAD_PALE if k == "leather" else THREAD_DARK, 0.0018, True)
+    # two tears drawn together with thick crossing stitches
+    fix = Lines(s)
+    for x, y, turn, long in ((0.72, 0.84, 1.2, 0.21), (3.02, 1.17, 1.9, 0.16)):
+        e, n = np.array([np.cos(turn), np.sin(turn)]), np.array([-np.sin(turn), np.cos(turn)])
+        d = (s.x - x) * n[0] + (s.y - y) * n[1] + 0.006 * np.sin(((s.x - x) * e[0] + (s.y - y) * e[1]) * 40)
+        on = (np.abs((s.x - x) * e[0] + (s.y - y) * e[1]) < long / 2).astype(F)
+        s.high -= 0.0025 * on * np.exp(-(d / 0.003) ** 2)
+        s.shade(1 - 0.5 * on * np.exp(-(d / 0.0022) ** 2))
+        for t in np.arange(-long / 2, long / 2, 0.014):
+            o = np.array([x, y]) + e * (t + rng.normal(0, 0.002))
+            fix.line([o - n * 0.014 - e * 0.004, o + n * 0.013 + e * 0.005], 0.0022)
+    m = fix.mask()
+    s.col += (THREAD_PALE - s.col) * (m * 0.95)[..., None]
+    s.high += 0.0018 * m
+    # hems, turned over by hand, none of them straight
+    for y, w in ((0.088, 0.015), (1.902, 0.013)):
+        s.seam(s.y - y - 0.006 * np.sin(s.x * 3.1) - 0.003 * np.sin(s.x * 11), s.x + 0.004 * np.sin(s.x * 23), w, 0.0012, THREAD_DARK, 0.016, rows=(0.0,))
+    s.high += 0.0035 * np.exp(-((s.y - 0.045) / 0.028) ** 2) + 0.003 * np.exp(-((s.y - 1.928) / 0.011) ** 2)
+    folds(s, 0.61, 0.43, 0.0014)
+    was = s.high.copy()
+    crumple(s, 0.009, 0.13)
+    sharp = s.high - was  # creases: dirt in the hollows, dye rubbed off the ridges
+    sharp = (sharp - sharp.mean()) / sharp.std()
+    s.shade(1 + 0.055 * np.clip(sharp, -1.5, 2.5))
+    # Stains with a past: tide lines where it dried wet, oil from the sack's days, smoke, mud from landings, a rust mark from a nail
+    for x, y, r, deep, c in ((0.95, 0.55, 0.24, 0.55, "6d5636"), (2.45, 1.38, 0.31, 0.5, "705a3c"), (3.42, 0.50, 0.17, 0.5, "5f4a30"), (1.62, 1.02, 0.13, 0.55, "4f4030"),
+                             (0.38, 1.45, 0.20, 0.45, "6d5636"), (2.95, 0.30, 0.12, 0.5, "7a4a28")):
+        q = np.hypot(s.x - x, (s.y - y) * 1.2) / r + 0.55 * (s.cloud(0.16) - 0.5) + 0.22 * (s.cloud(0.04) - 0.5)
+        inside = 1 - step(q, 0.9, 1.0)
+        ring = np.exp(-((q - 0.94) / 0.035) ** 2) + 0.45 * np.exp(-((q - 0.66) / 0.03) ** 2)
+        s.col *= 1 + (np.minimum(hexc(c) / 0.16, 1.0) - 1) * (np.clip(0.42 * inside * (0.6 + 0.8 * s.cloud(0.05)) + 0.75 * ring * (0.5 + s.cloud(0.10)), 0, 1.2) * deep)[..., None]
+    damp = step(s.y, 1.40, 1.93) * step(s.cloud(0.2), 0.38, 0.75)
+    s.shade(1 - 0.24 * damp)
+    mud = step(s.y, 1.55, 1.95) * step(s.cloud(0.05), 0.60, 0.80) * step(s.cloud(0.4), 0.35, 0.65)
+    s.col += (hexc("5b4631") - s.col) * (0.55 * mud)[..., None]
+    s.high += 0.0004 * mud
+    soil = np.exp(-((s.x - 1.95) / 0.34) ** 2) * step(s.y, 0.9, 1.8) * s.cloud(0.10)
+    s.col += (hexc("4a3a28") - s.col) * (0.40 * soil)[..., None]
+    s.shade(0.90 + 0.20 * s.cloud(0.9))
+    s.shade(1 - 0.10 * step(s.cloud(0.018), 0.66, 0.85) * step(s.cloud(0.3), 0.3, 0.7))  # specks
+    s.col += (s.col.mean(2, keepdims=True) * np.array([1.12, 1.0, 0.80], F) - s.col) * 0.22  # one grime over all of it
+    s.col *= 1.12
+    s.save(out, "GL_ScrapSail")
+    # its poles: branches, half of the bark still on
+    s = Sheet(scans, 0.25, 0.5, 1024, 2048, 83)
+    tone, bump = s.scan("bark", metres=0.5)
+    s.col[:] = np.clip(hexc("6a5641") * (1 + (tone / np.maximum(tone.mean(2, keepdims=True), 0.05) * 0.3 + tone * 0.7 - 1) * 1.1), 0.004, 1)
+    s.high += bump * 0.0012
+    grain = np.asarray(Image.fromarray(s.rng.random((9, 260)).astype(F)).resize((s.w, s.h), Image.BICUBIC), F)
+    bare = step(s.cloud(0.11) * 0.7 + 0.3 * s.cloud(0.02) + 0.10 * grain, 0.50, 0.56)
+    wood = hexc("a58a62")[None, None] * (0.72 + 0.5 * grain)[..., None] * (0.9 + 0.2 * s.cloud(0.06))[..., None]
+    s.col += (wood - s.col) * bare[..., None]
+    s.high = s.high * (1 - bare) + bare * (grain * 0.0003 - 0.0012)
+    s.shade(1 - 0.35 * np.exp(-((s.cloud(0.11) - 0.5) / 0.02) ** 2) * (1 - bare))
+    s.rough[:] = 0.9 - 0.22 * bare + 0.08 * grain
+    s.save(out, "GL_Branch")
 
 
 def ripstop(s, x, y, cell=0.0065):
@@ -440,7 +687,7 @@ def small(scans, out):
     s.save(out, "GL_Leather")
 
 
-ALL = {"cloth": cloth_sail, "delta": delta_sail, "canopy": wing_canopy, "round": round_canopy, "small": small}
+ALL = {"cloth": cloth_sail, "scrap": scrap_sail, "delta": delta_sail, "canopy": wing_canopy, "round": round_canopy, "small": small}
 
 if __name__ == "__main__":
     os.makedirs(sys.argv[2], exist_ok=True)

@@ -1,4 +1,6 @@
 // The cloth rule without Unreal (docs/design/cloth.md):
+//   cloth --sail <name> <out.bin>      a glider opens, flies, is torn, lands and is put away, 30 frames a second, for tools/gliders/film.py:
+//                                      frames, points, then for each frame span, chord, high, down, tip, phase, triangle count, its corners, points
 //   cloth --stats [hang] [substeps]    simulates every hang, prints stretch, lean and cost, and fails when something is off
 //   cloth --film <out.bin> [hang]      the far films as the game keeps them (three floats a point)
 //   cloth --dress <model> <in> <out> [detail]
@@ -10,6 +12,7 @@
 //                                      <out>.<n>, the points of their cloth and of what is worn, frame by frame, as <out>
 
 #include "ColonySim/ClothMotion.h"
+#include "ColonySim/GlideCloth.h"
 #include "ColonySim/ClothPiece.h"
 #include "ColonySim/ClothText.h"
 #include "ColonySim/ClothVec.h"
@@ -332,6 +335,86 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
     return 0;
 }
 
+// data/gliders/<name>.json through its whole life, as PawnGlider.cpp leads it; prints what it costs.
+int runSail(const Rules& rules, const char* name, const char* outFile) {
+    std::ifstream in(std::string(COLONY_DATA_DIR "/gliders/") + name + ".json", std::ios::binary);
+    std::ostringstream text;
+    text << in.rdbuf();
+    const ToolJson json = ToolJson::parse(text.str(), nullptr, false);
+    if (!json.is_object()) {
+        std::printf("no such glider: %s\n", name);
+        return 1;
+    }
+    SailRest rest;
+    rest.rows = json["rows"].get<int>();
+    rest.columns = json["columns"].get<int>();
+    const std::string kind = json["kind"].get<std::string>();
+    rest.kind = kind == "Poled" ? SailKind::Poled : kind == "Wing" ? SailKind::Wing : SailKind::Round;
+    rest.battens = json["battens"].get<std::vector<float>>();
+    const std::vector<float> flat = json["points"].get<std::vector<float>>();
+    for (size_t n = 0; n + 2 < flat.size(); n += 3) {
+        rest.points.push_back({flat[n], flat[n + 1], flat[n + 2]});
+    }
+    const Fabric* fabric = rules.fabric(json["fabric"].get<std::string>());
+    if (!fabric) {
+        return 1;
+    }
+    Sail sail;
+    sail.start(rest, *fabric, 7);
+    std::ofstream out(outFile, std::ios::binary);
+    const auto put = [&out](const void* data, size_t size) { out.write(static_cast<const char*>(data), static_cast<std::streamsize>(size)); };
+    const float opening = 0.6f, whole = 2.4f, torn = 2.4f, folding = foldSeconds(rest.kind);
+    const int frames = static_cast<int>((whole + torn + folding) * 30.0f);
+    const int32_t head[4] = {frames, static_cast<int32_t>(sail.points().size()), rest.rows, rest.columns};
+    put(head, sizeof(head));
+    put(sail.source().data(), sail.source().size() * 4);
+    put(sail.aside().data(), sail.aside().size() * 4);
+    double cost = 0.0, dearest = 0.0;
+    float sunk = 0.0f;
+    for (int f = 0; f < frames; ++f) {
+        const float t = static_cast<float>(f) / 30.0f;
+        SailPose pose;
+        pose.seconds = 1.0f / 30.0f;
+        pose.air = {0.6f, 8.0f, 2.8f};
+        FoldPose fold;
+        float phase = 0.0f;
+        const auto begun = std::chrono::steady_clock::now();
+        if (t < whole + torn) {
+            const float open = std::min(1.0f, t / opening);
+            pose.span = 0.1f + 0.9f * (1.0f - (1.0f - open) * (1.0f - open));
+            pose.torn = t < whole ? 0.0f : t < whole + 0.8f ? 0.12f : 0.55f;
+            phase = t < whole ? 0.0f : 1.0f;
+            sail.fly(pose, open);
+        } else {
+            const float part = (t - whole - torn) / folding;
+            fold = foldPose(rest.kind, part);
+            const float a = fold.tip * 3.14159265f / 180.0f;
+            pose.ahead = {0.0f, std::cos(a), std::sin(a)};
+            pose.up = {0.0f, -std::sin(a), std::cos(a)};
+            pose.span = fold.span;
+            pose.chord = fold.chord;
+            pose.high = fold.high;
+            pose.air = {0.8f, 2.0f, 0.0f};
+            pose.ground = -1.9f + fold.down;
+            pose.moved = {0.0f, 0.0f, sunk - fold.down};
+            sunk = fold.down;
+            phase = 2.0f + part;
+            sail.fold(pose, part);
+        }
+        const double took = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begun).count();
+        cost += took;
+        dearest = std::max(dearest, took);
+        const float about[6] = {pose.span, pose.chord, pose.high, fold.down, fold.tip, phase};
+        put(about, sizeof(about));
+        const int32_t corners = static_cast<int32_t>(sail.triangles().size());
+        put(&corners, 4);
+        put(sail.triangles().data(), sail.triangles().size() * 4);
+        put(sail.points().data(), sail.points().size() * sizeof(Vec));
+    }
+    std::printf("%s: %d frames, %.2f ms a frame of 1/30 s, at most %.2f\n", name, frames, cost / frames, dearest);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -377,6 +460,9 @@ int main(int argc, char** argv) {
         out << vertexCode(rules, shape, file("ClothShader.hlsl"), file("ClothVertex.hlsl"));
         std::ofstream(std::string(argv[2]) + ".worn", std::ios::binary) << wornCode(shape, file("ClothWorn.hlsl"));
         return 0;
+    }
+    if (what == "--sail" && argc > 3) {
+        return runSail(rules, argv[2], argv[3]);
     }
     if (what == "--scene" && argc > 4) {
         return runScene(rules, shape, argv[2], argv[3], argv[4]);

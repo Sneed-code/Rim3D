@@ -15,7 +15,7 @@ import sys
 
 import numpy as np
 
-TILE = {"GL_Pole": (0.25, 0.5), "GL_Rope": (0.08, 0.08), "GL_Tube": (0.3, 0.3), "GL_Carbon": (0.2, 0.2), "GL_Web": (0.048, 0.192),
+TILE = {"GL_Pole": (0.25, 0.5), "GL_Branch": (0.25, 0.5), "GL_Rope": (0.08, 0.08), "GL_Tube": (0.3, 0.3), "GL_Carbon": (0.2, 0.2), "GL_Web": (0.048, 0.192),
         "GL_Pack": (0.8, 0.8), "GL_Leather": (0.25, 0.25)}
 RNG = np.random.default_rng(7)
 
@@ -87,6 +87,26 @@ class Mesh:
                 q[0] += puff
                 q[1] += puff * 0.8
                 self.grid(q, shift + np.stack([d * 0, d * 0.9, d]) / tw, slot, flip=not back)
+
+    def branch(self, pts, r, slot, sides=12):
+        """A pole as it grew: a little crooked, knots where twigs were cut off, never quite round."""
+        pts = np.asarray(pts, float)
+        n = max(26, int(np.linalg.norm(np.diff(pts, axis=0), axis=1).sum() / 0.028))
+        q, t = np.linspace(0, 1, n), np.linspace(0, 1, len(pts))
+        rr = np.interp(q, np.linspace(0, 1, len(np.atleast_1d(r))), np.atleast_1d(r)) if np.ndim(r) else np.full(n, float(r))
+        p = np.stack([np.interp(q, t, pts[:, i]) for i in range(3)], 1)
+        ph = RNG.random(6) * 6.28
+        ease = np.sin(math.pi * q) ** 0.5  # its ends stay where they are tied
+        p[:, 2] += rr * 0.55 * ease * (np.sin(q * 9 + ph[0]) + 0.6 * np.sin(q * 21 + ph[1]))
+        p[:, 1] += rr * 0.45 * ease * (np.sin(q * 7 + ph[2]) + 0.6 * np.sin(q * 17 + ph[3]))
+        knots = RNG.random(max(2, n // 12))
+        rr = rr * (1 + 0.05 * np.sin(q * 31 + ph[4]) + sum(0.20 * np.exp(-((q - k) * n / 1.1) ** 2) for k in knots))
+        self.tube(p, rr, slot, sides)
+        d = norm(np.gradient(p, axis=0))
+        for k in knots:
+            i = min(n - 2, max(1, int(k * n)))
+            a = norm(np.cross(d[i], RNG.normal(size=3)))
+            self.tube([p[i], p[i] + (a + 0.35 * d[i]) * rr[i] * 1.45], np.array([0.5, 0.38]) * rr[i], slot, 8)
 
     def web(self, pts, across, wide=0.024, thick=0.0025, slot="GL_Web"):
         """A strap: flat webbing along points, `across` the way it is wide."""
@@ -165,10 +185,18 @@ def smooth(pts, n):
 
 # ---- The cloth glider: bamboo poles, hand-woven strips, rope -----------------------------------------------------------
 
+SAIL_SLOT = ("GL_ClothSail", "GL_ScrapSail")
+POLE_SLOT = ("GL_Pole", "GL_Branch")
+SCRAP = False  # the patched glider: the same build from what was at hand
+
+
 def cloth_edges(t):
     a = np.abs(t)
     front = -0.86 + 1.02 * a ** 1.12
     back = 0.80 - 0.18 * a - 0.10 * np.abs(np.sin(math.pi * a * 2.0)) ** 0.8 * (1 - 0.4 * a)
+    if SCRAP:  # every scrap ends where it ends
+        k = (np.asarray(t, float) + 1) * 3.4
+        back = back + 0.035 * np.sin(k * 2.7 + 1.0) + 0.028 * np.sin(k * 6.1) + 0.022 * np.sign(np.sin(k * 4.3 + 0.6)) - 0.05 * np.exp(-((np.asarray(t, float) - 0.37) / 0.05) ** 2)
     return front, back
 
 
@@ -186,8 +214,12 @@ def cloth_sail(q):
         dx, dy = (u - ax) * 1.9, (v - ay) * 1.6
         r = np.hypot(dx, dy)
         z += 0.007 * np.exp(-r / 0.35) * np.sin(np.arctan2(dy, dx) * k + ax * 5) * np.clip(r / 0.1, 0, 1)
+    if SCRAP:  # no two scraps give alike: it bags here and pulls there
+        w = np.sin(math.pi * v) * rib
+        z += w * (0.045 * np.sin(u * 7.3 + 1.1) * np.sin(v * 5.1 + u * 3) + 0.030 * np.sin(u * 13.7 + v * 4) + 0.016 * np.sin(u * 23 - v * 9))
+        z += 0.022 * v ** 3 * np.sin(u * 19 + 2 * np.sin(u * 5)) * rib
     p = np.stack([x, y, z], -1)
-    return p, np.stack([x / 3.9 + 0.5, 1 - (y - f) * 1.17 / 1.95], -1), "GL_ClothSail"
+    return p, np.stack([x / 3.9 + 0.5, 1 - np.clip((y - f) * 1.13, 0, 1.94) / 1.95], -1), SAIL_SLOT[SCRAP]
 
 
 def on_sail(t, v, down=0.0):
@@ -203,41 +235,50 @@ def on_sail(t, v, down=0.0):
 
 def cloth_frame(m):
     s = np.linspace(0, 1, 22)
+    pole = m.branch if SCRAP else m.tube
     for k in (-1, 1):
         p = on_sail(k * s, 0 * s, 0.012)
         p[:, 1] -= 0.004
-        m.tube(np.concatenate([[p[0] + V(-0.05 * k, -0.045, -0.006)], p, [p[-1] + V(0.07 * k, 0.045, 0.004)]]), np.linspace(0.021, 0.011, 24), "GL_Pole", 14)
+        pole(np.concatenate([[p[0] + V(-0.05 * k, -0.045, -0.006)], p, [p[-1] + V(0.07 * k, 0.045, 0.004)]]), np.linspace(0.021, 0.011, 24), POLE_SLOT[SCRAP], 14)
         for t in (0.25, 0.5, 0.75):
             w = np.linspace(0.02, 0.985, 16)
             r = on_sail(np.full(16, k * t), w, 0.011)
-            m.tube(r, np.linspace(0.0085, 0.005, 16), "GL_Pole", 9)
+            pole(r, np.linspace(0.0085, 0.005, 16), POLE_SLOT[SCRAP], 9)
             m.lash(r[0], r[3] - r[0], 0.010, 4, 0.0025, t == 0.5)
             m.lash(r[-1], r[-3] - r[-1], 0.007, 3, 0.0022, False)
         # the tip: a binding and a strip of cloth that streams
         m.lash(p[-1], p[-1] - p[-3], 0.012, 5, 0.003)
         # crosspole to the front pole
         end = on_sail(np.array([k * 0.62]), np.array([0.0]), 0.034)[0]
-        m.tube(line(V(-0.05 * k, -0.10, 0.475), end, 8, -0.01), np.linspace(0.017, 0.013, 8), "GL_Pole", 12)
+        pole(line(V(-0.05 * k, -0.10, 0.475), end, 8, -0.01), np.linspace(0.017, 0.013, 8), POLE_SLOT[SCRAP], 12)
         m.lash(end + V(0, 0, 0.012), V(k, 0.8, 0.1), 0.021, 6, 0.0035)
         # legs of the handle
         foot, head = V(0.345 * k, 0, 0.0), V(0.075 * k, -0.05, 0.47)
-        m.tube(line(head + (head - foot) * 0.08, foot + (foot - head) * 0.11, 6), 0.0135, "GL_Pole", 12)
+        pole(line(head + (head - foot) * 0.08, foot + (foot - head) * 0.11, 6), 0.0135, POLE_SLOT[SCRAP], 12)
         m.lash(foot, V(1, 0, 0), 0.018, 6, 0.0035)
         m.lash(foot, head - foot, 0.017, 4, 0.0035, False)
         m.lash(head, V(1, 0, 0), 0.026, 5, 0.0035)
-        # grips and their wrist loops
+        # the leather grips (no wrist loops: hands of every size would clip through them)
         m.tube(line(V(0.17 * k, 0, 0), V(0.315 * k, 0, 0), 8), 0.0185 + 0.0012 * np.cos(np.linspace(0, 6.28, 8)), "GL_Leather", 14)
-        c = np.linspace(0, 2 * math.pi, 22)
-        m.tube(np.stack([0.245 * k + 0.012 * np.sin(c), 0.055 * np.sin(c) * 0.6 + 0.02, -0.055 + 0.075 * np.cos(c)], 1), 0.003, "GL_Rope", 7)
         # stays: to the nose, the tail and the crosspole's end
         for to, sag in ((on_sail(np.array([0.0]), np.array([0.02]), 0.03)[0], 0.0), (V(0, 0.80, 0.50), 0.004), (end, 0.004), (on_sail(np.array([k * 1.0]), np.array([0.0]), 0.02)[0], 0.012)):
             m.tube(line(foot + V(0.01 * k, 0, 0.012), to, 12, sag), 0.0028, "GL_Rope", 6, False)
-    m.tube(line(V(-0.40, 0, 0), V(0.40, 0, 0), 6), 0.0145, "GL_Pole", 14)
+    pole(line(V(-0.40, 0, 0), V(0.40, 0, 0), 6), 0.0145, POLE_SLOT[SCRAP], 14)
     keel = np.array([[0, -0.97, 0.50], [0, -0.5, 0.505], [0, 0, 0.50], [0, 0.5, 0.505], [0, 0.93, 0.52]])
-    m.tube(smooth(keel, 14), 0.0185, "GL_Pole", 14)
+    pole(smooth(keel, 14), 0.0185, POLE_SLOT[SCRAP], 14)
     m.lash(V(0, -0.89, 0.508), V(0, 1, 0), 0.027, 9, 0.004)
     m.lash(V(0, -0.09, 0.49), V(0, 1, 0), 0.031, 8, 0.004)
     m.lash(V(0, 0.80, 0.512), V(0, 1, 0), 0.022, 5, 0.0035)
+    if SCRAP:  # mends: a splint on the cracked front pole, a strip of cloth wound round the bar, odd cord
+        a, b = on_sail(np.array([0.42, 0.56]), np.array([0.0, 0.0]), 0.016)
+        side = V(0.004, -0.021, 0.004)
+        m.branch(line(a + side, b + side, 6), 0.0085, "GL_Branch", 9)
+        m.lash(a * 0.85 + b * 0.15, b - a, 0.026, 6, 0.003)
+        m.lash(a * 0.15 + b * 0.85, b - a, 0.025, 5, 0.0035)
+        a = on_sail(np.array([-0.70]), np.array([0.0]), 0.012)[0]
+        m.lash(a, V(1, -0.6, 0), 0.018, 8, 0.0028)
+        m.lash(V(0.02, 0, 0), V(1, 0, 0), 0.017, 9, 0.003)
+        m.lash(V(0, 0.33, 0.505), V(0, 1, 0), 0.021, 7, 0.0032)
     # the hem: cloth rolled over a cord
     t = np.linspace(-1, 1, 113)
     m.tube(on_sail(t, 0 * t + 1), 0.0055, "GL_Rope", 7)
@@ -249,7 +290,9 @@ def streamers(m):
         a = on_sail(np.array([k * 1.0]), np.array([0.0]))[0] + V(0.05 * k, 0.04, -0.01)
         s, w = np.meshgrid(np.linspace(0, 1, 18), np.linspace(-1, 1, 4), indexing="ij")
         p = np.stack([a[0] + 0.02 * k * np.sin(s * 7) + 0 * w, a[1] + 0.42 * s, a[2] + w * 0.018 * (1 - 0.3 * s) - 0.10 * s ** 1.5 + 0.02 * np.sin(s * 9)], -1)
-        m.sheet(p, np.stack([0.22 + w * 0.006, 0.4 + s * 0.2], -1), "GL_ClothSail")
+        if SCRAP:
+            p[..., 1:] += np.stack([0.05 * s * (k > 0), -0.05 * s * s], -1)
+        m.sheet(p, np.stack([0.22 + w * 0.006, 0.4 + s * 0.2], -1), SAIL_SLOT[SCRAP])
 
 
 # ---- The delta glider: carbon tubes, tight sail, steel wires -----------------------------------------------------------
@@ -388,8 +431,6 @@ def handles(m, risers):
         top = g + V(-0.015 * k, 0.0, 0.30)
         m.web(smooth([g + V(-0.072, 0, -0.018), g + V(-0.082, 0, 0.0), g + V(-0.070, 0, 0.09), top + V(-0.01, 0, -0.03), top], 18), V(0, 1, 0), 0.026)
         m.web(smooth([g + V(0.072, 0, -0.018), g + V(0.082, 0, 0.0), g + V(0.070, 0, 0.09), top + V(0.01, 0, -0.03), top], 18), V(0, 1, 0), 0.026)
-        c = np.linspace(0, 2 * math.pi, 34)  # the loop round the wrist
-        m.web(np.stack([g[0] + 0 * c, 0.045 * np.sin(c) * (0.75 - 0.35 * np.cos(c)), -0.036 + 0.058 * np.cos(c)], 1), V(1, 0, 0), 0.03)
         c = np.linspace(0, 2 * math.pi, 22)
         m.tube(np.stack([top[0] + 0.024 * np.cos(c), 0 * c, top[2] + 0.030 * np.sin(c) + 0.01], 1), 0.0048, "GL_Tube", 9, False)
         for r in risers:
@@ -503,10 +544,10 @@ def bundle(m, length, r, slot, uv_scale, seed, lumps=0.05, end=True, sq=0.92, at
 
 def cloth_packed(m):
     z = 0.082
-    ties = bundle(m, 1.06, 0.080, "GL_ClothSail", (0.27, 0.26), 3, at=(0, 0, z))
+    ties = bundle(m, 1.06, 0.080, SAIL_SLOT[SCRAP], (0.27, 0.26), 8 if SCRAP else 3, 0.075 if SCRAP else 0.05, at=(0, 0, z))
     for i, (y, h) in enumerate(((0.0, 0.0), (0.030, 0.012), (-0.028, 0.016), (0.008, -0.034), (-0.012, 0.040))):
         e = 0.60 + 0.035 * math.sin(i * 2.4)
-        m.tube(line(V(-e, y, z + h), V(e - 0.03 * (i % 3), y, z + h), 10), np.linspace(0.0165, 0.012, 10), "GL_Pole", 14)
+        (m.branch if SCRAP else m.tube)(line(V(-e, y, z + h), V(e - 0.03 * (i % 3), y, z + h), 10), np.linspace(0.0165, 0.012, 10), POLE_SLOT[SCRAP], 14)
     for i, x in enumerate(ties):
         m.lash(V(x, 0, z), V(1, 0.05 * (i - 1), 0), 0.066, 4, 0.0045, False, 1.1)
         for s in (-1, 1):  # a bow
@@ -637,6 +678,7 @@ def round_packed(m):
 
 KINDS = {
     "Glider_Cloth": (cloth_sail, cloth_frame, cloth_packed),
+    "Glider_Patched": (cloth_sail, cloth_frame, cloth_packed),
     "Glider_Delta": (delta_sail, delta_frame, delta_packed),
     "Glider_Canopy": (wing_sail, wing_frame, canopy_packed),
     "Parachute_Round": (round_sail, round_frame, round_packed),
@@ -690,6 +732,8 @@ def material(slot, tex):
 
 
 def build(name, part):
+    global SCRAP
+    SCRAP = name == "Glider_Patched"
     sail, frame, packed = KINDS[name]
     m = Mesh()
     if part == "Sail":
@@ -697,18 +741,29 @@ def build(name, part):
         m.sheet(p, uv, slot)
     elif part == "Frame":
         frame(m)
-        if name == "Glider_Cloth":
+        if name in ("Glider_Cloth", "Glider_Patched"):
             streamers(m)
     else:
         packed(m)
     return m
 
 
+# What the game's cloth has to know of each (GlideCloth.h): how it is held, of which fabric (ClothRules.json), where its battens tie it down.
+CLOTH = {
+    "Glider_Cloth": ("Poled", "linen", [(t + 1) / 2 for t in (-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1)]),
+    "Glider_Patched": ("Poled", "linen", [(t + 1) / 2 for t in (-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1)]),
+    "Glider_Delta": ("Poled", "sail", [round((k * 0.56 / 3.2 + 1) / 2, 4) for k in range(-5, 6)]),
+    "Glider_Canopy": ("Wing", "parachute", []),
+    "Parachute_Round": ("Round", "parachute", []),
+}
+
+
 def grid_file(name, path):
     """The sail for the game: enough points to fold and billow, few enough to move every frame."""
     p, uv, slot = KINDS[name][0](0.5)
     with open(path, "w") as f:
-        json.dump({"slot": slot, "rows": p.shape[0], "columns": p.shape[1], "points": [round(float(x), 4) for x in p.ravel()],
+        kind, fabric, battens = CLOTH[name]
+        json.dump({"slot": slot, "kind": kind, "fabric": fabric, "battens": battens, "rows": p.shape[0], "columns": p.shape[1], "points": [round(float(x), 4) for x in p.ravel()],
                    "uv": [round(float(x), 4) for x in uv.ravel()]}, f, separators=(",", ":"))
 
 
@@ -718,6 +773,7 @@ if __name__ == "__main__":
     tex, out = args[0], args[1]
     os.makedirs(out, exist_ok=True)
     for name in args[2:] or list(KINDS):
+        RNG = np.random.default_rng(7)  # each kind comes out the same whichever others are made with it
         for part in ("Sail", "Frame", ""):
             bpy.ops.wm.read_factory_settings(use_empty=True)
             m = build(name, part)

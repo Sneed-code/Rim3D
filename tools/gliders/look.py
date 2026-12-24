@@ -36,7 +36,7 @@ for part in (("",) if view == "packed" else ("_Sail", "_Frame")):
     bpy.ops.import_scene.gltf(filepath=f"{folder}/{name}{part}.glb")
 if view != "packed":  # daylight comes through cloth
     for mat in bpy.data.materials:
-        if mat.name.split(".")[0] in ("GL_ClothSail", "GL_DeltaSail", "GL_WingCanopy", "GL_RoundCanopy"):
+        if mat.name.split(".")[0] in ("GL_ClothSail", "GL_ScrapSail", "GL_DeltaSail", "GL_WingCanopy", "GL_RoundCanopy"):
             nt = mat.node_tree
             b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
             tr = nt.nodes.new("ShaderNodeBsdfTranslucent")
@@ -49,9 +49,9 @@ if view != "packed":  # daylight comes through cloth
             nt.links.new(b.outputs[0], mix.inputs[1])
             nt.links.new(tr.outputs[0], mix.inputs[2])
             nt.links.new(mix.outputs[0], o.inputs[0])
-high = {"Glider_Cloth": 0.4, "Glider_Delta": 0.4, "Glider_Canopy": 2.0, "Parachute_Round": 3.0}[name]
+high = {"Glider_Cloth": 0.4, "Glider_Patched": 0.4, "Glider_Delta": 0.4, "Glider_Canopy": 2.0, "Parachute_Round": 3.0}[name]
 if view == "fly":
-    d = {"Glider_Cloth": 5.6, "Glider_Delta": 8.5}.get(name, 11.0)
+    d = {"Glider_Cloth": 5.6, "Glider_Patched": 5.6, "Glider_Delta": 8.5}.get(name, 11.0)
     at, eye = Vector((0, 0, high * 0.85)), Vector((d * 0.42, -d * 0.75, high * 0.85 - d * 0.42))
     lens = 42
 elif view == "near":
