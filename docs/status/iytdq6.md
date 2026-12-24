@@ -7,7 +7,7 @@ On top of `mks6fz-sky`. Built in the cloud, **no PR until the line is clear, nev
 - **The Party Line** ([party-line.md](../design/party-line.md)) replaces the Hollow Choir: night calls to lonely colonists, a hediff that ends in walking off, the
   operation *seal an ear*, people who come home changed, a door that is further along with everyone they take, operators with three powers.
 - **Towns** ([faction-towns.md](../design/faction-towns.md)): the largest tier of every style has 60 houses, one number per style. New style `PartyLine`, 76 new pieces.
-- **Unreal**: Factions window shows the creed, a Customs button and the state of the door; the gift window what they like; debug scene "Party Line town". uecheck clean.
+- **Unreal**: Factions window shows the creed, a Customs button and the state of the door; the gift window what they like; debug scene "Party Line town". uecheck clean. Emblem: a brass horn on a chair.
 - **The Guess**: one monster, only a drawing so far (project files `iytdq6/`). Waits for sneed's word; not in the game.
 - Old saves: a faction called HollowChoir no longer exists; nothing with it was ever merged.
 
