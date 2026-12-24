@@ -18,6 +18,8 @@ mks6fz-more adee4b14 with all fixes of `fznncp-sky.md` (1 to 45), their clashes 
 54. A kill too small for the whole pack fed the mates in the order they are kept in, another one after loading (jungle 400 m, day 3).
     By id now (`AnimalSystem::feastStep`).
 55. A herd frightened by a hit on one of it shared out its dice in that order too (`AnimalSystem::hurt`). By id now.
+56. Who is an ally isn't saved, and a loaded game worked it out only at the end of its first step: friends who came in that step went for
+    the colonists as raiders do (swamp 350 m, day 8). Worked out on loading and at each step's end now (`Sim::refreshAllies`).
 
 Checked besides: all events of the developer menu in random mixes, each followed by save, load and compare (27 mixes clean); 160
 rounds of 25 random things and people removed at once, each followed by the same (clean after 46 and 47).
