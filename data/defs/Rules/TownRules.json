@@ -942,18 +942,22 @@
     "Crafting": 1,
     "Smithing": 1,
     "Tailoring": 2,
+    "Construction": 2,
     "Hauling": 3
    },
    "Hauler": {
+    "Construction": 1,
     "Hauling": 1,
-    "Cleaning": 2,
-    "Construction": 3
+    "Cleaning": 2
    },
    "Doctor": {
     "Doctor": 1,
     "Hauling": 3,
     "Cleaning": 4
-   }
+   },
+   "Guard": {},
+   "Trader": {},
+   "Leader": {}
   },
   "alwaysWork": {
    "Firefighter": 1,

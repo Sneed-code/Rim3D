@@ -6,7 +6,7 @@ import random
 from mathutils import Vector
 
 import detail as D
-from kit import (BARK, BEAM, BONE, BRASS, BRICK, CANE, CLAY, CLOTH, COAL, CONCRETE, DARK, FADED, FIELD, GREY, HIDE, IRON, K, LEAD, LEAF, LIME, LINEN, LOG, NAVY,
+from kit import (BARK, BEAM, BONE, BRASS, BRICK, CANE, CLAY, CLOTH, COAL, CONCRETE, DARK, FADED, FIELD, FIRED, GREY, HIDE, IRON, K, LEAD, LEAF, LIME, LINEN, LOG, NAVY,
                  PAINT_BLUE, PAINT_CREAM, PAINT_RED, RED, ROPE, RUBBLE, RUBBER, RUST, S, SILT, SILVER, SLATE, STONE, TAR, TARP, TURF, WOOD, ZINC, kit, noise, rx, ry, rz)
 from line import number, swept
 from more import flip
@@ -887,7 +887,7 @@ def brick_wall(name, shift, extra=None, hole=None):
     for a in around(hole) if hole else ((-0.5, 0.5, 0, TOP),):
         brick(k, *a)
     for i in range(6):  # a course on edge under the eave
-        k.box((-0.5 + i / 6 + 0.006, -0.125, 2.78), (-0.5 + (i + 1) / 6 - 0.006, -0.03, 2.93), BRICK, 0.008)
+        k.box((-0.5 + i / 6 + 0.006, -0.125, 2.78), (-0.5 + (i + 1) / 6 - 0.006, -0.03, 2.93), FIRED, 0.008)
     ground(k, shift + 120, COAL)
     if extra:
         extra(k)
@@ -966,8 +966,8 @@ def RT_Imp_Roof():
     def crest(k, rise, board):
         for i in range(3):
             c = -0.333 + 0.333 * i
-            k.grid(lambda u, v, c=c, i=i: Vector((c - 0.18 + 0.36 * v, math.cos(math.pi * u / 8) * 0.15, 0.03 + 0.02 * v + math.sin(math.pi * u / 8) * 0.13 - 0.1 * rise * abs(math.cos(math.pi * u / 8)) + 0.002 * i)), 8, 1, (CLAY, BRICK, CLAY)[i])
-    roofset("Imp", 0.5, pantiles((CLAY, CLAY, BRICK)), IRON, 0.40, crest, gable=fill_with(brick))
+            k.grid(lambda u, v, c=c, i=i: Vector((c - 0.18 + 0.36 * v, math.cos(math.pi * u / 8) * 0.15, 0.03 + 0.02 * v + math.sin(math.pi * u / 8) * 0.13 - 0.1 * rise * abs(math.cos(math.pi * u / 8)) + 0.002 * i)), 8, 1, (CLAY, FIRED, CLAY)[i])
+    roofset("Imp", 0.5, pantiles((CLAY, CLAY, FIRED)), IRON, 0.40, crest, gable=fill_with(brick))
 
 
 def chimney(k, x, y, z0, z1, w=0.5, pots=2):
@@ -1027,7 +1027,7 @@ def RT_Imp_Small():
     r = k.r
     for j in range(6):
         for i in range(5 - (j > 3) * 2):
-            k.box((-0.36 + 0.15 * i + 0.01 * (j % 2), -0.33 + 0.01 * (i % 2), 0.072 * j), (-0.36 + 0.15 * i + 0.135, -0.1, 0.072 * j + 0.068), BRICK if (i + j) % 4 else CLAY, 0.008, rz(r.uniform(-3, 3)))
+            k.box((-0.36 + 0.15 * i + 0.01 * (j % 2), -0.33 + 0.01 * (i % 2), 0.072 * j), (-0.36 + 0.15 * i + 0.135, -0.1, 0.072 * j + 0.068), FIRED if (i + j) % 4 else CLAY, 0.008, rz(r.uniform(-3, 3)))
     k.done()
 
 
@@ -1035,7 +1035,7 @@ def RT_Imp_Small():
 def RT_Imp_Rampart():
     def spikes(k):
         for i in range(5):
-            k.box((-0.5 + 0.2 * i + 0.005, -0.27, 2.62), (-0.3 + 0.2 * i - 0.005, 0.27, 2.74), CLAY if i % 2 else BRICK, 0.012)
+            k.box((-0.5 + 0.2 * i + 0.005, -0.27, 2.62), (-0.3 + 0.2 * i - 0.005, 0.27, 2.74), CLAY if i % 2 else FIRED, 0.012)
         for x in (-0.4, -0.2, 0.0, 0.2, 0.4):
             k.pole((x, 0, 2.7), (x, 0, 3.35), 0.016, RUST, 7, 0, 0.25)
 

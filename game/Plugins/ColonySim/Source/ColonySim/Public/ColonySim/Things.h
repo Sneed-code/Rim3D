@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -257,6 +258,8 @@ public:
     // Where spawn, despawn and destroy report ThingSpawned, ThingDespawned and ThingDestroyed
     // events; null (the default) reports nothing. The sim points it at its event list.
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Told of a town's own thing just before it is destroyed (SimTownLife.cpp).
+    void setTownsLoss(std::function<void(Entity)> loss) { townsLoss_ = std::move(loss); }
 
     // Puts a spawned building's solid shape on the map's solid layer as it stands now (docs/design/solids.md), or lying
     // where it fell when it is Toppled; takes it off when the def has none. Spawning and relinking do this; the topple
@@ -282,6 +285,7 @@ private:
     std::shared_ptr<const DefDatabase> defs_;
     entt::registry registry_;
     std::vector<Event>* events_ = nullptr;
+    std::function<void(Entity)> townsLoss_;
     // Items per cell, by packed cell key. Looked up only, never iterated (its order is not fixed).
     std::unordered_map<uint64_t, std::vector<Entity>> itemsAt_;
     uint64_t itemChanges_ = 0;

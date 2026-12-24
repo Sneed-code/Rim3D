@@ -105,6 +105,7 @@
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Troops.h"
@@ -1806,6 +1807,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                     splitMix64(settings.seed ^ 0x617474656E64ULL));
     attendants_->setEventLog(&events_);
     jobs_->setAttendants(attendants_.get());
+    wireTownLife(settings.seed);
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
@@ -4900,7 +4902,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             SimLap lap(profile_, "economy");
             std::vector<int> live{world_->startTile()};
             for (const OtherMap& m : otherMaps_) {
-                live.push_back(m.tile);
+                if (!m.sim->townsAsleep()) {
+                    live.push_back(m.tile);
+                }
             }
             ConvoySystem::freeStranded(*economy_, live);
             economy_->step(time_.day(), razedTiles_, std::any_of(otherMaps_.begin(), otherMaps_.end(), [](const OtherMap& m) {
@@ -5077,6 +5081,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     settleWrecks();
     creditKills();
     simTownBeasts(*things_, *defs_, towns_.get(), *fighters_, *trade_, events_);
+    townsHurt(firstEvent);
     for (const Event& event : events_) {  // her talents count for a moment after killing an enemy
         if (event.type == EventType::PawnDied && event.target != kNoEntity && talents_->state(event.target) != nullptr &&
             killSideOf(event.thing) == KillSide::Enemy) {

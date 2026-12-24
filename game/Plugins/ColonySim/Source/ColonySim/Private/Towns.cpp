@@ -140,6 +140,11 @@ bool townTaskFromName(const std::string& name, TownTask& out) {
 
 TownRules TownRules::read(const DefDatabase& defs) {
     TownRules r;
+    if (const Def* life = defs.find("Rules", "TownLife")) {
+        for (const std::string& style : life->keys("hoursLater")) {
+            r.hoursLater[style] = static_cast<int>(life->integer(("hoursLater." + style).c_str(), 0));
+        }
+    }
     if (const Def* need = defs.find("Rules", "NeedRules")) {
         r.foodPerDay = need->number("food.defaultFoodPerDay", r.foodPerDay);
         r.foodSeekBelow = need->number("food.seekBelow", r.foodSeekBelow);
@@ -318,6 +323,7 @@ TownRules TownRules::read(const DefDatabase& defs) {
     }
     r.hostileCheckSeconds = std::max(1, static_cast<int>(town->integer("hostileCheckSeconds", r.hostileCheckSeconds)));
     for (const std::string& role : town->keys("roleWork")) {
+        r.roleWork[role];  // a role with nothing of its own still takes the work everybody does
         for (const std::string& work : town->keys(("roleWork." + role).c_str())) {
             r.roleWork[role][work] =
                 std::clamp(static_cast<int>(town->integer(("roleWork." + role + "." + work).c_str(), 0)), 0, 4);
@@ -1039,7 +1045,7 @@ void TownBrain::planHour(Town& t) {
         }
         return;
     }
-    const int hod = townHourOfDay(t.hour);
+    const int hod = hourOfTown(t);
     const bool alarm = t.alarm == TownAlarm::Alarm;
     const bool dayShift =
         townInHours(hod, rules_.guardShiftStartHour, (rules_.guardShiftStartHour + rules_.guardShiftHours) % 24) ||
@@ -1464,8 +1470,8 @@ void TownBrain::arrivals(Town& t) {
 
 // T9: a full, well-fed town builds a new house on a yard.
 void TownBrain::growTown(Town& t) {
-    if (t.ruined || rules_.growAfterFullDays <= 0.0) {
-        return;
+    if (t.ruined || t.onMap || rules_.growAfterFullDays <= 0.0) {
+        return;  // a town that stands on a map has the houses that stand there
     }
     bool fed = true;
     for (const TownOrder& o : t.orders) {
@@ -1568,6 +1574,11 @@ void TownBrain::setLive(uint32_t townId, bool live, int64_t nowSeconds) {
     }
     t->live = live;
     planHour(*t);
+}
+
+int TownBrain::hourOfTown(const Town& t) const {
+    const auto later = rules_.hoursLater.find(t.style);
+    return townHourOfDay(t.hour - (later != rules_.hoursLater.end() ? later->second : 0));
 }
 
 void TownBrain::replan(uint32_t townId) {

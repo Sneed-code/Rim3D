@@ -265,6 +265,7 @@ class MedicineSystem;
 class SurgerySystem;
 class RoomStats;
 class AttendantSystem;
+class TownLife;
 class PrisonerSystem;
 class Areas;
 class Husbandry;
@@ -527,6 +528,8 @@ public:
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
     // The concubine role and its work (Attendants.h).
+    void setTownLife(TownLife* townLife) { townLife_ = townLife; }  // what a town's people do beside their work (TownLife.h)
+    TownLife* townLife() const { return townLife_; }
     void setAttendants(AttendantSystem* attendants) { attendants_ = attendants; }
     AttendantSystem* attendants() const { return attendants_; }
     // Opens a work type that comes with a role to a pawn (at the default priority), or closes it again.
@@ -931,6 +934,10 @@ private:
     void interruptForEmergency(Entity pawn);
     bool thinkHome(Entity pawn, Job& out);
     bool thinkIdle(Entity pawn, Job& out);
+    // A town's people (TownLife.cpp): their own trade before the work there always is, and something to do when there is none.
+    bool thinkTownFirst(Entity pawn, Job& out);
+    bool thinkTownAfter(Entity pawn, Job& out);
+    StepResult townChoreWork(Entity pawn, Job& job);
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -1249,6 +1256,7 @@ private:
     RoomStats* roomStats_ = nullptr;
     PrisonerSystem* prisoners_ = nullptr;
     AttendantSystem* attendants_ = nullptr;
+    TownLife* townLife_ = nullptr;
     int liftSteps_ = 0;
     int laySteps_ = 0;
     Husbandry* husbandry_ = nullptr;

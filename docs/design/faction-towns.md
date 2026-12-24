@@ -19,8 +19,8 @@ The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign i
 ## How big
 
 sneed, 2026-12-24: "lets do 60 then. for towns." The largest tier of every style has **60 houses** (`houses` in the tier; one number a style) and is
-about 125 to 195 m across (yards and lanes included). The smaller tiers are outposts. People do not grow with the houses: `people` is the most who live there (42 to 54), so many houses stand empty, are
-sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
+about 125 to 195 m across (yards and lanes included). The smaller tiers are outposts. People do not grow with the houses: `people` is how many live there: 60 in a full town, 14 to 42 in
+the smaller ones (what they do all day: [town-ai.md](town-ai.md), "A town you can watch"). Other houses are sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
 Planning a full town takes 2 to 6 seconds in the cloud (once, when the town is first made), its look about one second more.
 
 ## What a town is made of
@@ -136,4 +136,4 @@ Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pir
 - Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
 - The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
 - Tall houses are tall from outside only: inside they have one floor. The Concord's command tower is a shape on the roof.
-- The mill, powerhouse and radio hut are furnished, but the town brain has no work for them yet.
+- The mill, powerhouse and radio hut have people at work in them, but only the town's numbers earn anything by it.

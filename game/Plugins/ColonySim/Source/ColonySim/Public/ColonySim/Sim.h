@@ -125,6 +125,9 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class TownLife;
+struct Town;
+struct TownLost;
 class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
@@ -906,6 +909,13 @@ public:
     // The town brain; null until a town is stamped (a colony game has none).
     TownBrain* towns() { return towns_.get(); }
     const TownBrain* towns() const { return towns_.get(); }
+    TownLife& townLife() { return *townLife_; }
+    const TownLife& townLife() const { return *townLife_; }
+    bool townsAsleep() const;  // every town here goes on as numbers alone
+    // The colony's sim steps another map with these (OtherMaps.cpp): one step of a map whose towns are asleep (false: they
+    // are not, step it as ever), and their waking, before anybody of the colony comes.
+    bool stepAsleep(bool tick);
+    void wakeTowns();
 
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
@@ -1068,6 +1078,20 @@ private:
     void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
     void townAreas();
     void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    // SimTownLife.cpp: what makes a town worth watching, its repairs, and how it goes on while nobody is there.
+    void wireTownLife(uint64_t seed);
+    void townLoses(Entity thing);                      // one of its things is about to be destroyed
+    void townHasBuilt(Entity building);                // its builders put one back
+    void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
+    void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
+    bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked
+    void townLooksOut(Town& t);                        // an enemy town sees the colony coming
+    void townsHurt(size_t firstEvent);                 // a hostile town's person was hurt: the alarm
+    bool townUnaware(uint32_t visit) const;            // an enemy town that hasn't seen the colony yet (Assault.cpp)
+    void townPlacePeople(Town& t);                     // everyone where the hour's plan has them
+    void townSleeps(Town& t);
+    void townWakes(Town& t);
+    void townWatchEmpty(Town& t);                      // nobody of the colony here for a while: it goes to sleep
     void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
     void clearForTown(const std::string& layoutText, CellPos origin);  // the ground of a styled town
     void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
@@ -1347,6 +1371,7 @@ private:
     std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
+    std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade

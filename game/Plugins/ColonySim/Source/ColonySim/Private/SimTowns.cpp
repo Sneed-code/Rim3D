@@ -23,6 +23,7 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
@@ -595,24 +596,24 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             workers.push_back(r.id);
         }
     }
-    // The town of an enemy is at war from the first moment: everyone in it is one of its defenders, the workers too.
+    // The town of an enemy goes about its day until it sees the colony (SimTownLife.cpp); then everyone in it is one of its
+    // defenders, the workers too.
     const bool war = trade_->hostile(faction);
     town.hostile = war;
     for (const uint32_t resident : workers) {
         townMakeWorker(townId, resident);
         const TownResident* r = town.resident(resident);
         const Entity e = r != nullptr ? simTownEntity(r->pawn) : kNoEntity;
-        if (war && reg.valid(e) && things_->spawned(e)) {
-            Fighter& f = fighters_->enlist(e, "defending");
-            f.mode = FightMode::Fight;
-            f.leash = 12.0f;
-            reg.remove<Visitor>(e);
+        if (war && reg.valid(e)) {
+            reg.remove<Visitor>(e);  // nobody's guest: the colony may shoot at them
         }
     }
     simTownGuns(reg, town);
     // The stores are real goods in the warehouse.
     townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
+    townLife_->changed();
+    townPlacePeople(*towns_->town(townId));
     townOffer(townId);  // the trader sells the town's spare goods from the start
     townBills(townId);
     townAreas();
@@ -753,6 +754,14 @@ void Sim::stepTowns() {
             }
             simTownGuns(reg, *towns_->town(id));
         }
+        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
+        if (!tc.hostile && trade_->hostile(tc.faction)) {
+            towns_->reportAttackByColony(id);
+            simTownGuns(reg, *towns_->town(id));
+        }
+        if (tc.hostile && tc.alarm == TownAlarm::Calm && now % townLife_->rules().sightSeconds == 0) {
+            townLooksOut(*towns_->town(id));
+        }
         if (!check) continue;
         // Deaths on the map (T8).
         for (const TownResident& r : tc.residents) {
@@ -764,11 +773,10 @@ void Sim::stepTowns() {
             }
         }
         const Town& t = *towns_->town(id);
-        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
-        if (!t.hostile && trade_->hostile(t.faction)) {
-            towns_->reportAttackByColony(id);
-        }
         simTownGuns(reg, t);
+        if (assault_.phase == AssaultPhase::UnderAttack && assault_.visit == t.visit && t.visit != 0) {
+            towns_->reportHostiles(id, 1);  // no standing down while the colony is at the walls
+        }
         // Hostiles inside the town, or just outside its wall (T6).
         const FactionId own = raids_->factionId(t.faction);
         int sizeX = 0, sizeY = 0;
@@ -779,13 +787,14 @@ void Sim::stepTowns() {
         const CellRect near{t.mapX - 15, t.mapY - 15, sizeX + 30, sizeY + 30, 0};
         int seen = 0;
         for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
-            if (side.id == own || (side.id == kPlayerFaction && !t.hostile)) continue;
+            if (side.id == own || side.id == kPlayerFaction) continue;  // the colony: townLooksOut
             if (reg.any_of<Visitor, Prisoner, Animal>(e)) continue;
             const Health* h = reg.try_get<Health>(e);
             if (h != nullptr && h->incapacitated()) continue;
             if (near.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), 0})) ++seen;
         }
         towns_->reportHostiles(id, seen);
+        townRebuild(*towns_->town(id));
     }
 
     if (check) {
@@ -867,6 +876,9 @@ void Sim::stepTowns() {
                 townOffer(t.id);
             }
         }
+        if (hourly && time_.hourOfDay() == townLife_->rules().buyHour) {
+            townBuys(t);
+        }
         // What the brain's hour and the trade changed in the stores happens on the map too; the bills follow the orders.
         if (hourly && onMapStock.count(t.id) != 0) {
             const std::map<std::string, int>& was = onMapStock.at(t.id);
@@ -885,17 +897,21 @@ void Sim::stepTowns() {
             bool changed = r.now.activity != r.shownActivity || r.now.site != r.shownSite;
             if (reg.all_of<TownWorker>(e)) {
                 // A working resident (towns step 3): the plan sets its hour and its work; the job system does the rest.
-                const bool fight = t.hostile || (alarm && (r.now.activity == TownActivity::Defend ||
-                                                           r.now.activity == TownActivity::Shelter));
+                const bool fight = alarm && (t.hostile || r.now.activity == TownActivity::Defend || r.now.activity == TownActivity::Shelter);
                 if (!fight) {
                     if (!changed && !hourly) continue;
                     r.shownActivity = r.now.activity;
                     r.shownSite = r.now.site;
                     if (reg.all_of<Fighter>(e)) {
                         fighters_->standDown(e);  // the alarm is over: back to work
-                        if (!reg.all_of<Visitor>(e) && t.visit != 0) {
-                            reg.emplace<Visitor>(e, Visitor{t.visit, VisitorRole::Visitor});
-                        }
+                    }
+                    if (t.hostile) {
+                        reg.remove<Visitor>(e);
+                    } else if (!reg.all_of<Visitor>(e) && t.visit != 0) {
+                        const Visit* home = trade_->find(t.visit);
+                        reg.emplace<Visitor>(e, Visitor{t.visit, home != nullptr && home->trader == e  ? VisitorRole::Trader
+                                                                 : r.role == TownRole::Guard ? VisitorRole::Guard
+                                                                                             : VisitorRole::Visitor});
                     }
                     const ScheduleKind kind = r.now.activity == TownActivity::Sleep   ? ScheduleKind::Sleep
                                               : r.now.activity == TownActivity::Relax ? ScheduleKind::Joy
@@ -996,6 +1012,9 @@ void Sim::stepTowns() {
                 f->goal = goal;
             }
             fighters_->replan(e);
+        }
+        if (check) {
+            townWatchEmpty(t);
         }
     }
 }

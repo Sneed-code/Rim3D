@@ -189,6 +189,7 @@ struct COLONY_API TownRules {
     std::string furnitureStuff = "Steel";
     std::map<std::string, std::vector<std::string>> furnish;  // site kind name -> things put inside
     int hostileCheckSeconds = 60;
+    std::map<std::string, int> hoursLater;  // the TownLife def's: by style, how many hours later its people's day runs
     // Real jobs (towns step 3): Work tab priorities by role name (roles not listed stay brain-run), the ones every
     // worker has, and the work type of each planned task.
     std::map<std::string, std::map<std::string, int>> roleWork;
@@ -325,6 +326,16 @@ struct TownOffer {
     int priceEach = 0;  // silver the player pays for one
 };
 
+// A piece of the town that was broken, burnt or carried off: what stood where, until its people have put it back
+// (SimTownLife.cpp).
+struct TownLost {
+    std::string thing;
+    std::string stuff;   // empty: made of nothing in particular
+    int x = 0, y = 0;    // the map cell of its corner
+    int rotation = 0;
+    bool gun = false;    // it was one of the town's own guns (Rigged)
+};
+
 struct Town {
     uint32_t id = 0;
     std::string name, faction, templateId;
@@ -355,6 +366,13 @@ struct Town {
     int offeredSilver = 0;
     uint32_t nextResident = 1;
     uint32_t nextSite = 1;
+    // Repairs on a map (SimTownLife.cpp): what is gone, and the goods its builders are waiting for.
+    std::vector<TownLost> lost;
+    std::map<std::string, int> needs;
+    // Nobody of the colony on its map since (game second; -1: somebody is), and the second it stopped being acted out and
+    // went on as numbers alone (-1: it is acted out).
+    int64_t emptySince = -1;
+    int64_t asleepSince = -1;
 
     TownSite* site(uint32_t siteId);
     const TownSite* site(uint32_t siteId) const;
@@ -394,6 +412,8 @@ public:
     void catchUp(uint32_t townId, int64_t hours);
     // Plans every resident's hour again now (after an alarm, a death or a fire).
     void replan(uint32_t townId);
+    // The hour of the day its people live by: the clock's, later for a people of the night.
+    int hourOfTown(const Town& t) const;
 
     // Reports from the map while the town is live.
     void reportHostiles(uint32_t townId, int seen);                 // T6: hostiles near or inside the town

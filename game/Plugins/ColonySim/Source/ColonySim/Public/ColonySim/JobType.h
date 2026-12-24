@@ -81,7 +81,8 @@ enum class JobType : uint8_t {
     HangBunting,       // put up one of its poles
     Attend,            // walk to somebody and look after them for a while (docs/design/concubines.md "The role")
     FillPool,          // carry water by hand from a river or lake to a pool (docs/design/pools.md)
-    Last = FillPool    // the newest (saves and defs check against it): move it when one is added
+    TownChore,         // one of a town's people at something of their own: the anvil, the doorstep, a talk (docs/design/town-ai.md)
+    Last = TownChore   // the newest (saves and defs check against it): move it when one is added
 };
 
 COLONY_API const char* jobTypeName(JobType type);

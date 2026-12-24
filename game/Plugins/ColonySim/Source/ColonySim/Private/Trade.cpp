@@ -488,7 +488,9 @@ void TradeSystem::calm(Visit& visit) {
     }
     if (visit.kind == VisitKind::Settlement) {
         visit.phase = VisitPhase::Staying;
-        visit.nextWander = now();
+        if (visit.nextWander != std::numeric_limits<int64_t>::max()) {  // a town's people go by their town (townControl)
+            visit.nextWander = now();
+        }
     } else if (visit.kind == VisitKind::Convoy) {
         visit.phase = VisitPhase::Staying;  // and on its way again
     } else {

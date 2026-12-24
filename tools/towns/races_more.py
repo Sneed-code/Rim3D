@@ -50,8 +50,10 @@ def RT_Cat_Small():
     k = K("RT_Cat_Hang_Hammock")
     for s in (-1, 1):
         k.pole((s * 0.44, -0.08, 2.0), (s * 0.44, -0.16, 2.0), 0.014, RUST, 7)
-    k.grid(lambda i, j: Vector((-0.4 + 0.08 * i, -0.13 - 0.11 * math.sin(math.pi * i / 10) * math.sin(math.pi * j / 6), 1.95 - 0.62 * math.sin(math.pi * i / 10) + (0.24 * j / 6 - 0.12) * math.sin(math.pi * i / 10))), 10, 6, TARP)
-    k.grid(lambda i, j: Vector((0.4 - 0.08 * i, -0.126 - 0.11 * math.sin(math.pi * i / 10) * math.sin(math.pi * j / 6), 1.95 - 0.62 * math.sin(math.pi * i / 10) + (0.24 * j / 6 - 0.12) * math.sin(math.pi * i / 10))), 10, 6, TARP)
+    k.grid(lambda i, j: Vector((-0.4 + 0.08 * i / 3, -0.13 - 0.11 * math.sin(math.pi * i / 30) * math.sin(math.pi * j / 18), 1.95 - 0.62 * math.sin(math.pi * i / 30) + (0.24 * j / 18 - 0.12) * math.sin(math.pi * i / 30))), 30, 18, TARP)
+    k.grid(lambda i, j: Vector((0.4 - 0.08 * i / 3, -0.126 - 0.11 * math.sin(math.pi * i / 30) * math.sin(math.pi * j / 18), 1.95 - 0.62 * math.sin(math.pi * i / 30) + (0.24 * j / 18 - 0.12) * math.sin(math.pi * i / 30))), 30, 18, TARP)
+    k.bm.faces.ensure_lookup_table()
+    k.lay([f for f in k.bm.faces if len(f.verts) == 4 and k.slots[f.material_index] == TARP], TARP, normal=Vector((0, 1, 0)))
     for s in (-1, 1):
         k.tube([(s * 0.44, -0.15, 2.0), (s * 0.4, -0.14, 1.95)], 0.012, ROPE, 6)
     k.done()
