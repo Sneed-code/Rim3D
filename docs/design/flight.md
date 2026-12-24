@@ -72,12 +72,27 @@ The preview films use the same C++.
 ### Soft flight
 
 sneed 2026-12-23: the flapping "more fluid and a bit slower like a wave", the body "a bit more relaxed", the glide left alone and the first flight kept.
-`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Softer harpy flight" (`Pawns.SoftFlight`, on).
+`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Harpy flight: First / Soft / Most fluid" (`Pawns.SoftFlight` 0, 1, 2; 1 is the default, approved by sneed 12-24).
 - Each stroke starts at the shoulder and runs out to the tips (`wingWave`): every part and feather is at its own moment of the beat, the tip about a
   quarter beat behind. No corners between down and up. The drawer keeps its own slower beat (`softBeat`, two thirds of the sim's), so nothing in the sim changes.
 - The body hangs loose: the beat runs down the back, hips, knees and ankles follow each other a little late, the arms hang at the elbows, the hips
   swing out of a turn. All of it fades out for a blow, a leap or a landing. Gliding, the wings are as before.
 - The stroke goes further up than down (`kSoftHigh`) so that the feathers clear arms, legs and spear; measured over a flight: under 1 cm of a feather's tip.
+
+### Fluid flight
+
+sneed 2026-12-24: "one more pass ... more fluid motions slightly more (i will pick of best)", for every motion in the air, with a lift-off and a landing of
+its own. The soft flight above is kept to the last bit. Here the drawer keeps a `FlightFlow` for each flyer; each time: `follow`, `FlightPoser::pose`, `settle`.
+- `follow` eases what the sim shows (effort, bank, slope, pitch, spread) with springs, so flapping runs out into the glide, and gives each stroke its own
+  size, pace and lag (`stroke`: by the flyer and the count, nothing by chance). What hangs or bends comes after: legs and hips swing past a turn, wing tips give.
+- `settle` lets the finished pose come after itself by a few hundredths of a second, most at the feather ends; not on the ground or at a blow.
+- Lift-off (`FlightSwing::crouch`, `thrust`): the knees bend while the wings go up, the legs push off as the first big stroke comes down, then trail.
+- Landing (`landing`, `touch`, `stand`): it leans back into the brake with its legs ahead, sets its feet under itself, the knees give, it stands up and
+  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for half a second
+  unless the pawn does something else (`PawnFluidStandSeconds`).
+- A weight taken pulls the body down and one let go sends it up (`bob`); a hit throws it over, one wing gives and a stroke is missed (`hit`, called by
+  `ASimPawnActor::PlayHitReaction`).
+- To look at it for another creature or game: `FlightTests.cpp` "in the fluid flight everything eases" plays a whole flight without a sim.
 
 ## Giving another creature wings
 

@@ -1905,6 +1905,9 @@ void ASimPawnActor::SetGroom(USimPawnSubsystem& Pawns, FName Component, const FS
 	UGroomBindingAsset* Binding = Asset ? Cast<UGroomBindingAsset>(Pawns.GetFacesAsset(PawnFacesBindingName(GroomName))) : nullptr;
 	if (Groom->GroomAsset != Asset || Groom->BindingAsset != Binding)
 	{
+		// Both stay loaded a while: Unreal may still be fetching the old one's strands (StrandHairHold).
+		StrandHairHold(Groom->GroomAsset);
+		StrandHairHold(Asset);
 		Groom->SetGroomAsset(Asset, Binding);
 	}
 	if (Asset)
@@ -3203,6 +3206,10 @@ void ASimPawnActor::PlayHitReaction(const FVector& ShotDirection, float Strength
 	LeanCarry = ReactionAge < kHitReactionSeconds ? LeanShown : FQuat::Identity;
 	ReactionAge = 0.0f;
 	++HitReactions;
+	if (FlightWeight > 0.0f)
+	{
+		FlightFlow.hit(ReactionStrength, FVector::DotProduct(ReactionDirection, GetActorRightVector()) > 0.0 ? -1.0f : 1.0f);
+	}
 	// Every hit that reaches the body (or its armour) shows a moment of pain on the face (docs/design/focus.md "Faces").
 	PainFaceLeft = PawnPainFaceSeconds;
 	++PainFacesShown;
@@ -5568,6 +5575,7 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 		{
 			ClimbCarry = FVector::ZeroVector;
 			ClimbFaceMove = 0.0f;
+			ClimbShownTime = Time;
 		}
 	}
 	if (!TraverseMontage.IsValid() || !ClimbShownClip)
@@ -5687,7 +5695,11 @@ bool ASimPawnActor::UpdateWallClimb(const USimSubsystem& Bridge, const colony::T
 		}
 	}
 	const UWorld* World = GetWorld();
-	const float FrameSeconds = World ? World->GetDeltaSeconds() : 0.0f;
+	// How long the climb itself went on since it was last drawn: after a hitch the sim catches up several steps in one
+	// short frame, and corrections eased by that frame's length lagged behind the body (a foot 9 cm in the wall, PC test
+	// of PR 727, 2026-12-24).
+	const float FrameSeconds = FMath::Max(World ? World->GetDeltaSeconds() : 0.0f, Time - ClimbShownTime);
+	ClimbShownTime = Time;
 	{
 		const float Target = Deepest > -1.0e5f ? FMath::Clamp(Part == 1 ? -Deepest : FMath::Min(0.0f, -Deepest), -40.0f, 40.0f) : 0.0f;
 		if (Part != 2)
