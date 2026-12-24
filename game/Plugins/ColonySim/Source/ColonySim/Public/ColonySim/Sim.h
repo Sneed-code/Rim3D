@@ -142,6 +142,8 @@ class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlungSystem;
+class AbilitySystem;
 class Economy;
 class FlightSystem;
 class AirdropSystem;
@@ -770,6 +772,10 @@ public:
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
     // Riding animals and ground vehicles (docs/design/riding.md).
+    AbilitySystem& abilities() { return *abilities_; }
+    const AbilitySystem& abilities() const { return *abilities_; }
+    FlungSystem& flung() { return *flung_; }
+    const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
     NestSystem& nests() { return *nests_; }
@@ -1156,6 +1162,11 @@ private:
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    // SimAbilities.cpp (docs/design/abilities.md).
+    void setUpAbilities();
+    void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
+    bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
+    void writeAbilities(Snapshot& out) const;
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1346,6 +1357,8 @@ private:
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
+    std::unique_ptr<AbilitySystem> abilities_;   // after flung_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;

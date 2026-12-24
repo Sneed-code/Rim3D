@@ -103,6 +103,8 @@
 #include "ColonySim/Riding.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Patch.h"
+#include "ColonySim/Abilities.h"
+#include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
@@ -2898,6 +2900,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         applyGodModeCommand(*god, id);
         return;
     }
+    if (const auto* ability = std::get_if<AbilityCommand>(&command)) {
+        applyAbilityCommand(*ability, id);
+        return;
+    }
     if (const auto* devEvent = std::get_if<DevEventCommand>(&command)) {
         applyDevEventCommand(*devEvent, id);
         return;
@@ -4846,7 +4852,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "glide"); glide_->step(); }  // under gliders and parachutes (gliders.md)
     { SimLap lap(profile_, "nests"); nests_->step(); }  // whoever lives on this map without a town (harpies.md)
     if (trains_) { SimLap lap(profile_, "trains"); stepTrains(); }  // (railway.md)
-    { SimLap lap(profile_, "thrown"); thrown_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
+    { SimLap lap(profile_, "abilities"); abilities_->step(rng_); }  // what minds hold up (abilities.md)
+    { SimLap lap(profile_, "thrown"); thrown_->step(rng_); flung_->step(rng_); }  // grabs, vehicles into people, bodies in the air (thrown-bodies.md)
     { SimLap lap(profile_, "gait"); gaitStep(); }  // sprinting drains stamina, the breather after it (gait.md)
     { SimLap lap(profile_, "cover"); coverTaker_->step(); }  // in cover: stepping in, leaning out (take-cover.md)
     { SimLap lap(profile_, "pawnCarry"); pawnCarrier_->step(); }  // lugging a downed pawn (pawn-carry.md)
@@ -6681,6 +6688,15 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Held* held = reg.try_get<Held>(entity)) {
             view.heldBy = held->by;
             view.thrownLift = held->z;
+            if (held->mind) {
+                view.mindHeld = true;
+                if (const MindGrip* grip = abilities_->holding(entity)) {
+                    view.thrownVx = grip->vx / static_cast<float>(kStepsPerRealSecondAt1x);
+                    view.thrownVy = grip->vy / static_cast<float>(kStepsPerRealSecondAt1x);
+                    view.thrownVz = grip->vz / static_cast<float>(kStepsPerRealSecondAt1x);
+                    view.thrownSteps = grip->holdMost - grip->holdLeft;
+                }
+            }
         }
         showFlight(entity, view);
         showGlide(entity, view);
@@ -7034,6 +7050,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     showNests(out);
+    writeAbilities(out);
     wires_->views(out.wires);
     for (const WireHandView& hand : out.wireHands) {
         for (WireView& w : out.wires) {
@@ -7409,6 +7426,8 @@ uint64_t Sim::stateHash() const {
     floors_->hashState(h);
     roads_->hashState(h);
     wires_->hashState(h);
+    flung_->hashState(h);
+    abilities_->hashState(h);
     filth_->hashState(h);
     grime_->hashState(h);
     baseWear_->hashState(h);

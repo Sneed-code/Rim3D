@@ -105,6 +105,8 @@ const char* bridgeLateCommandName() {
         return "Slide";
     } else if constexpr (std::is_same_v<Type, GliderCommand>) {
         return "Glider";
+    } else if constexpr (std::is_same_v<Type, AbilityCommand>) {
+        return "Ability";
     } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
         return "SlaveOrder";
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
@@ -461,6 +463,8 @@ const char* eventTypeName(EventType type) {
         case EventType::PawnKnockedDown: return "PawnKnockedDown";
         case EventType::BodyThrown: return "BodyThrown";
         case EventType::BodyImpact: return "BodyImpact";
+        case EventType::Mind: return "Mind";
+        case EventType::ThingImpact: return "ThingImpact";
         case EventType::PawnDismembered: return "PawnDismembered";
         case EventType::WindowBroken: return "WindowBroken";
         case EventType::MagnetGrabbed: return "MagnetGrabbed";

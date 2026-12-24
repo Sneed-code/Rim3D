@@ -341,6 +341,20 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         }
         return j;
     }
+    if (const auto* ability = std::get_if<AbilityCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(ability->action);
+        j["pawn"] = entt::to_integral(ability->pawn);
+        j["key"] = ability->key;
+        j["target"] = entt::to_integral(ability->target);
+        j["x"] = ability->x;
+        j["y"] = ability->y;
+        j["z"] = ability->z;
+        j["aimX"] = ability->aimX;
+        j["aimY"] = ability->aimY;
+        j["aimZ"] = ability->aimZ;
+        j["open"] = ability->open;
+        return j;
+    }
     if (const auto* glider = std::get_if<GliderCommand>(&logged.command)) {
         j["action"] = static_cast<int>(glider->action);
         j["pawn"] = entt::to_integral(glider->pawn);
@@ -1020,7 +1034,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, SetRoofAreaCommand> ||
                                           std::is_same_v<Type, JumpCommand> ||
                                           std::is_same_v<Type, SlideCommand> ||
-                                          std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> ||
+                                          std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, GliderCommand> || std::is_same_v<Type, AbilityCommand> ||
                                           std::is_same_v<Type, SlaveCommand> ||
                                           std::is_same_v<Type, AircraftCommand> ||
                                           std::is_same_v<Type, PilotCommand> ||
@@ -2382,6 +2396,26 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
                 return false;
             }
             out.command = c;
+            return true;
+        }
+        if (type == "Ability") {
+            AbilityCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            uint32_t target = entt::to_integral(kNoEntity);
+            int action = 0;
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "pawn", pawn, where) || !r.text(j, "key", c.key, where) ||
+                !r.integer(j, "target", target, where) || !r.number(j, "x", c.x, where) || !r.number(j, "y", c.y, where) || !r.number(j, "z", c.z, where) ||
+                !r.number(j, "aimX", c.aimX, where) || !r.number(j, "aimY", c.aimY, where) || !r.number(j, "aimZ", c.aimZ, where) ||
+                !r.flag(j, "open", c.open, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(AbilityAction::Drop)) {
+                return r.fail(where + " has a bad ability action");
+            }
+            c.action = static_cast<AbilityAction>(action);
+            c.pawn = static_cast<Entity>(pawn);
+            c.target = static_cast<Entity>(target);
+            out.command = std::move(c);
             return true;
         }
         if (type == "Glider") {

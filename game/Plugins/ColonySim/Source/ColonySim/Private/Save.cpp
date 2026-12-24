@@ -112,6 +112,8 @@
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Research.h"
+#include "ColonySim/Abilities.h"
+#include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
 #include "ColonySim/Parkour.h"
@@ -883,6 +885,8 @@ struct SaveData {
     std::vector<std::pair<Entity, uint32_t>> devSpawned;
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
+    AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
+    std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
     SaveDeep deep;                     // section "deep"
@@ -1337,7 +1341,20 @@ void saveAreaCommand(Ar& ar, Type& c) {
 // The jump pack and flying machine commands (docs/design/aircraft.md) and the orders about a slave, one branch of the tail below.
 template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
-    if constexpr (std::is_same_v<Type, GliderCommand>) {
+    if constexpr (std::is_same_v<Type, AbilityCommand>) {
+        ar.value("action", c.action);
+        ar.require(static_cast<int>(c.action) <= static_cast<int>(AbilityAction::Drop), "the save file has a bad ability command");
+        ar.value("pawn", c.pawn);
+        ar.text("key", c.key);
+        ar.value("target", c.target);
+        ar.value("x", c.x);
+        ar.value("y", c.y);
+        ar.value("z", c.z);
+        ar.value("aimX", c.aimX);
+        ar.value("aimY", c.aimY);
+        ar.value("aimZ", c.aimZ);
+        ar.value("open", c.open);
+    } else if constexpr (std::is_same_v<Type, GliderCommand>) {
         ar.value("action", c.action);
         ar.require(static_cast<int>(c.action) <= static_cast<int>(GliderAction::Tune), "the save file has a bad glider command");
         ar.value("pawn", c.pawn);
@@ -1398,7 +1415,7 @@ void saveFlightCommand(Ar& ar, Type& c) {
 template <typename Ar, typename Type>
 void saveCommandTail(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, JetJumpCommand> || std::is_same_v<Type, AircraftCommand> || std::is_same_v<Type, PilotCommand> ||
-                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand> || std::is_same_v<Type, SlaveCommand>) {
+                  std::is_same_v<Type, RideCommand> || std::is_same_v<Type, GliderCommand> || std::is_same_v<Type, SlaveCommand> || std::is_same_v<Type, AbilityCommand>) {
         saveFlightCommand(ar, c);
     } else if constexpr (std::is_same_v<Type, CreateAreaCommand> || std::is_same_v<Type, PaintAreaCommand> ||
                   std::is_same_v<Type, DeleteAreaCommand> || std::is_same_v<Type, AssignAreaCommand>) {
@@ -6214,6 +6231,88 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("y", s.second.y);
         });
     });
+    ar.section("abilities", 1, [&] {  // psy, abilities, what minds hold and what flies (docs/design/abilities.md)
+        const auto counts = [&](const char* name, std::map<std::string, int>& all) {
+            std::vector<std::pair<std::string, int>> list(all.begin(), all.end());
+            ar.list(name, list, [&](std::pair<std::string, int>& one) {
+                ar.text("name", one.first);
+                ar.value("value", one.second);
+            });
+            all = std::map<std::string, int>(list.begin(), list.end());
+        };
+        ar.value("freePsy", d.abilities.freePsy);
+        ar.value("noWait", d.abilities.noWait);
+        ar.list("states", d.abilities.states, [&](std::pair<Entity, AbilityState>& s) {
+            ar.value("pawn", s.first);
+            ar.value("psy", s.second.psy);
+            counts("known", s.second.known);
+            counts("cooldownFrom", s.second.cooldownFrom);
+            counts("granted", s.second.granted);
+            ar.require(std::isfinite(s.second.psy) && s.second.psy >= 0.0f, "the save file has a bad psy pool");
+        });
+        ar.list("grips", d.abilities.grips, [&](MindGrip& g) {
+            ar.value("caster", g.caster);
+            ar.value("what", g.what);
+            ar.value("person", g.person);
+            ar.text("ability", g.ability);
+            ar.value("phase", g.phase);
+            ar.value("step", g.step);
+            ar.value("holdLeft", g.holdLeft);
+            ar.value("holdMost", g.holdMost);
+            ar.value("kg", g.kg);
+            ar.value("x", g.x);
+            ar.value("y", g.y);
+            ar.value("z", g.z);
+            ar.value("vx", g.vx);
+            ar.value("vy", g.vy);
+            ar.value("vz", g.vz);
+            ar.value("wantX", g.wantX);
+            ar.value("wantY", g.wantY);
+            ar.value("wantZ", g.wantZ);
+            ar.value("aimX", g.aimX);
+            ar.value("aimY", g.aimY);
+            ar.value("aimZ", g.aimZ);
+            ar.value("open", g.open);
+            ar.value("lock", g.lock);
+            ar.value("health", g.health);
+            ar.value("last", g.last);
+            ar.require(static_cast<int>(g.phase) <= static_cast<int>(GripPhase::Lower) && std::isfinite(g.x + g.y + g.z + g.vx + g.vy + g.vz + g.kg) &&
+                           std::isfinite(g.wantX + g.wantY + g.wantZ + g.aimX + g.aimY + g.aimZ),
+                       "the save file has a bad grip");
+        });
+        ar.list("flung", d.flung, [&](FlungBody& b) {
+            ar.value("thing", b.thing);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("vx", b.vx);
+            ar.value("vy", b.vy);
+            ar.value("vz", b.vz);
+            ar.value("qw", b.qw);
+            ar.value("qx", b.qx);
+            ar.value("qy", b.qy);
+            ar.value("qz", b.qz);
+            ar.value("wx", b.wx);
+            ar.value("wy", b.wy);
+            ar.value("wz", b.wz);
+            ar.value("hx", b.hx);
+            ar.value("hy", b.hy);
+            ar.value("hz", b.hz);
+            ar.value("kg", b.kg);
+            ar.value("level", b.level);
+            ar.value("stuff", b.stuff);
+            ar.value("by", b.by);
+            ar.value("last", b.last);
+            ar.value("held", b.held);
+            ar.value("steps", b.steps);
+            ar.value("still", b.still);
+            ar.value("bounces", b.bounces);
+            ar.value("rotation", b.rotation);
+            ar.require(std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz + b.wx + b.wy + b.wz + b.qw + b.qx + b.qy + b.qz) && b.kg > 0.0f && b.hx > 0.0f &&
+                           b.hy > 0.0f && b.hz > 0.0f && static_cast<int>(b.stuff) <= static_cast<int>(FlungStuff::Soft) && b.level >= 0 && b.level < Map::kAllLevels,
+                       "the save file has a bad flung thing");
+        });
+    });
     ar.section("burials", 1, [&] {  // graves, funerals, what to do with a body (docs/design/burials.md)
         const auto mourners = [&](std::vector<Mourner>& all) {
             ar.list("mourners", all, [&](Mourner& m) {
@@ -6362,7 +6461,7 @@ void saveSections(Ar& ar, SaveData& d) {
             saveParts(ar, "saddled", e, &SaveEntity::saddled, [&](Saddled&) {});
         }
     });
-    ar.section("thrown", 2, [&] {  // bodies in the air, in a beast's jaws, struck by a vehicle (docs/design/thrown-bodies.md)
+    ar.section("thrown", 3, [&] {  // bodies in the air, in a beast's jaws, struck by a vehicle (docs/design/thrown-bodies.md)
         saveParts(ar, "thrown", e, &SaveEntity::thrown, [&](Thrown& t) {
             ar.value("vx", t.vx);
             ar.value("vy", t.vy);
@@ -6375,7 +6474,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("still", t.still);
             ar.value("bounces", t.bounces);
             ar.require(std::isfinite(t.vx) && std::isfinite(t.vy) && std::isfinite(t.vz) && std::isfinite(t.z) &&
-                           static_cast<int>(t.cause) <= static_cast<int>(ThrowCause::Flight),
+                           static_cast<int>(t.cause) <= static_cast<int>(ThrowCause::Blow),
                        "the save file has a bad thrown body");
         });
         saveParts(ar, "held", e, &SaveEntity::held, [&](Held& h) {
@@ -6383,6 +6482,9 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("z", h.z);
             if (ar.sectionVersion() >= 2) {
                 ar.value("flown", h.flown);  // in a flyer's feet (flight.md)
+            }
+            if (ar.sectionVersion() >= 3) {
+                ar.value("mind", h.mind);  // held up by an ability (abilities.md)
             }
             ar.require(std::isfinite(h.z), "the save file has a bad held body");
         });
@@ -8949,6 +9051,12 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
             to.talents_->states()[there] = talents->second;
             to.talents_->applyLevel(there);  // before the refresh below
         }
+        const auto abilities = from.abilities_->states().find(idOf[i].first);
+        if (abilities != from.abilities_->states().end()) {
+            to.abilities_->states()[there] = abilities->second;
+            to.abilities_->freePsy = from.abilities_->freePsy;
+            to.abilities_->noWait = from.abilities_->noWait;
+        }
     }
     for (const auto& [here, there] : idOf) {
         (void)here;
@@ -8970,6 +9078,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.pods_->forget(e);
         from.drugs_->states().erase(e);
         from.talents_->states().erase(e);
+        from.abilities_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -9186,6 +9295,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.gatherings = sim.gatherings_->state();
     d.roads = sim.roads_->save();
     d.wires = sim.wires_->save();
+    d.abilities = sim.abilities_->save();
+    d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
         const entt::registry& godReg = sim.things_->registry();
@@ -9949,6 +10060,8 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     sim.aircraft_->setClock(sim.time_.steps - 1);
     sim.workFlights_->restore(d.workFlights);
+    sim.flung_->restore(d.flung);
+    sim.abilities_->restore(d.abilities);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }
