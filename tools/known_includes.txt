@@ -1,6 +1,7 @@
 AIController.h
 Algo/AnyOf.h
 Algo/BinarySearch.h
+Algo/Count.h
 AnimNodes/AnimNode_RetargetPoseFromMesh.h
 Animation/AnimBlueprint.h
 Animation/AnimCurveTypes.h
@@ -269,6 +270,7 @@ MetaHumanRigEvaluatedState.h
 Misc/App.h
 Misc/Base64.h
 Misc/CommandLine.h
+Misc/Compression.h
 Misc/ConfigCacheIni.h
 Misc/CoreDelegates.h
 Misc/CoreMisc.h
