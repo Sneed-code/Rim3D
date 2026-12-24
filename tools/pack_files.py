@@ -1,0 +1,137 @@
+"""Are all the files a branch's art steps read on this PC? Run it BEFORE the branch goes in the test line.
+
+  python tools/pack_files.py --ref origin/<branch> [--sums <list>=<folder> ...]
+
+It reads the branch out of Git (nothing is checked out, copied or changed) and looks for
+- the source model or effect pictures of every entry in assets/codex_art.json in Rim3D_Codex,
+- every raw folder an art step reads, and
+- with --sums, every file of a pack's `sha256  ./path` list, compared by content, under that folder.
+
+MISSING: put it there first; the exit code is 1. "made by" is a model that an art step's own script names, so that step should put it there.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import re
+import subprocess
+import sys
+import tarfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import update  # noqa: E402
+
+
+def git(root, *args):
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+
+
+def show(root, ref, path):
+    r = git(root, "show", f"{ref}:{path}")
+    if r.returncode != 0:
+        raise SystemExit(f"{ref} has no {path}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def scriptWords(root, ref, steps):
+    """{script that puts models in Rim3D_Codex: the names in it}: those the art steps run with that folder."""
+    writers = {w for s in steps for c in s.get("run", []) for args in c.values() if isinstance(args, list) and "{codex}" in args
+               for w in args if w.endswith(".py")} - {"tools/codex_prep.py"}
+    r = subprocess.run(["git", "-C", str(root), "archive", ref, "tools"], capture_output=True)
+    if r.returncode != 0:
+        raise SystemExit(f"can't read the scripts of {ref}")
+    out = {}
+    with tarfile.open(fileobj=io.BytesIO(r.stdout)) as t:
+        for m in t:
+            if m.name in writers:
+                out[m.name] = set(re.findall(r"\w+", t.extractfile(m).read().decode("utf-8", errors="replace")))
+    return out
+
+
+def models(prep, codex):
+    """[(entry, what is missing)] of codex_art.json's table, by the same rules as tools/codex_prep.py."""
+    out = []
+    for name, entry in sorted(prep.items()):
+        folder = codex / (name if entry.get("kind") == "fx" else entry.get("from", name))
+        if entry.get("kind") == "fx":
+            if not any(folder.glob("*_Flipbook.png")):
+                out.append((name, f"{folder.name}/*_Flipbook.png"))
+        elif not (folder / f"{folder.name}.glb").is_file() and not (entry.get("file") and (folder / entry["file"]).is_file()):
+            out.append((name, f"{folder.name}/{folder.name}.glb"))
+        elif entry.get("file") and not (folder / entry["file"]).is_file():
+            out.append((name, f"{folder.name}/{entry['file']} (the old one would be used)"))
+    return out
+
+
+def rawFolders(steps, root, codex):
+    """[(step, folder)] read but not there, leaving out what another step makes (a model's game files, exports)."""
+    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", [])]
+    out = []
+    for step in steps:
+        given = [w.split("=", 1)[-1] for c in step.get("run", []) for args in c.values() if isinstance(args, list) for w in args]
+        reads = step.get("raw", []) + [w for w in given if w.startswith(("{codex}/", "assets/raw/")) and "." not in w]
+        for rel in dict.fromkeys(reads):
+            if rel.startswith(("assets/raw/codex", "game/")):
+                continue  # made by the steps before it, or part of the game folder's own Content
+            if any(m == rel or m.startswith(rel + "/") for m in made):
+                continue
+            place = codex / rel[len("{codex}"):].strip("/") if rel.startswith("{codex}") else root / rel
+            if not place.exists() or (place.is_dir() and not any(place.iterdir())):
+                out.append((step["name"], rel))
+    return out
+
+
+def sums(listing, folder):
+    """[(path, why)] of a pack's list that isn't there or isn't the same file."""
+    out = []
+    for line in Path(listing).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        want, rel = line.split(None, 1)
+        f = Path(folder) / rel.strip().lstrip("*")
+        if not f.is_file():
+            out.append((rel, "not there"))
+            continue
+        h = hashlib.sha256()
+        with open(f, "rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        if h.hexdigest() != want:
+            out.append((rel, "another version"))
+    return out
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ref", required=True)
+    ap.add_argument("--root", default=str(update.ROOT))
+    ap.add_argument("--codex", default=update.PLACES["codex"])
+    ap.add_argument("--sums", action="append", default=[], metavar="LIST=FOLDER")
+    a = ap.parse_args(argv)
+    root, codex, missing = Path(a.root), Path(a.codex), 0
+    if not codex.is_dir():
+        print(f"MISSING the model folder itself: {codex}")
+        return 1
+    steps = json.loads(show(root, a.ref, "tools/art_steps.json"))["steps"]
+    words = scriptWords(root, a.ref, steps)
+    for name, what in models(json.loads(show(root, a.ref, "assets/codex_art.json"))["prep"], codex):
+        by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
+        missing += not by
+        print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")
+    for step, rel in rawFolders(steps, root, codex):
+        missing += 1
+        print(f"MISSING: {rel} (art step {step})")
+    for pair in a.sums:
+        listing, folder = pair.split("=", 1)
+        for rel, why in sums(listing, folder):
+            missing += 1
+            print(f"MISSING: {rel}: {why} ({Path(listing).name})")
+    print(f"{missing} missing for {a.ref}")
+    return 1 if missing else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

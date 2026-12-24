@@ -577,6 +577,46 @@ def onNewestMain(warm, sha):
     return True
 
 
+def stepOutputs(warm, rev):
+    """{art step: what it makes} of a commit."""
+    steps = json.loads(prtest.gitOut(warm.w, "show", f"{rev}:tools/art_steps.json"))["steps"]
+    return {st["name"]: sorted(st.get("makes", [])) for st in steps}
+
+
+def keepCopy(warm, old, sha, branch):
+    """A PR tested again after a fix keeps its own copy: only what the fix changed is compiled and only art whose inputs
+    changed is remade (PR 727, 2026-12-24: each new copy compiled for 13 min and made the same 32 art steps for 53 min
+    again). Only if the files come out exactly as in a new copy; else False, and a new copy is made as before."""
+    def git(*a):
+        return prtest.git(warm.w, *a, check=False)
+    if not old or old == sha or not (warm.w / ".git").exists():
+        return False
+    warm.clean()
+    if git("fetch", "--quiet", "origin", branch).returncode != 0:
+        return False
+    if git("merge-base", "--is-ancestor", old, sha).returncode != 0 or not onNewestMain(warm, old):
+        return False
+    r = git("-c", "user.name=Rim3D PC", "-c", "user.email=noreply@example.com", "merge", "--no-ff", "--no-edit",
+            "--quiet", sha)
+    if r.returncode != 0:
+        git("merge", "--abort")
+        return False
+    fresh = git("merge-tree", "--write-tree", "origin/main", sha)
+    if fresh.returncode != 0 or fresh.stdout.strip() != prtest.gitOut(warm.w, "rev-parse", "HEAD^{tree}"):
+        return False
+    was, now = stepOutputs(warm, old), stepOutputs(warm, "HEAD")
+    return all(now.get(n) == makes for n, makes in was.items())  # a dropped output would stay behind and hide a gap
+
+
+def provenSmokes():
+    """Names of the smokes some merged PR has passed on this PC."""
+    try:
+        text = EVENTS.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return set()
+    return {n for m in re.findall(r"MERGED \(passed with ([^;)]*)", text) for n in m.split(", ")}
+
+
 def fastLane(pr):
     """Only numbers in existing data files changed (docs/setup/fastlane.md)? Anything but exit 0 means the normal test."""
     text = repoFile("tools/fastlane.py")
@@ -665,7 +705,7 @@ def one(pr):
         else:
             marker.unlink(missing_ok=True)
             setup.unlink(missing_ok=True)
-    resume = False
+    resume = kept = False
     if marker.exists() and marker.read_text().strip() == sha:
         resume = prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0
     if resume:
@@ -682,6 +722,12 @@ def one(pr):
     if (setup.exists() and setup.read_text().strip() == sha
             and prtest.git(warm.w, "merge-base", "--is-ancestor", sha, "HEAD", check=False).returncode == 0):
         log("picking up this copy where it stopped")
+        base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
+    elif keepCopy(warm, setup.read_text().strip() if setup.exists() else "", sha, branch):
+        log("same copy as last time: only what the fix changed is made again")
+        kept = True
+        marker.unlink(missing_ok=True)
+        setup.write_text(sha)
         base = prtest.gitOut(warm.w, "rev-parse", "origin/main")
     else:
         marker.unlink(missing_ok=True)
@@ -718,6 +764,10 @@ def one(pr):
         waitRam(6, "art steps")
         alog = RESULTS / f"{tag}-art.log"
         code = runUpd(warm.w, ["--no-pull", "--no-build"], alog)
+    if code != 0 and kept:
+        log(f"an art step failed (exit {code}) in the copy kept from last time: once more in a new copy")
+        setup.unlink(missing_ok=True)
+        return one(pr)
     if code != 0:
         return fail(f"an art step failed (exit {code})", sha=sha, log=str(alog))
     marker.parent.mkdir(parents=True, exist_ok=True)
@@ -735,8 +785,10 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
             specs.append(t)
     # What failed last time runs first, and if it fails again the PR goes back at once: a fix that didn't work shows in
     # minutes, not after the whole pass (sneed 2026-12-24).
-    again = set(e.get("failedSmokes") or [])
-    specs.sort(key=lambda s: prtest.ptSmokeName(s) not in again)
+    # Then load (nothing works if it doesn't), then those no merged PR ever passed: the likeliest to fail.
+    again, proven = set(e.get("failedSmokes") or []), provenSmokes()
+    names = {s: prtest.ptSmokeName(s) for s in specs}
+    specs.sort(key=lambda s: (names[s] not in again, names[s] != "load", names[s] in proven))
     log(f"{len(changed)} files changed; smokes: {specs}")
 
     outcome, spoilt = {}, []

@@ -182,6 +182,13 @@ Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `t
   left under 1.5 GB free, runs once more; the second result counts. The first log is kept as `<name>-first.log`, and the merge note says
   "ran twice". A fail without a freeze, and a crash, stay fails. No check got looser.
 - After a fix, the smokes that failed last time run first; if one fails again the rest are skipped and the PR goes back.
+- Otherwise `load` runs first, then the smokes no merged PR ever passed, then the proven ones.
+- **A fix keeps the PR's copy.** The new commit is merged into the copy of the last test, so only changed code compiles and only art
+  whose inputs changed is remade. A new copy is made as before when the files wouldn't come out exactly as in a new one, when an art
+  step's outputs changed, or when an art step fails in the kept copy. (727, 12-24: compile 13 min and 32 art steps 53 min, the same each time.)
+
+**Before a branch with new models goes in the line**, run `python tools\pack_files.py --ref origin/<branch>` on the PC: it names every
+source file the branch's art steps need that isn't there. It only looks.
 
 **Self-healing and alerts (line version 8, 2026-12-19):**
 - A worker that crashes is retried twice, 10 min apart; the third crash comments on the PR (wakes its thread) and a new

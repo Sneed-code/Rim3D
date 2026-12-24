@@ -3,6 +3,7 @@
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -253,6 +254,66 @@ class PrLineTest(unittest.TestCase):
     def test_failing_again_skips_the_rest(self):
         ran, end, _ = self.finishWith(["a", "b", "c", "d"], {"d": [(False, "x")]}, dict(failedSmokes=["c", "d"]))
         self.assertEqual((ran, end), (["c", "d"], ("fail", "smoke failed: d")))
+
+    def test_never_passed_smokes_run_before_proven_ones(self):
+        backlog.EVENTS.write_text("PR 5 MERGED (passed with load, a, c; ran twice: b (the PC froze for 9 s))\n")
+        ran, _, _ = self.finishWith(["a", "b", "c", "load", "d"], {})
+        self.assertEqual(ran, ["load", "b", "d", "a", "c"])
+
+    def repoPair(self, steps='{"steps": [{"name": "x", "makes": ["game/Content/X"]}]}'):
+        """GitHub (origin) with main and a PR branch, and the PR's copy on the PC as its first test left it."""
+        def sh(cwd, *a):
+            return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=str(cwd),
+                                  check=True, capture_output=True, text=True).stdout.strip()
+        up, copy = self.home / "up", self.home / "copy"
+        up.mkdir()
+        sh(up, "init", "-q", "-b", "main")
+
+        def put(name, text, branch="pr"):
+            sh(up, "checkout", "-q", branch)
+            (up / name).parent.mkdir(parents=True, exist_ok=True)
+            (up / name).write_text(text)
+            sh(up, "add", "-A")
+            sh(up, "commit", "-qm", name)
+            return sh(up, "rev-parse", "HEAD")
+
+        (up / "tools").mkdir()
+        (up / "tools" / "art_steps.json").write_text(steps)
+        (up / "a.txt").write_text("1\n")
+        sh(up, "add", "-A")
+        sh(up, "commit", "-qm", "start")
+        sh(up, "branch", "pr")
+        old = put("b.txt", "1\n")
+        sh(self.home, "clone", "-q", "-b", "main", str(up), str(copy))
+        sh(copy, "checkout", "-q", "-B", "warm", "origin/main")
+        sh(copy, "merge", "-q", "--no-ff", "--no-edit", old)
+        prtest = backlog.prtest
+        warm = types.SimpleNamespace(w=copy, clean=lambda: prtest.Warm.clean(warm))
+        return put, warm, old
+
+    def keep(self, warm, old, new):
+        with redirect_stdout(io.StringIO()):
+            return backlog.keepCopy(warm, old, new, "pr")
+
+    def test_a_fixed_pr_keeps_its_copy(self):
+        put, warm, old = self.repoPair()
+        new = put("b.txt", "2\n")
+        put("c.txt", "main moved\n", "main")
+        same = (warm.w / "a.txt").stat().st_mtime_ns
+        self.assertTrue(self.keep(warm, old, new))
+        self.assertEqual(((warm.w / "b.txt").read_text(), (warm.w / "c.txt").exists()), ("2\n", True))
+        self.assertEqual((warm.w / "a.txt").stat().st_mtime_ns, same)  # untouched: not compiled again
+
+    def test_a_new_copy_when_history_was_rewritten_or_an_output_dropped(self):
+        put, warm, old = self.repoPair()
+        self.assertFalse(self.keep(warm, "", old))
+        self.assertFalse(self.keep(warm, old, put("z.txt", "elsewhere\n", "main")))  # old commit isn't in it
+        self.assertFalse(self.keep(warm, old, put("tools/art_steps.json", '{"steps": []}')))
+
+    def test_a_new_copy_when_main_conflicts(self):
+        put, warm, old = self.repoPair()
+        put("a.txt", "main\n", "main")
+        self.assertFalse(self.keep(warm, old, put("a.txt", "pr\n")))
 
     def test_waits_only_for_our_own_programs(self):
         naps = []
