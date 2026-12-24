@@ -19,6 +19,7 @@
 #include "ColonySim/Oil.h"
 #include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
+#include "ColonySim/Towns.h"
 
 #include <algorithm>
 #include <iterator>
@@ -616,6 +617,9 @@ void Things::destroy(Entity thing) {
                 destroy(item);
             }
         }
+    }
+    if (townsLoss_ && registry_.all_of<TownOwned>(thing)) {
+        townsLoss_(thing);
     }
     despawn(thing);
     report(EventType::ThingDestroyed, thing);

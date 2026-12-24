@@ -109,6 +109,7 @@
 #include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Troops.h"
@@ -1050,7 +1051,9 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     trade_->setTalents(talents_.get());
     trade_->setRunning([this](Entity building) { return power_->running(building); });
-    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female) { giveLooks(pawn, seed, female, "Baseline"); });
+    trade_->setLooksMaker([this](Entity pawn, uint64_t seed, bool female, const std::string& lineage) {
+        giveLooks(pawn, seed, female, lineage.empty() ? "Baseline" : lineage);
+    });
     raids_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     trade_->setColdDresser([this](Entity pawn) { dressForCold(pawn); });
     raids_->setTraitPoints(scenarioTraitPoints());
@@ -1825,6 +1828,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
                                                     splitMix64(settings.seed ^ 0x617474656E64ULL));
     attendants_->setEventLog(&events_);
     jobs_->setAttendants(attendants_.get());
+    wireTownLife(settings.seed);
     // Who shares a pawn's bed: tonight's bedmate (a harem's man takes his women in turn; docs/design/lovin.md "Harems").
     jobs_->setPartnerOf([this](Entity pawn) { return social_->bedmateTonight(pawn); });
     jobs_->setBeforeFindBed([this](Entity pawn) { social_->rotateHaremBeds(pawn); });
@@ -2361,6 +2365,49 @@ Entity Sim::controlledPawn() const {
 
 const Colonist* Sim::colonistOf(Entity pawn) const {
     return things_->exists(pawn) ? things_->registry().try_get<Colonist>(pawn) : nullptr;
+}
+
+// A town's beast tamed away, or killed by one of the colony's: theft, and its people think less of the colony for it. Either
+// way the town owns it no more. (docs/design/faction-towns.md "Beasts")
+static void simTownBeasts(Things& things, const DefDatabase& defs, TownBrain* towns, const FighterSystem& fighters,
+                          TradeSystem& trade, const std::vector<Event>& events) {
+    if (towns == nullptr) {
+        return;
+    }
+    entt::registry& reg = things.registry();
+    struct Loss {
+        std::string faction;
+        bool stolen;
+    };
+    std::vector<Loss> losses;  // told after the loop: a change of goodwill writes events of its own
+    std::vector<std::pair<Entity, bool>> gone;
+    for (const auto [e, animal, owned] : reg.view<const Animal, const TownOwned>().each()) {
+        const Health* health = reg.try_get<Health>(e);
+        if (!animal.wild || (health != nullptr && health->dead)) {
+            gone.push_back({e, !animal.wild});
+        }
+    }
+    std::sort(gone.begin(), gone.end());
+    for (const auto& [e, stolen] : gone) {
+        const bool byColony = stolen || std::any_of(events.begin(), events.end(), [&](const Event& event) {
+            return event.type == EventType::PawnDied && event.thing == e && event.target != kNoEntity && reg.valid(event.target) &&
+                   fighters.factionOf(event.target) == kPlayerFaction;
+        });
+        if (const Town* town = towns->town(reg.get<TownOwned>(e).town); town != nullptr && byColony) {
+            losses.push_back({town->faction, stolen});
+        }
+        towns->release(static_cast<uint64_t>(static_cast<std::underlying_type_t<Entity>>(e)));
+        reg.remove<TownOwned>(e);
+        if (AnimalCare* care = reg.try_get<AnimalCare>(e)) {
+            care->name.clear();
+        }
+    }
+    const Def* rules = defs.find("Rules", "FactionRules");
+    for (const Loss& loss : losses) {
+        std::string ignored;
+        const double change = rules != nullptr ? rules->number(loss.stolen ? "goodwillChanges.townAnimalStolen" : "goodwillChanges.townAnimalKilled", 0.0) : 0.0;
+        trade.adjustGoodwill(loss.faction, static_cast<float>(change), ignored, loss.stolen ? "an animal of theirs stolen" : "an animal of theirs killed");
+    }
 }
 
 void Sim::creditKills() {
@@ -4891,7 +4938,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
             SimLap lap(profile_, "economy");
             std::vector<int> live{world_->startTile()};
             for (const OtherMap& m : otherMaps_) {
-                live.push_back(m.tile);
+                if (!m.sim->townsAsleep()) {
+                    live.push_back(m.tile);
+                }
             }
             ConvoySystem::freeStranded(*economy_, live);
             economy_->step(time_.day(), razedTiles_, std::any_of(otherMaps_.begin(), otherMaps_.end(), [](const OtherMap& m) {
@@ -5072,6 +5121,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     settleWrecks();
     creditKills();
+    simTownBeasts(*things_, *defs_, towns_.get(), *fighters_, *trade_, events_);
+    townsHurt(firstEvent);
     for (const Event& event : events_) {  // her talents count for a moment after killing an enemy
         if (event.type == EventType::PawnDied && event.target != kNoEntity && talents_->state(event.target) != nullptr &&
             killSideOf(event.thing) == KillSide::Enemy) {

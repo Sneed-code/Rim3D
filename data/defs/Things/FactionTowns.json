@@ -2389,5 +2389,1066 @@
    "everything"
   ],
   "note": "The door of a faction's house. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallRubble",
+  "visual": {
+   "surface": "wall_town_rubble",
+   "link": {
+    "thickness": 0.32
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.2,
+      0.2,
+      0.21
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "dry stone wall",
+  "description": "Stone out of their own mine, laid without mortar. A mouse could get in. Nothing larger.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallLogs",
+  "visual": {
+   "surface": "wall_town_logs",
+   "link": {
+    "thickness": 0.32
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.3,
+      0.24,
+      0.18
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "trunk wall",
+  "description": "Whole trunks, one on the other, on a poured footing. Two of them carried each one.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 360,
+   "flammability": 0.8
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallBrick",
+  "visual": {
+   "surface": "wall_town_brick",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.35,
+      0.2,
+      0.15
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sooted brick wall",
+  "description": "Their own bricks. The black ones were nearest the fire.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 340,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallFramed",
+  "visual": {
+   "surface": "wall_town_framed",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.6,
+      0.56,
+      0.48
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "timber-framed wall",
+  "description": "Oak frame, limewash between. It is painted every spring whether it needs it or not.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 0.7
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallBoards",
+  "visual": {
+   "surface": "wall_town_plank",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.42,
+      0.4,
+      0.36
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "boarded wall",
+  "description": "Grey boards on field stone, battens over the joints, a slot for letters.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallShow",
+  "visual": {
+   "surface": "wall_town_show",
+   "link": {
+    "thickness": 0.25
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.2,
+      0.16
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "painted board wall",
+  "description": "The side of a show. Under the red there is an older red.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_WallSilt",
+  "visual": {
+   "surface": "wall_town_mud",
+   "link": {
+    "thickness": 0.32
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.42,
+      0.32
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "rammed silt wall",
+  "description": "River silt rammed between boards, one lift a day. Cool by day, warm at night.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 280,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartRubble",
+  "visual": {
+   "surface": "wall_town_rubble",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.2,
+      0.2,
+      0.21
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "pit-stone rampart",
+  "description": "Everything that came up with the ore and was not ore.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 460,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartLogs",
+  "visual": {
+   "surface": "wall_town_logs",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.3,
+      0.24,
+      0.18
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "piled-log rampart",
+  "description": "Trunks between mooring piles, chained. Old tyres hang where carts turn.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 480,
+   "flammability": 0.7
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartBrick",
+  "visual": {
+   "surface": "wall_town_brick",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.35,
+      0.2,
+      0.15
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "brick rampart",
+  "description": "Brick with iron spikes. The spikes were fire irons.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 460,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartPark",
+  "visual": {
+   "surface": "wall_town_framed",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.6,
+      0.56,
+      0.48
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "park fence",
+  "description": "Cleft oak on a stone foot, built to keep deer in. The notice says it keeps you out.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0.9
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartShow",
+  "visual": {
+   "surface": "wall_town_show",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.4,
+      0.2,
+      0.16
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "hoarding",
+  "description": "The backs of old stalls, boarded over, with glass along the top.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 1.0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RampartDyke",
+  "visual": {
+   "surface": "wall_town_mud",
+   "link": {
+    "thickness": 0.35
+   },
+   "parts": [
+    {
+     "shape": "box",
+     "size": [
+      0,
+      0,
+      3.0
+     ],
+     "color": [
+      0.5,
+      0.42,
+      0.32
+     ]
+    }
+   ],
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "dyke",
+  "description": "Pitched stone outside, silt inside. It was built against water and nobody has told it about people.",
+  "source": "ours (docs/design/race-towns.md)",
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 560,
+   "flammability": 0
+  },
+  "building": {
+   "holdsRoof": true
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything: a wall with a face of its own (visual.surface) instead of its material's"
+  ],
+  "note": "Built by the people of a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Headframe",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Headframe/SM_TW_Headframe.SM_TW_Headframe",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "winding tower",
+  "description": "Two wheels, one cage, and a hole with a rail round it. The bell for the end of the shift has never been rung.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   4,
+   6
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.8,
+  "stats": {
+   "maxHitPoints": 900,
+   "flammability": 0.6
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_OreTub",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_OreTub/SM_TW_OreTub.SM_TW_OreTub",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "mine tub",
+  "description": "Half full. It has been half full for a while.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 200,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_DockCrane",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_DockCrane/SM_TW_DockCrane.SM_TW_DockCrane",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "trunk crane",
+  "description": "A mast, a boom and a hand winch. Four people used to work it. One does now.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 700,
+   "flammability": 0.7
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Bollard",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Bollard/SM_TW_Bollard.SM_TW_Bollard",
+   "sound": {
+    "material": "Steel"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "bollard",
+  "description": "For tying up ships. The nearest ship is a long way off.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 500,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_BottleKiln",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_BottleKiln/SM_TW_BottleKiln.SM_TW_BottleKiln",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "bottle kiln",
+  "description": "A brick oven as high as two houses. The first fire is in here, and somebody sits up with it.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   6,
+   6
+  ],
+  "passability": "Impassable",
+  "fillPercent": 1.0,
+  "stats": {
+   "maxHitPoints": 1600,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_CoalHeap",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_CoalHeap/SM_TW_CoalHeap.SM_TW_CoalHeap",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "coal bin",
+  "description": "Coal, a shovel, and a chalk mark for how much there was yesterday.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 160,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_ShipMast",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_ShipMast/SM_TW_ShipMast.SM_TW_ShipMast",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "town mast",
+  "description": "A lower mast stepped into the ground, with nets on four sides and somebody asleep near the top.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 700,
+   "flammability": 0.9
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_RopeReel",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_RopeReel/SM_TW_RopeReel.SM_TW_RopeReel",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "rope reel",
+  "description": "Three strands go in and one rope comes out. You are not to touch the top.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.4,
+  "stats": {
+   "maxHitPoints": 110,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_HighSeat",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_HighSeat/SM_TW_HighSeat.SM_TW_HighSeat",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "high seat",
+  "description": "A hut on legs, a ladder, a bench, a thermos. Whoever is in it saw you an hour ago.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_NoticeBoard",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_NoticeBoard/SM_TW_NoticeBoard.SM_TW_NoticeBoard",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "board of fines",
+  "description": "Names, dates, animals, amounts. Some of the paper is older than the board.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 120,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Milestone",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Milestone/SM_TW_Milestone.SM_TW_Milestone",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "milestone",
+  "description": "The number is the distance to the next one. The boots belong to whoever needs them.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   1,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 300,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_PostStand",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_PostStand/SM_TW_PostStand.SM_TW_PostStand",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sorting frame",
+  "description": "Twenty-four holes, and the names over them. One of the names is yours.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 140,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_Wagon",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_Wagon/SM_TW_Wagon.SM_TW_Wagon",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "living wagon",
+  "description": "A bed, a stove, a bowed roof and four wheels, none of which have turned since autumn.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   6,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.9,
+  "stats": {
+   "maxHitPoints": 420,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SwingBoat",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SwingBoat/SM_TW_SwingBoat.SM_TW_SwingBoat",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "swing boat",
+  "description": "Two seats and a rope. One go is sixpence; stopping is extra.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   3,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.5,
+  "stats": {
+   "maxHitPoints": 240,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_AuctionStand",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_AuctionStand/SM_TW_AuctionStand.SM_TW_AuctionStand",
+   "sound": {
+    "material": "Wood"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "auction stand",
+  "description": "Three steps, a desk and a hammer. The board behind lists today's lots, and whose they were.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   2
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.6,
+  "stats": {
+   "maxHitPoints": 260,
+   "flammability": 1.0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SluiceGate",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SluiceGate/SM_TW_SluiceGate.SM_TW_SluiceGate",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "town sluice",
+  "description": "A walled basin, a paddle gate and a wheel. Only the keeper turns it, and only after a vote.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   4,
+   3
+  ],
+  "passability": "Impassable",
+  "fillPercent": 0.7,
+  "stats": {
+   "maxHitPoints": 900,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
+ },
+ {
+  "defName": "TW_SunSlab",
+  "visual": {
+   "mesh": "/Game/Rim3D/Generated/Buildings/TW_SunSlab/SM_TW_SunSlab.SM_TW_SunSlab",
+   "sound": {
+    "material": "Stone"
+   }
+  },
+  "parent": "BuildingBase",
+  "label": "sun slab",
+  "description": "Dark stone on two feet, warm until midnight. The mat means it is taken.",
+  "source": "ours (docs/design/race-towns.md)",
+  "size": [
+   2,
+   1
+  ],
+  "passability": "PassThroughOnly",
+  "fillPercent": 0.35,
+  "stats": {
+   "maxHitPoints": 380,
+   "flammability": 0
+  },
+  "mapFeature": true,
+  "ours": [
+   "everything"
+  ],
+  "note": "Stands about in a faction's town. Not built by anyone else."
  }
 ]

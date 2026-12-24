@@ -6,7 +6,7 @@ import random
 
 from mathutils import Matrix, Vector, noise
 
-from kit import (BONE, BOX, CLAY, CLOTH, CONCRETE, DARK, FADED, FIRE, GLASS, GOLD, GREEN, GREY, IRON, LEAF, LOG, OCHRE, RED, ROPE, RUBBER, RUST, STONE, WHITE, WOOD, ZINC, rx, ry, rz)
+from kit import (BONE, BOX, CLAY, CLOTH, CONCRETE, DARK, DYE_BLACK, DYE_OCHRE, DYE_RED, DYE_WHITE, FADED, FIRE, GLASS, GOLD, GREEN, GREY, IRON, LEAF, LOG, OCHRE, RED, ROPE, RUBBER, RUST, STONE, WHITE, WOOD, ZINC, rx, ry, rz)
 
 TAU = 2 * math.pi
 
@@ -15,8 +15,15 @@ def bump(x, w):
     return math.exp(-(x / w) ** 2)
 
 
+def paint_there(x, y, z, seed=0, left=0.62):
+    """Whether hand-laid paint is still there after years of weather, by place: gone in patches with ragged rims."""
+    p = Vector((x, y, z))
+    n = 0.62 * noise.noise(p * 5.5 + Vector((seed, 0, 0))) + 0.30 * noise.noise(p * 19 + Vector((0, seed, 0))) + 0.13 * noise.noise(p * 60)
+    return n < (left - 0.5) * 1.3
+
+
 # ---- carving ----
-def mask(k, at, wide, high, deep=0.12, seed=0, wood=LOG, paint=CLAY, fierce=1.0, turn=None):
+def mask(k, at, wide, high, deep=0.12, seed=0, wood=LOG, paint=DYE_RED, fierce=1.0, turn=None):
     """A carved face, cut from one board: brow, sunk eyes, long nose, bared teeth, lines cut all over it."""
     r = random.Random(seed)
     nu, nv = 36, 60
@@ -77,14 +84,14 @@ def mask(k, at, wide, high, deep=0.12, seed=0, wood=LOG, paint=CLAY, fierce=1.0,
 
     def sheet(i, j):
         w = shape(-1 + 2 * (i + 0.5) / nu, -1 + 2 * (j + 0.5) / nv)[1]
-        if w == 1 and noise.noise(Vector((i * 0.35, j * 0.3, seed + 9))) > 0.12:
+        if w == 1 and not paint_there(i / nu * wide, 0, j / nv * high, seed + 9):
             w = 0  # the paint has gone here
-        return (wood, paint, RUBBER, BONE)[w]
-    k.grid(at_, nu, nv, sheet)
+        return (wood, paint, DYE_BLACK, BONE)[w]
+    k.grid(at_, nu, nv, sheet, fine=True)
     return marks
 
 
-def carved(k, x, y, z0, z1, rad, seed=0, wood=LOG, bands=None, taper=0.0, seg=40):
+def carved(k, x, y, z0, z1, rad, seed=0, wood=LOG, bands=None, taper=0.0, seg=56):
     """A post cut all round: rings, zigzags, diamonds, scales and grooves, one band over the other."""
     r = random.Random(seed)
     marks, z = [], z0
@@ -93,7 +100,7 @@ def carved(k, x, y, z0, z1, rad, seed=0, wood=LOG, bands=None, taper=0.0, seg=40
         h = min({"ring": 0.10, "zig": 0.26, "diamond": 0.34, "scale": 0.42, "groove": 0.3, "plain": 0.16}[kind] * r.uniform(0.85, 1.25), z1 - z)
         marks.append((z, z + h, kind))
         z += h
-    nv = max(2, int((z1 - z0) / 0.018))
+    nv = max(2, int((z1 - z0) / 0.012))
 
     def cut(t, z):
         for a, b, kind in marks:
@@ -105,17 +112,17 @@ def carved(k, x, y, z0, z1, rad, seed=0, wood=LOG, bands=None, taper=0.0, seg=40
                 if kind == "zig":
                     s = abs(((p * 8) % 1) * 2 - 1)
                     d = math.sin((f * 2.2 - s) * TAU)
-                    return 0.07 * (1 if d > 0 else -1) - rim, 1 if d > 0 else 0
+                    return 0.07 * max(-1, min(1, d * 2.5)) - rim, 1 if d > 0 else 0
                 if kind == "diamond":
                     s = abs(((p * 6) % 1) * 2 - 1) + abs(f * 2 - 1)
-                    return (0.11 if s < 0.55 else -0.07 if s < 0.8 else 0.05) - rim, 1 if s < 0.55 else 0
+                    return 0.11 - 0.18 * max(0, min(1, (s - 0.5) * 7)) + 0.12 * max(0, min(1, (s - 0.76) * 7)) - rim, 1 if s < 0.55 else 0
                 if kind == "scale":
                     row = f * 4
                     s = (p * 9 + 0.5 * (int(row) % 2)) % 1
                     e = math.hypot((s - 0.5) * 2, (row % 1) - 1)
                     return (0.02 + 0.08 * (row % 1) if e < 1 else -0.05), 0
                 if kind == "groove":
-                    return 0.05 * (1 if math.sin(p * TAU * 11) > 0 else -1) - rim, 0
+                    return 0.05 * max(-1, min(1, 2 * math.sin(p * TAU * 11))) - rim, 0
                 return 0.0, 0
         return 0.0, 0
 
@@ -126,9 +133,12 @@ def carved(k, x, y, z0, z1, rad, seed=0, wood=LOG, bands=None, taper=0.0, seg=40
 
     def sheet(i, j):
         z = z0 + (z1 - z0) * (j + 0.5) / nv
-        painted = cut(TAU * (i + 0.5) / seg, z)[1] and noise.noise(Vector((i * 0.3, j * 0.13, seed + 3))) < 0.05
-        return (CLAY, BONE, RED)[int(z * 2.3 + seed) % 3] if painted else wood
-    k.grid(at_, seg, nv, sheet, True)
+        t = TAU * (i + 0.5) / seg
+        if not cut(t, z)[1] or not paint_there(math.cos(t) * rad, math.sin(t) * rad, z, seed + 3):
+            return wood
+        band = next((n for n, (a, b, _) in enumerate(marks) if z < b), len(marks) - 1)  # one colour to a band
+        return (DYE_OCHRE, DYE_WHITE, DYE_RED, DYE_BLACK, DYE_RED, DYE_WHITE)[(band * 5 + seed) % 6]
+    k.grid(at_, seg, nv, sheet, True, fine=True)
     top = rad * (1 - taper)
     k.disc((x, y, z1), (0, 0, 1), top * 0.98, 0.03, wood, 16)
 
@@ -160,9 +170,9 @@ def rag(k, x0, x1, z0, z1, y, sheet, seed=0, strips=5, sway=0.05, holes=3, way=(
                 u, v = (s + (i + 0.5) / 5) / strips, (j + 0.5) / nz * (1 - low[s])
                 return None if any((u - a) ** 2 * ((x1 - x0) / 0.6) ** 2 + (v - b) ** 2 < q * q for a, b, q in gaps) else sheet
             if back:
-                k.grid(lambda i, j: at(5 - i, j) + out * 0.005, 5, nz, lambda i, j: face(4 - i, j))
+                k.grid(lambda i, j: at(5 - i, j) + out * 0.005, 5, nz, lambda i, j: face(4 - i, j), fine=True)
             else:
-                k.grid(lambda i, j: at(i, j), 5, nz, face)
+                k.grid(lambda i, j: at(i, j), 5, nz, face, fine=True)
 
 
 def rope(k, a, b, sag=0.1, rad=0.008, sheet=ROPE, n=10, seg=5):
@@ -382,13 +392,13 @@ def shield(k, at, h, seed=0, turn=None):
 
     def what(i, j):
         u, v = abs(-1 + 2 * (i + 0.5) / nu), -1 + 2 * (j + 0.5) / nv
-        if noise.noise(Vector((i * 0.4, j * 0.3, seed))) > 0.28:
+        if not paint_there(i / nu * 0.4 * h, 0, j / nv * h, seed, 0.72):
             return LOG
         if u > 0.82:
-            return CLAY
+            return DYE_OCHRE
         s = math.sin(v * 9 + u * (3 + seed % 3) * (1 if seed % 2 else -1))
-        return BONE if s > 0.55 else RED if s < -0.6 else LOG
-    k.grid(lambda i, j: c + m @ Vector(((-1 + 2 * i / nu) * wide(-1 + 2 * j / nv) * h * 0.5, -0.05 * h * (1 - (-1 + 2 * i / nu) ** 2) - 0.012, (-1 + 2 * j / nv) * h / 2)), nu, nv, what)
+        return DYE_WHITE if s > 0.55 else DYE_RED if s < -0.6 else LOG
+    k.grid(lambda i, j: c + m @ Vector(((-1 + 2 * i / nu) * wide(-1 + 2 * j / nv) * h * 0.5, -0.05 * h * (1 - (-1 + 2 * i / nu) ** 2) - 0.012, (-1 + 2 * j / nv) * h / 2)), nu, nv, what, fine=True)
     k.grid(lambda i, j: c + m @ Vector(((1 - 2 * i / nu) * wide(-1 + 2 * j / nv) * h * 0.5, -0.05 * h * (1 - (1 - 2 * i / nu) ** 2) + 0.004, (-1 + 2 * j / nv) * h / 2)), nu, nv, LOG)
     k.lump(c + m @ Vector((0, -0.055 * h - 0.01, 0)), (0.05 * h, 0.03 * h, 0.08 * h), LOG, 0.05, seed)
     for v in (-0.55, 0.55):

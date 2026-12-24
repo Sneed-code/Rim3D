@@ -81,6 +81,11 @@ class Races(unittest.TestCase):
         rows = lineages if isinstance(lineages, list) else lineages.get("defs", [])
         named = [d["visual"]["race"] for d in rows if "race" in d.get("visual", {})]
         self.assertEqual(sorted(named), sorted(n for n in self.kinds if n))
+        for d in rows:                                           # hit boxes and eyes are as tall as the body that is drawn
+            if "race" in d.get("visual", {}):
+                drawn, human = self.kinds[d["visual"]["race"]][1], self.kinds[""][1]
+                for at, size in enumerate(d["visual"]["size"]):
+                    self.assertAlmostEqual(size, drawn[at] / human[at], 2, d["defName"])
 
 
 if __name__ == "__main__":

@@ -99,6 +99,11 @@ bool looksWomenOnly(const Def* lineage) {
     return lineage != nullptr && lineage->flag("womenOnly");
 }
 
+// How tall a lineage's people are against ordinary ones: `visual.size` [women, men], as Unreal draws them (RaceArt.h).
+float looksRaceSize(const Def* lineage, bool female) {
+    return lineage != nullptr ? std::clamp(static_cast<float>(lineage->numberAt("visual.size", female ? 0 : 1, 1.0)), 0.5f, 1.5f) : 1.0f;
+}
+
 // Skin and hair as drawn: the colour of the lineage's last skin gene over the melanin colour, a
 // little darker for darker skin so the shading between pawns of one lineage stays.
 void looksApplyLineage(const DefDatabase& defs, const Def* rules, const Def* lineage, PawnLooks& out) {
@@ -260,6 +265,14 @@ bool womenOnlyLineage(const DefDatabase& defs, const std::string& lineage) {
     return !lineage.empty() && looksWomenOnly(defs.find("Lineages", lineage));
 }
 
+std::string troopLineage(const DefDatabase& defs, const std::string& faction, const Def* kind) {
+    std::string lineage = kind != nullptr ? kind->text("lineage") : std::string();
+    if (const Def* people = lineage.empty() ? defs.find("Factions", faction) : nullptr) {
+        lineage = people->text("lineage");
+    }
+    return lineage;
+}
+
 bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const std::string& wanted, PawnLooks& out,
                    std::string& error) {
     const std::string lineage = !female && looksWomenOnly(defs.find("Lineages", wanted)) ? "Baseline" : wanted;
@@ -314,6 +327,7 @@ bool generateLooks(const DefDatabase& defs, uint64_t seed, bool female, const st
     if (out.body == BodyType::Hulk) {
         out.height += static_cast<float>(rules->number("hulkHeightBonus", 0.0));
     }
+    out.height *= looksRaceSize(lineageDef, female);
 
     lo = 0.0f;
     hi = 1.0f;
@@ -415,6 +429,7 @@ bool setLineage(const DefDatabase& defs, const std::string& lineage, PawnLooks& 
         error = "only women can be " + lineageDef->text("label", lineage);
         return false;
     }
+    looks.height *= looksRaceSize(lineageDef, looks.female) / looksRaceSize(defs.find("Lineages", looks.lineage), looks.female);
     looks.lineage = lineage;
     looksApplyLineage(defs, defs.find("Rules", "LooksRules"), lineageDef, looks);
     return true;

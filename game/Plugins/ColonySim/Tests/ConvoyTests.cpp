@@ -667,6 +667,9 @@ TEST_CASE("Convoys: a goods train at a stop can be dealt with, held, robbed, and
     GodModeCommand go;
     go.action = GodModeAction::Travel;
     go.recipe = std::to_string(tile);
+    GodModeCommand safe;
+    safe.action = GodModeAction::SafeOn;
+    sim.submit(safe);  // whoever lives at the stop may shoot at it: the train is looked for while somebody stands there
     sim.submit(go);
     sim.step();
     there = sim.otherMap(tile);

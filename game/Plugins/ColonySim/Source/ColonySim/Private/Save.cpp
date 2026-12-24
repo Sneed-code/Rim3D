@@ -10026,11 +10026,13 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     for (Visit& visit : d.trade.visits) {
+        // Walked off the map just before the save: games up to 2026-12-24 kept the name a while.
+        visit.members.erase(std::remove_if(visit.members.begin(), visit.members.end(), [&](Entity m) { return !reg.valid(m); }), visit.members.end());
         for (const Entity m : visit.members) {
             // A settlement's people fighting the colony are no visitors any more (TradeSystem::defend).
             const bool fighting = visit.phase == VisitPhase::Defending;
-            if (!reg.valid(m) || (!fighting && !reg.all_of<Visitor>(m))) {
-                error = "the save has a visit with a pawn that isn't there";
+            if (!fighting && !reg.all_of<Visitor>(m)) {
+                error = "the save has a visit of " + visit.faction + " with a pawn that is no visitor (stage " + std::to_string(static_cast<int>(visit.phase)) + ")";
                 return false;
             }
         }
@@ -10326,6 +10328,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.rooms_->update();
+    // Finding the rooms marks closed ones for a roof, some of them (wide gaps between rocks) only when a wall changes: back to
+    // the saved marks, so that a loaded game has the same work as the one that was saved.
+    if (!sim.rooms_->restoreRoofMarks(d.roofMarks)) {
+        error = "the save has a roof area off the map";
+        return false;
+    }
     // Finding the rooms plans their floors anew, which the saved game had yet to do (it does when a wall changes, and
     // furniture put in since may have levelled its own spot): put the saved bases and digging back.
     if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {

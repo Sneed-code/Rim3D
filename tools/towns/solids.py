@@ -1,4 +1,4 @@
-"""Measure the solid shapes of the towns' things (TW_*) from their finished GLBs into data/defs/Solids/Solids.json:
+"""Measure the solid shapes of the towns' things (TW_*, TP_*) from their finished GLBs into data/defs/Solids/Solids.json:
 python3 tools/towns/solids.py <kit folder> [out.json [names]]
 
 A thing is cut into level slices, and each slice's solid is the convex hull of the model inside it, so a post on a wide foot
@@ -25,6 +25,15 @@ CUTS = {
     "TW_SeatClan": (), "TW_SeatPirate": (), "TW_SeatConcord": (0.46,), "TW_SpoolTable": (0.62,), "TW_DrumGrill": (), "TW_Hoist": (0.3, 1.5, 2.3), "TW_TarpStall": (0.9, 1.7),
     "TW_LinePole": (0.2, 5.1), "TW_CableDrum": (), "TW_HornTower": (0.15, 4.0, 5.1), "TW_LineBooth": (2.3,), "TW_Switchboard": (0.8,), "TW_BackChair": (0.47,),
     "TW_LineDoor": (0.2, 0.46, 3.0, 5.4),
+    # the races' towns
+    "TW_Headframe": (0.5, 2.2, 4.4), "TW_OreTub": (0.45,), "TW_DockCrane": (0.35, 1.6, 2.4, 3.6), "TW_Bollard": (), "TW_BottleKiln": (1.2, 3.0, 4.6), "TW_CoalHeap": (0.5,),
+    "TW_ShipMast": (0.4, 1.2, 2.4, 4.0), "TW_RopeReel": (0.4,), "TW_HighSeat": (0.6, 2.6), "TW_NoticeBoard": (0.7,), "TW_Milestone": (0.4,), "TW_PostStand": (0.7,),
+    "TW_Wagon": (0.9, 1.4), "TW_SwingBoat": (0.4, 1.6), "TW_AuctionStand": (0.8, 1.7), "TW_SluiceGate": (0.6, 1.4), "TW_SunSlab": (0.3,),
+    # what the trades need
+    "TP_Well": (0.8, 1.8), "TP_WaterTower": (4.3,), "TP_WindPump": (1.0, 3.5, 5.6), "TP_Stall_A": (0.9, 1.6), "TP_Stall_B": (0.95, 1.3), "TP_Stall_C": (0.9, 1.6), "TP_Stall_D": (0.9, 1.3), "TP_Trough": (),
+    "TP_HayRick": (0.9, 2.0), "TP_Coop": (0.75,), "TP_Hive": (0.5,), "TP_Cart": (0.65,), "TP_HitchRail": (0.9,), "TP_Anvil": (0.5,), "TP_Grindstone": (0.4,), "TP_Lumber": (),
+    "TP_SawHorse": (0.6,), "TP_Vats": (0.6,), "TP_Kiln": (0.8, 1.8), "TP_Oven": (0.8, 1.5), "TP_PotterWheel": (0.72,), "TP_WashTub": (0.3,), "TP_Barrels": (0.6,), "TP_Sacks": (0.45,),
+    "TP_Millstone": (0.65, 1.1), "TP_Butt": (0.6,), "TP_DrillPost": (0.1, 1.2), "TP_Grave_A": (0.25,), "TP_Grave_B": (0.25,), "TP_Grave_C": (0.45,), "TP_SolarRack": (0.5,),
 }
 # One can walk through these: over their first slices only what lies between each pair of x counts, a solid for each.
 SIDES = {"TW_LineDoor": (2, ((-9.0, -1.0), (0.95, 9.0)))}

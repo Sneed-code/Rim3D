@@ -19,9 +19,34 @@ The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign i
 ## How big
 
 sneed, 2026-12-24: "lets do 60 then. for towns." The largest tier of every style has **60 houses** (`houses` in the tier; one number a style) and is
-106 to 137 m across. The smaller tiers are outposts. People do not grow with the houses: `people` is the most who live there (42 to 54), so many houses stand empty, are
-sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
-Planning a full town takes under a second, its look about one second more.
+about 125 to 195 m across (yards and lanes included). The smaller tiers are outposts. People do not grow with the houses: `people` is how many live there: 60 in a full town, 14 to 42 in
+the smaller ones (what they do all day: [town-ai.md](town-ai.md), "A town you can watch"). Other houses are sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
+Planning a full town takes 2 to 6 seconds in the cloud (once, when the town is first made), its look about one second more.
+
+## What a town is made of
+
+sneed, 2026-12-24: a town "has buildings etc of varied purpose function", colony things too where its craft allows. One list for everybody,
+`data/defs/Rules/TownPurposes.json`: 49 purposes, each with a block for every level of craft that has it (`count` for towns of 14, 24, 38 and 60 houses, `share` for
+filling up). A style only says its `level`, its own things for the list's `$Names` (`words`), and what to `skip` or have `more` of.
+
+- **Tribal**: small home, home, long family house, smallholding, market, trading house, tailor's, butcher's, bakehouse, cookhouse, tavern, washhouse, smithy, joiner's yard, tannery, pottery, warehouse, granary, barn, pens, timber shed, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, store of the old things, well, lean-to.
+- **Industrial**: small home, home, long family house, house of two floors, smallholding, market, trading house, general store, tailor's, butcher's, bakehouse, cookhouse, tavern, washhouse, smithy, joiner's yard, tannery, pottery, machine shop, mill, warehouse, granary, cold store, barn, stable, pens, timber shed, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, schoolroom, well, water tower, wind pump, power house, solar field, radio hut, lean-to.
+- **Spacer**: small home, home, long family house, house of two floors, market, trading house, general store, tailor's, cookhouse, tavern, machine shop, warehouse, cold store, growing hall, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, laboratory, water tower, solar field, exercise hall, lean-to.
+
+What a purpose says: size, how near the middle it stands (`ring`), storeys, how steep the roof, what crowns it (chimney, kiln, tank), its sign, its furniture and workbenches, its
+**yard** (fence, garden, what lies about) and its **lean-to**, a small roof on posts at one side. `open` buildings are posts and a roof only: timber sheds, stables, lean-tos.
+
+- **Neighbours differ**: every house rolls its length, depth, roof steepness, wall and roof cloth, crown, yard and lean-to; the planner marks down a place where a house
+  of the same purpose already stands near (`alike`).
+- **Gaps**: a purpose with `gap` (allotment, paddock, wood yard, drying ground) takes the open ground the houses leave, off the lanes. The town is no larger for it, and no room is no fault.
+- **Work**: orders name the purpose (`preset`), so ploughs come from the smithy and bread from the bakery, by the town brain and jobs that were already there.
+- **Counts**: too many kinds for a small town trims the most numerous kind first, never the last of a kind.
+- **Beasts**: a purpose's `animals` (on its yard, or on bare ground) says what kinds and how many stand there: one kind to a yard, and at most `animalsMost` of the style in
+  the whole town (4, 7, 11, 16 by size), so they stay cheap. The Concord has no farmyards and so no beasts. They are the town's (`TownOwned`): fed and watered by it, they never
+  leave, never join the colony by themselves and don't count as wild game. An order over an area passes them by; ordered one at a time they can be tamed or hunted, and that is
+  theft: -12 goodwill for each (`goodwillChanges.townAnimalStolen` and `townAnimalKilled` in `FactionRules.json`, ours), once. `simTownBeasts` in `Sim.cpp`.
+- **Cost**: shared pieces for every people (`TP_*`, `tools/towns/trades.py`, about 105: wells, stalls, forge and bottle kiln, racks, signs, chimneys, posts, three fences, graves, reed
+  roofs, limewashed mud). No new kit for a race; `tw_*` presets stay for the gate and hall.
 
 ## The parts
 
@@ -84,7 +109,7 @@ settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the pl
 
 About 400 models, made by `tools/towns/` (`line.py` for the Party Line, `wear.py` for its headset and back rig, `clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
 carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
-roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `TW_` things with a def. All are one metre wide.
+roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `RT_<Race>_` the races' towns ([race-towns.md](race-towns.md)), `TW_` things with a def. All are one metre wide.
 
 - A wall piece has the wall's outer face at y = 0 and its front to -Y. Corner and town wall pieces stand on the cell's middle.
 - A roof piece has its lower outer edge at the origin and rises to +Y. Suffixes: `_Slope`, `_Eave`, `_Hip`, `_EaveHip`, `_Verge_L/R`,
@@ -95,7 +120,7 @@ roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` C
 
 ```
 python3 tools/towns/sheets.py <sheets> <scans> <emblem>  # 41 sheets; <emblem>: project files bhmdtz/emblem
-python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about a minute for all
+python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about two minutes for all; export all before list_art.py
 python3 tools/towns/list_art.py <out>                   # assets/codex_art.json
 python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solids.json for the TW_ things
 ./build/townplan all 1 --count 60                       # soundness of 60 towns of every style and tier
@@ -110,4 +135,5 @@ Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pir
 - Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.
 - Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
 - The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
-- Houses have one floor; the Concord's command tower is a shape on the roof.
+- Tall houses are tall from outside only: inside they have one floor. The Concord's command tower is a shape on the roof.
+- The mill, powerhouse and radio hut have people at work in them, but only the town's numbers earn anything by it.

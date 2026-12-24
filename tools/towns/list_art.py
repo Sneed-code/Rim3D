@@ -10,7 +10,7 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 LIST = os.path.join(ROOT, "assets", "codex_art.json")
-OURS = re.compile(r"(?:(?:TR|PR|CR|LR|TW)_|Apparel_Line)\w+")
+OURS = re.compile(r"(?:(?:TR|PR|CR|LR|RT|TP|TW)_|Apparel_Line)\w+")
 
 
 def pictures(path):
@@ -43,8 +43,8 @@ def block(value, deep):
 text = open(LIST, encoding="utf-8").read()
 old = json.loads(text)
 if any(OURS.fullmatch(n) for n in old["prep"]):  # take the last listing out, line by line, so the rest of the file stays as it is
-    text = re.sub(r',\n  "(?:(?:TR|PR|CR|LR|TW)_|Apparel_Line)\w+": \{[^}]*\}', "", text)
-    text = re.sub(r',\n  \{\n   "def": "(?:(?:TR|PR|CR|LR|TW)_|Apparel_Line)\w+",(?:\n(?!  \}).*)*\n  \}', "", text)
+    text = re.sub(r',\n  "(?:(?:TR|PR|CR|LR|RT|TP|TW)_|Apparel_Line)\w+": \{[^}]*\}', "", text)
+    text = re.sub(r',\n  \{\n   "def": "(?:(?:TR|PR|CR|LR|RT|TP|TW)_|Apparel_Line)\w+",(?:\n(?!  \}).*)*\n  \}', "", text)
 at = text.index('\n },\n "buildings"')
 text = text[:at] + "".join(f',\n  "{n}": ' + block(p, 2).lstrip() for n, p in prep.items()) + text[at:]
 end = text.rindex("\n ]")

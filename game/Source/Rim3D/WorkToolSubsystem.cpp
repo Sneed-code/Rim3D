@@ -386,9 +386,9 @@ UStaticMesh* UWorkToolSubsystem::MotionToolMesh(const std::string& Name, float& 
 	}
 	const std::string At = "motionTools." + Name;
 	TipCm = static_cast<float>(Tools->number((At + ".tipM").c_str(), 0.0)) * 100.0f;
-	if (Tools->has((At + ".kit").c_str()))
+	if (const std::string Kit = Tools->text((At + ".kit").c_str()); !Kit.empty())
 	{
-		return ToolkitMesh(static_cast<uint8>(colony::ToolkitTool::Shovel));
+		return ToolkitMesh(static_cast<uint8>(colony::toolkitToolFromName(Kit)));
 	}
 	const FString Key = FString(TEXT("motion:")) + UTF8_TO_TCHAR(Name.c_str());
 	if (const TObjectPtr<UStaticMesh>* Found = Meshes.Find(Key))
@@ -604,7 +604,8 @@ void UWorkToolSubsystem::Tick(float DeltaTime)
 			{
 				WorkAlongBothFists(Mesh, Motion->twoHands == 2, Fist);
 			}
-			if (Work == EWork::Sweep && TipCm > 0.0f)
+			const bool bBroom = Work == EWork::Sweep || (Work == EWork::Held && Motion && Motion->tool == "Broom");
+			if (bBroom && TipCm > 0.0f)
 			{
 				// The broom's head on the floor, a few degrees off the fists' line at most.
 				const FVector Axis = Fist.GetUnitAxis(EAxis::X);

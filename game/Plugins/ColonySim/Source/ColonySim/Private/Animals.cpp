@@ -1,4 +1,5 @@
 #include "ColonySim/Animals.h"
+#include "ColonySim/Towns.h"
 
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Fighters.h"
@@ -423,7 +424,7 @@ size_t AnimalSystem::wildCount() const {
     size_t n = 0;
     const entt::registry& reg = things_.registry();
     for (const auto [e, a] : reg.view<const Animal>().each()) {
-        n += a.wild && !animalDead(reg, e) ? 1 : 0;
+        n += a.wild && !reg.all_of<TownOwned>(e) && !animalDead(reg, e) ? 1 : 0;
     }
     return n;
 }
@@ -432,7 +433,7 @@ float AnimalSystem::wildWeight() const {
     float w = 0.0f;
     const entt::registry& reg = things_.registry();
     for (const auto [e, a] : reg.view<const Animal>().each()) {
-        if (!a.wild || animalDead(reg, e)) {
+        if (!a.wild || reg.all_of<TownOwned>(e) || animalDead(reg, e)) {
             continue;
         }
         const Kind* kind = kindOf(e);
@@ -1187,7 +1188,8 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool 
     const Animal* leader = lead != leaders_.end() && lead->second != e && reg.valid(lead->second) ? reg.try_get<Animal>(lead->second) : nullptr;
     const bool herdDrinks = leader != nullptr && (leader->mode == AnimalMode::GoToWater || leader->mode == AnimalMode::Drink);
     const int64_t patience = leader == nullptr ? 0 : (herdDrinks ? -rules_.drinkEvery / 2 : rules_.drinkEvery / 2);
-    if (a.wild && now >= a.drinkAt + patience && startDrink(e, a, kind, rng)) {
+    const bool kept = reg.all_of<TownOwned>(e);  // a town's own: watered by its people, and it goes nowhere
+    if (a.wild && !kept && now >= a.drinkAt + patience && startDrink(e, a, kind, rng)) {
         if (leader == nullptr) {
             callHerd(e, a);
         }
@@ -1236,7 +1238,7 @@ void AnimalSystem::decide(Entity e, Animal& a, const Kind& kind, Rng& rng, bool 
     }
 
     // Wild animals near the map edge may walk off it.
-    if (a.wild && wildlife_ == nullptr && now >= a.staysUntil) {
+    if (a.wild && !kept && wildlife_ == nullptr && now >= a.staysUntil) {
         const float chance = rules_.leaveChance * (saved_.over ? 4.0f : 1.0f);
         if (rng.unit() < chance && tryLeave(e, a, kind, rng)) {
             a.nextThink = now + kAnimalWalkCheck;
@@ -1339,7 +1341,8 @@ void AnimalSystem::think(Entity e) {
         }
     }
     // Wild predators get hungry and hunt (N5); other meat eaters stay fed. A tame one eats what it is given (N3).
-    a.food = kind.grazer || !a.wild || kind.predator ? std::max(0.0f, a.food - foodFallPerSecond(kind, age) * static_cast<float>(now - a.foodAt))
+    // A town feeds its own.
+    a.food = (kind.grazer || !a.wild || kind.predator) && !reg.all_of<TownOwned>(e) ? std::max(0.0f, a.food - foodFallPerSecond(kind, age) * static_cast<float>(now - a.foodAt))
                                     : capacity(kind, age);
     a.foodAt = now;
 
