@@ -1,0 +1,11 @@
+# fznncp-more: the long-game fixes on the newest pack (12-25)
+
+mks6fz-more adee4b14 with all fixes of `fznncp-sky.md` (1 to 45), their clashes resolved, and what the newest pack itself turned up:
+
+46. and 47. Tall walls whose lowest part goes, and a steam geyser lost on loading: `fznncp-storeys.md` (both also in main).
+48. How deep a water is was measured anew on loading, after digging or filling had changed it, so its fish grew back at another pace than
+    in the game that went on. The measured depths are saved now (section `waters` 2).
+49. Of two places to meditate exactly as far off, a loaded game could pick the other one. The older one now.
+
+Checked besides: all events of the developer menu in random mixes, each followed by save, load and compare (27 mixes clean); 160
+rounds of 25 random things and people removed at once, each followed by the same (clean after 46 and 47).
