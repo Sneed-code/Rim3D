@@ -295,10 +295,9 @@ void UInsectLairSubsystem::StartBlock(int32 Index, const TSharedPtr<const colony
 		}
 		return Out;
 	};
-	// The whole lair may wait its turn at the start of a game. A change is waited for by somebody with a pick in hand: its own
-	// thread, because Unreal's distance field builds can hold the pool for many seconds.
-	const bool bFirst = !Block.Skin.IsValid() && !Block.Grown.IsValid();
-	Pending.Emplace(Index, Async(bFirst ? EAsyncExecution::ThreadPool : EAsyncExecution::Thread, Work));
+	// Its own thread, never the engine's shared pool, which Unreal's distance field builds can hold for many seconds: somebody waits
+	// for this, at the start of a game or with a pick in hand. At most InsectLairThreads at once.
+	Pending.Emplace(Index, Async(EAsyncExecution::Thread, Work));
 }
 
 bool UInsectLairSubsystem::IsUpToDate() const

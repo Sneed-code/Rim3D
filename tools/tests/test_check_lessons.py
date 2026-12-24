@@ -1,0 +1,112 @@
+"""Tests for tools/check_lessons.py: each old mistake is found in a small made-up game, the right way of writing it is not."""
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import check_lessons  # noqa: E402
+
+SIM = "game/Plugins/ColonySim/Source/ColonySim/"
+
+
+class CheckLessons(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def write(self, rel, text):
+        path = Path(self.tmp.name) / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def codes(self):
+        return [(Path(f).name, line, code) for f, line, code, _ in check_lessons.Lessons(self.tmp.name).run()]
+
+    def test_shared_pool(self):
+        self.write("game/Source/Rim3D/A.cpp", "// Async(EAsyncExecution::ThreadPool, X)\nauto A = Async(EAsyncExecution::ThreadPool, X);\n"
+                                              "auto B = Async(EAsyncExecution::Thread, X);\nauto C = RimWork::Run(X);\n")
+        self.assertEqual(self.codes(), [("A.cpp", 2, "shared-pool")])
+
+    def test_const_sim(self):
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tcolony::Sim& S = *Bridge.GetSim();\n\tconst colony::Sim& T = *Bridge.GetSim();\n"
+                                              "\tcolony::Sim* U = const_cast<colony::Sim*>(Bridge.GetSim());\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 3, "const-sim")])
+
+    def test_world_subsystem(self):
+        self.write("game/Source/Rim3D/A.h", "class UBridge : public UTickableWorldSubsystem {};\nclass UOptions : public UGameInstanceSubsystem {};\n")
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tGameInstance->GetSubsystem<UBridge>();\n\tGetWorld()->GetSubsystem<UBridge>();\n"
+                                              "\tGetGameInstance()->GetSubsystem<UOptions>();\n\tGetWorld()->GetSubsystem<UOptions>();\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 3, "world-subsystem"), ("A.cpp", 6, "world-subsystem")])
+
+    def test_new_include(self):
+        self.write("tools/known_includes.txt", "CoreMinimal.h\n")
+        self.write("game/Source/Rim3D/Own.h", "#pragma once\n")
+        self.write("game/Source/Rim3D/A.cpp", '#include "CoreMinimal.h"\n#include "Own.h"\n#include "Animation/AnimSlotNode.h"\n')
+        self.assertEqual(self.codes(), [("A.cpp", 3, "new-include")])
+
+    def test_no_api(self):
+        self.write(SIM + "Public/ColonySim/Film.h", "namespace colony {\nstruct Film {\n    const Voice* speaker(int id) const;\n"
+                                                    "    COLONY_API int lines() const;\n    int parts() const { return 1; }\n};\n"
+                                                    "int filmLength(int a);\nCOLONY_API int filmCount(int a);\n}\n")
+        self.write(SIM + "Private/Film.cpp", "const Voice* Film::speaker(int id) const {\n}\nint Film::lines() const {\n}\n"
+                                             "int filmLength(int a) {\n}\nint filmCount(int a) {\n}\n")
+        self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tFilm.speaker(1);\n\tFilm.lines();\n\tFilm.parts();\n\tcolony::filmLength(1);\n"
+                                              "\tcolony::filmCount(1);\n}\n")
+        self.assertEqual(self.codes(), [("A.cpp", 3, "no-api"), ("A.cpp", 6, "no-api")])
+
+    def test_live_list(self):
+        self.write("game/Source/Rim3D/A.cpp", """void F(colony::Sim& Sim)
+{
+\tconst auto& State = Sim.gatherings().state();
+\tconst auto Copy = Sim.gatherings().state().book;
+\tfor (const colony::Gathering& Each : State.book)
+\t{
+\t\tif (ImGui::Button("x")) { Submit(Each.id); }
+\t}
+\tfor (const colony::Gathering& Each : Copy)
+\t{
+\t\tif (ImGui::Button("x")) { Submit(Each.id); }
+\t}
+\tfor (const colony::Gathering& Each : State.book)
+\t{
+\t\tif (ImGui::Button("x")) { Submit(Each.id); break; }
+\t}
+}
+""")
+        self.assertEqual(self.codes(), [("A.cpp", 5, "live-list")])
+
+    def test_smokes(self):
+        self.write("data/defs/Things/A.json", '[{"defName": "Steel"}]')
+        self.write("data/defs/Scenarios/A.json", '[{"defName": "Crashlanded"}]')
+        self.write("tools/pcqueue/smoke_map.json", '{"rules": [{"smokes": ["boats"]}]}')
+        self.write("game/Source/Rim3D/SmokeTest.h", "\tvoid BuildBoatsPhases();\n\tvoid BuildLairPhases();\n\tvoid BuildFeastPhases();\n")
+        self.write("game/Source/Rim3D/SmokeTest.cpp", 'void S()\n{\n\tif (N == TEXT("boats"))\n\t{\n\t\tBuildBoatsPhases();\n\t}\n'
+                                                      '\telse if (N == TEXT("lair"))\n\t{\n\t\tBuildLairPhases();\n\t}\n}\n')
+        self.write("game/Source/Rim3D/SmokeTestBoats.cpp", """void USmokeTestSubsystem::BuildBoatsPhases()
+{
+\tOptions.Scenario = TEXT("CrashLandedTropics");
+\tB->Submit(colony::SpawnThingCommand{"Steel", Here, 1});
+\tB->Submit(colony::SpawnThingCommand{"Steal", Here, 1});
+\tB->Submit(colony::StartStrategyRaidCommand{"Pirate", 300.0f, -1, "Attack", -1.0f});
+\tPhase.WarmupSeconds = 1.0f;
+\tPhase.MeasureSeconds = 0.5f;
+}
+""")
+        self.write("game/Source/Rim3D/SmokeTestLair.cpp", "void USmokeTestSubsystem::BuildLairPhases()\n{\n\tMaxPhaseStep = 0.1f;\n"
+                                                          "\tPhase.WarmupSeconds = 1.0f;\n\tPhase.MeasureSeconds = 0.5f;\n}\n")
+        self.write("game/Source/Rim3D/SmokeTestFeast.cpp", "void USmokeTestSubsystem::BuildFeastPhases()\n{\n}\n")
+        self.assertEqual(self.codes(), [("SmokeTestBoats.cpp", 3, "smoke-name"), ("SmokeTestBoats.cpp", 5, "smoke-name"),
+                                        ("SmokeTestBoats.cpp", 6, "smoke-name"), ("SmokeTestBoats.cpp", 7, "short-phase"),
+                                        ("SmokeTestFeast.cpp", 1, "smoke-map"), ("SmokeTestLair.cpp", 1, "smoke-map")])
+
+    def test_the_game_is_clean(self):
+        self.assertEqual(check_lessons.Lessons().run(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
