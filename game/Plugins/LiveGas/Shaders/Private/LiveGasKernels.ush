@@ -209,7 +209,7 @@ void KPutRight(int3 p)
 bool Sees(float3 m)
 {
 	float3 to = Heart + float3(0.0, 0.0, 0.3 * Scale) - m;
-	int bits = clamp(int(length(to) / (Cell * 1.5)), 2, 40);
+	int bits = clamp(int(length(to) / (Cell * 0.6)), 2, 110);  // finer than a wall is thick, or it shows through in stripes
 	for (int i = 1; i < bits; ++i)
 	{
 		float3 q = (m + to * (float(i) / float(bits)) - Low) / Cell - float3(0.5, 0.5, 0.5);
