@@ -112,7 +112,7 @@ TEST_CASE("wing races: the Serpentrix are women and men with a snake's head and 
     }
 }
 
-TEST_CASE("wing races: both fly and strike with a weapon, but ordinary feet grab, hold and claw nobody") {
+TEST_CASE("wing races: both fly and strike with a weapon, but ordinary feet grab and claw nobody") {
     for (const char* lineage : {"Serpentrix", "Buteos"}) {
         auto sim = std::make_unique<Sim>(SimSettings{7, 160, 0, 0, true}, wingRaceDefs());
         entt::registry& reg = sim->things().registry();
@@ -136,6 +136,155 @@ TEST_CASE("wing races: both fly and strike with a weapon, but ordinary feet grab
         CHECK(sim->flight().lifts() == 0);
         CHECK_FALSE(sim->flight().carries(e, prey));
     }
+}
+
+TEST_CASE("wing races: whom they carry off they gather up standing, bear in their arms and lay down gently") {
+    for (const char* lineage : {"Serpentrix", "Buteos"}) {
+        CAPTURE(lineage);
+        auto sim = std::make_unique<Sim>(SimSettings{7, 160, 0, 0, true}, wingRaceDefs());
+        entt::registry& reg = sim->things().registry();
+        const FlightRules& rules = sim->flight().rules();
+        const Entity e = wingRacePerson(*sim, lineage, true, 40.5f, 80.5f);
+        const Entity prey = wingRacePerson(*sim, nullptr, false, 90.5f, 80.5f);
+        const Entity stands = wingRacePerson(*sim, nullptr, false, 90.5f, 90.5f);
+        WING_RACE_REQUIRE((e != kNoEntity && prey != kNoEntity && stands != kNoEntity));
+        WING_RACE_REQUIRE(sim->flight().takeOff(e, 100.0f, 80.0f));
+        for (int i = 0; i < 300 && sim->flight().of(e)->phase == FlightPhase::TakeOff; ++i) {
+            sim->step();
+        }
+        reg.get<Flight>(e).stamina = 1.0f;
+        CHECK_FALSE(sim->flight().fetch(e, stands));  // on his feet: not him
+        reg.get_or_emplace<Melee>(prey).stunUntil = sim->time().steps + 3000;
+        WING_RACE_REQUIRE(sim->flight().fetch(e, prey));
+        float x = reg.get<Position>(prey).x;
+        float y = reg.get<Position>(prey).y;
+        for (int i = 0; i < 1200 && !sim->flight().carries(e, prey); ++i) {
+            sim->step();
+        }
+        WING_RACE_REQUIRE(sim->flight().carries(e, prey));
+        CHECK_FALSE(sim->flight().aloft(e));  // standing on the ground
+        CHECK(sim->flight().gripping(e));
+        // Up from where they lay, without a jump, and nobody leaves the ground before the second is over.
+        const int64_t taken = sim->time().steps;
+        float z = 0.3f;
+        for (int i = 1; i < rules.gripSteps; ++i) {
+            sim->step();
+            WING_RACE_REQUIRE((reg.valid(prey) && reg.all_of<Held>(prey)));
+            const Position& at = reg.get<Position>(prey);
+            CHECK(std::hypot(at.x - x, at.y - y) < 0.25f);
+            CHECK(reg.get<Held>(prey).z - z < 0.08f);
+            CHECK(reg.get<Held>(prey).z >= z - 1.0e-4f);
+            x = at.x;
+            y = at.y;
+            z = reg.get<Held>(prey).z;
+            CHECK_FALSE(sim->flight().canTakeOff(e));
+        }
+        while (sim->time().steps < taken + rules.gripSteps + 1) {
+            sim->step();
+        }
+        if (!sim->flight().aloft(e)) {
+            WING_RACE_REQUIRE(sim->flight().takeOff(e, 140.0f, 80.0f));
+        }
+        reg.get<Flight>(e).dropAt = sim->time().steps + 100000;
+        // In the air they are in front of its chest, and it climbs slowly, but it climbs.
+        float highest = 0.0f;
+        for (int i = 0; i < 240 && sim->flight().carries(e, prey) && highest < 5.0f; ++i) {
+            sim->flight().flyTo(e, 140.0f, 80.0f, 12.0f);
+            sim->step();
+            if (!sim->flight().carries(e, prey)) {
+                break;
+            }
+            const Flight& f = *sim->flight().of(e);
+            highest = std::max(highest, f.lift);
+            CHECK(reg.get<Held>(prey).z - f.lift == doctest::Approx(sim->flight().specOf(e)->armsUp).epsilon(0.02));
+            CHECK(std::hypot(reg.get<Position>(prey).x - reg.get<Position>(e).x, reg.get<Position>(prey).y - reg.get<Position>(e).y) < 0.45f);
+        }
+        CHECK(highest > 2.0f);
+        // Down with them, and laid on the ground at its feet.
+        for (int i = 0; i < 1500 && sim->flight().aloft(e); ++i) {
+            sim->flight().land(e, 120.0f, 80.0f);
+            if (Flight& f = reg.get<Flight>(e); f.prey == kNoEntity) {
+                break;
+            }
+            reg.get<Flight>(e).stamina = 1.0f;
+            sim->step();
+        }
+        WING_RACE_REQUIRE(sim->flight().carries(e, prey));
+        sim->flight().putDown(e);
+        CHECK(sim->flight().carries(e, prey));  // it takes its time
+        z = reg.get<Held>(prey).z;
+        for (int i = 0; i < 2 * rules.laySteps && sim->flight().carries(e, prey); ++i) {
+            sim->step();
+            if (reg.all_of<Held>(prey)) {
+                CHECK(z - reg.get<Held>(prey).z < 0.08f);
+                z = reg.get<Held>(prey).z;
+            }
+        }
+        CHECK_FALSE(sim->flight().carries(e, prey));
+        CHECK(z < 0.45f);
+        CHECK_FALSE(reg.get<Health>(prey).dead);
+    }
+}
+
+TEST_CASE("wing races: nothing goes on a back with wings, and nobody with wings hangs under a glider") {
+    for (const char* lineage : {"Serpentrix", "Buteos", "Harpy"}) {
+        CAPTURE(lineage);
+        auto sim = std::make_unique<Sim>(SimSettings{7, 96, 0, 0, true}, wingRaceDefs());
+        entt::registry& reg = sim->things().registry();
+        const Entity winged = wingRacePerson(*sim, lineage, true, 40.5f, 40.5f);
+        const Entity plain = wingRacePerson(*sim, nullptr, false, 50.5f, 40.5f);
+        WING_RACE_REQUIRE((winged != kNoEntity && plain != kNoEntity));
+        int packs = 0;
+        for (uint32_t i = 0; i < wingRaceDefs()->size(); ++i) {
+            const DefId id{i};
+            const Def& def = wingRaceDefs()->get(id);
+            if (!sim->combat().onBack(id)) {
+                CHECK_FALSE((def.has("apparel") && def.has("visual.backProp")));  // whatever is drawn on the back counts
+                continue;
+            }
+            ++packs;
+            const Entity pack = sim->things().spawn(id, CellPos{45, 45, 0});
+            WING_RACE_REQUIRE(pack != kNoEntity);
+            std::string why;
+            CHECK_FALSE(sim->combat().equip(winged, pack, &why));
+            CHECK(why == "nothing goes on a back with wings");
+            CHECK_FALSE(sim->apparel().wearableBy(winged, pack));
+            CHECK(sim->combat().equip(plain, pack));
+        }
+        CHECK(packs >= 6);
+        // One who grows wings with a pack on drops it.
+        const Entity jet = sim->things().spawn("Apparel_PackJump", CellPos{50, 41, 0});
+        WING_RACE_REQUIRE(sim->combat().equip(plain, jet));
+        sim->submit(SetLineageCommand{plain, "Buteos"});
+        reg.get<PawnLooks>(plain).female = true;
+        sim->step();
+        if (sim->combat().winged(plain)) {
+            CHECK_FALSE(reg.all_of<EquippedBy>(jet));
+            CHECK(sim->things().spawned(jet));
+        }
+        CHECK(sim->combat().winged(plain));
+        // A glider in the bag stays there.
+        const Entity glider = sim->things().spawn("Glider_Cloth", CellPos{41, 41, 0});
+        WING_RACE_REQUIRE(glider != kNoEntity);
+        sim->things().despawn(glider);
+        reg.get_or_emplace<Gear>(winged).inventory.push_back(glider);
+        reg.emplace_or_replace<EquippedBy>(glider, EquippedBy{winged});
+        CHECK(sim->glide().gliderOf(winged) == kNoEntity);
+    }
+}
+
+TEST_CASE("wing races: what they are good and bad at") {
+    PawnGenes g;
+    std::string error;
+    CHECK(makeGenes(*wingRaceDefs(), "Serpentrix", g, error));
+    CHECK(g.effects.darkVision);
+    CHECK(g.effects.comfyMinC == doctest::Approx(10.0f));
+    CHECK(g.effects.healthScale == doctest::Approx(0.9f));
+    CHECK(geneStat(g, "toxicResistance", 0.0f) == doctest::Approx(0.5f));
+    CHECK(makeGenes(*wingRaceDefs(), "Buteos", g, error));
+    CHECK(g.effects.shootingAccuracy == doctest::Approx(1.1f));
+    CHECK(g.effects.darkWorkSpeed == doctest::Approx(0.9f));
+    CHECK(g.effects.healthScale == doctest::Approx(0.9f));
 }
 
 TEST_CASE("wing races: a person's feet reach down, land toes first, one after the other, and lie down softly") {

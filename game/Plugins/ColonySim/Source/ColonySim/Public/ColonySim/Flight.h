@@ -87,12 +87,13 @@ struct Flight {
     bool struck = false;   // this dive's blow has fallen
     FlightAttack blow = FlightAttack::None;  // its last blow that did...
     int64_t blowAt = -1;                     // ...and the step it fell
-    Entity prey = kNoEntity;  // whom it carries (only with talons)
+    Entity prey = kNoEntity;  // whom it carries, in its feet or its arms
     float hitPoints = 0.0f;   // its own at the last step: what it lost since is how hard it was hit
     float gripHurt = 0.0f;    // lost since it took hold of its prey
     int64_t readyAt = 0;      // the step of its next attack
     int64_t dropAt = 0;       // the step it lets its prey go whatever the height (0: it keeps them)
     int64_t gripUntil = 0;    // with somebody in its feet: until this step it is still getting its hold and stays where it is...
+    int64_t layAt = 0;        // in its arms: the step it began to lay them down (0: it doesn't)
     int64_t heavyUntil = 0;   // ...and until this one, or its height, it climbs slowly (0: it flies as it always does)
     int stones = 0;
     int falter = 0;           // steps its wings miss after a hard knock
@@ -122,6 +123,11 @@ struct FlightSpec {
     std::string talonDamage = "Cut";
     float talonPower = 13.0f;
     float talonPenetration = 0.2f;
+    // Or it carries people in its arms (def `flight.arms`): it comes down beside them, gathers them up and leaps with them.
+    bool arms = false;
+    float armsUp = 1.08f;     // metres the middle of whom it carries is over its feet...
+    float armsAhead = 0.36f;  // ...and ahead of them
+    bool holds() const { return talons || arms; }
 };
 
 // The shared numbers (Rules/FlightRules).
@@ -148,6 +154,7 @@ struct FlightRules {
     float dropHeight = 7.0f;      // metres it lifts its prey before it lets go
     int dropSteps = 390;          // ...or after this long
     int gripSteps = 30;           // steps it stays over whom it has taken before it can leave with them
+    int laySteps = 36;            // steps it takes to lay down whom it carries in its arms
     int gripSlowSteps = 300;      // ...and then gets away at `gripSlow` of its speed and climb for this long, or until it has its height
     float gripSlow = 0.5f;
     float struggle = 0.10f;       // chance each second an able one kicks itself free
@@ -206,6 +213,8 @@ public:
     bool open(Entity target) const;
     // Still getting its hold on whom it has just taken.
     bool gripping(Entity pawn) const;
+    // How far whom it carries in its arms is up from the ground, 0 lying there to 1 held; 1 for feet, 0 for nobody.
+    float holdShare(Entity pawn) const;
 
     // An errand of its own between the ground and a floating top (docs/design/flight.md "Up for work"). What it can reach
     // with a full breath; false without wings.
@@ -234,6 +243,13 @@ public:
     bool dive(Entity pawn, Entity target, FlightAttack attack);
     // Lets a stone go if it would strike `target` from here. True when it did.
     bool dropStone(Entity pawn, Entity target, Rng& rng);
+    // Down beside `target` to gather them up in its arms. False when it hasn't the arms for it, they are on their feet or too
+    // heavy, or there is no room beside them.
+    bool fetch(Entity pawn, Entity target);
+    // In the air at once, with that speed (out of a craft). False without wings.
+    bool launch(Entity pawn, float x, float y, float z, float vx, float vy);
+    // Lays down gently whom it carries in its arms, on the ground; anybody else is let go.
+    void putDown(Entity pawn);
     // Takes hold of a body it stands or hovers over (a raider's captive). `keep`: until it is told otherwise.
     bool take(Entity pawn, Entity body, bool keep);
     // It doesn't let go again of whom it carries now.
@@ -266,6 +282,7 @@ private:
     void diveStep(Entity pawn, Flight& f, const FlightSpec& spec, float load, const Position& pos, Rng& rng);
     void contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& rng);
     bool strikeBlow(Entity pawn, Entity target, DefId type, float power, float penetration, float z, Rng& rng);
+    void gather(Entity pawn, Flight& f);
     void carry(Entity pawn, Flight& f, const FlightSpec& spec, Rng& rng);
     void leap(Flight& f, const FlightSpec& spec, float load, const Position& pos);
     void pullOut(Flight& f, const FlightSpec& spec, float load, const Position& pos);

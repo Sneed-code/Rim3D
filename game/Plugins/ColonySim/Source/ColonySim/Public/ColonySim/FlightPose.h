@@ -125,6 +125,12 @@ struct FlightSwing {
     float sees = 0.0f;                       // ...and 0 to 1 how much they do, instead of where it flies
 };
 
+// How big a body is: against the rig, and how thick against one of its size.
+struct HoldBody {
+    float size = 1.0f;
+    float girth = 1.0f;
+};
+
 struct FlightPoseIn {
     FlightPhase phase = FlightPhase::Fly;
     float seconds = 0.0f;  // in this phase
@@ -139,6 +145,10 @@ struct FlightPoseIn {
     float blow = -100.0f;
     FlightAttack attack = FlightAttack::None;
     float carries = 0.0f;  // 0 to 1: someone hangs from its feet
+    // 0 to 1: how far somebody is up from the ground into its arms (ArmsHold.h); 0 for nobody. And how big the two are.
+    float holds = 0.0f;
+    HoldBody self;
+    HoldBody held;
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
     float legs = 1.0f;     // its legs' length, times the rig's
     float shin = 1.0f;     // its shins' length against its thighs', times the rig's
@@ -154,6 +164,7 @@ struct FlightPoseIn {
     // and `time` for the slow drift of the limbs.
     bool soft = false;
     WingKind wings = WingKind::Feather;
+    float tail = 0.0f;   // 0 to 1: it has a heavy tail, and its legs hang lower to leave it room
     bool human = false;  // a person's own feet: one sole that bends at the ball, no bird's toes
     float time = 0.0f;  // seconds, of any clock that runs on
     FlightSwing swing;
@@ -243,10 +254,11 @@ private:
     FlightPose last_;
 };
 
-// A tail in the air: which way each part of it points, from the root to the tip, in the pose's own frame (unit vectors). It
-// streams behind on the wind, swims from side to side in a wave that runs to the tip, leans into a turn like a rudder with the tip
-// coming last, rides up and down with the beat, and swings down and forward to balance a landing. Any number of parts up to
-// kTailLinks. Cosmetic.
+// A tail in the air: which way each part of it points, from the root to the tip, in the pose's own frame (unit vectors). It is
+// heavy and loose: it goes over the hips and hangs down behind the legs, under the whole beat of the wings, swims from side to
+// side, and balances its owner: thrown against a roll, then lying into the turn, up as the body bends for the leap, down and
+// forward to brake. Each part comes after the one before it, the tip last. Whatever it does it keeps under the wings. Any number
+// of parts up to kFlightTailLinks. Cosmetic.
 inline constexpr int kFlightTailLinks = 12;
 class COLONY_API FlightTail {
 public:
@@ -254,9 +266,18 @@ public:
     // After the pose is settled. `links` parts; `seconds` since the last time.
     void step(const FlightPoseIn& in, const FlightPose& pose, int links, float seconds);
     const PoseVec& way(int link) const { return way_[static_cast<size_t>(link)]; }
+    // The same tail as a body: where a place of it is (`along` it, 0 the root to 1 the tip), in the pose's frame, and how thick.
+    static float thickness(float along);
+    static float linkLength(int link, int links);
+    static PoseVec root(const FlightPose& pose);
 
 private:
     bool started_ = false;
+    float bank_ = 0.0f;    // the last bank and height, and how fast they change
+    float rolls_ = 0.0f;
+    float height_ = 0.0f;
+    float rises_ = 0.0f;
+    float heaved_ = 0.0f;  // the same a moment ago: the difference is the pull the tail feels
     float phase_ = 0.0f;
     std::array<float, kFlightTailLinks> side_{};  // radians each part is out to the left...
     std::array<float, kFlightTailLinks> up_{};    // ...and up, and how fast that changes

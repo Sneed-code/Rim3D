@@ -2296,6 +2296,7 @@ void Sim::giveGenes(Entity pawn) {
         }
     }
     reg.emplace_or_replace<PawnGenes>(pawn, std::move(genes));
+    combat_->shedFromWings(pawn);
 }
 
 const PawnGenes* Sim::genesOf(Entity pawn) const {

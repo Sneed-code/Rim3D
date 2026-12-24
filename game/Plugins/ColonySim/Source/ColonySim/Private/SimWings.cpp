@@ -142,6 +142,7 @@ void Sim::setUpFlight() {
     jobs_->setGlide(glide_.get(), glideWay_.get());
     airdrop_ = std::make_unique<AirdropSystem>(*things_, map_, *glide_, *defs_, time_, rng_);
     airdrop_->setMaker([this](const AirdropRun& run, const std::string& kind, CellPos cell) { return raids_->paratrooper(run.squad, kind, cell); });
+    airdrop_->setLaunch([this](Entity pawn, float x, float y, float z, float vx, float vy) { return flight_->launch(pawn, x, y, z, vx, vy); });
     raids_->setAirdrop(airdrop_.get());
     // Then a craft that is free (WorkFlights.h).
     workFlights_ = std::make_unique<WorkFlights>(*things_, map_, *aircraft_, *health_, *jobs_, time_);
@@ -192,6 +193,10 @@ void Sim::setUpFlight() {
         const Flight* wing = flight_->of(pawn);
         return wing != nullptr ? wing->prey : kNoEntity;
     });
+    // Nobody with wings, whole or broken, wears anything where they grow or hangs under a glider (flight.md "Nothing on the back").
+    const auto winged = [this](Entity pawn) { return flight_->specOf(pawn) != nullptr; };
+    combat_->setWinged(winged);
+    glide_->setWinged(winged);
     raids_->setWings([this](Entity pawn) { return flight_->canFly(pawn); });
     nests_ = std::make_unique<NestSystem>(*this, splitMix64(settings_.seed ^ 0x6E65737473ULL));
     for (const SkyNest& at : map_.skyRocks().nests()) {
@@ -224,6 +229,8 @@ void Sim::showFlight(Entity entity, ThingView& view) const {
     fly.prey = wing->prey;
     if (const FlightSpec* spec = flight_->specOf(entity)) {
         fly.pitch = FlightSystem::pitchOf(*wing, *spec);
+        fly.arms = spec->arms;
+        fly.held = flight_->holdShare(entity);
     }
     fly.strikeIn = flight_->strikeIn(entity);
     fly.blow = static_cast<uint8_t>(wing->blow);

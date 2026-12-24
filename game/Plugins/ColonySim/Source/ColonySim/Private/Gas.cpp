@@ -4,6 +4,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Hash.h"
+#include "ColonySim/Genes.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -306,10 +307,11 @@ void Gas::fade(int64_t now) {
 float Gas::toxicResistance(Entity pawn) const {
     const entt::registry& reg = things_.registry();
     const Gear* gear = reg.try_get<Gear>(pawn);
+    const PawnGenes* genes = reg.try_get<PawnGenes>(pawn);
+    float total = genes != nullptr ? geneStat(*genes, "toxicResistance", 0.0f) : 0.0f;  // what its blood does by itself
     if (gear == nullptr) {
-        return 0.0f;
+        return std::clamp(total, 0.0f, 1.0f);
     }
-    float total = 0.0f;
     for (const Entity piece : gear->apparel) {
         const Thing* thing = reg.valid(piece) ? reg.try_get<Thing>(piece) : nullptr;
         if (thing != nullptr && thing->def.valid()) {
