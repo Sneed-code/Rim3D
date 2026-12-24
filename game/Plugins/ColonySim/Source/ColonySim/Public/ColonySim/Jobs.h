@@ -26,6 +26,8 @@
 
 namespace colony {
 
+struct Position;
+
 class GlideSystem;
 class GlideWay;
 // The job system, as RimWorld's: each pawn walks a think list to pick a job, and a job is a short
@@ -524,6 +526,8 @@ public:
     // After loading a save: rebuilds the reservations from the jobs. Returns false, with
     // `error`, if two jobs hold the same target or a job waits for a path nobody looks for.
     bool afterLoad(std::string& error);
+    // The last thing about the ground when a game is loaded: its trees were marked before it was saved.
+    void earthLoaded() { earthMarked_ = map_.earthChanges(); }
 
     // The filth layer, for the cleaning job (CleanJobs.cpp, docs/design/room-stats.md); it also needs
     // `setRooms`. Without them nobody cleans. Cleaning is limited to indoor cells until the home area exists.
@@ -593,8 +597,15 @@ public:
     // (FieldCare::dutyAllows), and an order of the player's is carried out all the same.
     bool tooRiskyToReach(Entity pawn, Entity patient) const;
     // Whether a place is away from home with an enemy near it (Sim: RaidSystem::farFromHomeInDanger): nobody takes work there by themselves.
-    void setFarDanger(std::function<bool(float, float)> farDanger) { farDanger_ = std::move(farDanger); }
-    void setDangerNear(std::function<bool(float, float)> dangerNear) { dangerNear_ = std::move(dangerNear); }
+    void setFarDanger(std::function<bool(const Position&)> farDanger) { farDanger_ = std::move(farDanger); }
+    // Somebody on an upper floor no stairs lead down from: once fed (or with nothing to eat there) they wait to climb down
+    // (ParkourSystem::comeDown) instead of playing or working up there until they starve.
+    void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
+    // Ground beside a live torn wire (Wires::dangerAt): nobody works there by themselves, and who stands there steps off it.
+    // A live wire shocked it: it gives up what it was at and keeps away from there for a while.
+    void shockedByWire(Entity pawn);
+    void setLiveWire(std::function<bool(const Position&)> liveWire) { liveWire_ = std::move(liveWire); }
+    void setDangerNear(std::function<bool(const Position&)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
     // A colonist the FeedPatients work brings food to (PrisonerJobs.cpp).
@@ -691,7 +702,8 @@ public:
     float lightWorkFactor(Entity pawn) const { return workFactor(pawn); }
     // How fast a pawn builds and takes down: its Construction skill's speed times its Manipulation.
     float constructionSpeed(Entity pawn, const char* skillName = "Construction") const;
-    bool avoiding(Entity pawn, const JobTarget& target) const;
+    // `wires`: so does what lies beside a live torn wire (work is judged by its whole job instead, onLiveWire).
+    bool avoiding(Entity pawn, const JobTarget& target, bool wires = true) const;
     // The towns on this map (docs/design/town-ai.md): the colony's pawns leave everything inside them alone (a town
     // at war with the colony is left out, so it can be looted). A town's own workers stay inside their town.
     void setTownAreas(std::vector<CellRect> areas) { townAreas_ = std::move(areas); }
@@ -883,6 +895,10 @@ private:
     void interruptForEmergency(Entity pawn);
     bool thinkHome(Entity pawn, Job& out);
     bool thinkIdle(Entity pawn, Job& out);
+    bool thinkComeDown(Entity pawn, Job& out);
+    bool stepOffWire(Entity pawn);
+    bool onLiveWire(const Job& job) const;
+    bool liveWireAt(const JobTarget& target) const;
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -1111,7 +1127,7 @@ private:
     bool failCheckRoof(Entity pawn, Job& job, std::string& why);
     void earthMoved(int corner, bool clearAll);
     void markEarthTrees();
-    uint64_t earthMarked_ = 0;
+    uint64_t earthMarked_ = 0;  // Map::earthChanges at the last marking; a loaded game takes it as done (earthLoaded)
     // RepairGear (GearJobs.cpp, docs/design/repair.md): carry the gear to a bench, mend it or fit a part.
     StepResult gearWork(Entity pawn, Job& job, std::string& why);
     bool failCheckGear(Entity pawn, Job& job, std::string& why);
@@ -1170,8 +1186,10 @@ private:
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
     std::function<bool(CellPos)> unsafe_;
-    std::function<bool(float, float)> dangerNear_;
-    std::function<bool(float, float)> farDanger_;
+    std::function<bool(const Position&)> dangerNear_;
+    std::function<bool(Entity)> cutOff_;
+    std::function<bool(const Position&)> liveWire_;
+    std::function<bool(const Position&)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;

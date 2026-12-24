@@ -16,6 +16,7 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Pathfinder.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -272,6 +273,40 @@ TEST_CASE("the insect lair: one sees into it through its mouth only") {
     CHECK(map.apart(x, y, kDeep, x, y, kDeep) == 0.0f);
 }
 
+TEST_CASE("the insect lair: a shot that starts or ends right at the mouth comes to an end") {
+    const std::unique_ptr<Sim> sim = lairSim();
+    const Map& map = sim->map();
+    LAIR_REQUIRE(map.hasDeepLevel());
+    const InsectLair& lair = map.lair();
+    LAIR_REQUIRE(!lair.seam().empty());
+    // Lines along the way in, from a hair before the edge of the two levels (and a hair past it) to some way beyond.
+    const CellPos hole = lair.entrance();
+    const float dx = static_cast<float>(lair.mouthDx());
+    const float dy = static_cast<float>(lair.mouthDy());
+    float x = static_cast<float>(hole.x) + 0.5f;
+    float y = static_cast<float>(hole.y) + 0.5f;
+    x -= dx * lair.pastSeam(x, y);
+    y -= dy * lair.pastSeam(x, y);
+    const float z = map.groundHeight(hole) + 1.4f;
+    int through = 0;
+    for (const float side : {0.0f, 0.31f, -0.47f}) {
+        for (int hair = -40; hair <= 40; ++hair) {
+            const float off = static_cast<float>(hair) * 1.9e-6f * (1.0f + std::fabs(x) * 0.01f);
+            const float ax = x + dx * off + dy * side;
+            const float ay = y + dy * off + dx * side;
+            for (const float reach : {-3.0f, 0.02f, 0.7f, 3.0f}) {
+                for (const int level : {0, kDeep}) {
+                    const TraceHit hit = sim->combat().trace(ax, ay, z, ax + dx * reach, ay + dy * reach, z, level, kNoEntity, CellPos{-1, -1, 0}, false);
+                    CHECK(hit.t >= 0.0f);
+                    CHECK(hit.t <= 1.0f);
+                    ++through;
+                }
+            }
+        }
+    }
+    CHECK(through > 1000);
+}
+
 TEST_CASE("the insect lair: it fills when somebody comes, guards itself, and ends with its queen") {
     const std::unique_ptr<Sim> sim = lairSim();
     LairSystem& life = sim->lair();
@@ -308,6 +343,22 @@ TEST_CASE("the insect lair: it fills when somebody comes, guards itself, and end
         CHECK(reg.get<Animal>(e).temper == AnimalTemper::Calm);
     }
     CHECK(!sim->siteByKey(LairSystem::kKey)->entered);
+
+    // The nests down there are no danger to those who walk on the ground above them.
+    Entity deepNest = kNoEntity;
+    const std::vector<Entity> hives = sim->monsters().hives();
+    for (const Entity hive : hives) {
+        const Position& at = reg.get<Position>(hive);
+        const bool alone = std::none_of(hives.begin(), hives.end(), [&](Entity other) {
+            const Position& o = reg.get<Position>(other);
+            return o.level != kDeep && std::hypot(o.x - at.x, o.y - at.y) < 10.0f;
+        });
+        deepNest = at.level == kDeep && alone ? hive : deepNest;
+    }
+    LAIR_REQUIRE(deepNest != kNoEntity);
+    const Position nest = reg.get<Position>(deepNest);
+    CHECK(sim->raids().dangerNear(nest, 5.0f));
+    CHECK(!sim->raids().dangerNear(Position{nest.x, nest.y, 0}, 5.0f));
 
     // Left alone they stay down there.
     for (int i = 0; i < 1200; ++i) {
@@ -397,6 +448,19 @@ TEST_CASE("the insect lair: an insect follows somebody out of the hole") {
     }
     CHECK(out);
     CHECK(gap <= 2.6f);
+    // Somebody a little too far out is let go of, and not gone for again, however near the insect is: it went to and fro between
+    // the two every few seconds, and the colony's alarm with it, all night (soak, 500 seed 504 day 2).
+    const CellPos beyond = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 48, hole.y - lair.mouthDy() * 48, 0});
+    const CellPos close = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 40, hole.y - lair.mouthDy() * 40, 0});
+    int angry = 0;
+    for (int i = 0; i < 200; ++i) {
+        reg.get<Position>(who) = Position{static_cast<float>(beyond.x) + 0.5f, static_cast<float>(beyond.y) + 0.5f, 0};
+        reg.get<Position>(near) = Position{static_cast<float>(close.x) + 0.5f, static_cast<float>(close.y) + 0.5f, 0};
+        lairPin(*sim, who);
+        lairRun(*sim, 1);
+        angry += i >= 60 && reg.get<Animal>(near).temper != AnimalTemper::Calm ? 1 : 0;
+    }
+    CHECK(angry == 0);
     // They leave: it goes home.
     Position& p = reg.get<Position>(who);
     const CellPos far = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 100, hole.y - lair.mouthDy() * 100, 0});

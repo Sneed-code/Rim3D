@@ -1018,10 +1018,13 @@ bool JobSystem::tooHotToWork(Entity pawn, const JobTarget& target) const {
     return (!worthIt && t > safeMax + kJobsDeadlyHeatC) || temperature_->seriousTemperatureInjury(pawn);
 }
 
-bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
+bool JobSystem::avoiding(Entity pawn, const JobTarget& target, bool wires) const {
     const Worker* worker = things_.registry().try_get<Worker>(pawn);
     if (worker == nullptr) {
         return false;
+    }
+    if (wires && liveWireAt(target)) {
+        return true;  // a bed, a meal or a seat beside a live torn wire (power-wires.md)
     }
     if (tooHotToWork(pawn, target)) {
         return true;
@@ -1745,7 +1748,7 @@ void JobSystem::step() {
     // The think list, in order. Later tasks put theirs in place: emergencies first (downed, on
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
-    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
+    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkComeDown, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
                                                &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
                                                &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkHome, &JobSystem::thinkIdle};
 
@@ -1778,6 +1781,10 @@ void JobSystem::step() {
         // Or out past the map's edge, walked there and back (outland.md), or standing out there.
         if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn) || reg.all_of<Outing>(pawn) ||
             !map_.inBounds(cellOf(reg.get<Position>(pawn)))) {
+            // What it was doing here is over: a doctor sent out in the middle of a bandage held the patient still for hours.
+            if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                endJob(pawn, JobEnd::Interrupted, "it leaves the map");
+            }
             continue;
         }
         // It fights (drafted, or another faction's: F4): no think, no job, until it is undrafted; except a job the player gave
@@ -1832,6 +1839,13 @@ void JobSystem::step() {
         // Stunned or winding up a power (X2): the job waits where it is.
         if (pauseGate_ && pauseGate_(pawn)) {
             reg.get<Mover>(pawn).hold = true;
+            continue;
+        }
+        // Beside a live torn wire: off it first (docs/design/power-wires.md).
+        if (liveWire_ && stepOffWire(pawn)) {
+            if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                endJob(pawn, JobEnd::Interrupted, "it steps off a live wire");
+            }
             continue;
         }
         // A prisoner sleeps and rests in its cell and does nothing else (PrisonerJobs.cpp).
@@ -2017,7 +2031,82 @@ bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
         }
         cell = cellOf(*pos);
     }
-    return farDanger_(static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f);
+    return farDanger_(Position{static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f, cell.level});
+}
+
+namespace {
+
+bool jobsWireJob(JobType type) { return type == JobType::StringWire || type == JobType::WireWork; }  // done with insulated gloves
+
+}  // namespace
+
+bool JobSystem::onLiveWire(const Job& job) const {
+    if (jobsWireJob(job.type)) {
+        return false;
+    }
+    // Where its thing lies, where it is brought and where the pawn stands. A delivery to a frame beside a wire was taken again and
+    // again until it killed (soak, home map 500 seed 504 day 2).
+    return liveWireAt(JobTarget{job.thing, job.cell}) || (job.site != kNoEntity && liveWireAt(JobTarget{job.site, job.cell}));
+}
+
+bool JobSystem::liveWireAt(const JobTarget& target) const {
+    if (!liveWire_) {
+        return false;
+    }
+    const entt::registry& reg = things_.registry();
+    const Position* at = target.thing != kNoEntity && reg.valid(target.thing) ? reg.try_get<Position>(target.thing) : nullptr;
+    return (at != nullptr && liveWire_(*at)) ||
+           (target.cell.x >= 0 && (at == nullptr || target.cell != CellPos{}) &&
+            liveWire_(Position{static_cast<float>(target.cell.x) + 0.5f, static_cast<float>(target.cell.y) + 0.5f, target.cell.level}));
+}
+
+void JobSystem::shockedByWire(Entity pawn) {
+    const Worker* worker = things_.registry().valid(pawn) ? things_.registry().try_get<Worker>(pawn) : nullptr;
+    if (worker == nullptr || worker->job.type == JobType::None || worker->job.type == JobType::Rescue || worker->job.forced || worker->job.handsOn != 0 ||
+        jobsWireJob(worker->job.type)) {
+        return;
+    }
+    endJob(pawn, JobEnd::Failed, "a live wire shocked it");
+}
+
+// Somebody who stands still beside a live wire walks to the nearest ground clear of it. Who only passes goes on: there may be no other way.
+bool JobSystem::stepOffWire(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    const Position& pos = reg.get<Position>(pawn);
+    Mover* mover = reg.try_get<Mover>(pawn);
+    const Job& job = reg.get<Worker>(pawn).job;
+    if (mover == nullptr || jobsWireJob(job.type) || !liveWire_(pos)) {
+        return false;
+    }
+    if (!mover->arrived() && !mover->hold) {
+        return job.type == JobType::None;  // on its way: off the wire, or past it to its job
+    }
+    mover->hold = false;
+    constexpr size_t kMostCells = 200;
+    const CellPos here = cellOf(pos);
+    std::vector<CellPos> open{here};
+    std::vector<size_t> from{0};
+    for (size_t head = 0; head < open.size() && open.size() < kMostCells; ++head) {
+        const CellPos c = open[head];
+        if (head > 0 && !liveWire_(Position{static_cast<float>(c.x) + 0.5f, static_cast<float>(c.y) + 0.5f, c.level})) {
+            mover->path.clear();
+            for (size_t i = head; i > 0; i = from[i]) {
+                mover->path.push_back(open[i]);
+            }
+            std::reverse(mover->path.begin(), mover->path.end());
+            mover->next = 0;
+            mover->fromX = pos.x;
+            mover->fromY = pos.y;
+            return true;
+        }
+        for (const CellPos& n : {CellPos{c.x + 1, c.y, c.level}, CellPos{c.x - 1, c.y, c.level}, CellPos{c.x, c.y + 1, c.level}, CellPos{c.x, c.y - 1, c.level}}) {
+            if (map_.inBounds(n) && map_.walkable(n) && std::find(open.begin(), open.end(), n) == open.end()) {
+                open.push_back(n);
+                from.push_back(head);
+            }
+        }
+    }
+    return false;
 }
 
 bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered) {
@@ -2028,7 +2117,7 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
         std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
         const WorkCandidate c = candidates_.back();
         candidates_.pop_back();
-        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target)) {
+        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target, false)) {
             continue;
         }
         if (dutyWork >= 0 &&
@@ -2052,6 +2141,9 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered)
         }
         Job job;
         if (workTypes_[c.workType].givers[c.giver]->makeJob(*this, pawn, c, job)) {
+            if (!ordered && liveWire_ && job.type != JobType::Rescue && onLiveWire(job)) {
+                continue;
+            }
             job.workType = workTypes_[c.workType].def;
             out = std::move(job);
             candidates_.clear();
@@ -2095,8 +2187,8 @@ bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out)
             w = static_cast<int>(i);
         }
     }
-    if (w < 0) {
-        return false;
+    if (w < 0 || (reg.all_of<Colonist>(pawn) && !fitToWork(pawn) && !jobsPatientWork(workTypes_[static_cast<size_t>(w)].defName))) {
+        return false;  // too ill for it by now: the step would end the job again at once, every second for hours
     }
     candidates_.clear();
     const WorkType& type = workTypes_[static_cast<size_t>(w)];
@@ -2149,7 +2241,7 @@ void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& ta
                 const int dx = at.x - cell.x;
                 const int dy = at.y - cell.y;
                 const int reach = c.target.thing != kNoEntity ? 2 : 1;  // a building's cell is its middle
-                if (std::abs(dx) > reach || std::abs(dy) > reach || avoiding(pawn, c.target)) {
+                if (std::abs(dx) > reach || std::abs(dy) > reach || avoiding(pawn, c.target, false)) {
                     continue;  // too far from the click, or forbidden
                 }
                 c.workType = static_cast<uint16_t>(w);
@@ -2341,6 +2433,11 @@ bool JobSystem::thinkHome(Entity pawn, Job& out) {
     out.type = JobType::GoOver;
     out.cell = home;
     return true;
+}
+
+bool JobSystem::thinkComeDown(Entity pawn, Job& out) {
+    const int level = things_.registry().get<Position>(pawn).level;
+    return level >= 1 && level < Map::kLevels && cutOff_ && cutOff_(pawn) && thinkIdle(pawn, out);
 }
 
 bool JobSystem::thinkIdle(Entity, Job& out) {

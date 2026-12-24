@@ -2,6 +2,7 @@
 // Map::kEarthUnitM up or down) at a time. Ground under a building plan is dug by its builder as the first
 // part of building (JobSystem::buildWork); everything else (between walls, rooms, the Level earth order)
 // by the Earthworks job here, in the Construction work type. Part of the job system.
+#include "ColonySim/Clock.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Designations.h"
 #include "ColonySim/Jobs.h"
@@ -115,7 +116,9 @@ void JobSystem::earthMoved(int corner, bool clearAll) {
 }
 
 void JobSystem::markEarthTrees() {
-    if (map_.earthChanges() == earthMarked_) {
+    // Once a minute as well: a building plan over it may be gone since, and its trees are nobody's then.
+    const bool minute = time_.tick && time_.seconds % 60 == 0;
+    if (map_.earthChanges() == earthMarked_ && !minute) {
         return;
     }
     earthMarked_ = map_.earthChanges();

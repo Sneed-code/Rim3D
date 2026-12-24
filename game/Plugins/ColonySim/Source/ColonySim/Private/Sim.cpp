@@ -424,6 +424,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     : Sim(settings, std::move(defs), EmptyStart{}) {
     if (!settings_.flatMap) {
         const auto roads = [this] {
+            std::vector<int> thick;
+            for (int i = 0; i < map_.width() * map_.height(); ++i) {
+                if (map_.roof(map_.cellAt(i)) == Roof::Thick) {
+                    thick.push_back(i);
+                }
+            }
             if (railway_) {
                 layRailway(map_, *things_, *plants_, *floors_, *railway_);  // first, so that roads cross it
             }
@@ -439,6 +445,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
                 }
                 placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL), ways);
             }
+            thick.erase(std::remove_if(thick.begin(), thick.end(), [this](int i) { return map_.roof(map_.cellAt(i)) == Roof::Thick; }), thick.end());
+            roofCollapse_->noteOpened(thick);
         };
         const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
         if (ruins) {
@@ -1479,8 +1487,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     clusters_ = std::make_unique<ClusterSystem>(*this, splitMix64(settings.seed ^ 0x636C7573746572ULL));
     raids_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
     jobs_->setUnsafe([this](CellPos cell) { return sites_->unsafe(cell) || clusters_->unsafe(cell); });
-    jobs_->setFarDanger([this](float x, float y) { return raids_->farFromHomeInDanger(x, y, fieldCare_->rules().rescueEnemyRadius); });
-    jobs_->setDangerNear([this](float x, float y) { return raids_->dangerNear(x, y, fieldCare_->rules().rescueEnemyRadius); });
+    // A place's gun never leaves, so it counts only where it can hit somebody: behind a wall the wounded are fetched.
+    jobs_->setFarDanger([this](const Position& at) {
+        return raids_->farFromHomeInDanger(at, fieldCare_->rules().rescueEnemyRadius) || defense_->enemyGunCovers(at);
+    });
+    jobs_->setDangerNear([this](const Position& at) {
+        return raids_->dangerNear(at, fieldCare_->rules().rescueEnemyRadius) || defense_->enemyGunCovers(at);
+    });
     errands_ = std::make_unique<ErrandSystem>(*this);
     quests_->setErrands(errands_.get());
     quests_->setBusy([this] { return homeBusy(); });
@@ -1805,8 +1818,13 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     }
     outland_->setBusy([this](Entity pawn) {
         const entt::registry& reg = things_->registry();
-        return reg.any_of<PlayerControl, CaravanMember, PodPassenger, Rider>(pawn) || aircraft_->ridden(pawn) != nullptr ||
-               (reg.all_of<MentalBreaker>(pawn) && reg.get<MentalBreaker>(pawn).active);
+        if (reg.any_of<PlayerControl, CaravanMember, PodPassenger, Rider>(pawn) || aircraft_->ridden(pawn) != nullptr) {
+            return true;
+        }
+        // In a mental break: on the map that is all it does, out past the edge it walks home first.
+        const Position* at = reg.try_get<Position>(pawn);
+        return reg.all_of<MentalBreaker>(pawn) && reg.get<MentalBreaker>(pawn).active &&
+               (at == nullptr || !OutlandSystem::offMap(map_, at->x, at->y));
     });
     outland_->setNeeds([this](Entity pawn, float& food, float& rest) {
         const Needs* needs = things_->registry().try_get<Needs>(pawn);
@@ -1816,6 +1834,10 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         food = needs->food;
         rest = needs->rest;
         return true;
+    });
+    outland_->setBreaking([this](Entity pawn) {
+        const MentalBreaker* b = things_->registry().try_get<MentalBreaker>(pawn);
+        return b != nullptr && b->active;
     });
     outland_->setDrafted([this](Entity pawn) {
         const Fighter* f = things_->registry().try_get<Fighter>(pawn);
@@ -2085,7 +2107,10 @@ void Sim::wireFacilities() {
     wiring.fire = fire_.get();
     wiring.health = health_.get();
     wiring.stun = [this](Entity pawn, int steps) { resonance_->stun(pawn, steps); };
+    wiring.shocked = [this](Entity pawn) { jobs_->shockedByWire(pawn); };
+    wiring.fling = [this](Entity pawn, float vx, float vy, float vz) { (void)thrown_->fling(pawn, vx, vy, vz, 0.8f, ThrowCause::Flight, kNoEntity); };
     wires_->setLinks(std::move(wiring));
+    jobs_->setLiveWire([this](const Position& at) { return wires_->dangerAt(at.x, at.y, at.level); });
     combat_->setAloft([this](Entity pawn) {
         const OffPole* off = things_->registry().try_get<OffPole>(pawn);
         return off != nullptr ? off->lift : jobs_->wirePose(pawn).lift;
@@ -4179,6 +4204,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         for (int y = upper->area.minY; y < upper->area.minY + upper->area.sizeY; ++y) {
             for (int x = upper->area.minX; x < upper->area.minX + upper->area.sizeX; ++x) {
                 const CellPos cell{x, y, upper->area.level};
+                if (!map_.inBounds(cell)) {
+                    continue;
+                }
                 const bool before = map_.upperFloor(cell);
                 const bool done = upper->remove ? upperFloors_->remove(cell, &why) : upperFloors_->lay(cell, &why);
                 if (done && map_.upperFloor(cell) != before) {
@@ -4566,6 +4594,10 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     if (calendar) {
         filth_->setNow(time_.seconds);  // before anything drops filth: a loaded game has had no last step to know it from
     }
+    const int64_t last = std::max<int64_t>(0, time_.steps - 1);  // as their last step left them
+    fire_->setNow(last);
+    parkour_->setNow(last);
+    aircraft_->setNow(last);
     // A controlled pawn only has a velocity in the steps it was moved.
     for (const auto [pawn, mover] : things_->registry().view<Mover, const PlayerControl>().each()) {
         mover.vx = 0.0f;
@@ -4851,6 +4883,9 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     }
     stepFastTravel();  // where the player's character has been, and whether it fights (fast-travel.md)
     letters_->step(events_, firstEvent);  // last: it reads all the step's events
+    squads_->dropGone();
+    mounds_->dropGone();
+    trade_->dropGone();
     health_->settlePending();  // a game saved now would walk its first step with these
     refreshTerrainDress();
     if (calendar && settings_.checkpointEvery > 0 && time_.seconds % settings_.checkpointEvery == 0) {
@@ -7631,9 +7666,13 @@ uint64_t Sim::stateHash() const {
             h.add(power->draw);
         }
         if (const Bed* bed = reg.try_get<Bed>(e)) {
-            h.add(static_cast<uint64_t>(bed->owners.size()));
+            // An owner destroyed this very step is struck off in the next one, and by loading.
+            const auto there = [&](Entity owner) { return reg.valid(owner); };
+            h.add(static_cast<uint64_t>(std::count_if(bed->owners.begin(), bed->owners.end(), there)));
             for (const Entity owner : bed->owners) {
-                h.add(entt::to_integral(owner));
+                if (there(owner)) {
+                    h.add(entt::to_integral(owner));
+                }
             }
         }
         if (const Health* health = reg.try_get<Health>(e)) {

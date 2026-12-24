@@ -79,6 +79,8 @@ public:
     void setBusy(std::function<bool(Entity)> busy) { busy_ = std::move(busy); }
     // Food and rest of a colonist (0 to 1), for walking home by itself; unset: never.
     void setNeeds(std::function<bool(Entity, float&, float&)> needs) { needs_ = std::move(needs); }
+    // In a mental break: whoever is out past the edge goes home at once.
+    void setBreaking(std::function<bool(Entity)> breaking) { breaking_ = std::move(breaking); }
     void setDrafted(std::function<bool(Entity)> drafted) { drafted_ = std::move(drafted); }
 
     const OutlandRules& rules() const { return rules_; }
@@ -103,6 +105,7 @@ private:
     std::function<bool(Entity)> busy_;
     std::function<bool(Entity, float&, float&)> needs_;
     std::function<bool(Entity)> drafted_;
+    std::function<bool(Entity)> breaking_;
     std::vector<Entity> order_;
 };
 

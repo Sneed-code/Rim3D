@@ -8,6 +8,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/MapRoads.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/RoofCollapse.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
@@ -152,6 +154,43 @@ TEST_CASE("Bridges: a deck makes the river walkable at its own height, and goes 
     CHECK_FALSE(map.regions().canReach(west, east));
 }
 
+TEST_CASE("Bridges: a deck keeps its height in a loaded game, whatever the ground beside it was when it was built") {
+    // A generated map: its water is there again when the game loads.
+    Sim sim(SimSettings{7, 256}, roadGameDefs());
+    Map& map = sim.editMap();
+    CellPos bank{-1, -1, 0};
+    for (int y = 2; y < 254 && bank.x < 0; ++y) {
+        for (int x = 2; x < 254 && bank.x < 0; ++x) {
+            const CellPos beside{x - 1, y, 0};
+            if (map.terrain(CellPos{x, y, 0}) == Terrain::ShallowWater && map.walkable(beside) && std::isnan(map.waterSurface(beside)) &&
+                map.buildingAt(CellPos{x, y, 0}) == kNoEntity && map.buildingAt(beside) == kNoEntity) {
+                bank = CellPos{x, y, 0};
+            }
+        }
+    }
+    CHECK(bank.x > 0);
+    if (bank.x < 0) {
+        return;
+    }
+    // The ground beside it is raised, so the bridge built then lies higher than the land the map began with would have it;
+    // dug away again afterwards, the bridge stays where it is.
+    const CellPos beside{bank.x - 1, bank.y, 0};
+    const float before = map.groundHeight(beside);
+    map.levelCells({beside}, before + 1.5f);
+    CHECK(sim.things().spawn(roadDef(sim, "Bridge"), bank) != kNoEntity);
+    CHECK(map.hasDeck(bank));
+    const float built = map.deckHeight(bank);
+    CHECK(built > before + 1.4f);
+    map.levelCells({beside}, before - 0.5f);
+    CHECK(map.deckHeight(bank) == built);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), roadGameDefs());
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    if (loaded.sim == nullptr) {
+        return;
+    }
+    CHECK(loaded.sim->map().deckHeight(bank) == built);
+}
+
 TEST_CASE("Bridges: a big blast takes a wooden bridge at once; a heavy bridge shrugs it off") {
     auto sim = roadRiverSim();
     const Entity wood = sim->things().spawn(roadDef(*sim, "Bridge"), CellPos{11, 10, 0});
@@ -286,4 +325,38 @@ TEST_CASE("Roads: a world tile's roads come in from its sides and bridge the riv
     }
     CHECK(tried == 3);
     CHECK(bridged > 0);
+}
+
+TEST_CASE("Roads: a road's cutting through a mountain is as open to the sky in a loaded game") {
+    const auto defs = roadGameDefs();
+    const World world = World::generate(*defs, 42);
+    bool cut = false;
+    int tried = 0;
+    for (int tile = 0; tile < world.tileCount() && tried < 6 && !cut; ++tile) {
+        if (!world.canStartAt(tile) || world.tile(tile).road == RoadKind::None || world.tile(tile).hilliness != Hilliness::Mountainous) {
+            continue;
+        }
+        ++tried;
+        CAPTURE(tile);
+        SimSettings settings;
+        settings.seed = 42;
+        settings.mapSize = 256;
+        settings.world.enabled = true;
+        settings.world.startTile = tile;
+        Sim sim(settings, defs);
+        cut = !sim.roofCollapse().fallenThick().empty();
+        const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+        CHECK(loaded.sim != nullptr);
+        if (!loaded.sim) {
+            return;
+        }
+        int differ = 0;
+        for (int i = 0; i < sim.map().width() * sim.map().height(); ++i) {
+            const CellPos c = sim.map().cellAt(i);
+            differ += sim.map().roof(c) != loaded.sim->map().roof(c) ? 1 : 0;
+        }
+        CHECK(differ == 0);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+    CHECK(cut);
 }

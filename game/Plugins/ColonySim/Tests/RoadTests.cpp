@@ -179,6 +179,64 @@ TEST_CASE("Roads: lanes keep to the right, and a drive follows the network") {
     CHECK_FALSE(roads.laneAt(RoadVec{20.0f, 40.0f}).segment >= 0);
 }
 
+TEST_CASE("Roads: where two craters overlap a cell costs its walkers once, the same before and after loading") {
+    const auto defs = roadsDefs();
+    Sim sim(SimSettings{14, 64, 0, 0, true}, defs);
+    sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));
+    sim.step();
+    ROAD_REQUIRE(!roadsFailed(sim));
+    roadsLayAll(sim);
+    sim.step();
+    sim.submit(ExplodeCommand{30.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    sim.submit(ExplodeCommand{32.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    const Roads& roads = sim.roads();
+    ROAD_REQUIRE(roads.craters().size() == 2);
+    const auto shared = sim.map().index(CellPos{31, 30, 0});
+    CHECK(roads.walkCosts()[shared] == roads.walkCosts()[sim.map().index(CellPos{30, 30, 0})]);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+    ROAD_REQUIRE(loaded.sim != nullptr);
+    CHECK(loaded.sim->roads().walkCostLayer() == roads.walkCostLayer());
+}
+
+TEST_CASE("Roads: a net of roads that cut each other gives every cell to the same road after loading") {
+    for (uint32_t seed = 1; seed <= 4; ++seed) {
+        CAPTURE(seed);
+        Sim sim(SimSettings{11, 96, 0, 0, true}, roadsDefs());
+        uint32_t dice = seed;
+        const auto roll = [&](int from, int to) {
+            dice = dice * 1664525u + 1013904223u;
+            return static_cast<float>(from + static_cast<int>((dice >> 8) % static_cast<uint32_t>(to - from + 1)));
+        };
+        const char* const kinds[] = {"Street", "Footpath", "Track"};
+        for (int i = 0; i < 24; ++i) {
+            RoadVec start{roll(10, 85), roll(10, 85)};
+            if (i > 0 && i % 3 != 0) {  // on the middle of one that is there: that one is cut in two
+                const std::vector<RoadSegment>& all = sim.roads().segments();
+                const RoadSegment& on = all[static_cast<size_t>(roll(0, static_cast<int>(all.size()) - 1))];
+                if (!on.line.empty()) {
+                    start = on.line[on.line.size() / 2];
+                }
+            }
+            sim.submit(roadPlan(kinds[i % 3], {start.x, start.y, roll(10, 85), roll(10, 85)}));
+            sim.step();
+        }
+        CHECK(sim.roads().segments().size() > 24);
+        SaveLoadResult loaded = loadSim(saveSim(sim), roadsDefs());
+        ROAD_REQUIRE(loaded.sim != nullptr);
+        int others = 0;
+        for (int i = 0; i < 96 * 96; ++i) {
+            const CellPos c = sim.map().cellAt(i);
+            others += sim.roads().segmentAt(c) != loaded.sim->roads().segmentAt(c) || sim.roads().zoneAt(c) != loaded.sim->roads().zoneAt(c) ||
+                              sim.roads().floorWanted(c) != loaded.sim->roads().floorWanted(c)
+                          ? 1
+                          : 0;
+        }
+        CHECK(others == 0);
+    }
+}
+
 TEST_CASE("Roads: a bomb leaves a crater that takes the floor up; repair lays it again and leaves a patch") {
     Sim sim(SimSettings{14, 64, 0, 0, true}, roadsDefs());
     sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));
@@ -216,6 +274,39 @@ TEST_CASE("Roads: a bomb leaves a crater that takes the floor up; repair lays it
     sim.submit(ExplodeCommand{15.5f, 30.5f, 2.9f, 10.0f, "Flame", 0.1f, ""});
     sim.step();
     CHECK(roads.craters().empty());
+}
+
+TEST_CASE("Roads: a broken cell that already has the floor a new road wants is whole at once, not only after loading") {
+    Sim sim(SimSettings{14, 64, 0, 0, true}, roadsDefs());
+    sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));
+    sim.step();
+    roadsLayAll(sim);
+    sim.submit(ExplodeCommand{30.5f, 30.5f, 2.9f, 50.0f, "Bomb", 0.1f, ""});
+    sim.step();
+    const CellPos mid{30, 30, 0};
+    ROAD_REQUIRE(sim.roads().crateredAt(mid));
+    if (const Entity plan = sim.construction().siteAt(mid); plan != kNoEntity) {
+        std::string ignored;
+        sim.construction().cancel(plan, ignored);
+    }
+    const DefId paved = sim.defs().idOf("Terrain", "PavedTile");
+    sim.floors().set(mid, paved);  // not what this road wants
+    sim.step();
+    CHECK(sim.roads().crateredAt(mid));
+    RoadCommand remove;
+    remove.action = RoadAction::Remove;
+    remove.segment = 0;
+    sim.submit(remove);
+    sim.submit(roadPlan("Footpath", {6.0f, 30.5f, 56.0f, 30.5f}));
+    sim.step();
+    ROAD_REQUIRE(sim.roads().floorWanted(mid) == paved);
+    ROAD_REQUIRE(sim.floors().at(mid) == paved);
+    CHECK_FALSE(sim.roads().crateredAt(mid));
+    SaveLoadResult loaded = loadSim(saveSim(sim), roadsDefs());
+    ROAD_REQUIRE(loaded.sim != nullptr);
+    sim.stepMany(5);
+    loaded.sim->stepMany(5);
+    CHECK(loaded.sim->stateHash() == sim.stateHash());
 }
 
 TEST_CASE("Roads: Repair digs up badly cracked cells to lay again; Remove takes the road away") {

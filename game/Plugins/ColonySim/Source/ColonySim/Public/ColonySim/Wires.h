@@ -128,6 +128,8 @@ struct WireRules {
     float shockReachM = 0.6f;
     int waterReach = 4;           // cells
     int stunSteps = 75;
+    float throwSpeed = 3.5f;  // whom a shock knocks out flies clear of the wire: metres a second along the ground
+    float throwUp = 2.0f;     // and upwards
     int shockEverySteps = 90;
     float sparkFireChance = 0.02f;  // every second a live end lies on something dry
     float burnPerSecond = 1.0f;     // hit points a second over a fire, by its size
@@ -221,6 +223,8 @@ public:
         Fire* fire = nullptr;
         HealthSystem* health = nullptr;
         std::function<void(Entity pawn, int steps)> stun;
+        std::function<void(Entity pawn)> shocked;  // it gives up what it was at
+        std::function<void(Entity pawn, float vx, float vy, float vz)> fling;  // metres a second
     };
 
     Wires(Map& map, Things& things, const DefDatabase& defs, std::vector<Event>& events);
@@ -298,9 +302,11 @@ public:
         std::vector<Wire> wires;
         std::vector<Shocked> shocked;
         std::vector<std::pair<Entity, OffPole>> sliding;
+        bool lookAgain = true;  // something was built since the wires were last looked at
     };
     Saved save() const;
     bool restore(Saved saved, std::string& error);
+    void afterLoad();  // once everything else is back, the power too: what is not saved is worked out as it was
 
     // Extra path cost of the ground beside live torn ends, tenths of a metre a cell; empty without any.
     const std::vector<uint8_t>& dangerLayer() const { return danger_; }
@@ -308,6 +314,7 @@ public:
     uint64_t shocks() const { return shocks_; }
 
 private:
+    uint64_t buildingsNow() const;
     struct Cached {
         WireEnd ends[2];
         WireSpan span;
@@ -348,13 +355,14 @@ private:
     std::vector<Wire> wires_;  // in id order
     std::vector<Cached> cached_;
     std::vector<Shocked> shocked_;
+    bool anyBroken_ = false;  // false only when no wire is torn
     std::vector<uint8_t> danger_;
     std::vector<int> dangerCells_;
     uint32_t nextId_ = 1;
     uint64_t changes_ = 0;
     uint64_t seenBuildings_ = ~uint64_t{0};
+    bool lookAgain_ = true;  // from the save: something was built since the wires were last looked at
     uint64_t shocks_ = 0;
-    size_t recheck_ = 0;
 };
 
 }  // namespace colony
