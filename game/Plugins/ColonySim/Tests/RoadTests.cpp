@@ -200,6 +200,43 @@ TEST_CASE("Roads: where two craters overlap a cell costs its walkers once, the s
     CHECK(loaded.sim->roads().walkCostLayer() == roads.walkCostLayer());
 }
 
+TEST_CASE("Roads: a net of roads that cut each other gives every cell to the same road after loading") {
+    for (uint32_t seed = 1; seed <= 4; ++seed) {
+        CAPTURE(seed);
+        Sim sim(SimSettings{11, 96, 0, 0, true}, roadsDefs());
+        uint32_t dice = seed;
+        const auto roll = [&](int from, int to) {
+            dice = dice * 1664525u + 1013904223u;
+            return static_cast<float>(from + static_cast<int>((dice >> 8) % static_cast<uint32_t>(to - from + 1)));
+        };
+        const char* const kinds[] = {"Street", "Footpath", "Track"};
+        for (int i = 0; i < 24; ++i) {
+            RoadVec start{roll(10, 85), roll(10, 85)};
+            if (i > 0 && i % 3 != 0) {  // on the middle of one that is there: that one is cut in two
+                const std::vector<RoadSegment>& all = sim.roads().segments();
+                const RoadSegment& on = all[static_cast<size_t>(roll(0, static_cast<int>(all.size()) - 1))];
+                if (!on.line.empty()) {
+                    start = on.line[on.line.size() / 2];
+                }
+            }
+            sim.submit(roadPlan(kinds[i % 3], {start.x, start.y, roll(10, 85), roll(10, 85)}));
+            sim.step();
+        }
+        CHECK(sim.roads().segments().size() > 24);
+        SaveLoadResult loaded = loadSim(saveSim(sim), roadsDefs());
+        ROAD_REQUIRE(loaded.sim != nullptr);
+        int others = 0;
+        for (int i = 0; i < 96 * 96; ++i) {
+            const CellPos c = sim.map().cellAt(i);
+            others += sim.roads().segmentAt(c) != loaded.sim->roads().segmentAt(c) || sim.roads().zoneAt(c) != loaded.sim->roads().zoneAt(c) ||
+                              sim.roads().floorWanted(c) != loaded.sim->roads().floorWanted(c)
+                          ? 1
+                          : 0;
+        }
+        CHECK(others == 0);
+    }
+}
+
 TEST_CASE("Roads: a bomb leaves a crater that takes the floor up; repair lays it again and leaves a patch") {
     Sim sim(SimSettings{14, 64, 0, 0, true}, roadsDefs());
     sim.submit(roadPlan("Road", {6.0f, 30.0f, 56.0f, 30.0f}));

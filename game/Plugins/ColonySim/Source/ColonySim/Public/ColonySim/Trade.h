@@ -409,6 +409,8 @@ public:
 
     // Call before a thing is destroyed: it leaves its visit.
     void forget(Entity thing);
+    // At the end of every step: who is gone from the world is in no visit, so a game saved now loads.
+    void dropGone();
     // After loading a save. False if it doesn't fit the defs.
     bool restore(TradeState state, std::string& error);
     void hashState(StateHasher& h) const;

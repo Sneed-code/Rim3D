@@ -711,6 +711,7 @@ int Roads::split(int id, RoadVec at) {
     a.control = std::move(first);
     RoadNode& oldEnd = nodes_[static_cast<size_t>(a.to)];
     std::replace(oldEnd.segments.begin(), oldEnd.segments.end(), id, b.id);
+    std::sort(oldEnd.segments.begin(), oldEnd.segments.end());  // as a loaded game has them: the first of equals owns a cell
     a.to = node;
     nodes_[static_cast<size_t>(node)].segments = {id, b.id};
     buildLine(a);
