@@ -52,6 +52,7 @@
 #include "ColonySim/Farming.h"
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/Floors.h"
+#include "ColonySim/InsectLair.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Map.h"
