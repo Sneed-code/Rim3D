@@ -2,6 +2,8 @@
 
 On top of `mks6fz-more`. Rule and limits: `docs/design/loose-things.md`. **No PR until the line is clear. Never compiled in Unreal.**
 
+Second round (12-24): real joints for limbs, animals and machine parts, limp bodies under vehicles, wheels that climb, cars that rock.
+
 Done: the rule and its tests, `ULooseSubsystem`, and body parts, items, rubble, glass, plates, cases, shots, blows, blasts, feet and
 vehicles joined to it. The look of cuts and what a burst leaves are untouched (branch 65ojmo). No save change, no art step, no PC files.
 
@@ -19,7 +21,13 @@ Smokes: gore, melee, fire, gunrange, buildings, mechs. `Loose.Stats 1` shows cou
    A chunk redrawn beside a knocked item must not snap it back.
 5. **Feet**: a colonist hauling through a full stockpile for a day. Nothing shivers, nothing keeps the ms up.
 6. **Vehicles**: drive through debris and heads at 10 m/s; nothing goes through the body or is thrown over 14 m/s.
-7. **Joints**: elbows and knees bend the right way on every build, also on a severed left arm.
+7. **Joints**: elbows, wrists, knees and necks bend the right way on every build, also on a severed left arm; sleeves, armour and
+   gloves stay on their part; skin does not twist into a string. A lizard-kin tail, a harpy wing and a mech arm too.
+   Cost with 60 jointed pieces thrown at once: aim under 1 ms on average.
 8. `gore` with 50 bodies: pieces past the limit of 900 stay lying where they are, none jump or vanish.
+9. **Driven over**: a dead person, a dead animal and a mech wreck, at 2, 7 and 15 m/s, with the lightest and heaviest vehicle. The
+   body is taken over without a jump, handed back without a jump, and lies where the sim has it (within 1.6 m). Looting and burying still work.
+10. **Wheels and ride**: each ground vehicle's wheels are found (`GetWheels`; without any, four corners are guessed), climb and come
+    down again, never hang in the air when parked; riders and mounted guns rock along. Craft in flight are untouched.
 
 Cloud: every sim unit test passes with the rule in (22 of its own at that run, one more added since and passing); the replay and `simrun` checks were not run again (the sim never reads the rule).
