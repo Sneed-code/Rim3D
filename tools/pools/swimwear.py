@@ -311,7 +311,11 @@ def paint(folder, size=2048):
             grown = cv2.blur(base * known[..., None], (3, 3)) / np.maximum(w, 1e-6)[..., None]
             new = (known < .5) & (w > 1e-4)
             base[new], known[new] = grown[new], 1.0
-        base[known < .5] = .6
+        # Past that the nearest island's: a face from one leg's piece to the other's crosses the gap between them.
+        _, near = cv2.distanceTransformWithLabels((known < .5).astype(np.uint8), cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
+        own = np.zeros((near.max() + 1, 3), np.float32)
+        own[near[known > .5]] = base[known > .5]
+        base = own[near]
         cv2.imwrite(os.path.join(folder, suit + "_BaseColor.jpg"), u8(base)[:, :, ::-1], [cv2.IMWRITE_JPEG_QUALITY, 93])
         cv2.imwrite(os.path.join(folder, suit + "_Normal.png"), u8(N * .5 + .5)[:, :, ::-1])
         print(suit, "painted,", round(mpp * 1000, 3), "mm a texel")
