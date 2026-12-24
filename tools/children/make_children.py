@@ -224,8 +224,8 @@ def even_weights(ob, at, arm, shoulder_x, H):
     spine = ["pelvis", "spine_01", "spine_02", "spine_03"]
     steps = np.linspace(at["pelvis"][2], at["neck"][2] - 0.08 * H, 4)
     place = np.interp(v[:, 2], steps, np.arange(4.0))
-    leg = 0.55 * np.clip((at["pelvis"][2] + 0.01 * H - v[:, 2]) / (0.07 * H), 0, 1)
-    left = np.clip(0.5 + v[:, 0] / (0.20 * H), 0, 1)
+    leg = 0.85 * np.clip((at["pelvis"][2] + 0.03 * H - v[:, 2]) / (0.07 * H), 0, 1)
+    left = np.clip(0.5 + v[:, 0] / (0.13 * H), 0, 1)
     for i, bone in enumerate(spine):
         new[:, names.index(bone)] += rest * (1 - leg) * np.clip(1 - np.abs(place - i), 0, 1)
     new[:, names.index("thigh_l")] += rest * leg * left
@@ -418,7 +418,7 @@ def build(who, data, scans):
 
     # ---- Shirt: hangs outside the trousers
     sleeve = 0.72 if who["top"]["sleeve"] == "short" else 1.93
-    hem_at = lie - 0.055 * H  # low and wide: it hangs from the shoulders and covers the seat
+    hem_at = lie - 0.045 * H  # low and wide: it hangs from the shoulders and covers the seat
     collar = Vector((0, neck[1], neck[2] + 0.018 * H))
     tilt = Vector((0, -0.35, 1)).normalized()
     cuff = shoulder + (elbow - shoulder) * sleeve if sleeve < 1 else elbow + (wrist - elbow) * (sleeve - 1)
@@ -772,14 +772,15 @@ def picture(name, array, folder, data):
 
 def hair_pictures(name, colour, tie, brow, rng, folder):
     """Streaks for the ribbons: across the picture one hair after another, up it from root to tip. The right eighth is the tie's cloth."""
-    n = 256
-    thin = rng.normal(0, 1, (1, n))
-    slow = np.interp(np.arange(n), np.arange(0, n + 16, 16), rng.normal(0, 1, n // 16 + 1))[None]
-    along = np.interp(np.arange(n), np.arange(0, n + 32, 32), rng.normal(0, 1, n // 32 + 1))[:, None]
+    n = 1024
+    fine = rng.normal(0, 1, (1, n))
+    thin = 0.75 * np.repeat(rng.normal(0, 1, (1, n // 4)), 4, 1) + 0.6 * fine
+    slow = np.interp(np.arange(n), np.arange(0, n + 64, 64), rng.normal(0, 1, n // 64 + 1))[None]
+    along = np.interp(np.arange(n), np.arange(0, n + 128, 128), rng.normal(0, 1, n // 128 + 1))[:, None]
     tone = np.exp(0.26 * thin + 0.24 * slow + 0.08 * along) * np.interp(np.arange(n) / n, [0, 0.25, 1], [0.55, 0.95, 1.25])[:, None]
     c = np.clip(np.array(colour) * tone[..., None], 0, 1)
-    c[:, 224:] = np.array(srgb(tie)) * (0.8 + 0.3 * (np.arange(n)[:, None, None] // 3 % 2))
-    c[:, 212:224] = 0.5 * c[:, 212:224] + 0.5 * np.array(srgb(brow)) * 0.6  # brows: finer and paler than the hair
+    c[:, 896:] = np.array(srgb(tie)) * (0.8 + 0.3 * (np.arange(n)[:, None, None] // 12 % 2))
+    c[:, 848:896] = 0.5 * c[:, 848:896] + 0.5 * np.array(srgb(brow)) * 0.6  # brows: finer and paler than the hair
     c = c ** (1 / 2.2)
     rough = np.clip(0.46 + 0.06 * thin + 0 * along, 0.3, 0.7)
     slope = np.gradient(np.broadcast_to(thin * 0.5 + slow, (n, n)), axis=1) * 0.35
