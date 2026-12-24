@@ -7,6 +7,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
 
@@ -234,7 +235,9 @@ void Grime::step(int64_t now, const std::vector<Event>& events, float rainRate) 
 
         // Water.
         const float height = bodyHeight_ ? bodyHeight_(entity) : kPersonHeightM;
-        const WaterContact water = pos->level == 0 ? waterContactAt(map_, pos->x, pos->y, 0, height) : WaterContact{};
+        const Rider* seat = reg.try_get<Rider>(entity);
+        const bool aboard = seat != nullptr && seat->craft != 0;  // in a boat over deep water it stays dry
+        const WaterContact water = pos->level == 0 && !aboard ? waterContactAt(map_, pos->x, pos->y, 0, height) : WaterContact{};
         switch (water.band) {
             case WaterBand::Ankle:
                 grimeLower(g.dirtLegs, grimePer(n.ankleWashSeconds));

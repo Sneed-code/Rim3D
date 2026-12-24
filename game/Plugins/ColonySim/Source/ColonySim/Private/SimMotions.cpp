@@ -2,6 +2,7 @@
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
 #include "ColonySim/Grid.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
@@ -132,6 +133,23 @@ void Sim::addMotions(Snapshot& out) const {
         const bool rising = jobIsRising(job);
         const bool working = !rising && jobs_->atItsPlace(entity);
         const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
+        if (played && fishing_->line(entity) != nullptr) {
+            MotionAsk cast;  // the player's own line is out: the rod in hand (docs/design/fishing.md)
+            cast.job = JobType::Fish;
+            cast.working = true;
+            if (const WorkMotion* rod = motionBook_.solo(cast)) {
+                MotionView m;
+                m.def = rod->def;
+                m.x = v->x;
+                m.y = v->y;
+                const CellPos stand = cellOf(reg.get<Position>(entity));
+                const PlayerLine* playerLine = fishing_->line(entity);
+                const CellPos water{static_cast<int>(std::floor(playerLine->x)), static_cast<int>(std::floor(playerLine->y)), 0};
+                m.seatM = map_.waterSurface(water) - (map_.hasDeck(stand) ? map_.deckHeight(stand) : map_.heightAt(v->x, v->y, stand.level));
+                add(*v, m);
+            }
+            continue;
+        }
 
         // Two who talk, both standing about: one motion for the pair, about the middle between them.
         if (!working && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
@@ -389,7 +407,7 @@ void Sim::addMotions(Snapshot& out) const {
             }
             int castX = 0;
             int castY = 0;
-            if (ask.activity.valid() && defs_->get(ask.activity).flag("waterside") && fishingWay(map_, here, castX, castY)) {
+            if (((ask.activity.valid() && defs_->get(ask.activity).flag("waterside")) || (job.type == JobType::Fish && job.site == kNoEntity)) && fishingWay(map_, here, castX, castY)) {
                 const CellPos water{here.x + castX * 2, here.y + castY * 2, here.level};
                 const float feet = map_.hasDeck(here) ? map_.deckHeight(here) : map_.heightAt(v->x, v->y, here.level);
                 tx = v->x + static_cast<float>(castX);

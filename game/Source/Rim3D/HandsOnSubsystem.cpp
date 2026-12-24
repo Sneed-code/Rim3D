@@ -1,6 +1,7 @@
 #include "HandsOnSubsystem.h"
 
 #include "AircraftSubsystem.h"
+#include "BoatSubsystem.h"
 
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -597,7 +598,10 @@ void UHandsOnSubsystem::Tick(float DeltaTime)
 
 	// Near a rideable drone, or on one, F gets on or off instead (UAircraftSubsystem, aircraft.md).
 	const UAircraftSubsystem* Air = GetWorld()->GetSubsystem<UAircraftSubsystem>();
-	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !(Air && Air->WantsInteract()));
+	// So does a line in the water, or water within a cast's reach with nothing to pick up under the crosshair (boats.md).
+	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
+	const bool bElse = (Air && Air->WantsInteract()) || (Boats && Boats->WantsInteract());
+	const bool bDown = bScripted ? bScriptedHeld : (Rim3DKeys::IsDown(PC, ERim3DAction::Interact) && !bElse);
 	Interact(*Bridge, bDown);
 	const colony::ThingView* RidingMe = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
 	if (!bScripted && Rim3DKeys::WasPressed(PC, ERim3DAction::PutDown) && !(RidingMe && RideDraw::Rides(*RidingMe)))  // X flies a drone down

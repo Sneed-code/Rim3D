@@ -97,6 +97,8 @@ enum class EOrderTool : uint8
 	Road,
 	/** A click: picks a place or a thing for UDefensePanelSubsystem (where a mortar aims, a defender's post, the shelter). */
 	PanelPick,
+	/** Drag a rectangle over water: a fishing ground (docs/design/fishing.md). */
+	FishingGround,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -106,6 +108,7 @@ enum class EZoneKind : uint8
 	Stockpile,
 	Growing,
 	Animal,
+	Fishing,
 };
 
 /** What the orders overlay draws (smoke test `orders`). */
@@ -524,6 +527,10 @@ private:
 	/** Remembers the plans (blueprints and frames) about to be cancelled, for Ctrl+Z. */
 	void RememberPlans(const USimSubsystem& Bridge, const TArray<colony::Entity>& Things);
 	/** Remembers the picked zone, about to be deleted, for Ctrl+Z. */
+	void DrawFishingGround(const colony::Sim& Sim, float Scale);
+	/** The slider under the mouse now: how much a fishing ground leaves in the water, of 100. */
+	int32 FishKeep = 50;
+	bool bFishKeepHeld = false;
 	void RememberZone(const USimSubsystem& Bridge, const TArray<colony::CellPos>& Cells);
 	/** Deletes the picked zone now (the panel's second press, Delete). */
 	void DeletePickedZone(USimSubsystem& Bridge);

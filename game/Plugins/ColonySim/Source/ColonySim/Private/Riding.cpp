@@ -555,7 +555,13 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
         error = "draft that pawn first";
         return false;
     }
-    if (!fighters_.orderMove(pawn, CellPos{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0}, error)) {
+    CellPos stand{static_cast<int>(std::floor(x)), static_cast<int>(std::floor(y)), 0};
+    if (const Aircraft* boat = animal == kNoEntity ? aircraft_.find(craft) : nullptr;
+        boat != nullptr && aircraft_.spec(boat->def)->boat && !aircraft_.boatLanding(*boat, pos.x, pos.y, stand)) {
+        error = "it lies too far from land: swim to it, or have it brought in";
+        return false;
+    }
+    if (!fighters_.orderMove(pawn, stand, error)) {
         return false;
     }
     reg.emplace_or_replace<MountUp>(pawn, MountUp{animal, craft, take, false, now() + kRideMountUpSteps});
@@ -690,7 +696,9 @@ void RidingSystem::throwOff(Entity pawn) {
         return;
     }
     const Rider r = *on;
-    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_) {
+    const Aircraft* from = r.craft != 0 ? aircraft_.find(r.craft) : nullptr;
+    const AircraftSpec* fromSpec = from != nullptr ? aircraft_.spec(from->def) : nullptr;
+    if (health_.incapacitated(pawn) || reg.all_of<KnockedDown>(pawn) || !throw_ || (fromSpec != nullptr && fromSpec->boat)) {
         std::string ignored;
         dismount(pawn, ignored);  // it slides off as it is
         ++throws_;
@@ -920,7 +928,7 @@ void RidingSystem::lookForTrips() {
             std::sort(offers.begin(), offers.end(), [](const Offer& a, const Offer& b) { return a.animal < b.animal; });
             for (const Aircraft& a : aircraft_.all()) {
                 const AircraftSpec* s = aircraft_.spec(a.def);
-                if (s != nullptr && s->ground && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
+                if (s != nullptr && s->ground && !s->boat && s->rideable && !s->groundGun && a.rider == kNoEntity && a.phase == AircraftPhase::Parked &&
                     a.faction == kPlayerFaction && a.id != saved_.playersCraft && a.hp > 0.4f * s->maxHp) {
                     offers.push_back(Offer{kNoEntity, a.id, a.x, a.y});
                 }
@@ -1275,6 +1283,9 @@ void RidingSystem::drive(Entity pawn, Rider& r) {
     }
     const Aircraft& a = *aircraft_.find(r.craft);
     const AircraftSpec& s = *aircraft_.spec(a.def);
+    if (s.boat) {
+        return;  // steered over the water by BoatSystem
+    }
     Mover& mover = reg.get<Mover>(pawn);
     const float noseX = std::cos(a.yaw);
     const float noseY = std::sin(a.yaw);

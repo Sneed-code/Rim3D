@@ -173,6 +173,8 @@ float JobSystem::workFactor(Entity pawn) const {
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
 
+double JobSystem::manipulationOf(Entity pawn) const { return gatherManipulation(things_.registry(), pawn, manipulationIndex_); }
+
 double JobSystem::miningSpeed(Entity pawn) const {
     const double speed = gather_.miningSpeedBase + gather_.miningSpeedPerLevel * skillLevel(pawn, "Mining");
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
@@ -207,6 +209,7 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::Earthworks:
         case JobType::AffectRoof:
         case JobType::GraveWork:
+        case JobType::Fish:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
         case JobType::StringWire:

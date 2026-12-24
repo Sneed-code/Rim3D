@@ -39,6 +39,7 @@
 #include "OverseerSubsystem.h"
 #include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
+#include "BoatSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
@@ -245,6 +246,7 @@ namespace
 			case EOrderTool::Stockpile: return FColor(60, 150, 230);
 			case EOrderTool::RemoveZone: return FColor(160, 160, 170);
 			case EOrderTool::Grow: return FColor(120, 200, 60);
+			case EOrderTool::FishingGround: return FColor(70, 190, 200);
 			case EOrderTool::LandingZone: return FColor(250, 185, 40);
 			case EOrderTool::RemoveLandingZone: return FColor(160, 160, 170);
 			case EOrderTool::Cancel: return FColor(255, 255, 255);
@@ -289,6 +291,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("Cancel");
 			case EOrderTool::Deconstruct: return TEXT("Deconstruct");
 			case EOrderTool::Grow: return TEXT("Growing zone");
+			case EOrderTool::FishingGround: return TEXT("Fishing ground");
 			case EOrderTool::RemoveFloor: return TEXT("Remove floor");
 			case EOrderTool::AnimalZone: return TEXT("Animal zone");
 			case EOrderTool::Tame: return TEXT("Tame");
@@ -316,6 +319,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("Cancel");
 			case EOrderTool::Deconstruct: return TEXT("Deconstruct");
 			case EOrderTool::Grow: return TEXT("Grow");
+			case EOrderTool::FishingGround: return TEXT("Fish");
 			case EOrderTool::RemoveFloor: return TEXT("RemoveFloor");
 			case EOrderTool::LandingZone: return TEXT("LandingZone");
 			case EOrderTool::RemoveLandingZone: return TEXT("RemoveLandingZone");
@@ -351,6 +355,7 @@ namespace
 			case EOrderTool::Cancel: return TEXT("order_cancel");
 			case EOrderTool::Deconstruct: return TEXT("order_deconstruct");
 			case EOrderTool::Grow: return TEXT("zone_grow");
+			case EOrderTool::FishingGround: return TEXT("zone_fish");
 			case EOrderTool::RemoveFloor: return TEXT("order_remove_floor");
 			case EOrderTool::LandingZone: return TEXT("zone_landing");
 			case EOrderTool::RemoveLandingZone: return TEXT("zone_remove_landing");
@@ -1336,6 +1341,10 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 	{
 		return true;  // a squad goal armed in the squad panel (OrdersSquads.cpp)
 	}
+	if (UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>(); Boats && Tool == EOrderTool::None && IsOverseerActive() && Boats->HandleClick(PickGroundAt(Screen)))
+	{
+		return true;  // a boat, or the place it is to sail to (docs/design/boats.md)
+	}
 	if (Tool == EOrderTool::None || !IsOverseerActive())
 	{
 		UE_LOG(LogOrders, Verbose, TEXT("Left press at (%.0f, %.0f): no tool in hand (tool %s, overseer %s)"), Screen.X, Screen.Y,
@@ -1902,8 +1911,29 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 					break;
 				}
 			}
+			for (const colony::FishingGroundView& Ground : Snapshot.waters.grounds)
+			{
+				// A fishing ground goes as a whole: only its water counts, so there is nothing to cut out of it.
+				if (Ground.rect.minX < Rect.minX + Rect.sizeX && Rect.minX < Ground.rect.minX + Ground.rect.sizeX && Ground.rect.minY < Rect.minY + Rect.sizeY &&
+					Rect.minY < Ground.rect.minY + Ground.rect.sizeY)
+				{
+					colony::WaterOrderCommand Drop;
+					Drop.action = "removeGround";
+					Drop.boat = Ground.id;
+					Submit(std::move(Drop));
+				}
+			}
 			Say(TEXT("Zone cells removed"));
 			break;
+		case EOrderTool::FishingGround:
+		{
+			colony::WaterOrderCommand Mark;
+			Mark.action = "ground";
+			Mark.rect = Rect;
+			Submit(std::move(Mark));
+			Say(FString::Printf(TEXT("Fishing ground %d x %d"), Rect.sizeX, Rect.sizeY));
+			break;
+		}
 		case EOrderTool::Grow:
 		{
 			if (!GrowCrop.valid())
@@ -4586,6 +4616,7 @@ void UOrdersSubsystem::DrawBuildMenu(USimSubsystem& Bridge, float Scale)
 		AddTool(TEXT("Cancel"), EOrderTool::Cancel, TEXT("Drag over marks, plans and frames to take them off"));
 		AddTool(TEXT("Stockpile"), EOrderTool::Stockpile, TEXT("Drag a stockpile zone: haulers bring things there"));
 		AddTool(TEXT("Growing zone"), EOrderTool::Grow, TEXT("Drag a growing zone on soil: growers sow the crop you pick"));
+		AddTool(TEXT("Fishing ground"), EOrderTool::FishingGround, TEXT("Drag over water: colonists with Fishing work fish it from the bank, from jetties and with your boats"));
 		AddTool(TEXT("Animal zone"), EOrderTool::AnimalZone, TEXT("Drag an animal zone; pick it for animals in the Animals tab. Ring it with fence and a gate to make a pen"));
 		AddTool(TEXT("Remove zone"), EOrderTool::RemoveZone, TEXT("Drag over zone cells to take them out of their zones"));
 		AddTool(TEXT("Landing zone"), EOrderTool::LandingZone, TEXT("Drag where shuttles may set down"));

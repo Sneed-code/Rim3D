@@ -10923,6 +10923,68 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "OI_Textures"
+  },
+  "Jetty": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "FishTrap": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "FishNet": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "Slipway": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures"
+  },
+  "Boat_Dugout": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Paddle"
+   ]
+  },
+  "Boat_Fishing": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Rudder",
+    "Propeller",
+    "Helm",
+    "Glass"
+   ]
+  },
+  "Boat_Cargo": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "BO_Textures",
+   "parts": [
+    "Propeller",
+    "Rudder",
+    "Helm",
+    "Glass"
+   ]
+  },
+  "Fish_BlueCrab": {
+   "kind": "item",
+   "turn": "none",
+   "keepOrigin": true
   }
  },
  "buildings": [
@@ -31187,6 +31249,225 @@
     "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
     "normalOpenGL": true,
     "nanite": true
+   }
+  },
+  {
+   "def": "Jetty",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Jetty",
+    "fbx": "assets/raw/codex/Jetty/Jetty_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FishTrap",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FishTrap",
+    "fbx": "assets/raw/codex/FishTrap/FishTrap_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "FishNet",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "FishNet",
+    "fbx": "assets/raw/codex/FishNet/FishNet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Slipway",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Slipway",
+    "fbx": "assets/raw/codex/Slipway/Slipway_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Dugout",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Dugout",
+    "fbx": "assets/raw/codex/Boat_Dugout/Boat_Dugout_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Dugout",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Dugout_Paddle",
+    "fbx": "assets/raw/codex/Boat_Dugout/Boat_Dugout_Paddle_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Rudder",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Rudder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Propeller",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Propeller_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Helm",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Helm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Fishing",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Fishing_Glass",
+    "fbx": "assets/raw/codex/Boat_Fishing/Boat_Fishing_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Propeller",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Propeller_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Rudder",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Rudder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Helm",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Helm_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Boat_Cargo",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "Boat_Cargo_Glass",
+    "fbx": "assets/raw/codex/Boat_Cargo/Boat_Cargo_Glass_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/BO_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Boats/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "Fish_BlueCrab",
+   "credit": "\u30bf\u30a4\u30ef\u30f3\u30ac\u30b6\u30df \u2642 Blue Manna Crab, Portunus pelagicus by ffishAsia-and-floraZia, CC-BY 4.0, https://sketchfab.com/3d-models/6ba084804376461ca7efc1293364f047 (made smaller by tools/boats/fish_prep.py)",
+   "art": {
+    "name": "Fish_BlueCrab",
+    "fbx": "assets/raw/codex/Fish_BlueCrab/Fish_BlueCrab_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/Fish_BlueCrab",
+    "normalOpenGL": true
    }
   }
  ]

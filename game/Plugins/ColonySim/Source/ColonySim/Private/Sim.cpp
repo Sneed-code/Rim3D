@@ -34,6 +34,8 @@
 #include "ColonySim/Burials.h"
 #include "ColonySim/Wires.h"
 #include "ColonySim/Binders.h"
+#include "ColonySim/Boats.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Facilities.h"
 #include "ColonySim/SpecialWork.h"
 #include "ColonySim/Artillery.h"
@@ -2096,6 +2098,7 @@ void Sim::wireFacilities() {
     });
     power_->setWires([this](std::vector<WireLink>& out) { wires_->links(out); });
     jobs_->setWires(wires_.get());
+    wireWaters();
     jobs_->setOffPole([this](Entity pawn, const WirePose& pose) {
         // Hurt too badly to hold on: it falls. Anyone else slides down.
         if (health_->incapacitated(pawn)) {
@@ -2775,6 +2778,10 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         } else if (!wires_->remove(wire->wire, wire->action == WireAction::Remove, why)) {
             commandFailed(id, why);
         }
+        return;
+    }
+    if (const auto* water = std::get_if<WaterOrderCommand>(&command)) {
+        applyWaterOrder(*water, id);
         return;
     }
     if (const auto* road = std::get_if<RoadCommand>(&command)) {
@@ -3999,7 +4006,9 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         }
     } else if (const auto* moveOrder = std::get_if<MoveOrderCommand>(&command)) {
         squads_->release(moveOrder->pawn);  // ordered on its own: out of its squad
-        if (!fighters_->orderMove(moveOrder->pawn, moveOrder->cell, error)) {
+        const uint32_t helm = helmOf(moveOrder->pawn);
+        if (helm != 0 ? !boats_->sailTo(helm, static_cast<float>(moveOrder->cell.x) + 0.5f, static_cast<float>(moveOrder->cell.y) + 0.5f, error)
+                      : !fighters_->orderMove(moveOrder->pawn, moveOrder->cell, error)) {
             commandFailed(id, error);
         }
     } else if (const auto* attack = std::get_if<AttackOrderCommand>(&command)) {
@@ -4704,7 +4713,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
     { SimLap lap(profile_, "caravans"); caravans_->stepOutside(); }  // members walking out past the edge
     fighters_->pounceStep();  // a pouncing machine's spring (after movement, which leaves it alone)
     { SimLap lap(profile_, "parkour"); parkour_->step(time_.steps); }  // vaults, climbs and drops (parkour.md)
-    { SimLap lap(profile_, "aircraft"); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); vehicleFuelStep(); stepStarship(); }  // flying machines (aircraft.md)
+    { SimLap lap(profile_, "aircraft"); stepWaters(calendar); workFlights_->step(); aircraft_->step(time_.steps); workFlights_->sync(); jumpPackStep(); vehicleFuelStep(); stepStarship(); }  // flying machines (aircraft.md)
     { SimLap lap(profile_, "riding"); riding_->sync(); }  // mounts under their riders, riders on their seats
     { SimLap lap(profile_, "flight"); flight_->step(rng_); }  // creatures on their own wings (flight.md)
     airdrop_->step();  // troops out of the craft overhead
@@ -5823,7 +5832,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 view.jumpPackFuel = cap > 0.0f ? std::clamp(left / cap, 0.0f, 1.0f) : 0.0f;
                 view.jumpPackJumps = cost > 0.0f ? static_cast<int>(std::floor(left / cost + 1.0e-3f)) : 0;
             }
-            if (view.level == 0 && !aloftNow(reg, entity) && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
+            if (view.level == 0 && !aloftNow(reg, entity) && (!reg.all_of<Rider>(entity) || reg.get<Rider>(entity).craft == 0) && view.climb == 0.0f && view.traverse.kind == TraverseKind::None) {
                 const WaterContact water = waterContactAt(map_, view.x, view.y, 0, bodyHeightM(entity));
                 view.waterDepth = water.depth;
                 view.swimming = water.swimming();
@@ -6799,6 +6808,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
         }
     }
     writeRiders(out);
+    writeWaters(out);
     workFlights_->writeView(out);
     out.shuttles.clear();
     for (const Shuttle& s : landing_->shuttles()) {
@@ -7234,6 +7244,8 @@ uint64_t Sim::stateHash() const {
     gas_->hashState(h);
     flood_->hashState(h);
     oil_->hashState(h);
+    fishing_->hashState(h);
+    boats_->hashState(h);
     temperature_->hashState(h);
     h.add(map_.upperFloorHash());
     if (map_.anyLevelled()) {
@@ -7716,6 +7728,7 @@ uint64_t Sim::stateHash() const {
         social_->hashThing(e, h);
         defense_->hashThing(e, h);
         oil_->hashThing(e, h);
+        fishing_->hashThing(e, h);
         artillery_->hashThing(e, h);
         resonance_->hashThing(e, h);
         facilities_->hashThing(e, h);
@@ -7829,7 +7842,8 @@ bool Sim::unstuckPawn(Entity pawn, std::string& error) {
 bool Sim::pawnSwimming(Entity pawn) const {
     const entt::registry& reg = things_->registry();
     const Position* pos = reg.valid(pawn) ? reg.try_get<Position>(pawn) : nullptr;
-    return pos != nullptr && waterContactAt(map_, pos->x, pos->y, pos->level, bodyHeightM(pawn)).swimming();
+    return pos != nullptr && !reg.all_of<Rider>(pawn) && aircraft_->ridden(pawn) == nullptr &&  // in a boat, over a lake: dry
+           waterContactAt(map_, pos->x, pos->y, pos->level, bodyHeightM(pawn)).swimming();
 }
 
 float Sim::bodyHeightM(Entity pawn) const {

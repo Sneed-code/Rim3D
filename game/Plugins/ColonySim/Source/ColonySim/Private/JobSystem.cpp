@@ -132,6 +132,9 @@ enum class JobStepKind : uint8_t {
     FuneralStand,     // stand at the graveside
     WireAtEnd,        // up a wire's end, fasten it, down again (WireJobs.cpp)
     WireGoTo,         // to its other end, paying it out
+    FishWork,         // line in the water, or the trap up and emptied (WaterJobs.cpp)
+    BoardBoat,        // into the boat and off
+    StowInBoat,       // the carried stack into the hold
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
@@ -213,6 +216,11 @@ constexpr JobStepKind kJobsStringWireSteps[] = {JobStepKind::GotoThing, JobStepK
                                                 JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 static_assert(kWireFirstEndStep == 3, "the StringWire steps moved");
 constexpr JobStepKind kJobsWireWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
+constexpr JobStepKind kJobsFishSteps[] = {JobStepKind::GotoCell, JobStepKind::FishWork};
+constexpr JobStepKind kJobsCrewBoatSteps[] = {JobStepKind::GotoCell, JobStepKind::BoardBoat};
+constexpr JobStepKind kJobsLoadBoatSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
+                                              JobStepKind::StowInBoat};
+static_assert(kLoadBoatPickUpStep == 1, "the LoadBoat steps moved");
 constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
 constexpr JobStepKind kJobsFuneralSteps[] = {JobStepKind::WalkToSpot, JobStepKind::FuneralStand};
 constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
@@ -299,6 +307,9 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
         case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
         case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
+        case JobType::Fish: return {kJobsFishSteps, static_cast<int>(std::size(kJobsFishSteps))};
+        case JobType::CrewBoat: return {kJobsCrewBoatSteps, static_cast<int>(std::size(kJobsCrewBoatSteps))};
+        case JobType::LoadBoat: return {kJobsLoadBoatSteps, static_cast<int>(std::size(kJobsLoadBoatSteps))};
         case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
         case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
         case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
@@ -356,6 +367,8 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::InstallWork:
         case JobStepKind::GraveDig:
         case JobStepKind::WireAtEnd:
+        case JobStepKind::FishWork:
+        case JobStepKind::StowInBoat:
         case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
         case JobStepKind::SpecialStep:
@@ -440,6 +453,9 @@ const char* jobTypeName(JobType type) {
         case JobType::GraveWork: return "GraveWork";
         case JobType::StringWire: return "StringWire";
         case JobType::WireWork: return "WireWork";
+        case JobType::Fish: return "Fish";
+        case JobType::CrewBoat: return "CrewBoat";
+        case JobType::LoadBoat: return "LoadBoat";
         case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
@@ -710,6 +726,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[1] = keyOf(JobTarget{kNoEntity, job.cell});
             return 2;
         case JobType::LoadPod:
+        case JobType::LoadBoat:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::Ingest:
@@ -880,6 +897,12 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::UnloadBag:
+            out[0] = keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
+        case JobType::Fish:
+            out[0] = job.site != kNoEntity ? keyOf(JobTarget{job.site, CellPos{}}) : keyOf(JobTarget{kNoEntity, job.cell});
+            return 1;
+        case JobType::CrewBoat:
             out[0] = keyOf(JobTarget{kNoEntity, job.cell});
             return 1;
         case JobType::StringWire:
@@ -2482,6 +2505,9 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
         return failCheckFacility(pawn, job, why);
     }
+    if (job.type == JobType::Fish || job.type == JobType::CrewBoat || job.type == JobType::LoadBoat) {
+        return failCheckWater(pawn, job, why);
+    }
     if (job.type == JobType::StringWire || job.type == JobType::WireWork) {
         return failCheckWire(pawn, job, why);
     }
@@ -2668,6 +2694,12 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return billWork(pawn, job, why);
         case JobStepKind::RefuelWork:
             return refuelWork(pawn, job, why);
+        case JobStepKind::FishWork:
+            return fishWork(pawn, job, why);
+        case JobStepKind::BoardBoat:
+            return boardBoat(pawn, job, why);
+        case JobStepKind::StowInBoat:
+            return stowInBoat(pawn, job, why);
         case JobStepKind::LoadPodWork:
             return loadPodWork(pawn, job, why);
         case JobStepKind::GearWork:
@@ -3550,13 +3582,14 @@ bool JobSystem::afterLoad(std::string& error) {
             }
         }
         if (job.type == JobType::HaulToCell || job.type == JobType::DeliverResources || job.type == JobType::Refuel ||
-            job.type == JobType::RepairGear || job.type == JobType::LoadPod) {
+            job.type == JobType::RepairGear || job.type == JobType::LoadPod || job.type == JobType::LoadBoat) {
             const Carrying* carrying = reg.try_get<Carrying>(pawn);
             const bool carries = carrying != nullptr && carrying->thing == job.thing;
             const uint8_t pickUpStep = job.type == JobType::HaulToCell        ? kJobsHaulPickUpStep
                                        : job.type == JobType::DeliverResources ? kJobsDeliverPickUpStep
                                                                                : job.type == JobType::Refuel ? kRefuelPickUpStep
                                                                                : job.type == JobType::LoadPod ? kLoadPodPickUpStep
+                                                                               : job.type == JobType::LoadBoat ? kLoadBoatPickUpStep
                                                                                                               : kGearPickUpStep;
             if (job.thing == kNoEntity || (job.step > pickUpStep) != carries) {
                 error = "the save has a carrying job that doesn't match what the pawn carries";

@@ -48,6 +48,11 @@
     "relevantSkills": ["Shooting", "Animals"], "workTags": ["Violent"], "tasks": ["ButcherInField", "UnloadBag", "HuntDesignated"]
   },
   {
+    "defName": "Fishing", "parent": "WorkTypeBase", "label": "fish", "naturalPriority": 850, "title": "fisher",
+    "description": "Fish the marked waters from the bank, a jetty or a boat, and empty the traps and nets.",
+    "relevantSkills": ["Animals"], "source": "RimWorld wiki (Odyssey)", "tasks": ["Fish", "CrewBoats"]
+  },
+  {
     "defName": "Construction", "parent": "WorkTypeBase", "label": "construct", "naturalPriority": 800,
     "description": "Build, repair and take down buildings, and lay floors.",
     "relevantSkills": ["Construction"], "workTags": ["ManualSkilled", "Constructing"], "inPrototype": true,
@@ -92,7 +97,7 @@
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "naturalPriority": 300,
     "description": "Carry things to stockpiles and to where they are needed.",
-    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "DoBillsCremate"]
+    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "LoadBoats", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "DoBillsCremate"]
   },
   {
     "defName": "Cleaning", "parent": "WorkTypeBase", "label": "clean", "naturalPriority": 200,

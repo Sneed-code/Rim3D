@@ -236,6 +236,8 @@ def mech_sound_cues():
 
 
 EVENT_CUES = {
+    # boats and fishing (UBoatSubsystem plays these, docs/design/boats.md)
+    "Boat_Aground", "Boat_Sink", "Fish_Bite", "Fish_Cast", "Fish_Land",
     # the sound smoke test (SmokeTestSound.cpp) plays a rifle shot; Sound.cpp falls back to the pistol shot
     "Shot_Rifle", "Shot_Pistol",
     # glass houses (UGlassHouseSubsystem plays these, docs/design/glass-houses.md)

@@ -80,6 +80,8 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mineables.h"
+#include "ColonySim/Boats.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Crafting.h"
 #include "ColonySim/Repair.h"
@@ -300,6 +302,12 @@ struct SaveSpoilage {
     float decay = 0.0f;
     bool poisoned = false;
     std::vector<std::string> ingredients;  // Things defNames
+};
+
+// What is in a fish trap, by defName (section "waters").
+struct SaveTrapCatch {
+    std::vector<std::pair<std::string, int>> fish;
+    double due = 0.0;
 };
 
 // A bill job's delivered ingredients, by defName.
@@ -593,6 +601,7 @@ struct SaveEntity {
     std::optional<ArrestOrder> arrest;      // section "prisoners" version 3
     std::optional<Slave> slave;             // section "prisoners" version 4 (slaves)
     std::optional<OilPart> oilPart;         // "oil" section
+    std::optional<SaveTrapCatch> trapCatch;  // "waters" section
     std::optional<Fuel> fuel;               // "fuel" section (C11)
     std::optional<StoreIn> storeIn;         // "crafting" section (C14)
     std::optional<SaveRepair> repair;       // "repair" section (P4)
@@ -805,6 +814,8 @@ struct SaveData {
     GasSaved gas;                      // section "gas": smoke and tox gas by cell (docs/design/gas.md)
     OilSaved oil;                      // section "oil": tar patches, drums about to burst (docs/design/oil.md)
     bool oilSaved = false;
+    FishingSaved fishing;              // section "waters" (docs/design/fishing.md, boats.md)
+    std::vector<BoatSaved> boats;
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -1651,6 +1662,15 @@ void saveCommandTail(Ar& ar, Type& c) {
             ar.group("b", [&] { saveCell(ar, c.b); });
             ar.value("wire", c.wire);
             ar.require(static_cast<int>(c.action) <= static_cast<int>(WireAction::Keep), "the save file has a bad wire command");
+        } else if constexpr (std::is_same_v<Type, WaterOrderCommand>) {
+            ar.text("action", c.action);
+            ar.value("pawn", c.pawn);
+            ar.value("boat", c.boat);
+            ar.group("rect", [&] { saveRect(ar, c.rect); });
+            ar.value("x", c.x);
+            ar.value("y", c.y);
+            ar.value("value", c.value);
+            ar.text("item", c.item);
         } else if constexpr (std::is_same_v<Type, RoadCommand>) {
             ar.value("action", c.action);
             ar.text("kind", c.kind);
@@ -2441,7 +2461,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::WireWork, "the save file has a bad job");
+    ar.require(job.type <= JobType::LoadBoat, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -5359,6 +5379,73 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(p.held) && p.held >= 0.0 && std::isfinite(p.plastic) && p.plastic >= 0.0, "the save file has a bad oil machine");
         });
     });
+    ar.section("waters", 1, [&] {
+        const auto goods = [&](const char* name, std::vector<std::pair<std::string, int>>& list) {
+            ar.list(name, list, [&](std::pair<std::string, int>& g) {
+                ar.text("item", g.first);
+                ar.value("count", g.second);
+                ar.require(g.second > 0, "the save file has a bad pile of goods");
+            });
+        };
+        ar.list("bodies", d.fishing.bodies, [&](FishBodySaved& b) {
+            ar.group("anchor", [&] { saveCell(ar, b.anchor); });
+            ar.value("kind", b.kind);
+            ar.require(static_cast<int>(b.kind) <= static_cast<int>(WaterKind::Sea), "the save file has a bad water");
+            ar.list("stock", b.stock, [&](std::pair<std::string, double>& s) {
+                ar.text("fish", s.first);
+                ar.value("count", s.second);
+                ar.require(std::isfinite(s.second) && s.second >= 0.0, "the save file has a bad fish stock");
+            });
+        });
+        ar.list("labels", d.fishing.labels, [&](int& n) { ar.value(nullptr, n); });
+        ar.list("grounds", d.fishing.zones, [&](FishingZone& z) {
+            ar.value("id", z.id);
+            ar.group("rect", [&] { saveRect(ar, z.rect); });
+            ar.value("on", z.on);
+            ar.value("keep", z.keep);
+        });
+        ar.list("lines", d.fishing.lines, [&](PlayerLine& l) {
+            ar.value("pawn", l.pawn);
+            ar.value("x", l.x);
+            ar.value("y", l.y);
+            ar.value("castAt", l.castAt);
+            ar.value("biteAt", l.biteAt);
+            ar.value("biteEnds", l.biteEnds);
+        });
+        ar.value("nextGround", d.fishing.nextZone);
+        ar.value("draws", d.fishing.draws);
+        ar.value("badAt", d.fishing.badAt);
+        ar.value("rareAt", d.fishing.rareAt);
+        ar.value("landed", d.fishing.landed);
+        ar.list("boats", d.boats, [&](BoatSaved& b) {
+            ar.value("craft", b.craft);
+            goods("hold", b.hold);
+            goods("wanted", b.wanted);
+            BoatState& s = b.state;
+            ar.value("work", s.work);
+            ar.value("unloading", s.unloading);
+            ar.value("task", s.task);
+            ar.require(static_cast<int>(s.task) <= static_cast<int>(BoatTask::ComeIn), "the save file has a bad boat");
+            ar.value("homeX", s.homeX);
+            ar.value("homeY", s.homeY);
+            ar.value("homeYaw", s.homeYaw);
+            ar.value("goalX", s.goalX);
+            ar.value("goalY", s.goalY);
+            ar.list("route", s.route, [&](CellPos& c) { saveCell(ar, c); });
+            ar.value("next", s.next);
+            ar.value("due", s.due);
+            ar.value("still", s.still);
+            ar.value("backing", s.backing);
+            ar.value("tries", s.tries);
+            ar.value("since", s.since);
+            ar.require(std::isfinite(s.goalX) && std::isfinite(s.goalY) && std::isfinite(s.homeX) && std::isfinite(s.homeY) && std::isfinite(s.due),
+                       "the save file has a bad boat");
+        });
+        saveParts(ar, "traps", e, &SaveEntity::trapCatch, [&](SaveTrapCatch& t) {
+            goods("fish", t.fish);
+            ar.value("due", t.due);
+        });
+    });
     ar.section("flood", 1, [&] {
         ar.value("lostM3", d.flood.lostM3);
         ar.value("floatsLost", d.flood.floatsLost);
@@ -5602,7 +5689,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("pathSerial", o.path.serial);
         });
     });
-    ar.section("shuttleTrips", 1, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
+    ar.section("shuttleTrips", 2, [&] {  // trips by flying machine to other tiles (docs/design/outland.md step 3)
         ar.list("trips", d.shuttleTrips, [&](ShuttleTrip& t) {
             ar.value("stage", t.stage);
             ar.require(t.stage >= 0 && t.stage <= 3, "the save file has a bad trip");
@@ -5619,6 +5706,13 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("padY", t.padY);
             ar.value("progress", t.progress);
             ar.value("seconds", t.seconds);
+            if (ar.sectionVersion() >= 2) {  // boats: what is in the hold and the tank
+                ar.list("cargo", t.cargo, [&](ShuttleCargo& c) {
+                    ar.text("item", c.item);
+                    ar.value("count", c.count);
+                });
+                ar.value("fuel", t.fuel);
+            }
         });
     });
     ar.section("comms", 2, [&] {  // the comms console's caravan requests (docs/design/comms-console.md); 2: the goodwill log
@@ -7066,6 +7160,14 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const OilPart* works = reg.try_get<OilPart>(e)) {
         out.oilPart = *works;
     }
+    if (const TrapCatch* trap = reg.try_get<TrapCatch>(e)) {
+        SaveTrapCatch saved;
+        saved.due = trap->due;
+        for (const auto& [item, count] : trap->fish) {
+            saved.fish.emplace_back(sim.defs_->get(item).defName(), count);
+        }
+        out.trapCatch = std::move(saved);
+    }
     if (const Fuel* fuel = reg.try_get<Fuel>(e)) {
         out.fuel = *fuel;
     }
@@ -7761,6 +7863,16 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.oilPart) {
         reg.emplace<OilPart>(entity, *e.oilPart);
+    }
+    if (e.trapCatch) {
+        TrapCatch trap;
+        trap.due = e.trapCatch->due;
+        for (const auto& [name, count] : e.trapCatch->fish) {
+            if (const DefId item = sim.defs_->idOf("Things", name); item.valid()) {
+                trap.fish.emplace_back(item, count);
+            }
+        }
+        reg.emplace<TrapCatch>(entity, std::move(trap));
     }
     if (e.fuel) {
         reg.emplace<Fuel>(entity, *e.fuel);
@@ -8501,6 +8613,8 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.gas = sim.gas_->saved();
     d.flood = sim.flood_->saved();
     d.oil = sim.oil_->saved();
+    d.fishing = sim.fishing_->saved();
+    d.boats = sim.boats_->saved();
     d.seconds = sim.time_.seconds;
     d.steps = sim.time_.steps;
     d.dayMinutes = sim.time_.dayMinutes;
@@ -9398,6 +9512,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.aircraft_->restore(d.aircraft, error)) {
         return false;
     }
+    sim.aircraft_->setClock(sim.time_.steps - 1);
     sim.workFlights_->restore(d.workFlights);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
@@ -9500,6 +9615,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     if (!sim.oil_->restore(d.oil, error)) {
+        return false;
+    }
+    if (!sim.fishing_->restore(d.fishing, error) || !sim.boats_->restore(d.boats, error)) {
         return false;
     }
     if (!d.oilSaved) {

@@ -57,7 +57,7 @@ std::vector<pairfit::Touch> motionTouches(const Def& def) {
 }
 
 JobType motionJob(const std::string& name) {
-    for (int i = 0; i <= static_cast<int>(JobType::WireWork); ++i) {
+    for (int i = 0; i <= static_cast<int>(JobType::LoadBoat); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
             return static_cast<JobType>(i);
         }
