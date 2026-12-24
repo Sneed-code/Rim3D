@@ -18,3 +18,4 @@ Smokes: trade_gift, hud, buildings, sites, load. Look at first: frame time with 
 back rig on their bones, the doorway of `TW_LineDoor` (it can be walked through).
 The Guess, to look at first: its hands on the ground at full speed and over sandbags (not sliding, not turned the wrong way round), whether its 0.46 s blows came in at
 60 pictures a second, its neck in a hard turn. Smokes: animals, melee. Spawn it with the developer menu's event for the Party Line at 1600 points.
+**When this and `hewip4` (voices) are merged together**: in `data/defs/Things/PartyLine.json` replace `Animal_Chitinid_Idle/Hurt/Death` with `Guess_Idle/Hurt/Death`.

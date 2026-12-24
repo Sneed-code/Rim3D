@@ -246,15 +246,14 @@ def scene(name):
     return s, o, co, drums
 
 
-def frame_box(s, co, p, margin=0.06):
+def frame_box(s, co, p, margin=0.045):
     """The part of the picture it and its shadow are in, 0 to 1."""
     from bpy_extras.object_utils import world_to_camera_view as see
     q = p[::60]
     low = q.copy()
     low[:, 2] = 0
     side = low + np.array((0.45, 0.35, 0)) * q[:, 2:3]
-    side2 = low - np.array((0.45, 0.35, 0)) * q[:, 2:3]
-    xy = np.array([see(s, co, Vector(v)) for v in np.concatenate([q, low, side, side2])])
+    xy = np.array([see(s, co, Vector(v)) for v in np.concatenate([q, low, side])])
     xy = xy[xy[:, 2] > 0.3]
     if not len(xy):
         return None
