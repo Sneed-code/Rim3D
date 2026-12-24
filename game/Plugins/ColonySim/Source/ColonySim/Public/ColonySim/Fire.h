@@ -80,6 +80,7 @@ struct COLONY_API FireNumbers {
     float heatMaxC = 500.0f;
     float beatPerTick = 0.00485f;    // size a colonist beats out per tick at speed 1 (RimWorld: 0.32 a beat, a beat every 66 ticks)
     int floorBurnPasses = 10;        // passes a fire must burn on a flammable floor to destroy it
+    double floorBurnTicks = 7500.0;  // a floor under a fire this old burns away while it still burns
     float burntFadeDays = 6.0f;
     int autoHomeRadius = 5;
     int startHomeRadius = 12;
