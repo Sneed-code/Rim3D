@@ -299,12 +299,14 @@ def shoot(name, frames, folder, size, samples):
         if box is None:
             back.save(out, quality=95)
             continue
+        # Whole pixels, aimed at their middle: Blender cuts fractions off, and a part laid one pixel wrong shimmers in the film.
+        px = [min(int(v * n), n) for v, n in zip(box, (size[0], size[0], size[1], size[1]))]
         s.render.use_border, s.render.use_crop_to_border = True, True
-        s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = box
+        s.render.border_min_x, s.render.border_max_x, s.render.border_min_y, s.render.border_max_y = (min((v + 0.5) / n, 1.0) for v, n in zip(px, (size[0], size[0], size[1], size[1])))
         s.render.filepath = f"{folder}/part_{os.getpid()}.jpg"
         bpy.ops.render.render(write_still=True)
         part = Image.open(s.render.filepath).convert("RGB")
-        x, y = round(box[0] * size[0]), size[1] - round(box[3] * size[1])
+        x, y = px[0], size[1] - px[3]
         edge = Image.new("L", part.size, 0)
         e = max(3, size[0] // 90)
         ImageDraw.Draw(edge).rectangle((0 if x <= 1 else e, 0 if y <= 1 else e, part.size[0] - (0 if x + part.size[0] >= size[0] - 1 else e), part.size[1] - (0 if y + part.size[1] >= size[1] - 1 else e)), fill=255)
