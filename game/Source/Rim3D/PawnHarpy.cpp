@@ -39,7 +39,7 @@ namespace
 	constexpr float PawnFlightCarrySpeed = 6.0f;
 	/** The fluid flight: into its crouch, how long the landing keeps the body while it stands still, and the wings' folding. */
 	constexpr float PawnFluidInSeconds = 0.16f;
-	constexpr float PawnFluidStandSeconds = 0.55f;
+	constexpr float PawnFluidStandSeconds = 0.90f;  // until the arms have swung out and the head is up
 	constexpr float PawnFluidFoldSeconds = 1.1f;
 	constexpr float PawnFluidStill = 0.2f;  // m/s
 	constexpr float PawnFluidGroundLift = 1.5f;  // metres up from which her feet go by how the ground lies

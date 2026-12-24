@@ -93,7 +93,7 @@ its own. The soft flight above is kept to the last bit. Here the drawer keeps a 
 - `settle` lets the finished pose come after itself by a few hundredths of a second, most at the feather ends; not on the ground or at a blow.
 - Lift-off (`FlightSwing::crouch`, `thrust`): the knees bend while the wings go up, the legs push off as the first big stroke comes down, then trail.
 - Landing (`landing`, `touch`, `stand`): it leans back into the brake with its legs ahead, sets its feet under itself, the knees give, it stands up and
-  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for half a second
+  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for 0.9 seconds
   unless the pawn does something else (`PawnFluidStandSeconds`).
 - The feet (sneed 2026-12-24: "when it lands the toes curl down and naturally fluidly go flat ... rather than being locked like they're walking already"): in
   the air they hang from the ankles with the toes curled. The toes open a little for the ground, the claws touch first with the heel still up, then
@@ -106,6 +106,21 @@ its own. The soft flight above is kept to the last bit. Here the drawer keeps a 
 - A weight taken pulls the body down and one let go sends it up (`bob`); a hit throws it over, one wing gives and a stroke is missed (`hit`, called by
   `ASimPawnActor::PlayHitReaction`).
 - To look at it for another creature or game: `FlightTests.cpp` "in the fluid flight everything eases" plays a whole flight without a sim.
+
+### The whole body leaps and lands
+
+sneed 2026-12-24: "for all fliers (do the same thing) their arms are involved in the landing take off fluid motion etc not just stiff, rigid, same with head
+torso subtle movements". One rule in `FlightFlow::follow`, for harpies, Buteos, Serpentrix and whatever flies next; the wings, the feet and the flight itself
+are as they were.
+- Leap: the arms go back as the knees bend, are thrown up ahead with the push while the back arches and the eyes go up, and come down and out with the
+  first stroke.
+- Way down: arms out for balance, feeling each braking stroke, then hands and eyes to the spot where it lands.
+- Touch: the arms swing on ahead, out again as the knees catch the body, then to the sides. The back rounds, chest and hips give to the foot that
+  takes the weight first, the head stays level over them and comes up last.
+- These are only goals. A spring for each arm, the chest, the hips and the eyes follows them (`FlightSwing::back`, `fore`, `aside`, `drag`, `bow`, `twist`,
+  `tilt`, `look`), so they swing a little past and come to rest, the two arms never quite together. Arms go along the arc (`swung`), never through the shoulder.
+- A hand with a weapon does a third of it, arms over a load a fifth, and a blow has them to itself.
+- Test: `FlightTests.cpp` "arms, chest and head leap and land", for both kinds of wings, both kinds of feet, armed and not.
 
 ## Giving another creature wings
 

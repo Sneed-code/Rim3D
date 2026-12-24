@@ -111,6 +111,18 @@ struct FlightSwing {
     // is still over the ground when the other already stands.
     std::array<float, 2> lain{1.0f, 1.0f};
     std::array<float, 2> late{};
+    // The whole body takes part in a leap and a landing (flight.md "The whole body leaps and lands"). For each arm, left and
+    // right, about 0 to 1 and a little over as it swings past: thrown back, thrown forward and up, held out aside for balance;
+    // and radians its hand drags behind the arm.
+    std::array<float, 2> back{};
+    std::array<float, 2> fore{};
+    std::array<float, 2> aside{};
+    std::array<float, 2> drag{};
+    float bow = 0.0f;                        // radians the chest is rounded forward over the hips (negative: arched back)
+    float twist = 0.0f;                      // radians the chest is turned to the left over the hips
+    float tilt = 0.0f;                       // radians the hips are tipped, the left side up, as the first foot takes the weight
+    float look = 0.0f;                       // radians the eyes look down (negative: up)...
+    float sees = 0.0f;                       // ...and 0 to 1 how much they do, instead of where it flies
 };
 
 struct FlightPoseIn {
@@ -225,6 +237,8 @@ private:
     Spring effort_, bank_, slope_, pitch_, spread_, landing_, bob_, knocked_;
     Spring hangs_, trails_;
     std::array<Spring, 2> tips_;
+    std::array<Spring, 2> back_, fore_, aside_;  // the arms in a leap and a landing
+    Spring bow_, twist_, tilt_, look_;           // the chest, the hips and the eyes in them
     std::array<Spring, 8> skins_;  // a leather wing's skin: the left's four parts, then the right's
     FlightPose last_;
 };

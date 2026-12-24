@@ -15,8 +15,9 @@ PAIRS=[((0,-2.55,.3),(0,-2.7,.3)),((0,-3.1,-1.1),(0,-3.9,-1.2)),((0,-4.12,-2.45)
 SKIN='lizskin.npz'
 if KIN=='snake':      # the python's (snkn.py): a long flat wedge with a deep jaw, its eyes high on the sides
     SKIN='snkskin.npz'
-    STY={'CreatorFemale':dict(muzzle=.80,wide=.96,tall=1.24,eye=1.0,emv=(.62,-.05,-.12),yaw=46,neck=.40,nape=1.7,dew=2.4,jaw=1.0,crown=.42,brow=.55),
-         'CreatorMale':dict(muzzle=.98,wide=1.09,tall=1.42,eye=1.0,emv=(1.0,-.05,-.10),yaw=48,neck=.56,nape=2.8,dew=2.7,jaw=1.15,crown=.40,brow=.80)}
+    # no hood over the eye: a long flat wedge, broad at the jaws, tapering to the snout; round lidless eyes looking out sideways
+    STY={'CreatorFemale':dict(muzzle=1.0,wide=1.0,tall=1.22,eye=1.10,emv=(.44,.12,-.30),yaw=57,neck=.36,nape=1.7,dew=1.2,jaw=1.3,crown=2.6,brow=0.,taper=.08,low=0.,lids=1.8),
+         'CreatorMale':dict(muzzle=1.18,wide=1.12,tall=1.40,eye=1.10,emv=(.85,.12,-.18),yaw=58,neck=.52,nape=1.5,dew=1.5,jaw=1.15,crown=2.9,brow=0.,taper=.06,low=0.,lids=2.3)}
     PAIRS=[(a[0],b) for a,b in zip(PAIRS,[(0,-2.7,.4),(0,-4.9,-.2),(0,-8.0,-1.2),(0,-8.7,-2.4),(0,-8.75,-3.5),(0,-8.6,-4.4),(0,-8.2,-4.95),(0,-8.1,-5.05),(0,-7.7,-5.5),(0,-6.8,-6.0),(0,-5.6,-6.3),(0,-2.5,-6.4),(0,2.,-6.4),
         (0,-.9,1.3),(0,.8,1.9),(0,3.6,3.2),(0,7.,4.1),(0,9.2,4.2),(0,11.,4.0),(2.3,-7.2,-2.6),(1.3,-8.2,-3.),(1.9,-7.3,-1.5),(5.5,2.8,-3.3),(2.9,-6.6,-4.5),(2.85,-6.5,-4.65),(3.5,-5.6,-3.2),(3.,-4.6,-6.),
         (1.8,-1.7,.9),(3.7,-.6,1.5),(4.7,1.2,1.6),(5.2,1.4,-1.4),(5.9,3.6,-4.2),(5.4,4.2,2.2),(6.6,6.5,-3.4),(4.6,4.5,-6.),(5.4,10.,2.)])]
@@ -28,7 +29,8 @@ def scan(S):
 def worn(q,S):
     q=np.asarray(q,float).copy(); y=q[:,1]; q[:,1]=np.where(y<-1.,-1.+(y+1.)*S['muzzle'],y*.98); f=ss(0,-5,y); q[:,0]*=S['wide']*(1+.02*f); q[:,2]=q[:,2]*S['tall']; q[:,2]-=(S['tall']-1)*1.2*f
     q[:,0]+=np.sign(q[:,0])*S['jaw']*np.exp(-((y-7)/4.)**2)*ss(1.5,5.,np.abs(q[:,0]))*ss(2.,-2.,q[:,2])
-    if 'crown' in S: k=ss(-1.,3.,q[:,1])*np.maximum(q[:,2]-2.4,0); q[:,2]-=k*(1-S['crown'])      # the jaw muscles' two humps lie lower on a head that is carried upright
+    if 'taper' in S: f=ss(1.,-8.5*S['muzzle'],q[:,1]); q[:,0]*=1-S['taper']*f; q[:,2]=np.where(q[:,2]>-4.*S['tall'],q[:,2]-(q[:,2]+4.*S['tall'])*S['low']*f,q[:,2])      # narrower and flatter to the snout's tip
+    if 'crown' in S: h=np.maximum(q[:,2]-.6,0); q[:,2]-=ss(-3.,3.,q[:,1])*(h-S['crown']*(1-np.exp(-h/S['crown'])))      # the jaw muscles' two humps lie low and round on a head that is carried upright
     return q
 def even(p,t):
     m=cKDTree(p).query(p*[-1,1,1],k=4)[1]; q=(p+p[m].mean(1)*[-1,1,1])/2; return q
@@ -65,7 +67,7 @@ def design(sex,**over):
         al=[60,40,25,15,9,6,4,3,2.2,1.6,1.2,1.0][k]; N=vnorm(Y,tn); d,j=tr.query(Y,k=16); n=pn[j]; d=np.where((n*N[:,None]).sum(2)>.35,d,99); b=d.argmin(1); r=np.arange(len(Y)); d=d[r,b]; q=p[j[r,b]]; n=n[r,b]; ww=w*(d<4.)
         tg=Y+((q-Y)*n).sum(1)[:,None]*n*.85+(q-Y)*.15; mk=np.zeros(len(Y)); mk[inv[mi]]=3*.75**k; mk[inv[m[mi]]]=3*.75**k; M=(al*(Lp.T@Lp)+sp.diags(ww+keep+mk)+1e-4*sp.eye(len(Y))).tocsc(); Y=X0+sl.splu(M).solve(sp.diags(ww)@(tg-X0))
     print(sex,'off the scan (mm)',np.percentile(d[ww>.5]*10,[50,90,99]).round(2)); X[i]=Y; Y=X
-    Yl=E(np.c_[ax,y,z])*np.c_[np.where(x<0,-1,1),np.ones((len(V),2))]; q=ss(1.42,1.18,er)[:,None]; Y=Y*(1-q)+Yl*q
+    Yl=E((lambda q:np.c_[q[:,:2],ec[2]+(q[:,2]-ec[2])*(1+(S.get('lids',1)-1)*ss(1.42,.95,er))])(np.c_[ax,y,z]))*np.c_[np.where(x<0,-1,1),np.ones((len(V),2))]; q=ss(1.42,1.18,er)[:,None]; Y=Y*(1-q)+Yl*q
     Wd=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A; dz=0 if sex=='CreatorFemale' else -.95
     nose=near&(ax>.28)&(ax<2.0)&(y<-1.9)&(z<-2.1+dz)&(z>-3.95+dz)|near&inside&(ax<2.2)&(y<2)&(z>-3.9+dz)&(z<-1+dz)
     for sel in(earz,nose):       # the pawn's ears and nostrils: closed over, and laid on to the scan, eardrum and all

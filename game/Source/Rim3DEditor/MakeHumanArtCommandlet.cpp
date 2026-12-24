@@ -1350,6 +1350,10 @@ namespace
 		"    float g = (t - 0.30 - 0.16 * (f3 - 0.5)) / 0.07; c *= 1.0 + 0.45 * exp(-g * g) * f1;\n"
 		"    c *= 1.0 - 0.55 * (1.0 - smoothstep(0.14, 0.36, fibre(a, t, 19.0, 3.1))) * smoothstep(0.22, 0.36, t) * (1.0 - smoothstep(0.55, 0.80, t));\n"
 		"    c *= 0.25 + 0.75 * smoothstep(0.0, 0.10, t); c *= 1.0 - 0.93 * pow(smoothstep(0.74 + 0.05 * (f1 - 0.5), 1.0, r), 1.3);\n"
+		"    if (pupil.x > 0.77) {\n"  // a snake's (the longest slit): fine metal grains, palest round the pupil, one dark line at the rim
+		"      float m = fibre(a, t, 90.0, 12.0) * 0.55 + fibre(a, t, 190.0, 27.0) * 0.45;\n"
+		"      c = lerp(inner, outer, smoothstep(0.12, 0.95, t + (f3 - 0.5) * 0.18)) * (0.50 + 0.95 * smoothstep(0.15, 0.85, m)) * (1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.16, t))) * (1.0 - 0.92 * smoothstep(0.86, 1.0, r));\n"
+		"    }\n"
 		"    return c * float3(0.80, 0.76, 0.72) * smoothstep(p - 0.012, p + 0.018, r) + 0.0012;\n"
 		"  }\n"
 		"} E;\n");
