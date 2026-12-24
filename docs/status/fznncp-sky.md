@@ -54,5 +54,10 @@ Fixed, each with a test:
     saved from.
 33. A fire on a wood floor or carpet never went out: the floor counted as fuel and only went once the fire was out. It burns away after
     three hours now, as in RimWorld (docs/design/fire.md).
+34. The game crashed when a predator finished eating an animal in the very second that carcass was due for its own look at the clock
+    (1 km game, day 1).
+35. Where two shell craters on a road overlapped, walkers paid for the crater twice until the game was loaded again.
+36. A bridge built where the ground beside it had been dug or raised lay at another height in a loaded game (0.2 m to 2 m), so people
+    took other ways. Saves hold each deck's height now, section "decks" (docs/design/roads-bridges.md).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.

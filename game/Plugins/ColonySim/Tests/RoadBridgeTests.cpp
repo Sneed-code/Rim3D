@@ -154,6 +154,43 @@ TEST_CASE("Bridges: a deck makes the river walkable at its own height, and goes 
     CHECK_FALSE(map.regions().canReach(west, east));
 }
 
+TEST_CASE("Bridges: a deck keeps its height in a loaded game, whatever the ground beside it was when it was built") {
+    // A generated map: its water is there again when the game loads.
+    Sim sim(SimSettings{7, 256}, roadGameDefs());
+    Map& map = sim.editMap();
+    CellPos bank{-1, -1, 0};
+    for (int y = 2; y < 254 && bank.x < 0; ++y) {
+        for (int x = 2; x < 254 && bank.x < 0; ++x) {
+            const CellPos beside{x - 1, y, 0};
+            if (map.terrain(CellPos{x, y, 0}) == Terrain::ShallowWater && map.walkable(beside) && std::isnan(map.waterSurface(beside)) &&
+                map.buildingAt(CellPos{x, y, 0}) == kNoEntity && map.buildingAt(beside) == kNoEntity) {
+                bank = CellPos{x, y, 0};
+            }
+        }
+    }
+    CHECK(bank.x > 0);
+    if (bank.x < 0) {
+        return;
+    }
+    // The ground beside it is raised, so the bridge built then lies higher than the land the map began with would have it;
+    // dug away again afterwards, the bridge stays where it is.
+    const CellPos beside{bank.x - 1, bank.y, 0};
+    const float before = map.groundHeight(beside);
+    map.levelCells({beside}, before + 1.5f);
+    CHECK(sim.things().spawn(roadDef(sim, "Bridge"), bank) != kNoEntity);
+    CHECK(map.hasDeck(bank));
+    const float built = map.deckHeight(bank);
+    CHECK(built > before + 1.4f);
+    map.levelCells({beside}, before - 0.5f);
+    CHECK(map.deckHeight(bank) == built);
+    const SaveLoadResult loaded = loadSim(saveSim(sim), roadGameDefs());
+    CHECK_MESSAGE(loaded.sim != nullptr, loaded.error);
+    if (loaded.sim == nullptr) {
+        return;
+    }
+    CHECK(loaded.sim->map().deckHeight(bank) == built);
+}
+
 TEST_CASE("Bridges: a big blast takes a wooden bridge at once; a heavy bridge shrugs it off") {
     auto sim = roadRiverSim();
     const Entity wood = sim->things().spawn(roadDef(*sim, "Bridge"), CellPos{11, 10, 0});
