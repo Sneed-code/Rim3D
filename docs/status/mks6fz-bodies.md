@@ -3,7 +3,7 @@
 On top of `mks6fz-empire`, never inside it. Its PR comes when the coordinator says. Nothing in it has been seen in Unreal. Its base alone (`uqvyde`) was compiled 12-23: one fault, in `HarpyMaterials.h`, fixed here.
 
 - **Holds:** `x9nzvn` 57298c3f (the finished harpies: flight, with a Settings tick box for the softer one, fighting, abductions, nests; it brings floating mountains `7hxvjo` 8d98c70e with it), `uqvyde` 708803ca2 (one rule against clipping; in it the body builds `3ior03` 97b91c950 and an older harpies `x9nzvn` 75c5b15ce),
-  `hhe281` 2a265c6ff (loose cloth), `t39zkd` 174324086 (panther-, wolf- and fox-kin, with moods in the ears and tail), `n528qn` 44506b3c8 (new looks for the older races: their bodies are part of the same long rebuild), `65ojmo` 11cbbe67e (blood, wounds and stumps on every race; smoke `gore`), `qsop71` 15dc8b9ce (everyone's eyes look around). Each has its own note here.
+  `hhe281` 2a265c6ff (loose cloth), `t39zkd` 174324086 (panther-, wolf- and fox-kin, with moods in the ears and tail), `n528qn` 44506b3c8 (new looks for the older races: their bodies are part of the same long rebuild), `65ojmo` 11cbbe67e (blood, wounds and stumps on every race; smoke `gore`), `klsapb` 066529c0c (lizard-kin; `klsapb/lizard_pack.zip` unzipped at the repo root, beside kin_pack.zip), `qsop71` 15dc8b9ce (everyone's eyes look around). Each has its own note here.
 - **On top of this and progress:** `mks6fz-sky` (the newest floating mountains, gliders, later the insect lair).
 - **Changed while merging:**
   - Cloth read a third parameter collection, and Unreal draws a material with three in its plain default look. Its clock (`ClothGo`) now lives in MPC_Wind.

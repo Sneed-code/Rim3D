@@ -99,6 +99,7 @@ def design(sex,**over):
     for _ in range(12): Y=Y+.6*wb[:,None]*(W_@Y-Y)
     nz,lipz=style([[0,ny,nz],[0,ny,lipz]])[:,2]
     return dict(vis=np.load('vis_'+sex+'.npy'),Xfull=X,D=D,c=c,F=F,T=T,V=V,Y=Y,near=near,m=m,E=E,ec=ec,ins=inside,ye=ye,A=A,er=er,nz=nz,ny=ny,lipz=lipz,S=S,ear=ear,mv=mv,style=style,**G_)
+if KIN=='lizard': from lizd import design,eyes_of      # its own way on to its scan
 if __name__=='__main__':
     for sex,n in(('CreatorFemale','df'),('CreatorMale','dm')):
         G=design(sex); show(n,G['D'],G['F'],G['near'],G['Y'],G['ye'])

@@ -100,5 +100,12 @@
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
     "genes": ["FoxKinBody"],
     "later": ["what they are good and bad at (sneed 2026-12-23: the look first)"]
+  },
+  {
+    "defName": "LizardKin", "source": "sneed", "label": "lizard-kin",
+    "description": "Scaled people with a lizard's head, slit eyes, claws and a heavy tail, in green, sand, black or rust.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["LizardKinBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-24: the look first)"]
   }
 ]
