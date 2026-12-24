@@ -537,6 +537,10 @@ void OutlandSystem::step() {
         Mover& mover = reg.get<Mover>(pawn);
         const Health* health = reg.try_get<Health>(pawn);
         const float speed = std::max(0.02f, mover.metresPerStep * (health != nullptr ? health->movingFactor : 1.0f));
+        if ((o.leg == OutingLeg::Out || o.leg == OutingLeg::Waiting) && breaking_ && breaking_(pawn)) {
+            startHome(pawn, o, CellPos{-1, -1, 0});
+            o.byItself = true;
+        }
         switch (o.leg) {
             case OutingLeg::ToEdge: {
                 bool arrived = false;

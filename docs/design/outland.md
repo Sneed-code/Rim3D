@@ -46,6 +46,7 @@ outside a layer). Saves keep such a pawn (a pawn within reach may be off the map
 - **To another side of the map** it goes round the map's corners, not through them, and it goes at its own walking pace
   (only `OutlandSystem` moves it out there; the movement system adds nothing).
 - **Hungry or tired**: an undrafted colonist standing out there walks home when food falls under 0.2 or rest under 0.15.
+- **In a mental break** out there it walks home first; the break goes on once it is back on the map.
 - Fails for a pawn that isn't a free living colonist (the player's own, riding, in a caravan or pod, in a mental break,
   downed), a point past the reach, or one nobody can stand on.
 
