@@ -8,9 +8,9 @@ def samp(T,u,v,wrap=False):
 u,v=np.meshgrid((np.arange(S)+.5)/S,(np.arange(S)+.5)/S); u=u.astype('f4');v=v.astype('f4')
 fr=lambda x:x-np.floor(x)
 def rnd(a,b): return fr(np.sin(a*127.1+b*311.7)*43758.5453)
-own=samp(F,u,v); d0=own[...,:2]*2-1; d0[...,1]*=-1; lizard=kin=='lizard'
+own=samp(F,u,v); d0=own[...,:2]*2-1; d0[...,1]*=-1; lizard=kin in('lizard','snake')
 if lizard:      # the scale sheet is this body's own (lizard.py): no tile, no turning
-    q=np.asarray(Image.open(f'out/T_KinLizardScales_{sex}.png')); t,hi,tu=[q[...,k].astype('f4')/255 for k in range(3)]; M=samp(C,u,v)
+    q=np.asarray(Image.open(f'out/T_Kin{kin.capitalize()}Scales_{sex}.png')); t,hi,tu=[q[...,k].astype('f4')/255 for k in range(3)]; M=samp(C,u,v)
 else:
     CE=110.; T=34.; cu,cv=u*CE-.5,v*CE-.5; bu,bv=np.floor(cu),np.floor(cv); fu,fv=[np.clip((x-.2)/.6,0,1) for x in(cu-bu,cv-bv)]; fu=fu*fu*(3-2*fu); fv=fv*fv*(3-2*fv)
     h=np.zeros((S,S,3),'f4')

@@ -48,6 +48,10 @@ struct COLONY_API PoseTurn {
     PoseVec turn(const PoseVec& v) const;
 };
 
+// What a wing is made of. Feathers: tools/harpy/wings.py. Leather: tools/serpentrix/leather.py, a skin between four long
+// fingers, on the same bones: guides 1, 3, 5 and 7 are the fingers, 0, 2, 4 and 6 the skin before and between them.
+enum class WingKind : uint8_t { Feather, Leather };
+
 // One wing: three arm bones, eight feather guides, and the outer half of each guide (tools/harpy/wings.py BONES).
 inline constexpr int kWingBones = 19;
 // The wing mesh's name for one, without its side ("quill_0").
@@ -118,6 +122,7 @@ struct FlightPoseIn {
     // it. False: the first flight, to the last bit. Whoever draws it soft keeps its own slower beat (softBeat) for `beat`,
     // and `time` for the slow drift of the limbs.
     bool soft = false;
+    WingKind wings = WingKind::Feather;
     float time = 0.0f;  // seconds, of any clock that runs on
     FlightSwing swing;
 };
@@ -143,9 +148,9 @@ public:
 
     void pose(const FlightPoseIn& in, FlightPose& out) const;
     // The wings as they are built: spread flat, for the turn away from it.
-    static const WingPose& wingAtRest();
+    static const WingPose& wingAtRest(WingKind kind = WingKind::Feather);
     // On the ground: folded behind the back (0) to pulled in tight (1).
-    static void foldedWing(float tight, WingPose& out);
+    static void foldedWing(float tight, WingPose& out, WingKind kind = WingKind::Feather);
     // Where a bone's joint is on the rig at rest, metres.
     static PoseVec jointAtRest(int bone);
 
@@ -195,6 +200,7 @@ private:
     Spring effort_, bank_, slope_, pitch_, spread_, landing_, bob_, knocked_;
     Spring hangs_, trails_;
     std::array<Spring, 2> tips_;
+    std::array<Spring, 8> skins_;  // a leather wing's skin: the left's four parts, then the right's
     FlightPose last_;
 };
 

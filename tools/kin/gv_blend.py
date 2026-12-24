@@ -67,7 +67,7 @@ def tex(nt,p,nc=True,uv=None):
     if uv: q=no(nt,'ShaderNodeUVMap',uv_map=uv); nt.links.new(q.outputs[0],i.inputs[0])
     return i
 o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',UVB[u].astype('f4').ravel())
-b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); LIZ=kin=='lizard'; bu.inputs['Strength'].default_value=1. if LIZ else .5; bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.44 if LIZ else .62; b.inputs['Sheen Weight'].default_value=0. if LIZ else .25; b.inputs['Sheen Roughness'].default_value=.4
+b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); LIZ=kin in('lizard','snake'); bu.inputs['Strength'].default_value=1. if LIZ else .5; bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.44 if LIZ else .62; b.inputs['Sheen Weight'].default_value=0. if LIZ else .25; b.inputs['Sheen Roughness'].default_value=.4
 if LIZ:      # a nostril or the mouth's edge is a dull dark hole, no mirror; the lids are wet
     def two_(a_,b_,c_):
         r=[]
@@ -95,7 +95,7 @@ for f in bm.faces:
             r=rt(v.index); d=kb.find(v.co*sc); 
             if r not in root or d[2]<root[r][0]: root[r]=(d[2],d[1])
 gone=[f for f in bm.faces if f.material_index in fur and under[root[rt(f.verts[0].index)][1]] and root[rt(f.verts[0].index)][0]<.03]; bmesh.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(pm); bm.free(); print('locks under cloth',len(gone))
-E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); nt.links.new(t.outputs[1],b.inputs['Alpha']); nt.links.new(tex(nt,'gp/eye.png',False).outputs[0],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.1; b.inputs['Coat Weight'].default_value=.45 if kin!='lizard' else .9; b.inputs['Coat Roughness'].default_value=.06 if kin!='lizard' else .025; b.inputs['Roughness'].default_value=.5
+E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); nt.links.new(t.outputs[1],b.inputs['Alpha']); nt.links.new(tex(nt,'gp/eye.png',False).outputs[0],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.1; b.inputs['Coat Weight'].default_value=.45 if not LIZ else .9; b.inputs['Coat Roughness'].default_value=.06 if not LIZ else .025; b.inputs['Roughness'].default_value=.5
 # parts
 def math_(nt,op,a,b_):
     n=no(nt,'ShaderNodeMath',operation=op)

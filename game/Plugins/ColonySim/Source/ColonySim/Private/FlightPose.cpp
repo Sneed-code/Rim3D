@@ -172,6 +172,12 @@ struct WingSeat {
 };
 constexpr WingSeat kWingSeats[kWingGuides] = {{0, 0.45f}, {1, 0.02f}, {1, 0.48f}, {1, 0.92f}, {2, 0.06f}, {2, 0.36f}, {2, 0.68f}, {2, 1.0f}};
 constexpr float kWingFeather[kWingGuides] = {0.56f, 0.80f, 0.97f, 1.12f, 1.26f, 1.36f, 1.36f, 1.20f};
+// Leather: the fingers spring from the wrist and the first goes on from the hand; the skin's guides lie between them.
+constexpr WingSeat kLeatherSeats[kWingGuides] = {{0, 0.25f}, {2, 0.0f}, {2, 0.0f}, {2, 0.0f}, {2, 0.0f}, {2, 0.0f}, {2, 0.5f}, {2, 1.0f}};
+constexpr float kLeatherLength[kWingGuides] = {0.62f, 1.00f, 0.86f, 1.20f, 1.02f, 1.34f, 1.05f, 1.14f};
+constexpr float kLeatherRootSag = 0.35f;  // how much of the skin's swelling its inner half has
+constexpr bool leatherSkin(size_t guide) { return guide % 2 == 0; }
+constexpr float wingLength(WingKind kind, size_t guide) { return kind == WingKind::Leather ? kLeatherLength[guide] : kWingFeather[guide]; }
 
 // A wing's shape before it is a pose: the arm's joints, the plane each part of it lies in, and each guide's angles (degrees).
 struct WingShape {
@@ -182,6 +188,8 @@ struct WingShape {
     std::array<float, kWingGuides> roll{};
     std::array<float, kWingGuides> bend{};  // of the outer half, up
     std::array<float, kWingGuides> hook{};  // of the outer half, sideways
+    std::array<float, kWingGuides> sag{};   // leather: metres it stands over the wing's plane at its end
+    WingKind kind = WingKind::Feather;
 };
 
 WingShape wingFlat(const std::array<PoseVec, 4>& joints, const std::array<float, kWingGuides>& turns) {
@@ -218,9 +226,36 @@ const WingShape kWingTight = wingOnGround({{{0.0f, 0.0f, 0.0f}, {0.045f, 0.085f,
                                           {{-8.0f, -4.0f, 0.0f, 4.0f, 9.0f, 13.0f, 17.0f, 21.0f}}, {{2.0f, 2.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f}},
                                           {{4.0f, 4.0f, 3.0f, 1.0f, -1.0f, -3.0f, -4.0f, -5.0f}});
 
+// The same for leather: the arm alike, the fingers spread like a bat's; swept back; shut for a dive; hanging shut like an umbrella
+// with the skin tucked in between the fingers; and pulled in flat.
+WingShape wingLeather(WingShape s, const std::array<float, kWingGuides>& sag) {
+    s.kind = WingKind::Leather;
+    s.sag = sag;
+    return s;
+}
+const WingShape kLeatherSpread = wingFlat({{{0.0f, 0.0f, 0.0f}, {0.22f, 0.07f, 0.10f}, {0.70f, -0.04f, 0.24f}, {1.02f, 0.02f, 0.20f}}},
+                                          {{-10.0f, 2.0f, 14.0f, 27.0f, 40.0f, 54.0f, 66.0f, 78.0f}});
+const WingShape kLeatherOpen = wingLeather(kLeatherSpread, {});
+const WingShape kLeatherHalf = wingLeather(wingFlat({{{0.0f, 0.0f, 0.0f}, {0.17f, 0.16f, 0.08f}, {0.615f, -0.06f, 0.17f}, {0.865f, 0.14f, 0.125f}}},
+                                                    {{-9.0f, -3.0f, 5.0f, 13.0f, 22.0f, 31.0f, 40.0f, 48.0f}}), {});
+const WingShape kLeatherStoop = wingLeather(wingFlat({{{0.0f, 0.0f, 0.0f}, {0.10f, 0.21f, 0.06f}, {0.42f, -0.18f, 0.11f}, {0.52f, 0.13f, 0.075f}}},
+                                                     {{-7.0f, -4.0f, -1.0f, 2.0f, 5.0f, 8.0f, 10.0f, 12.0f}}),
+                                            {{0.02f, 0.03f, -0.03f, 0.03f, -0.03f, 0.03f, -0.02f, 0.0f}});
+const WingShape kLeatherFolded = wingLeather(
+    wingOnGround({{{0.0f, 0.0f, 0.0f}, {0.070f, 0.110f, -0.100f}, {0.225f, 0.100f, 0.460f}, {0.345f, 0.045f, 0.160f}}},
+                 {{-4.0f, -9.0f, -7.0f, -5.0f, -3.0f, -1.0f, 1.0f, -2.0f}}, -88.0f, {{0.0f, 0.0f, 0.0f, 0.0f, 6.0f, 12.0f, 18.0f, 24.0f}},
+                 {{2.0f, 3.0f, 3.0f, 4.0f, 4.0f, 4.0f, 4.0f, 3.0f}}, {{2.0f, 3.0f, 2.0f, 0.0f, -3.0f, -6.0f, -8.0f, -10.0f}}),
+    {{0.0f, 0.045f, -0.035f, 0.055f, -0.030f, 0.045f, -0.030f, 0.0f}});
+const WingShape kLeatherTight = wingLeather(
+    wingOnGround({{{0.0f, 0.0f, 0.0f}, {0.045f, 0.085f, -0.100f}, {0.115f, 0.100f, 0.330f}, {0.200f, 0.065f, 0.060f}}},
+                 {{-6.0f, -6.0f, -5.0f, -4.0f, -3.0f, -2.0f, -1.0f, -1.0f}}, -90.0f, {{0.0f, 0.0f, 0.0f, 0.0f, 3.0f, 6.0f, 9.0f, 12.0f}},
+                 {{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f}}, {{3.0f, 3.0f, 2.0f, 1.0f, -1.0f, -2.0f, -3.0f, -4.0f}}),
+    {{0.0f, 0.020f, -0.025f, 0.025f, -0.025f, 0.020f, -0.020f, 0.0f}});
+
 // Between two shapes: the arm's parts keep their length on the way.
 WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
     WingShape s;
+    s.kind = a.kind;
     for (size_t i = 0; i < 3; ++i) {
         const PoseVec da = a.joint[i + 1] - a.joint[i];
         const PoseVec db = b.joint[i + 1] - b.joint[i];
@@ -236,6 +271,7 @@ WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
         s.roll[g] = poseMix(a.roll[g], b.roll[g], t);
         s.bend[g] = poseMix(a.bend[g], b.bend[g], t);
         s.hook[g] = poseMix(a.hook[g], b.hook[g], t);
+        s.sag[g] = poseMix(a.sag[g], b.sag[g], t);
     }
     return s;
 }
@@ -253,14 +289,21 @@ void wingBones(const WingShape& s, WingPose& out) {
         out.turn[i] = wingFrame(s.joint[i + 1] - s.joint[i], s.armPlane[i].turn(up));
     }
     for (size_t g = 0; g < kWingGuides; ++g) {
-        const auto arm = static_cast<size_t>(kWingSeats[g].arm);
-        const PoseVec root = s.joint[arm] + (s.joint[arm + 1] - s.joint[arm]) * kWingSeats[g].along;
+        const WingSeat& seat = s.kind == WingKind::Leather ? kLeatherSeats[g] : kWingSeats[g];
+        const auto arm = static_cast<size_t>(seat.arm);
+        PoseVec root = s.joint[arm] + (s.joint[arm + 1] - s.joint[arm]) * seat.along;
         const float a = s.turn[g] * kPoseDeg;
         const PoseVec ahead = s.plane[g].turn(PoseVec{std::sin(a), std::cos(a), 0.0f});
         const PoseTurn r = poseAbout(ahead, s.roll[g] * kPoseDeg) * wingFrame(ahead, s.plane[g].turn(up));
+        PoseVec half = root + ahead * (wingLength(s.kind, g) * 0.5f);
+        if (s.kind == WingKind::Leather) {
+            const PoseVec over = r.turn(up) * s.sag[g];
+            root = root + over * (leatherSkin(g) ? kLeatherRootSag : 0.0f);
+            half = half + over;
+        }
         out.at[3 + g] = root;
         out.turn[3 + g] = r;
-        out.at[3 + kWingGuides + g] = root + ahead * (kWingFeather[g] * 0.5f);
+        out.at[3 + kWingGuides + g] = half;
         out.turn[3 + kWingGuides + g] =
             poseAbout(r.turn(up), -s.hook[g] * kPoseDeg) * poseAbout(r.turn(PoseVec{1.0f, 0.0f, 0.0f}), s.bend[g] * kPoseDeg) * r;
     }
@@ -417,13 +460,14 @@ FlightPoser::FlightPoser(const DefDatabase& defs) {
 
 FlightPoser::~FlightPoser() = default;
 
-const WingPose& FlightPoser::wingAtRest() {
-    static const WingPose rest = [] {
-        WingPose p;
-        wingBones(kWingSpread, p);
+const WingPose& FlightPoser::wingAtRest(WingKind kind) {
+    static const std::array<WingPose, 2> rest = [] {
+        std::array<WingPose, 2> p;
+        wingBones(kWingSpread, p[0]);
+        wingBones(kLeatherOpen, p[1]);
         return p;
     }();
-    return rest;
+    return rest[kind == WingKind::Leather ? 1 : 0];
 }
 
 const char* wingBoneName(int bone) {
@@ -432,7 +476,10 @@ const char* wingBoneName(int bone) {
     return bone >= 0 && bone < kWingBones ? kNames[bone] : "";
 }
 
-void FlightPoser::foldedWing(float tight, WingPose& out) { wingBones(wingMix(kWingFolded, kWingTight, poseClamp(tight, 0.0f, 1.0f)), out); }
+void FlightPoser::foldedWing(float tight, WingPose& out, WingKind kind) {
+    const bool leather = kind == WingKind::Leather;
+    wingBones(wingMix(leather ? kLeatherFolded : kWingFolded, leather ? kLeatherTight : kWingTight, poseClamp(tight, 0.0f, 1.0f)), out);
+}
 
 namespace {
 
@@ -738,12 +785,14 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
     // The plane against the way it goes: a few degrees nose-up, more when slow, far more to brake.
     const float attackAngle = 0.07f + 0.22f * slow + 0.50f * brake;
     const float level = -(in.slope * (1.0f - 0.7f * brake)) - attackAngle;
+    const bool leather = in.wings == WingKind::Leather;
     for (int side = 0; side < 2; ++side) {
         const float way = side == 0 ? 1.0f : -1.0f;  // the right wing is down with a positive bank: it draws in a little
         const float up = in.soft ? soft.behind(0.45f).rise() : rise;
         const float buckled = std::max(0.0f, 0.9f * way * swing.knocked);  // the wing on the side it is thrown to gives
-        const float drawn = poseClamp(1.0f - open + 0.62f * up + 0.10f * way * -in.bank * open + buckled, 0.0f, 1.0f);
-        WingShape s = drawn < 0.5f ? wingMix(kWingSpread, kWingHalf, drawn * 2.0f) : wingMix(kWingHalf, kWingStoop, drawn * 2.0f - 1.0f);
+        const float drawn = poseClamp(1.0f - open + (leather ? 0.84f : 0.62f) * up + 0.10f * way * -in.bank * open + buckled, 0.0f, 1.0f);
+        const WingShape& halfway = leather ? kLeatherHalf : kWingHalf;
+        WingShape s = drawn < 0.5f ? wingMix(leather ? kLeatherOpen : kWingSpread, halfway, drawn * 2.0f) : wingMix(halfway, leather ? kLeatherStoop : kWingStoop, drawn * 2.0f - 1.0f);
         const float stroke = (0.95f + 0.15f * slow) * effort;
         const float lag = std::cos(2.0f * kPosePi * round - 0.55f) - wave;  // the hand comes after the arm
         // The wing over whom she strikes in passing is held up clear of their head (the weapon is in the right hand).
@@ -772,10 +821,25 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
                 s.bend[g] = (5.0f + 19.0f * end.down() - 12.0f * end.rise() + 5.0f * brake) * (0.35f + 0.95f * outward);
                 s.roll[g] = (here.down() * 6.0f - here.rise() * 22.0f) * outward * outward;
             }
+            if (leather) {
+                // Bone gives little and only near its end; the skin does the rest. It fills like a sail going down and braking,
+                // hangs slack as the half shut wing goes up, and its hind edge never lies quite still in the wind.
+                const SoftBeat here = in.soft ? soft.behind(softBehind(outward) * in.swing.behind) : soft;
+                const float full = in.soft ? here.down() : down;
+                const float slack = in.soft ? here.rise() : rise;
+                s.bend[g] = (3.0f + 11.0f * full - 7.0f * slack + 5.0f * brake) * (0.25f + 0.95f * outward);
+                s.roll[g] *= 0.4f;
+                if (leatherSkin(g)) {
+                    const float nth = static_cast<float>(g);
+                    const float ripple = std::sin(31.0f * in.time + 1.9f * nth + 0.8f * way) + 0.6f * std::sin(47.0f * in.time - 1.3f * nth);
+                    s.sag[g] += 0.030f + 0.115f * full + 0.085f * brake - 0.075f * slack + ripple * (0.004f + 0.012f * slack + 0.006f * brake) * open;
+                    s.bend[g] += 5.0f * full - 16.0f * slack + 3.0f * ripple * (0.35f + slack) * open;
+                }
+            }
         }
         // From folded on its back to open, and home again.
         const float folded = (1.0f - poseEase(in.spread, 0.02f, swing.on ? poseMix(0.34f, 0.90f, grounded) : 0.34f)) * (1.0f - strike);
-        wingBones(folded > 0.0f ? wingMix(s, kWingFolded, folded) : s, out.wing[static_cast<size_t>(side)]);
+        wingBones(folded > 0.0f ? wingMix(s, leather ? kLeatherFolded : kWingFolded, folded) : s, out.wing[static_cast<size_t>(side)]);
     }
 }
 
@@ -811,6 +875,10 @@ constexpr float kFlowFeatherLag = 0.040f;
 constexpr float kFlowFeatherMore = 0.035f;
 
 float flowShare(float lag, float seconds) { return lag > 1.0e-4f ? 1.0f - std::exp(-seconds / lag) : 1.0f; }
+
+constexpr float kFlowLeatherBeat = 0.88f;    // leather wings are heavier: slower strokes...
+constexpr float kFlowSkinQuick = 17.0f;      // ...whose skin fills with a snap, goes a little past and comes back
+constexpr float kFlowSkinDamping = 0.38f;
 
 constexpr float kFlowLeap = 0.30f;    // seconds from the crouch to the leap (FlightRules::crouchSteps)
 constexpr float kFlowSettle = 1.0f;   // metres a second it lets itself down at least over the last hand's breadth...
@@ -913,7 +981,7 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
     const float strength = poseClamp(effort_.at, 0.0f, 1.0f);
     const float before = beat_;
     const float first = leaping ? 0.35f * (1.0f - poseEase(leap_, 0.5f, 1.3f)) : 0.0f;  // the leap's strokes come quicker
-    beat_ = softBeat(beat_, std::pow(strength, 1.0f / kFlowEffortBends), seconds * (1.0f + 0.10f * stroke(1U) + first));
+    beat_ = softBeat(beat_, std::pow(strength, 1.0f / kFlowEffortBends), seconds * (1.0f + 0.10f * stroke(1U) + first) * (in.wings == WingKind::Leather ? kFlowLeatherBeat : 1.0f));
     const bool over = beat_ < before;
     strokes_ += over ? 1U : 0U;
     if (winding && (over || spread_.at < 0.3f)) {
@@ -995,20 +1063,32 @@ void FlightFlow::settle(const FlightPoseIn& in, FlightPose& pose, float seconds)
         WingPose& wing = pose.wing[side];
         const WingPose& was = last_.wing[side];
         const float arm = flowShare(kFlowWingLag * free, seconds);
+        std::array<PoseVec, kWingGuides> boundFor{};
+        for (size_t g = 0; g < kWingGuides; ++g) {
+            boundFor[g] = wing.at[3 + g];
+        }
         for (size_t i = 0; i < 3 + kWingGuides; ++i) {
             wing.at[i] = was.at[i] + (wing.at[i] - was.at[i]) * arm;
         }
         for (size_t i = 0; i < 3; ++i) {
             wing.turn[i] = poseBlend(was.turn[i], wing.turn[i], arm);
         }
+        const bool leather = in.wings == WingKind::Leather;
         for (size_t g = 0; g < kWingGuides; ++g) {
             const float outward = static_cast<float>(g) / static_cast<float>(kWingGuides - 1);
             const float lag = (kFlowFeatherLag + kFlowFeatherMore * outward) * free;
             const size_t root = 3 + g;
             const size_t end = root + kWingGuides;
+            // Where the outer half hangs on the inner one, which a leather wing's skin moves.
+            PoseVec hung = leather ? wing.turn[root].back().turn(wing.at[end] - boundFor[g]) : PoseVec{0.0f, kWingFeather[g] * 0.5f, 0.0f};
+            if (leather && leatherSkin(g)) {
+                Spring& skin = skins_[side * 4 + g / 2];
+                skin.toward(hung.z, kFlowSkinQuick, kFlowSkinDamping, seconds);
+                hung.z = poseMix(hung.z, skin.at, free);
+            }
             wing.turn[root] = poseBlend(was.turn[root], wing.turn[root], flowShare(lag, seconds));
             wing.turn[end] = poseBlend(was.turn[end], wing.turn[end], flowShare(lag * 1.4f, seconds));
-            wing.at[end] = wing.at[root] + wing.turn[root].turn(PoseVec{0.0f, 1.0f, 0.0f}) * (kWingFeather[g] * 0.5f);
+            wing.at[end] = wing.at[root] + wing.turn[root].turn(hung);
         }
     }
     for (size_t side = 0; side < 2; ++side) {
