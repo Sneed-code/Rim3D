@@ -25,7 +25,7 @@ namespace {
 constexpr const char* kTownSiteKindNames[] = {"Seat",     "Housing",  "Barracks", "Mess",        "Clinic",
                                               "Storage",  "ColdStore", "Workshop", "Lab",        "Refinery",
                                               "Power",    "Barn",     "Hydroponics", "Trade",    "Gate",
-                                              "Tower",    "Recreation", "Field",   "Square",     "Yard"};
+                                              "Tower",    "Recreation", "Field",   "Square",     "Yard",     "Shed"};
 static_assert(sizeof(kTownSiteKindNames) / sizeof(kTownSiteKindNames[0]) == static_cast<size_t>(TownSiteKind::Count),
               "a name for every site kind");
 constexpr const char* kTownRoleNames[] = {"Leader", "Trader", "Guard", "Doctor", "Cook", "Farmer", "Crafter", "Hauler"};
@@ -237,6 +237,36 @@ TownRules TownRules::read(const DefDatabase& defs) {
             p.buildCost[m] = static_cast<int>(town->integer((at + "buildCost." + m).c_str(), 0));
         }
         r.presets[name] = p;
+    }
+    // The buildings every people has, by purpose (TownPurposes def, laid out by TownGen.cpp): presets of the name "tp_<id>".
+    if (const Def* shared = defs.find("Rules", "TownPurposes")) {
+        for (size_t i = 0; i < shared->count("purposes"); ++i) {
+            const std::string at = "purposes." + std::to_string(i) + ".";
+            const std::string preset = "tp_" + shared->text((at + "id").c_str());
+            TownPresetInfo p;
+            if (!townSiteKindFromName(shared->text((at + "kind").c_str()), p.kind)) {
+                continue;
+            }
+            p.beds = std::max(0, static_cast<int>(shared->integer((at + "beds").c_str(), 0)));
+            p.guardPosts = std::max(0, static_cast<int>(shared->integer((at + "guardPosts").c_str(), 0)));
+            p.open = shared->flag((at + "open").c_str());
+            p.buildWork = static_cast<float>(std::max(0.0, shared->number((at + "buildWork").c_str(), 9000.0)));
+            p.buildCost["WoodLog"] = static_cast<int>(shared->integer((at + "wood").c_str(), 150));
+            if (const int steel = static_cast<int>(shared->integer((at + "steel").c_str(), 0)); steel > 0) {
+                p.buildCost["Steel"] = steel;
+            }
+            for (size_t k = 0; k < shared->count((at + "orders").c_str()); ++k) {
+                const std::string line = at + "orders." + std::to_string(k) + ".";
+                TownOrder o;
+                o.thing = shared->text((line + "thing").c_str());
+                o.keep = std::max(0, static_cast<int>(shared->integer((line + "keep").c_str(), 0)));
+                o.recipe = shared->text((line + "recipe").c_str());
+                o.at = p.kind;
+                o.preset = preset;
+                r.presetOrders[preset].push_back(std::move(o));
+            }
+            r.presets[preset] = std::move(p);
+        }
     }
     for (size_t i = 0; i < town->count("roles"); ++i) {
         const std::string at = "roles." + std::to_string(i) + ".";
@@ -579,6 +609,13 @@ uint32_t TownBrain::addTown(const TownSpec& spec, int64_t nowSeconds) {
     if (orders != rules_.orders.end()) {
         t.orders = orders->second;
     }
+    // And what its own workshops make: one order of each, however many of them there are.
+    for (const auto& [preset, list] : rules_.presetOrders) {
+        if (std::none_of(t.sites.begin(), t.sites.end(), [&](const TownSite& s) { return s.preset == preset; })) continue;
+        for (const TownOrder& o : list) {
+            if (std::none_of(t.orders.begin(), t.orders.end(), [&](const TownOrder& other) { return other.thing == o.thing; })) t.orders.push_back(o);
+        }
+    }
     auto stock = rules_.startStock.find(spec.templateId);
     if (stock != rules_.startStock.end()) {
         t.stock = stock->second;
@@ -789,11 +826,11 @@ void TownBrain::here(const Town& t, const TownResident& r, float& x, float& y) c
     y *= 0.5f;
 }
 
-uint32_t TownBrain::nearestSite(const Town& t, float x, float y, TownSiteKind kind) const {
+uint32_t TownBrain::nearestSite(const Town& t, float x, float y, TownSiteKind kind, const std::string& preset) const {
     uint32_t best = 0;
     float bestD = 0.0f;
     for (const TownSite& s : t.sites) {
-        if (s.kind != kind || s.destroyed || s.burning) {
+        if (s.kind != kind || s.destroyed || s.burning || (!preset.empty() && s.preset != preset)) {
             continue;
         }
         const float d = townDistance(x, y, s.cx(), s.cy());
@@ -867,7 +904,7 @@ bool TownBrain::hasWork(const Town& t, const TownResident& r, TownTask task, Tow
                     !canCraft(t, o.recipe)) {
                     continue;
                 }
-                out.site = nearestSite(t, x, y, o.at);
+                out.site = nearestSite(t, x, y, o.at, o.preset);
                 if (out.site != 0) {
                     out.thing = o.recipe;
                     return true;
@@ -1099,7 +1136,12 @@ void TownBrain::planHour(Town& t) {
                 }
             }
             if (a.activity == TownActivity::Relax) {
-                a.site = nearestSite(t, x, y, TownSiteKind::Recreation);
+                // Not everybody to the same house: one of the town's places to sit, another one each day.
+                std::vector<uint32_t> places;
+                for (const TownSite& s : t.sites) {
+                    if (s.kind == TownSiteKind::Recreation && !s.destroyed && !s.burning) places.push_back(s.id);
+                }
+                if (!places.empty()) a.site = places[static_cast<size_t>((r.id + static_cast<uint64_t>(t.hour / 24)) % places.size())];
                 if (a.site == 0) a.site = nearestSite(t, x, y, TownSiteKind::Square);
             }
         }

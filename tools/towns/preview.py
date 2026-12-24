@@ -553,6 +553,21 @@ def stand_in(name, x, y, w, h, yaw):
         cube((-0.36, 0.2, 0.44), (0.36, 0.38, 0.95), sheet("TN_Hide"))
         for i in (-1, 1):
             cube((i * 0.36 - 0.07, -0.34, 0.1), (i * 0.36 + 0.07, 0.36, 0.62), sheet("TN_Hide"))
+    elif "Bench" in name or name in ("ButcherTable", "FueledSmithy", "ElectricSmithy", "MachiningTable"):
+        for i in (-1, 1):
+            for j in (-1, 1):
+                cube((i * (w / 2 - 0.12) - 0.05, j * (h / 2 - 0.12) - 0.05, 0), (i * (w / 2 - 0.12) + 0.05, j * (h / 2 - 0.12) + 0.05, 0.84), sheet("TN_Beam"))
+        for i in range(max(2, int(h * 5))):
+            a = -h / 2 + 0.03 + i * (h - 0.06) / max(2, int(h * 5))
+            cube((-w / 2 + 0.03, a, 0.84), (w / 2 - 0.03, a + (h - 0.06) / max(2, int(h * 5)) - 0.006, 0.9), sheet("TN_Wood" if i % 3 else "TN_Silver"))
+        cube((-w / 2 + 0.1, -h / 2 + 0.1, 0.3), (w / 2 - 0.1, h / 2 - 0.1, 0.34), sheet("TN_Wood"))
+        if "Smithy" in name:
+            cube((-0.45, -0.35, 0.9), (0.45, 0.35, 1.2), sheet("TN_Brick"))
+            for i in range(9):
+                lump(-(rnd.uniform(-0.3, 0.3)), rnd.uniform(-0.2, 0.2), 1.2, (0.07, 0.06, 0.05), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
+        for i in range(int(w * 3)):
+            a = rnd.uniform(-w / 2 + 0.2, w / 2 - 0.2)
+            cube((a, -0.15, 0.9), (a + rnd.uniform(0.05, 0.25), 0.05, 0.93 + rnd.uniform(0, 0.12)), sheet(("TN_Iron", "TN_Wood", "TN_Cloth", "TN_Rust")[i % 4]))
     elif name not in ("CraftingSpot",):
         tall = {"ServerRack": 2.0, "Dresser": 1.0, "ToolCabinet": 1.1, "PokerTable": 0.8, "FermentingBarrel": 0.95, "PlanterLong": 0.5}.get(name, 0.9)
         cube((-w / 2 + 0.06, -h / 2 + 0.06, 0), (w / 2 - 0.06, h / 2 - 0.06, tall - 0.04), metal)
@@ -606,6 +621,40 @@ for t in D["things"] + D.get("inside", []):
         cube((cx - 0.03, cy - 0.03, 0), (cx + 0.03, cy + 0.03, 1.6), sheet("TN_Bark"))
         cube((cx - 0.08, cy - 0.1, 1.55), (cx + 0.08, cy + 0.1, 1.76), sheet("TN_Bone"))
 
+    elif name == "UtilityPole":
+        stick((cx, cy, 0), (cx + 0.05, cy, 7.4), 0.12, "TN_Bark")
+        for z_, w_ in ((6.9, 1.1), (6.2, 0.8)):
+            cube((cx - w_, cy - 0.06, z_), (cx + w_, cy + 0.06, z_ + 0.12), sheet("TN_Beam"))
+            for i in (-0.9, -0.45, 0.45, 0.9):
+                stick((cx + i * w_, cy, z_ + 0.1), (cx + i * w_, cy, z_ + 0.28), 0.04, "TN_Linen")
+        cube((cx + 0.1, cy - 0.2, 4.6), (cx + 0.5, cy + 0.2, 5.3), sheet("TN_Grey"))
+    elif name in ("Brazier", "Drum"):
+        for i in range(3):
+            a = i * 2.09
+            stick((cx + math.cos(a) * 0.3, cy + math.sin(a) * 0.3, 0), (cx + math.cos(a) * 0.12, cy + math.sin(a) * 0.12, 0.7), 0.02, "TN_Iron" if name == "Brazier" else "TN_Beam")
+        if name == "Drum":  # staves round, a hide over the top
+            for i in range(18):
+                a = i * math.tau / 18
+                stick((cx + math.cos(a) * 0.22, cy + math.sin(a) * 0.22, 0.5), (cx + math.cos(a) * 0.27, cy + math.sin(a) * 0.27, 0.98), 0.05, "TN_Beam")
+            lump(cx, cy, 0.98, (0.33, 0.33, 0.05), "TN_Hide", 3)
+        else:
+            stick((cx, cy, 0.62), (cx, cy, 0.82), 0.3, "TN_Rust")
+        if name == "Brazier":
+            for i in range(8):
+                lump(cx + rnd.gauss(0, 0.1), cy + rnd.gauss(0, 0.1), 0.84, (0.06, 0.05, 0.05), "TN_Fire_Glow" if i % 3 == 0 else "TN_Burnt", i)
+            lampx(cx, cy, 1.3, 14 * A.glow, (1, 0.4, 0.1))
+    elif name in ("WoodFiredGenerator", "ChemfuelGenerator"):
+        cube((cx - 0.92, cy - 0.7, 0), (cx + 0.92, cy + 0.7, 0.12), sheet("TN_Concrete"))
+        stick((cx - 0.8, cy, 0.75), (cx + 0.35, cy, 0.75), 0.5, "TN_Rust")
+        for i in range(5):
+            stick((cx - 0.75 + i * 0.26, cy, 0.75), (cx - 0.70 + i * 0.26, cy, 0.75), 0.53, "TN_Iron")
+        cube((cx + 0.4, cy - 0.45, 0.12), (cx + 0.88, cy + 0.45, 1.05), sheet("TN_Grey"))
+        stick((cx - 0.55, cy, 1.1), (cx - 0.55, cy, 2.9), 0.12, "TN_Rust")
+        for i in range(3):
+            stick((cx + 0.64, cy - 0.3 + i * 0.3, 1.05), (cx + 0.64, cy - 0.3 + i * 0.3, 1.25), 0.05, "TN_Linen")
+    elif name == "Cistern":
+        stick((cx, cy, 0), (cx, cy, 1.5), w * 0.45, "TN_Iron")
+        stick((cx, cy, 1.5), (cx, cy, 1.58), w * 0.47, "TN_Rust")
     elif "house" in t:
         stand_in(name, cx, cy, *full, 90 * t.get("rot", 0))
         if name == "StandingLamp":

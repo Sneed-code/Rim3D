@@ -48,6 +48,7 @@ enum class TownSiteKind : uint8_t {
     Field,        // a crop field (layout zone)
     Square,       // the town square (relaxing, market)
     Yard,         // an empty home plot: where the town grows (T9)
+    Shed,         // open shelter on posts: timber, carts, washing
     Count
 };
 
@@ -93,6 +94,7 @@ struct TownOrder {
     int keep = 0;
     std::string recipe;
     TownSiteKind at = TownSiteKind::Workshop;
+    std::string preset;  // the building it is made in (a smithy, a tailor's), empty: any of the kind
 };
 
 // One preset building as the town sees it (TownRules `presets`).
@@ -100,6 +102,7 @@ struct TownPresetInfo {
     TownSiteKind kind = TownSiteKind::Housing;
     int beds = 0;
     int guardPosts = 0;
+    bool open = false;                     // a roof on posts: no walls, no door, nothing put in it but what its plan says
     float buildWork = 0.0f;                // game seconds of construction to put it back up (T9)
     std::map<std::string, int> buildCost;  // materials to put it back up
 };
@@ -176,6 +179,7 @@ struct COLONY_API TownRules {
     std::map<std::string, int> hydroponicsCells;       // preset -> growing cells inside
     std::vector<TownRoleShare> roles;
     std::map<std::string, std::vector<TownOrder>> orders;          // by template
+    std::map<std::string, std::vector<TownOrder>> presetOrders;    // what a town with such a building makes there
     std::map<std::string, std::map<std::string, int>> startStock;  // by template
     std::vector<TownSiteKind> rebuildOrder;
     // Stamping a town on a map (towns step 2)
@@ -446,7 +450,7 @@ private:
     bool eat(Town& t, TownResident& r);
     bool hasFood(const Town& t) const;
     double workSpeed(const TownResident& r, TownSkill s) const;
-    uint32_t nearestSite(const Town& t, float x, float y, TownSiteKind kind) const;
+    uint32_t nearestSite(const Town& t, float x, float y, TownSiteKind kind, const std::string& preset = {}) const;
     void here(const Town& t, const TownResident& r, float& x, float& y) const;
     int keepOf(const Town& t, const std::string& thing) const;
     uint32_t nextRandom(Town& t, uint32_t bound);

@@ -381,6 +381,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         const std::string own = t != look.end() && t->is_object() ? simTownText(*t, kind.c_str()) : std::string();
         return own.empty() ? simTownText(look, plain) : own;
     };
+    std::vector<CellPos> shedRoofs;
     for (const TownSite& s : spec.sites) {
         const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, 0};
         if (s.kind == TownSiteKind::Field) {
@@ -407,11 +408,25 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             }
             continue;
         }
-        if (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4) {
+        const auto known = rules.presets.find(s.preset);
+        const bool open = known != rules.presets.end() && known->second.open;
+        if (!open && (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4)) {
             continue;
         }
-        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot) : std::string("Wall");
-        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind)) : std::string("Door");
+        const std::string purpose = townPurposeOf(s.preset);
+        if (open) {
+            // On posts, which stand among the plan's things: only its floor, and its roof once they are up.
+            const std::string floor = styled ? styleOf("floorOf", "floor", "Shed") : std::string();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    if (!floor.empty()) lay(CellPos{x, y, 0}, floor, simTownText(look, "floorStuff"));
+                    shedRoofs.push_back(CellPos{x, y, 0});
+                }
+            }
+            continue;
+        }
+        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot, purpose) : std::string("Wall");
+        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind), purpose) : std::string("Door");
         // The front door in the middle of the facing side (the gatehouse has one at the back too, into the town).
         std::vector<CellPos> doors;
         const auto doorOn = [&](char side) {
@@ -456,7 +471,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             bedsLeft = p->second.beds;
         }
         if (styled) {
-            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft})) {
+            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose})) {
                 build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, p.cell, p.rot);
             }
             continue;
@@ -555,6 +570,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             }
         }
     }
+    rooms_->addThinRoofs(shedRoofs);
     rooms_->roofAllNow();  // the town comes built: its rooms are roofed, not left for colonists to roof
     // Residents of a working role take real jobs (towns step 3); the rest stay brain-run.
     std::vector<uint32_t> workers;
@@ -1112,7 +1128,7 @@ void Sim::townBills(uint32_t townId) {
         // The town's bench for it, in a site of the order's kind.
         Entity bench = kNoEntity;
         for (const TownSite& s : t->sites) {
-            if (s.kind != order.at || s.destroyed) continue;
+            if (s.kind != order.at || s.destroyed || (!order.preset.empty() && s.preset != order.preset)) continue;
             const CellRect sr = simTownRect(*t, s);
             for (const auto [b, thing, owned, pos] : reg.view<const Thing, const TownOwned, const Position>().each()) {
                 if (bench == kNoEntity && owned.town == t->id && sr.contains(cellOf(pos)) && bills.canMake(thing.def, *recipe)) {

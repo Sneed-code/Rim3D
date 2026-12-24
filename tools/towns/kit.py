@@ -353,6 +353,7 @@ def main():
     import wear  # noqa: F401
     import races  # noqa: F401
     import races_more  # noqa: F401
+    import trades  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():
         if not want or any(name.startswith(w) for w in want):

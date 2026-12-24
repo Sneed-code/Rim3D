@@ -223,7 +223,7 @@ std::string TownBrain::saveText() const {
         j["stock"] = townCounts(t.stock);
         TownJson orders = TownJson::array();
         for (const TownOrder& o : t.orders) {
-            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}});
+            orders.push_back({{"thing", o.thing}, {"keep", o.keep}, {"recipe", o.recipe}, {"at", townSiteKindName(o.at)}, {"preset", o.preset}});
         }
         j["orders"] = std::move(orders);
         TownJson sites = TownJson::array();
@@ -335,6 +335,7 @@ bool TownBrain::loadText(const std::string& text, std::string& error) {
             order.keep = static_cast<int>(townInt(o, "keep"));
             order.recipe = townStr(o, "recipe");
             townSiteKindFromName(townStr(o, "at"), order.at);
+            order.preset = townStr(o, "preset");
             t.orders.push_back(std::move(order));
         }
         for (const TownJson& e : townArr(j, "sites")) {

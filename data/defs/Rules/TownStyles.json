@@ -9,24 +9,18 @@
     "pattern": "Ring",
     "tiers": [
      {
-      "size": [
-       62,
-       66
-      ],
+      "houses": 14,
+      "people": 14,
+      "weight": 2
+     },
+     {
+      "houses": 24,
+      "people": 22,
       "weight": 3
      },
      {
-      "size": [
-       68,
-       72
-      ],
-      "weight": 4
-     },
-     {
-      "size": [
-       76,
-       80
-      ],
+      "houses": 38,
+      "people": 30,
       "weight": 2
      },
      {
@@ -146,138 +140,6 @@
        8
       ],
       "ring": 0.42
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 1
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       4,
-       4
-      ],
-      "ring": 0.45,
-      "share": 2
-     },
-     {
-      "id": "shaman",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.8
-     },
-     {
-      "id": "workshop",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.3,
-      "share": 0.3
-     },
-     {
-      "id": "hut",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.7,
-      "share": 9
-     },
-     {
-      "id": "hut_small",
-      "preset": "tr_hut_small",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.85,
-      "share": 9
      }
     ],
     "fields": {
@@ -354,18 +216,6 @@
      },
      {
       "things": [
-       "TW_Pen"
-      ],
-      "where": "Yard",
-      "count": [
-       1,
-       2,
-       3
-      ],
-      "apart": 10
-     },
-     {
-      "things": [
        "TW_DryingRack",
        "TW_SkinFrame",
        "TW_SmokeRack",
@@ -373,9 +223,9 @@
       ],
       "where": "Yard",
       "count": [
-       5,
-       8,
-       11
+       1,
+       2,
+       3
       ],
       "apart": 4
      },
@@ -386,9 +236,9 @@
       ],
       "where": "Yard",
       "count": [
-       5,
-       9,
-       13
+       1,
+       2,
+       3
       ],
       "apart": 3
      },
@@ -398,9 +248,9 @@
       ],
       "where": "Yard",
       "count": [
-       2,
-       3,
-       5
+       1,
+       1,
+       1
       ],
       "apart": 6
      },
@@ -416,6 +266,55 @@
       ],
       "radius": 0.6,
       "stuff": "Leather_Plain"
+     },
+     {
+      "things": [
+       "TP_Stall_D"
+      ],
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_Baskets"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -430,6 +329,16 @@
         "kind": "Gable",
         "set": "TR",
         "rise": 1.0
+       },
+       {
+        "kind": "Hip",
+        "set": "TP_Reed",
+        "rise": 1.0
+       },
+       {
+        "kind": "Gable",
+        "set": "TP_Reed",
+        "rise": 1.0
        }
       ],
       "Seat": [
@@ -442,11 +351,16 @@
       "Clinic": [
        {
         "kind": "Hip",
-        "set": "TR",
+        "set": "TP_Reed",
         "rise": 1.0
        }
       ],
       "Mess": [
+       {
+        "kind": "Hip",
+        "set": "TP_Reed",
+        "rise": 1.0
+       },
        {
         "kind": "Hip",
         "set": "TR",
@@ -457,7 +371,7 @@
      "faces": {
       "default": [
        {
-        "weight": 3,
+        "weight": 2,
         "pieces": [
          "TR_WallMat_A",
          "TR_WallMat_B",
@@ -469,7 +383,7 @@
         "wall": "TW_WallMat"
        },
        {
-        "weight": 3,
+        "weight": 2,
         "pieces": [
          "TR_WallBam_A",
          "TR_WallBam_B",
@@ -489,6 +403,30 @@
         "window": "TR_WallMud_W",
         "corner": "TR_Corner_B",
         "wall": "TW_WallMud"
+       },
+       {
+        "weight": 3,
+        "pieces": [
+         "TP_Lime_WallMud_A",
+         "TP_Lime_WallMud_B",
+         "TP_Lime_WallMud_C"
+        ],
+        "window": "TP_Lime_WallMud_W",
+        "corner": "TR_Corner_B",
+        "wall": "TW_WallMud"
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Lizard_Wall_A",
+         "RT_Lizard_Wall_B",
+         "RT_Lizard_Wall_A",
+         "RT_Lizard_Wall_C",
+         "RT_Lizard_Wall_D"
+        ],
+        "window": "RT_Lizard_Wall_W",
+        "corner": "RT_Lizard_Corner",
+        "wall": "TW_WallSilt"
        }
       ],
       "Seat": [
@@ -516,6 +454,45 @@
         "window": "TR_WallMud_W",
         "corner": "TR_Corner_C",
         "wall": "TW_WallMud"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 2,
+        "pieces": [
+         "TR_WallMud_A",
+         "TR_WallMud_B",
+         "TR_WallMud_C"
+        ],
+        "window": "TR_WallMud_W",
+        "corner": "TR_Corner_B",
+        "wall": "TW_WallMud"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "RT_Lizard_Wall_A",
+         "RT_Lizard_Wall_B",
+         "RT_Lizard_Wall_A",
+         "RT_Lizard_Wall_C",
+         "RT_Lizard_Wall_D"
+        ],
+        "window": "RT_Lizard_Wall_W",
+        "corner": "RT_Lizard_Corner",
+        "wall": "TW_WallSilt"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "TR_WallBam_A",
+         "TR_WallBam_B",
+         "TR_WallBam_C"
+        ],
+        "window": "TR_WallBam_W",
+        "corner": "TR_Corner_A",
+        "wall": "TW_WallBamboo"
        }
       ]
      },
@@ -1137,6 +1114,25 @@
      "every": 21,
      "width": 3,
      "sway": 2.2
+    },
+    "level": "Tribal",
+    "words": {
+     "Table": "TW_TableClan",
+     "Seat": "TW_SeatClan",
+     "Bed": "TW_BedClan",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_WoodPile",
+     "Shelf": "ShelfSmall",
+     "Stove": "Campfire",
+     "Rack": "TW_ToolRack",
+     "Bench": "CraftingSpot",
+     "Fence": "TP_FenceWattle",
+     "Smoke": "TR_Crown_Smoke",
+     "Chimney": "TR_Crown_Smoke",
+     "Wreck": []
     }
    },
    "ClanGentle": {
@@ -1144,7 +1140,10 @@
     "factions": [
      "ClanGentle"
     ],
-    "label": "clan village"
+    "label": "clan village",
+    "more": {
+     "granary": 1.5
+    }
    },
    "ClanFierce": {
     "base": "Clan",
@@ -1160,27 +1159,6 @@
      7
     ],
     "tower": "TW_WatchTower",
-    "programAdd": [
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 2
-     }
-    ],
     "thingsAdd": [
      {
       "things": [
@@ -1205,7 +1183,10 @@
       ],
       "apart": 9
      }
-    ]
+    ],
+    "more": {
+     "barracks": 2
+    }
    },
    "ClanSavage": {
     "base": "Clan",
@@ -1223,27 +1204,6 @@
     "tower": "TW_WatchTower",
     "drop": [
      "trade"
-    ],
-    "programAdd": [
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       2,
-       2,
-       3
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 3
-     }
     ],
     "thingsAdd": [
      {
@@ -1283,7 +1243,10 @@
       ],
       "radius": 0.95
      }
-    ]
+    ],
+    "more": {
+     "barracks": 2
+    }
    },
    "Pirate": {
     "factions": [
@@ -1294,24 +1257,18 @@
     "pattern": "Track",
     "tiers": [
      {
-      "size": [
-       50,
-       54
-      ],
+      "houses": 14,
+      "people": 14,
+      "weight": 2
+     },
+     {
+      "houses": 24,
+      "people": 22,
       "weight": 3
      },
      {
-      "size": [
-       60,
-       64
-      ],
-      "weight": 3
-     },
-     {
-      "size": [
-       70,
-       74
-      ],
+      "houses": 38,
+      "people": 30,
       "weight": 2
      },
      {
@@ -1445,180 +1402,6 @@
        8
       ],
       "along": 0.75
-     },
-     {
-      "id": "power",
-      "preset": "pr_power",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       4,
-       4
-      ],
-      "along": 0.95,
-      "off": 8,
-      "share": 0.4
-     },
-     {
-      "id": "canteen",
-      "preset": "pr_canteen",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.5,
-      "share": 0.7
-     },
-     {
-      "id": "loot",
-      "preset": "pr_loot",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.8,
-      "share": 2
-     },
-     {
-      "id": "chop",
-      "preset": "pr_chop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "along": 0.3,
-      "share": 1.5
-     },
-     {
-      "id": "bar",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.45,
-      "share": 1.2
-     },
-     {
-      "id": "doc",
-      "preset": "pr_doc",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.6,
-      "share": 0.3
-     },
-     {
-      "id": "cells",
-      "preset": "pr_cells",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.95,
-      "off": 7,
-      "share": 0.7
-     },
-     {
-      "id": "bunk",
-      "preset": "pr_bunk",
-      "count": [
-       1,
-       2,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.2,
-      "share": 4
-     },
-     {
-      "id": "shack",
-      "preset": "pr_shack",
-      "count": [
-       3,
-       5,
-       8
-      ],
-      "frontage": [
-       6,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": -1,
-      "off": 4,
-      "share": 14
      }
     ],
     "fields": {
@@ -1809,8 +1592,8 @@
       "where": "Yard",
       "count": [
        1,
-       2,
-       3
+       1,
+       1
       ],
       "apart": 9
      },
@@ -1833,9 +1616,9 @@
       ],
       "where": "Yard",
       "count": [
-       4,
-       6,
-       9
+       1,
+       2,
+       2
       ],
       "apart": 7
      },
@@ -1846,8 +1629,8 @@
       "where": "Yard",
       "count": [
        1,
-       2,
-       3
+       1,
+       1
       ],
       "apart": 10
      },
@@ -1888,11 +1671,62 @@
       ],
       "where": "Yard",
       "count": [
-       14,
-       26,
-       38
+       4,
+       6,
+       10
       ],
       "apart": 2
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -1989,6 +1823,34 @@
         "window": "PR_WallBox_W",
         "corner": "PR_Corner_Box",
         "wall": "TW_WallContainer"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Imp_Wall_A",
+         "RT_Imp_Wall_B",
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
+        ],
+        "window": "RT_Imp_Wall_W",
+        "corner": "RT_Imp_Corner",
+        "wall": "TW_WallBrick"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -2637,7 +2499,37 @@
      "every": 22,
      "width": 3,
      "sway": 2.5
-    }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_CrateStack",
+     "Jar": "TP_Barrels",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "PR_Crown_Stacks",
+     "Chimney": [
+      "TP_Crown_Chimney_Pipe",
+      "TP_Crown_Chimney_Brick"
+     ],
+     "Wreck": "TW_Wreck",
+     "Awning": "PR_Awn_Tarp"
+    },
+    "post": "TP_PostSteel",
+    "beam": "TP_BeamSteel",
+    "skip": [
+     "school",
+     "shrine",
+     "washhouse"
+    ]
    },
    "Concord": {
     "factions": [
@@ -2647,24 +2539,18 @@
     "pattern": "Axis",
     "tiers": [
      {
-      "size": [
-       70,
-       70
-      ],
+      "houses": 14,
+      "people": 14,
       "weight": 2
      },
      {
-      "size": [
-       72,
-       72
-      ],
+      "houses": 24,
+      "people": 22,
       "weight": 3
      },
      {
-      "size": [
-       84,
-       84
-      ],
+      "houses": 38,
+      "people": 30,
       "weight": 2
      },
      {
@@ -2825,188 +2711,6 @@
        12
       ],
       "centre": true
-     },
-     {
-      "id": "barracks",
-      "preset": "cr_barracks",
-      "count": [
-       2,
-       2,
-       2
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "pair": true,
-      "share": 3
-     },
-     {
-      "id": "refectory",
-      "preset": "cr_refectory",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1
-     },
-     {
-      "id": "infirmary",
-      "preset": "cr_infirmary",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 0.5
-     },
-     {
-      "id": "depot",
-      "preset": "cr_depot",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       10,
-       10
-      ],
-      "share": 2
-     },
-     {
-      "id": "arsenal",
-      "preset": "cr_arsenal",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       10,
-       10
-      ],
-      "share": 1.5
-     },
-     {
-      "id": "quarters",
-      "preset": "cr_quarters",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "pair": true,
-      "share": 9
-     },
-     {
-      "id": "gardens",
-      "preset": "cr_gardens",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1.5
-     },
-     {
-      "id": "reactor",
-      "preset": "cr_reactor",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 0.4
-     },
-     {
-      "id": "lounge",
-      "preset": "cr_lounge",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1.2
-     },
-     {
-      "id": "lab",
-      "preset": "cr_lab",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1
      }
     ],
     "fields": {
@@ -3114,9 +2818,9 @@
       ],
       "where": "Yard",
       "count": [
-       4,
-       7,
-       10
+       1,
+       2,
+       2
       ],
       "apart": 5
      }
@@ -3984,7 +3688,31 @@
      "kind": "Cross",
      "every": 33,
      "width": 4
-    }
+    },
+    "level": "Spacer",
+    "words": {
+     "Table": "TW_TableConcord",
+     "Seat": "TW_SeatConcord",
+     "Bed": "TW_BedConcord",
+     "Lamp": "StandingLamp",
+     "Crate": "TW_SupplyCrate",
+     "Jar": "TW_StonePlanter",
+     "Heap": "TW_StonePlanter",
+     "Fuel": "TW_SupplyCrate",
+     "Shelf": "Shelf",
+     "Stove": "ElectricStove",
+     "Rack": "ToolCabinet",
+     "Bench": "MachiningTable",
+     "Fence": "TP_FenceSteel",
+     "Smoke": "CR_Top_Stack",
+     "Chimney": "CR_Top_Unit",
+     "Wreck": [],
+     "Awning": []
+    },
+    "noSigns": true,
+    "ceiling": "-",
+    "post": "TP_PostSteel",
+    "beam": "TP_BeamSteel"
    },
    "PartyLine": {
     "factions": [
@@ -3994,19 +3722,24 @@
     "pattern": "Ring",
     "tiers": [
      {
-      "houses": 10,
+      "houses": 16,
       "people": 14,
+      "weight": 2
+     },
+     {
+      "houses": 24,
+      "people": 22,
       "weight": 3
      },
      {
-      "houses": 20,
-      "people": 24,
+      "houses": 38,
+      "people": 30,
       "weight": 2
      },
      {
       "houses": 60,
       "people": 46,
-      "weight": 1
+      "weight": 2
      }
     ],
     "band": 1,
@@ -4150,27 +3883,7 @@
        4,
        4
       ],
-      "ring": 0.5,
-      "share": 0.6
-     },
-     {
-      "id": "canteen",
-      "preset": "pl_canteen",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 0.8
+      "ring": 0.5
      },
      {
       "id": "spares",
@@ -4188,27 +3901,7 @@
        6,
        6
       ],
-      "ring": 0.5,
-      "share": 2
-     },
-     {
-      "id": "joiners",
-      "preset": "pl_joiners",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "ring": 0.4,
-      "share": 1.6
+      "ring": 0.5
      },
      {
       "id": "sealing",
@@ -4226,8 +3919,7 @@
        6,
        6
       ],
-      "ring": 0.2,
-      "share": 0.4
+      "ring": 0.2
      },
      {
       "id": "booths",
@@ -4245,8 +3937,7 @@
        6,
        6
       ],
-      "ring": 0.2,
-      "share": 2
+      "ring": 0.2
      },
      {
       "id": "waiting",
@@ -4264,65 +3955,7 @@
        6,
        6
       ],
-      "ring": 0.15,
-      "share": 0.6
-     },
-     {
-      "id": "bunk",
-      "preset": "pl_bunk",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 3.5
-     },
-     {
-      "id": "house",
-      "preset": "pl_house",
-      "count": [
-       2,
-       3,
-       3
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 8
-     },
-     {
-      "id": "house_small",
-      "preset": "pl_house_small",
-      "count": [
-       1,
-       2,
-       2
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.75,
-      "share": 7
+      "ring": 0.15
      }
     ],
     "fields": {
@@ -4473,9 +4106,9 @@
       ],
       "where": "Yard",
       "count": [
-       5,
-       9,
-       9
+       1,
+       2,
+       2
       ],
       "apart": 4
      },
@@ -4517,6 +4150,18 @@
         "set": "LR",
         "rise": 0.5
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       }
       ]
      },
      "faces": {
@@ -4545,6 +4190,18 @@
         "window": "LR_WallTile_W",
         "corner": "LR_Corner_Tile",
         "wall": "TW_WallTile"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "RT_Imp_Wall_A",
+         "RT_Imp_Wall_B",
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
+        ],
+        "window": "RT_Imp_Wall_W",
+        "corner": "RT_Imp_Corner",
+        "wall": "TW_WallBrick"
        }
       ],
       "Seat": [
@@ -4617,6 +4274,34 @@
         "window": "LR_WallTar_W",
         "corner": "LR_Corner_Tar",
         "wall": "TW_WallTar"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Imp_Wall_A",
+         "RT_Imp_Wall_B",
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
+        ],
+        "window": "RT_Imp_Wall_W",
+        "corner": "RT_Imp_Corner",
+        "wall": "TW_WallBrick"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -5234,7 +4919,40 @@
      "every": 20,
      "width": 3,
      "sway": 0
-    }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_CrateStack",
+     "Jar": "TP_Barrels",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "PR_Crown_Stacks",
+     "Chimney": [
+      "TP_Crown_Chimney_Pipe",
+      "TP_Crown_Chimney_Brick"
+     ],
+     "Wreck": "TW_Wreck",
+     "Awning": "PR_Awn_Tarp"
+    },
+    "spread": 1.3,
+    "post": "TP_PostSteel",
+    "beam": "TP_BeamSteel",
+    "skip": [
+     "tavern",
+     "market",
+     "shrine",
+     "school",
+     "washhouse"
+    ]
    },
    "ThirdShift": {
     "base": "Clan",
@@ -5395,176 +5113,6 @@
        8
       ],
       "ring": 0.42
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 1
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.45,
-      "share": 2
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.8
-     },
-     {
-      "id": "workshop",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.3,
-      "share": 0.3
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.4,
-      "share": 1
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 2
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.7,
-      "share": 9
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.85,
-      "share": 8
      }
     ],
     "fields": {
@@ -5701,9 +5249,9 @@
       ],
       "where": "Yard",
       "count": [
-       6,
-       12,
-       22
+       2,
+       3,
+       6
       ],
       "apart": 4
      },
@@ -5713,11 +5261,62 @@
       ],
       "where": "Yard",
       "count": [
-       2,
-       5,
-       8
+       1,
+       1,
+       2
       ],
       "apart": 5
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -5737,6 +5336,11 @@
         "kind": "Shed",
         "set": "RT_Drow",
         "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
        }
       ],
       "Seat": [
@@ -5745,22 +5349,77 @@
         "set": "RT_Drow",
         "rise": 0.5
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       }
       ]
      },
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 4,
         "pieces": [
          "RT_Drow_Wall_A",
          "RT_Drow_Wall_B",
-         "RT_Drow_Wall_A",
          "RT_Drow_Wall_C",
          "RT_Drow_Wall_D"
         ],
         "window": "RT_Drow_Wall_W",
         "corner": "RT_Drow_Corner",
         "wall": "TW_WallRubble"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "RT_Panther_Wall_A",
+         "RT_Panther_Wall_B",
+         "RT_Panther_Wall_C"
+        ],
+        "window": "RT_Panther_Wall_W",
+        "corner": "RT_Panther_Corner",
+        "wall": "TW_WallFramed"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
+       }
+      ],
+      "Upper": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -6320,6 +5979,33 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "smithy": 2,
+     "powerhouse": 1
     }
    },
    "NinthDock": {
@@ -6476,179 +6162,6 @@
        8
       ],
       "along": 0.75
-     },
-     {
-      "id": "canteen",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.5,
-      "share": 0.8
-     },
-     {
-      "id": "store",
-      "preset": "pr_loot",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.8,
-      "share": 2.5
-     },
-     {
-      "id": "works",
-      "preset": "pr_chop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "along": 0.3,
-      "share": 1.5
-     },
-     {
-      "id": "bar",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.45,
-      "share": 1.2
-     },
-     {
-      "id": "doc",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.6,
-      "share": 0.3
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.4,
-      "share": 0.3
-     },
-     {
-      "id": "bunk",
-      "preset": "pr_bunk",
-      "count": [
-       1,
-       2,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.2,
-      "share": 4
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": -1,
-      "off": 4,
-      "share": 8
-     },
-     {
-      "id": "house_small",
-      "preset": "pr_shack",
-      "count": [
-       1,
-       2,
-       3
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": -1,
-      "off": 4,
-      "share": 6
      }
     ],
     "fields": {
@@ -6781,9 +6294,9 @@
       ],
       "where": "Yard",
       "count": [
-       8,
-       18,
-       34
+       2,
+       4,
+       8
       ],
       "apart": 3
      },
@@ -6794,8 +6307,8 @@
       "where": "Yard",
       "count": [
        1,
-       2,
-       3
+       1,
+       1
       ],
       "apart": 9
      },
@@ -6810,6 +6323,57 @@
        4
       ],
       "apart": 12
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -6829,6 +6393,16 @@
         "kind": "Gable",
         "set": "RT_Orc",
         "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Drow",
+        "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
        }
       ],
       "Seat": [
@@ -6837,22 +6411,104 @@
         "set": "RT_Orc",
         "rise": 0.5
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       }
       ]
      },
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 4,
         "pieces": [
          "RT_Orc_Wall_A",
          "RT_Orc_Wall_B",
-         "RT_Orc_Wall_A",
          "RT_Orc_Wall_C",
          "RT_Orc_Wall_D"
         ],
         "window": "RT_Orc_Wall_W",
         "corner": "RT_Orc_Corner",
         "wall": "TW_WallLogs"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
+       }
+      ],
+      "Upper": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -7419,6 +7075,34 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_CrateStack",
+     "Jar": "TP_Barrels",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "PR_Crown_Stacks",
+     "Chimney": [
+      "TP_Crown_Chimney_Pipe",
+      "TP_Crown_Chimney_Brick"
+     ],
+     "Wreck": "TW_Wreck",
+     "Awning": "PR_Awn_Tarp"
+    },
+    "more": {
+     "warehouse": 2,
+     "tavern": 1.5,
+     "timber_shed": 2
     }
    },
    "Stokehold": {
@@ -7580,170 +7264,6 @@
        10
       ],
       "centre": true
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       2,
-       2,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "pair": true,
-      "share": 3
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 1
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 0.5
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 2
-     },
-     {
-      "id": "works",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 0.4
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "pair": true,
-      "share": 7
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       1,
-       2,
-       3
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 6
      }
     ],
     "fields": {
@@ -7891,9 +7411,9 @@
       ],
       "where": "Yard",
       "count": [
-       6,
-       14,
-       26
+       2,
+       4,
+       6
       ],
       "apart": 4
      },
@@ -7904,8 +7424,8 @@
       "where": "Yard",
       "count": [
        1,
-       2,
-       3
+       1,
+       1
       ],
       "apart": 9
      },
@@ -7915,11 +7435,62 @@
       ],
       "where": "Yard",
       "count": [
-       2,
-       4,
-       7
+       1,
+       1,
+       2
       ],
       "apart": 6
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       2,
+       3,
+       5
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -7939,6 +7510,16 @@
         "kind": "Shed",
         "set": "RT_Imp",
         "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Drow",
+        "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Drow",
+        "rise": 0.5
        }
       ],
       "Seat": [
@@ -7947,25 +7528,78 @@
         "set": "RT_Imp",
         "rise": 0.5
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Drow",
+        "rise": 0.5
+       }
       ]
      },
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 4,
         "pieces": [
          "RT_Imp_Wall_A",
          "RT_Imp_Wall_B",
-         "RT_Imp_Wall_A",
-         "RT_Imp_Wall_D",
-         "RT_Imp_Wall_A"
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
         ],
         "window": "RT_Imp_Wall_W",
         "corner": "RT_Imp_Corner",
         "wall": "TW_WallBrick"
+       },
+       {
+        "weight": 4,
+        "pieces": [
+         "RT_Panther_Wall_A",
+         "RT_Panther_Wall_B",
+         "RT_Panther_Wall_C"
+        ],
+        "window": "RT_Panther_Wall_W",
+        "corner": "RT_Panther_Corner",
+        "wall": "TW_WallFramed"
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ],
-      "Mess": [
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
+       }
+      ],
+      "Stone": [
        {
         "weight": 1,
         "pieces": [
@@ -7979,18 +7613,29 @@
         "wall": "TW_WallBrick"
        }
       ],
-      "Workshop": [
+      "Upper": [
        {
-        "weight": 1,
+        "weight": 2,
         "pieces": [
-         "RT_Imp_Wall_A",
-         "RT_Imp_Wall_C",
-         "RT_Imp_Wall_B",
-         "RT_Imp_Wall_D"
+         "RT_Panther_Wall_A",
+         "RT_Panther_Wall_B",
+         "RT_Panther_Wall_C"
         ],
-        "window": "RT_Imp_Wall_W",
-        "corner": "RT_Imp_Corner",
-        "wall": "TW_WallBrick"
+        "window": "RT_Panther_Wall_W",
+        "corner": "RT_Panther_Corner",
+        "wall": "TW_WallFramed"
+       },
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -8526,6 +8171,34 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "smithy": 2,
+     "bakery": 2,
+     "potter": 2
     }
    },
    "Ropewalk": {
@@ -8672,176 +8345,6 @@
        8
       ],
       "ring": 0.42
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 1
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.45,
-      "share": 2
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.8
-     },
-     {
-      "id": "workshop",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.3,
-      "share": 0.3
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.4,
-      "share": 1
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 2
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.7,
-      "share": 9
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.85,
-      "share": 8
      }
     ],
     "things": [
@@ -8943,9 +8446,9 @@
       ],
       "where": "Yard",
       "count": [
-       7,
-       14,
-       26
+       2,
+       4,
+       6
       ],
       "apart": 4
      },
@@ -8955,11 +8458,62 @@
       ],
       "where": "Yard",
       "count": [
-       2,
-       4,
-       7
+       1,
+       1,
+       2
       ],
       "apart": 5
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       2,
+       3
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_Baskets"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -8973,6 +8527,16 @@
        {
         "kind": "Gable",
         "set": "TR",
+        "rise": 1.0
+       },
+       {
+        "kind": "Hip",
+        "set": "TP_Reed",
+        "rise": 1.0
+       },
+       {
+        "kind": "Gable",
+        "set": "TP_Reed",
         "rise": 1.0
        }
       ],
@@ -9005,7 +8569,8 @@
         "pieces": [
          "PR_WallPlank_A",
          "PR_WallPlank_B",
-         "PR_WallPlank_C"
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
         ],
         "window": "PR_WallPlank_W",
         "corner": "PR_Corner",
@@ -9021,6 +8586,17 @@
         "window": "TR_WallBam_W",
         "corner": "TR_Corner_A",
         "wall": "TW_WallBamboo"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "TR_WallMud_A",
+         "TR_WallMud_B",
+         "TR_WallMud_C"
+        ],
+        "window": "TR_WallMud_W",
+        "corner": "TR_Corner_B",
+        "wall": "TW_WallMud"
        }
       ],
       "Seat": [
@@ -9034,6 +8610,20 @@
         "window": "TR_WallBam_W",
         "corner": "TR_Corner_A",
         "wall": "TW_WallBamboo"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Imp_Wall_A",
+         "RT_Imp_Wall_B",
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
+        ],
+        "window": "RT_Imp_Wall_W",
+        "corner": "RT_Imp_Corner",
+        "wall": "TW_WallBrick"
        }
       ]
      },
@@ -9613,6 +9203,33 @@
       "max": 7,
       "chance": 0.92
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TableClan",
+     "Seat": "TW_SeatClan",
+     "Bed": "TW_BedClan",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "tailor": 3,
+     "timber_shed": 2
     }
    },
    "Gamekeepers": {
@@ -9771,170 +9388,6 @@
        10
       ],
       "centre": true
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       2,
-       2,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "pair": true,
-      "share": 3
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 1
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 0.5
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 2
-     },
-     {
-      "id": "works",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       12,
-       12
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 0.4
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "share": 1
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "pair": true,
-      "share": 7
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       1,
-       2,
-       3
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "share": 6
      }
     ],
     "fields": {
@@ -10067,23 +9520,62 @@
       ],
       "where": "Yard",
       "count": [
-       7,
-       14,
-       26
+       2,
+       4,
+       6
       ],
       "apart": 4
      },
      {
       "things": [
-       "TW_Pen"
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
       ],
-      "where": "Yard",
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
       "count": [
        1,
-       2,
-       4
+       1,
+       1,
+       2
       ],
-      "apart": 10
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -10098,6 +9590,16 @@
         "kind": "Gable",
         "set": "RT_Panther",
         "rise": 1.0
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
        }
       ],
       "Seat": [
@@ -10106,22 +9608,86 @@
         "set": "RT_Panther",
         "rise": 1.0
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       },
+       {
+        "kind": "Shed",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       }
       ]
      },
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 4,
         "pieces": [
          "RT_Panther_Wall_A",
          "RT_Panther_Wall_B",
-         "RT_Panther_Wall_A",
-         "RT_Panther_Wall_C",
-         "RT_Panther_Wall_D"
+         "RT_Panther_Wall_C"
         ],
         "window": "RT_Panther_Wall_W",
         "corner": "RT_Panther_Corner",
         "wall": "TW_WallFramed"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Wolf_Wall_A",
+         "RT_Wolf_Wall_B",
+         "RT_Wolf_Wall_A",
+         "RT_Wolf_Wall_C",
+         "RT_Wolf_Wall_A"
+        ],
+        "window": "RT_Wolf_Wall_W",
+        "corner": "RT_Wolf_Corner",
+        "wall": "TW_WallBoards"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Wolf_Wall_A",
+         "RT_Wolf_Wall_B",
+         "RT_Wolf_Wall_A",
+         "RT_Wolf_Wall_C",
+         "RT_Wolf_Wall_A"
+        ],
+        "window": "RT_Wolf_Wall_W",
+        "corner": "RT_Wolf_Corner",
+        "wall": "TW_WallBoards"
        }
       ]
      },
@@ -10692,6 +10258,34 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TableClan",
+     "Seat": "TW_SeatClan",
+     "Bed": "TW_BedClan",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "butcher": 2,
+     "tannery": 2,
+     "pens": 2
     }
    },
    "OverlandPost": {
@@ -10844,179 +10438,6 @@
        8
       ],
       "along": 0.75
-     },
-     {
-      "id": "canteen",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.5,
-      "share": 0.8
-     },
-     {
-      "id": "store",
-      "preset": "pr_loot",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.8,
-      "share": 2.5
-     },
-     {
-      "id": "works",
-      "preset": "pr_chop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       8,
-       8
-      ],
-      "along": 0.3,
-      "share": 1.5
-     },
-     {
-      "id": "bar",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.45,
-      "share": 1.2
-     },
-     {
-      "id": "doc",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.6,
-      "share": 0.3
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.4,
-      "share": 0.3
-     },
-     {
-      "id": "bunk",
-      "preset": "pr_bunk",
-      "count": [
-       1,
-       2,
-       2
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": 0.2,
-      "share": 4
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": -1,
-      "off": 4,
-      "share": 8
-     },
-     {
-      "id": "house_small",
-      "preset": "pr_shack",
-      "count": [
-       1,
-       2,
-       3
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "along": -1,
-      "off": 4,
-      "share": 6
      }
     ],
     "fields": {
@@ -11174,23 +10595,62 @@
       ],
       "where": "Yard",
       "count": [
-       8,
-       16,
-       30
+       2,
+       4,
+       8
       ],
       "apart": 4
      },
      {
       "things": [
-       "TW_Pen"
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
       ],
-      "where": "Yard",
+      "where": "Square",
+      "count": [
+       0,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
       "count": [
        1,
-       2,
-       3
+       1,
+       1,
+       2
       ],
-      "apart": 10
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -11210,9 +10670,31 @@
         "kind": "Shed",
         "set": "RT_Wolf",
         "rise": 0.7
+       },
+       {
+        "kind": "Gable",
+        "set": "RT_Drow",
+        "rise": 0.5
        }
       ],
       "Seat": [
+       {
+        "kind": "Gable",
+        "set": "RT_Wolf",
+        "rise": 0.7
+       }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       },
        {
         "kind": "Gable",
         "set": "RT_Wolf",
@@ -11223,7 +10705,7 @@
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 4,
         "pieces": [
          "RT_Wolf_Wall_A",
          "RT_Wolf_Wall_B",
@@ -11234,6 +10716,30 @@
         "window": "RT_Wolf_Wall_W",
         "corner": "RT_Wolf_Corner",
         "wall": "TW_WallBoards"
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "RT_Orc_Wall_A",
+         "RT_Orc_Wall_B",
+         "RT_Orc_Wall_C",
+         "RT_Orc_Wall_D"
+        ],
+        "window": "RT_Orc_Wall_W",
+        "corner": "RT_Orc_Corner",
+        "wall": "TW_WallLogs"
        }
       ],
       "Storage": [
@@ -11276,6 +10782,20 @@
         "window": "RT_Wolf_Wall_W",
         "corner": "RT_Wolf_Corner",
         "wall": "TW_WallBoards"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Drow_Wall_A",
+         "RT_Drow_Wall_B",
+         "RT_Drow_Wall_C",
+         "RT_Drow_Wall_D"
+        ],
+        "window": "RT_Drow_Wall_W",
+        "corner": "RT_Drow_Corner",
+        "wall": "TW_WallRubble"
        }
       ]
      },
@@ -11860,6 +11380,33 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TableClan",
+     "Seat": "TW_SeatClan",
+     "Bed": "TW_BedClan",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "stable": 3,
+     "warehouse": 1.5
     }
    },
    "SixpennyFair": {
@@ -12016,176 +11563,6 @@
        8
       ],
       "ring": 0.42
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 1
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.45,
-      "share": 2
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.8
-     },
-     {
-      "id": "workshop",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.3,
-      "share": 0.3
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.4,
-      "share": 1
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 2
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.7,
-      "share": 9
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.85,
-      "share": 8
      }
     ],
     "fields": {
@@ -12281,9 +11658,9 @@
       ],
       "where": "Yard",
       "count": [
-       3,
-       6,
-       12
+       1,
+       2,
+       3
       ],
       "apart": 9
      },
@@ -12321,11 +11698,62 @@
       ],
       "where": "Yard",
       "count": [
-       6,
-       14,
-       26
+       2,
+       4,
+       6
       ],
       "apart": 3
+     },
+     {
+      "things": [
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C"
+      ],
+      "where": "Square",
+      "count": [
+       2,
+       3,
+       4,
+       7
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_CrateStack"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -12348,6 +11776,23 @@
        }
       ],
       "Seat": [
+       {
+        "kind": "Gable",
+        "set": "RT_Fox",
+        "rise": 0.8
+       }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "PR",
+        "rise": 0.25
+       },
+       {
+        "kind": "Shed",
+        "set": "PR",
+        "rise": 0.25
+       },
        {
         "kind": "Gable",
         "set": "RT_Fox",
@@ -12389,6 +11834,34 @@
         "window": "RT_Fox_WallCream_W",
         "corner": "RT_Fox_Corner_Cream",
         "wall": "TW_WallShow"
+       }
+      ],
+      "Stone": [
+       {
+        "weight": 1,
+        "pieces": [
+         "RT_Imp_Wall_A",
+         "RT_Imp_Wall_B",
+         "RT_Imp_Wall_C",
+         "RT_Imp_Wall_D"
+        ],
+        "window": "RT_Imp_Wall_W",
+        "corner": "RT_Imp_Corner",
+        "wall": "TW_WallBrick"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "PR_WallPlank_A",
+         "PR_WallPlank_B",
+         "PR_WallPlank_C",
+         "PR_WallSheet_C"
+        ],
+        "window": "PR_WallPlank_W",
+        "corner": "PR_Corner",
+        "wall": "TW_WallPlank"
        }
       ]
      },
@@ -12947,6 +12420,34 @@
        ]
       }
      }
+    },
+    "level": "Industrial",
+    "words": {
+     "Table": "TW_TablePirate",
+     "Seat": "TW_SeatPirate",
+     "Bed": "TW_BedPirate",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_CoalHeap",
+     "Shelf": "ShelfSmall",
+     "Stove": "FueledStove",
+     "Rack": "ToolCabinet",
+     "Bench": "TW_Workbench",
+     "Fence": "TP_FenceRail",
+     "Smoke": "TP_Crown_Chimney_Brick",
+     "Chimney": [
+      "TP_Crown_Chimney_Brick",
+      "TP_Crown_Chimney_Stone"
+     ],
+     "Wreck": "TW_Wagon",
+     "Awning": "RT_Fox_Awn_Stall"
+    },
+    "more": {
+     "market": 2,
+     "tavern": 1.5,
+     "store_general": 1.5
     }
    },
    "SluiceBoard": {
@@ -13099,176 +12600,6 @@
        8
       ],
       "ring": 0.42
-     },
-     {
-      "id": "cook",
-      "preset": "tr_cook",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.35,
-      "share": 1
-     },
-     {
-      "id": "store",
-      "preset": "tr_store",
-      "count": [
-       1,
-       1,
-       2
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.45,
-      "share": 2
-     },
-     {
-      "id": "healer",
-      "preset": "tr_shaman",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.8
-     },
-     {
-      "id": "workshop",
-      "preset": "tr_workshop",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.5,
-      "share": 1.5
-     },
-     {
-      "id": "trade",
-      "preset": "tr_trade",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.3,
-      "share": 0.3
-     },
-     {
-      "id": "room",
-      "preset": "pr_bar",
-      "count": [
-       0,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.4,
-      "share": 1
-     },
-     {
-      "id": "lodge",
-      "preset": "tr_lodge",
-      "count": [
-       1,
-       1,
-       1
-      ],
-      "frontage": [
-       10,
-       10
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.6,
-      "share": 2
-     },
-     {
-      "id": "house",
-      "preset": "tr_hut",
-      "count": [
-       2,
-       4,
-       6
-      ],
-      "frontage": [
-       8,
-       8
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.7,
-      "share": 9
-     },
-     {
-      "id": "house_small",
-      "preset": "tr_hut_small",
-      "count": [
-       2,
-       3,
-       5
-      ],
-      "frontage": [
-       6,
-       6
-      ],
-      "depth": [
-       6,
-       6
-      ],
-      "ring": 0.85,
-      "share": 8
      }
     ],
     "fields": {
@@ -13380,11 +12711,60 @@
       ],
       "where": "Yard",
       "count": [
-       8,
-       16,
-       30
+       2,
+       4,
+       8
       ],
       "apart": 4
+     },
+     {
+      "things": [
+       "TP_Stall_D"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       2,
+       3
+      ],
+      "apart": 4,
+      "radius": 0.75
+     },
+     {
+      "things": [
+       "TP_Cart"
+      ],
+      "where": "Square",
+      "count": [
+       1,
+       1,
+       1,
+       2
+      ],
+      "apart": 4,
+      "radius": 0.8
+     },
+     {
+      "things": [
+       "TP_Barrels",
+       "TP_Sacks",
+       "TW_Baskets"
+      ],
+      "where": "Beside",
+      "of": [
+       "TP_Stall_D",
+       "TP_Stall_A",
+       "TP_Stall_B",
+       "TP_Stall_C",
+       "TP_Cart"
+      ],
+      "count": [
+       1,
+       3,
+       5,
+       8
+      ]
      }
     ],
     "dress": {
@@ -13402,12 +12782,34 @@
         "set": "RT_Lizard",
         "rise": 0
        }
+      ],
+      "Boards": [
+       {
+        "kind": "Gable",
+        "set": "TR",
+        "rise": 1.0
+       },
+       {
+        "kind": "Hip",
+        "set": "TR",
+        "rise": 1.0
+       },
+       {
+        "kind": "Gable",
+        "set": "TP_Reed",
+        "rise": 1.0
+       },
+       {
+        "kind": "Hip",
+        "set": "TP_Reed",
+        "rise": 1.0
+       }
       ]
      },
      "faces": {
       "default": [
        {
-        "weight": 1,
+        "weight": 5,
         "pieces": [
          "RT_Lizard_Wall_A",
          "RT_Lizard_Wall_B",
@@ -13418,6 +12820,19 @@
         "window": "RT_Lizard_Wall_W",
         "corner": "RT_Lizard_Corner",
         "wall": "TW_WallSilt"
+       }
+      ],
+      "Boards": [
+       {
+        "weight": 3,
+        "pieces": [
+         "TR_WallBam_A",
+         "TR_WallBam_B",
+         "TR_WallBam_C"
+        ],
+        "window": "TR_WallBam_W",
+        "corner": "TR_Corner_A",
+        "wall": "TW_WallBamboo"
        }
       ]
      },
@@ -13994,6 +13409,29 @@
        ]
       }
      }
+    },
+    "level": "Tribal",
+    "words": {
+     "Table": "TW_TableClan",
+     "Seat": "TW_SeatClan",
+     "Bed": "TW_BedClan",
+     "Lamp": "TorchLamp",
+     "Crate": "TW_Baskets",
+     "Jar": "TW_Jars",
+     "Heap": "TW_WoodPile",
+     "Fuel": "TW_WoodPile",
+     "Shelf": "ShelfSmall",
+     "Stove": "Campfire",
+     "Rack": "TW_ToolRack",
+     "Bench": "CraftingSpot",
+     "Fence": "TP_FenceWattle",
+     "Smoke": "TR_Crown_Smoke",
+     "Chimney": "TR_Crown_Smoke",
+     "Wreck": []
+    },
+    "more": {
+     "granary": 2,
+     "potter": 2
     }
    }
   },

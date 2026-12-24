@@ -19,9 +19,29 @@ The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign i
 ## How big
 
 sneed, 2026-12-24: "lets do 60 then. for towns." The largest tier of every style has **60 houses** (`houses` in the tier; one number a style) and is
-106 to 137 m across. The smaller tiers are outposts. People do not grow with the houses: `people` is the most who live there (42 to 54), so many houses stand empty, are
+about 125 to 195 m across (yards and lanes included). The smaller tiers are outposts. People do not grow with the houses: `people` is the most who live there (42 to 54), so many houses stand empty, are
 sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
-Planning a full town takes under a second, its look about one second more.
+Planning a full town takes 2 to 6 seconds in the cloud (once, when the town is first made), its look about one second more.
+
+## What a town is made of
+
+sneed, 2026-12-24: a town "has buildings etc of varied purpose function", colony things too where its craft allows. One list for everybody,
+`data/defs/Rules/TownPurposes.json`: 45 purposes, each with a block for every level of craft that has it (`count` for towns of 14, 24, 38 and 60 houses, `share` for
+filling up). A style only says its `level`, its own things for the list's `$Names` (`words`), and what to `skip` or have `more` of.
+
+- **Tribal**: small home, home, long family house, smallholding, market, trading house, tailor's, butcher's, bakehouse, cookhouse, tavern, washhouse, smithy, joiner's yard, tannery, pottery, warehouse, granary, barn, pens, timber shed, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, store of the old things, well, lean-to.
+- **Industrial**: small home, home, long family house, house of two floors, smallholding, market, trading house, general store, tailor's, butcher's, bakehouse, cookhouse, tavern, washhouse, smithy, joiner's yard, tannery, pottery, machine shop, mill, warehouse, granary, cold store, barn, stable, pens, timber shed, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, schoolroom, well, water tower, wind pump, power house, solar field, radio hut, lean-to.
+- **Spacer**: small home, home, long family house, house of two floors, market, trading house, general store, tailor's, cookhouse, tavern, machine shop, warehouse, cold store, growing hall, healer's house, barracks, guardhouse, lockup, meeting house of the dead, graveyard, laboratory, water tower, solar field, exercise hall, lean-to.
+
+What a purpose says: size, how near the middle it stands (`ring`), storeys, how steep the roof, what crowns it (chimney, kiln, tank), its sign, its furniture and workbenches, its
+**yard** (fence, garden, what lies about) and its **lean-to**, a small roof on posts at one side. `open` buildings are posts and a roof only: timber sheds, stables, lean-tos.
+
+- **Neighbours differ**: every house rolls its length, depth, roof steepness, wall and roof cloth, crown, yard and lean-to; the planner marks down a place where a house
+  of the same purpose already stands near (`alike`).
+- **Work**: orders name the purpose (`preset`), so ploughs come from the smithy and bread from the bakery, by the town brain and jobs that were already there.
+- **Counts**: too many kinds for a small town trims the most numerous kind first, never the last of a kind.
+- **Cost**: shared pieces for every people (`TP_*`, `tools/towns/trades.py`, about 105: wells, stalls, forge and bottle kiln, racks, signs, chimneys, posts, three fences, graves, reed
+  roofs, limewashed mud). No new kit for a race; `tw_*` presets stay for the gate and hall.
 
 ## The parts
 
@@ -95,7 +115,7 @@ roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` C
 
 ```
 python3 tools/towns/sheets.py <sheets> <scans> <emblem>  # 41 sheets; <emblem>: project files bhmdtz/emblem
-python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about a minute for all
+python3 tools/towns/kit.py <out> <sheets> [prefix...]   # GLBs, about two minutes for all; export all before list_art.py
 python3 tools/towns/list_art.py <out>                   # assets/codex_art.json
 python3 tools/towns/solids.py <out>                     # data/defs/Solids/Solids.json for the TW_ things
 ./build/townplan all 1 --count 60                       # soundness of 60 towns of every style and tier
@@ -110,4 +130,5 @@ Tests: `Tests/TownGenTests.cpp`. In the game: title, Debug, "Clan village", "Pir
 - Never compiled or seen in Unreal. Look at first: which way roofs and corners turn, and the frame time with a whole town in view.
 - Stoves, shelves and work benches inside are the game's ordinary furniture; only beds, tables, seats and yard things have a style of their own.
 - The preview draws that ordinary furniture as plain boxes; nobody has seen it next to the new pieces.
-- Houses have one floor; the Concord's command tower is a shape on the roof.
+- Tall houses are tall from outside only: inside they have one floor. The Concord's command tower is a shape on the roof.
+- Barns, stables and pens stand empty of animals; the mill, powerhouse and radio hut are furnished, but the town brain has no work for them yet.
