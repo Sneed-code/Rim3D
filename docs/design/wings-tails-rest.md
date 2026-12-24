@@ -16,7 +16,7 @@ or a piece of furniture. Numbers: `data/defs/Rules/RestPose.json`. Cosmetic only
 |---|---|
 | Folded | standing, walking, working |
 | Tight | a way narrower than 1.3 m ahead (a door, a gap), or somebody within 0.75 m |
-| Packed | sitting, lying, riding, carried, down |
+| Packed | sitting, lying, riding, carried, down, and within a step of a seat (open wings would reach through the chair behind them) |
 
 Packed, the feathers slide in under each other as far as the seat leaves room (`FlightPoser::packWing`), the arm comes down to shoulder height and
 the whole lies flat; flatter against a chair's back, shorter (62%) and narrower in bed. Every part of the wing has a spring of its

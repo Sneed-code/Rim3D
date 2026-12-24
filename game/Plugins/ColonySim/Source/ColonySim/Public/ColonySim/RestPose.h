@@ -39,7 +39,7 @@ struct COLONY_API RestPoseRules {
     float packedAcross = 0.80f;   // and how wide it is
     float lieAcross = 0.66f;      // how wide it is on somebody lying down
     float lieLength = 0.62f;      // and how much of its feathers shows: down to the hips
-    float wingForwardM = 0.05f;   // somebody with wings sits this much further forward before a chair's back
+    float wingForwardM = 0.07f;   // somebody with wings sits this much further forward before a chair's back
     // Tails
     float thinM = 0.034f;         // a tail with a root up to this thick (half across) bows closely round somebody on the ground...
     float thickM = 0.058f;        // ...and one this thick more widely
