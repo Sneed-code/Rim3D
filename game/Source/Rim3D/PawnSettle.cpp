@@ -226,7 +226,10 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 		}
 		SourceLast[i] = Now;
 	}
-	const bool bPosePop = bMeasure && Pop > PopLimit;
+	// While the actor places the body from its pose (a landing, a climb, a jump's feet) the pose is the clip's alone: a held
+	// one under it was read as the clip's and moved the body with it (a foot 50 cm in the wall, a metre's snap on its top).
+	const bool bPlaced = Inputs && Inputs->bPlacedFromPose;
+	const bool bPosePop = bMeasure && !bPlaced && Pop > PopLimit;
 	if (bPosePop)
 	{
 		++Stats.PosePops;
@@ -241,6 +244,12 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 	if (Hips.IsValid())
 	{
 		const FVector Hip = ComponentToWorld.TransformPosition(PawnSettleComponent(Pose, Hips).GetTranslation());
+		if (bPlaced)
+		{
+			// The actor moves the mesh after this: where the hips are drawn isn't known here, nor in the frame after it.
+			bHipsKnown = false;
+			bHipsSpeedKnown = false;
+		}
 		if (bHipsKnown && bMeasure)
 		{
 			const FVector Miss = Hip - (HipsWorldLast + (bHipsSpeedKnown ? HipsWorldSpeed * Dt : FVector::ZeroVector));
@@ -269,7 +278,7 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 			}
 		}
 		HipsWorldLast = Hip;
-		bHipsKnown = true;
+		bHipsKnown = !bPlaced;
 	}
 
 	// 3. What starts a settle: asked for by the actor, a montage ending with nothing after it, one starting, a jump.
@@ -279,6 +288,10 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 		AskedSeen = Asked;
 		++Stats.Asked;
 		Start(Inputs->SettleSeconds);
+	}
+	else if (bPlaced)
+	{
+		// The montages' own blends.
 	}
 	else if (PendingEnd == 1)
 	{
@@ -328,7 +341,8 @@ void FSimPawnSettleNode::Evaluate_AnyThread(FPoseContext& Output)
 					// tests 2 and 3: a roll's end threw the body 1.5-2 m on). Only the height and the turn are eased.
 					const FVector Want = Pose[Index].GetTranslation();
 					const FVector Have = Blended.GetTranslation();
-					Blended.SetTranslation(FVector(Want.X, Want.Y, Have.Z));
+					// While the actor places the body from the pose, the height is its to set too.
+					Blended.SetTranslation(FVector(Want.X, Want.Y, bPlaced ? Want.Z : Have.Z));
 				}
 				Pose[Index] = Blended;
 			}
