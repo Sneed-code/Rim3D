@@ -92,6 +92,10 @@ struct FlightSwing {
     std::array<ToePose, 2> toe{};
     bool toes = false;                       // `toe` counts: it leaves the ground, comes down or stands
     float plant = 0.0f;
+    // A person's feet (FlightPoseIn::human): 0 to 1 how far the toes have lain down under the raised heel, and metres each foot
+    // is still over the ground when the other already stands.
+    std::array<float, 2> lain{1.0f, 1.0f};
+    std::array<float, 2> late{};
 };
 
 struct FlightPoseIn {
@@ -123,6 +127,7 @@ struct FlightPoseIn {
     // and `time` for the slow drift of the limbs.
     bool soft = false;
     WingKind wings = WingKind::Feather;
+    bool human = false;  // a person's own feet: one sole that bends at the ball, no bird's toes
     float time = 0.0f;  // seconds, of any clock that runs on
     FlightSwing swing;
 };

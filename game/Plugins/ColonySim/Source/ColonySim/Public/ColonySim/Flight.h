@@ -87,7 +87,7 @@ struct Flight {
     bool struck = false;   // this dive's blow has fallen
     FlightAttack blow = FlightAttack::None;  // its last blow that did...
     int64_t blowAt = -1;                     // ...and the step it fell
-    Entity prey = kNoEntity;  // whom it carries
+    Entity prey = kNoEntity;  // whom it carries (only with talons)
     float hitPoints = 0.0f;   // its own at the last step: what it lost since is how hard it was hit
     float gripHurt = 0.0f;    // lost since it took hold of its prey
     int64_t readyAt = 0;      // the step of its next attack
@@ -116,7 +116,9 @@ struct FlightSpec {
     float cruiseHeight = 15.0f;
     float circleRadius = 21.0f;
     int stones = 3;
-    // The feet as a weapon.
+    // The feet as a weapon, and to take hold of people with (def `flight.talons`). Without: a person's own feet, and it strikes
+    // with what is in its hands, shoots or drops stones.
+    bool talons = false;
     std::string talonDamage = "Cut";
     float talonPower = 13.0f;
     float talonPenetration = 0.2f;

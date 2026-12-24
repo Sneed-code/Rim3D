@@ -2,7 +2,7 @@
 
     python3 tools/serpentrix/leather_paint.py <out folder>
 
-T_LeatherWing.png    the whole spread wing (leather.py SHEET): R veins, G how thin the skin is, B scales on it, A 0 where it is torn
+T_LeatherWing.png    the whole spread wing (leather.py SHEET): R veins, G how thin the skin is, B how thick scales lie on it, A 0 where it is torn
 T_LeatherWing_N.png  its folds, stretch lines, veins and hem as bumps
 T_LeatherSkin.png    a tile of 8 cm: R each grain's own number, G height, B the lines between
 T_SerpentScale.png   a tile of 12 cm for arm and fingers: R each scale's own number, G height, B tone
@@ -126,7 +126,7 @@ def wing_sheet(out):
     vein = veins(rng)
     hem = np.exp(-(((1 - R) / 0.022) ** 2))
     thin = np.clip(L.ss(0.004, 0.10, D) * L.ss(0.0, 0.30, R + 0.15) * (0.72 + 0.56 * (n1 - 0.5)) + 0.18 * (n2 - 0.5), 0, 1) * (1 - 0.55 * hem) * (1 - 0.65 * np.clip(vein * 1.6, 0, 1))
-    scaled = np.clip(np.maximum(L.ss(0.16, 0.035, DA + 0.10 * (n2 - 0.5)), L.ss(0.040, 0.008, D + 0.030 * (n2 - 0.5))), 0, 1)
+    scaled = np.clip(np.maximum(L.ss(0.36, 0.05, DA + 0.14 * (n1 - 0.5) + 0.05 * (n2 - 0.5)), 0.95 * L.ss(0.115, 0.012, D + 0.05 * (n1 - 0.5))), 0, 1)
     # Stretch lines: across the skin from finger to finger, bunched and never straight; folds: from the wrist to the edge.
     warp = R * 1.0 + 0.030 * (n1 - 0.5) + 0.010 * (n2 - 0.5)
     lines = 0.5 + 0.5 * np.sin(warp * 2 * np.pi * 34 + 5 * n1)
@@ -180,15 +180,40 @@ def tiles(out):
     grain = noise(1024, 9, 6, 2)
     dome = L.ss(0.0, 0.55, edge)
     save(os.path.join(out, "T_LeatherSkin.png"), np.stack([num[j], dome * (0.72 + 0.28 * num[j]) * 0.9 + 0.1 * grain, L.ss(0.0, 0.16, edge)], -1))
-    # Scales: small ones between bigger, each a flat plate with a raised far end, its own tone and fine growth lines.
-    j, edge, num, p, g, mid = cells(1024, 300, 9, 3)
-    off = g - p[j.ravel()]
-    off -= np.round(off)
-    a = (off[:, 1] * np.sqrt(300)).reshape(1024, 1024)
-    plate = L.ss(0.0, 0.30, edge)
-    h = plate * (0.55 + 0.25 * np.clip(a, -0.6, 0.6) + 0.10 * num[j]) + 0.010 * np.sin(mid * 34 + 3 * num[j]) * plate + 0.05 * (noise(1024, 8, 7, 2) - 0.5)
-    tone = L.ss(0.0, 0.14, edge) * (0.70 + 0.30 * num[j]) * (0.86 + 0.28 * noise(1024, 40, 8)) * (0.90 + 0.20 * L.ss(-0.5, 0.6, a))
-    save(os.path.join(out, "T_SerpentScale.png"), np.stack([num[j], h, tone * 0.85], -1))
+    save(os.path.join(out, "T_SerpentScale.png"), shingles(1024, 9, 11))
+
+
+def shingles(n, across, down):
+    """Snake scales in staggered rows, each lying over the next: a pointed plate with a low keel, its free end raised. Tiles."""
+    rng = np.random.default_rng(9)
+    y, x = np.meshgrid((np.arange(n) + 0.5) / n * down * 2, (np.arange(n) + 0.5) / n * across, indexing="ij")
+    warp, warp2 = noise(n, 150, 21, 2) - 0.5, noise(n, 150, 22, 2) - 0.5
+    x, y = x + 0.30 * warp, y + 0.45 * warp2
+    best, num, inner = np.full((n, n), -9.0, "f4"), np.zeros((n, n), "f4"), np.zeros((n, n), "f4")
+    own = rng.random((2 * down, across)).astype("f4")
+    big = 1 + 0.16 * (rng.random((2 * down, across)) - 0.5)
+    row0 = np.floor(y).astype(int)
+    for dr in range(-3, 2):
+        row = row0 + dr
+        half = np.mod(row, 2) * 0.5
+        col0 = np.floor(x - half).astype(int)
+        for dc in (-1, 0, 1):
+            col = col0 + dc
+            k = (np.mod(row, 2 * down), np.mod(col, across))
+            u = (x - (col + half + 0.5)) / (0.56 * big[k])
+            v = (y - row) / (2.75 * big[k])                          # 0 its hidden root, 1 its free end
+            wide = np.sqrt(np.clip(1 - np.clip((v - 0.42) / 0.58, 0, 1) ** 2.2, 0, 1))
+            d = np.where((v > 0) & (v < 1), 1 - np.abs(u) / np.maximum(wide, 1e-3), -1)
+            on = d > 0
+            h = v * 0.62 + 0.30 * np.clip(1 - u * u, 0, 1) + 0.10 * np.exp(-((u / 0.10) ** 2)) * L.ss(0.1, 0.4, v) - 0.55 * L.ss(0.16, 0.0, d) + 0.05 * own[k]
+            take = on & (h > best)
+            best, num, inner = np.where(take, h, best), np.where(take, own[k], num), np.where(take, d, inner)
+    grain = noise(n, 7, 7, 2) - 0.5
+    line = L.ss(0.0, 0.20, inner)
+    tone = (0.30 + 0.70 * line) * (0.66 + 0.40 * num) * (0.86 + 0.28 * noise(n, 60, 8)) * (1 + 0.25 * grain)
+    lines = np.sin(inner * 26 + 5 * num) * line
+    h = np.clip((best + 0.1) / 1.1, 0, 1) * 0.92 + 0.018 * lines + 0.06 * grain
+    return np.stack([num, h, tone * 0.9], -1)
 
 
 if __name__ == "__main__":

@@ -100,6 +100,7 @@ void readFlightSpec(const Def& def, FlightSpec& s) {
     num("flight.cruiseHeight", s.cruiseHeight);
     num("flight.circleRadius", s.circleRadius);
     s.stones = static_cast<int>(def.number("flight.stones", s.stones));
+    s.talons = def.has("flight.talons");
     s.talonDamage = def.text("flight.talons.damage", s.talonDamage);
     num("flight.talons.power", s.talonPower);
     num("flight.talons.penetration", s.talonPenetration);
@@ -676,6 +677,9 @@ bool FlightSystem::dive(Entity pawn, Entity target, FlightAttack attack) {
         reg.get<Health>(target).dead || reg.any_of<Held, Thrown>(target)) {
         return false;
     }
+    if (!spec->talons && attack != FlightAttack::Weapon) {
+        return false;  // a person's feet are no weapon
+    }
     if (attack == FlightAttack::Grab && (!open(target) || kgOf(target) > spec->carryKg || reg.any_of<Rider, Animal>(target))) {
         return false;
     }
@@ -753,7 +757,7 @@ bool FlightSystem::dropStone(Entity pawn, Entity target, Rng& rng) {
 bool FlightSystem::take(Entity pawn, Entity body, bool keep) {
     entt::registry& reg = things_.registry();
     const FlightSpec* spec = specOf(pawn);
-    if (spec == nullptr || !reg.valid(body) || !reg.all_of<Thing>(body) || kgOf(body) > spec->carryKg) {
+    if (spec == nullptr || !spec->talons || !reg.valid(body) || !reg.all_of<Thing>(body) || kgOf(body) > spec->carryKg) {
         return false;
     }
     if (!reg.all_of<Flight>(pawn)) {
@@ -1080,6 +1084,9 @@ void FlightSystem::contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& 
             f.vy *= 0.9f;
             return;
         }
+    }
+    if (!spec.talons) {
+        return;  // the weapon was lost on the way down
     }
     if (f.attack == FlightAttack::Grab && !reg.any_of<Rider, Mount>(target) && kgOf(target) <= spec.carryKg) {
         strikeBlow(pawn, target, talons, spec.talonPower * 0.35f, spec.talonPenetration, f.z, rng);

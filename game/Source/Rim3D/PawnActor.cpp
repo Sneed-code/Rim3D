@@ -2625,7 +2625,7 @@ void ASimPawnActor::UpdateSuitBody(const colony::DefDatabase* Defs, colony::Suit
 {
 	colony::SuitBody Target = bSuitDrawn ? SuitTarget : colony::SuitBody();
 	// The boots are cut away with everything else below the scales; a raised ankle stands higher as a thick sole does.
-	Target.sole = Harpy.bOn ? 0.01f * Harpy.HeelCm() : Target.sole;
+	Target.sole = Harpy.HasBirdLegs() ? 0.01f * Harpy.HeelCm() : Target.sole;
 	if (!SuitBody.changes() && !Target.changes())
 	{
 		return;
@@ -7628,7 +7628,7 @@ const ASimPawnActor* ASimPawnActor::TalonsOf(const colony::ThingView& Now) const
 {
 	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity && !Now.mindHeld ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Bird = Pawns ? Pawns->FindPawn(Now.heldBy) : nullptr;
-	return Bird && Bird->GetHarpy().bOn ? Bird : nullptr;
+	return Bird && Bird->GetHarpy().HasBirdLegs() ? Bird : nullptr;
 }
 
 FVector ASimPawnActor::JawsAcross(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle) const

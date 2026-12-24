@@ -1714,7 +1714,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 
 void ASimPawnActor::SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff, bool bSharp) const
 {
-	if (HarpyWings)
+	if (HarpyWings && !Harpy.bLeather)  // leather only bleeds
 	{
 		AFeatherSprayActor::Spray(GetWorld(), *HarpyWings, At, Dir, Damage, bWingOff, bSharp);
 	}

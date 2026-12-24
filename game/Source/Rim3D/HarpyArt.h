@@ -10,6 +10,8 @@
 
 inline const TCHAR* const HarpyFolder = TEXT("/Game/Rim3D/Generated/Harpy");
 inline const TCHAR* const HarpyWingsName = TEXT("SK_HarpyWings");
+/** The other kind of wings: scaled leather on the same bones (docs/design/serpentrix.md). */
+inline const TCHAR* const LeatherWingsName = TEXT("SK_LeatherWings");
 inline const TCHAR* const HarpyFoldName = TEXT("A_HarpyWings_Fold");
 inline const TCHAR* const HarpyScaleName = TEXT("M_HarpyScale");
 inline const TCHAR* const HarpyTalonName = TEXT("M_HarpyTalon");
@@ -81,6 +83,8 @@ public:
 struct FHarpyLook
 {
 	bool bOn = false;
+	bool bBirdLegs = true;       // a bird's shins and feet with talons; else the person's own (women and men)
+	bool bLeather = false;       // scaled leather wings instead of feathered ones
 	float ScaleLine = 0.62f;     // where the scales start: 0 the ankle, 1 the knee
 	float Shin = 1.12f;          // the shins' length, times the pawn's own
 	float Foot = 0.0f;           // -1 small .. 1 big
@@ -103,12 +107,21 @@ struct FHarpyLook
 	FLinearColor Scales = FLinearColor(0.37f, 0.25f, 0.20f);
 	FLinearColor Talons = FLinearColor(0.14f, 0.12f, 0.11f);
 
-	float HeelCm() const { return Ankle * FMath::Lerp(HarpyAnkleRaiseCm, HarpyClawHeelRaiseCm, ClawHeel); }
-	float ForwardCm() const { return Ankle * HarpyAnkleForwardCm; }
+	/** The scaled shins and the talons are there, and everything worn ends above them. */
+	bool HasBirdLegs() const { return bOn && bBirdLegs; }
+	float HeelCm() const { return !HasBirdLegs() ? 0.0f : Ankle * FMath::Lerp(HarpyAnkleRaiseCm, HarpyClawHeelRaiseCm, ClawHeel); }
+	float ForwardCm() const { return HasBirdLegs() ? Ankle * HarpyAnkleForwardCm : 0.0f; }
 	float BehindCm() const { return FMath::Lerp(HarpyBehindFlatCm, FMath::Lerp(HarpyBehindRaisedCm, HarpyBehindClawHeelCm, ClawHeel), Ankle); }
 
 	bool operator==(const FHarpyLook&) const = default;
 };
+
+/** What a setting belongs to: the screens show it only on who has that. */
+enum class EHarpyPart : uint8 { Any, BirdLegs, Feathers };
+inline bool HarpyShows(const FHarpyLook& Look, EHarpyPart Part)
+{
+	return Part == EHarpyPart::Any || (Part == EHarpyPart::BirdLegs ? Look.bBirdLegs : !Look.bLeather);
+}
 
 /** The settings by name: one table for the look text (CreatorPeople::FLook), both character screens and the randomizer. */
 struct FHarpySlider
@@ -118,38 +131,50 @@ struct FHarpySlider
 	float Min;
 	float Max;
 	float FHarpyLook::* Value;
+	EHarpyPart Part = EHarpyPart::Any;
 };
 struct FHarpyColour
 {
 	const TCHAR* Key;  // + R, G, B
 	const TCHAR* Label;
 	FLinearColor FHarpyLook::* Value;
+	EHarpyPart Part = EHarpyPart::Any;
+	const TCHAR* LeatherLabel = nullptr;  // what it colours on leather wings, when it is another thing
 };
 inline constexpr FHarpySlider HarpySliders[] = {
-	{TEXT("harpyScaleLine"), TEXT("Scales up the shin"), 0.20f, 0.90f, &FHarpyLook::ScaleLine},
-	{TEXT("harpyShin"), TEXT("Shin length"), 0.95f, 1.30f, &FHarpyLook::Shin},
-	{TEXT("harpyFoot"), TEXT("Foot size"), -1.0f, 1.0f, &FHarpyLook::Foot},
-	{TEXT("harpyAnkle"), TEXT("Foot: flat to raised ankle"), 0.0f, 1.0f, &FHarpyLook::Ankle},
-	{TEXT("harpyClawHeel"), TEXT("Back claw: behind to holding up the heel"), 0.0f, 1.0f, &FHarpyLook::ClawHeel},
-	{TEXT("harpyTalon"), TEXT("Talon length"), -1.0f, 1.0f, &FHarpyLook::Talon},
-	{TEXT("harpyToes"), TEXT("Toes: spread to curled"), -1.0f, 1.0f, &FHarpyLook::Toes},
+	{TEXT("harpyScaleLine"), TEXT("Scales up the shin"), 0.20f, 0.90f, &FHarpyLook::ScaleLine, EHarpyPart::BirdLegs},
+	{TEXT("harpyShin"), TEXT("Shin length"), 0.95f, 1.30f, &FHarpyLook::Shin, EHarpyPart::BirdLegs},
+	{TEXT("harpyFoot"), TEXT("Foot size"), -1.0f, 1.0f, &FHarpyLook::Foot, EHarpyPart::BirdLegs},
+	{TEXT("harpyAnkle"), TEXT("Foot: flat to raised ankle"), 0.0f, 1.0f, &FHarpyLook::Ankle, EHarpyPart::BirdLegs},
+	{TEXT("harpyClawHeel"), TEXT("Back claw: behind to holding up the heel"), 0.0f, 1.0f, &FHarpyLook::ClawHeel, EHarpyPart::BirdLegs},
+	{TEXT("harpyTalon"), TEXT("Talon length"), -1.0f, 1.0f, &FHarpyLook::Talon, EHarpyPart::BirdLegs},
+	{TEXT("harpyToes"), TEXT("Toes: spread to curled"), -1.0f, 1.0f, &FHarpyLook::Toes, EHarpyPart::BirdLegs},
 	{TEXT("harpyWings"), TEXT("Wing size"), 0.75f, 1.25f, &FHarpyLook::WingSize},
-	{TEXT("harpyFeatherLength"), TEXT("Feather length"), -1.0f, 1.0f, &FHarpyLook::FeatherLength},
-	{TEXT("harpyFeatherWidth"), TEXT("Slim to full feathers"), -1.0f, 1.0f, &FHarpyLook::FeatherWidth},
-	{TEXT("harpyBands"), TEXT("Bars on the feathers"), 0.0f, 12.0f, &FHarpyLook::Bands},
-	{TEXT("harpySpots"), TEXT("Spots on the feathers"), 0.0f, 14.0f, &FHarpyLook::Spots},
-	{TEXT("harpyFade"), TEXT("Dark feather ends"), 0.0f, 1.0f, &FHarpyLook::Fade},
-	{TEXT("harpyGloss"), TEXT("Feather gloss"), 0.0f, 1.0f, &FHarpyLook::Gloss},
-	{TEXT("harpyRagged"), TEXT("Ragged feathers"), 0.0f, 0.6f, &FHarpyLook::Ragged},
+	{TEXT("harpyFeatherLength"), TEXT("Feather length"), -1.0f, 1.0f, &FHarpyLook::FeatherLength, EHarpyPart::Feathers},
+	{TEXT("harpyFeatherWidth"), TEXT("Slim to full feathers"), -1.0f, 1.0f, &FHarpyLook::FeatherWidth, EHarpyPart::Feathers},
+	{TEXT("harpyBands"), TEXT("Bars on the feathers"), 0.0f, 12.0f, &FHarpyLook::Bands, EHarpyPart::Feathers},
+	{TEXT("harpySpots"), TEXT("Spots on the feathers"), 0.0f, 14.0f, &FHarpyLook::Spots, EHarpyPart::Feathers},
+	{TEXT("harpyFade"), TEXT("Dark feather ends"), 0.0f, 1.0f, &FHarpyLook::Fade, EHarpyPart::Feathers},
+	{TEXT("harpyGloss"), TEXT("Wing gloss"), 0.0f, 1.0f, &FHarpyLook::Gloss},
+	{TEXT("harpyRagged"), TEXT("Ragged feathers"), 0.0f, 0.6f, &FHarpyLook::Ragged, EHarpyPart::Feathers},
 	{TEXT("harpyEars"), TEXT("Ears: normal to harpy"), 0.0f, 1.0f, &FHarpyLook::Ears},
 };
 inline constexpr FHarpyColour HarpyColours[] = {
-	{TEXT("harpyMain"), TEXT("Feathers"), &FHarpyLook::Main},
-	{TEXT("harpyTip"), TEXT("Feather tips"), &FHarpyLook::Tip},
-	{TEXT("harpyMark"), TEXT("Feather markings"), &FHarpyLook::Mark},
-	{TEXT("harpyScales"), TEXT("Scales"), &FHarpyLook::Scales},
-	{TEXT("harpyTalons"), TEXT("Talons"), &FHarpyLook::Talons},
+	{TEXT("harpyMain"), TEXT("Feathers"), &FHarpyLook::Main, EHarpyPart::Any, TEXT("Wing arms and fingers")},
+	{TEXT("harpyTip"), TEXT("Feather tips"), &FHarpyLook::Tip, EHarpyPart::Any, TEXT("Wing skin")},
+	{TEXT("harpyMark"), TEXT("Feather markings"), &FHarpyLook::Mark, EHarpyPart::Any, TEXT("Light through the skin")},
+	{TEXT("harpyScales"), TEXT("Scales"), &FHarpyLook::Scales, EHarpyPart::BirdLegs},
+	{TEXT("harpyTalons"), TEXT("Talons"), &FHarpyLook::Talons, EHarpyPart::BirdLegs},
 };
+
+/** The look text's words for the two kinds of legs and of wings: 1 is a bird's legs (a harpy's, when it says nothing), 1 leather. */
+inline const TCHAR* const HarpyLegsKey = TEXT("harpyLegs");
+inline const TCHAR* const HarpyLeatherKey = TEXT("harpyLeather");
 
 /** A harpy of its own for a person's seed: one of a few natural colourings, varied. Not on until bOn is set. */
 RIM3D_API FHarpyLook HarpyRandomLook(int32 Seed);
+/** The same with a person's own feet and ears: the Buteos (docs/design/buteos.md), a buzzard's colours. */
+RIM3D_API FHarpyLook ButeosRandomLook(int32 Seed);
+struct FKinLook;
+/** The leather wings that go with a kin's scales (the Serpentrix): its own colours, a person's feet and ears. */
+RIM3D_API FHarpyLook LeatherWingsFor(const FKinLook& Kin, int32 Seed);

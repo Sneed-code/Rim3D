@@ -91,6 +91,7 @@ void FHarpyWingAnimProxy::PreUpdate(UAnimInstance* Instance, float DeltaSeconds)
 		Wings[1] = Owner->Wings[1];
 		bLost[0] = Owner->bLost[0];
 		bLost[1] = Owner->bLost[1];
+		Kind = Owner->Kind;
 	}
 }
 
@@ -98,7 +99,7 @@ bool FHarpyWingAnimProxy::Evaluate(FPoseContext& Output)
 {
 	Output.ResetToRefPose();
 	const FBoneContainer& Container = Output.Pose.GetBoneContainer();
-	const colony::WingPose& Rest = colony::FlightPoser::wingAtRest();
+	const colony::WingPose& Rest = colony::FlightPoser::wingAtRest(Kind);
 	FCSPose<FCompactPose> Posed;
 	Posed.InitPose(Output.Pose);
 	TArray<FBoneTransform> Moved;
