@@ -80,6 +80,9 @@ namespace
 	constexpr float WreckStandingShare = 0.7f;
 	constexpr float WreckFallenTiltDeg = 45.0f;        // ... or its chassis turned at least this far from upright: fallen
 	constexpr float WreckFallenDrop = 0.35f;           // ... or its chassis sank this share of its height (a quad on its belly)
+	constexpr float WreckChassisDownCm = 12.0f;        // ... or its chassis itself lies on the ground (cm over the slab)
+	constexpr int32 WreckTearLegsStep = 3;             // from this collapse step the legs that still prop it up tear off
+	constexpr float WreckPropCm = 45.0f;               // a part this low (its middle, cm) carries weight
 	constexpr float WreckSplayFeet = 110.0f;           // cm/s: a collapse pushes its feet out from under it, more each step
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
@@ -612,6 +615,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			}
 			PlayOneShot(Clip, ESimAnimalPose::Attack);
 			StrikeAtClip = StrikeAt;
+			StrikeHitIn = -1.0f;
 		}
 		else if (bShot && !(bOneShot && Pose == ESimAnimalPose::Attack))
 		{
@@ -658,16 +662,25 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		const bool bWindingUp = Pose == ESimAnimalPose::Attack && StrikeAtClip >= 0.0f && Now.meleePhase == colony::MeleePhase::Windup;
 		if (bWindingUp)
 		{
+			// Driven by the sim's time to the hit, not by the frame's length: a slow frame, or the sim catching up after
+			// one, otherwise carried the blade past the end of its stroke before the hit came (0.25 s early, PC test of
+			// PR 727, 2026-12-24).
 			// The blow lands on the sim's hit step: the clip is paced so the blade reaches the end of its stroke as the
 			// hit comes (a long wind-up draws the blade back slowly, a quick one snaps it), then plays on at its own pace.
 			const float HitIn = FMath::Max((static_cast<float>(Now.meleeStepsLeft) - Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x), 0.02f);
 			// The draw-back takes up the spare time; the stroke itself (its last part) goes at about its own pace.
 			const float Stroke = 0.4f * StrikeAtClip;
-			const float Rate = At < StrikeAtClip - Stroke && HitIn > Stroke + 0.02f ? (StrikeAtClip - Stroke - At) / (HitIn - Stroke) : (StrikeAtClip - At) / HitIn;
-			Single->SetPlayRate(FMath::Clamp(Rate, 0.0f, 3.0f));
+			const float HitWas = StrikeHitIn >= 0.0f ? FMath::Max(StrikeHitIn, HitIn) : HitIn;
+			StrikeHitIn = HitIn;
+			const bool bDrawBack = At < StrikeAtClip - Stroke && HitWas > Stroke + 0.02f;
+			const float Rate = bDrawBack ? (StrikeAtClip - Stroke - At) / (HitWas - Stroke) : (StrikeAtClip - At) / HitWas;
+			const float Next = bDrawBack && HitIn < Stroke ? StrikeAtClip - HitIn : At + FMath::Clamp(Rate, 0.0f, 3.0f) * (HitWas - HitIn);
+			Single->SetPlayRate(0.0f);
+			Single->SetPosition(FMath::Min(Next, FMath::Max(At, StrikeAtClip)), false);
 		}
 		else
 		{
+			StrikeHitIn = -1.0f;
 			Single->SetPlayRate(1.0f);
 		}
 		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
@@ -1430,7 +1443,27 @@ bool ASimAnimalActor::IsWreckStillStanding() const
 	// A four-legged machine whose legs folded lies on its belly, level and still tall at its mast (the Disruptor): its
 	// chassis has sunk.
 	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg &&
-		GetWreckChassisDrop() < WreckFallenDrop;
+		GetWreckChassisDrop() < WreckFallenDrop && !IsWreckChassisDown();
+}
+
+float ASimAnimalActor::GetWreckChassisClearance() const
+{
+	const FBodyInstance* Chassis = !bWreckRagdoll || !Body || WreckChassisBone.IsNone() ? nullptr : Body->GetBodyInstance(WreckChassisBone);
+	if (!Chassis || !Chassis->IsValidBodyInstance() || !Chassis->IsInstanceSimulatingPhysics())
+	{
+		return 1.0e6f;
+	}
+	// Its own shape's point nearest to one far below it is its lowest. (Its bounds would not do: the box round a tilted
+	// part reaches well past it.)
+	const FVector Below = Chassis->GetBodyBounds().GetCenter() - FVector(0.0, 0.0, 5000.0);
+	FVector Lowest = FVector::ZeroVector;
+	float Squared = 0.0f;
+	return Chassis->GetSquaredDistanceToBody(Below, Squared, Lowest) ? static_cast<float>(Lowest.Z) - WreckGroundZ() : 1.0e6f;
+}
+
+bool ASimAnimalActor::IsWreckChassisDown() const
+{
+	return GetWreckChassisClearance() < WreckChassisDownCm;
 }
 
 float ASimAnimalActor::GetWreckChassisDrop() const
@@ -1605,8 +1638,42 @@ void ASimAnimalActor::CollapseWreck()
 			}
 		}
 	}
-	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened; %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
-		WreckCollapseSteps, WreckRagdollSeconds, Loosened, *DescribeWreck());
+	// Still propped up on what is left of its legs (the Disruptor, one leg folded under its hull: PC test of PR 727,
+	// 2026-12-24): those legs tear off under its weight and its hull comes down.
+	int32 Torn = 0;
+	if (WreckCollapseSteps >= WreckTearLegsStep && !WreckChassisBone.IsNone())
+	{
+		const double PropZ = WreckGroundZ() + WreckPropCm;
+		TArray<FName> Props;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && Instance->BodySetup.IsValid() &&
+				Instance->GetUnrealWorldTransform().GetLocation().Z < PropZ)
+			{
+				Props.Add(Instance->BodySetup->BoneName);
+			}
+		}
+		TArray<FName> Tear;
+		for (const FConstraintInstance* Joint : Body->Constraints)
+		{
+			if (!Joint || Joint->IsTerminated() || Joint->GetParentBoneName() != WreckChassisBone)
+			{
+				continue;
+			}
+			const FName Hip = Joint->GetChildBoneName();
+			if (Props.ContainsByPredicate([this, Hip](const FName& Low) { return Low == Hip || Body->BoneIsChildOf(Low, Hip); }))
+			{
+				Tear.Add(Hip);
+			}
+		}
+		for (const FName& Hip : Tear)
+		{
+			Body->BreakConstraint(FVector::ZeroVector, Body->GetBoneLocation(Hip), Hip);
+			++Torn;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened, %d legs torn off, chassis %.0f cm up; %s"),
+		Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckCollapseSteps, WreckRagdollSeconds, Loosened, Torn, GetWreckChassisClearance(), *DescribeWreck());
 }
 
 void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over)

@@ -14,6 +14,7 @@
 #include "AnimalSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Defs.h"
@@ -45,6 +46,7 @@ namespace
 		bool bWasWindup = false;
 		float LastClipTime = -1.0f;
 		float LastStrikeAt = -1.0f;
+		float LastHitIn = 0.0f;  // s to the sim's hit at that moment
 		TArray<float> HitErrors;
 		float LongestFrame = 0.0f;
 		int32 Windups = 0;
@@ -64,6 +66,7 @@ namespace
 			Row.Reset();
 			bWasWindup = false;
 			LastClipTime = LastStrikeAt = -1.0f;
+			LastHitIn = 0.0f;
 			HitErrors.Reset();
 			LongestFrame = 0.0f;
 			Windups = Frames = Recorded = 0;
@@ -216,13 +219,16 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			}
 			if (State->bWasWindup && !bWindup && View->meleePhase == colony::MeleePhase::Recovery && State->LastStrikeAt >= 0.0f)
 			{
-				State->HitErrors.Add(State->LastClipTime - State->LastStrikeAt);
+				// The clip's time left to its blow against the sim's time left to the hit, as both were last seen before it: the
+				// frame that has the hit itself may come several steps later.
+				State->HitErrors.Add(State->LastClipTime - State->LastStrikeAt + State->LastHitIn);
 			}
 			State->bWasWindup = bWindup;
 			if (bWindup)
 			{
 				State->LastClipTime = Actor->GetStrikeClipTime();
 				State->LastStrikeAt = Actor->GetStrikeAt();
+				State->LastHitIn = FMath::Max(static_cast<float>(View->meleeStepsLeft) - B->GetBlendAlpha(), 0.0f) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
 			}
 			// Frames of the strike for a look: every other frame while one plays.
 			if (Actor->GetStrikeClipTime() >= 0.0f && (State->Frames % 2) == 0)
@@ -383,8 +389,8 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Top = static_cast<float>(Box.Max.Z - Ground);
 			const float Low = static_cast<float>(Box.Min.Z - Ground);
 			const FBox Bodies = Actor->GetWreckBodyBox();
-			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm tilted %.0f deg (bodies %.0f..%.0f)%s, %d limbs off, %d collapse steps;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
-				Stand, Low, Top, Actor->GetWreckChassisTilt(), Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown(), Actor->GetWreckCollapseSteps());
+			Report += FString::Printf(TEXT(" %s %s stood %.0f lies %.0f..%.0f cm tilted %.0f deg, chassis %.0f cm up (bodies %.0f..%.0f)%s, %d limbs off, %d collapse steps;"), *Def, Actor->IsWreckRagdoll() ? TEXT("ragdoll") : TEXT("topple"),
+				Stand, Low, Top, Actor->GetWreckChassisTilt(), Actor->GetWreckChassisClearance(), Bodies.IsValid ? Bodies.Min.Z - Ground : 0.0, Bodies.IsValid ? Bodies.Max.Z - Ground : 0.0, Actor->IsWreckAsleep() ? TEXT(" asleep") : TEXT(" moving"), Actor->GetLimbsThrown(), Actor->GetWreckCollapseSteps());
 			UE_LOG(LogTemp, Display, TEXT("MechWreck %s ground %.0f stood %.0f: %s"), *Def, Ground, Stand, *Actor->DescribeWreck());
 			if (FVector::Dist2D(Actor->GetActorLocation(), B->SimToWorld(View->x, View->y, 0)) > 300.0)
 			{
@@ -425,10 +431,11 @@ void USmokeTestSubsystem::BuildMechsPhases()
 			const float Tilt = Actor->GetWreckChassisTilt();
 			// A four-legged machine folded onto its belly lies level and still tall at its mast: its chassis sank a third.
 			const float Drop = Actor->GetWreckChassisDrop();
-			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f && Drop < 0.35f)
+			// (Or its chassis itself lies on the ground, by its own shape: nothing holds it up.)
+			if (Stand > 150.0f && Top > Stand * 0.75f && Span < Top * 1.5f && Tilt < 45.0f && Drop < 0.35f && !Actor->IsWreckChassisDown())
 			{
-				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, sank %.0f%%, %d collapse steps)"), *Def, Top, Stand, Tilt, Drop * 100.0f,
-					Actor->GetWreckCollapseSteps()));
+				Fail(FString::Printf(TEXT("mech_deaths: %s still stands (%.0f of %.0f cm, chassis tilted %.0f deg, sank %.0f%%, %.0f cm off the ground, %d collapse steps)"), *Def, Top, Stand, Tilt, Drop * 100.0f,
+					Actor->GetWreckChassisClearance(), Actor->GetWreckCollapseSteps()));
 			}
 		}
 		Notes.Add(FString::Printf(TEXT("mech_deaths:%s"), *Report));
