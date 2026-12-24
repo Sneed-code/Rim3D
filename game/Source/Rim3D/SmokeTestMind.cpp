@@ -1,6 +1,6 @@
 // Smoke test `mind` (docs/design/abilities.md; sneed 2026-12-24): the main character on a flat map is given telekinesis by the
-// developer's tick, lifts a slab of steel and slams it into the ground, then lifts a person and throws them at a heap of
-// steel. Seen: the bar, the thing in the air, the bent air, the arm, and the blows. Each phase waits for what must have
+// developer's tick, lifts a slab of steel and slams it into the ground, then lifts a person, drags them sideways and up
+// for a moment and throws them at a heap of steel. Seen: the bar, the thing in the air, the bent air, the arm, and the blows. Each phase waits for what must have
 // happened, never for a number of frames.
 #include "SmokeTest.h"
 
@@ -34,6 +34,10 @@ namespace
 		bool bThrown = false;
 		bool bHung = false;
 		bool bFlew = false;
+		bool bDragging = false;
+		bool bDragged = false;
+		FVector DragFrom = FVector::ZeroVector;  // metres
+		float DragWent = 0.0f;
 	};
 
 	const colony::MindGripView* MindSmokeGrip(const USimSubsystem& Bridge, colony::Entity Me)
@@ -194,6 +198,26 @@ void USmokeTestSubsystem::BuildMindPhases()
 			const FVector Hold(Me->x + 5.0, Me->y + 4.0, Me->z + 3.2);
 			const FVector At = bPerson ? State->Heap : FVector(Me->x + 7.0, Me->y - 3.0, Me->z);
 			Mind()->AimForTest(Hold, At);
+			if (bPerson && State->bHung && !State->bDragged)
+			{
+				// A moment of dragging in the middle of the hold.
+				const float Left = Grip->holdLeft / FMath::Max(0.01f, Grip->holdMost);
+				const bool bOn = Left > 0.6f;
+				if (bOn && !State->bDragging)
+				{
+					State->DragFrom = FVector(Grip->x, Grip->y, Grip->z);
+				}
+				if (bOn)
+				{
+					State->DragWent = FMath::Max(State->DragWent, static_cast<float>(FVector::Dist(State->DragFrom, FVector(Grip->x, Grip->y, Grip->z))));
+				}
+				if (bOn || State->bDragging)
+				{
+					Mind()->DragForTest(bOn, FVector(0.0, -0.8, 0.4));
+				}
+				State->bDragged = State->bDragging && !bOn;
+				State->bDragging = bOn;
+			}
 			State->bHung = State->bHung || Grip->phase == static_cast<uint8>(colony::GripPhase::Hold);
 			if (State->bHung && Grip->holdLeft < Grip->holdMost * 0.45f)
 			{
@@ -211,6 +235,7 @@ void USmokeTestSubsystem::BuildMindPhases()
 			}
 			const FAbilityStats& Stats = Mind()->GetStats();
 			PhaseNumbers.Add(TEXT("gripFrames"), Stats.GripFrames);
+			PhaseNumbers.Add(TEXT("dragged"), State->DragWent);
 			PhaseNumbers.Add(TEXT("impacts"), Stats.Impacts - State->ImpactsBefore);
 			if (!State->bHung)
 			{
@@ -219,6 +244,10 @@ void USmokeTestSubsystem::BuildMindPhases()
 			else if (!State->bThrown)
 			{
 				Fail(FString::Printf(TEXT("%s: it was never thrown"), bPerson ? TEXT("mind_person") : TEXT("mind_slam")));
+			}
+			else if (bPerson && State->DragWent < 0.5f)
+			{
+				Fail(FString::Printf(TEXT("mind_person: dragged through the air it went %.2f m, wanted 0.5 m or more"), State->DragWent));
 			}
 			else if (bPerson && !State->bFlew)
 			{

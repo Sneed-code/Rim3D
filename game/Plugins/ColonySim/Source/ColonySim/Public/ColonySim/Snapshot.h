@@ -1519,6 +1519,9 @@ struct MindGripView {
     float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle
     float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
     float throwSpeed = 0.0f;
+    bool drag = false;       // dragged slowly through the air, not following the aim
+    bool placed = false;     // dragged there, and staying there
+    float dragSpeed = 0.0f;  // how fast it can be dragged, metres a second
 };
 
 // Somebody casting a spell now (docs/design/abilities.md "Spells").

@@ -53,6 +53,8 @@ struct AbilityDef {
     float farthest = 20.0f;
     float force = 4500.0f;    // newtons that carry it about over its own weight: a heavy one lags behind the aim
     float carrySpeed = 11.0f;  // metres a second at most while it is carried about
+    float dragKgSpeed = 400.0f;  // dragged slowly through the air: this over its weight is its speed (300 kg 1.33, 100 kg 4 metres a second)...
+    float dragTop = 8.0f;        // ...and no faster than this
     int strainLight = 8;      // steps it takes to come off the ground
     int strainHeavy = 20;
     int windUp = 4;           // steps it is drawn back before it goes
@@ -80,6 +82,9 @@ struct MindGrip {
     Entity lock = kNoEntity;    // ...or whom
     float health = 0.0f;        // the caster's hit points a step ago
     Entity last = kNoEntity;    // whom it bumped last
+    bool drag = false;          // dragged through the air this way (at most 1 long) instead of following the aim
+    float dragX = 0.0f, dragY = 0.0f, dragZ = 0.0f;
+    bool placed = false;        // it was dragged there and stays there: the aim only aims
 };
 
 // One person's psy and abilities. Every field is saved.
@@ -158,11 +163,15 @@ public:
     bool grab(Entity caster, const std::string& ability, Entity what, std::string& why);
     // Where they want it, and what the throw is aimed at (a point, or with `open` a direction).
     void aim(Entity caster, float wx, float wy, float wz, float ax, float ay, float az, bool open, Entity lock);
+    // Drags it slowly that way through the air, faster the lighter it is (the length of the way, 0 to 1, is the share of that
+    // speed); with `on` false it stays where it is.
+    void drag(Entity caster, bool on, float dx, float dy, float dz);
     bool hurl(Entity caster, std::string& why);
     void setDown(Entity caster);
     void letGo(Entity caster, const char* why);
 
     float holdSeconds(const AbilityDef& ability, float kg) const;
+    float dragSpeedOf(const AbilityDef& ability, float kg) const;
     float throwSpeedOf(const AbilityDef& ability, float kg) const;
     // The throw of this grip as it hangs now, aimed there (the snapshot's aim display; the throw uses the same).
     ThrowPath path(const MindGrip& grip, float ax, float ay, float az, bool open, Entity lock, bool trace = true) const;

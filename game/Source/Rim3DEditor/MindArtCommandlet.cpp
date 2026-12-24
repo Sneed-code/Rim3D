@@ -235,6 +235,7 @@ namespace
 	// Drawn over everything and then left out where something stands in front, measured here: the seal lies on ground that is never
 	// quite where the sim has it, so it may be a little under it (Slack) and still show; the stream fades softly into what it meets.
 	const TCHAR* const MindArtGuideCode = TEXT(
+		"Guide.Px = Guide.Grain(Part, Place);\n"
 		"float under = Depth - Behind;\n"
 		"float seen = 1.0 - smoothstep(Part > 0.5 && Part < 1.5 ? Slack * 0.6 : -Slack, Slack, under);\n"
 		"if (seen <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
