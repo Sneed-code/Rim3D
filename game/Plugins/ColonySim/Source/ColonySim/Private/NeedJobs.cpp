@@ -217,6 +217,11 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         startJob(pawn, std::move(job));
         return;
     }
+    if (health_.urgentlyNeedsTending(pawn) && thinkSelfTend(pawn, job)) {  // it stops its own bleeding before that too
+        endJob(pawn, JobEnd::Interrupted, "emergency");
+        startJob(pawn, std::move(job));
+        return;
+    }
     if (!(thinkNeeds(pawn, job) || thinkSchedule(pawn, job)) || (job.type != JobType::Ingest && job.type != JobType::LayDown)) {
         return;
     }

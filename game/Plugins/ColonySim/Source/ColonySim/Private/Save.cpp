@@ -847,6 +847,7 @@ struct SaveData {
     FishingSaved fishing;              // section "waters" (docs/design/fishing.md, boats.md)
     std::vector<BoatSaved> boats;
     std::vector<CellPos> geyserCells;  // section "vents": where steam vents, also with nothing standing there for a moment
+    bool ventsSaved = false;           // the save has that section
     FloodSaved flood;                  // section "flood": moving water by cell (docs/design/flood.md)
     std::vector<RoomTemperature> roomTemperatures;  // section "temperature" (E2)
     std::vector<Thermostat> thermostats;            // section "thermostats"
@@ -5739,7 +5740,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(p.held) && p.held >= 0.0 && std::isfinite(p.plastic) && p.plastic >= 0.0, "the save file has a bad oil machine");
         });
     });
-    ar.section("waters", 1, [&] {
+    ar.section("waters", 2, [&] {
         const auto goods = [&](const char* name, std::vector<std::pair<std::string, int>>& list) {
             ar.list(name, list, [&](std::pair<std::string, int>& g) {
                 ar.text("item", g.first);
@@ -5756,6 +5757,11 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("count", s.second);
                 ar.require(std::isfinite(s.second) && s.second >= 0.0, "the save file has a bad fish stock");
             });
+            if (ar.sectionVersion() >= 2) {
+                ar.value("meanDepth", b.meanDepth);
+                ar.value("maxDepth", b.maxDepth);
+                ar.require(std::isfinite(b.meanDepth) && std::isfinite(b.maxDepth), "the save file has a bad water");
+            }
         });
         ar.list("labels", d.fishing.labels, [&](int& n) { ar.value(nullptr, n); });
         ar.list("grounds", d.fishing.zones, [&](FishingZone& z) {
@@ -7454,7 +7460,10 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
     // A vent whose generator (or plan) is just gone has no geyser on it yet (Construction::respawnGeysers).
-    ar.section("vents", 1, [&] { ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); }); });
+    ar.section("vents", 1, [&] {
+        d.ventsSaved = true;
+        ar.list("cells", d.geyserCells, [&](CellPos& c) { saveCell(ar, c); });
+    });
     // New sections go here, at the end.
 }
 
@@ -7568,7 +7577,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
         return nullptr;
     }
     if (sim->groundHash_ != data.groundHash) {
-        error = "the map generator gives a different map for this seed than when the save was made (the world generator changed in Stage 2, task S8), so this save can no longer be loaded";
+        error = "this game was saved before an update that changed how the land is made, so it can no longer be opened (the save file is untouched)";
         return nullptr;
     }
     return sim;
@@ -9895,6 +9904,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 continue;
             }
             const CellPos at = cellOf(*e.position);
+            const Def* wall = e.thing ? sim.defs_->find("Things", e.thing->def) : nullptr;
+            if (level > 0 && wall != nullptr && wall->flag("building.holdsRoof") && wall->has("visual.link") && sim.map_.inBounds(at) &&
+                sim.map_.terrain(at) == Terrain::Air && sim.map_.buildingAt(at) == kNoEntity) {
+                things.destroy(static_cast<Entity>(e.id));  // left hanging when the wall under it went (games up to 12-25)
+                continue;
+            }
             error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
                     std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
             return false;
@@ -10043,6 +10058,16 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     }
     if (!sim.construction_->afterLoad(error)) {
         return false;
+    }
+    if (d.ventsSaved) {  // exactly those: a geyser put down on ground without a vent has none after loading either
+        for (int y = 0; y < sim.map_.height(); ++y) {
+            for (int x = 0; x < sim.map_.width(); ++x) {
+                const CellPos c{x, y, 0};
+                if (sim.map_.geyser(c) && std::find(d.geyserCells.begin(), d.geyserCells.end(), c) == d.geyserCells.end()) {
+                    sim.map_.setGeyser(c, false);
+                }
+            }
+        }
     }
     if (!sim.jobs_->afterLoad(error)) {
         return false;

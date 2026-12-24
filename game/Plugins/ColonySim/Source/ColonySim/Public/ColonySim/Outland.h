@@ -70,8 +70,8 @@ public:
     // that is out walks back in to that cell. Fails for a pawn that isn't a living, free colonist (controlled by the player,
     // downed, riding, in a caravan...), a point past the reach or one nobody can stand on.
     bool order(Entity pawn, float x, float y, std::string& error);
-    // Every step, after the movement system.
-    void step();
+    // Every step, after the movement system. `now`: the game second.
+    void step(int64_t now);
     // Moves a pawn one step (at its walking speed) toward (tx, ty) over the land out there or the map, stepping round
     // trees and deep water; false when it found no way on. For other systems' walkers (caravans leaving).
     bool walkToward(Entity pawn, float tx, float ty);
@@ -92,8 +92,14 @@ private:
     void walkOut(Entity pawn, Outing& o, float speed);
     void walkHome(Entity pawn, Outing& o, float speed);
     void walkPath(Entity pawn, Outing& o, CellPos goal, bool& arrived, bool& failed);
-    bool steer(Entity pawn, float tx, float ty, float speed);
-    CellPos edgeCellToward(float x, float y) const;
+    // `home` on the map: on the map only over cells it can be walked to from (not into a pocket in the rock beside the way in).
+    bool steer(Entity pawn, float tx, float ty, float speed, CellPos home = CellPos{-1, -1, 0});
+    // The edge cell nearest (x, y) from which `inside` can be walked to, x < 0 if there is none; any walkable one with
+    // `inside` off the map.
+    CellPos edgeCellToward(float x, float y, CellPos inside) const;
+    CellPos homeEdge(Entity pawn, const Outing& o, float x, float y) const;  // the way in, for somebody walking home
+    CellPos heart(Entity pawn) const;  // where most of the other colonists can be walked to, x < 0 with nobody on the map
+    void leavePockets();
     void startHome(Entity pawn, Outing& o, CellPos cell);
     void finish(Entity pawn);
 

@@ -274,7 +274,13 @@ void Sim::applyGliderCommand(const GliderCommand& command, uint64_t id) {
                 commandFailed(id, "it can't jump");
                 return;
             }
-            const Entity pack = things_->spawn(kind, CellPos{static_cast<int>(reg.get<Position>(command.pawn).x), static_cast<int>(reg.get<Position>(command.pawn).y), 0});
+            // One of the kind is enough: a jump a minute from the developer menu once left two hundred of them in the bag.
+            const Gear* gear = reg.try_get<Gear>(command.pawn);
+            const bool has = gear != nullptr && std::any_of(gear->inventory.begin(), gear->inventory.end(), [&](Entity item) {
+                const Thing* thing = reg.valid(item) ? reg.try_get<Thing>(item) : nullptr;
+                return thing != nullptr && thing->def == kind;
+            });
+            const Entity pack = has ? kNoEntity : things_->spawn(kind, CellPos{static_cast<int>(reg.get<Position>(command.pawn).x), static_cast<int>(reg.get<Position>(command.pawn).y), 0});
             if (pack != kNoEntity) {
                 things_->despawn(pack);
                 reg.get_or_emplace<Gear>(command.pawn).inventory.push_back(pack);

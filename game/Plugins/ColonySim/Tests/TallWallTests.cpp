@@ -153,3 +153,24 @@ TEST_CASE("Tall walls: the storeys over a wall that is shot away come down, one 
     CHECK(tallWallBuilt(sim, CellPos{12, 10, 2}));
     CHECK(loadsTheSame());
 }
+
+TEST_CASE("Tall walls: a save made with storeys already hanging in the air opens, without them") {
+    Sim sim = tallWallSim();
+    for (int level = 0; level < 3; ++level) {
+        const bool stands = sim.things().spawnAt(sim.things().make(sim.defs().idOf("Things", "Wall")), CellPos{20, 20, level});
+        CHECK(stands);
+    }
+    sim.step();
+    sim.things().destroy(sim.map().buildingAt(CellPos{20, 20, 0}));  // saved before the rest can come down
+    const SaveLoadResult loaded = loadSim(saveSim(sim), tallWallDefs());
+    CHECK(loaded.error == "");
+    const bool opens = loaded.sim != nullptr;
+    CHECK(opens);
+    if (!opens) {
+        return;
+    }
+    CHECK(loaded.sim->map().buildingAt(CellPos{20, 20, 1}) == kNoEntity);
+    CHECK(loaded.sim->map().buildingAt(CellPos{20, 20, 2}) == kNoEntity);
+    loaded.sim->stepMany(5);
+    CHECK(loadSim(saveSim(*loaded.sim), tallWallDefs()).error == "");
+}
