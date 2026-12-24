@@ -1,0 +1,44 @@
+# Melee: feet that hold, room for the blow
+
+Goal (sneed, 2026-12-24): melee as good as Elden Ring's: fluid, heavy, no jank. The clips themselves are real mocap and
+hold up; what looked wrong came from how the sim carries a body under them. Films and numbers: `melee-film.md`.
+
+## Planted feet
+
+The sim moves a fighter further, less far or another way than its clip walks: the step into a blow, the push of one
+taken, a foe or a wall in the way. That used to be drawn either as a glide (whole body) or as a walk cycle under a
+sword blow (upper body), which takes the hips' drive out of the blow. Now the clip keeps the whole body
+(`SoulsRules.plantedFootwork`) and one cosmetic rule, `ColonySim/FootPlant.h`, looks after the feet:
+
+- A foot that is down stays where it came down. On the ball with the heel up, the ball stays and the ankle swings over.
+- Once the body has gone on from it by 5 to 15% of the leg (the faster the sooner), the foot takes a real step after it:
+  lifted, swung, set down a little ahead. One foot at a time, the furthest behind first.
+- One foot always carries the body, unless the clip leaps (both feet over 9% of the leg up).
+- The hips sink a little over a long stride (11% of the leg at most) so both legs reach.
+- A knee points the way the clip has it, swung over with the leg, toward the toes when the clip's leg is straight. It
+  never folds back.
+- "Down" is measured from the body's own rest pose, so it holds for every size and shoe.
+
+Unreal: `FSimPawnHitLayerNode::PlantFight` in `PawnAnimInstance.cpp`, on for attacks, dodges, sidesteps, flinches and
+staggers on the ground (`bPlantFeet`); never for rolls, falls, get-ups, jumps. A running lunge (`soulsLungeCarry`) keeps
+its run, the walk to a downed foe keeps its walk, and a bullet's flinch stays an upper-body clip.
+
+## Room for the blow
+
+Fighters stopped 0.9 m apart whatever the move, so most blows landed with the fists in the other's chest and the blade
+behind them. Each attack now stops `blowRoom` (0.45 m) beyond where its clip has the hands at the hit, so the blade
+meets the body. Never nearer than `fightRoom` (the thrust: `thrustRoom`), never past reach less `idealInset`. The hands
+are measured from the clips: `python3 tools/melee/hands.py --write` makes `data/defs/Rules/BlowReach.json`. **Run it after
+changing an attack clip or its `hitSeconds`.** A clip not listed keeps the old room.
+
+## The spear
+
+It was the last weapon on the old swing: one thrust at nearly three times its real pace, stopped dead after the hit, and
+follow-ups fell short of a body the first had driven back (1 of 4 landed in the test duel). It now has a moveset: three
+thrusts at a person's pace that step in and follow through, struck with the point (its own `blowRoom` 0.75), the deep
+thrust as strong attack, a leaping one from a run or jump. Bare fists still use the old swing.
+
+## Tests
+
+`Tests/FootPlantTests.cpp` (no slide, no snap, one foot at a time, any frame rate, knees), `TwoHandStringTests.cpp`
+(whole-body footwork, room, the spear's string).

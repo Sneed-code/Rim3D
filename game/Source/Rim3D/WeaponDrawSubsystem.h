@@ -19,6 +19,7 @@
 
 class ASimPawnActor;
 struct FGunRangeGun;
+namespace WeaponHolster { struct FDrawPath; }
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UPointLightComponent;
@@ -135,6 +136,8 @@ public:
 	bool GetHolster(colony::Entity Pawn, int32 Slot, FTransform& OutWorld, int32& OutPlace) const;
 	/** 0 holstered to 1 drawn: how ready the pawn holds its weapon now (docs/design/weapon-hold.md). */
 	float GetReady(colony::Entity Pawn) const;
+	/** Gun range smoke reads the weapon raise independently of the camera and cooldown. */
+	float GetWeaponAim(colony::Entity Pawn) const;
 	/** A bow in the pawn's hands (docs/design/bows.md): where its nocked arrow's point is (world), whether it is a bow at
 	 *  all, and the draw now (cm the string is pulled back, how much the string hand holds it 0 to 1, the arrow shown:
 	 *  0 none, 1 nocked, 2 in the hand). False without a bow in the hands. */
@@ -235,6 +238,9 @@ private:
 		colony::DefId Def;
 		/** A real gun model (assets/guns.json): its body is Component, its other parts ride on it. */
 		bool bArt = false;
+		// Keep the last held pose in actor space while a work tool takes ownership of both hands.
+		FTransform LastHeld = FTransform::Identity;
+		bool bLastHeld = false;
 		TArray<TWeakObjectPtr<UStaticMeshComponent>> Parts;
 		/** Each of Parts' index in the gun's assets/guns.json parts, and a spinning part's speed (turns a second) and angle. */
 		TArray<int32> PartDefs;
@@ -539,7 +545,7 @@ private:
 	 *  OutWeaponInHand is the weapon in the main hand bone's space. False when the hold has no place or the body no
 	 *  MakeHuman hands (the weapon then follows the hand as before). */
 	bool PinWeapon(ASimPawnActor& Actor, const colony::ThingView& View, FPawnWeapons& Pawn, const colony::WeaponHold& Hold, const HoldDraw::FPoints& Points,
-				   float Size, float BodyPlace, bool bControlled, float Alpha, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
+				   float Size, float BodyPlace, bool bControlled, float Alpha, const WeaponHolster::FDrawPath& DrawPath, FTransform& OutWeaponInHand, FTransform& OutWeaponWorld,
 				   const FMakeHumanShape* Shape = nullptr);
 	UStaticMeshComponent* MakeComponent(ASimPawnActor& Actor, UStaticMesh* Mesh);
 	void HoldPose(int32 Slot, float Height, FVector& OutLocation, FRotator& OutRotation) const;

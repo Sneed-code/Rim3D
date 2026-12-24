@@ -2,12 +2,15 @@
 // 100% fluid, a natural landing"): the protagonist jumps standing, walking and running, in third person; every frame the
 // feet are measured against the ground and the hips' height is followed, so a float (the body down, the feet still up)
 // and a glitch (the hips jumping in one frame) show as numbers, with pictures of each landing.
+// sneed 2026-12-14 ("landing is janky ... the landing roll is really bad ... all variations, falls etc"): falls too, every
+// landing the sim has: light, crouched, a roll at a run and at a sprint, flat from high; and on all of them the no-pop rule.
 #include "SmokeTest.h"
 
 #include "Components/SkeletalMeshComponent.h"
 #include "HAL/IConsoleManager.h"
 
 #include "PawnActor.h"
+#include "PawnAnimInstance.h"
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
@@ -63,6 +66,10 @@ namespace
 		double HighAfterLow = -1.0e9;
 		double SecondDip = 0.0;
 		TArray<double> FootTrail;  // the lower foot over the last frames before the touchdown
+		// Hips, head and feet from the take-off to 1 s after the touchdown, for pops (the settle layer, body-motion.md).
+		FSmokePopMeter Pops;
+		double PopAfter = 0.0;  // the biggest in the 1 s after the touchdown
+		double PopAfterShare = 0.0;  // the same against what its frame allowed (FSmokePopMeter::Allowed; over 1: a pop)
 
 		void Reset()
 		{
@@ -79,6 +86,9 @@ namespace
 			HighAfterLow = -1.0e9;
 			SecondDip = 0.0;
 			FootTrail.Reset();
+			Pops.Reset();
+			PopAfter = 0.0;
+			PopAfterShare = 0.0;
 		}
 	};
 }
@@ -242,6 +252,12 @@ void USmokeTestSubsystem::BuildJumpPhases()
 		}
 		Notes.Add(FString::Printf(TEXT("%s: the hips sink %.1f cm, half of it %.3f s after the touchdown (longest frame then %.0f ms); %s"), Name, Sink, HalfSunkAt,
 			LongestFrame * 1000.0, *State->Pops.Describe()));
+		if (const USimPawnAnimInstance* Anim = A ? A->GetAnim() : nullptr)
+		{
+			const FSimPawnAnimStats& St = Anim->GetStats();
+			Notes.Add(FString::Printf(TEXT("%s: settle layer so far: %d ended, %d started, %d pose jumps caught (worst %.0f deg), %d place jumps caught (worst %.1f cm)"),
+				Name, St.SettlesEnded, St.SettlesStarted, St.SettlePosePops, St.SettleMaxPopDegrees, St.SettlePlacePops, St.SettleMaxPopCm));
+		}
 		// Only standing: walking and running hips bob with every stride anyway.
 		if (State->SecondDip > 3.0 && FCString::Strcmp(Name, TEXT("jump_stand")) == 0)
 		{
@@ -390,5 +406,145 @@ void USmokeTestSubsystem::BuildJumpPhases()
 			}
 		};
 		Phases.Add(MoveTemp(Jump));
+	}
+
+	// Falls (sneed 2026-12-14): every landing the sim has, from a fall off a ledge (ParkourSystem::runOffFrom puts the body
+	// up there and lets it go): light (under rollFromM), crouched (let go higher), a roll on at a run and at a sprint, and
+	// flat from high (hardFromM: down, hurt, the get-up). The no-pop rule watches every frame (SmokeTest.cpp); here the
+	// feet at the touchdown, the hips after it, and that the body ends standing on the ground.
+	struct FFallKind
+	{
+		const TCHAR* Name;
+		float Height;  // m
+		float Mps;     // the run off the edge, m/s
+		float Seconds; // to measure
+	};
+	const FFallKind Falls[] = {
+		{TEXT("fall_light"), 1.0f, 0.0f, 3.0f},
+		{TEXT("fall_crouch"), 3.0f, 0.0f, 3.5f},
+		{TEXT("fall_roll_run"), 3.0f, 4.0f, 4.0f},
+		{TEXT("fall_roll_sprint"), 3.0f, 6.5f, 4.0f},
+		{TEXT("fall_hard"), 6.0f, 0.0f, 9.0f},
+	};
+	for (const FFallKind& Kind : Falls)
+	{
+		FPhase Fall;
+		Fall.Name = Kind.Name;
+		// Long enough for the body to be put up at the height before the measuring (and the no-pop rule) starts.
+		Fall.WarmupSeconds = 0.25f;
+		Fall.MeasureSeconds = Kind.Seconds;
+		Fall.ScreenshotAt = Kind.Seconds - 0.5f;
+		const FFallKind K = Kind;
+		Fall.Setup = [=, this]()
+		{
+			State->Reset();
+			USimSubsystem* B = Bridge();
+			AProtagonistPawn* Body = Prot() ? Prot()->GetBody() : nullptr;
+			if (Body)
+			{
+				Body->ClearScriptedInput();
+			}
+			colony::Sim* Sim = B ? const_cast<colony::Sim*>(B->GetSim()) : nullptr;
+			if (!Sim || State->Me == colony::kNoEntity || !Sim->things().registry().all_of<colony::Position>(State->Me))
+			{
+				Fail(FString::Printf(TEXT("%s: no game or no protagonist"), K.Name));
+				return;
+			}
+			const colony::Position At = Sim->things().registry().get<colony::Position>(State->Me);
+			const float Ground = Sim->map().heightAt(At.x, At.y);
+			// Back the way the jumps went (towards where it started: clear ground).
+			if (!Sim->parkour().runOffFrom(State->Me, At.x, At.y, Ground + K.Height, -1.0f, 0.0f, K.Mps, Sim->time().steps))
+			{
+				Fail(FString::Printf(TEXT("%s: the sim would not start the fall"), K.Name));
+			}
+			State->bJumped = true;  // (the Watch below: the fall is the jump)
+		};
+		Fall.OnFrame = [=, this]()
+		{
+			ASimPawnActor* A = Actor();
+			const USkeletalMeshComponent* Mesh = A ? A->GetBody() : nullptr;
+			if (!Mesh)
+			{
+				return;
+			}
+			const float Delta = GetWorld()->GetDeltaSeconds();
+			// The body seen now was posed with the frame before's length.
+			const float Moved = State->LastDelta;
+			State->LastDelta = Delta;
+			State->Age += Delta;
+			if (State->Age < 0.25f)
+			{
+				return;  // the body put up at the height
+			}
+			const double Foot = LowerFoot(*A);
+			const double Pelvis = Mesh->GetSocketLocation(TEXT("pelvis")).Z;
+			if (Delta > 0.05f || Moved > 0.05f || Moved <= 0.0f)
+			{
+				State->Pops.Break();
+			}
+			else
+			{
+				const double Pop = State->Pops.AddTimed(Mesh, State->Age, Moved);
+				if (State->bLanded && State->Age - State->LandedAt <= 1.5f)
+				{
+					State->PopAfter = FMath::Max(State->PopAfter, Pop);
+					State->PopAfterShare = FMath::Max(State->PopAfterShare, Pop / FSmokePopMeter::Allowed(Moved));
+				}
+			}
+			// Landed: the actor stopped coming down (its height the same two frames running, after falling).
+			if (!State->bLanded)
+			{
+				if (State->bHavePelvis && A->GetActorLocation().Z >= State->LastPelvisZ - 0.5 && State->Age > 0.4f)
+				{
+					State->bLanded = true;
+					State->LandedAt = State->Age;
+					State->FootAtTouchdown = Foot;  // made relative to the ground (the lowest the feet go after) in Verify
+					State->GroundZ = Foot;
+				}
+				State->LastPelvisZ = A->GetActorLocation().Z;
+				State->bHavePelvis = true;
+			}
+			else if (State->Age - State->LandedAt <= 1.6f)
+			{
+				State->GroundZ = FMath::Min(State->GroundZ, Foot);
+				State->LowAfter = FMath::Min(State->LowAfter, Pelvis);
+			}
+		};
+		Fall.Verify = [=, this]()
+		{
+			const ASimPawnActor* A = Actor();
+			if (State->bLanded)
+			{
+				State->FootAtTouchdown -= State->GroundZ;
+				State->LowAfter -= State->GroundZ;
+			}
+			const colony::Sim* Sim = Bridge() ? Bridge()->GetSim() : nullptr;
+			Notes.Add(FString::Printf(TEXT("%s: %s; feet %.1f cm off the ground at the touchdown (%.2f s in); %.1f cm biggest pop in the 1.5 s after "
+										   "(%.0f%% of allowed); hips lowest %.0f cm over the feet"),
+				K.Name, *State->Pops.Describe(), State->FootAtTouchdown, State->LandedAt, State->PopAfter, State->PopAfterShare * 100.0, State->LowAfter));
+			if (const USimPawnAnimInstance* Anim = A ? A->GetAnim() : nullptr)
+			{
+				const FSimPawnAnimStats& St = Anim->GetStats();
+				Notes.Add(FString::Printf(TEXT("%s: settle layer so far: %d ended, %d started, %d pose jumps caught (worst %.0f deg), %d place jumps caught (worst %.1f cm)"),
+					K.Name, St.SettlesEnded, St.SettlesStarted, St.SettlePosePops, St.SettleMaxPopDegrees, St.SettlePlacePops, St.SettleMaxPopCm));
+			}
+			if (!State->bLanded)
+			{
+				Fail(FString::Printf(TEXT("%s: the fall never landed"), K.Name));
+			}
+			if (State->PopAfterShare > 1.0)
+			{
+				Fail(FString::Printf(TEXT("%s: the body popped %.1f cm in one frame after the landing (%s)"), K.Name, State->PopAfter, *State->Pops.MostBone.ToString()));
+			}
+			if (State->bLanded && FMath::Abs(State->FootAtTouchdown) > 12.0)
+			{
+				Fail(FString::Printf(TEXT("%s: the feet were %.1f cm off the ground when the body landed"), K.Name, State->FootAtTouchdown));
+			}
+			if (Sim && State->Me != colony::kNoEntity && Sim->things().registry().any_of<colony::Traverse>(State->Me))
+			{
+				Fail(FString::Printf(TEXT("%s: still in the fall or its landing at the end"), K.Name));
+			}
+		};
+		Phases.Add(MoveTemp(Fall));
 	}
 }

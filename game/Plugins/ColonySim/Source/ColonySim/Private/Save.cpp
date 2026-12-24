@@ -8689,7 +8689,23 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.motion) {
         // A clip this game no longer has ends the motion where the body is.
         BodyMotion m = e.motion->m;
+        // Only the two deliberate holds have a stopped clock and a way to restart it.
+        if (m.rate == 0.0f && (e.motion->clip.empty() || !e.melee ||
+            !((e.melee->impaleResumeAt > 0 && e.melee->impaleRate > 0.0f && std::isfinite(e.melee->impaleRate)) ||
+              (e.melee->chargeSteps >= 0 && e.melee->chargeRate > 0.0f && std::isfinite(e.melee->chargeRate))))) {
+            error = "the save has a stopped motion with no way to resume";
+            return false;
+        }
         m.clip = e.motion->clip.empty() ? DefId{} : sim.defs_->idOf("MotionClips", e.motion->clip);
+        if (m.rate == 0.0f) {
+            const bool impale = e.melee && e.melee->impaleResumeAt > 0 && std::isfinite(e.melee->impaleRate) && e.melee->impaleRate > 0.0f;
+            const bool charging = e.melee && e.melee->kind == SoulsAttack::Heavy && e.melee->chargeSteps >= 0 &&
+                                  std::isfinite(e.melee->chargeRate) && e.melee->chargeRate > 0.0f;
+            if (e.motion->clip.empty() || (!impale && !charging)) {
+                error = "the save file has a paused body motion without a held attack";
+                return false;
+            }
+        }
         if (e.motion->clip.empty() || m.clip.valid()) {
             reg.emplace<BodyMotion>(entity, m);
         }

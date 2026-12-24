@@ -2,8 +2,7 @@
 // eight colonists of the corner body types, each carrying a set of weapons, none drafted, so every weapon rides on the
 // body (WeaponHolster). Checks every frame that each weapon sits at its holster, long ones on the back and one-handers on
 // the hips, a second long one crossed over the first and a second one-hander on the left hip, and that none comes near
-// the head or the neck. Pictures from behind and from each side of every colonist, then a few seconds of them going about
-// their work with the same checks.
+// the head or the neck. After the pictures they draw and stow their first weapon, then go about their work.
 #include "SmokeTest.h"
 
 #include "Components/PointLightComponent.h"
@@ -73,6 +72,11 @@ namespace
 		FString FirstError;
 		int64 Frames = 0;
 		int64 Checked = 0;
+		TSet<colony::Entity> Drawing;
+		TSet<colony::Entity> Stowing;
+		bool bPutAway = false;
+		double WorstDrawStep = 0.0;
+		TMap<colony::Entity, FVector> PreviousGrip;
 		float ClosestHead = 1.0e9f;
 		FString ClosestHeadWho;
 
@@ -486,7 +490,78 @@ void USmokeTestSubsystem::BuildHolstersPhases()
 		}
 	}
 
-	// 3. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
+	// 3. Draw and put away the weapon in each pawn's first slot. The pictures above only see the endpoints.
+	FPhase Draw;
+	Draw.Name = TEXT("holsters_draw");
+	Draw.WarmupSeconds = 0.0f;
+	Draw.MeasureSeconds = 3.0f;
+	Draw.Setup = [=]()
+	{
+		State->Reset();
+		if (USimSubsystem* B = Bridge())
+		{
+			B->SetSpeed(1);
+			for (const colony::Entity Thing : State->Row)
+			{
+				B->Submit(colony::DraftCommand{Thing, true});
+			}
+		}
+	};
+	Draw.OnFrame = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		const USimPawnSubsystem* Pawns = PawnsOf();
+		const UWeaponDrawSubsystem* W = WeaponsOf();
+		if (!B || !Pawns || !W)
+		{
+			return;
+		}
+		const float Dt = GetWorld()->GetDeltaSeconds();
+		const bool bRelease = !State->bPutAway && PhaseTime > 1.5f;
+		for (const colony::Entity Thing : State->Row)
+		{
+			if (bRelease)
+			{
+				B->Submit(colony::DraftCommand{Thing, false});
+			}
+			const ASimPawnActor* Actor = Pawns->FindPawn(Thing);
+			const UStaticMeshComponent* Component = W->GetSlotComponent(Thing, static_cast<int32>(colony::WeaponSlot::Primary));
+			if (!Actor || !Component)
+			{
+				continue;
+			}
+			const float Ready = W->GetReady(Thing);
+			if (Ready > 0.05f && Ready < 0.95f)
+			{
+				(State->bPutAway ? State->Stowing : State->Drawing).Add(Thing);
+			}
+			const FVector Local = Actor->GetActorTransform().InverseTransformPosition(Component->GetComponentLocation());
+			if (const FVector* Previous = State->PreviousGrip.Find(Thing))
+			{
+				const double Travel = FVector::Dist(*Previous, Local);
+				State->WorstDrawStep = FMath::Max(State->WorstDrawStep, Travel);
+				if (Travel > 15.0 + 650.0 * Dt)
+				{
+					State->Error(FString::Printf(TEXT("primary weapon jumped %.1f cm in %.3f s"), Travel, Dt));
+				}
+			}
+			State->PreviousGrip.Add(Thing, Local);
+		}
+		State->bPutAway = State->bPutAway || bRelease;
+	};
+	Draw.Verify = [=, this]()
+	{
+		PhaseNumbers.Add(TEXT("drawn"), State->Drawing.Num());
+		PhaseNumbers.Add(TEXT("stowed"), State->Stowing.Num());
+		PhaseNumbers.Add(TEXT("largest_draw_step_cm"), State->WorstDrawStep);
+		if (State->Drawing.Num() != HolstersSmokeCount || State->Stowing.Num() != HolstersSmokeCount || State->Errors > 0)
+		{
+			Fail(FString::Printf(TEXT("holsters_draw: %d draws and %d returns, %s"), State->Drawing.Num(), State->Stowing.Num(), *State->FirstError));
+		}
+	};
+	Phases.Add(MoveTemp(Draw));
+
+	// 4. Going about their work at normal speed: weapons stay on the body, wherever the bodies bend.
 	FPhase Work;
 	Work.Name = TEXT("holsters_working");
 	Work.WarmupSeconds = 1.0f;

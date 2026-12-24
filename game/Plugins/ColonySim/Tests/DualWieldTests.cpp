@@ -25,7 +25,7 @@
 using namespace colony;
 
 // sneed 2026-12-08 (docs/design/souls-combat.md "Lunges by weapon kind" and "Dual wielding"): the thrust (wheel click)
-// is a hand-keyed lunge picked by the weapon's kind: two-handed blunt weapons and polearms the hammer's leap, other
+// is a lunge picked by the weapon's kind: two-handed blunt weapons and polearms the hammer's leap, other
 // two-handers the sword's, one-handed blunt weapons the club's, one-handed sharp ones the sword's; spears keep their
 // impale. Two one-handed melee weapons can be dual wielded: a three-blow string that alternates hands and ends with both
 // at once, and its own lunge whatever the two weapons. A shield is not a weapon: it keeps the one-handed moveset.
@@ -193,10 +193,30 @@ TEST_CASE("Lunges by weapon kind: each weapon's thrust plays the lunge of its ki
         DUAL_REQUIRE(c != nullptr);
         CHECK(c->hitSeconds > 0.0f);
         CHECK(c->hitSeconds < c->seconds);
-        // The one-hand heavy is a standing motion capture since 2026-12-10 (sneed: a natural swing, not the
-        // hand-keyed L arm): its body leans into the blow about 12 cm rather than stepping.
-        const float minForward = std::string(name) == "Motion_Heavy_OneHand" ? 0.1f : 0.2f;
-        CHECK(sim->combat().motion().forwardAt(c->def, c->hitSeconds) > minForward);
+        CHECK(sim->combat().motion().forwardAt(c->def, c->hitSeconds) > 0.2f);
+    }
+}
+
+TEST_CASE("Mocap strings: contiguous cuts meet on the same frame with a full root path") {
+    auto sim = dualSim(9);
+    for (const char* prefix : {"Motion_Dual_Combo", "Motion_OneHand_ComboA", "Motion_OneHand_ComboB", "Motion_TwoHand_ComboA"}) {
+        const MotionClip* previous = nullptr;
+        for (int i = 1; i <= 3; ++i) {
+            const std::string name = prefix + std::to_string(i);
+            CAPTURE(name);
+            const MotionClip* clip = sim->combat().motion().clip(name);
+            DUAL_REQUIRE(clip != nullptr);
+            CHECK_FALSE(clip->anim.empty());
+            CHECK(clip->hitSeconds > 0.0f);
+            CHECK(clip->hitSeconds < clip->seconds);
+            CHECK(static_cast<float>(clip->forward.size()) == doctest::Approx(clip->seconds * 30.0f + 1.0f));
+            CHECK(clip->forward.size() == clip->right.size());
+            if (previous != nullptr) {
+                CHECK(previous->anim == clip->anim);
+                CHECK(previous->from + previous->seconds == doctest::Approx(clip->from));
+            }
+            previous = clip;
+        }
     }
 }
 
@@ -338,7 +358,7 @@ TEST_CASE("Dual wielding: the string alternates hands and ends with both; the of
     CHECK(sim->things().registry().get<Position>(hero).x > x0);  // it stepped in with the blows
 }
 
-TEST_CASE("Strong attacks: one hand, dual wield and two-handed blades play the hand-keyed swipes, never held in the air") {
+TEST_CASE("Strong attacks: one hand, dual wield and two-handed blades play the mocap swipes, never held in the air") {
     // sneed 2026-12-09: a 0.3-0.4 s pull back, then a strong fast swipe and two steps forward; dual wield a clap.
     auto sim = dualSim(8);
     const Entity hero = dualHero(*sim, 20.5f, 30.5f, "Melee_Gladius");

@@ -17,6 +17,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using namespace colony;
@@ -164,27 +165,68 @@ TEST_CASE("Gun changes: the minigun and LMG spray a fifth as wide, the chain sho
     }
 }
 
-TEST_CASE("Gun changes: a chain shotgun shot is nine pellets with a ninth of the damage each and one ShotFired") {
-    auto sim = gtSim();
-    const Entity shooter = gtPawn(*sim, 30, 40, "Gun_ChainShotgun");
-    Rng rng(3);
-    sim->step();
-    const DefDatabase& defs = *gtDefs();
-    const Def* bullet = defs.find("Projectiles", "Bullet_ChainShotgun");
-    GT_REQUIRE(bullet != nullptr);
-    CHECK(bullet->integer("projectile.pellets") == 9);
-    const Entity first = sim->combat().fire(shooter, 40.5f, 40.5f, 1.0f, 0.0f, rng);
-    GT_REQUIRE(first != kNoEntity);
-    CHECK(gtCount(sim->events(), EventType::ShotFired) == 1);  // nine pellets, one ShotFired
-    const std::vector<Entity> pellets = gtProjectiles(*sim);
-    CHECK(pellets.size() == 9);
-    std::set<std::pair<int, int>> directions;
-    for (const Entity e : pellets) {
-        const Projectile& p = sim->things().registry().get<Projectile>(e);
-        CHECK(p.damageScale == doctest::Approx(1.0f / 9.0f));
-        directions.insert({static_cast<int>(p.vy * 1e4f), static_cast<int>(p.vz * 1e4f)});
+TEST_CASE("Gun changes: a shotgun load shares damage and emits one shot event") {
+    // The pump shotgun stays RimWorld's single 18-damage blast (armour works per projectile); only the chain shotgun splits.
+    for (const bool pump : {false}) {
+        CAPTURE(pump);
+        auto sim = gtSim();
+        const Entity shooter = gtPawn(*sim, 30, 40, pump ? "Gun_PumpShotgun" : "Gun_ChainShotgun");
+        Rng rng(3);
+        sim->step();
+        const DefDatabase& defs = *gtDefs();
+        const Def* bullet = defs.find("Projectiles", pump ? "Bullet_Shotgun" : "Bullet_ChainShotgun");
+        GT_REQUIRE(bullet != nullptr);
+        CHECK(bullet->integer("projectile.pellets") == 9);
+        CHECK(bullet->number("projectile.pelletSlope") == doctest::Approx(0.1));
+        const Entity first = sim->combat().fire(shooter, 40.5f, 40.5f, 1.0f, 0.0f, rng);
+        GT_REQUIRE(first != kNoEntity);
+        CHECK(gtCount(sim->events(), EventType::ShotFired) == 1);  // nine pellets, one ShotFired
+        const std::vector<Entity> pellets = gtProjectiles(*sim);
+        CHECK(pellets.size() == 9);
+        std::set<std::pair<int, int>> directions;
+        for (const Entity e : pellets) {
+            const Projectile& p = sim->things().registry().get<Projectile>(e);
+            CHECK(p.damageScale == doctest::Approx(1.0f / 9.0f));
+            directions.insert({static_cast<int>(p.vy * 1e4f), static_cast<int>(p.vz * 1e4f)});
+        }
+        CHECK(directions.size() > 5);  // they fly apart
     }
-    CHECK(directions.size() > 5);  // they fly apart
+}
+
+TEST_CASE("Gun changes: held player fire settles below the kick cap and recovers between strings") {
+    for (const char* gun : {"Gun_AssaultRifle", "Gun_HellcatRifle", "Gun_HeavySMG", "Gun_MachinePistol",
+                            "Gun_LMG", "Gun_ChargeRifle", "Gun_HeavyChargeBlaster", "Gun_Minigun"}) {
+        CAPTURE(gun);
+        auto sim = gtSim();
+        const Entity pawn = gtPawn(*sim, 10, 40, gun);
+        auto& combat = sim->combat();
+        const int size = combat.magazineSize(pawn);  // the whole magazine, held down
+        GT_REQUIRE(size > 1);
+        int shots = 0;
+        float up = 0.0f, side = 0.0f;
+        for (int step = 0; step < 1500 && shots < size; ++step) {
+            if (combat.shotReadyIn(pawn) == 0) {
+                sim->submit(ShootCommand{pawn, kNoEntity, 70.5f, 40.5f, 1.45f, true});
+            }
+            sim->step();
+            shots += gtCount(sim->events(), EventType::ShotFired);
+            combat.kickOf(pawn, up, side);
+            CHECK(up < 5.0f);
+            CHECK(std::fabs(side) < 0.5f);
+            if (std::string_view(gun) == "Gun_Minigun") {
+                CHECK(up == 0.0f);
+                CHECK(side == 0.0f);
+            }
+        }
+        CHECK(shots == size);
+        if (std::string_view(gun) != "Gun_Minigun") {
+            CHECK(up > 0.0f);
+        }
+        sim->stepMany(32);
+        combat.kickOf(pawn, up, side);
+        CHECK(up == 0.0f);
+        CHECK(side == 0.0f);
+    }
 }
 
 TEST_CASE("Gun changes: buckshot is strong up close and weak far away") {
