@@ -186,6 +186,90 @@ class PrLineTest(unittest.TestCase):
             backlog.one(1)
         return seen, backlog.readTodo()[0]
 
+    FROZE = ("LogEngine: Ignoring very large delta of 40.0 seconds in calls\n"  # loading: doesn't count
+             "LogSmoke: Display: Phase 1/3 'a'\nLogEngine: Ignoring very large delta of 3.1 seconds in calls\n"
+             "LogEngine: Ignoring very large delta of 31.5 seconds in calls\n")
+
+    def finishWith(self, specs, results, entry=None, ulog="", free=20.0, programs=()):
+        """finish() with made-up smokes: results = {name: [(passed, log text), ...]}. Returns (order run, end, entry)."""
+        ran, copy, end = [], self.home / "copy", []
+        logs = copy / "game" / "Saved" / "Logs"
+        logs.mkdir(parents=True)
+        warm = types.SimpleNamespace(w=copy, changed=lambda *_a: [])
+
+        def smoke(spec, _tag):
+            name = spec.split()[0]
+            ran.append(name)
+            (logs / "Rim3D.log").write_text(ulog)
+            good, text = results.get(name, [(True, "")]).pop(0)
+            out = self.home / f"{name}.log"
+            out.write_text(text)
+            return good, out
+
+        warm.smoke = smoke
+        old = backlog.prtest, backlog.pcqueue
+        self.addCleanup(lambda: (setattr(backlog, "prtest", old[0]), setattr(backlog, "pcqueue", old[1])))
+        backlog.prtest = types.SimpleNamespace(ptSmokeMap=lambda _p: {}, ptSmokesFor=lambda *_a: [],
+                                               ptSmokeName=lambda s: s.split()[0], ciState=lambda *_a: "green",
+                                               freeRamGb=lambda: free)
+        backlog.pcqueue = types.SimpleNamespace(pcqSnapshot=lambda: {i: (0, 0, 0, 0, n) for i, n in enumerate(programs)})
+        for k, v in dict(waitDay=lambda *_a: None, waitQueue=lambda *_a: None,
+                         mergeAndUpdate=lambda *a: end.append(("pass", a[-1]))).items():
+            self.addCleanup(setattr, backlog, k, getattr(backlog, k))
+            setattr(backlog, k, v)
+        e = dict(pr=1, status="running", smokes=specs, **(entry or {}))
+        backlog.writeTodo([e])
+        with redirect_stdout(io.StringIO()):
+            backlog.finish(1, e, "pr1", {}, copy, warm, "b", "abc", "base", lambda note, **_kw: end.append(("fail", note)))
+        return ran, end[0], backlog.readTodo()[0]
+
+    def test_a_smoke_the_pc_froze_in_runs_once_more(self):
+        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed"), (True, "")]}, ulog=self.FROZE)
+        self.assertEqual(ran, ["a", "a", "b"])
+        self.assertEqual(end, ("pass", "a, b; ran twice: a (the PC froze for 32 s)"))
+        self.assertEqual((self.home / "a-first.log").read_text(), "blow missed")
+
+    def test_failing_twice_in_frozen_runs_is_a_fail(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (False, "x")]}, ulog=self.FROZE)
+        self.assertEqual((ran, end), (["a", "a"], ("fail", "smoke failed: a")))
+
+    def test_a_fail_without_a_freeze_and_a_crash_stay_fails(self):
+        ran, end, _ = self.finishWith(["a", "b"], {"a": [(False, "blow missed")]})
+        self.assertEqual((ran, end), (["a", "b"], ("fail", "smoke failed: a")))
+
+    def test_a_crash_in_a_frozen_run_is_a_fail(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "CRASH: access violation")]}, ulog=self.FROZE)
+        self.assertEqual((ran, end), (["a"], ("fail", "smoke failed: a")))
+
+    def test_too_little_memory_runs_once_more(self):
+        ran, end, _ = self.finishWith(["a"], {"a": [(False, "x"), (True, "")]}, free=1.0)
+        self.assertEqual((ran, end[0]), (["a", "a"], "pass"))  # and doesn't wait: none of the programs is ours
+
+    def test_what_failed_last_time_runs_first(self):
+        last = dict(failedSmokes=["c"])
+        ran, end, e = self.finishWith(["a", "b", "c"], {}, last)
+        self.assertEqual((ran, end[0], e["failedSmokes"]), (["c", "a", "b"], "pass", []))
+
+    def test_failing_again_skips_the_rest(self):
+        ran, end, _ = self.finishWith(["a", "b", "c", "d"], {"d": [(False, "x")]}, dict(failedSmokes=["c", "d"]))
+        self.assertEqual((ran, end), (["c", "d"], ("fail", "smoke failed: d")))
+
+    def test_waits_only_for_our_own_programs(self):
+        naps = []
+        old, now = backlog.time, [0.0]
+        self.addCleanup(setattr, backlog, "time", old)
+        backlog.time = types.SimpleNamespace(time=lambda: now[0], strftime=old.strftime,
+                                             sleep=lambda s: (naps.append(s), now.__setitem__(0, now[0] + s)))
+        self.addCleanup(setattr, backlog, "prtest", backlog.prtest)
+        self.addCleanup(setattr, backlog, "pcqueue", backlog.pcqueue)
+        backlog.prtest = types.SimpleNamespace(freeRamGb=lambda: 5.0)
+        for names, waited in ((["chrome.exe"], 0), (["chrome.exe", "Blender.exe"], 240)):
+            naps.clear()
+            backlog.pcqueue = types.SimpleNamespace(pcqSnapshot=lambda n=names: {i: (0, 0, 0, 0, x) for i, x in enumerate(n)})
+            with redirect_stdout(io.StringIO()):
+                backlog.waitSmokeRam()
+            self.assertEqual(sum(naps), waited)
+
     def path(self, p):
         """Copies (C:\\Dev\\Rim3D-prN) land in the test's own folder."""
         return self.home / "copy" if str(p).startswith("C:\\Dev\\Rim3D-pr") else Path(p)

@@ -174,6 +174,15 @@ green checks and queues the update (`docs/setup/fastlane.md`).
 
 Results and logs: `C:\Dev\Rim3D-backlog\results` and `logs`; the line itself: `todo.json`; what merged or failed: `events.log`.
 
+**A PC in use (line version 9, sneed 2026-12-24):** a test must stand normal programs being open.
+- Before a smoke with under 14 GB free the line waits up to 4 min for OUR OWN leftovers (Unreal, compilers, Blender) to close. It
+  never closes anything and never waits for sneed's programs.
+- Each smoke's log line says how much memory was free before and at the least, and how long the game stood still.
+- A smoke that FAILS and in which the game froze for 5 s or more (Unreal's "very large delta" after the first phase), or that
+  left under 1.5 GB free, runs once more; the second result counts. The first log is kept as `<name>-first.log`, and the merge note says
+  "ran twice". A fail without a freeze, and a crash, stay fails. No check got looser.
+- After a fix, the smokes that failed last time run first; if one fails again the rest are skipped and the PR goes back.
+
 **Self-healing and alerts (line version 8, 2026-12-19):**
 - A worker that crashes is retried twice, 10 min apart; the third crash comments on the PR (wakes its thread) and a new
   commit, or `backlog.py add <N>` again, puts it back in line.

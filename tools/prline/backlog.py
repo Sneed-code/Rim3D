@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from pathlib import Path
@@ -34,7 +35,7 @@ MERGE = Path(r"C:\Dev\Rim3D-merge")  # the clone PRs are merged from: the newest
 TODO = HOME / "todo.json"
 EVENTS = HOME / "events.log"
 RESULTS = HOME / "results"
-VERSION = 8  # raise it with every change here: the PC then installs the repo's files by itself
+VERSION = 9  # raise it with every change here: the PC then installs the repo's files by itself
 MAX_PAR = 1  # sneed 2026-12-18 22:20: one at a time
 ACTIONS = 4  # compile jobs
 NO_START = datetime.time(22, 45)
@@ -46,6 +47,12 @@ CRASH_WAIT_S = 600  # fix 1: a crashed worker is retried after 10 min, so a shor
 UPDATE_RETRY_S = 1800  # fix 4: a failed game update (Unreal open, a blip) is tried again every 30 min, never dropped
 STALE_BEAT_S = 900  # fix 3: `ensure` restarts a scheduler whose heartbeat is older than this
 GIT_TIMEOUT_S = 1800  # fix 3: no git call may hang forever (a clone gets this long; the scheduler's own calls less)
+FREEZE_S = 5.0  # a frame this long inside a smoke's phases: the PC stood still (a passing run's longest was 5.4 s, most under 3)
+LOW_RAM_GB = 1.5  # less free than this during a smoke: the PC ran out of memory
+SMOKE_RAM_GB = 14  # what a test game takes at its peak (12.4 GB, 2026-12-24) and a little to spare
+# Programs only our own jobs leave behind. (Never waited for longer than a few minutes, and never closed.)
+OURS = {"unrealeditor.exe", "unrealeditor-cmd.exe", "shadercompileworker.exe", "crashreportclienteditor.exe",
+        "crashreportclient.exe", "unrealbuildtool.exe", "cl.exe", "link.exe", "blender.exe"}
 ALERT_AFTER_S = 1800  # fix 7: silent or held this long during PC hours -> one alert
 
 
@@ -123,6 +130,71 @@ def waitRam(gb, what, max_min=10):
         log(f"{what}: waiting for {gb} GB free RAM (now {prtest.freeRamGb():.1f})")
         waiting()
         time.sleep(20)
+
+
+def waitSmokeRam(max_min=4):
+    """Before a smoke (sneed 2026-12-24: tests must stand a PC in use): too little memory free while something of ours is
+    still closing down is worth a short wait. Memory sneed's own programs hold is not waited for, and nothing is closed."""
+    end = time.time() + max_min * 60
+    while prtest.freeRamGb() < SMOKE_RAM_GB and time.time() < end:
+        left = sorted({v[4].lower() for v in (pcqueue.pcqSnapshot() or {}).values()} & OURS)
+        if not left:
+            break
+        log(f"smoke: {prtest.freeRamGb():.1f} GB free, waiting for our own {', '.join(left)} to close")
+        waiting()
+        time.sleep(10)
+
+
+class RamWatch(threading.Thread):
+    """The least free memory while a smoke runs."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.start_gb = self.least = prtest.freeRamGb()
+        self.done = threading.Event()
+
+    def run(self):
+        while not self.done.wait(2):
+            self.least = min(self.least, prtest.freeRamGb())
+
+    def __enter__(self):
+        self.start()
+        return self
+
+    def __exit__(self, *_):
+        self.done.set()
+        self.join()
+
+
+def freezes(text):
+    """Seconds the game stood still inside its phases, longest first, from Unreal's log of the run (its own watch notes
+    every frame over about 2 s). Loading before the first phase doesn't count."""
+    at = text.find("LogSmoke: Display: Phase ")
+    if at < 0:
+        return []
+    found = [float(x) for x in re.findall(r"very large delta of ([\d.]+) seconds", text[at:])]
+    return sorted((x for x in found if FREEZE_S <= x < 3600), reverse=True)
+
+
+def smokeOnce(warm, spec, run, tag, copy):
+    """One run of a smoke: (passed, its log, why the PC spoilt it or "")."""
+    waitSmokeRam()
+    began = time.time()
+    with RamWatch() as ram:
+        good, slog = warm.smoke(run, tag)
+    try:
+        ulog = copy / "game" / "Saved" / "Logs" / "Rim3D.log"
+        still = freezes(ulog.read_text(encoding="utf-8", errors="replace")) if ulog.stat().st_mtime >= began else []
+    except OSError:
+        still = []
+    log(f"smoke {prtest.ptSmokeName(spec)}: memory free {ram.start_gb:.1f} GB before, {ram.least:.1f} GB at the least; "
+        f"stood still {sum(still):.0f} s in {len(still)} frames; took {time.time() - began:.0f} s")
+    why = []
+    if still:
+        why.append(f"the PC froze for {still[0]:.0f} s")
+    if ram.least < LOW_RAM_GB:
+        why.append(f"only {ram.least:.1f} GB of memory was left")
+    return good, slog, " and ".join(why)
 
 
 def waitQueue(what):
@@ -546,6 +618,8 @@ def one(pr):
             log(f"EVENT-LESS RETRY: {note}: only timeouts, again now")
             return 1
         editTodo(pr, failedSha=extra.get("sha", ""))
+        if extra.get("logs"):  # a compile or GitHub fail in between keeps the list
+            editTodo(pr, failedSmokes=sorted(extra["logs"]))
         comment(pr, cfg, note, extra)
         (RESULTS / f"{tag}.json").write_text(json.dumps(dict(pr=pr, status="failed", note=note, **extra), indent=1))
         setStatus(pr, "failed", note)
@@ -659,22 +733,36 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
     for t in prtest.ptSmokesFor(changed, smap) if e.get("mapSmokes", True) is not False else []:
         if prtest.ptSmokeName(t) not in [prtest.ptSmokeName(s) for s in specs]:
             specs.append(t)
+    # What failed last time runs first, and if it fails again the PR goes back at once: a fix that didn't work shows in
+    # minutes, not after the whole pass (sneed 2026-12-24).
+    again = set(e.get("failedSmokes") or [])
+    specs.sort(key=lambda s: prtest.ptSmokeName(s) not in again)
     log(f"{len(changed)} files changed; smokes: {specs}")
 
-    outcome = {}
+    outcome, spoilt = {}, []
     for spec in specs:
+        if again and prtest.ptSmokeName(spec) not in again:
+            if any(not g for g, _ in outcome.values()):
+                log("what failed last time failed again: the rest waits for the next fix")
+                break
+            again = set()
         waitDay("smoke " + spec)
         if prtest.ciState(sha, cfg) == "red":
             return fail(CHECKS_FAILED, sha=sha)
         with Lock("smoke"):
             waitQueue("smoke")
-            waitRam(6, "smoke")
             run = spec if "-TimeoutSeconds" in spec else spec + " -TimeoutSeconds 600"  # two other copies build beside it
-            good, slog = warm.smoke(run, tag)
+            good, slog, why = smokeOnce(warm, spec, run, tag, copy)
             text = slog.read_text(encoding="utf-8", errors="replace")
             if not good and ("Timed out" in text or "did not quit in time" in text):
-                log(f"smoke {spec} timed out: once more")
-                good, slog = warm.smoke(run, tag)
+                why = why or "timed out"
+            elif not good and "CRASH" in text and "Ran out of memory" not in text:
+                why = ""  # a crash is the game's own fault, however busy the PC is
+            if not good and why:
+                log(f"smoke {spec} failed, but {why}: once more")
+                spoilt.append(f"{prtest.ptSmokeName(spec)} ({why})")
+                shutil.copy2(slog, slog.with_name(slog.stem + "-first" + slog.suffix))
+                good, slog, _ = smokeOnce(warm, spec, run, tag, copy)
         outcome[prtest.ptSmokeName(spec)] = (good, str(slog))
     bad = [n for n, (g, _) in outcome.items() if not g]
     if bad:
@@ -684,7 +772,9 @@ def finish(pr, e, tag, cfg, copy, warm, branch, sha, base, fail):
         return fail("smoke failed: " + ", ".join(bad), slow=all(timedOut(n) for n in bad), sha=sha, logs={n: l for n, (g, l) in outcome.items() if not g})
 
     note = ", ".join(outcome) or "compile only"
-    editTodo(pr, passedSha=sha, passedNote=note)
+    if spoilt:
+        note += "; ran twice: " + ", ".join(spoilt)
+    editTodo(pr, passedSha=sha, passedNote=note, failedSmokes=[])
     return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, note)
 
 
