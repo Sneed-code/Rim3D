@@ -10,7 +10,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
+#include "ColonySim/BodyLife.h"
 #include "KinArt.h"
+#include "PawnFaceMocap.h"
 #include "MakeHumanArt.h"
 
 namespace
@@ -146,6 +148,25 @@ FName KinFaceUnit(int32 Kin, FName Morph)
 	return Units[Kin].Add(Morph, Made);
 }
 
+bool KinIsCat(int32 Kin)
+{
+	return Kin > 0 && Kin < KinCount && FCString::Stricmp(Kins[Kin].Name, TEXT("Panther")) == 0;
+}
+
+float KinEarsForFace(const float* Curves)
+{
+	const FPawnFaceMocapLibrary& Library = FPawnFaceMocapLibrary::Get();
+	const auto Both = [&Library, Curves](const TCHAR* Left, const TCHAR* Right)
+	{
+		const int32 L = Library.ChannelIndex(Left);
+		const int32 R = Library.ChannelIndex(Right);
+		return L == INDEX_NONE || R == INDEX_NONE ? 0.0f : FMath::Clamp(0.5f * (Curves[L] + Curves[R]), 0.0f, 1.0f);
+	};
+	return colony::animalEarsFor(Both(TEXT("browDownLeft"), TEXT("browDownRight")), Both(TEXT("browOuterUpLeft"), TEXT("browOuterUpRight")),
+		Both(TEXT("mouthFrownLeft"), TEXT("mouthFrownRight")), Both(TEXT("noseSneerLeft"), TEXT("noseSneerRight")), Both(TEXT("eyeWideLeft"), TEXT("eyeWideRight")),
+		Both(TEXT("mouthStretchLeft"), TEXT("mouthStretchRight")));
+}
+
 void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 {
 	if (Kin <= 0)
@@ -157,13 +178,19 @@ void KinAddFace(int32 Kin, float HeadWeight, TMap<FName, float>& Weights)
 	{
 		if (const FName Unit = KinFaceUnit(Kin, Weight.Key); !Unit.IsNone())
 		{
-			More.Emplace(Unit, Weight.Value * HeadWeight);
+			// Held where the pawn's own shape is held: past it the head would get more of the one than of the other.
+			More.Emplace(Unit, FMath::Clamp(Weight.Value, 0.0f, FPawnFaceMocapLibrary::Get().Ceiling(Weight.Key)) * HeadWeight);
 		}
 	}
 	for (const TPair<FName, float>& Weight : More)
 	{
 		Weights.Add(Weight.Key, Weight.Value);
 	}
+}
+
+float ASimPawnActor::GetMuzzleReach() const
+{
+	return Kin.Kin > 0 ? (Looks.MakeHuman.Contains(TEXT("Female")) ? KinMuzzleCmWoman : KinMuzzleCmMan) * KinHeadWeight * GetBodyScale() : 0.0f;
 }
 
 void ASimPawnActor::DestroyKin()

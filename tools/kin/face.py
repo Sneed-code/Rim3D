@@ -51,6 +51,11 @@ def jawmove(G,J,mix):
     a=T0[low]; b=a+d[low]; ca,cb=a.mean(0),b.mean(0); U,s,Vt=np.linalg.svd((a-ca).T@(b-cb)); R=(U@np.diag([1,1,np.linalg.det(U@Vt)])@Vt).T
     return lambda q:(q-ca)@R.T+cb
 
+# How much of each of the pawn's face movements an animal's face makes: its lips are thin and tight along the teeth, so they can't be
+# pushed out, rolled or stretched like ours (they fold and peel off the gums); its round eyes are wide already; its brows and mouth corners say more, or sad looks cross.
+SHARE=dict(mouthPucker=.22,mouthFunnel=.25,mouthStretchLeft=.45,mouthStretchRight=.45,mouthLowerDownLeft=.45,mouthLowerDownRight=.45,mouthUpperUpLeft=.75,mouthUpperUpRight=.75,
+ mouthShrugUpper=.35,mouthShrugLower=.45,mouthRollUpper=.35,mouthRollLower=.35,mouthPressLeft=.6,mouthPressRight=.6,mouthLeft=.4,mouthRight=.4,mouthSmileLeft=.85,mouthSmileRight=.85,cheekPuff=.5,
+ jawForward=.3,jawLeft=.5,jawRight=.5,browInnerUp=1.5,eyeWideLeft=.65,eyeWideRight=.65,mouthFrownLeft=1.35,mouthFrownRight=1.35)
 REST=dict(eyeBlinkLeft=.09,eyeBlinkRight=.09,eyeSquintLeft=.15,eyeSquintRight=.15) if KIN=='wolf' else dict(eyeBlinkLeft=.05,eyeBlinkRight=.05,eyeSquintLeft=.12,eyeSquintRight=.12) if KIN=='fox' else {}   # a wolf's lids at rest: narrower than the pawn's
 def settle(G):
     "the resting face, and what is left of each unit from there"

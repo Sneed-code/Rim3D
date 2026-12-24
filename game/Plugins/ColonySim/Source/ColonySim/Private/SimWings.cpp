@@ -181,9 +181,15 @@ void Sim::setUpFlight() {
         return false;
     });
     raids_->setLifter([this](Entity raider, Entity captive) {
-        if (flight_->canFly(raider)) {
+        if (flight_->carries(raider, captive)) {
+            flight_->keep(raider);
+        } else if (flight_->canFly(raider)) {
             flight_->take(raider, captive, true);
         }
+    });
+    raids_->setSnatched([this](Entity pawn) {
+        const Flight* wing = flight_->of(pawn);
+        return wing != nullptr ? wing->prey : kNoEntity;
     });
     raids_->setWings([this](Entity pawn) { return flight_->canFly(pawn); });
     nests_ = std::make_unique<NestSystem>(*this, splitMix64(settings_.seed ^ 0x6E65737473ULL));

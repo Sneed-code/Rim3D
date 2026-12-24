@@ -3,8 +3,10 @@ moved by the rules' own numbers (colony::BodyLife, a csv of its pose per frame) 
 blender -b --python tongue_film.py -- kin sex folder blend csv view first last step width samples"""
 import bpy,sys,os,math,numpy as np; from mathutils import Vector
 kin,sex,DIR,BLEND,CSV,VIEW,A0,A1,ST,WI,SP=sys.argv[sys.argv.index('--')+1:][:11]
+# FACES=file.json: one face after another (name -> ARKit unit weights as the game sets them) in place of the csv's frames
+FACES=__import__('json').load(open(os.environ['FACES'])) if os.environ.get('FACES') else {}
 src=open('/home/user/kin/gv_blend.py').read().replace("gp/f.blend","").replace("'/home/user/kin/'","BLEND").replace("'gp/","DIR+'/").replace('sys.argv[sys.argv.index(\'--\')+1:][:5]',"kin,sex,DIR+'/x','0',''")
-src=src.replace("parts.parent=None; parts.shape_key_clear()","RIG=parts.parent; KEYS={k.name:np.array([p.co[:] for p in k.data]) for k in parts.data.shape_keys.key_blocks if k.name in('Basis','Face_AK_jawOpen','KinTongueReach','KinTongueHang','KinTongueUp','KinTongueSide')}; VG=[g.name for g in parts.vertex_groups]; PW=np.zeros((len(parts.data.vertices),len(VG)),'f4')\nfor v in parts.data.vertices:\n    for g_ in v.groups: PW[v.index,g_.group]=g_.weight\nbn=[(b.name,b.parent.name if b.parent else None,np.array(b.head_local[:])/100) for b in RIG.data.bones]\nparts.parent=None; parts.shape_key_clear(); at_=parts.data.attributes.new('orig','INT','POINT'); at_.data.foreach_set('value',np.arange(len(parts.data.vertices)))")
+src=src.replace("parts.parent=None; parts.shape_key_clear()","RIG=parts.parent; KEYS={k.name:np.array([p.co[:] for p in k.data]) for k in parts.data.shape_keys.key_blocks if k.name in[*('Face_AK_'+u for f in FACES.values() for u in f),'Basis','Face_AK_jawOpen','KinTongueReach','KinTongueHang','KinTongueUp','KinTongueSide','KinEarBackL','KinEarBackR']}; VG=[g.name for g in parts.vertex_groups]; PW=np.zeros((len(parts.data.vertices),len(VG)),'f4')\nfor v in parts.data.vertices:\n    for g_ in v.groups: PW[v.index,g_.group]=g_.weight\nbn=[(b.name,b.parent.name if b.parent else None,np.array(b.head_local[:])/100) for b in RIG.data.bones]\nparts.parent=None; parts.shape_key_clear(); at_=parts.data.attributes.new('orig','INT','POINT'); at_.data.foreach_set('value',np.arange(len(parts.data.vertices)))")
 src=src[:src.index("for n in views.split(',')")].replace("(.6,.6,.6)); nt.links.new(q,b.inputs['Base Color'])","(.6,.6,.6)); q=tongue_(nt,kind,z.outputs[2],q,b); nt.links.new(q,b.inputs['Base Color'])")
 def tongue_(nt,kind,c,q,b):
     "the buds of KinArtCommandlet.cpp's tongue"
@@ -75,9 +77,13 @@ for n in('tank','trousers'):   # woven cloth, not a flat colour
     for x in w0: x.inputs['Scale'].default_value=170; x.inputs['Distortion'].default_value=.6; nt.links.new(g_.outputs['Generated'],x.inputs[0])
     nt.links.new(g_.outputs['Generated'],a.inputs[0]); c=b.inputs['Base Color'].default_value[:3]; h=math_(nt,'MULTIPLY',w0[0].outputs[1],w0[1].outputs[1]); q_=mix(nt,math_(nt,'ADD',math_(nt,'MULTIPLY',a.outputs[0],.9),math_(nt,'MULTIPLY',h,.25)),tuple(x*.45 for x in c),tuple(x*1.7 for x in c)); nt.links.new(q_,b.inputs['Base Color']); bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.0006; bu.inputs['Strength'].default_value=.6; nt.links.new(h,bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
 rows[:,5]*=.3
+if FACES: rows=np.repeat(rows[:1],len(FACES),0)
 for f_ in range(int(A0),min(int(A1),len(rows)),int(ST)):
-    L=rows[f_]; j=float(np.dot(L[:3],JAWS)); p=pose(L); put(O['body'],lbs(P+j*jo,bwf,bg,p)); q_=KE['Basis']+j*(KE['Face_AK_jawOpen']-KE['Basis'])
+    L=rows[f_]; j=float(np.dot(L[:3],JAWS)); p=pose(L); put(O['body'],lbs(P+j*jo+(XO[f_] if FACES else 0),bwf,bg,p)); q_=KE['Basis']+j*(KE['Face_AK_jawOpen']-KE['Basis'])
     for k_,w0 in zip(('Reach','Hang','Up','Side'),L[:4]): q_=q_+w0*(KE['KinTongue'+k_]-KE['Basis'])
+    for u,w0 in(list(FACES.values())[f_].items() if FACES else()):
+        k_=u if u in KE else 'Face_AK_'+u
+        if k_ in KE: q_=q_+w0*(KE[k_]-KE['Basis'])
     put(parts,lbs(q_,PW,VG,p)); put(O['eyes'],EY@p.R['head'].T+p.T['head'])
     for o_,c,w0 in CL: put(o_,lbs(c,w0,bg,p))
     for v_ in VIEW.split(','): look(v_); s.render.filepath=f'{DIR}/{v_}_{f_:03d}.jpg'; bpy.ops.render.render(write_still=True)

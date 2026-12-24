@@ -8,6 +8,7 @@
 #include "Scalability.h"
 
 #include "ColonyHudStyle.h"
+#include "HarpyArt.h"
 #include "SkinDetailSubsystem.h"
 
 #include <imgui.h>
@@ -64,7 +65,7 @@ namespace
 	const TCHAR* const GfxSavedVariables[] = {
 		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, TEXT("Pawns.BodyBuilds"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"), SkinDetailVariable, SoftFlightVariable, TEXT("Pawns.BodyBuilds"),
 		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"), TEXT("Gfx.Cloth"),
 	};
 
@@ -427,6 +428,15 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 			bChanged = true;
 		}
 	}
+	// How a harpy flies (docs/design/flight.md "Soft flight"); off is the first flight exactly.
+	{
+		bool bSoftFlight = GfxGetInt(SoftFlightVariable, 1) != 0;
+		if (ImGui::Checkbox("Softer harpy flight (slower wing beats that roll like a wave; untick for the first version)##Gfx", &bSoftFlight))
+		{
+			GfxSetInt(SoftFlightVariable, bSoftFlight ? 1 : 0);
+			bChanged = true;
+		}
+	}
 	// The wet muddy ground: Off, Low or High each.
 	ImGui::Separator();
 	ImGui::TextUnformatted("Ground and weather (each can be turned off for speed)");
@@ -456,6 +466,7 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
 		GfxSetInt(SkinDetailVariable, 1);
 		GfxSetInt(TEXT("Pawns.BodyBuilds"), 1);
+		GfxSetInt(SoftFlightVariable, 1);
 		for (const FGfxGroundPart& Part : GfxGroundParts)
 		{
 			GfxSetInt(Part.Variable, Part.Default);
