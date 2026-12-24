@@ -11,7 +11,7 @@ public class Rim3D : ModuleRules
 		// at once ran sneed's PC out of RAM (2026-12-15). Smaller blobs also mean less recompiling after a small change.
 		NumIncludedBytesPerUnityCPPOverride = 192 * 1024;
 
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ColonySim" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore", "ColonySim", "LiveGas" });
 
 		// The bridge's speed keys (SimSubsystem.cpp).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });

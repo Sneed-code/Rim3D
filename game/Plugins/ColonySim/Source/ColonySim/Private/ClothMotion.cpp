@@ -314,6 +314,8 @@ void Live::update(const std::vector<Want>& wants, const std::vector<Capsule>& bo
         const float speed = weather.strength * gust * kWindMetres;
         wind.velocity = {speed * (weather.dirX * c + weather.dirY * s), speed * (-weather.dirX * s + weather.dirY * c),
                          hang.lie == Lie::Out ? 0.12f * speed : 0.0f};
+        const Vec blast = weather.blasts.airAt(piece.origin, piece.open);
+        wind.velocity = wind.velocity + Vec{blast.x * c + blast.y * s, -blast.x * s + blast.y * c, blast.z};
         wind.period = motion_->shape.period;
         wind.seed = 11U + static_cast<uint32_t>(piece.hang) * 7U;
         const auto turned = [c, s](const Vec& way) { return Vec{way.x * c + way.y * s, -way.x * s + way.y * c, way.z}; };

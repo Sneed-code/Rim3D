@@ -1,0 +1,101 @@
+// What the live fire looks like (docs/design/abilities.md "Live fire"): marched through from the eye, in metres. The material's one
+// custom node includes this file; tools/spellfx/look.cpp draws the clouds' previews with the same text. LOOK and MORE read what
+// KShow left (LiveGasKernels.ush) at a place in the box, 0 to 1 each way.
+
+#pragma once
+#ifndef LG_ARGS
+#define LG_ARGS Texture3D LookCells, SamplerState LookSampler, Texture3D MoreCells, SamplerState MoreSampler,
+#define LOOK(u) LookCells.SampleLevel(LookSampler, u, 0.0)
+#define MORE(u) MoreCells.SampleLevel(MoreSampler, u, 0.0)
+#endif
+
+float LgHash(float3 p)
+{
+	p = frac(p * 0.1031);
+	float d = dot(p, float3(p.z, p.y, p.x) + float3(31.32, 31.32, 31.32));
+	p = p + float3(d, d, d);
+	return frac((p.x + p.y) * p.z);
+}
+
+float LgLump(float3 x)
+{
+	float3 i = floor(x);
+	float3 f = frac(x);
+	f = f * f * (float3(3.0, 3.0, 3.0) - 2.0 * f);
+	float a = lerp(lerp(LgHash(i), LgHash(i + float3(1.0, 0.0, 0.0)), f.x), lerp(LgHash(i + float3(0.0, 1.0, 0.0)), LgHash(i + float3(1.0, 1.0, 0.0)), f.x), f.y);
+	float b = lerp(lerp(LgHash(i + float3(0.0, 0.0, 1.0)), LgHash(i + float3(1.0, 0.0, 1.0)), f.x), lerp(LgHash(i + float3(0.0, 1.0, 1.0)), LgHash(i + float3(1.0, 1.0, 1.0)), f.x), f.y);
+	return lerp(a, b, f.z);
+}
+
+// How bright soot that hot shines (1 = the orange of a fuel fire), from a dull red through orange and straw to white.
+float3 LgGlow(float h)
+{
+	float3 c = float3(1.45 * smoothstep(0.0, 0.32, h), 0.95 * smoothstep(0.16, 1.05, h), 0.62 * smoothstep(0.62, 1.7, h));
+	float white = smoothstep(1.3, 2.4, h);
+	c = lerp(c, float3(1.25, 1.12, 0.92), white);
+	return c * (h * h * h / (1.0 + 0.5 * h * h)) * (1.0 + 2.5 * white);
+}
+
+float4 LiveGas(LG_ARGS float3 Eye, float3 Way, float Stop, float3 Low, float Wide, float T, float Steps, float Sooty, float Bright, float3 Sun, float3 SunLight, float3 SkyLight, float3 Smoke, float3 Dust)
+{
+	float3 inv = float3(1.0 / (Way.x + 0.00001), 1.0 / (Way.y + 0.00001), 1.0 / (Way.z + 0.00001));
+	float3 a = (Low - Eye) * inv;
+	float3 b = (Low + float3(Wide, Wide, Wide) - Eye) * inv;
+	float3 lo = min(a, b);
+	float3 hi = max(a, b);
+	float from = max(max(max(lo.x, lo.y), lo.z), 0.0);
+	float to = min(min(min(hi.x, hi.y), hi.z), Stop);
+	float3 light = float3(0.0, 0.0, 0.0);
+	if (to <= from)
+	{
+		return float4(0.0, 0.0, 0.0, 0.0);
+	}
+	float cell = Wide / 128.0;
+	float pace = max((to - from) / Steps, cell * 0.6);
+	float at = from + pace * LgHash(Way * 913.0 + float3(T, T, T) * 7.0);
+	float left = 1.0;
+	for (int i = 0; i < 200; ++i)
+	{
+		if (at >= to || left < 0.012) { break; }
+		float3 p = Eye + Way * at;
+		float3 u = (p - Low) / Wide;
+		float4 g = LOOK(u);
+		float4 m = MORE(u);
+		at += pace;
+		if (g.y + m.x < 0.015)
+		{
+			at += pace;
+			continue;
+		}
+		// Curls smaller than a cell: the place that is read is pushed about, by less than the cells know.
+		float3 q = p / (cell * 3.0) - float3(0.0, 0.0, T * 1.5);
+		float3 push = float3(LgLump(q) - 0.5, LgLump(q + float3(17.3, 17.3, 17.3)) - 0.5, LgLump(q + float3(41.7, 41.7, 41.7)) - 0.5);
+		float3 r = q * 2.3;
+		push = push + 0.55 * float3(LgLump(r + float3(5.0, 5.0, 5.0)) - 0.5, LgLump(r + float3(23.0, 23.0, 23.0)) - 0.5, LgLump(r + float3(47.0, 47.0, 47.0)) - 0.5);
+		float fold = abs(push.x) + 0.6 * abs(push.y);
+		u = u + push * (1.25 * cell / Wide);
+		g = LOOK(u);
+		m = MORE(u);
+		// Round toward the box's sides, never square.
+		float edge = smoothstep(0.495, 0.39, length(float2(u.x - 0.5, u.y - 0.5))) * smoothstep(0.0, 0.07, 1.0 - u.z);
+		float heat = g.x * g.x * 3.2;
+		float soot = g.y * g.y * 2.0 * edge;
+		float dust = m.x * m.x * 1.43 * edge;
+		// The skin of a fuel fire: whole patches, and the seams where its folds meet, have cooled to black soot first.
+		float cooled = LgLump(p / (Wide * 0.055) + float3(9.0, 4.0, 2.0 - T * 0.3));
+		float seam = 1.0 - smoothstep(0.0, 0.42, fold);
+		heat = max(0.0, heat - Sooty * (0.95 * smoothstep(0.40, 0.78, cooled) + 0.55 * seam) * saturate(1.9 - heat));
+		float thickS = soot * 5.5;
+		float thickD = dust * 2.0;
+		float thick = thickS + thickD;
+		float lit = left * (1.0 - exp(-thick * pace));
+		left -= lit;
+		float isS = thickS / max(thick, 0.0001);
+		light += LgGlow(heat) * (lit * isS * Bright);
+		float3 own = lerp(Dust, Smoke, isS);
+		float relief = 0.5 + 1.7 * fold;
+		light += own * (SunLight * (m.y * relief) + SkyLight * (0.2 + 0.8 * g.z)) * lit;
+		light += own * float3(1.0, 0.40, 0.11) * (lit * g.w * g.w * Bright * 3.0 * relief);
+	}
+	return float4(light.x, light.y, light.z, 1.0 - left);
+}

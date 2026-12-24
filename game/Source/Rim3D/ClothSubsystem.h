@@ -36,7 +36,7 @@ class UTexture2D;
  * - Everything worn by the people nearest the camera moves the same way (ColonySim/ClothWorn.h): shirts and trousers sag, lag
  *   and wrinkle by what they are made of, coat tails, skirts and capes swing over the body as the no-clipping rule measured it
  *   (BodyTubes.h). What hangs still on somebody who stands still costs nothing. Further away clothes stay as the garment's bones have them.
- * - Shots, blows, blasts, rotors and vehicles going by reach all of it (Knock, Blast, Passing): whatever makes one says so once.
+ * - Shots, blows, blasts, rotors and vehicles going by reach all of it (Knock, Shot, Passing; UWindSubsystem::Blow for blasts): whatever makes one says so once.
  * - What tore, burnt and wore each garment is drawn on it (ColonySim/ClothMarks.h, ClothDamage.hlsl), at any setting.
  *
  * Gfx.Cloth: 0 hangs still with its folds, 1 the films only, 2 (as it comes) also the near cloth. Without the assets of
@@ -61,8 +61,6 @@ public:
 	void Knock(const FVector& At, const FVector& Velocity, float RadiusCm);
 	/** A bullet's line (world, cm) and what it did: the cloth it struck, or went through on its way, snaps along it. */
 	void Shot(const FVector& From, const FVector& To, const FVector& Direction, float Damage);
-	/** A blast that throws what is within so many metres: the cloth about it is blown out, harder the nearer. */
-	void Blast(const FVector& At, float RadiusM);
 	/** Something big that goes by in this frame (call each frame while it moves): cloth is pushed out of its way and drawn along after
 	 *  it. World, cm and cm/s; half its length and width, and its height. */
 	void Passing(const FVector& Foot, const FVector& Velocity, float YawRadians, float HalfLength, float HalfWidth, float Height);
@@ -154,8 +152,8 @@ private:
 	/** The garment's number for its material: its place in the live picture and its row of marks. */
 	void TellMesh(USkeletalMeshComponent& Mesh) const;
 	int32 FreeSlots(int32 Count) const;
-	/** Blasts and what goes by, as the step below takes them. */
-	void Stirred(float Seconds);
+	/** Blows and what goes by, as the step below takes them. */
+	void Stirred();
 	void CarryWorn();
 	void ShowWorn(FWorn& One);
 	void EndWorn(int32 Index);
@@ -185,10 +183,9 @@ private:
 	TMap<TWeakObjectPtr<USkeletalMeshComponent>, FMarkRow> MarkRows;
 	TArray<FVector4f> MarkTexels;
 	bool bMarksChanged = false;
-	/** What stirs the cloth: blows until the next step, blasts while they last (their first strength, and the seconds since). */
+	/** What stirs the cloth until the next step; blasts come with the wind (Weather). */
 	colony::cloth::Stir Stir;
 	colony::cloth::Stir StirNow;
-	std::vector<TPair<colony::cloth::Gust, float>> Blasts;
 	std::vector<colony::cloth::Capsule> PassingBodies;
 	std::vector<colony::cloth::Gust> PassingGusts;
 	colony::cloth::WeatherNow Weather;

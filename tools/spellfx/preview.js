@@ -71,17 +71,6 @@ const jobs = [].concat(JSON.parse(fs.readFileSync(process.argv[2])));
         [['pos', 3, 0], ['uv', 4, 12]].forEach(([n, z, o]) => { const l = gl.getAttribLocation(B, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, z, gl.FLOAT, false, 28, o); });
         gl.drawElements(gl.TRIANGLES, tr.length, gl.UNSIGNED_SHORT, 0);
       }
-      if (j.column) {
-        // Over the spot: one strip that faces the eye, column: {at, half, tall, near, lit}.
-        const c = j.column, B = prog('#version 300 es\nin vec3 pos; in vec3 uv; out vec3 q; uniform vec3 cam, R, U, F; uniform vec2 k; void main(){ vec3 d = pos - cam; float z = dot(d, F); q = uv; gl_Position = vec4(dot(d, R) * k.x, dot(d, U) * k.y, z * 0.99 - 0.02, z); }', pre + 'in vec3 q; out vec4 o; uniform float T, Near; void main(){ o = Column(q.xy, q.z, Near, T); }');
-        gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(B); gl.bindFramebuffer(gl.FRAMEBUFFER, S.f); gl.viewport(0, 0, j.w, j.h);
-        const un = (n, ...v) => gl['uniform' + v.length + 'f'](gl.getUniformLocation(B, n), ...v); un('cam', ...j.cam); un('R', ...R); un('U', ...U); un('F', ...F); un('k', kx, ky); un('T', j.t); un('Near', c.near);
-        const side = nrm(cross([0, 0, 1], sub(c.at, j.cam))), vs = [], tr = [];
-        for (let i = 0; i <= 16; ++i) { const s = i / 16, z = c.tall * s, w = c.half * (1 - 0.35 * s), g = c.lit; vs.push(...add(add(c.at, [0, 0, z]), mul(side, -w)), -1, z, g, ...add(add(c.at, [0, 0, z]), mul(side, w)), 1, z, g); if (i) { const k = i * 2; tr.push(k - 2, k - 1, k, k - 1, k + 1, k); } }
-        gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(vs), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(tr), gl.STATIC_DRAW);
-        [['pos', 0], ['uv', 12]].forEach(([n, o]) => { const l = gl.getAttribLocation(B, n); if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 24, o); } });
-        gl.drawElements(gl.TRIANGLES, tr.length, gl.UNSIGNED_SHORT, 0);
-      }
       gl.disable(gl.BLEND);
       // A camera's bloom, as the game has: quarter size, wide.
       const A = target(j.w >> 2, j.h >> 2), C = target(j.w >> 2, j.h >> 2);

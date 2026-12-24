@@ -59,7 +59,7 @@ when the calls stop. `Look` picks what it is made of:
 |---|---|---|
 | `Mind` | a braid of bright nerves that tightens towards the target, light running down it | an iris: wandering threads, fibres drawn inward, a dark still middle |
 | `Fire` | flames and embers streaming along, wider with `Charge` | black earth with fire in the cracks, a ring of small flames |
-| `Storm` | leaders that never strike the same way twice (a straight line from the sky is enough) | sparks creeping to the middle; the ring closes as `Charge` goes to 1 |
+| `Storm` | nothing: only the ring | sparks creeping to the middle; the ring closes as `Charge` goes to 1 |
 | `Throw` | no spell: chalk dashes for anything thrown or lobbed by hand or gun | a scuffed ring as wide as the blast, a small cross in the middle |
 
 `bReaches` false takes the colour out and makes it gutter. No circles, runes or arrows: it should look like the spell, not a menu.
@@ -97,13 +97,38 @@ straw to dull red. The light comes from the channel, so shadows swing out from t
 
 - No two alike, by one rule: `colony::boltStyle(seed)` takes everything that differs from the strike's own seed: how far it leans, how
   crooked, how many branches and how wide, the tint, one to six strokes with uneven gaps, and whether the last one goes on burning.
-- Before one that is called down (`CallDown`): the cloud above flickers, faint feelers come down and die short of the ground, a column of
-  charged air stands over the spot and arcs creep in over the ground, all more often as the strike comes nearer.
+- Before one that is called down (`CallDown`): the cloud above flickers and faint feelers come down and die high up, more often as the
+  strike comes nearer. Over the spot there is nothing but the faint ring of the aim, no column and no light (sneed 2026-12-24).
 - Where it goes in, the air bursts: the gas below, coloured as plasma and white steam, not as fire.
+
+## Live fire
+
+sneed, 2026-12-24: the burst must not be a recording played back; walls, things and people have to shape it. So a fireball's burst is
+worked out while it happens, on the graphics card, by the plugin `game/Plugins/LiveGas` (its own, for shaders must be known before the game's module loads).
+
+- What it does: a box of 128 x 128 x 128 cells that grows with the fire (2 to 5 cm a cell for a small one, up to 17 for a full one).
+  Each step carries the hot gas along, burns its fuel, lets heat rise, curls it, pushes it apart where fuel burns and then finds the pressure that gives
+  the air its room (four grids, coarse to fine). Solid cells let nothing through, so in a room it fills the room, runs along the ceiling
+  and comes out of the door and the window. A blast front lifts dust where it can be seen from the burst; twelve burning pieces fly out with trails.
+- What is solid: `ColonySim/FireSolids.h` gives walls as thick as they are drawn, open doors, broken windows, roofs, rock, trunks and
+  furniture; `fireBlocksKey` changes when a door opens or a wall breaks, and the box is filled again at once. People are capsules that also drag the gas along.
+- One text for both: `Shaders/Private/LiveGasKernels.ush` (the physics), `LiveGasLook.ush` (what it looks like) and `LiveGasPlan.h` (sizes, times,
+  steps) are what the game runs and what `tools/spellfx/live.cpp` and `look.cpp` run in the cloud for previews. Change them there and look first.
+- In the game: `FLiveGasFire` (one burst), `USpellGasSubsystem::StartLive`, material `M_SpellLive`. `Spells.LiveFires` (2) burn live at once, within
+  `Spells.LiveMetres` (70) of the eye. Any more, or farther off, are played from the recording below, which knows no walls.
+- Its price is in the GPU stat `LiveGas`; a frame works out six steps at most and takes longer steps when it is behind. Not measured yet.
+- Damage is not its business: `CombatSystem::explode` stops at walls by itself.
+
+## Blast wind
+
+`ColonySim/BlastAir.h`: every explosion sends out a front of moving air, a hard shove and then a weaker pull back, less with distance, little of
+it through a roof. `UWindSubsystem::Blow` keeps them (six at once) and whatever asks for the wind gets it: strand hair, worn clothes, flags,
+curtains, smoke. Plants whip by `UGroundTouchSubsystem`, bodies and loose things are thrown by `UBlastFxSubsystem`, a fireball's shock at about half strength.
+The camera shakes by distance (`UShooterFeelSubsystem::OnExplosion`). A new thing that should feel a blast asks `UWindSubsystem::GetVelocityAt`.
 
 ## The gas
 
-The ball in flight and the bursts are simulated fire, not pictures on cards. `tools/spellfx/gas.cpp` works out in the cloud how hot fuel blows
+The ball in flight, the clap of a thunderbolt and bursts far off are fire simulated beforehand, not pictures on cards. `tools/spellfx/gas.cpp` works out in the cloud how hot fuel blows
 out, burns, rolls up, rises as a mushroom and turns to soot; two files come out, `assets/spells/burst.gas` (48 pictures over 4.8 s, each a
 block of heat and soot) and `flight.gas` (a ball flying, 32 pictures that loop). They are in Git, 16 MB. The art step `spell-art` makes
 volume textures of them with the light worked out (`SpellGas.h`); `USpellGasSubsystem` marches through them, so the fire has depth, dark
@@ -120,7 +145,7 @@ folds and a far side, and can be walked round.
 ## Cinders
 
 `SpellCinders.h`: a burst flings out a few hundred glowing pieces, a ball sheds them as it flies. They arc, slow down, bounce, lie glowing and
-go out. At most 900 at once, all one mesh and one draw, worked out on the processor, no light of their own and no collision but the ground.
+go out. At most 900 at once, all one mesh and one draw, worked out on the processor, no light of their own. They bounce off the ground, walls and roofs.
 The fire hides those inside and behind it (`Past`). They set nothing alight; the sim does that. `Spells.Cinders 0` turns them off.
 
 ## Free hands (one rule for every cast)

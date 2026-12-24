@@ -26,7 +26,6 @@
 #include "LooseSubsystem.h"
 
 #include "BlastFxData.h"
-#include "ClothSubsystem.h"
 #include "FxArtData.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -429,9 +428,16 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	// Ragdolls (corpses, the knocked out) are thrown by it (sneed 2026-11-20: "punt and ragdoll corpses, not cartoonishly
 	// but a decent amount"): a frag grenade throws a body at about 5 m/s, a rocket about 7, a doomsday rocket 9, nothing at
 	// the edge. The sim moves the corpse's place the same way (CombatSystem::explode).
-	if (!bFire)
+	// Its wind: hair, clothes, flags and curtains; the plants have it from UGroundTouchSubsystem.
+	if (UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
 	{
-		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f);
+		Wind->Blow(Centre, RadiusM, bFire);
+	}
+	// A splash of burning fuel shoves nothing; a fireball has a shock of its own, a weak one.
+	const bool bFireball = bFire && Source->GetDefs()->get(Type).text("visual.burst") == "gas";
+	if (!bFire || bFireball)
+	{
+		const float Speed = FMath::Clamp(250.0f + 120.0f * RadiusM, 300.0f, 900.0f) * (bFireball ? 0.55f : 1.0f);
 		const double Reach = RadiusM * 120.0;
 		// Remembered a moment for the bodies it kills: they go limp only when the next snapshot says so.
 		const double WallNow = GameClock::Seconds();
@@ -470,11 +476,7 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 		// Everything loose by the one rule, each by its weight and how much of the wave it catches (docs/design/loose-things.md).
 		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
 		{
-			PiecesThrown += Loose->Blast(Centre, RadiusM);
-		}
-		if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
-		{
-			Cloth->Blast(Centre, RadiusM);
+			PiecesThrown += Loose->Blast(Centre, bFireball ? 0.55f * RadiusM : RadiusM);
 		}
 		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
@@ -526,12 +528,10 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	TintForGround(Event.x, Event.y);
 	// A blow whose def says so bursts as one fireball of simulated gas (docs/design/abilities.md "The gas") in place of the molotov's.
-	USpellGasSubsystem* Gas = bFire && Source->GetDefs()->get(Type).text("visual.burst") == "gas" ? GetWorld()->GetSubsystem<USpellGasSubsystem>() : nullptr;
+	USpellGasSubsystem* Gas = bFireball ? GetWorld()->GetSubsystem<USpellGasSubsystem>() : nullptr;
 	if (Gas && Gas->IsReady())
 	{
-		// Off the ground its middle is where it went off; on it, it sits on the ground.
-		const double Lift = FMath::Max(0.0, Centre.Z - Floor.Z - 60.0 * static_cast<double>(RadiusM) / 4.5);
-		Gas->Burst(FVector(Centre.X, Centre.Y, Floor.Z + Lift), RadiusM, false);
+		Gas->Burst(Floor, RadiusM, Centre, Event.cell.level);
 	}
 	else
 	{

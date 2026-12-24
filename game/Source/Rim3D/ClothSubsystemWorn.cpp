@@ -54,10 +54,6 @@ namespace
 	constexpr float ClothMarkedNear = 20.0f;
 	/** Bodies whose garments are remembered; those not worn for a minute go first. */
 	constexpr int32 ClothWornKept = 160;
-	/** Blasts are over after so many seconds. */
-	constexpr float ClothBlastSeconds = 0.9f;
-	/** A blast's air at its middle, m/s, for each metre of its radius. */
-	constexpr float ClothBlastAir = 7.0f;
 
 	colony::cloth::Vec ClothWornMetres(const FVector& At)
 	{
@@ -177,19 +173,6 @@ void UClothSubsystem::Shot(const FVector& From, const FVector& To, const FVector
 	}
 }
 
-void UClothSubsystem::Blast(const FVector& At, float RadiusM)
-{
-	if (bReady && Blasts.size() < 12)
-	{
-		// (A little under where it goes off, so that it lifts what hangs.)
-		colony::cloth::Gust Gust;
-		Gust.at = ClothWornMetres(At - FVector(0.0, 0.0, 30.0));
-		Gust.out = FMath::Clamp(ClothBlastAir * RadiusM, 12.0f, 45.0f);
-		Gust.radius = 2.5f * RadiusM + 2.0f;
-		Blasts.push_back(TPair<colony::cloth::Gust, float>(Gust, 0.0f));
-	}
-}
-
 void UClothSubsystem::Passing(const FVector& Foot, const FVector& Velocity, float YawRadians, float HalfLength, float HalfWidth, float Height)
 {
 	if (!bReady || PassingBodies.size() >= 32)
@@ -216,21 +199,11 @@ void UClothSubsystem::Passing(const FVector& Foot, const FVector& Velocity, floa
 	}
 }
 
-void UClothSubsystem::Stirred(float Seconds)
+void UClothSubsystem::Stirred()
 {
 	// What was called for since the last step is this one's; the next gathers its own while this one runs.
 	StirNow = std::move(Stir);
 	Stir = {};
-	for (TPair<colony::cloth::Gust, float>& One : Blasts)
-	{
-		// Out at once, then a weaker pull back in as the air returns.
-		colony::cloth::Gust Now = One.Key;
-		const float Gone = One.Value;
-		Now.out *= Gone < 0.16f ? 1.0f : Gone < 0.34f ? FMath::Lerp(1.0f, -0.3f, (Gone - 0.16f) / 0.18f) : -0.3f * FMath::Max(0.0f, 1.0f - (Gone - 0.34f) / 0.56f);
-		StirNow.gusts.push_back(Now);
-		One.Value += Seconds;
-	}
-	std::erase_if(Blasts, [](const TPair<colony::cloth::Gust, float>& One) { return One.Value > ClothBlastSeconds; });
 	StirNow.gusts.insert(StirNow.gusts.end(), PassingGusts.begin(), PassingGusts.end());
 	for (const colony::cloth::Capsule& Body : PassingBodies)
 	{
@@ -695,7 +668,7 @@ void UClothSubsystem::CarryWorn()
 		const colony::cloth::Vec Middle = ClothWornMetres(One.Middle);
 		const float Open = OpenAt(One.Middle, 0.0f);
 		const float Speed = Weather.strength * Open * (1.0f + Weather.gustShare * colony::cloth::gustAt(Weather, Middle.x, Middle.y)) * colony::cloth::kWindMetres;
-		One.Air.velocity = {Speed * Weather.dirX, Speed * Weather.dirY, 0.0f};
+		One.Air.velocity = colony::cloth::Vec{Speed * Weather.dirX, Speed * Weather.dirY, 0.0f} + Weather.blasts.airAt(Middle, Open);
 		One.Air.gusts.clear();
 		for (const colony::cloth::Gust& Gust : StirNow.gusts)
 		{

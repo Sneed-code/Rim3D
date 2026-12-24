@@ -32,6 +32,7 @@
 #include "SimSubsystem.h"
 #include "WetnessShared.h"
 #include "WetnessSubsystem.h"
+#include "WindSubsystem.h"
 
 #include <algorithm>
 #include <string>
@@ -370,7 +371,7 @@ void UClothSubsystem::Launch(float Seconds, int32 Slots)
 		Live.start(Rules, Film, Slots);
 		StartedSlots = Slots;
 	}
-	Stirred(Seconds);
+	Stirred();
 	CarryWorn();
 	bStepping = true;
 	Step = UE::Tasks::Launch(TEXT("ClothStep"), [this, Seconds]()
@@ -561,6 +562,11 @@ void UClothSubsystem::Tick(float DeltaTime)
 				Stir.gusts.push_back({ClothMetres(Under), {}, 11.0f * Down.A, Reach});
 			}
 		}
+	}
+	// What goes off: one air for hair, smoke, clothes and flags (ColonySim/BlastAir.h).
+	if (const UWindSubsystem* Wind = GetWorld()->GetSubsystem<UWindSubsystem>())
+	{
+		Weather.blasts = Wind->GetBlasts();
 	}
 	Launch(FMath::Min(Dt, ClothLongestStep), FMath::Clamp(GClothSlots.GetValueOnGameThread(), 1, colony::cloth::kLiveSlots - colony::cloth::kWornSlots));
 }

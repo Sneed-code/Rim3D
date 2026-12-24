@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
             std::printf("]");
         }
         std::printf("]");
-        for (int s = 0; s < 4; ++s) spellcinders::Step(all, 0.25f / rate, [](float, float) { return 0.0f; });
+        for (int s = 0; s < 4; ++s) spellcinders::Step(all, 0.25f / rate, [](float, float) { return 0.0f; }, [](float, float, float) { return false; });
     }
     std::printf("]\n");
     return 0;

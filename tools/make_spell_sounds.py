@@ -19,6 +19,7 @@ RECORDINGS = {
     574412: "thunder, a strike close by", 534023: "thunder", 567945: "thunder", 581125: "thunder far off", 778374: "thunder far off",
     449013: "a climbing arc between two rods", 522690: "electric arcs and sparks", 210878: "a high voltage arc",
     186932: "a burst of fire", 431174: "a ball of fire going off", 186374: "a bonfire being lit", 260554: "a rush of fire",
+    737321: "a bang close by, out of doors", 784163: "a bang close by, out of doors", 187767: "a cannon", 475780: "a blast in a quarry, stones coming down",
     260555: "a rush of fire", 260584: "a rush of fire", 387924: "a large fire", 33943: "fire in the wind",
 }
 rng = np.random.default_rng(81224)
@@ -119,13 +120,18 @@ def fire():
     for take, which in enumerate((260555, 260554, 260584), 1):
         rush = full(cut(which, 0.12, 1.5, 1.12))
         save("Spell_FireThrow", take, fade(lay(1.4, (rush, 1.0, 0.0), (thump(120, 50, 0.04, 0.09, 0.5), 0.4, 0.02), (full(cut(33943, 4.0 + take, 0.7, 1.5)) * np.exp(-clock(0.7) / 0.2), 0.4, 0.0)), 0.004, 0.5), 0.85)
-    # It goes off: a soft heavy push of air, then fire rolling out over the ground. No crack: it is no shell.
-    for take, speed in ((1, 1.0), (2, 0.92), (3, 1.08)):
-        s = 3.4
+    # It goes off: the crack of the front and a thump under it that is felt more than heard, then the fire's own roar rolling out
+    # over the ground, an echo, and at last what it threw up coming down.
+    for take, (bang, start, other, late, speed) in enumerate(((737321, 0.0, 187767, 0.13, 0.86), (784163, 0.0, 737321, 0.0, 0.92), (187767, 6.35, 784163, 0.0, 0.88)), 1):
+        s = 4.2
         t = clock(s)
-        ball = full(cut(186932, 1.25, s, speed)) * np.exp(-np.maximum(0, t - 0.5) / 0.8)
-        spread = full(cut(387924, 4.0 * take, s, 0.9)) * np.exp(-t / 1.1) * np.minimum(1, t / 0.15)
-        save("Spell_FireBurst", take, fade(lay(s, (full(cut(431174, 0.0, 1.0, speed)), 0.9, 0.0), (ball, 0.85, 0.0), (thump(88 * speed, 30, 0.07, 0.3), 0.95, 0.0), (spread, 0.35, 0.05)), 0.002, 1.0), 0.95, 1.5)
+        crack = full(cut(bang, start, s, speed)) * np.exp(-t / 0.9)
+        body = full(band(cut(other, late, s, 0.62), 0, 420)) * np.exp(-t / 0.7)
+        ball = full(cut(186932, 1.25, s, 0.86 * speed + 0.1)) * np.minimum(1, t / 0.10) * np.exp(-np.maximum(0, t - 0.6) / 0.8)
+        spread = full(cut(387924, 4.0 * take, s, 0.85)) * np.exp(-t / 1.2) * np.minimum(1, t / 0.2)
+        rolls = full(band(cut(475780, 0.4 + 0.5 * take, s), 0, 300)) * np.exp(-t / 1.0)
+        stones = full(band(cut(475780, 9.0 + 1.5 * take, s), 700)) * np.interp(t, (0, 0.6, 1.2, 4.2), (0, 0, 1, 0.2))
+        save("Spell_FireBurst", take, fade(lay(s, (crack, 1.25, 0.0), (body, 0.8, 0.0), (thump(74 * speed, 24, 0.09, 0.42, 1.6), 1.25, 0.004), (ball, 0.7, 0.03), (spread, 0.3, 0.05), (rolls, 0.3, 0.12), (stones, 0.10, 0.0)), 0.0005, 1.2), 0.97, 1.6)
     for take in (1, 2):
         save("Spell_Fizzle", take, fade(full(cut(260584, 0.3, 0.8, 1.5 + 0.2 * take)) * np.exp(-clock(0.8) / 0.25) + 0.3 * crackle(0.8, 0.5 * take) * np.exp(-clock(0.8) / 0.12), 0.004, 0.3), 0.5)
 

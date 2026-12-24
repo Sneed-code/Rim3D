@@ -575,13 +575,12 @@ void USpellSubsystem::DrawGuide()
 	const bool bCalling = Spell && Spell->kind == static_cast<uint8>(colony::AbilityKind::Thunderbolt);
 	if (bChoosing || bCalling)
 	{
-		// From the sky straight down to the spot; the ring closes as it comes.
+		// Only the ring on the ground, closing as it comes: nothing stands over the spot (sneed 12-24).
 		const FVector Spot = bCalling ? ToWorld(Spell->spotX, Spell->spotY, Spell->spotZ) : ToWorld(static_cast<float>(AimPoint.X), static_cast<float>(AimPoint.Y), static_cast<float>(AimPoint.Z));
 		const colony::SpellNumbers* Numbers = Def ? Sim.spells().numbers(Def->defName) : nullptr;
 		FSpellGuide Guide;
 		Guide.Look = ESpellLook::Storm;
-		Guide.Line = {Spot + FVector(0.0, 0.0, 2600.0), Spot + FVector(0.0, 0.0, 1300.0), Spot + FVector(0.0, 0.0, 5.0)};
-		Guide.WideCm = 34.0f;
+		Guide.WideCm = 0.0f;
 		Guide.At = Spot;
 		Guide.RadiusCm = 100.0f * (bCalling ? Spell->radius : Numbers ? Sim.spells().radiusOf(*Numbers, 1.0f) : 2.4f);
 		Guide.Charge = bCalling ? Spell->power : 0.0f;
@@ -626,7 +625,8 @@ void USpellSubsystem::DrawGuide()
 	{
 		Guide.At = ToWorld(Path.x, Path.y, Path.z);
 		Guide.Normal = FVector(Path.nx, Path.ny, Path.nz);
-		Guide.RadiusCm = 100.0f * Sim.spells().radiusOf(*Numbers, Power);
+		// The ring marks where it goes off, a third as wide as its fire reaches (sneed 12-24: the full width was too big to aim by).
+		Guide.RadiusCm = 34.0f * Sim.spells().radiusOf(*Numbers, Power);
 		if (Path.pawn && Path.hit != colony::kNoEntity)
 		{
 			// It bursts on them; the ring lies on the ground under them.

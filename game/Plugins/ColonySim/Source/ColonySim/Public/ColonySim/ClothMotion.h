@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ColonySim/BlastAir.h"
 #include "ColonySim/Cloth.h"
 
 #include <cstdint>
@@ -49,6 +50,7 @@ struct WeatherNow {
     float gustPhase = 0.0f;
     float clock = 0.0f;        // seconds
     float wet = 0.0f;
+    BlastAirs blasts;          // only cloth near the eye feels them
 };
 
 // One piece as it stands in the world.

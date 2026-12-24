@@ -79,7 +79,7 @@ it, as wide as the stuff makes them (`foldWave`: fine in shirting, broad in leat
 
 ## What stirs it
 
-`UClothSubsystem::Knock` (a blow), `Shot`, `Blast`, `Passing` (vehicles and big animals push it aside and drag air behind them), rotor wash, wind, and people's bodies. All of them reach hanging and worn cloth alike.
+`UClothSubsystem::Knock` (a blow), `Shot`, `UWindSubsystem::Blow` (blasts: the same air as hair and smoke, `BlastAir.h`), `Passing` (vehicles and big animals push it aside and drag air behind them), rotor wash, wind, and people's bodies. All of them reach hanging and worn cloth alike.
 
 ## Holes and fraying
 

@@ -1,0 +1,16 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1",
+	"FriendlyName": "Live Gas",
+	"Description": "Fire worked out live on the graphics card, shaped by what stands around it (docs/design/abilities.md, Live fire). A plugin of its own because shaders have to be known before the game's own module loads.",
+	"Category": "Rim3D",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "LiveGas",
+			"Type": "Runtime",
+			"LoadingPhase": "PostConfigInit"
+		}
+	]
+}

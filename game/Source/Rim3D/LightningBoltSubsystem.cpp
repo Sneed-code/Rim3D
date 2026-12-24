@@ -41,8 +41,6 @@ namespace
 
 	/** When, along a call, the feelers come: seldom at first, then one on the heels of the other. */
 	constexpr float BoltFeelers[] = {0.10f, 0.30f, 0.46f, 0.59f, 0.69f, 0.77f, 0.84f, 0.90f, 0.95f};
-	constexpr float BoltColumnM = 46.0f;
-	constexpr float BoltColumnHalfCm = 120.0f;
 	constexpr float BoltChargedSeconds = 0.75f;
 
 	float BoltEnvelope(const TArray<FVector2D>& Strokes, float Age, int32 From)
@@ -107,7 +105,6 @@ bool ULightningBoltSubsystem::IsReady()
 	{
 		bArtTried = true;
 		BoltMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::BoltMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
-		ColumnMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::ColumnMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!BoltMaterial)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("No %s (art step spell-art): lightning has no channel, only its light"), SpellFxData::BoltMaterial);
@@ -226,8 +223,8 @@ void ULightningBoltSubsystem::Feel(const FCall& Call)
 	Bolt.Style.forks = 1.7f;  // they grope about in all directions
 	Bolt.Style.wide = 0.42f;
 	Bolt.Style.burnsOn = 0.0f;
-	// The last thirty metres are what somebody standing there sees of it: the first die high up, the last a man's height off the ground.
-	Bolt.Reaches = 1.0f - FMath::Lerp(0.050f, 0.007f, Call.Near) * Own.FRandRange(0.8f, 1.2f);
+	// They die up in the sky, lower as it nears but never by the ground: nothing stands over the spot before the strike (sneed).
+	Bolt.Reaches = 1.0f - FMath::Lerp(0.45f, 0.18f, Call.Near) * Own.FRandRange(0.85f, 1.15f);
 	Bolt.Bright = 0.10f + 0.30f * Call.Near * Own.FRandRange(0.7f, 1.0f);
 	Bolt.Strokes.Emplace(0.05, 1.0);
 	if (Own.FRand() < 0.4f)
@@ -270,55 +267,14 @@ void ULightningBoltSubsystem::CallDown(uint32 Key, const FVector& At, float Near
 	}
 }
 
-void ULightningBoltSubsystem::DrawCalls(float DeltaTime)
+void ULightningBoltSubsystem::ForgetCalls()
 {
 	for (auto It = Calls.CreateIterator(); It; ++It)
 	{
-		FCall& Call = It.Value();
-		UProceduralMeshComponent* Column = Call.Column.Get();
-		if (Call.Seen + 1 < GFrameCounter)
+		if (It.Value().Seen + 1 < GFrameCounter)
 		{
-			if (Column)
-			{
-				Column->DestroyComponent();
-			}
-			Owned.Remove(Call.Material.Get());
 			It.RemoveCurrent();
-			continue;
 		}
-		if (!ColumnMaterial || !EnsureScene())
-		{
-			continue;
-		}
-		if (!Column)
-		{
-			TObjectPtr<UMaterialInstanceDynamic> Material;
-			Column = MakeMesh(Material, ColumnMaterial);
-			Call.Column = Column;
-			Call.Material = Material;
-			Owned.Add(Material);
-		}
-		// A strip from the ground up that faces the eye, wavering a little; the light in it is the material's.
-		FStrand Shaft;
-		constexpr int32 Pieces = 18;
-		for (int32 I = 0; I <= Pieces; ++I)
-		{
-			const float Up = static_cast<float>(I) / static_cast<float>(Pieces);
-			const float Sway = 26.0f * Up * FMath::PerlinNoise1D(Clock * 1.3f + Up * 3.0f);
-			Shaft.Points.Add(Call.At + FVector(Sway, Sway * 0.6f, 5.0f + BoltColumnM * 100.0f * Up * Up));
-			Shaft.Width.Add(1.0f - 0.35f * Up);
-			Shaft.Leader.Add(0.0f);
-		}
-		const TArray<const FStrand*> Strands = {&Shaft};
-		const TArray<FVector2D> WideAndBright = {FVector2D(BoltColumnHalfCm * (0.7f + 0.3f * Call.Near), 1.0)};
-		Build(*Column, Strands, WideAndBright, Call.At, 1.0f);
-		if (UMaterialInstanceDynamic* Material = Call.Material.Get())
-		{
-			Material->SetScalarParameterValue(TEXT("Lit"), FMath::SmoothStep(0.0f, 0.12f, Call.Near));
-			Material->SetScalarParameterValue(TEXT("Near"), Call.Near);
-			Material->SetScalarParameterValue(TEXT("Clock"), Clock);
-		}
-		++Stats.ColumnFrames;
 	}
 }
 
@@ -453,7 +409,7 @@ void ULightningBoltSubsystem::Land(const FVector& At, float ReachCm)
 	// The air it goes through bursts: a clap of plasma that is steam and dust a moment later, and the ground stays charged.
 	if (USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
 	{
-		Gas->Burst(At, 3.1f * Big, true);
+		Gas->Clap(At, 3.1f * Big);
 	}
 	Charged.Add(FCharged{At, ReachCm, 0.0f});
 	const int32 Level = Source->GetSim()->map().levelNear(X, Y, static_cast<float>(Spot.Z), 0);
@@ -594,7 +550,8 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 		}
 		Lit *= Bolt.Bright;
 		const bool bLeader = Bolt.Age < First;
-		if (Lit > LitNow)
+		// A feeler flickers in the sky and lights nothing down here.
+		if (Lit > LitNow && Bolt.Reaches >= 1.0f)
 		{
 			LitNow = Lit;
 			LitAt = Bolt.At;
@@ -643,7 +600,7 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 		}
 	}
 
-	DrawCalls(DeltaTime);
+	ForgetCalls();
 	DrawCharged(DeltaTime);
 
 	// The small arcs asked for since the last frame, all in one mesh.

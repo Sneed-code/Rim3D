@@ -134,9 +134,9 @@ namespace spellcinders
 		return C;
 	}
 
-	/** Moves them on; Ground(x, y) is how high the ground is there. Those that have gone out are taken away. */
-	template <typename TGround>
-	void Step(std::vector<Cinder>& All, float Dt, const TGround& Ground)
+	/** Moves them on; Ground(x, y) is how high the ground is there, Solid(x, y, z) whether something stands there that it bounces off. Those that have gone out are taken away. */
+	template <typename TGround, typename TSolid>
+	void Step(std::vector<Cinder>& All, float Dt, const TGround& Ground, const TSolid& Solid)
 	{
 		size_t Kept = 0;
 		for (size_t I = 0; I < All.size(); ++I)
@@ -158,9 +158,11 @@ namespace spellcinders
 				C.VX = C.VX * Slow + Toss * std::sin(C.Phase * 5.1f + C.Y * 1.7f);
 				C.VY = C.VY * Slow + Toss * std::sin(C.Phase * 4.3f + C.X * 1.9f + 2.0f);
 				C.VZ = C.VZ * Slow + ((Light > 0.0f ? -9.81f * 0.18f + 6.0f * C.Heat : -9.81f)) * Dt;
-				C.X += C.VX * Dt;
-				C.Y += C.VY * Dt;
-				C.Z += C.VZ * Dt;
+				// One way at a time, so that it comes back off the side it met; one that began inside something flies free.
+				const bool bIn = Solid(C.X, C.Y, C.Z);
+				if (!bIn && Solid(C.X + C.VX * Dt, C.Y, C.Z)) { C.VX *= -0.35f; } else { C.X += C.VX * Dt; }
+				if (!bIn && Solid(C.X, C.Y + C.VY * Dt, C.Z)) { C.VY *= -0.35f; } else { C.Y += C.VY * Dt; }
+				if (!bIn && Solid(C.X, C.Y, C.Z + C.VZ * Dt)) { C.VZ *= -0.35f; } else { C.Z += C.VZ * Dt; }
 				const float Floor = Ground(C.X, C.Y) + 0.012f;
 				if (C.Z < Floor)
 				{

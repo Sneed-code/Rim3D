@@ -162,6 +162,13 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("gasFlightFrames"), Fire.FlightFrames);
 		PhaseNumbers.Add(TEXT("gasBurstFrames"), Fire.BurstFrames);
 		PhaseNumbers.Add(TEXT("cinders"), Fire.Cinders);
+		PhaseNumbers.Add(TEXT("liveFrames"), Fire.LiveFrames);
+		PhaseNumbers.Add(TEXT("liveSteps"), Fire.LiveSteps);
+		PhaseNumbers.Add(TEXT("liveSolids"), Fire.LiveSolids);
+		if (Fire.LiveBursts == 0 || Fire.LiveSteps == 0 || Fire.LiveFrames == 0)
+		{
+			Fail(TEXT("spells_fire_burst: the burst was played, not worked out live (Plugins/LiveGas, M_SpellLive)"));
+		}
 		if (Fire.Bursts == 0 || Fire.BurstFrames == 0)
 		{
 			Fail(TEXT("spells_fire_burst: the burst of simulated fire was not drawn"));
@@ -191,7 +198,6 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("litFrames"), Stats.LitFrames);
 		PhaseNumbers.Add(TEXT("arcFrames"), Stats.ArcFrames);
 		PhaseNumbers.Add(TEXT("feelers"), Stats.Feelers);
-		PhaseNumbers.Add(TEXT("columnFrames"), Stats.ColumnFrames);
 		if (Stats.Bolts == State->BoltsBefore)
 		{
 			Fail(TEXT("spells_bolt: the lightning never came down"));
@@ -200,9 +206,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			Fail(TEXT("spells_bolt: the channel was never lit"));
 		}
-		else if (Stats.ColumnFrames == 0)
+		else if (Stats.Feelers == 0)
 		{
-			Fail(TEXT("spells_bolt: no column of charged air stood over the spot before the strike"));
+			Fail(TEXT("spells_bolt: the cloud never flickered before the strike"));
 		}
 	};
 	Phases.Add(MoveTemp(Bolt));
