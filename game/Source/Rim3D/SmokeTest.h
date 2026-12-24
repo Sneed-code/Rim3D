@@ -55,6 +55,10 @@ namespace colony { class Map; }
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
+ * boats (2026-12-24: three boats on a lake, every button of the boat panel while paused, one sails, a line and a net with F).
+ * feasts (2026-12-24: every button of the Feasts page while paused, then a feast with poles, bunting, lanterns and plates).
+ * scenes (2026-12-24: the story scenes' player, whatever scene there is: it starts, waits under the menu, is skipped, ends).
+ * insectlair (2026-12-24: the great lair drawn whole, looked into from above, dug and broken, and the ground back).
  * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
@@ -187,6 +191,10 @@ private:
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp
 	void BuildPoolPhases();         // SmokeTestPool.cpp
+	void BuildBoatsPhases();        // SmokeTestBoats.cpp
+	void BuildFeastsPhases();       // SmokeTestFeasts.cpp
+	void BuildScenesPhases();       // SmokeTestScenes.cpp
+	void BuildInsectLairPhases();   // SmokeTestInsectLair.cpp
 	void BuildRoadsPhases();        // SmokeTestRoads.cpp (city roads and pavements, docs/design/roads.md)
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)
