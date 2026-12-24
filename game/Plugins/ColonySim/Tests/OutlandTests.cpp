@@ -298,6 +298,54 @@ TEST_CASE("outland: somebody set down right against a tree out there gets away f
     }
 }
 
+TEST_CASE("outland: walking home past a corner of rock goes round it, at a walk") {
+    // Two systems moved whoever was out there: it went at twice its pace, and coasted into the rock for good (soak, jungle 384 seed 604).
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    Map& map = const_cast<Map&>(sim.map());
+    const int w = map.width();
+    // The whole north side is rock, so the way in is round one of the corners.
+    for (int y = 0; y < 12; ++y) {
+        for (int x = 0; x < w; ++x) {
+            map.setTerrain(CellPos{x, y, 0}, Terrain::Rock);
+        }
+    }
+    entt::registry& reg = sim.things().registry();
+    int tried = 0;
+    for (const int fromCorner : {3, 6, 9, 12, 15}) {
+        for (const bool east : {false, true}) {
+            const int x = east ? w - 1 - fromCorner : fromCorner;
+            if (!map.outsideOpen(x, -2)) {
+                continue;
+            }
+            CAPTURE(x);
+            ++tried;
+            reg.get<Position>(pawn) = Position{static_cast<float>(x) + 0.5f, -1.5f, 0};
+            bool home = false;
+            bool inRock = false;
+            float fastest = 0.0f;
+            for (int i = 0; i < 3000 && !home; ++i) {
+                const Position before = reg.get<Position>(pawn);
+                sim.step();
+                const Position& p = reg.get<Position>(pawn);
+                const CellPos c{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0};
+                const bool out = OutlandSystem::offMap(map, p.x, p.y);
+                inRock = inRock || (!out && !map.walkable(c));
+                if (out) {
+                    fastest = std::max(fastest, std::hypot(p.x - before.x, p.y - before.y));
+                }
+                home = !out && !reg.all_of<Outing>(pawn);
+            }
+            CHECK(home);
+            CHECK_FALSE(inRock);
+            CHECK(fastest <= reg.get<Mover>(pawn).metresPerStep * 1.05f);
+        }
+    }
+    CHECK(tried > 0);
+}
+
 TEST_CASE("outland: the player's colonist walks across the edge, and a save with it out there loads") {
     Sim sim(outlandSettings(), outlandDefs());
     sim.stepMany(5);
