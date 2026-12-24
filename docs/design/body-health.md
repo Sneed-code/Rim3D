@@ -255,7 +255,7 @@ torsos, whole-corpse gibs) was never merged.
   `GoreOrgans.cpp`, `GoreTorso.cpp`, shapes in `GoreOrganShapes.h`, previewed without Unreal by
   `tools/gore_organs_preview.cpp`): a burst trunk (`GoreBurstTrunk`) throws **the torso itself in five chunks**
   (sneed, 2026-12-02: "pelvis, breasts / upper and three parts in the middle"; `Gore.TorsoSlabs` above 0): the pelvis with
-  the genitals and buttocks (up to a fifth of the way from the pelvis bone to the neck), three bands of belly, and the
+  the genitals and buttocks (up to a quarter of the way from the pelvis bone to the neck, its torn edge going down into the hips less than up), three bands of belly, and the
   chest from under the breasts up. Bands go by how far up the spine's bone line (pelvis, spine_01..05, neck_01, as the
   body lies) each triangle lies, the cuts torn (they wander about 3 cm), the same cut for the skin and every drawn piece
   of clothing over it. **Every open edge of a chunk's skin gets a cap** (`GoreTorsoCap.h`, plain C++): a cross-section of
@@ -424,8 +424,26 @@ The old ends were flat discs with a printed picture, and a burst trunk came apar
   (`makeScrap`). Every open edge gets closed, also where the skin's edge crosses itself: it left the hips hollow before.
 - **Soft pieces** slap down and slide a little instead of bouncing, and leave smears.
 - **Cost:** `GoreBurstDetail`: the first three bursts within 2 seconds are drawn in full, later ones with down to 30% of the scraps, sprays and ropes.
+- **The hips stay one heavy piece** with the tail, clothed (sneed, 2026-12-24: "pelvis is preserved overall"). Measured on the body meshes: petite,
+  plain, big-boned, massive, obese and giant, both sexes, 12 bursts each: all of the skin of the hips was in the chunk every time, in one connected piece.
+- **Fine detail everywhere:** the skin holds about 2,200 to 2,700 picture points a metre. The torn flesh is worked out per pixel (3,000 to 6,000).
+  Organs and guts were the soft ones (250) and now have their own material, `M_Organ` (`GoreOrganShader.h`): vessels, membranes, lobes, fat, drawn per
+  pixel from where a point lies on the organ. No picture files.
 - **Still short of real:** the torn face is stiff (it does not wobble or bend with the skin), cloth on a burst piece is stiff, and skin does not stretch
   before it tears.
+
+### Torn clothes (sneed, 2026-12-24: "the edges of clothes are sharp can you make it more frayed torn ... materials vary")
+
+One rule for every garment on every pawn (`GoreClothTear.h`), on burst bodies and where a limb comes off, on the body and on the piece:
+
+- **Four ways to tear** (`TearKind`), from what the garment is made of (`PawnTearOf`): **woven** cloth frays into threads and strips; **knit** curls,
+  stretches and runs; **leather** tears thick, with a pale raw edge; a **plate** bends, cracks and loses its paint. A def can say it itself with `visual.tear`
+  (`Woven`, `Knit`, `Leather`, `Plate`): a T-shirt is knit whatever the cloth, a flak vest woven though steel is in it. `check_defs.py` checks the word.
+- **On a burst** (`BandClip`): the garment's triangles are split near the cut and torn back from it, further than the skin, its edge lifted, with blood soaked in.
+- **On a lost limb** (`makeTornCuff`): the sever node leaves a sleeve cut straight, so a torn cuff goes round its end, fitted to the garment's own
+  outline (`clothOutline`), tucked in under it above the cut and hanging in rags past it.
+- **Look:** `M_ClothFray` (`GoreFrayShader.h`), one material for all, worked out per pixel. **Cost:** a torn cuff with its threads is under 4,000 triangles,
+  drawn within 15 m only; the garments themselves carry nothing extra (one number in their custom primitive data, `MakeHumanGarmentTearIndex`).
 
 ## Grown parts (sneed, 2026-12-24: "the new models ie furries etc get gore too?")
 

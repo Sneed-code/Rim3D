@@ -39,6 +39,9 @@ inline constexpr float MakeHumanPuffWaistNoneCm = 116.0f;
  *  2026-12-06, a heavy-set woman's hips and seat). -10000 (the default) draws it all. */
 inline constexpr int32 MakeHumanGarmentTuckIndex = 7;
 inline constexpr float MakeHumanGarmentNoTuck = -10000.0f;
+/** Custom primitive data on a garment at 9: how it tears (goreshape::TearKind: 1 woven, 2 knitted, 3 leather, 4 plate;
+ *  FSimWornPiece::Tear). 0 (the default): not a garment. No material reads it: the gore does, off whatever mesh it cuts. */
+inline constexpr int32 MakeHumanGarmentTearIndex = 9;
 /** How far below the trousers' top edge a tucked top still goes (cm), so no skin shows between them. */
 inline constexpr float MakeHumanTuckOverlapCm = 3.0f;
 /** Custom primitive data on a MakeHuman body: the cover bits of the garments worn (low 16 at 30, high 16 at 31); the skin

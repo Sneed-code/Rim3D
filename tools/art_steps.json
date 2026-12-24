@@ -912,7 +912,7 @@
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
       "inputs": ["game/Source/Rim3DEditor/BloodArtCommandlet.cpp", "game/Source/Rim3DEditor/SkinBloodMaterial.h",
-                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
+                 "game/Source/Rim3DEditor/GoreCutShader.h", "game/Source/Rim3DEditor/GoreFrayShader.h", "game/Source/Rim3DEditor/GoreOrganShader.h", "game/Source/Rim3DEditor/BloodSplatAtlas.h"],
       "after": ["makehuman-bodies", "makehuman-garments"],
       "makes": ["game/Content/Rim3D/Generated/Blood"],
       "run": [{"commandlet": "BloodArt", "args": ["-force", "-nullrhi"]}]

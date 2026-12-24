@@ -51,12 +51,13 @@ class CheckLessons(unittest.TestCase):
 
     def test_no_api(self):
         self.write(SIM + "Public/ColonySim/Film.h", "namespace colony {\nstruct Film {\n    const Voice* speaker(int id) const;\n"
-                                                    "    COLONY_API int lines() const;\n    int parts() const { return 1; }\n};\n"
+                                                    "    COLONY_API const std::vector<int>& cues(int a) const;\n    COLONY_API int lines() const;\n    int parts() const { return 1; }\n};\n"
                                                     "int filmLength(int a);\nCOLONY_API int filmCount(int a);\n}\n")
         self.write(SIM + "Private/Film.cpp", "const Voice* Film::speaker(int id) const {\n}\nint Film::lines() const {\n}\n"
+                                             "const std::vector<int>& Film::cues(int a) const {\n}\n"
                                              "int filmLength(int a) {\n}\nint filmCount(int a) {\n}\n")
         self.write("game/Source/Rim3D/A.cpp", "void F()\n{\n\tFilm.speaker(1);\n\tFilm.lines();\n\tFilm.parts();\n\tcolony::filmLength(1);\n"
-                                              "\tcolony::filmCount(1);\n}\n")
+                                              "\tcolony::filmCount(1);\n\tFilm.cues(1);\n}\n")
         self.assertEqual(self.codes(), [("A.cpp", 3, "no-api"), ("A.cpp", 6, "no-api")])
 
     def test_live_list(self):
