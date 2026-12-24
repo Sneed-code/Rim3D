@@ -2,7 +2,7 @@
 
 Branch on top of `claude/project-thread-mks6fz-bodies` (kin, harpies, builds, eyes); no PR until the line is clear. Design: `docs/design/kin.md`, "Scales".
 
-- **What:** any pawn, woman or man, can be a lizard-kin: head shaped on a real lizard scan, 87,000 to 90,000 scales in the skin, slit eyes, claws, horn crest,
+- **What:** any pawn, woman or man, can be a lizard-kin: head shaped on a real lizard scan, 88,000 to 92,000 scales in the skin, slit eyes, claws, horn crest,
   forked tongue, heavy tail, no hair; four colourings (green, sand, black, rainbow agama). Lineage `LizardKin`, looks only. The pawn's body is unchanged.
 - **Shared code touched:** `KinMaterials.h` and `M_KinSolid` have a `KinScales` switch (fur is as before when it is 0); `KinArt.h` rows have `bScales`;
   `mh_kin.py` lets a kin have its own hands and feet. Headgear now keeps its own shape on every kin's head (`fitted`), and scaled kin can get no hairstyle,

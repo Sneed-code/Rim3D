@@ -67,7 +67,7 @@ sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go ove
   (`KinLizardFeet`) are shapes. No hair of any kind (`CreatorHairless`), fur locks, whiskers or outer ears; an eardrum lies in the skin.
 - **Head** (`lizd.py`): the pawn's head points laid on a scanned living agama lizard, half of them within about half a millimetre. Long mouth line,
   heavy brow, nostrils high on the snout. The eyes look 42 (woman) or 44 (man) degrees outwards; looking about turns the iris from there.
-- **Scales** (`lizard.py`): about 87,000 on a woman, 90,000 on a man, each one placed by rule: size, height, overlap and direction come from where it is on the
+- **Scales** (`lizard.py`): about 88,000 on a woman, 92,000 on a man, each one placed by rule: size, height, overlap and direction come from where it is on the
   body (broad keeled plates on back and outer limbs, a finer belly, beads on face, eyelids and at every joint). They are painted, not modelled: one
   4096 sheet per body, `T_KinLizardScales_<body>` (R a number per scale, G height, 1 = 0.2 cm, B light), read by the same skin material
   with `KinScales` 1. `KinCoat` holds the markings as for a wolf: each scale takes one colour or the other, as a hair does.
