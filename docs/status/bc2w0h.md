@@ -19,8 +19,7 @@ operation with hands on the patient. The ten festival clips are only registered 
 
 **No PR until the coordinator says the line is clear. Never compiled in Unreal, never seen in the game.**
 
-**Tests:** the related tests pass locally (298 cases, animals, motions, recreation, jobs, saves), `uecheck` and `check_defs` clean. Full Linux
-and Windows run: see the last run of `sim.yml` on this branch.
+**Tests:** the full Linux and Windows run and the replay compare pass on 144986da (run 51495551133); only notes changed after.
 
 **Before the PC test**, copy to `C:\Dev\Rim3D` (and the tested folder):
 - project files `Mocap/clean/<Name>/<Name>.fbx` to `game\Saved\Mocap\<Name>\` (all, incl. the 18 cut for the game: `Bed*`,
