@@ -1,0 +1,168 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+
+#include "ColonySim/Entity.h"
+#include "ColonySim/Loose.h"
+
+#include <memory>
+
+#include "LooseSubsystem.generated.h"
+
+class UBuildingSubsystem;
+class UInstancedStaticMeshComponent;
+class UPrimitiveComponent;
+class USimSubsystem;
+class UStaticMesh;
+class UStaticMeshComponent;
+namespace colony { struct CellPos; struct Event; class Map; class Sim; struct Snapshot; struct ThingView; }
+
+/**
+ * The one rule for everything loose, drawn (docs/design/loose-things.md): severed heads and limbs, gibs, organs, machine
+ * plates, wreck and wall pieces, clods, glass, and every item lying about. colony::loose::LooseWorld works out how they move from
+ * their weight and their own shape; this measures the models, moves what is drawn, and tells it what shoots, blasts, strikes,
+ * walks on and drives into them. All cosmetic: an item the sim owns never leaves its place by more than the leash.
+ *
+ * Anything new that is loose needs one call: TakePart (a mesh component) or Take (a whole actor). Items need none.
+ *
+ * Console: Loose.Enable (0: every kind of thing goes back to its own older sums), Loose.Stats.
+ */
+UCLASS()
+class RIM3D_API ULooseSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** The rule, or null while it is off or no game runs. */
+	static ULooseSubsystem* Get(const UWorld* World);
+
+	/**
+	 * A whole actor (all its meshes as one body) from now on moves by the rule, thrown with `Velocity` (cm/s) and `Spin`
+	 * (degrees a second, about its own axes). `Kg` 0: weighed by its size. Returns its number, or 0 when it can't be taken in
+	 * this frame (too many at once, nothing to measure): the caller goes on as it was and asks again.
+	 */
+	uint32 Take(AActor* Thing, colony::loose::Kind Kind, float Kg, const FVector& Velocity, const FRotator& Spin);
+	/** One mesh that Unreal's physics has just been given: taken over with the speed, spin and weight it has. False: left to it. */
+	bool TakePart(UStaticMeshComponent* Part, colony::loose::Kind Kind);
+	/** It is no longer loose, or shrinks away: it stays where it is. */
+	void Release(uint32 Id);
+
+	bool Holds(uint32 Id) const { return Id != 0 && Rule && Rule->has(Id); }
+	bool IsStill(uint32 Id) const { return !Holds(Id) || Rule->still(Id); }
+	/** cm/s. */
+	FVector GetVelocity(uint32 Id) const;
+	/** How fast a part moves, whoever moves it, cm/s. */
+	FVector GetVelocity(const UPrimitiveComponent* Part) const;
+	/** How hard it struck something since this was last asked, cm/s; 0: it did not. */
+	float TakeStrike(uint32 Id);
+	/** How far a limp end hangs behind now, radians about its own axes. */
+	FVector GetFlop(uint32 Id) const;
+	/** A knock that changes its speed as `Delta` (cm/s) would, at a point in the world. */
+	void Knock(uint32 Id, const FVector& Delta, const FVector& At);
+
+	/** A bullet's line (world, cm): the first loose thing in its way takes it. True if one did. */
+	bool Shot(const FVector& From, const FVector& To, float Damage);
+	/** A blast `RadiusM` metres wide: what lies near is thrown, each by how much of the wave it catches and by its weight. */
+	int32 Blast(const FVector& At, float RadiusM);
+	/** A blow or a kick: what lies in reach flies along it, by weight. Returns how many. */
+	int32 Blow(const FVector& At, float ReachCm, const FVector& Direction, float NewtonSeconds);
+	const colony::loose::Rules& GetRules() const { return Rules; }
+
+	/** How the pieces of an item lie, once something moved them (UBuildingSubsystem asks when it draws it again). `Piece` of
+	 *  the thing standing at (X, Y); false: as laid. In the space the buildings are drawn in. */
+	bool GetItemPose(colony::Entity Thing, int32 Piece, float X, float Y, FTransform& Out) const;
+
+	/** For the smoke tests and Loose.Stats. */
+	colony::loose::Counts GetCounts() const;
+	int32 GetKicked() const { return Kicked; }
+	int32 GetItemsMoved() const { return ItemsMoved; }
+	float GetMilliseconds() const { return Milliseconds; }
+	float GetWorstMilliseconds() const { return WorstMilliseconds; }
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	/** What a body moves: a component (an actor's root), or one piece of a drawn item. */
+	struct FHeld
+	{
+		TWeakObjectPtr<USceneComponent> Moves;
+		FVector Scale = FVector::OneVector;
+		uint32 Item = 0;
+		int32 Piece = 0;
+		bool bIsItem = false;
+		bool bSwollen = false;
+	};
+	struct FItemPiece
+	{
+		uint32 Id = 0;
+		int32 Index = 0;
+		FTransform Now;
+	};
+	/** An item something has moved: where the sim has it, and how each of its pieces lies. */
+	struct FItem
+	{
+		FVector2f Home = FVector2f::ZeroVector;
+		TWeakObjectPtr<UInstancedStaticMeshComponent> Drawn;
+		TArray<FItemPiece, TInlineAllocator<4>> Pieces;
+	};
+	/** Something came loose here in this step: what spawns by it falls from this high. */
+	struct FLooseBurst
+	{
+		FVector2f At = FVector2f::ZeroVector;
+		int32 Level = 0;
+		float HeightM = 1.0f;
+		float ReachM = 2.0f;
+	};
+
+	void OnSimEvent(const colony::Event& Event);
+	bool IsCurrent() const;
+	void Rebuild();
+	void Forget();
+	/** The item's pieces as bodies, if it lies near enough; null if not (on a shelf, carried, too far). */
+	FItem* TouchItem(const colony::ThingView& View);
+	void TouchItemsNear(const FVector& AtMetres, float Metres);
+	void TouchItemsIn(const colony::CellPos& Cell);
+	void DropSpawned(const colony::Snapshot& Snapshot);
+	void Walkers(const colony::Snapshot& Snapshot, std::vector<colony::loose::Pusher>& Out);
+	void Vehicles(const colony::Snapshot& Snapshot, std::vector<colony::loose::Pusher>& Out);
+	void Swings(const colony::Snapshot& Snapshot);
+	void Follow(uint32 Id);
+	void Prune(const colony::Snapshot& Snapshot);
+	std::shared_ptr<const colony::loose::Shape> ShapeOf(UStaticMesh* Mesh);
+	std::shared_ptr<const colony::loose::Shape> MeasureActor(const AActor& Thing, int32& Cost) const;
+	uint32 AddBody(const std::shared_ptr<const colony::loose::Shape>& Shape, colony::loose::Kind Kind, float Kg, const FTransform& World, USceneComponent* Moves);
+	colony::loose::V3 ToRule(const FVector& World) const;
+	FVector ToWorld(const colony::loose::V3& Metres) const;
+	bool IsNear(const FVector& Metres, float Reach) const;
+
+	TWeakObjectPtr<USimSubsystem> Bridge;
+	FDelegateHandle EventHandle;
+	std::unique_ptr<colony::loose::LooseWorld> Rule;
+	colony::loose::Rules Rules;
+	TMap<uint32, FHeld> Held;
+	TMap<uint32, FItem> Items;
+	TMap<TWeakObjectPtr<const USceneComponent>, uint32> Parts;
+	TMap<TWeakObjectPtr<UStaticMesh>, std::shared_ptr<const colony::loose::Shape>> Shapes;
+	TMap<int32, float> BodyKg;
+	TMap<uint32, uint8> SwingPhases;
+	TArray<FLooseBurst> Bursts;
+	TArray<colony::Entity> Spawned;
+	FVector Origin = FVector::ZeroVector;
+	FVector EyeMetres = FVector::ZeroVector;
+	int32 BuiltGeneration = -1;
+	const colony::Map* BuiltMap = nullptr;  // only compared, never read
+	uint64 FloorChanges = 0;
+	int32 Room = 0;          // measuring left to do in this frame
+	int32 Kicked = 0;
+	int32 ItemsMoved = 0;
+	float PruneIn = 0.0f;
+	float Milliseconds = 0.0f;
+	float WorstMilliseconds = 0.0f;
+};

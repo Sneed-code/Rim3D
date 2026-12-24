@@ -10,6 +10,7 @@
 #include "ProceduralMeshComponent.h"
 
 #include "LevelsSubsystem.h"
+#include "LooseSubsystem.h"
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
@@ -878,6 +879,10 @@ void UGlassHouseSubsystem::SpawnShards(const colony::Event& Event)
 		const FVector Velocity = Normal * Speed + Along * GhRange(Rand, -120.0, 120.0) + FVector(0.0, 0.0, GhRange(Rand, -40.0, 150.0));
 		Piece->SetPhysicsLinearVelocity(Velocity);
 		Piece->SetPhysicsAngularVelocityInDegrees(FVector(GhRange(Rand, -720.0, 720.0), GhRange(Rand, -720.0, 720.0), GhRange(Rand, -360.0, 360.0)));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::Kind::Glass);
+		}
 		FShard Shard;
 		Shard.Mesh = Piece;
 		Shard.Life = static_cast<float>(GhRange(Rand, 18.0, 30.0));

@@ -25,6 +25,7 @@
 #include "GoreOrgans.h"
 #include "GoreStump.h"
 #include "HarpyArt.h"
+#include "LooseSubsystem.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
@@ -1000,6 +1001,28 @@ namespace
 	}
 
 
+	/** How far a severed limb's elbow or knee hangs bent at rest: a dead limb is never quite straight. */
+	constexpr double SeveredRelaxRad = 0.38;
+
+	/** The axis an elbow or a knee bends about, in its own space, as the skeleton was made (never quite straight, so it says
+	 *  which way is a bend and not a break). Zero for every other bone, and where it can't be told. */
+	FVector SeveredBendAxis(const FReferenceSkeleton& Skeleton, int32 Index)
+	{
+		const FString Name = Skeleton.GetBoneName(Index).ToString();
+		const TCHAR* End = Name == TEXT("lowerarm_l") ? TEXT("hand_l") : Name == TEXT("lowerarm_r") ? TEXT("hand_r") : Name == TEXT("calf_l") ? TEXT("foot_l")
+			: Name == TEXT("calf_r") ? TEXT("foot_r") : nullptr;
+		const int32 Tip = End ? Skeleton.FindBoneIndex(End) : INDEX_NONE;
+		if (Tip == INDEX_NONE || Skeleton.GetParentIndex(Tip) != Index)
+		{
+			return FVector::ZeroVector;
+		}
+		const FTransform& Local = Skeleton.GetRefBonePose()[Index];
+		const FVector Before = Local.GetRotation().UnrotateVector(Local.GetLocation()).GetSafeNormal();
+		const FVector After = Skeleton.GetRefBonePose()[Tip].GetLocation().GetSafeNormal();
+		const FVector Axis = FVector::CrossProduct(Before, After);
+		return Axis.Size() > 0.02 ? Axis.GetSafeNormal() : FVector::ZeroVector;
+	}
+
 	/** The component whose pose a mesh shows: itself, or the top of its leader chain. */
 	const USkinnedMeshComponent* SeveredPoseOf(const USkinnedMeshComponent* Mesh)
 	{
@@ -1037,6 +1060,13 @@ void ASeveredPieceActor::Push(const FVector& DeltaVelocity, const FVector& At)
 	{
 		return;
 	}
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Holds(LooseId))
+	{
+		Loose->Knock(LooseId, DeltaVelocity, At);
+		bAtRest = false;
+		++Pushes;
+		return;
+	}
 	Velocity += DeltaVelocity;
 	// An off-centre knock spins it: the turn axis is across the knock and the arm from the middle to where it was struck.
 	const FVector Arm = At - GetActorLocation();
@@ -1050,8 +1080,14 @@ void ASeveredPieceActor::Push(const FVector& DeltaVelocity, const FVector& At)
 
 float ASeveredPieceActor::MeasureSkinLengthCm(int32& OutVertices) const
 {
-	OutVertices = 0;
-	FBox Box(ForceInit);
+	TArray<FVector> Points;
+	GetSkinPoints(Points, 1);
+	OutVertices = Points.Num();
+	return Points.IsEmpty() ? -1.0f : static_cast<float>(FBox(Points).GetSize().GetMax());
+}
+
+void ASeveredPieceActor::GetSkinPoints(TArray<FVector>& Out, int32 Stride) const
+{
 	for (const TObjectPtr<UPoseableMeshComponent>& Held : Meshes)
 	{
 		UPoseableMeshComponent* Mesh = Held.Get();
@@ -1088,7 +1124,7 @@ float ASeveredPieceActor::MeasureSkinLengthCm(int32& OutVertices) const
 			{
 				continue;
 			}
-			for (uint32 V = Section.BaseVertexIndex; V < Section.BaseVertexIndex + Section.NumVertices && V < Positions.GetNumVertices(); ++V)
+			for (uint32 V = Section.BaseVertexIndex; V < Section.BaseVertexIndex + Section.NumVertices && V < Positions.GetNumVertices(); V += static_cast<uint32>(FMath::Max(1, Stride)))
 			{
 				const FVector3f Ref = Positions.VertexPosition(V);
 				FVector3f Sum = FVector3f::ZeroVector;
@@ -1106,18 +1142,93 @@ float ASeveredPieceActor::MeasureSkinLengthCm(int32& OutVertices) const
 				}
 				if (Total > 0.0f)
 				{
-					Box += ToWorld.TransformPosition(FVector(Sum / Total));
-					++OutVertices;
+					Out.Add(ToWorld.TransformPosition(FVector(Sum / Total)));
 				}
 			}
 		}
 	}
-	return OutVertices > 0 ? static_cast<float>(Box.GetSize().GetMax()) : -1.0f;
+}
+
+void ASeveredPieceActor::Land(const FVector& At)
+{
+	// It leaves blood where it first comes down, and drips from its open end for a while.
+	bLanded = true;
+	if (CutEnd)
+	{
+		SeveredDrip(GetWorld(), CutEnd->GetComponentLocation(), CutEnd->GetUpVector(), nullptr, GSeveredDripSeconds.GetValueOnGameThread() * 0.4f);
+	}
+	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
+	{
+		FBloodHit Hit;
+		Hit.At = At;
+		Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
+		Hit.Kind = EBloodWound::Blunt;
+		Hit.Damage = 8.0f;
+		Hit.Force = 0.4f;
+		Blood->AddHit(Hit);
+	}
+}
+
+void ASeveredPieceActor::SwingJoints()
+{
+	const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	if (!Loose || Joints.IsEmpty())
+	{
+		return;
+	}
+	const FVector Behind = Loose->GetFlop(LooseId);
+	double Now = 0.0;
+	for (const FJoint& Joint : Joints)
+	{
+		UPoseableMeshComponent* Mesh = Joint.Mesh.Get();
+		if (!Mesh)
+		{
+			continue;
+		}
+		// How much of the swing is about the joint's own axis: an elbow bends one way only, and only so far.
+		const FVector Axis = (Mesh->GetRelativeTransform().GetRotation() * Joint.Rest.GetRotation()).RotateVector(Joint.Axis);
+		Now = FMath::Clamp(FVector::DotProduct(Behind, Axis), -SeveredRelaxRad * 0.9, 0.9);
+		if (FMath::Abs(Now - Bent) < 0.01 && (Now != 0.0 || Bent == 0.0))
+		{
+			return;
+		}
+		FTransform To = Joint.Rest;
+		To.SetRotation((Joint.Rest.GetRotation() * FQuat(Joint.Axis, Now)).GetNormalized());
+		Mesh->SetBoneTransformByName(Joint.Bone, To, EBoneSpaces::ComponentSpace);
+	}
+	Bent = Now;
 }
 
 void ASeveredPieceActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+	{
+		// Moved by the one rule for loose things (docs/design/loose-things.md): this only bleeds as it lands.
+		if (!Loose->Holds(LooseId))
+		{
+			if (LooseId != 0)
+			{
+				LooseId = 0;  // forgotten (too many lie about): it stays as it lies until something pushes it
+				bAtRest = true;
+			}
+			if (!bAtRest)
+			{
+				LooseId = Loose->Take(this, colony::loose::Kind::Flesh, 0.0f, Velocity, Spin);
+			}
+		}
+		if (LooseId != 0)
+		{
+			if (!bLanded && Loose->TakeStrike(LooseId) > 40.0f)
+			{
+				Land(GetActorLocation());
+			}
+			bAtRest = Loose->IsStill(LooseId);
+			SwingJoints();
+			return;
+		}
+	}
+	LooseId = 0;
 	if (bAtRest)
 	{
 		return;
@@ -1137,22 +1248,7 @@ void ASeveredPieceActor::Tick(float DeltaSeconds)
 		At.Z = Floor;
 		if (!bLanded)
 		{
-			// It leaves blood where it first comes down, and drips from its open end for a while.
-			bLanded = true;
-			if (CutEnd)
-			{
-				SeveredDrip(GetWorld(), CutEnd->GetComponentLocation(), CutEnd->GetUpVector(), nullptr, GSeveredDripSeconds.GetValueOnGameThread() * 0.4f);
-			}
-			if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
-			{
-				FBloodHit Hit;
-				Hit.At = At;
-				Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
-				Hit.Kind = EBloodWound::Blunt;
-				Hit.Damage = 8.0f;
-				Hit.Force = 0.4f;
-				Blood->AddHit(Hit);
-			}
+			Land(At);
 		}
 		if (Velocity.Z < 0.0f)
 		{
@@ -1947,7 +2043,8 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				// long and as large as this body's: a giant's hand stays a giant's.
 				const FTransform& Up = PieceCS[Skeleton.GetParentIndex(i)];
 				const FTransform& Local = Skeleton.GetRefBonePose()[i];
-				PieceCS[i] = FTransform((Up.GetRotation() * Local.GetRotation()).GetNormalized(),
+				const FVector Bend = SeveredBendAxis(Skeleton, i);
+				PieceCS[i] = FTransform((Up.GetRotation() * Local.GetRotation() * (Bend.IsZero() ? FQuat::Identity : FQuat(Bend, SeveredRelaxRad))).GetNormalized(),
 					Up.GetLocation() + Up.GetRotation().RotateVector(Local.GetLocation()) * (Size ? Size->W : 1.0f),
 					bCutNow ? (Size ? FVector(Size->X, Size->Y, Size->Z) : FVector::OneVector) : FVector(SeveredFold));
 			}
@@ -1961,6 +2058,10 @@ ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* 
 				PieceCS[i] = Folded;
 			}
 			Copy->SetBoneTransformByName(Name, PieceCS[i], EBoneSpaces::ComponentSpace);
+			if (const FVector Bend = InPiece[i] && i != CutIndex && bCutNow ? SeveredBendAxis(Skeleton, i) : FVector::ZeroVector; !Bend.IsZero())
+			{
+				Piece->AddJoint(Copy, Name, PieceCS[i], Bend);
+			}
 		}
 		// The skin's own end on the piece as it is posed here (the parent flattened, the body's other bones folded, the
 		// piece straight below its cut bone), for the stump to fit flush.

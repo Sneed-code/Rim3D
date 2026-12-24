@@ -9,6 +9,7 @@
 
 #include "BloodSubsystem.h"
 #include "GoreStump.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 
 namespace
@@ -59,6 +60,12 @@ void AGoreGibActor::Push(const FVector& DeltaVelocity)
 {
 	if (DeltaVelocity.IsNearlyZero())
 	{
+		return;
+	}
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Holds(LooseId))
+	{
+		Loose->Knock(LooseId, DeltaVelocity, GetActorLocation() + FMath::VRand() * Radius * 0.5);
+		bAtRest = false;
 		return;
 	}
 	Velocity += DeltaVelocity;
@@ -117,6 +124,80 @@ void AGoreGibActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AGoreGibActor::Splat(const FVector& At)
+{
+	// Where it first slaps down it leaves a splat of blood.
+	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); bSplat && Blood && Blood->IsReady())
+	{
+		FBloodHit Hit;
+		Hit.At = At;
+		Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
+		Hit.Kind = EBloodWound::Blunt;
+		Hit.Damage = 6.0f;
+		Hit.Force = 0.35f;
+		Blood->AddHit(Hit);
+	}
+}
+
+void AGoreGibActor::Smear(const FVector& At, const FVector& Flat)
+{
+	if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
+	{
+		FBloodHit Trail;
+		Trail.At = FVector(At.X, At.Y, At.Z - Radius * 0.8f);
+		Trail.Direction = FVector(Flat.X, Flat.Y, -120.0);
+		Trail.Kind = EBloodWound::Blunt;
+		Trail.Damage = 3.0f + static_cast<float>(Smears);
+		Trail.Force = 0.15f;
+		Blood->AddHit(Trail);
+	}
+	--Smears;
+	Smeared = At;
+}
+
+bool AGoreGibActor::FollowLoose()
+{
+	ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
+	if (!Loose)
+	{
+		LooseId = 0;
+		return false;
+	}
+	if (!Loose->Holds(LooseId))
+	{
+		if (LooseId != 0)
+		{
+			LooseId = 0;  // forgotten (too many lie about): it stays as it lies until something pushes it
+			bAtRest = true;
+		}
+		if (!bAtRest)
+		{
+			LooseId = Loose->Take(this, MadeOf, Kg, Velocity, Spin);
+		}
+		if (LooseId == 0)
+		{
+			return false;
+		}
+	}
+	const FVector At = GetActorLocation();
+	if (!bLanded && Loose->TakeStrike(LooseId) > 40.0f)
+	{
+		bLanded = true;
+		Splat(At);
+	}
+	if (bLanded && Smears > 0)
+	{
+		// Sliding over the ground, not flying off it again.
+		const FVector Now = Loose->GetVelocity(LooseId);
+		if (Now.Size2D() > 40.0 && FMath::Abs(Now.Z) < 40.0 && FVector::DistSquared2D(At, Smeared) > FMath::Square(GibSmearCm))
+		{
+			Smear(At, FVector(Now.X, Now.Y, 0.0));
+		}
+	}
+	bAtRest = Loose->IsStill(LooseId);
+	return true;
+}
+
 void AGoreGibActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -131,9 +212,16 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 			Destroy();
 			return;
 		}
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && LooseId != 0)
+		{
+			Loose->Release(LooseId);
+		}
+		LooseId = 0;
+		bAtRest = true;
 		SetActorScale3D(FVector(FMath::Max(Left, 0.01f)));
+		return;
 	}
-	if (bAtRest)
+	if (FollowLoose() || bAtRest)
 	{
 		return;
 	}
@@ -154,20 +242,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 		if (!bLanded)
 		{
 			bLanded = true;
-			// Where it first slaps down it leaves a splat of blood.
-			if (bSplat)
-			{
-				if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
-				{
-					FBloodHit Hit;
-					Hit.At = At;
-					Hit.Direction = FVector(Velocity.X * 0.3, Velocity.Y * 0.3, -200.0);
-					Hit.Kind = EBloodWound::Blunt;
-					Hit.Damage = 6.0f;
-					Hit.Force = 0.35f;
-					Blood->AddHit(Hit);
-				}
-			}
+			Splat(At);
 		}
 		if (bSoft)
 		{
@@ -180,18 +255,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 			Spin = Spin * FMath::Max(0.0f, 1.0f - 7.0f * Step);
 			if (Smears > 0 && Slides > 40.0 && FVector::DistSquared2D(At, Smeared) > FMath::Square(GibSmearCm))
 			{
-				if (UBloodSubsystem* Blood = GetWorld()->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
-				{
-					FBloodHit Smear;
-					Smear.At = FVector(At.X, At.Y, At.Z - Radius * 0.8f);
-					Smear.Direction = FVector(Flat.X, Flat.Y, -120.0);
-					Smear.Kind = EBloodWound::Blunt;
-					Smear.Damage = 3.0f + static_cast<float>(Smears);
-					Smear.Force = 0.15f;
-					Blood->AddHit(Smear);
-				}
-				--Smears;
-				Smeared = At;
+				Smear(At, Flat);
 			}
 		}
 		else

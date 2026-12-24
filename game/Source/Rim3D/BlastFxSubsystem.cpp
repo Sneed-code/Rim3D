@@ -21,6 +21,7 @@
 #include "Materials/MaterialInterface.h"
 #include "NiagaraComponent.h"
 #include "LiveFireSubsystem.h"
+#include "LooseSubsystem.h"
 
 #include "BlastFxData.h"
 #include "FxArtData.h"
@@ -458,13 +459,18 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 				}
 			}
 		}
-		// Severed limbs and heads fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
+		// Everything loose by the one rule, each by its weight and how much of the wave it catches (docs/design/loose-things.md).
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			PiecesThrown += Loose->Blast(Centre, RadiusM);
+		}
+		// Severed limbs and heads that rule has not taken up yet fly too, lighter than a body: half again as fast, falling off to the edge, lifted.
 		for (TActorIterator<ASeveredPieceActor> It(GetWorld()); It; ++It)
 		{
 			ASeveredPieceActor* Piece = *It;
 			const FVector Offset = Piece->GetActorLocation() - (Centre - FVector(0.0, 0.0, 40.0));
 			const double Away = Offset.Size();
-			if (Away >= Reach + 100.0)
+			if (Away >= Reach + 100.0 || Piece->IsLoose())
 			{
 				continue;
 			}
