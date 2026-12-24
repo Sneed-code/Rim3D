@@ -9,24 +9,76 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/MentalBreaks.h"
+#include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Narrator.h"
+#include "ColonySim/Outland.h"
+#include "ColonySim/Parkour.h"
+#include "ColonySim/Glide.h"
+#include "ColonySim/Movement.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#ifdef COLONY_HASH_TRACE
+#include "ColonySim/Hash.h"
+#include <execinfo.h>
+#endif
 #include <fstream>
+#include <map>
 
 namespace soakwatch {
 
 using namespace colony;
 
 namespace {
+
+// Built with COLONY_HASH_TRACE: prints where in the code the state hash of the two games first goes apart.
+#ifdef COLONY_HASH_TRACE
+void soakTraceStack(uint64_t value) {
+    void* frames[24];
+    const int n = backtrace(frames, 24);
+    std::fprintf(stderr, "  hash adds %llu (as int %lld) at:", static_cast<unsigned long long>(value), static_cast<long long>(value));
+    for (int i = 0; i < n; ++i) {
+        std::fprintf(stderr, " %p", frames[i]);
+    }
+    std::fprintf(stderr, "\n");
+}
+void soakTraceHash(const Sim& a, const Sim& b) {
+    std::vector<uint64_t> ta;
+    std::vector<uint64_t> tb;
+    (void)b.stateHash();  // what is worked out once (the world, the ground) is done before the lists are compared
+    StateHasher::trace = &ta;
+    (void)a.stateHash();
+    StateHasher::trace = &tb;
+    (void)b.stateHash();
+    size_t at = 0;
+    while (at < ta.size() && at < tb.size() && ta[at] == tb[at]) {
+        ++at;
+    }
+    std::fprintf(stderr, "  hash goes apart at %zu of %zu and %zu\n", at, ta.size(), tb.size());
+    StateHasher::traceStop = at;
+    StateHasher::traceHook = soakTraceStack;
+    for (const Sim* s : {&a, &b}) {
+        ta.clear();
+        StateHasher::trace = &ta;
+        (void)s->stateHash();
+    }
+    StateHasher::trace = nullptr;
+    StateHasher::traceHook = nullptr;
+}
+#else
+void soakTraceHash(const Sim&, const Sim&) {}
+#endif
 
 std::string say(const char* format, ...) {
     char text[400];
@@ -79,6 +131,11 @@ SoakWatch::SoakWatch(std::shared_ptr<const DefDatabase> defs, int reloadHours, s
     if (const char* fine = std::getenv("SOAK_FINE_FROM")) {
         fineFrom_ = std::atoll(fine);
     }
+    // SOAK_COPY_HOURS: the copy plays along only this many game hours after each load (the rest of the time runs twice as fast).
+    if (const char* hours = std::getenv("SOAK_COPY_HOURS")) {
+        copyFor_ = std::atoll(hours) * kSecondsPerHour;
+    }
+    calm_ = std::getenv("SOAK_CALM") != nullptr;
     // SOAK_KEEP_AT: a game second to write a save at, to play on from by hand.
     if (const char* keep = std::getenv("SOAK_KEEP_AT")) {
         keepAt_ = std::atoll(keep);
@@ -117,6 +174,8 @@ void SoakWatch::afterStep(Sim& sim) {
         runCopy(sim);
     }
     events(sim);
+    overlap(sim);
+    where(sim);
     const int64_t now = sim.time().seconds;
     if (now == keepAt_ && !dumpBase_.empty()) {
         std::string error;
@@ -133,6 +192,35 @@ void SoakWatch::afterStep(Sim& sim) {
     }
 }
 
+// What a loaded game's ground, roofs and buildings are not like in the game it was saved from: such things are not hashed.
+void soakCompareMaps(const char* name, const Sim& a, const Sim& b) {
+    const Map& m = a.map();
+    const Map& n = b.map();
+    int told = 0;
+    for (int level = 0; level < m.levels(); ++level) {
+        for (int i = 0; i < m.width() * m.height(); ++i) {
+            const CellPos c = m.cellAt(i, level);
+            const auto say3 = [&](const char* what, double x, double y) {
+                if (x != y && told < 12) {
+                    ++told;
+                    std::fprintf(stderr, "MAPDIFF step %lld %s: %s at %d,%d,%d is %g, loaded %g\n", static_cast<long long>(a.time().seconds), name, what, c.x, c.y,
+                                 c.level, x, y);
+                }
+            };
+            say3("roof", static_cast<double>(m.roof(c)), static_cast<double>(n.roof(c)));
+            say3("terrain", static_cast<double>(m.terrain(c)), static_cast<double>(n.terrain(c)));
+            say3("passage", static_cast<double>(m.passage(c)), static_cast<double>(n.passage(c)));
+            say3("obstacle", static_cast<double>(m.obstacleDm(c)), static_cast<double>(n.obstacleDm(c)));
+            say3("walkable", m.walkable(c) ? 1.0 : 0.0, n.walkable(c) ? 1.0 : 0.0);
+            say3("building", static_cast<double>(entt::to_integral(m.buildingAt(c))), static_cast<double>(entt::to_integral(n.buildingAt(c))));
+            if (level == 0) {
+                say3("height", static_cast<double>(m.groundHeight(c)), static_cast<double>(n.groundHeight(c)));
+                say3("trunk", m.hasTrunk(c) ? 1.0 : 0.0, n.hasTrunk(c) ? 1.0 : 0.0);
+            }
+        }
+    }
+}
+
 void SoakWatch::runCopy(Sim& sim) {
     const int64_t now = sim.time().seconds;
     if (now < copyFrom_) {
@@ -140,14 +228,42 @@ void SoakWatch::runCopy(Sim& sim) {
     }
     if (copy_) {
         copy_->step();
+        if (fineFrom_ >= 0 && now >= fineFrom_) {
+            // Every step: the first moment two pawns think differently, even when it is gone again by the next step.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                if (!copy_->things().registry().valid(pawn) || sim.mood().target(pawn, now) == copy_->mood().target(pawn, now)) {
+                    continue;
+                }
+                std::fprintf(stderr, "step %lld: mood target of %u: %f, in the copy %f\n", static_cast<long long>(now), idOf(pawn),
+                             static_cast<double>(sim.mood().target(pawn, now)), static_cast<double>(copy_->mood().target(pawn, now)));
+            }
+        }
         if ((now % 60 == 0 || (fineFrom_ >= 0 && now >= fineFrom_)) && copy_->stateHash() != sim.stateHash()) {
             issue(sim, "save copy went its own way", say("(%lld s after loading)", static_cast<long long>(now % (reloadHours_ * kSecondsPerHour))));
             if (!dumpBase_.empty() && saveTroubles_ == 0) {
                 std::ofstream(dumpBase_ + ".diverge.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".diverge.b.json") << saveToJson(*copy_);
             }
+            // Moods often show it first: what each game thinks of the first pawn whose mood differs.
+            for (const auto [pawn, mood] : sim.things().registry().view<const Mood>().each()) {
+                const entt::registry& other = copy_->things().registry();
+                if (!other.valid(pawn) || !other.all_of<Mood>(pawn) || other.get<Mood>(pawn).level == mood.level) {
+                    continue;
+                }
+                for (const Sim* game : {static_cast<const Sim*>(&sim), static_cast<const Sim*>(copy_.get())}) {
+                    std::string text;
+                    for (const ThoughtView& t : game->mood().thoughts(pawn, now)) {
+                        text += say(" %s %+.1f", t.def.c_str(), static_cast<double>(t.offset));
+                    }
+                    std::fprintf(stderr, "  mood of %u, %s: target %f %s\n", idOf(pawn), game == &sim ? "game" : "copy",
+                                 static_cast<double>(game->mood().target(pawn, now)), text.c_str());
+                }
+                break;
+            }
             ++saveTroubles_;
             copy_.reset();  // until the next load
+        } else if (copyFor_ > 0 && now % (reloadHours_ * kSecondsPerHour) >= copyFor_) {
+            copy_.reset();
         }
     }
     if (now % (reloadHours_ * kSecondsPerHour) == 0) {
@@ -160,9 +276,14 @@ void SoakWatch::runCopy(Sim& sim) {
             ++saveTroubles_;
             return;
         }
+        soakCompareMaps("here", sim, *loaded.sim);
+        for (size_t i = 0; i < sim.otherMaps().size() && i < loaded.sim->otherMaps().size(); ++i) {
+            soakCompareMaps("elsewhere", *sim.otherMaps()[i].sim, *loaded.sim->otherMaps()[i].sim);
+        }
         if (loaded.sim->stateHash() != sim.stateHash()) {
             issue(sim, "save differs right after loading", "state hash");
-            if (!dumpBase_.empty() && saveTroubles_ == 0) {
+            soakTraceHash(sim, *loaded.sim);
+            if (!dumpBase_.empty()) {
                 std::ofstream(dumpBase_ + ".load.a.json") << saveToJson(sim);
                 std::ofstream(dumpBase_ + ".load.b.json") << saveToJson(*loaded.sim);
             }
@@ -177,9 +298,92 @@ void SoakWatch::runCopy(Sim& sim) {
     }
 }
 
+// SOAK_WHERE=1: says at once when a person's middle is in rock without a top to stand on, and where it was the step before.
+void SoakWatch::where(const Sim& sim) {
+    static const bool on = std::getenv("SOAK_WHERE") != nullptr;
+    if (!on) {
+        return;
+    }
+    static std::map<Entity, std::pair<Position, bool>> was;
+    const entt::registry& reg = sim.things().registry();
+    for (const auto [pawn, person, pos, mover] : reg.view<const Colonist, const Position, const Mover>().each()) {
+        (void)person;
+        (void)mover;
+        const CellPos c = cellOf(pos);
+        const bool in = sim.map().inBounds(c) && sim.map().terrain(c) == Terrain::Rock && !reg.any_of<Perch, Traverse, Gliding, Thrown>(pawn);
+        const auto it = was.find(pawn);
+        if (in && (it == was.end() || !it->second.second)) {
+            const Position old = it == was.end() ? Position{} : it->second.first;
+            std::fprintf(stderr, "WHERE step %lld: %u in rock at %.2f,%.2f,%d (was %.2f,%.2f,%d) controlled %d\n", static_cast<long long>(sim.time().seconds),
+                         idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y), pos.level, static_cast<double>(old.x), static_cast<double>(old.y), old.level,
+                         reg.all_of<PlayerControl>(pawn) ? 1 : 0);
+            for (const Event& e : sim.events()) {
+                if (e.thing == pawn) {
+                    std::fprintf(stderr, "    event %d %s\n", static_cast<int>(e.type), e.message.c_str());
+                }
+            }
+        }
+        was[pawn] = {pos, in};
+    }
+}
+
+void SoakWatch::overlap(const Sim& sim) {
+    const NarratorState& narrator = sim.narrator().state();
+    std::string what;
+    if (narrator.incidents > eventsWere_) {
+        const IncidentFired* last = nullptr;
+        for (const IncidentFired& f : narrator.fired) {
+            last = last == nullptr || f.at > last->at ? &f : last;
+        }
+        what = last != nullptr ? last->incident : "an event";
+    }
+    eventsWere_ = narrator.incidents;
+    for (const Squad& s : sim.raids().state().squads) {
+        if (s.id > squadsWere_) {
+            squadsWere_ = s.id;
+            if (sim.fighters().alliedWithPlayer(s.side)) {
+                continue;  // help the colony asked for comes because of the attack
+            }
+            what += say(" raid %u of %s (%zu)", s.id, s.faction.c_str(), s.members.size());
+        }
+    }
+    if (gAskedEvents != askedWere_) {
+        askedWere_ = gAskedEvents;
+        askedLeft_ = 3;  // it happens within the next steps
+    }
+    const bool asked = askedLeft_ > 0;
+    askedLeft_ = std::max(0, askedLeft_ - 1);
+    if (!what.empty() && !asked) {
+        std::fprintf(stderr, "EVENT day %.2f:%s%s%s\n", static_cast<double>(sim.time().seconds) / static_cast<double>(kSecondsPerDay), what.c_str(),
+                     busyWas_.empty() ? "" : " ON TOP OF: ", busyWas_.c_str());
+        if (!busyWas_.empty()) {
+            issue(sim, "event on top of another", what + " while " + busyWas_);
+        }
+    }
+    busyWas_.clear();
+    if (std::string why; sim.homeBusy(&why)) {
+        busyWas_ = why;
+    }
+}
+
 void SoakWatch::events(const Sim& sim) {
     const entt::registry& reg = sim.things().registry();
     for (const Event& e : sim.events()) {
+        if ((e.type == EventType::PawnInjured || e.type == EventType::PawnPartLost) && reg.valid(e.thing) && reg.all_of<Colonist>(e.thing)) {
+            std::vector<std::string>& hurts = pawns_[e.thing].hurts;
+            const std::vector<std::string> labels = sim.health().partLabels(reg.get<Thing>(e.thing).def);
+            const Worker* worker = reg.try_get<Worker>(e.thing);
+            hurts.push_back(say("day %lld %02lld:%02lld %s %.1f %s (%s%s)", static_cast<long long>(sim.time().seconds / kSecondsPerDay), static_cast<long long>(sim.time().seconds % kSecondsPerDay / 3600),
+                                static_cast<long long>(sim.time().seconds % 3600 / 60), e.def.valid() ? std::string(defs_->get(e.def).defName()).c_str() : "?",
+                                static_cast<double>(e.amount), e.part >= 0 && static_cast<size_t>(e.part) < labels.size() ? labels[static_cast<size_t>(e.part)].c_str() : "?",
+                                worker != nullptr ? jobTypeName(worker->job.type) : "-", reg.all_of<Fighter>(e.thing) ? ", fighting" : ""));
+            if (hurts.size() > 6) {
+                hurts.erase(hurts.begin());
+            }
+        }
+        if (e.type == EventType::JobEnded) {
+            pawns_[e.thing].lastEnd = std::string(jobTypeName(e.job)) + ": " + e.message;
+        }
         if (e.type == EventType::JobStarted) {
             Pawn& p = pawns_[e.thing];
             ++p.jobsThisHour;
@@ -198,6 +402,9 @@ void SoakWatch::events(const Sim& sim) {
             ++jobFails_[who + " " + jobTypeName(e.job) + ": " + e.message + about];
         } else if (e.type == EventType::PawnDied && reg.valid(e.thing) && std::string(sideOf(sim, e.thing)) == "colonist") {
             issue(sim, "colonist died of " + e.message, say("%u", static_cast<unsigned>(entt::to_integral(e.thing))));
+            for (const std::string& hurt : pawns_[e.thing].hurts) {
+                std::fprintf(stderr, "    hurt: %s\n", hurt.c_str());
+            }
         }
     }
 }
@@ -207,6 +414,9 @@ void SoakWatch::minute(Sim& sim) {
     const int64_t now = sim.time().seconds;
     const float sizeM = static_cast<float>(sim.map().width());
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
+        if (reg.any_of<Outing, PlayerControl>(pawn)) {
+            continue;  // out past the edge, by design
+        }
         if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || pos.x < 0.0f || pos.y < 0.0f || pos.x >= sizeM || pos.y >= sizeM) {
             issue(sim, "pawn off the map", say("%s %u at %f,%f", nameOf(sim, pawn).c_str(), idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y)));
             continue;
@@ -245,7 +455,7 @@ void SoakWatch::minute(Sim& sim) {
             const ConstructionSite* site = reg.try_get<ConstructionSite>(job.thing);
             fp = blend(fp, site != nullptr ? static_cast<uint64_t>(site->workDone * 1000.0f) : 0);
         }
-        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate ||
+        const bool still = job.type == JobType::None || job.type == JobType::Wait || jobIsLyingDown(job) || job.type == JobType::Recreate || job.type == JobType::Special ||
                            job.type == JobType::BedRest || job.type == JobType::SeekWarmth || health->downed;
         if (still || fp != p.still) {
             p.still = fp;
@@ -340,7 +550,7 @@ void SoakWatch::hour(Sim& sim) {
                 }
             }
             issue(sim, say("%s keeps restarting %s", sideOf(sim, it->first), jobTypeName(static_cast<JobType>(kind))),
-                  say("%u: %d jobs in an hour, %d of them that", idOf(it->first), p.jobsThisHour, most));
+                  say("%u: %d jobs in an hour, %d of them that; the last to end was %s", idOf(it->first), p.jobsThisHour, most, p.lastEnd.c_str()));
         }
         p.jobsThisHour = 0;
         p.jobKinds.clear();

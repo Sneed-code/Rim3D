@@ -14,6 +14,10 @@ struct SoakOptions {
     bool on = false;
     int reloadHours = 0;   // a copy made by saving and loading plays along, made anew this often (0: none)
     std::string dumpBase;  // files of the first trouble of each kind start with this ("": none)
+    bool systems = false;  // --soak-systems: a made-up player uses the newer systems as well (SoakSystems.h)
+    int people = 6;        // --soak-people: colonists there should be, with --soak-systems
+    int raidEvery = 6;     // --soak-raids: days between its big raids (0: none)
+    bool home = false;     // --home: the one start map every new game has, with the insect lair under it
     std::string biome;     // --biome: a start tile of this Biomes def (also without --soak)
 };
 
