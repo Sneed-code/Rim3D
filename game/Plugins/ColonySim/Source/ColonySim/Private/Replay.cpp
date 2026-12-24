@@ -350,6 +350,17 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["key"] = glider->key;
         return j;
     }
+    if (const auto* suggest = std::get_if<SuggestConcubineCommand>(&logged.command)) {
+        j["asker"] = entt::to_integral(suggest->asker);
+        j["other"] = entt::to_integral(suggest->other);
+        j["end"] = suggest->end;
+        return j;
+    }
+    if (const auto* role = std::get_if<ConcubineRoleCommand>(&logged.command)) {
+        j["pawn"] = entt::to_integral(role->pawn);
+        j["on"] = role->on;
+        return j;
+    }
     if (const auto* slave = std::get_if<SlaveCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(slave->pawn);
         j["slave"] = entt::to_integral(slave->slave);
@@ -758,13 +769,6 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                 j["recipient"] = entt::to_integral(c.recipient);
                 j["interaction"] = c.interaction;
                 j["outcome"] = c.outcome;
-            } else if constexpr (std::is_same_v<Type, SuggestConcubineCommand>) {
-                j["asker"] = entt::to_integral(c.asker);
-                j["other"] = entt::to_integral(c.other);
-                j["end"] = c.end;
-            } else if constexpr (std::is_same_v<Type, ConcubineRoleCommand>) {
-                j["pawn"] = entt::to_integral(c.pawn);
-                j["on"] = c.on;
             } else if constexpr (std::is_same_v<Type, SetWeatherCommand>) {
                 j["weather"] = c.weather;
                 j["hours"] = c.hours;
@@ -992,7 +996,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                         j["alert"] = c.alert;
                     } else {
                         // Written before the visit (MSVC nesting limit).
-                        static_assert(std::is_same_v<Type, WaterOrderCommand> || std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
+                        static_assert(std::is_same_v<Type, WaterOrderCommand> || std::is_same_v<Type, SuggestConcubineCommand> || std::is_same_v<Type, ConcubineRoleCommand> || std::is_same_v<Type, SetWorkSquareCommand> || std::is_same_v<Type, RerollColonistCommand> || std::is_same_v<Type, UseTalentMoveCommand> || std::is_same_v<Type, AddTalentXpCommand> || std::is_same_v<Type, CarryWeaponCommand> || std::is_same_v<Type, RestoreZoneCommand> || std::is_same_v<Type, ShieldCommand> ||
                                           std::is_same_v<Type, FocusCommand> ||
                                           std::is_same_v<Type, SetFightResponseCommand> ||
                                           std::is_same_v<Type, LevelEarthCommand> ||
@@ -1762,24 +1766,6 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
         }
         c.thing = static_cast<Entity>(thing);
         out.command = c;
-    } else if (type == "ConcubineRole") {
-        ConcubineRoleCommand c;
-        uint32_t pawn = entt::to_integral(kNoEntity);
-        if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "on", c.on, where)) {
-            return false;
-        }
-        c.pawn = static_cast<Entity>(pawn);
-        out.command = c;
-    } else if (type == "SuggestConcubine") {
-        SuggestConcubineCommand c;
-        uint32_t asker = entt::to_integral(kNoEntity);
-        uint32_t other = entt::to_integral(kNoEntity);
-        if (!r.integer(j, "asker", asker, where) || !r.integer(j, "other", other, where) || !r.flag(j, "end", c.end, where)) {
-            return false;
-        }
-        c.asker = static_cast<Entity>(asker);
-        c.other = static_cast<Entity>(other);
-        out.command = c;
     } else if (type == "Interact") {
         InteractCommand c;
         uint32_t initiator = entt::to_integral(kNoEntity);
@@ -2412,6 +2398,28 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             c.action = static_cast<GliderAction>(action);
             c.pawn = static_cast<Entity>(pawn);
             out.command = std::move(c);
+            return true;
+        }
+        if (type == "ConcubineRole") {
+            ConcubineRoleCommand c;
+            uint32_t pawn = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "pawn", pawn, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            c.pawn = static_cast<Entity>(pawn);
+            out.command = c;
+            return true;
+        }
+        if (type == "SuggestConcubine") {
+            SuggestConcubineCommand c;
+            uint32_t asker = entt::to_integral(kNoEntity);
+            uint32_t other = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "asker", asker, where) || !r.integer(j, "other", other, where) || !r.flag(j, "end", c.end, where)) {
+                return false;
+            }
+            c.asker = static_cast<Entity>(asker);
+            c.other = static_cast<Entity>(other);
+            out.command = c;
             return true;
         }
         if (type == "SlaveOrder") {
