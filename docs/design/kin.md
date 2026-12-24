@@ -58,6 +58,21 @@ One rule for every kin (`eyes.py`, and the same maths in `MhKinEyeCode`, MakeHum
   `T_Kin<Kin>Fur`).
 - A kin always uses our own eye material, also with "MetaHuman eyes" ticked: MetaHuman's has no slit pupil and a person's small iris.
 
+## Emotes
+
+sneed, 2026-12-23: "i assume furry emotes will work?"
+
+- **Body emotes** are the pawn's own clips on the pawn's own bones: nothing to do. A kiss keeps both muzzles' length more between the heads
+  (`GetMuzzleReach`). Hands brought to the face (blowing a kiss, eating) were not looked at; the no-clipping rule (branch uqvyde) should measure the kin's head.
+- **Faces:** every made and captured expression plays, by the same 52 units. `SHARE` in `face.py` says how much of each a muzzle makes: puckered,
+  rolled and stretched lips little (they folded into a hook), brows and mouth corners more. The kin's part of a unit is held at the same most
+  as the pawn's (`Ceiling`), or the two come apart in strong expressions. Lower teeth and tongue go with every move of the jaw.
+- **Ears** say most of it: back when cross, flat when afraid or hurt, half back when low, pricked when curious or talking, and a flick of one
+  now and then. **Tail:** a dog's wags when glad, a cat's lashes when cross, both hang when low or afraid. One rule in `colony::BodyLife`
+  (`moveEars`, numbers under `ears`), shapes `KinEarBackL/R` on the parts (the foot of the ear stays put), `SetTailMood` on the tail's swish.
+  The creator's expressions lay the ears by `animalEarsFor`.
+- `faces.py` then `FACES=faces/all.json ... tongue_film.py` draws all 39 (27 made, 12 captured) on a kin: do it after any change to a head.
+
 ## Scales: the lizard-kin
 
 sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go over it as a skin tone". A kin like the others (row 4 of `Kins`,
@@ -89,21 +104,6 @@ A short frill stands round a lizard-kin woman's head from jaw to jaw over the cr
 - **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
 - Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
 
-## Emotes
-
-sneed, 2026-12-23: "i assume furry emotes will work?"
-
-- **Body emotes** are the pawn's own clips on the pawn's own bones: nothing to do. A kiss keeps both muzzles' length more between the heads
-  (`GetMuzzleReach`). Hands brought to the face (blowing a kiss, eating) were not looked at; the no-clipping rule (branch uqvyde) should measure the kin's head.
-- **Faces:** every made and captured expression plays, by the same 52 units. `SHARE` in `face.py` says how much of each a muzzle makes: puckered,
-  rolled and stretched lips little (they folded into a hook), brows and mouth corners more. The kin's part of a unit is held at the same most
-  as the pawn's (`Ceiling`), or the two come apart in strong expressions. Lower teeth and tongue go with every move of the jaw.
-- **Ears** say most of it: back when cross, flat when afraid or hurt, half back when low, pricked when curious or talking, and a flick of one
-  now and then. **Tail:** a dog's wags when glad, a cat's lashes when cross, both hang when low or afraid. One rule in `colony::BodyLife`
-  (`moveEars`, numbers under `ears`), shapes `KinEarBackL/R` on the parts (the foot of the ear stays put), `SetTailMood` on the tail's swish.
-  The creator's expressions lay the ears by `animalEarsFor`.
-- `faces.py` then `FACES=faces/all.json ... tongue_film.py` draws all 39 (27 made, 12 captured) on a kin: do it after any change to a head.
-
 ## Tongue
 
 sneed, 2026-12-23: "do those furries have long tongues? need panting animations etc and stuff for them too and licking etc."
@@ -128,7 +128,8 @@ sneed, 2026-12-23: "do those furries have long tongues? need panting animations 
 1. A free, real animal head (never AI-made), and a row for its tongue in `tongue.py`. Shape it with `tools/kin/` (below), which writes `assets/raw/kin/kin_<kin>_<body>.npz` and
    the masks `T_Kin<Kin>Coat.png` (spots or guard hairs, second colour, pale, dark marks) and `T_Kin<Kin>Fur_<Body>.png` (lie, bareness, skin).
 2. A row in `Kins` in `KinArt.h` (with its pupil) and its coats in `PawnKin.cpp`.
-3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `kin-art`.
+3. A gene with `"visual": {"kin": "<Kin>"}` in `RaceGenes.json` and a lineage; the art steps `creator-bodies`, `kin-parts`, `makehuman-*`, `stumps-fit`, `kin-art`.
+4. Gore (wounds, stumps, limp tail, bursting) comes by rule: [body-health.md](body-health.md), Grown parts. New materials of its own need `GrownMaterials::AddGore`.
 
 **Another game:** the layer needs a body mesh with a known skin sheet and face units; what has to be fitted again is `mh_kin.py` (body
 points), the rest reads the finished mesh.
