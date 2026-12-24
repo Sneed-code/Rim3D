@@ -389,6 +389,9 @@ public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
 	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
 	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
+	 *  by itself once that lets go of it. */
+	void ThawCarcass();
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;

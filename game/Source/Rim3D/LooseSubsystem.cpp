@@ -4,7 +4,9 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -12,6 +14,9 @@
 #include "HAL/PlatformProperties.h"
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
+#include "PhysicsEngine/BodyInstance.h"
+#include "PhysicsEngine/PhysicsAsset.h"
+#include "PhysicsEngine/SkeletalBodySetup.h"
 #include "ProceduralMeshComponent.h"
 #include "StaticMeshResources.h"
 
@@ -27,8 +32,13 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 
+#include "AircraftSubsystem.h"
+#include "AnimalActor.h"
+#include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "IsmDiff.h"
+#include "PawnActor.h"
+#include "PawnSubsystem.h"
 #include "SeveredPieceActor.h"
 #include "SimSubsystem.h"
 
@@ -48,6 +58,54 @@ namespace
 	/** Only walkers and vehicles this near the camera push things about, metres. */
 	constexpr float LooseStepMetres = 25.0f;
 	constexpr float LooseSwingReachCm = 95.0f;
+	/** A limp body: how much flesh lies round its physics shapes (cm), how far a car may carry it from where the sim has it
+	 *  (metres), and how long it lies still before it is handed back (seconds). */
+	constexpr double LooseLimpPadCm = 3.0;
+	constexpr float LooseLimpLeash = 1.6f;
+	constexpr float LooseLimpRest = 1.5f;
+
+	/** The points round a bone's physics shapes, in the bone's own space, cm. */
+	void LooseBodyPoints(const UBodySetup& Setup, TArray<FVector>& Out)
+	{
+		const auto Ball = [&Out](const FVector& Middle, double Radius)
+		{
+			for (int32 Step = 0; Step < 18; ++Step)
+			{
+				const double Up = 1.0 - (2.0 * Step + 1.0) / 18.0;
+				const double Round = FMath::Sqrt(FMath::Max(0.0, 1.0 - Up * Up));
+				const double Angle = 2.39996323 * Step;
+				Out.Add(Middle + FVector(Round * FMath::Cos(Angle), Round * FMath::Sin(Angle), Up) * Radius);
+			}
+		};
+		for (const FKSphereElem& Sphere : Setup.AggGeom.SphereElems)
+		{
+			Ball(Sphere.Center, Sphere.Radius + LooseLimpPadCm);
+		}
+		for (const FKSphylElem& Capsule : Setup.AggGeom.SphylElems)
+		{
+			const FTransform At = Capsule.GetTransform();
+			for (const double End : {-0.5, 0.5})
+			{
+				Ball(At.TransformPosition(FVector(0.0, 0.0, Capsule.Length * End)), Capsule.Radius + LooseLimpPadCm);
+			}
+		}
+		for (const FKBoxElem& Box : Setup.AggGeom.BoxElems)
+		{
+			const FTransform At = Box.GetTransform();
+			for (int32 Corner = 0; Corner < 8; ++Corner)
+			{
+				Out.Add(At.TransformPosition(FVector((Corner & 1 ? 0.5 : -0.5) * Box.X, (Corner & 2 ? 0.5 : -0.5) * Box.Y, (Corner & 4 ? 0.5 : -0.5) * Box.Z)));
+			}
+		}
+		for (const FKConvexElem& Convex : Setup.AggGeom.ConvexElems)
+		{
+			const FTransform At = Convex.GetTransform();
+			for (const FVector& Point : Convex.VertexData)
+			{
+				Out.Add(At.TransformPosition(Point));
+			}
+		}
+	}
 
 	uint32 LooseKey(colony::Entity Thing)
 	{
@@ -202,6 +260,8 @@ bool ULooseSubsystem::IsCurrent() const
 
 void ULooseSubsystem::Forget()
 {
+	DropLimps(0.0f, true);
+	Rides.Reset();
 	Rule.reset();
 	BuiltMap = nullptr;
 	Held.Reset();
@@ -382,6 +442,328 @@ uint32 ULooseSubsystem::Take(AActor* Thing, colony::loose::Kind Kind, float Kg, 
 		Rule->fling(Id, LooseVector(Velocity * 0.01), LooseVector(Thing->GetActorQuat().RotateVector(Turn)));
 	}
 	return Id;
+}
+
+uint32 ULooseSubsystem::TakeJointed(AActor* Thing, const std::vector<colony::loose::Bone>& Bones, colony::loose::Kind Kind, float Kg, const FVector& Velocity,
+	const FRotator& Spin, TArray<int32>& OutPartOf)
+{
+	OutPartOf.Reset();
+	if (!Rule || !Thing || !Thing->GetRootComponent() || Room <= 0 || Bones.empty())
+	{
+		return 0;
+	}
+	Room -= LooseSkinCost;
+	const colony::loose::Limbs Limbs = colony::loose::readLimbs(Bones, Rules);
+	if (Limbs.parts.empty())
+	{
+		return 0;
+	}
+	const FTransform World = Thing->GetActorTransform();
+	colony::loose::Lump Body;
+	Body.kind = Kind;
+	float Solid = 0.0f;
+	for (const colony::loose::Part& Part : Limbs.parts)
+	{
+		Solid += Part.shape->solid;
+	}
+	Body.kg = Kg > 0.0f ? Kg : FMath::Max(0.005f, Solid * Rules.stuff[static_cast<size_t>(Kind)].density);
+	Body.at = ToRule(World.GetLocation());
+	Body.turned = LooseTurn(World.GetRotation());
+	const uint32 Id = Rule->addJointed(Limbs.parts, Body);
+	if (Id == 0)
+	{
+		return 0;
+	}
+	FHeld& One = Held.Add(Id);
+	One.Moves = Thing->GetRootComponent();
+	One.Scale = World.GetScale3D();
+	for (const int Part : Limbs.partOf)
+	{
+		OutPartOf.Add(Part);
+	}
+	const FVector Turn = (Spin * 0.01f).Quaternion().ToRotationVector() * 100.0;
+	Rule->fling(Id, LooseVector(Velocity * 0.01), LooseVector(Thing->GetActorQuat().RotateVector(Turn)));
+	return Id;
+}
+
+bool ULooseSubsystem::PartAt(uint32 Id, int32 Part, FTransform& Out) const
+{
+	colony::loose::Pose Pose;
+	if (!Rule || !Rule->partPose(Id, Part, Pose))
+	{
+		return false;
+	}
+	Out = FTransform(LooseTurn(Pose.turned), ToWorld(Pose.at));
+	return true;
+}
+
+bool ULooseSubsystem::GetPartMove(uint32 Id, int32 Part, FTransform& Out) const
+{
+	FTransform First;
+	if (!PartAt(Id, 0, First) || !PartAt(Id, Part, Out))
+	{
+		return false;
+	}
+	Out = Out.GetRelativeTransform(First);
+	return true;
+}
+
+bool ULooseSubsystem::TakeLimp(USkeletalMeshComponent* Mesh, colony::loose::Kind Kind, float Kg, const FVector2D& Home)
+{
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	const UPhysicsAsset* Physics = Mesh ? Mesh->GetPhysicsAsset() : nullptr;
+	if (!Rule || !Asset || !Physics || Room <= 0 || !Mesh->IsSimulatingPhysics() || HoldsLimp(Mesh))
+	{
+		return false;
+	}
+	Room -= LooseSkinCost;
+	const FReferenceSkeleton& Skeleton = Asset->GetRefSkeleton();
+	const TArray<FTransform>& Local = Skeleton.GetRefBonePose();
+	const FVector Scale = Mesh->GetComponentTransform().GetScale3D();
+	TMap<int32, const USkeletalBodySetup*> Setups;
+	for (const USkeletalBodySetup* Setup : Physics->SkeletalBodySetups)
+	{
+		const int32 Index = Setup ? Skeleton.FindBoneIndex(Setup->BoneName) : INDEX_NONE;
+		const FBodyInstance* Instance = Index != INDEX_NONE ? Mesh->GetBodyInstance(Setup->BoneName) : nullptr;
+		if (Instance && Instance->IsInstanceSimulatingPhysics())
+		{
+			Setups.Add(Index, Setup);
+		}
+	}
+	// Its skeleton as it was made (the joints and how far they go), with the physics shapes for flesh; and where each bone is now.
+	std::vector<colony::loose::Bone> Bones;
+	TArray<FTransform> Made;
+	TArray<FTransform> MadeOf;
+	TArray<FTransform> Now;
+	TArray<FName> Names;
+	TArray<int32> Nearest;  // each bone's own number among the taken ones, or its nearest parent's
+	Made.SetNum(Skeleton.GetNum());
+	Nearest.Init(INDEX_NONE, Skeleton.GetNum());
+	for (int32 I = 0; I < Skeleton.GetNum(); ++I)
+	{
+		const int32 Up = Skeleton.GetParentIndex(I);
+		Made[I] = Up == INDEX_NONE ? Local[I] : Local[I] * Made[Up];
+		Nearest[I] = Up == INDEX_NONE ? INDEX_NONE : Nearest[Up];
+		const USkeletalBodySetup* const* Setup = Setups.Find(I);
+		if (!Setup)
+		{
+			continue;
+		}
+		const FTransform InMetres(Made[I].GetRotation(), Made[I].GetLocation() * Scale * 0.01);
+		colony::loose::Bone Bone;
+		Bone.name = TCHAR_TO_UTF8(*Skeleton.GetBoneName(I).ToString());
+		Bone.parent = Nearest[I];
+		Bone.at = LooseVector(InMetres.GetLocation());
+		TArray<FVector> Points;
+		LooseBodyPoints(**Setup, Points);
+		for (const FVector& Point : Points)
+		{
+			Bone.skin.push_back(LooseVector(InMetres.TransformPosition(Point * Scale * 0.01)));
+		}
+		Nearest[I] = static_cast<int32>(Bones.size());
+		Bones.push_back(std::move(Bone));
+		MadeOf.Add(FTransform(InMetres.GetRotation(), InMetres.GetLocation() * 100.0));
+		// (Where it is drawn, not where a sleeping physics body may have been left.)
+		FTransform Drawn = Mesh->GetBoneTransform(I);
+		Drawn.SetScale3D(FVector::OneVector);
+		Now.Add(Drawn);
+		Names.Add(Skeleton.GetBoneName(I));
+	}
+	const colony::loose::Limbs Limbs = colony::loose::readLimbs(Bones, Rules, 20);
+	if (Limbs.parts.empty())
+	{
+		return false;
+	}
+	// Each part where its first bone is.
+	std::vector<colony::loose::Pose> Posed(Limbs.parts.size());
+	TArray<FTransform> Moved;
+	Moved.SetNum(static_cast<int32>(Limbs.parts.size()));
+	for (int32 B = Names.Num() - 1; B >= 0; --B)
+	{
+		const int32 Part = Limbs.partOf[static_cast<size_t>(B)];
+		Moved[Part] = MadeOf[B].Inverse() * Now[B];
+	}
+	for (int32 Part = 0; Part < Moved.Num(); ++Part)
+	{
+		Posed[static_cast<size_t>(Part)].at = ToRule(Moved[Part].GetLocation());
+		Posed[static_cast<size_t>(Part)].turned = LooseTurn(Moved[Part].GetRotation());
+	}
+	colony::loose::Lump Body;
+	Body.kind = Kind;
+	Body.kg = FMath::Max(0.5f, Kg);
+	Body.leashed = true;
+	Body.homeX = static_cast<float>(Home.X);
+	Body.homeY = static_cast<float>(Home.Y);
+	Body.leash = LooseLimpLeash;
+	const uint32 Id = Rule->addJointed(Limbs.parts, Body, &Posed);
+	if (Id == 0)
+	{
+		return false;
+	}
+	FLimp& Limp = Limps.Add(Id);
+	Limp.Mesh = Mesh;
+	for (int32 B = 0; B < Names.Num(); ++B)
+	{
+		const int32 Part = Limbs.partOf[static_cast<size_t>(B)];
+		Limp.Bodies.Add({Names[B], Part, Now[B].GetRelativeTransform(Moved[Part])});
+		if (FBodyInstance* Instance = Mesh->GetBodyInstance(Names[B]))
+		{
+			Instance->SetEnableGravity(false);
+		}
+	}
+	// It is the rule that lays it on the ground now.
+	Mesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Ignore);
+	Mesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Ignore);
+	return true;
+}
+
+bool ULooseSubsystem::HoldsLimp(const USkeletalMeshComponent* Mesh) const
+{
+	for (const TPair<uint32, FLimp>& One : Limps)
+	{
+		if (One.Value.Mesh.Get() == Mesh)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ULooseSubsystem::FollowLimp(uint32 Id, const FLimp& Limp)
+{
+	USkeletalMeshComponent* Mesh = Limp.Mesh.Get();
+	if (!Mesh || !Mesh->IsSimulatingPhysics())
+	{
+		return;
+	}
+	for (const FLimpBody& Body : Limp.Bodies)
+	{
+		FBodyInstance* Instance = Mesh->GetBodyInstance(Body.Bone);
+		FTransform Part;
+		if (!Instance || !Instance->IsInstanceSimulatingPhysics() || !PartAt(Id, Body.Part, Part))
+		{
+			continue;
+		}
+		Instance->WakeInstance();
+		Instance->SetBodyTransform(Body.On * Part, ETeleportType::TeleportPhysics);
+		Instance->SetLinearVelocity(FVector::ZeroVector, false);
+		Instance->SetAngularVelocityInRadians(FVector::ZeroVector, false);
+	}
+}
+
+void ULooseSubsystem::DropLimps(float Seconds, bool bAll)
+{
+	for (auto It = Limps.CreateIterator(); It; ++It)
+	{
+		USkeletalMeshComponent* Mesh = It.Value().Mesh.Get();
+		const bool bLimp = Mesh && Mesh->IsSimulatingPhysics() && Rule && Rule->has(It.Key());
+		It.Value().Still = bLimp && Rule->still(It.Key()) ? It.Value().Still + Seconds : 0.0f;
+		if (bLimp && !bAll && It.Value().Still < LooseLimpRest)
+		{
+			continue;
+		}
+		if (Mesh)
+		{
+			for (const FLimpBody& Body : It.Value().Bodies)
+			{
+				if (FBodyInstance* Instance = Mesh->GetBodyInstance(Body.Bone))
+				{
+					Instance->SetEnableGravity(true);
+				}
+			}
+			Mesh->SetCollisionResponseToChannel(ECC_WorldStatic, ECR_Block);
+			Mesh->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+			if (bLimp)
+			{
+				Mesh->PutAllRigidBodiesToSleep();
+			}
+		}
+		if (Rule)
+		{
+			Rule->remove(It.Key());
+		}
+		It.RemoveCurrent();
+	}
+}
+
+void ULooseSubsystem::TakeLimpsNear(const colony::Snapshot& Snapshot, const FVector& AtMetres, float Metres)
+{
+	const UPawnSubsystem* Pawns = GetWorld()->GetSubsystem<UPawnSubsystem>();
+	const UAnimalSubsystem* Animals = GetWorld()->GetSubsystem<UAnimalSubsystem>();
+	const colony::Sim* Sim = Bridge->GetSim();
+	for (const colony::ThingView& View : Snapshot.things)
+	{
+		if (!(View.dead || View.downed) || View.carriedBy != colony::kNoEntity || FMath::Abs(View.x - AtMetres.X) > Metres ||
+			FMath::Abs(View.y - AtMetres.Y) > Metres || FMath::Abs(View.z - AtMetres.Z) > 2.0)
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Mesh = nullptr;
+		colony::loose::Kind Kind = colony::loose::Kind::Flesh;
+		if (const ASimPawnActor* Pawn = Pawns ? Pawns->FindPawn(View.id) : nullptr)
+		{
+			Mesh = Pawn->GetBody();
+		}
+		else if (ASimAnimalActor* Animal = Animals ? Animals->FindAnimal(View.id) : nullptr)
+		{
+			Animal->ThawCarcass();
+			Kind = Animal->IsWreck() ? colony::loose::Kind::Metal : Kind;
+			Mesh = Animal->GetBody();
+		}
+		if (Mesh && View.def.valid())
+		{
+			TakeLimp(Mesh, Kind, colony::bodyMassKg(Sim->defs().get(View.def)), FVector2D(View.x, View.y));
+		}
+	}
+}
+
+bool ULooseSubsystem::GetRide(uint32 Craft, float& OutUpCm, FRotator& OutLean) const
+{
+	const FRide* One = GLooseEnable.GetValueOnGameThread() != 0 ? Rides.Find(Craft) : nullptr;
+	if (!One)
+	{
+		return false;
+	}
+	OutUpCm = One->Ride.rise * 100.0f;
+	OutLean = FRotator(FMath::RadiansToDegrees(One->Ride.pitch), 0.0f, -FMath::RadiansToDegrees(One->Ride.roll));
+	return true;
+}
+
+float ULooseSubsystem::GetWheelLift(uint32 Craft, float X, float Y) const
+{
+	const FRide* One = GLooseEnable.GetValueOnGameThread() != 0 ? Rides.Find(Craft) : nullptr;
+	float Nearest = 0.5f;  // metres: farther than that it is no wheel of the rule's
+	float Lift = 0.0f;
+	for (size_t I = 0; One && I < One->Ride.legs.size() && I < One->Lifts.size(); ++I)
+	{
+		const colony::loose::Ride::Leg& Leg = One->Ride.legs[I];
+		const float Away = FMath::Abs(Leg.x - X * 0.01f) + FMath::Abs(Leg.y - Y * 0.01f);
+		if (Away < Nearest)
+		{
+			Nearest = Away;
+			Lift = (One->Lifts[I] - One->Ride.over(Leg)) * 100.0f;
+		}
+	}
+	return Lift;
+}
+
+void ULooseSubsystem::StepRides(float Seconds)
+{
+	for (auto It = Rides.CreateIterator(); It; ++It)
+	{
+		FRide& One = It.Value();
+		bool bLevel = true;
+		for (size_t I = 0; I < One.Lifts.size(); ++I)
+		{
+			One.Lifts[I] = Rule->wheelLift((static_cast<uint64>(It.Key()) << 8) | I);
+			bLevel &= One.Lifts[I] < 0.001f;
+		}
+		colony::loose::stepRide(One.Ride, One.Lifts, Seconds);
+		if (!One.bSeen && bLevel && One.Ride.still())
+		{
+			It.RemoveCurrent();
+		}
+	}
 }
 
 bool ULooseSubsystem::TakePart(UStaticMeshComponent* Part, colony::loose::Kind Kind)
@@ -789,8 +1171,15 @@ void ULooseSubsystem::Vehicles(const colony::Snapshot& Snapshot, std::vector<col
 	for (const colony::AircraftView& Craft : Snapshot.aircraft)
 	{
 		const colony::AircraftSpec* Spec = Sim->aircraft().spec(Craft.def);
-		if (!Spec || !Spec->ground || Spec->hitSpheres.size() < 4 || !IsNear(FVector(Craft.x, Craft.y, Craft.z), LooseStepMetres + 10.0f) ||
-			FMath::Square(Craft.vx) + FMath::Square(Craft.vy) < 0.04f)
+		FRide* Ride = Rides.Find(Craft.id);
+		if (Ride)
+		{
+			Ride->bSeen = false;
+		}
+		// (One that stands still matters only while a wheel of it stands on something.)
+		const bool bMoves = FMath::Square(Craft.vx) + FMath::Square(Craft.vy) >= 0.04f;
+		if (!Spec || !Spec->ground || Spec->hitSpheres.size() < 4 || !IsNear(FVector(Craft.x, Craft.y, Craft.z), LooseStepMetres + 10.0f) || (!bMoves && !Ride) ||
+			FMath::Abs(Craft.roll) > 35.0f)  // (on its side its wheels hang in the air)
 		{
 			continue;
 		}
@@ -822,14 +1211,50 @@ void ULooseSubsystem::Vehicles(const colony::Snapshot& Snapshot, std::vector<col
 			One.force = Kg * 9.8f;  // no more than its tyres grip
 			Out.push_back(One);
 		};
-		Push((Front + Back) * 0.5f, 0.0f, Low, (Front - Back) * 0.5f, Side, FMath::Max(0.2f, Top - Low));
-		const float Tyre = FMath::Clamp(Side * 0.16f, 0.08f, 0.2f);
-		for (const float End : {0.5f, -0.5f})
+		if (!Ride)
 		{
-			for (const float Hand : {1.0f, -1.0f})
+			// Its wheels where its model has them, whatever their number; a model without any: one at each corner.
+			Ride = &Rides.Add(Craft.id);
+			Ride->Ride.kg = Kg;
+			const UAircraftSubsystem* Machines = GetWorld()->GetSubsystem<UAircraftSubsystem>();
+			TArray<FVector> Hubs;
+			if (!Machines || !Machines->GetWheels(Craft.id, Hubs))
 			{
-				Push(Spec->wheelBase * End, Hand * (Side - Tyre), 0.0f, 0.28f, Tyre, Low + 0.1f);
+				const float Out = Side - FMath::Clamp(Side * 0.16f, 0.08f, 0.2f);
+				for (const float End : {0.5f, -0.5f})
+				{
+					for (const float Hand : {1.0f, -1.0f})
+					{
+						Hubs.Add(FVector(Spec->wheelBase * End, Hand * Out, 0.28f) * 100.0);
+					}
+				}
 			}
+			for (const FVector& Hub : Hubs)
+			{
+				Ride->Ride.legs.push_back({static_cast<float>(Hub.X * 0.01), static_cast<float>(Hub.Y * 0.01)});
+				Ride->Radii.push_back(FMath::Clamp(static_cast<float>(Hub.Z * 0.01), 0.12f, 1.2f));
+			}
+			Ride->Lifts.assign(Hubs.Num(), 0.0f);
+		}
+		Ride->bSeen = bMoves;
+		if (bMoves)
+		{
+			Push((Front + Back) * 0.5f, 0.0f, Low + Ride->Ride.rise, (Front - Back) * 0.5f, Side, FMath::Max(0.2f, Top - Low));
+		}
+		const float Each = Kg / static_cast<float>(FMath::Max<size_t>(1, Ride->Ride.legs.size()));
+		for (size_t I = 0; I < Ride->Ride.legs.size(); ++I)
+		{
+			const float Radius = Ride->Radii[I];
+			Push(Ride->Ride.legs[I].x, Ride->Ride.legs[I].y, 0.0f, Radius, FMath::Clamp(Radius * 0.32f, 0.05f, 0.25f), Radius * 2.0f);
+			colony::loose::Pusher& Wheel = Out.back();
+			Wheel.kg = Each;
+			Wheel.force = Each * 9.8f * 3.0f;
+			Wheel.wheel = true;
+			Wheel.key = (static_cast<uint64>(Craft.id) << 8) | I;
+		}
+		if (!bMoves)
+		{
+			continue;
 		}
 		const float Reach = FMath::Max(Front, -Back) + 0.5f;
 		for (int32 Y = FMath::FloorToInt32(Craft.y - Reach); Y <= FMath::FloorToInt32(Craft.y + Reach); ++Y)
@@ -839,6 +1264,7 @@ void ULooseSubsystem::Vehicles(const colony::Snapshot& Snapshot, std::vector<col
 				TouchItemsIn(colony::CellPos{X, Y, 0});
 			}
 		}
+		TakeLimpsNear(Snapshot, FVector(Craft.x, Craft.y, Craft.z), Reach + 1.5f);
 	}
 }
 
@@ -870,6 +1296,11 @@ void ULooseSubsystem::Swings(const colony::Snapshot& Snapshot)
 
 void ULooseSubsystem::Follow(uint32 Id)
 {
+	if (const FLimp* Limp = Limps.Find(Id))
+	{
+		FollowLimp(Id, *Limp);
+		return;
+	}
 	FHeld* One = Held.Find(Id);
 	colony::loose::Pose Pose;
 	if (!One || !Rule->pose(Id, Pose))
@@ -1016,6 +1447,8 @@ void ULooseSubsystem::Tick(float DeltaTime)
 	Swings(Snapshot);
 	Rule->step(Seconds, Pushers);
 	Rule->moved([this](colony::loose::Id Id) { Follow(Id); });
+	StepRides(Seconds);
+	DropLimps(Seconds, false);
 	Milliseconds = static_cast<float>((FPlatformTime::Seconds() - Began) * 1000.0);
 	WorstMilliseconds = FMath::Max(WorstMilliseconds, Milliseconds);
 	if (GLooseStats.GetValueOnGameThread() != 0 && PruneIn + DeltaTime >= 0.5f)

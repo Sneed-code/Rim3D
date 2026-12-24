@@ -23,6 +23,7 @@
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "VisualMesh.h"
@@ -430,7 +431,30 @@ FTransform UAircraftSubsystem::MachineFrame(const colony::AircraftView& View, co
 		FVector(FMath::Lerp(A.x, View.x, Alpha) * 100.0, FMath::Lerp(A.y, View.y, Alpha) * 100.0, FMath::Lerp(A.z, View.z, Alpha) * 100.0);
 	const FRotator Rotation(FMath::Lerp(A.pitch, View.pitch, Alpha), FMath::RadiansToDegrees(AircraftLerpAngle(A.yaw, View.yaw, Alpha)),
 		FMath::Lerp(A.roll, View.roll, Alpha));
+	// On its springs, over what its wheels stand on (loose-things.md): its riders rock with it.
+	float Up = 0.0f;
+	FRotator Lean = FRotator::ZeroRotator;
+	if (const ULooseSubsystem* Loose = ULooseSubsystem::Get(Source.GetWorld()); Loose && Loose->GetRide(View.id, Up, Lean))
+	{
+		return FTransform(Rotation.Quaternion() * Lean.Quaternion(), Location + FVector(0.0, 0.0, Up));
+	}
 	return FTransform(Rotation, Location);
+}
+
+bool UAircraftSubsystem::GetWheels(uint32 Craft, TArray<FVector>& Out) const
+{
+	Out.Reset();
+	if (const FMachine* M = Machines.Find(Craft))
+	{
+		for (const FPart& Part : M->Parts)
+		{
+			if (Part.Role == TEXT("wheel") && Part.Pivot && !Part.HubCm.IsZero())
+			{
+				Out.Add(Part.HubCm);
+			}
+		}
+	}
+	return !Out.IsEmpty();
 }
 
 const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const
@@ -575,7 +599,11 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		const float HeightCm = (M.Config ? M.Config->BoxSizeM.Z : 2.0f) * 100.0f;
 		Location.Z += HeightCm * 0.5f * (1.0f - FMath::Cos(FMath::DegreesToRadians(Roll))) + HeightCm * 0.5f * FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Roll))) * 0.6f;
 	}
-	M.Actor->SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, Roll));
+	float RideUp = 0.0f;
+	FRotator RideLean = FRotator::ZeroRotator;
+	const ULooseSubsystem* Loose = ULooseSubsystem::Get(Source.GetWorld());
+	const bool bRides = Loose && Loose->GetRide(View.id, RideUp, RideLean);
+	M.Actor->SetActorLocationAndRotation(Location + FVector(0.0, 0.0, RideUp), FRotator(Pitch, Yaw, Roll).Quaternion() * RideLean.Quaternion());
 
 	// Forward speed for the drone's duct lean (m/s along its nose).
 	const float YawRad = FMath::DegreesToRadians(Yaw);
@@ -641,7 +669,17 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 			Angle = FMath::Lerp(Part.Rest, Part.Full, M.StandShare);
 		}
 		Part.Angle = Angle;
-		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
+		FVector PivotNow = Part.PivotCm;
+		if (Part.Role == TEXT("wheel"))
+		{
+			if (Part.HubCm.IsZero())
+			{
+				Part.HubCm = M.Actor->GetActorTransform().InverseTransformPosition(Part.Pivot->GetComponentLocation());
+			}
+			// Each wheel stands on its own bit of ground, the body hangs between them.
+			PivotNow.Z += bRides ? Loose->GetWheelLift(View.id, static_cast<float>(Part.HubCm.X), static_cast<float>(Part.HubCm.Y)) : 0.0f;
+		}
+		Part.Pivot->SetRelativeLocationAndRotation(PivotNow, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
 	}
 	// Its lamps burn after dark while it is under way or somebody sits in it; a wreck's are broken (docs/design/lamps.md).
 	const colony::AircraftPhase Phase = static_cast<colony::AircraftPhase>(View.phase);

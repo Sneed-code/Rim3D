@@ -19,6 +19,7 @@ constexpr float kQuietSpin = 0.8f;    // radians a second
 constexpr float kQuietFor = 0.25f;
 constexpr float kScuff = 0.45f;       // what lies flat under a foot or a wheel goes this much of its speed
 constexpr float kFlat = 0.11f;        // flat: from its middle down is less than this much of the foot's or wheel's height
+constexpr float kLongest = 14.0f;     // seconds something may keep it moving
 constexpr float kLeastBounce = 0.45f; // metres a second: slower landings don't bounce
 constexpr int kNone = -1;
 
@@ -321,6 +322,31 @@ Solid solidOf(const Block& block) {
     return s;
 }
 
+// How well a tyre holds what it rolls onto, and how deep it sinks in.
+float wheelGrip(const Stuff& stuff) { return 0.35f + 0.6f * stuff.friction; }
+float sinkOf(Kind kind, float flesh) { return kind == Kind::Flesh ? flesh : kind == Kind::Cloth ? std::min(flesh * 2.5f, 0.6f) : 0.0f; }
+
+// A wheel as a solid: `at` is where it would stand on bare ground.
+Solid tyreOf(const Pusher& wheel, float lift) {
+    constexpr int kRound = 18;
+    Solid s;
+    const float r = wheel.half;
+    const V3 ahead{std::cos(wheel.facing), std::sin(wheel.facing), 0.0f}, side{-ahead.y, ahead.x, 0.0f};
+    s.middle = wheel.at + V3{0.0f, 0.0f, r + lift};
+    for (int i = 0; i < kRound; ++i) {
+        const float a = 6.2831853f * (static_cast<float>(i) + 0.5f) / kRound, m = 6.2831853f * static_cast<float>(i) / kRound;
+        const V3 rim = ahead * (std::sin(a) * r) + V3{0.0f, 0.0f, -std::cos(a) * r};
+        s.corners.push_back(s.middle + rim + side * wheel.wide);
+        s.corners.push_back(s.middle + rim - side * wheel.wide);
+        const V3 out = ahead * std::sin(m) + V3{0.0f, 0.0f, -std::cos(m)};
+        s.faces.push_back({out, dot(out, s.middle) + r * std::cos(3.14159265f / kRound)});
+    }
+    s.faces.push_back({side, dot(side, s.middle) + wheel.wide});
+    s.faces.push_back({side * -1.0f, -dot(side, s.middle) + wheel.wide});
+    s.reach = std::hypot(r, wheel.wide);
+    return s;
+}
+
 }  // namespace
 
 V3 turn(const Quat& q, const V3& v) {
@@ -517,6 +543,19 @@ Rules readRules(const DefDatabase& defs) {
     real("blastNs", r.blastNs);
     real("footForce", r.footForce);
     real("leash", r.leash);
+    whole("jointedFull", r.jointedFull);
+    whole("jointedAwake", r.jointedAwake);
+    real("sink", r.sink);
+    for (size_t i = 0; i < def->count("joints"); ++i) {
+        const std::string base = "joints." + std::to_string(i) + ".";
+        JointKind kind;
+        const std::string way = def->text((base + "way").c_str(), "ball");
+        kind.way = way == "hinge" ? JointKind::Way::Hinge : way == "finger" ? JointKind::Way::Finger : way == "fixed" ? JointKind::Way::Fixed : JointKind::Way::Ball;
+        kind.bend = static_cast<float>(def->number((base + "bend").c_str(), 35.0)) * 0.01745329f;
+        kind.twist = static_cast<float>(def->number((base + "twist").c_str(), 15.0)) * 0.01745329f;
+        for (size_t k = 0; k < def->count((base + "words").c_str()); ++k) kind.words.push_back(def->textAt((base + "words").c_str(), k));
+        r.joints.push_back(std::move(kind));
+    }
     return r;
 }
 
@@ -612,7 +651,9 @@ struct LooseWorld::Body {
     bool leaning = false;  // on something other than the ground
     bool pressed = false;  // somebody walks or drives into it
     bool leashed = false;
-    float homeX = 0.0f, homeY = 0.0f;
+    float homeX = 0.0f, homeY = 0.0f, leash = 0.36f;
+    std::shared_ptr<Whole> whole;  // one of the parts of a thing with joints
+    int part = 0;
     float flown = 0.0f;    // seconds since it was let go
     bool easing = false;   // rolling over the last of the way to `lies`
     Quat lies;
@@ -664,6 +705,40 @@ struct LooseWorld::Body {
     }
 };
 
+// Parts held together by joints. The first one's id is the thing's.
+struct LooseWorld::Whole {
+    struct Link {
+        Body* a = nullptr;  // the part it hangs from
+        Body* b = nullptr;
+        V3 onA, onB;        // from their middles, in their own frames
+        V3 axis;            // the same in both as it was taken up
+        float low = 0.0f, high = 0.0f, swing = 0.0f;
+        // This step's.
+        V3 ra, rb, drift;
+        Sym hold{};
+        V3 held;            // newton seconds, kept from step to step
+        V3 pin, lean;       // the axes the two limits work about, in the world
+        float pinWeigh = 0.0f, leanWeigh = 0.0f;
+        float lowWant = 0.0f, highWant = 0.0f, leanWant = 0.0f;
+        float lowPush = 0.0f, highPush = 0.0f, leanPush = 0.0f;
+        V3 dragged;
+        float drag = 0.0f, dragWeigh = 0.0f;
+    };
+    std::vector<Body*> parts;
+    std::vector<Link> links;
+    std::vector<uint8_t> apart;  // whether two of its parts may touch: not neighbours, nor what was drawn overlapping
+    float kg = 0.0f;
+    bool mayTouch(int a, int b) const { return apart[static_cast<size_t>(a) * parts.size() + static_cast<size_t>(b)] != 0; }
+    V3 middle() const {
+        V3 sum;
+        for (const Body* p : parts) sum += p->at * (p->kg / kg);
+        return sum;
+    }
+    // Far off it is one stiff piece in the pose it had, and each part's place in it.
+    std::unique_ptr<Body> stiff;
+    std::vector<std::pair<V3, Quat>> places;
+};
+
 struct LooseWorld::Touch {
     Body* a = nullptr;
     Body* b = nullptr;        // null: the ground, a block, a pusher
@@ -698,16 +773,7 @@ LooseWorld::Body* LooseWorld::find(Id id) {
 }
 const LooseWorld::Body* LooseWorld::find(Id id) const { return const_cast<LooseWorld*>(this)->find(id); }
 
-Id LooseWorld::add(const Lump& thing) {
-    if (!thing.shape || thing.shape->corners.empty()) return 0;
-    if (static_cast<int>(bodies_.size()) >= std::min(rules_.maxThings, 60000)) {
-        const Body* oldest = nullptr;
-        for (const auto& b : bodies_) {
-            if (b->how == How::Rest && (oldest == nullptr || b->since < oldest->since)) oldest = b.get();
-        }
-        if (oldest == nullptr) return 0;
-        remove(oldest->id);
-    }
+LooseWorld::Body* LooseWorld::make(const Lump& thing, const std::shared_ptr<const Shape>& shape, float kg) {
     uint32_t slot = 0;
     if (!free_.empty()) {
         slot = free_.back();
@@ -719,28 +785,117 @@ Id LooseWorld::add(const Lump& thing) {
     }
     auto body = std::make_unique<Body>();
     body->id = (static_cast<uint32_t>(turns_[slot - 1]) << 16) | slot;
-    body->shape = thing.shape;
+    body->shape = shape;
     body->kind = thing.kind;
-    body->kg = std::max(thing.kg, 0.02f);
+    body->kg = std::max(kg, 0.02f);
     body->light = 1.0f / body->kg;
-    Sym heavy = thing.shape->spread;
+    Sym heavy = shape->spread;
     for (float& v : heavy) v *= body->kg;
     body->easy = inverse(heavy);
     body->turned = unit(thing.turned);
-    body->at = thing.at + turn(body->turned, thing.shape->centre);
+    body->at = thing.at + turn(body->turned, shape->centre);
     body->wasAt = body->at;
     body->wasTurned = body->turned;
     body->leashed = thing.leashed;
     body->homeX = thing.homeX;
     body->homeY = thing.homeY;
+    body->leash = thing.leash > 0.0f ? thing.leash : rules_.leash;
     body->since = ++clock_;
     index_[slot - 1] = static_cast<uint32_t>(bodies_.size());
-    const Id id = body->id;
     bodies_.push_back(std::move(body));
-    return id;
+    return bodies_.back().get();
+}
+
+Id LooseWorld::add(const Lump& thing) {
+    if (!thing.shape || thing.shape->corners.empty()) return 0;
+    if (static_cast<int>(bodies_.size()) - wholeParts_ + wholes_ >= std::min(rules_.maxThings, 30000) || bodies_.size() > 60000) {
+        const Body* oldest = nullptr;
+        for (const auto& b : bodies_) {
+            if (b->how == How::Rest && (oldest == nullptr || b->since < oldest->since)) oldest = b.get();
+        }
+        if (oldest == nullptr) return 0;
+        remove(oldest->id);
+    }
+    return make(thing, thing.shape, thing.kg)->id;
+}
+
+Id LooseWorld::addJointed(const std::vector<Part>& parts, const Lump& thing, const std::vector<Pose>* posed) {
+    float volume = 0.0f;
+    for (const Part& p : parts) {
+        if (!p.shape || p.shape->corners.empty()) return 0;
+        volume += p.shape->solid;
+    }
+    if (parts.empty() || parts.size() > 200 || (posed != nullptr && posed->size() != parts.size())) return 0;
+    Lump first = thing;
+    first.shape = parts[0].shape;
+    if (posed != nullptr) {
+        first.at = posed->front().at;
+        first.turned = posed->front().turned;
+    }
+    if (parts.size() == 1) return add(first);
+    const Id id = add(first);  // (it makes room)
+    if (id == 0) return 0;
+    auto whole = std::make_shared<Whole>();
+    // By what each takes up, but none so light that its neighbour throws it about.
+    std::vector<float> weights;
+    for (const Part& p : parts) weights.push_back(std::max(p.shape->solid / std::max(volume, 1e-9f), 0.012f));
+    float all = 0.0f;
+    for (const float w : weights) all += w;
+    drop(id);
+    for (size_t i = 0; i < parts.size(); ++i) {
+        Lump one = thing;
+        if (posed != nullptr) {
+            one.at = (*posed)[i].at;
+            one.turned = (*posed)[i].turned;
+        }
+        Body* body = make(one, parts[i].shape, std::max(thing.kg, 0.02f) * weights[i] / all);
+        body->whole = whole;
+        body->part = static_cast<int>(i);
+        body->leashed = thing.leashed && i == 0;
+        whole->parts.push_back(body);
+        whole->kg += body->kg;
+    }
+    const size_t n = parts.size();
+    whole->apart.assign(n * n, 1);
+    std::vector<Spot> spots;
+    V3 out;
+    for (size_t i = 0; i < n; ++i) {
+        for (size_t j = 0; j < n; ++j) {
+            const bool tied = i == j || parts[i].joint.parent == static_cast<int>(j) || parts[j].joint.parent == static_cast<int>(i);
+            if (tied || meet(whole->parts[i]->placed(), whole->parts[j]->placed(), out, spots)) whole->apart[i * n + j] = whole->apart[j * n + i] = 0;
+        }
+    }
+    for (size_t i = 1; i < n; ++i) {
+        const Joint& joint = parts[i].joint;
+        Whole::Link link;
+        link.a = whole->parts[static_cast<size_t>(std::clamp(joint.parent, 0, static_cast<int>(i) - 1))];
+        link.b = whole->parts[i];
+        link.onA = joint.at - link.a->shape->centre;
+        link.onB = joint.at - link.b->shape->centre;
+        link.axis = unit(joint.axis);
+        link.low = std::min(joint.low, 0.0f);
+        link.high = std::max(joint.high, 0.0f);
+        link.swing = std::max(joint.swing, 0.02f);
+        whole->links.push_back(link);
+    }
+    ++wholes_;
+    wholeParts_ += static_cast<int>(n);
+    return whole->parts[0]->id;
 }
 
 void LooseWorld::remove(Id id) {
+    const Body* body = find(id);
+    if (body == nullptr) return;
+    if (const std::shared_ptr<Whole> whole = body->whole) {
+        --wholes_;
+        wholeParts_ -= static_cast<int>(whole->parts.size());
+        for (const Body* part : whole->parts) drop(part->id);
+        return;
+    }
+    drop(id);
+}
+
+void LooseWorld::drop(Id id) {
     if (find(id) == nullptr) return;
     const uint32_t slot = id & 0xffffu;
     const uint32_t at = index_[slot - 1];
@@ -762,7 +917,6 @@ void LooseWorld::clear() {
 void LooseWorld::wake(Body& body) {
     body.quiet = 0.0f;
     body.easing = false;
-    if (body.how == How::Arc) return;
     if (body.how != How::Rest) return;
     body.how = How::Full;
     body.flown = 0.0f;
@@ -770,6 +924,9 @@ void LooseWorld::wake(Body& body) {
     body.wasAt = body.at;
     body.wasTurned = body.turned;
     body.since = ++clock_;
+    if (body.whole) {
+        for (Body* part : body.whole->parts) wake(*part);
+    }
     // What lay on it falls after it.
     const float reach = body.shape->reach;
     for (const auto& other : bodies_) {
@@ -787,7 +944,7 @@ void LooseWorld::restrain(Body& body) const {
     body.speed.z = std::min(body.speed.z, 3.4f);
     const float air = 2.0f * std::max(body.speed.z, 0.0f) / kG + 0.22f;
     const float flat = std::hypot(body.speed.x, body.speed.y);
-    const float allowed = rules_.leash * 1.5f / air;
+    const float allowed = body.leash * 1.5f / air;
     if (flat > allowed) {
         body.speed.x *= allowed / flat;
         body.speed.y *= allowed / flat;
@@ -798,27 +955,61 @@ void LooseWorld::fling(Id id, const V3& speed, const V3& spin) {
     Body* body = find(id);
     if (body == nullptr) return;
     wake(*body);
-    if (body->how == How::Arc) body->how = How::Plain;
-    body->speed = speed;
-    body->spin = spin;
-    restrain(*body);
+    leaveArc(*body);
     ++knocks_;
+    if (!body->whole) {
+        body->speed = speed;
+        body->spin = spin;
+        restrain(*body);
+        return;
+    }
+    const V3 middle = body->whole->middle();
+    for (Body* part : body->whole->parts) {
+        part->speed = speed + cross(spin, part->at - middle);
+        part->spin = spin;
+        restrain(*part);
+    }
+}
+
+// The part of a jointed thing that is at a point, or nearest it.
+LooseWorld::Body* LooseWorld::struckPart(Body& body, const V3& at) const {
+    if (!body.whole) return &body;
+    Body* best = &body;
+    float least = 1e9f;
+    for (Body* part : body.whole->parts) {
+        const V3 p = unturn(part->turned, at - part->at);
+        float off = -1e9f;
+        for (const Shape::Face& f : part->shape->faces) off = std::max(off, dot(f.out, p) - f.at);
+        if (off < least) {
+            least = off;
+            best = part;
+        }
+    }
+    return best;
 }
 
 void LooseWorld::knock(Id id, const V3& ns, const V3& at) {
     Body* body = find(id);
-    if (body == nullptr) return;
-    const float gain = length(ns) * body->light;
+    if (body != nullptr) hit(*struckPart(*body, at), ns, at);
+}
+
+void LooseWorld::hit(Body& body, const V3& ns, const V3& at) {
+    const float gain = length(ns) * body.light;
     // Too light a touch for its weight: the ground holds it.
-    if (body->how == How::Rest && gain < 0.12f) return;
-    wake(*body);
-    if (body->how == How::Arc) body->how = How::Plain;
-    const V3 share = ns * (gain > rules_.maxSpeed ? rules_.maxSpeed / gain : 1.0f);
-    V3 where = at - body->at;
-    where = most(where, body->shape->reach);
-    body->push(share, body->at + where);
-    strike(*body, std::min(gain, 6.0f) * 0.6f, body->at + where, unit(ns) * 1.0f);
-    restrain(*body);
+    if (body.how == How::Rest && gain < 0.12f) return;
+    wake(body);
+    leaveArc(body);
+    const float share = gain > rules_.maxSpeed ? rules_.maxSpeed / gain : 1.0f;
+    V3 where = at - body.at;
+    where = most(where, body.shape->reach);
+    body.push(ns * share, body.at + where);
+    if (body.whole && share < 1.0f) {
+        // More than the hand alone can take goes into all that hangs on it.
+        const V3 rest = most(ns * ((1.0f - share) / body.whole->kg), rules_.maxSpeed);
+        for (Body* part : body.whole->parts) part->speed += rest;
+    }
+    strike(body, std::min(gain, 6.0f) * 0.6f, body.at + where, unit(ns) * 1.0f);
+    restrain(body);
     ++knocks_;
 }
 
@@ -828,7 +1019,7 @@ Id LooseWorld::shot(const V3& from, const V3& to, float ns) {
     if (far < 1e-4f) return 0;
     const V3 dir = way * (1.0f / far);
     float best = far;
-    Body* hit = nullptr;
+    Body* struck = nullptr;
     for (const auto& b : bodies_) {
         const V3 off = b->at - from;
         const float along = std::clamp(dot(off, dir), 0.0f, far);
@@ -853,20 +1044,20 @@ Id LooseWorld::shot(const V3& from, const V3& to, float ns) {
         }
         if (in <= out && in < best) {
             best = in;
-            hit = b.get();
+            struck = b.get();
         }
     }
-    if (hit == nullptr) return 0;
-    const Id id = hit->id;
+    if (struck == nullptr) return 0;
     const float push = std::min(ns, rules_.shotMaxNs);
     // A little up off the ground, as a thing on the ground can only go up or along.
-    knock(id, (dir + V3{0.0f, 0.0f, 0.18f}) * push, from + dir * best);
-    return id;
+    hit(*struck, (dir + V3{0.0f, 0.0f, 0.18f}) * push, from + dir * best);
+    return struck->whole ? struck->whole->parts[0]->id : struck->id;
 }
 
 int LooseWorld::blast(const V3& at, float metres, float strength) {
     int count = 0;
     std::vector<Id> near;
+    std::vector<const Whole*> whole;
     const float reach = std::max(metres, 0.1f) * 2.0f;
     for (const auto& b : bodies_) {
         if (dot(b->at - at, b->at - at) < reach * reach) near.push_back(b->id);
@@ -891,7 +1082,12 @@ int LooseWorld::blast(const V3& at, float metres, float strength) {
         // Not through its middle: nothing is blown away without turning over.
         const V3 low = b->at - V3{0.0f, 0.0f, b->shape->inner * 0.5f} - out * (b->shape->reach * 0.3f);
         const uint64_t before = knocks_;
-        knock(id, up * (rules_.blastNs * strength * share * share * std::clamp(metres / 3.0f, 0.5f, 2.5f) * seen), low);
+        hit(*b, up * (rules_.blastNs * strength * share * share * std::clamp(metres / 3.0f, 0.5f, 2.5f) * seen), low);
+        if (b->whole && knocks_ != before) {
+            // Every part feels it, the thing counts once.
+            if (std::find(whole.begin(), whole.end(), b->whole.get()) != whole.end()) continue;
+            whole.push_back(b->whole.get());
+        }
         count += knocks_ != before ? 1 : 0;
     }
     return count;
@@ -902,14 +1098,23 @@ int LooseWorld::blow(const V3& at, float metres, const V3& way, float ns) {
     std::vector<Id> near;
     for (const auto& b : bodies_) {
         const float room = metres + b->shape->reach * 0.7f;
-        if (dot(b->at - at, b->at - at) < room * room) near.push_back(b->id);
+        if (dot(b->at - at, b->at - at) >= room * room) continue;
+        // Of a thing with joints the part nearest the blow takes it.
+        bool nearest = true;
+        if (b->whole) {
+            for (const Body* part : b->whole->parts) {
+                const float theirs = length(part->at - at) - part->shape->reach * 0.7f, mine = length(b->at - at) - b->shape->reach * 0.7f;
+                nearest = nearest && (theirs > mine || (theirs == mine && part->part >= b->part));
+            }
+        }
+        if (nearest) near.push_back(b->id);
     }
     const V3 dir = unit(way, {1.0f, 0.0f, 0.0f});
     for (const Id id : near) {
-        const Body* b = find(id);
+        Body* b = find(id);
         const V3 where = b->at - dir * (b->shape->reach * 0.6f) + V3{0.0f, 0.0f, -b->shape->inner * 0.3f};
         const uint64_t before = knocks_;
-        knock(id, unit(dir + V3{0.0f, 0.0f, 0.35f}) * ns, where);
+        hit(*b, unit(dir + V3{0.0f, 0.0f, 0.35f}) * ns, where);
         count += knocks_ != before ? 1 : 0;
     }
     return count;
@@ -932,8 +1137,12 @@ int LooseWorld::recheck() {
     for (const auto& b : bodies_) {
         if (b->how != How::Rest) continue;
         const float under = b->at.z - place_.ground(b->at.x, b->at.y, b->at.z);
-        // Higher than it can lie, or in the ground.
-        if (under > b->shape->reach + 0.05f || under < b->shape->inner * 0.5f) {
+        // Higher than it can lie, or in the ground. (An arm may lie up on its own body: all of that has to hang.)
+        bool high = under > b->shape->reach + 0.05f;
+        if (high && b->whole) {
+            for (const Body* part : b->whole->parts) high = high && part->at.z - place_.ground(part->at.x, part->at.y, part->at.z) > part->shape->reach + 0.05f;
+        }
+        if (high || under < b->shape->inner * 0.5f) {
             wake(*b);
             ++count;
         }
@@ -945,9 +1154,15 @@ void LooseWorld::lift(Id id, const V3& by) {
     Body* body = find(id);
     if (body == nullptr) return;
     wake(*body);
-    body->at += by;
-    body->wasAt = body->at;
-    body->looked = false;
+    leaveArc(*body);
+    const auto raise = [&by](Body& b) {
+        b.at += by;
+        b.wasAt = b.at;
+        b.looked = false;
+        b.solidNow = false;
+    };
+    if (!body->whole) return raise(*body);
+    for (Body* part : body->whole->parts) raise(*part);
 }
 
 void LooseWorld::strike(Body& body, float speed, const V3& where, const V3& out) const {
@@ -964,7 +1179,7 @@ void LooseWorld::strike(Body& body, float speed, const V3& where, const V3& out)
             body.giveSpeed = std::min(body.giveSpeed, -give * omega);
         }
     }
-    if (s.flop > 0.0f && speed > 0.25f) {
+    if (s.flop > 0.0f && speed > 0.25f && !body.whole) {
         V3 longest;
         for (const V3& c : body.shape->corners) longest = dot(c, c) > dot(longest, longest) ? c : longest;
         const V3 swing = cross(unit(longest), unturn(body.turned, out)) * (s.flop * std::min(speed / 3.0f, 1.5f) * omega * 0.6f);
@@ -1013,6 +1228,7 @@ void LooseWorld::look(Body& body) const {
     for (size_t i = 0; i < bodies_.size(); ++i) {
         const Body& other = *bodies_[i];
         const float both = room + other.shape->reach + 0.3f;
+        if (body.whole && other.whole == body.whole && !body.whole->mayTouch(body.part, other.part)) continue;
         if (&other != &body && other.how != How::Arc && dot(other.at - body.at, other.at - body.at) < both * both) {
             body.near.push_back(other.id);
         }
@@ -1025,7 +1241,7 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
     body.leaning = false;
     body.pressed = false;
     std::vector<Spot> spots;
-    const auto touch = [&](const V3& at, const V3& out, float deep, Body* other, int pusher, float part = 1.0f) {
+    const auto touch = [&](const V3& at, const V3& out, float deep, Body* other, int pusher, float part = 1.0f, const V3* own = nullptr) {
         Touch t;
         t.a = &body;
         t.b = other;
@@ -1041,12 +1257,12 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
             t.grip = std::sqrt(t.grip * rules_.stuff[static_cast<size_t>(other->kind)].friction);
         } else if (pusher != kNone) {
             const Pusher& p = pushers[static_cast<size_t>(pusher)];
-            t.pushSpeed = p.speed * part;
+            t.pushSpeed = own != nullptr ? *own : p.speed * part;
             t.pushLight = 1.0f / std::max(p.kg, 0.1f);
             light += t.pushLight;
             against = t.pushSpeed;
             t.limit = p.force * h;
-            t.grip *= 0.5f;
+            t.grip = p.wheel ? wheelGrip(stuff) : t.grip * 0.5f;
         }
         const V3 rel = body.pointSpeed(at) - against;
         const float closing = -dot(rel, out);
@@ -1103,6 +1319,41 @@ void LooseWorld::gather(Body& body, const std::vector<Pusher>& pushers, float h,
         const float size = std::max({p.half, p.wide, p.high * 0.5f}) * 1.8f + body.shape->reach;
         const V3 mid = p.at + V3{0.0f, 0.0f, p.high * 0.5f};
         if (dot(mid - body.at, mid - body.at) > size * size) continue;
+        if (p.wheel) {
+            const float lift = wheelLift(p.key);
+            const Solid tyre = tyreOf(p, lift);
+            if (!meet(mine, tyre, out, spots)) continue;
+            float needs = 0.0f;
+            const bool under = climbs(p, lift, body, needs);
+            const float speed = p.speed.x * std::cos(p.facing) + p.speed.y * std::sin(p.facing);
+            const V3 ahead{std::cos(p.facing), std::sin(p.facing), 0.0f};
+            const size_t first = touches_.size();
+            const float gives = under ? sinkOf(body.kind, rules_.sink) * body.shape->inner * 2.0f : 0.0f;
+            for (const Spot& s : spots) {
+                // The tyre's own skin: still where it stands on the ground, twice as fast as the car at its top.
+                const V3 r = s.at - tyre.middle;
+                const V3 skin = p.speed + (ahead * r.z - V3{0.0f, 0.0f, dot(r, ahead)}) * (speed / std::max(p.half, 0.05f));
+                const float deep = std::max(0.0f, s.deep - gives);
+                touch(s.at, out, deep, nullptr, static_cast<int>(i), 1.0f, &skin);
+                if (!under) shove(out, deep, 1.0f);
+            }
+            const float each = 1.0f / static_cast<float>(std::max<size_t>(spots.size(), 1));
+            for (size_t k = first; k < touches_.size(); ++k) touches_[k].limit *= each;
+            if (under && stuff.squash > 0.0f && lift > 0.0f) {
+                // Pressed flat for as long as it has the weight on it.
+                body.soft = unturn(body.turned, V3{0.0f, 0.0f, 1.0f});
+                body.give = std::min(body.give, -stuff.squash);
+                body.giveSpeed = 0.0f;
+            }
+            if (std::fabs(speed) > 0.3f) {
+                body.quiet = 0.0f;
+                body.easing = false;
+                body.pressed = true;
+            } else {
+                body.leaning = true;
+            }
+            continue;
+        }
         const float c = std::cos(p.facing), sn = std::sin(p.facing);
         Block b;
         for (const auto& [f, w] : {std::pair{1.0f, 1.0f}, {-1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}}) {
@@ -1183,9 +1434,17 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
         b->spin = b->spin * (1.0f - 0.25f * h);
     }
     for (Body* b : live) gather(*b, pushers, h, plain);
+    std::vector<Whole*> jointed;
+    for (Body* b : live) {
+        if (b->whole && b->part == 0) jointed.push_back(b->whole.get());
+    }
+    for (Whole* w : jointed) readyJoints(*w, h);
+    // The ground has the last word: nothing is pressed into it by what drives over it.
+    std::stable_partition(touches_.begin(), touches_.end(), [](const Touch& t) { return t.pusher != kNone; });
     contacts_ += static_cast<int>(touches_.size());
     const int rounds = plain ? 5 : 10;
     for (int round = 0; round < rounds; ++round) {
+        for (Whole* w : jointed) solveJoints(*w);
         for (Touch& t : touches_) {
             const auto apart = [&t]() {
                 V3 v = t.a->pointSpeed(t.at);
@@ -1234,10 +1493,10 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
         if (b->leashed) {
             const float dx = b->at.x - b->homeX, dy = b->at.y - b->homeY;
             const float far = std::hypot(dx, dy);
-            if (far > rules_.leash) {
+            if (far > b->leash) {
                 const float ox = dx / far, oy = dy / far;
-                b->at.x = b->homeX + ox * rules_.leash;
-                b->at.y = b->homeY + oy * rules_.leash;
+                b->at.x = b->homeX + ox * b->leash;
+                b->at.y = b->homeY + oy * b->leash;
                 const float leaving = b->speed.x * ox + b->speed.y * oy;
                 if (leaving > 0.0f) {
                     b->speed.x -= ox * leaving;
@@ -1255,14 +1514,33 @@ void LooseWorld::advance(const std::vector<Body*>& live, const std::vector<Pushe
         b->solidNow = false;
         quieten(*b, h);
     }
+    for (Whole* w : jointed) {
+        // It rests when every part of it does, in the pose it has: nothing is laid out straight.
+        bool quiet = true, held = false;
+        for (const Body* part : w->parts) {
+            quiet = quiet && part->quiet > kQuietFor;
+            held = held || part->grounded || part->leaning;
+        }
+        if ((quiet && held) || w->parts[0]->flown > kLongest) settleWhole(*w);
+    }
 }
 
 void LooseWorld::quieten(Body& body, float h) {
+    if (body.whole) {
+        if (length(body.speed) > 1.5f * (kQuietSpeed + kG * h) || length(body.spin) > 1.5f * kQuietSpin || body.pressed) {
+            body.quiet = 0.0f;
+            return;
+        }
+        body.quiet += h;
+        body.speed = body.speed * std::max(0.0f, 1.0f - 5.0f * h);
+        body.spin = body.spin * std::max(0.0f, 1.0f - 5.0f * h);
+        return;
+    }
     const bool slow = length(body.speed) < kQuietSpeed + kG * h && length(body.spin) < kQuietSpin;
     if (!slow || (!body.grounded && !body.leaning)) {
         body.quiet = 0.0f;
         body.easing = false;
-        if (body.flown < 14.0f) return;
+        if (body.flown < kLongest) return;
         // Something keeps it going (a pocket between two blocks): it has had its time.
     }
     if (!body.leaning) {
@@ -1286,7 +1564,7 @@ void LooseWorld::quieten(Body& body, float h) {
         const float z = body.groundAt(body.at) + high / std::max(body.groundUp.z, 0.2f);
         body.at.z += (z - body.at.z) * std::min(1.0f, 14.0f * h);
         body.solidNow = false;
-        if (angle > 0.01f && body.flown < 14.0f) {
+        if (angle > 0.01f && body.flown < kLongest) {
             body.quiet = 0.0f;
             return;
         }
@@ -1294,7 +1572,7 @@ void LooseWorld::quieten(Body& body, float h) {
     body.speed = body.speed * std::max(0.0f, 1.0f - 10.0f * h);
     body.spin = body.spin * std::max(0.0f, 1.0f - 10.0f * h);
     body.quiet += h;
-    if (body.quiet > kQuietFor || body.flown > 14.0f) settle(body);
+    if (body.quiet > kQuietFor || body.flown > kLongest) settle(body);
 }
 
 void LooseWorld::settle(Body& body) {
@@ -1316,6 +1594,242 @@ void LooseWorld::settle(Body& body) {
     body.looked = false;
     body.since = ++clock_;
     ++settled_;
+}
+
+void LooseWorld::settleWhole(Whole& whole) {
+    for (Body* part : whole.parts) {
+        const bool was = part->leaning;
+        part->leaning = true;  // (it lies as it is)
+        settle(*part);
+        part->leaning = was;
+    }
+    settled_ -= whole.parts.size() - 1;
+    for (Whole::Link& link : whole.links) link.held = {};
+}
+
+// What the joints work with this step: how far each is out of place, and how near its limits.
+void LooseWorld::readyJoints(Whole& whole, float h) {
+    for (Whole::Link& l : whole.links) {
+        Body& a = *l.a;
+        Body& b = *l.b;
+        l.ra = turn(a.turned, l.onA);
+        l.rb = turn(b.turned, l.onB);
+        l.drift = most((a.at + l.ra - b.at - l.rb) * (0.2f / h), 3.0f);
+        Sym k{};
+        const std::array<V3, 3> ways{V3{1.0f, 0.0f, 0.0f}, V3{0.0f, 1.0f, 0.0f}, V3{0.0f, 0.0f, 1.0f}};
+        std::array<V3, 3> moves{};
+        for (size_t i = 0; i < 3; ++i) {
+            moves[i] = ways[i] * (a.light + b.light) + cross(a.ease(cross(l.ra, ways[i])), l.ra) + cross(b.ease(cross(l.rb, ways[i])), l.rb);
+        }
+        k = {moves[0].x, moves[1].y, moves[2].z, moves[0].y, moves[0].z, moves[1].z};
+        l.hold = inverse(k);
+        // How the one is turned against the other: a lean of the axis, after a turn about it.
+        Quat rel = times(Quat{-a.turned.x, -a.turned.y, -a.turned.z, a.turned.w}, b.turned);
+        if (rel.w < 0.0f) rel = {-rel.x, -rel.y, -rel.z, -rel.w};
+        const float about = rel.x * l.axis.x + rel.y * l.axis.y + rel.z * l.axis.z;
+        const float turned = 2.0f * std::atan2(about, rel.w);
+        const V3 there = turn(rel, l.axis);
+        const V3 lean = between(l.axis, there);
+        const float leans = length(lean);
+        l.pin = unit(turn(a.turned, l.axis) + turn(b.turned, l.axis), turn(b.turned, l.axis));
+        l.lean = turn(a.turned, unit(lean));
+        const auto weigh = [&a, &b](const V3& w) { return 1.0f / std::max(dot(a.ease(w) + b.ease(w), w), 1e-6f); };
+        l.pinWeigh = weigh(l.pin);
+        l.leanWeigh = weigh(l.lean);
+        // Room left: it may close that and no more. Past it: back, gently.
+        const auto want = [h](float room) { return room > 0.0f ? room / h : std::max(room * 0.2f / h, -6.0f); };
+        l.highWant = want(l.high - turned);
+        l.lowWant = want(turned - l.low);
+        l.leanWant = want(l.swing - leans);
+        l.lowPush = l.highPush = l.leanPush = 0.0f;
+        // Limp, not oiled: the flesh round a joint takes the swing out of it.
+        l.dragWeigh = 1.0f / std::max((a.easy[0] + a.easy[1] + a.easy[2] + b.easy[0] + b.easy[1] + b.easy[2]) / 3.0f, 1e-6f);
+        l.drag = (0.05f * kG * b.kg * length(l.onB)) * h;
+        l.dragged = {};
+        const V3 kept = l.held * 0.9f;
+        l.held = kept;
+        a.push(kept * -1.0f, a.at + l.ra);
+        b.push(kept, b.at + l.rb);
+    }
+}
+
+void LooseWorld::solveJoints(Whole& whole) {
+    for (Whole::Link& l : whole.links) {
+        Body& a = *l.a;
+        Body& b = *l.b;
+        const auto twist = [&a, &b](const V3& ns) {
+            a.spin -= a.ease(ns);
+            b.spin += b.ease(ns);
+        };
+        const V3 slow = most(l.dragged - (b.spin - a.spin) * l.dragWeigh, l.drag);
+        twist(slow - l.dragged);
+        l.dragged = slow;
+        const float high = std::min(0.0f, l.highPush + (l.highWant - dot(b.spin - a.spin, l.pin)) * l.pinWeigh);
+        twist(l.pin * (high - l.highPush));
+        l.highPush = high;
+        const float low = std::max(0.0f, l.lowPush + (-l.lowWant - dot(b.spin - a.spin, l.pin)) * l.pinWeigh);
+        twist(l.pin * (low - l.lowPush));
+        l.lowPush = low;
+        const float lean = std::min(0.0f, l.leanPush + (l.leanWant - dot(b.spin - a.spin, l.lean)) * l.leanWeigh);
+        twist(l.lean * (lean - l.leanPush));
+        l.leanPush = lean;
+        const V3 apart = b.speed + cross(b.spin, l.rb) - a.speed - cross(a.spin, l.ra);
+        const V3 ns = mul(l.hold, l.drift - apart);
+        l.held += ns;
+        a.push(ns * -1.0f, a.at + l.ra);
+        b.push(ns, b.at + l.rb);
+    }
+}
+
+// Far off: one piece in the pose it has.
+void LooseWorld::wholeArc(Whole& whole) {
+    std::vector<V3> corners;
+    const V3 middle = whole.middle();
+    auto stiff = std::make_unique<Body>();
+    V3 turning;
+    for (const Body* part : whole.parts) {
+        for (const V3& c : part->shape->corners) corners.push_back(part->at + turn(part->turned, c) - middle);
+        stiff->speed += part->speed * (part->kg / whole.kg);
+        turning += part->spin * (part->kg / whole.kg);
+    }
+    const Body& lead = *whole.parts[0];
+    auto shape = std::make_shared<Shape>(makeShape(corners.data(), corners.size()));
+    stiff->shape = shape;
+    stiff->kind = lead.kind;
+    stiff->kg = whole.kg;
+    stiff->light = 1.0f / whole.kg;
+    stiff->at = middle + shape->centre;
+    stiff->spin = most(turning, 8.0f);
+    stiff->leashed = lead.leashed;
+    stiff->homeX = lead.homeX;
+    stiff->homeY = lead.homeY;
+    stiff->leash = lead.leash;
+    startArc(*stiff);
+    whole.places.clear();
+    for (Body* part : whole.parts) {
+        whole.places.push_back({part->at - stiff->from, part->turned});
+        part->how = How::Arc;
+    }
+    whole.stiff = std::move(stiff);
+}
+
+void LooseWorld::spreadArc(Whole& whole) {
+    Body& stiff = *whole.stiff;
+    for (size_t i = 0; i < whole.parts.size(); ++i) {
+        Body& part = *whole.parts[i];
+        part.at = stiff.at + turn(stiff.turned, whole.places[i].first);
+        part.turned = unit(times(stiff.turned, whole.places[i].second));
+        part.wasAt = part.at;
+        part.wasTurned = part.turned;
+        part.speed = stiff.speed;
+        part.solidNow = false;
+        part.looked = false;
+    }
+    if (stiff.how != How::Rest) return;
+    --settled_;  // (the stiff piece has been counted)
+    settleWhole(whole);
+    whole.stiff.reset();
+}
+
+// Knocked in the middle of an arc it is worked out again from where it is.
+void LooseWorld::leaveArc(Body& body) {
+    if (body.how != How::Arc) return;
+    if (!body.whole) {
+        body.how = How::Plain;
+        return;
+    }
+    Whole& whole = *body.whole;
+    V3 speed;
+    if (whole.stiff) {
+        const Body& stiff = *whole.stiff;
+        speed = stiff.arcNow < stiff.arcLand ? V3{stiff.sent.x, stiff.sent.y, stiff.sent.z - kG * stiff.arcNow} : V3{};
+        whole.stiff.reset();
+    }
+    for (Body* part : whole.parts) {
+        part->how = How::Plain;
+        part->speed = speed;
+        part->spin = {};
+        part->looked = false;
+    }
+}
+
+float LooseWorld::wheelLift(uint64_t key) const {
+    for (const Wheel& w : wheels_) {
+        if (w.key == key) return w.lift;
+    }
+    return 0.0f;
+}
+
+// How high a wheel has to stand to be on top of a thing instead of in it. False: too tall to be drawn under, it is shoved.
+bool LooseWorld::climbs(const Pusher& wheel, float lift, Body& body, float& needs) const {
+    needs = 0.0f;
+    const Solid& solid = body.placed();
+    const float r = wheel.half;
+    const V3 ahead{std::cos(wheel.facing), std::sin(wheel.facing), 0.0f}, side{-ahead.y, ahead.x, 0.0f};
+    const float rolls = dot(wheel.speed, ahead) < 0.0f ? -1.0f : 1.0f;
+    float tall = 0.0f;
+    const float sinks = sinkOf(body.kind, rules_.sink);
+    for (int i = -5; i <= 5; ++i) {
+        const float x = static_cast<float>(i) * 0.19f * r;
+        const float rim = r - std::sqrt(std::max(0.0f, r * r - x * x));
+        for (int j = -1; j <= 1; ++j) {
+            const V3 p = wheel.at + ahead * x + side * (static_cast<float>(j) * 0.8f * wheel.wide);
+            // The thing's top and underside on this upright line.
+            float low = -1e9f, high = 1e9f;
+            for (const auto& [n, at] : solid.faces) {
+                const float gap = at - n.x * p.x - n.y * p.y;
+                if (n.z > 1e-4f) {
+                    high = std::min(high, gap / n.z);
+                } else if (n.z < -1e-4f) {
+                    low = std::max(low, gap / n.z);
+                } else if (gap < 0.0f) {
+                    high = -1e9f;
+                }
+            }
+            if (high <= low) continue;
+            const float top = high - wheel.at.z;
+            if (static_cast<float>(i) * rolls >= 0.0f) tall = std::max(tall, top);
+            needs = std::max(needs, top - (high - low) * sinks - rim);
+        }
+    }
+    if (needs <= 0.0f && tall <= 0.0f) return true;
+    if (lift > 0.35f * tall && lift > 0.02f) return true;  // it is on it already
+    if (tall >= r * 1.3f) return false;
+    // Drawn under while the tyre's grip on it is more than the slope of the tyre where they meet.
+    const float grips = wheelGrip(rules_.stuff[static_cast<size_t>(body.kind)]);
+    return tall < grips * grips * (2.0f * r - tall);
+}
+
+void LooseWorld::liftWheels(const std::vector<Pusher>& pushers, float h) {
+    for (const Pusher& p : pushers) {
+        if (!p.wheel) continue;
+        Wheel* wheel = nullptr;
+        for (Wheel& w : wheels_) wheel = w.key == p.key ? &w : wheel;
+        if (wheel == nullptr) {
+            wheels_.push_back({p.key, 0.0f, 0.0f, true});
+            wheel = &wheels_.back();
+        }
+        wheel->seen = true;
+        float needs = 0.0f;
+        for (const auto& b : bodies_) {
+            if (b->how == How::Arc) continue;
+            const float room = p.half * 1.2f + p.wide + b->shape->reach;
+            const V3 off = b->at - p.at;
+            if (off.x * off.x + off.y * off.y > room * room || off.z - b->shape->reach > p.half || off.z + b->shape->reach < 0.0f) continue;
+            float asks = 0.0f;
+            if (climbs(p, wheel->lift, *b, asks)) needs = std::max(needs, asks);
+        }
+        // Up as fast as what it rolls onto lifts it; down with the spring behind it.
+        wheel->falls += 32.0f * h;
+        const float down = wheel->lift - wheel->falls * h;
+        if (needs >= down) {
+            const float up = std::min(needs, wheel->lift + (4.0f + 2.0f * std::hypot(p.speed.x, p.speed.y)) * h);
+            wheel->falls = std::clamp((wheel->lift - up) / h, 0.0f, 2.0f);
+            wheel->lift = up;
+        } else {
+            wheel->lift = std::max(down, 0.0f);
+        }
+    }
 }
 
 // Too many at once, or too far to tell: where it will come to rest is worked out now, and it only flies there.
@@ -1373,9 +1887,9 @@ void LooseWorld::startArc(Body& body) {
     }
     if (body.leashed) {
         const float dx = end.x - body.homeX, dy = end.y - body.homeY, far = std::hypot(dx, dy);
-        if (far > rules_.leash) {
-            end.x = body.homeX + dx * rules_.leash / far;
-            end.y = body.homeY + dy * rules_.leash / far;
+        if (far > body.leash) {
+            end.x = body.homeX + dx * body.leash / far;
+            end.y = body.homeY + dy * body.leash / far;
         }
     }
     body.at = end;
@@ -1426,14 +1940,27 @@ void LooseWorld::stepArc(Body& body, float seconds) {
 void LooseWorld::rank() {
     std::vector<Body*> awake;
     for (const auto& b : bodies_) {
-        if (b->how == How::Full || b->how == How::Plain) {
+        if ((b->how == How::Full || b->how == How::Plain) && (!b->whole || b->part == 0)) {
             b->away = length(b->at - eye_);
             awake.push_back(b.get());
         }
     }
     std::sort(awake.begin(), awake.end(), [](const Body* a, const Body* b) { return a->away != b->away ? a->away < b->away : a->id < b->id; });
-    int full = 0, all = 0;
+    // Things with joints have a purse of their own, by their parts: a heap of bodies must not take the rubble's.
+    int full = 0, all = 0, limbsFull = 0, limbs = 0;
     for (Body* b : awake) {
+        if (b->whole) {
+            const int parts = static_cast<int>(b->whole->parts.size());
+            if (limbs + parts > rules_.jointedAwake || b->away > rules_.nearMetres) {
+                wholeArc(*b->whole);
+                continue;
+            }
+            limbs += parts;
+            const bool close = limbsFull + parts <= rules_.jointedFull && b->away <= rules_.fullMetres;
+            limbsFull += close ? parts : 0;
+            for (Body* part : b->whole->parts) part->how = close ? How::Full : How::Plain;
+            continue;
+        }
         if (all >= rules_.maxAwake || b->away > rules_.nearMetres) {
             startArc(*b);
             continue;
@@ -1452,9 +1979,11 @@ void LooseWorld::step(float seconds, const std::vector<Pusher>& pushers) {
     // Walked or driven into: whatever a pusher that moves reaches, wakes.
     std::vector<Pusher> moving;
     for (const Pusher& p : pushers) {
-        if (std::hypot(p.speed.x, p.speed.y) > 0.3f) moving.push_back(p);
+        if (p.wheel || std::hypot(p.speed.x, p.speed.y) > 0.3f) moving.push_back(p);
     }
+    for (Wheel& w : wheels_) w.seen = false;
     for (const Pusher& p : moving) {
+        if (std::hypot(p.speed.x, p.speed.y) <= 0.3f) continue;
         const float ahead = std::hypot(p.speed.x, p.speed.y) * seconds;
         const float size = std::max(p.half, p.wide) * 1.42f + ahead;
         const V3 way = unit(p.speed);
@@ -1489,6 +2018,7 @@ void LooseWorld::step(float seconds, const std::vector<Pusher>& pushers) {
     for (Pusher& p : now) p.at -= p.speed * (static_cast<float>(steps) * kFullStep);
     for (int s = 0; s < steps; ++s) {
         for (Pusher& p : now) p.at += p.speed * kFullStep;
+        liftWheels(now, kFullStep);
         live.clear();
         for (const auto& b : bodies_) {
             if (b->how == How::Full) live.push_back(b.get());
@@ -1503,11 +2033,20 @@ void LooseWorld::step(float seconds, const std::vector<Pusher>& pushers) {
         }
     }
     for (const auto& b : bodies_) {
-        if (b->how == How::Arc) stepArc(*b, seconds);
+        if (b->how == How::Arc && !b->whole) stepArc(*b, seconds);
+        if (b->how == How::Arc && b->whole && b->part == 0) {
+            stepArc(*b->whole->stiff, seconds);
+            spreadArc(*b->whole);
+        }
         if (b->how != How::Rest) {
             soften(*b, seconds);
             awake.push_back(b->id);
         }
+    }
+    if (steps > 0) wheels_.erase(std::remove_if(wheels_.begin(), wheels_.end(), [](const Wheel& w) { return !w.seen; }), wheels_.end());
+    for (Id& id : awake) {
+        const Body* b = find(id);
+        if (b != nullptr && b->whole) id = b->whole->parts[0]->id;
     }
     std::sort(awake.begin(), awake.end());
     awake.erase(std::unique(awake.begin(), awake.end()), awake.end());
@@ -1522,6 +2061,24 @@ How LooseWorld::how(Id id) const {
 bool LooseWorld::pose(Id id, Pose& out) const {
     const Body* b = find(id);
     if (b == nullptr) return false;
+    posed(*b, out);
+    return true;
+}
+
+int LooseWorld::parts(Id id) const {
+    const Body* b = find(id);
+    return b == nullptr ? 0 : b->whole ? static_cast<int>(b->whole->parts.size()) : 1;
+}
+
+bool LooseWorld::partPose(Id id, int part, Pose& out) const {
+    const Body* b = find(id);
+    if (b == nullptr || part < 0 || part >= parts(id)) return false;
+    posed(b->whole ? *b->whole->parts[static_cast<size_t>(part)] : *b, out);
+    return true;
+}
+
+void LooseWorld::posed(const Body& body, Pose& out) const {
+    const Body* b = &body;
     // Between the last two steps, by the time still owed.
     const float k = b->how == How::Full || b->how == How::Plain ? std::clamp(owed_ / kFullStep, 0.0f, 1.0f) : 1.0f;
     V3 at = b->wasAt + (b->at - b->wasAt) * k;
@@ -1538,35 +2095,44 @@ bool LooseWorld::pose(Id id, Pose& out) const {
     }
     const V3& c = b->shape->centre;
     out.at = at - turn(out.turned, V3{c.x * (1.0f + out.swell.x), c.y * (1.0f + out.swell.y), c.z * (1.0f + out.swell.z)});
-    return true;
 }
 
 V3 LooseWorld::middle(Id id) const {
     const Body* b = find(id);
-    return b != nullptr ? b->at : V3{};
+    return b == nullptr ? V3{} : b->whole ? b->whole->middle() : b->at;
 }
 V3 LooseWorld::speed(Id id) const {
     const Body* b = find(id);
-    return b != nullptr ? b->speed : V3{};
+    if (b == nullptr || !b->whole) return b != nullptr ? b->speed : V3{};
+    V3 all;
+    for (const Body* part : b->whole->parts) all += part->speed * (part->kg / b->whole->kg);
+    return all;
 }
 float LooseWorld::kg(Id id) const {
     const Body* b = find(id);
-    return b != nullptr ? b->kg : 0.0f;
+    return b == nullptr ? 0.0f : b->whole ? b->whole->kg : b->kg;
 }
 
 float LooseWorld::takeStrike(Id id, V3* where) {
     Body* b = find(id);
     if (b == nullptr) return 0.0f;
+    if (b->whole) {
+        for (Body* part : b->whole->parts) b = part->struck > b->struck ? part : b;
+    }
     const float was = b->struck;
     if (where != nullptr) *where = b->struckAt;
     b->struck = 0.0f;
+    if (b->whole) {
+        for (Body* part : b->whole->parts) part->struck = 0.0f;
+    }
     return was;
 }
 
 Counts LooseWorld::counts() const {
     Counts c;
-    c.things = static_cast<int>(bodies_.size());
+    c.things = static_cast<int>(bodies_.size()) - wholeParts_ + wholes_;
     for (const auto& b : bodies_) {
+        if (b->whole && b->part != 0) continue;
         c.full += b->how == How::Full ? 1 : 0;
         c.plain += b->how == How::Plain ? 1 : 0;
         c.arcs += b->how == How::Arc ? 1 : 0;
@@ -1575,6 +2141,49 @@ Counts LooseWorld::counts() const {
     c.knocks = knocks_;
     c.settled = settled_;
     return c;
+}
+
+bool Ride::still() const {
+    return std::fabs(rise) + std::fabs(pitch) + std::fabs(roll) < 0.002f && std::fabs(riseSpeed) + std::fabs(pitchSpeed) + std::fabs(rollSpeed) < 0.01f;
+}
+
+void stepRide(Ride& ride, const std::vector<float>& lifts, float seconds) {
+    const size_t n = std::min(ride.legs.size(), lifts.size());
+    if (n == 0 || seconds <= 0.0f) return;
+    V3 middle;
+    for (size_t i = 0; i < n; ++i) middle += V3{ride.legs[i].x, ride.legs[i].y, 0.0f} * (1.0f / static_cast<float>(n));
+    float xx = 0.0f, yy = 0.0f;
+    for (size_t i = 0; i < n; ++i) {
+        xx += (ride.legs[i].x - middle.x) * (ride.legs[i].x - middle.x) / static_cast<float>(n);
+        yy += (ride.legs[i].y - middle.y) * (ride.legs[i].y - middle.y) / static_cast<float>(n);
+    }
+    // A heavy one is sprung slower: it rolls over what makes a light one hop. Per kilogram, so the weight is in the pace.
+    const float omega = 6.2831853f * std::clamp(1.9f * std::pow(900.0f / std::max(ride.kg, 50.0f), 0.2f), 1.1f, 3.0f);
+    const float fade = 2.0f * 0.32f * omega;
+    constexpr float kTravel = 0.16f;  // the spring's way; then the stop lifts the body itself
+    const int steps = std::clamp(static_cast<int>(std::ceil(seconds / 0.004f)), 1, 50);
+    const float h = std::min(seconds, 0.2f) / static_cast<float>(steps);
+    for (int s = 0; s < steps; ++s) {
+        float up = 0.0f, nose = 0.0f, side = 0.0f;
+        for (size_t i = 0; i < n; ++i) {
+            const Ride::Leg& leg = ride.legs[i];
+            const float x = leg.x - middle.x, y = leg.y - middle.y;
+            const float gap = lifts[i] - ride.over(leg);
+            const float speed = ride.riseSpeed + ride.pitchSpeed * leg.x + ride.rollSpeed * leg.y;
+            const float stop = std::fabs(gap) > kTravel ? (gap - std::copysign(kTravel, gap)) * omega * omega * 6.0f : 0.0f;
+            const float push = (gap * omega * omega + stop - speed * fade) / static_cast<float>(n);
+            up += push;
+            nose += push * x;
+            side += push * y;
+        }
+        // (its weight lies out about as far as its wheels stand)
+        ride.pitchSpeed += xx > 1e-3f ? nose / (xx * 1.1f) * h : 0.0f;
+        ride.rollSpeed += yy > 1e-3f ? side / (yy * 1.3f) * h : 0.0f;
+        ride.riseSpeed += (up - (xx > 1e-3f ? nose / (xx * 1.1f) * middle.x : 0.0f) - (yy > 1e-3f ? side / (yy * 1.3f) * middle.y : 0.0f)) * h;
+        ride.rise += ride.riseSpeed * h;
+        ride.pitch += ride.pitchSpeed * h;
+        ride.roll += ride.rollSpeed * h;
+    }
 }
 
 void LooseWorld::moved(const std::function<void(Id)>& each) const {

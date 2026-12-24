@@ -31,6 +31,7 @@
 #include "BloodSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "FightSubsystem.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -1760,7 +1761,10 @@ bool ASimAnimalActor::UpdateWreck(const USimSubsystem& Bridge, const colony::Thi
 
 	if (bWreckRagdoll)
 	{
-		UpdateWreckRagdoll(Bridge, GameDelta);
+		if (const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); !Loose || !Loose->HoldsLimp(Body))
+		{
+			UpdateWreckRagdoll(Bridge, GameDelta);  // (else driven over: the rule for loose things has it)
+		}
 		return true;
 	}
 
@@ -2563,6 +2567,10 @@ bool ASimAnimalActor::UpdateCarcass(const USimSubsystem& Bridge, const colony::T
 	{
 		return false;
 	}
+	if (const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->HoldsLimp(Body))
+	{
+		return true;  // driven over: the rule for loose things has it
+	}
 	UpdateWreckRagdoll(Bridge, GameDelta);
 	// Fallen through the ground (the slab missed it): give up the ragdoll, it lies in its dead pose where the sim has it.
 	const FBox Bones = GetCarcassBoneBox();
@@ -2599,6 +2607,24 @@ void ASimAnimalActor::FreezeCarcass()
 	}
 	UE_LOG(LogTemp, Display, TEXT("CarcassFrozen %s after %.1f s: bones %s..%s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckRagdollSeconds,
 		CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Min.ToCompactString() : TEXT("-"), CarcassFrozenBox.IsValid ? *CarcassFrozenBox.Max.ToCompactString() : TEXT("-"));
+}
+
+void ASimAnimalActor::ThawCarcass()
+{
+	if (!bCarcassFrozen || !Body)
+	{
+		return;
+	}
+	bCarcassFrozen = false;
+	Body->bNoSkeletonUpdate = false;
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Body->SetCollisionProfileName(TEXT("Ragdoll"));
+	Body->SetAllBodiesSimulatePhysics(true);
+	Body->SetAllBodiesPhysicsBlendWeight(1.0f);
+	Body->bBlendPhysics = true;
+	Body->PutAllRigidBodiesToSleep();
+	bWreckRagdoll = true;
+	bWreckAsleep = false;
 }
 
 FBox ASimAnimalActor::GetCarcassBoneBox() const

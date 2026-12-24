@@ -54,6 +54,7 @@
 #include "AnimalSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "ProtagonistSubsystem.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "StrandHair.h"
 
@@ -761,6 +762,10 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		{
 			RagdollSeconds += DeltaTime;  // on a shoulder: the carry alone moves it (no tether, never put to sleep)
 			return;
+		}
+		if (const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->HoldsLimp(Body))
+		{
+			return;  // driven over: the rule for loose things has it
 		}
 		if ((Now.downed || Now.dead) && !bRagdollBlastThrown)
 		{
