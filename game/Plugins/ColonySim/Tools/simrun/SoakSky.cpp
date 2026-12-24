@@ -25,6 +25,7 @@
 #include "SoakSystems.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cmath>
 #include <string>
 #include <utility>
@@ -358,7 +359,7 @@ void SoakSystems::meddleSky(Sim& sim) {
         case 23: {
             // A party goes down into the insect lair, to a chamber at random, and is let go there.
             const InsectLair& lair = sim.map().lair();
-            if (lair.rooms().empty() || rng_.below(5) != 0) {
+            if (lair.rooms().empty() || rng_.below(5) != 0 || std::getenv("SOAK_NOLAIR") != nullptr) {
                 break;
             }
             const LairRoom& room = lair.rooms()[below(lair.rooms().size())];
