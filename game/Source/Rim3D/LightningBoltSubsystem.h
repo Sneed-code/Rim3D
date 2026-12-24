@@ -22,7 +22,6 @@ struct FLightningBoltStats
 	int32 LitFrames = 0;   // frames a channel was lit
 	int32 ArcFrames = 0;   // frames x small arcs
 	int32 Feelers = 0;     // faint ones that died on the way, before a strike
-	int32 ColumnFrames = 0;
 };
 
 /**
@@ -33,7 +32,7 @@ struct FLightningBoltStats
  * on to whoever stands too close, grit jumps, steam rises and a burn stays.
  *
  * No two are alike: colony::boltStyle takes everything that differs from one to the next out of the seed. Before one that is called
- * down (CallDown) the cloud flickers and a column of charged air stands over the spot; where it goes in the air bursts into plasma.
+ * down (CallDown) the cloud flickers and faint feelers die high up; where it goes in the air bursts into plasma.
  *
  * The shape is colony::lightningBolt, the look M_SpellBolt (art step spell-art); without it nothing but light, dust and sound.
  * Far lightning in the clouds is USkySubsystem's own.
@@ -56,8 +55,8 @@ public:
 	/** One small crooked arc between two places this frame: `Bright` 0 to 1, half as wide as `WideCm`. Another `Seed`, another way. */
 	void DrawArc(const FVector& From, const FVector& To, float WideCm, float Bright, float Rough, uint32 Seed);
 	/**
-	 * Lightning being called down on a spot, each frame it is: `Near` 0 to 1, how far along. The cloud flickers, faint feelers grope
-	 * down and die again, more and brighter as it nears, and a shaft of charged air stands over the spot.
+	 * Lightning being called down on a spot, each frame it is: `Near` 0 to 1, how far along. The cloud flickers and faint feelers
+	 * grope down and die again high up, more and brighter as it nears. Nothing stands over the spot and nothing lights the ground.
 	 */
 	void CallDown(uint32 Key, const FVector& At, float Near);
 	/** Its bolt material is there. */
@@ -99,8 +98,6 @@ private:
 		int32 Feelers = 0;  // sent so far
 		uint32 Seed = 0;
 		uint64 Seen = 0;
-		TWeakObjectPtr<UProceduralMeshComponent> Column;
-		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
 	};
 	/** The ground round a spot, still charged: arcs jump about for a moment. */
 	struct FCharged
@@ -122,7 +119,7 @@ private:
 	FBolt& AddBolt(const FVector& At);
 	void DropBolt(int32 Index);
 	void Feel(const FCall& Call);
-	void DrawCalls(float DeltaTime);
+	void ForgetCalls();
 	void DrawCharged(float DeltaTime);
 	/** Strips that face the eye, all strands in one mesh. */
 	void Build(UProceduralMeshComponent& Mesh, const TArray<const FStrand*>& Strands, const TArray<FVector2D>& WideAndBright, const FVector& Origin, float LeaderAt) const;
@@ -145,8 +142,6 @@ private:
 	TObjectPtr<AActor> Holder;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> BoltMaterial;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> ColumnMaterial;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> Owned;
 	UPROPERTY(Transient)

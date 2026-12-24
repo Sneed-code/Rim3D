@@ -191,7 +191,6 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("litFrames"), Stats.LitFrames);
 		PhaseNumbers.Add(TEXT("arcFrames"), Stats.ArcFrames);
 		PhaseNumbers.Add(TEXT("feelers"), Stats.Feelers);
-		PhaseNumbers.Add(TEXT("columnFrames"), Stats.ColumnFrames);
 		if (Stats.Bolts == State->BoltsBefore)
 		{
 			Fail(TEXT("spells_bolt: the lightning never came down"));
@@ -200,9 +199,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			Fail(TEXT("spells_bolt: the channel was never lit"));
 		}
-		else if (Stats.ColumnFrames == 0)
+		else if (Stats.Feelers == 0)
 		{
-			Fail(TEXT("spells_bolt: no column of charged air stood over the spot before the strike"));
+			Fail(TEXT("spells_bolt: the cloud never flickered before the strike"));
 		}
 	};
 	Phases.Add(MoveTemp(Bolt));

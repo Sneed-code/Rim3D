@@ -9,7 +9,7 @@
  * function a line start, or it can't read it.
  *
  * Fire(eye, look, stop, clock, power, drift, seed): everything in fire's own radii, its middle at 0. drift is where its flames
- * stream to, and how hard. Bolt(p, width, lit, cooling, clock, hue): p.x -1..1 across, p.y metres along. Column: the same places.
+ * stream to, and how hard. Bolt(p, width, lit, cooling, clock, hue): p.x -1..1 across, p.y metres along.
  * Gas: simulated gas out of a volume texture; GAS_ARGS and GAS_AT are the texture's reading, left open here (SpellArtCommandlet
  * and the preview fill them in). Colours are premultiplied.
  */
@@ -78,18 +78,6 @@ inline const TCHAR* const SpellFxFunctions = TEXT(
 	"float4 Cinder(float2 p, float Heat, float Thin) {\n"
 	"  float d = p.x * p.x + p.y * p.y; float core = exp(-d * 9.0); float halo = exp(-d * 2.6) * smoothstep(1.0, 0.5, d); float beat = 0.8 + 0.2 * sin(Heat * 61.0);\n"
 	"  return float4(Glow(Heat * 1.05) * (core * 9.0 + halo * 0.7) * Heat * (0.35 + 0.65 * Heat) * beat * Thin, 0.0);\n"
-	"}\n"
-	// The air over a spot lightning is being called down on: a faint shaft, brightest at its foot, with threads of light running up it.
-	"float4 Column(float2 p, float Lit, float Near, float T) {\n"
-	"  float d = abs(p.x); float up = p.y; float wave = (Lump(float3(up * 0.45, T * 1.6, 3.0)) - 0.5) * 0.7; float thin = 0.0;\n"
-	"  for (int i = 0; i < 5; ++i) {\n"
-	"    float k = float(i); float go = (Lump(float3(up * (0.7 + k * 0.23) - T * (5.0 + k * 1.7), k * 9.1, T * 0.9)) - 0.5) * 1.5 + (Lump(float3(up * 3.1 - T * 9.0, k * 5.3, 7.0)) - 0.5) * 0.35;\n"
-	"    float gap = abs(p.x - go * (0.35 + 0.65 * Near) - wave * 0.3); float beat = smoothstep(0.66 - 0.32 * Near, 0.84 - 0.06 * Near, Lump(float3(T * 7.0, k * 13.0, up * 0.35 - T * 4.0)));\n"
-	"    thin += exp(-gap * gap * 1600.0) * beat * 2.4 + exp(-gap * gap * 90.0) * beat * 0.30;\n"
-	"  }\n"
-	"  float air = exp(-d * d * 5.0) * smoothstep(1.0, 0.6, d) * (0.45 + 0.55 * Lump(float3(p.x * 2.0, up * 0.8 - T * 3.0, T)));\n"
-	"  float3 lit = float3(0.42, 0.40, 1.0) * air * (0.10 + 0.34 * Near * Near) + float3(0.72, 0.70, 1.0) * thin * (0.10 + 0.75 * Near * Near) * smoothstep(1.0, 0.7, d);\n"
-	"  return float4(lit * Lit * exp(-up * 0.055), 0.0);\n"
 	"}\n"
 	"float4 Bolt(float2 p, float Width, float Lit, float Cool, float T, float Hue) {\n"
 	"  float d = abs(p.x); float beads = 0.35 + 0.65 * Lump(float3(p.y * 1.7, 3.0, 5.0)) * Lump(float3(p.y * 5.0, 9.0, T * 3.0)) * 2.2;\n"

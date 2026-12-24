@@ -50,7 +50,6 @@ namespace
 
 	const TCHAR* const SpellArtBoltCode = TEXT("return Fx.Bolt(Place, Share.x, lerp(Branch, Lit, Share.y), Cool * Share.y, Clock, Hue);\n");
 	const TCHAR* const SpellArtCinderCode = TEXT("return Fx.Cinder(Place, Share.x, Share.y);\n");
-	const TCHAR* const SpellArtColumnCode = TEXT("return Fx.Column(Place, Lit * Share.x, Near, Clock);\n");
 
 	// The far sides of the box the gas is in are drawn, whatever stands before them: so it is there from inside as well, once for
 	// every pixel. Where the ray comes in and what it ends on is worked out in the box's own metres.
@@ -223,27 +222,6 @@ namespace
 		return SpellArtFinish(Material);
 	}
 
-	bool SpellArtColumn()
-	{
-		UMaterial* Material = SpellArtNew(TEXT("M_SpellColumn"), BLEND_Additive);
-		if (!Material)
-		{
-			return false;
-		}
-		Material->TwoSided = true;
-		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellColumn"), SpellArtColumnCode);
-		auto* Place = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -400);
-		auto* Share = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -320);
-		Share->CoordinateIndex = 1;
-		SpellArtInput(Custom, TEXT("Place"), Place);
-		SpellArtInput(Custom, TEXT("Share"), Share);
-		SpellArtScalar(Material, Custom, TEXT("Lit"), 1.0f);
-		SpellArtScalar(Material, Custom, TEXT("Near"), 0.5f);
-		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
-		SpellArtOut(Material, Custom, false);
-		return SpellArtFinish(Material);
-	}
-
 	bool SpellArtCinder()
 	{
 		UMaterial* Material = SpellArtNew(TEXT("M_SpellCinder"), BLEND_Additive);
@@ -409,7 +387,6 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	int32 Failures = 0;
 	Failures += SpellArtFire() ? 0 : 1;
 	Failures += SpellArtBolt() ? 0 : 1;
-	Failures += SpellArtColumn() ? 0 : 1;
 	Failures += SpellArtCinder() ? 0 : 1;
 	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
 	Failures += SpellArtGas(TEXT("flight"), TEXT("T_SpellFlight"), TEXT("M_SpellFlight"), spellgas::FlightTiles, spellgas::FlightFrames, spellgas::FlightHalf, spellgas::FlightTall) ? 0 : 1;
