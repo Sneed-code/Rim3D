@@ -15,6 +15,7 @@
 #include "Factories/FbxSkeletalMeshImportData.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "HAL/FileManager.h"
+#include "GrownMaterials.h"
 #include "HarpyArt.h"
 #include "HarpyMaterials.h"
 #include "IAssetTools.h"
@@ -112,6 +113,7 @@ namespace
 
 	bool HarpyArtFinish(UMaterial* Material)
 	{
+		GrownMaterials::AddGore(Material, nullptr);
 		Material->PostEditChange();
 		return HarpyArtSave(Material);
 	}

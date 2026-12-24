@@ -184,7 +184,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 	{
 		// Once down it tips over onto its flat side (quickly; flat when it stops), not left balanced on an edge.
 		const FVector Now = Turned.RotateVector(RestAxis);
-		const FVector Want = Now.Z >= 0.0 ? FVector::UpVector : -FVector::UpVector;
+		const FVector Want = bRestUp || Now.Z >= 0.0 ? FVector::UpVector : -FVector::UpVector;
 		const FQuat Over = FQuat::FindBetweenNormals(Now, Want);
 		Turned = (FQuat::Slerp(FQuat::Identity, Over, bAtRest ? 1.0f : FMath::Clamp(Step * 8.0f, 0.0f, 1.0f)) * Turned).GetNormalized();
 	}

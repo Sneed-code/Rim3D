@@ -493,7 +493,7 @@ void FlightPoser::pose(const FlightPoseIn& in, FlightPose& out) const {
             upper = between(upper, PoseVec{0.36f, -0.06f + 0.05f * way + swing, -0.90f}, loose);
             lower = between(lower, PoseVec{0.10f + 0.03f * way, -0.36f + 0.08f * way + trail, -0.90f}, loose);
         }
-        upper = between(upper, between(PoseVec{0.42f, 0.30f, -0.86f}, PoseVec{0.34f, 0.0f, -0.92f}, loose), armed);
+        upper = between(upper, between(PoseVec{0.42f, 0.30f, -0.86f}, PoseVec{0.42f, 0.0f, -0.90f}, loose), armed);
         // The hand with the weapon hangs below the chest whichever way she lies, so that a shaft points where she goes.
         const PoseVec hangs = chest.back().turn(PoseVec{-0.16f, -0.22f - 0.20f * loose, -0.95f});
         lower = between(lower, PoseVec{-hangs.x, hangs.y, hangs.z}, armed);

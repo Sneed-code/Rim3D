@@ -22,6 +22,7 @@
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
 #include "KinArt.h"
+#include "RaceArt.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -959,6 +960,23 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 					Out.CreatorText = CreatorPeople::Encode(Look);
 				}
 			}
+		}
+		// A race's own body (docs/design/races.md "The looks"), said by the lineage itself: the horns it has are on that body. And a
+		// cat-strain's ears and tail, said by their gene.
+		const colony::Def* Breed = Defs && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (const int32 Race = Breed ? RaceByName(UTF8_TO_TCHAR(Breed->text("visual.race").c_str())) : 0; Race > 0)
+		{
+			Out.Looks.HornLength = 0.0f;
+			if (!Look.Values.Contains(TEXT("race")))
+			{
+				Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+				Out.CreatorText = CreatorPeople::Encode(Look);
+			}
+		}
+		if (Breed && !Look.Values.Contains(TEXT("cat")) && colony::lineageGeneWith(*Defs, *Breed, "visual.catParts"))
+		{
+			Look.Values.Add(TEXT("cat"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
 		}
 		// What the colony's food and work have made of them (docs/design/body-builds.md), on top of their own build.
 		if (View.fatNow != 0.0f || View.muscleNow != 0.0f)

@@ -7,6 +7,7 @@
 #include "SimSubsystem.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "AnimationRuntime.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -72,6 +73,73 @@ namespace
 		return FLinearColor(FMath::Max(Color.R, 0.026f), FMath::Max(Color.G, 0.014f), FMath::Max(Color.B, 0.012f), 1.0f);
 	}
 
+	/** A mesh whose own materials wear the dirt and blood (GrownMaterials.h: fur, feathers, scales; an overlay would show the cards
+	 *  they are cut from). Told by the parameter, so any race's part that has it is done this way. */
+	bool GrimeWearsOwn(const UMeshComponent& Mesh)
+	{
+		const UMaterialInterface* First = Mesh.GetNumMaterials() > 0 ? Mesh.GetMaterial(0) : nullptr;
+		float Dirt = 0.0f;
+		return First && First->GetScalarParameterValue(FHashedMaterialParameterInfo(TEXT("DirtLegs")), Dirt);
+	}
+
+	/** Hands the overlay's numbers to such a mesh's own materials; null: clean. `Body`: whose rest pose the spots are measured in. */
+	void GrimeGiveOwn(UMeshComponent& Mesh, UMaterialInstanceDynamic* From, const USkeletalMeshComponent* Body)
+	{
+		// A part with a skeleton of its own (wings) has a rest pose of its own: the spots go into it through the bone it hangs on, and
+		// no mud climbs it from the feet.
+		FTransform ToBody = FTransform::Identity;
+		const USkeletalMeshComponent* Part = Cast<USkeletalMeshComponent>(&Mesh);
+		const USkeletalMesh* BodyMesh = Body ? Body->GetSkeletalMeshAsset() : nullptr;
+		const bool bOwnPose = Part && BodyMesh && Part != Body && !Part->LeaderPoseComponent.IsValid() && Part->GetAttachParent() == Body;
+		if (bOwnPose)
+		{
+			ToBody = Part->GetRelativeTransform();
+			if (const int32 Bone = BodyMesh->GetRefSkeleton().FindBoneIndex(Body->GetSocketBoneName(Part->GetAttachSocketName())); Bone != INDEX_NONE)
+			{
+				ToBody = ToBody * FAnimationRuntime::GetComponentSpaceTransformRefPose(BodyMesh->GetRefSkeleton(), Bone);
+			}
+		}
+		const double Size = FMath::Max(ToBody.GetScale3D().GetAbsMax(), 0.01);
+		for (int32 I = 0; I < Mesh.GetNumMaterials(); ++I)
+		{
+			UMaterialInstanceDynamic* Own = Cast<UMaterialInstanceDynamic>(Mesh.GetMaterial(I));
+			if (!Own && From)
+			{
+				Own = Mesh.CreateDynamicMaterialInstance(I);
+			}
+			if (!Own)
+			{
+				continue;
+			}
+			for (const TCHAR* Name : {TEXT("DirtLegs"), TEXT("DirtBody"), TEXT("Blood"), TEXT("BloodWet"), TEXT("LocalMinZ"), TEXT("LocalHeight")})
+			{
+				float Value = 0.0f;
+				if (From)
+				{
+					From->GetScalarParameterValue(FHashedMaterialParameterInfo(Name), Value);
+				}
+				Own->SetScalarParameterValue(Name, bOwnPose && FCString::Strcmp(Name, TEXT("DirtLegs")) == 0 ? 0.0f : Value);
+			}
+			for (const TCHAR* Name : {TEXT("BloodColor"), TEXT("DirtColor"), TEXT("SpotAmountA"), TEXT("SpotAmountB")})
+			{
+				FLinearColor Value = FLinearColor::Transparent;
+				if (From)
+				{
+					From->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
+				}
+				Own->SetVectorParameterValue(Name, Value);
+			}
+			for (int32 Spot = 0; From && Spot < 8; ++Spot)
+			{
+				const FName Name = *FString::Printf(TEXT("Spot%d"), Spot);
+				FLinearColor Value = FLinearColor::Transparent;
+				From->GetVectorParameterValue(FHashedMaterialParameterInfo(Name), Value);
+				const FVector At = ToBody.InverseTransformPosition(FVector(Value.R, Value.G, Value.B));
+				Own->SetVectorParameterValue(Name, FLinearColor(static_cast<float>(At.X), static_cast<float>(At.Y), static_cast<float>(At.Z), static_cast<float>(Value.A / Size)));
+			}
+		}
+	}
+
 	void GrimeCollectMeshes(AActor* Actor, TArray<TWeakObjectPtr<UMeshComponent>>& Out, float& OutMinZ, float& OutHeight)
 	{
 		if (!Actor)
@@ -133,6 +201,10 @@ void UGrimeSubsystem::ClearPawn(FPawnGrime& Pawn)
 		if (Mesh.IsValid() && (Mesh->GetOverlayMaterial() == Pawn.Material.Get() || Mesh->GetOverlayMaterial() == Pawn.ClothMaterial.Get()))
 		{
 			Mesh->SetOverlayMaterial(nullptr);
+		}
+		if (Mesh.IsValid() && GrimeWearsOwn(*Mesh))
+		{
+			GrimeGiveOwn(*Mesh, nullptr, nullptr);
 		}
 	}
 	if (Pawn.Weapon.IsValid() && Pawn.Weapon->GetOverlayMaterial() == Pawn.WeaponMaterial.Get())
@@ -295,7 +367,11 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 			for (const TWeakObjectPtr<UMeshComponent>& Mesh : Grime->Meshes)
 			{
 				UMaterialInstanceDynamic* Wanted = Cloth && Mesh.Get() != Body ? Cloth : Material;
-				if (Mesh.IsValid() && Mesh->GetOverlayMaterial() != Wanted)
+				if (Mesh.IsValid() && GrimeWearsOwn(*Mesh))
+				{
+					GrimeGiveOwn(*Mesh, Wanted, Body);
+				}
+				else if (Mesh.IsValid() && Mesh->GetOverlayMaterial() != Wanted)
 				{
 					Mesh->SetOverlayMaterial(Wanted);
 				}
@@ -309,6 +385,10 @@ void UGrimeSubsystem::Tick(float DeltaTime)
 				if (Mesh.IsValid() && (Mesh->GetOverlayMaterial() == Grime->Material.Get() || Mesh->GetOverlayMaterial() == Grime->ClothMaterial.Get()))
 				{
 					Mesh->SetOverlayMaterial(nullptr);
+				}
+				if (Mesh.IsValid() && GrimeWearsOwn(*Mesh))
+				{
+					GrimeGiveOwn(*Mesh, nullptr, nullptr);
 				}
 			}
 		}

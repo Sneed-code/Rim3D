@@ -27,6 +27,18 @@ inline constexpr int kLairBlock = 24;  // cells along a block's side
 COLONY_API std::vector<CellRect> lairBlocks(const InsectLair& lair);
 COLONY_API LairMesh lairMesh(const InsectLair& lair, const CellRect& block, float voxel);
 
+// What the hive has grown over the earth (docs/design/insect-lair.md "What the hive grows"): a hide of hardened spit with ropes in
+// it, thickest round mounds, eggs and the queen, running out in fingers along the tunnels; slime where it lies wet; tendons from
+// wall to ceiling with skins between them. It never reaches into the space a walker needs.
+struct LairGrowth {
+    LairMesh mesh;             // over the skin; `voxel` fine
+    std::vector<float> thick;  // a vertex' height over the earth, 0 to 1 at 0.35 m
+    std::vector<float> rope;   // 1 on a rope, 0 in the hide between
+    std::vector<float> wet;    // 1 under slime
+    std::vector<uint32_t> film;  // triangles of the thin skins between tendons (seen from both sides, light comes through)
+};
+COLONY_API LairGrowth lairGrowth(const InsectLair& lair, const CellRect& block, float voxel);
+
 // What stands in the lair as pieces of the lair kit (tools/lairkit/lairkit.py makes them), for Unreal and the previews.
 struct LairPiece {
     LairPropKind kind = LairPropKind::Eggs;
@@ -35,12 +47,13 @@ struct LairPiece {
     float yawDeg = 0.0f;                    // the piece's back (its +y) turned to the wall it leans on
     float scale = 1.0f, scaleUp = 1.0f;     // across, and up: a rib or a strand reaches the ceiling
     int room = -1;
+    bool cold = false;                      // a Glow whose light is the pale green of the wall sacs, not the pods' amber
 };
 COLONY_API std::vector<LairPiece> lairPieces(const InsectLair& lair);
-// The earth over the mouth of its tunnel: it closes the gap between the crater's side and the tunnel's roof. Seen from above,
+// The earth over the mouth of its tunnel, one rounded mass with the way in cut through it: it closes the gap between the crater's side and the tunnel's roof. Seen from above,
 // so its triangles are counter-clockwise from outside.
 COLONY_API LairMesh lairMouthLid(const Map& map);
-// The boulders round the mouth and heaped over it, so its edge is fallen rock and not a cut: middles in x, y, z, `scale`
+// The boulders in that mass, each sunk about a third into it and clear of the way: middles in x, y, z, `scale`
 // metres across.
 COLONY_API std::vector<LairPiece> lairMouthRocks(const Map& map);
 

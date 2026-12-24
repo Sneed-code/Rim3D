@@ -40,6 +40,8 @@ struct FLairBlockBuild
 	TArray<FVector2D> UV0, UV1, UV2;
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
+	TArray<int32> Film;  // of a growth: the thin skins between its tendons
+	bool bGrowth = false;
 };
 
 namespace
@@ -48,6 +50,10 @@ namespace
 	TAutoConsoleVariable<int32> GInsectLairLights(TEXT("InsectLair.Lights"), 0, TEXT("Real lamps in the insect lair's pods at most; 0: by the foliage quality."));
 
 	constexpr float InsectLairVoxel = 0.4f;
+	constexpr float InsectLairGrowthVoxel = 0.26f;
+	constexpr float InsectLairGrowthSeenCm = 11000.0f;
+	const TCHAR* const InsectLairHidePath = TEXT("/Game/Rim3D/Generated/Lair/M_LairHide.M_LairHide");
+	const TCHAR* const InsectLairFilmPath = TEXT("/Game/Rim3D/Generated/Lair/M_LairFilm.M_LairFilm");
 	constexpr float InsectLairLampReachCm = 950.0f;
 	const TCHAR* const InsectLairSkinPath = TEXT("/Game/Rim3D/Generated/Terrain/MI_Terrain.MI_Terrain");
 
@@ -94,6 +100,41 @@ namespace
 			// The sim winds them the other way round from Unreal.
 			Out->Triangles.Append({static_cast<int32>(Mesh.index[T]), static_cast<int32>(Mesh.index[T + 2]), static_cast<int32>(Mesh.index[T + 1])});
 		}
+		return Out;
+	}
+
+	// What the hive has grown over it, in M_LairHide's terms (LairHideCommandlet.h).
+	TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> InsectLairGrown(const colony::LairGrowth& Growth)
+	{
+		TSharedPtr<FLairBlockBuild, ESPMode::ThreadSafe> Out = MakeShared<FLairBlockBuild, ESPMode::ThreadSafe>();
+		Out->bGrowth = true;
+		const int32 Num = static_cast<int32>(Growth.mesh.position.size());
+		Out->Positions.Reserve(Num);
+		Out->Normals.Reserve(Num);
+		Out->UV0.Reserve(Num);
+		Out->UV1.Reserve(Num);
+		Out->Colors.Reserve(Num);
+		for (int32 I = 0; I < Num; ++I)
+		{
+			const size_t At = static_cast<size_t>(I);
+			const std::array<float, 3>& P = Growth.mesh.position[At];
+			const std::array<float, 3>& N = Growth.mesh.normal[At];
+			Out->Positions.Add(FVector(P[0], P[1], P[2]) * 100.0);
+			Out->Normals.Add(FVector(N[0], N[1], N[2]));
+			Out->UV0.Add(FVector2D(P[0], P[1]));
+			Out->UV1.Add(FVector2D(P[2], 0.0));
+			Out->Colors.Add(FLinearColor(Growth.thick[At], Growth.rope[At], Growth.wet[At], 1.0f).ToFColor(false));
+		}
+		const auto Turn = [](const std::vector<uint32_t>& From, TArray<int32>& To)
+		{
+			To.Reserve(static_cast<int32>(From.size()));
+			for (size_t T = 0; T + 2 < From.size(); T += 3)
+			{
+				To.Append({static_cast<int32>(From[T]), static_cast<int32>(From[T + 2]), static_cast<int32>(From[T + 1])});
+			}
+		};
+		Turn(Growth.mesh.index, Out->Triangles);
+		Turn(Growth.film, Out->Film);
 		return Out;
 	}
 
@@ -151,6 +192,7 @@ void UInsectLairSubsystem::Reset()
 	LampPod.Reset();
 	LampNow.Reset();
 	Pods.Reset();
+	PodCold.Reset();
 	Pending.Reset();  // what is still being worked out holds its own copy of the lair, and is dropped when done
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
@@ -190,6 +232,19 @@ void UInsectLairSubsystem::RebuildAll()
 	{
 		Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairSkin(colony::lairMesh(*Lair, Block, InsectLairVoxel)); }));
 	}
+	HideMaterial = LoadObject<UMaterialInterface>(nullptr, InsectLairHidePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	FilmMaterial = LoadObject<UMaterialInterface>(nullptr, InsectLairFilmPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (HideMaterial && FilmMaterial)
+	{
+		for (const colony::CellRect& Block : colony::lairBlocks(*Lair))
+		{
+			Pending.Add(Async(EAsyncExecution::ThreadPool, [Lair, Block]() { return InsectLairGrown(colony::lairGrowth(*Lair, Block, InsectLairGrowthVoxel)); }));
+		}
+	}
+	else
+	{
+		UE_LOG(LogInsectLair, Warning, TEXT("Insect lair: no hide material (run the lair-hide-art step); its walls stay bare earth"));
+	}
 	Stats.BlocksWanted = Pending.Num() + 1;
 	Upload(*InsectLairSkin(colony::lairMouthLid(Sim.map())));  // the earth over the way in
 	PlacePieces(Sim.map());
@@ -197,7 +252,7 @@ void UInsectLairSubsystem::RebuildAll()
 
 void UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
 {
-	if (Build.Triangles.IsEmpty())
+	if (Build.Triangles.IsEmpty() && Build.Film.IsEmpty())
 	{
 		++Stats.Blocks;
 		return;
@@ -207,9 +262,48 @@ void UInsectLairSubsystem::Upload(const FLairBlockBuild& Build)
 	Mesh->SetupAttachment(Holder->GetRootComponent());
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->SetCanEverAffectNavigation(false);
-	Mesh->SetCastShadow(true);
+	Mesh->SetCastShadow(!Build.bGrowth);  // the wall under a growth casts it already
 	Mesh->bCastShadowAsTwoSided = true;  // no daylight through the back of a wall
+	if (Build.bGrowth)
+	{
+		Mesh->SetCullDistance(InsectLairGrowthSeenCm);
+	}
 	Mesh->RegisterComponent();
+	if (Build.bGrowth)
+	{
+		const TArray<FVector2D> None;
+		Mesh->CreateMeshSection(0, Build.Positions, Build.Triangles, Build.Normals, Build.UV0, Build.UV1, None, None, Build.Colors, TArray<FProcMeshTangent>(), false);
+		Mesh->SetMaterial(0, HideMaterial);
+		if (!Build.Film.IsEmpty())
+		{
+			// Only its own corners, or every film would hold a copy of the whole block.
+			TMap<int32, int32> Where;
+			TArray<FVector> Positions, Normals;
+			TArray<FVector2D> UV0, UV1;
+			TArray<FColor> Colors;
+			TArray<int32> Triangles;
+			for (const int32 Old : Build.Film)
+			{
+				const int32* Known = Where.Find(Old);
+				if (!Known)
+				{
+					Known = &Where.Add(Old, Positions.Num());
+					Positions.Add(Build.Positions[Old]);
+					Normals.Add(Build.Normals[Old]);
+					UV0.Add(Build.UV0[Old]);
+					UV1.Add(Build.UV1[Old]);
+					Colors.Add(Build.Colors[Old]);
+				}
+				Triangles.Add(*Known);
+			}
+			Mesh->CreateMeshSection(1, Positions, Triangles, Normals, UV0, UV1, None, None, Colors, TArray<FProcMeshTangent>(), false);
+			Mesh->SetMaterial(1, FilmMaterial);
+		}
+		++Stats.Blocks;
+		Stats.GrowthTriangles += (Build.Triangles.Num() + Build.Film.Num()) / 3;
+		Stats.SlowestUploadMs = FMath::Max(Stats.SlowestUploadMs, (FPlatformTime::Seconds() - Start) * 1000.0);
+		return;
+	}
 	Mesh->CreateMeshSection(0, Build.Positions, Build.Triangles, Build.Normals, Build.UV0, Build.UV1, Build.UV2, TArray<FVector2D>(), Build.Colors, TArray<FProcMeshTangent>(), false);
 	if (SkinMaterial)
 	{
@@ -268,6 +362,7 @@ void UInsectLairSubsystem::PlacePieces(const colony::Map& Map)
 		{
 			// A little in front of the cluster, or its own skin would shade it.
 			Pods.Add(Origin + At + Turn.RotateVector(FVector(0.0, -45.0, 0.0)) + FVector(0.0, 0.0, 25.0));
+			PodCold.Add(Piece.cold);
 		}
 	}
 	Stats.Pods = Pods.Num();
@@ -367,6 +462,7 @@ void UInsectLairSubsystem::UpdateLights(float DeltaTime)
 					Wanted.Remove(Pod.Value);
 					LampPod[I] = Pod.Value;
 					Lamps[I]->SetWorldLocation(Pods[Pod.Value]);
+					Lamps[I]->SetLightColor(PodCold[Pod.Value] ? FLinearColor(0.42f, 1.0f, 0.55f) : FLinearColor(1.0f, 0.62f, 0.22f));
 					break;
 				}
 			}

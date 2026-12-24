@@ -28,9 +28,27 @@ colony's spread, full of hives and insects, with a queen; a walk from where one 
 - `lairMesh` (24 m blocks, 0.4 m voxels): scooped walls; it only ever digs outwards from what one walks in.
 - `lairMouthLid`: the earth over the mouth. `lairMouthRocks`: about 30 boulders round and over it, and up every steep bare side.
 - `lairPieces`: eggs, cocoons, comb, resin ribs, glow pods, shells, bones, strings, roots from the lair kit
-  (`tools/lairkit/lairkit.py`, 27 pieces, art steps `lair-kit-models`, `lair-kit-art`). Hives are the game's own Hive building.
+  (`tools/lairkit/lairkit.py`, 30 pieces, art steps `lair-kit-models`, `lair-kit-art`). Hives are the game's own Hive building.
 - Unreal: `UInsectLairSubsystem`. Lamps only in the nearest pods (5 to 18 by quality). Console `InsectLair.Enable`, `InsectLair.Lights`.
   Overseer: Page Down from the ground shows the nest once somebody has been in.
+
+## What the hive grows (`lairGrowth`, cosmetic)
+The lair must feel alien: over the earth lies a wet, hardened hide, made by rule from the lair's own shape (`LairGrowth.cpp`), so every
+lair gets its own and nothing is saved.
+- Where: thick round mounds, eggs, combs, wrapped bodies and in the queen's, brood and nursery chambers; it runs out in ropes and fingers
+  along the tunnels; none in the first metres behind the mouth. The trodden middle of a floor stays mostly bare earth.
+- Shape: a second skin 5 to 35 cm off the wall, in ropes of three sizes; over head height it hangs in folds up to 65 cm. Tendons run from
+  wall to ceiling in bunches of 3 to 6, thin torn skins hang between them. Its edge dips under the earth, so there is no lip.
+- **It never enters a walker's space**: at most 3 cm on the walked floor, nothing further in than about 20 cm between shin and head.
+  A test checks it on the whole lair.
+- Slime: each corner knows how wet it is; slime fills the hollows, near mirror-smooth and green-yellow.
+- Drawn with M_LairHide and M_LairFilm (`LairHideCommandlet`, art step `lair-hide-art`) from one seamless square of 2.4 m baked by
+  `tools/lairkit/hide_tex.py` (art step `lair-hide-tex`: scanned willow bark and leather, plus sinews, veins and pores by rule).
+- Sacs of cold green light (`LK_sac_*`, `LairPiece::cold`) sit high on the walls where the hive breeds, against the pods' amber.
+
+## The mouth (`lairMouthLid`, `lairMouthRocks`)
+One rounded mass of earth, meshed like the lair itself, with the tunnel cut through it; its boulders are each sunk about a third into its
+surface and clear of the way in (tested).
 
 ## The queen
 
@@ -58,4 +76,3 @@ These pictures found faults no test had: guards inside the queen, a square block
 - Never compiled in Unreal. No smoke test yet, no rain running into the crater. Nobody has listened to the sounds yet: they
   were checked by level and spectrum only.
 - Walls can't be dug. The mounds are the ordinary Hive model.
-- In a fight insects that move may still overlap one another.

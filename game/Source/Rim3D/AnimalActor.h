@@ -313,10 +313,10 @@ private:
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
 	bool bWreckAsleep = false;
-	// How it stood when it died (bodies box top over the slab, cm) and its heaviest part's up axis then: a wreck that
+	// How it stood when it died (bodies box top over the slab, cm) and which way was up in its heaviest part's own frame: a wreck that
 	// still stands is helped down (CollapseWreck) a few times before it may sleep.
 	float WreckStandHeight = 0.0f;
-	FVector WreckChassisUp = FVector::UpVector;
+	FVector WreckChassisLocalUp = FVector::UpVector;
 	FName WreckChassisBone;
 	float WreckChassisHeight = 0.0f;  // its heaviest part over the slab when it died (cm): a belly-down wreck has sunk
 	FVector WreckFallWay = FVector::ForwardVector;
