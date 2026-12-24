@@ -73,17 +73,21 @@ def ways(body, frames):
     return out
 
 
+def solid(body):
+    """As the game measures it: the whole skin and none of what it wears (the preview's skin has no faces under clothes)."""
+    bare = next(p for p in body["parts"] if p["name"] == "skin")
+    return clipping().person(dict(body, parts=[dict(bare, f=np.arange(BODY_POINTS))]))
+
+
 def move(people, fps=30, name="scene", **scene):
     """people: [(body, [(D, X), ...])]. Gives for each person {part: (frames x points x 3 of how far each point moves, frames x points of how
     high its wrinkles stand)}, and says the cost. A part's "watch" is a finer set of its points to ask for instead (people_film.fine)."""
-    Solid, person = clipping().Solid, clipping().person
+    Solid = clipping().Solid
     os.makedirs(WORK, exist_ok=True)
     said, sizes = [], []
     for k, (body, frames) in enumerate(people):
-# As the game measures it: the whole skin and none of what it wears (the preview's skin has no faces under clothes).
-        bare = next(p for p in body["parts"] if p["name"] == "skin")
-        solid = person(dict(body, parts=[dict(bare, f=np.arange(BODY_POINTS))]))
-        tubes = np.array([solid.tubes(Solid.pose(d, x)) for d, x in frames], "f4")
+        tubes_ = solid(body)
+        tubes = np.array([tubes_.tubes(Solid.pose(d, x)) for d, x in frames], "f4")
         ways(body, frames).tofile(f"{WORK}/{name}_{k}.ways")
         tubes.tofile(f"{WORK}/{name}_{k}.tubes")
         worn = []

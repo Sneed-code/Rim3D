@@ -15,7 +15,7 @@ using WornJson = nlohmann::json;
 constexpr float kWornTwoPi = 6.2831853f;
 constexpr float kCapeWhole = 1.0f / 0.92f;  // the bodies come a little in, for garments cut close
 constexpr float kCapeStiff = 6.0f;
-constexpr float kCapeClear = 0.042f;  // metres a cape keeps off its wearer's own body: shirt and trousers are in between
+constexpr float kCapeClear = 0.050f;  // metres a cape keeps off its wearer's own body: shirt and trousers are in between
 
 float wornTurn(const Vec& p, float middleX, float middleY) {
     const float u = std::atan2(p.y - middleY, p.x - middleX) / kWornTwoPi;

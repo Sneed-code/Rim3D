@@ -82,6 +82,31 @@ def through(body, part, turn, at, moved):
     return deep, -points[:, 2].min()
 
 
+def poking(body, part, turn, at, moves, f):
+    """The points of what is worn under the cape that show through it: between them and the middle of their limb lies the cape."""
+    solid = poking.solid = getattr(poking, "solid", None) or people.solid(body)
+    tubes = np.array(solid.tubes(people.clipping().Solid.pose(turn, at)))
+    skinned = skin(body, turn, at)
+    cape = body["parts"][part]
+    tree = BVHTree.FromPolygons((skinned[part] + moves[part][0][f]).tolist(), [list(dict.fromkeys(q)) for q in cape["f"].tolist()])
+    a, bone = tubes[:, :3], tubes[:, 3:6] - tubes[:, :3]
+    out = []
+    for i, worn in enumerate(body["parts"]):
+        if i == part or "/clothes/" not in worn.get("dir", ""):
+            continue
+        p = skinned[i] + (moves[i][0][f] if i in moves else 0)
+        p = p[np.unique(worn["f"])]
+        t = np.clip(((p[:, None] - a) * bone).sum(2) / np.maximum((bone ** 2).sum(1), 1e-8), 0, 1)
+        on = a + bone * t[..., None]
+        near = (np.linalg.norm(p[:, None] - on, axis=2) - tubes[:, 6] - (tubes[:, 7] - tubes[:, 6]) * t).argmin(1)
+        for q, m in zip(p, on[np.arange(len(p)), near]):
+            way = Vector(q - m)
+            hit = tree.ray_cast(Vector(m), way.normalized(), way.length)
+            if hit[0] is not None:
+                out.append((way.length - hit[3], *q))
+    return np.array(out or [(0.0, 0, 0, 0)])
+
+
 def main():
     which, folder, *rest = sys.argv[sys.argv.index("--") + 1:]
     first, last, step = (int(x) for x in (rest + ["0", "9999", "1"][len(rest):])[:3])
@@ -107,10 +132,12 @@ def main():
     gusts = [dict(frame=60, lasts=0.5, at=[*(frames[0][1][I["pelvis"]][:2] + [-1.8, 1.6]), 0.3], along=[0, 0, 0], out=24.0, radius=6.0)] if which == "wind" else []
     moves = people.move([(body, frames)], name="cape_" + which + str(first), wind=list(scene["wind"]), ground=0.0, gusts=gusts)[0]
     if first > last:
-        body["parts"][part] = dict(made, v=fig.fine[part]["v"], W=fig.fine[part]["W"])
-        for f in range(0, count, 3):
+        body["parts"] = [dict(p, **{k: fig.fine[i][k] for k in ("v", "W", "f")}) if i in moves else p for i, p in enumerate(body["parts"])]
+        for f in range(0, count, max(step, 1)):
             deep, under = through(body, part, *frames[f], moves[part][0][f])
             print("frame %3d: %4d points in, deepest %.1f cm at %s; under the ground %.1f cm" % (f, (deep > 0.004).sum(), deep.max() * 100, np.round(made["v"][deep.argmax()] if len(deep) == len(made["v"]) else 0, 2), under * 100))
+            poke = poking(body, part, *frames[f], moves, f)
+            print("frame %3d: %4d points of clothes through, most %.1f cm at height %.2f" % (f, (poke[:, 0] > 0.002).sum(), poke[:, 0].max() * 100, poke[poke[:, 0].argmax(), 3]))
         return
     path = np.array([x[I["pelvis"]] for _, x in frames])
     smooth = np.array([path[max(0, f - 14):f + 15].mean(0) for f in range(count)])

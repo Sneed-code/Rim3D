@@ -62,14 +62,14 @@ A cape is found by its name (`"cape": true` in `assets/cloth_pieces.json`: Cape,
 **one open sheet** round the neck and over the shoulders. Fastened at the collar and a hand down its front edges, a little play over the shoulders, free below that: it trails a runner, falls over the head in a roll,
 lies on the ground and comes back down. No garment wears one yet (the janissary with the blue cape was replaced 2026-12-22); a new one needs only a mesh skinned to the chest with such a name.
 
-- It is swept along by the wearer's whole measured body (`Sheet::sweep`: from where each part was to where it is, so a fast leg doesn't pass through), keeps 4 cm off it for what is worn under it, more at the feet for
+- It is swept along by the wearer's whole measured body (`Sheet::sweep`: from where each part was to where it is, so a fast leg doesn't pass through), keeps 5 cm off it for what is worn under it, more at the feet for
   shoes, and lies over holstered weapons and packs (`ClothWornGear`). It stays above the ground (`Ground` in `CarryWorn`) and doesn't pass through itself (`Sheet::apart`).
 - A body part pushes it out without throwing it (no speed is gained by being deep in something), rubs by how hard it presses, and the sheet is only so stiff (`kCapeStiff`) that it stays calm at the
   half rate: stiffer ones trembled at the shoulders by a centimetre.
 - Cut one so that its front edges run back **over** the shoulders. An edge that hangs before the arm in the pose it is made in goes through that arm.
 - Cost, cloud, one core: about 3 to 4 ms for each 1/30 s in motion near the camera, half that past 4.5 m; asleep nothing.
 - Limits: it doesn't know chairs, beds and walls, the ground is level under it, and it hides nothing (a hood goes with the head).
-- `tools/cloth/cape_film.py walk|roll|wind` films one on a preview body and measures how deep it goes (first > last: only measures). Bodies there are measured from their skin alone, as in the game: measured with their
+- `tools/cloth/cape_film.py walk|roll|wind` films one on a preview body and measures how deep it goes into the skin, and which clothes under it show through (first > last: only measures). Bodies there are measured from their skin alone, as in the game: measured with their
   clothes on, the cape bumps into itself.
 
 ## Wrinkles
