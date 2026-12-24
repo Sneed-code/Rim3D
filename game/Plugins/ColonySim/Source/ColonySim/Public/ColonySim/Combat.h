@@ -778,6 +778,8 @@ public:
     bool hurtPawn(Entity pawn, DefId damageType, float amount, Rng& rng);
     // Takes the hit points off the pieces `result.wear` names; a piece at none is destroyed.
     void wearApparel(Entity pawn, const PawnHitResult& result);
+    // Leaves the hit's hole, slash or burn in every worn piece it went through (ClothMarks.h).
+    void tearClothes(Entity pawn, const PawnHitResult& result);
     // A raised shield took `amount` of a blow by its holder's guard (Elden Ring style melee, souls-combat.md): it wears
     // as for a blow it caught (1 hit point per absorbDivisor points) and ShieldBlocked goes out ("stopped" when `all`).
     void shieldTakes(Entity pawn, Entity shield, float amount, bool all, uint64_t seed);

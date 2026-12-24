@@ -198,6 +198,21 @@ bool AGoreGibActor::FollowLoose()
 	return true;
 }
 
+void AGoreGibActor::TickRag(float DeltaSeconds)
+{
+	const USimSubsystem* Source = Rag && GetWorld() ? GetWorld()->GetSubsystem<USimSubsystem>() : nullptr;
+	if (!Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector Metres = (GetActorLocation() - Source->GetWorldOrigin()) / 100.0;
+	const double Ground = Source->SimToWorld(static_cast<float>(Metres.X), static_cast<float>(Metres.Y), 0).Z;
+	if (!Rag->Tick(*this, DeltaSeconds, bAtRest, Ground))
+	{
+		Rag.Reset();
+	}
+}
+
 void AGoreGibActor::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
@@ -221,6 +236,7 @@ void AGoreGibActor::Tick(float DeltaSeconds)
 		SetActorScale3D(FVector(FMath::Max(Left, 0.01f)));
 		return;
 	}
+	TickRag(DeltaSeconds);
 	if (FollowLoose() || bAtRest)
 	{
 		return;

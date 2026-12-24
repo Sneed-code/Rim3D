@@ -6,6 +6,8 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Loose.h"
 
+#include "GoreRag.h"
+
 #include "GoreGibActor.generated.h"
 
 class UProceduralMeshComponent;
@@ -29,6 +31,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/** The clothes left on it hang, flutter and settle by themselves until they lie still (GoreRag.h). */
+	void SetRag(TUniquePtr<FGoreRag> InRag) { Rag = MoveTemp(InRag); }
+	bool HasRag() const { return Rag.IsValid(); }
 	/** Thrown: a speed in cm/s and a spin in degrees a second. `InRadius`: how far its middle rests over the ground, cm.
 	 *  `bInSplat`: it leaves a splat of blood where it first lands. */
 	void Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius, bool bInSplat);
@@ -75,6 +80,7 @@ public:
 private:
 	/** Moved by the one rule for loose things; false when that is off or can't take it yet: it flies by its own sums. */
 	bool FollowLoose();
+	void TickRag(float DeltaSeconds);
 	void Splat(const FVector& At);
 	void Smear(const FVector& At, const FVector& Flat);
 
@@ -98,4 +104,5 @@ private:
 	colony::loose::Kind MadeOf = colony::loose::Kind::Flesh;
 	float Kg = 0.0f;
 	uint32 LooseId = 0;
+	TUniquePtr<FGoreRag> Rag;
 };

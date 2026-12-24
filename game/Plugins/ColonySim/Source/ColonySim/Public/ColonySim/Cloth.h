@@ -92,10 +92,30 @@ struct Plane {
     float offset = 0.0f;
 };
 
+// A rounded thing of any outline, as a torn piece of a body: how far out it goes by the turn round its own upright axis and
+// the height along that. Cloth rests on it and hangs over its ends.
+struct Lump {
+    Vec middle;
+    Vec x{1.0f, 0.0f, 0.0f}, y{0.0f, 1.0f, 0.0f}, z{0.0f, 0.0f, 1.0f};
+    int around = 0, along = 0;
+    float low = 0.0f, high = 0.0f;  // along z
+    std::vector<float> radius;      // around x along, from low to high
+};
+
 struct Shapes {
     std::vector<Capsule> capsules;
     std::vector<Box> boxes;
     std::vector<Plane> planes;
+    std::vector<Lump> lumps;
+};
+
+// Moving air of its own on top of the wind: a blast, a rotor, a car or a runner going by. `out` blows away from `at`, `along` one way; full
+// within half its radius, nothing at its edge. Whoever makes it lets it die down (Gusts below).
+struct Gust {
+    Vec at;
+    Vec along;           // m/s
+    float out = 0.0f;    // m/s
+    float radius = 1.0f; // metres
 };
 
 // The wind a cloth feels: a steady part and eddies carried along by it. Repeats every `period` seconds when that is above 0.
@@ -104,18 +124,37 @@ struct Wind {
     float eddies = 0.35f;      // their speed against the steady part's
     float period = 0.0f;
     uint32_t seed = 1;
+    std::vector<Gust> gusts;
+};
+// A blow or a bullet: what lies within `radius` of `at` moves off at up to `speed` (m/s), once.
+struct Blow {
+    Vec at, speed;
+    float radius = 0.2f;
+};
+// What stirs the cloth of a place besides the wind and the bodies: gusts while they last, blows since the last step. World.
+struct Stir {
+    std::vector<Gust> gusts;
+    std::vector<Blow> blows;
 };
 COLONY_API Vec windAt(const Wind& wind, const Vec& at, float time);
 
 // Metres per second at the weather's strength 1: UWindSubsystem's 6, less what houses and ground take from it down here.
 constexpr float kWindMetres = 4.2f;
 
+// How a worn cloth sits. `slack`: how much longer its threads are than its place on the body, so it sags and wrinkles (0.03: 3 %).
+// `inner`: how far it can be pressed in under its own place before the body stops it (below 0: only the shapes given stop it).
+struct Fit {
+    float slack = 0.0f;
+    float inner = -1.0f;
+    float keep = 1.0f;  // the share of its sewn roundness it keeps of itself (0: limp, it lies flat where it can)
+};
+
 class COLONY_API Sheet {
 public:
     // A hung piece, flat in its frame, on a grid of cols x rows points.
     void hang(const Hang& hang, const Fabric& fabric, int cols, int rows, uint32_t seed);
     // A worn piece: its points as the body carries them, and how far each may leave that (0: sewn on). Rows run down.
-    void wear(const std::vector<Vec>& worn, const std::vector<float>& reach, const Fabric& fabric, int cols, int rows, bool round);
+    void wear(const std::vector<Vec>& worn, const std::vector<float>& reach, const Fabric& fabric, int cols, int rows, bool round, const Fit& fit = {});
 
     // Tears a worn piece (Rip as in Hang; u along its columns, v down its rows). What was torn stays torn.
     void rip(const Rip& rip);
@@ -126,6 +165,8 @@ public:
     // Whether the thread from (i, j) to (i + 1, j) is gone.
     bool torn(int i, int j) const { return cut(i, j, true); }
 
+    // Worn from here on, lying where the body has it: it was cut (its threads' lengths) as `wear` was given it.
+    void begin(const std::vector<Vec>& worn);
     // Where the body carries a worn piece now.
     void carry(const std::vector<Vec>& worn);
     // Puts the points somewhere, moving at `velocity` (empty: still).
@@ -133,6 +174,15 @@ public:
 
     // A rope round it at this height: what is there stays there.
     void tie(float z);
+
+    // Which way and how hard it is pulled down, m/s2: turned and lessened for cloth on something that tumbles.
+    void pull(const Vec& gravity) { gravity_ = gravity; }
+    // A blow, a bullet, a brush: what lies within `radius` of `at` moves off at up to `speed` (m/s).
+    void knock(const Vec& at, const Vec& speed, float radius);
+    // The speed of its fastest point against where it is carried, m/s: near 0 it lies still and needs no more steps.
+    float fastest() const;
+    // Takes speed out of it all: what has lain a while creeps to its rest instead of trembling on.
+    void calm(float share);
 
     void step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps);
 
@@ -170,18 +220,25 @@ private:
     void air(float time, const Wind& wind);
     void blow(float h);
     void collide(const Shapes& shapes);
+    void press(float share);
     void apart();
+    void under();
     bool cut(int i, int j, bool down) const;
     int at(int i, int j) const { return j * cols_ + i; }
 
     int cols_ = 0, rows_ = 0;
     bool round_ = false;
     bool bulky_ = false;
+    int bar_ = 0;  // the row on the front bar of an awning, whose last part hangs free (0: none)
     float reachOwn_ = 0.0f;
     Fabric fabric_;
     Shapes own_;
     std::vector<Vec> air_;
     std::vector<Vec> p_, last_, v_, flat_, worn_, wornLast_;
+    Fit fit_;
+    Vec gravity_{0.0f, 0.0f, -9.81f};
+    std::vector<Vec> outward_;
+    float pressStep_ = 0.1f;
     std::vector<float> reach_, mass_, inverse_;
     std::vector<uint8_t> held_;
     std::vector<Link> links_;

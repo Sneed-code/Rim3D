@@ -149,6 +149,7 @@ struct CombatModel {
     std::vector<Gun> guns;          // by Things DefId value
     std::vector<Apparel> apparel;   // by Things DefId value
     std::vector<Bullet> bullets;    // by Projectiles DefId value
+    std::vector<uint8_t> clothMark;    // by DamageTypes DefId value: the ClothMarkKind it leaves in clothes and one, 0 none
     std::vector<ArmorKind> armorKind;  // by DamageTypes DefId value: the mix's main physical class (weapon stuff factors)
     std::vector<DamageMix> mix;        // by DamageTypes DefId value: `mix`
     std::vector<DamageMix> blastMix;   // `explosionMix`, else `mix`: the same type set off by an explosion
@@ -350,6 +351,7 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
     bullets.resize(defs.size());
     armorKind.resize(defs.size(), ArmorKind::None);
     mix.resize(defs.size());
+    clothMark.resize(defs.size(), 0);
     blastMix.resize(defs.size());
     kinds.resize(defs.size());
     blast.resize(defs.size());
@@ -485,6 +487,8 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
         const Def& def = defs.get(id);
         const DamageMix m = DamageMix::read(def, "mix");
         mix[id.value] = m;
+        const std::string tears = def.text("cloth", "");
+        clothMark[id.value] = tears == "Hole" ? 1 : tears == "Slash" ? 2 : tears == "Burn" ? 3 : tears == "Rip" ? 4 : 0;
         blastMix[id.value] = def.has("explosionMix") ? DamageMix::read(def, "explosionMix") : m;
         armorKind[id.value] = m.share[1] > 0.0f && m.share[1] >= m.share[0] ? ArmorKind::Sharp
                               : m.share[0] > 0.0f                           ? ArmorKind::Blunt
@@ -4391,8 +4395,60 @@ void CombatSystem::wearApparel(Entity pawn, const PawnHitResult& result) {
         e.message = result.deflected ? "stopped" : "softened";
         events_->push_back(std::move(e));
     }
+    tearClothes(pawn, result);
     for (const auto& [item, points] : result.wear) {
         damageApparel(pawn, item, points);
+    }
+}
+
+void CombatSystem::tearClothes(Entity pawn, const PawnHitResult& result) {
+    entt::registry& reg = things_.registry();
+    const Gear* gear = reg.try_get<Gear>(pawn);
+    if (gear == nullptr || gear->apparel.empty() || result.part < 0 || !result.damageType.valid() ||
+        result.damageType.value >= model_->clothMark.size() || model_->clothMark[result.damageType.value] == 0) {
+        return;
+    }
+    const CombatModel::Kind* kind = model_->kind(reg.get<Thing>(pawn).def);
+    if (kind == nullptr || result.part >= static_cast<int>(kind->parts.size()) || (result.shieldBlocked && result.deflected)) {
+        return;
+    }
+    // The part itself, or the outside part round it that clothes know (a hand's arm is not under a sleeve: only its own groups).
+    int part = result.part;
+    while (part >= 0 && kind->parts[static_cast<size_t>(part)].inside) {
+        part = kind->parts[static_cast<size_t>(part)].parent;
+    }
+    if (part < 0) {
+        return;
+    }
+    const BodyPartInfo& info = kind->parts[static_cast<size_t>(part)];
+    const auto is = [&info](const char* group) { return std::find(info.groups.begin(), info.groups.end(), group) != info.groups.end(); };
+    const bool left = info.label.find("left") != std::string::npos;
+    uint32_t mixed = entt::to_integral(pawn) * 0x9e3779b9U ^ static_cast<uint32_t>(std::lround(result.amount * 64.0f)) * 0x85ebca6bU ^ static_cast<uint32_t>(part) * 0xc2b2ae35U;
+    ClothMark mark;
+    mark.kind = static_cast<ClothMarkKind>(model_->clothMark[result.damageType.value] - 1);
+    mark.place = is("Arms") || is("Shoulders") ? (left ? ClothPlace::LeftArm : ClothPlace::RightArm)
+                 : is("Legs")                  ? (left ? ClothPlace::LeftLeg : ClothPlace::RightLeg)
+                 : is("Neck")                  ? ClothPlace::Neck
+                 : is("Torso")                 ? ClothPlace::Torso
+                                               : ClothPlace::Head;
+    const float hard = std::max(result.amount, 1.0f);
+    const float size = mark.kind == ClothMarkKind::Hole ? 5.0f + 0.25f * hard : mark.kind == ClothMarkKind::Slash ? 25.0f + 2.5f * hard : 12.0f + 1.6f * hard;
+    // From the outermost piece in: what a layer stops does not reach the ones under it.
+    for (size_t n = gear->apparel.size(); n-- > 0;) {
+        const Entity item = gear->apparel[n];
+        const DefId def = reg.get<Thing>(item).def;
+        if (apparelStats_->isShield(def) ||
+            std::none_of(info.groups.begin(), info.groups.end(), [&](const std::string& group) { return apparelStats_->covers(def, group); })) {
+            continue;
+        }
+        ClothMarks& on = reg.get_or_emplace<ClothMarks>(item);
+        mixed = (mixed ^ (mixed >> 15)) * 0x2c1b3c6dU + static_cast<uint32_t>(on.marks.size()) * 97U;
+        mark.seed = static_cast<uint16_t>((mixed ^ (mixed >> 13)) & 0xffffU);
+        mark.size = static_cast<uint8_t>(std::clamp(size * (0.8f + 0.4f * static_cast<float>(mark.seed & 255U) / 255.0f), 4.0f, mark.kind == ClothMarkKind::Hole ? 16.0f : 100.0f));
+        addClothMark(on, mark);
+        if (result.deflected || (result.amount < 2.0f && apparelStats_->gearKind(def) == GearKind::Armour)) {
+            return;
+        }
     }
 }
 

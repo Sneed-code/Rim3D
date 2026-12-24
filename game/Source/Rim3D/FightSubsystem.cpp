@@ -24,6 +24,7 @@
 
 #include "BloodSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "ClothSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/DecalComponent.h"
@@ -3233,6 +3234,11 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 			}
 		}
 		GorePushRadial(GetWorld(), At, 45.0f, Speed * 0.4f, Dir * Speed);
+		// Clothes, curtains and flags give where it lands.
+		if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
+		{
+			Cloth->Knock(At, Dir * (0.8f * Speed), 24.0f);
+		}
 	}
 	if (!EffectsOn())
 	{
@@ -3569,6 +3575,11 @@ void UFightSubsystem::PushSeveredPieces(const FVector& From, const FVector& To, 
 	}
 	// Gibs, organs and guts on the line too.
 	GorePushLine(GetWorld(), From, To, Dir, Damage);
+	// And the cloth where it hit, or that it went through on its way.
+	if (UClothSubsystem* const Cloth = GetWorld()->GetSubsystem<UClothSubsystem>())
+	{
+		Cloth->Shot(From, To, Dir, Damage);
+	}
 }
 
 void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
