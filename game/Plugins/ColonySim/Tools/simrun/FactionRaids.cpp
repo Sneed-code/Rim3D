@@ -207,8 +207,37 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
     std::vector<char> home(raiders.size(), 0);
     bool over = false;
     bool ate = false;
+    // The creature some raids bring (a faction's `brings`): how it fared.
+    Entity beast = kNoEntity;
+    int beastSteps = 0;
+    int beastHits = 0;
+    int beastFelled = 0;
+    std::vector<Entity> bitten;
+    const auto watchBeast = [&](int i) {
+        if (beast == kNoEntity && i % 30 == 0) {
+            for (const auto [e, thing, fighter] : sim.things().registry().view<const Thing, const Fighter>().each()) {
+                beast = sim.defs().get(thing.def).text("race.intelligence") == "Horror" ? e : beast;
+            }
+        }
+        beastSteps += beast != kNoEntity && sim.things().spawned(beast) && !sim.health().incapacitated(beast) ? 1 : 0;
+        for (size_t b = bitten.size(); b-- > 0;) {
+            if (!sim.things().exists(bitten[b]) || sim.health().incapacitated(bitten[b])) {
+                ++beastFelled;
+                bitten.erase(bitten.begin() + static_cast<std::ptrdiff_t>(b));
+            }
+        }
+        for (const Event& e : sim.events()) {
+            if (e.type == EventType::MeleeHit && beast != kNoEntity && e.thing == beast) {
+                ++beastHits;
+                if (std::find(bitten.begin(), bitten.end(), e.target) == bitten.end() && !sim.health().incapacitated(e.target)) {
+                    bitten.push_back(e.target);
+                }
+            }
+        }
+    };
     for (int i = 0; i < (scouts ? kLookSteps : kRaidLimit) && !over; ++i) {
         sim.step();
+        watchBeast(i);
         for (const Event& e : sim.events()) {
             if (e.type == EventType::RaidDeed) {
                 out.blown += e.message == "blown" ? 1 : 0;
@@ -236,6 +265,16 @@ Outcome fight(uint64_t seed, int base, const std::string& faction, float points,
             const bool carries = way == RaidStrategy::Thieves || way == RaidStrategy::Kidnappers || way == RaidStrategy::Abductors || way == RaidStrategy::Frenzy;
             over = !anyUp && !carries;
         }
+    }
+    for (int i = 0; beast != kNoEntity && i < 3600 && sim.things().spawned(beast) && !sim.health().incapacitated(beast); ++i) {
+        sim.step();  // it may stay on a while by itself
+        watchBeast(i);
+    }
+    if (beast != kNoEntity) {
+        const bool lives = sim.things().spawned(beast) && !sim.health().incapacitated(beast);
+        const bool gone = !sim.things().exists(beast) || !sim.things().spawned(beast);
+        std::fprintf(stderr, "beast: %s seed %llu, %d hits, %d of those it bit went down, %d s up, %s\n", kBases[base], static_cast<unsigned long long>(seed), beastHits,
+                     beastFelled, beastSteps / 30, lives ? "alive" : gone ? "left" : "killed");
     }
     sim.stepMany(60);  // the commander writes its lesson
     out.stuckOn = over || out.wiped > 0 || way == RaidStrategy::Siege ? 0 : 1;  // (a siege goes on for days)

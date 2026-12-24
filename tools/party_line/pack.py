@@ -177,7 +177,9 @@ def art():
              "strikeAt": {"Attack": 0.15, "AttackL": 0.15, "AttackBite": 0.13}, "strikes": ["Attack", "AttackL", "AttackBite"], "yaw": -90, "walkCm": round(pace["Walk"] * 100, 1), "gallopCm": round(pace["Run"] * 100, 1),
              "rig": {"legs": legs, "gait": RULES,
                      "carry": {"bow": {"Chest1": 0.30, "Chest2": 0.20, "Neck1": 0.08, "Neck2": 0.10, "Hind1": -0.45, "Hind2": -0.40}, "throw": {"Neck1": 15, "Neck2": 12, "Neck3": -16, "Ear": -8},
-                               "neckFrom": "Neck1", "neckTo": "Ear", "neckRoom": 0.135, "fingerNear": 34, "fingerFar": 46, "blendSeconds": 0.07, "turnDeg": 900, "climbs": True, "flesh": True}}}
+                               "neckFrom": "Neck1", "neckTo": "Ear", "neckRoom": 0.135, "fingerNear": 34, "fingerFar": 46, "blendSeconds": 0.07, "turnDeg": 900, "climbs": True, "flesh": [0.42, 0.25, 0.17]},
+                     # What a killing blow takes off it (the sim's front legs count as arms).
+                     "sever": {"head": ["Neck2"], "leftArm": ["FrontL_Mid"], "rightArm": ["FrontR_Mid"], "leftLeg": ["BackL_Mid"], "rightLeg": ["BackR_Mid"]}}}
     # A line of its own in each list, so the rest of the file stays as it is written.
     lines = [q for q in open(path).read().split("\n") if '"PartyGuess"' not in q]
     lines.insert(next(i for i, q in enumerate(lines) if q.strip().startswith('"imports": [')) + 1, "    " + json.dumps(entry) + ",")

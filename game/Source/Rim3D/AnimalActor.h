@@ -283,6 +283,14 @@ private:
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
 	/**
+	 * A creature of flesh killed (the Guess; docs/design/monsters.md "Dying"): what the killing blow struck is torn off,
+	 * cut open or burst, as the sim says (ThingView::severed). Raw ends are shapes of the shared gore (GoreStump), the
+	 * lost part flies as a real piece of it. Loaded already dead, it has its wounds and nothing flies.
+	 */
+	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
+	/** The SeveredBits already drawn on it. */
+	uint16 FleshTorn = 0;
+	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
 	 * (X), the chassis rides on the carrier's back and the last limbs fall off. False while it is not a wreck.

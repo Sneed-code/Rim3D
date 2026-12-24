@@ -52,6 +52,7 @@
 #include "ColonySim/Mounds.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Fighters.h"
+#include "ColonySim/Hunter.h"
 #include "ColonySim/Gatherings.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/Raids.h"
@@ -520,6 +521,7 @@ struct SaveEntity {
     std::optional<Faction> faction;  // format 15 on
     std::optional<Fighter> fighter;  // format 15 on
     std::optional<Pounce> pounce;    // section "fighters" 7 (the remnant reaper's pounce)
+    std::optional<Hunter> hunter;    // section "hunters" (a hunting monster's)
     std::optional<Suicide> suicide;  // section "fighters" 8 (the hunter-killer drone's fuse)
     std::optional<PawnLooks> looks;  // format 16 on
     std::optional<Magazine> magazine;  // format 17 on
@@ -2614,7 +2616,7 @@ void saveHealthPart(Ar& ar, SaveHealth& h) {
     ar.list("missing", h.missing, [&](MissingPart& m) {
         ar.value("part", m.part);
         ar.value("tendQuality", m.tendQuality);
-        ar.require(m.tendQuality >= -1.0f && m.tendQuality < 1.0e3f, "the save file has an impossible tend quality");
+        ar.require(m.tendQuality >= -2.0f && m.tendQuality < 1.0e3f, "the save file has an impossible tend quality");
     });
     if (ar.sectionVersion() >= 5) {
         ar.list("added", h.added, [&](SaveAddedPart& a) {
@@ -3567,6 +3569,23 @@ void savePouncePart(Ar& ar, Pounce& p) {
     ar.value("dirY", p.dirY);
     ar.value("perStep", p.perStep);
     ar.require(p.stepsLeft >= 0 && p.stepsLeft < 100000 && p.perStep >= 0.0f && p.perStep < 10.0f, "the save file has an impossible pounce");
+}
+
+template <typename Ar>
+void saveHunterPart(Ar& ar, Hunter& p) {
+    int phase = static_cast<int>(p.phase);
+    ar.value("phase", phase);
+    ar.require(phase >= 0 && phase <= static_cast<int>(HuntPhase::Away), "the save file has an unknown part of a hunt");
+    p.phase = static_cast<HuntPhase>(phase);
+    ar.value("prey", p.prey);
+    ar.value("hasLair", p.hasLair);
+    ar.group("lair", [&] { saveCell(ar, p.lair); });
+    ar.value("until", p.until);
+    ar.value("aloneSince", p.aloneSince);
+    ar.value("wholeAtStrike", p.wholeAtStrike);
+    ar.value("breaks", p.breaks);
+    ar.value("fromX", p.fromX);
+    ar.value("fromY", p.fromY);
 }
 
 template <typename Ar>
@@ -5217,6 +5236,9 @@ void saveSections(Ar& ar, SaveData& d) {
     });
     ar.section("punted", 1, [&] {  // crawlers a blast threw, lying still a moment
         saveParts(ar, "punted", e, &SaveEntity::punted, [&](BlastPunted& p) { savePuntedPart(ar, p); });
+    });
+    ar.section("hunters", 1, [&] {
+        saveParts(ar, "hunter", e, &SaveEntity::hunter, [&](Hunter& p) { saveHunterPart(ar, p); });
     });
     ar.section("doors", 1, [&] {
         saveParts(ar, "door", e, &SaveEntity::door, [&](Door& door) { saveDoorPart(ar, door); });
@@ -7806,6 +7828,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const Fighter* fighter = reg.try_get<Fighter>(e)) {
         out.fighter = *fighter;
     }
+    if (const Hunter* hunter = reg.try_get<Hunter>(e)) {
+        out.hunter = *hunter;
+    }
     if (const Pounce* pounce = reg.try_get<Pounce>(e)) {
         out.pounce = *pounce;
     }
@@ -8664,6 +8689,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.fighter) {
         reg.emplace<Fighter>(entity, *e.fighter);
+    }
+    if (e.hunter) {
+        reg.emplace<Hunter>(entity, *e.hunter);
     }
     if (e.pounce) {
         reg.emplace<Pounce>(entity, *e.pounce);

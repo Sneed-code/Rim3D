@@ -17,6 +17,7 @@
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
+#include "ColonySim/Hunter.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Landing.h"
 #include "ColonySim/Flight.h"
@@ -407,8 +408,20 @@ void raidBeastStep(Things& things, Map& map, FighterSystem& fighters, HealthSyst
         const bool company = std::any_of(squads.begin(), squads.end(), [&, own = side](const Squad& s) {
             return sideOf(s.faction) == own && s.state != SquadState::Rout && !s.members.empty();
         });
+        Hunter* hunter = reg.try_get<Hunter>(e);
         if (company || !things.spawned(e) || health.incapacitated(e)) {
+            if (company && hunter != nullptr) {
+                hunter->aloneSince = 0;
+            }
             continue;
+        }
+        // A hunter fights on by itself a while: nobody called it off yet.
+        if (hunter != nullptr) {
+            hunter->aloneSince = hunter->aloneSince == 0 ? at : hunter->aloneSince;
+            const double stays = defs.get(reg.get<Thing>(e).def).number("race.hunter.aloneSeconds") * 30.0;
+            if (static_cast<double>(at - hunter->aloneSince) < stays) {
+                continue;
+            }
         }
         const CellPos from = cellOf(reg.get<Position>(e));
         const int w = map.width();

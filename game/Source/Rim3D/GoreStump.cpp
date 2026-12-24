@@ -128,7 +128,7 @@ UProceduralMeshComponent* GoreMakeStump(AActor* Owner, USceneComponent* Parent, 
 	Cut.lift = bOutline ? 0.0f : (DomeCm >= 0.0f ? FMath::Min(DomeCm, R) : (bClothed ? FMath::Max(GGoreClothLift.GetValueOnGameThread(), 0.0f) * R : 0.0f));
 	Cut.clothOuter = bClothed ? ClothOuter : 1.0f;
 	Cut.skin = goreshape::C4(Skin.R, Skin.G, Skin.B, 0.3f);
-	Cut.kind = Kind == EGoreStumpKind::Neck ? goreshape::CutKind::Neck : (Kind == EGoreStumpKind::TwoBones ? goreshape::CutKind::TwoBones : goreshape::CutKind::OneBone);
+	Cut.kind = Kind == EGoreStumpKind::Neck ? goreshape::CutKind::Neck : (Kind == EGoreStumpKind::TwoBones ? goreshape::CutKind::TwoBones : (Kind == EGoreStumpKind::Meat ? goreshape::CutKind::None : goreshape::CutKind::OneBone));
 	Cut.seed = static_cast<uint32>(Seed);
 	Cut.edge = [Outline, bOutline, R](float Theta, float& OutRadius, float& OutHeight)
 	{
