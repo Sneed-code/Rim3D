@@ -8,7 +8,8 @@ namespace MindArtData
 	inline const TCHAR* const Folder = TEXT("/Game/Rim3D/Generated/Mind");
 	inline const TCHAR* const OutlineMaterial = TEXT("/Game/Rim3D/Generated/Mind/M_MindOutline.M_MindOutline");
 	inline const TCHAR* const FieldMaterial = TEXT("/Game/Rim3D/Generated/Mind/M_MindField.M_MindField");
-	inline const TCHAR* const DotMaterial = TEXT("/Game/Rim3D/Generated/Mind/M_MindDot.M_MindDot");
+	/** The aim of every spell (USpellGuideSubsystem; its look is written in Rim3DEditor/SpellGuideShader.h). */
+	inline const TCHAR* const GuideMaterial = TEXT("/Game/Rim3D/Generated/Mind/M_SpellGuide.M_SpellGuide");
 
 	/** Custom stencil values, clear of the overseer's (1 to 4) and the painted skin's (77). */
 	constexpr int32 StencilCan = 41;    // it could be lifted
