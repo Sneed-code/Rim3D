@@ -44,5 +44,7 @@ Fixed, each with a test:
     They walk at their own pace, round trees by the shortest way and round the map's corners (docs/design/outland.md).
 28. A crowd round a live torn wire was still shocked again and again (fix 21 only helped who was alone), and people went back to a bed,
     a building site or a meal beside it until they died. A shock throws them clear now and they keep away from what lies there.
+29. People went one after another to help the wounded who lay under the gun of an old ruin and were shot down there (7 of 14 in the
+    jungle game). They keep out of its sights now unless the player orders it; behind a wall the wounded are fetched (docs/design/field-care.md).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
