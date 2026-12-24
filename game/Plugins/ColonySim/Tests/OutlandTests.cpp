@@ -5,6 +5,7 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
+#include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Outland.h"
@@ -256,6 +257,43 @@ TEST_CASE("outland: a colonist left out there walks home by itself, and a hungry
     OUTLAND_REQUIRE(o != nullptr);
     CHECK(o->leg == OutingLeg::Home);
     CHECK(o->byItself);
+}
+
+// Soak, home map 500 seed 515 day 2: a colonist sent out had a breakdown there, stood still for ten hours and died of an infection.
+TEST_CASE("outland: a colonist who has a mental break out there walks home first and has it there") {
+    Sim sim(outlandSettings(), outlandDefs());
+    sim.stepMany(5);
+    const Entity pawn = outlandColonist(sim);
+    OUTLAND_REQUIRE(pawn != kNoEntity);
+    float tx = 0.0f;
+    float ty = 0.0f;
+    OUTLAND_REQUIRE(outlandOpenPoint(sim, 12.0f, tx, ty));
+    sim.submit(OutingCommand{pawn, tx, ty});
+    const entt::registry& reg = sim.things().registry();
+    bool waiting = false;
+    for (int i = 0; i < 9000 && !waiting; ++i) {
+        sim.step();
+        const Outing* o = reg.try_get<Outing>(pawn);
+        waiting = o != nullptr && o->leg == OutingLeg::Waiting;
+    }
+    OUTLAND_REQUIRE(waiting);
+    sim.submit(StartMentalBreakCommand{pawn, "WanderSad"});
+    sim.step();
+    OUTLAND_REQUIRE(reg.all_of<MentalBreaker>(pawn));
+    OUTLAND_REQUIRE(reg.get<MentalBreaker>(pawn).active);
+    bool home = false;
+    for (int i = 0; i < 4000 && !home; ++i) {
+        sim.step();
+        const Position& p = reg.get<Position>(pawn);
+        home = !OutlandSystem::offMap(sim.map(), p.x, p.y);
+    }
+    CHECK(home);
+    CHECK(reg.get<MentalBreaker>(pawn).active);
+    // On the map the break has it again: it wanders and stays there.
+    sim.stepMany(300);
+    const Position& p = reg.get<Position>(pawn);
+    CHECK_FALSE(OutlandSystem::offMap(sim.map(), p.x, p.y));
+    CHECK_FALSE(reg.all_of<Outing>(pawn));
 }
 
 TEST_CASE("outland: somebody set down right against a tree out there gets away from it and comes home") {
