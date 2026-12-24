@@ -485,9 +485,20 @@ std::vector<float> damageTexels(const std::vector<WornPoint>& garment, const Wor
                 most = std::max(most, dot(garment[n].at - from, bone));
             }
         }
+        // The middle of its hem, and how wide it is round that: no wider, or an arm's reaches the flank beside it.
+        Vec middle;
+        float count = 0.0f;
         for (size_t n = 0; n < garment.size(); ++n) {
-            const Vec off = garment[n].at - from;
-            if (part[n] == limb && dot(off, bone) > most - 0.03f) {
+            if (part[n] == limb && dot(garment[n].at - from, bone) > most - 0.03f) {
+                middle = middle + garment[n].at;
+                count += 1.0f;
+            }
+        }
+        middle = middle * (1.0f / std::max(count, 1.0f));
+        middle = middle + bone * (most - dot(middle - from, bone));
+        for (size_t n = 0; n < garment.size(); ++n) {
+            const Vec off = garment[n].at - middle;
+            if (part[n] == limb && dot(off, bone) > -0.03f) {
                 wide = std::max(wide, length(off - bone * dot(off, bone)));
             }
         }
@@ -498,7 +509,7 @@ std::vector<float> damageTexels(const std::vector<WornPoint>& garment, const Wor
             }
         }
         if (frayed > 0.0f && most > 0.1f) {
-            put(from + bone * most, wide + 0.05f, bone * -1.0f, 5, frayed);
+            put(middle, std::sqrt(wide * wide + 0.045f * 0.045f), bone * -1.0f, 5, frayed);
         }
     }
     float low = std::numeric_limits<float>::max(), wide = 0.0f;
@@ -506,7 +517,9 @@ std::vector<float> damageTexels(const std::vector<WornPoint>& garment, const Wor
         low = part[n] == 4 ? std::min(low, garment[n].at.z) : low;
         wide = part[n] == 4 ? std::max(wide, std::sqrt(garment[n].at.x * garment[n].at.x + garment[n].at.y * garment[n].at.y)) : wide;
     }
-    if (frayed > 0.0f && wide > 0.0f) {
+    // (Where it goes on down the legs, their hems are its own.)
+    const bool bLegs = std::any_of(part.begin(), part.end(), [](int one) { return one == 2 || one == 3; });
+    if (frayed > 0.0f && wide > 0.0f && !bLegs) {
         put({0.0f, 0.0f, low}, wide + 0.05f, {0.0f, 0.0f, 1.0f}, 5, frayed);
     }
     return out;

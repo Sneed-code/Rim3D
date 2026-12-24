@@ -165,10 +165,10 @@ FClothDamage ClothDamageAt(int row, float3 p, float3 colour, float kind, float p
 			float scorch = 1.0f - DmgEase(0.9f, 2.1f, r);
 			float charred = 1.0f - DmgEase(0.72f, 1.12f, r);
 			float hole = bPlate ? 0.0f : 1.0f - DmgEase(0.50f, 0.58f, r);
-			float ash = DmgEase(0.52f, 0.60f, r) * (1.0f - DmgEase(0.62f, 0.78f, r));
+			float ash = DmgEase(0.52f, 0.66f, r) * (1.0f - DmgEase(0.66f, 0.95f, r)) * DmgEase(-0.05f, 0.35f, DmgNoise(p.x * 210.0f, p.y * 210.0f, p.z * 210.0f + seed) - 0.45f);
 			mark.Colour = lerp(mark.Colour, lerp(mark.Colour * 0.35f, DamageRow(0.055f, 0.030f, 0.014f), 0.6f), scorch * 0.9f);
 			mark.Colour = lerp(mark.Colour, black, charred * 0.95f);
-			mark.Colour = lerp(mark.Colour, DamageRow(0.11f, 0.105f, 0.10f), ash * (0.35f + 0.65f * DmgClamp(rag * 2.0f + 0.5f)));
+			mark.Colour = lerp(mark.Colour, DamageRow(0.085f, 0.078f, 0.072f), ash * (0.35f + 0.65f * DmgClamp(rag * 2.0f + 0.5f)));
 			mark.Colour = lerp(mark.Colour, inside, hole);
 			mark.Rough = mark.Rough + 0.12f * charred;
 		}
@@ -189,9 +189,20 @@ FClothDamage ClothDamageAt(int row, float3 p, float3 colour, float kind, float p
 			float up = along + 0.012f * wide;
 			float deep = 0.010f + 0.030f * own * (0.4f + 1.2f * DmgNoise(p.x * 26.0f + seed, p.y * 26.0f, 1.0f));
 			float frayed = own * (1.0f - DmgEase(0.35f * deep, deep, up));
+			// (Not what hangs on below it: a shirt's hem over the trousers sewn to it.)
+			frayed = frayed * DmgEase(-0.022f, -0.010f, up);
 			if (frayed > 0.0f && !bPlate)
 			{
-				float round = atan2(dy, dx) * 160.0f + 3.0f * wide;
+				// Round the hem, whichever way the limb points.
+				float ex = b.z;
+				float ez = -b.x;
+				float el = sqrt(ex * ex + ez * ez);
+				ex = el > 0.01f ? ex / el : 1.0f;
+				ez = el > 0.01f ? ez / el : 0.0f;
+				float fx = b.y * ez;
+				float fy = b.z * ex - b.x * ez;
+				float fz = -b.y * ex;
+				float round = atan2(dx * fx + dy * fy + dz * fz, dx * ex + dz * ez) * 160.0f + 3.0f * wide;
 				float strand = lerp(0.55f, DmgThread(round, seed, 0.72f), fine);
 				mark.Colour = lerp(mark.Colour, bHide ? lerp(mark.Colour, fresh, 0.6f) : lerp(inside, fresh, strand), frayed * (bHide ? 0.6f : 0.85f));
 			}
