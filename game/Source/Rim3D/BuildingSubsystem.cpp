@@ -15,6 +15,7 @@
 #include "IsmDiff.h"
 #include "LampShared.h"
 #include "LevelsSubsystem.h"
+#include "LooseSubsystem.h"
 #include "PropAnims.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -739,6 +740,70 @@ UStaticMesh* UBuildingSubsystem::GetItemMesh(colony::DefId Def)
 		return nullptr;
 	}
 	return Looks[LookId].Fixed ? Looks[LookId].Fixed : Looks[LookId].All;
+}
+
+UStaticMesh* UBuildingSubsystem::LayItem(const colony::ThingView& View, TArray<FTransform>& Out)
+{
+	Out.Reset();
+	const FDefLook* DefLook = LookOfDef(View.def);
+	const int32 LookId = DefLook && DefLook->bItem && View.storeOn == colony::kNoEntity ? GetLook(View.def, colony::DefId()) : -1;
+	if (LookId < 0 || !Looks[LookId].Fixed || !BuiltSim)
+	{
+		return nullptr;
+	}
+	const ULooseSubsystem* Loose = GetWorld()->GetSubsystem<ULooseSubsystem>();
+	const colony::Map& Map = BuiltSim->map();
+	const auto GroundAt = [&Map, &View](float Xm, float Ym) { return Map.heightAt(Xm, Ym, View.level); };
+	const float Under = GroundAt(View.x, View.y);
+	const int32 Pieces = BldPieces(DefLook->MaxPieces, DefLook->StackLimit, View.stackCount);
+	const uint64 Seed = BldMix(static_cast<uint64>(static_cast<uint32>(View.id)) + 0x51ED27ULL);
+	for (int32 P = 0; P < Pieces; ++P)
+	{
+		// Shot, kicked or blown about: it lies as it came to rest (docs/design/loose-things.md).
+		if (FTransform Lies; Loose && Loose->GetItemPose(View.id, P, View.x, View.y, Lies))
+		{
+			Out.Add(Lies);
+			continue;
+		}
+		const uint64 H = BldMix(Seed + static_cast<uint64>(P) * 7919ULL);
+		const float J1 = (static_cast<float>(H & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
+		const float J2 = (static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
+		const float Yaw = static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f * 360.0f;
+		// Pieces sit in a 2 x 2 square, then pile on top of it.
+		const int32 Slot = P % 4;
+		const float OffsetX = Pieces > 1 ? ((Slot & 1) ? 17.0f : -17.0f) : 0.0f;
+		const float OffsetY = Pieces > 1 ? ((Slot & 2) ? 15.0f : -15.0f) : 0.0f;
+		const float Lift = static_cast<float>(P / 4) * DefLook->LayerCm;
+		FVector Location(View.x * 100.0f + OffsetX + J1, View.y * 100.0f + OffsetY + J2, View.z * 100.0f + Lift);
+		FQuat Turned(FVector::UpVector, FMath::DegreesToRadians(static_cast<double>(Yaw)));
+		// On a slope it lies along the slope, on the ground under its own place, not level in the air. (A step or an edge is
+		// no slope.)
+		const float Xm = static_cast<float>(Location.X) * 0.01f;
+		const float Ym = static_cast<float>(Location.Y) * 0.01f;
+		const float Here = GroundAt(Xm, Ym) - Under;
+		const float SlopeX = (GroundAt(Xm + 0.15f, Ym) - GroundAt(Xm - 0.15f, Ym)) / 0.3f;
+		const float SlopeY = (GroundAt(Xm, Ym + 0.15f) - GroundAt(Xm, Ym - 0.15f)) / 0.3f;
+		if (FMath::IsFinite(Here) && FMath::Abs(Here) < 0.35f && FMath::Abs(SlopeX) < 0.9f && FMath::Abs(SlopeY) < 0.9f)
+		{
+			Location.Z += Here * 100.0f;
+			Turned = FQuat::FindBetweenNormals(FVector::UpVector, FVector(-SlopeX, -SlopeY, 1.0).GetSafeNormal()) * Turned;
+		}
+		Out.Add(FTransform(Turned, Location));
+	}
+	return Looks[LookId].Fixed;
+}
+
+UInstancedStaticMeshComponent* UBuildingSubsystem::GetItemComponent(const colony::ThingView& View)
+{
+	const int32 LookId = bBuilt && LookOfDef(View.def) && !HiddenThings.Contains(static_cast<uint32>(entt::to_integral(View.id))) ? GetLook(View.def, colony::DefId()) : -1;
+	const int32 ChunkX = BldChunkOf(View.x);
+	const int32 ChunkY = BldChunkOf(View.y);
+	if (LookId < 0 || ChunkX < 0 || ChunkY < 0 || ChunkX >= ChunksX || ChunkY >= ChunksY || !Chunks.IsValidIndex(ChunkIndex(View.level, ChunkX, ChunkY)))
+	{
+		return nullptr;
+	}
+	UInstancedStaticMeshComponent* const* Found = Chunks[ChunkIndex(View.level, ChunkX, ChunkY)].Components.Find(LookId * BldVariants + BldFixed);
+	return Found ? *Found : nullptr;
 }
 
 void UBuildingSubsystem::FindDrawn(const colony::ThingView& View, TArray<TPair<UInstancedStaticMeshComponent*, int32>>& Out)
@@ -1929,21 +1994,11 @@ void UBuildingSubsystem::RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, c
 					continue;
 				}
 			}
-			const int32 Pieces = BldPieces(DefLook->MaxPieces, DefLook->StackLimit, View.stackCount);
-			const uint64 Seed = BldMix(static_cast<uint64>(static_cast<uint32>(View.id)) + 0x51ED27ULL);
-			for (int32 P = 0; P < Pieces; ++P)
+			TArray<FTransform> Laid;
+			LayItem(View, Laid);
+			for (const FTransform& At : Laid)
 			{
-				const uint64 H = BldMix(Seed + static_cast<uint64>(P) * 7919ULL);
-				const float J1 = (static_cast<float>(H & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
-				const float J2 = (static_cast<float>((H >> 16) & 0xFFFF) / 65535.0f - 0.5f) * 10.0f;
-				const float Yaw = static_cast<float>((H >> 32) & 0xFFFF) / 65535.0f * 360.0f;
-				// Pieces sit in a 2 x 2 square, then pile on top of it.
-				const int32 Slot = P % 4;
-				const float OffsetX = Pieces > 1 ? ((Slot & 1) ? 17.0f : -17.0f) : 0.0f;
-				const float OffsetY = Pieces > 1 ? ((Slot & 2) ? 15.0f : -15.0f) : 0.0f;
-				const float Lift = static_cast<float>(P / 4) * DefLook->LayerCm;
-				const FVector Location(View.x * 100.0f + OffsetX + J1, View.y * 100.0f + OffsetY + J2, View.z * 100.0f + Lift);
-				Add(ItemLook, BldFixed, Mesh, false, true, false, FTransform(FRotator(0.0, Yaw, 0.0), Location));
+				Add(ItemLook, BldFixed, Mesh, false, true, false, At);
 			}
 			continue;
 		}

@@ -1,6 +1,7 @@
 #include "ShooterFeelSubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "KeyBindings.h"
+#include "LooseSubsystem.h"
 
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -773,6 +774,10 @@ void UShooterFeelSubsystem::SpawnChunks(const FVector& From, const FVector& Away
 		const FVector Spread = (Out + FVector(Random.FRandRange(-0.5f, 0.5f), Random.FRandRange(-0.5f, 0.5f), 0.0f)).GetSafeNormal();
 		Piece->SetPhysicsLinearVelocity(Spread * Speed * Random.FRandRange(0.5f, 1.1f) + FVector(0.0, 0.0, Random.FRandRange(150.0f, 520.0f)));
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(200.0f, 800.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::Kind::Stone);
+		}
 		FFeelDebris Entry;
 		Entry.Piece = Piece;
 		Entry.Start = From;
@@ -925,6 +930,10 @@ void UShooterFeelSubsystem::SpawnDebris(const FVector& Centre, float RadiusM, co
 		const FVector Velocity = Out * Speed + FVector(0.0, 0.0, Random.FRandRange(300.0f, 750.0f));
 		Piece->SetPhysicsLinearVelocity(Velocity);
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(200.0f, 900.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::Kind::Stone);
+		}
 		FFeelDebris Entry;
 		Entry.Piece = Piece;
 		Entry.Start = Centre;
@@ -1250,6 +1259,7 @@ void UShooterFeelSubsystem::UpdateDebris(float DeltaTime)
 	{
 		Fx = nullptr;
 	}
+	const ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld());
 	for (int32 Index = Debris.Num() - 1; Index >= 0; --Index)
 	{
 		FFeelDebris& Piece = Debris[Index];
@@ -1261,7 +1271,8 @@ void UShooterFeelSubsystem::UpdateDebris(float DeltaTime)
 		Piece.Age += DeltaTime;
 		const FVector Where = Piece.Piece->GetComponentLocation();
 		// Fast pieces trail dust for their first second (about 12 puffs a second each).
-		if (Fx && Piece.Age < 1.0f && Random.FRand() < DeltaTime * 12.0f && Piece.Piece->GetPhysicsLinearVelocity().SizeSquared() > 300.0 * 300.0)
+		if (Fx && Piece.Age < 1.0f && Random.FRand() < DeltaTime * 12.0f &&
+			(Loose ? Loose->GetVelocity(Piece.Piece.Get()) : Piece.Piece->GetPhysicsLinearVelocity()).SizeSquared() > 300.0 * 300.0)
 		{
 			Fx->AddDebrisTrail(Where, 25.0f);
 		}

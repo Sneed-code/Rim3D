@@ -32,6 +32,14 @@ public:
 	/** Roughly how far the piece reaches from its middle, cm (a bullet's line passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 12.0f); }
 	int32 GetPushes() const { return Pushes; }
+	/** The one rule for loose things moves it (ULooseSubsystem): shots, blows, blasts and feet reach it there. */
+	bool IsLoose() const { return LooseId != 0; }
+	uint32 GetLooseId() const { return LooseId; }
+	/** The points of the drawn skin as it is posed now (world, cm), every `Stride`th: what MeasureSkinLengthCm goes round. */
+	void GetSkinPoints(TArray<FVector>& Out, int32 Stride) const;
+	/** An elbow or a knee below the cut, which hangs a little and swings behind when the piece is knocked: `Rest`, the bone
+	 *  as posed (component space), and the axis it bends about, in its own space. */
+	void AddJoint(UPoseableMeshComponent* Mesh, FName Bone, const FTransform& Rest, const FVector& Axis) { Joints.Add({Mesh, Bone, Rest, Axis}); }
 	void AddMesh(UPoseableMeshComponent* Mesh) { Meshes.Add(Mesh); }
 	int32 GetMeshCount() const { return Meshes.Num(); }
 	bool IsAtRest() const { return bAtRest; }
@@ -52,6 +60,17 @@ public:
 	float MeasureSkinLengthCm(int32& OutVertices) const;
 
 private:
+	struct FJoint
+	{
+		TWeakObjectPtr<UPoseableMeshComponent> Mesh;
+		FName Bone;
+		FTransform Rest;
+		FVector Axis = FVector::ZeroVector;
+	};
+	/** It comes down for the first time: blood where it lands, drips from its open end. */
+	void Land(const FVector& At);
+	void SwingJoints();
+
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 	UPROPERTY()
@@ -66,4 +85,7 @@ private:
 	bool bAtRest = false;
 	bool bLanded = false;
 	int32 Pushes = 0;
+	uint32 LooseId = 0;
+	TArray<FJoint> Joints;
+	double Bent = 0.0;
 };

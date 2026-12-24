@@ -18,6 +18,7 @@
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
 #include "IsmDiff.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 
 namespace
@@ -185,6 +186,10 @@ UThingJoltSubsystem::FJolt* UThingJoltSubsystem::Touch(const colony::ThingView& 
 	FJolt Jolt;
 	if (View.category == colony::ThingCategory::Item)
 	{
+		if (ULooseSubsystem::Get(GetWorld()))
+		{
+			return nullptr;  // what lies loose moves by the one rule for loose things (docs/design/loose-things.md)
+		}
 		Jolt.Thing.kind = colony::JoltKind::Loose;
 		Jolt.Thing.massKg = FMath::Clamp(static_cast<float>(Sim->jobs().massOf(View.def)), 0.2f, 400.0f);
 	}

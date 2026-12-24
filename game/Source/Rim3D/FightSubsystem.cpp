@@ -46,6 +46,7 @@
 
 #include "ColonyHudStyle.h"
 #include "KeyBindings.h"
+#include "LooseSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
@@ -1168,6 +1169,7 @@ void UFightSubsystem::SpawnMachinePlates(const FVector& At, int32 Count, float S
 			}
 		}
 		Plate->SetRestAxis(FVector::UpVector);  // it comes to rest lying flat
+		Plate->SetMade(colony::loose::Kind::Metal);
 		Plate->Throw(Out * Random.FRandRange(350.0f, 650.0f), FRotator(Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-720.0f, 720.0f), Random.FRandRange(-360.0f, 360.0f)),
 			static_cast<float>(PlateScale.Z) * 50.0f + 0.5f, false);
 		Plate->SetLifeSpan(45.0f);
@@ -2087,6 +2089,7 @@ void UFightSubsystem::SpawnWoodChips(const FVector& At, const FVector& Back, int
 			}
 		}
 		Chip->SetRestAxis(FVector::UpVector);
+		Chip->SetMade(colony::loose::Kind::Wood);
 		Chip->Throw(Out * Random.FRandRange(250.0f, 600.0f), FRotator(Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-900.0f, 900.0f), Random.FRandRange(-600.0f, 600.0f)),
 			0.3f, false);
 		Chip->SetLifeSpan(25.0f);
@@ -3232,9 +3235,13 @@ void UFightSubsystem::SpawnMeleeImpact(colony::ProjectileHitKind Kind, colony::E
 	{
 		const FVector Dir = Direction.GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
 		const float Speed = FMath::Clamp(260.0f + 12.0f * FMath::Max(Amount, 0.0f), 260.0f, 700.0f);
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			SeveredPiecesPushed += Loose->Blow(At, 35.0f, Dir + FVector(0.0, 0.0, 0.3), FMath::Max(4.0f, Amount) * Loose->GetRules().blowNs);
+		}
 		for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 		{
-			if (ASeveredPieceActor* Piece = Pair.Value.Get(); Piece && FVector::Dist(Piece->GetActorLocation(), At) < Piece->GetReachCm() + 25.0f)
+			if (ASeveredPieceActor* Piece = Pair.Value.Get(); Piece && !Piece->IsLoose() && FVector::Dist(Piece->GetActorLocation(), At) < Piece->GetReachCm() + 25.0f)
 			{
 				Piece->Push(Dir * Speed + FVector(0.0, 0.0, Speed * 0.4f), At);
 				++SeveredPiecesPushed;
@@ -3540,12 +3547,17 @@ void UFightSubsystem::NoteExecution(colony::Entity Attacker, colony::Entity Vict
 
 void UFightSubsystem::PushSeveredPieces(const FVector& From, const FVector& To, const FVector& Dir, float Damage)
 {
+	// The first loose thing in its way takes it, whatever it is, by its own shape and weight.
+	if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()); Loose && Loose->Shot(From, To, Damage))
+	{
+		++SeveredPiecesPushed;
+	}
 	// A bullet whose line passes through a severed limb or head knocks it along (cosmetic: the sim's bullet goes on to
 	// what it hit). A rifle round sends a forearm about 2.5 m/s; more damage, harder.
 	for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 	{
 		ASeveredPieceActor* Piece = Pair.Value.Get();
-		if (!Piece)
+		if (!Piece || Piece->IsLoose())
 		{
 			continue;
 		}
@@ -3568,12 +3580,14 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 	UWorld* World = GetWorld();
 	TArray<AGoreGibActor*> Gibs;
 	AGoreGibActor::GetLive(World, Gibs);
+	// What the one rule for loose things moves is walked into and struck there, by its weight (ULooseSubsystem).
+	Gibs.RemoveAll([](const AGoreGibActor* Gib) { return Gib->IsLoose(); });
 	TArray<AGoreRopeActor*> Ropes;
 	AGoreRopeActor::GetLive(World, Ropes);
 	TArray<ASeveredPieceActor*> Pieces;
 	for (const TPair<uint32, TWeakObjectPtr<ASeveredPieceActor>>& Pair : SeveredPieces)
 	{
-		if (Pair.Value.IsValid())
+		if (Pair.Value.IsValid() && !Pair.Value->IsLoose())
 		{
 			Pieces.Add(Pair.Value.Get());
 		}

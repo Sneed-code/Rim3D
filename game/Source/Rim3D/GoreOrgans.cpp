@@ -424,7 +424,7 @@ void GorePushLine(UWorld* World, const FVector& From, const FVector& To, const F
 	{
 		const FVector Middle = Gib->GetActorLocation();
 		const FVector Closest = FMath::ClosestPointOnSegment(Middle, From, To);
-		if (FVector::Dist(Closest, Middle) <= Gib->GetReachCm())
+		if (!Gib->IsLoose() && FVector::Dist(Closest, Middle) <= Gib->GetReachCm())  // (a loose one is shot by its own shape: ULooseSubsystem::Shot)
 		{
 			Gib->Push(Dir.GetSafeNormal() * Speed + FVector(0.0, 0.0, Speed * 0.35f));
 		}
@@ -454,7 +454,7 @@ void GorePushRadial(UWorld* World, const FVector& At, float RadiusCm, float Spee
 	{
 		const FVector Offset = Gib->GetActorLocation() - At;
 		const float Away = static_cast<float>(Offset.Size());
-		if (Away < RadiusCm)
+		if (Away < RadiusCm && !Gib->IsLoose())  // (a loose one takes the blast or the blow by its weight: ULooseSubsystem)
 		{
 			const float Falloff = 1.0f - Away / RadiusCm;
 			Gib->Push((Offset.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector) + FVector(0.0, 0.0, 0.5)).GetSafeNormal() * Speed * Falloff + Bias * Falloff);
