@@ -148,9 +148,9 @@ class Victim(R.Fig):
         for i, (o, p) in enumerate(zip(list(s.o), s.b["parts"])):
             side = (s.rest[i] - s.cut) @ s.up; near = np.linalg.norm(np.cross(s.rest[i] - s.cut, s.up), axis=1) < .13
             if not (side > 0).any(): out.append(None); continue
-            pieces = []
+            pieces = []; at = s.cut - s.up * (9 if "/hair/" in p.get("dir", "") else 0)  # hair grows on the head and goes with it, however long
             for sign in (1, -1):
-                bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Vector(s.cut), plane_no=Vector(s.up * -sign), clear_outer=True)
+                bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], dist=1e-5, plane_co=Vector(at), plane_no=Vector(s.up * -sign), clear_outer=True)
                 me = o.data.copy(); bm.to_mesh(me); bm.free(); q = o.copy(); q.data = me; sc.collection.objects.link(q); v = np.array([x.co for x in me.vertices]).reshape(-1, 3)
                 if len(v) == 0: pieces.append(None); bpy.data.objects.remove(q); continue
                 d = np.empty((len(v), 2), int); g = np.empty((len(v), 2))
