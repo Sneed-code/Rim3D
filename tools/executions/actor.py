@@ -180,6 +180,17 @@ class Actor:
         if not s.lying: return deep
         flat = smooth((.9 - abs(unit(X[J["Neck"]] - X[0])[2])) / .3); return deep * (1 - flat) + flat * max(RAD[i] - X[i][2] for i in SOLID if i not in LIMBS)
 
+    @staticmethod
+    def on_knees(D, X):
+        """Someone hauled up kneels on the knees, not up on the toes: both go down to the ground, the insteps with them."""
+        KN = [J["LeftLeg"], J["RightLeg"]]; w = smooth((unit(X[J["Neck"]] - X[0])[2] - .35) / .3) * smooth((.19 - max(X[KN[0]][2], X[KN[1]][2])) / .05)
+        if w <= 0: return
+        X[:, 2] -= w * (min(X[KN[0]][2], X[KN[1]][2]) - .055)
+        for S in ("Left", "Right"):
+            a, b, c = J[S + "UpLeg"], J[S + "Leg"], J[S + "Foot"]; v = X[b] - X[a]; long = np.linalg.norm(v); z = max(-long * .97, v[2] - w * max(0, X[b][2] - .055)); f = np.array([v[0], v[1], 0]); m = np.linalg.norm(f)
+            if m > 1e-3: swing(D, X, a, between(v, f / m * np.sqrt(long * long - z * z) + [0, 0, z]))
+            up_off(D, X, b, c, .05 * w); up_off(D, X, c, J[S + "ToeBase"], .022 * w)
+
     def once(s, n):
         s.D, s.X, s.miss, s.W, s.short = [], [], [], [], []
         raw = [s.pose(i / FPS) for i in range(n)]
@@ -189,6 +200,7 @@ class Actor:
             t = i / FPS; miss = 0.; X += s.lean[i]; s.far = np.zeros(3)
             if s.ground: X[:, 2] += lift[i]
             if s.lying and s.settles is not False: s.settle(D, X, keyed(s.settles, t)[0])
+            if s.lying: s.on_knees(D, X)
             if s.head: v = keyed(s.head, t); s.pull_head(D, X, v[:3], v[3])
             s.plant(D, X, t)
             if s.look: v = keyed(s.look, t); s.turn_head(D, X, v[:3], v[3]) if v[3] > 0 else None
