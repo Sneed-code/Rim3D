@@ -807,6 +807,7 @@ colony::SoundGender USoundSubsystem::GenderOf(colony::Entity Thing) const
 colony::SoundPerson USoundSubsystem::PersonOf(colony::Entity Thing) const
 {
 	colony::SoundPerson Person;
+	Person.id = SoundEntityId(Thing);
 	const USimSubsystem* Source = Bridge.Get();
 	if (!Source || !Source->GetDefs())
 	{

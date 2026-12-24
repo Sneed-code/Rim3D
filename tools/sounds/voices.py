@@ -28,7 +28,8 @@ HEAD = "== The races' voices (made by tools/sounds/voices.py from assets/sound_v
 SEX = {"F": "female", "M": "male"}
 # kind: how many takes, longest seconds, loudness (dB of its loudest third: a light blow is quieter than a killing one)
 KINDS = {"Hurt": (5, 1.0, -14.0), "Pain": (4, 1.9, -12.5), "Death": (4, 3.0, -13.0), "Downed": (3, 2.8, -16.5), "Anger": (3, 2.2, -12.5),
-         "Fear": (3, 1.7, -14.5), "Attack": (3, 0.8, -17.0), "Strong": (3, 1.2, -14.5), "Vicious": (3, 1.9, -12.0), "Block": (3, 0.7, -17.5)}
+         "Fear": (3, 1.7, -14.5), "Attack": (3, 0.8, -17.0), "Strong": (3, 1.2, -14.5), "Vicious": (3, 1.9, -12.0), "Block": (3, 0.7, -17.5),
+         "Plead": ({"F": 5, "M": 3}, 2.6, -16.0), "Last": (3, 1.6, -18.0)}
 # what the game needs to know of each kind of cry
 CUE = {"Hurt": {"label": "grunts at a hit", "volume": 0.75, "range": 80, "near": 2, "priority": 1, "chance": 0.5, "minDamage": 3, "cooldown": 5},
        "Pain": {"label": "cries out at a bad hit", "volume": 0.85, "range": 140, "near": 2.5, "priority": 1, "chance": 0.8, "minDamage": 3, "cooldown": 3},
@@ -39,8 +40,11 @@ CUE = {"Hurt": {"label": "grunts at a hit", "volume": 0.75, "range": 80, "near":
        "Attack": {"label": "grunts at a blow", "volume": 0.55, "range": 40, "near": 1.5, "priority": 2, "chance": 0.333, "cooldown": 10},
        "Strong": {"label": "strains at a heavy blow", "volume": 0.7, "range": 65, "near": 2, "priority": 1, "chance": 0.333, "cooldown": 10},
        "Vicious": {"label": "roars at a crushing blow", "volume": 0.9, "range": 140, "near": 3, "priority": 1, "chance": 0.333, "cooldown": 10},
-       "Block": {"label": "grunts behind a guard or a shove", "volume": 0.55, "range": 40, "near": 1.5, "priority": 2, "chance": 0.333, "cooldown": 10}}
-ANIMAL = {"Attack": "Effort", "Strong": "Effort", "Vicious": "Anger", "Block": "Hurt"}  # what the animal does meanwhile
+       "Block": {"label": "grunts behind a guard or a shove", "volume": 0.55, "range": 40, "near": 1.5, "priority": 2, "chance": 0.333, "cooldown": 10},
+       "Plead": {"label": "pleads and sobs", "volume": 0.65, "range": 50, "near": 2, "priority": 1},
+       "Last": {"label": "chokes on the last breath", "volume": 0.55, "range": 35, "near": 1.5, "priority": 1}}
+ANIMAL = {"Attack": "Effort", "Strong": "Effort", "Vicious": "Anger", "Block": "Hurt", "Plead": "Fear", "Last": "Downed"}  # what the animal does meanwhile
+QUIET_ANIMAL = {"Attack": 0.7, "Block": 0.7, "Plead": 0.2, "Last": 0.2}  # how much of the animal is left: begging is the person's
 HZ = {"F": 480, "M": 240}
 GUESS = {"Idle": ({"label": "the Guess, to itself", "volume": 0.55, "range": 45, "near": 2.5, "priority": 1}, 5, 5.0, -19.0),
          "Hurt": ({"label": "the Guess is hit", "volume": 0.8, "range": 90, "near": 3, "priority": 1}, 5, 0.9, -13.0),
@@ -62,11 +66,12 @@ def load_rules():
     raw = {d["defName"]: d for d in json.loads(RULES.read_text(encoding="utf-8"))}
     lineages = {d["defName"]: d for d in json.loads(LINEAGES.read_text(encoding="utf-8")) if not d.get("abstract")}
     base = raw["VoiceBase"]["make"]
+    owner = {v: name for name, d in raw.items() for v in d.get("variants", [])}
     rules = {}
     for name, d in raw.items():
         if d.get("abstract"):
             continue
-        rules[name] = {**base, **d.get("make", {}), "label": d["label"], "sexes": "F" if lineages[name].get("womenOnly") else "FM"}
+        rules[name] = {**base, **d.get("make", {}), "label": d["label"], "sexes": "F" if lineages[owner.get(name, name)].get("womenOnly") else "FM"}
     return rules
 
 
@@ -194,6 +199,49 @@ def blend(voice, animal, gain):
     return v / rms(v) + gain * (0.6 * shaped / rms(shaped) + 0.4 * a / rms(a))
 
 
+def coloring(x):
+    """How the sound is coloured, in dB over log frequency, smooth over a third of an octave."""
+    S = np.abs(np.fft.rfft(x, 1 << 17)) ** 2
+    f = np.fft.rfftfreq(1 << 17, 1 / RATE)
+    marks = 80 * 2 ** (np.arange(0, 7.01, 1 / 6))
+    return marks, np.array([10 * np.log10(S[(f > m / 2 ** (1 / 6)) & (f < m * 2 ** (1 / 6))].mean() + 1e-9) for m in marks])
+
+
+def recolor(x, marks, change):
+    f = np.maximum(np.fft.rfftfreq(len(x), 1 / RATE), 1)
+    return np.fft.irfft(np.fft.rfft(x) * 10 ** (np.interp(np.log2(f), np.log2(marks), change) / 20), len(x))
+
+
+def fill(animal, n):
+    """The animal lasts as long as the voice: cut shorter, or gone over again with its joins hidden."""
+    a = animal
+    lap = min(len(animal) // 3, RATE // 8)
+    while len(a) < n:
+        up = np.sin(np.linspace(0, np.pi / 2, lap))
+        a = np.concatenate([a[:-lap], a[-lap:] * up[::-1] + animal[:lap] * up, animal[lap:]])
+    return a[:n]
+
+
+def fuse(voice, animal, gain):
+    """One throat that is both (sneed, 2026-12-24: not a panther's roar and then a human's voice): from first to last the two swell
+    and fall as one, sound through the same mouth, and the animal's rasp tears the human voice itself."""
+    n = len(voice)
+    a = fill(animal[np.nonzero(envelope(animal, 25) > 0.1 * envelope(animal, 25).max())[0][0]:], n)
+    rms = lambda y: np.sqrt(np.mean(y ** 2) + 1e-12)
+    v, a = voice / rms(voice), a / rms(a)
+    ev, ea = envelope(v, 8), envelope(a, 8)
+    together = ev ** 0.75 * np.maximum(ea, ea.max() * 0.03) ** 0.25
+    a = a * np.minimum(together / (ea + 1e-4), 12)  # the animal shouts what the person shouts
+    rasp = envelope(a, 70) / (envelope(a, 12) + 1e-6)
+    v = v * np.minimum(together / (ev + 1e-4), 12) * (1 - 0.45 + 0.45 * np.clip(rasp, 0, 1.6))
+    v, a = v / rms(v), a / rms(a)
+    marks, cv = coloring(v)
+    _, ca = coloring(a)
+    middle = 0.5 * (cv + ca)
+    v, a = recolor(v, marks, np.clip(0.6 * (middle - cv), -9, 9)), recolor(a, marks, np.clip(0.8 * (middle - ca), -12, 12))
+    return v / rms(v) + gain * a / rms(a)
+
+
 def power(x, lo, hi):
     S = np.abs(np.fft.rfft(x)) ** 2
     f = np.fft.rfftfreq(len(x), 1 / RATE)
@@ -270,7 +318,7 @@ def faults(x, spare=0.0):
     loud = np.nonzero(e > -22)[0][-1]
     if len(x) - loud < step or e[loud] - e[min(len(e) - 1, loud + step)] > 24:
         out.append("drops off at %.2f s" % (loud / RATE))
-    if thinness(x) > -8:
+    if thinness(x) > -8 - 10 * spare:
         out.append("thin (%.0f dB)" % thinness(x))
     # an even beat in the loudness, 20 to 55 times a second, is a machine's; a voice's own flutter is spread out
     b = envelope(x, 160)[::RATE // 800]
@@ -303,6 +351,11 @@ def choose(pool, count, rng, avoid=()):
 def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
     rng = np.random.default_rng(seed(race, sex, kind, number + 100 * again))
     x = read(raw, takes, take)
+    if kind in ("Plead", "Last"):  # little is left of the beast in one who begs or dies: a shaped sob soon sounds like laughter or a machine
+        rule = {**rule, "throat": rule["throat"] ** 0.5, "pitch": rule["pitch"] ** 0.5, "rough": rule["rough"] * 0.3, "breath": rule["breath"] * 0.5,
+                "dark": rule["dark"] * 0.5, "growl": None}
+        if "trill" in rule:
+            rule["trill"] = {**rule["trill"], "depth": rule["trill"]["depth"] * 0.4, "cents": rule["trill"]["cents"] * 0.4}
     throat, pitch = rule["throat"], rule["pitch"]
     if sex == "F":  # the women of a deep-voiced race go down less far, so they still sound like women
         throat, pitch = [v if v == lift else 1 + (v - 1) * rule["womenShare"] for v, lift in ((throat, min(throat, 1.0)), (pitch, max(pitch, 1.0)))]
@@ -313,11 +366,11 @@ def make_cry(raw, takes, rule, race, sex, kind, take, number, animal, again=0):
         x = airy(x, rule["breath"] * 0.7, rng)
     if rule["rough"]:
         x = rough(x, rule["rough"] * (0.6 if kind in ("Attack", "Block", "Hurt") else 1.0), rng)
-    if "growl" in rule:
+    if rule.get("growl"):
         x = beat(x, rule["growl"]["hz"], rule["growl"]["depth"], rng)
     if animal is not None:
         a = stretch(read(raw, takes, animal), 1 / (rule["animal"]["pitch"] * (1.06 if sex == "F" else 0.96)))
-        x = blend(x, a, rule["animal"]["gain"] * (0.7 if kind in ("Attack", "Block") else 1.0))
+        x = (fuse if rule["animal"].get("fused") else blend)(x, a, rule["animal"]["gain"] * QUIET_ANIMAL.get(kind, 1.0))
     if "trill" in rule:
         t = rule["trill"]
         x = trill(x, t["hz"], t["cents"], t["depth"], t["start"], rng)
@@ -460,6 +513,7 @@ def plan(raw, takes, rules, only):
         for sex in rule["sexes"]:
             for kind, (count, *_) in KINDS.items():
                 rng = np.random.default_rng(seed(race, sex, kind))
+                count = count[sex] if isinstance(count, dict) else count
                 pool = takes["human"][SEX[sex]][kind]
                 if race == "Baseline":  # humans sound as sneed recorded them, wherever sneed did
                     own = takes["sneed"][SEX[sex]].get(kind)
@@ -467,7 +521,7 @@ def plan(raw, takes, rules, only):
                 cries = choose(pool, count, rng)
                 animals = [None] * count
                 layer = rule.get("animal")
-                if layer and kind in layer.get("kinds", KINDS):
+                if layer and {kind, ANIMAL.get(kind, kind)} & set(layer.get("kinds", KINDS)):
                     animals = choose(takes["animals"][layer["group"]][ANIMAL.get(kind, kind)], count, rng)
                 for i in range(count):
                     jobs.append((raw, takes, rule, "Voice_%s_%s_%s" % (race, sex, kind), race, sex, kind, i, cries[i], animals[i],

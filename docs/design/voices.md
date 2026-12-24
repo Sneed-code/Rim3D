@@ -31,9 +31,14 @@ No recording of a child, nor one by an uploader who says they are under 18, is u
   roughness is an uneven flutter now (`flutter`), beside the clean voice.
 - `warm` lifts the chest and lets the shrill part down as far as it stands out.
 - **`faults` turns down** what ends or drops off abruptly, is thin, or beats evenly; the tool then tries again, and
-  `tools/tests/test_voices.py` checks every file. It finds fault with 281 of the 682 sounds of the first set and none of these.
+  `tools/tests/test_voices.py` checks every file. It found fault with 281 of the 682 sounds of the first set and none of these.
 - Sounds a classifier took for a robot or a child are listed under `remake` in `assets/sound_voices.json` with how many tries to skip.
-- No AI-made voices as sources for the races. Human light hits (partly) and lying hurt still use the older AI-made lines of the Neon set.
+- No AI-made voices as sources, for humans neither (the Neon lines are out of these cues since the second round).
+- **No spoken words** (sneed heard someone say "roar"): run speech recognition over new takes; a shouted "no" is the only word left.
+- `fused` animals (panther, wolf, fox, cat, lizard) share one throat with the person: one swell, one colouring, the animal's rasp tears the
+  human voice (`fuse`). The other animals lie under the voice (`blend`).
+- **Harpies have four voices** (sneed: all but the fast trill, an even chance): `variants` on the Voices def. `SoundPerson::id` picks one
+  for life. Any race can have more voices this way.
 
 ## Grunts in a fight (sneed, 2026-12-24)
 
@@ -46,6 +51,13 @@ No recording of a child, nor one by an uploader who says they are under 18, is u
 
 Each has a 1 in 3 chance. Once one of the first three is heard, that pawn gives none of the three for 10 s; `Block` has its own 10 s. The
 harder the blow, the louder and the farther it carries. Three takes each.
+
+## Pleading and the last breath
+
+`Plead` (wordless sobbing and begging; women 5 takes, men 3) and `Last` (choking on the last breath, 3) exist for every race. **Nothing in
+the sim plays them yet**: they are for the executions on downed people, whose own rules say who pleads and who stays silent. Never for
+anyone under 18. Little of the race's shaping is left in them, because a shaped sob soon sounds like laughter or a machine; every take was
+checked with a sound classifier for laughter, a sexual tone and robots.
 
 ## What the game does (`Sound.cpp`, `SoundSubsystem.cpp`)
 

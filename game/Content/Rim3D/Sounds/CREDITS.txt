@@ -169,7 +169,6 @@ DogGrowl4 | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163276/
 DogGrowl2 | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163278/
 DogYelp | TobiasKosmos | CC BY 3.0 | https://freesound.org/s/163280/
 yell 2 | Corsica_S | CC BY 3.0 | https://freesound.org/s/163728/
-Groan_male | Adam_N | CC0 1.0 | https://freesound.org/s/166124/
 Dachshund Play Growling | 5deMayo | CC0 1.0 | https://freesound.org/s/169143/
 Female scream 01 | missozzy | CC0 1.0 | https://freesound.org/s/169810/
 Female scream 02 | missozzy | CC0 1.0 | https://freesound.org/s/169811/
@@ -215,7 +214,6 @@ lion_growls | stratcat322 | CC0 1.0 | https://freesound.org/s/270383/
 Scream_Male_01 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270446/
 Scream_Male_03 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270474/
 Breath_Scared_12 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270497/
-Breath_Scared_10 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270499/
 Breath_Scared_06 | LittleRobotSoundFactory | CC BY 3.0 | https://freesound.org/s/270510/
 Shadows | carmsie | CC0 1.0 | https://freesound.org/s/271634/
 Woman in Pain | Coral_Island_Studios | CC BY 3.0 | https://freesound.org/s/277562/
@@ -225,8 +223,6 @@ Seagull | Vurca | CC0 1.0 | https://freesound.org/s/318092/
 Hawk,Cry,Bird,Ext | Framing_Noise | CC0 1.0 | https://freesound.org/s/319619/
 Battle Cry 1 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323079/
 Battle Cry 2 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323080/
-Battle Cry 3 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323081/
-Battle Cry 4 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323082/
 Battle Cry 5 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323083/
 Battle Cry 6 | LiamG_SFX | CC BY 3.0 | https://freesound.org/s/323084/
 Dont look behind you | carmsie | CC0 1.0 | https://freesound.org/s/332846/
@@ -238,7 +234,6 @@ Sharp_Impact_Girl_OS | KevinDuffy1234 | CC0 1.0 | https://freesound.org/s/340289
 Dog snarl | strongbot | CC0 1.0 | https://freesound.org/s/341090/
 big gasp | Reitanna | CC0 1.0 | https://freesound.org/s/343878/
 breath HUUUAH | Reitanna | CC0 1.0 | https://freesound.org/s/343909/
-RAAAAAAAAAW!!! | Reitanna | CC0 1.0 | https://freesound.org/s/343955/
 so frustrated | Reitanna | CC0 1.0 | https://freesound.org/s/344000/
 cracky ah | Reitanna | CC0 1.0 | https://freesound.org/s/344028/
 cracky scream | Reitanna | CC0 1.0 | https://freesound.org/s/344029/
@@ -272,16 +267,25 @@ Grunts | AbuNijmeh | CC0 1.0 | https://freesound.org/s/319104/
 Random Grunting | jlaclare | CC0 1.0 | https://freesound.org/s/329908/
 Female vocal pack 1 | anaphy | CC BY 3.0 | https://freesound.org/s/337632/
 MaleGrunt_Far_bip | passAirmangrace | CC BY 3.0 | https://freesound.org/s/340916/
-oh GAAAAAAAAAAAWD!! | Reitanna | CC0 1.0 | https://freesound.org/s/343872/
-ahjesusffff | Reitanna | CC0 1.0 | https://freesound.org/s/343887/
 another loud NO | Reitanna | CC0 1.0 | https://freesound.org/s/343891/
 YEAOH! | Reitanna | CC0 1.0 | https://freesound.org/s/343957/
 D'OH! | Reitanna | CC0 1.0 | https://freesound.org/s/343960/
 AOOHa | Reitanna | CC0 1.0 | https://freesound.org/s/343962/
 HEEH! | Reitanna | CC0 1.0 | https://freesound.org/s/343964/
 GET OOOOOFF!!! | Reitanna | CC0 1.0 | https://freesound.org/s/343965/
-DAMN YOU!! | Reitanna | CC0 1.0 | https://freesound.org/s/343967/
 tantrum! okay then | Reitanna | CC0 1.0 | https://freesound.org/s/343976/
 troll heh | Reitanna | CC0 1.0 | https://freesound.org/s/343981/
 low no | Reitanna | CC0 1.0 | https://freesound.org/s/344047/
 Grunts | ckvoiceover | CC BY 3.0 | https://freesound.org/s/401340/
+cry | silversatyr | CC BY 3.0 | https://freesound.org/s/113364/
+Sadness | vikuserro | CC BY 3.0 | https://freesound.org/s/246309/
+no air | Reitanna | CC0 1.0 | https://freesound.org/s/252236/
+Male crying and weeping | jacobmathiassen | CC BY 3.0 | https://freesound.org/s/254869/
+Breathless Coughing_2 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/317439/
+Male Choking_2 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/317440/
+Breathless Panting_1 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/317477/
+Breathless Coughing_1 | Drkvixn91 | CC0 1.0 | https://freesound.org/s/318079/
+woman crying | kleine_blume | CC BY 3.0 | https://freesound.org/s/319537/
+No no no, sorrow | chrillz3r | CC0 1.0 | https://freesound.org/s/336538/
+Plors | Aurinko2222 | CC0 1.0 | https://freesound.org/s/99499/
+Man Sniffling | SteveOShore | CC0 1.0 | https://freesound.org/s/157163/
