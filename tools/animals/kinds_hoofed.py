@@ -21,6 +21,10 @@ ELK = {"pelvis": "RigPelvis_02", "spine01": "RigSpine1_011", "spine02": "RigSpin
        "scapula.R": "RigRFLegCollarbone_030", "upperarm.R": "RigRFLeg1_031", "forearm.R": "RigRFLeg2_032", "hand.R": "RigRFLeg3_033", "frontpaw.R": "RigRFLegAnkle_034",
        "thigh.L": "RigLBLeg1_03", "shin.L": "RigLBLeg2_04", "foot.L": "RigLBLeg3_05", "hindpaw.L": "RigLBLegAnkle_06",
        "thigh.R": "RigRBLeg1_07", "shin.R": "RigRBLeg2_08", "foot.R": "RigRBLeg3_09", "hindpaw.R": "RigRBLegAnkle_010"}
+LEOPARD = {"pelvis": "bip01_pelvis", "spine01": "bip01_spine", "spine02": "bip01_spine1", "spine03": "bip01_spine2", "neck01": "bip01_neck", "neck02": "bip01_neck1", "head": "bip01_head"}
+for _q, _o in ((".L", "l"), (".R", "r")):
+    LEOPARD.update({a + _q: "bip01_%s_%s" % (_o, b) for a, b in (("scapula", "clavicle"), ("upperarm", "upperarm"), ("forearm", "forearm"), ("hand", "hand"), ("frontpaw", "finger2"),
+                                                               ("thigh", "thigh"), ("shin", "calf"), ("foot", "horselink"), ("hindpaw", "foot"))})
 FOLLOW = {"cog": "spine01", "pelvis": "spine01", "spine03": "neck01", "head": "", "jaw": "", "ear": "", "frontpaw": "", "hindpaw": "", "tail05": ""}
 HEAD = ("head", "jaw", "ear.L", "ear.R")
 
@@ -126,10 +130,61 @@ def by_heat(V, F, was, r):
     return R.heat(V, F, was, sg, pull=2.0)
 
 
+def finer(V, F, UV, M, W):
+    """Four triangles for one, and the new points drawn out to where a round body would have them."""
+    q, first, inv = np.unique(np.round(V, 6), axis=0, return_index=True, return_inverse=True)
+    f = inv.ravel()[F]  # seams of the maker's map must not open
+    U, w, n = V[first], W[first], len(first)
+    N = C.normals(U, f)
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), 1)
+    e, k = np.unique(e, axis=0, return_inverse=True)
+    k = k.ravel().reshape(3, -1).T + n
+    a, b = U[e[:, 0]], U[e[:, 1]]
+    na, nb = N[e[:, 0]], N[e[:, 1]]
+    mid = (a + b) / 2
+    out = 0.5 * (np.sum((a - mid) * na, 1)[:, None] * na + np.sum((b - mid) * nb, 1)[:, None] * nb)
+    out *= ease(0.2, 0.6, np.sum(na * nb, 1))[:, None]
+    U = np.concatenate([U, mid + out])
+    w = np.concatenate([w, (w[e[:, 0]] + w[e[:, 1]]) / 2])
+    f4 = np.concatenate([np.stack([f[:, 0], k[:, 0], k[:, 2]], 1), np.stack([k[:, 0], f[:, 1], k[:, 1]], 1), np.stack([k[:, 2], k[:, 1], f[:, 2]], 1), k])
+    c = [UV[:, 0], UV[:, 1], UV[:, 2]]
+    m = [(c[0] + c[1]) / 2, (c[1] + c[2]) / 2, (c[2] + c[0]) / 2]
+    uv4 = np.concatenate([np.stack(t, 1) for t in ((c[0], m[0], m[2]), (m[0], c[1], m[1]), (m[2], m[1], c[2]), m)])
+    return U, f4, uv4, np.tile(M, 4), R.trim(w)
+
+
+def flesh(p, sk, side):
+    """How far the muscles under a short coat stand out (or draw in) at the places p, in cog heights. `side`: how much a place faces
+    outwards. All from the joints: blade, triceps, haunch and calf, the grooves between them, ribs and the hollow of the flank."""
+    H = sk.J[sk.at["cog"]][2]
+    j = lambda n: sk.J[sk.at[n + ".L"]][1:] / H
+    S, U, E, A, T, K_, B = (j(n) for n in ("scapula", "upperarm", "forearm", "hand", "thigh", "shin", "foot"))
+    q = p[:, 1:] / H
+
+    def near(a, b, r):
+        a, b = V3(a, float), V3(b, float)
+        d = b - a
+        t = np.clip((q - a) @ d / (d @ d), 0, 1)
+        x = np.linalg.norm(q - a - t[:, None] * d, axis=1) / r
+        return np.exp(-1.6 * x * x)
+    b = lambda v, back, up=0.0: V3(v) + V3([back, up])
+    o = 0.006 * near(b(S * 0.8 + U * 0.2, 0.0), U, 0.10) + 0.015 * near(b((S + E) / 2, 0.055), b(E, 0.015, 0.02), 0.060)
+    o += -0.011 * near(b(S * 0.55 + E * 0.45, 0.115), b(E, 0.105, 0.02), 0.036) - 0.006 * near(b(S, 0.045), b((U + E) / 2, 0.012), 0.018)
+    o += 0.007 * near(E, E * 0.6 + A * 0.4, 0.035)
+    o += 0.011 * near(b(T, -0.02), b(K_, -0.01), 0.075) + 0.012 * near(b(T, 0.115, -0.02), b(K_ * 0.65 + B * 0.35, 0.015), 0.050)
+    o += -0.008 * near(b(T, 0.055), b(K_, 0.045, 0.03), 0.022) + 0.006 * near(K_, K_ * 0.5 + B * 0.5, 0.035)
+    o += 0.006 * near(b(T, -0.09, 0.09), b(T, -0.08, 0.08), 0.032) - 0.012 * near(b(T, -0.19, 0.02), b(K_, -0.10, 0.07), 0.055)
+    mid = (S[1] + E[1]) / 2 - 0.02
+    y0, y1 = E[0] + 0.14, T[0] - 0.20
+    rib = ease(y0, y0 + 0.05, q[:, 0]) * ease(y1 + 0.05, y1 - 0.06, q[:, 0]) * bump(mid, 0.16, q[:, 1])
+    o += 0.0022 * rib * np.sin(2 * np.pi * (q[:, 0] - 0.45 * (q[:, 1] - mid)) / 0.062)
+    return o * side
+
+
 class Hoofed:
     """An animal in the making: V, F, W (skin), sk (skeleton), old map places for its photo, and helpers for coat, hair, horns."""
 
-    def __init__(self, x, src, keep, eyes, joints, girth, tilt=0.0, shape=None, drop=(), middle=0.0, yaw=0.0, scale=1.0, rise=0.0, rig=None, cut=None):
+    def __init__(self, x, src, keep, eyes, joints, girth, tilt=0.0, shape=None, drop=(), middle=0.0, yaw=0.0, scale=1.0, rise=0.0, rig=None, cut=None, lean=0.0, calm=None):
         self.x = x
         m = x.source(src)
         self.m = m
@@ -194,7 +249,19 @@ class Hoofed:
         if shape:
             V = shape(V, W, self.sk)
         self.eye = {1: (V[-2], ball[1][1] * self.s), -1: (V[-1], ball[-1][1] * self.s)}
-        self.V, self.F, self.W, self.UV0, self.M0 = V[:-2], F, W[:-2], UV, MM
+        V, W = V[:-2], W[:-2]
+        if len(F) < 25000:
+            V, F, UV, MM, W = finer(V, F, UV, MM, W)
+        if calm:
+            V = C.smooth(V, F, calm(V, W, self.sk), rounds=30)
+        W = R.loose(V, F, self.sk, W)
+        self.lean = lean
+        if lean:
+            N = C.normals(V, F)
+            n = [self.sk.at[b] for b in HEAD] + [self.sk.at["tail%02d" % i] for i in range(1, 6)] + [self.sk.at[b + q] for b in ("frontpaw", "hindpaw") for q in (".L", ".R")]
+            H = self.sk.J[self.sk.at["cog"]][2]
+            V = V + N * (lean * H * flesh(V, self.sk, ease(0.15, 0.75, N[:, 0] * np.sign(V[:, 0]))) * (1 - W[:, n].sum(1)))[:, None]
+        self.V, self.F, self.W, self.UV0, self.M0 = V, F, W, UV, MM
         self.N = C.normals(self.V, F)
 
     def head(self, p):
@@ -252,6 +319,9 @@ class Hoofed:
         col = col * (1 - k + k * f)[:, None]
         hgt = (0.0009 * r.hair + 0.0016 * r.lock * (1 - 0.8 * r.head) * (1 - 0.6 * r.leg)) * size * bumps + getattr(r, "more", 0)
         rgh = 0.72 - 0.05 * r.hair
+        if self.lean:  # the coat lies darker in the grooves and catches the light on the muscles
+            o = flesh(p, self.sk, ease(0.15, 0.75, n[:, 0] * np.sign(p[:, 0]))) * (1 - r.head) * (1 - r.tail) * (1 - r.paw)
+            col *= np.clip(1 + 14 * self.lean * o, 0.72, 1.14)[:, None]
         inner = ease(0.35, 0.8, r.ear) * ease(0.15, 0.55, -n[:, 1])
         col = mix(col, (0.23, 0.13, 0.105), 0.55 * inner * np.clip(0.75 - 0.4 * r.hair, 0, 1))
         col *= (1 - 0.5 * inner * ease(1.0, 0.4, np.abs(r.ear)))[:, None]
@@ -393,9 +463,10 @@ class Hoofed:
         two = dict(one, V=one["V"] * V3([-1, 1, 1]), N=one["N"] * V3([-1, 1, 1]), F=one["F"][:, ::-1])
         self.x.part(C.merged([one, two]), mm)
 
-    def move(self, run="Run", walk="Walk", lift=0.75, doze=26):
-        """The Elk's movements on this body, and a butt by rule."""
+    def move(self, run="Run", walk="Walk", lift=0.75, doze=26, stride=1.0, even=0.09):
+        """The Elk's movements on this body, and a butt by rule. `even`: how high a walking foot rises (kind_rig.evened)."""
         x, sk = self.x, self.sk
+        x.even = even
         d = R.Donor(os.path.join(x.a.donors, "Elk.glb"))
         stand = ("Stand_Breathing_01", 0)
         go = lambda n, **k: R.carried(sk, d, n, ELK, stand, **k)
@@ -403,7 +474,7 @@ class Hoofed:
         body, face = (self.V[k][::5], self.W[k][::5]), (self.V[self.of(*HEAD[:2]) > 0.7][::5], self.W[self.of(*HEAD[:2]) > 0.7][::5])
         k = self.of("tail02", "tail03", "tail04", "tail05") > 0.5
         tail = (self.V[k], self.W[k])
-        c = {"Idle": go("Stand_Breathing_01"), "Walk": go(walk, loop=True, lift=lift), "Gallop": go(run, loop=True), "Eating": go("Stand_Eating_01"),
+        c = {"Idle": go("Stand_Breathing_01"), "Walk": go(walk, loop=True, lift=lift, stride=stride), "Gallop": go(run, loop=True, stride=stride), "Eating": go("Stand_Eating_01"),
              "Hit": go("Hit_Stand_L01"), "Death": go("Death_Stand_R01"), "Rest": go("Lying_Breathing_01"), "Sleep": go("Lying_Breathing_01"),
              "LieDown": go("Trans_Stand_to_Lying"), "WakeUp": go("Trans_Lying_to_Stand")}
         for n in ("neck01", "neck02"):
@@ -461,7 +532,7 @@ def muffalo(x):
     h.horns([(.08, -1.70, 1.60, .055), (.21, -1.70, 1.61, .056), (.33, -1.72, 1.64, .048), (.415, -1.76, 1.74, .036), (.42, -1.80, 1.86, .020), (.385, -1.81, 1.95, .005)], (0.050, 0.044, 0.038), (0.014, 0.012, 0.012), rings=(9, 0.05))
     sh = h.sheet([((0.20, 0.225, 0.26), (0.46, 0.50, 0.555), dict(hair=60)), ((0.15, 0.165, 0.19), (0.34, 0.37, 0.415), dict(hair=60)), ((0.11, 0.118, 0.13), (0.235, 0.25, 0.275), dict(hair=60)), ((0.28, 0.305, 0.34), (0.58, 0.61, 0.65), dict(hair=52))])
     ox_wool(h, sh, mane=0.21, body=0.15, skirt=0.24, dark=2, mid=1, pale=3)
-    h.move(walk="WalkSlow", lift=0.42)
+    h.move(walk="WalkSlow", lift=0.42, stride=0.78, even=0.07)
 
 
 def ox_wool(h, sh, mane, body, skirt, dark, mid, pale, bare=None, beard=0.30, many=1.0, light=0.10, tuft=0.30, saddle=None, wide=0.062):
@@ -513,7 +584,7 @@ def yak(x):
     h.horns([(.08, -1.70, 1.61, .050), (.24, -1.70, 1.64, .050), (.41, -1.74, 1.67, .044), (.55, -1.83, 1.79, .035), (.585, -1.88, 1.97, .024), (.52, -1.86, 2.13, .013), (.46, -1.83, 2.20, .003)], (0.20, 0.17, 0.135), (0.022, 0.019, 0.018), rings=(7, 0.04))
     sh = h.sheet([((0.15, 0.115, 0.095), (0.335, 0.245, 0.185), dict(hair=60)), ((0.115, 0.095, 0.085), (0.235, 0.175, 0.145), dict(hair=60)), ((0.095, 0.082, 0.078), (0.185, 0.150, 0.132), dict(hair=60)), ((0.20, 0.145, 0.11), (0.47, 0.34, 0.25), dict(hair=52))])
     ox_wool(h, sh, mane=0.18, body=0.15, skirt=0.42, dark=2, mid=1, pale=3, beard=0.16, tuft=0.42)
-    h.move(walk="WalkSlow", lift=0.42)
+    h.move(walk="WalkSlow", lift=0.42, stride=0.78, even=0.07)
 
 
 def boss(q):
@@ -557,12 +628,12 @@ def muskox(x):
     sh = h.sheet([((0.17, 0.135, 0.105), (0.37, 0.285, 0.205), dict(hair=60)), ((0.135, 0.108, 0.088), (0.27, 0.205, 0.155), dict(hair=60)), ((0.105, 0.088, 0.076), (0.205, 0.160, 0.128), dict(hair=60)), ((0.36, 0.29, 0.22), (0.68, 0.585, 0.46), dict(hair=52))])
     saddle = lambda q: ease(0.34, 0.10, np.abs(q.p[:, 1] - 0.10)) * ease(1.02, 1.16, q.p[:, 2])
     ox_wool(h, sh, mane=0.20, body=0.17, skirt=0.40, dark=2, mid=1, pale=3, beard=0.20, tuft=0.10, bare=lambda p: boss(h.back(p)) + (np.abs(h.back(p)[:, 0]) < 0.02) * boss(h.back(p) + V3([0.03, 0, 0])) > 0.05, saddle=saddle, many=1.2, wide=0.055)
-    h.move(walk="WalkSlow", lift=0.42)
+    h.move(walk="WalkSlow", lift=0.42, stride=0.78, even=0.07)
 
 
 # ---- Caribou, sheep, gazelle -----------------------------------------------------------------------------------------------
 
-def short_coat(h, sh, row, length=0.030, width=0.013, many=2600, lift=0.10, low=0.10, extra=None, bare=None):
+def short_coat(h, sh, row, length=0.030, width=0.013, many=2600, lift=0.10, low=0.10, extra=None, bare=None, segs=2):
     """The soft edge of a short coat: small locks everywhere but on face, feet and ears."""
     def want(q):
         k = (True if bare is None else ~bare(q)) & (q.p[:, 2] > low) & (q.paw < 0.3) & (q.ear < 0.4) & (q.eye > 3.0) & ~((q.head > 0.5) & (q.nose > 0.1))
@@ -571,7 +642,7 @@ def short_coat(h, sh, row, length=0.030, width=0.013, many=2600, lift=0.10, low=
         a = V3([0, 1.0, -0.55]) * (1 - q.leg)[:, None] + V3([0, 0.12, -1]) * q.leg[:, None]
         return a * (1 - q.head[:, None]) + V3([0, 1.0, 0.3]) * q.head[:, None]
     f = lambda q: length * (1 - 0.45 * q.leg) * (1 - 0.35 * q.head)
-    h.hair(sh, want, way, f if extra is None else lambda q: f(q) + extra(q), width, row, lift=lift, fall=0.05, gap=lambda q: 0.001 + 0.005 * q.rng.random(len(q.p)), segs=2, thin=0.2)
+    h.hair(sh, want, way, f if extra is None else lambda q: f(q) + extra(q), width, row, lift=lift, fall=0.05, gap=lambda q: 0.001 + 0.005 * q.rng.random(len(q.p)), segs=segs, thin=0.2)
 
 
 def caribou(x):
@@ -579,7 +650,7 @@ def caribou(x):
                joints={"cog": (0, .47, .98), "pelvis": (0, .55, .95), "spine01": (0, .40, .99), "spine02": (0, .18, .99), "spine03": (0, -.04, .97), "scapula.L": (.07, -.25, 1.10), "upperarm.L": (.115, -.34, .88), "forearm.L": (.115, -.24, .65),
                        "hand.L": (.115, -.30, .375), "frontpaw.L": (.12, -.34, .142), "neck01": (0, -.41, .93), "neck02": (0, -.60, .99), "head": (0, -.88, 1.15), "thigh.L": (.105, .54, .96), "shin.L": (.12, .50, .68), "foot.L": (.065, .74, .460),
                        "hindpaw.L": (.065, .755, .142), "tail01": (0, .70, 1.05), "tail02": (0, .75, .99), "tail03": (0, .78, .95), "tail04": (0, .80, .92), "tail05": (0, .82, .90)},
-               girth={"all": .88, "head": .84, "neck01": .92, "hand": .98, "foot": .98, "frontpaw": 1.08, "hindpaw": 1.08}, tilt=4)
+               lean=0.7, girth={"all": .88, "head": .84, "neck01": .92, "hand": .98, "foot": .98, "frontpaw": 1.08, "hindpaw": 1.08}, tilt=4)
     def coat(r):
         p = r.p
         c = mix(np.tile(V3([0.070, 0.047, 0.032], np.float32), (len(p), 1)), (0.185, 0.130, 0.088), np.clip(0.35 + 0.22 * r.lock + 0.20 * r.hair + 0.15 * r.w1, 0, 1))
@@ -615,7 +686,7 @@ def caribou(x):
     short_coat(h, sh, pale, length=0.042, width=0.019, many=1900, low=0.16, extra=lambda q: 0.03 * q.neck)
     h.hair(sh, lambda q: np.where((q.neck > 0.4) & (q.head < 0.6) & (q.n[:, 2] < 0.1), 2600 * ease(0.1, -0.5, q.n[:, 2]), 0), V3([0, 0.45, -1.0]), lambda q: 0.07 + throat(q), 0.030, 1, lift=0.2, fall=0.45, gap=lambda q: 0.004 + 0.02 * q.rng.random(len(q.p)), segs=4, seed=8, curl=0.05)
     h.hair(sh, lambda q: np.where(q.tail > 0.5, 5000, 0), V3([0, 0.5, -1.0]), 0.07, 0.022, 1, lift=0.2, fall=0.2, gap=0.0, segs=2, seed=7)
-    h.move(lift=0.9)
+    h.move(lift=0.9, stride=0.88)
 
 
 def sheep(x):
@@ -647,7 +718,7 @@ def sheep(x):
         return np.where((q.leg < 0.55) & (q.ear < 0.3) & ((q.head < 0.55) | (q.nose < -0.35)) & (q.eye > 4) & (q.p[:, 2] > 0.20), 5200, 0)
     row = lambda q: np.where(q.p[:, 2] + 0.05 * q.rng.normal(size=len(q.p)) < 0.36, 1, np.where(q.rng.random(len(q.p)) < 0.25, 2, 0))
     h.hair(sh, want, lambda q: q.rng.normal(size=q.p.shape) * 0.9 + V3([0, 0.3, -0.7]), 0.050, 0.034, row, lift=0.75, fall=0.25, gap=lambda q: 0.004 + 0.016 * q.rng.random(len(q.p)), segs=3, curl=0.55, hold=0.6)
-    h.move(lift=0.8)
+    h.move(lift=0.8, stride=0.9)
 
 
 def gazelle(x):
@@ -663,7 +734,7 @@ def gazelle(x):
                joints={"cog": (0, .19, .605), "pelvis": (0, .235, .60), "spine01": (0, .147, .60), "spine02": (0, 0, .59), "spine03": (0, -.137, .565), "neck01": (0, -.265, .585), "neck02": (0, -.335, .665), "head": (0, -.375, .765),
                        "scapula.L": (.04, -.147, .612), "upperarm.L": (.068, -.19, .45), "forearm.L": (.076, -.125, .37), "hand.L": (.074, -.15, .21), "frontpaw.L": (.072, -.172, .062), "thigh.L": (.068, .215, .565), "shin.L": (.078, .17, .40),
                        "foot.L": (.074, .315, .25), "hindpaw.L": (.072, .285, .066), "tail01": (0, .305, .64), "tail02": (0, .338, .58), "tail03": (0, .346, .515), "tail04": (0, .342, .455), "tail05": (0, .335, .42)},
-               girth={"all": .96, "head": 1.0, "hand": .84, "foot": .84, "frontpaw": .92, "hindpaw": .92})
+               lean=0.9, girth={"all": .96, "head": 1.0, "hand": .84, "foot": .84, "frontpaw": .92, "hindpaw": .92})
     tone = lambda p, t: p[:, 2] - 0.13 * p[:, 1] + t
     def coat(r):
         p = r.p
@@ -687,14 +758,16 @@ def gazelle(x):
         return c * (1 - k[:, None]) + face * k[:, None]
     h.paint(coat, hoof=0.034, nose=((-.004, -.1115, .1165), .0042 * 4.9), wet=(0.030, 0.022, 0.021), photo=0.35, short=(0.0008, 0.030))
     h.eyes(inner=(0.055, 0.030, 0.018), outer=(0.030, 0.017, 0.012), grow=1.03)
-    sh = h.sheet([((0.52, 0.365, 0.23), (0.655, 0.475, 0.31), dict(hair=46)), ((0.80, 0.76, 0.70), (0.93, 0.90, 0.85), dict(hair=46)), ((0.13, 0.11, 0.10), (0.24, 0.20, 0.175), dict(hair=46))])
+    sh = h.sheet([((0.52, 0.365, 0.23), (0.655, 0.475, 0.31), dict(hair=80, thick=1.5, spread=0.95)), ((0.80, 0.76, 0.70), (0.93, 0.90, 0.85), dict(hair=80, thick=1.5, spread=0.95)), ((0.13, 0.11, 0.10), (0.24, 0.20, 0.175), dict(hair=80, thick=1.5, spread=0.95))])
     def row(q):
         z = tone(q.p, 0.003 * q.rng.normal(size=len(q.p)))
-        a = np.where((z < 0.450) & (q.p[:, 1] > -0.16) & (q.p[:, 1] < 0.13) & (q.leg < 0.3) | (q.n[:, 0] * np.sign(q.p[:, 0]) < -0.35) & (q.p[:, 2] < 0.44) | (q.n[:, 1] > 0.7) & (np.abs(q.p[:, 0]) < 0.05) & (q.p[:, 1] > 0.27), 1, 0)
+        a = np.where((z < 0.450) & (q.fore < 0.4) & (q.p[:, 1] > -0.16) & (q.p[:, 1] < 0.13) & (q.leg < 0.3) | (q.n[:, 0] * np.sign(q.p[:, 0]) < -0.35) & (q.p[:, 2] < 0.44) | (q.n[:, 1] > 0.7) & (np.abs(q.p[:, 0]) < 0.05) & (q.p[:, 1] > 0.27), 1, 0)
         return np.where((np.abs(z - 0.482) < 0.031) & (q.p[:, 1] > -0.175) & (q.p[:, 1] < 0.150) & (q.leg < 0.4) & (np.abs(q.n[:, 0]) > 0.3), 2, a)
-    short_coat(h, sh, row, length=0.017, width=0.009, many=6500, low=0.09, lift=0.07, bare=lambda q: (h.back(q.p)[:, 2] > 0.157 * 4.9) | (q.head > 0.7))
+    short_coat(h, sh, row, segs=1, length=0.0105, width=0.0050, many=26000, low=0.09, lift=0.07, bare=lambda q: (h.back(q.p)[:, 2] > 0.157 * 4.9) | (q.head > 0.7))
     h.hair(sh, lambda q: np.where((q.tail > 0.5) & (q.p[:, 2] < 0.62), 30000, 0), V3([0, 0.1, -1.0]), 0.055, 0.012, 2, lift=0.25, fall=0.4, gap=0.0, segs=2, seed=7)
-    h.move(run="Sprint")
+    h.move(run="Sprint", stride=0.93)
+    x.clips["Gallop"].add("neck01", R.turn(X, -13))  # carried higher than the elk's
+    x.clips["Gallop"].add("head", R.turn(X, 9))
 
 
 # ---- Cougar: not hoofed, but made the same way --------------------------------------------------------------------------------
@@ -711,21 +784,29 @@ def cougar(x):
         k = 1 - W[:, [sk.at[n] for n in HEAD]].sum(1)
         V[:, 2] += 0.045 * bump(0.12, 0.17, V[:, 1]) * ease(0.52, 0.42, V[:, 2]) * k * (np.abs(V[:, 0]) < 0.2)  # a tucked belly
         return V
-    h = Hoofed(x, src="puma", keep=[0, 1, 2, 4, 5, 9, 14], eyes=("of", 9), scale=0.0068, rise=78.6, rig=(J, thick), shape=shape,
+    x.blades = 0.11
+    def calm(V, W, sk):  # the fold between foreleg and chest, and the deep grooves of the paws, evened out
+        arm = bump(-0.24, 0.15, V[:, 1]) * ease(0.24, 0.32, V[:, 2]) * ease(0.56, 0.46, V[:, 2]) * ease(0.13, 0.08, np.abs(V[:, 0]))
+        paw = W[:, [sk.at[b + q] for b in ("frontpaw", "hindpaw") for q in (".L", ".R")]].sum(1) * ease(0.012, 0.030, V[:, 2])
+        side = 0.8 * bump(0.10, 0.22, V[:, 1]) * ease(0.32, 0.38, V[:, 2]) * ease(0.58, 0.50, V[:, 2])
+        return np.maximum.reduce([arm, 0.10 * paw, side])
+    h = Hoofed(x, calm=calm, src="puma", keep=[0, 1, 2, 4, 5, 9, 14], eyes=("of", 9), scale=0.0068, rise=78.6, rig=(J, thick), shape=shape,
                joints={"cog": (0, .265, .635), "pelvis": (0, .325, .63), "spine01": (0, .205, .645), "spine02": (0, 0, .64), "spine03": (0, -.19, .625), "neck01": (0, -.36, .605), "neck02": (0, -.455, .65), "head": (0, -.530, .70),
-                       "scapula.L": (.055, -.26, .665), "upperarm.L": (.088, -.325, .48), "forearm.L": (.094, -.255, .345), "hand.L": (.088, -.290, .170), "frontpaw.L": (.085, -.325, .058), "thigh.L": (.075, .335, .585), "shin.L": (.090, .255, .37),
-                       "foot.L": (.080, .425, .220), "hindpaw.L": (.080, .375, .058), "tail01": (0, .440, .640), "tail02": (0, .530, .575), "tail03": (0, .610, .445), "tail04": (0, .685, .310), "tail05": (0, .790, .225)},
-               girth={"all": V3([.90, 1, .92]), "head": .94, "tail": 1.12, "neck01": .92, "neck02": .95, "hand": .95, "foot": .95, "frontpaw": 1.0, "hindpaw": 1.0, "forearm": .95, "shin": .95})
+                       "scapula.L": (.055, -.26, .665), "upperarm.L": (.088, -.325, .48), "forearm.L": (.094, -.255, .345), "hand.L": (.088, -.290, .170), "frontpaw.L": (.085, -.325, .0485), "thigh.L": (.075, .335, .585), "shin.L": (.090, .255, .37),
+                       "foot.L": (.080, .425, .220), "hindpaw.L": (.080, .375, .0485), "tail01": (0, .440, .640), "tail02": (0, .535, .603), "tail03": (0, .622, .480), "tail04": (0, .685, .310), "tail05": (0, .790, .225)},
+               lean=1.0, girth={"all": V3([.90, 1, .92]), "head": .94, "tail": 1.12, "neck01": .92, "neck02": .95, "hand": .90, "foot": .92, "frontpaw": .80, "hindpaw": .80, "forearm": .95, "shin": .95})
     def coat(r):
         p = r.p
         t = 0.02 * r.w2 + 0.008 * r.hair
-        c = mix(np.tile(V3([0.225, 0.118, 0.055], np.float32), (len(p), 1)), (0.43, 0.260, 0.140), np.clip(0.45 + 0.20 * r.lock + 0.20 * r.hair + 0.15 * r.w1, 0, 1))
+        c = mix(np.tile(V3([0.225, 0.118, 0.055], np.float32), (len(p), 1)), (0.43, 0.260, 0.140), np.clip(0.45 + 0.22 * r.lock + 0.34 * r.hair + 0.15 * r.w1 + 0.10 * r.w2, 0, 1))
+        c = mix(c, (0.085, 0.045, 0.026), np.clip(-0.35 - 0.45 * r.hair, 0, 0.5) * (1 - r.head))  # dark tips
         c = mix(c, (0.150, 0.080, 0.042), 0.5 * bump(0, 0.045, p[:, 0]) * ease(0.5, 0.9, r.n[:, 2]) * (1 - r.head))
-        pale = V3([0.64, 0.545, 0.43], np.float32) * (0.90 + 0.09 * r.hair + 0.05 * r.lock)[:, None]
-        under = ease(-0.25, -0.75, r.n[:, 2] + t * 4) * (1 - r.paw) * (1 - r.tail)
-        inside = ease(0.2, 0.8, -r.n[:, 0] * np.sign(p[:, 0]) + t * 3) * (p[:, 2] < 0.50) * (1 - r.head) * (1 - r.tail) * 0.8
+        pale = V3([0.58, 0.475, 0.355], np.float32) * (0.90 + 0.09 * r.hair + 0.05 * r.lock)[:, None]
+        under = ease(-0.05, -0.85, r.n[:, 2] + t * 4) * (1 - r.paw) * (1 - r.tail)
+        inside = ease(-0.3, 0.95, -r.n[:, 0] * np.sign(p[:, 0]) + t * 4) * ease(0.50, 0.32, p[:, 2]) * (1 - r.head) * (1 - r.tail) * 0.8
         chest = ease(-0.36, -0.42, p[:, 1] + t) * bump(0, 0.06, p[:, 0]) * ease(-0.2, 0.1, -r.n[:, 1]) * ease(0.62, 0.52, p[:, 2]) * (1 - r.head)
-        k = np.clip(np.maximum.reduce([under, inside, 0.8 * chest]), 0, 1)
+        k = np.clip(np.maximum(under * (1 - 0.7 * ease(0.03, 0.09, np.abs(p[:, 0])) * ease(0.50, 0.34, p[:, 2])), 0.8 * chest), 0, 1) * ease(0.24, 0.36, p[:, 2])
+        c = c * (1 - inside[:, None]) + V3([0.50, 0.365, 0.245], np.float32) * (0.90 + 0.11 * r.hair + 0.06 * r.lock)[:, None] * inside[:, None]
         c = c * (1 - k[:, None]) + pale * k[:, None]
         tip = ease(0.76, 0.84, p[:, 1]) * r.tail
         c = mix(c, (0.030, 0.021, 0.016), 0.92 * tip)
@@ -750,13 +831,13 @@ def cougar(x):
             c[k] = (V3(v, np.float32) * pat * (1 + 0.12 * r.w3)[:, None])[k]
         r.wet = np.isin(M0, (1, 2, 4, 5))
         return c
-    h.paint(coat, hoof=0.0005, photo=0.35, short=(0.0006, 0.013), bumps=0.45, lids=(0.022, 0.016, 0.014))
+    h.paint(coat, hoof=0.0005, photo=0.35, short=(0.0005, 0.010), bumps=0.6, lids=(0.022, 0.016, 0.014))
     h.eyes(inner=(0.40, 0.27, 0.10), outer=(0.24, 0.17, 0.07), slot=0.34, pupil="round", look=(0.36, -1, 0.10), reach=0.92, rim=0.12, grow=1.0)
-    sh = h.sheet([((0.47, 0.35, 0.24), (0.60, 0.47, 0.34), dict(hair=46)), ((0.74, 0.68, 0.60), (0.89, 0.845, 0.77), dict(hair=46)), ((0.16, 0.13, 0.115), (0.27, 0.22, 0.19), dict(hair=46))])
+    sh = h.sheet([((0.47, 0.35, 0.24), (0.60, 0.47, 0.34), dict(hair=80, thick=1.5, spread=0.95)), ((0.74, 0.68, 0.60), (0.89, 0.845, 0.77), dict(hair=80, thick=1.5, spread=0.95)), ((0.56, 0.45, 0.33), (0.72, 0.60, 0.46), dict(hair=80, thick=1.5, spread=0.95)), ((0.16, 0.13, 0.115), (0.27, 0.22, 0.19), dict(hair=80, thick=1.5, spread=0.95))])
     def row(q):
-        a = np.where((q.n[:, 2] < -0.5) & (q.leg < 0.4) | (-q.n[:, 0] * np.sign(q.p[:, 0]) > 0.55) & (q.p[:, 2] < 0.48), 1, 0)
-        return np.where((q.tail > 0.5) & (q.p[:, 1] > 0.80), 2, np.where(q.tail > 0.5, 0, a))
-    short_coat(h, sh, row, length=0.022, width=0.011, many=4800, low=0.10, lift=0.09, bare=lambda q: q.head > 0.6)
+        a = np.where((q.n[:, 2] < -0.5) & (q.leg < 0.4) | (-q.n[:, 0] * np.sign(q.p[:, 0]) > 0.55) & (q.p[:, 2] < 0.40), np.where((q.leg > 0.3) | (q.n[:, 2] > -0.5), 2, 1), 0)
+        return np.where((q.tail > 0.5) & (q.p[:, 1] > 0.80), 3, np.where(q.tail > 0.5, 0, a))
+    short_coat(h, sh, row, segs=1, length=0.0115, width=0.0052, many=24000, low=0.10, lift=0.08, bare=lambda q: q.head > 0.6)
     ws = []
     rng = np.random.default_rng(4)
     for s in (1, -1):
@@ -776,17 +857,24 @@ def cougar(x):
     k = h.of(*HEAD[:2]) > 0.7
     face = (h.V[k][::9], h.W[k][::9])
     tail = (h.V[h.of("tail02", "tail03", "tail04", "tail05") > 0.5][::3], h.W[h.of("tail02", "tail03", "tail04", "tail05") > 0.5][::3])
-    c = {"Idle": M.small_pose(sk, 6.0, look=0.7), "Walk": M.small_gait(sk, 1.05, 0.52, 0.64, 0.055, (0.25, 0.75, 0.0, 0.5), arch=2.5, level=8),
-         "Gallop": M.small_gait(sk, 0.44, 0.88, 0.26, 0.085, (0.52, 0.64, 0.0, 0.10), arch=13, hop=0.045, pitch=4), "Attack": M.small_act(sk, "Attack", far=0.20), "Hit": M.small_act(sk, "Hit"), "Eating": M.cat_eat(sk),
+    cat = R.Donor(os.path.join(x.a.donors, "Leopard.glb"))  # a real cat's walk and run
+    c = {"Idle": M.small_pose(sk, 6.0, look=0.7), "Walk": R.followed(sk, cat, "Walk", LEOPARD, pace=1.15, low=0.035),
+         "Gallop": R.followed(sk, cat, "Run", LEOPARD, low=0.03, turns={"spine": 0.8, "pelvis": 0.85}), "Attack": M.small_act(sk, "Attack", far=0.20), "Hit": M.small_act(sk, "Hit"), "Eating": M.cat_eat(sk),
          "Rest": M.cat_down(sk, *body), "Sleep": M.cat_down(sk, *body, how="sleep"), "Sit": M.cat_down(sk, *body, how="sit"),
          "LieDown": M.cat_down(sk, *body, seconds=1.6, into=lambda t: ease(0, 1, t)), "WakeUp": M.cat_down(sk, *body, seconds=1.3, into=lambda t: ease(1, 0, t)), "Death": M.small_die(sk, *body)}
     for n in ("Walk", "Gallop"):
         t = 2 * np.pi * np.linspace(0, 1, c[n].n)
         M.tail_sway(c[n], t, 3.5)
         if n == "Gallop":
-            c[n].add("tail01", R.turn(X, 34))
+            c[n].add("tail01", R.turn(X, 24))
             c[n].add("tail03", R.turn(X, 14))
     M.lay_tail(c["Death"], 0.03, ease(0.4, 0.9, np.linspace(0, 1, c["Death"].n)))
+    for n in ("Sit", "Rest", "Sleep", "LieDown", "WakeUp"):  # it lies on its folded legs, not in the ground with them
+        P = c[n].places()
+        c[n].T[:, 2] += [max(-R.skin(c[n], h.V[::9], h.W[::9], f, P)[:, 2].min(), 0) for f in range(c[n].n)]
+        for up, lo, end in (("upperarm", "forearm", "hand"), ("thigh", "shin", "foot")):
+            for q in (".L", ".R"):
+                R.reach(c[n], (up + q, lo + q, end + q), P[:, sk.at[end + q]])
     reach_down(c["Eating"], *face)
     for n in ("Eating", "Sleep"):
         lift_off(c[n], *face, 0.0)

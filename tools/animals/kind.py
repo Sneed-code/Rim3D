@@ -95,6 +95,13 @@ class Animal:
 
     def finish(self):
         path = os.path.join(self.a.out, self.name + ".glb")
+        if "scapula.L" in self.sk.at:
+            for n in ("Walk", "Gallop"):
+                R.blades(self.clips[n], getattr(self, "blades", 0.03) * (1 if n == "Walk" else 0.7))
+                if n == "Walk" and getattr(self, "even", 0):
+                    R.evened(self.clips[n], self.parts[0]["V"], self.parts[0]["W"], self.even)
+                R.cleared(self.clips[n], self.parts[0]["V"], self.parts[0]["W"])
+            self.sk = R.halfway(self.sk, self.parts, self.clips)
         R.write_glb(path, self.name, self.sk, self.parts, self.mats, self.clips)
         tris = [len(p["F"]) for p in self.parts]
         low = {k: round(float(self.low(c)), 4) for k, c in self.clips.items()}

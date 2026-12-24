@@ -1,4 +1,6 @@
 """The small ones of kind.py: iguana, squirrel, and the cougar."""
+import os
+
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -296,6 +298,12 @@ def fur(m, lie, thick, long_, seed, steps=16):
     return np.clip(K.even(h[:, 0]) * 0.8, -1.7, 1.7), np.clip(K.even(h[:, 1]) * 0.8, -1.7, 1.7)
 
 
+RACCOON = {"pelvis": "_rootJoint", "spine01": "Spine1_01", "spine02": "Spine3_03", "spine03": "Spine4_04", "neck01": "Neck1_05", "neck02": "Neck2_06", "head": "Head_07", "jaw": "Jaw_08",
+           "scapula.L": "L_Shoulder_018", "upperarm.L": "L_Arm_019", "forearm.L": "L_Elbow_020", "hand.L": "L_Wrist_00", "frontpaw.L": "L_Hand_021", "scapula.R": "R_Shoulder_013", "upperarm.R": "R_Arm_014", "forearm.R": "R_Elbow_015",
+           "hand.R": "R_Wrist_016", "frontpaw.R": "R_Hand_017", "thigh.L": "L_Hip_033", "shin.L": "L_Knee_034", "foot.L": "L_Ankle_035", "hindpaw.L": "L_Foot_036", "thigh.R": "R_Hip_028", "shin.R": "R_Knee_029", "foot.R": "R_Ankle_030",
+           "hindpaw.R": "R_Foot_031"}
+
+
 def squirrel(x):
     m = x.source("rat")
     V, F = m["V"].astype(float), m["F"]
@@ -388,10 +396,27 @@ def squirrel(x):
         k = 0.60 + 0.40 * ease(r * 1.05, r * 2.6, d)
         V = np.where((d < r * 2.6)[:, None], e + q * k[:, None] - lk * (0.0016 * ease(r * 2.2, r * 0.9, d))[:, None], V)
         eyes[s] = (e - lk * 0.0004, r * 0.60)
+    W = R.loose(V, f, sk, W, far=0.11)
+    pc = C.pieces(V, f)
+    k = np.unique(f[pc == np.bincount(pc).argmax()])
+    for q in (".L", ".R"):  # the leg itself is a piece of its own: the body's skin over it goes half as far
+        a = 0.5 * W[k, sk.at["thigh" + q]]
+        W[k, sk.at["thigh" + q]] -= a
+        W[k, sk.at["pelvis"]] += a
+    for i in np.unique(pc):  # every claw of a hind foot goes with that foot
+        k = np.unique(f[pc == i])
+        if np.ptp(V[k], 0).max() < 0.012 and 0.02 < V[k, 1].mean() < 0.08 and V[k, 2].max() < 0.012:
+            W[k] = 0
+            W[k, sk.at["hindpaw" + (".L" if V[k, 0].mean() > 0 else ".R")]] = 1
     for q, o in ((".L", 1), (".R", -1)):
-        t = C.tube([(.024, .062, .052, .015), (.029, .046, .044, .0150), (.0315, .040, .035, .0125), (.0325, .053, .026, .0095), (.0315, .069, .0175, .0068), (.0302, .0775, .0115, .0054), (.0298, .073, .0072, .0050), (.0296, .062, .0064, .0052), (.0296, .054, .0060, .0045)], n=44, spokes=18)
+        # The haunch is a ball round the hip joint, so however far the leg swings back it stays in the body and tears nothing.
+        t = C.tube([(.0205, .076, .074, .003), (.0215, .072, .071, .0105), (.0240, .063, .063, .0175), (.0268, .053, .054, .0180), (.0300, .043, .045, .0145), (.0322, .036, .038, .0105),
+                    (.0324, .042, .030, .0088), (.0318, .056, .0215, .0078), (.0310, .070, .0150, .0060), (.0302, .0775, .0115, .0054), (.0298, .073, .0072, .0050), (.0296, .062, .0064, .0052), (.0296, .054, .0060, .0045)], n=52, spokes=20)
         w = np.zeros((len(t[0]), len(sk)))
-        a, b = ease(6, 13, t[3] * 43), ease(25, 32, t[3] * 43)
+        knee, heel = (np.linalg.norm(t[0] - sk.J[sk.at[b + ".L"]], axis=1) for b in ("shin", "foot"))
+        ring = np.round(t[3] * 51).astype(int)
+        ik, ih = (int(np.argmin([d[ring == i].mean() for i in range(52)])) for d in (knee, heel))
+        a, b = ease(ik - 4, ik + 4, ring), ease(ih - 3, ih + 3, ring)
         w[:, sk.at["thigh" + q]], w[:, sk.at["shin" + q]], w[:, sk.at["foot" + q]] = 1 - a, a * (1 - b), a * b
         v = t[0] * V3([o, 1, 1])
         f = np.concatenate([f, (t[1] if o > 0 else t[1][:, ::-1]) + len(V)])
@@ -429,8 +454,8 @@ def squirrel(x):
     red = mix(red, (0.075, 0.035, 0.020), np.clip(-0.2 - 0.55 * hr + 0.25 * bump(0, 0.018, p[:, 0]), 0, 0.75))
     red = mix(red, (0.62, 0.44, 0.27), np.clip(0.55 * hr - 0.45, 0, 0.5))
     white = V3([0.70, 0.62, 0.50], np.float32) * (0.86 + 0.13 * hr + 0.10 * lock)[:, None]
-    under = ease(0.05, -0.45, n[:, 2] + 0.18 * w2 + 0.10 * lock) * (1 - ear)
-    belly = np.clip(under * ease(0.030, 0.040, p[:, 2]) * (1 - 0.6 * limb), 0, 1)
+    under = ease(-0.25, -0.60, n[:, 2] + 0.12 * w2 + 0.10 * lock) * (1 - ear) * ease(0.027, 0.020, np.abs(p[:, 0]) + 0.002 * w2)
+    belly = np.clip(under * ease(0.030, 0.040, p[:, 2]) * (1 - limb), 0, 1)
     chin = h_ * ease(hj[2] - 0.0225, hj[2] - 0.0275, p[:, 2] + 0.0015 * w2) * (1 - ear)
     red = mix(red, (0.40, 0.21, 0.095), 0.55 * h_ * ease(hj[1] - 0.028, hj[1] - 0.040, p[:, 1]))
     chest = bump(0, 0.021, p[:, 0]) * ease(-0.028, -0.040, p[:, 1]) * ease(0.095, 0.080, p[:, 2]) * ease(0.030, 0.045, p[:, 2])
@@ -440,8 +465,8 @@ def squirrel(x):
     rgh = 0.68 - 0.04 * hr
     for s in (1, -1):
         d = np.linalg.norm(p - eyes[s][0], axis=1) / eyes[s][1]
-        ring = ease(1.95, 1.50, d + 0.10 * w2)
-        col = mix(col, (0.74, 0.60, 0.42), 0.85 * ring)
+        ring = ease(1.80, 1.45, d + 0.10 * w2)
+        col = mix(col, (0.62, 0.44, 0.27), 0.75 * ring)
         dark = ease(1.42, 1.20, d)
         col = mix(col, (0.018, 0.013, 0.012), dark)
         rgh = rgh * (1 - dark) + 0.35 * dark
@@ -482,15 +507,15 @@ def squirrel(x):
     ef = (W[:, sk.at["ear.L"]] + W[:, sk.at["ear.R"]])[F].mean(1)
     pf = pw[F].mean(1)
     near = np.minimum(*[np.linalg.norm(c - eyes[s][0], axis=1) / eyes[s][1] for s in (1, -1)])
-    soft = ~tail & ~claws & (pf < 0.25) & (c[:, 2] > 0.018) & (near > 1.75) & (ef < 0.4) & ~((hf > 0.5) & (c[:, 1] < eyes[1][0][1] - 0.006))
+    soft = ~tail & ~claws & (pf < 0.25) & (c[:, 2] > 0.012) & (near > 1.75) & (ef < 0.4) & ~((hf > 0.5) & (c[:, 1] < eyes[1][0][1] - 0.006))
     fi, B = C.roots(V, F, np.where(soft, 170000, 0))
     r = np.einsum("nc,nck->nk", B, V[F[fi]])
     nr = np.einsum("nc,nck->nk", B, N[F[fi]])
     lb = W[:, [sk.at[b + s] for b in ("forearm", "hand", "shin") for s in (".L", ".R")]].sum(1)[F[fi]].mean(1)
     wy = np.stack([0.25 * np.sign(r[:, 0]), np.ones(len(r)), -0.45 * np.ones(len(r))], 1) * (1 - lb[:, None]) + V3([0, 0.2, -1]) * lb[:, None] + 0.15 * rng.normal(size=(len(r), 3))
     hh = hf[fi]
-    low = (nr[:, 2] < -0.25) | ((np.abs(r[:, 0]) < 0.017) & (r[:, 1] < -0.036) & (r[:, 2] < 0.090)) | ((hh > 0.5) & (r[:, 2] < hj[2] - 0.024))
-    ln = (0.0085 - 0.0035 * hh - 0.003 * lb) * rng.uniform(0.8, 1.2, len(r))
+    low = ((nr[:, 2] < -0.42) & (lb < 0.3) & (np.abs(r[:, 0]) < 0.0235) & (r[:, 2] > 0.030)) | ((np.abs(r[:, 0]) < 0.017) & (r[:, 1] < -0.036) & (r[:, 2] < 0.090)) | ((hh > 0.5) & (r[:, 2] < hj[2] - 0.024))
+    ln = (0.0085 - 0.0035 * hh - 0.002 * lb) * rng.uniform(0.8, 1.2, len(r))
     x.part(C.locks(V, F, N, W, fi, B, wy, ln, 0.0052 * rng.uniform(0.8, 1.2, len(r)), low.astype(int), sheet, lift=0.10, fall=0.08, gap=0.0004 + 0.0011 * rng.random(len(r)), segs=2, hold=0.5, thin=0.2), hm)
     fi, B = C.roots(V, F, np.where((ef > 0.6) & (c[:, 2] > hj[2] + 0.027), 260000, 0))
     x.part(C.locks(V, F, N, W, fi, B, np.tile(V3([0, 0.25, 1.0]), (len(fi), 1)), 0.0150, 0.0034, 2, sheet, lift=0.12, fall=-0.1, gap=0.0002, segs=2, thin=0.8), hm)
@@ -516,5 +541,10 @@ def squirrel(x):
             uv = np.full((len(q[1]), 3, 2), [4 / 1024, 4 / 1024], np.float64)
             ws.append(C.flat(q[0], q[1], uv, C.normals(q[0], q[1]), w))
     x.part(C.merged(ws), mm)
-    x.clips = M.small_clips(sk, V[::7], W[::7], walk=dict(seconds=0.52, stride=0.075, duty=0.62, lift=0.012, phases=(0.75, 0.25, 0.0, 0.5)),
-                            run=dict(seconds=0.34, stride=0.115, duty=0.30, lift=0.020, phases=(0.52, 0.60, 0.0, 0.05), arch=19, hop=0.028, pitch=7))
+    x.clips = M.small_clips(sk, V[::7], W[::7])
+    run = R.Donor(os.path.join(x.a.donors, "Raccoon.glb"))  # a small climber's real bounding run; a squirrel bounds even when it takes its time
+    clip = run.j["animations"][0]["name"]
+    for n, kw, up in (("Walk", dict(pairs=(0.03, 0.10), pace=1.45, bend=1.1, stride=0.62, lift=1.2, turns={"spine": 1.6, "pelvis": 1.4, "neck": 0.9, "head": 0.5}), 0.6),
+                      ("Gallop", dict(pairs=(0.03, 0.10), pace=1.9, bend=1.35, lift=1.5, turns={"spine": 2.3, "pelvis": 1.9, "neck": 1.0, "head": 0.5}), 1.0)):
+        c = x.clips[n] = R.followed(sk, run, clip, RACCOON, poles={"thigh": (0, -1, -0.3), "upperarm": (0, 1, 0.2)}, **kw)
+        M.stream(c, up)
