@@ -66,5 +66,10 @@ Fixed, each with a test:
     gone at the end of every step now, and those sent at the last mound go home at once.
 40. A game saved just after somebody in a commanded squad (the player's or a raid's) left the map could not be loaded ("a squad with a
     pawn that isn't there"). The same cure.
+41. A game saved within 15 seconds of a visitor or trader being gone for good could not be loaded ("a visit with a pawn that isn't there").
+    The same cure as 39 and 40.
+42. Ground to be levelled with a tree on it, under a building plan that was then blown up or burnt: nobody was ever told to cut the tree,
+    so the digging waited forever (until the game was loaded). Looked at once a minute now.
+43. Where roads cut each other, a loaded game gave some cells to another of the roads, so other paving was planned there.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.

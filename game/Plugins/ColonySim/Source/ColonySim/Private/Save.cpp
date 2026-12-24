@@ -9546,6 +9546,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         error = "the save has levelled ground off the map";
         return false;
     }
+    sim.jobs_->earthLoaded();
     for (const auto& [e, watts] : d.powerWatts) {
         PowerPart* part = sim.things_->registry().valid(e) ? sim.things_->registry().try_get<PowerPart>(e) : nullptr;
         if (part == nullptr || !std::isfinite(watts)) {

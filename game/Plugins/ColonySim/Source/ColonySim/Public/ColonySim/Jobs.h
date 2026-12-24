@@ -526,6 +526,8 @@ public:
     // After loading a save: rebuilds the reservations from the jobs. Returns false, with
     // `error`, if two jobs hold the same target or a job waits for a path nobody looks for.
     bool afterLoad(std::string& error);
+    // The last thing about the ground when a game is loaded: its trees were marked before it was saved.
+    void earthLoaded() { earthMarked_ = map_.earthChanges(); }
 
     // The filth layer, for the cleaning job (CleanJobs.cpp, docs/design/room-stats.md); it also needs
     // `setRooms`. Without them nobody cleans. Cleaning is limited to indoor cells until the home area exists.
@@ -1125,7 +1127,7 @@ private:
     bool failCheckRoof(Entity pawn, Job& job, std::string& why);
     void earthMoved(int corner, bool clearAll);
     void markEarthTrees();
-    uint64_t earthMarked_ = 0;
+    uint64_t earthMarked_ = 0;  // Map::earthChanges at the last marking; a loaded game takes it as done (earthLoaded)
     // RepairGear (GearJobs.cpp, docs/design/repair.md): carry the gear to a bench, mend it or fit a part.
     StepResult gearWork(Entity pawn, Job& job, std::string& why);
     bool failCheckGear(Entity pawn, Job& job, std::string& why);

@@ -2255,6 +2255,16 @@ void TradeSystem::forget(Entity thing) {
     }
 }
 
+void TradeSystem::dropGone() {
+    const entt::registry& reg = things_.registry();
+    for (Visit& visit : state_.visits) {
+        std::erase_if(visit.members, [&](Entity m) { return !reg.valid(m); });
+        if (visit.trader != kNoEntity && !reg.valid(visit.trader)) {
+            visit.trader = kNoEntity;
+        }
+    }
+}
+
 bool TradeSystem::restore(TradeState state, std::string& error) {
     uint32_t last = 0;
     for (const Visit& v : state.visits) {
