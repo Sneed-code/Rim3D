@@ -1,3 +1,4 @@
+#include "ColonySim/Looks.h"
 #include "ColonySim/Attendants.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -16,9 +17,12 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/WorkMotions.h"
 
 #include <doctest.h>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -392,4 +396,94 @@ TEST_CASE("Concubines: slaves may be a couple among themselves, never with a fre
     CHECK(w.sim.social().equalStanding(w.man, w.woman));
     reg.emplace<Prisoner>(w.man);
     CHECK_FALSE(w.sim.social().equalStanding(w.man, w.woman));
+}
+
+TEST_CASE("Concubine role: a massage is given on a stool, she stands behind") {
+    ConcWorld w;
+    for (const Entity pawn : {w.man, w.woman, w.second}) {
+        w.sim.things().registry().emplace_or_replace<PawnLooks>(pawn);  // without looks nobody plays a motion
+    }
+    AttendantSystem& a = w.sim.attendants();
+    entt::registry& reg = w.sim.things().registry();
+    w.sim.things().spawn("Stool", CellPos{26, 24, 0});
+    reg.emplace<ConcubineRole>(w.woman);
+    w.sim.jobs().setWorkAllowed(w.woman, "Concubine", true);
+    for (int h = 0; h < 24; ++h) {
+        w.sim.submit(SetScheduleCommand{w.woman, h, ScheduleKind::Work});
+    }
+    const DefId rub = concDefs()->idOf("Motions", "ShoulderRub");
+    CONC_REQUIRE(rub.valid());
+    Snapshot snap;
+    const ThingView* hers = nullptr;
+    for (int i = 0; i < 3000 && (hers == nullptr || hers->motion < 0 || snap.motions[static_cast<size_t>(hers->motion)].def != rub); ++i) {
+        w.sim.step();
+        w.sim.writeSnapshot(snap);
+        hers = snap.find(w.woman);
+    }
+    CONC_REQUIRE(hers != nullptr && hers->motion >= 0);
+    const MotionView lead = snap.motions[static_cast<size_t>(hers->motion)];
+    CHECK(lead.def == rub);
+    CHECK(lead.side == static_cast<uint8_t>(MotionSide::Lead));
+    CHECK(lead.seatM == 0.0f);
+    const ThingView* his = snap.find(lead.with);
+    CONC_REQUIRE(his != nullptr && his->motion >= 0);
+    const MotionView on = snap.motions[static_cast<size_t>(his->motion)];
+    CHECK(on.def == rub);
+    CHECK(on.seatM == doctest::Approx(0.45f));
+    CHECK(on.x == doctest::Approx(26.5f));
+    CHECK(on.y == doctest::Approx(24.5f));
+    // An arm's length behind the one sitting, both looking the same way.
+    const float apart = std::hypot(on.x - lead.x, on.y - lead.y);
+    CHECK(apart > 0.4f);
+    CHECK(apart < 0.75f);
+    CHECK(lead.faceX * (on.x - lead.x) + lead.faceY * (on.y - lead.y) > 0.4f);
+    CHECK(lead.faceX * on.faceX + lead.faceY * on.faceY > 0.95f);
+    // A save in the middle of it goes on the same.
+    const SaveLoadResult result = loadSim(saveSim(w.sim), concDefs());
+    CONC_REQUIRE(result.sim != nullptr);
+    CHECK(result.sim->stateHash() == w.sim.stateHash());
+    const Entity client = lead.with;
+    for (int i = 0; i < 2000 && a.workSpeedFactor(client) <= 1.0f; ++i) {
+        w.sim.step();
+    }
+    CHECK(a.workSpeedFactor(client) == doctest::Approx(1.1f));
+    w.sim.stepMany(5);
+    CHECK(reg.get<Worker>(client).job.type != JobType::Party);  // free to go
+}
+
+TEST_CASE("Concubine role: she plays the ukulele on a free chair nearby") {
+    ConcWorld w;
+    for (const Entity pawn : {w.man, w.woman, w.second}) {
+        w.sim.things().registry().emplace_or_replace<PawnLooks>(pawn);  // without looks nobody plays a motion
+    }
+    AttendantSystem& a = w.sim.attendants();
+    std::vector<AttendantService>& services = a.rules().services;
+    services.erase(std::remove_if(services.begin(), services.end(), [](const AttendantService& s) { return s.name != "ServeMusic"; }), services.end());
+    CONC_REQUIRE(services.size() == 1);
+    CHECK(services[0].sits);
+    w.sim.things().spawn("Stool", CellPos{22, 24, 0});
+    w.sim.things().spawn("Stool", CellPos{22, 26, 0});
+    w.sim.things().spawn("Stool", CellPos{25, 24, 0});
+    w.sim.things().registry().emplace<ConcubineRole>(w.woman);
+    w.sim.jobs().setWorkAllowed(w.woman, "Concubine", true);
+    for (int h = 0; h < 24; ++h) {
+        w.sim.submit(SetScheduleCommand{w.woman, h, ScheduleKind::Work});
+    }
+    const DefId play = concDefs()->idOf("Motions", "PlayForThem");
+    CONC_REQUIRE(play.valid());
+    Snapshot snap;
+    bool played = false;
+    for (int i = 0; i < 6000 && !played; ++i) {
+        w.sim.step();
+        w.sim.writeSnapshot(snap);
+        const ThingView* hers = snap.find(w.woman);
+        played = hers != nullptr && hers->motion >= 0 && snap.motions[static_cast<size_t>(hers->motion)].def == play;
+        if (played) {
+            CHECK(snap.motions[static_cast<size_t>(hers->motion)].seatM == doctest::Approx(0.45f));
+            const Entity chair = w.sim.map().buildingAt(cellOf(w.sim.things().registry().get<Position>(w.woman)));
+            CONC_REQUIRE(chair != kNoEntity);
+            CHECK(concDefs()->get(w.sim.things().registry().get<Thing>(chair).def).defName() == "Stool");
+        }
+    }
+    CHECK(played);
 }

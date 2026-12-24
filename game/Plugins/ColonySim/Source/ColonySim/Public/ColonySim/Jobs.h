@@ -424,7 +424,8 @@ public:
     // not a free colonist (player-controlled, lying down, no way to the cell).
     // Whether `cell` is a place the pawn could stand at a party.
     bool partyCellOk(Entity pawn, CellPos cell) const;
-    bool startParty(Entity pawn, CellPos cell, int64_t until, float joyPerHour, std::string& error);
+    // `seat`: what stands on the cell for it to sit or lie on, kept for it alone.
+    bool startParty(Entity pawn, CellPos cell, int64_t until, float joyPerHour, std::string& error, Entity seat = kNoEntity);
 
     // Skill learning (docs/design/skills.md). Every job that uses a skill calls `learnSkill` each
     // second it works; `skillsNewDay` is Sim's midnight (daily XP total starts over, high skills decay).
@@ -981,7 +982,11 @@ private:
     StepResult approachPrisoner(Entity pawn, Job& job, std::string& why);
     StepResult feedPrisonerWork(Entity pawn, Job& job, std::string& why);
     StepResult chatWork(Entity pawn, Job& job, std::string& why);
-    // Attend (AttendantJobs.cpp): `site` who is looked after, `count` which service.
+    // Attend (AttendantJobs.cpp): `site` who is looked after, `count` which service; once they are asked along, `thing` the
+    // seat they go to for it, `chair` the one she takes herself, `cell` where she stands or sits.
+    StepResult attendInvite(Entity pawn, Job& job);
+    bool attendSeat(Entity pawn, Entity client, int service, Entity& seat, CellPos& seatCell, CellPos& stand) const;
+    bool attendChair(Entity pawn, Entity client, Entity& chair, CellPos& cell) const;
     bool failCheckAttend(Entity pawn, Job& job, std::string& why);
     StepResult attendWork(Entity pawn, Job& job, std::string& why);
     // A prisoner's thinking: sleep in its prison bed when tired, rest there when hurt, else stand about. It never works or looks for

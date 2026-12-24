@@ -84,14 +84,25 @@ Those at work go on working while she plays or pours. Save section `attendants` 
 ### Motion
 
 - Company and calming play the chat for two, the drink `HandOver`.
-- **Massage and music play none yet**: the two stand and face each other. Missing: a back massage and a leg massage lying face
-  down on a table 1.90 x 0.70 m with its top at 0.72 m, getting on and off it, and a ukulele played standing. The motion
-  capture thread has the list. No massage table is built yet.
-- **Ready but not hooked up**: `PairShoulderRubA` (stands behind) and `PairShoulderRubB` (sits on a 0.45 m stool), from a real
-  recording (CMU 22_09 and 23_09, `tools/mocap/cmu_pair.py`): apart 0.543, leadTurn -2.2, partnerTurn -175.7, both her hands on
-  the shoulders all through. Each alone passes `tools/clipping/check.py`; together six of seven pairs of bodies do (a giant with
-  a very heavy woman has 2.2% of frames over, limit 2%), and the hands' reach starts with a jerk. It needs a stool to sit on
-  first: played standing, the other would sit on air.
+- **Massage: seated on a stool, hooked up.** The client walks to a free stool within `seatRange` (30 m) and sits, she goes behind and
+  works on the shoulders (`Motions` `ShoulderRub`: clips `PairShoulderRubA` and `B` from a real recording, CMU 22_09 and 23_09,
+  `tools/mocap/cmu_pair.py`). It waits up to `inviteSeconds` for the client. Without a stool the two stand face to face as before.
+  Each clip alone passes `tools/clipping/check.py`; together six of seven pairs of bodies do (a giant with a very heavy woman has
+  2.2% of frames over, limit 2%), and the hands' reach starts with a jerk. Not seen in Unreal.
+- **Music: the ukulele, seated** (`PlayForThem`, the `Guitar` clip and the `Ukulele` tool, both already in the game). She takes a free
+  chair or stool within `sitRange` (7 m); without one she stands and no clip plays. A clip of playing it standing is on the filming list.
+- **Lying down needs its clips**: a back massage and a calf massage on the table, getting on and off it. The motion capture thread has
+  the list. The client stays covered by the sheet; she works over cloth.
+
+### The massage table
+
+`MassageTable` (Things/Massage.json), 1 x 2 cells: 1.90 x 0.70 m, the padding 0.72 m high, head end to the north, face rest there.
+Our own model (`tools/massage_table/table.py`, painted by `tools/lab_grave/make.py`; `solids.py` measures its shape, `look.py`
+renders it). **It is not in the build menu**, and no massage uses it, until the lying clips are there. Then:
+
+1. `designationCategory` `Furniture` on the def, and its line out of `tools/check_sources.py` EXCEPTIONS;
+2. `"seats": ["MassageTable", "Stool"]` on the massage in `Rules/AttendantRules.json` (the code already finds her place beside it);
+3. a `Motions` def like `ShoulderRub` with `anchor` `bed` and `at` `MassageTable`, and the takes registered with `game_prep.py --register`.
 
 ## Save
 

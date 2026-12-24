@@ -527,6 +527,15 @@
       "reinstall": "tools/harpy/flight_clips.py"
     },
     {
+      "name": "Massage table (our own model)",
+      "source": "tools/massage_table/table.py; surfaces from ambientCG scans (Leather037, Leather026, Wood060, Wood051, Fabric030, Fabric061, Metal012 and those of tools/lab_grave/lab.py), 2k JPG",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/MassageTable/MassageTable.glb (not in Git, in the project files rppb7h/models)",
+      "usedFor": "docs/design/concubines.md \"The massage table\"",
+      "reinstall": "copy it from the project files, or run tools/lab_grave/make.py as tools/massage_table/table.py says"
+    },
+    {
       "name": "CMU motion capture: a seated shoulder massage",
       "source": "mocap.cs.cmu.edu, subject 22 and 23 take 09, as GLB from huggingface.co/datasets/codepawl/cmu-mocap-glb",
       "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",

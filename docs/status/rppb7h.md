@@ -14,8 +14,12 @@ type: massage (10% faster work for 7 days), company, music, drinks, calming. Sim
 
 **Couples: free with free or slave with slave, never across, no prisoners** (anyone could before).
 
-Still to do: motion for the massage (needs a table or stool and the lying clips) and for music; see the design doc, "Motion".
-Before its PC test: copy Mocap/clean/PairShoulderRubA and B to `game\Saved\Mocap`.
+**Massage on a stool and music on a chair** play recorded motion now (`ShoulderRub`, `PlayForThem`): she needs a stool for the
+client, a chair for herself. The **massage table** is modelled and in the data, but not in the build menu until the clips of lying
+on it are filmed; what to do then is in the design doc, "The massage table".
+
+Before its PC test: copy Mocap/clean/PairShoulderRubA and B to `game\Saved\Mocap`, and the project files' `rppb7h/models/MassageTable`
+to `Rim3D_Codex`. To look at in Unreal: her hands on the shoulders, the seat's height, the ukulele in her hands.
 
 On top of `mks6fz-sky`. Clash to expect with j1te75: the `OrderWorkHereSelected` line for a clicked person (keep both: a
 slave opens its menu, a free colonist this one) and `bEnabled` in the menu, which both add alike.

@@ -42,6 +42,8 @@
   {"defName": "PairHugB", "seconds": 4.1, "loop": false},
   {"defName": "PairProposal", "seconds": 9.467, "loop": false},
   {"defName": "PairProposalB", "seconds": 9.467, "loop": false},
+  {"defName": "PairShoulderRubA", "seconds": 8.933, "loop": true},
+  {"defName": "PairShoulderRubB", "seconds": 8.933, "loop": true},
   {"defName": "PairSurgery", "seconds": 7.033, "loop": true},
   {"defName": "PairTend", "seconds": 6.633, "loop": true},
   {"defName": "PokerPlay", "seconds": 7.367, "loop": true},

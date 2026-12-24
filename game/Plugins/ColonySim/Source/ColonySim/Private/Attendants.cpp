@@ -60,6 +60,9 @@ AttendantRules AttendantRules::read(const DefDatabase& defs) {
     r.opinionDays = attFloat(*def, "opinion.days", r.opinionDays);
     r.opinionLabel = def->text("opinion.label", r.opinionLabel);
     r.xp = attFloat(*def, "socialXp", r.xp);
+    r.seatRange = attFloat(*def, "seatRange", r.seatRange);
+    r.sitRange = attFloat(*def, "sitRange", r.sitRange);
+    r.inviteSeconds = attFloat(*def, "inviteSeconds", r.inviteSeconds);
     for (size_t i = 0; i < def->count("thoughts"); ++i) {
         const std::string at = "thoughts." + std::to_string(i);
         r.thoughts.emplace_back(attFloat(*def, at + ".from", 0.0f), def->text((at + ".thought").c_str()));
@@ -79,6 +82,12 @@ AttendantRules AttendantRules::read(const DefDatabase& defs) {
         s.liftHours = attFloat(*def, at + ".liftHours", s.liftHours);
         s.steadyLift = def->flag((at + ".steadyLift").c_str());
         s.everyDays = attFloat(*def, at + ".everyDays", s.everyDays);
+        for (size_t k = 0; k < def->count((at + ".seats").c_str()); ++k) {
+            if (const DefId seat = defs.idOf("Things", def->textAt((at + ".seats").c_str(), k)); seat.valid()) {
+                s.seats.push_back(seat);
+            }
+        }
+        s.sits = def->flag((at + ".sits").c_str());
         if (s.talk.valid()) {
             r.services.push_back(std::move(s));
         }

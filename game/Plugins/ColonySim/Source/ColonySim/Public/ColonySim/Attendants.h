@@ -57,6 +57,8 @@ struct AttendantService {
     float liftHours = -1.0f;   // how long the work speed lasts; -1: AttendantRules.liftHours
     bool steadyLift = false;   // the work speed is the same whoever does it; else it grows with her quality
     float everyDays = 0.0f;    // over 0: seldom, this many days apart for one person, and then before the others
+    std::vector<DefId> seats;  // Things the one looked after goes to for it, the best first; none near: where they are
+    bool sits = false;         // she takes any free chair near them herself
 };
 
 struct COLONY_API AttendantRules {
@@ -83,6 +85,9 @@ struct COLONY_API AttendantRules {
     float opinionDays = 3.0f;
     std::string opinionLabel = "looked after me";
     float xp = 40.0f;
+    float seatRange = 30.0f;       // metres from the one looked after to a seat they go to for it
+    float sitRange = 7.0f;         // metres from them to the chair she takes herself (sits)
+    float inviteSeconds = 240.0f;  // how long the two may take to get there
     std::vector<std::pair<float, std::string>> thoughts;  // from this quality, this thought's trigger; lowest first
     std::vector<AttendantService> services;               // the first whose need is there, else any without one
 
