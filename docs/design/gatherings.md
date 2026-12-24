@@ -37,7 +37,7 @@ protagonist is silent).
 
 `Sim::homeBusy` and `Sim::eventsHeld` ask `gatheringHolds()`: no raid or chance event is sent while people sit at the table or guests
 are on the map. The other way round, nothing starts during a raid, a break, a fire or a quest: it is put off by an evening, twice at most,
-then dropped. Enemies who do turn up end it at once, and everybody is free that second.
+then dropped. The same goes for air below -5 or above 45 degrees round the table: roof it over and heat it. Enemies who do turn up end it at once, and everybody is free that second.
 
 ## How it went
 

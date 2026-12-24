@@ -30,6 +30,7 @@
 #include "ColonySim/Spoilage.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Weather.h"
 
 #include <algorithm>
@@ -48,6 +49,8 @@ constexpr int kGatherGuestMeals = 4;      // laid for guests who have been asked
 constexpr float kGatherPlayerNearM = 14.0f;
 constexpr int kGatherOldEnough = 18;      // for beer
 constexpr float kGatherWetRain = 0.2f;
+constexpr float kGatherColdest = -5.0f;  // nobody sits down to an evening in air colder than this (ours)...
+constexpr float kGatherHottest = 45.0f;  // ...or hotter than this
 constexpr int kGatherSeatsKept = 60;
 
 const char* const kGatherStates[] = {"planned", "preparing", "underway", "clearing"};
@@ -1162,6 +1165,14 @@ bool GatheringSystem::ready(Gathering& g) {
     }
     if (!sim_.things_->spawned(g.site) && !chooseSite(g, why)) {
         return wait(why);
+    }
+    const std::vector<CellPos> beside = openRound(cellOf(sim_.things_->registry().get<Position>(g.site)), 1, 3);
+    const float air = beside.empty() ? 20.0f : sim_.temperature_->temperatureAt(beside.front());
+    if (air < kGatherColdest) {
+        return wait("it is freezing round the table");
+    }
+    if (air > kGatherHottest) {
+        return wait("it is far too hot round the table");
     }
     const std::vector<Entity> free = guestsFree();
     if (static_cast<int>(free.size()) < std::min(k->minPeople, 2)) {

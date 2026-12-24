@@ -250,6 +250,21 @@ TEST_CASE("Gatherings: without food a feast is put off, then given up") {
     CHECK(f.sim.time().day() == 2);
 }
 
+TEST_CASE("Gatherings: nobody sits down to a feast in a killing frost") {
+    GatFixture f;
+    GAT_REQUIRE(f.order(GatheringCommand{GatheringAction::Plan, 0, "Feast", "", kNoEntity, false}));
+    GAT_REQUIRE(f.until(GatherState::Preparing));
+    f.sim.setOutdoorOverride(-20.0f);
+    const int64_t day = f.sim.time().day();
+    bool held = false;
+    GAT_REQUIRE(f.runUntil(kSecondsPerDay, [&] {
+        held = held || (f.party().current() != nullptr && f.party().current()->state == GatherState::Underway);
+        return held || f.party().state().book.empty() || f.party().state().book.front().startAt / kSecondsPerDay > day;
+    }));
+    CHECK_FALSE(held);
+    CHECK(f.party().state().past.empty());
+}
+
 TEST_CASE("Gatherings: called off, the meals go back and the couple is married all the same") {
     GatFixture f;
     f.reg().get<Social>(f.people[0]).bonds.push_back(Bond{BondKind::Lover, f.people[1], 0});
