@@ -321,6 +321,8 @@ public:
 	float GetCanopyShare() const { return CanopyShare; }
 	float GetShaftShare() const { return ShaftShare; }
 	/** The lightning light's intensity right now (0 between flashes). */
+	/** Lightning in the cloud right over a place, as strong as that share of the storm's own: the land and the cloud flicker. */
+	void FlashAbove(const FVector& World, float Strength);
 	float GetFlashIntensity() const { return FlashIntensity; }
 	/** The centre of the block of air the precipitation fills, world units. */
 	FVector GetPrecipitationCentre() const { return PrecipCentre; }

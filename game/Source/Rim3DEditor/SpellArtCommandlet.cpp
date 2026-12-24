@@ -1,12 +1,14 @@
 #include "SpellArtCommandlet.h"
 
 #include "AssetToolsModule.h"
+#include "Engine/VolumeTexture.h"
 #include "Factories/MaterialFactoryNew.h"
 #include "HAL/FileManager.h"
 #include "IAssetTools.h"
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
@@ -15,15 +17,24 @@
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionSceneDepth.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
+#include "Materials/MaterialExpressionTextureObjectParameter.h"
+#include "Materials/MaterialExpressionTransformPosition.h"
+#include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexNormalWS.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Misc/Compression.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "ShaderCompiler.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
 #include "SpellFxData.h"
 #include "SpellFxShader.h"
+#include "SpellGas.h"
+#include "SpellGasShape.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSpellArt, Log, All);
 
@@ -37,7 +48,19 @@ namespace
 		"float stop = max(0.0, Behind - Depth) / straight / max(Radius, 1.0);\n"
 		"return Fx.Fire(normalize(Out) * 2.4, look, stop, Clock, Power, Drift, Seed) * Fade;\n");
 
-	const TCHAR* const SpellArtBoltCode = TEXT("return Fx.Bolt(Place, Share.x, lerp(Branch, Lit, Share.y), Cool * Share.y, Clock);\n");
+	const TCHAR* const SpellArtBoltCode = TEXT("return Fx.Bolt(Place, Share.x, lerp(Branch, Lit, Share.y), Cool * Share.y, Clock, Hue);\n");
+	const TCHAR* const SpellArtCinderCode = TEXT("return Fx.Cinder(Place, Share.x, Share.y);\n");
+	const TCHAR* const SpellArtColumnCode = TEXT("return Fx.Column(Place, Lit * Share.x, Near, Clock);\n");
+
+	// The far sides of the box the gas is in are drawn, whatever stands before them: so it is there from inside as well, once for
+	// every pixel. Where the ray comes in and what it ends on is worked out in the box's own metres.
+	const TCHAR* const SpellArtGasCode = TEXT(
+		"if (Side > 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }\n"
+		"float3 eye = float3(Eye.x / 50.0 * Box.x, Eye.y / 50.0 * Box.x, (Eye.z / 100.0 + 0.5) * Box.z);\n"
+		"float3 out1 = float3(Out.x / 50.0 * Box.x, Out.y / 50.0 * Box.x, (Out.z / 100.0 + 0.5) * Box.z);\n"
+		"float3 way = out1 - eye; float far1 = max(length(way), 0.0001); float stop = far1 * Behind / max(Depth, 1.0);\n"
+		"return Fx.Gas(Cells, CellsSampler, TileA, TileB, TileSize, TileEdge, eye, way / far1, stop, Box.x, Box.y, Box.z, Mix, Clock, Steps, Hot, Sooty, Ground,\n"
+		"  float4(Bend.x, Bend.y, Bend.z, Reach), Sun, SunLight, SkyLight, Smoke, Electric, Bright) * Fade;\n");
 
 	template <typename T>
 	T* SpellArtNode(UMaterial* Material, int32 X, int32 Y)
@@ -78,9 +101,26 @@ namespace
 		auto* Custom = SpellArtNode<UMaterialExpressionCustom>(Material, -400, 0);
 		Custom->Description = Name;
 		Custom->OutputType = CMOT_Float4;
-		Custom->Code = FString(TEXT("struct FSpellFx\n{\n")) + SpellFxFunctions + TEXT("};\nFSpellFx Fx;\n") + Body;
+		// The gas leaves its texture's reading open: two of the frames laid out in it, each kept off its neighbours' cells.
+		FString Functions(SpellFxFunctions);
+		Functions.ReplaceInline(TEXT("GAS_ARGS "), TEXT("Texture3D Cells, SamplerState CellsSampler, float3 TileA, float3 TileB, float3 TileSize, float3 TileEdge, "), ESearchCase::CaseSensitive);
+		Functions.ReplaceInline(TEXT("GAS_AT("), TEXT("GasAt(Cells, CellsSampler, TileA, TileB, TileSize, TileEdge, "), ESearchCase::CaseSensitive);
+		const TCHAR* const Reading = TEXT(
+			"float4 GasAt(Texture3D Cells, SamplerState CellsSampler, float3 TileA, float3 TileB, float3 TileSize, float3 TileEdge, float3 uvw, float m) {\n"
+			"  float3 u = clamp(uvw, TileEdge, 1.0 - TileEdge) * TileSize;\n"
+			"  return lerp(Texture3DSampleLevel(Cells, CellsSampler, TileA + u, 0.0), Texture3DSampleLevel(Cells, CellsSampler, TileB + u, 0.0), m);\n"
+			"}\n");
+		Custom->Code = FString(TEXT("struct FSpellFx\n{\n")) + Reading + Functions + TEXT("};\nFSpellFx Fx;\n") + Body;
 		Custom->Inputs.Reset();
 		return Custom;
+	}
+
+	void SpellArtVector(UMaterial* Material, UMaterialExpressionCustom* Custom, const TCHAR* Name, const FLinearColor& Value)
+	{
+		auto* Node = SpellArtNode<UMaterialExpressionVectorParameter>(Material, -1200, 80 * Custom->Inputs.Num());
+		Node->ParameterName = Name;
+		Node->DefaultValue = Value;
+		SpellArtInput(Custom, Name, Node);
 	}
 
 	/** Its colour through the inverse of the camera's exposure (or it can't be seen at noon), its fourth number as what it hides. */
@@ -177,8 +217,180 @@ namespace
 		SpellArtScalar(Material, Custom, TEXT("Lit"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Branch"), 1.0f);
 		SpellArtScalar(Material, Custom, TEXT("Cool"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Hue"), 0.4f);
 		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
 		SpellArtOut(Material, Custom, false);
+		return SpellArtFinish(Material);
+	}
+
+	bool SpellArtColumn()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_SpellColumn"), BLEND_Additive);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->TwoSided = true;
+		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellColumn"), SpellArtColumnCode);
+		auto* Place = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -400);
+		auto* Share = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -320);
+		Share->CoordinateIndex = 1;
+		SpellArtInput(Custom, TEXT("Place"), Place);
+		SpellArtInput(Custom, TEXT("Share"), Share);
+		SpellArtScalar(Material, Custom, TEXT("Lit"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Near"), 0.5f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtOut(Material, Custom, false);
+		return SpellArtFinish(Material);
+	}
+
+	bool SpellArtCinder()
+	{
+		UMaterial* Material = SpellArtNew(TEXT("M_SpellCinder"), BLEND_Additive);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->TwoSided = true;
+		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellCinder"), SpellArtCinderCode);
+		auto* Place = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -400);
+		auto* Share = SpellArtNode<UMaterialExpressionTextureCoordinate>(Material, -900, -320);
+		Share->CoordinateIndex = 1;
+		SpellArtInput(Custom, TEXT("Place"), Place);
+		SpellArtInput(Custom, TEXT("Share"), Share);
+		SpellArtOut(Material, Custom, false);
+		return SpellArtFinish(Material);
+	}
+
+	/** assets/spells/<File>.gas (tools/spellfx/gas.cpp) as one volume texture, all its frames side by side and on top of each other. */
+	UVolumeTexture* SpellArtGasTexture(const TCHAR* File, const TCHAR* Name, const spellgas::Tiles& Tiles, int32 Frames, float LastHalf, float LastTall, spellgas::Head& Head)
+	{
+		const FString Path = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir() / TEXT("../assets/spells") / FString(File) + TEXT(".gas"));
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *Path) || Bytes.Num() < static_cast<int32>(sizeof(spellgas::Head)))
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("Can't read %s"), *Path);
+			return nullptr;
+		}
+		FMemory::Memcpy(&Head, Bytes.GetData(), sizeof(spellgas::Head));
+		const int64 Start = static_cast<int64>(sizeof(spellgas::Head)) + static_cast<int64>(sizeof(spellgas::Box)) * Head.Frames;
+		if (FMemory::Memcmp(Head.Magic, "GAS1", 4) != 0 || Head.Frames != Frames || Tiles.X * Tiles.Y * Tiles.Z < Frames || Bytes.Num() <= Start)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("%s is not the gas SpellGasShape.h describes: work it out again with tools/spellfx/gas.cpp"), *Path);
+			return nullptr;
+		}
+		TArray<spellgas::Box> Boxes;
+		Boxes.SetNumUninitialized(Head.Frames);
+		FMemory::Memcpy(Boxes.GetData(), Bytes.GetData() + sizeof(spellgas::Head), sizeof(spellgas::Box) * static_cast<SIZE_T>(Head.Frames));
+		if (FMath::Abs(Boxes.Last().Half - LastHalf) > 0.02f || FMath::Abs(Boxes.Last().High - LastTall) > 0.05f)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("%s lies in a box of %.3f x %.3f m, SpellGasShape.h says %.3f x %.3f"), *Path, Boxes.Last().Half, Boxes.Last().High, LastHalf, LastTall);
+			return nullptr;
+		}
+		const int64 Cells = static_cast<int64>(Head.X) * Head.Y * Head.Z;
+		TArray64<uint8> Raw;
+		Raw.SetNumUninitialized(Cells * Head.Frames * 2);
+		if (!FCompression::UncompressMemory(NAME_Zlib, Raw.GetData(), static_cast<int32>(Raw.Num()), Bytes.GetData() + Start, static_cast<int32>(Bytes.Num() - Start)))
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("%s can't be unpacked"), *Path);
+			return nullptr;
+		}
+		// How much sky each cell sees and how the flames light it is worked out here, once, for the game never to need to.
+		TArray<std::vector<uint8_t>> Lit;
+		Lit.SetNum(Head.Frames);
+		for (int32 Frame = 0; Frame < Head.Frames; ++Frame)
+		{
+			spellgas::Light(Head, Boxes[Frame], Raw.GetData() + Cells * Frame, Raw.GetData() + Cells * (Head.Frames + Frame), Lit[Frame]);
+		}
+		UPackage* Package = CreatePackage(*FString::Printf(TEXT("%s/%s"), SpellFxData::Folder, Name));
+		UVolumeTexture* Texture = NewObject<UVolumeTexture>(Package, Name, RF_Public | RF_Standalone);
+		// Everything before the pixels (SkyArtCommandlet says why).
+		Texture->SRGB = false;
+		Texture->CompressionSettings = TC_BC7;  // a byte a cell: 47 MB for the burst
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->NeverStream = true;
+		Texture->AddressMode = TA_Clamp;
+		const bool bFilled = Texture->UpdateSourceFromFunction([&Head, &Tiles, &Lit](int32 X, int32 Y, int32 Z, void* Out)
+		{
+			const int32 Frame = X / Head.X + Tiles.X * (Y / Head.Y + Tiles.Y * (Z / Head.Z));
+			// Red, green, blue, alpha go into the texture's blue, green, red, alpha bytes.
+			uint8* To = static_cast<uint8*>(Out);
+			To[0] = To[1] = To[2] = To[3] = 0;
+			if (Frame < Head.Frames)
+			{
+				const size_t Cell = ((static_cast<size_t>(Z % Head.Z) * static_cast<size_t>(Head.Y) + static_cast<size_t>(Y % Head.Y)) * static_cast<size_t>(Head.X) + static_cast<size_t>(X % Head.X)) * 4;
+				const std::vector<uint8_t>& From = Lit[Frame];
+				To[0] = From[Cell + 2];
+				To[1] = From[Cell + 1];
+				To[2] = From[Cell];
+				To[3] = From[Cell + 3];
+			}
+		}, Head.X * Tiles.X, Head.Y * Tiles.Y, Head.Z * Tiles.Z, TSF_BGRA8);
+		if (!bFilled)
+		{
+			UE_LOG(LogSpellArt, Error, TEXT("%s could not be filled"), Name);
+			return nullptr;
+		}
+		Package->MarkPackageDirty();
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		const bool bSaved = UPackage::SavePackage(Package, Texture, *FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension()), Args);
+		UE_LOG(LogSpellArt, Display, TEXT("%s %s"), bSaved ? TEXT("Saved") : TEXT("FAILED to save"), Name);
+		return bSaved ? Texture : nullptr;
+	}
+
+	bool SpellArtGas(const TCHAR* File, const TCHAR* TextureName, const TCHAR* Name, const spellgas::Tiles& Tiles, int32 Frames, float Half, float Tall)
+	{
+		spellgas::Head Head;
+		UVolumeTexture* Texture = SpellArtGasTexture(File, TextureName, Tiles, Frames, Half, Tall, Head);
+		UMaterial* Material = Texture ? SpellArtNew(Name, BLEND_AlphaComposite) : nullptr;
+		if (!Material)
+		{
+			return false;
+		}
+		Material->TwoSided = true;
+		Material->bDisableDepthTest = true;  // SpellArtGasCode ends each ray on what stands in the gas itself
+		UMaterialExpressionCustom* Custom = SpellArtCustom(Material, TEXT("SpellGas"), SpellArtGasCode);
+		const auto InBox = [Material, Custom](const TCHAR* InputName, UMaterialExpression* World, int32 Y)
+		{
+			auto* Local = SpellArtNode<UMaterialExpressionTransformPosition>(Material, -900, Y);
+			Local->TransformSourceType = TRANSFORMPOSSOURCE_World;
+			Local->TransformType = TRANSFORMPOSSOURCE_Local;
+			Local->Input.Connect(0, World);
+			SpellArtInput(Custom, InputName, Local);
+		};
+		InBox(TEXT("Eye"), SpellArtNode<UMaterialExpressionCameraPositionWS>(Material, -1200, -700), -700);
+		InBox(TEXT("Out"), SpellArtNode<UMaterialExpressionWorldPosition>(Material, -1200, -600), -600);
+		SpellArtInput(Custom, TEXT("Side"), SpellArtNode<UMaterialExpressionTwoSidedSign>(Material, -900, -500));
+		SpellArtInput(Custom, TEXT("Depth"), SpellArtNode<UMaterialExpressionPixelDepth>(Material, -900, -400));
+		SpellArtInput(Custom, TEXT("Behind"), SpellArtNode<UMaterialExpressionSceneDepth>(Material, -900, -300));
+		auto* Cells = SpellArtNode<UMaterialExpressionTextureObjectParameter>(Material, -900, -200);
+		Cells->ParameterName = TEXT("Cells");
+		Cells->Texture = Texture;
+		Cells->SamplerType = SAMPLERTYPE_LinearColor;
+		SpellArtInput(Custom, TEXT("Cells"), Cells);
+		SpellArtVector(Material, Custom, TEXT("Box"), FLinearColor(Half, Half, Tall));
+		SpellArtVector(Material, Custom, TEXT("TileA"), FLinearColor(0.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("TileB"), FLinearColor(0.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("TileSize"), FLinearColor(1.0f / static_cast<float>(Tiles.X), 1.0f / static_cast<float>(Tiles.Y), 1.0f / static_cast<float>(Tiles.Z)));
+		SpellArtVector(Material, Custom, TEXT("TileEdge"), FLinearColor(0.5f / static_cast<float>(Head.X), 0.5f / static_cast<float>(Head.Y), 0.5f / static_cast<float>(Head.Z)));
+		SpellArtVector(Material, Custom, TEXT("Bend"), FLinearColor(0.0f, 0.0f, 0.0f));
+		SpellArtVector(Material, Custom, TEXT("Sun"), FLinearColor(0.0f, 0.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SunLight"), FLinearColor(1.0f, 1.0f, 1.0f));
+		SpellArtVector(Material, Custom, TEXT("SkyLight"), FLinearColor(0.2f, 0.24f, 0.3f));
+		SpellArtVector(Material, Custom, TEXT("Smoke"), FLinearColor(0.075f, 0.075f, 0.075f));
+		SpellArtScalar(Material, Custom, TEXT("Mix"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Clock"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Steps"), 60.0f);
+		SpellArtScalar(Material, Custom, TEXT("Hot"), 1.0f);
+		SpellArtScalar(Material, Custom, TEXT("Sooty"), 0.25f);
+		SpellArtScalar(Material, Custom, TEXT("Ground"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Reach"), 1000.0f);
+		SpellArtScalar(Material, Custom, TEXT("Electric"), 0.0f);
+		SpellArtScalar(Material, Custom, TEXT("Bright"), 5.0f);
+		SpellArtScalar(Material, Custom, TEXT("Fade"), 1.0f);
+		SpellArtOut(Material, Custom, true);
 		return SpellArtFinish(Material);
 	}
 }
@@ -197,6 +409,10 @@ int32 USpellArtCommandlet::Main(const FString& Params)
 	int32 Failures = 0;
 	Failures += SpellArtFire() ? 0 : 1;
 	Failures += SpellArtBolt() ? 0 : 1;
+	Failures += SpellArtColumn() ? 0 : 1;
+	Failures += SpellArtCinder() ? 0 : 1;
+	Failures += SpellArtGas(TEXT("burst"), TEXT("T_SpellBurst"), TEXT("M_SpellBurst"), spellgas::BurstTiles, spellgas::BurstFrames, spellgas::BurstMostHalf, spellgas::BurstMostTall) ? 0 : 1;
+	Failures += SpellArtGas(TEXT("flight"), TEXT("T_SpellFlight"), TEXT("M_SpellFlight"), spellgas::FlightTiles, spellgas::FlightFrames, spellgas::FlightHalf, spellgas::FlightTall) ? 0 : 1;
 	UE_LOG(LogSpellArt, Display, TEXT("Spell art done, %d failures"), Failures);
 	return Failures == 0 ? 0 : 1;
 }

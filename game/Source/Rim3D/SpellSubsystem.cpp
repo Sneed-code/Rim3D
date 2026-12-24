@@ -31,6 +31,7 @@
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellFxData.h"
+#include "SpellGasSubsystem.h"
 #include "SpellGuideSubsystem.h"
 
 #include "ColonySim/Combat.h"
@@ -743,7 +744,7 @@ bool USpellSubsystem::EnsureScene()
 	return true;
 }
 
-void USpellSubsystem::DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, float DeltaTime)
+void USpellSubsystem::DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, bool bLightOnly, float DeltaTime)
 {
 	FBallLook& Look = Balls.FindOrAdd(Key);
 	const bool bNew = Look.Seen == 0;
@@ -753,7 +754,7 @@ void USpellSubsystem::DrawBall(uint32 Key, const FVector& At, float BallCm, floa
 	const FVector Still(0.0, 0.0, 1.0);
 	const FVector Want = Still - Going.GetClampedToMaxSize(3000.0) * 0.0016;
 	Look.Drift = bNew ? Want : FMath::VInterpTo(Look.Drift, Want, DeltaTime, 12.0f);
-	if (FireMaterial && Sphere)
+	if (FireMaterial && Sphere && !bLightOnly)
 	{
 		UStaticMeshComponent* Mesh = Look.Mesh.Get();
 		if (!Mesh)
@@ -832,7 +833,9 @@ void USpellSubsystem::DrawStormHand(const FHandLook& Look, const colony::SpellCa
 		const float Long = Own.FRandRange(14.0f, 30.0f) * (0.6f + 0.9f * Spell.power);
 		Lightning->DrawArc(Look.Palm + Own.VRand() * 4.0, Look.Palm + Out * Long, 1.6f + 1.2f * Spell.power, Fade * (0.35f + 0.65f * Spell.power), 0.30f, Seed);
 	}
-	// And over the spot, in the last moments: the ground reaches up for it.
+	// Over the spot the cloud flickers, feelers come down and a column of charged air stands, from the first moment.
+	Lightning->CallDown(Caster, ToWorld(Spell.spotX, Spell.spotY, Spell.spotZ), Spell.power);
+	// And in the last moments the ground reaches up for it.
 	const float Near = FMath::Clamp((Spell.power - 0.5f) / 0.5f, 0.0f, 1.0f);
 	if (Near <= 0.0f)
 	{
@@ -903,7 +906,7 @@ void USpellSubsystem::DrawCasts(float DeltaTime)
 			const bool bMe = Protagonist && Protagonist->GetControlled() == Caster;
 			if (Look.Kind == static_cast<uint8>(colony::AbilityKind::Fireball))
 			{
-				DrawBall(It.Key(), Look.Palm, Look.BallCm, Look.Power, Look.HandSpeed, bMe, DeltaTime);
+				DrawBall(It.Key(), Look.Palm, Look.BallCm, Look.Power, Look.HandSpeed, bMe, false, DeltaTime);
 				if (Sounds)
 				{
 					Sounds->HoldLoop(TEXT("Spell_FireHold"), It.Key(), Look.Palm, 0.25f + 0.75f * Look.Power);
@@ -940,6 +943,7 @@ void USpellSubsystem::DrawBalls(float DeltaTime)
 	const colony::Snapshot& Before = Source->GetPreviousSnapshot();
 	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
 	USoundSubsystem* Sounds = GetWorld()->GetSubsystem<USoundSubsystem>();
+	USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>();
 	for (const colony::SpellBallView& View : Now.spellBalls)
 	{
 		FVector At(View.x, View.y, View.z);
@@ -958,12 +962,18 @@ void USpellSubsystem::DrawBalls(float DeltaTime)
 		}
 		const FVector Going = FVector(View.vx, View.vy, View.vz) * 100.0;
 		const uint32 Key = SpellThrownKey | View.id;
-		DrawBall(Key, World, View.ball * 100.0f, View.power, Going, true, DeltaTime);
+		// In the air it is simulated gas, a ball with its tail torn off it by the wind; its light is the same as in the hand.
+		const bool bGas = Gas && Gas->IsReady();
+		if (bGas)
+		{
+			Gas->Fly(Key, World, Going, View.ball * 100.0f, View.power, View.age);
+		}
+		DrawBall(Key, World, View.ball * 100.0f, View.power, Going, true, bGas, DeltaTime);
 		++Stats.BallFrames;
 		if (Blast)
 		{
 			Blast->AddTrail(World, -Going.GetSafeNormal(), TEXT("flame"), DeltaTime * (1.0f + 2.0f * View.power));
-			if (View.power > 0.3f)
+			if (View.power > 0.3f && !bGas)
 			{
 				Blast->AddTrail(World - Going.GetSafeNormal() * (View.ball * 120.0f), -Going.GetSafeNormal(), TEXT("puff"), DeltaTime);
 			}
@@ -1161,8 +1171,8 @@ void USpellSubsystem::OnSimEvent(const colony::Event& Event)
 		++Stats.Bursts;
 		if (Blast)
 		{
-			// The shock wave: hard rings through the air and a wall of dust racing out over the ground. The fireball itself,
-			// its smoke and what goes on burning are the blast's (Explosion) and the fire's own.
+			// The shock wave: hard rings through the air and a wall of dust racing out over the ground. The fireball itself
+			// is simulated gas (UBlastFxSubsystem asks for it with the Explosion), what goes on burning the fire's own.
 			const float Power = FMath::Clamp(Event.amount, 0.0f, 1.0f);
 			const float Wide = FMath::Lerp(380.0f, 1500.0f, Power);
 			Blast->AddHazeRing(At, 40.0f, Wide, FMath::Lerp(0.28f, 0.50f, Power), 0.55f + 0.45f * Power);

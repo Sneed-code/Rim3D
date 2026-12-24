@@ -345,8 +345,8 @@
     },
     {
       "name": "spell-art",
-      "what": "Spells: the fire of a fireball, the channel of a lightning bolt",
-      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3DEditor/SpellFxShader.h"],
+      "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3D/SpellGasShape.h", "game/Source/Rim3DEditor/SpellFxShader.h", "game/Source/Rim3DEditor/SpellGas.h", "assets/spells/burst.gas", "assets/spells/flight.gas"],
       "makes": ["game/Content/Rim3D/Generated/Spells"],
       "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
     },

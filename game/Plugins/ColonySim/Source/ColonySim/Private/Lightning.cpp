@@ -49,7 +49,7 @@ void boltSplit(Rng& rng, BoltVec a, BoltVec b, float rough, float finest, float 
     boltSplit(rng, middle, b, rough, finest, perHeight, depth - 1, out);
 }
 
-void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, BoltShape& shape) {
+void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, const BoltStyle& style, BoltShape& shape) {
     const int count = static_cast<int>(from.points.size());
     if (count < 6) {
         return;
@@ -62,7 +62,7 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
     }
     // They fork off all the way down, always down and outward, where the leader felt its way: the closer to the ground the
     // shorter and the more of them, so somebody standing near sees the last few feel for it.
-    const float every = depth == 1 ? height * 0.052f : height * 0.034f;
+    const float every = (depth == 1 ? height * 0.052f : height * 0.034f) / std::max(0.2f, style.forks);
     float next = every * rng.range(0.3f, 1.3f);
     float gone = 0.0f;
     for (int i = 1; i + 2 < count; ++i) {
@@ -93,7 +93,9 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
             continue;
         }
         std::vector<BoltVec> run{here};
-        boltSplit(rng, here, here + way * length, 0.19f, 0.5f, 0.012f, 9, run);
+        // A thicket is drawn a little coarser branch by branch, so it costs no more than a usual one.
+        const float finest = 0.5f * std::max(1.0f, 1.5f * style.forks);
+        boltSplit(rng, here, here + way * length, style.rough + 0.02f, finest, 0.012f, 9, run);
         BoltStrand strand;
         strand.depth = depth;
         const float thick = p.width * (depth == 1 ? 0.30f + 0.35f * small : 0.55f);
@@ -109,7 +111,7 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
             strand.points.push_back(q);
         }
         if (depth < 2) {
-            boltBranches(rng, strand, depth + 1, height, shape);
+            boltBranches(rng, strand, depth + 1, height, style, shape);
         }
         shape.strands.push_back(std::move(strand));
     }
@@ -117,15 +119,36 @@ void boltBranches(Rng& rng, const BoltStrand& from, int depth, float height, Bol
 
 }  // namespace
 
+BoltStyle boltStyle(uint64_t seed) {
+    Rng rng(seed ^ 0x9e3779b97f4a7c15ull);
+    BoltStyle s;
+    s.lean = rng.range(0.15f, 1.0f);
+    s.rough = rng.range(0.125f, 0.195f);
+    // Mostly the usual tree, now and then a bare rod or a whole thicket.
+    const float kind = rng.range(0.0f, 1.0f);
+    s.forks = kind < 0.22f ? rng.range(0.35f, 0.6f) : kind < 0.80f ? rng.range(0.8f, 1.25f) : rng.range(1.5f, 2.0f);
+    s.wide = rng.range(0.75f, 1.35f) * (s.forks < 0.7f ? 1.15f : 1.0f);
+    s.hue = rng.range(0.0f, 1.0f);
+    const float again = rng.range(0.0f, 1.0f);
+    s.strokes = 1 + static_cast<int>(5.0f * again * again + 0.8f);  // one to six, mostly two or three
+    s.gaps = rng.range(0.055f, 0.13f);
+    s.burnsOn = rng.range(0.0f, 1.0f) < 0.34f ? rng.range(0.18f, 0.42f) : 0.0f;
+    return s;
+}
+
 BoltShape lightningBolt(uint64_t seed, float height, float lean) {
+    return lightningBolt(seed, height, lean, boltStyle(seed));
+}
+
+BoltShape lightningBolt(uint64_t seed, float height, float lean, const BoltStyle& style) {
     Rng rng(seed);
     BoltShape shape;
     height = std::max(10.0f, height);
     const float turn = rng.range(0.0f, 6.2831853f);
-    const float aside = lean * rng.range(0.3f, 1.0f);
+    const float aside = lean * style.lean;
     const BoltVec top{std::cos(turn) * aside, std::sin(turn) * aside, height};
     std::vector<BoltVec> run{top};
-    boltSplit(rng, top, BoltVec{}, 0.17f, 0.22f, 0.011f, 12, run);
+    boltSplit(rng, top, BoltVec{}, style.rough, 0.22f, 0.011f, 12, run);
     BoltStrand channel;
     channel.points.reserve(run.size());
     for (size_t k = 0; k < run.size(); ++k) {
@@ -139,7 +162,7 @@ BoltShape lightningBolt(uint64_t seed, float height, float lean) {
     }
     shape.strands.push_back(std::move(channel));
     const BoltStrand trunk = shape.strands.front();
-    boltBranches(rng, trunk, 1, height, shape);
+    boltBranches(rng, trunk, 1, height, style, shape);
     return shape;
 }
 

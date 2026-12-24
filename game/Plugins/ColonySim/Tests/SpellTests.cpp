@@ -385,7 +385,7 @@ TEST_CASE("Spells: a saved game goes on the same") {
 }
 
 TEST_CASE("Lightning's shape: one channel from the cloud to the spot, branches that never reach the ground") {
-    for (uint64_t seed = 1; seed <= 12; ++seed) {
+    for (uint64_t seed = 1; seed <= 60; ++seed) {
         const BoltShape bolt = lightningBolt(seed, 320.0f, 60.0f);
         CHECK(bolt.strands.size() > 8);
         const BoltStrand& channel = bolt.strands.front();
@@ -407,4 +407,36 @@ TEST_CASE("Lightning's shape: one channel from the cloud to the spot, branches t
         CHECK(same.strands.size() == bolt.strands.size());
         CHECK(same.strands.back().points.back().x == bolt.strands.back().points.back().x);
     }
+}
+
+TEST_CASE("Lightning's style: every bolt its own, by one rule from its seed") {
+    int strokes[7] = {};
+    int bare = 0;
+    int thick = 0;
+    int glowing = 0;
+    for (uint64_t seed = 1; seed <= 400; ++seed) {
+        const BoltStyle a = boltStyle(seed);
+        const BoltStyle b = boltStyle(seed);
+        CHECK(a.rough == b.rough);
+        CHECK(a.hue == b.hue);
+        CHECK(a.strokes >= 1);
+        CHECK(a.strokes <= 6);
+        CHECK(a.lean <= 1.0f);
+        ++strokes[std::clamp(a.strokes, 0, 6)];
+        bare += a.forks < 0.7f ? 1 : 0;
+        thick += a.forks > 1.4f ? 1 : 0;
+        glowing += a.burnsOn > 0.0f ? 1 : 0;
+    }
+    for (int n = 1; n <= 5; ++n) {
+        CHECK(strokes[n] > 0);
+    }
+    CHECK(bare > 40);
+    CHECK(thick > 40);
+    CHECK(glowing > 80);
+    // More forks in the style, more strands in the bolt.
+    BoltStyle few;
+    few.forks = 0.35f;
+    BoltStyle many;
+    many.forks = 2.0f;
+    CHECK(lightningBolt(7, 320.0f, 60.0f, many).strands.size() > 2 * lightningBolt(7, 320.0f, 60.0f, few).strands.size());
 }
