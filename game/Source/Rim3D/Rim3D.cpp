@@ -9,6 +9,8 @@
 #include "Widgets/SWidget.h"
 #include "Widgets/SWindow.h"
 
+#include "WorkPool.h"
+
 // The game module. Its one job beyond loading: keep Dear ImGui from painting a stale frame across a map change.
 //
 // The ImGui plugin's overlay paints the draw list of the PREVIOUS engine frame (its context renders at
@@ -32,6 +34,7 @@ public:
 		FCoreUObjectDelegates::PreLoadMap.RemoveAll(this);
 		FCoreUObjectDelegates::PostLoadMapWithWorld.RemoveAll(this);
 		FCoreDelegates::OnBeginFrame.RemoveAll(this);
+		RimWork::Shutdown();
 	}
 
 private:
