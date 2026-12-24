@@ -1616,7 +1616,13 @@ void ConvoySystem::comeAsGang(Convoy& c) {
         return;
     }
     const int help = colonyNear(x, y, 60.0f);
-    const int size = std::clamp(static_cast<int>(std::lround(rules_.gangPerGuard * static_cast<float>(std::max(1, able(c))) + 0.6f * static_cast<float>(help))), 2, rules_.gangMost);
+    // Enough to beat the convoy's guards, but no more than an ordinary raid would bring now (docs/design/difficulty.md), as they fight
+    // whoever of the colony they meet: on day 3 six of them ran over a camp of six (simrun_visit).
+    const int guards = std::max(1, able(c));
+    const RaidSystem::Threat threat = raids_.threat(false);
+    const int fair = static_cast<int>(std::lround(threat.difficulty / std::max(1.0f, threat.base)));
+    const int wanted = static_cast<int>(std::lround(rules_.gangPerGuard * static_cast<float>(guards) + 0.6f * static_cast<float>(help)));
+    const int size = std::clamp(std::min(wanted, fair), 2, rules_.gangMost);
     float total = 0.0f;
     for (size_t i = 0; i < def.count("pawnKinds"); ++i) {
         total += static_cast<float>(def.number(("pawnKinds." + std::to_string(i) + ".weight").c_str(), 1.0));
