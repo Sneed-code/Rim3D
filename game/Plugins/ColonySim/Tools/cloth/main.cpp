@@ -260,7 +260,15 @@ int runScene(const Rules& rules, const MotionShape& shape, const char* sceneFile
         // As UWindSubsystem: the gusts roll on faster in a stronger wind.
         weather.gustPhase += weather.strength * kWindMetres * weather.gustWave / fps;
         const auto start = std::chrono::steady_clock::now();
-        live.update(wants, bodies, weather, 1.0f / fps, substeps, toolSpread);
+        Stir stir;
+        for (const ToolJson& one : scene.value("gusts", ToolJson::array())) {  // a blast: its air fades out over "lasts" seconds
+            const float since = t - one["at_time"].get<float>(), lasts = one["lasts"].get<float>();
+            if (since >= 0.0f && since < lasts) {
+                const float share = (1.0f - since / lasts) * (1.0f - since / lasts);
+                stir.gusts.push_back({toolVec(one["at"]), {}, one["out"].get<float>() * share, one["radius"].get<float>()});
+            }
+        }
+        live.update(wants, bodies, weather, 1.0f / fps, substeps, toolSpread, stir);
         Shapes shapes;
         shapes.capsules = bodies;
         toolSpread(static_cast<int>(worn.size()), [&](int n) {

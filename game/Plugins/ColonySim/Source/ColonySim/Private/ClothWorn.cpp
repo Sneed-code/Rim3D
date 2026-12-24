@@ -313,6 +313,10 @@ std::vector<WornShell> WornShell::dress(const std::vector<WornPoint>& garment, c
             const float hem = std::max(0.0f, z - edgeLow[column]);
             const float room = 0.034f + 0.018f * (1.0f - wornEase(0.0f, 0.14f, hem));
             trunk.reach[n] = bTop ? room * wornEase(0.10f, 0.28f, edgeTop[column] - z) : 0.0f;
+            if (!bSkirt && !out.empty() && out.back().part >= 2) {
+                // Trousers are cut close between the legs: nothing sags there.
+                trunk.reach[n] *= wornEase(-0.06f, 0.02f, z - body.hips);
+            }
             if (bSkirt && z < belt) {
                 trunk.reach[n] = std::max(trunk.reach[n], std::min(1.2f * (belt - z), 1.5f));
             }

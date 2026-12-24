@@ -196,7 +196,7 @@ def stage(width, height, samples):
     sc.world = world
     back = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
     sky = world.node_tree.nodes.new("ShaderNodeTexEnvironment")
-    sky.image = bpy.data.images.load(GROUND + "/forest_slope_1k.hdr")
+    sky.image = bpy.data.images.load(GROUND + "/forest_slope_4k.hdr")
     world.node_tree.links.new(sky.outputs[0], back.inputs[0])
     back.inputs[1].default_value = 0.75
     sun = bpy.data.lights.new("sun", "SUN")
@@ -256,7 +256,7 @@ def main():
             return
         moved = np.fromfile(work + ".moved", "f4").reshape(FRAMES, -1, 3)
     kinds = ["stiff", "soft"] if which == "both" else [which]
-    sc = stage(960 if len(kinds) == 1 else 1600, 900, int(os.environ.get("SAMPLES", 24)))
+    sc = stage(960 if len(kinds) == 1 else 1280, 720, int(os.environ.get("SAMPLES", 24)))
     ends = np.cumsum([0] + [len(at[k]) for k in drawn])
     sets = []
     for n, kind in enumerate(kinds):
@@ -291,4 +291,5 @@ def main():
         bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__":
+    main()
