@@ -6,8 +6,10 @@ Branch `claude/project-thread-zapxou`, on `mks6fz-more` (df28672b). Design: `doc
 - Every tail hangs down off the side of the seat, lies on the bed behind its owner, or curls round on the ground. One rule, no numbers per race or chair.
 - Side sleepers' legs and arms rest on the bed.
 
-Tested in the cloud: `RestPoseTests.cpp`, check_defs, uecheck, the full ctest. `townplan_sound` and `simrun_visit` fail, exactly as they do on
-the base commit df28672b in its own online check (no room for a Party Line machine shop; a visit's caravan not home in time): not from here. **Never compiled in Unreal, never seen in the game.**
+Tested in the cloud: `RestPoseTests.cpp`, check_defs, uecheck, the full ctest (unit tests in the four CI shards). Still failing: `townplan_sound`,
+`simrun_visit` and `StoryTests.cpp:479`, exactly as in the base commit df28672b's own online check; and the time limit at `TerrainRulesTests.cpp:327`,
+2.03 s against 2.00 s on this cloud machine (terrain code untouched here; it passed online). Film: `wings-tails.mp4` (project files, `zapxou/`).
+**Never compiled in Unreal, never seen in the game.**
 
 On the PC: run the art step `sleep-poses` again (its script changed); smoke `rest`, plus `flight`, `gore`, `clothes` (torn wings, body tubes without
 the tail), `riding`. Look at: a couch and a bench (is the read-off shape right?), a harpy taking off straight from a chair.
