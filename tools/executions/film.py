@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("move"); P.add_argument("out"); P.add_argument("--at"); P.add_argument("--range"); P.add_argument("--fps", type=int, default=24); P.add_argument("--size", default="960x540"); P.add_argument("--who", default="man,tallman")
-P.add_argument("--cam", default="-60,14"); P.add_argument("--wall", action="store_true"); P.add_argument("--part", default="0/1"); P.add_argument("--samples", type=int, default=10); P.add_argument("--weapon")
+P.add_argument("--cam", default="-60,14"); P.add_argument("--wall", help="how far off and how turned"); P.add_argument("--part", default="0/1"); P.add_argument("--samples", type=int, default=10); P.add_argument("--weapon")
 P.add_argument("--shots", help="from,yaw,degrees up,lens,near;...: cameras that stand still, each cut in at its time. Only what moves is drawn anew; shots.py puts it on the plates.")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True); rng = np.random.default_rng(5)
 
@@ -58,11 +58,11 @@ co[:, 2] = far * (.09 * np.sin(co[:, 0] * 1.3 + 1) * np.cos(co[:, 1] * 1.1) + .0
 
 
 def wall_at(y, turn=0., long=14., gap=None):
-    bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.scale = (long, .3, 2.6); o.rotation_euler = (0, 0, turn); o.location = Matrix.Rotation(turn, 3, "Z") @ Vector((0, y, 1.3)); o.data.materials.append(scan("castle_brick_07", 1.)); bpy.ops.object.transform_apply(scale=True); return o
+    bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.scale = (long, .3, 3.2); o.rotation_euler = (0, 0, turn); o.location = Matrix.Rotation(turn, 3, "Z") @ Vector((0, y, 1.0)); o.data.materials.append(scan("castle_brick_07", 1.)); bpy.ops.object.transform_apply(scale=True); return o
 
 
-pair = Pair(a.move, *a.who.split(",")); wall_at(5.5, .12); wall_at(7.5, -1.35)
-if a.wall: wall_at(-.95, 0., 9.)
+pair = Haul(a.move, *a.who.split(",")) if a.move.endswith(".log") else Pair(a.move, *a.who.split(",")); wall_at(5.5, .12); wall_at(7.5, -1.35); wall_at(-8., .2, 9.)
+if a.wall: wall_at(*map(float, a.wall.split(",")), 9.)
 GROUND = [o for o in sc.objects if o.type == "MESH"]
 
 # Weapons: turned and forged shapes, the grip's middle at 0 and the weapon along +x, the edge towards +y.

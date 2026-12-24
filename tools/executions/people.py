@@ -16,7 +16,7 @@ FILM = dict(
     hunter=(1.0, 1., .5, .7, "male_casualsuit01", "shoes02", "short04", "middleage_lightskinned_male_diffuse"), drifter=(1.02, 1., .45, .55, "male_casualsuit05", "shoes04", "short01", "middleage_lightskinned_male_diffuse2"),
     smith=(1.04, 1., .75, .85, "male_casualsuit03", "shoes01", "short02", "middleage_darkskinned_male_diffuse"), scout=(.96, 0., .4, .6, "female_casualsuit02", "shoes05", "ponytail01", "middleage_lightskinned_female_diffuse"),
     widow=(.96, 0., .45, .5, "female_casualsuit01", "shoes06", "bob01", "middleage_darkskinned_female_diffuse"), grey=(.99, 1., .55, .5, "male_casualsuit02", "shoes03", "short01", "old_lightskinned_male_diffuse"),
-    runner=(.97, 0., .4, .6, "female_sportsuit01", "shoes03", "braid01", "middleage_lightskinned_female_diffuse2"))
+    runner=(.97, 0., .4, .6, "female_casualsuit01", "shoes03", "braid01", "middleage_lightskinned_female_diffuse2"))
 
 
 def _who(name, usual=cast.who):
@@ -189,6 +189,25 @@ class Pair:
         for sd in "lr":
             w, p = o["hand"][sd]
             if w > .01 and not (sd == "r" and on): o["miss"][sd] = s.k.hand_to(*K, sd, wrist=p, w=w)
+
+
+class Haul(Pair):
+    """Dragged clear before a move, step by step as the sim had it: lines of phase, clip, place, facing and clip second of both (walk-ups are not in it)."""
+    def __init__(s, log, killer="man", victim="tallman"):
+        s.rows = [x.split() for x in open(log)]; o = np.array(s.rows[-1][12:14], float); s.name = "Haul"; s.k, s.v = Person(killer), Person(victim); s.size = (s.k.h + s.v.h) / 2; s.kind = "Fist"; s.arm = ARMS["Fist"]; s.T = (len(s.rows) - 1) / 30
+        s.m = dict(seconds=s.T, beats=[dict(at=.35, cue="grab")]); s.cues = {"grab": .35}; s.frames = []; s.tubes = None; s.off = 0.; s.o = o; s.frame = None; s.turned = [i for i in range(1, len(s.rows)) if s.rows[i][5] != s.rows[i - 1][5]]
+
+    def one(s, r, clip=None, more=0.):
+        spot = lambda c: ((float(r[c + 1]) - s.o[0], -(float(r[c + 2]) - s.o[1])), np.pi / 2 + np.arctan2(-float(r[c + 4]), float(r[c + 3])))
+        c = clip or r[5]; t = float(r[10]) + more; long = 1.2; t %= long; return s.k.pose(c, t, *spot(5)), s.v.pose(c + "Victim", t, *spot(11)), c, t
+
+    def raw(s, t):
+        i = min(int(round(t * 30)), len(s.rows) - 1); r = s.rows[i]; K, V, c, q = s.one(r); before = [j for j in s.turned if j <= i]
+        if before and i - before[-1] < 8:  # from one clip into the next over a quarter of a second
+            j = before[-1]; w = (i - j) / 8; w = w * w * (3 - 2 * w); K0, V0, *_ = s.one(r, s.rows[j - 1][5], float(s.rows[j - 1][10]) + (i - j) / 30 - q)
+            mix = lambda a, b: (lambda u: u[0] @ u[2])(np.linalg.svd(a * (1 - w) + b * w)); blend = lambda A, B: (mix(A[0], B[0]), A[1] * (1 - w) + B[1] * w); K, V = blend(K0, K), blend(V0, V)
+        x, y = float(r[12]) - s.o[0], -(float(r[13]) - s.o[1]); h = np.array([float(r[14]), -float(r[15]), 0]); s.frame = (np.array([x, y, 0]), h, np.array([h[1], -h[0], 0]), Z, 1., s.size)
+        J = np.array([V[1][I[BACK[b]]] for b in TRACK_BONES]) + s.off; f = fit(c, q, s.frame, J, 0., 0.); o = dict(K=K, V=V, weapon=None, two=0., touching=0., hand=f["hand"], miss={}); s.hands(o); return o
 
 
 if __name__ == "__main__":
