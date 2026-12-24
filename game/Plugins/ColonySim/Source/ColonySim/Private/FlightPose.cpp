@@ -903,6 +903,7 @@ constexpr float kFlowHumanHang = 0.74f;
 constexpr float kFlowHumanRoll = 0.58f;
 constexpr float kFlowHumanSecond = 0.17f;
 constexpr float kFlowHumanLate = 0.075f;  // metres the second foot is still up when the first one touches
+constexpr float kFlowHumanGives = 0.68f;  // of a full crouch the knees give
 constexpr float kFlowHumanLain = 0.15f;   // seconds the toes take to lie down
 // Seconds after the foot's touch each toe lies down, and into the leap it lets go of the ground (PoseToe).
 constexpr std::array<float, kPoseToes> kFlowLies{0.0f, 0.06f, 0.13f, 0.22f};
@@ -1055,7 +1056,7 @@ void FlightFlow::follow(FlightPoseIn& in, float seconds) {
     swing.crouch = leaping ? 0.80f * poseEase(leap_, 0.0f, 0.15f) * (1.0f - poseEase(leap_, 0.14f, 0.36f)) : 0.0f;
     swing.thrust = leaping ? poseEase(leap_, 0.18f, 0.36f) * (1.0f - poseEase(leap_, 0.45f, 1.25f)) : 0.0f;
     swing.landing = poseClamp(landing_.at, 0.0f, 1.0f);
-    swing.touch = landed_ >= 0.0f ? 0.95f * poseEase(landed_, -0.02f, 0.18f) * (1.0f - poseEase(landed_, 0.19f, 0.80f)) : 0.0f;
+    swing.touch = landed_ >= 0.0f ? (in.human ? kFlowHumanGives : 0.95f) * poseEase(landed_, -0.02f, 0.18f) * (1.0f - poseEase(landed_, 0.19f, 0.80f)) : 0.0f;
     swing.stand = landed_ >= 0.0f ? poseEase(landed_, 0.05f, 0.60f) : leaping ? 1.0f - poseEase(leap_, 0.05f, 0.30f) : 0.0f;
     swing.upright = leaping ? 1.0f - poseEase(leap_, 0.20f, 0.42f) : swing.stand * (1.0f - poseClamp(1.3f * swing.touch, 0.0f, 1.0f));
     swing.bob = poseClamp(bob_.at, -0.12f, 0.12f) * (1.0f - poseEase(0.9f - height_, 0.0f, 0.9f));
@@ -1153,6 +1154,65 @@ void FlightFlow::settle(const FlightPoseIn& in, FlightPose& pose, float seconds)
         }
     }
     last_ = pose;
+}
+
+namespace {
+
+constexpr float kTailSwimHz = 0.42f;       // the wave's beat gliding...
+constexpr float kTailSwimMore = 0.36f;     // ...and what full strength adds
+constexpr float kTailWave = 0.85f;         // radians the wave is behind from one part to the next (of seven)
+constexpr float kTailSwim = 0.17f;         // radians it swings out at the root, and three times that at the tip
+constexpr float kTailRudder = 0.75f;       // of the bank, how far the tail lies into the turn
+constexpr float kTailHeave = 0.10f;        // radians it is lifted and dropped by the beat
+constexpr float kTailQuickRoot = 9.0f;     // how quickly each part follows what is before it
+constexpr float kTailQuickTip = 4.2f;
+constexpr float kTailDamping = 0.55f;
+
+}  // namespace
+
+void FlightTail::step(const FlightPoseIn& in, const FlightPose& pose, int links, float seconds) {
+    const int count = std::clamp(links, 1, kFlightTailLinks);
+    seconds = poseClamp(seconds, 0.0f, kFlowLongest);
+    const float effort = poseClamp(in.flap, 0.0f, 1.0f);
+    const float landing = poseClamp(in.swing.on ? in.swing.landing : 0.0f, 0.0f, 1.0f);
+    const float fast = poseEase(in.pitch, 0.35f, 1.15f);  // flat out: the wind has the tail; hanging upright it falls
+    phase_ = std::fmod(phase_ + seconds * (kTailSwimHz + kTailSwimMore * effort) * (1.0f - 0.5f * landing), 1.0f);
+    // The root goes on from the hips; the wind blows straight along the way it goes.
+    const PoseVec behind = pose.bone[0].turn(PoseVec{0.0f, 1.0f, 0.0f});
+    const float hips = std::atan2(behind.z, std::max(0.05f, std::fabs(behind.y)));
+    const float wind = -in.slope - 0.12f;
+    const float hangs = -1.05f;
+    for (int i = 0; i < count; ++i) {
+        const auto n = static_cast<size_t>(i);
+        const float along = (static_cast<float>(i) + 0.5f) / static_cast<float>(count);  // the same tail however many parts it has
+        const float down = 2.0f * kPosePi * (phase_ - along * 7.0f * kTailWave / (2.0f * kPosePi));
+        const float swim = kTailSwim * (0.45f + 0.35f * effort + 0.25f * landing) * (0.35f + 2.6f * along) * std::sin(down);
+        // A turn to the right (right wing down) puts the tail's end out to the right, the tip last and furthest.
+        const float rudder = -kTailRudder * poseClamp(in.bank, -0.9f, 0.9f) * (0.30f + 1.15f * along);
+        const float beats = kTailHeave * effort * std::sin(2.0f * kPosePi * in.beat - 2.4f * along) * (0.5f + along);
+        const float flown = poseMix(hangs + 0.40f * along, wind + 0.10f * along, fast);
+        float lift = poseMix(poseClamp(hips, -1.2f, 0.5f), flown, poseEase(along, 0.0f, 0.45f)) + beats;
+        // Coming down it drops under her as she leans back, and its end curls up clear of the ground.
+        lift = poseMix(lift, -1.15f + 1.35f * along * along, 0.85f * landing);
+        const float sideAim = swim + rudder;
+        if (!started_) {
+            side_[n] = sideAim;
+            up_[n] = lift;
+            sideSpeed_[n] = upSpeed_[n] = 0.0f;
+        }
+        const float quick = poseMix(kTailQuickRoot, kTailQuickTip, along);
+        for (float left = seconds; left > 1.0e-6f;) {
+            const float h = std::min(left, kFlowStep);
+            left -= h;
+            sideSpeed_[n] += ((sideAim - side_[n]) * quick * quick - 2.0f * kTailDamping * quick * sideSpeed_[n]) * h;
+            side_[n] += sideSpeed_[n] * h;
+            upSpeed_[n] += ((lift - up_[n]) * quick * quick - 2.0f * kTailDamping * quick * upSpeed_[n]) * h;
+            up_[n] += upSpeed_[n] * h;
+        }
+        const float level = std::cos(up_[n]);
+        way_[n] = PoseVec{std::sin(side_[n]) * level, std::cos(side_[n]) * level, std::sin(up_[n])};
+    }
+    started_ = true;
 }
 
 FlightPoseIn flightPoseIn(const ThingView& view) {

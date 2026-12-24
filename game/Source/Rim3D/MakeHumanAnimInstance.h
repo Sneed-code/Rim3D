@@ -119,6 +119,9 @@ struct FMakeHumanTailNode : public FAnimNode_SkeletalControlBase
 	/** An animal's mood in its tail, 0 to 1 (colony::BodyLifePose): wagging quick and wide, and hanging down between the legs. */
 	float Wag = 0.0f;
 	float Low = 0.0f;
+	/** In the air (colony::FlightTail): which way each bone points, component space, and how far that has the tail. */
+	FVector FlightWay[colony::kFlightTailLinks];
+	float Flight = 0.0f;
 	/** Out of the way when its owner rests, over that swish. */
 	FTailRestInput Rest;
 	const FUnclipInput* Bodies = nullptr;  // its owner's own tubes and whatever else is close, component space (null: far off)
@@ -605,6 +608,9 @@ public:
 	float GetTailAmount() const;
 	/** An animal's tail by its mood, 0 to 1 each (colony::BodyLifePose): wagging, and hanging down. */
 	void SetTailMood(float Wag, float Low);
+	/** In the air: how far (0 to 1) the tail goes by colony::FlightTail instead of its own swish. */
+	void SetTailFlight(float Weight, const colony::FlightTail& Way);
+	int32 GetTailBones() const;
 	/** Where a tail goes while its owner rests (docs/design/wings-tails-rest.md). */
 	void SetTailRest(const FTailRestInput& InRest);
 	/** The tail's joints as drawn last, world space, and whether the rule has it (tests). */

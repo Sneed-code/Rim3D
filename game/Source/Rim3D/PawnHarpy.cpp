@@ -539,6 +539,7 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		FlightFlow.follow(In, Since);
 		Poser->pose(In, FlightPose);
 		FlightFlow.settle(In, FlightPose, Since);
+		FlightLast = In;
 	}
 	else if (Poser)
 	{
@@ -555,6 +556,18 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 	}
 	if (Anim)
 	{
+		if (Anim->GetTailBones() > 0)
+		{
+			if (FlightBody <= 0.0f)
+			{
+				FlightTail.start();
+			}
+			else if (Poser)
+			{
+				FlightTail.step(FlightLast, FlightPose, Anim->GetTailBones(), Since);
+			}
+			Anim->SetTailFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightTail);
+		}
 		Anim->SetFlight(FMath::SmoothStep(0.0f, 1.0f, FlightBody), FlightPose);
 	}
 	if (HarpyWings)

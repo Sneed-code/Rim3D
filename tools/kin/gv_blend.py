@@ -73,7 +73,7 @@ if LIZ:      # a nostril or the mouth's edge is a dull dark hole, no mirror; the
         r=[]
         for p_,x,y in(('bare',a_,b_),('wet',0.,c_-b_)): q_=no(nt,'ShaderNodeMapRange'); nt.links.new(tex(nt,'gp/'+p_+'.png').outputs[0],q_.inputs[0]); q_.inputs[3].default_value=x; q_.inputs[4].default_value=y; q_.clamp=False; r.append(q_.outputs[0])
         q_=no(nt,'ShaderNodeMath',operation='ADD'); [nt.links.new(x,q_.inputs[i]) for i,x in enumerate(r)]; return q_.outputs[0]
-    nt.links.new(two_(.36,.95,.18),b.inputs['Roughness']); nt.links.new(two_(.5,.03,.6),b.inputs['Specular IOR Level'])
+    nt.links.new(two_(.50 if kin=='snake' else .36,.95,.18),b.inputs['Roughness']); nt.links.new(two_(.34 if kin=='snake' else .5,.03,.6),b.inputs['Specular IOR Level'])
 nt=mesh('trousers',lv_,lf_,luv_)[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
 nt=mesh('tank',gv,gf,G['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.035,.03,1); b.inputs['Roughness'].default_value=.9
 # locks whose root lies under cloth go too

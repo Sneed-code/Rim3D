@@ -681,6 +681,7 @@ private:
 	float FlightWeight = 0.0f;    // how much of the wings the flight pose has now (docs/design/flight.md)
 	float FlightBody = 0.0f;      // ...and of the body, which is back in the ground's animation sooner
 	colony::FlightPoseIn FlightLast;
+	colony::FlightTail FlightTail;
 	colony::FlightPose FlightPose;
 	float FlightCarries = 0.0f;   // someone hangs from its feet, eased
 	float FlightBeat = 0.0f;      // the soft flight's own wing beat, 0 to 1

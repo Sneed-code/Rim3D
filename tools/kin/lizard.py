@@ -233,7 +233,7 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
         if SNAKE:      # the head: the python's own scales, as the CT picture has them
             wh=ss(.15,.7,g(hd)); e_,n_=np.zeros(len(Q)),np.zeros(len(Q)); k_=wh>0
             if k_.any(): e_[k_],n_[k_],cv_=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
-            high=high*(1-wh)+(.075+e_)*wh; light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
+            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; high=high*(1-wh)+(.075+e_*1.25+gr_)*wh; light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
         out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
 def on_head(f,Q,NQ,w):
@@ -260,7 +260,7 @@ def scan_scales(G,sex):
     q=G['Y'][G['seal'][1]]; mid_=np.abs(q[:,1]).max()*0+q[:,1].max(); o=np.argsort(np.arctan2(np.abs(q[:,0]),mid_-q[:,1])); q=np.abs(q[o])*[1,0,0]+q[o]*[0,1,1]; la=np.arctan2(q[:,0],mid_-q[:,1]); la,u=np.unique(la.round(3),return_index=True); q=q[u]; q=np.array([q[np.abs(la-a)<.05].mean(0) for a in la]); lzs=q[:,2]; lss=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; m_=1. if sex=='CreatorFemale' else 1.18; corner_=G['corner']; eye_=G['E'](G['ec'][None])[0]; print('scales on the head',len(np.unique(lab)))
     def f(Q,NQ):
         d,j=T2.query(Q,k=5,workers=-1); w=1/np.maximum(d,.012)**2; s=w.sum(1); far=ss(1.0,.45,d[:,0]); e_=(e[j]*w).sum(1)/s; no=num[j[:,0]].copy()
-        cover=far*ss(.010,.017,(rich[j]*w).sum(1)/s)
+        cover=far*ss(.0135,.0215,(rich[j]*w).sum(1)/s)
         # both lips: one row of tall plates, with the python's heat pits in the front of the upper row and the back of the lower
         q=Q-G['c']*100; a_=np.arctan2(np.abs(q[:,0]),mid_-q[:,1]); k=np.interp(a_,la,np.arange(len(la))); lz,ls=np.interp(k,np.arange(len(la)),lzs),np.interp(k,np.arange(len(la)),lss); h=q[:,2]-lz; up_=h>0; H_=np.where(up_,1.02,.86)*m_; u=ls/(.98*m_)+np.where(up_,0,.5); i_=np.floor(u); fx=np.abs(u-i_-.5)*2; hh=np.abs(h)/H_; no2=np.mod(np.sin(i_*12.9898+up_*78.2)*43758.5453,1)
         ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.16*np.exp(-((u-i_-.5)/.20)**4-((hh-.56)/.23)**4)

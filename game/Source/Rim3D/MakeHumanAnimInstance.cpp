@@ -272,6 +272,13 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 		// Down behind the legs when it is low or afraid, held higher while it wags; most in the first half.
 		const float Down = (Low * 13.0f - Wag * 3.0f) * FMath::Clamp(1.5f - Along, 0.0f, 1.0f) * FMath::Clamp(Amount, 0.0f, 1.0f);
 		Total = FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * Total * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Down));
+		if (Flight > 0.0f && i < colony::kFlightTailLinks && Index.Num() > 1)
+		{
+			// The way this bone lies in the clip, turned onto the way it streams.
+			const int32 From = FMath::Min(i, Index.Num() - 2);
+			const FVector Lies = (Original[From + 1].GetLocation() - Original[From].GetLocation()).GetSafeNormal();
+			Total = FQuat::Slerp(Total, FQuat::FindBetweenNormals(Lies, FlightWay[i]), Flight).GetNormalized();
+		}
 		FTransform Moved = Original[i];
 		Moved.SetLocation(Joint);
 		Moved.SetRotation((Total * Original[i].GetRotation()).GetNormalized());
@@ -3251,6 +3258,22 @@ void UMakeHumanAnimInstance::SetTailAmount(float Amount)
 float UMakeHumanAnimInstance::GetTailAmount() const
 {
 	return GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount;
+}
+
+void UMakeHumanAnimInstance::SetTailFlight(float Weight, const colony::FlightTail& Way)
+{
+	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	Tail.Flight = FMath::Clamp(Weight, 0.0f, 1.0f);
+	for (int32 I = 0; I < colony::kFlightTailLinks; ++I)
+	{
+		const colony::PoseVec& Part = Way.way(I);  // x to the left, y behind: this space faces +y (PawnFlightNode.cpp)
+		Tail.FlightWay[I] = FVector(Part.x, -Part.y, Part.z).GetSafeNormal(UE_SMALL_NUMBER, FVector(0.0, -1.0, 0.0));
+	}
+}
+
+int32 UMakeHumanAnimInstance::GetTailBones() const
+{
+	return GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Bones.Num();
 }
 
 void UMakeHumanAnimInstance::SetTailMood(float Wag, float Low)

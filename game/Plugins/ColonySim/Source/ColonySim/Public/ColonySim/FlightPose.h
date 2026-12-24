@@ -229,6 +229,28 @@ private:
     FlightPose last_;
 };
 
+// A tail in the air: which way each part of it points, from the root to the tip, in the pose's own frame (unit vectors). It
+// streams behind on the wind, swims from side to side in a wave that runs to the tip, leans into a turn like a rudder with the tip
+// coming last, rides up and down with the beat, and swings down and forward to balance a landing. Any number of parts up to
+// kTailLinks. Cosmetic.
+inline constexpr int kFlightTailLinks = 12;
+class COLONY_API FlightTail {
+public:
+    void start() { *this = FlightTail{}; }
+    // After the pose is settled. `links` parts; `seconds` since the last time.
+    void step(const FlightPoseIn& in, const FlightPose& pose, int links, float seconds);
+    const PoseVec& way(int link) const { return way_[static_cast<size_t>(link)]; }
+
+private:
+    bool started_ = false;
+    float phase_ = 0.0f;
+    std::array<float, kFlightTailLinks> side_{};  // radians each part is out to the left...
+    std::array<float, kFlightTailLinks> up_{};    // ...and up, and how fast that changes
+    std::array<float, kFlightTailLinks> sideSpeed_{};
+    std::array<float, kFlightTailLinks> upSpeed_{};
+    std::array<PoseVec, kFlightTailLinks> way_{};
+};
+
 // What the sim shows of a flyer, as the pose wants it.
 struct ThingView;
 COLONY_API FlightPoseIn flightPoseIn(const ThingView& view);

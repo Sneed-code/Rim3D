@@ -306,7 +306,7 @@ void ASimPawnActor::SetKin(const FKinLook& Look, int32 EarCover)
 			return;
 		}
 		Material.SetScalarParameterValue(TEXT("KinGuardHairs"), Kind.bGuardHairs ? 1.0f : 0.0f);
-		Material.SetScalarParameterValue(TEXT("KinScales"), Kind.bScales ? 1.0f : 0.0f);
+		Material.SetScalarParameterValue(TEXT("KinScales"), !Kind.bScales ? 0.0f : (Kin.Kin == KinSerpentrix ? 2.0f : 1.0f));
 		Material.SetScalarParameterValue(TEXT("KinTufts"), Kin.Tufts);
 		Material.SetVectorParameterValue(TEXT("KinAmount"), FLinearColor(Kin.Markings, Kin.Pale, Kin.Dark));
 		for (const FKinColour& Part : KinColours)
