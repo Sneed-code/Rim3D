@@ -38,6 +38,7 @@ class PackFilesTest(unittest.TestCase):
         (self.root / "assets/raw/empty").mkdir()
         steps = [dict(name="a", raw=["{codex}/Here", "{codex}/Gone", "{codex}", "assets/raw/kin", "assets/raw/empty"]),
                  dict(name="b", makes=["assets/raw/birds/b.glb"]), dict(name="c", raw=["assets/raw/birds", "assets/raw/codex/B"]),
+                 dict(name="own", cacheDirs=["assets/raw/cave"], run=[dict(blender=["assets/raw/cave/scans"])]),  # it fetches those itself
                  dict(name="d", run=[dict(commandlet="D", args=["-maps={codex}/Maps", "-nullrhi"])])]
         self.assertEqual(pack_files.rawFolders(steps, self.root, self.codex), [("a", "{codex}/Gone"), ("a", "assets/raw/empty"),
                                                                              ("d", "{codex}/Maps")])
