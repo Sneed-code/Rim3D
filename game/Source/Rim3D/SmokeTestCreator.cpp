@@ -1398,6 +1398,15 @@ namespace
 				Mesh->SetMorphTarget(Unit, Amount * Pawn.GetKinHeadWeight(), false);
 			}
 		}
+		if (bKin && !bLiveFace)
+		{
+			const float Ears = bArkit && Pawn.GetKinHeadWeight() > 0.0f && !Pawn.WearsDrawnHeadwear() ? KinEarsForFace(Curves) : 0.0f;
+			Mesh->SetMorphTarget(KinEarBackL, Ears, false);
+			Mesh->SetMorphTarget(KinEarBackR, Ears, false);
+			const float Frill = bArkit && Pawn.GetKinHeadWeight() > 0.0f && !Pawn.WearsDrawnHeadwear() ? KinFrillForFace(Curves) : 0.0f;
+			Mesh->SetMorphTarget(KinFrillHalf, KinFrillHalfFor(Frill), false);
+			Mesh->SetMorphTarget(KinFrillOpen, KinFrillOpenFor(Frill), false);
+		}
 		// Wrinkles by how far each group's units are on: forehead (brows up), brow furrow (brows down), smile (mouth
 		// corners, squint), nose (scrunch). The skin material reads them as custom primitive data 8 to 11.
 		const auto U = [&Face](const TCHAR* Name)

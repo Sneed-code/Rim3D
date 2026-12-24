@@ -236,7 +236,7 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 	// Swings out against a turn and settles back.
 	TurnSwing = FMath::FInterpTo(TurnSwing, FMath::Clamp(-TurnRate * 0.12f, -35.0f, 35.0f), Dt, 3.0f);
 	const float Pace = FMath::Clamp(Speed / 450.0f, 0.0f, 1.5f);
-	Time += Dt * (0.7f + 1.1f * Pace);  // swish cycles per second
+	Time += Dt * (0.7f + 1.1f * Pace + 1.7f * Wag);  // swish cycles per second
 
 	const int32 Count = Bones.Num();
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<16>> Index;
@@ -261,11 +261,13 @@ void FMakeHumanTailNode::EvaluateSkeletalControl_AnyThread(FComponentSpacePoseCo
 			Joint += Total.RotateVector(Original[i].GetLocation() - Original[i - 1].GetLocation());
 		}
 		const float Along = (i + 1.0f) / FMath::Max(Count, 1);
-		const float Wave = (5.0f + 4.0f * Pace) * FMath::Sin(2.0f * PI * Time - 0.9f * i);
+		const float Wave = (5.0f + 4.0f * Pace + 7.0f * Wag) * FMath::Sin(2.0f * PI * Time - (0.9f - 0.45f * Wag) * i);
 		// A short (part-grown) tail swings less: its tube is partly folded towards the root.
 		const float Angle = (Wave + TurnSwing / FMath::Max(Count, 1) * 2.0f * Along) * (0.5f + Along) * FMath::Square(FMath::Clamp(Amount, 0.0f, 1.0f));
 		TipAngle += Angle;
-		Total = FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * Total;
+		// Down behind the legs when it is low or afraid, held higher while it wags; most in the first half.
+		const float Down = (Low * 13.0f - Wag * 3.0f) * FMath::Clamp(1.5f - Along, 0.0f, 1.0f) * FMath::Clamp(Amount, 0.0f, 1.0f);
+		Total = FQuat(FVector::UpVector, FMath::DegreesToRadians(Angle)) * Total * FQuat(FVector::XAxisVector, FMath::DegreesToRadians(Down));
 		FTransform Moved = Original[i];
 		Moved.SetLocation(Joint);
 		Moved.SetRotation((Total * Original[i].GetRotation()).GetNormalized());
@@ -2743,6 +2745,13 @@ void UMakeHumanAnimInstance::SetSoftTissueEnabled(bool bEnabled)
 void UMakeHumanAnimInstance::SetTailAmount(float Amount)
 {
 	GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail.Amount = FMath::Clamp(Amount, 0.0f, 1.0f);
+}
+
+void UMakeHumanAnimInstance::SetTailMood(float Wag, float Low)
+{
+	FMakeHumanTailNode& Tail = GetProxyOnGameThread<FMakeHumanAnimProxy>().Tail;
+	Tail.Wag = FMath::Clamp(Wag, 0.0f, 1.0f);
+	Tail.Low = FMath::Clamp(Low, 0.0f, 1.0f);
 }
 
 void UMakeHumanAnimInstance::SetBreastJiggle(float Amount)

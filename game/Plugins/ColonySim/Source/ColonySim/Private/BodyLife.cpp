@@ -159,6 +159,21 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     r.eyeDownMax = std::max(1.0f, r.eyeDownMax);
     r.blinkShut = std::max(0.02f, r.blinkShut);
     r.blinkOpen = std::max(0.02f, r.blinkOpen);
+    num("ears.cross", r.earsCross);
+    num("ears.afraid", r.earsAfraid);
+    num("ears.sad", r.earsSad);
+    num("ears.keen", r.earsKeen);
+    num("ears.seconds", r.earSeconds);
+    r.flickMin = static_cast<float>(def->numberAt("ears.flick", 0, r.flickMin));
+    r.flickMax = static_cast<float>(def->numberAt("ears.flick", 1, r.flickMax));
+    num("frill.cross", r.frillCross);
+    num("frill.afraid", r.frillAfraid);
+    num("frill.startled", r.frillStartled);
+    num("frill.keen", r.frillKeen);
+    num("frill.openSeconds", r.frillOpenSeconds);
+    num("frill.foldSeconds", r.frillFoldSeconds);
+    num("frill.quiver", r.frillQuiver);
+    num("frill.quiverHz", r.frillQuiverHz);
     r.thinkEvery = std::max(0.05f, r.thinkEvery);
     r.headSpring = std::max(0.5f, r.headSpring);
     r.bangSpring = std::max(0.5f, r.bangSpring);
@@ -601,6 +616,67 @@ void BodyLife::moveEyes(State& s, const BodyLifeBody& me, const ThingView& view,
     s.pose.lidWide = lifeClamp01(lifeClamp01(s.pose.eyePitch / rules_.eyeUpMax) * rules_.lidUp + s.pose.pupilFear * rules_.lidFear) * (1.0f - shut);
 }
 
+float animalEarsFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch) {
+    const float cross = 0.95f * browDown + 0.5f * sneer;
+    const float afraid = 1.7f * std::min(eyeWide, mouthStretch);
+    const float sad = 0.9f * frown;
+    const float back = std::max({cross, afraid, sad});
+    return std::clamp(back > 0.12f ? back : -0.5f * browUp, -0.5f, 1.0f);
+}
+
+float animalFrillFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch) {
+    const float cross = 1.3f * browDown + 0.5f * sneer;
+    const float afraid = 1.7f * std::min(eyeWide, mouthStretch);
+    const float startled = 1.5f * std::min(eyeWide, browUp);
+    const float open = std::max({cross, afraid, startled}) - 0.6f * frown;
+    return open > 0.12f ? std::min(open, 1.0f) : 0.0f;
+}
+
+// The ears and the tail say how it feels, long before the muzzle does (docs/design/kin.md).
+void BodyLife::moveEars(State& s, const BodyLifeBody& me, const ThingView& view, float seconds) {
+    const bool still = view.dead || view.asleep || (view.downed && !view.downedAwake);
+    const float low = !still && view.mood >= 0.0f ? lifeClamp01((30.0f - view.mood) / 15.0f) : 0.0f;
+    const float glad = !still && view.mood > 65.0f ? lifeClamp01((view.mood - 65.0f) / 20.0f) : 0.0f;
+    const bool talking = view.talkDef.valid() && view.talkSecondsLeft > 0;
+    const float cross = still ? 0.0f : std::max(me.angry, view.mentalBreak.valid() || view.socialFight ? 1.0f : talking && !view.talkOk ? 0.6f : 0.0f);
+    const float afraid = still ? 0.0f : std::max({me.hurt, s.duck, view.downedAwake ? 1.0f : 0.0f, lifeClamp01((view.pain - 0.25f) / 0.3f)});
+    const bool keen = !still && (s.why == LookWhy::Bang || s.why == LookWhy::Suspect || s.why == LookWhy::Passer || s.why == LookWhy::Glance || (talking && view.talkOk));
+    float want = std::max({cross * rules_.earsCross, afraid * rules_.earsAfraid, low * rules_.earsSad});
+    if (still) want = view.dead ? 0.5f : 0.3f;
+    else if (want < 0.12f) want = keen ? rules_.earsKeen : 0.0f;
+    s.ears += (want - s.ears) * lifeFollow(seconds, want > s.ears && s.duck > 0.1f ? 0.05f : rules_.earSeconds);
+
+    // Now and then one ear flicks back and up again by itself.
+    s.flickIn -= seconds;
+    if (s.flickAt >= 0.0f) {
+        s.flickAt += seconds;
+        if (s.flickAt > 0.26f) s.flickAt = -1.0f;
+    } else if (s.flickIn <= 0.0f) {
+        s.flickIn = s.rng.unit() < 0.25 ? 0.3f : s.rng.range(rules_.flickMin, rules_.flickMax);
+        s.flickLeft = s.rng.unit() < 0.5;
+        s.flickAt = view.dead ? -1.0f : 0.0f;
+    }
+    const float flick = s.flickAt >= 0.0f ? 0.55f * std::sin(kLifePi * lifeClamp01(s.flickAt / 0.26f)) : 0.0f;
+    s.pose.earLeft = std::min(1.0f, s.ears + (s.flickLeft ? flick : 0.0f));
+    s.pose.earRight = std::min(1.0f, s.ears + (s.flickLeft ? 0.0f : flick));
+
+    // A frill does the opposite of ears: it spreads to look bigger when cross, afraid or startled, stands a little out when
+    // curious or talking, and folds flat when calm, sad or asleep. Half open it trembles.
+    const float startled = !still && (s.why == LookWhy::Bang || s.why == LookWhy::Threat) ? 1.0f : 0.0f;
+    float spread = std::max({cross * rules_.frillCross, afraid * rules_.frillAfraid, startled * rules_.frillStartled});
+    if (spread < 0.12f) spread = keen ? rules_.frillKeen * (1.0f - low) : 0.0f;
+    s.frill += (spread - s.frill) * lifeFollow(seconds, spread > s.frill ? rules_.frillOpenSeconds : rules_.frillFoldSeconds);
+    s.quiverPhase = std::fmod(s.quiverPhase + seconds * rules_.frillQuiverHz, 97.0f);
+    const float tremble = std::sin(2.0f * kLifePi * s.quiverPhase) * (0.6f + 0.4f * std::sin(2.0f * kLifePi * s.quiverPhase * 0.137f));
+    s.pose.frill = still && s.frill < 0.02f ? 0.0f : lifeClamp01(s.frill + rules_.frillQuiver * 4.0f * s.frill * (1.0f - s.frill) * tremble);
+
+    // A dog's tail wags when it is glad, most with company; a cat's lashes when it is cross. Both hang when low or afraid.
+    const float wag = still || me.aiming ? 0.0f : me.cat ? 0.7f * cross : glad * (talking || s.why == LookWhy::Passer || s.why == LookWhy::Talk ? 1.0f : 0.35f) * (1.0f - cross);
+    const float hang = still ? 0.0f : std::max(low * 0.7f, afraid);
+    s.pose.tailWag += (wag - s.pose.tailWag) * lifeFollow(seconds, 0.5f);
+    s.pose.tailLow += (hang - s.pose.tailLow) * lifeFollow(seconds, 0.35f);
+}
+
 void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<BodyLifeBody>& bodies, float seconds) {
     if (!(seconds > 0.0f)) return;
     seconds = std::min(seconds, 0.5f);
@@ -627,6 +703,7 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
             s.pantPhase = s.breathPhase;
             s.swallowIn = s.rng.range(rules_.swallowMin, rules_.swallowMax);
             s.lipIn = s.rng.range(3.0f, rules_.lipMax);
+            s.flickIn = s.rng.range(1.0f, rules_.flickMax);
             s.groomIn = s.rng.range(10.0f, rules_.groomMax);
             s.eyeRng = Rng(static_cast<uint64_t>(me.id) * 2654435761u + 91u, 78);
             s.blinkIn = s.eyeRng.range(0.2f, rules_.blinkMax);
@@ -733,6 +810,7 @@ void BodyLife::update(const Sim& sim, const Snapshot& snap, const std::vector<Bo
                 over = (open || !onMap ? snap.outdoorTemperature : sim.temperature().roomTemperature(sim.rooms().roomAtLast(cell))) - high;
             }
             moveTongue(s, me, view, out, over, speed, seconds);
+            moveEars(s, me, view, seconds);
         }
 
         moveEyes(s, me, view, out, speed, seconds);
