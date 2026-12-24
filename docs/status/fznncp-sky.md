@@ -1,0 +1,24 @@
+# Long simulated games, round 2 (fznncp-sky)
+
+On top of mks6fz-sky (53969b9c). Cloud only, no PR: the packing thread merges this branch into sky. Sim code and tests only;
+nothing here was compiled in Unreal. How the games are played: `docs/status/fznncp.md` (the test player itself is on the
+throwaway branch `claude/project-thread-fznncp-sky-tools`).
+
+Games: the 1 km start map, a quiet one, 50 people, a jungle; with quests, raids, factions, oil and pipes, wires, reloading,
+talents, gliders and jumps, harpies, floating mountains, trips to other places and parties into the insect lair.
+
+Fixed, each with a test:
+
+1. A shot that starts or ends right at the insect lair's mouth ran forever and crashed the game.
+2. An upper floor ordered over the map's edge crashed the game.
+3. The river's current was worked out again every few hundred steps on the 1 km map though nothing had changed (0.2 s freezes).
+4. A torn live wire was dead for the first step after loading (new save section `powerWatts`, old saves load as before).
+5. The first day's traveller came while the main character was away on another map.
+6. Doctors, wardens and food carriers only saw patients, prisoners and beds on their own floor: people bled out upstairs and
+   in the lair. They now cross floors for tending, rescue, sick beds, feeding, taking prisoners and talking to them.
+7. Somebody ordered to "work here" who then fell too ill to work started and dropped the same job every step for hours.
+8. A body let go on a wide roof or a mountain's top stayed there for good. It walks (or crawls) to the nearest edge now.
+9. Somebody who fell onto a mountain ended up inside the rock for good. They lie on its top now, then get down (8).
+10. A weapon swing in the same moment the pawn left the map crashed the game.
+
+Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
