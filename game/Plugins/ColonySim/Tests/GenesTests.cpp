@@ -114,8 +114,7 @@ TEST_CASE("genes: the races with bodies of their own say which one to draw, and 
     for (const auto& [lineage, race] : {std::pair{"Emberkin", "Imp"}, std::pair{"Orcoid", "Orc"}, std::pair{"Drow", "Drow"}, std::pair{"Delver", "Delver"},
                                         std::pair{"Ashborn", "Ash"}, std::pair{"Warbred", "War"}, std::pair{"Frostkin", "Frost"}}) {
         const Def* def = defs->find("Lineages", lineage);
-        REQUIRE(def != nullptr);
-        CHECK(def->text("visual.race") == race);
+        CHECK((def != nullptr && def->text("visual.race") == race));
     }
     CHECK(defs->find("Lineages", "Baseline")->text("visual.race").empty());
     CHECK(lineageGeneWith(*defs, *defs->find("Lineages", "CatStrain"), "visual.catParts") != nullptr);
