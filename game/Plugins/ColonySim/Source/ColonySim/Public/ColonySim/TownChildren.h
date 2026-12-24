@@ -107,6 +107,7 @@ private:
     void decide(TownChild& c);
     void enter(TownChild& c, ChildDoing doing, int seconds);
     void goTo(TownChild& c, CellPos goal);
+    bool goesAstray(float x, float y, const std::vector<CellPos>& path) const;
     bool follow(TownChild& c, float speed);  // true once there
     bool moveTowards(TownChild& c, float x, float y, float speed);
     void giveWay(TownChild& c);
@@ -123,6 +124,7 @@ private:
     std::vector<CellPos> playPlaces_;
     std::vector<CellPos> keepAway_;  // slave market
     CellPos arena_{-1, -1, 0};
+    std::vector<uint8_t> offCosts_;  // by cell: what a way through such a place costs
     int64_t calmAt_ = 0;
 };
 

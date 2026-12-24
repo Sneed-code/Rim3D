@@ -123,6 +123,18 @@ void TownChildren::setCity(const CityGround& city) {
         c.until = time_.steps + static_cast<int64_t>(seconds(2, 40)) * kChildStepsPerSecond;
         children_.push_back(std::move(c));
     }
+    // Their ways go round where they may not be: every cell there, and a metre round it, costs as much as a cell can.
+    offCosts_.assign(static_cast<size_t>(map_.width()) * static_cast<size_t>(map_.height()), 0);
+    for (int y = 0; y < map_.height(); ++y) {
+        for (int x = 0; x < map_.width(); ++x) {
+            const float mx = static_cast<float>(x) + 0.5f;
+            const float my = static_cast<float>(y) + 0.5f;
+            if (offLimits(mx, my) || offLimits(mx - 1.0f, my) || offLimits(mx + 1.0f, my) || offLimits(mx, my - 1.0f) || offLimits(mx, my + 1.0f)) {
+                offCosts_[static_cast<size_t>(map_.index(CellPos{x, y, 0}))] = 255;
+            }
+        }
+    }
+    paths_.setHazards(&offCosts_);
 }
 
 const Visit* TownChildren::town() const {
@@ -273,7 +285,7 @@ void TownChildren::decide(TownChild& c) {
     goTo(c, c.door);
 }
 
-// A step straight towards a point, and whether it is there. Never into a wall, nor where children don't go.
+// A step straight towards a point, and whether it is there. The caller sees to walls and to where children don't go.
 bool TownChildren::moveTowards(TownChild& c, float x, float y, float speed) {
     const float dx = x - c.x;
     const float dy = y - c.y;
@@ -290,14 +302,53 @@ bool TownChildren::moveTowards(TownChild& c, float x, float y, float speed) {
     return d <= stride;
 }
 
+// Whether a way goes into a place children don't go. One that only leads out of it is fine.
+bool TownChildren::goesAstray(float x, float y, const std::vector<CellPos>& path) const {
+    bool inside = offLimits(x, y);
+    for (const CellPos& cell : path) {
+        float tx = 0.0f;
+        float ty = 0.0f;
+        cellWalkPoint(map_, cell, tx, ty);
+        const int parts = std::max(1, static_cast<int>(std::ceil(std::hypot(tx - x, ty - y) / 0.5f)));
+        for (int i = 1; i <= parts; ++i) {
+            const float t = static_cast<float>(i) / static_cast<float>(parts);
+            const bool now = offLimits(x + (tx - x) * t, y + (ty - y) * t);
+            if (now && !inside) {
+                return true;
+            }
+            inside = now;
+        }
+        x = tx;
+        y = ty;
+    }
+    return false;
+}
+
 bool TownChildren::follow(TownChild& c, float speed) {
     if (c.path.empty()) {
         const PathStatus status = paths_.status(c.ticket);
         if (status == PathStatus::Found) {
             paths_.takePath(c.ticket, c.path);
             c.ticket = PathTicket{};
-            smoothPath(map_, c.x, c.y, c.path, 0);
             c.next = 0;
+            if (goesAstray(c.x, c.y, c.path)) {
+                if (c.doing != ChildDoing::Home && c.doing != ChildDoing::Shelter) {
+                    enter(c, ChildDoing::Home, 600);  // not there, then
+                    goTo(c, c.door);
+                    return false;
+                }
+                // The quick search keeps to one belt of ground; the slow one finds the way round. Rare, and never far.
+                // Without any way round it goes home all the same.
+                std::vector<CellPos> round;
+                if (paths_.findPathFullGrid(childCell(c.x, c.y), c.goal, round)) {
+                    c.path = std::move(round);
+                }
+            }
+            std::vector<CellPos> straight = c.path;
+            smoothPath(map_, c.x, c.y, straight, 0);
+            if (!goesAstray(c.x, c.y, straight)) {
+                c.path = std::move(straight);  // else it keeps to the cells, which go round
+            }
             if (c.path.empty()) {
                 return true;  // it stands there already
             }
@@ -453,6 +504,9 @@ void TownChildren::step(const std::vector<Event>& events, size_t firstEvent) {
                 const bool hurry = c.doing == ChildDoing::Shelter;
                 if (follow(c, hurry ? rules_.runSpeed : rules_.walkSpeed)) {
                     enter(c, ChildDoing::Indoors, seconds(60, 240));
+                    // It comes out of its own door, whichever one it went in by: unseen, it is there already.
+                    c.x = static_cast<float>(c.door.x) + 0.5f;
+                    c.y = static_cast<float>(c.door.y) + 0.5f;
                 }
                 break;
             }
