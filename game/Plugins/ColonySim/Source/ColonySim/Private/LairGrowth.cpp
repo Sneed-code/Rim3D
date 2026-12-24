@@ -133,7 +133,8 @@ public:
         s.rope = std::max({big, 0.75f * mid, 0.45f * small});
         const float lump = growthNoise(p, 0.9f, 9);
         // Over people's heads it hangs in great folds.
-        const float high = growthEase(2.2f, 3.4f, p[2] - lair_.floorAt(p[0], p[1])) * (1.0f - growthEase(0.3f, 0.7f, n[2]));
+        const float from = 2.3f + 2.2f * growthNoise({p[0], p[1], 0.0f}, 1.6f, 14);  // here lower, there higher: no line round the room
+        const float high = growthEase(from, from + 1.8f, p[2] - lair_.floorAt(p[0], p[1])) * (1.0f - growthEase(0.3f, 0.7f, n[2]));
         const float over = hide * (0.045f + 0.05f * lump + 0.12f * high * lump) + lead * ((0.20f + 0.34f * high) * big + (0.085f + 0.09f * high) * mid + 0.035f * small);
         s.height = over - kGrowthUnder * (1.0f - std::max(hide, lead * std::max(big, 0.8f * mid)));
         s.wet = growthEase(0.50f, 0.68f, growthNoise(p, 2.3f, 10) * 0.7f + 0.3f * growthNoise(p, 0.7f, 11)) * growthEase(0.45f, 0.8f, cover);
