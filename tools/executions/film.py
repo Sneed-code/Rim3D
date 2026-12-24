@@ -1,5 +1,5 @@
 """Pictures of the executions on dressed people (people.py): blender -b -P film.py -- MOVE OUT [--at 1.0,2.2 | --range 0,4 --fps 24]
-[--size 960x540] [--who man,tallman] [--cam yaw,high,far,lens[,look up]] [--wall] [--part 0/2] [--weapon Name]. The blood, the cut neck and the loose head
+[--size 960x540] [--who man,tallman] [--cam yaw,degrees up[,lens,drift,near]] [--wall] [--part 0/2] [--weapon Name]. The blood, the cut neck and the loose head
 stand in for the game's own (gore and loose things have their own films); bodies, clips, weapon path and hands are what the game draws."""
 import argparse, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 
 TEX = os.environ.get("EXECUTION_TEX", "/root/work/tex")
 P = argparse.ArgumentParser(); P.add_argument("move"); P.add_argument("out"); P.add_argument("--at"); P.add_argument("--range"); P.add_argument("--fps", type=int, default=24); P.add_argument("--size", default="960x540"); P.add_argument("--who", default="man,tallman")
-P.add_argument("--cam", default="-60,1.25,3.6,38"); P.add_argument("--wall", action="store_true"); P.add_argument("--part", default="0/1"); P.add_argument("--samples", type=int, default=10); P.add_argument("--weapon")
+P.add_argument("--cam", default="-60,14"); P.add_argument("--wall", action="store_true"); P.add_argument("--part", default="0/1"); P.add_argument("--samples", type=int, default=10); P.add_argument("--weapon")
 a = P.parse_args(sys.argv[sys.argv.index("--") + 1:]); W, H = map(int, a.size.split("x")); os.makedirs(a.out, exist_ok=True); rng = np.random.default_rng(5)
 
 
@@ -34,7 +34,7 @@ def scan(name, scale=1., tint=None, bump=1., metal=0., rough=None, coords="Objec
 
 
 def blood(name="blood", dark=1.):
-    m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree; b = next(x for x in n.nodes if x.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.10 * dark, .003, .002, 1); b.inputs["Roughness"].default_value = .12
+    m = bpy.data.materials.new(name); m.use_nodes = True; n = m.node_tree; b = next(x for x in n.nodes if x.type == "BSDF_PRINCIPLED"); b.inputs["Base Color"].default_value = (.042 * dark, .0012, .0010, 1); b.inputs["Roughness"].default_value = .12
     t = n.nodes.new("ShaderNodeTexNoise"); t.inputs["Scale"].default_value = 60; x = n.nodes.new("ShaderNodeBump"); x.inputs["Strength"].default_value = .12; n.links.new(t.outputs[0], x.inputs["Height"]); n.links.new(x.outputs[0], b.inputs["Normal"]); return m
 
 
@@ -216,14 +216,14 @@ ball = bpy.data.meshes.new("drop"); bm = bmesh.new(); bmesh.ops.create_icosphere
 def spray(t0, at, way, n, speed, wide, size=.006, lasts=.05):
     """Drops thrown from a place; each falls and leaves a blot."""
     for _ in range(n):
-        v = way * speed * rng.uniform(.35, 1.1) + rng.normal(size=3) * wide; t = t0 + rng.uniform(0, lasts); h = max(at[2], .02); fall = (v[2] + math.sqrt(v[2] ** 2 + 19.6 * h)) / 9.8; o = bpy.data.objects.new("d", ball); q = bpy.data.objects.new("b", blot); sc.collection.objects.link(o); sc.collection.objects.link(q); r = size * rng.lognormal(0, .5); drops.append((t, np.array(at) + rng.normal(size=3) * .01, v, t + fall, r, o, q))
+        v = way * speed * rng.uniform(.35, 1.1) + rng.normal(size=3) * wide; t = t0 + rng.uniform(0, lasts); h = max(at[2], .02); fall = (v[2] + math.sqrt(v[2] ** 2 + 19.6 * h)) / 9.8; o = bpy.data.objects.new("d", ball); q = bpy.data.objects.new("b", blot); sc.collection.objects.link(o); sc.collection.objects.link(q); r = size * .55 * rng.lognormal(0, .45); drops.append((t, np.array(at) + rng.normal(size=3) * .01, v, t + fall, r, o, q))
 
 
 def drops_at(t):
     for t0, p, v, t1, r, o, q in drops:
         o.hide_render = bool(not t0 <= t < t1); q.hide_render = bool(t < t1)
-        if t0 <= t < t1: u = t - t0; o.location = p + v * u - np.array([0, 0, 4.9 * u * u]); s = v - np.array([0, 0, 9.8 * u]); L = np.linalg.norm(s); o.scale = (r, r, r * (1 + .35 * L)); o.rotation_euler = Vector(s).to_track_quat("Z", "Y").to_euler()
-        elif t >= t1: e = p + v * (t1 - t0); k = np.hypot(*v[:2]); o.hide_render = True; q.location = (e[0], e[1], .0035); q.scale = (r * (2 + 1.6 * k), r * 2.1, 1); q.rotation_euler = (0, 0, math.atan2(v[1], v[0]))
+        if t0 <= t < t1: u = t - t0; o.location = p + v * u - np.array([0, 0, 4.9 * u * u]); s = v - np.array([0, 0, 9.8 * u]); L = np.linalg.norm(s); o.scale = (r, r, r * (1 + .22 * L)); o.rotation_euler = Vector(s).to_track_quat("Z", "Y").to_euler()
+        elif t >= t1: e = p + v * (t1 - t0); k = np.hypot(*v[:2]); o.hide_render = True; q.location = (e[0], e[1], .0035); q.scale = (r * (2 + .9 * k), r * 2.1, 1); q.rotation_euler = (0, 0, math.atan2(v[1], v[0]))
 
 
 # What happens to the body, and the loose head's way: with the hand that holds it, then flung.
@@ -269,7 +269,15 @@ for t, c in beats:
     elif c == "shot": d = w[1]; spray(t, at + d * .08, unit(d * [1, 1, .1] + [0, 0, .3]), 60, 2.4, .8, .005, .04)
     elif c in ("bash", "crack", "punch", "last_punch"): spray(t, at, np.array([.2, 0, .6]), 18 if c != "punch" else 6, 1.5, .8, .005, .05)
     bleeding.append((t, c))
-pool = Pool(3); lens = a.cam.split(","); yaw, high, dist, foc = map(float, lens[:4]); lookup = float(lens[4]) if len(lens) > 4 else .45; mid = None
+pool = Pool(3); lens = a.cam.split(","); yaw, high = map(float, lens[:2]); foc = float(lens[2]) if len(lens) > 2 else 40.; turnby = float(lens[3]) if len(lens) > 3 else 5.; near = float(lens[4]) if len(lens) > 4 else 1.; aim = None
+
+
+def framing(t):
+    """The middle of the two and how far off all of both is seen: over the second around, so that the camera drifts and never jumps."""
+    P = [];
+    for q in np.linspace(max(0, t - .8), min(pair.T, t + .8), 9): o = seen(q); P += [o["K"][1][I[n]] for n in ("head", "foot_l", "foot_r", "hand_l", "hand_r")] + [o["V"][1][I[n]] for n in ("head", "head", "spine_03", "spine_03", "pelvis", "hand_l", "hand_r")] + [o["K"][1][I["head"]] + [0, 0, .2]]
+    P = np.array(P); lo, hi = P.min(0), P.max(0); return (lo + hi) / 2, np.linalg.norm(hi - lo) / 2
+FRAMES = [framing(t) for t in np.arange(0, pair.T + .01, .2)]
 stained = [m for o in arm for m in o.data.materials]; tipblood = [solid("wet", [(pair.arm[0] * f, .031 * k, .0072 * k) for f, k in ((.45, .5), (.6, 1.), (.85, .85), (.97, .4))], BL)] if pair.kind in ("Slash", "TwoSlash") else []
 if tipblood:
     m = blood("smear"); n = m.node_tree; b = next(x for x in n.nodes if x.type == "BSDF_PRINCIPLED"); ns = n.nodes.new("ShaderNodeTexNoise"); ns.inputs["Scale"].default_value = 45; ns.inputs["Detail"].default_value = 5; q = n.nodes.new("ShaderNodeMath"); q.operation = "GREATER_THAN"; q.inputs[1].default_value = .5; c = n.nodes.new("ShaderNodeTexCoord"); n.links.new(c.outputs["Object"], ns.inputs[0]); n.links.new(ns.outputs[0], q.inputs[0]); n.links.new(q.outputs[0], b.inputs["Alpha"]); tipblood[0].data.materials[0] = m
@@ -289,8 +297,8 @@ for k, t in enumerate(when):
         for m in arm + tipblood: m.matrix_world = M
         for m in tipblood: m.hide_render = bool(t < first)
     drops_at(t); c = Xv[I["neck_01"]] * .7 + Xv[I["spine_03"]] * .3; pool.set(c[0], c[1], (.42 if sever or cue.get("throat") else .26) * u ** .6 * (0 if pair.kind == "Fist" else 1))
-    foc_at = np.array([Xv[I["spine_03"]][0] * .5 + Xk[I["pelvis"]][0] * .5, Xv[I["spine_03"]][1] * .5 + Xk[I["pelvis"]][1] * .5, 0]); mid = foc_at if mid is None or a.at else mid + (foc_at - mid) * min(1, 2.5 * pn / a.fps)
-    q = math.radians(yaw); at = Vector((mid[0] + dist * math.cos(q), mid[1] + dist * math.sin(q), high)); to = Vector((mid[0], mid[1], lookup))
+    f = min(len(FRAMES) - 1.001, t / .2); f0 = int(f); mid, wide = (FRAMES[f0][n] * (1 - f + f0) + FRAMES[f0 + 1][n] * (f - f0) for n in (0, 1)); half = math.atan(18. * min(1, H / W) / foc) ; dist = near * wide * .98 / math.sin(half)
+    q = math.radians(yaw + turnby * (t / pair.T - .5) * 2); tilt = math.radians(high); at = Vector((mid[0] + dist * math.cos(q) * math.cos(tilt), mid[1] + dist * math.sin(q) * math.cos(tilt), mid[2] + dist * math.sin(tilt))); to = Vector(mid)
     if sc.camera is None: R.cam(at, to, foc)
     sc.camera.location = at; sc.camera.rotation_euler = (to - at).to_track_quat("-Z", "Y").to_euler(); R.shot(f"{a.out}/{k:04d}.jpg")
 print("FILMED", len(when))

@@ -11,6 +11,21 @@ from pose import MAP
 stage.RIG = {k: stage.RIG[k] for k in stage.RIG.files}  # read once: forked workers may not share an open file
 CLIPS = os.environ.get("EXECUTION_WORK", "/root/work/executions")
 MOVES = {m["name"]: m for m in json.load(open(REPO + "/data/defs/Rules/ExecutionMoves.json"))[0]["moves"]}
+# People for the film, all of them grown and shod: height, sex, weight, muscle, clothes, shoes, hair, skin.
+FILM = dict(
+    hunter=(1.0, 1., .5, .7, "male_casualsuit01", "shoes02", "short04", "middleage_lightskinned_male_diffuse"), drifter=(1.02, 1., .45, .55, "male_casualsuit05", "shoes04", "short01", "middleage_lightskinned_male_diffuse2"),
+    smith=(1.04, 1., .75, .85, "male_casualsuit03", "shoes01", "short02", "middleage_darkskinned_male_diffuse"), scout=(.96, 0., .4, .6, "female_casualsuit02", "shoes05", "ponytail01", "middleage_lightskinned_female_diffuse"),
+    widow=(.96, 0., .45, .5, "female_casualsuit01", "shoes06", "bob01", "middleage_darkskinned_female_diffuse"), grey=(.99, 1., .55, .5, "male_casualsuit02", "shoes03", "short01", "old_lightskinned_male_diffuse"),
+    runner=(.97, 0., .4, .6, "female_sportsuit01", "shoes03", "braid01", "middleage_lightskinned_female_diffuse2"))
+
+
+def _who(name, usual=cast.who):
+    if name not in FILM: return usual(name)
+    if name not in cast._c: h, g, w, m, cl, sh, hair, skin = FILM[name]; cast._c[name] = cast.P(h, g, w, m, [cl], sh, hair, skin + ".png")
+    return cast._c[name]
+
+
+cast.who = _who
 BACK = {v: k for k, v in MAP.items()}  # the clips' joint -> the body's
 Z = np.array([0., 0, 1])
 KIDS = {i: [k for k in range(len(BONES)) if PAR[k] == i] for i in range(len(BONES))}
@@ -113,7 +128,7 @@ SPEED = float(os.environ.get("SPEED", 4))  # these two are drawn into and off on
 class Pair:
     def __init__(s, move, killer="man", victim="tallman", arm=None):
         s.m = MOVES[move]; s.name = move; s.k, s.v = Person(killer), Person(victim); s.size = (s.k.h + s.v.h) / 2; s.kind = TRACKS[move]["kind"]; s.arm = arm or ARMS[s.kind]
-        s.frame = (np.zeros(3), np.array([1., 0, 0]), np.array([0, -1., 0]), Z, 1., s.size); s.T = s.m["seconds"]; s.cues = {}; s.frames = []; s.tubes = None; s.up = np.zeros(3)
+        s.frame = (np.zeros(3), np.array([1., 0, 0]), np.array([0, -1., 0]), Z, 1., s.size); s.T = s.m["seconds"]; s.cues = {}; s.frames = []; s.tubes = None; s.off = 0.
         for b in s.m["beats"]: s.cues.setdefault(b["cue"], b["at"])
 
     def place(s, keys, t): a, r, turn = spot(keys, t); return (a * s.size, -r * s.size), np.radians(90 - turn)
@@ -139,12 +154,14 @@ class Pair:
             S[0].fixed([k for k, sd in enumerate("lr") if (sd == "r" and o["weapon"] is not None) or o["two"] > .5 and sd == "l" or o["hand"][sd][0] > .5], SPEED); S[1].fixed([], SPEED)
             for k in (0, 1):
                 X = [other[1 - k]] + ([W] if k == 0 or not into else []); tr = [int(q < 0) for q in S[1 - k].limb] + [0] * sum(len(x) for x in X[1:]); q, r = S[k].step(P[k], np.concatenate(X), (1. - k) if t > limp else .5, floor=True, dt=1 / fps, trunk=tr); Q.append(q); o.setdefault("moved", []).append(float(r[2]))
-            s.up = np.array([0, 0, Q[1][I['pelvis'], 2] - P[1][I['pelvis'], 2]])  # a thick body lies higher
+            at = [I[BACK[b]] for b in TRACK_BONES]; s.off = Q[1][at, :3] - P[1][at, :3]  # the weapon and the hands go by the victim as it is drawn
             last = [q.tubes(p) for q, p in zip(S, Q)]; o["K"], o["V"] = S[0].back(Q[0]), S[1].back(Q[1])
             if o["weapon"] is not None:  # the game clears it of both bodies as they were last drawn: here, as they are now
                 g, x, slid = o["weapon"]; own = last[0][s.tubes[0][1]]
                 for tb, share in ((last[1], 1. - min(1., o["touching"] * 1.6)), (own, 1.)): g, x = clear(g, x, s.arm[0] + slid, s.arm[1] - slid, .016, tb, share)
-                o["weapon"] = (g, x, slid); s.hands(o)
+                a, b, c = (o["K"][1][I[q + "_r"]] for q in ("upperarm", "lowerarm", "hand")); far = np.linalg.norm(b - a) + np.linalg.norm(c - b) + .045 * s.k.h / 1.7; v = g - a; g = a + v * min(1, far / np.linalg.norm(v))  # withinReach (ExecutionFit.h)
+                o["weapon"] = (g, x, slid)
+            s.hands(o)
             s.frames.append(o)
         return s.frames
 
@@ -155,7 +172,7 @@ class Pair:
     def raw(s, t):
         """Both bodies (D, X), the weapon (grip, way) and how far short the hands fall, all metres."""
         t = min(max(t, 0), s.T); n = "Exec" + s.name; V = s.v.pose(n + "Victim", t, *s.place(s.m["victim"], t)); K = s.k.pose(n, t, *s.place(s.m["killer"], t))
-        J = np.array([V[1][I[BACK[b]]] for b in TRACK_BONES]) + s.up; reach, behind, off = s.arm; f = fit(n, t, s.frame, J, reach, behind); miss = {}
+        J = np.array([V[1][I[BACK[b]]] for b in TRACK_BONES]) + s.off; reach, behind, off = s.arm; f = fit(n, t, s.frame, J, reach, behind); miss = {}
         if f["on"]:
             slid = f["slide"]; f = fit(n, t, s.frame, J, reach + slid, behind - slid); s.slid = slid
             if s.tubes:  # out of its bearer's trunk, legs and head, and out of the victim where it isn't cutting

@@ -16,8 +16,6 @@
 
 namespace
 {
-	/** The two are drawn into and off one another quicker than people who chat (m/s; the previews use the same). */
-	constexpr double PawnExecutionClearSpeed = 4.0;
 	constexpr float PawnExecutionHandRate = 10.0f;  // a hand lets go or takes hold over a tenth of a second
 }
 
@@ -92,7 +90,8 @@ void ASimPawnActor::AddExecutionInput(const colony::ThingView& Now, FUnclipInput
 	{
 		return;
 	}
-	Input.Speed = PawnExecutionClearSpeed;
+	Input.bStruggle = true;
+	Input.Ground = GetActorLocation();
 	Input.bMayShift = true;
 	if (!Input.Others.empty() && Now.executionDone)
 	{

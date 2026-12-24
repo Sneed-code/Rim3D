@@ -175,7 +175,12 @@ void USmokeTestSubsystem::BuildExecutionsPhases()
 			std::string Why;
 			if (Weapon.empty())
 			{
-				Sim->combat().unequip(Player);
+				const colony::Gear* Held = Sim->things().registry().try_get<colony::Gear>(Player);
+				const colony::Entity Old = Held ? Held->weapon : colony::kNoEntity;
+				if (Old != colony::kNoEntity)
+				{
+					Sim->combat().unequip(Player, Old);
+				}
 			}
 			else if (!Sim->combat().equip(Player, Sim->things().make(Sim->defs().idOf("Things", Weapon)), &Why))
 			{

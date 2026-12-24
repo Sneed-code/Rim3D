@@ -88,4 +88,8 @@ COLONY_API double slide(const Track& track, const Frame& frame, double reach, do
 // `share` 0 to 1: how much of the way out to go (1 less what `touching` says for the victim). Same units as the tubes.
 COLONY_API void clearOf(Weapon& weapon, double reach, double behind, double thick, const std::vector<unclip::Tube>& tubes, double share, double unit);
 
+// Keeps the grip where the fist can be: no further from the shoulder than the arm is long (one who had to step back from a thick
+// body pushes the blade less far instead of letting go of it).
+COLONY_API void withinReach(Weapon& weapon, const V3& shoulder, double arm);
+
 }  // namespace colony::execfit

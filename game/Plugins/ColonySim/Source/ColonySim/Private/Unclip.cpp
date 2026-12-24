@@ -661,6 +661,9 @@ Report Solver::step(const Rig& rig, const std::vector<int>& parent, std::vector<
             const V3& o = offset_[j];
             now[j] = k ? add(at[j], mul(add(mul(root.x, o.x), add(mul(root.y, o.y), mul(root.z, o.z))), keep)) : at[j];
         }
+        if (isFixed(l) && b.size() > 1) {  // the body may have stepped back or been raised: what it holds has not
+            now[static_cast<size_t>(first[l + 1]) - 1] = sub(at[static_cast<size_t>(first[l + 1]) - 1], report.shift);
+        }
         give[static_cast<size_t>(first[l])] = 0.0;
         give[static_cast<size_t>(first[l + 1]) - 1] = isFixed(l) ? 0.0 : limbs[l].loose;
     }

@@ -194,4 +194,12 @@ void clearOf(Weapon& weapon, double reach, double behind, double thick, const st
     }
 }
 
+void withinReach(Weapon& weapon, const V3& shoulder, double arm) {
+    const V3 out = fitSub(weapon.grip, shoulder);
+    const double far = std::sqrt(out.x * out.x + out.y * out.y + out.z * out.z);
+    if (weapon.on && far > arm && far > 1e-9) {
+        weapon.grip = fitAdd(shoulder, fitMul(out, arm / far));
+    }
+}
+
 }  // namespace colony::execfit

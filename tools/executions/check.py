@@ -8,7 +8,7 @@ from people import *
 from pose import skin
 from scipy.spatial import cKDTree
 
-LIMIT = {"bodies": 4.5, "own weapon": 3, "weapon in victim": 2.5, "ground": 4.5}  # soft flesh and cloth give a little where a knee or a fist presses
+LIMIT = {"bodies": 4.5, "own weapon": 3, "weapon in victim": 2.5, "ground": 4.5, "hand short": 6}  # soft flesh and cloth give a little where a knee or a fist presses
 PAIRS = ["man,tallman", "bigman,smallwoman", "smallwoman,giantobese", "woman,woman"]
 
 
@@ -46,6 +46,7 @@ def one(job):
     for t in np.arange(0, pair.T + 1e-6, 1 / fps):
         o = pair.at(t); (kv, kn), (vv, vn) = K.at(*o["K"]), V.at(*o["V"]); ku, vu = np.nonzero(K.used)[0], np.nonzero(V.used)[0]
         if t > sever: vu = vu[~np.isin(V.bone[vu], headbones)]  # the head is off: it goes with the hand
+        for sd, d in o["miss"].items(): note("hand short", d * 100, t, sd)
         kt, vt = cKDTree(kv[ku]), cKDTree(vv[vu]); a = inside(kv[ku], vv, vn, vt, vu); b = inside(vv[vu], kv, kn, kt, ku); a[np.isin(K.bone[ku], handbones)] *= .5  # fingers close into cloth and hair
         for d, idx, S in ((a, ku, K), (b, vu, V)): i = d.argmax(); note("bodies", d[i], t, ("killer's " if S is K else "victim's ") + BONES[S.bone[idx[i]]])
         for v, u, S, w in ((kv, ku, K, "killer's "), (vv, vu, V, "victim's ")): i = v[u][:, 2].argmin(); note("ground", -v[u][i, 2] * 100, t, w + BONES[S.bone[u[i]]])

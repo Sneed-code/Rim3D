@@ -23,7 +23,8 @@ struct FUnclipInput
 	};
 	std::vector<FOther> Others;
 	bool bMayShift = false;                      // it stands on its feet: the whole body may step back from another's
-	double Speed = 0.0;                          // how fast a joint may be moved off its animation, m/s; 0: the rule's own
+	bool bStruggle = false;                      // two who fight on the ground (colony::unclip::struggle), above `Ground`
+	FVector Ground = FVector::ZeroVector;        // world, cm: a spot of the ground they are on
 	unsigned Fixed = 0;                          // hands that hold on to something: bit 0 left, 1 right
 };
 

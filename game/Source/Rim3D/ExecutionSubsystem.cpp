@@ -219,6 +219,13 @@ bool UExecutionSubsystem::GetWeapon(const ASimPawnActor& Killer, const colony::T
 	{
 		colony::execfit::clearOf(Out, Reach, Behind, 1.6, Own, 1.0, Frame.unit);
 	}
+	if (const USkeletalMeshComponent* Mesh = Killer.GetDecalMesh())
+	{
+		const FVector Shoulder = Mesh->GetBoneLocation(TEXT("upperarm_r"));
+		const FVector Elbow = Mesh->GetBoneLocation(TEXT("lowerarm_r"));
+		const double Arm = FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Mesh->GetBoneLocation(TEXT("hand_r")));
+		colony::execfit::withinReach(Out, colony::execfit::V3{Shoulder.X, Shoulder.Y, Shoulder.Z}, Arm * 1.08);  // (to the middle of the palm)
+	}
 	FWeaponShown& Drawn = Shown.FindOrAdd(entt::to_integral(View.id));
 	Drawn.Grip = ExecF(Out.grip);
 	Drawn.Way = ExecF(Out.way);

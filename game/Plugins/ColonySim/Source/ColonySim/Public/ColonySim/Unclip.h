@@ -108,7 +108,7 @@ inline void struggle(Tuning& t) {
     t.speed = 4.0;
     t.margin = 0.035;
     t.lift = 0.20;
-    t.shift = 0.40;
+    t.shift = 0.20;
 }
 
 // A body as it is built: which tubes belong to which limb, and which tubes rest in each other by nature.
