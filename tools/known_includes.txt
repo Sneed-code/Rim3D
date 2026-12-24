@@ -110,6 +110,7 @@ Engine/Texture2DArray.h
 Engine/TextureCube.h
 Engine/TextureRenderTarget2D.h
 Engine/TextureRenderTargetCube.h
+Engine/TextureRenderTargetVolume.h
 Engine/VolumeTexture.h
 EngineUtils.h
 Factories/Factory.h

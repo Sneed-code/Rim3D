@@ -36,10 +36,10 @@ void fireBox(std::vector<FireBlock>& out, float x0, float y0, float x1, float y1
 }
 
 // What a cell is to the fire: nothing, a piece of a wall's run (door and window too), or full rock.
-enum class FireCell : uint8_t { Open, Wall, Rock };
+enum class FireSolidCell : uint8_t { Open, Wall, Rock };
 
 struct FireWall {
-    FireCell kind = FireCell::Open;
+    FireSolidCell kind = FireSolidCell::Open;
     float thick = 1.0f;
     float gapLow = 0.0f;   // the hole in it, metres over its floor; none when gapHigh is 0
     float gapHigh = 0.0f;
@@ -52,7 +52,7 @@ FireWall fireWallAt(const Sim& sim, const WindowNumbers& windows, CellPos c) {
         return w;
     }
     if (map.terrain(c) == Terrain::Rock) {
-        w.kind = FireCell::Rock;
+        w.kind = FireSolidCell::Rock;
         return w;
     }
     const Entity building = map.buildingAt(c);
@@ -66,7 +66,7 @@ FireWall fireWallAt(const Sim& sim, const WindowNumbers& windows, CellPos c) {
         return w;  // lower things stand there with their own shape (SolidLayer)
     }
     const Def& def = sim.defs().get(reg.get<Thing>(building).def);
-    w.kind = FireCell::Wall;
+    w.kind = FireSolidCell::Wall;
     w.thick = def.has("visual.link") || door != nullptr ? std::clamp(static_cast<float>(def.number("visual.link.thickness", 0.25)), 0.1f, 1.0f) : 1.0f;
     if (door != nullptr && door->open) {
         w.gapHigh = kFireDoorHeadM;
@@ -101,9 +101,9 @@ void fireBlocks(const Sim& sim, float x, float y, float reach, int level, std::v
                 const float fx = static_cast<float>(cx);
                 const float fy = static_cast<float>(cy);
                 const FireWall w = fireWallAt(sim, windows, c);
-                if (w.kind == FireCell::Rock) {
+                if (w.kind == FireSolidCell::Rock) {
                     fireBox(out, fx, fy, fx + 1.0f, fy + 1.0f, floor - 0.5f, floor + map.rockHeight(c));
-                } else if (w.kind == FireCell::Wall) {
+                } else if (w.kind == FireSolidCell::Wall) {
                     const float half = 0.5f * w.thick;
                     const auto slab = [&](float ax, float ay, float bx, float by) {
                         if (w.gapHigh <= 0.0f) {
@@ -114,7 +114,7 @@ void fireBlocks(const Sim& sim, float x, float y, float reach, int level, std::v
                         fireBox(out, ax, ay, bx, by, floor + w.gapHigh, floor + Map::kLevelHeightM);
                     };
                     // From its middle to every neighbour that goes on with it, as walls are drawn.
-                    const auto on = [&](int dx, int dy) { return fireWallAt(sim, windows, CellPos{cx + dx, cy + dy, l}).kind != FireCell::Open; };
+                    const auto on = [&](int dx, int dy) { return fireWallAt(sim, windows, CellPos{cx + dx, cy + dy, l}).kind != FireSolidCell::Open; };
                     if (w.thick >= 0.99f) {
                         slab(fx, fy, fx + 1.0f, fy + 1.0f);
                     } else {
@@ -134,13 +134,13 @@ void fireBlocks(const Sim& sim, float x, float y, float reach, int level, std::v
                     }
                 }
                 const Roof roof = map.roof(c);
-                if (roof != Roof::None && w.kind != FireCell::Rock) {
+                if (roof != Roof::None && w.kind != FireSolidCell::Rock) {
                     // Rock over a cave is thick; a room's roof is a slab where its walls end.
                     fireBox(out, fx, fy, fx + 1.0f, fy + 1.0f, floor + Map::kLevelHeightM, floor + Map::kLevelHeightM + (roof == Roof::Thick ? 6.0f : kFireRoofThickM));
                 }
                 const std::vector<int>& plates = map.solids().platesInCell(c);
                 seen.insert(seen.end(), plates.begin(), plates.end());
-                if (plates.empty() && w.kind == FireCell::Open && map.obstacleDm(c) > 0) {
+                if (plates.empty() && w.kind == FireSolidCell::Open && map.obstacleDm(c) > 0) {
                     // Low cover without a shape of its own (sandbags): as high as it covers.
                     fireBox(out, fx + 0.05f, fy + 0.05f, fx + 0.95f, fy + 0.95f, floor - 0.3f, floor + 0.1f * static_cast<float>(map.obstacleDm(c)));
                 }
