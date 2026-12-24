@@ -15,8 +15,13 @@ LID = .235
 ARM = ((-.22, .42, 1.50), (.05, .42, 1.93), (.42, .42, 1.66))
 CORE = (.25, 0, .90)
 COLOURS = dict(NEW)
-COLOURS["frame"] = dict(kit.PALETTE["frame"], tint=(60, 60, 58))
-COLOURS["cream"] = dict(NEW["cream"], tint=(134, 131, 114))
+# Sprayed enamel over flat sheet, and sand-cast iron: scans with an even, fine grain. A scan of chipped paint (PaintedMetal004) has
+# craters in its heights, which read as plaster from two metres. Tiles are what they are on parts(); housing() is painted 3 times as big.
+COLOURS["cream"] = dict(NEW["cream"], scan="Plastic013A", tile=.16, tint=(134, 131, 114), detail=.9, rough=.50, rvar=.9, bump=.00004)
+COLOURS["green"] = dict(NEW["green"], scan="Plastic013A", tile=.16, detail=.9, rough=.50, rvar=.9, bump=.00004)
+COLOURS["paint2"] = dict(kit.PALETTE["paint2"], scan="Plastic013A", tile=.16, detail=.9, bump=.00004)
+COLOURS["handled"] = dict(NEW["handled"], scan="Metal012", tile=.20, detail=.9, bump=.00004)
+COLOURS["frame"] = dict(kit.PALETTE["frame"], scan="Rubber004", tile=.10, tint=(60, 60, 58), detail=.45, rough=.55, rvar=.6, bump=.00010)
 COLOURS["wool"] = dict(NEW["wool"], tint=(120, 122, 120))  # the grey cable's braid
 FLAT = R("x", -90)  # a prism's outline laid down: x, y
 
@@ -237,7 +242,7 @@ def well(p, g):
 
 def housing(scale=3):
     M = kit.Model("ShipCoreHousing")
-    M.palette = dict(COLOURS)
+    M.palette = {k: dict(v, tile=v["tile"] * scale) if k in ("cream", "green", "paint2", "handled", "frame") else v for k, v in COLOURS.items()}
     M.info_mud, M.lift = 0.02, 0.0
     M.muzzles, M.fx, M.hits, M.layered, M.wear = [], {}, 0, True, 0
     PULLS.clear()
@@ -261,7 +266,7 @@ def housing(scale=3):
     # a hand has lain on the collar's front for years
     handled = greasy(scale)
     M.soft = [("cream", "handled", handled), ("green", "handled", handled)]
-    M.relief = .32  # flat sheet under old paint: more looks like plaster
+    M.relief = .20
     M.cap = 190000
     return M
 
@@ -460,6 +465,6 @@ def parts():
     arm_low(M.part("ArmLow", ARM[0]))
     arm_high(M.part("ArmHigh", ARM[1], "ArmLow"))
     eye(M.part("Eye", ARM[2], "ArmHigh"))
-    M.relief = .28
+    M.relief = .20
     M.cap = 130000
     return M
