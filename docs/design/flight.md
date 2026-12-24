@@ -26,7 +26,7 @@ A flyer is a glider with a motor.
 |---|---|
 | Talons | A dive, feet first. Its momentum is shared by weight: the target is knocked away, the flyer loses speed |
 | Weapon | It sweeps past beside the target (`passBeside`, 0.6 m to its left, so the weapon hand is next to them and no body goes through another), the near wing held up clear, and strikes with what is in its hand, harder the faster it goes |
-| Grab | It takes hold, lifts, and lets go at 7 m or after 8 s. The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
+| Grab | Only somebody down, stunned or with broken poise. It takes hold and stays over them for 1 s (`gripSteps`), then climbs and flies at half of what it could with them (`gripSlow`) until it has its height, or for 10 s. It lets go at 7 m or after 13 s, unless its people carry captives off (harpies.md). The one held can kick free; hurting the flyer makes it let go. Too heavy a target can't be lifted |
 | Stones | Dropped from above, led by the target's walk |
 
 `FighterFlight.cpp` picks among them, circles between dives, breaks off to rest when tired, and comes down to fight on foot under a roof.
@@ -41,6 +41,16 @@ blow, and the body comes round for them and goes back to flying. The wings are 1
 In the game: `FPawnFlightNode` puts the pose on the skeleton before legs, suits, arms, hair and soft parts are worked out, so any body and any
 clothes work as on the ground. `UHarpyWingAnimInstance` poses the wings. Someone in the talons hangs by the upper arms as a live ragdoll (`SteerTossed`).
 The preview films use the same C++.
+
+### Soft flight
+
+sneed 2026-12-23: the flapping "more fluid and a bit slower like a wave", the body "a bit more relaxed", the glide left alone and the first flight kept.
+`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Softer harpy flight" (`Pawns.SoftFlight`, on).
+- Each stroke starts at the shoulder and runs out to the tips (`wingWave`): every part and feather is at its own moment of the beat, the tip about a
+  quarter beat behind. No corners between down and up. The drawer keeps its own slower beat (`softBeat`, two thirds of the sim's), so nothing in the sim changes.
+- The body hangs loose: the beat runs down the back, hips, knees and ankles follow each other a little late, the arms hang at the elbows, the hips
+  swing out of a turn. All of it fades out for a blow, a leap or a landing. Gliding, the wings are as before.
+- The stroke goes further up than down (`kSoftHigh`) so that the feathers clear arms, legs and spear; measured over a flight: under 1 cm of a feather's tip.
 
 ## Giving another creature wings
 

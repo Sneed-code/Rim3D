@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInterface.h"
 
 #include "HarpyArt.h"
@@ -37,6 +38,12 @@ namespace
 	constexpr float PawnFlightOutSeconds = 0.28f;
 	constexpr float PawnFlightFoldSeconds = 0.8f;
 	constexpr float PawnFlightCarrySpeed = 6.0f;
+	/** Steps of the sim to a second, and the longest look back the beat makes up for. */
+	constexpr double PawnFlightStepsPerSecond = 30.0;
+	constexpr double PawnFlightLongestLook = 0.25;
+
+	TAutoConsoleVariable<int32> GPawnSoftFlight(SoftFlightVariable, 1,
+		TEXT("1: harpies fly with slower wing beats that roll out along the wing like a wave, the body loose under them (docs/design/flight.md); 0: the first flight exactly. Live."), ECVF_Default);
 
 	/** The one poser (it holds the captured moves), made again when the game's data is. Game thread. */
 	const colony::FlightPoser* PawnFlightPoser(const std::shared_ptr<const colony::DefDatabase>& Defs)
@@ -374,12 +381,23 @@ bool ASimPawnActor::UpdateFlight(const USimSubsystem& Bridge, const colony::Thin
 		In.armed = Now.weapon.valid() ? 1.0f : 0.0f;
 		In.legs = Anim ? Anim->LegLength * 0.5f * (1.0f + Anim->ShinLength) : 1.0f;
 		In.heel = Harpy.bOn ? 0.01f * Harpy.HeelCm() : 0.0f;
+		// Both by the sim's own time, so the wings keep still while the game is paused and beat faster when it runs faster.
+		const double Clock = (static_cast<double>(Bridge.GetSteps()) + Bridge.GetBlendAlpha()) / PawnFlightStepsPerSecond;
+		FlightBeat = FlightClock < 0.0 ? In.beat : colony::softBeat(FlightBeat, In.flap, static_cast<float>(FMath::Clamp(Clock - FlightClock, 0.0, PawnFlightLongestLook)));
+		FlightClock = Clock;
+		if (GPawnSoftFlight.GetValueOnGameThread() != 0)
+		{
+			In.soft = true;
+			In.beat = FlightBeat;
+			In.time = static_cast<float>(FMath::Fmod(Clock, 3600.0));
+		}
 		FlightLast = In;
 		Poser->pose(In, FlightPose);
 	}
 	else if (Poser)
 	{
 		// Down again: the wings close from however wide they last were.
+		FlightClock = -1.0;
 		colony::FlightPoseIn In = FlightLast;
 		In.spread *= FMath::SmoothStep(0.0f, 1.0f, FlightWeight);
 		In.flap *= FlightWeight;

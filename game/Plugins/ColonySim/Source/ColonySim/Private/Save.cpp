@@ -5725,7 +5725,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(c.keep) && c.keep >= 0.0f, "the save file has a bad pace");
         });
     });
-    ar.section("flight", 1, [&] {  // creatures on their own wings (docs/design/flight.md)
+    ar.section("flight", 2, [&] {  // creatures on their own wings (docs/design/flight.md)
         saveParts(ar, "flight", e, &SaveEntity::flight, [&](Flight& f) {
             ar.value("phase", f.phase);
             ar.value("step", f.step);
@@ -5760,6 +5760,10 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("gripHurt", f.gripHurt);
             ar.value("readyAt", f.readyAt);
             ar.value("dropAt", f.dropAt);
+            if (ar.sectionVersion() >= 2) {  // the second it takes to get a hold, and the slow climb after it
+                ar.value("gripUntil", f.gripUntil);
+                ar.value("heavyUntil", f.heavyUntil);
+            }
             ar.value("stones", f.stones);
             ar.value("falter", f.falter);
             ar.value("attacks", f.attacks);

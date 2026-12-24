@@ -89,6 +89,8 @@ struct Flight {
     float gripHurt = 0.0f;    // lost since it took hold of its prey
     int64_t readyAt = 0;      // the step of its next attack
     int64_t dropAt = 0;       // the step it lets its prey go whatever the height (0: it keeps them)
+    int64_t gripUntil = 0;    // with somebody in its feet: until this step it is still getting its hold and stays where it is...
+    int64_t heavyUntil = 0;   // ...and until this one, or its height, it climbs slowly (0: it flies as it always does)
     int stones = 0;
     int falter = 0;           // steps its wings miss after a hard knock
     uint32_t attacks = 0;     // how many it has made: its rolls
@@ -138,7 +140,10 @@ struct FlightRules {
     float runSpeed = 5.0f;
     float knockForce = 14.0f;     // of a talon strike, to the balance
     float dropHeight = 7.0f;      // metres it lifts its prey before it lets go
-    int dropSteps = 240;          // ...or after this long
+    int dropSteps = 390;          // ...or after this long
+    int gripSteps = 30;           // steps it stays over whom it has taken before it can leave with them
+    int gripSlowSteps = 300;      // ...and then gets away at `gripSlow` of its speed and climb for this long, or until it has its height
+    float gripSlow = 0.5f;
     float struggle = 0.10f;       // chance each second an able one kicks itself free
     float letGo = 14.0f;          // damage taken since it took hold that makes it open its feet
     float falterDamage = 10.0f;   // a blow or shot this hard makes its wings miss...
@@ -177,6 +182,10 @@ public:
     // Under the open sky, with room to leave the ground, able and not worn out.
     bool canTakeOff(Entity pawn) const;
     bool carries(Entity pawn, Entity prey) const;
+    // Whom its feet can take hold of: only one that is down, stunned or whose balance is broken (sneed 2026-12-23).
+    bool open(Entity target) const;
+    // Still getting its hold on whom it has just taken.
+    bool gripping(Entity pawn) const;
 
     // Orders. All but takeOff are for one in the air. Heights are over what lies under the goal.
     bool takeOff(Entity pawn, float towardX, float towardY);
@@ -185,12 +194,14 @@ public:
     void hover(Entity pawn, float x, float y, float height);
     // Down at the open ground nearest (x, y). False if there is none near.
     bool land(Entity pawn, float x, float y, int level = 0);
-    // Down the arc at `target`. False when it is too near, too far or too low for one, or can't lift them.
+    // Down the arc at `target`. False when it is too near, too far or too low for one, or can't take hold of them.
     bool dive(Entity pawn, Entity target, FlightAttack attack);
     // Lets a stone go if it would strike `target` from here. True when it did.
     bool dropStone(Entity pawn, Entity target, Rng& rng);
     // Takes hold of a body it stands or hovers over (a raider's captive). `keep`: until it is told otherwise.
     bool take(Entity pawn, Entity body, bool keep);
+    // It doesn't let go again of whom it carries now.
+    void keep(Entity pawn);
     void letGo(Entity pawn);
 
     // Each step, after movement and before the thrown bodies.
@@ -214,6 +225,8 @@ private:
     void move(Entity pawn, Flight& f, const FlightSpec& spec, float load, Rng& rng);
     void wing(Flight& f, const FlightSpec& spec, float load, const Position& pos, float wantX, float wantY, float wantZ, float wantSpeed,
               bool slow);
+    void hold(Flight& f, const Position& pos) const;
+    void haul(Flight& f, const FlightSpec& spec, float load, const Position& pos, float wantX, float wantY, float wantZ) const;
     void diveStep(Entity pawn, Flight& f, const FlightSpec& spec, float load, const Position& pos, Rng& rng);
     void contact(Entity pawn, Flight& f, const FlightSpec& spec, Rng& rng);
     bool strikeBlow(Entity pawn, Entity target, DefId type, float power, float penetration, float z, Rng& rng);

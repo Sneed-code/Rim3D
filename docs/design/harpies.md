@@ -67,7 +67,14 @@ foot of that clip. Not yet measured: running, stairs, crouching.
 sneed, 2026-12-23: "feral and so they are primitive ... they may raid and abduct males ... scraps with crude weapons ... harpies are still
 intelligent and can use weapons". The faction `HarpyFeral` (`Factions.json`) lives in the rainforest only, is always hostile and has no towns.
 Its people (`PawnKinds.json`): `HarpySpear` and `HarpyBow`, all adult women of the `Harpy` lineage with crude weapons; both carry stones to drop. They raid like any other
-faction, by RimWorld's rules, but fly there. With kidnapping raids they take men only (`takes: men`), and carry them through the air.
+faction, by RimWorld's rules, but fly there. They take grown men only (`takes: men`), to dig ore and work at
+the nest or for ransom, and carry them off through the air.
+
+**Carrying off** (sneed 2026-12-23): only somebody who is down, stunned or whose balance is broken (`FlightSystem::open`); one who gets his feet
+back before she arrives is kicked instead. She stays over him for a second, then climbs away at half speed until she has her height or ten
+seconds have passed (flight.md "Grab"). One of a raid who snatches up such a man in the fight keeps him and makes for the nest (`RaidSystem::abduct`).
+**Rescue:** whoever fights on his side goes for her before all others (`rescueMetres`), and armed colonists within 45 m (`rescueRange`) drop
+their work and join in, unless told to flee, to ignore or to hold a place. Hurt badly enough she lets go. The same for a kidnapper on foot.
 
 ### Nests
 
