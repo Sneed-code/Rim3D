@@ -38,6 +38,7 @@
 #include "SoundSubsystem.h"
 #include "TalentMovesSubsystem.h"
 
+#include "ColonySim/Apparel.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -45,6 +46,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Sound.h"
+#include "ColonySim/Things.h"
 
 #include <string>
 
@@ -119,18 +122,54 @@ namespace
 	}
 
 	/** What a blow of a flung thing sounds like: what it is made of against what it met. */
-	const TCHAR* AbilityImpactCue(colony::FlungStuff Stuff, const FString& Met)
+	/** What a flung thing sounds like when it strikes: a light one rattles, one with weight behind it slams. */
+	FString AbilityImpactCue(colony::FlungStuff Stuff, const FString& Struck, float Hard)
 	{
-		const bool bPawn = Met == TEXT("pawn");
-		const bool bSoft = Met == TEXT("ground");
+		const bool bSlam = Hard > 18.0f;
 		switch (Stuff)
 		{
-		case colony::FlungStuff::Metal: return bPawn ? TEXT("Hit_Steel_Flesh") : bSoft ? TEXT("SteelDebris_Dirt") : Met == TEXT("loose") ? TEXT("SteelDebris_Metal") : TEXT("SteelDebris_Stone");
-		case colony::FlungStuff::Stone: return bPawn ? TEXT("Hit_Blunt_Flesh") : bSoft ? TEXT("Impact_Ground") : TEXT("Hit_Blunt_Stone");
-		case colony::FlungStuff::Wood:
-		case colony::FlungStuff::Crate: return bPawn ? TEXT("Hit_Wood_Flesh") : bSoft ? TEXT("Hit_Blunt_Wood") : TEXT("Hit_Wood_Stone");
-		default: return bPawn ? TEXT("Flesh_Blunt") : TEXT("Hit_Blunt_Dirt");
+		case colony::FlungStuff::Metal:
+			if (bSlam)
+			{
+				return TEXT("MagnetHit_Metal");
+			}
+			return Struck == TEXT("Steel") ? TEXT("SteelDebris_Metal") : Struck == TEXT("Stone") ? TEXT("SteelDebris_Stone") : Struck == TEXT("Wood") ? TEXT("SteelDebris_Wood") : TEXT("SteelDebris_Dirt");
+		case colony::FlungStuff::Stone: return bSlam ? TEXT("MagnetHit_Stone") : TEXT("Hit_Blunt_Stone");
+		case colony::FlungStuff::Wood: return bSlam ? TEXT("MagnetHit_Wood") : TEXT("Hit_Blunt_Wood");
+		case colony::FlungStuff::Crate: return bSlam ? TEXT("MagnetHit_Crate") : TEXT("Hit_Blunt_Wood");
+		default: return bSlam ? TEXT("MagnetHit_Soft") : TEXT("Hit_Blunt_Dirt");
 		}
+	}
+
+	/** What it struck is made of, in the sounds' words: Flesh, Wood, Steel, Stone, Dirt, Sand. */
+	FString AbilityStruck(const colony::Sim& Sim, USoundSubsystem& Sounds, const colony::Event& Event, const FString& Met, const FVector& At)
+	{
+		if (Met == TEXT("pawn"))
+		{
+			return TEXT("Flesh");
+		}
+		if (Met == TEXT("ground"))
+		{
+			return Sounds.SurfaceAt(At, Event.cell.level);
+		}
+		if (Met == TEXT("roof"))
+		{
+			return TEXT("Wood");
+		}
+		const entt::registry& Reg = Sim.things().registry();
+		std::string Of;
+		if (Event.target != colony::kNoEntity && Reg.valid(Event.target) && Reg.all_of<colony::Thing>(Event.target))
+		{
+			if (const colony::MadeOf* Made = Reg.try_get<colony::MadeOf>(Event.target))
+			{
+				Of = colony::soundMaterialOf(Sim.defs(), Made->stuff);
+			}
+			if (Of.empty())
+			{
+				Of = colony::soundMaterialOf(Sim.defs(), Reg.get<colony::Thing>(Event.target).def);
+			}
+		}
+		return Of.empty() ? FString(TEXT("Stone")) : FString(UTF8_TO_TCHAR(Of.c_str()));
 	}
 }
 
@@ -1507,10 +1546,18 @@ void UAbilitySubsystem::OnSimEvent(const colony::Event& Event)
 	const TCHAR* Cue = nullptr;
 	if (What == TEXT("strain"))
 	{
-		Cue = TEXT("Mind_Strain");
+		if (Sounds)
+		{
+			Sounds->PlayBlow(TEXT("Mind_Strain"), At, 40.0f + 0.5f * static_cast<float>(Event.count), static_cast<float>(Event.count));
+		}
 	}
 	else if (What == TEXT("lift"))
 	{
+		if (Sounds)
+		{
+			// The moment it comes free: a chair hops up, a safe tears out of the ground.
+			Sounds->PlayBlow(TEXT("Mind_Loose"), At, 20.0f + 0.5f * static_cast<float>(Event.count), static_cast<float>(Event.count));
+		}
 		if (Blast)
 		{
 			Blast->AddHazeRing(At, Radius * 0.6f, Radius * 2.6f, 0.4f, 0.22f);
@@ -1612,11 +1659,21 @@ void UAbilitySubsystem::OnImpact(const colony::Event& Event, const USimSubsystem
 	}
 	if (Sounds && (Event.amount > 1.6f || Hard > 25.0f))
 	{
-		const TCHAR* Cue = bWater ? TEXT("Impact_Water") : AbilityImpactCue(Stuff, Met);
-		Sounds->PlayCue(Cue, At);
-		if (Hard > 120.0f && !bWater)
+		const float Kg = static_cast<float>(FMath::Max(1, Event.count));
+		if (bWater)
 		{
-			Sounds->PlayCue(TEXT("Mind_Thud"), At);  // the weight of it, under the clatter
+			Sounds->PlayBlow(TEXT("Impact_Water"), At, Hard, Kg, 1.4f);
+		}
+		else
+		{
+			// Both have a voice: the thing itself, and under it whatever it struck.
+			const FString Struck = AbilityStruck(*Source.GetSim(), *Sounds, Event, Met, At);
+			Sounds->PlayBlow(AbilityImpactCue(Stuff, Struck, Hard), At, Hard, Kg);
+			Sounds->PlayBlow(TEXT("Hit_Blunt_") + (Struck == TEXT("Sand") || Struck == TEXT("Water") ? FString(TEXT("Dirt")) : Struck), At, Hard, Kg, 0.7f);
+			if (Hard > 90.0f)
+			{
+				Sounds->PlayBlow(TEXT("Mind_Thud"), At, Hard, Kg);  // the weight of it, under the clatter
+			}
 		}
 	}
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())

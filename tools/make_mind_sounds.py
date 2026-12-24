@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Makes the sounds of telekinesis (docs/design/abilities.md) out of nothing: the ground giving up a weight, the pressure of
+"""Makes the sounds of telekinesis (docs/design/abilities.md) out of nothing: the ground straining and letting go, the pressure of
 holding it, the shove, the hold breaking, and the weight under a heavy landing. Needs numpy. The same seed gives the same
 files, which are in Git: game/Content/Rim3D/Sounds/cues/Mind_*/. The hold joins up with itself without a click."""
 import wave
@@ -102,18 +102,25 @@ def hold():
 
 
 def strain():
-    seconds = 1.15
+    # A light thing comes free after 0.27 seconds, the heaviest after 0.67 (Abilities.json): full by the first, gone by the last.
+    seconds = 0.66
     t = clock(seconds)
-    grow = (t / seconds) ** 1.4
+    grow = np.minimum(1, t / 0.3) ** 1.4
     slip = body(grains(seconds, 34, 190), [(rng.uniform(150, 210), 1.0, 0.03), (rng.uniform(380, 520), 0.55, 0.016), (rng.uniform(900, 1300), 0.25, 0.008)])
     grit = body(grains(seconds, 60, 620), [(2300, 0.5, 0.002), (4100, 0.4, 0.0012)])
     press = glide(seconds, 30, 58, 0.5) * grow
-    # And off: the last of the soil lets go.
-    off = np.zeros(len(t))
-    k = int(0.86 * RATE)
-    tail = clock(seconds - 0.86 - 2 / RATE)
-    off[k:k + len(tail)] = np.sin(2 * np.pi * (52 + 60 * np.exp(-tail / 0.02)) * tail) * np.exp(-tail / 0.07)
-    return (0.62 * full(slip) * (0.35 + 0.65 * grow) + 0.22 * full(grit) * grow + 0.5 * press + 0.8 * off) * fade(seconds, 0.03, 0.16)
+    return (0.62 * full(slip) * (0.35 + 0.65 * grow) + 0.22 * full(grit) * grow + 0.5 * press) * fade(seconds, 0.03, 0.3)
+
+
+def loose():
+    """The last of the soil lets go: a short pop with roots and crumbs in it, then grit raining back."""
+    seconds = 1.0
+    t = clock(seconds)
+    pop = np.sin(2 * np.pi * np.cumsum(48 + rng.uniform(70, 95) * np.exp(-t / 0.018)) / RATE) * np.exp(-t / 0.08)
+    tear = body(grains(seconds, 900, 12) * np.exp(-t / 0.05), [(rng.uniform(170, 230), 1.0, 0.02), (rng.uniform(480, 620), 0.7, 0.01), (1500, 0.35, 0.004)])
+    rain = body(grains(seconds, 10, 150) * np.exp(-((t - 0.38) / 0.17) ** 2), [(1900, 0.6, 0.003), (3700, 0.5, 0.0015), (640, 0.4, 0.006)])
+    suck = sweep(seconds, [240, 700, 1100, 800, 500]) * np.exp(-t / 0.1)
+    return (0.9 * pop + 0.6 * full(tear) + 0.2 * full(rain) + 0.25 * full(suck)) * fade(seconds, 0.002, 0.2)
 
 
 def throw():
@@ -153,3 +160,5 @@ if __name__ == "__main__":
         save("Mind_Thud", take, thud(), 0.90)
     for take in (1, 2):
         save("Mind_Break", take, broken(), 0.70)
+    for take in (1, 2, 3):
+        save("Mind_Loose", take, loose(), 0.75)

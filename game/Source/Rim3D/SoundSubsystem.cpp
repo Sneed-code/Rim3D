@@ -885,6 +885,25 @@ bool USoundSubsystem::PlayCue(const FString& Cue, const FVector& Location, bool 
 	return true;
 }
 
+bool USoundSubsystem::PlayBlow(const FString& Cue, const FVector& Location, float Hard, float Kg, float Share)
+{
+	const FCue* Found = FindCue(Cue);
+	if (!Found)
+	{
+		return false;
+	}
+	FSound& Sound = Sounds[AddSound(*Found, Location, false, colony::kNoEntity, 0)];
+	// A tap (10: a kilo set down hard) at a third, a drum thrown with all one's might (150) at full, never much more.
+	Sound.Gain = Share * (Hard < 10.0f ? 0.03f * FMath::Max(0.0f, Hard) : 0.3f + 0.9f * FMath::Pow(FMath::Min(1.0f, (Hard - 10.0f) / 190.0f), 0.6f));
+	const float Deeper = FMath::Clamp(FMath::Pow(25.0f / FMath::Max(0.5f, Kg), 0.08f), 0.82f, 1.22f);
+	if (Sound.Clip)
+	{
+		Sound.EndsAt += Sound.Clip->Seconds() * (1.0f / (Sound.Pitch * Deeper) - 1.0f / Sound.Pitch);
+	}
+	Sound.Pitch *= Deeper;
+	return true;
+}
+
 void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 {
 	USimSubsystem* Source = Bridge.Get();

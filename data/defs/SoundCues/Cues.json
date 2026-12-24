@@ -382,6 +382,7 @@
   {"defName": "Cone_Knock", "label": "cone knock", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
   {"defName": "Barrier_Arm", "label": "barrier arm", "loop": false, "volume": 0.6, "range": 60, "priority": 2, "tone": {"wave": "noise", "hz": 300, "seconds": 0.08}},
   {"defName": "Mind_Strain", "label": "a weight tearing loose from the ground by itself", "loop": false, "volume": 0.8, "range": 40, "priority": 3, "tone": {"wave": "noise", "hz": 200, "seconds": 0.6}},
+  {"defName": "Mind_Loose", "label": "the ground letting go of a weight", "loop": false, "volume": 0.9, "range": 60, "priority": 3, "tone": {"wave": "sine", "hz": 55, "seconds": 0.3}},
   {"defName": "Mind_Hold", "label": "the pressure round a thing held with the mind", "loop": true, "volume": 0.6, "range": 30, "priority": 2, "tone": {"wave": "sine", "hz": 48, "seconds": 1.0}},
   {"defName": "Mind_Throw", "label": "the shove that hurls it", "loop": false, "volume": 1.0, "range": 90, "priority": 3, "tone": {"wave": "sine", "hz": 60, "seconds": 0.4}},
   {"defName": "Mind_Break", "label": "a hold giving way", "loop": false, "volume": 0.8, "range": 40, "priority": 3, "tone": {"wave": "sine", "hz": 90, "seconds": 0.4}},

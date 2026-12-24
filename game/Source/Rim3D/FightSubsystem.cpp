@@ -3382,10 +3382,21 @@ void UFightSubsystem::OnBodyImpact(const colony::Event& Event)
 	// Teeth that find someone sound as the melee blow they are (MeleeHit); only a snap at the air is heard from here.
 	if (Sounds && (!bJaws || What == TEXT("snap")))
 	{
-		const TCHAR* Cue = bGround ? TEXT("Hit_Blunt_Dirt") : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
-		if (Event.amount > 1.5f || bJaws)
+		const FString Under = bGround ? Sounds->SurfaceAt(At, Level) : FString();
+		const TCHAR* Cue = bGround ? (Under == TEXT("Stone") ? TEXT("Hit_Blunt_Stone") : Under == TEXT("Wood") ? TEXT("Hit_Blunt_Wood") : Under == TEXT("Steel") ? TEXT("Hit_Blunt_Steel") : TEXT("Hit_Blunt_Dirt")) : bWater ? TEXT("Impact_Water") : bWall ? TEXT("Hit_Blunt_Stone") : bJaws ? TEXT("Flesh_Bite") : TEXT("Flesh_Blunt");
+		if (bJaws)
 		{
 			Sounds->PlayCue(Sounds->HasCue(Cue) ? Cue : TEXT("Flesh_Blunt"), At);
+		}
+		else if (Event.amount > 1.5f)
+		{
+			// A body of about 75 kg: louder the harder it lands, and always a body under it.
+			const float Energy = 6.1f * Event.amount;
+			Sounds->PlayBlow(Cue, At, Energy, 75.0f);
+			if (bGround || bWall)
+			{
+				Sounds->PlayBlow(TEXT("Flesh_Blunt"), At, Energy, 75.0f, 0.7f);
+			}
 		}
 	}
 	if (UShooterFeelSubsystem* Feel = GetWorld()->GetSubsystem<UShooterFeelSubsystem>())

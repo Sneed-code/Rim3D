@@ -41,7 +41,9 @@ them, with the drop allowed for. The curve, the place it strikes and the damage 
 - A held person is the thrown body's physics without a grip: hardly any weight, limbs trail and drift, and they struggle
   (`ASimPawnActor::SteerTossed`, `mindHeld`).
 - The caster has no recorded motion for this. The hand is on a spring pulled by the weight. A filmed motion can replace it later.
-- Sounds `Mind_*` come from `tools/make_mind_sounds.py`; blows use the ones for what it is made of and what it hit.
+- Sounds `Mind_*` come from `tools/make_mind_sounds.py`; `Mind_Loose` plays at the moment it comes free.
+  Every blow has two voices, the flung thing (`MagnetHit_*`) and what it struck (`Hit_Blunt_*`), through
+  `USoundSubsystem::PlayBlow`: louder with the energy, deeper with the weight; a thrown person landing uses it too.
 
 ## A new ability
 
