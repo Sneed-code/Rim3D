@@ -622,7 +622,7 @@ bool NarratorSystem::firstDaysQuiet() {
     if (day() >= static_cast<float>(def.number("quietDays", 0.0))) {
         return false;
     }
-    if (lastFired("TravellerArrives") < 0) {
+    if (lastFired("TravellerArrives") < 0 && !(hold_ && hold_())) {  // nobody comes while the main character is away
         const float hour = day() * 24.0f;
         const float left = static_cast<float>(def.numberAt("hours", 1, 15.0)) - hour;
         const float checkHours = static_cast<float>(rules_.checkSeconds) / static_cast<float>(kSecondsPerHour);
