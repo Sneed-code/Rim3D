@@ -7,6 +7,7 @@
 
 class ACameraActor;
 class ACharacter;
+class FJsonObject;
 class FJsonValue;
 namespace colony { class Map; }
 
@@ -53,6 +54,7 @@ namespace colony { class Map; }
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
  * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
+ * Optional: -SteadyClock (docs/setup/steady-clock.md): a slow PC plays the test slower instead of in big jumps.
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
  * Run it with tools/smoke.ps1.
@@ -205,6 +207,15 @@ private:
 	 *  over ReferenceMs, at least 1. Timing checks of our own code (a chunk build, the horizon's first build) scale their
 	 *  limits by it, so a PC running other work at a third of the frame rate gets three times the time. */
 	float PhaseBusyFactor(float ReferenceMs) const;
+	/** The steady clock (docs/setup/steady-clock.md): no frame counts for more than a set step of game time, so a busy PC
+	 *  plays the test slower instead of in jumps. Off unless SmokeSwitches.json has "steadyClock": true or the command line
+	 *  has -SteadyClock (-NoSteadyClock beats both). */
+	void StartSteadyClock();
+	/** Every few seconds: loosens the step when the test would run into its time limit, and says so in the notes. */
+	void WatchSteadyClock();
+	/** Real length of the frame just counted (s): with the steady clock on, DeltaTime no longer tells it. */
+	float RealFrameSeconds(float DeltaTime);
+	void SteadyClockReport(FJsonObject& Root);
 	/** The battle smoke's frame rate against main's (SmokeTestBattle.cpp, switch battleFpsCompare): REPORT ONLY, never
 	 *  fails. Every run is written to %LOCALAPPDATA%\\Rim3D\\SmokeFps\\battle.jsonl; a run from a PR's copy on a PC with no
 	 *  builds, Blender or second Unreal running is compared with the newest such run of main, and a drop of over 10% is
@@ -244,6 +255,19 @@ private:
 	double PhaseFrameSum = 0.0;
 	float PhaseFrameMax = 0.0f;
 	int32 PhaseFrameCount = 0;
+	/** The steady clock's step in use (s); nought: real time. */
+	double SteadyStep = 0.0;
+	double SteadyStepAtStart = 0.0;
+	double SteadyNextLook = 0.0;
+	double SteadyLastTick = 0.0;
+	double SteadyGameSeconds = 0.0;
+	double SteadyRealSeconds = 0.0;
+	double SteadyLongestFrame = 0.0;
+	int32 SteadyFrames = 0;
+	int32 SteadyHeldFrames = 0;
+	int32 SteadyMissedFrames = 0;
+	/** The last real frame lengths (s), a ring. */
+	TArray<float> SteadyRecent;
 
 	UPROPERTY()
 	TObjectPtr<ACameraActor> Camera;

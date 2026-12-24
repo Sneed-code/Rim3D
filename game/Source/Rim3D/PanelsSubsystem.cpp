@@ -1,5 +1,7 @@
 #include "PanelsSubsystem.h"
 
+#include "GameClock.h"
+
 #include "Engine/World.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/ConfigCacheIni.h"
@@ -296,7 +298,7 @@ void UPanelsSubsystem::AddLog(const FString& Text, uint8 Severity, colony::Entit
 void UPanelsSubsystem::AddAlert(const FString& Title, const FString& Kind, const FString& Text, uint8 Severity, colony::Entity Subject, bool bAlert)
 {
 	const USimSubsystem* Bridge = GetBridge();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	// The same alert again within a few seconds (a refused order clicked twice, a run of hurts) is counted on the last one.
 	if (!Log.IsEmpty())
 	{
@@ -342,7 +344,7 @@ double UPanelsSubsystem::AlertSeconds(uint8 Severity)
 void UPanelsSubsystem::GetLiveAlerts(TArray<int32>& Out) const
 {
 	Out.Reset();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (int32 Index = Log.Num() - 1; Index >= 0; --Index)
 	{
 		const FColonyLogLine& Line = Log[Index];
@@ -1516,7 +1518,7 @@ void UPanelsSubsystem::DrawAlerts(USimSubsystem& Bridge, float Scale)
 		return;
 	}
 	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	HudLayout::PlaceRight(Viewport, HudLayout::ERightSlot::Alerts, Scale);
 	ImGui::SetNextWindowBgAlpha(0.0f);
 	if (ImGui::Begin("##PanelsAlerts", nullptr, PanelFlags() | ImGuiWindowFlags_NoBackground))
