@@ -110,6 +110,8 @@ WireRules WireRules::read(const DefDatabase& defs) {
     whole("stunSteps", r.stunSteps);
     whole("shockEverySteps", r.shockEverySteps);
     num("sparkFireChance", r.sparkFireChance);
+    num("throwSpeed", r.throwSpeed);
+    num("throwUp", r.throwUp);
     num("burnPerSecond", r.burnPerSecond);
     num("fireReachM", r.fireReachM);
     num("refund", r.refund);
@@ -1173,6 +1175,7 @@ void Wires::shockStep(int64_t now, Rng& rng) {
                     }
                 }
             }
+            const auto lying = [&](Entity pawn) { return links_.health != nullptr && links_.health->incapacitated(pawn); };
             std::vector<std::pair<Entity, bool>> hit;
             for (const auto [pawn, pos, posture] : reg.view<const Position, const Posture>().each()) {
                 (void)posture;
@@ -1184,7 +1187,7 @@ void Wires::shockStep(int64_t now, Rng& rng) {
                 const WirePoint p{pos.x, pos.y, 0.0f};
                 const bool touches = (t.onGround || t.foot.z - map_.heightAt(pos.x, pos.y, level) < 1.9f) &&
                                      wireSegments(p, p, WirePoint{t.foot.x, t.foot.y, 0.0f}, WirePoint{t.tip.x, t.tip.y, 0.0f}, s, u) < rules_.shockReachM;
-                if (inWater || touches) {
+                if ((inWater || touches) && !lying(pawn)) {  // who is down already is not shocked to death
                     hit.emplace_back(pawn, inWater);
                 }
             }
@@ -1202,6 +1205,22 @@ void Wires::shockStep(int64_t now, Rng& rng) {
                 const Position at = reg.get<Position>(pawn);
                 if (links_.stun) {
                     links_.stun(pawn, rules_.stunSteps);
+                }
+                // Whom it knocks out it throws clear, so that whoever comes to help doesn't have to stand on it.
+                if (!inWater && links_.fling && lying(pawn)) {
+                    float s = 0.0f, u = 0.0f;
+                    const WirePoint p{at.x, at.y, 0.0f};
+                    wireSegments(p, p, WirePoint{t.foot.x, t.foot.y, 0.0f}, WirePoint{t.tip.x, t.tip.y, 0.0f}, s, u);
+                    float dx = at.x - (t.foot.x + (t.tip.x - t.foot.x) * u);
+                    float dy = at.y - (t.foot.y + (t.tip.y - t.foot.y) * u);
+                    if (dx * dx + dy * dy < 0.0004f) {  // right on it: to its side
+                        dx = -(t.tip.y - t.foot.y);
+                        dy = t.tip.x - t.foot.x;
+                    }
+                    const float len = std::sqrt(dx * dx + dy * dy);
+                    if (len > 0.001f) {
+                        links_.fling(pawn, dx / len * rules_.throwSpeed, dy / len * rules_.throwSpeed, rules_.throwUp);
+                    }
                 }
                 Event e;
                 e.type = EventType::WireShock;

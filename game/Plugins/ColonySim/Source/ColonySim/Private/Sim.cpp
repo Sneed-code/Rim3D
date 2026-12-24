@@ -2092,7 +2092,9 @@ void Sim::wireFacilities() {
     wiring.fire = fire_.get();
     wiring.health = health_.get();
     wiring.stun = [this](Entity pawn, int steps) { resonance_->stun(pawn, steps); };
+    wiring.fling = [this](Entity pawn, float vx, float vy, float vz) { (void)thrown_->fling(pawn, vx, vy, vz, 0.8f, ThrowCause::Flight, kNoEntity); };
     wires_->setLinks(std::move(wiring));
+    jobs_->setLiveWire([this](const Position& at) { return wires_->dangerAt(at.x, at.y, at.level); });
     combat_->setAloft([this](Entity pawn) {
         const OffPole* off = things_->registry().try_get<OffPole>(pawn);
         return off != nullptr ? off->lift : jobs_->wirePose(pawn).lift;

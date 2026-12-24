@@ -34,6 +34,9 @@ Deconstruct and Cancel take a wire down under the cursor. Pawns fetch the copper
   leaves two torn halves; power is cut at once. The half still on a live net is dangerous: it shocks and stuns who touches it
   (0.6 m), further through water (4 m, and harder), and may start a fire. Pawns walk round it. They mend it while both ends stand;
   if one is gone for good the rest is coiled up later and half the copper comes back.
+- **Nobody helps to death** (`Wires::dangerAt`, `JobSystem::setLiveWire`): colonists take no work beside a live end by themselves (fetching somebody who
+  lies there and mending the wire they do; an order from the player counts), who stands beside one steps off it before anything else, and whoever a
+  shock knocks out is thrown clear of the wire and is not shocked again while down.
 - It lies on the floor under its end (an upper floor or the ground) and never past that floor's edge (`wireGround`).
 - **Work**: two trips up. The pawn climbs the first end, makes it fast, carries the loose end across, climbs the other and pulls
   it tight. Whoever shoots at a pawn aloft aims at it up there (`CombatSystem::liftOf`). A pawn hurt or stunned aloft slides down. Climbing uses the recorded ladder clip, tying off the recorded repair clip.

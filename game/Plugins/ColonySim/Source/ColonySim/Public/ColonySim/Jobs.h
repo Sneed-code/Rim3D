@@ -599,6 +599,8 @@ public:
     // Somebody on an upper floor no stairs lead down from: once fed (or with nothing to eat there) they wait to climb down
     // (ParkourSystem::comeDown) instead of playing or working up there until they starve.
     void setCutOff(std::function<bool(Entity)> cutOff) { cutOff_ = std::move(cutOff); }
+    // Ground beside a live torn wire (Wires::dangerAt): nobody works there by themselves, and who stands there steps off it.
+    void setLiveWire(std::function<bool(const Position&)> liveWire) { liveWire_ = std::move(liveWire); }
     void setDangerNear(std::function<bool(const Position&)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
@@ -889,6 +891,8 @@ private:
     bool thinkHome(Entity pawn, Job& out);
     bool thinkIdle(Entity pawn, Job& out);
     bool thinkComeDown(Entity pawn, Job& out);
+    bool stepOffWire(Entity pawn);
+    bool onLiveWire(const Job& job) const;
 
     // Needs (NeedJobs.cpp). A pawn on a job it may drop (hauling, waiting, mining, cutting) is checked every step:
     // when it is hungry enough to eat or tired enough to sleep, the need job replaces its own.
@@ -1178,6 +1182,7 @@ private:
     std::function<bool(CellPos)> unsafe_;
     std::function<bool(const Position&)> dangerNear_;
     std::function<bool(Entity)> cutOff_;
+    std::function<bool(const Position&)> liveWire_;
     std::function<bool(const Position&)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
