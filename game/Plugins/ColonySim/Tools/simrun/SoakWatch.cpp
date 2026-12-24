@@ -21,6 +21,7 @@
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Thrown.h"
 #include "ColonySim/Trade.h"
 
 #include <algorithm>
@@ -191,6 +192,35 @@ void SoakWatch::afterStep(Sim& sim) {
     }
 }
 
+// What a loaded game's ground, roofs and buildings are not like in the game it was saved from: such things are not hashed.
+void soakCompareMaps(const char* name, const Sim& a, const Sim& b) {
+    const Map& m = a.map();
+    const Map& n = b.map();
+    int told = 0;
+    for (int level = 0; level < m.levels(); ++level) {
+        for (int i = 0; i < m.width() * m.height(); ++i) {
+            const CellPos c = m.cellAt(i, level);
+            const auto say3 = [&](const char* what, double x, double y) {
+                if (x != y && told < 12) {
+                    ++told;
+                    std::fprintf(stderr, "MAPDIFF step %lld %s: %s at %d,%d,%d is %g, loaded %g\n", static_cast<long long>(a.time().seconds), name, what, c.x, c.y,
+                                 c.level, x, y);
+                }
+            };
+            say3("roof", static_cast<double>(m.roof(c)), static_cast<double>(n.roof(c)));
+            say3("terrain", static_cast<double>(m.terrain(c)), static_cast<double>(n.terrain(c)));
+            say3("passage", static_cast<double>(m.passage(c)), static_cast<double>(n.passage(c)));
+            say3("obstacle", static_cast<double>(m.obstacleDm(c)), static_cast<double>(n.obstacleDm(c)));
+            say3("walkable", m.walkable(c) ? 1.0 : 0.0, n.walkable(c) ? 1.0 : 0.0);
+            say3("building", static_cast<double>(entt::to_integral(m.buildingAt(c))), static_cast<double>(entt::to_integral(n.buildingAt(c))));
+            if (level == 0) {
+                say3("height", static_cast<double>(m.groundHeight(c)), static_cast<double>(n.groundHeight(c)));
+                say3("trunk", m.hasTrunk(c) ? 1.0 : 0.0, n.hasTrunk(c) ? 1.0 : 0.0);
+            }
+        }
+    }
+}
+
 void SoakWatch::runCopy(Sim& sim) {
     const int64_t now = sim.time().seconds;
     if (now < copyFrom_) {
@@ -246,6 +276,10 @@ void SoakWatch::runCopy(Sim& sim) {
             ++saveTroubles_;
             return;
         }
+        soakCompareMaps("here", sim, *loaded.sim);
+        for (size_t i = 0; i < sim.otherMaps().size() && i < loaded.sim->otherMaps().size(); ++i) {
+            soakCompareMaps("elsewhere", *sim.otherMaps()[i].sim, *loaded.sim->otherMaps()[i].sim);
+        }
         if (loaded.sim->stateHash() != sim.stateHash()) {
             issue(sim, "save differs right after loading", "state hash");
             soakTraceHash(sim, *loaded.sim);
@@ -276,7 +310,7 @@ void SoakWatch::where(const Sim& sim) {
         (void)person;
         (void)mover;
         const CellPos c = cellOf(pos);
-        const bool in = sim.map().inBounds(c) && sim.map().terrain(c) == Terrain::Rock && !reg.any_of<Perch, Traverse, Gliding>(pawn);
+        const bool in = sim.map().inBounds(c) && sim.map().terrain(c) == Terrain::Rock && !reg.any_of<Perch, Traverse, Gliding, Thrown>(pawn);
         const auto it = was.find(pawn);
         if (in && (it == was.end() || !it->second.second)) {
             const Position old = it == was.end() ? Position{} : it->second.first;
