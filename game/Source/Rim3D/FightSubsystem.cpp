@@ -58,10 +58,12 @@
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
 #include "SimSubsystem.h"
+#include "SpellGuideSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "VisualMesh.h"
 #include "WeaponDrawSubsystem.h"
 
+#include "ColonySim/Abilities.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
@@ -149,6 +151,7 @@ namespace
 	constexpr float FightLodgedSeconds = 60.0f;
 	/** A player's shot more than this far off the body's facing waits for the body to turn (degrees), at most this long (s). */
 	constexpr float FightShotFaceDegrees = 50.0f;
+	constexpr float FightLobShotSeconds = 0.6f;  // a grenade launcher let go this long before it is ready still fires
 	constexpr float FightTurnToShootSeconds = 0.7f;
 	constexpr float FightLodgedMinCm = 2.54f;
 	constexpr float FightLodgedMaxCm = 12.7f;
@@ -2181,6 +2184,7 @@ void UFightSubsystem::Tick(float DeltaTime)
 	}
 	EquipMessageSeconds = FMath::Max(0.0f, EquipMessageSeconds - DeltaTime);
 	DrawHitboxes();
+	DrawThrowPath();
 	DrawHud();
 }
 
@@ -4076,6 +4080,11 @@ void UFightSubsystem::UpdatePlayerInput()
 			ChargeDef = &ChargeBridge->GetDefs()->get(Me->weapon);
 		}
 	}
+	if (ChargeDef || !HoldsLobber())
+	{
+		bAimingLob = false;
+		LobShotLeft = 0.0f;
+	}
 	if (ChargeDef && !bBuilding)
 	{
 		const USimSubsystem* ChargeBridge = BridgeSource.Get();
@@ -4142,6 +4151,35 @@ void UFightSubsystem::UpdatePlayerInput()
 				Fire(ChargeHeld);
 				ChargeHeld = -1.0f;
 			}
+		}
+	}
+	else if (HoldsLobber())
+	{
+		// A grenade launcher (any gun whose shell falls and bursts): the trigger held shows where the shell will go, let go
+		// fires it. Diving, switching weapons or R puts it off.
+		ChargeHeld = -1.0f;
+		if (bBuilding)
+		{
+			bAimingLob = false;
+		}
+		else if (WasPressed(PC, ERim3DAction::Attack))
+		{
+			bAimingLob = true;
+			LobShotLeft = 0.0f;
+		}
+		else if (bAimingLob && (WasPressed(PC, ERim3DAction::Reload) || WasPressed(PC, ERim3DAction::RollDash) || WasPressed(PC, ERim3DAction::SwitchWeapon)))
+		{
+			bAimingLob = false;
+		}
+		else if (bAimingLob && !IsDown(PC, ERim3DAction::Attack))
+		{
+			bAimingLob = false;
+			LobShotLeft = FightLobShotSeconds;
+		}
+		if (LobShotLeft > 0.0f)
+		{
+			// Let go a moment before the gun can fire again, it still fires.
+			LobShotLeft = Fire() || bTurnShotPending ? 0.0f : LobShotLeft - GetWorld()->GetDeltaSeconds();
 		}
 	}
 	else
@@ -4227,32 +4265,22 @@ void UFightSubsystem::UpdatePlayerInput()
 		Roll(FVector2D((IsDown(PC, ERim3DAction::MoveRight) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveLeft) ? 1.0 : 0.0),
 			(IsDown(PC, ERim3DAction::MoveForward) ? 1.0 : 0.0) - (IsDown(PC, ERim3DAction::MoveBack) ? 1.0 : 0.0)));
 	}
-	// Grenades (sneed 2026-11-19): G in third person while locked on throws at the target at once;
-	// otherwise G held shows the arc and letting go throws where the crosshair is.
+	// Grenades (sneed 2026-12-24: "clicking holding grenade shows throwing path too"): G held shows the way it will go, at the
+	// locked-on enemy in third person or else at the crosshair; letting go throws. Right click puts it away again.
 	// R reloads (sneed 2026-12-15); it picks the kind only while a grenade is held to throw.
 	if (!bBuilding && bAimingGrenade && WasPressed(PC, ERim3DAction::NextGrenade))
 	{
 		NextGrenade();
 	}
-	if (bBuilding)
+	if (bBuilding || (bAimingGrenade && WasPressed(PC, ERim3DAction::AimBlock)))
 	{
 		bAimingGrenade = false;
 	}
 	else if (WasPressed(PC, ERim3DAction::Grenade))
 	{
-		const UProtagonistSubsystem* GrenadeProt = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		const AProtagonistPawn* Body = GrenadeProt ? GrenadeProt->GetBody() : nullptr;
-		const bool bThirdPerson = Body && !Body->IsFirstPerson();
-		if (bThirdPerson && GrenadeProt->GetFocusTarget() != colony::kNoEntity)
-		{
-			ThrowGrenade();
-		}
-		else
-		{
-			bAimingGrenade = true;
-		}
+		bAimingGrenade = true;
 	}
-	else if (bAimingGrenade && !IsDown(PC, ERim3DAction::Grenade))
+	else if (bAimingGrenade && !bAimingForTest && !IsDown(PC, ERim3DAction::Grenade))
 	{
 		bAimingGrenade = false;
 		ThrowGrenade();
@@ -4291,6 +4319,18 @@ bool UFightSubsystem::Roll(const FVector2D& Input)
 	Bridge->Submit(colony::DodgeRollCommand{Pawn, static_cast<float>(Direction.X), static_cast<float>(Direction.Y)});
 	LastFireStep = Bridge->GetSteps();
 	return true;
+}
+
+bool UFightSubsystem::HoldsLobber() const
+{
+	const USimSubsystem* Bridge = BridgeSource.Get();
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	if (!Bridge || !Bridge->GetSim() || !Protagonist)
+	{
+		return false;
+	}
+	const colony::ThingView* View = Bridge->GetCurrentSnapshot().find(Protagonist->GetControlled());
+	return View && !View->downed && !View->dead && View->weapon.valid() && Bridge->GetSim()->combat().lobs(View->weapon);
 }
 
 colony::DefId UFightSubsystem::GetGrenadeChoice() const
@@ -4337,7 +4377,7 @@ bool UFightSubsystem::NextGrenade()
 	return true;
 }
 
-bool UFightSubsystem::GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, colony::DefId Item, float& OutX, float& OutY) const
+bool UFightSubsystem::GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, float& OutX, float& OutY) const
 {
 	const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Pawn);
 	FVector Aim;
@@ -4348,16 +4388,6 @@ bool UFightSubsystem::GrenadeAimSim(USimSubsystem& Bridge, colony::Entity Pawn, 
 	const FVector Sim = (Aim - Bridge.GetWorldOrigin()) / 100.0;
 	OutX = static_cast<float>(Sim.X);
 	OutY = static_cast<float>(Sim.Y);
-	// Past the arm's reach the throw goes as far as the arm does (the sim does the same), so the arc shows that.
-	const float Range = Bridge.GetSim()->explosives().throwRange(Item);
-	const float Dx = OutX - View->x;
-	const float Dy = OutY - View->y;
-	const float Flat = FMath::Sqrt(Dx * Dx + Dy * Dy);
-	if (Range > 0.0f && Flat > Range)
-	{
-		OutX = View->x + Dx / Flat * Range;
-		OutY = View->y + Dy / Flat * Range;
-	}
 	return true;
 }
 
@@ -4392,7 +4422,7 @@ bool UFightSubsystem::ThrowGrenade()
 	}
 	float X = 0.0f;
 	float Y = 0.0f;
-	if (!GrenadeAimSim(*Bridge, Pawn, Item, X, Y))
+	if (!GrenadeAimSim(*Bridge, Pawn, X, Y))
 	{
 		return false;
 	}
@@ -4401,83 +4431,108 @@ bool UFightSubsystem::ThrowGrenade()
 	return true;
 }
 
-void UFightSubsystem::DrawGrenadeArc(USimSubsystem& Bridge, colony::Entity Pawn)
+void UFightSubsystem::DrawThrowPath()
 {
-	const colony::DefId Item = GetGrenadeChoice();
-	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
-	float X = 0.0f;
-	float Y = 0.0f;
-	colony::ThrowPlan Plan;
-	if (!Item.valid() || !PC || !GrenadeAimSim(Bridge, Pawn, Item, X, Y) || !Bridge.GetSim()->explosives().planThrow(Pawn, Item, X, Y, Plan))
+	USimSubsystem* Bridge = BridgeSource.Get();
+	const UProtagonistSubsystem* Protagonist = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
+	USpellGuideSubsystem* Guides = GetWorld()->GetSubsystem<USpellGuideSubsystem>();
+	if ((!bAimingGrenade && !bAimingLob) || !Bridge || !Bridge->GetSim() || !Protagonist || !Protagonist->IsDirectMode() || !Guides)
 	{
 		return;
 	}
-	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
-	ImDrawList* Draw = ImGui::GetBackgroundDrawList();
-	const ImU32 Line = Plan.reaches ? IM_COL32(255, 230, 120, 220) : IM_COL32(255, 120, 80, 220);
-	const float Gravity = Bridge.GetSim()->combat().gravity();
-	const auto Screen = [&](float SX, float SY, float SZ, ImVec2& Out)
+	const colony::Entity Pawn = Protagonist->GetControlled();
+	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
+	const colony::ThingView* View = Now.find(Pawn);
+	if (!View || View->downed || View->dead)
 	{
-		FVector2D P;
-		if (!PC->ProjectWorldLocationToScreen(Bridge.GetWorldOrigin() + FVector(SX, SY, SZ) * 100.0, P, true))
-		{
-			return false;
-		}
-		Out = ImVec2(Viewport->Pos.x + static_cast<float>(P.X), Viewport->Pos.y + static_cast<float>(P.Y));
-		return true;
-	};
-	// The flight as the sim steps it, a dash every other step.
-	float PX = Plan.startX;
-	float PY = Plan.startY;
-	float PZ = Plan.startZ;
-	float VZ = Plan.vz;
-	const int32 Steps = FMath::Clamp(Plan.flightSteps, 1, 600);
-	ImVec2 Last;
-	bool bLast = Screen(PX, PY, PZ, Last);
-	for (int32 Step = 1; Step <= Steps; ++Step)
-	{
-		PX += Plan.vx;
-		PY += Plan.vy;
-		PZ += VZ - 0.5f * Gravity;
-		VZ -= Gravity;
-		if (Step == Steps)
-		{
-			PX = Plan.landX;
-			PY = Plan.landY;
-			PZ = Plan.landZ;
-		}
-		ImVec2 Now;
-		const bool bNow = Screen(PX, PY, PZ, Now);
-		if (bLast && bNow && (Step % 2) == 0)
-		{
-			Draw->AddLine(Last, Now, Line, 2.0f);
-		}
-		Last = Now;
-		bLast = bNow;
+		return;
 	}
-	// The blast's reach on the ground where it comes to rest.
-	const float Radius = Bridge.GetSim()->explosives().blastRadius(Item);
-	if (Radius > 0.0f)
+	const colony::Sim& Sim = *Bridge->GetSim();
+	// The way it goes is the sim's own (the same launch, the same steps, on past every bounce), so nothing here can differ from the throw.
+	colony::ThrowPath Way;
+	float Radius = 0.0f;
+	bool bWay = false;
+	if (bAimingGrenade)
 	{
-		const colony::Map& Map = Bridge.GetSim()->map();
-		ImVec2 Ring[33];
-		int32 Count = 0;
-		for (int32 I = 0; I <= 32; ++I)
+		const colony::DefId Item = GetGrenadeChoice();
+		float X = 0.0f;
+		float Y = 0.0f;
+		bool bAt = false;
+		// Locked on in third person it goes at them, as ThrowGrenade does.
+		const AProtagonistPawn* Body = Protagonist->GetBody();
+		const colony::Entity Focus = Protagonist->GetFocusTarget();
+		const colony::ThingView* Locked = Body && !Body->IsFirstPerson() && Focus != colony::kNoEntity ? Now.find(Focus) : nullptr;
+		if (Locked)
 		{
-			const float A = static_cast<float>(I) / 32.0f * 2.0f * PI;
-			const float RX = Plan.landX + Radius * FMath::Cos(A);
-			const float RY = Plan.landY + Radius * FMath::Sin(A);
-			ImVec2 P;
-			if (Screen(RX, RY, Map.heightAt(RX, RY) + 0.05f, P))
-			{
-				Ring[Count++] = P;
-			}
+			X = Locked->x;
+			Y = Locked->y;
+			bAt = true;
 		}
-		if (Count > 2)
+		else if (Item.valid())
 		{
-			Draw->AddPolyline(Ring, Count, Line, 2.0f, 0);
+			bAt = GrenadeAimSim(*Bridge, Pawn, X, Y);
+		}
+		bWay = bAt && Item.valid() && Sim.explosives().throwPath(Pawn, Item, X, Y, Way);
+		Radius = bWay ? Sim.explosives().blastRadius(Item) : 0.0f;
+	}
+	else
+	{
+		FVector Aim;
+		if (ComputeAimPoint(Aim))
+		{
+			const FVector At = (Aim - Bridge->GetWorldOrigin()) / 100.0;
+			bWay = Sim.combat().lobPath(Pawn, static_cast<float>(At.X), static_cast<float>(At.Y), static_cast<float>(At.Z), Way);
+			Radius = bWay ? Sim.combat().lobRadius(View->weapon) : 0.0f;
 		}
 	}
+	if (!bWay || Way.points.size() < 2)
+	{
+		return;
+	}
+	// Drawn from the hand or the barrel as they are on screen; the shift is gone by a third of the way.
+	const FVector First = FightSimToWorldUnits(*Bridge, Way.points.front().x, Way.points.front().y, Way.points.front().z);
+	FVector From = First;
+	if (bAimingLob)
+	{
+		FindDrawnMuzzle(Pawn, From);
+	}
+	else if (const USimPawnSubsystem* Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>())
+	{
+		const ASimPawnActor* Actor = Pawns->FindPawn(Pawn);
+		const USkeletalMeshComponent* Mesh = Actor ? Actor->GetMakeHumanMesh() : nullptr;
+		if (Mesh && Mesh->GetBoneIndex(TEXT("hand_r")) != INDEX_NONE)
+		{
+			From = Mesh->GetSocketLocation(TEXT("hand_r"));
+		}
+	}
+	const FVector Shift = From - First;
+	FSpellGuide Guide;
+	Guide.Look = ESpellLook::Throw;
+	Guide.WideCm = 9.0f;
+	Guide.bReaches = Way.reaches || Way.pawn;
+	const int32 Count = static_cast<int32>(Way.points.size());
+	Guide.Line.Reserve(Count);
+	for (int32 I = 0; I < Count; ++I)
+	{
+		const double Left = FMath::Max(0.0, 1.0 - 3.0 * static_cast<double>(I) / static_cast<double>(Count - 1));
+		const FVector Point = FightSimToWorldUnits(*Bridge, Way.points[I].x, Way.points[I].y, Way.points[I].z) + Shift * Left;
+		// Lying still until its fuse runs out: nothing more to draw.
+		if (Guide.Line.IsEmpty() || FVector::DistSquared(Guide.Line.Last(), Point) > 4.0)
+		{
+			Guide.Line.Add(Point);
+		}
+	}
+	if (Way.lands)
+	{
+		Guide.At = FightSimToWorldUnits(*Bridge, Way.x, Way.y, Sim.map().heightAt(Way.x, Way.y, colony::Map::footLevel(Sim.map().levelNear(Way.x, Way.y, Way.z, View->level))));
+		Guide.RadiusCm = 100.0f * Radius;
+		if (Way.pawn)
+		{
+			Guide.Target = FightSimToWorldUnits(*Bridge, Way.x, Way.y, Way.z);
+			Guide.TargetCm = 60.0f;
+		}
+	}
+	Guides->Draw(TEXT("ThrowPath"), Guide);
 	++GrenadeArcFrames;
 }
 
@@ -4737,11 +4792,6 @@ void UFightSubsystem::DrawHud()
 			GunBoxFrame = GFrameCounter;
 		}
 		ImGui::End();
-	}
-
-	if (bAimingGrenade && View && !View->dead)
-	{
-		DrawGrenadeArc(*Bridge, Pawn);
 	}
 
 	// A flash of red lines round the crosshair when a shot of yours hits someone.

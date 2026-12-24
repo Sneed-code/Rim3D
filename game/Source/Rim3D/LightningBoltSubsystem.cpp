@@ -1,0 +1,514 @@
+#include "LightningBoltSubsystem.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "ProceduralMeshComponent.h"
+
+#include "BlastFxSubsystem.h"
+#include "SimSubsystem.h"
+#include "SkySubsystem.h"
+#include "SpellFxData.h"
+
+#include "ColonySim/Combat.h"
+#include "ColonySim/Map.h"
+#include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
+
+namespace
+{
+	TAutoConsoleVariable<float> GLightningFlash(
+		TEXT("Spells.Flash"), 1.0f, TEXT("How brightly a bolt of lightning lights the land (0 not at all, 1 as made)."), ECVF_Default);
+
+	constexpr float BoltHeightM = 480.0f;
+	constexpr float BoltLeanM = 90.0f;
+	constexpr float BoltLeaderSeconds = 0.05f;    // the faint feeler on its way down
+	constexpr float BoltCoolSeconds = 0.38f;      // after the last stroke
+	constexpr float BoltHalfWideCm = 32.0f;       // of the strip; the white of it is about a quarter
+	constexpr float BoltNarrowest = 0.0036f;      // of its distance: about two pixels, or far branches break up into dots
+	constexpr int32 BoltMost = 6;
+	constexpr int32 BoltGroundArcs = 11;
+	/** Stops over what the eye is set for that the ground 10 m from the spot is lit to. */
+	constexpr float BoltFlashStops = 2.6f;
+
+	float BoltEnvelope(const TArray<FVector2D>& Strokes, float Age, int32 From)
+	{
+		// Each stroke is there at once and gone in a few hundredths of a second; a little current runs on after it.
+		float Lit = 0.0f;
+		for (int32 I = From; I < Strokes.Num(); ++I)
+		{
+			const float Since = Age - static_cast<float>(Strokes[I].X);
+			if (Since >= 0.0f)
+			{
+				Lit = FMath::Max(Lit, static_cast<float>(Strokes[I].Y) * (0.88f * FMath::Exp(-Since / 0.038f) + 0.12f * FMath::Exp(-Since / 0.13f)));
+			}
+		}
+		return Lit;
+	}
+}
+
+bool ULightningBoltSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
+{
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
+}
+
+TStatId ULightningBoltSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(ULightningBoltSubsystem, STATGROUP_Tickables);
+}
+
+void ULightningBoltSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Random.Initialize(81224);
+	if (USimSubsystem* Source = Collection.InitializeDependency<USimSubsystem>())
+	{
+		Bridge = Source;
+		EventHandle = Source->OnSimEvent.AddUObject(this, &ULightningBoltSubsystem::OnSimEvent);
+	}
+}
+
+void ULightningBoltSubsystem::Deinitialize()
+{
+	if (USimSubsystem* Source = Bridge.Get())
+	{
+		Source->OnSimEvent.Remove(EventHandle);
+	}
+	if (Holder)
+	{
+		Holder->Destroy();
+	}
+	Holder = nullptr;
+	Bolts.Reset();
+	Arcs.Reset();
+	Owned.Reset();
+	Super::Deinitialize();
+}
+
+bool ULightningBoltSubsystem::IsReady()
+{
+	if (!bArtTried)
+	{
+		bArtTried = true;
+		BoltMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::BoltMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!BoltMaterial)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("No %s (art step spell-art): lightning has no channel, only its light"), SpellFxData::BoltMaterial);
+		}
+	}
+	return BoltMaterial != nullptr;
+}
+
+UProceduralMeshComponent* ULightningBoltSubsystem::MakeMesh(TObjectPtr<UMaterialInstanceDynamic>& Own)
+{
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder);
+	Mesh->bUseAsyncCooking = false;
+	Mesh->SetMobility(EComponentMobility::Movable);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->SetCanEverAffectNavigation(false);
+	Mesh->SetCastShadow(false);
+	Mesh->bReceivesDecals = false;
+	Mesh->bVisibleInRayTracing = false;
+	Mesh->bAffectDistanceFieldLighting = false;
+	Mesh->TranslucencySortPriority = 3;
+	Mesh->SetupAttachment(Holder->GetRootComponent());
+	Mesh->SetUsingAbsoluteLocation(true);
+	Own = UMaterialInstanceDynamic::Create(BoltMaterial, Mesh);
+	Mesh->SetMaterial(0, Own);
+	Mesh->RegisterComponent();
+	return Mesh;
+}
+
+bool ULightningBoltSubsystem::EnsureScene()
+{
+	if (Holder)
+	{
+		return true;
+	}
+	FActorSpawnParameters Params;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	Holder = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, Params);
+	if (!Holder)
+	{
+		return false;
+	}
+	USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("LightningRoot"));
+	Holder->SetRootComponent(Root);
+	Root->RegisterComponent();
+	const auto MakeLight = [this, Root](float RangeCm, float SourceCm, bool bShadows)
+	{
+		UPointLightComponent* Light = NewObject<UPointLightComponent>(Holder);
+		Light->SetMobility(EComponentMobility::Movable);
+		Light->SetIntensityUnits(ELightUnits::Candelas);
+		Light->SetIntensity(0.0f);
+		Light->SetLightColor(FLinearColor(0.72f, 0.80f, 1.0f));
+		Light->SetAttenuationRadius(RangeCm);
+		Light->SetSourceRadius(SourceCm);
+		Light->SetCastShadows(bShadows);
+		Light->SetupAttachment(Root);
+		Light->RegisterComponent();
+		Light->SetVisibility(false);
+		return Light;
+	};
+	NearLight = MakeLight(9000.0f, 12.0f, true);
+	HighLight = MakeLight(22000.0f, 60.0f, false);
+	return true;
+}
+
+ULightningBoltSubsystem::FStrand ULightningBoltSubsystem::FromSim(const colony::BoltStrand& Strand, const FVector& At)
+{
+	FStrand Out;
+	Out.Depth = Strand.depth;
+	const int32 Count = static_cast<int32>(Strand.points.size());
+	Out.Points.Reserve(Count);
+	Out.Width.Reserve(Count);
+	Out.Leader.Reserve(Count);
+	for (const colony::BoltStrand::Point& P : Strand.points)
+	{
+		Out.Points.Add(At + FVector(P.x, P.y, P.z) * 100.0);
+		Out.Width.Add(P.width);
+		Out.Leader.Add(P.at);
+	}
+	return Out;
+}
+
+void ULightningBoltSubsystem::Strike(const FVector& At, float ReachCm, uint32 Seed)
+{
+	++Stats.Bolts;
+	if (!EnsureScene())
+	{
+		return;
+	}
+	if (Bolts.Num() >= BoltMost)
+	{
+		if (UProceduralMeshComponent* Old = Bolts[0].Mesh.Get())
+		{
+			Old->DestroyComponent();
+		}
+		Bolts.RemoveAt(0);
+	}
+	FBolt& Bolt = Bolts.AddDefaulted_GetRef();
+	Bolt.At = At;
+	// The first stroke is the brightest; one to three more run down the same channel.
+	FRandomStream Own(static_cast<int32>(Seed));
+	float When = BoltLeaderSeconds;
+	Bolt.Strokes.Emplace(When, 1.0);
+	const int32 More = 1 + Own.RandHelper(3);
+	for (int32 I = 0; I < More; ++I)
+	{
+		When += Own.FRandRange(0.055f, 0.13f);
+		Bolt.Strokes.Emplace(When, Own.FRandRange(0.45f, 0.85f));
+	}
+	if (IsReady())
+	{
+		const colony::BoltShape Shape = colony::lightningBolt(Seed, BoltHeightM, BoltLeanM);
+		for (const colony::BoltStrand& Strand : Shape.strands)
+		{
+			Bolt.Strands.Add(FromSim(Strand, At));
+		}
+		// Arcs that creep out over the ground, and on to whoever stands too close.
+		const USimSubsystem* Source = Bridge.Get();
+		const colony::Sim* Sim = Source ? Source->GetSim() : nullptr;
+		if (Sim && ReachCm > 0.0f)
+		{
+			const FVector Origin = Source->GetWorldOrigin();
+			const FVector Spot = (At - Origin) / 100.0;
+			const auto GroundAt = [Sim, &Origin, &At, ReachCm](const FVector& Place)
+			{
+				const FVector M = (Place - Origin) / 100.0;
+				const double Z = Origin.Z + 100.0 * static_cast<double>(Sim->map().heightAt(static_cast<float>(M.X), static_cast<float>(M.Y)));
+				return FMath::Abs(Z - At.Z) < ReachCm ? Z : At.Z;
+			};
+			const auto AddArc = [&](const FVector& To, float Rough, float Width, bool bCreeps)
+			{
+				const FVector Off = (To - At) / 100.0;
+				const colony::BoltStrand Arc = colony::lightningArc(static_cast<uint64>(Seed) * 31u + static_cast<uint64>(Bolt.Strands.Num()), 0.0f, 0.0f, 0.03f,
+					static_cast<float>(Off.X), static_cast<float>(Off.Y), static_cast<float>(Off.Z), Rough, 0.035f);
+				FStrand Strand = FromSim(Arc, At);
+				Strand.Depth = 3;
+				for (int32 I = 0; I < Strand.Points.Num(); ++I)
+				{
+					Strand.Width[I] *= Width;
+					Strand.Leader[I] = 1.0f;
+					if (bCreeps)
+					{
+						Strand.Points[I].Z = GroundAt(Strand.Points[I]) + 3.0;
+					}
+				}
+				Bolt.Strands.Add(MoveTemp(Strand));
+			};
+			for (int32 I = 0; I < BoltGroundArcs; ++I)
+			{
+				const float Turn = UE_TWO_PI * (static_cast<float>(I) + Own.FRandRange(-0.35f, 0.35f)) / static_cast<float>(BoltGroundArcs);
+				AddArc(At + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * (ReachCm * Own.FRandRange(0.35f, 1.0f)), 0.22f, Own.FRandRange(0.10f, 0.22f), true);
+			}
+			for (const colony::ThingView& View : Source->GetCurrentSnapshot().things)
+			{
+				const double Far = FVector::Dist2D(FVector(View.x, View.y, 0.0), Spot);
+				if (View.category == colony::ThingCategory::Pawn && Far > 0.25 && Far * 100.0 <= static_cast<double>(ReachCm) && FMath::Abs(View.z - Spot.Z) < 2.5)
+				{
+					AddArc(Origin + FVector(View.x, View.y, View.z + 0.9f) * 100.0, 0.20f, 0.30f, false);
+				}
+			}
+		}
+		TObjectPtr<UMaterialInstanceDynamic> Material;
+		Bolt.Mesh = MakeMesh(Material);
+		Bolt.Material = Material;
+		Owned.Add(Material);
+	}
+	Land(At, ReachCm);
+}
+
+void ULightningBoltSubsystem::Land(const FVector& At, float ReachCm)
+{
+	UBlastFxSubsystem* Blast = GetWorld()->GetSubsystem<UBlastFxSubsystem>();
+	const USimSubsystem* Source = Bridge.Get();
+	if (!Blast || !Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector Spot = (At - Source->GetWorldOrigin()) / 100.0;
+	const float X = static_cast<float>(Spot.X);
+	const float Y = static_cast<float>(Spot.Y);
+	const float Big = FMath::Clamp(ReachCm / 240.0f, 0.6f, 1.6f);
+	// The air it heats bursts outward: a crack of a ring, nothing painted.
+	Blast->AddHazeRing(At + FVector(0.0, 0.0, 60.0), 30.0f, 900.0f * Big, 0.30f, 0.8f);
+	Blast->SpawnFx(UBlastFxSubsystem::EFx::SparkShower, At + FVector(0.0, 0.0, 45.0), 260.0f * Big, 0.7f, FLinearColor(1.0f, 0.86f, 0.68f), 2.2f);
+	Blast->SpawnFx(UBlastFxSubsystem::EFx::ElectricArc, At + FVector(0.0, 0.0, 25.0), 300.0f * Big, 0.22f, FLinearColor(0.80f, 0.86f, 1.0f), 2.5f);
+	if (ReachCm <= 0.0f)
+	{
+		return;  // taken by a dome, up in the air: no ground to throw up or burn
+	}
+	const int32 Level = Source->GetSim()->map().levelNear(X, Y, static_cast<float>(Spot.Z), 0);
+	const EImpactDust Dust = UBlastFxSubsystem::DustOf(*Source, X, Y, Level);
+	Blast->AddSurfaceImpact(At, FVector::UpVector, FVector::UpVector, 5.0f * Big, Dust);
+	Blast->AddSlamImpact(At, FVector::DownVector, 0.7f * Big, Dust);
+	if (Dust != EImpactDust::Water)
+	{
+		Blast->AddSlamScorch(At, FVector::UpVector, 0.9f * Big, 1.0f);
+	}
+	// What was wet in the ground, gone up at once: thin and pale, on the wind.
+	for (int32 I = 0; I < 6; ++I)
+	{
+		const FVector Out = FVector(Random.FRandRange(-1.0f, 1.0f), Random.FRandRange(-1.0f, 1.0f), 0.0);
+		Blast->AddEntrySmoke(At + Out * 40.0 + FVector(0.0, 0.0, 20.0), Out * 60.0 + FVector(0.0, 0.0, Random.FRandRange(60.0f, 150.0f)), 50.0f, Random.FRandRange(180.0f, 300.0f) * Big,
+			Random.FRandRange(1.8f, 3.6f), 0.30f, FLinearColor(0.60f, 0.61f, 0.63f), 0.0f);
+	}
+}
+
+void ULightningBoltSubsystem::DrawArc(const FVector& From, const FVector& To, float WideCm, float Bright, float Rough, uint32 Seed)
+{
+	if (Bright <= 0.0f || Arcs.Num() >= 64)
+	{
+		return;
+	}
+	const FVector Off = (To - From) / 100.0;
+	FArc& Arc = Arcs.AddDefaulted_GetRef();
+	Arc.Strand = FromSim(colony::lightningArc(Seed, 0.0f, 0.0f, 0.0f, static_cast<float>(Off.X), static_cast<float>(Off.Y), static_cast<float>(Off.Z), Rough,
+							 FMath::Max(0.006f, static_cast<float>(Off.Size()) * 0.035f)), From);
+	Arc.WideCm = WideCm;
+	Arc.Bright = Bright;
+}
+
+void ULightningBoltSubsystem::Build(UProceduralMeshComponent& Mesh, const TArray<const FStrand*>& Strands, const TArray<FVector2D>& WideAndBright, const FVector& Origin, float LeaderAt) const
+{
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const FVector Eye = PC && PC->PlayerCameraManager ? PC->PlayerCameraManager->GetCameraLocation() : Origin + FVector(-1000.0, 0.0, 0.0);
+	TArray<FVector> Points;
+	TArray<FVector2D> Places;
+	TArray<FVector2D> Shares;
+	TArray<int32> Triangles;
+	for (int32 S = 0; S < Strands.Num(); ++S)
+	{
+		const FStrand& Strand = *Strands[S];
+		const float Wide = static_cast<float>(WideAndBright[S].X);
+		const float Bright = static_cast<float>(WideAndBright[S].Y);
+		const float Again = Strand.Depth == 0 || Strand.Depth == 3 ? 1.0f : 0.0f;  // lights up with every stroke
+		double Along = 0.0;
+		FVector LastSide = FVector::ZeroVector;
+		const int32 First = Points.Num();
+		for (int32 I = 0; I < Strand.Points.Num(); ++I)
+		{
+			const FVector& At = Strand.Points[I];
+			Along += I > 0 ? FVector::Dist(Strand.Points[I - 1], At) * 0.01 : 0.0;
+			const float Own = Strand.Width[I];
+			const float Least = static_cast<float>(FVector::Dist(At, Eye)) * BoltNarrowest * FMath::Sqrt(FMath::Max(Own, 0.0f));
+			const double Half = FMath::Max(Wide * Own, Least);
+			// Which way it runs here, over a stretch as long as it is wide: by the next bend alone the strip folds over itself at
+			// every sharp one, and the folds show as spikes.
+			int32 Ahead = I;
+			int32 Back = I;
+			while (Ahead + 1 < Strand.Points.Num() && (Ahead == I || FVector::DistSquared(Strand.Points[Ahead], At) < FMath::Square(Half * 1.6)))
+			{
+				++Ahead;
+			}
+			while (Back > 0 && (Back == I || FVector::DistSquared(Strand.Points[Back], At) < FMath::Square(Half * 1.6)))
+			{
+				--Back;
+			}
+			const FVector Way = (Strand.Points[Ahead] - Strand.Points[Back]).GetSafeNormal();
+			FVector Side = FVector::CrossProduct(Way, At - Eye).GetSafeNormal(1e-4, LastSide.IsNearlyZero() ? FVector::RightVector : LastSide);
+			if (FVector::DotProduct(Side, LastSide) < 0.0)
+			{
+				Side = -Side;
+			}
+			LastSide = Side;
+			// Drawn wider than it is, it is that much fainter; and nothing where the leader hasn't been.
+			const float Thin = FMath::Clamp(Wide * Own / FMath::Max(static_cast<float>(Half), 0.01f), 0.35f, 1.0f);
+			const float Shows = Strand.Leader[I] <= LeaderAt ? Bright * Thin * FMath::Clamp(Own * 2.5f, 0.0f, 1.0f) : 0.0f;
+			for (int32 J = 0; J < 2; ++J)
+			{
+				Points.Add(At + Side * (J == 0 ? -Half : Half) - Origin);
+				Places.Emplace(J == 0 ? -1.0 : 1.0, Along);
+				Shares.Emplace(Shows, Again);
+			}
+			if (I > 0)
+			{
+				const int32 K = First + I * 2;
+				Triangles.Append({K - 2, K - 1, K, K - 1, K + 1, K});
+			}
+		}
+	}
+	TArray<FVector> Normals;
+	Normals.Init(FVector::UpVector, Points.Num());
+	const TArray<FVector2D> None;
+	const TArray<FProcMeshTangent> NoTangents;
+	Mesh.SetWorldLocation(Origin);
+	const FProcMeshSection* Section = Mesh.GetProcMeshSection(0);
+	if (Section && Section->ProcVertexBuffer.Num() == Points.Num() && Section->ProcIndexBuffer.Num() == Triangles.Num())
+	{
+		Mesh.UpdateMeshSection(0, Points, Normals, Places, Shares, None, None, TArray<FColor>(), NoTangents);
+	}
+	else
+	{
+		Mesh.CreateMeshSection(0, Points, Triangles, Normals, Places, Shares, None, None, TArray<FColor>(), NoTangents, false);
+	}
+}
+
+void ULightningBoltSubsystem::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+	Clock = FMath::Fmod(Clock + DeltaTime, 600.0f);
+	LitNow = 0.0f;
+	FVector LitAt = FVector::ZeroVector;
+	for (int32 B = Bolts.Num() - 1; B >= 0; --B)
+	{
+		FBolt& Bolt = Bolts[B];
+		// The frame it comes in shows its first stroke, however long that frame was.
+		Bolt.Age += Bolt.bSeen ? DeltaTime : FMath::Min(DeltaTime, 0.017f);
+		const float First = static_cast<float>(Bolt.Strokes[0].X);
+		const float Last = static_cast<float>(Bolt.Strokes.Last().X);
+		if (!Bolt.bSeen && Bolt.Age >= First)
+		{
+			Bolt.Age = First;
+			Bolt.bSeen = true;
+		}
+		if (Bolt.Age > Last + BoltCoolSeconds + 0.1f)
+		{
+			if (UProceduralMeshComponent* Mesh = Bolt.Mesh.Get())
+			{
+				Mesh->DestroyComponent();
+			}
+			Owned.Remove(Bolt.Material.Get());
+			Bolts.RemoveAt(B);
+			continue;
+		}
+		const float Lit = BoltEnvelope(Bolt.Strokes, Bolt.Age, 0);
+		const bool bLeader = Bolt.Age < First;
+		if (Lit > LitNow)
+		{
+			LitNow = Lit;
+			LitAt = Bolt.At;
+		}
+		Stats.LitFrames += Lit > 0.05f ? 1 : 0;
+		UProceduralMeshComponent* Mesh = Bolt.Mesh.Get();
+		UMaterialInstanceDynamic* Material = Bolt.Material.Get();
+		if (!Mesh || !Material)
+		{
+			continue;
+		}
+		TArray<const FStrand*> Strands;
+		TArray<FVector2D> WideAndBright;
+		for (const FStrand& Strand : Bolt.Strands)
+		{
+			Strands.Add(&Strand);
+			WideAndBright.Emplace(BoltHalfWideCm, 1.0);
+		}
+		Build(*Mesh, Strands, WideAndBright, Bolt.At, bLeader ? Bolt.Age / First : 1.0f);
+		const TArray<FVector2D> Once = {Bolt.Strokes[0]};
+		Material->SetScalarParameterValue(TEXT("Lit"), bLeader ? 0.05f : Lit);
+		Material->SetScalarParameterValue(TEXT("Branch"), bLeader ? 0.05f : BoltEnvelope(Once, Bolt.Age, 0) * 0.8f);
+		Material->SetScalarParameterValue(TEXT("Cool"), FMath::Clamp(1.0f - (Bolt.Age - Last) / BoltCoolSeconds, 0.0f, 1.0f) * (bLeader ? 0.0f : 1.0f));
+		Material->SetScalarParameterValue(TEXT("Clock"), Clock);
+	}
+
+	// The light of it, by what the eye is set for: blinding by night as by day, white all over in neither.
+	if (NearLight && HighLight)
+	{
+		const bool bOn = LitNow > 0.004f && GLightningFlash.GetValueOnGameThread() > 0.0f;
+		if (bOn)
+		{
+			const USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>();
+			const float Exposure = Sky ? Sky->GetExposure() : 14.0f;
+			const float Lux = 1.2f * UE_PI * FMath::Pow(2.0f, Exposure + BoltFlashStops) * LitNow * GLightningFlash.GetValueOnGameThread();
+			NearLight->SetWorldLocation(LitAt + FVector(0.0, 0.0, 420.0));
+			NearLight->SetIntensity(Lux * 100.0f);  // candela: that many lux at 10 m
+			HighLight->SetWorldLocation(LitAt + FVector(0.0, 0.0, 5500.0));
+			HighLight->SetIntensity(Lux * 900.0f);
+		}
+		if (NearLight->IsVisible() != bOn)
+		{
+			NearLight->SetVisibility(bOn);
+			HighLight->SetVisibility(bOn);
+		}
+	}
+
+	// The small arcs asked for since the last frame, all in one mesh.
+	if (!Arcs.IsEmpty() && IsReady() && EnsureScene())
+	{
+		if (!ArcMesh)
+		{
+			ArcMesh = MakeMesh(ArcMaterial);
+			ArcMaterial->SetScalarParameterValue(TEXT("Lit"), 1.0f);
+			ArcMaterial->SetScalarParameterValue(TEXT("Cool"), 0.0f);
+		}
+		TArray<const FStrand*> Strands;
+		TArray<FVector2D> WideAndBright;
+		for (const FArc& Arc : Arcs)
+		{
+			Strands.Add(&Arc.Strand);
+			WideAndBright.Emplace(Arc.WideCm, Arc.Bright);
+		}
+		Build(*ArcMesh, Strands, WideAndBright, Arcs[0].Strand.Points[0], 2.0f);
+		ArcMesh->SetVisibility(true);
+		ArcMaterial->SetScalarParameterValue(TEXT("Clock"), Clock);
+		bArcsUp = true;
+		Stats.ArcFrames += Arcs.Num();
+	}
+	else if (bArcsUp && ArcMesh)
+	{
+		ArcMesh->SetVisibility(false);
+		bArcsUp = false;
+	}
+	Arcs.Reset();
+}
+
+void ULightningBoltSubsystem::OnSimEvent(const colony::Event& Event)
+{
+	const USimSubsystem* Source = Bridge.Get();
+	if (Event.type != colony::EventType::LightningStrike || !Source || !Source->GetSim())
+	{
+		return;
+	}
+	const FVector At = Source->GetWorldOrigin() + FVector(Event.x, Event.y, Event.z) * 100.0;
+	const uint32 Seed = HashCombine(GetTypeHash(Source->GetSteps()), GetTypeHash(FMath::RoundToInt32(Event.x * 16.0f) * 4099 + FMath::RoundToInt32(Event.y * 16.0f)));
+	// A dome takes it before it gets to the ground: no arcs over the earth, only over the field (drawn by the blow it is dealt).
+	Strike(At, Event.message == "dome" ? 0.0f : FMath::Clamp(Event.amount, 1.0f, 4.0f) * 100.0f, Seed);
+}

@@ -756,6 +756,8 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
             }
             break;
         }
+        // Lightning near by, called or from a storm: the crack and what rolls after it; far off only the roll (the cue's `far`).
+        case EventType::LightningStrike: out.push_back(soundAt("Lightning_Strike", e.x, e.y, e.z)); break;
         case EventType::TalentMoveUsed: {
             const Def* talent = soundDef(db, e.def);
             const std::string cue = talent != nullptr ? talent->text("move.sound") : std::string();

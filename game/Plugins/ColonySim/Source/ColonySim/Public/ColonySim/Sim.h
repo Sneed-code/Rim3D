@@ -145,6 +145,7 @@ class RidingSystem;
 class ThrowSystem;
 class FlungSystem;
 class AbilitySystem;
+class SpellSystem;
 class Economy;
 class ConvoySystem;
 struct ConvoyView;
@@ -784,6 +785,8 @@ public:
     // Riding animals and ground vehicles (docs/design/riding.md).
     AbilitySystem& abilities() { return *abilities_; }
     const AbilitySystem& abilities() const { return *abilities_; }
+    SpellSystem& spells() { return *spells_; }
+    const SpellSystem& spells() const { return *spells_; }
     FlungSystem& flung() { return *flung_; }
     const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
@@ -925,7 +928,7 @@ public:
     // `source` is none); returns how many.
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
                      float& t, bool shell = false);
-    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
     ClusterSystem& clusters() { return *clusters_; }
     const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
@@ -1178,6 +1181,9 @@ private:
     void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
     bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
     void writeAbilities(Snapshot& out) const;
+    // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
+    void setUpSpells();
+    void writeSpells(Snapshot& out) const;
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1371,6 +1377,7 @@ private:
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
     std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
     std::unique_ptr<AbilitySystem> abilities_;   // after flung_
+    std::unique_ptr<SpellSystem> spells_;        // after abilities_ and fire_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;

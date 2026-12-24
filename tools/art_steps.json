@@ -345,6 +345,13 @@
       "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "spell-art",
+      "what": "Spells: the fire of a fireball, the channel of a lightning bolt",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3DEditor/SpellFxShader.h"],
+      "makes": ["game/Content/Rim3D/Generated/Spells"],
+      "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

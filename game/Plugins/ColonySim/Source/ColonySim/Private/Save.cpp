@@ -114,6 +114,7 @@
 #include "ColonySim/Social.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Abilities.h"
+#include "ColonySim/Spells.h"
 #include "ColonySim/Flung.h"
 #include "ColonySim/Talents.h"
 #include "ColonySim/Resonance.h"
@@ -599,6 +600,8 @@ struct SaveEntity {
     std::optional<SaveOperations> operations;  // section "medicine" (H3, version 2 on)
     std::optional<std::vector<Entity>> stowed;  // section "weapons" (P1): Gear::stowed
     std::optional<WeaponSwitch> weaponSwitch;   // section "weapons"
+    std::optional<HandsFree> handsFree;         // section "spells"
+    std::optional<GettingClear> gettingClear;   // section "spells"
     std::optional<Entity> offhand;              // section "weapons" 2 (dual wielding): Gear::offhand
     std::optional<std::vector<Entity>> inventory;  // section "inventory": Gear::inventory (docs/design/inventory.md)
     std::optional<Turret> turret;           // section "defense" (F11)
@@ -888,6 +891,7 @@ struct SaveData {
     GodModeState godMode;              // section "godMode": god mode for testing (docs/design/god-mode.md)
     Wires::Saved wires;                // section "wires": hanging power wires (docs/design/power-wires.md)
     AbilitySystem::Saved abilities;   // section "abilities" (docs/design/abilities.md)
+    SpellSystem::Saved spells;        // section "spells"
     std::vector<FlungBody> flung;      // the same section
     Roads::Saved roads;                // section "roads": built roads and their damage (docs/design/roads.md)
     SeveredSaved severed;              // section "severed": cut-off limbs and heads lying about (body-health.md part F)
@@ -1346,7 +1350,7 @@ template <typename Ar, typename Type>
 void saveFlightCommand(Ar& ar, Type& c) {
     if constexpr (std::is_same_v<Type, AbilityCommand>) {
         ar.value("action", c.action);
-        ar.require(static_cast<int>(c.action) <= static_cast<int>(AbilityAction::Drag), "the save file has a bad ability command");
+        ar.require(abilityActionOk(static_cast<int>(c.action)), "the save file has a bad ability command");
         ar.value("pawn", c.pawn);
         ar.text("key", c.key);
         ar.value("target", c.target);
@@ -6429,6 +6433,55 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad flung thing");
         });
     });
+    ar.section("spells", 1, [&] {  // casts, fireballs in the air, hands kept free for them, people getting clear (docs/design/abilities.md)
+        ar.list("casts", d.spells.casts, [&](SpellCast& c) {
+            ar.value("caster", c.caster);
+            ar.text("ability", c.ability);
+            ar.value("phase", c.phase);
+            ar.value("step", c.step);
+            ar.value("since", c.since);
+            ar.value("power", c.power);
+            ar.value("go", c.go);
+            ar.value("aimX", c.aimX);
+            ar.value("aimY", c.aimY);
+            ar.value("aimZ", c.aimZ);
+            ar.value("open", c.open);
+            ar.value("lock", c.lock);
+            ar.value("level", c.level);
+            ar.value("steady", c.steady);
+            ar.value("heldX", c.heldX);
+            ar.value("heldY", c.heldY);
+            ar.value("health", c.health);
+            ar.require(static_cast<int>(c.phase) <= static_cast<int>(SpellPhase::Throw) && c.power >= 0.0f && c.power <= 1.0f && c.level >= 0 && c.level < Map::kAllLevels &&
+                           std::isfinite(c.aimX + c.aimY + c.aimZ + c.heldX + c.heldY + c.health),
+                       "the save file has a bad spell");
+        });
+        ar.list("balls", d.spells.balls, [&](SpellBall& b) {
+            ar.value("id", b.id);
+            ar.value("caster", b.caster);
+            ar.text("ability", b.ability);
+            ar.value("power", b.power);
+            ar.value("x", b.x);
+            ar.value("y", b.y);
+            ar.value("z", b.z);
+            ar.value("vx", b.vx);
+            ar.value("vy", b.vy);
+            ar.value("vz", b.vz);
+            ar.value("level", b.level);
+            ar.value("age", b.age);
+            ar.require(b.power >= 0.0f && b.power <= 1.0f && b.level >= 0 && b.level < Map::kAllLevels && std::isfinite(b.x + b.y + b.z + b.vx + b.vy + b.vz),
+                       "the save file has a bad fireball");
+        });
+        ar.value("nextBall", d.spells.nextBall);
+        saveParts(ar, "hands", e, &SaveEntity::handsFree, [&](HandsFree& h) {
+            ar.value("weapon", h.weapon);
+            ar.value("putLeft", h.putLeft);
+            ar.value("putFrom", h.putFrom);
+            ar.value("keep", h.keep);
+            ar.require(h.putLeft >= 0 && h.keep >= 0, "the save file has bad free hands");
+        });
+        saveParts(ar, "clear", e, &SaveEntity::gettingClear, [&](GettingClear& g) { ar.value("stepsLeft", g.stepsLeft); });
+    });
     ar.section("burials", 1, [&] {  // graves, funerals, what to do with a body (docs/design/burials.md)
         const auto mourners = [&](std::vector<Mourner>& all) {
             ar.list("mourners", all, [&](Mourner& m) {
@@ -7897,6 +7950,12 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const WeaponSwitch* change = reg.try_get<WeaponSwitch>(e)) {
         out.weaponSwitch = *change;
     }
+    if (const HandsFree* hands = reg.try_get<HandsFree>(e)) {
+        out.handsFree = *hands;
+    }
+    if (const GettingClear* clear = reg.try_get<GettingClear>(e)) {
+        out.gettingClear = *clear;
+    }
     if (const Animal* animal = reg.try_get<Animal>(e)) {
         out.animal = *animal;
     }
@@ -8753,6 +8812,12 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.weaponSwitch) {
         reg.emplace<WeaponSwitch>(entity, *e.weaponSwitch);
     }
+    if (e.handsFree) {
+        reg.emplace<HandsFree>(entity, *e.handsFree);
+    }
+    if (e.gettingClear) {
+        reg.emplace<GettingClear>(entity, *e.gettingClear);
+    }
     if (e.joy) {
         reg.emplace<Joy>(entity, e.joy->joy);
         if (!e.joy->activity.empty()) {
@@ -9232,6 +9297,7 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         from.drugs_->states().erase(e);
         from.talents_->states().erase(e);
         from.abilities_->forget(e);
+        from.spells_->forget(e);
     }
     for (const Entity e : moving) {
         const bool pawn = src.get<Thing>(e).category == ThingCategory::Pawn;
@@ -9449,6 +9515,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.roads = sim.roads_->save();
     d.wires = sim.wires_->save();
     d.abilities = sim.abilities_->save();
+    d.spells = sim.spells_->save();
     d.flung = sim.flung_->save();
     {
         // Only gifts still standing are kept (an id may have been reused since one went).
@@ -10220,6 +10287,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     sim.workFlights_->restore(d.workFlights);
     sim.flung_->restore(d.flung);
     sim.abilities_->restore(d.abilities);
+    sim.spells_->restore(d.spells);
     if (!sim.wires_->restore(d.wires, error)) {
         return false;
     }

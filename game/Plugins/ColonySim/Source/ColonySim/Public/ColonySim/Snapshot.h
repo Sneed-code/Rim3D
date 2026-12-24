@@ -380,6 +380,8 @@ struct ThingView {
     int carriedQuality[3] = {-1, -1, -1};
     uint8_t switchSlot = 255;
     int switchStepsLeft = 0;
+    uint8_t hands = 0;            // for casting (abilities.md "Free hands"): 1 the weapon is being put away, 2 the hands are free
+    int handsStepsLeft = 0;       // of putting it away
     // Pawns (docs/design/explosives.md): grenades on the belt, steps until the next throw can start
     // (0: ready), and whether a blast has thrown the pawn to the ground (it lies prone meanwhile).
     int grenades = 0;
@@ -1579,6 +1581,33 @@ struct MindGripView {
     float dragSpeed = 0.0f;  // how fast it can be dragged, metres a second
 };
 
+// Somebody casting a spell now (docs/design/abilities.md "Spells").
+struct SpellCastView {
+    Entity caster = kNoEntity;
+    DefId ability;
+    uint8_t kind = 0;        // AbilityKind: 1 fireball, 2 thunderbolt
+    uint8_t phase = 0;       // SpellPhase: 0 hands not free yet, 1 swelling (or calling), 2 full, 3 the arm swings
+    float phaseT = 0.0f;     // 0 to 1 through the phase
+    float power = 0.0f;      // 0 to 1: a fireball's size, how near the lightning is
+    float secondsLeft = 0.0f;  // until it is full, goes by itself, or strikes
+    float ball = 0.0f;       // metres, half as wide as the fire in the hand
+    float radius = 0.0f;     // metres it would burst or strike over
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // the hand
+    float spotX = 0.0f, spotY = 0.0f, spotZ = 0.0f;  // where the lightning comes down
+};
+
+// A fireball in the air.
+struct SpellBallView {
+    uint32_t id = 0;
+    Entity caster = kNoEntity;
+    DefId ability;
+    float power = 0.0f;
+    float ball = 0.0f;
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float age = 0.0f;                       // real seconds at 1x
+};
+
 // What a person can do with a key (docs/design/abilities.md), for the bar.
 struct AbilityView {
     struct One {
@@ -1783,6 +1812,8 @@ struct Snapshot {
     std::vector<ResearchView> research;    // every project, in def order
     std::vector<TalentView> talents;       // see TalentView
     std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
+    std::vector<SpellCastView> spellCasts;
+    std::vector<SpellBallView> spellBalls;
     std::vector<FlungView> flung;          // loose things in the air
     std::vector<MindGripView> grips;       // held by a mind
     bool freePsy = false;                  // developer: abilities cost nothing...

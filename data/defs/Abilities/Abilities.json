@@ -9,5 +9,27 @@
     "throwSpeed": 25, "topSpeed": 39, "nearest": 2.0, "farthest": 20, "force": 4500, "carrySpeed": 11, "dragKgSpeed": 400, "dragTop": 8,
     "strainLight": 8, "strainHeavy": 20, "windUp": 4, "breakBlow": 12,
     "ours": ["everything"]
+  },
+  {
+    "defName": "Fireball",
+    "label": "fireball",
+    "description": "Fire swells in your open hand. Lob it early for a small burst, or let it grow to full size, which you can hold for two seconds. It burns far more than it shoves, and sets whatever it touches alight.",
+    "source": "sneed 2026-12-24: 40 psy, 25 s, swells in one hand, released early it is smaller, at full size held 2 s at most, minor shockwave, major thermal damage.",
+    "kind": "Fireball", "slot": 8, "icon": "item_fireball",
+    "psy": 40, "cooldown": 25, "range": 35, "breakBlow": 12,
+    "spell": {"charge": 1.5, "hold": 2.0, "least": 0.15, "throwSteps": 6, "speed": 24, "lob": 28,
+              "radius": [1.4, 4.5], "damage": [12, 36], "damageDef": "Fireball", "ball": [0.09, 0.30], "showsAt": 0.35},
+    "ours": ["everything"]
+  },
+  {
+    "defName": "Thunderbolt",
+    "label": "thunderbolt",
+    "description": "Pick a spot under the open sky and raise a hand. Two seconds later lightning strikes it, wherever you have moved to. A small area, but terrible for whoever stands in it, and worse for machines.",
+    "source": "sneed 2026-12-24: 40 psy, 25 s, a 2 s one handed cast with the spot fixed at the start while the caster can move, electrical damage, great against machines, stuns, small area, much damage.",
+    "kind": "Thunderbolt", "slot": 9, "icon": "item_thunderbolt",
+    "psy": 40, "cooldown": 25, "range": 40, "breakBlow": 12,
+    "spell": {"charge": 2.0, "radius": [2.4, 2.4], "damage": [70, 70], "damageDef": "Electric", "penetration": 0.35, "stun": 2.5, "machineStun": 6,
+              "domeFactor": 2.5, "wetReach": 2.2, "wetShare": 0.35, "showsBefore": 0.9},
+    "ours": ["everything"]
   }
 ]

@@ -315,6 +315,9 @@ enum class EventType : uint8_t {
     ConvoyNews,      // goods on the road (docs/design/convoys.md): `message` a whole sentence for the player, `squad` the convoy's visit,
                      // `thing` who walks in front, `cell` where, `amount` below 0 bad news, above it good, `count` silver paid
     ShieldShoved,  // `thing` leans its raised shield into `target` and drives it back: once when they meet, not again while they stay pressed
+    Spell,           // a spell at work (docs/design/abilities.md "Spells"): `thing` who, `def` the ability, (x, y, z) where, `message` "cast" (`amount`
+                     // seconds until it is ready), "charge" (something is in the hand now), "full", "throw" (the arm swings), "away" (`amount`
+                     // metres a second), "burst" (`amount` its power, 0 to 1), "strike", "out" (thought better of it) or "broken" (concentration lost)
 };
 
 // What stopped a projectile (ProjectileHit).

@@ -1645,7 +1645,7 @@ void UGunRangeSubsystem::DrawPanel()
 			ImGui::TextUnformatted("Left mouse fire   Right mouse aim");
 		}
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("1-%s: weapon   =: pick a weapon   Home: new targets   U: guards   M: machines   F2 pause"), *KeyName(FMath::Max(0, Guns.Num() + Melee.Num() - 1)))));
-		ImGui::TextUnformatted("G: grenade (hold to aim, at the locked-on enemy in third person)   R: frag / molotov");
+		ImGui::TextUnformatted("G: grenade (hold to see its path, let go to throw)   R: frag / molotov");
 		ImGui::TextUnformatted(TCHAR_TO_UTF8(*FString::Printf(TEXT("Third person   [ ] mouse speed %.2f"), AProtagonistPawn::GetMouseTurn())));
 		if (!SceneLine.IsEmpty())
 		{

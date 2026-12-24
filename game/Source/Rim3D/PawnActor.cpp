@@ -3,6 +3,7 @@
 #include "AbilitySubsystem.h"
 #include "Components/PointLightComponent.h"
 #include "SoundSubsystem.h"
+#include "SpellSubsystem.h"
 #include "FightSubsystem.h"
 #include "PhysicsEngine/BodyInstance.h"
 #include "WaterDraw.h"
@@ -223,11 +224,12 @@ namespace
 	constexpr float PawnCrawlStill = 4.0f;
 	// Turning, a crawler's hands travel round its hips this far out (cm, at height 1): the clip plays to that path.
 	constexpr float PawnCrawlTurnReach = 35.0f;
-	/** Which way a pawn working with its mind faces (UAbilitySubsystem::GetFacing). */
+	/** Which way a pawn working with its mind or casting a spell faces. */
 	bool PawnMindFacing(const UWorld* World, colony::Entity Thing, float& OutYaw)
 	{
 		const UAbilitySubsystem* Abilities = World ? World->GetSubsystem<UAbilitySubsystem>() : nullptr;
-		return Abilities && Abilities->GetFacing(Thing, OutYaw);
+		const USpellSubsystem* Spells = World ? World->GetSubsystem<USpellSubsystem>() : nullptr;
+		return (Abilities && Abilities->GetFacing(Thing, OutYaw)) || (Spells && Spells->GetFacing(Thing, OutYaw));
 	}
 
 	/** The player's body when this pawn is the colonist it drives, aiming a gun (not rolling, climbing or down). */

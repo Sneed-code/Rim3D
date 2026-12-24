@@ -55,6 +55,8 @@ AbilitySystem::AbilitySystem(Things& things, Map& map, CombatSystem& combat, Hea
         a.label = def.text("label", a.defName);
         a.description = def.text("description");
         a.slot = static_cast<int>(def.number("slot", 0.0));
+        const std::string kind = def.text("kind");
+        a.kind = kind == "Fireball" ? AbilityKind::Fireball : kind == "Thunderbolt" ? AbilityKind::Thunderbolt : AbilityKind::Telekinesis;
         const auto num = [&](const char* key, float& value) { value = std::max(0.0f, static_cast<float>(def.number(key, static_cast<double>(value)))); };
         num("psy", a.psy);
         num("cooldown", a.cooldown);
@@ -300,21 +302,8 @@ bool AbilitySystem::canGrab(Entity caster, const AbilityDef& a, Entity what, flo
 bool AbilitySystem::grab(Entity caster, const std::string& ability, Entity what, std::string& why) {
     entt::registry& reg = things_.registry();
     const AbilityDef* a = find(ability);
-    if (a == nullptr || !knows(caster, ability)) {
-        why = "they don't know that ability";
-        return false;
-    }
-    AbilityState& s = states_.at(caster);
-    if (gripOf(caster) != nullptr) {
-        why = "they are holding something already";
-        return false;
-    }
-    if (!noWait && s.known.at(ability) > 0) {
-        why = "not yet";
-        return false;
-    }
-    if (!freePsy && s.psy < a->psy) {
-        why = "not enough psy";
+    if (a == nullptr || a->kind != AbilityKind::Telekinesis || !ready(caster, *a, why)) {
+        why = why.empty() ? "they don't know that ability" : why;
         return false;
     }
     MindGrip g;
@@ -356,9 +345,8 @@ bool AbilitySystem::grab(Entity caster, const std::string& ability, Entity what,
     g.holdMost = std::max(1, static_cast<int>(std::lround(holdSeconds(*a, g.kg) * kMindSteps)));
     g.holdLeft = g.holdMost;
     g.health = hitPoints(caster);
-    if (!freePsy) {
-        s.psy -= a->psy;
-    }
+    pay(caster, *a);
+    combat_.needHands(caster);  // the weapon goes away for it
     grips_.insert(std::lower_bound(grips_.begin(), grips_.end(), caster, [](const MindGrip& x, Entity e) { return x.caster < e; }), g);
     tell(g, "strain", 0.0f);
     return true;
@@ -463,13 +451,8 @@ void AbilitySystem::end(MindGrip g, float vx, float vy, float vz, const char* wh
     entt::registry& reg = things_.registry();
     grips_.erase(std::remove_if(grips_.begin(), grips_.end(), [&](const MindGrip& o) { return o.caster == g.caster; }), grips_.end());
     tell(g, what, mindLen(vx, vy, vz));
-    if (const auto s = states_.find(g.caster); s != states_.end()) {
-        const AbilityDef* a = find(g.ability);
-        const auto known = s->second.known.find(g.ability);
-        if (a != nullptr && known != s->second.known.end() && !noWait) {
-            known->second = static_cast<int>(std::lround(a->cooldown * kMindSteps));
-            s->second.cooldownFrom[g.ability] = known->second;
-        }
+    if (const AbilityDef* a = find(g.ability)) {
+        rest(g.caster, *a);
     }
     if (g.phase == GripPhase::Strain || !reg.valid(g.what)) {
         return;  // it never left the ground
@@ -496,22 +479,65 @@ void AbilitySystem::end(MindGrip g, float vx, float vy, float vz, const char* wh
 }
 
 bool AbilitySystem::concentrates(MindGrip& g, const char*& why) const {
-    const entt::registry& reg = things_.registry();
-    const Entity c = g.caster;
-    if (!reg.valid(c) || !reg.all_of<Position, Health>(c) || !things_.spawned(c) || reg.get<Health>(c).dead || health_.incapacitated(c) ||
-        reg.any_of<Stunned, KnockedDown, Thrown, Held>(c) || combat_.staggeredFor(c) > 0) {
-        why = "broken";
-        return false;
-    }
     const AbilityDef* a = find(g.ability);
-    const float health = hitPoints(c);
-    const float lost = g.health - health;
-    g.health = health;
-    if (a == nullptr || (a->breakBlow > 0.0f && lost >= a->breakBlow)) {
+    if (a == nullptr || !composed(g.caster, a->breakBlow, g.health)) {
         why = "broken";
         return false;
     }
     return true;
+}
+
+bool AbilitySystem::composed(Entity c, float breakBlow, float& health) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(c) || !reg.all_of<Position, Health>(c) || !things_.spawned(c) || reg.get<Health>(c).dead || health_.incapacitated(c) ||
+        reg.any_of<Stunned, KnockedDown, Thrown, Held>(c) || combat_.staggeredFor(c) > 0) {
+        return false;
+    }
+    const float was = health;
+    health = hitPoints(c);
+    return breakBlow <= 0.0f || was - health < breakBlow;
+}
+
+bool AbilitySystem::ready(Entity pawn, const AbilityDef& a, std::string& why) const {
+    const AbilityState* s = state(pawn);
+    const auto known = s != nullptr ? s->known.find(a.defName) : std::map<std::string, int>::const_iterator{};
+    if (s == nullptr || known == s->known.end()) {
+        why = "they don't know that ability";
+    } else if (gripOf(pawn) != nullptr) {
+        why = "they are holding something already";
+    } else if (busy_ && busy_(pawn)) {
+        why = "they are casting already";
+    } else if (!noWait && known->second > 0) {
+        why = "not yet";
+    } else if (!freePsy && s->psy < a.psy) {
+        why = "not enough psy";
+    } else {
+        return true;
+    }
+    return false;
+}
+
+void AbilitySystem::pay(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    if (s != states_.end() && !freePsy) {
+        s->second.psy = std::max(0.0f, s->second.psy - a.psy);
+    }
+}
+
+void AbilitySystem::giveBack(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    if (s != states_.end() && !freePsy) {
+        s->second.psy = std::min(rules_.psyMost, s->second.psy + a.psy);
+    }
+}
+
+void AbilitySystem::rest(Entity pawn, const AbilityDef& a) {
+    const auto s = states_.find(pawn);
+    const auto known = s != states_.end() ? s->second.known.find(a.defName) : std::map<std::string, int>::iterator{};
+    if (s != states_.end() && known != s->second.known.end() && !noWait) {
+        known->second = static_cast<int>(std::lround(a.cooldown * kMindSteps));
+        s->second.cooldownFrom[a.defName] = known->second;
+    }
 }
 
 void AbilitySystem::carry(MindGrip& g, const AbilityDef& a, Rng& rng) {
@@ -930,12 +956,13 @@ void AbilitySystem::step(Rng& rng) {
                 continue;
             }
         }
+        combat_.needHands(caster);
         ++g.step;
         switch (g.phase) {
             case GripPhase::Strain: {
                 const float t = std::clamp(g.kg / a->maxKg, 0.0f, 1.0f);
                 middleOf(g.what, g.x, g.y, g.z);
-                if (g.step < a->strainLight + static_cast<int>(static_cast<float>(a->strainHeavy - a->strainLight) * t)) {
+                if (g.step < a->strainLight + static_cast<int>(static_cast<float>(a->strainHeavy - a->strainLight) * t) || !combat_.handsFree(caster)) {
                     break;
                 }
                 bool up = false;

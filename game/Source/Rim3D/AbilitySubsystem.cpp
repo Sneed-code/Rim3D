@@ -36,6 +36,7 @@
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
 #include "SpellGuideSubsystem.h"
+#include "SpellSubsystem.h"
 #include "TalentMovesSubsystem.h"
 
 #include "ColonySim/Apparel.h"
@@ -1123,11 +1124,9 @@ void UAbilitySubsystem::DrawGrips(const USimSubsystem& Source, float DeltaTime)
 		Look.Strength = FMath::FInterpTo(Look.Strength, Want, Delta, 9.0f);
 		if (bNew)
 		{
-			// A gun in the hand stays there: the other arm does it. Bare hands: the right, and both for a great weight.
-			const colony::ThingView* Caster = Now.find(Grip.caster);
-			const bool bArmed = Caster && Caster->weapon.valid();
-			Look.bRight = !bArmed;
-			Look.bBoth = !bArmed && Grip.kg > 110.0f;
+			// The weapon is put away for it (abilities.md "Free hands"): the right arm, and both for a great weight.
+			Look.bRight = true;
+			Look.bBoth = Grip.kg > 110.0f;
 			Look.Hand = FVector::ZeroVector;
 			Look.HandSpeed = FVector::ZeroVector;
 		}
@@ -1820,6 +1819,10 @@ void UAbilitySubsystem::DrawBar(const colony::AbilityView* Mine)
 			{
 				Tile.ActiveLeft = Grip->holdLeft;
 				Tile.ActiveFor = Grip->holdMost;
+			}
+			if (const USpellSubsystem* Spells = GetWorld()->GetSubsystem<USpellSubsystem>())
+			{
+				Spells->FillTile(One.slot, Tile);  // fireball and thunderbolt: their own key and state
 			}
 		}
 	}
