@@ -5,7 +5,7 @@ Branch `claude/project-thread-mks6fz-more`, on top of `mks6fz-sky`. No PR until 
 **Holds:** `j1te75` 4e369df97 (slave overseeing), `xsjp30` c9e77c7ef (job titles beside names), `31sfau` dba3334ad (natural ground smooth by one rule),
 `dwphya` 998c7ede5 (jungle that holds up close), `rm19xx` 262ae5c9c (the Ordo Historia: her scene, body and the quest that opens the talents). 
 Added 12-24 at once: `dprq3q` ae52e28d6 (living economy), `iytdq6` 25856a6a8 (beliefs, the Party Line, towns of 60), `3rk0iu` 4097cbe7a (boats, fishing), `bc2w0h` 2990a2e6b
-(motions round 2), `8739yj` 0c034c329 (feasts, weddings, holidays), `rppb7h` (concubines, the role, massage), `h4cfdf` 7e2c6c2a0 (wildlife). Still to come: `puuo1a` (swimming).
+(motions round 2), `8739yj` 0c034c329 (feasts, weddings, holidays), `rppb7h` 29f072bff (concubines, the role, massage), `h4cfdf` 7e2c6c2a0 (wildlife). Still to come: `puuo1a` (swimming).
 Each has its own note here. Later finished branches join this group.
 
 **On the PC, in this order**
