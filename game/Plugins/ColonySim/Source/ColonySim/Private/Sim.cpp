@@ -424,6 +424,12 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
     : Sim(settings, std::move(defs), EmptyStart{}) {
     if (!settings_.flatMap) {
         const auto roads = [this] {
+            std::vector<int> thick;
+            for (int i = 0; i < map_.width() * map_.height(); ++i) {
+                if (map_.roof(map_.cellAt(i)) == Roof::Thick) {
+                    thick.push_back(i);
+                }
+            }
             if (railway_) {
                 layRailway(map_, *things_, *plants_, *floors_, *railway_);  // first, so that roads cross it
             }
@@ -439,6 +445,8 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs)
                 }
                 placeMapRoads(map_, *things_, *plants_, *floors_, site_->roadEdges, splitMix64(simLandSeed(settings_, site_) ^ 0x726F6164ULL), ways);
             }
+            thick.erase(std::remove_if(thick.begin(), thick.end(), [this](int i) { return map_.roof(map_.cellAt(i)) == Roof::Thick; }), thick.end());
+            roofCollapse_->noteOpened(thick);
         };
         const bool ruins = settings_.ruins && procgen_ != nullptr && procgen_->ruins();
         if (ruins) {

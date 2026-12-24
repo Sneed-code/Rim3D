@@ -1745,7 +1745,7 @@ void JobSystem::step() {
     // The think list, in order. Later tasks put theirs in place: emergencies first (downed, on
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
-    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
+    static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkComeDown, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
                                                &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
                                                &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkHome, &JobSystem::thinkIdle};
 
@@ -1778,6 +1778,10 @@ void JobSystem::step() {
         // Or out past the map's edge, walked there and back (outland.md), or standing out there.
         if (reg.all_of<CaravanMember>(pawn) || reg.all_of<PodPassenger>(pawn) || reg.all_of<Outing>(pawn) ||
             !map_.inBounds(cellOf(reg.get<Position>(pawn)))) {
+            // What it was doing here is over: a doctor sent out in the middle of a bandage held the patient still for hours.
+            if (reg.get<Worker>(pawn).job.type != JobType::None) {
+                endJob(pawn, JobEnd::Interrupted, "it leaves the map");
+            }
             continue;
         }
         // It fights (drafted, or another faction's: F4): no think, no job, until it is undrafted; except a job the player gave
@@ -2341,6 +2345,11 @@ bool JobSystem::thinkHome(Entity pawn, Job& out) {
     out.type = JobType::GoOver;
     out.cell = home;
     return true;
+}
+
+bool JobSystem::thinkComeDown(Entity pawn, Job& out) {
+    const int level = things_.registry().get<Position>(pawn).level;
+    return level >= 1 && level < Map::kLevels && cutOff_ && cutOff_(pawn) && thinkIdle(pawn, out);
 }
 
 bool JobSystem::thinkIdle(Entity, Job& out) {

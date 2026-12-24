@@ -117,6 +117,10 @@ no levels):
   (`Mover::walkTo` with the other end as its only waypoint); the movement system climbs a controlled pawn only while it
   climbs, and `DirectMove` is ignored until it stands at the other end. A dodge roll is refused on the way.
 
+**No way down.** A colonist on an upper floor that no stairs, ladder or climbable wall leads down from (the stairs were shot away, or they fell or flew
+there) eats what is up there, otherwise waits, and within a minute walks to the nearest edge, hangs from it and lets go (`ParkourSystem::comeDown`,
+`JobSystem::setCutOff`). Prisoners, fighters and the one the player steers stay.
+
 ## Work across levels (M2)
 
 - **Stockpiles** can be made on upper floors (`Zones` keeps a layer per level used).

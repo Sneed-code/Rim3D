@@ -2,6 +2,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Needs.h"
@@ -160,6 +161,8 @@ TEST_CASE("outland: a colonist sent out walks past the edge, waits, and comes ba
         out = o != nullptr && o->leg == OutingLeg::Waiting;
     }
     OUTLAND_REQUIRE(out);
+    // What it was doing on the map ended: a doctor sent out held its patient still for hours.
+    CHECK(sim.things().registry().get<Worker>(pawn).job.type == JobType::None);
     const Position& pos = sim.things().registry().get<Position>(pawn);
     CHECK(OutlandSystem::offMap(sim.map(), pos.x, pos.y));
     CHECK(std::hypot(pos.x - tx, pos.y - ty) < 1.5f);

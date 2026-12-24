@@ -1108,4 +1108,22 @@ TEST_CASE("sites: a cleared place can be claimed and lived in, and shows on the 
     ERRAND_REQUIRE(loaded.sim != nullptr);
     CHECK(loaded.sim->stateHash() == sim.stateHash());
     CHECK(loaded.sim->siteByKey(ask.key)->claimed);
+
+    // Whoever held it wants it back, but waits while another attack is under way.
+    sim.sites().stateForAsks().sites[static_cast<size_t>(site - sim.sites().state().sites.data())].returnAt = sim.time().seconds;
+    sim.submit(StartRaidCommand{"Pirate", 200.0f, 0});
+    sim.step();
+    ERRAND_REQUIRE(sim.homeAttacked());
+    const size_t squads = sim.raids().state().squads.size();
+    errandTestHold(sim, sim, pawn, site->entrance, 1, [&] { return false; });
+    CHECK(site->returnAt > 0);
+    CHECK(sim.raids().state().squads.size() == squads);
+    for (const Squad& squad : std::vector<Squad>(sim.raids().state().squads)) {
+        for (const Entity member : squad.members) {
+            sim.submit(DestroyThingCommand{member});
+        }
+    }
+    errandTestHold(sim, sim, pawn, site->entrance, 10, [&] { return site->returnAt == 0; });
+    CHECK(site->returnAt == 0);
+    CHECK(sim.homeAttacked());
 }

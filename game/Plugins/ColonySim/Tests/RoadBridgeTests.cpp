@@ -8,6 +8,8 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/MapRoads.h"
 #include "ColonySim/Regions.h"
+#include "ColonySim/RoofCollapse.h"
+#include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/World.h"
@@ -286,4 +288,38 @@ TEST_CASE("Roads: a world tile's roads come in from its sides and bridge the riv
     }
     CHECK(tried == 3);
     CHECK(bridged > 0);
+}
+
+TEST_CASE("Roads: a road's cutting through a mountain is as open to the sky in a loaded game") {
+    const auto defs = roadGameDefs();
+    const World world = World::generate(*defs, 42);
+    bool cut = false;
+    int tried = 0;
+    for (int tile = 0; tile < world.tileCount() && tried < 6 && !cut; ++tile) {
+        if (!world.canStartAt(tile) || world.tile(tile).road == RoadKind::None || world.tile(tile).hilliness != Hilliness::Mountainous) {
+            continue;
+        }
+        ++tried;
+        CAPTURE(tile);
+        SimSettings settings;
+        settings.seed = 42;
+        settings.mapSize = 256;
+        settings.world.enabled = true;
+        settings.world.startTile = tile;
+        Sim sim(settings, defs);
+        cut = !sim.roofCollapse().fallenThick().empty();
+        const SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+        CHECK(loaded.sim != nullptr);
+        if (!loaded.sim) {
+            return;
+        }
+        int differ = 0;
+        for (int i = 0; i < sim.map().width() * sim.map().height(); ++i) {
+            const CellPos c = sim.map().cellAt(i);
+            differ += sim.map().roof(c) != loaded.sim->map().roof(c) ? 1 : 0;
+        }
+        CHECK(differ == 0);
+        CHECK(loaded.sim->stateHash() == sim.stateHash());
+    }
+    CHECK(cut);
 }

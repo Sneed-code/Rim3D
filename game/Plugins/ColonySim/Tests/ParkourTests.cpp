@@ -13,6 +13,8 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
 #include "ColonySim/Pathfinder.h"
+#include "ColonySim/Recreation.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -273,6 +275,50 @@ TEST_CASE("Parkour: a body flung onto a mountain comes to rest on its top, not i
     CHECK(onTop);
     CHECK(i < 1500);
     CHECK(sim->map().walkable(cellOf(reg.get<Position>(pawn))));
+}
+
+TEST_CASE("Parkour: somebody on an upper floor with no stairs left lets themselves down, and others stay") {
+    for (const bool stairs : {false, true}) {
+        CAPTURE(stairs);
+        auto sim = parkourSim();
+        // A room of walls, the floor over it a cell wider all round (so nobody climbs down the walls), and the stairs up to it or none.
+        for (int y = 12; y <= 20; ++y) {
+            for (int x = 14; x <= 22; ++x) {
+                if (x == 14 || x == 22 || y == 12 || y == 20) {
+                    parkourWall(*sim, x, y, y);
+                }
+            }
+        }
+        sim->rooms().update();
+        for (int round = 0; round < 6; ++round) {  // each piece needs a wall under it or one beside it
+            for (int y = 11; y <= 21; ++y) {
+                for (int x = 13; x <= 23; ++x) {
+                    (void)sim->upperFloors().lay(CellPos{x, y, 1});
+                }
+            }
+        }
+        PARKOUR_REQUIRE(sim->map().walkable(CellPos{18, 16, 1}));
+        CHECK_FALSE(sim->editMap().regions().canReach(CellPos{18, 16, 1}, CellPos{4, 4, 0}));
+        if (stairs) {
+            PARKOUR_REQUIRE(sim->things().spawn("Stairs", CellPos{18, 8, 0}, 1, Rot4::North) != kNoEntity);
+            PARKOUR_REQUIRE(sim->editMap().regions().canReach(CellPos{18, 16, 1}, CellPos{4, 4, 0}));
+        }
+        const Entity pawn = parkourPlayer(*sim, CellPos{8, 8, 0});
+        entt::registry& reg = sim->things().registry();
+        reg.remove<PlayerControl>(pawn);
+        Position& pos = reg.get<Position>(pawn);
+        pos = Position{18.5f, 16.5f, 1};
+        reg.get_or_emplace<Joy>(pawn).level = 0.05f;  // they would sooner play up there
+        sim->stepMany(900);
+        if (stairs) {
+            CHECK(sim->parkour().drops() == 0);
+        } else {
+            CHECK(sim->parkour().drops() == 1);
+            CHECK(reg.get<Position>(pawn).level == 0);
+            CHECK_FALSE(reg.any_of<Perch, Traverse>(pawn));
+            CHECK_FALSE(reg.get<Health>(pawn).downed);
+        }
+    }
 }
 
 TEST_CASE("Parkour: two storeys is the most, and a climber out of stamina lets go and falls") {
