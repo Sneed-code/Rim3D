@@ -39,3 +39,12 @@ they are in. **Nothing here has been compiled or seen in Unreal.**
   breaks as a pre-broken model.
 - `profile`: a scope fits rifles only; the revolver gets a long barrel.
 - `allies`: the Factions window belongs to the view from above. `devtravel`: measured the camera, not the body.
+
+## Third PC run (2026-12-24, 11:56am): all but two of the smokes passed, both fixed
+
+- **`walls`: shot walls showed no holes for more than 14 seconds.** Cutting a wall into its breakable pieces takes 10 to 20 ms, but the
+  job waited in the engine's shared worker pool, behind long distance field builds. It now runs on a short thread of its own (at most
+  four at once), so holes open at once in the game too. (Inferred: every other step runs each sim step; the log of that run is gone.)
+- **`mechs`: the Disruptor lay on its side but read as standing.** The tilt was measured with its bone's own Z axis, which may point
+  along the ground: rolling about it changed nothing. It is now measured with what was straight up when the machine died. A wreck
+  that still stands gets a fourth push at 6 s.
