@@ -15,7 +15,7 @@ class COLONY_API TornCloth {
 public:
     struct Start {
         std::vector<Vec> cloth;  // the garment's points
-        std::vector<Vec> body;   // the points of the skin and the flesh under it
+        std::vector<Vec> body;   // the points of the skin under it (not what hangs out of its cuts)
         std::vector<Vec> edge;   // points along its torn edges
         Vec up{0.0f, 0.0f, 1.0f};     // along the body, any length
         Vec front{0.0f, -1.0f, 0.0f};
@@ -29,7 +29,7 @@ public:
 
     // `down`: gravity less the piece's own speeding up, `air` the wind less its speed, both turned into its space. `ground` too.
     void step(float seconds, float time, const Vec& down, const Vec& air, const Plane* ground, float wet);
-    void knock(const Vec& at, const Vec& speed, float radius) { sheet_.knock(at, speed, radius); still_ = 0.0f; }
+    void knock(const Vec& at, const Vec& speed, float radius) { sheet_.knock(at, speed, radius); still_ = lain_ = 0.0f; }
     // It has lain without moving for a while: no more steps until it is knocked.
     bool still() const { return still_ > 0.6f; }
 
@@ -43,7 +43,8 @@ private:
     Sheet sheet_;
     Shapes shapes_;
     std::vector<Vec> off_, turns_;
-    float still_ = 0.0f;
+    Vec down_;
+    float still_ = 0.0f, lain_ = 0.0f;
 };
 
 }  // namespace colony::cloth

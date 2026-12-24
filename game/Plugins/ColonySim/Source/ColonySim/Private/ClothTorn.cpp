@@ -12,6 +12,7 @@ namespace {
 constexpr float kTornTwoPi = 6.2831853f;
 constexpr float kTornPast = 0.05f;    // metres the shell goes on past the torn edge, for the threads on it
 constexpr float kTornStill = 0.035f;  // m/s: slower than this it has come to rest
+constexpr float kTornLain = 1.6f;     // seconds after which it rests, whatever still trembles
 
 float tornTurn(float a, float b) {
     const float u = std::atan2(b, a) / kTornTwoPi;
@@ -20,7 +21,8 @@ float tornTurn(float a, float b) {
 }  // namespace
 
 bool TornCloth::start(const Start& in) {
-    still_ = 0.0f;
+    still_ = lain_ = 0.0f;
+    down_ = {};
     off_.clear();
     turns_.clear();
     shell_ = {};
@@ -167,13 +169,13 @@ bool TornCloth::start(const Start& in) {
         for (const Vec& p : edge) {
             far = std::min(far, distance(p, at));
         }
-        const float k = far / (0.055f * in.scale);
-        shell_.reach[n] = in.scale * (0.007f + 0.085f * std::exp(-k * std::sqrt(k)));
+        const float k = far / (0.075f * in.scale);
+        shell_.reach[n] = in.scale * (0.014f + 0.17f * std::exp(-k * std::sqrt(k)));
         shell_.points[n].at = shell_.origin + shell_.x * at.x + shell_.y * at.y + shell_.z * at.z;
         shell_.points[n].bones[0] = 0;
         shell_.points[n].weights[0] = 1.0f;
     }
-    shell_.fit = {0.055f, -1.0f};
+    shell_.fit = {0.055f, -1.0f, 0.1f};
     std::vector<Vec> worn(count);
     for (size_t n = 0; n < count; ++n) {
         worn[n] = shell_.points[n].at;
@@ -221,7 +223,15 @@ void TornCloth::step(float seconds, float time, const Vec& down, const Vec& air,
     for (int k = 0; k < steps; ++k) {
         sheet_.step(each, time + each * static_cast<float>(k), wind, shapes_, wet, 6);
     }
-    still_ = sheet_.fastest() < kTornStill ? still_ + seconds : 0.0f;
+    // The piece lies: so does its cloth, soon.
+    const Vec change = down - down_;
+    lain_ = dot(change, change) < 4.0f && dot(air, air) < 0.09f ? lain_ + seconds : 0.0f;
+    down_ = down;
+    if (lain_ > 0.35f) {
+        sheet_.calm(std::min(0.45f, 0.5f * (lain_ - 0.35f)));
+    }
+    // (What is caught between the piece and the ground never quite agrees with both: it has had its time.)
+    still_ = sheet_.fastest() < kTornStill || lain_ > kTornLain ? still_ + seconds : 0.0f;
 }
 
 void TornCloth::finish() {

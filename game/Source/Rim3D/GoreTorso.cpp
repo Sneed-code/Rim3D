@@ -1236,10 +1236,6 @@ bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes,
 				Mesh->CreateMeshSection(Section, Raw.P, Raw.I, N, Raw.Plane, Raw.Tissue, SkinRG, SkinB, Raw.C, TArray<FProcMeshTangent>(), false);
 				Mesh->SetMaterial(Section, GoreCutMaterial());
 				SkinPart = Mesh;
-				if (Rag)
-				{
-					Rag->AddUnder(Raw.P);
-				}
 			}
 			if (!SkinPart)
 			{

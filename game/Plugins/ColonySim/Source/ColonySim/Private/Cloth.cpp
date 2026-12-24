@@ -371,7 +371,7 @@ void Sheet::wear(const std::vector<Vec>& worn, const std::vector<float>& reach, 
     }
     for (Bend& bend : bends_) {
         const Vec c = worn[static_cast<size_t>(bend.a)] + worn[static_cast<size_t>(bend.b)] - worn[static_cast<size_t>(bend.m)] * 2.0f;
-        bend.rest = length(c);
+        bend.rest = length(c) * fit.keep;
     }
     held_.assign(count, 0);
     for (size_t n = 0; n < count; ++n) {
@@ -622,6 +622,12 @@ void Sheet::knock(const Vec& at, const Vec& speed, float radius) {
             const float share = 1.0f - far / radius;
             v_[n] = v_[n] + speed * (share * share * (3.0f - 2.0f * share));
         }
+    }
+}
+
+void Sheet::calm(float share) {
+    for (Vec& v : v_) {
+        v = v * (1.0f - share);
     }
 }
 

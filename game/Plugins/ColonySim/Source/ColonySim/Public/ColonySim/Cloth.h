@@ -146,6 +146,7 @@ constexpr float kWindMetres = 4.2f;
 struct Fit {
     float slack = 0.0f;
     float inner = -1.0f;
+    float keep = 1.0f;  // the share of its sewn roundness it keeps of itself (0: limp, it lies flat where it can)
 };
 
 class COLONY_API Sheet {
@@ -180,6 +181,8 @@ public:
     void knock(const Vec& at, const Vec& speed, float radius);
     // The speed of its fastest point against where it is carried, m/s: near 0 it lies still and needs no more steps.
     float fastest() const;
+    // Takes speed out of it all: what has lain a while creeps to its rest instead of trembling on.
+    void calm(float share);
 
     void step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps);
 
