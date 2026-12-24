@@ -22,3 +22,5 @@ frame rate.
 Not done: bare fists still use the old swing.
 Seen in the film and left: after a warhammer blow the man hit steps back up while the hammer is still low, so his shin
 can touch its head; the third gladius blow still ends close, legs almost touching.
+Held fire over a whole magazine (30 to 60 rounds since the real reloads) no longer climbs past 5 degrees: machine pistol and
+LMG kick settles after the first shots.

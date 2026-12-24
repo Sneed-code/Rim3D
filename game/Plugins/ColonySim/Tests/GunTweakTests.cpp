@@ -200,13 +200,11 @@ TEST_CASE("Gun changes: held player fire settles below the kick cap and recovers
         auto sim = gtSim();
         const Entity pawn = gtPawn(*sim, 10, 40, gun);
         auto& combat = sim->combat();
-        int stored = 0, size = 0, left = 0, from = 0;
-        const bool hasStore = combat.shotStore(pawn, stored, size, left, from);
-        GT_REQUIRE(hasStore);
+        const int size = combat.magazineSize(pawn);  // the whole magazine, held down
         GT_REQUIRE(size > 1);
         int shots = 0;
         float up = 0.0f, side = 0.0f;
-        for (int step = 0; step < 250 && shots < size; ++step) {
+        for (int step = 0; step < 1500 && shots < size; ++step) {
             if (combat.shotReadyIn(pawn) == 0) {
                 sim->submit(ShootCommand{pawn, kNoEntity, 70.5f, 40.5f, 1.45f, true});
             }
