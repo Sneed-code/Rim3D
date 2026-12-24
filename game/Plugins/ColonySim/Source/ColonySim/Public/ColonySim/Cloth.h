@@ -187,7 +187,7 @@ private:
 struct Rules {
     std::vector<Fabric> fabrics;
     std::vector<Hang> hangs;
-    const Fabric* fabric(const std::string& name) const;
+    COLONY_API const Fabric* fabric(const std::string& name) const;
     int hang(const std::string& name) const;  // -1: none
 };
 COLONY_API bool readRules(const std::string& json, Rules& out, std::string& error);
