@@ -56,6 +56,21 @@ std::vector<pairfit::Touch> motionTouches(const Def& def) {
     return out;
 }
 
+std::vector<pairfit::Touch> motionStrokes(const Def& def) {
+    std::vector<pairfit::Touch> out;
+    for (size_t i = 0; i < def.count("strokes"); ++i) {
+        const std::string at = "strokes." + std::to_string(i) + ".";
+        pairfit::Touch t;
+        t.hand = def.text((at + "hand").c_str()) == "right" ? 1 : 0;
+        t.from = static_cast<float>(def.number((at + "from").c_str(), 0.0));
+        t.to = static_cast<float>(def.number((at + "to").c_str(), 0.0));
+        if (t.to > t.from) {
+            out.push_back(t);
+        }
+    }
+    return out;
+}
+
 JobType motionJob(const std::string& name) {
     for (int i = 0; i <= static_cast<int>(JobType::LoadBoat); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
@@ -116,6 +131,7 @@ MotionBook MotionBook::read(const DefDatabase& defs) {
         m.partnerTurn = static_cast<float>(def.number("partnerTurn", 0.0));
         m.closer = static_cast<float>(def.number("closer", 0.0));
         m.touches = motionTouches(def);
+        m.strokes = motionStrokes(def);
         for (size_t i = 0; i < def.count("jobs"); ++i) {
             const JobType job = motionJob(def.textAt("jobs", i));
             if (job != JobType::None) {

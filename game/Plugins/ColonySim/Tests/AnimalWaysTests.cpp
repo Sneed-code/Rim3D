@@ -10,6 +10,7 @@
 #include "ColonySim/Health.h"
 #include "ColonySim/Husbandry.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
@@ -441,6 +442,7 @@ struct WaysPetScene {
         entt::registry& reg = sim->things().registry();
         (void)reg.get_or_emplace<Colonist>(person);
         sim->jobs().addWorker(person);
+        reg.emplace_or_replace<PawnLooks>(person);
         reg.emplace_or_replace<Faction>(person, Faction{kPlayerFaction});
         reg.emplace_or_replace<Faction>(pet, Faction{kPlayerFaction});
         Animal& a = reg.get<Animal>(pet);
@@ -474,12 +476,51 @@ struct WaysPetScene {
 }  // namespace
 
 TEST_CASE("Animal ways: a tame dog or cat comes to a colonist to be petted, and it cheers them up") {
+    int knelt = 0;
     for (const char* kind : {"Husky", "LabradorRetriever", "GermanShepherd", "ShibaInu", "Cat"}) {
         CAPTURE(kind);
         WaysPetScene s(kind);
         WAYS_REQUIRE((s.pet != kNoEntity && s.person != kNoEntity));
         WAYS_REQUIRE(s.runUntil(AnimalMode::Petted, 5 * kSecondsPerDay));
         CHECK(s.visits == 1);
+        // Side on, and one with nothing to do goes down on a knee beside it for as long as it stays.
+        const Position& petAt = s.sim->things().registry().get<Position>(s.pet);
+        const Position& personAt = s.sim->things().registry().get<Position>(s.person);
+        const Posture& stands = s.sim->things().registry().get<Posture>(s.pet);
+        CHECK(std::fabs(stands.facingX * (personAt.x - petAt.x) + stands.facingY * (personAt.y - petAt.y)) < 0.05f);
+        const DefId petIt = waysDefs()->idOf("Motions", "PetIt");
+        WAYS_REQUIRE(petIt.valid());
+        const auto petted = [&](float& sync, float& reach) {
+            Snapshot snap;
+            s.sim->writeSnapshot(snap);
+            for (const ThingView& v : snap.things) {
+                if (v.id == s.person && v.motion >= 0 && snap.motions[static_cast<size_t>(v.motion)].def == petIt) {
+                    const MotionView& m = snap.motions[static_cast<size_t>(v.motion)];
+                    CHECK(m.with == s.pet);
+                    CHECK(m.placed);
+                    sync = m.sync;
+                    reach = std::sqrt((m.x - petAt.x) * (m.x - petAt.x) + (m.y - petAt.y) * (m.y - petAt.y));
+                    return true;
+                }
+            }
+            return false;
+        };
+        float sync = -1.0f;
+        float reach = 0.0f;
+        if (s.sim->things().registry().get<Worker>(s.person).job.type != JobType::Wait) {
+            CHECK(!petted(sync, reach));  // at work or in bed it carries on
+            continue;
+        }
+        ++knelt;
+        CHECK(petted(sync, reach));
+        CHECK(sync < 0.1f);
+        CHECK(reach > 0.4f);
+        CHECK(reach < 0.62f);
+        for (int i = 0; i < 270; ++i) {
+            s.sim->step();
+        }
+        CHECK(petted(sync, reach));
+        CHECK(sync == doctest::Approx(9.0f).epsilon(0.02));
         CHECK(waysApart(*s.sim, s.pet, s.person) < 1.7f);
         CHECK(!s.sim->animals().hostile(s.pet));
         const Mood& mood = s.sim->things().registry().get<Mood>(s.person);
@@ -488,6 +529,7 @@ TEST_CASE("Animal ways: a tame dog or cat comes to a colonist to be petted, and 
         WAYS_REQUIRE((s.runUntil(AnimalMode::Idle, 600) || s.runUntil(AnimalMode::Wander, 600)));
         CHECK(waysAnimal(*s.sim, s.pet).enemy == kNoEntity);
     }
+    CHECK(knelt >= 3);
 }
 
 TEST_CASE("Animal ways: a visit to be petted is saved, and cows and wild cats don't make one") {

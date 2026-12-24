@@ -217,7 +217,7 @@ struct AnimalRules {
     float youngShare = 0.25f;      // of a herd's members after the second, the share that are young
     int nuzzleRange = 40;          // metres a tame animal goes to a person to be petted
     int nuzzleWalkSeconds = 900;   // it gives up when it has not caught up with them by then
-    int pettedSeconds = 150;       // how long it is petted
+    int pettedSeconds = 300;       // how long it is petted
     int drinkEvery = 36000;        // game seconds between drinks, about
     int drinkSeconds = 240;
     int drinkRadius = 45;          // cells it looks for water within
@@ -555,6 +555,7 @@ private:
     bool bankCell(CellPos c) const;
     bool startDrink(Entity e, Animal& a, const Kind& kind, Rng& rng);
     void faceToward(Entity e, float x, float y);
+    void standSideOn(Entity e, float x, float y);
     void lookUp(Entity e, Animal& a, float x, float y, int64_t seconds);
     void callHerd(Entity leader, const Animal& a);
     void herdPlace(Entity e, const Kind& kind, const Animal& a, float& dx, float& dy) const;

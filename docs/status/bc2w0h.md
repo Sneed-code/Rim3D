@@ -13,19 +13,25 @@ bed gets sleepers up at once. On equal joy pawns now vary their pastime instead 
 and mattress heights), art (broom, fishing rod, ukulele; 18 clips cut by `tools/mocap/game_prep.py`). Detail:
 `docs/design/mocap-clips.md` "In the game". Contains branch 58ea81 (the clips' registrations): don't merge that one again.
 
+Third round (12-24), on top of `mks6fz-sky` and 58ea81 (6d59fbbc): petting a dog or cat (it stands side on, the person kneels and strokes its
+back at any height; the visit lasts 10 seconds at 1x instead of 5), hands on the table while chatting at one, and the remade
+operation with hands on the patient. The ten festival clips are only registered here; claude/project-thread-8739yj plays them.
+
 **No PR until the coordinator says the line is clear. Never compiled in Unreal, never seen in the game.**
 
-**Tests:** all ten Linux and Windows parts pass on c5ec5dab (run 51093448132); only notes changed after. The test "Jinx sends
-the good news by himself over a year" got another seed: it counted on luck, and colonists spend their free time differently
-now.
+**Tests:** the related tests pass locally (298 cases, animals, motions, recreation, jobs, saves), `uecheck` and `check_defs` clean. Full Linux
+and Windows run: see the last run of `sim.yml` on this branch.
 
 **Before the PC test**, copy to `C:\Dev\Rim3D` (and the tested folder):
 - project files `Mocap/clean/<Name>/<Name>.fbx` to `game\Saved\Mocap\<Name>\` (all, incl. the 18 cut for the game: `Bed*`,
   `FloorGetUp`, `SitDown`, `StandUp`, `Pair*B`, `PairHugA`, `Sofa*`, `*Long`, `LiftWounded`);
 - project files `bc2w0h/Tool_Broom`, `Tool_FishingRod` and `Tool_Ukulele` to `assets\raw\codex\`.
+- **copied again** (same names, new files 12-24): `PairSurgery` and `PairSurgeryPartner`. The PC has the old ones from 12-23. New: `PetAnimal`,
+  `SeatedIdle` and the ten festival clips.
 Then the art steps for clips and codex art run by themselves. Without the files the old motions play.
 
-**Only Unreal can prove:** the hips' height over seats and mattresses on the MetaHuman body (`PawnHipsOverSeatCm`), the
+**Only Unreal can prove:** the hand on a real dog's or cat's back and the step up to it, hands on a table's top, the surgeon's reach
+from beside the bed, the hips' height over seats and mattresses on the MetaHuman body (`PawnHipsOverSeatCm`), the
 broom and shovel in both fists, the rod's float on the water and the ukulele in the hands, a wounded pawn riding up on the
 new lift, the pick and hammer in the new swings, blends between clip and walk, tall and short
 bodies at a bench, clothes in the new poses. Smokes: `load`, `hud`, `newgame`, `motion`.
