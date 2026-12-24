@@ -810,6 +810,10 @@ TEST_CASE("Fighters: a fighter whose shots go into a crest in front of a crouche
     for (int x = 39; x <= 41; ++x) {  // a short rise: from a few metres to the side the shots clear it
         sim->editMap().setGroundHeight(CellPos{x, 52, 0}, 0.85f);
     }
+    for (int x = 38; x <= 41; ++x) {  // dug earth with sharp edges: over a smooth rise most shots clear it anyway
+        sim->editMap().setFirm(CellPos{x, 51, 0}, Map::kFirmWorks, true);
+        sim->editMap().setFirm(CellPos{x, 52, 0}, Map::kFirmWorks, true);
+    }
     const Entity fighter = fightTestPawn(*sim, 40, 34, "Gun_BoltActionRifle");
     const Entity enemy = fightTestPawn(*sim, 40, 54);  // unarmed, kept crouched where it is: 1.5 m behind the crest
     fightTestHostile(*sim, enemy);
