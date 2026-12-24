@@ -270,6 +270,40 @@ TEST_CASE("the insect lair: one sees into it through its mouth only") {
     CHECK(map.apart(x, y, kDeep, x, y, kDeep) == 0.0f);
 }
 
+TEST_CASE("the insect lair: a shot that starts or ends right at the mouth comes to an end") {
+    const std::unique_ptr<Sim> sim = lairSim();
+    const Map& map = sim->map();
+    LAIR_REQUIRE(map.hasDeepLevel());
+    const InsectLair& lair = map.lair();
+    LAIR_REQUIRE(!lair.seam().empty());
+    // Lines along the way in, from a hair before the edge of the two levels (and a hair past it) to some way beyond.
+    const CellPos hole = lair.entrance();
+    const float dx = static_cast<float>(lair.mouthDx());
+    const float dy = static_cast<float>(lair.mouthDy());
+    float x = static_cast<float>(hole.x) + 0.5f;
+    float y = static_cast<float>(hole.y) + 0.5f;
+    x -= dx * lair.pastSeam(x, y);
+    y -= dy * lair.pastSeam(x, y);
+    const float z = map.groundHeight(hole) + 1.4f;
+    int through = 0;
+    for (const float side : {0.0f, 0.31f, -0.47f}) {
+        for (int hair = -40; hair <= 40; ++hair) {
+            const float off = static_cast<float>(hair) * 1.9e-6f * (1.0f + std::fabs(x) * 0.01f);
+            const float ax = x + dx * off + dy * side;
+            const float ay = y + dy * off + dx * side;
+            for (const float reach : {-3.0f, 0.02f, 0.7f, 3.0f}) {
+                for (const int level : {0, kDeep}) {
+                    const TraceHit hit = sim->combat().trace(ax, ay, z, ax + dx * reach, ay + dy * reach, z, level, kNoEntity, CellPos{-1, -1, 0}, false);
+                    CHECK(hit.t >= 0.0f);
+                    CHECK(hit.t <= 1.0f);
+                    ++through;
+                }
+            }
+        }
+    }
+    CHECK(through > 1000);
+}
+
 TEST_CASE("the insect lair: it fills when somebody comes, guards itself, and ends with its queen") {
     const std::unique_ptr<Sim> sim = lairSim();
     LairSystem& life = sim->lair();
