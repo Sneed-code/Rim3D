@@ -429,7 +429,8 @@ def locks(V, F, N, W, f, B, way, length, width, row, sheet, lift=0.25, fall=0.5,
         Q.append(q)
         S.append(unit(side + S[-1]))
         NN.append(unit(nx - d * np.sum(nx * d, 1)[:, None] * 0.7))
-        a = (1 - hold) * k
+        # A tip that comes to lie on another limb than the root's stays with its own, or it stretches between the two.
+        a = ((1 - hold) * k * ease(0.05, 0.30, np.minimum(w0, sw[i]).sum(1)))[:, None]
         WW.append(w0 * (1 - a) + sw[i] * a)
     R, C = sheet["rows"], sheet["cols"]
     col = rng.integers(0, C - 2, n)

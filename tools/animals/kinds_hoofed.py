@@ -461,7 +461,7 @@ def muffalo(x):
     h.horns([(.08, -1.70, 1.60, .055), (.21, -1.70, 1.61, .056), (.33, -1.72, 1.64, .048), (.415, -1.76, 1.74, .036), (.42, -1.80, 1.86, .020), (.385, -1.81, 1.95, .005)], (0.050, 0.044, 0.038), (0.014, 0.012, 0.012), rings=(9, 0.05))
     sh = h.sheet([((0.20, 0.225, 0.26), (0.46, 0.50, 0.555), dict(hair=60)), ((0.15, 0.165, 0.19), (0.34, 0.37, 0.415), dict(hair=60)), ((0.11, 0.118, 0.13), (0.235, 0.25, 0.275), dict(hair=60)), ((0.28, 0.305, 0.34), (0.58, 0.61, 0.65), dict(hair=52))])
     ox_wool(h, sh, mane=0.21, body=0.15, skirt=0.24, dark=2, mid=1, pale=3)
-    h.move(walk="WalkSlow", lift=0.7)
+    h.move(walk="WalkSlow", lift=0.42)
 
 
 def ox_wool(h, sh, mane, body, skirt, dark, mid, pale, bare=None, beard=0.30, many=1.0, light=0.10, tuft=0.30, saddle=None, wide=0.062):
@@ -482,7 +482,8 @@ def ox_wool(h, sh, mane, body, skirt, dark, mid, pale, bare=None, beard=0.30, ma
     def length(q):
         f = front(q)
         a = (body * (1 - f) + mane * f) * (1 - 0.35 * (q.head > 0.5)) * (1 - 0.6 * (q.head > 0.4) * ease(9, 5, q.eye)) + skirt * np.clip(low(q), 0, 1) + beard * 0.55 * (q.jaw > 0.35)
-        return np.minimum(a, 0.80 * q.p[:, 2] - 0.04 * knee)
+        inner = ease(0.08, 0.25, q.leg) * ease(0.0, 0.35, -q.n[:, 0] * np.sign(q.p[:, 0]))  # short between the legs, where they swing
+        return np.minimum(a, 0.80 * q.p[:, 2] - 0.04 * knee) * (1 - 0.7 * inner)
     def row(q):
         a = np.where(q.rng.random(len(q.p)) < 0.32, mid, 0)
         a = np.where(q.rng.random(len(q.p)) < light * (q.p[:, 2] > knee * 1.5), pale, a)
@@ -512,7 +513,7 @@ def yak(x):
     h.horns([(.08, -1.70, 1.61, .050), (.24, -1.70, 1.64, .050), (.41, -1.74, 1.67, .044), (.55, -1.83, 1.79, .035), (.585, -1.88, 1.97, .024), (.52, -1.86, 2.13, .013), (.46, -1.83, 2.20, .003)], (0.20, 0.17, 0.135), (0.022, 0.019, 0.018), rings=(7, 0.04))
     sh = h.sheet([((0.15, 0.115, 0.095), (0.335, 0.245, 0.185), dict(hair=60)), ((0.115, 0.095, 0.085), (0.235, 0.175, 0.145), dict(hair=60)), ((0.095, 0.082, 0.078), (0.185, 0.150, 0.132), dict(hair=60)), ((0.20, 0.145, 0.11), (0.47, 0.34, 0.25), dict(hair=52))])
     ox_wool(h, sh, mane=0.18, body=0.15, skirt=0.42, dark=2, mid=1, pale=3, beard=0.16, tuft=0.42)
-    h.move(walk="WalkSlow", lift=0.7)
+    h.move(walk="WalkSlow", lift=0.42)
 
 
 def boss(q):
@@ -556,7 +557,7 @@ def muskox(x):
     sh = h.sheet([((0.17, 0.135, 0.105), (0.37, 0.285, 0.205), dict(hair=60)), ((0.135, 0.108, 0.088), (0.27, 0.205, 0.155), dict(hair=60)), ((0.105, 0.088, 0.076), (0.205, 0.160, 0.128), dict(hair=60)), ((0.36, 0.29, 0.22), (0.68, 0.585, 0.46), dict(hair=52))])
     saddle = lambda q: ease(0.34, 0.10, np.abs(q.p[:, 1] - 0.10)) * ease(1.02, 1.16, q.p[:, 2])
     ox_wool(h, sh, mane=0.20, body=0.17, skirt=0.40, dark=2, mid=1, pale=3, beard=0.20, tuft=0.10, bare=lambda p: boss(h.back(p)) + (np.abs(h.back(p)[:, 0]) < 0.02) * boss(h.back(p) + V3([0.03, 0, 0])) > 0.05, saddle=saddle, many=1.2, wide=0.055)
-    h.move(walk="WalkSlow", lift=0.7)
+    h.move(walk="WalkSlow", lift=0.42)
 
 
 # ---- Caribou, sheep, gazelle -----------------------------------------------------------------------------------------------
@@ -776,7 +777,7 @@ def cougar(x):
     face = (h.V[k][::9], h.W[k][::9])
     tail = (h.V[h.of("tail02", "tail03", "tail04", "tail05") > 0.5][::3], h.W[h.of("tail02", "tail03", "tail04", "tail05") > 0.5][::3])
     c = {"Idle": M.small_pose(sk, 6.0, look=0.7), "Walk": M.small_gait(sk, 1.05, 0.52, 0.64, 0.055, (0.25, 0.75, 0.0, 0.5), arch=2.5, level=8),
-         "Gallop": M.small_gait(sk, 0.44, 0.88, 0.26, 0.13, (0.52, 0.64, 0.0, 0.10), arch=17, hop=0.07, pitch=5), "Attack": M.small_act(sk, "Attack", far=0.20), "Hit": M.small_act(sk, "Hit"), "Eating": M.cat_eat(sk),
+         "Gallop": M.small_gait(sk, 0.44, 0.88, 0.26, 0.085, (0.52, 0.64, 0.0, 0.10), arch=13, hop=0.045, pitch=4), "Attack": M.small_act(sk, "Attack", far=0.20), "Hit": M.small_act(sk, "Hit"), "Eating": M.cat_eat(sk),
          "Rest": M.cat_down(sk, *body), "Sleep": M.cat_down(sk, *body, how="sleep"), "Sit": M.cat_down(sk, *body, how="sit"),
          "LieDown": M.cat_down(sk, *body, seconds=1.6, into=lambda t: ease(0, 1, t)), "WakeUp": M.cat_down(sk, *body, seconds=1.3, into=lambda t: ease(1, 0, t)), "Death": M.small_die(sk, *body)}
     for n in ("Walk", "Gallop"):

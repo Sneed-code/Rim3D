@@ -2878,4 +2878,4 @@
 27557644	assets/raw/sketchfab/rim3d-animals-4/clean/Rooster.glb	ise5x4/animals/Rooster.glb
 33660072	assets/raw/sketchfab/rim3d-animals-4/clean/Sheep.glb	ise5x4/animals/Sheep.glb
 29827844	assets/raw/sketchfab/rim3d-animals-4/clean/Squirrel.glb	ise5x4/animals/Squirrel.glb
-37018836	assets/raw/sketchfab/rim3d-animals-4/clean/Yak.glb	ise5x4/animals/Yak.glb
+37018832	assets/raw/sketchfab/rim3d-animals-4/clean/Yak.glb	ise5x4/animals/Yak.glb
