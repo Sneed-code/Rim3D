@@ -623,3 +623,43 @@ nape, its loose back hair must not swing round the head onto the face.
 - Groom streaming reads (HairStrandsDatas.cpp FHairStreamingRequest) capture the asset's bulk data and nothing cancels
   them when a groom is swapped or freed: the game keeps every groom it loads or swaps off for 60 s
   (`Pawns.StrandHairHoldSeconds`, `StrandHairHold`).
+
+## Lifelike long hair (trial, sneed 2026-12-24)
+
+One extra long style, `LongLifelike`, aimed at the strand detail of current big-budget games. **A trial: nothing in the game uses
+it, no existing style changed, and it has only been seen in Blender.** Grown by `tools/makehuman/grow_lifelike.py` from
+`lifelike_styles.json` by the rules in `hair_lifelike.py`. It is apart from `grow_hair.py` and `hair_styles.json` on purpose: a
+change to `grow_hair.py` or `check_hair.py` makes every style on both bodies grow again (about an hour on the PC).
+
+**What it does that the other styles do not**
+
+- The locks are combed over the skull with the depth of hair that is really under them, and then left to hang until they
+  rest on neck, shoulders and back. Some fall in front of the shoulder, more on one side than on the other.
+- Strands blend between the locks round their root: one smooth sheet at the crown, big locks (about 250) further down, points
+  at the ends because strands in a lock differ in length.
+- A crooked parting that some strands cross, strays, flyaways, 5,200 fine short hairs along the hairline.
+- **The waves are in the drawn strands, not in the guides.** The guides hang straight, so the physics never has to hold a wave up;
+  waved guides either straightened out or crimped when they moved. Each strand keeps its place relative to its guide.
+- Locks that would hang over the face are left out of the blend (27 of 1,900).
+
+**The film's movement is a stand-in.** It was worked out by a small solver outside Unreal (gravity, length, touching the moving
+skin and top, neighbours that keep together). Unreal's own hair physics moves the same guides in the game and will not match it
+exactly. Measured on every third frame against the real triangles, 24,000 points a frame: under 0.03 percent of the points inside
+the body in most frames, 0.17 percent at worst, in the deep bow where hair is pinched between arm and ribs.
+
+**Detail by distance (a plan, costs are ESTIMATES until measured in Unreal).** The basis is one MetaHuman groom with physics
+in close-up, measured at 9 to 13 ms (2026-11-20).
+
+| Distance | Strands | Points | Width | Estimated GPU time, one person |
+|---|---|---|---|---|
+| Close-up, under 2 m | 76,000 | 3.0 million | x1 | 12 to 16 ms |
+| 2 to 5 m | 26,600 (35 %) | 0.5 million | x1.7 | 3 to 5 ms |
+| 5 to 10 m | 9,100 (12 %) | 0.12 million | x2.9 | 1 to 2 ms |
+| Beyond 10 m | the wig there is now | | | next to nothing |
+
+The current LongStraight with its undercoat has 2.4 million points. The full version is for one or two people at a time.
+
+**To put it in the game** (after sneed says yes): grow it on both bodies after `hair-grow` in an art step of its own (hair-grow
+removes files of styles it does not know, so the step writes to its own folder), import with the three levels above, add it
+to `hair_grooms.json` and the creator's hair list, then measure milliseconds, face cover and flicker on the PC. Not done yet: a
+version under a hat, the men's body, and a scalp tint under the parting.

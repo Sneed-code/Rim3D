@@ -1,0 +1,17 @@
+{
+  "comment": "Styles of tools/makehuman/hair_lifelike.py, grown by grow_lifelike.py. Apart from hair_styles.json on purpose: grow_hair.py grows everything in that file its own way.",
+  "styles": {
+    "LongLifelike": {
+      "comment": "sneed 2026-12-24, a trial beside the other styles: one long loose style built like a real head of hair (hair_lifelike.py): layers, locks that open from a smooth crown, strays, flyaways, fine hairs at the hairline. Lengths in metres, to: where it ends as a share of the body's height.",
+      "count": 76000, "guides": 1900, "segment": 0.0125, "reach": 0.72, "to": 0.62,
+      "part": "side", "part_offset": 0.012, "part_fill": 1.6, "part_cross": 0.0022, "hairline_soft": 7.0,
+      "skin": 0.0014, "rise": 0.85, "lift": 0.0085, "layer_rate": 0.10, "turn": 0.022,
+      "front_left": 0.85, "front_right": 0.45,
+      "locks": 250, "lock_pull": 0.72, "wave": 0.011, "wave_period": 0.185,
+      "blend_root": 0.012, "blend_fall": 0.085, "clump": 0.76, "lock_radius": 0.0036,
+      "wander": 0.0011, "crimp": 0.00022, "strays": 0.05, "stray_size": 0.0055, "flyaways": 0.022, "fly_size": 0.012,
+      "face_layer": 0.055, "lock_length": 0.016, "taper": 0.42, "taper_power": 1.6,
+      "baby": 5200, "width": 0.00007
+    }
+  }
+}
