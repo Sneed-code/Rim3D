@@ -153,11 +153,15 @@ namespace
 		}
 	}
 
-	/** How a plant holds on (PlantModels.json "attach"): from its foot, hanging, or stuck to a trunk that carries it. */
-	enum class EPlantArtHold : uint8 { Foot, Hangs, Stuck };
+	/** How a plant holds on (PlantModels.json "attach"): from its foot, hanging, stuck to a trunk that carries it, or lying still (its "still": logs, stumps, litter). */
+	enum class EPlantArtHold : uint8 { Foot, Hangs, Stuck, Lies };
 
-	EPlantArtHold PlantArtHoldOf(const FString& Attach)
+	EPlantArtHold PlantArtHoldOf(const FString& Attach, bool bStill)
 	{
+		if (bStill)
+		{
+			return EPlantArtHold::Lies;
+		}
 		if (Attach == TEXT("CanopyHang"))
 		{
 			return EPlantArtHold::Hangs;
@@ -178,7 +182,7 @@ namespace
 		{
 			// Sizes in steps of a quarter, so a few hundred materials do for all: the wind can't tell 4 m from 4.4 m.
 			const int32 Step = FMath::RoundToInt32(FMath::Loge(FMath::Max(HeightCm, 10.0f) / 10.0f) / FMath::Loge(1.25f));
-			const TCHAR* const HoldName = Hold == EPlantArtHold::Hangs ? TEXT("h") : (Hold == EPlantArtHold::Stuck ? TEXT("s") : TEXT("f"));
+			const TCHAR* const HoldName = Hold == EPlantArtHold::Hangs ? TEXT("h") : (Hold == EPlantArtHold::Stuck ? TEXT("s") : (Hold == EPlantArtHold::Lies ? TEXT("l") : TEXT("f")));
 			const FString Name = FString::Printf(TEXT("MI_%s_%s%d"), *Material, HoldName, Step);
 			if (UMaterialInstanceConstant** Known = Made.Find(Name))
 			{
@@ -221,6 +225,7 @@ namespace
 			Set(TEXT("UseOpacity"), bLeaf ? 1.0f : 0.0f);
 			Set(TEXT("Translucency Amount"), bLeaf ? 0.45f : 0.0f);
 			Set(TEXT("Brightness"), 1.0f);
+			Set(TEXT("Rough Map Only"), 1.0f);
 			if (const TPair<float, FLinearColor>* Look = Tints.Find(Tint))
 			{
 				Set(TEXT("Dry"), Look->Key);
@@ -230,9 +235,9 @@ namespace
 			const float Height = 10.0f * FMath::Pow(1.25f, static_cast<float>(Step));
 			const float Tall = FMath::Clamp((FMath::Loge(Height) - FMath::Loge(80.0f)) / (FMath::Loge(800.0f) - FMath::Loge(80.0f)), 0.0f, 1.0f);
 			Set(TEXT("Plant Height"), Height);
-			Set(TEXT("Flex"), Hold == EPlantArtHold::Stuck ? 0.0f : FMath::Lerp(0.3f, 0.025f, Tall) * (Hold == EPlantArtHold::Hangs ? 1.6f : 1.0f));
+			Set(TEXT("Flex"), Hold == EPlantArtHold::Stuck || Hold == EPlantArtHold::Lies ? 0.0f : FMath::Lerp(0.3f, 0.025f, Tall) * (Hold == EPlantArtHold::Hangs ? 1.6f : 1.0f));
 			Set(TEXT("Branch"), Hold == EPlantArtHold::Foot ? FMath::Clamp((Height - 100.0f) / 250.0f, 0.0f, 1.0f) : 0.0f);
-			Set(TEXT("Leaf"), bLeaf ? 1.0f : 0.0f);
+			Set(TEXT("Leaf"), bLeaf ? (Hold == EPlantArtHold::Lies ? 0.08f : 1.0f) : 0.0f);
 			Set(TEXT("Hang"), Hold == EPlantArtHold::Hangs ? 1.0f : 0.0f);
 			UMaterialEditingLibrary::UpdateMaterialInstance(Instance);
 			bSaved = PlantArtSave(Instance) && bSaved;
@@ -337,7 +342,7 @@ int32 UPlantArtCommandlet::Main(const FString& Params)
 	for (const auto& Species : Root->GetObjectField(TEXT("species"))->Values)
 	{
 		const TSharedPtr<FJsonObject> Kind = Species.Value->AsObject();
-		const EPlantArtHold Hold = PlantArtHoldOf(Kind->GetStringField(TEXT("attach")));
+		const EPlantArtHold Hold = PlantArtHoldOf(Kind->GetStringField(TEXT("attach")), Kind->HasField(TEXT("still")));
 		for (const auto& Age : Kind->GetObjectField(TEXT("ages"))->Values)
 		{
 			for (const TSharedPtr<FJsonValue>& Model : Age.Value->AsArray())

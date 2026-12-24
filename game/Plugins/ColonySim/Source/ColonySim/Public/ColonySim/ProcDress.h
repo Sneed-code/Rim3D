@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ColonySim/Api.h"
+#include "ColonySim/PlantLibrary.h"
 
 #include <array>
 #include <cstddef>
@@ -32,6 +33,10 @@ struct ProcPiece {
     uint8_t wet = 0;
     uint8_t weather = 0;  // rust, soot or wear
     uint8_t tint = 128;
+    // A plant thing (a vine, a fern on a trunk, a log, litter): its forest group plus 1, 0 for anything else. The plant library
+    // then picks the model for the spot (PlantLibrary, by dressDrawName); `kind` is what is drawn without it.
+    uint8_t draw = 0;
+    PlantAttach attach = PlantAttach::Ground;  // how it is held; TrunkSide faces outward along yawDeg
     int32_t holder = -1;  // cell index, for Tree and Building
     float x = 0.0f;
     float y = 0.0f;
@@ -42,8 +47,16 @@ struct ProcPiece {
     float sx = 1.0f;
     float sy = 1.0f;
     float sz = 1.0f;
+    float reach = 0.0f;  // CanopyHang: metres from z up to where it hangs from
     bool operator==(const ProcPiece&) const = default;
 };
+
+// The name a piece's `draw` asks the plant library by ("Epiphyte"), or "" for a piece that is no plant.
+COLONY_API const char* dressDrawName(uint8_t draw);
+
+// The library's model for a piece, of a kind that is held the way the piece is (a hanging vine hangs, a climbing one climbs).
+// Not valid() for what is no plant, or when nothing fits: draw the piece's own `kind`.
+COLONY_API PlantPick dressPick(const PlantLibrary& library, const PlantSites& sites, const ProcPiece& piece, uint64_t seed);
 
 // The cosmetic pieces of a generated map in chunks of 32 m, as TerrainDress keeps the rock kit's. Made again from the seed
 // when a save is loaded, never saved and never in the state hash. Each step looks over some of the chunks, so a felled
