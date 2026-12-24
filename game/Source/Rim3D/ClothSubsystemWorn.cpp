@@ -11,7 +11,9 @@
 #include "ColonySim/Unclip.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "Containers/StaticArray.h"
@@ -46,6 +48,8 @@ namespace
 	constexpr float ClothWornEase = 0.5f;
 	/** Past this many metres from the camera clothes move at half the steps. */
 	constexpr float ClothWornFine = 4.5f;
+	/** The most shells that move with Gfx.ClothWorn at Low: two or three people's clothes. */
+	constexpr float ClothWornFew = 12.0f;
 	/** Holes, burns and wear are drawn on people within so many metres. */
 	constexpr float ClothMarkedNear = 20.0f;
 	/** Bodies whose garments are remembered; those not worn for a minute go first. */
@@ -111,6 +115,34 @@ namespace
 			Out.limbs[Limb].to = ClothWornMetres(At(Ends[Limb][1]));
 		}
 		return Out;
+	}
+
+	/** What hangs on the wearer (a rifle on the back, a holster, a pack) as bars, so that a cape lies over it. */
+	void ClothWornGear(const ASimPawnActor& Wearer, std::vector<colony::cloth::Capsule>& Out)
+	{
+		TInlineComponentArray<UStaticMeshComponent*> Things(&Wearer);
+		for (const UStaticMeshComponent* const Thing : Things)
+		{
+			const UStaticMesh* const Asset = Thing->IsVisible() && !Thing->bHiddenInGame ? Thing->GetStaticMesh() : nullptr;
+			if (!Asset)
+			{
+				continue;
+			}
+			const FBox Box = Asset->GetBoundingBox();
+			const FVector Size = Box.GetSize() * Thing->GetComponentScale().GetAbs();
+			const int32 Long = Size.X >= Size.Y && Size.X >= Size.Z ? 0 : Size.Y >= Size.Z ? 1 : 2;
+			if (Size[Long] < 8.0 || Size[Long] > 180.0)
+			{
+				continue;  // a buckle, or nothing that is worn
+			}
+			const double Across = 0.5 * FMath::Min(Size[(Long + 1) % 3], Size[(Long + 2) % 3]);
+			FVector End = FVector::ZeroVector;
+			End[Long] = 0.5 * Box.GetSize()[Long];
+			const FTransform& Where = Thing->GetComponentTransform();
+			// (A cape keeps its own room off all of these.)
+			const float Round = FMath::Max(0.01f, static_cast<float>(Across * 0.01) - 0.03f);
+			Out.push_back({ClothWornMetres(Where.TransformPosition(Box.GetCenter() - End)), ClothWornMetres(Where.TransformPosition(Box.GetCenter() + End)), Round, Round});
+		}
 	}
 }
 
@@ -306,7 +338,7 @@ UClothSubsystem::FDressed* UClothSubsystem::DressedOf(const USkeletalMesh& Mesh,
 	return &Made;
 }
 
-void UClothSubsystem::GatherWorn(const FVector& Eye, float Metres)
+void UClothSubsystem::GatherWorn(const FVector& Eye, float Metres, bool bFew)
 {
 	bDressedOne = false;
 	for (const TUniquePtr<FWorn>& One : Worn)
@@ -320,7 +352,7 @@ void UClothSubsystem::GatherWorn(const FVector& Eye, float Metres)
 	// What it costs decides how many: a little fewer when it takes too long, back up when there is room.
 	const float Allowed = FMath::Max(0.2f, GClothWornMs.GetValueOnGameThread());
 	const float Took = static_cast<float>(StepSeconds * 1000.0);
-	WornRoom = FMath::Clamp(WornRoom + (Took > Allowed ? -4.0f : Took < 0.6f * Allowed ? 1.0f : 0.0f), 4.0f, static_cast<float>(colony::cloth::kWornSlots));
+	WornRoom = FMath::Clamp(WornRoom + (Took > Allowed ? -4.0f : Took < 0.6f * Allowed ? 1.0f : 0.0f), 4.0f, bFew ? ClothWornFew : static_cast<float>(colony::cloth::kWornSlots));
 	const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
 	const USimSubsystem* const Sim = GetWorld()->GetSubsystem<USimSubsystem>();
 	const float Marked = ClothMarkedNear;
@@ -419,7 +451,7 @@ void UClothSubsystem::GatherWorn(const FVector& Eye, float Metres)
 			if (Has && (*Has)->Dressed == Piece.Dressed && (*Has)->Fabric == Fabric && (*Has)->Under == Under)
 			{
 				(*Has)->bWanted = true;
-				(*Has)->bCoarse = Person.Key > ClothWornFine;
+				(*Has)->bCoarse = bFew || Person.Key > ClothWornFine;
 				continue;
 			}
 			const int32 Slot = Has ? INDEX_NONE : FreeSlots(Count);
@@ -435,7 +467,7 @@ void UClothSubsystem::GatherWorn(const FVector& Eye, float Metres)
 			Free.Under = Under;
 			Free.Slot = Slot;
 			Free.bWanted = true;
-			Free.bCoarse = Person.Key > ClothWornFine;
+			Free.bCoarse = bFew || Person.Key > ClothWornFine;
 			Free.Cloth.start(&Dressed.Shells, *Fabric, Under);
 		}
 	}
@@ -679,20 +711,24 @@ void UClothSubsystem::CarryWorn()
 				One.Cloth.knock(Blow.at, Blow.speed, Blow.radius);
 			}
 		}
-		// The wearer's own body a little in, for the garment is cut close to it; everyone else's as it is.
+		// The wearer's own body a little in, for the garment is cut close to it (all of it and always in the same order, for a cape is
+		// swept along by it); everyone else's as it is.
 		One.Own.clear();
 		One.Others.clear();
+		float Lowest = TNumericLimits<float>::Max();
 		for (size_t N = 0; N < Bodies.size(); ++N)
 		{
 			colony::cloth::Capsule Body = Bodies[N];
+			const bool bMine = BodyOf[N] == One.Wearer;
 			const FVector A(Body.a.x, Body.a.y, Body.a.z);
 			const FVector B(Body.b.x, Body.b.y, Body.b.z);
-			if (FMath::PointDistToSegment(One.Middle * 0.01, A, B) > 1.6 + FMath::Max(Body.ra, Body.rb))
+			if (!bMine && FMath::PointDistToSegment(One.Middle * 0.01, A, B) > 1.6 + FMath::Max(Body.ra, Body.rb))
 			{
 				continue;
 			}
-			if (BodyOf[N] == One.Wearer)
+			if (bMine)
 			{
+				Lowest = FMath::Min(Lowest, FMath::Min(Body.a.z - Body.ra, Body.b.z - Body.rb));
 				Body.ra = 0.92f * (Body.ra - 0.015f);
 				Body.rb = 0.92f * (Body.rb - 0.015f);
 				One.Own.push_back(Body);
@@ -701,6 +737,17 @@ void UClothSubsystem::CarryWorn()
 			{
 				One.Others.push_back(Body);
 			}
+		}
+		const bool bCape = std::any_of(One.Dressed->Shells.begin(), One.Dressed->Shells.end(), [](const colony::cloth::WornShell& Shell) { return Shell.cape; });
+		const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+		const TObjectPtr<ASimPawnActor>* const Wearer = Pawns && bCape ? Pawns->GetPawns().Find(One.Wearer) : nullptr;
+		One.bGround = Wearer && *Wearer;
+		if (One.bGround)
+		{
+			// What it stands or lies on. In a bed or on a table that is under its lowest part, not the floor beside it.
+			const float Foot = static_cast<float>((*Wearer)->GetActorLocation().Z * 0.01);
+			One.Ground = {{0.0f, 0.0f, 1.0f}, Lowest > Foot && Lowest < Foot + 1.2f ? Lowest : Foot};
+			ClothWornGear(**Wearer, One.Own);
 		}
 	}
 }
@@ -718,7 +765,7 @@ void UClothSubsystem::ShowWorn(FWorn& One)
 		Texels[Slot] = FVector4f(Shell.widest, static_cast<float>(static_cast<int32>(Parts.size()) + 8 * Folds), static_cast<float>(Shell.cols + 64 * Shell.rows), One.Share);
 		Texels[Wide + Slot] = FVector4f(Shell.origin.x, Shell.origin.y, Shell.origin.z, Shell.top);
 		Texels[2 * Wide + Slot] = FVector4f(Shell.z.x, Shell.z.y, Shell.z.z, Shell.bottom);
-		Texels[3 * Wide + Slot] = FVector4f(Shell.x.x, Shell.x.y, Shell.x.z, Shell.side);
+		Texels[3 * Wide + Slot] = FVector4f(Shell.x.x, Shell.x.y, Shell.x.z, Shell.gap > 0.0f ? 4.0f + Shell.gap : static_cast<float>(Shell.side));
 		const std::vector<colony::cloth::Vec>& Off = One.Cloth.off(K);
 		const std::vector<colony::cloth::Vec>& Turns = One.Cloth.turns(K);
 		const std::vector<colony::cloth::Vec>& Pushed = One.Cloth.pushed(K);

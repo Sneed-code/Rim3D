@@ -853,6 +853,163 @@ TEST_CASE("Cloth: a shirt sleeps on somebody who stands still, wakes when they m
     CHECK(clothMost(shirt) < 0.09f);
 }
 
+namespace {
+
+// A cape on `clothBody`: closed round the neck but for a gap in front, over the shoulders, down to the shins behind.
+std::vector<WornPoint> clothCape() {
+    std::vector<WornPoint> out;
+    for (int j = 0; j <= 120; ++j) {
+        const float s = static_cast<float>(j) / 120.0f, over = std::min(s / 0.16f, 1.0f), down = std::max(0.0f, (s - 0.16f) / 0.84f);
+        const float radius = 0.07f + 0.16f * over + 0.16f * down, z = 1.53f - 0.07f * over * over - 1.12f * down, half = 2.1f - 0.5f * over;
+        for (int i = 0; i <= 120; ++i) {
+            const float turn = half * (static_cast<float>(i) / 60.0f - 1.0f);  // 0 behind (+y)
+            WornPoint point;
+            point.at = {radius * std::sin(turn), radius * std::cos(turn), z};
+            point.bones[0] = 0;
+            point.weights[0] = 1.0f;
+            out.push_back(point);
+        }
+    }
+    return out;
+}
+
+struct ClothWearer {
+    std::vector<WornBone> bones;
+    std::vector<Capsule> own;
+};
+
+// The whole body turned over forwards by `turn` radians round its middle, and put `at`.
+ClothWearer clothTumble(float turn, const Vec& at) {
+    const float c = std::cos(turn), s = std::sin(turn);
+    WornBone bone;
+    bone.y = {0.0f, c, s};
+    bone.z = {0.0f, -s, c};
+    const Vec middle{0.0f, 0.0f, 0.9f};
+    bone.at = middle + at - bone.y * middle.y - bone.z * middle.z;
+    const auto goes = [&bone](const Vec& p) { return bone.at + bone.x * p.x + bone.y * p.y + bone.z * p.z; };
+    const WornBody body = clothBody();
+    ClothWearer out;
+    out.bones.assign(5, bone);
+    const auto bar = [&](const Vec& a, const Vec& b, float radius) { out.own.push_back({goes(a), goes(b), 0.92f * radius, 0.92f * radius}); };
+    bar({0.0f, 0.0f, 1.0f}, {0.0f, 0.0f, 1.32f}, 0.13f);
+    bar({-0.13f, 0.0f, 1.38f}, {0.13f, 0.0f, 1.38f}, 0.05f);
+    bar({0.0f, 0.0f, 1.42f}, {0.0f, 0.0f, 1.66f}, 0.045f);
+    for (const auto& limb : body.limbs) {
+        bar(limb.from, limb.to, 0.05f);
+    }
+    return out;
+}
+
+// How deep the cape is in the skin, and how far under the ground, metres.
+Vec clothDeep(const WornCloth& cloth, const ClothWearer& wearer) {
+    std::vector<Vec> carried;
+    cloth.shells()[0].carry(wearer.bones, carried);
+    Vec out;
+    for (size_t n = 0; n < carried.size(); ++n) {
+        const Vec p = carried[n] + cloth.off(0)[n];
+        CHECK(std::isfinite(p.x + p.y + p.z));
+        out.y = std::max(out.y, -p.z);
+        for (const Capsule& one : wearer.own) {
+            const Vec bone = one.b - one.a;
+            const float t = std::clamp(dot(p - one.a, bone) / dot(bone, bone), 0.0f, 1.0f);
+            out.x = std::max(out.x, one.ra / 0.92f - distance(p, one.a + bone * t));
+        }
+    }
+    return out;
+}
+
+// Where the middle of its hem is, from the carried place.
+Vec clothHem(const WornCloth& cloth, const ClothWearer& wearer) {
+    std::vector<Vec> carried;
+    const WornShell& shell = cloth.shells()[0];
+    shell.carry(wearer.bones, carried);
+    const size_t n = static_cast<size_t>((shell.rows - 1) * shell.cols + shell.cols / 2);
+    return carried[n] + cloth.off(0)[n];
+}
+
+}  // namespace
+
+TEST_CASE("Cloth: a cape is known by its name or by its shape, and is one open sheet") {
+    const WornBody body = clothBody();
+    std::vector<WornRule> rules;
+    std::string error;
+    CLOTH_REQUIRE(readWornRules(clothText("/../assets/cloth_pieces.json"), rules, error));
+    const WornRule* const named = wornRuleFor(rules, "SK_MH_WoolCape_CreatorMale");
+    CLOTH_REQUIRE(named != nullptr);
+    CHECK(named->cape);
+    for (const WornRule& rule : {*named, clothFitted("wool")}) {
+        const std::vector<WornShell> shells = WornShell::dress(clothCape(), rule, body, 24, 32);
+        CLOTH_REQUIRE(shells.size() == 1);
+        CHECK(shells[0].cape);
+        CHECK(shells[0].gap > 0.05f);
+        // Sewn on round the neck; the hem goes where it likes.
+        CHECK(shells[0].reach.front() == 0.0f);
+        CHECK(shells[0].reach.back() > 1.0f);
+        // Every point of it is found on the sheet where it is.
+        for (const WornPoint& point : clothCape()) {
+            float u = -1.0f, v = -1.0f;
+            CHECK((wornShellAt(shells, point.at, u, v) == 0 || point.at.z > 1.52f));  // (but for the seam itself, which never moves)
+        }
+    }
+    for (const std::vector<WornPoint>& other : {clothShirt(), clothTrousers()}) {
+        for (const WornShell& shell : WornShell::dress(other, clothFitted("knit"), body, 24, 32)) {
+            CHECK_FALSE(shell.cape);
+        }
+    }
+}
+
+TEST_CASE("Cloth: a cape hangs from the shoulders, trails a runner, and goes through a roll without going through anybody") {
+    const std::vector<WornShell> shells = WornShell::dress(clothCape(), clothFitted("wool"), clothBody(), 24, 32);
+    CLOTH_REQUIRE(shells.size() == 1);
+    const Plane ground;
+    for (const bool bCoarse : {false, true}) {
+        CAPTURE(bCoarse);
+        WornCloth cape;
+        cape.start(&shells, *clothRules().fabric("wool"));
+        float clock = 0.0f;
+        ClothWearer wearer;
+        const auto run = [&](int frames, const auto& where) {
+            Vec worst;
+            for (int f = 1; f <= frames; ++f) {
+                wearer = where(static_cast<float>(f) / 30.0f);
+                clock += 1.0f / 30.0f;
+                cape.step(wearer.bones, Wind{}, wearer.own, {}, 0.0f, 1.0f / 30.0f, clock, bCoarse, &ground);
+                const Vec now = clothDeep(cape, wearer);
+                worst = {std::max(worst.x, now.x), std::max(worst.y, now.y), 0.0f};
+            }
+            return worst;
+        };
+        // Standing: straight down behind, and asleep before long.
+        Vec worst = run(480, [](float) { return clothTumble(0.0f, {}); });
+        CHECK(worst.x < 0.01f);
+        CHECK(cape.asleep());
+        const Vec stands = clothHem(cape, wearer);
+        CHECK(stands.z > 0.25f);
+        CHECK(stands.z < 0.62f);
+        CHECK(stands.y > 0.05f);
+        // Running (forwards is -y): the hem stays behind.
+        worst = run(30, [](float t) { return clothTumble(0.0f, {0.0f, -4.0f * t, 0.0f}); });
+        CHECK(worst.x < 0.01f);
+        CHECK(clothHem(cape, wearer).y + 4.0f > stands.y + 0.1f);
+        // Over the head and round once in a second, low over the ground.
+        worst = run(30, [](float t) { return clothTumble(6.2831853f * t, {0.0f, -4.0f - 2.0f * t, 0.05f}); });
+        CHECK(worst.x < 0.03f);
+        CHECK(worst.y < 0.03f);
+        // On its feet again it comes back down as it was, untangled.
+        worst = run(480, [](float) { return clothTumble(6.2831853f, {0.0f, -6.0f, 0.0f}); });
+        CHECK(worst.x < 0.03f);
+        const Vec after = clothHem(cape, wearer) + Vec{0.0f, 6.0f, 0.0f};
+        CHECK(distance(after, stands) < 0.25f);
+        const Vec before = clothHem(cape, wearer);
+        run(1, [](float) { return clothTumble(6.2831853f, {0.0f, -6.0f, 0.0f}); });
+        CHECK(distance(clothHem(cape, wearer), before) < 0.003f);
+        // Lying on its back it lies on the ground, not in it.
+        worst = run(120, [](float) { return clothTumble(-1.5707963f, {0.0f, -6.0f, -0.70f}); });
+        CHECK(clothDeep(cape, wearer).y < 0.01f);
+        CHECK(clothHem(cape, wearer).z < 0.2f);
+    }
+}
+
 TEST_CASE("Cloth: a blast throws an awning's loose front up, but never through its own roof") {
     const Hang& hang = clothHang("Awning");
     Sheet sheet;

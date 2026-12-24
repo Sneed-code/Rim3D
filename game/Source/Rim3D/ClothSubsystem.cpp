@@ -48,7 +48,9 @@ namespace
 		TEXT("Cloth.Slots"), 12, TEXT("The most hanging cloths simulated at once (up to 18)."), ECVF_Default);
 
 	TAutoConsoleVariable<float> GClothWornNear(
-		TEXT("Cloth.WornNear"), 12.0f, TEXT("Clothes of people within this many metres of the camera are simulated, the nearest first (Gfx.Cloth 2)."), ECVF_Default);
+		TEXT("Cloth.WornNear"), 12.0f, TEXT("Clothes of people within this many metres of the camera are simulated, the nearest first (Gfx.ClothWorn 2; at 1 a third as far)."), ECVF_Default);
+	TAutoConsoleVariable<int32> GClothWornQuality(
+		TEXT("Gfx.ClothWorn"), 2, TEXT("Clothes on people: 0 sit still on the body and cost nothing, 1 only the nearest two or three people's move, 2 everybody's near the camera."), ECVF_Default);
 
 	/** Seconds between looks for components of models with cloth, and for the pieces near the camera. */
 	constexpr double ClothFindEvery = 2.0;
@@ -382,7 +384,7 @@ void UClothSubsystem::Launch(float Seconds, int32 Slots)
 		ParallelFor(Worn.Num(), [this, Seconds, &Now](int32 N)
 		{
 			FWorn& One = *Worn[N];
-			One.Cloth.step(One.Bones, One.Air, One.Own, One.Others, Now.wet, Seconds, Now.clock, One.bCoarse);
+			One.Cloth.step(One.Bones, One.Air, One.Own, One.Others, Now.wet, Seconds, Now.clock, One.bCoarse, One.bGround ? &One.Ground : nullptr);
 		}, EParallelForFlags::Unbalanced);
 		StepSeconds = FPlatformTime::Seconds() - Before;
 	});
@@ -502,6 +504,8 @@ void UClothSubsystem::Tick(float DeltaTime)
 	}
 	const FVector Eye = Player->PlayerCameraManager->GetCameraLocation();
 	const float Metres = Quality > 1 ? FMath::Max(0.0f, GClothNear.GetValueOnGameThread()) : 0.0f;
+	const int32 WornQuality = GClothWornQuality.GetValueOnGameThread();
+	const float WornMetres = FMath::Max(0.0f, GClothWornNear.GetValueOnGameThread()) * (WornQuality > 1 ? 1.0f : WornQuality == 1 ? 0.34f : 0.0f);
 	const double Now = FPlatformTime::Seconds();
 	if (Quality > 1 && Now >= NextFind)
 	{
@@ -519,7 +523,7 @@ void UClothSubsystem::Tick(float DeltaTime)
 		{
 			Wants.clear();
 		}
-		GatherWorn(Eye, Quality > 1 ? FMath::Max(0.0f, GClothWornNear.GetValueOnGameThread()) : 0.0f);
+		GatherWorn(Eye, WornMetres, WornQuality == 1);
 	}
 	SendMarks();
 	if (Wants.empty() && LiveCount == 0 && WornCount == 0 && Worn.IsEmpty())
@@ -529,7 +533,7 @@ void UClothSubsystem::Tick(float DeltaTime)
 		PassingGusts.clear();
 		return;
 	}
-	GatherBodies(Eye, FMath::Max(Metres, GClothWornNear.GetValueOnGameThread()));
+	GatherBodies(Eye, FMath::Max(Metres, WornMetres));
 	FLinearColor A;
 	FLinearColor B;
 	float Water = 0.0f;

@@ -54,7 +54,23 @@ tears (woven: shirting, knit, leather); `still` for plate. A new garment needs n
 
 - Within 12 m (`UClothSubsystem`), at most 40 shells, coarser past 4.5 m, fewer when a frame's work passes `Cloth.WornMs` (3 ms). Under a coat only what shows is simulated.
 - Someone standing still falls **asleep** (`WornCloth::asleep`): no work until they move, are hit, or the wind rises.
-- Limits: a coat open at the front moves as if it were buttoned; a cape that is a stiff model on a bone (the first janissary armour) needs skinning first.
+- Limits: a coat open at the front moves as if it were buttoned.
+
+### Capes
+
+A cape is found by its name (`"cape": true` in `assets/cloth_pieces.json`: Cape, Cloak, Mantle) or by its shape (from the shoulders to under the hips, wide open on one side, no sleeves). `WornShell::hang` lays it out as
+**one open sheet** round the neck and over the shoulders. Fastened at the collar and a hand down its front edges, a little play over the shoulders, free below that: it trails a runner, falls over the head in a roll,
+lies on the ground and comes back down. No garment wears one yet (the janissary with the blue cape was replaced 2026-12-22); a new one needs only a mesh skinned to the chest with such a name.
+
+- It is swept along by the wearer's whole measured body (`Sheet::sweep`: from where each part was to where it is, so a fast leg doesn't pass through), keeps 5 cm off it for what is worn under it, more at the feet for
+  shoes, and lies over holstered weapons and packs (`ClothWornGear`). It stays above the ground (`Ground` in `CarryWorn`) and doesn't pass through itself (`Sheet::apart`).
+- A body part pushes it out without throwing it (no speed is gained by being deep in something), rubs by how hard it presses, and the sheet is only so stiff (`kCapeStiff`) that it stays calm at the
+  half rate: stiffer ones trembled at the shoulders by a centimetre.
+- Cut one so that its front edges run back **over** the shoulders. An edge that hangs before the arm in the pose it is made in goes through that arm.
+- Cost, cloud, one core: about 3 to 4 ms for each 1/30 s in motion near the camera, half that past 4.5 m; asleep nothing.
+- Limits: it doesn't know chairs, beds and walls, the ground is level under it, and it hides nothing (a hood goes with the head).
+- `tools/cloth/cape_film.py walk|roll|wind` films one on a preview body and measures how deep it goes into the skin, and which clothes under it show through (first > last: only measures). Bodies there are measured from their skin alone, as in the game: measured with their
+  clothes on, the cape bumps into itself.
 
 ## Wrinkles
 
@@ -80,7 +96,8 @@ once within 14 m (`Cloth.TornNear`); the rest are settled once, when they land.
 
 ## Setting and cost
 
-`Gfx.Cloth`: Off hangs still with its folds, Low the films, High (default) also near cloth and clothes. Near cloth is worked out beside the game on other cores and shown a frame later. Measured in the
+Two settings. `Gfx.ClothWorn` ("Moving clothes"): Off, clothes and capes sit still on the body and cost nothing (their holes and wear are still drawn); Low, only the nearest two or three people's within 4 m at half the
+steps; High (default), everybody's within 12 m. `Gfx.Cloth` ("Moving cloth", flags and awnings): Off hangs still with its folds, Low the films, High (default) also near cloth. Near cloth is worked out beside the game on other cores and shown a frame later. Measured in the
 cloud on one 2.x GHz core: about 1.5 ms for each cloth for each 1/60 s; so 12 cloths and 6 garments are about 26 ms of work, spread over the cores (about 2 to 3 ms on a 12 core
 PC, **not measured in Unreal yet**). Clothes: 2 to 2.6 ms of one such core for each whole suit in motion for each 1/30 s, on the other cores, held under 3 ms a frame in all; a torn piece about 0.6 ms for its few
 seconds; still cloth nothing. These are **estimates from the cloud**, to be measured on the PC (`Cloth.Dump`, fps at Off, Low and High). `Cloth.Dump` says what it costs. The material reads about 47 picture samples for each point of a cloth; nothing for models without cloth.

@@ -184,7 +184,8 @@ public:
     // Takes speed out of it all: what has lain a while creeps to its rest instead of trembling on.
     void calm(float share);
 
-    void step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps);
+    // `was`: where the capsules of `shapes` were at the start of this step, one for one; they sweep on from there and drag along what they touch.
+    void step(float seconds, float time, const Wind& wind, const Shapes& shapes, float wet, int substeps, const std::vector<Capsule>* was = nullptr);
 
     int cols() const { return cols_; }
     int rows() const { return rows_; }
@@ -220,6 +221,7 @@ private:
     void air(float time, const Wind& wind);
     void blow(float h);
     void collide(const Shapes& shapes);
+    void sweep(const std::vector<Capsule>& from, const std::vector<Capsule>& to, float before, float share);
     void press(float share);
     void apart();
     void under();
@@ -237,8 +239,9 @@ private:
     std::vector<Vec> p_, last_, v_, flat_, worn_, wornLast_;
     Fit fit_;
     Vec gravity_{0.0f, 0.0f, -9.81f};
-    std::vector<Vec> outward_;
+    std::vector<Vec> outward_, low_, high_;
     float pressStep_ = 0.1f;
+    bool backwards_ = false;
     std::vector<float> reach_, mass_, inverse_;
     std::vector<uint8_t> held_;
     std::vector<Link> links_;

@@ -17,18 +17,22 @@ for (int s = first; s < first + min(count, 5); ++s)
 	float4 head = Near.Load(int3(s, 0, 0));    // the widest, how many shells + 8 mm from fold to fold, columns + 64 rows, share
 	float4 place = Near.Load(int3(s, 1, 0));   // a place on its axis, the top along it
 	float4 up = Near.Load(int3(s, 2, 0));      // the axis, the bottom along it
-	float4 ahead = Near.Load(int3(s, 3, 0));   // where its first column is, and past which x it begins
+	float4 ahead = Near.Load(int3(s, 3, 0));   // where its first column is, and past which x it begins; past 4: a cape, open there by so much of a turn each way (kWornCone)
 	float3 off = p - place.xyz;
 	float x = dot(off, ahead.xyz);
 	float y = dot(off, cross(up.xyz, ahead.xyz));
-	float v = (place.w - dot(off, up.xyz)) / max(place.w - up.w, 0.01f);
-	if (head.w <= 0.0f || v <= 0.0f || x * x + y * y > head.x * head.x || (ahead.w > 0.0f && p.x < ahead.w) || (ahead.w < 0.0f && p.x > ahead.w))
+	float v = (place.w - dot(off, up.xyz) + (ahead.w >= 4.0f ? 0.5f * sqrt(x * x + y * y) : 0.0f)) / max(place.w - up.w, 0.01f);
+	if (head.w <= 0.0f || v <= 0.0f || x * x + y * y > head.x * head.x || (ahead.w > 0.0f && ahead.w < 4.0f && p.x < ahead.w) || (ahead.w < 0.0f && p.x > ahead.w))
 	{
 		continue;
 	}
 	int high = int(head.z + 0.5f) / 64;
 	int wide = int(head.z + 0.5f) - 64 * high;
 	float a = frac(atan2(y, x) / 6.2831853f) * float(wide);
+	if (ahead.w >= 4.0f)
+	{
+		a = clamp((a / float(wide) - ahead.w + 4.0f) / (9.0f - 2.0f * ahead.w), 0.0f, 0.9999f) * (float(wide) - 1.0f);
+	}
 	float b = min(v, 1.0f) * (float(high) - 1.0f);
 	int i = min(int(a), wide - 1);
 	int j = min(int(b), high - 2);

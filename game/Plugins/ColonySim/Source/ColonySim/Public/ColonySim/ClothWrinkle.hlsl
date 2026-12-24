@@ -28,15 +28,15 @@ if (first >= 0)
 		float3 off = p - place.xyz;
 		float x = dot(off, ahead.xyz);
 		float y = dot(off, cross(up.xyz, ahead.xyz));
-		float v = (place.w - dot(off, up.xyz)) / max(place.w - up.w, 0.01f);
-		if (head.w <= 0.0f || v <= 0.0f || x * x + y * y > head.x * head.x || (ahead.w > 0.0f && p.x < ahead.w) || (ahead.w < 0.0f && p.x > ahead.w))
+		float v = (place.w - dot(off, up.xyz) + (ahead.w >= 4.0f ? 0.5f * sqrt(x * x + y * y) : 0.0f)) / max(place.w - up.w, 0.01f);
+		if (head.w <= 0.0f || v <= 0.0f || x * x + y * y > head.x * head.x || (ahead.w > 0.0f && ahead.w < 4.0f && p.x < ahead.w) || (ahead.w < 0.0f && p.x > ahead.w))
 		{
 			continue;
 		}
 		int rows = int(head.z + 0.5f) / 64;
 		int wide = int(head.z + 0.5f) - 64 * rows;
 		float u = frac(atan2(y, x) / 6.2831853f);
-		float a = u * float(wide);
+		float a = ahead.w >= 4.0f ? clamp((u - ahead.w + 4.0f) / (9.0f - 2.0f * ahead.w), 0.0f, 0.9999f) * (float(wide) - 1.0f) : u * float(wide);
 		float b = min(v, 1.0f) * (float(rows) - 1.0f);
 		int i = min(int(a), wide - 1);
 		int j = min(int(b), rows - 2);
@@ -54,7 +54,7 @@ if (first >= 0)
 		FClothFolds Folds;
 		high = Folds.ClothFoldHeight(about * u, along, pushed.x, pushed.y, pushed.z, wave);
 		// Where the turn starts again the folds go over into each other.
-		if (u < 0.12f)
+		if (u < 0.12f && ahead.w < 4.0f)
 		{
 			high = lerp(Folds.ClothFoldHeight(about * (u + 1.0f), along, pushed.x, pushed.y, pushed.z, wave), high, smoothstep(0.0f, 0.12f, u));
 		}

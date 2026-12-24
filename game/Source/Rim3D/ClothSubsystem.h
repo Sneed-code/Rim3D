@@ -127,6 +127,9 @@ private:
 		std::vector<colony::cloth::Capsule> Own;
 		std::vector<colony::cloth::Capsule> Others;
 		colony::cloth::Wind Air;
+		/** What a cape can lie on. */
+		colony::cloth::Plane Ground;
+		bool bGround = false;
 		FVector Middle = FVector::ZeroVector;
 		float Share = 0.0f;
 		bool bCoarse = false;
@@ -142,7 +145,7 @@ private:
 		bool bWanted = false;
 	};
 	/** Chooses the garments to simulate and those whose damage is drawn: the nearest people's. */
-	void GatherWorn(const FVector& Eye, float Metres);
+	void GatherWorn(const FVector& Eye, float Metres, bool bFew);
 	/** The garment in this body's shape, made the first time; null while another was made in this look. */
 	FDressed* DressedOf(const USkeletalMesh& Mesh, const ASimPawnActor& Wearer);
 	/** Its shells, in this wearer's shape. */
