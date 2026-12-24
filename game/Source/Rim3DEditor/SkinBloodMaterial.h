@@ -154,7 +154,7 @@ namespace SkinBloodMaterial
 				 "blood *= 1.0 - 0.8 * saturate(m.b * On);\n"
 				 // Fur drinks it: darker than on skin, the hairs still showing (0.5 all over on bare skin: unchanged).
 				 "float3 hair = Grain - 0.5;\n"
-				 "blood *= max(1.0 + 2.2 * hair.g + 0.9 * hair.r, 0.12) * lerp(1.0, 0.6, saturate(8.0 * dot(abs(hair), 1.0)));\n"
+				 "blood *= max(1.0 + 2.2 * hair.g + 0.9 * hair.r + 0.8 * hair.b, 0.12) * lerp(1.0, 0.42, saturate(8.0 * dot(abs(hair), 1.0)));\n"
 				 "float3 stained = Base * lerp(float3(1, 1, 1), float3(0.72, 0.4, 0.38), saturate(m.r * 4.0) * On);\n"
 				 "return lerp(stained, blood, a * 0.96);"),
 			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("Wet"), TEXT("Dry"), TEXT("Grain")});
@@ -183,13 +183,16 @@ namespace SkinBloodMaterial
 		auto* Rough = Custom(Material, 1500, TEXT("Roughness"), CMOT_Float1,
 			TEXT("float4 m = Texture2DSample(Mask, MaskSampler, UV);\n"
 				 "float a = saturate(m.r * 1.25) * On;\n"
-				 "return lerp(Base, lerp(0.68, WetRough, saturate(m.g)), a);"),
-			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("WetRough")});
+				 // (in a coat it is matted, not a smooth film)
+				 "float coat = saturate(8.0 * dot(abs(Grain - 0.5), 1.0));\n"
+				 "return lerp(Base, lerp(0.68, WetRough + 0.2 * coat, saturate(m.g)), a);"),
+			{TEXT("Base"), TEXT("Mask"), TEXT("UV"), TEXT("On"), TEXT("WetRough"), TEXT("Grain")});
 		Rough->Inputs[0].Input.Connect(Data->Roughness.OutputIndex, Data->Roughness.Expression);
 		Rough->Inputs[1].Input.Connect(0, Mask);
 		Rough->Inputs[2].Input.Connect(0, UV);
 		Rough->Inputs[3].Input.Connect(0, On);
 		Rough->Inputs[4].Input.Connect(0, WetRough);
+		Rough->Inputs[5].Input.Connect(0, Hair);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
 
 		// Normal: blood a little raised, a wound's core sunk in.
