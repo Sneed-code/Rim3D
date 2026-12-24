@@ -224,6 +224,20 @@ TEST_CASE("Steam geysers: about five on a standard map, and a geothermal generat
     const Entity back = sim.map().buildingAt(CellPos{rect.minX, rect.minY, 0});
     ROOFAREA_REQUIRE(back != kNoEntity);
     CHECK(sim.things().registry().get<Thing>(back).def == geyserDef);
+
+    // A geyser put down where there is no vent has none after loading either.
+    CellPos bare{8, 8, 0};
+    while (bare.x < 500 && (sim.map().geyser(bare) || sim.things().spawn(geyserDef, bare) == kNoEntity)) {
+        bare.x += 3;
+    }
+    ROOFAREA_REQUIRE(bare.x < 500);
+    CHECK_FALSE(sim.map().geyser(bare));
+    const std::vector<uint8_t> bytes = saveSim(sim);
+    const SaveLoadResult again = loadSim(bytes, roofAreaDefs());
+    ROOFAREA_REQUIRE(again.sim != nullptr);
+    CHECK_FALSE(again.sim->map().geyser(bare));
+    const bool sameFile = saveSim(*again.sim) == bytes;
+    CHECK(sameFile);
 }
 
 TEST_CASE("Vanometric power cell: very late research, after the starship reactor") {
