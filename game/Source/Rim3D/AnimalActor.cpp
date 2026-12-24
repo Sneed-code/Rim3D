@@ -1835,7 +1835,15 @@ void ASimAnimalActor::TintChitin(const USimSubsystem& Bridge, const colony::Thin
 		}
 		if (UMaterialInstanceDynamic* Tint = Body->CreateDynamicMaterialInstance(Body->GetMaterialIndex(Slots[I])))
 		{
-			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), ChitinColour);
+			// These have shells in their own colours (`look=` in tools/insects/surface.py): the hive only leans them its way.
+			bool bOwnShell = false;
+			for (const TCHAR* Kind : {TEXT("Razorwing"), TEXT("Warrior"), TEXT("Ravager"), TEXT("Queen"), TEXT("Tunnelwyrm")})
+			{
+				bOwnShell |= Slots[I].ToString().Contains(Kind);
+			}
+			const float Strongest = FMath::Max3(ChitinColour.R, ChitinColour.G, FMath::Max(ChitinColour.B, 0.01f));
+			const FLinearColor Lean = FMath::Lerp(FLinearColor::White, FLinearColor(ChitinColour.R / Strongest, ChitinColour.G / Strongest, ChitinColour.B / Strongest), 0.35f);
+			Tint->SetVectorParameterValue(TEXT("BaseColorFactor"), bOwnShell ? Lean : ChitinColour);
 		}
 	}
 }

@@ -224,6 +224,9 @@ def limb(mesh, arm):
     return [(mesh.matrix_world @ p.center, own[p.vertices[0]], p.material_index in flesh) for p in mesh.data.polygons]
 
 
+WAYS = [Vector((x, y, z)) * 0.6 for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1)]
+
+
 def scraps(mesh, arm, faces, points):
     """Flakes of flesh that came to lie on the outside of a shell."""
     shell = [p for p, f in zip(mesh.data.polygons, faces) if not f[2]]
@@ -233,46 +236,20 @@ def scraps(mesh, arm, faces, points):
         if not soft or bone not in arm.data.bones:
             continue
         near, normal, _, d = tree.find_nearest(c, 0.03)
-        if near is None:
-            continue
         b = arm.data.bones[bone]
         a, z = arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local
         t = max(0.0, min(1.0, (c - a).dot(z - a) / max(1e-9, (z - a).length_squared)))
         away = (c - a.lerp(z, t)).normalized()
+        if near is None or bone in ("Thorax", "Head"):  # a slab that lies open on the back
+            free = sum(tree.ray_cast(c + away * 0.004, (away + w).normalized())[0] is None for w in WAYS)
+            if away.z > 0 and free > len(WAYS) * 0.55:
+                out.append(i)
+                continue
+        if near is None:
+            continue
         if normal.dot(away) > 0.35 and (c - near).dot(normal) > 0.0005:
             out.append(i)
     return out
-
-
-def tuck(mesh, arm, faces, points):
-    """Flesh whose corners stuck out through the shell over it is drawn in under it, seen from the bone it is on."""
-    shell = {}
-    for p, (_, bone, soft) in zip(mesh.data.polygons, faces):
-        if not soft:
-            shell.setdefault(bone, []).append(p.vertices[:])
-    trees = {}
-    back = mesh.matrix_world.inverted()
-    moved = set()
-    for p, (_, bone, soft) in zip(mesh.data.polygons, faces):
-        if not soft or bone not in arm.data.bones or bone not in shell or not bone.startswith("Shoulder"):  # the closed balls only
-            continue
-        if bone not in trees:
-            b = arm.data.bones[bone]
-            trees[bone] = BVHTree.FromPolygons(points, shell[bone]), arm.matrix_world @ b.head_local, arm.matrix_world @ b.tail_local
-        tree, a, z = trees[bone]
-        for i in p.vertices:
-            if i in moved:
-                continue
-            c = points[i]
-            t = max(0.15, min(0.85, (c - a).dot(z - a) / max(1e-9, (z - a).length_squared)))
-            mid = a.lerp(z, t)
-            way = c - mid
-            hit = tree.ray_cast(mid, way.normalized(), way.length * 1.08)
-            if hit[0] is not None and way.length > 1e-5:
-                points[i] = mid + way.normalized() * hit[3] * 0.90
-                mesh.data.vertices[i].co = back @ points[i]
-                moved.add(i)
-    return len(moved)
 
 
 def neck_picture():
@@ -346,6 +323,250 @@ def neck(mesh, faces, points, ends, rings=109, sides=96):
     if (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(v[q[0]] - middle) < 0:
         f = [q[::-1] for q in f]
     return v, f, uv, along
+
+
+def follow(arm, first):
+    """A chain of bones from its first to its last, and its corners."""
+    chain = [arm.data.bones[first]]
+    while len(chain[-1].children) == 1:
+        chain.append(chain[-1].children[0])
+    return chain, [arm.matrix_world @ b.head_local for b in chain] + [arm.matrix_world @ chain[-1].tail_local]
+
+
+def sweep(centres, radii, sides):
+    """Points of a tube round a line of centres; radii: one row a centre, a column a side. Its frame never twists."""
+    way = np.gradient(centres, axis=0)
+    way /= np.linalg.norm(way, axis=1)[:, None] + 1e-9
+    side, across = turns(way)
+    t = np.arange(sides) * 2 * math.pi / sides
+    return centres[:, None] + (np.cos(t)[None, :, None] * side[:, None] + np.sin(t)[None, :, None] * across[:, None]) * radii[:, :, None]
+
+
+def turns(way):
+    """Two directions across a line at every point of it, carried along without a twist."""
+    side = np.empty_like(way)
+    now = np.cross(way[0], (0.31, 0.17, 0.93))
+    for i, w in enumerate(way):
+        now = now - w * now.dot(w)
+        now = now / (np.linalg.norm(now) + 1e-9)
+        side[i] = now
+    return side, np.cross(way, side)
+
+
+def tube_faces(rows, sides, first=0):
+    return [(first + i * (sides + 1) + k, first + i * (sides + 1) + k + 1, first + (i + 1) * (sides + 1) + k + 1, first + (i + 1) * (sides + 1) + k)
+            for i in range(rows - 1) for k in range(sides)]
+
+
+def legs(mesh, arm, faces, points, length):
+    """The limb inside every leg's shells: one skin from the body to the claw, tight and dark, folded where it bends. It stays under the
+    shells, so an open joint shows a leg and not a hollow. Gives points, faces, uv and weights, and the flesh lumps it replaces."""
+    v, f, uv, weights, gone = [], [], [], [], []
+    sides = 14
+    kinds = [b.name for b in arm.data.bones if b.name.startswith(("Coxa", "Shoulder"))]
+    for first in kinds:
+        chain, corners = follow(arm, first)
+        names = [b.name for b in chain]
+        mine = {n: i for i, n in enumerate(names)}
+        shell = [(p.vertices[:], q[1]) for p, q in zip(mesh.data.polygons, faces) if q[1] in mine and not q[2]]
+        ends = {}
+        for verts, bone in shell:
+            ends.setdefault(bone, set()).update(verts)
+        gone += [i for i, q in enumerate(faces) if q[1] in mine and q[2]]
+        if not shell:
+            continue
+        tree = BVHTree.FromPolygons(points, [q[0] for q in shell])
+        c = np.array([list(q) for q in corners])
+        c[0] += (c[0] - c[1]) * 0.35  # it comes out of the body
+        # The last piece ends in the shell it is in: the claw itself is shell.
+        last = np.array([list(points[i]) for i in ends.get(names[-1], [])] or [list(corners[-1])])
+        axis = (c[-1] - c[-2]) / np.linalg.norm(c[-1] - c[-2])
+        reach = np.percentile((last - c[-2]) @ axis, 97)
+        c[-1] = c[-2] + axis * max(0.02 * length, min(np.linalg.norm(c[-1] - c[-2]) * 0.3, reach * 0.4))
+        long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(c, axis=0), axis=1))])
+        n = 72
+        t = np.linspace(0, long[-1], n)
+        line = np.stack([np.interp(t, long, c[:, a]) for a in range(3)], 1)
+        bone = np.clip(np.searchsorted(long, t, "right") - 1, 0, len(names) - 1)
+        # The middle of the shell round every station.
+        mid = line.copy()
+        step = 0.013 * long[-1]
+        sets = {b: np.array([list(points[i]) for i in q]) for b, q in ends.items()}
+        for i in range(n):
+            q = sets.get(names[bone[i]])
+            if q is None:
+                continue
+            a, b = c[bone[i]], c[bone[i] + 1]
+            d = (b - a) / np.linalg.norm(b - a)
+            near = q[np.abs((q - line[i]) @ d) < step]
+            if len(near) >= 8:
+                lo, hi = np.percentile(near, (15, 85), axis=0)
+                off = (lo + hi) / 2 - line[i]
+                mid[i] = line[i] + off - d * off.dot(d)
+        for _ in range(8):
+            mid[1:-1] = (mid[:-2] + 2 * mid[1:-1] + mid[2:]) / 4
+        way = np.gradient(mid, axis=0)
+        way /= np.linalg.norm(way, axis=1)[:, None] + 1e-9
+        side, across = turns(way)
+        room = np.full((n, sides), np.nan)
+        for i in range(n):
+            for k in range(sides):
+                a = 2 * math.pi * k / sides
+                hit = tree.ray_cast(Vector(mid[i]), Vector(side[i] * math.cos(a) + across[i] * math.sin(a)), 0.4 * length)
+                if hit[0] is not None:
+                    room[i, k] = hit[3]
+        typical = np.array([np.nanmedian(r) if np.isfinite(r).sum() >= sides // 3 else np.nan for r in room])
+        if not np.isfinite(typical).any():
+            continue
+        at = np.arange(n)
+        typical = np.interp(at, at[np.isfinite(typical)], typical[np.isfinite(typical)])
+        full = np.minimum(np.where(np.isfinite(room), room, typical[:, None]), typical[:, None] * 1.25)
+        for _ in range(4):
+            full = np.minimum(full, (np.roll(full, 1, 1) + 2 * full + np.roll(full, -1, 1)) / 4)
+        least = full.copy()
+        for q in (1, 2):  # under every shell a little before and after too
+            least[q:] = np.minimum(least[q:], full[:-q])
+            least[:-q] = np.minimum(least[:-q], full[q:])
+        r = least * 0.86
+        for _ in range(3):
+            r[1:-1] = np.minimum(least[1:-1] * 0.90, (r[:-2] + 2 * r[1:-1] + r[2:]) / 4)
+        joint = np.min(np.abs(t[:, None] - long[None, 1:-1]), axis=1) if len(long) > 2 else np.full(n, 9.0)
+        # Finer rows for the folds.
+        fold = 0.013 * long[-1]
+        run, now = [0.0], 0.0
+        while now < long[-1]:
+            now += fold / 4 if np.abs(long[1:-1] - now).min(initial=9.0) < 3.2 * fold else fold * 2
+            run.append(min(now, long[-1]))
+        run = np.array(run)
+        m = len(run)
+        s = np.interp(run, t, at)
+        fine = np.stack([np.interp(s, at, mid[:, a]) for a in range(3)], 1)
+        rr = np.stack([np.interp(s, at, r[:, k]) for k in range(sides)], 1)
+        folds = (1 - smooth(1.6 * fold, 3.2 * fold, np.interp(s, at, joint))) * (0.5 - 0.5 * np.cos(2 * math.pi * run / fold))
+        rr = rr * (1 - 0.13 * folds)[:, None]
+        rr[-1] *= 0.05
+        body = sweep(fine, rr, sides)
+        start = len(v)
+        for i in range(m):
+            q = run[i]
+            w = {}
+            for j, b in enumerate(names):
+                lo, hi = long[j], long[j + 1]
+                soft = 1.8 * fold
+                share = (smooth(lo - soft, lo + soft, q) if j else 1.0) * (1 - smooth(hi - soft, hi + soft, q) if j + 1 < len(names) else 1.0)
+                if share > 0.004:
+                    w[b] = float(share)
+            total = sum(w.values())
+            up = q / (9 * fold)  # nine folds to a sheet
+            up = 1 - abs(up % 2 - 1)
+            for k in range(sides + 1):
+                v.append(Vector(body[i, k % sides]))
+                uv.append((k / sides, up))
+                weights.append({b: x / total for b, x in w.items()})
+        quads = tube_faces(m, sides, start)
+        q = quads[len(quads) // 2]
+        if (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(v[q[0]] - Vector(fine[m // 2])) < 0:
+            quads = [q[::-1] for q in quads]
+        f += quads
+    return v, f, uv, weights, gone
+
+
+def feelers(mesh, arm, faces, points, length, face):
+    """Feelers as real ones are: a long first joint, an elbow, then many short rings getting thinner, with fine hairs. They replace the
+    strings of beads."""
+    v, f, uv, weights = [], [], [], []
+    gone = [i for i, q in enumerate(faces) if q[1].startswith("Antenna")]
+    sides = 14
+    for hand in ("L", "R"):
+        chain, corners = follow(arm, feeler(arm, hand))
+        names = {b.name for b in chain}
+        old = np.array([list(points[i]) for p, q in zip(mesh.data.polygons, faces) if q[1] in names for i in p.vertices])
+        a, b = np.array(list(corners[0])), np.array(list(corners[-1]))
+        d = (b - a) / np.linalg.norm(b - a)
+        long = max(np.linalg.norm(b - a), float(((old - a) @ d).max())) * face.get("feel", 1.25)
+        out = 1 if a[0] > 0 else -1
+        # Up and out to the elbow, then forward and gently down.
+        lift = np.array((0.20 * out, -0.05, 0.42))
+        first = d + lift
+        first /= np.linalg.norm(first)
+        elbow = a + first * long * 0.34
+        then = d + np.array((0.10 * out, -0.35, -0.10))
+        then /= np.linalg.norm(then)
+        tip = elbow + then * long * 0.72 + np.array((0, 0, -0.16 * long))
+        t = np.linspace(0, 1, 160)
+        bow = elbow + then * long * 0.40 + np.array((0, 0, 0.05 * long))
+        knots = np.array([a - first * 0.03 * length, a + first * long * 0.17, elbow, (elbow + bow) / 2 + np.array((0, 0, 0.012 * long)), bow, tip])
+        run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(knots, axis=0), axis=1))])
+        line = np.stack([np.interp(t * run[-1], run, knots[:, q]) for q in range(3)], 1)
+        for _ in range(26):
+            line[1:-1] = (line[:-2] + 2 * line[1:-1] + line[2:]) / 4
+        thick = face.get("thick", 0.030) * length
+        elbow_at = run[2] / run[-1]
+        r = thick * np.where(t < elbow_at, 0.95 + 0.25 * np.exp(-(t / 0.04) ** 2) + 0.12 * smooth(0.6 * elbow_at, elbow_at, t), 0.92 * (1 - 0.80 * ((t - elbow_at) / (1 - elbow_at)) ** 0.8))
+        rings = 24
+        along = np.clip((t - elbow_at) / (1 - elbow_at), 0, 1)
+        saw = (along * rings) % 1
+        r = r * np.where(t < elbow_at, 1.0, 0.86 + 0.16 * np.sin(math.pi * saw) ** 0.5)  # a waist between two rings
+        r = r * (1 - 0.32 * np.exp(-((t - elbow_at) / 0.012) ** 2))
+        r[-1] *= 0.1
+        body = sweep(line, np.repeat(r[:, None], sides, 1), sides)
+        start = len(v)
+
+        def held(q):
+            if len(chain) == 1:
+                return {chain[0].name: 1.0}
+            x = float(smooth(0.40, 0.55, q))
+            return {chain[0].name: 1 - x, chain[1].name: x}
+        for i in range(len(t)):
+            for k in range(sides + 1):
+                v.append(Vector(body[i, k % sides]))
+                uv.append((k / sides, 0.5 * t[i] / elbow_at if t[i] < elbow_at else 0.5 + 0.5 * along[i]))
+                weights.append(held(t[i]))
+        quads = tube_faces(len(t), sides, start)
+        q = quads[len(quads) // 2]
+        if (v[q[1]] - v[q[0]]).cross(v[q[2]] - v[q[0]]).dot(v[q[0]] - Vector(line[len(t) // 2])) < 0:
+            quads = [q[::-1] for q in quads]
+        f += quads
+        rng = np.random.default_rng(5)
+        way = np.gradient(line, axis=0)
+        way /= np.linalg.norm(way, axis=1)[:, None]
+        for _ in range(190):  # fine hairs, slanting to the tip
+            i = int(rng.integers(6, len(t) - 3))
+            k = int(rng.integers(sides))
+            root = body[i, k]
+            off = (root - line[i]) / (np.linalg.norm(root - line[i]) + 1e-9)
+            hair = off * 0.8 + way[i] * 0.7 + rng.normal(0, 0.12, 3)
+            hair *= thick * rng.uniform(0.55, 1.1) / np.linalg.norm(hair)
+            wide = np.cross(hair, way[i])
+            wide *= thick * 0.045 / (np.linalg.norm(wide) + 1e-9)
+            j = len(v)
+            for q in (root - wide - off * thick * 0.05, root + wide - off * thick * 0.05, root + hair):
+                v.append(Vector(q))
+                uv.append((0.5, 0.02))
+                weights.append(held(t[i]))
+            f += [(j, j + 1, j + 2), (j + 2, j + 1, j)]
+    return v, f, uv, weights, gone
+
+
+def feeler_picture(tint):
+    """Dark horn: smooth on the first joint, then rings with a pale thin seam between two and fine pits."""
+    rng = np.random.default_rng(23)
+    v, u = np.mgrid[0:SIZE, 0:SIZE].astype(np.float32) / SIZE
+    soft, fine, dust = grain(rng, 7), grain(rng, 50), grain(rng, 230)
+    ring = np.clip((v - 0.5) * 2, 0, 1) * 24
+    saw = ring % 1
+    seam = np.where(v > 0.5, np.exp(-(np.minimum(saw, 1 - saw) / 0.10) ** 2), 0)
+    pits = smooth(0.45, 0.8, grain(rng, 150))
+    dark, pale = np.array((0.050, 0.026, 0.018), np.float32) * np.array(tint, np.float32), np.array((0.30, 0.15, 0.075), np.float32)
+    base = dark * (1 + 0.35 * soft + 0.35 * fine + 0.25 * dust)[..., None] * (1 - 0.5 * pits)[..., None]
+    base = base * (1 - 0.65 * seam[..., None]) + pale * 0.65 * seam[..., None] * (1 + 0.2 * fine)[..., None]
+    height = 0.004 * fine + 0.003 * dust - 0.007 * pits - 0.006 * seam
+    gy, gx = np.gradient(height, 2 / SIZE)
+    n = np.dstack([-gx, -gy, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    base = np.clip(base, 0, 1)
+    srgb = np.where(base <= 0.0031308, base * 12.92, 1.055 * np.clip(base, 1e-6, None) ** (1 / 2.4) - 0.055)
+    return srgb, np.dstack([1 - 0.35 * seam, 0.32 + 0.06 * fine + 0.05 * dust + 0.25 * pits + 0.15 * seam, np.zeros_like(seam)]), n * 0.5 + 0.5
 
 
 def feeler(arm, side):
@@ -454,13 +675,19 @@ def main():
     gone = [p.index for p in mesh.data.polygons if head[p.vertices[0]] and any(all(c(points[i]) for i in p.vertices) for c in patch.under)]
     faces = limb(mesh, arm)
     flakes = scraps(mesh, arm, faces, points)
-    print("FLAKES", len(flakes), "TUCKED", tuck(mesh, arm, faces, points))
     gone += flakes
-    skin = None
+    added = []  # (points, faces, uv, what each point hangs on, its material)
     if "neck" in face:
         skin = neck(mesh, faces, points, face["neck"])
+        added.append((*skin[:3], [{"Head": w, "Thorax": 1 - w} for w in skin[3]], "_Neck"))
         low, high = face["neck"][1][0] - 0.08, face["neck"][0][0]
         gone += [i for i, (c, bone, soft) in enumerate(faces) if soft and bone in ("Thorax", "Head") and low < c.y < high and abs(c.x) < 0.62]
+    inner = legs(mesh, arm, faces, points, length)
+    added.append((*inner[:4], "_Neck"))
+    horns = feelers(mesh, arm, faces, points, length, face)
+    added.append((*horns[:4], "_Feeler"))
+    gone += inner[4] + horns[4]
+    print("FLAKES", len(flakes), "LEGS", len(inner[1]), "FEELERS", len(horns[1]))
     gone = sorted(set(gone))
     bm = bmesh.new()
     bm.from_mesh(mesh.data)
@@ -470,20 +697,25 @@ def main():
     bm.free()
     me = bpy.data.meshes.new("eyes")
     eyes, eyed = len(patch.v), len(patch.f)
-    if skin:
-        patch.v += skin[0]
-        patch.f += [[eyes + i for i in q] for q in skin[1]]
-        patch.uv += skin[2]
+    slots = ["", "", "_Neck", "_Feeler"]
+    slot, hangs = [], []
+    for v, f, uv, on, kind in added:
+        first = len(patch.v)
+        patch.v += v
+        patch.f += [[first + i for i in q] for q in f]
+        patch.uv += uv
+        hangs += on
+        slot += [slots.index(kind)] * len(f)
     me.from_pydata([world.inverted() @ v for v in patch.v], [], patch.f)
     me.materials.append(material(name + "_Eyes", paint(face["wide"] / face["long"], face["tint"])))
     own = next(m for m in mesh.data.materials if m.name.endswith("_Chitin"))
     me.materials.append(own)
-    if skin:
-        me.materials.append(material(name + "_Neck", neck_picture()))
+    me.materials.append(material(name + "_Neck", neck_picture()))
+    me.materials.append(material(name + "_Feeler", feeler_picture(face["tint"])))
     layer = me.uv_layers.new(name=mesh.data.uv_layers.active.name)
     for poly in me.polygons:
         poly.use_smooth = True
-        poly.material_index = 2 if poly.index >= eyed else 1 if poly.index in patch.shells else 0
+        poly.material_index = slot[poly.index - eyed] if poly.index >= eyed else 1 if poly.index in patch.shells else 0
         for li in poly.loop_indices:
             layer.data[li].uv = patch.uv[me.loops[li].vertex_index]
     for kind in mesh.data.color_attributes:  # the body's tints: without them the new parts come out black
@@ -497,9 +729,10 @@ def main():
     for g in mesh.vertex_groups:
         o.vertex_groups.new(name=g.name)
     o.vertex_groups["Head"].add(list(range(eyes)), 1.0, "REPLACE")
-    for i in range(eyes, len(me.vertices)):  # the neck bends between the body and the head
-        o.vertex_groups["Head"].add([i], skin[3][i - eyes], "REPLACE")
-        o.vertex_groups["Thorax"].add([i], 1 - skin[3][i - eyes], "REPLACE")
+    for i, on in enumerate(hangs):
+        for bone, w in on.items():
+            if w > 0:
+                o.vertex_groups[bone].add([eyes + i], w, "REPLACE")
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     mesh.select_set(True)
