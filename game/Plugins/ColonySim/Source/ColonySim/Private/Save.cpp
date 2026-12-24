@@ -9537,6 +9537,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         return false;
     }
     sim.rooms_->update();
+    // Finding the rooms marks closed ones for a roof, some of them (wide gaps between rocks) only when a wall changes: back to
+    // the saved marks, so that a loaded game has the same work as the one that was saved.
+    if (!sim.rooms_->restoreRoofMarks(d.roofMarks)) {
+        error = "the save has a roof area off the map";
+        return false;
+    }
     // Finding the rooms plans their floors anew, which the saved game had yet to do (it does when a wall changes, and
     // furniture put in since may have levelled its own spot): put the saved bases and digging back.
     if (!sim.map_.restoreLevelState(d.levelled) || !sim.map_.restoreEarthState(d.earth)) {

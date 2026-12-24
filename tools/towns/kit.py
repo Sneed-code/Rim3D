@@ -30,9 +30,9 @@ import structure as S  # noqa: E402
 METRES = {"TN_Thatch": 2.0, "TN_Reed": 1.6, "TN_Cane": 1.6, "TN_Mat": 1.4, "TN_Mud": 2.0, "TN_Clay": 1.4, "TN_Bark": 1.3, "TN_Log": 1.2, "TN_Wood": 2.0,
           "TN_Cloth": 0.7, "TN_Red": 0.9, "TN_Bone": 0.8, "TN_Leaf": 0.6, "TN_Iron": 1.7, "TN_Zinc": 1.9, "TN_Box": 2.6, "TN_Ochre": 2.1, "TN_Rust": 1.5, "TN_Rubber": 0.8,
           "TN_White": 2.2, "TN_Grey": 1.6, "TN_Dark": 1.4, "TN_Found": 1.0, "TN_Gold": 1.2, "TN_Marble": 2.4, "TN_Concrete": 2.4, "TN_Paving": 2.4,
-          "TN_Glass": 2.4, "TN_Stone": 1.1, "TN_Rope": 0.3, "TN_Linen": 0.7, "TN_Tarp": 1.0, "TN_Faded": 0.9, "TN_Hide": 0.9, "TN_Burnt": 1.1, "TN_Green": 1.8, "TN_Peel": 1.8,
+          "TN_Glass": 2.4, "TN_Stone": 1.1, "TN_Rope": 0.8, "TN_Linen": 0.7, "TN_Tarp": 1.0, "TN_Faded": 0.9, "TN_Hide": 0.9, "TN_Burnt": 1.1, "TN_Green": 1.8, "TN_Peel": 1.8,
           "TN_Tread": 1.0, "TN_Slate": 2.0, "TN_Tar": 2.0, "TN_Tile": 2.4, "TN_Lead": 1.6, "TN_Brass": 0.9, "TN_Rubbed": 0.5, "TN_Wax": 0.6,
-          "TN_Rubble": 2.2, "TN_Brick": 2.0, "TN_Beam": 2.0, "TN_Silver": 2.0, "TN_Field": 2.4, "TN_Lime": 2.2, "TN_Silt": 2.0, "TN_Turf": 1.6, "TN_Coal": 0.8,
+          "TN_Rubble": 2.2, "TN_Brick": 1.6, "TN_Beam": 2.0, "TN_Silver": 2.0, "TN_Field": 2.4, "TN_Lime": 2.2, "TN_Silt": 2.0, "TN_Turf": 1.6, "TN_Coal": 0.8,
           "TN_PaintRed": 1.8, "TN_PaintBlue": 1.8, "TN_PaintCream": 1.8, "TN_Navy": 0.9}
 S.SHEETS.update({k: (v, 1024) for k, v in METRES.items()})
 THATCH, REED, CANE, MAT, MUD, CLAY, BARK, LOG, WOOD, CLOTH, RED, BONE, LEAF = ("TN_Thatch", "TN_Reed", "TN_Cane", "TN_Mat", "TN_Mud", "TN_Clay", "TN_Bark", "TN_Log",

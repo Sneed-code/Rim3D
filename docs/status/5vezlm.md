@@ -1,0 +1,15 @@
+# 5vezlm: a people, relations, raids and a town for every race (2026-12-24)
+
+On `mks6fz-more` + `iytdq6` (bodies, factions, beliefs, towns of 60). Built in the cloud, **no PR until the line is clear, never compiled in Unreal**.
+Design: [race-towns.md](../design/race-towns.md).
+
+- **Eight peoples**, one a race: Third Shift (drow), Ninth Dock (orcoids), Stokehold (impids), Ropewalk (cats), Gamekeepers (panther-kin), Overland Post (wolf-kin), Sixpenny Fair
+  (fox-kin), Sluice Board (lizard-kin). 38 pawn kinds, own customs and holidays. Friend or enemy is rolled per game; raids by their own weights and hours. Harpies keep their nests.
+- **Towns**: one full town of 60 houses each, the first within 40 tiles of the start on the home world, and two or three outposts. Eight new styles, about 250 new `RT_*` pieces, 17 new things.
+- **`lineage` on a faction**: raiders, guests, traders, guards and townspeople are of that race.
+- **Hit boxes**: `visual.size` of a lineage now scales height in the sim, so impids and delvers are as small to hit as they look (also reach, eye height, swimming depth).
+- Fixed on the way: "the the Third Shift are hostile".
+- Existing worlds of the newest kind get the new places when they are made again from their seed: a save from an earlier cloud build could show new towns. Nothing of it was ever merged.
+
+**Before the PC test**: unpack `5vezlm/town-kit.tar.gz` (project files; replaces iytdq6's pack, same content plus these) into `Rim3D_Codex`, then codex-models and codex-art.
+Smokes: buildings, sites, load, trade_gift, hud. Debug scenes: `townthirdshift` and the seven others. Look at first: roofs and corners turned the right way, frame time in a whole town.

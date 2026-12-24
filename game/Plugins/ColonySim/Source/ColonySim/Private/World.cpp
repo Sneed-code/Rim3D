@@ -672,7 +672,7 @@ struct WorldBuilder {
             });
             std::vector<int> own;
             const auto settle = [&](int c) {
-                const bool near = std::any_of(w.settlements_.begin(), w.settlements_.end(), [&](const WorldSettlement& s) { return distance(s.tile, c) < 2; }) ||
+                const bool near = std::any_of(w.settlements_.begin(), w.settlements_.end(), [&](const WorldSettlement& s) { return distance(s.tile, c) < 3; }) ||
                                   std::any_of(own.begin(), own.end(), [&](int o) { return distance(o, c) < apart; });
                 WorldSettlement s;
                 s.tile = c;

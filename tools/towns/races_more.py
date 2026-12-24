@@ -118,6 +118,10 @@ def RT_Cat_Line():
                 k.lump(q[i], (0.02, 0.024, 0.02), ROPE, 0.1, i, 1)
             if i % 2:
                 k.tie(foot[i], (0, 1, 0), 0.024, 2)
+                lie = (foot[i + 1] - foot[i - 1]).normalized()
+                for t in (-0.06, 0.06):  # barrel staves lashed on, for whoever carries something
+                    c = foot[i] + lie * t + Vector((0, 0, 0.03))
+                    k.box((c.x - 0.17, c.y - 0.045, c.z - 0.009), (c.x + 0.17 + 0.03 * t, c.y + 0.045, c.z + 0.009), (WOOD, SILVER, LOG)[(i + n) % 3], 0.004)
         k.done()
         k = K(f"RT_Cat_Line_Net_{n}", n)  # and a net full of whatever must stay dry
         a, b = (0, 0, 2.95), (0, -far, 2.95)

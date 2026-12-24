@@ -192,9 +192,9 @@ def turf(k, x0, x1, y0, y1, rise, seed):
     k.grid(at, nx, ny, TURF)
     k.poly([(x1, y0, y0 * rise - 0.012), (x0, y0, y0 * rise - 0.012), (x0, y1, y1 * rise - 0.012), (x1, y1, y1 * rise - 0.012)], BARK)
     k.poly([(x0, y0, y0 * rise - 0.012), (x1, y0, y0 * rise - 0.012), (x1, y0, y0 * rise + 0.13), (x0, y0, y0 * rise + 0.13)], SILT)
-    for i in range(max(2, round(14 * (x1 - x0) * (y1 - y0)))):
+    for i in range(max(2, round(42 * (x1 - x0) * (y1 - y0)))):
         x, y = r.uniform(x0 + 0.04, x1 - 0.04), r.uniform(y0 + 0.03, y1 - 0.03)
-        D.tuft(k, (x, y, y * rise + 0.11), 7, r.uniform(0.18, 0.36), seed * 40 + i, LEAF if r.random() < 0.75 else CANE, 0.02)
+        D.tuft(k, (x, y, y * rise + 0.11), 3, r.uniform(0.10, 0.22), seed * 40 + i, TURF if r.random() < 0.9 else CANE, 0.009)
 
 
 def canvas(first, second):

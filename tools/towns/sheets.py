@@ -49,7 +49,7 @@ SHEETS = {
     "TN_Paving": (2.4, "concrete_wall_008", (0.40, 0.40, 0.39), 0.5, (0.9, 0), (0, 0)),
     "TN_Glass": (2.4, "concrete_wall_008", (0.022, 0.030, 0.034), 0.94, (0.32, -0.06), (0, 0)),  # old dirt on a dark pane
     "TN_Stone": (1.1, "rock_04", None, 0, (1, 0), (0, 0)),
-    "TN_Rope": (0.3, "hessian_230", (0.36, 0.25, 0.13), 0.7, (1, 0), (0, 0)),
+    "TN_Rope": (0.8, "hessian_230", (0.36, 0.25, 0.13), 0.7, (1, 0), (0, 0)),
     "TN_Linen": (0.7, "rough_linen", (0.40, 0.37, 0.31), 0.8, (1, 0), (0, 0)),
     "TN_Tarp": (1.0, "rough_linen", (0.075, 0.12, 0.13), 0.85, (0.75, 0), (0, 0)),
     "TN_Faded": (0.9, "rough_linen", (0.23, 0.062, 0.045), 0.9, (1, 0), (0, 0)),
@@ -67,7 +67,7 @@ SHEETS = {
     "TN_Wax": (0.6, "clay_plaster", (0.17, 0.030, 0.018), 0.90, (0.35, 0.12), (0, 0)),
     # The races' towns (races.py): dry-laid dark stone, sooted brick, ship's timber, grey boards, field stone, limewash, dried silt, turf, showmen's paint.
     "TN_Rubble": (2.2, "stacked_stone_wall", (0.115, 0.118, 0.128), 0.62, (0.9, 0), (0, 0)),
-    "TN_Brick": (2.0, "dark_brick_wall", (0.235, 0.090, 0.052), 0.45, (1, 0), (0, 0)),
+    "TN_Brick": (1.6, "castle_brick_02_red", (0.150, 0.066, 0.045), 0.35, (1, 0), (0, 0)),
     "TN_Beam": (2.0, "dark_wooden_planks", (0.125, 0.088, 0.058), 0.45, (1, 0), (0, 0)),
     "TN_Silver": (2.0, "weathered_planks", (0.30, 0.285, 0.255), 0.55, (1, 0), (0, 0)),
     "TN_Field": (2.4, "rustic_stone_wall", None, 0, (1, 0), (0, 0)),
@@ -75,9 +75,9 @@ SHEETS = {
     "TN_Silt": (2.0, "clay_block_wall", (0.40, 0.315, 0.215), 0.5, (1, 0), (0, 0)),
     "TN_Turf": (1.6, "grass_ground", (0.070, 0.096, 0.032), 0.7, (1, 0), (0, 0)),
     "TN_Coal": (0.8, "rock_04", (0.017, 0.017, 0.019), 0.94, (0.55, 0), (0, 0)),
-    "TN_PaintRed": (1.8, "green_rough_planks", (0.245, 0.058, 0.040), 0.72, (1, 0), (0, 0)),
-    "TN_PaintBlue": (1.8, "green_rough_planks", (0.075, 0.150, 0.165), 0.74, (1, 0), (0, 0)),
-    "TN_PaintCream": (1.8, "green_rough_planks", (0.50, 0.415, 0.250), 0.66, (1, 0), (0, 0)),
+    "TN_PaintRed": (1.8, "distressed_painted_planks", (0.36, 0.070, 0.045), 0.72, (1, 0), (0, 0)),
+    "TN_PaintBlue": (1.8, "distressed_painted_planks", (0.085, 0.215, 0.245), 0.74, (1, 0), (0, 0)),
+    "TN_PaintCream": (1.8, "distressed_painted_planks", (0.66, 0.53, 0.30), 0.66, (1, 0), (0, 0)),
     "TN_Navy": (0.9, "rough_linen", (0.030, 0.046, 0.085), 0.9, (1, 0), (0, 0)),
     "TN_Slate": (2.0, "granite_tile_03", (0.13, 0.135, 0.14), 0.7, (0.8, 0), (0, 0)),
 }
@@ -86,7 +86,7 @@ SHEETS = {
 # Painted iron that has stood outside for years: rust from a second scan comes through in patches and runs down from them.
 WORN = {"TN_Box": 0.42}
 # Cloth, hide and bone that hang outside: rain marks, sweat and dust, and the sun has been at them.
-SOILED = {"TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5, "TN_Tile": 0.75, "TN_Lead": 0.6, "TN_Brass": 0.5, "TN_Rubbed": 1.0, "TN_Lime": 0.55, "TN_Silver": 0.3, "TN_Rubble": 0.3, "TN_Brick": 0.6, "TN_Navy": 0.9,
+SOILED = {"TN_Rope": 1.1, "TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5, "TN_Tile": 0.75, "TN_Lead": 0.6, "TN_Brass": 0.5, "TN_Rubbed": 1.0, "TN_Lime": 0.55, "TN_Silver": 0.3, "TN_Rubble": 0.3, "TN_Brick": 0.6, "TN_Navy": 0.9,
           "TN_PaintRed": 0.45, "TN_PaintBlue": 0.45, "TN_PaintCream": 0.5, "TN_Beam": 0.3}
 
 
