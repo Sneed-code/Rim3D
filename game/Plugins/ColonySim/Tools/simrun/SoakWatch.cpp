@@ -1,5 +1,8 @@
 #include "SoakWatch.h"
 
+#include "ColonySim/Pathfinder.h"
+#include "ColonySim/Solids.h"
+#include "ColonySim/Regions.h"
 #include "ColonySim/Animals.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
@@ -238,6 +241,16 @@ void SoakWatch::runCopy(Sim& sim) {
                              static_cast<double>(sim.mood().target(pawn, now)), static_cast<double>(copy_->mood().target(pawn, now)));
             }
         }
+        if (fineFrom_ >= 0 && now >= fineFrom_) {
+            for (const Sim* game : {static_cast<const Sim*>(&sim), static_cast<const Sim*>(copy_.get())}) {
+                const PathStats& p = game->pathfinder().stats();
+                std::fprintf(stderr, "step %lld: ways asked %llu searched %llu restarts %llu regions %llu cells %llu change %llu fire %llu solids %llu\n",
+                             static_cast<long long>(now), static_cast<unsigned long long>(p.requests), static_cast<unsigned long long>(p.searches),
+                             static_cast<unsigned long long>(p.restarts), static_cast<unsigned long long>(p.regionsExpanded),
+                             static_cast<unsigned long long>(p.cellsExpanded), static_cast<unsigned long long>(const_cast<Map&>(game->map()).regions().changeCount()),
+                             static_cast<unsigned long long>(const_cast<Map&>(game->map()).fireChanges()), static_cast<unsigned long long>(const_cast<Map&>(game->map()).solids().changes()));
+            }
+        }
         if ((now % 60 == 0 || (fineFrom_ >= 0 && now >= fineFrom_)) && copy_->stateHash() != sim.stateHash()) {
             issue(sim, "save copy went its own way", say("(%lld s after loading)", static_cast<long long>(now % (reloadHours_ * kSecondsPerHour))));
             if (!dumpBase_.empty() && saveTroubles_ == 0) {
@@ -413,6 +426,15 @@ void SoakWatch::minute(Sim& sim) {
     const entt::registry& reg = sim.things().registry();
     const int64_t now = sim.time().seconds;
     const float sizeM = static_cast<float>(sim.map().width());
+    // A person somewhere who is no thing on the map: such a one isn't saved, so a loaded game goes its own way.
+    for (const auto [pawn, person, pos] : reg.view<const Colonist, const Position>().each()) {
+        (void)person;
+        if (!sim.things().spawned(pawn) || !reg.all_of<Thing, Mover>(pawn)) {
+            issue(sim, "ghost of a person", say("%u at %f,%f spawned %d thing %d mover %d health %d", idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y),
+                                                sim.things().spawned(pawn) ? 1 : 0, reg.all_of<Thing>(pawn) ? 1 : 0, reg.all_of<Mover>(pawn) ? 1 : 0,
+                                                reg.all_of<Health>(pawn) ? 1 : 0));
+        }
+    }
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
         if (const Health* health = reg.try_get<Health>(pawn); reg.any_of<Outing, PlayerControl>(pawn) || (health != nullptr && (health->dead || health->downed))) {
             continue;  // out past the edge, by design
