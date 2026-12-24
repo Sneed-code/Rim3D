@@ -446,6 +446,19 @@ TEST_CASE("the insect lair: an insect follows somebody out of the hole") {
     }
     CHECK(out);
     CHECK(gap <= 2.6f);
+    // Somebody a little too far out is let go of, and not gone for again, however near the insect is: it went to and fro between
+    // the two every few seconds, and the colony's alarm with it, all night (soak, 500 seed 504 day 2).
+    const CellPos beyond = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 48, hole.y - lair.mouthDy() * 48, 0});
+    const CellPos close = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 40, hole.y - lair.mouthDy() * 40, 0});
+    int angry = 0;
+    for (int i = 0; i < 200; ++i) {
+        reg.get<Position>(who) = Position{static_cast<float>(beyond.x) + 0.5f, static_cast<float>(beyond.y) + 0.5f, 0};
+        reg.get<Position>(near) = Position{static_cast<float>(close.x) + 0.5f, static_cast<float>(close.y) + 0.5f, 0};
+        lairPin(*sim, who);
+        lairRun(*sim, 1);
+        angry += i >= 60 && reg.get<Animal>(near).temper != AnimalTemper::Calm ? 1 : 0;
+    }
+    CHECK(angry == 0);
     // They leave: it goes home.
     Position& p = reg.get<Position>(who);
     const CellPos far = lairFree(sim->map(), CellPos{hole.x - lair.mouthDx() * 100, hole.y - lair.mouthDy() * 100, 0});

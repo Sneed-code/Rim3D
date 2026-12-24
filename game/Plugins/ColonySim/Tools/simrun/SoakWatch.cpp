@@ -341,6 +341,9 @@ void SoakWatch::overlap(const Sim& sim) {
     for (const Squad& s : sim.raids().state().squads) {
         if (s.id > squadsWere_) {
             squadsWere_ = s.id;
+            if (sim.fighters().alliedWithPlayer(s.side)) {
+                continue;  // help the colony asked for comes because of the attack
+            }
             what += say(" raid %u of %s (%zu)", s.id, s.faction.c_str(), s.members.size());
         }
     }
