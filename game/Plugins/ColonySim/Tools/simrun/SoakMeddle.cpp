@@ -258,7 +258,7 @@ void SoakSystems::meddle(Sim& sim) {
                     ask("meddle tame", MarkAnimalCommand{e, "Tame", true});
                 }
             }
-            if (coin) {
+            if (rng_.below(12) == 0) {
                 ask("self tame", FireIncidentCommand{"AnimalSelfTame", 0.0f});
             }
             break;

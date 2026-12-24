@@ -391,6 +391,9 @@ void SoakSystems::play(Sim& sim) {
     if (now == kSetUpHour * kSecondsPerHour) {
         setUp(sim);
         buildSky(sim);
+        if (std::getenv("SOAK_SAFE") != nullptr) {  // the main character can't be hurt, so it lives to see the late game
+            ask("safe", GodModeCommand{GodModeAction::SafeOn, kNoEntity, kNoEntity, std::string()});
+        }
         return;
     }
     const int64_t hourPart = now % kSecondsPerHour;

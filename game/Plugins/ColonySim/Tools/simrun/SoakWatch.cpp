@@ -12,6 +12,7 @@
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Narrator.h"
+#include "ColonySim/Outland.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
 #include "ColonySim/Save.h"
@@ -334,6 +335,9 @@ void SoakWatch::minute(Sim& sim) {
     const int64_t now = sim.time().seconds;
     const float sizeM = static_cast<float>(sim.map().width());
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
+        if (reg.all_of<Outing>(pawn)) {
+            continue;  // out past the edge, by design
+        }
         if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || pos.x < 0.0f || pos.y < 0.0f || pos.x >= sizeM || pos.y >= sizeM) {
             issue(sim, "pawn off the map", say("%s %u at %f,%f", nameOf(sim, pawn).c_str(), idOf(pawn), static_cast<double>(pos.x), static_cast<double>(pos.y)));
             continue;

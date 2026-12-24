@@ -425,12 +425,15 @@ void SoakSystems::drive(Sim& sim) {
     const Position& pos = main.map->things().registry().get<Position>(main.pawn);
     hand(sim, main.tile, "walk", DirectMoveCommand{main.pawn, pos.x + driveX_ * drivePace_, pos.y + driveY_ * drivePace_});
     if (now % 5 != 0) {
+        if (now % 5 == 1) {
+            hand(sim, main.tile, "glider open", GliderCommand{GliderAction::Open, main.pawn, 0.0f, 0.0f, 0.0f, {}});
+        }
         return;
     }
     const float far = 5.0f + 30.0f * rng_.unit();
     switch (rng_.below(16)) {
         case 0: hand(sim, main.tile, "jump", JumpCommand{main.pawn, rng_.below(2) == 0 ? 0.0f : rng_.unit(), driveX_, driveY_, 3.0f}); break;
-        case 1: hand(sim, main.tile, "glider jump", GliderCommand{GliderAction::Jump, main.pawn, driveX_ * 20.0f, driveY_ * 20.0f, 5.0f + 40.0f * rng_.unit(), rng_.below(2) == 0 ? "Glider_Cloth" : "Glider_Delta"}); break;
+        case 1: hand(sim, main.tile, "glider jump", GliderCommand{GliderAction::Jump, main.pawn, driveX_ * 20.0f, driveY_ * 20.0f, rng_.below(4) == 0 ? 5.0f + 40.0f * rng_.unit() : 4.0f, rng_.below(2) == 0 ? "Glider_Cloth" : "Glider_Delta"}); break;
         case 2: hand(sim, main.tile, "glider open", GliderCommand{GliderAction::Open, main.pawn, 0.0f, 0.0f, 0.0f, {}}); break;
         case 3: hand(sim, main.tile, "glider steer", GliderCommand{GliderAction::Steer, main.pawn, driveY_, driveX_, 2.0f * rng_.unit() - 1.0f, {}}); break;
         case 4: hand(sim, main.tile, "glider fold", GliderCommand{GliderAction::Fold, main.pawn, 0.0f, 0.0f, 0.0f, {}}); break;
