@@ -1,0 +1,208 @@
+#pragma once
+
+#include "ColonySim/Api.h"
+#include "ColonySim/FlightPose.h"
+#include "ColonySim/Unclip.h"
+
+#include <array>
+#include <cstdint>
+#include <vector>
+
+namespace colony {
+
+class DefDatabase;
+class Map;
+struct CellPos;
+
+// Wings and tails out of the way (docs/design/wings-tails-rest.md; sneed 2026-12-24: wings "retract fully ... for sleeping,
+// sitting" and in doorways and open "gracefully, fluidly" for anything else; tails hang down off the side of the
+// seat).
+//
+// One rule each for every winged and every tailed body there is or will be. Neither knows a race, a clip or a chair: a wing is
+// told how much room there is, a tail finds the seat, the bed and its owner's own legs by measure. Cosmetic: the sim never
+// reads any of it. Plain C++, so the game and the preview films move alike. Metres, seconds, and the body's own frame of
+// FlightPose.h: x to its left, y behind it, z up.
+
+struct COLONY_API RestPoseRules {
+    // Wings
+    float openSeconds = 0.95f;
+    float closeSeconds = 1.15f;
+    float openFlare = 0.16f;      // how far past folded the feathers swing out before they settle (of half spread)
+    float shortest = 0.30f;       // the feathers slide in under each other no further than this share of their length
+    float clearM = 0.035f;        // their ends stay this far off the seat and the floor
+    float narrowM = 1.30f;        // a way no wider than this has the wings pulled in
+    float narrowAgainM = 1.55f;   // and one this wide lets them out again
+    float crowdM = 0.75f;         // the same for how near the next person is
+    float backFlat = 0.80f;       // how far a packed wing stands off the back, of a tight one
+    float backFlattest = 0.55f;   // with a chair's back behind it
+    float packedRise = 0.52f;     // how far its wrist stands over the shoulder, of a tight one
+    float packedAcross = 0.80f;   // and how wide it is
+    float lieAcross = 0.66f;      // how wide it is on somebody lying down
+    float lieLength = 0.62f;      // and how much of its feathers shows: down to the hips
+    float wingForwardM = 0.05f;   // somebody with wings sits this much further forward before a chair's back
+    // Tails
+    float thinM = 0.034f;         // a tail with a root up to this thick (half across) bows closely round somebody on the ground...
+    float thickM = 0.058f;        // ...and one this thick more widely
+    float furGives = 0.65f;       // how much of its fur gives way against a surface
+    float tailSeconds = 0.75f;    // to lie down, and to come up again
+    float rootSpeed = 10.0f;      // how quickly the root follows (radians a second), and the tip after it
+    float tipSpeed = 5.0f;
+    float tipFlickM = 0.035f;     // the end of it is never quite still while its owner is awake
+    float tipFlickHz = 0.28f;
+    float seatForwardM = 0.09f;   // the most somebody sits forward to leave a thick tail room before a chair's back
+
+    // data/defs/Rules/RestPose.json; what isn't there keeps the numbers above.
+    static RestPoseRules read(const DefDatabase& defs);
+};
+
+// ---- Wings
+
+// How much room a wing has, this frame.
+struct WingRoom {
+    bool packs = false;         // its owner sits, lies, rides, carries somebody or is carried: folded away altogether
+    bool lies = false;          // lying down: nothing under the wing's lower end, little beside it
+    float below = 9.0f;         // from the wing's root down to the seat or the floor, the way the wing hangs
+    bool backed = false;        // a chair's back (or a wall) right behind
+    float wide = 9.0f;          // how wide the way is that its owner is on or about to go through
+    float nearest = 9.0f;       // to the next person beside or behind
+};
+
+// A wing on the ground between its three states: folded behind the back, pulled in tight, packed. Closing, the hand folds first,
+// the arm comes in after it and the feathers slide together last; opening, the arm lifts first and the feathers fan out after it,
+// a little too far, and settle.
+class COLONY_API WingRest {
+public:
+    void setKind(WingKind kind) { kind_ = kind; }  // which shapes it folds into: feathers' or leather's
+    void start(const WingRoom& room, const RestPoseRules& rules);  // as it should be, at once
+    // True while anything moved: the wing needs drawing again.
+    bool step(const WingRoom& room, const RestPoseRules& rules, float dt);
+    void pose(WingPose& out) const;
+    // Off the ground before the wings are out: as much of the packed wing over `wing` (the air's) as is still packed. False: none.
+    bool over(WingPose& wing) const;
+    float tight() const { return parts_[0].at; }
+    float packed() const { return packed_.at; }
+
+private:
+    struct Part {
+        float at = 0.0f;
+        float speed = 0.0f;
+    };
+    enum class Aim : uint8_t { Loose, Tight, Packed };
+    void aimAt(const WingRoom& room, const RestPoseRules& rules);
+
+    static constexpr size_t kParts = 11;  // three of the arm, eight guides
+    WingKind kind_ = WingKind::Feather;
+    std::array<Part, kParts> parts_{};
+    Part packed_;
+    Part length_{1.0f, 0.0f};
+    Part flat_{1.0f, 0.0f};
+    Part across_{1.0f, 0.0f};
+    Part rise_{1.0f, 0.0f};
+    float lengthAim_ = 1.0f;
+    float flatAim_ = 1.0f;
+    float acrossAim_ = 1.0f;
+    float riseAim_ = 1.0f;
+    Aim aim_ = Aim::Loose;
+    float since_ = 100.0f;  // seconds since it last changed its mind
+    bool narrow_ = false;
+};
+
+// ---- Tails
+
+inline constexpr int kTailBones = 7;
+inline constexpr int kTailPoints = kTailBones + 1;  // and its end
+
+// What a tail is like, measured once from the body that wears it.
+struct TailShape {
+    std::array<float, kTailPoints> core{};  // half across, flesh and scales, at each joint and the end
+    std::array<float, kTailPoints> fur{};   // and the fur over it
+};
+
+// What somebody sits or lies on, in the body's frame. It stands square to the body.
+struct RestSeat {
+    enum class Kind : uint8_t { None, Seat, Bed };  // None: the ground
+    Kind kind = Kind::None;
+    float top = 0.0f;
+    float middleX = 0.0f;
+    float halfWide = 0.22f;
+    float front = -0.22f;  // y
+    float back = 0.22f;
+    float backTop = 0.0f;   // how high its back goes, 0 without one
+    float armTop = 0.0f;    // and its arms
+    float armThick = 0.08f;
+};
+
+// A piece of furniture seen from above: how high it is, every few centimetres. Filled once from its model, so that any seat there
+// is or will be needs no numbers of its own.
+class COLONY_API SeatShape {
+public:
+    // The rectangle it stands in, in the model's own metres (z 0 the floor).
+    void start(float lowX, float lowY, float highX, float highY);
+    void triangle(const PoseVec& a, const PoseVec& b, const PoseVec& c);
+    bool empty() const { return high_.empty(); }
+    float heightAt(float x, float y) const;
+    // The seat for somebody who sits at x, y with their back towards `behind` (unit, level), its top this high. In their own
+    // axes, from that point: x to their left, y behind them.
+    RestSeat seatAt(float x, float y, const PoseVec& behind, float top) const;
+
+private:
+    float lowX_ = 0.0f;
+    float lowY_ = 0.0f;
+    int wide_ = 0;
+    int deep_ = 0;
+    std::vector<float> high_;
+};
+
+// How wide the way is (metres) for somebody at x, y who goes along dirX, dirY (unit; 0, 0 standing still): the narrowest of
+// where they are and the next metre and a bit. Open ground: 9.
+COLONY_API float restWayWide(const Map& map, float x, float y, int level, float dirX, float dirY);
+
+// A body's posture this frame, as the animation has it.
+struct TailBody {
+    PoseVec pelvis, chest;             // the pelvis and spine_03 bones
+    std::array<PoseVec, 2> hip, knee, ankle;  // left, right
+    std::array<PoseVec, kTailPoints> tail{};  // the tail as it is animated: its joints and its end
+    float floor = 0.0f;
+    // The body in tubes (Unclip.h), and whether the tail grows out of that one; other people's come after with false.
+    struct Part {
+        unclip::Tube tube;
+        bool root = false;
+    };
+    std::vector<Part> parts;
+};
+
+class COLONY_API TailRest {
+public:
+    void start(uint32_t seed);
+    // How somebody's bones look at rest: both thighs level or folded (sitting, squatting), or the trunk lying.
+    static bool resting(const TailBody& body);
+    // One frame. `rests`: its owner sits or lies. `asleep`: the end of it lies still. `room`: metres free to the left and right.
+    // False when the tail is the animation's own again and nothing needs changing; else `out` is where its joints go.
+    bool step(const TailBody& body, const TailShape& shape, const RestSeat& seat, bool rests, bool asleep, const std::array<float, 2>& room,
+              const RestPoseRules& rules, float dt, std::array<PoseVec, kTailPoints>& out);
+    // The frame its places are given in is another one from now on: what was at p is at turn(p) + shift.
+    void carry(const PoseTurn& turn, const PoseVec& shift);
+    // How each bone turns for that, over the turn the animation gave it, without twisting the tail.
+    static void turns(const std::array<PoseVec, kTailPoints>& from, const std::array<PoseVec, kTailPoints>& to, std::array<PoseTurn, kTailBones>& out);
+    // Metres its owner sits further forward so that the root of the tail has room before the chair's back.
+    static float seatForward(const TailShape& shape, const RestSeat& seat, const RestPoseRules& rules);
+    int side() const { return side_; }  // 1 left, -1 right
+    float weight() const { return weight_; }
+
+private:
+    using Points = std::array<PoseVec, kTailPoints>;
+    void guide(const TailBody& body, const TailShape& shape, const RestSeat& seat, const RestPoseRules& rules, bool asleep, Points& out) const;
+
+    std::array<PoseVec, kTailPoints> at_{};
+    std::array<PoseVec, kTailPoints> speed_{};
+    std::array<PoseVec, kTailPoints> aim_{};
+    float weight_ = 0.0f;   // 1 lying where the rule puts it
+    float hold_ = 0.0f;     // 1 the rule has the joints, 0 the animation
+    float time_ = 0.0f;
+    float habit_ = 1.0f;
+    int side_ = 1;
+    int laid_ = 0;          // frames since it was laid out afresh
+    bool chosen_ = false;
+};
+
+}  // namespace colony

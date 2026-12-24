@@ -1,6 +1,8 @@
 // The body and the wings of a flyer, posed by rule (docs/design/flight.md "The pose").
 #include "ColonySim/FlightPose.h"
 
+#include "PoseMath.h"
+
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Random.h"
@@ -9,14 +11,13 @@
 #include <algorithm>
 #include <cmath>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace colony {
 
 namespace {
 
-constexpr float kPosePi = 3.14159265f;
-constexpr float kPoseDeg = kPosePi / 180.0f;
 constexpr float kPoseWrist = 0.7f;  // how far a wrist bends sideways
 
 struct PoseJoint {
@@ -65,49 +66,6 @@ constexpr float kToeReach = 0.22f;        // metres the end of a toe goes down f
 
 int poseAt(PoseBone b) { return static_cast<int>(b); }
 
-float poseClamp(float v, float low, float high) { return std::min(std::max(v, low), high); }
-// 0 below a, 1 above b, smooth between.
-float poseEase(float v, float a, float b) {
-    const float t = poseClamp((v - a) / (b - a), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
-}
-float poseMix(float a, float b, float t) { return a + (b - a) * t; }
-
-PoseVec operator+(const PoseVec& a, const PoseVec& b) { return PoseVec{a.x + b.x, a.y + b.y, a.z + b.z}; }
-PoseVec operator-(const PoseVec& a, const PoseVec& b) { return PoseVec{a.x - b.x, a.y - b.y, a.z - b.z}; }
-PoseVec operator*(const PoseVec& a, float s) { return PoseVec{a.x * s, a.y * s, a.z * s}; }
-float poseLen(const PoseVec& a) { return std::sqrt(a.x * a.x + a.y * a.y + a.z * a.z); }
-PoseVec poseUnit(const PoseVec& a) { return a * (1.0f / std::max(1.0e-6f, poseLen(a))); }
-PoseVec poseCross(const PoseVec& a, const PoseVec& b) { return PoseVec{a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
-float poseDot(const PoseVec& a, const PoseVec& b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-
-PoseTurn poseUnit(const PoseTurn& q) {
-    const float n = 1.0f / std::max(1.0e-6f, std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w));
-    return PoseTurn{q.x * n, q.y * n, q.z * n, q.w * n};
-}
-PoseTurn poseAbout(const PoseVec& axis, float angle) {
-    const PoseVec a = poseUnit(axis);
-    const float s = std::sin(angle * 0.5f);
-    return PoseTurn{a.x * s, a.y * s, a.z * s, std::cos(angle * 0.5f)};
-}
-PoseTurn poseX(float angle) { return poseAbout(PoseVec{1.0f, 0.0f, 0.0f}, angle); }
-PoseTurn poseY(float angle) { return poseAbout(PoseVec{0.0f, 1.0f, 0.0f}, angle); }
-PoseTurn poseZ(float angle) { return poseAbout(PoseVec{0.0f, 0.0f, 1.0f}, angle); }
-PoseTurn poseBlend(const PoseTurn& a, const PoseTurn& b, float t) {
-    if (t <= 0.0f) {
-        return a;
-    }
-    const float side = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0.0f ? -t : t;
-    const float keep = 1.0f - t;
-    return poseUnit(PoseTurn{a.x * keep + b.x * side, a.y * keep + b.y * side, a.z * keep + b.z * side, a.w * keep + b.w * side});
-}
-// The least turn that brings `from` onto `to`.
-PoseTurn poseSwing(const PoseVec& from, const PoseVec& to) {
-    const PoseVec a = poseUnit(from);
-    const PoseVec b = poseUnit(to);
-    const PoseVec c = poseCross(a, b);
-    return poseUnit(PoseTurn{c.x, c.y, c.z, 1.0f + poseDot(a, b) + 1.0e-6f});
-}
 constexpr float kHumanToes = 0.062f;  // metres from the ball's joint to the ends of a person's toes
 
 // How far under the ankle the lowest place of a foot is, against the ground (its upward direction `up`): the sole's two ends, and with
@@ -262,11 +220,12 @@ const WingShape kLeatherTight = wingLeather(
                  {{2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f}}, {{3.0f, 3.0f, 2.0f, 1.0f, -1.0f, -2.0f, -3.0f, -4.0f}}),
     {{0.0f, 0.020f, -0.025f, 0.025f, -0.025f, 0.020f, -0.020f, 0.0f}});
 
-// Between two shapes: the arm's parts keep their length on the way.
-WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
+// Between two shapes, each part as far as it says: the arm's parts keep their length on the way.
+WingShape wingMix(const WingShape& a, const WingShape& b, const std::array<float, 3>& arm, const std::array<float, kWingGuides>& guide) {
     WingShape s;
     s.kind = a.kind;
     for (size_t i = 0; i < 3; ++i) {
+        const float t = arm[i];
         const PoseVec da = a.joint[i + 1] - a.joint[i];
         const PoseVec db = b.joint[i + 1] - b.joint[i];
         const float la = poseLen(da);
@@ -276,6 +235,7 @@ WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
         s.armPlane[i] = poseBlend(a.armPlane[i], b.armPlane[i], t);
     }
     for (size_t g = 0; g < kWingGuides; ++g) {
+        const float t = guide[g];
         s.plane[g] = poseBlend(a.plane[g], b.plane[g], t);
         s.turn[g] = poseMix(a.turn[g], b.turn[g], t);
         s.roll[g] = poseMix(a.roll[g], b.roll[g], t);
@@ -284,6 +244,14 @@ WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
         s.sag[g] = poseMix(a.sag[g], b.sag[g], t);
     }
     return s;
+}
+
+WingShape wingMix(const WingShape& a, const WingShape& b, float t) {
+    std::array<float, 3> arm{};
+    std::array<float, kWingGuides> guide{};
+    arm.fill(t);
+    guide.fill(t);
+    return wingMix(a, b, arm, guide);
 }
 
 PoseTurn wingFrame(const PoseVec& along, const PoseVec& up) {
@@ -489,6 +457,63 @@ const char* wingBoneName(int bone) {
 void FlightPoser::foldedWing(float tight, WingPose& out, WingKind kind) {
     const bool leather = kind == WingKind::Leather;
     wingBones(wingMix(leather ? kLeatherFolded : kWingFolded, leather ? kLeatherTight : kWingTight, poseClamp(tight, 0.0f, 1.0f)), out);
+}
+
+void FlightPoser::foldedWing(const WingFold& fold, WingPose& out, WingKind kind) {
+    const bool leather = kind == WingKind::Leather;
+    static_assert(std::tuple_size_v<decltype(WingFold::guide)> == kWingGuides);
+    WingFold tight;
+    WingFold open;
+    bool opens = false;
+    const auto split = [&opens](const auto& from, auto& in, auto& away) {
+        for (size_t i = 0; i < from.size(); ++i) {
+            in[i] = poseClamp(from[i], 0.0f, 1.0f);
+            away[i] = poseClamp(-from[i], 0.0f, 1.0f);
+            opens = opens || away[i] > 0.0f;
+        }
+    };
+    split(fold.arm, tight.arm, open.arm);
+    split(fold.guide, tight.guide, open.guide);
+    WingShape shape = wingMix(leather ? kLeatherFolded : kWingFolded, leather ? kLeatherTight : kWingTight, tight.arm, tight.guide);
+    if (opens) {
+        shape = wingMix(shape, leather ? kLeatherHalf : kWingHalf, open.arm, open.guide);
+    }
+    wingBones(shape, out);
+}
+
+float FlightPoser::guideLength(int guide, WingKind kind) { return guide >= 0 && guide < kWingGuides ? wingLength(kind, static_cast<size_t>(guide)) : 0.0f; }
+
+namespace {
+
+// From the wrist to the end of the hand: the last guide sits there.
+float wingHandLength(const WingPose& wing) { return poseLen(wing.at[2 + kWingGuides] - wing.at[2]); }
+
+}  // namespace
+
+void FlightPoser::packWing(const WingPack& pack, WingPose& wing) {
+    const float length = poseClamp(pack.length, 0.05f, 1.0f);
+    const auto drop = [&pack](PoseVec v) { return PoseVec{v.x, v.y, v.z > 0.0f ? v.z * pack.rise : v.z}; };
+    // The arm's bones keep on reaching each other's joints.
+    const PoseVec hand = wing.at[2] + wing.turn[2].turn(PoseVec{0.0f, wingHandLength(wing), 0.0f});
+    const std::array<PoseVec, 4> joint{wing.at[0], wing.at[1], wing.at[2], hand};
+    for (size_t i = 0; i < 3; ++i) {
+        const PoseVec was = joint[i + 1] - joint[i];
+        const PoseVec now = drop(joint[i + 1]) - drop(joint[i]);
+        wing.turn[i] = poseSwing(was, now) * wing.turn[i];
+        wing.drawn[i] = 1.0f - poseLen(now) / std::max(1.0e-4f, poseLen(was));
+        wing.at[i] = drop(joint[i]);
+    }
+    for (size_t g = 0; g < kWingGuides; ++g) {
+        const size_t quill = 3 + g;
+        const size_t tip = quill + kWingGuides;
+        const PoseVec along = (wing.at[tip] - wing.at[quill]) * length;
+        wing.at[quill] = drop(wing.at[quill]);
+        wing.at[tip] = wing.at[quill] + along;
+        wing.drawn[quill] = wing.drawn[tip] = 1.0f - length;
+    }
+    for (size_t i = 0; i < kWingBones; ++i) {
+        wing.at[i] = PoseVec{wing.at[i].x * pack.across, wing.at[i].y * pack.flat, wing.at[i].z};
+    }
 }
 
 namespace {
