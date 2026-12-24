@@ -59,5 +59,6 @@ Fixed, each with a test:
 35. Where two shell craters on a road overlapped, walkers paid for the crater twice until the game was loaded again.
 36. A bridge built where the ground beside it had been dug or raised lay at another height in a loaded game (0.2 m to 2 m), so people
     took other ways. Saves hold each deck's height now, section "decks" (docs/design/roads-bridges.md).
+37. A train standing at a platform was not there in the first step after loading, so whoever set off just then walked through it.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
