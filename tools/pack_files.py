@@ -4,7 +4,8 @@
 
 It reads the branch out of Git (nothing is checked out, copied or changed) and looks for
 - the source model or effect pictures of every entry in assets/codex_art.json in Rim3D_Codex,
-- every raw folder an art step reads, and
+- every raw folder an art step reads,
+- every file in the branch's own list, assets/pc_files.txt (size, place, pack), and of the city district's list, by size, and
 - with --sums, every file of a pack's `sha256  ./path` list, compared by content, under that folder.
 
 MISSING: put it there first; the exit code is 1. "made by" is a model that an art step's own script names, so that step should put it there.
@@ -84,6 +85,30 @@ def rawFolders(steps, root, codex):
     return out
 
 
+def listed(text, codex, roots):
+    """[(path, why, pack)] of assets/pc_files.txt: `bytes<TAB>place<TAB>pack`. Bytes "-" is any size, * in a place is anything. Clips
+    in game/Saved count in any of `roots` (the line copies them from the game folder), the rest only in the first."""
+    out = []
+    for line in text.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        size, rel, pack = (line.split("\t") + ["", ""])[:3]
+        inCodex = rel.startswith("{codex}/")
+        places = [codex] if inCodex else roots if rel.startswith("game/Saved/") else roots[:1]
+        rest = rel[len("{codex}/"):] if inCodex else rel
+        files = [f for p in places for f in (Path(p).glob(rest) if "*" in rest else [Path(p) / rest]) if f.is_file()]
+        if not files:
+            out.append((rel, "not there", pack))
+        elif size != "-" and all(f.stat().st_size != int(size) for f in files):
+            out.append((rel, f"another version ({files[0].stat().st_size} bytes, not {size})", pack))
+    return out
+
+
+def district(text):
+    """The city district's own list (data/city/district_files.json) in the same form."""
+    return "".join(f"{v[0]}\t{{codex}}/CityDistrict/{k}\tcity district pack\n" for k, v in json.loads(text)["files"].items())
+
+
 def sums(listing, folder):
     """[(path, why)] of a pack's list that isn't there or isn't the same file."""
     out = []
@@ -107,23 +132,37 @@ def sums(listing, folder):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ref", required=True)
-    ap.add_argument("--root", default=str(update.ROOT))
+    ap.add_argument("--root", default=str(update.ROOT), help="the folder whose assets/raw the test reads")
+    ap.add_argument("--git", help="the clone that holds --ref (default: --root)")
+    ap.add_argument("--play", help="the game folder, where the motion capture clips lie (default: --root)")
     ap.add_argument("--codex", default=update.PLACES["codex"])
     ap.add_argument("--sums", action="append", default=[], metavar="LIST=FOLDER")
     a = ap.parse_args(argv)
     root, codex, missing = Path(a.root), Path(a.codex), 0
+    clone = Path(a.git or a.root)
     if not codex.is_dir():
         print(f"MISSING the model folder itself: {codex}")
         return 1
-    steps = json.loads(show(root, a.ref, "tools/art_steps.json"))["steps"]
-    words = scriptWords(root, a.ref, steps)
-    for name, what in models(json.loads(show(root, a.ref, "assets/codex_art.json"))["prep"], codex):
+    steps = json.loads(show(clone, a.ref, "tools/art_steps.json"))["steps"]
+    words = scriptWords(clone, a.ref, steps)
+    for name, what in models(json.loads(show(clone, a.ref, "assets/codex_art.json"))["prep"], codex):
         by = [f for f, w in sorted(words.items()) if what.split("/")[0] in w]  # one of them writes it
         missing += not by
         print(f"{'made by ' + ', '.join(by[:3]) if by else 'MISSING'}: {what} ({name})")
     for step, rel in rawFolders(steps, root, codex):
         missing += 1
         print(f"MISSING: {rel} (art step {step})")
+    text = ""
+    for path, form in (("assets/pc_files.txt", str), ("data/city/district_files.json", district)):
+        r = git(clone, "show", f"{a.ref}:{path}")  # older branches have neither
+        text += form(r.stdout) if r.returncode == 0 else ""
+    bad = listed(text, codex, [root, Path(a.play or a.root)])
+    missing += len(bad)
+    for rel, why, pack in bad[:40]:
+        print(f"MISSING: {rel}: {why} (from {pack})")
+    if len(bad) > 40:
+        packs = sorted({pack for _, _, pack in bad})
+        print(f"MISSING: {len(bad) - 40} more files, from: {', '.join(packs)}")
     for pair in a.sums:
         listing, folder = pair.split("=", 1)
         for rel, why in sums(listing, folder):

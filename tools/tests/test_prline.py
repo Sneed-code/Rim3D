@@ -148,7 +148,7 @@ class PrLineTest(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(backlog.fastLane(7), fast)
 
-    def runOne(self, ci, fast=False):
+    def runOne(self, ci, fast=False, missing=()):
         """one() up to the compile, with GitHub's checks in state `ci`; returns (what happened, the PR's entry)."""
         seen = []
         gh = dict(state="open", head=dict(ref="b", sha="abc"))
@@ -176,7 +176,7 @@ class PrLineTest(unittest.TestCase):
         backlog.prtest = types.SimpleNamespace(**fakes)
         for k, v in dict(comment=lambda *_a: seen.append("comment"), fastLane=lambda _p: fast, Path=self.path,
                          RESULTS=self.home, mirrorExports=lambda *_a: None, relocate=lambda *_a: None,
-                         waitDay=lambda *_a: None, waitQueue=lambda *_a: None, waitRam=lambda *_a: None).items():
+                         missingFiles=lambda *_a: list(missing), waitDay=lambda *_a: None, waitQueue=lambda *_a: None, waitRam=lambda *_a: None).items():
             self.addCleanup(setattr, backlog, k, getattr(backlog, k))
             setattr(backlog, k, v)
         env = {k: os.environ.get(k) for k in ("TMP", "TEMP")}
@@ -337,6 +337,29 @@ class PrLineTest(unittest.TestCase):
 
     def test_compiles_while_github_checks_run(self):
         self.assertEqual(self.runOne("pending")[0], ["compile", "comment"])
+
+    def test_missing_files_stop_a_pr_before_anything_is_built(self):
+        seen, e = self.runOne("green", missing=["MISSING: assets/raw/kin/a.fbx: not there (from kin_pack.zip)"])
+        self.assertEqual((seen, e["status"], e["failedSha"]), (["comment"], "failed", "abc"))
+        self.assertIn("files missing", e["note"])
+
+    def test_missing_files_asks_the_commits_own_tool(self):
+        tool = ("import sys\nprint('MISSING: x: not there (from p)')\nprint('made by y: z')\nprint('1 missing')\nsys.exit(1)\n")
+        files = {"tools/pack_files.py": tool, "tools/update.py": ""}
+
+        def git(_root, *args, **_kw):
+            name = args[1].split(":", 1)[1] if args[0] == "show" else ""
+            return types.SimpleNamespace(returncode=0 if args[0] != "show" or name in files else 1, stdout=files.get(name, ""), stderr="")
+
+        old = backlog.prtest
+        self.addCleanup(setattr, backlog, "prtest", old)
+        backlog.prtest = types.SimpleNamespace(git=git)
+        nowin = backlog.NOWIN
+        self.addCleanup(setattr, backlog, "NOWIN", nowin)
+        backlog.NOWIN = nowin if os.name == "nt" else 0
+        self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), ["MISSING: x: not there (from p)"])
+        files.pop("tools/pack_files.py")
+        self.assertEqual(backlog.missingFiles("abc", "b", self.home, "pr1"), [])
 
     def test_a_red_github_check_fails_the_pr_without_a_compile(self):
         seen, e = self.runOne("red")

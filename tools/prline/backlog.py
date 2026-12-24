@@ -634,6 +634,30 @@ def fastLane(pr):
     return r.returncode == 0
 
 
+def missingFiles(sha, branch, root, tag):
+    """The first minute's look: models, clips and raw files the commit's art steps need that aren't on this PC, by the commit's own
+    tools/pack_files.py. [] when all are there, or when the look itself can't be done (then the art steps find out, as before)."""
+    prtest.git(GAME, "fetch", "--quiet", "origin", branch, check=False)
+    tools = HOME / "tmp" / tag / "look" / "tools"
+    tools.mkdir(parents=True, exist_ok=True)
+    for name in ("pack_files.py", "update.py"):
+        r = prtest.git(GAME, "show", f"{sha}:tools/{name}", check=False)
+        if r.returncode != 0:
+            return []  # a branch from before pack_files.py
+        (tools / name).write_text(r.stdout, encoding="utf-8")
+    try:
+        r = subprocess.run([sys.executable, str(tools / "pack_files.py"), "--ref", sha, "--git", str(GAME), "--root", str(root),
+                            "--play", str(GAME)], capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=300, creationflags=NOWIN)
+    except subprocess.TimeoutExpired:
+        log("looking for missing files took over 5 min: left to the art steps")
+        return []
+    missing = [l for l in r.stdout.splitlines() if l.startswith("MISSING")]
+    if r.returncode and not missing:
+        log(f"could not look for missing files: {(r.stderr or r.stdout).strip()[-300:]}")
+    return missing
+
+
 def one(pr):
     pr = int(pr)
     e = next(x for x in readTodo() if x["pr"] == pr)
@@ -696,6 +720,9 @@ def one(pr):
         return mergeAndUpdate(pr, tag, cfg, copy, branch, sha, e, fail, "fast lane")
     marker = copy / "game" / "Saved" / "Warm" / "artdone.txt"  # the PR commit whose build and art are finished here
     setup = marker.with_name("setup.txt")  # the PR commit merged here: an interrupted test goes on with its art steps
+    missing = missingFiles(sha, branch, copy if setup.exists() else artSource(), tag)
+    if missing:
+        return fail("files missing on the PC, nothing was built", sha=sha, errors=missing)
     if any(m.exists() and m.read_text().strip() == sha for m in (setup, marker)):
         before = prtest.gitOut(warm.w, "rev-parse", "HEAD")
         if onNewestMain(warm, sha):
