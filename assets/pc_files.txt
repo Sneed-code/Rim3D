@@ -991,8 +991,9 @@
 7031	{codex}/OI_facts_1.json	gcu6pv/oil-models
 1853	{codex}/OI_facts_2.json	gcu6pv/oil-models
 14840556	{codex}/OilRefinery/OilRefinery.glb	gcu6pv/oil-models
-79285256	{codex}/OrdoHistoria/OrdoHistoria.glb	9fzws3/ordo-models
-79238608	{codex}/OrdoHistoriaParts/OrdoHistoriaParts.glb	9fzws3/ordo-models
+31623484	{codex}/ShipCore/ShipCore.glb	9fzws3/ship-core-models
+31134964	{codex}/ShipCoreEmpty/ShipCoreEmpty.glb	9fzws3/ship-core-models
+31619580	{codex}/ShipCoreParts/ShipCoreParts.glb	9fzws3/ship-core-models
 11384	{codex}/PL_Coping_A/PL_Coping_A.glb	puuo1a/pool-pack
 15108	{codex}/PL_Coping_B/PL_Coping_B.glb	puuo1a/pool-pack
 11576	{codex}/PL_Coping_C/PL_Coping_C.glb	puuo1a/pool-pack
