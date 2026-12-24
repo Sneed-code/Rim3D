@@ -2095,8 +2095,8 @@ bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out)
             w = static_cast<int>(i);
         }
     }
-    if (w < 0) {
-        return false;
+    if (w < 0 || (reg.all_of<Colonist>(pawn) && !fitToWork(pawn) && !jobsPatientWork(workTypes_[static_cast<size_t>(w)].defName))) {
+        return false;  // too ill for it by now: the step would end the job again at once, every second for hours
     }
     candidates_.clear();
     const WorkType& type = workTypes_[static_cast<size_t>(w)];
