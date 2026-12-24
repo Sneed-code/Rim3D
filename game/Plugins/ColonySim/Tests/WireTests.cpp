@@ -483,6 +483,25 @@ TEST_CASE("Wires: a blast, a falling tree, a fire and a lost pole each bring one
         }
         CHECK(copper >= in / 2);
     }
+    SUBCASE("both ends gone, one after the other: the copper lies in the same place in a loaded game") {
+        // The played game knew how big the first one had been, a loaded one didn't (soak, jungle 384 seed 603 day 3).
+        WireFixture f;
+        const Entity generator = f.put("WoodFiredGenerator", 10, 10);  // 2 by 2 cells
+        const Entity post = f.put("PowerPost", 22, 10);
+        const uint32_t id = f.strung(10, 10, 22, 10);
+        WIRE_REQUIRE(id != 0);
+        f.run(2);
+        f.sim.things().destroy(generator);
+        f.run(3);
+        SaveLoadResult loaded = loadSim(saveSim(f.sim), wireDefs());
+        WIRE_REQUIRE(loaded.sim != nullptr);
+        for (Sim* sim : {&f.sim, loaded.sim.get()}) {
+            sim->things().destroy(post);
+            sim->stepMany(3);
+            CHECK(sim->wires().find(id) == nullptr);
+        }
+        CHECK(saveSim(*loaded.sim) == saveSim(f.sim));
+    }
     SUBCASE("something built into it") {
         WireFixture f;
         f.put("PowerPost", 10, 10);
