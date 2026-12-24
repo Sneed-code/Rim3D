@@ -88,7 +88,7 @@ struct WireSpan {
     float sag = 0.0f;     // under the straight line, at its middle
     float length = 0.0f;  // of the wire itself
     float ground = 0.0f;  // the distance between the ends on the ground
-    WirePoint at(float t) const;
+    COLONY_API WirePoint at(float t) const;
 };
 
 // A torn wire's half: it hangs from its end and the rest lies on the ground.

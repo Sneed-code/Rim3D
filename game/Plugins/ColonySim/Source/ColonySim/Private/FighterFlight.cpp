@@ -60,6 +60,12 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
     const Position pos = reg.get<Position>(pawn);
     const Flight* wing = flight_->of(pawn);
     const Raider* raider = reg.try_get<Raider>(pawn);
+    if (wing != nullptr && wing->phase == FlightPhase::Ground && flight_->gripping(pawn)) {
+        stop(pawn, f);  // over whom it has taken, until its feet have their hold
+        f.hasSpot = false;
+        f.canFire = false;
+        return true;
+    }
     if (wing == nullptr || wing->phase == FlightPhase::Ground) {
         // Its owner says where one of the colony's stands; and one nobody has roused keeps its feet on the ground.
         if (f.drafted || f.defending || f.onJob || factionOf(pawn) == kPlayerFaction || f.alert != Alert::Alerted || f.mode == FightMode::Shelter ||
@@ -199,6 +205,18 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     const float radius = spec.circleRadius * (0.85f + 0.4f * own);
     f.canFire = false;
     const PawnInfo* target = info(f.target);
+    // Whoever has just lost their footing or their balance near by is easier prey than whom it was after.
+    float nearest = radius * 2.0f;
+    for (const KnownEnemy& k : f.known) {
+        const PawnInfo* p = info(k.pawn);
+        if (p == nullptr || !p->able || p->turret || p->animal || !flight_->open(k.pawn) || !flyFightKeeps(f, p->x, p->y)) {
+            continue;
+        }
+        if (const float away = flyFightDist(pos.x, pos.y, p->x, p->y); away < nearest) {
+            nearest = away;
+            target = p;
+        }
+    }
     if (target == nullptr || !flyFightKeeps(f, target->x, target->y)) {
         if (f.hasGoal) {
             const float gx = static_cast<float>(f.goal.x) + 0.5f;
@@ -237,12 +255,13 @@ void FighterSystem::flyFight(Entity pawn, Fighter& f, const Flight& flight, cons
     float power = 0.0f;
     float penetration = 0.0f;
     const bool armed = range <= 0.0f && melee_ != nullptr && melee_->passingBlow(pawn, type, power, penetration);
-    const bool lifts = target->able && !target->turret && f.alert == Alert::Alerted;
+    // Only one that is down or off balance can be snatched up, and then that is what it goes for.
+    const bool lifts = target->able && !target->turret && f.alert == Alert::Alerted && flight_->open(target->pawn);
     FlightAttack attack = FlightAttack::Talons;
-    if (flight.stones > 0 && roll < 0.22f && target->able) {
-        attack = FlightAttack::Stones;
-    } else if (lifts && roll < 0.45f) {
+    if (lifts && roll < 0.85f) {
         attack = FlightAttack::Grab;
+    } else if (flight.stones > 0 && roll < 0.27f && target->able) {
+        attack = FlightAttack::Stones;
     } else if (armed && roll < 0.75f) {
         attack = FlightAttack::Weapon;
     }

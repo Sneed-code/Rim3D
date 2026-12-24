@@ -452,6 +452,19 @@ def assemble(body, kin, coat, name, share):
             v = (q - base) * 0.85
             return base + np.c_[v[:, 0], v[:, 1] * np.cos(turn) - v[:, 2] * np.sin(turn), v[:, 1] * np.sin(turn) + v[:, 2] * np.cos(turn)] - q
 
+        def leant(q, own=1.0):
+            """Laid back as an animal does it by itself: turned back and a little out to its side, not shrunk. It bends over its lower
+            half; the foot stays in the skull's coat, or its front edge would lift like a lid."""
+            own = own * ease(0.12, 0.62, kin["ear_v"][mine][match(q, ear[mine])[0]])[:, None]
+            a, b = np.radians(-50), np.radians(26) * side
+            v = q - base
+            v = np.c_[v[:, 0], v[:, 1] * np.cos(a) - v[:, 2] * np.sin(a), v[:, 1] * np.sin(a) + v[:, 2] * np.cos(a)]
+            v = np.c_[v[:, 0] * np.cos(b) + v[:, 2] * np.sin(b), v[:, 1], v[:, 2] * np.cos(b) - v[:, 0] * np.sin(b)]
+            return (base + v - q) * own
+
+        def moods(q, own=1.0):
+            return {"KinEarsFlat": flat(q) * own, "KinEarBackL" if side > 0 else "KinEarBackR": leant(q, own)}
+
         v = kin["ear_v"][mine]
         # The fur goes round the cup's edge and a little way in.
         edge = np.maximum(ease(0.78, 0.94, np.abs(kin["ear_a"][mine])), ease(0.9, 0.97, v)) * (1 - ease(0.1, 0.4, kin["ear_canal"][mine]))
@@ -466,7 +479,7 @@ def assemble(body, kin, coat, name, share):
         colour = np.c_[dark * np.ones(len(mine)), np.zeros(len(mine)), pale * np.ones(len(mine)), furred * np.clip(0.8 * v, 0, 1)]
         # Low down an ear has the colours of the coat it stands in.
         colour += (coat_near(ear[mine])[1] - colour) * (furred * (1 - ease(0.30, 0.55, v)))[:, None]
-        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 1.8, v * float(np.ptp(ear[mine][:, 2])) / HAIR_TILE], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra={"KinEarsFlat": flat(ear[mine])}, cell=coarse)
+        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 1.8, v * float(np.ptp(ear[mine][:, 2])) / HAIR_TILE], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra=moods(ear[mine]), cell=coarse)
         # Its foot on the skull, in the coat's own colours, and the skull's fur running up on to it.
         grid, shape, own = collar(skull, ear[mine])
         rows, columns = grid.shape[:2]
@@ -482,7 +495,7 @@ def assemble(body, kin, coat, name, share):
         round_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(grid[3], axis=0), axis=1))]
         out_ = np.cumsum(np.r_[0, np.linalg.norm(np.diff(grid, axis=0), axis=2).mean(1)])
         out.add(q, faces, 0, seat3, shares, np.c_[np.tile(round_, rows), -np.repeat(out_, columns)] / HAIR_TILE, kin["lock_uv"][:1] * 0, "coat", 0.0, tone, qn, bones=head_only(len(q)), place="head",
-                extra={"KinEarsFlat": flat(q) * (1 - w)[:, None]}, cell=coarse)
+                extra=moods(q, (1 - w)[:, None]), cell=coarse)
         count = max(1, int(EAR_FOOT_LOCKS * share))
         r_, c_ = rng.uniform(1.6, rows - 1.02, count), rng.uniform(0, columns - 1.001, count)
         kr, kc = r_.astype(int), c_.astype(int)
@@ -499,7 +512,7 @@ def assemble(body, kin, coat, name, share):
         p, faces, uv, along, up = cards(lines, n_, WIDTH * 0.55 * rng.uniform(0.8, 1.2, count) * min(share ** -0.6, 4.0), share)
         w8 = np.repeat(w_, 8)
         out.add(p, faces, 1, np.repeat(np.c_[i, np.repeat(rng_root[None, :2], count, 0)], 8, 0), np.c_[w8, (1 - w8) / 2, (1 - w8) / 2], uv, np.repeat(body.uv[i], 8, 0), "lock", 0.75 + 0.25 * along, np.repeat(tone, 8, 0), up,
-                bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p) * (1 - w8)[:, None]})
+                bones=head_only(len(p)), place="head", extra=moods(p, (1 - w8)[:, None]))
         lines = kin["ear_lock"].astype(np.float64)
         pick = np.nonzero(lines[:, 0, 0] * side > 0)[0]
         pick = rng.permutation(pick)[:max(1, int(len(pick) * share * 0.8))]
@@ -510,20 +523,24 @@ def assemble(body, kin, coat, name, share):
         # Short ones on the back have the colour of the ear they stand on.
         tone = np.repeat(colour[match(lines[pick][:, 0], ear[mine])[0]], 8, 0)
         tone = np.where(wisp[:, None] > 0.5, np.array([0.4, 0, 1, 0]), tone)
-        out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra={"KinEarsFlat": flat(p)})
+        out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra=moods(p))
         out.uv[n0][:, 4] = np.where(wisp > 0.5, KIND["wisp"], KIND["lock"]) + PLACE["head"]
     # Teeth: the lower ones swing with the jaw.
     if share > LODS[2]:
         seat, one = point(kin["corner"] / 100 + c if np.abs(kin["corner"]).max() > 1 else kin["corner"] + c)
+
+        def jaw_too(what):
+            return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in ("jawForward", "jawLeft", "jawRight")}
+
         teeth = kin["teeth"].astype(np.float64)
         out.add(teeth, kin["teeth_t"], 0, seat[:1], one[:1], (0.5, 0.5), kin["lock_uv"][:1] * 0, "mouth", 0.0, np.c_[kin["teeth_c"], np.ones(len(teeth))], bones=head_only(len(teeth)), place="head",
-                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64)})
+                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64), **jaw_too("teeth")})
         # The tongue: at rest on the floor of the mouth, and its poses as shapes of its own (tools/kin/tongue.py).
         tongue = kin["tongue"].astype(np.float64)
         quads = [tuple(f) for f in kin["tongue_f"]] + [tuple(f) for f in kin["tongue_ends"]]
         moves = {"KinTongue" + k: kin["tongue_" + k].astype(np.float64) for k in ("Reach", "Hang", "Up", "Side")}
         out.add(tongue, quads, 0, seat[:1], one[:1], np.c_[kin["tongue_x"], kin["tongue_t"]], kin["lock_uv"][:1] * 0, "tongue", kin["tongue_t"], np.c_[kin["tongue_c"], np.ones(len(tongue))],
-                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **moves})
+                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **jaw_too("tongue"), **moves})
     claw = kin["claw"].astype(np.float64)
     each = len(claw) // len(kin["claw_bone"])
     for k, bone in enumerate(kin["claw_bone"] if share > LODS[-1] else ()):

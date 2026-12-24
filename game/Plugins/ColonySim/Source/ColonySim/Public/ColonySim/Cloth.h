@@ -117,6 +117,15 @@ public:
     // A worn piece: its points as the body carries them, and how far each may leave that (0: sewn on). Rows run down.
     void wear(const std::vector<Vec>& worn, const std::vector<float>& reach, const Fabric& fabric, int cols, int rows, bool round);
 
+    // Tears a worn piece (Rip as in Hang; u along its columns, v down its rows). What was torn stays torn.
+    void rip(const Rip& rip);
+    // Gives a worn piece other reaches while it is worn: 0 holds a point where it is carried, much lets it go.
+    void loosen(const std::vector<float>& reach);
+    // Moves all of it at once, as when what carries it moves on and the cloth stays where it is.
+    void shift(const Vec& by);
+    // Whether the thread from (i, j) to (i + 1, j) is gone.
+    bool torn(int i, int j) const { return cut(i, j, true); }
+
     // Where the body carries a worn piece now.
     void carry(const std::vector<Vec>& worn);
     // Puts the points somewhere, moving at `velocity` (empty: still).
@@ -187,7 +196,7 @@ private:
 struct Rules {
     std::vector<Fabric> fabrics;
     std::vector<Hang> hangs;
-    const Fabric* fabric(const std::string& name) const;
+    COLONY_API const Fabric* fabric(const std::string& name) const;
     int hang(const std::string& name) const;  // -1: none
 };
 COLONY_API bool readRules(const std::string& json, Rules& out, std::string& error);

@@ -59,7 +59,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			FSimStartOptions Options;
 			Options.Seed = Seed;
 			Options.MapSize = 400;
-			Options.Scenario = TEXT("Crashlanded");
+			Options.Scenario = TEXT("CrashlandedRainforest");  // the rocks hang over tropical land only
 			Options.bWorld = true;
 			Options.WorldSeed = Seed;
 			if (!B->StartSim(Options))
@@ -118,7 +118,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 			}
 			++Flying;
 			State->Highest = FMath::Max(State->Highest, View.flying.lift);
-			State->Blows += View.flying.sinceBlow == 0 ? 1 : 0;
+			State->Blows += View.flying.sinceBlow >= 0 ? 1 : 0;  // frames with a blow just struck: one frame may be many steps
 			if (!Best || !Best->flying.on || (View.flying.strikeIn > 0 && Best->flying.strikeIn <= 0 && Best->flying.sinceBlow < 0))
 			{
 				Best = &View;
@@ -154,7 +154,7 @@ void USmokeTestSubsystem::BuildFlightPhases()
 	Raid.OnFrame = Follow;
 	Raid.Setup = [=]()
 	{
-		Bridge()->Submit(colony::StartStrategyRaidCommand{"HarpyFeral", 300.0f, -1, "ImmediateAttack", -1.0f});
+		Bridge()->Submit(colony::StartStrategyRaidCommand{"HarpyFeral", 300.0f, -1, "Assault", -1.0f});
 	};
 	Raid.Verify = [=, this]()
 	{
@@ -175,6 +175,8 @@ void USmokeTestSubsystem::BuildFlightPhases()
 	Attack.MeasureSeconds = 10.0f;
 	Attack.Ready = [=]() { return State->Blows > 0; };
 	Attack.OnFrame = Follow;
+	// The first blow lands about two minutes of the game after they set out.
+	Attack.Setup = [=]() { Bridge()->SetSpeed(3); };
 	Attack.Verify = [=, this]()
 	{
 		PhaseNumbers.Add(TEXT("blows"), State->Blows);

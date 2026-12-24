@@ -31,6 +31,7 @@ class Sim;
 struct Colonist;
 struct ColonyReport;
 struct Department;
+struct DevEventInfo;
 }
 
 /** The tabs of the bottom bar, left to right (docs/design/ui-layout.md). */

@@ -159,6 +159,7 @@ void raidReadRules(const DefDatabase& defs, RaidRules& r) {
     num("grabReach", r.grabReach);
     num("stealMass", r.stealMass);
     num("kidnapRange", r.kidnapRange);
+    num("rescueRange", r.rescueRange);
     num("seizeRange", r.seizeRange);
     num("weightSiege", r.weightSiege);
     num("siegeMinPoints", r.siegeMinPoints);
@@ -2356,6 +2357,20 @@ void RaidSystem::thinkLoot(Squad& squad) {
     }
 }
 
+Entity captiveOf(const entt::registry& reg, Entity pawn) {
+    const auto other = [&](Entity held) {
+        const Faction* theirs = reg.valid(held) ? reg.try_get<Faction>(held) : nullptr;
+        const Faction* own = reg.try_get<Faction>(pawn);
+        return theirs == nullptr || own == nullptr || theirs->id != own->id;  // one of its own that it brings home is no captive
+    };
+    if (const Raider* raider = reg.try_get<Raider>(pawn);
+        raider != nullptr && raider->loot != kNoEntity && reg.valid(raider->loot) && reg.all_of<Kidnapped>(raider->loot) && other(raider->loot)) {
+        return raider->loot;
+    }
+    const Flight* wing = reg.try_get<Flight>(pawn);
+    return wing != nullptr && wing->prey != kNoEntity && other(wing->prey) ? wing->prey : kNoEntity;
+}
+
 // Kidnappers: each one without a captive goes for the nearest downed colonist (never the protagonist) in range.
 void RaidSystem::thinkKidnap(Squad& squad) {
     entt::registry& reg = things_.registry();
@@ -2389,8 +2404,8 @@ void RaidSystem::thinkKidnap(Squad& squad) {
         Entity best = kNoEntity;
         float bestD = 0.0f;
         for (const auto [pawn, colonist, pos, health] : reg.view<const Colonist, const Position, const Health>().each()) {
-            if (!health.downed || health.dead || colonist.protagonist || fighters_.factionOf(pawn) != kPlayerFaction ||
-                reg.any_of<Kidnapped, HandCarried, Animal, Held, Thrown>(pawn) || (takes == "men" && (colonist.female || colonist.age < 18)) ||
+            (void)colonist;
+            if (!health.downed || health.dead || !mayTake(takes, pawn) || reg.any_of<HandCarried, Held, Thrown>(pawn) ||
                 std::find(claimed.begin(), claimed.end(), pawn) != claimed.end()) {
                 continue;
             }
@@ -2407,6 +2422,87 @@ void RaidSystem::thinkKidnap(Squad& squad) {
         if (best != kNoEntity) {
             r.goalThing = best;
             claimed.push_back(best);
+        }
+    }
+}
+
+bool RaidSystem::mayTake(const std::string& takes, Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Colonist* colonist = reg.valid(pawn) ? reg.try_get<Colonist>(pawn) : nullptr;
+    return colonist != nullptr && !colonist->protagonist && fighters_.factionOf(pawn) == kPlayerFaction && !reg.any_of<Kidnapped, Animal>(pawn) &&
+           !(takes == "men" && (colonist->female || colonist->age < 18));
+}
+
+void RaidSystem::abduct(Entity pawn, Entity captive, Squad& squad) {
+    entt::registry& reg = things_.registry();
+    reg.emplace<Kidnapped>(captive, Kidnapped{pawn});
+    if (lifter_) {
+        lifter_(pawn, captive);  // one with wings takes them up in its feet
+    }
+    Raider& r = reg.get<Raider>(pawn);
+    r.loot = captive;
+    r.goalThing = kNoEntity;
+    if (events_ != nullptr) {
+        Event e;
+        e.type = EventType::PawnKidnapped;
+        e.thing = pawn;
+        e.target = captive;
+        e.def = reg.get<Thing>(captive).def;
+        e.cell = cellOf(reg.get<Position>(pawn));
+        e.squad = squad.id;
+        e.message = "lifted";
+        events_->push_back(std::move(e));
+    }
+    flee(pawn, squad);
+    squad.mission.got += 1.0f;
+    if (squad.strategy == RaidStrategy::Abductors && squad.mission.got >= squad.mission.want) {
+        missionDone(squad, " have taken who they came for, and are melting away.");
+    }
+}
+
+// The same who would answer being shot at (takeFire): armed or fighting with their fists, not set to flee or to work on
+// whatever happens, not on field duty, not under the player's own orders.
+void RaidSystem::callRescue(Entity captor, Entity captive) {
+    entt::registry& reg = things_.registry();
+    if (fighters_.factionOf(captive) != kPlayerFaction) {
+        return;
+    }
+    const Position from = reg.get<Position>(captor);
+    std::vector<Entity> near;
+    for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+        (void)colonist;
+        if (pawn != captive && fighters_.factionOf(pawn) == kPlayerFaction && raidDist(pos.x, pos.y, from.x, from.y) <= rules_.rescueRange) {
+            near.push_back(pawn);
+        }
+    }
+    std::sort(near.begin(), near.end());
+    for (const Entity pawn : near) {
+        const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
+        const FightResponse response = fighters_.responseOf(pawn);
+        const Gear* gear = reg.try_get<Gear>(pawn);
+        const bool armed = (gear != nullptr && gear->weapon != kNoEntity && reg.valid(gear->weapon)) || response == FightResponse::Fists;
+        if (!armed || !things_.spawned(pawn) || health_.incapacitated(pawn) || FighterSystem::fleeResponse(response) ||
+            response == FightResponse::Ignore || reg.any_of<PlayerControl, Prisoner, ForcedWork, Kidnapped, Held, Thrown>(pawn) ||
+            (plan != nullptr && (plan->hasSpot || plan->role == DefenseRole::Medic || plan->role == DefenseRole::Firefighter ||
+                                 plan->role == DefenseRole::Shelter))) {
+            continue;
+        }
+        const bool fresh = !reg.all_of<Fighter>(pawn);
+        Fighter& f = fresh ? fighters_.enlist(pawn, "after the kidnapper") : reg.get<Fighter>(pawn);
+        if (!fresh && (!f.defending || f.mode != FightMode::Fight)) {
+            continue;  // drafted, sheltering or carrying a friend
+        }
+        f.defending = true;
+        f.moveOrdered = false;
+        f.leash = 0.0f;
+        const auto known = std::find_if(f.known.begin(), f.known.end(), [&](const KnownEnemy& k) { return k.pawn == captor; });
+        if (known == f.known.end()) {
+            f.known.push_back(KnownEnemy{captor, from.x, from.y, from.level, time_.seconds});
+            fighters_.replan(pawn);
+        } else {
+            known->x = from.x;  // everybody can see where they are being taken
+            known->y = from.y;
+            known->level = from.level;
         }
     }
 }
@@ -2535,7 +2631,8 @@ void RaidSystem::stepStrategies() {
                     dropLoot(m);
                     continue;
                 }
-                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot) && !aloftNow(reg, m)) {
+                if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot) && !health_.incapacitated(r->loot) && !aloftNow(reg, m) &&
+                    !atHome(squad, m)) {
                     // It came round and struggles free (RimWorld's kidnap ends once the captive isn't down). Carried on,
                     // it would walk its own way against the raider's and the two would stay on the map for good.
                     dropLoot(m);
@@ -2562,8 +2659,20 @@ void RaidSystem::stepStrategies() {
                     }
                     squad.members.erase(std::find(squad.members.begin(), squad.members.end(), m));
                     leaveMap(m);
+                } else if (reg.valid(r->loot) && reg.all_of<Kidnapped>(r->loot)) {
+                    callRescue(m, r->loot);
                 }
                 continue;
+            }
+            if (snatched_ && !down) {
+                // Snatched up in the fight: whom its people came for it doesn't drop again.
+                const Def* people = defs_.find("Factions", squad.faction);
+                const std::string takes = people != nullptr ? people->text("takes") : std::string();
+                if (const Entity prey = snatched_(m); prey != kNoEntity && !takes.empty() && mayTake(takes, prey)) {
+                    abduct(m, prey, squad);
+                    callRescue(m, prey);
+                    continue;
+                }
             }
             if (r->goalThing == kNoEntity || down) {
                 continue;
@@ -2641,28 +2750,7 @@ void RaidSystem::stepStrategies() {
                     squad.nextThink = now();
                     continue;
                 }
-                reg.emplace<Kidnapped>(goal, Kidnapped{m});
-                if (lifter_) {
-                    lifter_(m, goal);  // one with wings takes them up in its feet
-                }
-                r->loot = goal;
-                r->goalThing = kNoEntity;
-                if (events_ != nullptr) {
-                    Event e;
-                    e.type = EventType::PawnKidnapped;
-                    e.thing = m;
-                    e.target = goal;
-                    e.def = reg.get<Thing>(goal).def;
-                    e.cell = cellOf(p);
-                    e.squad = squad.id;
-                    e.message = "lifted";
-                    events_->push_back(std::move(e));
-                }
-                flee(m, squad);
-                squad.mission.got += 1.0f;
-                if (squad.strategy == RaidStrategy::Abductors && squad.mission.got >= squad.mission.want) {
-                    missionDone(squad, " have taken who they came for, and are melting away.");
-                }
+                abduct(m, goal, squad);
             }
         }
     }

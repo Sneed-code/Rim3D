@@ -15,12 +15,14 @@ Branch on top of `claude/project-thread-mks6fz-empire` and the harpies (x9nzvn);
   panther-kin. The wolf's was remade after sneed's look (even width, hangs over one side); and a smile would have pulled the teeth along with the mouth's corner; both fixed.
 - **Ears in the game mesh** now match the approved picture: a furred foot over the seam, the coat's hairs on the ears' backs (new texture
   `Hairs` in `M_KinSolid`, normal `KinSolidNormal`). All previews go through `tools/kin/preview.sh`, which draws the game's own mesh.
+- **Emotes** (sneed: "i assume furry emotes will work?"): all 39 faces drawn on the six heads. Fixed by rule: lips that folded or peeled, strong
+  expressions coming apart, a jaw that opened too far. New: ears and tail move with mood (`kin.md`, Emotes). Kisses allow for the muzzle.
 - **Fox model is private use only (CC BY-NC):** swap it before selling or sharing a game with fox-kin.
 - **Checked in the cloud:** sim build and tests, `check_defs`, `uecheck`, the parts build in Blender for both bodies. **Never compiled in Unreal; seen only in Blender pictures.**
 - **Needs on the PC:** `assets/raw/kin` (not in Git; `t39zkd/kin_pack.zip` in the project files), then creator-bodies, garments-fit,
   kin-parts, makehuman-bodies, makehuman-garments, kin-art, suit-art. The long ones are the harpies' too: run them once for both.
-- **Look at first in Unreal:** the tongue while panting (stand a kin in the heat or sprint it) and the hand at the mouth; the kin's eyes (new part of the eye material: pupil upright, iris filling the eye), coat close up and at 10 m, lids over the eyes, mouth while talking, locks at collars and cuffs, claws on a
+- **Look at first in Unreal:** ears and tail by mood (scare one, make one happy), a kiss between two kin; the tongue while panting (stand a kin in the heat or sprint it) and the hand at the mouth; the kin's eyes (new part of the eye material: pupil upright, iris filling the eye), coat close up and at 10 m, lids over the eyes, mouth while talking, locks at collars and cuffs, claws on a
   gun grip, tail under coats and when sitting, headgear over the ears, cost of a crowd of kin.
 - **Shared code touched:** the skin material (`AddFur`), `PawnActor` (kin parts follow the body's shapes), and `CreatorApply` now calls
   `SetHarpy`: on the harpy branch nothing called it, so harpies would not have shown.
-- **Not in yet:** strengths and weaknesses, kin in the world or among joiners, tail and ear motion of their own.
+- **Not in yet:** strengths and weaknesses, kin in the world or among joiners.

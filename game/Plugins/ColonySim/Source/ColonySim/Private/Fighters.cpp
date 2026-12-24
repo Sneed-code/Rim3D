@@ -170,6 +170,7 @@ void fightReadRules(const DefDatabase& defs, FighterRules& r) {
     num("walkStayBonus", r.walkStayBonus);
     num("focusMetres", r.focusMetres);
     num("meleeThreatMetres", r.meleeThreatMetres);
+    num("rescueMetres", r.rescueMetres);
     num("backpedalRange", r.backpedalRange);
     num("backpedalMetres", r.backpedalMetres);
     whole("backpedalSteps", r.backpedalSteps);
@@ -1188,6 +1189,10 @@ Entity FighterSystem::chooseTarget(Entity pawn, const Fighter& f, const PawnInfo
         // goes for another further off. One swinging at it, or within reach of it, comes first.
         if (melee && p->able && threatensInMelee(k.pawn, pawn)) {
             d -= rules_.meleeThreatMetres;
+        }
+        // Whoever is carrying somebody off comes before all others, on foot or on the wing.
+        if (p->able && captiveOf(reg, k.pawn) != kNoEntity) {
+            d -= rules_.rescueMetres;
         }
         if (best == kNoEntity || rank < bestRank || (rank == bestRank && (d < bestDist || (d == bestDist && k.pawn < best)))) {
             best = k.pawn;

@@ -72,7 +72,7 @@ void USmokeTestSubsystem::BuildSkyRocksPhases()
 			FSimStartOptions Options;
 			Options.Seed = Seed;
 			Options.MapSize = State->MapSize;
-			Options.Scenario = TEXT("Crashlanded");
+			Options.Scenario = TEXT("CrashlandedRainforest");  // the rocks hang over tropical land only
 			Options.bWorld = true;
 			Options.WorldSeed = Seed;
 			if (!B->StartSim(Options))
@@ -103,7 +103,12 @@ void USmokeTestSubsystem::BuildSkyRocksPhases()
 		State->BottomCm = Main.bottomM * 100.0;
 		const FVector2D Middle(State->MapSize * 0.5, State->MapSize * 0.5);
 		const FVector2D At(Main.x, Main.y);
-		const FVector2D From = At + (Middle - At).GetSafeNormal(UE_SMALL_NUMBER, FVector2D(1.0, 0.0)) * (Main.radiusM + 160.0);
+		FVector2D Way = (Middle - At).GetSafeNormal();
+		if (Way.IsNearlyZero())
+		{
+			Way = FVector2D(1.0, 0.0);
+		}
+		const FVector2D From = At + Way * (Main.radiusM + 160.0);
 		const FVector Eye = Ground(From.X, From.Y, 20.0);
 		ViewFrom(Eye, Look(Eye, State->Main));
 	};

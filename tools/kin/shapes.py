@@ -11,7 +11,7 @@ def write(sex,folder='.'):
     sparse_keys=[]
     for k in D['body_keys']:
         if not k.startswith('Face_AK_'): continue
-        d=D['body_d'][list(D['body_keys']).index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:1.-REST.get(k[8:],0)}))-Y; diff=(Z-d)*near[:,None]
+        d=D['body_d'][list(D['body_keys']).index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:SHARE.get(k[8:],1.)-REST.get(k[8:],0)}))-Y; diff=(Z-d)*near[:,None]
         if np.abs(diff).max()>.02: sparse(out,'Face_'+k[8:],diff/100,1e-4); sparse_keys.append(k[8:])
     out['faces']=np.array(sparse_keys)
     e=D['eyes_co']; out['eyes']=e; out['eyes_d']=(eyes_of_kin(G)/100+c-e).astype('f4')
@@ -25,6 +25,9 @@ def write(sex,folder='.'):
     from tongue import tongue,JAW
     to=tongue(G,te,sex); out.update(tongue=(to['p']/100+c).astype('f4'),tongue_f=np.array([f for f in to['f'] if len(f)==4]),tongue_ends=np.array([f for f in to['f'] if len(f)>4]),tongue_c=to['c'].astype('f4'),tongue_t=to['t'].astype('f4'),tongue_x=to['x'].astype('f4'),tongue_open=(to['open']/100).astype('f4'),tongue_Side=(to['side']/100).astype('f4'))
     for k,jaw in JAW.items(): out['tongue_'+k]=((to['poses'][k]-to['p']-jaw*to['open'])/100).astype('f4')
+    # the lower teeth and the tongue go with the jaw forward and sideways too, no further than its lips do
+    for u in('jawForward','jawLeft','jawRight'):
+        mv=jawmove(G,J,{u:SHARE[u]}); q=(out['teeth']-c)*100; out['teeth_'+u]=((mv(q)-q)*out['teeth_low'][:,None]/100).astype('f4'); out['tongue_'+u]=((mv(to['p'])-to['p'])/100).astype('f4')
     w=sex=='CreatorFemale'; Q,EF,o_,vv,aa,up,can_=[EAR[k] for k in('Q','F','out','v','a','up','canal')]; out.update(hole=np.where(HOLE>0)[0].astype('i4'),ear=(Q/100+c).astype('f4'),ear_f=np.array(EF),ear_out=o_,ear_canal=can_.astype('f4'),ear_v=vv,ear_a=aa,ear_up=up)
     cp,cf=paws.claws(t1+t2); out.update(claw=(cp/100).astype('f4'),claw_f=np.array(cf),claw_bone=np.array([('ball_' if x[3].startswith('toe') else x[3]+'_03_')+x[4] for x in t1+t2]))
     out['whiskers']=(whiskers(G,np.random.default_rng(3),w)/100+c).astype('f4')
