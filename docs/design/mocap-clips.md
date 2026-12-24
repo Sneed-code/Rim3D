@@ -152,7 +152,25 @@ Prompts are in project files `Mocap/prompts/batch6.md`.
 | 15 | Getting on and off a horse (asked for by the riding work) | nothing | MountHorse, DismountHorse |
 | 16 | Training an animal (points at the floor, palm up for stay, two pats) | OfferFeed | TrainAnimal |
 | 17 | Handing food or a thing over (`FeedPawn`, giving) | nothing | HandOver |
-| 18 | Shearing, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+| 18 | Petting a dog or cat: kneels, strokes a back 0.45 m high, pats with the other hand, stands up | nothing | PetAnimal |
+| 19 | Sitting at a table, hands resting on it | nothing | SeatedIdle (loop) |
+| 20 | Operating (remake: patient and surgeon close together; the surgeon stands at the patient's head) | the old clip had them too far apart | PairSurgery (loop; table top 0.75 m real, PairSurgeryPartner lies on it) |
+| 21 | Shearing, heaving a fallen thing upright, workbench, telescope, pulling up a blanket | a crouch or nothing | not made yet |
+
+### From real recordings (2026-12-24)
+
+The CMU motion capture library (free for any use) has whole people and pairs; look there before filming. `tools/mocap/cmu_take.py`
+fetches a take and writes it where `clip_clean.py` looks (`cmu_<take>` in `assets/mocap_clips.json`); fingers are not recorded.
+
+| Clip | What | Take |
+| --- | --- | --- |
+| DanceCharleston, DanceTwist, DanceStep, DanceSalsa, DanceSalsaLead | dancing alone, loops (the last has a deep lunge) | 103_03, 141_12, 111_05, 61_12, 60_02 |
+| DrinkStanding | takes a bottle or cup, drinks it standing, right hand | 79_33 |
+| PlayViolin, PlayDrums | playing on one's feet, loops | 80_36, 80_13 |
+| GiveSpeech | talking to a crowd with the right hand, loop | 80_14 |
+| Cheer | throws the arms up, glad, several times | 79_69 |
+
+The salsa couples (60 and 61) look right but don't pass `tools/clipping/check.py pairs`: 8 to 18 cm of clipping between different body sizes.
 
 Already covered, so not made again: stripping a body (Mixamo `Rummaging`), picking things up (Mixamo `PickingUp`), hugs,
 kisses, cuddling on a seat, slow dance, walking hand in hand. A couple asleep in each other's arms stays with the lovin

@@ -1102,14 +1102,14 @@
       "name": "PairSurgery",
       "fbx": "game/Saved/Mocap/PairSurgery/PairSurgery.fbx",
       "loop": true,
-      "comment": "Video mocap (omni_46_pair_surgery, 7.07 s, 0.0-7.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSurgeryPartner starts [-0.407, -1.094] m away.",
+      "comment": "Video mocap (omni_83_pair_surgery, 6.03 s, 2.0-8.03 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSurgeryPartner starts [-0.042, -0.938] m away.",
       "source": "project files Mocap/clean/PairSurgery/PairSurgery.fbx",
       "pair": {
         "initiator": "PairSurgery",
         "partner": "PairSurgeryPartner",
         "offset": [
-          -0.407,
-          -1.094
+          -0.042,
+          -0.938
         ]
       }
     },
@@ -1117,14 +1117,14 @@
       "name": "PairSurgeryPartner",
       "fbx": "game/Saved/Mocap/PairSurgeryPartner/PairSurgeryPartner.fbx",
       "loop": true,
-      "comment": "Video mocap (omni_46_pair_surgery, 7.07 s, 0.0-7.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSurgery: play both from the same spot and facing.",
+      "comment": "Video mocap (omni_83_pair_surgery, 6.03 s, 2.0-8.03 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSurgery: play both from the same spot and facing.",
       "source": "project files Mocap/clean/PairSurgeryPartner/PairSurgeryPartner.fbx",
       "pair": {
         "initiator": "PairSurgery",
         "partner": "PairSurgeryPartner",
         "offset": [
-          -0.407,
-          -1.094
+          -0.042,
+          -0.938
         ]
       }
     },
@@ -1539,6 +1539,90 @@
       "loop": true,
       "comment": "One of the pair PairCuddle, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairCuddlePartner 0.0-end s.",
       "source": "project files Mocap/clean/PairCuddleB/PairCuddleB.fbx"
+    },
+    {
+      "name": "PetAnimal",
+      "fbx": "game/Saved/Mocap/PetAnimal/PetAnimal.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_82_pet_animal, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PetAnimal/PetAnimal.fbx"
+    },
+    {
+      "name": "SeatedIdle",
+      "fbx": "game/Saved/Mocap/SeatedIdle/SeatedIdle.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_80_seated_idle, 7.47 s, 0.2-7.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SeatedIdle/SeatedIdle.fbx"
+    },
+    {
+      "name": "DanceCharleston",
+      "fbx": "game/Saved/Mocap/DanceCharleston/DanceCharleston.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_103_03, 1.3 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceCharleston/DanceCharleston.fbx"
+    },
+    {
+      "name": "DanceTwist",
+      "fbx": "game/Saved/Mocap/DanceTwist/DanceTwist.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_141_12, 2.4 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceTwist/DanceTwist.fbx"
+    },
+    {
+      "name": "DanceStep",
+      "fbx": "game/Saved/Mocap/DanceStep/DanceStep.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_111_05, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceStep/DanceStep.fbx"
+    },
+    {
+      "name": "DanceSalsa",
+      "fbx": "game/Saved/Mocap/DanceSalsa/DanceSalsa.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_61_12, 5.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceSalsa/DanceSalsa.fbx"
+    },
+    {
+      "name": "DrinkStanding",
+      "fbx": "game/Saved/Mocap/DrinkStanding/DrinkStanding.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_33, 8.93 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DrinkStanding/DrinkStanding.fbx"
+    },
+    {
+      "name": "PlayViolin",
+      "fbx": "game/Saved/Mocap/PlayViolin/PlayViolin.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_36, 8.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayViolin/PlayViolin.fbx"
+    },
+    {
+      "name": "PlayDrums",
+      "fbx": "game/Saved/Mocap/PlayDrums/PlayDrums.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_13, 7.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayDrums/PlayDrums.fbx"
+    },
+    {
+      "name": "GiveSpeech",
+      "fbx": "game/Saved/Mocap/GiveSpeech/GiveSpeech.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_14, 11.3 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GiveSpeech/GiveSpeech.fbx"
+    },
+    {
+      "name": "Cheer",
+      "fbx": "game/Saved/Mocap/Cheer/Cheer.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_69, 11.6 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Cheer/Cheer.fbx"
+    },
+    {
+      "name": "DanceSalsaLead",
+      "fbx": "game/Saved/Mocap/DanceSalsaLead/DanceSalsaLead.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_pair_60_02, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceSalsaLead/DanceSalsaLead.fbx"
     }
   ],
   "sets": [
