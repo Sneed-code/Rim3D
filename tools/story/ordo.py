@@ -12,6 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lab import AX, SURFACES, Matrix, R, T, Vector, bmesh, box, bpy, curve, cyl, frame, kit, lathe, noise, np, prism, strand, tube  # noqa: E402
 from human import Human  # noqa: E402
 from mathutils.bvhtree import BVHTree  # noqa: E402
+from scipy.spatial import cKDTree  # noqa: E402
 
 NEW = {
     "skin": dict(scan="Leather026", tile=0.055, tint=(186, 146, 126), detail=0.10, rough=0.56, rvar=0.30, bump=0.00006),
@@ -25,6 +26,7 @@ NEW = {
     "iris": dict(scan="Metal032", tile=0.02, tint=(74, 104, 112), detail=1.0, rough=0.25, rvar=0.4, bump=0.0),
     "paper": dict(scan="Concrete034", tile=0.3, tint=(178, 168, 142), detail=0.5, rough=0.9, bump=0.0001),
     "cream": dict(scan="PaintedMetal004", tile=0.6, tint=(142, 140, 124), detail=0.14, rough=0.56, rvar=0.5, paint=1, bump=0.00006),
+    "handled": dict(scan="PaintedMetal004", tile=0.6, tint=(84, 76, 58), detail=0.3, rough=0.62, rvar=0.5, paint=1, bump=0.00006),
     "green": dict(scan="PaintedMetal004", tile=0.6, tint=(62, 76, 70), detail=0.14, rough=0.56, rvar=0.5, paint=1, bump=0.00006),
 }
 # the painter counts at most 63 surfaces: the lab's woods and earths go, nothing here is made of them
@@ -315,7 +317,7 @@ def head(M, H):
             e = q + d
             hit = solid.find_nearest(e)
             e = hit[0] + hit[1] * .0006
-            p.add(strand([(*q, .00042), (*(q.lerp(e, .5) + hit[1] * .0007), .00038), (*e, .0001)], 4, 2), None, "hair")
+            p.add(strand([(*q, .00030), (*(q.lerp(e, .5) + hit[1] * .0007), .00027), (*e, .0001)], 4, 2), None, "hair")
     for s in (-1, 1):  # upper lashes, short and painted-looking
         for k in range(24):
             t = k / 23
@@ -527,7 +529,7 @@ def forearm(p, H, wrist, elbow, side):
             side_ = np.array(H.joint("l-finger-2-1") - H.joint("l-finger-5-1"))
             tip, side_ = tip / np.linalg.norm(tip), side_ / np.linalg.norm(side_)
             axis = Vector(side_ - tip * side_.dot(tip)).normalized()
-            turn = np.array(Matrix.Rotation(math.radians(deg), 3, axis))
+            turn = np.array(Matrix.Rotation(math.radians(-deg), 3, axis))
             held = H.weight(lambda b, f=f, k=k: b in [f"finger{f}-{q}.L" for q in range(k, 4)])[:, None]
             H.P += held * ((H.P - at) @ turn.T + at - H.P)
     V, F = H.mesh("body", w > .35)
@@ -717,9 +719,9 @@ def figure():
     def mouth(P, N, noise_, step):
         x, y, z = -P[:, 1], P[:, 0], P[:, 2]
         w = np.clip(np.abs(y) / .0240, 0, 1)
-        top, low = 1.2520 - .0055 * w ** 1.6, 1.2378 + .0068 * w ** 2
+        top, low = 1.2508 - .0050 * w ** 1.4, 1.2378 + .0068 * w ** 2
         inside = np.minimum(top - z, z - low)
-        return step(inside, -.0008, .0010) * (w < 1) * (x > .172) * .62
+        return step(inside, -.0008, .0010) * (w < 1) * (x > .172) * .55
     del lips
 
     def flush(P, N, noise_, step):
@@ -759,6 +761,9 @@ def label(p, at, w, h, g, mat="paper"):
         p.add(box((.0004, w * g.uniform(.45, .85), h * .07), 0, 1), T(x + .0022, y + g.uniform(-.03, .03) * w, z + h * (.24 - .22 * k)), "gun")
 
 
+PULLS = []  # where hands went for a hundred years: the paint is greasy there
+
+
 def drawer(p, y, z, w, h, g, x=-.292):
     """One of the hundreds of little steel drawers, front face at x."""
     state = g.random()
@@ -780,16 +785,19 @@ def drawer(p, y, z, w, h, g, x=-.292):
             p.add(box((.0022, w - .026, h * g.uniform(.62, .78)), .0004, 1), T(x + out - .008 - k * .008, y + g.uniform(-.002, .002), z) @ R("y", g.uniform(-7, 7)), g.choice(("white", "paper", "alloy")))
     lw = min(w * .52, .060)
     label(p, (x + out + .0062, y, z + h * .15), lw, h * .30, g)
+    PULLS.append((x + out + .006, y, z - h * .22))
     # the pull: a cupped brass handle
     pull = lathe([(.0002, .0095), (.0055, .0088), (.0090, .0050), (.0100, 0), (.0088, 0), (.0075, .0044), (.0045, .0074), (.0002, .0080)], 20)
     p.add(pull, T(x + out + .0060, y, z - h * .22) @ AX["x"] @ kit.S(.75, 1.7, 1), "brass")
 
 
-def cabinet():
+def cabinet(scale=3):
+    """`scale`: what make.py is told to paint it at."""
     M = kit.Model("OrdoCabinet")
     M.palette = dict(NEW)
     M.info_mud, M.lift = 0.02, 0.0
-    M.muzzles, M.fx, M.hits, M.layered, M.wear = [], {}, 0, True, .10
+    M.muzzles, M.fx, M.hits, M.layered, M.wear = [], {}, 0, True, 0
+    PULLS.clear()
     p = M.part("Body")
     g = random.Random(21)
     X0, X1, WY, TOP = -.95, -.30, .94, 2.16
@@ -842,6 +850,18 @@ def cabinet():
     top_works(p, g)
     chair(p, g)
     cull(M, ("Body",), .60)
+
+    hands = cKDTree(np.array(PULLS))
+
+    def handled(P, N, noise_, step):
+        """Grease round every pull, scuffs from shoes low down, dust in the corners of what nobody opened."""
+        at = np.stack([-P[:, 1], P[:, 0], P[:, 2]], 1) / scale
+        near = hands.query(at, distance_upper_bound=.06)[0]
+        rub = np.exp(-(np.minimum(near, .06) / .017) ** 2) * (.35 + .65 * noise_(.03 * scale, 1))
+        feet = step(at[:, 2], .46, .14) * step(noise_(.05 * scale, 2), .48, .72) * .6
+        old = step(noise_(.22 * scale, 3), .52, .74) * step(noise_(.012 * scale, 4), .35, .7) * .22
+        return np.clip(np.maximum(.60 * rub, feet) + old, 0, .75)
+    M.soft = [("cream", "handled", handled), ("green", "handled", handled)]
     M.relief = .7
     M.cap = 170000
     return M
