@@ -15,4 +15,6 @@ Branch on top of `claude/project-thread-mks6fz-bodies` (kin, harpies, builds, ey
   same art steps as the other kin, once for all.
 - **Look at first in Unreal:** the frill against the sun, and that claws, teeth and eyes of all kin look as before with the new shading model; scales close up and at 10 m (glitter would mean the height fades too late), the seam of tail and back, eyes glancing to the
   side, the crest under hats.
+- **On trial (12-25):** a face close to a person's for women (`tools/kin/lizh.py`, `docs/design/kin.md` "Two faces"), shown to sneed as a still. Not wired into
+  the game; the present face's files come out unchanged. If chosen: a second kin row or a face choice, the eye's white and smaller iris in the eye material, men, helmets, all faces checked.
 - **Not in yet:** strengths and weaknesses, lizard-kin among joiners or in the world. Gore on scales is checked by the thread "Check gore on every race".

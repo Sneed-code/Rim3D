@@ -6,6 +6,8 @@ Holds shapes taken from the scan: stays out of Git.    KIN=lizard python3 lizard
 import numba,os,sys,frill; os.environ["KIN"]="lizard"
 from face import *
 from paws import FN,claws
+HUMAN=os.environ.get('FACE')=='human'      # the face close to a person's (lizh.py) in place of the scan's
+if HUMAN: from lizh import design; SHARE={}
 from parts_raster import raster,spread
 from PIL import Image
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
@@ -118,6 +120,9 @@ def zones(sex,G,P,N,tw):
     # the head: plates on the snout and crown, beads on the cheeks and lids, a neat row along the lips
     v=G['Y']; er=G['er']; lo,up=G['seal']; dl=cKDTree(v[np.r_[lo,up]]).query(v)[0]; sn=ss(-1.,-3.5,v[:,1]); top=ss(.2,.75,nz); q=.23+.07*sn+.12*top*ss(-3,1,v[:,1])+.10*ss(5,10,v[:,1])*back; put(hd,q*k**.5,.026+.022*top+.03*ss(6,11,v[:,1])*back); put(hd*ss(-.3,-.8,nz),.27,.022)
     put(hd*ss(.75,.35,dl)*ss(3,1.5,v[:,1]),.27,.026,1.25); put(hd*ss(2.05,1.45,er),.13,.013); put(hd*ss(1.05,.95,er),.10,.006)
+    lips=np.zeros(n)
+    if G.get('human'):      # finer than on the big head: cheeks, brow and crown in even plates, small ones round nose, mouth and eyes, smooth lips
+        q=.27+.05*ss(-1,4,v[:,2])+.10*ss(4.,9.,v[:,1])-.07*ss(3.2,1.2,np.linalg.norm(v-[0,G['ny'],G['nz']],axis=1))-.06*ss(2.2,1.0,dl); put(hd,q,.034); put(hd*ss(2.3,1.6,er),.15,.014); put(hd*ss(1.30,1.12,er),.10,.004); lips=hd*ss(.80,.58,dl+.10*np.abs(v[:,0]))*ss(2.6,2.2,ax)*ss(1.,0.,v[:,1]); put(lips,.12,.003)
     S=S*k*(.54+.10*hd); H=H*(.90+.50*hd); keel=back*trunk+.8*outer*np.clip(arm+fore+thigh+calf,0,1)+nk*back; keel=np.clip(keel,0,1)*(1-hd*.9)
     quiet=1-hd*ss(.55,.12,dl); H=H*quiet      # smooth lips: the skin sheet is drawn out thin there
     # colour masks: R dark bars, each scale one colour or the other; G the second colour; B pale; A marks
@@ -128,7 +133,8 @@ def zones(sex,G,P,N,tw):
     crown=hd*top*ss(.42,.62,n2+.25*(n1-.5)); R=np.clip(np.maximum.reduce([bars*.95,saddle,ring*.85,crown*.55,front_*ss(.60,.74,n4)*.5,nk*back*bars*0+nk*back*.35])+.10*(n2-.3)*back,0,1)
     wm=np.clip(ss(.45,.70,n3*.6+n2*.4)*.55+hd*.55+nk*.45*(1-.4*back)+trunk*sidey*.35,0,.95); under=np.clip(trunk*front*.95*ss(17,9.5,ax)+nk*front*ss(6.5,4.,ax)+hd*ss(-.1,-.7,nz)+arms*(1-outer)*.65+(thigh+calf)*(1-outer)*.55,0,1); palm=np.clip(hand+fing,0,1)*ss(.1,-.5,nz)+foot*ss(-.3,-.8,nz); pale=np.clip(under*(.80+.5*(n2-.5)-front_*(.18+.75*ss(.46,.66,n4))),0,1); pale=np.maximum(pale,.35*palm); wm=wm*(1-.75*pale)
     r=v; stripe=hd*np.exp(-((r[:,2]-(-.2+.02*r[:,1]))/.62)**2)*ss(.8,2.,r[:,1])*ss(10.5,8.,r[:,1])*(er>1.0); lipbar=hd*ss(1.5,.5,dl)*ss(.35,.65,np.sin(r[:,1]*2*np.pi/1.55)*.5+.5)*.55*ss(3.5,2.,r[:,1])*(np.abs(r[:,0])>.9); eyer=hd*ss(1.40,1.12,er)*.8; mark=np.clip(np.maximum.reduce([stripe,lipbar,eyer]),0,1)
-    vis=G['vis']; inn=(vis<.10)&(np.abs(V[:,0])<4.)&(V[:,2]<-4.4)&near; dark=inn*1.; lid=near*ss(.86,.74,er/G['S']['eye']*1.06)*(np.abs(V[:,2])<2.6); bare=np.maximum.reduce([dark,lid])
+    if G.get('human'): mark=np.clip(hd*ss(1.42,1.2,er)*.75,0,1); R=R*(1-hd*.6); pale=np.maximum(pale*(1-hd*.5),.45*hd*ss(2.6,.8,dl)); wm=wm*(1-.4*hd)
+    vis=G['vis']; inn=(vis<.10)&(np.abs(V[:,0])<4.)&(V[:,2]<-4.4)&near; dark=inn*1.; lid=near*ss(.86,.74,er*(1. if G.get('human') else 1.06/G['S']['eye']))*(np.abs(V[:,2])<2.6); bare=np.maximum.reduce([dark,lid,lips*.8])
     return dict(S=S,H=H,asp=as_,keel=keel,d=d,masks=np.c_[R*(1-pale*.75),wm,pale,mark],bare=bare,shade=np.clip((1-dark)*(1-lid)+.16*lid,0,1),head=hd*quiet,nk=nk*ss(-1.,.3,front+.6*(1-back)),jn=jn*(1-.6*outer)*(1-hd),lz=lz,er=np.where(near,er,9.))
 # ---- the scales themselves: seeds spread over the skin by size, pushed apart, then every texel told which one it is on
 @numba.njit(parallel=True,fastmath=True,cache=True)
@@ -193,10 +199,10 @@ def on_head(f,Q,NQ,w):
     o=np.zeros(len(Q)); k=w>.01
     if f and k.any(): o[k]=f(Q[k],NQ[k])*w[k]
     return o
-def raised(f,L,G):
+def raised(f,L,G,k=1.):
     "the scan's relief and the lines over the forehead"
     t=cKDTree(np.vstack(L)+G['c']*100)
-    def r(Q,NQ): d=t.query(Q,workers=-1)[0]; return f(Q,NQ)+.105*np.exp(-(d/.21)**2)+.04*np.exp(-(d/.45)**2)
+    def r(Q,NQ): d=t.query(Q,workers=-1)[0]; return f(Q,NQ)+.105*k*np.exp(-(d/.21)**2)+.04*k*np.exp(-(d/.45)**2)
     return r
 def scan_relief(G,sex):
     "what the scan has that the pawn's coarser head can't: its own bumps and folds, cm over its smoothed self"
@@ -229,17 +235,25 @@ def spikes(G,sex,P,N,T,masks,lines,fan=None):
             for j in range(m):
                 r_=.95*np.sqrt(j/m); a=j*2.4; L=size*L0*(1.05-.60*r_)*rng.uniform(.8,1.12); q=np.array([sg*8.,y+r_*np.cos(a)*1.25,z+r_*np.sin(a)*1.0]); cand=idx[(Y[idx,0]*sg>2.5)]; k=cand[np.argmin(((Y[cand,1:]-q[1:])**2).sum(1)-.02*np.abs(Y[cand,0]))]; add(Y[k],L,.36*L**.7,.8,[sg*.25,1.1,-.12])
     # small ones along the lines over the forehead, growing towards the crown
-    rng=np.random.default_rng(12)
+    rng=np.random.default_rng(12); lashes=[]
     for q in lines:
         x=.25
         while x<len(q)*.05-.2:
             f=x/(len(q)*.05); L_=(.30+(.58 if w else .62)*f**1.3)*rng.uniform(.85,1.15); add(q[int(x/.05)],L_,.17+.12*f,.45,[0,1.,.15]); x+=.27+.30*f
+    if G.get('human'):      # dark spines along the upper lids, where a person has lashes
+        D=G['D']; K_=list(D['body_keys']); V=G['V']
+        for sg,k_ in((1,'Left'),(-1,'Right')):
+            dz=-D['body_d'][K_.index('Face_AK_eyeBlink'+k_)][:,2]*100; own=np.where(near&(G['vis']>.05)&(dz>.35*dz.max()))[0]; sx=V[own,0]*sg; lo,hi=sx.min(),sx.max()
+            for f in np.linspace(.22,.97,17):      # the upper lid's edge is what comes down furthest in a blink
+                at=lo+(hi-lo)*f; q=own[np.abs(sx-at)<.10]
+                if not len(q): continue
+                i=q[np.argmax(dz[q]-.25*np.abs(V[q,0]*sg-at))]; wy=unit(np.array([sg*(.10+.75*f*f),-1.0,.12])); q_,f_,s_=horn(P[i]-wy*.02,wy,np.array([sg*f*.4,-.1,1.3]),.34+.34*f,.036,.8,unit(np.cross(wy,[0,0,1.])),5,5); lashes.append((q_,f_,s_,i,np.array([1.,0,0,1.])))
     if fan is not None:      # what the folded frill lies on is bare; a row of small spines stands before its root
         t2=K(np.vstack([fan['web_flat'],fan['rib_flat']])); out=[o for o in out if t2.query(o[0].mean(0)-c)[0]>.75]
         r_=fan['rib_root']; s_=np.linspace(0,len(r_)-1,(len(r_)-1)*3+1); q=np.stack([np.interp(s_,np.arange(len(r_)),r_[:,a]) for a in range(3)],1)
         for i,p_ in enumerate(q):
             add(p_+[0,-.75-.25*(i%2),0],rng.uniform(.45,.75)*(1.25 if i%3==0 else .8),.17,.7,[0,.8,0])
-    return out
+    return out+lashes
 # ---- the tail: as thick as the hips can carry, higher than wide, ringed, a keel that turns into the crest
 def tail_of(D,sex):
     w=sex=='CreatorFemale'; bh={b:p*100 for b,p in zip(D['bones'],D['bh'])}; end=D['bt'][list(D['bones']).index('tail_07')]*100; J=np.vstack([bh['tail_0%d'%i] for i in range(1,8)]+[end]); J[:,0]=0; J2=J.copy(); J2[0]=J[0]+[0,-4.5,1.2]; cu=np.r_[0,np.cumsum(np.linalg.norm(np.diff(J,axis=0),axis=1))]; ln=101 if w else 108; n=110
@@ -279,7 +293,7 @@ def write(sex,folder,size=4096):
     P=V0+(Y-V)+(hy-V0)+(fy-V0); N=vnorm(P,T); Z=zones(sex,G,P,N,T); Z['N']=N
     out['claw']=(rooted(cp,len(t1+t2),P,N)/100).astype('f4')
     # horn on the head and nape, then along the tail
-    skin=frill.Skin(P-c*100,T,near); lines=frill.ridges(skin); fan=frill.frill(P-c*100,T,near,Z['masks'],skin=skin) if w else None
+    skin=frill.Skin(P-c*100,T,near); skin.high=bool(G.get('human')); lines=frill.ridges(skin); fan=frill.frill(P-c*100,T,near,Z['masks'],skin=skin) if w else None
     if w: out.update({k:(v/100+c if k.startswith(('web_','rib_')) and k[4:] in('flat','half','open','hat') else v).astype('i4' if v.dtype.kind=='i' else 'f4') for k,v in fan.items() if k!='rib_root'}); frill.web(f'{folder}/T_KinWeb.png')
     H=[]; hp=[];hf=[];ht=[];hi=[];hm=[];hw=[];n=0
     for q,f,s,i,m in spikes(G,sex,P,N,T,Z['masks'],lines,fan): hp.append(q); hf+=[tuple(np.array(z)+n) for z in f]; ht.append(s); hi.append(np.full(len(q),i)); hm.append(np.repeat(m[None],len(q),0)); hw.append(np.full(len(q),-1.)); n+=len(q)
@@ -293,7 +307,7 @@ def write(sex,folder,size=4096):
     ms=2048; uv=D['body_uv'].astype(float); tr,own,Bc=raster(uv,D['body_ls'],ms); on=own>=0; t=D['body_lv'][tr[own[on]]]; b=Bc[on]; ga=lambda q:(q[t]*(b[...,None] if q.ndim>1 else b)).sum(1)
     if w: im=np.zeros((ms,ms,4),'f4'); im[on]=ga(Z['masks']); Image.fromarray((spread(im,on).clip(0,1)*255).astype('u1')).save(f'{folder}/T_KinLizardCoat.png')
     Pt=P[D['body_lv'][tr]]; q=uv[tr]; e1,e2=Pt[:,1]-Pt[:,0],Pt[:,2]-Pt[:,0]; u1,u2=q[:,1]-q[:,0],q[:,2]-q[:,0]; det=u1[:,0]*u2[:,1]-u2[:,0]*u1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det); Tn=(e1*u2[:,1:]-e2*u1[:,1:])/det[:,None]; Bn=(e2*u1[:,:1]-e1*u2[:,:1])/det[:,None]; dd=unit(ga(Z['d'])); k=own[on]; f=np.c_[(dd*unit(Tn[k])).sum(1),(dd*unit(Bn[k])).sum(1)]; f/=np.maximum(np.linalg.norm(f,axis=1,keepdims=True),1e-6); im=np.zeros((ms,ms,4),'f4'); im[...,:2]=.5; hy_=ga(G['Y'])*[1,1,1]; hy_[:,0]=np.abs(hy_[:,0]); pit=ss(.36,.24,np.linalg.norm((hy_-G['noseat'])*[1,.72,1.15],axis=1))*(ga(near.astype(float))>.5); im[on]=np.c_[f*.5+.5,np.maximum(ga(Z['bare']),pit),ga(Z['shade'])*(pit<.5)]; Image.fromarray((spread(im,on).clip(0,1)*255).astype('u1')).save(f'{folder}/T_KinLizardFur_{sex}.png')
-    if size: Image.fromarray(sheet(sex,G,P,T,Z,size,raised(scan_relief(G,sex),lines,G))).save(f'{folder}/T_KinLizardScales_{sex}.png',compress_level=6)
+    if size: Image.fromarray(sheet(sex,G,P,T,Z,size,raised((lambda Q,NQ:np.zeros(len(Q))) if G.get('human') else scan_relief(G,sex),lines,G,1.35 if G.get('human') else 1.))).save(f'{folder}/T_KinLizardScales_{sex}.png',compress_level=6)
     return G
 def over_eye(G,Y,gap=.12):
     "lids slide over the eyeball, which looks out sideways"

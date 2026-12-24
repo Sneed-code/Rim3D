@@ -89,6 +89,13 @@ A short frill stands round a lizard-kin woman's head from jaw to jaw over the cr
 - **Clearance:** no point goes under the skin folded, half or open with the head turned 60 degrees, down 35, up 40 or tilted 30.
 - Five raised lines with small spines run over the forehead of both sexes to where the frill starts.
 
+### Two faces (on trial, women first)
+
+`lizh.py` makes a second lizard-kin face close to a person's, after sneed's reference picture: the pawn's own head reshaped by rule (big wide-set slit eyes with
+some white, a low flat nose with the nostrils turned to the front, full lips, small chin, heavy brows, no ears), with the same scales, ridges and frill. Dark spines
+on the upper lids stand in for lashes. Make it with `FACE=human` in the environment for `lizard.py`, `gameview.py` and `tongue_film.py`, into a folder of its own.
+It is a picture so far: the game has no second face until sneed has chosen.
+
 ## Emotes
 
 sneed, 2026-12-23: "i assume furry emotes will work?"
