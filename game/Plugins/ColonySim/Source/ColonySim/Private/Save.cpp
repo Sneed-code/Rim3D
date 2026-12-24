@@ -78,6 +78,7 @@
 #include "ColonySim/GlassHouses.h"
 #include "ColonySim/RoomStats.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/JobTitles.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mineables.h"
 #include "ColonySim/Spoilage.h"
@@ -627,6 +628,7 @@ struct SaveEntity {
     std::optional<SaveMark> podOpen;             // section "magnet": a landing pod whose hatch has blown
     std::optional<EnergyShield> energyShield;    // section "mechWarfare": a machine's dome (mech-warfare.md)
     std::optional<Biocode> biocode;              // section "biocode": the one pawn a locked weapon answers to
+    std::optional<WorkRecord> workRecord;        // section "jobTitles": what work a person has done (job-titles.md)
     std::optional<MechMove> mechMove;    // section "mechMoves": a war machine's own moves (mech-moves.md)
     std::optional<MechWreck> mechWreck;  // section "mechMoves": when a dead machine fell
     std::optional<MechAbilityWait> mechAbilities;  // section "mechWarfare": a disruptor's pulse and hack waits
@@ -6689,6 +6691,16 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fast travel point");
         });
     });
+    ar.section("jobTitles", 1, [&] {  // the work people have done and their titles (docs/design/job-titles.md)
+        saveParts(ar, "records", e, &SaveEntity::workRecord, [&](WorkRecord& record) {
+            ar.list("done", record.done, [&](std::pair<std::string, float>& one) {
+                ar.text("workType", one.first);
+                ar.value("minutes", one.second);
+                ar.require(one.second >= 0.0f && one.second < 1.0e9f, "the save file has a bad count of work done");
+            });
+            ar.text("title", record.title);
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -6997,6 +7009,9 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     }
     if (const EnergyShield* dome = reg.try_get<EnergyShield>(e)) {
         out.energyShield = *dome;
+    }
+    if (const WorkRecord* record = reg.try_get<WorkRecord>(e)) {
+        out.workRecord = *record;
     }
     if (const Biocode* lock = reg.try_get<Biocode>(e)) {
         out.biocode = Biocode{reg.valid(lock->owner) ? lock->owner : kNoEntity};
@@ -7639,6 +7654,9 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     }
     if (e.energyShield) {
         reg.emplace<EnergyShield>(entity, *e.energyShield);
+    }
+    if (e.workRecord) {
+        reg.emplace<WorkRecord>(entity, std::move(*e.workRecord));
     }
     if (e.biocode) {
         reg.emplace<Biocode>(entity, *e.biocode);

@@ -72,6 +72,7 @@ class FighterSystem;
 struct FighterMachine;
 class Areas;
 class DepartmentSystem;
+class JobTitles;
 class StockKeeper;
 struct DepartmentCommand;
 class Wires;
@@ -611,6 +612,8 @@ public:
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
     const DepartmentSystem& departments() const { return *departments_; }
     const StockKeeper& stock() const { return *stock_; }
+    // "farmer", "builder"... beside a name, from the work the person does most (docs/design/job-titles.md).
+    const JobTitles& jobTitles() const { return *jobTitles_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
     // Glass houses (docs/design/glass-houses.md).
@@ -1268,6 +1271,7 @@ private:
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
     std::unique_ptr<DepartmentSystem> departments_;  // after areas_, jobs_, apparel_ and drugs_
     std::unique_ptr<StockKeeper> stock_;             // after departments_
+    std::unique_ptr<JobTitles> jobTitles_;           // after jobs_ and departments_
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters

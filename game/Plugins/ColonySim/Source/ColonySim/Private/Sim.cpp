@@ -75,6 +75,7 @@
 #include "ColonySim/Starship.h"
 #include "ColonySim/Aircraft.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/JobTitles.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Inspirations.h"
@@ -1374,6 +1375,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     departments_ = std::make_unique<DepartmentSystem>(*things_, *jobs_, *areas_, *apparel_, *drugs_, *health_, *defs_, time_);
     stock_ = std::make_unique<StockKeeper>(map_, *things_, jobs_->bills(), *jobs_, *departments_, *plants_, *mineables_, *designations_, *defs_, time_);
     stock_->setFarming(farming_.get());
+    jobTitles_ = std::make_unique<JobTitles>(*things_, *jobs_, *departments_, *defs_, time_);
     jobs_->setLeadFactor([this](Entity pawn) { return departments_->workFactor(pawn); });
     roofCollapse_ = std::make_unique<RoofCollapse>(map_, *rooms_, *things_, *health_, *defs_);
     roofCollapse_->setEventLog(&events_);
@@ -4807,6 +4809,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         {
             SimLap lap(profile_, "departments");
             departments_->step();
+            jobTitles_->step();
             if (stock_->step()) {
                 Event changed;
                 changed.type = EventType::DesignationsChanged;

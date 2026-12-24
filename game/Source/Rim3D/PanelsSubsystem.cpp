@@ -9,6 +9,7 @@
 
 #include "ColonyHudStyle.h"
 #include "HudLayout.h"
+#include "JobTitleText.h"
 #include "LovinHearts.h"
 
 #include "ColonyHudSubsystem.h"
@@ -992,8 +993,9 @@ void UPanelsSubsystem::DrawMenuAndColonistBar(USimSubsystem& Bridge, float Scale
 			const bool bDouble = ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
 			if (ImGui::IsItemHovered(ImGuiHoveredFlags_ForTooltip))
 			{
-				const FString Tip = View->mood >= 0.0f ? FString::Printf(TEXT("%s\nMood %.0f   Food %.0f%%   Rest %.0f%%\nClick to select, double click to centre"), *NameOf(Pawn), View->mood,
-					View->food * 100.0f, View->rest * 100.0f) : FString::Printf(TEXT("%s\nClick to select"), *NameOf(Pawn));
+				const FString Who = NameOf(Pawn) + JobTitleText::After(*Bridge.GetSim(), Pawn);
+				const FString Tip = View->mood >= 0.0f ? FString::Printf(TEXT("%s\nMood %.0f   Food %.0f%%   Rest %.0f%%\nClick to select, double click to centre"), *Who, View->mood,
+					View->food * 100.0f, View->rest * 100.0f) : FString::Printf(TEXT("%s\nClick to select"), *Who);
 				ImGui::SetTooltip("%s", TCHAR_TO_UTF8(*Tip));
 			}
 			// Drafted: a red edge. Selected brackets, Zzz, downed, hurt and dead marks over the picture (sneed 2026-12-05).
@@ -1121,6 +1123,8 @@ void UPanelsSubsystem::DrawScheduleTab(USimSubsystem& Bridge, float Scale)
 				ImGui::TableNextRow();
 				ImGui::TableNextColumn();
 				PText(NameOf(Pawn));
+				ImGui::SameLine(0.0f, 0.0f);
+				PTextColored(ColonyHud::TextDim(), JobTitleText::After(Sim, Pawn));
 				for (int32 Hour = 0; Hour < 24; ++Hour)
 				{
 					ImGui::TableNextColumn();

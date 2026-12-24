@@ -5,6 +5,7 @@
 #include "HudIcons.h"
 #include "ItemIconTile.h"
 #include "ItemTooltip.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 
 #include "Camera/CameraComponent.h"
@@ -156,7 +157,7 @@ namespace
 				}
 				if (!Name.empty())
 				{
-					return Name;
+					return Name + TCHAR_TO_UTF8(*JobTitleText::After(*Sim, View.id));
 				}
 			}
 		}
