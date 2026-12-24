@@ -287,7 +287,7 @@ SHOTS = [tuple(map(float, x.split(","))) for x in a.shots.split(";")] if a.shots
 def aimed(n):
     """A camera that sees all of both from its time to the next one's."""
     t0, yaw, high, foc, near = SHOTS[n]; t1 = SHOTS[n + 1][0] if n + 1 < len(SHOTS) else pair.T; F = [FRAMES[i] for i in range(int(t0 / .2), min(len(FRAMES), int(math.ceil(t1 / .2)) + 1))]
-    lo, hi = np.min([m - r * .55 for m, r in F], 0), np.max([m + r * .55 for m, r in F], 0); mid = (lo + hi) / 2; mid[2] *= .82; wide = max(max(r for _, r in F), np.linalg.norm(hi - lo) / 2)
+    lo, hi = np.min([m - r * .55 for m, r in F], 0), np.max([m + r * .55 for m, r in F], 0); mid = (lo + hi) / 2; mid[2] *= .93; wide = max(max(r for _, r in F), np.linalg.norm(hi - lo) / 2)
     dist = near * wide * .98 / math.sin(math.atan(18. * min(1, H / W) / foc)); q, tilt = math.radians(yaw), math.radians(high); at = Vector((mid[0] + dist * math.cos(q) * math.cos(tilt), mid[1] + dist * math.sin(q) * math.cos(tilt), mid[2] + dist * math.sin(tilt))); to = Vector(mid)
     if sc.camera is None: R.cam(at, to, foc)
     sc.camera.data.lens = foc; sc.camera.location = at; sc.camera.rotation_euler = (to - at).to_track_quat("-Z", "Y").to_euler(); bpy.context.view_layer.update()

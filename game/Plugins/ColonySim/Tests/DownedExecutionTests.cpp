@@ -436,6 +436,11 @@ TEST_CASE("Executions: half way through, a save carries on just the same") {
     }
     CHECK(again->stateHash() == sim.stateHash());
     CHECK(again->things().registry().get<Health>(foe).dead);
+    // And with the body lying there: the cause of its death is one a save knows.
+    SaveLoadResult after = loadSim(saveSim(sim), downExDefs());
+    CAPTURE(after.error);
+    DOWNEX_REQUIRE(after.sim != nullptr);
+    CHECK(after.sim->stateHash() == sim.stateHash());
 }
 
 TEST_CASE("Execution fit: a blade lands on the neck as drawn, whatever the body's size and the weapon's length") {

@@ -2666,7 +2666,7 @@ void saveHealthPart(Ar& ar, SaveHealth& h) {
     }
     ar.value("dead", h.dead);
     ar.value("cause", h.cause);
-    ar.require(static_cast<int>(h.cause) <= static_cast<int>(DeathCause::Wounds), "the save file has a bad cause of death");
+    ar.require(static_cast<int>(h.cause) <= static_cast<int>(DeathCause::PutToDeath), "the save file has a bad cause of death");
     if (ar.sectionVersion() >= 6) {
         ar.value("downed", h.downed);
         ar.value("dirty", h.dirty);
