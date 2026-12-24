@@ -593,7 +593,7 @@ bool TradeSystem::gift(uint32_t visitId, const std::vector<TradeLine>& items, st
 
 double TradeSystem::giftWorth(const std::string& faction, const Def& def, int count, std::string* say) const {
     const double value = def.number("stats.marketValue", def.defName() == "Silver" ? 1.0 : 0.0) * count;
-    return customs_ != nullptr ? customs_->giftWorth(faction, def, wordsOf(def), value, say) : value;
+    return customs_ != nullptr ? customs_->giftWorth(faction, def, tradeWords(def), value, say) : value;
 }
 
 void TradeSystem::noteExecuted(Entity prisoner) {
