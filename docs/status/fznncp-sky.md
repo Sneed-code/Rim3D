@@ -62,5 +62,9 @@ Fixed, each with a test:
 37. A train standing at a platform was not there in the first step after loading, so whoever set off just then walked through it.
 38. A Remnant weather machine whose cluster was taken off the map at once (the "clear event" button) went on heating or cooling the air,
     or darkening the sky, until the game was loaded again.
+39. A game saved within half a minute of a brood mound being destroyed could not be loaded ("a bad brood mound"). Its lists drop what is
+    gone at the end of every step now, and those sent at the last mound go home at once.
+40. A game saved just after somebody in a commanded squad (the player's or a raid's) left the map could not be loaded ("a squad with a
+    pawn that isn't there"). The same cure.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
