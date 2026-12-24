@@ -9,6 +9,7 @@
 #include "ColonySim/Grid.h"
 #include "CreatorPeople.h"
 
+#include <string>
 #include <vector>
 
 #include "ColonyHudSubsystem.generated.h"
@@ -252,6 +253,8 @@ public:
 	void UndoAutoAssign();
 	/** The auto assign page, drawn inside the open window. */
 	void DrawAutoAssign(const colony::Sim& Sim, float Scale);
+	/** The Feasts page (ColonyHudGatherings.cpp). */
+	void DrawFeastsPage(const colony::Sim& Sim, float Scale);
 
 	// ---- State for tests ----------------------------------------------------------------------
 	const FHudStats& GetStats() const { return Stats; }
@@ -418,8 +421,9 @@ private:
 	FString ResearchPicked;
 	// The Inventory tab's search box.
 	char InventorySearch[64] = {};
-	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
+	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets, 3 auto assign, 4 feasts), the department shown, the report and when it was made.
 	int32 ColonyPage = 0;
+	std::string FeastGuests;  // the faction to ask to the next feast, by defName
 	uint32 DepartmentPicked = 0;
 	std::vector<colony::AssignChange> AssignPlan;  // who auto assign would change, looked at once a second
 	double AssignPlanAt = -10.0;

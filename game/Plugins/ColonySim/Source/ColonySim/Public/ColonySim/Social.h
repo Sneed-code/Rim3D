@@ -6,6 +6,7 @@
 #include "ColonySim/Events.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -312,6 +313,17 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Told who missed somebody who has just died, before their marriage ends (Burials.h).
     void setBurials(Burials* burials) { burials_ = burials; }
+    // Asked when two agree to marry: true when they will wait for their wedding (Gatherings.h), false to marry them on the spot.
+    // `promised`: those two are waiting for theirs, so nobody asks again.
+    void setWedding(std::function<bool(Entity, Entity)> waits, std::function<bool(Entity, Entity)> promised) {
+        weddingWaits_ = std::move(waits);
+        promised_ = std::move(promised);
+    }
+    // At the end of the vows: they are married, with the thoughts that brings. No party is made for them.
+    void marry(Entity a, Entity b);
+    void part(Entity a, Entity b);  // it is off: they are each other's ex
+    // `pawn` thinks this much more of `other` for a while.
+    void remember(Entity pawn, Entity other, const std::string& label, float offset, float days, int stackLimit) { addMemory(pawn, other, label, offset, days, stackLimit); }
 
     // One game second, after the job system and before the mood system: makes the components, tells
     // the ones who cared about a death, ends fights, walks the fighters, and rolls the talks.
@@ -409,6 +421,8 @@ private:
     Stats stats_;
     std::vector<Event>* events_ = nullptr;
     Burials* burials_ = nullptr;
+    std::function<bool(Entity, Entity)> weddingWaits_;
+    std::function<bool(Entity, Entity)> promised_;
     std::vector<Candidate> candidates_;      // scratch
     std::vector<Entity> near_;               // scratch
     int adultWomen_ = 0;                     // this step's colonists of age, for women's romance weights

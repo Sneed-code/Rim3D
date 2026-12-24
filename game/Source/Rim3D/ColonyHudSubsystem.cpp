@@ -1114,10 +1114,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
-			if (Tab == EHudTab::Colony && Open != Tab && !Bridge.GetSim()->departments().unlocked())
-			{
-				continue;  // a handful of people need no departments
-			}
 			FString Label = TabLabel(Tab);
 			bool bEmber = false;
 			if (Tab == EHudTab::Quests && Quests)
@@ -1166,7 +1162,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
-				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
+				case EHudTab::Colony: ColonyHud::Tip(TEXT("Feasts and holidays, what is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
 				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
 				default: break;
 			}

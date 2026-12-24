@@ -708,6 +708,25 @@ bool TradeSystem::joinVisit(uint32_t id, Entity pawn) {
     return true;
 }
 
+void TradeSystem::keepVisit(uint32_t visit, int64_t until) {
+    for (Visit& v : state_.visits) {
+        if (v.id == visit && v.phase == VisitPhase::Staying) {
+            v.leaveAt = until;
+            v.nextWander = until;
+        }
+    }
+}
+
+void TradeSystem::sendTo(Entity pawn, CellPos cell) {
+    entt::registry& reg = things_.registry();
+    Fighter* f = reg.valid(pawn) ? reg.try_get<Fighter>(pawn) : nullptr;
+    if (f != nullptr && things_.spawned(pawn) && !health_.incapacitated(pawn)) {
+        f->hasGoal = true;
+        f->goal = cell;
+        fighters_.replan(pawn);
+    }
+}
+
 void TradeSystem::sendHome(Entity pawn) {
     for (Visit& visit : state_.visits) {
         if (visit.phase == VisitPhase::Staying && std::find(visit.members.begin(), visit.members.end(), pawn) != visit.members.end()) {

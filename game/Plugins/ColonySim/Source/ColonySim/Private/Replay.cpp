@@ -236,6 +236,15 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
         j["value2"] = department->value2;
         return j;
     }
+    if (const auto* gathering = std::get_if<GatheringCommand>(&logged.command)) {
+        j["action"] = static_cast<int>(gathering->action);
+        j["id"] = gathering->id;
+        j["text"] = gathering->text;
+        j["other"] = gathering->other;
+        j["thing"] = entt::to_integral(gathering->thing);
+        j["on"] = gathering->on;
+        return j;
+    }
     if (const auto* wire = std::get_if<WireCommand>(&logged.command)) {
         j["action"] = static_cast<int>(wire->action);
         j["a"] = {wire->a.x, wire->a.y, wire->a.level};
@@ -967,7 +976,7 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
                                           std::is_same_v<Type, CancelEarthworksCommand> ||
                                           std::is_same_v<Type, UnstuckCommand> ||
                                           std::is_same_v<Type, PrioritizeWorkCommand> ||
-                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
+                                          std::is_same_v<Type, SetRepairCommand> || std::is_same_v<Type, GatheringCommand> || std::is_same_v<Type, WireCommand> || std::is_same_v<Type, ThingMarkCommand> || std::is_same_v<Type, GodModeCommand> || std::is_same_v<Type, DevEventCommand> || std::is_same_v<Type, SetCombatOptionsCommand> || std::is_same_v<Type, RoadCommand> || std::is_same_v<Type, DepartmentCommand> ||
                                           std::is_same_v<Type, FacilityCommand> ||
                                           std::is_same_v<Type, SpecialOrderCommand> ||
                                           std::is_same_v<Type, ClaimPlaceCommand> ||
@@ -2571,6 +2580,22 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             }
             c.action = static_cast<DepartmentAction>(action);
             c.pawn = static_cast<Entity>(pawn);
+            out.command = std::move(c);
+            return true;
+        }
+        if (type == "Gathering") {
+            GatheringCommand c;
+            int action = 0;
+            uint32_t thing = entt::to_integral(kNoEntity);
+            if (!r.integer(j, "action", action, where) || !r.integer(j, "id", c.id, where) || !r.text(j, "text", c.text, where) ||
+                !r.text(j, "other", c.other, where) || !r.integer(j, "thing", thing, where) || !r.flag(j, "on", c.on, where)) {
+                return false;
+            }
+            if (action < 0 || action > static_cast<int>(GatheringAction::Now)) {
+                return r.fail(where + " has a bad gathering action");
+            }
+            c.action = static_cast<GatheringAction>(action);
+            c.thing = static_cast<Entity>(thing);
             out.command = std::move(c);
             return true;
         }

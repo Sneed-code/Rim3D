@@ -126,6 +126,7 @@ class LandingSystem;
 class StarPortSystem;
 class OilSystem;
 class Burials;
+class GatheringSystem;
 class Facilities;
 class BinderSystem;
 class SpecialWork;
@@ -376,6 +377,7 @@ public:
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
     bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool gatheringHolds(std::string* why = nullptr) const;  // people sit at a feast or a wedding (Gatherings.h)
     bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
     bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events
     bool placesWait() const { return home_ != nullptr ? home_->homeAttacked() : homeAttacked(); }
@@ -723,6 +725,8 @@ public:
     bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
     Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
     const Burials& burials() const { return *burials_; }
+    GatheringSystem& gatherings() { return *gatherings_; }  // feasts, weddings, holidays (docs/design/gatherings.md)
+    const GatheringSystem& gatherings() const { return *gatherings_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
@@ -990,6 +994,7 @@ private:
     void autoPickUp();                                                          // Inventory.cpp
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class GatheringSystem;  // feasts and weddings: people, guests, food, moods (Gatherings.h)
     friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
@@ -1350,6 +1355,7 @@ private:
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<TravellerSystem> travellers_;
+    std::unique_ptr<GatheringSystem> gatherings_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with

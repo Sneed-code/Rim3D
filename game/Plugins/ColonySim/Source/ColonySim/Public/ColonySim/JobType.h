@@ -74,6 +74,8 @@ enum class JobType : uint8_t {
     GoOver,            // go over to a place between the ground and a floating top: home, or up to fetch somebody (docs/design/sky-rocks.md)
     StringWire,        // fetch copper, fasten a hanging wire at one end and pull it tight at the other (docs/design/power-wires.md)
     WireWork,          // mend, finish or take down a hanging wire
+    LayTable,          // carry meals or drink to the table of a gathering (docs/design/gatherings.md)
+    HangBunting,       // put up one of its poles
 };
 
 COLONY_API const char* jobTypeName(JobType type);

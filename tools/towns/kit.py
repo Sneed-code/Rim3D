@@ -344,6 +344,7 @@ def main():
     import more  # noqa: F401
     import interiors  # noqa: F401
     import belongings  # noqa: F401
+    import feast  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():
         if not want or any(name.startswith(w) for w in want):

@@ -1,0 +1,63 @@
+[
+  {
+    "defName": "Feast", "label": "feast", "source": "ours", "when": "call", "startHour": 18, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": true,
+    "notice": "A feast at {place} {day}, at {hour}. It wants {meals} meals on the table.",
+    "about": "Good food, a drink each, and music if somebody can play. The colonists carry the meals to the table themselves.",
+    "acts": [
+      {"act": "Eat", "minutes": 60, "says": "They sit down to eat."},
+      {"act": "Dance", "minutes": 45, "says": "Somebody shoves the benches back and the floor fills."},
+      {"act": "Mingle", "minutes": 30, "says": "The plates are scraped. Nobody goes home yet."}
+    ],
+    "notes": "docs/design/gatherings.md. when: call (the player asks for it), wedding, harvest, holiday (day: day of the year, 0 to 59). acts: GatherAct by name, game minutes. says: the line of the book as the act begins; words {a} {b} {speaker} {player} {place} {guests}. standsThere: a model put in the middle of the floor."
+  },
+  {
+    "defName": "Wedding", "label": "wedding", "source": "RimWorld has the ceremony and the party; the acts are ours", "when": "wedding", "startHour": 17, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": false,
+    "notice": "{a} and {b} are to be married {day} at {hour}, by {place}. The others are already arguing over who gets to hang the bunting.",
+    "about": "Vows, a meal and a dance. One of them may still think better of it.",
+    "acts": [
+      {"act": "Vows", "minutes": 25, "says": "{speaker} marries {a} and {b}, reading it off the back of a ration label."},
+      {"act": "Eat", "minutes": 50, "says": "They eat. The couple get the chairs that don't wobble."},
+      {"act": "Dance", "minutes": 50, "says": "{a} and {b} have the floor first, then everyone does."}
+    ]
+  },
+  {
+    "defName": "HarvestSupper", "label": "harvest supper", "source": "ours", "when": "harvest", "startHour": 18, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": true,
+    "notice": "The crop is in: {picked} plants since the last one. Supper for everybody at {place} {day}, at {hour}.",
+    "about": "Held when a good crop has been brought in. Whoever knows the fields best gets the first plate.",
+    "acts": [
+      {"act": "Eat", "minutes": 70, "says": "{speaker} gets the first plate and the end of the loaf."},
+      {"act": "Dance", "minutes": 45, "says": "There is still soil on most of the boots that hit the floor."},
+      {"act": "Mingle", "minutes": 20, "says": "They sit about guessing at next season."}
+    ]
+  },
+  {
+    "defName": "BucketDay", "label": "Bucket Day", "source": "ours", "standsThere": "TW_Feast_Buckets", "when": "holiday", "day": 22, "startHour": 14, "minPeople": 3, "drinksEach": 0.5, "foodNeeded": false,
+    "notice": "Bucket Day is {day}. From {hour} anybody out of doors by {place} gets soaked.",
+    "about": "The hottest stretch of the year. In the first one the pump jammed open and nobody shut it off for an hour. Everyone ends up drenched, and clean.",
+    "acts": [
+      {"act": "Splash", "minutes": 45, "says": "The first bucket goes over {speaker}, who had been warned."},
+      {"act": "Eat", "minutes": 40, "says": "They eat wet, with their boots off."},
+      {"act": "Mingle", "minutes": 20, "says": "Shirts go up on the line."}
+    ]
+  },
+  {
+    "defName": "CountNight", "label": "Count Night", "source": "ours", "when": "holiday", "day": 44, "startHour": 19, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": false,
+    "notice": "Count Night is {day}. At {hour} the names get read out by {place}, everyone here and everyone buried here.",
+    "about": "One person reads out every name, the dead as well. Each of the living answers. After that, old quarrels are supposed to be dropped, and some are.",
+    "acts": [
+      {"act": "Names", "minutes": 30, "says": "{speaker} reads the list: {count} answer, {dead}."},
+      {"act": "Eat", "minutes": 50, "says": "They eat. Nobody hurries it."},
+      {"act": "Mingle", "minutes": 30, "says": "People who don't usually talk end up on the same bench."}
+    ]
+  },
+  {
+    "defName": "DentDay", "label": "Dent Day", "source": "ours", "standsThere": "TW_Feast_Plate", "when": "holiday", "day": 0, "startHour": 15, "minPeople": 3, "drinksEach": 1.0, "foodNeeded": false,
+    "notice": "Dent Day is {day}: a year more since the pods hit the ground. Throwing starts at {hour}, by {place}.",
+    "about": "The day the pods came down. A plate off one of them is propped up and people throw bolts at it. The best dent wins.",
+    "acts": [
+      {"act": "Throw", "minutes": 45, "says": "They take turns throwing bolts at the pod plate. It is already badly dented."},
+      {"act": "Eat", "minutes": 50, "says": "They eat, and argue over which dent is whose."},
+      {"act": "Dance", "minutes": 35, "says": "The plate makes a passable drum."}
+    ]
+  }
+]

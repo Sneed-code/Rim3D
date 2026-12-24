@@ -10923,6 +10923,26 @@
    "kind": "building",
    "keepOrigin": true,
    "sharedSlots": "OI_Textures"
+  },
+  "TW_Feast_Pole": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Feast_Plate": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Feast_Buckets": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
+  },
+  "TW_Feast_Lantern": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "TN_Textures"
   }
  },
  "buildings": [
@@ -31185,6 +31205,58 @@
     "combine": true,
     "slotTextureDir": "assets/raw/codex/OI_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Oil/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Feast_Pole",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Feast_Pole",
+    "fbx": "assets/raw/codex/TW_Feast_Pole/TW_Feast_Pole_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Feast_Plate",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Feast_Plate",
+    "fbx": "assets/raw/codex/TW_Feast_Plate/TW_Feast_Plate_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Feast_Buckets",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Feast_Buckets",
+    "fbx": "assets/raw/codex/TW_Feast_Buckets/TW_Feast_Buckets_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TW_Feast_Lantern",
+   "credit": "Claude (our own model); textures: Poly Haven scans (CC0)",
+   "art": {
+    "name": "TW_Feast_Lantern",
+    "fbx": "assets/raw/codex/TW_Feast_Lantern/TW_Feast_Lantern_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/TN_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Towns/Materials",
     "normalOpenGL": true,
     "nanite": true
    }

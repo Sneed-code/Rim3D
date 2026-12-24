@@ -1533,8 +1533,32 @@ struct WireHandView {
     WirePose pose;
 };
 
+// A feast, wedding or holiday being made ready, held or cleared away (docs/design/gatherings.md): what Unreal puts round it.
+struct GatherPoleView {
+    CellPos cell;
+    bool up = false;
+    int32_t next = -1;  // the pole its bunting runs to, an index here; -1 none
+};
+struct GatherPlateView {
+    CellPos cell;  // of a table
+    DefId def;
+    int32_t nth = 0;  // the how manieth on this cell
+};
+struct GatheringView {
+    uint32_t id = 0;  // 0: none
+    DefId def;        // Gatherings def
+    uint8_t state = 0;  // GatherState
+    uint8_t act = 0;    // GatherAct, while `underway`
+    bool underway = false;
+    bool evening = false;  // the lanterns are lit
+    CellPos floor;
+    std::vector<GatherPoleView> poles;
+    std::vector<GatherPlateView> plates;
+};
+
 struct Snapshot {
     BinderView binders;
+    GatheringView gathering;
     std::vector<NestView> nests;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has

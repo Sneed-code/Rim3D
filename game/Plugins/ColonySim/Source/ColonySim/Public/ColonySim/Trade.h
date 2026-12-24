@@ -303,6 +303,10 @@ public:
     void takeOut(Entity pawn);
     // It stands with this visit's people and leaves with them. False if there is no such visit.
     bool joinVisit(uint32_t visit, Entity pawn);
+    // A visit stays until `until` at least and nobody of it wanders off by itself before then (Gatherings.h).
+    void keepVisit(uint32_t visit, int64_t until);
+    // One of a visit's people goes to this cell and stands there.
+    void sendTo(Entity pawn, CellPos cell);
     // Its visit, if it has one, sets off home now.
     void sendHome(Entity pawn);
 

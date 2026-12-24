@@ -67,6 +67,8 @@ const char* bridgeLateCommandName() {
         return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
+    } else if constexpr (std::is_same_v<Type, GatheringCommand>) {
+        return "Gathering";
     } else if constexpr (std::is_same_v<Type, WireCommand>) {
         return "Wire";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {

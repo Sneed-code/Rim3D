@@ -1,5 +1,5 @@
 // The Colony tab (docs/design/departments.md, sneed 2026-12-22: a colony of hundreds): one screen that says what is short, who is
-// idle and what is stuck, the departments that do the work, and the stock targets. It opens up once the colony has eight people.
+// idle and what is stuck, the departments that do the work, and the stock targets. All but the feasts open up once the colony has eight people.
 
 #include "ColonyHudSubsystem.h"
 
@@ -169,6 +169,22 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 {
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::DepartmentSystem& Departments = Sim.departments();
+	// A handful of people need no departments: until the eighth, only the feasts are here.
+	if (!Departments.unlocked())
+	{
+		PlaceTabWindow(Scale, 1040.0f * Scale, 0.8f);
+		ColonyHud::HoldWidth("##HudColony", Scale);
+		if (ImGui::Begin("##HudColony", nullptr, ColonyHud::BoxFlags()))
+		{
+			++Stats.TabWindowFrames;
+			ColonyHud::Title(TEXT("Colony"));
+			ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Departments, stock targets and auto assign open here once there are eight of you."));
+			ImGui::Separator();
+			DrawFeastsPage(Sim, Scale);
+		}
+		ImGui::End();
+		return;
+	}
 	// The report walks the whole colony, so it is made once a second, and at once after an order.
 	const double Now = ImGui::GetTime();
 	if (!ColonyReportNow.IsValid() || Now - ColonyReportAt > 1.0 || ColonyReportGeneration != ContentGeneration)
@@ -207,6 +223,12 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 			ColonyPage = 3;
 		}
 		ColonyHud::Tip(TEXT("Gives people the work they are best at, fills gaps such as no cook, and keeps the roles even or in your own ratios"));
+		ImGui::SameLine();
+		if (ColonyHud::Button(TEXT("Feasts"), ColonyPage == 4))
+		{
+			ColonyPage = 4;
+		}
+		ColonyHud::Tip(TEXT("Feasts, weddings, harvest suppers and holidays"));
 		if (ColonyPage == 1 && Picked)
 		{
 			ImGui::SameLine();
@@ -226,6 +248,10 @@ void UColonyHudSubsystem::DrawColonyTab(USimSubsystem& Bridge, float Scale)
 		else if (ColonyPage == 3)
 		{
 			DrawAutoAssign(Sim, Scale);
+		}
+		else if (ColonyPage == 4)
+		{
+			DrawFeastsPage(Sim, Scale);
 		}
 		else
 		{
