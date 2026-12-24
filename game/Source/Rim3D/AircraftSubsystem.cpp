@@ -801,6 +801,10 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 	}
 	for (const colony::AircraftView& View : Current.aircraft)
 	{
+		if (const colony::AircraftSpec* Spec = Sim->aircraft().spec(View.def); Spec && Spec->robot)
+		{
+			continue;  // guard robots and gun drones are drawn many at a time (URobotSubsystem, robots.md)
+		}
 		const colony::AircraftView* Before = nullptr;
 		for (const colony::AircraftView& B : Previous.aircraft)
 		{

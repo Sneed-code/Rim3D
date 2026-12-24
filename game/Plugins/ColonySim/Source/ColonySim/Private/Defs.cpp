@@ -137,6 +137,10 @@ size_t Def::count(const char* path) const {
     return (j != nullptr && (j->is_array() || j->is_object())) ? j->size() : 0;
 }
 
+std::string Def::json() const {
+    return data_ ? data_->json.dump() : std::string("{}");
+}
+
 std::vector<std::string> Def::keys(const char* path) const {
     std::vector<std::string> out;
     const Json* j = data_ ? defsFindPath(data_->json, path) : nullptr;

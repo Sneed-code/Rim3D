@@ -1,4 +1,5 @@
 #include "ColonySim/Jobs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Outland.h"
 
 #include "ColonySim/Animals.h"
@@ -30,7 +31,9 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Talents.h"
+#include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
 #include "ColonySim/Windows.h"
@@ -44,6 +47,9 @@
 namespace colony {
 
 namespace {
+
+constexpr float kJobsFireHeatC = 20.0f;    // a room this much hotter than outside was heated by a fire (ours, as in NeedJobs.cpp)
+constexpr float kJobsDeadlyHeatC = 80.0f;  // this far past the safe range is deadly (RimWorld's Region.DangerFor)
 
 // Names are prefixed because Unreal's unity builds merge .cpp files together.
 
@@ -116,7 +122,12 @@ enum class JobStepKind : uint8_t {
     FieldButcherWork,   // cut the corpse up where it lies (HuntJobs.cpp, hunting.md "Butchering in the field")
     FieldButcherFinish, // the meat and leather go into the bag (what doesn't fit drops) and the corpse is gone
     UnloadTake,         // take the job's stack out of the bag into the hands (HuntJobs.cpp)
-    UprightWork       // stand the knocked-over building up (RepairJobs.cpp, solids.md)
+    UprightWork,      // stand the knocked-over building up (RepairJobs.cpp, solids.md)
+    FacilityUse,      // step in, or use the building beside it (FacilityJobs.cpp)
+    FacilityPut,      // put the carried body or person in
+    GraveDig,         // fill the grave in, dig it up or light the pyre (BurialJobs.cpp)
+    FuneralStand,     // stand at the graveside
+    SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
 constexpr JobStepKind kJobsWaitSteps[] = {JobStepKind::Wait};
@@ -190,6 +201,12 @@ constexpr JobStepKind kJobsPartySteps[] = {JobStepKind::WalkToSpot, JobStepKind:
 constexpr JobStepKind kJobsHuntSteps[] = {JobStepKind::HuntWork};
 constexpr JobStepKind kJobsHaulCorpseSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
                                                 JobStepKind::DropCorpse};
+constexpr JobStepKind kJobsSpecialSteps[] = {JobStepKind::GotoCell, JobStepKind::SpecialStep};
+constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepKind::FacilityUse};
+constexpr JobStepKind kJobsGraveWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::GraveDig};
+constexpr JobStepKind kJobsFuneralSteps[] = {JobStepKind::WalkToSpot, JobStepKind::FuneralStand};
+constexpr JobStepKind kJobsCarryToFacilitySteps[] = {JobStepKind::TendGotoPatient, JobStepKind::LiftPawn, JobStepKind::CarryPawn,
+                                                     JobStepKind::FacilityPut};
 constexpr JobStepKind kJobsButcherFieldSteps[] = {JobStepKind::TendGotoPatient, JobStepKind::FieldButcherWork,
                                                   JobStepKind::FieldButcherFinish};
 // Two take steps so the carry is at kJobsHaulCarryStep, where retargetStorage sends a stack that no longer fits.
@@ -267,6 +284,11 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::MendWorn: return {kJobsMendWornSteps, static_cast<int>(std::size(kJobsMendWornSteps))};
         case JobType::Hunt: return {kJobsHuntSteps, static_cast<int>(std::size(kJobsHuntSteps))};
         case JobType::HaulCorpse: return {kJobsHaulCorpseSteps, static_cast<int>(std::size(kJobsHaulCorpseSteps))};
+        case JobType::Special: return {kJobsSpecialSteps, static_cast<int>(std::size(kJobsSpecialSteps))};
+        case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
+        case JobType::GraveWork: return {kJobsGraveWorkSteps, static_cast<int>(std::size(kJobsGraveWorkSteps))};
+        case JobType::Funeral: return {kJobsFuneralSteps, static_cast<int>(std::size(kJobsFuneralSteps))};
+        case JobType::CarryToFacility: return {kJobsCarryToFacilitySteps, static_cast<int>(std::size(kJobsCarryToFacilitySteps))};
         case JobType::Butcher: return {kJobsButcherSteps, static_cast<int>(std::size(kJobsButcherSteps))};
         case JobType::ButcherField: return {kJobsButcherFieldSteps, static_cast<int>(std::size(kJobsButcherFieldSteps))};
         case JobType::UnloadBag: return {kJobsUnloadBagSteps, static_cast<int>(std::size(kJobsUnloadBagSteps))};
@@ -319,7 +341,10 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::UprightWork:
         case JobStepKind::UninstallWork:
         case JobStepKind::InstallWork:
+        case JobStepKind::GraveDig:
+        case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
+        case JobStepKind::SpecialStep:
         case JobStepKind::OperateWork:
         case JobStepKind::Eat:
         case JobStepKind::Lie:
@@ -382,6 +407,11 @@ const char* jobTypeName(JobType type) {
         case JobType::RepairLimb: return "RepairLimb";
         case JobType::ButcherField: return "ButcherField";
         case JobType::UnloadBag: return "UnloadBag";
+        case JobType::UseFacility: return "UseFacility";
+        case JobType::Special: return "Special";
+        case JobType::CarryToFacility: return "CarryToFacility";
+        case JobType::GraveWork: return "GraveWork";
+        case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
         case JobType::DoBill: return "DoBill";
@@ -529,7 +559,7 @@ JobSystem::JobSystem(Map& map, Things& things, Pathfinder& pathfinder, Zones& zo
             maxIngest_[i] = static_cast<uint16_t>(std::clamp<int64_t>(
                 def.integer("ingestible.maxNumToIngestAtOnce", rules_.maxNumToIngestAtOnce), 1, 1000));
             ingestSeconds_[i] = static_cast<float>(def.number("ingestible.baseIngestSeconds", rules_.ingestSeconds));
-        } else if (def.has("drug.chemical")) {
+        } else if (def.has("drug.high")) {
             // A drug is taken like a meal is eaten, but gives no food (DrugJobs.cpp).
             ingestSeconds_[i] = static_cast<float>(def.number("ingestible.baseIngestSeconds", rules_.ingestSeconds));
         }
@@ -614,6 +644,32 @@ bool JobSystem::deliveryReservedByOther(Entity site, Entity pawn) const {
     return it != reservations_.end() && it->second != pawn;
 }
 
+JobSystem::TargetKey JobSystem::builderKey(Entity frame, int place) {
+    return keyOf(JobTarget{frame, CellPos{}}, place > 0 ? static_cast<uint8_t>(kBuilderPurpose + place) : uint8_t{0});
+}
+
+int JobSystem::builderPlace(Entity frame, Entity pawn, std::vector<CellPos>* others) const {
+    const entt::registry& reg = things_.registry();
+    const ConstructionSite* site = reg.valid(frame) ? reg.try_get<ConstructionSite>(frame) : nullptr;
+    if (site == nullptr) {
+        return -1;
+    }
+    int open = -1;
+    const int slots = construction_.builderSlots(site->rect());
+    for (int i = 0; i < slots; ++i) {
+        const auto it = reservations_.find(builderKey(frame, i));
+        if (it == reservations_.end() || it->second == pawn) {
+            open = open < 0 ? i : open;
+        } else if (others != nullptr) {
+            const Worker* worker = reg.valid(it->second) ? reg.try_get<Worker>(it->second) : nullptr;
+            if (worker != nullptr && worker->job.type == JobType::BuildFrame) {
+                others->push_back(worker->job.cell);
+            }
+        }
+    }
+    return open;
+}
+
 // What a job holds. Hauling: the item and the storage cell. Eating: the food and, if the pawn eats
 // in a chair, the chair's cell. Sleeping: the bed's cell (none for the ground). Delivering: the
 // item and the site (purpose 1, so the builder of the frame can hold it too). Building and taking
@@ -648,6 +704,8 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[1] = keyOf(JobTarget{job.site, CellPos{}}, 1);
             return 2;
         case JobType::BuildFrame:
+            out[0] = builderKey(job.thing, job.count);
+            return 1;
         case JobType::Deconstruct:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
@@ -773,6 +831,18 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             out[1] = keyOf(JobTarget{kNoEntity, job.cell});
             return 2;
+        case JobType::Special: {
+            const Entity held = job.thing != kNoEntity ? job.thing : job.site;
+            if (held == kNoEntity) {
+                return 0;  // meditating on the ground
+            }
+            out[0] = keyOf(JobTarget{held, CellPos{}});
+            return 1;
+        }
+        case JobType::UseFacility:
+            out[0] = keyOf(JobTarget{job.site, CellPos{}});
+            return 1;
+        case JobType::CarryToFacility:
         case JobType::Butcher:
             out[0] = keyOf(JobTarget{job.site, CellPos{}});
             out[1] = keyOf(JobTarget{job.thing, CellPos{}});
@@ -787,6 +857,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::RepairBuilding:
         case JobType::UprightBuilding:
         case JobType::MoveBuilding:
+        case JobType::GraveWork:
             out[0] = keyOf(JobTarget{job.thing, CellPos{}});
             return 1;
         case JobType::ManArtillery:  // the gun's crew post: a refueller may still bring it ammunition
@@ -795,6 +866,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::None:
         case JobType::Wait:
         case JobType::Party:  // a party spot is open ground, not reserved
+        case JobType::Funeral:
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
@@ -807,7 +879,11 @@ void JobSystem::reserve(Entity pawn, const Job& job) {
     TargetKey keys[kMaxReservations];
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
-        reservations_[keys[i]] = pawn;
+        const auto [it, fresh] = reservations_.emplace(keys[i], pawn);
+        if (!fresh && it->second != pawn) {
+            contested_.insert(keys[i]);
+            it->second = claimantOf(keys[i], kNoEntity, pawn, job.startedAt);
+        }
     }
 }
 
@@ -816,16 +892,100 @@ void JobSystem::release(Entity pawn, const Job& job) {
     const int n = reservationsOf(job, keys);
     for (int i = 0; i < n; ++i) {
         const auto it = reservations_.find(keys[i]);
-        if (it != reservations_.end() && it->second == pawn) {
+        if (it == reservations_.end() || it->second != pawn) {
+            continue;
+        }
+        // Another job on the same target gets the reservation back, as it would in a loaded game: without this a patient's bed
+        // was free for the taking once somebody else's job had passed over it (the soak runs, 100 people, seed 7 day 2).
+        const Entity next = contested_.count(keys[i]) != 0 ? claimantOf(keys[i], pawn, kNoEntity, 0) : kNoEntity;
+        if (next != kNoEntity) {
+            it->second = next;
+        } else {
             reservations_.erase(it);
+            contested_.erase(keys[i]);
         }
     }
+}
+
+// Who holds a target that more than one job is on: the job that started last, of two in the same second the later pawn. The
+// same rule as after a load. `newcomer` is about to start a job on it, `leaving` is letting go of it.
+Entity JobSystem::claimantOf(const TargetKey& key, Entity leaving, Entity newcomer, int64_t newcomerStartedAt) const {
+    Entity best = newcomer;
+    int64_t bestAt = newcomerStartedAt;
+    for (const auto [pawn, worker] : things_.registry().view<const Worker>().each()) {
+        if (pawn == leaving || pawn == newcomer) {
+            continue;
+        }
+        const int64_t at = worker.job.startedAt;
+        if (best != kNoEntity && (at < bestAt || (at == bestAt && pawn < best))) {
+            continue;
+        }
+        TargetKey held[kMaxReservations];
+        const int n = reservationsOf(worker.job, held);
+        for (int i = 0; i < n; ++i) {
+            if (!(held[i] < key) && !(key < held[i])) {
+                best = pawn;
+                bestAt = at;
+                break;
+            }
+        }
+    }
+    return best;
+}
+
+// A target in deadly heat is left alone (RimWorld's Danger.Deadly: more than 80 degrees past the pawn's safe range). Without
+// this people went back into a burning dining room for their meal each time they had run out of it, until it killed them (the
+// soak runs, swamp 256 seed 6 day 2). As in RimWorld a fire and a downed pawn are still gone in for; ours: not by a pawn
+// that already has a serious heatstroke, which goes near nothing a fire has heated past its safe range.
+bool JobSystem::tooHotToWork(Entity pawn, const JobTarget& target) const {
+    const entt::registry& reg = things_.registry();
+    if (temperature_ == nullptr) {
+        return false;
+    }
+    CellPos cell = target.cell;
+    bool worthIt = false;
+    if (target.thing != kNoEntity) {
+        const Position* pos = reg.valid(target.thing) ? reg.try_get<Position>(target.thing) : nullptr;
+        if (pos == nullptr) {
+            return false;
+        }
+        cell = cellOf(*pos);
+        const Health* health = reg.try_get<Health>(target.thing);
+        worthIt = health != nullptr && health->downed && !health->dead;
+    } else {
+        worthIt = fire_ != nullptr && fire_->burning(cell);
+    }
+    if (!map_.inBounds(cell)) {
+        return false;
+    }
+    float t = temperature_->temperatureAt(cell);
+    if (!map_.walkable(cell)) {
+        // A wall is in no room and reads as cool as the day, but it is mended or beaten out from the room beside it.
+        for (const CellPos& side : {CellPos{cell.x + 1, cell.y, cell.level}, CellPos{cell.x - 1, cell.y, cell.level},
+                                    CellPos{cell.x, cell.y + 1, cell.level}, CellPos{cell.x, cell.y - 1, cell.level}}) {
+            if (map_.inBounds(side)) {
+                t = std::max(t, temperature_->temperatureAt(side));
+            }
+        }
+    }
+    if (t <= temperature_->outdoor() + kJobsFireHeatC) {
+        return false;  // only as hot as the day
+    }
+    float safeMin = 0.0f;
+    float safeMax = 0.0f;
+    if (!temperature_->safeRange(pawn, safeMin, safeMax) || t <= safeMax) {
+        return false;
+    }
+    return (!worthIt && t > safeMax + kJobsDeadlyHeatC) || temperature_->seriousTemperatureInjury(pawn);
 }
 
 bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
     const Worker* worker = things_.registry().try_get<Worker>(pawn);
     if (worker == nullptr) {
         return false;
+    }
+    if (tooHotToWork(pawn, target)) {
+        return true;
     }
     // A forbidden item or body (the player's Allow button): the colony's own pawns leave it alone.
     if (target.thing != kNoEntity && things_.registry().valid(target.thing) && things_.registry().all_of<Forbidden>(target.thing)) {
@@ -834,10 +994,46 @@ bool JobSystem::avoiding(Entity pawn, const JobTarget& target) const {
             return true;
         }
     }
+    // A town's building, bed or furniture (docs/design/town-ai.md T0): the colony's pawns leave it alone, and so do
+    // other towns' workers. Anything inside a town is the town's; a town's workers keep to their own town.
+    const TownWorker* townWorker = things_.registry().try_get<TownWorker>(pawn);
+    if (target.thing != kNoEntity && things_.registry().valid(target.thing)) {
+        if (const TownOwned* owned = things_.registry().try_get<TownOwned>(target.thing)) {
+            if (townWorker == nullptr || townWorker->town != owned->town) {
+                return true;
+            }
+        }
+    }
+    if (townWorker != nullptr || !townAreas_.empty()) {
+        CellPos at = target.cell;
+        bool placed = target.thing == kNoEntity;
+        if (!placed && things_.registry().valid(target.thing)) {
+            if (const Position* pos = things_.registry().try_get<Position>(target.thing)) {
+                at = cellOf(*pos);
+                placed = true;
+            }
+        }
+        if (placed && townBlocks(pawn, at)) {
+            return true;
+        }
+    }
     const TargetKey key = keyOf(target);
     for (const AvoidTarget& avoid : worker->avoid) {
         const TargetKey other = keyOf(avoid.target);
         if (!(key < other) && !(other < key) && avoid.until > now()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool JobSystem::townBlocks(Entity pawn, CellPos cell) const {
+    const TownWorker* townWorker = things_.registry().valid(pawn) ? things_.registry().try_get<TownWorker>(pawn) : nullptr;
+    if (townWorker != nullptr) {
+        return !townWorker->rect.contains(CellPos{cell.x, cell.y, townWorker->rect.level});
+    }
+    for (const CellRect& area : townAreas_) {
+        if (area.contains(CellPos{cell.x, cell.y, area.level})) {
             return true;
         }
     }
@@ -1215,7 +1411,7 @@ const std::vector<Entity>& JobSystem::storageBuildings() const {
         const entt::registry& reg = things_.registry();
         for (const Entity b : reg.view<Thing, Footprint, Position>()) {
             const uint32_t d = reg.get<Thing>(b).def.value;
-            if (d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b)) {
+            if (d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.any_of<Toppled, Unowned>(b)) {
                 storeBuildings_.push_back(b);
             }
         }
@@ -1234,7 +1430,7 @@ Entity JobSystem::storageBuildingAt(CellPos cell) const {
     }
     const entt::registry& reg = things_.registry();
     const uint32_t d = reg.get<Thing>(b).def.value;
-    return d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.all_of<Toppled>(b) ? b : kNoEntity;
+    return d < storeSlots_.size() && storeSlots_[d] + storePerCell_[d] > 0 && !reg.any_of<Toppled, Unowned>(b) ? b : kNoEntity;
 }
 
 bool JobSystem::storageTakes(Entity building, DefId item) const {
@@ -1340,6 +1536,8 @@ int JobSystem::roomFor(DefId def, CellPos cell) const {
 }
 
 bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better, Entity pawn, CellPos& out) const {
+    // Town storage is the town's, and a town's workers store only in their town (docs/design/town-ai.md).
+    const bool townCheck = !townAreas_.empty() || (things_.registry().valid(pawn) && things_.registry().all_of<TownWorker>(pawn));
     for (int p = static_cast<int>(StoragePriority::Critical); p > static_cast<int>(better); --p) {
         bool found = false;
         float bestDist = 0.0f;
@@ -1352,7 +1550,8 @@ bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better,
                 if (found && dist >= bestDist) {
                     continue;
                 }
-                if (roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) || !canReach(from, c)) {
+                if (roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) || !canReach(from, c) ||
+                    (townCheck && townBlocks(pawn, c))) {
                     continue;
                 }
                 found = true;
@@ -1373,7 +1572,7 @@ bool JobSystem::findStorageCell(DefId def, CellPos from, StoragePriority better,
                         const CellPos c{x, y, rect.level};
                         const float dist = jobsDistSq(from, c);
                         if ((found && dist >= bestDist) || roomFor(def, c) <= 0 || reservedByOther(JobTarget{kNoEntity, c}, pawn) ||
-                            !canReach(from, c)) {
+                            !canReach(from, c) || (townCheck && townBlocks(pawn, c))) {
                             continue;
                         }
                         found = true;
@@ -1429,7 +1628,7 @@ void JobSystem::step() {
     // fire: F1 and later), then the defense plan (F6), urgent needs and the schedule (C6), work
     // and finally idling. Player orders don't wait for a think: the command starts them.
     static constexpr ThinkNode kThinkList[] = {&JobSystem::thinkEmergency, &JobSystem::thinkSelfTend, &JobSystem::thinkNeeds, &JobSystem::thinkTemperature, &JobSystem::thinkDrugs,
-                                               &JobSystem::thinkSchedule, &JobSystem::thinkApparel,
+                                               &JobSystem::thinkSchedule, &JobSystem::thinkApparel, &JobSystem::thinkFacility, &JobSystem::thinkSpecial,
                                                &JobSystem::thinkWork, &JobSystem::thinkJoy, &JobSystem::thinkIdle};
 
     for (const Entity pawn : order_) {
@@ -1552,14 +1751,18 @@ void JobSystem::step() {
             interruptForCold(pawn);
             interruptForEmergency(pawn);
         }
-        // Its hands gave out over the work (frozen stiff, both arms gone): it lets go instead of standing there at no speed.
+        // Its hands or its head gave out over the work (frozen stiff, both arms gone, poisoned to the brink): it lets go instead of standing there at no speed.
         if (const Job& job = reg.get<Worker>(pawn).job;
-            job.type != JobType::None && job.workType.valid() && reg.all_of<Colonist>(pawn) && !canUseHands(pawn) &&
+            job.type != JobType::None && job.workType.valid() && reg.all_of<Colonist>(pawn) && !fitToWork(pawn) &&
             !jobsPatientWork(defs_.get(job.workType).defName())) {
-            endJob(pawn, JobEnd::Interrupted, "it can't use its hands");
+            endJob(pawn, JobEnd::Interrupted, canUseHands(pawn) ? "it is too ill to work" : "it can't use its hands");
         }
         if (reg.get<Worker>(pawn).job.type == JobType::None) {
+            const bool machine = reg.all_of<ColonyMech>(pawn);  // no wants of its own
             for (const ThinkNode node : kThinkList) {
+                if (machine && node != &JobSystem::thinkWork && node != &JobSystem::thinkIdle) {
+                    continue;
+                }
                 Job job;
                 if ((this->*node)(pawn, job)) {
                     startJob(pawn, std::move(job));
@@ -1600,8 +1803,8 @@ bool JobSystem::thinkWork(Entity pawn, Job& out) {
 
 bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWork, int onlyWork) {
     entt::registry& reg = things_.registry();
-    // RimWorld's work needs working hands: without them the job would stand at no speed for good.
-    const bool noHands = reg.all_of<Colonist>(pawn) && !canUseHands(pawn);
+    // RimWorld's work needs working hands and a clear head: without them the job would stand at no speed for good.
+    const bool unfit = reg.all_of<Colonist>(pawn) && !fitToWork(pawn);
     const WorkSettings* settings = reg.try_get<WorkSettings>(pawn);
     if (settings == nullptr) {
         return false;
@@ -1618,7 +1821,7 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
                                         ? static_cast<int>(w) == dutyWork && priority == 1 && pass == 0
                                         : entry.priority == priority && (workTypes_[w].naturalPriority >= kJobsUrgentWorkFrom) == (pass == 0);
                 if (entry.disabled || !wanted || (onlyWork >= 0 && static_cast<int>(w) != onlyWork) ||
-                    (noHands && !jobsPatientWork(workTypes_[w].defName))) {
+                    (unfit && !jobsPatientWork(workTypes_[w].defName))) {
                     continue;
                 }
                 for (size_t g = 0; g < workTypes_[w].givers.size(); ++g) {
@@ -1638,7 +1841,34 @@ bool JobSystem::thinkWorkPass(Entity pawn, Job& out, bool urgentOnly, int dutyWo
     return false;
 }
 
-bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
+// Work beside an enemy far from home waits until the enemy is gone or the player orders it. Without this a colony of 100 went
+// 140 m, one or two at a time, to fetch the bodies, bows and stone that lay in front of a temple's guards, and most who went
+// were killed there (soak, 384 seed 7 day 1). Work on a living creature (hunting, taming) is not held back.
+bool JobSystem::workInFarDanger(Entity pawn, const WorkCandidate& c) const {
+    const entt::registry& reg = things_.registry();
+    if (!farDanger_) {
+        return false;
+    }
+    if (const Faction* side = reg.try_get<Faction>(pawn); side != nullptr && side->id != kPlayerFaction) {
+        return false;
+    }
+    if (c.target.thing != kNoEntity) {
+        if (const Health* health = reg.try_get<Health>(c.target.thing); health != nullptr && !health->dead) {
+            return false;
+        }
+    }
+    CellPos cell = c.target.cell;
+    if (c.target.thing != kNoEntity) {
+        const Position* pos = reg.try_get<Position>(c.target.thing);
+        if (pos == nullptr) {
+            return false;
+        }
+        cell = cellOf(*pos);
+    }
+    return farDanger_(static_cast<float>(cell.x) + 0.5f, static_cast<float>(cell.y) + 0.5f);
+}
+
+bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered) {
     entt::registry& reg = things_.registry();
     const CellPos at = cellOf(reg.get<Position>(pawn));
     std::make_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
@@ -1646,12 +1876,15 @@ bool JobSystem::pickCandidate(Entity pawn, Job& out, int dutyWork) {
         std::pop_heap(candidates_.begin(), candidates_.end(), jobsCandidateAfter);
         const WorkCandidate c = candidates_.back();
         candidates_.pop_back();
-        if (reservedByOther(c.target, pawn) || avoiding(pawn, c.target)) {
+        if ((!c.shared && reservedByOther(c.target, pawn)) || avoiding(pawn, c.target)) {
             continue;
         }
         if (dutyWork >= 0 &&
             !fieldCare_->dutyAllows(pawn, c.target, c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing)) : c.target.cell)) {
             continue;  // under fire: not now
+        }
+        if (!ordered && dutyWork < 0 && workInFarDanger(pawn, c)) {
+            continue;
         }
         const CellPos targetCell = c.hasReach ? c.reach
                                    : c.target.thing != kNoEntity ? cellOf(reg.get<Position>(c.target.thing))
@@ -1740,7 +1973,7 @@ bool JobSystem::thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out)
         candidates_[kept++] = c;
     }
     candidates_.resize(kept);
-    return pickCandidate(pawn, out, -1);
+    return pickCandidate(pawn, out, -1, true);
 }
 
 void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found) {
@@ -1776,6 +2009,42 @@ void JobSystem::collectWorkHere(Entity pawn, CellPos cell, const std::string& ta
     candidates_.clear();
 }
 
+std::string JobSystem::workTypeOfTask(const std::string& task) const {
+    for (const WorkType& type : workTypes_) {
+        for (const WorkGiver* giver : type.givers) {
+            if (task == giver->task()) {
+                return type.defName;
+            }
+        }
+    }
+    return std::string();
+}
+
+int JobSystem::waitingWork(size_t workType, Entity pawn, int most, CellPos& at) {
+    entt::registry& reg = things_.registry();
+    if (workType >= workTypes_.size() || !reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
+        return 0;
+    }
+    int found = 0;
+    for (WorkGiver* giver : workTypes_[workType].givers) {
+        candidates_.clear();
+        giver->scan(*this, pawn, candidates_);
+        for (const WorkCandidate& c : candidates_) {
+            if (found >= most) {
+                break;
+            }
+            if (reservedByOther(c.target, kNoEntity)) {
+                continue;
+            }
+            if (found++ == 0) {
+                at = jobsCandidateCell(reg, c);
+            }
+        }
+    }
+    candidates_.clear();
+    return found;
+}
+
 std::vector<JobSystem::WorkHereOption> JobSystem::workHereOptions(Entity pawn, CellPos cell) {
     std::vector<WorkHereOption> options;
     entt::registry& reg = things_.registry();
@@ -1807,6 +2076,9 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover, WorkSettings>(pawn)) {
         error = "that isn't a pawn who works";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
         return false;
     }
     if (health_.incapacitated(pawn)) {
@@ -1847,7 +2119,7 @@ bool JobSystem::orderWorkHere(Entity pawn, CellPos cell, std::string& error, con
         endJob(pawn, JobEnd::Interrupted, "ordered to work here");
     }
     Job job;
-    if (!pickCandidate(pawn, job, -1)) {
+    if (!pickCandidate(pawn, job, -1, true)) {
         error = "the pawn can't get to that work (or someone else has it)";
         return false;
     }
@@ -1860,6 +2132,9 @@ bool JobSystem::orderDraftJob(Entity pawn, Entity target, JobType type, std::str
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
         error = "that isn't a pawn who works";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
         return false;
     }
     if (health_.incapacitated(pawn)) {
@@ -2031,6 +2306,18 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     }
     if (job.type == JobType::HaulCorpse) {
         return failCheckHaulCorpse(pawn, job, why);
+    }
+    if (job.type == JobType::Special) {
+        return failCheckSpecial(pawn, job, why);
+    }
+    if (job.type == JobType::UseFacility || job.type == JobType::CarryToFacility) {
+        return failCheckFacility(pawn, job, why);
+    }
+    if (job.type == JobType::GraveWork) {
+        return failCheckGrave(pawn, job, why);
+    }
+    if (job.type == JobType::Funeral) {
+        return failCheckFuneral(pawn, job, why);
     }
     if (job.type == JobType::Butcher) {
         return failCheckButcher(pawn, job, why);
@@ -2290,6 +2577,16 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return fieldButcherFinish(pawn, job, why);
         case JobStepKind::UnloadTake:
             return unloadTake(pawn, job, why);
+        case JobStepKind::SpecialStep:
+            return specialWork(pawn, job, why);
+        case JobStepKind::FacilityUse:
+            return facilityUse(pawn, job, why);
+        case JobStepKind::FacilityPut:
+            return facilityPut(pawn, job, why);
+        case JobStepKind::GraveDig:
+            return graveWork(pawn, job, why);
+        case JobStepKind::FuneralStand:
+            return funeralWork(pawn, job, why);
         case JobStepKind::PartyWork:
             return partyWork(pawn, job, why);
     }
@@ -2572,6 +2869,7 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
         }
         job.progress = 0.0f;
     }
+    const float before = site.workDone;
     site.workDone += constructionSpeed(pawn, skillName) * static_cast<float>(construction_.numbers().buildWorkPerSecond);
     learnSkill(pawn, skillName, gather_.constructionXpPerSecond * gather_.constructionSpeed);
     if (site.workDone < site.workTotal) {
@@ -2580,7 +2878,33 @@ JobSystem::StepResult JobSystem::buildWork(Entity pawn, Job& job, std::string& w
             site.workDone = cap;
             return StepResult::Next;
         }
+        // Round a big part as it goes up: at each share of the work, whoever passes it walks to another side.
+        const CellRect round = site.rect();
+        const float shares = static_cast<float>(construction_.numbers().moveOnTimes + 1);
+        if (job.handsOn == 0 && round.sizeX * round.sizeY >= 4 &&
+            std::floor(before / site.workTotal * shares) < std::floor(site.workDone / site.workTotal * shares)) {
+            std::vector<CellPos> others;
+            CellPos next;
+            builderPlace(job.thing, pawn, &others);
+            if (construction_.buildCell(job.thing, job.cell, others, true, next)) {
+                job.cell = next;
+                job.step = 0;
+                job.walk = 0;
+                job.repaths = 0;
+            }
+        }
         return StepResult::Running;
+    }
+    // It is done: the others working on it look for something else.
+    std::vector<Entity> helpers;
+    reg.view<const Worker>().each([&](Entity other, const Worker& worker) {
+        if (other != pawn && worker.job.type == JobType::BuildFrame && worker.job.thing == job.thing) {
+            helpers.push_back(other);
+        }
+    });
+    std::sort(helpers.begin(), helpers.end());
+    for (const Entity other : helpers) {
+        endJob(other, JobEnd::Interrupted, "the others finished it");
     }
     if (site.floor.valid()) {
         // A floor plan: the frame becomes the floor on its cell (docs/design/construction.md "Floors").
@@ -2866,10 +3190,29 @@ bool JobSystem::setPriority(Entity pawn, DefId workType, int priority, std::stri
     return true;
 }
 
+bool JobSystem::takesOrders(Entity pawn, std::string& why) const {
+    const entt::registry& reg = things_.registry();
+    if (const MentalBreaker* breaker = reg.try_get<MentalBreaker>(pawn); breaker != nullptr && breaker->active) {
+        why = "they are having a mental break";
+    } else if (reg.all_of<SocialFight>(pawn)) {
+        why = "they are in a fist fight";
+    } else if (reg.all_of<Prisoner>(pawn)) {
+        why = "a prisoner takes no orders";
+    } else if (reg.any_of<CaravanMember, PodPassenger, Outing>(pawn)) {
+        why = "they are on their way off the map";
+    } else {
+        return true;
+    }
+    return false;
+}
+
 bool JobSystem::orderHaul(Entity pawn, Entity thing, std::string& error) {
     entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Worker, Position, Mover>(pawn)) {
         error = "that isn't a pawn who works";
+        return false;
+    }
+    if (!takesOrders(pawn, error)) {
         return false;
     }
     if (health_.incapacitated(pawn)) {
@@ -2944,6 +3287,7 @@ void JobSystem::forget(Entity thing) {
 bool JobSystem::afterLoad(std::string& error) {
     entt::registry& reg = things_.registry();
     reservations_.clear();
+    contested_.clear();
     std::vector<Entity> workers;
     for (const Entity pawn : reg.view<Worker>()) {
         workers.push_back(pawn);
@@ -2957,6 +3301,9 @@ bool JobSystem::afterLoad(std::string& error) {
             // Two jobs on one target can happen in play (reserve() lets the later one take over), so a file with
             // two is not a bad file: the job that started later keeps the reservation, as it did.
             const auto placed = reservations_.emplace(held[i], pawn);
+            if (!placed.second && placed.first->second != pawn) {
+                contested_.insert(held[i]);
+            }
             if (!placed.second && reg.get<Worker>(placed.first->second).job.startedAt <= job.startedAt) {
                 placed.first->second = pawn;
             }

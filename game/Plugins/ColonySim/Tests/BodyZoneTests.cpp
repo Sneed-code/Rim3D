@@ -1745,6 +1745,13 @@ TEST_CASE("Crawling: a blast punts a crawler along the ground (no knock-down cli
     CHECK(result.pawnsPunted == 1);
     CHECK_FALSE(reg.all_of<KnockedDown>(pawn));
     CHECK(reg.all_of<BlastPunted>(pawn));
+    // A game saved while it lies still knows it: the copy waits just as long before the pawn crawls on.
+    SaveLoadResult loaded = loadSim(saveSim(*sim), zoneTestPileDefs());
+    CHECK_MESSAGE(loaded.error.empty(), loaded.error);
+    if (loaded.sim != nullptr) {
+        const BlastPunted* kept = loaded.sim->things().registry().try_get<BlastPunted>(pawn);
+        CHECK((kept != nullptr && kept->stepsLeft == reg.get<BlastPunted>(pawn).stepsLeft));
+    }
     const BodyMotion* bm = reg.try_get<BodyMotion>(pawn);
     CHECK((bm == nullptr || !bm->clip.valid()));  // no standing knock-down clip
     sim->stepMany(20);
@@ -1754,6 +1761,13 @@ TEST_CASE("Crawling: a blast punts a crawler along the ground (no knock-down cli
     sim->stepMany(40);
     const Position resting = reg.get<Position>(pawn);
     CHECK(std::hypot(resting.x - thrown.x, resting.y - thrown.y) < 0.05f);
+    // A save made during the rest keeps it: the copy doesn't crawl off early.
+    SaveLoadResult copy = loadSim(saveSim(*sim), zoneTestDefs());
+    CHECK(copy.sim != nullptr);
+    if (copy.sim != nullptr) {
+        const BlastPunted* kept = copy.sim->things().registry().try_get<BlastPunted>(pawn);
+        CHECK((kept != nullptr && kept->stepsLeft == reg.get<BlastPunted>(pawn).stepsLeft));
+    }
     sim->stepMany(kBlastPuntRestSteps);
     CHECK_FALSE(reg.all_of<BlastPunted>(pawn));
     sim->stepMany(300);

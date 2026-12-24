@@ -129,7 +129,8 @@ STEP_RAM_GB = {"commandlet": 10.0, "blender": 3.0, "python": 1.5}
 # of running Blender again. RIM3D_ARTCACHE=off turns it off. The newest ART_CACHE_KEEP keys of each step are kept.
 # A cacheDirs entry may be a glob (stumps-fit: .../Garments/Stump_*), and "cacheSkip" globs leave out files another
 # step writes into the same folder (garments-fit skips the stumps), so two steps can share a folder and still run side
-# by side without one's cache holding the other's files.
+# by side without one's cache holding the other's files. "cacheSkipFrom" names the model lists (assets/*.json with a
+# "prep" table) of other steps that write one folder a model into the same cacheDirs: their models are left out too.
 ART_CACHE = Path(os.environ.get("RIM3D_ARTCACHE") or (ROOT.parent / "Rim3D-artcache"))
 ART_CACHE_KEEP = 2
 
@@ -280,8 +281,8 @@ def expand(text, places=None):
 
 def raw_subdirs(step, root=ROOT):
     """A step's "rawSubdirsFrom": {"file": <repo json>, "key": <table>} names the only top-level folders of its raw
-    folders it reads: the table's keys and their "from" (codex_prep reads <Rim3D_Codex>/<Name>/ and nothing else). The
-    rest of such a folder (Megascans, the Astra _backlog/_polish/_cloud work folders) changes all day and made the Codex
+    folders it reads: the table's keys and their "from" and "sharedSlots" (codex_prep reads <Rim3D_Codex>/<Name>/ and a
+    kit's shared maps, and nothing else). The rest of such a folder (Megascans, the Astra _backlog/_polish/_cloud work folders) changes all day and made the Codex
     chain (about 35 min) rerun in every PR test and game update (2026-12-21). None = list everything (also when the file
     can't be read: then the step reruns rather than being wrongly skipped)."""
     spec = step.get("rawSubdirsFrom")
@@ -294,7 +295,8 @@ def raw_subdirs(step, root=ROOT):
     if not isinstance(table, dict):
         return None
     names = set(table)
-    names.update(e["from"] for e in table.values() if isinstance(e, dict) and isinstance(e.get("from"), str))
+    names.update(e[k] for e in table.values() if isinstance(e, dict) for k in ("from", "sharedSlots")
+                 if isinstance(e.get(k), str))
     return names
 
 
@@ -957,11 +959,25 @@ def step_ram_gb(step):
     return max(STEP_RAM_GB[k] for k in kinds)
 
 
+def cache_skips(step, root=None):
+    """The globs a step's cache leaves out: "cacheSkip", and every model of the lists in "cacheSkipFrom" (its folder,
+    its .json, its shared maps). A list that can't be read leaves everything out: no cache rather than a wrong one."""
+    out = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
+    for rel in step.get("cacheSkipFrom", []):
+        try:
+            table = json.loads((Path(root or ROOT) / rel).read_text(encoding="utf-8"))["prep"]
+            names = set(table) | {e["sharedSlots"] for e in table.values() if e.get("sharedSlots")}
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            return ["*"]
+        dirs = [expand(d).replace("\\", "/").rstrip("/") for d in step.get("cacheDirs", [])]
+        out += [f"{d}/{n}{tail}" for d in dirs for n in sorted(names) for tail in ("/*", ".json")]
+    return out
+
+
 def _cache_skipped(step, path):
     """True if the step's cacheSkip globs leave this path (and everything under it) out of its cache."""
     p = expand(path).replace("\\", "/").rstrip("/")
-    return any(fnmatch.fnmatchcase(q, expand(g).replace("\\", "/")) for g in step.get("cacheSkip", [])
-               for q in (p, p + "/-"))
+    return any(fnmatch.fnmatchcase(q, g) for g in cache_skips(step) for q in (p, p + "/-"))
 
 
 def _paths_overlap(a_list, b_list):
@@ -1109,7 +1125,7 @@ def cache_listing(step, root=None):
     """{relative path: (size, mtime_ns)} of every file under the step's cacheDirs."""
     root = Path(root or ROOT)
     out = {}
-    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
+    skip = cache_skips(step, root)
     for rel in step.get("cacheDirs", []):
         pattern = expand(rel).replace("\\", "/")
         bases = sorted(root.glob(pattern)) if any(c in pattern for c in "*?[") else [root / pattern]
@@ -1186,7 +1202,7 @@ def cache_restore(step, key, root=None, cache=None):
         files = json.loads((entry / "manifest.json").read_text(encoding="utf-8"))["files"]
     except (OSError, ValueError, KeyError):
         return False
-    skip = [expand(g).replace("\\", "/") for g in step.get("cacheSkip", [])]
+    skip = cache_skips(step, root)
     files = [f for f in files if not any(fnmatch.fnmatchcase(f, g) for g in skip)]
     for rel in step.get("cacheDirs", []):
         pattern = expand(rel).replace("\\", "/").rstrip("/")

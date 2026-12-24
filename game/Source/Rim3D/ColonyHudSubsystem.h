@@ -4,9 +4,12 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Commands.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "CreatorPeople.h"
+
+#include <vector>
 
 #include "ColonyHudSubsystem.generated.h"
 
@@ -26,6 +29,8 @@ namespace colony
 class DefDatabase;
 class Sim;
 struct Colonist;
+struct ColonyReport;
+struct Department;
 }
 
 /** The tabs of the bottom bar, left to right (docs/design/ui-layout.md). */
@@ -45,6 +50,10 @@ enum class EHudTab : uint8
 	Inventory,
 	/** Saved blueprints (UBlueprintSubsystem draws its box; sneed 2026-12-05). */
 	Blueprint,
+	/** Departments, stock targets and what is short, idle or stuck (docs/design/departments.md). Shows from eight people on. */
+	Colony,
+	/** Your own character's full-screen profile (UCharacterProfileSubsystem; sneed 2026-12-22). */
+	Character,
 	Count
 };
 
@@ -56,6 +65,9 @@ enum class EHudScreen : uint8
 	Areas,
 	Medical,
 	Prisoners,
+	Drugs,
+	/** Who does what when the alarm sounds (UDefensePanelSubsystem draws it). */
+	Defence,
 };
 
 /** What the overseer's screen drew (smoke test `hud`). */
@@ -76,7 +88,7 @@ struct FHudStats
 /**
  * The overseer's screen layout (docs/design/ui-layout.md), ImGui:
  *
- * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint;
+ * - The bottom bar, full width: Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage (EHudTab::Inventory), Blueprint, Character;
  *   at the far right the speed buttons, Factions (F10 opens the game menu, which holds Tutorial and Keys). A click opens a tab's window above the bar,
  *   a second click closes it; the open tab stays lit. Build, Work, Schedule, Quests and World are drawn by the subsystems
  *   that already had them (Orders, Panels, QuestPanel, WorldScreen); this one opens and closes them and draws the rest.
@@ -123,6 +135,10 @@ public:
 
 	// ---- Manager windows (Outfits, Areas, Medical, Prisoners) ----------------------------------
 	void OpenScreen(EHudScreen Screen) { OpenedScreen = Screen; }
+	/** The Drugs window on one colonist (docs/design/workshop-screen.md "Drug policies"). */
+	void OpenDrugs(colony::Entity Pawn);
+	/** Gives a colonist another one's drug policy, with that one's own changes. */
+	bool CopyDrugPolicy(colony::Entity From, colony::Entity To);
 	EHudScreen GetOpenScreen() const { return OpenedScreen; }
 
 	// ---- The main menu (new colony, load, settings, quit) ------------------------------------
@@ -137,6 +153,8 @@ public:
 	 *  back the speed it had (pause included). F10 opens and closes it, Esc goes back. */
 	void SetGameMenuOpen(bool bOpen);
 	bool IsGameMenuOpen() const { return bGameMenuOpen; }
+	/** The open game menu's page (smoke tests). */
+	void SetGameMenuPageForTest(int32 Page) { GameMenuPage = Page; }
 	/** Open, or closed this frame or the last (the Esc that closed it opens nothing else). */
 	bool IsGameMenuBusy() const { return bGameMenuOpen || GFrameCounter <= GameMenuClosedFrame + 1; }
 	/** Leaves the game for the title screen (the level loads again with a plain start). */
@@ -144,6 +162,11 @@ public:
 	// God mode for testing (docs/design/god-mode.md): on or off, and a vehicle spawned beside the player while it is on.
 	void ToggleGodMode();
 	void SpawnGodVehicle(const FString& DefName);
+	// Developer travel (docs/design/dev-travel.md, ColonyHudDevTravel.cpp): the main character to a world tile at once, under 0
+	// home; closes the menu, the world map and the build screen when it worked. Why not is kept for the travel page.
+	bool DevTravelTo(int32 Tile);
+	/** "Can't be hurt" (true) or "Nobody turns hostile" (false), switched over. */
+	void ToggleDevOption(bool bSafe);
 	/** A new colony made for the character screens and not landed yet (its map is only the screens' backdrop). */
 	bool IsPregameColony() const { return bPregameColony; }
 	/** The frame SetMainMenuOpen was last called: the Esc that opened the menu doesn't close it again that frame. */
@@ -203,6 +226,11 @@ public:
 	// ---- Work groups (the Work tab) -----------------------------------------------------------
 	/** Puts a colonist in a work group (SetWorkGroupCommand); an empty name takes it out. */
 	bool SetWorkGroup(colony::Entity Pawn, const FString& Group);
+	/** Auto assign for one person, and taking back the last one (DepartmentCommand). */
+	void AutoAssignOne(colony::Entity Pawn);
+	void UndoAutoAssign();
+	/** The auto assign page, drawn inside the open window. */
+	void DrawAutoAssign(const colony::Sim& Sim, float Scale);
 
 	// ---- State for tests ----------------------------------------------------------------------
 	const FHudStats& GetStats() const { return Stats; }
@@ -247,6 +275,11 @@ private:
 	void DrawBar(USimSubsystem& Bridge, float Scale);
 	void DrawDateBox(USimSubsystem& Bridge, float Scale);
 	void DrawGameMenu(USimSubsystem& Bridge);
+	/** Developer options: the two switches and the way to the travel page; and that page (ColonyHudDevTravel.cpp). */
+	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
+	void DrawDevSwitches(float Width);
+	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	FString DevTravelWhyNot;
 	void DrawHoverReadout(USimSubsystem& Bridge, float Scale);
 	void DrawInfoWindow(USimSubsystem& Bridge, float Scale);
 	void DrawSettings(USimSubsystem& Bridge, float Scale);
@@ -258,6 +291,7 @@ private:
 	void DrawAreasScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMedicalScreen(USimSubsystem& Bridge, float Scale);
 	void DrawPrisonersScreen(USimSubsystem& Bridge, float Scale);
+	void DrawDrugsScreen(USimSubsystem& Bridge, float Scale);
 	void DrawMainMenu(USimSubsystem& Bridge);
 	/** Sends the narrator and difficulty picked in the main menu once the new sim runs. */
 	void SendPendingNarrator(USimSubsystem& Bridge);
@@ -314,6 +348,12 @@ private:
 	void DrawMechsTab(USimSubsystem& Bridge, float Scale);
 	void DrawResearchTab(USimSubsystem& Bridge, float Scale);
 	void DrawInventoryTab(USimSubsystem& Bridge, float Scale);
+	// The Colony tab (ColonyHudColony.cpp).
+	void DrawColonyTab(USimSubsystem& Bridge, float Scale);
+	void DrawColonyOverview(const colony::Sim& Sim, const colony::ColonyReport& Report, float Scale);
+	void DrawDepartmentPage(const colony::Sim& Sim, const colony::Department& Department, float Scale);
+	void DrawStockPage(const colony::Sim& Sim, float Scale);
+	void SubmitColony(const colony::DepartmentCommand& Command);
 	/** Puts the next window centred above the bar, at most `WidthShare` of the screen wide. */
 	void PlaceTabWindow(float Scale, float Width, float MaxHeightShare = 0.7f) const;
 
@@ -341,6 +381,18 @@ private:
 	FString ResearchPicked;
 	// The Inventory tab's search box.
 	char InventorySearch[64] = {};
+	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
+	int32 ColonyPage = 0;
+	uint32 DepartmentPicked = 0;
+	std::vector<colony::AssignChange> AssignPlan;  // who auto assign would change, looked at once a second
+	double AssignPlanAt = -10.0;
+	int32 AssignPlanGeneration = -1;
+	bool bAssignByHandToo = false;
+	TSharedPtr<colony::ColonyReport> ColonyReportNow;
+	double ColonyReportAt = 0.0;
+	int32 ColonyReportGeneration = -1;
+	char NewDepartment[25] = {};
+	char StockSearch[64] = {};
 	// The Animals and Wildlife tabs: name being typed.
 	colony::Entity RenamingAnimal = colony::kNoEntity;
 	char AnimalName[32] = {};
@@ -353,11 +405,12 @@ private:
 	char NewName[32] = {};
 	uint32 AreaPicked = 0;
 	colony::Entity PatientPicked = colony::kNoEntity;
+	colony::Entity DrugPawnPicked = colony::kNoEntity;
 
 	// The main menu: its page and the new colony's choices.
 	bool bMainMenuOpen = false;
 	bool bMainMenuChecked = false;
-	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options), the speed to put back. */
+	/** The F10 game menu: open, its page (0 the list, 1 save, 2 developer options, 3 developer travel), the speed to put back. */
 	bool bGameMenuOpen = false;
 	int32 GameMenuPage = 0;
 	int32 GameMenuSpeedBefore = 1;

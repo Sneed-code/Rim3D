@@ -30,7 +30,8 @@ enum class ESimAnimalPose : uint8
 	Shoot,   // a shot (models with a Shoot clip), played once
 	Hit,     // a flinch as a blow or shot lands (models with a Hit clip), played once
 	Stunned, // shut down by an EMP or a hack (the Astra machines' Stunned loop, else the idle)
-	Alert    // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
+	Alert,   // standing to fight (the Astra machines' Idle_Alert loop, else the idle)
+	Work     // a worker machine at its job (its Work, Work_High, Work_Sow or Mine loop; AnimalActorWork.cpp)
 };
 
 /**
@@ -78,6 +79,8 @@ public:
 	int32 GetClipSoundRoleCount() const { return Model.Sounds.ByRole.Num(); }
 	/** Machine breakdowns drawn (for the smokes). */
 	int32 GetBreakdowns() const { return Breakdowns; }
+	/** The Astra machines' state loops wanted now, bits of EMechLoop (UpdateMechLoops; for the smokes). */
+	uint32 GetMechLoopsWanted() const { return MechLoopsWanted; }
 
 	/** The Quaternius meshes' forward axis is this many degrees off the actor's (+X); other models set their own. */
 	static constexpr float kMeshYawOffset = -90.0f;
@@ -129,6 +132,7 @@ private:
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
+	float StrikeHitIn = -1.0f;  // game seconds to the hit when the strike was last drawn, < 0 not yet
 	/** Whether a one-shot clip (strike, shot, leap, flinch) is playing out over the usual pose. */
 	bool bOneShot = false;
 	/** Picks the strike clip for the sim's tool and when in it the blow lands. */
@@ -140,6 +144,26 @@ private:
 	UAnimSequence* ExtraClip(const TCHAR* ClipRole) const;
 	bool PlayRole(const TCHAR* ClipRole, ESimAnimalPose As);
 	void PlayMechCue(const TCHAR* State, FName Bone = NAME_None);
+	/** Worker machines (docs/design/worker-mechs.md, AnimalActorWork.cpp): the clip role for the job in hand (none when it
+	 *  isn't working or has no such clip), the role it stands, walks or runs in while loaded, the load on a hauler's
+	 *  forks, and the sparks, dust and light of the work, timed by the clip's own sound events. */
+	FName WorkRole(const colony::ThingView& Now, float Moving) const;
+	FName CarryRole(const colony::ThingView& Now, const TCHAR* ClipRole) const;
+	float GallopFrom() const;
+	void UpdateWorker(const colony::ThingView& Now, const colony::ThingView* Before, float Moving, float DeltaTime);
+	void UpdateLoad(const colony::ThingView& Now);
+	/** Broken down or destroyed: no load, no weld light. */
+	void EndWork();
+	void UpdateWorkFx(float DeltaTime);
+	/** The clip role SetPose shows in place of the pose's usual clip (none: the usual one), and the one it shows now. */
+	FName BodyRole;
+	FName ShownRole;
+	bool bLifting = false;
+	float WorkFxIn = 0.0f;
+	UPROPERTY(Transient)
+	TObjectPtr<class UStaticMeshComponent> LoadMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<class UPointLightComponent> WeldLight;
 	void PlayCueAt(const FString& Cue, FName Bone);
 	/** Sounds keyed to the frames of whatever clip plays now (assets/mech_sounds.json `events`): footsteps, servos,
 	 *  shots, impacts, each from its bone. */
@@ -147,6 +171,14 @@ private:
 	/** The dome, the hack beam, the EMP pulse clip, stun and its recovery, alert, aggro (MechWarfare.h). */
 	void UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,
 		const FVector& Location, float DeltaTime);
+	/**
+	 * The Astra machines' looping sounds (sneed 2026-12-20, "the mechs' hum and spark sounds still don't play"): the hum
+	 * while it is awake, the stunned buzz while an EMP or a hack holds it, the dome's hum while it is up, sparks, then
+	 * a leak, then fire as its health falls (as the damage effects), the disruptor's hack warble and the static on what
+	 * it hacks. Each is held every frame it is wanted (USoundSubsystem::HoldLoop) and fades when it is not.
+	 */
+	void UpdateMechLoops(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location);
+	uint32 MechLoopsWanted = 0;
 	/** The clip's role by asset, for its sounds (Setup). */
 	TMap<const UAnimSequence*, FName> RoleOfClip;
 	const UAnimSequence* SoundClip = nullptr;
@@ -204,10 +236,10 @@ private:
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
 	bool bWreckAsleep = false;
-	// How it stood when it died (bodies box top over the slab, cm) and its heaviest part's up axis then: a wreck that
+	// How it stood when it died (bodies box top over the slab, cm) and which way was up in its heaviest part's own frame: a wreck that
 	// still stands is helped down (CollapseWreck) a few times before it may sleep.
 	float WreckStandHeight = 0.0f;
-	FVector WreckChassisUp = FVector::UpVector;
+	FVector WreckChassisLocalUp = FVector::UpVector;
 	FName WreckChassisBone;
 	float WreckChassisHeight = 0.0f;  // its heaviest part over the slab when it died (cm): a belly-down wreck has sunk
 	FVector WreckFallWay = FVector::ForwardVector;
@@ -289,6 +321,10 @@ public:
 	float GetWreckChassisTilt() const;
 	// How far its heaviest part sank since it died, as a share of how high it was (0 standing, 1 on the slab).
 	float GetWreckChassisDrop() const;
+	/** How far (cm) the lowest point of its heaviest part is over the slab it fell on; a large number if it can't be told. */
+	float GetWreckChassisClearance() const;
+	/** Its heaviest part lies on the ground: nothing holds it up any more. */
+	bool IsWreckChassisDown() const;
 	/** Times a still-standing wreck was helped down (its legs gave way). */
 	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;

@@ -15,6 +15,7 @@
 
 namespace colony {
 
+class TalentSystem;
 class HealthModel;
 class MoodSystem;
 class Things;
@@ -194,6 +195,13 @@ struct Health {
     float pain = 0.0f;
     float workSpeedFactor = 1.0f;  // product of the stages' `workSpeed` of its environment hediffs (drug highs)
     float hungerFactor = 1.0f;     // likewise `hunger`: how much faster its food falls
+    float meleeFactor = 1.0f;      // `meleeDamage`: times its blows' damage (serums, docs/design/facilities.md)
+    float moveBoost = 1.0f;        // `moveSpeed`: times its walking speed
+    float damageTaken = 1.0f;      // `incomingDamage`: times the damage it takes
+    float fireTaken = 1.0f;        // `fireDamage`: and times that again for fire
+    float healBoost = 1.0f;        // `healing`: times how fast its wounds close
+    bool calmed = false;           // `calm`: no thoughts, a fixed good mood
+    bool chained = false;          // `chained`: held on a holding platform, down whatever its wounds
     float bleedPerDay = 0.0f;    // total bleed rate, blood loss per day
     float movingFactor = 1.0f;   // the Moving capacity, 0 while downed or dead; scales walking speed
     std::vector<float> capacities;  // by position in the Capacities defs (by id)
@@ -358,6 +366,9 @@ public:
     // loading a save.
     void refresh(Entity pawn);
     void refreshAll();
+    // The end of a step: works out what a change since the health pass (toxic buildup going up a stage) does to pace and
+    // senses, as refreshAll does for a loaded save; going down, dying and their messages still wait for the next step.
+    void settlePending();
 
     bool incapacitated(Entity pawn) const;
     // Body zones (docs/design/body-health.md). The zones of the pawn's body ("Head", "Torso", "Arm", "Leg"... one per
@@ -373,6 +384,9 @@ public:
     bool unconscious(Entity pawn) const;
     // Downed but still awake (down from pain or legs, not knocked out): it can moan and beg (docs/design/sound.md).
     bool downedAwake(Entity pawn) const;
+    // Consciousness under the line where RimWorld lays a person down (0.3), whether or not it still stands here: it walks,
+    // eats and rests, but does nobody's work (JobSystem::fitToWork).
+    bool barelyConscious(Entity pawn) const;
     // sneed's rules of 2026-11-17 (docs/design/body-health.md "Part F as built").
     // Arms under half slow attacks: 1 down to 0.5, half a percent for every percent an arm is under 50%, both arms
     // added. 1 for a body without zones.
@@ -396,6 +410,12 @@ public:
     void restoreSevered(SeveredSaved saved) { severedPieces_ = std::move(saved); }
     // Whether the pawn sleeps (its zones heal twice as fast).
     void setAsleep(std::function<bool(Entity pawn)> asleep) { asleep_ = std::move(asleep); }
+    // The protagonist's talents: "damageTaken" on every hit, "healSpeed" on the healing of body zones.
+    void setTalents(const TalentSystem* talents) { talents_ = talents; }
+    // Developer option "Can't be hurt" (docs/design/dev-travel.md): which pawns take no damage, sickness, blood loss or death.
+    void setSafe(std::function<bool(Entity pawn)> safe) { safe_ = std::move(safe); }
+    // Takes away a living pawn's wounds, blood loss, sicknesses and deadly conditions. Scars and lost or fitted parts stay.
+    void makeWell(Entity pawn);
     // Patching (part B): a zone's bleeding (0 none, 1 light, 2 moderate, 3 heavy), the zone that bleeds worst (-1 for
     // none), and patching it: tends its untended bleeding wounds and lost parts at `quality`, returns how many.
     int zoneBleedLevel(Entity pawn, int zone) const;
@@ -440,6 +460,8 @@ public:
     // dirt raises it, clean floors lower it (MedicineRules.infection.cleanlinessSlope). Without it the factor is 1.
     void setCleanliness(std::function<float(Entity pawn)> cleanliness) { cleanliness_ = std::move(cleanliness); }
     // Added to a pawn's immunity gain speed while it rests in a hospital bed (a vitals monitor beside it: +0.02).
+    // People in a pod: nothing bleeds, heals or worsens in them (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
     void setImmunityBonus(std::function<float(Entity pawn)> bonus) { immunityBonus_ = std::move(bonus); }
     // Gives the pawn the disease (a Hediffs def of class Disease) at `severity` (below 0: the def's
     // `initialSeverity`). An infection needs the wound's `part`. False, and nothing changes, if the pawn has no
@@ -543,6 +565,9 @@ private:
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> immunityBonus_;
     std::function<bool(Entity)> asleep_;
+    std::function<bool(Entity)> paused_;
+    const TalentSystem* talents_ = nullptr;
+    std::function<bool(Entity)> safe_;
     SeveredSaved severedPieces_;
     std::vector<Entity> active_;  // scratch for step
     bool restoring_ = false;      // inside refreshAll: working out what a loaded save already was, so nobody stops walking for it

@@ -2,31 +2,31 @@
   {
     "defName": "BulkGoods", "source": "RimWorld wiki", "label": "bulk goods trader",
     "silver": [750, 1200],
-    "stock": [ { "thing": "Steel", "count": [250, 400] }, { "thing": "Copper", "count": [150, 300] }, { "thing": "WoodLog", "count": [200, 400] }, { "thing": "ComponentIndustrial", "count": [30, 40] }, { "thing": "MedicineIndustrial", "count": [10, 25] }, { "thing": "RawBerries", "count": [50, 150] } ],
+    "stock": [ { "thing": "Steel", "count": [250, 400] }, { "thing": "Copper", "count": [150, 300] }, { "thing": "WoodLog", "count": [200, 400] }, { "thing": "ComponentIndustrial", "count": [30, 40] }, { "thing": "MedicineIndustrial", "count": [10, 25] }, { "thing": "Neutroamine", "count": [70, 160] }, { "thing": "ComponentSpacer", "count": [-10, 2] }, { "thing": "Cloth", "count": [250, 400] }, { "thing": "Synthread", "count": [-50, 100] }, { "thing": "Chemfuel", "count": [250, 400] }, { "thing": "Chocolate", "count": [10, 40] }, { "thing": "RawBerries", "count": [50, 150] } ],
     "buys": ["Foods", "Textiles", "Apparel", "Furniture", "Metals", "Stuff", "DomesticAnimals"], "sells": ["Foods", "Textiles", "Apparel", "Furniture", "Metals", "Stuff", "DomesticAnimals"],
     "unverified": ["silver", "stock", "buys", "sells"],
-    "notes": "Food, basic materials (steel, wood, components, gold, textiles), clothing, furniture and domestic animals. Silver and steel ranges are the wiki's caravan figures; the other counts are ours until more items exist. buys and sells name item categories that later tasks (C23) match against."
+    "notes": "Food, basic materials (steel, wood, components, gold, textiles), clothing, furniture and domestic animals. Silver and steel ranges are the wiki's caravan figures; the other counts are ours until more items exist. buys and sells name item categories that later tasks (C23) match against. Neutroamine 70 to 160, advanced components -10 to 2 (under 1: none this time), cloth, chemfuel and chocolate are the wiki's (Caravan Outlander Bulk Goods, checked 2026-12-22)."
   },
   {
     "defName": "CombatSupplier", "source": "RimWorld wiki", "label": "combat supplier",
     "silver": [750, 1200],
-    "stock": [ { "thing": "Gun_Autopistol", "count": [1, 2] }, { "thing": "Gun_PumpShotgun", "count": [1, 2] }, { "thing": "Gun_BoltActionRifle", "count": [1, 2] }, { "thing": "Gun_AssaultRifle", "count": [0, 1] }, { "thing": "Melee_Longsword", "count": [1, 2] }, { "thing": "Apparel_FlakVest", "count": [1, 2] }, { "thing": "Apparel_SimpleHelmet", "count": [1, 2] }, { "thing": "MedicineIndustrial", "count": [10, 20] } ],
+    "stock": [ { "thing": "Gun_Autopistol", "count": [1, 2] }, { "thing": "Gun_PumpShotgun", "count": [1, 2] }, { "thing": "Gun_BoltActionRifle", "count": [1, 2] }, { "thing": "Gun_AssaultRifle", "count": [0, 1] }, { "thing": "Melee_Longsword", "count": [1, 2] }, { "thing": "Apparel_FlakVest", "count": [1, 2] }, { "thing": "Apparel_SimpleHelmet", "count": [1, 2] }, { "thing": "Apparel_AdvancedHelmet", "count": [0, 1] }, { "thing": "Gun_HellcatRifle", "count": [0, 1] }, { "thing": "Gun_GrenadeLauncher", "count": [0, 1] }, { "thing": "Gun_ToxbombLauncher", "count": [0, 1] }, { "thing": "Gun_TripleRocketLauncher", "count": [-1, 1] }, { "thing": "Gun_DoomsdayLauncher", "count": [-1, 1] }, { "thing": "MedicineIndustrial", "count": [10, 20] } ],
     "buys": ["Weapons", "Apparel", "Medicine", "Sculptures"], "sells": ["Weapons", "Apparel", "Medicine"], "noPackAnimals": true,
     "unverified": ["stock", "buys", "sells"],
-    "notes": "Melee and modern weapons, modern armour, non-herbal medicine, sculptures; no pack animals. Silver 750 to 1200 and medicine 10 to 20 are the wiki's."
+    "notes": "Melee and modern weapons, modern armour, non-herbal medicine, sculptures; no pack animals. Silver 750 to 1200 and medicine 10 to 20 are the wiki's. The hellcat rifle, the launchers and the advanced helmet are sold here because nothing makes them (the counts are ours)."
   },
   {
     "defName": "ExoticGoods", "source": "RimWorld wiki", "label": "exotic goods trader",
-    "silver": [1500, 3000],
-    "stock": [ { "thing": "ComponentIndustrial", "count": [20, 60] }, { "thing": "MedicineLumen", "count": [2, 6] }, { "thing": "BionicArm", "count": [0, 1] }, { "thing": "BionicLeg", "count": [0, 1] }, { "thing": "MechanicalArm", "count": [0, 1] }, { "thing": "MechanicalLeg", "count": [0, 1] }, { "thing": "BionicEye", "count": [0, 1] }, { "thing": "BionicEar", "count": [0, 1] }, { "thing": "ProstheticArm", "count": [0, 2] }, { "thing": "ProstheticLeg", "count": [0, 2] } ],
+    "silver": [2000, 4000],
+    "stock": [ { "thing": "ComponentIndustrial", "count": [20, 60] }, { "thing": "ComponentSpacer", "count": [3, 8] }, { "thing": "Neutroamine", "count": [100, 500] }, { "thing": "Plasteel", "count": [100, 400] }, { "thing": "Gold", "count": [200, 400] }, { "thing": "MedicineLumen", "count": [5, 30] }, { "thing": "Hyperweave", "count": [-100, 200] }, { "thing": "Luciferium", "count": [0, 15] }, { "thing": "SleeperShard", "count": [-4, 1] }, { "thing": "ResonantSeed", "count": [-4, 1] }, { "thing": "BinderLink", "count": [-1, 1] }, { "thing": "Apparel_AirwireHeadset", "count": [-1, 1] }, { "thing": "Apparel_ArmorHelmetMechCommander", "count": [-2, 1] }, { "thing": "Primer_Stun", "count": [-2, 1] }, { "thing": "Primer_Numb", "count": [-2, 1] }, { "thing": "Primer_Burden", "count": [-2, 1] }, { "thing": "Primer_Douse", "count": [-2, 1] }, { "thing": "Primer_Scatter", "count": [-2, 1] }, { "thing": "Primer_Jump", "count": [-2, 1] }, { "thing": "Primer_Frenzy", "count": [-3, 1] }, { "thing": "Primer_FrenzyPulse", "count": [-3, 1] }, { "thing": "Primer_MassScatter", "count": [-3, 1] }, { "thing": "Apparel_PackJump", "count": [0, 1] }, { "thing": "Melee_Monosword", "count": [-2, 1] }, { "thing": "Melee_Plasmasword", "count": [-2, 1] }, { "thing": "Melee_Zeushammer", "count": [-2, 1] }, { "thing": "BionicArm", "count": [0, 1] }, { "thing": "BionicLeg", "count": [0, 1] }, { "thing": "MechanicalArm", "count": [0, 1] }, { "thing": "MechanicalLeg", "count": [0, 1] }, { "thing": "BionicEye", "count": [0, 1] }, { "thing": "BionicEar", "count": [0, 1] }, { "thing": "ProstheticArm", "count": [0, 2] }, { "thing": "ProstheticLeg", "count": [0, 2] } ],
     "buys": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "sells": ["Drugs", "Bionics", "AdvancedComponents", "Artifacts", "Metals"], "refusesRawPlants": true,
-    "unverified": ["silver", "stock", "buys", "sells"],
-    "notes": "Artifacts, bionics, advanced components, drugs, skill trainers, plasteel, gold, uranium. Does not take raw plant material. The silver range and counts are ours; the wiki page that lists them was cut off."
+    "unverified": ["stock", "buys", "sells"],
+    "notes": "Artifacts, bionics, advanced components, drugs, skill trainers, plasteel, gold, uranium. Does not take raw plant material. Silver, advanced components, neutroamine, plasteel, gold and glitterworld medicine are the wiki's (Orbital Exotic Goods Trader, checked 2026-12-22); the other counts are ours. A count that rolls under 1 is not in stock: a Sleeper shard comes with one trader in six (RimWorld stopped selling the persona core; ours is the dear way round the quest, docs/design/ship.md)."
   },
   {
     "defName": "ShamanMerchant", "source": "RimWorld wiki", "label": "clan shaman",
     "silver": [400, 900],
-    "stock": [ { "thing": "WoodLog", "count": [300, 600] }, { "thing": "Steel", "count": [100, 200] }, { "thing": "MedicineIndustrial", "count": [5, 15] }, { "thing": "RawBerries", "count": [100, 300] }, { "thing": "Pemmican", "count": [50, 150] } ],
+    "stock": [ { "thing": "WoodLog", "count": [300, 600] }, { "thing": "Steel", "count": [100, 200] }, { "thing": "MedicineIndustrial", "count": [5, 15] }, { "thing": "RawBerries", "count": [100, 300] }, { "thing": "Pemmican", "count": [50, 150] }, { "thing": "Ambrosia", "count": [0, 20] } ],
     "buys": ["Neolithic", "Herbs", "Drugs", "Medicine"], "sells": ["Neolithic", "Herbs", "Drugs", "Medicine"],
     "unverified": ["silver", "stock", "buys", "sells"],
     "notes": "Tribal, lower-tech goods: herbs and leaf drugs, and some high-tech medicine. Wood 500 to 600 is the wiki's neolithic base figure; the rest is ours."
@@ -42,7 +42,7 @@
   {
     "defName": "WarMerchant", "source": "RimWorld wiki", "label": "war merchant",
     "silver": [400, 900],
-    "stock": [ { "thing": "Melee_Spear", "count": [2, 4] }, { "thing": "Melee_Club", "count": [2, 4] }, { "thing": "Melee_Mace", "count": [1, 2] }, { "thing": "Apparel_Tribalwear", "count": [2, 5] } ],
+    "stock": [ { "thing": "Melee_Spear", "count": [2, 4] }, { "thing": "Melee_Club", "count": [2, 4] }, { "thing": "Melee_Mace", "count": [1, 2] }, { "thing": "Melee_Ikwa", "count": [1, 3] }, { "thing": "Melee_Axe", "count": [1, 2] }, { "thing": "Melee_Warhammer", "count": [0, 2] }, { "thing": "Apparel_Shadecone", "count": [0, 3] }, { "thing": "Apparel_Tribalwear", "count": [2, 5] } ],
     "buys": ["MeleeWeapons", "Neolithic", "PredatorAnimals", "Apparel"], "sells": ["MeleeWeapons", "Neolithic", "PredatorAnimals", "Apparel"], "noPackAnimals": true,
     "unverified": ["silver", "stock", "buys", "sells"],
     "notes": "Tribal melee weapons, neolithic ranged weapons, predatory animals, tribal clothing; no pack animals."

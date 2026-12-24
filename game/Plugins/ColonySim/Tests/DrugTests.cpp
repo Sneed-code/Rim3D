@@ -116,12 +116,13 @@ struct DrugFixture {
 TEST_CASE("Drugs: the defs load, every drug has its chemical, high and recipe") {
     DrugFixture f;
     const DrugSystem& drugs = f.sim.drugs();
-    CHECK(drugs.kinds().size() == 10);
+    CHECK(drugs.kinds().size() == 13);
     CHECK(drugs.chemicals().size() == 8);
     CHECK(drugs.policies().size() == 6);
     for (const DrugKind& k : drugs.kinds()) {
         CHECK(k.high.valid());
-        CHECK(k.chemical >= 0);
+        const bool serum = k.defName.size() > 5 && k.defName.compare(k.defName.size() - 5, 5, "Serum") == 0;
+        CHECK((k.chemical >= 0) != serum);  // a serum leaves nothing to get used to
     }
     for (const char* recipe : {"BrewBeer", "MakeSmokeleafJoint", "MakePsychiteTea", "MakeFlake", "MakeYayo", "MakeGoJuice", "MakeWakeUp", "MakePenoxycyline"}) {
         CHECK(f.sim.defs().find("Recipes", recipe) != nullptr);

@@ -68,6 +68,11 @@ a Lambert sphere's phase), about 1,700 lux at full phase for real, times `lightS
 direction, warm white. `Sky.GasGiantLux` sets how brightly its disc is lit on screen (`surfaceLux` 4,000). The eclipse
 and the giant's light are Unreal's alone: the sim's light (crops, sleep, stealth) is unchanged.
 
+## Tropical clouds and storms
+
+Since 2026-12-22 the clouds, storm fronts, lightning, mist and canopy light are in [tropical-sky.md](tropical-sky.md); the engine's
+plain clouds above are what `Sky.Storms 0` draws.
+
 ## Console
 
 `Sky.Enable` (0 puts the level's own sky back), `Sky.Hour` and `Sky.DayOfYear` (show a time of day and day of the

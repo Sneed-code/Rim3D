@@ -35,11 +35,16 @@ new machine that shuts down electronics. Briefs and runner: `tools/astra_mechs/`
   blast, wreck crash). The sim plays hurt / downed / death / idle call / dome / EMP / hack from the def's
   `visual.sound` slots. Cue defs `data/defs/SoundCues/MechsAstra.json`; WAVs in
   `game/Content/ThirdParty/Sounds/astra/<Cue>/` (art step `astra-mechs`, not in Git).
+- Loops (`ASimAnimalActor::UpdateMechLoops`, 2026-12-20): held each frame from the sim's view, faded out when no
+  longer wanted, only within 60 m of the ears. `idleLoop` while awake; `stunned` while an EMP or hack holds it;
+  `domeLoop` while its dome is up; `sparks` once hurt below 45% whole health (louder the worse), `leak`
+  past 35% of the way down, `fire` past 65% (the same steps as the `Fx_` damage points); the
+  disruptor's `hackLoop` on itself and `interference` on the machine it hacks. The remnants smoke fails an awake Astra
+  machine with no hum.
 - BlastFx: dome ripple where a shot is stopped, arcs as a dome collapses, an EMP ring, arcs on a hacked target; the
   dome bubble and the hack beam are drawn by the actor while they last.
 
 ## Not yet
 
-Loop cues (idle hum, stunned buzz, sparks/fire/leak loops, dome hum) are defined but not yet played as keyed loops; the
-disruptor's arc zap and the special melee clips (slam, grab-throw, ram, kick, parry, dodges, deploy) are imported but
+The disruptor's arc zap and the special melee clips (slam, grab-throw, ram, kick, parry, dodges, deploy) are imported but
 the sim has no moves that pick them yet; Turn_L90/R90 clips are unused (machines turn with their walk).

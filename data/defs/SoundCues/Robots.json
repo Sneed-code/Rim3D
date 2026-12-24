@@ -1,0 +1,198 @@
+[
+  {
+    "defName": "Robot_TrackLoop",
+    "label": "tracked robot rolling",
+    "loop": true,
+    "volume": 0.55,
+    "range": 70,
+    "near": 3,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 90,
+      "seconds": 1.0
+    }
+  },
+  {
+    "defName": "Robot_WheelLoop",
+    "label": "wheeled robot rolling",
+    "loop": true,
+    "volume": 0.45,
+    "range": 60,
+    "near": 3,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 140,
+      "seconds": 1.0
+    }
+  },
+  {
+    "defName": "Robot_RotorSmall",
+    "label": "small gun drone's rotors",
+    "loop": true,
+    "volume": 0.55,
+    "range": 90,
+    "near": 3,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 420,
+      "seconds": 1.0
+    }
+  },
+  {
+    "defName": "Robot_RotorHeavy",
+    "label": "gunship drone's fans",
+    "loop": true,
+    "volume": 0.85,
+    "range": 320,
+    "near": 8,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 110,
+      "seconds": 1.0
+    }
+  },
+  {
+    "defName": "Robot_LiftHum",
+    "label": "lift rings humming",
+    "loop": true,
+    "volume": 0.5,
+    "range": 80,
+    "near": 4,
+    "priority": 1,
+    "tone": {
+      "wave": "sine",
+      "hz": 120,
+      "seconds": 1.0
+    }
+  },
+  {
+    "defName": "Robot_Servo",
+    "label": "turret servo",
+    "loop": false,
+    "volume": 0.35,
+    "range": 30,
+    "near": 2,
+    "priority": 2,
+    "tone": {
+      "wave": "saw",
+      "hz": 300,
+      "seconds": 0.3
+    }
+  },
+  {
+    "defName": "Robot_Alert",
+    "label": "robot finds a target",
+    "loop": false,
+    "volume": 0.5,
+    "range": 60,
+    "near": 3,
+    "priority": 2,
+    "tone": {
+      "wave": "sine",
+      "hz": 900,
+      "seconds": 0.25
+    }
+  },
+  {
+    "defName": "Robot_Hit",
+    "label": "shot striking a robot",
+    "loop": false,
+    "volume": 0.7,
+    "range": 120,
+    "near": 4,
+    "priority": 1,
+    "tone": {
+      "wave": "noise",
+      "hz": 1200,
+      "seconds": 0.15
+    }
+  },
+  {
+    "defName": "Robot_Spark",
+    "label": "damaged robot sparking",
+    "loop": false,
+    "volume": 0.45,
+    "range": 45,
+    "near": 2,
+    "priority": 2,
+    "tone": {
+      "wave": "noise",
+      "hz": 3000,
+      "seconds": 0.3
+    }
+  },
+  {
+    "defName": "Robot_PartOff",
+    "label": "a plate torn off",
+    "loop": false,
+    "volume": 0.75,
+    "range": 120,
+    "near": 4,
+    "priority": 1,
+    "tone": {
+      "wave": "noise",
+      "hz": 500,
+      "seconds": 0.5
+    }
+  },
+  {
+    "defName": "Robot_FailSmall",
+    "label": "small drone going down",
+    "loop": false,
+    "volume": 0.8,
+    "range": 160,
+    "near": 5,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 500,
+      "seconds": 1.6
+    }
+  },
+  {
+    "defName": "Robot_FailHeavy",
+    "label": "gunship drone going down",
+    "loop": false,
+    "volume": 0.95,
+    "range": 500,
+    "near": 10,
+    "priority": 1,
+    "tone": {
+      "wave": "saw",
+      "hz": 160,
+      "seconds": 3.0
+    }
+  },
+  {
+    "defName": "Robot_CrashSmall",
+    "label": "small machine hitting the ground",
+    "loop": false,
+    "volume": 0.85,
+    "range": 200,
+    "near": 5,
+    "priority": 1,
+    "tone": {
+      "wave": "noise",
+      "hz": 400,
+      "seconds": 0.8
+    }
+  },
+  {
+    "defName": "Robot_CrashHeavy",
+    "label": "large machine hitting the ground",
+    "loop": false,
+    "volume": 1.0,
+    "range": 900,
+    "near": 12,
+    "priority": 0,
+    "tone": {
+      "wave": "noise",
+      "hz": 120,
+      "seconds": 2.0
+    }
+  }
+]

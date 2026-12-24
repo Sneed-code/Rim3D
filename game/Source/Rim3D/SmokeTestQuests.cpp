@@ -3,13 +3,19 @@
 
 #include "HAL/IConsoleManager.h"
 
+#include "OverseerMapSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
 #include "PanelsSubsystem.h"
 #include "QuestPanelSubsystem.h"
+#include "QuestTuningSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Clock.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Defs.h"
+#include "ColonySim/Errands.h"
+#include "ColonySim/Quests.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Trade.h"
@@ -28,11 +34,13 @@ namespace
 		int32 SteelBefore = 0;
 		int32 SteelReward = 0;
 		int32 ColonistsBefore = 0;
+		uint32 Errand = 0;
 	};
 }
 
 void USmokeTestSubsystem::BuildQuestsPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FQuestsSmokeState> State = MakeShared<FQuestsSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Panels = [this]() { return GetWorld()->GetSubsystem<UPanelsSubsystem>(); };
@@ -263,4 +271,230 @@ void USmokeTestSubsystem::BuildQuestsPhases()
 		Notes.Add(FString::Printf(TEXT("quests_decline: %d commands sent by the quest panel"), Stats.CommandsSent));
 	};
 	Phases.Add(MoveTemp(Decline));
+
+	// 4. The main story (docs/design/story.md): its first chapter with three steps and four Primer entries in the log book,
+	// one of them opened; then the chapter is done and the next one stands in its place.
+	const auto StoryCommand = [=, this](const char* Action, const char* Kind)
+	{
+		colony::QuestCommand Command;
+		Command.action = Action;
+		Command.kind = Kind;
+		Bridge()->Submit(std::move(Command));
+		Bridge()->StepOnce();
+	};
+	FPhase Story;
+	Story.Name = TEXT("quests_story");
+	Story.WarmupSeconds = 1.5f;
+	Story.MeasureSeconds = 1.0f;
+	Story.Setup = [=, this]()
+	{
+		if (!Quests() || !SimOf())
+		{
+			return;
+		}
+		StoryCommand("beginStory", "Story_PlaceToStand");
+		Quests()->OpenLog("Primer_ColdPrimer");
+	};
+	Story.Verify = [=, this]()
+	{
+		const colony::QuestView* Chapter = Quests()->GetChapter();
+		const FQuestPanelStats& Stats = Quests()->GetStats();
+		if (!Chapter || Chapter->chapter != 1 || Stats.StorySteps != 3 || Stats.LogRows != 4)
+		{
+			Fail(FString::Printf(TEXT("quests_story: chapter %d with %d steps and %d log entries drawn, wanted 1, 3 and 4"), Chapter ? Chapter->chapter : 0, Stats.StorySteps, Stats.LogRows));
+		}
+		if (Quests()->CountUnreadLogs() != 3)
+		{
+			Fail(FString::Printf(TEXT("quests_story: %d entries unread after opening one of four, wanted 3"), Quests()->CountUnreadLogs()));
+		}
+	};
+	Phases.Add(MoveTemp(Story));
+
+	FPhase Chapter;
+	Chapter.Name = TEXT("quests_chapter");
+	Chapter.WarmupSeconds = 1.5f;
+	Chapter.MeasureSeconds = 1.0f;
+	Chapter.Setup = [=, this]()
+	{
+		if (Quests() && SimOf())
+		{
+			StoryCommand("advanceStory", "");
+			Bridge()->StepOnce();
+		}
+	};
+	Chapter.Verify = [=, this]()
+	{
+		const colony::QuestView* Open = Quests()->GetChapter();
+		if (!Open || Open->chapter != 2 || Quests()->GetStats().StorySteps != 1)
+		{
+			Fail(FString::Printf(TEXT("quests_chapter: chapter %d with %d steps drawn after the first was done, wanted 2 and 1"), Open ? Open->chapter : 0, Quests()->GetStats().StorySteps));
+		}
+	};
+	Phases.Add(MoveTemp(Chapter));
+
+	// 5. The small overseer map: drawn, with a mark on the wreck the story's second chapter is about.
+	FPhase SmallMap;
+	SmallMap.Name = TEXT("quests_map");
+	SmallMap.WarmupSeconds = 1.5f;
+	SmallMap.MeasureSeconds = 1.0f;
+	SmallMap.Setup = [=, this]()
+	{
+		if (Quests())
+		{
+			Quests()->SetOpen(false);  // the picture shows the map
+		}
+	};
+	SmallMap.Verify = [=, this]()
+	{
+		UOverseerMapSubsystem* Map = GetWorld()->GetSubsystem<UOverseerMapSubsystem>();
+		if (!Map || Map->GetStats().Frames == 0 || Map->GetStats().PicturesMade == 0)
+		{
+			Fail(TEXT("quests_map: the small map was never drawn"));
+			return;
+		}
+		if (Map->GetStats().PlaceMarks < 1 || Map->GetStats().PeopleDots < 1)
+		{
+			Fail(FString::Printf(TEXT("quests_map: %d places and %d people on the small map, wanted at least 1 of each"), Map->GetStats().PlaceMarks, Map->GetStats().PeopleDots));
+		}
+		AOverseerPawn* Pawn = Overseer()->GetOverseerPawn();
+		const FVector Before = Pawn ? Pawn->GetFocus() : FVector::ZeroVector;
+		if (!Map->LookAt(40.0f, 40.0f) || !Pawn || FVector::Dist2D(Before, Pawn->GetFocus()) < 100.0)
+		{
+			Fail(TEXT("quests_map: a click on the small map did not move the camera"));
+		}
+	};
+	SmallMap.Ready = [this]()
+	{
+		const UOverseerMapSubsystem* Map = GetWorld()->GetSubsystem<UOverseerMapSubsystem>();
+		return Map && Map->GetStats().Frames > 0 && Map->GetStats().PicturesMade > 0;
+	};
+	Phases.Add(MoveTemp(SmallMap));
+
+	// 6. A quest that uses the world (docs/design/world-quests.md), in a game with one: offered, taken, its place marked, and
+	// the choice that ends it answered by its button.
+	FPhase Errand;
+	Errand.Name = TEXT("quests_errand");
+	Errand.WarmupSeconds = 2.0f;
+	Errand.MeasureSeconds = 1.0f;
+	Errand.Setup = [=, this]()
+	{
+		USimSubsystem* B = Bridge();
+		if (!B || !Quests())
+		{
+			return;
+		}
+		FSimStartOptions Options;
+		Options.Seed = 42;
+		Options.MapSize = 256;
+		Options.Scenario = TEXT("Crashlanded");
+		Options.bWorld = true;
+		if (!B->StartSim(Options))
+		{
+			Fail(TEXT("quests_errand: the game with a world did not start"));
+			return;
+		}
+		B->SetSpeed(0);
+		Overseer()->EnterOverseerMode();
+		colony::Sim* Sim = const_cast<colony::Sim*>(B->GetColonySim());
+		colony::QuestSystemState& Kept = Sim->quests().state();
+		// Drawn like an offer, whatever the day: the narrator waits a few days before it makes one.
+		colony::Quest Made;
+		Made.id = Kept.next++;
+		Made.kind = "Errand_Hunt";
+		Made.expiresAt = Sim->time().seconds + 100000;
+		std::string Error;
+		colony::ErrandSystem Draws(*Sim);
+		if (!Draws.draw(Made, *Sim->defs().find("Quests", Made.kind), nullptr, Error))
+		{
+			Fail(FString::Printf(TEXT("quests_errand: no offer: %s"), UTF8_TO_TCHAR(Error.c_str())));
+			return;
+		}
+		Made.errand.twist.clear();
+		State->Errand = Made.id;
+		Kept.quests.push_back(MoveTemp(Made));
+		B->StepOnce();
+		Quests()->SetOpen(true);
+		if (!Quests()->Accept(State->Errand))
+		{
+			Fail(TEXT("quests_errand: the offer could not be accepted"));
+			return;
+		}
+		for (colony::Quest& Quest : Kept.quests)
+		{
+			if (Quest.id == State->Errand && !Quest.stepsDone.empty())
+			{
+				Quest.stepsDone[0] = 1;  // as if the place had been cleared
+			}
+		}
+		for (int32 Step = 0; Step < 12; ++Step)
+		{
+			B->StepOnce();
+		}
+	};
+	Errand.Verify = [=, this]()
+	{
+		const colony::QuestView* Quest = Quests()->FindQuest(State->Errand);
+		const FQuestPanelStats& Stats = Quests()->GetStats();
+		if (!Quest || Quest->steps.empty() || Quest->options.size() < 2 || Stats.ChoiceRows != static_cast<int32>(Quest->options.size()))
+		{
+			Fail(FString::Printf(TEXT("quests_errand: %d steps, %d choices, %d drawn"), Quest ? static_cast<int32>(Quest->steps.size()) : -1,
+				Quest ? static_cast<int32>(Quest->options.size()) : -1, Stats.ChoiceRows));
+			return;
+		}
+		if (Stats.PlaceRows < 1 || Bridge()->GetCurrentSnapshot().knownPlaces.empty())
+		{
+			Fail(TEXT("quests_errand: the place is not in the list of places you know"));
+		}
+		const std::string First = Quest->options.front().id;
+		if (!Quests()->Choose(State->Errand, First) || StateOf(State->Errand) != 2)
+		{
+			Fail(FString::Printf(TEXT("quests_errand: the quest is in state %d after the choice, wanted 2 (done)"), StateOf(State->Errand)));
+		}
+		Notes.Add(FString::Printf(TEXT("quests_errand: %d places listed, %d choices drawn"), Stats.PlaceRows, Stats.ChoiceRows));
+	};
+	Phases.Add(MoveTemp(Errand));
+
+	// 7. The menu that tunes side quests: drawn, a knob turned is in force in the sim, the text goes out and in, an offer asked for comes.
+	FPhase Tune;
+	Tune.Name = TEXT("quests_tune");
+	Tune.WarmupSeconds = 1.5f;
+	Tune.MeasureSeconds = 1.0f;
+	Tune.Setup = [=, this]()
+	{
+		UQuestTuningSubsystem* Menu = GetWorld()->GetSubsystem<UQuestTuningSubsystem>();
+		if (!Menu || !Quests() || !Bridge()->GetColonySim())
+		{
+			Fail(TEXT("quests_tune: no tuning menu or no game"));
+			return;
+		}
+		Quests()->SetOpen(true);
+		Quests()->SetTuning(true);
+		const colony::QuestSystem& Kept = Bridge()->GetColonySim()->quests();
+		if (!Menu->SetKnob("enemies.factor", 2.0f) || Kept.tuned("enemies.factor") != 2.0f || Menu->SetKnob("nonsense", 1.0f))
+		{
+			Fail(TEXT("quests_tune: a turned knob is not in force"));
+		}
+		const FString Text = Menu->GetText();
+		Menu->ResetAll();
+		const bool bNormal = Kept.tuned("enemies.factor") == 1.0f && Menu->CountChanged() == 0;
+		if (!bNormal || !Menu->SetText(Text) || Kept.tuned("enemies.factor") != 2.0f)
+		{
+			Fail(TEXT("quests_tune: the settings did not go back to normal and in again from their text"));
+		}
+		const int32 Before = Quests()->CountOffered();
+		Menu->OfferNow("Errand_Hunt");
+		if (Quests()->CountOffered() != Before + 1)
+		{
+			Fail(TEXT("quests_tune: Offer now brought no offer"));
+		}
+	};
+	Tune.Verify = [=, this]()
+	{
+		const UQuestTuningSubsystem* Menu = GetWorld()->GetSubsystem<UQuestTuningSubsystem>();
+		if (!Menu || Menu->GetStats().Rows < 5)
+		{
+			Fail(FString::Printf(TEXT("quests_tune: %d settings drawn, wanted at least 5"), Menu ? Menu->GetStats().Rows : -1));
+		}
+	};
+	Phases.Add(MoveTemp(Tune));
 }

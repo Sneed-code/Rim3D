@@ -11,6 +11,7 @@
 #include "ColonySim/Gait.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/QuestTuning.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/WeaponSlot.h"
 #include "ColonySim/Zones.h"
@@ -647,6 +648,16 @@ struct GiftCommand {
     int map = -1;  // as TradeCommand's: the tile of the other map the visit is on, or -1
 };
 
+// The colony attacking a settlement (docs/design/assault.md), on the other map of tile `map`: "attack" makes a
+// settlement at peace with the colony an enemy (its faction's goodwill falls to the hostile line); "allies" asks the allied
+// `faction` for military aid while the assault is on (it costs goodwill; a group walks in an hour later and fights on the
+// colony's side). A hostile settlement is attacked as soon as the colony's people stand on its map: no command needed.
+struct AssaultCommand {
+    int map = -1;
+    std::string action;
+    std::string faction;
+};
+
 // Dev command: changes a faction's goodwill by `delta` (within -100 to 100).
 struct AdjustGoodwillCommand {
     std::string faction;
@@ -993,6 +1004,8 @@ struct RerollColonistCommand {
 // Quests (task Q1, docs/design/quests.md). `action` is "offer" (a dev command and the narrator's hook: `kind` is a Quests defName, or
 // empty for one chosen by weight), "accept" or "decline" (`quest` is the quest's number). Fails if the action is not one of those, there
 // is no such open offer, or it can't be carried out (too many under way, nobody could reach the colony, no room for the goods).
+// The main story (docs/design/story.md): "readLog" marks the found log `kind` (a StoryLogs defName) as read; "beginStory" starts the
+// chapter `kind` and "advanceStory" does every step of the one under way (dev commands).
 struct QuestCommand {
     std::string action;
     uint32_t quest = 0;
@@ -1073,7 +1086,8 @@ struct CommsCommand {
 // `item`, which is in its bag, goes on the ground where it stands. "DropAll": its bag is emptied there. Fails with the
 // reason in plain words (no body, dead, downed, too far, too heavy, not in the bag). "Wear": `item` in its bag is put on
 // (apparel) or taken in hand (a weapon); what it replaces drops where it stands. "Stow": a worn `item` goes into the bag.
-// "TakeOff": a worn `item` goes on the ground. "OffHand": `item`, a one-handed melee weapon in its bag or on its belt, is
+// "TakeOff": a worn `item` goes on the ground. "PutDown": `item`, worn, in hand, on its body or in its bag, goes on the
+// ground (the Workshop page hands gear to the bench that way). "OffHand": `item`, a one-handed melee weapon in its bag or on its belt, is
 // dual wielded in the left hand (with one in the right); "OffHandClear" stops that.
 struct InventoryCommand {
     Entity pawn = kNoEntity;
@@ -1226,8 +1240,8 @@ struct JetJumpCommand {
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked
 // at (x, y), nose along `yaw` radians, on side `faction` (1 the player's); the newest in `Sim::aircraft()`. Patrol: machine `id` takes off and circles (x, y), attacking enemies there. Return:
 // flies home and lands. Hold: parks (lands where it is). Mount: `pawn` gets on riding machine `id`. Dismount: `pawn`
-// gets off (it sets down first). Remove: takes machine `id` away.
-enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel };
+// gets off (it sets down first). Guard: robot `id` keeps to the post (x, y), facing `yaw` (robots.md). Remove: takes machine `id` away.
+enum class AircraftAction : uint8_t { Spawn, Patrol, Return, Hold, Mount, Dismount, Remove, Travel, Guard };
 struct AircraftCommand {
     AircraftAction action = AircraftAction::Spawn;
     std::string def;
@@ -1418,7 +1432,11 @@ struct MapCommand {
 // was and the weapons god mode gave are gone, wherever they are. Make (only while on): one run of `recipe` (a Recipes
 // defName) at work building `building` comes out beside it at once, nothing used up. Fails for Make while off, or a
 // recipe the building can't make.
-enum class GodModeAction : uint8_t { On, Off, Make };
+// Looking round the world (docs/design/dev-travel.md), whether god mode is on or not, sent to the colony's sim: SafeOn / SafeOff
+// (the main pawn can't be hurt), PeaceOn / PeaceOff (nobody turns hostile), Travel (the main pawn is on world tile `recipe`,
+// the number as text, at once; the colony's own tile is home). The tile goes in `recipe` so that saved commands keep their
+// form.
+enum class GodModeAction : uint8_t { On, Off, Make, SafeOn, SafeOff, PeaceOn, PeaceOff, Travel };
 struct GodModeCommand {
     GodModeAction action = GodModeAction::On;
     Entity pawn = kNoEntity;
@@ -1451,6 +1469,104 @@ struct RoadCommand {
     bool on = true;
 };
 
+// Departments and stock orders (docs/design/departments.md, sneed 2026-12-22: a colony of hundreds). `id` is the department's
+// (or the order's, for Order...). What the rest means by action:
+// SetUp: the suggested departments for the colony's size, with everyone placed. Create, Rename: `text` the name. Delete.
+// Work: `text` a WorkTypes defName, `value` its priority (0 off). Helps: `value` 0 or 1. Hour: `value` the hour, `value2` a
+// ScheduleKind. Shifts: `value`. Area: `value` the area's id (-1 Home, 0 none). Outfit: `value` its id (0: each their own).
+// Drugs: `text` a policy (empty: each their own). Rule: `text` a Skills defName (empty: anyone), `value` the lowest level,
+// `value2` whether people join by rule. Share: `value`. Head: `pawn` (kNoEntity: picked by itself). Join: `pawn` into `id`
+// (0: out). Match: `pawn` follows its department in everything again. Shift: `pawn`, `value`. Placing: `value` whether new
+// people are placed. EvenOut: people move from departments over their share to ones under it.
+// OrderAdd: `text` a Things defName, `value` how many, `value2` 1 for every 10 people. OrderSet: `value`, `value2` the same.
+// OrderRemove. OrderPause: `value` 0 or 1.
+// Auto assign: AutoAssign: `pawn` (kNoEntity: everyone; `value` 1: also those whose work the player set). AutoUndo: the last one is
+// taken back. AutoNew: `value` whether new people are assigned as they join. Ratio: `text` a role's name, `value` percent.
+enum class DepartmentAction : uint8_t {
+    SetUp, Create, Rename, Delete, Work, Helps, Hour, Shifts, Area, Outfit, Drugs, Rule, Share, Head, Join, Match, Shift, Placing, EvenOut,
+    OrderAdd, OrderSet, OrderRemove, OrderPause,
+    AutoAssign, AutoUndo, AutoNew, Ratio
+};
+struct DepartmentCommand {
+    DepartmentAction action = DepartmentAction::SetUp;
+    uint32_t id = 0;
+    Entity pawn = kNoEntity;
+    std::string text;
+    int value = 0;
+    int value2 = 0;
+};
+// What the player orders at a grave, pod, workshop or other building with an effect of its own (docs/design/facilities.md).
+// `action` is one of Facilities::actions(building); `pawn` who is sent, for the ones that need somebody.
+struct FacilityCommand {
+    Entity building = kNoEntity;
+    std::string action;
+    Entity pawn = kNoEntity;
+};
+
+// Resonance items and binders (docs/design/resonance.md, binders.md). `action`: "use" the item `target` (in the pawn's bag or
+// on the map), "raise" a dead machine, "mend" one of ours, "meditate", "stop"; or "machine:guard", "machine:follow",
+// "machine:recharge" and "machine:all" for the machine `target` (no pawn), "machines:..." for all. The colonist the player walks does it on the spot.
+struct SpecialOrderCommand {
+    Entity pawn = kNoEntity;
+    std::string action;
+    Entity target = kNoEntity;
+};
+// Makes a cleared place to explore the colony's own, to live in (docs/design/explore-sites.md "Claiming one").
+struct ClaimPlaceCommand {
+    int tile = -1;  // the world tile it is on; -1 for the colony's own map
+    CellPos cell;   // any cell of it, on that map
+};
+
+// Everything the player set in the quest tuning menu, in place of what was set before; empty: all back to normal
+// (docs/design/world-quests.md "The tuning menu"). Unknown knobs are dropped and values held to their range.
+struct QuestTuningCommand {
+    std::vector<QuestTune> set;
+};
+// The RTS command layer (sneed 2026-12-21, docs/design/squads.md, Squads.h). Enable / Disable turn it on or off (off lets
+// every squad go). Order: `pawns` become one squad with `goal` (Move, AttackMove and Hold need `cell`; Hold faces toward
+// `facing` when `hasFacing`, its area is `radius` metres, 0 for the rules'; Guard needs `guard`); the player's pawns are
+// drafted. Formation: their squads take `formation` and `spacing` (0 for the rules'). Disband: they leave their squads.
+// SetGroup: control group `group` (1 to 9) is bound to `pawns` (empty clears it).
+enum class SquadAction : uint8_t { Enable, Disable, Order, Formation, Disband, SetGroup };
+struct SquadCommand {
+    SquadAction action = SquadAction::Order;
+    std::vector<Entity> pawns;
+    uint8_t goal = 2;       // a SquadGoal: 0 None, 1 Move, 2 AttackMove, 3 Hold, 4 Guard, 5 FallBack
+    CellPos cell;
+    bool hasFacing = false;
+    CellPos facing;
+    float radius = 0.0f;
+    Entity guard = kNoEntity;
+    uint8_t formation = 0;  // a Formation: 0 Loose, 1 Line, 2 Column, 3 Wedge, 4 Box
+    float spacing = 0.0f;
+    int group = 0;
+};
+
+// Friendly factions that fight beside the colony (docs/design/allies.md, Allies.h). "ask": `faction` sends fighters against
+// the enemies on the map, for goodwill (`pay` "goodwill", allies only) or for silver ("silver"), a small, usual or large
+// group (`size` 0, 1, 2). "dismiss": those of `faction` here go home. `map` is the tile of the other map (the colony's attack
+// on a settlement), -1 the colony's own.
+struct AllyCommand {
+    int map = -1;
+    std::string action;
+    std::string faction;
+    std::string pay = "goodwill";
+    int size = 1;
+};
+
+// A commander for an army (docs/design/commander.md, Commander.h). Attack: `pawns` become one army that goes for `cell`: it
+// splits up, keeps some back, sends them where they are needed and pulls out when beaten. Defend: it holds `cell` the same
+// way. `style` is one of CommanderRules' styles (empty: it picks). Stop: the armies `pawns` are in end. RaidsOn / RaidsOff: big
+// raids get a commander or don't, all of them or those of `side`.
+enum class CommanderAction : uint8_t { Attack, Defend, Stop, RaidsOn, RaidsOff };
+struct CommanderCommand {
+    CommanderAction action = CommanderAction::Attack;
+    std::vector<Entity> pawns;
+    CellPos cell;
+    std::string style;
+    uint32_t side = 0;
+};
+
 // New commands go at the end: a save names a command by its place in this list.
 using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnCommand, TendPawnCommand,
                              SetWorkPriorityCommand, CreateStockpileCommand, RemoveZoneCellsCommand,
@@ -1478,7 +1594,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetNarratorCommand, FireIncidentCommand, ContractDiseaseCommand, StartStrategyRaidCommand,
                              ShipCommand, QuestCommand, AddOperationCommand, RemoveOperationCommand,
                              TakeDrugCommand, SetDrugPolicyCommand, SetDrugPolicyEntryCommand, StartVisitCommand,
-                             TradeCommand, AdjustGoodwillCommand, GiftCommand, ClimbCommand, AttuneCommand,
+                             TradeCommand, AdjustGoodwillCommand, GiftCommand, AssaultCommand, ClimbCommand, AttuneCommand,
                              LearnPowerCommand, CastPowerCommand, SetThermostatCommand, RepairGearCommand,
                              FitUpgradeCommand, CreateAreaCommand, PaintAreaCommand, DeleteAreaCommand,
                              AssignAreaCommand, SkipNightCommand, FastTravelCommand, CancelSkipCommand, CaravanCommand, RerollColonistCommand,
@@ -1493,7 +1609,10 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SetRepairCommand, MoveBuildingCommand, OutingCommand, DraftOrderCommand, MapCommand,
                              ThingMarkCommand,
                              SetRoofAreaCommand, GearChoiceCommand, RestoreZoneCommand, GodModeCommand,
-                             SetCombatOptionsCommand, RoadCommand>;
+                             SetCombatOptionsCommand, RoadCommand, DepartmentCommand, FacilityCommand,
+                             SpecialOrderCommand,
+                             ClaimPlaceCommand, QuestTuningCommand,
+                             SquadCommand, CommanderCommand, AllyCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

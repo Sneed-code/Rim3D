@@ -2,6 +2,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "EntryFxSubsystem.h"
 #include "HorizonSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
@@ -137,6 +138,14 @@ void FLandingFilm::Read(const colony::Def& Def)
 	SmokeTrail = IntroText(Def, "entry.smokeTrail", SmokeTrail);
 	bSparks = Def.flag("entry.sparks", bSparks);
 	bHaze = Def.flag("entry.haze", bHaze);
+	bEntryRules = Def.flag("entry.rules", bEntryRules);
+	if (Def.count("entry.speedMps") >= 2)
+	{
+		EntrySpeedTopMps = static_cast<float>(Def.numberAt("entry.speedMps", 0, EntrySpeedTopMps));
+		EntrySpeedEndMps = static_cast<float>(Def.numberAt("entry.speedMps", 1, EntrySpeedEndMps));
+	}
+	DebrisSpeedMps = IntroNumber(Def, "entry.debrisSpeedMps", DebrisSpeedMps);
+	DebrisHullK = IntroNumber(Def, "entry.debrisHullK", DebrisHullK);
 	BurnFrom = IntroNumber(Def, "burn.from", BurnFrom);
 	Jets = static_cast<int32>(IntroNumber(Def, "burn.jets", static_cast<float>(Jets)));
 	BurnTrail = IntroText(Def, "burn.trail", BurnTrail);
@@ -549,6 +558,22 @@ void UCrashIntroSubsystem::MakePlasma(FFaller& Faller)
 	{
 		return;
 	}
+	// Entry heating by the rules, shaped to the vehicle's own hull (UEntryFxSubsystem; sneed 2026-12-21: "the atmosphere
+	// entry is just a basic low poly fire thing ... this has to be a rule"). The shells and the Niagara box below are only
+	// drawn without its art.
+	UEntryFxSubsystem* EntryFx = GetWorld() ? GetWorld()->GetSubsystem<UEntryFxSubsystem>() : nullptr;
+	if (Film.bEntryRules && EntryFx && Faller.Mesh)
+	{
+		Faller.EntryHandle = EntryFx->Begin(Faller.Mesh, Faller.bMeteor ? 0.8f : 1.0f);
+		if (Faller.EntryHandle > 0)
+		{
+			if (Faller.bMeteor)
+			{
+				EntryFx->SetHullAtLeast(Faller.EntryHandle, Film.DebrisHullK);
+			}
+			return;
+		}
+	}
 	// The live plasma sheath (sneed 2026-12-10: "this needs to be realistic. use whatever niagara etc."): the landing's
 	// Niagara system on each pod's heat shield, ridden along with it.
 	const bool bNiagara = !Faller.bMeteor && Faller.Mesh && GIntroNiagara.GetValueOnGameThread() != 0 && !Film.PlasmaSystem.IsEmpty();
@@ -763,6 +788,7 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 		return;
 	}
 	UBlastFxSubsystem* Fx = World->GetSubsystem<UBlastFxSubsystem>();
+	UEntryFxSubsystem* EntryFx = World->GetSubsystem<UEntryFxSubsystem>();
 	USoundSubsystem* Sound = World->GetSubsystem<USoundSubsystem>();
 	UShooterFeelSubsystem* Feel = World->GetSubsystem<UShooterFeelSubsystem>();
 	const bool bFx = Fx && Fx->IsReady();
@@ -829,8 +855,16 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			Faller.Mesh->SetVisibility(true, true);
 			Faller.Mesh->SetWorldTransform(FTransform(Shield * Faller.Landed.GetRotation() * Shake, At, Faller.Landed.GetScale3D()));
 			// The fire peaks through the middle of the shot and dies down as it slows toward the cut.
-			const float Heat = FMath::Clamp(U / 0.12f, 0.0f, 1.0f) * FMath::Lerp(1.0f, 0.45f, FMath::Clamp((U - 0.7f) / 0.3f, 0.0f, 1.0f));
-			if (Faller.Cap || Faller.Plasma)
+			float Heat = FMath::Clamp(U / 0.12f, 0.0f, 1.0f) * FMath::Lerp(1.0f, 0.45f, FMath::Clamp((U - 0.7f) / 0.3f, 0.0f, 1.0f));
+			if (Faller.EntryHandle > 0 && EntryFx)
+			{
+				// By the rules: its true speed and height through the plunge (the shot itself moves slowly).
+				const float Speed = FMath::Lerp(Film.EntrySpeedTopMps, Film.EntrySpeedEndMps, FMath::Clamp(U, 0.0f, 1.0f));
+				const float Height = FMath::Lerp(Film.HighTopCm, Film.HighEndCm, FMath::Clamp(U, 0.0f, 1.0f)) / 100.0f;
+				EntryFx->SetFlight(Faller.EntryHandle, Way, Speed, Height);
+				Heat = EntryFx->GetPlasma(Faller.EntryHandle);
+			}
+			else if (Faller.Cap || Faller.Plasma)
 			{
 				UpdatePlasma(Faller, Heat * (0.9f + 0.1f * FMath::Sin(Seconds * 31.0f + Faller.SwayPhase)), At, Way, 1.0f, DeltaTime);
 			}
@@ -859,6 +893,11 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			// Down: the real one takes over where it stands, dust and dirt everywhere.
 			Faller.bDown = true;
 			++Impacts;
+			if (EntryFx && Faller.EntryHandle > 0)
+			{
+				EntryFx->End(Faller.EntryHandle);
+				Faller.EntryHandle = 0;
+			}
 			HandOver(Faller);
 			const FVector Ground = Faller.Landed.GetLocation();
 			if (Fx)
@@ -928,15 +967,20 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 		if (Faller.bMeteor)
 		{
 			// A burning chunk: its own glow, smaller and redder, and a smoke trail.
-			if (bFx)
+			if (Faller.EntryHandle > 0 && EntryFx)
+			{
+				// A chunk still burning as it streaks in: its glow, trail and smoke by the rules, at a meteor's speed.
+				EntryFx->SetFlight(Faller.EntryHandle, Way, Film.DebrisSpeedMps, static_cast<float>(At.Z) / 100.0f);
+			}
+			else if (bFx)
 			{
 				Fx->AddTrail(At, -Way, TEXT("missile"), DeltaTime);
 			}
-			if (Faller.Cap)
+			if (Faller.EntryHandle == 0 && Faller.Cap)
 			{
 				UpdatePlasma(Faller, 0.8f, At, Way, 0.7f, DeltaTime);
 			}
-			else if (bFx)
+			else if (Faller.EntryHandle == 0 && bFx)
 			{
 				Fx->AddFlames(At, static_cast<float>(Box.GetSize().Size2D()) * 0.6f, 120.0f, 1.75f, 2.5f, true, DeltaTime);
 			}
@@ -947,7 +991,8 @@ void UCrashIntroSubsystem::Tick(float DeltaTime)
 			continue;
 		}
 		// Below the fire now: the hot shield still trails smoke for the first part of the fall, the air roars past.
-		if (bFx && T < 0.45f && !Film.SmokeTrail.IsEmpty())
+		// With the rules the pod's own cooling hull smokes (UEntryFxSubsystem, from its world motion); else the old trail.
+		if (bFx && Faller.EntryHandle == 0 && T < 0.45f && !Film.SmokeTrail.IsEmpty())
 		{
 			Fx->AddTrail(At + FVector(0.0, 0.0, Box.Min.Z), -Way, Film.SmokeTrail, DeltaTime);
 		}
@@ -999,8 +1044,14 @@ void UCrashIntroSubsystem::Finish(bool bSkipped)
 	{
 		Sound->StopHeldLoops();  // nothing from the film plays on after it (sneed 2026-12-10: the landing sound kept looping)
 	}
+	UEntryFxSubsystem* EntryFx = World ? World->GetSubsystem<UEntryFxSubsystem>() : nullptr;
 	for (FFaller& Faller : Fallers)
 	{
+		if (EntryFx && Faller.EntryHandle > 0)
+		{
+			EntryFx->End(Faller.EntryHandle);  // before its parts attached to the stand-in go with it
+			Faller.EntryHandle = 0;
+		}
 		if (Faller.Plasma)
 		{
 			Faller.Plasma->DestroyComponent();

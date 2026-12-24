@@ -1,5 +1,6 @@
 // The work scanners, one per task name in the WorkTypes defs (docs/design/jobs.md).
 #include "ColonySim/Animals.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Jobs.h"
 
@@ -252,19 +253,21 @@ public:
                 return;
             }
             CellPos stand;
-            if (!jobs.construction().workCell(s.rect(), cellOf(at), stand)) {
+            if (jobs.builderPlace(site, pawn, nullptr) < 0 || !jobs.construction().workCell(s.rect(), cellOf(at), stand)) {
                 return;
             }
-            out.push_back(WorkCandidate{JobTarget{site, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand});
+            out.push_back(WorkCandidate{JobTarget{site, CellPos{}}, workGiverDistSq(at, pos), 0, 0, true, stand, true});
         });
     }
 
-    bool makeJob(JobSystem&, Entity, const WorkCandidate& candidate, Job& out) override {
+    bool makeJob(JobSystem& jobs, Entity pawn, const WorkCandidate& candidate, Job& out) override {
         out = Job{};
         out.type = JobType::BuildFrame;
         out.thing = candidate.target.thing;
-        out.cell = candidate.reach;
-        return true;
+        std::vector<CellPos> others;
+        out.count = jobs.builderPlace(out.thing, pawn, &others);
+        return out.count >= 0 &&
+               jobs.construction().buildCell(out.thing, cellOf(jobs.things().registry().get<Position>(pawn)), others, false, out.cell);
     }
 };
 
@@ -766,7 +769,7 @@ public:
         reg.view<const Thing, const Footprint, const Position>().each(
             [&](Entity bench, const Thing& thing, const Footprint&, const Position& pos) {
                 const ResearchBenchInfo* info = research->benchInfo(thing.def);
-                if (info == nullptr || pos.level != at.level || reg.all_of<ConstructionSite>(bench) ||
+                if (info == nullptr || pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(bench) ||
                     reg.all_of<MarkedForDeconstruct>(bench) || !research->benchCanWork(*info) ||
                     !jobs.buildingRuns(bench)) {
                     return;
@@ -841,7 +844,7 @@ private:
 
 // A pawn of the player's side with a body that thinks (a colonist): who doctors work on.
 bool medicalColonist(const entt::registry& reg, Entity pawn) {
-    if (!reg.all_of<Health, Position, Worker>(pawn) || reg.get<Health>(pawn).dead) {
+    if (!reg.all_of<Health, Position, Worker>(pawn) || reg.get<Health>(pawn).dead || reg.all_of<ColonyMech>(pawn)) {
         return false;
     }
     const Faction* faction = reg.try_get<Faction>(pawn);
@@ -881,6 +884,9 @@ public:
                 continue;
             }
             if (urgent && !bleeds) {
+                continue;
+            }
+            if (jobs.tooRiskyToReach(pawn, patient)) {
                 continue;
             }
             if (bleeds && !urgent) {
@@ -958,7 +964,7 @@ public:
         const entt::registry& reg = jobs.things().registry();
         const Position& at = reg.get<Position>(pawn);
         for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient)) {
+            if (patient == pawn || pos.level != at.level || !jobs.needsRescue(patient) || jobs.tooRiskyToReach(pawn, patient)) {
                 continue;
             }
             out.push_back(WorkCandidate{JobTarget{patient, CellPos{}}, workGiverDistSq(at, pos), 0, 0, false, CellPos{}});
@@ -1018,9 +1024,11 @@ public:
             return;
         }
         const Entity under = jobs.bedUnder(pawn);
-        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under))) {
-            // Already on a bed that will do: rest there.
-            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, cellOf(reg.get<Position>(pawn))});
+        const CellPos here = cellOf(reg.get<Position>(pawn));
+        if (under != kNoEntity && (!medicalOnly_ || jobs.isMedicalBed(under)) && !jobs.bedOccupied(here, pawn) &&
+            !jobs.reservedByOther(JobTarget{kNoEntity, here}, pawn)) {
+            // Already on a bed that will do: rest there. Not on top of whoever lies in it (it may only be walking over it).
+            out.push_back(WorkCandidate{JobTarget{under, CellPos{}}, 0.0f, 0, 0, true, here});
             return;
         }
         Entity bed = kNoEntity;
@@ -1181,7 +1189,7 @@ public:
         const Position& at = reg.get<Position>(pawn);
         reg.view<const Fuel, const Footprint, const Position>().each(
             [&](Entity building, const Fuel&, const Footprint& footprint, const Position& pos) {
-                if (pos.level != at.level || reg.all_of<ConstructionSite>(building) ||
+                if (pos.level != at.level || reg.any_of<ConstructionSite, Unowned>(building) ||
                     reg.all_of<MarkedForDeconstruct>(building) || !jobs.fuel().wantsFuel(building) ||
                     jobs.deliveryReservedByOther(building, pawn)) {
                     return;
@@ -1568,6 +1576,8 @@ std::vector<std::unique_ptr<WorkGiver>> makeWorkGivers() {
     addPodWorkGivers(givers);
     addEarthWorkGivers(givers);
     addRoofWorkGivers(givers);
+    addFacilityWorkGivers(givers);
+    addBurialWorkGivers(givers);
     givers.push_back(std::make_unique<RepairGearGiver>("RepairWeapons", "Weapons"));
     givers.push_back(std::make_unique<RepairGearGiver>("RepairApparel", "Apparel"));
     return givers;

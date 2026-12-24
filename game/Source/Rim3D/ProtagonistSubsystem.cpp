@@ -31,6 +31,7 @@
 #include "PawnSubsystem.h"
 #include "ProtagonistPawn.h"
 #include "SimPicking.h"
+#include "PowersPanelSubsystem.h"
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SoundSubsystem.h"
@@ -928,10 +929,11 @@ void UProtagonistSubsystem::Tick(float DeltaTime)
 			UColonyHudSubsystem* EscHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 			const UInventoryPanelSubsystem* EscInventory = GetWorld()->GetSubsystem<UInventoryPanelSubsystem>();
 			const ULettersSubsystem* EscLetters = GetWorld()->GetSubsystem<ULettersSubsystem>();
+			const UPowersPanelSubsystem* EscPowers = GetWorld()->GetSubsystem<UPowersPanelSubsystem>();
 			const UGunRangeSubsystem* EscRange = GetWorld()->GetSubsystem<UGunRangeSubsystem>();
 			if (EscHud && !EscHud->IsMainMenuOpen() && !EscHud->IsGameMenuBusy() && !(EscOrders && EscOrders->IsDirectBuilding()) &&
 				!(EscInventory && EscInventory->TakesEscape()) && !(EscLetters && EscLetters->TakesEscape()) &&
-				!(EscRange && EscRange->TakesEscape()))
+				!(EscRange && EscRange->TakesEscape()) && !(EscPowers && EscPowers->TakesEscape()))
 			{
 				// The game menu (the same one F10 opens, sneed 2026-12-03), in the middle of the screen, the game paused.
 				EscHud->SetGameMenuOpen(true);

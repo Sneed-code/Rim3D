@@ -1,5 +1,7 @@
 # Photoreal wall kits
 
+Big bases (only walls in line with a change are laid again; bounced light sees plain boxes): `big-bases.md`.
+
 sneed, 2026-12-14: "use neon to make the wood and stone walls of different types ... use astra for steel walls. i want
 good weathering looks on all, fine grain hyper realism", "25cm walls for wood, stone", "steel is 2cm with support frames
 for the riveted areas", "those frames are thin ... 5cm probably", and Astra-made sounds for steel walls breaking and
@@ -65,7 +67,8 @@ belongs to exactly one cell, so the walls of a long run together give one unbrok
 their boxes (it still draws a window's frame and glass). `UWallKitSubsystem` lays them again when the buildings change
 and draws every piece as an instance of its modelled mesh (scaled from the nominal size to the laid size), grouped in
 16-cell chunks per mesh, cut at the shown level. FBX import turns Blender -Y into Unreal +Y, so pieces get +180 degrees
-yaw (`WallKitImportYaw`). Pieces with a simple box block ragdolls, wrecks and thrown things. Console `WallKits.Enable 0`
+yaw (`WallKitImportYaw`). Pieces with a simple box block ragdolls, wrecks and thrown things. A wall being built or taken apart is laid as far as its work has got
+(`laidSoFar`, [build-stages.md](build-stages.md)). Console `WallKits.Enable 0`
 draws every wall the old way.
 
 ## Holes (with `wall-holes.md`)

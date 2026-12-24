@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
 
+#include "ColonySim/DrawBudget.h"
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 
@@ -33,9 +34,10 @@ struct FFireLightSlot
 	EFireLightKind Kind = EFireLightKind::Lamp;
 	FVector Position = FVector::ZeroVector;
 	FLinearColor Color = FLinearColor::White;
-	float Intensity = 0.0f;
+	float Intensity = 0.0f;  // at its full brightness (one just coming or going is fading)
 	float RadiusCm = 0.0f;
 	bool bShadows = false;
+	bool bLeaving = false;  // over Fire.MaxLights now, only fading out
 };
 
 /** What the particles are (each has its own mesh and colour). */
@@ -124,6 +126,7 @@ private:
 	/** A lamp the sim has lit, as read at the last light rebuild. */
 	struct FLamp
 	{
+		uint64 Key = 0;  // its building's entt id
 		FVector Position = FVector::ZeroVector;
 		/** Where its flames start (the building's ground plus the def's `visual.flame.lift`). */
 		FVector FlamePosition = FVector::ZeroVector;
@@ -223,6 +226,8 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UPointLightComponent>> Lights;
+	/** Which lamp, fire or burning pawn each of them is now. */
+	colony::draw::LightBudget LightBudget;
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> KeepMeshes;

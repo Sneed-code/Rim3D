@@ -49,6 +49,7 @@ namespace colony { class Map; }
  * horizon (the land past the map's edge to the horizon: from the edge, the overseer's height, high up, 5 km out; its GPU cost).
  * carry (sneed 2026-12-10: a carried body glued back to back on its carrier, with and without a jump pack; pictures).
  * jump (sneed 2026-11-28: the protagonist's jump standing, walking, running and sprinting; feet on the ground at the touchdown, no float or snap).
+ * bigbase (sneed 2026-12-22: 100 furnished rooms drawn the old way and the new way; frame, GPU and wall-change cost).
  * Optional: -SmokeTimeout=<seconds> (default 300) fails a run that hangs.
  * To add a test: write a Build<Name>Phases() and add a branch in OnWorldBeginPlay.
  * Run it with tools/smoke.ps1.
@@ -84,7 +85,11 @@ private:
 		/** Seconds into the measuring at which the screenshot is taken; under 0: a second in (or earlier in a short
 		 *  phase). For a phase whose result only shows late (the dismember phase: after the pieces have landed). */
 		float ScreenshotAt = -1.0f;
+		/** Optional: the warmup lasts until this is true, for at most kReadyWait more real seconds (then Verify says what
+		 *  is missing). For something made some frames later, such as a picture. */
+		TFunction<bool()> Ready;
 	};
+	static constexpr double kReadyWait = 60.0;
 
 	struct FFrameSample
 	{
@@ -114,12 +119,14 @@ private:
 	void BuildShuttlePhases();      // SmokeTestShuttle.cpp
 	void BuildAircraftPhases();     // SmokeTestAircraft.cpp
 	void BuildQuestsPhases();       // SmokeTestQuests.cpp
+	void BuildBindersPhases();      // SmokeTestBinders.cpp
 	void BuildShipPhases();         // SmokeTestShip.cpp
 	void BuildWorldMapPhases();     // SmokeTestWorldMap.cpp
 	void BuildFightsPhases();       // SmokeTestFights.cpp
 	void BuildHandsOnPhases();      // SmokeTestHandsOn.cpp
 	void BuildAnimalsPhases();      // SmokeTestAnimals.cpp
 	void BuildHolesPhases();        // SmokeTestHoles.cpp (holes and chunks shot and blown out of walls, docs/design/wall-holes.md)
+	void BuildBigBasePhases();      // SmokeTestBigBase.cpp (a very big base measured before and after, docs/design/big-bases.md)
 	void BuildWallsPhases();        // SmokeTestWalls.cpp (the photoreal wall kits laid, corners, lone ends, holes, docs/design/wall-kits.md)
 	void BuildBreakagePhases();     // SmokeTestBreakage.cpp (every pre-broken building model blown up, before and after pictures)
 	void BuildMechsPhases();        // SmokeTestMechs.cpp (the war machines' strikes and ragdoll wrecks)
@@ -139,6 +146,7 @@ private:
 	void BuildJumpPhases();         // SmokeTestJump.cpp
 	void BuildCarryPhases();        // SmokeTestCarry.cpp (a downed body glued back to back, walking to sprinting, with a jump pack)
 	void BuildInventoryPhases();    // SmokeTestInventory.cpp
+	void BuildProfilePhases();      // SmokeTestProfile.cpp
 	void BuildParkourPhases();      // SmokeTestParkour.cpp
 	void BuildMovesPhases();        // SmokeTestMoves.cpp
 	void BuildFirePhases();         // SmokeTestFire.cpp
@@ -146,6 +154,9 @@ private:
 	void BuildOutlandPhases();      // SmokeTestOutland.cpp
 	void BuildOtherMapPhases();     // SmokeTestOtherMap.cpp
 	void BuildShuttleTripPhases();  // SmokeTestShuttleTrip.cpp
+	void BuildScreensPhases();      // SmokeTestScreens.cpp (trip window, Defence window, mortar tiles)
+	void BuildDevTravelPhases();    // SmokeTestDevTravel.cpp (docs/design/dev-travel.md)
+	void BuildAlliesPhases();       // SmokeTestAllies.cpp (docs/design/allies.md)
 	void BuildFacesPhases();        // SmokeTestFaces.cpp
 	void BuildBodiesPhases();       // SmokeTestBodies.cpp
 	void BuildComparePhases();      // SmokeTestCompare.cpp
@@ -198,6 +209,12 @@ private:
 	TArray<FPhase> Phases;
 	int32 PhaseIndex = -1;
 	float PhaseTime = 0.0f;
+	/** The most phase time one frame may use up (s); 0 = all of it. A frame can freeze for seconds while the PC loads art
+	 *  or builds shaders: without this it swallows a phase of 1 to 3 s whole, before anything was drawn in it. Set by the
+	 *  tests with such short phases; they step the sim themselves, so nothing in them counts real seconds. */
+	float MaxPhaseStep = 0.0f;
+	double ReadyWaitStart = 0.0;
+	bool bPhaseReady = false;
 	bool bScreenshotTaken = false;
 	TArray<FFrameSample> Samples;
 	TArray<TSharedPtr<FJsonValue>> Results;

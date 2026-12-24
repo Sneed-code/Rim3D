@@ -5,5 +5,6 @@
   {"defName": "Cerebral", "label": "thinking games", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"]},
   {"defName": "Television", "label": "television", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"]},
   {"defName": "Telescope", "label": "stargazing through a telescope", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"]},
-  {"defName": "Music", "label": "music", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"], "note": "Royalty instruments and the Ideology drum."}
+  {"defName": "Music", "label": "music", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"], "note": "Royalty instruments and the Ideology drum."},
+  {"defName": "Chemical", "label": "drugs for fun", "source": "RimWorld wiki (Recreation)", "toleranceDecayPerDay": 0.1, "unverified": ["toleranceDecayPerDay"], "note": "Smoking round a burnbong."}
 ]

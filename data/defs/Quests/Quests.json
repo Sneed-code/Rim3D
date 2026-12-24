@@ -43,5 +43,16 @@
     "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
     "rewards": [{"thing": "ArchotechLeg", "count": [1, 1]}],
     "notes": "sneed 2026-12-04: archotech limbs are rare quest items (docs/design/artificial-limbs.md). Weight, day and points ours."
-  }
+  },
+  {
+    "defName": "SleeperShardCourier", "source": "ours", "label": "a Sleeper shard", "questType": "Defend",
+    "text": "Someone heard you mean to wake a Sleeper. A courier carrying a Sleeper shard, the mind a ship's computer core is built round, is an hour ahead of the war band that wants it. Hold them off and the shard is yours.",
+    "weight": 3.0, "earliestDay": 20, "minColonists": 3, "offerDays": [2, 4],
+    "needsResearch": "SleeperPersuasion", "notWhileOwned": ["SleeperShard", "ShipComputerCore"],
+    "faction": "Pirate", "points": [600, 1400], "delayHours": [6, 12], "deadlineHours": 24,
+    "rewards": [{"thing": "SleeperShard", "count": [1, 1]}],
+    "notes": "The sure way to the ship's computer core (docs/design/ship.md): RimWorld lets you buy a persona core's place for 1,500 silver once Starflight basics is done. Offered often, but only after Sleeper persuasion is researched and while the colony has neither a shard nor a core. Weight, day and points ours."
+  },
+  {"defName": "SeedCourier", "source": "ours", "label": "a resonant seed", "questType": "Defend", "text": "A pilgrim is carrying a resonant seed, the thing that wakes resonance in a person. A war band is on the pilgrim's heels. Shelter them until it is beaten and the seed is yours.", "weight": 1.0, "earliestDay": 10, "minColonists": 2, "offerDays": [2, 4], "notWhileOwned": ["ResonantSeed"], "faction": "Pirate", "points": [250, 900], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "ResonantSeed", "count": [1, 1]}], "notes": "The main way to resonance (docs/design/resonance.md). RimWorld gives a neuroformer as a quest reward every 45 to 60 days. Weight, day and points ours."},
+  {"defName": "BinderLinkRelic", "source": "ours", "label": "a binder link", "questType": "Defend", "text": "A salvager cut a binder link out of a Remnant wreck, and the machines' old owners want it back. Hide the salvager until the hunters are beaten and the link is yours.", "weight": 2.0, "earliestDay": 6, "minColonists": 1, "offerDays": [2, 4], "notWhileOwned": ["BinderLink"], "faction": "Pirate", "points": [150, 600], "delayHours": [6, 12], "deadlineHours": 24, "rewards": [{"thing": "BinderLink", "count": [1, 1]}], "notes": "The main way to machines of your own (docs/design/binders.md), RimWorld's mechanitor ship quest. Weight, day and points ours."}
 ]

@@ -40,6 +40,9 @@ block by block, with their sides in shade. The material itself:
   the terrain subsystem keeps one dynamic instance of the material for all chunks and `SetGroundWetness` sets it
   ([sky.md](sky.md)). Old generated materials without the input still work; the ground just does not get wet.
 
+**Mud, puddles and tracks** (2026-12-20): a fifth, scanned mud layer with a height map, puddles that fill and dry and
+tracks worn by walking come from a per-cell state texture: [ground-surface.md](ground-surface.md).
+
 The textures are free CC0 ones from Poly Haven and ambientCG, listed in `assets/terrain_textures.json`
 (`forrest_ground_01`, `coast_sand_01`, `gravel_embedded_concrete`, `rock_face_03`, 1k, with how many metres one
 repeat covers and a roughness). Neither the textures nor the generated material are in Git
@@ -154,7 +157,8 @@ dead leaves on open soil with fertility at least `minFertility`. Each cell tries
 `chancePoor` at the lowest fertility up to `chanceRich` on rich soil, times `underPlants` where a sim plant grows. None
 on built or levelled cells, under any building, or inside a roofed room; a chunk's cover is rebuilt with its plants and
 whenever its ground is. It is drawn out to `cullDistance` (45 m) and casts no shadow. `Terrain.GroundCover` (0 to 1,
-read at build) thins it for slower PCs.
+read at build) thins it for slower PCs, times the graphics option `Gfx.GroundCover` (Off 0, Low half, High all); changing
+either rebuilds the terrain.
 
 ### The `visual` field of a plant def
 

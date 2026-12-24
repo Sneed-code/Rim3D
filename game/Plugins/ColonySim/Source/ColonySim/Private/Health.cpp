@@ -5,6 +5,7 @@
 #include "ColonySim/Looks.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Traits.h"
 
@@ -147,6 +148,13 @@ public:
         float painFactor = 1.0f;  // multiplies the pawn's pain (drugs)
         float workSpeed = 1.0f;   // multiplies its global work speed
         float hunger = 1.0f;      // multiplies how fast its food falls
+        float meleeDamage = 1.0f;  // the rest: serums (Health::meleeFactor and on)
+        float moveSpeed = 1.0f;
+        float incomingDamage = 1.0f;
+        float fireDamage = 1.0f;
+        float healing = 1.0f;
+        bool calm = false;
+        bool chained = false;     // a holding platform's chains: it stays down
     };
     struct Hediff {
         float painPerSeverity = 0.0f;
@@ -386,6 +394,13 @@ std::vector<HealthModel::Stage> HealthModel::readStages(const Def& def, const st
         s.painFactor = static_cast<float>(def.number((at + ".painFactor").c_str(), 1.0));
         s.workSpeed = static_cast<float>(def.number((at + ".workSpeed").c_str(), 1.0));
         s.hunger = static_cast<float>(def.number((at + ".hunger").c_str(), 1.0));
+        s.meleeDamage = static_cast<float>(def.number((at + ".meleeDamage").c_str(), 1.0));
+        s.moveSpeed = static_cast<float>(def.number((at + ".moveSpeed").c_str(), 1.0));
+        s.incomingDamage = static_cast<float>(def.number((at + ".incomingDamage").c_str(), 1.0));
+        s.fireDamage = static_cast<float>(def.number((at + ".fireDamage").c_str(), 1.0));
+        s.healing = static_cast<float>(def.number((at + ".healing").c_str(), 1.0));
+        s.calm = def.flag((at + ".calm").c_str());
+        s.chained = def.flag((at + ".chained").c_str());
         flagged.push_back(std::move(f));
     }
     std::stable_sort(flagged.begin(), flagged.end(),
@@ -1310,9 +1325,20 @@ bool HealthSystem::downedAwake(Entity pawn) const {
     return reg.valid(pawn) && reg.all_of<Health>(pawn) && downedAwake(reg.get<Health>(pawn));
 }
 
+bool HealthSystem::barelyConscious(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    const int c = model_->consciousnessCapacity;
+    if (health == nullptr || c < 0 || static_cast<size_t>(c) >= health->capacities.size()) {
+        return false;
+    }
+    const HealthModel::Capacity& cap = model_->capacities[static_cast<size_t>(c)];
+    return cap.hasDownedBelow && health->capacities[static_cast<size_t>(c)] < cap.downedBelow;
+}
+
 bool HealthSystem::kill(Entity pawn, DeathCause cause) {
     entt::registry& reg = things_.registry();
-    if (!tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead) {
+    if (!tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead || (safe_ && safe_(pawn))) {
         return false;
     }
     Health& health = reg.get<Health>(pawn);
@@ -1390,6 +1416,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
     float painFactor = 1.0f;
     health.workSpeedFactor = 1.0f;
     health.hungerFactor = 1.0f;
+    health.meleeFactor = 1.0f;
+    health.moveBoost = 1.0f;
+    health.damageTaken = 1.0f;
+    health.fireTaken = 1.0f;
+    health.healBoost = 1.0f;
+    health.calmed = false;
+    health.chained = false;
     for (const EnvironmentHediff& env : health.environment) {
         const HealthModel::EnvironmentDef* def = model_->environmentOf(env.def);
         const int stage = def != nullptr ? HealthModel::stageIn(def->stages, env.severity) : -1;
@@ -1398,6 +1431,13 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             painFactor *= st.painFactor;
             health.workSpeedFactor *= st.workSpeed;
             health.hungerFactor *= st.hunger;
+            health.meleeFactor *= st.meleeDamage;
+            health.moveBoost *= st.moveSpeed;
+            health.damageTaken *= st.incomingDamage;
+            health.fireTaken *= st.fireDamage;
+            health.healBoost *= st.healing;
+            health.calmed = health.calmed || st.calm;
+            health.chained = health.chained || st.chained;
         }
     }
     health.pain = mechanical ? 0.0f : eval.pain / healthScale * painFactor * mods.painFactor * mods.debuffFactor;
@@ -1538,6 +1578,10 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
             // Downed by the torso or by a leg (lost, or under a quarter: sneed 2026-11-24 "if they lose a leg they crawl
             // and cannot fight"), and awake: it drags itself along; downed, it fights no more.
             health.crawls = (torsoDown || legDown) && !health.unconscious;
+            if (health.chained) {
+                shouldBeDown = true;  // and it can't drag itself off
+                health.crawls = false;
+            }
         }
         if (mechanical && !health.protagonist) {
             // sneed 2026-11-30: "machines never get downed. they just reach a point where they are eventually
@@ -1548,7 +1592,7 @@ void HealthSystem::derive(int bodyIndex, float healthScale, bool mechanical, con
         }
         return;
     }
-    shouldBeDown = health.pain > model_->painShock + painShockOffset;
+    shouldBeDown = health.chained || health.pain > model_->painShock + painShockOffset;
     for (size_t c = 0; c < model_->capacities.size(); ++c) {
         const HealthModel::Capacity& cap = model_->capacities[c];
         shouldBeDown = shouldBeDown || (cap.hasDownedBelow && health.capacities[c] < cap.downedBelow) ||
@@ -1588,7 +1632,9 @@ void HealthSystem::recompute(Entity pawn, Health& health, bool announce) {
         }
     }
 
-    if (!health.dead && cause != DeathCause::None) {
+    // Not while a save loads: whoever was about to die dies in the next step, as in the game that was saved, with its message,
+    // its body and its mourners.
+    if (!health.dead && cause != DeathCause::None && !restoring_) {
         die(pawn, health, cause, announce, wasDownedAwake);
     }
     if (!health.dead) {
@@ -1634,6 +1680,19 @@ void HealthSystem::refreshAll() {
         const bool downed = health.downed;
         recompute(entity, health, false);
         if (pending) {
+            health.downed = downed;
+            health.dirty = true;
+        }
+    }
+    restoring_ = false;
+}
+
+void HealthSystem::settlePending() {
+    restoring_ = true;
+    for (const auto [entity, health] : things_.registry().view<Health>().each()) {
+        if (health.dirty) {
+            const bool downed = health.downed;
+            recompute(entity, health, false);
             health.downed = downed;
             health.dirty = true;
         }
@@ -1738,7 +1797,7 @@ int healthGoInside(const HealthModel::Body& body, const std::vector<uint8_t>& go
 bool HealthSystem::applyDamage(Entity pawn, DefId damageType, float amount, int part, Rng& rng) {
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
-    if (kind == nullptr || reg.get<Health>(pawn).dead || !(amount > 0.0f) || !damageType.valid() ||
+    if (kind == nullptr || (safe_ && safe_(pawn)) || reg.get<Health>(pawn).dead || !(amount > 0.0f) || !damageType.valid() ||
         damageType.value >= model_->damageTypes.size() || !model_->damageTypes[damageType.value].valid) {
         return false;
     }
@@ -1765,7 +1824,7 @@ bool HealthSystem::applyDamage(Entity pawn, DefId damageType, float amount, int 
 bool HealthSystem::applyHit(Entity pawn, DefId damageType, float amount, int part, bool tear) {
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
-    if (kind == nullptr || (reg.get<Health>(pawn).dead && !takesCorpseHits(pawn)) || !(amount > 0.0f) || !damageType.valid() ||
+    if (kind == nullptr || (safe_ && safe_(pawn)) || (reg.get<Health>(pawn).dead && !takesCorpseHits(pawn)) || !(amount > 0.0f) || !damageType.valid() ||
         damageType.value >= model_->damageTypes.size() || !model_->damageTypes[damageType.value].valid || part < 0) {
         return false;
     }
@@ -1815,6 +1874,13 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
     }
     if (traits_ != nullptr) {
         amount *= traits_->of(pawn).damageFactor;  // Tough
+    }
+    amount *= health.damageTaken;  // metalblood serum
+    if (health.fireTaken != 1.0f && model_->defs.get(damageType).text("mix.sub") == "Fire") {
+        amount *= health.fireTaken;
+    }
+    if (talents_ != nullptr) {
+        amount *= static_cast<float>(talents_->statFactor(pawn, "damageTaken"));
     }
     const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
     // Artificial limbs (artificial-limbs.md): a hit on a part an artificial one stands for (the hand of a mechanical arm)
@@ -2012,7 +2078,7 @@ bool HealthSystem::hitPart(Entity pawn, DefId damageType, float amount, int targ
 bool HealthSystem::blastTear(Entity pawn, int part, float amount) {
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
-    if (kind == nullptr || part < 0 || !(amount > 0.0f) || model_->dismemberBlastTear <= 0.0f) {
+    if (kind == nullptr || (safe_ && safe_(pawn)) || part < 0 || !(amount > 0.0f) || model_->dismemberBlastTear <= 0.0f) {
         return false;
     }
     Health& health = reg.get<Health>(pawn);
@@ -2043,7 +2109,7 @@ bool HealthSystem::blastTear(Entity pawn, int part, float amount) {
 bool HealthSystem::severAt(Entity pawn, int part) {
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = reg.valid(pawn) ? healthKindOf(*model_, reg, pawn) : nullptr;
-    if (kind == nullptr || part < 0) {
+    if (kind == nullptr || part < 0 || (safe_ && safe_(pawn))) {
         return false;
     }
     Health& health = reg.get<Health>(pawn);
@@ -2580,6 +2646,9 @@ bool HealthSystem::setEnvironmentSeverity(Entity pawn, DefId hediff, float sever
         return false;
     }
     severity = std::max(0.0f, severity);
+    if (def->lethal > 0.0f && safe_ && safe_(pawn)) {
+        severity = std::min(severity, environmentSeverity(pawn, hediff));  // a deadly one never gets worse
+    }
     auto it = std::find_if(health.environment.begin(), health.environment.end(),
                            [&](const EnvironmentHediff& e) { return e.def == hediff; });
     const bool had = it != health.environment.end();
@@ -2607,10 +2676,28 @@ bool HealthSystem::setEnvironmentSeverity(Entity pawn, DefId hediff, float sever
     return true;
 }
 
+void HealthSystem::makeWell(Entity pawn) {
+    entt::registry& reg = things_.registry();
+    if (!tracks(pawn) || !reg.all_of<Health>(pawn) || reg.get<Health>(pawn).dead) {
+        return;
+    }
+    Health& health = reg.get<Health>(pawn);
+    std::erase_if(health.injuries, [&](const Injury& injury) { return !model_->hediffs[injury.hediff.value].permanent; });
+    for (MissingPart& lost : health.missing) {
+        lost.tendQuality = std::max(lost.tendQuality, 1.0f);  // the stump no longer bleeds
+    }
+    health.bloodLoss = 0.0f;
+    health.bleedStoppedAt = -1;
+    std::erase_if(health.environment, [&](const EnvironmentHediff& e) { return environmentLethalSeverity(e.def) > 0.0f; });
+    health.diseases.clear();
+    std::fill(health.zoneOverkill.begin(), health.zoneOverkill.end(), 0.0f);
+    recompute(pawn, health, true);
+}
+
 bool HealthSystem::addInjury(Entity pawn, int part, DefId hediff, float severity) {
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
-    if (kind == nullptr || !hediff.valid() || hediff.value >= model_->hediffs.size() || severity <= 0.0f) {
+    if (kind == nullptr || (safe_ && safe_(pawn)) || !hediff.valid() || hediff.value >= model_->hediffs.size() || severity <= 0.0f) {
         return false;
     }
     Health& health = reg.get<Health>(pawn);
@@ -2815,7 +2902,7 @@ bool HealthSystem::contract(Entity pawn, DefId disease, float severity, int part
     entt::registry& reg = things_.registry();
     const HealthModel::Kind* kind = healthKindOf(*model_, reg, pawn);
     const HealthModel::DiseaseDef* def = model_->diseaseOf(disease);
-    if (kind == nullptr || def == nullptr) {
+    if (kind == nullptr || def == nullptr || (safe_ && safe_(pawn))) {
         return false;
     }
     Health& health = reg.get<Health>(pawn);
@@ -3023,6 +3110,9 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
     constexpr float kSecondsPerDayF = static_cast<float>(kSecondsPerDay);
     for (const Entity pawn : active_) {
         Health& health = reg.get<Health>(pawn);
+        if (paused_ && paused_(pawn)) {
+            continue;
+        }
         if (health.dirty) {
             recompute(pawn, health, true);
         }
@@ -3034,10 +3124,11 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         // recovers slowly when it is not.
         // Body zones: once the bleeding stops (every bleeding zone patched), blood comes back at bloodRegenPerSecond after
         // bloodRegenDelaySeconds (real seconds, so steps).
+        const bool safe = safe_ && safe_(pawn);
         const bool zoned = !health.zones.empty();
         const float unconsciousLoss = 1.0f - model_->bloodUnconscious / model_->bloodMax;
         const bool lowBefore = zoned && health.bloodLoss >= unconsciousLoss;
-        if (health.bleedPerDay >= model_->bleedMinForBloodLoss) {
+        if (!safe && health.bleedPerDay >= model_->bleedMinForBloodLoss) {
             health.bloodLoss += health.bleedPerDay * model_->bloodPerDayPerBleed / kSecondsPerDayF;
             health.bleedStoppedAt = -1;
         } else if (zoned) {
@@ -3061,7 +3152,7 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
         }
 
         // Wounds turning infected and diseases moving on, once an update interval (each pawn at its own offset).
-        if ((!health.diseases.empty() || !health.injuries.empty()) &&
+        if (!safe && (!health.diseases.empty() || !health.injuries.empty()) &&
             (seconds + static_cast<int64_t>(entt::to_integral(pawn))) % model_->diseaseUpdate == 0) {
             updateDiseases(pawn, health, seconds);
             if (health.dead) {
@@ -3078,7 +3169,8 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                 const HealthModel::Body& body = model_->bodies[static_cast<size_t>(kind->body)];
                 const int64_t delay = static_cast<int64_t>(model_->healDelaySeconds * model_->stepsPerRealSecond);
                 const float keep =
-                    std::max(0.0f, 1.0f - model_->healPerSecond * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f));
+                    std::max(0.0f, 1.0f - model_->healPerSecond * health.healBoost * (asleep_ && asleep_(pawn) ? model_->healAsleepFactor : 1.0f) *
+                                              (talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "healSpeed")) : 1.0f));
                 bool healedAny = false;
                 for (size_t i = 0; i < health.injuries.size();) {
                     Injury& injury = health.injuries[i];
@@ -3146,7 +3238,7 @@ void HealthSystem::step(int64_t seconds, uint64_t seed) {
                 rate *= genes->effects.woundHealing;
             }
             rate *= mealHealFactor(pawn, seconds);
-            injury.severity -= rate * model_->healFactor;
+            injury.severity -= rate * health.healBoost * model_->healFactor;
             if (injury.severity <= 0.0f) {
                 const Injury healed = injury;
                 health.injuries.erase(health.injuries.begin() + static_cast<std::ptrdiff_t>(pick));

@@ -1,0 +1,56 @@
+[
+  {
+    "defName": "BinderRules",
+    "source": "RimWorld wiki (Mechanitor, Mechlink, Mechanoid creation)",
+    "linkBandwidth": 6,
+    "feralAfterDays": 1,
+    "feralMtbDays": 10,
+    "raiseSeconds": 3600,
+    "raisedEnergy": 0.25,
+    "speedBase": 0.8,
+    "speedPerLevel": 0.1,
+    "speedMax": 2.8,
+    "mendStepsPerPoint": 60,
+    "mendMinEnergy": 0.02,
+    "missingPartPoints": 20,
+    "followGuardM": 15,
+    "classes": [
+      {
+        "core": "MechCoreMedium",
+        "steel": 50,
+        "mendEnergy": 0.33
+      },
+      {
+        "core": "MechCoreLight",
+        "steel": 25,
+        "mendEnergy": 0.66
+      },
+      {
+        "core": "MechCoreHeavy",
+        "steel": 100,
+        "mendEnergy": 0.2
+      },
+      {
+        "core": "MechCoreBreacher",
+        "steel": 100,
+        "mendEnergy": 0.2
+      },
+      {
+        "core": "MechCoreSuperheavy",
+        "steel": 150,
+        "mendEnergy": 0.33
+      }
+    ],
+    "note": "docs/design/binders.md. raiseSeconds is steps of work at 100% speed (30 a real second at 1x, so two real minutes); RimWorld resurrects in a gestator in 2 days, ours by hand on the spot. The steel, the energy mending takes (a share of the battery per 100 hit points), the work speed by Crafting, the 6 bandwidth and the feral odds are RimWorld's. The first class is for a machine with another core.",
+    "ours": [
+      "raiseSeconds",
+      "raisedEnergy",
+      "mendMinEnergy",
+      "missingPartPoints",
+      "followGuardM"
+    ],
+    "unverified": [
+      "mendStepsPerPoint"
+    ]
+  }
+]

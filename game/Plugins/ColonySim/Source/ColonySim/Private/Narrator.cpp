@@ -268,12 +268,17 @@ int64_t NarratorSystem::lastFired(const std::string& name) const {
     return -1;
 }
 
+NarratorSystem::Pace NarratorSystem::paceOf(const Incident& inc) const {
+    return inc.name == "QuestOffer" && questPace_ ? questPace_() : Pace{inc.earliestDay, inc.cooldownDays, baseWeight(inc)};
+}
+
 bool NarratorSystem::canHappen(const Incident& inc) const {
-    if (!hasWorker(inc.name) || day() < inc.earliestDay || raids_.colonistCount() < inc.minColonists) {
+    const Pace pace = paceOf(inc);
+    if (!hasWorker(inc.name) || day() < pace.earliestDay || raids_.colonistCount() < inc.minColonists) {
         return false;
     }
     const int64_t last = lastFired(inc.name);
-    const auto cooldown = static_cast<int64_t>(static_cast<double>(inc.cooldownDays) * static_cast<double>(kSecondsPerDay));
+    const auto cooldown = static_cast<int64_t>(static_cast<double>(pace.cooldownDays) * static_cast<double>(kSecondsPerDay));
     return last < 0 || now() - last >= cooldown;
 }
 
@@ -282,7 +287,7 @@ float NarratorSystem::weight(const std::string& name) const {
     if (inc == nullptr || !canHappen(*inc)) {
         return 0.0f;
     }
-    return std::max(0.0f, baseWeight(*inc) * (inc->populationScaled ? populationFactor() : 1.0f));
+    return std::max(0.0f, paceOf(*inc).baseChance * (inc->populationScaled ? populationFactor() : 1.0f));
 }
 
 float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
@@ -305,6 +310,10 @@ float NarratorSystem::pointsFor(const Incident& inc, float points, bool roll) {
 }
 
 bool NarratorSystem::happen(const Incident& inc, float points, bool forced, std::string& error) {
+    if (peace_ && (inc.category == IncidentCategory::ThreatBig || inc.category == IncidentCategory::ThreatSmall)) {
+        error = "nobody turns hostile (Developer options), so no " + inc.label;
+        return false;
+    }
     IncidentWorker* worker = nullptr;
     for (auto& [name, w] : workers_) {
         if (name == inc.name && w) {

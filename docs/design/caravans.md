@@ -72,6 +72,11 @@ Section `caravans` 1: the next id, then each caravan with its state, members (pa
 tries, path ticket), items, tiles, path, progress, cost, exit cell and when it formed. `CaravanMember`
 is rebuilt from it.
 
+## On screen
+
+The world map's Travel part and trip window form, send, redirect, stop and bring home caravans:
+[travel-screen.md](travel-screen.md).
+
 ## Not yet (in BACKLOG.md)
 
 Hauling goods to the exit (packing is instant), animals and pack animals, food rotting and temperature

@@ -100,6 +100,8 @@ public:
     // The temperature of a cell: its room's if it is in an enclosed room under a roof, else (the
     // outdoors, a room with an open roof) the outdoor temperature. A door is the mean of its sides.
     float temperatureAt(CellPos cell);
+    // Whether anywhere at all can be between the two: false saves searching the map cell by cell.
+    bool mayBeBetween(float low, float high);
     // What a pawn feels: the temperature at the cell it stands in.
     float ambientOf(Entity pawn);
     // A room's temperature; the outdoor temperature for the outdoors and for ids that are gone.

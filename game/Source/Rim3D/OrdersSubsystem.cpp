@@ -34,8 +34,10 @@
 #include "ColonyHudSubsystem.h"
 #include "LevelsSubsystem.h"
 #include "BlueprintSubsystem.h"
+#include "DefensePanelSubsystem.h"
 #include "OverseerPawn.h"
 #include "OverseerSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
@@ -327,6 +329,7 @@ namespace
 			case EOrderTool::BlueprintArea: return TEXT("BlueprintArea");
 			case EOrderTool::BlueprintPaste: return TEXT("BlueprintPaste");
 			case EOrderTool::Road: return TEXT("Road");
+			case EOrderTool::PanelPick: return TEXT("PanelPick");
 			case EOrderTool::RoofArea: return TEXT("RoofArea");
 			case EOrderTool::NoRoofArea: return TEXT("NoRoofArea");
 			case EOrderTool::ClearRoofArea: return TEXT("ClearRoofArea");
@@ -964,6 +967,10 @@ bool UOrdersSubsystem::HandleSlateKey(const FKey& Key, bool bCtrl)
 	{
 		return false;  // typing a name (a blueprint, a search): the keys are the text box's
 	}
+	if (HandleSquadKey(Key, bCtrl))
+	{
+		return true;  // control groups, or dropping an armed squad goal (OrdersSquads.cpp)
+	}
 	if (Key == EKeys::Escape)
 	{
 		// An open right-click menu first, as the camera pawn does; then the menus all at once.
@@ -1226,7 +1233,7 @@ bool UOrdersSubsystem::HandleSlateLeftButton(bool bPressed, const FVector2D& Scr
 	if (bPressed)
 	{
 		FVector2D Pixel;
-		if (CVarOrdersClickFirst.GetValueOnGameThread() == 0 || Tool == EOrderTool::None || !IsOverseerActive() || bMouseOverUi || !ScreenToViewport(ScreenSpace, Pixel))
+		if (CVarOrdersClickFirst.GetValueOnGameThread() == 0 || (Tool == EOrderTool::None && SquadPick == EOrdersSquadPick::None) || !IsOverseerActive() || bMouseOverUi || !ScreenToViewport(ScreenSpace, Pixel))
 		{
 			return false;
 		}
@@ -1308,6 +1315,10 @@ FSimPick UOrdersSubsystem::PickGroundAt(const FVector2D& Screen) const
 
 bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 {
+	if (SquadPick != EOrdersSquadPick::None && Tool == EOrderTool::None && IsOverseerActive() && HandleSquadPick(Screen))
+	{
+		return true;  // a squad goal armed in the squad panel (OrdersSquads.cpp)
+	}
 	if (Tool == EOrderTool::None || !IsOverseerActive())
 	{
 		UE_LOG(LogOrders, Verbose, TEXT("Left press at (%.0f, %.0f): no tool in hand (tool %s, overseer %s)"), Screen.X, Screen.Y,
@@ -1315,6 +1326,16 @@ bool UOrdersSubsystem::HandleLeftPressed(const FVector2D& Screen)
 		return false;
 	}
 	const FSimPick Pick = PickGroundAt(Screen);
+	if (Tool == EOrderTool::PanelPick)
+	{
+		const UOverseerSubsystem* Overseer = GetWorld()->GetSubsystem<UOverseerSubsystem>();
+		const AOverseerPawn* Camera = Overseer ? Overseer->GetOverseerPawn() : nullptr;
+		if (UDefensePanelSubsystem* Defence = GetWorld()->GetSubsystem<UDefensePanelSubsystem>())
+		{
+			Defence->HandlePick(Camera ? Camera->PickAtScreenPosition(Screen) : FSimPick(), Pick);
+		}
+		return true;
+	}
 	UE_LOG(LogOrders, Log, TEXT("Left press at (%.0f, %.0f): tool %s, ground %s"), Screen.X, Screen.Y, OrdToolName(Tool),
 		Pick.Kind == ESimPickKind::Cell ? *FString::Printf(TEXT("cell %d, %d, %d"), Pick.Cell.x, Pick.Cell.y, Pick.Cell.level) : TEXT("none"));
 	if (Tool == EOrderTool::Road && Pick.Kind == ESimPickKind::Cell)
@@ -1364,6 +1385,12 @@ bool UOrdersSubsystem::HandleRightClick(const FVector2D& Screen)
 	if (Tool != EOrderTool::None || bDragging)
 	{
 		CancelTool();
+		return true;
+	}
+	if (SquadPick != EOrdersSquadPick::None)
+	{
+		SquadPick = EOrdersSquadPick::None;
+		Say(TEXT("Squad order dropped"));
 		return true;
 	}
 	USimSubsystem* Bridge = GetBridge();
@@ -1477,7 +1504,7 @@ namespace
 			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("Earthworks"), TEXT("digging")},
 			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
-			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("Strip"), TEXT("stripping")},
+			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("Strip"), TEXT("stripping")},
 			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},
 			{TEXT("ClearSnow"), TEXT("clearing")}, {TEXT("ExtinguishFires"), TEXT("putting out")}, {TEXT("TendPatients"), TEXT("tending")},
 			{TEXT("Rescue"), TEXT("rescuing")}, {TEXT("FeedPatients"), TEXT("feeding")}, {TEXT("Research"), TEXT("researching at")},
@@ -1800,6 +1827,8 @@ int32 UOrdersSubsystem::EndDrag(colony::CellPos Cell)
 				Blueprints->PasteAt(Cell);
 			}
 			break;
+		case EOrderTool::PanelPick:
+			break;  // the press itself was the pick
 		case EOrderTool::Stockpile:
 			Submit(colony::CreateStockpileCommand{Rect, colony::StoragePriority::Normal});
 			Say(FString::Printf(TEXT("Stockpile zone %d x %d"), Rect.sizeX, Rect.sizeY));
@@ -2516,7 +2545,9 @@ void UOrdersSubsystem::SelectedColonists(const USimSubsystem& Bridge, TArray<con
 	for (const colony::Entity Thing : Things)
 	{
 		const colony::ThingView* View = Bridge.GetCurrentSnapshot().find(Thing);
-		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead && Bridge.GetSim()->colonistOf(View->id))
+		// The colony's machines take move and attack orders like drafted colonists (docs/design/binders.md).
+		if (View && View->category == colony::ThingCategory::Pawn && View->faction == 1 && !View->dead &&
+			(Bridge.GetSim()->colonistOf(View->id) || PowersPanel::IsColonyMachine(*Bridge.GetSim(), View->id)))
 		{
 			Out.Add(View);
 		}
@@ -2527,7 +2558,8 @@ bool UOrdersSubsystem::SetDraft(colony::Entity Pawn, bool bDraft)
 {
 	USimSubsystem* Bridge = GetBridge();
 	const colony::ThingView* View = Bridge ? Bridge->GetCurrentSnapshot().find(Pawn) : nullptr;
-	if (!View || View->drafted == bDraft)
+	if (!View || View->drafted == bDraft || (Bridge->GetSim() && PowersPanel::IsColonyMachine(*Bridge->GetSim(), Pawn) &&
+		!PowersPanel::IsWorkerMachine(*Bridge->GetSim(), Pawn)))  // war machines are always on duty
 	{
 		return false;
 	}
@@ -2673,6 +2705,22 @@ bool UOrdersSubsystem::OrderMoveSelected(colony::CellPos Cell)
 	{
 		return false;
 	}
+	// Squad command on (OrdersSquads.cpp): the drafted ones march there as one squad in formation, however many.
+	if (Bridge && IsSquadCommandOn(*Bridge))
+	{
+		colony::SquadCommand Command;
+		Command.action = colony::SquadAction::Order;
+		Command.goal = static_cast<uint8_t>(colony::SquadGoal::Move);
+		Command.cell = Cell;
+		Command.formation = static_cast<uint8_t>(SquadFormation);
+		for (const colony::Entity Pawn : Drafted)
+		{
+			Command.pawns.push_back(Pawn);
+		}
+		Submit(Command);
+		FlushIfPaused();
+		return true;
+	}
 	// Several go to cells side by side round the one clicked (the first on it), so they don't all stand in one spot.
 	static const int32 OrdSpread[][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {-1, -1}, {1, -1}, {-1, 1}, {2, 0}, {-2, 0}, {0, 2}, {0, -2},
 		{2, 1}, {-2, -1}, {1, 2}, {-1, -2}, {2, -1}, {-2, 1}, {1, -2}, {-1, 2}, {2, 2}, {-2, -2}, {2, -2}, {-2, 2}};
@@ -2752,14 +2800,15 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		const bool bPerson = Sim->colonistOf(Target.id) != nullptr || Sim->looksOf(Target.id) != nullptr;
 		// Animals are never taken prisoner (sneed 2026-12-10: "remove the ability to capture animals, you can't anyway").
 		const bool bAnimal = Target.lifeStage >= 0;
-		if (!bOurs && !Target.downed && !Target.prisoner && !Target.visitor)
+		// One who came to help is never attacked by a stray click: the menu asks.
+		if (!bOurs && !Target.ally && !Target.downed && !Target.prisoner && !Target.visitor)
 		{
 			return OrderAttackSelected(Target.id);  // an enemy on its feet: attacked at once, as before
 		}
 		if (Target.downed)
 		{
 			Add(FString::Printf(TEXT("Rescue %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Rescue));
-			if ((!bOurs || bPerson) && !bAnimal)
+			if ((!bOurs || bPerson) && !Target.ally && !bAnimal)
 			{
 				Add(FString::Printf(TEXT("Capture %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Capture));
 			}
@@ -2768,11 +2817,11 @@ bool UOrdersSubsystem::OpenDraftMenu(USimSubsystem& Bridge, const colony::ThingV
 		{
 			Add(FString::Printf(TEXT("Tend %s's wounds"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Tend));
 		}
-		if (!Target.downed && bPerson && !Target.prisoner)
+		if (!Target.downed && bPerson && !Target.ally && !Target.prisoner)
 		{
 			Add(FString::Printf(TEXT("Arrest %s"), *Name), 1 + static_cast<int32>(colony::DraftOrder::Arrest));
 		}
-		Add(FString::Printf(TEXT("Attack %s"), *Name), 0);
+		Add(Target.ally ? FString::Printf(TEXT("Attack %s (they came to help you)"), *Name) : FString::Printf(TEXT("Attack %s"), *Name), 0);
 	}
 	else if (Target.category == colony::ThingCategory::Building && Target.maxHitPoints > 0)
 	{
@@ -2913,6 +2962,7 @@ void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 		Alarm();
 	}
 	ColonyHud::Tip(bAnyUndrafted ? TEXT("Draft every colonist") : TEXT("Send every colonist back to work"));
+	DrawSquadToggle(Bridge);
 }
 
 void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
@@ -3562,9 +3612,9 @@ void UOrdersSubsystem::DrawWorkSpot(const colony::CellPos& Spot, const colony::C
 void UOrdersSubsystem::DrawDragOutline(const USimSubsystem& Bridge) const
 {
 	UWorld* World = GetWorld();
-	if (Tool == EOrderTool::None || Tool == EOrderTool::BlueprintPaste || !bHasHover)
+	if (Tool == EOrderTool::None || Tool == EOrderTool::BlueprintPaste || Tool == EOrderTool::PanelPick || !bHasHover)
 	{
-		return;  // the paste's ghost is UBlueprintSubsystem's
+		return;  // the paste's ghost is UBlueprintSubsystem's, the pick's rings UDefensePanelSubsystem's
 	}
 	if (Tool == EOrderTool::Build)
 	{
@@ -4043,6 +4093,7 @@ void UOrdersSubsystem::DrawPanels(USimSubsystem& Bridge)
 	}
 	// The picked zone's settings, above the Build menu (or the bar).
 	DrawZonePanel(Bridge, Scale);
+	DrawSquadPanel(Bridge, Scale);
 	DrawDragCounts(Bridge);
 	DrawWallCounts(Bridge);
 	DrawCoolerArrows(Bridge);

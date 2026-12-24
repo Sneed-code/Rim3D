@@ -80,6 +80,10 @@ struct Recipe {
     // put down on the bench's landing pad, or the share of a damaged machine's hit points it mends there.
     DefId aircraft;
     float repairAircraft = 0.0f;
+    // The machine workshop (docs/design/facilities.md): the friendly machine a gestator grows from the bill (a Things def), and
+    // for how many days.
+    DefId mech;
+    float growDays = 1.0f;
     // Cuts up a corpse (N2, docs/design/hunting.md): the ingredient is a dead animal, not a stack of items, and the products
     // (meat and leather) come from the animal's def. "Until you have" counts the raw meat on the map.
     bool butcher = false;

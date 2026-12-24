@@ -1,0 +1,22 @@
+[
+ {
+  "defName": "AssaultRules",
+  "source": "ours, except pointsPerDefender (settlements.md)",
+  "thinkEverySeconds": 10,
+  "lineRadius": [1.0, 0.5, 0.0],
+  "wallInset": 2,
+  "holdLeash": 6.0,
+  "fallBackBelow": [0.6, 0.35],
+  "breachRatio": 1.5,
+  "routBelow": 0.2,
+  "reinforceRangeTiles": 8,
+  "reinforceMaxGroups": 2,
+  "reinforceHoursPerTile": 2.0,
+  "reinforceMinHours": 2.0,
+  "pointsPerDefender": 130,
+  "reinforceStrength": 0.5,
+  "allyArriveHours": 1.0,
+  "ours": ["thinkEverySeconds", "lineRadius", "wallInset", "holdLeash", "fallBackBelow", "breachRatio", "routBelow", "reinforceRangeTiles", "reinforceMaxGroups", "reinforceHoursPerTile", "reinforceMinHours", "reinforceStrength", "allyArriveHours"],
+  "notes": "RimWorld has no defence commander for a settlement: its defenders stand about the base and fight where they are, and no other settlement sends help. Ours: the garrison holds three lines (the wall, an inner ring at half the base's size, the keep in the middle), spread over the points of its line that face the attackers; a line falls when fewer than fallBackBelow of the defenders who took it up still stand, or attackers inside it outnumber them breachRatio to one; below routBelow of the garrison the rest run. Settlements of the faction within reinforceRangeTiles send up to reinforceMaxGroups groups, each worth reinforceStrength of the garrison's points, reinforceHoursPerTile hours a tile away (never sooner than reinforceMinHours). Friends asked for help (AllyRules) walk in allyArriveHours later at the side the colony attacked from."
+ }
+]

@@ -80,7 +80,8 @@ makes the sim `interrupt` it), and the cell under it keeps a fire going (a burni
 ground alight, as the wiki says). A downed pawn burns until it is put out or it burns out: it can
 die of it. Beating out the fire under a pawn puts it out too (`PawnFireOut`).
 
-**Panic.** A burning pawn that isn't downed, drafted or player-controlled does not think: each time it has
+**Panic.** Being on fire comes before drafting, fighting and grazing (wiki, "Drafting"): colonists, raiders and animals alike.
+A burning pawn that isn't downed or player-controlled does not think: each time it has
 stopped (`Fire::panicStep`, called by the job system instead of the think list) it takes one step to a random
 walkable neighbour, preferring one that isn't alight, and its job ends ("it is on fire"). A colonist who is not
 alight and within 1.5 m beats the flames out as it runs past. `panic` in `FireRules` turns it off.
@@ -107,8 +108,9 @@ has `homeArea`; saves keep it.
 **The job.** `ExtinguishFiresGiver` (task `ExtinguishFires`, the Firefighter work type) offers every
 fire in the home area, and every fire under a burning colonist anywhere. The job `ExtinguishFire`
 is two steps, `GotoTouch` (to a cell beside the fire, like mining) and `ExtinguishWork`: each game
-second it beats `beatPerTick` (0.00485) of size off, converted to seconds, times the pawn's
-Manipulation. That is RimWorld's beat as recalled from its code (`Verb_BeatFire`: 32 Extinguish damage every 1.1 s, and
+second it beats `beatPerTick` (0.00485) of size off, converted to seconds, the same
+whatever the pawn's hands are like (times Manipulation until 2026-12-22: under about 11% the fire grew faster than it
+was beaten, and the pawn stood there for hours). That is RimWorld's beat as recalled from its code (`Verb_BeatFire`: 32 Extinguish damage every 1.1 s, and
 `DamageWorker_Extinguish` takes damage x 0.01 off the size: 0.32 a beat, a beat every 66 ticks), so a fire of the
 largest size is out in about six beats, under ten game minutes. Until 2026-11-14 it was 0.00167 (ours), and in the year
 run a burning greenhouse outgrew the colonists beating it cell by cell and spread into the storeroom. **Nothing is reserved**, so several colonists fight one fire together, which is how

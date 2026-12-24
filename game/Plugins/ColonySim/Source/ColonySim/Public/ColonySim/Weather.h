@@ -52,6 +52,12 @@ struct WeatherSnowRecord {
     uint16_t depth = 0;
 };
 
+// The weather that comes when the current one is over, known ahead (Weather::outlook) so the sky can show it coming.
+struct WeatherOutlook {
+    DefId next;             // not valid when there is no climate data
+    int64_t startsAt = 0;   // game second it begins (state's endsAt)
+};
+
 // The weather's own state as saved, apart from the snow.
 struct WeatherState {
     DefId current;
@@ -152,6 +158,16 @@ public:
     // How much faster things lying under the open sky wear now: the wiki's 5 while it rains, else 1. For
     // SpoilageSystem::setOutdoorFactor.
     float deteriorationFactor() const { return cachedEffects().rainRate > 0.001f ? static_cast<float>(rainDeterioration_) : 1.0f; }
+    // What comes next, and when: the choice chooseNext will make, worked out ahead on a copy of the random stream, so
+    // looking changes nothing. Right unless an event changes the temperature or the weather is forced before then.
+    // For the drawn sky (SkyWeather.h: the storm front on the horizon), never for what pawns decide.
+    WeatherOutlook outlook() const;
+    // How many times likelier than the biome's commonality a kind is to be chosen at a game second: the biome's
+    // `weatherCycle` (ClimateRules weatherCycles: tropical storms in the afternoons of the wet season, fog before
+    // dawn). 1 without one; every kind averages 1 over the day and over the year.
+    double cycleFactor(DefId def, int64_t seconds) const;
+    // Seconds the change from one weather to the next takes (ClimateRules transitionHours).
+    double transitionSeconds() const { return transitionSeconds_; }
     // Game second the current weather ends, and the one it began.
     int64_t weatherEndsAt() const { return state_.endsAt; }
     int64_t weatherStartedAt() const { return state_.startedAt; }
@@ -199,11 +215,18 @@ private:
         double tempMax = 100.0;
         double commonality = 0.0;
         WeatherEffects effects;
+        // The biome's weather cycle, each averaging 1: by time of day (every three hours from midnight, blended
+        // between) and by season.
+        double byHour[8] = {1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0};
+        double bySeason[kSeasonsPerYear] = {1.0, 1.0, 1.0, 1.0};
     };
 
     const Kind* kindOf(DefId def) const;
     const WeatherEffects& cachedEffects() const;
     double drift(int64_t seconds) const;
+    double cycleOf(const Kind& kind, int64_t seconds) const;
+    // The weighted draw for the weather that begins at `seconds`; null without climate data.
+    const Kind* pick(int64_t seconds, Rng& rng) const;
     void chooseNext(int64_t seconds);
     void begin(const Kind* kind, int64_t seconds, double hours);
     void updateSnow();

@@ -81,7 +81,7 @@ delivery turns a blueprint into a frame and sends `FrameStarted`. What the site 
 the pawn's hands and is put down when the job ends. A stove (80 steel, capacity 75) takes two trips.
 
 **`BuildFrame`** (walk to the standing cell, work). Only for a frame with all its materials. One
-builder per frame: the frame is reserved. Each game second adds
+builder at a small frame, up to four round a big one, each with its own place ([build-stages.md](build-stages.md)). Each game second adds
 `construction speed x buildWorkPerSecond (1.7)` to the frame's `workDone`; at `workTotal` the frame
 is replaced by the building (`Construction::complete`) with full hit points, and the pawn's
 `PawnAction::Build` was sent when it began. `workDone` stays with the frame, so another pawn carries

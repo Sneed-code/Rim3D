@@ -1,5 +1,6 @@
 // Mining, felling and picking (task C3, docs/design/mining.md): the jobs on designated rock and
 // plants, and the skill maths behind them.
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
 
 #include "ColonySim/Bills.h"
@@ -114,7 +115,10 @@ int JobSystem::skillLevel(Entity pawn, const char* skill) const {
     const entt::registry& reg = things_.registry();
     const Colonist* colonist = reg.valid(pawn) ? reg.try_get<Colonist>(pawn) : nullptr;
     const SkillRecord* record = colonist != nullptr ? colonist->skill(skill) : nullptr;
-    const int level = record != nullptr ? record->level : gather_.unskilledLevel;
+    int level = record != nullptr ? record->level : gather_.unskilledLevel;
+    if (colonist == nullptr && reg.valid(pawn) && reg.all_of<ColonyMech, Thing>(pawn)) {
+        level = static_cast<int>(defs_.get(reg.get<Thing>(pawn).def).integer("race.worker.skill", level));
+    }
     // Genes add skill levels (aptitudes); a pawn's own level and its gene bonus stay apart.
     const PawnGenes* genes = reg.valid(pawn) ? reg.try_get<PawnGenes>(pawn) : nullptr;
     return genes != nullptr ? std::max(0, level + geneAptitude(*genes, skill)) : level;
@@ -136,6 +140,16 @@ bool JobSystem::canUseHands(Entity pawn) const {
     return gatherManipulation(things_.registry(), pawn, manipulationIndex_) > 0.0;
 }
 
+bool JobSystem::fitToWork(Entity pawn) const { return canUseHands(pawn) && !health_.barelyConscious(pawn); }
+
+float JobSystem::machineSpeed(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<ColonyMech, Thing>(pawn)) {
+        return 1.0f;
+    }
+    return static_cast<float>(defs_.get(reg.get<Thing>(pawn).def).number("race.worker.speed", 1.0));
+}
+
 float JobSystem::workFactor(Entity pawn) const {
     const Position* at = lights_ != nullptr ? things_.registry().try_get<Position>(pawn) : nullptr;
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
@@ -152,7 +166,7 @@ float JobSystem::workFactor(Entity pawn) const {
             lineage = geneWorkFactor(*fx, lights_->lightAt(cell), sunlit);
         }
     }
-    return light * lineage * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
+    return light * lineage * machineSpeed(pawn) * health_.workSpeedFactor(pawn) * (traits_ != nullptr ? traits_->of(pawn).workSpeed : 1.0f) *
            (gearWorkFactor_ ? gearWorkFactor_(pawn) : 1.0f) *
            (prisoners_ != nullptr ? prisoners_->workSpeedFactor(pawn) : 1.0f);  // a slave works at 85%
 }
@@ -190,6 +204,7 @@ bool JobSystem::atWork(Entity pawn) const {
         case JobType::WindowWork:
         case JobType::Earthworks:
         case JobType::AffectRoof:
+        case JobType::GraveWork:
             // Their last step is the work; the steps before it walk there.
             return worker->job.step + 1 >= static_cast<uint8_t>(jobStepCount(worker->job.type)) && worker->job.walk != 1;
         default: return false;
@@ -233,7 +248,8 @@ void JobSystem::learnSkill(Entity pawn, const char* skill, double xp) {
             // Learners learn faster, and so does a lineage: baseline +20%, Orcoid -10% (docs/design/races.md).
             const PawnGenes* learnerGenes = things_.registry().try_get<PawnGenes>(pawn);
             const double geneLearn = learnerGenes != nullptr ? learnerGenes->effects.learning : 1.0;
-            learnSkillXp(skillRules_, record, (traits_ != nullptr ? xp * traits_->of(pawn).learningFactor : xp) * geneLearn);
+            learnSkillXp(skillRules_, record, (traits_ != nullptr ? xp * traits_->of(pawn).learningFactor : xp) * geneLearn *
+                                                        (facilities_ != nullptr ? static_cast<double>(facilities_->learningFactor(pawn)) : 1.0));
             return;
         }
     }

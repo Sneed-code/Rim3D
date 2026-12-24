@@ -6,6 +6,8 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Events.h"
+#include "ColonySim/Facilities.h"
+#include "ColonySim/FieldCare.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/GearChoice.h"
 #include "ColonySim/MentalBreaks.h"
@@ -133,14 +135,15 @@ bool JobSystem::thinkEmergency(Entity pawn, Job& out) {
     const Position& at = reg.get<Position>(pawn);
     bool someone = false;
     for (const auto [patient, health, pos] : reg.view<const Health, const Position>().each()) {
-        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient)) {
+        if (patient == pawn || pos.level != at.level || health.dead || !reg.all_of<Worker>(patient) || reg.all_of<ColonyMech>(patient)) {
             continue;
         }
         const Faction* faction = reg.try_get<Faction>(patient);
         if (faction != nullptr && faction->id != kPlayerFaction) {
             continue;
         }
-        if (needsRescue(patient) || (health_.urgentlyNeedsTending(patient) && medicine_->careOf(patient) != MedicalCare::NoCare)) {
+        if ((needsRescue(patient) || (health_.urgentlyNeedsTending(patient) && medicine_->careOf(patient) != MedicalCare::NoCare)) &&
+            !tooRiskyToReach(pawn, patient)) {
             someone = true;
             break;
         }
@@ -185,9 +188,15 @@ bool JobSystem::thinkSelfTend(Entity pawn, Job& out) {
     return true;
 }
 
+bool JobSystem::tooRiskyToReach(Entity pawn, Entity patient) const {
+    const Position* at = things_.registry().try_get<Position>(patient);
+    return dangerNear_ && at != nullptr && pawn != patient && !lyingInBed(patient) &&
+           (fieldCare_ == nullptr || fieldCare_->dutyWorkType(pawn) < 0) && dangerNear_(at->x, at->y);
+}
+
 bool JobSystem::needsRescue(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Health, Position, Worker>(pawn)) {
+    if (!reg.valid(pawn) || !reg.all_of<Health, Position, Worker>(pawn) || reg.all_of<ColonyMech>(pawn)) {
         return false;
     }
     const Health& health = reg.get<Health>(pawn);
@@ -214,7 +223,7 @@ bool JobSystem::findPatientBed(Entity patient, Entity helper, bool medicalOnly, 
     Entity bestBed = kNoEntity;
     CellPos bestCell;
     for (const auto [candidate, thing, owners, footprint] : reg.view<const Thing, const Bed, const Footprint>().each()) {
-        if (!things_.spawned(candidate) || reg.all_of<Toppled>(candidate)) {
+        if (!things_.spawned(candidate) || reg.any_of<Toppled, Unowned>(candidate)) {
             continue;
         }
         const bool medical = isMedical_[thing.def.value] != 0;
@@ -506,7 +515,7 @@ JobSystem::StepResult JobSystem::tendWork(Entity pawn, Job& job, std::string& wh
     }
     const MedicineRules& rules = medicine_->rules();
     const double manipulation = health_.capacityValue(pawn, "Manipulation");
-    const double speed = manipulation * workFactor(pawn);
+    const double speed = manipulation > 0.0 ? std::max(rules.tendSpeedMin, manipulation) * workFactor(pawn) : 0.0;
     if (speed <= 0.0) {
         why = "it can't see to work";
         return StepResult::Failed;

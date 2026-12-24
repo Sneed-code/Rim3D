@@ -3,6 +3,7 @@
 #include "ColonySim/Animals.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fire.h"
 #include "ColonySim/Hash.h"
@@ -14,6 +15,7 @@
 #include "ColonySim/Needs.h"
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Raids.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Things.h"
 
 #include <algorithm>
@@ -161,6 +163,10 @@ std::string TravelSystem::threat() const {
         if (faction.id == kPlayerFaction || !things_.spawned(pawn) || reg.all_of<Prisoner>(pawn) || reg.all_of<Animal>(pawn)) {
             continue;
         }
+        const Fighter* fighter = reg.try_get<Fighter>(pawn);
+        if (fighter != nullptr && fighter->alert != Alert::Alerted && reg.all_of<SitePost>(pawn)) {
+            continue;  // a guard of some old place at its post, unaware of anybody
+        }
         const Health* health = reg.try_get<Health>(pawn);
         if (health == nullptr || !health->dead) {
             return "an enemy is on the map";
@@ -172,7 +178,7 @@ std::string TravelSystem::threat() const {
         }
     }
     for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
-        if (!things_.spawned(pawn) || reg.all_of<Animal>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
+        if (!things_.spawned(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
             continue;
         }
         if (breaks_.active(pawn)) {
@@ -212,7 +218,7 @@ bool TravelSystem::canSkipNight(std::string& why) const {
     int asleep = 0;
     int waiting = 0;
     for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
-        if (!things_.spawned(pawn) || reg.all_of<Animal>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction ||
+        if (!things_.spawned(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction ||
             health_.incapacitated(pawn) || reg.all_of<PlayerControl>(pawn) || reg.all_of<Prisoner>(pawn)) {
             continue;
         }

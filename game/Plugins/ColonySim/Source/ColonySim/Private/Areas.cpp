@@ -116,12 +116,9 @@ bool Areas::assign(Entity pawn, AreaId id, std::string& error) {
 }
 
 AreaId Areas::areaOf(Entity pawn) const {
-    for (const auto& p : assigned_) {
-        if (p.first == pawn) {
-            return p.second;
-        }
-    }
-    return kNoArea;
+    // Sorted by pawn; asked for every target a pawn looks at.
+    const auto at = std::lower_bound(assigned_.begin(), assigned_.end(), pawn, [](const auto& p, Entity who) { return p.first < who; });
+    return at != assigned_.end() && at->first == pawn ? at->second : kNoArea;
 }
 
 bool Areas::contains(AreaId id, CellPos cell) const {

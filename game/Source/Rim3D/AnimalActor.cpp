@@ -51,6 +51,9 @@ namespace
 	constexpr float MachineTurnInPlaceRate = 110.0f;    // degrees a second a standing machine turns to face its fight
 	constexpr float MachineTurnShuffleDeg = 6.0f;       // turning more than this still: its legs walk it round
 	constexpr float MachineHurtFxBelow = 0.45f;         // whole health under which it spits sparks and smoke
+	constexpr float MachineHurtLeakFrom = 0.35f;        // hurt this badly (share of the way down) it leaks too
+	constexpr float MachineHurtFireFrom = 0.65f;        // and this badly it burns (as the Fx_Leak_n / Fx_Fire_n points)
+	constexpr float MechLoopHearCm = 6000.0f;           // its loops are held this near the ears (cue range 40 m)
 	constexpr float MachineLimpBelow = 0.3f;            // whole health under which its walk stutters
 	constexpr float MachineJoltDegPerStrength = 7.0f;   // the rock a blow gives (Jolt), degrees per unit
 	constexpr float MachineJoltStiffness = 90.0f;       // the rock's spring back (1/s^2) and damping (1/s)
@@ -77,10 +80,13 @@ namespace
 	constexpr float WreckStandingShare = 0.7f;
 	constexpr float WreckFallenTiltDeg = 45.0f;        // ... or its chassis turned at least this far from upright: fallen
 	constexpr float WreckFallenDrop = 0.35f;           // ... or its chassis sank this share of its height (a quad on its belly)
+	constexpr float WreckChassisDownCm = 12.0f;        // ... or its chassis itself lies on the ground (cm over the slab)
+	constexpr int32 WreckTearLegsStep = 3;             // from this collapse step the legs that still prop it up tear off
+	constexpr float WreckPropCm = 45.0f;               // a part this low (its middle, cm) carries weight
 	constexpr float WreckSplayFeet = 110.0f;           // cm/s: a collapse pushes its feet out from under it, more each step
 	// A wreck still standing this long after it died (s) is helped down again: its legs give way (joints let go up to
 	// these limits, degrees) and it is tipped harder. After the last step it may sleep however it lies.
-	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f};
+	constexpr float WreckCollapseAt[] = {1.8f, 3.2f, 4.6f, 6.0f};
 	constexpr float WreckLimpSwingDeg = 75.0f;
 	constexpr float WreckLimpTwistDeg = 45.0f;
 	constexpr float WreckLegShare = 0.6f;              // bodies whose middle is under this share of its height are legs
@@ -289,8 +295,10 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 	{
 		return;
 	}
-	if (!bPoseSet || NewPose != Pose)
+	const FName PoseRole = NewPose == ESimAnimalPose::Attack || NewPose == ESimAnimalPose::Shoot || NewPose == ESimAnimalPose::Hit || NewPose == ESimAnimalPose::Dead ? NAME_None : BodyRole;
+	if (!bPoseSet || NewPose != Pose || PoseRole != ShownRole)
 	{
+		ShownRole = PoseRole;
 		UAnimSequence* Clip = Model.Idle;
 		bool bLoop = true;
 		switch (NewPose)
@@ -305,6 +313,13 @@ void ASimAnimalActor::SetPose(ESimAnimalPose NewPose, float PlayRate)
 			case ESimAnimalPose::Stunned: Clip = ExtraClip(TEXT("Stunned")) ? ExtraClip(TEXT("Stunned")) : Model.Idle.Get(); break;
 			case ESimAnimalPose::Alert: Clip = ExtraClip(TEXT("Idle_Alert")) ? ExtraClip(TEXT("Idle_Alert")) : Model.Idle.Get(); break;
 			default: break;
+		}
+		if (!PoseRole.IsNone())
+		{
+			if (UAnimSequence* Instead = ExtraClip(*PoseRole.ToString()))
+			{
+				Clip = Instead;  // a worker machine at its job, or loaded
+			}
 		}
 		const bool bWasPlaced = bPoseSet;
 		const bool bLieDown = NewPose == ESimAnimalPose::Dead && !Model.bHasDeath;
@@ -427,6 +442,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		return;
 	}
+	if (Now.dead || Now.downed)
+	{
+		EndWork();
+	}
 	// A dead machine is a wreck: blown apart, falling until it lies on the ground, carried off on a back. A dead hive
 	// insect the same, its limbs and wings thrown off in ichor.
 	if ((Now.lifeStage < 0 || (InsectState == 1 && Now.dead)) && (Now.dead || Now.downed) && UpdateWreck(Bridge, Now, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)), bTeleported))
@@ -540,6 +559,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		// The Astra machines (sneed 2026-12-15): their dome, hack beam, EMP pulse, stun, alert and aggro, and the sounds
 		// keyed to their clips' frames.
 		UpdateMechWarfare(Bridge, Now, Before, Location, DeltaTime * static_cast<float>(FMath::Max(Speed, 1)));
+		UpdateMechLoops(Bridge, Now, Location);
 		if (Speed > 0 && Detail != ESimAnimalDetail::Far && Detail != ESimAnimalDetail::Hidden)
 		{
 			UpdateClipSounds();
@@ -595,6 +615,7 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			}
 			PlayOneShot(Clip, ESimAnimalPose::Attack);
 			StrikeAtClip = StrikeAt;
+			StrikeHitIn = -1.0f;
 		}
 		else if (bShot && !(bOneShot && Pose == ESimAnimalPose::Attack))
 		{
@@ -629,6 +650,10 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 			PlayOneShot(Flinch, ESimAnimalPose::Hit);
 		}
 	}
+	if (Now.lifeStage < 0 && !Model.Extra.IsEmpty())
+	{
+		UpdateWorker(Now, Before, Moving, DeltaTime * static_cast<float>(FMath::Max(Speed, 0)));
+	}
 	if (bOneShot && Single && !Now.dead && !Now.downed)
 	{
 		const UAnimSequence* Playing = Cast<UAnimSequence>(Single->GetCurrentAsset());
@@ -637,16 +662,25 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 		const bool bWindingUp = Pose == ESimAnimalPose::Attack && StrikeAtClip >= 0.0f && Now.meleePhase == colony::MeleePhase::Windup;
 		if (bWindingUp)
 		{
+			// Driven by the sim's time to the hit, not by the frame's length: a slow frame, or the sim catching up after
+			// one, otherwise carried the blade past the end of its stroke before the hit came (0.25 s early, PC test of
+			// PR 727, 2026-12-24).
 			// The blow lands on the sim's hit step: the clip is paced so the blade reaches the end of its stroke as the
 			// hit comes (a long wind-up draws the blade back slowly, a quick one snaps it), then plays on at its own pace.
 			const float HitIn = FMath::Max((static_cast<float>(Now.meleeStepsLeft) - Bridge.GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x), 0.02f);
 			// The draw-back takes up the spare time; the stroke itself (its last part) goes at about its own pace.
 			const float Stroke = 0.4f * StrikeAtClip;
-			const float Rate = At < StrikeAtClip - Stroke && HitIn > Stroke + 0.02f ? (StrikeAtClip - Stroke - At) / (HitIn - Stroke) : (StrikeAtClip - At) / HitIn;
-			Single->SetPlayRate(FMath::Clamp(Rate, 0.0f, 3.0f));
+			const float HitWas = StrikeHitIn >= 0.0f ? FMath::Max(StrikeHitIn, HitIn) : HitIn;
+			StrikeHitIn = HitIn;
+			const bool bDrawBack = At < StrikeAtClip - Stroke && HitWas > Stroke + 0.02f;
+			const float Rate = bDrawBack ? (StrikeAtClip - Stroke - At) / (HitWas - Stroke) : (StrikeAtClip - At) / HitWas;
+			const float Next = bDrawBack && HitIn < Stroke ? StrikeAtClip - HitIn : At + FMath::Clamp(Rate, 0.0f, 3.0f) * (HitWas - HitIn);
+			Single->SetPlayRate(0.0f);
+			Single->SetPosition(FMath::Min(Next, FMath::Max(At, StrikeAtClip)), false);
 		}
 		else
 		{
+			StrikeHitIn = -1.0f;
 			Single->SetPlayRate(1.0f);
 		}
 		if (bWindingUp || (Playing && At < Length - 0.01f && Single->IsPlaying()))
@@ -660,6 +694,8 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		bOneShot = false;
 	}
+	BodyRole = NAME_None;
+	const FName Working = WorkRole(Now, Moving);
 	if (Now.dead || (Now.lifeStage < 0 && Now.downed))
 	{
 		SetPose(ESimAnimalPose::Dead, 1.0f);
@@ -668,12 +704,14 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Sleep, 1.0f);
 	}
-	else if (Moving > AnimalGallopSpeed)
+	else if (Moving > GallopFrom())
 	{
+		BodyRole = CarryRole(Now, TEXT("Run_Carry"));
 		SetPose(ESimAnimalPose::Gallop, FMath::Clamp(Moving / (Model.GallopClipSpeed * DrawScale), 0.5f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
 	else if (Moving > AnimalStandingSpeed)
 	{
+		BodyRole = CarryRole(Now, TEXT("Walk_Carry"));
 		SetPose(ESimAnimalPose::Walk, FMath::Clamp(Moving / (Model.WalkClipSpeed * DrawScale), 0.4f, 2.0f) * MachineLimpRate(Now, DeltaTime * static_cast<float>(FMath::Max(Speed, 1))));
 	}
 	else if (TurnLeftDeg > MachineTurnShuffleDeg)
@@ -688,12 +726,18 @@ void ASimAnimalActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::T
 	{
 		SetPose(ESimAnimalPose::Stunned, 1.0f);  // shut down by an EMP or a hack: it sags, twitching
 	}
+	else if (!Working.IsNone())
+	{
+		BodyRole = Working;
+		SetPose(ESimAnimalPose::Work, 1.0f);  // a worker machine at its job
+	}
 	else if ((Now.fighting || Now.fightTarget != colony::kNoEntity) && ExtraClip(TEXT("Idle_Alert")))
 	{
 		SetPose(ESimAnimalPose::Alert, 1.0f);  // standing to fight: weight forward, scanning
 	}
 	else
 	{
+		BodyRole = CarryRole(Now, TEXT("Idle_Carry"));
 		SetPose(ESimAnimalPose::Idle, 1.0f);
 	}
 }
@@ -853,8 +897,8 @@ void ASimAnimalActor::UpdateMachine(const colony::ThingView& Now, const FVector&
 			for (const FName& Bone : Model.Sounds.FxBones)
 			{
 				const FString Name = Bone.ToString();
-				const bool bWanted = Name.StartsWith(TEXT("Fx_Spark")) || ((Name.StartsWith(TEXT("Fx_Smoke")) || Name.StartsWith(TEXT("Fx_Leak"))) && Severity > 0.35f) ||
-					(Name.StartsWith(TEXT("Fx_Fire")) && Severity > 0.65f);
+				const bool bWanted = Name.StartsWith(TEXT("Fx_Spark")) || ((Name.StartsWith(TEXT("Fx_Smoke")) || Name.StartsWith(TEXT("Fx_Leak"))) && Severity > MachineHurtLeakFrom) ||
+					(Name.StartsWith(TEXT("Fx_Fire")) && Severity > MachineHurtFireFrom);
 				if (bWanted && Body->GetBoneIndex(Bone) != INDEX_NONE)
 				{
 					Points.Add(Bone);
@@ -1364,7 +1408,9 @@ bool ASimAnimalActor::StartWreckRagdoll(const USimSubsystem& Bridge, const FVect
 			Chassis = Instance;
 		}
 	}
-	WreckChassisUp = Chassis ? Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z) : FVector::UpVector;
+	// Straight up as the part itself sees it. (Not its bone's Z axis: that may point along the ground, and a machine
+	// rolled onto its side about it read as upright, "tilted 5 deg": the Disruptor, PC test at a7a144bb.)
+	WreckChassisLocalUp = Chassis ? Chassis->GetUnrealWorldTransform().InverseTransformVectorNoScale(FVector::UpVector) : FVector::UpVector;
 	WreckChassisBone = Chassis && Chassis->BodySetup.IsValid() ? Chassis->BodySetup->BoneName : NAME_None;
 	WreckChassisHeight = Chassis ? static_cast<float>(Chassis->GetUnrealWorldTransform().GetLocation().Z - WreckGroundZ()) : 0.0f;
 	WreckFallWay = Push.GetSafeNormal2D(UE_SMALL_NUMBER, GetActorForwardVector().GetSafeNormal2D());
@@ -1397,7 +1443,27 @@ bool ASimAnimalActor::IsWreckStillStanding() const
 	// A four-legged machine whose legs folded lies on its belly, level and still tall at its mast (the Disruptor): its
 	// chassis has sunk.
 	return Top > WreckStandHeight * WreckStandingShare && Span < Top * 1.5f && GetWreckChassisTilt() < WreckFallenTiltDeg &&
-		GetWreckChassisDrop() < WreckFallenDrop;
+		GetWreckChassisDrop() < WreckFallenDrop && !IsWreckChassisDown();
+}
+
+float ASimAnimalActor::GetWreckChassisClearance() const
+{
+	const FBodyInstance* Chassis = !bWreckRagdoll || !Body || WreckChassisBone.IsNone() ? nullptr : Body->GetBodyInstance(WreckChassisBone);
+	if (!Chassis || !Chassis->IsValidBodyInstance() || !Chassis->IsInstanceSimulatingPhysics())
+	{
+		return 1.0e6f;
+	}
+	// Its own shape's point nearest to one far below it is its lowest. (Its bounds would not do: the box round a tilted
+	// part reaches well past it.)
+	const FVector Below = Chassis->GetBodyBounds().GetCenter() - FVector(0.0, 0.0, 5000.0);
+	FVector Lowest = FVector::ZeroVector;
+	float Squared = 0.0f;
+	return Chassis->GetSquaredDistanceToBody(Below, Squared, Lowest) ? static_cast<float>(Lowest.Z) - WreckGroundZ() : 1.0e6f;
+}
+
+bool ASimAnimalActor::IsWreckChassisDown() const
+{
+	return GetWreckChassisClearance() < WreckChassisDownCm;
 }
 
 float ASimAnimalActor::GetWreckChassisDrop() const
@@ -1427,7 +1493,7 @@ float ASimAnimalActor::GetWreckChassisTilt() const
 	{
 		return 0.0f;
 	}
-	const double Dot = FVector::DotProduct(Chassis->GetUnrealWorldTransform().GetUnitAxis(EAxis::Z), WreckChassisUp);
+	const double Dot = FVector::DotProduct(Chassis->GetUnrealWorldTransform().TransformVectorNoScale(WreckChassisLocalUp).GetSafeNormal(), FVector::UpVector);
 	return static_cast<float>(FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Dot, -1.0, 1.0))));
 }
 
@@ -1572,8 +1638,42 @@ void ASimAnimalActor::CollapseWreck()
 			}
 		}
 	}
-	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened; %s"), Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"),
-		WreckCollapseSteps, WreckRagdollSeconds, Loosened, *DescribeWreck());
+	// Still propped up on what is left of its legs (the Disruptor, one leg folded under its hull: PC test of PR 727,
+	// 2026-12-24): those legs tear off under its weight and its hull comes down.
+	int32 Torn = 0;
+	if (WreckCollapseSteps >= WreckTearLegsStep && !WreckChassisBone.IsNone())
+	{
+		const double PropZ = WreckGroundZ() + WreckPropCm;
+		TArray<FName> Props;
+		for (const FBodyInstance* Instance : Body->Bodies)
+		{
+			if (Instance && Instance->IsValidBodyInstance() && Instance->IsInstanceSimulatingPhysics() && Instance->BodySetup.IsValid() &&
+				Instance->GetUnrealWorldTransform().GetLocation().Z < PropZ)
+			{
+				Props.Add(Instance->BodySetup->BoneName);
+			}
+		}
+		TArray<FName> Tear;
+		for (const FConstraintInstance* Joint : Body->Constraints)
+		{
+			if (!Joint || Joint->IsTerminated() || Joint->GetParentBoneName() != WreckChassisBone)
+			{
+				continue;
+			}
+			const FName Hip = Joint->GetChildBoneName();
+			if (Props.ContainsByPredicate([this, Hip](const FName& Low) { return Low == Hip || Body->BoneIsChildOf(Low, Hip); }))
+			{
+				Tear.Add(Hip);
+			}
+		}
+		for (const FName& Hip : Tear)
+		{
+			Body->BreakConstraint(FVector::ZeroVector, Body->GetBoneLocation(Hip), Hip);
+			++Torn;
+		}
+	}
+	UE_LOG(LogTemp, Display, TEXT("WreckCollapse %s step %d after %.1f s: %d leg joints loosened, %d legs torn off, chassis %.0f cm up; %s"),
+		Model.Mesh ? *Model.Mesh->GetName() : TEXT("?"), WreckCollapseSteps, WreckRagdollSeconds, Loosened, Torn, GetWreckChassisClearance(), *DescribeWreck());
 }
 
 void ASimAnimalActor::PlaceWreckFloor(const USimSubsystem& Bridge, const FVector& Over)
@@ -1889,6 +1989,12 @@ UAnimSequence* ASimAnimalActor::ExtraClip(const TCHAR* ClipRole) const
 	return Found ? Found->Get() : nullptr;
 }
 
+float ASimAnimalActor::GallopFrom() const
+{
+	// A worker machine changes from its walk to its run half way between the two; the rest at a fixed speed.
+	return ExtraClip(TEXT("Work")) ? FMath::Sqrt(Model.WalkClipSpeed * Model.GallopClipSpeed) * DrawScale : AnimalGallopSpeed;
+}
+
 bool ASimAnimalActor::PlayRole(const TCHAR* ClipRole, ESimAnimalPose As)
 {
 	UAnimSequence* Clip = ExtraClip(ClipRole);
@@ -1967,6 +2073,76 @@ void ASimAnimalActor::UpdateClipSounds()
 		}
 	}
 	SoundClipTime = At;
+}
+
+namespace
+{
+	/** The Astra machines' state loops (UpdateMechLoops), by their key in assets/mech_sounds.json `states`. */
+	enum class EMechLoop : uint32
+	{
+		Idle,
+		Stunned,
+		Dome,
+		Sparks,
+		Leak,
+		Fire,
+		Hack,
+		Interference,
+	};
+	const TCHAR* const MechLoopStates[] = {TEXT("idleLoop"), TEXT("stunned"), TEXT("domeLoop"), TEXT("sparks"), TEXT("leak"), TEXT("fire"),
+		TEXT("hackLoop"), TEXT("interference")};
+	uint64 MechLoopKey(colony::Entity Thing, EMechLoop Loop)
+	{
+		return 0x3EC0000000000000ULL ^ (static_cast<uint64>(Loop) << 40) ^ static_cast<uint64>(static_cast<uint32>(Thing));
+	}
+}
+
+void ASimAnimalActor::UpdateMechLoops(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Location)
+{
+	MechLoopsWanted = 0;
+	if (Now.dead || Now.downed || Model.Sounds.States.IsEmpty())
+	{
+		return;
+	}
+	// What the machine sounds like now, from the sim's view of it.
+	const float Severity = Now.wholeHealth >= MachineHurtFxBelow ? 0.0f : 1.0f - FMath::Clamp(Now.wholeHealth / MachineHurtFxBelow, 0.0f, 1.0f);
+	float Gain[UE_ARRAY_COUNT(MechLoopStates)] = {};
+	const bool bAwake = !Now.stunned;
+	Gain[static_cast<uint32>(EMechLoop::Idle)] = bAwake ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Stunned)] = Now.stunned ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Dome)] = Now.domeUp && Now.domeRadius > 0.0f ? 1.0f : 0.0f;
+	// Sparks from the first hurt on, louder the worse (a downed machine is a wreck: UpdateWreck, its own crash and blast).
+	Gain[static_cast<uint32>(EMechLoop::Sparks)] = Severity > 0.0f ? FMath::Lerp(0.5f, 1.0f, Severity) : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Leak)] = Severity > MachineHurtLeakFrom ? 0.8f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Fire)] = Severity > MachineHurtFireFrom ? 1.0f : 0.0f;
+	const bool bHacking = bAwake && Now.hackTarget != colony::kNoEntity;
+	Gain[static_cast<uint32>(EMechLoop::Hack)] = bHacking ? 1.0f : 0.0f;
+	Gain[static_cast<uint32>(EMechLoop::Interference)] = bHacking ? 1.0f : 0.0f;
+
+	USoundSubsystem* Sounds = GetWorld() ? GetWorld()->GetSubsystem<USoundSubsystem>() : nullptr;
+	for (uint32 I = 0; I < UE_ARRAY_COUNT(MechLoopStates); ++I)
+	{
+		const FString* Cue = Model.Sounds.State(MechLoopStates[I]);
+		if (Gain[I] <= 0.0f || !Cue || Cue->IsEmpty())
+		{
+			continue;
+		}
+		MechLoopsWanted |= 1u << I;
+		// The static plays on the machine being hacked (its brief: "played on nearby electronics"), the rest on this one.
+		FVector At = Location + FVector(0.0, 0.0, 120.0);
+		if (static_cast<EMechLoop>(I) == EMechLoop::Interference)
+		{
+			if (!Bridge.GetBlendedLocation(Now.hackTarget, At))
+			{
+				continue;
+			}
+			At.Z += 100.0;
+		}
+		if (Sounds && FVector::DistSquared(At, Sounds->GetEars()) < FMath::Square(MechLoopHearCm))
+		{
+			Sounds->HoldLoop(*Cue, MechLoopKey(Thing, static_cast<EMechLoop>(I)), At, Gain[I]);
+		}
+	}
 }
 
 void ASimAnimalActor::UpdateMechWarfare(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::ThingView* Before,

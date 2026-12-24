@@ -22,14 +22,17 @@
 
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
+#include "DefensePanelSubsystem.h"
 #include "HudLayout.h"
 
 #include "BuildingSubsystem.h"
+#include "FacilityPanel.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
 #include "OverseerPawn.h"
 #include "PawnActor.h"
 #include "PawnSubsystem.h"
+#include "PowersPanelSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 #include "SimPicking.h"
@@ -472,7 +475,8 @@ void UOverseerSubsystem::FindThingsInBox(const FVector2D& A, const FVector2D& B,
 		if (View.category == colony::ThingCategory::Pawn)
 		{
 			const bool bPerson = Sim.looksOf(View.id) != nullptr || Sim.colonistOf(View.id) != nullptr;
-			Group = bPerson ? (Sim.colonistOf(View.id) && View.faction == 1 && !View.dead ? 0 : 1) : 2;
+			Group = bPerson ? (Sim.colonistOf(View.id) && View.faction == 1 && !View.dead ? 0 : 1)
+				: PowersPanel::IsColonyMachine(Sim, View.id) ? 0 : 2;  // your machines come along with your colonists
 			if (View.dead)
 			{
 				Group = 3;  // bodies are things
@@ -1284,12 +1288,26 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 					{
 						case colony::ThingCategory::Pawn:
 						{
+							if (View->dead)
+							{
+								// Bury, burn or leave this body (docs/design/burials.md); nothing for animals and machines.
+								if (Extra.Num() == 0)
+								{
+									FacilityPanel::Draw(Bridge, View->id, Scale);
+								}
+								break;
+							}
 							const float Speed = std::sqrt(View->vx * View->vx + View->vy * View->vy);
 							OverseerText(FString::Printf(TEXT("Moving at %.1f m/s"), Speed));
 							if (View->waypointCount > 0)
 							{
 								const colony::PathPointView& End = Snapshot.waypoints[View->firstWaypoint + View->waypointCount - 1];
 								OverseerText(FString::Printf(TEXT("Heading to cell %d, %d"), FMath::FloorToInt32(End.x), FMath::FloorToInt32(End.y)));
+							}
+							if (PowersPanel::IsColonyMachine(Sim, View->id))
+							{
+								OverseerText(FString::Printf(TEXT("Your machine: right click to send it or set it on an enemy. %s for its orders"),
+									*Rim3DKeys::GetKeyLabel(ERim3DAction::PowersWindow)));
 							}
 							if (Sim.colonistOf(View->id))
 							{
@@ -1335,6 +1353,11 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 						}
 						case colony::ThingCategory::Building:
 						{
+							// What a grave, pod or workshop says and offers (docs/design/facilities.md); one building at a time.
+							if (Extra.Num() == 0)
+							{
+								FacilityPanel::Draw(Bridge, View->id, Scale);
+							}
 							// Cancel (C) a plan, Deconstruct (X) a building, for everything selected (sneed 2026-12-03); bottom
 							// left these are the command tiles beside the box.
 							if (UOrdersSubsystem* Orders = GetWorld()->GetSubsystem<UOrdersSubsystem>(); Orders && !bBottomLeft)
@@ -1411,6 +1434,10 @@ void UOverseerSubsystem::DrawPanels(USimSubsystem& Bridge)
 			BuildIntoBar::DrawInto(GetWorld(), Bridge, Extra.Num() == 0 ? Selection.Thing : colony::kNoEntity, Tile, Scale, Tiles);
 			BuildIntoBar::DrawMarks(GetWorld(), Bridge, Picked, Tile, Scale, Tiles);
 			AnimalGizmos::Draw(GetWorld(), Bridge, Picked, Tile, Scale, Tiles);
+			if (UDefensePanelSubsystem* Defence = GetWorld()->GetSubsystem<UDefensePanelSubsystem>())
+			{
+				Defence->DrawGizmos(Bridge, Picked, Tile, Scale, Tiles);
+			}
 			if (Tiles == 0)
 			{
 				ImGui::Dummy(ImVec2(1.0f, 1.0f));

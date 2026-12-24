@@ -82,7 +82,7 @@ namespace
 		"return off;\n");
 
 	// The shuttle's downwash (docs/design/shuttle-draw.md): each Wash is (x, y, radius, strength) in world cm, written by
-	// UShuttleSubsystem into MPC_Downwash; plants inside the radius lean away from the middle and flutter, the more the
+	// UShuttleSubsystem into MPC_Wind; plants inside the radius lean away from the middle and flutter, the more the
 	// nearer and the taller. O is the plant's foot, P the pixel, T the time.
 	const TCHAR* const FolDownwashCode = TEXT(
 		"float3 acc = 0;\n"
@@ -170,10 +170,11 @@ namespace
 		return Collection;
 	}
 
-	/** MPC_Downwash: two Wash vectors (UShuttleSubsystem). */
+	/** Two Wash vectors (UShuttleSubsystem), kept in MPC_Wind: a material may read two collections at most, and the wet look
+	 *  (UWetLookCommandlet) adds MPC_Weather. With a third the engine drew every plant with its plain default material. */
 	UMaterialParameterCollection* FolDownwashCollection()
 	{
-		return FolCollection(TEXT("MPC_Downwash"), {TEXT("Wash0"), TEXT("Wash1")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
+		return FolCollection(TEXT("MPC_Wind"), {TEXT("Wash0"), TEXT("Wash1")}, FLinearColor(0.0f, 0.0f, 0.0f, 0.0f));
 	}
 
 	/** MPC_Wind: WindA and WindB (UWindSubsystem). The default is a gentle breeze along +Y with no gust waves moving. */
@@ -287,7 +288,7 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Ao, TEXT(""), MP_AmbientOcclusion);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Through, TEXT(""), MP_SubsurfaceColor);
-		// The shuttle's downwash on top of the wind (none without MPC_Downwash).
+		// The shuttle's downwash on top of the wind (none without MPC_Wind).
 		UMaterialExpression* Offset = Wind;
 		UMaterialParameterCollection* Collection = Wind ? FolDownwashCollection() : nullptr;
 		if (Collection)

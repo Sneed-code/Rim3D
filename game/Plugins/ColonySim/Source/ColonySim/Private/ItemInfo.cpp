@@ -227,6 +227,8 @@ void itemTipBuilding(const Sim& sim, Entity thing, const Def& def, ItemTip& tip)
     }
     if (def.has("stats.comfort")) {
         tip.lines.push_back({"Comfort " + itemTipShort(100.0 * def.number("stats.comfort", 0.0)) + "%", "", TipTone::White});
+    }    if (const std::string effect = def.text("facility.effect"); !effect.empty()) {
+        tip.lines.push_back({effect, "", TipTone::Green});  // what a grave, pod or workshop is for (facilities.md)
     }
 }
 

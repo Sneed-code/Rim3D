@@ -11,12 +11,28 @@
 
 class AActor;
 class UInstancedStaticMeshComponent;
+class UTexture;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UProceduralMeshComponent;
 class USimSubsystem;
 class UStaticMesh;
 namespace colony { class Map; class Plants; class Sim; }
+
+/**
+ * The wet muddy ground's inputs to the terrain material (UGroundSurfaceSubsystem, docs/design/ground-surface.md): the
+ * per-cell state texture and where it lies, the graphics levels (0 Off, 1 Low, 2 High) and the rain for the rings.
+ */
+struct FTerrainGroundSurface
+{
+	UTexture* State = nullptr;
+	/** World origin x, y in cm, then one over the texture's width and height in cells (one texel a metre). */
+	FLinearColor Map = FLinearColor::Transparent;
+	float Detail = 0.0f;
+	float Puddles = 0.0f;
+	float Tracks = 0.0f;
+	float Rain = 0.0f;
+};
 
 /** What the terrain subsystem has built and how much work it did (smoke test `world`, docs/design/terrain.md). */
 struct FTerrainStats
@@ -124,6 +140,11 @@ public:
 	 *  TerrainMaterials commandlet has been run again since U13). The sky subsystem sets it from the rain. */
 	void SetGroundWetness(float Wetness);
 	float GetGroundWetness() const { return GroundWetness; }
+	/** The wet muddy ground's state texture and levels; kept and set again on every rebuild (only the terrain material
+	 *  made since docs/design/ground-surface.md reads them; older ones ignore them). */
+	void SetGroundSurface(const FTerrainGroundSurface& Surface);
+	/** The ground cover share in use (Terrain.GroundCover times the Gfx.GroundCover level), as the terrain was built. */
+	float GetGroundCoverAmount() const { return BuiltCoverAmount; }
 	const FTerrainStats& GetStats() const { return Stats; }
 	/** The ground's material as the chunks use it (wetness included); null before a build. */
 	UMaterialInterface* GetGroundMaterial() const { return GroundMaterial; }
@@ -229,6 +250,11 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> GroundDynamic;
 
 	float GroundWetness = 0.0f;
+	FTerrainGroundSurface GroundSurface;
+	UPROPERTY()
+	TObjectPtr<UTexture> GroundSurfaceTexture;
+	void ApplyGroundSurface();
+	float BuiltCoverAmount = -1.0f;
 
 	TArray<FChunk> Chunks;
 	TArray<FPlantVisual> PlantVisuals;

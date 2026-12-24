@@ -46,10 +46,44 @@ namespace
 	};
 	constexpr int32 GfxResolutionStepCount = UE_ARRAY_COUNT(GfxResolutionSteps);
 
+	// The tropical sky's parts (docs/design/tropical-sky.md): each Off, Low or High.
+	struct FGfxSkyPart
+	{
+		const char* Label;
+		const TCHAR* Variable;
+		const char* Help;
+	};
+	const FGfxSkyPart GfxSkyParts[] = {
+		{"Storm clouds", TEXT("Sky.Storms"), "towering storms you see coming, lit by their lightning; Off is the plain clouds"},
+		{"Light through trees", TEXT("Sky.LightShafts"), "sun shafts under the jungle canopy (needs overall quality High)"},
+		{"Mist and haze", TEXT("Sky.Mist"), "morning mist and steam after rain; almost free"},
+	};
+
 	// The settings the Settings window keeps, with the console variable each one lives in.
 	const TCHAR* const GfxSavedVariables[] = {
+		TEXT("Sky.Storms"), TEXT("Sky.LightShafts"), TEXT("Sky.Mist"),
 		TEXT("Look.Quality"), TEXT("Gfx.RayTracing"), TEXT("Gfx.Upscaler"), TEXT("Gfx.Resolution"), TEXT("Gfx.FrameGeneration"), TEXT("Gfx.RayReconstruction"),
-		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"),
+		TEXT("Sky.GasGiant"), TEXT("Look.DarkSight"), TEXT("Pawns.FarBodiesSlow"),
+		TEXT("Gfx.GroundDetail"), TEXT("Gfx.Puddles"), TEXT("Gfx.MudTracks"), TEXT("Gfx.GroundCover"), TEXT("Gfx.RainHaze"), TEXT("Gfx.BaseWear"), TEXT("Gfx.SurfaceDetail"),
+	};
+
+	// The wet muddy ground's parts (docs/design/ground-surface.md): each Off, Low or High, its console variable, its
+	// default (High: what sneed's PC was tested at), and what Low and High mean.
+	struct FGfxGroundPart
+	{
+		const char* Label;
+		const TCHAR* Variable;
+		int32 Default;
+		const char* Help;
+	};
+	const FGfxGroundPart GfxGroundParts[] = {
+		{"Ground detail", TEXT("Gfx.GroundDetail"), 2, "scanned mud on muddy and worn ground; High adds real depth to mud and ruts up close"},
+		{"Puddles", TEXT("Gfx.Puddles"), 2, "rain fills hollows and ruts, they dry after; High adds rain rings on the water"},
+		{"Mud tracks", TEXT("Gfx.MudTracks"), 2, "walking wears muddy paths into the ground; High updates every second, Low every 4"},
+		{"Ground cover", TEXT("Gfx.GroundCover"), 2, "grass tufts, weeds and dead leaves; Low is half as many (rebuilds the ground)"},
+		{"Rain haze", TEXT("Gfx.RainHaze"), 2, "grey haze in rain and low mist over wet ground"},
+		{"Surface detail", TEXT("Gfx.SurfaceDetail"), 2, "grain, dents, seams, screws and nails on what you build, from new; Low leaves out the small dents"},
+		{"Base wear", TEXT("Gfx.BaseWear"), 2, "rain streaks, moss, rust, scuffs and soot on your buildings as they age; Low is fainter"},
 	};
 
 	IConsoleVariable* GfxFind(const TCHAR* Name)
@@ -322,6 +356,27 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	for (const FGfxSkyPart& SkyPart : GfxSkyParts)
+	{
+		int32 SkyLevel = FMath::Clamp(GfxGetInt(SkyPart.Variable, 2), 0, 2);
+		ImGui::PushID(SkyPart.Label);
+		ImGui::TextUnformatted(SkyPart.Label);
+		ImGui::SameLine(150.0f * Scale * ColonyHud::TextGrow());
+		bool bSkyPart = GfxRadio("Off", SkyLevel, 0);
+		ImGui::SameLine();
+		bSkyPart |= GfxRadio("Low", SkyLevel, 1);
+		ImGui::SameLine();
+		bSkyPart |= GfxRadio("High", SkyLevel, 2);
+		ImGui::SameLine();
+		ImGui::TextColored(Grey, "(%s)", SkyPart.Help);
+		ImGui::PopID();
+		if (bSkyPart)
+		{
+			GfxSetInt(SkyPart.Variable, SkyLevel);
+			bChanged = true;
+		}
+	}
+
 	// The gas giant (sneed 2026-12-07): this world as a giant planet's moon; on or off at once, no reload.
 	{
 		bool bGiant = GfxGetInt(TEXT("Sky.GasGiant"), 0) != 0;
@@ -342,12 +397,54 @@ void UGraphicsOptionsSubsystem::DrawOptions(float Scale)
 		}
 	}
 
+	// Faraway bodies (docs/design/crowd-fps.md): off unless ticked, because a far body then moves in small steps.
+	{
+		bool bFarBodies = GfxGetInt(TEXT("Pawns.FarBodiesSlow"), 0) != 0;
+		if (ImGui::Checkbox("Simpler movement for faraway people (faster in big battles)##Gfx", &bFarBodies))
+		{
+			GfxSetInt(TEXT("Pawns.FarBodiesSlow"), bFarBodies ? 1 : 0);
+			bChanged = true;
+		}
+	}
+	// The wet muddy ground: Off, Low or High each.
+	ImGui::Separator();
+	ImGui::TextUnformatted("Ground and weather (each can be turned off for speed)");
+	for (const FGfxGroundPart& Part : GfxGroundParts)
+	{
+		int32 Level = FMath::Clamp(GfxGetInt(Part.Variable, Part.Default), 0, 2);
+		ImGui::PushID(Part.Label);
+		ImGui::TextUnformatted(Part.Label);
+		ImGui::SameLine(110.0f * Scale * ColonyHud::TextGrow());
+		bool bPart = GfxRadio("Off", Level, 0);
+		ImGui::SameLine();
+		bPart |= GfxRadio("Low", Level, 1);
+		ImGui::SameLine();
+		bPart |= GfxRadio("High", Level, 2);
+		ImGui::SameLine();
+		ImGui::TextColored(Grey, "(%s)", Part.Help);
+		ImGui::PopID();
+		if (bPart)
+		{
+			GfxSetInt(Part.Variable, Level);
+			bChanged = true;
+		}
+	}
+
 	if (ImGui::Button("Graphics defaults##Gfx"))
 	{
+		GfxSetInt(TEXT("Pawns.FarBodiesSlow"), 0);
+		for (const FGfxGroundPart& Part : GfxGroundParts)
+		{
+			GfxSetInt(Part.Variable, Part.Default);
+		}
 		GfxSetInt(TEXT("Look.Quality"), 2);
 		GGfxRayTracing.AsVariable()->Set(1, ECVF_SetByCode);
 		GGfxUpscaler.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxResolution.AsVariable()->Set(-1, ECVF_SetByCode);
+		for (const FGfxSkyPart& SkyPart : GfxSkyParts)
+		{
+			GfxSetInt(SkyPart.Variable, 2);
+		}
 		GGfxFrameGeneration.AsVariable()->Set(0, ECVF_SetByCode);
 		GGfxRayReconstruction.AsVariable()->Set(0, ECVF_SetByCode);
 		bChanged = true;

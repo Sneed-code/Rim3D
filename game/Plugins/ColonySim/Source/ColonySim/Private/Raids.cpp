@@ -1,4 +1,5 @@
 #include "ColonySim/Raids.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/PawnCarry.h"
 
 #include "ColonySim/Animals.h"
@@ -6,6 +7,7 @@
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
+#include "ColonySim/Commander.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Fighters.h"
@@ -19,6 +21,7 @@
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
 #include "ColonySim/Rooms.h"
+#include "ColonySim/Sites.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/Things.h"
 
@@ -287,9 +290,12 @@ float RaidSystem::colonyWealth(float buildingFactor) const {
             if (by != nullptr ? fighters_.factionOf(by->pawn) != kPlayerFaction : !reg.all_of<Position>(e)) {
                 continue;
             }
+            if (reg.all_of<SiteStock>(e)) {
+                continue;  // still lying in the place to explore it belongs to
+            }
             const StackCount* stack = reg.try_get<StackCount>(e);
             items += static_cast<double>(value) * (stack != nullptr ? stack->count : 1);
-        } else if (thing.category == ThingCategory::Building && reg.all_of<Position>(e)) {
+        } else if (thing.category == ThingCategory::Building && reg.all_of<Position>(e) && !reg.all_of<Unowned>(e)) {
             buildings += value;
         } else if (thing.category == ThingCategory::Pawn && things_.spawned(e) && fighters_.factionOf(e) == kPlayerFaction) {
             // Colonists and tame animals count for their own value too (T1, wiki "Raid points").
@@ -453,6 +459,10 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
         error = "no Factions def '" + faction + "'";
         return false;
     }
+    if (peace_) {
+        error = "nobody turns hostile (Developer options), so no raid";
+        return false;
+    }
     if (edge < -1 || edge > 3) {
         error = "the edge must be -1 (any) or 0 to 3";
         return false;
@@ -516,10 +526,12 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
     CellPos target{map_.width() / 2, map_.height() / 2, 0};
     bool hasTarget = false;
     float bestD = 0.0f;
-    for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
-        if (fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn)) {
-            continue;
-        }
+    // The player's allies (military aid, docs/design/assault.md) go for the player's enemy nearest the middle instead.
+    const bool allied = fighters_.alliedWithPlayer(factionId(faction));
+    if (allied && strategy != RaidStrategy::DropPods) {
+        strategy = RaidStrategy::Assault;  // friends don't steal, dig through walls or carry the colony's people off
+    }
+    const auto consider = [&](const Position& pos) {
         const float d = raidDist(pos.x, pos.y, mid, static_cast<float>(map_.height()) * 0.5f);
         const CellPos c = cellOf(pos);
         if (!hasTarget || d < bestD || (d == bestD && (c.y < target.y || (c.y == target.y && c.x < target.x)))) {
@@ -527,6 +539,20 @@ bool RaidSystem::startRaid(const std::string& faction, float points, int edge, R
             bestD = d;
             hasTarget = true;
         }
+    };
+    if (allied) {
+        for (const auto [pawn, faction2, pos] : reg.view<const Faction, const Position>().each()) {
+            if (!fighters_.alliedWithPlayer(faction2.id) && faction2.id != kWildFaction && !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) &&
+                !reg.all_of<Animal>(pawn) && !health_.incapacitated(pawn)) {
+                consider(pos);
+            }
+        }
+    }
+    for (const auto [pawn, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+        if (allied || fighters_.factionOf(pawn) != kPlayerFaction || health_.incapacitated(pawn)) {
+            continue;
+        }
+        consider(pos);
     }
     if (!hasTarget && !nearestFree(raidCentre(target.x), raidCentre(target.y), 0, target, 30, target)) {
         error = "nowhere for a raid to go";
@@ -888,7 +914,7 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     // Enemies still about: don't sound it again by itself until they are gone.
     const entt::registry& reg = things_.registry();
     for (const auto [pawn, faction] : reg.view<const Faction>().each()) {
-        if (faction.id != kPlayerFaction && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
+        if (!fighters_.alliedWithPlayer(faction.id) && !reg.all_of<Animal>(pawn) && !reg.all_of<Prisoner>(pawn) && !reg.all_of<Visitor>(pawn) && things_.spawned(pawn) &&
             !health_.incapacitated(pawn)) {
             state_.suppressed = true;
             break;
@@ -898,8 +924,8 @@ bool RaidSystem::soundAlarm(bool on, std::string& error) {
     return true;
 }
 
-bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) {
-    entt::registry& reg = things_.registry();
+bool RaidSystem::checkRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) const {
+    const entt::registry& reg = things_.registry();
     if (!reg.valid(pawn) || !reg.all_of<Colonist, Mover>(pawn) || fighters_.factionOf(pawn) != kPlayerFaction) {
         error = "that isn't one of the colony's pawns";
         return false;
@@ -923,12 +949,28 @@ bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos sp
         error = role != DefenseRole::Defender ? "only a Defender has a defense spot" : "nobody can stand there";
         return false;
     }
+    return true;
+}
+
+bool RaidSystem::setRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) {
+    if (!checkRole(pawn, role, hasSpot, spot, error)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
     DefensePlan plan{role, hasSpot, hasSpot ? spot : CellPos{}};
     reg.emplace_or_replace<DefensePlan>(pawn, plan);
     // Called up already: it takes its new role at the next alarm check.
     if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
         fighters_.standDown(pawn);
         state_.nextAlarmThink = now();
+    }
+    return true;
+}
+
+bool RaidSystem::checkShelter(CellPos cell, std::string& error) const {
+    if (!map_.walkable(cell) || !rooms_.indoors(cell)) {
+        error = "a shelter has to be a room under a roof";
+        return false;
     }
     return true;
 }
@@ -942,8 +984,7 @@ bool RaidSystem::markShelter(CellPos cell, bool clear, std::string& error) {
         state_.hasShelter = false;
         return true;
     }
-    if (!map_.walkable(cell) || !rooms_.indoors(cell)) {
-        error = "a shelter has to be a room under a roof";
+    if (!checkShelter(cell, error)) {
         return false;
     }
     state_.hasShelter = true;
@@ -1022,8 +1063,18 @@ void RaidSystem::thinkSquad(Squad& squad) {
                         squad.members.end());
     if (squad.state == SquadState::Rout) {
         // Running: one whose way to its edge is shut looks for another, and with none left turns to fight (cornered).
+        const bool friends = fighters_.alliedWithPlayer(squad.side);
         for (const Entity m : squad.members) {
             Fighter* f = reg.try_get<Fighter>(m);
+            if (Raider& raider = reg.get<Raider>(m); friends && raider.cornered && f != nullptr && f->known.empty() && things_.spawned(m) && !health_.incapacitated(m)) {
+                // A friend that turned to fight has nobody left to fight, and the colony won't end it: it goes home after all.
+                bool open = true;
+                exitCell(m, squad, &open);
+                if (open) {
+                    raider.cornered = false;
+                    flee(m, squad);
+                }
+            }
             if (f == nullptr || f->mode != FightMode::Flee || !f->hasGoal || !things_.spawned(m) || health_.incapacitated(m)) {
                 continue;
             }
@@ -1040,6 +1091,9 @@ void RaidSystem::thinkSquad(Squad& squad) {
                 corner(m, "walled in");
             }
         }
+        return;
+    }
+    if (squad.standDown) {
         return;
     }
     int able = 0;
@@ -1085,7 +1139,10 @@ void RaidSystem::thinkSquad(Squad& squad) {
     // The wounded count as part lost (ours): a squad whose able members are so hurt that they add up to less than half of what
     // came runs too, or two sides that are all hurt and none down would trade shots until the give-up time.
     const float lost = std::max(static_cast<float>(squad.started - able), static_cast<float>(squad.started) - fit);
-    if (lost >= rules_.fleeLostFraction * static_cast<float>(squad.started) && lost > 0.0f) {
+    if (peace_) {
+        next = SquadState::Rout;  // nobody is hostile any more: they walk off the map
+        squad.gaveUp = true;
+    } else if (lost >= rules_.fleeLostFraction * static_cast<float>(squad.started) && lost > 0.0f) {
         next = SquadState::Rout;
     } else if (now() >= squad.giveUpAt) {
         next = SquadState::Rout;
@@ -1105,12 +1162,18 @@ void RaidSystem::thinkSquad(Squad& squad) {
         }
     }
 
-    // The target: the colony's pawn nearest the squad, moved only when it has gone a fair way.
+    // The target: the colony's pawn nearest the squad, moved only when it has gone a fair way. A squad of the player's
+    // allies (military aid, docs/design/assault.md) goes for the nearest pawn fighting against the player instead.
+    const bool allied = fighters_.alliedWithPlayer(squad.side);
     bool found = false;
     CellPos nearest;
     float bestD = 0.0f;
     for (const auto [pawn, pos, mover] : reg.view<const Position, const Mover>().each()) {
-        if (fighters_.factionOf(pawn) != kPlayerFaction || reg.all_of<Animal>(pawn) || health_.incapacitated(pawn)) {
+        const bool wanted = allied ? (reg.all_of<Faction>(pawn) && !fighters_.alliedWithPlayer(fighters_.factionOf(pawn)) &&
+                                      reg.get<Faction>(pawn).id != kWildFaction &&
+                                      !reg.all_of<Visitor>(pawn) && !reg.all_of<Prisoner>(pawn) && things_.spawned(pawn))
+                                   : fighters_.factionOf(pawn) == kPlayerFaction;
+        if (!wanted || reg.all_of<Animal>(pawn) || health_.incapacitated(pawn)) {
             continue;
         }
         const float d = raidDist(pos.x, pos.y, cx, cy);
@@ -1121,7 +1184,7 @@ void RaidSystem::thinkSquad(Squad& squad) {
             found = true;
         }
     }
-    const bool retarget = found && (!squad.hasTarget || raidDist(raidCentre(nearest.x), raidCentre(nearest.y), raidCentre(squad.target.x),
+    const bool retarget = found && (allied || !squad.hasTarget || raidDist(raidCentre(nearest.x), raidCentre(nearest.y), raidCentre(squad.target.x),
                                                                 raidCentre(squad.target.y)) > rules_.retargetDistance);
     if (retarget) {
         squad.hasTarget = true;
@@ -1130,6 +1193,10 @@ void RaidSystem::thinkSquad(Squad& squad) {
 
     const bool changed = next != squad.state;
     squad.state = next;
+    if (next == SquadState::Rout && commander_ != nullptr) {
+        commander_->releaseRaid(squad.id);  // everyone runs for the edge: no more orders
+    }
+    const bool commanded = commander_ != nullptr && commander_->commandsRaid(squad.id);
     if (next != SquadState::Rout) {
         switch (squad.strategy) {
             case RaidStrategy::Sappers: thinkBreach(squad); break;
@@ -1170,6 +1237,9 @@ void RaidSystem::thinkSquad(Squad& squad) {
         }
         if (squad.strategy == RaidStrategy::Siege && squad.siege.stage != SiegeStage::Assault) {
             continue;  // thinkSiege gave it its orders
+        }
+        if (commanded && f->moveOrdered) {
+            continue;  // its commander gives the orders (docs/design/commander.md)
         }
         f->advances = next == SquadState::Advance;
         if (f->retreat != (next == SquadState::FallBack)) {
@@ -1313,6 +1383,73 @@ void RaidSystem::leaveAtEdge(Squad& squad) {
     }
 }
 
+void RaidSystem::withdraw(uint32_t squad) {
+    for (Squad& s : state_.squads) {
+        if (s.id == squad && s.state != SquadState::Rout) {
+            s.giveUpAt = std::min(s.giveUpAt, now());
+            s.nextThink = now();
+        } else if (s.id == squad) {
+            for (const Entity m : s.members) {  // running already, but for those that went to lift somebody
+                const Fighter* f = things_.registry().try_get<Fighter>(m);
+                if (f != nullptr && f->mode == FightMode::Seize) {
+                    flee(m, s);
+                }
+            }
+        }
+    }
+}
+
+void RaidSystem::standDown(uint32_t squad, bool on) {
+    for (Squad& s : state_.squads) {
+        if (s.id == squad && s.standDown != on) {
+            s.standDown = on;
+            s.nextThink = on ? s.nextThink : now();
+        }
+    }
+}
+
+void RaidSystem::carryOff(Entity pawn, Entity comrade) {
+    entt::registry& reg = things_.registry();
+    Raider& r = reg.get<Raider>(pawn);
+    r.goalThing = kNoEntity;
+    for (Squad& s : state_.squads) {
+        if (s.id == r.squad) {
+            reg.emplace<Kidnapped>(comrade, Kidnapped{pawn});
+            r.loot = comrade;
+            flee(pawn, s);
+            return;
+        }
+    }
+}
+
+uint32_t RaidSystem::homeSquad(const std::string& faction, const std::vector<Entity>& pawns) {
+    entt::registry& reg = things_.registry();
+    Squad squad;
+    squad.id = state_.nextSquad++;
+    squad.faction = faction;
+    squad.side = factionId(faction);
+    squad.arrivedAt = now();
+    squad.giveUpAt = now();
+    squad.nextThink = now();
+    squad.state = SquadState::Rout;
+    squad.gaveUp = true;
+    squad.members = pawns;
+    std::sort(squad.members.begin(), squad.members.end());
+    squad.started = static_cast<int>(pawns.size());
+    if (!pawns.empty()) {
+        squad.entry = cellOf(reg.get<Position>(squad.members.front()));
+    }
+    for (const Entity m : squad.members) {
+        Raider& r = reg.get<Raider>(m);
+        r.squad = squad.id;
+        r.goalThing = kNoEntity;
+        r.cornered = false;
+        flee(m, squad);
+    }
+    state_.squads.push_back(std::move(squad));
+    return state_.squads.back().id;
+}
+
 void RaidSystem::leaveMap(Entity pawn) {
     entt::registry& reg = things_.registry();
     // What it carries goes with it: a stolen item vanishes, a kidnapped colonist is gone for good.
@@ -1320,11 +1457,13 @@ void RaidSystem::leaveMap(Entity pawn) {
         const Entity loot = raider->loot;
         raider->loot = kNoEntity;
         if (reg.valid(loot) && reg.all_of<Kidnapped>(loot)) {
+            // One of its own that it brought home is no captive.
+            const bool own = reg.all_of<Raider>(loot) && fighters_.factionOf(loot) == fighters_.factionOf(pawn);
             if (events_ != nullptr) {
                 Event e;
-                e.type = EventType::PawnKidnapped;
-                e.thing = pawn;
-                e.target = loot;
+                e.type = own ? EventType::PawnLeftMap : EventType::PawnKidnapped;
+                e.thing = own ? loot : pawn;
+                e.target = own ? kNoEntity : loot;
                 e.def = reg.get<Thing>(loot).def;
                 e.cell = cellOf(reg.get<Position>(pawn));
                 e.squad = raider->squad;
@@ -1712,7 +1851,7 @@ void RaidSystem::flee(Entity pawn, Squad& squad) {
 // for, carry it, and leave the map with it.
 void RaidSystem::stepStrategies() {
     entt::registry& reg = things_.registry();
-    for (size_t i = 0; i < state_.pending.size();) {
+    for (size_t i = 0; !peace_ && i < state_.pending.size();) {  // night raids wait while nobody turns hostile
         if (now() < state_.pending[i].at) {
             ++i;
             continue;
@@ -1922,8 +2061,8 @@ void RaidSystem::removeForGood(Entity pawn) {
 }
 
 void RaidSystem::squadEvent(const Squad& squad, EventType type, std::string message) {
-    if (events_ == nullptr) {
-        return;
+    if (events_ == nullptr || (type == EventType::RaidArrived && fighters_.alliedWithPlayer(squad.side))) {
+        return;  // friends coming to help are no raid: AllySystem tells of them
     }
     Event e;
     e.type = type;
@@ -1983,7 +2122,7 @@ bool RaidSystem::colonyMiddle(float& x, float& y) const {
     for (const auto [e, thing, pos] : reg.view<const Thing, const Position>().each()) {
         if (thing.category == ThingCategory::Building && reg.all_of<Footprint>(e)) {
             const Def& def = defs_.get(thing.def);
-            if (!def.flag("mapFeature") && !def.has("hive")) {
+            if (!def.flag("mapFeature") && !def.has("hive") && !reg.all_of<Unowned>(e)) {
                 buildings.push_back(e);
             }
         } else if (reg.all_of<Colonist>(e) && fighters_.factionOf(e) == kPlayerFaction) {
@@ -2041,13 +2180,13 @@ void RaidSystem::thinkAlarm() {
         // Wild animals aren't enemies (Animals.h) until they hunt, fight back or go manhunter (N5); nor are the colony's own
         // animals, until one goes mad.
         const Animal* wild = reg.try_get<Animal>(pawn);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) || health_.incapacitated(pawn) ||
             reg.all_of<Prisoner>(pawn) || reg.all_of<Visitor>(pawn)) {
             continue;
         }
         const Fighter* f = reg.try_get<Fighter>(pawn);
-        if (f != nullptr && f->mode == FightMode::Flee) {
-            continue;
+        if (f != nullptr && (f->mode == FightMode::Flee || (f->alert != Alert::Alerted && reg.all_of<SitePost>(pawn)))) {
+            continue;  // running, or a guard of some old place at its post, no danger to the colony until it is roused
         }
         hostiles.push_back(pawn);
     }
@@ -2056,6 +2195,9 @@ void RaidSystem::thinkAlarm() {
         if (isBerserk(&breaker) && !health_.incapacitated(pawn) && fighters_.factionOf(pawn) == kPlayerFaction) {
             hostiles.push_back(pawn);
         }
+    }
+    if (peace_) {
+        hostiles.clear();  // nobody is hostile: all clear
     }
     std::sort(hostiles.begin(), hostiles.end());
     if (hostiles.empty()) {
@@ -2117,8 +2259,29 @@ void RaidSystem::thinkAlarm() {
     if (!state_.alarm) {
         return;
     }
+    // Guards of some old place who were roused stay about it: only the colonists near them are called up, not the colony. One
+    // colonist down inside a temple 180 m off, in the guards' sight, had 98 of 123 people stand on the line at home for a day
+    // while the sick lay untended (soak, 384 seed 7 day 1). Guards who follow somebody home are near the people there. The
+    // same goes for angry animals: one colonist at a brood 180 m off kept a colony of eight at its posts, and its two
+    // prisoners starved (384 seed 5 day 9).
+    const std::vector<Entity>& danger = spotted.empty() ? hostiles : spotted;
+    const bool strayOnly = !state_.manual && !danger.empty() &&
+                            std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
+    const auto farFrom = [&](Entity pawn) {
+        const Position& at = reg.get<Position>(pawn);
+        return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
+            const Position& p = reg.get<Position>(e);
+            return raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+        });
+    };
     for (const Entity pawn : ours) {
         if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
+            continue;
+        }
+        if (strayOnly && farFrom(pawn)) {
+            if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
+                fighters_.standDown(pawn);
+            }
             continue;
         }
         if (const Worker* w = reg.try_get<Worker>(pawn); w != nullptr && w->job.type == JobType::BedRest && reg.try_get<Fighter>(pawn) == nullptr) {
@@ -2161,9 +2324,13 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     // One already on its way to a meal goes on unless the enemy is much closer (or aims at it): with a single distance a
     // hungry Medic 20 m from a mad hare was let off and called back every few seconds, 600 times an hour, and never ate.
     const bool eating = doing == JobType::Ingest || doing == JobType::LayDown;
+    // One running for shelter keeps running till it is there: round the first corner it was let off, walked back to its meal,
+    // saw the enemy again and ran again, in and out of one door all day (soak, 384 seed 7 day 1).
+    const Fighter* own = reg.try_get<Fighter>(pawn);
+    const bool running = own != nullptr && own->defending && own->mode == FightMode::Shelter && own->hasGoal && !(cellOf(*at) == own->goal);
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             p.level != at->level || health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }
@@ -2174,7 +2341,7 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
         const float radius = eating && !(aiming != nullptr && aiming->target == pawn) ? rules_.keepWorkingRadius * kRaidsEatingRadius
                                                                                       : rules_.keepWorkingRadius;
         if (raidDist(p.x, p.y, at->x, at->y) <= radius &&
-            map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing})) {
+            (running || map_.cover().lineOfSight(Viewpoint{p.x, p.y, p.level, Stance::Standing}, Viewpoint{at->x, at->y, at->level, Stance::Standing}))) {
             return false;
         }
     }
@@ -2240,7 +2407,16 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
             // It keeps its shelter while no enemy is shooting at it and none within shelterDanger can see it. In the year run
             // raiders walked through the base to an unarmed colonist waiting in the open where it had first fled, and shot it
             // there (colony-scenario.md "Eighth pass"): now it moves on, as a fleeing RimWorld colonist keeps fleeing: to a
-            // safe roofed cell if there is one, else straight away from the enemy after it.
+            // safe roofed cell if there is one, else straight away from the enemy after it. It also leaves a shelter that burns.
+            if (tooHot_ && (tooHot_(pawn, cellOf(pos)) || (f->hasGoal && tooHot_(pawn, f->goal)))) {
+                const CellPos out = shelterCell(pawn);
+                if (!f->hasGoal || out != f->goal) {
+                    f->hasGoal = true;
+                    f->goal = out;
+                    fighters_.replan(pawn);
+                }
+                return;
+            }
             bool chased = false;
             float fromX = 0.0f;
             float fromY = 0.0f;
@@ -2408,7 +2584,7 @@ std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
     std::vector<std::pair<float, float>> danger;
     for (const auto [other, faction, p] : reg.view<const Faction, const Position>().each()) {
         const Animal* wild = reg.try_get<Animal>(other);
-        if ((faction.id == kPlayerFaction && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
+        if ((fighters_.alliedWithPlayer(faction.id) && wild == nullptr) || (wild != nullptr && wild->temper == AnimalTemper::Calm) ||
             health_.incapacitated(other) || reg.all_of<Prisoner>(other) || reg.all_of<Visitor>(other)) {
             continue;
         }
@@ -2420,6 +2596,19 @@ std::vector<std::pair<float, float>> RaidSystem::shelterDangers() const {
         }
     }
     return danger;
+}
+
+bool RaidSystem::dangerNear(float x, float y, float radius) {
+    if (!dangersKnown_) {
+        dangers_ = shelterDangers();
+        dangersKnown_ = true;
+    }
+    return std::any_of(dangers_.begin(), dangers_.end(),
+                       [&](const std::pair<float, float>& d) { return raidDist(x, y, d.first, d.second) <= radius; });
+}
+
+bool RaidSystem::farFromHomeInDanger(float x, float y, float radius) {
+    return state_.hasHome && raidDist(x, y, state_.homeX, state_.homeY) > rules_.sightRange && dangerNear(x, y, radius);
 }
 
 // A cell in the marked shelter room no other sheltering colonist goes to, else the nearest
@@ -2449,19 +2638,26 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
     if (state_.hasShelter && rooms_.indoors(state_.shelter)) {
         if (const Room* room = rooms_.roomOf(state_.shelter)) {
             for (const CellPos& c : rooms_.cellsOf(*room)) {
-                if (isFree(c) && regions.canReach(here, c)) {
+                if (isFree(c) && !(tooHot_ && tooHot_(pawn, c)) && regions.canReach(here, c)) {
                     return c;
                 }
             }
         }
     }
-    // Breadth first from the pawn for the nearest roofed cell.
+    // Breadth first from the pawn for the nearest roofed cell that isn't burning hot; `cool` is the way out of one that is.
+    const bool roasting = tooHot_ && tooHot_(pawn, here);
+    bool hasCool = false;
+    CellPos cool;
     std::vector<CellPos> open{here};
     std::set<int> seen{map_.index(here)};
     for (size_t head = 0; head < open.size() && open.size() < static_cast<size_t>(rules_.shelterSearch); ++head) {
         const CellPos c = open[head];
-        if (isFree(c) && rooms_.indoors(c)) {
+        if (isFree(c) && rooms_.indoors(c) && !(unsafe_ && unsafe_(c)) && !(tooHot_ && tooHot_(pawn, c))) {
             return c;
+        }
+        if (roasting && !hasCool && isFree(c) && !tooHot_(pawn, c)) {
+            hasCool = true;
+            cool = c;
         }
         const CellPos around[4] = {{c.x + 1, c.y, c.level}, {c.x - 1, c.y, c.level}, {c.x, c.y + 1, c.level}, {c.x, c.y - 1, c.level}};
         for (const CellPos& n : around) {
@@ -2469,6 +2665,9 @@ CellPos RaidSystem::shelterCell(Entity pawn) {
                 open.push_back(n);
             }
         }
+    }
+    if (hasCool) {
+        return cool;
     }
     // No safe roofed cell: away from the nearest danger if one is close, else from the threat.
     float awayX = state_.threatX;

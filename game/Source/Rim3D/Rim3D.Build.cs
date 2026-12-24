@@ -19,6 +19,9 @@ public class Rim3D : ModuleRules
 		// The overseer's panels (OverseerSubsystem.cpp): Dear ImGui, plugin in game/Plugins/ImGui (assets/manifest.json).
 		PrivateDependencyModuleNames.Add("ImGui");
 
+		// The clipboard (QuestTuningSubsystem.cpp): FPlatformApplicationMisc.
+		PrivateDependencyModuleNames.Add("ApplicationCore");
+
 		// Pawn animation (PawnAnimInstance.cpp): motion matching and the blend stack, all native.
 		PrivateDependencyModuleNames.AddRange(new string[] { "AnimGraphRuntime", "BlendStack", "Chooser", "PoseSearch" });
 

@@ -24,6 +24,9 @@ bool JobSystem::orderMan(Entity pawn, Entity building, std::string& error) {
         error = "that isn't a pawn who works";
         return false;
     }
+    if (!takesOrders(pawn, error)) {
+        return false;
+    }
     if (health_.incapacitated(pawn)) {
         error = "the pawn can't work now (downed or dead)";
         return false;

@@ -2,6 +2,7 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Protagonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
@@ -224,7 +225,7 @@ DefId MentalBreakSystem::breakOf(Entity pawn) const {
 
 bool MentalBreakSystem::eligible(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    return reg.valid(pawn) && reg.all_of<Thing, Position, Mover, Worker>(pawn) && !reg.all_of<PlayerControl>(pawn) &&
+    return reg.valid(pawn) && reg.all_of<Thing, Position, Mover, Worker>(pawn) && !reg.any_of<PlayerControl, ColonyMech>(pawn) &&
            fighters_.factionOf(pawn) == kPlayerFaction && !health_.incapacitated(pawn);
 }
 

@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "LightView.h"
 #include "Materials/MaterialInterface.h"
 #include "ProceduralMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -38,6 +39,8 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Weather.h"
+
+#include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogFire, Log, All);
 
@@ -339,6 +342,7 @@ void UFireSubsystem::ReadLamps(const colony::Sim& Sim, const USimSubsystem& Sour
 	for (const colony::LightSource& Light : Sim.lights().sources())
 	{
 		FLamp Lamp;
+		Lamp.Key = static_cast<uint64>(static_cast<uint32>(entt::to_integral(Light.building)));
 		Lamp.Glow = Light.glow;
 		Lamp.RadiusCm = Light.radius * 100.0f;
 		Lamp.Seed = static_cast<float>(FireHash(Light.cell.x, Light.cell.y) & 1023u) / 1023.0f;
@@ -795,9 +799,9 @@ void UFireSubsystem::DrawParticles()
 void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& Source, float Delta)
 {
 	(void)Sim;
-	(void)Delta;
 	struct FCandidate
 	{
+		uint64 Key = 0;  // the same lamp, fire or pawn every frame
 		FFireLightSlot Slot;
 		double Distance = 0.0;
 	};
@@ -810,6 +814,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 	for (const FLamp& Lamp : Lamps)
 	{
 		FCandidate Candidate;
+		Candidate.Key = Lamp.Key;
 		Candidate.Slot.Kind = EFireLightKind::Lamp;
 		Candidate.Slot.Position = Lamp.Position;
 		Candidate.Slot.Color = Lamp.Color;
@@ -841,6 +846,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 	for (const TPair<int64, FBlock>& Pair : Blocks)
 	{
 		FCandidate Candidate;
+		Candidate.Key = (1ULL << 60) | (static_cast<uint64>(Pair.Key) & 0x0FFFFFFFFFFFFFFFULL);
 		Candidate.Slot.Kind = EFireLightKind::Fire;
 		Candidate.Slot.Position = Pair.Value.Sum / Pair.Value.Size + FVector(0.0, 0.0, 60.0);
 		Candidate.Slot.Color = FLinearColor(1.0f, 0.45f, 0.12f);
@@ -856,6 +862,7 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 		if (View.onFire && View.category == colony::ThingCategory::Pawn && Source.GetBlendedLocation(View.id, Location))
 		{
 			FCandidate Candidate;
+			Candidate.Key = (2ULL << 60) | static_cast<uint64>(entt::to_integral(View.id));
 			Candidate.Slot.Kind = EFireLightKind::Pawn;
 			Candidate.Slot.Position = Location + FVector(0.0, 0.0, 100.0);
 			Candidate.Slot.Color = FLinearColor(1.0f, 0.48f, 0.15f);
@@ -865,11 +872,22 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 			Candidates.Add(Candidate);
 		}
 	}
-	Candidates.Sort([](const FCandidate& A, const FCandidate& B) { return A.Distance < B.Distance; });
 
-	const int32 Wanted = FMath::Clamp(GFireMaxLights.GetValueOnGameThread(), 0, Lights.Num());
+	// Which of them get the real lights: each keeps its light while it has one, and they fade in and out instead of popping
+	// (docs/design/big-bases.md). A light that jumped from lamp to lamp as the camera moved also made its shadows afresh.
+	std::vector<colony::draw::LightWant> Wants;
+	Wants.reserve(static_cast<size_t>(Candidates.Num()));
+	const FLightView Seen(CameraManager);
+	for (const FCandidate& Candidate : Candidates)
+	{
+		Wants.push_back({Candidate.Key, static_cast<float>(Candidate.Distance * 0.01), Seen.CanSee(Candidate.Slot.Position, Candidate.Slot.RadiusCm), Candidate.Slot.Kind != EFireLightKind::Pawn});
+	}
+	if (static_cast<int32>(LightBudget.slots().size()) != Lights.Num())
+	{
+		LightBudget.reset(Lights.Num());
+	}
+	LightBudget.update(Wants, GFireMaxLights.GetValueOnGameThread(), FireShadowLights, Delta);
 	LightSlots.Reset();
-	int32 Shadows = 0;
 	for (int32 I = 0; I < Lights.Num(); ++I)
 	{
 		UPointLightComponent* Light = Lights[I];
@@ -877,7 +895,8 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 		{
 			continue;
 		}
-		if (I >= Wanted || I >= Candidates.Num())
+		const colony::draw::LightSlot& Held = LightBudget.slots()[static_cast<size_t>(I)];
+		if (Held.want < 0)
 		{
 			if (Light->IsVisible())
 			{
@@ -885,12 +904,13 @@ void UFireSubsystem::UpdateLights(const colony::Sim& Sim, const USimSubsystem& S
 			}
 			continue;
 		}
-		FFireLightSlot Slot = Candidates[I].Slot;
-		Slot.bShadows = Shadows < FireShadowLights && Slot.Kind != EFireLightKind::Pawn;
-		Shadows += Slot.bShadows ? 1 : 0;
+		FFireLightSlot Slot = Candidates[Held.want].Slot;
+		Slot.bShadows = Held.shadows;
+		Slot.bLeaving = Held.leaving;
+		// Each of these does nothing when the value is the one it has.
 		Light->SetWorldLocation(Slot.Position);
 		Light->SetLightColor(Slot.Color);
-		Light->SetIntensity(Slot.Intensity);
+		Light->SetIntensity(Slot.Intensity * Held.shown * Held.shown);
 		Light->SetAttenuationRadius(Slot.RadiusCm);
 		Light->SetCastShadows(Slot.bShadows);
 		if (!Light->IsVisible())

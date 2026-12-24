@@ -66,8 +66,8 @@ there. Everything between is the horizon's drawn planet. Done in parts, one PR e
    that isn't a command, or a map command inside another), `USimSubsystem::ViewMap(tile)`, `GetSim()` (the viewed
    map), `GetColonySim()`, the viewed map's events broadcast with the colony's, `Submit` wrapping map orders (caravan,
    time, research, narrator, trade, comms and quest orders stay with the colony), following the player's colonist
-   (`SetFollowProtagonist`), console `Sim.ViewMap TILE`. Smoke test `othermap`. Not yet: a world map button to pick the
-   map; while another map is drawn the snapshot is that map's, so colony-wide lists (caravans, pods in flight) are
+   (`SetFollowProtagonist`), console `Sim.ViewMap TILE`. Smoke test `othermap`. The world map's Travel part has the buttons to
+   look at a map with your people on it ([travel-screen.md](travel-screen.md)). Not yet: while another map is drawn the snapshot is that map's, so colony-wide lists (caravans, pods in flight) are
    not in it.
 2. **Shuttle flights.** The VTOL shuttle as a rideable aircraft with passengers; flown out past the reach, it flies
    on over the world map to a tile (time runs as in fast travel), comes in over that tile's map (made then) and lands;
@@ -84,8 +84,9 @@ there. Everything between is the horizon's drawn planet. Done in parts, one PR e
    it was (`ShuttleLost`). Refused with no world, for the tile it is on, a tile you can't visit, a machine that isn't
    rideable or the colony's, or with no colonist flying it. Saves (section `shuttleTrips`) and replays keep trips.
    Unreal: `Submit` sends `Travel` to the colony's sim with the viewed tile as `map`; console `Sim.FlyTo TILE` sends the
-   machine a colonist rides on the viewed map. Smoke test `shuttletrip`. Not yet: a "fly here" button on the world
-   map, and the view following the pilot to the new map (use `Sim.ViewMap`).
+   machine a colonist rides on the viewed map. Smoke test `shuttletrip`. The trip window's Shuttle tab calls the
+   shuttle and sends it off ([travel-screen.md](travel-screen.md)). Not yet: the view following the pilot to the new map
+   (press Look on the world map).
 3. **Ground vehicles** out past the edge, on the outer land.
 4. **Caravans** walking the drawn land when they leave or come home, from the edge to the reach.
    **Done:** on a map with land past its edge (the colony's, or a tile's map), a caravan's colonists walk past the

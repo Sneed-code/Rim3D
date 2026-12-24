@@ -223,6 +223,34 @@ enum class EventType : uint8_t {
     EmpBlast,        // an EMP burst at (x, y, z), `amount` its radius: `thing` the machine that pulsed (or none for a shell or
                      // grenade), `count` how many machines and turrets it shut down
     MechHacked,      // `thing` locked its beam onto `target` (a machine or turret) and shut it down for `amount` seconds
+    // Buildings with an effect of their own (docs/design/facilities.md, Facilities.h).
+    FacilityNote,    // `thing` the building (or machine), `target` the person it is about or none, `message` what happened, one sentence
+    // The main story (docs/design/story.md).
+    StoryStepDone,   // a step of the story quest `count` is done: `def` its Quests def, `amount` the step's number (from 0), `message` its label
+    StoryLogFound,   // the player found something written: `def` its StoryLogs def, `message` its label
+    // Places to explore (docs/design/explore-sites.md, Sites.h): `def` the SiteKinds def, `message` the key of the quest that
+    // asked for the site (empty for one nobody asked for). The colony's sim has them even when the site is on another map;
+    // `cell` is then 0, 0.
+    SiteEntered,     // one of the player's people walked in, the first time
+    SiteClueRead,    // a record was read: `message` the key, "/" and the quest's clue id (only the key for the site's own)
+    SiteItemTaken,   // what a quest hid there was taken: `message` the key, "/" and its id
+    SiteCleared,     // the deepest room was reached and no guard is left standing
+    SiteClaimed,     // the player made it the colony's own (ClaimPlaceCommand)
+    // Quests that use the world (docs/design/world-quests.md).
+    QuestChoice,     // the quest `count` waits for an answer: `def` its Quests def, `message` its title
+    // The colony attacking a settlement (docs/design/assault.md). On the settlement's map, and passed on to the colony's
+    // events: `amount` the settlement's world tile, `cell` its middle.
+    AssaultStarted,   // the colony's people attack it: `count` its able defenders, `message` the defenders' Factions defName
+    AssaultLineFell,  // the defenders fall back: `count` the line they hold now (1 inner ring, 2 keep, 3 routed), `message`
+                      // "thinned" (too many down), "breached" (attackers inside in strength) or "routed" (the rest run)
+    AssaultArrived,   // a group walked in: `count` its pawns, `message` "reinforcements: <faction>" or "allies: <faction>"
+    AssaultEnded,     // `message` the outcome: "taken" (razed on the world map), "repelled" or "withdrawn"; `count` the
+                      // defenders it started with
+    ArmyOrder,        // a commander (docs/design/commander.md) gave its army an order: `squad` its raid (0 for none), `message` the
+                      // order in plain words ("sending in reserves"), `count` its fighters on their feet, `cell` where
+    AllyNews,         // those who came to help (docs/design/allies.md): `message` a whole sentence for the player ("The Concord are
+                      // going home."), `squad` their raid squad (0 before they are here), `count` how many came, `cell` where, `amount` -1 when
+                      // they are the colony's enemies now, else 0
 };
 
 // What stopped a projectile (ProjectileHit).

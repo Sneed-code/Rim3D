@@ -10,8 +10,11 @@
 #include "ColonySim/Entity.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Squads.h"
 
 #include "SimPicking.h"
+
+#include <vector>
 
 #include "OrdersSubsystem.generated.h"
 
@@ -26,6 +29,19 @@ class UTexture;
 class UTextureRenderTarget2D;
 class USceneCaptureComponent2D;
 class UStaticMeshComponent;
+
+/** The RTS squad command layer (OrdersSquads.cpp, docs/design/squads.md): the goal a squad button armed, given by the next
+ *  left click on the map. None: nothing armed. */
+enum class EOrdersSquadPick : uint8
+{
+	None,
+	Move,
+	AttackMove,
+	Hold,
+	Guard,
+	ArmyAttack,	 // a commander takes them there (docs/design/commander.md)
+	ArmyDefend,
+};
 
 /** What the next click or drag of the left mouse button does (docs/design/orders.md). None: it selects, as before. */
 enum class EOrderTool : uint8
@@ -79,6 +95,8 @@ enum class EOrderTool : uint8
 	BlueprintPaste,
 	/** Clicks: the road tools (URoadSubsystem: draw a road through points, add a crossing, repair, remove). */
 	Road,
+	/** A click: picks a place or a thing for UDefensePanelSubsystem (where a mortar aims, a defender's post, the shelter). */
+	PanelPick,
 };
 
 /** The kinds of zone that can be picked to see and change their settings (docs/design/orders.md "Zone settings"). */
@@ -417,6 +435,26 @@ private:
 	void UpdateTileIcons();
 	/** The zone panel (OrdersZonePanel.cpp): the picked zone's settings, its outline on the ground, and the crop details. */
 	void DrawZonePanel(USimSubsystem& Bridge, float Scale);
+
+	// ---- RTS squad command (sneed 2026-12-21, OrdersSquads.cpp, docs/design/squads.md) ----------------
+	/** True while the sim's squad layer is on. */
+	bool IsSquadCommandOn(const USimSubsystem& Bridge) const;
+	/** The on / off button beside the Draft button. */
+	void DrawSquadToggle(USimSubsystem& Bridge);
+	/** The squad panel while the layer is on and colonists are selected: goals, formation, disband. */
+	void DrawSquadPanel(USimSubsystem& Bridge, float Scale);
+	/** Number keys with the layer on: Ctrl+1..9 binds the selection to a control group, 1..9 selects it (the numpad keeps the
+	 *  game speed). Escape drops an armed goal. True if the key was used. */
+	bool HandleSquadKey(const FKey& Key, bool bCtrl);
+	/** A left click with a goal armed gives it at the clicked cell or thing. */
+	bool HandleSquadPick(const FVector2D& Screen);
+	/** The selected colonists become one squad with `Goal` (a colony::SquadGoal). */
+	bool OrderSquadSelected(colony::SquadGoal Goal, colony::CellPos Cell, colony::Entity Guard);
+	/** The selected colonists become one army under a commander, or (Stop) their armies end. */
+	bool OrderArmySelected(colony::CommanderAction Action, colony::CellPos Cell);
+	void SelectedSquadPawns(const USimSubsystem& Bridge, std::vector<colony::Entity>& Out) const;
+	EOrdersSquadPick SquadPick = EOrdersSquadPick::None;
+	colony::Formation SquadFormation = colony::Formation::Line;
 	void DrawZoneOutline(const USimSubsystem& Bridge) const;
 	/** A mild outline round every stockpile and growing zone, so a faint unselected zone still shows its edge. */
 	void DrawAllZoneOutlines(const USimSubsystem& Bridge) const;

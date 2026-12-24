@@ -34,17 +34,27 @@ target_include_directories(colonysim SYSTEM PUBLIC ThirdParty)
 add_library(colonysim_thirdparty INTERFACE)
 target_include_directories(colonysim_thirdparty SYSTEM INTERFACE ThirdParty)
 
-add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp)
+add_executable(simrun Tools/simrun/main.cpp Tools/simrun/ColonyScenario.cpp Tools/simrun/CrowdScenario.cpp Tools/simrun/SoakWatch.cpp Tools/simrun/HouseScenario.cpp Tools/simrun/PowerScenario.cpp Tools/simrun/RaidSoak.cpp Tools/simrun/WorldMap.cpp Tools/simrun/PerfScenario.cpp Tools/simrun/BattleScenario.cpp)
 target_link_libraries(simrun PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(simrun PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+add_executable(siteplan Tools/siteplan/main.cpp)
+target_link_libraries(siteplan PRIVATE colonysim)
+target_compile_definitions(siteplan PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
+
+# The living soundscape's check and mixer (docs/design/soundscape.md).
+add_executable(soundscape Tools/soundscape/main.cpp)
+target_link_libraries(soundscape PRIVATE colonysim)
+target_compile_definitions(soundscape PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data")
 
 enable_testing()
+add_test(NAME soundscape_report COMMAND soundscape --seed 42 --size 256 --stats)
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS Tests/*.cpp)
 add_executable(colonysim_tests ${TEST_SOURCES})
 target_link_libraries(colonysim_tests PRIVATE colonysim colonysim_thirdparty)
 target_compile_definitions(colonysim_tests PRIVATE COLONY_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../../data"
                            COLONY_TEST_SAVES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Tests/saves")
 add_test(NAME unit COMMAND colonysim_tests)
+add_test(NAME siteplan_sound COMMAND siteplan all 1000 --count 1000)
 add_test(NAME simrun_smoke COMMAND simrun --seed 1 --size 64 --days 1 --png ${CMAKE_BINARY_DIR}/smoke.png)
 add_test(NAME simrun_regions COMMAND simrun --seed 1 --size 128 --days 0 --regions ${CMAKE_BINARY_DIR}/regions.png)
 add_test(NAME simrun_plants COMMAND simrun --seed 42 --size 256 --days 3 --check --png ${CMAKE_BINARY_DIR}/plants.png)
@@ -72,6 +82,10 @@ add_test(NAME simrun_roundtrip_rain COMMAND simrun --seed 1 --size 256 --days 1.
 add_test(NAME simrun_narrator COMMAND simrun --seed 42 --size 128 --days 15.7 --start Crashlanded --narrator Orrin --armed --check)
 # Raid soak (F7, docs/design/raid-soak.md): firefights and raids over a few seeds. The nightly workflow runs many more.
 add_test(NAME simrun_raid_soak COMMAND simrun --seed 1 --raid-soak 3)
+
+# Big battles (docs/design/big-battles.md): 100 a side, one of them an army under one squad order. The budget is far over what
+# it costs (about 3 ms on the cloud box) and only catches a step that has become several times dearer.
+add_test(NAME simrun_big_battle COMMAND simrun --battle 100 --commanded --steps 600 --budget 25)
 
 # The world map (docs/design/world-map.md): a planet of tiles with biomes, rivers, roads and settlements; the picture is the check.
 add_test(NAME simrun_world COMMAND simrun --seed 42 --world ${CMAKE_BINARY_DIR}/world.png --check)

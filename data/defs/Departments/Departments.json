@@ -1,0 +1,57 @@
+[
+  {
+    "defName": "Dept_Food", "source": "ours", "label": "Food", "order": 1, "from": 8, "until": 30, "share": 3, "skill": "Plants",
+    "work": ["Growing:1", "Cooking:1", "Handling:2", "PlantCutting:2"],
+    "description": "Fields, animals and the kitchen."
+  },
+  {
+    "defName": "Dept_Works", "source": "ours", "label": "Works", "order": 2, "from": 8, "until": 30, "share": 3, "skill": "Construction",
+    "work": ["Construction:1", "Mining:2", "PlantCutting:3"],
+    "description": "Building, repairs and digging."
+  },
+  {
+    "defName": "Dept_Workshop", "source": "ours", "label": "Workshop", "order": 3, "from": 8, "share": 2, "skill": "Crafting",
+    "work": ["Smithing:1", "Tailoring:1", "Crafting:1", "Art:2"],
+    "description": "Everything made at a bench."
+  },
+  {
+    "defName": "Dept_Farms", "source": "ours", "label": "Farms", "order": 4, "from": 30, "share": 4, "skill": "Plants",
+    "work": ["Growing:1", "PlantCutting:2", "Handling:2"],
+    "description": "Fields, felling and tame animals."
+  },
+  {
+    "defName": "Dept_Kitchen", "source": "ours", "label": "Kitchen", "order": 5, "from": 30, "share": 1, "skill": "Cooking",
+    "work": ["Cooking:1"],
+    "description": "Meals and butchering, in shifts once the colony is big."
+  },
+  {
+    "defName": "Dept_Builders", "source": "ours", "label": "Builders", "order": 6, "from": 30, "share": 3, "skill": "Construction",
+    "work": ["Construction:1"],
+    "description": "Building and repairs."
+  },
+  {
+    "defName": "Dept_Miners", "source": "ours", "label": "Miners", "order": 7, "from": 30, "share": 2, "skill": "Mining",
+    "work": ["Mining:1"],
+    "description": "Digging and drilling."
+  },
+  {
+    "defName": "Dept_Medical", "source": "ours", "label": "Medical", "order": 8, "from": 15, "share": 1, "skill": "Medicine", "shiftsFrom": 60,
+    "work": ["Doctor:1"],
+    "description": "Doctors, day and night in a big colony."
+  },
+  {
+    "defName": "Dept_Science", "source": "ours", "label": "Science", "order": 9, "from": 12, "share": 1, "skill": "Intellectual",
+    "work": ["Research:1"],
+    "description": "Research."
+  },
+  {
+    "defName": "Dept_Security", "source": "ours", "label": "Security", "order": 10, "from": 20, "share": 2, "skill": "Shooting", "shiftsFrom": 60,
+    "work": ["Hunting:1", "Warden:1"],
+    "description": "Hunters and wardens, awake round the clock in a big colony."
+  },
+  {
+    "defName": "Dept_Stores", "source": "ours", "label": "Stores", "order": 11, "from": 12, "share": 3, "skill": "",
+    "work": ["Hauling:1", "Cleaning:2"],
+    "description": "Hauling and cleaning. Takes the people with no better place."
+  }
+]

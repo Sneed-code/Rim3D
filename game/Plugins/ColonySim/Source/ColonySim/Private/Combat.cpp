@@ -143,6 +143,7 @@ struct CombatModel {
     std::vector<DamageMix> mix;        // by DamageTypes DefId value: `mix`
     std::vector<DamageMix> blastMix;   // `explosionMix`, else `mix`: the same type set off by an explosion
     std::vector<Kind> kinds;        // by Things DefId value
+    float maxReach = 0.0f;          // the largest pose.reach of any kind: trace's cheap first cull
     std::vector<uint8_t> melee;     // by Things DefId value: 1 for a melee weapon (an item with `tools`, F8)
     std::vector<uint8_t> bothHands; // by Things DefId value: 1 for a weapon held in both hands (`twoHanded`, or a two-hand hold)
     // What a weapon's quality and stuff do to it (QualityRules levels, stuffProps.statFactors).
@@ -643,6 +644,9 @@ CombatModel::CombatModel(const DefDatabase& defs, const HealthSystem& health) {
                 }
             }
             k.valid = !k.poses[0].shapes.empty();
+            for (const Pose& pose : k.poses) {
+                maxReach = std::max(maxReach, pose.reach);
+            }
         }
     }
 
@@ -883,10 +887,20 @@ CombatSystem::CombatSystem(Things& things, Map& map, HealthSystem& health)
         }
         return defBodyRadius_[id];
     });
-    motion_->setHasClips([this](Entity pawn) {
+    // Cached per def (2026-12-21: melee reach asks it per pair every step in a crowd fight).
+    motion_->setHasClips([this, humanlike = std::vector<int8_t>()](Entity pawn) mutable {
         const Thing* thing = things_.registry().try_get<Thing>(pawn);
-        return thing != nullptr && thing->category == ThingCategory::Pawn &&
-               things_.defs().get(thing->def).text("race.intelligence", "Humanlike") == "Humanlike";
+        if (thing == nullptr || thing->category != ThingCategory::Pawn || !thing->def.valid()) {
+            return false;
+        }
+        const size_t id = static_cast<size_t>(thing->def.value);
+        if (id >= humanlike.size()) {
+            humanlike.resize(id + 1, -1);
+        }
+        if (humanlike[id] < 0) {
+            humanlike[id] = things_.defs().get(thing->def).text("race.intelligence", "Humanlike") == "Humanlike" ? 1 : 0;
+        }
+        return humanlike[id] == 1;
     });
     motion_->setHeight([this](Entity pawn) {
         const PawnLooks* looks = things_.registry().try_get<PawnLooks>(pawn);
@@ -1127,8 +1141,13 @@ float combatSegmentCircle(float ax, float ay, float dx, float dy, float r) {
 
 }  // namespace
 
+float CombatSystem::traceReach() const {
+    return model_->maxReach * 1.5f + 0.01f;
+}
+
 TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, float bz, int level, Entity skipPawn,
-                             CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees) const {
+                             CellPos skipCell, bool pawns, const DrawnAim* drawn, bool trees,
+                             const std::vector<Entity>* only, bool world) const {
     TraceHit best;
     const float dx = bx - ax;
     const float dy = by - ay;
@@ -1141,7 +1160,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     };
 
     // The ground and what stands on it, cell by cell along the line (a grid walk).
-    {
+    if (world) {
         int cx = static_cast<int>(std::floor(ax));
         int cy = static_cast<int>(std::floor(ay));
         const int stepX = dx > 0.0f ? 1 : -1;
@@ -1251,17 +1270,31 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
     // registry's order can't matter.
     const entt::registry& reg = things_.registry();
     const float len2 = dx * dx + dy * dy;
-    for (const auto [pawn, thing, pos, posture] : reg.view<const Thing, const Position, const Posture>().each()) {
-        if (!pawns || pawn == skipPawn || pos.level != level) {
-            continue;
+    const float cullReach = traceReach();
+    const float cullReach2 = cullReach * cullReach;
+    const auto testPawn = [&](Entity pawn, const Thing& thing, const Position& pos, const Posture& posture) {
+        if (pawn == skipPawn || pos.level != level) {
+            return;
+        }
+        // Crowd cull (2026-12-21): the same closest-approach test as below with the largest hitbox any body has
+        // (every pose's reach, at the 1.5x tallest scale), before the lookups; it never drops a pawn the full test keeps.
+        if (drawn == nullptr || pawn != drawn->pawn) {
+            const float cx = pos.x - ax;
+            const float cy = pos.y - ay;
+            const float cs = len2 > 0.0f ? std::clamp((cx * dx + cy * dy) / len2, 0.0f, 1.0f) : 0.0f;
+            const float qx = ax + dx * cs - pos.x;
+            const float qy = ay + dy * cs - pos.y;
+            if (qx * qx + qy * qy > cullReach2) {
+                return;
+            }
         }
         if (const DodgeRoll* roll = reg.try_get<DodgeRoll>(pawn); roll != nullptr && roll->proof) {
-            continue;  // rolling out of the way (P2): the bullet goes through
+            return;  // rolling out of the way (P2): the bullet goes through
         }
         const Health* health = reg.try_get<Health>(pawn);
         const CombatModel::Kind* kind = model_->kind(thing.def);
         if (kind == nullptr || (health != nullptr && health->dead && !health_.takesCorpseHits(pawn))) {
-            continue;
+            return;
         }
         const CombatModel::Pose& pose = kind->poses[static_cast<int>(combatStanceOf(reg, pawn))];
         const float k = hitboxScale(pawn);
@@ -1291,7 +1324,7 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
                     best.thing = pawn;
                     best.part = drawn->part;
                 }
-                continue;  // the drawn body decided this pawn
+                return;  // the drawn body decided this pawn
             }
         }
         // Quick test: the line's closest approach to the pawn on the ground.
@@ -1302,10 +1335,10 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
         const float ex = ax + dx * s - pos.x;
         const float ey = ay + dy * s - pos.y;
         if (ex * ex + ey * ey > pose.reach * pose.reach * k * k) {
-            continue;
+            return;
         }
         if (std::min(az, bz) > ground + pose.top * k || std::max(az, bz) < ground) {
-            continue;
+            return;
         }
         // Into the pawn's frame: x forward, y left, z up from the ground under it, shrunk to the stock 1.80 m body
         // (the line's own 0-to-1 measure doesn't change when both are scaled alike).
@@ -1336,6 +1369,20 @@ TraceHit CombatSystem::trace(float ax, float ay, float az, float bx, float by, f
             best.thing = pawn;
             best.part = shape.part;
         }
+    };
+    if (pawns && only != nullptr) {
+        for (const Entity pawn : *only) {
+            const Thing* thing = reg.try_get<Thing>(pawn);
+            const Position* pos = reg.try_get<Position>(pawn);
+            const Posture* posture = reg.try_get<Posture>(pawn);
+            if (thing != nullptr && pos != nullptr && posture != nullptr) {
+                testPawn(pawn, *thing, *pos, *posture);
+            }
+        }
+    } else if (pawns) {
+        for (const auto [pawn, thing, pos, posture] : reg.view<const Thing, const Position, const Posture>().each()) {
+            testPawn(pawn, thing, pos, posture);
+        }
     }
     return best;
 }
@@ -1364,7 +1411,7 @@ Entity CombatSystem::fire(Entity pawn, float x, float y, float z, float spreadSl
         shooter->chargeFactor = 1.0f;  // one charged shot
         shooter->speedFactor = 1.0f;
     }
-    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge;
+    const float damageFactor = rangedDamageFactor(weapon) * (genes != nullptr ? genes->effects.rangedDamage : 1.0f) * charge * talentFactor(pawn, "rangedDamage");
     // How far the charge got (0 none, 1 full) narrows a charged buckshot cone (`charge.fullSlopeFactor`).
     float pelletSlopeScale = 1.0f;
     if (const CombatModel::Gun* chargedGun = model_->gun(weaponDef); chargedGun != nullptr && chargedGun->chargeDamage > 1.0f && charge > 1.0f) {
@@ -1937,7 +1984,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     }
     const float accuracyFactor =
         weather_ != nullptr ? weather_->accuracyAt(CellPos{static_cast<int>(std::floor(pos.x)), static_cast<int>(std::floor(pos.y)), pos.level}) : 1.0f;
-    float steady = talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "aimSpread")) : 1.0f;
+    float steady = talentFactor(pawn, "aimSpread");
     if (inspirations_ != nullptr) {
         steady *= inspirations_->statFactor(pawn, "aimSpread");
     }
@@ -1998,7 +2045,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
     if (shot != kNoEntity && s.player) {
         reg.get<Projectile>(shot).drawn = s.drawn;
     }
-    const float skillFactor = std::max(0.0f, 1.0f - model_->recoilSkillReduction * static_cast<float>(skill));
+    const float skillFactor = std::max(0.0f, 1.0f - model_->recoilSkillReduction * static_cast<float>(skill)) * talentFactor(pawn, "recoil");
     s.recoil += gun->recoil * skillFactor;
     if (kicks) {
         RecoilKick& kick = reg.get_or_emplace<RecoilKick>(pawn);
@@ -2049,7 +2096,7 @@ void CombatSystem::updateShooter(Entity pawn, Shooter& s, Rng& rng) {
         return;
     }
     const int cooldown = static_cast<int>(std::lround(
-        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) *
+        static_cast<float>(gun->cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
         (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f)));
     s.phase = cooldown > 0 ? ShotPhase::Cooling : ShotPhase::Ready;
     s.stepsLeft = cooldown;
@@ -2061,7 +2108,7 @@ bool CombatSystem::cooldownBursts() const {
 
 int CombatSystem::refillSteps(Entity pawn, int cooldown) const {
     return std::max(1, static_cast<int>(std::lround(
-                           static_cast<float>(cooldown) * attackTimeFactor(pawn) *
+                           static_cast<float>(cooldown) * attackTimeFactor(pawn) * talentFactor(pawn, "fireCooldown") *
                            (inspirations_ != nullptr ? static_cast<float>(inspirations_->statFactor(pawn, "fireCooldown")) : 1.0f))));
 }
 
@@ -2106,7 +2153,7 @@ void CombatSystem::startReload(Entity pawn, Shooter& s, Entity weapon, int extra
     CombatModel::Gun moddedGun;
     const CombatModel::Gun& gun = *combatGunOf(*model_, reg, weapon, moddedGun);
     const float factor = combatBySkill(model_->reloadFactor, shootingSkill(pawn)) *
-                         (talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, "reloadTime")) : 1.0f) *
+                         talentFactor(pawn, "reloadTime") *
                          attackTimeFactor(pawn);
     s.phase = ShotPhase::Reloading;
     s.shotsLeft = 0;
@@ -3367,7 +3414,14 @@ bool CombatSystem::knockDown(Entity pawn, const HitFrom& from, float push, int s
 float CombatSystem::traitMeleeDamage(Entity pawn) const {
     // Wimp's trait factor and the lineage's (Orcoid +10%, docs/design/races.md).
     const PawnGenes* genes = things_.registry().valid(pawn) ? things_.registry().try_get<PawnGenes>(pawn) : nullptr;
-    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f);
+    const Health* health = things_.registry().valid(pawn) ? things_.registry().try_get<Health>(pawn) : nullptr;
+    return (traits_ != nullptr ? traits_->of(pawn).meleeDamageFactor : 1.0f) * (genes != nullptr ? genes->effects.meleeDamage : 1.0f) *
+           (health != nullptr ? health->meleeFactor : 1.0f) *  // juggernaut serum
+           talentFactor(pawn, "meleeDamage");
+}
+
+float CombatSystem::talentFactor(Entity pawn, const char* stat) const {
+    return talents_ != nullptr ? static_cast<float>(talents_->statFactor(pawn, stat)) : 1.0f;
 }
 
 int CombatSystem::poiseImmuneFor(Entity pawn) const {
@@ -3429,7 +3483,9 @@ int CombatSystem::pickOutsidePart(Entity pawn, Rng& rng) const {
     return pick;
 }
 
-ExplosionResult CombatSystem::explode(const Explosion& ex) {
+ExplosionResult CombatSystem::explode(const Explosion& given) {
+    Explosion ex = given;
+    ex.damage *= talentFactor(given.instigator, "blastDamage");  // the thrower's or shooter's talents
     ExplosionResult result;
     entt::registry& reg = things_.registry();
     if (burstHook_ && ex.radius > 0.0f) {
@@ -4453,6 +4509,10 @@ void CombatSystem::hashThing(Entity e, StateHasher& h) const {
     }
     if (const Staggered* st = reg.try_get<Staggered>(e)) {
         h.add(st->stepsLeft);
+    }
+    if (const BlastPunted* punted = reg.try_get<BlastPunted>(e)) {
+        h.add(uint64_t{0xB1A57});
+        h.add(punted->stepsLeft);
     }
     if (const Poise* poise = reg.try_get<Poise>(e)) {
         h.add(uint64_t{0x9015E});
