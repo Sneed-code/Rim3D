@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Mistakes that already failed a PC test once, looked for in the Unreal-side C++ (game/Source). Plain text search, no
+packages needed. tools/uecheck.py runs it too, and tools/tests/test_check_lessons.py runs it over the whole game.
+
+  shared-pool      work handed to the engine's shared worker pool. Unreal's distance field builds hold it for 15 s and more:
+                   use RimWork::Run (WorkPool.h).
+  const-sim        USimSubsystem::GetSim() gives a const Sim; a plain reference or pointer to it doesn't compile.
+  world-subsystem  a world subsystem asked of the game instance (or the other way round): doesn't compile.
+  new-include      an engine header nobody has compiled yet: it may not exist in our Unreal. Look for it in the engine
+                   folder on the PC, then add it to tools/known_includes.txt.
+  no-api           a sim function called from Unreal code without COLONY_API: doesn't link.
+  short-phase      a PC test with a phase under 4 s that one frozen frame can use up: set MaxPhaseStep = 0.1f, or say in a
+                   comment with the word MaxPhaseStep why not.
+  smoke-name       a def, scenario or raid strategy named by a PC test that data/defs doesn't have.
+  smoke-map        a PC test that nothing starts: its Build...Phases isn't called, or tools/pcqueue/smoke_map.json lacks it.
+  live-list        a panel's loop over the sim's own list with an order inside: the order steps a paused sim, which changes
+                   the list under the loop. Loop over a copy.
+
+Usage: python3 tools/check_lessons.py    # exit 1 on any finding
+"""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+STRATEGIES = {"Assault", "Sappers", "DropPods", "Thieves", "Kidnappers", "Paratroopers", "Auto"}
+SHORT_PHASE_S = 4.0
+# The PC tests on main by 12-24: they pass, their phases stay as they are, and some of them run only by hand. Don't add to this list.
+OLD_TESTS = set("""Aircraft Animals Battle Bodies Breakage Buildings Carry Clothes Compare Creator Duel DuelRecord Faces Feel Fights
+Finishers Fire Flood FreeHand GlassHouse Gore GunRange HandsOn Holes Holsters Horizon Hud Hurt Idle Inventory Jump Levels Look Looks
+Mechs Melee Motion Mountains Moves NewGame Orders OrdersWorld OtherMap Outland Panels Parkour Perf Power Protagonist Quests Roads Ship
+Shuttle ShuttleTrip Sky Sound StarPort Trade Walls Water Workshop World WorldMap""".split())
+
+
+def blankComments(text, strings=False):
+    """Comments (and strings, if asked) turned into spaces; line numbers and offsets stay the same."""
+    pattern = r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"'
+    return re.sub(pattern, lambda m: m.group(0) if m.group(0)[0] == '"' and not strings else re.sub(r"[^\n]", " ", m.group(0)),
+                  text, flags=re.S)
+
+
+def lineOf(text, at):
+    return text.count("\n", 0, at) + 1
+
+
+def bodyEnd(code, at):
+    """Where the { } block that opens at or after `at` ends."""
+    start = code.find("{", at)
+    depth = 0
+    for i in range(start, len(code)) if start >= 0 else ():
+        depth += {"{": 1, "}": -1}.get(code[i], 0)
+        if depth == 0:
+            return i
+    return len(code)
+
+
+class Lessons:
+    def __init__(self, root=ROOT):
+        self.root = Path(root)
+        self.src = self.root / "game" / "Source"
+        self.files = {p: p.read_text(encoding="utf-8", errors="replace")
+                      for p in sorted(self.src.rglob("*")) if p.suffix in (".cpp", ".h")}
+        self.code = {p: blankComments(t, strings=True) for p, t in self.files.items()}
+        self.found = []
+
+    def report(self, path, line, code, msg):
+        self.found.append((str(path.relative_to(self.root)).replace("\\", "/"), line, code, msg))
+
+    def run(self):
+        for path in self.files:
+            self.sharedPool(path)
+            self.constSim(path)
+            self.liveList(path)
+        self.worldSubsystem()
+        self.newInclude()
+        self.noApi()
+        self.smokes()
+        return sorted(set(self.found))
+
+    def sharedPool(self, path):
+        if "Rim3DEditor" in path.parts:
+            return  # art steps run alone
+        for m in re.finditer(r"EAsyncExecution::(ThreadPool|LargeThreadPool)\b|\bGThreadPool\b|AsyncTask\s*\(\s*ENamedThreads::Any\w+",
+                             self.code[path]):
+            self.report(path, lineOf(self.code[path], m.start()), "shared-pool",
+                        "the engine's shared pool can be busy for many seconds; use RimWork::Run (WorkPool.h)")
+
+    def constSim(self, path):
+        for m in re.finditer(r"(\bconst\s+)?\b(?:colony::)?Sim\s*[&*]\s*(?:const\s+)?\w+\s*=\s*([^;{]*?GetSim\(\))\s*;", self.code[path]):
+            if not m.group(1) and "const_cast" not in m.group(2):
+                self.report(path, lineOf(self.code[path], m.start()), "const-sim", "GetSim() gives a const Sim; write `const colony::Sim`")
+
+    def worldSubsystem(self):
+        kinds = {}
+        for text in self.code.values():
+            for m in re.finditer(r"\bclass\s+(?:\w+_API\s+)?(U\w+)\s*(?:final\s*)?:\s*public\s+(U\w*Subsystem)\b", text):
+                kinds[m.group(1)] = m.group(2)
+
+        def world(name):
+            while name in kinds:
+                name = kinds[name]
+            return name in ("UWorldSubsystem", "UTickableWorldSubsystem")
+
+        for path, code in self.code.items():
+            for m in re.finditer(r"(\w*GameInstance\w*(?:\(\))?)\s*(?:->|\.)\s*GetSubsystem<\s*(U\w+)\s*>", code):
+                if world(m.group(2)):
+                    self.report(path, lineOf(code, m.start()), "world-subsystem",
+                                f"{m.group(2)} belongs to the world: World->GetSubsystem<{m.group(2)}>()")
+            for m in re.finditer(r"(\bWorld|GetWorld\(\))\s*(?:->|\.)\s*GetSubsystem<\s*(U\w+)\s*>", code):
+                if m.group(2) in kinds and not world(m.group(2)):
+                    self.report(path, lineOf(code, m.start()), "world-subsystem", f"{m.group(2)} is not a world subsystem")
+
+    def newInclude(self):
+        known = self.root / "tools" / "known_includes.txt"
+        if not known.exists():
+            return
+        names = set(known.read_text(encoding="utf-8").split())
+        own = {p.name for p in (self.root / "game").rglob("*.h")}
+        for path, text in self.files.items():
+            for m in re.finditer(r'^\s*#\s*include\s*"([^"]+)"', blankComments(text), re.M):
+                inc = m.group(1)
+                if inc not in names and inc.split("/")[-1] not in own and not inc.endswith(".generated.h"):
+                    self.report(path, lineOf(text, m.start(1)), "new-include",
+                                f'"{inc}" was never compiled here: find it in the engine folder, then add it to tools/known_includes.txt')
+
+    def noApi(self):
+        """Free functions, and member functions whose name only one sim class has, that are declared without COLONY_API,
+        have their body in a .cpp, and are called from game/Source."""
+        public = self.root / "game" / "Plugins" / "ColonySim" / "Source" / "ColonySim" / "Public" / "ColonySim"
+        private = public.parent.parent / "Private"
+        if not public.exists():
+            return
+        bodies = "\n".join(blankComments(p.read_text(encoding="utf-8", errors="replace"), strings=True) for p in private.rglob("*.cpp"))
+        defined = set(re.findall(r"\b(\w+)::(~?\w+)\s*\([^;{}]*\)[^;{}]*\{", bodies))
+        free = set(re.findall(r"^[\w:<>,&*\s\[\]]*?[\s&*](\w+)\s*\([^;{}]*\)\s*(?:const\s*)?(?:noexcept\s*)?\{", bodies, re.M))
+        members, count = {}, {}
+        frees = {}
+        for header in sorted(public.glob("*.h")):
+            text = blankComments(header.read_text(encoding="utf-8", errors="replace"), strings=True)
+            inside = []
+            for m in re.finditer(r"\b(class|struct)\s+(COLONY_API\s+)?(?:alignas\([^)]*\)\s*)?([A-Z]\w*)\s*(?:final\s*)?(?::[^;{]*)?\{", text):
+                end = bodyEnd(text, m.end() - 1)
+                inside.append((m.start(), end))
+                for d in re.finditer(r"(?:^|(?<=[;{}])|(?<=[^:]:)(?!:))\s*((?:\[\[\w+\]\]\s*)?[\w:<>,&*\s]*?[\s&*])(\w+)\s*\([^;{}]*\)[^;{}()]*;", text[m.end():end]):
+                    name = d.group(2)
+                    count.setdefault(name, set()).add(m.group(3))
+                    if not m.group(2) and "COLONY_API" not in d.group(1) and (m.group(3), name) in defined:
+                        members.setdefault(name, (m.group(3), header.name))
+                for d in re.finditer(r"[\w>&*\]]\s*[\s&*](\w+)\s*\(", text[m.end():end]):
+                    count.setdefault(d.group(1), set()).add(m.group(3))
+            for d in re.finditer(r"^((?:\[\[\w+\]\]\s*)?(?:COLONY_API\s+)?[\w:<>,&*][\w:<>,&* ]*[\s&*])(\w+)\s*\([^;{}]*\)\s*(?:noexcept\s*)?;", text, re.M):
+                if not any(a < d.start() < b for a, b in inside):
+                    if "COLONY_API" in d.group(1):
+                        frees[d.group(2)] = None
+                    elif d.group(2) in free and frees.get(d.group(2), 1):
+                        frees[d.group(2)] = header.name
+        for path, code in self.code.items():
+            for m in re.finditer(r"\bcolony::(\w+)\s*\(", code):
+                if frees.get(m.group(1)):
+                    self.report(path, lineOf(code, m.start()), "no-api",
+                                f"colony::{m.group(1)} ({frees[m.group(1)]}) has no COLONY_API: it won't link")
+            for m in re.finditer(r"(?:\.|->)([a-z]\w*)\s*\(", code):
+                hit = members.get(m.group(1))
+                if hit and len(count.get(m.group(1), ())) == 1:
+                    self.report(path, lineOf(code, m.start()), "no-api",
+                                f"{hit[0]}::{m.group(1)} ({hit[1]}) has no COLONY_API: it won't link")
+            for m in re.finditer(r"\bcolony::([A-Z]\w*)::(\w+)\s*\(", code):
+                hit = members.get(m.group(2))
+                if hit and hit[0] == m.group(1):
+                    self.report(path, lineOf(code, m.start()), "no-api", f"{hit[0]}::{m.group(2)} ({hit[1]}) has no COLONY_API: it won't link")
+
+    def liveList(self, path):
+        code = self.code[path]
+        if "ImGui::" not in code:
+            return
+        for m in re.finditer(r"\bfor\s*\(\s*(?:const\s+)?(?:auto|[\w:<>, ]+?)\s*[&*]+\s*(?:\w+|\[[^\]]*\])\s*:\s*([^;{]*)\)\s*\{", code):
+            source = self.fromSim(code[:m.start()], m.group(1))
+            if not source or re.search(r"defs\(\)|recipes\(\)|rules\(\)|kinds\(\)|GetCurrentSnapshot|\(\w[^()]*\)\s*$", source):
+                continue
+            body = code[m.end():bodyEnd(code, m.end() - 1)]
+            order = re.search(r"\b(?:Submit|Order|Send\w*)\s*\([^;]*;(?P<after>[^}]*)", body)
+            if order and not re.search(r"\b(break|return)\b", order.group("after")):
+                self.report(path, lineOf(code, m.start()), "live-list",
+                            f"the loop over {m.group(1).strip()} gives an order inside; loop over a copy, or leave the loop after it")
+
+    @staticmethod
+    def fromSim(before, source):
+        """What a loop runs over, with references followed back to the sim; "" for a copy or anything else."""
+        for _ in range(4):
+            root = re.match(r"[\s*(]*(\w+)", source)
+            if not root:
+                return ""
+            if re.search(r"^Sim$|GetSim$|GetColonySim$", root.group(1)) or "GetSim()" in source:
+                return source if "." in source or "->" in source else ""
+            names = list(re.finditer(r"([&*]?)\s*\b" + root.group(1) + r"\s*=\s*([^;{]+);", before))
+            if not names or not names[-1].group(1):
+                return ""
+            source = names[-1].group(2) + source[root.end():]
+        return ""
+
+    def defNames(self):
+        names = {}
+        for folder in (self.root / "data" / "defs").glob("*"):
+            for file in folder.glob("*.json"):
+                try:
+                    entries = json.loads(file.read_text(encoding="utf-8"))
+                except ValueError:
+                    continue  # check_defs.py says so
+                for entry in entries if isinstance(entries, list) else [entries]:
+                    if isinstance(entry, dict) and "defName" in entry:
+                        names.setdefault(folder.name, set()).add(entry["defName"])
+        return names
+
+    def smokes(self):
+        defs = self.defNames()
+        everything = "\n".join(self.code.values())
+        map_file = self.root / "tools" / "pcqueue" / "smoke_map.json"
+        mapped = map_file.read_text(encoding="utf-8") if map_file.exists() else None
+        hub = next((t for p, t in self.files.items() if p.name == "SmokeTest.cpp"), "")
+        for path, text in self.files.items():
+            if not re.fullmatch(r"SmokeTest\w+\.cpp", path.name):
+                continue
+            code = blankComments(text)
+            old = path.stem[len("SmokeTest"):] in OLD_TESTS
+
+            def miss(kind, name, at):
+                if kind in defs and name not in defs[kind]:
+                    self.report(path, lineOf(code, at), "smoke-name", f"data/defs/{kind} has no '{name}'")
+
+            for m in re.finditer(r'\bScenario\s*=\s*TEXT\("(\w+)"\)', code):
+                miss("Scenarios", m.group(1), m.start())
+            for m in re.finditer(r'\b(?:idOf|find)\("(\w+)",\s*"(\w+)"\)', code):
+                miss(m.group(1), m.group(2), m.start())
+            for m in re.finditer(r'\b(?:things\(\)\.spawn\w*\(|SpawnThingCommand\{)"(\w+)"', code):
+                miss("Things", m.group(1), m.start())
+            for m in re.finditer(r'\b(?:StartRaidCommand|StartStrategyRaidCommand|StartVisitCommand|AdjustGoodwillCommand)\{"(\w+)"', code):
+                miss("Factions", m.group(1), m.start())
+            for m in re.finditer(r'\bStartStrategyRaidCommand\{"\w+",[^,}]*,[^,}]*,\s*"(\w+)"', code):
+                if m.group(1) not in STRATEGIES:
+                    self.report(path, lineOf(code, m.start()), "smoke-name", f"there is no raid strategy '{m.group(1)}'")
+            for m in re.finditer(r"void\s+USmokeTestSubsystem::(Build(\w+)Phases)\s*\(", code):
+                if len(re.findall(r"(?<!::)\b" + m.group(1) + r"\s*\(\s*\)\s*;", everything)) < 2:
+                    self.report(path, lineOf(code, m.start()), "smoke-map", f"{m.group(1)} is declared but never called")
+                called = re.search(r'TEXT\("(\w+)"\)[^{}]*\{\s*' + m.group(1) + r"\(\)", hub)
+                if mapped is not None and called and not old and f'"{called.group(1)}' not in mapped:
+                    self.report(path, lineOf(code, m.start()), "smoke-map", f"tools/pcqueue/smoke_map.json never names '{called.group(1)}'")
+            if not old and "MaxPhaseStep" not in text:
+                for m in re.finditer(r"\.WarmupSeconds\s*=\s*([\d.]+)f?\s*;(?:(?!\.WarmupSeconds).)*?\.MeasureSeconds\s*=\s*([\d.]+)f?\s*;", code, re.S):
+                    if float(m.group(1)) + float(m.group(2)) < SHORT_PHASE_S:
+                        self.report(path, lineOf(code, m.start()), "short-phase",
+                                    "one frozen frame can use up this phase; set MaxPhaseStep = 0.1f at the top of the test")
+                        break
+
+
+def main():
+    found = Lessons().run()
+    for path, line, code, msg in found:
+        print(f"{path}({line}): error {code}: {msg}")
+    print(f"check_lessons: {len(found)} problem(s)")
+    return 1 if found else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

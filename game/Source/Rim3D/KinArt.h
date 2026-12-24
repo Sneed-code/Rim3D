@@ -11,6 +11,8 @@ inline const TCHAR* const KinSolidName = TEXT("M_KinSolid");
 inline const TCHAR* const KinFurName = TEXT("M_KinFur");
 inline const TCHAR* const KinHairsName = TEXT("T_KinHairs");
 inline const TCHAR* const KinStrandsName = TEXT("T_KinStrands");
+inline const TCHAR* const KinScaleTileName = TEXT("T_KinScales");
+inline const TCHAR* const KinWebName = TEXT("T_KinWeb");  // a frill's thin skin: R veins, G height, B how thick (tools/kin/frill.py)
 
 /** The kinds there are; the number is what a pawn's look text holds ("kin=1"), so the order never changes. */
 struct FKinKind
@@ -22,18 +24,24 @@ struct FKinKind
 	float PupilHeight;   // half of it, in parts of the iris
 	float PupilWidth;    // by day; the same as the height is round, narrower a slit (a fox)
 	float PupilNight;    // its width in the dark
+	bool bScales;        // scales instead of fur: a sheet of its own for each body (KinScalesName), no hairs
 };
 inline constexpr FKinKind Kins[] = {
-	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f},
-	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false, 0.34f, 0.32f, 0.62f},
-	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f},
-	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f},
+	{TEXT(""), TEXT(""), TEXT("Human"), false, 0.34f, 0.34f, 0.60f, false},
+	{TEXT("Panther"), TEXT("panther"), TEXT("Panther-kin"), false, 0.34f, 0.32f, 0.62f, false},
+	{TEXT("Wolf"), TEXT("wolf"), TEXT("Wolf-kin"), true, 0.33f, 0.31f, 0.58f, false},
+	{TEXT("Fox"), TEXT("fox"), TEXT("Fox-kin"), true, 0.66f, 0.16f, 0.55f, false},
+	{TEXT("Lizard"), TEXT("lizard"), TEXT("Lizard-kin"), true, 0.74f, 0.13f, 0.50f, true},
 };
 inline constexpr int32 KinCount = UE_ARRAY_COUNT(Kins);
 
 inline FString KinPartsName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("SK_Kin%s_%s"), Kins[Kin].Name, *Base); }
 inline FString KinCoatName(int32 Kin) { return FString::Printf(TEXT("T_Kin%sCoat"), Kins[Kin].Name); }
 inline FString KinFurMapName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sFur_%s"), Kins[Kin].Name, *Base); }
+/** The body's shape for a kin's hands or feet ("Hands", "Feet"): one pair for all furred kin, their own for those with scales. */
+inline FString KinPawMorph(int32 Kin, const TCHAR* Part) { return Kins[Kin].bScales ? FString::Printf(TEXT("Kin%s%s"), Kins[Kin].Name, Part) : FString::Printf(TEXT("Kin%s"), Part); }
+/** Every scale of one body (R its own number, G its height, B its light), for a kin with scales. */
+inline FString KinScalesName(int32 Kin, const FString& Base) { return FString::Printf(TEXT("T_Kin%sScales_%s"), Kins[Kin].Name, *Base); }
 
 /** A kin's own settings, on top of the pawn's (colours as seen, sRGB). */
 struct FKinLook
@@ -115,6 +123,12 @@ inline const TCHAR* const KinTongueSide = TEXT("KinTongueSide");
 /** Each ear laid back (1) or pricked forward (under 0): shapes on the parts too, by the rule in colony::BodyLife. */
 inline const TCHAR* const KinEarBackL = TEXT("KinEarBackL");
 inline const TCHAR* const KinEarBackR = TEXT("KinEarBackR");
+/** The frill of a lizard-kin woman, folded flat as made: half spread and right out, on her parts only (tools/kin/frill.py), by the
+ *  rule in colony::BodyLife. Under a hat it lies pressed to the head (KinEarsFlat). */
+inline const TCHAR* const KinFrillHalf = TEXT("KinFrillHalf");
+inline const TCHAR* const KinFrillOpen = TEXT("KinFrillOpen");
+inline float KinFrillHalfFor(float Spread) { return 1.0f - FMath::Abs(1.0f - 2.0f * FMath::Clamp(Spread, 0.0f, 1.0f)); }
+inline float KinFrillOpenFor(float Spread) { return FMath::Max(0.0f, 2.0f * FMath::Clamp(Spread, 0.0f, 1.0f) - 1.0f); }
 /** How much further a muzzle comes forward than the pawn's own nose (cm, measured on the raw heads: 2.3 to 2.7 and 4.0 to 5.2). */
 inline constexpr float KinMuzzleCmWoman = 2.5f;
 inline constexpr float KinMuzzleCmMan = 4.4f;
@@ -122,6 +136,8 @@ inline constexpr float KinMuzzleCmMan = 4.4f;
 RIM3D_API bool KinIsCat(int32 Kin);
 /** The ears that go with a face made of ARKit's curves (0 to 1 each, FPawnFaceMocapLibrary's channels). */
 RIM3D_API float KinEarsForFace(const float* Curves);
+/** And the frill, 0 to 1. */
+RIM3D_API float KinFrillForFace(const float* Curves);
 
 /** The kin's share of a face: for each ARKit unit in Weights (Face_AK_<unit>), the same unit's own difference on that animal's
  *  head (Kin<Name>_<unit>), as far as the head is on. The two add up to the animal's own move, so both are held to the same most. */

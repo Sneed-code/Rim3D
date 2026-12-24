@@ -174,9 +174,10 @@ def main(body, out):
     for name, f in (("HarpyFootBig", 1.22), ("HarpyFootSmall", 0.80)):
         grown = foot + (p - foot) * f
         key(name, p + (grown - p) * under)
-    # The toes at work: flat and spread, half closed, closed. Two steps to closed, as a slider only moves in straight lines.
-    for name, curl, fan in (("HarpyToesOpen", -11, 7), ("HarpyToesGrip", 20, -2), ("HarpyToesCurl", 40, -5)):
-        key(name, legs.pose_toes(p, ankle, SETTINGS, curl, fan))
+    # Each toe at work: flat and spread, half closed, closed. Two steps to closed, as a slider only moves in straight lines.
+    for toe, which in (("Middle", "middle"), ("Inner", "inner"), ("Outer", "outer"), ("Hind", "back")):
+        for name, curl, fan in (("Open", -11, 7), ("Grip", 20, -2), ("Curl", 40, -5)):
+            key("HarpyToe" + toe + name, legs.pose_toes(p, ankle, SETTINGS, curl, fan, which))
     key("HarpyAnkleRaised", legs.raise_ankle(p, ankle, SETTINGS))
     key("HarpyClawHeel", legs.prop_heel(p, ankle, SETTINGS))
     only(low)

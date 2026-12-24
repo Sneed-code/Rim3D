@@ -166,6 +166,14 @@ BodyLifeRules BodyLifeRules::read(const DefDatabase& defs) {
     num("ears.seconds", r.earSeconds);
     r.flickMin = static_cast<float>(def->numberAt("ears.flick", 0, r.flickMin));
     r.flickMax = static_cast<float>(def->numberAt("ears.flick", 1, r.flickMax));
+    num("frill.cross", r.frillCross);
+    num("frill.afraid", r.frillAfraid);
+    num("frill.startled", r.frillStartled);
+    num("frill.keen", r.frillKeen);
+    num("frill.openSeconds", r.frillOpenSeconds);
+    num("frill.foldSeconds", r.frillFoldSeconds);
+    num("frill.quiver", r.frillQuiver);
+    num("frill.quiverHz", r.frillQuiverHz);
     r.thinkEvery = std::max(0.05f, r.thinkEvery);
     r.headSpring = std::max(0.5f, r.headSpring);
     r.bangSpring = std::max(0.5f, r.bangSpring);
@@ -616,6 +624,14 @@ float animalEarsFor(float browDown, float browUp, float frown, float sneer, floa
     return std::clamp(back > 0.12f ? back : -0.5f * browUp, -0.5f, 1.0f);
 }
 
+float animalFrillFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch) {
+    const float cross = 1.3f * browDown + 0.5f * sneer;
+    const float afraid = 1.7f * std::min(eyeWide, mouthStretch);
+    const float startled = 1.5f * std::min(eyeWide, browUp);
+    const float open = std::max({cross, afraid, startled}) - 0.6f * frown;
+    return open > 0.12f ? std::min(open, 1.0f) : 0.0f;
+}
+
 // The ears and the tail say how it feels, long before the muzzle does (docs/design/kin.md).
 void BodyLife::moveEars(State& s, const BodyLifeBody& me, const ThingView& view, float seconds) {
     const bool still = view.dead || view.asleep || (view.downed && !view.downedAwake);
@@ -643,6 +659,16 @@ void BodyLife::moveEars(State& s, const BodyLifeBody& me, const ThingView& view,
     const float flick = s.flickAt >= 0.0f ? 0.55f * std::sin(kLifePi * lifeClamp01(s.flickAt / 0.26f)) : 0.0f;
     s.pose.earLeft = std::min(1.0f, s.ears + (s.flickLeft ? flick : 0.0f));
     s.pose.earRight = std::min(1.0f, s.ears + (s.flickLeft ? 0.0f : flick));
+
+    // A frill does the opposite of ears: it spreads to look bigger when cross, afraid or startled, stands a little out when
+    // curious or talking, and folds flat when calm, sad or asleep. Half open it trembles.
+    const float startled = !still && (s.why == LookWhy::Bang || s.why == LookWhy::Threat) ? 1.0f : 0.0f;
+    float spread = std::max({cross * rules_.frillCross, afraid * rules_.frillAfraid, startled * rules_.frillStartled});
+    if (spread < 0.12f) spread = keen ? rules_.frillKeen * (1.0f - low) : 0.0f;
+    s.frill += (spread - s.frill) * lifeFollow(seconds, spread > s.frill ? rules_.frillOpenSeconds : rules_.frillFoldSeconds);
+    s.quiverPhase = std::fmod(s.quiverPhase + seconds * rules_.frillQuiverHz, 97.0f);
+    const float tremble = std::sin(2.0f * kLifePi * s.quiverPhase) * (0.6f + 0.4f * std::sin(2.0f * kLifePi * s.quiverPhase * 0.137f));
+    s.pose.frill = still && s.frill < 0.02f ? 0.0f : lifeClamp01(s.frill + rules_.frillQuiver * 4.0f * s.frill * (1.0f - s.frill) * tremble);
 
     // A dog's tail wags when it is glad, most with company; a cat's lashes when it is cross. Both hang when low or afraid.
     const float wag = still || me.aiming ? 0.0f : me.cat ? 0.7f * cross : glad * (talking || s.why == LookWhy::Passer || s.why == LookWhy::Talk ? 1.0f : 0.35f) * (1.0f - cross);

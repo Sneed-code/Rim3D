@@ -54,7 +54,10 @@ gm_=bpy.data.meshes.new('n'); gm_.from_pydata(gv.tolist(),[],gf); gN=np.array([v
 from collections import Counter
 c_=Counter(tuple(sorted((f[i],f[(i+1)%len(f)]))) for f in gf for i in range(len(f))); ed_[[i for e,k in c_.items() if k==1 for i in e]]=True
 under=(dd_<.02)&~ed_[nn_]
+for _ in range(2):      # skin a little way in under an edge stays: a strap may stand off it
+    e_=np.array([(f[i],f[(i+1)%len(f)]) for f in F for i in range(len(f))]); q_=under.copy(); np.logical_and.at(q_,e_[:,0],under[e_[:,1]]); np.logical_and.at(q_,e_[:,1],under[e_[:,0]]); under=q_
 L_=np.load('g_%s_%s.npz'%(sex,'JeansClassic' if sex.endswith('Female') else 'PantsCargo')); lv_=L_['m0_co'].astype(float); lv_=lv_+follow(lv_,P1,[dP])[0]; ls_=np.r_[0,np.cumsum(L_['m0_ls'])]; lf_=[tuple(map(int,L_['m0_lv'][a:b])) for a,b in zip(ls_[:-1],ls_[1:])]   # always dressed
+lk_=[lv_[list(f),2].min()<gv[:,2].min()+.03 for f in lf_]; luv_=L_['m0_uv'][np.repeat(lk_,[len(f) for f in lf_])]; lf_=[f for f,k in zip(lf_,lk_) if k]      # what lies under the shirt is not drawn, as in the game
 under|=(P[:,2]<lv_[:,2].max()-.01)&(P[:,2]>lv_[:,2].min()+.05)&(np.abs(P[:,0])<.30); ln_=bpy.data.meshes.new('p'); ln_.from_pydata(lv_.tolist(),[],lf_); lv_=lv_+np.array([v.normal[:] for v in ln_.vertices])*.003
 gn=bpy.data.meshes.new('q'); gn.from_pydata(gv.tolist(),[],gf); gv=gv+np.array([v.normal[:] for v in gn.vertices])*.005
 no=lambda nt,t,**k:[(lambda n:([setattr(n,a,b) for a,b in k.items()],n)[1])(nt.nodes.new(t))][0]
@@ -64,8 +67,14 @@ def tex(nt,p,nc=True,uv=None):
     if uv: q=no(nt,'ShaderNodeUVMap',uv_map=uv); nt.links.new(q.outputs[0],i.inputs[0])
     return i
 o,nt=mesh('body',P,[f for f in F if not all(under[i] for i in f)],None); me=o.data; keep=[k for k,f in enumerate(F) if not all(under[i] for i in f)]; u=np.concatenate([np.arange(st[k],st[k+1]) for k in keep]); me.uv_layers.new(name='uv').data.foreach_set('uv',UVB[u].astype('f4').ravel())
-b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); bu.inputs['Strength'].default_value=.5; bu.inputs['Distance'].default_value=.0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.62; b.inputs['Sheen Weight'].default_value=.25; b.inputs['Sheen Roughness'].default_value=.4
-nt=mesh('trousers',lv_,lf_,L_['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
+b=nt.nodes['Principled BSDF']; c=tex(nt,'gp/col.png',False); nt.links.new(c.outputs[0],b.inputs['Base Color']); h=tex(nt,'gp/hei.png'); bu=no(nt,'ShaderNodeBump'); LIZ=kin=='lizard'; bu.inputs['Strength'].default_value=1. if LIZ else .5; bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(h.outputs[0],bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal']); b.inputs['Roughness'].default_value=.44 if LIZ else .62; b.inputs['Sheen Weight'].default_value=0. if LIZ else .25; b.inputs['Sheen Roughness'].default_value=.4
+if LIZ:      # a nostril or the mouth's edge is a dull dark hole, no mirror; the lids are wet
+    def two_(a_,b_,c_):
+        r=[]
+        for p_,x,y in(('bare',a_,b_),('wet',0.,c_-b_)): q_=no(nt,'ShaderNodeMapRange'); nt.links.new(tex(nt,'gp/'+p_+'.png').outputs[0],q_.inputs[0]); q_.inputs[3].default_value=x; q_.inputs[4].default_value=y; q_.clamp=False; r.append(q_.outputs[0])
+        q_=no(nt,'ShaderNodeMath',operation='ADD'); [nt.links.new(x,q_.inputs[i]) for i,x in enumerate(r)]; return q_.outputs[0]
+    nt.links.new(two_(.36,.95,.18),b.inputs['Roughness']); nt.links.new(two_(.5,.03,.6),b.inputs['Specular IOR Level'])
+nt=mesh('trousers',lv_,lf_,luv_)[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.045,.05,.06,1); b.inputs['Roughness'].default_value=.9
 nt=mesh('tank',gv,gf,G['m0_uv'])[1]; b=nt.nodes['Principled BSDF']; b.inputs['Base Color'].default_value=(.03,.035,.03,1); b.inputs['Roughness'].default_value=.9
 # locks whose root lies under cloth go too
 kb=KDTree(len(P)); [kb.insert(x,i) for i,x in enumerate(P)]; kb.balance(); pm=parts.data; uw=[l for l in pm.uv_layers if l.name not in('Strands',)][-1].data
@@ -86,7 +95,7 @@ for f in bm.faces:
             r=rt(v.index); d=kb.find(v.co*sc); 
             if r not in root or d[2]<root[r][0]: root[r]=(d[2],d[1])
 gone=[f for f in bm.faces if f.material_index in fur and under[root[rt(f.verts[0].index)][1]] and root[rt(f.verts[0].index)][0]<.03]; bmesh.ops.delete(bm,geom=gone,context='FACES'); bm.to_mesh(pm); bm.free(); print('locks under cloth',len(gone))
-E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); nt.links.new(t.outputs[1],b.inputs['Alpha']); nt.links.new(tex(nt,'gp/eye.png',False).outputs[0],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.1; b.inputs['Coat Weight'].default_value=.45; b.inputs['Coat Roughness'].default_value=.06; b.inputs['Roughness'].default_value=.5
+E_=Z['eyes']+Z['eyes_d']; es=np.r_[0,np.cumsum(D['eyes_ls'])]; o,nt=mesh('eyes',E_,[tuple(map(int,D['eyes_lv'][a:b_])) for a,b_ in zip(es[:-1],es[1:])],D['eyes_uv']); b=nt.nodes['Principled BSDF']; t=tex(nt,'/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/CreatorFemale/CreatorFemale.fbm/brown_eye.png',False); nt.links.new(t.outputs[1],b.inputs['Alpha']); nt.links.new(tex(nt,'gp/eye.png',False).outputs[0],b.inputs['Base Color']); b.inputs['Specular IOR Level'].default_value=.1; b.inputs['Coat Weight'].default_value=.45 if kin!='lizard' else .9; b.inputs['Coat Roughness'].default_value=.06 if kin!='lizard' else .025; b.inputs['Roughness'].default_value=.5
 # parts
 def math_(nt,op,a,b_):
     n=no(nt,'ShaderNodeMath',operation=op)
@@ -114,11 +123,19 @@ for m in parts.data.materials:
         sh=math_(nt,'MULTIPLY',math_(nt,'ADD',math_(nt,'MULTIPLY',w.outputs[1],.45),.62),math_(nt,'ADD',math_(nt,'MULTIPLY',se.outputs[1],.35),.8)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); nt.links.new(v.outputs[0],b.inputs['Base Color']); nt.links.new(math_(nt,'GREATER_THAN',se.outputs[0],.35),b.inputs['Alpha']); b.inputs['Roughness'].default_value=.6; b.inputs['Sheen Weight'].default_value=.2
     else:
         q=coat(nt,.5); lt=lambda x:math_(nt,'GREATER_THAN',kind,x); sk=[x*1.5+y for x,y in zip(k3('skin'),(.03,.012,.01))]
-        hh=tex(nt,'gp/KinHairs.png',uv='Strands'); hs=no(nt,'ShaderNodeSeparateColor'); nt.links.new(hh.outputs[0],hs.inputs[0]); hr,hg,hb=hs.outputs[:3]; q=coat(nt,hr)
-        lin_=lambda x,m,a:math_(nt,'ADD',math_(nt,'MULTIPLY',x,m),a); sh=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lin_(hg,1.05,.36),lin_(hr,.40,.80)),lin_(hb,.56,.72)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); q=v.outputs[0]
-        bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.0009; nt.links.new(math_(nt,'MULTIPLY',math_(nt,'LESS_THAN',kind,2.),.5),bu.inputs['Strength']); nt.links.new(lin_(hg,.7,0.),bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
+        hh=tex(nt,'gp/KinScales.png' if LIZ else 'gp/KinHairs.png',uv='Strands'); hs=no(nt,'ShaderNodeSeparateColor'); nt.links.new(hh.outputs[0],hs.inputs[0]); hr,hg,hb=hs.outputs[:3]; q=coat(nt,hr)
+        lin_=lambda x,m,a:math_(nt,'ADD',math_(nt,'MULTIPLY',x,m),a); sh=math_(nt,'MULTIPLY',lin_(hb,1.613,0.),lin_(hr,.40,.80)) if LIZ else math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lin_(hg,1.05,.36),lin_(hr,.40,.80)),lin_(hb,.56,.72)); v=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(q,v.inputs[0]); nt.links.new(sh,v.inputs[3]); q=v.outputs[0]
+        bu=no(nt,'ShaderNodeBump'); bu.inputs['Distance'].default_value=.002 if LIZ else .0009; nt.links.new(math_(nt,'MULTIPLY',math_(nt,'LESS_THAN',kind,2.),1. if LIZ else .5),bu.inputs['Strength']); nt.links.new(lin_(hg,1. if LIZ else .7,0.),bu.inputs['Height']); nt.links.new(bu.outputs[0],b.inputs['Normal'])
         ear=math_(nt,'MULTIPLY',math_(nt,'MULTIPLY',lt(1),math_(nt,'LESS_THAN',kind,2.)),w.outputs[1]); q=mix(nt,ear,q,sk); q=mix(nt,math_(nt,'MULTIPLY',math_(nt,'SUBTRACT',ear,1.),.985),q,(0,0,0)); q=mix(nt,lt(2),q,(.05,.04,.03)); a=no(nt,'ShaderNodeVertexColor',layer_name='Coat'); q=mix(nt,lt(3),q,(0,0,0)); 
-        z=no(nt,'ShaderNodeMix',data_type='RGBA'); nt.links.new(lt(3),z.inputs[0]); nt.links.new(q,z.inputs[6]); nt.links.new(a.outputs[0],z.inputs[7]); q=mix(nt,lt(4),z.outputs[2],(.6,.6,.6)); nt.links.new(q,b.inputs['Base Color']); nt.links.new(mix(nt,lt(2),(.6,.6,.6),(.25,.25,.25)),b.inputs['Roughness'])
+        z=no(nt,'ShaderNodeMix',data_type='RGBA'); nt.links.new(lt(3),z.inputs[0]); nt.links.new(q,z.inputs[6]); nt.links.new(a.outputs[0],z.inputs[7]); q=mix(nt,lt(4),z.outputs[2],(.6,.6,.6)); 
+        if LIZ:      # horn: the colour of the scales it stands on, darker and smoother to its tip
+            hn=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(coat(nt,.5),hn.inputs[0]); nt.links.new(lin_(w.outputs[1],-.62,.92),hn.inputs[3]); q=mix(nt,lt(8),q,hn.outputs[0])
+            # the frill's thin skin: KinArtCommandlet.cpp's web
+            we_=no(nt,'ShaderNodeSeparateColor'); nt.links.new(tex(nt,'out/T_KinWeb.png',uv='Strands').outputs[0],we_.inputs[0]); ve,wg,th=we_.outputs[:3]; wc=mix(nt,.55,coat(nt,.5),k3('warm')); wc=mix(nt,math_(nt,'MULTIPLY',soft_(nt,w.outputs[1],.80,1.),.55),wc,k3('spot')); wc=mix(nt,math_(nt,'MULTIPLY',ve,.85),wc,[x*y for x,y in zip(k3('warm'),(.26,.085,.07))])
+            vs=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(wc,vs.inputs[0]); nt.links.new(lin_(th,1.30,.28),vs.inputs[3]); WEB=(vs.outputs[0],lin_(th,-.40,.52)); q=mix(nt,lt(9),q,vs.outputs[0]); wb=no(nt,'ShaderNodeBump'); wb.inputs['Distance'].default_value=.0006; nt.links.new(lt(9),wb.inputs['Strength']); nt.links.new(wg,wb.inputs['Height']); nt.links.new(bu.outputs[0],wb.inputs['Normal']); WB=wb.outputs[0]
+        nt.links.new(q,b.inputs['Base Color']); nt.links.new(mix(nt,lt(2),(.45,.45,.45) if LIZ else (.6,.6,.6),(.25,.25,.25)),b.inputs['Roughness'])
+        if LIZ:      # light comes through it from behind
+            nt.links.new(WB,b.inputs['Normal']); tl=no(nt,'ShaderNodeBsdfTranslucent'); tc=mix(nt,.35,WEB[0],(.80,.26,.10)); vs=no(nt,'ShaderNodeVectorMath',operation='SCALE'); nt.links.new(tc,vs.inputs[0]); vs.inputs[3].default_value=1.5; nt.links.new(vs.outputs[0],tl.inputs[0]); mx=no(nt,'ShaderNodeMixShader'); nt.links.new(math_(nt,'MULTIPLY',lt(9),WEB[1]),mx.inputs[0]); nt.links.new(b.outputs[0],mx.inputs[1]); nt.links.new(tl.outputs[0],mx.inputs[2]); nt.links.new(mx.outputs[0],next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL').inputs[0])
 w=bpy.data.worlds.new('w'); s.world=w; w.use_nodes=True; nt=w.node_tree; e=nt.nodes.new('ShaderNodeTexEnvironment'); e.image=bpy.data.images.load(os.path.abspath('hdr/mossy_forest.hdr')); nt.links.new(e.outputs[0],nt.nodes['Background'].inputs[0])
 def area(p,t,size,en,col):
     l=bpy.data.lights.new('a','AREA'); l.energy=en; l.size=size; l.color=col; o=bpy.data.objects.new('a',l); o.location=p; o.rotation_euler=(Vector(p)-Vector(t)).to_track_quat('Z','Y').to_euler(); s.collection.objects.link(o)

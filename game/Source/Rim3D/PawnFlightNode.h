@@ -43,6 +43,7 @@ struct FHarpyWingAnimProxy : public FAnimInstanceProxy
 	explicit FHarpyWingAnimProxy(UAnimInstance* Instance) : FAnimInstanceProxy(Instance) {}
 
 	colony::WingPose Wings[2];  // left, right, both as a left one
+	bool bLost[2] = {false, false};
 	virtual void PreUpdate(UAnimInstance* Instance, float DeltaSeconds) override;
 	virtual bool Evaluate(FPoseContext& Output) override;
 };
@@ -54,6 +55,7 @@ class UHarpyWingAnimInstance : public UAnimInstance
 
 public:
 	colony::WingPose Wings[2];
+	bool bLost[2] = {false, false};  // torn off: folded away into the shoulder
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;

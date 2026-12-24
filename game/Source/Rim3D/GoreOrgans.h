@@ -58,10 +58,14 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
  * three bands of belly, the chest from under the breasts up. Each copies its triangles of every mesh with their own
  * materials (skin, nipples, cloth); every open edge of its skin is capped with a cross-section of the trunk there
  * (GoreTorsoCap.h), and the skin gets a raw inner face. Each one an AGoreGibActor in `Out`, not yet thrown; `OutGenital`
- * true for the pelvis. False if the meshes' vertices or the spine can't be read. `Count` 0 or less: nothing.
+ * true for the pelvis. `Detail` 0 to 1: how much hangs out of the cuts (less when many burst at once). False if the meshes' vertices or the spine can't be read. `Count` 0 or less: nothing.
  */
 bool GoreSliceTorso(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes, const USkinnedMeshComponent* SkinMesh, float BodyScale, int32 Count,
-	int32 Seed, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital);
+	int32 Seed, const FLinearColor& SkinColour, TArray<AGoreGibActor*>& Out, TArray<bool>& OutGenital, float Detail = 1.0f);
+
+/** One wing off a living or dead back (flight.md "Losing a wing"), as it is held now: an AGoreGibActor with raw meat where it sat, not yet
+ *  thrown. Null if the meshes can't be read. */
+AGoreGibActor* GoreTearWing(UWorld* World, const USkinnedMeshComponent& Wings, const USkinnedMeshComponent& Skin, bool bLeft, float BodyScale, const FLinearColor& SkinColour, int32 Seed);
 
 /** Knock loose gore (gibs, organs, guts) along a bullet's line: a change of speed growing with `Damage`. */
 void GorePushLine(UWorld* World, const FVector& From, const FVector& To, const FVector& Dir, float Damage);

@@ -22,6 +22,7 @@
 #include "CrashIntroSubsystem.h"
 #include "CrowdTiming.h"
 #include "KinArt.h"
+#include "RaceArt.h"
 #include "LevelsSubsystem.h"
 #include "PawnActor.h"
 #include "PawnFaces.h"
@@ -371,6 +372,28 @@ namespace
 		return FMath::RoundToFloat(Wear * 16.0f) * (1.0f / 16.0f);
 	}
 
+	/** How a garment tears (FSimWornPiece::Tear), by what it is made of: a plate cracks (armour, and anything of metal, wood or
+	 *  composite), hide tears as leather, cloth frays. `visual.tear` (Woven, Knit, Leather, Plate) says what the def itself can't:
+	 *  that a T-shirt is knitted, that a flak jacket is cloth. A knitted thing made of hide is still leather. */
+	uint8 PawnTearOf(const colony::Def& Def, const colony::Def* Stuff)
+	{
+		const std::string Said = Def.text("visual.tear");
+		uint8 Tear = Said == "Knit" ? 2 : (Said == "Leather" ? 3 : (Said == "Plate" || (Said.empty() && Def.text("gear.kind") == "Armour") ? 4 : 1));
+		for (size_t C = 0; Stuff && C < Stuff->count("stuffProps.categories"); ++C)
+		{
+			const std::string Category = Stuff->textAt("stuffProps.categories", C);
+			if (Category == "Leathery")
+			{
+				Tear = Tear == 4 ? Tear : 3;
+			}
+			else if (Category == "Metallic" || Category == "Woody" || Category == "Composite")
+			{
+				Tear = 4;
+			}
+		}
+		return Tear;
+	}
+
 	const colony::ApparelView* PawnApparelAt(const colony::Snapshot& Snapshot, const colony::ThingView& View, uint32 Index)
 	{
 		const size_t At = static_cast<size_t>(View.firstApparel) + Index;
@@ -472,6 +495,7 @@ FSimPawnApparel USimPawnSubsystem::MakeApparel(const colony::Snapshot& Snapshot,
 				Worn.Tint = VisualMesh::ReadColor(Stuff, "visual.color", FLinearColor::White);
 			}
 		}
+		Worn.Tear = PawnTearOf(Def, Piece->stuff.valid() && Piece->stuff.value < Defs->size() ? &Defs->get(Piece->stuff) : nullptr);
 		if (Def.count("visual.wornColor") >= 3)
 		{
 			Worn.bFixedColour = true;
@@ -911,6 +935,23 @@ void USimPawnSubsystem::WorkOutLooks(const colony::PawnLooksView& View, const co
 					Out.CreatorText = CreatorPeople::Encode(Look);
 				}
 			}
+		}
+		// A race's own body (docs/design/races.md "The looks"), said by the lineage itself: the horns it has are on that body. And a
+		// cat-strain's ears and tail, said by their gene.
+		const colony::Def* Breed = Defs && View.lineage.valid() ? &Defs->get(View.lineage) : nullptr;
+		if (const int32 Race = Breed ? RaceByName(UTF8_TO_TCHAR(Breed->text("visual.race").c_str())) : 0; Race > 0)
+		{
+			Out.Looks.HornLength = 0.0f;
+			if (!Look.Values.Contains(TEXT("race")))
+			{
+				Look.Values.Add(TEXT("race"), static_cast<float>(Race));
+				Out.CreatorText = CreatorPeople::Encode(Look);
+			}
+		}
+		if (Breed && !Look.Values.Contains(TEXT("cat")) && colony::lineageGeneWith(*Defs, *Breed, "visual.catParts"))
+		{
+			Look.Values.Add(TEXT("cat"), 1.0f);
+			Out.CreatorText = CreatorPeople::Encode(Look);
 		}
 		// What the colony's food and work have made of them (docs/design/body-builds.md), on top of their own build.
 		if (View.fatNow != 0.0f || View.muscleNow != 0.0f)

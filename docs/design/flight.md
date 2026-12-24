@@ -33,6 +33,20 @@ leap, fly, land on the nearest open spot the place can be walked to from (`planT
 on the climb. If its job ends on the way it comes down where it can (`settle`). A place under a rock is reached over a clear spot
 beside the rock, kept until it is below it (`rockUnder`). Out of breath over a rock, it lands on the rock's top and rests.
 
+
+## Losing a wing (sneed, 2026-12-24: a harpy may lose one, live, and never fly again)
+
+`HealthSystem::setWings` gives any flyer two wings that can be hurt (`zones.wing` in `Rules.json`). A blow at the trunk or an arm meets a wing instead now
+and then: seldom while they are folded, over half the time while they are spread (`wingShareFolded`, `wingShareSpread` in `FlightRules.json`).
+
+- A wing has 30 hit points; the body feels 40% of what the wing takes. Past zero it is broken: no flying until it mends.
+- An edge or a bullet that goes well past that (a quarter more) takes it off. The wound bleeds and hurts, but losing the wing never kills by
+  itself. It does not grow back, and `Flight.h` `canFly` is false for good: she walks, and fights on foot.
+- In the air she drops as a thrown body, by the same rule as any other flyer that is shot down.
+
+RimWorld has no wings to lose, so these numbers are ours. On screen: `ASimPawnActor::ThrowTornWing` throws the real wing, cut from the drawn one
+(`GoreTearWing`), and the wing left on the skeleton folds away into the shoulder (`FPawnFlightNode::bLost`).
+
 ## Attacks
 
 | Attack | What happens |
@@ -58,12 +72,35 @@ The preview films use the same C++.
 ### Soft flight
 
 sneed 2026-12-23: the flapping "more fluid and a bit slower like a wave", the body "a bit more relaxed", the glide left alone and the first flight kept.
-`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Softer harpy flight" (`Pawns.SoftFlight`, on).
+`FlightPoseIn::soft` is the new one; without it the pose is the first one to the last bit. In the game: Settings, "Harpy flight: First / Soft / Most fluid" (`Pawns.SoftFlight` 0, 1, 2; 2 is the default since 12-24).
 - Each stroke starts at the shoulder and runs out to the tips (`wingWave`): every part and feather is at its own moment of the beat, the tip about a
   quarter beat behind. No corners between down and up. The drawer keeps its own slower beat (`softBeat`, two thirds of the sim's), so nothing in the sim changes.
 - The body hangs loose: the beat runs down the back, hips, knees and ankles follow each other a little late, the arms hang at the elbows, the hips
   swing out of a turn. All of it fades out for a blow, a leap or a landing. Gliding, the wings are as before.
 - The stroke goes further up than down (`kSoftHigh`) so that the feathers clear arms, legs and spear; measured over a flight: under 1 cm of a feather's tip.
+
+### Fluid flight
+
+sneed 2026-12-24: "one more pass ... more fluid motions slightly more (i will pick of best)", for every motion in the air, with a lift-off and a landing of
+its own. The soft flight above is kept to the last bit. Here the drawer keeps a `FlightFlow` for each flyer; each time: `follow`, `FlightPoser::pose`, `settle`.
+- `follow` eases what the sim shows (effort, bank, slope, pitch, spread) with springs, so flapping runs out into the glide, and gives each stroke its own
+  size, pace and lag (`stroke`: by the flyer and the count, nothing by chance). What hangs or bends comes after: legs and hips swing past a turn, wing tips give.
+- `settle` lets the finished pose come after itself by a few hundredths of a second, most at the feather ends; not on the ground or at a blow.
+- Lift-off (`FlightSwing::crouch`, `thrust`): the knees bend while the wings go up, the legs push off as the first big stroke comes down, then trail.
+- Landing (`landing`, `touch`, `stand`): it leans back into the brake with its legs ahead, sets its feet under itself, the knees give, it stands up and
+  the wings fold. A shaft in the hand is stood upright meanwhile, clear of the wings (`upright`). In the game this has the body for half a second
+  unless the pawn does something else (`PawnFluidStandSeconds`).
+- The feet (sneed 2026-12-24: "when it lands the toes curl down and naturally fluidly go flat ... rather than being locked like they're walking already"): in
+  the air they hang from the ankles with the toes curled. The toes open a little for the ground, the claws touch first with the heel still up, then
+  the toes lie down one after another (middle, inner, outer, hind: `kFlowLies`), the right foot just after the left, spread a little under the weight, and the heel
+  comes down. A leap is the other way round: heel first, middle toe last (`kFlowLeaves`), then they curl. Meanwhile the feet keep to their places and
+  no claw goes into the ground (`poseFootLow` knows every joint; `poseReach` bends the legs to it).
+- The ground as it lies: `flightPoseGround` gives the slope under her and how far the ground falls away under the toes' ends. Soles lie along the slope,
+  one knee bends more where one foot is higher, and past an edge the toes close round it; the same for any landing place. A nest has no height of its own in
+  the sim, so on one the feet go by the rock under it.
+- A weight taken pulls the body down and one let go sends it up (`bob`); a hit throws it over, one wing gives and a stroke is missed (`hit`, called by
+  `ASimPawnActor::PlayHitReaction`).
+- To look at it for another creature or game: `FlightTests.cpp` "in the fluid flight everything eases" plays a whole flight without a sim.
 
 ## Giving another creature wings
 

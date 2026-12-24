@@ -1,4 +1,6 @@
 #include "FightSubsystem.h"
+
+#include "GameClock.h"
 #include "HandsOnSubsystem.h"
 
 #include "LovinHearts.h"
@@ -1816,6 +1818,8 @@ void UFightSubsystem::SpawnImpact(const FFightTracer& Tracer)
 						Actor->PushRagdollMomentum(Dir + FVector::UpVector * 0.2f, Tracer.MomentumKgMs);
 						++RagdollHitPushes;
 					}
+					// Feathers fly from a winged body, more for a harder hit.
+					Actor->SprayFeathers(At, Dir, Tracer.Amount);
 					// The soft flesh where it landed jiggles, the living and the dead alike (sneed 2026-11-27).
 					Actor->KickFlesh(At, Dir.GetSafeNormal() * FMath::Clamp(Tracer.Amount * FightFleshKickPerDamage, FightFleshKickMin, FightFleshKickMax), FightFleshKickRadius);
 				}
@@ -3582,7 +3586,7 @@ void UFightSubsystem::UpdateLooseKicks(const USimSubsystem& Bridge)
 		LastKicked.Reset();
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
+	const double Now = GameClock::Seconds();
 	for (auto It = LastKicked.CreateIterator(); It; ++It)
 	{
 		if (!It.Key().IsValid() || Now - It.Value() > 2.0)

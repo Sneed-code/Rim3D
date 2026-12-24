@@ -182,6 +182,7 @@ private:
 	/** A strike under way: where in its clip (seconds) the blow lands, timed to the sim's hit step (sneed 2026-12-04:
 	 *  "the reaper ... just stares then I take damage"); negative for none. */
 	float StrikeAtClip = -1.0f;
+	float StrikeHitIn = -1.0f;  // game seconds to the hit when the strike was last drawn, < 0 not yet
 	/** Whether a one-shot clip (strike, shot, leap, flinch) is playing out over the usual pose. */
 	bool bOneShot = false;
 	/** Picks the strike clip for the sim's tool and when in it the blow lands. */
@@ -311,10 +312,10 @@ private:
 	float WreckRagdollSeconds = 0.0f;
 	float WreckStillSeconds = 0.0f;
 	bool bWreckAsleep = false;
-	// How it stood when it died (bodies box top over the slab, cm) and its heaviest part's up axis then: a wreck that
+	// How it stood when it died (bodies box top over the slab, cm) and which way was up in its heaviest part's own frame: a wreck that
 	// still stands is helped down (CollapseWreck) a few times before it may sleep.
 	float WreckStandHeight = 0.0f;
-	FVector WreckChassisUp = FVector::UpVector;
+	FVector WreckChassisLocalUp = FVector::UpVector;
 	FName WreckChassisBone;
 	float WreckChassisHeight = 0.0f;  // its heaviest part over the slab when it died (cm): a belly-down wreck has sunk
 	FVector WreckFallWay = FVector::ForwardVector;
@@ -409,6 +410,10 @@ public:
 	float GetWreckChassisTilt() const;
 	// How far its heaviest part sank since it died, as a share of how high it was (0 standing, 1 on the slab).
 	float GetWreckChassisDrop() const;
+	/** How far (cm) the lowest point of its heaviest part is over the slab it fell on; a large number if it can't be told. */
+	float GetWreckChassisClearance() const;
+	/** Its heaviest part lies on the ground: nothing holds it up any more. */
+	bool IsWreckChassisDown() const;
 	/** Times a still-standing wreck was helped down (its legs gave way). */
 	int32 GetWreckCollapseSteps() const { return WreckCollapseSteps; }
 	FString DescribeWreck() const;

@@ -28,6 +28,7 @@ enum class EImpactDust : uint8
 	Metal,
 	Water,
 	Snow,
+	Slime,  // what the hive grew: wet drops, hardly any dust
 };
 
 /**

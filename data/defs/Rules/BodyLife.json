@@ -32,6 +32,7 @@
       "blinkWithTurn": 0.55, "blinkTurn": 20, "blinkAiming": 2.6,
       "lidDown": 0.36, "lidUp": 0.55, "lidFear": 0.45, "fearSeconds": 4
     },
-    "ears": { "cross": 0.85, "afraid": 1.0, "sad": 0.55, "keen": -0.45, "seconds": 0.16, "flick": [5, 22] }
+    "ears": { "cross": 0.85, "afraid": 1.0, "sad": 0.55, "keen": -0.45, "seconds": 0.16, "flick": [5, 22] },
+    "frill": { "cross": 1.0, "afraid": 0.9, "startled": 0.8, "keen": 0.32, "openSeconds": 0.11, "foldSeconds": 0.75, "quiver": 0.05, "quiverHz": 7 }
   }
 ]

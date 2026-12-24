@@ -174,9 +174,16 @@ void USmokeTestSubsystem::BuildFlightPhases()
 	Attack.WarmupSeconds = 10.0f;
 	Attack.MeasureSeconds = 10.0f;
 	Attack.Ready = [=]() { return State->Blows > 0; };
-	Attack.OnFrame = Follow;
-	// The first blow lands about two minutes of the game after they set out.
-	Attack.Setup = [=]() { Bridge()->SetSpeed(3); };
+	// The first blow lands two to three and a half minutes of the game after they set out: hurried on until then, however
+	// slow the PC draws (a blow stays to be seen for 60 steps).
+	Attack.OnFrame = [=]()
+	{
+		Follow();
+		for (int32 Step = 0; Step < 10 && State->Blows == 0; ++Step)
+		{
+			Bridge()->StepOnce();
+		}
+	};
 	Attack.Verify = [=, this]()
 	{
 		PhaseNumbers.Add(TEXT("blows"), State->Blows);

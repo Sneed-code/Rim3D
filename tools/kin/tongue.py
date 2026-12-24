@@ -3,7 +3,7 @@ moved between: Reach (flat, just over the lip), Hang (panting, long over the lip
 Every pose is made on that head's own open mouth, over its own teeth and lip."""
 from face import *
 unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
-SHAPE=dict(panther=dict(out=5.2,wide=2.7,rough=1.),wolf=dict(out=5.7,wide=2.75,rough=.35,even=True),fox=dict(out=6.0,wide=2.3,rough=.35))   # cm past the lip, how wide out there; a cat's is rougher; even: as broad behind the lip as past it, a wolf's or a dog's
+SHAPE=dict(panther=dict(out=5.2,wide=2.7,rough=1.),wolf=dict(out=5.7,wide=2.75,rough=.35,even=True),fox=dict(out=6.0,wide=2.3,rough=.35),lizard=dict(out=7.0,wide=1.35,rough=.2,fork=True))   # cm past the lip, how wide out there; a cat's is rougher; even: as broad behind the lip as past it, a wolf's or a dog's
 JAW=dict(Reach=.46,Hang=.62,Up=.34)   # how far the jaw is open in each (KinArt.h has the same numbers)
 RINGS,ROUND,BEHIND=44,28,.46             # BEHIND: the part of the tongue that stays behind the lip
 def curve(P,n=400):
@@ -22,6 +22,12 @@ def skin(line,wide,thick,cup,s,round_=.80,groove=.22):
     h=thick[:,None]*np.maximum(tip,.12)[:,None]*np.where(q>0,.55,.45)*np.sign(q)*np.abs(q)**.8; k=(x/np.maximum(half,.02))
     h=h-np.where(q>0,1,.35)*groove*thick[:,None]*np.exp(-(k/.16)**2)*ss(0,.10,s)[:,None]*ss(1,.86,s)[:,None]+(cup[:,None]*k**2)*half
     return np.stack([x,line[:,None,0]+h*up[:,None,0],line[:,None,1]+h*up[:,None,1]],-1).reshape(-1,3)
+def forked(P,s,x0=.76):
+    "a lizard's: the last quarter split down the middle into two points that lean apart"
+    Q=P.reshape(RINGS,ROUND,3).copy(); Q[-1,:,0]=Q[-2,:,0]; o=Q.copy(); a=np.linspace(0,2*np.pi,ROUND,endpoint=False); k=np.abs(np.cos(a))**.85; f=np.clip((s-x0)/(1-x0),0,1)
+    for j in range(ROUND):
+        at=s-(s-x0).clip(0)*(1-k[j])*.97; q=np.stack([np.interp(at,s,Q[:,j,i]) for i in range(3)],1); mid=np.stack([np.interp(at,s,Q[:,:,i].mean(1)) for i in range(3)],1); thin=(1-.70*f**1.5)[:,None]; q=mid+(q-mid)*np.c_[np.ones(RINGS),thin[:,0],thin[:,0]]; q[:,0]+=np.sign(np.cos(a[j]))*.42*f**1.3*k[j]; o[:,j]=q
+    return o.reshape(-1,3)
 def tongue(G,te,sex):
     w=sex=='CreatorFemale'; K=SHAPE[KIN]; k=1. if w else 1.18; J=carry(G); V,Y,near=G['V'],G['Y'],G['near']; s=np.linspace(0,1,RINGS)
     low=np.vstack([q['p'] for q in te if q['low'] and q['kind']=='tooth']); low=low[np.abs(low[:,0])<2.8]; f0=low[:,1].min(); row=low[(low[:,1]<f0+1.)&(np.abs(low[:,0])<.35)]; row=row if len(row) else low[(low[:,1]<f0+1.)&(np.abs(low[:,0])<.7)]; top=row[:,2].max(); mid=lambda P:np.abs(P[:,0])<.5
@@ -29,7 +35,7 @@ def tongue(G,te,sex):
     gums=low[(low[:,1]>f0+1.2)&(low[:,1]<f0+3.5)]; room=np.abs(gums[:,0]).min() if len(gums) else 1.2; narrow=np.clip(room*.92,.75,1.35); floor=low[:,2].min()+.25; back=min(f0+6.5,2.6)
     # at rest: on the floor of the mouth, the tip behind the front teeth
     L0=curve([(back,floor+1.3),(back-1.6,floor+.95),(f0+2.4,floor+.55),(f0+.55,floor+.45)]); l0=at_length(L0,0)[1]; rest=skin(at_length(L0,s*l0)[0],np.interp(s,[0,.4,1],[1.05*narrow,narrow,.85*narrow]),np.interp(s,[0,.5,1],[1.0,.85,.5])*k**.5,np.full(RINGS,.10),s)
-    out=dict(rest=rest); info={}
+    rest=forked(rest,s) if K.get('fork') else rest; out=dict(rest=rest); info={}
     for pose,jaw in JAW.items():
         O=Y+jaw*d1; h=(lambda q,j=jaw:q+j*(h1(q)-q)); T=h(row);  tt=T[T[:,2].argmax()]; lip=O[near&rides&mid(O)&(O[:,1]<T[:,1].min()+.3)]; lt=lip[lip[:,2].argmax()]; edge=max(tt[2]-(.55 if pose!='Up' else .2),lt[2]); lf=lip[lip[:,2]>lt[2]-1.2][:,1].min(); r=h(np.array([[0,back,floor+1.3],[0,back-1.6,floor+.95],[0,f0+2.6,floor+.6]]))[:,1:]
         thin=.60*k**.5; z=edge+thin*.45+.04; reach=K['out']*k
@@ -42,12 +48,15 @@ def tongue(G,te,sex):
         C=curve(np.vstack([r,P])); S_=np.r_[0,np.cumsum(np.linalg.norm(np.diff(C,axis=0),axis=1))]; i=np.where(C[:,0]<=lf)[0][0]; L=np.where(s<BEHIND,s/BEHIND*S_[i],S_[i]+(s-BEHIND)/(1-BEHIND)*(S_[-1]-S_[i])); line=at_length(C,L)[0]
         wide=smooth(s,[0,.3,BEHIND,.80,1],[1.05*narrow,narrow,min(narrow,K['wide']*.40*k),K['wide']*.5*k*(.86 if pose!='Hang' else 1),K['wide']*.5*k*.9]); th=np.interp(s,[0,BEHIND,.8,1],[1.0,.66,.55,.38])*k**.5
         if K.get('even'): b=K['wide']*.5*k; wide=smooth(s,[0,.25,BEHIND,.80,1],[1.10*b,1.06*b,.97*b,1.02*b*(1 if pose=='Hang' else .93),.96*b]); th=th*np.interp(s,[0,BEHIND,1],[1,.85,.80])     # broad root, hardly narrower at the lip, thin
-        out[pose]=skin(line,wide,th,np.interp(s,[0,BEHIND,.7,1],[.1,.18,.10,.02] if pose=='Hang' else [.1,.2,.26,.12]),s,.78 if K.get('even') else .80,.13 if K.get('even') else .22); info[pose]=(O,h)
+        out[pose]=skin(line,wide,th,np.interp(s,[0,BEHIND,.7,1],[.1,.18,.10,.02] if pose=='Hang' else [.1,.2,.26,.12]),s,.78 if K.get('even') else .975 if K.get('fork') else .80,.13 if K.get('even') else .22)
+        if K.get('fork'): out[pose]=forked(out[pose],s)
+        info[pose]=(O,h)
     past=np.clip((s-BEHIND*.7)/(1-BEHIND*.7),0,1); side=np.repeat(past**1.7,ROUND); out['Side']=np.c_[side*1.75*k,side*.45,side*.0]     # added to any of the three: the tip to its left
     if K.get('even'): lean=np.repeat(past**1.25,ROUND); out['Side']=np.c_[lean*1.6*k,lean*.15,-lean*.30*out['Hang'][:,0]]       # lies over to one side from the lip on, that edge lower
     n,m=RINGS,ROUND; F=[(i*m+j,i*m+(j+1)%m,(i+1)*m+(j+1)%m,(i+1)*m+j) for i in range(n-1) for j in range(m)]; F+=[tuple(range(m))[::-1],tuple((n-1)*m+j for j in range(m))]
     a=np.tile(np.arange(m)/m*2*np.pi,n); S=np.repeat(s,m); topside=ss(-.1,.4,np.sin(a)); x=np.cos(a); base=np.array([.40,.105,.095])*(1-S[:,None])+np.array([.56,.19,.175])*S[:,None]
     c=base*(1-(.36 if K.get('even') else .60)*np.exp(-(x/.11)**2)*topside*(.35+.65*np.sin(np.pi*np.clip(S*1.08,0,1))))[:,None]; c=c*(1-.25*(1-topside))[:,None]+np.array([.10,.075,.065])*(topside*np.exp(-((np.abs(x)-.42)/.22)**2)*(1-.75*S))[:,None]-np.array([.13,.075,.06])*(topside*ss(.72,1.,np.abs(x))*.8)[:,None]     # a paler coat down the middle, a dark groove, the underside darker
+    if K.get('fork'): c=c*.55+np.array([.055,.02,.035]); c=c*(1-.55*ss(.70,.95,S))[:,None]      # dusky, the points nearly black
     v=np.exp(-((np.abs(x)-.45)/.07)**2)*(1-topside); c=c*(1-.45*v)[:,None]+np.array([.05,.01,.05])*v[:,None]                                                              # two veins under it
     return dict(p=rest,f=F,c=c,t=S,x=x*topside,poses={q:out[q] for q in JAW},side=out['Side'],info=info,open=h1(rest)-rest)
 if __name__=='__main__':

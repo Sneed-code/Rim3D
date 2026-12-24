@@ -597,6 +597,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     movement_->setWeather(weather_.get());
     combat_->setWeather(weather_.get());
     combat_->setPlants(plants_.get());
+    combat_->setRock(mineables_.get(), &map_);
     plants_->attachTrunks(&map_);  // trunks are solid: walkers steer round them, paths avoid them
     if (map_.hasSkyLevel()) {
         std::vector<DefId> woods;  // what each kind of tree on a floating top counts as
@@ -608,7 +609,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         plants_->attachTopTrees(&map_, woods);
     }
     if (procgen_) {
-        procgen_->placeSolids(map_);
+        procgen_->placeSolids(map_, *mineables_);
     }
     construction_ = std::make_unique<Construction>(map_, *things_, *plants_, *defs_, rng_, events_);
     needs_ = std::make_unique<NeedsSystem>(*things_, *health_, *defs_);
@@ -6023,7 +6024,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.downed = health->downed;
             view.downedAwake = health_->downedAwake(entity);
             view.crawling = health->downed && health->crawls;
-            view.severed = health->missing.empty() ? uint16_t{0} : health_->severed(entity);
+            view.severed = health->missing.empty() && !reg.all_of<Wings>(entity) ? uint16_t{0} : health_->severed(entity);
             if (!health->added.empty()) {
                 for (int slot = 0; slot < kLimbSlots; ++slot) {
                     float share = 1.0f;
@@ -7215,6 +7216,12 @@ uint64_t Sim::stateHash() const {
     }
     h.add(weather_->hash());
     h.add(mineables_->hash());
+    if (!map_.scars().empty()) {
+        for (const auto& [cell, amount] : map_.scars()) {
+            h.add(cell);
+            h.add(static_cast<int>(amount));
+        }
+    }
     deepResources_->hashState(h);
     designations_->hashState(h);
     research_->hashState(h);
@@ -7766,6 +7773,7 @@ uint64_t Sim::stateHash() const {
         flight_->hashThing(e, h);
         glide_->hashThing(e, h);
         workFlights_->hashThing(e, h);
+        health_->hashWings(e, h);
     }
     airdrop_->hashState(h);
     glide_->hashState(h);  // nothing unless the developer settings changed a number

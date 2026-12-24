@@ -129,6 +129,15 @@ struct BodyLifeRules {
     float earsKeen = -0.45f;
     float earSeconds = 0.16f;     // how quickly they move
     float flickMin = 5.0f, flickMax = 22.0f;       // seconds between flicks of one ear
+    // The frill of a lizard-kin woman: how far it spreads (0 folded flat, 1 right out) for each reason, the strongest wins
+    float frillCross = 1.0f;
+    float frillAfraid = 0.9f;
+    float frillStartled = 0.8f;
+    float frillKeen = 0.32f;
+    float frillOpenSeconds = 0.11f;   // it snaps open and sinks back slowly
+    float frillFoldSeconds = 0.75f;
+    float frillQuiver = 0.05f;        // how far it trembles, most when half open
+    float frillQuiverHz = 7.0f;
 
     COLONY_API static BodyLifeRules read(const DefDatabase& defs);
 };
@@ -181,10 +190,13 @@ struct BodyLifePose {
     float earRight = 0.0f;
     float tailWag = 0.0f;
     float tailLow = 0.0f;
+    float frill = 0.0f;       // 0 folded flat against the head, 1 spread right out
 };
 
 // The ears that go with a made face, from ARKit's curves for it (0 to 1): the creator's expressions and the photo faces.
 COLONY_API float animalEarsFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch);
+// And a frill: out for anger, fear and surprise, flat for the rest (0 to 1).
+COLONY_API float animalFrillFor(float browDown, float browUp, float frown, float sneer, float eyeWide, float mouthStretch);
 
 class COLONY_API BodyLife {
 public:
@@ -241,6 +253,7 @@ private:
         float groomIn = 0.0f, groomLeft = 0.0f, groomShow = 0.0f, strokePhase = 0.0f;
         float ears = 0.0f, flickIn = 0.0f, flickAt = -1.0f;  // the flick going on: seconds into it, under 0 for none
         bool flickLeft = false;
+        float frill = 0.0f, quiverPhase = 0.0f;
         bool ate = false;
         std::vector<Seen> seen;
         // The eyes. `toYaw`, `toPitch`, `toM`: the way to what it looks at, from its body's facing, and how far that is.

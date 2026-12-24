@@ -6,6 +6,7 @@
 #include "GroomAsset.h"
 #include "GroomComponent.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "PawnFaces.h"
@@ -167,9 +168,64 @@ namespace
 	}
 }
 
+namespace
+{
+	TAutoConsoleVariable<float> GStrandHairHoldSeconds(TEXT("Pawns.StrandHairHoldSeconds"), 60.0f,
+		TEXT("Seconds a groom asset is kept loaded after it was loaded or swapped off a head: Unreal may still be fetching its ")
+		TEXT("strand data from the derived data cache, and freeing it then crashed the game (PC 2026-12-23, newgame, a 5 s ")
+		TEXT("hitch while a groom was swapped: access violation in HairStrandsCore from a cache callback)."), ECVF_Default);
+
+	struct FStrandHairHeld
+	{
+		TWeakObjectPtr<UGroomAsset> Asset;
+		double Until = 0.0;
+	};
+	TArray<FStrandHairHeld> GStrandHairHeldGrooms;
+}
+
+void StrandHairHold(UGroomAsset* Groom)
+{
+	if (!Groom)
+	{
+		return;
+	}
+	const double Until = FPlatformTime::Seconds() + FMath::Max(0.0f, GStrandHairHoldSeconds.GetValueOnGameThread());
+	for (FStrandHairHeld& Held : GStrandHairHeldGrooms)
+	{
+		if (Held.Asset.Get() == Groom)
+		{
+			Held.Until = FMath::Max(Held.Until, Until);
+			return;
+		}
+	}
+	if (!Groom->IsRooted())  // rooted by someone else: theirs to keep
+	{
+		Groom->AddToRoot();
+		GStrandHairHeldGrooms.Add({Groom, Until});
+	}
+}
+
+void StrandHairReleaseHeld(bool bAll)
+{
+	const double Now = FPlatformTime::Seconds();
+	for (int32 I = GStrandHairHeldGrooms.Num() - 1; I >= 0; --I)
+	{
+		if (bAll || Now >= GStrandHairHeldGrooms[I].Until || !GStrandHairHeldGrooms[I].Asset.IsValid())
+		{
+			if (UGroomAsset* Asset = GStrandHairHeldGrooms[I].Asset.Get())
+			{
+				Asset->RemoveFromRoot();
+			}
+			GStrandHairHeldGrooms.RemoveAtSwap(I);
+		}
+	}
+}
+
 UGroomAsset* StrandHairFind(const FString& Name)
 {
-	return LoadObject<UGroomAsset>(nullptr, *PawnFacesAssetPath(Name));
+	UGroomAsset* Groom = LoadObject<UGroomAsset>(nullptr, *PawnFacesAssetPath(Name));
+	StrandHairHold(Groom);
+	return Groom;
 }
 
 namespace
@@ -289,6 +345,7 @@ namespace
 			return Found->Get();
 		}
 		UGroomAsset* Under = LoadObject<UGroomAsset>(nullptr, *(FString(StrandHairGrownFolder) / Name + TEXT(".") + Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		StrandHairHold(Under);
 		if (Under)
 		{
 			Known.Add(Name, Under);
@@ -317,6 +374,7 @@ namespace
 		{
 			if (Under && Under->GroomAsset)
 			{
+				StrandHairHold(Under->GroomAsset);
 				Under->SetGroomAsset(nullptr);
 				Under->SetVisibility(false);
 			}
@@ -333,6 +391,8 @@ namespace
 		}
 		if (Under->GroomAsset != Wanted)
 		{
+			StrandHairHold(Under->GroomAsset);
+			StrandHairHold(Wanted);
 			Under->SetGroomAsset(Wanted);
 			// Every strand, at any distance: it is short and cheap, and it is what keeps the scalp from showing through
 			// where the style's own strands are thinned out further off (sneed 2026-11-25).
@@ -397,6 +457,9 @@ namespace
 		const bool bNewGroom = Hair->GroomAsset != Groom;
 		if (bNewGroom)
 		{
+			// Both kept loaded a while: the one swapped off may still have strand data coming from the cache.
+			StrandHairHold(Hair->GroomAsset);
+			StrandHairHold(Groom);
 			Hair->SetGroomAsset(Groom);
 		}
 		// The strands collide with this one physics asset only. The body is not added as a collision component: that
@@ -1178,13 +1241,16 @@ UGroomAsset* StrandHairFindGrown(const FString& Base, const FString& CreatorStyl
 		const FString HatName = StrandHairGrownName(Base, *Style + TEXT("Hat"));
 		if (UGroomAsset* Pressed = LoadObject<UGroomAsset>(nullptr, *(FString(StrandHairGrownFolder) / HatName + TEXT(".") + HatName), nullptr, LOAD_NoWarn | LOAD_Quiet))
 		{
+			StrandHairHold(Pressed);
 			return Pressed;
 		}
 		// No under-a-hat version (Buzz needs none): the plain one.
 	}
 	const FString Name = StrandHairGrownName(Base, *Style);
 	const FString Path = FString(StrandHairGrownFolder) / Name + TEXT(".") + Name;
-	return LoadObject<UGroomAsset>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	UGroomAsset* Groom = LoadObject<UGroomAsset>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	StrandHairHold(Groom);
+	return Groom;
 }
 
 UGroomComponent* StrandHairAttachGrown(USkeletalMeshComponent* Body, UGroomAsset* Groom, const USkeletalMesh* Base, UGroomComponent* Existing)
@@ -1535,6 +1601,7 @@ void UStrandHairSubsystem::Show(FWearer& Wearer, bool bStrands)
 void UStrandHairSubsystem::Tick(float DeltaTime)
 {
 	Wearers.RemoveAll([](const FWearer& W) { return !W.Body.IsValid(); });
+	StrandHairReleaseHeld(false);
 	// Fast spins (a turn round, a roll's tumble, a swing): the hair feels less of its frame's spin while it lasts and all of
 	// it again soon after, simulating the whole time. It is never put back to its resting shape in play (sneed 2026-12-04:
 	// "the hair will adhere to physics and return on its own for any motion").

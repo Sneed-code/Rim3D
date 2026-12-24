@@ -4,7 +4,7 @@ per kin and body, on the body's own skeleton. Run in Blender after the bodies ar
     blender -b --python tools/kin/build_parts.py -- <CreatorX.fbx> <raw folder> <out folder> [kin ...]
 
 Reads <raw folder>/kin_<kin>_<body>.npz (tools/kin/shapes.py and parts.py) and writes KinParts_<kin>_<body>.fbx with _LOD1..3 and
-KinStrands.png, KinHairs.png. Nothing is fitted by hand: every point knows the bit of skin it grows from, and takes that skin's weights and its
+KinStrands.png, KinHairs.png and KinScales.png (the lizard-kin's tail). Nothing is fitted by hand: every point knows the bit of skin it grows from, and takes that skin's weights and its
 move under every slider and face unit, so a changed body changes the parts with it.
 
 UV0 the strands on a lock, or repeats of the coat's hairs on a solid part; UV1 the root's place on the skin sheet (the coat's own spots there); UV2 what it is (KIND) and how far
@@ -15,7 +15,7 @@ import sys
 import bpy
 import numpy as np
 
-KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0}
+KIND = {"coat": 0.0, "ear": 1.0, "claw": 2.0, "mouth": 3.0, "whisker": 4.0, "lock": 5.0, "wisp": 6.0, "tongue": 7.0, "horn": 8.0, "web": 9.0}
 # Added to the kind: where on the pawn a piece is, for what is worn over it (a closed helmet, gloves, boots, a bulky suit).
 PLACE = {"body": 0.0, "head": 10.0, "tail": 20.0, "hands": 30.0, "feet": 40.0}
 # Locks kept at each level of detail; the fewer, the wider.
@@ -190,6 +190,45 @@ def hairs(path, size=1024, seed=9, count=9000):
     save(im[::-1], path)
 
 
+def scales(path, size=1024, seed=7, across=12, along=14):
+    """A tile of overlapping keeled scales, their free edges towards +V, in the lizard-kin's own terms (lizard.py): R a number of each
+    scale's own, G how high it lies (2 mm), B its light."""
+    rng = np.random.default_rng(seed)
+    y, x = np.meshgrid((np.arange(size) + 0.5) / size * along, (np.arange(size) + 0.5) / size * across, indexing="ij")
+    best = np.full((size, size), -9.0)
+    own, side, rim, shadow = (np.zeros((size, size)) for _ in range(4))
+    number = rng.uniform(0, 1, (along, across))
+    shift = rng.normal(0, 0.05, (along, across, 2))
+    place = {}
+    for back in range(3):       # the rows whose scales reach this far
+        row = np.floor(y).astype(int) - back
+        column = np.floor(x - 0.5 * (row % 2)).astype(int)
+        r, c = row % along, column % across
+        a = (y - row - shift[r, c, 0]) / 1.75       # 0 its root, 1 its tip
+        s = (x - 0.5 * (row % 2) - column - 0.5 - shift[r, c, 1]) * 2
+        width = 1.06 * np.sqrt(np.clip(1 - np.clip((a - 0.45) / 0.55, 0, 1) ** 2.2, 0, 1))
+        place[back] = (a, s, np.minimum(width - np.abs(s), (1 - a) * 1.6), number[r, c])
+    for back in (2, 1, 0):      # the older row lies over the younger at its tip
+        a, s, edge, n = place[back]
+        over = (edge > 0) & (a >= 0) & (best < 0)
+        best = np.where(over, a, best)
+        own, side, rim = np.where(over, n, own), np.where(over, s, side), np.where(over, edge, rim)
+        shadow = np.maximum(shadow, np.where((best < 0) | over, 0, 0))
+    a = np.clip(best, 0, 1)
+    for back in (2, 1):
+        q, s, edge, _ = place[back]
+        shadow = np.maximum(shadow, np.where((edge <= 0) & (q > a), np.exp(edge / 0.16), 0))
+    ridge = np.exp(-(side / 0.14) ** 2) * ease(0.1, 0.5, a)
+    grain = rng.uniform(-1, 1, (size, size))
+    grain = (grain + np.roll(grain, 1, 0) + np.roll(grain, 2, 0) + np.roll(grain, 3, 0)) / 4
+    high = (0.10 + 0.40 * a + 0.22 * ridge) * (0.75 + 0.25 * ease(0, 0.2, rim)) + 0.02 * grain
+    light = (1 - 0.62 * shadow) * (0.74 + 0.30 * a) * (1 + 0.20 * ridge) * (0.85 + 0.15 * ease(0, 0.12, rim)) * (1 + 0.05 * grain)
+    light = np.where(best < 0, 0.35, light)
+    im = np.ones((size, size, 4), dtype=np.float32)
+    im[..., 0], im[..., 1], im[..., 2] = own, np.clip(high, 0, 1), np.clip(light * 0.62, 0, 1)
+    save(im, path)
+
+
 def save(im, path):
     """`im` with its first row at the bottom, as Blender has it."""
     image = bpy.data.images.new(os.path.basename(path)[:-4], im.shape[1], im.shape[0], alpha=False, float_buffer=False)
@@ -227,6 +266,7 @@ def both_ears(kin):
     return kin
 
 
+NOWHERE = np.zeros((1, 2))      # UV1 of what has no place of its own on the skin sheet
 HAIR_TILE = 0.045       # metres of coat in one repeat of KinHairs.png on the solid parts
 # How ears.py lays out one ear's points: rows of the cup, across it, the row where it meets the skull, points along the front lip.
 EAR_ROWS, EAR_ACROSS, EAR_LOW, EAR_LIP = 46, 40, 16, 22
@@ -347,6 +387,91 @@ def collar(skull, ear):
 COARSE = (0.0, 0.0, 0.006, 0.012)
 
 
+def mouth(out, kin, point, head_only, c, share):
+    # Teeth: the lower ones swing with the jaw.
+    if share > LODS[2]:
+        def jaw_too(what):
+            return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in ("jawForward", "jawLeft", "jawRight") if f"{what}_{u}" in kin}
+
+        seat, one = point(kin["corner"] / 100 + c if np.abs(kin["corner"]).max() > 1 else kin["corner"] + c)
+
+        def jaw_too(what):
+            """How they go with the jaw forward and sideways, where the raw file says so."""
+            units = [u for u in ("jawForward", "jawLeft", "jawRight") if f"{what}_{u}" in kin]
+            return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in units}
+
+        teeth = kin["teeth"].astype(np.float64)
+        out.add(teeth, kin["teeth_t"], 0, seat[:1], one[:1], (0.5, 0.5), NOWHERE, "mouth", 0.0, np.c_[kin["teeth_c"], np.ones(len(teeth))], bones=head_only(len(teeth)), place="head",
+                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64), **jaw_too("teeth")})
+        # The tongue: at rest on the floor of the mouth, and its poses as shapes of its own (tools/kin/tongue.py).
+        tongue = kin["tongue"].astype(np.float64)
+        quads = [tuple(f) for f in kin["tongue_f"]] + [tuple(f) for f in kin["tongue_ends"]]
+        moves = {"KinTongue" + k: kin["tongue_" + k].astype(np.float64) for k in ("Reach", "Hang", "Up", "Side")}
+        out.add(tongue, quads, 0, seat[:1], one[:1], np.c_[kin["tongue_x"], kin["tongue_t"]], NOWHERE, "tongue", kin["tongue_t"], np.c_[kin["tongue_c"], np.ones(len(tongue))],
+                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **jaw_too("tongue"), **moves})
+
+
+def claws(out, kin, skin, share, coarse):
+    claw = kin["claw"].astype(np.float64)
+    each = len(claw) // len(kin["claw_bone"])
+    for k, bone in enumerate(kin["claw_bone"] if share > LODS[-1] else ()):
+        q = claw[k * each:(k + 1) * each]
+        quads = [np.asarray(f) - k * each for f in kin["claw_f"] if k * each <= f[0] < (k + 1) * each]
+        i, near = match(q, skin)
+        t = np.linspace(0, 1, each)
+        out.add(q, quads, 0, np.repeat(int(i[near.argmin()]), 3), 1 / 3, np.c_[t, t], NOWHERE, "claw", t, (0.5, 0.5, 0.5, 1.0), bones=[[(str(bone), 1.0)]] * each,
+                place="feet" if str(bone).startswith("ball") else "hands", cell=coarse * 0.6)
+
+
+def horn(out, kin, tail_weights, share):
+    """The lizard-kin's spines: those on the head and nape go with the skin they stand on, those on the tail with its bones."""
+    if share <= LODS[-1]:
+        return
+    p, faces, t, on_tail = kin["horn"].astype(np.float64), kin["horn_f"], kin["horn_t"], kin["horn_tail"]
+    # Under a hat the head's spines lie down, as the other kin's ears do: each sinks along its own line to just over the skin.
+    low = np.zeros_like(p)
+    for skin in np.unique(kin["horn_skin"][on_tail < 0]):
+        one = (kin["horn_skin"] == skin) & (on_tail < 0)
+        root = p[one & (t < 0.01)].mean(0)
+        low[one] = (root - p[one & (t > 0.99)].mean(0)) * 0.95 * t[one][:, None]
+    for tail in (False, True):
+        mine = np.nonzero((on_tail >= 0) == tail)[0]
+        back = np.full(len(p), -1)
+        back[mine] = np.arange(len(mine))
+        out.add(p[mine], [q for q in (back[f] for f in faces) if q.min() >= 0], 0, np.repeat(kin["horn_skin"][mine][:, None], 3, 1), 1 / 3, np.c_[t[mine], t[mine]], NOWHERE, "horn", t[mine], kin["horn_c"][mine],
+                bones=tail_weights(on_tail[mine]) if tail else None, place="tail" if tail else "head", extra={} if tail else {"KinEarsFlat": low[mine]})
+
+
+def frill(out, kin, share):
+    """A lizard-kin woman's frill (tools/kin/frill.py): folded flat as made, its other poses shapes. It goes with the skin it stands on
+    where a slider or a face moves that, and else with the head."""
+    if "web_flat" not in kin:
+        return
+    pose = {"KinFrillHalf": "half", "KinFrillOpen": "open", "KinEarsFlat": "hat"}
+    columns, rows = (int(n) for n in kin["web_shape"])
+    over, up = ((1, 1), (2, 2), (3, 4), (6, 6))[LODS.index(share)]
+    grid = np.arange(columns * rows).reshape(columns, rows)[::over, ::up]
+    pick = grid.reshape(-1)
+    n = grid.shape[1]
+    quads = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(grid.shape[0] - 1) for j in range(n - 1)]
+    flat = kin["web_flat"].astype(np.float64)
+    out.add(flat[pick], quads, 0, np.repeat(kin["web_skin"][pick][:, None], 3, 1), 1 / 3, kin["web_uv"][pick], NOWHERE, "web", kin["web_t"][pick], kin["web_c"][pick],
+            bones=[[("head", 1.0)]] * len(pick), place="head", extra={k: (kin["web_" + v] - flat)[pick] for k, v in pose.items()})
+    if share > LODS[-1]:
+        flat = kin["rib_flat"].astype(np.float64)
+        t = kin["rib_t"]
+        ring = 8
+        steps = int(kin["rib_each"]) // ring
+        keep = np.unique(np.r_[np.arange(0, steps, up), steps - 1])       # fewer rings and fewer sides further off
+        sides = np.arange(0, ring, 1 if share == 1 else 2)
+        count = len(flat) // int(kin["rib_each"])
+        pick = (np.arange(count)[:, None, None] * steps * ring + keep[None, :, None] * ring + sides[None, None]).reshape(-1)
+        k, s = len(keep), len(sides)
+        quads = [(c * k * s + i * s + j, c * k * s + i * s + (j + 1) % s, c * k * s + (i + 1) * s + (j + 1) % s, c * k * s + (i + 1) * s + j) for c in range(count) for i in range(k - 1) for j in range(s)]
+        out.add(flat[pick], quads, 0, np.repeat(kin["rib_skin"][pick][:, None], 3, 1), 1 / 3, np.c_[t[pick], t[pick]], NOWHERE, "horn", t[pick] * 0.8, kin["rib_c"][pick],
+                bones=[[("head", 1.0)]] * len(pick), place="head", extra={k_: (kin["rib_" + v] - flat)[pick] for k_, v in pose.items()})
+
+
 def assemble(body, kin, coat, name, share):
     """One level of detail."""
     where, far = match(kin["body"][::97].astype(np.float64), body.co)
@@ -372,17 +497,19 @@ def assemble(body, kin, coat, name, share):
     def head_only(n):
         return [[("head", 1.0)]] * n
 
-    # The locks on the body.
-    lines, roots, share_of = kin["lock"].astype(np.float64), kin["lock_tri"], kin["lock_bary"].astype(np.float64)
-    order = rng.permutation(len(lines))[:max(1, int(len(lines) * LOCKS * share))]
-    corner = skin[roots[order]]
-    face_up = unit(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]))
-    away = lines[order][:, -1] - lines[order][:, 0]
-    face_up *= np.where((face_up * away).sum(1) < -0.3 * np.linalg.norm(away, axis=1), -1, 1)[:, None]
-    wide = WIDTH * rng.uniform(0.75, 1.3, len(order)) * min(share ** -0.6, 4.5) * np.clip(kin["lock_len"][order] / 0.025, 0.6, 1.5)
-    p, faces, uv, along, up = cards(lines[order], face_up, wide, share)
-    out.add(p, faces, 1, np.repeat(roots[order], 8, 0), np.repeat(share_of[order], 8, 0), uv, np.repeat(kin["lock_uv"][order], 8, 0), "lock", along,
-            np.repeat(look_up(coat, kin["lock_uv"][order]), 8, 0), up, place=np.repeat(np.where(lines[order][:, 0, 2] > c[2] - 0.11, PLACE["head"], 0.0), 8))
+    furred = name != "lizard"
+    if furred:
+        # The locks on the body.
+        lines, roots, share_of = kin["lock"].astype(np.float64), kin["lock_tri"], kin["lock_bary"].astype(np.float64)
+        order = rng.permutation(len(lines))[:max(1, int(len(lines) * LOCKS * share))]
+        corner = skin[roots[order]]
+        face_up = unit(np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]))
+        away = lines[order][:, -1] - lines[order][:, 0]
+        face_up *= np.where((face_up * away).sum(1) < -0.3 * np.linalg.norm(away, axis=1), -1, 1)[:, None]
+        wide = WIDTH * rng.uniform(0.75, 1.3, len(order)) * min(share ** -0.6, 4.5) * np.clip(kin["lock_len"][order] / 0.025, 0.6, 1.5)
+        p, faces, uv, along, up = cards(lines[order], face_up, wide, share)
+        out.add(p, faces, 1, np.repeat(roots[order], 8, 0), np.repeat(share_of[order], 8, 0), uv, np.repeat(kin["lock_uv"][order], 8, 0), "lock", along,
+                np.repeat(look_up(coat, kin["lock_uv"][order]), 8, 0), up, place=np.repeat(np.where(lines[order][:, 0, 2] > c[2] - 0.11, PLACE["head"], 0.0), 8))
     # The tail, on the pawn's own tail bones; its root goes with the skin there.
     joints = kin["tail_bones"].astype(np.float64)
     ends = np.r_[0, np.cumsum(np.linalg.norm(np.diff(joints, axis=0), axis=1))]
@@ -409,7 +536,17 @@ def assemble(body, kin, coat, name, share):
     brush = name != "panther"    # long hair, not a cat's short fur
     seat, one = point(joints[:1])
     t = kin["tail_t"].astype(np.float64)
-    out.add(kin["tail"], kin["tail_f"], 0, seat, one, np.c_[np.arange(len(t)) % 14 / 7, t * float(kin["tail_len"]) / HAIR_TILE], kin["lock_uv"][:1] * 0, "coat", t, tail_colour(t), bones=tail_weights(t), place="tail", cell=coarse * 1.5)
+    if furred:
+        strand, tone = np.c_[np.arange(len(t)) % 14 / 7, t * float(kin["tail_len"]) / HAIR_TILE], tail_colour(t)
+    else:
+        strand, tone = kin["tail_uv"], kin["tail_c"]
+    out.add(kin["tail"], kin["tail_f"], 0, seat, one, strand, NOWHERE, "coat", t, tone, bones=tail_weights(t), place="tail", cell=coarse * 1.5)
+    if not furred:
+        horn(out, kin, tail_weights, share)
+        frill(out, kin, share)
+        mouth(out, kin, point, head_only, c, share)
+        claws(out, kin, skin, share, coarse)
+        return out
     lines = kin["tail_lock"].astype(np.float64)
     order = rng.permutation(len(lines))[:max(1, int(len(lines) * (0.5 if not brush else 0.62) * share))]
     corners = kin["tail_lock_tri"][order]
@@ -417,7 +554,7 @@ def assemble(body, kin, coat, name, share):
     face_up = unit(lines[order][:, 0] - middle)
     tl = t[corners].mean(1)
     p, faces, uv, along, up = cards(lines[order], face_up, WIDTH * (1.6 if brush else 0.95) * rng.uniform(0.8, 1.3, len(order)) * min(share ** -0.6, 4.0), share)
-    out.add(p, faces, 1, seat, one, uv, kin["lock_uv"][:1] * 0, "lock", along, np.repeat(tail_colour(tl + (rng.normal(0, 0.03, len(tl)) if name == "fox" else 0)), 8, 0), up,
+    out.add(p, faces, 1, seat, one, uv, NOWHERE, "lock", along, np.repeat(tail_colour(tl + (rng.normal(0, 0.03, len(tl)) if name == "fox" else 0)), 8, 0), up,
             bones=[w for w in tail_weights(tl) for _ in range(8)], place="tail")
     # Ears: each goes as one with the skin under it.
     ear = kin["ear"].astype(np.float64)
@@ -479,7 +616,7 @@ def assemble(body, kin, coat, name, share):
         colour = np.c_[dark * np.ones(len(mine)), np.zeros(len(mine)), pale * np.ones(len(mine)), furred * np.clip(0.8 * v, 0, 1)]
         # Low down an ear has the colours of the coat it stands in.
         colour += (coat_near(ear[mine])[1] - colour) * (furred * (1 - ease(0.30, 0.55, v)))[:, None]
-        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 1.8, v * float(np.ptp(ear[mine][:, 2])) / HAIR_TILE], kin["lock_uv"][:1] * 0, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra=moods(ear[mine]), cell=coarse)
+        out.add(ear[mine], quads, 0, rng_root, 1 / 3, np.c_[kin["ear_a"][mine] * 1.8, v * float(np.ptp(ear[mine][:, 2])) / HAIR_TILE], NOWHERE, "ear", inside, colour, bones=head_only(len(mine)), place="head", extra=moods(ear[mine]), cell=coarse)
         # Its foot on the skull, in the coat's own colours, and the skull's fur running up on to it.
         grid, shape, own = collar(skull, ear[mine])
         rows, columns = grid.shape[:2]
@@ -494,7 +631,7 @@ def assemble(body, kin, coat, name, share):
             faces = [f[::-1] for f in faces]
         round_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(grid[3], axis=0), axis=1))]
         out_ = np.cumsum(np.r_[0, np.linalg.norm(np.diff(grid, axis=0), axis=2).mean(1)])
-        out.add(q, faces, 0, seat3, shares, np.c_[np.tile(round_, rows), -np.repeat(out_, columns)] / HAIR_TILE, kin["lock_uv"][:1] * 0, "coat", 0.0, tone, qn, bones=head_only(len(q)), place="head",
+        out.add(q, faces, 0, seat3, shares, np.c_[np.tile(round_, rows), -np.repeat(out_, columns)] / HAIR_TILE, NOWHERE, "coat", 0.0, tone, qn, bones=head_only(len(q)), place="head",
                 extra=moods(q, (1 - w)[:, None]), cell=coarse)
         count = max(1, int(EAR_FOOT_LOCKS * share))
         r_, c_ = rng.uniform(1.6, rows - 1.02, count), rng.uniform(0, columns - 1.001, count)
@@ -523,33 +660,10 @@ def assemble(body, kin, coat, name, share):
         # Short ones on the back have the colour of the ear they stand on.
         tone = np.repeat(colour[match(lines[pick][:, 0], ear[mine])[0]], 8, 0)
         tone = np.where(wisp[:, None] > 0.5, np.array([0.4, 0, 1, 0]), tone)
-        out.add(p, faces, 1, rng_root, 1 / 3, uv, kin["lock_uv"][:1] * 0, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra=moods(p))
+        out.add(p, faces, 1, rng_root, 1 / 3, uv, NOWHERE, "lock", along, tone, up, bones=head_only(len(p)), place="head", extra=moods(p))
         out.uv[n0][:, 4] = np.where(wisp > 0.5, KIND["wisp"], KIND["lock"]) + PLACE["head"]
-    # Teeth: the lower ones swing with the jaw.
-    if share > LODS[2]:
-        seat, one = point(kin["corner"] / 100 + c if np.abs(kin["corner"]).max() > 1 else kin["corner"] + c)
-
-        def jaw_too(what):
-            return {f"Face_AK_{u}": kin[f"{what}_{u}"].astype(np.float64) for u in ("jawForward", "jawLeft", "jawRight")}
-
-        teeth = kin["teeth"].astype(np.float64)
-        out.add(teeth, kin["teeth_t"], 0, seat[:1], one[:1], (0.5, 0.5), kin["lock_uv"][:1] * 0, "mouth", 0.0, np.c_[kin["teeth_c"], np.ones(len(teeth))], bones=head_only(len(teeth)), place="head",
-                extra={"Face_AK_jawOpen": kin["teeth_open"].astype(np.float64), **jaw_too("teeth")})
-        # The tongue: at rest on the floor of the mouth, and its poses as shapes of its own (tools/kin/tongue.py).
-        tongue = kin["tongue"].astype(np.float64)
-        quads = [tuple(f) for f in kin["tongue_f"]] + [tuple(f) for f in kin["tongue_ends"]]
-        moves = {"KinTongue" + k: kin["tongue_" + k].astype(np.float64) for k in ("Reach", "Hang", "Up", "Side")}
-        out.add(tongue, quads, 0, seat[:1], one[:1], np.c_[kin["tongue_x"], kin["tongue_t"]], kin["lock_uv"][:1] * 0, "tongue", kin["tongue_t"], np.c_[kin["tongue_c"], np.ones(len(tongue))],
-                bones=head_only(len(tongue)), place="head", extra={"Face_AK_jawOpen": kin["tongue_open"].astype(np.float64), **jaw_too("tongue"), **moves})
-    claw = kin["claw"].astype(np.float64)
-    each = len(claw) // len(kin["claw_bone"])
-    for k, bone in enumerate(kin["claw_bone"] if share > LODS[-1] else ()):
-        q = claw[k * each:(k + 1) * each]
-        quads = [np.asarray(f) - k * each for f in kin["claw_f"] if k * each <= f[0] < (k + 1) * each]
-        i, near = match(q, skin)
-        t = np.linspace(0, 1, each)
-        out.add(q, quads, 0, np.repeat(int(i[near.argmin()]), 3), 1 / 3, np.c_[t, t], kin["lock_uv"][:1] * 0, "claw", t, (0.5, 0.5, 0.5, 1.0), bones=[[(str(bone), 1.0)]] * each,
-                place="feet" if str(bone).startswith("ball") else "hands", cell=coarse * 0.6)
+    mouth(out, kin, point, head_only, c, share)
+    claws(out, kin, skin, share, coarse)
     if share > LODS[2]:
         lines = kin["whiskers"].astype(np.float64)
         tri, one = point(lines[:, 0])
@@ -559,17 +673,17 @@ def assemble(body, kin, coat, name, share):
         half = 0.00035 * np.linspace(1, 0.25, m)[None, :, None]
         p = np.stack([lines - side * half, lines + side * half], 2).reshape(-1, 3)
         faces = [(2 * m * k + 2 * i, 2 * m * k + 2 * i + 1, 2 * m * k + 2 * i + 3, 2 * m * k + 2 * i + 2) for k in range(n) for i in range(m - 1)]
-        out.add(p, faces, 0, np.repeat(tri, 2 * m, 0), 1 / 3, (0.5, 0.5), kin["lock_uv"][:1] * 0, "whisker", 0.5, (1, 1, 1, 1), np.repeat(unit(lines[:, 0] - c), 2 * m, 0), place="head")
+        out.add(p, faces, 0, np.repeat(tri, 2 * m, 0), 1 / 3, (0.5, 0.5), NOWHERE, "whisker", 0.5, (1, 1, 1, 1), np.repeat(unit(lines[:, 0] - c), 2 * m, 0), place="head")
     return out
 
 
-def write(body, kin, pieces, name, path):
+def write(body, kin, pieces, name, path, slots=("KinSolid", "KinFur")):
     """The mesh on the body's skeleton with the body's own morphs, as FBX in centimetres."""
     d = pieces.joined()
     n = pieces.n
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata((d["p"] * 100).tolist(), [], [f for _, f in pieces.faces])
-    for slot in ("KinSolid", "KinFur"):
+    for slot in slots:
         mesh.materials.append(bpy.data.materials.get(slot) or bpy.data.materials.new(slot))
     mesh.polygons.foreach_set("material_index", np.array([s for s, _ in pieces.faces], dtype=np.int32))
     mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))
@@ -655,7 +769,7 @@ def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     source, raw, folder = args[:3]
     base = os.path.splitext(os.path.basename(source))[0]
-    kins = args[3:] or [k for k in ("panther", "wolf", "fox") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
+    kins = args[3:] or [k for k in ("panther", "wolf", "fox", "lizard") if os.path.exists(os.path.join(raw, f"kin_{k}_{base}.npz"))]
     if not kins:
         raise SystemExit(f"kin: no kin_*_{base}.npz in {raw} (docs/design/kin.md)")
     os.makedirs(folder, exist_ok=True)
@@ -665,6 +779,7 @@ def main():
     scene.unit_settings.scale_length = 0.01
     strands(os.path.join(folder, "KinStrands.png"))
     hairs(os.path.join(folder, "KinHairs.png"))
+    scales(os.path.join(folder, "KinScales.png"))
     # The skeleton in centimetres at the identity, as the body's own export has it.
     rig = body.rig
     rig.data.transform(rig.matrix_world)
@@ -673,7 +788,9 @@ def main():
         rig.data.transform(np.diag([100.0, 100, 100, 1]).tolist())
     for name in kins:
         with np.load(os.path.join(raw, f"kin_{name}_{base}.npz")) as data:
-            kin = both_ears({k: data[k] for k in data.files})
+            kin = {k: data[k] for k in data.files}
+        if "ear" in kin:
+            kin = both_ears(kin)
         coat = picture(os.path.join(raw, f"T_Kin{name.capitalize()}Coat.png"))
         for level, share in enumerate(LODS):
             title = f"KinParts_{name}_{base}" + (f"_LOD{level}" if level else "")

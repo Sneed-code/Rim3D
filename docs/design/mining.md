@@ -34,6 +34,12 @@ of rock cells) with a running hash that `Sim::stateHash` includes.
 - Whether a rock leaves a chunk is a hash of the map seed and the cell, not the random stream, so
   it doesn't depend on who mines what first.
 
+### What else breaks (12-24)
+
+Blasts and, slowly, bullets hurt rock too (`Combat`, by RimWorld's building factors; rock behind rock is safe). The same layer holds
+standing things in caves (columns, eggs, pods) and the insect lair's earth walls on its own level. The list, and what can't be dug, is in
+`insect-lair.md`, "Everything breaks".
+
 ## Designations
 
 `sim.designations()` is one mark per cell: `Mine`, `CutPlant` or `HarvestPlant`. Commands:

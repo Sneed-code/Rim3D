@@ -1,6 +1,5 @@
 #include "SkyRocksSubsystem.h"
 
-#include "Async/Async.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -22,6 +21,7 @@
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 #include "SoundSubsystem.h"
+#include "WorkPool.h"
 
 #include "ColonySim/Map.h"
 #include "ColonySim/Mineables.h"
@@ -461,7 +461,7 @@ void USkyRocksSubsystem::Launch(int32 Id, const FVector& Middle, double RadiusCm
 	Rock.bDistant = bDistant;
 	static constexpr float Thinned[4] = {0.4f, 0.65f, 0.85f, 1.0f};
 	const float Thin = Thinned[FMath::Clamp(BuiltFoliage, 0, 3)];
-	TFuture<TSharedPtr<FSkyRockBuild, ESPMode::ThreadSafe>> Work = Async(EAsyncExecution::ThreadPool,
+	TFuture<TSharedPtr<FSkyRockBuild, ESPMode::ThreadSafe>> Work = RimWork::Run(
 		[In = Shared, Id, First = PlantFirst, Count = PlantMeshes.Num(), Thin]() { return SkyWorkOut(*In, Id, First, Count, Thin); });
 	Pending.Emplace(MoveTemp(Rock), MoveTemp(Work));
 }

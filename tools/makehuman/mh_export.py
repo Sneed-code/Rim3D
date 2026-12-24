@@ -195,6 +195,9 @@ try:
             # "{builds}/m_massive": a body build MakeHuman has no slider for (mh_builds.py, in Git).
             elif name.startswith("{builds}/"):
                 path = os.path.join(repo, "assets", "mh_builds", name.split("/", 1)[1] + ".target.gz")
+            # "{races}/m_orc_head": a race's head, ears, body, hands or feet (mh_races.py, in Git).
+            elif name.startswith("{races}/"):
+                path = os.path.join(repo, "assets", "mh_races", name.split("/", 1)[1] + ".target.gz")
             elif "/" in name:
                 path = os.path.join(places["mpfb_targets"], name + ".target.gz")
             else:
@@ -400,6 +403,9 @@ try:
         if cfg.get("builds"):
             from mh_build_keys import joints_carry
             joints_carry(rig, [o for o in export if o != rig], cfg["builds"], left_sign=left_sign, log=log)
+        if cfg.get("races"):
+            from mh_build_keys import races_carry
+            races_carry(rig, [o for o in export if o != rig], cfg["races"], log=log)
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
