@@ -41,12 +41,12 @@ float shuttleOutside(const Map& map, float x, float y) {
 
 }  // namespace
 
-bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& error) {
+bool Sim::checkShuttleTrip(uint32_t aircraftId, int map, int tile, Entity pilot, std::string& error) const {
     if (world_ == nullptr || settings_.world.visit) {
         error = "there is no world map to fly over";
         return false;
     }
-    Sim* from = map < 0 ? this : otherMap(map);
+    const Sim* from = map < 0 ? this : otherMap(map);
     if (from == nullptr) {
         error = "there is no map on that tile";
         return false;
@@ -74,7 +74,8 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
         error = "only the colony's own riding machines make trips";
         return false;
     }
-    if (a->rider == kNoEntity || from->colonistOf(a->rider) == nullptr) {
+    const Entity atControls = a->rider != kNoEntity ? a->rider : pilot;
+    if (atControls == kNoEntity || from->colonistOf(atControls) == nullptr) {
         error = "a colonist has to be at the controls";
         return false;
     }
@@ -87,6 +88,55 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
         error = "it can't fly";
         return false;
     }
+    return true;
+}
+
+double Sim::shuttleTripSeconds(int fromTile, int tile) const {
+    return std::max(kShuttleMinSeconds, kShuttleSecondsPerTile * static_cast<double>(pods_->distance(fromTile, tile)));
+}
+
+std::vector<Entity> Sim::shuttlePassengers(uint32_t aircraftId, int map, Entity pilot) const {
+    // Free colonists beside it get in (nearest first, by id among equals), up to its seats.
+    std::vector<Entity> out;
+    const Sim* from = map < 0 ? this : otherMap(map);
+    const Aircraft* a = from != nullptr ? from->aircraft_->find(aircraftId) : nullptr;
+    const AircraftSpec* spec = a != nullptr ? from->aircraft_->spec(a->def) : nullptr;
+    if (spec == nullptr || spec->passengers <= 0) {
+        return out;
+    }
+    const entt::registry& reg = from->things_->registry();
+    std::vector<std::pair<float, Entity>> near;
+    for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
+        (void)colonist;
+        const float dx = pos.x - a->x;
+        const float dy = pos.y - a->y;
+        const float d2 = dx * dx + dy * dy;
+        if (e == a->rider || e == pilot || d2 > kShuttleBoardReachM * kShuttleBoardReachM || pos.level != 0 || reg.all_of<PlayerControl>(e) ||
+            from->health_->incapacitated(e) || from->aircraft_->ridden(e) != nullptr) {
+            continue;
+        }
+        near.emplace_back(d2, e);
+    }
+    std::sort(near.begin(), near.end(), [](const auto& l, const auto& r) {
+        return l.first != r.first ? l.first < r.first : entt::to_integral(l.second) < entt::to_integral(r.second);
+    });
+    if (near.size() > static_cast<size_t>(spec->passengers)) {
+        near.resize(static_cast<size_t>(spec->passengers));
+    }
+    for (const auto& [d2, e] : near) {
+        (void)d2;
+        out.push_back(e);
+    }
+    return out;
+}
+
+bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& error) {
+    if (!checkShuttleTrip(aircraftId, map, tile, kNoEntity, error)) {
+        return false;
+    }
+    Sim* from = map < 0 ? this : otherMap(map);
+    const int fromTile = map < 0 ? world_->startTile() : map;
+    const Aircraft* a = from->aircraft_->find(aircraftId);
     // The way there on the map: east and west wrap round the world.
     float wx = static_cast<float>(world_->tileX(tile) - world_->tileX(fromTile));
     const float wy = static_cast<float>(world_->tileY(tile) - world_->tileY(fromTile));
@@ -96,28 +146,7 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
     } else if (wx < -half) {
         wx += static_cast<float>(world_->width());
     }
-    // Free colonists beside it get in (nearest first, by id among equals), up to its seats.
-    entt::registry& reg = from->things_->registry();
-    std::vector<std::pair<float, Entity>> near;
-    if (spec->passengers > 0) {
-        for (const auto [e, colonist, pos] : reg.view<const Colonist, const Position>().each()) {
-            (void)colonist;
-            const float dx = pos.x - a->x;
-            const float dy = pos.y - a->y;
-            const float d2 = dx * dx + dy * dy;
-            if (e == a->rider || d2 > kShuttleBoardReachM * kShuttleBoardReachM || pos.level != 0 || reg.all_of<PlayerControl>(e) ||
-                from->health_->incapacitated(e) || from->aircraft_->ridden(e) != nullptr) {
-                continue;
-            }
-            near.emplace_back(d2, e);
-        }
-        std::sort(near.begin(), near.end(), [](const auto& l, const auto& r) {
-            return l.first != r.first ? l.first < r.first : entt::to_integral(l.second) < entt::to_integral(r.second);
-        });
-        if (near.size() > static_cast<size_t>(spec->passengers)) {
-            near.resize(static_cast<size_t>(spec->passengers));
-        }
-    }
+    const std::vector<Entity> inside = shuttlePassengers(aircraftId, map, kNoEntity);
     if (!from->aircraft_->depart(aircraftId, wx, wy, error)) {
         return false;
     }
@@ -129,8 +158,7 @@ bool Sim::startShuttleTrip(uint32_t aircraftId, int map, int tile, std::string& 
     trip.hp = a->hp;
     trip.wayX = a->cx;
     trip.wayY = a->cy;
-    for (const auto& [d2, e] : near) {
-        (void)d2;
+    for (const Entity e : inside) {
         from->things_->despawn(e);
         trip.pawns.push_back(e);
     }
@@ -175,7 +203,7 @@ void Sim::stepShuttleTrips() {
                     t.pawns.insert(t.pawns.begin(), rider);
                 }
                 const int fromTile = t.fromMap < 0 ? world_->startTile() : t.fromMap;
-                t.seconds = std::max(kShuttleMinSeconds, kShuttleSecondsPerTile * static_cast<double>(pods_->distance(fromTile, t.to)));
+                t.seconds = shuttleTripSeconds(fromTile, t.to);
                 t.progress = 0.0;
                 t.aircraft = 0;
                 t.stage = 1;

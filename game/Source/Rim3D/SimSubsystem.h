@@ -33,6 +33,9 @@ struct FSimStartOptions
 	/** A Scenarios def to start, e.g. "Crashlanded": the protagonist and colonists near the middle
 	 *  of the map. Empty: none. Command line: -SimScenario=Crashlanded. */
 	FString Scenario;
+	/** A TownLayouts def to build a town of beside the start (towns plan, the Debug page's town scene). Empty: none.
+	 *  Command line: -SimTown=modern_town_a. */
+	FString Town;
 	/** Wild animals when the map is made, in percent of the biome's animal density (0: none). The game's own
 	 *  start has 100 (-SimWildAnimals=<percent> to change it); tests start without unless they ask. */
 	int32 WildAnimals = 0;
@@ -128,6 +131,9 @@ public:
 	/** Runs exactly one step now (useful while paused). */
 	UFUNCTION(BlueprintCallable, Category = "Colony")
 	void StepOnce();
+	/** Developer travel (docs/design/dev-travel.md): the main character is on this world tile at once, under 0 home, and the
+	 *  view with it. Runs one step, paused or not. Empty when it worked, else why not, in plain words. */
+	FString DevTravel(int32 Tile);
 
 	UFUNCTION(BlueprintPure, Category = "Colony")
 	int64 GetGameSeconds() const;
@@ -271,6 +277,8 @@ private:
 	colony::Sim* ViewedSimMutable();
 	void FollowProtagonist();
 	void HandleEvents();
+	/** The viewed map's state, with the colony's quests. */
+	void WriteViewedSnapshot(colony::Snapshot& Out) const;
 	void AdvanceTimingWindow(double DeltaTime);
 	void ShowTimings() const;
 	void DrawDebug() const;

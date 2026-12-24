@@ -143,13 +143,26 @@ public:
 
     // Pawns that sleep somewhere off the map (a caravan resting for the night): they rest as on the ground.
     void setRestingElsewhere(std::function<bool(Entity)> resting) { restingElsewhere_ = std::move(resting); }
+    // The bed somebody who is down lies in, or none (JobSystem::bedUnder).
+    void setBedUnder(std::function<Entity(Entity)> under) { bedUnder_ = std::move(under); }
     // What a pawn's rest falls by is multiplied by this (drugs: a stimulant slows it, a withdrawal speeds it).
+    // People in a pod: their needs stand still (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
+    // What a bed's surroundings do to who sleeps in it: times the rest gained, times the hunger (sleep accelerators).
+    void setBedFactors(std::function<float(Entity)> rest, std::function<float(Entity)> hunger) {
+        bedRest_ = std::move(rest);
+        bedHunger_ = std::move(hunger);
+    }
     void setRestFallFactor(std::function<float(Entity)> factor) { restFallFactor_ = std::move(factor); }
 
     void step();
 
 private:
     std::function<bool(Entity)> restingElsewhere_;
+    std::function<Entity(Entity)> bedUnder_;
+    std::function<bool(Entity)> paused_;
+    std::function<float(Entity)> bedRest_;
+    std::function<float(Entity)> bedHunger_;
     Things& things_;
     HealthSystem& health_;
     const DefDatabase& defs_;

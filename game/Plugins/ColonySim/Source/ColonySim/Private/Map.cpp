@@ -3,6 +3,7 @@
 
 #include "ColonySim/Cover.h"
 #include "ColonySim/Flood.h"
+#include "ColonySim/Movement.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
 #include "ColonySim/Regions.h"
@@ -291,6 +292,15 @@ bool Map::bridgeable(CellPos c, bool deepRiver, bool anyWater) const {
     return t == Terrain::Water && (anyWater || (deepRiver && flowing(c)));
 }
 
+void Map::noteWalkable(CellPos c) {
+    regions_->markDirty(c);
+    // What was worked out from the walls here: the free spots beside solid shapes, and the steps too tight between trunks.
+    solids_->walkableChanged(c, *this);
+    if (c.level == 0) {
+        refreshTrunkSteps(*this, c.x - 2, c.y - 2, c.x + 2, c.y + 2);
+    }
+}
+
 void Map::setDeck(CellPos c) {
     if (!onGround(c)) {
         return;
@@ -312,7 +322,7 @@ void Map::setDeck(CellPos c) {
     deck_[i] = top + kDeckLiftM;
     if (!had) {
         ++deckCount_;
-        regions_->markDirty(c);
+        noteWalkable(c);
         cover_->markDirty(c);
     }
 }
@@ -325,7 +335,7 @@ void Map::clearDeck(CellPos c) {
     deck_[i] = std::nanf("");
     --deckCount_;
     deckLost_.push_back(static_cast<uint32_t>(i));
-    regions_->markDirty(c);
+    noteWalkable(c);
     cover_->markDirty(c);
 }
 
@@ -849,7 +859,7 @@ void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obsta
         chunk.obstacle[i] = obstacleDm;  // cover is worked out for the ground only so far
         if (chunk.passage[i] != passage) {
             chunk.passage[i] = passage;
-            regions_->markDirty(c);
+            noteWalkable(c);
         }
         refreshWallClimbs(c, true);
         refreshWallClimbs(CellPos{c.x, c.y, c.level - 1}, false);  // a building on the wall's top
@@ -863,7 +873,7 @@ void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obsta
     }
     if (passage_[i] != passage) {
         passage_[i] = passage;
-        regions_->markDirty(c);
+        noteWalkable(c);
     }
     refreshWallClimbs(c, true);
 }
@@ -1119,7 +1129,7 @@ void Map::setTerrain(CellPos c, Terrain terrain) {
         hollow_.erase(std::remove(hollow_.begin(), hollow_.end(), static_cast<int>(i)), hollow_.end());
     }
     if (groundWalkable(c) != walkableBefore) {
-        regions_->markDirty(c);
+        noteWalkable(c);
         refreshWallClimbs(c, true);
     }
     if (obstacleDm(c) != obstacleBefore) {
@@ -1156,7 +1166,7 @@ bool Map::setUpperFloor(CellPos c, bool floor) {
     upperChunkFor(c).floor[upperSlot(c)] = floor ? 1 : 0;
     ++upperFloorChanges_;
     noteFlood(c);
-    regions_->markDirty(c);
+    noteWalkable(c);
     refreshWallClimbs(CellPos{c.x, c.y, c.level - 1}, true);  // the wall under it, and the walls it roofs the front of
     refreshWallClimbs(c, true);                                // a wall standing on this floor, and its neighbours'
     // The cell below gained or lost its roof; rooms below see it through buildingChanges.

@@ -35,6 +35,7 @@
 
 #include <imgui.h>
 
+#include "CharacterProfileSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "HudIcons.h"
 #include "HudLayout.h"
@@ -70,6 +71,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
@@ -101,7 +103,7 @@ namespace
 		TEXT("UI.LogBoxes"), 0, TEXT("1 logs each box's width (BOXWIDTH) and stops boxes holding their widths, to measure them."), ECVF_Default);
 
 	FAutoConsoleCommandWithWorldAndArgs GHudTabCommand(
-		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint); no name closes it."),
+		TEXT("Hud.Tab"), TEXT("Hud.Tab <name> opens a tab of the bottom bar (Build, Work, Schedule, Assign, Animals, Mechs, Wildlife, Research, Quests, World, Storage, Blueprint, Character); no name closes it."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			UColonyHudSubsystem* Hud = World ? World->GetSubsystem<UColonyHudSubsystem>() : nullptr;
@@ -438,6 +440,8 @@ const TCHAR* UColonyHudSubsystem::TabLabel(EHudTab Tab)
 		case EHudTab::World: return TEXT("World");
 		case EHudTab::Inventory: return TEXT("Storage");  // sneed 2026-11-25: was "Inventory"; the enum and the icon name keep the old word
 		case EHudTab::Blueprint: return TEXT("Blueprint");
+		case EHudTab::Colony: return TEXT("Colony");
+		case EHudTab::Character: return TEXT("Character");
 		default: return TEXT("");
 	}
 }
@@ -472,6 +476,10 @@ EHudTab UColonyHudSubsystem::GetOpenTab() const
 	{
 		return EHudTab::World;
 	}
+	if (const UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>(); Profile && Profile->IsOpen())
+	{
+		return EHudTab::Character;
+	}
 	return OwnTab;
 }
 
@@ -497,6 +505,10 @@ void UColonyHudSubsystem::CloseTabs()
 	if (UWorldScreenSubsystem* WorldScreen = World->GetSubsystem<UWorldScreenSubsystem>(); WorldScreen && WorldScreen->IsOpen())
 	{
 		WorldScreen->SetOpen(false);
+	}
+	if (UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>(); Profile && Profile->IsOpen())
+	{
+		Profile->SetOpen(false);
 	}
 	OwnTab = EHudTab::None;
 }
@@ -534,6 +546,12 @@ void UColonyHudSubsystem::OpenTab(EHudTab Tab)
 			if (UWorldScreenSubsystem* WorldScreen = World->GetSubsystem<UWorldScreenSubsystem>())
 			{
 				WorldScreen->SetOpen(true);
+			}
+			break;
+		case EHudTab::Character:
+			if (UCharacterProfileSubsystem* Profile = World->GetSubsystem<UCharacterProfileSubsystem>())
+			{
+				Profile->SetOpen(true);
 			}
 			break;
 		case EHudTab::None:
@@ -950,6 +968,7 @@ void UColonyHudSubsystem::DrawHud(USimSubsystem& Bridge)
 		case EHudTab::Mechs: DrawMechsTab(Bridge, Scale); break;
 		case EHudTab::Research: DrawResearchTab(Bridge, Scale); break;
 		case EHudTab::Inventory: DrawInventoryTab(Bridge, Scale); break;
+		case EHudTab::Colony: DrawColonyTab(Bridge, Scale); break;
 		default: break;
 	}
 	DrawScreen(Bridge, Scale);
@@ -1075,6 +1094,10 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
+			if (Tab == EHudTab::Colony && Open != Tab && !Bridge.GetSim()->departments().unlocked())
+			{
+				continue;  // a handful of people need no departments
+			}
 			FString Label = TabLabel(Tab);
 			bool bEmber = false;
 			if (Tab == EHudTab::Quests && Quests)
@@ -1082,7 +1105,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				// "Quests (2)" while offers wait for an answer; ember until the window has been opened since the newest one.
 				const int32 Waiting = Quests->CountOffered();
 				Label = Waiting > 0 ? FString::Printf(TEXT("Quests (%d)"), Waiting) : Label;
-				bEmber = Quests->HasUnseenOffer() && Open != EHudTab::Quests;
+				bEmber = (Quests->HasUnseenOffer() || Quests->HasChoice()) && Open != EHudTab::Quests;
 			}
 			if (bEmber)
 			{
@@ -1123,6 +1146,8 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
+				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
+				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
 				default: break;
 			}
 			ImGui::SameLine();
@@ -1198,6 +1223,10 @@ void UColonyHudSubsystem::SetGameMenuOpen(bool bOpen)
 	USimSubsystem* Bridge = GetBridge();
 	if (bOpen)
 	{
+		if (UCharacterProfileSubsystem* Profile = GetWorld() ? GetWorld()->GetSubsystem<UCharacterProfileSubsystem>() : nullptr)
+		{
+			Profile->SetOpen(false);  // (first: it gives back the speed the menu is about to remember)
+		}
 		// Paused while it is open; the speed it had (pause too) comes back when it closes.
 		GameMenuSpeedBefore = Bridge ? Bridge->GetSpeed() : 1;
 		if (Bridge)
@@ -1312,6 +1341,7 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 				ToggleGodMode();
 			}
 			ColonyHud::Tip(TEXT("Every tech, every weapon in your bag, plans build themselves in 5 s, Make instantly on bills. Off puts it all back"));
+			DrawDevSwitches(Width);
 			// Lip sync check (sneed 2026-12-14): the pawn you control says a recorded line; its mouth follows the sound.
 			const colony::Entity Speaker = DevSim ? DevSim->controlledPawn() : colony::kNoEntity;
 			if (Row(TEXT("Say a test line (lip sync)")) && Speaker != colony::kNoEntity)
@@ -1348,6 +1378,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 			{
 				GameMenuPage = 0;
 			}
+		}
+		else if (GameMenuPage == 3)
+		{
+			DrawDevTravelPage(Bridge, Width, bEsc);
 		}
 		else
 		{

@@ -118,7 +118,8 @@ UWorkToolSubsystem::EWork UWorkToolSubsystem::WorkOf(const colony::ThingView& Vi
 		case JobType::WindowWork: return EWork::BuildHigh;
 		case JobType::RepairBuilding: return EWork::BuildLow;
 		case JobType::RemoveFloor: return EWork::BuildLow;
-		case JobType::Earthworks: return EWork::Dig;
+		case JobType::Earthworks:
+		case JobType::GraveWork: return EWork::Dig;
 		default: return View.toolkitTool != 0 ? EWork::HandTool : EWork::None;
 	}
 }

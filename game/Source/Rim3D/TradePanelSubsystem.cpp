@@ -11,6 +11,8 @@
 #include "OverseerSubsystem.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/Allies.h"
+#include "ColonySim/Assault.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
@@ -551,6 +553,7 @@ void UTradePanelSubsystem::DrawAll(USimSubsystem& Bridge)
 	const float Margin = 12.0f * Scale;
 
 	DrawStrip(Bridge, Scale, Margin);
+	DrawAssaultStrip(Bridge, Scale, Margin);
 	if (const colony::VisitView* Visit = FindVisit(OpenVisit))
 	{
 		if (bGiftMode)
@@ -927,6 +930,335 @@ namespace
 	}
 }
 
+namespace
+{
+	// The settlement's people on a map (W6), or null when the map has none.
+	const colony::Visit* TpSettlementOn(const colony::Sim& Sim)
+	{
+		for (const colony::Visit& Visit : Sim.trade().state().visits)
+		{
+			if (Visit.kind == colony::VisitKind::Settlement)
+			{
+				return &Visit;
+			}
+		}
+		return nullptr;
+	}
+
+	const TCHAR* TpLineWords(int32 Line)
+	{
+		switch (Line)
+		{
+			case 0: return TEXT("holding the wall");
+			case 1: return TEXT("fallen back to the inner ring");
+			default: return TEXT("making a last stand in the keep");
+		}
+	}
+}
+
+int32 UTradePanelSubsystem::GetAssaultTile() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+	if (!Colony)
+	{
+		return -1;
+	}
+	const int32 Viewed = Bridge->GetViewedTile();
+	int32 First = -1;
+	for (const colony::OtherMap& Other : Colony->otherMaps())
+	{
+		if (Other.sim->assault().phase == colony::AssaultPhase::UnderAttack)
+		{
+			if (Other.tile == Viewed)
+			{
+				return Other.tile;
+			}
+			First = First < 0 ? Other.tile : First;
+		}
+	}
+	return First;
+}
+
+bool UTradePanelSubsystem::AttackSettlement()
+{
+	USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Viewed = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Viewed || Bridge->GetViewedTile() < 0 || Viewed == Bridge->GetColonySim() || !TpSettlementOn(*Viewed))
+	{
+		return false;
+	}
+	colony::AssaultCommand Command;
+	Command.map = Bridge->GetViewedTile();
+	Command.action = "attack";
+	Submit(Command);
+	bAttackArmed = false;
+	return true;
+}
+
+bool UTradePanelSubsystem::AskForHelp(const FString& Faction, int32 Tile, bool bSilver, int32 Size)
+{
+	colony::AllyCommand Command;
+	Command.map = Tile;
+	Command.action = "ask";
+	Command.faction = TCHAR_TO_UTF8(*Faction);
+	Command.pay = bSilver ? "silver" : "goodwill";
+	Command.size = FMath::Clamp(Size, 0, 2);
+	Submit(Command);
+	return true;
+}
+
+bool UTradePanelSubsystem::SendHelpHome(const FString& Faction, int32 Tile)
+{
+	colony::AllyCommand Command;
+	Command.map = Tile;
+	Command.action = "dismiss";
+	Command.faction = TCHAR_TO_UTF8(*Faction);
+	Submit(Command);
+	return true;
+}
+
+int32 UTradePanelSubsystem::GetHelpTile() const
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::Sim* Colony = Bridge ? Bridge->GetColonySim() : nullptr;
+	if (!Colony)
+	{
+		return -1;
+	}
+	const int32 Attack = GetAssaultTile();
+	// The attack being watched first, then a fight at home, then an attack elsewhere.
+	return Attack >= 0 && (Attack == Bridge->GetViewedTile() || Colony->allies().enemies() == 0) ? Attack : -1;
+}
+
+void UTradePanelSubsystem::DrawHelp(const colony::Sim& There, int32 Tile, const std::string& FactionName, float Scale)
+{
+	const FString Faction = UTF8_TO_TCHAR(FactionName.c_str());
+	const colony::AllySystem& Allies = There.allies();
+	bool bHere = false;
+	// A copy: "Send home" steps the sim at once while the game is paused, and that can take a group off the list.
+	const auto Groups = Allies.state().contingents;
+	for (const colony::Contingent& Group : Groups)
+	{
+		if (Group.faction != FactionName)
+		{
+			continue;
+		}
+		bHere = bHere || !(Group.phase == colony::AllyPhase::Resting && Group.fetched);
+		int Able = 0;
+		int Downed = 0;
+		Allies.count(Group, Able, Downed);
+		ImGui::PushID(static_cast<int>(Group.id));
+		if (Group.phase == colony::AllyPhase::Coming)
+		{
+			const double Hours = FMath::Max(0.0, static_cast<double>(Group.at - There.time().seconds) / colony::kSecondsPerHour);
+			TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("Their fighters are on the way: here in %.1f h."), Hours));
+		}
+		else
+		{
+			TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("%d of them here, %s%s%s."), Able, UTF8_TO_TCHAR(colony::allyPhaseName(Group.phase)),
+				Downed > 0 ? *FString::Printf(TEXT(", %d down"), Downed) : TEXT(""), Group.lost > 0 ? *FString::Printf(TEXT(", %d dead"), Group.lost) : TEXT("")));
+		}
+		if (Group.phase == colony::AllyPhase::Coming || Group.phase == colony::AllyPhase::Fighting)
+		{
+			ImGui::SameLine();
+			if (ColonyHud::Button(TEXT("Send home")))
+			{
+				SendHelpHome(Faction, Tile);
+			}
+			ColonyHud::Tip(TEXT("They pick up their wounded and leave. You get nothing back."));
+		}
+		ImGui::PopID();
+	}
+	if (bHere)
+	{
+		return;
+	}
+	static const TCHAR* const Sizes[3] = {TEXT("A few"), TEXT("A group"), TEXT("Many")};
+	int32& Size = HelpSizes.FindOrAdd(Faction, 1);
+	const bool bAlly = There.trade().relation(FactionName) == colony::Relation::Ally;
+	const colony::AllyTerms Favour = There.allyTerms(FactionName, colony::AllyPay::Goodwill, Size);
+	const colony::AllyTerms Hired = There.allyTerms(FactionName, colony::AllyPay::Silver, Size);
+	if (!Favour.can && !Hired.can)
+	{
+		// One quiet line, not greyed buttons. An ally's reason is why a favour won't do; anyone else can only be hired.
+		TpTextColored(ColonyHud::TextFaint(), FString::Printf(TEXT("Fighters: %s."), UTF8_TO_TCHAR((bAlly ? Favour.why : Hired.why).c_str())));
+		return;
+	}
+	ImGui::SetNextItemWidth(110.0f * Scale);
+	if (ImGui::BeginCombo("##helpsize", TCHAR_TO_UTF8(Sizes[Size])))
+	{
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			if (ImGui::Selectable(TCHAR_TO_UTF8(Sizes[Index]), Size == Index))
+			{
+				Size = Index;
+			}
+		}
+		ImGui::EndCombo();
+	}
+	const colony::AllyTerms& Terms = Favour.can ? Favour : Hired;
+	const FString Comes = FString::Printf(TEXT("About %d fighters, here in %.1f h. They fight beside you, take nothing and go home after. Every one who dies costs goodwill, and more if your people kill them."),
+		Terms.people, Terms.hours);
+	if (bAlly)
+	{
+		ImGui::SameLine();
+		ImGui::BeginDisabled(!Favour.can);
+		if (ColonyHud::Button(FString::Printf(TEXT("Ask for fighters (-%.0f goodwill)"), Favour.goodwill)))
+		{
+			AskForHelp(Faction, Tile, false, Size);
+		}
+		ImGui::EndDisabled();
+		ColonyHud::Tip(Favour.can ? Comes : FString(UTF8_TO_TCHAR(Favour.why.c_str())));
+	}
+	ImGui::SameLine();
+	ImGui::BeginDisabled(!Hired.can);
+	if (ColonyHud::Button(FString::Printf(TEXT("Hire fighters (%d silver)"), Hired.silver)))
+	{
+		AskForHelp(Faction, Tile, true, Size);
+	}
+	ImGui::EndDisabled();
+	ColonyHud::Tip(Hired.can ? Comes : FString(UTF8_TO_TCHAR(Hired.why.c_str())));
+}
+
+void UTradePanelSubsystem::DrawAssaultStrip(USimSubsystem& Bridge, float Scale, float Margin)
+{
+	// Only on another map with a settlement (docs/design/assault.md): what its people are doing, the Attack button while
+	// they are at peace, and while the colony attacks, how the fight goes and the allies it can call.
+	const colony::Sim* Colony = Bridge.GetColonySim();
+	const colony::Sim* Here = Bridge.GetSim();
+	const int32 Tile = Bridge.GetViewedTile();
+	if (!Colony || !Here || Here == Colony || Tile < 0)
+	{
+		return;
+	}
+	const colony::Visit* Settlement = TpSettlementOn(*Here);
+	const colony::AssaultState& Assault = Here->assault();
+	if (!Settlement && Assault.phase == colony::AssaultPhase::None)
+	{
+		return;
+	}
+	const colony::World* World = Colony->world();
+	FString Place = TEXT("The settlement");
+	if (World && Tile < World->tileCount() && World->tile(Tile).settlement != colony::kNoSettlement)
+	{
+		Place = UTF8_TO_TCHAR(World->settlements()[static_cast<size_t>(World->tile(Tile).settlement)].name.c_str());
+	}
+	const std::string FactionName = Settlement ? Settlement->faction : Assault.faction;
+	const colony::Def* Faction = Here->defs().find("Factions", FactionName);
+	const FString Who = Faction ? TpCapital(Faction->label()) : FString(UTF8_TO_TCHAR(FactionName.c_str()));
+
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	// Under the visits strip, in the middle at the top.
+	ImGui::SetNextWindowPos(ImVec2(Viewport->Pos.x + Viewport->Size.x * 0.5f, Viewport->Pos.y + Margin + 150.0f * Scale), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+	ImGui::SetNextWindowBgAlpha(0.7f);
+	if (ImGui::Begin("##AssaultStrip", nullptr, TpFlags()))
+	{
+		++Stats.AssaultFrames;
+		switch (Assault.phase)
+		{
+			case colony::AssaultPhase::Taken:
+				TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("%s has fallen. Its goods are yours to take."), *Place));
+				break;
+			case colony::AssaultPhase::UnderAttack:
+			{
+				const int32 Standing = static_cast<int32>(Assault.posts.size());
+				TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("Attacking %s (%s)"), *Place, *Who));
+				TpText(Assault.routed ? FString(TEXT("Its defenders are running."))
+									  : FString::Printf(TEXT("%d of %d defenders %s."), Standing, Assault.defendersAtStart, TpLineWords(Assault.line)));
+				int32 Reinforcing = 0;
+				int32 Allies = 0;
+				int64 NextReinforce = -1;
+				for (const colony::AssaultArrival& Coming : Assault.coming)
+				{
+					if (Coming.ally)
+					{
+						++Allies;
+					}
+					else
+					{
+						++Reinforcing;
+						NextReinforce = NextReinforce < 0 ? Coming.at : FMath::Min<int64>(NextReinforce, Coming.at);
+					}
+				}
+				if (Reinforcing > 0)
+				{
+					const double Hours = FMath::Max(0.0, static_cast<double>(NextReinforce - Bridge.GetGameSeconds()) / colony::kSecondsPerHour);
+					TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("%d group%s of reinforcements on the way, the first in %.1f h."),
+						Reinforcing, Reinforcing == 1 ? TEXT("") : TEXT("s"), Hours));
+				}
+				if (Allies > 0)
+				{
+					TpTextColored(ColonyHud::Good(), FString::Printf(TEXT("%d allied group%s on the way."), Allies, Allies == 1 ? TEXT("") : TEXT("s")));
+				}
+				// Help: every faction that isn't an enemy, for goodwill or silver (docs/design/allies.md).
+				bool bAnyone = false;
+				for (const colony::GoodwillView& Line : Bridge.GetCurrentSnapshot().goodwill)
+				{
+					const colony::Def* AllyDef = Colony->defs().find("Factions", Line.faction);
+					if (Line.faction == Assault.faction || Colony->trade().hostile(Line.faction) || !AllyDef || AllyDef->count("pawnKinds") == 0)
+					{
+						continue;
+					}
+					bAnyone = true;
+					ImGui::PushID(Line.faction.c_str());
+					TpText(TpCapital(AllyDef->label()));
+					DrawHelp(*Here, Tile, Line.faction, Scale);
+					ImGui::PopID();
+				}
+				if (!bAnyone)
+				{
+					TpTextColored(ColonyHud::TextFaint(), FString(TEXT("Nobody to ask for help.")));
+				}
+				break;
+			}
+			default:
+			{
+				const bool bHostile = Settlement && Settlement->phase == colony::VisitPhase::Defending;
+				if (Assault.phase == colony::AssaultPhase::Repelled)
+				{
+					TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("The attack on %s was beaten back."), *Place));
+				}
+				else if (Assault.phase == colony::AssaultPhase::Withdrawn)
+				{
+					TpText(FString::Printf(TEXT("Your people withdrew from %s."), *Place));
+				}
+				if (bHostile)
+				{
+					TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("%s (%s) is at war with you. Its people fight anyone of yours who comes."), *Place, *Who));
+				}
+				else if (Settlement)
+				{
+					TpText(FString::Printf(TEXT("%s (%s), at peace with you."), *Place, *Who));
+					if (!bAttackArmed)
+					{
+						if (ColonyHud::Button(TEXT("Attack")))
+						{
+							bAttackArmed = true;
+						}
+						ColonyHud::Tip(TEXT("Attack this settlement. Its faction becomes your enemy."));
+					}
+					else
+					{
+						TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("Attack? The %s become your enemy."), *Who));
+						if (ColonyHud::Button(TEXT("Yes, attack")))
+						{
+							AttackSettlement();
+						}
+						ImGui::SameLine();
+						if (ColonyHud::Button(TEXT("No")))
+						{
+							bAttackArmed = false;
+						}
+					}
+				}
+				break;
+			}
+		}
+	}
+	ImGui::End();
+}
+
 void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale)
 {
 	// RimWorld's Factions tab: each faction with its tech level, what it does, a goodwill bar with the hostile and ally lines,
@@ -954,7 +1286,7 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 		const bool bConsole = Trade.commsConsole(Speaker) != colony::kNoEntity;
 		ColonyHud::TextColored(ColonyHud::TextDim(), bConsole
 			? FString::Printf(TEXT("Comms console ready. %s does the talking."), *NameOf(Speaker))
-			: FString(TEXT("Build a comms console (and power it) to call allies for a caravan.")));
+			: FString(TEXT("Build a comms console (and power it) to call allies for a caravan or for fighters.")));
 		ImGui::Separator();
 
 		// The player's own colony first, with its crest.
@@ -1064,6 +1396,17 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 				if (Shown > 0)
 				{
 					ColonyHud::TextColored(ColonyHud::TextDim(), FString::Printf(TEXT("Lately: %s"), *Recent));
+				}
+			}
+
+			// Fighters to stand beside the colony, at home or in its attack on a settlement (docs/design/allies.md).
+			if (const colony::Sim* Colony = Bridge.GetColonySim(); Colony && Line.relation != 0 && Faction && Faction->count("pawnKinds") > 0)
+			{
+				const int32 HelpTile = GetHelpTile();
+				const colony::Sim* There = HelpTile >= 0 ? Colony->otherMap(HelpTile) : Colony;
+				if (There && !(HelpTile >= 0 && There->assault().faction == Line.faction))
+				{
+					DrawHelp(*There, HelpTile, Line.faction, Scale);
 				}
 			}
 

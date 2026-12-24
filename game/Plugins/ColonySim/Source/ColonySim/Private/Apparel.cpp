@@ -1179,7 +1179,23 @@ bool ApparelSystem::wearFromBag(Entity pawn, Entity item, std::string& error) {
     }
     gear->inventory.erase(at);
     reg.remove<EquippedBy>(item);
+    // A weapon for another slot (a pistol while a rifle is held): the held one goes to its place on the belt or back
+    // instead of to the ground. One for the same slot still replaces it.
+    const Entity held = gear->weapon;
+    WeaponSlot mine = WeaponSlot::Primary;
+    WeaponSlot theirs = WeaponSlot::Primary;
+    const bool keep = held != kNoEntity && reg.valid(held) && combat_.weaponSlot(reg.get<Thing>(item).def, mine) &&
+                      combat_.weaponSlot(reg.get<Thing>(held).def, theirs) && mine != theirs;
+    if (keep) {
+        gear->weapon = kNoEntity;
+        gear->stowed.push_back(held);
+    }
     if (!combat_.equip(pawn, item, &error)) {
+        if (keep) {
+            Gear& back = reg.get<Gear>(pawn);
+            back.stowed.pop_back();
+            back.weapon = held;
+        }
         reg.get_or_emplace<Gear>(pawn).inventory.push_back(item);
         reg.emplace_or_replace<EquippedBy>(item, EquippedBy{pawn});
         return false;

@@ -1,15 +1,15 @@
 [
   { "defName": "SkillBase", "abstract": true, "source": "RimWorld wiki" },
-  { "defName": "Shooting", "parent": "SkillBase", "label": "shooting", "listOrder": 0, "disablingWorkTags": ["Violent"] },
-  { "defName": "Melee", "parent": "SkillBase", "label": "melee", "listOrder": 1, "disablingWorkTags": ["Violent"] },
-  { "defName": "Construction", "parent": "SkillBase", "label": "construction", "listOrder": 2, "disablingWorkTags": ["Constructing"] },
-  { "defName": "Mining", "parent": "SkillBase", "label": "mining", "listOrder": 3, "disablingWorkTags": ["Mining"] },
-  { "defName": "Cooking", "parent": "SkillBase", "label": "cooking", "listOrder": 4, "disablingWorkTags": ["Cooking"] },
-  { "defName": "Plants", "parent": "SkillBase", "label": "plants", "listOrder": 5, "disablingWorkTags": ["PlantWork"] },
-  { "defName": "Animals", "parent": "SkillBase", "label": "animals", "listOrder": 6, "disablingWorkTags": ["Animals"] },
-  { "defName": "Crafting", "parent": "SkillBase", "label": "crafting", "listOrder": 7, "disablingWorkTags": ["Crafting"] },
-  { "defName": "Artistic", "parent": "SkillBase", "label": "artistic", "listOrder": 8, "disablingWorkTags": ["Artistic"] },
-  { "defName": "Medicine", "parent": "SkillBase", "label": "medical", "listOrder": 9, "disablingWorkTags": ["Caring"] },
-  { "defName": "Social", "parent": "SkillBase", "label": "social", "listOrder": 10, "disablingWorkTags": ["Social"] },
-  { "defName": "Intellectual", "parent": "SkillBase", "label": "intellectual", "listOrder": 11, "disablingWorkTags": ["Intellectual"] }
+  { "defName": "Shooting", "parent": "SkillBase", "label": "shooting", "description": "Hit what you aim guns and bows at.", "listOrder": 0, "disablingWorkTags": ["Violent"] },
+  { "defName": "Melee", "parent": "SkillBase", "label": "melee", "description": "Land blows with fists and blades, and dodge them.", "listOrder": 1, "disablingWorkTags": ["Violent"] },
+  { "defName": "Construction", "parent": "SkillBase", "label": "construction", "description": "Build, repair and take buildings apart faster, and make better furniture.", "listOrder": 2, "disablingWorkTags": ["Constructing"] },
+  { "defName": "Mining", "parent": "SkillBase", "label": "mining", "description": "Dig rock and ore faster.", "listOrder": 3, "disablingWorkTags": ["Mining"] },
+  { "defName": "Cooking", "parent": "SkillBase", "label": "cooking", "description": "Cook faster, and poison nobody.", "listOrder": 4, "disablingWorkTags": ["Cooking"] },
+  { "defName": "Plants", "parent": "SkillBase", "label": "plants", "description": "Sow, cut and harvest faster, and lose less of the crop.", "listOrder": 5, "disablingWorkTags": ["PlantWork"] },
+  { "defName": "Animals", "parent": "SkillBase", "label": "animals", "description": "Tame, train and handle animals.", "listOrder": 6, "disablingWorkTags": ["Animals"] },
+  { "defName": "Crafting", "parent": "SkillBase", "label": "crafting", "description": "Make better weapons, clothes and tools, faster.", "listOrder": 7, "disablingWorkTags": ["Crafting"] },
+  { "defName": "Artistic", "parent": "SkillBase", "label": "artistic", "description": "Make finer sculptures.", "listOrder": 8, "disablingWorkTags": ["Artistic"] },
+  { "defName": "Medicine", "parent": "SkillBase", "label": "medical", "description": "Tend wounds and operate better and faster.", "listOrder": 9, "disablingWorkTags": ["Caring"] },
+  { "defName": "Social", "parent": "SkillBase", "label": "social", "description": "Trade at better prices, recruit prisoners and get on with people.", "listOrder": 10, "disablingWorkTags": ["Social"] },
+  { "defName": "Intellectual", "parent": "SkillBase", "label": "intellectual", "description": "Research faster.", "listOrder": 11, "disablingWorkTags": ["Intellectual"] }
 ]

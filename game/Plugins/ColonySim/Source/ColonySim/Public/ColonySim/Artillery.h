@@ -126,6 +126,8 @@ public:
     void setEventLog(std::vector<Event>* events) { events_ = events; }
     // Ammunition (the building's fuel). Null: artillery never runs dry.
     void setFuel(FuelSystem* fuel) { fuel_ = fuel; }
+    // The colony's allies (Fighters.h): their pawns count as the colony's own here.
+    void setAllies(std::function<bool(FactionId)> allied) { allied_ = std::move(allied); }
     const ArtilleryNumbers& numbers() const { return numbers_; }
     void setNumbers(const ArtilleryNumbers& numbers) { numbers_ = numbers; }
 
@@ -149,6 +151,13 @@ public:
     bool aim(Entity building, Entity target, float x, float y, std::string& error);
     bool clearAim(Entity building, std::string& error);
     bool setHoldFire(Entity building, bool hold, std::string& error);
+
+    // The same checks as `man` (all but the way there) and `aim`, changing nothing: what the gun's buttons show.
+    bool checkMan(Entity building, Entity pawn, std::string& error) const;
+    bool checkAim(Entity building, Entity target, float x, float y, std::string& error) const;
+    // What keeps it from firing now, in a player's words ("it has no shells"), or empty when it is ready to (it may still wait
+    // for an enemy in range).
+    std::string whyQuiet(Entity building) const;
 
     // Whether its crew is at its post now.
     bool manned(Entity building) const;
@@ -194,6 +203,7 @@ private:
     const GameTime& time_;
     ArtilleryNumbers numbers_;
     std::unique_ptr<ArtilleryModel> model_;
+    std::function<bool(FactionId)> allied_;
     std::vector<Event>* events_ = nullptr;
     std::vector<Entity> order_;
     uint64_t shots_ = 0;

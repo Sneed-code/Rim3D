@@ -39,12 +39,14 @@
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Sound.h"
+#include "ColonySim/Soundscape.h"
 #include "ColonySim/Things.h"
 
 #include <imgui.h>
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
 
 namespace
@@ -72,6 +74,8 @@ namespace
 	const FName SoundReverbTag(TEXT("Rim3D.Place"));
 	TAutoConsoleVariable<int32> GSoundMusicMuted(TEXT("Sound.MusicMuted"), 0, TEXT("1 mutes the music (Ctrl+M)."));
 	TAutoConsoleVariable<int32> GSoundBirds(TEXT("Sound.Birds"), 1, TEXT("0 turns off the bird calls (they are ambience)."));
+	TAutoConsoleVariable<int32> GSoundScape(TEXT("Sound.Soundscape"), 1,
+		TEXT("1: ambience follows the place (rivers, frogs, rain on leaves and roofs, crowds; docs/design/soundscape.md). 0: only the biome's one bed."));
 	// sneed 2026-11-29: "have a menu setting to disable ambient insect noises". Off, a biome's bed with insects (the
 	// rainforest's cicadas, the night crickets) gives way to its "<slot>NoInsects" bed (wind in the leaves).
 	TAutoConsoleVariable<int32> GSoundInsects(TEXT("Sound.Insects"), 1, TEXT("0 swaps the ambience beds with insects (cicadas, crickets) for ones without."));
@@ -106,6 +110,7 @@ namespace
 		Lovin = 7,
 		WeaponLoop = 8,
 		Held = 9,  // HoldLoop's: stops once not held
+		Scape = 10,  // the soundscape's layers
 	};
 
 	uint64 SoundKey(ESoundKey Kind, uint64 Id) { return (static_cast<uint64>(Kind) << 56) | (Id & 0x00FFFFFFFFFFFFFFull); }
@@ -307,17 +312,18 @@ namespace
 
 // ---- The voice's wave -------------------------------------------------------------------------------------------------
 
-void UCueVoiceWave::Setup(TSharedPtr<const FSoundClip> InClip, bool bInLoop, int64 StartSample)
+void UCueVoiceWave::Setup(TSharedPtr<const FSoundClip> InClip, bool bInLoop, int64 StartSample, bool bInWide)
 {
 	Clip = InClip;
 	bLoop = bInLoop;
-	NumChannels = Clip ? Clip->Channels : 1;
+	bWide = bInWide && bInLoop && Clip && Clip->Channels == 1;
+	NumChannels = bWide ? 2 : Clip ? Clip->Channels : 1;
 	SetSampleRate(static_cast<uint32>(Clip ? Clip->SampleRate : SoundSampleRate));
 	Duration = INDEFINITELY_LOOPING_DURATION;
 	bLooping = false;
 	SoundGroup = SOUNDGROUP_Default;
 	const int64 Total = Clip ? Clip->Samples.Num() : 0;
-	int64 Start = FMath::Max<int64>(0, StartSample) * NumChannels;
+	int64 Start = FMath::Max<int64>(0, StartSample) * (Clip ? Clip->Channels : 1);
 	if (Total > 0 && bLoop)
 	{
 		Start %= Total;
@@ -332,6 +338,21 @@ int32 UCueVoiceWave::OnGeneratePCMAudio(TArray<uint8>& OutAudio, int32 NumSample
 	int16* Out = reinterpret_cast<int16*>(OutAudio.GetData());
 	const int64 Total = Clip ? Clip->Samples.Num() : 0;
 	int64 At = Cursor.load();
+	if (bWide && Total > 0)
+	{
+		// NumSamples counts both ears'. The second ear is half a clip behind.
+		const int64 Behind = Total / 2;
+		for (int32 I = 0; I + 1 < NumSamples; I += 2)
+		{
+			At = At >= Total ? 0 : At;
+			Out[I] = Clip->Samples[At];
+			Out[I + 1] = Clip->Samples[(At + Behind) % Total];
+			++At;
+		}
+		Cursor = At;
+		SamplesOut += NumSamples;
+		return NumSamples;
+	}
 	for (int32 I = 0; I < NumSamples && Total > 0; ++I)
 	{
 		if (At >= Total)
@@ -641,6 +662,7 @@ void USoundSubsystem::ResetForSim()
 	SeenFlashes = -1;
 	BedCue.Reset();
 	WeatherCue.Reset();
+	StopScape();  // the new sim's rules are read with its first frame
 	GroundStep.Reset();
 	DefSounds.Reset();
 }
@@ -870,6 +892,7 @@ void USoundSubsystem::HandlePlay(const colony::SoundPlay& Play)
 	{
 		bEverywhere = true;
 	}
+	HushScape(*Cue, bEverywhere ? Ears : Location);
 	uint64 Key = 0;
 	if (Play.mode != colony::SoundMode::Once)
 	{
@@ -1224,6 +1247,114 @@ void USoundSubsystem::UpdateBirds(const colony::Sim& Sim, const colony::Snapshot
 	}
 }
 
+void USoundSubsystem::StopScape()
+{
+	for (int32 I = 0; I < Sounds.Num(); ++I)
+	{
+		if (!Sounds[I].bDead && (Sounds[I].Key >> 56) == static_cast<uint64>(ESoundKey::Scape))
+		{
+			LoopsByKey.Remove(Sounds[I].Key);
+			StopSound(I);
+		}
+	}
+	Scape.reset();
+	ScapeReadAge = 99.0f;
+	ScapeCalls = 0;
+}
+
+void USoundSubsystem::HushScape(const FCue& Cue, const FVector& Location)
+{
+	if (!Scape || !(Cue.Name.StartsWith(TEXT("Shot_")) || Cue.Name.StartsWith(TEXT("Explosion_"))))
+	{
+		return;
+	}
+	// A shot within 60 m silences everything; one half a kilometre off makes the frogs pause.
+	const float Metres = static_cast<float>(FVector::Dist(Location, Ears) / 100.0);
+	Scape->disturb(1.0f - FMath::Clamp((Metres - 60.0f) / 540.0f, 0.0f, 1.0f));
+}
+
+void USoundSubsystem::UpdateScape(const colony::Sim& Sim, const colony::Snapshot& Snap, const USimSubsystem& Source, float Delta)
+{
+	// The living soundscape (docs/design/soundscape.md). The rules, their mixing and their timing are the sim library's
+	// (Soundscape.h, tested there); this gives it the ears' surroundings and plays what it says.
+	if (!bScapeOn || !Source.GetDefs())
+	{
+		if (Scape)
+		{
+			StopScape();
+		}
+		return;
+	}
+	if (!Scape)
+	{
+		Scape = std::make_unique<colony::Soundscape>(colony::SoundscapeRules::read(*Source.GetDefs()),
+			[this](const std::string& Name) { const FCue* Cue = FindCue(UTF8_TO_TCHAR(Name.c_str())); return Cue ? Cue->Clips.Num() : 0; },
+			static_cast<uint64>(Random.RandRange(1, MAX_int32 - 1)));
+	}
+	ScapeReadAge += Delta;
+	if (ScapeReadAge >= 0.4f)
+	{
+		ScapeReadAge = 0.0f;
+		const FVector Metres = (Ears - Source.GetWorldOrigin()) / 100.0;
+		ScapePlace = colony::sampleSoundscape(Sim, Snap, static_cast<float>(Metres.X), static_cast<float>(Metres.Y), static_cast<float>(Metres.Z));
+	}
+	ScapePlace.bed = TCHAR_TO_UTF8(*ScapeBed);
+	Scape->update(Delta, ScapePlace, GSoundInsects.GetValueOnGameThread() != 0);
+
+	TSet<uint64> Playing;
+	for (const colony::SoundscapeVoice& Voice : Scape->voices())
+	{
+		const FCue* Cue = FindCue(UTF8_TO_TCHAR(Voice.cue.c_str()));
+		if (!Cue || Cue->Clips.Num() == 0)
+		{
+			continue;
+		}
+		const uint64 Key = SoundKey(ESoundKey::Scape, Voice.id);
+		Playing.Add(Key);
+		const FVector Where = Voice.placed ? Source.GetWorldOrigin() + FVector(Voice.x, Voice.y, Voice.z) * 100.0 : Ears;
+		int32 Index = INDEX_NONE;
+		if (const int32* Found = LoopsByKey.Find(Key))
+		{
+			Index = *Found;
+		}
+		else
+		{
+			Index = AddSound(*Cue, Where, !Voice.placed, colony::kNoEntity, Key);
+			FSound& Fresh = Sounds[Index];
+			Fresh.Clip = Cue->Clips[static_cast<int32>(Voice.clip % static_cast<uint32>(Cue->Clips.Num()))];
+			Fresh.StartedAt = Now - static_cast<double>(Voice.start * Fresh.Clip->Seconds());  // begins part way in
+			Fresh.bWide = !Voice.placed;
+		}
+		FSound& Sound = Sounds[Index];
+		Sound.Location = Where;
+		Sound.Gain = Voice.gain;
+		Sound.TargetGain = Voice.gain;
+		Sound.ScapeMuffle = Voice.placed ? -1.0f : Voice.muffle;
+	}
+	for (int32 I = 0; I < Sounds.Num(); ++I)
+	{
+		if (!Sounds[I].bDead && (Sounds[I].Key >> 56) == static_cast<uint64>(ESoundKey::Scape) && !Playing.Contains(Sounds[I].Key))
+		{
+			LoopsByKey.Remove(Sounds[I].Key);
+			StopSound(I);
+		}
+	}
+	for (const colony::SoundscapeCall& Call : Scape->calls())
+	{
+		const FCue* Cue = FindCue(UTF8_TO_TCHAR(Call.cue.c_str()));
+		if (!Cue || Cue->Clips.Num() == 0)
+		{
+			continue;
+		}
+		const int32 Index = AddSound(*Cue, Source.GetWorldOrigin() + FVector(Call.x, Call.y, Call.z) * 100.0, false, colony::kNoEntity, 0);
+		FSound& Sound = Sounds[Index];
+		Sound.Clip = Cue->Clips[static_cast<int32>(Call.clip % static_cast<uint32>(Cue->Clips.Num()))];
+		Sound.EndsAt = Sound.StartedAt + Sound.Clip->Seconds() / Sound.Pitch + 0.5;
+		Sound.Gain = Call.gain;
+		++ScapeCalls;
+	}
+}
+
 bool USoundSubsystem::IsMusicMuted() const
 {
 	return GSoundMusicMuted.GetValueOnGameThread() != 0;
@@ -1542,6 +1673,7 @@ void USoundSubsystem::Tick(float DeltaTime)
 	ReadSnapshot(*Source, DeltaTime);
 	UpdateLovin();
 	UpdateBirds(*Source->GetSim(), Source->GetCurrentSnapshot());
+	UpdateScape(*Source->GetSim(), Source->GetCurrentSnapshot(), *Source, DeltaTime);
 	UpdateMuteKeys();
 	MixAndAssign(Source, DeltaTime);
 	UpdateMusic(Source->GetCurrentSnapshot(), DeltaTime);
@@ -2109,6 +2241,13 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		Bed = UTF8_TO_TCHAR(Picked.c_str());
 	}
 	BedCue = Bed;
+	// In play the bed is one of the soundscape's layers (UpdateScape); the title's ship hum is a plain loop.
+	bScapeOn = !bTitle && !bPregame && GSoundScape.GetValueOnGameThread() != 0;
+	ScapeBed = bScapeOn ? Bed : FString();
+	if (bScapeOn)
+	{
+		Bed.Reset();
+	}
 	if (!Bed.IsEmpty() && FindCue(Bed))
 	{
 		KeepLoop(Bed, SoundKey(ESoundKey::Bed, SoundNameId(Bed)), Ears, colony::kNoEntity, true, 1.0f);
@@ -2165,7 +2304,16 @@ void USoundSubsystem::UpdateBeds(const colony::Sim& Sim, const colony::Snapshot&
 		const int32 Flashes = Sky->GetFlashes();
 		if (SeenFlashes >= 0 && Flashes > SeenFlashes)
 		{
-			ThunderAt.Add(Now + Random.FRandRange(0.4f, 2.5f));
+			// Sound takes about three seconds a kilometre, and past 20 km thunder is not heard at all.
+			const float ThunderKm = Sky->GetLastFlashKm();
+			if (ThunderKm < 0.0f)
+			{
+				ThunderAt.Add(Now + Random.FRandRange(0.4f, 2.5f));
+			}
+			else if (ThunderKm < 20.0f)
+			{
+				ThunderAt.Add(Now + Sky->GetThunderDelay());
+			}
 		}
 		SeenFlashes = Flashes;
 	}
@@ -2197,7 +2345,7 @@ void USoundSubsystem::StartVoice(int32 VoiceIndex, int32 SoundIndex)
 	UCueVoiceWave* Wave = NewObject<UCueVoiceWave>(this);
 	// A loop that comes back into range picks up where it would be by now.
 	const int64 Offset = Sound.Cue->bLoop && Sound.Clip ? static_cast<int64>((Now - Sound.StartedAt) * Sound.Clip->SampleRate) : 0;
-	Wave->Setup(Sound.Clip, Sound.Cue->bLoop, Offset);
+	Wave->Setup(Sound.Clip, Sound.Cue->bLoop, Offset, Sound.bWide);
 	// The death sting keeps its own pitch and speed while the world is slowed to a fifth: Unreal's audio is never slowed
 	// by global time dilation (the voice wave is fed on the audio thread in real time), so nothing needs setting here.
 	UAudioComponent* Component = Voice.Component;
@@ -2342,8 +2490,9 @@ void USoundSubsystem::MixAndAssign(const USimSubsystem* Source, float Delta)
 			const float T = FMath::SmoothStep(From, From * 4.0f, Sound.DistanceM);
 			Distance *= Sound.Layer == 1 ? FMath::Cos(T * UE_HALF_PI) : FMath::Sin(T * UE_HALF_PI);
 		}
-		Sound.Cutoff = FMath::Min(Air, 20000.0f / (1.0f + 3.0f * Sound.Occlusion));
-		Sound.Volume = bOn && Sound.Clip ? Sound.Cue->Volume * GroupVolume(Sound.Cue->Group) * Sound.Gain * Distance * FMath::Pow(SoundWallGain, static_cast<float>(Sound.Occlusion)) : 0.0f;
+		const float Muffle = Sound.ScapeMuffle >= 0.0f ? Sound.ScapeMuffle : static_cast<float>(Sound.Occlusion);
+		Sound.Cutoff = FMath::Min(Air, 20000.0f / (1.0f + 3.0f * Muffle));
+		Sound.Volume = bOn && Sound.Clip ? Sound.Cue->Volume * GroupVolume(Sound.Cue->Group) * Sound.Gain * Distance * FMath::Pow(SoundWallGain, Muffle) : 0.0f;
 		if (Sound.Volume > 0.001f)
 		{
 			Audible.Add(I);
@@ -2532,7 +2681,7 @@ void USoundSubsystem::UpdateMusic(const colony::Snapshot& Snap, float Delta)
 			{
 				continue;
 			}
-			const bool bHostile = View.faction != 1 && View.faction != 100 && !View.visitor && !View.prisoner && View.squad != 0;
+			const bool bHostile = View.faction != 1 && View.faction != 100 && !View.ally && !View.visitor && !View.prisoner && View.squad != 0;
 			if (bHostile)
 			{
 				Danger = FMath::Max(Danger, 1);

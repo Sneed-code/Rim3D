@@ -8,6 +8,11 @@
 
 #include "InventoryPanelSubsystem.generated.h"
 
+namespace colony
+{
+	class Sim;
+}
+
 class AActor;
 class UPointLightComponent;
 class USceneCaptureComponent2D;
@@ -78,6 +83,9 @@ public:
 	bool TakesEscape() const;
 	/** The picture of an item def (its model), or null until it has been taken (asked for by this call). */
 	UTexture* GetItemIcon(colony::DefId Def);
+
+	/** The body slot a piece of apparel shows under: Head, Torso, Legs, Feet, Hands or Accessories. */
+	static const TCHAR* SlotOf(const colony::Sim& Sim, colony::DefId Def);
 
 	const FInventoryPanelStats& GetStats() const { return Stats; }
 

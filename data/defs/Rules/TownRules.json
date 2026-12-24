@@ -1,0 +1,557 @@
+[
+ {
+  "defName": "TownRules",
+  "source": "ours (towns plan, 2026-12-20); needs, timetable, skills, healing, trade prices and goodwill are read from NeedRules, JoyRules, RecreationRules, BillRules, HealthRules, TradeRules and FactionRules",
+  "workShare": 0.75,
+  "haulKgPerHour": 300,
+  "repairPerHour": 0.25,
+  "tendSeconds": 600,
+  "startNeeds": 0.8,
+  "startFill": 0.8,
+  "arrivalEveryDays": [
+   2,
+   3
+  ],
+  "alarmClearHours": 2,
+  "guardShiftStartHour": 6,
+  "guardShiftHours": 12,
+  "firefighters": 3,
+  "growAfterFullDays": 10,
+  "growPreset": "18_cottage",
+  "startSkill": [
+   3,
+   10
+  ],
+  "bells": [
+   6,
+   12,
+   18
+  ],
+  "crops": {
+   "rice": "Plant_Rice",
+   "corn": "Plant_Corn",
+   "potatoes": "Plant_Potato",
+   "strawberries": "Plant_Strawberry",
+   "healroot": "Plant_Healroot",
+   "cotton": "Plant_Cotton"
+  },
+  "hydroponics": {
+   "plant": "Plant_Rice",
+   "fertility": 2.8,
+   "cells": {
+    "10_hydroponics": 96
+   }
+  },
+  "presets": {
+   "19_townhall": {
+    "kind": "Seat",
+    "beds": 8,
+    "guardPosts": 1,
+    "buildWork": 60000,
+    "buildCost": {
+     "Steel": 600,
+     "BlocksGranite": 900,
+     "ComponentIndustrial": 6
+    }
+   },
+   "town_hall_modern": {
+    "kind": "Seat",
+    "beds": 8,
+    "guardPosts": 1,
+    "buildWork": 60000,
+    "buildCost": {
+     "Steel": 600,
+     "BlocksGranite": 900,
+     "ComponentIndustrial": 6
+    }
+   },
+   "17_hq": {
+    "kind": "Seat",
+    "beds": 1,
+    "guardPosts": 1,
+    "buildWork": 30000,
+    "buildCost": {
+     "Steel": 300,
+     "WoodLog": 300,
+     "ComponentIndustrial": 3
+    }
+   },
+   "02_apartments": {
+    "kind": "Housing",
+    "beds": 6,
+    "buildWork": 40000,
+    "buildCost": {
+     "Steel": 500,
+     "WoodLog": 400
+    }
+   },
+   "18_cottage": {
+    "kind": "Housing",
+    "beds": 2,
+    "buildWork": 12000,
+    "buildCost": {
+     "Steel": 80,
+     "WoodLog": 220
+    }
+   },
+   "03_barracks": {
+    "kind": "Barracks",
+    "beds": 9,
+    "buildWork": 14000,
+    "buildCost": {
+     "Steel": 150,
+     "WoodLog": 250
+    }
+   },
+   "04_messhall": {
+    "kind": "Mess",
+    "buildWork": 16000,
+    "buildCost": {
+     "Steel": 200,
+     "WoodLog": 250,
+     "ComponentIndustrial": 2
+    }
+   },
+   "06_clinic": {
+    "kind": "Clinic",
+    "buildWork": 18000,
+    "buildCost": {
+     "Steel": 250,
+     "WoodLog": 200,
+     "ComponentIndustrial": 3
+    }
+   },
+   "01_warehouse": {
+    "kind": "Storage",
+    "buildWork": 20000,
+    "buildCost": {
+     "Steel": 450,
+     "WoodLog": 150
+    }
+   },
+   "05_coldstore": {
+    "kind": "ColdStore",
+    "buildWork": 12000,
+    "buildCost": {
+     "Steel": 250,
+     "ComponentIndustrial": 3
+    }
+   },
+   "08_workshop": {
+    "kind": "Workshop",
+    "buildWork": 22000,
+    "buildCost": {
+     "Steel": 450,
+     "WoodLog": 100,
+     "ComponentIndustrial": 4
+    }
+   },
+   "07_lab": {
+    "kind": "Lab",
+    "buildWork": 15000,
+    "buildCost": {
+     "Steel": 250,
+     "ComponentIndustrial": 4
+    }
+   },
+   "16_refinery": {
+    "kind": "Refinery",
+    "buildWork": 15000,
+    "buildCost": {
+     "Steel": 300,
+     "ComponentIndustrial": 3
+    }
+   },
+   "12_rechall": {
+    "kind": "Recreation",
+    "buildWork": 14000,
+    "buildCost": {
+     "Steel": 120,
+     "WoodLog": 300
+    }
+   },
+   "11_prison": {
+    "kind": "Barracks",
+    "beds": 0,
+    "buildWork": 18000,
+    "buildCost": {
+     "Steel": 350,
+     "BlocksGranite": 300
+    }
+   },
+   "09_power": {
+    "kind": "Power",
+    "buildWork": 18000,
+    "buildCost": {
+     "Steel": 400,
+     "ComponentIndustrial": 6
+    }
+   },
+   "15_barn": {
+    "kind": "Barn",
+    "buildWork": 16000,
+    "buildCost": {
+     "Steel": 150,
+     "WoodLog": 400
+    }
+   },
+   "10_hydroponics": {
+    "kind": "Hydroponics",
+    "buildWork": 16000,
+    "buildCost": {
+     "Steel": 350,
+     "ComponentIndustrial": 4
+    }
+   },
+   "14_tradepost": {
+    "kind": "Trade",
+    "buildWork": 16000,
+    "buildCost": {
+     "Steel": 250,
+     "WoodLog": 200,
+     "ComponentIndustrial": 2
+    }
+   },
+   "13_gatehouse": {
+    "kind": "Gate",
+    "guardPosts": 2,
+    "buildWork": 20000,
+    "buildCost": {
+     "Steel": 300,
+     "BlocksGranite": 500
+    }
+   }
+  },
+  "roles": [
+   {
+    "role": "Leader",
+    "min": 1,
+    "max": 1,
+    "share": 0,
+    "skill": "Social",
+    "tasks": [
+     "Lead"
+    ]
+   },
+   {
+    "role": "Trader",
+    "min": 1,
+    "max": 1,
+    "share": 0,
+    "skill": "Social",
+    "tasks": [
+     "Trade"
+    ]
+   },
+   {
+    "role": "Guard",
+    "min": 2,
+    "max": 0,
+    "share": 0.2,
+    "skill": "Shooting",
+    "tasks": []
+   },
+   {
+    "role": "Doctor",
+    "min": 1,
+    "max": 2,
+    "share": 0.05,
+    "skill": "Medicine",
+    "tasks": [
+     "Tend",
+     "Craft",
+     "Haul"
+    ]
+   },
+   {
+    "role": "Cook",
+    "min": 1,
+    "max": 0,
+    "share": 0.1,
+    "skill": "Cooking",
+    "tasks": [
+     "Cook",
+     "Harvest",
+     "Haul"
+    ]
+   },
+   {
+    "role": "Farmer",
+    "min": 1,
+    "max": 0,
+    "share": 0.3,
+    "skill": "Plants",
+    "tasks": [
+     "Harvest",
+     "Sow",
+     "Haul",
+     "Cook"
+    ]
+   },
+   {
+    "role": "Crafter",
+    "min": 1,
+    "max": 0,
+    "share": 0.15,
+    "skill": "Crafting",
+    "tasks": [
+     "Build",
+     "Repair",
+     "Craft",
+     "Haul"
+    ]
+   },
+   {
+    "role": "Hauler",
+    "min": 0,
+    "max": 0,
+    "share": 0.2,
+    "skill": "Construction",
+    "tasks": [
+     "Haul",
+     "Harvest",
+     "Repair",
+     "Build",
+     "Sow"
+    ]
+   }
+  ],
+  "rebuildOrder": [
+   "Seat",
+   "Housing",
+   "Barracks",
+   "Mess",
+   "ColdStore",
+   "Storage",
+   "Clinic",
+   "Gate",
+   "Tower",
+   "Power",
+   "Hydroponics",
+   "Workshop",
+   "Trade",
+   "Lab",
+   "Refinery",
+   "Barn",
+   "Recreation"
+  ],
+  "orders": {
+   "modern_town_a": [
+    {
+     "thing": "MealSimple",
+     "keep": 40,
+     "recipe": "CookMealSimple",
+     "at": "Mess"
+    },
+    {
+     "thing": "MedicineHerbal",
+     "keep": 15
+    },
+    {
+     "thing": "ComponentIndustrial",
+     "keep": 10,
+     "recipe": "MakeComponentIndustrial",
+     "at": "Workshop"
+    },
+    {
+     "thing": "Steel",
+     "keep": 300
+    },
+    {
+     "thing": "Copper",
+     "keep": 40
+    },
+    {
+     "thing": "WoodLog",
+     "keep": 300
+    }
+   ]
+  },
+  "startStock": {
+   "modern_town_a": {
+    "MealSimple": 60,
+    "RawRice": 400,
+    "RawPotatoes": 300,
+    "MedicineHerbal": 20,
+    "MedicineIndustrial": 6,
+    "Steel": 400,
+    "Copper": 60,
+    "WoodLog": 400,
+    "ComponentIndustrial": 12,
+    "Silver": 2500,
+    "Cloth": 150,
+    "Chemfuel": 80
+   }
+  },
+  "unverified": [
+   "hydroponics.fertility"
+  ],
+  "ours": [
+   "workShare",
+   "haulKgPerHour",
+   "repairPerHour",
+   "tendSeconds",
+   "startNeeds",
+   "startFill",
+   "arrivalEveryDays",
+   "alarmClearHours",
+   "guardShiftStartHour",
+   "guardShiftHours",
+   "firefighters",
+   "growAfterFullDays",
+   "growPreset",
+   "startSkill",
+   "bells",
+   "crops",
+   "hydroponics.cells",
+   "presets",
+   "roles",
+   "rebuildOrder",
+   "orders",
+   "startStock",
+   "roadFloors",
+   "squareFloor",
+   "wallStuff",
+   "furnitureStuff",
+   "hostileCheckSeconds",
+   "furnish",
+   "roleWork",
+   "alwaysWork",
+   "taskWork",
+   "world",
+   "debugFaction"
+  ],
+  "notes": "The town brain (docs/design/town-ai.md). workShare: the part of a work hour spent working (the rest walking and fetching). haulKgPerHour: what one hauler moves from the fields to the stores an hour. repairPerHour: the share of a building's hit points one worker mends an hour. tendSeconds: a doctor's work to patch one injured resident (one medicine). arrivalEveryDays: a new resident comes every 2 to 3 days while beds are empty (towns plan T8). alarmClearHours: the alarm ends after this long with no hostiles seen. Guards work 12-hour shifts from guardShiftStartHour; the bell rings at bells (town-hall.md). firefighters: how many residents leave their work for a burning building. growAfterFullDays: with every bed taken and meals over their order this long, a yard gets a new growPreset house (T9). startSkill: skill levels of a resident the brain makes while the player is away (on the map, real pawns bring their own). presets: what each preset building is for, its beds (towns plan section 3, town-hall.md), its guard posts, and the work and materials to rebuild it; costs are stand-ins until the preset blueprints land, then they are the blueprint's totals. hydroponics: RimWorld's hydroponics basin fertility 280% (recalled), the growing cells inside the barn are ours. roles: min first, then share of the rest; tasks in priority order (a role does the first that has something to do, then helps elsewhere). orders: the template's standing orders (T3): with a recipe, workers at a site of kind 'at' make it; without one, the trader buys it (T5). Stamping (towns step 2, Sim::stampTown): roads are laid in the first floor of roadFloors the game has (none: bare ground), the square in squareFloor; the town wall and every plot's stand-in walls are wallStuff, furniture furnitureStuff; each plot gets its preset's beds and the things in furnish for its kind until the real preset blueprints land. hostileCheckSeconds: how often the map is searched for hostiles inside the town. Real jobs (towns step 3): residents whose role is in roleWork get the colony's job system with those Work tab priorities (plus alwaysWork), and the work type of their planned task (taskWork) goes to priority 1 for the hour; they keep to their town. Guards, the trader and the leader stay brain-run. world: how many of the world's settlements are towns (5 to 10, at least minApartTiles apart, on hilliness listed), which layouts a faction of each tech level gets. debugFaction: the town of the Debug page's town scene.",
+  "roadFloors": {
+   "CityAsphalt": [
+    "CityAsphalt",
+    "StoneTile"
+   ],
+   "PackedDirt": []
+  },
+  "squareFloor": "Flagstone",
+  "wallStuff": "BlocksGranite",
+  "furnitureStuff": "Steel",
+  "hostileCheckSeconds": 60,
+  "furnish": {
+   "Mess": [
+    "FueledStove",
+    "Table2x2",
+    "DiningChair",
+    "DiningChair",
+    "DiningChair",
+    "DiningChair",
+    "StandingLamp"
+   ],
+   "Clinic": [
+    "HospitalBed",
+    "HospitalBed",
+    "StandingLamp"
+   ],
+   "Workshop": [
+    "FabricationBench",
+    "CraftingSpot",
+    "StandingLamp"
+   ],
+   "Lab": [
+    "SimpleResearchBench",
+    "StandingLamp"
+   ],
+   "Refinery": [
+    "CraftingSpot"
+   ],
+   "Recreation": [
+    "ChessTable",
+    "HorseshoesPin",
+    "StandingLamp"
+   ],
+   "Storage": [
+    "Shelf",
+    "Shelf",
+    "Shelf"
+   ],
+   "ColdStore": [
+    "Shelf",
+    "Shelf"
+   ],
+   "Trade": [
+    "Table2x2",
+    "DiningChair",
+    "StandingLamp"
+   ],
+   "Seat": [
+    "Table2x2",
+    "DiningChair",
+    "DiningChair",
+    "StandingLamp"
+   ],
+   "Housing": [
+    "StandingLamp"
+   ],
+   "Barracks": [
+    "StandingLamp"
+   ]
+  },
+  "roleWork": {
+   "Cook": {
+    "Cooking": 1,
+    "Hauling": 3,
+    "Cleaning": 4
+   },
+   "Farmer": {
+    "Growing": 1,
+    "PlantCutting": 2,
+    "Hauling": 3
+   },
+   "Crafter": {
+    "Crafting": 1,
+    "Smithing": 1,
+    "Tailoring": 2,
+    "Hauling": 3
+   },
+   "Hauler": {
+    "Hauling": 1,
+    "Cleaning": 2,
+    "Construction": 3
+   },
+   "Doctor": {
+    "Doctor": 1,
+    "Hauling": 3,
+    "Cleaning": 4
+   }
+  },
+  "alwaysWork": {
+   "Firefighter": 1,
+   "Patient": 1,
+   "PatientBedRest": 1,
+   "BasicWorker": 2
+  },
+  "taskWork": {
+   "Sow": "Growing",
+   "Harvest": "Growing",
+   "Cook": "Cooking",
+   "Craft": "Crafting",
+   "Haul": "Hauling",
+   "Tend": "Doctor",
+   "Repair": "Construction",
+   "Build": "Construction"
+  },
+  "world": {
+   "towns": [
+    5,
+    10
+   ],
+   "minApartTiles": 4,
+   "layouts": {
+    "Industrial": [
+     "modern_town_a"
+    ]
+   },
+   "hilliness": [
+    "Flat",
+    "SmallHills"
+   ]
+  },
+  "debugFaction": "FrayCompact"
+ }
+]

@@ -36,6 +36,7 @@ struct FieldCareRules {
     int thinkEvery = 15;              // game seconds between looks at the duties and the downed (the alarm's pace)
     float exposureRange = 45.0f;      // an enemy this close with a line of sight to a cell can shoot there
     float keepAway = 10.0f;           // and a cell this close to an enemy is never safe, seen or not (melee, a corner)
+    float rescueEnemyRadius = 40.0f;  // nobody goes by itself to the downed with an enemy or a brood mound this close (RimWorld)
     float rallyBehind = 6.0f;         // medics and firefighters wait this far from home, away from the threat
     int rallySearch = 8;              // cells round that point searched for one out of sight
     float selfDefenseRadius = 8.0f;   // an enemy this close in sight makes a medic or firefighter fight

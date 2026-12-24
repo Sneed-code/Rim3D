@@ -18,6 +18,7 @@ namespace colony {
 
 struct AnimalCare;
 class CombatSystem;
+class Fire;
 class HealthSystem;
 class Husbandry;
 class Map;
@@ -207,6 +208,8 @@ public:
     AnimalSystem& operator=(const AnimalSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     const AnimalRules& rules() const { return rules_; }
 
     // Fills the map with wild herds up to the biome's animal density times `percent` / 100, away
@@ -226,6 +229,7 @@ public:
 
     // Wakes a sleeping animal (something hurt it, or scared it).
     void wake(Entity animal);
+    void setFire(Fire* fire) { fire_ = fire; }  // one that is alight runs about (fire.md "Pawns on fire")
     // Keeps an animal where it is until the game second: a handler is with it (Husbandry::hold).
     void hold(Entity animal, int64_t until);
 
@@ -401,6 +405,9 @@ private:
     void begin(Entity e, Animal& a, const Kind& kind);
     void decide(Entity e, Animal& a, const Kind& kind, Rng& rng);
     bool walkTo(Entity e, Animal& a, const Kind& kind, float x, float y, AnimalMode mode);
+    // Standing in a building or rock (it got past its last wall and stopped there, or the thing was put where it slept): no
+    // walk of its own starts from there, so it goes straight to the nearest free cell. False when it stands free.
+    bool walkOutOfSolid(Entity e, Animal& a, const Kind& kind);
     bool findFood(Entity e, const Kind& kind, Rng& rng, CellPos& out) const;
     bool tryLeave(Entity e, Animal& a, const Kind& kind, Rng& rng);
     void finishEating(Entity e, Animal& a, const Kind& kind);
@@ -432,12 +439,16 @@ private:
     float density_ = 0.0f;          // the biome's animalDensity
     bool hasBiome_ = false;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     Husbandry* husbandry_ = nullptr;
+    Fire* fire_ = nullptr;
+    void panic(Entity animal);
     Pathfinder* pathfinder_ = nullptr;
     MeleeSystem* melee_ = nullptr;
     CombatSystem* combat_ = nullptr;
     uint64_t dives_ = 0;
     uint64_t emergences_ = 0;
+    std::vector<Entity> burning_;   // scratch: animals alight
     std::vector<Entity> due_;       // scratch: animals to decide this step, in id order
     std::unordered_map<uint32_t, Entity> leaders_;  // scratch: herd id to its leader, rebuilt when needed
 };

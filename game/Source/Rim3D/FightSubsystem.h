@@ -300,6 +300,8 @@ public:
 	const TArray<FString>& GetDamageNumberLog() const { return DamageNumberLog; }
 	/** Stealth marks drawn over heads so far: "?" for a suspicious enemy, "!" when one is alerted (docs/design/stealth.md). */
 	int32 GetAlertMarksDrawn() const { return AlertMarksDrawn; }
+	/** Blue marks drawn over those who came to help so far (docs/design/allies.md). */
+	int32 GetAllyMarksDrawn() const { return AllyMarksDrawn; }
 	int32 GetAlertEventsSeen() const { return AlertEventsSeen; }
 	/** Of those, the hits on you (drawn red); zones knocked by hits (the hit layer, body-health.md part E); patch orders sent. */
 	int32 GetDamageNumbersOnMe() const { return DamageNumbersOnMe; }
@@ -659,8 +661,10 @@ private:
 	    over its head; a "?" stays over a suspicious one from the snapshot. Direct mode only. */
 	TMap<uint32, float> AlertFlash;
 	int32 AlertMarksDrawn = 0;
+	int32 AllyMarksDrawn = 0;
 	int32 AlertEventsSeen = 0;
 	void DrawAlertMarks(float Scale);
+	void DrawAllyMarks(float Scale);
 	int32 DamageNumbersOnMe = 0;
 	int32 ZoneKicks = 0;
 	int32 PatchOrders = 0;

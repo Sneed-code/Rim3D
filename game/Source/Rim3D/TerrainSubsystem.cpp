@@ -3,6 +3,7 @@
 #include "Async/ParallelFor.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
+#include "Engine/Texture.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -48,6 +49,17 @@ namespace
 
 	TAutoConsoleVariable<float> GTerrainGroundCover(
 		TEXT("Terrain.GroundCover"), 1.0f, TEXT("How thick the cosmetic ground cover is (data/look.json groundCover): 0 none, 1 as the file says. Read when the terrain is built."), ECVF_Default);
+	TAutoConsoleVariable<int32> GTerrainGfxGroundCover(
+		TEXT("Gfx.GroundCover"), 2,
+		TEXT("Ground cover (grass tufts, weeds, dead leaves) in the graphics options: 0 Off, 1 Low (half), 2 High (all of it). The terrain is rebuilt when it changes."),
+		ECVF_Default);
+
+	/** Terrain.GroundCover times the graphics level's share. */
+	float TerrCoverAmount()
+	{
+		static const float Shares[3] = {0.0f, 0.5f, 1.0f};
+		return FMath::Max(GTerrainGroundCover.GetValueOnGameThread(), 0.0f) * Shares[FMath::Clamp(GTerrainGfxGroundCover.GetValueOnGameThread(), 0, 2)];
+	}
 	TAutoConsoleVariable<float> GTerrainWindDistance(
 		TEXT("Terrain.WindDistance"), 1.0f, TEXT("Times each plant kind's wind distance (visual.windDistance): past it the leaves stop moving. 0 turns plant wind off. Read when the terrain is built."), ECVF_Default);
 
@@ -877,7 +889,7 @@ TArray<UMaterialInterface*> UTerrainSubsystem::FoliageFor(UStaticMesh* Mesh)
 void UTerrainSubsystem::LoadGroundCover(const FString& LookPath)
 {
 	Cover = FGroundCover();
-	const float Amount = FMath::Max(GTerrainGroundCover.GetValueOnGameThread(), 0.0f);
+	const float Amount = TerrCoverAmount();
 	FString Text;
 	TSharedPtr<FJsonObject> Root;
 	if (Amount <= 0.0f || LookPath.IsEmpty() || !FFileHelper::LoadFileToString(Text, *LookPath)
@@ -1044,6 +1056,41 @@ void UTerrainSubsystem::ReadThinRoof(bool& bOutChanged)
 	ThinRoof = MoveTemp(Flags);
 	ThinRoofCells = MoveTemp(Cells);
 	bOutChanged = true;
+}
+
+void UTerrainSubsystem::SetGroundSurface(const FTerrainGroundSurface& Surface)
+{
+	const bool bSame = Surface.State == GroundSurface.State && Surface.Map.Equals(GroundSurface.Map) && Surface.Detail == GroundSurface.Detail &&
+		Surface.Puddles == GroundSurface.Puddles && Surface.Tracks == GroundSurface.Tracks && FMath::IsNearlyEqual(Surface.Rain, GroundSurface.Rain, 0.005f);
+	if (bSame)
+	{
+		return;
+	}
+	GroundSurface = Surface;
+	GroundSurfaceTexture = Surface.State;
+	ApplyGroundSurface();
+}
+
+void UTerrainSubsystem::ApplyGroundSurface()
+{
+	if (!GroundDynamic)
+	{
+		return;
+	}
+	// Without a state texture the puddles and tracks are off; the detail (mud layer, parallax) works on its own.
+	const bool bState = GroundSurface.State != nullptr;
+	if (bState)
+	{
+		GroundDynamic->SetTextureParameterValue(TEXT("GroundState"), GroundSurface.State);
+	}
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundMapX"), GroundSurface.Map.R);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundMapY"), GroundSurface.Map.G);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundInvW"), GroundSurface.Map.B);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundInvH"), GroundSurface.Map.A);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundDetail"), GroundSurface.Detail);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundPuddles"), bState ? GroundSurface.Puddles : 0.0f);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundTracks"), bState ? GroundSurface.Tracks : 0.0f);
+	GroundDynamic->SetScalarParameterValue(TEXT("GroundRain"), GroundSurface.Rain);
 }
 
 void UTerrainSubsystem::SetGroundWetness(float Wetness)
@@ -1639,6 +1686,7 @@ void UTerrainSubsystem::RebuildAll()
 	USimSubsystem* Sim = Bridge.Get();
 	Teardown();
 	GTerrWaterBed = USimWaterSubsystem::WantsSurface();
+	BuiltCoverAmount = TerrCoverAmount();
 	if (!Sim || !Sim->GetSim() || !GetWorld())
 	{
 		return;
@@ -1678,6 +1726,7 @@ void UTerrainSubsystem::RebuildAll()
 		GroundDynamic = UMaterialInstanceDynamic::Create(GroundMaterial, this);
 		GroundDynamic->SetScalarParameterValue(TEXT("Wetness"), GroundWetness);
 		GroundMaterial = GroundDynamic;
+		ApplyGroundSurface();
 	}
 	LoadPlantVisuals(Core);
 	bool bUnused = false;
@@ -1746,7 +1795,9 @@ void UTerrainSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
-	if (!bBuilt || BuiltGeneration != Sim->GetSimGeneration() || BuiltSim != Sim->GetSim() || GTerrWaterBed != USimWaterSubsystem::WantsSurface())
+	// The ground cover's graphics level changed in the Settings window: build again with the new share.
+	if (!bBuilt || BuiltGeneration != Sim->GetSimGeneration() || BuiltSim != Sim->GetSim() || GTerrWaterBed != USimWaterSubsystem::WantsSurface() ||
+		!FMath::IsNearlyEqual(TerrCoverAmount(), BuiltCoverAmount))
 	{
 		GTerrWaterBed = USimWaterSubsystem::WantsSurface();
 		RebuildAll();

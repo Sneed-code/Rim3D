@@ -220,6 +220,7 @@ struct ThingView {
     DefId stuff;
     DefId floor;  // a floor plan (Thing def FloorPlan): the Terrain floor def it lays
     float buildProgress = 0.0f;
+    float takenDown = 0.0f;  // a built building being taken down: the share of that work done, 0 to 1 (0 again if it is dropped)
     int materialsHave = 0;
     int materialsNeeded = 0;
     bool markedForDeconstruct = false;
@@ -285,6 +286,7 @@ struct ThingView {
     // in their hands (invalid if none) and steps until it can start a new shot (0: ready).
     // Downed pawns lie prone (docs/design/combat.md).
     Stance stance = Stance::Standing;
+    bool atGraveside = false;  // at a funeral, in its place: facingX/Y point at the grave (docs/design/burials.md)
     float facingX = 1.0f;
     float facingY = 0.0f;
     DefId weapon;
@@ -342,6 +344,7 @@ struct ThingView {
     // Pawns: their side (1 is the player's), and for fighters (docs/design/fighters.md) whether the
     // player drafted them, whom they shoot at, the cell they hold and whether they are falling back.
     uint32_t faction = 1;
+    bool ally = false;    // of another faction, but on the player's side (docs/design/allies.md)
     bool onFire = false;  // burning (docs/design/fire.md)
     bool drafted = false;
     bool fighting = false;
@@ -362,6 +365,7 @@ struct ThingView {
     bool sheltering = false;
     bool fleeing = false;
     uint32_t squad = 0;
+    uint32_t commandSquad = 0;  // the player's (or a scene's) command squad it is in, 0 for none (docs/design/squads.md)
     // Prisoners (docs/design/prisoners.md): held in a prison bed, what wardens do with it (a PrisonerMode number) and its
     // resistance; a bed marked for prisoners.
     bool prisoner = false;
@@ -651,6 +655,42 @@ struct SquadView {
     CellPos camp;            // and its camp's middle
 };
 
+// A command squad (the RTS layer, docs/design/squads.md). `goal` is a SquadGoal (0 None, 1 Move, 2 AttackMove, 3 Hold,
+// 4 Guard, 5 FallBack), `formation` a Formation (0 Loose, 1 Line, 2 Column, 3 Wedge, 4 Box), `mood` a SquadMood
+// (0 Steady, 1 Pinned, 2 FallingBack).
+struct CommandSquadView {
+    uint32_t id = 0;
+    uint32_t side = 0;
+    uint8_t goal = 0;
+    uint8_t formation = 0;
+    uint8_t mood = 0;
+    int members = 0;
+    int able = 0;
+    int enemies = 0;      // able enemies its members know of
+    CellPos target;
+    float radius = 0.0f;  // Hold's area
+    Entity guard = kNoEntity;
+    float centreX = 0.0f;  // the formation's middle now
+    float centreY = 0.0f;
+    float faceX = 0.0f;
+    float faceY = 1.0f;
+};
+
+// An army under a commander (docs/design/commander.md): the player's own, never another side's (their plans are for the
+// player to find out). `stance` 0 attacking, 1 defending; `phase` 0 forming up, 1 fighting, 2 pulling out.
+struct ArmyView {
+    uint32_t id = 0;
+    uint8_t stance = 0;
+    uint8_t phase = 0;
+    std::string style;
+    CellPos objective;
+    int started = 0;
+    int able = 0;
+    int groups = 0;
+    int reserves = 0;             // groups held back
+    std::vector<uint32_t> squads;  // its groups' CommandSquadViews
+};
+
 // A thing in a trader's stock.
 struct StockView {
     std::string thing;  // Things defName
@@ -757,6 +797,77 @@ struct QuestView {
     int people = 0;
     float points = 0.0f;
     std::vector<std::pair<std::string, int>> rewards;
+    // The main story (docs/design/story.md): its chapters are never offered; `steps` are the ones the player can see.
+    bool story = false;
+    int chapter = 0;  // 0: a story event that is no chapter (the Vigil's scouts)
+    struct Step {
+        std::string label;
+        bool done = false;
+        int have = 0;
+        int need = 1;
+    };
+    std::vector<Step> steps;
+    // The place the current step is about: its world tile (-1 none, or a game with no world), its name, and, when it is on the
+    // colony's own map (`siteHome`), its middle and radius in metres.
+    int siteTile = -1;
+    std::string siteName;
+    bool siteHome = false;
+    float siteX = 0.0f;
+    float siteY = 0.0f;
+    float siteRadius = 0.0f;
+    // A quest that uses the world (docs/design/world-quests.md): `label` is its own title and `rewards` what it pays by now.
+    bool errand = false;
+    std::string text;    // the offer
+    std::string giver;   // who asks
+    int goodwill = 0;    // what doing it as asked is worth to the giver's side
+    std::string now;     // the question waiting for an answer, or how it ended
+    int64_t decideBy = 0;  // game second its first possible answer is taken; 0 when nothing waits
+    struct Option {
+        std::string id;      // QuestCommand "choose": `kind`
+        std::string label;
+        std::string does;    // what comes of it
+        std::string whyNot;  // empty when it can be chosen now
+    };
+    std::vector<Option> options;
+};
+
+// A place of the main story that exists (docs/design/story.md): on the colony's own map (`home`: its middle and radius in
+// metres) or on the world tile `tile`.
+struct StoryPlaceView {
+    std::string key;
+    std::string label;
+    int tile = -1;
+    bool home = false;
+    bool entered = false;
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+};
+
+// A place away from the base the player knows of: one a quest or the story named, one somebody walked past, or the town a quest
+// is about. For the markers on the world map and the overseer map. On the colony's snapshot it lists every map's.
+enum class KnownPlaceState : uint8_t { Heard, Found, Entered, Cleared, Claimed };
+struct KnownPlaceView {
+    std::string key;      // empty for one nobody asked for
+    std::string name;
+    std::string kind;     // SiteKinds, or "Town"
+    int tile = -1;        // its world tile; -1 for a game with no world
+    bool home = false;    // on the colony's own map
+    bool placed = false;  // its map exists: `x`, `y` and `radius` (metres on that map) are known
+    float x = 0.0f;
+    float y = 0.0f;
+    float radius = 0.0f;
+    KnownPlaceState state = KnownPlaceState::Heard;
+    uint32_t quest = 0;   // the open quest it belongs to
+    bool story = false;
+    bool canClaim = false;  // ClaimPlaceCommand at (x, y) on `tile` would work
+};
+
+// Something written the player has found: `name` is a StoryLogs defName (its label, sender, date and text are in the def).
+struct StoryLogView {
+    std::string name;
+    int64_t at = 0;
+    bool read = false;
 };
 
 // One burrower under the ground now, for the snapshot (Unreal draws the ridge of churned earth over it).
@@ -815,6 +926,8 @@ struct PawnLooksView {
     std::vector<LooksMark> tattoos;
     std::vector<LooksMark> scars;
     std::string creator;  // the character creator's look text (PawnLooks::creator), or empty
+    // Every field, so the drawing can keep what it worked out from a look until any of it changes.
+    bool operator==(const PawnLooksView&) const = default;
 };
 
 // One bill on a work building, in the building's order (first is tried first).
@@ -1014,6 +1127,15 @@ struct OtherMapView {
     uint32_t visit = 0;
     int residents = 0;
     bool hostile = false;
+    // The colony's attack on it (docs/design/assault.md): the phase (AssaultPhase: 0 none, 1 under attack, 2 taken,
+    // 3 repelled, 4 withdrawn), the line its defenders hold (0 wall, 1 inner ring, 2 keep), its able defenders, groups on
+    // the way (the faction's reinforcements, the colony's allies) and whether the colony razed it.
+    uint8_t assault = 0;
+    int assaultLine = 0;
+    int defenders = 0;
+    int reinforcementsComing = 0;
+    int alliesComing = 0;
+    bool razed = false;
 };
 
 // The date, the weather and the sky's mood (docs/design/weather.md). Snow per cell is not here:
@@ -1078,7 +1200,11 @@ struct TalentView {
     int64_t xp = 0;
     int64_t xpForNextPoint = 0;  // total XP at which the next point comes (0 at the top)
     int pointsFree = 0;
+    int level = 1;               // the character's level: 1 at the start, one more for every point earned
+    int maxLevel = 1;
+    int64_t xpForThisLevel = 0;  // total XP at which this level began
     std::vector<TalentRankView> ranks;  // in Talents def order
+    std::vector<DefId> storyLocked;     // talents that wait for a chapter of the story
 };
 
 // An attuned pawn (docs/design/resonance.md). One entry per attuned pawn, in id order.
@@ -1091,7 +1217,41 @@ struct AttunedView {
     std::vector<DefId> powers;  // the Powers defs it knows
 };
 
+// The colony's machines and who commands them (docs/design/binders.md).
+struct MachineView {
+    Entity machine = kNoEntity;
+    float energy = 0.0f;      // 0 to 1
+    uint8_t order = 0;        // MechOrder: 0 guard, 1 follow, 2 recharge
+    bool own = false;         // its own order, not the one given to all of them
+    bool charging = false;
+    bool dormant = false;     // out of energy, shut down
+    bool controlled = true;   // false: past the bandwidth limit, takes no orders
+    bool damaged = false;
+    int bandwidth = 1;
+};
+struct BinderView {
+    int bandwidth = 0;
+    int used = 0;
+    std::vector<Entity> binders;        // people with a binder link, by id
+    std::vector<MachineView> machines;  // by id
+};
+// A place to explore the player knows of (docs/design/explore-sites.md): one of theirs has been near it.
+struct SiteView {
+    std::string key;    // the quest's that asked for it, or empty
+    std::string kind;   // SiteKinds
+    std::string label;
+    CellRect rect;
+    CellPos entrance;   // the cell outside the way in
+    bool entered = false;
+    bool cleared = false;
+    bool claimed = false;           // the colony's own
+    bool canClaim = false;
+    int clues = 0;                  // how many records lie there
+    std::vector<std::string> read;  // what those read so far say, in the order of the way in
+};
+
 struct Snapshot {
+    BinderView binders;
     int64_t gameSeconds = 0;  // Sim::time().seconds when it was written: the calendar (the clock, the sun)
     // Sim::time().steps: one per step, real time. Use it, not gameSeconds, to tell whether a step has
     // run (with a day longer than 48 minutes the calendar stands still on some steps).
@@ -1101,6 +1261,7 @@ struct Snapshot {
     int mapWidth = 0;
     int mapHeight = 0;
     std::vector<ThingView> things;  // sorted by id
+    std::vector<SiteView> sites;    // places to explore found on this map
     std::vector<PathPointView> waypoints;  // the pawns' routes, see ThingView
     std::vector<HoleView> holes;           // the hits showing in buildings, see ThingView
     std::vector<BillView> bills;           // the work buildings' bills, see ThingView
@@ -1165,9 +1326,18 @@ struct Snapshot {
     bool alarm = false;
     bool alarmManual = false;
     std::vector<SquadView> squads;
+    // The RTS command layer (docs/design/squads.md): on or off, its squads by id, and control groups 1 to 9 (index 0
+    // unused), each the pawns bound to that number key.
+    bool rtsOn = false;
+    std::vector<CommandSquadView> commandSquads;  // not those of another side's commander
+    std::vector<ArmyView> armies;
+    std::vector<std::vector<Entity>> controlGroups;
     std::vector<VisitView> visits;         // visitors and traders here now (docs/design/trade.md)
     std::vector<GoodwillView> goodwill;    // every faction's goodwill with the colony
     std::vector<QuestView> quests;         // offered, active and recently finished quests, by id
+    std::vector<StoryPlaceView> storyPlaces;
+    std::vector<KnownPlaceView> knownPlaces;  // every map's, on the colony's snapshot
+    std::vector<StoryLogView> storyLogs;   // in the order they were found
     std::vector<ApparelView> apparel;      // worn apparel, see ThingView
     std::vector<InventoryItemView> inventory;  // pawns' bags, see ThingView
     std::vector<DefId> fittedParts;        // upgrade parts fitted to guns, see ThingView

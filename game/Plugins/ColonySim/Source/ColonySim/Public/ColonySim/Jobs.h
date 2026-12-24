@@ -19,6 +19,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -60,7 +61,8 @@ struct Job {
                                // the construction jobs: where the pawn stands to work; Mine, CutPlant,
                                // HarvestPlant: the rock or plant's cell
     int count = 0;             // HaulToCell, Ingest, DeliverResources: how many to carry; WearApparel: 1 takes off
-                               // the worn piece in `thing`, 0 puts on the clothes lying there
+                               // the worn piece in `thing`, 0 puts on the clothes lying there; BuildFrame: the pawn's
+                               // place among the frame's builders (0 the first)
     Entity chair = kNoEntity;  // Ingest: the chair at a table it eats in, or none (it eats where the food lay)
     Entity site = kNoEntity;   // DeliverResources: the blueprint or frame it brings materials to; DoBill: the
                                // building that holds the bill; TameAnimal, TrainAnimal, SlaughterAnimal, FeedAnimal, GatherAnimal:
@@ -102,6 +104,14 @@ struct AvoidTarget {
 struct Worker {
     Job job;
     std::vector<AvoidTarget> avoid;  // oldest first, at most JobSystem::kMaxAvoid
+};
+
+// A town's pawn that takes real jobs (docs/design/town-ai.md "Real jobs"): it works, eats, sleeps and hauls only
+// inside its town's rectangle, and uses only what lies there or what its own town owns. Put back from the town brain
+// when a save loads (not saved).
+struct TownWorker {
+    uint32_t town = 0;
+    CellRect rect;
 };
 
 // A player's "work here" order (right click on work with a colonist selected; docs/design/jobs.md "Work here"): the
@@ -184,7 +194,7 @@ inline bool jobIsLyingDown(const Job& job) {
 
 // What the controlled colonist would do with its hands on a target (JobSystem::planHandsOn).
 // Sleep: a bed, slept in by pressing (SleepCommand, not HandsOnCommand): the player's night skip.
-enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher };
+enum class HandsOnKind : uint8_t { None, Mine, Chop, Cut, Harvest, Build, Deliver, PickUp, Sleep, Butcher, Grave };
 
 struct HandsOnPlan {
     HandsOnKind kind = HandsOnKind::None;
@@ -203,6 +213,9 @@ struct HandsOnTarget {
 
 class ApparelSystem;
 class BillSystem;
+class Burials;
+class Facilities;
+class SpecialWork;
 class Breeding;
 class CombatSystem;
 class TemperatureSystem;
@@ -215,6 +228,7 @@ class DrugSystem;
 class Farming;
 class RepairSystem;
 class FieldCare;
+class BaseWear;
 class Filth;
 class Fire;
 class DefenseSystem;
@@ -260,6 +274,7 @@ struct WorkCandidate {
     // job system checks the pawn can reach it instead of the target's own cell.
     bool hasReach = false;
     CellPos reach;
+    bool shared = false;  // several pawns may hold it (a big frame): the giver checked there is a place left
 };
 
 // Runs every Worker once per step: thinks for the ones without a job, runs the jobs of the rest.
@@ -292,6 +307,11 @@ public:
     const std::vector<WorkType>& workTypes() const { return workTypes_; }
     // Index in workTypes(), or -1.
     int workTypeIndex(DefId def) const;
+    // The defName of the work type a giver's task ("DoBillsCookStove") belongs to, or empty.
+    std::string workTypeOfTask(const std::string& task) const;
+    // How many free targets a work type offers `pawn` now, whatever the pawn's priorities (the colony report asks between
+    // steps; only runs the scanners). Counts to `most`. `at` gets the place of the first.
+    int waitingWork(size_t workType, Entity pawn, int most, CellPos& at);
 
     // Makes a pawn a worker: no job, and priority 3 on every work type it can do.
     // Work types with a tag in `disabledWorkTags` (a colonist's backstories and traits) are off for
@@ -306,6 +326,9 @@ public:
 
     // Commands. Return false, with a reason in plain words, when they can't be done.
     bool setPriority(Entity pawn, DefId workType, int priority, std::string& error);
+    // Whether a pawn does the job it is given now: not in a mental break or a fist fight, not a prisoner, not on its way off
+    // the map. False, with why in plain words. (Drafted or called up is for the caller: FighterSystem::beginJob.)
+    bool takesOrders(Entity pawn, std::string& why) const;
     // A player order: haul this item to the best stockpile now, ending the pawn's current job.
     // Refused for the pawn the player controls directly (PlayerControl).
     bool orderHaul(Entity pawn, Entity thing, std::string& error);
@@ -416,6 +439,8 @@ public:
     // everywhere is outdoors.
     void setRooms(Rooms* rooms) { rooms_ = rooms; }
     void setTemperature(TemperatureSystem* temperature) { temperature_ = temperature; }
+    // Places nobody goes to warm up or cool down: a ruin with its guards still in it (SiteSystem::unsafe).
+    void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
     void setResearch(ResearchSystem* research) { research_ = research; }
     // Scanners and deep drills (DeepJobs.cpp, docs/design/deep-mining.md). Without it they are never worked.
     void setDeepResources(DeepResources* deep) { deep_ = deep; }
@@ -441,6 +466,10 @@ public:
     // An animal that has learned to haul works through the job system with only the Hauling work type on. `on` false
     // takes it off again (ending its job). The gate says whether it may work now (awake, fed, unhurt).
     void setAnimalHauler(Entity animal, bool on);
+    // A worker machine of the colony (docs/design/binders.md): a worker with only the work types of its `race.worker.work` on.
+    // It only works and idles: no needs, clothes or doctoring. `on` false takes it off again.
+    void setMachineWorker(Entity machine, bool on);
+    float machineSpeed(Entity pawn) const;  // its `race.worker.speed`; 1 for anyone else
     void setAnimalWorkGate(std::function<bool(Entity)> gate) { animalGate_ = std::move(gate); }
     ResearchSystem* research() const { return research_; }
     // Medicine and medical care (MedicineJobs.cpp, docs/design/medicine.md); without it nobody tends or rescues.
@@ -458,6 +487,8 @@ public:
     void setTraits(const TraitBook* traits) { traits_ = traits; }
     // Times every work speed: worn armour's weight (docs/design/armour.md). Unset: 1.
     void setGearWorkFactor(std::function<float(Entity)> f) { gearWorkFactor_ = std::move(f); }
+    // What a department's head adds to research (which doesn't count gear); every other work has it in the gear factor.
+    void setLeadFactor(std::function<float(Entity)> f) { leadFactor_ = std::move(f); }
     // Prisoners (PrisonerJobs.cpp, docs/design/prisoners.md); without it nobody captures, feeds or talks to prisoners, and prison
     // beds are ordinary beds.
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
@@ -481,6 +512,8 @@ public:
     // The filth layer, for the cleaning job (CleanJobs.cpp, docs/design/room-stats.md); it also needs
     // `setRooms`. Without them nobody cleans. Cleaning is limited to indoor cells until the home area exists.
     void setFilth(Filth* filth) { filth_ = filth; }
+    // Cleaning and repairing take the marks of age off too (docs/design/base-wear.md).
+    void setBaseWear(BaseWear* wear) { baseWear_ = wear; }
     // Meals made by a bill remember their ingredients and may be poisoned; eating a poisoned meal may
     // give food poisoning (Spoilage.h). Without it neither happens.
     void setSpoilage(SpoilageSystem* spoilage) { spoilage_ = spoilage; }
@@ -539,6 +572,13 @@ public:
     static constexpr int kFireBedRadius = 2;  // fire this close to a bed keeps a pawn out of it and wakes one in it (ours)
     // A downed colonist on its own side, or a downed prisoner, that no bed holds and no fighter is fetching to cover (F10).
     bool needsRescue(Entity pawn) const;
+    // Whether `pawn` had better not go to this patient by itself: it lies outside a bed with an enemy or a brood mound near
+    // (FieldCareRules.rescueEnemyRadius, RimWorld's GenAI.EnemyIsNear). A medic on duty in an alarm has its own rules
+    // (FieldCare::dutyAllows), and an order of the player's is carried out all the same.
+    bool tooRiskyToReach(Entity pawn, Entity patient) const;
+    // Whether a place is away from home with an enemy near it (Sim: RaidSystem::farFromHomeInDanger): nobody takes work there by themselves.
+    void setFarDanger(std::function<bool(float, float)> farDanger) { farDanger_ = std::move(farDanger); }
+    void setDangerNear(std::function<bool(float, float)> dangerNear) { dangerNear_ = std::move(dangerNear); }
     // The food a warden should carry to a hungry prisoner: the best the prisoner may eat, the nearest of that kind, with how
     // many to bring. Fills `out` as a FeedPrisoner job; false if there is none.
     // A colonist the FeedPatients work brings food to (PrisonerJobs.cpp).
@@ -561,6 +601,19 @@ public:
     FuelSystem& fuel() { return *fuel_; }
     // Transport pods (docs/design/transport-pods.md): the LoadPod job puts stacks in them.
     void setPods(TransportPodSystem* pods) { pods_ = pods; }
+    // Graves, pods, instruments and the rest (FacilityJobs.cpp, docs/design/facilities.md); without it nobody buries the dead.
+    void setFacilities(Facilities* facilities) { facilities_ = facilities; }
+    Facilities* facilities() const { return facilities_; }
+    // Filling graves in, funerals (BurialJobs.cpp, docs/design/burials.md).
+    void setBurials(Burials* burials) { burials_ = burials; }
+    Burials* burials() const { return burials_; }
+    // Sends a pawn to stand at a graveside in `cell` until the funeral is over. False if it can't go.
+    bool startFuneral(Entity pawn, Entity grave, CellPos cell);
+    // Resonance and binder work (SpecialWork.h); startSpecial starts a Special job it has already looked over.
+    void setSpecial(SpecialWork* special) { special_ = special; }
+    bool startSpecial(Entity pawn, Job job, std::string& error);
+    // A player order: walk to this building and use it (get in, charge up, speak). Prisoners can be sent too.
+    bool orderUse(Entity pawn, Entity building, std::string& error);
     TransportPodSystem* pods() const { return pods_; }
     const FuelSystem& fuel() const { return *fuel_; }
     const DefDatabase& defs() const { return defs_; }
@@ -576,6 +629,9 @@ public:
     bool reservedByOther(const JobTarget& target, Entity pawn) const;
     // A blueprint or frame that another pawn is bringing materials to: one deliverer at a time.
     bool deliveryReservedByOther(Entity site, Entity pawn) const;
+    // The lowest free place for `pawn` among the builders of a frame (Construction::builderSlots), or -1 when it is full;
+    // `others` gets the cells the other builders stand at or are walking to.
+    int builderPlace(Entity frame, Entity pawn, std::vector<CellPos>* others) const;
     // Clothes (docs/design/apparel.md): outfits, putting on and taking off, stripping. Null: pawns
     // don't change clothes and there is nothing to strip.
     void setApparel(ApparelSystem* apparel) { apparel_ = apparel; }
@@ -593,11 +649,22 @@ public:
     // How fast a pawn builds and takes down: its Construction skill's speed times its Manipulation.
     float constructionSpeed(Entity pawn, const char* skillName = "Construction") const;
     bool avoiding(Entity pawn, const JobTarget& target) const;
+    // The towns on this map (docs/design/town-ai.md): the colony's pawns leave everything inside them alone (a town
+    // at war with the colony is left out, so it can be looted). A town's own workers stay inside their town.
+    void setTownAreas(std::vector<CellRect> areas) { townAreas_ = std::move(areas); }
+    // True if `cell` is off limits to the pawn because of the towns: inside a town for the colony's pawns, outside its
+    // own town for a town's worker.
+    bool townBlocks(Entity pawn, CellPos cell) const;
     bool canReach(CellPos from, CellPos to) const;
+    // Is the target somewhere a fire has made too hot for this pawn to go for a job of its own?
+    bool tooHotToWork(Entity pawn, const JobTarget& target) const;
 
     // Gathering (GatherJobs.cpp, docs/design/mining.md). Whether a pawn can use its hands for
     // mining and cutting: its Manipulation capacity is above 0.
     bool canUseHands(Entity pawn) const;
+    // Hands that work and a clear enough head. In RimWorld somebody this ill lies there; here it stays up, and as a doctor it
+    // held its patient for three hours at a tenth of the speed (soak, 384 seed 7 day 4).
+    bool fitToWork(Entity pawn) const;
     // Whether a designated plant can be harvested now: its def gives something and it has grown
     // to `plant.harvestMinGrowth`.
     bool harvestableNow(CellPos cell) const;
@@ -694,11 +761,14 @@ public:
     int stackLimit(DefId def) const;
 
 private:
+    std::vector<CellRect> townAreas_;  // setTownAreas
+
     // Repeat starts the job's steps again from the first (DoBill: another ingredient to fetch).
     enum class StepResult : uint8_t { Running, Next, Failed, Repeat };
     enum class JobEnd : uint8_t { Done, Failed, Interrupted };
 
-    // `purpose` 1 is a delivery to a site; 0 is everything else.
+    // `purpose` 1 is a delivery to a site; kBuilderPurpose + n the builder in place n (1, 2, ...) at a big frame; 0 is
+    // everything else.
     struct TargetKey {
         uint32_t thing = 0xFFFFFFFFu;
         int x = 0;
@@ -714,6 +784,8 @@ private:
         }
     };
     static TargetKey keyOf(const JobTarget& target, uint8_t purpose = 0);
+    static constexpr int kBuilderPurpose = 8;
+    static TargetKey builderKey(Entity frame, int place);
     // What a job holds while it runs, which no other pawn's scanner takes. Hauling: its item and
     // cell. Eating: the food and the chair's cell. Sleeping: the bed's cell. A delivery: its item
     // and site. Building and taking down: the frame or the building. A bill: the building and every
@@ -752,7 +824,8 @@ private:
     void collectWorkHere(Entity pawn, CellPos cell, const std::string& task, std::vector<WorkCandidate>& found);
     bool thinkForcedWork(Entity pawn, const ForcedWork& forced, Job& out);
     // Tries the candidates (nearest first) and makes the first job that works out.
-    bool pickCandidate(Entity pawn, Job& out, int dutyWork);
+    bool pickCandidate(Entity pawn, Job& out, int dutyWork, bool ordered = false);
+    bool workInFarDanger(Entity pawn, const WorkCandidate& c) const;
     // A Medic or Firefighter on duty (FieldCareJobs.cpp) instead of the think list: its duty's work on safe targets,
     // else StandBy at its place behind the line; a job it had that isn't its duty ends.
     void dutyStep(Entity pawn, int dutyWork);
@@ -861,6 +934,21 @@ private:
     StepResult huntWork(Entity pawn, Job& job, std::string& why);
     bool failCheckHaulCorpse(Entity pawn, Job& job, std::string& why);
     StepResult dropCorpse(Entity pawn, Job& job, std::string& why);
+    // Facilities (FacilityJobs.cpp). UseFacility: `site` the building, `cell` where the pawn stands. CarryToFacility: `thing` the
+    // body or helpless person, `site` the building, `cell` beside it.
+    bool thinkFacility(Entity pawn, Job& out);
+    // Special jobs (SpecialWork.cpp): `bill` a SpecialKind, `thing` the item or machine, `site` where it meditates.
+    bool thinkSpecial(Entity pawn, Job& out);
+    bool failCheckSpecial(Entity pawn, Job& job, std::string& why);
+    StepResult specialWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckFacility(Entity pawn, Job& job, std::string& why);
+    StepResult facilityUse(Entity pawn, Job& job, std::string& why);
+    StepResult facilityPut(Entity pawn, Job& job, std::string& why);
+    // Burials (BurialJobs.cpp). GraveWork: `thing` the grave, `cell` beside it. Funeral: `site` the grave, `cell` where it stands.
+    bool failCheckGrave(Entity pawn, Job& job, std::string& why);
+    StepResult graveWork(Entity pawn, Job& job, std::string& why);
+    bool failCheckFuneral(Entity pawn, Job& job, std::string& why);
+    StepResult funeralWork(Entity pawn, Job& job, std::string& why);
     bool failCheckButcher(Entity pawn, Job& job, std::string& why);
     StepResult butcherWork(Entity pawn, Job& job, std::string& why);
     StepResult butcherFinish(Entity pawn, Job& job, std::string& why);
@@ -985,6 +1073,7 @@ private:
     void reserve(Entity pawn, const Job& job);
     void gatherBeside(Entity pawn, Job& job, Entity carried);
     void release(Entity pawn, const Job& job);
+    Entity claimantOf(const TargetKey& key, Entity leaving, Entity newcomer, int64_t newcomerStartedAt) const;
     void jobEvent(Entity pawn, const Job& job, bool started, const std::string& message);
     void pawnDid(Entity pawn, PawnAction action, Entity target);
 
@@ -1011,6 +1100,9 @@ private:
 
     Rooms* rooms_ = nullptr;
     TemperatureSystem* temperature_ = nullptr;
+    std::function<bool(CellPos)> unsafe_;
+    std::function<bool(float, float)> dangerNear_;
+    std::function<bool(float, float)> farDanger_;
     ResearchSystem* research_ = nullptr;
     DeepResources* deep_ = nullptr;
     MedicineSystem* medicine_ = nullptr;
@@ -1031,6 +1123,7 @@ private:
     InspirationSystem* inspirations_ = nullptr;
     const TraitBook* traits_ = nullptr;
     std::function<float(Entity)> gearWorkFactor_;
+    std::function<float(Entity)> leadFactor_;
     const TalentSystem* talents_ = nullptr;  // build speed and carrying capacity (docs/design/talents.md)
     RecreationRules recreation_;
     std::unique_ptr<BillSystem> bills_;
@@ -1133,15 +1226,20 @@ private:
     SkillRules skillRules_;
     int manipulationIndex_ = -1;  // position of the Manipulation capacity in Health::capacities, or -1
     std::map<TargetKey, Entity> reservations_;  // follows from the jobs; rebuilt on load
+    std::set<TargetKey> contested_;             // targets that more than one job was on at once; rebuilt on load
     int64_t idleSeconds_ = 0;
     int64_t avoidSeconds_ = 0;
     int maxRepaths_ = 0;
     uint8_t defaultPriority_ = kDefaultPriority;
     Filth* filth_ = nullptr;
+    BaseWear* baseWear_ = nullptr;
     Fire* fire_ = nullptr;
     DefenseSystem* defense_ = nullptr;
     ToppleSystem* topple_ = nullptr;
     TransportPodSystem* pods_ = nullptr;
+    Facilities* facilities_ = nullptr;
+    Burials* burials_ = nullptr;
+    SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
     SpoilageSystem* spoilage_ = nullptr;
     DrugSystem* drugs_ = nullptr;
@@ -1177,6 +1275,10 @@ void addHuntWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that carries stacks into transport pods being loaded (PodJobs.cpp).
 void addPodWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addEarthWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that carries the dead to graves and helpless people to pods (FacilityJobs.cpp).
+void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that fills graves in, digs them up and lights pyres (BurialJobs.cpp).
+void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);

@@ -10,6 +10,7 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Departments.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 
@@ -29,6 +30,7 @@ namespace
 		bool bHot = false;         // outdoors over 35 C
 		int64 Day = 0;
 		bool bHasStockpile = false;
+		bool bManyPeople = false;  // enough people for departments (docs/design/departments.md)
 	};
 
 	struct FHudLesson
@@ -91,6 +93,9 @@ namespace
 		{TEXT("heat"), TEXT("Heat"),
 			TEXT("It is very hot outside. A roof and a cooler in the wall keep a room cool; colonists can get heatstroke out in the sun."),
 			[](const FHudLessonContext& C) { return C.bHot; }},
+		{TEXT("departments"), TEXT("Departments"),
+			TEXT("The colony is big enough to run itself. In the Colony tab, Set up departments gives everyone a place by what they are good at, and stock targets keep things made."),
+			[](const FHudLessonContext& C) { return C.bManyPeople; }},
 	};
 }
 
@@ -123,8 +128,9 @@ void UColonyHudSubsystem::DrawLessons(USimSubsystem& Bridge, float Scale)
 		}
 		Context.bTameAnimal = Context.bTameAnimal || (bAnimal && View.faction == 1);
 		Context.bPrisoner = Context.bPrisoner || View.prisoner;
-		Context.bStrangers = Context.bStrangers || (!bAnimal && View.faction != 1 && View.faction != 100 && !View.visitor && !View.prisoner && !View.downed);
+		Context.bStrangers = Context.bStrangers || (!bAnimal && View.faction != 1 && View.faction != 100 && !View.ally && !View.visitor && !View.prisoner && !View.downed);
 	}
+	Context.bManyPeople = Sim.departments().unlocked() && Sim.departments().departments().empty();
 	Context.bVisitors = !Snapshot.visits.empty();
 	Context.bCold = Snapshot.outdoorTemperature < 0.0f;
 	Context.bHot = Snapshot.outdoorTemperature > 35.0f;

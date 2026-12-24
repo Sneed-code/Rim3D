@@ -63,6 +63,7 @@
 #include "ColonySim/Explosives.h"
 #include "ColonySim/Floors.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Raids.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
@@ -4535,6 +4536,7 @@ void UFightSubsystem::DrawHud()
 		}
 	}
 	DrawDamageNumbers(Scale);
+	DrawAllyMarks(Scale);
 	DrawAlertMarks(Scale);
 	LovinHearts::Draw(GetWorld(), *Bridge, Scale);
 	(void)Sim;
@@ -4598,6 +4600,67 @@ void UFightSubsystem::FlushBlastNumbers()
 	BlastHurt.Reset();
 }
 
+// Those who came to help (docs/design/allies.md): a blue arrowhead over each, white-edged so it reads on any ground, with
+// their faction's name when they are near. One lying down has a hollow one: it is waiting for its people, or for you.
+void UFightSubsystem::DrawAllyMarks(float Scale)
+{
+	USimSubsystem* Bridge = BridgeSource.Get();
+	APlayerController* PC = UGameplayStatics::GetPlayerController(GetWorld(), 0);
+	const colony::Sim* Sim = Bridge ? Bridge->GetSim() : nullptr;
+	if (!Sim || !PC || !PC->PlayerCameraManager)
+	{
+		return;
+	}
+	constexpr float NameWithinCm = 2500.0f;
+	constexpr float SmallestAtCm = 8000.0f;
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	const ImGuiViewport* Viewport = ImGui::GetMainViewport();
+	ImDrawList* Draw = ImGui::GetForegroundDrawList();
+	ImFont* Font = ImGui::GetFont();
+	const std::vector<std::string>& Factions = Sim->raids().state().factions;
+	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
+	{
+		if (!View.ally || View.dead || View.category != colony::ThingCategory::Pawn)
+		{
+			continue;
+		}
+		const FVector Head = FightSimToWorldUnits(*Bridge, View.x, View.y, View.z + (View.downed ? 0.7f : 2.0f));
+		FVector2D Screen;
+		if (!PC->ProjectWorldLocationToScreen(Head, Screen, true))
+		{
+			continue;
+		}
+		const float Away = static_cast<float>(FVector::Dist(Eye, Head));
+		const float Size = FMath::Lerp(11.0f, 6.0f, FMath::Clamp(Away / SmallestAtCm, 0.0f, 1.0f)) * Scale;
+		const ImVec2 Tip(Viewport->Pos.x + static_cast<float>(Screen.X), Viewport->Pos.y + static_cast<float>(Screen.Y));
+		const ImVec2 Left(Tip.x - Size, Tip.y - Size * 1.2f);
+		const ImVec2 Right(Tip.x + Size, Tip.y - Size * 1.2f);
+		const ImU32 Blue = IM_COL32(70, 165, 255, 240);
+		if (!View.downed)
+		{
+			Draw->AddTriangleFilled(Tip, Left, Right, Blue);
+		}
+		Draw->AddTriangle(Tip, Left, Right, View.downed ? Blue : IM_COL32(255, 255, 255, 230), 1.6f * Scale);
+		++AllyMarksDrawn;
+		// RaidState: a faction's id is its place in the list + 2.
+		if (Away > NameWithinCm || View.faction < 2 || View.faction - 2 >= Factions.size())
+		{
+			continue;
+		}
+		const colony::Def* Faction = Sim->defs().find("Factions", Factions[View.faction - 2]);
+		if (!Faction)
+		{
+			continue;
+		}
+		const std::string Name = Faction->label();
+		const float TextSize = ImGui::GetFontSize() * 0.85f;
+		const ImVec2 Extent = Font->CalcTextSizeA(TextSize, FLT_MAX, 0.0f, Name.c_str());
+		const ImVec2 At(Tip.x - Extent.x * 0.5f, Left.y - Extent.y - 2.0f * Scale);
+		Draw->AddText(Font, TextSize, ImVec2(At.x + 1.0f, At.y + 1.0f), IM_COL32(0, 0, 0, 210), Name.c_str());
+		Draw->AddText(Font, TextSize, At, IM_COL32(170, 215, 255, 255), Name.c_str());
+	}
+}
+
 // Stealth marks (docs/design/stealth.md): a yellow "?" over an enemy that is suspicious, a red "!" for a moment when
 // one is alerted. Nothing over one that is unaware, or over your own side.
 void UFightSubsystem::DrawAlertMarks(float Scale)
@@ -4613,7 +4676,7 @@ void UFightSubsystem::DrawAlertMarks(float Scale)
 	ImFont* Font = ImGui::GetFont();
 	for (const colony::ThingView& View : Bridge->GetCurrentSnapshot().things)
 	{
-		if (View.category != colony::ThingCategory::Pawn || !View.fighting || View.faction == 1 || View.dead || View.downed)
+		if (View.category != colony::ThingCategory::Pawn || !View.fighting || View.faction == 1 || View.ally || View.dead || View.downed)
 		{
 			continue;
 		}

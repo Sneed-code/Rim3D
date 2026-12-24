@@ -4,6 +4,7 @@
 #include "Subsystems/WorldSubsystem.h"
 
 #include "ColonySim/Defs.h"
+#include "ColonySim/SkyWeather.h"
 
 #include "SkySubsystem.generated.h"
 
@@ -95,6 +96,10 @@ struct FLookConfig
 	float FogClearDensity = 0.006f;
 	float FogSightDensity = 0.3f;
 	float FogRainDensity = 0.02f;
+	/** Rain haze (Gfx.RainHaze, docs/design/ground-surface.md): extra density per rain rate, and the share of the ground
+	 *  mist that hangs low in rain and over wet ground, both times the graphics level (Off 0, Low half, High all). */
+	float FogRainHaze = 0.08f;
+	float FogRainMist = 0.5f;
 	float FogMaxDensity = 0.6f;
 	float FogHeightFalloff = 0.08f;
 	float FogStartDistanceCm = 500.0f;
@@ -132,6 +137,32 @@ struct FLookConfig
 	float StarBrightness = 0.6f;
 	float StarLatitudeDeg = 5.0f;
 	float StarCloudCut = 0.85f;
+
+	/** Tropical clouds, storms and air ("tropicalSky", docs/design/tropical-sky.md): how the light goes through the clouds, how
+	 *  finely they are marched, how bright lightning is, and the mist's and the canopy light's strengths. */
+	float CloudPhaseForward = 0.6f;
+	float CloudPhaseBack = -0.2f;
+	float CloudPhaseBlend = 0.4f;
+	float CloudMultiContribution = 1.4f;
+	float CloudMultiOcclusion = 0.1f;
+	float CloudMultiEccentricity = 0.5f;
+	float CloudSamplesLow = 0.75f;
+	float CloudSamplesHigh = 1.5f;
+	float CloudSamplesEpic = 2.5f;
+	float CloudDriftMetres = 9.0f;
+	float StormBoltShare = 0.25f;
+	float StormFlashStops = 3.0f;
+	float StormFlashCloud = 2.5f;
+	float StormFlashHaze = 0.12f;
+	FLinearColor StormAirLight = FLinearColor(0.42f, 0.36f, 0.3f);
+	float MistLies = 3.0f;
+	float MistWindFloor = 0.35f;
+	float MistDampGain = 1.3f;
+	float SteamMist = 0.35f;
+	float SteamHaze = 0.02f;
+	float ShaftExtinction = 3.0f;
+	float ShaftSun = 2.0f;
+	float ShaftSky = 0.35f;
 
 	// Film and lens.
 	float FilmSlope = 0.88f;
@@ -189,6 +220,8 @@ struct FSkyState
 	float GroundLux = 0.0f;
 	float ExposureEV = 15.0f;
 	float FogDensity = 0.0f;
+	/** How many times quicker than data/look.json's heightFalloff the fog thins with height: over 1 for mist that lies low. */
+	float FogLies = 1.0f;
 	/** The ground mist layer's density (0: none), the stars' brightness (0 by day) and the sky's turn (radians: the local sidereal angle). */
 	float MistDensity = 0.0f;
 	float StarBrightness = 0.0f;
@@ -273,6 +306,20 @@ public:
 	int32 GetRoofedHidden() const { return RoofedHidden; }
 	/** Lightning flashes since the sim started or loaded. */
 	int32 GetFlashes() const { return Flashes; }
+	/** How far off the last flash was, km, and the seconds its thunder takes to get here; negative before the first, and with the
+	 *  engine's simple clouds (Sky.Storms 0), where a flash has no place. */
+	float GetLastFlashKm() const { return LastFlashKm; }
+	float GetThunderDelay() const;
+	/** The weather's place in the sky: storms coming and going, the haze after rain (for sound and the HUD). */
+	const colony::SkyScene& GetScene() const { return Scene; }
+	/** The Sky.Storms step in use: 0 the engine's simple clouds, 1 Low, 2 High, 3 High at Look.Quality 3. */
+	int32 GetStormLevel() const;
+	int32 GetLightShaftLevel() const;
+	/** True while the storm clouds' own material is drawn (false: Off, or the SkyArt step has not run). */
+	bool AreStormCloudsDrawn() const { return bStormClouds; }
+	/** 0 to 1: how much canopy is over the camera, and how strongly sun shafts show in it now. */
+	float GetCanopyShare() const { return CanopyShare; }
+	float GetShaftShare() const { return ShaftShare; }
 	/** The lightning light's intensity right now (0 between flashes). */
 	float GetFlashIntensity() const { return FlashIntensity; }
 	/** The centre of the block of air the precipitation fills, world units. */
@@ -337,6 +384,17 @@ private:
 	void ApplyQuality(int32 Level);
 	void ApplyWetness(const colony::Sim& Sim, float GameSeconds, float RealDelta);
 	void UpdateLightning(const colony::Sim& Sim, float RealDelta);
+	// SkySubsystemStorms.cpp.
+	void BuildStormClouds();
+	void ApplyStormLevel(int32 Level);
+	void UpdateStormClouds(const colony::Sim& Sim, const USimSubsystem& Source, float Delta);
+	void AdjustAir(FSkyState& Next) const;
+	/** Sky.StormAt: a thunderstorm drawn on its way at that distance, whatever the sim's weather (for pictures and tests). */
+	void ShowStormAt(const colony::Sim& Sim);
+	void UpdateCanopyShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta);
+	void StartStormFlash();
+	void UpdateStormLightning(float RealDelta);
+	float StormFlashEnvelope() const;
 	void UpdatePrecipitation(const colony::Sim& Sim, USimSubsystem& Source, float Delta);
 	UInstancedStaticMeshComponent* MakeInstanced(UStaticMesh* Mesh);
 	UStaticMesh* MakeBox(float X, float Y, float Z, const FLinearColor& Color);
@@ -362,6 +420,11 @@ private:
 	TObjectPtr<UVolumetricCloudComponent> Clouds;
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> CloudMaterial;
+	/** The tropical clouds (SkyArt commandlet): light marched through them, or taken from their shadow map (Low). */
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> StormMaterial;
+	UPROPERTY()
+	TObjectPtr<UMaterialInstanceDynamic> StormLowMaterial;
 	UPROPERTY()
 	TObjectPtr<UPostProcessComponent> Exposure;
 	/** The star dome: a huge sphere round the camera with the star map (made by the SkyArt commandlet; none without it). */
@@ -414,6 +477,27 @@ private:
 	void UpdateIndoorShare(const colony::Sim& Sim, const USimSubsystem& Source, float RealDelta);
 
 	FSkyState State;
+	colony::SkyScene Scene;
+	bool bStormClouds = false;
+	int32 AppliedStormLevel = -1;
+	float StormLayerBottomKm = -1.0f;
+	float StormLayerTopKm = -1.0f;
+	/** How far the clouds have drifted (km), and the map's middle in the world (km). */
+	FVector CloudDrift = FVector::ZeroVector;
+	FVector CloudCentre = FVector::ZeroVector;
+	/** The flash going on: its place in the world (km, z its height), and what it lights. */
+	FVector FlashPlace = FVector::ZeroVector;
+	float FlashRadiusKm = 1.0f;
+	float FlashPeakLux = 0.0f;
+	float FlashPeakLuminance = 0.0f;
+	float LastFlashKm = -1.0f;
+	int32 FlashStrokes = 1;
+	bool bFlashToGround = false;
+	bool bFlashLit = false;
+	float CanopyShare = 0.0f;
+	float CanopyWanted = 0.0f;
+	float CanopyCheckIn = 0.0f;
+	float ShaftShare = 0.0f;
 	TArray<FDrop> Rain;
 	TArray<FDrop> Snow;
 	TArray<FSplash> Splashes;

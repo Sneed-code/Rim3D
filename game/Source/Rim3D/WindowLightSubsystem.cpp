@@ -7,13 +7,17 @@
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
+#include "LightView.h"
 #include "SimSubsystem.h"
 
+#include "ColonySim/DrawBudget.h"
 #include "ColonySim/Lights.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Windows.h"
+
+#include <vector>
 
 namespace
 {
@@ -111,18 +115,14 @@ void UWindowLightSubsystem::Tick(float DeltaTime)
 	{
 		FVector Position;
 		FVector Inward;
-		double Distance;
+		uint64 Key;
 	};
 	TArray<FWinCandidate> Candidates;
 	const colony::Map& Map = Sim.map();
 	const colony::Lights& SimLights = Sim.lights();
 	const colony::WindowNumbers& Numbers = Sim.windows().numbers();
 	const float MidCm = (static_cast<float>(Numbers.sillDm) + static_cast<float>(Numbers.lintelDm)) * 5.0f;
-	FVector Camera = FVector::ZeroVector;
-	if (const APlayerCameraManager* CameraManager = UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0))
-	{
-		Camera = CameraManager->GetCameraLocation();
-	}
+	const FLightView Seen(UGameplayStatics::GetPlayerCameraManager(GetWorld(), 0));
 	const float Sky = SimLights.skyGlow();
 	if (Sky > 0.01f)
 	{
@@ -158,14 +158,23 @@ void UWindowLightSubsystem::Tick(float DeltaTime)
 			FWinCandidate Candidate;
 			Candidate.Position = Base + FVector(0.0, 0.0, MidCm) + Inward * (WinWallHalfCm + 2.0);
 			Candidate.Inward = Inward;
-			Candidate.Distance = FVector::DistSquared(Candidate.Position, Camera);
+			Candidate.Key = static_cast<uint64>(entt::to_integral(View.id));
 			Candidates.Add(Candidate);
 		}
-		Candidates.Sort([](const FWinCandidate& A, const FWinCandidate& B) { return A.Distance < B.Distance; });
 	}
 
-	const int32 Wanted = FMath::Clamp(GWinMaxLights.GetValueOnGameThread(), 0, Lights.Num());
-	const int32 ShadowCount = FMath::Max(0, GWinShadowLights.GetValueOnGameThread());
+	// The nearest get the lights; each keeps its own while it has one, and they fade in and out (docs/design/big-bases.md).
+	std::vector<colony::draw::LightWant> Wants;
+	Wants.reserve(static_cast<size_t>(Candidates.Num()));
+	for (const FWinCandidate& Candidate : Candidates)
+	{
+		Wants.push_back({Candidate.Key, static_cast<float>(FVector::Dist(Candidate.Position, Seen.Camera) * 0.01), Seen.CanSee(Candidate.Position, WinLightReachCm), true});
+	}
+	if (static_cast<int32>(LightBudget.slots().size()) != Lights.Num())
+	{
+		LightBudget.reset(Lights.Num());
+	}
+	LightBudget.update(Wants, GWinMaxLights.GetValueOnGameThread(), GWinShadowLights.GetValueOnGameThread(), DeltaTime);
 	const float Opening = 70.0f;
 	const float Tall = FMath::Max(20.0f, (static_cast<float>(Numbers.lintelDm) - static_cast<float>(Numbers.sillDm)) * 10.0f - 10.0f);
 	const float Candelas = FMath::Max(0.0f, GWinLightCd.GetValueOnGameThread()) * Sky;
@@ -177,7 +186,8 @@ void UWindowLightSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
-		if (I >= Wanted || I >= Candidates.Num())
+		const colony::draw::LightSlot& Held = LightBudget.slots()[static_cast<size_t>(I)];
+		if (Held.want < 0)
 		{
 			if (Light->IsVisible())
 			{
@@ -185,12 +195,12 @@ void UWindowLightSubsystem::Tick(float DeltaTime)
 			}
 			continue;
 		}
-		const FWinCandidate& Candidate = Candidates[I];
+		const FWinCandidate& Candidate = Candidates[Held.want];
 		Light->SetWorldLocationAndRotation(Candidate.Position, Candidate.Inward.Rotation());
 		Light->SetSourceWidth(Opening);
 		Light->SetSourceHeight(Tall);
-		Light->SetIntensity(Candelas);
-		Light->SetCastShadows(I < ShadowCount);
+		Light->SetIntensity(Candelas * Held.shown * Held.shown);
+		Light->SetCastShadows(Held.shadows);
 		if (!Light->IsVisible())
 		{
 			Light->SetVisibility(true);

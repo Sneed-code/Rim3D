@@ -537,3 +537,28 @@ TEST_CASE("looks: hand-held gear sits where the body's hands are and grows half 
     DefDatabase empty;
     CHECK(gearSizeFor(empty, 0.9f).size == doctest::Approx(0.95f));
 }
+
+TEST_CASE("looks: a pawn's look in the snapshot stays equal until something about it changes") {
+    // The drawing keeps what it worked out from a look for as long as this comparison holds (docs/design/crowd-fps.md).
+    const auto defs = looksTestDefs();
+    Sim sim(looksCrashlanded(), defs);
+    Snapshot before;
+    Snapshot after;
+    sim.writeSnapshot(before);
+    for (int i = 0; i < 5; ++i) {
+        sim.step();
+    }
+    sim.writeSnapshot(after);
+    CHECK(!before.looks.empty());
+    CHECK(before.looks == after.looks);
+
+    PawnLooksView look = before.looks.front();
+    look.creator += "x";
+    CHECK(!(look == before.looks.front()));
+    look = before.looks.front();
+    look.scars.push_back(LooksMark{});
+    CHECK(!(look == before.looks.front()));
+    look = before.looks.front();
+    look.eyes.b += 0.25f;
+    CHECK(!(look == before.looks.front()));
+}

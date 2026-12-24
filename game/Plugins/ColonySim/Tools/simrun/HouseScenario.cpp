@@ -317,7 +317,7 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
         sim.writeSnapshot(snapshot);
         out.clear();
         for (const ThingView& t : snapshot.things) {
-            if (t.category != ThingCategory::Building) {
+            if (t.category != ThingCategory::Building || t.unowned) {  // a place to explore is nobody's
                 continue;
             }
             Count& c = out[{defs->get(t.def).defName(), t.level}];
@@ -580,8 +580,9 @@ int run(uint64_t seed, int mapSize, double days, std::shared_ptr<const DefDataba
     int blocksDown = 0;
     int blocksElsewhere = 0;
     for (const auto [item, thing, pos, stack] : sim.things().registry().view<const Thing, const Position, const StackCount>().each()) {
-        (void)item;
-        if (thing.category != ThingCategory::Item || (thing.def != clothDef && thing.def != blocksDef)) {
+        // Not what lies in a place to explore that turned up meanwhile (SiteSystem): it isn't the colony's to haul.
+        if (thing.category != ThingCategory::Item || (thing.def != clothDef && thing.def != blocksDef) ||
+            sim.things().registry().all_of<Forbidden>(item)) {
             continue;
         }
         const ZoneId zone = sim.zones().zoneAt(cellOf(pos));

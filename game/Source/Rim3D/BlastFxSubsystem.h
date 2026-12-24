@@ -129,6 +129,13 @@ public:
 	/** A rocket's trail along From -> To as if it had just flown it in `Seconds` (the smoke test pictures the trail). */
 	void AddTrailForTest(const FVector& From, const FVector& To, float Seconds);
 
+	/**
+	 * A puff of smoke off a body hot from atmospheric entry (UEntryFxSubsystem, docs/design/entry-fx.md): the photographed
+	 * smoke, `StartCm` across swelling to `EndCm` over `Life` seconds as it thins, drifting at `Velocity` (cm/s) and on the
+	 * wind, its first moments lit orange from below by the hull's `Glow` (0 to 1).
+	 */
+	void AddEntrySmoke(const FVector& At, const FVector& Velocity, float StartCm, float EndCm, float Life, float Opacity, const FLinearColor& Tint, float Glow);
+
 	/** A puff of dust behind a piece of debris in flight (UShooterFeelSubsystem calls it). */
 	void AddDebrisTrail(const FVector& At, float SizeCm);
 

@@ -78,5 +78,7 @@ rainy night, and `Wet.Override 1` against `Wet.Override 0` on a house with a roo
 
 ## Later
 
-Drips from eaves and puddles that grow in hollows; rain streaks running down upright faces; wet clothes clinging;
+Drips from eaves (puddles that grow in hollows: [ground-surface.md](ground-surface.md)); rain streaks running down upright faces; wet clothes clinging;
 snow lying on roofs and furniture (snow on the ground is USnowSubsystem's); people drying faster by a fire.
+
+The same commandlet adds the wear of bases (rain streaks, moss, rust): [base-wear.md](base-wear.md).

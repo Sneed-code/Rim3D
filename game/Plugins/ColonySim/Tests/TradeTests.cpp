@@ -224,7 +224,11 @@ TEST_CASE("Trade: a ship arrives with stock and silver, stays 16 hours and leave
     CHECK(snapshot.visits[0].faction == "FrayCompact");
     CHECK(snapshot.visits[0].kind == static_cast<uint8_t>(VisitKind::Orbital));
     CHECK_FALSE(snapshot.visits[0].stock.empty());
-    CHECK(snapshot.goodwill.size() == trdDefs()->idsOfKind("Factions").size());
+    size_t known = 0;  // every faction but a secret one (the main story's Vigil)
+    for (const DefId faction : trdDefs()->idsOfKind("Factions")) {
+        known += trdDefs()->get(faction).flag("secret") ? 0 : 1;
+    }
+    CHECK(snapshot.goodwill.size() == known);
     // It goes when its time is up.
     sim.stepMany(16 * 3600 + 30);
     CHECK(sim.trade().find(id) == nullptr);
@@ -768,4 +772,22 @@ TEST_CASE("Comms: an ally sends a caravan when asked, for goodwill, with a coold
         caravan = caravan || (v.kind == VisitKind::Caravan && v.faction == "FrayCompact");
     }
     CHECK(caravan);
+}
+
+TEST_CASE("Trade: what only a trader has does come: advanced components, neutroamine and now and then a Sleeper shard") {
+    Sim sim = trdSim();
+    int shards = 0;
+    int spacer = 0;
+    int neutroamine = 0;
+    for (int i = 0; i < 40; ++i) {
+        const Visit* ship = trdShip(sim, "ExoticGoods");
+        TRD_REQUIRE(ship != nullptr);
+        shards += trdStock(*ship, "SleeperShard");
+        spacer += trdStock(*ship, "ComponentSpacer") >= 3 ? 1 : 0;
+        neutroamine += trdStock(*ship, "Neutroamine") >= 100 ? 1 : 0;
+    }
+    CHECK(spacer == 40);
+    CHECK(neutroamine == 40);
+    CHECK(shards >= 1);
+    CHECK(shards <= 20);  // rare
 }

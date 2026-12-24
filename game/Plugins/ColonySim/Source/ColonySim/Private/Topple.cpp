@@ -291,6 +291,9 @@ bool ToppleSystem::push(Entity building, float dirX, float dirY, float joules, u
     Toppled lies;
     float lever = 0.0f;
     float top = 0.0f;
+    if (!things_.registry().valid(building)) {
+        return false;  // a guard robot's shape, not a building
+    }
     const float need = tipEnergy(building, dirX, dirY, &lies, &lever, &top);
     if (need < 0.0f || joules < need) {
         return false;

@@ -15,6 +15,7 @@ namespace colony {
 
 class ArtillerySystem;
 class CombatSystem;
+class CommanderSystem;
 class Construction;
 class DefDatabase;
 class FuelSystem;
@@ -36,9 +37,9 @@ struct GameTime;
 // routed raiders run off the map. The colony answers with the alarm: when a colonist spots an enemy
 // (or the player sounds it), every colonist does what its defense role says.
 //
-// Unreal does not include this header: it reads `alarm`, `squads`, `defenseRole` and the fighter
-// fields from the snapshot, and sends StartRaidCommand, SoundAlarmCommand, SetDefenseRoleCommand
-// and MarkShelterCommand.
+// Unreal reads `alarm`, `squads`, `defenseRole` and the fighter fields from the snapshot and sends StartRaidCommand,
+// SoundAlarmCommand, SetDefenseRoleCommand and MarkShelterCommand; only the Defence window (DefensePanelSubsystem.cpp)
+// includes this header, for checkRole, checkShelter and the plans.
 
 // What a colonist does when the alarm sounds (game design doc, "Defense plans replace drafting").
 enum class DefenseRole : uint8_t {
@@ -142,6 +143,7 @@ struct Squad {
     CellPos target;
     int64_t nextThink = 0;
     std::vector<Entity> members;  // in id order; the dead and those that left are dropped
+    bool standDown = false;  // its fight is over: AllySystem gives its people their orders. Set again by it after a load, so not saved here
 };
 
 // A raid that waits for an hour of the day (a night attack), started with the command's strategy then.
@@ -297,16 +299,38 @@ public:
 
     const RaidRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // What a siege needs to build its camp, man its mortars and load them (null: sieges can't start).
     void setSiegeParts(Construction* construction, ArtillerySystem* artillery, FuelSystem* fuel) {
         construction_ = construction;
         artillery_ = artillery;
         fuel_ = fuel;
     }
+    // Big raids fight under a commander (Commander.h), which gives their pawns their orders (null: none do).
+    void setCommander(CommanderSystem* commander) { commander_ = commander; }
+    // The raid pulls out: it gives up at its next look, whatever time it had left.
+    void withdraw(uint32_t squad);
+    // The player's allies (Allies.h). Standing down: the squad gets no more orders here until it is told to go or fight on.
+    void standDown(uint32_t squad, bool on);
+    // `pawn` lifts its downed comrade and carries it off the map.
+    void carryOff(Entity pawn, Entity comrade);
+    // People of `faction` whose squad is gone walk off the map together. The new squad's id.
+    uint32_t homeSquad(const std::string& faction, const std::vector<Entity>& pawns);
     // Gives a new raider its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // Dresses a new raider for the weather once it has its kind's clothes on (Sim::dressForCold).
     void setColdDresser(std::function<void(Entity)> dresser) { coldDresser_ = std::move(dresser); }
+    // Cells nobody runs to for shelter, whatever roof they have (SiteSystem::unsafe).
+    void setUnsafe(std::function<bool(CellPos)> unsafe) { unsafe_ = std::move(unsafe); }
+    // Whether an able enemy or a brood mound is within `radius` of a point (what shelterDangers counts, worked out once a
+    // step). forgetDangers: the sim calls it at the start of every step, so a look between steps can't change one.
+    bool dangerNear(float x, float y, float radius);
+    // The same for a place away from home: further than `sightRange` from the middle of the colony (known since its first alarm).
+    bool farFromHomeInDanger(float x, float y, float radius);
+    void forgetDangers() { dangersKnown_ = false; }
+    // Places nobody runs for shelter to, and leaves at once: far too hot for that pawn, like a burning house.
+    void setTooHot(std::function<bool(Entity, CellPos)> tooHot) { tooHot_ = std::move(tooHot); }
     // The scenario's trait-point pool (-1: backstories): people made here follow it, all points spent.
     void setTraitPoints(int points) { traitPoints_ = points; }
     // A bullet or blow hurt `victim` (CombatSystem's hurt hook): a routed raider caught by its attacker fights back.
@@ -381,11 +405,16 @@ public:
 
     // A pawn walks off the map for good (its gear goes with it): a PawnLeftMap event, then it is destroyed.
     void leaveMap(Entity pawn);
+    // Takes a pawn off the map with all it has, without a word.
+    void removeForGood(Entity pawn);
     // Call before a thing is destroyed: it leaves its squad.
     void forget(Entity thing);
     // A Faction id for a Factions def: the same def always gets the same id.
     FactionId factionId(const std::string& faction);
     DefenseRole roleOf(Entity pawn) const;
+    // The same checks as setRole and markShelter, changing nothing: what the defence window shows.
+    bool checkRole(Entity pawn, DefenseRole role, bool hasSpot, CellPos spot, std::string& error) const;
+    bool checkShelter(CellPos cell, std::string& error) const;
     // Too hungry or tired to answer the alarm (`RaidRules::alarmEatBelow`, `alarmSleepBelow`): it is let off to eat or sleep, unless an enemy that can see it is
     // within `keepWorkingRadius`.
     bool excusedToEat(Entity pawn) const;
@@ -442,7 +471,6 @@ private:
     bool findBreach(const Squad& squad, CellPos from, CellPos& wall, CellPos& approach) const;
     bool blockedFromColony(CellPos from, CellPos target) const;
     bool colonyWalledOff();
-    void removeForGood(Entity pawn);
     void leaveAtEdge(Squad& squad);
     void thinkAlarm();
     void thinkAdaptation();
@@ -477,11 +505,17 @@ private:
     std::vector<float> marketValue_;  // per def id
     std::vector<float> armor_;        // per def id: gear.mitigation.sharp / 50 of armour
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
+    std::function<bool(CellPos)> unsafe_;
+    std::vector<std::pair<float, float>> dangers_;  // cache: shelterDangers this step
+    bool dangersKnown_ = false;
+    std::function<bool(Entity, CellPos)> tooHot_;
     int traitPoints_ = -1;
     uint64_t cornered_ = 0;
     std::vector<std::pair<Entity, Entity>> underFire_;  // (colonist, attacker) hurt this step; emptied by takeFire
+    CommanderSystem* commander_ = nullptr;
     Construction* construction_ = nullptr;
     ArtillerySystem* artillery_ = nullptr;
     FuelSystem* fuel_ = nullptr;

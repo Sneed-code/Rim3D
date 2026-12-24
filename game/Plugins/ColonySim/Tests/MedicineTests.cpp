@@ -406,6 +406,79 @@ TEST_CASE("Medicine: a doctor tends a bleeding, downed colonist where it lies, t
     CHECK_FALSE(std::any_of(log.events.begin(), log.events.end(), [](const Event& e) { return e.type == EventType::CommandFailed; }));
 }
 
+TEST_CASE("Medicine: nobody walks to the downed beside a brood mound, and they do once it is gone") {
+    // The doctors of a colony of 100 went one after another to people lying at a brood 250 m off (soak, 384 seed 7 day 2).
+    Sim sim = medSim();
+    sim.mentalBreaks().setNatural(false);
+    sim.things().spawn("HospitalBed", CellPos{20, 20, 0});
+    const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{44, 44, 0});
+    const Entity mound = sim.things().spawn("Hive", CellPos{54, 54, 0});
+    MED_REQUIRE(mound != kNoEntity);
+    sim.step();
+    medDownBleeding(sim, patient);
+    sim.step();
+    MED_REQUIRE(sim.health().urgentlyNeedsTending(patient));
+    sim.things().spawn("MealSurvivalPack", CellPos{14, 14, 0}, 5);
+    MED_REQUIRE(sim.things().registry().all_of<Needs>(patient));
+    sim.things().registry().emplace_or_replace<Colonist>(patient);
+    sim.things().registry().get<Needs>(patient).food = 0.05f;  // nor to feed it
+    CHECK(sim.jobs().tooRiskyToReach(doctor, patient));
+    CHECK_FALSE(sim.jobs().tooRiskyToReach(patient, patient));
+    MedLog log;
+    const auto went = [&] { return log.job(JobType::TendPatient, doctor) != nullptr || log.job(JobType::Rescue, doctor) != nullptr || log.job(JobType::FeedPatient, doctor) != nullptr; };
+    CHECK_FALSE(medRunUntil(sim, log, 200, went));
+    sim.things().destroy(mound);
+    CHECK(medRunUntil(sim, log, 200, went));
+}
+
+TEST_CASE("Medicine: nobody fetches things lying beside an enemy far from home, unless ordered or once it is gone") {
+    // A colony of 100 went 140 m, one after another, for the bodies and bows in front of a temple's guards (soak, 384 seed 7 day 1).
+    Sim sim(SimSettings{7, 192, 0, 0, true}, medDefs());
+    sim.things().spawn("Bed", CellPos{22, 22, 0});
+    const Entity pawn = sim.things().spawn("Human", CellPos{20, 20, 0});
+    sim.jobs().addWorker(pawn);
+    for (int h = 0; h < 24; ++h) {
+        sim.submit(SetScheduleCommand{pawn, h, ScheduleKind::Work});
+    }
+    sim.submit(CreateStockpileCommand{CellRect{24, 24, 4, 4, 0}});
+    // The colony knows where its middle is since its first alarm.
+    sim.submit(SoundAlarmCommand{true});
+    sim.step();
+    sim.submit(SoundAlarmCommand{false});
+    sim.step();
+    const Entity mound = sim.things().spawn("Hive", CellPos{140, 100, 0});
+    const Entity far = sim.things().spawn("Steel", CellPos{130, 100, 0}, 10);
+    const Entity near = sim.things().spawn("Steel", CellPos{40, 20, 0}, 10);
+    const bool made = mound != kNoEntity && far != kNoEntity && near != kNoEntity;
+    CHECK(made);
+    if (!made) {
+        return;
+    }
+    const auto fetches = [&](Entity item, int steps) {
+        for (int i = 0; i < steps; ++i) {
+            sim.step();
+            const Job& job = sim.things().registry().get<Worker>(pawn).job;
+            if (job.type == JobType::HaulToCell && job.thing == item) {
+                return true;
+            }
+        }
+        return false;
+    };
+    CHECK(fetches(near, 60));
+    CHECK_FALSE(fetches(far, 600));
+
+    // The player's order is carried out all the same.
+    sim.submit(PrioritizeWorkCommand{pawn, CellPos{130, 100, 0}, {}});
+    CHECK(fetches(far, 10));
+    sim.jobs().interrupt(pawn, "test");
+    sim.things().registry().remove<ForcedWork>(pawn);
+    CHECK_FALSE(fetches(far, 120));
+
+    sim.things().destroy(mound);
+    CHECK(fetches(far, 200));
+}
+
 TEST_CASE("Medicine: without medicine, or when the patient wants none, the doctor tends by hand") {
     for (const char* care : {"Best", "NoMedicine"}) {
         Sim sim = medSim();
@@ -513,6 +586,96 @@ TEST_CASE("Medicine: a patient on its feet stands still while the doctor works o
     MED_REQUIRE(medRunUntil(sim, log, 3000, [&] { return log.type(EventType::PawnTended) != nullptr; }));
     CHECK(sim.stats().repaths <= 1);  // caught up with and then done in one go
     CHECK(medRunUntil(sim, log, 3000, [&] { return sim.things().spawned(steel) && medCell(sim, steel).x <= 3; }));
+}
+
+TEST_CASE("Medicine: a doctor whose hands barely work tends slowly, but not for half a day") {
+    // At 2% it took eleven hours, and the patient stood still for it, too hungry to stand (soak, tropical swamp 256 seed 6 day 3).
+    Sim sim = medSim();
+    const Entity doctor = medColonist(sim, CellPos{10, 10, 0});
+    const Entity patient = medPatient(sim, CellPos{12, 10, 0});
+    sim.step();
+    // Bruise after bruise on both arms, until they hardly do anything.
+    for (int i = 0; i < 60 && sim.health().capacityValue(doctor, "Manipulation") >= 0.04f; ++i) {
+        medHit(sim, doctor, "Blunt", 1.0f, "left arm");
+        medHit(sim, doctor, "Blunt", 1.0f, "right arm");
+    }
+    medHit(sim, patient, "Cut", 10.0f, "right arm");
+    sim.step();
+    const float hands = sim.health().capacityValue(doctor, "Manipulation");
+    CAPTURE(hands);
+    MED_REQUIRE((hands > 0.0f && hands < 0.04f));
+    MedLog log;
+    const Job& job = sim.things().registry().get<Worker>(doctor).job;
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return job.type == JobType::TendPatient && job.thing == patient && job.progress > 0.0f; }));
+    const float before = job.progress;
+    sim.stepMany(100);
+    CHECK(job.type == JobType::TendPatient);
+    CHECK(job.progress - before >= 6.9f);  // a tenth of full speed, less for the dark
+}
+
+TEST_CASE("Medicine: a patient on bed rest and somebody who is down get their rest too") {
+    // They only grew more tired: a prisoner healing in bed was at no rest at all for a day (soak, 256 seed 51 day 10).
+    Sim sim = medSim();
+    MED_REQUIRE(sim.things().spawn("Bedroll", CellPos{20, 20, 0}) != kNoEntity);
+    const Entity patient = medPatient(sim, CellPos{20, 20, 0});
+    const Entity down = medPatient(sim, CellPos{30, 30, 0});
+    sim.step();
+    entt::registry& reg = sim.things().registry();
+    MedLog log;
+    medHit(sim, patient, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(patient, 0.5f);
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return reg.get<Worker>(patient).job.type == JobType::BedRest && reg.get<Worker>(patient).job.step >= 1; }));
+    medDownBleeding(sim, down);
+    sim.health().tendAll(down, 1.0f);
+    sim.stepMany(5);
+    MED_REQUIRE(sim.health().incapacitated(down));
+    for (const Entity pawn : {patient, down}) {
+        Needs& needs = reg.get_or_emplace<Needs>(pawn);
+        needs.food = 1.0f;
+        needs.rest = 0.3f;
+    }
+    sim.stepMany(600);
+    CHECK(sim.health().incapacitated(down));
+    CHECK(reg.get<Needs>(patient).rest > 0.3f);
+    CHECK(reg.get<Needs>(down).rest > 0.3f);
+}
+
+TEST_CASE("Medicine: a patient walking over a bed doesn't lie down on top of whoever is in it, and a shared booking goes back to who is left") {
+    Sim sim = medSim();
+    MED_REQUIRE(sim.things().spawn("Bedroll", CellPos{20, 20, 0}) != kNoEntity);
+    sim.things().spawn("MealSurvivalPack", CellPos{14, 14, 0}, 20);
+    const Entity first = medPatient(sim, CellPos{20, 20, 0});
+    const Entity second = medPatient(sim, CellPos{30, 30, 0});
+    sim.step();
+    entt::registry& reg = sim.things().registry();
+    MedLog log;
+    medHit(sim, first, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(first, 0.5f);
+    const auto resting = [&](Entity pawn) { return reg.get<Worker>(pawn).job.type == JobType::BedRest && reg.get<Worker>(pawn).job.step >= 1; };
+    MED_REQUIRE(medRunUntil(sim, log, 600, [&] { return resting(first); }));
+    const CellPos bed = reg.get<Worker>(first).job.cell;
+    const JobTarget booking{kNoEntity, bed};
+    CHECK(sim.jobs().reservedBy(booking) == first);
+
+    // The second one is hurt too, just as it steps over the bed.
+    medHit(sim, second, "Blunt", 12.0f, "torso");
+    sim.health().tendAll(second, 0.5f);
+    sim.jobs().interrupt(second, "test");
+    reg.get<Position>(second) = reg.get<Position>(first);
+    const bool onTop = medRunUntil(sim, log, 120, [&] { return resting(second) && reg.get<Worker>(second).job.cell == bed; });
+    CHECK_FALSE(onTop);
+    MED_REQUIRE(resting(first));
+
+    // Two jobs on one place, as an old save can have them: when the later one ends, the place is still the first one's.
+    sim.jobs().interrupt(second, "test");
+    reg.get<Worker>(second).job = reg.get<Worker>(first).job;
+    reg.get<Worker>(second).job.startedAt += 1;
+    std::shared_ptr<const DefDatabase> defs = medDefs();
+    SaveLoadResult again = loadSim(saveSim(sim), defs);
+    MED_REQUIRE(again.sim != nullptr);
+    CHECK(again.sim->jobs().reservedBy(booking) == second);
+    again.sim->jobs().interrupt(second, "test");
+    CHECK(again.sim->jobs().reservedBy(booking) == first);
 }
 
 TEST_CASE("Medicine: with no hospital bed the downed go to an ordinary free bed, and a hospital bed is not slept in") {

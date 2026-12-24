@@ -109,6 +109,9 @@ public:
     // lifts the mood while the work goes on (docs/design/skills.md). Without one, no work thoughts.
     void setActiveSkill(std::function<std::string(Entity)> activeSkill) { activeSkill_ = std::move(activeSkill); }
 
+    // People in a pod or a casket: their mood stands still (Facilities.h).
+    void setPaused(std::function<bool(Entity)> paused) { paused_ = std::move(paused); }
+
     const MoodRules& rules() const { return rules_; }
     // The mood the pawn is heading for (not clamped to the 0 to 100 scale), or its base if it has none.
     float target(Entity pawn, int64_t now) const;
@@ -202,6 +205,7 @@ private:
     std::vector<StagedThought> staged_;
     std::vector<Situation> situations_;
     std::function<float()> wealthFn_;
+    std::function<bool(Entity)> paused_;
     float wealth_ = 0.0f;
     int64_t wealthAt_ = -1;
     mutable std::map<std::string, std::vector<TraitDegree>, std::less<>> traitDegrees_;  // by trait def name

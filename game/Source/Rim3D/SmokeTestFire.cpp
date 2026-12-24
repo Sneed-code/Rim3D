@@ -120,7 +120,13 @@ void USmokeTestSubsystem::BuildFirePhases()
 		State->MaxFlames = FMath::Max(State->MaxFlames, F->GetParticles(EFireParticle::FlameCore) + F->GetParticles(EFireParticle::FlameMid) + F->GetParticles(EFireParticle::FlameTip) + Tongues);
 		State->MaxSmoke = FMath::Max(State->MaxSmoke, F->GetParticles(EFireParticle::Smoke) + FlipSmoke);
 		State->MaxEmbers = FMath::Max(State->MaxEmbers, F->GetParticles(EFireParticle::Ember));
-		State->MaxLights = FMath::Max(State->MaxLights, F->GetLights().Num());
+		// The cap is on the lights held; one that lost its place still fades out for a third of a second.
+		int32 HeldLights = 0;
+		for (const FFireLightSlot& Light : F->GetLights())
+		{
+			HeldLights += Light.bLeaving ? 0 : 1;
+		}
+		State->MaxLights = FMath::Max(State->MaxLights, HeldLights);
 		State->MaxParticles = FMath::Max(State->MaxParticles, F->GetParticleTotal());
 		State->MaxFireCells = FMath::Max(State->MaxFireCells, F->GetFireCells());
 		if (const ULiveFireSubsystem* L = GetWorld()->GetSubsystem<ULiveFireSubsystem>())

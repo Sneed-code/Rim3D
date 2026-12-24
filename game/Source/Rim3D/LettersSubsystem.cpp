@@ -108,7 +108,8 @@ void ULettersSubsystem::Deinitialize()
 
 void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 {
-	if (Event.type != colony::EventType::Letter)
+	const bool bAllies = Event.type == colony::EventType::AllyNews;  // those who came to help (docs/design/allies.md)
+	if (Event.type != colony::EventType::Letter && !bAllies)
 	{
 		return;
 	}
@@ -118,11 +119,22 @@ void ULettersSubsystem::OnSimEvent(const colony::Event& Event)
 	{
 		return;
 	}
+	// A page of the main story comes up in the quest window's own way (UQuestPanelSubsystem): not twice.
+	if (Event.def.valid() && Sim->defs().get(Event.def).defName() == "SiteRecord")
+	{
+		for (const colony::DefId Log : Sim->defs().idsOfKind("StoryLogs"))
+		{
+			if (Event.message.find(Sim->defs().get(Log).text("text")) != std::string::npos)
+			{
+				return;
+			}
+		}
+	}
 	FLetter Letter;
-	Letter.Title = Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
+	Letter.Title = bAllies ? FString(TEXT("Friends")) : Event.def.valid() ? LettersCapital(Sim->defs().get(Event.def).label()) : FString(TEXT("Event"));
 	Letter.Text = UTF8_TO_TCHAR(Event.message.c_str());
-	Letter.Kind = static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
-	Letter.Points = Event.amount;
+	Letter.Kind = bAllies ? static_cast<uint8>(Event.amount < 0.0f ? 0 : 2) : static_cast<uint8>(FMath::Clamp(Event.count, 0, 3));
+	Letter.Points = bAllies ? 0.0f : Event.amount;
 	Letter.At = Sim->time().seconds;
 	Letter.ShownAt = FPlatformTime::Seconds();
 	// Cell 0, 0 is an event's "no place".

@@ -52,6 +52,7 @@ MedicineRules MedicineRules::read(const DefDatabase& defs) {
     r.randomHigh = static_cast<float>(rules->number("tendQualityRandomFactor.1", r.randomHigh));
     r.noMedicineFactor = static_cast<float>(rules->number("tendQualityNoMedicineFactor", r.noMedicineFactor));
     r.tendWorkSeconds = std::max<int64_t>(1, rules->integer("tendWorkSeconds", r.tendWorkSeconds));
+    r.tendSpeedMin = std::clamp(rules->number("tendSpeedMin", r.tendSpeedMin), 0.0, 1.0);
     r.tendXp = static_cast<float>(rules->number("tendXp", r.tendXp));
     r.selfTendQualityFactor = static_cast<float>(rules->number("selfTendQualityFactor", r.selfTendQualityFactor));
     r.herbalMaxPotency = static_cast<float>(rules->number("careHerbalMaxPotency", r.herbalMaxPotency));

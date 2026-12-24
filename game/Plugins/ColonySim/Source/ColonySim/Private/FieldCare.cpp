@@ -46,6 +46,7 @@ void careReadRules(const DefDatabase& defs, FieldCareRules& r) {
     whole("thinkEvery", r.thinkEvery);
     num("exposureRange", r.exposureRange);
     num("keepAway", r.keepAway);
+    num("rescueEnemyRadius", r.rescueEnemyRadius);
     num("rallyBehind", r.rallyBehind);
     whole("rallySearch", r.rallySearch);
     num("selfDefenseRadius", r.selfDefenseRadius);
@@ -75,6 +76,7 @@ int64_t FieldCare::now() const {
 }
 
 void FieldCare::invalidate() {
+    raids_.forgetDangers();
     hostilesAt_ = -1;
 }
 

@@ -53,10 +53,28 @@ const char* bridgeLateCommandName() {
         return "ThingMark";
     } else if constexpr (std::is_same_v<Type, GodModeCommand>) {
         return "GodMode";
+    } else if constexpr (std::is_same_v<Type, QuestTuningCommand>) {
+        return "QuestTuning";
+    } else if constexpr (std::is_same_v<Type, ClaimPlaceCommand>) {
+        return "ClaimPlace";
     } else if constexpr (std::is_same_v<Type, SetCombatOptionsCommand>) {
         return "SetCombatOptions";
     } else if constexpr (std::is_same_v<Type, RoadCommand>) {
         return "Road";
+    } else if constexpr (std::is_same_v<Type, DepartmentCommand>) {
+        return "Department";
+    } else if constexpr (std::is_same_v<Type, FacilityCommand>) {
+        return "Facility";
+    } else if constexpr (std::is_same_v<Type, SpecialOrderCommand>) {
+        return "SpecialOrder";
+    } else if constexpr (std::is_same_v<Type, AssaultCommand>) {
+        return "Assault";
+    } else if constexpr (std::is_same_v<Type, AllyCommand>) {
+        return "Ally";
+    } else if constexpr (std::is_same_v<Type, CommanderCommand>) {
+        return "Commander";
+    } else if constexpr (std::is_same_v<Type, SquadCommand>) {
+        return "Squad";
     } else if constexpr (std::is_same_v<Type, DraftOrderCommand>) {
         return "DraftOrder";
     } else if constexpr (std::is_same_v<Type, MoveBuildingCommand>) {
@@ -424,6 +442,7 @@ const char* eventTypeName(EventType type) {
         case EventType::DomeRestored: return "DomeRestored";
         case EventType::EmpBlast: return "EmpBlast";
         case EventType::MechHacked: return "MechHacked";
+        case EventType::FacilityNote: return "FacilityNote";
         case EventType::WindowChanged: return "WindowChanged";
         case EventType::PrisonerEnslaved: return "PrisonerEnslaved";
         case EventType::SlaveSuppressed: return "SlaveSuppressed";
@@ -431,6 +450,7 @@ const char* eventTypeName(EventType type) {
         case EventType::SlaveEmancipated: return "SlaveEmancipated";
         case EventType::RaidArrived: return "RaidArrived";
         case EventType::SquadChanged: return "SquadChanged";
+        case EventType::ArmyOrder: return "ArmyOrder";
         case EventType::AlarmChanged: return "AlarmChanged";
         case EventType::PawnLeftMap: return "PawnLeftMap";
         case EventType::DropPodLanded: return "DropPodLanded";
@@ -464,6 +484,12 @@ const char* eventTypeName(EventType type) {
         case EventType::WeaponSwitched: return "WeaponSwitched";
         case EventType::PlantSown: return "PlantSown";
         case EventType::Letter: return "Letter";
+        case EventType::SiteEntered: return "SiteEntered";
+        case EventType::SiteClueRead: return "SiteClueRead";
+        case EventType::SiteItemTaken: return "SiteItemTaken";
+        case EventType::SiteCleared: return "SiteCleared";
+        case EventType::SiteClaimed: return "SiteClaimed";
+        case EventType::QuestChoice: return "QuestChoice";
         case EventType::FireStarted: return "FireStarted";
         case EventType::FireOut: return "FireOut";
         case EventType::PawnCaughtFire: return "PawnCaughtFire";
@@ -514,6 +540,8 @@ const char* eventTypeName(EventType type) {
         case EventType::QuestExpired: return "QuestExpired";
         case EventType::QuestCompleted: return "QuestCompleted";
         case EventType::QuestFailed: return "QuestFailed";
+        case EventType::StoryStepDone: return "StoryStepDone";
+        case EventType::StoryLogFound: return "StoryLogFound";
         case EventType::InspirationStarted: return "InspirationStarted";
         case EventType::InspirationEnded: return "InspirationEnded";
         case EventType::ShipReactorStarted: return "ShipReactorStarted";
@@ -556,6 +584,11 @@ const char* eventTypeName(EventType type) {
         case EventType::MissileLaunched: return "MissileLaunched";
         case EventType::ArtificialLimbBroken: return "ArtificialLimbBroken";
         case EventType::ArtificialLimbRepaired: return "ArtificialLimbRepaired";
+        case EventType::AssaultStarted: return "AssaultStarted";
+        case EventType::AssaultLineFell: return "AssaultLineFell";
+        case EventType::AssaultArrived: return "AssaultArrived";
+        case EventType::AssaultEnded: return "AssaultEnded";
+        case EventType::AllyNews: return "AllyNews";
     }
     return "?";
 }

@@ -39,8 +39,16 @@ generic (it will be reused).
   Re-entry is a live Niagara plasma sheath on each heat shield with its glow, shed sparks and smoke trails lower down.
   On impacts: earth bursts, dust rings, camera shake, `Pod_Impact` / `Meteor_Impact` once each. Every held loop stops when it ends (it used to play on forever:
   `SoundSubsystem::HoldLoop` keys had no kind the loop scan stopped). Esc, Space or a click skips. Console `Intro.Play`.
+- **Re-entry by the rules (2026-12-21**, sneed: "the atmosphere entry is just a basic low poly fire thing ... trailing
+  fumes are the same ... this has to be a rule"): every pod and chunk is drawn by `UEntryFxSubsystem`
+  (docs/design/entry-fx.md): a plasma sheath shaped to its own hull with the bow shock and a long ragged wake, its skin
+  glowing at its temperature (still dull red and smoking after the fire, lower down), an ionised trail and smoke laid by
+  distance. The high shot feeds it the true speed (6.5 km/s at 42 km to 1.2 km/s at 12 km), the chunks 3.5 km/s.
 - The pod's moving parts: `HatchOpen` plays when `opened` (and holds), legs deployed always.
 - Smoke test `newgame`: phases `newgame_intro`, `newgame_landed`, `newgame_pods_out`.
+
+After the film, in a game with the main story, the ship itself goes down in the distance and loose hull keeps falling for a
+few minutes: `UStoryOpeningSubsystem`, [story.md](story.md) "The opening".
 
 Model: Neon (brief `tools/neon_assets/LandingPod.md`). Sounds `Pod_Reentry`, `Pod_SonicBoom`, `Pod_Fall`,
 `Pod_Thrusters`, `Pod_Impact`, `Pod_Hatch`, `Meteor_Roar`, `Meteor_Impact` (Stable Audio takes in Git plus Freesound CC0

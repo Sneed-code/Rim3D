@@ -69,6 +69,15 @@ struct Trap {
     std::vector<FactionId> known;      // enemy sides that know where it is (sorted)
 };
 
+// On a trap or turret of a place to explore (docs/design/explore-sites.md): not the colony's but `side`'s, so the player's
+// people spring the trap until one of them has spotted it, and the turret shoots at them. Every field is saved and hashed.
+struct Rigged {
+    FactionId side = 0;
+    Entity source = kNoEntity;  // a turret's own power: it runs while this machine stands (none: it is dead)
+    float damageFactor = 1.0f;  // of what the trap does
+    bool spotted = false;       // the player's people know where it is
+};
+
 // The numbers in the DefenseRules def (with these values when the def is missing).
 struct COLONY_API DefenseNumbers {
     int scanEvery = 10;           // steps between a turret's looks for a target (staggered by building id)
@@ -94,6 +103,10 @@ public:
     DefenseSystem& operator=(const DefenseSystem&) = delete;
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
+    // The colony's allies (Fighters.h): their pawns count as the colony's own here.
+    void setAllies(std::function<bool(FactionId)> allied) { allied_ = std::move(allied); }
     // Ammunition: a turret whose def has a `fuel` block with `perUse` uses that much of it for every shot, and fires only
     // while it has it (colonists refuel it like any building, docs/design/fuel.md). Null: turrets never run dry.
     void setFuel(FuelSystem* fuel) { fuel_ = fuel; }
@@ -110,6 +123,8 @@ public:
     void setNumbers(const DefenseNumbers& numbers) { numbers_ = numbers; }
 
     bool isTurret(DefId def) const;
+    // How far a turret of `def` shoots, metres; 0 for what isn't a working turret (danger-aware paths).
+    float turretRange(DefId def) const;
     bool isTrap(DefId def) const;
 
     // Rearms a sprung trap. False, with a reason, if it is not a trap, is armed already, or can't be used again
@@ -173,7 +188,9 @@ private:
     const GameTime& time_;
     DefenseNumbers numbers_;
     std::unique_ptr<DefenseModel> model_;
+    std::function<bool(FactionId)> allied_;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity)> beforeDestroy_;
     std::function<void(Entity)> onLearn_;
     std::vector<PawnInfo> pawns_;  // scratch: every living pawn on the map, by id
@@ -188,7 +205,7 @@ private:
     void collectPawns();
     const std::vector<ArmedTrap>& armedTraps() const;
     void stepTurret(Entity building, Turret& turret, Rng& rng);
-    Entity pickTarget(const Position& pos, float range, float minRange, float height) const;
+    Entity pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const;
     bool canSee(const Position& pos, float height, Entity target, float range) const;
     void stepTraps(Rng& rng);
     void spring(Entity trap, Entity victim, Rng& rng);

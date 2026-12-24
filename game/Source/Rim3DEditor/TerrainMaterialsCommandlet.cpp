@@ -10,8 +10,10 @@
 #include "MaterialEditingLibrary.h"
 #include "MaterialShared.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraVectorWS.h"
 #include "Materials/MaterialExpressionComponentMask.h"
 #include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionPixelDepth.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionTime.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
@@ -68,6 +70,53 @@ namespace
 		"float2 rockY = P.xz / (TileRock * 100.0);\n"
 		"float2 rockZ = P.xy / (TileRock * 100.0);\n");
 
+	// The wet muddy ground (docs/design/ground-surface.md), shared by both nodes after TerrCommon. GroundState holds one
+	// texel per map cell (R puddle fill, G wear, B the ground's own mud, A damp; written by UGroundSurfaceSubsystem). The
+	// mud layer's height map places mud in the low spots first, gives the puddles their shape (water fills the lowest
+	// part of the cell first) and, at GroundDetail 2, the parallax depth of mud and ruts. Everything is behind one branch
+	// on the levels, so with all of them Off the ground costs what it did before. The state and the height use the view's
+	// shared samplers, so the material stays well inside the sampler limit (the colour and normal keep their own, filtered).
+	const TCHAR* const TerrGroundCode = TEXT(
+		"float2 uvM = P.xy / (TileMud * 100.0);\n"
+		"float2 uvR = P.xy / (TileMud * 370.0) + float2(0.37, 0.71);\n"
+		// Gradients for the explicit samples (the parallax loop); none in shaders that have no pixel quads (ray tracing).
+		"#if PIXELSHADER\n"
+		"float4 dM = float4(ddx(uvM), ddy(uvM));\n"
+		"float4 dR = float4(ddx(uvR), ddy(uvR));\n"
+		"#else\n"
+		"float4 dM = 0.0; float4 dR = 0.0;\n"
+		"#endif\n"
+		"float mudMask = 0.0; float puddle = 0.0; float rim = 0.0; float damp = 0.0; float2 uvMp = uvM;\n"
+		"float groundOn = (1.0 - VCA) * (1.0 - water) * (1.0 - saturate(rock * 1.5));\n"
+		"[branch] if (GroundDetail + GroundPuddles + GroundTracks > 0.5 && groundOn > 0.01)\n"
+		"{\n"
+		"  float2 uvS = (P.xy - float2(GroundMapX, GroundMapY)) * 0.01 * float2(GroundInvW, GroundInvH);\n"
+		"  float4 gs = Texture2DSampleLevel(GroundState, View.MaterialTextureBilinearClampedSampler, uvS, 0.0);\n"
+		"  float wearT = GroundTracks > 0.5 ? gs.g : 0.0;\n"
+		"  float mudAmt = GroundDetail > 0.5 ? saturate(max(gs.b, wearT * 1.2)) * groundOn : 0.0;\n"
+		// Parallax (High): march down the mud's height map toward the eye, within PomDistance, deeper where muddier.
+		"  float fade = 1.0 - smoothstep(PomDistance * 70.0, PomDistance * 100.0, D);\n"
+		"  [branch] if (GroundDetail > 1.5 && mudAmt > 0.02 && fade > 0.0)\n"
+		"  {\n"
+		"    float3 v = normalize(CamV);\n"
+		"    float2 dir = -v.xy / max(v.z, 0.3) * (PomDepth * mudAmt * fade) / (TileMud * 100.0);\n"
+		"    float steps = lerp(12.0, 5.0, saturate(v.z));\n"
+		"    float layer = 1.0 / steps; float cur = 1.0;\n"
+		"    float h = Texture2DSampleGrad(MudH, View.MaterialTextureBilinearWrapedSampler, uvMp, dM.xy, dM.zw).r;\n"
+		"    [loop] for (int i = 0; i < 12 && h < cur; ++i) { cur -= layer; uvMp += dir * layer; h = Texture2DSampleGrad(MudH, View.MaterialTextureBilinearWrapedSampler, uvMp, dM.xy, dM.zw).r; }\n"
+		"  }\n"
+		"  float hM = Texture2DSampleGrad(MudH, View.MaterialTextureBilinearWrapedSampler, uvMp, dM.xy, dM.zw).r;\n"
+		"  float hR = Texture2DSampleGrad(MudH, View.MaterialTextureBilinearWrapedSampler, uvR, dR.xy, dR.zw).r;\n"
+		// Mud fills the low spots first, the whole patch once it is thick.
+		"  mudMask = saturate((mudAmt * 1.3 - (0.15 + 0.7 * hM)) * 5.0);\n"
+		"  float hs = lerp(hR, hM * 0.85, mudMask);\n"
+		"  float level = gs.r * 1.15 - 0.1;\n"
+		"  float pOn = GroundPuddles > 0.5 ? groundOn : 0.0;\n"
+		"  puddle = saturate((level - hs) * 14.0) * step(0.004, gs.r) * pOn;\n"
+		"  rim = saturate((level + 0.12 - hs) * 6.0) * step(0.004, gs.r) * pOn;\n"
+		"  damp = gs.a * pOn;\n"
+		"}\n");
+
 	const TCHAR* const TerrColorCode = TEXT(
 		"float2 uvG2 = float2(uvG.x * 0.21 - uvG.y * 0.12, uvG.x * 0.12 + uvG.y * 0.21);\n"
 		"float3 grassC = lerp(Texture2DSample(GrassC, GrassCSampler, uvG).rgb, Texture2DSample(GrassC, GrassCSampler, uvG2).rgb, 0.4);\n"
@@ -85,9 +134,21 @@ namespace
 		"land *= float3(VCR, VCG, VCB) * 2.0 * lerp(0.8, 1.2, patch);\n"
 		// Wet ground (U13, from the rain): darker, and shinier than it is dry. Water keeps its own look.
 		"float wet = saturate(Wetness) * (1.0 - water);\n"
-		"land *= lerp(1.0, 0.55, wet);\n"
 		"float rough = grass * RoughGrass + sand * RoughSand + gravel * RoughGravel + rock * RoughRock + water * WaterRough;\n"
-		"rough *= lerp(1.0, 0.3, wet);\n"
+		// Mud: the scanned mud layer where the ground is mud or worn into a track, darker and glossier wet than other soil.
+		"[branch] if (mudMask > 0.001)\n"
+		"{\n"
+		"  float3 mudC = Texture2DSampleGrad(MudC, MudCSampler, uvMp, dM.xy, dM.zw).rgb * lerp(0.85, 1.1, patch);\n"
+		"  land = lerp(land, mudC, mudMask);\n"
+		"  rough = lerp(rough, RoughMud, mudMask);\n"
+		"}\n"
+		// Damp: the cells around a puddle stay wet a while after the rest has dried; the rim of a puddle is darkest.
+		"wet = max(wet, saturate(max(damp, rim * 0.9)) * (1.0 - water));\n"
+		"land *= lerp(1.0, lerp(0.55, 0.42, mudMask), wet);\n"
+		"rough *= lerp(1.0, lerp(0.3, 0.22, mudMask), wet);\n"
+		// Standing water: still, dark, almost mirror smooth; the ray-traced reflections show the sky and the buildings in it.
+		"land = lerp(land, land * 0.38 + PuddleTint, puddle);\n"
+		"rough = lerp(rough, 0.025, puddle);\n"
 		"float3 color = land + water * WaterColor * lerp(1.8, 1.0, smoothstep(0.5, 1.0, water));\n"
 		"color = lerp(color, float3(VCR, VCG, VCB), VCA);\n"
 		"rough = lerp(rough, 0.9, VCA);\n"
@@ -103,7 +164,29 @@ namespace
 		// Each texture's bumps are added to the surface's own normal, along the directions its projection runs.
 		"float3 bump = float3(grass * nGrass + sand * nSand + gravel * nGravel, 0.0);\n"
 		"bump += rock * (tw.x * float3(0.0, nRx.x, nRx.y) + tw.y * float3(nRy.x, 0.0, nRy.y) + tw.z * float3(nRz.x, nRz.y, 0.0));\n"
-		"bump *= (1.0 - water) * (1.0 - VCA);\n"
+		"[branch] if (mudMask > 0.001)\n"
+		"{\n"
+		"  float2 nMud = Texture2DSampleGrad(MudN, MudNSampler, uvMp, dM.xy, dM.zw).xy * 2.0 - 1.0;\n"
+		"  bump = lerp(bump, float3(nMud * MudBump, 0.0), mudMask);\n"
+		"}\n"
+		"bump *= (1.0 - water) * (1.0 - VCA) * (1.0 - puddle);\n"
+		// Rain rings on the puddles (Puddles High): two grids of rings, each ring starting at a random time and place.
+		"[branch] if (GroundPuddles > 1.5 && GroundRain > 0.01 && puddle > 0.01)\n"
+		"{\n"
+		"  float2 ring = 0.0;\n"
+		"  [unroll] for (int g = 0; g < 2; ++g)\n"
+		"  {\n"
+		"    float2 rp = P.xy / (g == 0 ? 31.0 : 23.0) + (g == 0 ? float2(0.0, 0.0) : float2(0.43, 0.17));\n"
+		"    float2 ri = floor(rp); float2 rf = frac(rp) - 0.5;\n"
+		"    float rh = frac(sin(dot(ri, float2(12.9898, 78.233)) + g * 3.1) * 43758.5453);\n"
+		"    float2 c = (frac(float2(rh * 7.13, rh * 3.71)) - 0.5) * 0.5;\n"
+		"    float2 d = rf - c; float dist = length(d);\n"
+		"    float ph = frac(T * (0.9 + 0.5 * rh) + rh);\n"
+		"    float r = ph * 0.45; float band = saturate(1.0 - abs(dist - r) * 14.0);\n"
+		"    ring += d / max(dist, 0.001) * sin((dist - r) * 60.0) * band * (1.0 - ph) * step(rh, saturate(GroundRain * 1.2));\n"
+		"  }\n"
+		"  bump += float3(ring * 0.5 * puddle, 0.0);\n"
+		"}\n"
 		"float2 w1 = Texture2DSample(WaterN, WaterNSampler, P.xy / 260.0 + float2(0.013, 0.007) * T).xy * 2.0 - 1.0;\n"
 		"float2 w2 = Texture2DSample(WaterN, WaterNSampler, P.yx / 410.0 - float2(0.009, 0.011) * T).xy * 2.0 - 1.0;\n"
 		"bump += water * (1.0 - VCA) * float3((w1 + w2) * WaterRipple, 0.0);\n"
@@ -120,10 +203,10 @@ namespace
 	}
 
 	/** Imports <layer>_<kind>.jpg or .png from the downloaded textures and sets it up as a colour or a normal map. */
-	UTexture2D* TerrImportTexture(const FString& Layer, const TCHAR* Kind, bool bNormal)
+	UTexture2D* TerrImportTexture(const FString& Layer, const TCHAR* Kind, bool bNormal, bool bHeight = false)
 	{
 		FString File;
-		for (const TCHAR* Extension : {TEXT("jpg"), TEXT("png")})
+		for (const TCHAR* Extension : {TEXT("png"), TEXT("jpg")})
 		{
 			const FString Candidate = FPaths::Combine(FPaths::ProjectContentDir(), TEXT("ThirdParty/TerrainTextures"), FString::Printf(TEXT("%s_%s.%s"), *Layer, Kind, Extension));
 			if (FPaths::FileExists(Candidate))
@@ -136,6 +219,10 @@ namespace
 		{
 			UE_LOG(LogTerrainMaterials, Error, TEXT("No %s_%s.jpg or .png in game/Content/ThirdParty/TerrainTextures: run python tools/terrain_textures.py"), *Layer, Kind);
 			return nullptr;
+		}
+		if (bHeight)
+		{
+			UE_LOG(LogTerrainMaterials, Display, TEXT("Height map %s"), *File);
 		}
 		UAssetImportTask* Task = NewObject<UAssetImportTask>();
 		Task->Filename = File;
@@ -151,8 +238,8 @@ namespace
 			if (UTexture2D* Texture = Cast<UTexture2D>(Object))
 			{
 				Texture->LODGroup = bNormal ? TEXTUREGROUP_WorldNormalMap : TEXTUREGROUP_World;
-				Texture->CompressionSettings = bNormal ? TC_Normalmap : TC_Default;
-				Texture->SRGB = !bNormal;
+				Texture->CompressionSettings = bNormal ? TC_Normalmap : (bHeight ? TC_Grayscale : TC_Default);
+				Texture->SRGB = !bNormal && !bHeight;
 				Texture->AddressX = TA_Wrap;
 				Texture->AddressY = TA_Wrap;
 				Texture->PostEditChange();
@@ -228,7 +315,29 @@ namespace
 		Input.Input.Connect(OutputIndex, From);
 	}
 
-	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root)
+	/** A small flat texture made here: linear BGRA8 (the ground state's "nothing") or linear greyscale (a flat height). */
+	UTexture2D* TerrMakeFlat(const FString& Name, uint8 Value, bool bGrey)
+	{
+		UPackage* Package = CreatePackage(*(FString(TerrFolder) / TEXT("Textures") / Name));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, *Name, RF_Public | RF_Standalone);
+		constexpr int32 Side = 4;
+		TArray<uint8> Pixels;
+		Pixels.Init(Value, Side * Side * (bGrey ? 1 : 4));
+		Texture->Source.Init(Side, Side, 1, 1, bGrey ? TSF_G8 : TSF_BGRA8, Pixels.GetData());
+		Texture->SRGB = false;
+		Texture->CompressionSettings = bGrey ? TC_Grayscale : TC_VectorDisplacementmap;
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->Filter = TF_Bilinear;
+		Texture->AddressX = TA_Wrap;
+		Texture->AddressY = TA_Wrap;
+		Texture->PostEditChange();
+		Texture->UpdateResource();
+		FTextureCompilingManager::Get().FinishCompilation({Texture});
+		TerrSave(Texture);
+		return Texture;
+	}
+
+	UMaterial* TerrMakeMaster(const TSharedPtr<FJsonObject>& Root, const TMap<FString, UTexture2D*>& Textures)
 	{
 		IAssetTools& Tools = FModuleManager::LoadModuleChecked<FAssetToolsModule>(TEXT("AssetTools")).Get();
 		UMaterial* Material = Cast<UMaterial>(Tools.CreateAsset(TEXT("M_Terrain"), TerrFolder, UMaterial::StaticClass(), NewObject<UMaterialFactoryNew>()));
@@ -248,6 +357,25 @@ namespace
 		auto* Weights2 = Cast<UMaterialExpressionTextureCoordinate>(TerrNode(Material, UMaterialExpressionTextureCoordinate::StaticClass(), -1400, 300));
 		Weights2->CoordinateIndex = 2;
 		auto* VertexColor = TerrNode(Material, UMaterialExpressionVertexColor::StaticClass(), -1400, 400);
+		auto* CameraVector = TerrNode(Material, UMaterialExpressionCameraVectorWS::StaticClass(), -1400, 2300);
+		auto* PixelDepth = TerrNode(Material, UMaterialExpressionPixelDepth::StaticClass(), -1400, 2360);
+		// The per-cell state starts black (no puddles, tracks or mud) until the game hands its own texture over.
+		// The defaults are this run's own textures, so each parameter's sampler type matches what the game and the instance
+		// put in it (linear BGRA8 for the state, linear greyscale for the height).
+		auto* GroundState = TerrTexture(Material, TEXT("GroundState"), false, 2420);
+		GroundState->Texture = Textures.FindRef(TEXT("ground_state_none"));
+		GroundState->SamplerType = SAMPLERTYPE_LinearColor;
+		auto* MudHeight = TerrTexture(Material, TEXT("MudHeight"), false, 2500);
+		MudHeight->Texture = Textures.FindRef(TEXT("mud_height"));
+		MudHeight->SamplerType = SAMPLERTYPE_LinearGrayscale;
+		const TSharedPtr<FJsonObject> Ground = Root->HasField(TEXT("ground")) ? Root->GetObjectField(TEXT("ground")) : MakeShared<FJsonObject>();
+		const TSharedPtr<FJsonObject> MudLayer = Root->GetObjectField(TEXT("layers"))->HasField(TEXT("mud")) ? Root->GetObjectField(TEXT("layers"))->GetObjectField(TEXT("mud")) : MakeShared<FJsonObject>();
+		const auto GroundNumber = [](const TSharedPtr<FJsonObject>& Object, const TCHAR* Name, double Fallback)
+		{
+			double Value = Fallback;
+			Object->TryGetNumberField(Name, Value);
+			return Value;
+		};
 
 		const TSharedPtr<FJsonObject> Slope = Root->GetObjectField(TEXT("slope"));
 		const TSharedPtr<FJsonObject> Water = Root->GetObjectField(TEXT("water"));
@@ -260,13 +388,17 @@ namespace
 			auto* Custom = Cast<UMaterialExpressionCustom>(TerrNode(Material, UMaterialExpressionCustom::StaticClass(), X, AtY));
 			Custom->Description = Description;
 			Custom->OutputType = Output;
-			Custom->Code = FString(TerrCommon) + Body;
+			Custom->Code = FString(TerrCommon) + TerrGroundCode + Body;
 			Custom->Inputs.Reset();
 			TerrInput(Custom, TEXT("P"), Position);
 			TerrInput(Custom, TEXT("N"), Normal);
 			TerrInput(Custom, TEXT("UV1"), Weights1);
 			TerrInput(Custom, TEXT("UV2"), Weights2);
 			TerrInput(Custom, TEXT("VCA"), VertexColor, 4);
+			TerrInput(Custom, TEXT("CamV"), CameraVector);
+			TerrInput(Custom, TEXT("D"), PixelDepth);
+			TerrInput(Custom, TEXT("GroundState"), GroundState);
+			TerrInput(Custom, TEXT("MudH"), MudHeight);
 			return Custom;
 		};
 		auto* ColorNode = MakeCustom(TEXT("TerrainColor"), CMOT_Float4, TerrColorCode, -300, 0);
@@ -293,6 +425,34 @@ namespace
 		{
 			BothGet(FString::Printf(TEXT("Tile%s"), TerrLayerNames[I]), Layers->GetObjectField(TerrLayers[I])->GetNumberField(TEXT("tileMetres")), Y);
 		}
+		// The wet muddy ground: levels and the state texture's place are set by the game (UTerrainSubsystem::ApplyGroundSurface).
+		BothGet(TEXT("TileMud"), GroundNumber(MudLayer, TEXT("tileMetres"), 2.5), 2600);
+		BothGet(TEXT("GroundDetail"), 0.0, 2660);
+		BothGet(TEXT("GroundPuddles"), 0.0, 2720);
+		BothGet(TEXT("GroundTracks"), 0.0, 2780);
+		BothGet(TEXT("GroundMapX"), 0.0, 2840);
+		BothGet(TEXT("GroundMapY"), 0.0, 2900);
+		BothGet(TEXT("GroundInvW"), 0.0, 2960);
+		BothGet(TEXT("GroundInvH"), 0.0, 3020);
+		BothGet(TEXT("PomDepth"), GroundNumber(Ground, TEXT("parallaxDepthCm"), 4.0), 3080);
+		BothGet(TEXT("PomDistance"), GroundNumber(Ground, TEXT("parallaxDistanceM"), 25.0), 3140);
+		TerrInput(NormalNode, TEXT("GroundRain"), TerrScalar(Material, TEXT("GroundRain"), 0.0, 3200));
+		TerrInput(NormalNode, TEXT("MudBump"), TerrScalar(Material, TEXT("MudBump"), GroundNumber(Ground, TEXT("mudBump"), 1.3), 3260));
+		TerrInput(ColorNode, TEXT("RoughMud"), TerrScalar(Material, TEXT("RoughMud"), GroundNumber(MudLayer, TEXT("roughness"), 0.7), 3320));
+		{
+			FLinearColor Tint(0.02f, 0.024f, 0.022f);
+			const TArray<TSharedPtr<FJsonValue>>* TintJson = nullptr;
+			if (Ground->TryGetArrayField(TEXT("puddleTint"), TintJson) && TintJson->Num() >= 3)
+			{
+				Tint = FLinearColor(static_cast<float>((*TintJson)[0]->AsNumber()), static_cast<float>((*TintJson)[1]->AsNumber()), static_cast<float>((*TintJson)[2]->AsNumber()));
+			}
+			auto* TintNode = Cast<UMaterialExpressionVectorParameter>(TerrNode(Material, UMaterialExpressionVectorParameter::StaticClass(), -1400, 3380));
+			TintNode->ParameterName = TEXT("PuddleTint");
+			TintNode->DefaultValue = Tint;
+			TerrInput(ColorNode, TEXT("PuddleTint"), TintNode, 0);
+		}
+		TerrInput(ColorNode, TEXT("MudC"), TerrTexture(Material, TEXT("MudColor"), false, 3460));
+		TerrInput(NormalNode, TEXT("MudN"), TerrTexture(Material, TEXT("MudNormal"), true, 3540));
 
 		// Colour and roughness only: the tint, the roughness numbers and water.
 		TerrInput(ColorNode, TEXT("VCR"), VertexColor, 1);
@@ -351,6 +511,14 @@ namespace
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, *FString::Printf(TEXT("Tile%s"), TerrLayerNames[I]), static_cast<float>(Layer->GetNumberField(TEXT("tileMetres"))));
 			UMaterialEditingLibrary::SetMaterialInstanceScalarParameterValue(Instance, *FString::Printf(TEXT("Rough%s"), TerrLayerNames[I]), static_cast<float>(Layer->GetNumberField(TEXT("roughness"))));
 		}
+		for (const TCHAR* Kind : {TEXT("color"), TEXT("normal"), TEXT("height")})
+		{
+			if (UTexture2D* Mud = Textures.FindRef(FString::Printf(TEXT("mud_%s"), Kind)))
+			{
+				const FString Param = FString::Printf(TEXT("Mud%s"), FCString::Strcmp(Kind, TEXT("color")) == 0 ? TEXT("Color") : (FCString::Strcmp(Kind, TEXT("normal")) == 0 ? TEXT("Normal") : TEXT("Height")));
+				UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Instance, *Param, Mud);
+			}
+		}
 		if (UTexture2D* WaterNormal = Textures.FindRef(TEXT("water_normal")))
 		{
 			UMaterialEditingLibrary::SetMaterialInstanceTextureParameterValue(Instance, TEXT("WaterNormal"), WaterNormal);
@@ -407,6 +575,31 @@ int32 UTerrainMaterialsCommandlet::Main(const FString& Params)
 			Textures.Add(FString::Printf(TEXT("%s_%s"), Layer, Kind), Texture);
 		}
 	}
+	// The mud layer (wet muddy ground, docs/design/ground-surface.md): colour, normal and a height map. Without it the
+	// mud borrows the gravel layer's textures and a flat height, so an old download still builds.
+	if (LayerList->HasField(TEXT("mud")))
+	{
+		for (const TCHAR* Kind : {TEXT("color"), TEXT("normal"), TEXT("height")})
+		{
+			const bool bNormal = FCString::Strcmp(Kind, TEXT("normal")) == 0;
+			const bool bHeight = FCString::Strcmp(Kind, TEXT("height")) == 0;
+			if (UTexture2D* Texture = TerrImportTexture(TEXT("mud"), Kind, bNormal, bHeight))
+			{
+				Textures.Add(FString::Printf(TEXT("mud_%s"), Kind), Texture);
+			}
+		}
+	}
+	if (!Textures.Contains(TEXT("mud_height")))
+	{
+		Textures.Add(TEXT("mud_height"), TerrMakeFlat(TEXT("T_mud_height_flat"), 128, true));
+	}
+	Textures.Add(TEXT("ground_state_none"), TerrMakeFlat(TEXT("T_GroundStateNone"), 0, false));
+	if (!Textures.Contains(TEXT("mud_color")) || !Textures.Contains(TEXT("mud_normal")))
+	{
+		UE_LOG(LogTerrainMaterials, Warning, TEXT("No mud textures (run python tools/terrain_textures.py): mud uses the gravel layer"));
+		Textures.Add(TEXT("mud_color"), Textures.FindRef(TEXT("gravel_color")));
+		Textures.Add(TEXT("mud_normal"), Textures.FindRef(TEXT("gravel_normal")));
+	}
 	FString WaterNormalPath;
 	if (Root->GetObjectField(TEXT("water"))->TryGetStringField(TEXT("normal"), WaterNormalPath))
 	{
@@ -419,7 +612,7 @@ int32 UTerrainMaterialsCommandlet::Main(const FString& Params)
 			UE_LOG(LogTerrainMaterials, Warning, TEXT("Water normal %s not found; the water stays flat"), *WaterNormalPath);
 		}
 	}
-	UMaterial* Master = TerrMakeMaster(Root);
+	UMaterial* Master = TerrMakeMaster(Root, Textures);
 	UMaterialInstanceConstant* Instance = Master ? TerrMakeInstance(Master, Root, Textures) : nullptr;
 	if (!Instance)
 	{

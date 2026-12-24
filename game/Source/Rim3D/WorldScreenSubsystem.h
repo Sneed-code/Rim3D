@@ -9,6 +9,10 @@
 
 #include "WorldScreenSubsystem.generated.h"
 
+namespace colony
+{
+	class Sim;
+}
 class USimSubsystem;
 class UTexture2D;
 
@@ -75,6 +79,8 @@ public:
 	FString WhyNotStart(int32 Tile) const;
 	/** The facts the panel lists for a tile, one per line. */
 	TArray<FString> DescribeTile(int32 Tile) const;
+	/** True when the colony took the settlement on this tile (docs/design/assault.md): drawn as ruins. */
+	bool IsRazed(int32 Tile) const;
 	/** Restarts the sim on the shown world with the picked tile as the start. False (and nothing changes) if
 	 *  no tile is picked or a colony can't start there. */
 	bool StartHere();
@@ -102,6 +108,8 @@ protected:
 private:
 	USimSubsystem* GetBridge() const;
 	void DrawScreen(USimSubsystem& Bridge);
+	/** In a game under way: the button that puts the main character on the picked tile at once (ColonyHudDevTravel.cpp). */
+	void DrawDevTravel(const colony::World& World);
 	/** Paints the shown world's map picture (and its halves) if the world or the new-game biomes changed. */
 	void BuildMapPicture(const colony::World& World);
 
@@ -121,6 +129,9 @@ private:
 	int32 SeedInput = 42;
 	int32 Selected = -1;
 	int32 SimGeneration = -1;
+	/** The colony whose world is shown (only ever compared) and the map of it looked at, when the generation last changed. */
+	const colony::Sim* ShownColony = nullptr;
+	int32 ShownViewedTile = -1;
 	FWorldScreenStats Stats;
 	bool bNewGame = false;
 	/** Set by SetNewGame: the next draw picks a random valid site once. */

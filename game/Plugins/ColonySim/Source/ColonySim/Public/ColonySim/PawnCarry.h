@@ -72,6 +72,8 @@ public:
     void setRules(const PawnCarryRules& rules) { rules_ = rules; }
     const PawnCarryRules& rules() const { return rules_; }
     void setPrisoners(PrisonerSystem* prisoners) { prisoners_ = prisoners; }
+    // Lays a dead person that was put down beside an open grave into it (Burials.h). False if there is none.
+    void setBury(std::function<bool(Entity pawn, Entity body)> bury) { bury_ = std::move(bury); }
     // Whether someone else holds this body now (a job's carrier, a fighter dragging it, a kidnapper).
     void setBusyCheck(std::function<bool(Entity)> busy) { busy_ = std::move(busy); }
     // Says whether a pawn is the player's side (it goes to a patient's bed) or not (a prison bed).
@@ -118,6 +120,7 @@ private:
     JobSystem& jobs_;
     PrisonerSystem* prisoners_ = nullptr;
     std::function<bool(Entity)> busy_;
+    std::function<bool(Entity, Entity)> bury_;
     std::function<bool(Entity)> ownSide_;
     PawnCarryRules rules_;
 };

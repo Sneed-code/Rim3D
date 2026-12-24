@@ -38,7 +38,8 @@ COLONY_API int battlefieldMapSize(const DefDatabase& defs);
 // in front of each side, barricades and ruins between them, then sets down the two sides (BattlefieldRules) as
 // skirmish squads that go for each other. `seed` picks the layout, the gear and weapon shares and the people, so a
 // new seed is a new battle. Empty on success, else what went wrong in plain words.
-COLONY_API std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts);
+// `perSide` fighters a side instead of the rules' count (0 keeps the rules'): the front and its cover grow with it.
+COLONY_API std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts, int perSide = 0);
 
 // You in the battle (sneed 2026-12-03): a protagonist set down at the south edge of the field, level with its middle,
 // that no fighter of either side aims at or goes for (NobodysTarget); stray shots and blasts still hit it. kNoEntity if

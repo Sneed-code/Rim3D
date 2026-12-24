@@ -196,6 +196,8 @@ public:
 
     const TradeRules& rules() const { return rules_; }
     void setEventLog(std::vector<Event>* events) { events_ = events; }
+    // Developer option "Nobody turns hostile" (docs/design/dev-travel.md).
+    void setPeace(bool on) { peace_ = on; }
     // Gives a new visitor its looks (Sim::giveLooks): pawn, seed, female.
     void setLooksMaker(std::function<void(Entity, uint64_t, bool)> maker) { looks_ = std::move(maker); }
     // Dresses a new visitor for the weather once it has its kind's clothes on (Sim::dressForCold).
@@ -250,6 +252,13 @@ public:
     // kinds standing at the spot (when it trades), guards and villagers; a hostile one has fighters of its `pawnKinds`
     // who defend the base. `id` is the new visit's.
     bool startSettlement(const std::string& faction, CellPos spot, int range, int residents, uint32_t& id, std::string& error);
+    // Towns (docs/design/town-ai.md): the town brain drives a town's settlement visit. Its people stop wandering and its
+    // trader's stock is never rolled again (the town's own stores are set with setVisitStock).
+    void townControl(uint32_t id);
+    // One more person for a settlement visit (a town's newcomer) at `cell`: a guard or a villager of the faction's kinds.
+    Entity addSettlementMember(uint32_t id, bool guard, CellPos cell, std::string& error);
+    // A visit's trader stock and silver, set from outside (a town's offers).
+    void setVisitStock(uint32_t id, std::vector<TradeLine> stock, int silver);
     // Another map's trade system asks the colony's for goodwill: the colony's standings are the only ones, so gifts, a
     // killed visitor and hostility on that map are the colony's. Not saved: the colony sets it when the map is made or loaded.
     void setGoodwillOwner(TradeSystem* owner) { owner_ = owner; }
@@ -272,6 +281,8 @@ public:
     // ---- Trade ----
     // How many silver the colony has: the silver lying on the map.
     int silverOnMap() const;
+    // The colony pays `count` silver for something that isn't goods (hired fighters, Allies.h). False if it hasn't got it.
+    bool paySilver(int count, std::string& error);
     // How many of a thing the colony has to sell: the stacks lying on the map.
     int colonyHas(const std::string& thing) const;
     // The share a negotiator's skill and talents take off what the colony pays and add to what it gets (a pawn without a
@@ -371,6 +382,7 @@ private:
     LandingSystem* landing_ = nullptr;
     float disadvantage_ = 0.0f;
     std::vector<Event>* events_ = nullptr;
+    bool peace_ = false;
     std::function<void(Entity, uint64_t, bool)> looks_;
     std::function<void(Entity)> coldDresser_;
     int traitPoints_ = -1;

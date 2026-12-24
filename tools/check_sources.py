@@ -1,0 +1,227 @@
+"""Dead ends in the content: things, recipes and research nothing in the game can lead to.
+
+check_defs.py calls dead_ends() on the real data. It starts from what the world gives by itself (the map, wild plants
+and animals, traders, raiders' gear, quests, events, scenarios) and adds, over and over, what can be made from what is
+already there: crops, harvests, butchering, buildings, recipes and research. Whatever is left has no source.
+
+A thing that is meant to have none goes in EXCEPTIONS with the reason. An exception that has got a source, or names
+nothing, is an error too, so the list stays true. docs/design/sources.md.
+"""
+
+NOT_SIMULATED = "its use is not simulated yet, so nothing gives it"
+LIFT_SHIP = "part of the lift ship, whose flight is not simulated yet (docs/design/star-port.md)"
+SURGERY = "comes out of a body in surgery (SurgeryJobs)"
+FREE_LIMB = "the free artificial limb: a doctor fits it without an item (docs/design/artificial-limbs.md)"
+QUEST_ONLY = "a quest reward in RimWorld; ours don't give it yet"
+NO_BIOME = "its animal lives in none of RimWorld's biomes that we have"
+NO_SUCH_EGG = "that bird lays only fertilized eggs"
+
+EXCEPTIONS = {
+    "OrganKidney": SURGERY, "OrganLung": SURGERY, "OrganStomach": SURGERY, "OrganEye": SURGERY, "OrganEar": SURGERY,
+    "WoodenFoot": FREE_LIMB, "WoodenHand": FREE_LIMB, "WoodenArm": FREE_LIMB,
+    "LiftCore": LIFT_SHIP, "LiftPanel": LIFT_SHIP, "BlocksVoidstone": LIFT_SHIP, "ChunkVoidstone": LIFT_SHIP,
+    "ThrusterLarge": LIFT_SHIP, "VacBarrier": LIFT_SHIP, "LiftFieldExtender": LIFT_SHIP, "SignalJammer": LIFT_SHIP,
+    "LiftAnchor": LIFT_SHIP, "LiftEngine": LIFT_SHIP, "MakeLiftPanel": LIFT_SHIP, "MakeBlocksVoidstone": LIFT_SHIP,
+    "Muskox": NO_BIOME, "Meat_Muskox": NO_BIOME, "WoolMuskox": NO_BIOME, "Lion": NO_BIOME, "Meat_Lion": NO_BIOME,
+    "EggOstrichUnfertilized": NO_SUCH_EGG, "EggTurkeyUnfertilized": NO_SUCH_EGG,
+    "MegascreenTelevision": QUEST_ONLY, "InfiniteChemreactor": QUEST_ONLY, "PsychicEmanator": QUEST_ONLY,
+    "Ladder": "the wall ladder took its place; kept for old saves",
+    "FloorPlan": "a floor being laid, not a building",
+    "DeathrestCasket": "scenery for ruins and labs (sneed 2026-12-22)",
+    "DamagedPod": "the crash start puts one down for each colonist",
+    "Shuttle_VTOL": "the visitors' shuttle, which lands and leaves; ours is Shuttle_Flyer",
+    "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
+    "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
+    "Apparel_PsychicFoilHelmet": NOT_SIMULATED,
+    "Apparel_Bandolier": NOT_SIMULATED, "Apparel_PackBroadshield": NOT_SIMULATED, "Apparel_Gunlink": NOT_SIMULATED,
+    "Apparel_VisageMask": NOT_SIMULATED, "Apparel_Crown": NOT_SIMULATED,
+    "HemogenPack": NOT_SIMULATED, "OrbitalTargeterPowerBeam": NOT_SIMULATED, "PsychicShockLance": NOT_SIMULATED,
+    "PsychicInsanityLance": NOT_SIMULATED, "PsychicAnimalPulser": NOT_SIMULATED, "Book": NOT_SIMULATED,
+    "TechprofSubpersonaCore": NOT_SIMULATED, "Neurotrainer": NOT_SIMULATED, "MechSerumHealer": NOT_SIMULATED,
+    "MechSerumResurrector": NOT_SIMULATED, "Wastepack": NOT_SIMULATED,
+}
+
+# Buildings nobody makes: the map's, a hive's or a war cluster's.
+FOUND_FIELDS = ("hiveProp", "warCluster", "companionOf", "mapFeature", "hive")
+
+
+def as_list(value):
+    if value is None or value == "":
+        return []
+    return [value] if isinstance(value, str) else list(value)
+
+
+def resolve(kind_defs):
+    """The defs of one kind with their parents merged in, without the abstract ones."""
+    done = {}
+
+    def merged(name):
+        if name in done:
+            return done[name]
+        entry = kind_defs[name]
+        parent = entry.get("parent")
+        out = dict(merged(parent)) if parent in kind_defs else {}
+        out.pop("abstract", None)
+        for key, value in entry.items():
+            both = isinstance(value, dict) and isinstance(out.get(key), dict)
+            out[key] = {**out[key], **value} if both else value
+        done[name] = out
+        return out
+
+    return {name: merged(name) for name, entry in kind_defs.items() if entry.get("abstract") is not True}
+
+
+def world_sources(kinds):
+    """What there is without anyone making it."""
+    things = kinds.get("Things", {})
+    found = set()
+
+    def add(value):
+        for name in as_list(value):
+            if isinstance(name, str):
+                found.add(name)
+
+    for biome in kinds.get("Biomes", {}).values():
+        add([name for name, common in (biome.get("wildPlants") or {}).items() if common != 0])
+        add([name for name, common in (biome.get("animals") or {}).items() if common > 0])
+    insects = set()
+    for name, thing in things.items():
+        race = thing.get("race") or {}
+        if race.get("wildBiomes") or thing.get("mineable") or thing.get("deep") or name.startswith("Mech_"):
+            found.add(name)
+        insects.update((thing.get("hive") or {}).get("insects") or [])
+    found |= insects
+    if insects:
+        found.add("InsectJelly")  # the hives make it (Hives.cpp)
+    for trader in kinds.get("TraderKinds", {}).values():
+        for line in trader.get("stock", []):
+            if (line.get("count") or [1, 1])[-1] >= 1:
+                add(line.get("thing"))
+    tables = {kind.get("lootTable") for kind in kinds.get("PawnKinds", {}).values()}
+    for name, table in kinds.get("LootTables", {}).items():
+        if name in tables:
+            for line in table.get("items", []) + (table.get("stacks") or {}).get("from", []):
+                add(line.get("thing"))
+    for quest in kinds.get("Quests", {}).values():
+        for line in quest.get("rewards", []):
+            add(line.get("thing"))
+    for incident in kinds.get("Incidents", {}).values():
+        for line in incident.get("contents", []):
+            add(line.get("thing"))
+        add(incident.get("leaves"))
+        add(incident.get("animals"))
+    for scenario in kinds.get("Scenarios", {}).values():
+        for key in ("startingThings", "nearbyThings", "scatteredThings", "colonistApparel", "wreckage"):
+            for line in scenario.get(key) or []:
+                if isinstance(line, dict):
+                    add(line.get("thing"))
+    for kind in kinds.get("PawnKinds", {}).values():
+        add(kind.get("race"))
+        add(kind.get("weapons"))
+        for line in kind.get("apparel", []):
+            add(line.get("thing"))
+    return found
+
+
+def grow(kinds, found):
+    """Adds to `found` all that can be made from it. Returns the research and the recipes that can be done."""
+    things = kinds.get("Things", {})
+    researched, cooked = set(), set()
+
+    def known(entry):
+        return all(p in researched for p in as_list(entry.get("researchPrerequisite")))
+
+    def give(value):
+        for name in as_list(value):
+            found.add(name)
+
+    while True:
+        before = len(found), len(researched), len(cooked)
+        tiers = [things[t]["researchBench"].get("tier", 1) for t in found if t in things and things[t].get("researchBench")]
+        for name, project in kinds.get("Research", {}).items():
+            needs = as_list(project.get("prerequisites")) + as_list(project.get("hiddenPrerequisites"))
+            facility = project.get("requiredFacility")
+            if (all(p in researched for p in needs) and max(tiers, default=0) >= project.get("benchTier", 1)
+                    and (not facility or facility in found)):
+                researched.add(name)
+        for name in list(found):
+            thing = things.get(name, {})
+            give((thing.get("plant") or {}).get("harvestedThingDef"))
+            give((thing.get("mineable") or {}).get("dropDef"))
+            give((thing.get("building") or {}).get("mealDef"))
+            give((thing.get("facility") or {}).get("makes"))
+            give([made for made in (thing.get("facility") or {}).get("cycles") or {} if made in things])  # the growth vat
+            race = thing.get("race") or {}
+            give([race.get(k) for k in ("meatDef", "leatherDef", "core") if race.get(k)])
+            for product in ("milk", "wool"):
+                give((race.get(product) or {}).get("thing"))
+            for egg in ("unfertilizedThing", "fertilizedThing"):
+                give((race.get("eggs") or {}).get(egg))
+        for name, thing in things.items():
+            plant = thing.get("plant") or {}
+            if (plant.get("isCrop") or plant.get("sowable")) and known(thing):
+                found.add(name)
+            if thing.get("designationCategory") and known(thing) and all(c in found for c in thing.get("costs") or {}):
+                found.add(name)
+        for name, recipe in kinds.get("Recipes", {}).items():
+            made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
+            if name in cooked or not made or not known(recipe):
+                continue
+            if not any(bench in found for bench in recipe.get("recipeUsers", [])):
+                continue
+            if all(not line.get("items") or any(i in found for i in line["items"]) for line in recipe.get("ingredients", [])):
+                cooked.add(name)
+                give(made)
+        if before == (len(found), len(researched), len(cooked)):
+            return researched, cooked
+
+
+def needs_source(name, thing, mounted):
+    """Whether a player should be able to come by this thing. The rest are the game's own parts."""
+    if thing.get("category") not in ("Item", "Building", "Pawn", "Plant"):
+        return False
+    if name in mounted or thing.get("mechOnly") or name in ("Human", "Meat_Human", "Leather_Human"):
+        return False
+    building = thing.get("building") or {}
+    return not any(thing.get(f) or building.get(f) for f in FOUND_FIELDS)
+
+
+def mounted_guns(things):
+    """Guns that are part of a turret, a vehicle or a creature."""
+    out = set()
+    for thing in things.values():
+        for part, keys in (("turret", ("gun",)), ("artillery", ("gun",)), ("aircraft", ("gun", "rocket")), ("race", ("weapon",))):
+            for key in keys:
+                value = (thing.get(part) or {}).get(key) if isinstance(thing.get(part), dict) else None
+                if isinstance(value, str):
+                    out.add(value)
+    return out
+
+
+def dead_ends(defs_by_kind, exceptions=None):
+    """One line per def nothing leads to. `defs_by_kind` is check_defs.py's: kind -> name -> (file, entry)."""
+    exceptions = EXCEPTIONS if exceptions is None else exceptions
+    kinds = {kind: resolve({name: entry for name, (_, entry) in defs.items()}) for kind, defs in defs_by_kind.items()}
+    things = kinds.get("Things", {})
+    found = world_sources(kinds)
+    researched, cooked = grow(kinds, found)
+    missing = []
+    mounted = mounted_guns(things)
+    for name, thing in things.items():
+        if name not in found and needs_source(name, thing, mounted):
+            cost = [c for c in thing.get("costs") or {} if c not in found]
+            why = f"it needs {', '.join(cost)}, which has none" if cost else "nothing gives, sells, grows or makes it"
+            missing.append(("Things", name, why))
+    for name in kinds.get("Research", {}):
+        if name not in researched:
+            missing.append(("Research", name, "its bench, facility or an earlier project can't be had"))
+    for name, recipe in kinds.get("Recipes", {}).items():
+        if name not in cooked and (recipe.get("products") or recipe.get("aircraft")):
+            missing.append(("Recipes", name, "its ingredients, bench or research can't be had"))
+    problems = [f"{defs_by_kind[kind][name][0]}: {kind} '{name}' has no source: {why} "
+                f"(give it one, or a reason in tools/check_sources.py EXCEPTIONS)"
+                for kind, name, why in missing if name not in exceptions]
+    unreachable = {name for _, name, _ in missing}
+    problems += [f"tools/check_sources.py: EXCEPTIONS '{name}' is not needed: it has a source, or there is no such def"
+                 for name in sorted(exceptions) if name not in unreachable]
+    return problems

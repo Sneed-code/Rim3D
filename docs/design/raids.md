@@ -81,6 +81,10 @@ are not the colony's: ruin walls and steam geysers (`mapFeature` in their defs) 
 (`RaidSystem::colonyMiddle`). Before, a ruin across the map put home up to 60 m from the barracks in the year run. A colonist on a
 Berserk break counts as an enemy too ([mental-breaks.md](mental-breaks.md)).
 
+**Strays call up only those near them** (ours; RimWorld has no automatic alarm). When every spotted enemy is an animal or a roused guard of
+an old place, only colonists within `sightRange` (60 m) of one are called up; the rest work on. One scout in sight of a temple's guards
+kept 98 of 123 people on the line for a day (soak). Raiders, and an alarm the player sounds, still call everybody.
+
 While the alarm is on, every colonist that isn't drafted or controlled by the player does what its
 `DefensePlan` says (`SetDefenseRoleCommand`; none is a Defender):
 
@@ -155,6 +159,10 @@ bleed out because nobody rescues or tends them yet. F7 measures and tunes this o
 
 How a raid comes (walking in, drop pods, at night) and what it goes for (the colony, a wall to dig
 through, loose items, downed colonists) is F12's: [raid-strategies.md](raid-strategies.md).
+
+## On screen
+
+Roles, posts and the shelter room are set in the Defence window (Assign tab): [defence-screen.md](defence-screen.md).
 
 ## Not done yet
 

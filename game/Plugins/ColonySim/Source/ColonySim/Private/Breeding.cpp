@@ -624,7 +624,15 @@ void Breeding::pass(int64_t now, bool everyMaleSeeks) {
 
     // Young animals walk back to their mother when they have strayed.
     const float follow2 = static_cast<float>(rules_.followRadius * rules_.followRadius);
-    for (const auto [young, y] : reg.view<Young>().each()) {
+    // In id order: two foals setting off in the same second asked for their ways in another order after a load, and the game
+    // drifted (soak, 384 seed 12 day 11).
+    std::vector<Entity> strayed;
+    for (const Entity young : reg.view<Young>()) {
+        strayed.push_back(young);
+    }
+    std::sort(strayed.begin(), strayed.end());
+    for (const Entity young : strayed) {
+        const Young& y = reg.get<Young>(young);
         if (!reg.all_of<Position, Animal>(young) || animals_.isAdult(young) || !reg.valid(y.mother) || !things_.spawned(y.mother)) {
             continue;
         }

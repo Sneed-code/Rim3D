@@ -37,4 +37,6 @@ F10 (the game menu) has **God mode: on / off**, and Developer options has the sa
 mode gave that still exists is taken away, wherever it is (bag, hands, belt, ground). Buildings built and things made
 stay.
 
+The switches "Can't be hurt" and "Nobody turns hostile" and instant travel, on the same menu page: [dev-travel.md](dev-travel.md).
+
 Test: `Tests/GodModeTests.cpp`.

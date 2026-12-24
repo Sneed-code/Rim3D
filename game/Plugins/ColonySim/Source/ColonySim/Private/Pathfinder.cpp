@@ -1,5 +1,6 @@
 #include "ColonySim/Pathfinder.h"
 
+#include "ColonySim/DangerMap.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Solids.h"
@@ -75,7 +76,7 @@ void Pathfinder::sizeCellArrays(int levels) {
 // ---------------------------------------------------------------------------------------------
 // Queue
 
-PathTicket Pathfinder::request(CellPos start, CellPos goal) {
+PathTicket Pathfinder::request(CellPos start, CellPos goal, FactionId avoid) {
     ++stats_.requests;
     uint32_t slot;
     if (freeSlots_.empty()) {
@@ -93,6 +94,7 @@ PathTicket Pathfinder::request(CellPos start, CellPos goal) {
     r.start = start;
     r.goal = goal;
     r.askedAt = updates_;
+    r.avoid = avoid;
     r.path.clear();
     if (start == goal) {
         r.status = PathStatus::Found;
@@ -156,6 +158,7 @@ void Pathfinder::cancel(PathTicket ticket) {
 void Pathfinder::freeSlot(uint32_t slot) {
     Request& r = requests_[slot];
     r.status = PathStatus::Unknown;
+    r.avoid = 0;
     r.path.clear();
     freeSlots_.push_back(slot);
 }
@@ -166,6 +169,7 @@ void Pathfinder::finish(uint32_t slot, bool found) {
     if (found) {
         buildPath(r.path);
     }
+    stats_.waitedSteps += updates_ - r.askedAt;
     stats_.maxWaitSteps = std::max(stats_.maxWaitSteps, static_cast<uint32_t>(updates_ - r.askedAt));
 }
 
@@ -173,8 +177,8 @@ void Pathfinder::update(int budget) {
     ++updates_;
     Regions& regions = map_.regions();
     regions.update();
-    if (phase_ != Phase::Idle && regions.changeCount() != regionsChangeCount_) {
-        phase_ = Phase::Idle;  // its region ids are stale; start it again below
+    if (stale()) {
+        phase_ = Phase::Idle;  // start it again below
         activeWork_ = 0;
         ++stats_.restarts;
     }
@@ -183,7 +187,7 @@ void Pathfinder::update(int budget) {
         const uint32_t slot = queue_.front();
         if (phase_ == Phase::Idle) {
             const Request& r = requests_[slot];
-            if (!beginSearch(r.start, r.goal)) {
+            if (!beginSearch(r.start, r.goal, r.avoid)) {
                 // The map changed since the request and the goal can't be reached any more.
                 queue_.pop_front();
                 ++stats_.refused;
@@ -224,6 +228,7 @@ void Pathfinder::hashState(StateHasher& h) const {
             h.add(c.level);
         }
         h.add(r.askedAt);
+        h.add(r.avoid);
         h.add(static_cast<uint64_t>(r.path.size()));
     }
     h.add(static_cast<uint64_t>(freeSlots_.size()));
@@ -235,8 +240,15 @@ void Pathfinder::hashState(StateHasher& h) const {
         h.add(slot);
     }
     // A half-done search is fully decided by its request, the map and the work done so far.
-    h.add(static_cast<int>(phase_));
-    h.add(activeWork_);
+    h.add(static_cast<int>(stale() ? Phase::Idle : phase_));
+    h.add(stale() ? int64_t{0} : activeWork_);
+}
+
+bool Pathfinder::stale() const {
+    // Its region ids, the danger it pays for, or the shapes it goes round are not the ones it began with.
+    return phase_ != Phase::Idle &&
+           (map_.regions().changeCount() != regionsChangeCount_ || map_.solids().changes() != solidsChangeCount_ ||
+            (avoid_ != 0 && danger_ != nullptr && danger_->changeCount() != dangerChangeCount_));
 }
 
 PathSavedState Pathfinder::saveState() const {
@@ -244,11 +256,11 @@ PathSavedState Pathfinder::saveState() const {
     out.nextSerial = nextSerial_;
     out.updates = updates_;
     for (const Request& r : requests_) {
-        out.requests.push_back(PathSavedRequest{r.serial, r.status, r.start, r.goal, r.askedAt, r.path});
+        out.requests.push_back(PathSavedRequest{r.serial, r.status, r.start, r.goal, r.askedAt, r.path, r.avoid});
     }
     out.freeSlots = freeSlots_;
     out.queue.assign(queue_.begin(), queue_.end());
-    out.activeWork = phase_ == Phase::Idle ? 0 : activeWork_;
+    out.activeWork = phase_ == Phase::Idle || stale() ? 0 : activeWork_;
     return out;
 }
 
@@ -296,6 +308,7 @@ bool Pathfinder::loadState(PathSavedState state, std::string& error) {
         to.goal = r.goal;
         to.askedAt = r.askedAt;
         to.path = std::move(r.path);
+        to.avoid = r.avoid;
     }
     freeSlots_ = std::move(state.freeSlots);
     queue_.assign(state.queue.begin(), state.queue.end());
@@ -304,34 +317,44 @@ bool Pathfinder::loadState(PathSavedState state, std::string& error) {
     phase_ = Phase::Idle;
     activeWork_ = 0;
 
-    // Redo the half-done search: the same request, map and amount of work give the same state.
     if (state.activeWork > 0) {
         const Request& front = requests_[queue_.front()];
-        if (!map_.inBounds(front.start) || !map_.inBounds(front.goal) || !beginSearch(front.start, front.goal)) {
+        if (!map_.inBounds(front.start) || !map_.inBounds(front.goal)) {
             error = "the save has a path search the map can't have";
             return false;
         }
-        int64_t work = 0;
-        if (runSearch(work, state.activeWork) != Outcome::Running || work != state.activeWork) {
-            error = "the save has a path search the map can't have";
-            phase_ = Phase::Idle;
-            return false;
-        }
-        activeWork_ = work;
     }
+    redoWork_ = state.activeWork;
     stats_ = PathStats{};
     return true;
 }
 
-bool Pathfinder::findPath(CellPos start, CellPos goal, std::vector<CellPos>& out) {
-    return searchNow(start, goal, out, true);
+void Pathfinder::redoSearch() {
+    // The same request, map and amount of work give the same state.
+    const int64_t wanted = redoWork_;
+    redoWork_ = 0;
+    if (wanted <= 0 || queue_.empty()) {
+        return;
+    }
+    const Request& front = requests_[queue_.front()];
+    int64_t work = 0;
+    if (beginSearch(front.start, front.goal, front.avoid) && runSearch(work, wanted) == Outcome::Running && work == wanted) {
+        activeWork_ = work;
+    } else {
+        phase_ = Phase::Idle;  // something it pays for changed while it ran (a tree grew a little): it starts again
+    }
+    stats_ = PathStats{};
+}
+
+bool Pathfinder::findPath(CellPos start, CellPos goal, std::vector<CellPos>& out, FactionId avoid) {
+    return searchNow(start, goal, out, true, avoid);
 }
 
 bool Pathfinder::findPathFullGrid(CellPos start, CellPos goal, std::vector<CellPos>& out) {
-    return searchNow(start, goal, out, false);
+    return searchNow(start, goal, out, false, 0);
 }
 
-bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical) {
+bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& out, bool hierarchical, FactionId avoid) {
     out.clear();
     if (phase_ != Phase::Idle) {
         phase_ = Phase::Idle;  // the queued search's state is about to be overwritten
@@ -341,7 +364,7 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
     if (start == goal) {
         return true;
     }
-    if (!beginSearch(start, goal)) {
+    if (!beginSearch(start, goal, avoid)) {
         ++stats_.refused;
         return false;
     }
@@ -363,12 +386,16 @@ bool Pathfinder::searchNow(CellPos start, CellPos goal, std::vector<CellPos>& ou
 // ---------------------------------------------------------------------------------------------
 // Search
 
-bool Pathfinder::beginSearch(CellPos start, CellPos goal) {
+bool Pathfinder::beginSearch(CellPos start, CellPos goal, FactionId avoid) {
     Regions& regions = map_.regions();
     if (!regions.canReach(start, goal)) {  // rebuilds dirty blocks first
         return false;
     }
     regionsChangeCount_ = regions.changeCount();
+    avoid_ = danger_ != nullptr ? avoid : 0;
+    dangerBlocks_ = avoid_ != 0 && dangerCost_ > 0.0f ? danger_->blocks(avoid_) : nullptr;
+    dangerChangeCount_ = danger_ != nullptr ? danger_->changeCount() : 0;
+    solidsChangeCount_ = map_.solids().changes();
     start_ = start;
     goal_ = goal;
     int levels = 1;
@@ -637,6 +664,9 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
         const bool solidLevel = solids.any(level);
         const uint8_t* solidGround = level == 0 && solidLevel ? solids.groundStates() : nullptr;
         const int base = level * perLevel;
+        // Danger-aware paths: the side's danger in the block of the cell stepped into (level 0 only).
+        const uint8_t* danger = level == 0 ? dangerBlocks_ : nullptr;
+        const int dangerWide = danger != nullptr ? danger_->blocksWide() : 0;
         for (int d = 0; d < 8; ++d) {
             const int nx = cx + kDx[d];
             const int ny = cy + kDy[d];
@@ -671,7 +701,8 @@ Pathfinder::Outcome Pathfinder::runCells(int64_t& work, int64_t budget) {
                 solid = state == SolidCell::Full ? kPathSolidFullCost : state == SolidCell::Partial ? kPathSolidPartialCost : 0.0f;
             }
             const float road = extra != nullptr && extra[i] != 0 ? 0.1f * static_cast<float>(extra[i]) : 0.0f;
-            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road, nx, ny);
+            const float risk = danger != nullptr ? dangerCost_ * static_cast<float>(danger[(ny / kDangerBlock) * dangerWide + nx / kDangerBlock]) : 0.0f;
+            relax(c, n, region, (diagonal ? kPathDiagonalCost : 1.0f) + (door ? doorCost_ : 0.0f) + tree + solid + road + risk, nx, ny);
         }
 
         // Up or down stairs and ladders that start or end here.

@@ -1,6 +1,7 @@
 #include "ColonySim/Social.h"
 
 #include "ColonySim/Animals.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Protagonist.h"
@@ -931,6 +932,7 @@ void SocialSystem::mourn(Entity dead) {
     entt::registry& reg = things_.registry();
     std::vector<Entity> others(reg.view<Social>().begin(), reg.view<Social>().end());
     std::sort(others.begin(), others.end());
+    std::vector<Mourner> mourners;
     for (const Entity pawn : others) {
         if (pawn == dead || !takesPart(pawn)) {
             continue;
@@ -939,12 +941,17 @@ void SocialSystem::mourn(Entity dead) {
         if (const Bond* bond = bondBetween(pawn, dead)) {
             if (bond->kind == BondKind::Spouse) {
                 trigger = rules_.spouseDeath;
+                mourners.push_back(Mourner{pawn, MournTie::Spouse});
             } else if (bond->kind == BondKind::Lover) {
                 trigger = rules_.loverDeath;
+                mourners.push_back(Mourner{pawn, MournTie::Lover});
             }
         }
         if (trigger.empty() && friends(pawn, dead)) {
             trigger = rules_.friendDeath;
+            if (mourners.empty() || mourners.back().who != pawn) {
+                mourners.push_back(Mourner{pawn, MournTie::Friend});
+            }
         }
         if (trigger.empty() && rival(pawn, dead)) {
             trigger = rules_.rivalDeath;
@@ -957,6 +964,9 @@ void SocialSystem::mourn(Entity dead) {
         // A widow or a bereaved lover is free to love again.
         dropBond(pawn, dead, BondKind::Lover);
         dropBond(pawn, dead, BondKind::Spouse);
+    }
+    if (burials_ != nullptr) {
+        burials_->died(dead, std::move(mourners));
     }
 }
 

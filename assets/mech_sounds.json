@@ -8078,6 +8078,916 @@
     "Fx_Spark_3",
     "Fx_Spark_4"
    ]
+  },
+  "Machine_Hauler": {
+   "states": {
+    "alert": "Machine_Hauler_Alert",
+    "aggro": "Machine_Hauler_Alert",
+    "hurt": "Machine_Hauler_Hurt",
+    "hurtBad": "Machine_Hauler_Stagger",
+    "stagger": "Machine_Hauler_Stagger",
+    "stunned": "Machine_Hauler_StunnedLoop",
+    "reboot": "Machine_Hauler_Reboot",
+    "death": "Machine_Hauler_Death",
+    "idleLoop": "Machine_Hauler_IdleLoop",
+    "scan": "Machine_Hauler_Scan",
+    "turn": "Machine_Hauler_Servo",
+    "step": "Machine_Hauler_Step",
+    "stepRun": "Machine_Hauler_Step",
+    "servo": "Machine_Hauler_Servo",
+    "lift": "Machine_Hauler_Lift",
+    "lower": "Machine_Hauler_Lower",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.15,
+     "cue": "Machine_Hauler_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Machine_Hauler_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.38,
+     "cue": "Machine_Hauler_Nudge"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Machine_Hauler_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Machine_Hauler_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.25,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Machine_Hauler_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Machine_Hauler_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Machine_Hauler_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Machine_Hauler_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Machine_Hauler_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Machine_Hauler_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 2.9,
+     "cue": "Machine_Hauler_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Run_Carry",
+     "t": 0.0,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Run_Carry",
+     "t": 0.25,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Machine_Hauler_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.4,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.18,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Machine_Hauler_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.4,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.18,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.367,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk_Carry",
+     "t": 0.0,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk_Carry",
+     "t": 0.367,
+     "cue": "Machine_Hauler_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Work",
+     "t": 0.1,
+     "cue": "Machine_Hauler_Servo"
+    },
+    {
+     "role": "Work",
+     "t": 0.62,
+     "cue": "Machine_Hauler_Nudge",
+     "bone": "ForkL"
+    },
+    {
+     "role": "Work",
+     "t": 1.0,
+     "cue": "Machine_Hauler_Servo"
+    },
+    {
+     "role": "Work",
+     "t": 1.95,
+     "cue": "Machine_Hauler_Nudge",
+     "bone": "ForkR"
+    },
+    {
+     "role": "Work",
+     "t": 2.2,
+     "cue": "Machine_Hauler_Nudge",
+     "bone": "ForkL"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Hold",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Machine_Builder": {
+   "states": {
+    "alert": "Machine_Builder_Alert",
+    "aggro": "Machine_Builder_Alert",
+    "hurt": "Machine_Builder_Hurt",
+    "hurtBad": "Machine_Builder_Stagger",
+    "stagger": "Machine_Builder_Stagger",
+    "stunned": "Machine_Builder_StunnedLoop",
+    "reboot": "Machine_Builder_Reboot",
+    "death": "Machine_Builder_Death",
+    "idleLoop": "Machine_Builder_IdleLoop",
+    "scan": "Machine_Builder_Scan",
+    "turn": "Machine_Builder_Servo",
+    "step": "Machine_Builder_Step",
+    "stepRun": "Machine_Builder_Step",
+    "servo": "Machine_Builder_Servo",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.15,
+     "cue": "Machine_Builder_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Machine_Builder_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.36,
+     "cue": "Machine_Builder_Clang"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Machine_Builder_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Machine_Builder_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.233,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Machine_Builder_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Machine_Builder_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Machine_Builder_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Machine_Builder_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Machine_Builder_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Machine_Builder_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 2.9,
+     "cue": "Machine_Builder_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Machine_Builder_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.4,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.18,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Machine_Builder_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.4,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.18,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.35,
+     "cue": "Machine_Builder_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Work",
+     "t": 0.25,
+     "cue": "Machine_Builder_Weld",
+     "bone": "Fx_Weld"
+    },
+    {
+     "role": "Work",
+     "t": 1.35,
+     "cue": "Machine_Builder_Weld",
+     "bone": "Fx_Weld"
+    },
+    {
+     "role": "Work",
+     "t": 2.4,
+     "cue": "Machine_Builder_Turret",
+     "bone": "HandR"
+    },
+    {
+     "role": "Work",
+     "t": 2.9,
+     "cue": "Machine_Builder_Drive",
+     "bone": "HandR"
+    },
+    {
+     "role": "Work",
+     "t": 3.65,
+     "cue": "Machine_Builder_Turret",
+     "bone": "HandR"
+    },
+    {
+     "role": "Work_High",
+     "t": 0.25,
+     "cue": "Machine_Builder_Weld",
+     "bone": "Fx_Weld"
+    },
+    {
+     "role": "Work_High",
+     "t": 1.35,
+     "cue": "Machine_Builder_Weld",
+     "bone": "Fx_Weld"
+    },
+    {
+     "role": "Work_High",
+     "t": 2.4,
+     "cue": "Machine_Builder_Turret",
+     "bone": "HandR"
+    },
+    {
+     "role": "Work_High",
+     "t": 2.9,
+     "cue": "Machine_Builder_Drive",
+     "bone": "HandR"
+    },
+    {
+     "role": "Work_High",
+     "t": 3.65,
+     "cue": "Machine_Builder_Turret",
+     "bone": "HandR"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Lamp",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4",
+    "Fx_Weld"
+   ]
+  },
+  "Machine_Farmhand": {
+   "states": {
+    "alert": "Machine_Farmhand_Alert",
+    "aggro": "Machine_Farmhand_Alert",
+    "hurt": "Machine_Farmhand_Hurt",
+    "hurtBad": "Machine_Farmhand_Stagger",
+    "stagger": "Machine_Farmhand_Stagger",
+    "stunned": "Machine_Farmhand_StunnedLoop",
+    "reboot": "Machine_Farmhand_Reboot",
+    "death": "Machine_Farmhand_Death",
+    "idleLoop": "Machine_Farmhand_IdleLoop",
+    "scan": "Machine_Farmhand_Scan",
+    "turn": "Machine_Farmhand_Servo",
+    "step": "Machine_Farmhand_Step",
+    "stepRun": "Machine_Farmhand_Step",
+    "servo": "Machine_Farmhand_Servo",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.15,
+     "cue": "Machine_Farmhand_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Machine_Farmhand_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.32,
+     "cue": "Machine_Farmhand_Cut"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Machine_Farmhand_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Machine_Farmhand_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.8,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.283,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Machine_Farmhand_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Machine_Farmhand_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Machine_Farmhand_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Machine_Farmhand_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Machine_Farmhand_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.9,
+     "cue": "Machine_Farmhand_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 2.9,
+     "cue": "Machine_Farmhand_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Machine_Farmhand_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.4,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.18,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Machine_Farmhand_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.4,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.18,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.4,
+     "cue": "Machine_Farmhand_Step",
+     "bone": "Foot_R"
+    },
+    {
+     "role": "Work",
+     "t": 0.37,
+     "cue": "Machine_Farmhand_Cut",
+     "bone": "Fx_BladeR"
+    },
+    {
+     "role": "Work",
+     "t": 1.0,
+     "cue": "Machine_Farmhand_Cut",
+     "bone": "Fx_BladeL"
+    },
+    {
+     "role": "Work",
+     "t": 1.7,
+     "cue": "Machine_Farmhand_Servo"
+    },
+    {
+     "role": "Work_Sow",
+     "t": 0.32,
+     "cue": "Machine_Farmhand_Sow",
+     "bone": "Fx_Seed"
+    },
+    {
+     "role": "Work_Sow",
+     "t": 1.32,
+     "cue": "Machine_Farmhand_Sow",
+     "bone": "Fx_Seed"
+    },
+    {
+     "role": "Work_Sow",
+     "t": 2.32,
+     "cue": "Machine_Farmhand_Sow",
+     "bone": "Fx_Seed"
+    }
+   ],
+   "fx": [
+    "Fx_BladeL",
+    "Fx_BladeR",
+    "Fx_Core",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Leak_2",
+    "Fx_Seed",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3",
+    "Fx_Spark_4"
+   ]
+  },
+  "Machine_Sweeper": {
+   "states": {
+    "alert": "Machine_Sweeper_Alert",
+    "aggro": "Machine_Sweeper_Alert",
+    "hurt": "Machine_Sweeper_Hurt",
+    "hurtBad": "Machine_Sweeper_Stagger",
+    "stagger": "Machine_Sweeper_Stagger",
+    "stunned": "Machine_Sweeper_StunnedLoop",
+    "reboot": "Machine_Sweeper_Reboot",
+    "death": "Machine_Sweeper_Death",
+    "idleLoop": "Machine_Sweeper_IdleLoop",
+    "scan": "Machine_Sweeper_Scan",
+    "turn": "Machine_Sweeper_Servo",
+    "step": "Machine_Sweeper_Step",
+    "stepRun": "Machine_Sweeper_Step",
+    "servo": "Machine_Sweeper_Servo",
+    "sparks": "Mech_Militor_Shared_Sparks_Loop",
+    "fire": "Mech_Militor_Shared_Fire_Loop",
+    "leak": "Mech_Militor_Shared_Leak_Loop",
+    "shortCircuit": "Mech_Militor_Shared_ShortCircuit",
+    "plateOff": "Mech_Militor_Shared_PlateOff",
+    "coreBlast": "Mech_Militor_Shared_CoreBlast",
+    "wreckLight": "Mech_Militor_Shared_WreckCrash_Light",
+    "hitBullet": "Mech_Militor_Shared_Hit_Bullet",
+    "hitHeavy": "Mech_Militor_Shared_Hit_Heavy",
+    "ricochet": "Mech_Militor_Shared_Ricochet"
+   },
+   "events": [
+    {
+     "role": "Aggro",
+     "t": 0.15,
+     "cue": "Machine_Sweeper_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.05,
+     "cue": "Machine_Sweeper_Servo"
+    },
+    {
+     "role": "Attack",
+     "t": 0.33,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Death",
+     "t": 0,
+     "cue": "Machine_Sweeper_Death"
+    },
+    {
+     "role": "Death",
+     "t": 0.44,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0,
+     "cue": "Machine_Sweeper_Death"
+    },
+    {
+     "role": "Death_Back",
+     "t": 0.44,
+     "cue": "Mech_Militor_Shared_WreckCrash_Light"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.0,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Gallop",
+     "t": 0.15,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Hit",
+     "t": 0,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Hit_Back",
+     "t": 0,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Hit_Front",
+     "t": 0,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Hit_Left",
+     "t": 0,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Hit_Right",
+     "t": 0,
+     "cue": "Machine_Sweeper_Hurt"
+    },
+    {
+     "role": "Idle",
+     "t": 0.8,
+     "cue": "Machine_Sweeper_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Idle",
+     "t": 1.7,
+     "cue": "Machine_Sweeper_Scan",
+     "bone": "Head"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0,
+     "cue": "Machine_Sweeper_Stagger"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 0.24,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Stagger_Back",
+     "t": 1.05,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0,
+     "cue": "Machine_Sweeper_Stagger"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 0.24,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Stagger_Front",
+     "t": 1.05,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.0,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1L"
+    },
+    {
+     "role": "Walk",
+     "t": 0.2,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_1R"
+    },
+    {
+     "role": "Work",
+     "t": 0,
+     "cue": "Machine_Sweeper_Brushes",
+     "bone": "Fx_Dust_L"
+    },
+    {
+     "role": "Work",
+     "t": 0,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Work",
+     "t": 0.75,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Work",
+     "t": 1.5,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_2L"
+    },
+    {
+     "role": "Work",
+     "t": 2.25,
+     "cue": "Machine_Sweeper_Step",
+     "bone": "Foot_2L"
+    }
+   ],
+   "fx": [
+    "Fx_Core",
+    "Fx_Dust_L",
+    "Fx_Dust_R",
+    "Fx_Eye",
+    "Fx_Fire_1",
+    "Fx_Leak_1",
+    "Fx_Smoke_1",
+    "Fx_Smoke_2",
+    "Fx_Spark_1",
+    "Fx_Spark_2",
+    "Fx_Spark_3"
+   ]
+  },
+  "Mech_Tunneler": {
+   "states": {
+    "stunned": "Mech_Termite_StunnedLoop",
+    "idleLoop": "Mech_Termite_IdleLoop"
+   },
+   "fx": [],
+   "events": [
+    {
+     "role": "Mine",
+     "t": 0.14,
+     "cue": "Mech_Tunneler_Bore",
+     "bone": "ClawTipL"
+    },
+    {
+     "role": "Mine",
+     "t": 0.19,
+     "cue": "Mech_Tunneler_Rubble",
+     "bone": "ClawTipR"
+    },
+    {
+     "role": "Mine",
+     "t": 1.34,
+     "cue": "Mech_Tunneler_Bore",
+     "bone": "ClawTipR"
+    },
+    {
+     "role": "Mine",
+     "t": 1.39,
+     "cue": "Mech_Tunneler_Rubble",
+     "bone": "ClawTipL"
+    }
+   ]
   }
  }
 }

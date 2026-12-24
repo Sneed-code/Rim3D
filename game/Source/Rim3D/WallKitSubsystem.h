@@ -6,6 +6,8 @@
 #include "ColonySim/Defs.h"
 #include "ColonySim/WallKit.h"
 
+#include "IsmDiff.h"
+
 #include "WallKitSubsystem.generated.h"
 
 class AActor;
@@ -22,6 +24,12 @@ struct FWallKitStats
 	int32 Hidden = 0;      // pieces UWallHoleSubsystem draws broken instead
 	int32 Components = 0;
 	int64 Rebuilds = 0;    // chunks rebuilt since the start
+	int32 Proxies = 0;     // plain boxes bounced light sees instead of the pieces
+	int64 Relaid = 0;      // walls laid (again) since the start, and the pieces that put in and took out
+	int64 PiecesAdded = 0;
+	int64 PiecesRemoved = 0;
+	double LastMs = 0.0;   // the last change's time on the game thread, and the slowest since the start
+	double SlowestMs = 0.0;
 };
 
 /**
@@ -33,7 +41,11 @@ struct FWallKitStats
  * window frame and glass. A kit whose meshes aren't imported on this PC is not used (those walls are drawn as before).
  *
  * Holes: UWallHoleSubsystem cuts a struck kit wall's own pieces (GetPieces) and draws the broken ones itself; the ones it
- * draws are hidden here (SetHidden). Console: WallKits.Enable (0: every wall drawn the old way).
+ * draws are hidden here (SetHidden). Console: WallKits.Enable (0: every wall drawn the old way),
+ * WallKits.LightProxies.
+ *
+ * Big bases (docs/design/big-bases.md): a change lays again only the walls in line with it and changes only their pieces;
+ * bounced light and reflections see each run of wall as one plain box.
  */
 UCLASS()
 class RIM3D_API UWallKitSubsystem : public UTickableWorldSubsystem
@@ -46,6 +58,8 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
+	/** WallKits.Enable. */
+	static bool IsOn();
 	/** The kit a finished wall of `Def` made of `Stuff` is laid with, or -1 (none, or its meshes are not on this PC). */
 	int32 KitFor(colony::DefId Def, colony::DefId Stuff);
 	const colony::wallkit::Spec* GetSpec(int32 Kit) const { return Kits.IsValidIndex(Kit) ? &Kits[Kit].Spec : nullptr; }
@@ -62,6 +76,8 @@ public:
 	void SetHidden(uint32 Id, const TArray<int32>& Pieces);
 
 	const FWallKitStats& GetStats() const { return Stats; }
+	/** Pieces really in the drawn components (smoke test `bigbase`: nothing left behind, nothing lost). */
+	int32 CountDrawn() const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -82,19 +98,35 @@ private:
 		int32 Kit = -1;
 		int32 Level = 0;
 		int32 Chunk = -1;
+		int32 X = 0;
+		int32 Y = 0;
+		colony::wallkit::Cell Cell;
+		colony::wallkit::CellSides Sides;
+		colony::DefId Stuff;
+		bool bWhole = true;        // finished: a wall being built has no light stand-in
+		uint64 WallSignature = 0;  // UBuildingSubsystem::FKitWall::Signature it was laid from
 		FTransform World;
 		TArray<colony::wallkit::Piece> Pieces;
 		uint64 Signature = 0;
 	};
+	struct FPieces
+	{
+		UInstancedStaticMeshComponent* Component = nullptr;
+		FIsmDiff Diff;
+	};
 	struct FChunkDraw
 	{
-		uint64 Signature = 0;
-		TMap<UStaticMesh*, UInstancedStaticMeshComponent*> Components;
+		TMap<UStaticMesh*, FPieces> Pieces;
+		/** By stuff (def id): the plain boxes bounced light and reflections see (WallKits.LightProxies). */
+		TMap<uint32, FPieces> Proxies;
 	};
 
 	void LoadKits();
 	void Relay();
-	void RebuildChunk(int32 Chunk);
+	void RebuildChunk(int32 ChunkKey);
+	void RebuildProxies(int32 ChunkKey, FChunkDraw& Chunk);
+	void DropChunk(int32 ChunkKey);
+	UInstancedStaticMeshComponent* MakePieces(UStaticMesh* Mesh);
 	void Clear();
 
 	TWeakObjectPtr<USimSubsystem> Bridge;
@@ -112,8 +144,15 @@ private:
 	TMap<uint32, FLaid> Laid;
 	TMap<uint32, TArray<int32>> Hidden;
 	TMap<int32, FChunkDraw> Chunks;
+	/** The walls of each chunk, the wall in each cell (WallKitCellKey), and the chunks to redraw. */
+	TMap<int32, TSet<uint32>> ChunkWalls;
+	TMap<uint64, uint32> ByCell;
+	TSet<int32> DirtyChunks;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> ProxyBox;
+	FTransform LaidWorld = FTransform::Identity;
+	bool bProxiesDrawn = true;
 	uint64 BuiltSignature = 0;
-	bool bDirty = true;
 	bool bLoaded = false;
 	int32 ShownTop = -1;
 	FWallKitStats Stats;

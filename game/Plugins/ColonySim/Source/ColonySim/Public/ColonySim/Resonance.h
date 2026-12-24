@@ -7,6 +7,7 @@
 #include "ColonySim/Grid.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -25,9 +26,10 @@ struct HealthMods;
 //
 // Resonance is our name for RimWorld's psycasts (docs/design/naming.md): an attuned pawn has an
 // attunement level (RimWorld's psylink level, 1 to 6), strain (neural heat), which every power adds
-// to and which falls by itself, and focus (psyfocus), which every power spends. A power is cast with
-// CastPowerCommand or by the fighter AI: a short warm-up, then it goes off. The first four are Stun,
-// Numb (RimWorld's painblock), Burden and Jump (skip), from the Powers defs.
+// to and which falls by itself, and focus (psyfocus), which every power spends and meditating fills. A power
+// is cast with CastPowerCommand or by the fighter AI: a short warm-up, then it goes off. There is at least one for every
+// level (the Powers defs): Stun, Numb (RimWorld's painblock) and Burden; Douse (waterskip); Scatter (chaos skip); Jump
+// (skip); Frenzy (berserk); FrenzyPulse and MassScatter (berserk pulse, mass chaos skip).
 //
 // Unreal does not include this header: it reads Snapshot::attuned and the ThingView fields
 // (stunnedFor, numbed, burdened, castPower, castStepsLeft), the PowerCast event and the `Cast`
@@ -56,11 +58,12 @@ struct ResonanceEffects {
     float painFactor = 1.0f;     // while numbed
     int burdenSteps = 0;
     float movingMax = 1.0f;      // while burdened
+    int frenzySteps = 0;         // it fights whoever is nearest, its own side too
 };
 
 // One Powers def, read once.
 struct PowerDef {
-    enum class Kind : uint8_t { Stun, PainFactor, MovingMax, Jump };
+    enum class Kind : uint8_t { Stun, PainFactor, MovingMax, Jump, Frenzy, Scatter, Douse };
     DefId def;
     std::string defName;
     Kind kind = Kind::Stun;
@@ -75,7 +78,10 @@ struct PowerDef {
     float value = 1.0f;          // painFactor or movingMax
     int duration = 0;            // steps
     bool bySensitivity = false;  // duration times the target's sensitivity
-    float maxBodySize = 0.0f;    // jump: bigger pawns can't be moved
+    float maxBodySize = 0.0f;    // jump, scatter: bigger pawns can't be moved
+    float radius = 0.0f;         // over 0: everyone but the caster this close to the target; douse: cells round `cell`
+    float distance = 0.0f;       // scatter: the furthest it throws someone
+    bool onCell() const { return kind == Kind::Douse; }  // aimed at a cell, not at a pawn
 };
 
 // The numbers from ResonanceRules (data/defs/Rules). The code falls back to the same values.
@@ -90,6 +96,9 @@ struct COLONY_API ResonanceRules {
     std::vector<float> focusDecayPerDay{0.035f, 0.055f, 0.075f};
     std::vector<float> minFocusByLevel{0.0f, 0.0f, 0.0f, 0.25f, 0.25f, 0.5f, 0.5f};
     float startFocus = 0.5f;
+    float meditationPerDay = 0.5f;  // focus gained in a day of nothing but meditating (RimWorld: 50%)
+    float meditateBelow = 0.5f;     // a colonist meditates by itself under this much focus
+    float meditateHours = 1.0f;     // for this long at a time
     int aiEvery = 15;
     float aiNumbPain = 0.35f;
     float aiStunReach = 4.0f;
@@ -97,6 +106,8 @@ struct COLONY_API ResonanceRules {
     float aiJumpThreat = 4.0f;
     float aiJumpMin = 5.0f;
     float aiJumpEscape = 12.0f;
+    float aiFrenzyCompany = 6.0f;  // an enemy is frenzied when another enemy stands this close to it
+    int aiPulseFoes = 3;           // an area power needs this many enemies in it, and no friend
 
     static ResonanceRules read(const DefDatabase& defs);
 };
@@ -132,6 +143,12 @@ public:
     // strain allow it, the target is in range and in sight (and the cell, for a jump).
     bool cast(Entity pawn, DefId power, Entity target, CellPos cell, bool player, std::string& error);
     bool casting(Entity pawn) const;
+    // One game second of meditating: focus rises by `perDay` a day and doesn't fade meanwhile. Nothing for the unattuned.
+    void meditate(Entity pawn, float perDay);
+    // Whether a frenzy holds the pawn: its fighter AI takes everyone for an enemy, and everyone it.
+    static bool frenzied(const entt::registry& reg, Entity pawn);
+    // Puts out the fires within `radius` metres of a cell (Fire); without it dousing does nothing.
+    void setDouse(std::function<void(CellPos, float)> douse) { douse_ = std::move(douse); }
 
     // What powers do to health right now: HealthSystem asks for every pawn it works out.
     void healthMods(Entity pawn, HealthMods& mods) const;
@@ -156,6 +173,7 @@ private:
     std::vector<PowerDef> powers_;
     std::vector<Event>* events_ = nullptr;
     std::vector<Entity> scratch_;
+    std::function<void(CellPos, float)> douse_;
 
     bool canAct(Entity pawn) const;
     bool checkTarget(Entity pawn, const PowerDef& p, Entity target, CellPos cell, std::string& error) const;
@@ -164,6 +182,10 @@ private:
     void release(Entity pawn, const Casting& c);
     void stun(Entity pawn, int steps);
     void jump(Entity pawn, CellPos cell);
+    void affect(Entity caster, const PowerDef& p, Entity target);  // the stun, numb, burden, frenzy or scatter itself
+    void scatter(Entity caster, const PowerDef& p, Entity target);
+    bool canAffect(const PowerDef& p, Entity target, std::string& error) const;
+    std::vector<Entity> inArea(Entity caster, const PowerDef& p, float x, float y, int level) const;
     void effectsChanged(Entity pawn);
     void think(Entity pawn);
     bool escapeCell(Entity pawn, const PowerDef& p, float awayX, float awayY, CellPos& cell) const;

@@ -274,6 +274,87 @@
   ]
  },
  {
+  "defName": "SX_OldTile",
+  "parent": "FloorBase",
+  "label": "ruined laboratory tile",
+  "source": "ours (docs/design/explore-sites.md)",
+  "stuff": false,
+  "stats": {
+   "beauty": -2,
+   "cleanliness": -0.1,
+   "flammability": 0
+  },
+  "ours": [
+   "stats"
+  ],
+  "note": "The floor of a hidden laboratory left to itself: glaze worn off, stained, chipped. No costs, so nobody can lay it.",
+  "visual": {
+   "sound": {
+    "step": "Step_Tile"
+   },
+   "floorSurface": "floor_sterile_old",
+   "color": [
+    0.5,
+    0.5,
+    0.46
+   ]
+  }
+ },
+ {
+  "defName": "SX_OldConcrete",
+  "parent": "FloorBase",
+  "label": "broken concrete",
+  "source": "ours (docs/design/explore-sites.md)",
+  "stuff": false,
+  "stats": {
+   "beauty": -2,
+   "cleanliness": -0.1,
+   "flammability": 0
+  },
+  "ours": [
+   "stats"
+  ],
+  "note": "The floor of an abandoned bunker: cracked, stained, crumbling. No costs, so nobody can lay it.",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "floorSurface": "floor_concrete_old",
+   "color": [
+    0.42,
+    0.41,
+    0.38
+   ]
+  }
+ },
+ {
+  "defName": "SX_OldDeck",
+  "parent": "FloorBase",
+  "label": "rusted deck plates",
+  "source": "ours (docs/design/explore-sites.md)",
+  "stuff": false,
+  "stats": {
+   "beauty": -2,
+   "cleanliness": -0.1,
+   "flammability": 0
+  },
+  "ours": [
+   "stats"
+  ],
+  "note": "The deck of a crashed ship: bolted plates, paint gone to rust. No costs, so nobody can lay it.",
+  "visual": {
+   "sound": {
+    "step": "Step_Stone"
+   },
+   "floorSurface": "floor_deck_old",
+   "color": [
+    0.36,
+    0.33,
+    0.28
+   ]
+  }
+ },
+ {
   "defName": "PavedTile",
   "researchPrerequisite": "Stonecutting",
   "parent": "FloorBase",

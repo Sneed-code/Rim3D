@@ -1,6 +1,7 @@
 // Fire (task E4, docs/design/fire.md).
 #include "ColonySim/Fire.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Cover.h"
@@ -490,8 +491,7 @@ void Fire::step(int64_t now, size_t from) {
         homeStarted_ = true;
         if (autoHome_) {
             for (const auto [e, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-                (void)e;
-                if (thing.category == ThingCategory::Building) {
+                if (thing.category == ThingCategory::Building && !reg.all_of<Unowned>(e)) {
                     stampHome(footprint.origin, numbers_.autoHomeRadius);
                 }
             }
@@ -509,7 +509,7 @@ void Fire::step(int64_t now, size_t from) {
             const EventType type = (*events_)[i].type;
             if (type == EventType::ThingSpawned) {
                 const Entity thing = (*events_)[i].thing;
-                if (autoHome_ && reg.valid(thing) && reg.all_of<Thing, Footprint>(thing) &&
+                if (autoHome_ && reg.valid(thing) && reg.all_of<Thing, Footprint>(thing) && !reg.all_of<Unowned>(thing) &&
                     reg.get<Thing>(thing).category == ThingCategory::Building) {
                     stampHome(reg.get<Footprint>(thing).origin, numbers_.autoHomeRadius);
                 }
@@ -846,12 +846,17 @@ bool Fire::panicStep(Entity pawn, int64_t now) {
     const CellPos here = cellOf(reg.get<Position>(pawn));
     std::vector<CellPos> open;
     std::vector<CellPos> cool;
+    const bool animal = reg.all_of<Animal>(pawn);
     for (int dy = -1; dy <= 1; ++dy) {
         for (int dx = -1; dx <= 1; ++dx) {
             if (dx == 0 && dy == 0) {
                 continue;
             }
             const CellPos c{here.x + dx, here.y + dy, here.level};
+            if (animal && (map_.blocksAnimals(c) || (dx != 0 && dy != 0 && (map_.blocksAnimals(CellPos{here.x + dx, here.y, here.level}) ||
+                                                                             map_.blocksAnimals(CellPos{here.x, here.y + dy, here.level}))))) {
+                continue;  // no doors, no fences
+            }
             if (!map_.walkable(c) || (dx != 0 && dy != 0 && (!map_.walkable(CellPos{here.x + dx, here.y, here.level}) ||
                                                               !map_.walkable(CellPos{here.x, here.y + dy, here.level})))) {
                 continue;
@@ -966,7 +971,7 @@ void Fire::pass(int64_t now) {
     }
     std::vector<int> ignitions;
     std::vector<int> out;
-    std::vector<RoomId> hotRooms;
+    std::vector<int> hotCells;
     for (const int index : keys) {
         const CellPos c = map_.cellAt(index);
         FireCell& fire = fires_[index];
@@ -1010,9 +1015,7 @@ void Fire::pass(int64_t now) {
             temperature_.addHeat(c, static_cast<double>(numbers_.heatPerSecond * fire.size), static_cast<double>(numbers_.passSeconds),
                                  numbers_.heatMaxC);
             if (temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
-                if (const Room* room = rooms_.roomOf(c)) {
-                    hotRooms.push_back(room->id);
-                }
+                hotCells.push_back(index);
             }
             spreadFrom(c, fire, now, index, ignitions, rng);
         }
@@ -1038,13 +1041,24 @@ void Fire::pass(int64_t now) {
     }
 
     // ---- Rooms that got too hot to hold anything: everything flammable in them catches.
+    // Looked up only now: a wall that burnt down above gave the rooms new ids, and an id kept from before it lit a cool house
+    // next door. A room that lost its wall is asked for its heat again.
+    std::vector<RoomId> hotRooms;
+    for (const int index : hotCells) {
+        const CellPos c = map_.cellAt(index);
+        const Room* room = rooms_.roomOf(c);
+        if (room != nullptr && temperature_.temperatureAt(c) >= numbers_.autoIgniteC) {
+            hotRooms.push_back(room->id);
+        }
+    }
     std::sort(hotRooms.begin(), hotRooms.end());
     hotRooms.erase(std::unique(hotRooms.begin(), hotRooms.end()), hotRooms.end());
     for (const RoomId id : hotRooms) {
-        Rng rng(rngSeed(now, static_cast<int>(id), 3), 3);
         for (const CellPos& c : rooms_.cellsOf(rooms_.room(id))) {
-            if (fires_.count(map_.index(c)) == 0 && flammabilityAt(c) > 0.0f && rng.unit() < numbers_.hotRoomIgniteChance) {
-                ignitions.push_back(map_.index(c));
+            const int index = map_.index(c);
+            // Rolled per cell: a room's id is another one after a load, and then other things caught.
+            if (fires_.count(index) == 0 && flammabilityAt(c) > 0.0f && Rng(rngSeed(now, index, 3), 3).unit() < numbers_.hotRoomIgniteChance) {
+                ignitions.push_back(index);
             }
         }
     }

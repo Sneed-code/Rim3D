@@ -132,7 +132,7 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 {
 	const colony::Sim& Sim = *Bridge.GetSim();
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
-	PlaceTabWindow(Scale, 1100.0f * Scale);
+	PlaceTabWindow(Scale, 1170.0f * Scale);
 	ColonyHud::HoldWidth("##HudAssign", Scale);
 	if (ImGui::Begin("##HudAssign", nullptr, ColonyHud::BoxFlags()))
 	{
@@ -147,9 +147,11 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 			const TCHAR* Tip;
 		} Managers[] = {
 			{TEXT("Manage outfits"), EHudScreen::Outfits, TEXT("Make outfits and say what each allows")},
+			{TEXT("Drugs"), EHudScreen::Drugs, TEXT("Say drug by drug what each colonist may take, and when")},
 			{TEXT("Manage areas"), EHudScreen::Areas, TEXT("Make allowed areas and paint them on the map")},
 			{TEXT("Medical"), EHudScreen::Medical, TEXT("Health, medical care and operations of colonists and prisoners")},
 			{TEXT("Prisoners"), EHudScreen::Prisoners, TEXT("What wardens do with each prisoner, and prison beds")},
+			{TEXT("Defence"), EHudScreen::Defence, TEXT("Who fights, heals or takes shelter when the alarm sounds, where they stand, and your mortars")},
 		};
 		for (const auto& Manager : Managers)
 		{
@@ -210,11 +212,15 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 
 				// Drug policy.
 				ImGui::TableNextColumn();
-				const colony::DrugState* Drugs = Sim.things().registry().try_get<colony::DrugState>(View.id);
+				const colony::DrugState* Drugs = Sim.drugs().state(View.id);
 				const std::string Current = Drugs && !Drugs->policy.empty() ? Drugs->policy : DefaultPolicy;
 				const colony::Def* CurrentDef = Sim.defs().find("DrugPolicies", Current);
-				ImGui::SetNextItemWidth(Combo);
-				if (ImGui::BeginCombo("##drugs", CurrentDef ? HudTabCapitalUtf8(CurrentDef->label()).c_str() : Current.c_str()))
+				// Its own changes to the policy, drug by drug, are made in the Drugs window.
+				const bool bOwnChanges = Drugs && !Drugs->edits.empty();
+				const std::string PolicyName = (CurrentDef ? HudTabCapitalUtf8(CurrentDef->label()) : Current) + (bOwnChanges ? " *" : "");
+				const float EditWide = 60.0f * Scale;
+				ImGui::SetNextItemWidth(Combo + 70.0f * Scale);  // (room for "One drink per day *")
+				if (ImGui::BeginCombo("##drugs", PolicyName.c_str()))
 				{
 					for (const colony::DefId Policy : Policies)
 					{
@@ -226,6 +232,13 @@ void UColonyHudSubsystem::DrawAssignTab(USimSubsystem& Bridge, float Scale)
 					}
 					ImGui::EndCombo();
 				}
+
+				ImGui::SameLine();
+				if (ColonyHud::Button(TEXT("Edit##drugs"), false, ImVec2(EditWide, 0.0f)))
+				{
+					OpenDrugs(View.id);
+				}
+				ColonyHud::Tip(bOwnChanges ? TEXT("What they may take, drug by drug. *: changed for this colonist") : TEXT("What they may take, drug by drug"));
 
 				// Medical care.
 				ImGui::TableNextColumn();

@@ -822,7 +822,7 @@ TEST_CASE("Field butchering: the cut takes 3 seconds beside the corpse") {
     });
     HUNT_REQUIRE(done);
     HUNT_REQUIRE(startedAt >= 0);
-    CHECK(doneAt - startedAt >= 3);
+    CHECK(doneAt - startedAt >= 2);  // three seconds with the one it starts in; one more if it has to step up to the corpse
     CHECK(doneAt - startedAt <= 5);  // it stood right beside it
     // A cook at Cooking 0: 75%; no stockpile, so it all stays in the bag.
     CHECK(huntBagCount(f, cook, "Meat_Deer") == static_cast<int>(std::lround(90.0 * efficiency * share)));

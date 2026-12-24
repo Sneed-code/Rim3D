@@ -21,6 +21,14 @@ TalentRules TalentRules::read(const DefDatabase& defs) {
     r.xpGrowthPerPoint = std::max<int64_t>(0, rules->integer("xpGrowthPerPoint", r.xpGrowthPerPoint));
     r.maxPoints = std::max(0, static_cast<int>(rules->integer("maxPoints", r.maxPoints)));
     r.minFactor = rules->number("minFactor", r.minFactor);
+    for (size_t i = 0; i < rules->count("trees"); ++i) {
+        const std::string at = "trees." + std::to_string(i);
+        Tree tree;
+        tree.name = rules->text((at + ".name").c_str());
+        tree.label = rules->text((at + ".label").c_str(), tree.name);
+        tree.description = rules->text((at + ".description").c_str());
+        r.trees.push_back(std::move(tree));
+    }
     return r;
 }
 
@@ -31,10 +39,12 @@ TalentSystem::TalentSystem(Things& things, const DefDatabase& defs) : things_(th
         TalentDef t;
         t.def = id;
         t.defName = def.defName();
+        t.tree = def.text("tree");
         t.stat = def.text("stat");
         t.perRank = def.number("perRank");
         t.maxRank = std::max(1, static_cast<int>(def.integer("maxRank", 1)));
         t.cost = std::max(1, static_cast<int>(def.integer("cost", 1)));
+        t.story = def.text("story");
         for (const std::string& key : def.keys("requires")) {
             t.needs.emplace_back(key, static_cast<int>(def.integer(("requires." + key).c_str(), 1)));
         }
@@ -144,6 +154,10 @@ bool TalentSystem::spend(Entity pawn, const std::string& talent, std::string& er
         error = t->defName + " is at its top rank";
         return false;
     }
+    if (storyLocked(*t)) {
+        error = "you don't remember " + defs_.get(t->def).label() + " yet";
+        return false;
+    }
     for (const auto& [need, rankNeeded] : t->needs) {
         if (rank(pawn, need) < rankNeeded) {
             error = t->defName + " needs " + need + " at rank " + std::to_string(rankNeeded);
@@ -205,8 +219,12 @@ void TalentSystem::prune() {
 }
 
 void TalentSystem::hashState(StateHasher& h) const {
-    h.add(static_cast<uint64_t>(states_.size()));
+    // Not a pawn that is gone (`prune` forgets it within the hour): a save leaves it out.
+    h.add(static_cast<uint64_t>(std::count_if(states_.begin(), states_.end(), [&](const auto& entry) { return things_.exists(entry.first); })));
     for (const auto& [pawn, s] : states_) {
+        if (!things_.exists(pawn)) {
+            continue;
+        }
         h.add(static_cast<uint64_t>(pawn));
         h.add(s.xp);
         h.add(static_cast<uint64_t>(s.ranks.size()));

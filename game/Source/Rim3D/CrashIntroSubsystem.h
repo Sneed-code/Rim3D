@@ -60,6 +60,13 @@ struct FLandingFilm
 	FString SmokeTrail = TEXT("missile");
 	bool bSparks = true;
 	bool bHaze = true;
+	// Entry heating by the rules (UEntryFxSubsystem, docs/design/entry-fx.md): how fast the vehicles really fly through the
+	// high shot (m/s, at its top and its end) and the debris in the low shot, and the debris already burning (K).
+	bool bEntryRules = true;
+	float EntrySpeedTopMps = 6500.0f;
+	float EntrySpeedEndMps = 1200.0f;
+	float DebrisSpeedMps = 3500.0f;
+	float DebrisHullK = 1900.0f;
 	// The braking burn: from this share of the low fall, this many jets, their trail.
 	float BurnFrom = 0.55f;
 	int32 Jets = 4;
@@ -144,6 +151,8 @@ private:
 		UStaticMeshComponent* WakeOuter = nullptr;
 		UPointLightComponent* Glow = nullptr;
 		UNiagaraComponent* Plasma = nullptr;
+		/** Its entry heating drawn by UEntryFxSubsystem (0: the old shells above draw it). */
+		int32 EntryHandle = 0;
 		float SparkDebt = 0.0f;
 		float RadiusCm = 100.0f;  // the model's half width
 	};

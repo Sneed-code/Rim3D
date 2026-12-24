@@ -1,9 +1,12 @@
 // Recreation on the job system (task C18, docs/design/recreation.md): choosing something to do for
 // joy, walking to the place, and playing, sitting or strolling there for a while.
 #include "ColonySim/Areas.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Jobs.h"
+#include "ColonySim/SpecialWork.h"
 
 #include "ColonySim/Clock.h"
+#include "ColonySim/Construction.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Power.h"
 #include "ColonySim/Random.h"
@@ -222,7 +225,7 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
             return a.cell.x != b.cell.x ? a.cell.x < b.cell.x : a.cell.y < b.cell.y;
         });
         for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.all_of<Toppled>(chair)) {
+            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.any_of<Toppled, Unowned>(chair)) {
                 continue;
             }
             const CellRect rect = footprint.rect();
@@ -261,7 +264,7 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
     const bool atTable = flagPath == "building.isTable";
     if (atTable) {
         for (const auto [chair, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.all_of<Toppled>(chair)) {
+            if (isChair_[thing.def.value] == 0 || !things_.spawned(chair) || reg.any_of<Toppled, Unowned>(chair)) {
                 continue;
             }
             const CellRect rect = footprint.rect();
@@ -293,8 +296,11 @@ bool JobSystem::recreationSpot(Entity pawn, const RecreationActivity& activity, 
 
     // A game at a building: a free cell beside it.
     for (const auto [building, thing, footprint] : reg.view<const Thing, const Footprint>().each()) {
-        if (!isTheBuilding(thing.def) || !things_.spawned(building)) {
+        if (!isTheBuilding(thing.def) || !things_.spawned(building) || reg.all_of<Unowned>(building)) {
             continue;
+        }
+        if (facilities_ != nullptr && !facilities_->recreationAllowed(building, pawn)) {
+            continue;  // an empty grave, a cold burnbong
         }
         const int usersMax = std::min(activity.usersMax, std::max(1, static_cast<int>(defs_.get(thing.def).integer("building.maxSimultaneousUsers", activity.usersMax))));
         if (recreationUsers(building, pawn) >= usersMax) {
@@ -365,11 +371,21 @@ JobSystem::StepResult JobSystem::play(Entity pawn, Job& job, std::string& why) {
     if (job.until == 0) {
         const double hours = activity->hoursMin + (activity->hoursMax - activity->hoursMin) * recJobsUnit(pawn, now(), 99);
         job.until = now() + std::max<int64_t>(1, static_cast<int64_t>(std::llround(hours * static_cast<double>(kSecondsPerHour))));
+        if (facilities_ != nullptr && job.thing != kNoEntity) {
+            facilities_->recreated(job.thing, pawn, true);
+        }
         return StepResult::Running;
     }
     float factor = 1.0f;
     if (job.thing != kNoEntity) {
         factor = static_cast<float>(defs_.get(reg.get<Thing>(job.thing).def).number("building.joyGainFactor", 1.0));
+        if (facilities_ != nullptr) {
+            factor *= facilities_->recreationFactor(job.thing, pawn);
+            facilities_->recreated(job.thing, pawn, false);
+        }
+        if (special_ != nullptr && defs_.get(job.activity).flag("meditates")) {
+            special_->sat(pawn);  // the attuned gain focus on a plain meditation spot too (resonance.md)
+        }
     }
     // Tolerance to the kind grows by two thirds of the joy gained (wiki "Recreation").
     const float before = joy->level;

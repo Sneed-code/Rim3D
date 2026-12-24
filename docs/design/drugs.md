@@ -20,8 +20,9 @@ order), the dose itself in `JobSystem::eat` (`Private/NeedJobs.cpp`). Tests: `Te
 | wake-up | wake-up | hard | 2 neutroamine, drug lab | wake-up production |
 | luciferium | luciferium | medical | not made: found or traded | |
 
-Bills also come in fours (`...Bulk`) for the lab. The drug lab needs `DrugProduction` research. Neutroamine is an item
-traders and starting crates bring; nothing grows or makes it. New crops: smokeleaf, psychoid and hops plants, grown in
+Bills also come in fours (`...Bulk`) for the lab. The drug lab needs `DrugProduction` research. Neutroamine comes
+only from bulk and exotic traders; nothing grows or makes it. The lab also makes **medicine** (`MedicineProduction`:
+3 cloth, 1 herbal medicine, 1 neutroamine). New crops: smokeleaf, psychoid and hops plants, grown in
 growing zones like any crop. The plants' names stay RimWorld's (`naming.md` proposes new ones, not applied).
 
 ## Taking a drug

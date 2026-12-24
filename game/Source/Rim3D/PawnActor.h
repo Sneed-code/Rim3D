@@ -50,7 +50,8 @@ public:
 
 	/** Full or simple animation, and how often the mesh updates (0: every frame). Strand hair
 	 *  shows only at full detail. */
-	void SetDetail(ESimPawnDetail InDetail, float TickInterval);
+	/** `DrawnInterval`: seconds between poses of the MakeHuman body that copies the hidden one (0 every frame). */
+	void SetDetail(ESimPawnDetail InDetail, float TickInterval, float DrawnInterval = 0.0f);
 
 	/** Plays the short animation for what the pawn did (picked up, put down). */
 	void PlayAction(colony::PawnAction Action);
@@ -106,6 +107,8 @@ public:
 	/** Puts the character screen's look (PawnLooks::creator text, docs/design/new-game.md) on the MakeHuman body once it
 	 *  is on, and again whenever the text changes or the body is remade. Call every frame with the pawn's text. */
 	void ApplyCreatorLook(const FString& Text);
+	/** The look text ApplyCreatorLook last put on the body (empty until the MakeHuman body is on; the mugshot copy takes it). */
+	const FString& GetAppliedCreatorLook() const { return AppliedCreatorLook; }
 	/** The character screen's turntable (docs/design/new-game.md): turns the drawn body this many degrees past its
 	 *  facing, cosmetic only. The body really turns, so soft tissue and hair swing as it spins. 0 to stop. */
 	void SetPreviewSpin(float Degrees) { PreviewSpin = Degrees; }
@@ -525,6 +528,12 @@ private:
 	FSimPawnApparel Apparel;
 	TMap<uint32, FString> GarmentCuts;
 	uint32 GarmentMorphHash = 0;
+	/** The shapes any worn garment, limb or stump end really has, and what each was last set to: the rest of the body's
+	 *  shapes (a talking face) never touch the clothes. Gathered again when GarmentMorphHash is 0. */
+	TArray<FName> GarmentShapeNames;
+	TArray<float> GarmentShapeValues;
+	bool bGarmentShapesKept = false;
+	void GatherMorphFollowers(TArray<USkeletalMeshComponent*, TInlineAllocator<16>>& Out) const;
 	/** The garments' Bend_* weights last set (UpdateGarmentBends), -1 = not set since the morphs were last cleared. */
 	TArray<float> GarmentBendWeights;
 	/** The rest pose's bend features (GarmentBends.h), worked out once per body mesh. */
@@ -952,6 +961,7 @@ private:
 	bool bClimbMixamoShown = false;     // the move on screen is drawn by UpdateWallClimb
 	FVector ClimbCarry = FVector::ZeroVector;  // cm, actor frame: what the last part left, eased out over the next
 	FVector TraverseStartCarry = FVector::ZeroVector;  // cm, actor frame: the last move's warp still fading when the next began, eased out
+	float ClimbShownTime = 0.0f;  // the climb's own time (s) as drawn last frame
 	float ClimbFaceMove = 0.0f;  // cm along the climb: the hands-and-feet-off-the-face correction as drawn (eased)
 	int32 WallClimbFrames = 0;
 	float WallClimbMaxInside = 0.0f;    // cm: the deepest a hand or foot was drawn inside the face (smoke test)

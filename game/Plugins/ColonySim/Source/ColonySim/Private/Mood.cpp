@@ -54,6 +54,14 @@ bool moodIsMeal(const std::string& preferability) {
            preferability == "MealLavish";
 }
 
+// Mind-numb serum (docs/design/facilities.md): no thoughts at all, and a mood that settles here (RimWorld's 80).
+constexpr float kMoodCalm = 80.0f;
+
+bool moodCalmed(const entt::registry& reg, Entity pawn) {
+    const Health* health = reg.valid(pawn) ? reg.try_get<Health>(pawn) : nullptr;
+    return health != nullptr && health->calmed;
+}
+
 }  // namespace
 
 const char* moodBandName(MoodBand band) {
@@ -282,6 +290,9 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
     if (mindIsPlayersOwn(things_.registry(), pawn)) {
         return out;  // the protagonist has no mood, so no thoughts
     }
+    if (moodCalmed(things_.registry(), pawn)) {
+        return out;
+    }
     const entt::registry& reg = things_.registry();
     const Needs* needs = reg.try_get<Needs>(pawn);
     if (needs != nullptr) {
@@ -413,6 +424,9 @@ std::vector<ThoughtView> MoodSystem::thoughtList(Entity pawn, int64_t now, bool 
 }
 
 float MoodSystem::target(Entity pawn, int64_t now) const {
+    if (moodCalmed(things_.registry(), pawn)) {
+        return kMoodCalm;
+    }
     float total = rules_.baseMood + traitMoodOffset(pawn);
     for (const ThoughtView& thought : thoughtList(pawn, now, false)) {
         total += thought.offset;
@@ -593,10 +607,15 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
         }
     }
 
-    constexpr float kPerSecond = 1.0f / static_cast<float>(kSecondsPerHour);
-    for (const Entity pawn : pawns) {
+    // Weighing up every thought is the dear part. A crowd takes turns: with more than kMoodPerStep people each one's level
+    // moves every second, third... step, by that many steps' worth. A small colony is weighed up every step.
+    constexpr size_t kMoodPerStep = 40;
+    const size_t turns = std::max<size_t>(1, (pawns.size() + kMoodPerStep - 1) / kMoodPerStep);
+    const float perTurn = static_cast<float>(turns) / static_cast<float>(kSecondsPerHour);
+    for (size_t i = static_cast<size_t>(now) % turns; i < pawns.size(); i += turns) {
+        const Entity pawn = pawns[i];
         const Health* health = reg.try_get<Health>(pawn);
-        if (health != nullptr && health->dead) {
+        if ((health != nullptr && health->dead) || (paused_ && paused_(pawn))) {
             continue;
         }
         Mood& mood = reg.get<Mood>(pawn);
@@ -617,9 +636,9 @@ void MoodSystem::step(int64_t now, std::vector<Event>& events) {
         if (worker == nullptr || !jobIsLyingDown(worker->job)) {
             const float goal = std::clamp(target(pawn, now), 0.0f, 100.0f);
             if (goal > mood.level) {
-                mood.level = std::min(goal, mood.level + rules_.risePerHour * kPerSecond);
+                mood.level = std::min(goal, mood.level + rules_.risePerHour * perTurn);
             } else {
-                mood.level = std::max(goal, mood.level - rules_.fallPerHour * kPerSecond);
+                mood.level = std::max(goal, mood.level - rules_.fallPerHour * perTurn);
             }
         }
 

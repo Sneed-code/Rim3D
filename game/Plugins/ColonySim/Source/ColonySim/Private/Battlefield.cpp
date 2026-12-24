@@ -59,7 +59,7 @@ int battlefieldMapSize(const DefDatabase& defs) {
     return rules != nullptr ? static_cast<int>(rules->integer("mapSize", kBattleDefaultMap)) : kBattleDefaultMap;
 }
 
-std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts) {
+std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts, int perSide) {
     counts = BattlefieldCounts{};
     const DefDatabase& defs = sim.defs();
     const Def* rules = defs.find("Rules", "BattlefieldRules");
@@ -72,7 +72,13 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
     Rng rng(seed ^ 0xBA77'1EF1'E1D0'0001ULL, 7);
     const Map& map = sim.map();
     const int distance = std::max(20, static_cast<int>(rules->integer("sideDistance", 76)));
-    const int front = std::max(10, static_cast<int>(rules->integer("frontWidth", 48)));
+    // A bigger battle than the rules' (perSide): the front grows with the square root of the numbers, so a big one is also
+    // a denser one, and the cover on it and the gear dealt out grow with it.
+    const int usual = std::max(1, static_cast<int>(rules->integer("sides.0.count", 30)));
+    const double more = perSide > 0 ? static_cast<double>(perSide) / static_cast<double>(usual) : 1.0;
+    const auto scaled = [](int64_t n, double by) { return static_cast<int>(std::lround(static_cast<double>(n) * by)); };
+    const double wider = std::max(1.0, std::sqrt(more));
+    const int front = std::max(10, scaled(rules->integer("frontWidth", 48), wider));
     const CellPos mid{map.width() / 2, map.height() / 2, 0};
     const int ax = mid.x - distance / 2;  // side 0 (west) stands here, facing east
     const int bx = mid.x + distance / 2;  // side 1 (east), facing west
@@ -95,7 +101,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
     // staggered against the first.
     const DefId sandbag = defs.idOf("Things", "Sandbags");
     const DefId sandStuff = defs.idOf("Things", rules->text("sandbagStuff", "Cloth"));
-    const int segments = std::max(1, static_cast<int>(rules->integer("sandbagSegments", 6)));
+    const int segments = std::max(1, scaled(rules->integer("sandbagSegments", 6), wider));
     const int length = std::max(1, static_cast<int>(rules->integer("sandbagLength", 5)));
     const int pitch = front / segments;
     for (int side = 0; side < 2; ++side) {
@@ -122,7 +128,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
     // Ruined buildings in no man's land: walls with doorway gaps and broken stretches, not overlapping.
     const DefId wall = defs.idOf("Things", "Wall");
     const DefId ruinStuff = defs.idOf("Things", rules->text("ruinStuff", "BlocksGranite"));
-    const int ruins = static_cast<int>(rules->integer("ruins", 4));
+    const int ruins = scaled(rules->integer("ruins", 4), wider);
     const int fieldX0 = ax + kBattleSecondLine + 4;
     const int fieldX1 = bx - kBattleSecondLine - 4;
     std::vector<BattleRect> taken;
@@ -165,7 +171,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
     // Barricades scattered over no man's land, side on to the fighting, in ones and twos.
     const DefId barricade = defs.idOf("Things", "Barricade");
     const DefId barStuff = defs.idOf("Things", rules->text("barricadeStuff", "Steel"));
-    const int barricades = static_cast<int>(rules->integer("barricades", 14));
+    const int barricades = scaled(rules->integer("barricades", 14), wider);
     for (int b = 0; b < barricades; ++b) {
         for (int attempt = 0; attempt < 30; ++attempt) {
             const CellPos c{fieldX0 - 6 + static_cast<int>(rng.below(static_cast<uint32_t>(std::max(1, fieldX1 - fieldX0 + 12)))),
@@ -198,11 +204,11 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
     for (int side = 0; side < 2; ++side) {
         const std::string sideBase = "sides." + std::to_string(side);
         const std::string faction = rules->text((sideBase + ".faction").c_str());
-        const int count = std::clamp(static_cast<int>(rules->integer((sideBase + ".count").c_str(), 30)), 1, 200);
+        const int count = std::clamp(perSide > 0 ? perSide : static_cast<int>(rules->integer((sideBase + ".count").c_str(), 30)), 1, 400);
         counts.factions[side] = faction;
         std::vector<RaidSystem::SkirmishFighter> fighters;
         std::vector<bool> armoured;
-        const int naked = std::min(count, static_cast<int>(rules->integer("naked", count / 2)));
+        const int naked = std::min(count, scaled(rules->integer("naked", count / 2), more));
         for (int i = 0; i < naked; ++i) {
             fighters.emplace_back();
             armoured.push_back(false);
@@ -217,7 +223,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
                 heavy = heavy || wear.thing == "Apparel_MarineArmor" || wear.thing == "Apparel_ReconArmor" || wear.thing == "Apparel_CataphractArmor";
                 dressed.apparel.push_back(std::move(wear));
             }
-            const int many = static_cast<int>(rules->integer((gb + ".count").c_str(), 1));
+            const int many = scaled(rules->integer((gb + ".count").c_str(), 1), std::max(1.0, more));
             for (int i = 0; i < many && static_cast<int>(fighters.size()) < count; ++i) {
                 fighters.push_back(dressed);
                 armoured.push_back(heavy);
@@ -268,7 +274,7 @@ std::string setUpBattlefield(Sim& sim, uint64_t seed, BattlefieldCounts& counts)
         // raid's grenadiers do, so the AI's throws (flushing a target out of cover) show in the battle.
         const std::string grenade = rules->text((sideBase + ".grenades.thing").c_str());
         const DefId grenadeDef = grenade.empty() ? DefId{} : sim.defs().idOf("Things", grenade);
-        int grenadiers = grenadeDef.valid() ? static_cast<int>(rules->integer((sideBase + ".grenades.fighters").c_str(), 0)) : 0;
+        int grenadiers = grenadeDef.valid() ? scaled(rules->integer((sideBase + ".grenades.fighters").c_str(), 0), more) : 0;
         const int perGrenadier = static_cast<int>(rules->integer((sideBase + ".grenades.count").c_str(), 3));
         for (const Squad& s : sim.raids().state().squads) {
             if (s.id != squad) {

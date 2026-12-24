@@ -8,18 +8,24 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 
 #include "BuildingSubsystem.h"
+#include "IsmDiff.h"
 #include "LevelsSubsystem.h"
 #include "SimSubsystem.h"
+#include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+
+#include <vector>
 
 namespace wk = colony::wallkit;
 
@@ -28,7 +34,17 @@ namespace
 	TAutoConsoleVariable<int32> GWallKitsEnable(TEXT("WallKits.Enable"), 1,
 		TEXT("Walls with a photoreal kit laid piece by piece (docs/design/wall-kits.md); 0 draws every wall the old way."));
 
+	TAutoConsoleVariable<int32> GWallKitsLightProxies(TEXT("WallKits.LightProxies"), 1,
+		TEXT("Bounced light and reflections see each kit wall as one plain box in its surface, not as its dozens of pieces (docs/design/big-bases.md); 0 the pieces themselves."));
+
 	constexpr int32 WallKitChunkCells = 16;
+	// The boxes stay this far inside the wall (metres): rays leaving the wall's face start outside them.
+	constexpr float WallKitProxyInset = 0.03f;
+
+	uint64 WallKitCellKey(int32 X, int32 Y, int32 Level)
+	{
+		return (static_cast<uint64>(static_cast<uint32>(Level)) << 48) ^ (static_cast<uint64>(static_cast<uint32>(X) & 0xFFFFFF) << 24) ^ (static_cast<uint64>(static_cast<uint32>(Y)) & 0xFFFFFF);
+	}
 
 	uint64 WallKitMix(uint64 H, uint64 V)
 	{
@@ -219,6 +235,11 @@ void UWallKitSubsystem::LoadKits()
 	}
 }
 
+bool UWallKitSubsystem::IsOn()
+{
+	return GWallKitsEnable.GetValueOnGameThread() != 0;
+}
+
 int32 UWallKitSubsystem::KitFor(colony::DefId Def, colony::DefId Stuff)
 {
 	if (GWallKitsEnable.GetValueOnGameThread() == 0)
@@ -295,28 +316,57 @@ void UWallKitSubsystem::SetHidden(uint32 Id, const TArray<int32>& Pieces)
 	}
 	if (const FLaid* Wall = Laid.Find(Id))
 	{
-		if (FChunkDraw* Chunk = Chunks.Find(Wall->Chunk))
+		DirtyChunks.Add(Wall->Chunk);  // redrawn on the next tick
+	}
+}
+
+int32 UWallKitSubsystem::CountDrawn() const
+{
+	int32 Count = 0;
+	for (const TPair<int32, FChunkDraw>& Pair : Chunks)
+	{
+		for (const TPair<UStaticMesh*, FPieces>& Each : Pair.Value.Pieces)
 		{
-			Chunk->Signature = 0;  // redrawn on the next tick
+			Count += Each.Value.Component ? Each.Value.Component->GetInstanceCount() : 0;
 		}
 	}
-	bDirty = true;
+	return Count;
+}
+
+void UWallKitSubsystem::DropChunk(int32 ChunkKey)
+{
+	if (FChunkDraw* Chunk = Chunks.Find(ChunkKey))
+	{
+		for (TPair<UStaticMesh*, FPieces>& C : Chunk->Pieces)
+		{
+			if (C.Value.Component)
+			{
+				C.Value.Component->DestroyComponent();
+			}
+		}
+		for (TPair<uint32, FPieces>& C : Chunk->Proxies)
+		{
+			if (C.Value.Component)
+			{
+				C.Value.Component->DestroyComponent();
+			}
+		}
+		Chunks.Remove(ChunkKey);
+	}
 }
 
 void UWallKitSubsystem::Clear()
 {
-	for (TPair<int32, FChunkDraw>& Pair : Chunks)
+	TArray<int32> All;
+	Chunks.GetKeys(All);
+	for (const int32 C : All)
 	{
-		for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& C : Pair.Value.Components)
-		{
-			if (C.Value)
-			{
-				C.Value->DestroyComponent();
-			}
-		}
+		DropChunk(C);
 	}
-	Chunks.Reset();
 	Laid.Reset();
+	ByCell.Reset();
+	ChunkWalls.Reset();
+	DirtyChunks.Reset();
 	Hidden.Reset();
 	BuiltSignature = 0;
 	if (Holder)
@@ -352,63 +402,46 @@ void UWallKitSubsystem::Tick(float DeltaTime)
 		USceneComponent* Root = NewObject<USceneComponent>(Holder);
 		Holder->SetRootComponent(Root);
 		Root->RegisterComponent();
-		bDirty = true;
+	}
+	const double Start = FPlatformTime::Seconds();
+	const bool bProxies = GWallKitsLightProxies.GetValueOnGameThread() != 0;
+	if (bProxies != bProxiesDrawn)
+	{
+		bProxiesDrawn = bProxies;
+		TArray<int32> All;
+		Chunks.GetKeys(All);
+		for (const int32 C : All)
+		{
+			DropChunk(C);
+			DirtyChunks.Add(C);
+		}
 	}
 	if (Buildings->GetKitWallsSignature() != BuiltSignature)
 	{
 		BuiltSignature = Buildings->GetKitWallsSignature();
 		Relay();
-		bDirty = true;
 	}
-	if (bDirty)
+	if (!DirtyChunks.IsEmpty())
 	{
-		bDirty = false;
-		// Chunks whose pieces or hidden pieces changed.
-		TMap<int32, uint64> Want;
-		for (const TPair<uint32, FLaid>& Pair : Laid)
+		for (const int32 C : DirtyChunks)
 		{
-			uint64& H = Want.FindOrAdd(Pair.Value.Chunk);
-			H += WallKitMix(Pair.Value.Signature, static_cast<uint64>(Pair.Key));
-			if (const TArray<int32>* Hide = Hidden.Find(Pair.Key))
+			const TSet<uint32>* Walls = ChunkWalls.Find(C);
+			if (!Walls || Walls->IsEmpty())
 			{
-				for (const int32 P : *Hide)
-				{
-					H += WallKitMix(static_cast<uint64>(Pair.Key) * 31ULL, static_cast<uint64>(P) + 1ULL);
-				}
+				ChunkWalls.Remove(C);
+				DropChunk(C);
+			}
+			else
+			{
+				RebuildChunk(C);
 			}
 		}
-		TArray<int32> Stale;
-		for (TPair<int32, FChunkDraw>& Pair : Chunks)
-		{
-			if (!Want.Contains(Pair.Key))
-			{
-				Stale.Add(Pair.Key);
-			}
-		}
-		for (const int32 C : Stale)
-		{
-			for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Comp : Chunks[C].Components)
-			{
-				if (Comp.Value)
-				{
-					Comp.Value->DestroyComponent();
-				}
-			}
-			Chunks.Remove(C);
-		}
-		for (const TPair<int32, uint64>& Pair : Want)
-		{
-			FChunkDraw& Chunk = Chunks.FindOrAdd(Pair.Key);
-			if (Chunk.Signature != Pair.Value || Chunk.Components.IsEmpty())
-			{
-				Chunk.Signature = Pair.Value;
-				RebuildChunk(Pair.Key);
-			}
-		}
+		DirtyChunks.Reset();
 		Stats.Walls = Laid.Num();
 		Stats.Pieces = 0;
 		Stats.Hidden = 0;
 		Stats.Components = 0;
+		Stats.Proxies = 0;
 		for (const TPair<uint32, FLaid>& Pair : Laid)
 		{
 			Stats.Pieces += Pair.Value.Pieces.Num();
@@ -419,8 +452,14 @@ void UWallKitSubsystem::Tick(float DeltaTime)
 		}
 		for (const TPair<int32, FChunkDraw>& Pair : Chunks)
 		{
-			Stats.Components += Pair.Value.Components.Num();
+			Stats.Components += Pair.Value.Pieces.Num() + Pair.Value.Proxies.Num();
+			for (const TPair<uint32, FPieces>& Proxy : Pair.Value.Proxies)
+			{
+				Stats.Proxies += Proxy.Value.Component ? Proxy.Value.Component->GetInstanceCount() : 0;
+			}
 		}
+		Stats.LastMs = (FPlatformTime::Seconds() - Start) * 1000.0;
+		Stats.SlowestMs = FMath::Max(Stats.SlowestMs, Stats.LastMs);
 		ShownTop = -2;  // re-apply the cut below
 	}
 	// Levels cut away above the one looked at hide their walls too.
@@ -431,11 +470,20 @@ void UWallKitSubsystem::Tick(float DeltaTime)
 		for (TPair<int32, FChunkDraw>& Pair : Chunks)
 		{
 			const int32 Level = Pair.Key / 1000000;
-			for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Comp : Pair.Value.Components)
+			const bool bShow = Top < 0 || Level <= Top;
+			for (TPair<UStaticMesh*, FPieces>& Comp : Pair.Value.Pieces)
 			{
-				if (Comp.Value)
+				if (Comp.Value.Component)
 				{
-					Comp.Value->SetVisibility(Top < 0 || Level <= Top);
+					Comp.Value.Component->SetVisibility(bShow);
+				}
+			}
+			for (TPair<uint32, FPieces>& Comp : Pair.Value.Proxies)
+			{
+				// Never seen itself; a level cut away leaves the light too.
+				if (Comp.Value.Component)
+				{
+					Comp.Value.Component->SetAffectIndirectLightingWhileHidden(bShow);
 				}
 			}
 		}
@@ -452,27 +500,72 @@ void UWallKitSubsystem::Relay()
 	}
 	const FTransform ActorWorld = Buildings->GetDrawActor()->GetActorTransform();
 	const TMap<uint32, UBuildingSubsystem::FKitWall>& Walls = Buildings->GetKitWalls();
-	// Every kit wall's cell, by level, for the layout's look-ups along runs.
-	TMap<uint64, const UBuildingSubsystem::FKitWall*> ByCell;
-	const auto CellKey = [](int32 X, int32 Y, int32 Level) {
-		return (static_cast<uint64>(static_cast<uint32>(Level)) << 48) ^ (static_cast<uint64>(static_cast<uint32>(X) & 0xFFFFFF) << 24) ^ (static_cast<uint64>(static_cast<uint32>(Y)) & 0xFFFFFF);
-	};
-	for (const TPair<uint32, UBuildingSubsystem::FKitWall>& Pair : Walls)
+	const bool bAll = !FIsmDiff::IsOn() || !ActorWorld.Equals(LaidWorld, 0.0) || Laid.IsEmpty();
+	LaidWorld = ActorWorld;
+
+	// Which walls are new, changed or gone, by level.
+	TMap<int32, std::vector<wk::CellXY>> Changed;
+	TSet<uint32> Relays;
+	for (auto It = Laid.CreateIterator(); It; ++It)
 	{
-		ByCell.Add(CellKey(Pair.Value.X, Pair.Value.Y, Pair.Value.Level), &Pair.Value);
+		if (!Walls.Contains(It.Key()))
+		{
+			Changed.FindOrAdd(It.Value().Level).push_back({It.Value().X, It.Value().Y});
+			if (TSet<uint32>* In = ChunkWalls.Find(It.Value().Chunk))
+			{
+				In->Remove(It.Key());
+			}
+			DirtyChunks.Add(It.Value().Chunk);
+			Hidden.Remove(It.Key());
+			It.RemoveCurrent();
+		}
 	}
-	TMap<uint32, FLaid> Next;
+	// Every kit wall's cell, by level, for the layout's look-ups along runs.
+	ByCell.Reset();
 	for (const TPair<uint32, UBuildingSubsystem::FKitWall>& Pair : Walls)
 	{
 		const UBuildingSubsystem::FKitWall& Wall = Pair.Value;
+		ByCell.Add(WallKitCellKey(Wall.X, Wall.Y, Wall.Level), Pair.Key);
+		const FLaid* Old = Laid.Find(Pair.Key);
+		if (bAll)
+		{
+			Relays.Add(Pair.Key);
+		}
+		else if (!Old || Old->WallSignature != Wall.Signature)
+		{
+			Changed.FindOrAdd(Wall.Level).push_back({Wall.X, Wall.Y});
+			if (Old && Old->Level != Wall.Level)
+			{
+				Changed.FindOrAdd(Old->Level).push_back({Old->X, Old->Y});
+			}
+		}
+	}
+	// And the walls in line with those, whose courses and boards run on through them. The rest stay as they are.
+	for (const TPair<int32, std::vector<wk::CellXY>>& Pair : Changed)
+	{
+		const int32 Level = Pair.Key;
+		const std::vector<wk::CellXY> Affected = wk::affectedCells(Pair.Value, [this, Level](int X, int Y) { return ByCell.Contains(WallKitCellKey(X, Y, Level)); });
+		for (const wk::CellXY& C : Affected)
+		{
+			if (const uint32* Id = ByCell.Find(WallKitCellKey(C.x, C.y, Level)))
+			{
+				Relays.Add(*Id);
+			}
+		}
+	}
+	Stats.Relaid += Relays.Num();
+	for (const uint32 Id : Relays)
+	{
+		const UBuildingSubsystem::FKitWall& Wall = Walls.FindChecked(Id);
 		if (!Kits.IsValidIndex(Wall.Kit))
 		{
 			continue;
 		}
 		const int32 Level = Wall.Level;
-		const wk::Query Query = [&ByCell, &CellKey, Level](int X, int Y) {
-			const UBuildingSubsystem::FKitWall* const* Found = ByCell.Find(CellKey(X, Y, Level));
-			return Found ? (*Found)->Sides : wk::CellSides();
+		const wk::Query Query = [this, &Walls, Level](int X, int Y) {
+			const uint32* Found = ByCell.Find(WallKitCellKey(X, Y, Level));
+			const UBuildingSubsystem::FKitWall* At = Found ? Walls.Find(*Found) : nullptr;
+			return At ? At->Sides : wk::CellSides();
 		};
 		wk::Cell Cell;
 		Cell.x = Wall.X;
@@ -480,10 +573,17 @@ void UWallKitSubsystem::Relay()
 		Cell.storey = Wall.Level;
 		Cell.outsideX = Wall.OutsideX;
 		Cell.outsideY = Wall.OutsideY;
-		const std::vector<wk::Piece> Pieces = wk::layout(Kits[Wall.Kit].Spec, Cell, Query);
+		const std::vector<wk::Piece> Pieces = wk::laidSoFar(wk::layout(Kits[Wall.Kit].Spec, Cell, Query), Wall.Grown);
 		FLaid L;
 		L.Kit = Wall.Kit;
 		L.Level = Level;
+		L.X = Wall.X;
+		L.Y = Wall.Y;
+		L.Cell = Cell;
+		L.Sides = Wall.Sides;
+		L.Stuff = Wall.Stuff;
+		L.WallSignature = Wall.Signature;
+		L.bWhole = Wall.Grown >= 1.0f;
 		L.World = Wall.Placed * ActorWorld;
 		L.Chunk = Level * 1000000 + FMath::FloorToInt32(static_cast<float>(Wall.X) / WallKitChunkCells) * 1000 + FMath::FloorToInt32(static_cast<float>(Wall.Y) / WallKitChunkCells);
 		uint64 H = WallKitMix(static_cast<uint64>(Wall.Kit) + 1ULL, static_cast<uint64>(FMath::RoundToInt64(L.World.GetLocation().Z)));
@@ -497,52 +597,77 @@ void UWallKitSubsystem::Relay()
 			H = WallKitMix(H, WallKitFloatBits(P.box.half.x) * 11ULL + WallKitFloatBits(P.box.half.z) * 13ULL + WallKitFloatBits(P.box.yaw));
 		}
 		L.Signature = H;
-		Next.Add(Pair.Key, MoveTemp(L));
-	}
-	// Hidden pieces of walls whose pieces changed no longer match: UWallHoleSubsystem sets them again.
-	for (TPair<uint32, TArray<int32>>& Pair : Hidden)
-	{
-		const FLaid* Old = Laid.Find(Pair.Key);
-		const FLaid* New = Next.Find(Pair.Key);
-		if (!Old || !New || Old->Signature != New->Signature)
+		const FLaid* Old = Laid.Find(Id);
+		if (!Old || Old->Signature != L.Signature)
 		{
-			Pair.Value.Reset();
+			// Hidden pieces of a wall whose pieces changed no longer match: UWallHoleSubsystem sets them again.
+			Hidden.Remove(Id);
 		}
-	}
-	for (auto It = Hidden.CreateIterator(); It; ++It)
-	{
-		if (It->Value.IsEmpty())
+		if (Old && Old->Chunk != L.Chunk)
 		{
-			It.RemoveCurrent();
+			if (TSet<uint32>* In = ChunkWalls.Find(Old->Chunk))
+			{
+				In->Remove(Id);
+			}
+			DirtyChunks.Add(Old->Chunk);
 		}
+		// A change beside a wall can change its stand-in (its Sides) even where its pieces stay the same.
+		if (!Old || Old->Signature != L.Signature || Old->Chunk != L.Chunk || Old->WallSignature != L.WallSignature)
+		{
+			DirtyChunks.Add(L.Chunk);
+		}
+		ChunkWalls.FindOrAdd(L.Chunk).Add(Id);
+		Laid.Add(Id, MoveTemp(L));
 	}
-	Laid = MoveTemp(Next);
+}
+
+UInstancedStaticMeshComponent* UWallKitSubsystem::MakePieces(UStaticMesh* Mesh)
+{
+	UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetMobility(EComponentMobility::Movable);
+	WetnessShared::MarkBasePiece(Comp);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Pieces with their simple box (GunArt "boxCollision"): solid to loose things in the world's physics only, as
+	// UBuildingSubsystem's measured models are (ragdolls, wrecks, thrown things, wall chunks of other walls).
+	if (Mesh->GetBodySetup() && Mesh->GetBodySetup()->AggGeom.BoxElems.Num() > 0)
+	{
+		Comp->SetCollisionObjectType(ECC_WorldStatic);
+		Comp->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Comp->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+		Comp->SetCollisionResponseToChannel(ECC_Destructible, ECR_Block);
+		Comp->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
+		Comp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+	Comp->SetCanEverAffectNavigation(false);
+	Comp->SetCastShadow(true);
+	// Bounced light and reflections see the plain boxes instead (RebuildProxies): a big base has a hundred thousand pieces,
+	// too many to trace, and Unreal drops pieces that small from its ray traced world a few steps away, letting light through.
+	Comp->bAffectDistanceFieldLighting = !bProxiesDrawn;
+	Comp->SetVisibleInRayTracing(!bProxiesDrawn);
+	Comp->SetAffectDynamicIndirectLighting(!bProxiesDrawn);
+	Comp->SetupAttachment(Holder->GetRootComponent());
+	Comp->RegisterComponent();
+	return Comp;
 }
 
 void UWallKitSubsystem::RebuildChunk(int32 ChunkKey)
 {
 	FChunkDraw& Chunk = Chunks.FindOrAdd(ChunkKey);
-	for (TPair<UStaticMesh*, UInstancedStaticMeshComponent*>& Comp : Chunk.Components)
-	{
-		if (Comp.Value)
-		{
-			Comp.Value->ClearInstances();
-		}
-	}
 	++Stats.Rebuilds;
 	TMap<UStaticMesh*, TArray<FTransform>> ByMesh;
-	for (const TPair<uint32, FLaid>& Pair : Laid)
+	for (const uint32 Id : ChunkWalls.FindChecked(ChunkKey))
 	{
-		const FLaid& Wall = Pair.Value;
-		if (Wall.Chunk != ChunkKey || !Kits.IsValidIndex(Wall.Kit))
+		const FLaid* Wall = Laid.Find(Id);
+		if (!Wall || !Kits.IsValidIndex(Wall->Kit))
 		{
 			continue;
 		}
-		const FKit& Kit = Kits[Wall.Kit];
-		const TArray<int32>* Hide = Hidden.Find(Pair.Key);
-		for (int32 I = 0; I < Wall.Pieces.Num(); ++I)
+		const FKit& Kit = Kits[Wall->Kit];
+		const TArray<int32>* Hide = Hidden.Find(Id);
+		for (int32 I = 0; I < Wall->Pieces.Num(); ++I)
 		{
-			const wk::Piece& P = Wall.Pieces[I];
+			const wk::Piece& P = Wall->Pieces[I];
 			if (Hide && (Hide->Contains(I) || (P.attach >= 0 && Hide->Contains(P.attach))))
 			{
 				continue;
@@ -558,35 +683,117 @@ void UWallKitSubsystem::RebuildChunk(int32 ChunkKey)
 				P.box.half.z * 2.0f / FMath::Max(Nominal.z, 0.001f));
 			const FRotator Turn(0.0, FMath::RadiansToDegrees(P.box.yaw) + WallKitImportYaw(P.kind), 0.0);
 			const FTransform Local(Turn, FVector(P.box.centre.x * 100.0f, P.box.centre.y * 100.0f, P.box.centre.z * 100.0f), Scale);
-			ByMesh.FindOrAdd(Mesh).Add(Local * Wall.World);
+			ByMesh.FindOrAdd(Mesh).Add(Local * Wall->World);
 		}
 	}
-	for (TPair<UStaticMesh*, TArray<FTransform>>& Pair : ByMesh)
+	const auto Count = [this](const FIsmDiff::FResult& Did) {
+		Stats.PiecesAdded += Did.Added;
+		Stats.PiecesRemoved += Did.Removed;
+	};
+	for (TPair<UStaticMesh*, FPieces>& Pair : Chunk.Pieces)
 	{
-		UInstancedStaticMeshComponent*& Comp = Chunk.Components.FindOrAdd(Pair.Key);
-		if (!Comp)
+		if (Pair.Value.Component && !ByMesh.Contains(Pair.Key))
 		{
-			Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
-			Comp->SetStaticMesh(Pair.Key);
+			Count(Pair.Value.Diff.Apply(*Pair.Value.Component, TArray<FTransform>()));
+		}
+	}
+	for (const TPair<UStaticMesh*, TArray<FTransform>>& Pair : ByMesh)
+	{
+		FPieces& Drawn = Chunk.Pieces.FindOrAdd(Pair.Key);
+		if (!Drawn.Component)
+		{
+			Drawn.Component = MakePieces(Pair.Key);
+		}
+		Count(Drawn.Diff.Apply(*Drawn.Component, Pair.Value));
+	}
+	if (bProxiesDrawn)
+	{
+		RebuildProxies(ChunkKey, Chunk);
+	}
+}
+
+void UWallKitSubsystem::RebuildProxies(int32 ChunkKey, FChunkDraw& Chunk)
+{
+	UWorld* World = GetWorld();
+	UBuildingSubsystem* Buildings = World ? World->GetSubsystem<UBuildingSubsystem>() : nullptr;
+	if (!ProxyBox)
+	{
+		ProxyBox = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	}
+	if (!Buildings || !ProxyBox)
+	{
+		return;
+	}
+	// In metres round the draw actor's origin, so runs of walls join into one box each.
+	TMap<uint32, std::vector<wk::Slab>> ByStuff;
+	for (const uint32 Id : ChunkWalls.FindChecked(ChunkKey))
+	{
+		const FLaid* Wall = Laid.Find(Id);
+		if (!Wall || !Wall->bWhole || !Kits.IsValidIndex(Wall->Kit))
+		{
+			continue;
+		}
+		std::vector<bool> Gone;
+		if (const TArray<int32>* Hide = Hidden.Find(Id))
+		{
+			Gone.assign(static_cast<size_t>(Wall->Pieces.Num()), false);
+			for (const int32 P : *Hide)
+			{
+				if (Wall->Pieces.IsValidIndex(P))
+				{
+					Gone[static_cast<size_t>(P)] = true;
+				}
+			}
+		}
+		const std::vector<wk::Piece> Pieces(Wall->Pieces.GetData(), Wall->Pieces.GetData() + Wall->Pieces.Num());
+		const FVector At = Wall->World.GetLocation() - LaidWorld.GetLocation();
+		const float X = static_cast<float>(At.X * 0.01);
+		const float Y = static_cast<float>(At.Y * 0.01);
+		const float Z = static_cast<float>(At.Z * 0.01);
+		std::vector<wk::Slab>& Into = ByStuff.FindOrAdd(Wall->Stuff.value);
+		for (const wk::Slab& Each : wk::lightSlabs(Kits[Wall->Kit].Spec, Wall->Cell, Wall->Sides, Pieces, Gone))
+		{
+			Into.push_back({{Each.min.x + X, Each.min.y + Y, Each.min.z + Z}, {Each.max.x + X, Each.max.y + Y, Each.max.z + Z}});
+		}
+	}
+	for (TPair<uint32, FPieces>& Pair : Chunk.Proxies)
+	{
+		if (Pair.Value.Component && !ByStuff.Contains(Pair.Key))
+		{
+			Pair.Value.Diff.Apply(*Pair.Value.Component, TArray<FTransform>());
+		}
+	}
+	for (const TPair<uint32, std::vector<wk::Slab>>& Pair : ByStuff)
+	{
+		TArray<FTransform> Boxes;
+		for (const wk::Slab& Box : wk::joinSlabs(Pair.Value, WallKitProxyInset))
+		{
+			const FVector Low(Box.min.x, Box.min.y, Box.min.z);
+			const FVector High(Box.max.x, Box.max.y, Box.max.z);
+			// The engine's cube is 1 m, its origin in its middle.
+			Boxes.Add(FTransform(FQuat::Identity, (Low + High) * 50.0 + LaidWorld.GetLocation(), High - Low));
+		}
+		FPieces& Drawn = Chunk.Proxies.FindOrAdd(Pair.Key);
+		if (!Drawn.Component)
+		{
+			colony::DefId Stuff;
+			Stuff.value = Pair.Key;
+			UMaterialInterface* Surface = Buildings->GetStuffSurface(Stuff);
+			UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
+			Comp->SetStaticMesh(ProxyBox);
+			Comp->SetMaterial(0, Surface ? Surface : Buildings->GetSolidMaterial());
 			Comp->SetMobility(EComponentMobility::Movable);
 			Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			// Pieces with their simple box (GunArt "boxCollision"): solid to loose things in the world's physics only, as
-			// UBuildingSubsystem's measured models are (ragdolls, wrecks, thrown things, wall chunks of other walls).
-			if (Pair.Key->GetBodySetup() && Pair.Key->GetBodySetup()->AggGeom.BoxElems.Num() > 0)
-			{
-				Comp->SetCollisionObjectType(ECC_WorldStatic);
-				Comp->SetCollisionResponseToAllChannels(ECR_Ignore);
-				Comp->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
-				Comp->SetCollisionResponseToChannel(ECC_Destructible, ECR_Block);
-				Comp->SetCollisionResponseToChannel(ECC_Vehicle, ECR_Block);
-				Comp->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-			}
 			Comp->SetCanEverAffectNavigation(false);
-			Comp->SetCastShadow(true);
+			Comp->SetCastShadow(false);
+			Comp->SetHiddenInGame(true);
+			Comp->SetVisibleInRayTracing(true);
 			Comp->bAffectDistanceFieldLighting = true;
+			Comp->SetAffectIndirectLightingWhileHidden(true);
 			Comp->SetupAttachment(Holder->GetRootComponent());
 			Comp->RegisterComponent();
+			Drawn.Component = Comp;
 		}
-		Comp->AddInstances(Pair.Value, false, true);
+		Drawn.Diff.Apply(*Drawn.Component, Boxes);
 	}
 }

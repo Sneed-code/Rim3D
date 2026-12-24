@@ -19,6 +19,7 @@
 //   simrun --perf [--seed 42] [--size 1024] [--days 1] [--budget MS]   (the sim cost check, S9: 30 colonists, 300 tame animals, crops
 //                                     and rooms; a table of what each system costs per step, exit 1 over --budget; docs/design/sim-cost.md)
 //   simrun --scenario year [--seed 42] [--days 60] [--narrator NAME] [--start CrashlandedRainforest]   (C25: the colony year with the narrator; docs/design/colony-scenario.md)
+//   simrun --scenario crowd --people 200 --days 1   (a settlement of hundreds, run by departments and stock orders)
 //   simrun --scenario year --biome Desert --soak --soak-reload 24 --soak-dump out/desert   (the bug watch: reports stuck and starving
 //                                     pawns, broken numbers and visits that never end; a copy made by saving and loading every
 //                                     24 game hours plays along and must stay the same game; docs/design/colony-scenario.md)
@@ -46,6 +47,8 @@
 // Human and Steel and the WorkTypes def Hauling, which data/defs provides. Its pawns haul items
 // scattered over the map to a stockpile zone in the middle through the job system (C1).
 #include "ColonyScenario.h"
+#include "CrowdScenario.h"
+#include "BattleScenario.h"
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
@@ -124,6 +127,7 @@ struct Options {
     std::string start;  // a Scenarios def; prints the colonists it makes
     std::string reroll;  // with --start: slots to reroll before the game starts, e.g. "0,2"
     std::string scenario;  // "colony": the scripted colony test (C10)
+    crowdscenario::Options crowd;  // --scenario crowd: --people N, --no-departments
     colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
@@ -146,6 +150,14 @@ struct Options {
     bool fire = false;   // --fire: light a grass fire near the first colonist ten minutes in (E4)
     double raid = -1.0;  // start a pirate raid of this many points at the first step (0: the colony's threat points)
     std::string raidStrategy = "Assault";  // --raid-strategy NAME: Assault, Sappers, DropPods, Thieves, Kidnappers, Siege or Auto (F12, sieges.md)
+    int battle = 0;      // --battle N: big battles of N a side, one per seed (docs/design/big-battles.md)
+    int battleSeeds = 1;  // --seeds N: how many of them, from --seed on
+    int battleAllies = 0;  // --allies N: friends that come to help the first side
+    bool battleCommanded = false;  // --commanded: the first side is the player's, under one squad order
+    int battleCommanders = 3;  // --commander off|first|second|both: whose raid (or army) has a commander (docs/design/commander.md)
+    std::string battleStyle;   // --style NAME: how the first side's commander fights, with --commanded
+    bool battleOrders = false;  // --orders: print what the commanders say
+    int battleSteps = 3600;  // --steps N: at most this long each
     int raidSoak = 0;    // --raid-soak N: the F7 soak over N seeds from --seed
     bool armed = false;  // give every colonist an assault rifle first (not a command: not in replays)
     bool medics = false; // --medics: the first colonist is the alarm's Medic, the second its Firefighter (F10)
@@ -222,6 +234,12 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.verbose = true;
         } else if (std::strcmp(arg, "--gather") == 0 && hasValue) {
             out.gather = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--people") == 0 && hasValue) {
+            out.crowd.people = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--crowd-save") == 0 && hasValue) {
+            out.crowd.save = argv[++i];
+        } else if (std::strcmp(arg, "--no-departments") == 0) {
+            out.crowd.departments = false;
         } else if (std::strcmp(arg, "--soak") == 0) {
             out.soak.on = true;
         } else if (std::strcmp(arg, "--soak-reload") == 0 && hasValue) {
@@ -242,6 +260,23 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.farm = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--animal-percent") == 0 && hasValue) {
             out.animals = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--battle") == 0 && hasValue) {
+            out.battle = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--seeds") == 0 && hasValue) {
+            out.battleSeeds = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--commanded") == 0) {
+            out.battleCommanded = true;
+        } else if (std::strcmp(arg, "--allies") == 0 && hasValue) {
+            out.battleAllies = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--commander") == 0 && hasValue) {
+            const std::string who = argv[++i];
+            out.battleCommanders = who == "off" ? 0 : who == "first" ? 1 : who == "second" ? 2 : 3;
+        } else if (std::strcmp(arg, "--style") == 0 && hasValue) {
+            out.battleStyle = argv[++i];
+        } else if (std::strcmp(arg, "--orders") == 0) {
+            out.battleOrders = true;
+        } else if (std::strcmp(arg, "--steps") == 0 && hasValue) {
+            out.battleSteps = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-soak") == 0 && hasValue) {
             out.raidSoak = std::atoi(argv[++i]);
         } else if (std::strcmp(arg, "--raid-strategy") == 0 && hasValue) {
@@ -291,7 +326,7 @@ bool parseOptions(int argc, char** argv, Options& out) {
             std::fprintf(stderr,
                          "usage: simrun [--seed N] [--size CELLS] [--days D] [--pawns N] [--items N] "
                          "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--scenario colony [--verbose]] [--power] [--raid POINTS [--raid-strategy NAME]] [--armed] [--narrator NAME [--difficulty NAME]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
-                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year [--verbose]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
+                         "[--path-budget N] [--start SCENARIO] [--gather RADIUS] [--animals] [--animal-percent N] [--farm N] [--fire] [--scenario colony|house|year|crowd [--verbose] [--people N] [--no-departments]] [--power] [--perf [--budget MS]] [--world FILE [--world-size WxH]] [--on-world [--world-tile N] [--caravan [--visit [--visit-png FILE]]]] [--raid POINTS [--raid-strategy NAME]] [--armed] [--medics] [--raid-soak SEEDS] [--battle PER_SIDE [--commanded] [--allies N] [--commander off|first|second|both] [--style NAME] [--orders] [--seeds N] [--steps N] [--budget MS]] [--check] [--weather] [--png FILE] [--regions FILE] [--sight FILE] [--light FILE [--hour H]] [--data DIR] "
                          "[--replay FILE] [--record FILE] [--load FILE] [--save FILE] [--save-json FILE] [--outdoor CELSIUS] [--roundtrip SECONDS]\n");
             return false;
         }
@@ -757,6 +792,13 @@ int main(int argc, char** argv) {
     }
 
     // The sim cost check (S9): 1 km, one game day, unless the options say.
+    if (options.battle > 0) {
+        if (!defs) {
+            std::fprintf(stderr, "--battle needs the game's defs\n");
+            return 2;
+        }
+        return battlescenario::run(options.seed, options.battleSeeds, options.battle, options.battleCommanded, options.battleAllies, options.battleCommanders, options.battleStyle, options.battleOrders, options.battleSteps, options.budget, defs);
+    }
     if (options.perf) {
         if (!defs) {
             std::fprintf(stderr, "--perf needs the game's defs\n");
@@ -766,6 +808,10 @@ int main(int argc, char** argv) {
     }
 
     // The colony scenario (C10) runs its own script on the Crashlanded start; 5 days unless --days says.
+    if (options.scenario == "crowd" && defs) {
+        options.crowd.verbose = options.verbose;
+        return crowdscenario::run(options.seed, options.sizeGiven ? options.size : 512, options.daysGiven ? options.days : 1.0, options.crowd, defs);
+    }
     if (!options.scenario.empty()) {
         if ((options.scenario != "colony" && options.scenario != "house" && options.scenario != "year") || !defs) {
             std::fprintf(stderr, "--scenario takes 'colony', 'house' or 'year' and needs the game's defs\n");

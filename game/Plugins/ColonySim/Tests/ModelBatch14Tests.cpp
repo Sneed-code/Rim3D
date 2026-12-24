@@ -103,7 +103,7 @@ TEST_CASE("models batch 14: an incendiary IED burns the enemy that steps on it")
     CHECK_FALSE(sim->things().registry().valid(trap));
 }
 
-TEST_CASE("models batch 14: an EMP or smoke IED goes off harmlessly and is spent (no EMP or smoke in the sim yet)") {
+TEST_CASE("models batch 14: an EMP or smoke IED goes off, hurts nobody and is spent") {
     for (const char* name : {"TrapIEDEMP", "TrapIEDSmoke"}) {
         auto sim = mb14Sim(43);
         const Entity trap = sim->things().spawn(name, CellPos{20, 20, 0});
@@ -116,7 +116,7 @@ TEST_CASE("models batch 14: an EMP or smoke IED goes off harmlessly and is spent
         pos.y = 20.5f;
         sim->step();
         CHECK_MESSAGE(mb14Count(*sim, EventType::TrapSprung) == 1, name);
-        CHECK_MESSAGE(mb14Count(*sim, EventType::Explosion) == 0, name);
+        CHECK_MESSAGE(mb14Count(*sim, EventType::Explosion) == 1, name);
         CHECK_FALSE_MESSAGE(sim->things().registry().valid(trap), name);
         const Health& h = sim->things().registry().get<Health>(raider);
         CHECK_MESSAGE(h.injuries.empty(), name);

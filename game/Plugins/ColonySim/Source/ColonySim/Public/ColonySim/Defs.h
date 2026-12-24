@@ -49,6 +49,8 @@ public:
     // Text of the i-th array element / number of the i-th array element.
     std::string textAt(const char* path, size_t i, const std::string& fallback = std::string()) const;
     double numberAt(const char* path, size_t i, double fallback = 0.0) const;
+    // The whole def as JSON text (parents merged, tuning applied): for defs read as a document, like a town layout.
+    std::string json() const;
 
 private:
     friend class DefDatabase;

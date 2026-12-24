@@ -2,6 +2,7 @@
 #include "ColonySim/Apparel.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Fighters.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -12,6 +13,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Plants.h"
+#include "ColonySim/Random.h"
 #include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
@@ -404,6 +406,32 @@ TEST_CASE("Fire: one colonist beats a full-size fire out in minutes, at RimWorld
     CHECK(f.seenOf(EventType::FireOut, "beaten") >= 1);
 }
 
+TEST_CASE("Fire: a colonist whose hands barely work still beats a fire out") {
+    // At 7% hands the fire grew faster than it was beaten, and the pawn stood at it for hours (soak, tropical swamp 256 seed 6 day 4).
+    FireFixture f;
+    f.sim.submit(SetHomeAreaCommand{CellRect{8, 8, 30, 30, 0}, true});
+    f.sim.step();
+    const Entity table = f.sim.things().spawn("Table1x2", CellPos{20, 20, 0});
+    FIRE_REQUIRE(table != kNoEntity);
+    const CellPos c = cellOf(f.reg().get<Position>(table));
+    const Entity pawn = f.colonist(CellPos{c.x + 2, c.y, 0});
+    // Bruise after bruise on both arms, until they hardly do anything.
+    const std::vector<std::string> labels = f.sim.health().partLabels(f.reg().get<Thing>(pawn).def);
+    Rng rng(99);
+    for (int i = 0; i < 60 && f.sim.health().capacityValue(pawn, "Manipulation") >= 0.08f; ++i) {
+        for (const char* arm : {"left arm", "right arm"}) {
+            const int part = static_cast<int>(std::find(labels.begin(), labels.end(), arm) - labels.begin());
+            f.sim.health().applyDamage(pawn, f.sim.health().damageTypeId("Blunt"), 1.0f, part, rng);
+        }
+    }
+    const float hands = f.sim.health().capacityValue(pawn, "Manipulation");
+    CAPTURE(hands);
+    FIRE_REQUIRE((hands > 0.0f && hands < 0.08f));
+    FIRE_REQUIRE(f.fire().ignite(c, 0.5f));
+    CHECK(f.runUntil(12 * 60, [&] { return !f.fire().burning(c); }));
+    CHECK(f.seenOf(EventType::FireOut, "beaten") >= 1);
+}
+
 TEST_CASE("Fire: a colonist puts out a burning friend wherever they are") {
     FireFixture f;
     f.sim.submit(SetHomeAreaCommand{CellRect{0, 0, 5, 5, 0}, true});
@@ -590,6 +618,37 @@ TEST_CASE("Fire: a burning colonist runs about in panic instead of working, and 
     const CellPos still = cellOf(f.reg().get<Position>(pawn));
     f.run(10);
     CHECK(cellOf(f.reg().get<Position>(pawn)) == still);
+}
+
+TEST_CASE("Fire: a drafted fighter and an animal that are alight run about too, and go back to what they did once it is out") {
+    // Eight colonists stood at their posts and shot on until they had burned to death (soak, swamp seed 6 day 5).
+    FireFixture f;
+    const Entity fighter = f.colonist(CellPos{30, 30, 0});
+    f.sim.submit(DraftCommand{fighter, true});
+    const Entity cow = f.sim.things().spawn("Cow", CellPos{50, 50, 0});
+    f.run(2);
+    for (const Entity pawn : {fighter, cow}) {
+        INFO(std::string(pawn == cow ? "the cow" : "the fighter"));
+        f.fire().setPawnAlight(pawn, f.sim.time().seconds, true);
+        const bool alight = f.fire().pawnBurning(pawn);
+        FIRE_REQUIRE(alight);
+        std::vector<CellPos> cells;
+        for (int i = 0; i < 40 && f.fire().pawnBurning(pawn); ++i) {
+            f.run(1);
+            const CellPos c = cellOf(f.reg().get<Position>(pawn));
+            if (cells.empty() || cells.back() != c) {
+                cells.push_back(c);
+            }
+        }
+        CHECK(cells.size() > 2);  // a cow is slow
+        f.fire().putOutPawn(pawn);
+    }
+    const bool drafted = f.reg().all_of<Fighter>(fighter) && f.reg().get<Fighter>(fighter).drafted;
+    FIRE_REQUIRE(drafted);
+    f.run(120);  // back at its post, standing
+    const CellPos still = cellOf(f.reg().get<Position>(fighter));
+    f.run(20);
+    CHECK(cellOf(f.reg().get<Position>(fighter)) == still);
 }
 
 TEST_CASE("Fire: a firefoam popper puts out every fire and burning pawn round it, and is used up") {
@@ -802,4 +861,113 @@ TEST_CASE("Fire: a serious heatstroke drops any job of the colonist's own to fin
     const DefId heatstroke = f.sim.defs().idOf("Hediffs", "Heatstroke");
     f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
     CHECK(f.runUntil(60, [&] { return f.reg().get<Worker>(pawn).job.type == JobType::SeekShelter; }));
+}
+
+TEST_CASE("Fire: nobody goes into a burning room for a meal, and a fire there is left to those the heat hasn't got to") {
+    // People ran out of a burning dining room with heatstroke and went straight back in for their meal, again and again,
+    // until 31 of 40 were dead (soak, tropical swamp 256 seed 6 day 2).
+    FireFixture f;
+    f.ring(10, 10, 16, 16, CellPos{16, 13, 0});
+    const CellPos inside{12, 13, 0};
+    const Entity meal = f.sim.things().spawn("MealSimple", inside);
+    FIRE_REQUIRE(meal != kNoEntity);
+    const Entity pawn = f.colonist(CellPos{22, 13, 0}, true);
+    f.reg().get<Needs>(pawn).food = 0.1f;
+    bool wentIn = false;
+    for (int i = 0; i < 1800; ++i) {
+        f.sim.temperature().addHeat(inside, 1.0e6, 1.0, 400.0f);
+        f.run(1);
+        wentIn = wentIn || f.sim.rooms().indoors(cellOf(f.reg().get<Position>(pawn)));
+    }
+    CHECK_FALSE(wentIn);
+    FIRE_REQUIRE(f.sim.temperature().temperatureAt(inside) > 200.0f);
+    // A fire in there: a fit colonist still goes for it, one with a serious heatstroke doesn't.
+    const bool table = f.sim.things().spawn("Table1x2", CellPos{12, 14, 0}) != kNoEntity;
+    FIRE_REQUIRE(table);
+    const bool lit = f.fire().ignite(CellPos{12, 14, 0}, 0.5f);
+    FIRE_REQUIRE(lit);
+    const JobTarget flames{kNoEntity, CellPos{12, 14, 0}};
+    CHECK_FALSE(f.sim.jobs().avoiding(pawn, flames));
+    // A wall is in no room itself, but mending one means standing in that heat.
+    const JobTarget wall{f.sim.map().buildingAt(CellPos{10, 13, 0}), CellPos{}};
+    FIRE_REQUIRE(wall.thing != kNoEntity);
+    CHECK(f.sim.jobs().avoiding(pawn, wall));
+    const DefId heatstroke = f.sim.defs().idOf("Hediffs", "Heatstroke");
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, TemperatureSystem::kSeriousTemperatureInjury + 0.05f);
+    CHECK(f.sim.jobs().avoiding(pawn, flames));
+    // The room has cooled down: now it goes and eats.
+    f.sim.health().setEnvironmentSeverity(pawn, heatstroke, 0.0f);
+    f.fire().extinguish(CellPos{12, 14, 0}, 10.0f);
+    f.sim.temperature().restore({RoomTemperature{f.sim.rooms().roomOf(inside)->anchor, 22.0f}});
+    CHECK(f.runUntil(1800, [&] { return f.reg().get<Needs>(pawn).food > 0.3f; }));
+}
+
+TEST_CASE("Fire: a room hot enough to set everything alight lights the same things after a load") {
+    // Which things caught hung on the room's id, and a loaded game numbers its rooms anew (soak, swamp 256 seed 6 day 2).
+    FireFixture f;
+    f.run(1);
+    f.ring(33, 33, 45, 45);  // the hot room, then others before it on the map: a loaded game counts those first
+    f.run(1);
+    f.ring(2, 2, 6, 6);
+    f.run(1);
+    f.ring(18, 2, 22, 6);
+    f.run(1);
+    f.grassPatch(34, 34, 11, 11);
+    const Room* hot = f.sim.rooms().roomOf(CellPos{38, 38, 0});
+    FIRE_REQUIRE(hot != nullptr);
+    const RoomId id = hot->id;
+    f.sim.temperature().restore({RoomTemperature{hot->anchor, 300.0f}});
+    const bool lit = f.fire().ignite(CellPos{34, 34, 0});
+    FIRE_REQUIRE(lit);
+    SaveLoadResult loaded = loadSim(saveSim(f.sim), fireDefs());
+    FIRE_REQUIRE(loaded.sim != nullptr);
+    Sim& copy = *loaded.sim;
+    copy.setOutdoorOverride(20.0f);  // a test aid, not saved
+    const Room* again = copy.rooms().roomOf(CellPos{38, 38, 0});
+    FIRE_REQUIRE(again != nullptr);
+    FIRE_REQUIRE(again->id != id);  // otherwise this test shows nothing
+    bool same = true;
+    for (int i = 0; i < 300 && same; ++i) {
+        f.sim.step();
+        copy.step();
+        same = f.fire().count() == copy.fire().count() && f.sim.stateHash() == copy.stateHash();
+    }
+    CHECK(same);
+    CHECK(f.fire().count() > 5);
+}
+
+TEST_CASE("Fire: a burning house whose wall gives way does not light the cool house beside it") {
+    // The hot rooms were kept by id through a pass that can burn a wall down, and the rooms get new ids when one goes
+    // (soak, swamp 256 seed 6 day 1).
+    FireFixture f;
+    f.ring(10, 10, 16, 16);
+    f.ring(30, 10, 36, 16);
+    f.run(1);
+    f.grassPatch(11, 11, 5, 1);
+    f.grassPatch(31, 11, 5, 5);
+    const Room* hot = f.sim.rooms().roomOf(CellPos{13, 13, 0});
+    const Room* cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(hot != nullptr);
+    FIRE_REQUIRE(cool != nullptr);
+    const RoomId hotId = hot->id;
+    f.sim.temperature().restore({RoomTemperature{hot->anchor, 300.0f}, RoomTemperature{cool->anchor, 20.0f}});
+    const bool lit = f.fire().ignite(CellPos{11, 11, 0});
+    const CellPos wallCell{13, 16, 0};
+    const bool wallLit = f.fire().ignite(wallCell, 1.0f, true);
+    FIRE_REQUIRE(lit);
+    FIRE_REQUIRE(wallLit);
+    f.reg().get<HitPoints>(f.sim.map().buildingAt(wallCell)).current = 1;
+    const bool fell = f.runUntil(60, [&] { return f.sim.map().buildingAt(wallCell) == kNoEntity; });
+    FIRE_REQUIRE(fell);
+    f.sim.rooms().update();
+    cool = f.sim.rooms().roomOf(CellPos{33, 13, 0});
+    FIRE_REQUIRE(cool != nullptr);
+    CHECK(cool->id == hotId);  // otherwise this test shows nothing
+    int burningNext = 0;
+    for (int y = 11; y <= 15; ++y) {
+        for (int x = 31; x <= 35; ++x) {
+            burningNext += f.fire().burning(CellPos{x, y, 0}) ? 1 : 0;
+        }
+    }
+    CHECK(burningNext == 0);
 }

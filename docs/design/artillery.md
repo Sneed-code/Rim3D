@@ -101,6 +101,11 @@ shell is drawn nose first with a long smoke trail, and blasts of 10 m or more ad
 - Save section `artillery` 1: the `Artillery` part of every gun and every shell in flight (defs by name). Both are in
   `Sim::stateHash`. Saves from before it load with fresh, unmanned guns.
 
+## On screen
+
+A selected gun's tiles (man, aim, stop aiming, hold fire, stand down), its box and its range and miss circles:
+[defence-screen.md](defence-screen.md). `ArtillerySystem::checkMan`, `checkAim` and `whyQuiet` give the reasons shown.
+
 ## Not done yet
 
 - The AI shooting at guns. (Raiders' sieges man these mortars: [sieges.md](sieges.md).)

@@ -4,6 +4,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Fuel.h"
 #include "ColonySim/Hash.h"
@@ -270,12 +271,12 @@ bool ArtillerySystem::checkBuilding(Entity building, std::string& error) const {
     return true;
 }
 
-bool ArtillerySystem::man(Entity building, Entity pawn, std::string& error) {
+bool ArtillerySystem::checkMan(Entity building, Entity pawn, std::string& error) const {
     if (!checkBuilding(building, error)) {
         return false;
     }
-    entt::registry& reg = things_.registry();
-    if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Worker>(pawn) || reg.all_of<Animal>(pawn) || reg.all_of<Prisoner>(pawn)) {
+    const entt::registry& reg = things_.registry();
+    if (!reg.valid(pawn) || !reg.all_of<Thing, Position, Worker>(pawn) || reg.any_of<Animal, ColonyMech>(pawn) || reg.all_of<Prisoner>(pawn)) {
         error = "only a colonist can man it";
         return false;
     }
@@ -292,20 +293,32 @@ bool ArtillerySystem::man(Entity building, Entity pawn, std::string& error) {
         error = "the pawn is incapable of violence";
         return false;
     }
+    // Drafted, or called up by the alarm: the command lets it go first (Sim). Anyone else fighting is out of the player's hands.
+    if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && !f->drafted && !f->defending && !reg.all_of<PlayerControl>(pawn)) {
+        error = "the pawn is fighting: undraft it first";
+        return false;
+    }
+    const Position& bp = reg.get<Position>(building);
+    const Position& pp = reg.get<Position>(pawn);
+    if (reg.all_of<PlayerControl>(pawn) &&
+        (pp.level != bp.level || artilleryDistanceToRect(pp.x, pp.y, reg.get<Footprint>(building).rect()) > numbers_.reach)) {
+        error = "too far: step up to it first";
+        return false;
+    }
+    return true;
+}
+
+bool ArtillerySystem::man(Entity building, Entity pawn, std::string& error) {
+    if (!checkMan(building, pawn, error)) {
+        return false;
+    }
+    entt::registry& reg = things_.registry();
     if (reg.all_of<Fighter>(pawn) && !reg.all_of<PlayerControl>(pawn)) {
         error = "the pawn is fighting: undraft it first";
         return false;
     }
     Artillery& a = reg.get<Artillery>(building);
-    const Position& bp = reg.get<Position>(building);
-    const Position& pp = reg.get<Position>(pawn);
-    if (reg.all_of<PlayerControl>(pawn)) {
-        if (pp.level != bp.level ||
-            artilleryDistanceToRect(pp.x, pp.y, reg.get<Footprint>(building).rect()) > numbers_.reach) {
-            error = "too far: step up to it first";
-            return false;
-        }
-    } else if (!jobs_.orderMan(pawn, building, error)) {  // undrafts the pawn and walks it to the gun
+    if (!reg.all_of<PlayerControl>(pawn) && !jobs_.orderMan(pawn, building, error)) {  // undrafts the pawn and walks it to the gun
         return false;
     }
     // Someone else at a post on another gun leaves that one (it can man one at a time).
@@ -383,11 +396,11 @@ bool ArtillerySystem::targetAllowed(Entity building, float x, float y, std::stri
     return true;
 }
 
-bool ArtillerySystem::aim(Entity building, Entity target, float x, float y, std::string& error) {
+bool ArtillerySystem::checkAim(Entity building, Entity target, float x, float y, std::string& error) const {
     if (!checkBuilding(building, error)) {
         return false;
     }
-    entt::registry& reg = things_.registry();
+    const entt::registry& reg = things_.registry();
     if (target != kNoEntity) {
         const Health* h = reg.valid(target) ? reg.try_get<Health>(target) : nullptr;
         if (!reg.valid(target) || !reg.all_of<Thing, Position, Posture>(target) || (h != nullptr && h->dead) ||
@@ -398,8 +411,17 @@ bool ArtillerySystem::aim(Entity building, Entity target, float x, float y, std:
         x = reg.get<Position>(target).x;
         y = reg.get<Position>(target).y;
     }
-    if (!targetAllowed(building, x, y, &error)) {
+    return targetAllowed(building, x, y, &error);
+}
+
+bool ArtillerySystem::aim(Entity building, Entity target, float x, float y, std::string& error) {
+    if (!checkAim(building, target, x, y, error)) {
         return false;
+    }
+    entt::registry& reg = things_.registry();
+    if (target != kNoEntity) {
+        x = reg.get<Position>(target).x;
+        y = reg.get<Position>(target).y;
     }
     Artillery& a = reg.get<Artillery>(building);
     a.hasAim = true;
@@ -518,6 +540,47 @@ bool ArtillerySystem::coveredFromAbove(Entity building) const {
     return false;
 }
 
+std::string ArtillerySystem::whyQuiet(Entity building) const {
+    const entt::registry& reg = things_.registry();
+    std::string error;
+    if (!checkBuilding(building, error)) {
+        return error;
+    }
+    const Artillery& a = reg.get<Artillery>(building);
+    const ArtilleryModel::Info* info = model_->info(reg.get<Thing>(building).def);
+    if (!hasAmmo(building, info->ammo)) {
+        const FuelSpec& fuel = fuel_->specOf(building);
+        return fuel.item.valid() && info->overhead ? "it has no " + things_.defs().get(fuel.item).label() : std::string("it is low on ammunition");
+    }
+    if (info->overhead && coveredFromAbove(building)) {
+        return "there is a roof over it";
+    }
+    if (!power_.running(building)) {
+        return "it has no power";
+    }
+    if (a.crew == kNoEntity || crewGone(building, a)) {
+        return "nobody mans it";
+    }
+    if (!atPost(building, a)) {
+        return "its crew is on the way";
+    }
+    if (a.holdFire) {
+        return "it holds its fire";
+    }
+    if (!a.hasAim && !info->autoTarget) {
+        return "it waits for you to aim it";
+    }
+    if (a.hasAim) {
+        const bool pawn = a.aimPawn != kNoEntity && reg.valid(a.aimPawn) && reg.all_of<Position>(a.aimPawn);
+        const float x = pawn ? reg.get<Position>(a.aimPawn).x : a.aimX;
+        const float y = pawn ? reg.get<Position>(a.aimPawn).y : a.aimY;
+        if (!targetAllowed(building, x, y, &error)) {
+            return "its target can't be hit (" + error + ")";
+        }
+    }
+    return std::string();
+}
+
 bool ArtillerySystem::hasAmmo(Entity building, float amount) const {
     return amount <= 0.0f || fuel_ == nullptr || fuel_->canUse(building, amount);
 }
@@ -556,7 +619,7 @@ Entity ArtillerySystem::pickTarget(Entity building) const {
             continue;
         }
         const Faction* f = reg.try_get<Faction>(e);
-        const bool colonys = f != nullptr ? f->id == kPlayerFaction : reg.all_of<Colonist>(e);  // a colonist may have no Faction
+        const bool colonys = f != nullptr ? f->id == kPlayerFaction || (allied_ && allied_(f->id)) : reg.all_of<Colonist>(e);  // a colonist may have no Faction
         if ((raiders ? !colonys : (f == nullptr || colonys)) || health_.incapacitated(e) ||
             (!raiders && reg.all_of<Animal>(e)) || reg.all_of<Prisoner>(e) || reg.all_of<Visitor>(e)) {
             continue;

@@ -6,8 +6,10 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Grid.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/ThreatMap.h"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -70,6 +72,9 @@ public:
     // what happened.
     bool cargoPod(const std::string& table, CellPos centre, Rng& rng, CellPos& where, std::vector<LootItem>& items);
 
+    // The colony's allies drop nothing but what they carried: their dead are no spoils.
+    void setAllies(std::function<bool(FactionId)> allied) { allied_ = std::move(allied); }
+
     // Raiders that died in the events since `from` drop their kind's table where they lie, scaled by
     // their squad's points. Call once a step.
     void step(const std::vector<Event>& events, size_t from, const RaidState& raids, int64_t second);
@@ -78,6 +83,7 @@ public:
     std::string describe(const std::vector<LootItem>& items) const;
 
 private:
+    std::function<bool(FactionId)> allied_;
     struct Entry {
         DefId thing;
         float chance = 1.0f;

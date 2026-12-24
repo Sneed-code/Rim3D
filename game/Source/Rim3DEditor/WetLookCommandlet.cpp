@@ -3,12 +3,15 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "AssetToolsModule.h"
 #include "Engine/Texture2D.h"
+#include "Engine/Texture2DArray.h"
 #include "Factories/MaterialParameterCollectionFactoryNew.h"
 #include "IAssetTools.h"
 #include "MaterialEditingLibrary.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCameraPositionWS.h"
 #include "Materials/MaterialExpressionCollectionParameter.h"
 #include "Materials/MaterialExpressionConstant.h"
+#include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Materials/MaterialExpressionCustom.h"
 #include "Materials/MaterialExpressionPerInstanceCustomData.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
@@ -17,7 +20,13 @@
 #include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionWorldPosition.h"
 #include "Materials/MaterialParameterCollection.h"
+#include "Dom/JsonObject.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
@@ -85,7 +94,7 @@ namespace
 	// pattern about 40 cm across, on the plane the face lies in, more of the cells cracked the more is lost), dark in the
 	// cracks, and the whole face a little greyer and dirtier.
 	const TCHAR* const WetLookDamageCode = TEXT(
-		"float d = saturate(D);\n"
+		"float d = D > 1.5 ? 0.0 : saturate(D);\n"  // over 1.5: a building site's number (BuildLookShared.h)
 		"if (d <= 0.02) { return Base; }\n"
 		"float3 n = abs(normalize(N));\n"
 		"float2 uv = (n.z > n.x && n.z > n.y) ? P.xy : (n.x > n.y ? P.yz : P.xz);\n"
@@ -115,6 +124,43 @@ namespace
 	// A film of water is glossy whatever is under it.
 	const TCHAR* const WetLookRoughCode = TEXT(
 		"return lerp(Rough, min(Rough, 0.12), saturate(A));\n");
+
+	// Materials that are never part of a base: no wear in them (docs/design/base-wear.md).
+	const TCHAR* const WetLookNoWearFolders[] = {
+		TEXT("/Trees/"), TEXT("/Foliage/"), TEXT("/Plants/"), TEXT("/Animals/"), TEXT("/Pawns/"), TEXT("/Terrain/"),
+	};
+
+	// What BaseWearShader.hlsl leaves to whoever runs it: how its textures are read. The state textures use shared samplers
+	// and the heights none, so the wear costs a material three samplers.
+	const TCHAR* const WetLookWearMacros = TEXT(
+		"#define WEAR_STATE(tex, uv) Texture2DSampleLevel(tex, View.MaterialTextureBilinearClampedSampler, uv, 0.0)\n"
+		"#define WEAR_POINT(tex, uv) tex.Load(int3(int2(saturate(uv) * 1023.999), 0))\n"
+		"#define WEAR_SCAN(tex, uv, layer, mip) tex.SampleLevel(tex##Sampler, float3(uv, layer), mip)\n");
+
+	// The bumps as a normal: along the face (up the wall is against wuv's second axis), added to the one the material had.
+	// Most materials work in tangent space, the plain surfaces (M_Surface) in world space.
+	const TCHAR* const WetLookWearNormal = TEXT(
+		"#define WEAR_WORLD(s) (wearSide > 0.5 ? (wearFaceX ? float3(0.0, (s).x, -(s).y) : float3((s).x, 0.0, -(s).y)) : float3((s).x, (s).y, 0.0))\n");
+	const TCHAR* const WetLookWearInTangent = TEXT("#define WEAR_NORMAL(s) normalize(Nrm + mul(Parameters.TangentToWorld, WEAR_WORLD(s)))\n");
+	const TCHAR* const WetLookWearInWorld = TEXT("#define WEAR_NORMAL(s) normalize(Nrm + WEAR_WORLD(s))\n");
+
+	// Materials that bring their own detail from new (furniture and machines) take only the wear.
+	const TCHAR* const WetLookOwnDetail[] = {TEXT("M_PropPBR")};
+	// Folders whose materials are plain surfaces, which get seams and fixings; models have their own.
+	const TCHAR* const WetLookFlatFolders[] = {TEXT("/Surfaces/"), TEXT("/Weather/")};
+
+	/** Everything the wear needs; Code is empty when it can't be made (its scans were never downloaded). */
+	struct FWetLookWear
+	{
+		FString Code;
+		UTexture2D* Pieces = nullptr;
+		UTexture2D* Ground = nullptr;
+		UTexture2D* Height = nullptr;
+		UTexture2DArray* Layers = nullptr;
+		UTexture2DArray* Masks = nullptr;
+		UTexture2DArray* Bumps = nullptr;
+		bool IsReady() const { return !Code.IsEmpty(); }
+	};
 
 	bool WetLookSave(UObject* Asset)
 	{
@@ -159,6 +205,13 @@ namespace
 			Parameter.DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 1.0f / static_cast<float>(WetnessShared::CoverSize));
 			bChanged = true;
 		}
+		if (!Collection->GetParameterId(WetnessShared::WearMapParam).IsValid())
+		{
+			FCollectionVectorParameter& Parameter = Collection->VectorParameters.AddDefaulted_GetRef();
+			Parameter.ParameterName = WetnessShared::WearMapParam;
+			Parameter.DefaultValue = FLinearColor(0.0f, 0.0f, 0.0f, 0.0f);
+			bChanged = true;
+		}
 		if (bChanged)
 		{
 			Collection->PostEditChange();
@@ -195,6 +248,147 @@ namespace
 		return Texture;
 	}
 
+	/** One of the wear's state textures: CoverSize across, never streamed, no mips, overwritten by the game. */
+	UTexture2D* WetLookStateTexture(const TCHAR* Name, bool bHeight)
+	{
+		const FString Folder = WetnessShared::Folder;
+		const FString Path = Folder / Name + TEXT(".") + Name;
+		if (UTexture2D* Existing = LoadObject<UTexture2D>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+		{
+			return Existing;
+		}
+		UPackage* Package = CreatePackage(*(Folder / Name));
+		UTexture2D* Texture = NewObject<UTexture2D>(Package, Name, RF_Public | RF_Standalone);
+		Texture->PreEditChange(nullptr);
+		TArray<uint8> Empty;
+		Empty.SetNumZeroed(WetnessShared::CoverSize * WetnessShared::CoverSize * 4);
+		Texture->Source.Init(WetnessShared::CoverSize, WetnessShared::CoverSize, 1, 1, bHeight ? TSF_R32F : TSF_BGRA8, Empty.GetData());
+		Texture->SRGB = false;
+		// Plain B8G8R8A8 (what "vector displacement" means), so the game can write bytes into it.
+		Texture->CompressionSettings = bHeight ? TC_SingleFloat : TC_VectorDisplacementmap;
+		Texture->MipGenSettings = TMGS_NoMipmaps;
+		Texture->Filter = bHeight ? TF_Nearest : TF_Bilinear;
+		Texture->NeverStream = true;
+		Texture->AddressX = TA_Clamp;
+		Texture->AddressY = TA_Clamp;
+		Texture->LODGroup = bHeight ? TEXTUREGROUP_Pixels2D : TEXTUREGROUP_World;
+		Texture->PostEditChange();
+		WetLookSave(Texture);
+		return Texture;
+	}
+
+	/** A stack of scans from tools/wear_textures.py (raw BGRA layers) as a texture array, made again when the file is newer. */
+	UTexture2DArray* WetLookScans(const TCHAR* Name, const FString& File, int32 Size, int32 Count, bool bColour)
+	{
+		const FString Folder = WetnessShared::Folder;
+		const FString Path = Folder / Name + TEXT(".") + Name;
+		UTexture2DArray* Texture = LoadObject<UTexture2DArray>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		const FString AssetFile = FPackageName::LongPackageNameToFilename(Folder / Name, FPackageName::GetAssetPackageExtension());
+		IFileManager& Files = IFileManager::Get();
+		if (Texture && (!Files.FileExists(*File) || Files.GetTimeStamp(*File) <= Files.GetTimeStamp(*AssetFile)))
+		{
+			return Texture;
+		}
+		TArray64<uint8> Bytes;
+		const int64 Wanted = static_cast<int64>(Size) * Size * 4 * Count;
+		if (Size <= 0 || Count <= 0 || !FFileHelper::LoadFileToArray(Bytes, *File) || Bytes.Num() != Wanted)
+		{
+			UE_LOG(LogWetLook, Warning, TEXT("%s is missing or not %d layers of %d; run tools/wear_textures.py"), *File, Count, Size);
+			return Texture;
+		}
+		if (!Texture)
+		{
+			Texture = NewObject<UTexture2DArray>(CreatePackage(*(Folder / Name)), Name, RF_Public | RF_Standalone);
+		}
+		Texture->PreEditChange(nullptr);
+		Texture->Source.Init(Size, Size, Count, 1, TSF_BGRA8, Bytes.GetData());
+		Texture->SRGB = bColour;
+		Texture->CompressionSettings = TC_BC7;
+		Texture->MipGenSettings = TMGS_SimpleAverage;
+		Texture->Filter = TF_Trilinear;
+		Texture->AddressX = TA_Wrap;
+		Texture->AddressY = TA_Wrap;
+		Texture->NeverStream = true;  // read at a mip the shader works out, which streaming can't see
+		Texture->LODGroup = TEXTUREGROUP_World;
+		Texture->PostEditChange();
+		WetLookSave(Texture);
+		return Texture;
+	}
+
+	/** The wear's textures and code, or nothing (and a warning) when the scans or the shader file are missing. */
+	FWetLookWear WetLookMakeWear()
+	{
+		FWetLookWear Wear;
+		const FString Scans = FPaths::ProjectContentDir() / TEXT("ThirdParty/WearTextures");
+		FString Text;
+		TSharedPtr<FJsonObject> Sizes;
+		if (FFileHelper::LoadFileToString(Text, *(Scans / TEXT("wear.json"))))
+		{
+			FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Text), Sizes);
+		}
+		const auto Number = [&Sizes](const TCHAR* Name)
+		{
+			double Value = 0.0;
+			return Sizes.IsValid() && Sizes->TryGetNumberField(Name, Value) ? static_cast<int32>(Value) : 0;
+		};
+		Wear.Pieces = WetLookStateTexture(WetnessShared::WearPiecesName, false);
+		Wear.Ground = WetLookStateTexture(WetnessShared::WearGroundName, false);
+		Wear.Height = WetLookStateTexture(WetnessShared::WearHeightName, true);
+		Wear.Layers = WetLookScans(WetnessShared::WearLayersName, Scans / TEXT("wear_layers.bin"), Number(TEXT("size")), Number(TEXT("layers")), true);
+		Wear.Masks = WetLookScans(WetnessShared::WearMasksName, Scans / TEXT("wear_masks.bin"), Number(TEXT("size")), Number(TEXT("masks")), false);
+		Wear.Bumps = WetLookScans(WetnessShared::WearBumpsName, Scans / TEXT("wear_bumps.bin"), Number(TEXT("size")), Number(TEXT("bumps")), false);
+		FString Shader;
+		const FString ShaderFile = FPaths::GameSourceDir() / TEXT("Rim3DEditor/BaseWearShader.hlsl");
+		if (!Wear.Layers || !Wear.Masks || !Wear.Bumps || !FFileHelper::LoadFileToString(Shader, *ShaderFile))
+		{
+			UE_LOG(LogWetLook, Warning, TEXT("No scans or no %s: bases will not show wear"), *ShaderFile);
+			return Wear;
+		}
+		Shader.ReplaceInline(TEXT("\r"), TEXT(""));
+		Wear.Code = FString(WetLookWearMacros) + WetLookWearNormal + Shader;
+		return Wear;
+	}
+
+	bool WetLookTakesWear(const UMaterial* Material)
+	{
+		const FString Name = Material->GetOutermost()->GetName();
+		for (const TCHAR* Folder : WetLookNoWearFolders)
+		{
+			if (Name.Contains(Folder))
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** The wear's code for one material: the same but for the space its normal is in. */
+	FString WetLookWearCodeFor(const UMaterial* Material, const FWetLookWear& Wear)
+	{
+		return FString(Material->bTangentSpaceNormal ? WetLookWearInTangent : WetLookWearInWorld) + Wear.Code;
+	}
+
+	/** The shader's Flat input: 1 a plain surface, 0 a model, -1 a model whose material has its own detail. */
+	float WetLookFlatness(const UMaterial* Material)
+	{
+		const FString Name = Material->GetOutermost()->GetName();
+		for (const TCHAR* Own : WetLookOwnDetail)
+		{
+			if (Name.Contains(Own))
+			{
+				return -1.0f;
+			}
+		}
+		for (const TCHAR* Folder : WetLookFlatFolders)
+		{
+			if (Name.Contains(Folder))
+			{
+				return 1.0f;
+			}
+		}
+		return 0.0f;
+	}
+
 	enum class EWetLookMode : uint8
 	{
 		World,  // the weather, masked by roofs
@@ -226,11 +420,11 @@ namespace
 		Input.Input = From;
 	}
 
-	void WetLookInputNode(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From)
+	void WetLookInputNode(UMaterialExpressionCustom* Custom, const TCHAR* Name, UMaterialExpression* From, int32 Output = 0)
 	{
 		FCustomInput& Input = Custom->Inputs.AddDefaulted_GetRef();
 		Input.InputName = Name;
-		Input.Input.Connect(0, From);
+		Input.Input.Connect(Output, From);
 	}
 
 	/** Adds P, N and (for the world) Map and Cover, the inputs every wet-amount node takes. */
@@ -251,6 +445,67 @@ namespace
 		Tex->Texture = Cover;
 		Tex->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Cover);
 		WetLookInputNode(Custom, TEXT("Cover"), Tex);
+	}
+
+	void WetLookTextureInput(UMaterial* Material, UMaterialExpressionCustom* Custom, const TCHAR* Name, UTexture* Texture, int32 Y)
+	{
+		auto* Node = Cast<UMaterialExpressionTextureObject>(WetLookNode(Material, UMaterialExpressionTextureObject::StaticClass(), -1700, Y));
+		Node->Texture = Texture;
+		Node->SamplerType = UMaterialExpressionTextureBase::GetSamplerTypeForTexture(Texture);
+		WetLookInputNode(Custom, Name, Node);
+	}
+
+	/** The wear of a base (docs/design/base-wear.md): the colour, roughness (output 1), metalness (output 2) and normal
+	 *  (output 3) with the detail new builds have and the
+	 *  marks of the weather, feet, hands and fire on them. Does nothing on anything but a marked piece of a base. */
+	UMaterialExpressionCustom* WetLookWearNode(UMaterial* Material, const FWetLookWear& Wear, UMaterialParameterCollection* Collection,
+		UMaterialExpression* Colour, const FExpressionInput& Rough, const FExpressionInput& Metal, const FExpressionInput& Normal)
+	{
+		auto* Node = WetLookCustom(Material, TEXT("Wear"), CMOT_Float3, *WetLookWearCodeFor(Material, Wear), -300, -1100);
+		WetLookInputNode(Node, TEXT("Base"), Colour);
+		WetLookInput(Node, TEXT("Rough"), Rough);
+		WetLookInput(Node, TEXT("Metal"), Metal);
+		WetLookInput(Node, TEXT("Nrm"), Normal);
+		auto* Flat = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -1700, -1960));
+		Flat->R = WetLookFlatness(Material);
+		WetLookInputNode(Node, TEXT("Flat"), Flat);
+		WetLookInputNode(Node, TEXT("P"), WetLookNode(Material, UMaterialExpressionWorldPosition::StaticClass(), -1700, -1900));
+		WetLookInputNode(Node, TEXT("N"), WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -1700, -1840));
+		WetLookInputNode(Node, TEXT("Eye"), WetLookNode(Material, UMaterialExpressionCameraPositionWS::StaticClass(), -1700, -1780));
+		const TPair<const TCHAR*, FName> Vectors[] = {{TEXT("Map"), WetnessShared::CoverMapParam}, {TEXT("WearMap"), WetnessShared::WearMapParam}};
+		int32 Y = -1720;
+		for (const TPair<const TCHAR*, FName>& Vector : Vectors)
+		{
+			auto* Parameter = Cast<UMaterialExpressionCollectionParameter>(WetLookNode(Material, UMaterialExpressionCollectionParameter::StaticClass(), -1700, Y));
+			Parameter->Collection = Collection;
+			Parameter->ParameterName = Vector.Value;
+			Parameter->ParameterId = Collection->GetParameterId(Vector.Value);
+			WetLookInputNode(Node, Vector.Key, Parameter);
+			Y += 60;
+		}
+		auto* On = Cast<UMaterialExpressionScalarParameter>(WetLookNode(Material, UMaterialExpressionScalarParameter::StaticClass(), -1700, Y));
+		On->ParameterName = TEXT("BasePiece");
+		On->DefaultValue = 0.0f;
+		On->bUseCustomPrimitiveData = true;
+		On->PrimitiveDataIndex = WetnessShared::BasePieceDataIndex;
+		WetLookInputNode(Node, TEXT("On"), On);
+		WetLookTextureInput(Material, Node, TEXT("Pieces"), Wear.Pieces, Y + 60);
+		WetLookTextureInput(Material, Node, TEXT("Ground"), Wear.Ground, Y + 120);
+		WetLookTextureInput(Material, Node, TEXT("Height"), Wear.Height, Y + 180);
+		WetLookTextureInput(Material, Node, TEXT("Layers"), Wear.Layers, Y + 240);
+		WetLookTextureInput(Material, Node, TEXT("Masks"), Wear.Masks, Y + 300);
+		WetLookTextureInput(Material, Node, TEXT("Bumps"), Wear.Bumps, Y + 360);
+		for (const TCHAR* Name : {TEXT("OutRough"), TEXT("OutMetal")})
+		{
+			FCustomOutput& Output = Node->AdditionalOutputs.AddDefaulted_GetRef();
+			Output.OutputName = Name;
+			Output.OutputType = CMOT_Float1;
+		}
+		FCustomOutput& NormalOutput = Node->AdditionalOutputs.AddDefaulted_GetRef();
+		NormalOutput.OutputName = TEXT("OutNormal");
+		NormalOutput.OutputType = CMOT_Float3;
+		Node->RebuildOutputs();
+		return Node;
 	}
 
 	bool WetLookAlreadyDone(const UMaterial* Material)
@@ -315,7 +570,7 @@ namespace
 	}
 
 	/** Darker and glossier by the wet amount: wraps whatever feeds BaseColor and Roughness. */
-	bool WetLookWrap(UMaterial* Material, EWetLookMode Mode, UMaterialParameterCollection* Collection, UTexture2D* Cover)
+	bool WetLookWrap(UMaterial* Material, EWetLookMode Mode, UMaterialParameterCollection* Collection, UTexture2D* Cover, const FWetLookWear& Wear)
 	{
 		UMaterialEditorOnlyData* Data = Material->GetEditorOnlyData();
 		if (!Data || !Data->BaseColor.Expression)
@@ -368,7 +623,46 @@ namespace
 			D->DataIndex = WetnessShared::DamageDataIndex;
 			D->ConstDefaultValue = 0.0f;
 			WetLookInputNode(Damage, TEXT("D"), D);
-			WetLookInputNode(Colour, TEXT("Base"), Damage);
+			if (Wear.IsReady() && WetLookTakesWear(Material))
+			{
+				// The marks of age over the cracks and under the wet.
+				FExpressionInput MetalIn;
+				if (Data->Metallic.Expression)
+				{
+					MetalIn = Data->Metallic;
+				}
+				else
+				{
+					auto* Constant = Cast<UMaterialExpressionConstant>(WetLookNode(Material, UMaterialExpressionConstant::StaticClass(), -700, 1400));
+					Constant->R = Data->Metallic.UseConstant ? Data->Metallic.Constant : 0.0f;
+					MetalIn.Connect(0, Constant);
+				}
+				FExpressionInput NormalIn;
+				if (Data->Normal.Expression)
+				{
+					NormalIn = Data->Normal;
+				}
+				else if (Material->bTangentSpaceNormal)
+				{
+					auto* Straight = Cast<UMaterialExpressionConstant3Vector>(WetLookNode(Material, UMaterialExpressionConstant3Vector::StaticClass(), -700, 1300));
+					Straight->Constant = FLinearColor(0.0f, 0.0f, 1.0f);
+					NormalIn.Connect(0, Straight);
+				}
+				else
+				{
+					NormalIn.Connect(0, WetLookNode(Material, UMaterialExpressionVertexNormalWS::StaticClass(), -700, 1300));
+				}
+				UMaterialExpressionCustom* Worn = WetLookWearNode(Material, Wear, Collection, Damage, RoughIn, MetalIn, NormalIn);
+				WetLookInputNode(Colour, TEXT("Base"), Worn);
+				RoughIn = FExpressionInput();
+				RoughIn.Connect(1, Worn);
+				UMaterialEditingLibrary::ConnectMaterialProperty(Worn, TEXT("OutMetal"), MP_Metallic);
+				UMaterialEditingLibrary::ConnectMaterialProperty(Worn, TEXT("OutNormal"), MP_Normal);
+			}
+			else
+			{
+				WetLookInputNode(Colour, TEXT("Base"), Damage);
+			}
 		}
 		else
 		{
@@ -427,6 +721,19 @@ namespace
 		{
 			return false;
 		}
+		const FExpressionInput* Metal = nullptr;
+		const FExpressionInput* Normal = nullptr;  // absent in the first version of the wear
+		if (const UMaterialExpressionCustom* Wear = WetLookFind(Material, TEXT("Wear")); Wear && Base->Expression == Wear)
+		{
+			Base = WetLookInputOf(Wear, TEXT("Base"));
+			Rough = WetLookInputOf(Wear, TEXT("Rough"));
+			Metal = WetLookInputOf(Wear, TEXT("Metal"));
+			Normal = WetLookInputOf(Wear, TEXT("Nrm"));
+			if (!Base || !Rough || !Metal)
+			{
+				return false;
+			}
+		}
 		const UMaterialExpressionCustom* Damage = Cast<UMaterialExpressionCustom>(Base->Expression);
 		if (Damage && Damage->Description.StartsWith(WetLookTag))
 		{
@@ -438,6 +745,8 @@ namespace
 		}
 		const FExpressionInput OldBase = *Base;
 		const FExpressionInput OldRough = *Rough;
+		const FExpressionInput OldMetal = Metal ? *Metal : FExpressionInput();
+		const FExpressionInput OldNormal = Normal ? *Normal : FExpressionInput();
 		if (!OldBase.Expression || !OldRough.Expression)
 		{
 			// A wrap left behind with nothing on its inputs (its material rebuilt round it, GunArt's M_GunPBR: PC
@@ -462,7 +771,7 @@ namespace
 					From->IsA<UMaterialExpressionPerInstanceCustomData>() ||
 					(From->IsA<UMaterialExpressionScalarParameter>() && Cast<UMaterialExpressionScalarParameter>(From)->bUseCustomPrimitiveData &&
 						Cast<UMaterialExpressionScalarParameter>(From)->PrimitiveDataIndex == WetnessShared::WornDataIndex));
-				if (bAdded)
+				if (bAdded || (From && From->Desc.StartsWith(WetLookTag)))
 				{
 					Remove.Add(From);
 				}
@@ -470,8 +779,18 @@ namespace
 		}
 		Remove.Remove(OldBase.Expression);
 		Remove.Remove(OldRough.Expression);
+		Remove.Remove(OldMetal.Expression);
+		Remove.Remove(OldNormal.Expression);
 		Data->BaseColor.Connect(OldBase.OutputIndex, OldBase.Expression);
 		Data->Roughness.Connect(OldRough.OutputIndex, OldRough.Expression);
+		if (OldMetal.Expression)
+		{
+			Data->Metallic.Connect(OldMetal.OutputIndex, OldMetal.Expression);
+		}
+		if (OldNormal.Expression)
+		{
+			Data->Normal.Connect(OldNormal.OutputIndex, OldNormal.Expression);
+		}
 		for (UMaterialExpression* Expression : Remove)
 		{
 			UMaterialEditingLibrary::DeleteMaterialExpression(Material, Expression);
@@ -494,7 +813,7 @@ namespace
 			const UMaterialExpressionCustom* Custom = Cast<UMaterialExpressionCustom>(Expression);
 			return (Custom && Custom->Description.StartsWith(WetLookTag)) || (Expression && Expression->Desc.StartsWith(WetLookTag));
 		};
-		if (Tagged(Data->BaseColor.Expression) || Tagged(Data->Roughness.Expression))
+		if (Tagged(Data->BaseColor.Expression) || Tagged(Data->Roughness.Expression) || Tagged(Data->Metallic.Expression) || Tagged(Data->Normal.Expression))
 		{
 			return false;
 		}
@@ -521,8 +840,8 @@ namespace
 		return PackageName.Contains(TEXT("/Clothes/")) || Asset.StartsWith(TEXT("M_Pawn")) ? EWetLookMode::Worn : EWetLookMode::World;
 	}
 
-	/** True when a wrapped material is wrapped as wanted: the right mode, and in the world the damage look too. */
-	bool WetLookWrapCurrent(const UMaterial* Material, EWetLookMode Mode)
+	/** True when a wrapped material is wrapped as wanted: the right mode, and in the world the damage look and this wear too. */
+	bool WetLookWrapCurrent(const UMaterial* Material, EWetLookMode Mode, const FWetLookWear& Wear)
 	{
 		const UMaterialExpressionCustom* Amount = WetLookFind(Material, TEXT("Amount"));
 		if (!Amount)
@@ -534,7 +853,14 @@ namespace
 		{
 			return false;
 		}
-		return bWorn || WetLookFind(Material, TEXT("Damage")) != nullptr;
+		if (bWorn)
+		{
+			return true;
+		}
+		// Without scans whatever wear is there stays.
+		const UMaterialExpressionCustom* Worn = WetLookFind(Material, TEXT("Wear"));
+		const bool bWearCurrent = !Wear.IsReady() || (WetLookTakesWear(Material) ? Worn && Worn->Code == WetLookWearCodeFor(Material, Wear) : Worn == nullptr);
+		return bWearCurrent && WetLookFind(Material, TEXT("Damage")) != nullptr;
 	}
 
 	/** M_WetSolid: the engine's VertexColorMaterial made again as our own (a mesh's vertex colours, lit, roughness 0.5),
@@ -555,6 +881,21 @@ namespace
 		UMaterialEditingLibrary::ConnectMaterialProperty(Colour, TEXT(""), MP_BaseColor);
 		bMade = true;
 		return Material;
+	}
+
+	/** The engine draws a material that reads more than two parameter collections with its plain default one, and says so
+	 *  only in a warning in the game's log: every plant was white or black that way. */
+	bool WetLookTooManyCollections(const UMaterial* Material)
+	{
+		TSet<const UMaterialParameterCollection*> Read;
+		for (const TObjectPtr<UMaterialExpression>& Expression : Material->GetExpressions())
+		{
+			if (const auto* Parameter = Cast<UMaterialExpressionCollectionParameter>(Expression); Parameter && Parameter->Collection)
+			{
+				Read.Add(Parameter->Collection.Get());
+			}
+		}
+		return Read.Num() > 2;
 	}
 
 	bool WetLookSkipped(const FString& PackageName)
@@ -590,6 +931,8 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		return 1;
 	}
 
+	const FWetLookWear Wear = WetLookMakeWear();
+
 	IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	Registry.SearchAllAssets(true);
 	FARFilter Filter;
@@ -611,14 +954,14 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 	bool bSolidMade = false;
 	if (UMaterial* Solid = bListOnly ? nullptr : WetLookSolidMaterial(bSolidMade))
 	{
-		const bool bCurrent = !bSolidMade && WetLookAlreadyDone(Solid) && WetLookWrapCurrent(Solid, EWetLookMode::World);
+		const bool bCurrent = !bSolidMade && WetLookAlreadyDone(Solid) && WetLookWrapCurrent(Solid, EWetLookMode::World, Wear);
 		if (!bCurrent)
 		{
 			if (!bSolidMade && WetLookAlreadyDone(Solid))
 			{
 				WetLookUnwrap(Solid);
 			}
-			WetLookWrap(Solid, EWetLookMode::World, Collection, Cover);
+			WetLookWrap(Solid, EWetLookMode::World, Collection, Cover, Wear);
 			UMaterialEditingLibrary::RecompileMaterial(Solid);
 			Failed += WetLookSave(Solid) ? 0 : 1;
 			UE_LOG(LogWetLook, Display, TEXT("%s: %s, wet by the weather"), WetnessShared::SolidPath, bSolidMade ? TEXT("made") : TEXT("brought up to date"));
@@ -647,8 +990,13 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		const EWetLookMode Mode = WetLookModeFor(Name);
 		if (WetLookAlreadyDone(Material))
 		{
-			if (WetLookWrapCurrent(Material, Mode))
+			if (WetLookWrapCurrent(Material, Mode, Wear))
 			{
+				if (WetLookTooManyCollections(Material))
+				{
+					UE_LOG(LogWetLook, Error, TEXT("%s reads more than 2 parameter collections: it would be drawn plain"), *Name);
+					++Failed;
+				}
 				++Done;
 				continue;
 			}
@@ -683,7 +1031,7 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		else
 		{
 			What = Mode == EWetLookMode::Worn ? TEXT("wet by its wearer") : TEXT("wet by the weather");
-			bChanged = bListOnly ? Material->GetEditorOnlyData()->BaseColor.Expression != nullptr : WetLookWrap(Material, Mode, Collection, Cover);
+			bChanged = bListOnly ? Material->GetEditorOnlyData()->BaseColor.Expression != nullptr : WetLookWrap(Material, Mode, Collection, Cover, Wear);
 			(Mode == EWetLookMode::Worn ? ByWearer : ByWeather) += bChanged ? 1 : 0;
 		}
 		if (!bChanged)
@@ -695,6 +1043,11 @@ int32 UWetLookCommandlet::Main(const FString& Params)
 		if (bListOnly)
 		{
 			continue;
+		}
+		if (WetLookTooManyCollections(Material))
+		{
+			UE_LOG(LogWetLook, Error, TEXT("%s reads more than 2 parameter collections: it would be drawn plain"), *Name);
+			++Failed;
 		}
 		UMaterialEditingLibrary::RecompileMaterial(Material);
 		if (!WetLookSave(Material))

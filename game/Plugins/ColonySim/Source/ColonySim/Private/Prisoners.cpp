@@ -1,6 +1,7 @@
 // Prisoners (task C22, docs/design/prisoners.md): the component, the numbers, capture and what a warden's talk does.
 // The jobs that carry, feed and talk are in PrisonerJobs.cpp.
 #include "ColonySim/Prisoners.h"
+#include "ColonySim/Facilities.h"
 #include "ColonySim/PawnCarry.h"
 #include "ColonySim/Trade.h"
 
@@ -227,7 +228,7 @@ bool PrisonerSystem::capturable(Entity pawn) const {
     }
     const Health& health = reg.get<Health>(pawn);
     const FactionId side = fighters_.factionOf(pawn);
-    return health.downed && !health.dead && side != kPlayerFaction && side != kWildFaction && !things_.registry().all_of<Visitor>(pawn);
+    return health.downed && !health.dead && !fighters_.alliedWithPlayer(side) && side != kWildFaction && !things_.registry().all_of<Visitor>(pawn);
 }
 
 bool PrisonerSystem::cellEnclosed(CellPos cell) const {
@@ -721,7 +722,7 @@ float PrisonerSystem::rebellionChance(Entity slave, int64_t seconds) const {
     bool watched = false;
     for (const auto [pawn, worker] : reg.view<const Worker>().each()) {
         (void)worker;
-        if (fighters_.factionOf(pawn) == kPlayerFaction && !reg.any_of<Slave, Prisoner, Animal>(pawn) && things_.spawned(pawn) && !health_.incapacitated(pawn)) {
+        if (fighters_.factionOf(pawn) == kPlayerFaction && !reg.any_of<Slave, Prisoner, Animal, ColonyMech>(pawn) && things_.spawned(pawn) && !health_.incapacitated(pawn)) {
             watched = true;
             break;
         }
@@ -785,6 +786,9 @@ void PrisonerSystem::stepSlaves(int64_t seconds) {
                 perDay = rate;
                 break;
             }
+        }
+        if (terror_) {
+            perDay *= terror_(pawn);
         }
         slave.suppression = std::max(0.0f, slave.suppression - perDay * static_cast<float>(seconds) / static_cast<float>(kSecondsPerDay));
         slaves.push_back(pawn);

@@ -2,6 +2,7 @@
 // type's corpse scanner and the HaulCorpse job, and the Butcher job a butcher table's bill makes.
 #include "ColonySim/Animals.h"
 #include "ColonySim/Bills.h"
+#include "ColonySim/Burials.h"
 #include "ColonySim/Combat.h"
 #include "ColonySim/Cover.h"
 #include "ColonySim/Health.h"
@@ -253,6 +254,8 @@ bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& b
         return false;
     }
     const entt::registry& reg = jobs.things().registry();
+    const Recipe* recipe = jobs.bills().recipe(bill.recipe);
+    const bool fire = recipe != nullptr && recipe->cremate;
     const Position& at = reg.get<Position>(pawn);
     const Position& table = reg.get<Position>(building);
     const float radiusSq = bill.radius * bill.radius;
@@ -262,6 +265,9 @@ bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& b
     reg.view<const Health, const Position>().each([&](Entity corpse, const Health&, const Position& pos) {
         if (pos.level != at.level || !hu->isCorpse(corpse) || !BillSystem::allowsIngredient(bill, reg.get<Thing>(corpse).def)) {
             return;  // the bill's filter leaves this race out (people, by default)
+        }
+        if (fire && jobs.burials() != nullptr && jobs.burials()->keptFromFire(corpse)) {
+            return;  // our own dead aren't burnt unless the player says so (burials.md)
         }
         const float dist = huntDistSq(table, pos);
         if ((bill.radius > 0.0f && dist > radiusSq) || (best != kNoEntity && (dist > bestDist || (dist == bestDist && corpse > best)))) {

@@ -25,6 +25,21 @@
       "run": [{"python": ["tools/stuff_textures.py"]}]
     },
     {
+      "name": "wear-textures",
+      "what": "Download the moss, rust, leaks and grime that bases age with",
+      "inputs": ["tools/wear_textures.py", "assets/wear_textures.json"],
+      "needs": ["internet"],
+      "run": [{"python": ["tools/wear_textures.py"]}]
+    },
+    {
+      "name": "prop-detail",
+      "what": "Download the scratches, grime, chips and rust every machine and piece of furniture shares (ambientCG, CC0)",
+      "inputs": ["tools/prop_detail.py"],
+      "needs": ["internet"],
+      "makes": ["assets/raw/prop_detail/T_PropWear.png", "assets/raw/prop_detail/T_PropGrain.png"],
+      "run": [{"python": ["tools/prop_detail.py"]}]
+    },
+    {
       "name": "live-fire",
       "what": "Live 3D fire: copies of Unreal's Niagara Fluids fire simulations, tuned for the game",
       "inputs": ["assets/live_fire.json"],
@@ -142,14 +157,50 @@
       "run": [{"python": ["tools/astra_mechs/install_mechs.py", "{codex}"]}]
     },
     {
+      "name": "worker-mechs",
+      "what": "Put the hauler, builder, farmhand and sweeper where the Codex models go, their sounds into the game, and the mining motion into the breacher",
+      "after": ["astra-mechs"],
+      "inputs": ["tools/worker_mechs/install.py", "tools/worker_mechs/tunneler_mine.py", "data/defs/SoundCues/WorkerMechs.json"],
+      "raw": ["{codex}/_claude_workers"],
+      "needs": ["blender", "codex"],
+      "makes": ["game/Content/ThirdParty/Sounds/astra"],
+      "run": [
+        {"python": ["tools/worker_mechs/install.py", "{codex}"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/worker_mechs/tunneler_mine.py", "--", "{codex}"]}
+      ]
+    },
+    {
       "name": "codex-models",
       "what": "Turn the Codex models into game files in Blender",
-      "after": ["astra-mechs"],
+      "after": ["astra-mechs", "worker-mechs"],
       "inputs": ["tools/codex_prep.py", "assets/codex_art.json"],
       "raw": ["{codex}"],
       "rawSubdirsFrom": {"file": "assets/codex_art.json", "key": "prep"},
       "needs": ["blender", "codex"],
+      "cacheDirs": ["assets/raw/codex", "game/Content/Rim3D/Generated/PropAnims"],
+      "cacheWhole": true,
+      "cacheSkipFrom": ["assets/robots_art.json"],
       "run": [{"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}"]}]
+    },
+    {
+      "name": "robot-models",
+      "what": "Turn the guard robots and gun drones Claude modelled into game files in Blender, and put their sounds in the game",
+      "inputs": ["tools/codex_prep.py", "tools/robots/install_sounds.py", "assets/robots_art.json", "data/defs/SoundCues/Robots.json"],
+      "raw": ["{codex}/_claude_robots"],
+      "needs": ["blender", "codex"],
+      "run": [
+        {"python": ["tools/robots/install_sounds.py", "{codex}/_claude_robots"]},
+        {"blender": ["-b", "--factory-startup", "-P", "tools/codex_prep.py", "--", "{codex}/_claude_robots", "-List=assets/robots_art.json"]}
+      ]
+    },
+    {
+      "name": "robot-art",
+      "what": "Guard robots and gun drones",
+      "inputs": ["assets/robots_art.json"],
+      "after": ["robot-models"],
+      "raw": ["assets/raw/codex/Robot_Picket", "assets/raw/codex/Robot_Akrite", "assets/raw/codex/Drone_Magpie", "assets/raw/codex/Drone_Halcyon", "assets/raw/codex/Drone_Buzzard"],
+      "commandletSource": "GunArt",
+      "run": [{"commandlet": "GunArt", "args": ["-List=assets/robots_art.json", "-nullrhi"]}]
     },
     {
       "name": "placeholder-art",
@@ -212,7 +263,9 @@
     {
       "name": "fight-materials",
       "what": "Wound decals, the glowing ground marker circle and the crash intro's re-entry plasma",
-      "makes": ["game/Content/Rim3D/Generated/Markers/M_GroundMarker1.uasset", "game/Content/Rim3D/Generated/Fights/M_ReentryPlasma.uasset"],
+      "makes": ["game/Content/Rim3D/Generated/Markers/M_GroundMarker1.uasset", "game/Content/Rim3D/Generated/Fights/M_ReentryPlasma.uasset",
+                "game/Content/Rim3D/Generated/Fights/M_EntrySheath.uasset", "game/Content/Rim3D/Generated/Fights/M_EntryHullHeat.uasset",
+                "game/Content/Rim3D/Generated/Fights/M_EntryTrail.uasset"],
       "run": [{"commandlet": "FightMaterials", "args": ["-nullrhi"]}]
     },
     {
@@ -443,8 +496,8 @@
     {
       "name": "codex-art",
       "what": "Codex buildings, items and weapons",
-      "inputs": ["assets/codex_art.json"],
-      "after": ["codex-models"],
+      "inputs": ["assets/codex_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
+      "after": ["codex-models", "prop-detail"],
       "raw": ["assets/raw/codex"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/codex_art.json", "-nullrhi"]}]
@@ -460,8 +513,8 @@
     {
       "name": "power-art",
       "what": "Solar panel and wind turbine",
-      "inputs": ["assets/power_art.json"],
-      "after": ["power-models"],
+      "inputs": ["assets/power_art.json", "game/Source/Rim3DEditor/PropMaterials.h"],
+      "after": ["power-models", "prop-detail"],
       "raw": ["assets/raw/power"],
       "commandletSource": "GunArt",
       "run": [{"commandlet": "GunArt", "args": ["-List=assets/power_art.json", "-nullrhi"]}]
@@ -517,13 +570,29 @@
               {"commandlet": "BreakArt", "args": ["-Build", "-nullrhi"]}]
     },
     {
+      "name": "building-detail",
+      "what": "Building models whose detail thins out smoothly with distance (Nanite), so big bases stay cheap; only models not done yet (docs/design/big-bases.md)",
+      "inputs": ["data/defs/Things/*.json"],
+      "after": ["placeholder-art", "gun-art", "codex-art", "power-art", "solid-shapes"],
+      "run": [{"commandlet": "BuildingDetail", "args": ["-nullrhi"]}]
+    },
+    {
       "name": "wet-look",
-      "what": "Rain makes everything wet (after any material is remade)",
+      "what": "Rain makes everything wet and bases age (after any material is remade)",
       "after": ["placeholder-art", "terrain-materials", "surface-materials", "building-materials", "tree-art", "foliage-materials", "sky-art",
                 "water-art", "fight-materials", "shield-art", "animal-art", "pawn-looks", "pawn-faces", "clothes-art", "makehuman-bodies",
-                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art"],
+                "makehuman-garments", "hair-grooms", "gun-art", "shuttle-art", "codex-art", "power-art", "blood-art", "blast-art",
+                "wear-textures"],
+      "inputs": ["game/Source/Rim3DEditor/BaseWearShader.hlsl", "assets/wear_textures.json"],
       "makes": ["game/Content/Rim3D/Generated/Weather"],
       "run": [{"commandlet": "WetLook", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "build-look",
+      "what": "Buildings close up piece by piece while they are built: a cut-away twin of every building material (docs/design/build-stages.md)",
+      "inputs": ["data/defs/Things/*.json"],
+      "after": ["wet-look", "building-detail"],
+      "run": [{"commandlet": "BuildLook", "args": ["-nullrhi"]}]
     }
   ]
 }

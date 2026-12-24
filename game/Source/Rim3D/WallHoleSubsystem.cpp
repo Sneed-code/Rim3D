@@ -17,6 +17,7 @@
 #include "VisualMesh.h"
 #include "WallKitSubsystem.h"
 #include "WreckSubsystem.h"
+#include "WetnessShared.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Map.h"
@@ -40,6 +41,7 @@ namespace
 	constexpr float HoleGravity = 980.0f;
 	constexpr float HoleRubbleCellCm = 10.0f;
 	constexpr float HoleOrphanSeconds = 240.0f;
+	constexpr int32 HoleKitThreads = 4;  // kits cut at the same time; the next walls' wait a frame or two
 
 	uint64 HoleMix(uint64 H, uint64 V)
 	{
@@ -392,12 +394,14 @@ void UWallHoleSubsystem::UpdateWalls()
 		if (!KitFound)
 		{
 			bSettled = false;
-			if (!KitsBuilding.Contains(KitKey))
+			if (!KitsBuilding.Contains(KitKey) && KitsBuilding.Num() < HoleKitThreads)
 			{
 				KitsBuilding.Add(KitKey);
 				TSharedPtr<FKitQueue, ESPMode::ThreadSafe> Queue = KitsDone;
 				const uint32 Seed = static_cast<uint32>(KitKey ^ (KitKey >> 32));
-				Async(EAsyncExecution::ThreadPool, [Queue, Boxes, KitLaid, Pattern, Seed, KitKey]() {
+				// Its own short-lived thread (a kit takes 10 to 20 ms). In the shared pool it waited behind the engine's
+				// distance field builds for longer than 14 s: shot walls showed no holes at all (PC test at a7a144bb).
+				Async(EAsyncExecution::Thread, [Queue, Boxes, KitLaid, Pattern, Seed, KitKey]() {
 					TSharedPtr<const wfx::Kit> Made = MakeShared<const wfx::Kit>(KitLaid.empty() ? wfx::makeKit(Boxes, Pattern, Seed) : wfx::makeKitLaid(KitLaid, Pattern, Seed));
 					Queue->Enqueue(TPair<uint64, TSharedPtr<const wfx::Kit>>(KitKey, Made));
 				});
@@ -511,7 +515,7 @@ void UWallHoleSubsystem::UpdateWalls()
 			KitLayer->SetHidden(Pair.Key, Wall.KitHidden);
 		}
 		FLinearColor Color = Buildings->GetStuffColor(Info.Stuff);
-		UMaterialInterface* Surface = Buildings->GetStuffSurface(Info.Stuff);
+		UMaterialInterface* Surface = Buildings->GetWallSurface(Info.Def, Info.Stuff);
 		UMaterialInterface* Outer = Surface ? Surface : Buildings->GetSolidMaterial();
 		UMaterialInterface* Inside = Pattern == wfx::Pattern::Concrete && ConcreteInside ? ConcreteInside.Get() : (Wrecks ? Wrecks->GetInsideMaterial(Info.Stuff, TEXT("Stony")) : nullptr);
 		if (!Inside)
@@ -648,6 +652,7 @@ void UWallHoleSubsystem::DrawWall(uint32 Id, FHoled& Wall, const wfx::Carved& Ca
 		Wall.Mesh->SetupAttachment(Holder->GetRootComponent());
 		Wall.Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Wall.Mesh->SetCastShadow(true);
+		WetnessShared::MarkBasePiece(Wall.Mesh);
 		Wall.Mesh->bUseAsyncCooking = true;
 		Wall.Mesh->RegisterComponent();
 		Wall.Mesh->SetVisibility(ShownTop < 0 || Wall.Level <= ShownTop);

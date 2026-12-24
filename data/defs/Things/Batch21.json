@@ -373,7 +373,18 @@
   "unverified": [
    "fillPercent"
   ],
-  "note": "Wiki-checked 2026-12-06 (Ideology): 1x1, 50 stuff, 5000 ticks, 50 hp, beauty 10. Ideoligions and rituals are not simulated yet: decoration."
+  "building": {
+   "meditationFocus": true
+  },
+  "ours": [
+   "facility.focusPerDay"
+  ],
+  "facility": {
+   "kind": "Focus",
+   "effect": "People meditate at it in their free time. It deepens the focus of an attuned person.",
+   "focusPerDay": 0.5
+  },
+  "note": "Wiki-checked 2026-12-06 (Ideology): 1x1, 50 stuff, 5000 ticks, 50 hp, beauty 10. Meditating at it works."
  },
  {
   "defName": "Ideogram",
@@ -402,6 +413,17 @@
   "unverified": [
    "fillPercent"
   ],
-  "note": "Wiki-checked 2026-12-06 (Ideology): 3x3, 50 steel, 25000 ticks, 50 hp, beauty 10. Ideoligions are not simulated yet: decoration."
+  "building": {
+   "meditationFocus": true
+  },
+  "ours": [
+   "facility.focusPerDay"
+  ],
+  "facility": {
+   "kind": "Focus",
+   "effect": "People meditate at it in their free time. It deepens the focus of an attuned person.",
+   "focusPerDay": 0.5
+  },
+  "note": "Wiki-checked 2026-12-06 (Ideology): 3x3, 50 steel, 25000 ticks, 50 hp, beauty 10. Meditating at it works."
  }
 ]

@@ -38,6 +38,38 @@ double weatherLattice(uint64_t seed, int64_t i) {
 
 float weatherLerp(float a, float b, float t) { return a + (b - a) * t; }
 
+// Reads a list of factors at `path` and scales it to average 1, so a cycle moves weather about without making more of it.
+// Left as it was unless the list has `n` entries, none negative, that are not all zero.
+void readCycleList(const Def& rules, const std::string& path, double* out, size_t n) {
+    if (rules.count(path.c_str()) != n) {
+        return;
+    }
+    double total = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double v = rules.numberAt(path.c_str(), i, 1.0);
+        if (v < 0.0) {
+            return;
+        }
+        total += v;
+    }
+    if (total <= 0.0) {
+        return;
+    }
+    for (size_t i = 0; i < n; ++i) {
+        out[i] = rules.numberAt(path.c_str(), i, 1.0) * static_cast<double>(n) / total;
+    }
+}
+
+void readWeatherCycle(const Def* rules, const std::string& cycle, const std::string& weather, double (&byHour)[8],
+                      double (&bySeason)[kSeasonsPerYear]) {
+    if (rules == nullptr) {
+        return;
+    }
+    const std::string root = "weatherCycles." + cycle;
+    readCycleList(*rules, root + ".byHour." + weather, byHour, 8);
+    readCycleList(*rules, root + ".bySeason." + weather, bySeason, static_cast<size_t>(kSeasonsPerYear));
+}
+
 }  // namespace
 
 const char* seasonName(int season) {
@@ -136,6 +168,9 @@ Weather::Weather(const Map& map, const DefDatabase& defs, uint64_t seed, const s
         k.effects.wetness = static_cast<float>(def.number("wetness", 0.0));
         k.effects.extinguishesFire = def.flag("extinguishesFire");
         k.effects.lightning = def.flag("lightning");
+        if (biomeDef != nullptr && biomeDef->has("weatherCycle")) {
+            readWeatherCycle(defs.find("Rules", "ClimateRules"), biomeDef->text("weatherCycle"), k.name, k.byHour, k.bySeason);
+        }
         kindOfDef_[id.value] = static_cast<int>(kinds_.size());
         kinds_.push_back(std::move(k));
     }
@@ -259,30 +294,57 @@ void Weather::announce(const Kind* kind) {
     events_->push_back(std::move(e));
 }
 
-void Weather::chooseNext(int64_t seconds) {
+double Weather::cycleOf(const Kind& kind, int64_t seconds) const {
+    const double x = static_cast<double>(seconds % kSecondsPerDay) / static_cast<double>(kSecondsPerDay) * 8.0;
+    const double i = weatherFloor(x);
+    const int from = static_cast<int>(i) % 8;
+    const double hour = kind.byHour[from] + (kind.byHour[(from + 1) % 8] - kind.byHour[from]) * (x - i);
+    return hour * kind.bySeason[GameTime{seconds}.season()];
+}
+
+double Weather::cycleFactor(DefId def, int64_t seconds) const {
+    const Kind* kind = kindOf(def);
+    return kind != nullptr ? cycleOf(*kind, seconds) : 1.0;
+}
+
+const Weather::Kind* Weather::pick(int64_t seconds, Rng& rng) const {
     const double temperature = temperatureAt(seconds);
+    const auto weightOf = [&](const Kind& k) {
+        return temperature >= k.tempMin && temperature <= k.tempMax ? k.commonality * cycleOf(k, seconds) : 0.0;
+    };
     double total = 0.0;
     for (const Kind& k : kinds_) {
-        if (k.commonality > 0.0 && temperature >= k.tempMin && temperature <= k.tempMax) {
-            total += k.commonality;
-        }
+        total += std::max(0.0, weightOf(k));
     }
     const Kind* chosen = nullptr;
     if (total > 0.0) {
-        double r = static_cast<double>(rng_.unit()) * total;
+        double r = static_cast<double>(rng.unit()) * total;
         for (const Kind& k : kinds_) {
-            if (k.commonality > 0.0 && temperature >= k.tempMin && temperature <= k.tempMax) {
+            const double weight = weightOf(k);
+            if (weight > 0.0) {
                 chosen = &k;
-                if (r < k.commonality) {
+                if (r < weight) {
                     break;
                 }
-                r -= k.commonality;
+                r -= weight;
             }
         }
     }
-    if (chosen == nullptr) {
-        chosen = kindOf(clear_);
+    return chosen != nullptr ? chosen : kindOf(clear_);
+}
+
+WeatherOutlook Weather::outlook() const {
+    WeatherOutlook out;
+    out.startsAt = state_.endsAt;
+    Rng ahead = rng_;
+    if (const Kind* kind = pick(state_.endsAt, ahead)) {
+        out.next = kind->def;
     }
+    return out;
+}
+
+void Weather::chooseNext(int64_t seconds) {
+    const Kind* chosen = pick(seconds, rng_);
     if (chosen == nullptr) {
         state_.endsAt = seconds + kSecondsPerHour;
         return;

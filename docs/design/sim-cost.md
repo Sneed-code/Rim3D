@@ -75,7 +75,29 @@ Before (1 game day, this machine, one core): 0.96 ms a step, 1.45 ms of every 60
   step is now `firstStepMs` and left out of the worst step.
 - **Filth** is 8% of the step: a map lookup per pawn per step to see whether it entered a new cell. Keeping
   each pawn's last cell in a flat array would make it nearly free but changes what a save holds.
-- Mood still builds the thought list per colonist per step; the mood only moves a little a second, so
-  it could look every few steps.
+- ~~Mood still builds the thought list per colonist per step.~~ In crowds it takes turns now, see below.
 - Steering for walking pawns is about 1 microsecond each; 300 of them walking at once cost 0.3 ms. A pawn
   with nobody within 4 m and a clear path could skip the candidates entirely (costs exactness, so not done).
+
+## Crowds (2026-12-22)
+
+`simrun --scenario crowd --people N [--no-departments] [--days D] [--verbose]`: a settlement for N people (bedrooms, kitchens,
+workshops, fields, stores) run by departments and stock targets ([departments.md](departments.md)), with new walls ordered
+twice a day. `--verbose` names the steps that take over 33 ms. One game day, seed 42:
+
+| people | average ms | 99% under | note |
+|---|---|---|---|
+| 10 | 0.23 | 0.7 | 2 days |
+| 50 | 0.99 | 5.3 | 2 days, other work on the machine |
+| 200 | 3.17 | 9.3 |  |
+| 200 | 3.26 | 10.5 | no departments: everyone does every kind of work |
+| 300 | 3.92 | 11.3 |  |
+
+A step may take 33 ms at 1x and 11 ms at 3x. The longest steps (0.1 to 0.4 s, twice a day) are the scenario ordering 100 or more
+rows of wall in a single second. Drawing the people is separate and has not been measured.
+
+- **Mood** was the dearest system per person (1.8 of 5.7 ms at 200). With more than 40 pawns each one's level is weighed up every second,
+  third... step, by that many steps' worth (`kMoodPerStep`); up to 40 nothing changes.
+- **Looking for shelter** from heat or cold went through 60 by 60 cells for every freezing pawn, every half minute, even when
+  no such place existed. `TemperatureSystem::mayBeBetween` says so at once.
+- **`Areas::areaOf`** finds a pawn's area by halving instead of going through everyone who has one.

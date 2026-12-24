@@ -286,3 +286,26 @@ TEST_CASE("Inventory: Wear puts on what is in the bag, Stow takes it off into th
     CHECK(invBag(*sim, pawn).empty());
     CHECK(sim->things().spawned(pants));
 }
+
+TEST_CASE("Inventory: a pistol put in hand from the bag leaves the rifle carried, a second rifle replaces it") {
+    auto sim = invSim();
+    const Entity pawn = invColonist(*sim, CellPos{10, 10, 0});
+    const auto wear = [&](const char* def) {
+        const Entity gun = sim->things().spawn(def, CellPos{10, 11, 0});
+        sim->step();
+        CHECK(invRun(*sim, InventoryCommand{pawn, "Take", gun, 0}));
+        CHECK(invRun(*sim, InventoryCommand{pawn, "Wear", gun, 0}));
+        return gun;
+    };
+    const Entity rifle = wear("Gun_BoltActionRifle");
+    const Entity pistol = wear("Gun_Revolver");
+    CHECK(sim->things().registry().get<Gear>(pawn).weapon == pistol);
+    CHECK(sim->combat().weaponIn(pawn, WeaponSlot::Primary) == rifle);
+    CHECK(sim->combat().weaponIn(pawn, WeaponSlot::Sidearm) == pistol);
+    CHECK_FALSE(sim->things().spawned(rifle));
+
+    const Entity second = wear("Gun_BoltActionRifle");
+    CHECK(sim->things().registry().get<Gear>(pawn).weapon == second);
+    CHECK(sim->combat().weaponIn(pawn, WeaponSlot::Sidearm) == pistol);
+    CHECK(sim->things().spawned(rifle));  // one weapon to a slot
+}
