@@ -633,11 +633,15 @@ def small_act(sk, kind, fps=30, far=0.45):
     return c
 
 
-def small_clips(sk, V, W, walk, run):
-    bound = small_gait(sk, **run)
-    for k, a in (("tail01", -38), ("tail02", -14), ("tail03", -8)):  # the brush streams out behind
-        bound.add(k, turn(X, a))
-    return {"Idle": small_pose(sk, 7.0), "Walk": small_gait(sk, **walk), "Gallop": bound, "Eating": small_pose(sk, 5.0, 1.0, eat=True, look=0.25),
+def stream(c, much=1.0):
+    """The brush streams out behind in a run, and a wave runs down it with every leap."""
+    w = 2 * np.pi * np.linspace(0, 1, c.n)
+    for i, (k, a) in enumerate((("tail01", -38), ("tail02", -14), ("tail03", -8), ("tail04", 0), ("tail05", 6))):
+        c.add(k, turn(X, much * (a + 9 * np.sin(w - 0.9 * i))))
+
+
+def small_clips(sk, V, W):
+    return {"Idle": small_pose(sk, 7.0), "Eating": small_pose(sk, 5.0, 1.0, eat=True, look=0.25),
             "Sit": small_pose(sk, 6.0, 1.0), "Rest": small_pose(sk, 6.0, crouch=0.24, look=0.5), "Sleep": small_pose(sk, 6.0, crouch=0.26, look=0.0, sleep=True), "Attack": small_act(sk, "Attack"),
             "Hit": small_act(sk, "Hit"), "Death": small_die(sk, V, W)}
 

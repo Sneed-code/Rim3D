@@ -101,8 +101,16 @@ itself), without Blender or Unreal and without any image AI:
 3. A new 4K coat: colour patches by place, single hairs that lie the way the bones run, relief, wet nose, hoofs. Eyes with a
    real pupil (slot or round), set in the lids. Horns and antlers as tubes along measured lines.
 4. Hair, wool and feathers as thousands of small cards laid along the skin.
-5. Movements: the Elk's own, carried over with the feet planted, for hoofed animals; by rule for birds, lizard, cougar and
-   squirrel. Standing feet do not slide; `walkCm` and `gallopCm` are measured from the standing feet.
+5. Movements: the Elk's own, carried over with the feet planted, for hoofed animals (`carried`); the cougar walks and runs as the
+   Leopard does and the squirrel bounds as a raccoon does (`followed`); the rest, birds and the lizard by rule. Standing feet do
+   not slide; `walkCm` and `gallopCm` are measured from the standing feet.
+6. Skin over moving shoulders and hips, for every four-legged one, all in `kind_rig.py`: the bones' shares run softly into each
+   other over trunk, shoulders and haunches (`loose`), a bone that turns only half as far sits between trunk and upper leg
+   (`halfway`), and the shoulder blades rise as their leg takes the weight (`blades`). Muscles are raised from the bones' places
+   (`flesh` in `kinds_hoofed.py`).
+7. Even steps (`evened`): right does what left does half a cycle later, every swinging foot lifts, every standing one touches the
+   ground. Without it the oxen dragged their front feet, hidden under the long hair. A hind foot waits until the
+   forefoot ahead of it is out of its way. Check each foot's height and the gaps between legs per frame, not only pictures.
 
 | Files | What |
 |---|---|
@@ -112,8 +120,8 @@ itself), without Blender or Unreal and without any image AI:
 | `kind_extract.py` | reads a downloaded model with Blender into plain arrays |
 
 **A further animal** = one function: joints, girths, coat colours, eyes, horns, hair. Build it with
-`python3 tools/animals/kind.py <Animal> --from <extracted models> --out <folder> --donors <folder with Elk.glb>` (about 70 s;
+`python3 tools/animals/kind.py <Animal> --from <extracted models> --out <folder> --donors <folder with Elk.glb, Leopard.glb, Raccoon.glb>` (about 70 s;
 `--fast` for a quarter-size look), then add it to `assets/animal_art.json`. The finished GLBs are not in Git: they are in the
 project files (`ise5x4/animals/`) and listed in `assets/pc_files.txt`. They are no art step, because the sources are not all on the PC.
 
-A body reshaped from a model for private use only stays private (`shareable: false`): muffalo, yak, musk ox, sheep, cassowary.
+A body reshaped from a model for private use only stays private (`shareable: false`): muffalo, yak, musk ox, sheep, cassowary. So does one that moves by a private-use clip: cougar, squirrel.
