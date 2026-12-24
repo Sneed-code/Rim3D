@@ -52,7 +52,8 @@ the hooks other tasks will use: lightning and short circuits (T3), the fire-star
    fires are visited in changes nothing.
 6. **Out.** A fire at size 0 is removed (`FireOut`, message "burnt out"). If it had burned two
    passes the cell is marked **burnt**; one that burned `floorBurnPasses` (10) on a flammable
-   floor takes the floor with it.
+   floor takes the floor with it. A floor counts as fuel, so under a fire of `floorBurnTicks` (7500,
+   3 game hours) it burns away while the fire still burns, as in RimWorld; else the fire never ended.
 
 **A room that gets too hot.** If a fire's room is at or above `autoIgniteC` (235, the wiki's
 number), every flammable cell in that room catches with `hotRoomIgniteChance` each pass, and a pawn
