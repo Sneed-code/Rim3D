@@ -1,5 +1,6 @@
 #include "LightningBoltSubsystem.h"
 
+#include "Algo/Count.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SceneComponent.h"
@@ -15,6 +16,7 @@
 #include "SimSubsystem.h"
 #include "SkySubsystem.h"
 #include "SpellFxData.h"
+#include "SpellGasSubsystem.h"
 
 #include "ColonySim/Combat.h"
 #include "ColonySim/Map.h"
@@ -32,10 +34,16 @@ namespace
 	constexpr float BoltCoolSeconds = 0.38f;      // after the last stroke
 	constexpr float BoltHalfWideCm = 32.0f;       // of the strip; the white of it is about a quarter
 	constexpr float BoltNarrowest = 0.0036f;      // of its distance: about two pixels, or far branches break up into dots
-	constexpr int32 BoltMost = 6;
+	constexpr int32 BoltMost = 8;
 	constexpr int32 BoltGroundArcs = 11;
 	/** Stops over what the eye is set for that the ground 10 m from the spot is lit to. */
 	constexpr float BoltFlashStops = 2.6f;
+
+	/** When, along a call, the feelers come: seldom at first, then one on the heels of the other. */
+	constexpr float BoltFeelers[] = {0.10f, 0.30f, 0.46f, 0.59f, 0.69f, 0.77f, 0.84f, 0.90f, 0.95f};
+	constexpr float BoltColumnM = 46.0f;
+	constexpr float BoltColumnHalfCm = 120.0f;
+	constexpr float BoltChargedSeconds = 0.75f;
 
 	float BoltEnvelope(const TArray<FVector2D>& Strokes, float Age, int32 From)
 	{
@@ -86,6 +94,8 @@ void ULightningBoltSubsystem::Deinitialize()
 	}
 	Holder = nullptr;
 	Bolts.Reset();
+	Calls.Reset();
+	Charged.Reset();
 	Arcs.Reset();
 	Owned.Reset();
 	Super::Deinitialize();
@@ -97,6 +107,7 @@ bool ULightningBoltSubsystem::IsReady()
 	{
 		bArtTried = true;
 		BoltMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::BoltMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		ColumnMaterial = LoadObject<UMaterialInterface>(nullptr, SpellFxData::ColumnMaterial, nullptr, LOAD_NoWarn | LOAD_Quiet);
 		if (!BoltMaterial)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("No %s (art step spell-art): lightning has no channel, only its light"), SpellFxData::BoltMaterial);
@@ -105,7 +116,7 @@ bool ULightningBoltSubsystem::IsReady()
 	return BoltMaterial != nullptr;
 }
 
-UProceduralMeshComponent* ULightningBoltSubsystem::MakeMesh(TObjectPtr<UMaterialInstanceDynamic>& Own)
+UProceduralMeshComponent* ULightningBoltSubsystem::MakeMesh(TObjectPtr<UMaterialInstanceDynamic>& Own, UMaterialInterface* From)
 {
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder);
 	Mesh->bUseAsyncCooking = false;
@@ -119,7 +130,7 @@ UProceduralMeshComponent* ULightningBoltSubsystem::MakeMesh(TObjectPtr<UMaterial
 	Mesh->TranslucencySortPriority = 3;
 	Mesh->SetupAttachment(Holder->GetRootComponent());
 	Mesh->SetUsingAbsoluteLocation(true);
-	Own = UMaterialInstanceDynamic::Create(BoltMaterial, Mesh);
+	Own = UMaterialInstanceDynamic::Create(From, Mesh);
 	Mesh->SetMaterial(0, Own);
 	Mesh->RegisterComponent();
 	return Mesh;
@@ -179,6 +190,168 @@ ULightningBoltSubsystem::FStrand ULightningBoltSubsystem::FromSim(const colony::
 	return Out;
 }
 
+void ULightningBoltSubsystem::DropBolt(int32 Index)
+{
+	if (UProceduralMeshComponent* Mesh = Bolts[Index].Mesh.Get())
+	{
+		Mesh->DestroyComponent();
+	}
+	Owned.Remove(Bolts[Index].Material.Get());
+	Bolts.RemoveAt(Index);
+}
+
+ULightningBoltSubsystem::FBolt& ULightningBoltSubsystem::AddBolt(const FVector& At)
+{
+	if (Bolts.Num() >= BoltMost)
+	{
+		// A feeler goes first: a real one is seen out.
+		const int32 Feeler = Bolts.IndexOfByPredicate([](const FBolt& Old) { return Old.Reaches < 1.0f; });
+		DropBolt(Feeler != INDEX_NONE ? Feeler : 0);
+	}
+	FBolt& Bolt = Bolts.AddDefaulted_GetRef();
+	Bolt.At = At;
+	return Bolt;
+}
+
+void ULightningBoltSubsystem::Feel(const FCall& Call)
+{
+	if (!EnsureScene() || !IsReady())
+	{
+		return;
+	}
+	const uint32 Seed = HashCombineFast(Call.Seed, static_cast<uint32>(Call.Feelers) * 2654435761u);
+	FRandomStream Own(static_cast<int32>(Seed));
+	FBolt& Bolt = AddBolt(Call.At);
+	Bolt.Style = colony::boltStyle(Seed);
+	Bolt.Style.forks = 1.7f;  // they grope about in all directions
+	Bolt.Style.wide = 0.42f;
+	Bolt.Style.burnsOn = 0.0f;
+	// The last thirty metres are what somebody standing there sees of it: the first die high up, the last a man's height off the ground.
+	Bolt.Reaches = 1.0f - FMath::Lerp(0.050f, 0.007f, Call.Near) * Own.FRandRange(0.8f, 1.2f);
+	Bolt.Bright = 0.10f + 0.30f * Call.Near * Own.FRandRange(0.7f, 1.0f);
+	Bolt.Strokes.Emplace(0.05, 1.0);
+	if (Own.FRand() < 0.4f)
+	{
+		Bolt.Strokes.Emplace(0.12, 0.6);
+	}
+	const colony::BoltShape Shape = colony::lightningBolt(Seed, BoltHeightM, BoltLeanM, Bolt.Style);
+	for (const colony::BoltStrand& Strand : Shape.strands)
+	{
+		Bolt.Strands.Add(FromSim(Strand, Call.At));
+	}
+	TObjectPtr<UMaterialInstanceDynamic> Material;
+	Bolt.Mesh = MakeMesh(Material, BoltMaterial);
+	Bolt.Material = Material;
+	Owned.Add(Material);
+	++Stats.Feelers;
+	if (USkySubsystem* Sky = GetWorld()->GetSubsystem<USkySubsystem>())
+	{
+		Sky->FlashAbove(Call.At, 0.25f + 0.35f * Call.Near);
+	}
+}
+
+void ULightningBoltSubsystem::CallDown(uint32 Key, const FVector& At, float Near)
+{
+	FCall* Call = Calls.Find(Key);
+	if (!Call)
+	{
+		Call = &Calls.Add(Key);
+		Call->Seed = HashCombineFast(Key, static_cast<uint32>(Random.RandHelper(MAX_int32)));
+	}
+	Call->At = At;
+	Call->Near = Near;
+	Call->Seen = GFrameCounter;
+	// One a frame at most: after a frozen moment they must not all come at once.
+	const int32 Due = Algo::CountIf(BoltFeelers, [Near](float When) { return When <= Near; });
+	if (Due > Call->Feelers)
+	{
+		Call->Feelers = Due;
+		Feel(*Call);
+	}
+}
+
+void ULightningBoltSubsystem::DrawCalls(float DeltaTime)
+{
+	for (auto It = Calls.CreateIterator(); It; ++It)
+	{
+		FCall& Call = It.Value();
+		UProceduralMeshComponent* Column = Call.Column.Get();
+		if (Call.Seen + 1 < GFrameCounter)
+		{
+			if (Column)
+			{
+				Column->DestroyComponent();
+			}
+			Owned.Remove(Call.Material.Get());
+			It.RemoveCurrent();
+			continue;
+		}
+		if (!ColumnMaterial || !EnsureScene())
+		{
+			continue;
+		}
+		if (!Column)
+		{
+			TObjectPtr<UMaterialInstanceDynamic> Material;
+			Column = MakeMesh(Material, ColumnMaterial);
+			Call.Column = Column;
+			Call.Material = Material;
+			Owned.Add(Material);
+		}
+		// A strip from the ground up that faces the eye, wavering a little; the light in it is the material's.
+		FStrand Shaft;
+		constexpr int32 Pieces = 18;
+		for (int32 I = 0; I <= Pieces; ++I)
+		{
+			const float Up = static_cast<float>(I) / static_cast<float>(Pieces);
+			const float Sway = 26.0f * Up * FMath::PerlinNoise1D(Clock * 1.3f + Up * 3.0f);
+			Shaft.Points.Add(Call.At + FVector(Sway, Sway * 0.6f, 5.0f + BoltColumnM * 100.0f * Up * Up));
+			Shaft.Width.Add(1.0f - 0.35f * Up);
+			Shaft.Leader.Add(0.0f);
+		}
+		const TArray<const FStrand*> Strands = {&Shaft};
+		const TArray<FVector2D> WideAndBright = {FVector2D(BoltColumnHalfCm * (0.7f + 0.3f * Call.Near), 1.0)};
+		Build(*Column, Strands, WideAndBright, Call.At, 1.0f);
+		if (UMaterialInstanceDynamic* Material = Call.Material.Get())
+		{
+			Material->SetScalarParameterValue(TEXT("Lit"), FMath::SmoothStep(0.0f, 0.12f, Call.Near));
+			Material->SetScalarParameterValue(TEXT("Near"), Call.Near);
+			Material->SetScalarParameterValue(TEXT("Clock"), Clock);
+		}
+		++Stats.ColumnFrames;
+	}
+}
+
+void ULightningBoltSubsystem::DrawCharged(float DeltaTime)
+{
+	// Arcs that leap over the ground and out of it once the bolt has gone, fewer and fainter.
+	const uint32 Beat = static_cast<uint32>(FMath::FloorToInt32(Clock * 22.0f));
+	for (int32 C = Charged.Num() - 1; C >= 0; --C)
+	{
+		FCharged& Spot = Charged[C];
+		Spot.Age += DeltaTime;
+		const float Left = 1.0f - Spot.Age / BoltChargedSeconds;
+		if (Left <= 0.0f)
+		{
+			Charged.RemoveAt(C);
+			continue;
+		}
+		const int32 Count = FMath::CeilToInt32(15.0f * Left);
+		for (int32 I = 0; I < Count; ++I)
+		{
+			const uint32 Seed = HashCombineFast(Beat / (1u + static_cast<uint32>(I) % 2u), static_cast<uint32>(I) * 7919u + static_cast<uint32>(C));
+			const FRandomStream Own(static_cast<int32>(Seed));
+			const float Turn = Own.FRandRange(0.0f, UE_TWO_PI);
+			const float Out = Spot.ReachCm * FMath::Sqrt(Own.FRand()) * (1.15f - 0.4f * Left);
+			const FVector From = Spot.At + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * Out + FVector(0.0, 0.0, 4.0);
+			const float Next = Turn + Own.FRandRange(-1.3f, 1.3f);
+			const float Long = Own.FRandRange(35.0f, 130.0f);
+			const FVector To = From + FVector(FMath::Cos(Next), FMath::Sin(Next), 0.0) * Long + FVector(0.0, 0.0, Own.FRand() < 0.35f ? Own.FRandRange(20.0f, 90.0f) : 0.0f);
+			DrawArc(From, To, 3.4f, Left * Own.FRandRange(0.4f, 1.0f), 0.26f, Seed);
+		}
+	}
+}
+
 void ULightningBoltSubsystem::Strike(const FVector& At, float ReachCm, uint32 Seed)
 {
 	++Stats.Bolts;
@@ -186,29 +359,20 @@ void ULightningBoltSubsystem::Strike(const FVector& At, float ReachCm, uint32 Se
 	{
 		return;
 	}
-	if (Bolts.Num() >= BoltMost)
-	{
-		if (UProceduralMeshComponent* Old = Bolts[0].Mesh.Get())
-		{
-			Old->DestroyComponent();
-		}
-		Bolts.RemoveAt(0);
-	}
-	FBolt& Bolt = Bolts.AddDefaulted_GetRef();
-	Bolt.At = At;
-	// The first stroke is the brightest; one to three more run down the same channel.
+	FBolt& Bolt = AddBolt(At);
+	Bolt.Style = colony::boltStyle(Seed);
+	// The first stroke is the brightest; as many more as its style has run down the same channel.
 	FRandomStream Own(static_cast<int32>(Seed));
 	float When = BoltLeaderSeconds;
 	Bolt.Strokes.Emplace(When, 1.0);
-	const int32 More = 1 + Own.RandHelper(3);
-	for (int32 I = 0; I < More; ++I)
+	for (int32 I = 1; I < Bolt.Style.strokes; ++I)
 	{
-		When += Own.FRandRange(0.055f, 0.13f);
+		When += Bolt.Style.gaps * Own.FRandRange(0.65f, 1.4f);
 		Bolt.Strokes.Emplace(When, Own.FRandRange(0.45f, 0.85f));
 	}
 	if (IsReady())
 	{
-		const colony::BoltShape Shape = colony::lightningBolt(Seed, BoltHeightM, BoltLeanM);
+		const colony::BoltShape Shape = colony::lightningBolt(Seed, BoltHeightM, BoltLeanM, Bolt.Style);
 		for (const colony::BoltStrand& Strand : Shape.strands)
 		{
 			Bolt.Strands.Add(FromSim(Strand, At));
@@ -259,7 +423,7 @@ void ULightningBoltSubsystem::Strike(const FVector& At, float ReachCm, uint32 Se
 			}
 		}
 		TObjectPtr<UMaterialInstanceDynamic> Material;
-		Bolt.Mesh = MakeMesh(Material);
+		Bolt.Mesh = MakeMesh(Material, BoltMaterial);
 		Bolt.Material = Material;
 		Owned.Add(Material);
 	}
@@ -286,6 +450,12 @@ void ULightningBoltSubsystem::Land(const FVector& At, float ReachCm)
 	{
 		return;  // taken by a dome, up in the air: no ground to throw up or burn
 	}
+	// The air it goes through bursts: a clap of plasma that is steam and dust a moment later, and the ground stays charged.
+	if (USpellGasSubsystem* Gas = GetWorld()->GetSubsystem<USpellGasSubsystem>())
+	{
+		Gas->Burst(At, 3.1f * Big, true);
+	}
+	Charged.Add(FCharged{At, ReachCm, 0.0f});
 	const int32 Level = Source->GetSim()->map().levelNear(X, Y, static_cast<float>(Spot.Z), 0);
 	const EImpactDust Dust = UBlastFxSubsystem::DustOf(*Source, X, Y, Level);
 	Blast->AddSurfaceImpact(At, FVector::UpVector, FVector::UpVector, 5.0f * Big, Dust);
@@ -305,7 +475,7 @@ void ULightningBoltSubsystem::Land(const FVector& At, float ReachCm)
 
 void ULightningBoltSubsystem::DrawArc(const FVector& From, const FVector& To, float WideCm, float Bright, float Rough, uint32 Seed)
 {
-	if (Bright <= 0.0f || Arcs.Num() >= 64)
+	if (Bright <= 0.0f || Arcs.Num() >= 96)
 	{
 		return;
 	}
@@ -410,17 +580,19 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 			Bolt.Age = First;
 			Bolt.bSeen = true;
 		}
-		if (Bolt.Age > Last + BoltCoolSeconds + 0.1f)
+		const float Ends = Last + Bolt.Style.burnsOn;
+		if (Bolt.Age > Ends + BoltCoolSeconds + 0.1f)
 		{
-			if (UProceduralMeshComponent* Mesh = Bolt.Mesh.Get())
-			{
-				Mesh->DestroyComponent();
-			}
-			Owned.Remove(Bolt.Material.Get());
-			Bolts.RemoveAt(B);
+			DropBolt(B);
 			continue;
 		}
-		const float Lit = BoltEnvelope(Bolt.Strokes, Bolt.Age, 0);
+		float Lit = BoltEnvelope(Bolt.Strokes, Bolt.Age, 0);
+		if (Bolt.Age >= Last && Bolt.Age < Ends)
+		{
+			// One in three goes on burning a while, trembling.
+			Lit = FMath::Max(Lit, 0.24f + 0.12f * FMath::PerlinNoise1D(Clock * 34.0f));
+		}
+		Lit *= Bolt.Bright;
 		const bool bLeader = Bolt.Age < First;
 		if (Lit > LitNow)
 		{
@@ -439,13 +611,14 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 		for (const FStrand& Strand : Bolt.Strands)
 		{
 			Strands.Add(&Strand);
-			WideAndBright.Emplace(BoltHalfWideCm, 1.0);
+			WideAndBright.Emplace(BoltHalfWideCm * Bolt.Style.wide, 1.0);
 		}
-		Build(*Mesh, Strands, WideAndBright, Bolt.At, bLeader ? Bolt.Age / First : 1.0f);
+		Build(*Mesh, Strands, WideAndBright, Bolt.At, Bolt.Reaches * (bLeader ? Bolt.Age / First : 1.0f));
 		const TArray<FVector2D> Once = {Bolt.Strokes[0]};
-		Material->SetScalarParameterValue(TEXT("Lit"), bLeader ? 0.05f : Lit);
-		Material->SetScalarParameterValue(TEXT("Branch"), bLeader ? 0.05f : BoltEnvelope(Once, Bolt.Age, 0) * 0.8f);
-		Material->SetScalarParameterValue(TEXT("Cool"), FMath::Clamp(1.0f - (Bolt.Age - Last) / BoltCoolSeconds, 0.0f, 1.0f) * (bLeader ? 0.0f : 1.0f));
+		Material->SetScalarParameterValue(TEXT("Lit"), bLeader ? 0.05f * Bolt.Bright : Lit);
+		Material->SetScalarParameterValue(TEXT("Branch"), (bLeader ? 0.05f : BoltEnvelope(Once, Bolt.Age, 0) * 0.8f) * Bolt.Bright);
+		Material->SetScalarParameterValue(TEXT("Hue"), Bolt.Style.hue);
+		Material->SetScalarParameterValue(TEXT("Cool"), FMath::Clamp(1.0f - (Bolt.Age - Ends) / BoltCoolSeconds, 0.0f, 1.0f) * (bLeader || Bolt.Reaches < 1.0f ? 0.0f : 1.0f));
 		Material->SetScalarParameterValue(TEXT("Clock"), Clock);
 	}
 
@@ -470,12 +643,15 @@ void ULightningBoltSubsystem::Tick(float DeltaTime)
 		}
 	}
 
+	DrawCalls(DeltaTime);
+	DrawCharged(DeltaTime);
+
 	// The small arcs asked for since the last frame, all in one mesh.
 	if (!Arcs.IsEmpty() && IsReady() && EnsureScene())
 	{
 		if (!ArcMesh)
 		{
-			ArcMesh = MakeMesh(ArcMaterial);
+			ArcMesh = MakeMesh(ArcMaterial, BoltMaterial);
 			ArcMaterial->SetScalarParameterValue(TEXT("Lit"), 1.0f);
 			ArcMaterial->SetScalarParameterValue(TEXT("Cool"), 0.0f);
 		}

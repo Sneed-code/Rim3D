@@ -9,6 +9,7 @@
 #include "LightningBoltSubsystem.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
+#include "SpellGasSubsystem.h"
 #include "SpellSubsystem.h"
 
 #include "ColonySim/Abilities.h"
@@ -38,6 +39,7 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Spells = [this]() { return GetWorld()->GetSubsystem<USpellSubsystem>(); };
 	const auto Lightning = [this]() { return GetWorld()->GetSubsystem<ULightningBoltSubsystem>(); };
+	const auto Gas = [this]() { return GetWorld()->GetSubsystem<USpellGasSubsystem>(); };
 
 	FPhase Setup;
 	Setup.Name = TEXT("spells_setup");
@@ -47,9 +49,9 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 	{
 		USimSubsystem* B = Bridge();
 		UProtagonistSubsystem* P = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
-		if (!B || !P || !Spells() || !Lightning())
+		if (!B || !P || !Spells() || !Lightning() || !Gas())
 		{
-			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem or ULightningBoltSubsystem did not start"));
+			Fail(TEXT("USimSubsystem, UProtagonistSubsystem, USpellSubsystem, ULightningBoltSubsystem or USpellGasSubsystem did not start"));
 			return;
 		}
 		if (IConsoleVariable* Hour = IConsoleManager::Get().FindConsoleVariable(TEXT("Sky.Hour")))
@@ -109,6 +111,10 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			Fail(TEXT("spells_setup: the bolt's material is missing (art step spell-art)"));
 		}
+		if (!Gas()->IsReady())
+		{
+			Fail(TEXT("spells_setup: the simulated fire is missing (art step spell-art, assets/spells/*.gas)"));
+		}
 	};
 	Phases.Add(MoveTemp(Setup));
 
@@ -152,6 +158,18 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		{
 			Fail(TEXT("spells_fire_burst: the ball never went off"));
 		}
+		const FSpellGasStats& Fire = Gas()->GetStats();
+		PhaseNumbers.Add(TEXT("gasFlightFrames"), Fire.FlightFrames);
+		PhaseNumbers.Add(TEXT("gasBurstFrames"), Fire.BurstFrames);
+		PhaseNumbers.Add(TEXT("cinders"), Fire.Cinders);
+		if (Fire.Bursts == 0 || Fire.BurstFrames == 0)
+		{
+			Fail(TEXT("spells_fire_burst: the burst of simulated fire was not drawn"));
+		}
+		else if (Fire.Cinders == 0)
+		{
+			Fail(TEXT("spells_fire_burst: no cinders flew"));
+		}
 	};
 	Phases.Add(MoveTemp(Burst));
 
@@ -172,6 +190,8 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		PhaseNumbers.Add(TEXT("bolts"), Stats.Bolts);
 		PhaseNumbers.Add(TEXT("litFrames"), Stats.LitFrames);
 		PhaseNumbers.Add(TEXT("arcFrames"), Stats.ArcFrames);
+		PhaseNumbers.Add(TEXT("feelers"), Stats.Feelers);
+		PhaseNumbers.Add(TEXT("columnFrames"), Stats.ColumnFrames);
 		if (Stats.Bolts == State->BoltsBefore)
 		{
 			Fail(TEXT("spells_bolt: the lightning never came down"));
@@ -179,6 +199,10 @@ void USmokeTestSubsystem::BuildSpellsPhases()
 		else if (Stats.LitFrames == 0)
 		{
 			Fail(TEXT("spells_bolt: the channel was never lit"));
+		}
+		else if (Stats.ColumnFrames == 0)
+		{
+			Fail(TEXT("spells_bolt: no column of charged air stood over the spot before the strike"));
 		}
 	};
 	Phases.Add(MoveTemp(Bolt));

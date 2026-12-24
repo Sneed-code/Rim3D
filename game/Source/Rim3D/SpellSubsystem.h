@@ -50,9 +50,9 @@ struct FSpellStats
  * - Thunderbolt (9): the key marks a spot, the left button calls the lightning down there, the right one on whoever you are
  *   locked on to. The spot stays where it was; you can walk about.
  *
- * And for anybody who casts: the arm, the fire in the hand and in the air (M_SpellFire, art step spell-art), its light, the burst's
- * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The bolt itself
- * is ULightningBoltSubsystem's, the aim USpellGuideSubsystem's, the flames that stay UFireSubsystem's.
+ * And for anybody who casts: the arm, the fire in the hand (M_SpellFire, art step spell-art), its light, the burst's
+ * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The ball
+ * in the air and its burst are USpellGasSubsystem's simulated gas. The bolt itself is ULightningBoltSubsystem's, the aim USpellGuideSubsystem's, the flames that stay UFireSubsystem's.
  */
 UCLASS()
 class RIM3D_API USpellSubsystem : public UTickableWorldSubsystem
@@ -129,7 +129,7 @@ private:
 	void DrawCasts(float DeltaTime);
 	void MoveArm(FHandLook& Look, colony::Entity Caster, float DeltaTime);
 	void DrawStormHand(const FHandLook& Look, const colony::SpellCastView& Spell, uint32 Caster);
-	void DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, float DeltaTime);
+	void DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, bool bLightOnly, float DeltaTime);
 	void DrawBalls(float DeltaTime);
 	FVector ToWorld(float X, float Y, float Z) const;
 

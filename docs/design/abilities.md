@@ -85,7 +85,7 @@ sneed, 2026-12-24. Both cost 40 psy and wait 25 seconds; both are cast with one 
 - Sim: `Spells.h` (`SpellSystem`), the numbers in the `spell` block of the def. The burst and the strike are ordinary explosions of
   the damage types `Fireball` and `Electric`; fire, burns, stuns and domes are the systems the game had.
 - On screen: `USpellSubsystem` (keys, aim, arm, the fire, the shock wave, sounds), `ULightningBoltSubsystem` (the bolt, small arcs).
-  Materials `M_SpellFire` and `M_SpellBolt` from art step `spell-art`; `node tools/spellfx/preview.js` draws the same code without the game.
+  Fire in the air and bursts: `USpellGasSubsystem`. Materials `M_Spell*` from art step `spell-art`; `node tools/spellfx/preview.js` draws the same code without the game.
 - Sounds `Spell_*`, `Lightning_*`: real thunder, fire and arcs, `tools/make_spell_sounds.py`. Far off, a strike is only its roll, and late.
 
 ## The bolt
@@ -94,6 +94,34 @@ Every `LightningStrike` the sim sends is drawn by `ULightningBoltSubsystem`, a t
 `colony::lightningBolt`: one crooked channel out of the cloud and branches that fork down and never touch the ground. A faint leader
 feels its way down, the channel lights, goes out and lights again two or three times (branches only the first time), then cools from
 straw to dull red. The light comes from the channel, so shadows swing out from the spot. `Spells.Flash` turns the flash down.
+
+- No two alike, by one rule: `colony::boltStyle(seed)` takes everything that differs from the strike's own seed: how far it leans, how
+  crooked, how many branches and how wide, the tint, one to six strokes with uneven gaps, and whether the last one goes on burning.
+- Before one that is called down (`CallDown`): the cloud above flickers, faint feelers come down and die short of the ground, a column of
+  charged air stands over the spot and arcs creep in over the ground, all more often as the strike comes nearer.
+- Where it goes in, the air bursts: the gas below, coloured as plasma and white steam, not as fire.
+
+## The gas
+
+The ball in flight and the bursts are simulated fire, not pictures on cards. `tools/spellfx/gas.cpp` works out in the cloud how hot fuel blows
+out, burns, rolls up, rises as a mushroom and turns to soot; two files come out, `assets/spells/burst.gas` (48 pictures over 4.8 s, each a
+block of heat and soot) and `flight.gas` (a ball flying, 32 pictures that loop). They are in Git, 16 MB. The art step `spell-art` makes
+volume textures of them with the light worked out (`SpellGas.h`); `USpellGasSubsystem` marches through them, so the fire has depth, dark
+folds and a far side, and can be walked round.
+
+- Held beside photographs of real fuel fires: bright cells between black folds, whole patches already cooled to soot, thick black smoke
+  under the last flames. `Sooty` in the material does that, more of it as a burst ages (`BurstSooty`); at first it is nearly all flame.
+- Any other explosion can have it: `"visual": {"burst": "gas"}` in its damage type.
+- The simulation again: `g++ -O3 -march=native -ffast-math -fopenmp -std=c++20 tools/spellfx/gas.cpp -o gas -lz`, then `gas burst 0.8 burst.gas`
+  (minutes to a quarter of an hour on 4 cores) and `gas flight 0.9 flight.gas`. Size and timing are in `SpellGasShape.h`; the art step stops if they don't match.
+- One shadow-casting light for each burst, as bright as the fire is at that moment. `Spells.GasSteps` (60) is the price of the marching.
+- The game's own fires on things that burn are another system and stay as they are.
+
+## Cinders
+
+`SpellCinders.h`: a burst flings out a few hundred glowing pieces, a ball sheds them as it flies. They arc, slow down, bounce, lie glowing and
+go out. At most 900 at once, all one mesh and one draw, worked out on the processor, no light of their own and no collision but the ground.
+The fire hides those inside and behind it (`Past`). They set nothing alight; the sim does that. `Spells.Cinders 0` turns them off.
 
 ## Free hands (one rule for every cast)
 

@@ -28,7 +28,7 @@ int main(int argc, char** argv) {
         std::printf("%s{\"d\":%d,\"p\":[", s == 0 ? "" : ",", bolt.strands[s].depth);
         for (size_t i = 0; i < bolt.strands[s].points.size(); ++i) {
             const colony::BoltStrand::Point& p = bolt.strands[s].points[i];
-            std::printf("%s[%.3f,%.3f,%.3f,%.3f]", i == 0 ? "" : ",", static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z), static_cast<double>(p.width));
+            std::printf("%s[%.3f,%.3f,%.3f,%.3f,%.3f]", i == 0 ? "" : ",", static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z), static_cast<double>(p.width), static_cast<double>(p.at));
         }
         std::printf("]}");
     }

@@ -32,6 +32,7 @@
 #include "PawnSubsystem.h"
 #include "ShooterFeelSubsystem.h"
 #include "SimSubsystem.h"
+#include "SpellGasSubsystem.h"
 
 #include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
@@ -524,7 +525,18 @@ void UBlastFxSubsystem::OnSimEvent(const colony::Event& Event)
 	const double Above = Centre.Z - Ground.Z;
 	const FVector Floor(Centre.X, Centre.Y, Above >= -50.0 && Above < BlastScorchAirCm ? Ground.Z : Centre.Z - 30.0);
 	TintForGround(Event.x, Event.y);
-	SpawnBlast(Centre, Floor, RadiusM, bFire);
+	// A blow whose def says so bursts as one fireball of simulated gas (docs/design/abilities.md "The gas") in place of the molotov's.
+	USpellGasSubsystem* Gas = bFire && Source->GetDefs()->get(Type).text("visual.burst") == "gas" ? GetWorld()->GetSubsystem<USpellGasSubsystem>() : nullptr;
+	if (Gas && Gas->IsReady())
+	{
+		// Off the ground its middle is where it went off; on it, it sits on the ground.
+		const double Lift = FMath::Max(0.0, Centre.Z - Floor.Z - 60.0 * static_cast<double>(RadiusM) / 4.5);
+		Gas->Burst(FVector(Centre.X, Centre.Y, Floor.Z + Lift), RadiusM, false);
+	}
+	else
+	{
+		SpawnBlast(Centre, Floor, RadiusM, bFire);
+	}
 	{
 		// The ground leans with the map there (as the debris floor). A molotov leaves a dark stain of burnt fuel, fainter.
 		// The slope is the plane that best fits the drawn ground under the whole mark (a 5 x 5 grid of the ground's height
