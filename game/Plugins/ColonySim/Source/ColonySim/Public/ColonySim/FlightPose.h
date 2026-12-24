@@ -60,6 +60,7 @@ struct WingPose {
     std::array<PoseVec, kWingBones> at{};     // from the wing's root on the back
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
     std::array<float, kWingBones> drawn{};    // how much of the bone's length is drawn in (0 none): feathers slid under each other (packWing)
+    std::array<float, kWingBones> thin{};     // how much thinner the bone is all round (0 none): the plumage lies down on a drawn-in arm
 };
 
 // How a wing on the ground is folded, part by part: 0 folded behind the back, 1 pulled in tight, below 0 a little open (-1 half
@@ -71,6 +72,10 @@ struct WingFold {
 // What a folded wing does to fit where its owner sits or lies; as it stands here nothing.
 struct WingPack {
     float length = 1.0f;  // of the feathers (or fingers), the rest slid in under the arm
+    std::array<float, 8> slid{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};  // how far each guide has got with that
+    float squash = 0.80f;  // how much of it the outer half does by sliding up under the inner one, whole; the rest is drawn shorter
+    float elbow = 1.0f;   // how far the elbow stands off the back, times itself
+    float thin = 0.0f;    // how much thinner the drawn-in arm is
     float flat = 1.0f;    // how far it stands off the back, times itself
     float across = 1.0f;  // how far to the side, the same way
     float rise = 1.0f;    // how far the arm stands up over the shoulder, the same way: its bones slide into each other

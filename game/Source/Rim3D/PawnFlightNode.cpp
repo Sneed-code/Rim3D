@@ -132,12 +132,13 @@ bool FHarpyWingAnimProxy::Evaluate(FPoseContext& Output)
 			FTransform Bone = Posed.GetComponentSpaceTransform(Index);
 			Bone.SetRotation((Turn * Bone.GetRotation()).GetNormalized());
 			Bone.AddToTranslation(Move);
-			if (const float Drawn = Wings[Side].drawn[Slot]; Drawn > 0.001f)
+			if (const float Drawn = Wings[Side].drawn[Slot], Thin = Wings[Side].thin[Slot]; Drawn > 0.001f || Thin > 0.001f)
 			{
-				// Feathers slid in under each other (colony::FlightPoser::packWing): shorter along the bone, whichever of its axes that is.
+				// Feathers slid in under each other and an arm drawn in (colony::FlightPoser::packWing): shorter along the bone, whichever
+				// of its axes that is, and thinner across it.
 				FVector Along = Posed.GetComponentSpaceTransform(Index).GetRotation().UnrotateVector(PawnFlightAt(Rest.turn[Slot].turn(colony::PoseVec{0.0f, 1.0f, 0.0f}))).GetAbs();
 				const int32 Axis = Along.X > Along.Y && Along.X > Along.Z ? 0 : Along.Y > Along.Z ? 1 : 2;
-				FVector Size = FVector::OneVector;
+				FVector Size(static_cast<double>(FMath::Clamp(1.0f - Thin, 0.05f, 1.2f)));
 				Size[Axis] = FMath::Clamp(1.0f - Drawn, 0.05f, 1.2f);
 				Bone.SetScale3D(Size);
 			}
