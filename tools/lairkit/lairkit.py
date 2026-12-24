@@ -25,12 +25,12 @@ C.SCANS.update({"Leather021": ("acg", 0.35), "Leather037": ("acg", 0.30), "bark_
 
 
 # --- Shapes ---------------------------------------------------------------------------------------------------------
-def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True):
+def tube(k, points, radii, kind, sides=14, lump=0.0, ribs=0.0, flat=1.0, smooth=True, step=0.012):
     """A bent, uneven tube through `points`. lump: how far its skin swells, as a share of its radius; ribs: rings along it."""
     p = np.array([list(q) for q in points], float)
     r = np.array(radii, float)
     long = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
-    n = max(6, int(long[-1] / max(0.012, r.mean() * 0.55)))
+    n = max(6, int(long[-1] / max(step, r.mean() * 0.55)))
     t = np.linspace(0, long[-1], n)
     # Smooth through the points.
     c = np.stack([np.interp(t, long, p[:, a]) for a in range(3)], 1)
@@ -378,15 +378,15 @@ def strand(k, count):
         a, r = k.rng.random() * math.tau, 0.17 * math.sqrt(k.rng.random())
         x, y = math.cos(a) * r, math.sin(a) * r
         long = 1.0 if i == 0 else k.rng.uniform(0.25, 0.9)
-        thick = k.rng.uniform(0.006, 0.017)
-        t = np.linspace(0, 1, 9)
-        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + 0.35 * np.exp(-((t - 1) / 0.05) ** 2) + 0.25 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
+        thick = k.rng.uniform(0.007, 0.024)
+        t = np.linspace(0, 1, 26)
+        rr = thick * (0.45 + 3.2 * np.exp(-t * 9) + (0.7 if i % 2 else 1.15) * np.exp(-((t - 0.955) / 0.034) ** 2) + 0.25 * np.exp(-((t - k.rng.uniform(0.3, 0.7)) / 0.05) ** 2))
         sway = k.rng.uniform(-0.03, 0.03)
-        tube(k, [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t], rr, "resin", 9, 0.35)
+        tube(k, [(x + sway * math.sin(q * 4), y + sway * math.sin(q * 3 + 1), 0.06 - q * (long + 0.06)) for q in t], rr, "slime", 18, 0.12, step=0.005)
         if i % 3 == 1:  # a web to its neighbour
             b = (k.rng.uniform(-0.14, 0.14), k.rng.uniform(-0.14, 0.14), 0.02)
             z = -k.rng.uniform(0.15, 0.4) * long
-            tube(k, [(x, y, z), ((x + b[0]) / 2, (y + b[1]) / 2, z * 0.55), b], [0.008, 0.004, 0.014], "resin", 7, 0.3)
+            tube(k, [(x, y, z), ((x + b[0]) / 2, (y + b[1]) / 2, z * 0.55), b], [0.008, 0.004, 0.014], "slime", 9, 0.25)
 
 
 def glow(k, count):
@@ -405,6 +405,63 @@ def glow(k, count):
             b = j * math.tau / 5 + i
             tube(k, [(x + math.cos(b) * 0.012, y + math.sin(b) * 0.012, h - r * 1.30), (x + math.cos(b) * r * 0.90, y + math.sin(b) * r * 0.90, h - r * 0.55),
                      (x + math.cos(b) * r * 1.10, y + math.sin(b) * r * 1.10, h + r * 0.15)], [0.014, 0.010, 0.003], "resin", 7, 0.2)
+
+
+def sac(k, count):
+    """Sacs of cold light in the hide of a wall: a cluster of taut skins with dark veins, sunk half into a cushion, strings
+    running out over the wall. Its middle is the origin, its back +y."""
+    def lying(points):  # made lying down (z up), stood up against the wall: up becomes -y
+        return [(p[0], -p[2], p[1]) for p in points]
+    placed = []
+    for i in range(count):
+        for _ in range(300):
+            r = k.rng.uniform(0.10, 0.19) * (1.25 if i == 0 else 1.0)
+            a, d = k.rng.random() * math.tau, 0.34 * math.sqrt(k.rng.random()) if i else 0.0
+            at = (math.cos(a) * d, math.sin(a) * d * 1.25)
+            if all(math.dist(at, q[:2]) > (r + q[2]) * 0.80 for q in placed):
+                break
+        else:
+            continue
+        placed.append((*at, r))
+    n = 76  # the cushion
+    seed = k.rng.randrange(9999)
+    u, v = np.meshgrid(np.linspace(-1, 1, n), np.linspace(-1, 1, n))
+    p = np.stack([u.ravel() * 0.62, v.ravel() * 0.74, 0 * u.ravel()], 1)
+    d = np.hypot(p[:, 0] / 0.62, p[:, 1] / 0.74)
+    turn = np.arctan2(p[:, 1], p[:, 0])
+    edge = 0.74 + 0.12 * np.cos(turn * 5 + seed) + 0.09 * np.cos(turn * 9 + seed * 2) + 0.08 * C.noise(p, 0.3, seed)
+    t = np.clip(1 - d / edge, 0, 1)
+    z = 0.11 * t ** 0.6 * (1 + 0.5 * C.fbm(p, 0.2, seed, 4)) - 0.05 * (t <= 0)
+    for x, y, r in placed:  # a lip round every sac
+        far = np.hypot(p[:, 0] - x, p[:, 1] - y)
+        z = z + 0.055 * np.exp(-((far - r * 1.02) / 0.028) ** 2)
+    p[:, 2] = z
+    fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)
+          if t[[j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i]].max() > 0]
+    q = p.copy()
+    q[:, 1], q[:, 2] = -p[:, 2], p[:, 1]
+    k.add(q, fs, "resin", smooth=True)
+    for x, y, r in placed:
+        rings, sides, s = 30, 44, k.rng.randrange(9999)
+        pole = np.linspace(0.02, 1, rings) * math.pi * 0.62
+        vs = []
+        for w in pole:
+            a = np.arange(sides) * math.tau / sides
+            row = np.stack([np.sin(w) * np.cos(a), np.sin(w) * np.sin(a), np.full(sides, np.cos(w) * 1.12)], 1)
+            vs.append(row)
+        vs = np.concatenate(vs)
+        lump = 1 + 0.05 * C.fbm(vs, 0.9, s, 3) - 0.045 * np.exp(-(C.fbm(vs + 3, 0.75, s + 5, 2) / 0.06) ** 2)
+        vs = vs * (r * lump)[:, None]
+        vs[:, 1] -= 0.18 * r * np.clip(vs[:, 2] / r, 0, 1)  # it hangs a little
+        vs += np.array([x, y, 0.045])
+        fs = [((i - 1) * sides + j, i * sides + j, i * sides + (j + 1) % sides, (i - 1) * sides + (j + 1) % sides) for i in range(1, rings) for j in range(sides)]
+        fs.append(tuple(range(sides)))
+        k.add(np.array(lying(vs)), fs, "sac", smooth=True)
+    for i in range(9):
+        a = i / 9 * math.tau + k.rng.uniform(-0.25, 0.25)
+        far = k.rng.uniform(0.55, 0.85)
+        pts = [(math.cos(a) * 0.26, math.sin(a) * 0.32, 0.10), (math.cos(a + 0.12) * far * 0.7, math.sin(a + 0.12) * far * 0.85, 0.045), (math.cos(a) * far, math.sin(a) * far * 1.15, -0.03)]
+        tube(k, lying(pts), [0.045, 0.026, 0.010], "resin", 10, 0.35)
 
 
 def root(k, count):
@@ -438,6 +495,7 @@ C.KIT.update({
     "LK_bones_A": (51, .5, lambda k: bones(k, 1.15, 5), 0, 0), "LK_bones_B": (52, .5, lambda k: bones(k, 0, 9), 0, 0), "LK_bones_C": (53, .5, lambda k: bones(k, 0.85, 3), 0, 0),
     "LK_strand_A": (61, .5, lambda k: strand(k, 12), 0, 0), "LK_strand_B": (62, .5, lambda k: strand(k, 8), 0, 0), "LK_strand_C": (63, .5, lambda k: strand(k, 18), 0, 0),
     "LK_glow_A": (71, .5, lambda k: glow(k, 4), 0, 0), "LK_glow_B": (72, .5, lambda k: glow(k, 6), 0, 0), "LK_glow_C": (73, .5, lambda k: glow(k, 3), 0, 0),
+    "LK_sac_A": (91, 1, lambda k: sac(k, 6), 0, 0), "LK_sac_B": (92, 1, lambda k: sac(k, 4), 0, 0), "LK_sac_C": (94, 1, lambda k: sac(k, 9), 0, 0),
     "LK_root_A": (81, .5, lambda k: root(k, 5), 0, 0), "LK_root_B": (82, .5, lambda k: root(k, 3), 0, 0), "LK_root_C": (83, .5, lambda k: root(k, 7), 0, 0),
 })
 
@@ -446,7 +504,7 @@ _stone_paint = C.paint
 
 
 def paint(m, kind, N, big):
-    if kind not in ("resin", "egg", "silk", "wax", "jelly", "chitin", "bone", "pod", "root"):
+    if kind not in ("resin", "egg", "silk", "wax", "jelly", "chitin", "bone", "pod", "sac", "slime", "root"):
         return _stone_paint(m, kind, N, big)
     n = N(m)
     bsdf = next(x for x in n.n if x.type == "BSDF_PRINCIPLED")
@@ -485,16 +543,37 @@ def paint(m, kind, N, big):
     up = n.ramp(nz.outputs[2], 0.30, 0.90)
     edge = n.ramp(geo.outputs["Pointiness"], 0.50, 0.58)
     metal, depth, light = 0.0, 0.004, None
-    if kind == "resin":  # hardened spit: near black where thick, brown amber where thin, earth stuck to it
-        base = n.mix(n.ramp(cloud(0.16, 7), 0.38, 0.62), (0.040, 0.022, 0.012), (0.135, 0.066, 0.026))
-        base = n.mix(n.math("MULTIPLY", edge, 0.55), base, (0.30, 0.15, 0.055))
+    if kind == "resin":  # hardened spit, as the hide on the walls: near black and plum, flesh where thin, earth stuck to it
+        base = n.mix(n.ramp(cloud(0.16, 7), 0.38, 0.62), (0.030, 0.020, 0.019), (0.092, 0.040, 0.036))
+        base = n.mix(n.math("MULTIPLY", edge, 0.5), base, (0.215, 0.120, 0.080))
         flow = cloud(0.035, 6, 0.6, (1, 1, 0.16))
-        base = n.mix(n.math("MULTIPLY", n.ramp(flow, 0.52, 0.66), 0.45), base, (0.022, 0.013, 0.009))
-        soil = n.math("MULTIPLY", n.ramp(cloud(0.07, 8, 0.7), 0.52, 0.64), n.math("ADD", 0.25, n.math("MULTIPLY", up, 0.6)))
+        base = n.mix(n.math("MULTIPLY", n.ramp(flow, 0.52, 0.66), 0.45), base, (0.017, 0.011, 0.012))
+        base = n.mix(n.math("MULTIPLY", veins(0.10, 0.030), 0.45), base, (0.095, 0.014, 0.024))
+        slick = n.ramp(cloud(0.11, 4), 0.50, 0.62)
+        base = n.mix(n.math("MULTIPLY", slick, 0.40), base, (0.090, 0.098, 0.034))  # slime lying on it
+        soil = n.math("MULTIPLY", n.ramp(cloud(0.07, 8, 0.7), 0.54, 0.66), n.math("MULTIPLY", up, 0.45))
         base = n.mix(soil, base, n.mix(1.0, scan("rocks_ground_05", "color"), (0.42, 0.34, 0.27), "MULTIPLY"))
-        rough = n.math("ADD", n.ramp(cloud(0.05, 7), 0.35, 0.65, 0.16, 0.42), n.math("MULTIPLY", soil, 0.45), clamp=True)
+        rough = n.math("ADD", n.math("SUBTRACT", n.ramp(cloud(0.05, 7), 0.35, 0.65, 0.17, 0.38), n.math("MULTIPLY", slick, 0.12)), n.math("MULTIPLY", soil, 0.4), clamp=True)
         height = n.math("ADD", n.math("MULTIPLY", flow, 1.3), n.math("ADD", n.math("MULTIPLY", scan("Leather037", "height"), 0.55), n.math("MULTIPLY", soil, 0.5)))
         depth = 0.007
+    elif kind == "slime":  # what hangs from the ceiling: thick, clear-ish, green-yellow, dark where it holds on
+        z = n.add("ShaderNodeSeparateXYZ")
+        n.link(where, z.inputs[0])
+        base = n.mix(n.ramp(cloud(0.05, 6), 0.38, 0.62), (0.215, 0.225, 0.090), (0.110, 0.098, 0.036))
+        base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.018, 6, 0.6, (1, 1, 0.2)), 0.50, 0.64), 0.5), base, (0.330, 0.325, 0.185))
+        base = n.mix(n.ramp(z.outputs[2], -0.28, 0.02, 0.0, 0.9), base, (0.040, 0.022, 0.021))
+        rough = n.ramp(cloud(0.03, 6), 0.38, 0.62, 0.05, 0.16)
+        height, depth = n.math("ADD", cloud(0.030, 6, 0.6, (1, 1, 0.25)), n.math("MULTIPLY", scan("Leather021", "height"), 0.3)), 0.004
+    elif kind == "sac":  # a taut skin lit from inside, cold: bright in the middle, a net of dark veins over it
+        net = n.math("MAXIMUM", veins(0.085, 0.034), n.math("MULTIPLY", veins(0.034, 0.045), 0.55))
+        base = n.mix(n.ramp(cloud(0.08, 7), 0.36, 0.64), (0.250, 0.290, 0.170), (0.130, 0.150, 0.085))
+        base = n.mix(n.math("MULTIPLY", net, 0.8), base, (0.060, 0.018, 0.026))
+        base = n.mix(n.math("MULTIPLY", n.ramp(cloud(0.014, 5), 0.60, 0.70), 0.5), base, (0.060, 0.052, 0.028))
+        base = n.mix(n.math("MULTIPLY", hollow, 0.7), base, (0.030, 0.020, 0.018))
+        rough = n.ramp(cloud(0.03, 6), 0.4, 0.6, 0.10, 0.26)
+        height, depth = n.math("ADD", n.math("MULTIPLY", net, 0.9), n.math("MULTIPLY", scan("Leather021", "height"), 0.6)), 0.0025
+        hot = n.math("MULTIPLY", n.ramp(cloud(0.11, 5), 0.40, 0.66, 0.10, 1.0), n.math("MULTIPLY", n.math("SUBTRACT", 1.0, n.math("MULTIPLY", net, 0.88)), n.math("SUBTRACT", 1.0, n.math("MULTIPLY", hollow, 0.85))))
+        light = n.mix(hot, (0.001, 0.003, 0.0015), (0.085, 0.215, 0.090))
     elif kind == "egg":  # a wet pale skin with veins, darker at the foot
         z = n.add("ShaderNodeSeparateXYZ")
         n.link(where, z.inputs[0])

@@ -10,6 +10,7 @@
 #include "../Source/ColonySim/Private/MovementSystem.h"
 #include "ColonySim/InsectLair.h"
 #include "ColonySim/LairLife.h"
+#include "ColonySim/LairMesh.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Monsters.h"
 #include "ColonySim/Movement.h"
@@ -25,6 +26,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <string>
@@ -433,4 +435,105 @@ TEST_CASE("the insect lair: saved and loaded with everybody in it") {
     lairRun(*sim, 120);
     lairRun(*loaded, 120);
     CHECK(loaded->stateHash() == sim->stateHash());
+}
+
+namespace {
+
+// Metres to the nearest corner of a mesh.
+float lairTestNear(const LairMesh& mesh, float x, float y, float z) {
+    float best = 1.0e9f;
+    for (const auto& p : mesh.position) {
+        best = std::min(best, (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y) + (p[2] - z) * (p[2] - z));
+    }
+    return std::sqrt(best);
+}
+
+}  // namespace
+
+TEST_CASE("the insect lair: what the hive grows covers its walls and stays out of a walker's way") {
+    const Map map(lairMapSettings(42));
+    const InsectLair& lair = map.lair();
+    LAIR_REQUIRE(!lair.empty());
+    size_t corners = 0;
+    size_t skin = 0;
+    size_t films = 0;
+    int inTheWay = 0;
+    float ceilings = 0.0f;
+    for (const CellRect& block : lairBlocks(lair)) {
+        const LairGrowth grown = lairGrowth(lair, block, 0.35f);
+        const size_t count = grown.mesh.position.size();
+        LAIR_REQUIRE(grown.mesh.normal.size() == count);
+        LAIR_REQUIRE(grown.thick.size() == count);
+        LAIR_REQUIRE(grown.rope.size() == count);
+        LAIR_REQUIRE(grown.wet.size() == count);
+        corners += count;
+        films += grown.film.size() / 3;
+        skin += lairMesh(lair, block, 0.35f).position.size();
+        for (const uint32_t i : grown.mesh.index) {
+            LAIR_REQUIRE(i < count);
+        }
+        for (size_t i = 0; i < count; ++i) {
+            const auto& p = grown.mesh.position[i];
+            const float up = p[2] - lair.floorAt(p[0], p[1]);
+            // From shin to head, a hand's breadth in from the wall.
+            inTheWay += lair.in(p[0], p[1]) > 0.42f && up > 0.35f && up < 1.6f ? 1 : 0;
+            ceilings = std::max(ceilings, up);
+        }
+    }
+    CHECK(corners > skin / 3);
+    CHECK(films > 1000);
+    CHECK(inTheWay == 0);
+    CHECK(ceilings > 5.0f);
+    // The same lair grows the same.
+    const CellRect first = lairBlocks(lair)[2];
+    const LairGrowth a = lairGrowth(lair, first, 0.35f);
+    const LairGrowth b = lairGrowth(lair, first, 0.35f);
+    CHECK(a.mesh.position == b.mesh.position);
+    CHECK(a.wet == b.wet);
+}
+
+TEST_CASE("the insect lair: the boulders round its mouth sit in the earth, and the way in is open") {
+    const Map map(lairMapSettings(42));
+    const InsectLair& lair = map.lair();
+    LAIR_REQUIRE(!lair.empty());
+    const LairMesh lid = lairMouthLid(map);
+    LAIR_REQUIRE(lid.index.size() > 300);
+    const std::vector<LairPiece> rocks = lairMouthRocks(map);
+    CHECK(rocks.size() >= 12);
+    for (const LairPiece& q : rocks) {
+        CHECK(lairTestNear(lid, q.x, q.y, q.z) < 0.35f * q.scale);  // its middle under the surface, not a boulder's width off it
+    }
+    // A body's width up the middle of the way in: no earth and no stone.
+    for (const CellPos& c : lair.seam()) {
+        const float x = static_cast<float>(c.x) + 0.5f;
+        const float y = static_cast<float>(c.y) + 0.5f;
+        const float floor = lair.floorAt(x, y);
+        for (const auto& p : lid.position) {
+            const bool inside = std::abs(p[0] - x) < 0.3f && std::abs(p[1] - y) < 0.3f && p[2] > floor + 0.15f && p[2] < floor + 2.0f;
+            CHECK(!inside);
+        }
+        for (const LairPiece& q : rocks) {
+            const float r = 0.5f * q.scale + 0.2f;
+            const bool inside = std::abs(q.x - x) < r && std::abs(q.y - y) < r && q.z - 0.5f * q.scaleUp < floor + 1.9f;
+            CHECK(!inside);
+        }
+    }
+}
+
+TEST_CASE("the insect lair: sacs of cold light hang on the walls over people's heads") {
+    const Map map(lairMapSettings(42));
+    const InsectLair& lair = map.lair();
+    LAIR_REQUIRE(!lair.empty());
+    int sacs = 0;
+    for (const LairPiece& q : lairPieces(lair)) {
+        if (!q.cold) {
+            continue;
+        }
+        ++sacs;
+        CHECK(q.kind == LairPropKind::Glow);
+        CHECK(q.name.rfind("LK_sac_", 0) == 0);
+        CHECK(lair.in(q.x, q.y) < 0.35f);
+        CHECK(q.z > lair.floorAt(q.x, q.y) + 2.0f);
+    }
+    CHECK(sacs >= 20);
 }

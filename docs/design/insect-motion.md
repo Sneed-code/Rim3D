@@ -79,3 +79,12 @@ Runs on the painted models. Compound eyes with a real honeycomb set in a rim of 
 the feelers and short glances in the idle clip. It also tidies what one sees at arm's length: the queen's neck is a folded sleeve of skin
 that stays under her hood and bends with the head, flakes of flesh lying on a shell are taken off, and shoulder flesh that stuck out
 through its shell is drawn in under it.
+
+Joints and feelers (12-23, same script): one dark folded skin runs inside every leg under the shells, so a joint never shows a hollow
+plate; feelers are tapered, ringed and haired.
+
+## A shell of its own for each kind (`look=` in `tools/insects/surface.py`)
+Colours, bands, dust, pores, scars and shine per kind in the `LOOKS` table: queen (chestnut, fine lines, dark red veins), ravager (iron
+black, scarred), warrior (sand with dark bands), razorwing (black and burnt orange), wyrm (pale, caked with earth).
+LESSON: the speckle that covered every shell was not colour. Bumps finer than the texture's own dots were baked with one sample, which
+gives random normals and glitter. Look at the NORMAL sheet itself; keep bumps broader than two dots and bake normals with several samples.
