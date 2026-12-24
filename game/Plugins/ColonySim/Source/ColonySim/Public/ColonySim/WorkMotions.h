@@ -78,7 +78,8 @@ struct WorkMotion {
     float sideways = 0.0f;          // the clip begins or ends standing this far beside a bed's middle, metres to the body's left
     int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
     // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
-    // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch). Empty: none.
+    // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch), or the
+    // stroke it swims by its name (swimStrokeName in Pools.h). Empty: none.
     std::string when;
     // Or by what it has in it, while it stands idle: one of these Hediffs at `fromSeverity` or more. `every` above 0: only
     // once in that many game seconds (being sick), each pawn at its own moment.

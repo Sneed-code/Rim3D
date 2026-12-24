@@ -206,7 +206,7 @@ namespace
 			const colony::ApparelView& Piece = Snapshot.apparel[View.firstApparel + Index];
 			Hash = (Hash ^ static_cast<uint64>(Piece.def.value + 1)) * 1099511628211ull;
 		}
-		Hash = (Hash ^ static_cast<uint64>(View.hideGear ? 7 : 3)) * 1099511628211ull;
+		Hash = (Hash ^ static_cast<uint64>(View.hideGear ? 7 : View.swimwear ? 5 : 3)) * 1099511628211ull;
 		return Hash;
 	}
 }

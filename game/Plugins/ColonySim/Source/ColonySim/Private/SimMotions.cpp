@@ -8,6 +8,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -100,7 +101,19 @@ void Sim::addMotions(Snapshot& out) const {
 
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {
         ThingView* v = viewOf(entity);
-        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionAble(*v)) {
+        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr) {
+            continue;
+        }
+        if (v->swimming && v->swimStroke != 0 && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 && !v->motionClip.valid()) {
+            // In the water: the stroke it swims, moving or not, called up or not (docs/design/pools.md).
+            if (const WorkMotion* stroke = motionBook_.during(swimStrokeName(static_cast<SwimStroke>(v->swimStroke)))) {
+                MotionView m;
+                m.def = stroke->def;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (!motionAble(*v)) {
             continue;
         }
         if (v->carryingPawn != kNoEntity) {

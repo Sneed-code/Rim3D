@@ -225,6 +225,7 @@ class ApparelSystem;
 class BillSystem;
 class Burials;
 class Wires;
+class PoolSystem;
 struct WirePose;
 class Facilities;
 class SpecialWork;
@@ -624,6 +625,12 @@ public:
     // Hanging wires (WireJobs.cpp, docs/design/power-wires.md).
     void setWires(Wires* wires) { wires_ = wires; }
     Wires* wires() const { return wires_; }
+    // Swimming pools and swimming (PoolJobs.cpp, docs/design/pools.md); `swam` is told of everyone who had a good swim.
+    void setPools(PoolSystem* pools, std::function<void(Entity)> swam) {
+        pools_ = pools;
+        swam_ = std::move(swam);
+    }
+    PoolSystem* pools() const { return pools_; }
     // Told when a pawn stops half-way up a pole.
     void setOffPole(std::function<void(Entity, const WirePose&)> fn) { offPole_ = std::move(fn); }
     // Where a pawn on a pole or a ladder at a wire's end is.
@@ -1007,6 +1014,13 @@ private:
     bool failCheckWire(Entity pawn, Job& job, std::string& why);
     StepResult wireWork(Entity pawn, Job& job, std::string& why);
     StepResult wireGoTo(Entity pawn, Job& job, std::string& why);
+    // Pools (PoolJobs.cpp). FillPool: `site` the pool's first cell, `cell` the bank, then the pool's edge.
+    bool failCheckFillPool(Entity pawn, Job& job, std::string& why);
+    StepResult poolBuckets(Job& job, bool pour);
+    StepResult poolCarry(Entity pawn, Job& job, std::string& why);
+    // Swimming for fun, inside Recreate: `thing` the pool's first cell (none in natural water), `cell` where it goes in.
+    bool swimSpot(Entity pawn, const RecreationActivity& activity, Job& out);
+    StepResult playSwim(Entity pawn, Job& job, bool done, std::string& why);
     // Burials (BurialJobs.cpp). GraveWork: `thing` the grave, `cell` beside it. Funeral: `site` the grave, `cell` where it stands.
     bool failCheckGrave(Entity pawn, Job& job, std::string& why);
     StepResult graveWork(Entity pawn, Job& job, std::string& why);
@@ -1311,6 +1325,8 @@ private:
     Facilities* facilities_ = nullptr;
     Burials* burials_ = nullptr;
     Wires* wires_ = nullptr;
+    PoolSystem* pools_ = nullptr;
+    std::function<void(Entity)> swam_;
     std::function<void(Entity, const WirePose&)> offPole_;
     SpecialWork* special_ = nullptr;
     FieldCare* fieldCare_ = nullptr;
@@ -1354,6 +1370,8 @@ void addFacilityWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addBurialWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // The scanner that strings, mends and takes down hanging wires (WireJobs.cpp).
 void addWireWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
+// The scanner that carries water to swimming pools (PoolJobs.cpp).
+void addPoolWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 void addRoofWorkGivers(std::vector<std::unique_ptr<WorkGiver>>& givers);
 // A butcher bill's job: the nearest corpse the bill may use (within its radius), carried to the table's `stand` cell. False if there is none.
 bool makeButcherJob(JobSystem& jobs, Entity pawn, Entity building, const Bill& bill, CellPos stand, Job& out);

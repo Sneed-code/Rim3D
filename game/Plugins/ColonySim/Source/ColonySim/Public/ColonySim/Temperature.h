@@ -103,6 +103,8 @@ public:
     // Whether anywhere at all can be between the two: false saves searching the map cell by cell.
     bool mayBeBetween(float low, float high);
     // What a pawn feels: the temperature at the cell it stands in.
+    // The most a body waist deep in water feels, whatever the air (PoolRules).
+    void setWaterMost(float celsius) { waterMostC_ = celsius; }
     float ambientOf(Entity pawn);
     // A room's temperature; the outdoor temperature for the outdoors and for ids that are gone.
     float roomTemperature(RoomId room) const;
@@ -194,6 +196,7 @@ private:
     uint64_t seed_;
     TemperatureNumbers numbers_;
     float outdoor_ = 10.0f;
+    float waterMostC_ = 1000.0f;
     float ground_ = 10.0f;
     std::function<bool(Entity)> running_;
     std::function<void(Entity, double)> drawFactor_;

@@ -3,6 +3,7 @@
 #include "ColonySim/TerrainDress.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Magnet.h"
 #include "ColonySim/MechWarfare.h"
@@ -854,6 +855,15 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     flood_->setRoofed([this](CellPos c) { return (c.level == 0 && map_.roof(c) != Roof::None) || map_.floorAbove(c); });
     flood_->setPowered([this](Entity e) { return power_->powered(e); });
     map_.setFlood(flood_.get());
+    swimPools_ = std::make_unique<PoolSystem>(map_, *things_, *defs_);
+    swimPools_->setFlood(flood_.get());
+    pathfinder_.setPools(&swimPools_->walkCostLayer());
+    temperature_->setWaterMost(swimPools_->rules().waterMostC);
+    jobs_->setPools(swimPools_.get(), [this](Entity pawn) {
+        // A good swim: refreshed, and a little quicker on its feet for a day.
+        mood_->remember(pawn, "Swam", time_.seconds);
+        things_->registry().emplace_or_replace<SwimFresh>(pawn, SwimFresh{time_.seconds + static_cast<int64_t>(swimPools_->rules().freshSeconds)});
+    });
     wireOil();
     map_.cover().setGas(gas_.get());
     jobs_->fuel().setLights(lights_.get());
@@ -2037,6 +2047,7 @@ void Sim::wireFacilities() {
     links.combat = combat_.get();
     links.events = &events_;
     links.oil = oil_.get();
+    links.pools = swimPools_.get();
     burials_ = std::make_unique<Burials>(*things_, map_, *health_, *jobs_, *facilities_, *defs_, time_);
     links.burials = burials_.get();
     BurialLinks burying;
@@ -4751,6 +4762,7 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         // Blasts of Burn damage start fires; a pawn that catches fire stops what it was doing.
         { SimLap lap(profile_, "fire"); fire_->step(time_.steps, 0); }  // fire spreads in real time
         { SimLap lap(profile_, "gas"); gas_->step(time_.steps, events_, 0); }  // gas blasts, spreads, thins, poisons
+        swimPools_->step();  // pools dug or filled in, and being emptied (pools.md)
         { SimLap lap(profile_, "flood"); flood_->step(time_.steps, events_, 0); }  // water flows, fills, soaks, floats things
         for (size_t i = 0; i < events_.size(); ++i) {
             if (events_[i].type == EventType::PawnCaughtFire) {
@@ -5827,6 +5839,16 @@ void Sim::writeSnapshot(Snapshot& out) const {
                 const WaterContact water = waterContactAt(map_, view.x, view.y, 0, bodyHeightM(entity));
                 view.waterDepth = water.depth;
                 view.swimming = water.swimming();
+                if (const Swim* swim = reg.try_get<Swim>(entity)) {
+                    view.swimwear = true;
+                    view.swimStroke = static_cast<uint8_t>(water.depth > 0.3f ? swim->stroke : SwimStroke::None);
+                    view.swimming = swim->phase != SwimPhase::Change && swim->stroke != SwimStroke::Stand && swim->stroke != SwimStroke::GetIn &&
+                                    swim->stroke != SwimStroke::GetOut && water.depth >= 0.6f;
+                } else if (view.swimming) {
+                    // Crossing deep water: an easy breaststroke, a crawl in a hurry, upright when it stays where it is.
+                    const float pace = std::hypot(view.vx, view.vy);
+                    view.swimStroke = static_cast<uint8_t>(pace < 1.0e-4f ? SwimStroke::Tread : pawnSprinting(entity) ? SwimStroke::Crawl : SwimStroke::Breast);
+                }
             }
             if (const PawnGrime* grime = grime_->of(entity)) {
                 const auto filthDef = [&](int kind) {
@@ -7716,6 +7738,7 @@ uint64_t Sim::stateHash() const {
         social_->hashThing(e, h);
         defense_->hashThing(e, h);
         oil_->hashThing(e, h);
+        swimPools_->hashThing(e, h);
         artillery_->hashThing(e, h);
         resonance_->hashThing(e, h);
         facilities_->hashThing(e, h);
@@ -7920,6 +7943,7 @@ float Sim::pawnMoveFactor(Entity pawn) const {
     return jobs_->loadSpeedFactor(pawn) * static_cast<float>(talents_->statFactor(pawn, "moveSpeed")) *
            combat_->staggerSpeedFactor(pawn) * combat_->apparelStats().moveFactor(things_->registry(), pawn) * gait *
            pawnCarrier_->moveFactor(pawn) * facilities_->moveFactor(pawn) *
+           (reg.valid(pawn) && reg.all_of<SwimFresh>(pawn) && reg.get<SwimFresh>(pawn).until > time_.seconds ? swimPools_->rules().freshMove : 1.0f) *
            (reg.valid(pawn) && reg.all_of<Health>(pawn) ? reg.get<Health>(pawn).moveBoost : 1.0f);
 }
 

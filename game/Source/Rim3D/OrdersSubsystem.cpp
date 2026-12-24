@@ -1525,7 +1525,7 @@ namespace
 			{TEXT("RemoveFloor"), TEXT("removing the floor")}, {TEXT("WindowWork"), TEXT("fitting")}, {TEXT("StringWires"), TEXT("wiring")}, {TEXT("Earthworks"), TEXT("digging")},
 			{TEXT("RearmTraps"), TEXT("rearming")}, {TEXT("UprightBuildings"), TEXT("standing up")}, {TEXT("HarvestCrops"), TEXT("harvesting")}, {TEXT("SowCrops"), TEXT("sowing")},
 			{TEXT("Mine"), TEXT("mining")}, {TEXT("DrillDeep"), TEXT("drilling")}, {TEXT("CutOrHarvestDesignatedPlants"), TEXT("cutting")},
-			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("Strip"), TEXT("stripping")},
+			{TEXT("HaulToStockpile"), TEXT("hauling")}, {TEXT("HaulCorpses"), TEXT("hauling")}, {TEXT("CarryToFacility"), TEXT("carrying")}, {TEXT("GraveWork"), TEXT("digging at")}, {TEXT("FillPools"), TEXT("filling")}, {TEXT("Strip"), TEXT("stripping")},
 			{TEXT("Refuel"), TEXT("refuelling")}, {TEXT("LoadPods"), TEXT("loading")}, {TEXT("CleanFilth"), TEXT("cleaning")},
 			{TEXT("ClearSnow"), TEXT("clearing")}, {TEXT("ExtinguishFires"), TEXT("putting out")}, {TEXT("TendPatients"), TEXT("tending")},
 			{TEXT("Rescue"), TEXT("rescuing")}, {TEXT("FeedPatients"), TEXT("feeding")}, {TEXT("Research"), TEXT("researching at")},

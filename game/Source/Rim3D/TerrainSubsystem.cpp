@@ -435,7 +435,8 @@ namespace
 		{
 			for (int32 X = 0; X < Nx; ++X)
 			{
-				if (!IsRock(X0 + X, Y0 + Y) && !LairInner(X0 + X, Y0 + Y))
+				// Where a swimming pool is dug, its own tiled bottom is drawn (UPoolSubsystem).
+				if (!IsRock(X0 + X, Y0 + Y) && !LairInner(X0 + X, Y0 + Y) && !Map.hasPool(colony::CellPos{X0 + X, Y0 + Y, 0}))
 				{
 					const int32 I = Y * Side + X;
 					Ground.Triangles.Append({I, I + Side, I + 1, I + 1, I + Side, I + Side + 1});

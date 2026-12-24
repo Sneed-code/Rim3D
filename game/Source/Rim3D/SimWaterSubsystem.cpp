@@ -195,6 +195,7 @@ void USimWaterSubsystem::Reset()
 	FloodMaskChanges = ~0ULL;
 	StopWaves();
 	WaterMID = nullptr;
+	PoolMID = nullptr;
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
 	Cursor = 0;
@@ -292,6 +293,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 	TArray<FVector2D> UV0, UV1, UV2;
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
+	TArray<int32> PoolTriangles;  // clean water in the swimming pools: its own section
 	TArray<int32> VertexOf;
 	VertexOf.Init(-1, Side * (Ny + 1));
 	// The river model (RiverKit): standing waves lift or lower the surface, churn makes foam (UV 2.y).
@@ -474,6 +476,15 @@ void USimWaterSubsystem::RebuildAll()
 		{
 			WaterMID->SetVectorParameterValue(P.Key, P.Value);
 		}
+	}
+	// A swimming pool's water: filtered clear, so the tiles show, a little blue where it is deep, no foam and small ripples.
+	PoolMID = Material ? UMaterialInstanceDynamic::Create(Material, Holder) : nullptr;
+	if (PoolMID)
+	{
+		PoolMID->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(0.35f, 0.06f, 0.04f));
+		PoolMID->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(0.01f, 0.02f, 0.025f));
+		PoolMID->SetScalarParameterValue(TEXT("FoamStrength"), 0.0f);
+		PoolMID->SetScalarParameterValue(TEXT("RippleStrength"), 0.8f);
 	}
 	BuiltSim = &Sim;
 	BuiltGeneration = Source->GetSimGeneration();
@@ -688,6 +699,7 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 	TArray<FVector2D> UV0, UV1, UV2;
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
+	TArray<int32> PoolTriangles;  // clean water in the swimming pools: its own section
 	TArray<int32> VertexOf;
 	const int32 Side = Nx + 1;
 	VertexOf.Init(-1, Side * (Ny + 1));
@@ -739,7 +751,14 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 		const int32 MX = X0 + VX;
 		const int32 MY = Y0 + VY;
 		const float Ground = Map.heightAt(static_cast<float>(MX), static_cast<float>(MY), Level);
-		const float TrueDepth = Height - Ground;
+		// Along a pool's edge heightAt may read the bank: its water is as deep as its own floor says.
+		const bool bPoolWater = RefCell.level == 0 && Map.hasPool(RefCell);
+		float TrueDepth = Height - Ground;
+		if (bPoolWater)
+		{
+			const colony::Map::PoolFloor& Bottom = Map.poolFloor(RefCell);
+			TrueDepth = Height - (Bottom.floor + Bottom.slopeX * (static_cast<float>(MX - RefCell.x) - 0.5f) + Bottom.slopeY * (static_cast<float>(MY - RefCell.y) - 0.5f));
+		}
 		if (bOuter)
 		{
 			Height = FMath::Min(Height, Ground - WaterDrawSkirtM);
@@ -769,7 +788,7 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 			const int32 B = Vertex(X, Y + 1);
 			const int32 C = Vertex(X + 1, Y);
 			const int32 D = Vertex(X + 1, Y + 1);
-			Triangles.Append({A, B, C, C, B, D});
+			(Map.inBounds(Cell(X0 + X, Y0 + Y)) && Map.hasPool(Cell(X0 + X, Y0 + Y)) ? PoolTriangles : Triangles).Append({A, B, C, C, B, D});
 		}
 	}
 	if (!Chunk.Mesh && !Positions.IsEmpty() && Holder)
@@ -787,16 +806,25 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 	{
 		if (Positions.IsEmpty())
 		{
-			Chunk.Mesh->ClearMeshSection(0);
+			Chunk.Mesh->ClearAllMeshSections();
 		}
 		else
 		{
-			Chunk.Mesh->CreateMeshSection(0, Positions, Triangles, Normals, UV0, UV1, UV2, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
-			UMaterialInterface* FloodMaterial = WaterMID ? static_cast<UMaterialInterface*>(WaterMID.Get()) : Material.Get();
-			Chunk.Mesh->SetMaterial(0, FloodMaterial);
+			const TArray<int32>* const Parts[] = {&Triangles, &PoolTriangles};
+			for (int32 Part = 0; Part < 2; ++Part)
+			{
+				if (Parts[Part]->IsEmpty())
+				{
+					Chunk.Mesh->ClearMeshSection(Part);
+					continue;
+				}
+				Chunk.Mesh->CreateMeshSection(Part, Positions, *Parts[Part], Normals, UV0, UV1, UV2, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+				UMaterialInstanceDynamic* Dynamic = Part == 1 && PoolMID ? PoolMID.Get() : WaterMID.Get();
+				Chunk.Mesh->SetMaterial(Part, Dynamic ? static_cast<UMaterialInterface*>(Dynamic) : Material.Get());
+			}
 		}
 	}
-	const int32 NewTriangles = Triangles.Num() / 3;
+	const int32 NewTriangles = (Triangles.Num() + PoolTriangles.Num()) / 3;
 	FloodTriangles += NewTriangles - Chunk.Triangles;
 	Chunk.Triangles = NewTriangles;
 	++FloodRebuilds;
@@ -812,6 +840,10 @@ void USimWaterSubsystem::StopWaves()
 	if (WaterMID)
 	{
 		WaterMID->SetScalarParameterValue(TEXT("WaveStrength"), 0.0f);
+	}
+	if (PoolMID)
+	{
+		PoolMID->SetScalarParameterValue(TEXT("WaveStrength"), 0.0f);
 	}
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -1093,9 +1125,15 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 	WaveTurn = (WaveTurn + 1) % 3;
 	++WaveSteps;
 
-	WaterMID->SetTextureParameterValue(TEXT("WaveTex"), Next);
-	WaterMID->SetVectorParameterValue(TEXT("WaveOrigin"), FLinearColor(CornerM.X, CornerM.Y, SizeM, 0.0f));
-	WaterMID->SetScalarParameterValue(TEXT("WaveRes"), WaterWaveRes);
 	const float* Strength = ScalarOverrides.Find(TEXT("WaveStrength"));
-	WaterMID->SetScalarParameterValue(TEXT("WaveStrength"), Strength ? *Strength : 3.0f);
+	for (UMaterialInstanceDynamic* Dynamic : {WaterMID.Get(), PoolMID.Get()})
+	{
+		if (Dynamic)
+		{
+			Dynamic->SetTextureParameterValue(TEXT("WaveTex"), Next);
+			Dynamic->SetVectorParameterValue(TEXT("WaveOrigin"), FLinearColor(CornerM.X, CornerM.Y, SizeM, 0.0f));
+			Dynamic->SetScalarParameterValue(TEXT("WaveRes"), WaterWaveRes);
+			Dynamic->SetScalarParameterValue(TEXT("WaveStrength"), Strength ? *Strength : 3.0f);
+		}
+	}
 }

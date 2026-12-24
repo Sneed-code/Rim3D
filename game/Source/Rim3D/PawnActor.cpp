@@ -597,7 +597,16 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 	}
 	// Swimming: the body floats with its shoulders at the surface (docs/design/water.md, W4).
-	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing)) : 0.0f, DeltaTime, bTeleported);
+	// Over a pool's edge the ground drops or rises a metre and more at once: the lift takes that up, and eases from there.
+	const colony::CellPos SwimCell{FMath::FloorToInt32(Now.x), FMath::FloorToInt32(Now.y), Now.level};
+	const bool bInPool = Bridge.GetSim() && Bridge.GetSim()->map().inBounds(SwimCell) && Bridge.GetSim()->map().hasPool(SwimCell);
+	if (!bTeleported && (bInPool || bLastInPool) && FMath::Abs(Location.Z - LastGroundCm) > 15.0)
+	{
+		SwimLiftCm += LastGroundCm - static_cast<float>(Location.Z);
+	}
+	LastGroundCm = static_cast<float>(Location.Z);
+	bLastInPool = bInPool;
+	SwimLiftCm = WaterDraw::SwimLiftEase(SwimLiftCm, Bridge.GetSim() ? WaterDraw::SwimLiftTargetCm(Now, Bridge.GetSim()->bodyHeightM(Thing), SwimHipsCm) : 0.0f, DeltaTime, bTeleported);
 	Location.Z += SwimLiftCm;
 	// The facing drawn follows Yaw as a damped spring (PawnDrawnYawRate): the sim turns a body up to 30 degrees in a few
 	// frames, and a facing that starts or stops turning at once jolts every bone (docs/design/pawns.md "No pops").
@@ -5952,7 +5961,7 @@ void ASimPawnActor::UpdateMoreMoves(const USimSubsystem& Bridge, const colony::T
 	const bool bBusy = !Anim || bRagdoll || Now.dead || Now.traverse.kind != colony::TraverseKind::None || Now.wallClimb ||
 		Now.rollPhase != 0;
 	// Everyday life from motion capture first (docs/design/mocap-clips.md); without one, the older motions below.
-	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering) && Now.stunnedFor <= 0 &&
+	const bool bMotionFree = !bBusy && !Now.hang.on && !Now.gliding.on && Now.climb <= 0.0f && !(Now.onPole && Now.poleMove != 0) && !Now.cover.on && !Now.downed && (!Now.drafted || Now.sheltering || Now.swimming) && Now.stunnedFor <= 0 &&
 		!Now.lovin && !Now.felling;
 	if (UpdateMotionCue(Bridge, Now, GameDelta, bMotionFree))
 	{
@@ -6198,7 +6207,10 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 		Wanted = nullptr;  // UWorkToolSubsystem's, with the tool in the fist
 	}
 	// Up and off, called to arms, hurt or thrown: out of the clip by a blend, no getting up played.
-	const bool bMustLeave = !bMayPlay || GroundSpeed >= PawnActionMaxSpeed || (Now.drafted && !Now.sheltering) || Now.fighting || Now.motionClip.valid() ||
+	// Not out of a swimming stroke, which moves along and which a drafted body swims too (docs/design/pools.md).
+	const bool bSwims = View && Now.swimming && Now.swimStroke != 0;
+	SwimHipsCm = 0.0f;
+	const bool bMustLeave = !bMayPlay || (!bSwims && (GroundSpeed >= PawnActionMaxSpeed || (Now.drafted && !Now.sheltering))) || Now.fighting || Now.motionClip.valid() ||
 		WorkLoopClip.IsValid();
 	const uint32 Before = MotionTrack.now().serial;
 	const colony::MotionTrack::Frame Frame = MotionTrack.step(Book, Wanted, View ? static_cast<colony::MotionSide>(View->side) : colony::MotionSide::Solo,
@@ -6241,6 +6253,8 @@ bool ASimPawnActor::UpdateMotionCue(const USimSubsystem& Bridge, const colony::T
 	MoveLoopTime = bPose ? FMath::Fmod(MoveLoopTime + GameDelta, Length) : FMath::Clamp(Frame.time, 0.0f, Length * 0.999f);
 	Anim->Montage_SetPlayRate(MoveLoopMontage.Get(), 0.0f);
 	Anim->Montage_SetPosition(MoveLoopMontage.Get(), MoveLoopTime);
+
+	SwimHipsCm = bSwims && !bPose ? PawnHipsHeight(*Clip, 0.0) * GetBodyScale() : 0.0f;
 
 	// Where the body goes: the sim's spot for it on the ground, and the hips at the seat's or the mattress's height.
 	if (View && View->placed)

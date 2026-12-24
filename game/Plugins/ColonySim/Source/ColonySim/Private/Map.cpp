@@ -761,6 +761,41 @@ void Map::clearDeck(CellPos c) {
     cover_->markDirty(c);
 }
 
+void Map::setPool(CellPos c, const PoolFloor& pool) {
+    if (!onGround(c) || (hasPool(c) && poolFloor(c) == pool)) {
+        return;
+    }
+    if (poolOf_.empty()) {
+        poolOf_.assign(groundHeight_.size(), 0);
+    }
+    uint32_t& at = poolOf_[static_cast<size_t>(index(c))];
+    if (at == 0) {
+        if (poolsFree_.empty()) {
+            pools_.emplace_back();
+            at = static_cast<uint32_t>(pools_.size());
+        } else {
+            at = poolsFree_.back();
+            poolsFree_.pop_back();
+        }
+    }
+    pools_[at - 1] = pool;
+    noteTerrain(c);
+    noteFlood(c);
+    cover_->markDirty(c);
+}
+
+void Map::clearPool(CellPos c) {
+    if (!hasPool(c)) {
+        return;
+    }
+    uint32_t& at = poolOf_[static_cast<size_t>(index(c))];
+    poolsFree_.push_back(at);
+    at = 0;
+    noteTerrain(c);
+    noteFlood(c);
+    cover_->markDirty(c);
+}
+
 std::vector<uint32_t> Map::takeLostDecks() {
     std::vector<uint32_t> lost;
     lost.swap(deckLost_);
@@ -2868,6 +2903,12 @@ float Map::heightAt(float x, float y, int level) const {
         const float deck = deck_[static_cast<size_t>(y0 * width_ + x0)];
         if (!std::isnan(deck)) {
             return deck;  // a bridge deck is flat
+        }
+    }
+    if (!poolOf_.empty() && level == 0) {
+        if (const uint32_t pool = poolOf_[static_cast<size_t>(y0 * width_ + x0)]; pool != 0) {
+            const PoolFloor& p = pools_[pool - 1];
+            return p.floor + p.slopeX * (fx - 0.5f) + p.slopeY * (fy - 0.5f);  // a dug pool's bottom
         }
     }
     if (level == kSkyLevel && !skyCorner_.empty()) {

@@ -194,6 +194,8 @@ public:
 
     void setFire(Fire* fire) { fire_ = fire; }
     void setFlood(Flood* flood) { flood_ = flood; }
+    // Whether a cell still takes water: an open valve aimed at a full pool stops by itself (Pools.h).
+    void setTakesWater(std::function<bool(CellPos)> takes) { takesWater_ = std::move(takes); }
     void setFilth(std::function<void(CellPos, const char*)> spill) { spill_ = std::move(spill); }
     // Plans a valve in place of a pipe. False, with the reason, if it can't.
     void setPlanValve(std::function<bool(CellPos, std::string&)> plan) { planValve_ = std::move(plan); }
@@ -284,6 +286,7 @@ private:
     const DefDatabase& defs_;
     Fire* fire_ = nullptr;
     Flood* flood_ = nullptr;
+    std::function<bool(CellPos)> takesWater_;
     std::function<void(CellPos, const char*)> spill_;
     std::function<bool(CellPos, std::string&)> planValve_;
     std::function<void(DefId, int, const CellRect&)> drop_;

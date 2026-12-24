@@ -1205,6 +1205,9 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;

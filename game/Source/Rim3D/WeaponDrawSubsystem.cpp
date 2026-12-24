@@ -939,7 +939,7 @@ void UWeaponDrawSubsystem::UpdatePawn(ASimPawnActor& Actor, const colony::ThingV
 {
 	FPawnWeapons& Pawn = Weapons.FindOrAdd(entt::to_integral(View.id));
 	Pawn.Notes = FPawnWeapons::FNotes();
-	const bool bShow = !View.downed && !View.dead && !Actor.IsRagdoll();
+	const bool bShow = !View.downed && !View.dead && !Actor.IsRagdoll() && !View.swimwear;  // left with the clothes at the pool
 	const float Height = Actor.GetStanceHeight();
 	// The body's own height (docs/design/gear-size.md): every place below was measured on the 1.80 m man, so it is
 	// scaled to this body, and the gear itself grows or shrinks part of the way (LooksRules gearSizeFollow).

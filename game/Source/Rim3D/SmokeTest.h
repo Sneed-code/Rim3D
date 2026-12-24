@@ -184,6 +184,7 @@ private:
 	void BuildPowerPhases();        // SmokeTestPower.cpp
 	void BuildWiresPhases();        // SmokeTestWires.cpp (hanging power wires, docs/design/power-wires.md)
 	void BuildOilPhases();          // SmokeTestOil.cpp
+	void BuildPoolPhases();         // SmokeTestPool.cpp
 	void BuildRoadsPhases();        // SmokeTestRoads.cpp (city roads and pavements, docs/design/roads.md)
 	void BuildGlassHousePhases();   // SmokeTestGlassHouse.cpp
 	void BuildFreeHandPhases();     // SmokeTestFreeHand.cpp (free hand mode: reach, grab with physics, lift, drop)

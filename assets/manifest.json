@@ -534,6 +534,24 @@
       "installedTo": "assets/raw/codex/GL_Textures and assets/raw/codex/<Glider_Cloth, Glider_Delta, Glider_Canopy, Parachute_Round, each also _Sail and _Frame>/ (not in Git, in the project files rzdgv5/glider_pack.zip), then /Game/Rim3D/Generated/Buildings by the codex-art step",
       "usedFor": "docs/design/gliders.md",
       "reinstall": "unzip glider_pack.zip at the repo root, or run the two scripts again"
+    },
+    {
+      "name": "CMU motion capture: swimming",
+      "source": "mocap.cs.cmu.edu, swimmers of subjects 79, 80, 125 and 126 (as FBX from huggingface.co/datasets/gbionics/cmu-fbx)",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-24",
+      "installedTo": "Mocap/clean/Swim* in the project files, imported like the other cleaned clips (assets/animations.json)",
+      "usedFor": "docs/design/pools.md \"The motions\"",
+      "reinstall": "tools/swim/swim_clips.py"
+    },
+    {
+      "name": "Swimming pool pieces and swimwear (our own models)",
+      "source": "tools/pools; surfaces start from Poly Haven and ambientCG scans (list in tools/pools/fetch_scans.py)",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/PL_* and assets/raw/pools (not in Git, in the project files puuo1a/pool-pack.tar.gz), then the codex-models, codex-art, garments-fit and makehuman-garments steps",
+      "usedFor": "docs/design/pools.md",
+      "reinstall": "unpack pool-pack.tar.gz, or run the scripts in tools/pools again"
     }
   ]
 }

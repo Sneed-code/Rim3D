@@ -71,5 +71,11 @@
   {"defName": "Tantrum", "seconds": 9.967, "loop": false},
   {"defName": "TrainAnimal", "seconds": 8.867, "loop": false},
   {"defName": "Vomit", "seconds": 8.967, "loop": false},
-  {"defName": "WorkControls", "seconds": 9.167, "loop": true}
+  {"defName": "WorkControls", "seconds": 9.167, "loop": true},
+  {"defName": "SwimCrawl", "seconds": 3.467, "loop": true},
+  {"defName": "SwimBreast", "seconds": 3.867, "loop": true},
+  {"defName": "SwimBack", "seconds": 5.867, "loop": true},
+  {"defName": "SwimButterfly", "seconds": 3.867, "loop": true},
+  {"defName": "SwimTread", "seconds": 3.867, "loop": true},
+  {"defName": "SwimFloat", "seconds": 5.867, "loop": true}
 ]
