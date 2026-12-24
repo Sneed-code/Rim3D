@@ -812,6 +812,8 @@ FishingSaved FishingSystem::saved() const {
         FishBodySaved s;
         s.anchor = b.anchor;
         s.kind = b.kind;
+        s.meanDepth = b.meanDepth;
+        s.maxDepth = b.maxDepth;
         for (size_t k = 0; k < species_.size(); ++k) {
             if (b.room[k] > 0.0 || b.stock[k] > 0.0) {
                 s.stock.emplace_back(species_[k].name, b.stock[k]);
@@ -900,6 +902,10 @@ bool FishingSystem::restore(const FishingSaved& saved, std::string& error) {
         b.kind = saved.bodies[i].kind;
         b.anchor = saved.bodies[i].anchor;
         b.meanDepth = b.cells > 0 ? static_cast<float>(depth[i] / static_cast<double>(b.cells)) : 0.0f;
+        if (saved.bodies[i].meanDepth >= 0.0f) {  // the ground under it may have been dug or filled since that day
+            b.meanDepth = saved.bodies[i].meanDepth;
+            b.maxDepth = saved.bodies[i].maxDepth;
+        }
         stockUp(b);
         b.stock.assign(species_.size(), 0.0);
         for (const auto& [name, count] : saved.bodies[i].stock) {

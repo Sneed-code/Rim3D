@@ -5726,7 +5726,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.require(std::isfinite(p.held) && p.held >= 0.0 && std::isfinite(p.plastic) && p.plastic >= 0.0, "the save file has a bad oil machine");
         });
     });
-    ar.section("waters", 1, [&] {
+    ar.section("waters", 2, [&] {
         const auto goods = [&](const char* name, std::vector<std::pair<std::string, int>>& list) {
             ar.list(name, list, [&](std::pair<std::string, int>& g) {
                 ar.text("item", g.first);
@@ -5743,6 +5743,11 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("count", s.second);
                 ar.require(std::isfinite(s.second) && s.second >= 0.0, "the save file has a bad fish stock");
             });
+            if (ar.sectionVersion() >= 2) {
+                ar.value("meanDepth", b.meanDepth);
+                ar.value("maxDepth", b.maxDepth);
+                ar.require(std::isfinite(b.meanDepth) && std::isfinite(b.maxDepth), "the save file has a bad water");
+            }
         });
         ar.list("labels", d.fishing.labels, [&](int& n) { ar.value(nullptr, n); });
         ar.list("grounds", d.fishing.zones, [&](FishingZone& z) {
