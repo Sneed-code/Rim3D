@@ -67,6 +67,9 @@ bool FighterSystem::flyStep(Entity pawn, Fighter& f) {
         return true;
     }
     if (wing == nullptr || wing->phase == FlightPhase::Ground) {
+        if (!flight_->canFly(pawn)) {
+            return false;  // a wing gone or broken: it fights on foot like anyone
+        }
         // Its owner says where one of the colony's stands; and one nobody has roused keeps its feet on the ground.
         if (f.drafted || f.defending || f.onJob || factionOf(pawn) == kPlayerFaction || f.alert != Alert::Alerted || f.mode == FightMode::Shelter ||
             f.mode == FightMode::Rescue || f.forcedBuilding != kNoEntity || now() < f.panicUntil || (melee_ != nullptr && !melee_->ready(pawn))) {

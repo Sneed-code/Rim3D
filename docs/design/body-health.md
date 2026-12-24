@@ -411,6 +411,22 @@ plane in cm (UV0, with tangents), the tissue (UV1: -1 cloth, 0 the face with how
 3 cartilage or cord, 5 a hole) and the skin colour (UV2, UV3). `python3 tools/gore_cut_preview.py out.png` renders the
 same shader code as C++ on a cut arm and neck, without Unreal. Without `M_GoreCut` the old `M_Gore` draws.
 
+### Torn, not sawn (sneed, 2026-12-24: "is that gore cut off as realistic as it can be")
+
+The old ends were flat discs with a printed picture, and a burst trunk came apart in clean slices like steaks. Now, by shared rules for every race:
+
+- **One torn face** (`GoreCutShapes.h`, `makeCutFace`): muscle bundles that end at their own heights, a slack rim of skin with short flaps, a fat
+  layer, bone broken to splinters with a marrow hole, vessels and tendons that hang out, on a neck the windpipe, gullet and spine. The pawn's own
+  number moves everything, so no two cuts are alike. Severed pieces, heads and the living body's stumps all use it.
+- **The living body's stump** keeps the skin collar made by `mh_stumps.py`. Its flat wound is hidden, and the torn face is laid over it when
+  the limb goes (`SeveredReadEnd` reads the wound's own rings, `FGoreOutline::InnerAt`).
+- **A burst trunk** (`GoreTorsoCap.h`, `GoreTorso.cpp`): ragged edges, the hollow lined and full of gut, ribs and spine broken, scraps of skin, flesh and rib
+  (`makeScrap`). Every open edge gets closed, also where the skin's edge crosses itself: it left the hips hollow before.
+- **Soft pieces** slap down and slide a little instead of bouncing, and leave smears.
+- **Cost:** `GoreBurstDetail`: the first three bursts within 2 seconds are drawn in full, later ones with down to 30% of the scraps, sprays and ropes.
+- **Still short of real:** the torn face is stiff (it does not wobble or bend with the skin), cloth on a burst piece is stiff, and skin does not stretch
+  before it tears.
+
 ## Grown parts (sneed, 2026-12-24: "the new models ie furries etc get gore too?")
 
 Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore as a plain pawn, by rules that never name a race:
@@ -427,7 +443,7 @@ Fur, scaly legs, wings, tails, animal heads, manes and claws take the same gore 
 - **Blood and dirt** on them: [blood.md](blood.md), [grime.md](grime.md).
 
 **A new race** needs one thing: its materials call `GrownMaterials::AddGore` in its art commandlet. Shapes that change the skin go in as kin
-shapes do (`mh_kin.py`), and the stump ends pick them up. Wings and tails cannot be lost on their own while the pawn lives: the sim has no such body part.
+shapes do (`mh_kin.py`), and the stump ends pick them up. A wing can be lost by a living pawn ([flight.md](flight.md), Losing a wing); a tail cannot.
 
 ## Later (sneed, 2026-11-16)
 

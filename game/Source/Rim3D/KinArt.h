@@ -12,6 +12,7 @@ inline const TCHAR* const KinFurName = TEXT("M_KinFur");
 inline const TCHAR* const KinHairsName = TEXT("T_KinHairs");
 inline const TCHAR* const KinStrandsName = TEXT("T_KinStrands");
 inline const TCHAR* const KinScaleTileName = TEXT("T_KinScales");
+inline const TCHAR* const KinWebName = TEXT("T_KinWeb");  // a frill's thin skin: R veins, G height, B how thick (tools/kin/frill.py)
 
 /** The kinds there are; the number is what a pawn's look text holds ("kin=1"), so the order never changes. */
 struct FKinKind
@@ -122,6 +123,12 @@ inline const TCHAR* const KinTongueSide = TEXT("KinTongueSide");
 /** Each ear laid back (1) or pricked forward (under 0): shapes on the parts too, by the rule in colony::BodyLife. */
 inline const TCHAR* const KinEarBackL = TEXT("KinEarBackL");
 inline const TCHAR* const KinEarBackR = TEXT("KinEarBackR");
+/** The frill of a lizard-kin woman, folded flat as made: half spread and right out, on her parts only (tools/kin/frill.py), by the
+ *  rule in colony::BodyLife. Under a hat it lies pressed to the head (KinEarsFlat). */
+inline const TCHAR* const KinFrillHalf = TEXT("KinFrillHalf");
+inline const TCHAR* const KinFrillOpen = TEXT("KinFrillOpen");
+inline float KinFrillHalfFor(float Spread) { return 1.0f - FMath::Abs(1.0f - 2.0f * FMath::Clamp(Spread, 0.0f, 1.0f)); }
+inline float KinFrillOpenFor(float Spread) { return FMath::Max(0.0f, 2.0f * FMath::Clamp(Spread, 0.0f, 1.0f) - 1.0f); }
 /** How much further a muzzle comes forward than the pawn's own nose (cm, measured on the raw heads: 2.3 to 2.7 and 4.0 to 5.2). */
 inline constexpr float KinMuzzleCmWoman = 2.5f;
 inline constexpr float KinMuzzleCmMan = 4.4f;
@@ -129,6 +136,8 @@ inline constexpr float KinMuzzleCmMan = 4.4f;
 RIM3D_API bool KinIsCat(int32 Kin);
 /** The ears that go with a face made of ARKit's curves (0 to 1 each, FPawnFaceMocapLibrary's channels). */
 RIM3D_API float KinEarsForFace(const float* Curves);
+/** And the frill, 0 to 1. */
+RIM3D_API float KinFrillForFace(const float* Curves);
 
 /** The kin's share of a face: for each ARKit unit in Weights (Face_AK_<unit>), the same unit's own difference on that animal's
  *  head (Kin<Name>_<unit>), as far as the head is on. The two add up to the animal's own move, so both are held to the same most. */

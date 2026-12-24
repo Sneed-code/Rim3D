@@ -3,7 +3,7 @@ kin, but scales instead of fur. The pawn's own body stays as it is; the head goe
 Writes kin_lizard_<sex>.npz, T_KinLizardCoat.png (the colour masks, as parts.py), T_KinLizardFur_<sex>.png (RG which way the scales lie,
 B bare, A whose colour bare skin has) and T_KinLizardScales_<sex>.png (R a number of each scale's own, G its height in 2 mm, B its light).
 Holds shapes taken from the scan: stays out of Git.    KIN=lizard python3 lizard.py <folder> [CreatorFemale|CreatorMale] [size of the scale sheet]"""
-import numba,os,sys; os.environ["KIN"]="lizard"
+import numba,os,sys,frill; os.environ["KIN"]="lizard"
 from face import *
 from paws import FN,claws
 from parts_raster import raster,spread
@@ -118,7 +118,7 @@ def zones(sex,G,P,N,tw):
     # the head: plates on the snout and crown, beads on the cheeks and lids, a neat row along the lips
     v=G['Y']; er=G['er']; lo,up=G['seal']; dl=cKDTree(v[np.r_[lo,up]]).query(v)[0]; sn=ss(-1.,-3.5,v[:,1]); top=ss(.2,.75,nz); q=.23+.07*sn+.12*top*ss(-3,1,v[:,1])+.10*ss(5,10,v[:,1])*back; put(hd,q*k**.5,.026+.022*top+.03*ss(6,11,v[:,1])*back); put(hd*ss(-.3,-.8,nz),.27,.022)
     put(hd*ss(.75,.35,dl)*ss(3,1.5,v[:,1]),.27,.026,1.25); put(hd*ss(2.05,1.45,er),.13,.013); put(hd*ss(1.05,.95,er),.10,.006)
-    S=S*k*(.54+.10*hd); H=H*(.72+.10*hd); keel=back*trunk+.8*outer*np.clip(arm+fore+thigh+calf,0,1)+nk*back; keel=np.clip(keel,0,1)*(1-hd*.9)
+    S=S*k*(.54+.10*hd); H=H*(.90+.50*hd); keel=back*trunk+.8*outer*np.clip(arm+fore+thigh+calf,0,1)+nk*back; keel=np.clip(keel,0,1)*(1-hd*.9)
     quiet=1-hd*ss(.55,.12,dl); H=H*quiet      # smooth lips: the skin sheet is drawn out thin there
     # colour masks: R dark bars, each scale one colour or the other; G the second colour; B pale; A marks
     n1,n2,n3=noise(P,9,1),noise(P,4,2),noise(P,17,3); sidey=ss(.75,.2,np.abs(ny))
@@ -129,7 +129,7 @@ def zones(sex,G,P,N,tw):
     wm=np.clip(ss(.45,.70,n3*.6+n2*.4)*.55+hd*.55+nk*.45*(1-.4*back)+trunk*sidey*.35,0,.95); under=np.clip(trunk*front*.95*ss(17,9.5,ax)+nk*front*ss(6.5,4.,ax)+hd*ss(-.1,-.7,nz)+arms*(1-outer)*.65+(thigh+calf)*(1-outer)*.55,0,1); palm=np.clip(hand+fing,0,1)*ss(.1,-.5,nz)+foot*ss(-.3,-.8,nz); pale=np.clip(under*(.80+.5*(n2-.5)-front_*(.18+.75*ss(.46,.66,n4))),0,1); pale=np.maximum(pale,.35*palm); wm=wm*(1-.75*pale)
     r=v; stripe=hd*np.exp(-((r[:,2]-(-.2+.02*r[:,1]))/.62)**2)*ss(.8,2.,r[:,1])*ss(10.5,8.,r[:,1])*(er>1.0); lipbar=hd*ss(1.5,.5,dl)*ss(.35,.65,np.sin(r[:,1]*2*np.pi/1.55)*.5+.5)*.55*ss(3.5,2.,r[:,1])*(np.abs(r[:,0])>.9); eyer=hd*ss(1.40,1.12,er)*.8; mark=np.clip(np.maximum.reduce([stripe,lipbar,eyer]),0,1)
     vis=G['vis']; inn=(vis<.10)&(np.abs(V[:,0])<4.)&(V[:,2]<-4.4)&near; dark=inn*1.; lid=near*ss(.86,.74,er/G['S']['eye']*1.06)*(np.abs(V[:,2])<2.6); bare=np.maximum.reduce([dark,lid])
-    return dict(S=S,H=H,asp=as_,keel=keel,d=d,masks=np.c_[R*(1-pale*.75),wm,pale,mark],bare=bare,shade=np.clip((1-dark)*(1-lid)+.16*lid,0,1),head=hd*quiet)
+    return dict(S=S,H=H,asp=as_,keel=keel,d=d,masks=np.c_[R*(1-pale*.75),wm,pale,mark],bare=bare,shade=np.clip((1-dark)*(1-lid)+.16*lid,0,1),head=hd*quiet,nk=nk*ss(-1.,.3,front+.6*(1-back)),jn=jn*(1-.6*outer)*(1-hd),lz=lz,er=np.where(near,er,9.))
 # ---- the scales themselves: seeds spread over the skin by size, pushed apart, then every texel told which one it is on
 @numba.njit(parallel=True,fastmath=True,cache=True)
 def _own(Q,NQ,C,d,s,N,la,lc,sz,J,lap):
@@ -157,30 +157,47 @@ def _own(Q,NQ,C,d,s,N,la,lc,sz,J,lap):
     return I,O
 class Laid:
     "scales as laid: middles, ways, sizes"
-    def __init__(s,P,T,Z,k,b):
-        f=lambda q:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); s.C=f(P); s.N=unit(f(Z['N'])); d=f(Z['d']); s.d=unit(d-(d*s.N).sum(1)[:,None]*s.N); s.s=np.cross(s.N,s.d); s.sz=f(Z['S']); a=np.sqrt(f(Z['asp'])); s.la,s.lc=s.sz/a,s.sz*a; s.tree=cKDTree(s.C)
+    def __init__(s,P,T,Z,k,b,fac=1.):
+        f=lambda q:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); s.C=f(P); s.N=unit(f(Z['N'])); d=f(Z['d']); s.d=unit(d-(d*s.N).sum(1)[:,None]*s.N); s.s=np.cross(s.N,s.d); s.sz=f(Z['S'])*fac; a=np.sqrt(f(Z['asp'])); s.la,s.lc=s.sz/a,s.sz*a; s.tree=cKDTree(s.C)
     def at(s,Q,NQ,lap,wide=10):
         j=s.tree.query(Q,k=wide,workers=-1)[1]; F=lambda q:np.ascontiguousarray(q,'f4'); return _own(F(Q),F(NQ),F(s.C),F(s.d),F(s.s),F(s.N),F(s.la),F(s.lc),F(s.sz),j.astype('i4'),F(lap))
+def mixed(r,keel):
+    "no two neighbours alike: many small scales, one in nine a big boss, and where they overlap a milder mix"
+    return np.where(keel>.30,np.where(r<.14,1.30,.90+.12*r),np.where(r<.105,1.80,np.where(r<.30,1.12,.84)))
+def crease(v,p,w=.075):
+    "folds p apart: how deep in one (1 in its middle), and the swell of the skin between two"
+    f=(v/p-np.floor(v/p)-.5)*p; return np.exp(-(f/w)**2),np.cos(np.clip(f/p,-.5,.5)*2*np.pi)*-.5+.5
+def folds(Q,nk,jn,lz,er,hd):
+    "the loose skin's folds: rings round the throat, the insides of the joints, round the eyes. cm of height, and how dark"
+    a,pa=crease(Q[:,2]+.9*(noise(Q,3.1,31)-.5)*2+.16*np.abs(Q[:,0]),2.1,.085); b,pb=crease(lz+.35*(noise(Q,1.6,32)-.5)*2,.85,.06); c,pc=crease(er+.10*(noise(Q,.9,33)-.5)*2,.30,.032)
+    we=hd*ss(.98,1.10,er)*ss(2.0,1.45,er); br=ss(.30,.55,noise(Q,2.3,34)); nk=nk*(.45+.55*br); jn=jn*ss(.35,.75,jn)
+    return .075*nk*(pa-.5-1.1*a)+.030*jn*(pb-.5-1.1*b)+.022*we*(pc-.5-1.1*c),1-np.clip(.55*nk*a+.45*jn*b+.40*we*c,0,.7)
 def seeds(P,T,Z,rng,rounds=12):
     "spread by size, then pushed apart until they lie evenly"
-    A=np.linalg.norm(np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]),axis=1)/2; dens=(1/(np.pi*.93*Z['S']**2))[T].mean(1)*A; n=int(dens.sum()); cum=np.cumsum(dens); m=n*12
-    k=np.minimum(np.searchsorted(cum,(np.arange(m)+rng.random(m))/m*cum[-1]),len(T)-1); u=rng.random((m,2)); f=u.sum(1)>1; u[f]=1-u[f]; b=np.c_[1-u.sum(1),u]; g=lambda q:(q[T[k]]*b[...,None]).sum(1); X=g(P); NX=g(Z['N']); tx=cKDTree(X); at=rng.permutation(m)[:n]; no=np.zeros(m)
+    A=np.linalg.norm(np.cross(P[T[:,1]]-P[T[:,0]],P[T[:,2]]-P[T[:,0]]),axis=1)/2; dens=(1/(np.pi*.96*Z['S']**2))[T].mean(1)*A; n=int(dens.sum()); cum=np.cumsum(dens); m=n*12
+    k=np.minimum(np.searchsorted(cum,(np.arange(m)+rng.random(m))/m*cum[-1]),len(T)-1); u=rng.random((m,2)); f=u.sum(1)>1; u[f]=1-u[f]; b=np.c_[1-u.sum(1),u]; g=lambda q:(q[T[k]]*b[...,None]).sum(1); X=g(P); NX=g(Z['N']); tx=cKDTree(X); at=rng.permutation(m)[:n]; no=np.zeros(m); big=rng.random(n); fac=mixed(big,(Z['keel'][T[k[at]]]*b[at]).sum(1))
     for r in range(rounds):
-        i=Laid(P,T,Z,k[at],b[at]).at(X,NX,no,7)[0]; w=np.maximum(np.bincount(i,minlength=n),1); c=np.stack([np.bincount(i,X[:,a],n)/w for a in range(3)],1); c=np.where(w[:,None]>1,X[at]+1.25*(c-X[at]) if r<rounds-3 else c,X[at]); at=tx.query(c,workers=-1)[1]
-    return k[at],b[at]
+        i=Laid(P,T,Z,k[at],b[at],fac).at(X,NX,no,12)[0]; w=np.maximum(np.bincount(i,minlength=n),1); c=np.stack([np.bincount(i,X[:,a],n)/w for a in range(3)],1); c=np.where(w[:,None]>1,X[at]+1.25*(c-X[at]) if r<rounds-3 else c,X[at]); at=tx.query(c,workers=-1)[1]
+    fac=mixed(big,(Z['keel'][T[k[at]]]*b[at]).sum(1)); L=Laid(P,T,Z,k[at],b[at],fac); d,j=L.tree.query(L.C,k=8,workers=-1); keep=~((d<.62*L.sz[j])&(j!=np.arange(n)[:,None])&(fac[j]>fac[:,None])).any(1)      # none inside a bigger one
+    return k[at][keep],b[at][keep],fac[keep]
 def sheet(sex,G,P,T,Z,size,relief,part=1500000):
-    D=G['D']; uv=D['body_uv'].astype(float); tr,own,B=raster(uv,D['body_ls'],size); on=np.flatnonzero(own.ravel()>=0); tv=D['body_lv'][tr]; rng=np.random.default_rng(21); f=lambda q,k,b:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); L=Laid(P,T,Z,*seeds(P,T,Z,rng)); C=L.C; print(sex,len(C),'scales on',len(on),'texels',flush=True)
+    D=G['D']; uv=D['body_uv'].astype(float); tr,own,B=raster(uv,D['body_ls'],size); on=np.flatnonzero(own.ravel()>=0); tv=D['body_lv'][tr]; rng=np.random.default_rng(21); f=lambda q,k,b:(q[T[k]]*(b[...,None] if q.ndim>1 else b)).sum(1); *kb,fac=seeds(P,T,Z,rng); L=Laid(P,T,Z,*kb,fac); C=L.C; print(sex,len(C),'scales on',len(on),'texels',flush=True)
     num=rng.random(len(C)).astype('f4'); tilt=rng.normal(0,1,(len(C),2)).astype('f4'); out=np.zeros((size*size,3),'u1'); H=Z['H']; K=Z['keel']; S=Z['S']; hd=Z['head']
     for i in range(0,len(on),part):
-        o=on[i:i+part]; t=tv[own.ravel()[o]]; w=B.reshape(-1,3)[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled); a,c,e,sh=O.T; h=g(H); sz=g(S)
+        o=on[i:i+part]; t=tv[own.ravel()[o]]; w=B.reshape(-1,3)[o].astype(float); g=lambda q:(q[t]*(w[...,None] if q.ndim>1 else w)).sum(1); Q=g(P); NQ=unit(g(Z['N'])); kl=g(K); tiled=(kl>.30).astype('f4'); j,O=L.at(Q,NQ,tiled,16); big=fac[j]; fh,fl=folds(Q,g(Z['nk']),g(Z['jn']),g(Z['lz']),g(Z['er']),g(hd)); a,c,e,sh=O.T; h=g(H)*np.clip(big,.8,1.7)**.8; sz=g(S)
         ridge=kl*np.exp(-(c/.16)**2)*ss(-.9,.5,a); fine=noise(Q,.06,5)-.5; grow=np.sin((np.hypot(a,c)*2.6+noise(Q,.4,8)*.6)*2*np.pi)
-        flat=ss(.0,.45,e)*(.80+.20*np.sqrt(np.clip(1-.6*(a*a+c*c),.05,1))+.10*(tilt[j,0]*a+tilt[j,1]*c)); tile=(.45+.42*np.clip(a,-1,1.3)+.42*ridge)*(.72+.28*ss(0,.16,e))+.06*(tilt[j,0]*c); high=h*(np.where(tiled>0,tile,flat)+fine*.10+grow*.025)+on_head(relief,Q,NQ,g(hd))
-        light=np.where(tiled>0,(1-.68*sh)*(.80+.16*np.clip(a,-1,1.3))*(1+.22*ridge)*(.86+.14*ss(0,.10,e)),.50+.14*(1-g(hd))+(.50-.14*(1-g(hd)))*ss(.0,.30,e))*(.84+.32*noise(Q,1.7,9))*(.90+.20*noise(Q,.12,10)); out[o]=(np.clip(np.c_[num[j],(high+.03)/.2,light*.62],0,1)*255+.5).astype('u1')
+        flat=ss(.0,.45,e)*(.62+.38*np.sqrt(np.clip(1-.8*(a*a+c*c),.05,1))+.10*(tilt[j,0]*a+tilt[j,1]*c)); tile=(.45+.42*np.clip(a,-1,1.3)+.42*ridge)*(.72+.28*ss(0,.16,e))+.06*(tilt[j,0]*c); high=h*(np.where(tiled>0,tile,flat)+fine*.10+grow*.025)+(tiled<1)*(big>1.5)*h*.35*np.clip(1-a*a-c*c,0,1)+on_head(relief,Q,NQ,g(hd))+fh
+        light=np.where(tiled>0,(1-.68*sh)*(.80+.16*np.clip(a,-1,1.3))*(1+.22*ridge)*(.86+.14*ss(0,.10,e)),.50+.14*(1-g(hd))+(.50-.14*(1-g(hd)))*ss(.0,.30,e))*(.45+.55*ss(.0,.14,e))*(.84+.32*noise(Q,1.7,9))*(.90+.20*noise(Q,.12,10))*fl*(1+.10*(big>1.5)); out[o]=(np.clip(np.c_[num[j],(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
 def on_head(f,Q,NQ,w):
     o=np.zeros(len(Q)); k=w>.01
     if f and k.any(): o[k]=f(Q[k],NQ[k])*w[k]
     return o
+def raised(f,L,G):
+    "the scan's relief and the lines over the forehead"
+    t=cKDTree(np.vstack(L)+G['c']*100)
+    def r(Q,NQ): d=t.query(Q,workers=-1)[0]; return f(Q,NQ)+.105*np.exp(-(d/.21)**2)+.04*np.exp(-(d/.45)**2)
+    return r
 def scan_relief(G,sex):
     "what the scan has that the pawn's coarser head can't: its own bumps and folds, cm over its smoothed self"
     import lizd; S=G['S']; p,t=lizd.scan(S); p=lizd.even(p,t) if 0 else p; p=lizd.worn(p,S); _,A=lap(len(p),t); M=sp.diags(1/np.maximum(np.asarray(A.sum(1)).ravel(),1))@A; q=p.copy()
@@ -196,7 +213,7 @@ def horn(base,out,lean,L,r,flat,side,rows=6,k=8):
     for t in s:
         c=base+out*L*(t*.95-.18*(1-t)**3)+lean*L*.55*t*t; q=r*(1-t)**.75+.012; f=unit(lean-(lean@out)*out); P+=[c+f*np.cos(a)*q+side*np.sin(a)*q*flat for a in np.linspace(0,2*np.pi,k,endpoint=False)]
     return np.array(P),[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(rows-1) for j in range(k)],np.repeat(s,k)
-def spikes(G,sex,P,N,T,masks):
+def spikes(G,sex,P,N,T,masks,lines,fan=None):
     w=sex=='CreatorFemale'; c=G['c']*100; Y=G['Y']; near=G['near']; rng=np.random.default_rng(8); out=[]
     from scipy.spatial import cKDTree as K
     idx=np.where(near&~G['ins'])[0]; t=K(Y[idx]); size=.92 if w else 1.25
@@ -211,6 +228,17 @@ def spikes(G,sex,P,N,T,masks):
         for y,z,m,L0 in((6.6,-4.3,7,1.0),(9.0,-2.6,7,1.1),(10.2,.8,6,.95)):
             for j in range(m):
                 r_=.95*np.sqrt(j/m); a=j*2.4; L=size*L0*(1.05-.60*r_)*rng.uniform(.8,1.12); q=np.array([sg*8.,y+r_*np.cos(a)*1.25,z+r_*np.sin(a)*1.0]); cand=idx[(Y[idx,0]*sg>2.5)]; k=cand[np.argmin(((Y[cand,1:]-q[1:])**2).sum(1)-.02*np.abs(Y[cand,0]))]; add(Y[k],L,.36*L**.7,.8,[sg*.25,1.1,-.12])
+    # small ones along the lines over the forehead, growing towards the crown
+    rng=np.random.default_rng(12)
+    for q in lines:
+        x=.25
+        while x<len(q)*.05-.2:
+            f=x/(len(q)*.05); L_=(.30+(.58 if w else .62)*f**1.3)*rng.uniform(.85,1.15); add(q[int(x/.05)],L_,.17+.12*f,.45,[0,1.,.15]); x+=.27+.30*f
+    if fan is not None:      # what the folded frill lies on is bare; a row of small spines stands before its root
+        t2=K(np.vstack([fan['web_flat'],fan['rib_flat']])); out=[o for o in out if t2.query(o[0].mean(0)-c)[0]>.75]
+        r_=fan['rib_root']; s_=np.linspace(0,len(r_)-1,(len(r_)-1)*3+1); q=np.stack([np.interp(s_,np.arange(len(r_)),r_[:,a]) for a in range(3)],1)
+        for i,p_ in enumerate(q):
+            add(p_+[0,-.75-.25*(i%2),0],rng.uniform(.45,.75)*(1.25 if i%3==0 else .8),.17,.7,[0,.8,0])
     return out
 # ---- the tail: as thick as the hips can carry, higher than wide, ringed, a keel that turns into the crest
 def tail_of(D,sex):
@@ -235,7 +263,7 @@ def write(sex,folder,size=4096):
     done=[]; K=list(D['body_keys'])
     for k in K:
         if not k.startswith('Face_AK_'): continue
-        d=D['body_d'][K.index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:1.}))-Y; diff=(Z-d)*near[:,None]
+        d=D['body_d'][K.index(k)]*100.; Z=over_eye(G,Y+moved(G,J,{k[8:]:SHARE.get(k[8:],1.)}))-Y; diff=(Z-d)*near[:,None]
         if np.abs(diff).max()>.02: sparse(out,'Face_'+k[8:],diff/100,1e-4); done.append(k[8:])
     e=D['eyes_co']; out.update(faces=np.array(done),eyes=e,eyes_d=(G['ye']/100+c-e).astype('f4'),corner=G['corner'],nz=G['nz'],ny=G['ny'],hole=np.zeros(0,'i4'))
     te=teeth_of(G); P_=[];T_=[];low=[];n=0
@@ -251,8 +279,10 @@ def write(sex,folder,size=4096):
     P=V0+(Y-V)+(hy-V0)+(fy-V0); N=vnorm(P,T); Z=zones(sex,G,P,N,T); Z['N']=N
     out['claw']=(rooted(cp,len(t1+t2),P,N)/100).astype('f4')
     # horn on the head and nape, then along the tail
+    skin=frill.Skin(P-c*100,T,near); lines=frill.ridges(skin); fan=frill.frill(P-c*100,T,near,Z['masks'],skin=skin) if w else None
+    if w: out.update({k:(v/100+c if k.startswith(('web_','rib_')) and k[4:] in('flat','half','open','hat') else v).astype('i4' if v.dtype.kind=='i' else 'f4') for k,v in fan.items() if k!='rib_root'}); frill.web(f'{folder}/T_KinWeb.png')
     H=[]; hp=[];hf=[];ht=[];hi=[];hm=[];hw=[];n=0
-    for q,f,s,i,m in spikes(G,sex,P,N,T,Z['masks']): hp.append(q); hf+=[tuple(np.array(z)+n) for z in f]; ht.append(s); hi.append(np.full(len(q),i)); hm.append(np.repeat(m[None],len(q),0)); hw.append(np.full(len(q),-1.)); n+=len(q)
+    for q,f,s,i,m in spikes(G,sex,P,N,T,Z['masks'],lines,fan): hp.append(q); hf+=[tuple(np.array(z)+n) for z in f]; ht.append(s); hi.append(np.full(len(q),i)); hm.append(np.repeat(m[None],len(q),0)); hw.append(np.full(len(q),-1.)); n+=len(q)
     TP,TF,tx,tuv,pc,d,up,sd,r,x,ln,Jt=tail_of(D,sex); at=x*ln; s_=3.5; rng=np.random.default_rng(5); TN=unit(TP-np.stack([np.interp(tx,x,pc[:,a]) for a in range(3)],1)); tm=tail_masks(TP,tx,up,pc,TN)
     while s_<ln*.93:
         f=s_/ln; o=lambda a:np.array([np.interp(s_,at,a[:,k]) for k in range(3)]); L=(.95 if w else 1.45)*(1.25-1.0*f)*rng.uniform(.9,1.1); u_=unit(o(up)); q,fc,s=horn(o(pc)+u_*np.interp(s_,at,r)*1.17,u_,o(d),L,.48*L**.6,.30,unit(o(sd))); hp.append(q); hf+=[tuple(np.array(z)+n) for z in fc]; ht.append(s); hi.append(np.full(len(q),0)); m=tm[np.argmin(((TP-(o(pc)+u_*np.interp(s_,at,r)))**2).sum(1))]; hm.append(np.repeat(m[None],len(q),0)); hw.append(np.full(len(q),f)); n+=len(q); s_+=.55*L**.55+.45
@@ -262,8 +292,8 @@ def write(sex,folder,size=4096):
     # sheets
     ms=2048; uv=D['body_uv'].astype(float); tr,own,Bc=raster(uv,D['body_ls'],ms); on=own>=0; t=D['body_lv'][tr[own[on]]]; b=Bc[on]; ga=lambda q:(q[t]*(b[...,None] if q.ndim>1 else b)).sum(1)
     if w: im=np.zeros((ms,ms,4),'f4'); im[on]=ga(Z['masks']); Image.fromarray((spread(im,on).clip(0,1)*255).astype('u1')).save(f'{folder}/T_KinLizardCoat.png')
-    Pt=P[D['body_lv'][tr]]; q=uv[tr]; e1,e2=Pt[:,1]-Pt[:,0],Pt[:,2]-Pt[:,0]; u1,u2=q[:,1]-q[:,0],q[:,2]-q[:,0]; det=u1[:,0]*u2[:,1]-u2[:,0]*u1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det); Tn=(e1*u2[:,1:]-e2*u1[:,1:])/det[:,None]; Bn=(e2*u1[:,:1]-e1*u2[:,:1])/det[:,None]; dd=unit(ga(Z['d'])); k=own[on]; f=np.c_[(dd*unit(Tn[k])).sum(1),(dd*unit(Bn[k])).sum(1)]; f/=np.maximum(np.linalg.norm(f,axis=1,keepdims=True),1e-6); im=np.zeros((ms,ms,4),'f4'); im[...,:2]=.5; hy_=ga(G['Y'])*[1,1,1]; hy_[:,0]=np.abs(hy_[:,0]); pit=ss(.36,.24,np.linalg.norm((hy_-G['noseat'])*[1,.72,1.15],axis=1))*(ga(near.astype(float))>.5); im[on]=np.c_[f*.5+.5,np.maximum(ga(Z['bare']),pit),ga(Z['shade'])*(1-pit)]; Image.fromarray((spread(im,on).clip(0,1)*255).astype('u1')).save(f'{folder}/T_KinLizardFur_{sex}.png')
-    if size: Image.fromarray(sheet(sex,G,P,T,Z,size,scan_relief(G,sex))).save(f'{folder}/T_KinLizardScales_{sex}.png',compress_level=6)
+    Pt=P[D['body_lv'][tr]]; q=uv[tr]; e1,e2=Pt[:,1]-Pt[:,0],Pt[:,2]-Pt[:,0]; u1,u2=q[:,1]-q[:,0],q[:,2]-q[:,0]; det=u1[:,0]*u2[:,1]-u2[:,0]*u1[:,1]; det=np.where(np.abs(det)<1e-12,1e-12,det); Tn=(e1*u2[:,1:]-e2*u1[:,1:])/det[:,None]; Bn=(e2*u1[:,:1]-e1*u2[:,:1])/det[:,None]; dd=unit(ga(Z['d'])); k=own[on]; f=np.c_[(dd*unit(Tn[k])).sum(1),(dd*unit(Bn[k])).sum(1)]; f/=np.maximum(np.linalg.norm(f,axis=1,keepdims=True),1e-6); im=np.zeros((ms,ms,4),'f4'); im[...,:2]=.5; hy_=ga(G['Y'])*[1,1,1]; hy_[:,0]=np.abs(hy_[:,0]); pit=ss(.36,.24,np.linalg.norm((hy_-G['noseat'])*[1,.72,1.15],axis=1))*(ga(near.astype(float))>.5); im[on]=np.c_[f*.5+.5,np.maximum(ga(Z['bare']),pit),ga(Z['shade'])*(pit<.5)]; Image.fromarray((spread(im,on).clip(0,1)*255).astype('u1')).save(f'{folder}/T_KinLizardFur_{sex}.png')
+    if size: Image.fromarray(sheet(sex,G,P,T,Z,size,raised(scan_relief(G,sex),lines,G))).save(f'{folder}/T_KinLizardScales_{sex}.png',compress_level=6)
     return G
 def over_eye(G,Y,gap=.12):
     "lids slide over the eyeball, which looks out sideways"

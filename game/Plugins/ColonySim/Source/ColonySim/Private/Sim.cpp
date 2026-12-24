@@ -6038,7 +6038,7 @@ void Sim::writeSnapshot(Snapshot& out) const {
             view.downed = health->downed;
             view.downedAwake = health_->downedAwake(entity);
             view.crawling = health->downed && health->crawls;
-            view.severed = health->missing.empty() ? uint16_t{0} : health_->severed(entity);
+            view.severed = health->missing.empty() && !reg.all_of<Wings>(entity) ? uint16_t{0} : health_->severed(entity);
             if (!health->added.empty()) {
                 for (int slot = 0; slot < kLimbSlots; ++slot) {
                     float share = 1.0f;
@@ -7783,6 +7783,7 @@ uint64_t Sim::stateHash() const {
         flight_->hashThing(e, h);
         glide_->hashThing(e, h);
         workFlights_->hashThing(e, h);
+        health_->hashWings(e, h);
     }
     airdrop_->hashState(h);
     glide_->hashState(h);  // nothing unless the developer settings changed a number
