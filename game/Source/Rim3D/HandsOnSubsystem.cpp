@@ -1,5 +1,6 @@
 #include "HandsOnSubsystem.h"
 
+#include "AbilitySubsystem.h"
 #include "AircraftSubsystem.h"
 #include "BoatSubsystem.h"
 
@@ -655,8 +656,9 @@ void UHandsOnSubsystem::DrawHud(USimSubsystem& Bridge)
 
 	// Bottom middle, stacked from the bottom up (sneed 2026-11-25: the F box goes to the bottom middle): the weapon box
 	// (UFightSubsystem), what is carried, then what F would do and the work in progress.
+	const UAbilitySubsystem* Abilities = GetWorld()->GetSubsystem<UAbilitySubsystem>();
 	const float GunTop = Fight ? Fight->GetBottomBoxTop() : 0.0f;
-	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin;
+	float Bottom = GunTop > 0.0f ? GunTop - Gap : Viewport->Pos.y + Viewport->Size.y - Margin - (Abilities ? Abilities->GetBarRoom() : 0.0f);
 
 	// A person on the back, or one in reach to pick up (pawn-carry.md).
 	const FString PutKey = Rim3DKeys::GetKeyLabel(ERim3DAction::PutDown);

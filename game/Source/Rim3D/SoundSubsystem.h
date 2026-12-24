@@ -119,6 +119,8 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** The same for a blow: louder with `Hard` (the root of the energy in it, joules), deeper with the weight behind it. */
+	bool PlayBlow(const FString& Cue, const FVector& Location, float Hard, float Kg, float Share = 1.0f);
 	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
 	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and

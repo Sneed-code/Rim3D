@@ -120,7 +120,7 @@ UDecalComponent* UGroundMarkerSubsystem::MakeDecal(UTexture* Mask, int32 Sort, T
 	return Decal;
 }
 
-void UGroundMarkerSubsystem::Draw(FName Key, const FVector& Centre, float RadiusCm, EGroundMarkerStyle Style)
+void UGroundMarkerSubsystem::Draw(FName Key, const FVector& Centre, float RadiusCm, EGroundMarkerStyle Style, const FVector& Normal)
 {
 	UWorld* World = GetWorld();
 	if (!World || RadiusCm <= 0.0f)
@@ -140,10 +140,12 @@ void UGroundMarkerSubsystem::Draw(FName Key, const FVector& Centre, float Radius
 	{
 		// The stand-in: fine rings in the style's colour.
 		const FColor Line = Color.ToFColor(true);
-		const FVector At = Centre + FVector(0.0, 0.0, 6.0);
-		DrawDebugCircle(World, At, Radius, 64, Line, false, -1.0f, SDPG_World, 1.5f, FVector::XAxisVector, FVector::YAxisVector, false);
-		DrawDebugCircle(World, At, Radius * 0.92f, 64, Line, false, -1.0f, SDPG_World, 0.8f, FVector::XAxisVector, FVector::YAxisVector, false);
-		DrawDebugCircle(World, At, Radius * 0.6f, 48, Line, false, -1.0f, SDPG_World, 0.6f, FVector::XAxisVector, FVector::YAxisVector, false);
+		const FVector At = Centre + Normal * 6.0;
+		const FVector Side = FVector::CrossProduct(Normal, FMath::Abs(Normal.X) < 0.9 ? FVector::XAxisVector : FVector::YAxisVector).GetSafeNormal();
+		const FVector Other = FVector::CrossProduct(Normal, Side);
+		DrawDebugCircle(World, At, Radius, 64, Line, false, -1.0f, SDPG_World, 1.5f, Side, Other, false);
+		DrawDebugCircle(World, At, Radius * 0.92f, 64, Line, false, -1.0f, SDPG_World, 0.8f, Side, Other, false);
+		DrawDebugCircle(World, At, Radius * 0.6f, 48, Line, false, -1.0f, SDPG_World, 0.6f, Side, Other, false);
 		return;
 	}
 	if (!Marker.Rim.IsValid())
@@ -157,8 +159,9 @@ void UGroundMarkerSubsystem::Draw(FName Key, const FVector& Centre, float Radius
 	{
 		return;
 	}
-	// The decal projects along its X: straight down. Its Y and Z span the picture; turning about X turns the picture.
-	const FQuat Down = FRotator(-90.0f, 0.0f, 0.0f).Quaternion();
+	// The decal projects along its X: straight down, or into the wall it lies on. Its Y and Z span the picture; turning about X turns the picture.
+	const FVector Off = Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	const FQuat Down = Off.Z > 0.999 ? FRotator(-90.0f, 0.0f, 0.0f).Quaternion() : FRotationMatrix::MakeFromX(-Off).ToQuat();
 	const FVector Size(GmHalfDepthCm, Radius, Radius);
 	const float Breath = GmGlow * (1.0f + GmBreath * FMath::Sin(Marker.Age * 2.0f * PI * GmBreathHz));
 	Rim->SetWorldLocationAndRotation(Centre, Down);

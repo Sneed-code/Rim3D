@@ -306,6 +306,12 @@ enum class EventType : uint8_t {
     FishLanded,      // the player's own line brought something up (docs/design/fishing.md): `thing` the pawn, `count` of `message` (a def)
     WildlifeNews,    // how a kind of wild animal is doing round here (docs/design/wildlife.md): `def` the kind, `count` heads left, `message`
                      // "gone", "nearly gone", "few left", "back", "herds coming", "herds going" or "in the crops" (`cell` where)
+    Mind,            // an ability at work (docs/design/abilities.md): `thing` who, `target` what they hold, `def` its def, (x, y, z) where,
+                     // `count` its weight in kilograms, `message` "strain", "lift", "throw" (`amount` metres a second), "lower", "down",
+                     // "drop" (let go on purpose), "spent" (held as long as it can be) or "broken" (concentration lost)
+    ThingImpact,     // a flung thing struck something: `thing` it, `def` its def, `target` what, `amount` metres a second, `count` its weight
+                     // in kilograms, (x, y, z) where, `message` "ground", "wall", "pawn", "loose", "roof", "water" or "rest" (it lies
+                     // still), `part` what it is made of (FlungStuff)
 };
 
 // What stopped a projectile (ProjectileHit).

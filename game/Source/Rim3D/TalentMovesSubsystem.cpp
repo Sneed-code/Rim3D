@@ -7,10 +7,10 @@
 
 #include <imgui.h>
 
+#include "AbilitySubsystem.h"
 #include "BlastFxSubsystem.h"
 #include "ColonyHudStyle.h"
 #include "ColonyHudSubsystem.h"
-#include "HudIcons.h"
 #include "ProtagonistSubsystem.h"
 #include "SimSubsystem.h"
 
@@ -24,7 +24,7 @@
 namespace
 {
 	TAutoConsoleVariable<int32> GTalentMovesBar(
-		TEXT("Talents.Bar"), 1, TEXT("1 shows the bar of talent moves under the health bar while walking, 0 hides it (the keys still work)."), ECVF_Default);
+		TEXT("Talents.Bar"), 1, TEXT("1 shows the talent moves on the abilities' bar while walking, 0 hides them (the keys still work)."), ECVF_Default);
 
 	constexpr int32 TalentMovesTrees = 4;
 
@@ -213,11 +213,41 @@ void UTalentMovesSubsystem::Tick(float DeltaTime)
 	const UColonyHudSubsystem* Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	if (GTalentMovesBar.GetValueOnGameThread() != 0 && !(Hud && Hud->IsMainMenuOpen()))
 	{
-		DrawBar(*Source, *Talents);
+		DrawWorking(*Source, *Talents);
 	}
 }
 
-void UTalentMovesSubsystem::DrawBar(const USimSubsystem& Source, const colony::TalentView& Talents)
+void UTalentMovesSubsystem::GetTiles(TArray<FAbilityTile>& Out) const
+{
+	const USimSubsystem* Source = Bridge.Get();
+	const colony::TalentView* Talents = GTalentMovesBar.GetValueOnGameThread() != 0 ? FindTalents() : nullptr;
+	if (!Source || !Talents)
+	{
+		return;
+	}
+	const colony::DefDatabase& Defs = Source->GetSim()->defs();
+	for (int32 TreeIndex = 0; TreeIndex < TalentMovesTrees; ++TreeIndex)
+	{
+		for (const colony::TalentMoveView& Move : Talents->moves)
+		{
+			if (TalentMovesTreeOf(Defs, Move.talent) != TreeIndex)
+			{
+				continue;
+			}
+			const ImVec4 Color = TalentMovesColor(TreeIndex, 1.0f);
+			FAbilityTile& Tile = Out.AddDefaulted_GetRef();
+			Tile.Key = Rim3DKeys::GetKeyLabel(ActionOf(TreeIndex));
+			Tile.Icon = UTF8_TO_TCHAR(Defs.get(Move.talent).text("icon", "work_skills").c_str());
+			Tile.CooldownLeft = Move.cooldownLeft;
+			Tile.CooldownFor = Move.cooldownFor;
+			Tile.ActiveLeft = Move.activeLeft;
+			Tile.ActiveFor = Move.activeFor;
+			Tile.Color = FLinearColor(Color.x, Color.y, Color.z);
+		}
+	}
+}
+
+void UTalentMovesSubsystem::DrawWorking(const USimSubsystem& Source, const colony::TalentView& Talents)
 {
 	const ImGui::FScopedContext ScopedContext;
 	if (!ScopedContext)
@@ -231,58 +261,20 @@ void UTalentMovesSubsystem::DrawBar(const USimSubsystem& Source, const colony::T
 	}
 	const float Scale = ColonyHud::ViewScale(Viewport);
 	const colony::DefDatabase& Defs = Source.GetSim()->defs();
-	ImDrawList* Draw = ImGui::GetForegroundDrawList();
-	ImFont* Font = ImGui::GetFont();
-	const float Tile = 50.0f * Scale;
-	const float Gap = 7.0f * Scale;
-	// Under the health and stamina bars (UProtagonistSubsystem::DrawVitals: 12 + 6 + 9 from the margin).
-	float X = Viewport->Pos.x + 14.0f * Scale;
-	const float Top = Viewport->Pos.y + 54.0f * Scale;
-	const auto Label = [&](const FString& Value, float Size, const ImVec2& Centre, ImU32 Color)
-	{
-		const FTCHARToUTF8 Utf8(*Value);
-		const char* End = Utf8.Get() + Utf8.Length();
-		const ImVec2 Room = Font->CalcTextSizeA(Size, FLT_MAX, 0.0f, Utf8.Get(), End);
-		const ImVec2 At(Centre.x - Room.x * 0.5f, Centre.y - Room.y * 0.5f);
-		Draw->AddText(Font, Size, ImVec2(At.x + Scale, At.y + Scale), IM_COL32(0, 0, 0, 220), Utf8.Get(), End);
-		Draw->AddText(Font, Size, At, Color, Utf8.Get(), End);
-	};
 	for (const colony::TalentMoveView& Move : Talents.moves)
 	{
 		const int32 TreeIndex = TalentMovesTreeOf(Defs, Move.talent);
-		if (TreeIndex == INDEX_NONE)
+		if (TreeIndex != INDEX_NONE && Move.activeLeft > 0.0f && Move.activeFor > 0.0f)
 		{
-			continue;
-		}
-		const bool bWorking = Move.activeLeft > 0.0f;
-		const bool bWaiting = !bWorking && Move.cooldownLeft > 0.0f;
-		const ImVec2 A(X, Top);
-		const ImVec2 B(X + Tile, Top + Tile);
-		const ImVec2 Centre(X + Tile * 0.5f, Top + Tile * 0.5f);
-		Draw->AddRectFilled(A, B, IM_COL32(8, 14, 12, 205));
-		HudIcons::Draw(Draw, HudIcons::Get(UTF8_TO_TCHAR(Defs.get(Move.talent).text("icon", "work_skills").c_str()), Tile), Centre, Tile * 0.86f, bWaiting);
-		if (bWaiting)
-		{
-			const float Left = Move.cooldownFor > 0.0f ? FMath::Clamp(Move.cooldownLeft / Move.cooldownFor, 0.0f, 1.0f) : 1.0f;
-			Draw->AddRectFilled(A, ImVec2(B.x, A.y + Tile * Left), IM_COL32(0, 0, 0, 150));
-			Label(FString::Printf(TEXT("%d"), FMath::CeilToInt32(Move.cooldownLeft)), 21.0f * Scale, Centre, IM_COL32(235, 240, 236, 255));
-		}
-		Draw->AddRect(A, B, ImGui::GetColorU32(bWorking ? TalentMovesColor(TreeIndex, 1.0f) : bWaiting ? ColonyHud::ButtonBorder() : ColonyHud::Accent()), 0.0f,
-			(bWorking ? 3.0f : 1.5f) * Scale);
-		if (bWorking && Move.activeFor > 0.0f)
-		{
-			// What is left of its time, along the bottom of the tile.
-			const float Left = FMath::Clamp(Move.activeLeft / Move.activeFor, 0.0f, 1.0f);
-			Draw->AddRectFilled(ImVec2(A.x, B.y - 5.0f * Scale), ImVec2(A.x + Tile * Left, B.y), ImGui::GetColorU32(TalentMovesColor(TreeIndex, 1.0f)));
 			// It fades with its last second.
 			TalentMovesGlow(Viewport, TalentMovesColor(TreeIndex, 0.20f * FMath::Clamp(Move.activeLeft, 0.0f, 1.0f)));
 		}
-		Label(Rim3DKeys::GetKeyLabel(ActionOf(TreeIndex)), 15.0f * Scale, ImVec2(X + Tile * 0.5f, B.y + 11.0f * Scale), ImGui::GetColorU32(ColonyHud::TextDim()));
-		X += Tile + Gap;
 	}
 	if (Talents.barrier > 0.0f && Talents.barrierFull > 0.0f)
 	{
-		const ImVec2 A(Viewport->Pos.x + 14.0f * Scale, Top + Tile + 23.0f * Scale);
+		// Under the health and stamina bars (UProtagonistSubsystem::DrawVitals: 12 + 6 + 9 from the margin).
+		ImDrawList* Draw = ImGui::GetForegroundDrawList();
+		const ImVec2 A(Viewport->Pos.x + 14.0f * Scale, Viewport->Pos.y + 54.0f * Scale);
 		const ImVec2 B(A.x + 221.0f * Scale, A.y + 9.0f * Scale);
 		Draw->AddRectFilled(A, B, IM_COL32(8, 14, 12, 205));
 		Draw->AddRectFilled(A, ImVec2(A.x + (B.x - A.x) * FMath::Clamp(Talents.barrier / Talents.barrierFull, 0.0f, 1.0f), B.y), ImGui::GetColorU32(TalentMovesColor(3, 0.95f)));

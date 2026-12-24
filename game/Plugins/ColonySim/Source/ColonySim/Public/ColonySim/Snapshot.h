@@ -508,6 +508,7 @@ struct ThingView {
     float thrownVz = 0.0f;
     int thrownSteps = 0;
     Entity heldBy = kNoEntity;
+    bool mindHeld = false;  // `heldBy` holds it with the mind (abilities.md): it hangs free in the air, going thrownV
     int grabStep = 0;
     Entity grabPrey = kNoEntity;
     // On its own wings (docs/design/flight.md), from the crouch before the leap to the touch-down; z is where its feet are.
@@ -1503,6 +1504,59 @@ struct TalentMoveView {
 };
 
 // The protagonist's talent progress. One entry per pawn that has talents, in id order.
+// A loose thing in the air or held up by a mind (docs/design/abilities.md). It has no ThingView meanwhile.
+struct FlungView {
+    Entity thing = kNoEntity;
+    DefId def;
+    DefId stuff;             // what it is made of, invalid for none
+    int count = 1;
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle, metres, z above sea level
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float qw = 1.0f, qx = 0.0f, qy = 0.0f, qz = 0.0f;  // from how it stands facing North
+    float wx = 0.0f, wy = 0.0f, wz = 0.0f;  // radians a second
+    float hx = 0.0f, hy = 0.0f, hz = 0.0f;  // half its size
+    float kg = 0.0f;
+    bool held = false;
+};
+
+// Somebody holding something with the mind now.
+struct MindGripView {
+    Entity caster = kNoEntity;
+    Entity what = kNoEntity;
+    DefId ability;
+    bool person = false;
+    uint8_t phase = 0;       // GripPhase: 0 straining to come loose, 1 held, 2 drawn back, 3 being set down
+    float phaseT = 0.0f;     // 0 to 1 through the strain or the draw
+    float holdLeft = 0.0f;   // real seconds at 1x
+    float holdMost = 0.0f;
+    float kg = 0.0f;
+    float half = 0.35f;      // about half its size, metres
+    float x = 0.0f, y = 0.0f, z = 0.0f;     // its middle
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;  // metres a second
+    float throwSpeed = 0.0f;
+};
+
+// What a person can do with a key (docs/design/abilities.md), for the bar.
+struct AbilityView {
+    struct One {
+        DefId def;
+        std::string name;
+        std::string label;
+        std::string description;
+        int slot = 0;
+        float psy = 0.0f;
+        float range = 0.0f;
+        float cooldownLeft = 0.0f;  // real seconds at 1x
+        float cooldownFrom = 0.0f;
+        bool ready = false;         // no wait and enough psy
+    };
+    Entity pawn = kNoEntity;
+    float psy = 0.0f;
+    float psyMost = 100.0f;
+    std::vector<One> known;
+    std::vector<std::string> granted;  // the developer's ticks: "ability:X", "talent:X", "power:X"
+};
+
 struct TalentView {
     Entity pawn = kNoEntity;
     int64_t xp = 0;
@@ -1685,6 +1739,11 @@ struct Snapshot {
     std::vector<PowerNetView> powerNets;   // by id - 1, see ThingView::powerNet
     std::vector<ResearchView> research;    // every project, in def order
     std::vector<TalentView> talents;       // see TalentView
+    std::vector<AbilityView> abilities;    // everyone with an ability or a developer's tick
+    std::vector<FlungView> flung;          // loose things in the air
+    std::vector<MindGripView> grips;       // held by a mind
+    bool freePsy = false;                  // developer: abilities cost nothing...
+    bool noAbilityWait = false;            // ...and need no waiting
     // Floors and filth, in cell order. Rewritten only when `floorChanges` / `filthChanges` goes up.
     std::vector<FloorView> floors;
     uint64_t floorChanges = ~0ULL;

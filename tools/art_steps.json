@@ -338,6 +338,13 @@
       "run": [{"commandlet": "SeeThroughArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "mind-art",
+      "what": "Telekinesis: bent air, outlines and the aim's flight path",
+      "inputs": ["game/Source/Rim3D/MindArtData.h"],
+      "makes": ["game/Content/Rim3D/Generated/Mind"],
+      "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],

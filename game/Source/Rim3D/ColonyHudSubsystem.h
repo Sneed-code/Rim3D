@@ -304,6 +304,8 @@ private:
 	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
 	void DrawDevSwitches(float Width);
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	/** A tick box for every ability, talent and power (ColonyHudDevAbilities.cpp, docs/design/abilities.md). */
+	void DrawDevAbilitiesPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	/** After a travel: nothing in the way of looking round. */
 	void CloseScreensOnArrival();
 	FString DevTravelWhyNot;

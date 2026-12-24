@@ -1600,6 +1600,25 @@ struct WaterOrderCommand {
     std::string item;
 };
 
+// Abilities of the mind (docs/design/abilities.md). Grant and Take are the developer's: `key` "ability:X", "talent:X" or
+// "power:X" given at once and taken back; Options: x 1 for no psy cost, y 1 for no waiting. Telekinesis: Grab lifts `target`
+// with the ability `key`; Aim says where it is wanted (x, y, z) and what the throw is aimed at (aimX, aimY, aimZ: a point, or
+// a direction when `open`; or the thing `target`); Throw hurls it (with a last aim), SetDown lowers it, Drop lets go.
+enum class AbilityAction : uint8_t { Grant, Take, Options, Grab, Aim, Throw, SetDown, Drop };
+struct AbilityCommand {
+    AbilityAction action = AbilityAction::Grab;
+    Entity pawn = kNoEntity;
+    std::string key;
+    Entity target = kNoEntity;
+    float x = 0.0f;
+    float y = 0.0f;
+    float z = 0.0f;
+    float aimX = 0.0f;
+    float aimY = 0.0f;
+    float aimZ = 0.0f;
+    bool open = false;
+};
+
 struct RoadCommand {
     RoadAction action = RoadAction::Plan;
     std::string kind;
@@ -1772,7 +1791,7 @@ using Command = std::variant<SpawnThingCommand, DestroyThingCommand, DamagePawnC
                              SquadCommand, CommanderCommand, AllyCommand, TradePersonCommand, StarshipCommand,
                              TravelToPointCommand, DevEventCommand, SetWorkSquareCommand, WireCommand, GliderCommand,
                              SlaveCommand,
-                             WaterOrderCommand, GatheringCommand>;
+                             WaterOrderCommand, GatheringCommand, AbilityCommand>;
 
 // A command as applied: `step` is the step (Sim::time().steps; the game second with the 48-minute
 // day) it was applied in. Failed commands are logged too.

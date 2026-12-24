@@ -1,5 +1,6 @@
 #include "PawnActor.h"
 
+#include "AbilitySubsystem.h"
 #include "Components/PointLightComponent.h"
 #include "SoundSubsystem.h"
 #include "FightSubsystem.h"
@@ -216,6 +217,13 @@ namespace
 	constexpr float PawnCrawlStill = 4.0f;
 	// Turning, a crawler's hands travel round its hips this far out (cm, at height 1): the clip plays to that path.
 	constexpr float PawnCrawlTurnReach = 35.0f;
+	/** Which way a pawn working with its mind faces (UAbilitySubsystem::GetFacing). */
+	bool PawnMindFacing(const UWorld* World, colony::Entity Thing, float& OutYaw)
+	{
+		const UAbilitySubsystem* Abilities = World ? World->GetSubsystem<UAbilitySubsystem>() : nullptr;
+		return Abilities && Abilities->GetFacing(Thing, OutYaw);
+	}
+
 	/** The player's body when this pawn is the colonist it drives, aiming a gun (not rolling, climbing or down). */
 	const AProtagonistPawn* PawnAimingPlayer(const UWorld* World, colony::Entity Thing, const colony::ThingView& View)
 	{
@@ -540,6 +548,12 @@ void ASimPawnActor::UpdateFromSim(const USimSubsystem& Bridge, const colony::Thi
 		// thrown: a stagger back must not turn the body round to face its own push (docs/design/body-motion.md).
 		const float Wanted = FMath::RadiansToDegrees(FMath::Atan2(Now.facingY, Now.facingX));
 		Yaw = bTeleported ? Wanted : FMath::FixedTurn(Yaw, Wanted, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
+		bHoldFacing = true;
+	}
+	else if (float MindYaw = 0.0f; !bRagdoll && !Now.downed && PawnMindFacing(GetWorld(), Thing, MindYaw))
+	{
+		// Working with its mind (docs/design/abilities.md): turned to what it holds, the player's own with the view.
+		Yaw = bTeleported ? MindYaw : FMath::FixedTurn(Yaw, MindYaw, PawnTurnRate * TurnDt * FMath::Max(Speed, 1));
 		bHoldFacing = true;
 	}
 	else if (const AProtagonistPawn* Aimer = PawnAimingPlayer(GetWorld(), Thing, Now))
@@ -7346,7 +7360,11 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 	RagdollSeconds += DeltaTime;
 	if (bLed && Speed > 0.0f)
 	{
-		if (bHeld && !bTossedInJaws)
+		if (bHeld && Now.mindHeld)
+		{
+			bTossedInJaws = true;  // let go of, it turns over as it flies like anything flung
+		}
+		else if (bHeld && !bTossedInJaws)
 		{
 			// Bitten across the middle: its head to whichever side of the jaws it is on already.
 			bTossedInJaws = true;
@@ -7371,7 +7389,7 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 		{
 			StruggleTossed(Now, DeltaTime, bHeld);
 		}
-		if (bHeld && !TalonsOf(Now))
+		if (bHeld && !Now.mindHeld && !TalonsOf(Now))
 		{
 			KeepThighsInLane(Bridge, Now, Middle, DeltaTime);  // last, over the kicking; a limp body's too
 		}
@@ -7422,7 +7440,7 @@ void ASimPawnActor::UpdateTossed(const USimSubsystem& Bridge, const colony::Thin
 
 const ASimPawnActor* ASimPawnActor::TalonsOf(const colony::ThingView& Now) const
 {
-	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
+	const USimPawnSubsystem* Pawns = Now.heldBy != colony::kNoEntity && !Now.mindHeld ? GetWorld()->GetSubsystem<USimPawnSubsystem>() : nullptr;
 	const ASimPawnActor* Bird = Pawns ? Pawns->FindPawn(Now.heldBy) : nullptr;
 	return Bird && Bird->GetHarpy().bOn ? Bird : nullptr;
 }
@@ -7474,6 +7492,36 @@ void ASimPawnActor::SteerTossed(const USimSubsystem& Bridge, const colony::Thing
 		const FVector Want = Going + Off * FMath::Min(Pull, 1.0f / DeltaTime);
 		Part.SetLinearVelocity(Want.GetClampedToMaxSize(PawnTossLeadSpeed), false);
 	};
+	if (bHeld && Now.mindHeld)
+	{
+		// Held by a mind (docs/design/abilities.md): nothing grips it anywhere. All of it is carried alike and hardly weighs
+		// anything, so arms, legs and head trail behind the way it is swung, drift on when it stops and slowly settle; the back
+		// leans over a little and the whole body turns lazily about. Its own kicking and clawing goes on top (StruggleTossed).
+		const FVector At = Hips->GetUnrealWorldTransform().GetLocation();
+		const FVector HipsGo = Hips->GetUnrealWorldVelocity();
+		const FVector Carry = (Going + (Middle - At) * FMath::Min(12.0f, 1.0f / DeltaTime)).GetClampedToMaxSize(PawnTossLeadSpeed) - HipsGo;
+		const FVector Weightless(0.0, 0.0, -GetWorld()->GetGravityZ() * 0.93 * DeltaTime);
+		const float Settle = FMath::Min(1.0f, 1.6f * DeltaTime);
+		const float Clock = TossSeconds * 0.55f + static_cast<float>(GetUniqueID() % 97);
+		const FVector Drift(FMath::PerlinNoise1D(Clock) * 0.9, FMath::PerlinNoise1D(Clock + 40.0f) * 0.9, 0.45 + FMath::PerlinNoise1D(Clock + 80.0f) * 0.8);
+		// Which way the back wants to lie: up, leaning away from where it is being carried.
+		const FVector Back = Chest && Chest->IsInstanceSimulatingPhysics() ? (Chest->GetUnrealWorldTransform().GetLocation() - At).GetSafeNormal() : FVector::UpVector;
+		const FVector Lean = (FVector::UpVector - Going.GetClampedToMaxSize(700.0) * 0.0009 + FVector(Drift.X, Drift.Y, 0.0) * 0.35).GetSafeNormal();
+		const FVector Right = FVector::CrossProduct(Back, Lean) * 1.5;
+		for (FBodyInstance* Part : Body->Bodies)
+		{
+			if (!Part || !Part->IsInstanceSimulatingPhysics())
+			{
+				continue;
+			}
+			const FVector Turn = FVector::CrossProduct(Right + Drift * 0.7, Part->GetUnrealWorldTransform().GetLocation() - At);
+			const FVector Relative = Part->GetUnrealWorldVelocity() - HipsGo;
+			// The hips are led; the rest follows by its joints and by most of the same push, a little late.
+			const double Share = Part == Hips ? 1.0 : 0.80;
+			Part->SetLinearVelocity(Carry * Share + Weightless + (Turn - Relative) * Settle, true);
+		}
+		return;
+	}
 	if (FVector Hold, Shoulders; bHeld && TalonsOf(Now) && TalonsOf(Now)->GetTalonHold(Hold, Shoulders))
 	{
 		// In a flyer's talons (docs/design/flight.md): a foot round each upper arm at the shoulder, where they are drawn; the
