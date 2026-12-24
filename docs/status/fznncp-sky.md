@@ -52,5 +52,7 @@ Fixed, each with a test:
     home first (docs/design/outland.md).
 32. In a loaded game the wreck of a Concord shuttle had its way in open to shots, so bullets struck elsewhere than in the game it was
     saved from.
+33. A fire on a wood floor or carpet never went out: the floor counted as fuel and only went once the fire was out. It burns away after
+    three hours now, as in RimWorld (docs/design/fire.md).
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
