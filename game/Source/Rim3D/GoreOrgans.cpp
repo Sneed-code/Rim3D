@@ -478,6 +478,18 @@ void GorePushRadial(UWorld* World, const FVector& At, float RadiusCm, float Spee
 // ---------------------------------------------------------------------------
 // The burst
 
+/** How much a trunk that bursts now may cost, 1 to 0.3: all of it for the first few, less and less when many burst within a couple of
+ *  seconds (a rocket into a crowd). Every one still comes apart; the later ones with fewer guts, scraps and sprays. */
+static float GoreBurstDetail(const UWorld& World)
+{
+	static TArray<TPair<TWeakObjectPtr<const UWorld>, double>> Recent;
+	const double Now = World.GetTimeSeconds();
+	Recent.RemoveAll([&World, Now](const TPair<TWeakObjectPtr<const UWorld>, double>& One) { return One.Key.Get() != &World || Now - One.Value > 2.0 || One.Value > Now; });
+	const int32 Before = Recent.Num();
+	Recent.Emplace(&World, Now);
+	return Before < 3 ? 1.0f : FMath::Max(0.3f, 1.0f - 0.14f * static_cast<float>(Before - 2));
+}
+
 int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes, const USkinnedMeshComponent* SkinMesh, const FVector& Centre,
 	const FVector& InUp, float BodyScale, float Strength, const FLinearColor& Skin, int32 Seed, colony::Entity Victim, bool bOrgans)
 {
@@ -498,6 +510,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		return AGoreGibActor::Burst(World, Centre, BodyScale, Strength, Skin, Seed, Victim);
 	}
 	FRandomStream Random(Seed);
+	const float Detail = GoreBurstDetail(*World);
 	const float S = FMath::Clamp(BodyScale, 0.5f, 1.5f);
 	const float Speed = FMath::Clamp(Strength, 0.8f, 1.6f) * FMath::Max(GoreCvarFloat(TEXT("Gore.GibSpeed"), 1.0f), 0.0f);
 	const FVector Up = InUp.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
@@ -520,7 +533,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	TArray<AGoreGibActor*> Slabs;
 	TArray<bool> Genital;
 	const int32 SlabCount = FMath::Clamp(GGoreSlabs.GetValueOnGameThread(), 0, 40);
-	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Skin, Slabs, Genital);
+	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Skin, Slabs, Genital, Detail);
 	for (int32 i = 0; i < Slabs.Num(); ++i)
 	{
 		AGoreGibActor* Slab = Slabs[i];
@@ -528,6 +541,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		// Big heavy pieces now (a band of trunk, 10 to 20 cm tall): they don't go as far as the old slabs and spin slower,
 		// and rest on their back or belly about half the trunk's depth up.
 		const float Thrown = Random.FRandRange(150.0f, 320.0f) * Speed;
+		Slab->SetWet(Detail > 0.6f);
 		Slab->Throw(Dir * Thrown, Spin(420.0f), Slab->GetRestHeight() > 0.0f ? Slab->GetRestHeight() : 10.0f * S, true);
 		AGoreGibActor::Track(Slab);
 		++Made;
@@ -570,6 +584,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		}
 		Gib->SetChunk(Mesh);
 		Gib->SetRestAxis(Axis);
+		Gib->SetWet(Detail > 0.6f);
 		// Heavier than the slabs: they don't go as far (most within 1 to 2.5 m).
 		Gib->Throw(Outward(Start) * Random.FRandRange(130.0f, 300.0f) * Speed, Spin(420.0f), Rest, true);
 		AGoreGibActor::Track(Gib);
@@ -577,7 +592,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	}
 
 	// 3. The intestines: ropes coiled where the belly was, flung out to uncoil and drape over the ground.
-	const int32 Ropes = FMath::Clamp(GGoreRopes.GetValueOnGameThread(), 0, 12);
+	const int32 Ropes = FMath::Clamp(FMath::RoundToInt32(static_cast<float>(GGoreRopes.GetValueOnGameThread()) * Detail), 0, 12);
 	for (int32 r = 0; r < Ropes; ++r)
 	{
 		// (sneed 2026-12-02: "more intestines": eight ropes, two of them the big gut, the small gut's ropes longer.)
@@ -612,17 +627,18 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	// 4. Small bits: scraps of meat and bone shards, far smaller than any organ (fist-sized meat lumps and the dark wet
 	// "offal" lumps read as a second stomach or kidney). More where the torso could not be cut into chunks. Their own
 	// sprays are left out: the burst's below are enough.
-	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, bSliced ? 8 : 22, /*bRibs=*/false, /*bOffal=*/false,
-		/*SizeScale=*/bSliced ? 0.45f : 0.7f, /*bSprays=*/false);
+	Made += AGoreGibActor::Burst(World, Centre, S, Strength, Skin, Seed + 7, Victim, FMath::Max(4, FMath::RoundToInt32((bSliced ? 16.0f : 22.0f) * Detail)), /*bRibs=*/bSliced, /*bOffal=*/false,
+		/*SizeScale=*/bSliced ? 0.5f : 0.7f, /*bSprays=*/false);
 
 	// 5. More blood: hard sprays all round and pools where the trunk lay.
 	if (UBloodSubsystem* Blood = World->GetSubsystem<UBloodSubsystem>(); Blood && Blood->IsReady())
 	{
 		// A huge splatter all round (sneed 2026-12-01: "there's no blood ... huge splatter when it explodes including blood
 		// puddle"): 18 hard blast sprays, each with its ground fan, evenly round the compass so no side is bare.
-		for (int32 i = 0; i < 18; ++i)
+		const int32 Sprays = FMath::Max(6, FMath::RoundToInt32(18.0f * Detail));
+		for (int32 i = 0; i < Sprays; ++i)
 		{
-			FVector Dir = FVector(FMath::Cos(i * 2.0f * PI / 18.0f), FMath::Sin(i * 2.0f * PI / 18.0f), 0.0f) + Random.GetUnitVector() * 0.35f;
+			FVector Dir = FVector(FMath::Cos(i * 2.0f * PI / Sprays), FMath::Sin(i * 2.0f * PI / Sprays), 0.0f) + Random.GetUnitVector() * 0.35f;
 			Dir.Z = FMath::Abs(Dir.Z) * 0.7f;
 			FBloodHit Hit;
 			Hit.At = Centre + Random.GetUnitVector() * 8.0f * S;
@@ -634,7 +650,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 			Hit.BleedSecondsWithoutSim = 1.5f;
 			Blood->AddHit(Hit);
 		}
-		for (int32 i = 0; i < 8; ++i)
+		for (int32 i = 0; i < FMath::RoundToInt32(8.0f * Detail); ++i)
 		{
 			FBloodHit Pool;
 			Pool.At = Centre + (Side * Random.FRandRange(-60.0f, 60.0f) + Front * Random.FRandRange(-60.0f, 60.0f)) * S;

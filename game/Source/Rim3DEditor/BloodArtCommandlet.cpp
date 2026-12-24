@@ -34,6 +34,8 @@
 #include "Materials/MaterialExpressionPreSkinnedPosition.h"
 #include "Materials/MaterialExpressionSaturate.h"
 #include "Materials/MaterialExpressionScalarParameter.h"
+#include "Materials/MaterialExpressionWorldPosition.h"
+#include "Materials/MaterialExpressionVertexNormalWS.h"
 #include "Materials/MaterialExpressionSubtract.h"
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
@@ -1283,6 +1285,33 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 	}
 
 	/**
+	 * A cut's normal into the world, by where the cut's own plane (P, cm) runs on the drawn surface: the mesh's tangents follow
+	 * another UV set (the body's), and hanging fibres and bones have none worth using.
+	 */
+	void BloodArtCutNormal(UMaterial* Material, UMaterialExpression* Bump, UMaterialExpression* P)
+	{
+		Material->bTangentSpaceNormal = false;
+		auto* World = BloodArtNode<UMaterialExpressionWorldPosition>(Material, -700, 620);
+		World->WorldPositionShaderOffset = WPT_CameraRelative;
+		auto* Normal = BloodArtNode<UMaterialExpressionVertexNormalWS>(Material, -700, 720);
+		auto* Turn = BloodArtNode<UMaterialExpressionCustom>(Material, -400, 550);
+		Turn->Description = TEXT("GoreCutWorldNormal");
+		Turn->OutputType = CMOT_Float3;
+		Turn->Code = TEXT("float2 px = ddx(P); float2 py = ddy(P); float3 wx = ddx(W); float3 wy = ddy(W);\n"
+			"float det = px.x * py.y - px.y * py.x;\n"
+			"if (abs(det) < 1e-12) { return normalize(N); }\n"
+			"float3 a = (wx * py.y - wy * px.y) / det; float3 b = (wy * px.x - wx * py.x) / det;\n"
+			"a -= N * dot(a, N); b -= N * dot(b, N);\n"
+			"return normalize(N * B.z + a / max(length(a), 1e-4) * B.x + b / max(length(b), 1e-4) * B.y);");
+		Turn->Inputs.Reset();
+		SkinArtInput(Turn, TEXT("P"), P);
+		SkinArtInput(Turn, TEXT("W"), World);
+		SkinArtInput(Turn, TEXT("N"), Normal);
+		SkinArtInput(Turn, TEXT("B"), Bump);
+		UMaterialEditingLibrary::ConnectMaterialProperty(Turn, TEXT(""), MP_Normal);
+	}
+
+	/**
 	 * M_GoreCut, the cut surface of a stump (GoreStump.cpp; sneed 2026-11-30: "low pixel ... i need realism detail"): every
 	 * pixel works out the tissue it shows from the cut's own plane in centimetres (UV0) and the tissue the mesh gives
 	 * (UV1), GoreCutShader.h: muscle cut across in bundles with fascia between them, lobules of fat, the dermis, the skin in
@@ -1313,6 +1342,14 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		BloodArtConnect(SkinBlue, TEXT(""), Skin, TEXT("B"));
 		auto* Vertex = BloodArtNode<UMaterialExpressionVertexColor>(Material, -1600, 300);
 		auto* VertexRGB = BloodArtMask(Material, -1400, 300, Vertex, TEXT(""), true, true, true, false);
+		auto* Pixel = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, -300);
+		Pixel->Description = TEXT("GoreCutPixelSize");
+		Pixel->OutputType = CMOT_Float1;
+		Pixel->Code = TEXT("return max(length(ddx(P)), length(ddy(P)));");
+		Pixel->Inputs.Reset();
+		SkinArtInput(Pixel, TEXT("P"), P);
+		auto* Seed = BloodArtNode<UMaterialExpressionConstant>(Material, -1400, -400);
+		Seed->R = 0.0f;
 		UMaterialExpressionCustom* Outputs[3] = {};
 		for (int32 Which = 0; Which < 3; ++Which)
 		{
@@ -1328,12 +1365,14 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
 			Out->R = static_cast<float>(Which);
 			SkinArtInput(Custom, TEXT("Out"), Out);
+			SkinArtInput(Custom, TEXT("Px"), Pixel);
+			SkinArtInput(Custom, TEXT("Seed"), Seed);
 			Outputs[Which] = Custom;
 		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
 		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		BloodArtCutNormal(Material, Outputs[2], P);
 		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
 		Specular->R = 0.45f;
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);
@@ -1379,6 +1418,15 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 		Part->Code = TEXT("return T.x > 2.5 ? float3(0.82, 0.76, 0.66) : (T.x > 0.5 ? float3(0.45, 0.40, 0.32) : float3(0.32, 0.026, 0.018));");
 		Part->Inputs.Reset();
 		SkinArtInput(Part, TEXT("T"), T);
+		auto* Pixel = BloodArtNode<UMaterialExpressionCustom>(Material, -1400, -300);
+		Pixel->Description = TEXT("GoreCutPixelSize");
+		Pixel->OutputType = CMOT_Float1;
+		Pixel->Code = TEXT("return max(length(ddx(P)), length(ddy(P)));");
+		Pixel->Inputs.Reset();
+		SkinArtInput(Pixel, TEXT("P"), P);
+		auto* Seed = BloodArtNode<UMaterialExpressionScalarParameter>(Material, -1400, -400);
+		Seed->ParameterName = TEXT("Seed");
+		Seed->DefaultValue = 0.0f;
 		UMaterialExpressionCustom* Outputs[3] = {};
 		for (int32 Which = 0; Which < 3; ++Which)
 		{
@@ -1394,12 +1442,14 @@ return max(float3(max(prev.r, paint), max(prev.g, saturate(paint * 4.0)), max(pr
 			auto* Out = BloodArtNode<UMaterialExpressionConstant>(Material, -1000, -200 + Which * 250);
 			Out->R = static_cast<float>(Which);
 			SkinArtInput(Custom, TEXT("Out"), Out);
+			SkinArtInput(Custom, TEXT("Px"), Pixel);
+			SkinArtInput(Custom, TEXT("Seed"), Seed);
 			Outputs[Which] = Custom;
 		}
 		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[0], TEXT(""), MP_BaseColor);
 		auto* Rough = BloodArtMask(Material, -400, 50, Outputs[1], TEXT(""), true, false, false, false);
 		UMaterialEditingLibrary::ConnectMaterialProperty(Rough, TEXT(""), MP_Roughness);
-		UMaterialEditingLibrary::ConnectMaterialProperty(Outputs[2], TEXT(""), MP_Normal);
+		BloodArtCutNormal(Material, Outputs[2], P);
 		auto* Specular = BloodArtNode<UMaterialExpressionConstant>(Material, -400, 400);
 		Specular->R = 0.45f;
 		UMaterialEditingLibrary::ConnectMaterialProperty(Specular, TEXT(""), MP_Specular);

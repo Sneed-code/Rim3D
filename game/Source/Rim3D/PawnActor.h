@@ -321,6 +321,12 @@ public:
 	/** Dismemberment (body-health.md part F): the limbs and head the sim says are gone (SeveredBits) are folded away on
 	 *  every mesh, and what hung on them is hidden. Only ever more: a body does not grow them back. */
 	void ApplySevered(uint16 Bits);
+	/** The wings in `Fresh` (SeveredBits) fold away and leave a raw, dripping stump on the back (flight.md "Losing a wing"). */
+	void ApplyTornWings(uint16 Fresh);
+	/** That wing itself, thrown clear with a burst of its feathers. */
+	void ThrowTornWing(uint16 Bit);
+	/** Feathers out of its wings, more for a harder blow. Nothing without wings. */
+	void SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff = false, bool bSharp = true) const;
 	uint16 GetSeveredShown() const { return SeveredShown; }
 	/** Artificial limbs (docs/design/artificial-limbs.md, PawnLimbs.cpp): the limb fitted in each slot (ThingView::limbTiers)
 	 *  drawn as a garment on the body's pose (SK_MHG_<Base>_Limb_<Def>_<L|R>), the natural limb's skin hidden under a
@@ -855,6 +861,7 @@ private:
 	int32 MeshTickGroup = -1;
 	int32 MeshTickCount = 0;
 	uint16 SeveredShown = 0;
+	bool bWingWhole = false;  // for a moment: a wing already folded away is read whole for the piece that flies off
 	int32 SeveredCaps = 0;
 	int32 StumpEndsMade = 0;
 	int32 SeveredStrandsMoved = 0;

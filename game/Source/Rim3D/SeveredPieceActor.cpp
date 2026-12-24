@@ -19,10 +19,12 @@
 #include "GroomComponent.h"
 
 #include "BloodSubsystem.h"
+#include "FeatherSprayActor.h"
 #include "GoreCut.h"
 #include "GoreGibActor.h"
 #include "GoreOrgans.h"
 #include "GoreStump.h"
+#include "HarpyArt.h"
 #include "MakeHumanAnimInstance.h"
 #include "MakeHumanArt.h"
 #include "PawnActor.h"
@@ -201,6 +203,15 @@ namespace
 		Hit.Mesh = Mesh;
 		Hit.BleedSecondsWithoutSim = Seconds;
 		Blood->AddHit(Hit);
+	}
+
+	/** The skin round the cut soaked with its blood (UBloodSubsystem::SoakCut). */
+	void SeveredSoak(UWorld* World, USkeletalMeshComponent* Skin, const FVector& At, const FVector& Outward, float RadiusCm, colony::Entity Victim)
+	{
+		if (UBloodSubsystem* Blood = World ? World->GetSubsystem<UBloodSubsystem>() : nullptr)
+		{
+			Blood->SoakCut(Skin, At, Outward, RadiusCm, Victim);
+		}
 	}
 
 	/** Every skinned mesh of the pawn: the mannequin, the MetaHuman or MakeHuman body, its clothes, its face. */
@@ -767,6 +778,149 @@ namespace
 		return Outline.bValid;
 	}
 
+	/** The wound of an authored stump end (tools/makehuman/mh_stumps.py: rings of points round the cut, UV1 the tissue: part and F, the
+	 *  share of the way out to the power 1.8) as it is drawn now: its edge and the height of its face, in the cut's frame. */
+	bool SeveredReadEnd(const USkeletalMeshComponent& Mesh, const FVector& At, const FVector& Out, const FVector& Front, FGoreOutline& Outline, TArray<int32>& OutWoundSlots)
+	{
+		Outline = FGoreOutline();
+		const USkeletalMesh* Asset = Mesh.GetSkeletalMeshAsset();
+		FSkeletalMeshRenderData* Data = Asset ? Asset->GetResourceForRendering() : nullptr;
+		if (!Data || Data->LODRenderData.Num() == 0 || FPlatformProperties::RequiresCookedData())
+		{
+			return false;
+		}
+		const FSkeletalMeshLODRenderData& Lod = Data->LODRenderData[0];
+		const FPositionVertexBuffer& Positions = Lod.StaticVertexBuffers.PositionVertexBuffer;
+		const FStaticMeshVertexBuffer& Surface = Lod.StaticVertexBuffers.StaticMeshVertexBuffer;
+		const FSkinWeightVertexBuffer& Weights = Lod.SkinWeightVertexBuffer;
+		const TArray<FMatrix44f>& InvRef = Asset->GetRefBasesInvMatrix();
+		const uint32 Count = Positions.GetNumVertices();
+		if (Count == 0 || !Positions.GetVertexData() || Weights.GetNumVertices() != Count || Surface.GetNumVertices() != Count || !Surface.GetTexCoordData() ||
+			Surface.GetNumTexCoords() < 2)
+		{
+			return false;
+		}
+		TArray<FVector3f> Shaped;
+		Shaped.SetNumUninitialized(Count);
+		for (uint32 V = 0; V < Count; ++V)
+		{
+			Shaped[V] = Positions.VertexPosition(V);
+		}
+		for (const TObjectPtr<UMorphTarget>& Morph : Asset->GetMorphTargets())
+		{
+			const float W = Morph ? Mesh.GetMorphTarget(Morph->GetFName()) : 0.0f;
+			if (FMath::Abs(W) < 0.01f || Morph->GetMorphLODModels().Num() == 0)
+			{
+				continue;
+			}
+			for (const FMorphTargetDelta& Delta : Morph->GetMorphLODModels()[0].Vertices)
+			{
+				if (Delta.SourceIdx < Count)
+				{
+					Shaped[Delta.SourceIdx] += Delta.PositionDelta * W;
+				}
+			}
+		}
+		TArray<FMatrix44f> Skin;
+		Skin.SetNum(InvRef.Num());
+		for (int32 b = 0; b < InvRef.Num(); ++b)
+		{
+			Skin[b] = InvRef[b] * FMatrix44f(Mesh.GetBoneTransform(b).ToMatrixWithScale());
+		}
+		const FVector X = SeveredStumpAhead(Out, Front);
+		const FVector Y = FVector::CrossProduct(Out, X);
+		constexpr int32 Bins = FGoreOutline::Bins;
+		constexpr int32 Rings = FGoreOutline::Rings;
+		int32 Had[Rings + 1][Bins] = {};
+		// Whichever way up the import left V: many points on the edge (F 1), one in the middle.
+		int32 AtOne = 0;
+		int32 AtNought = 0;
+		for (uint32 V = 0; V < Count; ++V)
+		{
+			const FVector2f Tissue = Surface.GetVertexUV(V, 1);
+			AtOne += FMath::Abs(Tissue.X) < 0.25f && Tissue.Y > 0.995f ? 1 : 0;
+			AtNought += FMath::Abs(Tissue.X) < 0.25f && Tissue.Y < 0.005f ? 1 : 0;
+		}
+		const bool bFlipped = AtNought > AtOne;
+		const TArray<FSkeletalMaterial>& Slots = Asset->GetMaterials();
+		const uint32 Influences = Weights.GetMaxBoneInfluences();
+		for (const FSkelMeshRenderSection& Section : Lod.RenderSections)
+		{
+			if (!Slots.IsValidIndex(Section.MaterialIndex) || !Slots[Section.MaterialIndex].MaterialSlotName.ToString().Contains(TEXT("StumpWound")))
+			{
+				continue;
+			}
+			OutWoundSlots.AddUnique(Section.MaterialIndex);
+			for (uint32 V = Section.BaseVertexIndex; V < Section.BaseVertexIndex + Section.NumVertices && V < Count; ++V)
+			{
+				const FVector2f Tissue = Surface.GetVertexUV(V, 1);
+				if (FMath::Abs(Tissue.X) > 0.25f)
+				{
+					continue;  // (the joint's end, the cord: islands on the face)
+				}
+				FVector3f P = FVector3f::ZeroVector;
+				float Total = 0.0f;
+				for (uint32 K = 0; K < Influences; ++K)
+				{
+					const float W = static_cast<float>(Weights.GetBoneWeight(V, K));
+					const uint32 Local = Weights.GetBoneIndex(V, K);
+					if (W <= 0.0f || static_cast<int32>(Local) >= Section.BoneMap.Num() || !Skin.IsValidIndex(Section.BoneMap[Local]))
+					{
+						continue;
+					}
+					P += FVector3f(Skin[Section.BoneMap[Local]].TransformPosition(Shaped[V])) * W;
+					Total += W;
+				}
+				if (Total <= 0.0f)
+				{
+					continue;
+				}
+				const FVector Rel = FVector(P / Total) - At;
+				const float High = static_cast<float>(FVector::DotProduct(Rel, Out));
+				const double Fx = FVector::DotProduct(Rel, X);
+				const double Fy = FVector::DotProduct(Rel, Y);
+				const float Share = FMath::Pow(FMath::Clamp(bFlipped ? 1.0f - Tissue.Y : Tissue.Y, 0.0f, 1.0f), 1.0f / 1.8f);
+				const int32 Ring = FMath::Clamp(FMath::RoundToInt32(Share * Rings), 0, Rings);
+				if (Ring == 0)
+				{
+					for (int32 b = 0; b < Bins; ++b)
+					{
+						Outline.Inner[0][b] += High;
+						++Had[0][b];
+					}
+					continue;
+				}
+				const double Theta = FMath::Atan2(Fy, Fx);
+				const int32 Bin = FMath::Clamp(FMath::FloorToInt32((Theta < 0.0 ? Theta + 2.0 * PI : Theta) / (2.0 * PI) * Bins), 0, Bins - 1);
+				Outline.Inner[Ring][Bin] += High;
+				++Had[Ring][Bin];
+				if (Ring == Rings)
+				{
+					Outline.Radius[Bin] += static_cast<float>(FMath::Sqrt(Fx * Fx + Fy * Fy));
+				}
+			}
+		}
+		for (int32 r = 0; r <= Rings; ++r)
+		{
+			for (int32 b = 0; b < Bins; ++b)
+			{
+				if (Had[r][b] == 0)
+				{
+					return false;  // not the rings this reads (an older stump end)
+				}
+				Outline.Inner[r][b] /= static_cast<float>(Had[r][b]);
+			}
+		}
+		for (int32 b = 0; b < Bins; ++b)
+		{
+			Outline.Radius[b] /= static_cast<float>(Had[Rings][b]);
+			Outline.Height[b] = Outline.Inner[Rings][b];
+		}
+		Outline.bInner = true;
+		Outline.bValid = true;
+		return true;
+	}
+
 	/** The body's side of a cut at `Bone` as the sever node will draw it (GoreCut::FlattenCut): per bone, the
 	 *  reference-to-world skinning matrix, and which bones are the piece's (the cut bone and all under it). */
 	bool SeveredBodySkinning(const USkinnedMeshComponent& Mesh, FName Bone, TArray<FMatrix44f>& OutSkin, TArray<bool>& OutInPiece)
@@ -1122,6 +1276,10 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 		return;
 	}
 	SeveredShown = static_cast<uint16>(SeveredShown | Fresh);
+	if ((Fresh & colony::kSeveredWings) != 0)
+	{
+		ApplyTornWings(Fresh);
+	}
 	TArray<USkinnedMeshComponent*> Skinned;
 	SeveredSkinned(*this, Skinned);
 	// What lies over the skin at a cut: clothes, never the body's own fur, tail or scales (a bare furry arm has no torn sleeve).
@@ -1196,6 +1354,26 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 			if (Skin && Skin->GetBoneIndex(Bone) != INDEX_NONE && SeveredCutFrame(*Skin, Bone, EndAt, EndAlong, EndFront))
 			{
 				SeveredDrip(GetWorld(), EndAt, EndAlong, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+				SeveredSoak(GetWorld(), Skin, EndAt, EndAlong, SeveredCapRadius(Bit) * GetBodyScale() * SeveredGirth(Skin, Bone, SeveredCapRadius(Bit)), Thing);
+				// Its wound torn afresh for this cut (GoreCutShapes.h), on the end's own edge and over its own face: no two cuts
+				// alike. The authored wound, the same on everyone, is then left out; its collar of skin stays.
+				FGoreOutline Edge;
+				TArray<int32> WoundSlots;
+				if (SeveredReadEnd(*AuthoredEnd, EndAt, EndAlong, EndFront, Edge, WoundSlots))
+				{
+					if (UProceduralMeshComponent* Torn = GoreMakeStump(this, Skin, Skin->GetParentBone(Bone), EndAt, EndAlong, EndFront, SeveredCapRadius(Bit) * GetBodyScale(),
+							SeveredStumpKind(Bit), GetSkinColour(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit), 1.0f, 0.0f, &Edge))
+					{
+						SeveredStumps.FindOrAdd(Bit).Add(Torn);
+						for (const int32 Slot : WoundSlots)
+						{
+							for (int32 LodIndex = 0; LodIndex < AuthoredEnd->GetNumLODs(); ++LodIndex)
+							{
+								AuthoredEnd->ShowMaterialSection(Slot, 0, false, LodIndex);
+							}
+						}
+					}
+				}
 			}
 		}
 		else
@@ -1230,6 +1408,7 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 				SeveredStumps.FindOrAdd(Bit).Add(Stump);
 				++SeveredCaps;
 				SeveredDrip(GetWorld(), At, Along, Skin, GSeveredDripSeconds.GetValueOnGameThread());
+				SeveredSoak(GetWorld(), Skin, At, Along, CapRadius, Thing);
 			}
 		}
 		// What hangs on a socket of it (a hat, horns, a held thing) or grows from it (hair) goes with it.
@@ -1262,6 +1441,75 @@ void ASimPawnActor::ApplySevered(uint16 Bits)
 			}
 		}
 	}
+}
+
+void ASimPawnActor::SprayFeathers(const FVector& At, const FVector& Dir, float Damage, bool bWingOff, bool bSharp) const
+{
+	if (HarpyWings)
+	{
+		AFeatherSprayActor::Spray(GetWorld(), *HarpyWings, At, Dir, Damage, bWingOff, bSharp);
+	}
+}
+
+void ASimPawnActor::ApplyTornWings(uint16 Fresh)
+{
+	if (!HarpyWings || !MakeHumanMesh)
+	{
+		return;
+	}
+	for (const uint16 Bit : {static_cast<uint16>(colony::kSeveredLeftWing), static_cast<uint16>(colony::kSeveredRightWing)})
+	{
+		const bool bLeft = Bit == colony::kSeveredLeftWing;
+		const FName Shoulder = bLeft ? TEXT("wing_01_l") : TEXT("wing_01_r");
+		const FName Next = bLeft ? TEXT("wing_02_l") : TEXT("wing_02_r");
+		if ((Fresh & Bit) == 0 || HarpyWings->GetBoneIndex(Shoulder) == INDEX_NONE || HarpyWings->GetBoneIndex(Next) == INDEX_NONE)
+		{
+			continue;
+		}
+		bWingWhole = true;  // where the shoulder stands, before it is folded in
+		PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+		const FVector Joint = HarpyWings->GetBoneLocation(Shoulder, EBoneSpaces::WorldSpace);
+		const FVector Out = (HarpyWings->GetBoneLocation(Next, EBoneSpaces::WorldSpace) - Joint).GetSafeNormal(UE_SMALL_NUMBER, -GetActorForwardVector());
+		bWingWhole = false;
+		const float Scale = GetBodyScale() * Harpy.WingSize;
+		const FVector At = Joint + Out * (2.5 * Scale);
+		if (UProceduralMeshComponent* Stump = GoreMakeStump(this, MakeHumanMesh, HarpyWingBone, At, Out, FVector::UpVector, 4.2f * Scale, EGoreStumpKind::TwoBones,
+				GetSkinColour(), static_cast<int32>(static_cast<uint32>(entt::to_integral(Thing)) * 31u + Bit)))
+		{
+			SeveredStumps.FindOrAdd(Bit).Add(Stump);
+			++SeveredCaps;
+		}
+		SeveredDrip(GetWorld(), At, Out, MakeHumanMesh, GSeveredDripSeconds.GetValueOnGameThread());
+		SeveredSoak(GetWorld(), MakeHumanMesh, Joint, Out, 4.2f * Scale, Thing);
+	}
+	PoseHarpyWings(HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold);
+}
+
+void ASimPawnActor::ThrowTornWing(uint16 Bit)
+{
+	const USkeletalMeshComponent* Skin = GetDecalMesh();
+	if (!HarpyWings || !Skin || !GetWorld())
+	{
+		return;
+	}
+	const bool bLeft = Bit == colony::kSeveredLeftWing;
+	const float Fold = HarpyWingFold < 0.0f ? HarpyWingsFolded : HarpyWingFold;
+	bWingWhole = true;
+	PoseHarpyWings(Fold);
+	const FVector Joint = HarpyWings->GetBoneLocation(bLeft ? TEXT("wing_01_l") : TEXT("wing_01_r"), EBoneSpaces::WorldSpace);
+	AGoreGibActor* Wing = GoreTearWing(GetWorld(), *HarpyWings, *Skin, bLeft, GetBodyScale(), GetSkinColour(), static_cast<int32>(entt::to_integral(Thing)) * 17 + Bit);
+	bWingWhole = false;
+	PoseHarpyWings(Fold);
+	const FVector Away = Wing ? (Wing->GetActorLocation() - Joint).GetSafeNormal(UE_SMALL_NUMBER, -GetActorForwardVector()) : -GetActorForwardVector();
+	if (Wing)
+	{
+		// Broad and light: it doesn't go far, and turns over slowly.
+		Wing->Throw(GetVelocity() * 0.5 + Away * FMath::FRandRange(120.0, 220.0) + FVector(0.0, 0.0, FMath::FRandRange(120.0, 220.0)),
+			FRotator(FMath::FRandRange(-160.0, 160.0), FMath::FRandRange(-200.0, 200.0), FMath::FRandRange(-160.0, 160.0)),
+			Wing->GetRestHeight() > 0.0f ? Wing->GetRestHeight() : 5.0f, true);
+		AGoreGibActor::Track(Wing);
+	}
+	SprayFeathers(Joint + Away * 20.0, Away + FVector(0.0, 0.0, 0.4), 40.0f, true, true);
 }
 
 USkeletalMeshComponent* ASimPawnActor::MakeStumpEnd(uint16 Bit)
@@ -1491,6 +1739,11 @@ int32 ASimPawnActor::BurstIntoGibs(float Overkill)
 
 ASeveredPieceActor* ASimPawnActor::SpawnSeveredPiece(uint16 Bit, const FVector* Fling)
 {
+	if ((Bit & colony::kSeveredWings) != 0)
+	{
+		ThrowTornWing(Bit);  // (an AGoreGibActor: it lies as long as gibs do)
+		return nullptr;
+	}
 	FName Bone;
 	FName End;
 	if (!GetWorld() || !Body || !SeveredBones(Bit, Bone, End) || Body->GetBoneIndex(Bone) == INDEX_NONE)

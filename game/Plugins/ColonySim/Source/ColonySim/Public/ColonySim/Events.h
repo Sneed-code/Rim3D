@@ -280,7 +280,7 @@ enum class EventType : uint8_t {
                        // place, `count` the TravelPoint's id, `amount` its world tile (-1 the colony's own map)
     // On its own wings (docs/design/flight.md): `thing` the flyer, `target` whom it is after or has, `message` "take off", "landed",
     // "dive", "dive to grab", "dive with weapon", "miss", "dodged", "lifted", "dropped", "kicked free", "let go", "stone" or
-    // "falls"; `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
+    // "falls"; "wing hurt" and "wing off" (`part` 0 left, 1 right, `amount` the damage, `def` its type); `amount` metres up (or a second, "lifted"); (x, y, z) where its feet are.
     PawnFlew,
     // Under a glider or a parachute (docs/design/gliders.md): `thing` who, `target` and `def` the glider, `message` "jumps", "opens",
     // "folds", "bump", "torn", "gives way", "lets go", "nothing to open", "falls", "slips", "water" or "landed"; `amount` metres up
