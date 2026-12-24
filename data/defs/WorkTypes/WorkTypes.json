@@ -97,7 +97,7 @@
   {
     "defName": "Hauling", "parent": "WorkTypeBase", "label": "haul", "title": "hauler", "naturalPriority": 300,
     "description": "Carry things to stockpiles and to where they are needed.",
-    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "LoadBoats", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "LayTable", "HangBunting", "DoBillsCremate"]
+    "workTags": ["ManualDumb", "Hauling"], "inPrototype": true, "tasks": ["Refuel", "LoadPods", "LoadBoats", "Strip", "HaulToStockpile", "UnloadBag", "HaulCorpses", "CarryToFacility", "GraveWork", "LayTable", "HangBunting", "DoBillsCremate", "FillPools"]
   },
   {
     "defName": "Concubine", "parent": "WorkTypeBase", "label": "concubine", "title": "concubine", "naturalPriority": 250, "source": "ours", "needsRole": true,

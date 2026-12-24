@@ -86,5 +86,15 @@
   {"defName": "TrainAnimal", "seconds": 8.867, "loop": false},
   {"defName": "Vomit", "seconds": 8.967, "loop": false},
   {"defName": "WhipStrokes", "seconds": 2.633, "loop": true},
-  {"defName": "WorkControls", "seconds": 9.167, "loop": true}
+  {"defName": "WorkControls", "seconds": 9.167, "loop": true},
+  {"defName": "SwimCrawl", "seconds": 3.467, "loop": true},
+  {"defName": "SwimBreast", "seconds": 3.867, "loop": true},
+  {"defName": "SwimBack", "seconds": 5.867, "loop": true},
+  {"defName": "SwimButterfly", "seconds": 3.867, "loop": true},
+  {"defName": "SwimTread", "seconds": 3.867, "loop": true},
+  {"defName": "SwimFloat", "seconds": 5.867, "loop": true},
+  {"defName": "PoolSitIn", "seconds": 7.633, "loop": false},
+  {"defName": "PoolPullOut", "seconds": 4.767, "loop": false},
+  {"defName": "PoolLadderIn", "seconds": 2.967, "loop": false},
+  {"defName": "PoolLadderOut", "seconds": 3.0, "loop": false}
 ]

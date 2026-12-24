@@ -255,6 +255,7 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::Fish:
         case JobType::CrewBoat:
         case JobType::LoadBoat:
+        case JobType::FillPool:
         case JobType::CarryToFacility:
             return true;
         default:

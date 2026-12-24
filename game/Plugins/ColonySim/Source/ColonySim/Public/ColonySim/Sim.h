@@ -133,6 +133,7 @@ class BoatSystem;
 class FishingSystem;
 struct FishHaul;
 struct WaterOrderCommand;
+class PoolSystem;
 class Burials;
 class GatheringSystem;
 class Facilities;
@@ -756,6 +757,8 @@ public:
     const BoatSystem& boats() const { return *boats_; }
     OilSystem& oil() { return *oil_; }  // tar patches, pipes, the refinery (docs/design/oil.md)
     const OilSystem& oil() const { return *oil_; }
+    PoolSystem& pools() { return *swimPools_; }  // swimming pools and swimmers (docs/design/pools.md)
+    const PoolSystem& pools() const { return *swimPools_; }
     bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
     Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
     const Burials& burials() const { return *burials_; }
@@ -1356,6 +1359,7 @@ private:
     std::unique_ptr<FishingSystem> fishing_;
     std::unique_ptr<BoatSystem> boats_;
     std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
+    std::unique_ptr<PoolSystem> swimPools_;  // docs/design/pools.md
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
     std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items

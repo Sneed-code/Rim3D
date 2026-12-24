@@ -80,6 +80,8 @@ enum class JobType : uint8_t {
     LayTable,          // carry meals or drink to the table of a gathering (docs/design/gatherings.md)
     HangBunting,       // put up one of its poles
     Attend,            // walk to somebody and look after them for a while (docs/design/concubines.md "The role")
+    FillPool,          // carry water by hand from a river or lake to a pool (docs/design/pools.md)
+    Last = FillPool    // the newest (saves and defs check against it): move it when one is added
 };
 
 COLONY_API const char* jobTypeName(JobType type);

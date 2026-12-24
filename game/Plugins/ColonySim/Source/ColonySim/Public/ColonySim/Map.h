@@ -645,6 +645,21 @@ public:
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
 
+    // Dug pools (docs/design/pools.md): a ground cell whose floor was dug out and tiled. Its bottom is a plane, `floor` metres
+    // high at the cell's middle and leaning by `slopeX` and `slopeY` a metre; the ground round it, whose edge stands at `rim`,
+    // stays as it was. heightAt gives the bottom there. PoolSystem sets and clears these; nothing else should.
+    struct PoolFloor {
+        float floor = 0.0f;
+        float slopeX = 0.0f;
+        float slopeY = 0.0f;
+        float rim = 0.0f;
+        bool operator==(const PoolFloor&) const = default;
+    };
+    bool hasPool(CellPos c) const { return c.level == 0 && !poolOf_.empty() && poolOf_[static_cast<size_t>(index(c))] != 0; }
+    const PoolFloor& poolFloor(CellPos c) const { return pools_[poolOf_[static_cast<size_t>(index(c))] - 1]; }  // only where hasPool
+    void setPool(CellPos c, const PoolFloor& pool);
+    void clearPool(CellPos c);
+
     // Water as a surface (docs/design/water.md). The height in metres of the water's surface over a
     // ground cell, NaN where there is none. Lakes, rivers and their shallow rims share one water
     // table on a generated map (kWaterTableShare of the top height, 13.2 m); water put down by hand
@@ -914,6 +929,9 @@ private:
     std::vector<MapRailExit> railExits_;
     std::vector<uint8_t> railGround_;
     size_t deckCount_ = 0;
+    std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
+    std::vector<PoolFloor> pools_;
+    std::vector<uint32_t> poolsFree_;  // places in pools_ let go
     std::vector<uint8_t> geyser_;  // 1 where a steam geyser vents
     std::vector<uint8_t> flowing_;  // 1 where the water moves (a river)
     std::vector<int16_t> flow_;     // per ground cell: x then y flow in cm/s; empty until a river is made

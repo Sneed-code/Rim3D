@@ -21,6 +21,7 @@
 #include "ColonySim/Thrown.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/RailDress.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/Weather.h"
 #include "ColonySim/Wires.h"
@@ -397,6 +398,36 @@ void MovementSystem::movePawns(entt::registry& reg, const Map& map) {
             }
             a.newVx = a.vx;
             a.newVy = a.vy;
+            continue;
+        }
+        // Swimming for fun (docs/design/pools.md): straight to where it swims to, whatever is walkable, or staying in place.
+        if (const Swim* swim = reg.try_get<Swim>(a.entity);
+            swim != nullptr && swim->phase != SwimPhase::Change && !reg.any_of<KnockedDown, Stunned, BodyMotion, Traverse, OffPole>(a.entity)) {
+            const Health* health = reg.try_get<Health>(a.entity);
+            const float full = mover.metresPerStep * (health != nullptr ? health->movingFactor : 1.0f);
+            const float gx = swim->toX - a.x;
+            const float gy = swim->toY - a.y;
+            const float left = std::sqrt(gx * gx + gy * gy);
+            const float pace = swimIsMove(swim->stroke) ? std::min(swim->pace, left) : std::min(full * swimStrokePace(swim->stroke), left * 0.2f + 0.002f);
+            float wantVx = left > 1.0e-3f ? gx / left * pace : 0.0f;
+            float wantVy = left > 1.0e-3f ? gy / left * pace : 0.0f;
+            // Speed comes and goes gently in the water.
+            const float ease = full * 0.012f;
+            const float ax = wantVx - a.vx;
+            const float ay = wantVy - a.vy;
+            const float change = std::sqrt(ax * ax + ay * ay);
+            if (change > ease && swim->phase == SwimPhase::Water) {
+                wantVx = a.vx + ax / change * ease;
+                wantVy = a.vy + ay / change * ease;
+            }
+            if (!swimmerFitsAt(map, a.x + wantVx, a.y + wantVy, 0.2f, 0)) {
+                wantVx = 0.0f;
+                wantVy = 0.0f;
+            }
+            a.newVx = wantVx;
+            a.newVy = wantVy;
+            mover.blockedSteps = 0;
+            mover.heldSteps = 0;
             continue;
         }
         // Working standing still, knocked down by a blast or stunned: it stays where it is. Others still steer around it.

@@ -35,6 +35,7 @@
 #include "ColonySim/Temperature.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Wires.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Traits.h"
 #include "ColonySim/TransportPods.h"
@@ -139,6 +140,9 @@ enum class JobStepKind : uint8_t {
     StowInBoat,       // the carried stack into the hold
     LayTableWork,     // set the carried food on the table of a gathering (GatherPrepJobs.cpp)
     HangBuntingWork,  // put a pole of bunting up
+    PoolScoop,        // fill the buckets at the bank (PoolJobs.cpp, pools.md)
+    PoolCarry,        // to the pool's edge with them
+    PoolPour,         // and empty them into it
     SpecialStep       // use the item, raise or mend the machine, meditate (SpecialWork.cpp)
 };
 
@@ -221,6 +225,7 @@ constexpr JobStepKind kJobsUseFacilitySteps[] = {JobStepKind::GotoCell, JobStepK
 constexpr JobStepKind kJobsStringWireSteps[] = {JobStepKind::GotoThing, JobStepKind::PickUp, JobStepKind::CarryToCell,
                                                 JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 static_assert(kWireFirstEndStep == 3, "the StringWire steps moved");
+constexpr JobStepKind kJobsFillPoolSteps[] = {JobStepKind::GotoCell, JobStepKind::PoolScoop, JobStepKind::PoolCarry, JobStepKind::PoolPour};
 constexpr JobStepKind kJobsWireWorkSteps[] = {JobStepKind::GotoCell, JobStepKind::WireAtEnd, JobStepKind::WireGoTo, JobStepKind::WireAtEnd};
 constexpr JobStepKind kJobsFishSteps[] = {JobStepKind::GotoCell, JobStepKind::FishWork};
 constexpr JobStepKind kJobsCrewBoatSteps[] = {JobStepKind::GotoCell, JobStepKind::BoardBoat};
@@ -316,6 +321,7 @@ JobsSteps jobsStepsOf(JobType type) {
         case JobType::GoOver: return {kJobsGoOverSteps, static_cast<int>(std::size(kJobsGoOverSteps))};
         case JobType::UseFacility: return {kJobsUseFacilitySteps, static_cast<int>(std::size(kJobsUseFacilitySteps))};
         case JobType::StringWire: return {kJobsStringWireSteps, static_cast<int>(std::size(kJobsStringWireSteps))};
+        case JobType::FillPool: return {kJobsFillPoolSteps, static_cast<int>(std::size(kJobsFillPoolSteps))};
         case JobType::WireWork: return {kJobsWireWorkSteps, static_cast<int>(std::size(kJobsWireWorkSteps))};
         case JobType::Fish: return {kJobsFishSteps, static_cast<int>(std::size(kJobsFishSteps))};
         case JobType::CrewBoat: return {kJobsCrewBoatSteps, static_cast<int>(std::size(kJobsCrewBoatSteps))};
@@ -384,6 +390,8 @@ bool jobHoldsStill(const Job& job) {
         case JobStepKind::WireAtEnd:
         case JobStepKind::FishWork:
         case JobStepKind::StowInBoat:
+        case JobStepKind::PoolScoop:
+        case JobStepKind::PoolPour:
         case JobStepKind::FuneralStand:
         case JobStepKind::PartyWork:
         case JobStepKind::SpecialStep:
@@ -473,6 +481,7 @@ const char* jobTypeName(JobType type) {
         case JobType::Fish: return "Fish";
         case JobType::CrewBoat: return "CrewBoat";
         case JobType::LoadBoat: return "LoadBoat";
+        case JobType::FillPool: return "FillPool";
         case JobType::Funeral: return "Funeral";
         case JobType::CutPlant: return "CutPlant";
         case JobType::HarvestPlant: return "HarvestPlant";
@@ -965,6 +974,7 @@ int JobSystem::reservationsOf(const Job& job, TargetKey out[kMaxReservations]) {
         case JobType::SeekShelter:
         case JobType::ExtinguishFire:  // colonists fight a fire together: nothing is reserved
         case JobType::StandBy:
+        case JobType::FillPool:  // several carry to one pool (PoolJobs.cpp)
             return 0;
     }
     return 0;
@@ -2550,6 +2560,10 @@ bool JobSystem::failCheck(Entity pawn, Job& job, std::string& why) {
     if (job.type == JobType::LayTable || job.type == JobType::HangBunting) {
         return failCheckGatherPrep(pawn, job, why);
     }
+
+    if (job.type == JobType::FillPool) {
+        return failCheckFillPool(pawn, job, why);
+    }
     if (job.type == JobType::GraveWork) {
         return failCheckGrave(pawn, job, why);
     }
@@ -2843,6 +2857,11 @@ JobSystem::StepResult JobSystem::runStep(Entity pawn, Job& job, std::string& why
             return layTableWork(pawn, job, why);
         case JobStepKind::HangBuntingWork:
             return hangBuntingWork(pawn, job, why);
+        case JobStepKind::PoolScoop:
+        case JobStepKind::PoolPour:
+            return poolBuckets(job, steps.steps[job.step] == JobStepKind::PoolPour);
+        case JobStepKind::PoolCarry:
+            return poolCarry(pawn, job, why);
         case JobStepKind::GraveDig:
             return graveWork(pawn, job, why);
         case JobStepKind::FuneralStand:
@@ -3388,6 +3407,7 @@ void JobSystem::endJob(Entity pawn, JobEnd end, const std::string& why) {
         mover.next = 0;
     }
     dropCarried(pawn);
+    reg.remove<Swim>(pawn);  // called out of the water: it walks or swims off as anyone does
     if ((job.type == JobType::DoBill || job.type == JobType::Operate) && end != JobEnd::Done) {
         returnIngredients(pawn, job);
     }

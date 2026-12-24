@@ -603,6 +603,25 @@
       "installedTo": "Rim3D_Codex/Fish_<Name>, then the codex-models and codex-art steps",
       "usedFor": "every caught fish (docs/design/fishing.md)",
       "reinstall": "project files 3rk0iu/boats-pack.tar.gz.part-*, or tools/boats/fish_prep.py on the downloaded scans"
+    },
+    {
+
+      "name": "CMU motion capture: swimming, getting in and out of a pool",
+      "source": "mocap.cs.cmu.edu, swimmers of subjects 79, 80, 125 and 126, and the climbing and sitting takes behind PoolClimbOut, PoolLadderUp, PoolLadderDown and EdgeSitKick (as FBX from huggingface.co/datasets/gbionics/cmu-fbx)",
+      "licence": "free for any use, commercial too (the database's own terms); credit: created with funding from NSF EIA-0196217",
+      "version": "2026-12-24",
+      "installedTo": "Mocap/clean/Swim*, PoolSitIn, PoolPullOut, PoolLadderIn and PoolLadderOut in the project files, imported like the other cleaned clips (assets/animations.json)",
+      "usedFor": "docs/design/pools.md \"The motions\"",
+      "reinstall": "tools/swim/swim_clips.py, tools/pools/pool_clips.py"
+    },
+    {
+      "name": "Swimming pool pieces and swimwear (our own models)",
+      "source": "tools/pools; surfaces start from Poly Haven and ambientCG scans (list in tools/pools/fetch_scans.py)",
+      "licence": "ours; the scans CC0",
+      "version": "2026-12-24",
+      "installedTo": "Rim3D_Codex/PL_* and assets/raw/pools (not in Git, in the project files puuo1a/pool-pack.tar.gz), then the codex-models, codex-art, garments-fit and makehuman-garments steps",
+      "usedFor": "docs/design/pools.md",
+      "reinstall": "unpack pool-pack.tar.gz, or run the scripts in tools/pools again"
     }
   ]
 }

@@ -16,6 +16,8 @@
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -994,6 +996,21 @@ private:
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
+	struct FPoolHold
+	{
+		colony::SwimStroke Move = colony::SwimStroke::None;  // the move it is at now
+		colony::PoolMove Rule;                               // the last one, kept: the sim it came from may go
+		FVector Origin = FVector::ZeroVector;                // the edge stones' top
+		FVector Ahead = FVector::ForwardVector;              // the way the clip faces
+		double Seconds = 0.0;
+		double Size = 1.0;
+		float Shown = 0.0f;   // the clip's weight
+		float Weight = 0.0f;
+	};
+	FPoolHold PoolHold;
+	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
+	void HoldPoolEdge(float GameDelta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -1249,6 +1266,9 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;

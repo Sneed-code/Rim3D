@@ -309,6 +309,10 @@ void USmokeTestSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		BuildOilPhases();
 	}
+	else if (TestName == TEXT("pool"))
+	{
+		BuildPoolPhases();
+	}
 	else if (TestName == TEXT("roads"))
 	{
 		BuildRoadsPhases();

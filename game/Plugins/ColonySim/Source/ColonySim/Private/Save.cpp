@@ -5,6 +5,7 @@
 #include "ColonySim/MechMoves.h"
 #include "ColonySim/MechWarfare.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Procgen.h"
 
 #include "ColonySim/Genes.h"
@@ -610,6 +611,9 @@ struct SaveEntity {
     std::optional<Slave> slave;             // section "prisoners" version 4 (slaves)
     std::optional<OilPart> oilPart;         // "oil" section
     std::optional<SaveTrapCatch> trapCatch;  // "waters" section
+    std::optional<PoolPart> poolPart;       // section "pools"
+    std::optional<Swim> swim;               // section "pools"
+    std::optional<SwimFresh> swimFresh;     // section "pools"
     std::optional<Fuel> fuel;               // "fuel" section (C11)
     std::optional<StoreIn> storeIn;         // "crafting" section (C14)
     std::optional<SaveRepair> repair;       // "repair" section (P4)
@@ -2499,7 +2503,7 @@ template <typename Ar>
 void saveWorkerPart(Ar& ar, SaveWorker& w) {
     Job& job = w.job;
     ar.value("job", job.type);
-    ar.require(job.type <= JobType::Attend, "the save file has a bad job");
+    ar.require(job.type <= JobType::Last, "the save file has a bad job");
     ar.require(job.type <= JobType::HarvestPlant || ar.version() >= 18, "the save file has a bad job");
     ar.require(job.type <= JobType::LayDown || ar.version() >= 10, "the save file has a bad job");
     ar.require(job.type <= JobType::Deconstruct || ar.version() >= 14, "the save file has a bad job");
@@ -5501,6 +5505,40 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("tox", r.gas.tox);
         });
     });
+    ar.section("pools", 1, [&] {  // swimming pools and swimmers (docs/design/pools.md)
+        saveParts(ar, "dug", e, &SaveEntity::poolPart, [&](PoolPart& p) {
+            bool known = !std::isnan(p.ground);  // not yet, dug since the last step
+            float ground = known ? p.ground : 0.0f;
+            ar.value("known", known);
+            ar.value("ground", ground);
+            ar.value("byHand", p.byHand);
+            ar.value("flip", p.flip);
+            ar.value("emptying", p.emptying);
+            p.ground = known ? ground : std::nanf("");
+        });
+        saveParts(ar, "swimmers", e, &SaveEntity::swim, [&](Swim& s) {
+            ar.value("phase", s.phase);
+            ar.value("stroke", s.stroke);
+            ar.require(s.phase <= SwimPhase::GetOut && static_cast<int>(s.stroke) < kSwimStrokes, "the save file has a bad swimmer");
+            ar.value("toX", s.toX);
+            ar.value("toY", s.toY);
+            ar.value("homeX", s.homeX);
+            ar.value("homeY", s.homeY);
+            ar.require(std::isfinite(s.toX) && std::isfinite(s.toY) && std::isfinite(s.homeX) && std::isfinite(s.homeY), "the save file has a bad swimmer");
+            ar.value("until", s.until);
+            ar.value("swum", s.swum);
+            ar.value("move", s.move);
+            ar.value("edgeX", s.edgeX);
+            ar.value("edgeY", s.edgeY);
+            ar.value("outX", s.outX);
+            ar.value("outY", s.outY);
+            ar.value("began", s.began);
+            ar.value("pace", s.pace);
+            ar.require(static_cast<int>(s.move) < kSwimStrokes && std::isfinite(s.edgeX) && std::isfinite(s.edgeY) && std::isfinite(s.pace),
+                       "the save file has a bad swimmer");
+        });
+        saveParts(ar, "fresh", e, &SaveEntity::swimFresh, [&](SwimFresh& s) { ar.value("until", s.until); });
+    });
     ar.section("oil", 1, [&] {
         d.oilSaved = true;
         ar.list("patches", d.oil.patches, [&](TarPatch& p) {
@@ -7453,6 +7491,15 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
         }
         out.bills = std::move(saved);
     }
+    if (const PoolPart* dug = reg.try_get<PoolPart>(e)) {
+        out.poolPart = *dug;
+    }
+    if (const Swim* swimmer = reg.try_get<Swim>(e)) {
+        out.swim = *swimmer;
+    }
+    if (const SwimFresh* fresh = reg.try_get<SwimFresh>(e)) {
+        out.swimFresh = *fresh;
+    }
     if (const OilPart* works = reg.try_get<OilPart>(e)) {
         out.oilPart = *works;
     }
@@ -8171,6 +8218,15 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
             }
             reg.emplace<FittedParts>(entity, std::move(fitted));
         }
+    }
+    if (e.poolPart) {
+        reg.emplace_or_replace<PoolPart>(entity, *e.poolPart);
+    }
+    if (e.swim) {
+        reg.emplace<Swim>(entity, *e.swim);
+    }
+    if (e.swimFresh) {
+        reg.emplace<SwimFresh>(entity, *e.swimFresh);
     }
     if (e.oilPart) {
         reg.emplace<OilPart>(entity, *e.oilPart);
@@ -9969,6 +10025,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
     if (!sim.gas_->restore(d.gas, error)) {
         return false;
     }
+    sim.swimPools_->refresh();  // the holes first, then the water in them
     if (!sim.flood_->restore(d.flood, error)) {
         return false;
     }

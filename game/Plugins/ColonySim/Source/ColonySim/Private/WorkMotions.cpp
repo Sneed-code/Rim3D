@@ -78,7 +78,7 @@ void motionTurned(float x, float y, float degrees, float& outX, float& outY) {
 }
 
 JobType motionJob(const std::string& name) {
-    for (int i = 0; i <= static_cast<int>(JobType::Attend); ++i) {
+    for (int i = 0; i <= static_cast<int>(JobType::Last); ++i) {
         if (name == jobTypeName(static_cast<JobType>(i))) {
             return static_cast<JobType>(i);
         }

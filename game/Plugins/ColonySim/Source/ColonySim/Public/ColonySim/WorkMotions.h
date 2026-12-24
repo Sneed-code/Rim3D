@@ -82,7 +82,8 @@ struct WorkMotion {
     int talking = -1;               // 1 only while it talks with someone, 0 only while it doesn't
     // Not picked by a job but by what the pawn is in: "sheltering" (cowering in an alarm's shelter), "carrying" (getting a
     // body onto its back; backwards when it lays one down), "couple" (two who are together on one couch), "petting"
-    // (a dog or cat came to it for that; `apart` from its middle line). Empty: none.
+    // (a dog or cat came to it for that; `apart` from its middle line), or the stroke it swims by its name
+    // (swimStrokeName in Pools.h). Empty: none.
     std::string when;
     // Or by what it has in it, while it stands idle: one of these Hediffs at `fromSeverity` or more. `every` above 0: only
     // once in that many game seconds (being sick), each pawn at its own moment.

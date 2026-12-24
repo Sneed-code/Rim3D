@@ -17,6 +17,7 @@
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/Oil.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Power.h"
 
 #include <algorithm>
@@ -197,6 +198,10 @@ Entity Things::make(DefId defId, int stackCount) {
             }
             if (def.has("fishTrap")) {
                 registry_.emplace<TrapCatch>(thing);  // Fishing.h
+            }
+
+            if (def.flag("building.dugPool")) {
+                registry_.emplace<PoolPart>(thing);  // Pools.h
             }
             if (def.has("trap")) {
                 registry_.emplace<Trap>(thing);

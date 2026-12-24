@@ -1665,6 +1665,76 @@
       "loop": true,
       "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRubPartner 0.0-end s.",
       "source": "project files Mocap/clean/PairShoulderRubB/PairShoulderRubB.fbx"
+    },
+    {
+      "name": "SwimCrawl",
+      "fbx": "game/Saved/Mocap/SwimCrawl/SwimCrawl.fbx",
+      "loop": true,
+      "comment": "Front crawl. Recorded swimmer, Carnegie Mellon capture 125_06 (3.467 s from 24.0 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimCrawl/SwimCrawl.fbx"
+    },
+    {
+      "name": "SwimBreast",
+      "fbx": "game/Saved/Mocap/SwimBreast/SwimBreast.fbx",
+      "loop": true,
+      "comment": "Breaststroke. Recorded swimmer, Carnegie Mellon capture 126_03 (3.867 s from 5.83 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimBreast/SwimBreast.fbx"
+    },
+    {
+      "name": "SwimBack",
+      "fbx": "game/Saved/Mocap/SwimBack/SwimBack.fbx",
+      "loop": true,
+      "comment": "Backstroke. Recorded swimmer, Carnegie Mellon capture 126_01 (5.867 s from 11.2 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimBack/SwimBack.fbx"
+    },
+    {
+      "name": "SwimButterfly",
+      "fbx": "game/Saved/Mocap/SwimButterfly/SwimButterfly.fbx",
+      "loop": true,
+      "comment": "Butterfly. Recorded swimmer, Carnegie Mellon capture 126_06 (3.867 s from 15.43 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimButterfly/SwimButterfly.fbx"
+    },
+    {
+      "name": "SwimTread",
+      "fbx": "game/Saved/Mocap/SwimTread/SwimTread.fbx",
+      "loop": true,
+      "comment": "Treading water: the breaststroke's own kick and pull, upright. Recorded swimmer, Carnegie Mellon capture 126_03 (3.867 s from 5.83 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimTread/SwimTread.fbx"
+    },
+    {
+      "name": "SwimFloat",
+      "fbx": "game/Saved/Mocap/SwimFloat/SwimFloat.fbx",
+      "loop": true,
+      "comment": "Floating on the back, from the backstroke with most of its movement taken out. Recorded swimmer, Carnegie Mellon capture 126_01 (5.867 s from 11.2 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimFloat/SwimFloat.fbx"
+    },
+    {
+      "name": "PoolSitIn",
+      "fbx": "game/Saved/Mocap/PoolSitIn/PoolSitIn.fbx",
+      "loop": false,
+      "comment": "Sits down on a pool's edge, dangles the feet and slips in. Recorded, Carnegie Mellon captures 14_29 (EdgeSitKick) and the treading swimmer, with SitDown, laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolSitIn/PoolSitIn.fbx"
+    },
+    {
+      "name": "PoolPullOut",
+      "fbx": "game/Saved/Mocap/PoolPullOut/PoolPullOut.fbx",
+      "loop": false,
+      "comment": "Pulls itself out of a pool over the edge and stands up. Recorded, Carnegie Mellon capture 81_14 (PoolClimbOut), with StandFromKneel, laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolPullOut/PoolPullOut.fbx"
+    },
+    {
+      "name": "PoolLadderIn",
+      "fbx": "game/Saved/Mocap/PoolLadderIn/PoolLadderIn.fbx",
+      "loop": false,
+      "comment": "Backwards down a pool's ladder. Recorded, Carnegie Mellon (PoolLadderDown), laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolLadderIn/PoolLadderIn.fbx"
+    },
+    {
+      "name": "PoolLadderOut",
+      "fbx": "game/Saved/Mocap/PoolLadderOut/PoolLadderOut.fbx",
+      "loop": false,
+      "comment": "Up a pool's ladder and between its rails onto the stone. Recorded, Carnegie Mellon capture 143_37 (PoolLadderUp), laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolLadderOut/PoolLadderOut.fbx"
     }
   ],
   "sets": [

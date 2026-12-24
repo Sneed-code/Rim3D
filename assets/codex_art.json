@@ -11576,6 +11576,71 @@
    "def": "MassageTable",
    "turn": "none",
    "keepOrigin": true
+  },
+  "PL_Coping_A": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_B": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_C": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutBoth": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutLeft": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Coping_CutRight": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Corner_In": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Corner_Out": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Drain": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Inlet": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Ladder": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Skimmer": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
+  },
+  "PL_Steps": {
+   "kind": "building",
+   "keepOrigin": true,
+   "sharedSlots": "PL_Textures"
   }
  },
  "buildings": [
@@ -33510,6 +33575,175 @@
     "fbx": "assets/raw/codex/MassageTable/MassageTable_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/MassageTable",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_A",
+    "fbx": "assets/raw/codex/PL_Coping_A/PL_Coping_A_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_B",
+    "fbx": "assets/raw/codex/PL_Coping_B/PL_Coping_B_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_C",
+    "fbx": "assets/raw/codex/PL_Coping_C/PL_Coping_C_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutBoth",
+    "fbx": "assets/raw/codex/PL_Coping_CutBoth/PL_Coping_CutBoth_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutLeft",
+    "fbx": "assets/raw/codex/PL_Coping_CutLeft/PL_Coping_CutLeft_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Coping_CutRight",
+    "fbx": "assets/raw/codex/PL_Coping_CutRight/PL_Coping_CutRight_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Corner_In",
+    "fbx": "assets/raw/codex/PL_Corner_In/PL_Corner_In_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Corner_Out",
+    "fbx": "assets/raw/codex/PL_Corner_Out/PL_Corner_Out_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Drain",
+    "fbx": "assets/raw/codex/PL_Drain/PL_Drain_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Inlet",
+    "fbx": "assets/raw/codex/PL_Inlet/PL_Inlet_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Ladder",
+    "fbx": "assets/raw/codex/PL_Ladder/PL_Ladder_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Skimmer",
+    "fbx": "assets/raw/codex/PL_Skimmer/PL_Skimmer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "PoolBasin",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "PL_Steps",
+    "fbx": "assets/raw/codex/PL_Steps/PL_Steps_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/PL_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Pools/Materials",
     "normalOpenGL": true,
     "nanite": true
    }
