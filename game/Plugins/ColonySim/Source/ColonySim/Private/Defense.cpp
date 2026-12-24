@@ -238,6 +238,29 @@ bool DefenseSystem::canSee(const Position& pos, float height, Entity target, flo
     return hit.kind == ProjectileHitKind::None;
 }
 
+bool DefenseSystem::enemyGunCovers(const Position& at) const {
+    if (peace_) {
+        return false;
+    }
+    constexpr float kChestM = 1.2f;
+    const entt::registry& reg = things_.registry();
+    for (const auto [e, rig, turret, thing, pos] : reg.view<const Rigged, const Turret, const Thing, const Position>().each()) {
+        (void)turret;
+        const DefenseModel::TurretInfo* info = model_->turret(thing.def);
+        if (info == nullptr || !info->valid || pos.level != at.level || (allied_ && allied_(rig.side)) || !things_.spawned(e) ||
+            rig.source == kNoEntity || !things_.spawned(rig.source) || things_.holed(rig.source)) {
+            continue;
+        }
+        const float d = defenseDistance(pos.x, pos.y, at.x, at.y);
+        if (d <= info->stats.range && d >= info->stats.minRange &&
+            combat_.trace(pos.x, pos.y, map_.heightAt(pos.x, pos.y) + info->muzzleHeight, at.x, at.y, map_.heightAt(at.x, at.y) + kChestM,
+                          pos.level, kNoEntity, cellOf(pos), false).kind == ProjectileHitKind::None) {
+            return true;
+        }
+    }
+    return false;
+}
+
 Entity DefenseSystem::pickTarget(const Position& pos, float range, float minRange, float height, FactionId side) const {
     Entity best = kNoEntity;
     float bestDistance = range + 1.0f;
