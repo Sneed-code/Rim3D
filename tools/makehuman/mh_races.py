@@ -10,6 +10,7 @@ them moves the ball as one piece.
 
     python tools/makehuman/mh_races.py <MakeHuman data folder>     (needs numpy; the folder is mh_data.py's or MakeHuman's own)"""
 import gzip
+import json
 import os
 import sys
 
@@ -308,6 +309,53 @@ def morph(race, part):
     return "Race" + race.capitalize() + part.capitalize()
 
 
+FINGERS = ("index", "middle", "ring", "pinky")
+
+
+def reach(human, race, sex, made=None):
+    """What the skeleton does of a race's arms, hands and feet, or a fist would close where a human's fingers bend: how far out
+    the shoulder joint sits (metres), and the arms' and fingers' length and the hands' and feet's size, times a human's.
+    creator.json's "races" and RaceArt.h hold these numbers; mh_build_keys.races_carry takes them out of the shapes."""
+    p = mh_builds.metres(human.rest + human.macro(**mh_builds.BASE[sex]))
+    made = made or shapes(human, race, sex)
+
+    def joint(name, part=None):
+        at = human.joint_verts[name + "_l"]
+        return p[at].mean(0) + (made[part][at].mean(0) if part else 0.0)
+
+    def size(pairs, part):
+        """How much longer the lines between joints got, all together."""
+        old = sum(np.linalg.norm(joint(b) - joint(a)) for a, b in pairs)
+        return sum(np.linalg.norm(joint(b, part) - joint(a, part)) for a, b in pairs) / old
+    hand = size([("hand", f + "_01") for f in FINGERS], "hands")
+    fingers = size([(f + "_01", f + "_02") for f in FINGERS] + [(f + "_02", f + "_03") for f in FINGERS], "hands")
+    out = {"arm": abs(joint("upperarm", "body")[0]) - abs(joint("upperarm")[0]),
+           "armLength": size([("upperarm", "lowerarm"), ("lowerarm", "hand")], "body"),
+           "hand": hand, "finger": fingers / hand, "foot": size([("foot", "ball")], "feet")}
+    plain = {"arm": 0.0, "armLength": 1.0, "hand": 1.0, "finger": 1.0, "foot": 1.0}
+    return {k: round(float(v), 4) if abs(v - plain[k]) > 0.004 else plain[k] for k, v in out.items()}
+
+
+def write_config(human, path=os.path.join(HERE, "creator.json")):
+    """The races' shapes and what the skeleton does of them, in the creator's own list of morphs."""
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    config = json.loads(text)
+    for base in config["bases"]:
+        sex = "f" if base["name"] == "CreatorFemale" else "m"
+        morphs = {k: v for k, v in base["morphs"].items() if not k.startswith("Race")}
+        base["config"]["races"] = {}
+        for race in RACES:
+            made = shapes(human, race, sex)
+            for part in made:
+                if os.path.exists(os.path.join(OUT, f"{sex}_{race}_{part}.target.gz")):
+                    morphs[morph(race, part)] = {"targets": {f"{{races}}/{sex}_{race}_{part}": 1.0}}
+            base["config"]["races"]["Race" + race.capitalize()] = reach(human, race, sex, made)
+        base["morphs"] = morphs
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(config, indent=2) + ("\n" if text.endswith("\n") else ""))
+
+
 def main(data):
     human = mh_builds.Human(data)
     os.makedirs(OUT, exist_ok=True)
@@ -326,6 +374,7 @@ def main(data):
                 with gzip.GzipFile(name, "wb", mtime=0) as f:
                     f.write(("# Rim3D race shape, tools/makehuman/mh_races.py\n" + text).encode())
                 print(os.path.basename(name), len(at), "points, up to %.1f cm" % (np.linalg.norm(d, axis=1).max() * 100))
+    write_config(human)
 
 
 if __name__ == "__main__":

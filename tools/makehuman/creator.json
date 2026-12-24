@@ -194,7 +194,58 @@
             0.0074
           ]
         },
-        "smooth_outline": true
+        "smooth_outline": true,
+        "races": {
+          "RaceOrc": {
+            "arm": 0.0118,
+            "armLength": 1.1247,
+            "hand": 1.1922,
+            "finger": 0.9413,
+            "foot": 1.121
+          },
+          "RaceImp": {
+            "arm": 0.0,
+            "armLength": 0.9527,
+            "hand": 1.0873,
+            "finger": 1.4464,
+            "foot": 1.1236
+          },
+          "RaceDrow": {
+            "arm": 0.0,
+            "armLength": 0.9645,
+            "hand": 1.0,
+            "finger": 1.4378,
+            "foot": 1.0
+          },
+          "RaceDelver": {
+            "arm": 0.0118,
+            "armLength": 1.0896,
+            "hand": 1.3321,
+            "finger": 0.9954,
+            "foot": 1.1037
+          },
+          "RaceAsh": {
+            "arm": 0.0,
+            "armLength": 1.0,
+            "hand": 1.0,
+            "finger": 1.2914,
+            "foot": 1.0
+          },
+          "RaceWar": {
+            "arm": 0.016,
+            "armLength": 1.0,
+            "hand": 1.0873,
+            "finger": 1.0,
+            "foot": 1.0
+          },
+          "RaceFrost": {
+            "arm": 0.0084,
+            "armLength": 1.0,
+            "hand": 1.1397,
+            "finger": 1.0,
+            "foot": 1.1555
+          }
+        }
       },
       "morphs": {
         "Masculine": {
@@ -5199,6 +5250,146 @@
           "targets": {
             "{builds}/f_bigboned": 1.0
           }
+        },
+        "RaceOrcHead": {
+          "targets": {
+            "{races}/f_orc_head": 1.0
+          }
+        },
+        "RaceOrcBody": {
+          "targets": {
+            "{races}/f_orc_body": 1.0
+          }
+        },
+        "RaceOrcHands": {
+          "targets": {
+            "{races}/f_orc_hands": 1.0
+          }
+        },
+        "RaceOrcFeet": {
+          "targets": {
+            "{races}/f_orc_feet": 1.0
+          }
+        },
+        "RaceImpHead": {
+          "targets": {
+            "{races}/f_imp_head": 1.0
+          }
+        },
+        "RaceImpBody": {
+          "targets": {
+            "{races}/f_imp_body": 1.0
+          }
+        },
+        "RaceImpHands": {
+          "targets": {
+            "{races}/f_imp_hands": 1.0
+          }
+        },
+        "RaceImpFeet": {
+          "targets": {
+            "{races}/f_imp_feet": 1.0
+          }
+        },
+        "RaceImpEars": {
+          "targets": {
+            "{races}/f_imp_ears": 1.0
+          }
+        },
+        "RaceDrowHead": {
+          "targets": {
+            "{races}/f_drow_head": 1.0
+          }
+        },
+        "RaceDrowBody": {
+          "targets": {
+            "{races}/f_drow_body": 1.0
+          }
+        },
+        "RaceDrowHands": {
+          "targets": {
+            "{races}/f_drow_hands": 1.0
+          }
+        },
+        "RaceDrowFeet": {
+          "targets": {
+            "{races}/f_drow_feet": 1.0
+          }
+        },
+        "RaceDrowEars": {
+          "targets": {
+            "{races}/f_drow_ears": 1.0
+          }
+        },
+        "RaceDelverHead": {
+          "targets": {
+            "{races}/f_delver_head": 1.0
+          }
+        },
+        "RaceDelverBody": {
+          "targets": {
+            "{races}/f_delver_body": 1.0
+          }
+        },
+        "RaceDelverHands": {
+          "targets": {
+            "{races}/f_delver_hands": 1.0
+          }
+        },
+        "RaceDelverFeet": {
+          "targets": {
+            "{races}/f_delver_feet": 1.0
+          }
+        },
+        "RaceAshHead": {
+          "targets": {
+            "{races}/f_ash_head": 1.0
+          }
+        },
+        "RaceAshBody": {
+          "targets": {
+            "{races}/f_ash_body": 1.0
+          }
+        },
+        "RaceAshHands": {
+          "targets": {
+            "{races}/f_ash_hands": 1.0
+          }
+        },
+        "RaceWarHead": {
+          "targets": {
+            "{races}/f_war_head": 1.0
+          }
+        },
+        "RaceWarBody": {
+          "targets": {
+            "{races}/f_war_body": 1.0
+          }
+        },
+        "RaceWarHands": {
+          "targets": {
+            "{races}/f_war_hands": 1.0
+          }
+        },
+        "RaceFrostHead": {
+          "targets": {
+            "{races}/f_frost_head": 1.0
+          }
+        },
+        "RaceFrostBody": {
+          "targets": {
+            "{races}/f_frost_body": 1.0
+          }
+        },
+        "RaceFrostHands": {
+          "targets": {
+            "{races}/f_frost_hands": 1.0
+          }
+        },
+        "RaceFrostFeet": {
+          "targets": {
+            "{races}/f_frost_feet": 1.0
+          }
         }
       }
     },
@@ -5391,7 +5582,58 @@
             0.008
           ]
         },
-        "smooth_outline": true
+        "smooth_outline": true,
+        "races": {
+          "RaceOrc": {
+            "arm": 0.0118,
+            "armLength": 1.1048,
+            "hand": 1.152,
+            "finger": 0.9526,
+            "foot": 1.1013
+          },
+          "RaceImp": {
+            "arm": 0.0,
+            "armLength": 0.9603,
+            "hand": 1.0691,
+            "finger": 1.3618,
+            "foot": 1.1044
+          },
+          "RaceDrow": {
+            "arm": 0.0,
+            "armLength": 0.9702,
+            "hand": 1.0,
+            "finger": 1.3486,
+            "foot": 1.0
+          },
+          "RaceDelver": {
+            "arm": 0.0118,
+            "armLength": 1.0754,
+            "hand": 1.2627,
+            "finger": 1.0,
+            "foot": 1.0868
+          },
+          "RaceAsh": {
+            "arm": 0.0,
+            "armLength": 1.0,
+            "hand": 1.0,
+            "finger": 1.2321,
+            "foot": 1.0
+          },
+          "RaceWar": {
+            "arm": 0.016,
+            "armLength": 1.0,
+            "hand": 1.0691,
+            "finger": 1.0,
+            "foot": 1.0
+          },
+          "RaceFrost": {
+            "arm": 0.0084,
+            "armLength": 1.0,
+            "hand": 1.1105,
+            "finger": 1.0,
+            "foot": 1.1302
+          }
+        }
       },
       "morphs": {
         "Feminine": {
@@ -10379,6 +10621,146 @@
         "BigBoned": {
           "targets": {
             "{builds}/m_bigboned": 1.0
+          }
+        },
+        "RaceOrcHead": {
+          "targets": {
+            "{races}/m_orc_head": 1.0
+          }
+        },
+        "RaceOrcBody": {
+          "targets": {
+            "{races}/m_orc_body": 1.0
+          }
+        },
+        "RaceOrcHands": {
+          "targets": {
+            "{races}/m_orc_hands": 1.0
+          }
+        },
+        "RaceOrcFeet": {
+          "targets": {
+            "{races}/m_orc_feet": 1.0
+          }
+        },
+        "RaceImpHead": {
+          "targets": {
+            "{races}/m_imp_head": 1.0
+          }
+        },
+        "RaceImpBody": {
+          "targets": {
+            "{races}/m_imp_body": 1.0
+          }
+        },
+        "RaceImpHands": {
+          "targets": {
+            "{races}/m_imp_hands": 1.0
+          }
+        },
+        "RaceImpFeet": {
+          "targets": {
+            "{races}/m_imp_feet": 1.0
+          }
+        },
+        "RaceImpEars": {
+          "targets": {
+            "{races}/m_imp_ears": 1.0
+          }
+        },
+        "RaceDrowHead": {
+          "targets": {
+            "{races}/m_drow_head": 1.0
+          }
+        },
+        "RaceDrowBody": {
+          "targets": {
+            "{races}/m_drow_body": 1.0
+          }
+        },
+        "RaceDrowHands": {
+          "targets": {
+            "{races}/m_drow_hands": 1.0
+          }
+        },
+        "RaceDrowFeet": {
+          "targets": {
+            "{races}/m_drow_feet": 1.0
+          }
+        },
+        "RaceDrowEars": {
+          "targets": {
+            "{races}/m_drow_ears": 1.0
+          }
+        },
+        "RaceDelverHead": {
+          "targets": {
+            "{races}/m_delver_head": 1.0
+          }
+        },
+        "RaceDelverBody": {
+          "targets": {
+            "{races}/m_delver_body": 1.0
+          }
+        },
+        "RaceDelverHands": {
+          "targets": {
+            "{races}/m_delver_hands": 1.0
+          }
+        },
+        "RaceDelverFeet": {
+          "targets": {
+            "{races}/m_delver_feet": 1.0
+          }
+        },
+        "RaceAshHead": {
+          "targets": {
+            "{races}/m_ash_head": 1.0
+          }
+        },
+        "RaceAshBody": {
+          "targets": {
+            "{races}/m_ash_body": 1.0
+          }
+        },
+        "RaceAshHands": {
+          "targets": {
+            "{races}/m_ash_hands": 1.0
+          }
+        },
+        "RaceWarHead": {
+          "targets": {
+            "{races}/m_war_head": 1.0
+          }
+        },
+        "RaceWarBody": {
+          "targets": {
+            "{races}/m_war_body": 1.0
+          }
+        },
+        "RaceWarHands": {
+          "targets": {
+            "{races}/m_war_hands": 1.0
+          }
+        },
+        "RaceFrostHead": {
+          "targets": {
+            "{races}/m_frost_head": 1.0
+          }
+        },
+        "RaceFrostBody": {
+          "targets": {
+            "{races}/m_frost_body": 1.0
+          }
+        },
+        "RaceFrostHands": {
+          "targets": {
+            "{races}/m_frost_hands": 1.0
+          }
+        },
+        "RaceFrostFeet": {
+          "targets": {
+            "{races}/m_frost_feet": 1.0
           }
         }
       }

@@ -403,6 +403,9 @@ try:
         if cfg.get("builds"):
             from mh_build_keys import joints_carry
             joints_carry(rig, [o for o in export if o != rig], cfg["builds"], left_sign=left_sign, log=log)
+        if cfg.get("races"):
+            from mh_build_keys import races_carry
+            races_carry(rig, [o for o in export if o != rig], cfg["races"], log=log)
     # tools/makehuman/mh_garments.py: only the garments are written (the body's own export stays as mh_creator made it).
     if cfg.get("garments_only"):
         garments_out = cfg.get("garments_out") or os.path.join(os.path.dirname(cfg["out"]), "Garments")
