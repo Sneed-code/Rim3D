@@ -46,6 +46,18 @@ int wornPart(const WornPoint& point, const WornBody& body) {
     return share[most] > 0.01f ? most : -1;
 }
 
+// Carried by both legs: cloth between them, not the inside of one trouser leg beside the other.
+bool wornBetween(const WornPoint& point, const WornBody& body) {
+    float left = 0.0f, right = 0.0f;
+    for (int k = 0; k < 4; ++k) {
+        const int bone = point.bones[k];
+        const int part = bone >= 0 && bone < static_cast<int>(body.part.size()) ? body.part[static_cast<size_t>(bone)] : -1;
+        left += part == 2 ? point.weights[k] : 0.0f;
+        right += part == 3 ? point.weights[k] : 0.0f;
+    }
+    return std::fabs(point.at.x) < 0.04f && std::min(left, right) > 0.15f;
+}
+
 }  // namespace
 
 bool readWornRules(const std::string& text, std::vector<WornRule>& out, std::string& error) {
@@ -219,7 +231,7 @@ std::vector<WornShell> WornShell::dress(const std::vector<WornPoint>& garment, c
     float high = -1.0f;
     for (size_t n = 0; n < garment.size(); ++n) {
         part[n] = wornPart(garment[n], body);
-        across += body.part.empty() || garment[n].at.z > body.hips - 0.18f || garment[n].at.z < knee - 0.35f || std::fabs(garment[n].at.x) > 0.02f ? 0 : 1;
+        across += body.part.empty() || garment[n].at.z > body.hips - 0.18f || garment[n].at.z < knee - 0.35f || !wornBetween(garment[n], body) ? 0 : 1;
         high = std::max(high, garment[n].at.z);
     }
     const bool bSkirt = across >= 5 || !rule.fitted;
