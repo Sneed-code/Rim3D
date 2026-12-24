@@ -4,6 +4,7 @@
 // `AwayPawn` entity for each one away.
 #include "ColonySim/OtherMaps.h"
 
+#include "ColonySim/Animals.h"
 #include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
@@ -28,6 +29,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -143,6 +145,8 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         sim->trade_->setEconomy(economy_.get(), tile);
         sim->caller_->setOwner(caller_.get());
         sim->allies_->setOwner(allies_.get());
+        sim->wildlife_->setOwner(wildlife_.get());  // the country's animals: fewer herds where the colony has hunted
+        sim->animals_->thinToWildlife();
         sim->shareStarshipDeck(*this);
         sim->shareThreat(*this);
         sim->shareStory(*this);

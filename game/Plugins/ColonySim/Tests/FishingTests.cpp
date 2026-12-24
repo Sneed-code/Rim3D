@@ -1,5 +1,7 @@
 // Fish stocks, fishing grounds, traps and fishing as work (docs/design/fishing.md).
+#include "ColonySim/Animals.h"
 #include "ColonySim/Boats.h"
+#include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Defs.h"
@@ -127,6 +129,23 @@ TEST_CASE("Fishing: eaten fish are gone, and grow back slower once nearly none a
     const double grownEmpty = f.bodies()[0].total() - left;
     CHECK(grownHalf > 5.0);
     CHECK(grownEmpty < 0.5 * grownHalf);
+}
+
+TEST_CASE("Fishing: a hungry caiman eats out of the same fish people catch") {
+    const auto sim = fishTestSim();
+    entt::registry& reg = sim->things().registry();
+    const Entity caiman = sim->things().spawn("Alligator", CellPos{17, 40, 0});
+    FISH_NEED(caiman != kNoEntity);
+    sim->stepMany(60);  // its first look sets it up
+    Animal& animal = reg.get<Animal>(caiman);
+    animal.staysUntil = sim->time().seconds + 100 * kSecondsPerDay;
+    animal.food = 0.4f;
+    animal.nextThink = 0;
+    animal.drinkAt = sim->time().seconds;
+    const double before = sim->fishing().bodies()[0].total();
+    sim->stepMany(2 * kSecondsPerHour);
+    CHECK(sim->fishing().bodies()[0].total() < before - 0.5);
+    CHECK(reg.get<Animal>(caiman).food > 0.4f);
 }
 
 TEST_CASE("Fishing: how fast and how much, by RimWorld's numbers") {

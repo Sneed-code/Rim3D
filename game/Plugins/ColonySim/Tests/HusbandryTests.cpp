@@ -74,6 +74,7 @@ struct HusbFixture {
                 sim.plants().remove(CellPos{x, y, 0});
             }
         }
+        sim.plants().setSprouting(nullptr);  // and it stays bare
         sim.stepMany(9 * kSecondsPerHour);  // daytime: animals are awake
     }
 
@@ -552,6 +553,7 @@ TEST_CASE("Husbandry: saving and loading keeps zones, marks, training and the ga
     CHECK(loaded.error.empty());
     CHECK(loaded.warnings.empty());
     Sim& copy = *loaded.sim;
+    copy.plants().setSprouting(nullptr);  // as the fixture
     CHECK(copy.stateHash() == f.sim.stateHash());
     CHECK(saveSim(copy) == bytes);
     CHECK(saveToJson(f.sim).find("\"husbandry\"") != std::string::npos);

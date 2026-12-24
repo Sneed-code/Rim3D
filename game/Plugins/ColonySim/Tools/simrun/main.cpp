@@ -57,6 +57,7 @@
 #include "PerfScenario.h"
 #include "HouseScenario.h"
 #include "PowerScenario.h"
+#include "WildlifeScenario.h"
 #include "WorldMap.h"
 #include "DifficultyTable.h"
 #include "EconomyRun.h"
@@ -155,6 +156,8 @@ struct Options {
     colonyscenario::SoakOptions soak;  // --soak, --soak-reload HOURS, --soak-dump PATH, --biome NAME
     bool year = false;     // --year: the colony scenario with animals and a farm, for long runs
     bool verbose = false;  // --scenario, --power: an hourly line on stderr
+    int wildlife = -1;  // --wildlife <heads hunted a day>
+    bool wildNumbers = false;
     bool power = false;    // --power: the power check (E5)
     bool perf = false;     // --perf: the sim cost check (S9)
     int mountedBattle = 0; // --mounted-battle N: N a side on foot, on horses and on wheels (riding.md)
@@ -319,6 +322,10 @@ bool parseOptions(int argc, char** argv, Options& out) {
             out.year = true;
         } else if (std::strcmp(arg, "--animals") == 0) {
             out.animals = std::max(out.animals, 100);
+        } else if (std::strcmp(arg, "--wildlife") == 0 && hasValue) {
+            out.wildlife = std::atoi(argv[++i]);
+        } else if (std::strcmp(arg, "--wild-numbers") == 0) {
+            out.wildNumbers = true;
         } else if (std::strcmp(arg, "--fire") == 0) {
             out.fire = true;
         } else if (std::strcmp(arg, "--farm") == 0 && hasValue) {
@@ -1238,6 +1245,17 @@ int main(int argc, char** argv) {
     }
 
     // The power check (E5): its own small map and script; 3 days unless --days says.
+    if (options.wildlife >= 0) {
+        wildlifescenario::Options w;
+        w.seed = options.seed;
+        w.size = options.size;
+        w.days = options.daysGiven ? options.days : 60.0;
+        w.hunted = options.wildlife;
+        w.home = options.home;
+        w.numbers = options.wildNumbers;
+        w.percent = options.animals > 0 ? options.animals : 100;
+        return wildlifescenario::run(w, defs);
+    }
     if (options.power) {
         return powerscenario::run(options.daysGiven ? options.days : 3.0, defs, options.verbose);
     }

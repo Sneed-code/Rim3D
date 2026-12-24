@@ -68,7 +68,8 @@ bool waysAtEase(AnimalMode mode) {
         case AnimalMode::Rest:
         case AnimalMode::Alert:
         case AnimalMode::Nuzzle:
-        case AnimalMode::Petted: return true;
+        case AnimalMode::Petted:
+        case AnimalMode::Trek: return true;
         default: return false;
     }
 }
@@ -190,6 +191,11 @@ bool AnimalSystem::startDrink(Entity e, Animal& a, const Kind& kind, Rng& rng) {
     if (things_.registry().get<Position>(e).level != 0 || !searchNear(e, rules_.drinkRadius, bank, route)) {
         // None near: it looks again when it has moved on (a follower waits longer than its leader anyway).
         a.drinkAt = now + rules_.drinkRetry + static_cast<int64_t>(rng.below(3600));
+        CellPos far;
+        const bool leads = a.herd == 0 || leaders_.find(a.herd) == leaders_.end() || leaders_.at(a.herd) == e;
+        if (wildlife_ != nullptr && a.wild && leads && a.trek == TrekWhy::None && farWater(e, rng, far)) {
+            startTrek(e, far, TrekWhy::Water);  // trekStep takes it from here
+        }
         return false;
     }
     a.feeding = false;

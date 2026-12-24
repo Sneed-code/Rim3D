@@ -75,6 +75,7 @@
 #include "ColonySim/Plants.h"
 #include "ColonySim/Sites.h"
 #include "ColonySim/Weather.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
@@ -909,6 +910,7 @@ struct SaveData {
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
     EconomyState economy;              // section "economy" (economy.md)
     GatheringState gatherings;         // section "gatherings" (gatherings.md)
+    WildSaved wildlife;                // section "wildlife" (wildlife.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -2899,7 +2901,15 @@ void saveAnimalPart(Ar& ar, Animal& a) {
         ar.value("bodyShare", a.bodyShare);
         ar.require(a.bodyShare > 0.0f && a.bodyShare <= 100.0f, "the save file has a bad share of hit points for an animal");
     }
-    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Petted), "the save file has a bad animal mode");
+    if (ar.sectionVersion() >= 5) {  // wildlife (wildlife.md)
+        ar.value("trek", a.trek);
+        ar.group("trekTo", [&] { saveCell(ar, a.trekTo); });
+        ar.value("trekUntil", a.trekUntil);
+        ar.value("raider", a.raider);
+        ar.value("eaten", a.eaten);
+        ar.require(static_cast<int>(a.trek) <= static_cast<int>(TrekWhy::Prey), "the save file has a bad reason for an animal's long walk");
+    }
+    ar.require(static_cast<int>(a.mode) <= static_cast<int>(AnimalMode::Trek), "the save file has a bad animal mode");
     ar.require(a.sleepShift < 24, "the save file has a bad animal sleep shift");
 }
 
@@ -5154,7 +5164,7 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.list("earthTargets", d.earth.targetCm, [&](int32_t& cm) { ar.value(nullptr, cm); });
         }
     });
-    ar.section("animals", 4, [&] {
+    ar.section("animals", 5, [&] {
         ar.value("wildAnimals", d.wildAnimals);
         ar.value("populated", d.animals.populated);
         ar.value("percent", d.animals.percent);
@@ -5181,6 +5191,15 @@ void saveSections(Ar& ar, SaveData& d) {
             ar.value("stalks", d.animals.stats.stalks);
             ar.value("packHunts", d.animals.stats.packHunts);
             ar.value("fireFlights", d.animals.stats.fireFlights);
+        }
+        if (ar.sectionVersion() >= 5) {  // wildlife
+            ar.value("born", d.animals.stats.born);
+            ar.value("treks", d.animals.stats.treks);
+            ar.value("scavenged", d.animals.stats.scavenged);
+            ar.value("crops", d.animals.stats.crops);
+            ar.value("cropDay", d.animals.cropDay);
+            ar.value("cropsEaten", d.animals.cropsEaten);
+            ar.list("unrest", d.animals.unrest, [&](uint16_t& u) { ar.value(nullptr, u); });
         }
         ar.require(d.wildAnimals >= 0 && d.animals.percent >= 0, "the save file has a bad wild animal density");
         saveParts(ar, "animal", e, &SaveEntity::animal, [&](Animal& a) { saveAnimalPart(ar, a); });
@@ -7014,6 +7033,19 @@ void saveSections(Ar& ar, SaveData& d) {
         });
     });
     ar.section("gatherings", 1, [&] { saveGatherings(ar, d.gatherings); });  // feasts, weddings, holidays (docs/design/gatherings.md)
+    ar.section("wildlife", 1, [&] {  // the heads of wild animals round the colony (docs/design/wildlife.md)
+        ar.list("kinds", d.wildlife.kinds, [&](std::string& kind) { ar.text(nullptr, kind); });
+        ar.list("told", d.wildlife.told, [&](uint8_t& level) { ar.value(nullptr, level); });
+        ar.value("day", d.wildlife.day);
+        ar.value("trendDay", d.wildlife.trendDay);
+        ar.list("tiles", d.wildlife.tiles, [&](WildTile& t) {
+            ar.value("tile", t.tile);
+            ar.value("counted", t.counted);
+            ar.list("milli", t.milli, [&](int64_t& n) { ar.value(nullptr, n); });
+            ar.list("on", t.on, [&](int32_t& n) { ar.value(nullptr, n); });
+            ar.list("before", t.before, [&](int64_t& n) { ar.value(nullptr, n); });
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -8876,6 +8908,7 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     d.world = sim.settings_.world;
     d.worldHash = sim.worldHash_;
     d.animals = sim.animals_->saved();
+    d.wildlife = sim.wildlife_->saved();
     d.husbandry = sim.husbandry_->saved();
     d.farming = sim.farming_->saved();
     d.breeding = sim.breeding_->saved();
@@ -9244,6 +9277,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     sim.animals_->restore(d.animals);
+    if (!sim.wildlife_->restore(std::move(d.wildlife), error)) {
+        return false;
+    }
     if (!sim.husbandry_->restore(d.husbandry, error)) {
         return false;
     }
@@ -9613,6 +9649,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         loaded.sim->shareThreat(sim);
         loaded.sim->shareStory(sim);
         loaded.sim->allies_->setOwner(sim.allies_.get());
+        loaded.sim->wildlife_->setOwner(sim.wildlife_.get());
         sim.otherMaps_.push_back(OtherMap{m.tile, m.madeAt, std::move(loaded.sim)});
     }
     sim.shuttleTrips_ = std::move(d.shuttleTrips);

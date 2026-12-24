@@ -1,6 +1,7 @@
 // Fishing and boats, the Sim's side (docs/design/fishing.md, boats.md): what they ask of the rest of the game, the player's
 // orders, voyages to other coasts, and the snapshot.
 #include "ColonySim/Aircraft.h"
+#include "ColonySim/Animals.h"
 #include "ColonySim/Boats.h"
 #include "ColonySim/Commands.h"
 #include "ColonySim/Construction.h"
@@ -31,6 +32,8 @@ namespace {
 
 constexpr float kSeaHungry = 0.3f;   // a crew comes in to eat
 constexpr float kSeaTired = 0.25f;
+constexpr float kFisherLeaves = 0.1f;    // an animal that fishes leaves the last of them alone
+constexpr float kFisherOneFish = 0.25f;  // food in one fish
 
 }  // namespace
 
@@ -58,6 +61,16 @@ void Sim::wireWaters() {
         if (const DefId type = defs_->idOf("DamageTypes", how); type.valid()) {
             health_->applyDamage(pawn, type, amount, -1, rng_);
         }
+    });
+    // Caimans eat out of the same stock people fish from (docs/design/wildlife.md).
+    animals_->setFishing([this](CellPos bank, float wanted) {
+        for (int i = 0; i < 25; ++i) {  // the water beside it
+            const CellPos c{bank.x + i % 5 - 2, bank.y + i / 5 - 2, 0};
+            if (fishing_->densityAt(c) > kFisherLeaves) {
+                return kFisherOneFish * static_cast<float>(fishing_->take(c, static_cast<int>(std::ceil(wanted / kFisherOneFish))));
+            }
+        }
+        return 0.0f;
     });
 }
 

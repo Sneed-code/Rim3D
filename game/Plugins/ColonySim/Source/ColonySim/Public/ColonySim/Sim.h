@@ -45,6 +45,8 @@ class TerrainDress;
 class Procgen;
 struct TerrainRules;
 class AnimalSystem;
+class WildlifeSystem;
+enum class PlantSprout : uint8_t;
 class Breeding;
 class Fire;
 class Gas;
@@ -432,6 +434,7 @@ public:
     // The caves, ruins and forest the map generators made, and their cosmetic pieces (docs/design/procgen.md). Null when
     // this map has none.
     const Procgen* procgen() const { return procgen_.get(); }
+    PlantSprout sproutAllowed(CellPos c) const;
     void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
@@ -675,6 +678,9 @@ public:
     // Wild animals: herds, grazing, sleep, coming and going at the edges (docs/design/animal-life.md).
     AnimalSystem& animals() { return *animals_; }
     const AnimalSystem& animals() const { return *animals_; }
+    // The wild animals of the country round the colony, as numbers (docs/design/wildlife.md).
+    WildlifeSystem& wildlife() { return *wildlife_; }
+    const WildlifeSystem& wildlife() const { return *wildlife_; }
     // Raids, raid squads and the colony alarm with its defense roles (docs/design/raids.md).
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
@@ -1313,6 +1319,7 @@ private:
     std::unique_ptr<BaseWear> baseWear_;       // stains, moss, scuffs, soot and paths (base-wear.md)
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
+    std::unique_ptr<WildlifeSystem> wildlife_;  // before animals_
     std::unique_ptr<AnimalSystem> animals_;
     std::unique_ptr<UpperFloors> upperFloors_;  // M1
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
