@@ -33,9 +33,11 @@ options hold across maps).
 | Ray reconstruction | `Gfx.RayReconstruction` | on, off (DLSS with ray tracing only) | off |
 | Frame generation | `Gfx.FrameGeneration` | on, off (DLSS only) | off |
 | Ground detail, Puddles, Mud tracks, Ground cover, Rain haze | `Gfx.GroundDetail`, `Gfx.Puddles`, `Gfx.MudTracks`, `Gfx.GroundCover`, `Gfx.RainHaze` | Off, Low, High each ([ground-surface.md](ground-surface.md)) | High |
+| Smooth ground | `Gfx.SmoothGround` | Off (one step a metre), Low (fine steps, nearer only), High ([smooth-ground.md](smooth-ground.md)) | High |
 | Surface detail | `Gfx.SurfaceDetail` | Off, Low (grain, tone, seams), High (also dents and scratches that catch the light) ([base-wear.md](base-wear.md)) | High |
 | Base wear | `Gfx.BaseWear` | Off, Low (about half as strong), High ([base-wear.md](base-wear.md)) | High |
-| Moving cloth | `Gfx.Cloth` | Off (hangs still, with its folds), Low (blows in the wind), High (the nearest really simulated, people brush it aside, coat tails swing) ([cloth.md](cloth.md)) | High |
+| Moving cloth | `Gfx.Cloth` | Off (hangs still, with its folds), Low (blows in the wind), High (the nearest really simulated, people brush it aside) ([cloth.md](cloth.md)) | High |
+| Moving clothes | `Gfx.ClothWorn` | Off (clothes and capes sit still on the body, no cost), Low (the nearest two or three people's move), High (everybody's near the camera) ([cloth.md](cloth.md)) | High |
 
 Ray tracing switches at run time; it is offered only when the engine started with it (`IsRayTracingEnabled()`: DX12, an RTX or
 other ray tracing card, a recent driver). The render resolution goes through the scalability's resolution quality, so changing

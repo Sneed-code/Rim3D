@@ -1,0 +1,9 @@
+{
+  "about": "Thalassa's children in the game (docs/design/town-children.md): the models ChildArtCommandlet imports, and the metres a second their walk and run clips cover (written by tools/children/make_children.py).",
+  "children": [
+    {"name": "GirlSix", "walk": 0.92, "run": 1.92},
+    {"name": "BoyEight", "walk": 1.07, "run": 2.23},
+    {"name": "GirlNine", "walk": 1.1, "run": 2.29},
+    {"name": "BoyTen", "walk": 1.19, "run": 2.47}
+  ]
+}

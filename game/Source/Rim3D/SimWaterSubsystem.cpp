@@ -21,9 +21,11 @@
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 
+#include "ColonySim/Aircraft.h"
 #include "ColonySim/Flood.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 
 #include <cmath>
 
@@ -195,6 +197,7 @@ void USimWaterSubsystem::Reset()
 	FloodMaskChanges = ~0ULL;
 	StopWaves();
 	WaterMID = nullptr;
+	PoolMID = nullptr;
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
 	Cursor = 0;
@@ -292,6 +295,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 	TArray<FVector2D> UV0, UV1, UV2;
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
+	TArray<int32> PoolTriangles;  // clean water in the swimming pools: its own section
 	TArray<int32> VertexOf;
 	VertexOf.Init(-1, Side * (Ny + 1));
 	// The river model (RiverKit): standing waves lift or lower the surface, churn makes foam (UV 2.y).
@@ -351,7 +355,7 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		const int32 MX = X0 + VX;
 		const int32 MY = Y0 + VY;
 		// The ground under the corner, as the terrain mesh draws it (the map's last corner reuses the last cell's).
-		const float Ground = Map.groundHeight(FMath::Clamp(MX, 0, MapW - 1), FMath::Clamp(MY, 0, MapH - 1));
+		const float Ground = Map.landHeight(static_cast<float>(MX), static_cast<float>(MY));
 		// The water's true depth here (negative under the bank), before the skirt: it runs smoothly through the real
 		// shoreline, so the shore foam and fade follow the bank's line and not the cells' edges.
 		const float TrueDepth = Height - Ground;
@@ -377,7 +381,9 @@ void USimWaterSubsystem::BuildChunk(const colony::Map& Map, int32 ChunkX, int32 
 		UV0.Add(FVector2D(MX, MY));
 		UV1.Add(FVector2D(Fx, Fy));
 		UV2.Add(FVector2D(TrueDepth, Churn));
-		Colors.Add(FColor::White);
+		// Red: the sea, whose swell never quite dies (the material's, as AircraftSystem::waveHeight has it).
+		const bool bSea = Map.coast().on && Map.coast().at(static_cast<float>(MX), static_cast<float>(MY)).s > 0.0f;
+		Colors.Add(bSea ? FColor(255, 255, 255, 255) : FColor(0, 255, 255, 255));
 		return Slot;
 	};
 
@@ -475,6 +481,15 @@ void USimWaterSubsystem::RebuildAll()
 			WaterMID->SetVectorParameterValue(P.Key, P.Value);
 		}
 	}
+	// A swimming pool's water: filtered clear, so the tiles show, a little blue where it is deep, no foam and small ripples.
+	PoolMID = Material ? UMaterialInstanceDynamic::Create(Material, Holder) : nullptr;
+	if (PoolMID)
+	{
+		PoolMID->SetVectorParameterValue(TEXT("Absorption"), FLinearColor(0.35f, 0.06f, 0.04f));
+		PoolMID->SetVectorParameterValue(TEXT("Scattering"), FLinearColor(0.01f, 0.02f, 0.025f));
+		PoolMID->SetScalarParameterValue(TEXT("FoamStrength"), 0.0f);
+		PoolMID->SetScalarParameterValue(TEXT("RippleStrength"), 0.8f);
+	}
 	BuiltSim = &Sim;
 	BuiltGeneration = Source->GetSimGeneration();
 
@@ -535,6 +550,14 @@ void USimWaterSubsystem::Tick(float DeltaTime)
 		}
 	}
 	TickFlood(Sim);
+	// The swell the sim floats boats on (boats.md), at this frame's moment between two steps.
+	if (WaterMID)
+	{
+		const colony::WatersView& Waters = Source->GetCurrentSnapshot().waters;
+		const double Step = static_cast<double>(Source->GetSim()->time().steps % 5400000) - 1.0 + Source->GetBlendAlpha();
+		WaterMID->SetVectorParameterValue(TEXT("Swell"),
+			FLinearColor(FMath::Sqrt(Waters.windX * Waters.windX + Waters.windY * Waters.windY), static_cast<float>(FMath::Max(Step, 0.0) / 30.0), 0.0f, 0.0f));
+	}
 	TickWaves(DeltaTime);
 }
 
@@ -688,6 +711,7 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 	TArray<FVector2D> UV0, UV1, UV2;
 	TArray<FColor> Colors;
 	TArray<int32> Triangles;
+	TArray<int32> PoolTriangles;  // clean water in the swimming pools: its own section
 	TArray<int32> VertexOf;
 	const int32 Side = Nx + 1;
 	VertexOf.Init(-1, Side * (Ny + 1));
@@ -739,7 +763,14 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 		const int32 MX = X0 + VX;
 		const int32 MY = Y0 + VY;
 		const float Ground = Map.heightAt(static_cast<float>(MX), static_cast<float>(MY), Level);
-		const float TrueDepth = Height - Ground;
+		// Along a pool's edge heightAt may read the bank: its water is as deep as its own floor says.
+		const bool bPoolWater = RefCell.level == 0 && Map.hasPool(RefCell);
+		float TrueDepth = Height - Ground;
+		if (bPoolWater)
+		{
+			const colony::Map::PoolFloor& Bottom = Map.poolFloor(RefCell);
+			TrueDepth = Height - (Bottom.floor + Bottom.slopeX * (static_cast<float>(MX - RefCell.x) - 0.5f) + Bottom.slopeY * (static_cast<float>(MY - RefCell.y) - 0.5f));
+		}
 		if (bOuter)
 		{
 			Height = FMath::Min(Height, Ground - WaterDrawSkirtM);
@@ -769,7 +800,7 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 			const int32 B = Vertex(X, Y + 1);
 			const int32 C = Vertex(X + 1, Y);
 			const int32 D = Vertex(X + 1, Y + 1);
-			Triangles.Append({A, B, C, C, B, D});
+			(Map.inBounds(Cell(X0 + X, Y0 + Y)) && Map.hasPool(Cell(X0 + X, Y0 + Y)) ? PoolTriangles : Triangles).Append({A, B, C, C, B, D});
 		}
 	}
 	if (!Chunk.Mesh && !Positions.IsEmpty() && Holder)
@@ -787,16 +818,25 @@ void USimWaterSubsystem::BuildFloodChunk(const colony::Sim& Sim, int32 Level, in
 	{
 		if (Positions.IsEmpty())
 		{
-			Chunk.Mesh->ClearMeshSection(0);
+			Chunk.Mesh->ClearAllMeshSections();
 		}
 		else
 		{
-			Chunk.Mesh->CreateMeshSection(0, Positions, Triangles, Normals, UV0, UV1, UV2, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
-			UMaterialInterface* FloodMaterial = WaterMID ? static_cast<UMaterialInterface*>(WaterMID.Get()) : Material.Get();
-			Chunk.Mesh->SetMaterial(0, FloodMaterial);
+			const TArray<int32>* const Parts[] = {&Triangles, &PoolTriangles};
+			for (int32 Part = 0; Part < 2; ++Part)
+			{
+				if (Parts[Part]->IsEmpty())
+				{
+					Chunk.Mesh->ClearMeshSection(Part);
+					continue;
+				}
+				Chunk.Mesh->CreateMeshSection(Part, Positions, *Parts[Part], Normals, UV0, UV1, UV2, TArray<FVector2D>(), Colors, TArray<FProcMeshTangent>(), false);
+				UMaterialInstanceDynamic* Dynamic = Part == 1 && PoolMID ? PoolMID.Get() : WaterMID.Get();
+				Chunk.Mesh->SetMaterial(Part, Dynamic ? static_cast<UMaterialInterface*>(Dynamic) : Material.Get());
+			}
 		}
 	}
-	const int32 NewTriangles = Triangles.Num() / 3;
+	const int32 NewTriangles = (Triangles.Num() + PoolTriangles.Num()) / 3;
 	FloodTriangles += NewTriangles - Chunk.Triangles;
 	Chunk.Triangles = NewTriangles;
 	++FloodRebuilds;
@@ -812,6 +852,10 @@ void USimWaterSubsystem::StopWaves()
 	if (WaterMID)
 	{
 		WaterMID->SetScalarParameterValue(TEXT("WaveStrength"), 0.0f);
+	}
+	if (PoolMID)
+	{
+		PoolMID->SetScalarParameterValue(TEXT("WaveStrength"), 0.0f);
 	}
 	for (int32 I = 0; I < 3; ++I)
 	{
@@ -1022,6 +1066,41 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 		}
 		Pushes.Add({FLinearColor(Pos.X, Pos.Y, Radius, Push), DistSq});
 	}
+	// Boats (docs/design/boats.md): the hull presses the water down along its keel as it goes, hardest at the bow, so a wake
+	// opens behind it; one lying still rocks out faint rings.
+	for (const colony::AircraftView& Craft : Source->GetCurrentSnapshot().aircraft)
+	{
+		const colony::AircraftSpec* Hull = Sim.aircraft().spec(Craft.def);
+		if (!Hull || !Hull->boat || Craft.phase == static_cast<uint8>(colony::AircraftPhase::Wreck))
+		{
+			continue;
+		}
+		const float Speed = FMath::Sqrt(Craft.vx * Craft.vx + Craft.vy * Craft.vy);
+		const int32 Points = FMath::Clamp(FMath::RoundToInt32(Hull->length / FMath::Max(Hull->beam, 0.8f)), 2, 4);
+		for (int32 I = 0; I < Points; ++I)
+		{
+			const float Along = Hull->length * (0.45f - 0.9f * I / (Points - 1));
+			const FVector2D Pos(Craft.x + FMath::Cos(Craft.yaw) * Along, Craft.y + FMath::Sin(Craft.yaw) * Along);
+			if (Pos.X < CornerM.X || Pos.Y < CornerM.Y || Pos.X > CornerM.X + SizeM || Pos.Y > CornerM.Y + SizeM)
+			{
+				continue;
+			}
+			const float Bow = I == 0 ? 1.6f : 0.7f;
+			const float Rock = 0.002f * FMath::Sin(static_cast<float>(WaveTime) * 2.1f + I + Craft.id % 13);
+			const float Push = -(FMath::Min(Speed, 6.0f) * 0.011f * Bow + Rock) * PushScale * (Dt * 60.0f);
+			Pushes.Add({FLinearColor(Pos.X, Pos.Y, FMath::Clamp(Hull->beam * 0.42f, 0.3f, 2.0f), Push), FVector2D::DistSquared(Pos, CamM)});
+		}
+	}
+	// Floats on the water: a dimple, and a hard tug when something has the bait.
+	for (const colony::FishingLineView& Line : Source->GetCurrentSnapshot().waters.lines)
+	{
+		const FVector2D Pos(Line.x, Line.y);
+		if (Pos.X >= CornerM.X && Pos.Y >= CornerM.Y && Pos.X <= CornerM.X + SizeM && Pos.Y <= CornerM.Y + SizeM)
+		{
+			const float Tug = Line.bite ? 0.03f : (Line.steps < 8 ? 0.05f : 0.0015f);
+			Pushes.Add({FLinearColor(Pos.X, Pos.Y, 0.16f, -Tug * PushScale * (Dt * 60.0f)), FVector2D::DistSquared(Pos, CamM)});
+		}
+	}
 	// Water falling from a storey above or out of a burst wall strikes the surface: a ring each frame, harder the more falls.
 	if (const colony::Flood* Flood = Map.flood())
 	{
@@ -1093,9 +1172,15 @@ void USimWaterSubsystem::TickWaves(float DeltaTime)
 	WaveTurn = (WaveTurn + 1) % 3;
 	++WaveSteps;
 
-	WaterMID->SetTextureParameterValue(TEXT("WaveTex"), Next);
-	WaterMID->SetVectorParameterValue(TEXT("WaveOrigin"), FLinearColor(CornerM.X, CornerM.Y, SizeM, 0.0f));
-	WaterMID->SetScalarParameterValue(TEXT("WaveRes"), WaterWaveRes);
 	const float* Strength = ScalarOverrides.Find(TEXT("WaveStrength"));
-	WaterMID->SetScalarParameterValue(TEXT("WaveStrength"), Strength ? *Strength : 3.0f);
+	for (UMaterialInstanceDynamic* Dynamic : {WaterMID.Get(), PoolMID.Get()})
+	{
+		if (Dynamic)
+		{
+			Dynamic->SetTextureParameterValue(TEXT("WaveTex"), Next);
+			Dynamic->SetVectorParameterValue(TEXT("WaveOrigin"), FLinearColor(CornerM.X, CornerM.Y, SizeM, 0.0f));
+			Dynamic->SetScalarParameterValue(TEXT("WaveRes"), WaterWaveRes);
+			Dynamic->SetScalarParameterValue(TEXT("WaveStrength"), Strength ? *Strength : 3.0f);
+		}
+	}
 }

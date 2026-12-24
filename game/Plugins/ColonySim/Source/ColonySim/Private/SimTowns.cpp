@@ -23,10 +23,12 @@
 #include "ColonySim/Rooms.h"
 #include "ColonySim/TownDress.h"
 #include "ColonySim/TownGen.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/TownRooms.h"
 #include "ColonySim/Towns.h"
 #include "ColonySim/Trade.h"
 #include "ColonySim/World.h"
+#include "ColonySim/Husbandry.h"
 
 #include "ColonySim/Animals.h"
 
@@ -381,6 +383,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         const std::string own = t != look.end() && t->is_object() ? simTownText(*t, kind.c_str()) : std::string();
         return own.empty() ? simTownText(look, plain) : own;
     };
+    std::vector<CellPos> shedRoofs;
     for (const TownSite& s : spec.sites) {
         const CellRect r{origin.x + s.x, origin.y + s.y, s.w, s.h, 0};
         if (s.kind == TownSiteKind::Field) {
@@ -407,11 +410,25 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             }
             continue;
         }
-        if (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4) {
+        const auto known = rules.presets.find(s.preset);
+        const bool open = known != rules.presets.end() && known->second.open;
+        if (!open && (!simTownIsBuilding(s.kind) || s.w < 4 || s.h < 4)) {
             continue;
         }
-        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot) : std::string("Wall");
-        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind)) : std::string("Door");
+        const std::string purpose = townPurposeOf(s.preset);
+        if (open) {
+            // On posts, which stand among the plan's things: only its floor, and its roof once they are up.
+            const std::string floor = styled ? styleOf("floorOf", "floor", "Shed") : std::string();
+            for (int y = r.minY; y < r.minY + r.sizeY; ++y) {
+                for (int x = r.minX; x < r.minX + r.sizeX; ++x) {
+                    if (!floor.empty()) lay(CellPos{x, y, 0}, floor, simTownText(look, "floorStuff"));
+                    shedRoofs.push_back(CellPos{x, y, 0});
+                }
+            }
+            continue;
+        }
+        const std::string plotWall = styled ? townWallOf(styleText, townSiteKindName(s.kind), styleSeed, s.plot, purpose) : std::string("Wall");
+        const std::string plotDoor = styled ? townDoorOf(styleText, townSiteKindName(s.kind), purpose) : std::string("Door");
         // The front door in the middle of the facing side (the gatehouse has one at the back too, into the town).
         std::vector<CellPos> doors;
         const auto doorOn = [&](char side) {
@@ -456,7 +473,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             bedsLeft = p->second.beds;
         }
         if (styled) {
-            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft})) {
+            for (const TownRoomPiece& p : furnishTownRoom(*defs_, TownRoomAsk{style, townSiteKindName(s.kind), s.plot, styleSeed, r, doors, bedsLeft, purpose})) {
                 build(p.thing, p.thing == bedDef ? bedStuff : furnitureStuff, p.cell, p.rot);
             }
             continue;
@@ -516,6 +533,21 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
         reg.emplace_or_replace<TownOwned>(e, TownOwned{townId});
         towns_->claim(townId, simTownBits(e));
     }
+    // Its beasts, in their fenced yards. The town feeds them; to the colony they are somebody's (Animals.cpp, Husbandry.cpp).
+    if (const auto beasts = layout.find("animals"); beasts != layout.end() && beasts->is_array()) {
+        for (const SimTownJson& b : *beasts) {
+            const auto at = b.find("at");
+            const DefId def = defs_->idOf("Things", simTownText(b, "kind"));
+            if (at == b.end() || !def.valid()) continue;
+            const CellPos cell{origin.x + simTownNum(*at, 0), origin.y + simTownNum(*at, 1), 0};
+            if (!map_.walkable(cell) || map_.buildingAt(cell) != kNoEntity) continue;
+            const Entity beast = things_->spawn(def, cell);
+            if (beast == kNoEntity || !reg.all_of<Animal>(beast)) continue;
+            reg.emplace_or_replace<TownOwned>(beast, TownOwned{townId});
+            towns_->claim(townId, simTownBits(beast));
+            husbandry_->careFor(beast)->name = "Owned by the town";
+        }
+    }
     for (TownResident& r : town.residents) {
         r.background = true;  // the brain works out their economy; the pawns walk the plan
     }
@@ -555,6 +587,7 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             }
         }
     }
+    rooms_->addThinRoofs(shedRoofs);
     rooms_->roofAllNow();  // the town comes built: its rooms are roofed, not left for colonists to roof
     // Residents of a working role take real jobs (towns step 3); the rest stay brain-run.
     std::vector<uint32_t> workers;
@@ -563,24 +596,24 @@ bool Sim::stampTown(const std::string& layoutText, const std::string& faction, C
             workers.push_back(r.id);
         }
     }
-    // The town of an enemy is at war from the first moment: everyone in it is one of its defenders, the workers too.
+    // The town of an enemy goes about its day until it sees the colony (SimTownLife.cpp); then everyone in it is one of its
+    // defenders, the workers too.
     const bool war = trade_->hostile(faction);
     town.hostile = war;
     for (const uint32_t resident : workers) {
         townMakeWorker(townId, resident);
         const TownResident* r = town.resident(resident);
         const Entity e = r != nullptr ? simTownEntity(r->pawn) : kNoEntity;
-        if (war && reg.valid(e) && things_->spawned(e)) {
-            Fighter& f = fighters_->enlist(e, "defending");
-            f.mode = FightMode::Fight;
-            f.leash = 12.0f;
-            reg.remove<Visitor>(e);
+        if (war && reg.valid(e)) {
+            reg.remove<Visitor>(e);  // nobody's guest: the colony may shoot at them
         }
     }
     simTownGuns(reg, town);
     // The stores are real goods in the warehouse.
     townStockToMap(townId, towns_->town(townId)->stock);
     towns_->setLive(townId, true, time_.seconds);
+    townLife_->changed();
+    townPlacePeople(*towns_->town(townId));
     townOffer(townId);  // the trader sells the town's spare goods from the start
     townBills(townId);
     townAreas();
@@ -721,6 +754,14 @@ void Sim::stepTowns() {
             }
             simTownGuns(reg, *towns_->town(id));
         }
+        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
+        if (!tc.hostile && trade_->hostile(tc.faction)) {
+            towns_->reportAttackByColony(id);
+            simTownGuns(reg, *towns_->town(id));
+        }
+        if (tc.hostile && tc.alarm == TownAlarm::Calm && now % townLife_->rules().sightSeconds == 0) {
+            townLooksOut(*towns_->town(id));
+        }
         if (!check) continue;
         // Deaths on the map (T8).
         for (const TownResident& r : tc.residents) {
@@ -732,11 +773,10 @@ void Sim::stepTowns() {
             }
         }
         const Town& t = *towns_->town(id);
-        // The colony turned the faction hostile (a resident killed, goodwill gone): the town fights it (T6).
-        if (!t.hostile && trade_->hostile(t.faction)) {
-            towns_->reportAttackByColony(id);
-        }
         simTownGuns(reg, t);
+        if (assault_.phase == AssaultPhase::UnderAttack && assault_.visit == t.visit && t.visit != 0) {
+            towns_->reportHostiles(id, 1);  // no standing down while the colony is at the walls
+        }
         // Hostiles inside the town, or just outside its wall (T6).
         const FactionId own = raids_->factionId(t.faction);
         int sizeX = 0, sizeY = 0;
@@ -747,13 +787,14 @@ void Sim::stepTowns() {
         const CellRect near{t.mapX - 15, t.mapY - 15, sizeX + 30, sizeY + 30, 0};
         int seen = 0;
         for (const auto [e, side, pos] : reg.view<const Faction, const Position>().each()) {
-            if (side.id == own || (side.id == kPlayerFaction && !t.hostile)) continue;
+            if (side.id == own || side.id == kPlayerFaction) continue;  // the colony: townLooksOut
             if (reg.any_of<Visitor, Prisoner, Animal>(e)) continue;
             const Health* h = reg.try_get<Health>(e);
             if (h != nullptr && h->incapacitated()) continue;
             if (near.contains(CellPos{static_cast<int>(pos.x), static_cast<int>(pos.y), 0})) ++seen;
         }
         towns_->reportHostiles(id, seen);
+        townRebuild(*towns_->town(id));
     }
 
     if (check) {
@@ -835,6 +876,9 @@ void Sim::stepTowns() {
                 townOffer(t.id);
             }
         }
+        if (hourly && time_.hourOfDay() == townLife_->rules().buyHour) {
+            townBuys(t);
+        }
         // What the brain's hour and the trade changed in the stores happens on the map too; the bills follow the orders.
         if (hourly && onMapStock.count(t.id) != 0) {
             const std::map<std::string, int>& was = onMapStock.at(t.id);
@@ -853,17 +897,21 @@ void Sim::stepTowns() {
             bool changed = r.now.activity != r.shownActivity || r.now.site != r.shownSite;
             if (reg.all_of<TownWorker>(e)) {
                 // A working resident (towns step 3): the plan sets its hour and its work; the job system does the rest.
-                const bool fight = t.hostile || (alarm && (r.now.activity == TownActivity::Defend ||
-                                                           r.now.activity == TownActivity::Shelter));
+                const bool fight = alarm && (t.hostile || r.now.activity == TownActivity::Defend || r.now.activity == TownActivity::Shelter);
                 if (!fight) {
                     if (!changed && !hourly) continue;
                     r.shownActivity = r.now.activity;
                     r.shownSite = r.now.site;
                     if (reg.all_of<Fighter>(e)) {
                         fighters_->standDown(e);  // the alarm is over: back to work
-                        if (!reg.all_of<Visitor>(e) && t.visit != 0) {
-                            reg.emplace<Visitor>(e, Visitor{t.visit, VisitorRole::Visitor});
-                        }
+                    }
+                    if (t.hostile) {
+                        reg.remove<Visitor>(e);
+                    } else if (!reg.all_of<Visitor>(e) && t.visit != 0) {
+                        const Visit* home = trade_->find(t.visit);
+                        reg.emplace<Visitor>(e, Visitor{t.visit, home != nullptr && home->trader == e  ? VisitorRole::Trader
+                                                                 : r.role == TownRole::Guard ? VisitorRole::Guard
+                                                                                             : VisitorRole::Visitor});
                     }
                     const ScheduleKind kind = r.now.activity == TownActivity::Sleep   ? ScheduleKind::Sleep
                                               : r.now.activity == TownActivity::Relax ? ScheduleKind::Joy
@@ -964,6 +1012,9 @@ void Sim::stepTowns() {
                 f->goal = goal;
             }
             fighters_->replan(e);
+        }
+        if (check) {
+            townWatchEmpty(t);
         }
     }
 }
@@ -1112,7 +1163,7 @@ void Sim::townBills(uint32_t townId) {
         // The town's bench for it, in a site of the order's kind.
         Entity bench = kNoEntity;
         for (const TownSite& s : t->sites) {
-            if (s.kind != order.at || s.destroyed) continue;
+            if (s.kind != order.at || s.destroyed || (!order.preset.empty() && s.preset != order.preset)) continue;
             const CellRect sr = simTownRect(*t, s);
             for (const auto [b, thing, owned, pos] : reg.view<const Thing, const TownOwned, const Position>().each()) {
                 if (bench == kNoEntity && owned.town == t->id && sr.contains(cellOf(pos)) && bills.canMake(thing.def, *recipe)) {
@@ -1217,7 +1268,15 @@ TownPlan Sim::townPlanOf(int settlement) const {
     // The world and the tile decide its size and its streets: it is the same town at every visit.
     const uint64_t seed = splitMix64(world_->seed() ^ 0x7374796C65ULL ^ (static_cast<uint64_t>(home.tile) << 20));
     const int room = std::min(map_.width(), map_.height()) - 2 * 8;  // cells kept free at the map's edge
-    for (int tier = townTierFor(*defs_, style, seed); tier >= 0; --tier) {
+    int largest = townTierFor(*defs_, style, seed);
+    if (const Def* faction = defs_->find("Factions", home.faction); faction != nullptr && (faction->has("hideouts") || faction->has("homes"))) {
+        // Peoples with places of their own: the first is their one full town, the others are outposts.
+        const std::vector<WorldSettlement>& all = world_->settlements();
+        const bool first = std::none_of(all.begin(), all.begin() + settlement, [&](const WorldSettlement& s) { return s.faction == home.faction; });
+        const int top = townTiers(*defs_, style) - 1;
+        largest = first ? top : std::min(largest, top - 1);
+    }
+    for (int tier = largest; tier >= 0; --tier) {
         const TownPlan plan = planTown(*defs_, style, tier, seed);
         if (plan.size > 0 && plan.size <= room) {
             return plan;

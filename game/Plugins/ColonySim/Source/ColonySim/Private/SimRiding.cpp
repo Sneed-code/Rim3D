@@ -53,6 +53,8 @@ void Sim::setUpRiding() {
         }
     });
     animals_->setThrown(thrown_.get());
+    setUpAbilities();
+    setUpSpells();
     setUpFlight();
     riding_->setPutDown([this](Entity pawn, float x, float y) { putRiderDown(pawn, x, y); });
     riding_->setThrow([this](Entity pawn, float x, float y, float fromX, float fromY, float vx, float vy) {
@@ -67,7 +69,10 @@ void Sim::setUpRiding() {
     raids_->setMounts([this](const std::vector<Entity>& raiders, const std::string& faction, float points, uint32_t squad) {
         mountRaiders(raiders, faction, points, squad);
     });
-    raids_->setLeaves([this](Entity pawn) { riding_->leaveWith(pawn); });
+    raids_->setLeaves([this](Entity pawn) {
+        riding_->leaveWith(pawn);
+        trade_->forget(pawn);  // no visit names it any more, or a game saved right now couldn't be loaded
+    });
 }
 
 void Sim::applyRideCommand(const RideCommand& command, uint64_t id) {

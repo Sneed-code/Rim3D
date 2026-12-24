@@ -19,7 +19,11 @@
       {
         "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home", "fromStart": true,
         "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
-        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon"]
+        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon",
+          "Pad_OrdoHistoria_1", "Pad_OrdoHistoria_2", "Pad_OrdoHistoria_3",
+          "Pad_LongMercy_Galley", "Pad_LongMercy_Fault", "Pad_LongMercy_Nurse", "Pad_LongMercy_PodRow", "Pad_LongMercy_Lesson",
+          "Pad_LongMercy_World", "Pad_LongMercy_Letter", "Pad_LongMercy_Remnant", "Pad_LongMercy_Key"],
+        "uses": [{ "id": "core", "thing": "ShipCore", "room": "record" }]
       }
     ],
     "steps": [
@@ -40,7 +44,33 @@
     "notes": "One or two scouts early on; as strong as a fair quest if that is more. All numbers ours."
   },
   {
-    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
+    "defName": "Story_ShipCore", "source": "ours", "label": "the voice in the wreck", "questType": "Story", "story": true, "chapter": 3, "after": "Story_LongMercy", "weight": 0, "inOrder": true,
+    "text": "The beacon took its power from somewhere, and it wasn't the engines. One small room in the wreck of the Long Mercy is still drawing current, and it isn't on the deck plan.",
+    "sites": [
+      {
+        "key": "story.long_mercy", "label": "wreck of the Long Mercy", "kind": "CrashedShip", "where": "home",
+        "minDistanceM": 130, "maxDistanceM": 230, "guards": "ShipSecurity",
+        "clues": ["Log_LongMercy_Manifest", "Log_LongMercy_Captain", "Log_LongMercy_Beacon",
+          "Pad_OrdoHistoria_1", "Pad_OrdoHistoria_2", "Pad_OrdoHistoria_3",
+          "Pad_LongMercy_Galley", "Pad_LongMercy_Fault", "Pad_LongMercy_Nurse", "Pad_LongMercy_PodRow", "Pad_LongMercy_Lesson",
+          "Pad_LongMercy_World", "Pad_LongMercy_Letter", "Pad_LongMercy_Remnant", "Pad_LongMercy_Key"],
+        "uses": [{ "id": "core", "thing": "ShipCore", "room": "record" }]
+      }
+    ],
+    "steps": [
+      { "goal": "Use", "label": "Find the room with no number in the wreck and put your own hand on the machine in it", "site": "story.long_mercy", "use": "core",
+        "notYet": "it has no power: find out what happened to the ship first" }
+    ],
+    "rewards": [],
+    "effort": 1,
+    "talentPoints": 1,
+    "persona": "Dunnage",
+    "doneLogs": ["Log_ShipCore"],
+    "doneText": "Dunnage comes with you from here on. It has a page of its own on your character screen, where you can talk to it and read back what it said. You can learn talents now, too: you have 1 talent point to spend.",
+    "notes": "sneed 2026-12-24: the quest after investigating the ship is where talents open and the first point comes, even at level 1. The machine is the core of the ship's persona, Dunnage: `persona` makes it the player's for good (docs/design/persona.md). Touching it plays data/defs/Scenes/ShipCore.json, which can be skipped."
+  },
+  {
+    "defName": "Story_ColdDeck", "source": "ours", "label": "the cold deck", "questType": "Story", "story": true, "chapter": 4, "after": "Story_ShipCore", "weight": 0, "inOrder": true,
     "text": "The rear half of the Long Mercy holds the sealed deck where the subject was kept. It came down a few days' travel away, and war machines have moved in.",
     "sites": [
       {
@@ -56,7 +86,24 @@
     "rewards": [],
     "effort": 3,
     "doneText": "The Vigil hunts whatever the Sleepers touch. Their subject was a person once, until a Sleeper changed it. They never wrote down a name.",
-    "notes": "The trail of who sent the ship leads on to chapter 4 (docs/design/story.md), not built yet."
+    "notes": "The trail of who sent the ship leads on to chapter 5 (docs/design/story.md), not built yet."
+  },
+  {
+    "defName": "Side_DataPack", "side": true, "source": "ours", "label": "nobody told the laboratory", "questType": "Story", "story": true, "weight": 0, "inOrder": true, "effort": 2,
+    "text": "Dunnage can hear a laboratory a few days' travel off that has been giving its name every nine minutes for three hundred years. Places like that kept their drawings on data packs.",
+    "sites": [
+      {
+        "key": "side.data_pack", "label": "the laboratory that still answers", "kind": "HiddenLab", "where": "world", "minHops": 1, "maxHops": 3,
+        "clues": ["Data_PowerAndLight"]
+      }
+    ],
+    "steps": [
+      { "goal": "Enter", "label": "Travel to the laboratory", "site": "side.data_pack" },
+      { "goal": "Read", "label": "Find a data pack that still reads", "site": "side.data_pack", "clues": ["Data_PowerAndLight"] }
+    ],
+    "teaches": ["Electricity", "Battery", "WatermillGenerator", "SolarPanel", "Pumping", "AirConditioning", "GeothermalPower"],
+    "doneText": "Dunnage read the data pack to whoever does your building. They know something this morning that they didn't last night.",
+    "notes": "Given by Dunnage when asked where to look (Personas topic `packs`), never by itself. sneed 2026-12-24: the persona lacks schematics, but many such data packs can exist in the world. `teaches`: the first of these the colony hasn't researched is done at once."
   },
   {
     "defName": "Place_InsectLair", "side": true, "source": "ours", "label": "the hole in the ground", "questType": "Story", "story": true, "weight": 0, "inOrder": true,

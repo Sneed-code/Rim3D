@@ -542,6 +542,7 @@ TEST_CASE("Assault: a settlement the colony takes is razed on the world map, and
         colony.writeSnapshot(snap);
         CHECK(snap.otherMaps.front().razed);
         SaveLoadResult loaded = loadSim(saveSim(colony), assaultDefs());
+        INFO(loaded.error);
         ASSAULT_REQUIRE(loaded.sim != nullptr);
         CHECK(loaded.sim->settlementRazed(tile));
         CHECK(loaded.sim->otherMap(tile)->assault().phase == AssaultPhase::Taken);

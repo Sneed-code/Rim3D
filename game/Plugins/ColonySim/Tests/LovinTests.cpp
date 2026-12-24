@@ -5,6 +5,8 @@
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Mood.h"
 #include "ColonySim/Needs.h"
+#include "ColonySim/Prisoners.h"
+#include "ColonySim/Rooms.h"
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
@@ -303,4 +305,122 @@ TEST_CASE("Lovin: saved in the middle, a loaded game goes on the same") {
     CHECK(original.social().stats().lovins == 1);
     CHECK(copy.stateHash() == original.stateHash());
     CHECK(saveSim(copy) == saveSim(original));
+}
+
+namespace {
+
+enum class LovinHeld : uint8_t { Free, Slave, Prisoner };
+
+void lovinHold(Sim& sim, Entity pawn, LovinHeld held) {
+    entt::registry& reg = sim.things().registry();
+    reg.remove<Slave, Prisoner>(pawn);
+    if (held == LovinHeld::Slave) {
+        Slave s;
+        s.suppression = 1.0f;
+        s.homeFaction = 2;
+        reg.emplace<Slave>(pawn, s);
+    } else if (held == LovinHeld::Prisoner) {
+        reg.emplace<Prisoner>(pawn);
+    }
+}
+
+}  // namespace
+
+TEST_CASE("Romance: only between two who are free, two slaves, or two prisoners in one room, and never under 18") {
+    Sim sim = lovinSim();
+    lovinAllBi(sim);
+    const Entity a = lovinPawn(sim, CellPos{20, 20, 0});
+    const Entity b = lovinPawn(sim, CellPos{22, 20, 0});
+    const Entity young = lovinPawn(sim, CellPos{21, 21, 0}, 17);
+    sim.step();
+    const SocialSystem& social = sim.social();
+    for (const LovinHeld one : {LovinHeld::Free, LovinHeld::Slave, LovinHeld::Prisoner}) {
+        for (const LovinHeld two : {LovinHeld::Free, LovinHeld::Slave, LovinHeld::Prisoner}) {
+            CAPTURE(static_cast<int>(one));
+            CAPTURE(static_cast<int>(two));
+            lovinHold(sim, a, one);
+            lovinHold(sim, b, two);
+            CHECK(social.romanceAllowed(a, b) == (one == two));
+            CHECK(social.romanceAllowed(b, a) == (one == two));
+            for (const char* act : {"RomanceAttempt", "MarriageProposal", "Kiss"}) {
+                sim.things().registry().get<Social>(a).bonds.clear();
+                sim.things().registry().get<Social>(b).bonds.clear();
+                if (std::string(act) != "RomanceAttempt") {
+                    sim.things().registry().get<Social>(a).bonds.push_back(Bond{BondKind::Lover, b, 0});
+                    sim.things().registry().get<Social>(b).bonds.push_back(Bond{BondKind::Lover, a, 0});
+                }
+                if (one != two) {
+                    std::string error;
+                    CHECK_FALSE(sim.social().interact(a, b, act, 1, error));
+                    CHECK_FALSE(sim.social().interact(b, a, act, 1, error));
+                    CHECK_FALSE(error.empty());
+                }
+            }
+        }
+        lovinHold(sim, young, one);
+        lovinHold(sim, b, one);
+        CHECK_FALSE(social.romanceAllowed(young, b));
+        CHECK_FALSE(social.romanceAllowed(b, young));
+    }
+    // Two prisoners, but a wall apart.
+    lovinHold(sim, a, LovinHeld::Prisoner);
+    lovinHold(sim, b, LovinHeld::Prisoner);
+    for (int i = 0; i < 5; ++i) {
+        sim.things().spawn("Wall", CellPos{26 + i, 16, 0});
+        sim.things().spawn("Wall", CellPos{26 + i, 20, 0});
+        if (i > 0 && i < 4) {
+            sim.things().spawn("Wall", CellPos{26, 16 + i, 0});
+            sim.things().spawn("Wall", CellPos{30, 16 + i, 0});
+        }
+    }
+    Position& pos = sim.things().registry().get<Position>(b);
+    pos.x = 28.5f;
+    pos.y = 18.5f;
+    sim.step();
+    CHECK_FALSE(social.romanceAllowed(a, b));
+}
+
+TEST_CASE("Romance: lovers of whom one is enslaved stay lovers on record, and nothing happens until both are free") {
+    for (const LovinHeld held : {LovinHeld::Free, LovinHeld::Slave}) {
+        CAPTURE(static_cast<int>(held));
+        Sim sim = lovinSim();
+        lovinAllBi(sim);
+        const Entity a = lovinPawn(sim, CellPos{20, 20, 0});
+        const Entity b = lovinPawn(sim, CellPos{24, 20, 0});
+        sim.things().spawn("DoubleBed", CellPos{22, 24, 0});
+        lovinCouple(sim, a, b);
+        lovinHold(sim, b, LovinHeld::Slave);
+        lovinTired(sim, {a, b});
+        LovinLog log;
+        CHECK(sim.social().mates(a, b));
+        CHECK(sim.social().bedmateTonight(a) == kNoEntity);
+        CHECK(sim.social().bedmateTonight(b) == kNoEntity);
+        lovinRunUntil(sim, log, 1200, [] { return false; });
+        CHECK(log.count("started") == 0);
+        CHECK_FALSE(lovinThought(sim, a, "WantToSleepWithPartner"));
+        CHECK(sim.social().mates(a, b));
+        // Freed, or the other one a slave too: theirs to choose again.
+        lovinHold(sim, a, held);
+        lovinHold(sim, b, held);
+        CHECK(sim.social().bedmateTonight(a) == b);
+        CHECK(sim.social().bedmateTonight(b) == a);
+    }
+}
+
+TEST_CASE("Romance: two slaves who are lovers have lovin by themselves; enslaving one of a free pair ends it at once") {
+    Sim sim = lovinSim();
+    lovinAllBi(sim);
+    const Entity a = lovinPawn(sim, CellPos{20, 20, 0});
+    const Entity b = lovinPawn(sim, CellPos{24, 20, 0});
+    sim.things().spawn("DoubleBed", CellPos{22, 24, 0});
+    lovinCouple(sim, a, b);
+    lovinHold(sim, a, LovinHeld::Slave);
+    lovinHold(sim, b, LovinHeld::Slave);
+    lovinTired(sim, {a, b});
+    LovinLog log;
+    LOVIN_REQUIRE(lovinRunUntil(sim, log, 600, [&] { return sim.social().inLovin(a); }));
+    lovinHold(sim, a, LovinHeld::Free);
+    LOVIN_REQUIRE(lovinRunUntil(sim, log, 3, [&] { return log.count("interrupted") == 1; }));
+    CHECK_FALSE(sim.social().inLovin(b));
+    CHECK(sim.social().stats().lovins == 0);
 }

@@ -334,6 +334,7 @@ TEST_CASE("Shields: held up, a pawn can't shoot or swing; the command needs a sh
     CHECK_FALSE(sim->combat().shoot(pawn, target, 0.0f, 0.0f, 0.0f, true, &why));
     CHECK(why == "holding up a shield");
     CHECK_FALSE(sim->melee().ready(pawn));
+    sim->melee().setSoulsEnabled(false);  // a souls blow lowers the guard to strike; the classic one is refused
     CHECK_FALSE(sim->melee().attack(pawn, target, true, &why));
     CHECK(why == "holding up a shield");
     // It can go up again once the gun's cooldown after a shot is over.
@@ -521,7 +522,7 @@ TEST_CASE("Shields: a raider holds its swing at a raised shield facing it, then 
         sim->step();
     }
     reg.get<Melee>(raider).guardWaitFrom = 0;
-    CHECK(swingsBy(10, false) >= 1);
+    CHECK(swingsBy(20, false) >= 1);  // (a blow drives it a step off: it closes that first)
 }
 
 namespace {

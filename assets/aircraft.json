@@ -112,6 +112,36 @@
         {"name": "Gun", "parent": "Turret", "role": "pitch", "axis": [1, 0, 0]},
         {"name": "Barrel", "parent": "Gun", "role": "fixed"}
       ]
+    },
+    "Boat_Dugout": {
+      "art": "Boat_Dugout", "noseYaw": 0, "groundLiftCm": 0, "boxSizeM": [5.2, 1.0, 1.2], "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "rider": {"seatM": [-1.1, 0, 0.42], "footLM": [-0.52, 0.15, 0.13], "footRM": [-0.55, -0.15, 0.13], "handLM": [-0.87, -0.4, 0.84], "handRM": [-0.62, -0.43, 0.55]},
+      "parts": [
+        {"name": "Paddle", "role": "stroke", "axis": [0, 1, 0], "full": 16, "pivotCm": [-62.0, 40.0, 52.0]}
+      ]
+    },
+    "Boat_Fishing": {
+      "art": "Boat_Fishing", "noseYaw": 0, "groundLiftCm": 0, "boxSizeM": [8.8, 3.0, 4.9], "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "rider": {"seatM": [1.0, -0.25, 1.15], "footLM": [1.4, -0.11, 0.43], "footRM": [1.4, -0.39, 0.43], "handLM": [1.42, -0.05, 1.43], "handRM": [1.42, -0.45, 1.43]},
+      "parts": [
+        {"name": "Rudder", "role": "steer", "axis": [0, 0, 1], "full": -1, "pivotCm": [-378.0, -0.0, -38.0]},
+        {"name": "Propeller", "role": "spin", "axis": [1, 0, 0], "rpm": 420, "pivotCm": [-330.0, -0.0, -40.0]},
+        {"name": "Helm", "role": "steer", "axis": [1, 0, 0], "full": -5, "pivotCm": [144.0, 25.0, 136.0]},
+        {"name": "Glass", "role": "glass", "axis": [0, 0, 1], "pivotCm": [0, 0, 0]}
+      ]
+    },
+    "Boat_Cargo": {
+      "art": "Boat_Cargo", "noseYaw": 0, "groundLiftCm": 0, "boxSizeM": [15.3, 4.9, 8.2], "muzzlesCm": [],
+      "dust": {"fromHeightM": 0, "perSecond": 0, "radiusM": 1},
+      "rider": {"seatM": [-4.6, -0.4, 3.0], "footLM": [-4.22, -0.26, 2.48], "footRM": [-4.22, -0.54, 2.48], "handLM": [-4.19, -0.15, 3.38], "handRM": [-4.19, -0.65, 3.38]},
+      "parts": [
+        {"name": "Propeller", "role": "spin", "axis": [1, 0, 0], "rpm": 420, "pivotCm": [-612.0, -0.0, -66.0]},
+        {"name": "Rudder", "role": "steer", "axis": [0, 0, 1], "full": -1, "pivotCm": [-668.0, -0.0, -63.5]},
+        {"name": "Helm", "role": "steer", "axis": [1, 0, 0], "full": -5, "pivotCm": [-416.0, 40.0, 324.0]},
+        {"name": "Glass", "role": "glass", "axis": [0, 0, 1], "pivotCm": [0, 0, 0]}
+      ]
     }
   }
 }

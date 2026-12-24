@@ -4,10 +4,14 @@
 // `AwayPawn` entity for each one away.
 #include "ColonySim/OtherMaps.h"
 
+#include "ColonySim/Animals.h"
+#include "ColonySim/Convoys.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Caravans.h"
 #include "ColonySim/CityGround.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
@@ -26,6 +30,7 @@
 #include "ColonySim/Talents.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
+#include "ColonySim/Wildlife.h"
 #include "ColonySim/World.h"
 #include "ColonySim/Zones.h"
 
@@ -99,6 +104,9 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
             map = &m;
         }
     }
+    if (map != nullptr) {
+        map->sim->wakeTowns();  // somebody is about to come: it is acted out again
+    }
     if (map == nullptr) {
         // The tile's own map: its site's seed, biome and climate, at the colony's time of year and day.
         const OtherMapRules rules = OtherMapRules::read(*defs_);
@@ -138,10 +146,15 @@ OtherMap* Sim::makeOtherMap(int tile, std::string& error) {
         }
         // Its factions think of the colony as the colony's do; a settlement's tile gets the base and its people (W6).
         sim->trade_->setGoodwillOwner(trade_.get());
+        sim->trade_->setEconomy(economy_.get(), tile);
+        sim->convoys_->setEconomy(economy_.get(), sim->world_.get(), tile, false);
+        sim->caller_->setOwner(caller_.get());
         sim->allies_->setOwner(allies_.get());
+        sim->wildlife_->setOwner(wildlife_.get());  // the country's animals: fewer herds where the colony has hunted
+        sim->animals_->thinToWildlife();
         sim->shareStarshipDeck(*this);
         sim->shareThreat(*this);
-        sim->talents_->setStoryGate([this](const std::string& chapter) { return quests_->storyDone(chapter); });
+        sim->shareStory(*this);
         sim->razedTiles_ = razedTiles_;  // a settlement the colony took stays razed (assault.md)
         sim->setDevOptions(dev_.safe, dev_.peace);  // before its people come, so a peaceful visit finds no defenders
         std::string unbuilt;
@@ -316,6 +329,9 @@ bool Sim::formOnMap(int tile, const std::vector<Entity>& pawns, const std::vecto
 void Sim::stepOtherMaps() {
     dropDevMaps();
     for (OtherMap& m : otherMaps_) {
+        if (m.sim->stepAsleep(time_.tick)) {
+            continue;  // a town nobody of the colony is at goes on as numbers alone (SimTownLife.cpp)
+        }
         m.sim->stepOnce(false, time_.tick ? 1 : 0);  // the colony's calendar: both maps keep the same time
         noteAssaults(m);  // how an attack on a settlement there goes; a taken one is razed (assault.md)
         std::vector<int> departed;

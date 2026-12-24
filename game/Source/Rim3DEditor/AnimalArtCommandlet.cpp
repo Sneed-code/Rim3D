@@ -458,8 +458,12 @@ namespace
 		}
 	}
 
-	/** Imports assets/raw/tack/<model>_<piece>.glb to <root>/<model>_Tack/<model>_<piece>, all in the first one's material. */
-	bool AnimalArtImportTack(IAssetTools& Tools, const TSharedPtr<FJsonObject>& Entry)
+	/**
+	 * Imports assets/raw/tack/<model>_<piece>.glb to <root>/<model>_Tack/<model>_<piece>, all in the first one's material. With
+	 * `bPacks` what it wears in a goods convoy instead (`packs`, tools/wagon/fit_packs.py): assets/raw/packs, <model>_Packs, each
+	 * piece in its own materials.
+	 */
+	bool AnimalArtImportTack(IAssetTools& Tools, const TSharedPtr<FJsonObject>& Entry, bool bPacks)
 	{
 		const FString Model = Entry->GetStringField(TEXT("model"));
 		FString BodyPath = FString(AnimalArtRoot) / Model / Model;
@@ -473,20 +477,29 @@ namespace
 			UE_LOG(LogAnimalArt, Error, TEXT("%s: no body at %s to put its tack on"), *Model, *BodyPath);
 			return false;
 		}
-		const FString Folder = FString(AnimalArtRoot) + Model + TEXT("_Tack");
+		const FString Folder = FString(AnimalArtRoot) + Model + (bPacks ? TEXT("_Packs") : TEXT("_Tack"));
 		IFileManager::Get().DeleteDirectory(*FPackageName::LongPackageNameToFilename(Folder), false, true);
 		TArray<FSkeletalMaterial> Shared;
 		bool bOk = true;
-		for (const TCHAR* Piece : {TEXT("Tack"), TEXT("Tack_ReinsHeld"), TEXT("Tack_ReinsRest"), TEXT("Tack_Mid"), TEXT("Tack_Far")})
+		TArray<FString> Pieces = {TEXT("Tack"), TEXT("Tack_ReinsHeld"), TEXT("Tack_ReinsRest"), TEXT("Tack_Mid"), TEXT("Tack_Far")};
+		if (bPacks)
+		{
+			Pieces.Reset();
+			for (const TSharedPtr<FJsonValue>& Value : Entry->GetArrayField(TEXT("packs")))
+			{
+				Pieces.Add(Value->AsString());
+			}
+		}
+		for (const FString& Piece : Pieces)
 		{
 			const FString Name = Model + TEXT("_") + Piece;
-			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), TEXT("../assets/raw/tack"), Name + TEXT(".glb")));
+			const FString File = FPaths::ConvertRelativePathToFull(FPaths::Combine(FPaths::ProjectDir(), bPacks ? TEXT("../assets/raw/packs") : TEXT("../assets/raw/tack"), Name + TEXT(".glb")));
 			if (!FPaths::FileExists(File))
 			{
 				// An elephant is steered without reins; the rest every animal has.
-				if (!FString(Piece).Contains(TEXT("Reins")))
+				if (!Piece.Contains(TEXT("Reins")))
 				{
-					UE_LOG(LogAnimalArt, Error, TEXT("%s is missing: tools/animals/tack.py makes it (art step animal-tack)"), *File);
+					UE_LOG(LogAnimalArt, Error, TEXT("%s is missing: the art step %s makes it"), *File, bPacks ? TEXT("convoy-packs") : TEXT("animal-tack"));
 					bOk = false;
 				}
 				continue;
@@ -516,7 +529,11 @@ namespace
 				continue;
 			}
 			AnimalArtTackRebind(Mesh, *Animal);
-			if (Shared.IsEmpty())
+			if (bPacks)
+			{
+				// Their own materials, straight from the file.
+			}
+			else if (Shared.IsEmpty())
 			{
 				Shared = Mesh->GetMaterials();
 			}
@@ -581,7 +598,11 @@ int32 UAnimalArtCommandlet::Main(const FString& Params)
 			{
 				++Failed;
 			}
-			if (Value->AsObject()->HasField(TEXT("tack")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportTack(Tools, Value->AsObject()))
+			if (Value->AsObject()->HasField(TEXT("tack")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportTack(Tools, Value->AsObject(), false))
+			{
+				++Failed;
+			}
+			if (Value->AsObject()->HasField(TEXT("packs")) && Wanted(Value->AsObject()->GetStringField(TEXT("model"))) && !AnimalArtImportTack(Tools, Value->AsObject(), true))
 			{
 				++Failed;
 			}

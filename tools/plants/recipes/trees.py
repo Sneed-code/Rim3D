@@ -10,16 +10,44 @@ from recipes.common import GOLD, recipe, rosette
 
 
 def proto_twigs(b, atlas, r, tint="", droop=0.4, n=2):
-    """Three little boughs made of scanned sprays, to be copied over a crown."""
+    """Little boughs made of scanned sprays, to be copied over a crown."""
     out = []
-    for _ in range(3):
+    for _ in range(4):
         p = Builder(b.lod.n)
         for j in range(n):
             a = r.uniform(0, 6.28)
-            p.leaf(atlas, r.randrange(6), v3(0, 0, 0), unit(polar(a, 0.0) * (0.25 + 0.5 * j) + UP), r.uniform(0.85, 1.1), droop=droop, fold=0.18, rows=3, tint=tint,
+            p.leaf(atlas, r.randrange(6), v3(0, 0, 0), unit(polar(a, 0.0) * (0.25 + 0.5 * j) + UP), r.uniform(0.85, 1.1), droop=droop, fold=0.18, rows=3, cols=3, tint=tint,
                    always=True, facing=polar(a + 1.6, 0.5))
         out.append(p)
     return out
+
+
+# A real leaf's length and how a twig carries it: sheet: (leaf m, twig m, leaves, stalk share, slack). Measured species of each kind.
+REAL = {"s_broad": (0.17, 0.62, 13, 0.12, 0.7), "s_broaddead": (0.15, 0.5, 6, 0.12, 1.2), "s_narrow": (0.15, 0.58, 15, 0.08, 0.8), "s_laurel": (0.11, 0.46, 15, 0.1, 0.5),
+        "s_mangrove": (0.12, 0.42, 13, 0.12, 0.4), "s_hibiscus": (0.14, 0.52, 11, 0.45, 1.0), "s_kapok": (0.24, 0.62, 10, 0.5, 0.7), "s_feather": (0.30, 0.62, 9, 0.05, 0.8)}
+
+
+def real_twig(b, sheet, r, tint="", n=None, length=None, stem="bark_willow"):
+    """A twig one can put one's nose to: a bent stem with single scanned leaves all round it, 8 triangles each."""
+    leaf, L, count, stalk, slack = REAL[sheet]
+    L, count = length or L, n or count
+    p, d, q, pts = Builder(b.lod.n), unit(v3(r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), 1)), v3(0, 0, 0), []
+    for _ in range(7):
+        pts.append(q.copy())
+        q = q + d * L / 6
+        d = unit(d + v3(r.uniform(-1, 1), r.uniform(-1, 1), 0) * 0.16)
+    p.tube(pts, np.linspace(0.0055, 0.0016, 7), "bark:" + stem, 4)
+    whorl = sheet == "s_mangrove"
+    turn = r.uniform(0, 6.28)
+    for i in range(count):
+        f = 0.55 + 0.45 * (i // 4) / max(1, (count - 1) // 4) if whorl else 0.12 + 0.88 * i / (count - 1)
+        at = kit.resample(np.array(pts), [f * pts[-1][2]])[0]
+        a = turn + i * GOLD
+        out = polar(a, 0.15 + 0.9 * f ** 3 + r.uniform(-0.25, 0.25))
+        s = leaf * r.uniform(0.7, 1.12) * (1 - 0.35 * f ** 4)
+        p.leaf(sheet, 6 + r.randrange(8), at + out * stalk * s * 0.4, out, s, droop=slack * r.uniform(0.5, 1.5), fold=r.uniform(0.1, 0.4), rows=2, cols=3, tint=tint,
+               always=True, roll=r.uniform(-0.45, 0.45))
+    return p
 
 
 def buttresses(r, n, reach, height, width=0.11):
@@ -31,13 +59,14 @@ GROWN = {}  # skeletons, so the four detail levels don't each grow the same tree
 
 
 def tree(b, r, h, R, clear, rx, rz, atlas, spray, bark, pads=26, points=1100, per_tip=2, lobes=None, step=None, wobble=0.12, lean=0.02, tint="", flat=0.35, leafy=1.0,
-         droop=0.4, up=0.45, r_tip=0.014, limb_bark=None, tropism=0.05, shell=0.5, spread=0.5, extra=None, thick_top=0.5):
+         droop=0.4, up=0.45, r_tip=0.014, limb_bark=None, tropism=0.05, shell=0.5, spread=0.5, extra=None, thick_top=0.5, near=2.0, cards=1.6):
     """
     h total height, R trunk radius above the flare, clear height of the first branches, rx/rz crown radius and half-depth, spray
-    twig length, extra (atlas, share, tint) a second kind of twig. Returns trunk path, nodes, node radii.
+    twig length, extra (atlas, share, tint) a second kind of twig. near: real twigs of single leaves per branch tip, hung round the
+    outside at the nearest detail level; cards: how many flat sprays fill the inside. Returns trunk path, nodes, node radii.
     """
     # A full crown: the numbers in the recipes set its shape, these its density.
-    points, pads, per_tip, spray = int(points * 1.6), int(pads * 1.35), per_tip + 1, spray * 0.88
+    points, pads, per_tip = int(points * 1.6), int(pads * 1.35), int(round((per_tip + 1) * cards * (1.4 if near and atlas in REAL and b.lod.n else 1)))  # flat sprays stand in for the real twigs further off
     step = step or max(0.35, rx * 0.07)
     seed = r.random()
     rt, rc, rl, rf = (random.Random(seed + k) for k in range(4))
@@ -64,7 +93,11 @@ def tree(b, r, h, R, clear, rx, rz, atlas, spray, bark, pads=26, points=1100, pe
     if atlas and leafy > 0:
         use = [t for t in tips if rf.random() < leafy]
         c = centre - UP * rz * 0.7
-        twigs(b, rf, nodes, parent, use, c, proto_twigs(b, atlas, rf, tint, droop), spray, per_tip, spread * spray, up=up, puff=0.5)
+        twigs(b, rf, nodes, parent, use, c, proto_twigs(b, atlas, rf, tint, droop), spray, per_tip, spread * spray, up=up, puff=0.5, back=6)
+        if near and atlas in REAL and b.lod.n == 0:
+            real = [real_twig(b, atlas, rf, tint) for _ in range(5)]
+            some = [t for t in use for _ in range(int(near) + (rf.random() < near % 1))]
+            twigs(b, rf, nodes, parent, some, centre - UP * rz * 0.25, real, 1.0, 1, spread * spray * 1.15, up=0.05, puff=0.3, back=6, wild=1.9)
         if extra:
             twigs(b, rf, nodes, parent, [t for t in use if rf.random() < extra[1]], c, proto_twigs(b, extra[0], rf, extra[2], droop, 1), spray, 3, spread * spray, up=up + 0.2, puff=0.6)
     return path, nodes, nr
@@ -98,8 +131,8 @@ def kapok(b, r, age):
     h, R, clear, rx, rz, reach, fin = {"grown": (42, 0.66, 25, 14, 6.4, 3.4, 5.5), "old": (50, 0.75, 27, 18, 7.4, 4.4, 7.5), "dying": (44, 0.7, 25, 13, 5.5, 2.4, 4.2),
                                        "dead": (38, 0.68, 22, 10, 5.5, 2.4, 4.0)}[age]
     alive = age in ("grown", "old")
-    out = tree(b, r, h, R, clear, rx, rz, "s_kapok", 2.5, "thzleddu", pads=34, points=1700 if alive else 700, lobes=buttresses(r, 6, reach, fin, 0.075), flat=0.75, step=0.95, wobble=0.10,
-               tint="dying" if age == "dying" else "", leafy={"dying": 0.35, "dead": 0}.get(age, 1), per_tip=3, r_tip=0.03, spread=0.6, droop=0.6)
+    out = tree(b, r, h, R, clear, rx, rz, "s_kapok", 1.8, "thzleddu", pads=34, points=1700 if alive else 700, lobes=buttresses(r, 6, reach, fin, 0.075), flat=0.75, step=0.95, wobble=0.10,
+               tint="dying" if age == "dying" else "", leafy={"dying": 0.35, "dead": 0}.get(age, 1), per_tip=4, r_tip=0.03, spread=0.7, droop=0.6)
     if alive:
         riders(b, r, out[1], out[2], 26, 0.9)
         hangers(b, r, out[1], 7, 18)
@@ -113,8 +146,8 @@ def hardwood(b, r, age):
     h, R, clear, rx, rz = {"grown": (22, 0.32, 8.5, 5.6, 6.0), "old": (28, 0.48, 11, 7.8, 7.4), "dying": (22, 0.36, 10, 5.2, 4.8), "dead": (19, 0.34, 9, 4.6, 5.0)}[age]
     k = r.randrange(3)
     bark = ("japanese_camphor_bark", "bark_brown_02", "bark_platanus")[k]
-    out = tree(b, r, h * r.uniform(0.9, 1.05), R, clear, rx * r.uniform(0.9, 1.1), rz, "s_broaddead" if age == "dying" else ("s_broad", "s_narrow", "s_broad")[k], 1.55, bark + "m", pads=24,
-               points=1100 if age in ("grown", "old") else 520, lobes=buttresses(r, 5, 0.9, 2.0) if k != 1 else None, leafy={"dying": 0.5, "dead": 0}.get(age, 1), limb_bark=bark)
+    out = tree(b, r, h * r.uniform(0.9, 1.05), R, clear, rx * r.uniform(0.9, 1.1), rz, "s_broaddead" if age == "dying" else ("s_broad", "s_narrow", "s_broad")[k], 1.3, bark + "m", pads=24,
+               points=1100 if age in ("grown", "old") else 520, lobes=buttresses(r, 5, 0.9, 2.0) if k != 1 else None, leafy={"dying": 0.5, "dead": 0}.get(age, 1), limb_bark=bark, flat=-0.2)
     if age == "old":
         riders(b, r, out[1], out[2], 16, 0.7)
         hangers(b, r, out[1], 5, 9)
@@ -124,7 +157,7 @@ def hardwood(b, r, age):
 def ironwood(b, r, age):
     h, R, clear, rx, rz = {"young": (5, 0.04, 1.8, 1.1, 1.7), "grown": (19, 0.22, 8, 3.6, 5.6), "old": (26, 0.34, 11, 4.8, 7.4), "dead": (17, 0.22, 7, 3.0, 5.0)}[age]
     big = h > 9
-    tree(b, r, h, R, clear, rx, rz, "s_narrow" if age != "dead" else None, 1.3 if big else 0.8, "bark_brown_02", pads=22 if big else 8, points=900 if big else 220, step=0.32 if big else 0.25, flat=0.0, up=0.7)
+    tree(b, r, h, R, clear, rx, rz, "s_narrow" if age != "dead" else None, 1.2 if big else 0.75, "bark_brown_02", pads=22 if big else 8, points=900 if big else 220, step=0.32 if big else 0.25, flat=0.0, up=0.7)
 
 
 @recipe("StranglerFig", "young grown old", 2)
@@ -132,7 +165,7 @@ def strangler(b, r, age):
     """Its roots came down round another tree and fused into a cage."""
     h, R, clear, rx, rz, ropes = {"young": (9, 0.12, 4.5, 3.0, 2.4, 6), "grown": (20, 0.42, 8, 7.5, 5.0, 17), "old": (27, 0.62, 10, 11, 6.2, 26)}[age]
     big = h > 10
-    path, nodes, nr = tree(b, r, h, R * 0.62, clear, rx, rz, "s_laurel", 1.25 if big else 0.9, "tfhjaeju", pads=30 if big else 10, points=1500 if big else 300, flat=0.5, thick_top=0.9, step=0.5)
+    path, nodes, nr = tree(b, r, h, R * 0.62, clear, rx, rz, "s_laurel", 1.05 if big else 0.8, "tfhjaeju", pads=30 if big else 10, points=1500 if big else 300, flat=0.5, thick_top=0.9, step=0.5)
     for i in range(ropes):
         a, tw, top = i * GOLD, r.uniform(-0.9, 0.9), clear * r.uniform(0.75, 1.1)
         pts, rad = [], []
@@ -179,7 +212,7 @@ def flame_tree(b, r, age):
 def breadfruit(b, r, age):
     h, R, clear, rx, rz = {"young": (3.5, 0.04, 1.2, 1.1, 1.0), "grown": (12, 0.24, 4, 4.3, 3.6), "old": (16, 0.34, 5.5, 5.8, 4.4)}[age]
     big = h > 6
-    tree(b, r, h, R, clear, rx, rz, "s_fig", 1.5 if big else 1.0, "bark_platanus", pads=20 if big else 7, points=600 if big else 130, step=0.45 if big else 0.3)
+    tree(b, r, h, R, clear, rx, rz, "s_fig", 1.05 if big else 0.75, "bark_platanus", pads=28 if big else 9, points=1100 if big else 230, step=0.45 if big else 0.3)
 
 
 @recipe("SeaHibiscus", "young grown old dying", 2)
@@ -218,7 +251,7 @@ def cecropia(b, r, age):
     for q, d in ends if age != "dead" else []:
         for i in range(11):
             f = i / 10
-            b.leaf("s_cecropia", r.randrange(6), q, unit(polar(i * GOLD, -0.1 + 1.25 * f) + d * 0.3), 1.3 * (1 - 0.35 * f) * (0.85 if age == "young" else 1), droop=0.9, fold=0.1, rows=6,
+            b.leaf("s_cecropia", r.randrange(6), q, unit(polar(i * GOLD, -0.1 + 1.25 * f) + d * 0.3), 1.0 * (1 - 0.35 * f) * (0.85 if age == "young" else 1), droop=0.9, fold=0.1, rows=6,
                    roll=r.uniform(-0.3, 0.3), tint="dying" if f < 0.12 else "", always=b.lod.n < 2)
 
 
@@ -263,10 +296,33 @@ def cloud_laurel(b, r, age):
         riders(b, r, nodes, nr, 18, 0.35)
 
 
+def leaf_whips(b, r, path, first, every, sheet, tint, size=1.0, up=0.25, protos=None):
+    """Real twigs all the way up a thin stem, longest in the middle."""
+    protos = protos or [real_twig(b, sheet, r, tint) for _ in range(4)]
+    top, z, i, ms = path[-1][2], first, r.randrange(9), [[] for _ in protos]
+    while z < top:
+        f = (z - first) / max(top - first, 0.01)
+        at, a = kit.resample(np.asarray(path), [z])[0], i * GOLD + r.uniform(-0.4, 0.4)
+        s = size * (0.65 + 0.55 * math.sin(math.pi * min(1, 0.2 + 0.8 * f))) * r.uniform(0.75, 1.2)
+        ms[i % len(protos)].append(kit.matrix(at, polar(a, up + 0.7 * f + r.uniform(-0.25, 0.25)), r.uniform(0, 6.28), s * b.lod.grow))
+        z += every * r.uniform(0.6, 1.4)
+        i += 1
+    for p, m in zip(protos, ms):
+        b.stamp(p, [x for x in m if b.kept()])
+
+
 @recipe("UnderstoreySapling", "young grown old dying", 3)
 def sapling(b, r, age):
-    """Thin poles waiting for a gap."""
+    """Young trees waiting for a gap: a whippy stem in leaf from knee height up, never a bare pole."""
     h, R = {"young": (1.1, 0.008), "grown": (3.2, 0.018), "old": (5.0, 0.03), "dying": (3.0, 0.018)}[age]
-    kind = r.choice(("s_broad", "s_narrow", "s_fig"))
-    tree(b, r, h, R, h * 0.35, h * 0.26, h * 0.3, "s_broaddead" if age == "dying" else kind, 0.35 + 0.09 * h, "japanese_camphor_bark", pads=6, points=60 + int(20 * h), step=0.14 + 0.03 * h, r_tip=0.004,
-         wobble=0.05, droop=0.7)
+    sheet, tint = ("s_broaddead", "") if age == "dying" else (r.choice(("s_broad", "s_narrow", "s_laurel", "s_broad")), "")
+    path = trunk_path(r, h, 0.035 + 0.02 * h, 12, lean=0.12, z0=-0.1)
+    b.tube(path, np.linspace(R, 0.004, 12), "bark:japanese_camphor_bark", 9, bump=0.05, rnd=r)
+    protos = [real_twig(b, sheet, r, tint) for _ in range(4)]
+    leaf_whips(b, r, path, h * 0.16 if h < 2 else 0.5, 0.055 + 0.012 * h, sheet, tint, 0.55 + 0.08 * h, protos=protos)
+    for i in range({"young": 0, "grown": 5, "old": 10}.get(age, 3)):  # side branches, each a small whip of its own
+        z = h * r.uniform(0.3, 0.85)
+        at, d, L = kit.resample(path, [z])[0], polar(i * GOLD + r.uniform(-0.4, 0.4), r.uniform(0.35, 0.75)), h * r.uniform(0.16, 0.30) * (1.25 - z / h)
+        arm = np.array([at + d * L * f + UP * 0.18 * L * f * f for f in np.linspace(0, 1, 7)])
+        b.tube(arm, np.linspace(R * 0.4, 0.0025, 7), "bark:japanese_camphor_bark", 6)
+        leaf_whips(b, r, arm, arm[0][2] + 0.25 * (arm[-1][2] - arm[0][2]), (arm[-1][2] - arm[0][2]) / (5 + 5 * L), sheet, tint, 0.62, up=0.35, protos=protos)

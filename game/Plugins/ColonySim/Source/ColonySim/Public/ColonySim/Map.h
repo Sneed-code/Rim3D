@@ -471,11 +471,31 @@ public:
     void setTerrain(CellPos c, Terrain terrain);
     // Sets a ground cell's height in metres (tests that need a hill; the map generator makes the real ones). Cover is told.
     void setGroundHeight(CellPos c, float metres);
-    // Height in metres at any point of a level, interpolated between the heights of the four grid
-    // corners around it. The corner (x, y) is the point x metres by y metres, which is how the
-    // terrain mesh is drawn, so pawns stand on the surface the player sees. Clamped to the map.
+    // Height in metres at any point of a level: THE ground, the one everything stands on and the terrain mesh is drawn
+    // from. The heights kept at the grid corners (corner (x, y) is the point x metres by y metres) only steer it: open
+    // ground is one smooth curve through its neighbourhood (GroundCurve.h, docs/design/smooth-ground.md) with no points and
+    // no straight edges, and firm ground (setFirm) keeps the corners' own heights with flat faces between them, so built
+    // floors and dug edges stay sharp. So a corner's own height (groundHeight) can lie some centimetres off the ground.
+    // Clamped to the map.
     // Off the map, with the land outside attached (setOuterLand), it is the outer land's ground (docs/design/outland.md).
     float heightAt(float x, float y, int level = 0) const;
+    // The ground itself at a point, under any bridge; clamped to the map.
+    float landHeight(float x, float y) const;
+
+    // Why a ground cell is firm: its ground is made, not grown (docs/design/smooth-ground.md).
+    enum Firm : uint8_t {
+        kFirmBuilt = 1,     // a building stands on it (setBuilding)
+        kFirmLevelled = 2,  // dug or planned to a base (levelling.md, earthworks.md)
+        kFirmFloor = 4,     // a floor or a paved road is laid on it (Floors)
+        kFirmWorks = 8,     // the railway's bed, the insect lair's mouth
+    };
+    void setFirm(CellPos c, Firm why, bool on);
+    bool firm(CellPos c) const { return c.level == 0 && inBounds(c) && firm_[static_cast<size_t>(index(c))] != 0; }
+    // The ground's own shape round a cell can't be told from flat faces (within `slackM`): a coarse mesh will do.
+    bool plainGround(CellPos c, float slackM) const;
+    // Every corner round which the ground changed its shape since the map was made, in order (one can come more than once):
+    // a height moved, or ground became firm or open. The surface changed at most two cells away from it. Unreal redraws.
+    const std::vector<uint32_t>& reshapedCorners() const { return reshapeLog_; }
 
     // The land past the map's edge (docs/design/outland.md): the Sim attaches its OuterLand on maps of 192 m or more, with
     // how far past the edge people may go. Null (and nothing outside) on smaller maps.
@@ -484,7 +504,7 @@ public:
     const std::vector<MapRailExit>& railExits() const { return railExits_; }
     // The railway's own ground, by cell: its bed, platforms and the strip beside them (RailGround in Railway.h, 0 for none).
     // Whoever puts something on a new map keeps off it.
-    void setRailGround(std::vector<uint8_t> ground) { railGround_ = std::move(ground); }
+    void setRailGround(std::vector<uint8_t> ground);
     bool onRailway(CellPos c) const { return c.level == 0 && !railGround_.empty() && railGround_[static_cast<size_t>(index(c))] != 0; }
     void setOuterLand(const OuterLand* outer, float reachM) {
         outer_ = outer;
@@ -629,6 +649,21 @@ public:
     // Ground cells (by index) whose deck went since the last call, in order; the sim drops what stood on them.
     std::vector<uint32_t> takeLostDecks();
     size_t deckCount() const { return deckCount_; }
+
+    // Dug pools (docs/design/pools.md): a ground cell whose floor was dug out and tiled. Its bottom is a plane, `floor` metres
+    // high at the cell's middle and leaning by `slopeX` and `slopeY` a metre; the ground round it, whose edge stands at `rim`,
+    // stays as it was. heightAt gives the bottom there. PoolSystem sets and clears these; nothing else should.
+    struct PoolFloor {
+        float floor = 0.0f;
+        float slopeX = 0.0f;
+        float slopeY = 0.0f;
+        float rim = 0.0f;
+        bool operator==(const PoolFloor&) const = default;
+    };
+    bool hasPool(CellPos c) const { return c.level == 0 && !poolOf_.empty() && poolOf_[static_cast<size_t>(index(c))] != 0; }
+    const PoolFloor& poolFloor(CellPos c) const { return pools_[poolOf_[static_cast<size_t>(index(c))] - 1]; }  // only where hasPool
+    void setPool(CellPos c, const PoolFloor& pool);
+    void clearPool(CellPos c);
 
     // Water as a surface (docs/design/water.md). The height in metres of the water's surface over a
     // ground cell, NaN where there is none. Lakes, rivers and their shallow rims share one water
@@ -871,6 +906,9 @@ private:
     std::vector<Terrain> deepTerrain_;  // per cell, Rock round the lair's floors, Air further off
     uint64_t seed_;
     std::vector<float> groundHeight_;
+    std::vector<uint8_t> firm_;          // per ground cell, Firm bits
+    std::vector<uint32_t> reshapeLog_;
+    float curvedAt(int x0, int y0, float fx, float fy) const;  // heightAt on the open and firm ground, inside the map
     std::vector<Terrain> terrain_;
     std::vector<Entity> building_;
     std::vector<Passage> passage_;
@@ -896,6 +934,9 @@ private:
     std::vector<MapRailExit> railExits_;
     std::vector<uint8_t> railGround_;
     size_t deckCount_ = 0;
+    std::vector<uint32_t> poolOf_;  // per ground cell: its place in pools_ plus one, 0 where none; empty until the first pool
+    std::vector<PoolFloor> pools_;
+    std::vector<uint32_t> poolsFree_;  // places in pools_ let go
     std::vector<uint8_t> geyser_;  // 1 where a steam geyser vents
     std::vector<uint8_t> flowing_;  // 1 where the water moves (a river)
     std::vector<int16_t> flow_;     // per ground cell: x then y flow in cm/s; empty until a river is made

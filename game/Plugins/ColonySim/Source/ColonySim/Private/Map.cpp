@@ -6,12 +6,14 @@
 #include "ColonySim/Movement.h"
 #include "ColonySim/OuterLand.h"
 #include "ColonySim/Random.h"
+#include "ColonySim/GroundCurve.h"
 #include "ColonySim/InsectLair.h"
 #include "ColonySim/SkyRocks.h"
 #include "ColonySim/TerrainRules.h"
 #include "ColonySim/Regions.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <tuple>
 
@@ -240,6 +242,7 @@ Map::Map(const MapSettings& settings)
       lair_(std::make_unique<InsectLair>()),
       seed_(settings.seed),
       groundHeight_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), 0.0f),
+      firm_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), 0),
       terrain_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), Terrain::Soil),
       building_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), kNoEntity),
       passage_(static_cast<size_t>(settings.width) * static_cast<size_t>(settings.height), Passage::Open),
@@ -398,6 +401,12 @@ void Map::digLair(const MapSettings& settings) {
             }
             const size_t i = static_cast<size_t>(y * width_ + x);
             rockHeight_[i] = std::max(roof + 1.8f - groundHeight_[i], 1.2f);
+        }
+    }
+    // The lair's own shape meets the ground's corners round the mouth (LairMesh), and its floor meets the ground on the seam.
+    for (int y = std::max(0, hole.y - reach); y <= std::min(height_ - 1, hole.y + reach); ++y) {
+        for (int x = std::max(0, hole.x - reach); x <= std::min(width_ - 1, hole.x + reach); ++x) {
+            setFirm(CellPos{x, y, 0}, kFirmWorks, lair.mouthRock(x, y) || lair.onSeam(x, y));
         }
     }
     levels_ = std::max(levels_, kDeepLevel + 1);
@@ -784,6 +793,41 @@ bool Map::restoreDeck(int cell, float metres) {
     return true;
 }
 
+void Map::setPool(CellPos c, const PoolFloor& pool) {
+    if (!onGround(c) || (hasPool(c) && poolFloor(c) == pool)) {
+        return;
+    }
+    if (poolOf_.empty()) {
+        poolOf_.assign(groundHeight_.size(), 0);
+    }
+    uint32_t& at = poolOf_[static_cast<size_t>(index(c))];
+    if (at == 0) {
+        if (poolsFree_.empty()) {
+            pools_.emplace_back();
+            at = static_cast<uint32_t>(pools_.size());
+        } else {
+            at = poolsFree_.back();
+            poolsFree_.pop_back();
+        }
+    }
+    pools_[at - 1] = pool;
+    noteTerrain(c);
+    noteFlood(c);
+    cover_->markDirty(c);
+}
+
+void Map::clearPool(CellPos c) {
+    if (!hasPool(c)) {
+        return;
+    }
+    uint32_t& at = poolOf_[static_cast<size_t>(index(c))];
+    poolsFree_.push_back(at);
+    at = 0;
+    noteTerrain(c);
+    noteFlood(c);
+    cover_->markDirty(c);
+}
+
 std::vector<uint32_t> Map::takeLostDecks() {
     std::vector<uint32_t> lost;
     lost.swap(deckLost_);
@@ -862,6 +906,7 @@ void Map::setLevelCorner(int corner, float metres) {
     noteTerrain(cellAt(static_cast<int>(i)));
     levelMoved_[i] = 1;
     levelLog_.push_back(static_cast<uint32_t>(corner));
+    reshapeLog_.push_back(static_cast<uint32_t>(corner));
     // A corner is shared by the four cells round it; cover and sight look at all of them.
     const CellPos c = cellAt(corner);
     for (int dy = -1; dy <= 0; ++dy) {
@@ -892,6 +937,7 @@ void Map::assignBases(const std::vector<CellPos>& cells, float base, bool plan) 
     for (const CellPos& c : cells) {
         if (onGround(c)) {
             levelBase_[static_cast<size_t>(index(c))] = base;
+            setFirm(c, kFirmLevelled, true);
         }
     }
     for (const CellPos& c : cells) {
@@ -1184,6 +1230,7 @@ void Map::cancelEarth(const std::vector<CellPos>& cells) {
         }
         if (!moved) {
             levelBase_[static_cast<size_t>(index(c))] = std::nanf("");
+            setFirm(c, kFirmLevelled, false);
         }
     }
     for (const int corner : corners) {
@@ -1256,6 +1303,9 @@ bool Map::restoreLevelState(const LevelState& state) {
     levelBase_.clear();
     levelMoved_.clear();
     levelLog_.clear();
+    for (uint8_t& bits : firm_) {
+        bits = static_cast<uint8_t>(bits & ~kFirmLevelled);
+    }
     if (!state.cells.empty()) {
         levelBase_.assign(n, std::nanf(""));
     }
@@ -1264,6 +1314,7 @@ bool Map::restoreLevelState(const LevelState& state) {
             return false;
         }
         levelBase_[state.cells[k]] = static_cast<float>(state.cellBaseCm[k]) / 100.0f;
+        firm_[state.cells[k]] = static_cast<uint8_t>(firm_[state.cells[k]] | kFirmLevelled);
     }
     std::vector<uint8_t> moved(state.corners.empty() ? 0 : n, 0);
     for (size_t k = 0; k < state.corners.size(); ++k) {
@@ -1320,6 +1371,7 @@ void Map::setBuilding(CellPos c, Entity building, Passage passage, uint8_t obsta
     }
     const size_t i = static_cast<size_t>(index(c));
     building_[i] = building;
+    setFirm(c, kFirmBuilt, building != kNoEntity);
     if (obstacle_[i] != obstacleDm) {
         obstacle_[i] = obstacleDm;
         cover_->markDirty(c);
@@ -2961,6 +3013,121 @@ bool Map::outsideOpen(int x, int y) const {
     return !outer_->treeAt(x, y, nullptr);
 }
 
+void Map::setFirm(CellPos c, Firm why, bool on) {
+    if (c.level != 0 || !inBounds(c)) {
+        return;
+    }
+    uint8_t& bits = firm_[static_cast<size_t>(index(c))];
+    const uint8_t next = static_cast<uint8_t>(on ? bits | why : bits & ~why);
+    const bool turned = (next != 0) != (bits != 0);
+    bits = next;
+    if (!turned) {
+        return;
+    }
+    // Only ground that isn't flat looks any different.
+    float lo = groundHeight_[static_cast<size_t>(index(c))];
+    float hi = lo;
+    for (int cy = std::max(c.y - 2, 0); cy <= std::min(c.y + 3, height_ - 1); ++cy) {
+        for (int cx = std::max(c.x - 2, 0); cx <= std::min(c.x + 3, width_ - 1); ++cx) {
+            const float h = groundHeight_[static_cast<size_t>(cy * width_ + cx)];
+            lo = std::min(lo, h);
+            hi = std::max(hi, h);
+        }
+    }
+    if (hi - lo > 0.001f) {
+        reshapeLog_.push_back(static_cast<uint32_t>(index(c)));
+        reshapeLog_.push_back(static_cast<uint32_t>(index(CellPos{std::min(c.x + 1, width_ - 1), std::min(c.y + 1, height_ - 1), 0})));
+        noteTerrain(c);
+    }
+}
+
+void Map::setRailGround(std::vector<uint8_t> ground) {
+    railGround_ = std::move(ground);
+    for (size_t i = 0; i < railGround_.size() && i < firm_.size(); ++i) {
+        if (railGround_[i] != 0) {
+            setFirm(cellAt(static_cast<int>(i)), kFirmWorks, true);
+        }
+    }
+}
+
+float Map::curvedAt(int x0, int y0, float fx, float fy) const {
+    const int x1 = std::min(x0 + 1, width_ - 1);
+    const int y1 = std::min(y0 + 1, height_ - 1);
+    const auto h = [this](int cx, int cy) { return groundHeight_[static_cast<size_t>(cy * width_ + cx)]; };
+    // Nearly everywhere: open land away from the map's edge and from cliffs.
+    if (x0 >= 1 && y0 >= 1 && x0 + 2 < width_ && y0 + 2 < height_) {
+        const float* ground = groundHeight_.data() + static_cast<ptrdiff_t>(y0 - 1) * width_ + x0 - 1;
+        const uint8_t* firm = firm_.data() + static_cast<ptrdiff_t>(y0 - 1) * width_ + x0 - 1;
+        float low = ground[0];
+        float high = ground[0];
+        int closed = 0;
+        for (int j = 0; j < 4; ++j) {
+            for (int i = 0; i < 4; ++i) {
+                const float z = ground[j * width_ + i];
+                low = std::min(low, z);
+                high = std::max(high, z);
+                closed |= i < 3 && j < 3 ? firm[j * width_ + i] : 0;
+            }
+        }
+        if (high <= low) {
+            return low;
+        }
+        if (closed == 0 && high - low <= kGroundSlopeM) {
+            return groundCurve([ground, this, x0, y0](int cx, int cy) { return ground[(cy - y0 + 1) * width_ + cx - x0 + 1]; }, x0, y0, fx, fy);
+        }
+    }
+    const float flat = groundFlat(h(x0, y0), h(x1, y0), h(x0, y1), h(x1, y1), fx, fy);
+    // The map's outermost corners are the edge the land outside is joined to: firm.
+    if (x0 >= width_ - 1 || y0 >= height_ - 1 || firm_[static_cast<size_t>(y0 * width_ + x0)] != 0) {
+        return flat;
+    }
+    std::array<float, 16> near;
+    float lo = flat;
+    float hi = flat;
+    for (int j = 0; j < 4; ++j) {
+        for (int i = 0; i < 4; ++i) {
+            const float z = h(std::clamp(x0 - 1 + i, 0, width_ - 1), std::clamp(y0 - 1 + j, 0, height_ - 1));
+            near[static_cast<size_t>(j * 4 + i)] = z;
+            lo = std::min(lo, z);
+            hi = std::max(hi, z);
+        }
+    }
+    if (hi - lo <= 0.0f) {
+        return flat;
+    }
+    const bool cliff = hi - lo > kGroundSlopeM;
+    const auto corner = [&near, x0, y0](int cx, int cy) { return near[static_cast<size_t>((cy - y0 + 1) * 4 + cx - x0 + 1)]; };
+    return groundBlend(
+        flat, corner,
+        [this, cliff, &corner](int cx, int cy) {
+            const bool open = cx > 0 && cy > 0 && cx < width_ - 1 && cy < height_ - 1 &&
+                              (firm_[static_cast<size_t>(cy * width_ + cx)] | firm_[static_cast<size_t>(cy * width_ + cx - 1)] |
+                               firm_[static_cast<size_t>((cy - 1) * width_ + cx)] | firm_[static_cast<size_t>((cy - 1) * width_ + cx - 1)]) == 0;
+            return !open ? 0.0f : cliff ? groundSlopeShare(corner, cx, cy) : 1.0f;
+        },
+        x0, y0, fx, fy);
+}
+
+float Map::landHeight(float x, float y) const {
+    x = std::clamp(x, 0.0f, static_cast<float>(width_ - 1));
+    y = std::clamp(y, 0.0f, static_cast<float>(height_ - 1));
+    const int x0 = static_cast<int>(x);
+    const int y0 = static_cast<int>(y);
+    return curvedAt(x0, y0, x - static_cast<float>(x0), y - static_cast<float>(y0));
+}
+
+bool Map::plainGround(CellPos c, float slackM) const {
+    const auto at = [this, c](float fx, float fy) { return landHeight(static_cast<float>(c.x) + fx, static_cast<float>(c.y) + fy); };
+    const float z00 = at(0.0f, 0.0f);
+    const float z10 = at(1.0f, 0.0f);
+    const float z01 = at(0.0f, 1.0f);
+    const float z11 = at(1.0f, 1.0f);
+    // The curve leaves the faces between its own corners the most in the middles.
+    return std::fabs(at(0.5f, 0.0f) - 0.5f * (z00 + z10)) <= slackM && std::fabs(at(0.0f, 0.5f) - 0.5f * (z00 + z01)) <= slackM &&
+           std::fabs(at(1.0f, 0.5f) - 0.5f * (z10 + z11)) <= slackM && std::fabs(at(0.5f, 1.0f) - 0.5f * (z01 + z11)) <= slackM &&
+           std::fabs(at(0.5f, 0.5f) - 0.25f * (z00 + z10 + z01 + z11)) <= slackM;
+}
+
 float Map::heightAt(float x, float y, int level) const {
     if (outer_ != nullptr && (x < 0.0f || y < 0.0f || x >= static_cast<float>(width_) || y >= static_cast<float>(height_)) &&
         std::isfinite(x) && std::isfinite(y)) {
@@ -2979,6 +3146,12 @@ float Map::heightAt(float x, float y, int level) const {
         const float deck = deck_[static_cast<size_t>(y0 * width_ + x0)];
         if (!std::isnan(deck)) {
             return deck;  // a bridge deck is flat
+        }
+    }
+    if (!poolOf_.empty() && level == 0) {
+        if (const uint32_t pool = poolOf_[static_cast<size_t>(y0 * width_ + x0)]; pool != 0) {
+            const PoolFloor& p = pools_[pool - 1];
+            return p.floor + p.slopeX * (fx - 0.5f) + p.slopeY * (fy - 0.5f);  // a dug pool's bottom
         }
     }
     if (level == kSkyLevel && !skyCorner_.empty()) {
@@ -3002,11 +3175,11 @@ float Map::heightAt(float x, float y, int level) const {
     const bool deep = level == kDeepLevel && !deepCorner_.empty() && !std::isnan(deepCorner_[static_cast<size_t>(y0 * width_ + x0)]) &&
                       !std::isnan(deepCorner_[static_cast<size_t>(y1 * width_ + x1)]) && !std::isnan(deepCorner_[static_cast<size_t>(y1 * width_ + x0)]) &&
                       !std::isnan(deepCorner_[static_cast<size_t>(y0 * width_ + x1)]);
-    const std::vector<float>& corners = deep ? deepCorner_ : groundHeight_;
-    const auto h = [this, &corners](int cx, int cy) { return corners[static_cast<size_t>(cy * width_ + cx)]; };
-    const float top = h(x0, y0) + (h(x1, y0) - h(x0, y0)) * fx;
-    const float bottom = h(x0, y1) + (h(x1, y1) - h(x0, y1)) * fx;
-    return top + (bottom - top) * fy + (level >= kSkyLevel ? 0.0f : static_cast<float>(level) * kLevelHeightM);
+    if (!deep) {
+        return curvedAt(x0, y0, fx, fy) + (level >= kSkyLevel ? 0.0f : static_cast<float>(level) * kLevelHeightM);
+    }
+    const auto h = [this](int cx, int cy) { return deepCorner_[static_cast<size_t>(cy * width_ + cx)]; };
+    return groundFlat(h(x0, y0), h(x1, y0), h(x0, y1), h(x1, y1), fx, fy);
 }
 
 uint64_t Map::contentHash() const {

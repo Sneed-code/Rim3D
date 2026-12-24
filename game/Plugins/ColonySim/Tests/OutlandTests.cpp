@@ -80,13 +80,17 @@ bool outlandFailed(const Sim& sim, uint64_t id) {
     return false;
 }
 
-// An open point (no tree, no deep water) about `out` metres west of the map, near the middle row.
+// An open point (no tree, no deep water) about `out` metres west of the map, near the middle row, with nothing in the way from the edge.
 bool outlandOpenPoint(const Sim& sim, float out, float& x, float& y) {
     const Map& map = sim.map();
     for (int k = 0; k < 200; ++k) {
         x = -out - static_cast<float>(k % 10);
         y = static_cast<float>(map.height() / 2 + (k / 10) * 3) + 0.5f;
-        if (swimmerFitsAt(map, x, y, kPawnRadius, 0)) {
+        bool open = true;
+        for (float way = x; way < 6.0f && open; way += 0.5f) {
+            open = swimmerFitsAt(map, way, y, kPawnRadius, 0);
+        }
+        if (open) {
             return true;
         }
     }

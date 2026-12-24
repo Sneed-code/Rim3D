@@ -16,6 +16,7 @@
 #include "ColonyHudSubsystem.h"
 #include "HudIcons.h"
 #include "HudLayout.h"
+#include "JobTitleText.h"
 #include "SimSubsystem.h"
 
 #include "Engine/World.h"
@@ -393,7 +394,7 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 	{
 		for (const colony::Entity Pawn : *List)
 		{
-			NamesWidth = FMath::Max(NamesWidth, ImGui::CalcTextSize(TCHAR_TO_UTF8(*NameOf(Pawn))).x);
+			NamesWidth = FMath::Max(NamesWidth, ImGui::CalcTextSize(TCHAR_TO_UTF8(*(NameOf(Pawn) + JobTitleText::After(Sim, Pawn)))).x);
 		}
 	}
 	const float GridLeft = GroupWidth + Style.ItemSpacing.x + NamesWidth + 2.0f * Style.ItemSpacing.x;
@@ -499,6 +500,9 @@ void UPanelsSubsystem::DrawWorkTab(USimSubsystem& Bridge, float Scale)
 		ImGui::SameLine();
 		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop + (Cell - LineHeight) * 0.5f));
 		PwtText(ColonyHud::TextMain(), Name);
+		// Their job title, dimmer (sneed 2026-12-24, job-titles.md).
+		ImGui::SameLine(0.0f, 0.0f);
+		PwtText(ColonyHud::TextDim(), JobTitleText::After(Sim, Pawn));
 		// A click on the name: auto assign this one person.
 		ImGui::SetCursorScreenPos(ImVec2(RowLeft + GroupWidth + Style.ItemSpacing.x, RowTop));
 		if (ImGui::InvisibleButton("##name", ImVec2(NamesWidth, Cell)))

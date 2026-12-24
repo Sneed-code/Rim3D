@@ -24,6 +24,15 @@ namespace WeaponHolster
 		HipLeft,
 	};
 
+	/** The weapon and both hand goals take the same path. T is already eased by the switch or ready clock. */
+	struct FDrawPath
+	{
+		FTransform Start = FTransform::Identity;
+		FVector Arc = FVector::ZeroVector;
+		TOptional<FQuat> Via;
+		FTransform ToHands(const FTransform& Held, float T) const;
+	};
+
 	/** The body this frame (world cm): the chest's frame and how far its back surface is behind the chest point, and
 	 *  the hips' frame and how far each side's surface is from the pelvis. */
 	struct FBody

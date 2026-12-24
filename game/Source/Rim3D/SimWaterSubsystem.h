@@ -109,6 +109,9 @@ private:
 	/** M_Water with the parameters set here (the chunks draw with it). */
 	UPROPERTY()
 	TObjectPtr<UMaterialInstanceDynamic> WaterMID;
+	/** The same water kept clean, for swimming pools (docs/design/pools.md). */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PoolMID;
 
 	/** W2 wave simulation (docs/design/water.md): three height fields in turn (before, now, next), a step material per
 	 *  turn, and the map's open water as a mask. */

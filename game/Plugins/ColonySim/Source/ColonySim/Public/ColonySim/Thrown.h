@@ -22,12 +22,13 @@ class Rng;
 class StateHasher;
 class Things;
 struct GameTime;
+struct Position;
 
 // Thrown bodies (sneed 2026-12-23, docs/design/thrown-bodies.md): one rule for everyone who is flung through the air. A big
 // beast's grab, a vehicle that runs someone down and a rider thrown off all give a body a speed; from there it flies, strikes
 // walls, furniture, people and the ground, bounces, slides, is hurt by how hard it struck each, lies there and gets up.
 
-enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight };
+enum class ThrowCause : uint8_t { Beast, Vehicle, Rider, Flight, Mind, Blow };  // Blow: struck by something that flew
 
 // On a body in the air or still tumbling. Its Position moves with it. Every field is saved.
 struct Thrown {
@@ -48,6 +49,7 @@ struct Held {
     Entity by = kNoEntity;
     float z = 0.0f;  // the middle of the body, metres above the ground under it
     bool flown = false;
+    bool mind = false;  // held up by an ability (abilities.md), which moves it; flown is set too
 };
 
 // On a beast whose def has a `grab` block. Every field is saved.
@@ -145,7 +147,11 @@ public:
     bool flying(Entity pawn) const;
     // A flyer takes hold of a body, and lets it go again with the speed it has (metres a second). `z` as Held's.
     bool seize(Entity prey, Entity by, float z);
-    void release(Entity prey, float vx, float vy, float vz, Entity by);
+    void release(Entity prey, float vx, float vy, float vz, Entity by, ThrowCause cause = ThrowCause::Flight);
+    // A flying body meets a person: FlungSystem's one rule for blows. Returns the share of its speed it keeps.
+    void setBlow(std::function<float(Entity body, Entity met, int part, const Thrown& t, float kg, Rng& rng)> blow) { blow_ = std::move(blow); }
+    // Loose things on the ground in a flying body's way.
+    void setShove(std::function<float(Entity body, const Position& at, const Thrown& t, float kg)> shove) { shove_ = std::move(shove); }
     bool held(Entity pawn) const;
 
     // A beast tries to grab `prey` (AnimalFights' chase). True when the grab has begun.
@@ -218,6 +224,8 @@ private:
     std::vector<Event>* events_ = nullptr;
     std::function<void(Entity, Entity, float, float, float)> bump_;
     std::function<void(Entity, float)> settle_;
+    std::function<float(Entity, Entity, int, const Thrown&, float, Rng&)> blow_;
+    std::function<float(Entity, const Position&, const Thrown&, float)> shove_;
     std::vector<Entity> order_;
     std::vector<Entity> bodies_;
     std::vector<Entity> near_;

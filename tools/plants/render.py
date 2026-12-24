@@ -61,7 +61,7 @@ def material(name, atlas):
     p = N("ShaderNodeBsdfPrincipled")
     link(col, p.inputs["Base Color"])
     link(img("rough.jpg", True).outputs[0], p.inputs["Roughness"])
-    p.inputs["Specular IOR Level"].default_value = 0.4
+    p.inputs["Specular IOR Level"].default_value = 0.25 if kind == "leaf" else 0.4
     sep, inv, comb = N("ShaderNodeSeparateColor"), N("ShaderNodeInvert"), N("ShaderNodeCombineColor")
     link(img("nor.jpg", True).outputs[0], sep.inputs[0])
     link(sep.outputs[1], inv.inputs[1])
@@ -98,6 +98,8 @@ def mesh(b, atlas, name="plant"):
     _, first = np.unique(np.sort(f, 1), axis=0, return_index=True)  # Blender crashes on the same triangle twice
     ok[np.setdiff1d(np.arange(len(f)), first)] = False
     f, m = f[ok], m[ok]
+    turned = np.einsum("ij,ij->i", np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]), n[f].sum(1)) < 0
+    f[turned] = f[turned][:, ::-1]  # Cycles draws a face black when its own normal points away from the smoothed one
     me = bpy.data.meshes.new(name)
     me.vertices.add(len(v))
     me.vertices.foreach_set("co", v.astype(np.float32).ravel())
@@ -122,7 +124,7 @@ def place(me, x=0.0, y=0.0, z=0.0, yaw=0.0, scale=1.0, name="p"):
     return o
 
 
-def scene(w, h, spp, hdri, strength=1.0, exposure=0.0, look="AgX - Medium High Contrast"):
+def scene(w, h, spp, hdri, strength=1.0, exposure=0.0, look="AgX - Base Contrast"):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     CACHE.clear()
     s = bpy.context.scene

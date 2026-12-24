@@ -16,6 +16,8 @@
 #include "ColonySim/FlightPose.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/PairFit.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
 #include "ColonySim/Unclip.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -263,6 +265,9 @@ public:
 	void EndPuntLimp() { bPunt = false; }
 	int32 GetPuntsPlayed() const { return PuntsPlayed; }
 	int32 GetPuntRecoveries() const { return PuntRecoveries; }
+	int32 GetRagdollRecoveries() const { return RagdollRecoveries; }
+	int32 GetLyingSide() const { return LyingSide; }
+	int32 GetGetUpsMatched() const { return GetUpsMatched; }
 	/** A bullet or blow on a ragdoll (a corpse, the knocked out): a velocity change `Impulse` (cm/s) on the bone
 	 *  nearest `At`, and a little of it on the whole body, waking it if it slept. */
 	void PushRagdollAt(const FVector& At, const FVector& Impulse);
@@ -439,6 +444,7 @@ public:
 	bool IsInMotionClip() const { return MotionClipDef != MAX_uint32; }
 	/** A sim clip on the whole body (an attack, a stagger, a get-up, a roll): small hit flinches stay off it. */
 	bool IsInWholeBodyClip() const { return IsInMotionClip() && !bMotionUpper; }
+	bool IsMotionReaction() const { return IsInMotionClip() && bMotionReaction; }
 	bool IsMotionClipUpper() const { return IsInMotionClip() && bMotionUpper; }
 	FVector GetMotionOffset() const { return MotionOffset; }
 	float GetLegsClipWeight() const { return LegsClipWeight; }
@@ -808,13 +814,24 @@ private:
 	bool bPunt = false;
 	float PuntSeconds = 0.0f;
 	float RecoverAge = -1.0f;
+	/** How long the ease back takes (a punt's slow gather, a ragdoll's wake). */
+	float RecoverSeconds = 1.3f;
+	/** Ragdolls eased back into the animation from the pose they lay in (StopRagdoll). */
+	int32 RagdollRecoveries = 0;
+	/** The way the body lay when its ragdoll ended (PawnLyingSide: 0 back, 1 front, 2 left, 3 right; -1 unknown) and
+	 *  seconds since (below 0: never): the get-up the sim plays next is the one for that side. */
+	int32 LyingSide = -1;
+	float LyingSideAge = -1.0f;
+	int32 MotionGetUpSide = INDEX_NONE;
+	FVector GetUpPlantOffset = FVector::ZeroVector;
+	/** Get-ups drawn with the clip for the side the body really lay on instead of the sim's. */
+	int32 GetUpsMatched = 0;
 	int32 PuntsPlayed = 0;
 	int32 PuntRecoveries = 0;
 	void UpdatePunt(float DeltaTime);
 	void UpdatePuntRecover(float DeltaTime);
 	/** Out of a ragdoll and into the animation: from the pose it lies in, eased over `Seconds`. */
 	void EaseOutOfRagdoll(float Seconds);
-	float RecoverSeconds = 1.3f;
 	/** Thrown bodies (docs/design/thrown-bodies.md): the physics body hangs from the jaws or follows the sim's flight, its
 	 *  limbs kicking and bracing while it lives, and gets up from the way it came to lie. */
 	void UpdateTossed(const USimSubsystem& Bridge, const colony::ThingView& Now, const FVector& Middle, float DeltaTime, float Speed);
@@ -975,6 +992,8 @@ private:
 	bool bMotionUpper = false;
 	/** The sim's clip now is a stagger or flinch (it leaves the arms be, like a hit react). */
 	bool bMotionReaction = false;
+	/** That clip keeps to its feet (a blow, a stagger, a dodge): they hold and step (docs/design/melee-feet.md). */
+	bool bMotionOnFeet = false;
 	/** How much the upper-body slot leaves the arms as they are (FSimPawnAnimInputs::UpperArmsKept). */
 	float UpperArmsKept = 0.0f;
 	/** The last stagger or flinch played on the upper body, kept while it fades out (its arms stay kept till it is gone). */
@@ -1002,6 +1021,21 @@ private:
 	void UpdatePairFit(const USimSubsystem& Bridge, const colony::ThingView& Now, float GameDelta);
 	colony::pairfit::Follow PairFollow;
 	bool bPairFitOn = false;
+	/** Hands and feet on a pool's edge and ladder (docs/design/pools.md "In and out"), as PlaceOverPoolEdge last found them. */
+	struct FPoolHold
+	{
+		colony::SwimStroke Move = colony::SwimStroke::None;  // the move it is at now
+		colony::PoolMove Rule;                               // the last one, kept: the sim it came from may go
+		FVector Origin = FVector::ZeroVector;                // the edge stones' top
+		FVector Ahead = FVector::ForwardVector;              // the way the clip faces
+		double Seconds = 0.0;
+		double Size = 1.0;
+		float Shown = 0.0f;   // the clip's weight
+		float Weight = 0.0f;
+	};
+	FPoolHold PoolHold;
+	FVector PlaceOverPoolEdge(const USimSubsystem& Bridge, const colony::ThingView& Now, const colony::MotionView& View, const colony::PoolMove& Move, float HipsCm);
+	void HoldPoolEdge(float GameDelta);
 	void ApplyFightFace();
 	float PainFaceLeft = 0.0f;
 	float AngryHoldLeft = 0.0f;
@@ -1258,9 +1292,13 @@ private:
 	float LegsClipWeight = 0.0f;
 	FVector MotionSetBack(double Ahead) const;
 	float SwimLiftCm = 0.0f;
+	float SwimHipsCm = 0.0f;       // the hips' height in the swimming clip that shows, 0 with none
+	float LastGroundCm = 0.0f;     // the ground it was drawn on last frame, and whether that was a dug pool
+	bool bLastInPool = false;
 	bool bPlaced = false;
 	/** Drawn at the player's own place last frame (else the sim's), and the gap left when that switched, easing out. */
 	bool bDrawnLocal = false;
+	bool bBedApproach = false;
 	FVector SourceEase = FVector::ZeroVector;
 	bool bBodyHidden = false;
 	bool bCutAway = false;

@@ -96,6 +96,17 @@ TEST_CASE("braced fire wanders slowly and smoothly, and the return is smooth") {
     CHECK(mostStep < 0.35f);  // degrees a frame at 60 frames a second: no jumps
 }
 
+TEST_CASE("zero lift stays level even at full brace, with visible movement back") {
+    GunRecoilState s;
+    for (int frame = 0; frame < 120; ++frame) {
+        stepGunRecoil(s, kRecoilFrame, frame % 4 == 0 ? 1 : 0, 19);
+        const auto pose = gunRecoilPose(s, 0.0f, 1.5f, 0.4f, 19);
+        CHECK(pose.riseDeg == 0.0f);
+    }
+    CHECK(s.brace > 0.95f);
+    CHECK(gunRecoilPose(s, 0.0f, 1.5f, 0.4f, 19).backCm > 0.5f);
+}
+
 TEST_CASE("gun recoil is the same for the same shots and steady at any frame rate") {
     GunRecoilState a;
     GunRecoilState b;

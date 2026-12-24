@@ -201,6 +201,49 @@ TEST_CASE("sites: the defs name only things there are") {
     }
 }
 
+TEST_CASE("sites: a quest's own thing stands against a wall of its room with clear floor before it") {
+    const DefDatabase& defs = *siteTestDefs();
+    const Def* kind = defs.find("SiteKinds", "CrashedShip");
+    SITE_REQUIRE(kind != nullptr);
+    SitePlanWants wants;
+    wants.uses.push_back(SitePlanWants::Use{"core", "ShipCore", "record"});
+    wants.extraClues = 12;
+    size_t extra = 0;
+    for (uint64_t seed = 0; seed < 150; ++seed) {
+        CAPTURE(seed);
+        const SitePlan plan = makeSitePlan(defs, *kind, seed, wants);
+        SITE_REQUIRE(!plan.rooms.empty());
+        std::string why;
+        CHECK(sitePlanSound(plan, why));
+        CHECK(std::count_if(plan.rooms.begin(), plan.rooms.end(), [](const SiteRoom& r) { return r.role == "record"; }) == 1);
+        CHECK(plan.extra.size() >= 7);
+        extra += plan.extra.size();
+        const auto shown = std::find_if(plan.props.begin(), plan.props.end(), [](const SiteProp& p) { return p.use == "core"; });
+        SITE_REQUIRE(shown != plan.props.end());
+        CHECK(shown->def == "ShipCore");
+        const int d = static_cast<int>(shown->rot);
+        for (int far = 1; far <= kSiteUseClear; ++far) {
+            for (int side = 0; side < 2; ++side) {
+                const int x = d == 1 ? shown->cell.x + 1 + far : d == 3 ? shown->cell.x - far : shown->cell.x + side;
+                const int y = d == 0 ? shown->cell.y + 1 + far : d == 2 ? shown->cell.y - far : shown->cell.y + side;
+                CHECK(plan.at(x, y) == SiteCell::Floor);
+                CHECK(std::none_of(plan.props.begin(), plan.props.end(), [&](const SiteProp& p) {
+                    return !p.overhead && x >= p.cell.x && x < p.cell.x + p.sizeX && y >= p.cell.y && y < p.cell.y + p.sizeY;
+                }));
+            }
+        }
+        const int backX = d == 1 ? shown->cell.x - 1 : d == 3 ? shown->cell.x + 2 : shown->cell.x;
+        const int backY = d == 0 ? shown->cell.y - 1 : d == 2 ? shown->cell.y + 2 : shown->cell.y;
+        CHECK(plan.at(backX, backY) == SiteCell::Wall);
+        CHECK(std::none_of(plan.props.begin(), plan.props.end(), [&](const SiteProp& p) {  // no lamps in there
+            const auto room = std::find_if(plan.rooms.begin(), plan.rooms.end(), [](const SiteRoom& r) { return r.role == "record"; });
+            return p.overhead && p.cell.x >= room->rect.minX && p.cell.y >= room->rect.minY && p.cell.x < room->rect.minX + room->rect.sizeX &&
+                   p.cell.y < room->rect.minY + room->rect.sizeY;
+        }));
+    }
+    MESSAGE("places for a pad, of 12 wanted: " << static_cast<double>(extra) / 150.0);
+}
+
 TEST_CASE("sites: a thousand plans, every one can be walked into, all through, and out again") {
     const DefDatabase& defs = *siteTestDefs();
     for (const char* name : kSiteTestKinds) {

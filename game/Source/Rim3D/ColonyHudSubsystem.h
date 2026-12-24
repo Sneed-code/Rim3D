@@ -9,6 +9,7 @@
 #include "ColonySim/Grid.h"
 #include "CreatorPeople.h"
 
+#include <string>
 #include <vector>
 
 #include "ColonyHudSubsystem.generated.h"
@@ -253,6 +254,8 @@ public:
 	void UndoAutoAssign();
 	/** The auto assign page, drawn inside the open window. */
 	void DrawAutoAssign(const colony::Sim& Sim, float Scale);
+	/** The Feasts page (ColonyHudGatherings.cpp). */
+	void DrawFeastsPage(const colony::Sim& Sim, float Scale);
 
 	// ---- State for tests ----------------------------------------------------------------------
 	const FHudStats& GetStats() const { return Stats; }
@@ -301,6 +304,8 @@ private:
 	bool DevRow(const TCHAR* Label, float Width, bool bActive = false);
 	void DrawDevSwitches(float Width);
 	void DrawDevTravelPage(USimSubsystem& Bridge, float Width, bool bEsc);
+	/** A tick box for every ability, talent and power (ColonyHudDevAbilities.cpp, docs/design/abilities.md). */
+	void DrawDevAbilitiesPage(USimSubsystem& Bridge, float Width, bool bEsc);
 	/** After a travel: nothing in the way of looking round. */
 	void CloseScreensOnArrival();
 	FString DevTravelWhyNot;
@@ -419,8 +424,9 @@ private:
 	FString ResearchPicked;
 	// The Inventory tab's search box.
 	char InventorySearch[64] = {};
-	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets), the department shown, the report and when it was made.
+	// The Colony tab: its page (0 overview, 1 a department, 2 stock targets, 3 auto assign, 4 feasts), the department shown, the report and when it was made.
 	int32 ColonyPage = 0;
+	std::string FeastGuests;  // the faction to ask to the next feast, by defName
 	uint32 DepartmentPicked = 0;
 	std::vector<colony::AssignChange> AssignPlan;  // who auto assign would change, looked at once a second
 	double AssignPlanAt = -10.0;

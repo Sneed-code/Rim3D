@@ -298,8 +298,12 @@ void OutlandSystem::startHome(Entity pawn, Outing& o, CellPos cell) {
     if (offMap(map_, pos.x, pos.y)) {
         o.leg = OutingLeg::Home;
         o.edge = edgeCellToward(cell.x >= 0 ? static_cast<float>(cell.x) + 0.5f : pos.x, cell.x >= 0 ? static_cast<float>(cell.y) + 0.5f : pos.y);
-        // Coming home from out there: the edge cell nearest where it stands, unless it was sent to a cell.
-        if (cell.x < 0) {
+        // In by the edge it stands before, near the cell it was sent to when that lies along the same edge. (By the cell's own
+        // nearest edge it could have to come in on the far side, and walked against the near one for ever.)
+        const bool sameSide = (pos.x < 0.0f && o.edge.x == 0) || (pos.y < 0.0f && o.edge.y == 0) ||
+                              (pos.x >= static_cast<float>(map_.width()) && o.edge.x == map_.width() - 1) ||
+                              (pos.y >= static_cast<float>(map_.height()) && o.edge.y == map_.height() - 1);
+        if (cell.x < 0 || !sameSide) {
             o.edge = edgeCellToward(pos.x, pos.y);
         }
     } else {

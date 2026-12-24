@@ -14,7 +14,10 @@
 #include "Modules/ModuleManager.h"
 
 #include "SimSubsystem.h"
+#include "TerrainSubsystem.h"
 
+#include "ColonySim/Map.h"
+#include "ColonySim/PlantLibrary.h"
 #include "ColonySim/ProcDress.h"
 #include "ColonySim/Procgen.h"
 #include "ColonySim/Sim.h"
@@ -28,6 +31,8 @@ namespace
 {
 	TAutoConsoleVariable<int32> GProcDressEnable(TEXT("ProcDress.Enable"), 1, TEXT("Draw the vines, logs, rubble and cave pieces of the generated land (docs/design/procgen.md)."));
 	TAutoConsoleVariable<float> GProcDressCullM(TEXT("ProcDress.CullM"), 600.0f, TEXT("The biggest pieces fade out past this many metres; smaller ones sooner, by their size (0: never)."));
+
+	TAutoConsoleVariable<float> GProcDressWindM(TEXT("ProcDress.WindM"), 60.0f, TEXT("Vines, trunk ferns and litter move in the wind this near, in metres (0: at any distance)."));
 
 	constexpr int32 ProcDressRegionChunks = 4;  // a region is 4 x 4 sim chunks
 
@@ -117,6 +122,8 @@ void UProcDressSubsystem::Reset()
 	BuiltSim = nullptr;
 	BuiltGeneration = -1;
 	BuiltEnable = -1;
+	MeshOfModel.Reset();
+	PlantFirst = 0;
 	Stats = FProcDressStats();
 }
 
@@ -140,6 +147,12 @@ void UProcDressSubsystem::Tick(float DeltaTime)
 	}
 	if (!Holder || Sim != BuiltSim || Source->GetSimGeneration() != BuiltGeneration || Enable != BuiltEnable)
 	{
+		// The terrain works out what every spot is like (the plant library's climate); wait for it.
+		const UTerrainSubsystem* Ground = GetWorld() ? GetWorld()->GetSubsystem<UTerrainSubsystem>() : nullptr;
+		if (Ground && !Ground->IsBuilt())
+		{
+			return;
+		}
 		RebuildAll();
 		return;
 	}
@@ -187,6 +200,100 @@ void UProcDressSubsystem::LoadMeshes(const colony::ProcDress& Dress)
 	}
 }
 
+void UProcDressSubsystem::LoadPlantModels(const colony::ProcDress& Dress)
+{
+	PlantFirst = Meshes.Num();
+	MeshOfModel.Reset();
+	const UTerrainSubsystem* Ground = Terrain.Get();
+	if (!Ground || Ground->GetPlantLibrary().empty() || Ground->GetPlantSites().empty())
+	{
+		return;
+	}
+	const colony::PlantLibrary& Library = Ground->GetPlantLibrary();
+	TArray<bool> Used;
+	Used.Init(false, static_cast<int32>(Library.models().size()));
+	for (int32 CY = 0; CY < Dress.chunksY(); ++CY)
+	{
+		for (int32 CX = 0; CX < Dress.chunksX(); ++CX)
+		{
+			for (const colony::ProcPiece& Piece : Dress.chunk(CX, CY))
+			{
+				if (const colony::PlantPick Pick = colony::dressPick(Library, Ground->GetPlantSites(), Piece, Ground->GetPlantLibrarySeed()); Pick.valid())
+				{
+					Used[Pick.model] = true;
+				}
+			}
+		}
+	}
+	MeshOfModel.Init(-1, Used.Num());
+	int32 Absent = 0;
+	for (int32 Model = 0; Model < Used.Num(); ++Model)
+	{
+		if (!Used[Model])
+		{
+			continue;
+		}
+		const FString Name = UTF8_TO_TCHAR(Library.models()[static_cast<size_t>(Model)].mesh.c_str());
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Rim3D/Generated/Plants/%s.%s"), *Name, *Name), nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (Mesh)
+		{
+			MeshOfModel[Model] = Meshes.Add(Mesh);
+			Stats.PlantModels += 1;
+		}
+		else
+		{
+			++Absent;
+		}
+	}
+	UE_LOG(LogProcDress, Log, TEXT("Generated land: %d plant library models for vines, trunk plants, logs and litter, %d missing"), Stats.PlantModels, Absent);
+}
+
+int32 UProcDressSubsystem::PlantPiece(const colony::ProcPiece& Piece, FTransform& Out) const
+{
+	const UTerrainSubsystem* Ground = Terrain.Get();
+	if (!Ground || !BuiltSim || MeshOfModel.IsEmpty() || Piece.draw == 0)
+	{
+		return -1;
+	}
+	const colony::PlantLibrary& Library = Ground->GetPlantLibrary();
+	const colony::PlantPick Pick = colony::dressPick(Library, Ground->GetPlantSites(), Piece, Ground->GetPlantLibrarySeed());
+	if (!Pick.valid() || !MeshOfModel.IsValidIndex(Pick.model) || MeshOfModel[Pick.model] < 0)
+	{
+		return -1;
+	}
+	const int32 Kind = MeshOfModel[Pick.model];
+	const colony::PlantModel& Model = Library.models()[static_cast<size_t>(Pick.model)];
+	const FBox Box = Meshes[Kind]->GetBounds().GetBox();
+	// Models are at their natural size: a fifth larger or smaller, never the generator's own scale for its own pieces.
+	const double Size = 0.8 + 0.4 * static_cast<double>(Piece.tint) / 255.0;
+	double Tall = Size;
+	double Yaw = static_cast<double>(Piece.yawDeg);
+	double Z = static_cast<double>(Piece.z);
+	switch (Piece.attach)
+	{
+	case colony::PlantAttach::CanopyHang:
+		// Its origin is where it hangs from. It reaches down as far as the generator found room.
+		Z += static_cast<double>(Piece.reach);
+		Tall = FMath::Clamp(static_cast<double>(Piece.reach) / FMath::Max(static_cast<double>(Model.heightM), 0.1), 0.6, 1.7);
+		break;
+	case colony::PlantAttach::TrunkSide:
+	case colony::PlantAttach::TrunkBase:
+		// The model looks away from the bark along the side it reaches furthest to; the piece's yaw is that way on the map.
+		Yaw += Box.Max.Y >= -Box.Min.Y ? -90.0 : 90.0;
+		if (Model.heightM > 1.0f)
+		{
+			// A climber starts at the ground, however high the generator hung it.
+			Z = static_cast<double>(BuiltSim->map().heightAt(Piece.x, Piece.y)) - 0.05;
+		}
+		break;
+	default:
+		break;
+	}
+	const bool bMirror = (Piece.flags & 1u) != 0;
+	Out = FTransform(FRotator(0.0, Yaw, 0.0), FVector(Piece.x * 100.0, Piece.y * 100.0, Z * 100.0), FVector(bMirror ? -Size : Size, Size, Tall));
+	return Kind;
+}
+
 void UProcDressSubsystem::RebuildAll()
 {
 	USimSubsystem* Source = Bridge.Get();
@@ -214,6 +321,8 @@ void UProcDressSubsystem::RebuildAll()
 	Holder->SetActorLabel(TEXT("ProcDress"));
 #endif
 	LoadMeshes(Dress);
+	Terrain = GetWorld()->GetSubsystem<UTerrainSubsystem>();
+	LoadPlantModels(Dress);
 	RegionsX = (Dress.chunksX() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	RegionsY = (Dress.chunksY() + ProcDressRegionChunks - 1) / ProcDressRegionChunks;
 	Regions.SetNum(RegionsX * RegionsY);
@@ -277,7 +386,17 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 			Region.Versions.Add(Dress.chunkVersion(CX, CY));
 			for (const colony::ProcPiece& Piece : Dress.chunk(CX, CY))
 			{
-				const int32 Kind = static_cast<int32>(Piece.kind);
+				int32 Kind = static_cast<int32>(Piece.kind);
+				FTransform Plant;
+				const int32 PlantKind = PlantPiece(Piece, Plant);
+				if (PlantKind >= 0)
+				{
+					Kind = PlantKind;
+				}
+				else if (Kind >= PlantFirst)
+				{
+					Kind = -1;
+				}
 				if (!Meshes.IsValidIndex(Kind) || !Meshes[Kind])
 				{
 					Stats.Skipped += 1;
@@ -292,7 +411,7 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 					FQuat(FVector::RightVector, FMath::DegreesToRadians(static_cast<double>(Piece.rollDeg))) *
 					FQuat(FVector::ForwardVector, FMath::DegreesToRadians(static_cast<double>(Piece.leanDeg)));
 				const FVector At(Piece.x * 100.0, Piece.y * 100.0, Piece.z * 100.0);
-				ByKind[Kind].Add(FTransform(Turn, At, Scale));
+				ByKind[Kind].Add(PlantKind >= 0 ? Plant : FTransform(Turn, At, Scale));
 				LookByKind[Kind].Add(static_cast<float>(Piece.moss) / 255.0f);
 				LookByKind[Kind].Add(static_cast<float>(Piece.wet) / 255.0f);
 				LookByKind[Kind].Add(static_cast<float>(Piece.weather) / 255.0f);
@@ -322,6 +441,10 @@ void UProcDressSubsystem::BuildRegion(const colony::ProcDress& Dress, int32 RX, 
 			Component->SetCullDistances(static_cast<int32>(KindCullCm * 0.8f), static_cast<int32>(KindCullCm));
 		}
 		Component->SetCastShadow(SizeCm > 35.0f);
+		if (const float WindCm = GProcDressWindM.GetValueOnGameThread() * 100.0f; Kind >= PlantFirst && WindCm > 0.0f)
+		{
+			Component->SetWorldPositionOffsetDisableDistance(static_cast<int32>(WindCm));
+		}
 		Component->SetNumCustomDataFloats(4);
 		Component->RegisterComponent();
 		const TArray<int32> Added = Component->AddInstances(ByKind[Kind], true, false, false);

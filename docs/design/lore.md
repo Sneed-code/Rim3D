@@ -70,7 +70,11 @@ powers and leaves room for our own spells and rituals later.
 - **The Breakaway.** Soldiers of the Seven Shores who walked off with their rifles and never went back.
 - **The Red Ledger.** Soldiers for hire. They take a contract, do that one thing and leave; who paid is never said.
 - **The Gorewired.** People who had more and more machine put into them until nothing held it together. They hunt in packs, feel no fear and eat what they kill.
-- **The Hollow Choir.** They believe the Sleepers still sing and need more voices. They come at night, in silence, and take people.
+- **The Party Line.** Exchange operators who answered a dead telephone line, and the people they rang afterwards. Somebody polite on the other end has told them, part by part, how to build a door. They come at night and carry people off to test it with ([party-line.md](party-line.md)).
+- **The races' own peoples** ([race-towns.md](race-towns.md)). Each kept the job it had when the ships stopped coming.
+  The **Third Shift** still mines at night and waits for somebody to relieve it. The **Ninth Dock** loads and breaks ships and has not seen one since. The **Stokehold** keeps the
+  first fire going and lends nobody a light. The **Ropewalk** makes rope and sleeps above it. The **Gamekeepers** guard the deer of a landlord who died in his bath. The **Overland
+  Post** will deliver a letter to an address that burnt down, and wait there for a signature. The **Sixpenny Fair** sells you a thing twice. The **Sluice Board** votes before it opens a gate.
 - **Survivors.** Others who came down here with nothing. They want to be left alone.
 - **The Vigil.** A secret order inside the Concord. It hunts whatever the Sleepers have touched, people included, and takes
   them to the **Still House**. Most of the Concord has never heard of it. The main story ([story.md](story.md)) is about
@@ -82,6 +86,13 @@ powers and leaves room for our own spells and rituals later.
   and a rock should fall; nobody has yet dug enough. Harpies nest on the big ones.
 - **Feral harpies.** An altered people gone wild: women all, clever, clothed in scraps, armed with spears, clubs, bows and stones. They
   guard their nests and the ore round them. Those they carry off dig the loftiron for them and work at the nests, until somebody pays for them or comes for them.
+- **The Ordo Historia.** A history of the known worlds, written to be read by whoever is left ("Written 6609"). It is a file, copied
+  from data pad to data pad; three parts of it lie in the wreck.
+- **Personae.** A mind in a casting that runs a ship between stars, where a crew would need food, water and air for most of a lifetime
+  and something always goes wrong in the nineteenth year. A persona needs none of them, doesn't age, and is somebody: it has a manner,
+  a will and an aim of its own. It is tied to one ship. The one of the *Long Mercy* is **Dunnage** ([persona.md](persona.md)).
+- **Data packs.** What a persona doesn't carry: drawings and how-to for one trade, kept by the people whose trade it was. Nobody
+  crosses between stars without them, so they lie in half the wrecks and cellars of this world, grey, the size of a brick.
 - **Sleeper shards.** Fragments of a Sleeper's mind, found in vaults and ruins. Priceless, a little
   frightening, and needed for the most advanced machines.
 - **The Black Spires.** Things in the deep places that were built by neither people nor Sleepers.

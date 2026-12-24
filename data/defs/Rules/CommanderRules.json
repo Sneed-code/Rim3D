@@ -54,7 +54,7 @@
        "parts": [{"job": "Main", "share": 0.35, "bearing": -1}, {"job": "Main", "share": 0.35, "bearing": 1}, {"job": "Reserve", "share": 0.15, "bearing": -1}, {"job": "Reserve", "share": 0.15, "bearing": 1}]},
       {"name": "Pack", "says": "spreading out to come from every side at once", "weight": 1.0, "commitSeconds": 6, "breakLost": 2.0,
        "byTech": {"Neolithic": 0, "Medieval": 0, "Industrial": 0, "Spacer": 0},
-       "byFaction": {"Pirate": 0, "RedLedger": 0, "HollowChoir": 0, "Breakaway": 0, "SevenShores": 0},
+       "byFaction": {"Pirate": 0, "RedLedger": 0, "PartyLine": 0, "Breakaway": 0, "SevenShores": 0},
        "parts": [{"job": "Main", "share": 0.4, "bearing": 0}, {"job": "Flank", "share": 0.3, "bearing": -7}, {"job": "Flank", "share": 0.3, "bearing": 7}]}
     ]
   }

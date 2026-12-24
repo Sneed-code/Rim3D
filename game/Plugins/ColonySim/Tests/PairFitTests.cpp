@@ -220,3 +220,56 @@ TEST_CASE("Pair fit: every spot has a name that reads back, and lies on the skin
     }
     CHECK(spotFrom("Nose") == Spot::None);
 }
+
+TEST_CASE("Motions for two: a hand strokes an animal on its back, however high that is") {
+    // Kneeling, the right hand held out over a back; and dogs and cats side on, half a metre before it.
+    Body b = pairStanding(1.0, 0.0, 0.0, 1.0);
+    const auto down = [](V3& p) { p = sub(p, V3{0.0, 0.0, 74.0}); };  // as low as the clip kneels
+    for (V3* p : {&b.pelvis, &b.chest, &b.neck, &b.head, &b.shoulder[0], &b.shoulder[1], &b.elbow[0], &b.elbow[1], &b.wrist[0], &b.wrist[1], &b.knuckle[0],
+                  &b.knuckle[1]}) {
+        down(*p);
+    }
+    const std::vector<Touch> strokes{{0, 1, Spot::None, 0, 2.0f, 6.5f}};
+    const auto animal = [](double back, double thick) {
+        return std::vector<unclip::Tube>{{V3{50.0, -35.0, back - thick}, V3{50.0, 35.0, back - thick}, thick, thick},
+                                         {V3{50.0, 30.0, 0.0}, V3{50.0, 30.0, back - thick}, 3.0, 3.0}};
+    };
+    const double arm = length(sub(b.elbow[1], b.shoulder[1])) + length(sub(b.wrist[1], b.elbow[1]));
+    double lean = 0.0;
+    for (const double back : {62.0, 55.0, 40.0, 26.0}) {
+        CAPTURE(back);
+        const auto beast = animal(back, back * 0.22);
+        const Fit fit = strokeFit(b, beast, strokes, 4.0f, 9.867f, false, kPairUp);
+        CHECK(fit.hand[1].weight > 0.7);
+        CHECK(fit.hand[0].weight == doctest::Approx(0.0));
+        const V3 palm = add(fit.hand[1].wrist, mul(fit.hand[1].frame.fingers, 8.0));
+        CHECK(palm.z > back - 5.0);  // on it, not in it
+        CHECK(palm.z < back + 4.0);
+        CHECK(dot(fit.hand[1].frame.palm, kPairUp) < -0.55);
+        CHECK(fit.lean >= lean);  // the lower, the deeper it bends
+        lean = fit.lean;
+        CHECK((lean > 0.0 || length(sub(fit.hand[1].wrist, b.shoulder[1])) <= arm));
+    }
+    CHECK(lean > 0.0);
+    // Before and after the strokes, or with nothing there, the hands are the clip's.
+    CHECK(strokeFit(b, animal(55.0, 12.0), strokes, 0.5f, 9.867f, false, kPairUp).hand[1].weight == doctest::Approx(0.0));
+    CHECK(strokeFit(b, {}, strokes, 4.0f, 9.867f, false, kPairUp).hand[1].weight == doctest::Approx(0.0));
+
+    // Frame by frame nothing jumps, and it lets go at the end.
+    Follow follow;
+    const auto beast = animal(55.0, 12.0);
+    V3 last;
+    bool held = false;
+    for (int i = 0; i < 300; ++i) {
+        const Fit& fit = follow.stroke(b, beast, strokes, static_cast<float>(i) / 30.0f, 9.867f, false, kPairUp, 1.0 / 30.0);
+        if (fit.hand[1].weight > 0.0) {
+            if (held) {
+                CHECK(length(sub(fit.hand[1].wrist, last)) < 6.0);
+            }
+            last = fit.hand[1].wrist;
+            held = true;
+        }
+    }
+    CHECK(held);
+    CHECK(follow.idle());
+}

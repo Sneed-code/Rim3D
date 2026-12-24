@@ -111,6 +111,9 @@ bool JobSystem::thinkSchedule(Entity pawn, Job& out) {
             if (makeRecreationJob(pawn, out, recreation_.joyHoursUntil)) {
                 return true;
             }
+            if (thinkTownAfter(pawn, out)) {
+                return true;
+            }
             out = Job{};
             out.type = JobType::Wait;
             out.until = now() + idleSeconds_;
@@ -181,7 +184,7 @@ void JobSystem::interruptForNeeds(Entity pawn) {
     // With a serious hypothermia or heatstroke (RimWorld's JobGiver_SeekSafeTemperature) any job of its own is
     // dropped, firefighting and sleep included: a colonist doesn't keep beating flames in a room at 400 degrees.
     if (!current.forced && current.type != JobType::SeekShelter &&
-        (current.type == JobType::Wait || current.type == JobType::HaulToCell || current.type == JobType::Recreate ||
+        (current.type == JobType::Wait || current.type == JobType::HaulToCell || current.type == JobType::Recreate || current.type == JobType::TownChore ||
          jobIsGather(current.type) || (temperature_ != nullptr && temperature_->seriousTemperatureInjury(pawn))) &&
         (now() + static_cast<int64_t>(entt::to_integral(pawn))) % kNeedJobsShelterCheckEvery == 0) {
         Job shelter;
@@ -192,7 +195,7 @@ void JobSystem::interruptForNeeds(Entity pawn) {
         }
     }
     if (current.forced || (current.type != JobType::Wait && current.type != JobType::HaulToCell &&
-                           current.type != JobType::Recreate && current.type != JobType::BedRest &&
+                           current.type != JobType::Recreate && current.type != JobType::TownChore && current.type != JobType::BedRest &&
                            current.type != JobType::Butcher && current.type != JobType::HaulCorpse &&
                            current.type != JobType::CarryToFacility && current.type != JobType::Hunt &&
                            !jobIsGather(current.type))) {
@@ -248,8 +251,15 @@ bool needJobsYieldsToCold(JobType type) {
         case JobType::Hunt:
         case JobType::HaulCorpse:
         case JobType::GraveWork:
+        case JobType::LayTable:
+        case JobType::HangBunting:
         case JobType::StringWire:
         case JobType::WireWork:
+        case JobType::Fish:
+        case JobType::CrewBoat:
+        case JobType::LoadBoat:
+        case JobType::FillPool:
+        case JobType::TownChore:
         case JobType::CarryToFacility:
             return true;
         default:
@@ -508,6 +518,25 @@ bool JobSystem::autoEatFromBag(Entity pawn) {
     event.part = humanIngredient ? 1 : -1;
     events_.push_back(std::move(event));
     return true;
+}
+
+void JobSystem::eatServed(Entity pawn, DefId meal, bool human) {
+    entt::registry& reg = things_.registry();
+    Needs* needs = reg.valid(pawn) ? reg.try_get<Needs>(pawn) : nullptr;
+    if (needs == nullptr || !meal.valid() || !reg.all_of<Position>(pawn)) {
+        return;
+    }
+    const float before = needs->food;
+    needs->food = std::min(1.0f, needs->food + nutrition_[meal.value]);
+    Event event;
+    event.type = EventType::PawnAte;
+    event.thing = pawn;
+    event.def = meal;
+    event.cell = cellOf(reg.get<Position>(pawn));
+    event.amount = needs->food - before;
+    event.message = "table";
+    event.part = human ? 1 : -1;
+    events_.push_back(std::move(event));
 }
 
 Entity JobSystem::findChair(Entity pawn, CellPos from, CellPos& cell) const {

@@ -6,6 +6,7 @@
 #include <imgui.h>
 
 #include "ColonyHudStyle.h"
+#include "ConvoySubsystem.h"
 #include "HudIcons.h"
 
 #include "OverseerSubsystem.h"
@@ -13,10 +14,13 @@
 
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Customs.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Trade.h"
@@ -52,6 +56,76 @@ namespace
 		ImGui::PushStyleColor(ImGuiCol_Text, Color);
 		TpText(Text);
 		ImGui::PopStyleColor();
+	}
+
+	/** What a faction makes of gifts, one line for what counts for more and one for what offends (docs/design/customs.md). */
+	TArray<FString> TpTastes(const colony::Sim& Sim, const colony::FactionCustoms& Customs)
+	{
+		TArray<FString> Likes;
+		TArray<FString> Less;
+		TArray<FString> Insults;
+		for (const colony::CustomTaste& Taste : Customs.tastes)
+		{
+			for (const std::string& What : Taste.what)
+			{
+				const colony::Def* Thing = Sim.defs().find("Things", What);
+				const FString Label = UTF8_TO_TCHAR(Thing ? Thing->label().c_str() : What.c_str());
+				(Taste.factor < 0.0f ? Insults : Taste.factor < 1.0f ? Less : Likes).AddUnique(Label.ToLower());
+			}
+		}
+		TArray<FString> Out;
+		if (!Likes.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("Counts for more with them: %s."), *FString::Join(Likes, TEXT(", "))));
+		}
+		if (!Less.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("Counts for little: %s."), *FString::Join(Less, TEXT(", "))));
+		}
+		if (!Insults.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("An insult: %s."), *FString::Join(Insults, TEXT(", "))));
+		}
+		return Out;
+	}
+
+	/** How a faction lives, under its reputation bar: habits, tastes, their dead, the next holiday, and how far the door is. */
+	void TpDrawCustoms(const colony::Sim& Sim, const colony::FactionCustoms& Customs, float Scale)
+	{
+		ImGui::PushTextWrapPos(0.0f);
+		ImGui::Indent(12.0f * Scale);
+		for (const std::string& Habit : Customs.habits)
+		{
+			ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Habit.c_str()));
+		}
+		for (const FString& Taste : TpTastes(Sim, Customs))
+		{
+			ColonyHud::Text(Taste);
+		}
+		if (!Customs.deadText.empty())
+		{
+			ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Customs.deadText.c_str()));
+		}
+		constexpr int32 YearDays = 60;
+		const int32 Today = static_cast<int32>(Sim.time().dayOfYear());
+		const colony::CustomHoliday* Next = nullptr;
+		int32 NextIn = YearDays;
+		for (const colony::CustomHoliday& Holiday : Customs.holidays)
+		{
+			const int32 In = (Holiday.day - Today + YearDays) % YearDays;
+			if (In < NextIn)
+			{
+				Next = &Holiday;
+				NextIn = In;
+			}
+		}
+		if (Next)
+		{
+			const FString When = NextIn == 0 ? FString(TEXT("today")) : NextIn == 1 ? FString(TEXT("tomorrow")) : FString::Printf(TEXT("in %d days"), NextIn);
+			ColonyHud::Text(FString::Printf(TEXT("%s, %s. %s"), UTF8_TO_TCHAR(Next->name.c_str()), *When, UTF8_TO_TCHAR(Next->text.c_str())));
+		}
+		ImGui::Unindent(12.0f * Scale);
+		ImGui::PopTextWrapPos();
 	}
 
 	FString TpCapital(const std::string& Text)
@@ -99,6 +173,7 @@ namespace
 			case 1: return "trade caravan";
 			case 2: return "trade ship";
 			case 3: return "town";
+			case 4: return "goods wagons";
 			default: return "visitors";
 		}
 	}
@@ -120,6 +195,38 @@ namespace
 			case 0: return "hostile";
 			case 2: return "ally";
 			default: return "neutral";
+		}
+	}
+
+	/** A price: "1.5", "38". */
+	FString TpPrice(double Price)
+	{
+		return Price < 10.0 ? FString::Printf(TEXT("%.1f"), Price) : FString::Printf(TEXT("%.0f"), Price);
+	}
+
+	/**
+	 * After a price: a small arrow up (dearer than usual) or down (cheaper) and why, on the same line. Green when that is good
+	 * for the colony, orange when it isn't. Nothing for a usual price (docs/design/economy.md).
+	 */
+	void TpPriceArrow(int32 Direction, const std::string& Reason, bool bBuying)
+	{
+		if (Direction == 0)
+		{
+			return;
+		}
+		const ImVec4 Tint = (Direction < 0) == bBuying ? ImVec4(0.55f, 0.85f, 0.55f, 1.0f) : ImVec4(0.95f, 0.65f, 0.30f, 1.0f);
+		ImGui::SameLine();
+		const float Side = ImGui::GetTextLineHeight() * 0.55f;
+		const ImVec2 At = ImGui::GetCursorScreenPos();
+		const float Top = At.y + (ImGui::GetTextLineHeight() - Side) * 0.5f;
+		const float Base = Direction > 0 ? Top + Side : Top;
+		const float Tip = Direction > 0 ? Top : Top + Side;
+		ImGui::GetWindowDrawList()->AddTriangleFilled(ImVec2(At.x, Base), ImVec2(At.x + Side, Base), ImVec2(At.x + Side * 0.5f, Tip), ImGui::GetColorU32(Tint));
+		ImGui::Dummy(ImVec2(Side, ImGui::GetTextLineHeight()));
+		if (!Reason.empty())
+		{
+			ImGui::SameLine();
+			TpTextColored(Tint, UTF8_TO_TCHAR(Reason.c_str()));
 		}
 	}
 
@@ -397,27 +504,34 @@ bool UTradePanelSubsystem::GetQuote(FTradePanelQuote& Out) const
 	}
 	const colony::Sim& Sim = *Bridge->GetSim();
 	const colony::TradeSystem& Trade = Sim.trade();
-	const float Improvement = Trade.priceImprovement(GetNegotiator());
-	double BuyTotal = 0.0;
-	double SellTotal = 0.0;
+	const colony::Visit* SimVisit = Trade.find(OpenVisit);
+	if (!SimVisit)
+	{
+		return false;
+	}
+	std::vector<colony::TradeLine> BuyLines;
+	std::vector<colony::TradeLine> SellLines;
 	for (const TPair<FString, int32>& Line : Buy)
 	{
-		if (const colony::Def* Def = Sim.defs().find("Things", TCHAR_TO_UTF8(*Line.Key)))
-		{
-			BuyTotal += static_cast<double>(Trade.unitPrice(*Def, true, Improvement)) * Line.Value;
-			Out.bAnything = true;
-		}
+		BuyLines.push_back(colony::TradeLine{std::string(TCHAR_TO_UTF8(*Line.Key)), Line.Value});
 	}
 	for (const TPair<FString, int32>& Line : Sell)
 	{
-		if (const colony::Def* Def = Sim.defs().find("Things", TCHAR_TO_UTF8(*Line.Key)))
-		{
-			SellTotal += static_cast<double>(Trade.unitPrice(*Def, false, Improvement)) * Line.Value;
-			Out.bAnything = true;
-		}
+		SellLines.push_back(colony::TradeLine{std::string(TCHAR_TO_UTF8(*Line.Key)), Line.Value});
 	}
-	Out.BuyCost = static_cast<int32>(std::ceil(BuyTotal - 1e-6));
-	Out.SellGain = static_cast<int32>(std::floor(SellTotal + 1e-6));
+	Out.bAnything = !BuyLines.empty() || !SellLines.empty();
+	// What the sim will charge, the price giving way as goods change hands (docs/design/economy.md).
+	const colony::TradeSystem::Quote Deal = Trade.quote(*SimVisit, Trade.improvementWith(*SimVisit, GetNegotiator()), BuyLines, SellLines);
+	for (size_t Index = 0; Index < BuyLines.size(); ++Index)
+	{
+		Out.BuyLines.Add(UTF8_TO_TCHAR(BuyLines[Index].thing.c_str()), Deal.buy[Index]);
+	}
+	for (size_t Index = 0; Index < SellLines.size(); ++Index)
+	{
+		Out.SellLines.Add(UTF8_TO_TCHAR(SellLines[Index].thing.c_str()), Deal.sell[Index]);
+	}
+	Out.BuyCost = static_cast<int32>(std::ceil(Deal.buyTotal - 1e-4));
+	Out.SellGain = static_cast<int32>(std::floor(Deal.sellTotal + 1e-4));
 	Out.Net = Out.BuyCost - Out.SellGain;
 	if (!Out.bAnything)
 	{
@@ -488,12 +602,14 @@ float UTradePanelSubsystem::GiftGoodwill() const
 		return 0.0f;
 	}
 	const colony::Sim& Sim = *Bridge->GetSim();
+	const colony::VisitView* Visit = FindVisit(OpenVisit); // what it is worth to them: their taste and their holidays
 	double Value = 0.0;
 	for (const TPair<FString, int32>& Line : Gift)
 	{
 		if (const colony::Def* Def = Sim.defs().find("Things", TCHAR_TO_UTF8(*Line.Key)))
 		{
-			Value += Def->number("stats.marketValue", Line.Key == TEXT("Silver") ? 1.0 : 0.0) * Line.Value;
+			Value += Visit ? Sim.trade().giftWorth(Visit->faction, *Def, Line.Value)
+				: Def->number("stats.marketValue", Line.Key == TEXT("Silver") ? 1.0 : 0.0) * Line.Value;
 		}
 	}
 	return static_cast<float>(Value / Sim.trade().rules().giftSilverPerPoint);
@@ -540,7 +656,10 @@ void UTradePanelSubsystem::Tick(float DeltaTime)
 			Close();
 		}
 	}
-	if (!IsOverseerActive() || GTradeShowUi.GetValueOnGameThread() == 0)
+	// Beside a goods wagon the deal is made on foot (UConvoySubsystem has the mouse out then).
+	const UConvoySubsystem* Convoys = GetWorld()->GetSubsystem<UConvoySubsystem>();
+	const bool bOnFoot = !IsOverseerActive() && OpenVisit != 0 && Convoys && Convoys->GetSelected() == OpenVisit;
+	if ((!IsOverseerActive() && !bOnFoot) || GTradeShowUi.GetValueOnGameThread() == 0)
 	{
 		return;
 	}
@@ -568,8 +687,11 @@ void UTradePanelSubsystem::DrawAll(USimSubsystem& Bridge)
 	ColonyHud::ApplyFrameStyle(Scale);
 	const float Margin = 12.0f * Scale;
 
-	DrawStrip(Bridge, Scale, Margin);
-	DrawAssaultStrip(Bridge, Scale, Margin);
+	if (IsOverseerActive())
+	{
+		DrawStrip(Bridge, Scale, Margin);
+		DrawAssaultStrip(Bridge, Scale, Margin);
+	}
 	if (const colony::VisitView* Visit = FindVisit(OpenVisit))
 	{
 		if (bGiftMode)
@@ -581,7 +703,7 @@ void UTradePanelSubsystem::DrawAll(USimSubsystem& Bridge)
 			DrawTradeWindow(Bridge, *Visit, Scale);
 		}
 	}
-	if (bFactionsOpen)
+	if (bFactionsOpen && IsOverseerActive())
 	{
 		DrawFactionsWindow(Bridge, Scale);
 	}
@@ -749,7 +871,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 		TArray<colony::Entity> Pawns;
 		GetNegotiators(Pawns);
 		const colony::Entity Chosen = GetNegotiator();
-		const float Improvement = Trade.priceImprovement(Chosen);
+		const float Improvement = SimVisit ? Trade.improvementWith(*SimVisit, Chosen) : Trade.priceImprovement(Chosen);
 		TpText(TEXT("Negotiator"));
 		ImGui::SameLine();
 		ImGui::SetNextItemWidth(200.0f * Scale);
@@ -767,6 +889,30 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 		ImGui::SameLine();
 		TpText(FString::Printf(TEXT("Prices %s%.1f%% for the colony"), Improvement >= 0.0f ? TEXT("better by ") : TEXT("worse by "), FMath::Abs(Improvement) * 100.0f));
 		TpText(FString::Printf(TEXT("Colony silver on the map: %d     The trader has %d silver"), Trade.silverOnMap(), Visit.silver));
+		FTradePanelQuote Quote;
+		GetQuote(Quote);
+		// Whose prices these are: a caravan asks what its own town does.
+		if (const int PriceTown = SimVisit ? Trade.townOf(*SimVisit) : -1; PriceTown >= 0 && Visit.kind == 1)
+		{
+			TpTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), FString::Printf(TEXT("They are from %s, and ask what things cost there."), UTF8_TO_TCHAR(Trade.economy()->townName(PriceTown).c_str())));
+		}
+		// "1.5 each", then where the price leans, then what the chosen number comes to.
+		const auto DrawPrice = [&](const colony::Def& Def, const FString& Name, int32 Have, int32 Count, bool bBuying)
+		{
+			const float Each = SimVisit ? Trade.priceNow(*SimVisit, Def, bBuying, Improvement) : Trade.unitPrice(Def, bBuying, Improvement);
+			TpText(FString::Printf(TEXT("%s  (%d)   %s each"), *TpCapital(Def.label()), Have, *TpPrice(Each)));
+			std::string Reason;
+			const int32 Direction = SimVisit ? Trade.priceArrow(*SimVisit, Def, Reason) : 0;
+			TpPriceArrow(Direction, Reason, bBuying);
+			if (const double* Total = (bBuying ? Quote.BuyLines : Quote.SellLines).Find(Name); Total && Count > 0)
+			{
+				const double Mean = *Total / Count;
+				const bool bMoved = FMath::Abs(Mean / FMath::Max(0.001, static_cast<double>(Each)) - 1.0) > 0.03;
+				ImGui::SameLine();
+				TpTextColored(ImVec4(0.75f, 0.75f, 0.75f, 1.0f), bMoved
+					? FString::Printf(TEXT("%d for %.0f, %s each"), Count, *Total, *TpPrice(Mean)) : FString::Printf(TEXT("%d for %.0f"), Count, *Total));
+			}
+		};
 		ImGui::Separator();
 
 		// The lists: as tall as their longer side needs, but leaving room for the totals and buttons under them.
@@ -795,7 +941,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 				const FString Name = UTF8_TO_TCHAR(Line.thing.c_str());
 				int32 Count = GetBuy(Name);
 				ImGui::PushID(TCHAR_TO_UTF8(*Name));
-				TpText(FString::Printf(TEXT("%s  (%d)   %.0f each"), *TpCapital(Def->label()), Line.count, Trade.unitPrice(*Def, true, Improvement)));
+				DrawPrice(*Def, Name, Line.count, Count, true);
 				if (TpStepper(Count, Line.count))
 				{
 					SetBuy(Name, Count);
@@ -845,7 +991,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 			{
 				int32 Count = GetSell(Item.Name);
 				ImGui::PushID(TCHAR_TO_UTF8(*Item.Name));
-				TpText(FString::Printf(TEXT("%s  (%d)   %.0f each"), *Item.Label, Item.Have, Trade.unitPrice(*Item.Def, false, Improvement)));
+				DrawPrice(*Item.Def, Item.Name, Item.Have, Count, false);
 				if (TpStepper(Count, Item.Have))
 				{
 					SetSell(Item.Name, Count);
@@ -857,8 +1003,7 @@ void UTradePanelSubsystem::DrawTradeWindow(USimSubsystem& Bridge, const colony::
 		ImGui::EndChild();
 
 		ImGui::Separator();
-		FTradePanelQuote Quote;
-		GetQuote(Quote);
+		GetQuote(Quote);  // a button above may have changed it
 		TpText(FString::Printf(TEXT("You pay %d silver     You get %d silver"), Quote.BuyCost, Quote.SellGain));
 		if (Quote.Net > 0)
 		{
@@ -969,7 +1114,26 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 		}
 		ImGui::EndChild();
 		ImGui::Separator();
-		TpText(FString::Printf(TEXT("This gift earns %.1f reputation."), GiftGoodwill()));
+		if (const colony::FactionCustoms* Customs = Sim.customs().of(Visit.faction))
+		{
+			for (const FString& Taste : TpTastes(Sim, *Customs))
+			{
+				TpTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), Taste);
+			}
+			if (const colony::CustomHoliday* Today = colony::customHoliday(*Customs, static_cast<int>(Sim.time().dayOfYear())); Today && Today->giftFactor > 1.0f)
+			{
+				TpText(FString::Printf(TEXT("Today is %s. A gift counts %.1f times."), UTF8_TO_TCHAR(Today->name.c_str()), Today->giftFactor));
+			}
+		}
+		const float Earns = GiftGoodwill();
+		if (Earns < 0.0f)
+		{
+			TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("This gift insults them: %.1f reputation."), Earns));
+		}
+		else
+		{
+			TpText(FString::Printf(TEXT("This gift earns %.1f reputation."), Earns));
+		}
 		ImGui::BeginDisabled(Gift.IsEmpty());
 		if (ImGui::Button("Give the gift"))
 		{
@@ -1439,6 +1603,36 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 			if (Line.noReputation)
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Every settlement of theirs stands alone. What one thinks of you, the next has never heard."));
+			}
+
+			// What they believe in one line; how they live opens under it.
+			if (const colony::FactionCustoms* Customs = Sim.customs().of(Line.faction))
+			{
+				const FString FactionKey = UTF8_TO_TCHAR(Line.faction.c_str());
+				const bool bShown = OpenCustoms.Contains(FactionKey);
+				ImGui::PushTextWrapPos(0.0f);
+				ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Customs->creed.c_str()));
+				ImGui::PopTextWrapPos();
+				if (Line.faction == "PartyLine" && Sim.caller().door() > 0.0f)
+				{
+					ColonyHud::TextColored(ColonyHud::Bad(), FString::Printf(TEXT("Their door is %.0f%% built."), Sim.caller().door() * 100.0f));
+					ColonyHud::Tip(TEXT("Every person they carry off moves it along. The further it is, the more their operators can do. Smash the door in their town to set it back."));
+				}
+				if (ColonyHud::Button(bShown ? TEXT("Hide customs") : TEXT("Customs"), bShown))
+				{
+					if (bShown)
+					{
+						OpenCustoms.Remove(FactionKey);
+					}
+					else
+					{
+						OpenCustoms.Add(FactionKey);
+					}
+				}
+				if (bShown)
+				{
+					TpDrawCustoms(Sim, *Customs, Scale);
+				}
 			}
 
 			// The reputation bar: -100 to 100, filled from the middle, with the war and ally lines.

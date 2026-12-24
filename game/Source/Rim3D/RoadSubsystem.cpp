@@ -53,20 +53,11 @@ namespace
 	const FColor RdPlainPavement(150, 148, 142);
 	const FColor RdPlainKerb(170, 168, 160);
 
-	/** Ground height in metres under a map point, between the cell corners as the terrain mesh is. */
+	/** Ground height in metres under a map point, as the terrain mesh is drawn: flat faces between the cell corners under a laid
+	 *  road (it is firm ground, docs/design/smooth-ground.md), the land's curve beside it. */
 	double RdGround(const colony::Map& Map, double X, double Y)
 	{
-		const auto Corner = [&Map](int32 CX, int32 CY)
-		{
-			return static_cast<double>(Map.groundHeight(FMath::Clamp(CX, 0, Map.width() - 1), FMath::Clamp(CY, 0, Map.height() - 1)));
-		};
-		const int32 X0 = FMath::FloorToInt32(X);
-		const int32 Y0 = FMath::FloorToInt32(Y);
-		const double FX = X - X0;
-		const double FY = Y - Y0;
-		const double Low = FMath::Lerp(Corner(X0, Y0), Corner(X0 + 1, Y0), FX);
-		const double High = FMath::Lerp(Corner(X0, Y0 + 1), Corner(X0 + 1, Y0 + 1), FX);
-		return FMath::Lerp(Low, High, FY);
+		return static_cast<double>(Map.landHeight(static_cast<float>(X), static_cast<float>(Y)));
 	}
 
 	/** One mesh section being built: positions in centimetres relative to the draw actor. */

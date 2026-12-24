@@ -18,10 +18,13 @@
 #include "Misc/Paths.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
+#include "StaticMeshResources.h"
 
+#include "BoatSubsystem.h"
 #include "KeyBindings.h"
 #include "ProtagonistSubsystem.h"
 #include "RideDraw.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "StarshipSubsystem.h"
 #include "VisualMesh.h"
@@ -44,6 +47,7 @@ namespace
 
 	const TCHAR* const AircraftSolidMaterialPath = TEXT("/Engine/EngineDebugMaterials/VertexColorMaterial.VertexColorMaterial");
 	const TCHAR* const AircraftDustMaterialPath = TEXT("/Game/Rim3D/Generated/Vehicles/M_JetDust.M_JetDust");
+	const TCHAR* const AircraftGlassPath = TEXT("/Game/Rim3D/Generated/Buildings/M_WindowGlass.M_WindowGlass");
 	const TCHAR* const AircraftArtRoot = TEXT("/Game/Rim3D/Generated/Buildings");
 	constexpr float AircraftPuffRadiusCm = 50.0f;
 	constexpr int32 AircraftDustMax = 220;
@@ -362,6 +366,18 @@ void UAircraftSubsystem::MakeMachine(FMachine& M, const colony::AircraftView& Vi
 			Part.Pivot->SetRelativeLocation(Part.PivotCm);
 			Part.Pivot->RegisterComponent();
 			Part.Mesh = AircraftMeshComponent(M.Actor, Part.Pivot, Mesh);
+			if (PC.Role == TEXT("glass"))
+			{
+				// A cabin's panes, in the windows' see-through glass (boats.md).
+				if (UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, AircraftGlassPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+				{
+					for (int32 Slot = 0; Slot < Part.Mesh->GetNumMaterials(); ++Slot)
+					{
+						Part.Mesh->SetMaterial(Slot, Glass);
+					}
+				}
+				Part.Mesh->SetCastShadow(false);
+			}
 			Part.Mesh->SetRelativeLocation(-PC.PivotCm);
 			if (!PC.bHasPivot)
 			{
@@ -416,7 +432,30 @@ FTransform UAircraftSubsystem::MachineFrame(const colony::AircraftView& View, co
 		FVector(FMath::Lerp(A.x, View.x, Alpha) * 100.0, FMath::Lerp(A.y, View.y, Alpha) * 100.0, FMath::Lerp(A.z, View.z, Alpha) * 100.0);
 	const FRotator Rotation(FMath::Lerp(A.pitch, View.pitch, Alpha), FMath::RadiansToDegrees(AircraftLerpAngle(A.yaw, View.yaw, Alpha)),
 		FMath::Lerp(A.roll, View.roll, Alpha));
+	// On its springs, over what its wheels stand on (loose-things.md): its riders rock with it.
+	float Up = 0.0f;
+	FRotator Lean = FRotator::ZeroRotator;
+	if (const ULooseSubsystem* Loose = ULooseSubsystem::Get(Source.GetWorld()); Loose && Loose->GetRide(View.id, Up, Lean))
+	{
+		return FTransform(Rotation.Quaternion() * Lean.Quaternion(), Location + FVector(0.0, 0.0, Up));
+	}
 	return FTransform(Rotation, Location);
+}
+
+bool UAircraftSubsystem::GetWheels(uint32 Craft, TArray<FVector>& Out) const
+{
+	Out.Reset();
+	if (const FMachine* M = Machines.Find(Craft))
+	{
+		for (const FPart& Part : M->Parts)
+		{
+			if (Part.Role == TEXT("wheel") && Part.Pivot && !Part.HubCm.IsZero())
+			{
+				Out.Add(Part.HubCm);
+			}
+		}
+	}
+	return !Out.IsEmpty();
 }
 
 const colony::AircraftView* UAircraftSubsystem::RiddenBy(colony::Entity Rider, const colony::AircraftView** OutBefore) const
@@ -561,7 +600,11 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		const float HeightCm = (M.Config ? M.Config->BoxSizeM.Z : 2.0f) * 100.0f;
 		Location.Z += HeightCm * 0.5f * (1.0f - FMath::Cos(FMath::DegreesToRadians(Roll))) + HeightCm * 0.5f * FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Roll))) * 0.6f;
 	}
-	M.Actor->SetActorLocationAndRotation(Location, FRotator(Pitch, Yaw, Roll));
+	float RideUp = 0.0f;
+	FRotator RideLean = FRotator::ZeroRotator;
+	const ULooseSubsystem* Loose = ULooseSubsystem::Get(Source.GetWorld());
+	const bool bRides = Loose && Loose->GetRide(View.id, RideUp, RideLean);
+	M.Actor->SetActorLocationAndRotation(Location + FVector(0.0, 0.0, RideUp), FRotator(Pitch, Yaw, Roll).Quaternion() * RideLean.Quaternion());
 
 	// Forward speed for the drone's duct lean (m/s along its nose).
 	const float YawRad = FMath::DegreesToRadians(Yaw);
@@ -588,6 +631,11 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 		else if (Part.Role == TEXT("spin"))
 		{
 			Angle = FMath::Fmod(M.SpinAngle * (Part.Rpm / 60.0f), 360.0f);
+		}
+		else if (Part.Role == TEXT("stroke"))
+		{
+			// A paddle: forward and back with the strokes, still when nobody pulls.
+			Angle = Part.Full * FMath::Sin(M.Clock * 3.4f) * FMath::Clamp(View.spin * 1.6f, 0.0f, 1.0f);
 		}
 		else if (Part.Role == TEXT("gear"))
 		{
@@ -622,7 +670,17 @@ void UAircraftSubsystem::PoseMachine(FMachine& M, const colony::AircraftView& Vi
 			Angle = FMath::Lerp(Part.Rest, Part.Full, M.StandShare);
 		}
 		Part.Angle = Angle;
-		Part.Pivot->SetRelativeLocationAndRotation(Part.PivotCm, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
+		FVector PivotNow = Part.PivotCm;
+		if (Part.Role == TEXT("wheel"))
+		{
+			if (Part.HubCm.IsZero())
+			{
+				Part.HubCm = M.Actor->GetActorTransform().InverseTransformPosition(Part.Pivot->GetComponentLocation());
+			}
+			// Each wheel stands on its own bit of ground, the body hangs between them.
+			PivotNow.Z += bRides ? Loose->GetWheelLift(View.id, static_cast<float>(Part.HubCm.X), static_cast<float>(Part.HubCm.Y)) : 0.0f;
+		}
+		Part.Pivot->SetRelativeLocationAndRotation(PivotNow, FQuat(Part.Axis, FMath::DegreesToRadians(Angle)));
 	}
 	// Its lamps burn after dark while it is under way or somebody sits in it; a wreck's are broken (docs/design/lamps.md).
 	const colony::AircraftPhase Phase = static_cast<colony::AircraftPhase>(View.phase);
@@ -779,10 +837,12 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 			}
 		}
 	}
-	bWantsInteract = bRides || Near != 0 || NearBeast != colony::kNoEntity;
+	const UBoatSubsystem* Boats = GetWorld()->GetSubsystem<UBoatSubsystem>();
+	const bool bFishes = Boats && Boats->WantsInteract();  // F lets the boat's net out, or casts: E gets off then (boats.md)
+	bWantsInteract = (bRides && !bFishes) || Near != 0 || NearBeast != colony::kNoEntity;
 	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
 	const bool bOff = bRides && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
-	if (!bWantsInteract || !(bOff || Rim3DKeys::WasPressed(PC, ERim3DAction::Interact)) || Source.GetSpeed() == 0)
+	if (!(bOff || (bWantsInteract && Rim3DKeys::WasPressed(PC, ERim3DAction::Interact))) || Source.GetSpeed() == 0)
 	{
 		return;
 	}
@@ -935,6 +995,62 @@ bool UAircraftSubsystem::GetLocation(uint32 Id, FVector& Out) const
 		return true;
 	}
 	return false;
+}
+
+bool UAircraftSubsystem::GetTowHook(uint32 Id, FVector& Out) const
+{
+	const FMachine* const M = Machines.Find(Id);
+	if (!M || !M->Model || !M->Config || M->Config->Art.IsEmpty())
+	{
+		return false;
+	}
+	const FString& Art = M->Config->Art;
+	const FVector* Known = TowHooks.Find(Art);
+	if (!Known)
+	{
+		FVector Hook = FVector::ZeroVector;
+		const UStaticMesh* const Body = LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("%s/%s/SM_%s.SM_%s"), AircraftArtRoot, *Art, *Art, *Art), nullptr,
+			LOAD_NoWarn | LOAD_Quiet);
+		const FStaticMeshRenderData* const Data = Body ? Body->GetRenderData() : nullptr;
+		if (Data && Data->LODResources.Num() > 0)
+		{
+			const FPositionVertexBuffer& Positions = Data->LODResources[0].VertexBuffers.PositionVertexBuffer;
+			const FTransform ToFrame = M->Model->GetRelativeTransform();
+			TArray<FVector> Low;
+			double Rear = 0.0;
+			for (uint32 V = 0; Positions.GetVertexData() && V < Positions.GetNumVertices(); ++V)
+			{
+				const FVector P = ToFrame.TransformPosition(FVector(Positions.VertexPosition(V)));
+				if (FMath::Abs(P.Y) < 15.0 && P.Z > 25.0 && P.Z < 80.0 && P.X < 0.0)
+				{
+					Low.Add(P);
+					Rear = FMath::Min(Rear, P.X);
+				}
+			}
+			double Up = 0.0;
+			int32 Count = 0;
+			for (const FVector& P : Low)
+			{
+				if (P.X < Rear + 3.0)
+				{
+					Up += P.Z;
+					++Count;
+				}
+			}
+			if (Count > 0)
+			{
+				Hook = FVector(Rear + 1.0, 0.0, Up / Count);
+			}
+			UE_LOG(LogTemp, Display, TEXT("%s: a trailer hangs %.0f cm behind its middle, %.0f cm up"), *Art, -Hook.X, Hook.Z);
+		}
+		Known = &TowHooks.Add(Art, Hook);
+	}
+	if (Known->IsZero())
+	{
+		return false;
+	}
+	Out = *Known;
+	return true;
 }
 
 bool UAircraftSubsystem::GetPartAngle(uint32 Id, const FString& Part, float& OutDegrees) const

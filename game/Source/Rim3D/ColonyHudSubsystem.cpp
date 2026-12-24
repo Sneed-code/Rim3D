@@ -43,6 +43,7 @@
 #include "DebugScenes.h"
 
 #include "GraphicsOptionsSubsystem.h"
+#include "JobTitleText.h"
 #include "KeyBindings.h"
 #include "LevelsSubsystem.h"
 #include "OrdersSubsystem.h"
@@ -206,7 +207,7 @@ namespace
 			const colony::ApparelView& Piece = Snapshot.apparel[View.firstApparel + Index];
 			Hash = (Hash ^ static_cast<uint64>(Piece.def.value + 1)) * 1099511628211ull;
 		}
-		Hash = (Hash ^ static_cast<uint64>(View.hideGear ? 7 : 3)) * 1099511628211ull;
+		Hash = (Hash ^ static_cast<uint64>(View.hideGear ? 7 : View.swimwear ? 5 : 3)) * 1099511628211ull;
 		return Hash;
 	}
 }
@@ -1114,10 +1115,6 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 		for (int32 Index = 1; Index <= TabCount; ++Index)
 		{
 			const EHudTab Tab = static_cast<EHudTab>(Index);
-			if (Tab == EHudTab::Colony && Open != Tab && !Bridge.GetSim()->departments().unlocked())
-			{
-				continue;  // a handful of people need no departments
-			}
 			FString Label = TabLabel(Tab);
 			bool bEmber = false;
 			if (Tab == EHudTab::Quests && Quests)
@@ -1166,7 +1163,7 @@ void UColonyHudSubsystem::DrawBar(USimSubsystem& Bridge, float Scale)
 				case EHudTab::World: ColonyHud::Tip(TEXT("The world map (M)")); break;
 				case EHudTab::Inventory: ColonyHud::Tip(TEXT("Storage: everything the colony has on the map. A star pins it to the top left")); break;
 				case EHudTab::Blueprint: ColonyHud::Tip(TEXT("Blueprints: save a piece of the colony (rooms, walls, furniture) and paste it as plans, in any game")); break;
-				case EHudTab::Colony: ColonyHud::Tip(TEXT("What is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
+				case EHudTab::Colony: ColonyHud::Tip(TEXT("Feasts and holidays, what is short, idle or stuck, the departments and their orders, and how much of everything to keep in stock")); break;
 				case EHudTab::Character: ColonyHud::Tip(FString::Printf(TEXT("Your own character: gear, health, skills and talents. Pauses the game (%s)"), *Rim3DKeys::GetKeyLabel(ERim3DAction::CharacterProfile))); break;
 				default: break;
 			}
@@ -1411,6 +1408,10 @@ void UColonyHudSubsystem::DrawGameMenu(USimSubsystem& Bridge)
 		else if (GameMenuPage == 4)
 		{
 			DrawDevEventsPage(Bridge, Width, bEsc);
+		}
+		else if (GameMenuPage == 6)
+		{
+			DrawDevAbilitiesPage(Bridge, Width, bEsc);
 		}
 		else if (GameMenuPage == 5)
 		{
@@ -1815,6 +1816,11 @@ void UColonyHudSubsystem::DrawInfoWindow(USimSubsystem& Bridge, float Scale)
 						if (const colony::Colonist* Colonist = Sim.colonistOf(View->id))
 						{
 							HudStatRow(TEXT("Age"), FString::FromInt(Colonist->age), Row);
+							const FString JobTitle = JobTitleText::Of(Sim, View->id);
+							if (!JobTitle.IsEmpty())
+							{
+								HudStatRow(TEXT("Job"), JobTitle, Row);
+							}
 							if (!Colonist->workGroup.empty())
 							{
 								HudStatRow(TEXT("Work group"), UTF8_TO_TCHAR(Colonist->workGroup.c_str()), Row);

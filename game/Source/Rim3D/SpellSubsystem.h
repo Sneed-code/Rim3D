@@ -1,0 +1,167 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+
+#include "ColonySim/Abilities.h"
+#include "ColonySim/Commands.h"
+#include "ColonySim/Entity.h"
+#include "ColonySim/Events.h"
+
+#include "SpellSubsystem.generated.h"
+
+class AActor;
+class AProtagonistPawn;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
+class UPointLightComponent;
+class USimSubsystem;
+class UStaticMesh;
+class UStaticMeshComponent;
+struct FAbilityTile;
+
+namespace colony
+{
+	struct AbilityDef;
+	struct AbilityView;
+	struct SpellCastView;
+	struct Snapshot;
+}
+
+/** What it drew and did (smoke test `spells`). */
+struct FSpellStats
+{
+	int32 CastFrames = 0;     // frames a fire or a storm in a hand was drawn
+	int32 BallFrames = 0;     // frames x fireballs in the air
+	int32 GuideFrames = 0;
+	int32 Bursts = 0;
+	int32 Strikes = 0;
+	int32 CommandsSent = 0;
+	float HighestPower = 0.0f;
+};
+
+/**
+ * The spells cast with one hand, on screen (docs/design/abilities.md, "Spells"). The sim decides everything (colony::SpellSystem);
+ * this reads the keys and the mouse while you walk your character, sends the commands and draws:
+ *
+ * - Fireball (8): the key starts it at once and it swells in the open hand. The left button lobs it where the crosshair is, the
+ *   right one at whoever you are locked on to, at whatever size it has; the key again puts it out. Full, it goes by itself after
+ *   two seconds.
+ * - Thunderbolt (9): the key marks a spot, the left button calls the lightning down there, the right one on whoever you are
+ *   locked on to. The spot stays where it was; you can walk about.
+ *
+ * And for anybody who casts: the arm, the fire in the hand (M_SpellFire, art step spell-art), its light, the burst's
+ * shock wave, the arcs round a hand that calls lightning and over the spot just before it strikes, and the sounds. The ball
+ * in the air and its burst are USpellGasSubsystem's simulated gas. The bolt itself is ULightningBoltSubsystem's, the aim USpellGuideSubsystem's, the flames that stay UFireSubsystem's.
+ */
+UCLASS()
+class RIM3D_API USpellSubsystem : public UTickableWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+
+	/** The player is choosing a spot or has fire in the hand: the mouse buttons are the spell's. */
+	bool IsAiming() const { return AimSlot >= 0; }
+	/** The way (world yaw, degrees) somebody casting faces; false when they aren't. */
+	bool GetFacing(colony::Entity Pawn, float& OutYaw) const;
+	/** The bar's tile of a spell: its key, whether it is chosen, how long it can still be held. False: not a spell. */
+	bool FillTile(int32 Slot, FAbilityTile& Tile) const;
+
+	/** For the smoke test: cast that slot's spell at a point (metres), and let go of the fire, as the mouse would. */
+	void CastForTest(int32 Slot, const FVector& At);
+	void ReleaseForTest();
+	const FSpellStats& GetStats() const { return Stats; }
+
+protected:
+	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
+
+private:
+	/** The arm of one caster and what is in the hand. */
+	struct FHandLook
+	{
+		FVector Palm = FVector::ZeroVector;      // world: over it the fire sits
+		FVector Hand = FVector::ZeroVector;      // from the shoulder, on a spring
+		FVector HandSpeed = FVector::ZeroVector;
+		FVector Toward = FVector::ForwardVector;  // where it is aimed
+		float Arm = 0.0f;
+		float SinceCast = 100.0f;                // seconds since it left the hand
+		float Power = 0.0f;
+		float BallCm = 0.0f;
+		uint8 Kind = 1;
+		uint8 Phase = 0;
+		float PhaseT = 0.0f;
+		bool bCasting = false;
+		bool bArmOut = false;
+	};
+	/** One ball of fire, in a hand or in the air. */
+	struct FBallLook
+	{
+		TWeakObjectPtr<UStaticMeshComponent> Mesh;
+		TWeakObjectPtr<UMaterialInstanceDynamic> Material;
+		TWeakObjectPtr<UPointLightComponent> Light;
+		FVector Before = FVector::ZeroVector;
+		FVector Drift = FVector::UpVector;
+		float Clock = 0.0f;
+		uint64 Seen = 0;
+	};
+
+	void OnSimEvent(const colony::Event& Event);
+	AProtagonistPawn* GetWalker() const;
+	const colony::AbilityView* FindMine() const;
+	const colony::SpellCastView* FindMyCast() const;
+	const colony::AbilityDef* DefOf(int32 Slot) const;
+	void PressSpell(int32 Slot);
+	void StopAiming();
+	void Say(const FString& What);
+	/** Where the crosshair is, metres: a point, or with bOpen a direction. */
+	void Aim();
+	void ReadMouse();
+	void Send(colony::AbilityAction Action, int32 Slot, bool bAtFocus);
+	void DrawGuide();
+	void DrawReadout();
+
+	bool EnsureScene();
+	void DrawCasts(float DeltaTime);
+	void MoveArm(FHandLook& Look, colony::Entity Caster, float DeltaTime);
+	void DrawStormHand(const FHandLook& Look, const colony::SpellCastView& Spell, uint32 Caster);
+	void DrawBall(uint32 Key, const FVector& At, float BallCm, float Power, const FVector& Going, bool bShadows, bool bLightOnly, float DeltaTime);
+	void DrawBalls(float DeltaTime);
+	FVector ToWorld(float X, float Y, float Z) const;
+
+	TWeakObjectPtr<USimSubsystem> Bridge;
+	FDelegateHandle EventHandle;
+	FSpellStats Stats;
+
+	int32 AimSlot = -1;          // whose aim is up: the slot, or -1
+	bool bAsked = false;         // a cast was asked for; the sim hasn't answered yet
+	float AskedFor = 0.0f;
+	bool bScripted = false;
+	bool bMouseTaken = false;    // attack and aim are kept quiet; given back when both buttons are up
+	int64 AimedStep = -1;
+	FVector AimPoint = FVector::ZeroVector;
+	bool bOpen = false;
+	colony::Entity Lock = colony::kNoEntity;
+	bool bSpotOk = false;        // the lightning can come down there
+	FString SpotWhy;
+	colony::ThrowPath Path;
+	bool bPath = false;
+	FString Note;
+	float NoteFor = 0.0f;
+
+	bool bArtTried = false;
+	TMap<uint32, FHandLook> Hands;  // by caster
+	TMap<uint32, FBallLook> Balls;  // the hands' (caster id) and the thrown (ball id, high bit set)
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> Holder;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> Sphere;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> FireMaterial;
+	FRandomStream Random;
+};

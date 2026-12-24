@@ -41,8 +41,10 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
-	/** Shows marker `Key` this frame, centred at `Centre` (world cm, on the ground) and `RadiusCm` across to its edge. */
-	void Draw(FName Key, const FVector& Centre, float RadiusCm, EGroundMarkerStyle Style = EGroundMarkerStyle::Target);
+	/** Shows marker `Key` this frame, centred at `Centre` (world cm, on the ground) and `RadiusCm` across to its edge.
+	 *  `Normal`: the way the surface under it faces, for one lying on a wall or a ceiling. */
+	void Draw(FName Key, const FVector& Centre, float RadiusCm, EGroundMarkerStyle Style = EGroundMarkerStyle::Target,
+		const FVector& Normal = FVector::UpVector);
 
 	/** The tint of a style (linear colour, emissive). */
 	static FLinearColor StyleColor(EGroundMarkerStyle Style);

@@ -690,6 +690,21 @@ bool NarratorSystem::raidWorker(IncidentFiring& f) {
             factions.push_back(&def);
         }
     }
+    if (raidDays_ && !f.forced) {
+        // A day some of them keep: they stay home, or are more likely to come than anybody else.
+        std::vector<const Def*> weighed;
+        bool any = false;
+        for (const Def* def : factions) {
+            const float days = raidDays_(def->defName());
+            any = any || days != 1.0f;
+            for (int i = 0; i < static_cast<int>(std::lround(days * 2.0f)); ++i) {
+                weighed.push_back(def);
+            }
+        }
+        if (any && !weighed.empty()) {
+            factions = std::move(weighed);
+        }
+    }
     if (asked != nullptr && !asked->faction.empty()) {
         // Asked for by name: whatever it thinks of the colony.
         const Def* only = defs_.find("Factions", asked->faction);

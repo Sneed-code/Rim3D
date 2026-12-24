@@ -45,6 +45,8 @@ class TerrainDress;
 class Procgen;
 struct TerrainRules;
 class AnimalSystem;
+class WildlifeSystem;
+enum class PlantSprout : uint8_t;
 class Breeding;
 class Fire;
 class Gas;
@@ -72,6 +74,7 @@ class FighterSystem;
 struct FighterMachine;
 class Areas;
 class DepartmentSystem;
+class JobTitles;
 class StockKeeper;
 struct DepartmentCommand;
 class Wires;
@@ -97,6 +100,7 @@ class MedicineSystem;
 class SurgerySystem;
 class RecreationSystem;
 class SocialSystem;
+class AttendantSystem;
 class ResearchSystem;
 class ResonanceSystem;
 class PatchSystem;
@@ -121,23 +125,41 @@ class Regions;
 class PrisonerSystem;
 class TradeSystem;
 class TownBrain;
+class TownChildren;
+class TownLife;
+struct Town;
+struct TownLost;
 class ArenaSystem;
 class LandingSystem;
 class StarPortSystem;
 class OilSystem;
+class BoatSystem;
+class FishingSystem;
+struct FishHaul;
+struct WaterOrderCommand;
+class PoolSystem;
 class Burials;
+class GatheringSystem;
 class Facilities;
 class BinderSystem;
 class SpecialWork;
 class AircraftSystem;
 class RidingSystem;
 class ThrowSystem;
+class FlungSystem;
+class AbilitySystem;
+class SpellSystem;
+class Economy;
+class ConvoySystem;
+struct ConvoyView;
 class FlightSystem;
 class AirdropSystem;
 class GlideSystem;
 class GlideWay;
 class WorkFlights;
 class NestSystem;
+class CustomsSystem;
+class CallerSystem;
 class QuestSystem;
 class ShipSystem;
 class StarshipSystem;
@@ -275,6 +297,10 @@ class Sim;
 // A trip by a flying machine to another world tile (docs/design/outland.md step 3): it flies off its map, then is off
 // every map for `seconds`, then comes in over the tile's map and lands; those inside get out there.
 inline constexpr int kStarshipOrbit = -2;  // ShuttleTrip::to of the starship on its way up
+struct ShuttleCargo {
+    std::string item;  // Things defName
+    int count = 0;
+};
 struct ShuttleTrip {
     int stage = 0;              // 0 flying off the map it left, 1 between maps, 2 coming in to land, 3 in orbit (the starship)
     int fromMap = -1;           // the tile of the map it left (-1: the colony's)
@@ -290,6 +316,8 @@ struct ShuttleTrip {
     float padY = 0.0f;
     double progress = 0.0;      // stage 1: game seconds flown
     double seconds = 0.0;
+    std::vector<ShuttleCargo> cargo;  // a boat's hold
+    float fuel = -1.0f;               // and its tank; below 0 full
 };
 
 // God mode for testing (sneed 2026-12-14, docs/design/god-mode.md, GodModeCommand): whether it is on, the colony's own
@@ -371,11 +399,13 @@ public:
     void writeSnapshot(Snapshot& out) const;
     // Only the quests and the story: they are the colony's, also while another map is the one looked at.
     void writeQuests(Snapshot& out) const;
+    void personaHears();  // tells the ship's persona what happened this step
     int homeCount(const std::string& what) const;  // "Crops", "Bedrooms", "Storage" (QuestSystem::HomeCounter)
     int mainLevel() const;                         // the main character's, wherever they are; 1 when there is none
     // One thing at a time (sneed 2026-12-23, docs/design/narrator.md). `why` gets it in plain words.
     bool homeAttacked() const;                            // enemies are on the colony's map
     bool underWay(std::string* why = nullptr) const;      // that, or the main character is away, or a quest is being done
+    bool gatheringHolds(std::string* why = nullptr) const;  // people sit at a feast or a wedding (Gatherings.h)
     bool homeBusy(std::string* why = nullptr) const;      // or an event has only just begun: whoever wants to send a raid waits
     bool eventsHeld(std::string* why = nullptr) const;    // under way, or a quest's raid is about to come: no chance events
     bool placesWait() const { return home_ != nullptr ? home_->homeAttacked() : homeAttacked(); }
@@ -388,6 +418,8 @@ public:
     void stepQuestPlaces();
     bool startQuest(uint32_t id, std::string& error);
     bool canStart(const Quest& quest, std::string& why) const;
+    // The story's word on what is open yet (talents, things to use), on the colony's own map or on another one of its.
+    void shareStory(const Sim& home);
     void shareThreat(const Sim& home);             // another map of the colony's: threats there follow the colony's level and settings
     // The remnant seraph's magnetic field (def block `magField`, docs/design/monsters.md "Seraph"): up for `onSeconds`,
     // down for `offSeconds`, in a cycle set by the step count and the pawn, while it lives. Stateless, so nothing to save.
@@ -413,6 +445,7 @@ public:
     // The caves, ruins and forest the map generators made, and their cosmetic pieces (docs/design/procgen.md). Null when
     // this map has none.
     const Procgen* procgen() const { return procgen_.get(); }
+    PlantSprout sproutAllowed(CellPos c) const;
     void refreshTerrainDress();  // sim thread, after direct editMap() changes outside a step
     const Map& map() const { return map_; }
     // For tests and dev tools that change map-wide rules (Map::setWallClimb).
@@ -611,6 +644,8 @@ public:
     // Departments and stock orders (docs/design/departments.md): a colony of hundreds.
     const DepartmentSystem& departments() const { return *departments_; }
     const StockKeeper& stock() const { return *stock_; }
+    // "farmer", "builder"... beside a name, from the work the person does most (docs/design/job-titles.md).
+    const JobTitles& jobTitles() const { return *jobTitles_; }
     PitchedRoofs& pitchedRoofs() { return *pitchedRoofs_; }
     const PitchedRoofs& pitchedRoofs() const { return *pitchedRoofs_; }
     // Glass houses (docs/design/glass-houses.md).
@@ -647,10 +682,16 @@ public:
     // Opinions, interactions, bonds and social fights (docs/design/social.md).
     SocialSystem& social() { return *social_; }
     const SocialSystem& social() const { return *social_; }
+    // The concubine role and its work (docs/design/concubines.md).
+    AttendantSystem& attendants() { return *attendants_; }
+    const AttendantSystem& attendants() const { return *attendants_; }
 
     // Wild animals: herds, grazing, sleep, coming and going at the edges (docs/design/animal-life.md).
     AnimalSystem& animals() { return *animals_; }
     const AnimalSystem& animals() const { return *animals_; }
+    // The wild animals of the country round the colony, as numbers (docs/design/wildlife.md).
+    WildlifeSystem& wildlife() { return *wildlife_; }
+    const WildlifeSystem& wildlife() const { return *wildlife_; }
     // Raids, raid squads and the colony alarm with its defense roles (docs/design/raids.md).
     RaidSystem& raids() { return *raids_; }
     const RaidSystem& raids() const { return *raids_; }
@@ -661,6 +702,9 @@ public:
     const CommanderSystem& commander() const { return *commander_; }
     AllySystem& allies() { return *allies_; }
     const AllySystem& allies() const { return *allies_; }
+    // The goods the towns send each other, met on this map (docs/design/convoys.md).
+    ConvoySystem& convoys() { return *convoys_; }
+    const ConvoySystem& convoys() const { return *convoys_; }
     // Medics, firefighters and rescue under fire (F10, docs/design/field-care.md).
     FieldCare& fieldCare() { return *fieldCare_; }
     const FieldCare& fieldCare() const { return *fieldCare_; }
@@ -704,11 +748,16 @@ public:
     const QuestSystem& quests() const { return *quests_; }
 
     // Faction goodwill, visitors, trade caravans, orbital traders and trade (docs/design/trade.md).
+    // What the world's towns make, use and charge (docs/design/economy.md): the colony's sim with a world, else null.
+    const Economy* economy() const { return economy_.get(); }
+    Economy* economy() { return economy_.get(); }
     TradeSystem& trade() { return *trade_; }
     const TradeSystem& trade() const { return *trade_; }
     // The big city's pit (docs/design/arena.md); without one its state stays empty.
     ArenaSystem& arena() { return *arena_; }
     const ArenaSystem& arena() const { return *arena_; }
+    // The big city's children (docs/design/town-children.md); null on every other map.
+    const TownChildren* townChildren() const { return children_.get(); }
     LandingSystem& landing() { return *landing_; }
     const LandingSystem& landing() const { return *landing_; }
     StarPortSystem& starPorts() { return *starPorts_; }
@@ -718,21 +767,39 @@ public:
     SpecialWork& special() { return *special_; }
     const SpecialWork& special() const { return *special_; }
     const Facilities& facilities() const { return *facilities_; }
+    FishingSystem& fishing() { return *fishing_; }  // fish stocks, fishing grounds, traps (docs/design/fishing.md)
+    const FishingSystem& fishing() const { return *fishing_; }
+    BoatSystem& boats() { return *boats_; }  // docs/design/boats.md
+    const BoatSystem& boats() const { return *boats_; }
     OilSystem& oil() { return *oil_; }  // tar patches, pipes, the refinery (docs/design/oil.md)
     const OilSystem& oil() const { return *oil_; }
+    PoolSystem& pools() { return *swimPools_; }  // swimming pools and swimmers (docs/design/pools.md)
+    const PoolSystem& pools() const { return *swimPools_; }
     bool hasOilField() const;  // whether this map is on a tile with an oil field (placeOilField)
     Burials& burials() { return *burials_; }  // graves, funerals, what to do with a body (docs/design/burials.md)
     const Burials& burials() const { return *burials_; }
+    GatheringSystem& gatherings() { return *gatherings_; }  // feasts, weddings, holidays (docs/design/gatherings.md)
+    const GatheringSystem& gatherings() const { return *gatherings_; }
     const StarPortSystem& starPorts() const { return *starPorts_; }
     // Flying machines: the gunship and the riding drone (docs/design/aircraft.md).
     AircraftSystem& aircraft() { return *aircraft_; }
     const AircraftSystem& aircraft() const { return *aircraft_; }
 
     // Riding animals and ground vehicles (docs/design/riding.md).
+    AbilitySystem& abilities() { return *abilities_; }
+    const AbilitySystem& abilities() const { return *abilities_; }
+    SpellSystem& spells() { return *spells_; }
+    const SpellSystem& spells() const { return *spells_; }
+    FlungSystem& flung() { return *flung_; }
+    const FlungSystem& flung() const { return *flung_; }
     ThrowSystem& thrown() { return *thrown_; }
     const ThrowSystem& thrown() const { return *thrown_; }
     NestSystem& nests() { return *nests_; }
     const NestSystem& nests() const { return *nests_; }
+    CustomsSystem& customs() { return *customs_; }  // docs/design/customs.md
+    const CustomsSystem& customs() const { return *customs_; }
+    CallerSystem& caller() { return *caller_; }  // docs/design/party-line.md
+    const CallerSystem& caller() const { return *caller_; }
     FlightSystem& flight() { return *flight_; }
     const FlightSystem& flight() const { return *flight_; }
     GlideSystem& glide() { return *glide_; }
@@ -855,6 +922,13 @@ public:
     // The town brain; null until a town is stamped (a colony game has none).
     TownBrain* towns() { return towns_.get(); }
     const TownBrain* towns() const { return towns_.get(); }
+    TownLife& townLife() { return *townLife_; }
+    const TownLife& townLife() const { return *townLife_; }
+    bool townsAsleep() const;  // every town here goes on as numbers alone
+    // The colony's sim steps another map with these (OtherMaps.cpp): one step of a map whose towns are asleep (false: they
+    // are not, step it as ever), and their waking, before anybody of the colony comes.
+    bool stepAsleep(bool tick);
+    void wakeTowns();
 
     // Places to explore (Sites.h, docs/design/explore-sites.md): those on this map.
     SiteSystem& sites() { return *sites_; }
@@ -864,7 +938,7 @@ public:
     // `source` is none); returns how many.
     bool shieldStops(float x0, float y0, float z0, float x1, float y1, float z1, Entity launcher, float maxT, float damage,
                      float& t, bool shell = false);
-    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction);
+    int empBurst(float x, float y, float z, int level, float radius, int stunSteps, Entity source, FactionId sourceFaction, bool quiet = false);
     ClusterSystem& clusters() { return *clusters_; }
     const ClusterSystem& clusters() const { return *clusters_; }
     // A quest asks for one, on the colony's sim: on the home map it is built at once, on another tile when that tile's map
@@ -966,6 +1040,17 @@ private:
     void jumpPackStep();
     // SimOil.cpp (docs/design/oil.md): the oil system's links, the tile's field, vehicles filled from their rider's bag.
     void wireOil();
+    // Fishing and boats (SimBoats.cpp).
+    void wireWaters();
+    void stepWaters(bool calendar);
+    void applyWaterOrder(const WaterOrderCommand& command, uint64_t id);
+    void landForPlayer(Entity pawn, const FishHaul& haul);
+    uint32_t helmOf(Entity pawn) const;
+    void writeWaters(Snapshot& out) const;
+    bool tileHasSea(int tile) const;
+    bool checkVoyage(uint32_t craft, const Sim& from, int tile, std::string& error) const;
+    void putToSea(ShuttleTrip& trip);
+    bool comeInFromSea(ShuttleTrip& trip, const std::vector<Entity>& crew, std::string& error);
     void placeOilField();
     void vehicleFuelStep();
     Entity wornJumpPack(Entity pawn) const;
@@ -990,6 +1075,9 @@ private:
     void autoPickUp();                                                          // Inventory.cpp
     friend class TravellerSystem;  // somebody who walks up with a quest: visits, raids, animals (Travellers.h)
     friend class ErrandSystem;   // quests that use the world: every map, caravans, towns and raids (Errands.h)
+    friend class CustomsSystem;  // what each faction likes, says and keeps (Customs.h)
+    friend class CallerSystem;   // the Party Line's calls (Caller.h)
+    friend class GatheringSystem;  // feasts and weddings: people, guests, food, moods (Gatherings.h)
     friend class NestSystem;  // nests of a people that lives on the map (Nests.h)
     friend class ClusterSystem;  // Remnant clusters: builds, wakes and works them with the sim's systems (MechClusters.h)
     friend class SiteSystem;     // places to explore: builds and runs them with the sim's systems (Sites.h)
@@ -1003,6 +1091,20 @@ private:
     void townOffer(uint32_t town);  // the trader's stock and silver set from the town's spare goods (T5)
     void townAreas();
     void townsAfterLoad();  // Save.cpp: puts back TownWorker on the towns' working pawns and the no-go areas
+    // SimTownLife.cpp: what makes a town worth watching, its repairs, and how it goes on while nobody is there.
+    void wireTownLife(uint64_t seed);
+    void townLoses(Entity thing);                      // one of its things is about to be destroyed
+    void townHasBuilt(Entity building);                // its builders put one back
+    void townRebuild(Town& t);                         // plans what was lost again, as far as goods and builders go
+    void townBuys(Town& t);                            // goods for the repairs, from passing merchants, once a day
+    bool townPutUp(Town& t, const TownLost& lost);     // at once, as if it had been built while nobody looked
+    void townLooksOut(Town& t);                        // an enemy town sees the colony coming
+    void townsHurt(size_t firstEvent);                 // a hostile town's person was hurt: the alarm
+    bool townUnaware(uint32_t visit) const;            // an enemy town that hasn't seen the colony yet (Assault.cpp)
+    void townPlacePeople(Town& t);                     // everyone where the hour's plan has them
+    void townSleeps(Town& t);
+    void townWakes(Town& t);
+    void townWatchEmpty(Town& t);                      // nobody of the colony here for a while: it goes to sleep
     void startDebugTown();  // SimSettings `town`: the layout east of the map's middle, for TownRules `debugFaction`
     void clearForTown(const std::string& layoutText, CellPos origin);  // the ground of a styled town
     void townHoldPoints(uint32_t town);  // its gate, towers and hall for the defenders' commander (Assault.cpp)
@@ -1047,6 +1149,7 @@ private:
     float starshipTripFuel(int fromTile, int tile) const;
     // Assault.cpp (docs/design/assault.md).
     void refreshAllies();
+    void viewConvoys(std::vector<ConvoyView>& out) const;  // Convoys.h, for the snapshot
     bool nearestHome(const std::string& faction, int& tiles, int& edge) const;  // its nearest standing settlement (AllySystem)
     void stepAssault();
     void razeSettlement(int tile);
@@ -1097,6 +1200,14 @@ private:
     void applyPodCommand(const PodCommand& command, uint64_t id);
     void applyScannerCommand(const ScannerCommand& command, uint64_t id);
     void applyGliderCommand(const GliderCommand& command, uint64_t id);  // SimWings.cpp
+    // SimAbilities.cpp (docs/design/abilities.md).
+    void setUpAbilities();
+    void applyAbilityCommand(const AbilityCommand& command, uint64_t id);
+    bool devGrant(Entity pawn, const std::string& key, bool on, std::string& why);
+    void writeAbilities(Snapshot& out) const;
+    // SimSpells.cpp: fireball and thunderbolt, and what people can see coming (abilities.md).
+    void setUpSpells();
+    void writeSpells(Snapshot& out) const;
     void showGlide(Entity entity, ThingView& view) const;
     void applyInventoryCommand(const InventoryCommand& command, uint64_t id);  // Inventory.cpp
     // God mode (GodMode.cpp): the command, and each step while on every plan building itself.
@@ -1263,11 +1374,13 @@ private:
     std::unique_ptr<BaseWear> baseWear_;       // stains, moss, scuffs, soot and paths (base-wear.md)
     std::unique_ptr<Grime> grime_;             // dirt and blood on bodies (grime.md)
     std::unique_ptr<RoomStats> roomStats_;
+    std::unique_ptr<WildlifeSystem> wildlife_;  // before animals_
     std::unique_ptr<AnimalSystem> animals_;
     std::unique_ptr<UpperFloors> upperFloors_;  // M1
     std::unique_ptr<Areas> areas_;                // allowed areas, before the job system uses them
     std::unique_ptr<DepartmentSystem> departments_;  // after areas_, jobs_, apparel_ and drugs_
     std::unique_ptr<StockKeeper> stock_;             // after departments_
+    std::unique_ptr<JobTitles> jobTitles_;           // after jobs_ and departments_
     std::unique_ptr<RoofCollapse> roofCollapse_;  // M3, after the rooms and the job system
     std::unique_ptr<PitchedRoofs> pitchedRoofs_;  // slanted roofs on ceilings (sneed 2026-12-07)
     std::unique_ptr<RaidSystem> raids_;        // after the fighters
@@ -1276,23 +1389,34 @@ private:
     std::unique_ptr<MonsterSystem> monsters_;  // after raids_ and animals_
     std::unique_ptr<MoundSystem> mounds_;        // after monsters_
     std::unique_ptr<PrisonerSystem> prisoners_;  // after the raids
+    std::unique_ptr<Economy> economy_;           // null on other maps and without a world
     std::unique_ptr<TradeSystem> trade_;         // after the raids
     std::unique_ptr<AllySystem> allies_;         // after the raids, their commander and the trade system
+    std::unique_ptr<TownLife> townLife_;         // what their people are seen doing (TownLife.h)
     std::unique_ptr<TownBrain> towns_;           // towns on this map (SimTowns.cpp); null without any
+    std::unique_ptr<TownChildren> children_;     // the big city's, no pawns; null on every other map
     std::unique_ptr<ArenaSystem> arena_;         // the big city's bouts, beside trade (its fighters are a visit)
     std::unique_ptr<LandingSystem> landing_;     // shuttles and the landing zone, beside trade
     std::unique_ptr<AircraftSystem> aircraft_;   // the gunship and the riding drone, after combat_
     std::unique_ptr<RidingSystem> riding_;       // after aircraft_ and animals_
     std::unique_ptr<ThrowSystem> thrown_;        // after aircraft_ and riding_ (thrown-bodies.md)
+    std::unique_ptr<FlungSystem> flung_;         // after thrown_ and topple_ (abilities.md)
+    std::unique_ptr<AbilitySystem> abilities_;   // after flung_
+    std::unique_ptr<SpellSystem> spells_;        // after abilities_ and fire_
     std::unique_ptr<FlightSystem> flight_;       // after thrown_ (flight.md)
     std::unique_ptr<GlideSystem> glide_;         // after flight_ (gliders.md)
     std::unique_ptr<GlideWay> glideWay_;
     std::unique_ptr<AirdropSystem> airdrop_;     // paratroopers (gliders.md section 5)
     std::unique_ptr<WorkFlights> workFlights_;   // after aircraft_ and jobs_ (sky-rocks.md)
     std::unique_ptr<NestSystem> nests_;          // after flight_ (harpies.md)
+    std::unique_ptr<CustomsSystem> customs_;     // customs.md
+    std::unique_ptr<CallerSystem> caller_;       // party-line.md
     std::unique_ptr<StarPortSystem> starPorts_;  // landing pads, and machines made and mended at their bench
     std::unique_ptr<Wires> wires_;      // hanging power wires (docs/design/power-wires.md)
+    std::unique_ptr<FishingSystem> fishing_;
+    std::unique_ptr<BoatSystem> boats_;
     std::unique_ptr<OilSystem> oil_;    // docs/design/oil.md
+    std::unique_ptr<PoolSystem> swimPools_;  // docs/design/pools.md
     std::unique_ptr<Burials> burials_;  // graves in full (docs/design/burials.md)
     std::unique_ptr<BinderSystem> binders_;   // docs/design/binders.md
     std::unique_ptr<SpecialWork> special_;    // its jobs, and resonance items
@@ -1341,15 +1465,18 @@ private:
     std::unique_ptr<NatureEvents> nature_;      // after narrator_ (T2)
     std::unique_ptr<LetterSystem> letters_;     // letters for what the narrator didn't start (letters.md)
     std::unique_ptr<SocialSystem> social_;    // after the mood, melee and job systems it uses
+    std::unique_ptr<AttendantSystem> attendants_;  // after the social system
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
+    std::unique_ptr<ConvoySystem> convoys_;     // after everything it moves: trade, riding, aircraft, trains
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps
     std::unique_ptr<OutlandSystem> outland_;    // colonists walked out past the edge and back
     std::unique_ptr<TravelSystem> travel_;    // after nearly everything: it asks the others about threats
     std::unique_ptr<TravellerSystem> travellers_;
+    std::unique_ptr<GatheringSystem> gatherings_;
     std::unique_ptr<ErrandSystem> errands_;   // quests that use the world, after everything they touch
     std::unique_ptr<ClusterSystem> clusters_;  // Remnant clusters, after everything they are built with
     std::unique_ptr<SiteSystem> sites_;       // places to explore, after everything they are built with

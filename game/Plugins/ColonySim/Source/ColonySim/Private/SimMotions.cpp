@@ -1,18 +1,27 @@
 // Which everyday motion each pawn plays and where its body goes while it does (docs/design/mocap-clips.md "In the game"):
 // up to its bench, over its chair, along its bed, face to face with the one it talks to. Only for drawing: worked out
 // from the finished snapshot, and nothing in the sim reads it.
+#include "ColonySim/Animals.h"
+#include "ColonySim/Cover.h"
+#include "ColonySim/Fighters.h"
+#include "ColonySim/Gatherings.h"
 #include "ColonySim/Grid.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Looks.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Needs.h"
 #include "ColonySim/PawnCarry.h"
+#include "ColonySim/PoolMoves.h"
+#include "ColonySim/Pools.h"
+#include "ColonySim/Prisoners.h"
 #include "ColonySim/Recreation.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Social.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/TownLife.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/WorkMotions.h"
 
@@ -26,9 +35,13 @@ namespace {
 
 constexpr float kMotionPairStep = 0.75f;    // a pair's two take at most this many metres to each other (ours)
 constexpr float kMotionNearest = 0.28f;     // a body never goes nearer than this to the side of what it works at (ours)
+constexpr float kMotionPetStep = 1.0f;     // the one who pets an animal steps at most this far up to it (ours)
 constexpr float kMotionSeatM = 0.45f;       // a seat without `visual.seatHeight`: a chair's usual height
+constexpr float kMotionMassageTurn = 300.0f;  // game seconds (10 real ones at 1x) at one part of the body before the next
 constexpr float kMotionBedM = 0.45f;        // a bed without `visual.sleepHeight`: its mattress's height (as Unreal's PawnSleepLiftCm)
 constexpr int64_t kMotionClockSteps = 720 * 185;  // a couch pair's clock starts over: whole loops of its 6.1667 s clip
+// Job::progress of a town chore with nothing before it: the eight ways, from east on.
+constexpr Dir8Step kMotionWays[] = {{1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1}};
 constexpr float kMotionStill = 1.0e-4f;     // metres per step
 
 // Its body is its own: on its feet or in bed, standing still, and no fight, climb, swim or hurt under way.
@@ -57,6 +70,18 @@ void motionFace(MotionView& out, float dx, float dy) {
         out.faceX = dx / d;
         out.faceY = dy / d;
     }
+}
+
+// What a Motions def calls what this one does at a gathering.
+const char* motionAct(const GatherPlace& place, GatherAct act) {
+    switch (place.role) {
+        case GatherRole::Musician: return "Musician";
+        case GatherRole::Speaker: return "Speaker";
+        case GatherRole::Watcher: return act == GatherAct::Dance || act == GatherAct::Throw ? "Cheer" : "Watch";
+        case GatherRole::Guest:
+        case GatherRole::Couple: break;
+    }
+    return gatherActName(act);
 }
 
 // The way a building's own front (+y) or back looks on the map.
@@ -93,14 +118,122 @@ void Sim::addMotions(Snapshot& out) const {
     const auto add = [&out, this](ThingView& v, const MotionView& motionView) {
         v.motion = static_cast<int32_t>(out.motions.size());
         const WorkMotion* motion = motionBook_.find(motionView.def);
-        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty();
+        // Of a pair only the one who leads holds the tool.
+        v.motionTool = motion != nullptr && !motion->work && !motion->tool.empty() && motionView.side != static_cast<uint8_t>(MotionSide::Partner);
         out.motions.push_back(motionView);
     };
     const auto defOf = [&reg](Entity e) { return e != kNoEntity && reg.valid(e) && reg.all_of<Thing>(e) ? reg.get<Thing>(e).def : DefId{}; };
 
+    // Who has an animal beside them that wants to be petted.
+    std::vector<std::pair<Entity, Entity>> petting;
+    const WorkMotion* petIt = motionBook_.during("petting");
+    if (petIt != nullptr) {
+        for (const auto [animal, a, at] : reg.view<const Animal, const Position>().each()) {
+            if (a.mode == AnimalMode::Petted && a.enemy != kNoEntity) {
+                petting.emplace_back(a.enemy, animal);
+            }
+        }
+        std::sort(petting.begin(), petting.end());
+    }
+    // At a gathering: the pairs, and the guests, who aren't workers. Everybody else has their turn below.
+    if (const Gathering* held = gatherings_->current(); held != nullptr && held->state == GatherState::Underway) {
+        const GatherAct act = gatherings_->actNow();
+        const auto settled = [&](const GatherPlace& p, ThingView*& v) {
+            v = viewOf(p.who);
+            return v != nullptr && v->motion < 0 && looksOf(p.who) != nullptr && motionAble(*v) && !reg.all_of<PlayerControl>(p.who) &&
+                   v->carryingPawn == kNoEntity && (reg.all_of<Visitor>(p.who) ? cellOf(reg.get<Position>(p.who)) == p.cell : jobs_->atItsPlace(p.who));
+        };
+        for (const GatherPlace& p : held->places) {
+            ThingView* v = nullptr;
+            if (!settled(p, v)) {
+                continue;
+            }
+            const GatherPlace* q = p.with != kNoEntity ? gatherings_->placeOf(p.with) : nullptr;
+            const WorkMotion* pair = q != nullptr && q->with == p.who ? motionBook_.pairAct(gatherActName(act)) : nullptr;
+            ThingView* o = nullptr;
+            if (pair != nullptr && settled(*q, o)) {
+                ThingView& lead = p.lead ? *v : *o;
+                ThingView& partner = p.lead ? *o : *v;
+                const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
+                const PairPlace place = placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
+                                                  motionGirth(looksOf(lead.id), looksOf(partner.id)));
+                if (place.ok) {
+                    MotionView a;
+                    a.def = pair->def;
+                    a.with = partner.id;
+                    a.side = static_cast<uint8_t>(MotionSide::Lead);
+                    a.placed = true;
+                    a.x = place.leadX;
+                    a.y = place.leadY;
+                    a.faceX = place.leadFaceX;
+                    a.faceY = place.leadFaceY;
+                    // Every pair somewhere else in the clip.
+                    const int64_t shift = static_cast<int64_t>((static_cast<uint32_t>(lead.id) * 2654435761u) >> 20);
+                    a.sync = static_cast<float>((time_.steps + shift) % kMotionClockSteps) / static_cast<float>(kStepsPerRealSecondAt1x);
+                    MotionView b = a;
+                    b.with = lead.id;
+                    b.side = static_cast<uint8_t>(MotionSide::Partner);
+                    b.x = place.partnerX;
+                    b.y = place.partnerY;
+                    b.faceX = place.partnerFaceX;
+                    b.faceY = place.partnerFaceY;
+                    add(lead, a);
+                    add(partner, b);
+                    continue;
+                }
+            }
+            if (reg.all_of<Visitor>(p.who)) {
+                MotionAsk ask;
+                ask.job = JobType::Party;
+                ask.working = true;
+                ask.act = motionAct(p, act);
+                ask.who = static_cast<uint32_t>(p.who);
+                const WorkMotion* motion = motionBook_.solo(ask);
+                MotionView m;
+                m.def = motion != nullptr ? motion->def : DefId{};
+                m.placed = true;
+                m.x = v->x;
+                m.y = v->y;
+                m.faceX = p.faceX;
+                m.faceY = p.faceY;
+                add(*v, m);
+            }
+        }
+    }
+
     for (const auto [entity, worker] : reg.view<const Worker>().each()) {
         ThingView* v = viewOf(entity);
-        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr || !motionAble(*v)) {
+        if (v == nullptr || v->motion >= 0 || looksOf(entity) == nullptr) {
+            continue;
+        }
+        if (swimIsMove(static_cast<SwimStroke>(v->swimStroke)) && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 && !v->motionClip.valid()) {
+            // Over the pool's edge or on its ladder: the clip stands at the edge, and the sim says how far it is.
+            const Swim* swim = reg.try_get<Swim>(entity);
+            const WorkMotion* over = motionBook_.during(swimStrokeName(static_cast<SwimStroke>(v->swimStroke)));
+            const PoolMove* move = swim != nullptr ? swimPools_->moves().of(swim->move) : nullptr;
+            if (over != nullptr && move != nullptr && swim->began >= 0) {
+                MotionView m;
+                m.def = over->def;
+                m.placed = true;
+                m.x = swim->edgeX;
+                m.y = swim->edgeY;
+                m.faceX = static_cast<float>(swim->outX * move->faces());
+                m.faceY = static_cast<float>(swim->outY * move->faces());
+                m.sync = std::max(0.0f, static_cast<float>(time_.steps - swim->began) / 30.0f - kPoolMoveLead);
+                add(*v, m);
+            }
+            continue;
+        }
+        if (v->swimming && v->swimStroke != 0 && !v->dead && !v->downed && !v->knockedDown && v->riding == 0 && !v->motionClip.valid()) {
+            // In the water: the stroke it swims, moving or not, called up or not (docs/design/pools.md).
+            if (const WorkMotion* stroke = motionBook_.during(swimStrokeName(static_cast<SwimStroke>(v->swimStroke)))) {
+                MotionView m;
+                m.def = stroke->def;
+                add(*v, m);
+            }
+            continue;
+        }
+        if (!motionAble(*v)) {
             continue;
         }
         if (v->carryingPawn != kNoEntity) {
@@ -130,15 +263,77 @@ void Sim::addMotions(Snapshot& out) const {
         }
         const Job& job = worker.job;
         const bool rising = jobIsRising(job);
-        const bool working = !rising && jobs_->atItsPlace(entity);
+        // Looking after somebody with a motion for two shows as a talk between the two.
+        const auto servedForTwo = [&](Entity who, DefId talk) -> const WorkMotion* {
+            const Worker* serves = reg.valid(who) ? reg.try_get<Worker>(who) : nullptr;
+            if (serves == nullptr || serves->job.type != JobType::Attend) {
+                return motionBook_.pair(talk);
+            }
+            const Entity on = serves->job.thing;
+            const Footprint* f = on != kNoEntity && reg.valid(on) ? reg.try_get<Footprint>(on) : nullptr;
+            if (f == nullptr) {
+                return motionBook_.pair(talk);
+            }
+            // On a table or bed the side counts: on the front with the other at one side, on the back at the other.
+            const CellPos stands = cellOf(reg.get<Position>(who));
+            float lx = 0.0f;
+            float ly = 0.0f;
+            footprintLocal(f->rect(), f->sizeX, f->sizeY, f->rotation, static_cast<float>(stands.x) + 0.5f, static_cast<float>(stands.y) + 0.5f, lx, ly);
+            return motionBook_.pair(talk, defOf(on), reg.all_of<Bed>(on), lx > static_cast<float>(f->sizeX) * 0.5f ? 1 : -1,
+                                    static_cast<int>(serves->job.progress / kMotionMassageTurn));
+        };
+        const auto serving = [&](Entity who) {
+            const Worker* serves = reg.valid(who) ? reg.try_get<Worker>(who) : nullptr;
+            return serves != nullptr && serves->job.type == JobType::Attend;
+        };
+        const bool forTwo = (serving(entity) || (v->talkSecondsLeft > 0 && serving(v->talkWith))) &&
+                            servedForTwo(serving(entity) ? entity : v->talkWith, v->talkDef) != nullptr;
+        const bool working = !rising && !forTwo && jobs_->atItsPlace(entity);
         const bool played = reg.all_of<PlayerControl>(entity);  // the body the player drives is never moved or turned
+        if (played && fishing_->line(entity) != nullptr) {
+            MotionAsk cast;  // the player's own line is out: the rod in hand (docs/design/fishing.md)
+            cast.job = JobType::Fish;
+            cast.working = true;
+            if (const WorkMotion* rod = motionBook_.solo(cast)) {
+                MotionView m;
+                m.def = rod->def;
+                m.x = v->x;
+                m.y = v->y;
+                const CellPos stand = cellOf(reg.get<Position>(entity));
+                const PlayerLine* playerLine = fishing_->line(entity);
+                const CellPos water{static_cast<int>(std::floor(playerLine->x)), static_cast<int>(std::floor(playerLine->y)), 0};
+                m.seatM = map_.waterSurface(water) - (map_.hasDeck(stand) ? map_.deckHeight(stand) : map_.heightAt(v->x, v->y, stand.level));
+                add(*v, m);
+            }
+            continue;
+        }
 
-        // Two who talk, both standing about: one motion for the pair, about the middle between them.
-        if (!working && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
+        // A slave that an overseer has just seen to cowers a moment (docs/design/overseeing.md).
+        if (v->cowering) {
+            if (const WorkMotion* cower = motionBook_.during("cowering")) {
+                MotionView m;
+                m.def = cower->def;
+                add(*v, m);
+                continue;
+            }
+        }
+
+        // Two who talk, both standing about: one motion for the pair, about the middle between them. An overseer's session
+        // is its work, and shown the same way.
+        // So do a town's people who stop at their chores for a word, but not those on a seat (docs/design/town-ai.md).
+        const auto chats = [&](Entity who, const Job& at) {
+            const CellPos c = cellOf(reg.get<Position>(who));
+            return at.type == JobType::TownChore && (!map_.inBounds(c) || map_.buildingAt(c) == kNoEntity);
+        };
+        const bool overseen = v->talkWith != kNoEntity && prisoners_->isAct(v->talkDef);
+        const bool session = overseen || chats(entity, job);
+        if ((!working || session) && !rising && !played && v->talkWith != kNoEntity && v->talkSecondsLeft > 0 && !v->mentalBreak.valid()) {
             const Worker* otherWorker = reg.valid(v->talkWith) ? reg.try_get<Worker>(v->talkWith) : nullptr;
             ThingView* o = otherWorker != nullptr && looksOf(v->talkWith) != nullptr ? viewOf(v->talkWith) : nullptr;
             if (o != nullptr && o->motion < 0 && motionFree(*o) && o->level == v->level && o->talkWith == entity && o->talkSecondsLeft > 0 &&
-                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && !jobs_->atItsPlace(o->id) && !reg.all_of<PlayerControl>(o->id)) {
+                !o->mentalBreak.valid() && !jobIsRising(otherWorker->job) && (overseen || (otherWorker->job.type == JobType::Attend && otherWorker->job.chair == kNoEntity) ||
+                 otherWorker->job.type == JobType::Party || chats(o->id, otherWorker->job) || !jobs_->atItsPlace(o->id)) &&
+                !reg.all_of<PlayerControl>(o->id)) {
                 ThingView& lead = v->talkStarted ? *v : *o;
                 ThingView& partner = v->talkStarted ? *o : *v;
                 MotionView a;
@@ -154,16 +349,49 @@ void Sim::addMotions(Snapshot& out) const {
                 b.y = partner.y;
                 motionFace(a, partner.x - lead.x, partner.y - lead.y);
                 motionFace(b, lead.x - partner.x, lead.y - partner.y);
-                const WorkMotion* pair = lead.talkOk ? motionBook_.pair(lead.talkDef) : nullptr;
+                const Job& leads = reg.get<Worker>(lead.id).job;
+                const Entity seat = leads.type == JobType::Attend ? leads.thing : kNoEntity;
+                const WorkMotion* pair = lead.talkOk ? servedForTwo(lead.id, lead.talkDef) : nullptr;
                 const float height = (bodyHeightM(lead.id) + bodyHeightM(partner.id)) * 0.5f;
-                const PairPlace place = pair != nullptr
-                                            ? placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep,
-                                                        motionGirth(looksOf(lead.id), looksOf(partner.id)))
-                                            : PairPlace{};
+                const float girth = motionGirth(looksOf(lead.id), looksOf(partner.id));
+                PairPlace place;
+                if (pair != nullptr && seat != kNoEntity && reg.valid(seat) && reg.all_of<Footprint>(seat)) {
+                    // The one on the seat in the middle of it, the other square to it from the side it stands on.
+                    const Footprint& f = reg.get<Footprint>(seat);
+                    const Def& seatDef = defs_->get(defOf(seat));
+                    const CellPos theirs = cellOf(reg.get<Position>(partner.id));
+                    float lx = 0.0f;
+                    float ly = 0.0f;
+                    footprintLocal(f.rect(), f.sizeX, f.sizeY, f.rotation, static_cast<float>(theirs.x) + 0.5f, static_cast<float>(theirs.y) + 0.5f, lx, ly);
+                    if (const Bed* bed = reg.try_get<Bed>(seat); bed != nullptr) {  // as they sleep in it
+                        const auto slot = std::find(bed->owners.begin(), bed->owners.end(), partner.id);
+                        lx = slot != bed->owners.end() ? static_cast<float>(static_cast<int>(slot - bed->owners.begin()) % f.sizeX) + 0.5f : lx;
+                    }
+                    float sx = 0.0f;
+                    float sy = 0.0f;
+                    footprintPoint(f.rect(), f.sizeX, f.sizeY, f.rotation, lx, static_cast<float>(f.sizeY) * 0.5f, sx, sy);  // its own place across
+                    float headX = 0.0f;
+                    float headY = 0.0f;
+                    motionAlong(f, 1.0f, headX, headY);
+                    const float dx = sx - lead.x;
+                    const float dy = sy - lead.y;
+                    const bool onBed = pair->anchor == MotionAnchor::Bed;
+                    const bool acrossX = !onBed ? std::fabs(dx) >= std::fabs(dy) : std::fabs(headX) < 0.5f;
+                    place = placePairAt(*pair, sx, sy, acrossX ? std::copysign(1.0f, dx) : 0.0f, acrossX ? 0.0f : std::copysign(1.0f, dy), headX, headY,
+                                        height / motionBook_.bodyHeightM, girth);
+                    b.seatM = static_cast<float>(seatDef.number(onBed ? "visual.sleepHeight" : "visual.seatHeight",
+                                                                static_cast<double>(onBed ? kMotionBedM : kMotionSeatM)));
+                    a.seatM = pair->leadKneels ? b.seatM : 0.0f;
+                } else if (pair != nullptr) {
+                    place = placePair(*pair, lead.x, lead.y, partner.x, partner.y, height / motionBook_.bodyHeightM, kMotionPairStep, girth);
+                }
                 if (place.ok) {
                     a.def = b.def = pair->def;
-                    a.sync = b.sync = std::max(0.0f, social_->rules().showSeconds(lead.talkDef) - static_cast<float>(lead.talkSecondsLeft)) /
-                                      static_cast<float>(kStepsPerRealSecondAt1x);
+                    // A talk's moment comes off how long that kind is shown; a massage takes as long as its service does.
+                    const float since = leads.type == JobType::Attend
+                                            ? leads.progress
+                                            : std::max(0.0f, social_->rules().showSeconds(lead.talkDef) - static_cast<float>(lead.talkSecondsLeft));
+                    a.sync = b.sync = since / static_cast<float>(kStepsPerRealSecondAt1x);
                     a.x = place.leadX;
                     a.y = place.leadY;
                     a.faceX = place.leadFaceX;
@@ -251,6 +479,33 @@ void Sim::addMotions(Snapshot& out) const {
             }
         }
 
+        // A dog or cat has come to be petted: down on a knee beside it, a hand on its back.
+        if (idle && petIt != nullptr) {
+            const auto mine = std::lower_bound(petting.begin(), petting.end(), std::pair<Entity, Entity>{entity, Entity{0}});
+            const Position* at = mine != petting.end() && mine->first == entity ? reg.try_get<Position>(mine->second) : nullptr;
+            const CellPos stood = cellOf(reg.get<Position>(entity));
+            const Entity seat = map_.inBounds(stood) ? map_.buildingAt(stood) : kNoEntity;
+            const float dx = at != nullptr ? at->x - v->x : 0.0f;
+            const float dy = at != nullptr ? at->y - v->y : 0.0f;
+            const float apart = std::sqrt(dx * dx + dy * dy);
+            const float reach = petIt->apart * bodyHeightM(entity) / motionBook_.bodyHeightM;
+            if (at != nullptr && at->level == v->level && apart > 0.1f && std::fabs(apart - reach) <= kMotionPetStep &&
+                (seat == kNoEntity || !defs_->get(defOf(seat)).flag("building.isSittable"))) {
+                MotionView m;
+                m.def = petIt->def;
+                m.with = mine->second;
+                m.placed = true;
+                motionFace(m, dx, dy);
+                m.x = at->x - m.faceX * reach;
+                m.y = at->y - m.faceY * reach;
+                const Animal& pet = reg.get<Animal>(mine->second);
+                const int64_t gone = animals_->rules().pettedSeconds - (pet.until - time_.seconds);
+                m.sync = static_cast<float>(std::max<int64_t>(0, gone)) / static_cast<float>(kStepsPerRealSecondAt1x);
+                add(*v, m);
+                continue;
+            }
+        }
+
         // Standing about with too much drink or bad food in it: swaying, or sick now and then.
         if (idle) {
             const WorkMotion* ill = nullptr;
@@ -284,10 +539,18 @@ void Sim::addMotions(Snapshot& out) const {
         ask.working = working;
         ask.rising = rising;
         ask.mentalBreak = v->mentalBreak;
+        ask.talk = job.type == JobType::Attend ? v->talkDef : DefId{};
         ask.activity = job.type == JobType::Recreate ? job.activity : DefId{};
         ask.high = v->workHigh;
         ask.talking = v->talkWith != kNoEntity && v->talkSecondsLeft > 0;
         ask.who = static_cast<uint32_t>(entity);
+        const GatherPlace* party = working && job.type == JobType::Party ? gatherings_->placeOf(entity) : nullptr;
+        if (const TownChore* chore = working && job.type == JobType::TownChore ? townLife_->chore(job) : nullptr) {
+            ask.act = chore->act;
+        }
+        if (party != nullptr) {
+            ask.act = motionAct(*party, gatherings_->actNow());
+        }
         MotionView m;
         m.x = v->x;
         m.y = v->y;
@@ -307,22 +570,26 @@ void Sim::addMotions(Snapshot& out) const {
         const Entity under = map_.inBounds(here) ? map_.buildingAt(here) : kNoEntity;
         const Footprint* underAt = under != kNoEntity && reg.valid(under) ? reg.try_get<Footprint>(under) : nullptr;
         const Def* underDef = underAt != nullptr ? &defs_->get(defOf(under)) : nullptr;
-        const bool lying = jobIsLyingDown(job) || rising || job.type == JobType::BedRest;
+        const bool laidOut = job.type == JobType::Party && under != kNoEntity && under == job.chair && underDef != nullptr &&
+                             (reg.all_of<Bed>(under) || underDef->has("visual.sleepHeight"));  // waiting for a massage
+        const bool lying = jobIsLyingDown(job) || rising || job.type == JobType::BedRest || laidOut;
         const bool patient = job.type == JobType::TendPatient || job.type == JobType::Operate || job.type == JobType::FeedPatient;
 
         if (lying) {
             // Along the bed: the hips over the middle of its own place in it, the head on the pillow.
-            const Bed* bed = under != kNoEntity && under == job.thing ? reg.try_get<Bed>(under) : nullptr;
-            ask.bed = bed != nullptr && underAt != nullptr;
+            const Bed* bed = under != kNoEntity && (under == job.thing || laidOut) ? reg.try_get<Bed>(under) : nullptr;
+            ask.bed = (bed != nullptr || laidOut) && underAt != nullptr;
             if (ask.bed) {
-                const auto slot = std::find(bed->owners.begin(), bed->owners.end(), entity);
+                static const std::vector<Entity> kNobody;
+                const std::vector<Entity>& owners = bed != nullptr ? bed->owners : kNobody;
+                const auto slot = std::find(owners.begin(), owners.end(), entity);
                 float lx = 0.0f;
                 float ly = 0.0f;
                 const CellRect rect = underAt->rect();
                 footprintLocal(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, static_cast<float>(here.x) + 0.5f,
                                static_cast<float>(here.y) + 0.5f, lx, ly);
                 const bool bunk = underDef->flag("building.bunk");
-                const int column = slot != bed->owners.end() ? static_cast<int>(slot - bed->owners.begin()) % underAt->sizeX : static_cast<int>(lx);
+                const int column = slot != owners.end() ? static_cast<int>(slot - owners.begin()) % underAt->sizeX : static_cast<int>(lx);
                 lx = bunk ? static_cast<float>(underAt->sizeX) * 0.5f : static_cast<float>(column) + 0.5f;
                 ly = static_cast<float>(underAt->sizeY) * 0.5f;
                 footprintPoint(rect, underAt->sizeX, underAt->sizeY, underAt->rotation, lx, ly, m.x, m.y);
@@ -353,6 +620,8 @@ void Sim::addMotions(Snapshot& out) const {
                     const CellRect r = reg.get<Footprint>(target).rect();  // what it watches, unless a table is beside it
                     motionFace(m, static_cast<float>(r.minX) + static_cast<float>(r.sizeX) * 0.5f - v->x,
                                static_cast<float>(r.minY) + static_cast<float>(r.sizeY) * 0.5f - v->y);
+                } else if (target != kNoEntity && reg.all_of<Position>(target)) {
+                    motionFace(m, reg.get<Position>(target).x - v->x, reg.get<Position>(target).y - v->y);  // whom it plays for
                 }
                 for (const Dir8 dir : {Dir8::N, Dir8::E, Dir8::S, Dir8::W}) {
                     const Dir8Step st = dir8Step(dir);
@@ -383,13 +652,17 @@ void Sim::addMotions(Snapshot& out) const {
                 const Position& at = reg.get<Position>(target);
                 tx = at.x;
                 ty = at.y;
+            } else if (job.type == JobType::TownChore) {
+                const Dir8Step way = kMotionWays[static_cast<size_t>(job.progress) % std::size(kMotionWays)];  // where it chose to look
+                tx = v->x + static_cast<float>(way.dx);
+                ty = v->y + static_cast<float>(way.dy);
             } else if (job.cell.level == here.level && job.type != JobType::Wait) {
                 tx = static_cast<float>(job.cell.x) + 0.5f;
                 ty = static_cast<float>(job.cell.y) + 0.5f;
             }
             int castX = 0;
             int castY = 0;
-            if (ask.activity.valid() && defs_->get(ask.activity).flag("waterside") && fishingWay(map_, here, castX, castY)) {
+            if (((ask.activity.valid() && defs_->get(ask.activity).flag("waterside")) || (job.type == JobType::Fish && job.site == kNoEntity)) && fishingWay(map_, here, castX, castY)) {
                 const CellPos water{here.x + castX * 2, here.y + castY * 2, here.level};
                 const float feet = map_.hasDeck(here) ? map_.deckHeight(here) : map_.heightAt(v->x, v->y, here.level);
                 tx = v->x + static_cast<float>(castX);
@@ -397,6 +670,10 @@ void Sim::addMotions(Snapshot& out) const {
                 m.seatM = map_.waterSurface(water) - feet;
             }
             motionFace(m, tx - v->x, ty - v->y);
+            if (party != nullptr) {
+                m.faceX = party->faceX;
+                m.faceY = party->faceY;
+            }
             m.placed = true;
             if (patient && target != kNoEntity) {
                 ask.bed = jobs_->bedUnder(target) != kNoEntity;

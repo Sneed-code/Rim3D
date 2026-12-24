@@ -73,6 +73,16 @@ struct WeaponSwitch {
     int stepsLeft = 0;  // 0: not switching
 };
 
+// On a pawn that needs its hands for something no weapon is part of: casting (docs/design/abilities.md "Free hands"). The
+// weapon in its hands goes to where it is carried, and once nobody asks for the hands any more the same one is drawn again.
+// Whoever needs them asks every step (needHands); until the weapon is back it can't shoot, reload, swing or switch.
+struct HandsFree {
+    Entity weapon = kNoEntity;  // what comes back into the hands, none if they were empty
+    int putLeft = 0;            // steps until it is away
+    int putFrom = 0;
+    int keep = 0;               // steps this still holds without being asked again
+};
+
 struct EquippedBy {
     Entity pawn = kNoEntity;
 };
@@ -386,6 +396,19 @@ struct GunStats {
 };
 
 struct CombatModel;
+struct ThrowPath;  // Abilities.h
+
+// Something that falls as it flies and bursts, about to leave the hand or the barrel (metres, metres a step).
+struct LobFlight {
+    DefId projectile;
+    Entity owner = kNoEntity;  // it never strikes the one it comes from
+    float x = 0.0f, y = 0.0f, z = 0.0f;
+    float vx = 0.0f, vy = 0.0f, vz = 0.0f;
+    int level = 0;
+    CellPos startCell;
+    float gravityFactor = 1.0f;
+    int most = 600;  // steps in the air, for one that doesn't bounce
+};
 
 class COLONY_API CombatSystem {
 public:
@@ -482,8 +505,12 @@ public:
     // in which the pawn can't shoot, reload or swing. False, changing nothing, if the pawn carries nothing in
     // that slot, has it in the hands already, is downed, rolling or knocked down, is mid-shot or reloading, or is
     // switching already.
-    bool switchWeapon(Entity pawn, WeaponSlot slot, std::string* why = nullptr);
-    bool switching(Entity pawn) const;
+    bool switchWeapon(Entity pawn, WeaponSlot slot, std::string* why = nullptr, float share = 1.0f);  // `share` of the usual time
+    bool switching(Entity pawn) const;  // also while its hands are wanted free
+    // One rule for everything done with bare hands (casting, telekinesis): the weapon is put away for it and drawn again
+    // after. Ask every step it is needed; handsFree says when they are.
+    void needHands(Entity pawn);
+    bool handsFree(Entity pawn) const;
     int switchStepsLeft(Entity pawn) const;
     // The weapon in a slot, in the hands or on the body (kNoEntity if none), and which slot the hands hold.
     Entity weaponIn(Entity pawn, WeaponSlot slot) const;
@@ -575,6 +602,20 @@ public:
     BounceResult flyBouncing(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
                              CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
                              float& impactSpeed);
+
+    // The path of a grenade before it goes (docs/design/abilities.md "Grenades"), one rule for all of them: `lobs` says whether a
+    // gun shoots something that falls and bursts (read from its def, so a new launcher is in by itself; rockets, bows and
+    // pellets are not); `lobPath` where the shell would go now, aimed at a point, by the same launch and the same steps as
+    // the shell itself, on past every bounce to where it bursts; `flyLob` the flight alone, for a grenade from the belt too.
+    // Nothing changes: windows on the way stay whole. The player's own lobs have no scatter, so this is where they go.
+    bool lobs(DefId weaponDef) const;
+    float lobRadius(DefId weaponDef) const;
+    bool lobPath(Entity pawn, float x, float y, float z, ThrowPath& out) const;
+    void flyLob(LobFlight flight, ThrowPath& out) const;
+    // One step of flyBouncing without breaking the windows.
+    BounceResult bounceStep(float& x, float& y, float& z, float& vx, float& vy, float& vz, int level, Entity skipPawn,
+                            CellPos startCell, float gravityFactor, const BounceRules& rules, TraceHit& hit,
+                            float& impactSpeed) const;
 
     // One step: pawns face where they walk or aim, triggers count down and fire, then every
     // projectile flies one step. Runs after movement, so it sees where pawns are now.
@@ -778,6 +819,8 @@ public:
     bool hurtPawn(Entity pawn, DefId damageType, float amount, Rng& rng);
     // Takes the hit points off the pieces `result.wear` names; a piece at none is destroyed.
     void wearApparel(Entity pawn, const PawnHitResult& result);
+    // Leaves the hit's hole, slash or burn in every worn piece it went through (ClothMarks.h).
+    void tearClothes(Entity pawn, const PawnHitResult& result);
     // A raised shield took `amount` of a blow by its holder's guard (Elden Ring style melee, souls-combat.md): it wears
     // as for a blow it caught (1 hit point per absorbDivisor points) and ShieldBlocked goes out ("stopped" when `all`).
     void shieldTakes(Entity pawn, Entity shield, float amount, bool all, uint64_t seed);
@@ -906,6 +949,7 @@ private:
     void dropTwoHandersOfOneArmed();
     void stepKicks();
     void stepSwitches();
+    void stepHands();
     void stepOffhands();  // lets go of an off-hand weapon that can no longer be dual wielded
 };
 

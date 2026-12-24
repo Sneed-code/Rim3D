@@ -1,0 +1,21 @@
+[
+  {
+    "defName": "AttendantRules", "source": "ours", "workType": "Concubine",
+    "note": "docs/design/concubines.md, The role (sneed 2026-12-24). accept: her answer to the offer, from her mood, what she thinks of the others and her traits. quality: base + perLevel x Social scales what a visit gives. services: the first whose need is there (moodBelow, restBelow), else one of those without. atWork: they work on meanwhile. The massage is sneed's (2026-12-24): seldom, everyone works 10% faster for 7 days after it (liftHours 168); another renews it and never adds to it. seats: where they go for it, the best kind first, within seatRange metres; none near: where they are. ownBed is the bed they own (no bunk). A seat counts only once the two have a motion for it, so beds and the massage table switch themselves on when their clips are registered. casual: not her work but a good turn between any two free adults who think at least minOpinion of each other (sneed 2026-12-24); it comes up like small talk (Interactions FriendlyMassage) once the last lift has worn off, and its quality is that share of a trained hand's. sits: she takes any free chair within sitRange of them herself. inviteSeconds: how long the two may take to get there.",
+    "accept": {"base": 0.5, "mood": 0.6, "opinion": 0.8, "minMood": 25, "askAgainDays": 3,
+      "traits": [{"trait": "Kind", "add": 0.2}, {"trait": "SilverTongue", "add": 0.2}, {"trait": "Abrasive", "add": -0.3}, {"trait": "Psychopath", "add": -0.2}, {"trait": "Bookworm", "add": -0.1}]},
+    "quit": {"mood": 20, "days": 2},
+    "quality": {"base": 0.5, "perLevel": 0.05},
+    "seatRange": 30, "sitRange": 7, "inviteSeconds": 240, "visitHours": 8, "liftHours": 6, "minOpinion": -10, "socialXp": 40,
+    "opinion": {"label": "looked after me", "offset": 3, "days": 3},
+    "thoughts": [{"from": 0, "thought": "LookedAfter"}, {"from": 0.8, "thought": "LookedAfterWell"}, {"from": 1.2, "thought": "LookedAfterBeautifully"}],
+    "services": [
+      {"interaction": "ServeCalm", "seconds": 900, "moodBelow": 35, "joy": 0.1, "workSpeed": 0.03},
+      {"interaction": "ServeMassage", "seconds": 1800, "everyDays": 6, "rest": 0.15, "joy": 0.1, "workSpeed": 0.1, "steadyLift": true, "liftHours": 168, "seats": ["MassageTable", "ownBed", "Stool", "DiningChair"]},
+      {"interaction": "ServeCompany", "seconds": 900, "joy": 0.15, "workSpeed": 0.04},
+      {"interaction": "ServeMusic", "seconds": 900, "atWork": true, "sits": true, "joy": 0.12, "workSpeed": 0.05},
+      {"interaction": "ServeDrink", "seconds": 300, "atWork": true, "rest": 0.03, "joy": 0.05, "workSpeed": 0.05},
+      {"interaction": "FriendlyMassage", "casual": true, "seconds": 1200, "quality": 0.6, "minOpinion": 20, "everyDays": 6, "rest": 0.1, "joy": 0.1, "workSpeed": 0.1, "steadyLift": true, "liftHours": 168, "seatRange": 15, "seats": ["Stool", "DiningChair", "ownBed", "MassageTable"]}
+    ]
+  }
+]

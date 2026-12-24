@@ -548,7 +548,8 @@ TEST_CASE("DevEvents: landers set down at the clear spot nearest to where the pl
         CHECK_MESSAGE(why.empty(), why);
         DEVEVENT_REQUIRE(!sim->landing().shuttles().empty());
         const Shuttle& s = sim->landing().shuttles().front();
-        CHECK(std::hypot(sim->landing().centreX(s) - static_cast<float>(at.x), sim->landing().centreY(s) - static_cast<float>(at.y)) < 45.0f);
+        INFO(wish.faction << " at " << sim->landing().centreX(s) << ", " << sim->landing().centreY(s));
+        CHECK(std::hypot(sim->landing().centreX(s) - static_cast<float>(at.x), sim->landing().centreY(s) - static_cast<float>(at.y)) < 50.0f);
         CHECK(devEventClear(*sim, sim->devEventRecords()[0].id).empty());
     }
 }

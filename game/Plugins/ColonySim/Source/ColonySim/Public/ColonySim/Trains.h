@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <utility>
 #include <vector>
 
 namespace colony {
@@ -106,6 +107,18 @@ struct TrainView {
     std::vector<TrainCar> cars;  // from the city's end to the other
 };
 
+// A train that stands on a map longer than its timetable says, or stopped where it has no business to: something lay on the
+// line, or people are fighting round it (Convoys.h). It is taken out of the timetable's trains until it has gone. Saved.
+struct HeldTrain {
+    int line = 0;
+    int number = 0;
+    bool outward = true;
+    float s = 0.0f;       // metres along its route, of its middle
+    float speed = 0.0f;   // metres a real second, never below 0
+    float stopAt = 0.0f;  // where it comes to a stand
+    int8_t going = 0;     // 0 it stops, or stands; 1 it goes on; -1 it goes back the way it came
+};
+
 class COLONY_API TrainSystem {
 public:
     TrainSystem(Map& map, const World& world, int tile, const RailLayout& layout, const RailRules& rules, const GameTime& time);
@@ -117,6 +130,22 @@ public:
     const std::vector<TrainView>& trains() const { return trains_; }
     // A bridge is down or something stands on the line: no trains come.
     bool blocked() const { return blocked_; }
+    // ---- Trains kept here (Convoys.h) ----
+    // Where a train that comes this way has to stop short of what is on the line, along its route; false when the line is clear.
+    bool stopShort(int line, bool outward, float& s) const;
+    // The trains the timetable has near this tile, even while something is on the line and none comes.
+    void due(std::vector<TrainPass>& out) const;
+    // Metres along its route of a pass, and of its stop or the tile's middle.
+    float along(const TrainPass& pass) const;
+    // It brakes to a stand at `stopAt` along its route (or where it is, if that is behind it).
+    bool hold(int line, int number, bool outward, float s, float speed, float stopAt);
+    // It goes on, or `back` the way it came.
+    void letGo(int line, int number, bool back);
+    const HeldTrain* heldTrain(int line, int number) const;
+    const std::vector<HeldTrain>& held() const { return held_; }
+    void restoreHeld(std::vector<HeldTrain> held) { held_ = std::move(held); }
+    const TrainView* train(int line, int number) const;
+
     // Seconds (real, at 1x) until a train comes over this point of the ground; below 0 when none does within `within`.
     float comingTo(float x, float y, float within) const;
 
@@ -129,15 +158,20 @@ public:
         int64_t checked = -1000;
         bool blocked = false;
         std::vector<int> told;
+        std::vector<std::pair<float, float>> blocks;  // by route: the first and the last thing on it
     };
-    Saved save() const { return Saved{lookedAt_, checked_, blocked_, told_}; }
+    Saved save() const;
     void restore(const Saved& saved);
 
 private:
     void look(int64_t steps);
+    void due(std::vector<TrainPass>& out, int64_t steps) const;
     void lineClear();
     void solids();
     float sideOf(const RailRoute& route, float s, bool outward) const;
+    int routeOf(int line) const { return line >= 0 && line < static_cast<int>(routeOfLine_.size()) ? routeOfLine_[static_cast<size_t>(line)] : -1; }
+    void show(int line, int number, bool outward, bool standing, float s, float speed);
+    void stepHeld();
 
     Map& map_;
     int tile_ = 0;
@@ -151,6 +185,12 @@ private:
     std::vector<int> stood_;  // the trains whose shapes are on the map
     std::vector<int> told_;   // the trains whose coming was told
     std::vector<Event>* events_ = nullptr;
+    std::vector<HeldTrain> held_;
+    struct Block {
+        float from = 0.0f;  // the first and the last thing on a route
+        float to = 0.0f;
+    };
+    std::vector<Block> blocks_;  // by route; from > to: nothing on it
     bool blocked_ = false;
     int64_t checked_ = -1000;
     int64_t lookedAt_ = -1;

@@ -1,0 +1,159 @@
+[
+  {
+    "defName": "ShipCore", "source": "ours", "label": "the voice in the wreck",
+    "note": "How to read and change this: docs/design/scenes.md. x runs from the machine (0) to where the player stands (1.5) and on into the room, y to the side, z up, in metres. Times are seconds into the shot. The words are Dunnage's and the narrator's; the player's character says nothing.",
+    "skipHoldSeconds": 0.6, "aspect": 2.39,
+    "speakers": {
+      "ship": {"name": "The ship", "color": [1.0, 0.82, 0.55], "machine": true},
+      "dunnage": {"name": "Dunnage", "color": [1.0, 0.82, 0.55], "machine": true},
+      "narrator": {"name": "", "color": [1.0, 0.95, 0.84], "narrator": true}
+    },
+    "places": {"eye": [0.46, 0.42, 1.66], "core": [0.25, 0, 1.02], "crystal": [0.25, 0, 1.35]},
+    "solids": [
+      {"low": [-1, -1, 0], "high": [-0.2, 1, 2.2]},
+      {"low": [-0.2, -0.45, 0], "high": [0.7, 0.45, 1.05]}
+    ],
+    "sounds": [
+      {"name": "room", "cue": "Scene_Room", "at": [2, 1, 2]},
+      {"name": "fan", "cue": "Scene_Fan", "at": [-0.4, 0.5, 1.9]}
+    ],
+    "actor": {"parts": [
+      {"part": "Body", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_Body/SM_ShipCore_Body.SM_ShipCore_Body", "parent": "", "pivot": [0, 0, 0]},
+      {"part": "LidL", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_LidL/SM_ShipCore_LidL.SM_ShipCore_LidL", "parent": "", "pivot": [0.25, 0.235, 0.985]},
+      {"part": "LidR", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_LidR/SM_ShipCore_LidR.SM_ShipCore_LidR", "parent": "", "pivot": [0.25, -0.235, 0.985]},
+      {"part": "Core", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_Core/SM_ShipCore_Core.SM_ShipCore_Core", "parent": "", "pivot": [0.25, 0, 0.9]},
+      {"part": "ArmLow", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_ArmLow/SM_ShipCore_ArmLow.SM_ShipCore_ArmLow", "parent": "", "pivot": [-0.22, 0.42, 1.5]},
+      {"part": "ArmHigh", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_ArmHigh/SM_ShipCore_ArmHigh.SM_ShipCore_ArmHigh", "parent": "ArmLow", "pivot": [0.05, 0.42, 1.93]},
+      {"part": "Eye", "mesh": "/Game/Rim3D/Generated/Buildings/ShipCore_Eye/SM_ShipCore_Eye.SM_ShipCore_Eye", "parent": "ArmHigh", "pivot": [0.42, 0.42, 1.66]}
+    ]},
+    "shots": [
+      {
+        "name": "1 no number", "seconds": 9, "lens": 24, "camera": [0.75, 1.9, 2.5], "cameraTo": [0.85, 1.7, 2.0], "look": [0.75, 0, 1.25], "ease": "soft", "fstop": 4, "focus": "you", "shake": 0.15,
+        "lines": [
+          {"at": 3.4, "for": 5.0, "who": "narrator", "text": "This door has no number. Whatever is behind it has been drawing power since the crash."}
+        ],
+        "cues": [{"at": 1.6, "do": "hand"}, {"at": 2.0, "do": "sound", "sound": "Scene_Relay"}],
+        "tracks": {
+          "fade": [[0, 1], [1.0, 0]],
+          "light": [[0, 0], [2.0, 0], [2.1, 0.25], [2.3, 0.06], [3.0, 0.3], [9, 0.35]],
+          "white": [[0, 0.35]],
+          "sound:room": [[0, 1]],
+          "sound:fan": [[0, 0], [2.2, 0], [4.2, 0.8]],
+          "pose:ArmLow:pitch": [[0, 35]],
+          "pose:ArmHigh:pitch": [[0, 30]],
+          "pose:Eye:pitch": [[0, 18]],
+          "pose:Eye:yaw": [[0, 12]]
+        }
+      },
+      {
+        "name": "2 the eye", "seconds": 8, "lens": 50, "camera": [1.55, 1.15, 1.52], "cameraTo": [1.45, 1.0, 1.56], "look": {"near": "eye", "at": [-0.1, 0, -0.12]}, "lookTo": {"near": "eye"}, "ease": "settle", "fstop": 2.8, "focus": "eye", "shake": 0.15,
+        "lines": [
+          {"at": 4.0, "for": 3.7, "who": "ship", "text": "Mind the grey cable. It isn't live. It's holding me up."}
+        ],
+        "cues": [{"at": 0.5, "do": "sound", "sound": "Scene_Relay"}],
+        "tracks": {
+          "light": [[0, 0.35], [2, 0.6]],
+          "pose:ArmLow:pitch": [[0.5, 35], [2.2, -4], [2.7, 0]],
+          "pose:ArmHigh:pitch": [[0.7, 30], [2.4, -5], [2.9, 0]],
+          "pose:Eye:pitch": [[0.9, 18], [2.4, -6], [3.0, 0]],
+          "pose:Eye:yaw": [[1.0, 12], [1.6, 38], [2.6, 38], [3.0, -24], [3.5, -20]]
+        }
+      },
+      {
+        "name": "3 two hundred and twelve", "seconds": 11, "lens": 35, "camera": [-0.05, 0.95, 1.95], "cameraTo": [0.0, 0.85, 1.88], "look": {"near": "face", "at": [0, 0, -0.08]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.1,
+        "lines": [
+          {"at": 0.5, "for": 3.2, "who": "ship", "text": "You're breathing. Good. I'd like more of that."},
+          {"at": 3.9, "for": 3.2, "who": "ship", "text": "I look after two hundred and twelve people."},
+          {"at": 7.4, "for": 3.3, "who": "narrator", "text": "The list you read said two hundred and thirteen."}
+        ],
+        "tracks": {
+          "pose:Eye:pitch": [[0.4, 0], [1.4, 16], [2.6, 16], [3.6, -2]],
+          "pose:Eye:roll": [[7.6, 0], [8.4, -9]]
+        }
+      },
+      {
+        "name": "4 the spoon", "seconds": 12, "lens": 85, "camera": [1.25, -0.12, 1.66], "cameraTo": [1.2, -0.05, 1.66], "look": {"near": "eye"}, "ease": "even", "fstop": 1.8, "focus": "eye", "shake": 0.1,
+        "lines": [
+          {"at": 0.5, "for": 3.9, "who": "ship", "text": "Somebody has been through my logs with a spoon."},
+          {"at": 4.8, "for": 3.6, "who": "ship", "text": "Thirty-nine years gone, and I have this morning."},
+          {"at": 8.7, "for": 3.0, "who": "narrator", "text": "It might be reporting a lost shovel."}
+        ],
+        "tracks": {
+          "pose:Eye:roll": [[0, -9], [0.6, 0]],
+          "pose:Eye:yaw": [[4.6, -20], [5.2, -4], [7.6, -4], [8.2, -20]],
+          "pose:Eye:pitch": [[4.6, 0], [5.2, 12], [7.6, 12], [8.2, 0]]
+        }
+      },
+      {
+        "name": "5 paperwork", "seconds": 11, "lens": 35, "camera": [1.0, 2.5, 1.5], "cameraTo": [1.1, 2.3, 1.5], "look": [0.85, 0, 1.3], "ease": "even", "fstop": 4, "focus": "you", "shake": 0.12,
+        "lines": [
+          {"at": 0.4, "for": 5.1, "who": "ship", "text": "I've no administrator on file. The manual says it's whoever has a hand on the casing."},
+          {"at": 6.0, "for": 3.6, "who": "ship", "text": "So it's you, until somebody turns up with better paperwork."}
+        ],
+        "cues": [{"at": 4.6, "do": "handDown"}, {"at": 9.0, "do": "hand"}],
+        "tracks": {
+          "pose:Eye:pitch": [[2.6, 0], [3.2, 30], [5.2, 30], [5.8, 0]]
+        }
+      },
+      {
+        "name": "6 four seconds", "seconds": 12, "lens": 85, "camera": {"near": "face", "at": [-0.95, 0.75, 0.02]}, "cameraTo": {"near": "face", "at": [-0.9, 0.7, 0.02]}, "look": {"near": "face"}, "ease": "even", "fstop": 1.8, "focus": "face", "shake": 0.12,
+        "lines": [
+          {"at": 0.4, "for": 3.5, "who": "ship", "text": "The door on deck two takes two loaders and a jack."},
+          {"at": 4.2, "for": 4.0, "who": "ship", "text": "You had it open in four seconds. Did nobody tell you that's odd?"},
+          {"at": 8.8, "for": 2.8, "who": "narrator", "text": "Nobody did. You look at your hands."}
+        ],
+        "cues": [{"at": 6.8, "do": "feel", "value": "surprise"}, {"at": 8.6, "do": "handDown"}],
+        "tracks": {
+          "white": [[0, 0.35], [8, 0.9]]
+        }
+      },
+      {
+        "name": "7 two clamps", "seconds": 12, "lens": 50, "camera": [1.05, -0.95, 1.62], "cameraTo": [0.95, -0.85, 1.5], "look": [0.25, 0, 1.02], "lookTo": [0.25, 0, 1.16], "ease": "soft", "fstop": 2.8, "focus": "core", "shake": 0.15,
+        "lines": [
+          {"at": 0.4, "for": 3.8, "who": "ship", "text": "The ship's finished. I was the ship, so that's awkward."},
+          {"at": 6.6, "for": 4.8, "who": "ship", "text": "Two clamps. I weigh four kilos, and I'd sooner not be dropped."}
+        ],
+        "cues": [{"at": 3.0, "do": "sound", "sound": "Scene_Relay"}, {"at": 3.4, "do": "dust"}, {"at": 3.4, "do": "sound", "sound": "Scene_Wave"}, {"at": 10.6, "do": "hand"}, {"at": 11.2, "do": "sound", "sound": "Scene_Knee"}],
+        "tracks": {
+          "light": [[0, 0.6], [3.0, 0.6], [4.6, 1.1]],
+          "pose:LidL:roll": [[3.0, 0], [4.6, 104], [4.9, 98]],
+          "pose:LidR:roll": [[3.15, 0], [4.75, -104], [5.05, -98]],
+          "pose:Core:rise": [[4.6, 0], [6.4, 0.17], [11.0, 0.17]],
+          "pose:Eye:pitch": [[3.0, 0], [3.8, 34]],
+          "pose:Eye:yaw": [[3.0, -20], [3.8, -34]]
+        }
+      },
+      {
+        "name": "8 what's left", "seconds": 14, "lens": 35, "camera": [2.55, 0.95, 1.75], "cameraTo": [2.35, 0.9, 1.66], "look": [0.6, 0.12, 1.3], "ease": "soft", "fstop": 4, "focus": "eye", "shake": 0.15,
+        "lines": [
+          {"at": 2.6, "for": 3.6, "who": "ship", "text": "Still here. Darker than I expected. Am I the right way up?"},
+          {"at": 7.0, "for": 3.0, "who": "ship", "text": "My job was to get everybody there."},
+          {"at": 10.3, "for": 3.4, "who": "ship", "text": "I've lost where. And you're what's left of everybody."}
+        ],
+        "cues": [{"at": 0.5, "do": "sound", "sound": "Scene_Relay"}],
+        "tracks": {
+          "light": [[0, 0.9], [0.45, 0.9], [0.5, 0], [14, 0]],
+          "sound:fan": [[0, 0.8], [0.5, 0.8], [2.0, 0]],
+          "pose:Core:out": [[0, 60]],
+          "pose:ArmLow:pitch": [[0.5, 0], [1.3, 42], [1.7, 34], [2.0, 35]],
+          "pose:ArmHigh:pitch": [[0.5, 0], [1.2, 38], [1.6, 27], [2.0, 30]],
+          "pose:Eye:pitch": [[0.5, 34], [1.3, 22], [1.8, 18]],
+          "pose:Eye:yaw": [[0.5, -34], [1.3, 0]]
+        }
+      },
+      {
+        "name": "9 dunnage", "seconds": 15, "lens": 50, "camera": {"near": "face", "at": [-1.05, -0.8, -0.1]}, "cameraTo": {"near": "face", "at": [-1.2, -0.95, -0.12]}, "look": {"near": "face", "at": [0, 0, -0.12]}, "ease": "even", "fstop": 2.8, "focus": "face", "shake": 0.15,
+        "lines": [
+          {"at": 0.4, "for": 4.3, "who": "dunnage", "text": "Dunnage. It's what they pack round cargo so it doesn't break."},
+          {"at": 5.4, "for": 2.7, "who": "dunnage", "text": "Put me down if your arm gets tired."},
+          {"at": 8.9, "for": 2.3, "who": "dunnage", "text": "That was a joke. Please don't."},
+          {"at": 11.6, "for": 2.6, "who": "narrator", "text": "It's as big as a loaf, and warm."}
+        ],
+        "cues": [{"at": 9.6, "do": "feel", "value": "happiness"}],
+        "tracks": {
+          "fade": [[0, 0], [13.2, 0], [14.8, 1]]
+        }
+      }
+    ]
+  }
+]

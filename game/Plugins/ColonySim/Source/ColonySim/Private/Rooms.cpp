@@ -688,7 +688,7 @@ bool Rooms::restoreRoofMarks(const std::vector<std::pair<uint64_t, RoofMark>>& m
     }
     marks_ = marks;
     ++roofAreaChanges_;
-    roofWork_.clear();  // worked out again at the next update, once the rooms are built
+    refreshRoofWork();
     return true;
 }
 

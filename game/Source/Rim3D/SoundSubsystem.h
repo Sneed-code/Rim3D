@@ -119,6 +119,8 @@ public:
 
 	/** Plays a cue now, at a place in world cm (or heard everywhere with bEverywhere). False if it is not a cue. */
 	bool PlayCue(const FString& Cue, const FVector& Location, bool bEverywhere = false);
+	/** The same for a blow: louder with `Hard` (the root of the energy in it, joules), deeper with the weight behind it. */
+	bool PlayBlow(const FString& Cue, const FVector& Location, float Hard, float Kg, float Share = 1.0f);
 	/** What the ground at a world place (cm) sounds like underfoot: Stone, Wood, Steel, Sand, Water or Dirt (falling debris). */
 	FString SurfaceAt(const FVector& Location, int32 Level);
 	/** Keeps a looping cue playing at a place for as long as this is called every frame (the crash intro's falling pods and
@@ -247,6 +249,8 @@ private:
 		/** The cut files; empty plays the tone. */
 		TArray<TSharedPtr<const FSoundClip>> Clips;
 		TSharedPtr<const FSoundClip> Tone;
+		/** The clip played last: the next one is always another. */
+		mutable int32 LastClip = INDEX_NONE;
 	};
 
 	/** Something that should be heard: a one-shot until its clip ends, or a loop until stopped. */
@@ -303,6 +307,8 @@ private:
 	{
 		int32 Sound = -1;
 		double LastHitAt = -1.0e9;
+		/** Its last grunt at its own blow, shout, gasp and grunt behind a guard (SoundVoice::Effort, Anger, Fear, Guard). */
+		double LastMoodAt[4] = {-1.0e9, -1.0e9, -1.0e9, -1.0e9};
 		/** The clip the pawn is saying, from when (real seconds, as it leaves the mouth) and at what pitch: lip sync
 		 *  reads this, not the sound, so a pawn out of hearing (its sound dropped) still moves its lips. */
 		TSharedPtr<const FSoundClip> SaidClip;
@@ -362,6 +368,10 @@ private:
 	void UpdateEnvironment(const colony::Sim& Sim);
 	USoundAttenuation* SpatialFor(const FCue& Cue);
 	colony::SoundGender GenderOf(colony::Entity Thing) const;
+	/** Its race, and whether it is a child (no cries), for the voices (docs/design/voices.md). */
+	colony::SoundPerson PersonOf(colony::Entity Thing) const;
+	/** How high this one speaks within its race: by its height, and a little of its own. */
+	float VoicePitchOf(colony::Entity Thing) const;
 	int32 AddSound(const FCue& Cue, const FVector& Location, bool bEverywhere, colony::Entity Follow, uint64 Key, double Delay = 0.0);
 	void UpdateWorkBeats(const colony::Snapshot& Snap);
 	void UpdateFlybys(const colony::Snapshot& Snap, const USimSubsystem& Source);
@@ -467,6 +477,8 @@ private:
 	FString LastWeatherLoop;
 	int32 Environment = -1;
 	TMap<uint32, FPawnVoice> PawnVoices;
+	/** When anyone last shouted in anger or gasped in fear. */
+	double LastMoodAnyone = -1.0e9;
 	double Now = 0.0;
 
 	// Snapshot-driven sounds, by entity number.

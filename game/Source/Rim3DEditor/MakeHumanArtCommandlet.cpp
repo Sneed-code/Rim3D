@@ -2904,8 +2904,8 @@ namespace
 	}
 
 	// Garments (docs/design/clothes-draw.md "MakeHuman bodies"): the garment's own colour map, tinted towards the stuff it is
-	// made of (custom primitive data, so one instance per garment serves every pawn) with its shading kept, holes for wear
-	// like M_Garment's, and wet like the skin.
+	// made of (custom primitive data, so one instance per garment serves every pawn) with its shading kept, faded
+	// with wear, and wet like the skin.
 	UMaterial* MhGarmentMaterial(IAssetTools& Tools)
 	{
 		const FString Name = TEXT("M_MH_Garment");
@@ -2962,25 +2962,12 @@ namespace
 			// The stuff's colour, shaded by the texture's own light and dark (folds, seams, weave) about its average.
 			"float shade = clamp(lum / max(Average, 0.002), 0.0, 1.4);\n"  // bright prints and stripes stay cloth, not pale patches
 			"float3 col = lerp(Tex.rgb, Tint * shade, saturate(Amount));\n"
-			"float2 q = UV * 9.0;\n"
-			"float n = 0.0; float amp = 0.5;\n"
-			"for (int i = 0; i < 3; i++) {\n"
-			"  float2 id = floor(q); float2 f = frac(q); f = f * f * (3.0 - 2.0 * f);\n"
-			"  float a = frac(sin(dot(id, float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float b = frac(sin(dot(id + float2(1, 0), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float c = frac(sin(dot(id + float2(0, 1), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  float d = frac(sin(dot(id + float2(1, 1), float2(12.9898, 78.233))) * 43758.5453);\n"
-			"  n += amp * lerp(lerp(a, b, f.x), lerp(c, d, f.x), f.y);\n"
-			"  amp *= 0.5; q *= 2.3;\n"
-			"}\n"
-			"n /= 0.875;\n"
-			"float w = saturate(Wear);\n"
-			"float hole = step(n, w * 0.55);\n"
-			"float rim = smoothstep(w * 0.55, w * 0.55 + 0.1, n);\n"
-			"col *= lerp(1.0, 0.7, w) * lerp(0.5, 1.0, w > 0.001 ? rim : 1.0);\n"
+			// Old clothes are faded; their holes, thin knees and frayed hems are drawn on them (ClothArt, ColonySim/ClothDamage.hlsl),
+			// never cut through: the skin under clothes is not there.
+			"col *= lerp(1.0, 0.7, saturate(Wear));\n"
 			// Tucked in (custom primitive data 7, MakeHumanGarmentTuckIndex): nothing below the trousers' top edge.
 			"float tucked = RestZ < Tuck ? 0.0 : 1.0;\n"
-			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * (1.0 - hole) * tucked);\n");
+			"return float4(col, lerp(1.0, Tex.a, UseAlpha) * tucked);\n");
 		Look->Inputs.Reset();
 		const auto In = [Look](const TCHAR* InputName, UMaterialExpression* From, int32 Output)
 		{
@@ -2989,7 +2976,6 @@ namespace
 			Input.Input.Connect(Output, From);
 		};
 		In(TEXT("Tex"), Color, 5);  // output 5 is RGBA (0 is RGB only: Tex.a would not compile)
-		In(TEXT("UV"), Coord, 0);
 		In(TEXT("Average"), Average, 0);
 		In(TEXT("Tint"), Tint, 0);
 		In(TEXT("Wear"), Wear, 0);

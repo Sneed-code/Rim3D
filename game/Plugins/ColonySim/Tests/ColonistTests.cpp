@@ -259,7 +259,8 @@ TEST_CASE("Crashlanded: colonists work, except the work their backstories and tr
             incapable += c.disabledWorkTags.empty() ? 0 : 1;
             for (size_t i = 0; i < work->entries.size() && i < jobs.workTypes().size(); ++i) {
                 const JobSystem::WorkType& type = jobs.workTypes()[i];
-                const bool ruledOut = std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
+                const bool ruledOut = type.needsRole ||  // the concubine role's work is off without the role
+                                      std::any_of(type.workTags.begin(), type.workTags.end(), [&](const std::string& tag) {
                     return std::binary_search(c.disabledWorkTags.begin(), c.disabledWorkTags.end(), tag);
                 });
                 CHECK(work->entries[i].disabled == ruledOut);

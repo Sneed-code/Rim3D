@@ -117,10 +117,11 @@
       "what": "Fit the MakeHuman clothes and the artificial limbs to the creator's bodies in Blender",
       "inputs": ["tools/makehuman/mh_garments.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_build_keys.py", "tools/makehuman/mh_build_poses.py", "tools/makehuman/mh_cover_gaps.py", "tools/makehuman/mh_common.py", "tools/makehuman/mh_export.py", "tools/makehuman/mh_bend_shapes.py", "assets/makehuman_garments.json",
                  "tools/makehuman/mh_limbs.py", "tools/makehuman/limb_reference.json", "assets/makehuman_limbs.json", "tools/harpy/scraps.py", "tools/harpy/breech_skin.json",
+                 "tools/pools/swimwear.py", "tools/pools/swimsuit.py", "tools/pools/swimtrunks.py", "tools/pools/swimwear_cut.json",
                  "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
       "raw": ["{codex}/Limb_PegLeg", "{codex}/Limb_WoodenArm", "{codex}/Limb_ProstheticArm", "{codex}/Limb_ProstheticLeg", "{codex}/Limb_MechanicalArm",
               "{codex}/Limb_MechanicalLeg", "{codex}/Limb_BionicArm", "{codex}/Limb_BionicLeg", "{codex}/Limb_ArchotechArm", "{codex}/Limb_ArchotechLeg",
-              "assets/raw/harpy", "assets/raw/kin"],
+              "assets/raw/harpy", "assets/raw/kin", "assets/raw/pools"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_garments.py"]}]
@@ -337,6 +338,20 @@
       "run": [{"commandlet": "SeeThroughArt", "args": ["-AllowCommandletRendering"]}]
     },
     {
+      "name": "mind-art",
+      "what": "Telekinesis: bent air, outlines and the aim's flight path",
+      "inputs": ["game/Source/Rim3D/MindArtData.h", "game/Source/Rim3DEditor/SpellGuideShader.h"],
+      "makes": ["game/Content/Rim3D/Generated/Mind"],
+      "run": [{"commandlet": "MindArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
+      "name": "spell-art",
+      "what": "Spells: the fire of a fireball in the hand, in flight and bursting (simulated gas), the channel of a lightning bolt",
+      "inputs": ["game/Source/Rim3D/SpellFxData.h", "game/Source/Rim3D/SpellGasShape.h", "game/Source/Rim3DEditor/SpellFxShader.h", "game/Source/Rim3DEditor/SpellGas.h", "assets/spells/burst.gas", "assets/spells/flight.gas"],
+      "makes": ["game/Content/Rim3D/Generated/Spells"],
+      "run": [{"commandlet": "SpellArt", "args": ["-AllowCommandletRendering"]}]
+    },
+    {
       "name": "water-art",
       "what": "Water materials",
       "after": ["terrain-materials"],
@@ -441,11 +456,30 @@
       "run": [{"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/queen.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Queen.glb", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/scans", "look=queen", "hairs=1800", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Queen.glb", "assets/raw/insects/Chitinid_Queen.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/stalker.py", "--", "assets/raw/sketchfab/goliath-birdeater/source/source/hi-fi-spider.glb", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/raw/legs.json"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/insects/raw/Chitinid_Stalker.glb", "assets/raw/insects/Chitinid_Stalker.glb", "assets/raw/insects/scans", "hairs=2600", "own=0.75"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Ravager/Chitinid_Ravager.glb", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/scans", "look=ravager", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Ravager.glb", "assets/raw/insects/Chitinid_Ravager.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Warrior/Chitinid_Warrior.glb", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/scans", "look=warrior", "hairs=1400", "round=1", "flesh=1", "size=4096"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Warrior.glb", "assets/raw/insects/Chitinid_Warrior.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Razorwing/Chitinid_Razorwing.glb", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/scans", "look=razorwing", "hairs=900", "flesh=1"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/eyes.py", "--", "assets/raw/insects/raw/painted/Chitinid_Razorwing.glb", "assets/raw/insects/Chitinid_Razorwing.glb"]}, {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/insects/surface.py", "--", "assets/raw/codex/Chitinid_Tunnelwyrm/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/Chitinid_Tunnelwyrm.glb", "assets/raw/insects/scans", "look=wyrm", "hairs=1200", "flesh=1", "size=4096"]}]
     },
     {
+      "name": "convoy-packs", "cacheDirs": ["assets/raw/packs"],
+      "what": "Fit the goods wagons' packs and harness to the horse, the buffalo, the camel, the elephant, the muffalo and the yak, each on its own body (docs/design/convoys.md)",
+      "inputs": ["tools/wagon/fit_packs.py", "tools/wagon/worn.py", "tools/wagon/wagon.py", "tools/boats/boatkit.py", "tools/robotics/rflib.py", "tools/animals/tack.py", "assets/animal_art.json"],
+      "raw": ["{codex}/WG_Textures", "assets/raw/sketchfab/rim3d-animals-4/clean"],
+      "after": ["animal-wild-prep", "animal-coat", "animal-body"],
+      "needs": ["blender", "codex"],
+      "makes": ["assets/raw/packs/AkhalTeke_PackLoad.glb", "assets/raw/packs/AkhalTeke_Harness.glb", "assets/raw/packs/WildBuffalo_PackLoad.glb",
+                "assets/raw/packs/Camel_PackLoad.glb", "assets/raw/packs/Elephant_PackLoad.glb",
+                "assets/raw/packs/MuffaloBody_PackLoad.glb", "assets/raw/packs/YakBody_PackLoad.glb"],
+      "run": [
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "AkhalTeke", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "WildBuffalo", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Camel", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "Elephant", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "MuffaloBody", "{codex}/WG_Textures"]},
+        {"blender": ["-b", "--factory-startup", "--python-exit-code", "1", "-P", "tools/wagon/fit_packs.py", "--", "YakBody", "{codex}/WG_Textures"]}
+      ]
+    },
+    {
       "name": "animal-art",
       "what": "Animals",
       "inputs": ["assets/animal_art.json"],
-      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack", "insect-shells"],
-      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra", "assets/raw/insects"],
+      "after": ["lamp-art", "animal-glb-join", "animal-wild-prep", "animal-pet-prep", "codex-models", "cobra-bake", "leopard-glb", "animal-coat", "animal-tack", "convoy-packs", "insect-shells"],
+      "raw": ["game/Content/ThirdParty/Animals", "assets/raw/sketchfab", "assets/raw/coat", "assets/raw/packs", "assets/raw/codex", "assets/raw/fab/leopard-hybrid-a2", "assets/raw/fab/snake-cobra", "assets/raw/insects"],
       "run": [{"commandlet": "AnimalArt", "args": ["-nullrhi"]}]
     },
     {
@@ -470,6 +504,14 @@
       "after": ["bird-prep"],
       "raw": ["assets/raw/birds"],
       "run": [{"commandlet": "BirdArt", "args": ["-nullrhi"]}]
+    },
+    {
+      "name": "child-art", "cacheDirs": ["game/Content/Rim3D/Generated/Children"],
+      "what": "The four children of Thalassa with their movements (docs/design/town-children.md)",
+      "inputs": ["assets/town_children.json", "game/Source/Rim3DEditor/ChildArtCommandlet.cpp"],
+      "raw": ["assets/raw/children"],
+      "makes": ["game/Content/Rim3D/Generated/Children"],
+      "run": [{"commandlet": "ChildArt", "args": ["-nullrhi"]}]
     },
     {
       "name": "pawn-looks",
@@ -578,6 +620,19 @@
       ]
     },
     {
+      "name": "mixamo-inplace",
+      "what": "A feet-planted Lead Jab (the bare fists' first punch stepped 45 cm forward and read as a shuffle, sneed 2026-12-14): made from the prepared clip by Blender and imported",
+      "inputs": ["tools/makehuman/inplace_clip.py", "tools/makehuman/mixamo_extra.py"],
+      "raw": ["assets/raw/mixamo/extra"],
+      "needs": ["blender"],
+      "after": ["mixamo-extra", "mixamo-guard"],
+      "run": [
+        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/inplace_clip.py", "--", "assets/raw/mixamo/extra/LeadJab.fbx", "game/Saved/Mocap/MixamoNew/LeadJabInPlace.fbx", "0.1"]},
+        {"python": ["tools/makehuman/mixamo_extra.py"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LeadJabInPlace", "-nullrhi"]}
+      ]
+    },
+    {
       "name": "mixamo-climb",
       "what": "The hand-over-hand wall climb for parkour (Mixamo Climbing Up Wall, sneed 2026-11-28) put onto the game's rig and imported",
       "inputs": ["tools/makehuman/mixamo_prep.py", "tools/makehuman/mixamo_extra.py"],
@@ -617,14 +672,33 @@
     },
     {
       "name": "melee-clips",
-      "what": "Hand-keyed melee attacks (sneed 2026-12-08): five lunges, the dual-wield combo and the zeushammer's sledgehammer slam, made on the game's clip rig and imported",
-      "inputs": ["tools/makehuman/melee_clips.py"],
+      "what": "Mocap cuts, mirrored off-hand swings, retimed axe landings and foot clearance on the shared rig",
+      "inputs": ["tools/makehuman/melee_clips.py", "tools/makehuman/mixamo_prep.py"],
       "needs": ["blender"],
-      "after": ["mixamo-motions"],
-      "makes": ["game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HammerSledgeSlam.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyOneHand.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyDual.uasset", "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_HeavyTwoHand.uasset"],
+      "after": ["mixamo-extra", "mixamo-motions"],
+      "makes": [
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualString.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_DualClap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_StepSlam.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeLeap.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_AxeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_BladeSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubReturn.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_ClubSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RunCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SpearStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordCuts.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordLanding.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_SwordStep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_RisingCut.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_LowSweep.uasset",
+        "game/Content/Rim3D/Generated/Animations/Mixamo/Melee/A_GuardChop.uasset"
+      ],
       "run": [
-        {"blender": ["-b", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
-        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=LungeTwoHandBlunt,LungeTwoHandSharp,LungeOneHandBlunt,LungeOneHandSharp,LungeDualWield,DualCombo1,DualCombo2,DualCombo3,HammerSledgeSlam,HeavyOneHand,HeavyDual,HeavyTwoHand", "-nullrhi"]}
+        {"blender": ["-b", "-t", "4", "-noaudio", "--python", "tools/makehuman/melee_clips.py", "--", "game/Saved/Mocap/MixamoNew"]},
+        {"commandlet": "MakeHumanArt", "args": ["-Clips", "-Only=DualString,DualClap,StepSlam,AxeLeap,AxeCuts,BladeCuts,BladeSweep,ClubReturn,ClubSweep,LowCut,RunCut,SpearStep,SwordCuts,SwordLanding,SwordStep,RisingCut,LowSweep,GuardChop", "-nullrhi"]}
       ]
     },
     {
@@ -976,10 +1050,11 @@
     },
     {
       "name": "cloth-art",
-      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; only what changed (docs/design/cloth.md)",
+      "what": "Loose cloth hangs, folds and blows by one rule: flags, banners, awnings, tarps, washing; clothes move, wrinkle and tear; only what changed (docs/design/cloth.md)",
       "inputs": ["data/defs/Rules/ClothRules.json", "assets/cloth_pieces.json", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothShader.hlsl",
                  "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothVertex.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothPixel.hlsl",
-                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl"],
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWorn.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothWrinkle.hlsl",
+                 "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothFolds.hlsl", "game/Plugins/ColonySim/Source/ColonySim/Public/ColonySim/ClothDamage.hlsl"],
       "after": ["placeholder-art", "codex-art", "gun-art", "district-art", "imperial-art", "foliage-materials", "makehuman-garments", "suit-art"],
       "makes": ["game/Content/Rim3D/Generated/Cloth"],
       "run": [{"commandlet": "ClothArt", "args": ["-nullrhi"]}]

@@ -16,10 +16,13 @@
 #include "SimSubsystem.h"
 
 #include "ColonySim/Farming.h"
+#include "ColonySim/Fishing.h"
 #include "ColonySim/Husbandry.h"
+#include "ColonySim/Map.h"
 #include "ColonySim/Plants.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
+#include "ColonySim/Snapshot.h"
 #include "ColonySim/Zones.h"
 
 #include <string>
@@ -232,6 +235,15 @@ bool UOrdersSubsystem::ZoneAtCell(const colony::CellPos& Cell, EZoneKind& OutKin
 	}
 	else
 	{
+		for (const colony::FishingZone& Ground : Sim.fishing().zones())
+		{
+			if (Ground.rect.contains(Cell) && Sim.fishing().bodyAt(Cell) >= 0)
+			{
+				OutKind = EZoneKind::Fishing;
+				OutId = Ground.id;
+				return true;
+			}
+		}
 		return false;
 	}
 	return true;
@@ -257,6 +269,23 @@ void UOrdersSubsystem::SelectZone(EZoneKind Kind, uint32 Id)
 void UOrdersSubsystem::ZoneCells(const colony::Sim& Sim, TArray<colony::CellPos>& Out) const
 {
 	Out.Reset();
+	if (ZoneKind == EZoneKind::Fishing)
+	{
+		if (const colony::FishingZone* Ground = Sim.fishing().zone(SelectedZoneId))
+		{
+			for (int32 Y = Ground->rect.minY; Y < Ground->rect.minY + Ground->rect.sizeY; ++Y)
+			{
+				for (int32 X = Ground->rect.minX; X < Ground->rect.minX + Ground->rect.sizeX; ++X)
+				{
+					if (const colony::CellPos Wet{X, Y, 0}; Sim.fishing().bodyAt(Wet) >= 0)
+					{
+						Out.Add(Wet);
+					}
+				}
+			}
+		}
+		return;
+	}
 	const std::vector<colony::CellPos>* Cells = nullptr;
 	switch (ZoneKind)
 	{
@@ -306,7 +335,7 @@ void UOrdersSubsystem::DrawZoneOutline(const USimSubsystem& Bridge) const
 	{
 		In.Add(ZpKey(Cell.x, Cell.y));
 	}
-	const FColor Color = ZoneKind == EZoneKind::Growing ? FColor(120, 235, 90) : (ZoneKind == EZoneKind::Stockpile ? FColor(110, 190, 255) : FColor(235, 190, 110));
+	const FColor Color = ZoneKind == EZoneKind::Fishing ? FColor(80, 220, 230) : ZoneKind == EZoneKind::Growing ? FColor(120, 235, 90) : (ZoneKind == EZoneKind::Stockpile ? FColor(110, 190, 255) : FColor(235, 190, 110));
 	const FVector Lift(0.0, 0.0, 8.0);
 	UWorld* World = GetWorld();
 	// Only the edges with no zone cell beyond them: the zone's outline, holes included.
@@ -383,6 +412,35 @@ void UOrdersSubsystem::DrawAllZoneOutlines(const USimSubsystem& Bridge) const
 	};
 	Outline(Snapshot.zoneCells, FColor(55, 105, 150));
 	Outline(Snapshot.growingZoneCells, FColor(80, 130, 50));
+	// Fishing grounds: just the rectangle, on the water.
+	for (const colony::FishingGroundView& Ground : Snapshot.waters.grounds)
+	{
+		const float X0 = static_cast<float>(Ground.rect.minX);
+		const float Y0 = static_cast<float>(Ground.rect.minY);
+		const float X1 = X0 + static_cast<float>(Ground.rect.sizeX);
+		const float Y1 = Y0 + static_cast<float>(Ground.rect.sizeY);
+		const colony::Map& Map = Bridge.GetSim()->map();
+		const auto Corner = [&](float X, float Y)
+		{
+			const float Top = Map.heightAt(X, Y) + Map.waterDepthAt(X, Y);
+			return Bridge.GetWorldOrigin() + FVector(X * 100.0, Y * 100.0, Top * 100.0) + Lift;
+		};
+		const auto Side = [&](float AX, float AY, float BX, float BY)
+		{
+			const int32 Steps = FMath::Clamp(FMath::CeilToInt32(FMath::Max(FMath::Abs(BX - AX), FMath::Abs(BY - AY)) / 4.0f), 1, 64);
+			for (int32 I = 0; I < Steps; ++I)
+			{
+				const float From = static_cast<float>(I) / Steps;
+				const float To = (I + 0.6f) / Steps;  // broken, like corks on a line
+				DrawDebugLine(World, Corner(FMath::Lerp(AX, BX, From), FMath::Lerp(AY, BY, From)), Corner(FMath::Lerp(AX, BX, To), FMath::Lerp(AY, BY, To)),
+					Ground.on ? FColor(55, 140, 150) : FColor(80, 90, 90), false, -1.0f, SDPG_World, 2.0f);
+			}
+		};
+		Side(X0, Y0, X1, Y0);
+		Side(X1, Y0, X1, Y1);
+		Side(X1, Y1, X0, Y1);
+		Side(X0, Y1, X0, Y0);
+	}
 }
 
 // ---- The crop's details under the cursor -----------------------------------------------------------
@@ -473,8 +531,9 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 	ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * Scale, 0.0f), ImVec2(FMath::Min(720.0f * Scale, Viewport->Size.x * 0.6f), FMath::Max(200.0f * Scale, Bottom - Viewport->Pos.y - 40.0f * Scale)));
 	if (ImGui::Begin("##ZonePanel", nullptr, ColonyHud::BoxFlags()))
 	{
-		const TCHAR* Icon = ZoneKind == EZoneKind::Growing ? TEXT("zone_grow") : (ZoneKind == EZoneKind::Stockpile ? TEXT("zone_stockpile") : TEXT("zone_animal"));
-		const FString Title = ZoneKind == EZoneKind::Growing ? FString::Printf(TEXT("Growing zone %u"), SelectedZoneId)
+		const TCHAR* Icon = ZoneKind == EZoneKind::Fishing ? TEXT("zone_fish") : ZoneKind == EZoneKind::Growing ? TEXT("zone_grow") : (ZoneKind == EZoneKind::Stockpile ? TEXT("zone_stockpile") : TEXT("zone_animal"));
+		const FString Title = ZoneKind == EZoneKind::Fishing ? FString::Printf(TEXT("Fishing ground %u"), SelectedZoneId)
+			: ZoneKind == EZoneKind::Growing ? FString::Printf(TEXT("Growing zone %u"), SelectedZoneId)
 			: ZoneKind == EZoneKind::Stockpile ? FString::Printf(TEXT("Stockpile zone %u"), SelectedZoneId)
 			: FString::Printf(TEXT("%s %u"), Sim.husbandry().isPen(SelectedZoneId) ? TEXT("Animal pen") : TEXT("Animal zone"), SelectedZoneId);
 		// The title row: the zone's icon, its name, how big it is, close at the right.
@@ -725,6 +784,10 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 				FlushIfPaused();
 			}
 		}
+		else if (ZoneKind == EZoneKind::Fishing)
+		{
+			DrawFishingGround(Sim, Scale);
+		}
 		else if (ZoneKind == EZoneKind::Animal)
 		{
 			const colony::AnimalZone* Zone = Sim.husbandry().findZone(SelectedZoneId);
@@ -751,8 +814,9 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 			}
 			else
 			{
+				const bool bBack = ZoneKind != EZoneKind::Fishing;
 				DeletePickedZone(Bridge);
-				Say(FString::Printf(TEXT("%s deleted (Ctrl+Z puts it back)"), *Title));
+				Say(FString::Printf(TEXT("%s deleted%s"), *Title, bBack ? TEXT(" (Ctrl+Z puts it back)") : TEXT("")));
 			}
 		}
 		ColonyHud::Tip(TEXT("Takes the whole zone away (Delete does it at once; Ctrl+Z puts it back)"));
@@ -765,6 +829,56 @@ void UOrdersSubsystem::DrawZonePanel(USimSubsystem& Bridge, float Scale)
 	if (!bBuildMenuOpen)
 	{
 		UpdateTileIcons();  // the Build menu makes one a frame while it is open
+	}
+}
+
+void UOrdersSubsystem::DrawFishingGround(const colony::Sim& Sim, float Scale)
+{
+	const USimSubsystem* Bridge = GetBridge();
+	const colony::FishingGroundView* Ground = nullptr;
+	for (const colony::FishingGroundView& G : Bridge->GetCurrentSnapshot().waters.grounds)
+	{
+		Ground = G.id == SelectedZoneId ? &G : Ground;
+	}
+	if (!Ground)
+	{
+		return;
+	}
+	const TCHAR* const Water = Ground->water == colony::WaterKind::Sea ? TEXT("sea") : Ground->water == colony::WaterKind::River ? TEXT("river")
+		: Ground->water == colony::WaterKind::Lake ? TEXT("lake") : TEXT("pond");
+	const int32 Percent = FMath::RoundToInt32(Ground->full * 100.0f);
+	// How it stands with the fish, in words first.
+	const TCHAR* const State = Percent >= 75 ? TEXT("full of fish") : Percent >= 45 ? TEXT("well stocked") : Percent >= 20 ? TEXT("thinned out") : TEXT("nearly fished out");
+	ColonyHud::TextColored(Percent >= 45 ? ColonyHud::Good() : Percent >= 20 ? ColonyHud::Warn() : ColonyHud::Bad(),
+		FString::Printf(TEXT("This %s is %s: %d of 100"), Water, State, Percent));
+	FString Kinds;
+	for (const colony::DefId Kind : Ground->kinds)
+	{
+		Kinds += (Kinds.IsEmpty() ? TEXT("") : TEXT(", ")) + FString(UTF8_TO_TCHAR(Sim.defs().get(Kind).label().c_str()));
+	}
+	ColonyHud::TextColored(ColonyHud::TextDim(), Kinds.IsEmpty() ? FString(TEXT("Nothing left that bites.")) : FString::Printf(TEXT("Mostly %s."), *Kinds));
+	bool bOn = Ground->on;
+	const int32 Stored = FMath::RoundToInt32(Ground->keep * 100.0f);
+	if (!bFishKeepHeld)
+	{
+		FishKeep = Stored;
+	}
+	bool bSend = ImGui::Checkbox("Fish here", &bOn);
+	ColonyHud::Text(TEXT("Leave this much in the water"));
+	ImGui::SetNextItemWidth(260.0f * Scale);
+	ImGui::SliderInt("##FishKeep", &FishKeep, 0, 90, "%d of 100");
+	bFishKeepHeld = ImGui::IsItemActive();
+	bSend = bSend || ImGui::IsItemDeactivatedAfterEdit();
+	ColonyHud::Tip(TEXT("They stop at this mark and wait for the fish to grow back. Half is safe for ever. Under a tenth the young ones run out and the water stays poor for seasons."));
+	if (bSend)
+	{
+		colony::WaterOrderCommand Set;
+		Set.action = "setGround";
+		Set.boat = SelectedZoneId;
+		Set.x = bOn ? 1.0f : 0.0f;
+		Set.y = FishKeep / 100.0f;
+		Submit(std::move(Set));
+		FlushIfPaused();
 	}
 }
 
@@ -808,6 +922,16 @@ void UOrdersSubsystem::DeletePickedZone(USimSubsystem& Bridge)
 	const colony::Sim* Sim = Bridge.GetSim();
 	if (!Sim || ZoneKind == EZoneKind::None)
 	{
+		return;
+	}
+	if (ZoneKind == EZoneKind::Fishing)
+	{
+		colony::WaterOrderCommand Drop;
+		Drop.action = "removeGround";
+		Drop.boat = SelectedZoneId;
+		Submit(std::move(Drop));
+		ClearZoneSelection();
+		FlushIfPaused();
 		return;
 	}
 	TArray<colony::CellPos> Cells;

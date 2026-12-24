@@ -23,6 +23,7 @@ SHIPS_OWN = "part of the imperial ship's deck; it comes with the ship (docs/desi
 EXCEPTIONS = {
     "Gun_DroppedStone": "a stone a flyer lets go, thrown by the sim and never held (Rules/FlightRules stone)",
     "Chitinid_Queen": "she lives in the great insect lair, made with the map (LairRules, docs/design/insect-lair.md)",
+    "PartyGuess": "it follows the Party Line's biggest raids (Factions `brings`, docs/design/party-line.md)",
     "CrudeOil": "pump jacks and tanks fill its drums (docs/design/oil.md)",
     "IS_DeckDoor": SHIPS_OWN, "SS_DeckDoor": SHIPS_OWN, "SS_Berth": SHIPS_OWN, "SS_MedBed": SHIPS_OWN, "SS_Monitor": SHIPS_OWN,
     "SS_Stool": SHIPS_OWN, "SS_CrewSeat": SHIPS_OWN, "SS_MessTable": SHIPS_OWN, "SS_Stove": SHIPS_OWN, "SS_PasteMachine": SHIPS_OWN,
@@ -45,6 +46,7 @@ EXCEPTIONS = {
     "Wreck_ConcordShuttle": "left where a Concord shuttle is shot down",
     "Shuttle_ConcordLander": CONCORD_SHUTTLE, "Shuttle_ConcordEnvoy": CONCORD_SHUTTLE, "Shuttle_ConcordCargo": CONCORD_SHUTTLE,
     "AIPersonaCore": "RimWorld's name for our Sleeper shard; kept only for its model",
+    "MassageTable": "waits for the clips of lying down on it, then goes in the build menu (docs/design/concubines.md)",
     "PlantFibre": "worn by clan people; nothing gathers it yet (BACKLOG.md)",
     "Gun_ConcordPistol": CONCORD_SIDEARM, "Melee_ConcordSaber": CONCORD_SIDEARM,
     "Apparel_PsychicFoilHelmet": NOT_SIMULATED,
@@ -181,6 +183,8 @@ def grow(kinds, found):
                 found.add(name)
             if thing.get("designationCategory") and known(thing) and all(c in found for c in thing.get("costs") or {}):
                 found.add(name)
+        if kinds.get("Rules", {}).get("FishingRules"):  # caught from a bank with nothing in hand (docs/design/fishing.md)
+            give([name for name, thing in things.items() if thing.get("fish")])
         for name, recipe in kinds.get("Recipes", {}).items():
             made = as_list(recipe.get("aircraft")) + as_list(recipe.get("products")) + as_list(recipe.get("mech"))
             if name in cooked or not (made or recipe.get("starshipSection")) or not known(recipe):

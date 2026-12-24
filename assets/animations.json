@@ -1102,14 +1102,14 @@
       "name": "PairSurgery",
       "fbx": "game/Saved/Mocap/PairSurgery/PairSurgery.fbx",
       "loop": true,
-      "comment": "Video mocap (omni_46_pair_surgery, 7.07 s, 0.0-7.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSurgeryPartner starts [-0.407, -1.094] m away.",
+      "comment": "Video mocap (omni_83_pair_surgery, 6.03 s, 2.0-8.03 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Pair initiator; PairSurgeryPartner starts [-0.042, -0.938] m away.",
       "source": "project files Mocap/clean/PairSurgery/PairSurgery.fbx",
       "pair": {
         "initiator": "PairSurgery",
         "partner": "PairSurgeryPartner",
         "offset": [
-          -0.407,
-          -1.094
+          -0.042,
+          -0.938
         ]
       }
     },
@@ -1117,14 +1117,14 @@
       "name": "PairSurgeryPartner",
       "fbx": "game/Saved/Mocap/PairSurgeryPartner/PairSurgeryPartner.fbx",
       "loop": true,
-      "comment": "Video mocap (omni_46_pair_surgery, 7.07 s, 0.0-7.07 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSurgery: play both from the same spot and facing.",
+      "comment": "Video mocap (omni_83_pair_surgery, 6.03 s, 2.0-8.03 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py. Partner half of PairSurgery: play both from the same spot and facing.",
       "source": "project files Mocap/clean/PairSurgeryPartner/PairSurgeryPartner.fbx",
       "pair": {
         "initiator": "PairSurgery",
         "partner": "PairSurgeryPartner",
         "offset": [
-          -0.407,
-          -1.094
+          -0.042,
+          -0.938
         ]
       }
     },
@@ -1539,6 +1539,202 @@
       "loop": true,
       "comment": "One of the pair PairCuddle, about its own spot and facing. Cut by tools/mocap/game_prep.py from PairCuddlePartner 0.0-end s.",
       "source": "project files Mocap/clean/PairCuddleB/PairCuddleB.fbx"
+    },
+    {
+      "name": "SlaveBrace",
+      "fbx": "game/Saved/Mocap/SlaveBrace/SlaveBrace.fbx",
+      "loop": true,
+      "comment": "Bent over with the hands on the knees, holding still. Cut by tools/mocap/game_prep.py from Vomit 1.9-5.3 s, Vomit 5.3-1.9 s backwards.",
+      "source": "project files Mocap/clean/SlaveBrace/SlaveBrace.fbx"
+    },
+    {
+      "name": "SlaveKneel",
+      "fbx": "game/Saved/Mocap/SlaveKneel/SlaveKneel.fbx",
+      "loop": false,
+      "comment": "Puts its hands up and goes down on its knees. Cut by tools/mocap/game_prep.py from Surrender 0.0-6.0 s.",
+      "source": "project files Mocap/clean/SlaveKneel/SlaveKneel.fbx"
+    },
+    {
+      "name": "WhipStrokes",
+      "fbx": "game/Saved/Mocap/WhipStrokes/WhipStrokes.fbx",
+      "loop": true,
+      "comment": "One overhand stroke with a step, right hand, over and over. Cut by tools/mocap/game_prep.py from WhipStroke 0.0-end s.",
+      "source": "project files Mocap/clean/WhipStrokes/WhipStrokes.fbx"
+    },
+    {
+      "name": "CaneStrokes",
+      "fbx": "game/Saved/Mocap/CaneStrokes/CaneStrokes.fbx",
+      "loop": true,
+      "comment": "One sideways stroke with the right hand, over and over. Cut by tools/mocap/game_prep.py from CaneStroke 0.0-end s.",
+      "source": "project files Mocap/clean/CaneStrokes/CaneStrokes.fbx"
+    },
+    {
+      "name": "PetAnimal",
+      "fbx": "game/Saved/Mocap/PetAnimal/PetAnimal.fbx",
+      "loop": false,
+      "comment": "Video mocap (omni_82_pet_animal, 9.9 s), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PetAnimal/PetAnimal.fbx"
+    },
+    {
+      "name": "SeatedIdle",
+      "fbx": "game/Saved/Mocap/SeatedIdle/SeatedIdle.fbx",
+      "loop": true,
+      "comment": "Video mocap (omni_80_seated_idle, 7.47 s, 0.2-7.67 s of the video), FlowHMR on cloud CPU, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/SeatedIdle/SeatedIdle.fbx"
+    },
+    {
+      "name": "DanceCharleston",
+      "fbx": "game/Saved/Mocap/DanceCharleston/DanceCharleston.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_103_03, 1.3 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceCharleston/DanceCharleston.fbx"
+    },
+    {
+      "name": "DanceTwist",
+      "fbx": "game/Saved/Mocap/DanceTwist/DanceTwist.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_141_12, 2.4 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceTwist/DanceTwist.fbx"
+    },
+    {
+      "name": "DanceStep",
+      "fbx": "game/Saved/Mocap/DanceStep/DanceStep.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_111_05, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceStep/DanceStep.fbx"
+    },
+    {
+      "name": "DanceSalsa",
+      "fbx": "game/Saved/Mocap/DanceSalsa/DanceSalsa.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_61_12, 5.0 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceSalsa/DanceSalsa.fbx"
+    },
+    {
+      "name": "DrinkStanding",
+      "fbx": "game/Saved/Mocap/DrinkStanding/DrinkStanding.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_33, 8.93 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DrinkStanding/DrinkStanding.fbx"
+    },
+    {
+      "name": "PlayViolin",
+      "fbx": "game/Saved/Mocap/PlayViolin/PlayViolin.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_36, 8.5 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayViolin/PlayViolin.fbx"
+    },
+    {
+      "name": "PlayDrums",
+      "fbx": "game/Saved/Mocap/PlayDrums/PlayDrums.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_13, 7.2 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/PlayDrums/PlayDrums.fbx"
+    },
+    {
+      "name": "GiveSpeech",
+      "fbx": "game/Saved/Mocap/GiveSpeech/GiveSpeech.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_80_14, 11.3 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/GiveSpeech/GiveSpeech.fbx"
+    },
+    {
+      "name": "Cheer",
+      "fbx": "game/Saved/Mocap/Cheer/Cheer.fbx",
+      "loop": false,
+      "comment": "CMU motion capture library (cmu_79_69, 11.6 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/Cheer/Cheer.fbx"
+    },
+    {
+      "name": "DanceSalsaLead",
+      "fbx": "game/Saved/Mocap/DanceSalsaLead/DanceSalsaLead.fbx",
+      "loop": true,
+      "comment": "CMU motion capture library (cmu_pair_60_02, 5.9 s), tools/mocap/cmu_take.py, cleaned by tools/mocap/clip_clean.py.",
+      "source": "project files Mocap/clean/DanceSalsaLead/DanceSalsaLead.fbx"
+    },
+    {
+      "name": "PairShoulderRubA",
+      "fbx": "game/Saved/Mocap/PairShoulderRubA/PairShoulderRubA.fbx",
+      "loop": true,
+      "comment": "Massages the shoulders and upper back of somebody sitting in front (CMU 22_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRub 0.0-end s.",
+      "source": "project files Mocap/clean/PairShoulderRubA/PairShoulderRubA.fbx"
+    },
+    {
+      "name": "PairShoulderRubB",
+      "fbx": "game/Saved/Mocap/PairShoulderRubB/PairShoulderRubB.fbx",
+      "loop": true,
+      "comment": "Sits on a stool, 0.45 m, and has the shoulders massaged (CMU 23_09, tools/mocap/cmu_pair.py). Cut by tools/mocap/game_prep.py from PairShoulderRubPartner 0.0-end s.",
+      "source": "project files Mocap/clean/PairShoulderRubB/PairShoulderRubB.fbx"
+    },
+    {
+      "name": "SwimCrawl",
+      "fbx": "game/Saved/Mocap/SwimCrawl/SwimCrawl.fbx",
+      "loop": true,
+      "comment": "Front crawl. Recorded swimmer, Carnegie Mellon capture 125_06 (3.467 s from 24.0 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimCrawl/SwimCrawl.fbx"
+    },
+    {
+      "name": "SwimBreast",
+      "fbx": "game/Saved/Mocap/SwimBreast/SwimBreast.fbx",
+      "loop": true,
+      "comment": "Breaststroke. Recorded swimmer, Carnegie Mellon capture 126_03 (3.867 s from 5.83 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimBreast/SwimBreast.fbx"
+    },
+    {
+      "name": "SwimBack",
+      "fbx": "game/Saved/Mocap/SwimBack/SwimBack.fbx",
+      "loop": true,
+      "comment": "Backstroke. Recorded swimmer, Carnegie Mellon capture 126_01 (5.867 s from 11.2 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimBack/SwimBack.fbx"
+    },
+    {
+      "name": "SwimButterfly",
+      "fbx": "game/Saved/Mocap/SwimButterfly/SwimButterfly.fbx",
+      "loop": true,
+      "comment": "Butterfly. Recorded swimmer, Carnegie Mellon capture 126_06 (3.867 s from 15.43 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimButterfly/SwimButterfly.fbx"
+    },
+    {
+      "name": "SwimTread",
+      "fbx": "game/Saved/Mocap/SwimTread/SwimTread.fbx",
+      "loop": true,
+      "comment": "Treading water: the breaststroke's own kick and pull, upright. Recorded swimmer, Carnegie Mellon capture 126_03 (3.867 s from 5.83 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimTread/SwimTread.fbx"
+    },
+    {
+      "name": "SwimFloat",
+      "fbx": "game/Saved/Mocap/SwimFloat/SwimFloat.fbx",
+      "loop": true,
+      "comment": "Floating on the back, from the backstroke with most of its movement taken out. Recorded swimmer, Carnegie Mellon capture 126_01 (5.867 s from 11.2 s), made by tools/swim/swim_clips.py. The hips stay 0.9 m over the origin.",
+      "source": "project files Mocap/clean/SwimFloat/SwimFloat.fbx"
+    },
+    {
+      "name": "PoolSitIn",
+      "fbx": "game/Saved/Mocap/PoolSitIn/PoolSitIn.fbx",
+      "loop": false,
+      "comment": "Sits down on a pool's edge, dangles the feet and slips in. Recorded, Carnegie Mellon captures 14_29 (EdgeSitKick) and the treading swimmer, with SitDown, laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolSitIn/PoolSitIn.fbx"
+    },
+    {
+      "name": "PoolPullOut",
+      "fbx": "game/Saved/Mocap/PoolPullOut/PoolPullOut.fbx",
+      "loop": false,
+      "comment": "Pulls itself out of a pool over the edge and stands up. Recorded, Carnegie Mellon capture 81_14 (PoolClimbOut), with StandFromKneel, laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolPullOut/PoolPullOut.fbx"
+    },
+    {
+      "name": "PoolLadderIn",
+      "fbx": "game/Saved/Mocap/PoolLadderIn/PoolLadderIn.fbx",
+      "loop": false,
+      "comment": "Backwards down a pool's ladder. Recorded, Carnegie Mellon (PoolLadderDown), laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolLadderIn/PoolLadderIn.fbx"
+    },
+    {
+      "name": "PoolLadderOut",
+      "fbx": "game/Saved/Mocap/PoolLadderOut/PoolLadderOut.fbx",
+      "loop": false,
+      "comment": "Up a pool's ladder and between its rails onto the stone. Recorded, Carnegie Mellon capture 143_37 (PoolLadderUp), laid against the pool by tools/pools/pool_clips.py: the origin is 1.2 m under the edge.",
+      "source": "project files Mocap/clean/PoolLadderOut/PoolLadderOut.fbx"
     }
   ],
   "sets": [

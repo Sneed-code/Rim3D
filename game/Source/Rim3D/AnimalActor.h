@@ -77,6 +77,11 @@ public:
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** Goods packed on it, or the harness it draws a wagon in (docs/design/convoys.md): drawn on its own pose, as its saddle is.
+	 *  Null takes them off. */
+	void SetGoods(USkeletalMesh* Piece);
+	/** Those pieces made for its model (tools/wagon/fit_packs.py), null for a model that has none. */
+	USkeletalMesh* GetGoodsMesh(bool bHarness) const;
 	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
 	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
 	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
@@ -146,6 +151,8 @@ private:
 	/** Its saddle and bridle, and its reins: made when it is first saddled. */
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> TackPart;
+	UPROPERTY()
+	TObjectPtr<USkeletalMeshComponent> GoodsPart;
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> ReinsPart;
 	double TackDistance = 0.0;
@@ -279,6 +286,14 @@ private:
 	float LimpClock = 0.0f;
 	void UpdateMachine(const colony::ThingView& Now, const FVector& Location, float DeltaTime, bool bTeleported);
 	/**
+	 * A creature of flesh killed (the Guess; docs/design/monsters.md "Dying"): what the killing blow struck is torn off,
+	 * cut open or burst, as the sim says (ThingView::severed). Raw ends are shapes of the shared gore (GoreStump), the
+	 * lost part flies as a real piece of it. Loaded already dead, it has its wounds and nothing flies.
+	 */
+	void TearFlesh(const colony::ThingView& Now, bool bTeleported);
+	/** The SeveredBits already drawn on it. */
+	uint16 FleshTorn = 0;
+	/**
 	 * A dead war machine is a wreck (sneed 2026-12-03, MachineWreck.h): it blows apart (random limbs and big parts thrown
 	 * off with sparks), its pose freezes and it topples and drops until what is left lies on the ground, solid; carried
 	 * (X), the chassis rides on the carrier's back and the last limbs fall off. False while it is not a wreck.
@@ -389,6 +404,9 @@ public:
 	/** Whether a dead animal fell as a ragdoll (still falling or frozen where it settled; smoke tests). */
 	bool IsCarcassRagdoll() const { return bCarcass && (bWreckRagdoll || bCarcassFrozen); }
 	bool IsCarcassFrozen() const { return bCarcassFrozen; }
+	/** Its physics bodies on again in the pose it lies in, for the rule for loose things to move (a car comes); it freezes again
+	 *  by itself once that lets go of it. */
+	void ThawCarcass();
 	bool IsCarcassFallback() const { return bCarcassNoRagdoll; }
 	/** The box of its visible bones now (world), and as it was when it froze. */
 	FBox GetCarcassBoneBox() const;

@@ -3,6 +3,7 @@
   {"defName": "Rival", "label": "rival", "source": "RimWorld", "opinionOffset": 0, "opinionAtMost": -20, "deathThought": "RivalDied", "note": "Same, at -20 or less.", "unverified": ["opinionOffset"]},
   {"defName": "Lover", "label": "lover", "source": "RimWorld", "opinionOffset": 40, "deathThought": "LoverDied", "stored": true, "note": "Romance only; at most one at a time.", "unverified": ["opinionOffset"]},
   {"defName": "Spouse", "label": "spouse", "source": "RimWorld", "opinionOffset": 60, "deathThought": "SpouseDied", "stored": true, "note": "Marriage; at most one.", "unverified": ["opinionOffset"]},
+  {"defName": "Concubine", "label": "concubine", "source": "ours", "opinionOffset": 20, "deathThought": "LoverDied", "stored": true, "note": "docs/design/concubines.md: two free adults who both chose it. Any number at a time; either may end it, with nothing held against anyone."},
   {"defName": "ExLover", "label": "ex-lover", "source": "RimWorld", "opinionOffset": -25, "stored": true, "note": "After a breakup; opinion penalty stays.", "unverified": ["opinionOffset"]},
   {"defName": "ExSpouse", "label": "ex-spouse", "source": "RimWorld", "opinionOffset": -25, "stored": true, "note": "Not reachable in the first version (spouses don't break up); kept for the later rule.", "unverified": ["opinionOffset"]}
 ]

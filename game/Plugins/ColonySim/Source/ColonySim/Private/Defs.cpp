@@ -441,6 +441,24 @@ bool DefDatabase::build(const std::vector<DefSource>& sourcesIn, const std::stri
     }
     out.lookup_->values = std::move(tuneValues);
     defsAddPlastic(out);
+    // A sound slot may list several cues, best first: the first one that exists is it (docs/design/sound.md).
+    for (Def& def : out.defs_) {
+        const auto visual = def.data_->json.find("visual");
+        if (visual == def.data_->json.end() || !visual->is_object()) continue;
+        const auto sound = visual->find("sound");
+        if (sound == visual->end() || !sound->is_object()) continue;
+        for (Json& slot : *sound) {
+            if (!slot.is_array()) continue;
+            std::string first;
+            for (const Json& cue : slot) {
+                if (cue.is_string() && out.idOf("SoundCues", cue.get<std::string>()).valid()) {
+                    first = cue.get<std::string>();
+                    break;
+                }
+            }
+            slot = first;
+        }
+    }
 
     if (errors.size() != errorsBefore) {
         out = DefDatabase();

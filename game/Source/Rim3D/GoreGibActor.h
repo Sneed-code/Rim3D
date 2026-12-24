@@ -4,6 +4,9 @@
 #include "GameFramework/Actor.h"
 
 #include "ColonySim/Entity.h"
+#include "ColonySim/Loose.h"
+
+#include "GoreRag.h"
 
 #include "GoreGibActor.generated.h"
 
@@ -28,6 +31,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
+	/** The clothes left on it hang, flutter and settle by themselves until they lie still (GoreRag.h). */
+	void SetRag(TUniquePtr<FGoreRag> InRag) { Rag = MoveTemp(InRag); }
+	bool HasRag() const { return Rag.IsValid(); }
 	/** Thrown: a speed in cm/s and a spin in degrees a second. `InRadius`: how far its middle rests over the ground, cm.
 	 *  `bInSplat`: it leaves a splat of blood where it first lands. */
 	void Throw(const FVector& InVelocity, const FRotator& InSpin, float InRadius, bool bInSplat);
@@ -44,6 +50,10 @@ public:
 	float GetRestHeight() const { return RestHeight; }
 	/** Heavy, soft and wet: it slaps down and slides to a stop instead of bouncing, smearing blood as it goes. */
 	void SetWet(bool bSmears) { bSoft = true; Smears = bSmears ? 5 : 0; }
+	/** What it is made of, for the one rule loose things move by (ULooseSubsystem): flesh unless said. `InKg` 0: by its size. */
+	void SetMade(colony::loose::Kind InKind, float InKg = 0.0f) { MadeOf = InKind; Kg = InKg; }
+	/** That rule moves it: shots, blows, blasts and feet reach it there. */
+	bool IsLoose() const { return LooseId != 0; }
 	bool IsAtRest() const { return bAtRest; }
 	/** Roughly how far it reaches from its middle, cm (a bullet passing this close knocks it). */
 	float GetReachCm() const { return FMath::Max(Radius * 2.5f, 8.0f); }
@@ -68,6 +78,12 @@ public:
 		int32 CountOverride = -1, bool bRibs = true, bool bOffal = true, float SizeScale = 1.0f, bool bSprays = true);
 
 private:
+	/** Moved by the one rule for loose things; false when that is off or can't take it yet: it flies by its own sums. */
+	bool FollowLoose();
+	void TickRag(float DeltaSeconds);
+	void Splat(const FVector& At);
+	void Smear(const FVector& At, const FVector& Flat);
+
 	UPROPERTY()
 	TObjectPtr<USceneComponent> Root;
 	UPROPERTY()
@@ -85,4 +101,8 @@ private:
 	bool bSoft = false;
 	int32 Smears = 0;               // smears of blood it has left to leave
 	FVector Smeared = FVector::ZeroVector;  // where the last one was
+	colony::loose::Kind MadeOf = colony::loose::Kind::Flesh;
+	float Kg = 0.0f;
+	uint32 LooseId = 0;
+	TUniquePtr<FGoreRag> Rag;
 };

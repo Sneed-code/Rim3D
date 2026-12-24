@@ -36,7 +36,7 @@ compiled and linked in Unreal without errors; what came in since has not been co
   to `ImperialShip`. (3) `v4wpke/` models, suits, the new folder `micro/` and SHA256SUMS.txt to `_claude_concord`. (4) `g39irc/Mech_Tunneler` to `_claude_workers\Mech_Tunneler`.
 - **Art steps that are new or must run again:** `micro-surfaces`, `skin-rules`, `animal-wild-prep` (clip AttackGrab), `wet-look` (every material once).
 - `newgame` gets 600 s instead of 480: on 727 it ran out of time at its last step while the PC was busy, then passed in 408 s.
-- **More smokes:** `aboard`, `creator`, `newgame`. Not compiled in Unreal since ab08e8f2c: compile once in a gap before the PR.
+- **More smokes:** `aboard`, `creator`, `newgame`. Compiled and linked in Unreal without errors on 12-24 (c47c7ca37); since then only main came in (PR 729).
 - The slave market is a second visit with the same settlement at range 0: code that looks for "a settlement on this map" must skip `range == 0`.
 - **Files for the PC first (first round, already there):** `bhmdtz/kit/imperial_ship_kit.tar.xz` (project files) unpacked to `Rim3D_Codex\ImperialShip`; the 38 downloads and
   the `pets` folder of `Desktop\Rim3D_animals_3` into `assets\raw\sketchfab\rim3d-animals-3` of the tested folder (details in `f103ru.md`).

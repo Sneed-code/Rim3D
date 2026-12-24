@@ -58,6 +58,8 @@ private:
 	{
 		UProceduralMeshComponent* Mesh = nullptr;
 		uint64 Hash = 0;
+		/** Pieces to a metre, as the terrain was drawn when this was made. */
+		int32 Split = 1;
 		int32 Cells = 0;
 		int32 Vertices = 0;
 	};

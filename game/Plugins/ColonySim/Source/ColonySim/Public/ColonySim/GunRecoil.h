@@ -142,7 +142,8 @@ inline GunRecoilPose gunRecoilPose(const GunRecoilState& s, float riseDeg, float
     const float wanderYaw = 0.6f * std::sin(t * 1.1f + phase * 2.0f) + 0.4f * std::sin(t * 2.6f + phase * 3.0f);
     const float brace = s.brace * s.brace * (3.0f - 2.0f * s.brace);  // eased
     GunRecoilPose out;
-    out.riseDeg = s.rise * riseDeg + kWanderRiseDeg * brace * wanderRise;
+    // No lift requested (the minigun): bracing can still shake and push back, but mustn't add a climb.
+    out.riseDeg = riseDeg == 0.0f ? 0.0f : s.rise * riseDeg + kWanderRiseDeg * brace * wanderRise;
     out.backCm = std::max(0.0f, s.back) * backCm + kBraceBackCm * brace;
     out.yawDeg = s.yaw * yawDeg + kWanderYawDeg * brace * wanderYaw;
     return out;

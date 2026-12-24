@@ -254,6 +254,25 @@ namespace WeaponHolster
 		return static_cast<float>(LocalBounds.GetSize()[Thin]) * Size;
 	}
 
+	FTransform FDrawPath::ToHands(const FTransform& Held, float T) const
+	{
+		if (T <= 0.0f || T >= 1.0f)
+		{
+			return T <= 0.0f ? Start : Held;
+		}
+		// A blade rolling directly from hilt-up to guard sweeps its tip through the belly. A turn
+		// through the carrying side guides the tip out with no corner in the middle of the draw.
+		FQuat From = Start.GetRotation();
+		FQuat To = Held.GetRotation();
+		if (Via.IsSet())
+		{
+			From = FQuat::Slerp(From, Via.GetValue(), T);
+			To = FQuat::Slerp(Via.GetValue(), To, T);
+		}
+		const FVector At = FMath::Lerp(Start.GetLocation(), Held.GetLocation(), static_cast<double>(T)) + Arc * (4.0 * T * (1.0 - T));
+		return FTransform(FQuat::Slerp(From, To, T), At);
+	}
+
 	FName RideBone(EPlace Where)
 	{
 		return Where == EPlace::Back || Where == EPlace::BackCross ? FName(TEXT("spine_03")) : FName(TEXT("pelvis"));

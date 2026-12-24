@@ -19,7 +19,13 @@ class AnimalLicences(unittest.TestCase):
     def test_a_missing_or_wrong_tag_is_found(self):
         self.spec["imports"][0].pop("licence")
         self.spec["imports"][1].update(licence="CC BY-NC 4.0", shareable=True)
-        self.assertEqual(len(licences.problems(self.spec)), 2)
+        found = licences.problems(self.spec)
+        for name in (self.spec["imports"][0]["model"], self.spec["imports"][1]["model"]):
+            self.assertTrue([p for p in found if p.startswith(name + ": ")], found)
+        # The animals that wear the untagged model are named too, nothing else is.
+        first = self.spec["imports"][0]["model"]
+        wearers = [w for w in licences.animals(self.spec) if w[1] == first]
+        self.assertEqual(len(found), 2 + len(wearers), found)
 
     def test_prepared_models_have_what_the_game_needs(self):
         for entry in self.spec["imports"]:
