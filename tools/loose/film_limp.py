@@ -123,7 +123,7 @@ def script(things, man):
         out.append(f'take kick_{n} 4.2 {FPS}'); a = foot(.5, n == 'pig'); put(n, a[0] + dict(arm=.26, leg=.29, pig=.4)[n], a[1] + dict(arm=.1, leg=-.02, pig=0)[n], dict(arm=.3, leg=.35, pig=.36)[n], *dict(arm=(.4, 0, 1.4), leg=(1.5, .3, .1), pig=(-1.45, 0, 1.3))[n]); out.append(f'fling {n} 0 0 0 0  0 0 0')
         for k in range(int(.34 / step), int(.8 / step)):
             a, b = foot(k * step, n == 'pig'), foot((k + 1) * step, n == 'pig'); v = (b - a) / step; t = 2 + k * step
-            out.append('push %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f 0 .14 .05 .11 6 700' % (t, t + step, a[0], a[1], max(0, a[2] - .07), *v))
+            out.append('push %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f 0 .14 .05 .11 6 2000' % (t, t + step, a[0], a[1], max(0, a[2] - .07), *v))
     # Driven over, at speed and at a crawl.
     for take in ('fast', 'slow'):
         out.append(f'take {take} 6.2 {FPS}'); out.append(f'car 1700 2.34 .88 .3 1.3 {R} .13 4 ' + ' '.join('%f %f' % l for l in LEGS))
@@ -162,7 +162,7 @@ class Set:
     def show(s, take, f, M):
         t = f / FPS; one = take[5:] if take.startswith('kick_') else None; m = M[take]
         for n in NAMES:
-            on = one in (None, n); s.things[n].show(on)
+            on = one in (None, n) and not (take == 'throw' and t < dict(arm=0, leg=.4, pig=.85)[n]); s.things[n].show(on)
             if on: s.things[n].pose(m[n][min(f, max(m[n]))])
         for o in s.fig.o: o.hide_render = one is None
         s.car.location = (60, 0, 0)
