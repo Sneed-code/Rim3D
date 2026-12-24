@@ -4,24 +4,7 @@ T_Kin<Kin>Coat.png (R spots or dark guard hairs, G rosette filling or warm patch
 (RG which way the fur lies on the sheet, B how bare, A whose colour bare skin has: 1 the skin's, .5 the nose's, 0 nostrils and mouth)."""
 from body import *
 from PIL import Image
-def raster(uv,ls,size):
-    "for every texel the triangle under it and its weights; the borders spread a few texels out"
-    s=np.r_[0,np.cumsum(ls)]; tr=np.array([(a,a+i,a+i+1) for a,b in zip(s[:-1],s[1:]) for i in range(1,b-a-1)]); q=uv[tr]*[size,size]; q[...,1]=size-q[...,1]
-    fine=(q.max(1)-q.min(1)).max(1)<.12*size; tr,q=tr[fine],q[fine]   # a few faces are stretched right across the sheet
-    own=np.full((size,size),-1,'i4'); B=np.zeros((size,size,3),'f4')
-    for k,t in enumerate(q):
-        lo=np.maximum(np.floor(t.min(0)-1).astype(int),0); hi=np.minimum(np.ceil(t.max(0)+1).astype(int),size-1); x,y=np.meshgrid(np.arange(lo[0],hi[0]+1)+.5,np.arange(lo[1],hi[1]+1)+.5)
-        d=(t[1,0]-t[0,0])*(t[2,1]-t[0,1])-(t[2,0]-t[0,0])*(t[1,1]-t[0,1])
-        if abs(d)<1e-9: continue
-        u=((x-t[0,0])*(t[2,1]-t[0,1])-(t[2,0]-t[0,0])*(y-t[0,1]))/d; v=((t[1,0]-t[0,0])*(y-t[0,1])-(x-t[0,0])*(t[1,1]-t[0,1]))/d; m=(u>-.02)&(v>-.02)&(u+v<1.02); Y_,X_=np.nonzero(m); Y_+=lo[1]; X_+=lo[0]
-        own[Y_,X_]=k; B[Y_,X_]=np.stack([1-u[m]-v[m],u[m],v[m]],1)
-    return tr,own,B
-def spread(im,mask,n=6):
-    im=im.copy(); mask=mask.copy()
-    for _ in range(n):
-        for ax,sh in((0,1),(0,-1),(1,1),(1,-1)):
-            m2=np.roll(mask,sh,ax); a=np.roll(im,sh,ax); f=m2&~mask; im[f]=a[f]; mask|=f
-    return im
+from parts_raster import raster,spread
 def bake(sex,size=2048):
     A=kin(sex,dict(panther='leopard',wolf='grey',fox='red')[KIN],n=10,p={},probe=True); D=A['G']['D']; uv=D['body_uv'].astype(float); lv=D['body_lv']; tr,own,B=raster(uv,D['body_ls'],size); on=own>=0; t=lv[tr[own[on]]]; b=B[on]; g=lambda q:(q[t]*(b[...,None] if q.ndim>1 else b)).sum(1)
     Q=g(A['P0']); C=A['P0'][A['ci']]; out=np.zeros((size,size,4),'f4')

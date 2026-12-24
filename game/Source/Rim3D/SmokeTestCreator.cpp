@@ -1162,10 +1162,16 @@ namespace
 		}
 	}
 
+	/** Scales grow no hair anywhere, whatever the person had before (docs/design/kin.md). */
+	bool CreatorHairless(const FCreatorPerson& P)
+	{
+		return Kins[FMath::Clamp(P.Kin.Kin, 0, KinCount - 1)].bScales;
+	}
+
 	/** Hair on the forearms and shins: the slider, or the usual for their sex. */
 	float CreatorBodyHair(const FCreatorPerson& P)
 	{
-		return P.BodyHair >= 0.0f ? P.BodyHair : (P.bFemale ? 0.06f : 0.55f);
+		return CreatorHairless(P) ? 0.0f : P.BodyHair >= 0.0f ? P.BodyHair : (P.bFemale ? 0.06f : 0.55f);
 	}
 
 	/** How much the veins show: thin, muscular and older people's more. */
@@ -1395,7 +1401,7 @@ namespace
 		Set(TEXT("PubicShort"), P.bShaved ? 0.0f : (1.0f - P.PubicLength) / 0.65f);
 		Set(TEXT("PubicStraight"), P.bShaved ? 0.0f : 1.0f - P.PubicCurl);
 		Set(TEXT("PubicStubble"), P.bShaved ? 1.0f : 0.0f);
-		Mesh->SetCustomPrimitiveDataFloat(4, P.Pubic == 0 ? 0.0f : P.PubicDensity);
+		Mesh->SetCustomPrimitiveDataFloat(4, P.Pubic == 0 || CreatorHairless(P) ? 0.0f : P.PubicDensity);
 		Mesh->SetCustomPrimitiveDataFloat(5, P.PubicCoverage);
 		Mesh->SetCustomPrimitiveDataFloat(12, P.Wet);  // MakeHumanArt's MhAddWetness on every material
 		if (UMakeHumanAnimInstance* Anim = Cast<UMakeHumanAnimInstance>(Mesh->GetAnimInstance()))
@@ -1714,7 +1720,7 @@ namespace
 			StrandHairAttach(Mesh, StrandHairFind(GroomName), Existing);
 		}
 		// Only the chosen hair style shows (none under strand hair).
-		const int32 Style = bGroom ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
+		const int32 Style = bGroom || CreatorHairless(P) ? 0 : (P.HairStyle >= 0 ? P.HairStyle : (P.bFemale ? 1 : 5));
 		const FCreatorHairStyle& Chosen = CreatorHairStyles[FMath::Clamp(Style, 0, CreatorHairStyleCount - 1)];
 		const FString Wig = CreatorHairWig(Chosen, Slots);
 		TArray<int32> WigSections;

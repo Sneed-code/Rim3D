@@ -1,4 +1,4 @@
-# Animal kin: panther-kin, wolf-kin and fox-kin
+# Animal kin: panther-kin, wolf-kin, fox-kin and lizard-kin
 
 sneed, 2026-12-23: "wolf-kin, panther-kin"; "furry all over"; women "very short fur (like a fine texture)" and a shorter muzzle in an
 anime style, men may have a heavier, more animal head; "furries would have underlying different skin tones"; "same bones different
@@ -29,6 +29,9 @@ heads on the fattest and most muscular bodies (`builds.py` first, with MakeHuman
 **Motion:** the parts follow the body's own skeleton, so locks and tail jiggle and swing with the settings every pawn has; nothing is special to kin.
 
 **Outline:** the near mesh of the bodies (`mh_smooth.py`) rounds the head as it does every pawn's; longer hair at the cheeks, nape, elbows and calves breaks it up.
+
+**Headgear** on an animal's head keeps its own shape (`fitted` in `mh_kin.py`): one stretch, turn and shift for the whole piece, a little larger where
+skin would come through. Other clothes go along point by point. Horn and ears lie down under it (`KinEarsFlat`).
 
 Under clothes the locks are cut by the body's cover sheet, read at each lock's root. Gloves hide the claws, shoes the feet's, a closed
 helmet the head, a bulky suit all of it (`UpdateKinCover`).
@@ -69,6 +72,25 @@ sneed, 2026-12-23: "i assume furry emotes will work?"
   (`moveEars`, numbers under `ears`), shapes `KinEarBackL/R` on the parts (the foot of the ear stays put), `SetTailMood` on the tail's swish.
   The creator's expressions lay the ears by `animalEarsFor`.
 - `faces.py` then `FACES=faces/all.json ... tongue_film.py` draws all 39 (27 made, 12 captured) on a kin: do it after any change to a head.
+
+## Scales: the lizard-kin
+
+sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go over it as a skin tone". A kin like the others (row 4 of `Kins`,
+`bScales`), with these differences:
+
+- **The body is the pawn's own**, not reshaped: no `KinLizardBody`. Head, hands (`KinLizardHands`: broader fingertips with claws) and feet
+  (`KinLizardFeet`) are shapes. No hair of any kind (`CreatorHairless`), fur locks, whiskers or outer ears; an eardrum lies in the skin.
+- **Head** (`lizd.py`): the pawn's head points laid on a scanned living agama lizard, half of them within about half a millimetre. Long mouth line,
+  heavy brow, nostrils high on the snout. The eyes look 42 (woman) or 44 (man) degrees outwards; looking about turns the iris from there.
+- **Scales** (`lizard.py`): about 88,000 on a woman, 92,000 on a man, each one placed by rule: size, height, overlap and direction come from where it is on the
+  body (broad keeled plates on back and outer limbs, a finer belly, beads on face, eyelids and at every joint). They are painted, not modelled: one
+  4096 sheet per body, `T_KinLizardScales_<body>` (R a number per scale, G height, 1 = 0.2 cm, B light), read by the same skin material
+  with `KinScales` 1. `KinCoat` holds the markings as for a wolf: each scale takes one colour or the other, as a hair does.
+- **Horn** (part kind 8): crest from crown to nape, spikes behind the jaw, a comb down the tail, in the colour of the scales they stand on.
+- **Tail:** heavy at the root, on the tail bones all kin use, with the tile `KinScales.png` (made by `build_parts.py`).
+- **Tongue:** dark, narrow and forked, same poses and rules. Teeth: small, and none may poke through the closed lips (`within`).
+- **Colours:** green, sand, black (red eyes) and rainbow agama (slate blue with a rust head). Pupil: a tall slit that opens in the dark.
+- Make the raw files: `KIN=lizard python3 lizard.py <folder>` (about a minute a body), then `preview.sh` as for every kin.
 
 ## Tongue
 
@@ -114,5 +136,6 @@ sneed approved were drawn hair by hair on the smooth shape, and the game's versi
 
 - Leopard: Fab Standard licence. Shapes made from it are for the game, **never in this public repo**.
 - Dog head for the wolf: "Police Dog" by Chenchanchong, CC BY 4.0 (credit needed).
+- Lizard: "Model 59B - Sling tailed Agama - Mesh only" by DigitalLife3D (sketchfab.com), a scan of a living animal, CC BY 4.0 (credit needed).
 - Fox: "FOX - Realistic 3D Model (demo)" by WildMesh 3D, **CC BY-NC 4.0: private use only**. Before the game (or another one with fox-kin) is sold or
   shared, fit the head to another real fox: `foxn.py` prepares the model, the marked points are in `kinfit.py`; the rest is made from them.
