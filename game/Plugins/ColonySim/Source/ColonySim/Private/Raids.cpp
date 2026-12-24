@@ -3025,18 +3025,27 @@ void RaidSystem::thinkAlarm() {
     const std::vector<Entity>& danger = hostiles;
     const bool strayOnly = !state_.manual && !danger.empty() &&
                             std::all_of(danger.begin(), danger.end(), [&](Entity e) { return reg.any_of<SitePost, Animal>(e); });
-    const auto farFrom = [&](Entity pawn) {
+    const auto farFrom = [&](Entity pawn, float radius) {
         const Position& at = reg.get<Position>(pawn);
         return std::none_of(danger.begin(), danger.end(), [&](Entity e) {
             const Position& p = reg.get<Position>(e);
-            return !apartUnderground(p.level, at.level) && raidDist(p.x, p.y, at.x, at.y) <= rules_.sightRange;
+            return !apartUnderground(p.level, at.level) && raidDist(p.x, p.y, at.x, at.y) <= (reg.all_of<Animal>(e) ? radius : rules_.sightRange);
         });
+    };
+    // Whoever would only run from an animal works on until it is really close, and so does whoever is on its way to somebody
+    // hurt. One beetle left in the lair, 60 m from the wounded, sent everybody who came to help them back to the shelter, let
+    // them go, and sent them back again, for hours, until four had bled to death (soak, 50 people, 500 seed 504 day 0).
+    const auto calledFrom = [&](Entity pawn) {
+        const Worker* w = reg.try_get<Worker>(pawn);
+        const bool helping = w != nullptr && (w->job.type == JobType::TendPatient || w->job.type == JobType::Rescue);
+        const bool up = reg.all_of<Fighter>(pawn);
+        return !up && (helping || alarmRole(pawn) == DefenseRole::Shelter) ? rules_.keepWorkingRadius : rules_.sightRange;
     };
     for (const Entity pawn : ours) {
         if (!reg.all_of<Colonist>(pawn) || reg.all_of<PlayerControl>(pawn)) {
             continue;
         }
-        if (strayOnly && farFrom(pawn)) {
+        if (strayOnly && farFrom(pawn, calledFrom(pawn))) {
             if (const Fighter* f = reg.try_get<Fighter>(pawn); f != nullptr && f->defending) {
                 fighters_.standDown(pawn);
             }
@@ -3106,6 +3115,26 @@ bool RaidSystem::excusedToEat(Entity pawn) const {
     return true;
 }
 
+// The role it answers the alarm in: its plan's, else to the shelter or to the line by what it has in its hands.
+DefenseRole RaidSystem::alarmRole(Entity pawn) const {
+    const entt::registry& reg = things_.registry();
+    const FightResponse response = fighters_.responseOf(pawn);
+    const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
+    DefenseRole role = plan != nullptr ? plan->role : DefenseRole::Defender;
+    if (role == DefenseRole::Medic || role == DefenseRole::Firefighter) {
+        return role;
+    }
+    // A colonist with no plan of its own and nothing in its hands runs for shelter instead of punching a wolf
+    // (RimWorld's default hostility response: an unarmed colonist flees); an armed one defends.
+    if (plan == nullptr) {
+        const Gear* gear = reg.try_get<Gear>(pawn);
+        if ((gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) && response != FightResponse::Fists) {
+            role = DefenseRole::Shelter;
+        }
+    }
+    return FighterSystem::fleeResponse(response) ? DefenseRole::Shelter : role;  // Flee: it runs whatever its defense role
+}
+
 // What one colonist does while the alarm is on, by its role.
 void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
     entt::registry& reg = things_.registry();
@@ -3126,20 +3155,9 @@ void RaidSystem::callUp(Entity pawn, const std::vector<Entity>& spotted) {
         return;  // a gun's crew stays at its post (docs/design/artillery.md)
     }
     const DefensePlan* plan = reg.try_get<DefensePlan>(pawn);
-    DefenseRole role = plan != nullptr ? plan->role : DefenseRole::Defender;
+    const DefenseRole role = alarmRole(pawn);
     if (role == DefenseRole::Medic || role == DefenseRole::Firefighter) {
         return;  // FieldCare gives it its duty, and calls it to fight only when an enemy comes close (field-care.md)
-    }
-    // A colonist with no plan of its own and nothing in its hands runs for shelter instead of punching a wolf
-    // (RimWorld's default hostility response: an unarmed colonist flees); an armed one defends.
-    if (plan == nullptr) {
-        const Gear* gear = reg.try_get<Gear>(pawn);
-        if ((gear == nullptr || gear->weapon == kNoEntity || !reg.valid(gear->weapon)) && response != FightResponse::Fists) {
-            role = DefenseRole::Shelter;
-        }
-    }
-    if (FighterSystem::fleeResponse(response)) {
-        role = DefenseRole::Shelter;  // Flee: it runs for shelter whatever its defense role
     }
     const Position& pos = reg.get<Position>(pawn);
     if (role == DefenseRole::KeepWorking) {

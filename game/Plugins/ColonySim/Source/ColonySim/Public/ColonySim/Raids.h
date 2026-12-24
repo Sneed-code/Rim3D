@@ -667,6 +667,7 @@ private:
     void thinkAlarm();
     void thinkAdaptation();
     void setAlarm(bool on, const char* why);
+    DefenseRole alarmRole(Entity pawn) const;
     void callUp(Entity pawn, const std::vector<Entity>& spotted);
     CellPos defensePoint(Entity pawn, const DefensePlan* plan);
     CellPos shelterCell(Entity pawn);
