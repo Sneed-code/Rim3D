@@ -13,9 +13,11 @@ Design: `docs/design/plant-library.md`.
 
 **On the PC, before its test**
 
-1. Copy the new `PlantLibrary` (meshes and textures, Fab licence, never in Git) over `<Rim3D_Codex>/PlantLibrary`. The branches before this one use the old copy.
+1. Copy `<Rim3D_Codex>/_cloud/dwphya/PlantLibrary_new` (the 935 changed files; Fab licence, never in Git) over `<Rim3D_Codex>/PlantLibrary`. Not earlier: the branches before this one use the old models.
 2. Art steps `foliage-materials`, then `plant-art`.
 3. Smokes `load` and `animals`; look at the forest's edge from 2 m, 10 m and the landing.
+
+Cloud tests: all 46 pass, `check_defs` and `uecheck` too (the dressing stopwatch test only with the machine quiet).
 
 **Only the PC can prove**
 
