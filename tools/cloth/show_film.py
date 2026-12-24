@@ -84,7 +84,7 @@ def film_people(which, folder, first, last, step):
     if pictures:  # (the empty scene forgot them)
         pictures = [(0, painted(body, part, [], 0.0, name="d0")), (50, painted(body, part, marks[:1], 0.0, name="d1")), (57, painted(body, part, marks[:2], 0.0, name="d2")),
                     (91, painted(body, part, marks, 0.0, name="d3"))]
-    old = people_film.Dressed(body, 2)
+    old = people_film.Dressed(body, 1)
     new = people_film.Dressed(body, 2)
     moves = people.move([(body, frames)], name=which + str(first), **scene)[0]
     aside = 0.55 if which == "hit" else 0.72

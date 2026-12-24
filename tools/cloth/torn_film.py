@@ -186,8 +186,11 @@ def stage(width, height, samples):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces = samples, True, 3
+    sc.cycles.samples, sc.cycles.use_denoising, sc.cycles.max_bounces = samples, True, 2
     sc.render.use_persistent_data = True
+    sc.cycles.denoising_prefilter, sc.cycles.denoising_quality = "FAST", "BALANCED"
+    sc.cycles.use_adaptive_sampling, sc.cycles.debug_use_spatial_splits = False, False
+    sc.cycles.debug_bvh_type = "DYNAMIC_BVH"
     sc.render.resolution_x, sc.render.resolution_y = width, height
     sc.render.image_settings.file_format, sc.render.image_settings.quality = "JPEG", 93
     sc.view_settings.view_transform, sc.view_settings.look = "AgX", "AgX - Medium High Contrast"
