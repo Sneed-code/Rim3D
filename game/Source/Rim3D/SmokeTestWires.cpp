@@ -47,6 +47,7 @@ namespace
 
 void USmokeTestSubsystem::BuildWiresPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FWiresSmokeState> State = MakeShared<FWiresSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Wires = [this]() { return GetWorld()->GetSubsystem<UWireSubsystem>(); };

@@ -41,6 +41,7 @@ namespace
 		colony::Entity Horse = colony::kNoEntity;
 		colony::Entity Lead = colony::kNoEntity;
 		TArray<colony::Entity> Riders;
+		TMap<uint32, FVector> LastHip;  // each rider's seat a frame ago
 		TArray<colony::Entity> Giants;  // a rider, its animal, a rider, its animal
 		float TopSpeed = 0.0f;
 		double WorstGap = 0.0;
@@ -56,6 +57,7 @@ namespace
 
 void USmokeTestSubsystem::BuildRidingPhases()
 {
+	// No MaxPhaseStep: the big animals' phase must stay under the 3 s after which an idle rider gets off.
 	const TSharedRef<FRidingSmokeState> State = MakeShared<FRidingSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Aim = [this, Bridge](colony::Entity Who, float ZoomNotches)
@@ -91,7 +93,13 @@ void USmokeTestSubsystem::BuildRidingPhases()
 		State->MostTwist = FMath::Max(State->MostTwist, FMath::Abs(FMath::FindDeltaAngleDegrees(static_cast<float>(Seat.Frame.Rotator().Yaw), static_cast<float>(Actor->GetActorRotation().Yaw))));
 		if (const USkeletalMeshComponent* Body = Actor->GetMakeHumanMesh(); Body && Body->GetBoneIndex(TEXT("pelvis")) != INDEX_NONE)
 		{
-			State->WorstGap = FMath::Max(State->WorstGap, FVector::Dist(Body->GetSocketLocation(TEXT("pelvis")), Seat.Hip));
+			// The body may have been drawn before this frame's step: then it sits where the seat was a frame ago. At a gallop that is
+			// half a metre at 30 frames a second.
+			const FVector Hips = Body->GetSocketLocation(TEXT("pelvis"));
+			const uint32 Key = static_cast<uint32>(entt::to_integral(Who));
+			const FVector* const Before = State->LastHip.Find(Key);
+			State->WorstGap = FMath::Max(State->WorstGap, FMath::Min(FVector::Dist(Hips, Seat.Hip), Before ? FVector::Dist(Hips, *Before) : UE_BIG_NUMBER));
+			State->LastHip.Add(Key, Seat.Hip);
 		}
 	};
 

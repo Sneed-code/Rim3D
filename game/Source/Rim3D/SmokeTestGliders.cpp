@@ -39,6 +39,7 @@ namespace
 
 void USmokeTestSubsystem::BuildGliderPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FGliderSmokeState> State = MakeShared<FGliderSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Gliders = [this]() { return GetWorld()->GetSubsystem<UGliderSubsystem>(); };

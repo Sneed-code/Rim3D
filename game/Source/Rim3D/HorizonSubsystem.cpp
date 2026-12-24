@@ -1,6 +1,5 @@
 #include "HorizonSubsystem.h"
 
-#include "Async/Async.h"
 #include "Async/ParallelFor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -19,6 +18,7 @@
 #include "JoinedPictures.h"
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
+#include "WorkPool.h"
 
 #include "ColonySim/Areas.h"
 #include "ColonySim/Map.h"
@@ -916,7 +916,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		int64 I, J;
 		HorUnkey(Key, Level, I, J);
 		StaleTiles.Remove(Key);
-		PendingTiles.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
+		PendingTiles.Add(Key, RimWork::Run([L, S, Level, I, J, bTex, bWater]() { return HorBuildTile(*L, *S, Level, I, J, bTex, bWater); }));
 	}
 	// Nearest the camera first, so a fast flight has what is under it before what is far off.
 	const auto BlockAway = [&Camera](uint64 Key)
@@ -940,7 +940,7 @@ void UHorizonSubsystem::Refresh(bool bBlocking)
 		const double CX = Camera.X;
 		const double CY = Camera.Y;
 		StaleBlocks.Remove(Key);
-		PendingBlocks.Add(Key, Async(EAsyncExecution::ThreadPool, [L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
+		PendingBlocks.Add(Key, RimWork::Run([L, S, KindList, Flags, I, J, CX, CY]() { return HorBuildBlock(*L, *S, *KindList, I, J, (Flags & 1) != 0, CX, CY); }));
 	}
 }
 

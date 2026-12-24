@@ -55,6 +55,7 @@ namespace
 
 void USmokeTestSubsystem::BuildStarshipPhases()
 {
+	MaxPhaseStep = 0.1f;  // a frozen frame must not use up a short phase
 	const TSharedRef<FStarshipSmokeState> State = MakeShared<FStarshipSmokeState>();
 	const auto Bridge = [this]() { return GetWorld()->GetSubsystem<USimSubsystem>(); };
 	const auto Ship = [this]() { return GetWorld()->GetSubsystem<UStarshipSubsystem>(); };
