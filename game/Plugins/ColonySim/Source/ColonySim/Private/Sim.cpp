@@ -26,6 +26,7 @@
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/DeepResources.h"
 #include "ColonySim/Designations.h"
@@ -951,6 +952,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     prisoners_->setRooms(rooms_.get());
     trade_ = std::make_unique<TradeSystem>(*things_, map_, *combat_, *fighters_, *health_, *jobs_, *raids_, *defs_, time_, rng_, settings.seed);
     trade_->setEventLog(&events_);
+    if (world_ && !settings.world.visit) {  // the colony's: other maps are given it (makeOtherMap)
+        economy_ = std::make_unique<Economy>(*world_, *defs_, settings.seed, time_.day());
+        economy_->setSwing([this] { return quests_ ? quests_->tuned("economy.swing", 1.0f) : 1.0f; });
+        trade_->setEconomy(economy_.get(), world_->startTile());
+    }
     if (city_) {  // its people keep to the crowd places round the square
         std::vector<CellPos> places;
         for (const CrowdPlace& p : city_->places) {
@@ -4671,6 +4677,12 @@ void Sim::stepOnce(bool keepEvents, int tick) {
                 surgery_->planFreeLimbs(pawn);
             }
         }
+        if (economy_ && time_.day() > economy_->state().day) {
+            SimLap lap(profile_, "economy");
+            economy_->step(time_.day(), razedTiles_, std::any_of(otherMaps_.begin(), otherMaps_.end(), [](const OtherMap& m) {
+                return m.sim->trains() != nullptr && m.sim->trains()->blocked();
+            }));
+        }
         { SimLap lap(profile_, "trade"); trade_->step(events_); }
         if (towns_) {
             SimLap lap(profile_, "towns");
@@ -7193,6 +7205,9 @@ uint64_t Sim::stateHash() const {
     lair_->hashState(h);
     allies_->hashState(h);
     trade_->hashState(h);
+    if (economy_) {
+        economy_->hashState(h);
+    }
     arena_->hashState(h);
     quests_->hashState(h);
     ship_->hashState(h);

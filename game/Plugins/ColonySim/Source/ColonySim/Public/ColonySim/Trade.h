@@ -16,6 +16,7 @@
 namespace colony {
 
 class CombatSystem;
+class Economy;
 class FighterSystem;
 class HealthSystem;
 class JobSystem;
@@ -188,6 +189,8 @@ struct COLONY_API TradeRules {
     int leaveTimeoutSeconds = 21600;     // pawns still on the map this long after leaving are gone
     int dropRadius = 6;                  // goods are put down within this many cells of the spot
     float settlementDiscount = 0.02f;    // trading at a settlement adds this to the price improvement (RimWorld wiki)
+    float stockShareMin = 0.25f;        // ours: how far a full or an empty town changes what its traders bring
+    float stockShareMax = 1.5f;
     float settlementRestockDays = 30.0f; // a settlement's trader rolls its stock again this often (recalled from RimWorld)
     // The comms console's caravan request (TradeRules.comms; wiki: an ally only, 19 goodwill, 4 days between).
     float requestGoodwillCost = 19.0f;
@@ -365,8 +368,33 @@ public:
     float priceImprovement(Entity negotiator) const;
     // Whether this visit's trader takes `def` from the colony.
     bool accepts(const Visit& visit, const Def& def) const;
-    // The price of one unit: what the colony pays a trader for it (`colonyBuys`), or gets (not rounded).
+    // The usual price of one unit: what the colony pays a trader for it (`colonyBuys`), or gets (not rounded). Nobody
+    // pays more for a thing than they would sell it for.
     float unitPrice(const Def& def, bool colonyBuys, float improvement) const;
+    // The living economy (Economy.h): whose prices this map's traders ask, and the world tile the map is. Null: prices
+    // never move. The economy is the colony's, whatever map this is.
+    void setEconomy(Economy* economy, int tile) {
+        economy_ = economy;
+        tile_ = tile;
+    }
+    const Economy* economy() const { return economy_; }
+    // The town a visit's prices are those of: a settlement's own, for a caravan the one it set out from, for a ship what
+    // the ships overhead deal in. Below 0 without an economy.
+    int townOf(const Visit& visit) const;
+    // The share this visit's trader takes off for `negotiator`: priceImprovement and a settlement's discount.
+    float improvementWith(const Visit& visit, Entity negotiator) const;
+    // What a deal comes to before it is rounded, a silver amount a line: selling fills the trader's town and buying empties it,
+    // so the more of a thing changes hands the worse its price gets. The lines must name goods that have a value.
+    struct Quote {
+        double buyTotal = 0.0;
+        double sellTotal = 0.0;
+        std::vector<double> buy;   // as the lines given
+        std::vector<double> sell;
+    };
+    Quote quote(const Visit& visit, float improvement, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell) const;
+    // One unit now, with the town's prices, and which way they lean: 1 dearer than usual, -1 cheaper; `why` in a few words.
+    float priceNow(const Visit& visit, const Def& def, bool colonyBuys, float improvement) const;
+    int priceArrow(const Visit& visit, const Def& def, std::string& why) const;
     // The trade, as the TradeCommand does it. The colony buys `buy` from the trader's stock and sells `sell` from what lies
     // on the map; the difference is paid in silver items (a trader with less silver than it owes takes the goods that are
     // left over for nothing). All or nothing. `negotiator` is a colonist of the player.
@@ -482,10 +510,11 @@ private:
     std::string orbitalBlocker(Entity negotiator) const;
     bool builtAndRunning(Entity building) const;
     void arriveRequested();
-    std::vector<std::string> wordsOf(const Def& def) const;
     float sellFactor(const Def& def) const;
     void emit(EventType type, uint32_t visit, Entity thing, float amount, const std::string& message) const;
 
+    Economy* economy_ = nullptr;
+    int tile_ = -1;
     Things& things_;
     Map& map_;
     CombatSystem& combat_;

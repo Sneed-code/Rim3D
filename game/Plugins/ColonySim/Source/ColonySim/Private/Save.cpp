@@ -33,6 +33,7 @@
 #include "ColonySim/Commands.h"
 #include "ColonySim/DangerMap.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Departments.h"
 #include "ColonySim/Drugs.h"
 #include "ColonySim/Doors.h"
@@ -882,6 +883,7 @@ struct SaveData {
     AllyState allies;                  // section "allies" (allies.md)
     std::vector<int> razedTiles;
     FastTravelState fastTravel;        // section "fastTravel" (fast-travel.md)
+    EconomyState economy;              // section "economy" (economy.md)
 };
 
 // ---- Archives ------------------------------------------------------------------------------
@@ -6678,6 +6680,41 @@ void saveSections(Ar& ar, SaveData& d) {
                        "the save file has a bad fast travel point");
         });
     });
+    ar.section("economy", 1, [&] {  // what the towns have in store and on the road (docs/design/economy.md)
+        EconomyState& s = d.economy;
+        ar.value("day", s.day);
+        ar.list("markets", s.towns, [&](EconomyTown& t) {
+            ar.value("tile", t.tile);
+            ar.value("gone", t.gone);
+            ar.list("shelves", t.shelves, [&](EconomyShelf& shelf) {
+                ar.value("stock", shelf.stock);
+                ar.value("push", shelf.push);
+                ar.value("cause", shelf.cause);
+                ar.value("from", shelf.from);
+                ar.require(static_cast<int>(shelf.cause) <= static_cast<int>(PriceCause::Raided) && shelf.stock >= 0.0f, "the save file has a bad store in a town");
+            });
+        });
+        ar.list("troubles", s.troubles, [&](EconomyTrouble& t) {
+            ar.value("town", t.town);
+            ar.value("kind", t.kind);
+            ar.value("by", t.by);
+            ar.value("until", t.until);
+        });
+        ar.list("freight", s.freight, [&](EconomyFreight& f) {
+            ar.value("from", f.from);
+            ar.value("to", f.to);
+            ar.value("train", f.train);
+            ar.value("arrives", f.arrives);
+            ar.list("goods", f.goods, [&](std::pair<int32_t, float>& g) {
+                ar.value("good", g.first);
+                ar.value("amount", g.second);
+            });
+        });
+        ar.list("news", s.news, [&](EconomyNews& n) {
+            ar.value("day", n.day);
+            ar.text("text", n.text);
+        });
+    });
     // New sections go here, at the end.
 }
 
@@ -8661,6 +8698,9 @@ SaveData SimSaveAccess::collect(const Sim& sim) {
     std::sort(d.devSpawned.begin(), d.devSpawned.end());
     d.dev = sim.dev_;
     d.fastTravel = sim.fastTravel_;
+    if (sim.economy_) {
+        d.economy = sim.economy_->state();
+    }
     d.roads = sim.roads_->save();
     d.wires = sim.wires_->save();
     {
@@ -9212,6 +9252,7 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
             return false;
         }
         loaded.sim->trade_->setGoodwillOwner(sim.trade_.get());
+        loaded.sim->trade_->setEconomy(sim.economy_.get(), m.tile);
         loaded.sim->shareStarshipDeck(sim);
         loaded.sim->shareThreat(sim);
         loaded.sim->talents_->setStoryGate([quests = sim.quests_.get()](const std::string& chapter) { return quests->storyDone(chapter); });
@@ -9384,6 +9425,9 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
         }
     }
     sim.fastTravel_ = std::move(d.fastTravel);
+    if (sim.economy_ && !sim.economy_->restore(std::move(d.economy), error)) {
+        return false;
+    }
     sim.shareDevOptions();
     {
         entt::registry& godReg = sim.things_->registry();

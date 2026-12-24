@@ -6,6 +6,7 @@
 #include "ColonySim/Combat.h"
 #include "ColonySim/Construction.h"
 #include "ColonySim/Defs.h"
+#include "ColonySim/Economy.h"
 #include "ColonySim/Fighters.h"
 #include "ColonySim/Hash.h"
 #include "ColonySim/Health.h"
@@ -1185,6 +1186,7 @@ void TradeSystem::rollStock(Visit& visit) {
     const double silverMin = traderDef->number("silver.0", 0.0);
     const double silverMax = std::max(silverMin, traderDef->number("silver.1", silverMin));
     visit.silver = static_cast<int>(std::round(silverMin + rng_.unit() * (silverMax - silverMin)));
+    const int town = townOf(visit);
     for (size_t i = 0; i < traderDef->count("stock"); ++i) {
         const std::string at = "stock." + std::to_string(i);
         const std::string thing = traderDef->text((at + ".thing").c_str());
@@ -1194,7 +1196,11 @@ void TradeSystem::rollStock(Visit& visit) {
         if (thingDef == nullptr || thingDef->number("stats.marketValue", 0.0) <= 0.0) {
             continue;  // a thing the game doesn't have yet is skipped (the kind's list is written ahead of the items)
         }
-        const int count = lo + static_cast<int>(rng_.below(static_cast<uint32_t>(hi - lo + 1)));
+        int count = lo + static_cast<int>(rng_.below(static_cast<uint32_t>(hi - lo + 1)));
+        if (count > 0 && town >= 0) {  // a town short of it has little to spare, one full of it brings more
+            const float share = std::clamp(economy_->fill(town, economy_->goodOf(*thingDef)), rules_.stockShareMin, rules_.stockShareMax);
+            count = std::max(1, static_cast<int>(std::lround(static_cast<float>(count) * share)));
+        }
         if (count > 0) {
             tradeAddStock(visit.stock, thing, count);
         }
@@ -1667,48 +1673,9 @@ float TradeSystem::priceImprovement(Entity negotiator) const {
     return std::clamp(improvement, rules_.improvementFloor, rules_.improvementCap);
 }
 
-std::vector<std::string> TradeSystem::wordsOf(const Def& def) const {
-    std::vector<std::string> words;
-    for (size_t i = 0; i < def.count("thingCategories"); ++i) {
-        words.push_back(def.textAt("thingCategories", i));
-    }
-    if (tradeHas(words, "FoodRaw") || tradeHas(words, "PreparedFood")) {
-        words.push_back("Foods");
-    }
-    if (tradeHas(words, "Leathers")) {
-        words.push_back("Textiles");
-    }
-    if (tradeHas(words, "BodyPartsArtificial")) {
-        words.push_back("Bionics");
-    }
-    if (def.has("apparel")) {
-        words.push_back("Apparel");
-    }
-    if (def.has("equipmentType") || def.has("tools") || def.has("verbs")) {
-        words.push_back("Weapons");
-    }
-    if (def.has("stuffProps")) {
-        words.push_back("Stuff");
-        for (size_t i = 0; i < def.count("stuffProps.categories"); ++i) {
-            const std::string category = def.textAt("stuffProps.categories", i);
-            if (category == "Metallic") {
-                words.push_back("Metals");
-            } else if (category == "Fabric" || category == "Leathery") {
-                words.push_back("Textiles");
-            }
-        }
-    }
-    if (def.defName() == "ComponentSpacer") {
-        words.push_back("AdvancedComponents");
-    }
-    std::sort(words.begin(), words.end());
-    words.erase(std::unique(words.begin(), words.end()), words.end());
-    return words;
-}
-
 float TradeSystem::sellFactor(const Def& def) const {
     float factor = 1.0f;
-    for (const std::string& word : wordsOf(def)) {
+    for (const std::string& word : tradeWords(def)) {
         const auto it = rules_.sellCategoryFactors.find(word);
         if (it != rules_.sellCategoryFactors.end()) {
             factor *= it->second;
@@ -1728,7 +1695,7 @@ bool TradeSystem::accepts(const Visit& visit, const Def& def) const {
     if (kind == nullptr) {
         return false;
     }
-    const std::vector<std::string> words = wordsOf(def);
+    const std::vector<std::string> words = tradeWords(def);
     if (kind->flag("refusesRawPlants") && tradeHas(words, "PlantFoodRaw")) {
         return false;
     }
@@ -1745,7 +1712,79 @@ float TradeSystem::unitPrice(const Def& def, bool colonyBuys, float improvement)
     if (colonyBuys) {
         return value * rules_.colonyBuysAt * (1.0f - improvement);
     }
-    return value * rules_.colonySellsAt * sellFactor(def) * (1.0f + improvement);
+    return std::min(value * rules_.colonySellsAt * sellFactor(def) * (1.0f + improvement), value * rules_.colonyBuysAt * (1.0f - improvement));
+}
+
+int TradeSystem::townOf(const Visit& visit) const {
+    if (economy_ == nullptr || !economy_->rules().present) {
+        return Economy::kNoTown;
+    }
+    if (visit.kind == VisitKind::Orbital) {
+        return economy_->orbit();
+    }
+    return visit.kind == VisitKind::Settlement ? economy_->townAt(tile_) : economy_->townOf(visit.faction, tile_);
+}
+
+float TradeSystem::improvementWith(const Visit& visit, Entity negotiator) const {
+    // A settlement gives a little better prices (RimWorld's settlement price improvement offset).
+    const float improvement = priceImprovement(negotiator);
+    return visit.kind == VisitKind::Settlement ? std::min(rules_.improvementCap, improvement + rules_.settlementDiscount) : improvement;
+}
+
+TradeSystem::Quote TradeSystem::quote(const Visit& visit, float improvement, const std::vector<TradeLine>& buy, const std::vector<TradeLine>& sell) const {
+    Quote out;
+    const int town = townOf(visit);
+    std::map<int, float> in;  // what each kind of goods the colony hands over is worth, and what it takes away
+    std::map<int, float> away;
+    const auto worth = [&](const TradeLine& l, std::map<int, float>& sum) {
+        const Def* def = defs_.find("Things", l.thing);
+        if (def != nullptr && town >= 0) {
+            sum[economy_->goodOf(*def)] += static_cast<float>(def->number("stats.marketValue", 0.0)) * static_cast<float>(l.count);
+        }
+    };
+    for (const TradeLine& l : sell) {
+        worth(l, in);
+    }
+    for (const TradeLine& l : buy) {
+        worth(l, away);
+    }
+    // The colony's goods come in first, then its purchases go out: both along one price curve (Economy::factorOver).
+    const auto line = [&](const TradeLine& l, bool buying) {
+        const Def* def = defs_.find("Things", l.thing);
+        if (def == nullptr) {
+            return 0.0;
+        }
+        float factor = 1.0f;
+        if (town >= 0) {
+            const int good = economy_->goodOf(*def);
+            factor = buying ? economy_->factorOver(town, good, in[good], -away[good]) : economy_->factorOver(town, good, 0.0f, in[good]);
+        }
+        return static_cast<double>(unitPrice(*def, buying, improvement)) * static_cast<double>(factor) * l.count;
+    };
+    for (const TradeLine& l : sell) {
+        out.sell.push_back(line(l, false));
+        out.sellTotal += out.sell.back();
+    }
+    for (const TradeLine& l : buy) {
+        out.buy.push_back(line(l, true));
+        out.buyTotal += out.buy.back();
+    }
+    return out;
+}
+
+float TradeSystem::priceNow(const Visit& visit, const Def& def, bool colonyBuys, float improvement) const {
+    const int town = townOf(visit);
+    return unitPrice(def, colonyBuys, improvement) * (town >= 0 ? economy_->factor(town, economy_->goodOf(def)) : 1.0f);
+}
+
+int TradeSystem::priceArrow(const Visit& visit, const Def& def, std::string& why) const {
+    const int town = townOf(visit);
+    if (town < 0) {
+        return 0;
+    }
+    const int good = economy_->goodOf(def);
+    why = economy_->reason(town, good);
+    return economy_->arrow(town, good);
 }
 
 int TradeSystem::takeFromMap(const std::string& thing, int count, const std::vector<CellPos>* cells) {
@@ -1857,10 +1896,7 @@ bool TradeSystem::trade(uint32_t visitId, Entity negotiator, const std::vector<T
         beacon = beaconCells();
         from = &beacon;
     }
-    // A settlement gives a little better prices (RimWorld's settlement price improvement offset).
-    const float improvement = visit->kind == VisitKind::Settlement
-                                  ? std::min(rules_.improvementCap, priceImprovement(negotiator) + rules_.settlementDiscount)
-                                  : priceImprovement(negotiator);
+    const float improvement = improvementWith(*visit, negotiator);
 
     // Merge the lines by thing and check each.
     std::vector<TradeLine> buys;
@@ -1879,8 +1915,6 @@ bool TradeSystem::trade(uint32_t visitId, Entity negotiator, const std::vector<T
         }
         tradeAddStock(sells, l.thing, l.count);
     }
-    double buyTotal = 0.0;
-    double sellTotal = 0.0;
     for (const TradeLine& l : buys) {
         const Def* def = defs_.find("Things", l.thing);
         if (def == nullptr || def->number("stats.marketValue", 0.0) <= 0.0 || l.thing == "Silver") {
@@ -1893,7 +1927,6 @@ bool TradeSystem::trade(uint32_t visitId, Entity negotiator, const std::vector<T
             error = "the trader hasn't " + std::to_string(l.count) + " of " + def->label();
             return false;
         }
-        buyTotal += static_cast<double>(unitPrice(*def, true, improvement)) * l.count;
     }
     for (const TradeLine& l : sells) {
         const Def* def = defs_.find("Things", l.thing);
@@ -1906,11 +1939,11 @@ bool TradeSystem::trade(uint32_t visitId, Entity negotiator, const std::vector<T
                     (from != nullptr ? " by a trade beacon" : "");
             return false;
         }
-        sellTotal += static_cast<double>(unitPrice(*def, false, improvement)) * l.count;
     }
     // Whole silver: the colony pays rounded up and is paid rounded down.
-    const int cost = static_cast<int>(std::ceil(buyTotal - 1e-4));
-    const int gain = static_cast<int>(std::floor(sellTotal + 1e-4));
+    const Quote deal = quote(*visit, improvement, buys, sells);
+    const int cost = static_cast<int>(std::ceil(deal.buyTotal - 1e-4));
+    const int gain = static_cast<int>(std::floor(deal.sellTotal + 1e-4));
     const int net = gain - cost;  // silver the trader owes the colony, or minus what the colony owes it
     int paid = 0;
     int surplus = 0;
@@ -1928,6 +1961,15 @@ bool TradeSystem::trade(uint32_t visitId, Entity negotiator, const std::vector<T
 
     // Do it.
     const CellPos dropAt = dropSpot(*visit);
+    if (const int town = townOf(*visit); town >= 0) {
+        for (const bool selling : {true, false}) {
+            for (const TradeLine& l : selling ? sells : buys) {
+                const Def& def = *defs_.find("Things", l.thing);
+                const float worth = static_cast<float>(def.number("stats.marketValue", 0.0)) * static_cast<float>(l.count);
+                economy_->dealt(town, economy_->goodOf(def), selling ? worth : -worth);
+            }
+        }
+    }
     for (const TradeLine& l : sells) {
         takeFromMap(l.thing, l.count, from);
         tradeAddStock(visit->stock, l.thing, l.count);
