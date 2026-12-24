@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/WorldSubsystem.h"
+#include "BeyondBodies.h"
 #include "ColonySim/Entity.h"
 
 #include "AircraftSubsystem.generated.h"
@@ -48,6 +49,8 @@ public:
 
 	/** The player rides, or a rideable machine is within reach: F is ours (get on or off), not the HandsOn hold's. */
 	bool WantsInteract() const;
+	/** A train stands within reach of the player's colonist, or it rides one (docs/design/railway.md "Riding"). */
+	bool IsByTrain() const { return bByTrain; }
 
 	// --- For the smoke test ---
 	int32 GetDrawn() const { return Machines.Num(); }
@@ -170,6 +173,15 @@ private:
 	TMap<FString, FMachineConfig> Configs;  // by def name
 	bool bConfigRead = false;
 	TMap<uint32, FMachine> Machines;
+	/** The same for the maps over the line (BeyondBodies.h); in Machines while they are drawn. */
+	TBeyondBodies<FMachine> BeyondMachines;
+	void OnCrossed(const FSimCrossing& Crossing);
+	/** Every machine of the map the bridge shows. */
+	void DrawShown(USimSubsystem& Source, float Delta);
+	/** A machine of the map the bridge shows. */
+	const FMachine* FindMachine(uint32 Id) const;
+	bool bMachinesSwapped = false;
+	FDelegateHandle CrossedHandle;
 	UPROPERTY()
 	TObjectPtr<AActor> Holder;
 	UPROPERTY()
@@ -183,4 +195,5 @@ private:
 	float DebugClock = 0.0f;
 	int32 MountsSent = 0;
 	bool bWantsInteract = false;
+	bool bByTrain = false;
 };

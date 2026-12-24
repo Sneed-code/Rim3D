@@ -32,11 +32,14 @@
 #include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
+#include "ColonySim/Trains.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogAircraftDraw, Log, All);
 
 namespace
 {
+	constexpr float AircraftTrainReachM = 2.4f;  // a little inside what the sim lets board from (SimTrainRide.cpp)
+
 	TAutoConsoleVariable<int32> GAircraftEnable(
 		TEXT("Aircraft.Enable"), 1, TEXT("1 draws the sim's flying machines (gunship, riding drone), 0 none."), ECVF_Default);
 	TAutoConsoleVariable<int32> GAircraftDebug(
@@ -88,10 +91,31 @@ void UAircraftSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	Bridge = Collection.InitializeDependency<USimSubsystem>();
+	if (USimSubsystem* const Source = Bridge.Get())
+	{
+		CrossedHandle = Source->OnCrossed.AddUObject(this, &UAircraftSubsystem::OnCrossed);
+	}
+}
+
+void UAircraftSubsystem::OnCrossed(const FSimCrossing& Crossing)
+{
+	// What stands or drives on either side of the line stays as it is drawn (docs/design/joined-world.md "Who is over the line").
+	const USimSubsystem* const Source = Bridge.Get();
+	if (Source && BuiltGeneration == static_cast<uint64>(Crossing.FromGeneration))
+	{
+		FSimCrossing Machinery = Crossing;
+		Machinery.Pawns.Reset();  // people's numbers, not machines'
+		BeyondMachines.Cross(Machines, Machinery);
+		BuiltGeneration = static_cast<uint64>(Source->GetSimGeneration());
+	}
 }
 
 void UAircraftSubsystem::Deinitialize()
 {
+	if (USimSubsystem* const Source = Bridge.Get())
+	{
+		Source->OnCrossed.Remove(CrossedHandle);
+	}
 	ClearAll();
 	if (Holder)
 	{
@@ -455,13 +479,34 @@ bool UAircraftSubsystem::GetRiderSeat(colony::Entity Rider, FRiderSeat& Out) con
 {
 	const USimSubsystem* Source = Bridge.Get();
 	const colony::AircraftView* Before = nullptr;
+	const colony::ThingView* const Aboard = Source ? Source->GetCurrentSnapshot().find(Rider) : nullptr;
+	if (Aboard && colony::rideOnTrain(Aboard->riding))
+	{
+		// In a railway carriage: where the train's seat is this frame, blended as URailwaySubsystem::MoveTrains does the cars.
+		const colony::TrainSystem* const Trains = Source->GetSim() ? Source->GetSim()->trains() : nullptr;
+		colony::TrainSeat Seat;
+		if (!Trains || !Trains->seatAt(Aboard->riding, Aboard->rideSeat, Seat))
+		{
+			return false;
+		}
+		const float Behind = (1.0f - Source->GetBlendAlpha()) / static_cast<float>(colony::kStepsPerRealSecondAt1x);
+		const FVector Along(Seat.pose.dirX, Seat.pose.dirY, Seat.pose.slope);
+		const FVector At = FVector(Seat.pose.x, Seat.pose.y, Seat.pose.z) - Along * (Seat.speed * Behind);
+		Out.Frame = FTransform((Seat.speed < 0.0f ? -Along : Along).Rotation(), Source->GetWorldOrigin() + At * 100.0);
+		Out.Hip = Out.Frame.GetLocation();
+		Out.FootL = Out.Frame.TransformPosition(FVector(44.0, -12.0, -40.0));
+		Out.FootR = Out.Frame.TransformPosition(FVector(44.0, 12.0, -40.0));
+		Out.HandL = Out.Frame.TransformPosition(FVector(30.0, -13.0, 12.0));
+		Out.HandR = Out.Frame.TransformPosition(FVector(30.0, 13.0, 12.0));
+		return true;
+	}
 	const colony::AircraftView* View = RiddenBy(Rider, &Before);
 	if (!Source || !View || !Source->GetSim())
 	{
 		return false;
 	}
 	Out.Frame = MachineFrame(*View, Before, Source->GetBlendAlpha(), *Source);
-	const FMachine* M = Machines.Find(View->id);
+	const FMachine* M = FindMachine(View->id);
 	const FMachineConfig* C = M ? M->Config : nullptr;
 	FVector Hip;
 	FVector FootL;
@@ -725,6 +770,7 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 {
 	// F near a rideable machine gets on; F riding gets off (aircraft.md). Only in direct control.
 	bWantsInteract = false;
+	bByTrain = false;
 	const UProtagonistSubsystem* Me = GetWorld()->GetSubsystem<UProtagonistSubsystem>();
 	const colony::Sim* Sim = Source.GetSim();
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
@@ -779,6 +825,14 @@ void UAircraftSubsystem::UpdateMountKey(const USimSubsystem& Source)
 			}
 		}
 	}
+	// A train standing at a stop: nearer things to ride come first.
+	if (!bRides && Near == 0 && NearBeast == colony::kNoEntity && View->level == 0 && Source.IsJoined() && Sim->trains())
+	{
+		int TrainSeat = 0;
+		Near = Sim->trains()->standingBy(View->x, View->y, AircraftTrainReachM, TrainSeat);
+		NearSeat = Near != 0 ? 1 : 0;
+	}
+	bByTrain = colony::rideOnTrain(bRides ? View->riding : Near);
 	bWantsInteract = bRides || Near != 0 || NearBeast != colony::kNoEntity;
 	// Riding, E gets off too (sneed 2026-12-03: "add a button so I can dismount").
 	const bool bOff = bRides && Rim3DKeys::WasPressed(PC, ERim3DAction::Dismount);
@@ -828,6 +882,13 @@ void UAircraftSubsystem::ClearAll()
 		}
 	}
 	Machines.Reset();
+	BeyondMachines.Clear([](FMachine& M)
+	{
+		if (M.Actor)
+		{
+			M.Actor->Destroy();
+		}
+	});
 	Dust.Reset();
 	if (DustMesh)
 	{
@@ -846,6 +907,7 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 			ClearAll();
 		}
 		bWantsInteract = false;
+		bByTrain = false;
 		return;
 	}
 	if (!bConfigRead)
@@ -865,6 +927,34 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 	UpdateMountKey(*Source);
 
 	const float Delta = Source->GetSpeed() > 0 ? FMath::Min(DeltaTime, 0.1f) : 0.0f;
+	DrawShown(*Source, Delta);
+	BeyondMachines.Trim(*Source, [](FMachine& M)
+	{
+		if (M.Actor)
+		{
+			M.Actor->Destroy();
+		}
+	});
+	for (const int32 Tile : Source->GetBeyondTiles())
+	{
+		const FSimBeyondLook Look(*Source, Tile);
+		if (Look.IsOpen())
+		{
+			Swap(Machines, BeyondMachines.Maps.FindOrAdd(Tile));
+			bMachinesSwapped = true;
+			DrawShown(*Source, Delta);
+			bMachinesSwapped = false;
+			Swap(Machines, BeyondMachines.Maps.FindOrAdd(Tile));
+		}
+	}
+	DebugClock = DebugClock <= 0.0f ? 1.0f : DebugClock - DeltaTime;
+	DrawDust(Delta);
+}
+
+void UAircraftSubsystem::DrawShown(USimSubsystem& Shown, float Delta)
+{
+	const USimSubsystem* const Source = &Shown;
+	const colony::Sim* const Sim = Source->GetSim();
 	const colony::Snapshot& Current = Source->GetCurrentSnapshot();
 	const colony::Snapshot& Previous = Source->GetPreviousSnapshot();
 	const float Alpha = Source->GetBlendAlpha();
@@ -906,7 +996,6 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 				View.spin, View.pitch, View.roll, M.bArt ? 1 : 0);
 		}
 	}
-	DebugClock = DebugClock <= 0.0f ? 1.0f : DebugClock - DeltaTime;
 	for (auto It = Machines.CreateIterator(); It; ++It)
 	{
 		if (!It.Value().bSeen)
@@ -918,7 +1007,17 @@ void UAircraftSubsystem::Tick(float DeltaTime)
 			It.RemoveCurrent();
 		}
 	}
-	DrawDust(Delta);
+}
+
+const UAircraftSubsystem::FMachine* UAircraftSubsystem::FindMachine(uint32 Id) const
+{
+	const USimSubsystem* const Source = Bridge.Get();
+	if (Source && Source->IsLookingBeyond() && !bMachinesSwapped)
+	{
+		const TMap<uint32, FMachine>* const Over = BeyondMachines.Maps.Find(Source->GetViewedTile());
+		return Over ? Over->Find(Id) : nullptr;
+	}
+	return Machines.Find(Id);
 }
 
 bool UAircraftSubsystem::HasArt(uint32 Id) const

@@ -106,6 +106,7 @@ class TraitBook;
 class TravelSystem;
 class OuterLand;
 class TrainSystem;
+struct TrainSeat;
 struct RailLayout;
 class OutlandSystem;
 class NeedsSystem;
@@ -1266,6 +1267,14 @@ private:
     std::unique_ptr<RailLayout> makeRailway();
     // Trains move, people wait for them to pass.
     void stepTrains();
+    void joinRails();      // SimTrainRide.cpp
+    void stepPassengers();
+    bool boardTrain(Entity pawn, uint32_t craft, std::string& error);
+    bool takeTrainSeat(Entity pawn, uint32_t craft, int seat, std::string& error);
+    bool leaveTrain(Entity pawn, std::string& error, bool moving = false);
+    void sitInTrain(Entity pawn, const TrainSeat& seat);
+    void crossTrains();    // passengers over the line to the next tile
+    bool onTrain(Entity pawn) const;
     // How many metres a side the town on this tile takes up, 0 without one.
     int townSizeHere() const;
     // Where a town of this size goes: beside its station, else on the most open ground.
@@ -1429,6 +1438,7 @@ private:
     std::unique_ptr<ResonanceSystem> resonance_;  // after the fighters and the job system it holds
     std::unique_ptr<PatchSystem> patches_;        // after the fighters (body health part B)
     std::unique_ptr<CityGround> city_;          // the big city's ground, on the map of its tile only
+    std::vector<int> trainAhead_;               // tiles whose maps are made for passengers on their way there
     std::unique_ptr<TrainSystem> trains_;       // null without a railway
     std::unique_ptr<ShipDeck> shipDeck_;        // the imperial ship's inside, on the map of its tile only
     std::unique_ptr<OuterLand> outerLand_;      // the land past the edge (outland.md); null on small and flat maps

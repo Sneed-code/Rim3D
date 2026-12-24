@@ -582,6 +582,7 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
             plants_->remove(map_.cellAt(i));
         }
     }
+    joinRails();
     things_->setEventLog(&events_);
     health_->setEventLog(&events_);
     // Wall climbing (docs/design/climbing.md): the outside face of a full-height wall under an upper floor.

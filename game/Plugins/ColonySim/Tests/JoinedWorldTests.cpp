@@ -24,6 +24,7 @@
 #include "ColonySim/Save.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/World.h"
 
@@ -731,4 +732,203 @@ TEST_CASE("joined world: the big city stands level in the land beside it") {
         CHECK(sim.outerLand()->at(ox + a, oy - 1.0).ground == doctest::Approx(height).epsilon(0.02));
         CHECK(sim.outerLand()->at(ox - 1.0, oy + a).ground == doctest::Approx(height).epsilon(0.02));
     }
+}
+
+TEST_CASE("joined world: a train takes the player and a friend over the lines to the next stop") {
+    const auto defs = joinedGameDefs();
+    JOINED_REQUIRE(defs != nullptr);
+    SimSettings s = joinedSettings();
+    s.world.generator = World::kHomeGenerator;
+    Sim sim(s, defs);
+    JOINED_REQUIRE(sim.world() != nullptr);
+    const World& world = *sim.world();
+    const RailTimetable table(world, RailRules::read(*defs));
+    // The shortest ride out of the city: its map is smaller than its tile, so the line has the furthest to go to meet the next one.
+    const int from = cityTile(world, *defs);
+    int to = -1;
+    size_t tiles = 0;
+    int64_t ride = 0;
+    for (const std::vector<int>& line : world.railLines()) {
+        for (size_t i = 1; i < line.size() && line.front() == from; ++i) {
+            const int64_t steps = world.canVisit(line[i]) ? table.travelSteps(from, line[i]) : -1;
+            if (steps > 0 && (to < 0 || steps < ride)) {
+                to = line[i];
+                ride = steps;
+                tiles = i;
+            }
+        }
+    }
+    JOINED_REQUIRE(to >= 0);
+    MESSAGE("from ", from, " to ", to, ": ", tiles, " tiles, ", ride, " steps");
+
+    // The player's colonist and a friend are at the city's stop.
+    Entity hero = joinedHero(sim);
+    Entity mate = kNoEntity;
+    for (const auto [e, c, pos] : sim.things().registry().view<const Colonist, const Position>().each()) {
+        (void)pos;
+        mate = !c.protagonist && (mate == kNoEntity || e < mate) ? e : mate;
+    }
+    JOINED_REQUIRE(mate != kNoEntity);
+    const auto travel = [&]() {
+        GodModeCommand go;
+        go.action = GodModeAction::Travel;
+        go.recipe = std::to_string(from);
+        sim.submit(go);
+        sim.step();
+    };
+    sim.things().registry().get<Colonist>(hero).protagonist = false;
+    sim.things().registry().get<Colonist>(mate).protagonist = true;
+    travel();
+    JOINED_REQUIRE(sim.otherMap(from) != nullptr);
+    mate = joinedHero(*sim.otherMap(from));
+    JOINED_REQUIRE(mate != kNoEntity);
+    sim.otherMap(from)->things().registry().get<Colonist>(mate).protagonist = false;
+    sim.things().registry().get<Colonist>(hero).protagonist = true;
+    travel();
+    hero = joinedHero(*sim.otherMap(from));
+    JOINED_REQUIRE(hero != kNoEntity);
+    int tile = from;
+    const auto order = [&](const Command& c) { sim.submit(MapCommand{tile, commandToText(c)}); };
+    const auto here = [&]() -> Sim& { return *sim.otherMap(tile); };
+    order(DraftCommand{mate, true});
+    // Wait for a train that goes away from the city to stand there.
+    uint32_t craft = 0;
+    for (int i = 0; i < 20000 && craft == 0; ++i) {
+        sim.step();
+        for (const TrainView& v : here().trains()->trains()) {
+            TrainSeat seat;
+            if (v.standing && v.outward && here().trains()->seatAt(TrainSystem::craftOf(v), 1, seat)) {
+                craft = TrainSystem::craftOf(v);
+            }
+        }
+    }
+    JOINED_REQUIRE(craft != 0);
+    // Beside its door, the friend a few steps off.
+    TrainSeat door;
+    JOINED_REQUIRE(here().trains()->seatAt(craft, 14, door));
+    int side = 0;
+    for (const int way : {1, -1}) {
+        const CellPos c{static_cast<int>(std::floor(door.pose.x - door.pose.dirY * 2.6f * way)), static_cast<int>(std::floor(door.pose.y + door.pose.dirX * 2.6f * way)), 0};
+        side = side == 0 && here().map().inBounds(c) && here().map().walkable(c) ? way : side;
+    }
+    CHECK(side != 0);
+    const auto stand = [&](Entity e, float off, float along) {
+        here().jobs().interrupt(e, "test");
+        Position& p = here().things().registry().get<Position>(e);
+        p.x = door.pose.x - door.pose.dirY * off * static_cast<float>(side) + door.pose.dirX * along;
+        p.y = door.pose.y + door.pose.dirX * off * static_cast<float>(side) + door.pose.dirY * along;
+        p.level = 0;
+        Mover& m = here().things().registry().get<Mover>(e);
+        m.path.clear();
+        m.next = 0;
+        m.fromX = p.x;
+        m.fromY = p.y;
+    };
+    stand(hero, 2.6f, 0.0f);
+    stand(mate, 5.0f, 3.0f);
+    order(ControlPawnCommand{hero});
+    RideCommand on;
+    on.pawn = hero;
+    on.craft = craft;
+    order(on);
+    sim.step();
+    for (const Event& e : here().events()) {
+        if (e.type == EventType::CommandFailed) {
+            MESSAGE(e.message);
+        }
+    }
+    JOINED_REQUIRE(here().riding().of(hero) != nullptr);
+    CHECK(here().riding().of(hero)->craft == craft);
+    int waited = 0;
+    while (here().riding().of(mate) == nullptr && waited < 600) {
+        sim.step();
+        ++waited;
+    }
+    MESSAGE("friend aboard after ", waited, " steps");
+    CHECK(here().riding().of(mate) != nullptr);
+    // Off it goes: nobody ever jumps, and both are aboard on every tile.
+    float gx = 0.0f, gy = 0.0f, gz = 0.0f, furthest = 0.0f, highest = 0.0f;
+    bool placed = false, saved = false;
+    int crossings = 0;
+    const auto place = [&]() {
+        int ox = 0, oy = 0, size = 0;
+        sim.tilePlace(tile, ox, oy, size);
+        TrainSeat seat;
+        const Rider* r = here().riding().of(hero);
+        const Position& p = here().things().registry().get<Position>(hero);
+        const bool there = r != nullptr && here().trains()->seatAt(r->craft, r->seat, seat);
+        CHECK(there);
+        const float x = p.x + static_cast<float>(ox), y = p.y + static_cast<float>(oy), z = seat.pose.z + sim.tileRise(tile);
+        if (placed) {
+            const float gone = std::hypot(x - gx, y - gy);
+            if (gone > furthest) {
+                furthest = gone;
+            }
+            highest = std::max(highest, std::fabs(z - gz));
+        }
+        gx = x;
+        gy = y;
+        gz = z;
+        placed = true;
+        return there;
+    };
+    bool aboard = true;
+    int steps = 0;
+    for (; steps < ride + 4000 && aboard && tile != to; ++steps) {
+        sim.step();
+        for (const Event& e : sim.events()) {
+            if (e.type == EventType::TileCrossed && static_cast<int>(e.count) == tile && (e.target == hero || e.target == mate)) {
+                if (e.target == hero) {
+                    hero = e.thing;
+                    ++crossings;
+                }
+            }
+        }
+        for (const Event& e : sim.events()) {
+            if (e.type == EventType::TileCrossed && e.thing == hero && static_cast<int>(e.amount) != tile) {
+                tile = static_cast<int>(e.amount);
+            }
+        }
+        aboard = place();
+        if (crossings == 1 && !saved) {
+            // Saved in the middle of the ride it is the same game.
+            saved = true;
+            SaveLoadResult loaded = loadSim(saveSim(sim), defs);
+            CHECK(loaded.error == "");
+            JOINED_REQUIRE(loaded.sim != nullptr);
+            CHECK(loaded.sim->stateHash() == sim.stateHash());
+        }
+    }
+    MESSAGE("longest step ", furthest, " m, highest ", highest, " m, crossings ", crossings, " in ", steps, " steps");
+    CHECK(aboard);
+    CHECK(tile == to);
+    CHECK(crossings == static_cast<int>(tiles));
+    CHECK(furthest < 2.0f);
+    CHECK(highest < 0.4f);
+    // Not while it moves; at the stop both get off onto the platform.
+    order(RideCommand{RideAction::Dismount, hero});
+    sim.step();
+    CHECK(here().riding().of(hero) != nullptr);
+    TrainSeat now;
+    for (int i = 0; i < 4000 && !(here().trains()->seatAt(craft, 1, now) && now.standing); ++i) {
+        sim.step();
+    }
+    CHECK(now.standing);
+    order(RideCommand{RideAction::Dismount, hero});
+    sim.step();
+    CHECK(here().riding().of(hero) == nullptr);
+    int left = 0;
+    for (const auto [e, r] : here().things().registry().view<const Rider>().each()) {
+        (void)e;
+        left += rideOnTrain(r.craft) ? 1 : 0;
+    }
+    CHECK(left == 0);
+    const Position& p = here().things().registry().get<Position>(hero);
+    CHECK(here().map().walkable(CellPos{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), 0}));
+    int people = 0;
+    for (const auto [e, c, pos] : here().things().registry().view<const Colonist, const Position>().each()) {
+        (void)c;
+        people += here().fighters().factionOf(e) == kPlayerFaction && std::hypot(pos.x - p.x, pos.y - p.y) < 40.0f ? 1 : 0;
+    }
+    CHECK(people == 2);
 }

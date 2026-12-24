@@ -62,6 +62,7 @@ RailStart railEntry(const Map& map, int dir, float cross) {
     return north ? RailStart{{w * cross, 0.0f}, 4} : RailStart{{w * cross, h}, 12};
 }
 
+constexpr float kRailLevelM = 14.0f;          // a line that goes on over the next tile is level this far from the edge
 constexpr float kUnderRail = kRailOverBedM;   // the ballast's top under the top of the rails
 
 struct RailRect {
@@ -382,8 +383,18 @@ void railHeights(const Map& map, RailRoute& route, const RailRules& rules, const
         const float inX = std::min(route.x[i], static_cast<float>(map.width()) - route.x[i]);
         const float inY = std::min(route.y[i], static_cast<float>(map.height()) - route.y[i]);
         if (edge && std::min(inX, inY) < 2.0f) {
-            pin[i] = edge(route.x[i], route.y[i]);
-            held.push_back(i);
+            // Right on the line both tiles share, so that both find the same height there.
+            const auto onto = [](float v, float side) { return v < 2.0f ? 0.0f : v > side - 2.0f ? side : v; };
+            const float shared = edge(onto(route.x[i], static_cast<float>(map.width())), onto(route.y[i], static_cast<float>(map.height())));
+            // Level for a carriage's length on both sides of it, so that none tips as it goes over.
+            const size_t level = std::min(static_cast<size_t>(kRailLevelM / kRailStepM), n / 4);
+            for (size_t k = 0; k <= level; ++k) {
+                const size_t at = i == 0 ? k : i - k;
+                if (k == 0 || fixed.empty() || std::isnan(fixed[at])) {
+                    pin[at] = shared;
+                    held.push_back(at);
+                }
+            }
         }
     }
     std::sort(held.begin(), held.end());
@@ -765,6 +776,115 @@ RailPose RailRoute::at(float s, float side) const {
     }
     p.z = z.size() == x.size() ? z[a] + (z[a + 1] - z[a]) * mix : 0.0f;
     return p;
+}
+
+void joinRailway(RailLayout& layout, int dir, float x, float y, float z, float dirX, float dirY,
+                 const std::function<float(float, float)>& ground) {
+    if (layout.city && !layout.onward) {
+        layout.routes.front().to = -1;  // the station's own: each line that leaves here gets a copy that runs on
+    }
+    layout.onward = true;
+    if (layout.city && std::none_of(layout.routes.begin(), layout.routes.end(), [&](const RailRoute& r) { return r.to == dir; })) {
+        RailRoute line = layout.routes.front();
+        const auto off = [&](size_t i) { return railDistance(RailPoint{line.x[i], line.y[i]}, RailPoint{x, y}); };
+        const size_t whole = static_cast<size_t>(std::min(line.ownTo, static_cast<int>(line.x.size())));
+        line.x.resize(whole);
+        line.y.resize(whole);
+        line.z.resize(whole);
+        line.deck.resize(whole);
+        if (off(0) < off(whole - 1)) {  // out by the other end
+            std::reverse(line.x.begin(), line.x.end());
+            std::reverse(line.y.begin(), line.y.end());
+            std::reverse(line.z.begin(), line.z.end());
+            std::reverse(line.deck.begin(), line.deck.end());
+            line.stopAt = line.length() - line.stopAt;
+        }
+        line.from = -1;
+        line.to = dir;
+        line.ownFrom = line.ownTo = static_cast<int>(whole);
+        layout.routes.push_back(std::move(line));
+    }
+    for (RailRoute& r : layout.routes) {
+        const bool out = r.to == dir;
+        if ((!out && r.from != dir) || r.x.size() < 2) {
+            continue;
+        }
+        const size_t n = r.x.size();
+        const size_t end = out ? n - 1 : 0;
+        const size_t before = out ? n - 2 : 1;
+        const RailPoint a{r.x[end], r.y[end]};
+        const RailPoint b{x, y};
+        const float far = railDistance(a, b);
+        if (far < 3.0f) {
+            continue;  // the next tile's begins right here
+        }
+        const float step = std::max(0.01f, railDistance(a, RailPoint{r.x[before], r.y[before]}));
+        const float ax = (a.x - r.x[before]) / step;
+        const float ay = (a.y - r.y[before]) / step;
+        // One smooth bow from the way it leaves the map to the way it leaves the tile.
+        std::vector<RailPoint> bow;
+        for (int i = 0; i <= 128; ++i) {
+            const float t = static_cast<float>(i) / 128.0f;
+            const float u = 1.0f - t;
+            const float pull = far * 0.45f;
+            const RailPoint p{a.x + ax * pull, a.y + ay * pull};
+            const RailPoint q{b.x - dirX * pull, b.y - dirY * pull};
+            bow.push_back(RailPoint{u * u * u * a.x + 3.0f * u * u * t * p.x + 3.0f * u * t * t * q.x + t * t * t * b.x,
+                                    u * u * u * a.y + 3.0f * u * u * t * p.y + 3.0f * u * t * t * q.y + t * t * t * b.y});
+        }
+        std::vector<float> at{0.0f};
+        for (size_t i = 1; i < bow.size(); ++i) {
+            at.push_back(at.back() + railDistance(bow[i - 1], bow[i]));
+        }
+        const size_t count = static_cast<size_t>(std::max(1L, std::lround(at.back() / kRailStepM)));
+        std::vector<float> xs, ys, zs;
+        size_t k = 1;
+        for (size_t i = 1; i <= count; ++i) {
+            const float s = at.back() * static_cast<float>(i) / static_cast<float>(count);
+            while (k + 1 < at.size() && at[k] < s) {
+                ++k;
+            }
+            const float t = std::clamp((s - at[k - 1]) / std::max(1.0e-4f, at[k] - at[k - 1]), 0.0f, 1.0f);
+            xs.push_back(bow[k - 1].x + (bow[k].x - bow[k - 1].x) * t);
+            ys.push_back(bow[k - 1].y + (bow[k].y - bow[k - 1].y) * t);
+            const float w = static_cast<float>(i) / static_cast<float>(count);
+            const float even = r.z[end] + (z - r.z[end]) * w * w * (3.0f - 2.0f * w);
+            zs.push_back(i == count ? z : std::max(even, ground(xs.back(), ys.back()) + kUnderRail));
+        }
+        for (int pass = 0; pass < 3; ++pass) {  // over the bumps of the land, not along them
+            std::vector<float> was = zs;
+            for (size_t i = 0; i + 1 < count; ++i) {
+                float sum = 0.0f;
+                int of = 0;
+                const size_t reach = std::min<size_t>({12, i + 1, count - 1 - i});
+                for (size_t j = i + 1 - reach; j <= i + 1 + reach; ++j) {
+                    sum += j == 0 ? r.z[end] : was[j - 1];
+                    ++of;
+                }
+                zs[i] = sum / static_cast<float>(of);
+            }
+        }
+        std::vector<uint8_t> decks;
+        for (size_t i = 0; i < count; ++i) {
+            decks.push_back(zs[i] - ground(xs[i], ys[i]) > 1.2f ? 1 : 0);
+        }
+        if (out) {
+            const bool owns = r.ownTo == static_cast<int>(n);
+            r.x.insert(r.x.end(), xs.begin(), xs.end());
+            r.y.insert(r.y.end(), ys.begin(), ys.end());
+            r.z.insert(r.z.end(), zs.begin(), zs.end());
+            r.deck.insert(r.deck.end(), decks.begin(), decks.end());
+            r.ownTo = owns ? static_cast<int>(r.x.size()) : r.ownTo;
+        } else {
+            r.x.insert(r.x.begin(), xs.rbegin(), xs.rend());
+            r.y.insert(r.y.begin(), ys.rbegin(), ys.rend());
+            r.z.insert(r.z.begin(), zs.rbegin(), zs.rend());
+            r.deck.insert(r.deck.begin(), decks.rbegin(), decks.rend());
+            r.ownFrom += r.ownFrom > 0 ? static_cast<int>(count) : 0;
+            r.ownTo += static_cast<int>(count);
+            r.stopAt += r.stopAt >= 0.0f ? static_cast<float>(count) * kRailStepM : 0.0f;
+        }
+    }
 }
 
 RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,

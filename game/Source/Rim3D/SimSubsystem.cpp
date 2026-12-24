@@ -4,12 +4,14 @@
 
 #include "ScreenNotices.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/Console.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/IInputProcessor.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/PlayerController.h"
 #include "HAL/FileManager.h"
 #include "InputCoreTypes.h"
 #include "Misc/CommandLine.h"
@@ -39,7 +41,10 @@
 #include "ColonySim/Version.h"
 #include "ColonySim/World.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 DEFINE_LOG_CATEGORY_STATIC(LogColonySim, Log, All);
@@ -103,9 +108,13 @@ namespace
 	constexpr float SimBridgeLevelHeightM = 3.0f;
 	// Keys for on-screen messages that are replaced every frame.
 	constexpr uint64 SimBridgeMessageKey = 0x51317100;
+	// People and animals on the next joined tile are drawn this near the camera.
+	constexpr double SimBridgeBeyondM = 260.0;
 
 	TAutoConsoleVariable<int32> GSimBridgeJoined(
 		TEXT("World.Joined"), 0, TEXT("One connected world for games begun from now on: walk onto the next tile with no loading (docs/design/joined-world.md)."));
+	TAutoConsoleVariable<int32> GSimBridgeSeeBeyond(
+		TEXT("World.SeeBeyond"), 1, TEXT("1 draws the people, animals and vehicles on the joined tiles beside the one you are on."));
 	TAutoConsoleVariable<int32> GSimBridgeShowTimings(
 		TEXT("Sim.ShowTimings"), 0, TEXT("1 shows the sim's speed and cost on screen, 0 hides it (the default since L1)."), ECVF_Default);
 	TAutoConsoleVariable<int32> GSimBridgeKeyHelp(
@@ -521,7 +530,48 @@ bool USimSubsystem::ViewMap(int32 Tile)
 		const colony::ThingView* const Last = Current.find(P.Key) ? Current.find(P.Key) : Previous.find(P.Key);
 		Was.Add(Last ? *Last : colony::ThingView());
 	}
+	// The two maps change places: what was drawn is seen over the line now, and the other way round.
+	colony::Snapshot Seen;
+	bool bSeen = false;
+	if (bSameLand)
+	{
+		for (size_t I = 0; I < Beyond.size(); ++I)
+		{
+			if (Beyond[I].Tile == Tile)
+			{
+				bSeen = !Beyond[I].bFresh;
+				std::swap(Seen, Beyond[I].Current);
+				Beyond.erase(Beyond.begin() + static_cast<std::ptrdiff_t>(I));
+				break;
+			}
+		}
+		if (GSimBridgeSeeBeyond.GetValueOnGameThread() != 0)
+		{
+			FBeyondMap& Left = Beyond.emplace_back();
+			Left.Tile = Crossing.FromTile;
+			Left.bFresh = false;
+			std::swap(Left.Previous, Previous);
+			std::swap(Left.Current, Current);
+		}
+	}
+	else
+	{
+		Beyond.clear();
+	}
 	WriteViewedSnapshot(Current);
+	if (bSeen)
+	{
+		// Who was already seen over there walks on from where it was drawn.
+		for (colony::ThingView& View : Current.things)
+		{
+			const colony::ThingView* const Last = View.category == colony::ThingCategory::Pawn ? Seen.find(View.id) : nullptr;
+			if (Last && Last->level == View.level && FMath::Abs(View.x - Last->x) < 3.0f && FMath::Abs(View.y - Last->y) < 3.0f)
+			{
+				View.x = Last->x;
+				View.y = Last->y;
+			}
+		}
+	}
 	for (int32 I = 0; I < Was.Num(); ++I)
 	{
 		for (colony::ThingView& View : Current.things)
@@ -571,6 +621,153 @@ FVector USimSubsystem::GetTileOffset(int32 Tile) const
 		return FVector::ZeroVector;
 	}
 	return FVector(X * 100.0, Y * 100.0, Sim->tileRise(Tile) * 100.0);
+}
+
+void USimSubsystem::ChooseBeyond()
+{
+	const APlayerController* const Player = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!Player || !Player->PlayerCameraManager || !IsJoined() || !IsJoinedTile(ViewedTile) || GSimBridgeSeeBeyond.GetValueOnGameThread() == 0)
+	{
+		Beyond.clear();
+		return;
+	}
+	BeyondEye = Player->PlayerCameraManager->GetCameraLocation();
+	std::vector<int32> Wanted;
+	const auto Look = [&](int32 Tile, const colony::Sim& Map)
+	{
+		if (Tile == ViewedTile)
+		{
+			return;
+		}
+		const FVector Low = HomeOrigin + GetTileOffset(Tile);
+		const double OutX = FMath::Max3(Low.X - BeyondEye.X, BeyondEye.X - (Low.X + Map.map().width() * 100.0), 0.0);
+		const double OutY = FMath::Max3(Low.Y - BeyondEye.Y, BeyondEye.Y - (Low.Y + Map.map().height() * 100.0), 0.0);
+		if (OutX * OutX + OutY * OutY < FMath::Square(SimBridgeBeyondM * 100.0))
+		{
+			Wanted.push_back(Tile);
+		}
+	};
+	Look(-1, *Sim);
+	for (const colony::OtherMap& Other : Sim->otherMaps())
+	{
+		if (Other.sim && IsJoinedTile(Other.tile))
+		{
+			Look(Other.tile, *Other.sim);
+		}
+	}
+	std::erase_if(Beyond, [&Wanted](const FBeyondMap& One) { return std::find(Wanted.begin(), Wanted.end(), One.Tile) == Wanted.end(); });
+	for (const int32 Tile : Wanted)
+	{
+		if (std::none_of(Beyond.begin(), Beyond.end(), [Tile](const FBeyondMap& One) { return One.Tile == Tile; }))
+		{
+			Beyond.emplace_back().Tile = Tile;
+		}
+	}
+}
+
+void USimSubsystem::WriteBeyond(bool bSwap, bool bCurrent)
+{
+	// A map can go in any step.
+	std::erase_if(Beyond, [this](const FBeyondMap& One) { return !IsJoinedTile(One.Tile) || One.Tile == ViewedTile; });
+	for (FBeyondMap& One : Beyond)
+	{
+		const colony::Sim& Map = One.Tile < 0 ? *Sim : *Sim->otherMap(One.Tile);
+		if (bSwap)
+		{
+			std::swap(One.Previous, One.Current);
+		}
+		Map.writeSnapshot(bCurrent ? One.Current : One.Previous);
+		if (One.bFresh)
+		{
+			(bCurrent ? One.Previous : One.Current) = bCurrent ? One.Current : One.Previous;
+			One.bFresh = false;
+		}
+	}
+}
+
+TArray<int32> USimSubsystem::GetBeyondTiles() const
+{
+	TArray<int32> Tiles;
+	for (const FBeyondMap& One : Beyond)
+	{
+		if (!One.bFresh && IsJoinedTile(One.Tile))
+		{
+			Tiles.Add(One.Tile);
+		}
+	}
+	return Tiles;
+}
+
+bool USimSubsystem::IsBeyondTile(int32 Tile) const
+{
+	return IsJoinedTile(Tile) && std::any_of(Beyond.begin(), Beyond.end(), [Tile](const FBeyondMap& One) { return One.Tile == Tile; });
+}
+
+bool USimSubsystem::IsInBeyondSight(const colony::ThingView& View) const
+{
+	const FVector At = WorldOrigin + FVector(View.x * 100.0, View.y * 100.0, 0.0);
+	return FVector::DistSquared2D(At, BeyondEye) < FMath::Square(SimBridgeBeyondM * 100.0);
+}
+
+void USimSubsystem::SwapLook()
+{
+	FBeyondMap& One = Beyond[static_cast<size_t>(LookIndex)];
+	std::swap(One.Previous, Previous);
+	std::swap(One.Current, Current);
+}
+
+bool USimSubsystem::LookBeyond(int32 Tile)
+{
+	if (!ensure(!bLookingBeyond) || !IsJoinedTile(Tile))
+	{
+		return false;
+	}
+	for (size_t I = 0; I < Beyond.size(); ++I)
+	{
+		if (Beyond[I].Tile == Tile && !Beyond[I].bFresh)
+		{
+			LookIndex = static_cast<int32>(I);
+			LookedFromTile = ViewedTile;
+			SwapLook();
+			ViewedTile = Tile;
+			WorldOrigin = HomeOrigin + GetTileOffset(Tile);
+			bLookingBeyond = true;
+			return true;
+		}
+	}
+	return false;
+}
+
+void USimSubsystem::LookBack()
+{
+	SwapLook();
+	ViewedTile = LookedFromTile;
+	WorldOrigin = HomeOrigin + GetTileOffset(ViewedTile);
+	bLookingBeyond = false;
+}
+
+void USimSubsystem::TellPassings(bool bFollowed)
+{
+	if (!IsJoined())
+	{
+		return;
+	}
+	for (const colony::Event& Event : Sim->events())
+	{
+		if (Event.type != colony::EventType::TileCrossed)
+		{
+			continue;
+		}
+		FSimPassing Passing;
+		Passing.FromTile = static_cast<int32>(Event.count);
+		Passing.ToTile = static_cast<int32>(Event.amount);
+		Passing.Was = Event.target;
+		Passing.Now = Event.thing;
+		if (!bFollowed || Passing.FromTile != LastCrossing.FromTile || Passing.ToTile != LastCrossing.ToTile)
+		{
+			OnPassed.Broadcast(Passing);
+		}
+	}
 }
 
 void USimSubsystem::SetMadeAhead(std::function<void(int, const colony::Sim&)> Hook)
@@ -658,6 +855,7 @@ void USimSubsystem::ResetAfterSimChange()
 	Sim->writeSnapshot(Current);
 	Previous = Current;
 	BlendAlpha = 0.0f;
+	Beyond.clear();
 	StepAccumulator = 0.0;
 	LastLoggedHour = -1;
 	EventCount = 0;
@@ -693,7 +891,7 @@ void USimSubsystem::Tick(float DeltaTime)
 
 void USimSubsystem::AdvanceFrame(float DeltaTime)
 {
-	if (!Sim || AdvancedFrame == GFrameCounter)
+	if (!Sim || AdvancedFrame == GFrameCounter || bLookingBeyond)
 	{
 		return;
 	}
@@ -735,6 +933,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 		Sim->submit(colony::SetCombatOptionsCommand{bTurnLock});
 	}
 	const double FrameStart = FPlatformTime::Seconds();
+	ChooseBeyond();
 	double StepMsTotal = 0.0;
 	double SnapshotMs = 0.0;
 	for (int64 Index = 0; Index < Steps; ++Index)
@@ -751,7 +950,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 			ViewMap(-1);
 		}
 
-		FollowCrossing();
+		TellPassings(FollowCrossing());
 		HandleEvents();
 
 		// Only the last two steps of a frame are ever shown, so only they are copied.
@@ -763,6 +962,7 @@ void USimSubsystem::RunSteps(int64 Steps)
 				Swap(Previous, Current);  // the old newest becomes the one before it
 			}
 			WriteViewedSnapshot(Index == Steps - 1 ? Current : Previous);
+			WriteBeyond(Steps == 1, Index == Steps - 1);
 			SnapshotMs += (FPlatformTime::Seconds() - SnapshotStart) * 1000.0;
 		}
 	}

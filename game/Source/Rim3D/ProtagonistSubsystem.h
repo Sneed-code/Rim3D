@@ -78,7 +78,8 @@ public:
 	/** N: sleep where you stand (a bed is F while looking at it). Any of W, A, S, D, N or Esc wakes you. */
 	void SleepHere();
 	void WakeUp();
-	colony::Entity GetControlled() const { return Controlled; }
+	/** None while the bridge shows a map over the line (USimSubsystem::IsLookingBeyond): the same number is somebody else there. */
+	colony::Entity GetControlled() const;
 	AProtagonistPawn* GetBody() const;
 
 	/** The colonist marked as the protagonist, else the first colonist; kNoEntity if there are none. */

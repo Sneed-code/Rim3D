@@ -91,6 +91,7 @@ std::unique_ptr<RailLayout> Sim::makeRailway() {
 
 void Sim::stepTrains() {
     trains_->step(*thrown_, rng_);
+    stepPassengers();
     if (railway_->viaduct || std::none_of(trains_->trains().begin(), trains_->trains().end(), [](const TrainView& v) { return !v.standing; })) {
         return;
     }

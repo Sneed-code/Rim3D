@@ -10,6 +10,7 @@
 
 #include <functional>
 #include <memory>
+#include <vector>
 
 #include "SimSubsystem.generated.h"
 
@@ -17,6 +18,15 @@ class FSimInputProcessor;
 
 /** Called once per sim event, right after the step that produced it. */
 DECLARE_MULTICAST_DELEGATE_OneParam(FSimEventSignature, const colony::Event&);
+
+/** One connected world: a pawn went over the line between two joined tiles without the view going along. */
+struct FSimPassing
+{
+	int32 FromTile = -1;
+	int32 ToTile = -1;
+	colony::Entity Was = colony::kNoEntity;
+	colony::Entity Now = colony::kNoEntity;
+};
 
 /** Called before every sim step, right before the commands queued so far are applied by it. */
 DECLARE_MULTICAST_DELEGATE(FSimBeforeStepSignature);
@@ -47,6 +57,7 @@ struct FSimCrossing
 	}
 };
 DECLARE_MULTICAST_DELEGATE_OneParam(FSimCrossedSignature, const FSimCrossing&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FSimPassedSignature, const FSimPassing&);
 
 /** How a sim is started: which data folder, which seed, and the Stage 0 hauling test's size. */
 struct FSimStartOptions
@@ -254,6 +265,8 @@ public:
 
 	/** The view crossed from one joined tile to the next, straight after the step that did it (the snapshots are the new map's). */
 	FSimCrossedSignature OnCrossed;
+	/** Anybody else who went over a line in that step, on any of the joined maps. */
+	FSimPassedSignature OnPassed;
 	/** While OnSimEvent runs: the event is of the map being drawn (the colony's own come too while another map is drawn, and
 	 *  their thing numbers mean nothing there). */
 	bool IsEventOfViewedMap() const { return bEventOfViewed; }
@@ -315,6 +328,17 @@ public:
 	FVector GetTileOffset(int32 Tile) const;
 	/** Whether the tile's map lies in the colony's land (the colony's own, -1, does). */
 	bool IsJoinedTile(int32 Tile) const;
+	/** The joined maps beside the drawn one whose people and animals can be seen from here (docs/design/joined-world.md "Who is over
+	 *  the line"). The bridge keeps their two newest snapshots as well; FSimBeyondLook shows them. */
+	TArray<int32> GetBeyondTiles() const;
+	bool IsBeyondTile(int32 Tile) const;
+	/** An FSimBeyondLook is open: everything asked of the bridge is another map's now. */
+	bool IsLookingBeyond() const { return bLookingBeyond; }
+	/** Whether something of the map the bridge shows is near enough to the camera to be drawn over the line. */
+	bool IsInBeyondSight(const colony::ThingView& View) const;
+	/** Shows another joined map as if it were the drawn one, until LookBack: use FSimBeyondLook (below). */
+	bool LookBeyond(int32 Tile);
+	void LookBack();
 	/** The last crossing; a drawing system whose build carries FromGeneration drew FromTile. */
 	const FSimCrossing& GetLastCrossing() const { return LastCrossing; }
 	/** Runs on a worker thread for every joined tile made ahead, before it is let in (colony::Sim::setMadeAhead). Set again for each
@@ -347,6 +371,12 @@ private:
 	void HandleEvents();
 	/** The viewed map's state, with the colony's quests. */
 	void WriteViewedSnapshot(colony::Snapshot& Out) const;
+	/** Which maps are seen over the line now. */
+	void ChooseBeyond();
+	void WriteBeyond(bool bSwap, bool bCurrent);
+	void SwapLook();
+	/** Tells of the pawns that went over a line in the step just run; `bFollowed`: the view went too, and OnCrossed told of those. */
+	void TellPassings(bool bFollowed);
 	void AdvanceTimingWindow(double DeltaTime);
 	void ShowTimings() const;
 	void DrawDebug() const;
@@ -360,6 +390,18 @@ private:
 
 	colony::Snapshot Previous;
 	colony::Snapshot Current;
+	struct FBeyondMap
+	{
+		int32 Tile = -1;
+		bool bFresh = true;  // no snapshot written yet
+		colony::Snapshot Previous;
+		colony::Snapshot Current;
+	};
+	std::vector<FBeyondMap> Beyond;
+	FVector BeyondEye = FVector::ZeroVector;
+	bool bLookingBeyond = false;
+	int32 LookIndex = -1;
+	int32 LookedFromTile = -1;
 	float BlendAlpha = 0.0f;
 	/** The frame (GFrameCounter) AdvanceFrame last ran on. */
 	uint64 AdvancedFrame = MAX_uint64;
@@ -396,4 +438,25 @@ private:
 	double WindowSnapshotMs = 0.0;
 	double WindowMaxStepMs = 0.0;
 	double WindowStepMs = 0.0;
+};
+
+/** While it lives the bridge is another joined map's: its sim, its snapshots, its place in the world. So what draws one pawn of the
+ *  drawn map draws one over the line with the same code. Game thread, one at a time, never kept over a frame. */
+struct FSimBeyondLook
+{
+	FSimBeyondLook(USimSubsystem& InBridge, int32 Tile) : Bridge(InBridge), bOpen(InBridge.LookBeyond(Tile)) {}
+	~FSimBeyondLook()
+	{
+		if (bOpen)
+		{
+			Bridge.LookBack();
+		}
+	}
+	FSimBeyondLook(const FSimBeyondLook&) = delete;
+	FSimBeyondLook& operator=(const FSimBeyondLook&) = delete;
+	bool IsOpen() const { return bOpen; }
+
+private:
+	USimSubsystem& Bridge;
+	bool bOpen = false;
 };

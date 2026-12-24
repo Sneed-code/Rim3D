@@ -59,7 +59,10 @@ private:
 		int64 Instances = 0;
 	};
 
+protected:
 	void Reset();
+
+private:
 	void LoadMeshes(const colony::ProcDress& Dress);
 	void BuildRegion(const colony::ProcDress& Dress, int32 RX, int32 RY);
 	bool RegionChanged(const colony::ProcDress& Dress, int32 RX, int32 RY) const;

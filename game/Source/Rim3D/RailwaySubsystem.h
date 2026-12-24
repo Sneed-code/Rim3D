@@ -46,7 +46,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+protected:
 	void Hide();
+
+private:
 	void Show();
 	void MoveTrains();
 	void TurnLights();

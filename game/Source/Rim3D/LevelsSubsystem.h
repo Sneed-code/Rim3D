@@ -109,7 +109,10 @@ private:
 	};
 	const FFloorStyle* StyleOf(uint32 DefValue);
 
+protected:
 	void Teardown();
+
+private:
 	void RebuildAll();
 	/** `Flags` holds, per level and cell: 1 a roof of an upstairs room, 2 the stairwell over stairs or a ladder. */
 	void RebuildChunk(int32 Level, int32 ChunkX, int32 ChunkY, const TArray<uint8>& Flags);

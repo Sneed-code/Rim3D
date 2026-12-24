@@ -35,8 +35,11 @@ other games are as before. Code: `JoinedWorld.{h,cpp}`, `JoinedGround.cpp`; numb
 
 - `joinedRouteSides` puts every road and track at one spot of the side two tiles share, the same for both (the railway at 0.3 or 0.7
   of it, the road at the other). At the line the railway's bed lies on the bare land, so both sides have it at one height.
-- The big city's paving is level, so the land is made level where it stands, at about its own height there, and slopes down to the country
-  over 160 m (`OuterLandSettings::flat`, `Sim::layCityFlat`). Its map calls that height 0 (`Sim::tileRise`).
+- The big city's paving is level, so the land is made level where it stands, and meets the country over 160 m
+  (`OuterLandSettings::flat`, `Sim::layCityFlat`). Thalassa is a harbour in hilly country: land over the sea keeps only `cityLowShare` of its
+  height there, all of it `cityLowReach` metres out, so the city stands about 25 m over the sea and the coast stays where it was. Its map calls that height 0 (`Sim::tileRise`).
+- Thalassa's map is smaller than its tile, so `Sim::joinRails` carries its line on past the map's edge, in a curve, to where the next tile's
+  begins. The track is drawn there and trains run along it.
 - Neighbours drawn from afar show roads and tracks only near the line until their map is made.
 - In a connected world a tile's width is `tileMetres`, whatever `outlook.tileSpanM` says.
 - This holds with a home map as wide as a tile. With a smaller home map plain land lies between and the ends don't meet.
@@ -91,20 +94,29 @@ Written, checked only by `uecheck.py`. Off unless `-SimJoined`, or `World.Joined
 - **One horizon.** It is always the colony's land and is not made again at the line. It leaves out the tiles that are drawn
   (`FHorizonShape`). The planet's curve starts 40 km out, since the tiles are flat.
 - **What you left stays.** Buildings, water, roads and wrecks of the map you walked off stay as a still picture (`JoinedPictures`).
+- **Who is over the line.** The bridge keeps the two newest snapshots of the joined maps within 260 m of the camera as well. Inside an
+  `FSimBeyondLook` it answers for such a map (sim, snapshots, origin), so people, animals, weapons in hand and vehicles over there are drawn
+  by the same code as here. Each of those subsystems keeps one list of bodies a map (`BeyondBodies.h`): at a crossing the lists change places and
+  whoever crossed moves from one to the other, so nobody's body is made again (`OnCrossed`, `OnPassed`). `World.SeeBeyond 0` turns it off.
+- **A place shows before you are there.** `JoinedAhead.h`: a second one of each subsystem that draws buildings, upper floors, roofs, glass houses,
+  roads, the city, stops and set dressing works with the next tile's sim, one kind after the other over about two seconds, and hands what it
+  drew to `JoinedPictures`. That picture goes half a second after the tile is walked on and drawn for real. `World.DrawAhead 0` turns it off.
 - Weather and ambient sound go on.
-- **What still gets made again at the line:** the next map's buildings, water, roads, loose things, animals, other people and weapons, about
-  50 small systems. That is the hitch to measure: smoke `joinedwalk` runs over the line and back, notes the longest frame beside the usual one,
+- **What still gets made again at the line:** the next map's buildings, water, roads, loose things and about
+  45 small systems. That is the hitch to measure: smoke `joinedwalk` runs over the line and back, notes the longest frame beside the usual one,
   and the log names what took it. Move the worst ones to "made ahead" next, not all of them.
 
 **PC session (short):** `joinedwalk`, then `othermap`, `horizon`, `world`, `devtravel`, `saves`. Look at the two pictures of `joinedwalk`.
 
 ## Limits
 
-- On the screen, people and animals on the map you are not on are not drawn: a friend ten steps behind you vanishes as you cross until they cross too.
-  A town ahead shows its ground but not its buildings until you are over the line.
+- People over the line show their body, clothes, weapon and mount, but not blood, wetness, tracks, tools of their work, gliders or their shots, and can't be
+  clicked or aimed at on screen until you are on the same map. Loose things on the ground over there (crops in a pile, litter) aren't drawn.
+- A town drawn ahead is a still picture: its doors don't open until you are on its tile. Its water is the horizon's until then.
+- A vehicle that crosses gets a new model at the line (people and animals keep theirs).
 - Sounds and effects of the colony's own fights are placed as if they were on the map you are on.
 - The wet ground's puddle map covers only the map you are on.
-- Colonists cross on foot by themselves; they don't ride or drive across unless the player does. Trains don't carry people over the line yet.
+- Colonists cross on foot by themselves; they don't ride or drive across unless the player does, and take no train by themselves.
 - Orders across several tiles go straight; a route by tile, then a path in each, is still to do.
 - The land follows the world map all the way round (tested on every seventh tile). A tile's own water table is its lowest water; rivers above it stand a fixed depth over their bed.
 - In hills the railway climbs steeper than its 2% where it must, so its two ends meet the neighbours' heights.

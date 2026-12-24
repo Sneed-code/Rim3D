@@ -694,6 +694,16 @@ OuterLandPoint OuterLand::at(double x, double y) const {
         const double dx = std::max({flat.x - x, 0.0, x - flat.x - flat.size});
         const double dy = std::max({flat.y - y, 0.0, y - flat.y - flat.size});
         const double d = std::sqrt(dx * dx + dy * dy);
+        if (d < flat.lowReach && !std::isnan(seaLevel_) && p.ground > seaLevel_) {
+            const float share = outerLerp(flat.lowShare, 1.0f, outerSmooth(0.0, flat.lowReach, d));
+            p.ground = seaLevel_ + (p.ground - seaLevel_) * share;
+            if (p.waterLevel > seaLevel_) {
+                p.waterLevel = seaLevel_ + (p.waterLevel - seaLevel_) * share;
+            }
+            if (p.rockTop > seaLevel_) {
+                p.rockTop = seaLevel_ + (p.rockTop - seaLevel_) * share;
+            }
+        }
         if (d < flat.rim) {
             const double t = 1.0 - outerSmooth(0.0, flat.rim, d);
             const float bare = static_cast<float>(1.0 - outerSmooth(flat.rim * 0.15, flat.rim * 0.4, d));

@@ -1,9 +1,11 @@
 // Smoke test `joinedwalk` (docs/design/joined-world.md): the player's own colonist runs over the line onto the next tile of one
-// connected world and back. Nothing may jump or stop: it notes the longest frame round each crossing beside the usual one, and
-// the log names what took it ("stat dumphitches").
+// connected world and back, then takes the train out of Thalassa over the next line. Nothing may jump or stop: it notes the longest
+// frame round each crossing beside the usual one, and the log names what took it ("stat dumphitches").
 #include "SmokeTest.h"
 
+#include "AnimalSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "ColonyHudSubsystem.h"
 #include "HorizonSubsystem.h"
 #include "JoinedPictures.h"
 #include "PawnSubsystem.h"
@@ -12,12 +14,17 @@
 #include "SimSubsystem.h"
 #include "TerrainSubsystem.h"
 
+#include "ColonySim/CityGround.h"
 #include "ColonySim/Colonist.h"
+#include "ColonySim/Commands.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/Map.h"
+#include "ColonySim/Railway.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Things.h"
+#include "ColonySim/Trains.h"
 #include "ColonySim/Water.h"
 #include "ColonySim/World.h"
 
@@ -58,11 +65,17 @@ namespace
 		int32 LandGeneration = 0;
 		int32 HorizonBuilds = 0;
 		const ASimPawnActor* Body = nullptr;
+		/** Somebody who stays behind on the colony's land, by the line, and the body they were drawn with. */
+		colony::Entity Friend = colony::kNoEntity;
+		const ASimPawnActor* FriendBody = nullptr;
 		TArray<FJoinedWalkFrame> Frames;
 		double Last = 0.0;
 		FVector LastCamera = FVector::ZeroVector;
 		double CrossedAt = 0.0;
 		int32 SeenTile = -1;
+		/** How fast the camera may go, cm a second. */
+		double Pace = 1000.0;
+		int32 TrainTo = -1;
 	};
 
 	/** Which neighbour a place of the colony's land belongs to, -1 for none. */
@@ -157,8 +170,8 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			FJoinedWalkFrame Frame;
 			Frame.At = Now;
 			Frame.Ms = (Now - State->Last) * 1000.0;
-			// Nobody runs faster than 10 m/s; the camera trails a little and catches up.
-			Frame.Jump = FMath::Max(0.0, FVector::Dist(Camera, State->LastCamera) - FMath::Min(Now - State->Last, 0.25) * 1000.0);
+			// Nobody runs faster than 10 m/s, no train than 40; the camera trails a little and catches up.
+			Frame.Jump = FMath::Max(0.0, FVector::Dist(Camera, State->LastCamera) - FMath::Min(Now - State->Last, 0.25) * State->Pace);
 			State->Frames.Add(Frame);
 		}
 		State->Last = Now;
@@ -271,6 +284,25 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			colony::Position& At = Sim->things().registry().get<colony::Position>(Me);
 			At.x = State->X;
 			At.y = State->Y;
+			// Another colonist stands a few metres behind, to be seen from the other side.
+			for (const auto [E, C] : Sim->things().registry().view<const colony::Colonist>().each())
+			{
+				if (E != Me && Sim->things().spawned(E) && State->Friend == colony::kNoEntity)
+				{
+					State->Friend = E;
+				}
+			}
+			if (State->Friend != colony::kNoEntity)
+			{
+				Sim->jobs().interrupt(State->Friend, "test");
+				colony::Position& FriendAt = Sim->things().registry().get<colony::Position>(State->Friend);
+				FriendAt.x = State->X + 3.0f * State->DX + 1.5f * State->DY;
+				FriendAt.y = State->Y + 3.0f * State->DY + 1.5f * State->DX;
+				colony::DraftCommand Draft;
+				Draft.pawn = State->Friend;
+				Draft.drafted = true;
+				B->Submit(Draft);
+			}
 			B->StepOnce();
 			if (!Prot()->EnterDirectMode(Me))
 			{
@@ -293,6 +325,18 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			if (!Rects.ContainsByPredicate([&](const FTerrainPictureRect& R) { return R.Tile == State->Tile; }))
 			{
 				Fail(TEXT("joinedwalk_start: the next tile's ground was not drawn ahead"));
+			}
+			const UJoinedPictureSubsystem* const Stills = GetWorld()->GetSubsystem<UJoinedPictureSubsystem>();
+			const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			State->FriendBody = Pawns ? Pawns->FindPawn(State->Friend) : nullptr;
+			Notes.Add(FString::Printf(TEXT("joinedwalk_start: %d drawings of what is built on the next tile"), Stills ? Stills->GetAheadCount(State->Tile) : 0));
+			if (!Stills || Stills->GetAheadCount(State->Tile) < 1)
+			{
+				Fail(TEXT("joinedwalk_start: what is built on the next tile was not drawn ahead"));
+			}
+			if (!State->FriendBody)
+			{
+				Fail(TEXT("joinedwalk_start: the friend is not drawn"));
 			}
 		};
 		Phases.Add(MoveTemp(Phase));
@@ -330,6 +374,13 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 			{
 				Fail(TEXT("joinedwalk_back_view: the colony is not to be seen from the next tile"));
 			}
+			const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			const USimAnimalSubsystem* const Animals = GetWorld()->GetSubsystem<USimAnimalSubsystem>();
+			Notes.Add(FString::Printf(TEXT("joinedwalk_back_view: %d people and %d animals drawn over the line"), Pawns ? Pawns->GetBeyondCount() : 0, Animals ? Animals->GetBeyondCount() : 0));
+			if (!State->FriendBody || !Pawns || Pawns->FindBeyond(-1, State->Friend) != State->FriendBody)
+			{
+				Fail(TEXT("joinedwalk_back_view: the friend who stayed behind is gone, or was made again"));
+			}
 		};
 		Phases.Add(MoveTemp(Phase));
 	}
@@ -343,6 +394,128 @@ void USmokeTestSubsystem::BuildJoinedWalkPhases()
 		Phase.Setup = [=]() { Run(State->Yaw + 180.0f); };
 		Phase.OnFrame = Watch;
 		Phase.Verify = [=]() { Judge(TEXT("joinedwalk_home"), -1); };
+		Phases.Add(MoveTemp(Phase));
+	}
+	// 5. On the train out of Thalassa, with the next line a few seconds ahead.
+	{
+		FPhase Phase;
+		Phase.Name = TEXT("joinedwalk_train");
+		Phase.WarmupSeconds = 15.0f;
+		Phase.MeasureSeconds = 1.0f;
+		Phase.Setup = [=, this]()
+		{
+			USimSubsystem* const B = Bridge();
+			UColonyHudSubsystem* const Hud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
+			const int32 City = colony::cityTile(*B->GetColonySim()->world(), B->GetColonySim()->defs());
+			Hud->ToggleDevOption(true);
+			Hud->ToggleDevOption(false);
+			if (City < 0 || !Hud->DevTravelTo(City))
+			{
+				Fail(TEXT("joinedwalk_train: no city, or the travel was refused"));
+				return;
+			}
+			B->StepOnce();
+			// Wait for a train that leaves the city to stand at the platform.
+			colony::TrainSeat Door;
+			std::uint32_t Craft = 0;
+			for (int32 I = 0; I < 20000 && Craft == 0; ++I)
+			{
+				B->StepOnce();
+				const colony::TrainSystem* const Trains = B->GetSim()->trains();
+				if (!Trains)
+				{
+					break;
+				}
+				for (const colony::TrainView& Train : Trains->trains())
+				{
+					if (Train.standing && Train.outward && Trains->seatAt(colony::TrainSystem::craftOf(Train), 14, Door))
+					{
+						Craft = colony::TrainSystem::craftOf(Train);
+					}
+				}
+			}
+			const colony::Entity Me = Prot()->FindProtagonist();
+			if (Craft == 0 || Me == colony::kNoEntity)
+			{
+				Fail(TEXT("joinedwalk_train: no train came, or nobody is there to take it"));
+				return;
+			}
+			colony::Sim* const Sim = const_cast<colony::Sim*>(B->GetSim());
+			Sim->jobs().interrupt(Me, "test");
+			colony::Position& At = Sim->things().registry().get<colony::Position>(Me);
+			At.x = Door.pose.x - Door.pose.dirY * 2.6f;
+			At.y = Door.pose.y + Door.pose.dirX * 2.6f;
+			At.level = 0;
+			if (!Prot()->IsDirectMode() && !Prot()->EnterDirectMode(Me))
+			{
+				Fail(TEXT("joinedwalk_train: could not take the colonist in hand"));
+				return;
+			}
+			colony::RideCommand Ride;
+			Ride.pawn = Me;
+			Ride.craft = Craft;
+			B->Submit(Ride);
+			B->StepOnce();
+			if (!B->GetSim()->riding().of(Me))
+			{
+				Fail(TEXT("joinedwalk_train: the colonist did not get on"));
+			}
+		};
+		Phase.Verify = []() {};
+		Phases.Add(MoveTemp(Phase));
+	}
+	// 6. Over the line on the train.
+	{
+		FPhase Phase;
+		Phase.Name = TEXT("joinedwalk_train_over");
+		Phase.WarmupSeconds = 0.5f;
+		Phase.MeasureSeconds = 14.0f;
+		Phase.ScreenshotAt = 12.0f;
+		Phase.Setup = [=, this]()
+		{
+			USimSubsystem* const B = Bridge();
+			State->TrainTo = -1;
+			for (int32 I = 0; I < 6000 && State->TrainTo < 0; ++I)
+			{
+				B->StepOnce();
+				const colony::Rider* const On = B->GetSim()->riding().of(Prot()->GetControlled());
+				colony::TrainSeat Seat;
+				if (!On || !B->GetSim()->trains()->seatAt(On->craft, On->seat, Seat))
+				{
+					break;
+				}
+				const colony::RailRoute& Route = B->GetSim()->railway()->routes[static_cast<size_t>(Seat.route)];
+				const float Left = Seat.speed < 0.0f ? Seat.s : Route.length() - Seat.s;
+				const int32 Dir = Seat.speed < 0.0f ? Route.from : Route.to;
+				if (!Seat.standing && Dir >= 0 && Left < 200.0f)
+				{
+					State->TrainTo = B->GetColonySim()->world()->neighbour(B->GetViewedTile(), Dir);
+				}
+			}
+			if (State->TrainTo < 0)
+			{
+				Fail(TEXT("joinedwalk_train_over: the train never came near the line"));
+				return;
+			}
+			State->LandGeneration = B->GetLandGeneration();
+			State->HorizonBuilds = Horizon()->GetStats().Builds;
+			State->Pace = 4000.0;
+			State->Frames.Reset();
+			State->Last = 0.0;
+			State->CrossedAt = 0.0;
+			State->SeenTile = B->GetViewedTile();
+			const USimPawnSubsystem* const Pawns = GetWorld()->GetSubsystem<USimPawnSubsystem>();
+			State->Body = Pawns ? Pawns->FindPawn(Prot()->GetControlled()) : nullptr;
+		};
+		Phase.OnFrame = Watch;
+		Phase.Verify = [=, this]()
+		{
+			Judge(TEXT("joinedwalk_train_over"), State->TrainTo);
+			if (!Bridge()->GetSim()->riding().of(Prot()->GetControlled()))
+			{
+				Fail(TEXT("joinedwalk_train_over: the colonist is no longer on the train"));
+			}
+		};
 		Phases.Add(MoveTemp(Phase));
 	}
 }

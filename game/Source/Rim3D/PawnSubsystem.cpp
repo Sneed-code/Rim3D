@@ -153,6 +153,7 @@ void USimPawnSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		EventHandle = Bridge->OnSimEvent.AddUObject(this, &USimPawnSubsystem::OnSimEvent);
 		CrossedHandle = Bridge->OnCrossed.AddUObject(this, &USimPawnSubsystem::OnCrossed);
+		PassedHandle = Bridge->OnPassed.AddUObject(this, &USimPawnSubsystem::OnPassed);
 		EventSource = Bridge;
 	}
 }
@@ -163,9 +164,11 @@ void USimPawnSubsystem::Deinitialize()
 	{
 		Bridge->OnSimEvent.Remove(EventHandle);
 		Bridge->OnCrossed.Remove(CrossedHandle);
+		Bridge->OnPassed.Remove(PassedHandle);
 	}
 	// The world is going away and takes the actors with it.
 	Pawns.Reset();
+	BeyondPawns.Maps.Reset();
 	Super::Deinitialize();
 }
 
@@ -853,8 +856,43 @@ void USimPawnSubsystem::ClearApparelPreview(colony::Entity Thing)
 
 ASimPawnActor* USimPawnSubsystem::FindPawn(colony::Entity Thing) const
 {
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (Bridge && Bridge->IsLookingBeyond() && !bBodiesSwapped)
+	{
+		return FindBeyond(Bridge->GetViewedTile(), Thing);
+	}
 	const TObjectPtr<ASimPawnActor>* Found = Pawns.Find(PawnKey(Thing));
 	return Found ? Found->Get() : nullptr;
+}
+
+ASimPawnActor* USimPawnSubsystem::FindBeyond(int32 Tile, colony::Entity Thing) const
+{
+	const TMap<uint32, TObjectPtr<ASimPawnActor>>* const Map = BeyondPawns.Maps.Find(Tile);
+	const TObjectPtr<ASimPawnActor>* const Found = Map ? Map->Find(PawnKey(Thing)) : nullptr;
+	return Found ? Found->Get() : nullptr;
+}
+
+int32 USimPawnSubsystem::GetBeyondCount() const
+{
+	int32 Count = 0;
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : BeyondPawns.Maps)
+	{
+		Count += Map.Value.Num();
+	}
+	return Count;
+}
+
+void USimPawnSubsystem::AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector)
+{
+	USimPawnSubsystem* const This = CastChecked<USimPawnSubsystem>(InThis);
+	for (TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : This->BeyondPawns.Maps)
+	{
+		for (TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Map.Value)
+		{
+			Collector.AddReferencedObject(Pair.Value, InThis);
+		}
+	}
+	Super::AddReferencedObjects(InThis, Collector);
 }
 
 void USimPawnSubsystem::RemoveAll()
@@ -868,6 +906,14 @@ void USimPawnSubsystem::RemoveAll()
 	}
 	Pawns.Reset();
 	LooksMemos.Reset();
+	BeyondPawns.Clear([](TObjectPtr<ASimPawnActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	});
+	BeyondMemos.Maps.Reset();
 	DetailCounts = FSimPawnDetailCounts();
 }
 
@@ -938,29 +984,37 @@ void USimPawnSubsystem::OnCrossed(const FSimCrossing& Crossing)
 	}
 	// The bodies of the ones who walked over stay as they are, hair, clothes and stride: only their numbers are new. Making a
 	// person's body again is the longest single thing a crossing could do (docs/design/joined-world.md).
+	// So do the ones who stayed behind: they are the ones seen over the line now, and the ones seen there before are here.
 	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
-	TMap<uint32, TObjectPtr<ASimPawnActor>> Kept;
-	TMap<uint32, TUniquePtr<FLooksMemo>> KeptMemos;
+	BeyondPawns.Cross(Pawns, Crossing);
+	BeyondMemos.Cross(LooksMemos, Crossing);
 	for (const TPair<colony::Entity, colony::Entity>& P : Crossing.Pawns)
 	{
-		TObjectPtr<ASimPawnActor> Drawn;
-		if (!Pawns.RemoveAndCopyValue(PawnKey(P.Key), Drawn) || !IsValid(Drawn))
+		if (const TObjectPtr<ASimPawnActor>* const Drawn = Pawns.Find(PawnKey(P.Value)); Drawn && IsValid(*Drawn))
 		{
-			continue;
-		}
-		const colony::ThingView* const View = Now.find(P.Value);
-		Drawn->Renumber(P.Value, View ? ApparelKey(Now, *View) : 0);
-		Kept.Add(PawnKey(P.Value), Drawn);
-		TUniquePtr<FLooksMemo> Memo;
-		if (LooksMemos.RemoveAndCopyValue(PawnKey(P.Key), Memo))
-		{
-			KeptMemos.Add(PawnKey(P.Value), MoveTemp(Memo));
+			const colony::ThingView* const View = Now.find(P.Value);
+			(*Drawn)->Renumber(P.Value, View ? ApparelKey(Now, *View) : 0);
 		}
 	}
-	RemoveAll();
-	Pawns = MoveTemp(Kept);
-	LooksMemos = MoveTemp(KeptMemos);
 	LastSim = Bridge->GetSim();
+}
+
+void USimPawnSubsystem::OnPassed(const FSimPassing& Passing)
+{
+	const USimSubsystem* const Bridge = EventSource.Get();
+	if (!Bridge || Bridge->GetSim() != LastSim)
+	{
+		return;
+	}
+	const int32 Shown = Bridge->GetViewedTile();
+	BeyondPawns.Pass(Pawns, Shown, Passing);
+	BeyondMemos.Pass(LooksMemos, Shown, Passing);
+	const TObjectPtr<ASimPawnActor>* const Here = Passing.ToTile == Shown ? Pawns.Find(PawnKey(Passing.Now)) : nullptr;
+	ASimPawnActor* const Body = Here ? Here->Get() : (Passing.ToTile == Shown ? nullptr : FindBeyond(Passing.ToTile, Passing.Now));
+	if (IsValid(Body))
+	{
+		Body->Renumber(Passing.Now, 0);
+	}
 }
 
 void USimPawnSubsystem::OnSimEvent(const colony::Event& Event)
@@ -1015,6 +1069,46 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		}
 	}
 
+	DrawShown(*Bridge, DeltaTime);
+	// Whoever is over the line, on the joined maps beside this one (docs/design/joined-world.md "Who is over the line").
+	const auto Drop = [](TObjectPtr<ASimPawnActor>& Body)
+	{
+		if (IsValid(Body))
+		{
+			Body->Destroy();
+		}
+	};
+	BeyondPawns.Trim(*Bridge, Drop);
+	BeyondMemos.Trim(*Bridge, [](TUniquePtr<FLooksMemo>&) {});
+	for (const int32 Tile : Bridge->GetBeyondTiles())
+	{
+		const FSimBeyondLook Look(*Bridge, Tile);
+		if (!Look.IsOpen())
+		{
+			continue;
+		}
+		Swap(Pawns, BeyondPawns.Maps.FindOrAdd(Tile));
+		Swap(LooksMemos, BeyondMemos.Maps.FindOrAdd(Tile));
+		bBodiesSwapped = true;
+		DrawShown(*Bridge, DeltaTime);
+		bBodiesSwapped = false;
+		Swap(Pawns, BeyondPawns.Maps.FindOrAdd(Tile));
+		Swap(LooksMemos, BeyondMemos.Maps.FindOrAdd(Tile));
+	}
+
+	FVector Camera = FVector::ZeroVector;
+	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
+	{
+		Camera = PC->PlayerCameraManager->GetCameraLocation();
+	}
+	AssignDetail(Camera);
+}
+
+void USimPawnSubsystem::DrawShown(USimSubsystem& Source, float DeltaTime)
+{
+	USimSubsystem* const Bridge = &Source;
+	const bool bBeyond = Bridge->IsLookingBeyond();
+	const bool bMetaHumans = bMetaHumansShown;
 	const colony::Snapshot& Now = Bridge->GetCurrentSnapshot();
 	const colony::Snapshot& Before = Bridge->GetPreviousSnapshot();
 	const colony::DefDatabase* Defs = Bridge->GetDefs().get();
@@ -1023,7 +1117,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 	const int32 TopLevel = ULevelsSubsystem::TopShownLevel(GetWorld());
 	const UColonyHudSubsystem* PregameHud = GetWorld()->GetSubsystem<UColonyHudSubsystem>();
 	const bool bPregame = PregameHud && PregameHud->IsPregameColony();
-	if (UBuildingSubsystem* PodBuildings = GetWorld()->GetSubsystem<UBuildingSubsystem>())
+	if (UBuildingSubsystem* PodBuildings = bBeyond ? nullptr : GetWorld()->GetSubsystem<UBuildingSubsystem>())
 	{
 		if (bPregame)
 		{
@@ -1061,6 +1155,10 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		{
 			continue;
 		}
+		if (bBeyond && !Bridge->IsInBeyondSight(View))
+		{
+			continue;
+		}
 		const uint32 Key = PawnKey(View.id);
 		Seen.Add(Key);
 		TObjectPtr<ASimPawnActor>& Pawn = Pawns.FindOrAdd(Key);
@@ -1083,7 +1181,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 		const colony::ThingView* PodView = View.inPod ? Now.find(View.pod) : nullptr;
 		// The character screen (before landing) shows them on the spot, pods or not.
 		Pawn->SetCutAway(!ULevelsSubsystem::IsLevelUnderCut(View.level, TopLevel) || (View.inPod && !bPregame && (!PodView || !PodView->opened)));
-		if (const FSimPawnLooks* Override = LooksOverrides.Find(PawnKey(View.id)))
+		if (const FSimPawnLooks* Override = bBeyond ? nullptr : LooksOverrides.Find(PawnKey(View.id)))
 		{
 			Pawn->ApplyLooks(*this, *Override);
 		}
@@ -1111,7 +1209,7 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			}
 		}
 		// Worn clothes (U16): rebuilt only when what is worn, or how torn it is, changed.
-		if (const TArray<FString>* Preview = ApparelPreviews.Find(PawnKey(View.id)); Preview && Defs)
+		if (const TArray<FString>* Preview = bBeyond ? nullptr : ApparelPreviews.Find(PawnKey(View.id)); Preview && Defs)
 		{
 			// The character screen's "clothes on": made-up pieces in a snapshot of their own, so they take exactly the
 			// path real clothes take (MakeApparel), keyed apart from anything the pawn really wears.
@@ -1170,13 +1268,6 @@ void USimPawnSubsystem::Tick(float DeltaTime)
 			It.RemoveCurrent();
 		}
 	}
-
-	FVector Camera = FVector::ZeroVector;
-	if (const APlayerController* PC = GetWorld()->GetFirstPlayerController(); PC && PC->PlayerCameraManager)
-	{
-		Camera = PC->PlayerCameraManager->GetCameraLocation();
-	}
-	AssignDetail(Camera);
 }
 
 void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
@@ -1186,6 +1277,16 @@ void USimPawnSubsystem::AssignDetail(const FVector& CameraLocation)
 	for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Pawns)
 	{
 		ByDistance.Emplace(FVector::DistSquared(Pair.Value->GetActorLocation(), CameraLocation), Pair.Value.Get());
+	}
+	for (const TPair<int32, TMap<uint32, TObjectPtr<ASimPawnActor>>>& Map : BeyondPawns.Maps)
+	{
+		for (const TPair<uint32, TObjectPtr<ASimPawnActor>>& Pair : Map.Value)
+		{
+			if (IsValid(Pair.Value))
+			{
+				ByDistance.Emplace(FVector::DistSquared(Pair.Value->GetActorLocation(), CameraLocation), Pair.Value.Get());
+			}
+		}
 	}
 	ByDistance.Sort([](const TPair<double, ASimPawnActor*>& A, const TPair<double, ASimPawnActor*>& B)
 	{

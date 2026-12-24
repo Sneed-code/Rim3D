@@ -32,6 +32,7 @@
 #include "ColonySim/Snapshot.h"
 #include "ColonySim/Movement.h"
 #include "ColonySim/Parkour.h"
+#include "ColonySim/Riding.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
 #include "ColonySim/Water.h"
@@ -85,6 +86,9 @@ namespace
 	constexpr double ProtagonistMinCameraHeight = 30.0;
 	// Flying the 70 m starship: the usual 3.5 m behind the back becomes some 90 m behind the hull.
 	constexpr float ProtagonistStarshipArm = 26.0f;
+	/** On a train the camera stands this far off, over the carriages (cm; docs/design/railway.md "Riding"): there is no room inside. */
+	constexpr float ProtagonistTrainArm = 1300.0f;
+	constexpr double ProtagonistTrainLift = 180.0;
 	constexpr float ProtagonistGliderArm = 2.1f;     // times the usual distance behind somebody under a glider
 	constexpr double ProtagonistStarshipLift = 900.0;
 	// First person: how far in front of the head the camera sits (cm).
@@ -1210,6 +1214,11 @@ void AProtagonistPawn::UpdateCamera()
 		{
 			EffectiveArm = ArmLength * ProtagonistStarshipArm;
 			Location = ShipMiddle + FVector(0.0, 0.0, ProtagonistStarshipLift) - Look.Vector() * EffectiveArm;
+		}
+		if (const colony::ThingView* const Passenger = Bridge->GetCurrentSnapshot().find(Thing); Passenger && colony::rideOnTrain(Passenger->riding))
+		{
+			EffectiveArm = FMath::Max(ArmLength * 2.0f, ProtagonistTrainArm);
+			Location = Pivot + FVector(0.0, 0.0, ProtagonistTrainLift) - Look.Vector() * EffectiveArm;
 		}
 		// Never under the ground on a hillside.
 		const FVector Local = (Location - Bridge->GetWorldOrigin()) / 100.0;

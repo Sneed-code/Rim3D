@@ -782,6 +782,10 @@ void UGlassHouseSubsystem::ApplyVisibility(bool bForce)
 
 void UGlassHouseSubsystem::OnSimEvent(const colony::Event& Event)
 {
+	if (GetClass() != StaticClass())
+	{
+		return;  // the one that draws the next tile ahead (JoinedAhead.h) breaks no windows
+	}
 	if (Event.type != colony::EventType::WindowBroken || GGlassHousesShards.GetValueOnGameThread() == 0 ||
 		GGlassHousesEnable.GetValueOnGameThread() == 0)
 	{

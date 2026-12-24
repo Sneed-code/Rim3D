@@ -74,6 +74,10 @@ struct Rider {
     float gunZ = 0.0f;
 };
 
+// A train's number as a rider's `craft` (Trains.h `trainCraft`): it sits in a carriage, and Sim::stepPassengers keeps it there.
+inline constexpr uint32_t kTrainCraft = 0x40000000u;
+inline bool rideOnTrain(uint32_t craft) { return (craft & 0xC0000000u) == kTrainCraft; }
+
 // On an animal under a rider: nothing else moves it or thinks for it.
 struct Mount {
     Entity rider = kNoEntity;

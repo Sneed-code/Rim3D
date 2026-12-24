@@ -108,6 +108,8 @@ struct RailLayout {
     int townSize = 0;
     RailHarbour harbour;             // a port has one, where its shore has room
 
+    bool onward = false;             // the next tiles lay their own line where this one ends (one connected world)
+
     bool any() const { return !routes.empty(); }
     RailGround groundAt(CellPos c) const {
         const size_t i = static_cast<size_t>(c.y) * static_cast<size_t>(width) + static_cast<size_t>(c.x);
@@ -119,6 +121,11 @@ struct RailLayout {
 // `edgeZ` gives the height of the rails where the line leaves the map (one connected world: the next tile asks for the same).
 COLONY_API RailLayout planRailway(const Map& map, const WorldSite& site, const RailRules& rules, int townSize,
                                   const std::function<float(float, float)>& edgeZ = {});
+// One connected world, where a map is smaller than its tile (the city): the line runs on past the edge to where the next tile's
+// begins. `dir` is the side it leaves by, (x, y, z) the place there and (dirX, dirY) the way out of the tile; `ground` the
+// height of the land outside. The nearer end of a line that ends here is taken for it. Nothing of the map is changed.
+COLONY_API void joinRailway(RailLayout& layout, int dir, float x, float y, float z, float dirX, float dirY,
+                            const std::function<float(float, float)>& ground);
 // Shapes the ground: embankments, cuttings through rock, the level bed. Before plants and ore are put on the map.
 COLONY_API void shapeRailway(Map& map, RailLayout& layout, const RailRules& rules);
 // Lays ballast, platforms and bridges on a new map, and clears what grows there. Returns the cells laid.

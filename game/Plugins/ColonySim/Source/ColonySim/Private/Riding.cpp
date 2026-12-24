@@ -563,6 +563,9 @@ bool RidingSystem::orderMount(Entity pawn, Entity animal, uint32_t craft, int se
 }
 
 void RidingSystem::tryMountUp(Entity pawn, const MountUp& up) {
+    if (rideOnTrain(up.craft)) {
+        return;  // Sim::stepPassengers
+    }
     entt::registry& reg = things_.registry();
     const Mover* mover = reg.try_get<Mover>(pawn);
     if (now() > up.until || !things_.spawned(pawn) || health_.incapacitated(pawn) || mover == nullptr || reg.all_of<Rider>(pawn) ||
@@ -738,7 +741,7 @@ void RidingSystem::leaveWith(Entity pawn) {
 
 bool RidingSystem::shootsOwnGun(Entity pawn) const {
     const Rider* r = of(pawn);
-    if (r == nullptr) {
+    if (r == nullptr || rideOnTrain(r->craft)) {
         return false;
     }
     if (r->mount != kNoEntity || r->seat > 0) {
@@ -1054,6 +1057,9 @@ void RidingSystem::prepare() {
         if (!things_.spawned(pawn) || !reg.all_of<Position, Mover>(pawn)) {
             letGo(pawn, r);  // off the map some other way (a caravan, a pod)
             reg.remove<Rider>(pawn);
+            continue;
+        }
+        if (rideOnTrain(r.craft)) {
             continue;
         }
         const bool out = health_.incapacitated(pawn);

@@ -80,6 +80,8 @@ JoinedWorldRules JoinedWorldRules::read(const DefDatabase& defs) {
         r.workerPrepareM = std::max(r.workerJoinM, static_cast<float>(rules->number("workerPrepareM", r.workerPrepareM)));
         r.lightSpeed = static_cast<float>(rules->number("lightSpeed", r.lightSpeed));
         r.crossM = static_cast<float>(rules->number("crossM", r.crossM));
+        r.cityLowShare = static_cast<float>(rules->number("cityLowShare", r.cityLowShare));
+        r.cityLowReach = static_cast<float>(rules->number("cityLowReach", r.cityLowReach));
         r.chaseM = static_cast<float>(rules->number("chaseM", r.chaseM));
         r.chaseMost = static_cast<int>(rules->integer("chaseMost", r.chaseMost));
         r.chaseSeconds = static_cast<int>(rules->integer("chaseSeconds", r.chaseSeconds));
@@ -94,6 +96,7 @@ float Sim::tileRise(int tile) const {
 
 // The big city's paving is level: the land is too where it stands, at about its own height there, and comes up to it all round.
 void Sim::layCityFlat() {
+    const JoinedWorldRules rules = JoinedWorldRules::read(*defs_);
     const int city = cityTile(*world_, *defs_);
     OuterLandSettings::Flat flat;
     int x = 0;
@@ -105,10 +108,13 @@ void Sim::layCityFlat() {
     flat.x = x;
     flat.y = y;
     flat.size = size;
+    flat.lowShare = rules.cityLowShare;
+    flat.lowReach = rules.cityLowReach;
     const double mid = flat.size * 0.5;
     const OuterLandPoint p = outerLand_->at(flat.x + mid, flat.y + mid);
     const float sea = outerLand_->seaLevel();
-    flat.height = std::max(p.ground, (std::isnan(sea) ? p.ground : sea) + 1.5f);
+    const float ground = std::isnan(sea) || p.ground < sea ? p.ground : sea + (p.ground - sea) * flat.lowShare;
+    flat.height = std::max(ground, (std::isnan(sea) ? p.ground : sea) + 1.5f);
     outerLand_->setFlat(flat);
 }
 
@@ -483,13 +489,15 @@ void Sim::stepJoined() {
         }
         // Made for somebody who turned back.
         std::erase_if(makingMaps_, [&](const std::unique_ptr<JoinedPending>& p) {
-            return p->done && !std::binary_search(near.begin(), near.end(), p->tile) && !std::binary_search(ahead.begin(), ahead.end(), p->tile);
+            return p->done && !std::binary_search(near.begin(), near.end(), p->tile) && !std::binary_search(ahead.begin(), ahead.end(), p->tile) &&
+                   !std::binary_search(trainAhead_.begin(), trainAhead_.end(), p->tile);
         });
         stepChases(rules);
         if (time_.steps % kJoinedSleepSteps == 0) {
             sleepMaps(near);
         }
     }
+    crossTrains();
     crossTiles();
     passShots();
 }
@@ -512,7 +520,7 @@ void Sim::crossTiles() {
         std::vector<Entity> out;
         for (const auto [e, thing, pos, mover] : reg.view<const Thing, const Position, const Mover>().each()) {
             (void)mover;
-            if (thing.category == ThingCategory::Pawn && reg.any_of<Colonist, Outing>(e) && OutlandSystem::offMap(sim.map_, pos.x, pos.y)) {
+            if (thing.category == ThingCategory::Pawn && reg.any_of<Colonist, Outing>(e) && !sim.onTrain(e) && OutlandSystem::offMap(sim.map_, pos.x, pos.y)) {
                 out.push_back(e);
             }
         }
@@ -576,7 +584,8 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     Sim& from = *joinedMap(fromTile);
     Sim& to = *joinedMap(toTile);
     entt::registry& src = from.things_->registry();
-    const CellPos cell{static_cast<int>(x), static_cast<int>(y), 0};
+    const bool byTrain = from.onTrain(pawn);  // whose line may still have a way to go to the other map's edge
+    const CellPos cell{std::clamp(static_cast<int>(x), 0, to.map_.width() - 1), std::clamp(static_cast<int>(y), 0, to.map_.height() - 1), 0};
     if (!src.valid(pawn) || !from.things_->spawned(pawn) || src.any_of<CaravanMember, PodPassenger, HandCarried>(pawn) ||
         from.health_->incapacitated(pawn)) {
         return false;
@@ -594,6 +603,8 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
                 return false;
             }
             group.push_back(on->mount);
+        } else if (rideOnTrain(on->craft)) {
+            // The same train runs on over there.
         } else if (machine == nullptr) {
             const Aircraft* const under = from.aircraft_->find(on->craft);
             if (under == nullptr || under->rider != kNoEntity) {
@@ -624,7 +635,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
             riders.emplace_back(group.size(), src.get<Rider>(e));
             group.push_back(e);
         }
-    } else if (!to.map_.walkable(cell)) {
+    } else if (!byTrain && !to.map_.walkable(cell)) {
         return false;
     }
     HandCarry load;
@@ -681,7 +692,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
     }
     entt::registry& dst = to.things_->registry();
     const Entity first = arrived.front();
-    if (at == cell || craft.id != 0) {
+    if (at == cell || craft.id != 0 || byTrain) {
         for (const Entity e : arrived) {
             Position& pos = dst.get<Position>(e);
             pos.x = x;
@@ -724,7 +735,7 @@ bool Sim::crossTo(int fromTile, Entity pawn, int toTile, float x, float y) {
         if (rider.mount != kNoEntity) {
             rider.mount = arrived[1];
             dst.emplace_or_replace<Mount>(arrived[1], Mount{arrived[place]});
-        } else {
+        } else if (!byTrain) {
             rider.craft = craftThere;
         }
         dst.emplace_or_replace<Rider>(arrived[place], rider);

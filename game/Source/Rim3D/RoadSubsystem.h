@@ -81,7 +81,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+protected:
 	void Teardown();
+
+private:
 	void Rebuild();
 	void LoadMaterials();
 	UMaterialInterface* SurfaceMaterial(const FString& FloorSurface);

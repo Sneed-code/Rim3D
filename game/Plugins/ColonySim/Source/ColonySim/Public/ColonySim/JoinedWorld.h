@@ -31,6 +31,9 @@ struct JoinedWorldRules {
     float workerJoinM = 15.0f;
     float workerPrepareM = 60.0f;
     float lightSpeed = 15.0f;  // metres a second
+    // Thalassa is a harbour: the land over the sea is pressed down to this share of its height there, all of it back this far out.
+    float cityLowShare = 0.12f;
+    float cityLowReach = 1600.0f;
     float crossM = 2.0f;       // a pawn goes over once it is this far inside the other map, so nobody flickers on the line
     // Enemies in a fight with somebody who goes over a tile's edge come after them.
     float chaseM = 60.0f;      // from this near

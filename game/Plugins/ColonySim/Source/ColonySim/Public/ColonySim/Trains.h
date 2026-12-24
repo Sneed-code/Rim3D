@@ -8,6 +8,7 @@
 #include "ColonySim/Events.h"
 #include "ColonySim/Railway.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <vector>
@@ -106,8 +107,25 @@ struct TrainView {
     std::vector<TrainCar> cars;  // from the city's end to the other
 };
 
+struct TrainSeat {
+    RailPose pose;       // the hips of whoever sits there
+    float speed = 0.0f;  // metres a real second along pose.dir, below 0 towards the city
+    float s = 0.0f;      // metres along the route
+    int route = 0;
+    bool standing = false;
+};
+
 class COLONY_API TrainSystem {
 public:
+    static constexpr int kSeatsACar = 12;
+    // A train as a rider's `craft` (Riding.h kTrainCraft), the same on every tile.
+    static uint32_t craftOf(const TrainView& v) { return 0x40000000u + static_cast<uint32_t>(v.line * 256 + v.number); }
+    int seats() const { return std::min(254, rules_.cars * kSeatsACar); }
+    // Where seat 1.. of a train is now; false when that train is not on this map.
+    bool seatAt(uint32_t craft, int seat, TrainSeat& out) const;
+    // The standing train whose side is within `reach` metres of a place, and the seat nearest to it; 0 for none.
+    uint32_t standingBy(float x, float y, float reach, int& seat) const;
+
     TrainSystem(Map& map, const World& world, int tile, const RailLayout& layout, const RailRules& rules, const GameTime& time);
 
     void setEventLog(std::vector<Event>* events) { events_ = events; }
@@ -126,6 +144,7 @@ private:
     void look();
     void lineClear();
     void solids();
+    float along(const RailRoute& route, float past, float& pace) const;
     float sideOf(const RailRoute& route, float s, bool outward) const;
 
     Map& map_;

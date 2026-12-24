@@ -43,7 +43,10 @@ protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
 
 private:
+protected:
 	void Teardown();
+
+private:
 	void Rebuild();
 	void ApplyVisibility(bool bForce);
 	bool WantRoofs() const;

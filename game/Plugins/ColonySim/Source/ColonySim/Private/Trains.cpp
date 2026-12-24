@@ -21,6 +21,7 @@ namespace {
 constexpr float kTrainSteps = static_cast<float>(kStepsPerRealSecondAt1x);
 constexpr float kTrainHalfWide = 1.45f;
 constexpr float kTrainTopM = 3.9f;       // its roof over the rails
+constexpr float kTrainSeatM = 1.07f;     // a seat's top over the rails: the floor is at the doors' sills, 0.62
 constexpr float kTrainBogieM = 0.35f;    // of a car's length: how far from its middle each bogie runs
 constexpr float kTrainCrossM = 60.0f;    // a crossover between the two tracks is this long
 constexpr int64_t kTrainLookEvery = 300; // steps between two looks at whether the line is whole
@@ -255,6 +256,74 @@ float TrainSystem::sideOf(const RailRoute& route, float s, bool outward) const {
     return outward ? kRailTrackM : -kRailTrackM;
 }
 
+// Metres along the route of a point `past` metres past the tile's middle by the timetable. In one connected world the way over
+// the tile is as long as it is, and a train must be at the edge just when it comes in over the next tile's: near the edges
+// a metre is a metre, in between the timetable's metres are stretched to fit. `pace` is that stretch here.
+float TrainSystem::along(const RailRoute& route, float past, float& pace) const {
+    const float middle = route.stopAt >= 0.0f ? route.stopAt : route.length() * 0.5f;
+    pace = 1.0f;
+    if (!layout_.onward || (past < 0.0f ? route.from : route.to) < 0) {
+        return middle + past;
+    }
+    const float half = rules_.tileM * 0.5f;
+    const float own = past < 0.0f ? middle : route.length() - middle;
+    const float even = std::min({rules_.trainM() * 0.5f + 10.0f, half * 0.5f, own * 0.5f});
+    const float way = past < 0.0f ? -1.0f : 1.0f;
+    const float d = std::fabs(past);
+    if (d >= half - even) {
+        return middle + way * (own - (half - d));
+    }
+    pace = (own - even) / (half - even);
+    return middle + way * d * pace;
+}
+
+bool TrainSystem::seatAt(uint32_t craft, int seat, TrainSeat& out) const {
+    for (const TrainView& v : trains_) {
+        if (craftOf(v) != craft || seat < 1 || (seat - 1) / kSeatsACar >= static_cast<int>(v.cars.size())) {
+            continue;
+        }
+        const int car = (seat - 1) / kSeatsACar;
+        const int row = (seat - 1) % kSeatsACar / 2;
+        const float ahead = -4.5f + 1.8f * static_cast<float>(row);  // between the two doors
+        const float side = (seat - 1) % 2 == 0 ? -1.0f : 1.0f;
+        out.pose = v.cars[static_cast<size_t>(car)].pose;
+        out.pose.x += out.pose.dirX * ahead - out.pose.dirY * side;
+        out.pose.y += out.pose.dirY * ahead + out.pose.dirX * side;
+        out.pose.z += kTrainSeatM + out.pose.slope * ahead;
+        out.speed = v.outward ? v.speed : -v.speed;
+        out.s = v.s + (static_cast<float>(car) - 0.5f * static_cast<float>(rules_.cars - 1)) * rules_.carM + ahead;
+        out.route = v.route;
+        out.standing = v.standing;
+        return true;
+    }
+    return false;
+}
+
+uint32_t TrainSystem::standingBy(float x, float y, float reach, int& seat) const {
+    uint32_t best = 0;
+    float nearest = reach;
+    if (layout_.viaduct) {
+        return 0;
+    }
+    for (const TrainView& v : trains_) {
+        for (size_t car = 0; v.standing && car < v.cars.size(); ++car) {
+            const RailPose& p = v.cars[car].pose;
+            const float ahead = (x - p.x) * p.dirX + (y - p.y) * p.dirY;
+            const float side = -(x - p.x) * p.dirY + (y - p.y) * p.dirX;
+            const float dx = std::max(0.0f, std::fabs(ahead) - rules_.carM * 0.5f);
+            const float dy = std::max(0.0f, std::fabs(side) - kTrainHalfWide);
+            const float d = std::sqrt(dx * dx + dy * dy);
+            if (d < nearest) {
+                nearest = d;
+                best = craftOf(v);
+                const int row = std::clamp(static_cast<int>(std::lround((ahead + 4.5f) / 1.8f)), 0, kSeatsACar / 2 - 1);
+                seat = static_cast<int>(car) * kSeatsACar + row * 2 + (side > 0.0f ? 2 : 1);
+            }
+        }
+    }
+    return best;
+}
+
 void TrainSystem::look() {
     trains_.clear();
     if (blocked_ || !layout_.any()) {
@@ -268,9 +337,9 @@ void TrainSystem::look() {
             continue;
         }
         const RailRoute& route = layout_.routes[static_cast<size_t>(r)];
-        const float middle = route.stopAt >= 0.0f ? route.stopAt : route.length() * 0.5f;
+        float pace = 1.0f;
         TrainView v;
-        v.s = middle + p.s;
+        v.s = along(route, p.s, pace);
         if (v.s < -train || v.s > route.length() + train) {
             continue;
         }
@@ -279,7 +348,7 @@ void TrainSystem::look() {
         v.route = r;
         v.outward = p.outward;
         v.standing = p.standing;
-        v.speed = std::fabs(p.speed);
+        v.speed = std::fabs(p.speed) * pace;
         for (int k = 0; k < rules_.cars; ++k) {
             const float at = v.s + (static_cast<float>(k) - 0.5f * static_cast<float>(rules_.cars - 1)) * rules_.carM;
             const float bogie = rules_.carM * kTrainBogieM;

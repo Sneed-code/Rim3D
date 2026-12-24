@@ -28,6 +28,8 @@ public:
 	int32 GetKeptCount() const { return Kept.Num(); }
 	/** Whether the tile's picture is kept here right now (the horizon leaves its water out there). */
 	bool HasPicture(int32 Tile) const;
+	/** Pictures of a tile not walked on yet, made ahead (JoinedAhead.h). */
+	int32 GetAheadCount(int32 Tile) const;
 
 protected:
 	virtual bool DoesSupportWorldType(const EWorldType::Type WorldType) const override;
@@ -37,6 +39,7 @@ private:
 	{
 		TWeakObjectPtr<AActor> Actor;
 		int32 Tile = -1;
+		bool bAhead = false;
 		int32 LandGeneration = 0;
 		/** Seconds the tile has been the one drawn again. */
 		float Shown = 0.0f;
@@ -48,4 +51,13 @@ namespace JoinedPictures
 {
 	/** Keeps or destroys `Actor`, whose drawing was made at `BuiltGeneration` (USimSubsystem::GetSimGeneration). */
 	void Leave(AActor* Actor, int32 BuiltGeneration);
+
+	/** While it lives, what is handed to Leave is a picture of this tile made ahead, not of the map walked off. */
+	struct FAheadOf
+	{
+		explicit FAheadOf(int32 Tile);
+		~FAheadOf();
+		FAheadOf(const FAheadOf&) = delete;
+		FAheadOf& operator=(const FAheadOf&) = delete;
+	};
 }

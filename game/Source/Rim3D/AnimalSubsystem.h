@@ -5,11 +5,15 @@
 
 #include "ColonySim/Entity.h"
 
+#include "BeyondBodies.h"
 #include "MachineRig.h"
 
 #include "AnimalSubsystem.generated.h"
 
 class ASimAnimalActor;
+class USimSubsystem;
+struct FSimCrossing;
+struct FSimPassing;
 class UAnimSequence;
 class USkeletalMesh;
 namespace colony { class Sim; struct ThingView; }
@@ -168,12 +172,16 @@ class RIM3D_API USimAnimalSubsystem : public UTickableWorldSubsystem
 
 public:
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+	static void AddReferencedObjects(UObject* InThis, FReferenceCollector& Collector);
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
 	void RemoveAll();
 
+	/** The animal of the map the bridge shows (the drawn one, or one over the line inside an FSimBeyondLook). */
 	ASimAnimalActor* FindAnimal(colony::Entity Thing) const;
+	int32 GetBeyondCount() const;
 	const TMap<uint32, TObjectPtr<ASimAnimalActor>>& GetAnimals() const { return Animals; }
 	const FSimAnimalDetailCounts& GetDetailCounts() const { return DetailCounts; }
 
@@ -196,11 +204,21 @@ private:
 	/** The model of that name, loaded on first use; null if it isn't imported (the log says so once). */
 	const FSimAnimalModel* LoadModel(FName ModelName);
 	void AssignDetail(const FVector& CameraLocation);
+	void OnCrossed(const FSimCrossing& Crossing);
+	void OnPassed(const FSimPassing& Passing);
+	/** Every animal of the map the bridge shows, onto the bodies in Animals. */
+	void DrawShown(USimSubsystem& Bridge, float DeltaTime);
 	/** Its saddle, bridle and reins, and (for a model without `rider`) where the saddle says its rider sits. */
 	void LoadTack(const FString& Name, FSimAnimalModel& Model);
 
 	UPROPERTY()
 	TMap<uint32, TObjectPtr<ASimAnimalActor>> Animals;
+	/** The same for the maps over the line. While one of them is drawn its list is in Animals (bBodiesSwapped). */
+	TBeyondBodies<TObjectPtr<ASimAnimalActor>> BeyondAnimals;
+	bool bBodiesSwapped = false;
+	TWeakObjectPtr<USimSubsystem> EventSource;
+	FDelegateHandle CrossedHandle;
+	FDelegateHandle PassedHandle;
 
 	TMap<FName, FSimAnimalArt> Art;
 	TMap<FName, float> LengthsCm;

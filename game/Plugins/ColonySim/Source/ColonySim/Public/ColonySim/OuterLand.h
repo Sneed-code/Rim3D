@@ -80,6 +80,9 @@ struct OuterLandSettings {
         double x = 0.0, y = 0.0, size = 0.0;  // no size: none
         float height = 0.0f;
         double rim = 160.0;
+        // A harbour town lies low: land over the sea stands only `lowShare` of its height here, all of it `lowReach` metres out.
+        float lowShare = 1.0f;
+        double lowReach = 0.0;
     } flat;
 };
 
