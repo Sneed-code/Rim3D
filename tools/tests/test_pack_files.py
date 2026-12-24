@@ -29,6 +29,8 @@ class PackFilesTest(unittest.TestCase):
         prep = {"A": dict(kind="gun"), "Tool": {"kind": "item", "from": "Set"}, "Fx": dict(kind="fx"), "Gone": dict(kind="item"),
                 "Boom": dict(kind="fx"), "Old": dict(kind="item", file="Old_New.glb")}
         self.assertEqual([n for n, _ in pack_files.models(prep, self.codex)], ["Boom", "Gone", "Old"])
+        given = "9\tassets/raw/codex/Gone/Gone_Game.fbx\ttools\n"  # its finished files are handed over instead
+        self.assertEqual([n for n, _ in pack_files.models(prep, self.codex, given)], ["Boom", "Old"])
 
     def test_raw_folders(self):
         self.put("Codex/Here/a.glb")
