@@ -5850,7 +5850,7 @@ std::unique_ptr<Sim> SimSaveAccess::makeEmpty(const SaveData& data, std::shared_
         return nullptr;
     }
     if (sim->groundHash_ != data.groundHash) {
-        error = "the map generator gives a different map for this seed than when the save was made (the world generator changed in Stage 2, task S8), so this save can no longer be loaded";
+        error = "this game was saved before an update that changed how the land is made, so it can no longer be opened (the save file is untouched)";
         return nullptr;
     }
     return sim;
@@ -7800,6 +7800,12 @@ bool SimSaveAccess::restore(Sim& sim, SaveData& d, std::string& error) {
                 continue;
             }
             const CellPos at = cellOf(*e.position);
+            const Def* wall = e.thing ? sim.defs_->find("Things", e.thing->def) : nullptr;
+            if (level > 0 && wall != nullptr && wall->flag("building.holdsRoof") && wall->has("visual.link") && sim.map_.inBounds(at) &&
+                sim.map_.terrain(at) == Terrain::Air && sim.map_.buildingAt(at) == kNoEntity) {
+                things.destroy(static_cast<Entity>(e.id));  // left hanging when the wall under it went (games up to 12-25)
+                continue;
+            }
             error = "the save has a building that no longer fits on the map: " + (e.thing ? e.thing->def : std::string("?")) + " at " +
                     std::to_string(at.x) + ", " + std::to_string(at.y) + ", level " + std::to_string(at.level);
             return false;
