@@ -3225,8 +3225,10 @@ void UOrdersSubsystem::DrawAlarmButton(USimSubsystem& Bridge)
 	DrawSquadToggle(Bridge);
 }
 
-void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& View)
+void UOrdersSubsystem::DrawDraftControls(const colony::ThingView& Seen)
 {
+	// A copy: a button here steps the sim at once while the game is paused, and that rewrites the snapshot Seen is in.
+	const colony::ThingView View = Seen;
 	if (View.category != colony::ThingCategory::Pawn || View.faction != 1 || View.dead)
 	{
 		return;
