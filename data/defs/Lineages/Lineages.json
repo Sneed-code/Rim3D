@@ -107,5 +107,20 @@
     "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
     "genes": ["LizardKinBody"],
     "later": ["what they are good and bad at (sneed 2026-12-24: the look first)"]
+  },
+  {
+    "defName": "Serpentrix", "source": "sneed", "label": "Serpentrix",
+    "description": "Winged snake people, women and men: a great snake's head, scales from crown to toe, a long tail and wings of scaled leather.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1,
+    "genes": ["SerpentrixBody"],
+    "later": ["what they are good and bad at (sneed 2026-12-24: the look first)"],
+    "note": "They fly by the gene's `flight` block, but have ordinary feet: no carrying off, no talons (docs/design/serpentrix.md)."
+  },
+  {
+    "defName": "Buteos", "source": "sneed", "label": "Buteos",
+    "description": "Women with a buzzard's broad wings and otherwise ordinary bodies, feet and ears. There are no men among them.",
+    "geneType": "Endogene", "metabolicEfficiency": 0, "complexity": 1, "womenOnly": true,
+    "genes": ["ButeosBody"],
+    "note": "They fly like harpies, but have ordinary feet: no carrying off, no talons (docs/design/buteos.md)."
   }
 ]

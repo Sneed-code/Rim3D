@@ -122,7 +122,7 @@ TEST_CASE("genes: the races with bodies of their own say which one to draw, and 
 
 TEST_CASE("genes: every lineage's genes exist, the baseline only learns faster, and the effects add up") {
     const auto defs = genesTestDefs();
-    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin", "FoxKin", "LizardKin"}) {
+    for (const char* lineage : {"Baseline", "Emberkin", "Frostkin", "Warbred", "Ashborn", "Delver", "Orcoid", "Drow", "CatStrain", "Harpy", "PantherKin", "WolfKin", "FoxKin", "LizardKin", "Serpentrix", "Buteos"}) {
         PawnGenes genes;
         std::string error;
         CHECK_MESSAGE(makeGenes(*defs, lineage, genes, error), lineage << ": " << error);

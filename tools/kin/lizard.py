@@ -152,7 +152,7 @@ def zones(sex,G,P,N,tw):
     if SNAKE:      # even rows of long smooth scales, broad plates across the belly, joints finer; the head's are the python's own (sheet)
         S[:]=.55; H[:]=.05; as_[:]=.72; put(trunk,.56+.30*back,.050+.045*back,.72); put(np.clip(arm+thigh,0,1),.40+.22*outer,.040+.035*outer,.74); put(np.clip(fore+calf,0,1),.36+.20*outer,.036+.035*outer,.76)
         put(np.clip(hand+foot,0,1),.24+.14*ss(-.1,.5,nz),.024+.02*ss(-.1,.5,nz),.85); put(np.clip(fing,0,1),.20+.10*outer,.020+.02*outer,1.1); put(nk,.50+.14*back,.045+.03*back,.72); put(jn*.75,.28,.028,.85)
-        sc_=np.clip(trunk*ss(.5,.2,ix('breast'))+nk,0,1)*front*ss(8. if w else 9.,5.5 if w else 6.5,ax); put(sc_,.80,.050,2.6); put(trunk*front*np.clip(ix('breast')*1.4,0,1),.36,.028,.8); put(groin,.32,.022,.8); put(hd,.30+.20*back,.040+.03*back,.80); S*=k*.60; H*=1.05*quiet; keel=(.34+.26*back*np.clip(trunk+nk,0,1)+.12*outer*np.clip(arm+thigh,0,1))*(1-hd)
+        sc_=np.clip(trunk*ss(.5,.2,ix('breast'))+nk,0,1)*front*ss(8. if w else 9.,5.5 if w else 6.5,ax); put(sc_,.80,.050,2.6); put(trunk*front*np.clip(ix('breast')*1.4,0,1),.36,.028,.8); put(groin,.32,.022,.8); put(hd,.36+.16*back,.085+.02*back,.95); S*=k*.60; H*=1.05*quiet; keel=(.34+.26*back*np.clip(trunk+nk,0,1)+.12*outer*np.clip(arm+thigh,0,1))*(1-hd)
     # colour masks: R dark bars, each scale one colour or the other; G the second colour; B pale; A marks
     n1,n2,n3=noise(P,9,1),noise(P,4,2),noise(P,17,3); sidey=ss(.75,.2,np.abs(ny))
     bars=np.clip(ss(.10,.75,np.sin(z*2*np.pi/11.5+2.2*(n1-.5)*2+1.4*np.cos(x*.22))*.5+.5+(n2-.5)*.9),0,1)*back*trunk; saddle=np.exp(-(x/4.2)**2)*back*trunk*.55
@@ -233,7 +233,7 @@ def sheet(sex,G,P,T,Z,size,relief,part=1500000):
         if SNAKE:      # the head: the python's own scales, as the CT picture has them
             wh=ss(.15,.7,g(hd)); e_,n_=np.zeros(len(Q)),np.zeros(len(Q)); k_=wh>0
             if k_.any(): e_[k_],n_[k_],cv_=relief(Q[k_],NQ[k_]); wh[k_]*=cv_
-            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; high=high*(1-wh)+(.075+e_*1.25+gr_)*wh; light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
+            gr_=(noise(Q,.045,11)-.5)*.030+(noise(Q,.11,12)-.5)*.022; high=high*(1-wh)+(.075+e_*1.7+gr_)*wh; light=light*(1-wh)+wh*(.64+4.2*np.clip(e_,-.09,.03))*(.88+.24*noise(Q,1.7,9))*(.92+.16*noise(Q,.12,10))*(.93+.14*n_); no_=np.where(wh>.5,n_,no_)
         out[o]=(np.clip(np.c_[no_,(high+.05)/.2,light*.62],0,1)*255+.5).astype('u1')
     m=np.zeros(size*size,bool); m[on]=True; im=out.reshape(size,size,3); m=m.reshape(size,size); im[~m]=(128,60,130); return spread(im,m,8)
 def on_head(f,Q,NQ,w):
@@ -260,11 +260,12 @@ def scan_scales(G,sex):
     q=G['Y'][G['seal'][1]]; mid_=np.abs(q[:,1]).max()*0+q[:,1].max(); o=np.argsort(np.arctan2(np.abs(q[:,0]),mid_-q[:,1])); q=np.abs(q[o])*[1,0,0]+q[o]*[0,1,1]; la=np.arctan2(q[:,0],mid_-q[:,1]); la,u=np.unique(la.round(3),return_index=True); q=q[u]; q=np.array([q[np.abs(la-a)<.05].mean(0) for a in la]); lzs=q[:,2]; lss=np.r_[0,np.cumsum(np.linalg.norm(np.diff(q,axis=0),axis=1))]; m_=1. if sex=='CreatorFemale' else 1.18; corner_=G['corner']; eye_=G['E'](G['ec'][None])[0]; print('scales on the head',len(np.unique(lab)))
     def f(Q,NQ):
         d,j=T2.query(Q,k=5,workers=-1); w=1/np.maximum(d,.012)**2; s=w.sum(1); far=ss(1.0,.45,d[:,0]); e_=(e[j]*w).sum(1)/s; no=num[j[:,0]].copy()
-        cover=far*ss(.0135,.0215,(rich[j]*w).sum(1)/s)
+        cover=far*ss(.018,.028,(rich[j]*w).sum(1)/s)
         # both lips: one row of tall plates, with the python's heat pits in the front of the upper row and the back of the lower
         q=Q-G['c']*100; a_=np.arctan2(np.abs(q[:,0]),mid_-q[:,1]); k=np.interp(a_,la,np.arange(len(la))); lz,ls=np.interp(k,np.arange(len(la)),lzs),np.interp(k,np.arange(len(la)),lss); h=q[:,2]-lz; up_=h>0; H_=np.where(up_,1.02,.86)*m_; u=ls/(.98*m_)+np.where(up_,0,.5); i_=np.floor(u); fx=np.abs(u-i_-.5)*2; hh=np.abs(h)/H_; no2=np.mod(np.sin(i_*12.9898+up_*78.2)*43758.5453,1)
-        ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.16*np.exp(-((u-i_-.5)/.20)**4-((hh-.56)/.23)**4)
+        ed=np.maximum(fx**6,np.abs(2*hh-1)**7); pl=.045*(1-np.clip(ed,0,1))-.075*ss(.80,1.,np.maximum(fx,np.abs(2*hh-1)*(hh>.5))); isp=np.where(up_,(i_>=1)&(i_<=4),(i_>=7)&(i_<=11)); pl-=isp*.10*np.exp(-((u-i_-.5+.18*(hh-.56))/.17)**2-((hh-.56)/.20)**2)
         lw=ss(1.10,1.0,hh)*(ls<lss[-1]*1.02)*(q[:,1]<corner_[1]+.6)*(d[:,0]<1.6)
+        cover*=1-ss(.95,1.25,h/m_)*np.maximum(ss(.10,.45,NQ[:,2]),ss(.45,.8,-NQ[:,1]))      # brow, crown and the top of the snout: small raised scales, as in the picture, not its own broad smooth plates
         torn=ss(.95,1.10,h/m_)*ss(3.3,2.7,h/m_)*ss(eye_[1]+.7,eye_[1]-.1,q[:,1])*ss(.55,.9,np.abs(q[:,0])); return e_*(1-lw)+pl*lw,np.where(lw>.5,no2,no),np.maximum(cover*(1-torn),lw)      # torn: where the picture has a rip
     return f
 # ---- horn: the crest down the nape and tail, spikes behind the jaw, small ones over the eye

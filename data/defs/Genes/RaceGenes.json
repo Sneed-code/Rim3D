@@ -82,5 +82,23 @@
 
   { "defName": "LizardKinBody", "parent": "RaceGeneBase", "label": "lizard-kin body", "category": "Cosmetic",
     "description": "A lizard's head, slit eyes, claws, horned crest and heavy tail on a human build, with scales all over: broad plates on the back, fine ones on the face and belly.",
-    "visual": { "kin": "Lizard" } }
+    "visual": { "kin": "Lizard" } },
+
+  { "defName": "SerpentrixBody", "parent": "RaceGeneBase", "label": "Serpentrix body", "category": "Cosmetic",
+    "description": "A giant snake's head, slit eyes, a thick neck, scales all over, a long tail and scaled leather wings, on human legs with ordinary feet.",
+    "visual": { "kin": "Snake", "wings": "Leather" },
+    "flight": {
+      "bodyKg": 72, "glideSpeed": 12.5, "glideRatio": 7.5, "stallShare": 0.60, "climb": 2.7, "maxSpeed": 25, "turnLoad": 2.7,
+      "liftKg": 105, "carryKg": 0, "tireSeconds": 60, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 22, "stones": 3
+    },
+    "ours": ["flight: a harpy's (docs/design/flight.md) on skin instead of feathers: a little faster, turns tighter, glides less far and tires sooner. No talons: a person's feet hold and strike nothing"] },
+
+  { "defName": "ButeosBody", "parent": "RaceGeneBase", "label": "Buteos body", "category": "Cosmetic",
+    "description": "Broad feathered wings on the back, barred like a buzzard's. Everything else, feet and ears too, is an ordinary woman's.",
+    "visual": { "wings": "Feathers" },
+    "flight": {
+      "bodyKg": 60, "glideSpeed": 11, "glideRatio": 9, "stallShare": 0.62, "climb": 3.0, "maxSpeed": 24, "turnLoad": 2.4,
+      "liftKg": 120, "carryKg": 0, "tireSeconds": 75, "restSeconds": 45, "cruiseHeight": 15, "circleRadius": 21, "stones": 3
+    },
+    "ours": ["flight: the harpy's (docs/design/flight.md) without talons"] }
 ]

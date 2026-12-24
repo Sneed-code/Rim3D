@@ -92,6 +92,8 @@ sneed, 2026-12-24: "make a lizard-kin model", "both genders", the scales "go ove
 - **Colours:** green, sand, black (red eyes), rainbow agama (slate blue with a rust head) and gold. Pupil: a tall slit that opens in the dark.
 - Make the raw files: `KIN=lizard python3 lizard.py <folder>` (about a minute a body), then `preview.sh` as for every kin.
 
+Row 5, the snake of the Serpentrix, is made by the same script and has wings besides: [serpentrix.md](serpentrix.md).
+
 ### Frill (women)
 
 A short frill stands round a lizard-kin woman's head from jaw to jaw over the crown: 15 bony spines with thin skin between them.

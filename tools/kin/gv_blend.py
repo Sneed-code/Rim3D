@@ -44,10 +44,10 @@ UVB=D['body_uv']; game_body()
 import json; tx='/mnt/user-data/uploads/Rim3D/game/Saved/MakeHuman/'
 G=np.load(f'g_{sex}_Tank.npz'); gv=G['m0_co'].astype(float); gs=np.r_[0,np.cumsum(G['m0_ls'])]; gf=[tuple(map(int,G['m0_lv'][a:b])) for a,b in zip(gs[:-1],gs[1:])]
 from mathutils.kdtree import KDTree
-sys.path.insert(0,'/home/user/rim3d/tools/makehuman'); from mh_kin import follow   # clothes go along as in the game
+sys.path.insert(0,'/home/user/rim3d/tools/makehuman'); from mh_kin import follow,settled   # clothes go along as in the game
 P1=D['body_co'].astype(float); dP=np.zeros_like(P1)
 for n in('KinHead','KinBody'): dP[Z[n+'_i']]+=Z[n+'_d']
-gv=gv+follow(gv,P1,[dP])[0]
+gv=gv+(settled(gv,follow(gv,P1,[dP])[0],P1+dP) if kin in('lizard','snake') else follow(gv,P1,[dP])[0])
 kd=KDTree(len(gv)); [kd.insert(p,i) for i,p in enumerate(gv)]; kd.balance(); under=np.array([kd.find(p)[2]<.02 for p in P])
 q_=np.array([kd.find_n(p,1)[0] for p in P],dtype=object); nn_=np.array([x[1] for x in q_],int); dd_=np.array([x[2] for x in q_],float)
 gm_=bpy.data.meshes.new('n'); gm_.from_pydata(gv.tolist(),[],gf); gN=np.array([v.normal[:] for v in gm_.vertices]); ed_=np.zeros(len(gv),bool)

@@ -1,0 +1,58 @@
+# Serpentrix
+
+sneed, 2026-12-24: a snake woman "with leather flying wings", "legs, arms, tail - wings (scaled) - scales all over", "still with same base
+anatomy", "snake face", "normal feet so no foot grabbing, talon moves", "wings behave different to feathers", "when they land their
+feet aren't rigid", "male genders too".
+
+Women and men. A pawn like any other with three things put on by rules that were there already: an animal kin ([kin.md](kin.md)),
+wings ([harpies.md](harpies.md)) and flight ([flight.md](flight.md)). Any lineage can mix them the same way: gene
+`visual.kin` names the animal, `visual.wings` is `Feathers` or `Leather`, `flight` makes it fly.
+
+## The snake
+
+Row 5 of `Kins` (`KinArt.h`), made like the lizard-kin (`KIN=snake python3 lizard.py <folder>` in `tools/kin`).
+
+- **Body shape is the pawn's own**: no `KinSnakeBody`. Scales go over it as skin, colours can change.
+- **Head**: the pawn's head points laid on a real python's head from a free scan (credit in `assets/manifest.json`), within 1.3 mm for half
+  of them, so faces and speech work. Heavy jaw, hooded brow, slit eye, long mouth full of teeth, forked tongue, thick neck.
+- **Scales**: about 65,000, each placed by rule. Small and raised on crown and snout, big plates on the jaw, long smooth ones in rows down
+  the back, broad ones over throat and belly. The python's own scan only shows on cheeks and jaw: on crown and snout it was smooth plates.
+- **Skin**: `KinScales` 2 instead of 1 (duller than a lizard: 0.54 rough). Six colourings, all of real snakes.
+- **Clothes** lie down on the thicker neck (`settled` in `tools/makehuman/mh_kin.py`, for every scaled kin).
+
+## The wings
+
+`SK_LeatherWings`: a scaled arm, four long clawed fingers, a thumb hook, and skin between them. It rides the feathered wing's nineteen bones
+a side, so the same code flies, folds, packs and loses it: guides 1, 3, 5 and 7 are fingers, 0, 2, 4 and 6 the skin between. What differs is
+`WingKind::Leather` in `FlightPose.cpp`:
+
+- the upstroke draws the fingers together and the skin slackens; the downstroke snaps it taut and bellies it. Feathers twist and part instead;
+- the beat is deeper and slower at the wrist, the skin follows the fingers late;
+- folded, the fingers close like an umbrella against the arm instead of sliding over each other.
+
+Scales run out from arm and fingers and thin away one by one over the skin. Light comes through the thin parts; veins stay dark. Colours use
+the feathers' numbers: main = scales, tip = skin, mark = the light through it. By default they come from the snake's own colouring.
+
+Files: `tools/serpentrix/leather.py` (shape), `leather_paint.py` (pictures), `build_leather.py` (Blender, FBX and three lower levels of detail),
+the `harpy-art` step. 16,900 triangles a wing pair close up, 970 far off.
+
+## The tail in the air
+
+`FlightTail` (`FlightPose.h`), for any tail with bones `tail_01..07`: it streams behind, a wave swims down it without end, it steers against
+the bank, heaves a little with each beat, and drops as the flyer lands. On the ground the tail is the walk's own again; sitting and lying
+is [wings-tails-rest.md](wings-tails-rest.md).
+
+## Landing
+
+`FlightPoseIn::human` (any flyer without bird legs). In the air the feet hang with pointed toes. On the way down they reach for
+the ground; the toes touch first, then the ball, the toes lie down under it, and the heel settles over about half a second, the second
+foot a sixth of a second after the first, while the knees give a little and come up again.
+
+## Flight numbers
+
+`SerpentrixBody`: a harpy's on skin instead of feathers, so a little faster, turning tighter, gliding less far and tiring sooner. No
+`talons`, so no grabs and no kicks ([buteos.md](buteos.md)).
+
+## Not yet
+
+What they are good and bad at, towns or raids of their own, and names for their peoples.

@@ -21,5 +21,7 @@
   { "defName": "PantherKin", "parent": "VoiceBase", "label": "panther-kin", "make": { "pitch": 0.84, "throat": 1.14, "rough": 0.3, "dark": 2.0, "growl": { "hz": 24, "depth": 0.35 }, "animal": { "fused": true, "group": "bigcat", "gain": 1.0, "pitch": 1.0 } } },
   { "defName": "WolfKin", "parent": "VoiceBase", "label": "wolf-kin", "make": { "pitch": 0.88, "throat": 1.12, "rough": 0.3, "dark": 1.0, "animal": { "fused": true, "group": "dog", "gain": 1.0, "pitch": 0.84 } } },
   { "defName": "FoxKin", "parent": "VoiceBase", "label": "fox-kin", "make": { "pitch": 1.14, "throat": 0.9, "rough": 0.15, "dark": -1.0, "animal": { "fused": true, "group": "fox", "gain": 0.9, "pitch": 1.2 } } },
-  { "defName": "LizardKin", "parent": "VoiceBase", "label": "lizard-kin", "make": { "pitch": 0.8, "throat": 1.18, "rough": 0.35, "breath": 0.45, "dark": 0.0, "growl": { "hz": 30, "depth": 0.45 }, "animal": { "fused": true, "group": "lizard", "gain": 1.0, "pitch": 0.85 } } }
+  { "defName": "LizardKin", "parent": "VoiceBase", "label": "lizard-kin", "make": { "pitch": 0.8, "throat": 1.18, "rough": 0.35, "breath": 0.45, "dark": 0.0, "growl": { "hz": 30, "depth": 0.45 }, "animal": { "fused": true, "group": "lizard", "gain": 1.0, "pitch": 0.85 } } },
+  { "defName": "Serpentrix", "parent": "VoiceBase", "label": "Serpentrix", "make": { "pitch": 0.86, "throat": 1.12, "rough": 0.25, "breath": 0.6, "dark": 0.5, "growl": { "hz": 26, "depth": 0.3 }, "animal": { "fused": true, "group": "snake", "gain": 1.1, "pitch": 0.9 } } },
+  { "defName": "Buteos", "parent": "VoiceBase", "label": "Buteos", "make": { "pitch": 1.06, "throat": 0.95, "rough": 0.08, "dark": -0.5, "animal": { "group": "raptorbird", "gain": 0.28, "pitch": 0.8, "kinds": ["Anger", "Pain", "Death", "Vicious"] } } }
 ]

@@ -69,6 +69,11 @@ In the game: `FPawnFlightNode` puts the pose on the skeleton before legs, suits,
 clothes work as on the ground. `UHarpyWingAnimInstance` poses the wings. Someone in the talons hangs by the upper arms as a live ragdoll (`SteerTossed`).
 The preview films use the same C++.
 
+### Leather wings, a person's feet, tails
+
+`FlightPoseIn::wings` picks feathers or leather, `human` a person's feet instead of a bird's, and `FlightTail` moves any tail in the air
+([serpentrix.md](serpentrix.md)). A gene's `flight` without `talons` flies without grabs and kicks ([buteos.md](buteos.md)).
+
 ### Soft flight
 
 sneed 2026-12-23: the flapping "more fluid and a bit slower like a wave", the body "a bit more relaxed", the glide left alone and the first flight kept.

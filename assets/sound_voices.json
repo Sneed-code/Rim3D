@@ -278,6 +278,15 @@
    "Anger": [{"from": "fs352449", "start": 4.72, "seconds": 1.32}, {"from": "fs352449", "start": 6.31, "seconds": 1.17}, {"from": "fs146961", "start": 0.02, "seconds": 1.67}, {"from": "fs154637", "start": 4.43, "seconds": 2.92}, {"from": "fs54911", "start": 3.32, "seconds": 1.12}],
    "Fear": [{"from": "fs352449", "start": 7.88, "seconds": 0.99}, {"from": "fs352449", "start": 10.68, "seconds": 0.91}, {"from": "fs352449", "start": 12.2, "seconds": 1.02}, {"from": "fs146963", "start": 0, "seconds": 1.55}]
   },
+  "snake": {
+   "Hurt": [{"from": "fs352449", "start": 7.88, "seconds": 0.99}, {"from": "fs154637", "start": 0.21, "seconds": 0.87}, {"from": "fs352449", "start": 10.68, "seconds": 0.91}, {"from": "fs154636", "start": 0.14, "seconds": 0.75}],
+   "Pain": [{"from": "fs352449", "start": 2.03, "seconds": 2.26}, {"from": "fs154637", "start": 4.43, "seconds": 2.92}, {"from": "fs352449", "start": 4.72, "seconds": 1.32}],
+   "Death": [{"from": "fs352449", "start": 2.03, "seconds": 2.26}, {"from": "fs213842", "start": 0.22, "seconds": 1.52}, {"from": "fs154637", "start": 4.43, "seconds": 2.92}],
+   "Downed": [{"from": "fs352449", "start": 9.18, "seconds": 0.97}, {"from": "fs352449", "start": 10.68, "seconds": 0.91}, {"from": "fs154637", "start": 1.31, "seconds": 0.83}],
+   "Effort": [{"from": "fs352449", "start": 12.2, "seconds": 1.02}, {"from": "fs154636", "start": 0.14, "seconds": 0.75}, {"from": "fs154637", "start": 8.46, "seconds": 0.56}],
+   "Anger": [{"from": "fs352449", "start": 4.72, "seconds": 1.32}, {"from": "fs352449", "start": 6.31, "seconds": 1.17}, {"from": "fs352449", "start": 2.03, "seconds": 2.26}],
+   "Fear": [{"from": "fs352449", "start": 7.88, "seconds": 0.99}, {"from": "fs352449", "start": 12.2, "seconds": 1.02}, {"from": "fs154637", "start": 1.31, "seconds": 0.83}]
+  },
   "raptorbird": {
    "Hurt": [{"from": "fs15025", "start": 0.02, "seconds": 0.45}, {"from": "fs160381", "start": 0.68, "seconds": 0.41}, {"from": "fs160381", "start": 1.7, "seconds": 0.52}, {"from": "fs160381", "start": 2.42, "seconds": 0.55}, {"from": "fs318092", "start": 9.93, "seconds": 0.24}, {"from": "fs250811", "start": 2.32, "seconds": 0.85}, {"from": "fs65264", "start": 1.08, "seconds": 0.51}],
    "Pain": [{"from": "fs69357", "start": 0.46, "seconds": 0.92}, {"from": "fs160381", "start": 4.93, "seconds": 0.89}, {"from": "fs362426", "start": 0, "seconds": 0.88}, {"from": "fs59186", "start": 0.25, "seconds": 1.11}, {"from": "fs319619", "start": 0.49, "seconds": 0.63}],

@@ -6,6 +6,7 @@ T_LeatherWing.png    the whole spread wing (leather.py SHEET): R veins, G how th
 T_LeatherWing_N.png  its folds, stretch lines, veins and hem as bumps
 T_LeatherSkin.png    a tile of 8 cm: R each grain's own number, G height, B the lines between
 T_SerpentScale.png   a tile of 12 cm for arm and fingers: R each scale's own number, G height, B tone
+T_LeatherSkin_N.png, T_SerpentScale_N.png   the bumps of both tiles
 """
 import os
 import sys
@@ -45,9 +46,10 @@ def noise(n, cell, seed, octaves=4):
 
 
 def normals(h, strength):
+    """Baked the OpenGL way: green is up the picture."""
     dx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 0.5 * strength
     dy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 0.5 * strength
-    n = np.stack([-dx, -dy, np.ones_like(h)], -1)
+    n = np.stack([-dx, dy, np.ones_like(h)], -1)
     return n / np.linalg.norm(n, axis=-1, keepdims=True)
 
 
@@ -179,8 +181,13 @@ def tiles(out):
     j, edge, num, _, _, _ = cells(1024, 1500, 5, 2)
     grain = noise(1024, 9, 6, 2)
     dome = L.ss(0.0, 0.55, edge)
-    save(os.path.join(out, "T_LeatherSkin.png"), np.stack([num[j], dome * (0.72 + 0.28 * num[j]) * 0.9 + 0.1 * grain, L.ss(0.0, 0.16, edge)], -1))
-    save(os.path.join(out, "T_SerpentScale.png"), shingles(1024, 9, 11))
+    skin = np.stack([num[j], dome * (0.72 + 0.28 * num[j]) * 0.9 + 0.1 * grain, L.ss(0.0, 0.16, edge)], -1)
+    scales = shingles(1024, 9, 11)
+    save(os.path.join(out, "T_LeatherSkin.png"), skin)
+    save(os.path.join(out, "T_SerpentScale.png"), scales)
+    # How high each stands against a texel's width: half a millimetre of grain on 8 cm, two millimetres of scale on 12 cm.
+    save(os.path.join(out, "T_LeatherSkin_N.png"), normals(skin[..., 1], 0.0005 / 0.08 * 1024) * 0.5 + 0.5)
+    save(os.path.join(out, "T_SerpentScale_N.png"), normals(scales[..., 1], 0.0020 / 0.12 * 1024) * 0.5 + 0.5)
 
 
 def shingles(n, across, down):
