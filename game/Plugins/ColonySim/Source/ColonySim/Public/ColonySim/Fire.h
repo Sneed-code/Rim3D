@@ -141,6 +141,8 @@ public:
     // events from `from` on: explosions of Burn damage start fires, new buildings widen the home area.
     // The pass over the fires runs every `passSeconds`.
     void step(int64_t now, size_t from = 0);
+    // The step it is, for what is asked before step() has its turn: a loaded game has had no last step to know it from.
+    void setNow(int64_t now) { now_ = now; }
 
     // ---- Starting
     // A fire of `size` in the cell (the start size if 0). False if the cell can't burn: off the map, water, rock,

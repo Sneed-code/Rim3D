@@ -537,3 +537,22 @@ TEST_CASE("Parkour: a high fall lands flat, hurt, then gets up; a medium one sti
     }
     CHECK(up);
 }
+
+TEST_CASE("Parkour: a climb begun in the first step after loading is the same as in the game that went on") {
+    auto sim = parkourSim();
+    parkourWall(*sim, 12, 4, 16);
+    const Entity pawn = parkourPlayer(*sim, CellPos{11, 10, 0});
+    sim->things().registry().get<Position>(pawn).x = 11.6f;
+    sim->stepMany(200);
+    SaveLoadResult loaded = loadSim(saveSim(*sim), parkourDefs());
+    INFO(loaded.error);
+    PARKOUR_REQUIRE(loaded.sim != nullptr);
+    for (Sim* s : {sim.get(), loaded.sim.get()}) {
+        s->submit(ClimbCommand{pawn, 1.0f, 0.0f});
+        s->step();
+        PARKOUR_REQUIRE(s->things().registry().all_of<Traverse>(pawn));
+        CHECK(s->things().registry().get<Traverse>(pawn).started >= 200);
+    }
+    CHECK(loaded.sim->stateHash() == sim->stateHash());
+    CHECK(loaded.sim->things().registry().get<Traverse>(pawn).started == sim->things().registry().get<Traverse>(pawn).started);
+}
