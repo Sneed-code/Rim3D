@@ -343,6 +343,13 @@ public:
 	void SetRace(int32 InRace, const FLinearColor& Skin, int32 EarCover = 0);
 	int32 GetRace() const { return Race; }
 	USkeletalMeshComponent* GetRaceParts() const { return RaceParts; }
+	/** What grows on this body beside its own skin: a kin's ears, teeth, tail and locks, a harpy's scaled legs and wings, and any
+	 *  part a race gets later. The rule: a skinned mesh hung on the body that is not worn, fitted or a stump. Blood, dirt, cuts and
+	 *  bursts treat it as the body's own (docs/design/body-health.md, "Grown parts"), so a new race needs nothing of its own there. */
+	bool IsGrownPart(const USceneComponent* Part) const;
+	void GetGrownParts(TArray<USkeletalMeshComponent*>& Out) const;
+	/** The skin's colour now, linear: a kin's own under its coat, else the pawn's. */
+	FLinearColor GetSkinColour() const;
 	/** How far the animal's head is on now (0 under a closed helmet): its share of a face's units (KinAddFace). */
 	float GetKinHeadWeight() const { return KinHeadWeight; }
 	/** How much of this body the flight pose has (0 on the ground), and where a harpy's feet hold someone, in the world. */
@@ -676,6 +683,10 @@ private:
 	 *  so they go again. */
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredStumps;
 	TMap<uint16, TArray<TWeakObjectPtr<USceneComponent>>> SeveredBitParts;
+	/** Each bone's own size against the rest pose's (X, Y, Z its scale, W how much longer the bone leading to it is: a build's long
+	 *  shins, big hands), as the body was drawn when a limb came off: a piece made after the cut folded them away keeps them. */
+	TMap<FName, FVector4f> SeveredLimbSizes;
+	void KeepLimbSizes(FName Bone);
 	/** The authored stump ends drawn at cuts (tools/makehuman/mh_stumps.py): they follow the body's build like garments. */
 	TArray<TWeakObjectPtr<USkeletalMeshComponent>> StumpEnds;
 	/** The body's authored stump end for a severed bit (SK_MHG_<base>_Stump_<Cut>), on the body's pose, its wound in

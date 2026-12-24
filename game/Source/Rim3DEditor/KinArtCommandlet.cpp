@@ -32,6 +32,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include "GrownMaterials.h"
 #include "HarpyMaterials.h"
 #include "KinArt.h"
 #include "KinMaterials.h"
@@ -172,6 +173,7 @@ namespace
 			CMOT_Float3, -500, 1200, {{TEXT("What"), What}, {TEXT("Hair"), Hair}, {TEXT("Skinny"), Strand}, {TEXT("P"), Seen}, {TEXT("N"), Make<UMaterialExpressionVertexNormalWS>(Material, -900, 1300)}}), MP_Normal);
 		Connect(KinArtShown(Material, What), MP_OpacityMask);
 		Material->TwoSided = true;  // a whisker is one strip, an ear one sheet at a distance
+		GrownMaterials::AddGore(Material, nullptr);
 		Material->PostEditChange();
 		return KinArtSave(Material) ? Material : nullptr;
 	}
@@ -224,6 +226,7 @@ namespace
 			"}\n"
 			"return Hair.r > 0.35 ? 1.0 : 0.0;"),
 			CMOT_Float1, -500, 600, {{TEXT("Shown"), KinArtShown(Material, What)}, {TEXT("Low"), Low}, {TEXT("High"), High}, {TEXT("Cover"), Cover}, {TEXT("Root"), Root}, {TEXT("Hair"), Strand}}), MP_OpacityMask);
+		GrownMaterials::AddGore(Material, Root);
 		Material->PostEditChange();
 		return KinArtSave(Material) ? Material : nullptr;
 	}

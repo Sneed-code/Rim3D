@@ -496,7 +496,8 @@
       "name": "stumps-fit",
       "cacheDirs": ["game/Saved/MakeHuman/CreatorFemale/Garments/Stump_*", "game/Saved/MakeHuman/CreatorMale/Garments/Stump_*"], "cacheWhole": true,
       "what": "Make the rounded stump ends for the game's cuts on the creator's bodies in Blender (sneed 2026-12-09)",
-      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
+      "inputs": ["tools/makehuman/mh_stumps.py", "tools/makehuman/mh_stumps_fit.py", "tools/makehuman/mh_kin.py", "tools/makehuman/mh_stumps_blender.py", "tools/makehuman/mh_garments.py", "tools/makehuman/fit_keys.py", "tools/makehuman/fit_trace.py"],
+      "raw": ["assets/raw/kin"],
       "after": ["creator-bodies"],
       "needs": ["blender"],
       "run": [{"python": ["tools/makehuman/mh_stumps_fit.py"]}]
@@ -612,7 +613,7 @@
     {
       "name": "harpy-art",
       "what": "The harpy's wings, their fold, and the scale, talon and feather materials (docs/design/harpies.md)",
-      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
+      "inputs": ["game/Source/Rim3DEditor/HarpyArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/HarpyArt.h"],
       "after": ["makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/harpy"],
       "makes": ["game/Content/Rim3D/Generated/Harpy"],
@@ -632,7 +633,7 @@
     {
       "name": "kin-art",
       "what": "Bring the panther-kin's, wolf-kin's and fox-kin's coats, parts and fur materials into the game (docs/design/kin.md)",
-      "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
+      "inputs": ["game/Source/Rim3DEditor/KinArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/KinMaterials.h", "game/Source/Rim3DEditor/HarpyMaterials.h", "game/Source/Rim3D/KinArt.h"],
       "after": ["kin-parts", "makehuman-bodies", "makehuman-garments"],
       "raw": ["assets/raw/kin", "game/Saved/Kin"],
       "makes": ["game/Content/Rim3D/Generated/Kin"],
@@ -651,7 +652,7 @@
     {
       "name": "race-art",
       "what": "Bring the races' skins, horns, tusks, claws, tails and fur into the game (docs/design/races.md)",
-      "inputs": ["game/Source/Rim3DEditor/RaceArtCommandlet.cpp", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "assets/mh_races/*.png"],
+      "inputs": ["game/Source/Rim3DEditor/RaceArtCommandlet.cpp", "game/Source/Rim3DEditor/GrownMaterials.h", "game/Source/Rim3DEditor/RaceMaterials.h", "game/Source/Rim3D/RaceArt.h", "assets/mh_races/*.png"],
       "after": ["race-parts", "makehuman-bodies", "makehuman-garments", "kin-art"],
       "raw": ["game/Saved/Races"],
       "makes": ["game/Content/Rim3D/Generated/Races"],
@@ -807,7 +808,8 @@
     {
       "name": "blood-art",
       "what": "Blood, spray and skin blood",
-      "after": ["makehuman-bodies"],
+      "inputs": ["game/Source/Rim3DEditor/BloodArtCommandlet.cpp", "game/Source/Rim3DEditor/SkinBloodMaterial.h"],
+      "after": ["makehuman-bodies", "makehuman-garments"],
       "makes": ["game/Content/Rim3D/Generated/Blood"],
       "run": [{"commandlet": "BloodArt", "args": ["-force", "-nullrhi"]}]
     },

@@ -520,7 +520,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 	TArray<AGoreGibActor*> Slabs;
 	TArray<bool> Genital;
 	const int32 SlabCount = FMath::Clamp(GGoreSlabs.GetValueOnGameThread(), 0, 40);
-	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Slabs, Genital);
+	const bool bSliced = SlabCount > 0 && GoreSliceTorso(World, Meshes, SkinMesh, S, SlabCount, Seed, Skin, Slabs, Genital);
 	for (int32 i = 0; i < Slabs.Num(); ++i)
 	{
 		AGoreGibActor* Slab = Slabs[i];
@@ -528,7 +528,7 @@ int32 GoreBurstTrunk(UWorld* World, const TArray<USkinnedMeshComponent*>& Meshes
 		// Big heavy pieces now (a band of trunk, 10 to 20 cm tall): they don't go as far as the old slabs and spin slower,
 		// and rest on their back or belly about half the trunk's depth up.
 		const float Thrown = Random.FRandRange(150.0f, 320.0f) * Speed;
-		Slab->Throw(Dir * Thrown, Spin(420.0f), 10.0f * S, true);
+		Slab->Throw(Dir * Thrown, Spin(420.0f), Slab->GetRestHeight() > 0.0f ? Slab->GetRestHeight() : 10.0f * S, true);
 		AGoreGibActor::Track(Slab);
 		++Made;
 	}

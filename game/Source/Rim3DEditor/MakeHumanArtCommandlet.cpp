@@ -2846,6 +2846,7 @@ namespace
 			{
 				return false;
 			}
+			SkinBloodMaterial::PutOnTop(Material);
 			UMaterialEditingLibrary::RecompileMaterial(Material);
 			MhSave(Material);
 			return true;
@@ -2882,6 +2883,7 @@ namespace
 		HarpyMaterials::AddSkin(Material);
 		RaceMaterials::AddSkin(Material);
 		KinMaterials::AddFur(Material);
+		SkinBloodMaterial::PutOnTop(Material);
 		UMaterialExpression* Result = Cut;
 		if (UMaterialExpression* Existing = UMaterialEditingLibrary::GetMaterialPropertyInputNode(Material, MP_OpacityMask))
 		{

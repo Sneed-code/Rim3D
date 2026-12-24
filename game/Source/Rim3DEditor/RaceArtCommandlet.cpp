@@ -31,6 +31,7 @@
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 
+#include "GrownMaterials.h"
 #include "HarpyMaterials.h"
 #include "KinArt.h"
 #include "KinMaterials.h"
@@ -137,6 +138,7 @@ namespace
 			"return kind >= 8.0 && kind < 9.0 ? here * Horns : here;"),
 			CMOT_Float1, -500, 900, {{TEXT("What"), What}, {TEXT("Show"), Show}, {TEXT("Feet"), Show, 4},
 				{TEXT("Horns"), KinMaterials::Setting(Material, TEXT("RaceHornsShown"), 1.0f, -1400, 1000)}}), MP_OpacityMask);
+		GrownMaterials::AddGore(Material, nullptr);
 		Material->PostEditChange();
 		return RaceArtSave(Material) ? Material : nullptr;
 	}
