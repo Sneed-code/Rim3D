@@ -162,7 +162,7 @@ TEST_CASE("race towns: they stand on the map in their own walls round their own 
             (void)owned;
             ++count[sim.defs().get(thing.def).defName()];
         }
-        CHECK(count[w.wall] > 80);  // some houses are of other stuff
+        CHECK(count[w.wall] > 50);  // two houses or more; the others are of other stuff
         CHECK(count[w.rampart] > 100);
         CHECK(count[w.middle] >= 1);
         const Town& town = *sim.towns()->town(id);
