@@ -447,13 +447,20 @@ double soundEventRoll(const Event& e, uint64_t salt) {
     return static_cast<double>(roll >> 11) * 0x1.0p-53;
 }
 
-// The Voices def that speaks for a lineage; null when there are none (the test defs).
-const Def* soundVoiceDef(const DefDatabase& db, const std::string& lineage) {
+// The Voices def that speaks for a lineage, or the one of its variants this person has; null when there are none (the test defs).
+const Def* soundVoiceDef(const DefDatabase& db, const std::string& lineage, uint64_t id = 0) {
+    const Def* voice = nullptr;
     if (const Def* race = lineage.empty() ? nullptr : db.find("Lineages", lineage); race != nullptr) {
         const std::string named = race->text("voice");
-        if (const Def* v = db.find("Voices", named.empty() ? lineage : named); v != nullptr) return v;
+        voice = db.find("Voices", named.empty() ? lineage : named);
     }
-    return db.find("Voices", "Baseline");
+    if (voice == nullptr) return db.find("Voices", "Baseline");
+    uint64_t others = 0;
+    while (!voice->text(("variants." + std::to_string(others)).c_str()).empty()) ++others;
+    if (others == 0 || id == 0) return voice;
+    const uint64_t pick = splitMix64(id ^ 0x5641524945ull) % (others + 1);
+    const Def* variant = pick == 0 ? voice : db.find("Voices", voice->text(("variants." + std::to_string(pick - 1)).c_str()));
+    return variant != nullptr ? variant : voice;
 }
 
 // Whether a pawn is a person who cries out in the voice of its race (docs/design/voices.md), or, a child, not at all: then
@@ -461,7 +468,7 @@ const Def* soundVoiceDef(const DefDatabase& db, const std::string& lineage) {
 bool soundRaceVoice(const DefDatabase& db, const SoundGenderOf& genderOf, const SoundPersonOf& personOf, Entity pawn) {
     if (!genderOf || !personOf || pawn == kNoEntity || genderOf(pawn) == SoundGender::Unknown) return false;
     const SoundPerson person = personOf(pawn);
-    return person.child || !soundRaceCue(db, person.lineage, genderOf(pawn), "Hurt").empty();
+    return person.child || !soundRaceCue(db, person.lineage, genderOf(pawn), "Hurt", person.id).empty();
 }
 
 // The pawn's voice cue for this kind of cry; empty if it has none.
@@ -505,10 +512,10 @@ void soundHitVoice(const DefDatabase& db, const Event& e, const SoundDefOf& defO
 void soundWoundVoice(const DefDatabase& db, const Event& e, const SoundGenderOf& genderOf, const SoundPersonOf& personOf,
                      std::vector<SoundPlay>& out) {
     const SoundPerson person = personOf(e.thing);
-    const Def* voice = soundVoiceDef(db, person.lineage);
+    const Def* voice = soundVoiceDef(db, person.lineage, person.id);
     if (person.child || voice == nullptr) return;
     const bool bad = e.type == EventType::PawnPartLost || e.amount >= static_cast<float>(voice->number("badHit", 14.0));
-    const std::string cue = soundRaceCue(db, person.lineage, genderOf(e.thing), bad ? "Pain" : "Hurt");
+    const std::string cue = soundRaceCue(db, person.lineage, genderOf(e.thing), bad ? "Pain" : "Hurt", person.id);
     const Def* cueDef = cue.empty() ? nullptr : db.find("SoundCues", cue);
     if (cueDef == nullptr || (!bad && e.amount <= static_cast<float>(cueDef->number("minDamage", 3.0)))) return;
     const uint64_t roll = splitMix64(static_cast<uint64_t>(e.thing) ^ (soundFloatBits(e.amount) << 32) ^
@@ -524,7 +531,7 @@ void soundMoodVoice(const DefDatabase& db, const SoundGenderOf& genderOf, const 
     if (!genderOf || !personOf || pawn == kNoEntity) return;
     const SoundPerson person = personOf(pawn);
     if (person.child) return;
-    const std::string cue = soundRaceCue(db, person.lineage, genderOf(pawn), kind);
+    const std::string cue = soundRaceCue(db, person.lineage, genderOf(pawn), kind, person.id);
     if (cue.empty()) return;
     SoundPlay p = soundOn(cue, pawn);
     p.voice = voice;
@@ -548,8 +555,8 @@ void soundActionVoice(const DefDatabase& db, const Event& e, const SoundGenderOf
 
 }  // namespace
 
-std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind) {
-    const Def* voice = soundVoiceDef(db, lineage);
+std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind, uint64_t id) {
+    const Def* voice = soundVoiceDef(db, lineage, id);
     if (voice == nullptr || gender == SoundGender::Unknown) return {};
     const std::string cue = "Voice_" + voice->defName() + (gender == SoundGender::Female ? "_F_" : "_M_") + kind;
     return db.find("SoundCues", cue) != nullptr ? cue : std::string();
@@ -575,7 +582,7 @@ std::string soundDownedVoice(const DefDatabase& db, const Def& pawnDef, SoundGen
     if (person.child) return {};
     const std::string human = soundDownedVoice(pawnDef, gender);
     if (human.empty()) return {};  // a body with no voice (an animal, a machine)
-    const std::string own = soundRaceCue(db, person.lineage, gender, "Downed");
+    const std::string own = soundRaceCue(db, person.lineage, gender, "Downed", person.id);
     return own.empty() ? human : own;
 }
 
@@ -877,10 +884,10 @@ void soundForEvent(const DefDatabase& db, const Event& e, const SoundDefOf& defO
                 if (raceVoice) {
                     // Going down is a cry of pain, or what the voice's `fall` names (humans scream as they do when killed).
                     const SoundPerson person = personOf(e.thing);
-                    const Def* voice = soundVoiceDef(db, person.lineage);
+                    const Def* voice = soundVoiceDef(db, person.lineage, person.id);
                     const std::string fall = voice != nullptr ? voice->text("fall") : std::string();
                     const std::string kind = died ? "Death" : fall.empty() ? "Pain" : fall;
-                    scream = person.child ? std::string() : soundRaceCue(db, person.lineage, genderOf(e.thing), kind.c_str());
+                    scream = person.child ? std::string() : soundRaceCue(db, person.lineage, genderOf(e.thing), kind.c_str(), person.id);
                 }
                 if (!scream.empty()) out.push_back(soundVoiceOn(scream, e.thing, SoundVoice::Scream, static_cast<float>(e.cell.x) + 0.5f,
                                                       static_cast<float>(e.cell.y) + 0.5f,

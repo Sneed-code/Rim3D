@@ -4,6 +4,7 @@
 #include <doctest.h>
 
 #include <algorithm>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -1029,8 +1030,11 @@ TEST_CASE("voices: every lineage has a voice, every voice its cues") {
         const Def& race = db.get(id);
         for (const SoundGender gender : {SoundGender::Female, SoundGender::Male}) {
             if (gender == SoundGender::Male && race.flag("womenOnly")) continue;
-            for (const char* kind : {"Hurt", "Pain", "Death", "Downed", "Anger", "Fear", "Attack", "Strong", "Vicious", "Block"}) {
+            for (const char* kind : {"Hurt", "Pain", "Death", "Downed", "Anger", "Fear", "Attack", "Strong", "Vicious", "Block", "Plead", "Last"}) {
                 CHECK_MESSAGE(!soundRaceCue(db, race.defName(), gender, kind).empty(), race.defName() << " " << kind);
+                for (uint64_t who = 1; who <= 40; ++who) {
+                    if (soundRaceCue(db, race.defName(), gender, kind, who).empty()) CHECK_MESSAGE(false, race.defName() << " " << kind << " of " << who);
+                }
             }
         }
     }
@@ -1038,6 +1042,22 @@ TEST_CASE("voices: every lineage has a voice, every voice its cues") {
     CHECK(soundRaceCue(db, "NoSuchRace", SoundGender::Male, "Pain") == "Voice_Baseline_M_Pain");
     CHECK(soundRaceCue(db, "", SoundGender::Female, "Pain") == "Voice_Baseline_F_Pain");
     CHECK(soundRaceCue(db, "Orcoid", SoundGender::Unknown, "Pain").empty());
+}
+
+TEST_CASE("voices: a race with several voices shares them out evenly, one each for life") {
+    DefDatabase db;
+    if (!soundTestLoad(db)) { CHECK(false); return; }
+    std::map<std::string, int> heard;
+    for (uint64_t id = 1; id <= 4000; ++id) {
+        const std::string cue = soundRaceCue(db, "Harpy", SoundGender::Female, "Pain", id);
+        ++heard[cue];
+        CHECK(soundRaceCue(db, "Harpy", SoundGender::Female, "Pain", id) == cue);
+        // The same woman in every kind of cry.
+        CHECK(soundRaceCue(db, "Harpy", SoundGender::Female, "Anger", id) == cue.substr(0, cue.size() - 4) + "Anger");
+    }
+    CHECK(heard.size() == 4);  // sneed, 2026-12-24: A, B, D and E, an even chance
+    for (const auto& [cue, times] : heard) CHECK_MESSAGE((times > 850 && times < 1150), cue << " " << times);
+    CHECK(soundRaceCue(db, "Orcoid", SoundGender::Male, "Pain", 7) == "Voice_Orcoid_M_Pain");
 }
 
 TEST_CASE("voices: a race cries out in its own voice, a child never") {

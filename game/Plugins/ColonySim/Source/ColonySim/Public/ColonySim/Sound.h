@@ -67,6 +67,7 @@ using SoundGenderOf = std::function<SoundGender(Entity)>;
 struct SoundPerson {
     std::string lineage;  // its Lineages def; empty: a human
     bool child = false;   // under 18: no grunt, cry, scream, moan or death sound at all
+    uint64_t id = 0;      // which of its race's voices it has for life, where there are several (0: the first)
 };
 using SoundPersonOf = std::function<SoundPerson(Entity)>;
 
@@ -103,9 +104,11 @@ COLONY_API void soundForEvent(const DefDatabase& db, const Event& event, const S
                               const SoundPersonOf& personOf = {});
 
 // The race's cue for one kind of cry (docs/design/voices.md): `Voice_<Voices def>_<F|M>_<kind>`, kind one of Hurt, Pain,
-// Death, Downed, Anger, Fear, Attack, Strong, Vicious, Block. The Voices def is the lineage's namesake, or the one its `voice` field names, or
-// Baseline (a new race sounds human until it gets a voice). Empty if that voice has no such cue.
-COLONY_API std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind);
+// Death, Downed, Anger, Fear, Attack, Strong, Vicious, Block, Plead, Last. The Voices def is the lineage's namesake, or the one its `voice` field names, or
+// Baseline (a new race sounds human until it gets a voice). A Voices def with
+// `variants` speaks for its people together with those: `id` (SoundPerson::id) picks one, all equally likely and always the same.
+// Empty if that voice has no such cue.
+COLONY_API std::string soundRaceCue(const DefDatabase& db, const std::string& lineage, SoundGender gender, const char* kind, uint64_t id = 0);
 
 // How much higher (over 1) or lower one person's voice plays than its race's recordings: a big body is deeper, by the
 // Voices def's `sizePower`, and everyone is a little off the next one, by `personal` and `id` (always the same for the same
