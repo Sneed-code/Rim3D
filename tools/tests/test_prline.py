@@ -354,6 +354,8 @@ class PrLineTest(unittest.TestCase):
         old = backlog.prtest
         self.addCleanup(setattr, backlog, "prtest", old)
         backlog.prtest = types.SimpleNamespace(git=git)
+        self.addCleanup(setattr, backlog, "subprocess", backlog.subprocess)
+        backlog.subprocess = subprocess
         nowin = backlog.NOWIN
         self.addCleanup(setattr, backlog, "NOWIN", nowin)
         backlog.NOWIN = nowin if os.name == "nt" else 0
