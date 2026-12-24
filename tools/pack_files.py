@@ -72,7 +72,7 @@ def models(prep, codex, text=""):
 
 def rawFolders(steps, root, codex):
     """[(step, folder)] read but not there, leaving out what another step makes (a model's game files, exports)."""
-    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", [])]
+    made = [m.replace("\\", "/").rstrip("/") for s in steps for m in s.get("makes", []) + s.get("cacheDirs", [])]
     out = []
     for step in steps:
         given = [w.split("=", 1)[-1] for c in step.get("run", []) for args in c.values() if isinstance(args, list) for w in args]
@@ -80,7 +80,7 @@ def rawFolders(steps, root, codex):
         for rel in dict.fromkeys(reads):
             if rel.startswith(("assets/raw/codex", "game/")):
                 continue  # made by the steps before it, or part of the game folder's own Content
-            if any(m == rel or m.startswith(rel + "/") for m in made):
+            if any(m == rel or m.startswith(rel + "/") or rel.startswith(m + "/") for m in made):
                 continue
             place = codex / rel[len("{codex}"):].strip("/") if rel.startswith("{codex}") else root / rel
             if not place.exists() or (place.is_dir() and not any(place.iterdir())):
