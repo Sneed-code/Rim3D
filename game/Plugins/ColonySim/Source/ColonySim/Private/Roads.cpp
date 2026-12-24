@@ -792,10 +792,8 @@ bool Roads::remove(int id) {
     for (const int n : {s.from, s.to}) {
         std::erase(nodes_[static_cast<size_t>(n)].segments, id);
     }
-    s.from = -1;
-    s.to = -1;
-    s.control.clear();
-    s.crossings.clear();
+    s = RoadSegment{};  // nothing of it stays, as in a loaded game; the number is not used again
+    s.id = id;
     rebuild();
     return true;
 }

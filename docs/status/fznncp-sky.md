@@ -71,5 +71,7 @@ Fixed, each with a test:
 42. Ground to be levelled with a tree on it, under a building plan that was then blown up or burnt: nobody was ever told to cut the tree,
     so the digging waited forever (until the game was loaded). Looked at once a minute now.
 43. Where roads cut each other, a loaded game gave some cells to another of the roads, so other paving was planned there.
+44. A blown-up road cell that got other paving, which a road planned later wanted, stayed broken until the game was loaded; and a road that
+    was taken away left its kind behind, so the loaded game counted as another one.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
