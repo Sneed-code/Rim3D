@@ -164,8 +164,7 @@ Slavery as in RimWorld's Ideology (sneed, 2026-11-19). Code: `Prisoners.h`, `Pri
   moving, room-edge and weapon factors are not modelled; its mood factor is off (sneed: slaves have no breaks from mood).
 - **Freeing.** `SetPrisonerModeCommand` on a slave takes `Emancipate` (it becomes a free colonist with its full work) or
   `Release` (it goes back to its side and walks off the map). `SlaveEmancipated`, `PrisonerReleased` "slave".
-- **Concubines:** `lovin.md`.
-- **Snapshot:** `ThingView::will`, `slave`, `suppression`, `concubineCould`, `concubineAllowed`, `slaveAttached`, `cowering`. **Save:** section `prisoners` version 4 adds `will` and the `slave` part.
+- **Snapshot:** `ThingView::will`, `slave`, `suppression`, `cowering`. **Save:** section `prisoners` version 4 adds `will` and the `slave` part.
 - **Buying and selling:** `slave-market.md`.
 - Not here: slave collars and body straps (suppression gear), the slave mood bonus and the "shares a bedroom with a slave" thought,
   the Slavery precept, goodwill for emancipating, slaves fighting in a rebellion (they only run), melee suppression.

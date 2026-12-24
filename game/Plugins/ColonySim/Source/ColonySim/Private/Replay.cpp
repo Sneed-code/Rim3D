@@ -333,7 +333,6 @@ ReplayOrderedJson replayCommandJson(const LoggedCommand& logged) {
     if (const auto* slave = std::get_if<SlaveCommand>(&logged.command)) {
         j["pawn"] = entt::to_integral(slave->pawn);
         j["slave"] = entt::to_integral(slave->slave);
-        j["order"] = static_cast<int>(slave->order);
         return j;
     }
     if (const auto* jet = std::get_if<JetJumpCommand>(&logged.command)) {
@@ -2374,16 +2373,11 @@ bool replayReadCommand(ReplayReader& r, const ReplayJson& j, const std::string& 
             SlaveCommand c;
             uint32_t pawn = entt::to_integral(kNoEntity);
             uint32_t slave = entt::to_integral(kNoEntity);
-            int order = 0;
-            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "slave", slave, where) || !r.integer(j, "order", order, where)) {
+            if (!r.integer(j, "pawn", pawn, where) || !r.integer(j, "slave", slave, where)) {
                 return false;
-            }
-            if (order < 0 || order > static_cast<int>(SlaveOrder::Concubine)) {
-                return r.fail(where + " has a bad slave order");
             }
             c.pawn = static_cast<Entity>(pawn);
             c.slave = static_cast<Entity>(slave);
-            c.order = static_cast<SlaveOrder>(order);
             out.command = c;
             return true;
         }

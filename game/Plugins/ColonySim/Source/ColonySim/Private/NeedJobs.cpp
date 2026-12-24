@@ -635,11 +635,7 @@ void JobSystem::freeBedsOfTheDead() {
 
 Entity JobSystem::bedOf(Entity pawn) const {
     const entt::registry& reg = things_.registry();
-    const ConcubineVisit* visit = reg.valid(pawn) ? reg.try_get<ConcubineVisit>(pawn) : nullptr;
     for (const auto [bed, owners] : reg.view<const Bed>().each()) {
-        if (visit != nullptr && visit->guest && visit->bed == bed) {
-            continue;  // only lent for a visit (docs/design/lovin.md "Concubines")
-        }
         if (std::find(owners.owners.begin(), owners.owners.end(), pawn) != owners.owners.end()) {
             return bed;
         }
@@ -772,98 +768,6 @@ bool JobSystem::findBed(Entity pawn, Entity& bed, CellPos& cell) {
     return true;
 }
 
-// ---- Visits (docs/design/lovin.md "Concubines") -----------------------------------------------------
-
-Entity JobSystem::visitBed(Entity a, Entity b) const {
-    const entt::registry& reg = things_.registry();
-    const CellPos from[2] = {cellOf(reg.get<Position>(a)), cellOf(reg.get<Position>(b))};
-    const auto fits = [&](Entity bed) {
-        if (!things_.spawned(bed) || !reg.all_of<Bed, Footprint>(bed) || reg.any_of<Toppled, Unowned, PrisonBed>(bed) ||
-            isMedical_[reg.get<Thing>(bed).def.value] != 0) {
-            return false;
-        }
-        const std::vector<Entity>& owners = reg.get<Bed>(bed).owners;
-        const CellRect rect = reg.get<Footprint>(bed).rect();
-        const int slots = std::min(rect.sizeX * rect.sizeY,
-                                   static_cast<int>(defs_.get(reg.get<Thing>(bed).def).integer("building.sleepingSlots", 1)));
-        int next = static_cast<int>(owners.size());
-        for (int i = 0; i < 2; ++i) {
-            const Entity pawn = i == 0 ? a : b;
-            const auto it = std::find(owners.begin(), owners.end(), pawn);
-            const int index = it != owners.end() ? static_cast<int>(it - owners.begin()) : next++;
-            const CellPos c{rect.minX + index % rect.sizeX, rect.minY + index / rect.sizeX, rect.level};
-            if (index >= slots || !map_.walkable(c) || reservedByOther(JobTarget{kNoEntity, c}, pawn) || bedOccupied(c, pawn) ||
-                !canReach(from[i], c)) {
-                return false;
-            }
-        }
-        return true;
-    };
-    for (const Entity bed : {bedOf(a), bedOf(b)}) {
-        if (bed != kNoEntity && fits(bed)) {
-            return bed;
-        }
-    }
-    Entity best = kNoEntity;
-    float bestDist = 0.0f;
-    for (const auto [bed, owned, footprint] : reg.view<const Bed, const Footprint>().each()) {
-        const float dist = needJobsDistSq(reg.get<Position>(a), CellPos{footprint.rect().minX, footprint.rect().minY, footprint.rect().level});
-        if (owned.owners.empty() && (best == kNoEntity || dist < bestDist || (dist == bestDist && bed < best)) && fits(bed)) {
-            best = bed;
-            bestDist = dist;
-        }
-    }
-    return best;
-}
-
-bool JobSystem::startBedVisit(Entity pawn, Entity bed, bool& guest, std::string& error) {
-    entt::registry& reg = things_.registry();
-    guest = false;
-    if (!takesOrders(pawn, error)) {
-        return false;
-    }
-    std::vector<Entity>& owners = reg.get<Bed>(bed).owners;
-    guest = std::find(owners.begin(), owners.end(), pawn) == owners.end();
-    if (guest) {
-        owners.push_back(pawn);
-    }
-    CellPos cell;
-    if (!bedSlotCell(bed, pawn, cell)) {
-        endBedVisit(pawn, bed, guest);
-        error = "the bed is gone";
-        return false;
-    }
-    Worker& worker = reg.get<Worker>(pawn);
-    if (worker.job.type == JobType::LayDown && worker.job.thing == bed && worker.job.cell == cell && worker.job.step + 1 < jobStepCount(worker.job.type)) {
-        return true;  // in it already, or on its way there
-    }
-    if (worker.job.type != JobType::None) {
-        endJob(pawn, JobEnd::Interrupted, "off to bed");
-    }
-    Job job;
-    job.type = JobType::LayDown;
-    job.thing = bed;
-    job.cell = cell;
-    job.forced = true;
-    startJob(pawn, std::move(job));
-    return true;
-}
-
-void JobSystem::endBedVisit(Entity pawn, Entity bed, bool guest) {
-    entt::registry& reg = things_.registry();
-    if (!guest) {
-        return;  // its own bed: it sleeps on, or gets up when it isn't tired
-    }
-    if (const Worker* worker = reg.valid(pawn) ? reg.try_get<Worker>(pawn) : nullptr;
-        worker != nullptr && worker->job.type == JobType::LayDown && worker->job.thing == bed) {
-        endJob(pawn, JobEnd::Interrupted, "back to its own bed");
-    }
-    if (reg.valid(bed) && reg.all_of<Bed>(bed)) {
-        std::vector<Entity>& owners = reg.get<Bed>(bed).owners;
-        owners.erase(std::remove(owners.begin(), owners.end(), pawn), owners.end());
-    }
-}
-
 bool JobSystem::fireNear(CellPos cell, int radius, Entity pawn) const {
     if (fire_ == nullptr) {
         return false;
@@ -947,7 +851,7 @@ JobSystem::StepResult JobSystem::lie(Entity pawn, Job& job, std::string&) {
         return StepResult::Next;
     }
     // During lovin the pawn stays in bed with its partner whatever its rest (docs/design/lovin.md).
-    if (reg.any_of<Lovin, ConcubineVisit>(pawn)) {
+    if (reg.all_of<Lovin>(pawn)) {
         return StepResult::Running;
     }
     // The player's own sleep (SleepCommand): only passes the night, ends at morning or when woken.

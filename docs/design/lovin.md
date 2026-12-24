@@ -92,27 +92,6 @@ panel's Libido bar):
   seconds), then libido drops by `selfLovinDrop` (0.4, ours). Abstract like lovin: under the covers, a small heart.
 - **Sexually frustrated** (`SexuallyFrustrated`, -2, situation) while libido is full.
 
-## Concubines (sneed 2026-12-24)
-
-A colonist may take a slave woman to bed. Same as any lovin on screen: the two lie in a double bed under the covers. Code: `Lovin.cpp`
-(Concubines), `NeedJobs.cpp` (Visits). Tests: `OverseeTests.cpp`. Numbers: `SocialRules` `concubines`.
-
-- **Adults only, always.** `ofAge`: a known age of 18 or more for both. `SocialRules::adultAge` can't be read lower than 18, and a pawn with
-  no record of its age never passes. Every way in (seeking, the order) goes through `concubineReason`.
-- **Who.** Free colonists, men and women; the slave a woman (for now) whom the player hasn't switched off (Prisoners screen, "Concubine:
-  yes/no", on by default).
-- **Seeking** goes by libido. A colonist with no lover or spouse looks for one over 50% (`seekAboveSingle`), one with a partner only over
-  80% (`seekAbovePartnered`), and those without a partner choose first. Only when just in bed or with time on its hands, never in working hours
-  or an alarm, and nobody deep asleep is woken. It takes the slave it likes best.
-- **A visit** (`ConcubineVisit` on both): to the colonist's own double bed if it has room, else hers, else the nearest nobody owns. The guest's
-  slot is only lent. Off if one is called away or it takes over two hours.
-- **Afterwards.** The colonist: the usual lift, opinion and libido drop. The slave: libido drops too, a smaller lift (`ConcubineLovin`, +4 where
-  lovin gives +10), no better opinion. One in ten (`attachedShare`, settled the first time) grows attached, "Stockholm syndrome" on the
-  Prisoners screen: her opinion of that colonist rises as a partner's would.
-- Not cheating, no bond, and outside a harem's turns and jealousy.
-- **The order:** select a colonist, right-click the slave, "Take to bed as a concubine" (`SlaveCommand` Concubine). It skips the libido marks,
-  but both need some libido left and a pause since the last time; greyed with the reason otherwise.
-
 ## Kisses (sneed 2026-12-04)
 
 The `Kiss` interaction (Interactions, `requires: partner`): lovers and spouses in earshot by day. The asker walks to the

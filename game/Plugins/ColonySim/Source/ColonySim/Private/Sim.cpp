@@ -2884,9 +2884,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         return;
     }
     if (const auto* slaveOrder = std::get_if<SlaveCommand>(&command)) {
-        const bool done = slaveOrder->order == SlaveOrder::Concubine ? social_->startConcubine(slaveOrder->pawn, slaveOrder->slave, error)
-                                                                     : prisoners_->orderOversee(slaveOrder->pawn, slaveOrder->slave, error);
-        if (!done) {
+        if (!prisoners_->orderOversee(slaveOrder->pawn, slaveOrder->slave, error)) {
             commandFailed(id, error);
         }
         return;
@@ -3356,7 +3354,7 @@ void Sim::applyCommand(const Command& command, uint64_t id) {
         PrisonerMode mode = PrisonerMode::NoInteraction;
         std::string why;
         if (prisoners_->isSlave(prisonerMode->pawn)) {
-            // A slave: Emancipate, Release, AllowConcubine or ForbidConcubine (docs/design/prisoners.md, Slaves).
+            // A slave: Emancipate or Release (docs/design/prisoners.md, Slaves).
             if (!prisoners_->slaveOrder(prisonerMode->pawn, prisonerMode->mode, why)) {
                 commandFailed(id, why);
             }
@@ -6453,9 +6451,6 @@ void Sim::writeSnapshot(Snapshot& out) const {
         if (const Slave* slave = reg.try_get<Slave>(entity)) {
             view.slave = true;
             view.suppression = slave->suppression;
-            view.concubineAllowed = slave->concubine;
-            view.concubineCould = social_->concubineSlave(entity);
-            view.slaveAttached = slave->attached == 1;
             view.cowering = prisoners_->cowering(entity);
         }
         view.prisonBed = reg.all_of<PrisonBed>(entity);

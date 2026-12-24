@@ -531,7 +531,6 @@ struct SaveEntity {
     std::optional<SocialFight> socialFight; // section "social" (C20)
     std::optional<Lovin> lovin;             // section "social" 2 (docs/design/lovin.md)
     std::optional<KissDate> kissDate;       // section "social" 4
-    std::optional<ConcubineVisit> concubine;  // section "social" 5
     std::optional<SaveTalking> talking;     // section "social" 3 (AN1)
     std::optional<Staggered> staggered;     // section "combat" 3 (AN1)
     std::optional<Poise> poise;             // section "combat" 4 (body-health.md part C)
@@ -1313,8 +1312,6 @@ void saveFlightCommand(Ar& ar, Type& c) {
     } else if constexpr (std::is_same_v<Type, SlaveCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("slave", c.slave);
-        ar.value("order", c.order);
-        ar.require(static_cast<int>(c.order) <= static_cast<int>(SlaveOrder::Concubine), "the save file has a bad slave order");
     } else if constexpr (std::is_same_v<Type, JetJumpCommand>) {
         ar.value("pawn", c.pawn);
         ar.value("x", c.x);
@@ -3517,15 +3514,6 @@ void saveLovinPart(Ar& ar, Lovin& l) {
 }
 
 template <typename Ar>
-void saveConcubinePart(Ar& ar, ConcubineVisit& v) {
-    ar.value("other", v.other);
-    ar.value("bed", v.bed);
-    ar.value("until", v.until);
-    ar.value("guest", v.guest);
-    ar.value("slave", v.slave);
-}
-
-template <typename Ar>
 void saveKissDatePart(Ar& ar, KissDate& k) {
     ar.value("other", k.other);
     ar.value("until", k.until);
@@ -5166,7 +5154,7 @@ void saveSections(Ar& ar, SaveData& d) {
             });
         }
     });
-    ar.section("social", 5, [&] {
+    ar.section("social", 4, [&] {
         saveParts(ar, "social", e, &SaveEntity::social,
                   [&](Social& social) { saveSocialPart(ar, social, ar.sectionVersion() >= 2, ar.sectionVersion() >= 4); });
         saveParts(ar, "fight", e, &SaveEntity::socialFight, [&](SocialFight& f) { saveSocialFightPart(ar, f); });
@@ -5178,9 +5166,6 @@ void saveSections(Ar& ar, SaveData& d) {
         }
         if (ar.sectionVersion() >= 4) {  // kisses (sneed 2026-12-04)
             saveParts(ar, "kiss", e, &SaveEntity::kissDate, [&](KissDate& k) { saveKissDatePart(ar, k); });
-        }
-        if (ar.sectionVersion() >= 5) {  // concubines (docs/design/lovin.md)
-            saveParts(ar, "concubine", e, &SaveEntity::concubine, [&](ConcubineVisit& v) { saveConcubinePart(ar, v); });
         }
     });
     ar.section("apparel", 5, [&] {
@@ -5436,12 +5421,9 @@ void saveSections(Ar& ar, SaveData& d) {
                 ar.value("enslavedAt", s.enslavedAt);
                 ar.value("nextSuppress", s.nextSuppress);
                 ar.value("homeFaction", s.homeFaction);
-                if (ar.sectionVersion() >= 5) {  // overseeing and concubines
+                if (ar.sectionVersion() >= 5) {  // overseeing
                     ar.text("lastAct", s.lastAct);
                     ar.value("cowerUntil", s.cowerUntil);
-                    ar.value("attached", s.attached);
-                    ar.value("concubine", s.concubine);
-                    ar.require(s.attached >= -1 && s.attached <= 1, "the save file has a bad slave");
                 }
                 ar.require(s.suppression >= 0.0f && s.suppression <= 1.0f, "the save file has a bad slave suppression");
             });
@@ -7405,9 +7387,6 @@ void SimSaveAccess::collectEntity(const Sim& sim, Entity e, SaveEntity& out) {
     if (const KissDate* kiss = reg.try_get<KissDate>(e)) {
         out.kissDate = *kiss;
     }
-    if (const ConcubineVisit* visit = reg.try_get<ConcubineVisit>(e)) {
-        out.concubine = *visit;
-    }
     if (const Projectile* p = reg.try_get<Projectile>(e)) {
         out.projectile = SaveProjectile{sim.defs_->get(p->def).defName(), sim.defs_->get(p->weapon).defName(), *p};
     }
@@ -8255,9 +8234,6 @@ bool SimSaveAccess::restoreEntity(Sim& sim, SaveEntity& e, std::string& error) {
     if (e.kissDate) {
         reg.emplace<KissDate>(entity, *e.kissDate);
     }
-    if (e.concubine) {
-        reg.emplace<ConcubineVisit>(entity, *e.concubine);
-    }
     if (e.turret) {
         reg.emplace<Turret>(entity, *e.turret);
     } else if (e.footprint && e.thing && sim.defs_->get(reg.get<Thing>(entity).def).has("turret")) {
@@ -8438,7 +8414,6 @@ bool SimSaveAccess::moveThings(Sim& from, const std::vector<Entity>& roots, Sim&
         e.socialFight.reset();
         e.lovin.reset();
         e.kissDate.reset();
-        e.concubine.reset();
         if (!restoreEntity(to, e, error)) {
             return false;
         }

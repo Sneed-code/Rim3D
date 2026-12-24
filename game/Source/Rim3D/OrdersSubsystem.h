@@ -542,8 +542,7 @@ private:
 		bool bEnabled = true;  // greyed otherwise: Label says why
 	};
 	static constexpr int32 DraftMenuKindWork = -1;
-	static constexpr int32 DraftMenuKindOversee = -2;    // an undrafted colonist's orders about a slave (colony::SlaveCommand)
-	static constexpr int32 DraftMenuKindConcubine = -3;
+	static constexpr int32 DraftMenuKindOversee = -2;    // an undrafted colonist's order on a slave (colony::SlaveCommand)
 	TArray<FDraftMenuOption> DraftMenu;
 	FVector2D DraftMenuAt = FVector2D::ZeroVector;
 	bool bDraftMenuFresh = false;

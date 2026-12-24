@@ -3752,9 +3752,6 @@
   "Tool_Cane": {
    "kind": "gun"
   },
-  "Tool_Paddle": {
-   "kind": "gun"
-  },
   "Tool_Ukulele": {
    "kind": "gun"
   },
@@ -16454,17 +16451,6 @@
     "fbx": "assets/raw/codex/Tool_Cane/Tool_Cane_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/Tool_Cane",
-    "normalOpenGL": true
-   }
-  },
-  {
-   "def": "Toolkit",
-   "credit": "Our own model (tools/overseer_tools.py), textures Poly Haven and ambientCG (CC0)",
-   "art": {
-    "name": "Tool_Paddle",
-    "fbx": "assets/raw/codex/Tool_Paddle/Tool_Paddle_Game.fbx",
-    "combine": true,
-    "slotTextureDir": "assets/raw/codex/Tool_Paddle",
     "normalOpenGL": true
    }
   },

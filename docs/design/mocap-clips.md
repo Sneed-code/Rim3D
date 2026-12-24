@@ -80,7 +80,7 @@ degrees, tipped up to 18 degrees either way so the float, `lineM` under the tip,
 water's height as `MotionView::seatM`). Models: `tools/fishing_rod.py` (ours, scanned textures) and Poly Haven's
 Ukulele_01 (`assets/polyhaven_models.json`, `neck`).
 
-An overseer's whip, cane and paddle (`tools/overseer_tools.py`, `hold` "fist"): `overseeing.md`. Of a pair only the one who leads
+An overseer's whip and cane (`tools/overseer_tools.py`, `hold` "fist"): `overseeing.md`. Of a pair only the one who leads
 holds the tool.
 
 ### What a pawn is in, or has in it

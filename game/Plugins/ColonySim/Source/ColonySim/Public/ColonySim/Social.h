@@ -111,16 +111,6 @@ struct Lovin {
     LovinPose pose = LovinPose::SideBySide;
 };
 
-// On both while a colonist takes a slave to bed (docs/design/lovin.md "Concubines"): they go and lie down in `bed`, have
-// lovin, and the guest gives the bed back. Every field is saved.
-struct ConcubineVisit {
-    Entity other = kNoEntity;
-    Entity bed = kNoEntity;
-    int64_t until = 0;      // game second it is called off if lovin hasn't started
-    bool guest = false;     // the slot in the bed is only lent to this one
-    bool slave = false;     // this one is the slave
-};
-
 // A line of the reasons for an opinion, for the colonist panel.
 struct OpinionLine {
     std::string label;
@@ -249,13 +239,6 @@ struct COLONY_API SocialRules {
     float kissGap = 0.5f;
     float fightOffset = -20.0f;          // each one's opinion of the other afterwards...
     float fightDays = 30.0f;             // ...for this long
-    // Concubines (sneed 2026-12-24, docs/design/lovin.md "Concubines"): a colonist with no partner seeks one over the first
-    // mark of libido, one with a partner over the second.
-    float concubineSeekSingle = 0.5f;
-    float concubineSeekPartnered = 0.8f;
-    float concubineWaitHours = 2.0f;     // for both to be in bed, else it is called off
-    float concubineAttachedShare = 0.1f; // of slaves: grow attached, their opinion rises from it too
-    std::string concubineThought;        // the slave's mood thought trigger, smaller than a partner's
     std::vector<SocialInteraction> interactions;
 
     static SocialRules read(const DefDatabase& defs);
@@ -310,14 +293,6 @@ public:
     bool fighting(Entity pawn) const;
     // Whether the pawn is having lovin now (docs/design/lovin.md).
     bool inLovin(Entity pawn) const;
-    // Concubines (docs/design/lovin.md). Whether this slave could ever be one: a woman of age (`concubineOwner`: a free
-    // colonist of age). Nobody under age is ever part of it, whoever asks.
-    bool concubineSlave(Entity slave) const;
-    bool concubineOwner(Entity pawn) const;
-    // Why `pawn` can't take this slave to bed now, in plain words; empty when it can. `bed` (if given) gets the bed.
-    std::string concubineReason(Entity pawn, Entity slave, Entity* bed = nullptr) const;
-    // The two go to bed: the player's order, and what a colonist does by itself.
-    bool startConcubine(Entity pawn, Entity slave, std::string& error);
     // The hours `pawn` waits after lovin before the next, before the spread: RimWorld's curve over its age.
     float lovinIntervalHours(Entity pawn) const;
     // The interaction showing on the pawn now (null when none: never had one, or its time is over).
@@ -365,7 +340,6 @@ public:
         uint64_t lovins = 0;          // lovin finished (one per couple)
         uint64_t selfLovins = 0;      // self-lovin finished
         uint64_t kisses = 0;          // kisses that happened
-        uint64_t concubines = 0;      // lovin finished with a slave (also counted in lovins)
     };
     const Stats& stats() const { return stats_; }
     Stats& stats() { return stats_; }
@@ -401,10 +375,6 @@ private:
     void endFight(Entity a, Entity b, const char* why);
     void stepFights();
     void stepLovin(int64_t now, const std::vector<Entity>& pawns);
-    void stepConcubines(int64_t now, const std::vector<Entity>& pawns);
-    void endConcubine(Entity pawn);
-    bool visiting(Entity a, Entity b) const;
-    bool ofAge(Entity pawn) const;
     void stepLibido(const std::vector<Entity>& pawns);
     void stepKisses(int64_t now, const std::vector<Entity>& pawns);
     void startKiss(Entity initiator, Entity recipient, const SocialInteraction& interaction);

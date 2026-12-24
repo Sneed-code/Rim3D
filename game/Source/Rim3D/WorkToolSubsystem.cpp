@@ -448,7 +448,7 @@ bool UWorkToolSubsystem::PlaceHeld(const ASimPawnActor& Actor, const colony::Thi
 	}
 	if (Tools && Tools->text((Name + ".hold").c_str()) == "fist")
 	{
-		return true;  // a cane, whip or paddle: just out of the fist, as BladeFrame has it (docs/design/overseeing.md)
+		return true;  // a cane or whip: just out of the fist, as BladeFrame has it (docs/design/overseeing.md)
 	}
 	// A rod, out over the water at a slant; tipped up or down so that the float on its line lies on the water. The model's
 	// line hangs straight down when the rod is at `slant`.

@@ -1160,21 +1160,7 @@ void UColonyHudSubsystem::DrawPrisonersScreen(USimSubsystem& Bridge, float Scale
 				Submit(colony::SetPrisonerModeCommand{View.id, "Release"});
 			}
 			ColonyHud::Tip(TEXT("Free the slave and let it go home"));
-			if (View.concubineCould)
-			{
-				ImGui::SameLine();
-				if (ColonyHud::Button(View.concubineAllowed ? TEXT("Concubine: yes") : TEXT("Concubine: no")))
-				{
-					Submit(colony::SetPrisonerModeCommand{View.id, View.concubineAllowed ? "ForbidConcubine" : "AllowConcubine"});
-				}
-				ColonyHud::Tip(TEXT("Whether colonists may take this slave to bed. Those without a partner do so when their libido is up."));
-			}
 			ImGui::TableNextColumn();
-			if (View.slaveAttached)
-			{
-				ColonyHud::TextColored(ColonyHud::Good(), TEXT("Stockholm syndrome"));
-				ColonyHud::Tip(TEXT("One of the few who grow attached: this slave thinks better of whoever takes them to bed"));
-			}
 			if (View.downed)
 			{
 				ColonyHud::TextColored(ColonyHud::Warn(), TEXT("Down"));

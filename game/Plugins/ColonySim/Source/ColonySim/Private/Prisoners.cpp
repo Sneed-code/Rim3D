@@ -675,7 +675,7 @@ bool PrisonerSystem::isAct(DefId interaction) const {
 bool PrisonerSystem::suppressible(Entity slave) const {
     const entt::registry& reg = things_.registry();
     if (!isSlave(slave) || !things_.spawned(slave) || !reg.all_of<Health, Position>(slave) || health_.incapacitated(slave) ||
-        reg.any_of<PlayerControl, Fighter, HandCarried, ConcubineVisit, Lovin>(slave)) {
+        reg.any_of<PlayerControl, Fighter, HandCarried, Lovin>(slave)) {
         return false;
     }
     const Worker* worker = reg.try_get<Worker>(slave);
@@ -832,10 +832,6 @@ bool PrisonerSystem::slaveOrder(Entity slave, const std::string& order, std::str
         emit(EventType::SlaveEmancipated, slave, kNoEntity, 0.0f, "");
         return true;
     }
-    if (order == "AllowConcubine" || order == "ForbidConcubine") {
-        reg.get<Slave>(slave).concubine = order == "AllowConcubine";
-        return true;
-    }
     if (order == "Release") {
         if (!things_.spawned(slave) || health_.incapacitated(slave)) {
             error = "a slave who can't walk can't be released";
@@ -847,7 +843,7 @@ bool PrisonerSystem::slaveOrder(Entity slave, const std::string& order, std::str
         emit(EventType::PrisonerReleased, slave, kNoEntity, 0.0f, "slave");
         return true;
     }
-    error = "no slave order '" + order + "' (Emancipate, Release, AllowConcubine or ForbidConcubine)";
+    error = "no slave order '" + order + "' (Emancipate or Release)";
     return false;
 }
 
@@ -1136,8 +1132,6 @@ void PrisonerSystem::hashThing(Entity e, StateHasher& h) const {
         h.add(s->homeFaction);
         h.add(s->lastAct.data(), s->lastAct.size());
         h.add(s->cowerUntil);
-        h.add(s->attached);
-        h.add(s->concubine);
     }
     if (const ArrestOrder* order = reg.try_get<ArrestOrder>(e)) {
         h.add(static_cast<uint32_t>(entt::to_integral(order->by)));

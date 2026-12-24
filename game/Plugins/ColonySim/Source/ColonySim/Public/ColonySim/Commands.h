@@ -598,7 +598,7 @@ struct SetMedicalCareCommand {
 // Prisoners (task C22, docs/design/prisoners.md): what wardens do with a prisoner. `mode` is NoInteraction, ReduceResistance,
 // AttemptRecruit, Release, Execute, Enslave or ReduceWill (prisonerModeName). Fails for a pawn that is no prisoner, or a name that
 // isn't one; Release also fails for a prisoner who can't walk. For a slave `mode` is "Emancipate" (it becomes a free colonist)
-// or "Release" (it goes back to its side and walks off the map), "AllowConcubine" or "ForbidConcubine".
+// or "Release" (it goes back to its side and walks off the map).
 struct SetPrisonerModeCommand {
     Entity pawn = kNoEntity;
     std::string mode;
@@ -1302,13 +1302,11 @@ struct GliderCommand {
     std::string key;
 };
 
-// Orders a selected colonist gets about a slave (sneed 2026-12-24, right-click on the slave). Oversee: go and hold a session now
-// (docs/design/overseeing.md). Concubine: take it to bed (docs/design/lovin.md "Concubines"; adults only). Fails with the reason.
-enum class SlaveOrder : uint8_t { Oversee, Concubine };
+// The order a selected colonist gets on a slave (sneed 2026-12-24, right-click on the slave): go and hold a session with it now
+// (docs/design/overseeing.md). Fails with the reason.
 struct SlaveCommand {
     Entity pawn = kNoEntity;
     Entity slave = kNoEntity;
-    SlaveOrder order = SlaveOrder::Oversee;
 };
 
 // Flying machines (docs/design/aircraft.md). Spawn: a new one of `def` (a Things def with an `aircraft` block) parked

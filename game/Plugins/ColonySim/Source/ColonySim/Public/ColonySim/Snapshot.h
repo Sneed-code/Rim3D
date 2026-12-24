@@ -418,9 +418,6 @@ struct ThingView {
     bool houseGuest = false;  // stays with the colony and helps, but takes no orders (Travellers.h)
     bool questPrey = false;   // the animal a quest is about
     float suppression = 0.0f;
-    bool concubineCould = false;    // an adult woman, so she may be one (docs/design/lovin.md "Concubines")
-    bool concubineAllowed = false;  // ... and the player lets her
-    bool slaveAttached = false;     // one of the few who grow attached to their owner
     bool cowering = false;          // after a session with an overseer (docs/design/overseeing.md)
     // Visitors (docs/design/trade.md): a pawn of a visit (a VisitorRole number: 0 visitor, 1 trader, 2 guard) and the visit's id.
     bool visitor = false;

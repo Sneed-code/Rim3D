@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""What an overseer holds in a session (docs/design/overseeing.md): a short plaited whip, a cane and a wooden paddle, modelled here
-and covered with scanned CC0 textures (Poly Haven, ambientCG), as tools/fishing_rod.py does it.
+"""What an overseer holds in a session (docs/design/overseeing.md): a short plaited whip and a cane, modelled here and
+covered with scanned CC0 textures (Poly Haven, ambientCG), as tools/fishing_rod.py does it.
 
   python tools/overseer_tools.py <Rim3D_Codex folder>
 
-Writes <folder>/Tool_Whip, Tool_Cane and Tool_Paddle, each with its .glb and preview_34.png, which tools/codex_prep.py reads
+Writes <folder>/Tool_Whip and Tool_Cane, each with its .glb and preview_34.png, which tools/codex_prep.py reads
 like a Codex model. In the fist: the origin where the right hand holds it, +X out along it, +Z up.
 """
 import io, json, subprocess, sys, urllib.request, zipfile
 from pathlib import Path
 
 UA = {"User-Agent": "Rim3D-asset-fetch"}
-POLYHAVEN = {"cane": "bamboo_veneer", "wood": "dark_wood", "leather": "brown_leather"}
+POLYHAVEN = {"cane": "bamboo_veneer", "leather": "brown_leather"}
 AMBIENTCG = {"brass": "Metal017"}
-NAMES = ("Tool_Whip", "Tool_Cane", "Tool_Paddle")
+NAMES = ("Tool_Whip", "Tool_Cane")
 
 
 def get(url):
@@ -60,7 +60,7 @@ def material(slot, metal=0.0):
             k.new(t.outputs[0], b.inputs[to])
     return m
 
-MATS = {"cane": material("cane"), "wood": material("wood"), "leather": material("leather"), "brass": material("brass", 1.0)}
+MATS = {"cane": material("cane"), "leather": material("leather"), "brass": material("brass", 1.0)}
 parts = []
 
 def tube(points, radii, sides, mat, uv=6.0, caps=True):
@@ -115,10 +115,6 @@ def wrap(x0, x1, r, thick, mat, pitch):
 def turned(rows, mat, sides=22, uv=9.0):
     return tube([(x, 0, 0) for x, _ in rows], [r for _, r in rows], sides, mat, uv)
 
-def nail(at, way, r=.0032):
-    way = Vector(way).normalized(); p = Vector(at)
-    tube([p, p + way * .0006, p + way * .0014, p + way * .0018], [r, r, r * .7, r * .15], 10, "brass", 20.0)
-
 def whip():
     # A stiff plaited handle, its knob and keeper, a tapering thong that hangs forward, a split lash at the end.
     turned([(-.125, .004), (-.122, .012), (-.112, .0165), (-.1, .0158), (-.092, .012), (-.09, .0095)], "leather", 24)
@@ -158,55 +154,12 @@ def cane():
     e = xs[-1]
     tube([e + Vector((dx, 0, 0)) for dx in (-.024, -.022, -.002, .003, .004)], [.0058, .007, .0068, .0052, .001], 16, "brass", 12.0)
 
-def paddle():
-    # One board: a round handle that widens into a flat blade with eased edges, holes, a bound grip and a hanging loop.
-    outline = [(-.145, .011), (-.14, .0155), (-.12, .0165), (-.09, .0135), (-.02, .0128), (.05, .0135), (.085, .017), (.115, .029), (.145, .0385),
-               (.19, .0425), (.27, .044), (.33, .043), (.36, .038), (.378, .028), (.386, .013)]
-    fine = []
-    for (x0, y0), (x1, y1) in zip(outline, outline[1:]):
-        fine += [(x0 + (x1 - x0) * k / 4, y0 + (y1 - y0) * k / 4) for k in range(4)]
-    fine.append(outline[-1])
-    thick = lambda x: .0125 if x < .06 else max(.0062, .0125 - (x - .06) * .075)
-    n = 28; verts, faces, uvs = [], [], []
-    for x, w in fine:
-        h = thick(x); box = min(1.0, max(0.0, (x - .05) / .08)); e = 1.0 - .72 * box  # round, then a board with rounded edges
-        for s in range(n + 1):
-            a = 2 * math.pi * s / n; c, d = math.cos(a), math.sin(a)
-            verts.append(Vector((x, math.copysign(abs(c) ** e, c) * w, math.copysign(abs(d) ** e, d) * h)))
-            uvs.append((x * 3, verts[-1].y * 5 + (.5 if d < 0 else 0)))
-    k = n + 1
-    for i in range(len(fine) - 1):
-        for s in range(n):
-            faces.append((i * k + s, i * k + s + 1, (i + 1) * k + s + 1, (i + 1) * k + s))
-    faces.append(tuple(reversed(range(n)))); faces.append(tuple((len(fine) - 1) * k + s for s in range(n)))
-    me = bpy.data.meshes.new("board"); me.from_pydata(verts, [], faces); me.update(); layer = me.uv_layers.new(name="UVMap")
-    for loop in me.loops:
-        layer.data[loop.index].uv = uvs[loop.vertex_index]
-    for f in me.polygons:
-        f.use_smooth = len(f.vertices) == 4
-    me.materials.append(MATS["wood"])
-    board = bpy.data.objects.new("board", me); scene.collection.objects.link(board)
-    for hx, hy in ((.2, .0), (.245, .02), (.245, -.02), (.29, .0), (.33, .019), (.33, -.019), (-.128, 0)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=.0052 if hx > 0 else .0035, depth=.06, location=(hx, hy, 0))
-        cut = bpy.context.object; cut.data.materials.append(MATS["wood"])
-        m = board.modifiers.new("hole", "BOOLEAN"); m.operation = "DIFFERENCE"; m.object = cut; m.solver = "EXACT"
-        bpy.context.view_layer.objects.active = board; bpy.ops.object.modifier_apply(modifier=m.name); bpy.data.objects.remove(cut)
-    b = board.modifiers.new("edge", "BEVEL"); b.width = .0009; b.segments = 2; b.limit_method = "ANGLE"; b.angle_limit = .7
-    bpy.context.view_layer.objects.active = board; bpy.ops.object.modifier_apply(modifier=b.name)
-    parts.append(board)
-    wrap(-.085, .045, .0148, .0021, "leather", .004)
-    for y in (.0135, -.0135):
-        nail((-.092, y * .1, .0128 if y > 0 else -.0128), (0, 0, 1 if y > 0 else -1))
-        nail((.056, y * .1, .0126 if y > 0 else -.0126), (0, 0, 1 if y > 0 else -1))
-    hang = [Vector((-.128 - .055 * math.sin(a), .004 * math.sin(a * 2), .014 * math.cos(a))) for a in (math.pi * i / 16 for i in range(17))]
-    tube(hang, [.0017] * 17, 6, "leather", 20.0)
-
 w = bpy.data.worlds.new("w"); w.use_nodes = True; scene.world = w
 next(n for n in w.node_tree.nodes if n.type == "BACKGROUND").inputs[0].default_value = (.75, .78, .8, 1)
 sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN")); sun.data.energy = 3; sun.rotation_euler = (.7, .3, .5); scene.collection.objects.link(sun)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); scene.collection.objects.link(cam); scene.camera = cam
 scene.render.engine = "CYCLES"; scene.cycles.samples = 24; scene.cycles.use_denoising = True; scene.render.resolution_x, scene.render.resolution_y = 1100, 620
-for name, make, middle in (("Tool_Whip", whip, .33), ("Tool_Cane", cane, .3), ("Tool_Paddle", paddle, .12)):
+for name, make, middle in (("Tool_Whip", whip, .33), ("Tool_Cane", cane, .3)):
     parts.clear(); make()
     bpy.ops.object.select_all(action="DESELECT")
     for o in parts:

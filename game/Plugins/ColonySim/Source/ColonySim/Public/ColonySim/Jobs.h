@@ -440,17 +440,6 @@ public:
     Entity bedOf(Entity pawn) const;
     // Overseeing a slave on the player's order (docs/design/overseeing.md).
     bool startOversee(Entity pawn, Entity slave, std::string& error);
-    // Visits (docs/design/lovin.md "Concubines"). A double bed the two can both lie in now: the first's own, the second's
-    // own, else the nearest nobody owns. kNoEntity: there is none.
-    Entity visitBed(Entity a, Entity b) const;
-    // The pawn goes to lie in `bed`, in a slot of its own; `guest` is set when the slot is only lent to it (endBedVisit).
-    bool startBedVisit(Entity pawn, Entity bed, bool& guest, std::string& error);
-    // A guest gets up and gives the slot back.
-    void endBedVisit(Entity pawn, Entity bed, bool guest);
-    // What its schedule says this hour.
-    ScheduleKind scheduledNow(Entity pawn) const { return scheduleNow(pawn); }
-    // The colony is in trouble now (a raid alarm, a fire at home).
-    bool emergencyNow() const { return emergency_ && emergency_(); }
     // Every step: takes the dead and the gone off the beds they owned.
     void freeBedsOfTheDead();
     // Who a pawn's partner is (its spouse, else its lover; the social system answers): a pawn joins its partner's bed

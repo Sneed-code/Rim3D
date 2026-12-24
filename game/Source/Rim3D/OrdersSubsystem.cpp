@@ -58,7 +58,6 @@
 #include "ColonySim/Prisoners.h"
 #include "ColonySim/Research.h"
 #include "ColonySim/Sim.h"
-#include "ColonySim/Social.h"
 #include "ColonySim/Windows.h"
 #include "ColonySim/PitchedRoofs.h"
 #include "ColonySim/UpperFloors.h"
@@ -1481,7 +1480,7 @@ bool UOrdersSubsystem::OrderWorkHereSelected(USimSubsystem& Bridge, const TArray
 	const colony::ThingView* Target = Pick.Kind == ESimPickKind::Thing ? Bridge.GetCurrentSnapshot().find(Pick.Thing) : nullptr;
 	if (Target && Target->category == colony::ThingCategory::Pawn)
 	{
-		// A slave: hold a session with it, or take it to bed (docs/design/overseeing.md). Anybody else is no place to work.
+		// A slave: hold a session with it (docs/design/overseeing.md). Anybody else is no place to work.
 		return Target->slave && OpenSlaveMenu(Bridge, Pawns, *Target);
 	}
 	if (Target)
@@ -1614,21 +1613,15 @@ bool UOrdersSubsystem::OpenSlaveMenu(USimSubsystem& Bridge, const TArray<const c
 		return false;
 	}
 	DraftMenu.Reset();
-	const auto Offer = [this, &Slave](int32 Kind, const FString& What, const std::string& Why)
-	{
-		FDraftMenuOption Line;
-		Line.Kind = Kind;
-		Line.Target = Slave.id;
-		Line.bEnabled = Why.empty();
-		Line.Label = Why.empty() ? What : FString::Printf(TEXT("%s (%s)"), *What, UTF8_TO_TCHAR(Why.c_str()));
-		DraftMenu.Add(Line);
-	};
+	const std::string Why = Sim->prisoners().overseeReason(Pawn->id, Slave.id);
 	const int32 Percent = FMath::RoundToInt32(FMath::Clamp(Slave.suppression, 0.0f, 1.0f) * 100.0f);
-	Offer(DraftMenuKindOversee, FString::Printf(TEXT("Discipline: suppression is %d%%"), Percent), Sim->prisoners().overseeReason(Pawn->id, Slave.id));
-	if (Slave.concubineCould && Sim->social().concubineOwner(Pawn->id))
-	{
-		Offer(DraftMenuKindConcubine, TEXT("Take to bed as a concubine"), Sim->social().concubineReason(Pawn->id, Slave.id));
-	}
+	const FString What = FString::Printf(TEXT("Discipline: suppression is %d%%"), Percent);
+	FDraftMenuOption Line;
+	Line.Kind = DraftMenuKindOversee;
+	Line.Target = Slave.id;
+	Line.bEnabled = Why.empty();
+	Line.Label = Why.empty() ? What : FString::Printf(TEXT("%s (%s)"), *What, UTF8_TO_TCHAR(Why.c_str()));
+	DraftMenu.Add(Line);
 	bDraftMenuForDrafted = false;
 	bDraftMenuFresh = true;
 	bDraftMenuArmed = false;
@@ -3057,7 +3050,7 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 				}
 				FlushIfPaused();
 			}
-			else if (Chosen->Kind == DraftMenuKindOversee || Chosen->Kind == DraftMenuKindConcubine)
+			else if (Chosen->Kind == DraftMenuKindOversee)
 			{
 				TArray<const colony::ThingView*> Pawns;
 				SelectedColonists(Bridge, Pawns);
@@ -3065,8 +3058,7 @@ void UOrdersSubsystem::DrawDraftMenu(USimSubsystem& Bridge)
 				{
 					if (View && !View->drafted && !View->dead && !View->slave && View->id != Chosen->Target)
 					{
-						Submit(colony::SlaveCommand{View->id, Chosen->Target,
-							Chosen->Kind == DraftMenuKindConcubine ? colony::SlaveOrder::Concubine : colony::SlaveOrder::Oversee});
+						Submit(colony::SlaveCommand{View->id, Chosen->Target});
 						break;  // the one the menu was for
 					}
 				}

@@ -6,13 +6,11 @@
 
 #include "ColonySim/Clock.h"
 #include "ColonySim/Combat.h"
-#include "ColonySim/Fighters.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Health.h"
 #include "ColonySim/Jobs.h"
 #include "ColonySim/MentalBreaks.h"
 #include "ColonySim/Needs.h"
-#include "ColonySim/Prisoners.h"
 #include "ColonySim/Protagonist.h"
 #include "ColonySim/Things.h"
 
@@ -26,8 +24,6 @@ namespace {
 constexpr uint64_t kLovinSaltLength = 0x4C4F56494E4C454EULL;
 constexpr uint64_t kLovinSaltGapA = 0x4C4F56494E474150ULL;
 constexpr uint64_t kLovinSaltGapB = 0x4C4F56494E474142ULL;
-constexpr uint64_t kLovinSaltAttached = 0x4C4F56494E415454ULL;
-constexpr int64_t kConcubineEvery = 60;  // a colonist looks for one this often (game seconds)
 constexpr uint64_t kLovinSaltPose = 0x4C4F56494E504F53ULL;
 
 }  // namespace
@@ -109,7 +105,6 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
         }
     }
     const int64_t now = time_.seconds;
-    const bool concubine = b != kNoEntity && visiting(a, b);
     if (b == kNoEntity) {
         // Self-lovin: libido drops; no thought.
         if (done && reg.valid(a) && reg.all_of<Social>(a)) {
@@ -128,29 +123,13 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
             }
             // A harem woman's lovin counts for less (sneed 2026-12-04: half the mood and opinion).
             const bool share = rules_.harems && female(pawn) && inHarem(pawn);
+            thought(pawn, share && !rules_.lovinHaremThought.empty() ? rules_.lovinHaremThought : rules_.lovinThought);
+            addMemory(pawn, other, rules_.lovinLabel, rules_.lovinOpinion * (share ? rules_.haremShare : 1.0f), rules_.lovinOpinionDays, 1);
             Social& social = reg.get<Social>(pawn);
-            Slave* slave = concubine ? reg.try_get<Slave>(pawn) : nullptr;
-            if (slave != nullptr) {
-                // A concubine: a smaller lift, and it thinks no better of the other, but for the few who grow attached.
-                if (slave->attached < 0) {
-                    slave->attached = unit(pawn, kLovinSaltAttached) < static_cast<double>(rules_.concubineAttachedShare) ? 1 : 0;
-                }
-                thought(pawn, rules_.concubineThought);
-                if (slave->attached == 1) {
-                    addMemory(pawn, other, rules_.lovinLabel, rules_.lovinOpinion, rules_.lovinOpinionDays, 1);
-                }
-            } else {
-                thought(pawn, share && !rules_.lovinHaremThought.empty() ? rules_.lovinHaremThought : rules_.lovinThought);
-                addMemory(pawn, other, rules_.lovinLabel, rules_.lovinOpinion * (share ? rules_.haremShare : 1.0f), rules_.lovinOpinionDays, 1);
-            }
-            if (libido(pawn) >= 0.0f) {  // the protagonist has none to spend
-                social.libido = std::max(0.0f, social.libido - lovinDrop(pawn));
-            }
-            if (!concubine) {  // a harem's turns and jealousy are between partners only
-                social.lastLovin = now;
-                if (male(other)) {
-                    social.lastManLovin = now;
-                }
+            social.libido = std::max(0.0f, social.libido - lovinDrop(pawn));
+            social.lastLovin = now;
+            if (male(other)) {
+                social.lastManLovin = now;
             }
             // The pause before the next: the curve over its age with a spread (Box-Muller on two hash rolls).
             const double u1 = std::max(1.0e-9, unit(pawn, index == 0 ? kLovinSaltGapA : kLovinSaltGapB));
@@ -162,10 +141,6 @@ void SocialSystem::endLovin(Entity a, Entity b, bool done) {
             ++index;
         }
         ++stats_.lovins;
-        stats_.concubines += concubine ? 1 : 0;
-    }
-    if (concubine) {
-        endConcubine(a);
     }
     push(EventType::Lovin, a, b, done ? "done" : "interrupted", done ? 1 : 0, 0.0f);
 }
@@ -213,8 +188,6 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
         }
     }
 
-    stepConcubines(now, pawns);
-
     // Who lies in which bed now.
     struct InBed {
         Entity pawn;
@@ -236,15 +209,11 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
         for (size_t j = i + 1; j < lying.size(); ++j) {
             const Entity pawn = lying[i].pawn;
             const Entity other = lying[j].pawn;
-            const bool visit = visiting(pawn, other);
-            if (lying[i].bed != lying[j].bed || !(visit || mates(pawn, other)) || !reg.all_of<Social>(other)) {
+            if (lying[i].bed != lying[j].bed || !mates(pawn, other) || !reg.all_of<Social>(other)) {
                 continue;
             }
-            if (!lovinReady(pawn, now) || !lovinReady(other, now)) {
-                continue;
-            }
-            // A visit was agreed on beforehand; partners need to have just lain down, one of them wanting it.
-            if (!visit && (now - std::max(lying[i].down, lying[j].down) > window || !(lovinWanted(pawn) || lovinWanted(other)))) {
+            if (now - std::max(lying[i].down, lying[j].down) > window || !lovinReady(pawn, now) || !lovinReady(other, now) ||
+                !(lovinWanted(pawn) || lovinWanted(other))) {
                 continue;
             }
             const Entity first = std::min(pawn, other);
@@ -262,188 +231,13 @@ void SocialSystem::stepLovin(int64_t now, const std::vector<Entity>& pawns) {
     // Self-lovin (sneed 2026-12-04): a pawn with no lover or spouse, just in bed, with libido over the mark that night.
     for (const InBed& in : lying) {
         const Entity pawn = in.pawn;
-        if (!single(pawn) || reg.any_of<Lovin, ConcubineVisit>(pawn) || now - in.down > window || !lovinReady(pawn, now) ||
+        if (!single(pawn) || reg.all_of<Lovin>(pawn) || now - in.down > window || !lovinReady(pawn, now) ||
             reg.get<Social>(pawn).libido <= rules_.selfLovinAbove) {
             continue;
         }
         const int64_t until = now + static_cast<int64_t>(std::llround(static_cast<double>(rules_.selfLovinSeconds)));
         reg.emplace_or_replace<Lovin>(pawn, Lovin{kNoEntity, now, until, LovinPose::Alone});
         push(EventType::Lovin, pawn, kNoEntity, "self started", 1, static_cast<float>(until - now));
-    }
-}
-
-// ---- Concubines (sneed 2026-12-24, docs/design/lovin.md "Concubines") ------------------------------
-
-// A real, known age of 18 or more. Unlike isAdult, a pawn without a record of its age never passes.
-bool SocialSystem::ofAge(Entity pawn) const {
-    const Colonist* colonist = things_.registry().valid(pawn) ? things_.registry().try_get<Colonist>(pawn) : nullptr;
-    return colonist != nullptr && colonist->age >= std::max(18, rules_.adultAge);
-}
-
-bool SocialSystem::concubineSlave(Entity slave) const {
-    const entt::registry& reg = things_.registry();
-    return reg.valid(slave) && reg.all_of<Slave, Social, Worker, Position>(slave) && !reg.all_of<Prisoner>(slave) && ofAge(slave) && female(slave);
-}
-
-bool SocialSystem::concubineOwner(Entity pawn) const {
-    const entt::registry& reg = things_.registry();
-    return reg.valid(pawn) && reg.all_of<Social, Worker, Position>(pawn) && !reg.any_of<Slave, Prisoner>(pawn) && ofAge(pawn) && takesPart(pawn);
-}
-
-bool SocialSystem::visiting(Entity a, Entity b) const {
-    const entt::registry& reg = things_.registry();
-    const ConcubineVisit* mine = reg.valid(a) ? reg.try_get<ConcubineVisit>(a) : nullptr;
-    const ConcubineVisit* theirs = reg.valid(b) ? reg.try_get<ConcubineVisit>(b) : nullptr;
-    return mine != nullptr && theirs != nullptr && mine->other == b && theirs->other == a;
-}
-
-std::string SocialSystem::concubineReason(Entity pawn, Entity slave, Entity* bed) const {
-    const entt::registry& reg = things_.registry();
-    if (!concubineSlave(slave) || pawn == slave) {
-        return "only an adult woman who is a slave can be a concubine";
-    }
-    if (!concubineOwner(pawn)) {
-        return "only an adult free colonist can take a concubine";
-    }
-    if (!reg.get<Slave>(slave).concubine) {
-        return "you have forbidden it for this slave";
-    }
-    for (const Entity e : {pawn, slave}) {
-        std::string why;
-        if (!jobs_.takesOrders(e, why)) {
-            return why;
-        }
-        if (!things_.spawned(e) || health_.incapacitated(e)) {
-            return e == slave ? "the slave is not well enough" : "they are not well enough";
-        }
-        const Job& job = reg.get<Worker>(e).job;
-        if (reg.any_of<Fighter, PlayerControl, Lovin, ConcubineVisit, KissDate>(e) || job.type == JobType::Party) {
-            return e == slave ? "the slave is busy" : "they are drafted or busy";
-        }
-        const float level = libido(e);
-        if (level >= 0.0f && level < rules_.libidoWilling) {
-            return e == slave ? "the slave has no libido left now" : "they have no libido left now";
-        }
-        if (!lovinReady(e, time_.seconds)) {
-            return e == slave ? "the slave needs a rest first" : "they need a rest first";
-        }
-    }
-    const Entity found = jobs_.visitBed(pawn, slave);
-    if (found == kNoEntity) {
-        return "there is no double bed free that both can reach";
-    }
-    if (bed != nullptr) {
-        *bed = found;
-    }
-    return std::string();
-}
-
-bool SocialSystem::startConcubine(Entity pawn, Entity slave, std::string& error) {
-    entt::registry& reg = things_.registry();
-    Entity bed = kNoEntity;
-    error = concubineReason(pawn, slave, &bed);
-    if (!error.empty()) {
-        return false;
-    }
-    bool guests[2] = {false, false};
-    if (!jobs_.startBedVisit(pawn, bed, guests[0], error)) {
-        return false;
-    }
-    if (!jobs_.startBedVisit(slave, bed, guests[1], error)) {
-        jobs_.endBedVisit(pawn, bed, guests[0]);
-        return false;
-    }
-    const int64_t until = time_.seconds + static_cast<int64_t>(std::llround(static_cast<double>(rules_.concubineWaitHours) * static_cast<double>(kSecondsPerHour)));
-    reg.emplace_or_replace<ConcubineVisit>(pawn, ConcubineVisit{slave, bed, until, guests[0], false});
-    reg.emplace_or_replace<ConcubineVisit>(slave, ConcubineVisit{pawn, bed, until, guests[1], true});
-    return true;
-}
-
-// Over, for the pawn and the other: whoever was a guest gets up and gives the bed back.
-void SocialSystem::endConcubine(Entity pawn) {
-    entt::registry& reg = things_.registry();
-    const Entity other = reg.get<ConcubineVisit>(pawn).other;
-    for (const Entity e : {pawn, other}) {
-        if (const ConcubineVisit* visit = reg.valid(e) ? reg.try_get<ConcubineVisit>(e) : nullptr) {
-            const ConcubineVisit was = *visit;
-            reg.remove<ConcubineVisit>(e);
-            jobs_.endBedVisit(e, was.bed, was.guest);
-        }
-    }
-}
-
-void SocialSystem::stepConcubines(int64_t now, const std::vector<Entity>& pawns) {
-    entt::registry& reg = things_.registry();
-
-    // Visits under way: called off when either is gone, up again or freed, or it takes too long.
-    for (const Entity pawn : pawns) {
-        const ConcubineVisit* visit = reg.try_get<ConcubineVisit>(pawn);
-        if (visit == nullptr || reg.all_of<Lovin>(pawn)) {
-            continue;
-        }
-        const Entity other = visit->other;
-        const Entity bed = visit->bed;
-        const auto coming = [&](Entity e) {
-            const Worker* worker = reg.try_get<Worker>(e);
-            return things_.spawned(e) && worker != nullptr && worker->job.type == JobType::LayDown && worker->job.thing == bed &&
-                   !health_.incapacitated(e) && !reg.any_of<PlayerControl, Fighter>(e);
-        };
-        const Entity slave = visit->slave ? pawn : other;
-        if (now >= visit->until || !visiting(pawn, other) || !coming(pawn) || !coming(other) || !concubineSlave(slave) || jobs_.emergencyNow()) {
-            endConcubine(pawn);
-        }
-    }
-
-    // Seeking: a colonist with libido over its mark, just in bed or with time on its hands. Those with no partner first.
-    if (jobs_.emergencyNow()) {
-        return;
-    }
-    std::vector<Entity> slaves;
-    for (const Entity pawn : pawns) {
-        if (concubineSlave(pawn)) {
-            slaves.push_back(pawn);
-        }
-    }
-    if (slaves.empty()) {
-        return;
-    }
-    const int64_t window = static_cast<int64_t>(std::llround(static_cast<double>(rules_.lovinWindowMinutes) * 60.0));
-    const auto atLeisure = [&](Entity e) {
-        const Job& job = reg.get<Worker>(e).job;
-        int64_t down = 0;
-        if (jobIsLyingDown(job)) {
-            return lovinBed(e, down) != kNoEntity && now - down <= window;  // still awake
-        }
-        return !job.forced && (job.type == JobType::None || job.type == JobType::Wait || job.type == JobType::Recreate) &&
-               jobs_.scheduledNow(e) != ScheduleKind::Work;
-    };
-    for (const bool alone : {true, false}) {
-        const float mark = alone ? rules_.concubineSeekSingle : rules_.concubineSeekPartnered;
-        for (const Entity pawn : pawns) {
-            if ((now + static_cast<int64_t>(entt::to_integral(pawn))) % kConcubineEvery != 0 || libido(pawn) <= mark || single(pawn) != alone ||
-                !concubineOwner(pawn) || !lovinReady(pawn, now) || !atLeisure(pawn)) {
-                continue;
-            }
-            Entity best = kNoEntity;
-            float bestOpinion = 0.0f;
-            for (const Entity slave : slaves) {
-                const Job& job = reg.get<Worker>(slave).job;
-                int64_t down = 0;
-                const bool asleep = lovinBed(slave, down) != kNoEntity && now - down > window;  // nobody is woken for it
-                if (asleep || job.forced || (!rules_.harems && !attractedTo(pawn, slave))) {
-                    continue;
-                }
-                const float likes = opinion(pawn, slave);
-                if ((best == kNoEntity || likes > bestOpinion) && concubineReason(pawn, slave).empty()) {
-                    best = slave;
-                    bestOpinion = likes;
-                }
-            }
-            std::string ignored;
-            if (best != kNoEntity) {
-                startConcubine(pawn, best, ignored);
-            }
-        }
     }
 }
 

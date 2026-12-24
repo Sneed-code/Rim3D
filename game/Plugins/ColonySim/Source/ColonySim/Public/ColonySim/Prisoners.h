@@ -72,8 +72,6 @@ struct Slave {
     uint32_t homeFaction = 0;   // the side (FactionId) it was taken from; a rebel or a freed slave goes back to it
     std::string lastAct;        // the Interactions def of its last session, so that the next one differs
     int64_t cowerUntil = 0;     // game second it stops cowering after a session (it keeps still meanwhile)
-    int attached = -1;          // concubines: 1 for the few whose opinion of their owner rises from it, 0 not, -1 not known yet
-    bool concubine = true;      // colonists may take it to bed (only an adult woman: SocialSystem::concubineReason)
 };
 
 // On a colonist or visitor the player has ordered arrested: a warden takes it to a prison bed. `by` is the warden carrying it, none until
@@ -258,8 +256,8 @@ public:
     // Whether this Interactions def is one of the acts.
     bool isAct(DefId interaction) const;
     bool cowering(Entity pawn) const;
-    // What the player can do with a slave: "Emancipate" (it becomes a free colonist), "Release" (it goes back to its own
-    // side and walks off the map), "AllowConcubine" or "ForbidConcubine". False, with a reason, when it can't be done.
+    // What the player can do with a slave: "Emancipate" (it becomes a free colonist) or "Release" (it goes back to its own
+    // side and walks off the map). False, with a reason, when it can't be done.
     bool slaveOrder(Entity slave, const std::string& order, std::string& error);
     // The chance that one awake slave starts a rebellion in the next `seconds` (for tests and the info panel).
     float rebellionChance(Entity slave, int64_t seconds) const;
