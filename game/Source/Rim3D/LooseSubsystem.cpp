@@ -348,7 +348,7 @@ uint32 ULooseSubsystem::AddBody(const std::shared_ptr<const colony::loose::Shape
 	colony::loose::Lump Body;
 	Body.shape = Shape;
 	Body.kind = Kind;
-	Body.kg = Kg > 0.0f ? Kg : FMath::Max(0.005f, Shape->volume * Rules.stuff[static_cast<size_t>(Kind)].density);
+	Body.kg = Kg > 0.0f ? Kg : FMath::Max(0.005f, Shape->solid * Rules.stuff[static_cast<size_t>(Kind)].density);
 	Body.at = ToRule(World.GetLocation());
 	Body.turned = LooseTurn(World.GetRotation());
 	const uint32 Id = Rule->add(Body);

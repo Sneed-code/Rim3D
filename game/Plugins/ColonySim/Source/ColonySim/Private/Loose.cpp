@@ -397,6 +397,7 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
     // The model's own weight, where its skin is closed: a hammer's hull is even, the hammer is not. An open one: its skin's middle.
     V3 middle;
     bool known = false;
+    float filled = 0.0f;
     if (triangles != nullptr && indices >= 12) {
         Shape hull = s;
         weighHull(hull, nullptr);
@@ -419,6 +420,7 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
         }
         const double share = std::fabs(solid) / hullVolume;
         const bool closed = share > 0.08 && share < 1.15;
+        if (closed) filled = static_cast<float>(std::fabs(solid));
         const auto& from = closed ? solidSum : skinSum;
         const double over = closed ? solid : skin;
         if (std::fabs(over) > 1e-12) {
@@ -432,6 +434,8 @@ Shape makeShape(const V3* points, size_t count, const uint32_t* triangles, size_
         }
     }
     weighHull(s, known ? &middle : nullptr);
+    // An open skin (a severed limb's): a head fills its hull, a bent arm about half of it.
+    s.solid = filled > 0.0f ? filled : s.volume * std::clamp(1.25f - 0.36f * s.reach / std::cbrt(s.volume), 0.5f, 0.95f);
     return s;
 }
 
@@ -446,6 +450,7 @@ Shape scaled(const Shape& shape, const V3& by) {
     }
     const V3 middle = grow(shape.centre);
     weighHull(s, &middle);
+    s.solid = shape.solid * k.x * k.y * k.z;
     return s;
 }
 

@@ -262,6 +262,24 @@ TEST_CASE("loose: a bumper higher than a crate's middle still takes the crate wi
     CHECK(pose.at.x > p.at.x + p.half);
 }
 
+TEST_CASE("loose: a bent arm weighs less than its hull filled up, a head about as much") {
+    std::vector<V3> p;
+    for (int i = 0; i <= 20; ++i) {
+        const float along = static_cast<float>(i) / 20.0f, bend = along < 0.5f ? 0.0f : (along - 0.5f) * 0.9f;
+        for (int k = 0; k < 8; ++k) {
+            const float a = 0.785f * static_cast<float>(k);
+            p.push_back({along * 0.55f, bend * 0.55f + 0.045f * std::cos(a), 0.045f * std::sin(a)});
+        }
+    }
+    const Shape arm = makeShape(p.data(), p.size());
+    CHECK(arm.solid < arm.volume * 0.85f);
+    CHECK(arm.solid > 0.0025f);
+    CHECK(arm.solid < 0.0050f);
+    const auto head = looseHead();
+    CHECK(head->solid > head->volume * 0.85f);
+    CHECK(scaled(arm, {2.0f, 2.0f, 2.0f}).solid == doctest::Approx(arm.solid * 8.0f).epsilon(0.01));
+}
+
 TEST_CASE("loose: it stops at a wall, and lies on a table or leans, never inside") {
     LooseWorld w(looseRules());
     Place place;

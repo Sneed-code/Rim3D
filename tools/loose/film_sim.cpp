@@ -121,7 +121,7 @@ int main(int argc, char** argv) {
             s >> name >> shape >> kind >> lump.kg >> lump.at.x >> lump.at.y >> lump.at.z >> lump.turned.x >> lump.turned.y >> lump.turned.z >> lump.turned.w;
             lump.shape = shapes[shape];
             lump.kind = kindFromName(kind);
-            if (lump.kg <= 0.0f) lump.kg = lump.shape->volume * rules.stuff[static_cast<size_t>(lump.kind)].density;
+            if (lump.kg <= 0.0f) lump.kg = lump.shape->solid * rules.stuff[static_cast<size_t>(lump.kind)].density;
             std::printf("%s %s: %.1f kg\n", take.name.c_str(), name.c_str(), static_cast<double>(lump.kg));
             take.names.push_back(name);
             take.ids.push_back(world->add(lump));
