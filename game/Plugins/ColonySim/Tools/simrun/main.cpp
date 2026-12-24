@@ -1811,7 +1811,7 @@ int main(int argc, char** argv) {
                 const entt::registry& reg = sim.things().registry();
                 if (reg.valid(e.thing) && reg.all_of<colony::Animal>(e.thing)) {
                     ++animalsDied;
-                } else if (options.raid > 0.0f || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
+                } else if (trackRaid || sim.fighters().factionOf(e.thing) == colony::kPlayerFaction) {
                     ++died;  // robbers after somebody's goods wagon bleed to death too: no fault
                 }
             }
