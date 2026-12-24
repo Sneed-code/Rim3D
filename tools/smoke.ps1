@@ -99,7 +99,10 @@ Remove-Item (Join-Path $SmokeDir $Test) -Recurse -Force -ErrorAction SilentlyCon
 $res = $Resolution -split "x"
 $gameArgs = @(
     "`"$Project`"", "/Game/Levels/DefaultLevel", "-game", "-windowed", "-ResX=$($res[0])", "-ResY=$($res[1])",
-    "-nosplash", "-nosound", "-unattended", "-SmokeTest=$Test", "-SmokeTimeout=$TimeoutSeconds"
+    "-nosplash", "-nosound", "-unattended", "-SmokeTest=$Test", "-SmokeTimeout=$TimeoutSeconds",
+    # An engine warning ("ensure") still goes in the log with its call stack, but no report is packed for Epic: that froze
+    # the game for 30 to 80 s in the middle of a test when the PC was short of memory (PR 727, 2026-12-24).
+    "-nocrashreports"
 )
 $exe = $Editor
 if ($Packaged) {
