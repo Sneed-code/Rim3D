@@ -10,6 +10,7 @@
 namespace colony {
 
 class DefDatabase;
+class Map;
 
 // How a flyer with a person's body and wings on its back is drawn in the air (docs/design/flight.md "The pose"): every bone
 // worked out by rule from how it flies (its speed, slope, bank and beat), with real motion capture laid over it for a kick or
@@ -56,6 +57,12 @@ struct WingPose {
     std::array<PoseTurn, kWingBones> turn{};  // the bone's own axes: x across it, y along it, z its upper side
 };
 
+// A bird's foot: which toe, in the order of tools/harpy/legs.py.
+enum class PoseToe : uint8_t { Middle, Inner, Outer, Hind };
+inline constexpr int kPoseToes = 4;
+// How far each toe is shut: -1 bent back and spread, 0 flat on the ground, 1 closed.
+using ToePose = std::array<float, kPoseToes>;
+
 // What the fluid flight (FlightFlow) adds to the soft one for this moment. As it stands here it adds nothing.
 struct FlightSwing {
     bool on = false;
@@ -75,6 +82,12 @@ struct FlightSwing {
     float above = 0.0f;                      // metres it is still shown over where the sim has it: it lets itself down the last bit
     float bob = 0.0f;                        // metres the whole body is thrown up by a weight it lets go, or pulled down by one it takes
     float knocked = 0.0f;                    // radians a hit has thrown it over to its left
+    // The feet near the ground, left and right: how far each heel hangs or stands over the toes (radians), what its toes do,
+    // and 0 to 1 how much both feet keep to their places on the ground.
+    std::array<float, 2> heel{};
+    std::array<ToePose, 2> toe{};
+    bool toes = false;                       // `toe` counts: it leaves the ground, comes down or stands
+    float plant = 0.0f;
 };
 
 struct FlightPoseIn {
@@ -93,7 +106,14 @@ struct FlightPoseIn {
     float carries = 0.0f;  // 0 to 1: someone hangs from its feet
     float armed = 0.0f;    // 0 to 1: a weapon in its right hand
     float legs = 1.0f;     // its legs' length, times the rig's
+    float shin = 1.0f;     // its shins' length against its thighs', times the rig's
     float heel = 0.0f;     // metres its heels stand off the ground at rest
+    float ahead = 0.0f;    // metres its toes then stand further ahead of the ankles
+    float toes = 0.0f;     // how far its toes are shut at rest (ToePose)
+    // The ground under it, for the fluid flight: which way is up from it, and how far it falls away under the ends of the
+    // left and the right foot's toes (metres; negative: rises), which close round an edge or bend up against a step.
+    PoseVec ground{0.0f, 0.0f, 1.0f};
+    std::array<float, 2> falls{};
     // The soft flight (flight.md "Soft flight"): the beat rolls out along the wing as a wave and the body hangs loose under
     // it. False: the first flight, to the last bit. Whoever draws it soft keeps its own slower beat (softBeat) for `beat`,
     // and `time` for the slow drift of the limbs.
@@ -111,7 +131,7 @@ struct FlightPose {
     PoseVec hips;                             // the pelvis from the point under its feet, metres
     std::array<PoseVec, 2> foot{};            // where the ankles are, the same way (left, right)
     std::array<WingPose, 2> wing{};           // left, right; the right one as if it were a left one, to be mirrored
-    float toes = 0.0f;                        // -1 spread wide to 1 closed
+    std::array<ToePose, 2> toe{};             // left, right
 };
 
 class COLONY_API FlightPoser {
@@ -183,5 +203,8 @@ struct ThingView;
 COLONY_API FlightPoseIn flightPoseIn(const ThingView& view);
 // The same between two steps, `t` of the way from `before` to `now`.
 COLONY_API FlightPoseIn flightPoseBetween(const ThingView& before, const ThingView& now, float t);
+
+// How the ground lies under its feet at a place of the map, facing `yaw` (radians, from x toward y): `ground` and `falls`.
+COLONY_API void flightPoseGround(const Map& map, float x, float y, int level, float yaw, FlightPoseIn& in);
 
 }  // namespace colony
