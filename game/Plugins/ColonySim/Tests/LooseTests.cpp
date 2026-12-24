@@ -219,6 +219,49 @@ TEST_CASE("loose: a walker kicks a head along but not an anvil; a vehicle takes 
     }
 }
 
+TEST_CASE("loose: what lies flat is scuffed along by a foot or a wheel, never carried off or pressed down") {
+    for (const bool wheel : {false, true}) {
+        LooseWorld world(looseRules());
+        const Id id = world.add(looseThing(looseBox(0.06f, 0.5f, 0.025f), 3.9f, {0.0f, 0.0f, 0.025f}, Kind::Metal));
+        Pusher p;
+        p.speed = {wheel ? 9.0f : 1.4f, 0.0f, 0.0f};
+        p.half = wheel ? 0.3f : 0.14f;
+        p.wide = 0.13f;
+        p.high = wheel ? 0.6f : 0.5f;
+        p.kg = wheel ? 1700.0f : 12.0f;
+        p.force = wheel ? 16000.0f : 260.0f;
+        for (int i = 0; i < 150; ++i) {
+            p.at = {-1.0f + p.speed.x * static_cast<float>(i) / 60.0f, 0.2f, 0.0f};
+            world.step(1.0f / 60.0f, {p});
+        }
+        Pose pose;
+        CHECK(world.pose(id, pose));
+        CHECK(pose.at.x > (wheel ? 0.4f : 0.03f));
+        CHECK(pose.at.x < (wheel ? 6.0f : 1.6f));
+        CHECK(std::fabs(pose.at.z - 0.025f) < 0.01f);
+        CHECK(world.still(id));
+    }
+}
+
+TEST_CASE("loose: a bumper higher than a crate's middle still takes the crate with it") {
+    LooseWorld w(looseRules());
+    const Id crate = w.add(looseThing(looseBox(0.45f, 0.25f, 0.22f), 24.0f, {3.5f, 0.0f, 0.22f}, Kind::Wood));
+    Pusher p;
+    p.speed = {9.0f, 0.0f, 0.0f};
+    p.half = 2.3f;
+    p.wide = 0.9f;
+    p.high = 1.3f;
+    p.kg = 1700.0f;
+    p.force = 16000.0f;
+    for (int i = 0; i < 60; ++i) {
+        p.at = {-1.0f + p.speed.x * static_cast<float>(i) / 60.0f, 0.1f, 0.25f};
+        w.step(1.0f / 60.0f, {p});
+    }
+    Pose pose;
+    CHECK(w.pose(crate, pose));
+    CHECK(pose.at.x > p.at.x + p.half);
+}
+
 TEST_CASE("loose: it stops at a wall, and lies on a table or leans, never inside") {
     LooseWorld w(looseRules());
     Place place;
