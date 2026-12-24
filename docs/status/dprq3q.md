@@ -21,11 +21,12 @@ sneed 2026-12-24 ("do 1 - 3", number 2). On top of mks6fz-more. Cloud only, no P
 - Data: `Rules/ConvoyRules.json`. Developer menu: Spawn an event, "goods wagons". Tests: `Tests/ConvoyTests.cpp`.
 - Unreal, **never compiled**: `ConvoySubsystem` (models, panel), packs and harness on `AnimalActor`, two goods cars in every train
   (`RailwaySubsystem`), letters, carts on the world map, smoke `convoys`.
-- **Before the PC test**: unpack project files `dprq3q/wagons-pack.tar.gz` (sha256 f847226b34af79275950ea16d1d79ddfefcd9aa7d290ff1378dc60fa9f087fa6)
+- **Before the PC test**: unpack project files `dprq3q/wagons-pack.tar.gz` (sha256 0f991069c57b2d4c3e2ca046d7a542022ffff3fdaa825a16c85d5d34f273bcec)
   into `Rim3D_Codex`; the steps `codex-models` and `codex-art` do the rest.
-- PC smokes: `convoys`, `trade`, `trains` if there is one, `hud`. Look at: do harness and packs sit on the real horse; do wheels touch the ground on a slope;
+- PC smokes: `convoys`, `trade`, `trains` if there is one, `hud`. Look at: do packs sit on muffalo, yak and camel (only the horse was measured); does a trailer's eye stay on
+  the truck's hook in a bend; do wheels touch the ground on a slope;
   do two trucks on a narrow jungle road keep out of the trees.
-- Trucks show no load of their own. Maps under 256 m have no world roads, so everything comes with pack animals there.
+- Trucks tow a goods trailer (`DrawTrailer`); harness and packs were rebuilt on the measured horse and hang on its back bone (`GetPackBone`). Maps under 256 m have no world roads, so everything comes with pack animals there.
 - **Merging with the connected world** (mks6fz-world), not built together yet. `Trains`: keep both sides; `show()` stays, `update` goes through it, and
   `along(pass)` must return the world branch's `along(route, pass.s, pace)` (times `pace` for the speed). `OtherMaps`: keep the `convoys_->setEconomy(...)`
   line for joined tiles too. A load leaves one tile and is met again on the next by itself (`EconomyFreight::at`). `ConvoySubsystem` draws moving things

@@ -11708,6 +11708,16 @@
    "turn": "none",
    "keepOrigin": true,
    "sharedSlots": "WG_Textures"
+  },
+  "TruckTrailer": {
+   "kind": "building",
+   "turn": "none",
+   "keepOrigin": true,
+   "sharedSlots": "WG_Textures",
+   "parts": [
+    "WheelL",
+    "WheelR"
+   ]
   }
  },
  "buildings": [
@@ -33990,6 +34000,45 @@
    "art": {
     "name": "Harness",
     "fbx": "assets/raw/codex/Harness/Harness_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer_WheelL",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_WheelL_Game.fbx",
+    "combine": true,
+    "slotTextureDir": "assets/raw/codex/WG_Textures",
+    "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",
+    "normalOpenGL": true,
+    "nanite": true
+   }
+  },
+  {
+   "def": "TruckTrailer",
+   "credit": "Claude (our own model; scanned surfaces from Poly Haven and ambientCG, CC0)",
+   "art": {
+    "name": "TruckTrailer_WheelR",
+    "fbx": "assets/raw/codex/TruckTrailer/TruckTrailer_WheelR_Game.fbx",
     "combine": true,
     "slotTextureDir": "assets/raw/codex/WG_Textures",
     "sharedMaterialDir": "/Game/Rim3D/Generated/Wagons/Materials",

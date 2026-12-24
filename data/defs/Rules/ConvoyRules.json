@@ -14,7 +14,7 @@
     "traderKind": "RoadConvoy",
     "wayByTech": {"Neolithic": "Pack", "Medieval": "Wagon", "Industrial": "Wagon", "Modern": "Truck", "Spacer": "Truck"},
     "beasts": ["Horse", "Yak"], "beastsHot": ["Dromedary", "Dromedary", "Elephant"], "beastsCold": ["Muffalo", "Yak"], "draught": ["Horse"],
-    "backs": {"Horse": [1.42, 0.34], "Muffalo": [1.7, 0.5], "Yak": [1.45, 0.42], "Dromedary": [2.15, 0.42], "Elephant": [3.2, 0.95]},
+    "backs": {"Horse": [1.475, 0.28], "Muffalo": [1.7, 0.5], "Yak": [1.45, 0.42], "Dromedary": [2.15, 0.42], "Elephant": [3.2, 0.95]},
     "cargo": {
       "food": ["Cargo_Sacks", "Cargo_Sacks", "Cargo_Barrels"], "cloth": ["Cargo_Bales"], "timber": ["Cargo_Timber"], "stone": ["Cargo_Crates", "Cargo_Sacks"],
       "precious": ["Cargo_Metal", "Cargo_Crates"], "metal": ["Cargo_Metal"], "parts": ["Cargo_Crates"], "fuel": ["Cargo_Barrels"], "medicine": ["Cargo_Crates"],

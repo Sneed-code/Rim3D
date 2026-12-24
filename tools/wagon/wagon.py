@@ -4,6 +4,7 @@ Metres. The wagon: +X the way it goes, z = 0 the ground, its origin between the 
 are parts of their own, turning about Y. A load stands on z = 0 and is LOAD long and WIDE wide: two of them fill the bed. A pack
 has its origin on the middle of the animal's back.
 """
+import json
 import math
 import os
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "boats"))
 from boatkit import R, T, piece, ring, rflib, rope, run  # noqa: E402
 from mathutils import Vector, noise  # noqa: E402
 
-rflib.MATS.update({"WG_Sack": (1, 1, "box"), "WG_Canvas": (1.5, 1.5, "box"), "WG_Leather": (.5, .5, "grain"), "WG_Wheel": (1, 1, "grain"), "WG_Tyre": (1, 1, "box")})
+rflib.MATS.update({"WG_Sack": (1, 1, "box"), "WG_Canvas": (1.5, 1.5, "box"), "WG_Leather": (.5, .5, "grain"), "WG_Wheel": (1, 1, "grain"), "WG_Tyre": (1, 1, "box"), "WG_Paint": (3, 3, "stand"), "WG_PaintLow": (3, 3, "stand")})
 HEWN, DECK, IRON, STEEL, ROPE, HIDE, SACK, CLOTH = "BO_Hewn", "BO_Deck", "RF_Dark", "RF_Steel", "BO_Rope", "WG_Leather", "WG_Sack", "WG_Canvas"
 AXLES = (.92, -.86)                 # front, rear
 RADII = (.43, .56)
@@ -85,8 +86,16 @@ def stitched_bag(p, c, size, yaw=0.0, seed=0, tip=0.0):
 
 
 def strap(p, pts, w, t, mat=HIDE, up=(0, 1, 0)):
-    """A flat band through the points."""
-    run(p, pts, [(-w / 2, 0), (-w / 2, t), (w / 2, t), (w / 2, 0)], mat, True, up)
+    """A flat band through the points, w wide along `up` and t thick, half of that to each side of them."""
+    P = [Vector(q) for q in pts]
+    rs = []
+    for i, q in enumerate(P):
+        d = (P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]).normalized()
+        o = Vector(up)
+        o = (o - d * o.dot(d)).normalized()
+        n = o.cross(d)
+        rs.append([tuple(q + o * (a * w / 2) + n * (b * t / 2)) for a, b in ((-1, -1), (-1, .4), (-.86, 1), (.86, 1), (1, .4), (1, -1))])
+    p.rings(rs, mat, (True, True), grain=(1, 0, 0))
 
 
 def buckle(p, c, yaw=0.0, pitch=0.0, k=1.0):
@@ -185,7 +194,7 @@ def trade_wagon(p):
             for k in range(4):
                 L = .56 - .11 * k
                 pts = [(x + L * (i / 6 - .5), s * .445, top + .004 + .012 * k + .05 * ((2 * i / 6 - 1) ** 2) * (L / .56) ** 2) for i in range(7)]
-                strap(p, pts, .052, .009, STEEL, (0, 0, 1))
+                strap(p, pts, .052, .009, STEEL, (0, 1, 0))
             p.box((x, s * .445, top + .026), (.050, .070, .066), IRON, .004)
     p.cyl((AXLES[0], 0, .60), (AXLES[0], 0, .80), .024, STEEL, 16)                       # the king pin
     ring(p, (AXLES[0], 0, .690), (0, 0, 1), .26, .011, STEEL, 36, 8)
@@ -248,7 +257,7 @@ def trade_wagon(p):
     blob(p, (1.17, -.21, FLOOR + .640), (.29, .40, .040), SACK, 2, 5, .008, 9, .1)
     p.box((1.52, 0, FLOOR - .02), (.34, .92, .026), DECK, .005, rot=(0, -24, 0))
     for s in (-1, 1):
-        strap(p, [(1.33, s * .40, FLOOR - .10), (1.50, s * .40, FLOOR - .055), (1.70, s * .40, FLOOR + .030)], .036, .008, IRON, (0, 0, 1))
+        strap(p, [(1.33, s * .40, FLOOR - .10), (1.50, s * .40, FLOOR - .055), (1.70, s * .40, FLOOR + .030)], .036, .008, IRON, (0, 1, 0))
     # brake: shoe on the rear wheel, rod and lever
     s = -1
     xb = AXLES[1] + RADII[1] * .80 + .06
@@ -591,85 +600,349 @@ def cargo_metal(p):
 
 # ---- On an animal ---------------------------------------------------------------------------------------------------------
 
-def girth(p, x, w, half, drop, mat=HIDE):
-    """A strap from the pad down both sides and under the belly."""
+# What a horse wears is laid on the outline of the horse the game draws, the furthest its coat reaches while it stands, walks and
+# trots (horse_fit.py measures it and tests the finished pieces). The origin of a piece is on top of the back, BACK up.
+with open(os.path.join(HERE, "horse_outline.json")) as _f:
+    HORSE = json.load(_f)
+BACK = 1.475
+HALF = .28                          # half the horse's width; other animals' pieces are drawn wider by this (ConvoyRules.json backs)
+SADDLE = -.12                       # where the girth can run without meeting the forelegs
+
+
+def between(xs, vs, x):
+    x = max(xs[0], min(xs[-1], x))
+    i = max(0, min(len(xs) - 2, sum(1 for q in xs if q <= x) - 1))
+    t = (x - xs[i]) / (xs[i + 1] - xs[i])
+    return vs[i] * (1 - t) + vs[i + 1] * t
+
+
+def reach(x, deg, w=0.0):
+    """How far the horse reaches from the middle of its body, the most of it under a band w wide."""
+    def at(q):
+        return between(HORSE["x"], [between(HORSE["round"], row, abs(deg)) for row in HORSE["reach"]], q)
+    return max(at(x + d * w) for d in (-.5, 0, .5))
+
+
+def hug(x, deg, off, w=0.0):
+    """A point `off` outside the horse: deg 0 on the back, 90 its left side, 180 under the belly."""
+    r, a = reach(x, deg, w) + off, math.radians(deg)
+    return (x, r * math.sin(a), HORSE["middle"] - BACK + r * math.cos(a))
+
+
+def girth(p, x, w, start, off=.008, mat=HIDE):
+    """A strap from the pad at `start` degrees down both sides and under the belly, a buckle at each side."""
+    ring_ = [hug(x, d if d <= 180 else 360 - d, off, w) for d in range(start, 361 - start, 6)]
+    strap(p, [(q[0], q[1] if i * 2 < len(ring_) else -q[1], q[2]) for i, q in enumerate(ring_)], w, .006, mat, (1, 0, 0))
     for s in (-1, 1):
-        pts = [(x, s * half * .55, .030), (x, s * half * .92, -.06), (x, s * (half + .022), -.25), (x, s * (half + .010), -drop * .72), (x, s * half * .74, -drop * .98), (x, s * half * .36, -drop * 1.08), (x, 0, -drop * 1.10)]
-        strap(p, pts, w, .006, mat, (1, 0, 0))
-        buckle(p, (x, s * (half + .036), -.33), 90 * s, 0, 1.2)
+        q = hug(x, 84, off + .008, w)
+        buckle(p, (q[0], s * q[1], q[2]), 90 * s, 0, 1.2)
 
 
 @piece("PackLoad")
 def pack_load(p):
-    """For a horse's back (half .32 wide, 1.42 up): a felt pad, a wooden tree, two big bags, a roll and a crate across the top."""
-    half = .32
+    """For a horse's back: a felt pad that follows it, a wooden tree, two big bags, a roll and a rolled canvas across the top."""
+    mid = -.20                                                        # behind the withers, over the ribs
 
-    def pad(u, v):
-        x = -.36 + .72 * u
-        a = math.radians(-78 + 156 * v)
-        y, z = (half + .010) * math.sin(a), -(1 - math.cos(a)) * .34 + .012
-        return (x + .012 * math.sin(9 * v + 2), y * (1 + .02 * bump((x, y, z), 9)), z + .006 * bump((x, y, z), 12))
-    cloth(p, pad, 16, 26, CLOTH)
-    cloth(p, lambda u, v: (lambda q: (q[0] * .92, q[1] * 1.02, q[2] + .014))(pad(u, v)), 16, 26, SACK)
-    for x in (-.22, .20):                                             # the tree: crossed bows
+    def pad(off, long, deg):
+        def at(u, v):
+            x = mid + long * (u - .5)
+            q = hug(x, -deg + 2 * deg * v, off + .004 * bump((u * 3, v * 5, off), 2), .06)
+            return (q[0] + .010 * math.sin(9 * v + 2), q[1], q[2])
+        return at
+
+    def felt(off, long, deg, thick, mat):                             # both faces and the rim: it is a thick thing
+        lo, hi = pad(off, long, deg), pad(off + thick, long, deg)
+        nu, nv = 16, 30
+        rs = []
+        for i in range(nu + 1):
+            u = i / nu
+            pinch = .5 if i in (0, nu) else 0.0                       # rounded at its ends
+            mids = [lo(u, j / nv) for j in range(nv + 1)], [hi(u, j / nv) for j in range(nv + 1)]
+            a = [tuple(Vector(q).lerp(Vector(r), pinch * .6)) for q, r in zip(*mids)]
+            b = [tuple(Vector(r).lerp(Vector(q), pinch * .6)) for q, r in zip(*mids)]
+            rs.append(a + b[::-1])
+        p.rings(rs, mat)
+    felt(.006, .66, 74, .020, CLOTH)
+    felt(.028, .58, 66, .012, SACK)
+    seat = reach(mid, 0, .5) + HORSE["middle"] - BACK                  # the highest of the back under the load
+    for x in (mid - .20, mid + .20):                                  # the tree: crossed bows
         for s in (-1, 1):
-            q0, q1 = Vector((x, s * .22, -.055)), Vector((x + .012 * s, -s * .070, .185))
+            q0, q1 = Vector((x, s * .205, seat - .020)), Vector((x + .012 * s, -s * .055, seat + .150))
             m = (q0 + q1) / 2
             d = q1 - q0
             p.box(tuple(m), (.055, .030, d.length), HEWN, .008, rot=(math.degrees(math.atan2(-d.y, d.z)), 0, 0))
-        p.bolt((x + .03, 0, .118), (1, 0, 0), .010, STEEL)
-    for s in (-1, 1):
-        p.box((-.01, s * .215, -.045), (.60, .095, .024), HEWN, .008, rot=(-s * 38, 0, 0))
+        p.bolt((x + .03, 0, seat + .110), (1, 0, 0), .010, STEEL)
+    for s in (-1, 1):                                                 # its side boards lie on the pad
+        a, b = Vector(hug(mid, 24, .056, .60)), Vector(hug(mid, 46, .056, .60))
+        m, d = (a + b) / 2, b - a
+        p.box((mid, s * m.y, m.z), (.56, d.length, .024), HEWN, .008, rot=(s * math.degrees(math.atan2(d.z, d.y)), 0, 0))
+    wide = max(hug(x / 20 + mid, d, .046, .05)[1] for x in range(-7, 8) for d in range(60, 131, 10))
+    out = wide + .135                                                 # the middle of a bag
     for s in (-1, 1):                                                 # a bag on each side, its flap strapped down
-        c = (-.02, s * (half + .165), -.27)
-        blob(p, c, (.66, .27, .50), CLOTH if s > 0 else SACK, 0, 4.2, .022, 60 + s, .08, seg=30, rows=16)
+        c = (mid, s * out, seat - .270)
+        blob(p, c, (.66, .25, .50), CLOTH if s > 0 else SACK, 0, 4.2, .018, 60 + s, .08, seg=30, rows=16)
 
         def over(deg, off, s=s, c=c):                                 # round the bag from its top to its outer side
             a = math.radians(deg)
             q = [math.copysign(abs(t) ** (2 / 4.2), t) for t in (math.cos(a), math.sin(a))]
-            return s * (abs(c[1]) + (.135 + off) * q[0]), c[2] + (.25 + off) * q[1]
-        cloth(p, lambda u, v: (-.02 + .70 * (u - .5) * (1 - .05 * v), *over(128 - 122 * v, .026 + .004 * bump((u, v, s), 6))), 20, 26, CLOTH)
-        for x in (-.20, .17):
-            strap(p, [(x, s * .20, .050)] + [(x, *over(d, .034)) for d in range(120, -46, -11)], .030, .005, HIDE, (1, 0, 0))
-            buckle(p, (x, s * (half + .165 + .135 + .046), -.300), 90 * s, 0, 1.3)
-        rope(p, [(-.34, s * (half + .10), -.02), (-.355, s * (half + .20), -.20), (-.33, s * (half + .20), -.44)], .008)
-    blob(p, (-.02, 0, .215), (.34, .74, .19), SACK, 90 - 90, 3.4, .018, 71, .10)                 # the roll across the top
-    p.cyl((.255, -.36, .235), (.255, .36, .240), .088, CLOTH, 22, ch=.020)
+            return s * (abs(c[1]) + (.125 + off) * q[0]), c[2] + (.25 + off) * q[1]
+        cloth(p, lambda u, v: (mid + .70 * (u - .5) * (1 - .05 * v), *over(128 - 122 * v, .026 + .004 * bump((u, v, s), 6))), 20, 26, CLOTH)
+        for x in (mid - .18, mid + .19):
+            strap(p, [(x, s * .19, seat + .045)] + [(x, *over(d, .034)) for d in range(120, -46, -11)], .030, .005, HIDE, (1, 0, 0))
+            buckle(p, (x, s * (out + .125 + .044), c[2] - .03), 90 * s, 0, 1.3)
+        rope(p, [(mid - .32, s * (out - .06), seat - .02), (mid - .335, s * (out + .05), seat - .20), (mid - .31, s * (out + .05), seat - .44)], .008)
+    blob(p, (mid, 0, seat + .150), (.36, .74, .19), SACK, 0, 3.4, .018, 71, .10)                  # the roll across the top
+    rx, rz = mid + .250, seat + .165
+    p.cyl((rx, -.36, rz), (rx, .36, rz + .005), .088, CLOTH, 22, ch=.020)
     for y in (-.36, .36):
         for k in range(4):
-            ring(p, (.255, y * 1.003, .2375), (0, 1, 0), .018 + .019 * k, .0055, CLOTH, 20, 5)
+            ring(p, (rx, y * 1.003, rz + .0025), (0, 1, 0), .018 + .019 * k, .0055, CLOTH, 20, 5)
     for y in (-.22, .20):
-        strap(p, [(.255 + .094 * math.cos(a), y, .2375 + .094 * math.sin(a)) for a in [math.radians(q) for q in range(-50, 231, 20)]], .026, .004, HIDE, (0, 1, 0))
-    lash(p, (-.12, .08), .008, -.05)
-    # hung on: a pan and a water skin
-    p.lathe([(.001, 0), (.095, .004), (.112, .040), (.116, .040), (.100, .000), (.001, -.004)], IRON, 24, m=T(-.40, -.40, -.16) @ R(90, 0, 25))
-    p.tube([(-.40, -.41, -.05), (-.39, -.40, .06)], .009, IRON, 8, bend=False)
-    blob(p, (.36, .43, -.20), (.15, .12, .30), HIDE, 0, 2.6, .012, 81)
-    p.cyl((.36, .43, -.055), (.36, .43, -.020), .018, HEWN, 10)
-    for x in (-.24, .20):
-        girth(p, x, .055, half, .62)
-    strap(p, [(.33, s_, z) for s_, z in ((-half * .98, -.30), (-.30, -.18), (-.20, -.02))], .040, .006, HIDE, (1, 0, 0))
+        strap(p, [(rx + .092 * math.cos(a), y, rz + .0025 + .092 * math.sin(a)) for a in [math.radians(q) for q in range(-50, 231, 20)]], .026, .005, HIDE, (0, 1, 0))
+    lash(p, (mid - .10, mid + .10), .008, seat - .03)
+    # hung on: a pan behind one bag, a water skin before the other
+    p.lathe([(.001, 0), (.095, .004), (.112, .040), (.116, .040), (.100, .000), (.001, -.004)], IRON, 24, m=T(mid - .375, -out, seat - .19) @ R(0, -90, 12))
+    p.tube([(mid - .385, -out, seat - .085), (mid - .36, -out, seat + .03)], .009, IRON, 8, bend=False)
+    blob(p, (mid + .40, out + .02, seat - .20), (.13, .12, .30), HIDE, 0, 2.6, .012, 81)
+    p.cyl((mid + .40, out + .02, seat - .055), (mid + .40, out + .02, seat - .020), .018, HEWN, 10)
+    strap(p, [(mid + .40, out + .02, seat - .030), (mid + .33, out - .02, seat + .010), (mid + .24, out - .06, seat + .010)], .022, .005, HIDE, (0, 1, 0))
+    for x in (SADDLE - .02, mid - .19):
+        girth(p, x, .055, 60)
 
 
 @piece("Harness")
 def harness(p):
-    """Round a horse between the shafts, its origin on the back like a pack's: a pad, the back band down to the shafts at each
-    side, girth and breeching. The shafts are .42 lower than the back."""
-    half = .32
-    at = -.42
-    band = [(math.radians(a)) for a in range(-80, 81, 16)]
-    pts = [(0, (half + .012) * math.sin(a), -(1 - math.cos(a)) * .30 + .012) for a in band]
-    strap(p, [(0, -PIN - .072, at)] + pts + [(0, PIN + .072, at)], .085, .010, HIDE, (1, 0, 0))
-    strap(p, [(x, y * 1.02, z + .010) for x, y, z in pts], .045, .008, HIDE, (1, 0, 0))
-    blob(p, (0, 0, .030), (.15, .30, .050), HIDE, 0, 3, .006, 5)
+    """Round a horse between the shafts, its origin on the back like a pack's: a pad and its band down to the shafts at each side,
+    a girth, and the breast band it pulls by, held up over the withers, with a trace to each shaft."""
+    at = 1.0 - BACK                                                   # the shafts, below the back
+    x, side = SADDLE, PIN + .072
+
+    def arch(off, w, deg):
+        return [(lambda q: (q[0], math.copysign(q[1], d), q[2]))(hug(x, abs(d), off, w)) for d in range(-deg, deg + 1, 6)]
+    for k, (w, off, deg, t) in enumerate(((.20, .013, 66, .016), (.13, .028, 62, .012))):          # a felt, the leather pad on it
+        strap(p, arch(off, w, deg), w, t, CLOTH if k == 0 else HIDE, (1, 0, 0))
+    for s in (-1, 1):                                                 # two stuffed cushions either side of the spine
+        strap(p, [(q[0], s * abs(q[1]), q[2]) for q in (hug(x, d, .040, .13) for d in range(10, 41, 5))], .10, .022, HIDE, (1, 0, 0))
+    top = arch(.046, .06, 66)
+    low = [(x, side, at), (x, side - .004, at + .10), (x, max(side - .030, top[-1][1]), at + .22)]
+    strap(p, [(x, -q[1], q[2]) for q in low] + top + low[::-1], .055, .009, HIDE, (1, 0, 0))
     for s in (-1, 1):
-        ring(p, (0, s * (PIN + .066), at - .035), (1, 0, 0), .040, .008, "BO_Brass", 20, 7)          # the loops the shafts lie in
-        ring(p, (0, s * .10, .070), (1, 0, 0), .020, .0045, "BO_Brass", 16, 6)                        # for the reins
-        buckle(p, (0, s * (half + .040), -.235), 90 * s, 0, 1.4)
-        strap(p, [(0, s * (half + .020), at - .06), (0, s * (half * .80), at - .20), (0, s * half * .38, at - .27), (0, 0, at - .28)], .060, .007, HIDE, (1, 0, 0))
-        strap(p, [(-.62, s * (half - .02), -.34), (-.30, s * (half + .030), at + .02), (0, s * (PIN + .055), at + .01)], .042, .006, HIDE, (0, 0, 1))
-        strap(p, [(-.50, s * .03, .000), (-.52, s * .20, -.06), (-.55, s * (half - .02), -.30)], .032, .006, HIDE, (1, 0, 0))
-    strap(p, [(-.50, 0, .012), (-.25, 0, .016), (0, 0, .030)], .036, .006, HIDE, (0, 0, 1))
+        ring(p, (x, s * (PIN + .066), at - .035), (1, 0, 0), .040, .008, "BO_Brass", 20, 7)          # the loops the shafts lie in
+        q = hug(x, 16, .066, .06)
+        ring(p, (x, s * q[1], q[2] + .014), (1, 0, 0), .020, .0045, "BO_Brass", 16, 6)                # for the reins
+        buckle(p, (x, s * (side + .010), at + .07), 90 * s, 0, 1.4)
+        strap(p, [(x, s * (PIN + .055), at - .070), (x, s * .300, at - .135)] + [(q[0], s * q[1], q[2]) for q in (hug(x, d, .008, .06) for d in range(136, 181, 6))], .050, .007, HIDE, (1, 0, 0))
+    girth(p, x, .060, 60)
+    # The breast band: pulled tight, so it lies on what sticks out furthest and runs straight between.
+    z = 1.08
+    pts = []
+    for a in range(-90, 91, 5):
+        r = between(HORSE["chest_z"], [between(HORSE["chest"], row, abs(a)) for row in HORSE["chest_reach"]], z)
+        pts.append((HORSE["chest_x"] + r * math.cos(math.radians(a)), r * math.sin(math.radians(a))))
+    edge = max(q[1] for q in pts)
+    pts = [(HORSE["chest_x"] - .02, -edge)] + pts + [(HORSE["chest_x"] - .02, edge)]
+
+    def pulled(off):
+        """Round everything from the left ring to the right one, `off` outside it, bent and not kinked."""
+        far = [(max(q[0] * math.cos(a) + q[1] * math.sin(a) for q in pts) + off, a) for a in (math.radians(d) for d in range(-90, 91, 3))]
+        out = []
+        for (d0, a0), (d1, a1) in zip(far, far[1:]):                  # where two neighbouring tangents cross
+            k = math.sin(a1 - a0)
+            out.append(((d0 * math.sin(a1) - d1 * math.sin(a0)) / k, (d1 * math.cos(a0) - d0 * math.cos(a1)) / k))
+        way = [(HORSE["chest_x"] - .02, -edge - off)]
+        for q in out + [(HORSE["chest_x"] - .02, edge + off)]:
+            if math.dist(q, way[-1]) > .012:
+                way.append(q)
+        return [(x, y, z - BACK) for x, y in way]
+    for off, w, t in ((.014, .075, .012), (.023, .042, .006)):
+        strap(p, pulled(off), w, t, HIDE, (0, 0, 1))
+    for s in (-1, 1):
+        g = (HORSE["chest_x"], s * (edge + .018), z - BACK)
+        ring(p, (g[0] - .02, g[1], g[2]), (0, 1, 0), .030, .006, "BO_Brass", 18, 7)
+        strap(p, [(g[0] - .040, g[1], g[2]), (.05, s * (edge + .030), z - BACK - .015), (x, s * (side + .012), at + .045), (-.45, s * (side + .014), at + .010), (-1.02, s * (side + .030), at - .045)], .036, .007, HIDE, (0, 0, 1))  # the trace, to its hook on the shaft
+        buckle(p, (.05, s * (edge + .040), z - BACK - .012), 90 * s, 0, 1.2)
+        up = [hug(.20, d, .010, .04) for d in range(0, 80, 6)]         # over the withers, to hold the band up
+        strap(p, [(q[0], s * q[1], q[2]) for q in up] + [(g[0] - .01, g[1], g[2] + .030)], .034, .006, HIDE, (1, 0, 0))
+
+
+# ---- Behind a truck --------------------------------------------------------------------------------------------------------
+
+TOW_FLOOR = .72                     # the top of its boards
+TOW_WHEEL = .355
+TOW_TRACK = .86                     # from the middle to the middle of a wheel
+TOW_EYE = (2.42, .50)               # the eye of its drawbar: ahead of the axle, up
+
+
+def road_wheel(p, name, c, r):
+    """A steel road wheel with a treaded tyre; it turns about Y."""
+    side = 1 if c[1] > 0 else -1
+    p.part(name, c)
+    with p.at(T(*c) @ R(-90 * side, 0, 0)):                           # its axis is z, outwards is +z
+        w = .100
+        p.lathe([(.205, -w * .80), (.222, -w), (.262, -w * 1.06), (r - .040, -w * .98), (r - .014, -w * .80), (r - .010, -w * .5), (r - .009, 0), (r - .010, w * .5),
+                 (r - .014, w * .80), (r - .040, w * .98), (.262, w * 1.06), (.222, w), (.205, w * .80)], "RF_Rubber", 52, cap=(False, False))
+        for q in (.250, .285):                                        # beads moulded into the wall
+            ring(p, (0, 0, w * 1.035), (0, 0, 1), q, .0035, "RF_Rubber", 52, 5)
+        n = 26
+        for i in range(n):                                            # the tread: two rows of shoulder blocks, a broken rib between
+            a = 360 * i / n
+            for t in (-1, 1):
+                with p.at(R(0, 0, a + (t > 0) * 180 / n)):
+                    p.box((r - .008, 0, t * w * .60), (.018, .056, w * .62), "WG_Tyre", .004, rot=(t * 14, 0, 0))
+                    p.box((r - .024, 0, t * w * .96), (.024, .044, .014), "RF_Rubber", .003)
+            with p.at(R(0, 0, a + 90 / n)):
+                p.box((r - .007, 0, 0), (.016, .066, w * .30), "RF_Rubber", .003, rot=(-18, 0, 0))
+        p.lathe([(.206, -w * .78), (.214, -w * .60), (.190, -w * .42), (.184, w * .30), (.198, w * .56), (.214, w * .66), (.222, w * .84), (.214, w * .88), (.200, w * .74),
+                 (.186, w * .48), (.166, w * .30), (.128, w * .40), (.098, w * .62), (.060, w * .60), (.060, w * .44), (.090, w * .44), (.120, w * .22), (.160, w * .10), (.178, -w * .42),
+                 (.200, -w * .74)], "WG_PaintLow", 40, cap=(False, False))
+        for i in range(8):                                            # vents, dark where one looks through
+            a = 2 * math.pi * (i + .5) / 8
+            p.cyl((.148 * math.cos(a), .148 * math.sin(a), w * .315), (.148 * math.cos(a), .148 * math.sin(a), w * .372), .014, "RF_Dark", 12, ch=.002)
+        for i in range(5):
+            a = 2 * math.pi * i / 5
+            p.cyl((.078 * math.cos(a), .078 * math.sin(a), w * .56), (.078 * math.cos(a), .078 * math.sin(a), w * .72), .0135, STEEL, 6, ch=.002)
+        p.lathe([(.058, w * .30), (.058, w * .74), (.050, w * .86), (.030, w * .92), (.001, w * .93)], IRON, 20)
+        p.lathe([(.120, -w * 1.02), (.150, -w * .98), (.150, -w * .30), (.060, -w * .30)], IRON, 30)                # the drum behind it
+        p.cyl((.205 * .93, .03, w * .80), (.205 * .93, .03, w * 1.16), .0055, "RF_Rubber", 8, ch=.001)               # the valve
+    p.body()
+
+
+@piece("TruckTrailer")
+def truck_trailer(p):
+    """What a truck tows its goods on: one axle, its middle on the ground under it, a pressed steel bed between channel rails for two
+    loads, a drawbar to an eye at TOW_EYE."""
+    rng = p.rng
+    L, W, Z = 2.86, 1.30, TOW_FLOOR
+    half = W / 2
+    paint, low = "WG_Paint", "WG_PaintLow"
+    def ribs(a, b, n):                                                # pressed outwards, their flanks sloping, a hint of a dent between
+        out = [(a, 0.0)]
+        for i in range(n):
+            c, dent = a + (b - a) * (i + .5) / n, rng.uniform(-.004, .002)
+            out += [(c + d, h) for d, h in ((-.058, 0.0), (-.040, .015), (-.034, .017), (.034, .017), (.040, .015), (.058, 0.0))]
+            if i < n - 1:
+                out.append((c + (b - a) / n / 2, dent))
+        return out + [(b, 0.0)]
+    for s in (-1, 1):                                                 # two channel rails under it, running on into the drawbar
+        p.box((-.02, s * .42, Z - .115), (L - .04, .010, .110), IRON, .002)
+        for z in (Z - .064, Z - .166):
+            p.box((-.02, s * .395, z), (L - .04, .058, .009), IRON, .002)
+        a, b = Vector((L / 2 - .30, s * .40, Z - .150)), Vector((2.16, s * .052, TOW_EYE[1]))
+        p.box(tuple((a + b) / 2), ((b - a).length, .050, .090), IRON, .008, rot=(0, math.degrees(math.atan2(a.z - b.z, b.x - a.x)), math.degrees(math.atan2(b.y - a.y, b.x - a.x))))
+        for x in (-1.2, -.5, .35, 1.1):
+            p.bolt((x, s * .426, Z - .115), (0, s, 0), .010, STEEL)
+    for x in (-1.36, -.92, -.46, .02, .48, .94, 1.36):
+        p.box((x, 0, Z - .075), (.050, W - .02, .062), IRON, .004)
+    # the drawbar's head: plate, hitch eye, chains, a prop wheel swung up, the lamps' cable
+    ex, ez = TOW_EYE
+    p.box((2.10, 0, ez + .050), (.26, .17, .012), IRON, .004)
+    p.box((2.10, 0, ez - .050), (.26, .17, .012), IRON, .004)
+    p.cyl((2.12, 0, ez), (ex - .070, 0, ez), .032, STEEL, 18)
+    p.lathe([(.048, -.030), (.052, -.034), (.060, -.022), (.060, .022), (.052, .034), (.048, .030)], IRON, 18, m=T(2.225, 0, ez) @ R(0, 90, 0))
+    ring(p, (ex - .030, 0, ez), (0, 0, 1), .042, .016, STEEL, 26, 10)
+    for q in ((2.03, -.055), (2.03, .055), (2.17, -.055), (2.17, .055)):
+        p.bolt((q[0], q[1], ez + .056), (0, 0, 1), .012, STEEL)
+    for s in (-1, 1):                                                 # chains, hanging to the hook
+        for i in range(18):
+            t = i / 17
+            c = (2.00 + (ex - .02 - 2.00) * t, s * (.100 - .060 * t), ez - .045 - .150 * math.sin(math.pi * t) + .030 * t)
+            ring(p, c, (0, 1, 0) if i % 2 else (.3, .25, 1), .0165, .0040, STEEL, 12, 6)
+    p.cyl((1.86, .200, .36), (1.86, .200, .86), .026, STEEL, 18)
+    p.cyl((1.86, .200, .52), (1.86, .200, .70), .034, IRON, 18)
+    p.box((1.86, .165, .61), (.090, .050, .13), IRON, .006)
+    p.cyl((1.86, .200, .86), (1.86, .200, .885), .034, IRON, 14)
+    p.tube([(1.86, .200, .88), (1.86, .275, .885), (1.86, .280, .935)], .008, STEEL, 8, bend=.012)
+    for s in (-1, 1):
+        p.box((1.86, .200 + s * .030, .335), (.050, .006, .13), IRON, .002)
+    p.lathe([(.020, -.022), (.078, -.022), (.086, -.012), (.086, .012), (.078, .022), (.020, .022)], "RF_Rubber", 26, m=T(1.86, .200, .290) @ R(90, 0, 0))
+    p.tube([(2.30, .02, ez + .055), (2.05, .09, ez + .085), (1.70, .16, ez + .07), (1.36, .30, Z - .10)], .009, "RF_Rubber", 8)
+    # the axle on its springs
+    p.box((0, 0, TOW_WHEEL), (.062, 2 * (TOW_TRACK - .115), .062), IRON, .006)
+    for s in (-1, 1):
+        for k in range(4):
+            l_ = .86 - .17 * k
+            strap(p, [(l_ * (i / 8 - .5), s * .52, TOW_WHEEL + .046 + .011 * k + .070 * ((2 * i / 8 - 1) ** 2) * (l_ / .86) ** 2) for i in range(9)], .058, .009, STEEL, (0, 1, 0))
+        p.box((0, s * .52, TOW_WHEEL + .052), (.100, .082, .064), IRON, .005)
+        for d in (-1, 1):
+            p.tube([(d * .040, s * .490, TOW_WHEEL - .042), (d * .040, s * .490, TOW_WHEEL + .102)], .007, STEEL, 8, bend=False)
+            p.tube([(d * .040, s * .550, TOW_WHEEL - .042), (d * .040, s * .550, TOW_WHEEL + .102)], .007, STEEL, 8, bend=False)
+            p.box((d * .445, s * .52, Z - .145), (.050, .072, .120), IRON, .006)                                    # the shackles' hangers
+            p.cyl((d * .432, s * .474, TOW_WHEEL + .118), (d * .432, s * .566, TOW_WHEEL + .118), .016, STEEL, 12)
+        p.box((0, s * .52, TOW_WHEEL - .042), (.110, .084, .012), IRON, .003)
+        p.cyl((0, s * .70, TOW_WHEEL), (0, s * (TOW_TRACK - .070), TOW_WHEEL), .036, STEEL, 16)
+    # the floor: boards lengthwise in the steel, worn paler where loads are dragged over it
+    y = -half + .012
+    while y < half - .03:
+        w = min(rng.uniform(.125, .165), half - .012 - y)
+        p.box((0, y + w / 2, Z - .017 + rng.uniform(-.002, .002)), (L - .05, w - .006, .034), DECK, .003, rot=(rng.uniform(-.2, .2), 0, 0))
+        for x in (-1.36, -.46, .48, 1.36):
+            p.lathe([(.0075, 0), (.0060, .002)], IRON, 8, m=T(x, y + w / 2, Z + .0004))
+        y += w
+    # sides of pressed sheet with ribs, a rolled rim, stakes welded on, rings to lash to
+    H = .36
+    for s in (-1, 1):
+        prof = [(x, s * (half + .012 + d)) for x, d in ribs(-L / 2, L / 2, 8)]
+        rs = [[(x, q, z) for x, q in prof] + [(x, q - s * .004, z) for x, q in prof[::-1]] for z in (Z - .040, Z + H * .34, Z + H * .70, Z + H)]
+        p.rings(rs, paint)
+        p.cyl((-L / 2, s * (half + .012), Z + H + .010), (L / 2, s * (half + .012), Z + H + .010), .021, paint, 14)
+        p.box((0, s * (half + .018), Z - .052), (L + .01, .046, .046), low, .006)
+        for x in (-1.40, -.70, 0, .70, 1.40):
+            p.box((x, s * (half + .044), Z + H / 2 - .02), (.050, .032, H + .03), paint, .005)
+            p.bolt((x, s * (half + .060), Z - .035), (0, s, 0), .010, STEEL)
+            p.bolt((x, s * (half + .060), Z + .10), (0, s, 0), .010, STEEL)
+        for x in (-1.05, -.35, .35, 1.05):
+            p.box((x, s * (half + .048), Z + .055), (.070, .010, .050), IRON, .003)
+            ring(p, (x, s * (half + .062), Z + .030), (.2, s, .3), .028, .0055, STEEL, 16, 7)
+        # the mudguard: a rolled strip on two stays, its edge turned
+        R0 = TOW_WHEEL + .085
+        arc = [math.radians(q) for q in range(8, 173, 11)]
+        rs = []
+        for a in arc:
+            c, d = math.cos(a), math.sin(a)
+            ys = (TOW_TRACK - .135, TOW_TRACK + .115, TOW_TRACK + .128, TOW_TRACK + .128)
+            zs = (0, 0, -.006, -.030)
+            up = [(c * (R0 + q), s * v, TOW_WHEEL + d * (R0 + q) * .97) for v, q in zip(ys, zs)]
+            dn = [(c * (R0 + q - .004), s * (v - .004), TOW_WHEEL + d * (R0 + q - .004) * .97) for v, q in zip(ys, zs)]
+            rs.append(up + dn[::-1])
+        p.rings(rs, low)
+        for a in (28, 152):
+            c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+            p.tube([(c * (R0 - .012), s * (TOW_TRACK + .06), TOW_WHEEL + d * (R0 - .012) * .97), (c * (R0 - .012), s * (half + .035), TOW_WHEEL + d * (R0 - .012) * .97)], .009, IRON, 8, bend=False)
+        p.box((-(R0 + .012), s * TOW_TRACK, .33), (.008, .235, .24), "RF_Rubber", .002, rot=(0, 5, 0))                 # its flap
+        # lamps in cages at the tail, a reflector ahead
+        x = -L / 2 - .035
+        p.box((x, s * (half - .10), Z - .085), (.050, .230, .095), IRON, .008)
+        for d in (-.055, .055):
+            p.cyl((x - .024, s * (half - .10) + d, Z - .085), (x - .036, s * (half - .10) + d, Z - .085), .036, "BO_LampRed", 20, ch=.004)
+        for z in (-.112, -.058):
+            p.tube([(x - .020, s * (half - .215), Z + z), (x - .058, s * (half - .20), Z + z), (x - .058, s * (half), Z + z), (x - .020, s * (half + .015), Z + z)], .0045, STEEL, 6, bend=.010)
+    # the ends: a fixed headboard, a tail gate on hinges with latches and its two chains
+    for e in (-1, 1):
+        x = e * (L / 2 + .010)
+        prof = [(x + e * d, y) for y, d in ribs(-half, half, 4)]
+        p.rings([[(q, y, z) for q, y in prof] + [(q - e * .004, y, z) for q, y in prof[::-1]] for z in (Z - .035, Z + H * .5, Z + H + (.16 if e > 0 else 0))], paint)
+        top = Z + H + (.17 if e > 0 else .010)
+        p.cyl((x, -half - .012, top), (x, half + .012, top), .021, paint, 14)
+        p.box((x, 0, Z - .055), (.050, W + .06, .050), low, .006)
+        for s in (-1, 1):
+            p.box((x - e * .004, s * (half + .010), (Z + top) / 2 - .02), (.050, .046, top - Z + .05), paint, .006)
+    x = -(L / 2 + .030)
+    for y in (-.45, 0, .45):
+        p.cyl((x - .006, y - .050, Z - .024), (x - .006, y + .050, Z - .024), .015, STEEL, 12)
+        p.box((x - .006, y, Z + .050), (.010, .060, .130), IRON, .003)
+        for z in (.03, .09):
+            p.bolt((x - .012, y, Z + z), (-1, 0, 0), .009, STEEL)
+    for s in (-1, 1):
+        p.box((x - .012, s * (half - .02), Z + H - .060), (.022, .130, .034), STEEL, .005, rot=(s * 6, 0, 0))
+        p.cyl((x - .024, s * (half - .075), Z + H - .068), (x - .050, s * (half - .075), Z + H - .068), .010, IRON, 10)
+        for i in range(16):
+            t = i / 15
+            ring(p, (x + .010 + .26 * t, s * (half + .046), Z + H * .30 + (H * .66) * t - .05 * math.sin(math.pi * t)), (0, 1, 0) if i % 2 else (.6, .2, -.6), .0150, .0036, STEEL, 12, 6)
+    p.box((x - .010, 0, Z + .20), (.006, .40, .100), "BO_Oxide", .003)                                                 # a bare plate, primed
+    for y in (-.17, .17):
+        p.bolt((x - .013, y, Z + .20), (-1, 0, 0), .007, STEEL)
+    for name, s in (("WheelL", 1), ("WheelR", -1)):
+        road_wheel(p, name, (0, s * TOW_TRACK, TOW_WHEEL), TOW_WHEEL)
 
 
 # ---- The goods train ------------------------------------------------------------------------------------------------------

@@ -76,11 +76,11 @@ public:
 	USkeletalMeshComponent* GetBody() const { return Body; }
 	/** Where its rider sits this frame (docs/design/riding.md): at the sim's place and heading for it, moved with its back as
 	 *  its clip moves that. The same frame a machine's rider gets. False before it is drawn, or for one nobody rides. */
-	/** Goods or a harness lie on its back (docs/design/convoys.md): then its back is followed as under a rider. */
-	void SetCarries(bool bOn) { bCarries = bOn; }
-	/** How its back has moved in the actor's space this frame, as its clip moves it. */
-	FTransform GetBackMove() const { return bRideBackSet ? RideBack : FTransform::Identity; }
 	bool GetRideSeat(const USimSubsystem& Bridge, UAircraftSubsystem::FRiderSeat& Out) const;
+	/** What to hang a pack or a harness on (docs/design/convoys.md): the drawn body, the bone of its back a saddle rides on, and
+	 *  where that bone is at rest in the actor's space at the drawn size. What is attached there never lags behind the clip.
+	 *  Null for a model that has no such bone. */
+	USceneComponent* GetPackBone(FName& OutBone, FTransform& OutRest) const;
 	/** Its mouth as it is drawn (world), for whoever it holds: at the hinge of its jaw, x along the snout, y to the right across
 	 *  it, z up from the jaw to the snout, all turning with its head. OutLips: how far (cm) the gap between the lips is to
 	 *  each side and over the hinge. False for a model with no `mouth` in the art table. */
@@ -147,7 +147,6 @@ private:
 	 *  rider. */
 	FTransform RideBack = FTransform::Identity;
 	bool bRideBackSet = false;
-	bool bCarries = false;
 	/** Its saddle and bridle, and its reins: made when it is first saddled. */
 	UPROPERTY()
 	TObjectPtr<USkeletalMeshComponent> TackPart;

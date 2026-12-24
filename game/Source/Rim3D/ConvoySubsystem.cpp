@@ -10,6 +10,7 @@
 
 #include <imgui.h>
 
+#include "AircraftSubsystem.h"
 #include "AnimalActor.h"
 #include "AnimalSubsystem.h"
 #include "ColonyHudStyle.h"
@@ -54,7 +55,14 @@ namespace
 	constexpr double ConvoyCarStep = 1.32;
 	constexpr int32 ConvoyCarRows = 16;
 	// What the packs and the harness were made for (a horse): from the ground to its back, and half as wide as that is.
-	constexpr double ConvoyPackHalf = 0.32;
+	constexpr double ConvoyPackHalf = 0.28;
+	// The trailer (TOW_* in tools/wagon/wagon.py), metres: its axle is 0; the eye of its drawbar, and the truck's hook for it.
+	constexpr double ConvoyTowFloor = 0.72;
+	constexpr double ConvoyTowWheel = 0.355;
+	constexpr double ConvoyTowTrack = 0.86;
+	constexpr double ConvoyTowEye = 2.42;
+	constexpr double ConvoyTowEyeUp = 0.50;
+	constexpr double ConvoyTowHook = -2.60;
 	constexpr double ConvoyTalkM = 7.0;
 	constexpr double ConvoyUnloadM = 4.5;
 
@@ -142,6 +150,11 @@ UStaticMesh* UConvoySubsystem::GoodsCar()
 	return Piece(TEXT("GoodsCar"));
 }
 
+UStaticMesh* UConvoySubsystem::Trailer()
+{
+	return Piece(TEXT("TruckTrailer"));
+}
+
 UStaticMeshComponent* UConvoySubsystem::Put(const FString& Name, USceneComponent& Parent, const FTransform& At)
 {
 	UStaticMesh* const Mesh = Piece(Name);
@@ -180,10 +193,6 @@ void UConvoySubsystem::Clear(FConvoyDrawn& Drawn)
 		Drawn.Root = nullptr;
 	}
 	Drawn.Pieces.Reset();
-	if (ASimAnimalActor* const Beast = Cast<ASimAnimalActor>(Drawn.On.Get()))
-	{
-		Beast->SetCarries(false);
-	}
 	Drawn.On = nullptr;
 }
 
@@ -319,6 +328,13 @@ void UConvoySubsystem::DrawWagon(const USimSubsystem& Bridge, const colony::Conv
 			Drawn.Wheels[W]->SetRelativeRotation(FQuat(FVector::YAxisVector, FMath::Fmod(Rolled / ConvoyRadii[W / 2], UE_DOUBLE_TWO_PI)));
 		}
 	}
+	DrawLoad(Bridge, Convoy, Index, Drawn, ConvoyFloor);
+	++Stats.Wagons;
+}
+
+void UConvoySubsystem::DrawLoad(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index, FConvoyDrawn& Drawn, double Floor)
+{
+	const colony::ConvoyCarrierView& Now = Convoy.carriers[static_cast<size_t>(Index)];
 	TArray<FString> Wanted;
 	if (Now.loaded)
 	{
@@ -342,12 +358,92 @@ void UConvoySubsystem::DrawWagon(const USimSubsystem& Bridge, const colony::Conv
 		for (int32 L = 0; L < Wanted.Num(); ++L)
 		{
 			const FRotator Laid(0.0, ConvoyPick(Convoy.visit, Index * 2 + L) < 0.5 ? 180.0 : 0.0, 0.0);
-			Drawn.Load.Add(Put(Wanted[L], *Drawn.Root, FTransform(Laid, FVector(ConvoyLoads[L] * 100.0, 0.0, ConvoyFloor * 100.0), FVector(0.98, 0.96, 1.0))));
+			Drawn.Load.Add(Put(Wanted[L], *Drawn.Root, FTransform(Laid, FVector(ConvoyLoads[L] * 100.0, 0.0, Floor * 100.0), FVector(0.98, 0.96, 1.0))));
 		}
 		Drawn.Pieces = Wanted;
 	}
-	++Stats.Wagons;
 	Stats.Loads += Drawn.Load.Num();
+}
+
+void UConvoySubsystem::DrawTrailer(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index)
+{
+	const colony::ConvoyCarrierView& Now = Convoy.carriers[static_cast<size_t>(Index)];
+	const auto CraftIn = [&Now](const colony::Snapshot& Snapshot) -> const colony::AircraftView*
+	{
+		for (const colony::AircraftView& One : Snapshot.aircraft)
+		{
+			if (One.id == Now.craft)
+			{
+				return &One;
+			}
+		}
+		return nullptr;
+	};
+	const colony::AircraftView* const Truck = CraftIn(Bridge.GetCurrentSnapshot());
+	if (!Truck)
+	{
+		return;
+	}
+	FConvoyDrawn& Drawn = Wagons.FindOrAdd(ConvoyKey(Convoy.visit, Index));
+	Drawn.bSeen = true;
+	const bool bNew = !Drawn.Root;
+	if (bNew)
+	{
+		USceneComponent* const Root = NewObject<USceneComponent>(Stage);
+		Root->SetMobility(EComponentMobility::Movable);
+		Root->SetupAttachment(Stage->GetRootComponent());
+		Root->RegisterComponent();
+		Drawn.Root = Root;
+		Drawn.Rest.Add(Put(TEXT("TruckTrailer"), *Root, FTransform::Identity));
+		// The model's left is Unreal's -Y.
+		Drawn.Wheels.Add(Put(TEXT("TruckTrailer_WheelL"), *Root, FTransform(FVector(0.0, -ConvoyTowTrack * 100.0, ConvoyTowWheel * 100.0))));
+		Drawn.Wheels.Add(Put(TEXT("TruckTrailer_WheelR"), *Root, FTransform(FVector(0.0, ConvoyTowTrack * 100.0, ConvoyTowWheel * 100.0))));
+	}
+	// The frame the truck itself is drawn in, so the hook and the eye stay together.
+	const FTransform Frame = UAircraftSubsystem::MachineFrame(*Truck, CraftIn(Bridge.GetPreviousSnapshot()), Bridge.GetBlendAlpha(), Bridge);
+	const FVector Hook = (Frame.TransformPosition(FVector(ConvoyTowHook, 0.0, ConvoyTowEyeUp) * 100.0) - Bridge.GetWorldOrigin()) / 100.0;
+	const FVector2D HookAt(Hook.X, Hook.Y);
+	const FVector2D Nose = FVector2D(Frame.GetUnitAxis(EAxis::X)).GetSafeNormal();
+	const FVector2D Before = Drawn.Axle;
+	FVector2D Ahead = HookAt - Before;
+	const bool bPlaced = bNew || Ahead.Size() > ConvoyTowEye + 4.0 || Ahead.IsNearlyZero();
+	Ahead = bPlaced ? Nose : Ahead.GetSafeNormal();
+	// The axle follows the hook; the drawbar can't turn into the truck's corner.
+	const double Bend = FMath::Atan2(FVector2D::CrossProduct(Nose, Ahead), FVector2D::DotProduct(Nose, Ahead));
+	const double Most = FMath::DegreesToRadians(62.0);
+	if (FMath::Abs(Bend) > Most)
+	{
+		Ahead = Nose.GetRotated(FMath::RadiansToDegrees(FMath::Clamp(Bend, -Most, Most)));
+	}
+	Drawn.Axle = HookAt - Ahead * ConvoyTowEye;
+	Drawn.Rolled = bPlaced ? 0.0 : FMath::Fmod(Drawn.Rolled + FVector2D::DotProduct(Drawn.Axle - Before, Ahead), UE_DOUBLE_TWO_PI * ConvoyTowWheel);
+	const FVector2D Side(-Ahead.Y, Ahead.X);
+	const colony::Map& Map = Bridge.GetSim()->map();
+	double Under[2];
+	for (int32 W = 0; W < 2; ++W)
+	{
+		const FVector2D Foot = Drawn.Axle + Side * (W == 0 ? -ConvoyTowTrack : ConvoyTowTrack);
+		const float Ground = Map.heightAt(static_cast<float>(Foot.X), static_cast<float>(Foot.Y), 0);
+		Under[W] = FMath::IsFinite(Ground) ? Ground : Hook.Z - ConvoyTowEyeUp;
+	}
+	// Its wheels on the ground, its eye on the hook.
+	const double Pitch = FMath::Atan2(Hook.Z - ConvoyTowEyeUp - (Under[0] + Under[1]) * 0.5, ConvoyTowEye);
+	const double Roll = FMath::Atan2(Under[1] - Under[0], 2.0 * ConvoyTowTrack);
+	const FVector Forward(Ahead.X * FMath::Cos(Pitch), Ahead.Y * FMath::Cos(Pitch), FMath::Sin(Pitch));
+	const FVector Right(Side.X * FMath::Cos(Roll), Side.Y * FMath::Cos(Roll), FMath::Sin(Roll));
+	const FQuat Turn = FRotationMatrix::MakeFromXY(Forward, Right).ToQuat();
+	const FVector Middle = Hook - Turn.RotateVector(FVector(ConvoyTowEye, 0.0, ConvoyTowEyeUp));
+	Drawn.Root->SetWorldTransform(FTransform(Turn, Bridge.GetWorldOrigin() + Middle * 100.0), false, nullptr,
+		bPlaced ? ETeleportType::TeleportPhysics : ETeleportType::None);
+	for (const TObjectPtr<UStaticMeshComponent>& Wheel : Drawn.Wheels)
+	{
+		if (Wheel)
+		{
+			Wheel->SetRelativeRotation(FQuat(FVector::YAxisVector, Drawn.Rolled / ConvoyTowWheel));
+		}
+	}
+	DrawLoad(Bridge, Convoy, Index, Drawn, ConvoyTowFloor);
+	++Stats.Trailers;
 }
 
 void UConvoySubsystem::DrawOnBeast(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index, bool bPack)
@@ -374,7 +470,6 @@ void UConvoySubsystem::DrawOnBeast(const USimSubsystem& Bridge, const colony::Co
 	if (Drawn.Rest.IsEmpty())
 	{
 		Drawn.On = Beast;
-		Beast->SetCarries(true);
 		Drawn.Rest.Add(Put(bPack ? TEXT("PackLoad") : TEXT("Harness"), *Beast->GetRootComponent(), FTransform::Identity));
 	}
 	if (!Drawn.Rest[0])
@@ -386,7 +481,16 @@ void UConvoySubsystem::DrawOnBeast(const USimSubsystem& Bridge, const colony::Co
 	const double Back = Rules->numberAt(Path.c_str(), 0, 1.42) * Size;
 	const double Wide = Rules->numberAt(Path.c_str(), 1, ConvoyPackHalf) * Size / ConvoyPackHalf;
 	const double Long = FMath::Sqrt(Wide);  // a broad back is not as much longer as it is wider
-	Drawn.Rest[0]->SetRelativeTransform(FTransform(FQuat::Identity, FVector(0.0, 0.0, Back * 100.0), FVector(Long, Wide, Long)) * Beast->GetBackMove());
+	const FTransform Place(FQuat::Identity, FVector(0.0, 0.0, Back * 100.0), FVector(Long, Wide, Long));
+	FName Bone = NAME_None;
+	FTransform Rest = FTransform::Identity;
+	USceneComponent* const Spine = Beast->GetPackBone(Bone, Rest);
+	USceneComponent* const Hold = Spine ? Spine : Beast->GetRootComponent();
+	if (Drawn.Rest[0]->GetAttachParent() != Hold || Drawn.Rest[0]->GetAttachSocketName() != Bone)
+	{
+		Drawn.Rest[0]->AttachToComponent(Hold, FAttachmentTransformRules::KeepRelativeTransform, Bone);
+	}
+	Drawn.Rest[0]->SetRelativeTransform(Place.GetRelativeTransform(Rest));
 	Drawn.Rest[0]->SetVisibility(!View->downed && Beast->GetDetail() != ESimAnimalDetail::Hidden);
 	++Stats.Packs;
 }
@@ -395,6 +499,7 @@ void UConvoySubsystem::DrawCarriers(const USimSubsystem& Bridge)
 {
 	Stats.Wagons = 0;
 	Stats.Packs = 0;
+	Stats.Trailers = 0;
 	Stats.Loads = 0;
 	const colony::Snapshot& Snapshot = Bridge.GetCurrentSnapshot();
 	if (Snapshot.convoys.empty() && Wagons.IsEmpty() && Hung.IsEmpty())
@@ -427,6 +532,10 @@ void UConvoySubsystem::DrawCarriers(const USimSubsystem& Bridge)
 			{
 				DrawWagon(Bridge, Convoy, I);
 				DrawOnBeast(Bridge, Convoy, I, false);
+			}
+			else if (Kind == 2)
+			{
+				DrawTrailer(Bridge, Convoy, I);
 			}
 			else if (Kind == 0)
 			{

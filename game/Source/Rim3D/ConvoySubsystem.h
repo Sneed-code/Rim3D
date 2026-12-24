@@ -39,6 +39,9 @@ struct FConvoyDrawn
 	/** The animal it hangs on; it goes when that one does. */
 	TWeakObjectPtr<AActor> On;
 	TArray<FString> Pieces;
+	/** A trailer: the middle of its axle on the map (metres), and how far its wheels have rolled. */
+	FVector2D Axle = FVector2D::ZeroVector;
+	double Rolled = 0.0;
 	bool bSeen = false;
 };
 
@@ -47,6 +50,7 @@ struct FConvoyStats
 {
 	int32 Wagons = 0;
 	int32 Packs = 0;
+	int32 Trailers = 0;
 	int32 Loads = 0;
 	int32 PanelFrames = 0;
 	int32 CommandsSent = 0;
@@ -58,7 +62,7 @@ struct FConvoyStats
  * trucks and the trains are drawn like all others; this is the rest:
  *
  * - The drawn wagons, their wheels turning, on the ground's slope, with the goods they really carry; packs on the pack
- *   animals, the harness on the one that draws; what stands on a goods train's open cars (URailwaySubsystem asks for it).
+ *   animals, the harness on the one that draws; the trailer each truck tows its goods on; what stands on a goods train's open cars (URailwaySubsystem asks for it).
  * - The deal panel: a click on them in the overseer view, or F beside them on foot. Stop them, trade, take the job of
  *   guarding them, tell them to hand it over, attack, unload.
  *
@@ -88,6 +92,8 @@ public:
 
 	/** The open goods car of the trains, null until its model is imported. */
 	UStaticMesh* GoodsCar();
+	/** What a truck tows its goods on, null until its model is imported. */
+	UStaticMesh* Trailer();
 	/** Puts what that train carries on one of its goods cars, which is drawn by `Car`. */
 	void DressCar(UStaticMeshComponent& Car, int32 Line, int32 Number, int32 Index);
 
@@ -104,6 +110,9 @@ private:
 	void ClearAll();
 	void DrawCarriers(const USimSubsystem& Bridge);
 	void DrawWagon(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index);
+	void DrawTrailer(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index);
+	/** The goods of one wagon or trailer, two pieces on its floor (metres up), gone when it is unloaded. */
+	void DrawLoad(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index, FConvoyDrawn& Drawn, double Floor);
 	void DrawOnBeast(const USimSubsystem& Bridge, const colony::ConvoyView& Convoy, int32 Index, bool bPack);
 	void UpdateKeys(USimSubsystem& Bridge, const APlayerController& PC);
 	void DrawHint(const USimSubsystem& Bridge) const;

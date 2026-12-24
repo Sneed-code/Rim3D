@@ -93,16 +93,20 @@ void USmokeTestSubsystem::BuildConvoysPhases()
 	}, 4.0f, 1.0f, [=, this]()
 	{
 		const FConvoyStats& Stats = Convoys()->GetStats();
+		if (!Convoys()->Trailer() || !Convoys()->GoodsCar())
+		{
+			Fail(TEXT("convoys_start: the trailer or the goods car has no model"));
+		}
 		if (!Stats.Missing.IsEmpty())
 		{
 			Fail(FString::Printf(TEXT("convoys_start: models are missing: %s"), *FString::Join(Stats.Missing, TEXT(", "))));
 		}
-		if (Stats.Wagons + Stats.Packs <= 0)
+		if (Stats.Wagons + Stats.Packs + Stats.Trailers <= 0)
 		{
 			Fail(TEXT("convoys_start: no wagon and no pack is drawn"));
 		}
 	});
-	Phases.Last().Ready = [=]() { return Convoys()->GetStats().Wagons + Convoys()->GetStats().Packs > 0; };
+	Phases.Last().Ready = [=]() { return Convoys()->GetStats().Wagons + Convoys()->GetStats().Packs + Convoys()->GetStats().Trailers > 0; };
 
 	AddPhase(TEXT("convoys_panel"), [=]()
 	{

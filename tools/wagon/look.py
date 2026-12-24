@@ -50,7 +50,7 @@ for spec in sys.argv[13:]:
     p = boatkit.PIECES[name][0]()
     obs = p.build()
     d = tuple(map(float, at.split(","))) if at else (0, 0, 0)
-    for o in obs.values():
+    for o in (q for q in obs.values() if q.parent is None):           # its wheels hang on it
         o.location = tuple(a + b for a, b in zip(o.location, d))
     print(name, sum(len(f.vertices) - 2 for o in obs.values() for f in o.data.polygons), [tuple(round(v, 2) for v in q) for q in
           [[f(o.matrix_world.translation[i] + v.co[i] for o in obs.values() for v in o.data.vertices) for i in range(3)] for f in (min, max)]], flush=True)

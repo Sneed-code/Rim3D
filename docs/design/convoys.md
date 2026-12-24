@@ -48,9 +48,13 @@ facility's sheets), `wagon.py` (all shapes), `look.py` (previews), `export_wagon
   aboard (`cargo` in the rules); `PackLoad` on pack animals; `Harness` on the horse between the shafts (`backs`: how high and half how wide each
   animal's back is); `GoodsCar`, 24 m, the two open cars in every train, 32 places for loads.
 - Origins and hubs are written at the top of `wagon.py` and `ConvoySubsystem.cpp`; change both.
-- A truck is the technical as it is: its bed holds the gun, so its goods are not to be seen, only listed.
+- A truck is the technical as it is; its bed holds the gun, so it tows its goods on `TruckTrailer` with the same cargo pieces. The axle follows the
+  hook round corners, the wheels stand on the ground, the eye stays on the hook; it can't bend past 62 degrees. Only a picture: the sim knows the truck.
+- What horses wear is laid on the horse itself: `tools/wagon/horse_fit.py measure` takes the furthest its coat reaches while it stands, walks and trots,
+  the pieces are built on that, and `horse_fit.py test` finds anything inside the horse in any frame. In the game they hang on the bone of its back.
 
 ## Limits
 
-Maps under 256 m have no world roads, so everything comes with pack animals there. At most two at once on a map. Boats carry no goods between towns yet. Trucks show no load. A goods train is only met where the map has a stop, or
+Maps under 256 m have no world roads, so everything comes with pack animals there. At most two at once on a map. Boats carry no goods between towns yet. The breast band lies on the shoulder that is ahead, so it stands off the other one by a few centimetres. Packs on muffalo, yak, camel and elephant are the horse's made
+wider, never checked on those models. A trailer goes when its truck leaves the convoy. A goods train is only met where the map has a stop, or
 when something stops it. Guards don't mount up; everybody goes at the animals' pace.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Goods wagons and loads: the three surfaces the boats' and the robotics facility's sets lack (docs/design/convoys.md "Models").
+"""Goods wagons and loads: the surfaces the boats' and the robotics facility's sets lack (docs/design/convoys.md "Models").
 
     python3 tools/wagon/make_textures.py <source folder> <out folder> [fetch]
 
@@ -106,9 +106,48 @@ def muddied(name, base, seed, much):
     put("Normal", n * .5 + .5)
 
 
+def road_paint():
+    """The trailer's sand paint: knocked through to primer and rust, with rust run down from the knocks, dust in the rest."""
+    im = lambda k: cv2.imread(f"{OUT}/T_BO_Buff_{k}.png")[..., ::-1].astype(np.float32) / 255
+    col, orm, nor = im("BaseColor"), im("ORM"), im("Normal")
+    h, w = col.shape[:2]
+    big, mid, fine = clouds(w, h, 671, (2, 4, 8)), clouds(w, h, 672, (12, 24, 48, 96)), clouds(w, h, 673, (96, 192, 384))
+    col = tone(col, rgb(158, 142, 108), .9) * (.84 + .30 * big)[..., None]
+    where = big * .45 + mid * .50 + fine * .34
+    chip = smooth(where, .815, .828)                                  # to the primer, and in its middle to the steel
+    bare = smooth(where, .840, .870)
+    run = np.zeros((h, w), np.float32)                                # down from the knocks, thinning
+    src = cv2.GaussianBlur(bare, (0, 0), 1.5) * smooth(clouds(w, h, 674, (64, 128)), .45, .65)
+    for _ in range(2):                                                # twice round, so it runs on over the sheet's edge
+        q = run[-1].copy()
+        for y in range(h):
+            q = np.maximum(q * .9955 - .0004, src[y])
+            run[y] = np.maximum(run[y], q)
+    run = cv2.GaussianBlur(run, (0, 0), 1.2) * (.45 + .6 * fine)
+    scour = smooth(clouds(w, h, 675, (6, 12, 24, 48)), .52, .80)       # chalked by the sun
+    col = mix(col, blank(h, w, 186, 174, 146), scour * .35)
+    col = mix(col, blank(h, w, 104, 62, 36), np.clip(run, 0, 1) * .62)
+    col = mix(col, blank(h, w, 96, 52, 40), chip)
+    rust = blank(h, w, 92, 54, 32) * (.55 + .9 * fine)[..., None]
+    col = mix(col, rust, bare)
+    rough = mix(mix(mix(orm[..., 1], .82, scour * .6), .85, np.clip(run, 0, 1) * .6), .88, chip)
+    k = chip * .6 + bare * .5 * (.6 + .8 * fine)
+    gy, gx = np.gradient(cv2.GaussianBlur(k, (0, 0), .9))
+    n = nor * 2 - 1
+    n[..., 0] += gx * 5
+    n[..., 1] -= gy * 5
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    put = lambda k, a: cv2.imwrite(f"{OUT}/T_WG_Paint_{k}.png", (np.clip(a, 0, 1)[..., ::-1] * 255 + .5).astype(np.uint8))
+    put("BaseColor", col)
+    put("ORM", np.dstack([orm[..., 0], rough, orm[..., 2] * (1 - chip)]))
+    put("Normal", n * .5 + .5)
+
+
 if __name__ == "__main__":
     sackcloth()
     canvas()
     leather()
     muddied("WG_Wheel", "BO_Hewn", 641, .55)     # the boats' and the facility's sheets have to lie in <out folder>
     muddied("WG_Tyre", "RF_Dark", 651, .75)
+    road_paint()
+    muddied("WG_PaintLow", "WG_Paint", 661, .65)
