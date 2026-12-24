@@ -329,6 +329,14 @@ def swimmer(who, work):
     os.makedirs(work, exist_ok=True)
     Image.fromarray((np.clip(grey * k * 1.6, 0, 1) * 255).astype(np.uint8)).save(f"{work}/{name}_diffuse.png")
     Image.open(f"{sheets}/{cut}_Normal.png").save(f"{work}/{name}_normal.png")
+    # Like the game (the garments' cover masks): skin well under the cloth is not drawn.
+    edges = np.sort(np.concatenate([quads[:, [i, j]] for i, j in ((0, 1), (1, 2), (2, 3), (3, 0))]), axis=1)
+    edges, many = np.unique(edges[edges[:, 0] != edges[:, 1]], axis=0, return_counts=True)
+    rim = g["p"][np.unique(edges[many == 1])]
+    off = lambda pts: np.concatenate([np.sqrt(((s["v"][i:i + 400, None] - pts[None]) ** 2).sum(-1).min(1)) for i in range(0, len(s["v"]), 400)])
+    under = (off(g["p"]) < .03) & (off(rim) > .03)
+    keep = ~under[s["f"]].all(1)
+    s["f"], s["uv"] = s["f"][keep], s["uv"][keep]
     b["parts"].append(dict(v=g["p"], W=s["W"][near], f=quads, uv=quads, tc=g["uv"], dir=work + "/", name=name))
     return b
 
