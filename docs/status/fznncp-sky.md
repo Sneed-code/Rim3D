@@ -60,5 +60,7 @@ Fixed, each with a test:
 36. A bridge built where the ground beside it had been dug or raised lay at another height in a loaded game (0.2 m to 2 m), so people
     took other ways. Saves hold each deck's height now, section "decks" (docs/design/roads-bridges.md).
 37. A train standing at a platform was not there in the first step after loading, so whoever set off just then walked through it.
+38. A Remnant weather machine whose cluster was taken off the map at once (the "clear event" button) went on heating or cooling the air,
+    or darkening the sky, until the game was loaded again.
 
 Every other kind of order (272, 5,365 orders) given to somebody who has left the map, is dead or is no pawn: no crash.
