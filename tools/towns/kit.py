@@ -2,7 +2,7 @@
 
   python3 tools/towns/kit.py <out folder> <sheets folder> [name or prefix ...]
 
-Writes <out>/<Name>/<Name>.glb: TR_* for clan villages, PR_* for pirate dens, CR_* for the Concord (laid by TownDress.cpp by
+Writes <out>/<Name>/<Name>.glb: TR_* for clan villages, PR_* for pirate dens, LR_* for the Party Line, CR_* for the Concord (laid by TownDress.cpp by
 the names in data/defs/Rules/TownStyles.json) and TW_*, the things that stand about (data/defs/Things/FactionTowns.json).
 In metres. A wall piece covers one metre with the wall's face at y = 0, its front to -Y, at most 0.37 m deep below 2.2 m. A
 corner piece and a rampart piece sit in the middle of their cell; a corner's walls run on to +X and +Y. A roof piece has its
@@ -29,9 +29,9 @@ import structure as S  # noqa: E402
 # Metres one sheet covers (sheets.py makes them; its table needs numpy only, not Blender).
 METRES = {"TN_Thatch": 2.0, "TN_Reed": 1.6, "TN_Cane": 1.6, "TN_Mat": 1.4, "TN_Mud": 2.0, "TN_Clay": 1.4, "TN_Bark": 1.3, "TN_Log": 1.2, "TN_Wood": 2.0,
           "TN_Cloth": 0.7, "TN_Red": 0.9, "TN_Bone": 0.8, "TN_Leaf": 0.6, "TN_Iron": 1.7, "TN_Zinc": 1.9, "TN_Box": 2.6, "TN_Ochre": 2.1, "TN_Rust": 1.5, "TN_Rubber": 0.8,
-          "TN_White": 2.2, "TN_Grey": 1.6, "TN_Dark": 1.4, "TN_Gold": 1.2, "TN_Marble": 2.4, "TN_Concrete": 2.4, "TN_Paving": 2.4,
+          "TN_White": 2.2, "TN_Grey": 1.6, "TN_Dark": 1.4, "TN_Found": 1.0, "TN_Gold": 1.2, "TN_Marble": 2.4, "TN_Concrete": 2.4, "TN_Paving": 2.4,
           "TN_Glass": 2.4, "TN_Stone": 1.1, "TN_Rope": 0.3, "TN_Linen": 0.7, "TN_Tarp": 1.0, "TN_Faded": 0.9, "TN_Hide": 0.9, "TN_Burnt": 1.1, "TN_Green": 1.8, "TN_Peel": 1.8,
-          "TN_Tread": 1.0, "TN_Slate": 2.0}
+          "TN_Tread": 1.0, "TN_Slate": 2.0, "TN_Tar": 2.0, "TN_Tile": 2.4, "TN_Lead": 1.6, "TN_Brass": 0.9, "TN_Rubbed": 0.5, "TN_Wax": 0.6}
 S.SHEETS.update({k: (v, 1024) for k, v in METRES.items()})
 THATCH, REED, CANE, MAT, MUD, CLAY, BARK, LOG, WOOD, CLOTH, RED, BONE, LEAF = ("TN_Thatch", "TN_Reed", "TN_Cane", "TN_Mat", "TN_Mud", "TN_Clay", "TN_Bark", "TN_Log",
                                                                               "TN_Wood", "TN_Cloth", "TN_Red", "TN_Bone", "TN_Leaf")
@@ -40,6 +40,7 @@ WHITE, GREY, DARK, GOLD, MARBLE, CONCRETE = "TN_White", "TN_Grey", "TN_Dark", "T
 PAVING, GLASS, STONE, SLATE = "TN_Paving", "TN_Glass", "TN_Stone", "TN_Slate"
 ROPE, LINEN, TARP, FADED, HIDE = "TN_Rope", "TN_Linen", "TN_Tarp", "TN_Faded", "TN_Hide"
 BURNT, GREEN, PEEL, TREAD = "TN_Burnt", "TN_Green", "TN_Peel", "TN_Tread"
+TAR, TILE, LEAD, BRASS, RUBBED, WAX = "TN_Tar", "TN_Tile", "TN_Lead", "TN_Brass", "TN_Rubbed", "TN_Wax"
 WARM, FIRE = "TN_Warm_Glow", "TN_Fire_Glow"
 GLOWS = {WARM: (1.0, 0.78, 0.46), FIRE: (1.0, 0.42, 0.10)}
 MADE = {}
@@ -344,6 +345,8 @@ def main():
     import more  # noqa: F401
     import interiors  # noqa: F401
     import belongings  # noqa: F401
+    import line  # noqa: F401
+    import wear  # noqa: F401
     want = ARGS[2:]
     for name, f in MADE.items():
         if not want or any(name.startswith(w) for w in want):

@@ -18,7 +18,7 @@ import structure_sheets as S  # noqa: E402
 
 # Pixels: about 1,000 a metre on what one can walk up to (the art guide), so 2K for walls, roofs and ground, 1K for small things.
 SMALL, BIG = 1024, 2048
-BIG_ONES = {"TN_" + n for n in ("Thatch Reed Cane Mat Mud Bark Log Wood Iron Zinc Box Ochre Rust White Grey Marble Concrete Paving Green Peel Slate".split())}
+BIG_ONES = {"TN_" + n for n in ("Thatch Reed Cane Mat Mud Bark Log Wood Iron Zinc Box Ochre Rust White Grey Marble Concrete Paving Green Peel Slate Tar Tile Lead".split())}
 # Sheet: metres one covers, scan, colour it is graded to, how far, roughness (gain, plus), metal (gain, plus).
 SHEETS = {
     "TN_Thatch": (2.0, "thatch_roof_angled", (0.27, 0.20, 0.11), 0.5, (1, 0), (0, 0)),
@@ -58,6 +58,13 @@ SHEETS = {
     "TN_Green": (1.8, "green_metal_rust", None, 0, (1, 0), (1, 0)),
     "TN_Peel": (1.8, "wood_peeling_paint_weathered", None, 0, (1, 0), (0, 0)),
     "TN_Tread": (1.0, "metal_plate", None, 0, (1, 0), (0.8, 0)),
+    # The Party Line's: boards painted with cable tar, tile out of a telephone exchange, cable lead, brass gone brown, wax.
+    "TN_Tar": (2.0, "weathered_brown_planks", (0.040, 0.034, 0.030), 0.72, (0.62, 0.05), (0, 0)),
+    "TN_Tile": (2.4, "white_plaster_02", (0.47, 0.45, 0.33), 0.8, (0.30, 0.10), (0, 0)),  # the joints are modelled
+    "TN_Lead": (1.6, "rusty_metal_02", (0.20, 0.205, 0.215), 0.88, (0.55, 0.28), (0.5, 0)),
+    "TN_Brass": (0.9, "rusty_metal_04", (0.23, 0.145, 0.055), 0.96, (0.50, 0.10), (0.3, 0.65)),
+    "TN_Rubbed": (0.5, "metal_plate_02", (0.33, 0.215, 0.085), 0.92, (0.75, 0.14), (0.3, 0.68)),  # brass that hands and coats polish
+    "TN_Wax": (0.6, "clay_plaster", (0.17, 0.030, 0.018), 0.90, (0.35, 0.12), (0, 0)),
     "TN_Slate": (2.0, "granite_tile_03", (0.13, 0.135, 0.14), 0.7, (0.8, 0), (0, 0)),
 }
 
@@ -65,7 +72,7 @@ SHEETS = {
 # Painted iron that has stood outside for years: rust from a second scan comes through in patches and runs down from them.
 WORN = {"TN_Box": 0.42}
 # Cloth, hide and bone that hang outside: rain marks, sweat and dust, and the sun has been at them.
-SOILED = {"TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5}
+SOILED = {"TN_Red": 0.7, "TN_Faded": 1.0, "TN_Linen": 0.8, "TN_Tarp": 1.0, "TN_Cloth": 0.5, "TN_Hide": 0.8, "TN_Bone": 0.6, "TN_White": 0.22, "TN_Marble": 0.3, "TN_Glass": 0.5, "TN_Tile": 0.75, "TN_Lead": 0.6, "TN_Brass": 0.5, "TN_Rubbed": 1.0}
 
 
 def make(out, name):
@@ -97,6 +104,26 @@ def make(out, name):
     S.save(out, name, col, nor, arm)
 
 
+def found(out, name="TN_Found"):
+    """What nobody made (docs/design/party-line.md): dark metal laid down in lines a millimetre or two apart, like the inside of
+    a shell. No scan: no such thing has been photographed."""
+    N = BIG
+    field = 0.62 * T.tiling(N, 3, 4) + 0.38 * T.tiling(N, 2, 3, 3.0)
+    slow, fine = T.tiling(N, 5, 5), T.tiling(N, 60, 3)
+    line = field * 95 + 0.35 * fine
+    step = line - np.floor(line)
+    height = (1 - step) ** 1.6 * (0.5 + 0.8 * slow) + 0.12 * fine
+    gx, gy = (np.roll(height, -1, i) - np.roll(height, 1, i) for i in (1, 0))
+    n = np.dstack([-gx * 1.1, gy * 1.1, np.ones_like(gx)])
+    n /= np.linalg.norm(n, axis=2, keepdims=True)
+    hue = (0.5 + 0.5 * np.sin(field * 26 + slow * 5))[..., None]
+    col = np.array((0.060, 0.066, 0.052), np.float32) * hue + np.array((0.082, 0.064, 0.074), np.float32) * (1 - hue)
+    col = (col * (0.62 + 0.75 * slow[..., None]) * (0.55 + 0.6 * (1 - step[..., None]) ** 0.7)) ** (1 / 2.2)
+    rub = np.clip((T.tiling(N, 9, 5) - 0.52) * 4, 0, 1)
+    arm = np.dstack([1 - 0.35 * step ** 6, np.clip(0.17 + 0.16 * slow + 0.20 * rub + 0.12 * step, 0.05, 1), np.full_like(step, 0.92)])
+    S.save(out, name, col.astype(np.float32), (n * 0.5 + 0.5).astype(np.float32), arm.astype(np.float32))
+
+
 if __name__ == "__main__":
     dest = Path(sys.argv[1])
     dest.mkdir(parents=True, exist_ok=True)
@@ -106,6 +133,8 @@ if __name__ == "__main__":
         if not (dest / f"T_{sheet}_ORM.png").exists():
             make(dest, sheet)
             print(sheet, flush=True)
+    if not (dest / "T_TN_Found_ORM.png").exists():
+        found(dest)
     # The Concord's emblem in gold, on its disc and woven: painted by tools/imperial/emblem.py, only copied here.
     if len(sys.argv) > 3:
         for ours, theirs in (("Emblem", "IS_Emblem"), ("Medal", "IS_Medal"), ("EmblemCloth", "IS_EmblemCloth")):

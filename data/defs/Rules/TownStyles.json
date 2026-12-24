@@ -28,6 +28,11 @@
        80
       ],
       "weight": 2
+     },
+     {
+      "houses": 60,
+      "people": 42,
+      "weight": 12
      }
     ],
     "band": 9,
@@ -35,7 +40,8 @@
     "square": [
      5,
      6,
-     7
+     7,
+     9
     ],
     "squareRound": true,
     "laneFloor": "PackedDirt",
@@ -157,7 +163,8 @@
        6,
        6
       ],
-      "ring": 0.35
+      "ring": 0.35,
+      "share": 1
      },
      {
       "id": "store",
@@ -175,7 +182,8 @@
        4,
        4
       ],
-      "ring": 0.45
+      "ring": 0.45,
+      "share": 2
      },
      {
       "id": "shaman",
@@ -211,7 +219,8 @@
        6,
        6
       ],
-      "ring": 0.5
+      "ring": 0.5,
+      "share": 1.5
      },
      {
       "id": "trade",
@@ -229,7 +238,8 @@
        6,
        6
       ],
-      "ring": 0.3
+      "ring": 0.3,
+      "share": 0.3
      },
      {
       "id": "hut",
@@ -247,7 +257,8 @@
        6,
        6
       ],
-      "ring": 0.7
+      "ring": 0.7,
+      "share": 9
      },
      {
       "id": "hut_small",
@@ -265,7 +276,8 @@
        6,
        6
       ],
-      "ring": 0.85
+      "ring": 0.85,
+      "share": 9
      }
     ],
     "fields": {
@@ -273,7 +285,8 @@
      "count": [
       2,
       3,
-      4
+      4,
+      9
      ],
      "w": [
       14,
@@ -1117,6 +1130,13 @@
       "TorchLamp",
       "StandingLamp"
      ]
+    },
+    "streets": {
+     "kind": "Rings",
+     "spokes": 8,
+     "every": 21,
+     "width": 3,
+     "sway": 2.2
     }
    },
    "ClanGentle": {
@@ -1136,7 +1156,8 @@
     "towers": [
      0,
      2,
-     4
+     4,
+     7
     ],
     "tower": "TW_WatchTower",
     "programAdd": [
@@ -1156,7 +1177,8 @@
        6,
        6
       ],
-      "ring": 0.6
+      "ring": 0.6,
+      "share": 2
      }
     ],
     "thingsAdd": [
@@ -1195,7 +1217,8 @@
     "towers": [
      2,
      2,
-     4
+     4,
+     7
     ],
     "tower": "TW_WatchTower",
     "drop": [
@@ -1218,7 +1241,8 @@
        6,
        6
       ],
-      "ring": 0.5
+      "ring": 0.5,
+      "share": 3
      }
     ],
     "thingsAdd": [
@@ -1263,7 +1287,8 @@
    },
    "Pirate": {
     "factions": [
-     "Pirate", "RedLedger"
+     "Pirate",
+     "RedLedger"
     ],
     "label": "pirate den",
     "pattern": "Track",
@@ -1288,6 +1313,11 @@
        74
       ],
       "weight": 2
+     },
+     {
+      "houses": 60,
+      "people": 42,
+      "weight": 10
      }
     ],
     "band": 1,
@@ -1295,7 +1325,8 @@
     "square": [
      5,
      6,
-     7
+     7,
+     9
     ],
     "squareRound": true,
     "laneFloor": "PackedDirt",
@@ -1307,7 +1338,8 @@
     "towers": [
      2,
      2,
-     4
+     4,
+     7
     ],
     "tower": "TW_WatchScrap",
     "wall": "TW_WallScrap",
@@ -1431,7 +1463,8 @@
        4
       ],
       "along": 0.95,
-      "off": 8
+      "off": 8,
+      "share": 0.4
      },
      {
       "id": "canteen",
@@ -1449,7 +1482,8 @@
        6,
        6
       ],
-      "along": 0.5
+      "along": 0.5,
+      "share": 0.7
      },
      {
       "id": "loot",
@@ -1467,7 +1501,8 @@
        6,
        6
       ],
-      "along": 0.8
+      "along": 0.8,
+      "share": 2
      },
      {
       "id": "chop",
@@ -1485,7 +1520,8 @@
        8,
        8
       ],
-      "along": 0.3
+      "along": 0.3,
+      "share": 1.5
      },
      {
       "id": "bar",
@@ -1503,7 +1539,8 @@
        6,
        6
       ],
-      "along": 0.45
+      "along": 0.45,
+      "share": 1.2
      },
      {
       "id": "doc",
@@ -1521,7 +1558,8 @@
        6,
        6
       ],
-      "along": 0.6
+      "along": 0.6,
+      "share": 0.3
      },
      {
       "id": "cells",
@@ -1540,7 +1578,8 @@
        6
       ],
       "along": 0.95,
-      "off": 7
+      "off": 7,
+      "share": 0.7
      },
      {
       "id": "bunk",
@@ -1558,7 +1597,8 @@
        6,
        6
       ],
-      "along": 0.2
+      "along": 0.2,
+      "share": 4
      },
      {
       "id": "shack",
@@ -1577,7 +1617,8 @@
        6
       ],
       "along": -1,
-      "off": 4
+      "off": 4,
+      "share": 14
      }
     ],
     "fields": {
@@ -1585,7 +1626,8 @@
      "count": [
       1,
       1,
-      2
+      2,
+      5
      ],
      "w": [
       8,
@@ -2589,6 +2631,12 @@
       "TorchLamp",
       "StandingLamp"
      ]
+    },
+    "streets": {
+     "kind": "Branches",
+     "every": 22,
+     "width": 3,
+     "sway": 2.5
     }
    },
    "Concord": {
@@ -2618,6 +2666,11 @@
        84
       ],
       "weight": 2
+     },
+     {
+      "houses": 60,
+      "people": 54,
+      "weight": 9
      }
     ],
     "band": 1,
@@ -2625,7 +2678,8 @@
     "square": [
      7,
      8,
-     9
+     9,
+     12
     ],
     "squareRound": false,
     "laneFloor": "PavedTile",
@@ -2638,7 +2692,8 @@
     "towers": [
      4,
      4,
-     4
+     4,
+     7
     ],
     "tower": "TW_WatchConcord",
     "wall": "TW_WallConcord",
@@ -2787,7 +2842,8 @@
        8,
        8
       ],
-      "pair": true
+      "pair": true,
+      "share": 3
      },
      {
       "id": "refectory",
@@ -2804,7 +2860,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 1
      },
      {
       "id": "infirmary",
@@ -2821,7 +2878,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 0.5
      },
      {
       "id": "depot",
@@ -2838,7 +2896,8 @@
       "depth": [
        10,
        10
-      ]
+      ],
+      "share": 2
      },
      {
       "id": "arsenal",
@@ -2855,7 +2914,8 @@
       "depth": [
        10,
        10
-      ]
+      ],
+      "share": 1.5
      },
      {
       "id": "quarters",
@@ -2873,7 +2933,8 @@
        8,
        8
       ],
-      "pair": true
+      "pair": true,
+      "share": 9
      },
      {
       "id": "gardens",
@@ -2890,7 +2951,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 1.5
      },
      {
       "id": "reactor",
@@ -2907,7 +2969,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 0.4
      },
      {
       "id": "lounge",
@@ -2924,7 +2987,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 1.2
      },
      {
       "id": "lab",
@@ -2941,7 +3005,8 @@
       "depth": [
        8,
        8
-      ]
+      ],
+      "share": 1
      }
     ],
     "fields": {
@@ -3914,6 +3979,1261 @@
       "TorchLamp",
       "StandingLamp"
      ]
+    },
+    "streets": {
+     "kind": "Cross",
+     "every": 33,
+     "width": 4
+    }
+   },
+   "PartyLine": {
+    "factions": [
+     "PartyLine"
+    ],
+    "label": "Party Line exchange",
+    "pattern": "Ring",
+    "tiers": [
+     {
+      "houses": 10,
+      "people": 14,
+      "weight": 3
+     },
+     {
+      "houses": 20,
+      "people": 24,
+      "weight": 2
+     },
+     {
+      "houses": 60,
+      "people": 46,
+      "weight": 1
+     }
+    ],
+    "band": 1,
+    "gap": 2,
+    "square": [
+     6,
+     7,
+     12
+    ],
+    "squareRound": true,
+    "laneFloor": "RoadGravel",
+    "squareFloor": "Concrete",
+    "laneWidth": 4,
+    "wobble": 0.6,
+    "clear": 60,
+    "rampart": "TW_RampartLine",
+    "towers": [
+     2,
+     3,
+     7
+    ],
+    "tower": "TW_HornTower",
+    "wall": "TW_WallTar",
+    "doorStuff": "Steel",
+    "furnitureStuff": "WoodLog",
+    "bed": "TW_BedPirate",
+    "bedStuff": "WoodLog",
+    "floor": "Concrete",
+    "floorOf": {
+     "Housing": "WoodFloor",
+     "Recreation": "WoodFloor"
+    },
+    "furnish": {
+     "Mess": [
+      "FueledStove",
+      "TW_TablePirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_CrateStack",
+      "TorchLamp"
+     ],
+     "Seat": [
+      "TW_Switchboard",
+      "TW_Switchboard",
+      "TW_Switchboard",
+      "TW_Switchboard",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_TablePirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TorchLamp",
+      "TorchLamp"
+     ],
+     "Clinic": [
+      "HospitalBed",
+      "ShelfSmall",
+      "TW_SeatPirate",
+      "TorchLamp"
+     ],
+     "Workshop": [
+      "FueledSmithy",
+      "TW_Workbench",
+      "CraftingSpot",
+      "ToolCabinet",
+      "TW_CableDrum",
+      "TW_CableDrum",
+      "TorchLamp"
+     ],
+     "Storage": [
+      "Shelf",
+      "Shelf",
+      "TW_CableDrum",
+      "TW_CableDrum",
+      "TW_CrateStack",
+      "TW_CrateStack"
+     ],
+     "Recreation": [
+      "TW_LineBooth",
+      "TW_LineBooth",
+      "TW_LineBooth",
+      "TW_LineBooth",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SeatPirate",
+      "TW_SpoolTable",
+      "TorchLamp"
+     ],
+     "Housing": [
+      "TorchLamp",
+      "TW_LineBooth",
+      "TW_SpoolTable",
+      "TW_SeatPirate"
+     ],
+     "Barracks": [
+      "TorchLamp",
+      "TW_CrateStack",
+      "TW_SeatPirate"
+     ],
+     "Power": [
+      "TW_Switchboard"
+     ]
+    },
+    "program": [
+     {
+      "id": "exchange",
+      "preset": "pl_exchange",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       14,
+       14
+      ],
+      "depth": [
+       8,
+       8
+      ],
+      "ring": 0.12
+     },
+     {
+      "id": "relay",
+      "preset": "pl_relay",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       6,
+       6
+      ],
+      "depth": [
+       4,
+       4
+      ],
+      "ring": 0.5,
+      "share": 0.6
+     },
+     {
+      "id": "canteen",
+      "preset": "pl_canteen",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       8,
+       8
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.35,
+      "share": 0.8
+     },
+     {
+      "id": "spares",
+      "preset": "pl_spares",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       10,
+       10
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.5,
+      "share": 2
+     },
+     {
+      "id": "joiners",
+      "preset": "pl_joiners",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       10,
+       10
+      ],
+      "depth": [
+       8,
+       8
+      ],
+      "ring": 0.4,
+      "share": 1.6
+     },
+     {
+      "id": "sealing",
+      "preset": "pl_sealing",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       6,
+       6
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.2,
+      "share": 0.4
+     },
+     {
+      "id": "booths",
+      "preset": "pl_booths",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       10,
+       10
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.2,
+      "share": 2
+     },
+     {
+      "id": "waiting",
+      "preset": "pl_waiting",
+      "count": [
+       0,
+       1,
+       1
+      ],
+      "frontage": [
+       8,
+       8
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.15,
+      "share": 0.6
+     },
+     {
+      "id": "bunk",
+      "preset": "pl_bunk",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "frontage": [
+       10,
+       10
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.6,
+      "share": 3.5
+     },
+     {
+      "id": "house",
+      "preset": "pl_house",
+      "count": [
+       2,
+       3,
+       3
+      ],
+      "frontage": [
+       8,
+       8
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.6,
+      "share": 8
+     },
+     {
+      "id": "house_small",
+      "preset": "pl_house_small",
+      "count": [
+       1,
+       2,
+       2
+      ],
+      "frontage": [
+       6,
+       6
+      ],
+      "depth": [
+       6,
+       6
+      ],
+      "ring": 0.75,
+      "share": 7
+     }
+    ],
+    "fields": {
+     "where": "Inside",
+     "count": [
+      1,
+      2,
+      4
+     ],
+     "w": [
+      8,
+      10
+     ],
+     "h": [
+      5,
+      6
+     ],
+     "crops": [
+      "potatoes"
+     ]
+    },
+    "things": [
+     {
+      "things": [
+       "TW_LineDoor"
+      ],
+      "where": "SquareMiddle",
+      "count": [
+       0,
+       0,
+       1
+      ]
+     },
+     {
+      "things": [
+       "TW_CableDrum"
+      ],
+      "where": "SquareMiddle",
+      "count": [
+       1,
+       1,
+       0
+      ]
+     },
+     {
+      "things": [
+       "Turret_Mini"
+      ],
+      "where": "Gate",
+      "count": [
+       2,
+       2,
+       2
+      ],
+      "turret": true
+     },
+     {
+      "things": [
+       "Barricade"
+      ],
+      "where": "Gate",
+      "count": [
+       4,
+       4,
+       6
+      ],
+      "stuff": "Steel"
+     },
+     {
+      "things": [
+       "TW_BackChair"
+      ],
+      "where": "Square",
+      "count": [
+       5,
+       7,
+       18
+      ],
+      "radius": 0.72,
+      "apart": 2,
+      "away": true
+     },
+     {
+      "things": [
+       "TW_LinePole"
+      ],
+      "where": "SquareEdge",
+      "count": [
+       2,
+       2,
+       4
+      ],
+      "apart": 6
+     },
+     {
+      "things": [
+       "TW_LinePole"
+      ],
+      "where": "LaneSide",
+      "count": [
+       4,
+       6,
+       8
+      ],
+      "apart": 8
+     },
+     {
+      "things": [
+       "TW_CableDrum"
+      ],
+      "where": "LaneSide",
+      "count": [
+       3,
+       5,
+       5
+      ],
+      "apart": 5
+     },
+     {
+      "things": [
+       "TW_LineBooth"
+      ],
+      "where": "LaneSide",
+      "count": [
+       2,
+       3,
+       3
+      ],
+      "apart": 10
+     },
+     {
+      "things": [
+       "TW_BurnBarrel"
+      ],
+      "where": "LaneSide",
+      "count": [
+       1,
+       2,
+       2
+      ],
+      "apart": 12
+     },
+     {
+      "things": [
+       "TW_CableDrum",
+       "TW_CrateStack",
+       "TW_ScrapHeap"
+      ],
+      "where": "Yard",
+      "count": [
+       5,
+       9,
+       9
+      ],
+      "apart": 4
+     },
+     {
+      "things": [
+       "TW_Workbench"
+      ],
+      "where": "Yard",
+      "count": [
+       1,
+       1,
+       1
+      ],
+      "apart": 9
+     }
+    ],
+    "dress": {
+     "roofs": {
+      "default": [
+       {
+        "kind": "Gable",
+        "set": "LR",
+        "rise": 0.5
+       },
+       {
+        "kind": "Gable",
+        "set": "LR",
+        "rise": 0.5
+       },
+       {
+        "kind": "Shed",
+        "set": "LR",
+        "rise": 0.5
+       }
+      ],
+      "Seat": [
+       {
+        "kind": "Gable",
+        "set": "LR",
+        "rise": 0.5
+       }
+      ]
+     },
+     "faces": {
+      "default": [
+       {
+        "weight": 4,
+        "pieces": [
+         "LR_WallTar_A",
+         "LR_WallTar_B",
+         "LR_WallTar_A",
+         "LR_WallTar_C",
+         "LR_WallTar_D"
+        ],
+        "window": "LR_WallTar_W",
+        "corner": "LR_Corner_Tar",
+        "wall": "TW_WallTar"
+       },
+       {
+        "weight": 2,
+        "pieces": [
+         "LR_WallTile_A",
+         "LR_WallTile_B",
+         "LR_WallTile_A",
+         "LR_WallTile_C"
+        ],
+        "window": "LR_WallTile_W",
+        "corner": "LR_Corner_Tile",
+        "wall": "TW_WallTile"
+       }
+      ],
+      "Seat": [
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_WallTile_A",
+         "LR_WallTile_B",
+         "LR_WallTile_A",
+         "LR_WallTile_C"
+        ],
+        "window": "LR_WallTile_W",
+        "corner": "LR_Corner_Tile",
+        "wall": "TW_WallTile"
+       }
+      ],
+      "Clinic": [
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_WallTile_A",
+         "LR_WallTile_B",
+         "LR_WallTile_A",
+         "LR_WallTile_C"
+        ],
+        "window": "LR_WallTile_W",
+        "corner": "LR_Corner_Tile",
+        "wall": "TW_WallTile"
+       }
+      ],
+      "Recreation": [
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_WallTile_A",
+         "LR_WallTile_B",
+         "LR_WallTile_A",
+         "LR_WallTile_C"
+        ],
+        "window": "LR_WallTile_W",
+        "corner": "LR_Corner_Tile",
+        "wall": "TW_WallTile"
+       }
+      ],
+      "Storage": [
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_WallTar_A",
+         "LR_WallTar_B",
+         "LR_WallTar_A",
+         "LR_WallTar_C",
+         "LR_WallTar_D"
+        ],
+        "window": "LR_WallTar_W",
+        "corner": "LR_Corner_Tar",
+        "wall": "TW_WallTar"
+       }
+      ],
+      "Power": [
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_WallTar_A",
+         "LR_WallTar_B",
+         "LR_WallTar_A",
+         "LR_WallTar_C",
+         "LR_WallTar_D"
+        ],
+        "window": "LR_WallTar_W",
+        "corner": "LR_Corner_Tar",
+        "wall": "TW_WallTar"
+       }
+      ]
+     },
+     "windowEvery": 4,
+     "door": {
+      "default": "LR_Door_A",
+      "Seat": "LR_Door_B",
+      "Recreation": "LR_Door_B"
+     },
+     "hang": [
+      {
+       "pieces": [
+        "LR_Hang_Horn",
+        "LR_Hang_Pothead",
+        "LR_Hang_Phones",
+        "LR_Hang_Bell",
+        "LR_Hang_Cables",
+        "LR_Hang_Cables"
+       ],
+       "chance": 0.5
+      }
+     ],
+     "foot": [
+      {
+       "pieces": [
+        "LR_Foot_Coil",
+        "LR_Foot_Pots",
+        "PR_Foot_Weeds",
+        "LR_Foot_Coil",
+        "PR_Foot_Weeds"
+       ],
+       "chance": 0.5
+      }
+     ],
+     "roofTop": [
+      {
+       "pieces": [
+        "LR_Top_Bracket",
+        "LR_Top_Patch"
+       ],
+       "chance": 0.09
+      }
+     ],
+     "rampart": {
+      "pieces": [
+       "LR_Rampart_A",
+       "LR_Rampart_B",
+       "LR_Rampart_C",
+       "LR_Rampart_A"
+      ],
+      "corner": "LR_Rampart_Corner",
+      "gate": "LR_Gate"
+     },
+     "beside": [
+      {
+       "pieces": [
+        "LR_Beside_Board",
+        "LR_Foot_Pots"
+       ],
+       "chance": 0.8
+      }
+     ],
+     "under": [
+      {
+       "pieces": [
+        "LR_Foot_Coil",
+        "PR_Foot_Weeds",
+        "LR_Foot_Pots"
+       ],
+       "chance": 0.6
+      }
+     ],
+     "awning": {
+      "default": [
+       {
+        "weight": 3,
+        "pieces": []
+       },
+       {
+        "weight": 1,
+        "pieces": [
+         "LR_Awn_Lead"
+        ]
+       }
+      ]
+     },
+     "crown": {
+      "default": [
+       {
+        "weight": 4,
+        "pieces": [
+         "LR_Crown_Mast",
+         "LR_Crown_Mast",
+         "LR_Crown_Horn"
+        ],
+        "room": 6
+       },
+       {
+        "weight": 1,
+        "pieces": []
+       }
+      ],
+      "Seat": [
+       {
+        "pieces": [
+         "LR_Crown_Exchange"
+        ],
+        "room": 6
+       }
+      ],
+      "Kitchen": [
+       {
+        "pieces": [
+         "PR_Crown_Stacks"
+        ],
+        "room": 6
+       }
+      ]
+     },
+     "across": {
+      "pieces": [
+       "LR_Line_Trunk",
+       "LR_Line_Drops",
+       "LR_Line_Drops"
+      ],
+      "min": 2,
+      "max": 7,
+      "chance": 0.85
+     },
+     "edge": {
+      "pieces": [
+       "LR_E_Duct_A",
+       "LR_E_Duct_A",
+       "LR_E_Duct_B",
+       "PR_E_Rubble_A"
+      ],
+      "chance": 0.62
+     },
+     "litter": [
+      {
+       "on": "wall",
+       "pieces": [
+        "PR_G_Weeds_A",
+        "PR_G_Weeds_B",
+        "LR_G_Offcuts",
+        "LR_G_Pots"
+       ],
+       "chance": 0.55,
+       "outside": 0.5
+      },
+      {
+       "on": "bare",
+       "pieces": [
+        "PR_G_Weeds_A",
+        "PR_G_Weeds_B",
+        "PR_G_Weeds_A",
+        "LR_G_Offcuts",
+        "PR_G_Gravel_A"
+       ],
+       "chance": 0.3,
+       "outside": 0.4
+      },
+      {
+       "on": "path",
+       "pieces": [
+        "PR_G_Gravel_A",
+        "PR_G_Gravel_B",
+        "LR_G_Cable",
+        "PR_G_Slab_B",
+        "LR_G_Offcuts"
+       ],
+       "chance": 0.34,
+       "outside": 0.3
+      },
+      {
+       "on": "square",
+       "pieces": [
+        "LR_G_Cable",
+        "LR_G_Cable",
+        "LR_G_Offcuts"
+       ],
+       "chance": 0.4
+      }
+     ],
+     "leaf": {
+      "default": "TW_D_Line"
+     },
+     "inside": {
+      "default": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [
+        {
+         "piece": "PR_I_G_Rug",
+         "long": 2.6,
+         "wide": 1.6
+        }
+       ],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      },
+      "Workshop": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.5
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      },
+      "Power": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.5
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      },
+      "Storage": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.5
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      },
+      "Barracks": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.42
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [
+        {
+         "piece": "PR_I_G_Rug",
+         "long": 2.6,
+         "wide": 1.6
+        }
+       ],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      },
+      "Seat": {
+       "face": [
+        "LR_I_Wall_A",
+        "LR_I_Wall_A",
+        "LR_I_Wall_B"
+       ],
+       "window": "PR_I_Window",
+       "door": "PR_I_Door",
+       "corner": "PR_I_Corner",
+       "stand": [
+        {
+         "pieces": [
+          "LR_I_Jacks",
+          "PR_I_Shelf_Parts",
+          "PR_I_Shelf_Tins"
+         ],
+         "chance": 0.42
+        }
+       ],
+       "hang": [
+        {
+         "pieces": [
+          "LR_Hang_Phones",
+          "LR_Hang_Bell",
+          "LR_I_Tally",
+          "LR_Hang_Cables"
+         ],
+         "chance": 0.4
+        }
+       ],
+       "foot": [
+        {
+         "pieces": [
+          "LR_Foot_Coil",
+          "PR_I_Boxes",
+          "LR_Foot_Pots"
+         ],
+         "chance": 0.3
+        }
+       ],
+       "beam": {
+        "piece": "PR_I_Beam",
+        "every": 3,
+        "hung": [
+         {
+          "pieces": [
+           "PR_I_Hung_Lamp",
+           "PR_I_Hung_Chain"
+          ],
+          "chance": 0.3
+         }
+        ]
+       },
+       "rug": [
+        {
+         "piece": "PR_I_G_Rug",
+         "long": 2.6,
+         "wide": 1.6,
+         "most": 2
+        }
+       ],
+       "strewn": [
+        {
+         "pieces": [
+          "LR_G_Offcuts",
+          "PR_I_G_Card"
+         ],
+         "chance": 0.16
+        }
+       ]
+      }
+     }
+    },
+    "rooms": {
+     "Middle": [
+      "TW_TableClan",
+      "TW_TablePirate",
+      "TW_TableConcord",
+      "TW_SpoolTable",
+      "Table2x2",
+      "PokerTable",
+      "BilliardsTable",
+      "ChessTable",
+      "Campfire"
+     ],
+     "Corner": [
+      "TorchLamp",
+      "StandingLamp"
+     ]
+    },
+    "streets": {
+     "kind": "Rings",
+     "always": true,
+     "spokes": 8,
+     "every": 20,
+     "width": 3,
+     "sway": 0
     }
    }
   },

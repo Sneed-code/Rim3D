@@ -1,0 +1,46 @@
+[
+  {
+    "defName": "PartyLineRules", "source": "ours",
+    "faction": "PartyLine",
+    "hediff": "OnTheLine", "sealedEar": "SealedEar", "walkOut": "TakeTheCall",
+    "calls": {"fromHour": 20, "toHour": 5, "companyM": 8, "meanMinutes": 120, "againHours": 6, "nightlyBase": 1, "nightlyPerColonist": 0.17,
+              "adds": 0.25, "raidDueHours": 8, "relayAt": 0.8, "relayM": 40},
+    "course": {"turnsAt": 0.3, "risePerDay": 0.06, "fadePerDay": 0.1, "restPerNight": 0.15, "forgetsAt": 0.55},
+    "taken": {"comesBack": 0.65, "days": [7, 14], "severity": 0.85, "wears": ["Apparel_ButtonShirt", "Apparel_Pants"]},
+    "door": {"start": 0.12, "perDay": 0.004, "perTaken": 0.04, "perWalkedOut": 0.05, "powerAt": [0.0, 0.3, 0.6], "thing": "TW_LineDoor", "afterWrecked": 0.02},
+    "letters": {"call": "PartyLineCall", "stage": "PartyLineStage", "back": "PartyLineBack", "door": "PartyLineDoor"},
+    "voices": {
+      "friend": [
+        "{name} heard {who} behind the wall last night, asking which drawer the scissors were in. {who} was asleep in bed at the time.",
+        "{name} spent ten minutes in the dark telling {who} how to thread a sewing machine. {who} says they never asked.",
+        "{who} called {name} by an old school nickname from somewhere past the last lamp. Nobody here knows that nickname."
+      ],
+      "dead": [
+        "{name} had a long talk with {who} last night about the price of boots. {who} is dead.",
+        "{name} says {who} rang to ask if the stove was off. {name} went and looked. The stove was off, and {who} is dead."
+      ],
+      "taken": [
+        "{who} asked {name} to leave the back door on the latch. {who} was carried off by the Party Line and hasn't come home.",
+        "{name} says {who} is fine, is eating well, and wants to know how many of us sleep in the north rooms."
+      ],
+      "any": [
+        "Somebody asked {name} \"Are you still there?\" from an empty field. {name} said yes.",
+        "{name} was up half the night giving directions to a person who kept getting lost on the same road.",
+        "A stranger read {name} a list of nine-digit numbers in the dark. {name} can still say all of them."
+      ]
+    },
+    "stages": [
+      {"at": 0.3, "text": "{name} keeps breaking off in the middle of a job to listen, and then answers. It isn't fading by itself any more. A doctor could seal the ear."},
+      {"at": 0.55, "text": "{name} can't think of {who}'s name and asked for it twice today. {name} knew the number of beds in this colony without counting."},
+      {"at": 0.8, "text": "{name} has started ringing the others. Anyone alone in the dark near {name} may get a call now. Seal the ear soon, or {name} will go to them."}
+    ],
+    "strangerName": "the cook",
+    "backText": "{name} has come home. Clean, fed, in somebody else's shirt, {days} days after the Party Line carried them off. {name} shook hands with everybody and asked their names. One ear is warm to the touch.",
+    "doorTexts": [
+      {"at": 0.3, "text": "Travellers say the Party Line has raised the second ring of its door. Their operators can cut the current to our guns and lamps now."},
+      {"at": 0.6, "text": "Travellers say the third ring of the Party Line's door is up and the dogs won't go near that valley. Their operators can fetch a person to them from across a field now."}
+    ],
+    "doorWrecked": "The Party Line's door is in pieces. Their operators have lost everything it gave them, until they build it again.",
+    "notes": "The Party Line and what calls it (docs/design/party-line.md, sneed 2026-12-23 and 12-24). calls: when, to whom and how often; course: per day; taken: carried-off people who come home; door: how far it is built, 0 to 1, and from where on their operators have power level 1, 2 and 3."
+  }
+]

@@ -1,4 +1,4 @@
-# The factions' towns: clans, raiders, the Concord
+# The factions' towns: clans, raiders, the Concord, the Party Line
 
 sneed, 2026-12-23: towns "of different levels adhering to faction and aesthetics", by universal rules. One planner and one look
 rule serve every faction; what differs is data. A new faction's towns are a new entry in `data/defs/Rules/TownStyles.json`,
@@ -10,10 +10,18 @@ its wall and yard things, and its pieces.
 | `ClanFierce` | fierce clans | the same people behind a palisade with a totem gate, banners and watch towers |
 | `ClanSavage` | savage clans | palisade, skulls and trophies |
 | `Pirate` | raiders | freight containers, sheet iron and planks along a crooked track, burn barrels, wrecks, a scrap wall with guns |
+| `PartyLine` | the Party Line | tarred boards and white glazed tile, porcelain, cables over every street, all leading to a half-built door on the square ([party-line.md](party-line.md)) |
 | `Concord` | the imperial towns | white plate, dark glass and gold along an avenue, a command tower, banners, lit walls and guns |
 
 The Concord is a spacer empire: no crowns, thrones or medieval signs. Its sign is the one emblem of `tools/imperial/emblem.py`
 (`K.emblem` lays it: free, on a disc, or woven); nobody draws another.
+
+## How big
+
+sneed, 2026-12-24: "lets do 60 then. for towns." The largest tier of every style has **60 houses** (`houses` in the tier; one number a style) and is
+106 to 137 m across. The smaller tiers are outposts. People do not grow with the houses: `people` is the most who live there (42 to 54), so many houses stand empty, are
+sheds or workshops. Streets branch off the middle by rule until all the houses have a place, `share` says how many of each kind, and the same seed gives the same town.
+Planning a full town takes under a second, its look about one second more.
 
 ## The parts
 
@@ -74,9 +82,9 @@ settlement. Others keep the old base. `Sim::townPlanOf(settlement)` gives the pl
 
 ## Pieces
 
-328 models, made by `tools/towns/` (`clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
+About 400 models, made by `tools/towns/` (`line.py` for the Party Line, `wear.py` for its headset and back rig, `clan.py`, `pirate.py`, `concord.py`, `more.py` for the detail lists, `yard.py`, `interiors.py` for the insides, `belongings.py` for beds, tables, seats and the raiders' yard; shared parts such as
 carving, torn cloth, scrap and mouldings in `detail.py`; the kit in `kit.py`), 41 shared sheets from Poly Haven scans (`sheets.py`; 2K for walls,
-roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `TW_` things with a def. All are one metre wide.
+roofs and ground, 1K for small things). Names: `TR_` clan, `PR_` raider, `CR_` Concord, `LR_` Party Line, `TW_` things with a def. All are one metre wide.
 
 - A wall piece has the wall's outer face at y = 0 and its front to -Y. Corner and town wall pieces stand on the cell's middle.
 - A roof piece has its lower outer edge at the origin and rises to +Y. Suffixes: `_Slope`, `_Eave`, `_Hip`, `_EaveHip`, `_Verge_L/R`,

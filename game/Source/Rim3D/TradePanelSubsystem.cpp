@@ -13,9 +13,11 @@
 
 #include "ColonySim/Allies.h"
 #include "ColonySim/Assault.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/Clock.h"
 #include "ColonySim/Colonist.h"
 #include "ColonySim/Commands.h"
+#include "ColonySim/Customs.h"
 #include "ColonySim/Defs.h"
 #include "ColonySim/Sim.h"
 #include "ColonySim/Things.h"
@@ -52,6 +54,76 @@ namespace
 		ImGui::PushStyleColor(ImGuiCol_Text, Color);
 		TpText(Text);
 		ImGui::PopStyleColor();
+	}
+
+	/** What a faction makes of gifts, one line for what counts for more and one for what offends (docs/design/customs.md). */
+	TArray<FString> TpTastes(const colony::Sim& Sim, const colony::FactionCustoms& Customs)
+	{
+		TArray<FString> Likes;
+		TArray<FString> Less;
+		TArray<FString> Insults;
+		for (const colony::CustomTaste& Taste : Customs.tastes)
+		{
+			for (const std::string& What : Taste.what)
+			{
+				const colony::Def* Thing = Sim.defs().find("Things", What);
+				const FString Label = UTF8_TO_TCHAR(Thing ? Thing->label().c_str() : What.c_str());
+				(Taste.factor < 0.0f ? Insults : Taste.factor < 1.0f ? Less : Likes).AddUnique(Label.ToLower());
+			}
+		}
+		TArray<FString> Out;
+		if (!Likes.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("Counts for more with them: %s."), *FString::Join(Likes, TEXT(", "))));
+		}
+		if (!Less.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("Counts for little: %s."), *FString::Join(Less, TEXT(", "))));
+		}
+		if (!Insults.IsEmpty())
+		{
+			Out.Add(FString::Printf(TEXT("An insult: %s."), *FString::Join(Insults, TEXT(", "))));
+		}
+		return Out;
+	}
+
+	/** How a faction lives, under its reputation bar: habits, tastes, their dead, the next holiday, and how far the door is. */
+	void TpDrawCustoms(const colony::Sim& Sim, const colony::FactionCustoms& Customs, float Scale)
+	{
+		ImGui::PushTextWrapPos(0.0f);
+		ImGui::Indent(12.0f * Scale);
+		for (const std::string& Habit : Customs.habits)
+		{
+			ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Habit.c_str()));
+		}
+		for (const FString& Taste : TpTastes(Sim, Customs))
+		{
+			ColonyHud::Text(Taste);
+		}
+		if (!Customs.deadText.empty())
+		{
+			ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Customs.deadText.c_str()));
+		}
+		constexpr int32 YearDays = 60;
+		const int32 Today = static_cast<int32>(Sim.time().dayOfYear());
+		const colony::CustomHoliday* Next = nullptr;
+		int32 NextIn = YearDays;
+		for (const colony::CustomHoliday& Holiday : Customs.holidays)
+		{
+			const int32 In = (Holiday.day - Today + YearDays) % YearDays;
+			if (In < NextIn)
+			{
+				Next = &Holiday;
+				NextIn = In;
+			}
+		}
+		if (Next)
+		{
+			const FString When = NextIn == 0 ? FString(TEXT("today")) : NextIn == 1 ? FString(TEXT("tomorrow")) : FString::Printf(TEXT("in %d days"), NextIn);
+			ColonyHud::Text(FString::Printf(TEXT("%s, %s. %s"), UTF8_TO_TCHAR(Next->name.c_str()), *When, UTF8_TO_TCHAR(Next->text.c_str())));
+		}
+		ImGui::Unindent(12.0f * Scale);
+		ImGui::PopTextWrapPos();
 	}
 
 	FString TpCapital(const std::string& Text)
@@ -488,12 +560,14 @@ float UTradePanelSubsystem::GiftGoodwill() const
 		return 0.0f;
 	}
 	const colony::Sim& Sim = *Bridge->GetSim();
+	const colony::VisitView* Visit = FindVisit(OpenVisit); // what it is worth to them: their taste and their holidays
 	double Value = 0.0;
 	for (const TPair<FString, int32>& Line : Gift)
 	{
 		if (const colony::Def* Def = Sim.defs().find("Things", TCHAR_TO_UTF8(*Line.Key)))
 		{
-			Value += Def->number("stats.marketValue", Line.Key == TEXT("Silver") ? 1.0 : 0.0) * Line.Value;
+			Value += Visit ? Sim.trade().giftWorth(Visit->faction, *Def, Line.Value)
+				: Def->number("stats.marketValue", Line.Key == TEXT("Silver") ? 1.0 : 0.0) * Line.Value;
 		}
 	}
 	return static_cast<float>(Value / Sim.trade().rules().giftSilverPerPoint);
@@ -969,7 +1043,26 @@ void UTradePanelSubsystem::DrawGiftWindow(USimSubsystem& Bridge, const colony::V
 		}
 		ImGui::EndChild();
 		ImGui::Separator();
-		TpText(FString::Printf(TEXT("This gift earns %.1f reputation."), GiftGoodwill()));
+		if (const colony::FactionCustoms* Customs = Sim.customs().of(Visit.faction))
+		{
+			for (const FString& Taste : TpTastes(Sim, *Customs))
+			{
+				TpTextColored(ImVec4(0.7f, 0.7f, 0.7f, 1.0f), Taste);
+			}
+			if (const colony::CustomHoliday* Today = colony::customHoliday(*Customs, static_cast<int>(Sim.time().dayOfYear())); Today && Today->giftFactor > 1.0f)
+			{
+				TpText(FString::Printf(TEXT("Today is %s. A gift counts %.1f times."), UTF8_TO_TCHAR(Today->name.c_str()), Today->giftFactor));
+			}
+		}
+		const float Earns = GiftGoodwill();
+		if (Earns < 0.0f)
+		{
+			TpTextColored(ColonyHud::Bad(), FString::Printf(TEXT("This gift insults them: %.1f reputation."), Earns));
+		}
+		else
+		{
+			TpText(FString::Printf(TEXT("This gift earns %.1f reputation."), Earns));
+		}
 		ImGui::BeginDisabled(Gift.IsEmpty());
 		if (ImGui::Button("Give the gift"))
 		{
@@ -1439,6 +1532,36 @@ void UTradePanelSubsystem::DrawFactionsWindow(USimSubsystem& Bridge, float Scale
 			if (Line.noReputation)
 			{
 				ColonyHud::TextColored(ColonyHud::TextDim(), TEXT("Every settlement of theirs stands alone. What one thinks of you, the next has never heard."));
+			}
+
+			// What they believe in one line; how they live opens under it.
+			if (const colony::FactionCustoms* Customs = Sim.customs().of(Line.faction))
+			{
+				const FString FactionKey = UTF8_TO_TCHAR(Line.faction.c_str());
+				const bool bShown = OpenCustoms.Contains(FactionKey);
+				ImGui::PushTextWrapPos(0.0f);
+				ColonyHud::TextColored(ColonyHud::TextDim(), UTF8_TO_TCHAR(Customs->creed.c_str()));
+				ImGui::PopTextWrapPos();
+				if (Line.faction == "PartyLine" && Sim.caller().door() > 0.0f)
+				{
+					ColonyHud::TextColored(ColonyHud::Bad(), FString::Printf(TEXT("Their door is %.0f%% built."), Sim.caller().door() * 100.0f));
+					ColonyHud::Tip(TEXT("Every person they carry off moves it along. The further it is, the more their operators can do. Smash the door in their town to set it back."));
+				}
+				if (ColonyHud::Button(bShown ? TEXT("Hide customs") : TEXT("Customs"), bShown))
+				{
+					if (bShown)
+					{
+						OpenCustoms.Remove(FactionKey);
+					}
+					else
+					{
+						OpenCustoms.Add(FactionKey);
+					}
+				}
+				if (bShown)
+				{
+					TpDrawCustoms(Sim, *Customs, Scale);
+				}
 			}
 
 			// The reputation bar: -100 to 100, filled from the middle, with the war and ally lines.

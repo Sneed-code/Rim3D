@@ -88,7 +88,7 @@ RimWorld's lore systems. `RimWorld defName` is the name in RimWorld's files wher
 | pirates | `Pirate` | pirates (kept) | `Pirate` |
 
 Our own, without a RimWorld model: Vale Wardens, Black Banner (medieval), the Seven Shores and the Breakaway (modern), the Red Ledger (mercenaries), the Gorewired
-(cyberpsychotic cannibals), the Hollow Choir (cultists), survivors. Who they are: [factions.md](factions.md).
+(cyberpsychotic cannibals), the Party Line (cultists), survivors. Who they are: [factions.md](factions.md).
 
 ### Places, powers and lore words
 
@@ -181,3 +181,9 @@ as RimWorld has them until sneed decides; the importer ignores this section.
 | mech low-shield, mech high-shield | | remnant low shield, remnant high shield | `RemnantLowShield`, `RemnantHighShield` |
 | centipede blaster, burner, gunner | | one centroid with three guns (`race.weapons`) | `Mech_Centipede` |
 | (ours) | | loftiron, loftiron ore (2026-12-23) | `Loftiron`, `Ore_Loftiron` |
+
+## Words to stay away from in game text
+
+sneed, 2026-12-23: "dont use claude brain or generic terms". Not in names, letters or descriptions, whatever the subject:
+vesper, whisper, veil, hollow, ember, echo, void, shroud, pale, ancient, shadow, silence, silent, abyss, tapestry, testament, crimson, obsidian, eternal, beneath, hush, choir, dread, tendril, eldritch, chosen, ascend, vessel, harvest, bloom, hum, thrum, shimmer, forgotten, nameless, relic, sigil, weave, woven. (The Hush is a name in the setting and stays.)
+Also no "not X but Y", no lists of three for the rhythm, no one-line prophecies. Write what somebody does with their hands, and with which object.

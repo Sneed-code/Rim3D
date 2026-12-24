@@ -140,6 +140,8 @@
 #include "ColonySim/Letters.h"
 #include "ColonySim/Narrator.h"
 #include "ColonySim/Nests.h"
+#include "ColonySim/Customs.h"
+#include "ColonySim/Caller.h"
 #include "ColonySim/NatureEvents.h"
 #include "ColonySim/Trains.h"
 #include "MovementSystem.h"
@@ -1485,6 +1487,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
         f.text = "A cargo pod has crashed nearby, with " + loot_->describe(items) + ".";
         return true;
     });
+    customs_ = std::make_unique<CustomsSystem>(*this);
+    caller_ = std::make_unique<CallerSystem>(*this, splitMix64(settings.seed ^ 0x63616C6C6572ULL));
+    trade_->setCustoms(customs_.get());
+    narrator_->setRaidDays([this](const std::string& faction) { return customs_->raidsToday(faction); });
+    raids_->setTaker([this](const std::string& faction, Entity captive) { return caller_->take(faction, captive); });
     narrator_->setHostileCheck([this](const std::string& faction) { return trade_->hostile(faction); });
     sites_ = std::make_unique<SiteSystem>(*this);
     shareStory(*this);
@@ -1761,6 +1768,11 @@ Sim::Sim(const SimSettings& settings, std::shared_ptr<const DefDatabase> defs, E
     resonance_ = std::make_unique<ResonanceSystem>(*things_, map_, *health_, *jobs_, *fighters_, *defs_, time_,
                                                    splitMix64(settings.seed ^ 0x7265736F6EULL));
     resonance_->setEventLog(&events_);
+    resonance_->setDeaf([this](Entity pawn) { return caller_->deaf(pawn); });
+    resonance_->setCut([this](CellPos cell, float radius, int steps, Entity by) {
+        const float x = static_cast<float>(cell.x) + 0.5f, y = static_cast<float>(cell.y) + 0.5f;
+        empBurst(x, y, map_.heightAt(x, y, cell.level), cell.level, radius, steps, by, fighters_->factionOf(by));
+    });
     wireBinders();
     health_->setMods([this](Entity pawn, HealthMods& mods) {
         resonance_->healthMods(pawn, mods);
@@ -2060,6 +2072,7 @@ void Sim::wireFacilities() {
     burying.strip = [this](Entity body) { apparel_->strip(body); };
     burying.ash = [this](CellPos cell, int layers) { filth_->add(cell, "Ash", layers); };
     burying.clear = [this](Entity body) { raids_->removeForGood(body); };
+    burying.laid = [this](Entity building, Entity body) { customs_->buried(building, body); };
     burying.danger = [this]() {
         const auto fighters = things_->registry().view<const Fighter, const Position>();
         return std::any_of(fighters.begin(), fighters.end(), [this](Entity e) { return killSideOf(e) == KillSide::Enemy && !health_->incapacitated(e); });
@@ -2121,12 +2134,12 @@ void Sim::wireFacilities() {
         wires_->shot(x0, y0, z0, x1, y1, z1, maxT, damage);
     });
     pathfinder_.setHazards(&wires_->dangerLayer());
-    needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    needs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)) || (caller_ && caller_->holds(pawn)); });
     needs_->setBedFactors([this](Entity bed) { return facilities_->sleepFactor(bed); },
                           [this](Entity bed) { return facilities_->sleepHunger(bed); });
-    health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
-    drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
-    mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)); });
+    health_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)) || (caller_ && caller_->holds(pawn)); });
+    drugs_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)) || (caller_ && caller_->holds(pawn)); });
+    mood_->setPaused([this](Entity pawn) { return facilities_->inStasis(pawn) || (nests_ && nests_->holds(pawn)) || (caller_ && caller_->holds(pawn)); });
     mentalBreaks_->setSlavesBreak(prisoners_->rules().slaveMoodBreaks);
     prisoners_->setTerror([this](Entity slave) { return facilities_->terrorFactor(slave); });
     landing_->setBeaconCells([this]() { return facilities_->beaconCells(); });
@@ -4720,6 +4733,8 @@ void Sim::stepOnce(bool keepEvents, int tick) {
         { SimLap lap(profile_, "inspirations"); inspirations_->step(time_.seconds); }
         { SimLap lap(profile_, "facilities"); facilities_->step(); binders_->step(); }  // graves, pods, the machine workshop
         { SimLap lap(profile_, "burials"); burials_->step(); }  // funerals and pyres
+        customs_->step();
+        { SimLap lap(profile_, "caller"); caller_->step(); }  // the Party Line rings (party-line.md)
     }
     { SimLap lap(profile_, "movement"); movement_->step(things_->registry(), map_); }
     { SimLap lap(profile_, "outland"); outland_->step(); }
@@ -7236,6 +7251,8 @@ uint64_t Sim::stateHash() const {
     sites_->hashState(h);
     clusters_->hashState(h);
     nests_->hashState(h);
+    customs_->hashState(h);
+    caller_->hashState(h);
     hashOtherMaps(h);
     hashAssault(h);
     h.add(static_cast<uint64_t>(shuttleTrips_.size()));

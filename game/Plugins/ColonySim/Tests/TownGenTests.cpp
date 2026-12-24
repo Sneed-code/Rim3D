@@ -80,10 +80,11 @@ TEST_CASE("faction towns: every style plans sound towns, the same ones every tim
     CHECK(styles.size() >= 5);
     std::set<std::string> seen;
     for (const std::string& style : styles) {
-        CHECK(townTiers(defs, style) == 3);
+        CHECK(townTiers(defs, style) == (style == "PartyLine" ? 3 : 4));  // three small sizes and the full town, or two and it
         int last = 0;
         for (int tier = 0; tier < townTiers(defs, style); ++tier) {
-            for (uint64_t seed = 1; seed <= 12; ++seed) {
+            const bool full = tier + 1 == townTiers(defs, style);
+            for (uint64_t seed = 1; seed <= (full ? 4U : 12U); ++seed) {
                 const TownPlan plan = planTown(defs, style, tier, seed);
                 std::string why;
                 const bool sound = townPlanSound(defs, plan, why);
@@ -91,6 +92,12 @@ TEST_CASE("faction towns: every style plans sound towns, the same ones every tim
                 CHECK(sound);
                 CHECK(plan.layout == planTown(defs, style, tier, seed).layout);
                 CHECK(seen.insert(plan.layout).second);  // no two alike
+                if (full) {  // sneed 2026-12-24: a full town is about 60 buildings, whoever's it is
+                    int houses = 0;
+                    for (size_t at = plan.layout.find("\"preset\""); at != std::string::npos; at = plan.layout.find("\"preset\"", at + 1)) ++houses;
+                    CHECK(houses >= 58);
+                    CHECK(houses <= 64);
+                }
                 if (seed == 1) {
                     CHECK(plan.size > last);  // a larger tier is a larger town
                     last = plan.size;
