@@ -25,6 +25,7 @@
     {"paths": ["game/Source/Rim3D/*Creator*", "game/Source/Rim3D/*PawnLooks*", "game/Source/Rim3D/*PawnFaces*", "game/Source/Rim3D/*StrandHair*", "game/Source/Rim3D/*MetaHuman*", "game/Source/Rim3D/*NewGame*", "game/Source/Rim3D/*TitleStage*", "game/Source/Rim3D/*CrashIntro*", "data/defs/Things/CrashLanding.json", "data/defs/Landings/*", "data/defs/Scenarios/*"], "smokes": ["newgame -TimeoutSeconds 600"]},
     {"paths": ["game/Source/Rim3D/*Garment*", "game/Source/Rim3D/*Clothes*", "assets/makehuman_garments.json"], "smokes": ["clothes"]},
     {"paths": ["game/Source/Rim3D/*Gore*", "game/Source/Rim3D/*Blood*", "game/Source/Rim3D/*Severed*", "game/Source/Rim3D/*Wound*"], "smokes": ["gore"]},
+    {"paths": ["game/Source/Rim3D/LooseSubsystem*", "game/Plugins/ColonySim/Source/*Loose*", "data/defs/Rules/LooseRules.json"], "smokes": ["gore", "melee", "buildings"]},
     {"paths": ["game/Source/Rim3D/*Machine*", "game/Source/Rim3D/*Mech*", "game/Source/Rim3D/*Wreck*"], "smokes": ["mechs"]},
     {"paths": ["game/Source/Rim3D/*Aircraft*", "game/Source/Rim3D/*Shuttle*", "assets/aircraft.json", "assets/shuttle.json"], "smokes": ["aircraft"]},
     {"paths": ["game/Source/Rim3D/*Starship*", "game/Plugins/ColonySim/Source/*Starship*"], "smokes": ["starship"]},

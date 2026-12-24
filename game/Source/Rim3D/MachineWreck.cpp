@@ -416,6 +416,7 @@ bool FSimMachineWreck::ThrowBones(UWorld& World, USkinnedMeshComponent& Posed, c
 	}
 	Chunk->RegisterComponent();
 	Gib->SetChunk(Chunk);
+	Gib->SetMade(colony::loose::Kind::Metal);
 	const FVector Half = Box.GetExtent();
 	const float Rest = static_cast<float>(FMath::Min3(Half.X, Half.Y, Half.Z)) * 0.8f;
 	const float Spin = 420.0f * TumbleScale;

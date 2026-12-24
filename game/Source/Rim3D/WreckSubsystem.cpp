@@ -19,6 +19,7 @@
 #include "Materials/MaterialInterface.h"
 #include "PhysicsEngine/BodySetup.h"
 
+#include "ColonySim/Defs.h"
 #include "ColonySim/Events.h"
 #include "ColonySim/Map.h"
 #include "ColonySim/Sim.h"
@@ -26,6 +27,7 @@
 
 #include "BlastFxSubsystem.h"
 #include "BuildingSubsystem.h"
+#include "LooseSubsystem.h"
 #include "SimSubsystem.h"
 #include "TerrainDraw.h"
 #include "VisualMesh.h"
@@ -400,6 +402,11 @@ void UWreckSubsystem::Wreck(colony::DefId Def, colony::DefId Stuff, float MapX, 
 		}
 		Piece->SetPhysicsLinearVelocity(Out * Random.FRandRange(30.0f, 180.0f) + FVector(0.0, 0.0, Random.FRandRange(-40.0f, 60.0f)));
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(30.0f, 240.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			// From here on it is one more loose thing: it lands, and can be shot, kicked and driven through for good.
+			Loose->TakePart(Piece, Stuff.valid() ? colony::loose::kindOf(Sim->defs().get(Stuff)) : colony::loose::Kind::Stone);
+		}
 		Ruin.Pieces.Add(Piece);
 	}
 	// Dust bursts out of the falling building and rolls over the rubble (the blast art's smoke sprites).
@@ -489,6 +496,10 @@ bool UWreckSubsystem::WreckChunks(const colony::Def& Def, const FVector& Centre,
 		}
 		Piece->SetPhysicsLinearVelocity(Out * Random.FRandRange(20.0f, 120.0f) + FVector(0.0, 0.0, Random.FRandRange(-30.0f, 40.0f)));
 		Piece->SetPhysicsAngularVelocityInDegrees(Random.VRand() * Random.FRandRange(10.0f, 90.0f));
+		if (ULooseSubsystem* Loose = ULooseSubsystem::Get(GetWorld()))
+		{
+			Loose->TakePart(Piece, colony::loose::kindOf(Def));
+		}
 		Ruin.Pieces.Add(Piece);
 		++Made;
 	}
